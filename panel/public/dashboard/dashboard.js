@@ -23,7 +23,7 @@
   // (reprendre ou modifier), dup:mag:p21 ou dup:panel:12 (dupliquer), codes:p21 (les codes de son bon).
   const EMBED_PM = q.get('embed') === 'promos';
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'clients'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'clients', 'actions'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -259,7 +259,7 @@
     // toute seule toutes les dix minutes en vue Jour sur aujourd'hui.
     lireAux('stock|' + S.shop, '/ventes/stock?shop=' + encodeURIComponent(S.shop), force);
     if (S.vue === 'ops') { opCharger(force); }
-    else if (S.vue === 'jour') { lireAux('taches|' + S.date, '/pwa/tasks?date=' + S.date, force); lireAux('record|' + S.shop + '|' + S.date, '/ventes/record?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force); lireAux('tend|' + S.shop + '|' + S.date, '/ventes/tendance?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force); lireAux(cleNote(), cheminNote(), force); lireAux(cleObj(), cheminObj(), force); lireAux(clePromo(), cheminPromo(), force); lireAux(clePro(), cheminPro(), force); lireAux(cleCQ(), cheminCQ(), force); lireAux(cleCanaux(), cheminCanaux(), force); lireAux(cleOffres(), cheminOffres(), force); }
+    else if (S.vue === 'jour') { lireAux('taches|' + S.date, '/pwa/tasks?date=' + S.date, force); lireAux('record|' + S.shop + '|' + S.date, '/ventes/record?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force); lireAux('tend|' + S.shop + '|' + S.date, '/ventes/tendance?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force); lireAux(cleObj(), cheminObj(), force); lireAux(clePromo(), cheminPromo(), force); lireAux(clePro(), cheminPro(), force); lireAux(cleCQ(), cheminCQ(), force); lireAux(cleCanaux(), cheminCanaux(), force); lireAux(cleOffres(), cheminOffres(), force); }
     else { const [du, au] = bornes(); lireAux('tachesP|' + du + '|' + au, '/pwa/tasks/heatmap/mois?du=' + du + '&au=' + (au < AUJ ? au : AUJ) + '&obligatoires=1', force); if (du <= AUJ && AUJ <= au) { lireAux('taches|' + AUJ, '/pwa/tasks?date=' + AUJ, force); } }
     if (coPer()) { lireAux(cleCanaux(), cheminCanaux(), force); lireAux(cleOffres(), cheminOffres(), force); }
     if (S.vue === 'mois') { lireAux(cleCanM(), cheminCanM(), force); lireAux(cleLev(), cheminLev(), force); }
@@ -2438,16 +2438,18 @@
     if (!l.length) { return `<div class="db-nl vide">${vide}</div>`; }
     return l.map(n => { const t = new Date(n.jour + 'T12:00:00'); return `<div class="db-nl"><span class="d">${JOURS_C[t.getDay()]} ${fD(n.jour)}</span><span class="x">${esc(n.texte)}</span>${n.par ? `<span class="p">${esc(n.par)}</span>` : ''}</div>`; }).join('');
   }
-  /** La tuile du mur mobile : la note en un coup d'œil, le tiroir en dessous. */
-  function murNote() {
-    const N = S.aux[cleNote()];
-    const nt = N && N.note ? N.note.texte : '';
+  /** La note du jour dans l'Opérationnel (29/11/2026, audit du dashboard, Sam : « la remettre dans Opérationnel » ; maquette
+   *  panel/docs/maquettes/audit-lot2/) : sous « La journée », repliée sur une ligne — la note, ou rien encore —, la carte
+   *  complète (le champ, la semaine, la même semaine l'an dernier) quand on l'ouvre. */
+  function opNote() {
+    if (S.noteOuvert) { return noteCarte(false, true); }
+    const N = S.aux[cleNote()], nt = N && N.note ? N.note.texte : '';
     const n1 = N && N.n1 && Array.isArray(N.n1.notes) ? N.n1.notes.length : 0;
-    const sous = nt ? esc(nt.length > 90 ? nt.slice(0, 90) + '…' : nt)
-      : (N ? 'ajouter une note' + (n1 ? ' · ' + n1 + ' note' + (n1 > 1 ? 's' : '') + ' la même semaine l’an dernier' : '') : (S.err[cleNote()] ? esc(S.err[cleNote()]) : 'lecture…'));
-    return murC('Note du jour', nt ? '✎' : '+', sous + `<span class="dr"> · ${S.noteOuvert ? 'replier ▴' : (nt ? 'modifier ▾' : 'écrire ▾')}</span>`, '', 'notedrop');
+    const sous = nt ? esc(nt.length > 150 ? nt.slice(0, 150) + '…' : nt)
+      : N ? 'pas encore de note ce jour' + (n1 ? ' · ' + pl(n1, 'note') + ' la même semaine l’an dernier' : '') : (S.err[cleNote()] ? esc(S.err[cleNote()]) : 'lecture…');
+    return `<div class="db-card op-bloc op-note"><div class="ct"><span class="op-h2">La note du jour</span><span class="db-mini">${sous}</span><button type="button" class="eq-ouvre" data-notedrop aria-expanded="false">${nt ? 'Modifier' : 'Écrire la note'} ▾</button></div></div>`;
   }
-  function noteCarte(mobile) {
+  function noteCarte(mobile, op) {
     const cle = cleNote(), N = S.aux[cle], err = S.err[cle];
     const texte = noteTexteCourant(N);
     const lu = N && N.note ? N.note.texte : '';
@@ -2471,6 +2473,7 @@
       <div class="db-notej-bloc"><div class="db-notej-t">Cette semaine<small>${sem ? 'du ' + fD(sem.du) + ' au ' + fD(sem.au) : ''}</small></div>${sem ? noteLignes(sem.notes, S.date, 'Aucune autre note cette semaine.') : '<div class="db-nl vide">lecture…</div>'}</div>
       <div class="db-notej-bloc"><div class="db-notej-t">Même semaine N-1<small>${n1 ? 'du ' + fD(n1.du) + ' au ' + fD(n1.au) : ''}</small></div>${n1 ? noteLignes(n1.notes, null, 'Aucune note cette semaine-là l’an dernier.') : '<div class="db-nl vide">lecture…</div>'}</div></div>`;
     if (mobile) { return `<div class="db-notej mob"><div class="db-notej-t" style="padding:4px 4px 0">La note du ${esc(fDL(S.date))}</div>${form}${listes}</div>`; }
+    if (op) { return `<div class="db-card op-bloc db-notej"><div class="ct"><span class="op-h2">La note du jour</span><span class="db-mini">${esc(fDL(S.date))} · ce qui explique la journée, relu l’an prochain la même semaine</span><button type="button" class="eq-ouvre on" data-notedrop aria-expanded="true">Replier ▴</button></div><div class="db-notej-corps">${form}${listes}</div></div>`; }
     return `<div class="db-card db-notej"><div class="ct"><span class="db-lab">La note du jour — ${esc(fDL(S.date))}</span><span class="db-mini">ce qui explique la journée, relu l’an prochain la même semaine · une note par jour</span></div><div class="db-notej-corps">${form}${listes}</div></div>`;
   }
   function noteEnregistrer(texte) {
@@ -2542,6 +2545,7 @@
     lireAux(cleOpSuivi(), '/production/flux/suivi?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force);
     if (S.eqOuvert && S.eqDeplie) { lireAux('eqh|' + S.shop + '|' + S.date, '/exploitation/equipe-heures?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force); }
     lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force);
+    if (!estMobile()) { lireAux(cleNote(), cheminNote(), force); }
     lireAux('taches|' + S.date, '/pwa/tasks?date=' + S.date, force);
     lireAux('cmd|' + S.shop, '/ventes/commandes?shop=' + encodeURIComponent(S.shop), force);
     lireAux(cleCanaux(), cheminCanaux(), force);
@@ -3883,6 +3887,7 @@
     const heures = opHeures(D);
     h += `<div class="db-card op-bloc"><div class="ct"><span class="op-h2">La journée</span>${planning.length ? `<button type="button" class="eq-ouvre${S.eqOuvert ? ' on' : ''}" data-eqouvre>L’équipe du jour ${S.eqOuvert ? '▴' : '›'}</button>` : ''}</div><div class="op-jr"><div class="op-frise">${frise}</div><div class="op-hr">${heures}</div></div></div>`;
     if (S.eqOuvert && planning.length) { h += opEquipe(D); }
+    h += opNote();
 
     /* 3. La vitrine, selon la durée de vie */
     if (U) {
@@ -7813,6 +7818,8 @@
     equipe: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     // Commandes (24/11/2026) : le bloc-notes d'une commande.
     commandes: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2 2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2M9 12h6M9 16h4',
+    // Plan d'action (29/11/2026) : un drapeau.
+    plan: 'M4 22V4M4 4h12l-2 4 2 4H4',
     // Clients (25/11/2026) : deux personnes, la seconde en retrait.
     clients: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   };
@@ -7821,7 +7828,7 @@
   const RAIL = [
     // Mon équipe (23/11/2026, « adapter le module équipe du panel ») : la carte des responsabilités et le planogramme des horaires.
     // Commandes (24/11/2026, maquettes docs/maquettes/commandes-tournees/) : webshop, comptoir, bureau, liées aux tournées.
-    ['La journée', [['ops', 'Opérationnel', 'tdb'], ['commandes', 'Commandes', 'commandes'], ['taches', 'Tâches', 'controle'], ['morts', 'Temps morts', 'journal'], ['equipe', 'Mon équipe', 'equipe']]],
+    ['La journée', [['ops', 'Opérationnel', 'tdb'], ['commandes', 'Commandes', 'commandes'], ['taches', 'Tâches', 'controle'], ['actions', 'Plan d’action', 'plan'], ['morts', 'Temps morts', 'journal'], ['equipe', 'Mon équipe', 'equipe']]],
     ['Les chiffres', [['semaine', 'Semaine', 'cal'], ['mois', 'Mois', 'calEd'], ['annee', 'Année', 'perf'], ['tresorerie', 'Trésorerie', 'fonds']]],
     // Offres (15/11/2026) : les offres de prix du magasin à ses clients, dans TF Buddy (offres.js).
     // Analyse (15/11/2026, « go E et F, A en entrée ») : le magasin, ses familles et ses produits, question par question (analyse.js).
@@ -8280,7 +8287,7 @@
       // Le mois, le trimestre et l'année n'existent pas au téléphone : on
       // retombe sur le jour plutôt que d'afficher un écran vide.
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
-      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'clients'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
+      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'clients', 'actions'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
       if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients') {
         $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
@@ -8329,10 +8336,10 @@
     h += `<div class="db-hd"><img src="../assets/img/logo.png" alt=""><div><div class="db-titre">${esc(nomShop())}</div></div>
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
-      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['taches', 'Tâches'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'clients'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'clients'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'clients', 'actions'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'clients', 'actions'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }

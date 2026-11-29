@@ -408,3 +408,31 @@ Autres libellés faux :
    - Trésorerie › Budget & étude réduite à l'atterrissage ;
    - un seul endroit pour les réglages des mails ;
    - une fiche client.
+
+---
+
+## 7. Suivi
+
+29/11/2026 : chaque changement a d'abord eu sa maquette avant / après, validée (`panel/docs/maquettes/audit-lot1-defauts/`,
+`panel/docs/maquettes/audit-lot2/`).
+
+**Fait :**
+- **Le bouton « Retirer de l'horaire de la semaine »** : l'infobulle et la confirmation renvoient vers « Absente ou en
+  congé » (§5.2).
+- **L'assistant** lit les inscrits et les actifs de la carte de fidélité dans TF Buddy, au lieu de « aucun » écrit en
+  dur (§5.3).
+- **Le code mort** (§2) : 629 lignes et 51 Ko retirés de `dashboard.js` et `dashboard.css`, sans changement à l'écran
+  (35 pages comparées au pixel près).
+- **La note du jour** revient dans l'Opérationnel, au bureau, sous « La journée ».
+- **Le plan d'action** est rebranché : l'adresse de la notification est acceptée, avec une entrée dans le rail.
+
+**Décidé sans changement :** l'accès au cockpit reste ouvert (§5.1).
+
+**Pas encore fait :**
+- les lectures superflues de l'Opérationnel (relues toutes les 2 minutes, peut-être utiles au téléphone, à vérifier) ;
+- `visites.js` chargé à la demande ;
+- les doublons de chiffres (§1) et de libellés (§4) ;
+- les fusions de pages (§3).
+
+**À signaler :** le plan de capture de la formation `formation/data/formation/dashboard-onglets/plans/art-dash-promos.json`
+vise `.pm-liste` et `[data-pmcols]`, qui n'existaient déjà plus dans le dashboard avant le nettoyage.
