@@ -193,10 +193,8 @@ function tr_depenses_resume(int $jours = 7): string {
                       WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (!is_array($u)) continue;
-        [$in, $out, $lu] = tr_prix_modele((string) $r['modele']);
         $entree = (int) ($u['input_tokens'] ?? 0) + (int) ($u['cache_read_input_tokens'] ?? 0) + (int) ($u['cache_creation_input_tokens'] ?? 0);
-        $cout = ((int) ($u['input_tokens'] ?? 0) * $in + (int) ($u['output_tokens'] ?? 0) * $out
-            + (int) ($u['cache_read_input_tokens'] ?? 0) * $lu + (int) ($u['cache_creation_input_tokens'] ?? 0) * $in * 1.25) / 1e6;
+        $cout = tr_cout_conso((string) $r['modele'], $u);
         $k = substr((string) $r['cree'], 0, 10) . ' ' . ($r['modele'] ?: '?') . ' ' . $r['type'];
         $par[$k] ??= [0.0, 0, 0, 0];
         $par[$k][0] += $cout; $par[$k][1] += $entree; $par[$k][2] += (int) ($u['output_tokens'] ?? 0); $par[$k][3]++;
@@ -205,8 +203,8 @@ function tr_depenses_resume(int $jours = 7): string {
     ksort($par);
     $l = [];
     foreach ($par as $k => [$cout, $in, $out, $n]) $l[] = sprintf('%s : %s $ (%d appels, %s M jetons d\'entrée, %s k de sortie)', $k, tr_dollars($cout), $n, number_format($in / 1e6, 2, ',', ''), number_format($out / 1e3, 0, ',', ''));
-    ['depense' => $d, 'budget' => $b] = tr_budget_jour();
-    return "dépenses de Troop ($jours jours, estimées) : " . implode(' ; ', $l) . sprintf(' | aujourd\'hui %s $ pour un budget de %s $ ; modèle %s, effort %s', tr_dollars($d), tr_dollars($b), tr_modele(), tr_effort());
+    $j = tr_budget_jour();
+    return "dépenses de Troop ($jours jours, estimées) : " . implode(' ; ', $l) . sprintf(' | aujourd\'hui ≈ %s € pour un plafond de %s € (arrêt à %s €) ; modèle %s, effort %s', tr_euros($j['depense']), tr_euros($j['budget']), tr_euros($j['arret']), tr_modele(), tr_effort());
 }
 
 function tr_diagnostic(): string {

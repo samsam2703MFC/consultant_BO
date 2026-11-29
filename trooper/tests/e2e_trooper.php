@@ -281,16 +281,21 @@ $conv = (int) tr_val('SELECT MAX(id) FROM troop_conversations');
 tr_message_ajouter($conv, 'assistant', [['type' => 'text', 'text' => 'compte']], 'claude-fable-5-2', ['input_tokens' => 1000000, 'output_tokens' => 100000]);
 [$c, , $j] = $http('GET', 'credit.php?frais=1');
 ok('sans clé admin : solde relevé − dépenses de Troop (au prix de Fable 5.2)', $c === 200 && $j['saisi'] == 250 && $j['source'] === 'troop' && $j['depense'] >= 12 && $j['depense'] < 13 && abs($j['estime'] - (250 - $j['depense'])) < 0.01, json_encode($j));
-ok('budget du jour : 12 $ dépensés pour 3 $, dit dans la roue', ($j['jour']['budget'] ?? null) == 3 && ($j['jour']['depense'] ?? 0) >= 12 && tr_budget_niveau() === 2, json_encode($j['jour'] ?? null));
+ok('plafond du jour (3 €, arrêt à 2,50 €, réponses courtes dès 2,10 €) : 12 $ dépensés, dit dans la roue', ($j['jour']['budget'] ?? null) == 3 && ($j['jour']['arret'] ?? null) == 2.5 && ($j['jour']['souple'] ?? null) == 2.1 && ($j['jour']['depense'] ?? 0) >= 12 && tr_budget_niveau() === 2, json_encode($j['jour'] ?? null));
 $avant = count($requetes());
 $r = tr_parler('donne-moi les chiffres de Halle');
-ok('budget deux fois dépassé : Troop se tait, sans appel à Claude, et le dit', count($requetes()) === $avant && $r['humeur'] === 'quota' && str_contains($r['parole'], 'Budget du jour') && $r['question']['statut'] === 'repondu', json_encode($r, JSON_UNESCAPED_UNICODE));
-tr_reglage_ecrire('budget.jour', '10');
+ok('plafond atteint : Troop se tait, sans appel à Claude, et le dit', count($requetes()) === $avant && $r['humeur'] === 'quota' && str_contains($r['parole'], 'Plafond du jour') && $r['question']['statut'] === 'repondu', json_encode($r, JSON_UNESCAPED_UNICODE));
+$cb = (int) tr_conversation_courante()['id'];
+tr_message_ajouter($cb, 'user', [['type' => 'text', 'text' => 'encore une question']]);
+$rb = tr_boucle(tr_conversation_courante(), ['role' => 'troop']);
+ok('plafond vérifié avant CHAQUE appel (un tour long, les sous-agents) : rien ne part', count($requetes()) === $avant && $rb['stop'] === 'budget' && str_contains($rb['texte'], 'Plafond du jour'), json_encode($rb, JSON_UNESCAPED_UNICODE));
+ok('une recherche web compte (10 $ les 1 000) ; sortie plafonnée à 16 000 jetons', abs(tr_cout_conso('claude-sonnet-5-5', ['server_tool_use' => ['web_search_requests' => 3]]) - 0.03) < 1e-9 && ($requetes()[0]['body']['max_tokens'] ?? 0) === 16000);
+tr_reglage_ecrire('budget.jour', '16');
 $res = tr_depenses_resume();
-ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,00 \$/', $res) && str_contains($res, 'budget de 10,00'), $res);
-ok('budget dépassé (12 $ pour 10 $) : niveau 1, pas de mission ni d\'audit', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true
+ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,00 \$/', $res) && str_contains($res, 'plafond de 16,00 €'), $res);
+ok('70 % du plafond (12 € sur 16 €) : niveau 1, pas de mission ni d\'audit', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true
     && str_contains(tr_outil_executer('lancer_audit', [], [])[0], 'Budget du jour'));
-ok('budget dépassé : le contexte demande de répondre court', str_contains(tr_contexte(['id' => 0]), 'Budget du jour dépassé'));
+ok('budget dépassé : le contexte demande de répondre court', str_contains(tr_contexte(tr_conversation_courante()), 'Budget du jour presque épuisé'));
 [$c] = $http('POST', 'reglages.php', ['cle' => 'budget.jour', 'val' => '0']);
 ok('budget à 0 depuis la roue : sans limite', $c === 200 && tr_budget_niveau() === 0);
 [$c] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'max']);

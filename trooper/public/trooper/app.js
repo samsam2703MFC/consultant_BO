@@ -501,8 +501,8 @@
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
       <div class="reg"><div class="t"><b>Crédit Anthropic</b><small id="r-credit-detail">Calcul…</small></div><b id="r-credit" style="font-size:20px">…</b></div>
-      <div class="reg col"><div class="t"><b>Budget du jour</b><small id="r-budget-detail">Calcul…</small></div>
-        <div class="champ"><input type="text" inputmode="decimal" id="r-budget" value="${esc(r['budget.jour'] || '3')}" placeholder="dollars par jour (0 = sans limite)"><button class="btn" id="r-budget-ok">Enregistrer</button></div></div>
+      <div class="reg col"><div class="t"><b>Plafond du jour (€)</b><small id="r-budget-detail">Calcul…</small></div>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-budget" value="${esc(r['budget.jour'] || '3')}" placeholder="euros par jour (0 = sans limite)"><button class="btn" id="r-budget-ok">Enregistrer</button></div></div>
       <details class="reg col"><summary><small>Relever le solde de la Console, clé admin</small></summary>
         <small style="display:block;margin-top:6px">Anthropic ne donne pas le solde par API : relève-le dans la Console (Facturation) et note-le ici ; Troop soustrait ensuite ce qui est dépensé.</small>
         <div class="champ"><input type="text" inputmode="decimal" id="r-solde" placeholder="solde en $, ex. 250.00"><button class="btn" id="r-solde-ok">Enregistrer</button></div>
@@ -549,7 +549,8 @@
     const credit = (frais) => api('credit.php' + (frais ? '?frais=1' : '')).then(c => {
       const b = $('#r-credit'), d = $('#r-credit-detail'); if (!b) return;
       const bj = $('#r-budget-detail');
-      if (bj && c.jour) bj.textContent = `Aujourd'hui : ${dollars(c.jour.depense)}` + (c.jour.budget > 0 ? ` sur ${dollars(c.jour.budget)}. Au-delà : réponses courtes, sans mission ; au double, Troop se tait jusqu'à minuit.` : ' (sans limite)');
+      const eur = v => (+v).toFixed(2).replace('.', ',') + ' €';
+      if (bj && c.jour) bj.textContent = `Aujourd'hui : ≈ ${eur(c.jour.depense)}` + (c.jour.budget > 0 ? ` sur ${eur(c.jour.budget)}. Dès ${eur(c.jour.souple)} : réponses courtes, sans mission ; à ${eur(c.jour.arret)}, Troop s'arrête jusqu'à minuit. Compté 1 € = 1 $, par prudence.` : ' (sans limite)');
       if (c.saisi == null) { b.textContent = '—'; d.textContent = 'Relève le solde dans la Console (ci-dessous) : Troop le tiendra à jour.'; return; }
       b.textContent = '≈ ' + dollars(c.estime); b.style.color = c.estime < 10 ? 'var(--alerte)' : '';
       const le = (c.saisi_le || '').slice(0, 16).replace('T', ' ');
@@ -558,7 +559,7 @@
         + (c.erreur ? ' — clé admin refusée : ' + c.erreur : '');
     }).catch(x => { const d = $('#r-credit-detail'); if (d) d.textContent = x.message; });
     credit(false);
-    $('#r-budget-ok').onclick = async () => { const v = $('#r-budget').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.jour', v, 'Budget du jour : ' + v + ' $'); credit(true); };
+    $('#r-budget-ok').onclick = async () => { const v = $('#r-budget').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.jour', v, 'Plafond du jour : ' + v + ' €'); credit(true); };
     $('#r-solde-ok').onclick = async () => { const v = $('#r-solde').value.trim(); if (!v) return; await ecr('anthropic.solde', v, 'Solde relevé'); credit(true); };
     $('#r-cle-admin-ok').onclick = async () => { const v = $('#r-cle-admin').value.trim(); if (!v) return; await ecr('anthropic.cle_admin', v, 'Clé admin enregistrée'); credit(true); };
     $('#r-sms-ok').onclick = async () => { const v = $('#r-sms-cle').value.trim(); if (!v) return; await ecr('sms.smsapi_cle', v, 'Jeton SMSAPI enregistré'); reglages(); };

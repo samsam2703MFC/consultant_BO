@@ -113,7 +113,7 @@ const TR_REGLAGES_DEFAUT = [
     'effort'           => 'high',              // « Élevé » (Extra = xhigh, à choisir dans la roue)
     'effort.auto'      => '1',                 // rapide pour un simple échange, l'effort réglé pour le travail (28/11/2026)
     'sousagents.max'   => '3',
-    'budget.jour'      => '3',                 // dollars par jour (dépenses de Troop) ; 0 = sans limite
+    'budget.jour'      => '3',                 // EUROS par jour, plafond (29/11/2026, Sam : « ça doit me coûter max 3 € par jour ») ; 0 = sans limite
     'web'              => '1',                 // recherche web côté Claude
     'voix.nom'         => '',
     'voix.hauteur'     => '1',                 // « tonalité robot » : multiplie la hauteur du design

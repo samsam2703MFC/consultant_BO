@@ -351,14 +351,14 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             case 'appeler_api':
                 return [tr_appeler_api($txt('api'), $txt('chemin'), (array) ($in['parametres'] ?? [])), false];
             case 'lancer_mission': {
-                if (tr_budget_niveau() >= 1) return ["Budget du jour dépassé : pas de mission aujourd'hui. Réponds avec ce que tu as, ou le PDG remonte le budget dans la roue.", true];
+                if (tr_budget_niveau() >= 1) return ["Budget du jour presque épuisé : pas de mission aujourd'hui. Réponds avec ce que tu as, ou le PDG remonte le budget dans la roue.", true];
                 $st = array_values(array_filter((array) ($in['sous_taches'] ?? []), fn($x) => is_array($x) && !empty($x['consigne'])));
                 if (!$st) return ['il faut au moins une sous-tâche', true];
                 $id = tr_mission_creer($txt('titre'), $txt('consigne'), $st, $ctx['question_id'] ?? null);
                 return ["Mission #$id lancée : " . count($st) . " sous-agent(s), " . (int) tr_reglage('sousagents.max') . " au plus en même temps. Le résultat te sera donné dans le contexte quand elle sera finie.", false];
             }
             case 'lancer_audit': {
-                if (tr_budget_niveau() >= 1) return ["Budget du jour dépassé : pas d'audit aujourd'hui (un sous-agent par dépôt). Le PDG peut remonter le budget dans la roue.", true];
+                if (tr_budget_niveau() >= 1) return ["Budget du jour presque épuisé : pas d'audit aujourd'hui (un sous-agent par dépôt). Le PDG peut remonter le budget dans la roue.", true];
                 $id = tr_audit_lancer((array) ($in['depots'] ?? []), $ctx['question_id'] ?? null);
                 return ["Audit général lancé (mission #$id) : d'abord la copie des dépôts, puis un auditeur par dépôt, puis la synthèse.", false];
             }
