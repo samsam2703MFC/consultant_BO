@@ -84,7 +84,11 @@
   /** L'aperçu : le bon composé (ses avertissements, son QR) et le lien de la page d'impression. */
   function apercu(S) {
     S.docErr = null; S.lienErr = null;
-    appel('GET', '/bon/document' + qs(S) + '&lang=' + S.ap).then(j => { S.doc = j.data; }).catch(e => { S.doc = null; S.docErr = e; }).finally(() => rendre(S));
+    appel('GET', '/bon/document' + qs(S) + '&lang=' + S.ap).then(j => {
+      S.doc = j.data;
+      // Le webshop de la charte de la boutique, s'il y en a un : le champ le reprend (le QR y mène déjà), rien à retaper.
+      if (S.f && !S.f.web.trim() && S.doc && S.doc.qr && S.doc.qr.url) { S.f.web = S.doc.qr.url; }
+    }).catch(e => { S.doc = null; S.docErr = e; }).finally(() => rendre(S));
     appel('POST', '/bon/impression' + qs(S), { lang: S.ap }).then(j => { S.lien = (j.data && j.data.url) || null; S.v++; }).catch(e => { S.lien = null; S.lienErr = e; }).finally(() => rendre(S));
   }
 
