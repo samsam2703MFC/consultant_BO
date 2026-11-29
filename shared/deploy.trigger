@@ -427,4 +427,5 @@
 2026-11-29T09:33:43Z Mon catalogue : « Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque (maquette catalogue-bon-commande validée)
 2026-11-29T10:20:01Z Trooper : il annonce combien de temps il va chercher et ce qu'il y a à faire pendant ce temps
 2026-11-29T10:28:17Z Trooper : les posts Facebook (brouillon, aperçu à l'écran, publication à la demande du PDG) par le module Social
+2026-11-29T10:35:58Z Trooper : les visuels des posts composés au design system seul, rendus en PNG (librsvg2-bin)
 2026-11-29T10:34:34Z Dashboard : « Bon de commande » dans le rail (Marketing) — le bon de la boutique, ses produits du webshop, une ou deux langues, retrait, contact, logo et QR obligatoire (maquette bon-de-commande validée ; Marketing v1.26)
