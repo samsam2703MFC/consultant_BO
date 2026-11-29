@@ -93,8 +93,25 @@ const TR_ROLES_MOTS = [
     'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
 ];
 
+/** Le PDG demande-t-il de présenter les postes (« présente tes postes », « quels sont tes rôles », « ton équipe ») ? */
+function tr_presentation_demandee(string $texte): bool {
+    $t = mb_strtolower($texte);
+    return (bool) preg_match("/\\b(pr[ée]sente[sz]?(-toi| moi| nous)?|liste|quels? sont|montre|c'est qui|qui sont)\\b.{0,40}\\b(tes|les|vos|ton|tous|toute|ces)\\b.{0,20}\\b(postes|r[ôo]les|m[ée]tiers|profils|[ée]quipe)\\b/u", $t)
+        || (bool) preg_match('/\\b(ton [ée]quipe|tes postes|tes r[ôo]les|tes m[ée]tiers|tes profils|pr[ée]sente-toi)\\b/u', $t);
+}
+
+/** L'équipe de Troop pour la page : les six postes, leur portrait (content), ce qu'ils prennent et ce dont ils rendent compte. */
+function tr_equipe(): array {
+    $out = [];
+    foreach (TR_ROLES as $id => [$nom, $code, $prend, $lit, $compte, $echelle])
+        $out[] = ['id' => $id, 'nom' => $nom, 'portrait' => sprintf('metiers/trooper_M04-direction_%s_%s_H2-content.svg', $code, $id),
+            'prend' => $prend, 'lit' => $lit, 'compte' => $compte, 'echelle' => $echelle];
+    return $out;
+}
+
 function tr_role_devine(string $texte): ?string {
     $t = mb_strtolower($texte);
+    if (tr_presentation_demandee($texte)) return null;   // toute l'équipe, pas un poste
     if (preg_match('/\bpostes? (à|a) pourvoir\b/u', $t)) return 'recruteur';   // le « poste » d'un emploi, pas un post
     foreach (TR_ROLES_MOTS as $role => $re) if (preg_match($re, $t)) return $role;
     return null;

@@ -223,6 +223,7 @@
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
           else if (ev === 'role') poste(d.role, d.bilan);
+          else if (ev === 'equipe') { S.equipe = d.roles; $('#sous-bulle').innerHTML = carteEquipe(d.roles); }
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
       }
@@ -284,10 +285,16 @@
     let h = '';
     (q.actions || []).filter(a => a.statut === 'attente').forEach(a => { h += carteAction(a); });
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
+    if (f.equipe) h = carteEquipe(f.equipe) + h;
     $('#sous-bulle').innerHTML = h;
   }
   // Le post Facebook tel que la Page le montrera (29/11/2026, Sam : « montre-moi ce que ça donne ») : en-tête de la
   // Page, texte, photo, barre J'aime · Commenter · Partager ; puis Publier / Refuser tant qu'il attend.
+  // L'équipe de Troop (29/11/2026, « si je lui demande de présenter tous ces postes ») : la matrice, poste par poste.
+  function carteEquipe(roles) {
+    return `<div class="carte detail equipe"><b>L'équipe de Troop</b>` + (roles || []).map(r => `<div class="eq-ligne"><img src="${esc(r.portrait)}" alt="" loading="lazy">
+      <div><b>${esc(r.nom)}</b><small><span>Prend :</span> ${esc(r.prend)}</small><small><span>Rend compte de :</span> ${esc(r.compte)}</small></div></div>`).join('') + '</div>';
+  }
   function carteFacebook(a) {
     const ap = a.apercu || {}, pages = ap.pages || [], p = pages[0] || { nom: 'L\'Atelier By', message: '' }, img = (ap.images || [])[0];
     const autres = pages.slice(1).map(x => esc(x.nom)).join(', ');

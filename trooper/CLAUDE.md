@@ -194,7 +194,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Le poste est DEVINÉ dès la question (`tr_role_devine`, mots de `TR_ROLES_MOTS` : post → community manager, CA →
   directeur financier…), envoyé à la page (événement SSE `role`) avant la réponse de Claude, qui le confirme ou le
   change ; une erreur le laisse en « pas content du tout ». Les erreurs de l'API sont dites en français
-  (`tr_erreur_lisible` : crédit épuisé, saturation, trop de demandes, clé refusée). Les packs M01–M03 (métiers d'usine) ne sont
+  (`tr_erreur_lisible` : crédit épuisé, saturation, trop de demandes, clé refusée).
+  « Présente tes postes » (`tr_presentation_demandee` : présente/liste/quels sont… postes, rôles, métiers, équipe ;
+  « présente-toi ») : aucun poste seul ; la fiche de l'équipe (`tr_equipe` : les six, portrait content, ce qu'ils
+  prennent, ce dont ils rendent compte) arrive tout de suite (événement SSE `equipe`, et `equipe` dans la réponse),
+  la bulle prend toute la largeur ; Troop les nomme à l'oral. Les packs M01–M03 (métiers d'usine) ne sont
   pas pour Troop.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
