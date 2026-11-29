@@ -95,3 +95,71 @@ function eqcJours(array $dates, array $caN1, array $commandes, array $creux): ar
     }
     return $out;
 }
+
+/** Les lignes de la copie de caisse des tickets de $seuil € et plus, du $du1 au $au1 (compris) : [] si la base ne répond pas. */
+function eqcLignesCommandes(int $shop, string $du1, string $au1, float $seuil): array
+{
+    $de = $du1 . ' 00:00:00'; $a = date('Y-m-d', strtotime($au1 . ' +1 day')) . ' 00:00:00';
+    try {
+        return Db::rows('SELECT /*+ MAX_EXECUTION_TIME(8000) */ t.ticket_key ticket, t.insert_timestamp ts, t.total_gross_amount_after_discount ttc,
+                                k.company_name societe, COALESCE(k.is_b2b, 0) b2b
+                           FROM `transaction` t LEFT JOIN client k ON k.id = t.id_client
+                          WHERE t.id_shop = ? AND t.insert_timestamp >= ? AND t.insert_timestamp < ?
+                            AND t.ticket_key IN (SELECT g.ticket_key FROM (SELECT ticket_key FROM `transaction`
+                                                  WHERE id_shop = ? AND insert_timestamp >= ? AND insert_timestamp < ?
+                                                  GROUP BY ticket_key HAVING SUM(total_gross_amount_after_discount) >= ?) g)',
+            [$shop, $de, $a, $shop, $de, $a, $seuil]);
+    } catch (Throwable $e) { return []; }
+}
+
+/** La réponse de la route (sans la garde) : les jours de la semaine du $du face au N-1, le coefficient, les commandes, les creux. */
+function eqcDonnees(int $shop, string $du, string $auj): array
+{
+    $dates = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
+    $n1du = date('Y-m-d', strtotime($du . ' -364 days')); $n1au = date('Y-m-d', strtotime($n1du . ' +6 days'));
+    // Les 8 semaines du coefficient : finies avant la semaine d'aujourd'hui ; la semaine N-1 lue avec elles.
+    $dim = date('Y-m-d', strtotime(date('Y-m-d', strtotime('monday this week', strtotime($auj))) . ' -1 day'));
+    $per = function_exists('vsPeriodes') ? vsPeriodes('semaine', $dim, EQC_SEMAINES) : [];
+    $pseudo = ['du' => $n1du, 'jusqua' => $n1au, 'du1' => $n1du, 'au1' => $n1au, 'futur' => false];
+    $lu = function_exists('vsLireMagasin') ? vsLireMagasin($shop, array_merge($per, [$pseudo])) : ['panel' => [], 'caisse' => []];
+    $caN1 = [];
+    for ($d = $n1du; $d <= $n1au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
+        foreach (['panel', 'caisse'] as $src) {
+            $x = $lu[$src][$d] ?? null;
+            if (is_array($x) && (float) ($x['ca'] ?? 0) > 0) { $caN1[$d] = ['ca' => (float) $x['ca'], 'source' => $src]; break; }
+        }
+    }
+    $m = $per !== [] && function_exists('vsMagasin') ? vsMagasin($shop, $per, $lu) : ['periodes' => [], 'n1Motif' => null];
+    $sem = array_map(static fn ($p) => ['ca' => $p['source'] !== null ? (float) $p['ca'] : null, 'jours' => (int) $p['jours'],
+        'caN1' => is_array($p['n1'] ?? null) ? (float) $p['n1']['ca'] : null, 'joursN1' => is_array($p['n1'] ?? null) ? (int) $p['n1']['jours'] : 0], (array) $m['periodes']);
+    $jours = eqcJours($dates, $caN1, eqcCommandes(eqcLignesCommandes($shop, $n1du, $n1au, EQP_GROSSE_CDE), EQP_GROSSE_CDE), eqpCreuxSemaine($shop, $dates));
+    return ['shop' => $shop, 'du' => $du, 'jours' => $jours, 'coef' => eqcCoef($sem),
+        'n1Motif' => $caN1 !== [] ? null : ($m['n1Motif'] ?? null ?: 'pas de N-1 : aucune vente lue la même semaine l’an passé'),
+        'seuilCommande' => EQP_GROSSE_CDE];
+}
+
+/** GET /dashboard/equipe/semaine/chiffre?shop=&du= — le lundi de la semaine, à un an au plus ; gardé une heure. */
+function ep_equipe_chiffre(): array
+{
+    $shop = eqpShop();
+    if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
+    $du = (string) ($_GET['du'] ?? '');
+    $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) ? strtotime($du) : false;
+    if ($t === false || date('Y-m-d', $t) !== $du || (int) date('N', $t) !== 1 || abs($t - time()) > 400 * 86400) {
+        return eqpErreur(422, 'du : le lundi de la semaine, AAAA-MM-JJ, à un an au plus');
+    }
+    $cle = 'eqcChiffre:' . $shop . ':' . $du;
+    $g = setting($cle);
+    if (is_array($g) && is_array($g['r'] ?? null) && time() - (int) ($g['le'] ?? 0) <= EQC_GARDE) { return $g['r']; }
+    $r = eqcDonnees($shop, $du, date('Y-m-d'));
+    try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, json_encode(['le' => time(), 'r' => $r])]); }
+    catch (Throwable $e) { /* sans garde : relu la prochaine fois */ }
+    return $r;
+}
+
+/** Les routes du chiffre de l'assistant (branchées dans eqpRoute, après le contrôle de l'option). */
+function eqcRoute(string $method, string $path): ?array
+{
+    if ($method === 'GET' && $path === '/dashboard/equipe/semaine/chiffre') { return ep_equipe_chiffre(); }
+    return null;
+}

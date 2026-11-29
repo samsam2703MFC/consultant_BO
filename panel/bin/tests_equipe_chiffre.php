@@ -118,5 +118,57 @@ verifie('7 jours, le N-1 à 364 jours', count($J) === 7 && $J[0]['date'] === '20
 verifie('le CA N-1 et sa source ; un jour N-1 sans vente reste vide', $J[0]['caN1'] === 1520.0 && $J[0]['source'] === 'panel' && $J[3]['source'] === 'caisse' && $J[1]['caN1'] === null && $J[1]['source'] === null);
 verifie('les commandes du jour N-1, les creux du jour', count($J[3]['commandes']) === 1 && $J[0]['commandes'] === [] && $J[0]['creux'] === [[840, 900]] && $J[1]['creux'] === null && $J[2]['creux'] === null);
 
+// --- la route --------------------------------------------------------------------------------------------------------
+echo "La route GET /dashboard/equipe/semaine/chiffre\n";
+http_response_code(200);
+$_GET = ['shop' => '4', 'du' => '2026-12-01'];
+$r = ep_equipe_chiffre();
+verifie('422 si du n’est pas un lundi', isset($r['error']) && http_response_code() === 422, json_encode($r));
+http_response_code(200);
+$_GET = ['shop' => '4', 'du' => '30/11/2026'];
+$r = ep_equipe_chiffre();
+verifie('422 si du n’est pas une date', isset($r['error']) && http_response_code() === 422);
+
+http_response_code(200);
+$VS['panel'] = ['2025-12-01' => ['ca' => 1520.0, 'tickets' => 300], '2025-12-02' => ['ca' => 1610.0, 'tickets' => 310]];
+$VS['caisse'] = ['2025-12-02' => ['ca' => 9999.0, 'tickets' => 1], '2025-12-04' => ['ca' => 1700.0, 'tickets' => 320]];
+$VS['semaines'] = array_fill(0, 8, [1060.0, 6, 1000.0, 6]);
+Db::$commandes = [['ticket' => 'A', 'ts' => '2025-12-04 09:12:00', 'ttc' => '420.00', 'societe' => 'Brasserie du Centre', 'b2b' => 1]];
+$CREUX = true;
+$_GET = ['shop' => '4', 'du' => '2026-11-30'];
+$r = ep_equipe_chiffre();
+$dimanche = date('Y-m-d', strtotime(date('Y-m-d', strtotime('monday this week')) . ' -1 day'));
+verifie('7 jours, le N-1 à 364 jours', count($r['jours'] ?? []) === 7 && $r['jours'][0]['dateN1'] === '2025-12-01' && $r['du'] === '2026-11-30', json_encode($r['jours'][0] ?? null));
+verifie('le panel d’abord, la caisse pour un jour que le panel n’a pas',
+    $r['jours'][0]['caN1'] === 1520.0 && $r['jours'][1]['caN1'] === 1610.0 && $r['jours'][1]['source'] === 'panel' && $r['jours'][3]['caN1'] === 1700.0 && $r['jours'][3]['source'] === 'caisse' && $r['jours'][2]['caN1'] === null);
+verifie('le coefficient sur les 8 semaines finies avant la semaine d’aujourd’hui', ($r['coef']['valeur'] ?? null) === 1.06 && $VS['periodes'] === ['semaine', $dimanche, 8], json_encode($VS['periodes']));
+verifie('la semaine N-1 lue avec les 8 semaines', in_array(['du' => '2025-12-01', 'jusqua' => '2025-12-07', 'du1' => '2025-12-01', 'au1' => '2025-12-07', 'futur' => false], $VS['lus'], true));
+verifie('les grosses commandes du jeudi N-1, le seuil rendu', count($r['jours'][3]['commandes']) === 1 && $r['jours'][3]['commandes'][0]['montant'] === 420.0 && $r['seuilCommande'] === 250.0 && $r['n1Motif'] === null);
+$sqlCde = end(Db::$sql);
+verifie('les commandes : la semaine N-1 du magasin, par ticket, à partir du seuil',
+    str_contains($sqlCde[0], 'ticket_key') && str_contains($sqlCde[0], 'HAVING') && $sqlCde[1] === [4, '2025-12-01 00:00:00', '2025-12-08 00:00:00', 4, '2025-12-01 00:00:00', '2025-12-08 00:00:00', 250.0], json_encode($sqlCde[1]));
+verifie('les creux habituels de chaque jour', $r['jours'][0]['creux'] === [[840, 900]] && $r['jours'][6]['creux'] === [[840, 900]], json_encode($r['jours'][0]['creux']));
+verifie('gardée une heure', (bool) array_filter(Db::$exec, static fn ($e) => str_contains($e[0], 'ceo_app_setting') && $e[1][0] === 'eqcChiffre:4:2026-11-30'));
+
+$REGLAGES['eqcChiffre:4:2026-11-30'] = ['le' => time(), 'r' => ['shop' => 4, 'du' => '2026-11-30', 'jours' => [], 'garde' => true]];
+$r = ep_equipe_chiffre();
+verifie('relue dans l’heure sans relire le panel', ($r['garde'] ?? false) === true);
+unset($REGLAGES['eqcChiffre:4:2026-11-30']);
+
+$VS['panel'] = []; $VS['caisse'] = []; $VS['motif'] = 'pas de N-1 : la caisse a sonné pour la première fois le 12/02/2026';
+Db::$commandes = []; $CREUX = false;
+$_GET = ['shop' => '5', 'du' => '2026-11-30'];
+$r = ep_equipe_chiffre();
+verifie('sans N-1 : le motif, aucun CA N-1, aucun creux', $r['n1Motif'] === $VS['motif'] && array_filter(array_column($r['jours'], 'caN1')) === [] && $r['jours'][0]['creux'] === null, json_encode($r['n1Motif']));
+
+http_response_code(200);
+Db::$options = '{"assistant":false}';
+$r = eqpRoute('GET', '/dashboard/equipe/semaine/chiffre');
+verifie('l’option « Assistant » éteinte : 403, motif option', ($r['motif'] ?? null) === 'option' && http_response_code() === 403, json_encode($r));
+Db::$options = '{"assistant":true}';
+http_response_code(200);
+$r = eqpRoute('GET', '/dashboard/equipe/semaine/chiffre');
+verifie('l’option allumée : la route répond', isset($r['jours']) && count($r['jours']) === 7);
+
 echo "\n" . $ok . ' ok, ' . $ko . " KO\n";
 exit($ko > 0 ? 1 : 0);

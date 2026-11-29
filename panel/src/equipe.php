@@ -96,6 +96,7 @@ function eqpOptionsRoute(string $method, string $path): array
         $path === '/dashboard/equipe/semaine/recopie' && $method === 'GET' => ['recopie', 'assistant'],
         $path === '/dashboard/equipe/semaine/recopie' => ['recopie'],
         $path === '/dashboard/equipe/semaine/creer' => ['assistant'],
+        $path === '/dashboard/equipe/semaine/chiffre' => ['assistant'],      // le chiffre N-1 de l'assistant (29/11/2026)
         $path === '/dashboard/equipe/semaine/taches' => ['taches'],
         default => [],
     };
@@ -150,6 +151,8 @@ function eqpRoute(string $method, string $path): ?array
     if (function_exists('eqfRoute') && ($c = eqfRoute($method, $path)) !== null) { return $c; }
     // Les absences, les congés et leurs remplacements (27/11/2026, panel/src/equipe_absences.php).
     if (function_exists('eqaRoute') && ($c = eqaRoute($method, $path)) !== null) { return $c; }
+    // Le chiffre de l'assistant de la semaine : le N-1, le coefficient, les grosses commandes (29/11/2026, panel/src/equipe_chiffre.php).
+    if (function_exists('eqcRoute') && ($c = eqcRoute($method, $path)) !== null) { return $c; }
     if ($method === 'GET' && $path === '/dashboard/equipe/carte') { return ep_equipe_carte(); }
     if ($method === 'POST' && $path === '/dashboard/equipe/postes') { return wr_equipe_postes(); }
     if ($method === 'GET' && $path === '/dashboard/equipe/planning') { return ep_equipe_planning(); }
@@ -1200,6 +1203,20 @@ function eqpTachesPlaces(int $shop, string $du, string $au): array
 }
 
 /** GET /dashboard/equipe/semaine/taches?shop=&du= — les creux habituels de chaque jour, les tâches qui peuvent y aller, celles posées. */
+/**
+ * Les creux habituels de chaque jour (les temps morts, eqpTempsMorts) : [date => [[de, a], …] en minutes], ou null quand
+ * moins de deux jours d'habitude sont mesurés. Les tâches des creux et le chiffre de l'assistant (29/11/2026) les lisent.
+ */
+function eqpCreuxSemaine(int $shop, array $jours): array
+{
+    $creux = [];
+    foreach ($jours as $d) {
+        $t = eqpTempsMorts($shop, $d);
+        $creux[$d] = empty($t['indispo']) && (int) ($t['habitude']['jours'] ?? 0) >= 2 ? array_values((array) $t['habitude']['creux']) : null;
+    }
+    return $creux;
+}
+
 function ep_equipe_taches(): array
 {
     $shop = eqpShop();
@@ -1207,14 +1224,8 @@ function ep_equipe_taches(): array
     $du = (string) ($_GET['du'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(422, 'du : AAAA-MM-JJ'); }
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
-    $creux = []; $lus = 0;
-    foreach ($jours as $d) {
-        $t = eqpTempsMorts($shop, $d);
-        $ok = empty($t['indispo']) && (int) ($t['habitude']['jours'] ?? 0) >= 2;
-        $creux[$d] = $ok ? array_values((array) $t['habitude']['creux']) : null;
-        if ($ok) { $lus++; }
-    }
-    return ['shop' => $shop, 'du' => $du, 'creux' => $creux, 'joursLus' => $lus, 'taches' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[6])];
+    $creux = eqpCreuxSemaine($shop, $jours);
+    return ['shop' => $shop, 'du' => $du, 'creux' => $creux, 'joursLus' => count(array_filter($creux, static fn ($c) => $c !== null)), 'taches' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[6])];
 }
 
 /**
