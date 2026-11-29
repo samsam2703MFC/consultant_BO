@@ -28,11 +28,15 @@ putenv('TROOPER_SMSAPI_URL=http://127.0.0.1:18934');
 putenv("FAUX_SMS_JOURNAL=$tmp/sms.jsonl");
 putenv("FAUX_JOURNAL=$journal");
 putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
+putenv('TROOPER_SOCIAL_URL=http://127.0.0.1:18935');
+putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
+putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
 $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", __DIR__ . '/faux_claude.php'], [1 => ['file', "$tmp/faux.log", 'a'], 2 => ['file', "$tmp/faux.log", 'a']], $p1, null, null);
 $serv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], [1 => ['file', "$tmp/site.log", 'a'], 2 => ['file', "$tmp/site.log", 'a']], $p2, $site, null);
 usleep(600000);
-register_shutdown_function(function () use ($faux, $serv, $tmp) { proc_terminate($faux); proc_terminate($serv); exec('rm -rf ' . escapeshellarg($tmp)); });
+$social = proc_open([PHP_BINARY, '-S', '127.0.0.1:18935', __DIR__ . '/faux_social.php'], [1 => ['file', "$tmp/social.log", 'a'], 2 => ['file', "$tmp/social.log", 'a']], $p5, null, null);
+register_shutdown_function(function () use ($faux, $serv, $social, $tmp) { proc_terminate($faux); proc_terminate($serv); proc_terminate($social); exec('rm -rf ' . escapeshellarg($tmp)); });
 $requetes = function () use ($journal): array { return is_file($journal) ? array_map(fn($l) => json_decode($l, true), file($journal, FILE_IGNORE_NEW_LINES)) : []; };
 
 require $lib;
@@ -375,6 +379,37 @@ $aid2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'sms' ORDER BY 
 [$c] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid2]);
 ok('refusé : rien ne part', tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid2]) === 'refuse' && count(file("$tmp/sms.jsonl")) === 2);
 proc_terminate($fsms);
+echo "Les posts Facebook (module Social)\n";
+$fbEtat = fn(): array => json_decode((string) @file_get_contents("$tmp/social.json"), true) ?: ['publications' => 0];
+$noms = array_column(tr_outils('troop'), 'name');
+ok('Troop a les outils Facebook (préparer, publier)', in_array('preparer_post_facebook', $noms, true) && in_array('publier_post_facebook', $noms, true));
+$qf = tr_inserer('troop_questions', ['texte' => 'fais un post pour la brioche à Halle', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tf, $ef] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Nouvelle brioche à {ville} !', 'image' => 'https://cdn.example/brioche.jpg', 'pages' => ['halle']], ['question_id' => $qf]);
+$af = tr_un("SELECT * FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+ok('préparer : un brouillon, rien de publié, une action à confirmer', !$ef && str_contains($tf, 'RIEN n\'est publié') && $af && $af['statut'] === 'attente' && ($fbEtat()['publications'] ?? 0) === 0, $tf);
+[$tf2, $ef2] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Bruxelles']], []);
+[$tf3, $ef3] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Wavre']], []);
+ok('une Page inconnue, ou sans Page Facebook : refusée, et il dit lesquelles existent', $ef2 && str_contains($tf2, 'Halle') && $ef3 && str_contains($tf3, 'pas de Page Facebook'), "$tf2 | $tf3");
+[$c, , $jq] = $http('GET', "questions.php?id=$qf");
+$apf = $jq['question']['actions'][0]['apercu'] ?? [];
+ok('l\'écran reçoit l\'aperçu : la Page, le message tel que publié, la photo', $c === 200 && ($apf['pages'][0]['nom'] ?? '') === 'Halle'
+    && ($apf['pages'][0]['message'] ?? '') === 'Nouvelle brioche à Halle !' && ($apf['images'][0] ?? '') === 'https://cdn.example/brioche.jpg', json_encode($jq));
+$qok = tr_inserer('troop_questions', ['texte' => 'ok merci', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qok]);
+ok('publier sans que le PDG l\'ait demandé en toutes lettres : refusé, rien ne part', $ep && ($fbEtat()['publications'] ?? 0) === 0
+    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'attente', $tp);
+$qgo = tr_inserer('troop_questions', ['texte' => 'parfait, poste-le', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
+ok('« poste-le » : publié sur la Page de Halle, l\'action est faite', !$ep && str_contains($tp, 'Publié sur Facebook : Halle') && ($fbEtat()['publications'] ?? 0) === 1
+    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'fait', $tp);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
+ok('le redemander ne republie pas', !$ep && str_contains($tp, 'déjà publié') && ($fbEtat()['publications'] ?? 0) === 1, $tp);
+tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Le pain du dimanche'], ['question_id' => $qf]);
+$af2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+[$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $af2]);
+ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$af2]) === 'fait'
+    && str_contains((string) tr_val('SELECT resultat FROM troop_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
+
 echo "Une mission en vrais processus\n";
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission en vrai']);
 $mid = (int) tr_val("SELECT id FROM troop_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");

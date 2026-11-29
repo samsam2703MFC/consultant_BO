@@ -70,6 +70,15 @@ function tr_outils(string $role): array {
             tr_o('envoyer_sms', "Prépare un SMS (SMSAPI) : le PDG voit le numéro et le texte, et confirme sur l'écran ; seulement alors il part. Numéro international (+32…) ou belge (04…). Texte court, signé si besoin ; 918 caractères au plus.",
                 ['numero' => $s('numéro du destinataire'), 'message' => $s('le texte du SMS'), 'destinataire' => $s('à qui (nom, rôle), pour l\'écran du PDG')],
                 ['numero', 'message']),
+        ], !tr_facebook_actif() ? [] : [
+            // Les posts Facebook (29/11/2026, src/facebook.php) : par le module Social, au jeton de service des portails.
+            tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, la photo). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Image : une photo EXISTANTE par son adresse https (photo produit du catalogue via cockpit_lire, ou médiathèque via marketing_module_lire /media-assets) ; sans photo convenable, un post texte. Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme.",
+                ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais, si la Page est bilingue (facultatif)'),
+                 'image' => $s('adresse https d\'une photo existante (facultatif)'), 'lien' => $s('lien à mettre sous le post (facultatif)'),
+                 'pages' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (« Halle ») ; vide = la page de la marque'],
+                 'titre' => $s('titre court, pour le calendrier')], ['texte']),
+            tr_o('publier_post_facebook', "Publie MAINTENANT un post Facebook préparé (action en attente). SEULEMENT quand le PDG le demande en toutes lettres dans son dernier message (« poste-le », « publie-le ») : jamais de toi-même, jamais sur un « ok » vague. Sinon, il le publie lui-même avec le bouton de l'écran.",
+                ['action' => ['type' => 'integer', 'description' => 'le numéro du post (#) donné par preparer_post_facebook']], ['action']),
         ]);
     }
     $fin = tr_o('rendre_rapport', 'Termine ta tâche : ton rapport en markdown (vérifié, trouvé avec dépôt/chemin:ligne, incertain) et un résumé de deux phrases.',
@@ -241,6 +250,8 @@ function tr_outil_statut(string $nom, $in): array {
         'etat_missions' => ['concentre', 'Je regarde où en sont les missions'],
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
+        'preparer_post_facebook' => ['idee', 'Je prépare le post Facebook'],
+        'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
         'cockpit_lire' => ['cherche', 'Je regarde le cockpit : ' . ($d['chemin'] ?? '')],
@@ -379,6 +390,15 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     'titre' => mb_substr($txt('titre'), 0, 255), 'params' => json_encode(['depot' => $d['nom_complet'], 'titre' => $txt('titre'), 'description' => $txt('description'), 'fichiers' => $f], JSON_UNESCAPED_UNICODE),
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
                 return ["Pull request #$id en attente : le PDG voit la proposition (" . count($f) . " fichier(s) dans {$d['nom_complet']}) et doit la confirmer sur l'écran. Rien n'est encore envoyé.", false];
+            }
+            case 'preparer_post_facebook':
+                return tr_fb_preparer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true), $ctx);
+            case 'publier_post_facebook': {
+                // La garde du serveur : le PDG l'a demandé en toutes lettres dans SA dernière question.
+                if (!tr_fb_demande_explicite(isset($ctx['question_id']) ? (int) $ctx['question_id'] : null))
+                    return ["Le PDG n'a pas demandé de publier dans son dernier message : rien n'est publié. Il touche « Publier » sous l'aperçu, ou te dit « poste-le ».", true];
+                try { return [tr_fb_publier((int) ($in['action'] ?? 0)), false]; }
+                catch (Throwable $e) { return ['Publication refusée : ' . tr_sans_secret($e->getMessage()), true]; }
             }
             case 'envoyer_sms': {
                 $num = tr_sms_numero($txt('numero'));
