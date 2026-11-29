@@ -280,3 +280,13 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 @media (max-width: 900px) { .sortes { grid-template-columns: 1fr; } }
 .fiche-tab td { vertical-align: top; } .fiche-tab td:first-child, .fiche-tab td.c, .fiche-tab td.actions { padding-top: 12px; } .fiche-tab textarea { min-height: 48px; line-height: 1.45; }
 .q-essai > td { background: #faf7f2; padding: 10px 12px 14px; } .q-essai .grille { margin-top: 8px; max-width: 760px; } .q-tab td.actions .btn { margin-bottom: 3px; }
+
+/* L'ordre des choses (Sam : « les humeurs dépendent d'un scoring, ce scoring vient d'un tableau ») : 1 → 2 → 3. */
+.chaine { display: flex; align-items: stretch; gap: 8px; margin: 0 0 14px; }
+.chaine .fleche { align-self: center; color: #b8b2a8; font-size: 20px; }
+.maillon { flex: 1; text-align: left; border: 1px solid var(--trait); background: #fff; border-radius: 10px; padding: 10px 14px; cursor: pointer; font: inherit; display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; }
+.maillon span { grid-row: span 2; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #f0ece6; font: 600 12px 'Gotham', sans-serif; }
+.maillon small { color: #7a736a; font-size: 12px; }
+.maillon.on { border-color: var(--rubis); box-shadow: 0 0 0 1px var(--rubis); }
+.maillon.on span { background: var(--rubis); color: #fff; }
+.scoring-tab tr.hors td { color: #9a948b; }
