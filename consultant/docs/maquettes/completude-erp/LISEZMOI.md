@@ -26,7 +26,7 @@ en dessous.
 | Allergènes | `allergene` ou `grouped_allergens` | 80,4 % |
 | Marge attendue | `expected_margin` renseignée | 57,7 % |
 
-## V2 (29/11/2026, en attente de validation)
+## V2 (29/11/2026, validée : « push online », et codée)
 
 Sam : « ça on retire [Coût plausible, Coût sur achats réels] et on laisse le nombre de produits reliés à une matière première
 dans les recettes (comme le food cost), attention au double emploi » ; puis le choix « Matières → recettes ».

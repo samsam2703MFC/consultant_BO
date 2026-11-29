@@ -201,6 +201,15 @@ verifie('la matière orpheline porte sa valeur de stock', abs((float) ($par['orp
 
 echo "Ordre et couverture\n";
 verifie('les matières orphelines ferment la liste', end($a['lignes'])['regle'] === 'orph');
+// Le résumé des matières (29/11/2026, Complétude ERP) : les mêmes données que la règle des orphelines.
+verifie('résumé des matières : 2 en stock hors emballage, 1 en recette (la farine), 1 jamais (le sucre perlé, sa valeur)',
+    ($a['matieres']['juge'] ?? false) === true && $a['matieres']['enStock'] === 2 && $a['matieres']['enRecette'] === 1 && $a['matieres']['jamais'] === 1
+    && $a['matieres']['top'] === [['nom' => 'Sucre perlé', 'valeur' => 11.2]] && $a['matieres']['doublons'] === [], json_encode($a['matieres'] ?? null));
+$Sd = $S; $Sd[2] = ['m960' => ['mid' => 960, 'nom' => 'Crème 35%', 'cat' => 'Crèmerie', 'q' => 2, 'u' => 'l'], 'm961' => ['mid' => 961, 'nom' => 'CREME 35 %', 'cat' => 'Crèmerie', 'q' => 1, 'u' => 'l']];
+$ad = vfRegles($mags, $V, $D, $R, $M, $Sd, 0.05, 30);
+verifie('doublons possibles : la même crème sous trois fiches (deux en stock, une en recette), accents, casse et ponctuation retirés',
+    ($ad['matieres']['doublons'] ?? null) === [['noms' => ['Crème 35 %', 'Crème 35%', 'CREME 35 %'], 'mids' => [901, 960, 961]]], json_encode($ad['matieres']['doublons'] ?? null));
+verifie('vfNomNormal : « Crème 35 % » = « CREME 35% »', vfNomNormal('Crème 35 %') === 'creme 35' && vfNomNormal('CREME 35%') === 'creme 35');
 $cas = array_map(static fn ($l) => $l['ca'], array_filter($a['lignes'], static fn ($l) => $l['regle'] !== 'orph'));
 $tri = $cas; rsort($tri);
 verifie('le reste est classé par CA concerné, du plus grand au plus petit', array_values($cas) === $tri);
@@ -215,6 +224,7 @@ echo "Recettes pas encore lues\n";
 $b = vfRegles($mags, $V, $D, [], [], [], 0.05, 30);
 verifie('sans recette lue : les règles de structure attendent, la liste à lire est complète', count($b['aLire']) === 8 && !isset(array_column($b['lignes'], null, 'regle')['vide']));
 verifie('sans recette lue : pas de jugement des matières orphelines', $b['recettes']['orphJugees'] === false);
+verifie('sans recette lue : le résumé des matières n’est pas jugé', ($b['matieres']['juge'] ?? true) === false && $b['matieres']['enStock'] === null);
 verifie('sans recette lue : le coût invraisemblable du Wrapps se voit déjà', in_array('inv', array_map(static fn ($l) => $l['regle'], array_filter($b['lignes'], static fn ($l) => $l['pid'] === 103)), true));
 verifie('la recette se lit dans le magasin qui vend le plus', ($b['aLire'][12] ?? null) === 5);
 

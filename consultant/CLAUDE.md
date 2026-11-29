@@ -35,9 +35,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `php consultant/bin/tests_categories_sections.php`.
 - **Complétude ERP** (29/11/2026, section du rail : Jauges de complétude, Catégories et sections, Recettes à corriger,
   Paramétrage produits ; `src/completude_erp.php`, écran `assets/js/completude-erp-*.js`) : huit jauges pondérées par les
-  ventes des 8 dernières semaines (catégorie → section, produit → secteur, recette, coût complet, coût plausible, achats
-  réels, allergènes, marge attendue), les formules (groupe « Bundle & Promotion ») écartées, **tout par l'API de TF Buddy**
-  (Sam : « tout est api tf buddy »). Tests : `php consultant/bin/tests_completude_erp.php`.
+  ventes des 8 dernières semaines (catégorie → section, produit → secteur, recette, coût complet, allergènes, marge attendue)
+  et « Matières reliées aux recettes » (v2 du 29/11 : comptée en matières, les doublons possibles ; elle lit le résumé que
+  l'analyse de Recettes à corriger garde, `vfRegles` › `matieres`, rien de relu), les formules (groupe « Bundle & Promotion »)
+  écartées, **tout par l'API de TF Buddy** (Sam : « tout est api tf buddy »). Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

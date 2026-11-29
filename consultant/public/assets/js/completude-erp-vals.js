@@ -33,8 +33,13 @@ export function valsCompletude(app, c){
   J.forEach(j => {
     let g = groupes.find(x => x.nom === j.groupe);
     if (!g) { g = { nom: j.groupe, jauges: [] }; groupes.push(g); }
-    g.jauges.push({ titre: j.titre, pct: j.pct == null ? '—' : nf(j.pct, 1) + ' %', largeur: j.pct || 0, ton: ton(j.pct), manque: eur(j.manque), txt: j.txt,
-      fiche: j.fiche, top: (j.top || []).map(t => ({ nom: t.nom, ca: eur(t.ca) })),
+    const C = j.compte;
+    // Le message : les euros qui manquent ; pour la jauge des matières, comptée en matières ; sans mesure, pourquoi.
+    const message = j.pct == null ? { gras: '', txt: j.motif || 'pas encore mesuré' }
+      : C ? { gras: C.enRecette + ' matières sur ' + C.enStock, txt: 'en stock sont dans une recette vendue · ' + C.jamais + ' jamais · ' + C.doublons + ' doublon' + (C.doublons > 1 ? 's' : '') + ' possible' + (C.doublons > 1 ? 's' : '') }
+      : { gras: eur(j.manque), txt: j.txt };
+    g.jauges.push({ titre: j.titre, pct: j.pct == null ? '—' : nf(j.pct, 1) + ' %', largeur: j.pct || 0, ton: ton(j.pct), message,
+      fiche: j.fiche, top: (j.top || []).map(t => ({ nom: t.nom, ca: t.note || (C ? eur(t.ca) + ' en stock' : eur(t.ca)) })),
       page: ({ catSections: 'Catégories et sections', paramProduits: 'Paramétrage produits', verifRecettes: 'Recettes à corriger', verifMatieres: 'Matières & inventaires' })[j.page] || j.page,
       ouvrir: () => app.setState({ screen: j.page }) });
   });

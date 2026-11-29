@@ -78,14 +78,23 @@ $P = [
 echo "Le calcul\n";
 $R = cplCalcul($L, $CATS, $P);
 $J = array_column($R['jauges'], null, 'cle');
-verifie('huit jauges, dans l’ordre des trois groupes', array_column($R['jauges'], 'cle') === ['zone', 'secteur', 'recette', 'cout', 'plausible', 'reels', 'allergenes', 'marge'] && $J['zone']['groupe'] === 'Le planning par section' && $J['allergenes']['groupe'] === 'La vente et l’étiquette', json_encode(array_column($R['jauges'], 'cle')));
+verifie('sept jauges, dans l’ordre des trois groupes', array_column($R['jauges'], 'cle') === ['zone', 'secteur', 'recette', 'cout', 'matieres', 'allergenes', 'marge'] && $J['zone']['groupe'] === 'Le planning par section' && $J['allergenes']['groupe'] === 'La vente et l’étiquette', json_encode(array_column($R['jauges'], 'cle')));
 verifie('les formules écartées : le total sans le Lunch', $R['total'] === 1000.0 && $R['formules'] === 5000.0, json_encode([$R['total'], $R['formules']]));
 verifie('catégorie → section : 700 / 1 000, la catégorie qui manque', $J['zone']['pct'] === 70.0 && $J['zone']['manque'] === 300.0 && $J['zone']['top'] === [['nom' => 'Tartes', 'ca' => 300.0]], json_encode($J['zone']));
 verifie('produit → secteur : 70 %', $J['secteur']['pct'] === 70.0 && $J['secteur']['top'][0]['nom'] === 'Tarte au riz');
-verifie('coût complet 70 %, plausible 70 %, achats réels 70 %', $J['cout']['pct'] === 70.0 && $J['plausible']['pct'] === 70.0 && $J['reels']['pct'] === 70.0, json_encode([$J['cout']['pct'], $J['plausible']['pct'], $J['reels']['pct']]));
+verifie('coût complet 70 %', $J['cout']['pct'] === 70.0, json_encode($J['cout']['pct']));
+verifie('sans résumé des matières : la jauge le dit, sans pourcentage', $J['matieres']['pct'] === null && str_contains($J['matieres']['motif'] ?? '', 'pas encore faite'));
+$RM = cplCalcul($L, $CATS, $P, ['juge' => true, 'enStock' => 385, 'enRecette' => 312, 'jamais' => 73,
+    'top' => [['nom' => 'Crème 35 %', 'valeur' => 412.0], ['nom' => 'Sucre perlé', 'valeur' => 11.2]],
+    'doublons' => [['noms' => ['Beurre 82 %', 'BEURRE 82%'], 'mids' => [1, 2]], ['noms' => ['Sucre glace', 'Sucre Glace'], 'mids' => [3, 4]]]]);
+$JM = array_column($RM['jauges'], null, 'cle')['matieres'];
+verifie('matières reliées aux recettes : 312 sur 385, comptées en matières', $JM['pct'] === 81.0 && $JM['compte'] === ['enStock' => 385, 'enRecette' => 312, 'jamais' => 73, 'doublons' => 2] && $JM['manque'] === null, json_encode($JM));
+verifie('ce qui manque : la matière qui pèse le plus en stock, puis les doublons', array_column($JM['top'], 'nom') === ['Crème 35 %', 'Beurre 82 % ↔ BEURRE 82%', 'Sucre glace ↔ Sucre Glace'] && $JM['top'][1]['note'] === 'doublon' && $JM['top'][0]['ca'] === 412.0, json_encode($JM['top']));
+$RN = cplCalcul($L, $CATS, $P, ['juge' => false, 'enStock' => null]);
+verifie('résumé pas encore jugé : la jauge le dit', array_column($RN['jauges'], null, 'cle')['matieres']['pct'] === null && str_contains(array_column($RN['jauges'], null, 'cle')['matieres']['motif'], 'pas encore lu'));
 verifie('les jauges de la fiche : sur les seuls produits lus (900 €)', $J['recette']['base'] === 900.0 && $J['recette']['pct'] === 66.7 && $J['allergenes']['pct'] === 100.0 && $J['marge']['pct'] === 66.7, json_encode([$J['recette'], $J['allergenes']['pct'], $J['marge']['pct']]));
 verifie('la part des ventes dont la fiche est lue', $R['fichesLues'] === 90.0);
-verifie('chaque jauge dit où compléter', $J['zone']['page'] === 'catSections' && $J['cout']['page'] === 'verifRecettes' && $J['reels']['page'] === 'verifMatieres' && $J['marge']['page'] === 'paramProduits');
+verifie('chaque jauge dit où compléter', $J['zone']['page'] === 'catSections' && $J['cout']['page'] === 'verifRecettes' && $J['matieres']['page'] === 'verifRecettes' && $J['marge']['page'] === 'paramProduits');
 $R0 = cplCalcul([], $CATS, []);
 verifie('aucune vente : des jauges vides, pas de division par zéro', $R0['total'] === 0.0 && $R0['jauges'][0]['pct'] === null);
 
