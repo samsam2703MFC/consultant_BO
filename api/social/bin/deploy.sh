@@ -129,6 +129,12 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "$LOCAL_BASE/uploads/__absent__.pn
 [[ "$code" == "404" ]] && log "OK  un visuel absent rend 404" || warn "uploads absent → HTTP $code (404 attendu)"
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1${MKT_ALIAS}/Affiche%20avis.html")
 [[ "$code" == "200" ]] && log "OK  affiche avis servie" || { warn "Affiche avis → HTTP $code"; fail=1; }
+# La connexion (29/11/2026) : le module est FERMÉ sans session réseau du Marketing ; il doit savoir la lire,
+# sinon l'écran Social refuse tout le monde. Et sans session, l'état du module ne se lit plus.
+if grep -q '"marketing":true' <<<"$st"; then log "OK  connexion du Marketing reconnue (MAR_SESSION_SECRET lu)"
+else warn "connexion du Marketing NON reconnue : MAR_SESSION_SECRET illisible pour www-data — l'écran Social refusera tout le monde"; fail=1; fi
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$LOCAL_BASE/api/v1/social/state")
+[[ "$code" == "401" ]] && log "OK  module fermé sans connexion (state → 401)" || { warn "state sans connexion → HTTP $code (401 attendu)"; fail=1; }
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$LOCAL_BASE/api/v1/social/franchise/etat")
 [[ "$code" == "401" || "$code" == "200" ]] && log "OK  API de l'espace franchisé (sans session ERP : HTTP $code)" || { warn "franchise/etat sans session → HTTP $code (401 ou 200 attendu)"; fail=1; }
 [[ "$fail" == "0" ]] && log "API Social en ligne : http://185.180.206.46${MKT_ALIAS}/api/v1/social/status" || { warn "Recette en échec."; exit 1; }
