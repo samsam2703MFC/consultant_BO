@@ -373,8 +373,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   propositions à valider) — depuis le 29/11/2026 (Sam : « mettre les postes en horizontal et dynamique ») dans une BANDE
   horizontale fixée sous l'en-tête (`#bande-postes`, `rendre()` d'`admin.js`), plus dans le rail : « Tous les postes », puis
   chaque poste en tuile HORIZONTALE (Sam : « avatar, poste à la ligne, pastille », puis « horizontal ; ok avec la couleur de la
-  pastille en shadow ») : le portrait à son humeur mesurée à gauche ; à droite le nom (3 lignes au plus) puis la pastille
-  (`.doux.hN` : fond blanc, texte et OMBRE de la couleur de l'humeur, « H5 · 74,6 % »), le poste ouvert surligné ; les tuiles se
+  pastille en shadow », « à mesurer doit être centré par rapport à l'avatar ») : à gauche le portrait à son humeur mesurée et,
+  centrée sous lui, la pastille (`.doux.hN` : le score ou « à mesurer », fond blanc, texte et OMBRE de la couleur de l'humeur ;
+  l'humeur Hn dans l'infobulle) ; à droite le nom (3 lignes au plus, coupure des mots longs) ; le poste ouvert surligné ; les tuiles se
   partagent la largeur (12 postes sur une ligne au bureau), la bande défile sur un petit écran ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
   Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
   maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues

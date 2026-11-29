@@ -133,25 +133,27 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* Les postes en BANDE horizontale (29/11/2026, Sam : « mettre les postes en horizontal et dynamique ») : fixée sous l'en-tête,
    au-dessus de chaque page ; chaque poste à son humeur mesurée (son portrait H1–H5), son score, ses propositions à valider ;
    le poste ouvert surligné ; elle défile quand les postes dépassent la largeur. */
-.bande-postes { position: fixed; top: 52px; left: 220px; right: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 8px 16px;
+.bande-postes { position: fixed; top: 52px; left: 220px; right: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px;
   background: rgba(246,243,239,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #e6e0d8; scrollbar-width: thin; }
 .bande-postes:empty { display: none; }
-.bande-postes .bp { flex: 1 1 0; min-width: 118px; max-width: 220px; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px;
+.bande-postes .bp { flex: 1 1 0; min-width: 112px; max-width: 220px; display: flex; align-items: center; gap: 5px; padding: 5px 5px 5px 4px;
   border-radius: 12px; background: #fff; border: 1px solid #ece6de; color: #3b3732; text-align: left; cursor: pointer; position: relative; }
 .bande-postes .bp:hover { border-color: #d9d0c4; }
 .bande-postes .bp.on { border-color: var(--rubis); box-shadow: 0 0 0 2px rgba(141,29,44,.10); }
 .bande-postes .bp.off { opacity: .45; }
-/* horizontal (Sam) : l'avatar à gauche ; à sa droite le poste, puis la pastille — fond blanc, la COULEUR de l'humeur en ombre */
-.bande-postes .bp .txt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.bande-postes .bp img { flex: none; width: 42px; height: 40px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
-.bande-postes .bp b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 11px; line-height: 1.15; }
-.bande-postes .bp .doux { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 10.5px; line-height: 16px; white-space: nowrap; background: #fff; color: #8a8277;
+/* horizontal (Sam) : à gauche l'avatar et, CENTRÉE sous lui, la pastille (fond blanc, la COULEUR de l'humeur en ombre) ;
+   à droite le poste */
+.bande-postes .bp .av { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bande-postes .bp img { flex: none; width: 38px; height: 36px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
+.bande-postes .bp b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 10.5px; line-height: 1.15;
+  min-width: 0; flex: 1; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+.bande-postes .bp .doux { display: inline-block; padding: 0 4px; border-radius: 5px; font-size: 8.5px; line-height: 14px; letter-spacing: -.1px; white-space: nowrap; background: #fff; color: #8a8277;
   box-shadow: 0 1px 5px rgba(122,115,106,.30); }
 .bande-postes .bp .doux.h1 { color: #1E6B35; box-shadow: 0 1px 6px rgba(30,142,62,.45); } .bande-postes .bp .doux.h2 { color: #3C7A4E; box-shadow: 0 1px 6px rgba(139,199,154,.70); }
 .bande-postes .bp .doux.h3 { color: #5E584F; box-shadow: 0 1px 6px rgba(160,150,135,.45); } .bande-postes .bp .doux.h4 { color: #95601F; box-shadow: 0 1px 6px rgba(242,182,109,.75); }
 .bande-postes .bp .doux.h5 { color: #A0392D; box-shadow: 0 1px 6px rgba(192,57,43,.45); }
 .bande-postes .bp .pastille { position: absolute; top: -5px; right: -5px; }
-.bande-postes .bp.tous { flex: none; min-width: 0; justify-content: center; padding: 6px 14px; font-weight: 600; font-size: 12.5px; }
+.bande-postes .bp.tous { flex: none; min-width: 0; justify-content: center; padding: 6px 10px; font-weight: 600; font-size: 12px; line-height: 1.2; }
 .bande-postes ~ .corps { padding-top: 150px; }
 .corps > .carte, .corps > .defile { max-width: none; }
 .postes { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }

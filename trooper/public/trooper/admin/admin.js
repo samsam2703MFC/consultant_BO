@@ -967,10 +967,10 @@
   function rendre() {
     const att = id => M.fo(id).propositions.length, tout = S.postes.reduce((n, p) => n + att(p.id), 0);
     // la bande des postes (en haut, horizontale) : chacun à son humeur mesurée, son score et ses propositions à valider
-    $('#bande-postes').innerHTML = `<button data-s="postes" class="bp tous ${section === 'postes' ? 'on' : ''}">Tous les postes${tout ? ` <span class="pastille">${tout}</span>` : ''}</button>`
+    $('#bande-postes').innerHTML = `<button data-s="postes" class="bp tous ${section === 'postes' ? 'on' : ''}">Tous les<br>postes${tout ? ` <span class="pastille">${tout}</span>` : ''}</button>`
       + S.postes.map(p => { const m = J.g(p.id).mesure, h = m && m.humeur;
         return `<button data-s="poste:${esc(p.id)}" class="bp ${p.actif ? '' : 'off'} ${posteId() === p.id ? 'on' : ''}" title="${esc(p.nom)}${h ? ' · ' + esc(S.humeurs.bilans[h]) : ''}">
-          <img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt=""><span class="txt"><b>${esc(p.nom)}</b><span class="doux ${h ? 'h' + h : ''}">${h ? `H${h} · ${J.pct(m.score)}` : p.actif ? 'à mesurer' : 'inactif'}</span></span>
+          <span class="av"><img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt=""><span class="doux ${h ? 'h' + h : ''}">${h ? J.pct(m.score) : p.actif ? 'à mesurer' : 'inactif'}</span></span><b>${esc(p.nom)}</b>
           ${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`; }).join('');
     { const on = $('#bande-postes .bp.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#menu [data-s="postes"]').textContent = 'Tous les postes' + (tout ? ` (${tout})` : '');
