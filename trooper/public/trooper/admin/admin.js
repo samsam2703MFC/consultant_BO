@@ -116,7 +116,15 @@
           <small class="aide">H${n}</small><input type="text" data-bilan="${n}" value="${esc(h.bilans[n])}"></div>`).join('')}</div>
           <div class="ligne" style="margin-top:12px"><label class="interrupteur"><input type="checkbox" id="crier" ${h.crier ? 'checked' : ''}>Troop crie quand quelque chose ne va pas</label><span class="esp"></span><button class="btn" id="h-ok">Enregistrer</button></div></div>
         <div class="carte"><h2>Caractère</h2><p class="aide">Les curseurs de sa table (une nouvelle version à chaque changement ; les conversations en cours l'apprennent).</p>
-          ${curseur('humour', 'Humour')}${curseur('franchise', 'Franchise')}${curseur('concision', 'Concision')}${curseur('autonomie', 'Autonomie')}</div>`;
+          ${curseur('humour', 'Humour')}${curseur('franchise', 'Franchise')}${curseur('concision', 'Concision')}${curseur('autonomie', 'Autonomie')}</div>
+        <div class="carte"><div class="ligne"><h2 style="margin:0">Les seuils de chaque poste</h2><span class="esp"></span><button class="btn petit fonce" id="jauges-mesurer">Mesurer tous les postes</button></div>
+          <p class="aide" style="margin:4px 0 8px">Seuil bas, seuil haut, l'écart divisé par 5 : la tranche où tombe son indicateur donne son humeur. Se règle sur la page du poste (onglet Ses 5 humeurs).</p>
+          <div class="defile"><table class="grille"><thead><tr><th>Poste</th><th>Indicateur</th><th>Sens</th><th class="c">Seuil bas</th><th class="c">Seuil haut</th><th class="c">Une tranche</th>${[1, 2, 3, 4, 5].map(n => `<th class="c">H${n}</th>`).join('')}<th>Maintenant</th></tr></thead><tbody>
+          ${S.postes.map(p => { const g = (S.jauges || {})[p.id] || {}, j = g.jauge, tr = j ? J.tranches(j) : null, u = j && j.unite ? ' ' + j.unite : '';
+            return `<tr><td><button class="btn petit" data-aller="poste:${p.id}/humeurs">${esc(p.nom)} ›</button></td>${j ? `<td>${esc(j.indicateur)}<small>${esc(S.jauge_sources[j.source] || j.source)}${j.chemin ? ' · ' + esc(j.chemin) : ''}</small></td>
+              <td><small>${j.sens === 'bas' ? 'plus bas = mieux' : 'plus haut = mieux'}</small></td><td class="c">${J.nb(j.bas)}${esc(u)}</td><td class="c">${J.nb(j.haut)}${esc(u)}</td><td class="c">${J.nb((j.haut - j.bas) / 5)}${esc(u)}</td>
+              ${[1, 2, 3, 4, 5].map(n => `<td class="c ${g.mesure && g.mesure.humeur === n ? 'cellule-on' : ''}"><small style="display:inline">${J.texte(tr[n], '', j.sens)}</small></td>`).join('')}`
+              : `<td colspan="10"><small>pas de jauge : il juge sur sa fiche</small></td>`}<td>${J.mesure(p.id)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
     },
     danses() {
       const d = S.danse, h = new Date().getHours();
@@ -178,6 +186,53 @@
     lire: z => [...z.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('[data-c]')].map(e => e.value)),
     ligneCtrl: (n, q, src) => `<tr><td class="n">${n}</td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(q).length / 60))}" placeholder="La question, oui / non">${esc(q)}</textarea></td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(src).length / 30))}" placeholder="/route ou onglet">${esc(src)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
     ligneSection: (n, t, c) => `<tr><td class="n">${n}</td><td><input type="text" data-c value="${esc(t)}" placeholder="(sans titre)"></td><td><textarea data-c rows="${Math.max(2, Math.ceil(String(c).length / 62))}">${esc(c)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
+  };
+  // --- les 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas, et on divise par 5, pour avoir les 5 shades of humor
+  // of the agent ») : les mêmes calculs que src/jauges.php (tr_jauge_humeur, tr_jauge_tranches), pour l'aperçu en direct.
+  const J = {
+    nb: v => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 2 }).format(+v),
+    tranches(j) {
+      const h = +j.haut, b = +j.bas, pas = (h - b) / 5, o = {};
+      for (let n = 1; n <= 5; n++) o[n] = j.sens === 'bas' ? [n === 1 ? null : b + (n - 1) * pas, n === 5 ? null : b + n * pas] : [n === 5 ? null : h - n * pas, n === 1 ? null : h - (n - 1) * pas];
+      return o;
+    },
+    // la borne commune à deux tranches va à la meilleure (comme tr_jauge_borne) : « ≥ 100 », « < 85 » ; plus bas = mieux, « ≤ 4 », « > 16 »
+    texte(t, u, sens) { const [de, a] = t, s = u ? ' ' + u : ''; return de === null ? `${sens === 'bas' ? '≤' : '<'} ${J.nb(a)}${s}` : a === null ? `${sens === 'bas' ? '>' : '≥'} ${J.nb(de)}${s}` : `${J.nb(de)} – ${J.nb(a)}${s}`; },
+    lire(z) { const o = {}; z.querySelectorAll('[data-j]').forEach(e => { o[e.dataset.j] = e.value; }); return o; },
+    valide: j => j.haut !== '' && j.bas !== '' && !isNaN(+j.haut) && !isNaN(+j.bas) && +j.haut > +j.bas,
+    // redessine les tranches sous les 5 portraits quand on change un seuil
+    apercu(z) {
+      const j = J.lire(z), ok = J.valide(j), tr = ok ? J.tranches(j) : null;
+      document.querySelectorAll('[data-tranche]').forEach(e => { e.textContent = ok ? J.texte(tr[e.dataset.tranche], j.unite, j.sens) : '—'; });
+      const pas = z.querySelector('[data-pas]'); if (pas) pas.textContent = ok ? `une tranche = ${J.nb((+j.haut - +j.bas) / 5)}${j.unite ? ' ' + j.unite : ''}` : 'le seuil haut doit être plus grand que le seuil bas';
+      z.querySelectorAll('.jauge-route').forEach(e => { e.hidden = j.source === 'objectif'; });
+    },
+    mesure(id) {
+      const g = (S.jauges || {})[id] || {}, m = g.mesure, u = g.jauge && g.jauge.unite ? ' ' + g.jauge.unite : '';
+      if (!g.jauge) return '<span class="aide" style="margin:0">pas de jauge : il juge sur sa fiche</span>';
+      if (!m) return '<span class="aide" style="margin:0">pas encore mesurée</span>';
+      return m.humeur ? `<b>${J.nb(m.valeur)}${esc(u)}</b> → <b>H${m.humeur}</b> · ${esc(S.humeurs.bilans[m.humeur])} <small class="aide" style="display:inline">(${quand(m.le)})</small>`
+        : `<span class="etiq rouge">mesure impossible</span> <small class="aide" style="display:inline">${esc(m.erreur)}</small>`;
+    },
+    form(p) {
+      const g = (S.jauges || {})[p.id] || {}, j = g.jauge || { indicateur: '', source: 'objectif', chemin: '', liste: '', groupe: '', filtre: '', champ: '', agregat: 'somme', sens: 'haut', haut: '', bas: '', unite: '' };
+      const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+      const t = (k, nom, ph, cl) => `<label class="champ ${cl || ''}">${nom}<input type="text" data-j="${k}" value="${esc(j[k] ?? '')}" placeholder="${esc(ph || '')}"></label>`;
+      const differe = JSON.stringify(g.jauge) !== JSON.stringify(g.defaut);
+      return `<div class="carte" data-jauge="${p.id}"><div class="ligne"><h2 style="margin:0">Ses seuils : bas, haut, l'écart divisé par 5</h2><span class="esp"></span><span>Maintenant : ${J.mesure(p.id)}</span></div>
+        <p class="aide" style="margin:6px 0 10px">Un indicateur, un seuil bas et un seuil haut : l'écart se divise en 5 tranches égales, de H1 (très content) au bon bout à H5 (pas content du tout) au mauvais ; au-delà des seuils, H1 ou H5. Quand la jauge mesure, c'est elle qui donne son humeur (ses réponses et ses rapports). Sans jauge, il juge sur sa fiche.${g.jauge ? '' : ' <b>Ce poste n\'a pas encore de jauge.</b>'}</p>
+        <div class="ligne">${t('indicateur', 'Indicateur', 'ex. % de l\'objectif du jour du réseau', 'large')}
+          <label class="champ">Lu où<select data-j="source">${opt(S.jauge_sources, j.source)}</select></label>
+          <label class="champ">Sens<select data-j="sens"><option value="haut" ${j.sens !== 'bas' ? 'selected' : ''}>plus haut = mieux</option><option value="bas" ${j.sens === 'bas' ? 'selected' : ''}>plus bas = mieux</option></select></label></div>
+        <div class="ligne jauge-route" ${j.source === 'objectif' ? 'hidden' : ''} style="margin-top:8px">${t('chemin', 'Route (GET ; {hier}, {mois}, {mois_hier})', '/controles/qualite?m={mois_hier}', 'large')}${t('liste', 'Liste des magasins', 'lignes')}${t('groupe', 'Champ du magasin', 'shop')}</div>
+        <div class="ligne jauge-route" ${j.source === 'objectif' ? 'hidden' : ''} style="margin-top:8px">${t('filtre', 'Filtre', 'date={hier}')}${t('champ', 'Le chiffre (a.b ; liste : champ, ou #etat=a_noter)', '#etat=a_noter', 'large')}
+          <label class="champ">Réseau =<select data-j="agregat">${opt(S.jauge_agregats, j.agregat)}</select></label></div>
+        <div class="ligne seuils" style="margin-top:10px"><label class="champ">Seuil bas<input type="number" step="any" data-j="bas" value="${esc(j.bas)}"></label>
+          <label class="champ">Seuil haut<input type="number" step="any" data-j="haut" value="${esc(j.haut)}"></label>${t('unite', 'Unité', '%')}
+          <span class="aide" data-pas style="margin:16px 0 0"></span><span class="esp"></span>
+          ${g.defaut && differe ? '<button class="btn petit" data-jauge-origine>Jauge d\'origine</button>' : ''}${g.jauge ? '<button class="btn petit" data-jauge-retirer>Retirer la jauge</button><button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button>' : ''}
+          <button class="btn fonce" data-jauge-ok>Enregistrer</button></div></div>`;
+    },
   };
   const M = {
     // tous les postes d'un coup : les blocs du cockpit (lignes, avec leurs KPI) × les postes (colonnes)
@@ -279,7 +334,8 @@
       const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
       return `<div class="tuiles">${tuile('Fiche', 'v' + f.version, f.revise_le ? 'formé le ' + quand(f.revise_le) : '')}${tuile('Leçons', f.lecons.length, f.propositions.length ? f.propositions.length + ' à valider' : '')}
           ${tuile('Réponses de ce poste', f.questions)}${tuile('Prochain rapport', r.prochain ? quand(r.prochain) : 'à la demande', esc(S.frequences[r.frequence] || ''))}
-          ${tuile('Contrôles automatiques', cs.filter(x => x.actif).length, cs.length + ' en tout')}</div>
+          ${tuile('Contrôles automatiques', cs.filter(x => x.actif).length, cs.length + ' en tout')}
+          <div class="tuile"><small class="aide">Humeur, par ses seuils</small><div class="chiffre" style="font-size:15px">${J.mesure(p.id)}</div></div></div>
         <div class="page-deux"><div class="carte poste role" data-poste="${p.id}"><h2>Son rôle</h2><div class="champs">${M.champs(p)}
           <div class="ligne"><span class="aide" style="margin:0">Vide = le texte d'origine. Les mots-clés font deviner le poste dès la question.</span><span class="esp"></span><button class="btn fonce" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
@@ -294,9 +350,11 @@
           <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
     },
     humeurs(p, f) {
-      return `<p class="aide">Ce qui le met dans chaque humeur : il donne ce bilan d'après les faits qu'il lit, et c'est ce portrait de lui qui s'affiche (Questions, rapports). Les noms des cinq bilans se règlent dans Troop → Humeurs.</p>
-        <div class="humeurs larges">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k); return `<div class="carte humeur champ-fiche" data-champ="${k}">
+      const g = (S.jauges || {})[p.id] || {}, tr = g.jauge ? J.tranches(g.jauge) : null, now = g.mesure && g.mesure.humeur;
+      return `${J.form(p)}<p class="aide">Ce qui le met dans chaque humeur : la tranche de sa jauge, et ce qu'il lit dans les faits. C'est ce portrait de lui qui s'affiche (Questions, rapports). Les noms des cinq bilans se règlent dans Troop → Humeurs.</p>
+        <div class="humeurs larges">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k); return `<div class="carte humeur champ-fiche ${now === n ? 'maintenant' : ''}" data-champ="${k}">
           <img src="${M.humeur(p, n)}" alt=""><b style="display:block;font-size:13px">H${n} · ${esc(S.humeurs.bilans[n])}</b>
+          <div class="tranche" data-tranche="${n}">${tr ? J.texte(tr[n], g.jauge.unite, g.jauge.sens) : '—'}</div>${now === n ? '<div class="etiq vert" style="margin:2px auto 4px;display:inline-block">maintenant</div>' : ''}
           <textarea style="min-height:200px;font-size:12.5px;line-height:1.45;text-align:left">${esc(f.fiche[k] || '')}</textarea>
           <div class="ligne" style="justify-content:center;gap:4px;margin-top:6px">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺ origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div></div>`; }).join('')}</div>`;
     },
@@ -441,6 +499,7 @@
       enregistrer(o, 'Poste enregistré.');
     }; });
     if (section === 'humeurs') {
+      $('#jauges-mesurer').onclick = e => { e.target.disabled = true; enregistrer({ op: 'jauge_mesurer', poste: 'tous' }, 'Tous les postes mesurés.'); };
       $('#h-ok').onclick = () => { const b = {}; c.querySelectorAll('[data-bilan]').forEach(x => { b[x.dataset.bilan] = x.value; }); enregistrer({ op: 'humeurs', bilans: b, crier: $('#crier').checked }); };
       c.querySelectorAll('[data-par]').forEach(x => {
         x.oninput = () => { c.querySelector(`[data-val="${x.dataset.par}"]`).textContent = x.value; };
@@ -497,6 +556,14 @@
     }
     const o = e.target.closest('[data-onglet]'); if (o && posteId()) { onglet = o.dataset.onglet; adresse(); rendre(); return; }
     const id = posteId(), b = e.target.closest('button'); if (!id || !b) return;
+    const jz = b.closest('[data-jauge]');
+    if (jz) {
+      if ('jaugeOk' in b.dataset) enregistrer({ op: 'jauge', poste: id, ...J.lire(jz) }, 'Seuils enregistrés : l\'humeur du poste suit sa jauge.');
+      else if ('jaugeMesurer' in b.dataset) { b.disabled = true; enregistrer({ op: 'jauge_mesurer', poste: id }, 'Mesuré.'); }
+      else if ('jaugeRetirer' in b.dataset) { if (confirm('Retirer la jauge ? Le poste jugera sur sa fiche.')) enregistrer({ op: 'jauge', poste: id, retirer: true }, 'Jauge retirée.'); }
+      else if ('jaugeOrigine' in b.dataset) enregistrer({ op: 'jauge_origine', poste: id }, 'Jauge d\'origine reprise.');
+      return;
+    }
     if (b.dataset.valider) enregistrer({ op: 'savoir_valider', id: +b.dataset.valider, texte: b.closest('[data-prop]').querySelector('[data-t]').value }, 'Validé : le poste l\'applique dès la prochaine question.');
     else if (b.dataset.refuser) enregistrer({ op: 'savoir_refuser', id: +b.dataset.refuser }, 'Refusé.');
     else if (b.dataset.retirer) enregistrer({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
@@ -510,6 +577,8 @@
       else { b.disabled = false; b.textContent = 'Former maintenant'; }
     }
   });
+  $('#corps').addEventListener('input', e => { const z = e.target.closest('[data-jauge]'); if (z) J.apercu(z); });
+  $('#corps').addEventListener('change', e => { const z = e.target.closest('[data-jauge]'); if (z) J.apercu(z); });
   $('#corps').addEventListener('change', e => { const x = e.target.closest('[data-partage]'); if (x && posteId()) enregistrer({ op: 'savoir_partage', id: +x.dataset.partage, partage: x.checked }, x.checked ? 'Partagée.' : 'Gardée au siège.'); });
 
   function rendre() {
@@ -522,6 +591,7 @@
     $('#corps').innerHTML = html;
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
+    const jz = document.querySelector('[data-jauge]'); if (jz) J.apercu(jz);
     brancher();
   }
 

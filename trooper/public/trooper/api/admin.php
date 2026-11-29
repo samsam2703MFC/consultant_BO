@@ -83,6 +83,18 @@ tr_api(function () {
                     break;
                 }
                 case 'humeurs': tr_humeurs_ecrire($in); break;
+                case 'jauge': tr_jauge_ecrire((string) ($in['poste'] ?? ''), !empty($in['retirer']) ? null : $in); break;   // seuil haut, seuil bas, divisé par 5
+                case 'jauge_origine': {   // revenir à la jauge d'origine (ou à aucune)
+                    $r = json_decode((string) tr_reglage('humeurs.jauges', '{}'), true) ?: []; unset($r[(string) ($in['poste'] ?? '')]);
+                    tr_reglage_ecrire('humeurs.jauges', json_encode($r, JSON_UNESCAPED_UNICODE)); tr_reglage_ecrire('humeurs.mesure.' . (string) ($in['poste'] ?? ''), ''); break;
+                }
+                case 'jauge_mesurer': {
+                    $role = (string) ($in['poste'] ?? '');
+                    if ($role === 'tous') { foreach (array_keys(TR_ROLES) as $r) tr_jauge_mesurer($r, true); }
+                    elseif (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
+                    elseif (tr_jauge_mesurer($role, true) === null) throw new InvalidArgumentException('ce poste n\'a pas de jauge');
+                    break;
+                }
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
                 case 'parametre': {
                     $cle = (string) ($in['cle'] ?? '');
@@ -115,6 +127,8 @@ tr_api(function () {
         'controle_test' => $GLOBALS['TR_CTRL_TEST'] ?? null, 'controle_id' => $GLOBALS['TR_CTRL_ID'] ?? null,
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
+        'jauges' => tr_jauges_bo(),
+        'jauge_sources' => TR_JAUGE_SOURCES, 'jauge_agregats' => TR_JAUGE_AGREGATS,
         'danse' => tr_danse_cfg(),
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
