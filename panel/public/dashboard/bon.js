@@ -42,7 +42,8 @@
       const el = document.createElement('div');
       el.className = 'bdcp';
       etats[shop] = { shop, el, nom: '', form: null, cond: null, prod: null, err: null, f: null, rech: '', ouverts: new Set(),
-        doc: null, docErr: null, lien: null, lienErr: null, v: 0, ap: 'fr', modifie: false, occupe: false, msg: null };
+        doc: null, apErr: null, lien: null, lienErr: null, ap: 'fr', modifie: false, occupe: false, msg: null,
+        ifr: null, pret: false, seq: 0, minuteur: null, compose: false };
       el.addEventListener('click', ev => clic(etats[shop], ev));
       el.addEventListener('input', ev => saisie(etats[shop], ev));
       el.addEventListener('change', ev => saisie(etats[shop], ev, true));
@@ -76,20 +77,75 @@
         // Les catégories ouvertes d'abord : celles qui ont des produits cochés.
         const coches = new Set(S.f.products);
         produits(S).forEach(x => { if (coches.has(+x.id)) { S.ouverts.add(String(x.categoryId == null ? '' : x.categoryId)); } });
-        apercu(S);
+        lien(S); apercuBientot(S, 0);
       })
       .catch(e => { S.err = e; })
       .finally(() => rendre(S));
   }
-  /** L'aperçu : le bon composé (ses avertissements, son QR) et le lien de la page d'impression. */
+  /* --- l'aperçu (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») -----------------------------
+   * Le cadre charge UNE fois la page d'impression du Marketing, en écoute (`&ecoute=1`) : il ne relit rien. À chaque
+   * geste (300 ms après le dernier), le bon tel qu'il est à l'écran est composé par le Marketing sans rien enregistrer,
+   * sur les lectures de TF Buddy gardées en cache (…/bon/apercu → …/order-form/previews, v1.27), puis envoyé au cadre
+   * (`postMessage`, même origine). Le PDF, lui, relit tout dans TF Buddy. */
+  function lien(S) {
+    if (S.lien) { return; }
+    S.lienErr = null;
+    appel('POST', '/bon/impression' + qs(S), { lang: S.ap }).then(j => { S.lien = (j.data && j.data.url) || null; })
+      .catch(e => { S.lien = null; S.lienErr = e; }).finally(() => rendreApercu(S));
+  }
+  function apercuBientot(S, ms) {
+    clearTimeout(S.minuteur);
+    S.minuteur = setTimeout(() => apercu(S), ms == null ? 300 : ms);
+  }
   function apercu(S) {
-    S.docErr = null; S.lienErr = null;
-    appel('GET', '/bon/document' + qs(S) + '&lang=' + S.ap).then(j => {
-      S.doc = j.data;
+    if (!S.f) { return; }
+    const n = ++S.seq;
+    S.compose = true; rendreApercu(S);
+    appel('POST', '/bon/apercu' + qs(S) + '&lang=' + S.ap, corpsApercu(S)).then(j => {
+      if (n !== S.seq) { return; }
+      S.doc = j.data; S.apErr = null;
       // Le webshop de la charte de la boutique, s'il y en a un : le champ le reprend (le QR y mène déjà), rien à retaper.
-      if (S.f && !S.f.web.trim() && S.doc && S.doc.qr && S.doc.qr.url) { S.f.web = S.doc.qr.url; }
-    }).catch(e => { S.doc = null; S.docErr = e; }).finally(() => rendre(S));
-    appel('POST', '/bon/impression' + qs(S), { lang: S.ap }).then(j => { S.lien = (j.data && j.data.url) || null; S.v++; }).catch(e => { S.lien = null; S.lienErr = e; }).finally(() => rendre(S));
+      if (S.f && !S.f.web.trim() && S.doc && S.doc.qr && S.doc.qr.url) {
+        S.f.web = S.doc.qr.url;
+        const w = S.el.querySelector('[data-k="web"]'), tr = w && w.closest('tr');
+        if (w) { w.value = S.f.web; }
+        if (tr) { tr.classList.remove('manque'); const o = tr.querySelector('.bdcp-oblig'); if (o) { o.remove(); } }
+      }
+      envoyer(S);
+    }).catch(e => { if (n === S.seq) { S.apErr = e; } }).finally(() => { if (n === S.seq) { S.compose = false; rendreApercu(S); } });
+  }
+  const origine = S => { try { return new URL(S.lien, location.href).origin; } catch (e) { return location.origin; } };
+  /** Le bon composé, au cadre (s'il écoute déjà ; sinon à son signal « prêt »). */
+  function envoyer(S) {
+    if (S.pret && S.doc && S.ifr && S.ifr.contentWindow) { S.ifr.contentWindow.postMessage({ type: 'bdc-forms', forms: [S.doc] }, origine(S)); }
+  }
+  window.addEventListener('message', e => {
+    if (!e.data || e.data.type !== 'bdc-pret') { return; }
+    Object.keys(etats).forEach(k => {
+      const S = etats[k];
+      if (S.ifr && e.source === S.ifr.contentWindow && e.origin === origine(S)) {
+        S.pret = true;
+        e.source.postMessage({ type: 'bdc-ecoute' }, e.origin);
+        envoyer(S);
+      }
+    });
+  });
+  /** Le corps de l'aperçu : le brouillon, ses lignes incomplètes ou illisibles laissées de côté (l'aperçu ne refuse rien). */
+  function corpsApercu(S) {
+    const [, bon, c] = corps(S);
+    const ent = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+    const d = c.delivery;
+    return { ...bon, conditions: {
+      ...c,
+      minDelay: c.minDelay && ent(c.minDelay.value) !== null && c.minDelay.value >= 1 ? c.minDelay : null,
+      depositPct: ent(c.depositPct) !== null && c.depositPct <= 100 ? c.depositPct : null,
+      holidayDeadlines: c.holidayDeadlines.filter(x => x.for && x.until && x.until <= x.for),
+      pickupSlots: c.pickupSlots.filter(x => x.date && x.from && x.to && x.to > x.from),
+      pickup: c.pickup || !d.enabled,
+      delivery: { enabled: d.enabled, radiusKm: ent(d.radiusKm) !== null && d.radiusKm >= 1 ? d.radiusKm : null, feeCents: ent(d.feeCents) !== null && d.feeCents >= 0 ? d.feeCents : null },
+      contact: { phone: /^\+?[0-9 .\/()-]{6,}$/.test(c.contact.phone) ? c.contact.phone : '', email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.contact.email) ? c.contact.email : '' },
+      webshopUrl: /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(c.webshopUrl) ? c.webshopUrl : '',
+    } };
   }
 
   /* --- les données ------------------------------------------------------------------------------------------- */
@@ -137,8 +193,8 @@
     S.occupe = true; S.msg = null; rendre(S);
     return appel('PUT', '/bon' + qs(S), bon).then(b => appel('PUT', '/conditions' + qs(S), cond).then(c => {
       S.form = b.data; S.cond = c.data; S.f = brouillon(S.form, S.cond); S.modifie = false;
-      S.msg = { type: 'ok', titre: 'Enregistré : l’aperçu se met à jour.' };
-      apercu(S);
+      S.msg = { type: 'ok', titre: 'Enregistré.' };
+      apercuBientot(S, 0);
     })).catch(e => {
       S.msg = { type: 'err', titre: 'Pas enregistré — ' + e.message, liste: (e.details || []).map(d => (d.field ? d.field + ' : ' : '') + d.message) };
       throw e;
@@ -177,7 +233,7 @@
     }
     else if (a === 'aucun') { f.products = []; S.modifie = true; }
     else if (a === 'langs') { f.langs = v === 'fr+nl' ? ['fr', 'nl'] : [v]; if (!f.langs.includes(S.ap)) { S.ap = f.langs[0]; } S.modifie = true; }
-    else if (a === 'ap') { S.ap = v; S.doc = null; apercu(S); }
+    else if (a === 'ap') { S.ap = v; apercuBientot(S, 0); }
     else if (a === 'slotAjout') { if (f.slots.length < SLOTS_MAX) { const d = f.slots[f.slots.length - 1]; f.slots.push({ date: '', from: d ? d.from : '07:00', to: d ? d.to : '16:00' }); S.modifie = true; } }
     else if (a === 'slotSuppr') { f.slots.splice(+v, 1); S.modifie = true; }
     else if (a === 'dlAjout') { if (f.dl.length < 10) { f.dl.push({ for: '', until: '' }); S.modifie = true; } }
@@ -187,6 +243,7 @@
     else if (a === 'dv') { f.dv = !f.dv; S.modifie = true; }
     else if (a === 'enregistrer') { enregistrer(S).catch(() => {}); return; }
     else if (a === 'pdf') { pdf(S, v); return; }
+    if (['prod', 'catTout', 'aucun', 'langs', 'slotSuppr', 'dlSuppr', 'unite', 'pk', 'dv'].includes(a)) { apercuBientot(S, 80); }
     rendre(S);
   }
   function saisie(S, ev, fin) {
@@ -200,6 +257,7 @@
     S.modifie = true;
     const m = S.el.querySelector('.bdcp-modif');
     if (m) { m.hidden = false; }
+    apercuBientot(S);
   }
 
   /* --- le rendu ------------------------------------------------------------------------------------------------ */
@@ -231,10 +289,20 @@
   const inp = (k, v, attrs, cls) => '<input class="bdcp-in' + (cls ? ' ' + cls : '') + '" data-k="' + k + '" value="' + esc(v) + '"' + (attrs || '') + '>';
 
   function rendre(S) {
-    if (S.err) { S.el.innerHTML = '<div class="cm-msg err" role="alert"><b>Le bon de commande n’a pas pu être lu</b> — ' + esc(S.err.message) + '</div><button type="button" class="cm-btn" data-b="relire">↻ Relire</button>'; return; }
-    if (!S.f) { S.el.innerHTML = '<div class="bdcp-card"><div class="bdcp-vide">Lecture du bon, des produits du webshop et des conditions…</div></div>'; return; }
+    if (S.err || !S.f) {
+      S.ifr = null; S.pret = false;
+      S.el.innerHTML = S.err ? '<div class="cm-msg err" role="alert"><b>Le bon de commande n’a pas pu être lu</b> — ' + esc(S.err.message) + '</div><button type="button" class="cm-btn" data-b="relire">↻ Relire</button>'
+        : '<div class="bdcp-card"><div class="bdcp-vide">Lecture du bon, des produits du webshop et des conditions…</div></div>';
+      return;
+    }
+    // Le squelette, une fois : la colonne de gauche se redessine, l'aperçu garde son cadre (il ne se recharge pas).
+    if (!S.el.querySelector('.bdcp-gauche')) {
+      S.ifr = null; S.pret = false;
+      S.el.innerHTML = '<div class="bdcp-grid"><div class="bdcp-gauche"></div><aside class="bdcp-ap"><div class="bdcp-h" data-ap="tete"></div>'
+        + '<div class="bdcp-frame" data-ap="cadre"></div><div data-ap="notes"></div></aside></div>';
+    }
     const f = S.f, nb = f.products.length, total = produits(S).length, langs = f.langs.join('+');
-    let h = '<div class="bdcp-grid"><div>';
+    let h = '';
     // Les produits sur le bon.
     h += '<section class="bdcp-card"><div class="bdcp-h"><span class="k">Produits sur le bon</span><span class="sp"></span>'
       + '<input type="search" class="bdcp-in bdcp-rech" data-k="rech" placeholder="Chercher un produit" value="' + esc(S.rech) + '">'
@@ -248,7 +316,6 @@
       + '<button type="button" class="cm-lien" data-b="slotSuppr" data-v="' + i + '" aria-label="Retirer ce jour">×</button></div>').join('');
     const dls = f.dl.map((x, i) => '<div class="bdcp-l"><span>pour le</span><input type="date" class="bdcp-in" data-k="dl" data-i="' + i + '" data-c="for" value="' + esc(x.for) + '"><span>jusqu’au</span>'
       + '<input type="date" class="bdcp-in" data-k="dl" data-i="' + i + '" data-c="until" value="' + esc(x.until) + '"><button type="button" class="cm-lien" data-b="dlSuppr" data-v="' + i + '" aria-label="Retirer cette date">×</button></div>').join('');
-    const qrManque = S.doc && (S.doc.warnings || []).some(w => w.code === 'ORDER_FORM_NO_QR');
     h += '<section class="bdcp-card"><div class="bdcp-h"><span class="k">Retrait et commande</span></div><table class="bdcp-t bdcp-d"><tbody>'
       + '<tr><td>Jours de retrait</td><td>' + slots + (f.slots.length < SLOTS_MAX ? '<button type="button" class="cm-lien" data-b="slotAjout">＋ un jour</button>' : '') + '</td></tr>'
       + '<tr><td>Commander au plus tard</td><td><div class="bdcp-l">' + inp('lv', f.lv, ' inputmode="numeric" size="3"') + seg('unite', [['hours', 'heures'], ['days', 'jours']], f.lu) + '<span>avant</span></div>' + dls
@@ -257,8 +324,8 @@
       + '<tr><td>Retrait · livraison</td><td><div class="bdcp-l">' + sw('pk', f.pk, 'Retrait', 'Pas de retrait') + sw('dv', f.dv, 'Livraison', 'Pas de livraison')
       + (f.dv ? inp('rk', f.rk, ' inputmode="numeric" size="3"') + '<span>km · frais</span>' + inp('fee', f.fee, ' inputmode="decimal" size="5" placeholder="0,00"') + '<span>€</span>' : '') + '</div></td></tr>'
       + '<tr><td>Pour commander</td><td><div class="bdcp-l">' + inp('phone', f.phone, ' size="14" placeholder="Téléphone"') + inp('email', f.email, ' size="24" placeholder="E-mail"') + '</div></td></tr>'
-      + '<tr' + (qrManque || !f.web.trim() ? ' class="manque"' : '') + '><td>Webshop (QR)</td><td>' + inp('web', f.web, ' type="url" placeholder="https://… le webshop de la boutique — obligatoire"', 'w')
-      + (qrManque || !f.web.trim() ? '<div class="bdcp-oblig">Obligatoire : le QR du bon mène à ce webshop.</div>' : '') + '</td></tr>'
+      + '<tr' + (!f.web.trim() ? ' class="manque"' : '') + '><td>Webshop (QR)</td><td>' + inp('web', f.web, ' type="url" placeholder="https://… le webshop de la boutique — obligatoire"', 'w')
+      + (!f.web.trim() ? '<div class="bdcp-oblig">Obligatoire : le QR du bon mène à ce webshop.</div>' : '') + '</td></tr>'
       + '<tr><td>Mention FR · NL</td><td>' + inp('nfr', f.nfr, ' maxlength="160" placeholder="FR — ex. : bûches glacées au congélateur dans l’heure"', 'w')
       + inp('nnl', f.nnl, ' maxlength="160" placeholder="NL (vide : le français)" style="margin-top:6px"', 'w') + '</td></tr></tbody></table>';
     if (S.msg) {
@@ -269,18 +336,29 @@
     h += '<div class="bdcp-pied"><button type="button" class="cm-btn pri" data-b="pdf" data-v="pdf"' + off + '>Télécharger le PDF</button><button type="button" class="cm-btn" data-b="pdf" data-v="imprimer"' + off + '>Imprimer</button>'
       + '<button type="button" class="cm-btn" data-b="enregistrer"' + off + '>' + (S.occupe ? 'Enregistrement…' : 'Enregistrer') + '</button>'
       + '<span class="cm-cpt bdcp-modif"' + (S.modifie ? '' : ' hidden') + '>modifications pas encore enregistrées</span><span class="sp"></span>'
-      + '<span class="cm-cpt">' + f.langs.map(l => l.toUpperCase()).join(' + ') + ' · ' + f.langs.length + ' feuille' + (f.langs.length > 1 ? 's' : '') + ' A4</span></div></section></div>';
-    // L'aperçu : la page d'impression du Marketing (son logo, son QR), sans boîte d'impression.
-    const src = S.lien ? S.lien + '&bon=' + S.ap + '&imprimer=0&v=' + S.v : '';
-    const w = S.doc ? (S.doc.warnings || []).filter(x => x.code !== 'ORDER_FORM_NO_QR') : [];
-    h += '<aside class="bdcp-ap"><div class="bdcp-h"><span class="k">Aperçu · ' + esc(S.ap.toUpperCase()) + '</span><span class="sp"></span>'
-      + (f.langs.length > 1 ? seg('ap', [['fr', 'FR'], ['nl', 'NL']], S.ap) : '') + '</div>'
-      + (src ? '<div class="bdcp-frame"><iframe title="Aperçu du bon de commande" src="' + esc(src) + '" loading="lazy"></iframe></div>'
-        : S.lienErr ? '<div class="cm-msg err">L’aperçu n’a pas pu s’ouvrir — ' + esc(S.lienErr.message) + '</div>' : '<div class="bdcp-vide">Composition du bon…</div>')
-      + (S.doc && S.doc.qr ? '<p class="note">QR : ' + esc(S.doc.qr.host || S.doc.qr.url) + ' · logo de la boutique (charte)</p>' : '')
+      + '<span class="cm-cpt">' + f.langs.map(l => l.toUpperCase()).join(' + ') + ' · ' + f.langs.length + ' feuille' + (f.langs.length > 1 ? 's' : '') + ' A4</span></div></section>';
+    S.el.querySelector('.bdcp-gauche').innerHTML = h;
+    rendreApercu(S);
+  }
+  /** L'aperçu : la page d'impression du Marketing (son logo, son QR) dans un cadre chargé une fois ; ses notes. */
+  function rendreApercu(S) {
+    const tete = S.el.querySelector('[data-ap="tete"]'), cadre = S.el.querySelector('[data-ap="cadre"]'), notes = S.el.querySelector('[data-ap="notes"]');
+    if (!tete || !S.f) { return; }
+    tete.innerHTML = '<span class="k">Aperçu · ' + esc(S.ap.toUpperCase()) + '</span>' + (S.compose ? '<span class="bdcp-maj">mise à jour…</span>' : '') + '<span class="sp"></span>'
+      + (S.f.langs.length > 1 ? seg('ap', [['fr', 'FR'], ['nl', 'NL']], S.ap) : '');
+    if (S.lien && !S.ifr) {
+      S.ifr = document.createElement('iframe');
+      S.ifr.title = 'Aperçu du bon de commande';
+      S.ifr.src = S.lien + '&bon=' + S.ap + '&imprimer=0&ecoute=1';
+      cadre.innerHTML = ''; cadre.appendChild(S.ifr);
+    } else if (!S.ifr) {
+      cadre.innerHTML = S.lienErr ? '<div class="cm-msg err">L’aperçu n’a pas pu s’ouvrir — ' + esc(S.lienErr.message) + '</div>' : '<div class="bdcp-vide">Composition du bon…</div>';
+    }
+    const w = S.doc ? (S.doc.warnings || []) : [];
+    notes.innerHTML = (S.doc && S.doc.qr ? '<p class="note">QR : ' + esc(S.doc.qr.host || S.doc.qr.url) + ' · logo de la boutique (charte)</p>' : '')
       + w.map(x => '<p class="note warn">' + esc(x.message) + '</p>').join('')
-      + (S.modifie ? '<p class="note">L’aperçu montre le bon enregistré : « Enregistrer » le met à jour.</p>' : '') + '</aside></div>';
-    S.el.innerHTML = h;
+      + (S.apErr ? '<p class="note warn">Aperçu pas à jour — ' + esc(S.apErr.message) + '</p>' : '')
+      + (S.modifie ? '<p class="note">Aperçu du bon tel qu’il est à l’écran ; « Enregistrer » le garde.</p>' : '');
   }
 
   window.DbBon = {

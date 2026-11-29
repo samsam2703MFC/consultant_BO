@@ -66,6 +66,7 @@ declare(strict_types=1);
  *   PUT    /dashboard/catalogues/bon                 → …/order-form {title, langs, products}
  *   GET    /dashboard/catalogues/bon/document?lang=  → …/order-form/document (le bon composé : aperçu, avertissements)
  *   POST   /dashboard/catalogues/bon/impression {lang} → …/order-form/print-links (le lien de la page d'impression)
+ *   POST   /dashboard/catalogues/bon/apercu?lang=   → …/order-form/previews (v1.27 : le brouillon composé, rien d'écrit)
  * Ses jours de retrait, son contact et son webshop (le QR) passent par …/conditions (pickupSlots, contact, webshopUrl).
  *
  * Réglages (aucun écrit en dur) :
@@ -208,6 +209,14 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/document' && $method === 'GET') {
         $cible = '/order-form/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+    } elseif ($suite === '/bon/apercu' && $method === 'POST') {
+        // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, sur les lectures en cache.
+        $cible = '/order-form/previews';
+        $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $corps = cmCorps(array_merge(CM_CHAMPS_BON, ['conditions']));
+        if (isset($corps['conditions']) && is_array($corps['conditions'])) {
+            $corps['conditions'] = array_intersect_key($corps['conditions'], array_flip(CM_CHAMPS_CONDITIONS));
+        }
     } elseif ($suite === '/bon/impression' && $method === 'POST') {
         $cible = '/order-form/print-links';
         $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
