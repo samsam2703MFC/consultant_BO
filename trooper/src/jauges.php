@@ -84,8 +84,11 @@ const TR_JAUGES_DEFAUT = [
             'groupe' => 'nom', 'filtre' => '', 'champ' => 'mois.food.v', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 36.0, 'bas' => 44.0, 'poids' => 2, 'unite' => '%'],
     ],
     'recruteur' => [
-        ['id' => 'labour', 'indicateur' => 'La main-d\'œuvre tient-elle dans le CA du mois, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'liste' => 'magasins',
-            'groupe' => 'nom', 'filtre' => '', 'champ' => 'cumul.labourPct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 25.0, 'bas' => 35.0, 'poids' => 2, 'unite' => '%'],
+        // la main-d'œuvre du mois : celle des leviers du cockpit aussi (29/11/2026, Sam : « oui » ; le P&L quotidien du panel en
+        // donnait une autre, Corbais 27,4 % au lieu de 19,1 %). Points 14 / 20 → le normal (H3) = 17 %, la cible du réseau
+        // (PERSONNEL_CIBLE) ; 20 % = le seuil critique du cockpit.
+        ['id' => 'labour', 'indicateur' => 'La main-d\'œuvre tient-elle dans le CA du mois, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/leviers/magasins', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'mois.labour.v', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 14.0, 'bas' => 20.0, 'poids' => 2, 'unite' => '%'],
         ['id' => 'ca-heure', 'indicateur' => 'Combien de CA par heure planifiée hier, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/jour?date={hier}', 'liste' => 'magasins',
             'groupe' => 'magasin', 'filtre' => 'ouvert=1', 'champ' => 'ca', 'agregat' => 'moyenne', 'type' => 'montant', 'haut' => 95.0, 'bas' => 60.0, 'poids' => 2, 'unite' => '€/h', 'op' => '/',
             'b' => ['source' => 'cockpit', 'chemin' => '/exploitation/jour?date={hier}', 'liste' => 'magasins', 'groupe' => 'magasin', 'filtre' => 'ouvert=1', 'champ' => 'planningHeures', 'agregat' => 'somme']],
@@ -188,6 +191,7 @@ function tr_jauges(): array {
  *  matière du P&L quotidien du panel, toujours à 0. */
 const TR_JAUGES_REPAREES = [
     'food-cost' => ['ancien' => ['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.matierePct'], 'points' => [30.0, 38.0]],
+    'labour' => ['ancien' => ['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.labourPct'], 'points' => [25.0, 35.0]],
 ];
 function tr_jauge_reparee(array $j): array {
     $r = TR_JAUGES_REPAREES[$j['id'] ?? ''] ?? null;

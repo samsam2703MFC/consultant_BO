@@ -433,6 +433,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     quotidien du panel y rend un coût matière à 0, donc 0 % partout (29/11/2026, Sam : « ne fonctionne pas »). La question
     déjà rangée est réparée à la lecture (`TR_JAUGES_REPAREES`, `tr_jauge_reparee` : demande remplacée, poids gardé, points
     gardés s'ils ont été changés). Une liste sans aucun magasin lisible est une ERREUR, plus un zéro ;
+    la MAIN-D'ŒUVRE du mois (Spécialiste R.H.) aussi : `/leviers/magasins` (`mois.labour.v`), points 14 / 20 (normal =
+    17 %, `PERSONNEL_CIBLE` ; 20 % = seuil critique du cockpit), réparée de même ;
   - la BIBLIOTHÈQUE d'API (`tr_api_bibliotheque`) : les lectures du cockpit lues dans son routeur
     (`shared/public/api/index.php`, bloc des GET, ~350 routes, sans les routes fermées) + `TR_SOCIAL_BIBLIOTHEQUE` ; une
     question (chiffre comme oui / non, `tr_controle_ecrire` compris) hors bibliothèque est refusée ;
