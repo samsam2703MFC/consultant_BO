@@ -425,13 +425,15 @@ Autres libellés faux :
   (35 pages comparées au pixel près).
 - **La note du jour** revient dans l'Opérationnel, au bureau, sous « La journée ».
 - **Le plan d'action** est rebranché : l'adresse de la notification est acceptée, avec une entrée dans le rail.
+- **Le personnel** (lot 3) : une règle de couleur, celle de Mon équipe, et un nom, « Personnel », partout (§1.3).
+- **« Marge nette »** (lot 3) garde le sens du résultat ; dans les heures, « marge après personnel » (§4).
 
 **Décidé sans changement :** l'accès au cockpit reste ouvert (§5.1).
 
 **Pas encore fait :**
 - les lectures superflues de l'Opérationnel (relues toutes les 2 minutes, peut-être utiles au téléphone, à vérifier) ;
 - `visites.js` chargé à la demande ;
-- les doublons de chiffres (§1) et de libellés (§4) ;
+- les autres doublons de chiffres (§1) et de libellés (§4) ;
 - les fusions de pages (§3).
 
 **À signaler :** le plan de capture de la formation `formation/data/formation/dashboard-onglets/plans/art-dash-promos.json`
