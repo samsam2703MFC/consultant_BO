@@ -457,6 +457,16 @@ button.eqp-fo-carte:hover{border-color:var(--muted-2)}
 .eqp-as-jours>span{padding:6px 6px 5px;border-radius:8px;background:var(--paper);font-size:11px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .eqp-as-jours>span b{display:block;font-size:12.5px;color:var(--ink);font-weight:400}
 .eqp-as-jours .eqp-m{margin-top:3px;font-size:10.5px;padding:1px 5px}
+/* Le tableau de l'étape 1 (29/11/2026, variante A) : heures, budget, CA N-1, commandes ; sans badge, la couleur du texte. */
+.eqp-as-t{grid-column:2/4;display:grid;grid-template-columns:118px repeat(7,minmax(0,1fr)) minmax(0,1.1fr);margin-top:10px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.eqp-as-t>span{padding:5px 6px;text-align:center;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eqp-as-t>span.th{border-top:0;padding-bottom:6px;color:var(--muted);font-size:11.5px}
+.eqp-as-t>span.lib{text-align:left;padding-left:0;color:var(--muted)}
+.eqp-as-t>span.s{border-left:1px solid var(--line);font-weight:700}
+.eqp-as-t .bon{color:var(--green)}
+.eqp-as-t .trop{color:var(--stop);font-weight:700}
+.eqp-as-t .mu{color:var(--muted)}
+.eqp-as-t .cde{color:var(--prize-ink)}
 .eqp-as-pied{display:flex;align-items:center;gap:10px;padding:14px 30px;border-top:1px solid var(--line);background:#fff}
 .eqp-as-pied .res{margin-right:auto;color:var(--muted-2);font-size:12.5px}
 .eqp-as-pied .res b{color:var(--ink)}

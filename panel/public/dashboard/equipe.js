@@ -1029,6 +1029,31 @@
     const pied = `<div class="eqp-as-pied"><span class="res">${res}</span>${A.err ? `<span class="error" role="alert">${esc(A.err)}</span>` : ''}${A.etape > 1 ? '<button type="button" class="btn btn--ghost" data-eqp-as-retour="1"' + (A.occupe ? ' disabled' : '') + '>Retour</button>' : '<button type="button" class="btn btn--ghost" data-eqp-as-fermer="1">Fermer</button>'}<button type="button" class="btn btn--primary${A.occupe ? ' is-busy' : ''}" data-eqp-as-${id === 'verif' ? 'creer' : 'suite'}="1"${suiteOff || A.occupe ? ' disabled' : ''}>${A.occupe ? 'Création au panel…' : suite}</button></div>`;
     return `<div class="eqp-voile eqp-as-voile"><div class="eqp-as" role="dialog" aria-modal="true" aria-label="Assistant de la semaine" data-eqp-garde="1">${rail}<div class="eqp-as-main"><button type="button" class="eqp-fo-x eqp-as-x" data-eqp-as-fermer="1" aria-label="Fermer"${A.occupe ? ' disabled' : ''}>×</button>${corps}</div>${pied}</div></div>`;
   }
+  /**
+   * Le tableau de l'étape 1 (29/11/2026, variante A choisie, « éviter les badges, c'est surchargé ») : les heures prévues,
+   * la fourchette de budget, le CA (N-1 × coefficient) et les grosses commandes N-1, jour par jour et pour la semaine.
+   * Aucun badge : les heures en vert dans la fourchette, en rouge au-dessus. Des <span> en grille : la carte est un bouton.
+   */
+  function asTableau(A, P, L) {
+    const Q = asPlanning(A, P), B = asBilan(Q, L), par = new Map(((A.N && A.N.jours) || []).map(x => [x.date, x]));
+    const etat = (h, F) => F.h1 == null ? '' : h > F.h1 + 0.25 ? 'trop' : h >= F.h0 - 0.25 ? 'bon' : '';
+    const titreF = F => `${fE(F.e0)} – ${fE(F.e1)} de personnel (${fP(Q.budget.cible)} → ${fP(Q.budget.rouge)})`;
+    const fourch = F => F.h1 == null ? fE(F.e0) + '–' + fE(F.e1) : fHn(F.h0) + '–' + fHn(F.h1) + ' h';
+    const cols = B.CJ.map((C, i) => {
+      const J = Q.jours[i], x = par.get(J.date), cdes = (x && x.commandes) || [], F = C.objectif ? fourchette(Q, C.objectif, B.moy) : null;
+      return { J, h: C.h, ca: C.objectif || 0, F, cdes, d1: x ? x.dateN1 : null };
+    });
+    const FS = B.ca ? fourchette(Q, B.ca, B.moy) : null, cdeS = cols.reduce((a, c) => a + c.cdes.reduce((b, k) => b + k.montant, 0), 0);
+    const cell = (v, cl, t) => `<span${cl ? ' class="' + cl + '"' : ''}${t ? ' title="' + esc(t) + '"' : ''}>${v}</span>`;
+    const ligne = (lib, f, fS) => cell(lib, 'lib') + cols.map(f).join('') + fS;
+    const caTitre = c => c.J.n1 ? `N-1 du ${long(c.J.n1.date)} : ${fE(c.J.n1.ca)} × ${String(c.J.n1.coef).replace('.', ',')}` : c.J.ca > 0 ? 'La caisse de ce jour' : 'Pas de N-1 ce jour-là : le budget du mois';
+    const cdeTitre = c => c.cdes.length ? `${long(c.d1)} (l’an passé) :\n` + c.cdes.map(k => `${k.heure} · ${k.client || (k.b2b ? 'client pro' : 'client comptoir')} · ${fE(k.montant)}`).join('\n') : '';
+    return `<span class="eqp-as-t">${cell('', 'th lib')}${cols.map(c => cell(esc(court(c.J.date)), 'th')).join('')}${cell('Semaine', 'th s')}
+      ${ligne('Heures prévues', c => cell(fH(c.h), c.F ? etat(c.h, c.F) : ''), cell(fH(B.h), 's ' + (FS ? etat(B.h, FS) : '')))}
+      ${ligne('Budget', c => c.F ? cell(fourch(c.F), '', titreF(c.F)) : cell('—', 'mu'), FS ? cell(fourch(FS), 's', titreF(FS)) : cell('—', 's mu'))}
+      ${ligne('CA (' + coefTxt(A.N) + ')', c => c.ca ? cell(fE(c.ca), c.J.n1 ? '' : 'mu', caTitre(c)) : cell('—', 'mu'), cell(B.ca ? fE(B.ca) : '—', 's', coefTitre(A.N)))}
+      ${ligne('Commandes N-1', c => c.cdes.length ? cell(fE(c.cdes.reduce((a, k) => a + k.montant, 0)), 'cde', cdeTitre(c)) : cell('·', 'mu'), cell(cdeS ? fE(cdeS) : '·', 's ' + (cdeS ? 'cde' : 'mu'), A.N ? 'Les tickets de ' + fE(A.N.seuilCommande || 250) + ' et plus du même jour l’an passé, pour info : rien n’est retiré du CA' : ''))}</span>`;
+  }
   /** 1 — Partir de quoi ? */
   function asUne(A, P) {
     const deja = P.jours.reduce((x, J) => x + (J.services || []).length, 0);
@@ -1039,7 +1064,7 @@
     const corps = `<p class="eqp-as-q">Reprendre la semaine passée ?</p><p class="eqp-as-qs">${deja ? `La semaine porte déjà ${deja} service${deja > 1 ? 's' : ''} : ils restent tels quels ; l’assistant ajoute ce qui manque.` : 'La semaine est vide.'} L’assistant part d’une base, puis vous aide à l’ajuster au chiffre prévu. Rien n’est écrit au panel avant la dernière étape.</p>
       <div class="eqp-as-choix">
         ${carte('recopie', R ? `Oui, reprendre la semaine du ${dt(R.source.du).getDate()} au ${esc(long(R.source.au).replace(/^\S+ /, '').replace(/ \d{4}$/, ''))}` : 'Oui, reprendre la semaine passée', R ? `${LR.length} service${LR.length > 1 ? 's' : ''} · ${hL(LR)} h · ${new Set(LR.map(p => p.employe)).size} personnes` : '—',
-          R ? `Chacun garde ses jours et ses heures, sept jours plus tard.${R.ecartes.length ? ' ' + R.ecartes.length + ' écarté' + (R.ecartes.length > 1 ? 's' : '') + ' (déjà au planning, chevauche, plus dans l’équipe).' : ''}` : 'Impossible de lire la semaine passée : ' + esc(A.Rerr || '—'), R && LR.length ? jours(LR) : '', !R || !LR.length)}
+          R ? `Chacun garde ses jours et ses heures, sept jours plus tard.${R.ecartes.length ? ' ' + R.ecartes.length + ' écarté' + (R.ecartes.length > 1 ? 's' : '') + ' (déjà au planning, chevauche, plus dans l’équipe).' : ''}` : 'Impossible de lire la semaine passée : ' + esc(A.Rerr || '—'), R && LR.length ? (asPlanning(A, P).chiffre === 'n1' ? asTableau(A, P, LR) : jours(LR)) : '', !R || !LR.length)}
         ${!st.opts.matrice ? '' : carte('matrice', 'Non, partir de la matrice A B C D', G ? `${LG.length} service${LG.length > 1 ? 's' : ''} · ${hL(LG)} h` : '—', G ? `Le shift maker : la semaine ${G.cycle || ''} du roulement, matin ou après-midi selon la lettre de chacun.${(G.sansLettre || []).length ? ' Sans lettre, à placer ensuite : ' + esc(G.sansLettre.map(x => x.nom.split(' ')[0]).join(', ')) + '.' : ''}` : 'La matrice n’est pas lisible : ' + esc(A.Gerr || '—'), '', !G || !LG.length)}
         ${carte('vide', 'Non, partir d’une semaine vide', '0 service', 'Vous placez chacun vous-même, jour par jour, personne par personne, en tirant sa ligne.', '', false)}
       </div>`;

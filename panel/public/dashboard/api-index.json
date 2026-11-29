@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T07:18:01Z",
+ "genere": "2026-11-29T07:19:25Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1575,8 +1575,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1815",
-    "equipe.js:1831"
+    "equipe.js:1840",
+    "equipe.js:1856"
    ],
    "magasin": true,
    "routes": [
@@ -1618,8 +1618,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1283",
-    "equipe.js:1319"
+    "equipe.js:1308",
+    "equipe.js:1344"
    ],
    "magasin": true,
    "routes": [
@@ -1662,8 +1662,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1357",
-    "equipe.js:1399"
+    "equipe.js:1382",
+    "equipe.js:1424"
    ],
    "magasin": true,
    "routes": [
@@ -1684,7 +1684,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1409"
+    "equipe.js:1434"
    ],
    "magasin": true,
    "routes": [
@@ -1705,7 +1705,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1364"
+    "equipe.js:1389"
    ],
    "magasin": true,
    "routes": [
@@ -1726,7 +1726,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1365"
+    "equipe.js:1390"
    ],
    "magasin": true,
    "routes": [
@@ -1747,7 +1747,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1698",
+    "equipe.js:1723",
     "equipe.js:83"
    ],
    "magasin": true,
@@ -1811,7 +1811,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1326"
+    "equipe.js:1351"
    ],
    "magasin": true,
    "routes": [
@@ -1853,7 +1853,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1118"
+    "equipe.js:1143"
    ],
    "magasin": true,
    "routes": [
@@ -1874,7 +1874,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1215",
+    "equipe.js:1240",
     "equipe.js:905"
    ],
    "magasin": true,
@@ -1896,7 +1896,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1214",
+    "equipe.js:1239",
     "equipe.js:902"
    ],
    "magasin": true,
@@ -1939,7 +1939,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1195",
+    "equipe.js:1220",
     "equipe.js:906"
    ],
    "magasin": true,
@@ -1982,7 +1982,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1839"
+    "equipe.js:1864"
    ],
    "magasin": true,
    "routes": [
