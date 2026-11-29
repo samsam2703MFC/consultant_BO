@@ -107,6 +107,15 @@ if (!$sousagent && str_contains($texteUser, 'cherche sur le web')) {
 }
 if ($sousagent) {
     $outils = array_column($corps['tools'], 'name');
+    // Un rapport de poste (src/rapports.php) : lit, joint un graphique, rend son rapport, son résumé et son bilan.
+    if (str_contains(json_encode($msgs, JSON_UNESCAPED_UNICODE), 'Rédige ton RAPPORT')) {
+        $faits = json_encode($msgs, JSON_UNESCAPED_UNICODE);
+        if (!$finiParOutil) { $outil('lister_depots', []); $fin('tool_use'); }
+        elseif (in_array('graphique', $outils, true) && !str_contains($faits, 'Graphique #')) {
+            $outil('graphique', ['type' => 'courbe', 'titre' => 'Posts de la semaine', 'etiquettes' => ['lun', 'mar'], 'series' => [['nom' => 'Posts', 'role' => 'realise', 'valeurs' => [2, 3]]]]); $fin('tool_use');
+        } else { $outil('rendre_rapport', ['rapport' => "## Bilan\nTout est répondu.\n## Actions\n- Poster jeudi.", 'resume' => 'Semaine propre, chef : tout est répondu.', 'bilan' => 2]); $fin('tool_use'); }
+        exit;
+    }
     if (!$finiParOutil) { $pensee('Je regarde les dépôts.'); $outil('lister_depots', []); $fin('tool_use'); }
     elseif (in_array('enregistrer_audit', $outils, true) && !str_contains(json_encode($msgs), 'enregistr')) { $outil('enregistrer_audit', ['depot' => 'acme/boutique', 'resume' => 'La boutique en ligne.', 'audit' => "## Audit\n- ok", 'api' => [['nom' => 'Stripe', 'role' => 'paiements']]]); $fin('tool_use'); }
     else { $outil('rendre_rapport', ['rapport' => "## Rapport\nTout est vérifié.", 'resume' => 'Rien de grave, chef. Trois points à surveiller.']); $fin('tool_use'); }

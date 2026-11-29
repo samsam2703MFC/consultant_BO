@@ -156,7 +156,10 @@ function tr_parent_avancer(array $p): void {
     $tousErreur = $n && count(array_filter($enf, fn($e) => $e['statut'] === 'erreur')) === $n;
     tr_maj('ai_tro_missions', (int) $p['id'], ['statut' => $tousErreur ? 'erreur' : 'fini', 'progression' => 100, 'resultat' => $res, 'signale' => 0,
         'erreur' => $tousErreur ? (string) $enf[0]['erreur'] : null, 'etape' => '', 'maj' => tr_maintenant()]);
-    if ($p['question_id']) {
+    if ($p['question_id'] && !empty($params['rapport']) && !$tousErreur && $der) {   // un rapport de poste (src/rapports.php)
+        $dp = json_decode((string) $der['params'], true) ?: [];
+        tr_rapport_finir((int) $p['question_id'], (string) $params['rapport'], $res, $resume, isset($dp['bilan']) ? (int) $dp['bilan'] : null);
+    } elseif ($p['question_id']) {
         tr_maj('ai_tro_questions', (int) $p['question_id'], ['statut' => $tousErreur ? 'erreur' : 'repondu', 'humeur' => $tousErreur ? 'decu' : 'mission-ok',
             'parole' => $resume !== '' ? $resume : ($tousErreur ? 'La mission a échoué.' : 'Mission accomplie.'), 'detail' => $res, 'maj' => tr_maintenant()]);
     }
@@ -198,6 +201,10 @@ function tr_tache(string $nom): string {
             . ' ; envoyés à Scribe : ' . count(tr_ecoute_mots()) . (!empty($e['erreurs']) ? ' ; en panne : ' . implode(' ; ', $e['erreurs']) : '');
     }
     if ($nom === 'diag') return tr_diagnostic();
+    if ($nom === 'rapports') {   // l'horloge des rapports des postes (cron du serveur, toutes les 5 minutes)
+        $r = tr_rapports_echus(); tr_ordonnancer();
+        return $r ? 'rapports : ' . implode(' ; ', array_map(fn($k, $v) => "$k $v", array_keys($r), $r)) : 'rapports : rien à l\'heure';
+    }
     if ($nom === 'visuel') { try { return tr_visuel_essai(); } catch (Throwable $e) { return 'visuels : ' . tr_sans_secret($e->getMessage()); } }
     return '';
 }
@@ -310,7 +317,7 @@ function tr_worker(int $id): void {
                 'resultat' => "$n dépôts vus sur GitHub, " . count($deps) . " copiés :\n" . implode("\n", $l),
                 'params' => json_encode($params + ['resume' => count($deps) . ' dépôts synchronisés, classes et API indexées.'], JSON_UNESCAPED_UNICODE)]);
         } else {
-            $role = ['audit_depot' => 'audit', 'dossier' => 'dossier'][$m['genre']] ?? 'sousagent';
+            $role = ['audit_depot' => 'audit', 'dossier' => 'dossier', 'rapport' => 'rapport'][$m['genre']] ?? 'sousagent';
             // L'analyse complète (demande expresse du PDG) : ses conversations à part, sous son propre plafond.
             $racine = $m['parent_id'] ? json_decode((string) tr_val('SELECT params FROM ai_tro_missions WHERE id = ?', [(int) $m['parent_id']]), true) : [];
             $expres = !empty($racine['expres']) ? (int) $m['parent_id'] : 0;
@@ -323,12 +330,13 @@ function tr_worker(int $id): void {
             }
             $tours = 0;
             $r = tr_boucle($conv, ['role' => $role, 'mission_id' => $id, 'continuer' => $continuer, 'expres' => $expres,
+                'question_id' => isset($params['question_id']) ? (int) $params['question_id'] : null,   // un rapport : ses graphiques vont avec
                 'battement' => fn() => $battre(),
                 'etape' => function (string $s) use ($battre, &$tours) { $tours++; $battre($s, min(95, 5 + $tours * 6)); }], null, 60);
             if (($r['stop'] ?? '') === 'arret') return;
             $rapport = $r['rapport'] ?? trim(tr_texte([(object) ['type' => 'text', 'text' => $r['texte']]]));
             tr_maj('ai_tro_missions', $id, ['statut' => 'fini', 'progression' => 100, 'etape' => '', 'resultat' => $rapport !== '' ? $rapport : '(pas de rapport)',
-                'params' => json_encode($params + ['resume' => (string) ($r['resume'] ?? '')], JSON_UNESCAPED_UNICODE), 'maj' => tr_maintenant()]);
+                'params' => json_encode($params + ['resume' => (string) ($r['resume'] ?? ''), 'bilan' => $r['bilan'] ?? null], JSON_UNESCAPED_UNICODE), 'maj' => tr_maintenant()]);
         }
     } catch (Throwable $e) {
         error_log('trooper worker #' . $id . ' : ' . $e->getMessage());

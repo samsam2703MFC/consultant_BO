@@ -14,6 +14,18 @@ defined('TROOPER') || exit;
 // et repart à chaque question.
 const TR_SORTIE_MAX = 15000;
 
+/** L'outil graphique (Troop et les rapports des postes). */
+function tr_outil_graphique(): array {
+    $s = fn($d) => ['type' => 'string', 'description' => $d];
+    return tr_o('graphique', "Montre un graphique à l'écran, sous ta réponse (barres, barres empilées, courbe, aire, camembert). Les chiffres viennent de ce que tu as LU (outils), jamais inventés. Une seule échelle ; 5 séries au plus ; 60 étiquettes au plus. Aux couleurs du design system : donne à chaque série son rôle quand il y en a un (realise = le chiffre du moment, precedent = l'an passé ou la période d'avant, objectif = l'objectif, reseau = la moyenne du réseau). Ex. « le trafic de Halle sur 5 semaines » : cockpit_lire /ventes/semaines?shop=<id de Halle>&vue=semaine&n=5, puis une courbe des tickets (role realise) avec ceux de l'an passé (n1, role precedent). Courbe/aire pour une évolution dans le temps ; barres pour comparer ; camembert seulement pour les parts d'un tout (6 parts au plus). À l'oral, dis la conclusion, pas les chiffres un par un.",
+                ['type' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_TYPES], 'titre' => $s('titre court, ex. « CA par magasin, novembre »'),
+                 'unite' => $s('unité des valeurs : €, %, clients, h…'), 'etiquettes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'les étiquettes de l\'axe (dates, magasins…), dans l\'ordre'],
+                 'series' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['nom' => ['type' => 'string'], 'valeurs' => ['type' => 'array', 'items' => ['type' => 'number']],
+                     'role' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_ROLES]], 'required' => ['nom', 'valeurs']], 'description' => 'une à cinq séries, une valeur par étiquette'],
+                 'source' => $s('d\'où viennent les chiffres (outil, route, période)')],
+                ['type', 'titre', 'etiquettes', 'series']);
+}
+
 /** Les graphiques (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : le rendu est sur la page. */
 const TR_GRAPHIQUE_TYPES = ['barres', 'barres_empilees', 'courbe', 'aire', 'camembert'];
 /** Les rôles d'une série, aux couleurs du design system (docs/DESIGN_SYSTEM.md, Sam : « les graphiques gardés via le design
@@ -101,17 +113,13 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
+            tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
                 ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'texte' => $s('la leçon (ou le champ de fiche COMPLET réécrit)'),
                  'raison' => $s('ce que le PDG a dit'), 'champ' => ['type' => 'string', 'enum' => array_keys(TR_FICHE_CHAMPS), 'description' => 'seulement pour corriger un champ de la fiche']],
                 ['poste', 'texte', 'raison']),
-            tr_o('graphique', "Montre un graphique à l'écran, sous ta réponse (barres, barres empilées, courbe, aire, camembert). Les chiffres viennent de ce que tu as LU (outils), jamais inventés. Une seule échelle ; 5 séries au plus ; 60 étiquettes au plus. Aux couleurs du design system : donne à chaque série son rôle quand il y en a un (realise = le chiffre du moment, precedent = l'an passé ou la période d'avant, objectif = l'objectif, reseau = la moyenne du réseau). Ex. « le trafic de Halle sur 5 semaines » : cockpit_lire /ventes/semaines?shop=<id de Halle>&vue=semaine&n=5, puis une courbe des tickets (role realise) avec ceux de l'an passé (n1, role precedent). Courbe/aire pour une évolution dans le temps ; barres pour comparer ; camembert seulement pour les parts d'un tout (6 parts au plus). À l'oral, dis la conclusion, pas les chiffres un par un.",
-                ['type' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_TYPES], 'titre' => $s('titre court, ex. « CA par magasin, novembre »'),
-                 'unite' => $s('unité des valeurs : €, %, clients, h…'), 'etiquettes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'les étiquettes de l\'axe (dates, magasins…), dans l\'ordre'],
-                 'series' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['nom' => ['type' => 'string'], 'valeurs' => ['type' => 'array', 'items' => ['type' => 'number']],
-                     'role' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_ROLES]], 'required' => ['nom', 'valeurs']], 'description' => 'une à cinq séries, une valeur par étiquette'],
-                 'source' => $s('d\'où viennent les chiffres (outil, route, période)')],
-                ['type', 'titre', 'etiquettes', 'series']),
+            tr_outil_graphique(),
             tr_o('envoyer_sms', "Prépare un SMS (SMSAPI) : le PDG voit le numéro et le texte, et confirme sur l'écran ; seulement alors il part. Numéro international (+32…) ou belge (04…). Texte court, signé si besoin ; 918 caractères au plus.",
                 ['numero' => $s('numéro du destinataire'), 'message' => $s('le texte du SMS'), 'destinataire' => $s('à qui (nom, rôle), pour l\'écran du PDG')],
                 ['numero', 'message']),
@@ -131,8 +139,9 @@ function tr_outils(string $role): array {
         ]);
     }
     $fin = tr_o('rendre_rapport', 'Termine ta tâche : ton rapport en markdown (vérifié, trouvé avec dépôt/chemin:ligne, incertain) et un résumé de deux phrases.',
-        ['rapport' => $s('rapport en markdown'), 'resume' => $s('deux phrases')], ['rapport', 'resume']);
+        ['rapport' => $s('rapport en markdown'), 'resume' => $s('deux phrases'), 'bilan' => ['type' => 'integer', 'description' => 'pour un rapport de poste : ton bilan, 1 (très content) à 5 (pas content du tout)']], ['rapport', 'resume']);
     $o = array_merge($lecture, [$noter, $fin]);
+    if ($role === 'rapport') $o[] = tr_outil_graphique();   // un rapport de poste peut joindre ses graphiques
     if ($role === 'audit') {
         $o[] = tr_o('enregistrer_audit', "Enregistre l'audit d'un dépôt (avant rendre_rapport).",
             ['depot' => $s('dépôt'), 'resume' => $s('à quoi sert le dépôt, en 2 ou 3 phrases'), 'audit' => $s('l\'audit complet en markdown'),
@@ -347,6 +356,7 @@ function tr_outil_statut(string $nom, $in): array {
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
         'fiche_poste' => ['lit-code', 'Je relis la fiche du poste'],
+        'lancer_rapport' => ['delegue', 'Je lance le rapport du poste'],
         'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
         'graphique' => ['idee', 'Je dessine le graphique : ' . ($d['titre'] ?? '')],
@@ -377,6 +387,9 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
     $txt = fn(string $k) => trim((string) ($in[$k] ?? ''));
     try {
         switch ($nom) {
+            case 'lancer_rapport':
+                $q = tr_rapport_lancer($txt('poste'), 'demande');
+                return ["Rapport lancé (question #$q) : il arrive dans l'onglet Questions d'ici quelques minutes.", false];
             case 'fiche_poste':
                 return [tr_fiche_texte($txt('poste'), tr_est_pdg()) ?: 'poste inconnu ou désactivé', false];
             case 'proposer_lecon': {

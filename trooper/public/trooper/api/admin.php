@@ -58,6 +58,9 @@ tr_api(function () {
                 case 'savoir_retirer': tr_savoir_statut((int) ($in['id'] ?? 0), 'retire'); break;
                 case 'savoir_partage': tr_q('UPDATE ai_tro_savoir SET partage = ?, maj = ? WHERE id = ?', [!empty($in['partage']) ? 1 : 0, tr_maintenant(), (int) ($in['id'] ?? 0)]); break;
                 case 'savoir_revenir': tr_savoir_revenir((int) ($in['id'] ?? 0)); break;
+                // Les rapports des postes (src/rapports.php).
+                case 'rapport_cfg': tr_rapport_cfg_ecrire((string) ($in['poste'] ?? ''), $in); break;
+                case 'rapport_lancer': tr_rapport_lancer((string) ($in['poste'] ?? ''), 'demande'); break;
                 case 'formation_auto': tr_reglage_ecrire('formation.auto_valider', !empty($in['auto']) ? '1' : '0'); break;
                 case 'reviser': {
                     set_time_limit(300);
@@ -90,6 +93,8 @@ tr_api(function () {
         'fiche_champs' => TR_FICHE_CHAMPS,
         'fiche_partagee' => TR_FICHE_PARTAGEE,
         'formation_auto' => tr_formation_auto(),
+        'rapports' => tr_rapports_bo(),
+        'frequences' => TR_RAPPORT_FREQUENCES,
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
         'danse' => tr_danse_cfg(),

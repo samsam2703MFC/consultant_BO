@@ -30,3 +30,16 @@ tr_bo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/t
 tr_bo_api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1/trooper/api/admin.php" 2>/dev/null || echo 000)
 log "Trooper : back office /trooper/admin/ → HTTP ${tr_bo} ; API admin.php → HTTP ${tr_bo_api} (401 attendu : connexion)"
 [[ "$tr_bo_api" == "401" ]] || warn "Trooper : l'API du back office ne demande pas de connexion (HTTP ${tr_bo_api}) — à vérifier."
+# Les rapports des postes (29/11/2026, Sam : « une fois par semaine le community manager, l'assistant tous les jours ») :
+# l'horloge, toutes les 5 minutes, sous www-data ; elle ne lance que les créneaux échus (src/rapports.php).
+{
+  echo "# Trooper — l'horloge des rapports des postes (écrite par trooper/bin/deploy_verifier.sh, ne pas éditer)."
+  echo "SHELL=/bin/sh"
+  echo "PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+  echo "*/5 * * * * www-data php ${TARGET_DIR}/trooper/bin/worker.php rapports >/dev/null 2>&1"
+} > /etc/cron.d/trooper-rapports
+chown root:root /etc/cron.d/trooper-rapports
+chmod 644 /etc/cron.d/trooper-rapports
+systemctl reload cron 2>/dev/null || service cron reload 2>/dev/null || true
+tr_rap=$(timeout 60 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" rapports 2>&1 | tail -n 2 || true)
+log "Trooper : horloge des rapports posée (/etc/cron.d/trooper-rapports, toutes les 5 min) → ${tr_rap:-rien}"
