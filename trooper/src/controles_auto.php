@@ -292,8 +292,24 @@ const TR_CONTROLES_GRAINE = [
         'liste' => 'lignes', 'groupe' => 'shop', 'filtre' => 'date={hier}', 'champ' => '#etat=non_rendue', 'operateur' => '=', 'valeur' => '0', 'heure' => '10:00', 'actif' => true,
         'si_oui_action' => 'rien', 'si_non_action' => 'notification', 'si_non_dest' => 'pdg', 'si_non_message' => "{magasin} : {valeur} photo(s) de tâche d'hier jamais rendue(s)."],
 ];
+/** Les contrôles de départ : chacun posé UNE fois (29/11/2026 : la liste grandit — « remplis les tableaux de tous les
+ *  postes »). Ceux déjà posés sont retenus (`controles.graine.faites`) : un contrôle que le PDG a supprimé ne revient pas.
+ *  L'installation d'avant (marque `controles.graine` seule) : ses trois premiers comptent comme posés. Chacun peut avoir son
+ *  poids et ses points (`ponderation`). */
 function tr_controles_graine(): void {
-    if (tr_reglage('controles.graine', '') !== '') return;
-    tr_reglage_ecrire('controles.graine', tr_maintenant());
-    foreach (TR_CONTROLES_GRAINE as $c) { if (tr_val('SELECT id FROM ai_tro_controles WHERE question = ?', [$c['question']])) continue; try { tr_controle_ecrire($c); } catch (Throwable $e) { error_log('trooper contrôles de départ : ' . $e->getMessage()); } }
+    $faites = json_decode((string) tr_reglage('controles.graine.faites', ''), true);
+    if (!is_array($faites)) $faites = tr_reglage('controles.graine', '') !== '' ? array_column(array_slice(TR_CONTROLES_GRAINE, 0, 3), 'question') : [];
+    $avant = count($faites);
+    foreach (TR_CONTROLES_GRAINE as $c) {
+        if (in_array($c['question'], $faites, true)) continue;
+        $faites[] = $c['question'];
+        if (tr_val('SELECT id FROM ai_tro_controles WHERE question = ?', [$c['question']])) continue;
+        try {
+            $pd = $c['ponderation'] ?? null; unset($c['ponderation']);
+            $id = tr_controle_ecrire($c);
+            if ($pd && function_exists('tr_ctrl_ponderation_ecrire')) tr_ctrl_ponderation_ecrire($id, $pd[0], $pd[1], $pd[2]);
+        } catch (Throwable $e) { error_log('trooper contrôles de départ : ' . $e->getMessage()); }
+    }
+    if (count($faites) !== $avant || tr_reglage('controles.graine.faites', '') === '') tr_reglage_ecrire('controles.graine.faites', json_encode($faites, JSON_UNESCAPED_UNICODE));
+    if (tr_reglage('controles.graine', '') === '') tr_reglage_ecrire('controles.graine', tr_maintenant());
 }
