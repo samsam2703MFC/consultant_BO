@@ -1,6 +1,7 @@
 // Troop — le back office (29/11/2026, Sam : « un vrai back office avec qui a accès à quoi, tous les postes et fonctions,
-// complet et super paramétrable, avec les humeurs, les danses… »). Une page, sept sections, l'API api/admin.php (le PDG,
-// connecté pour de vrai). Chaque changement s'enregistre tout de suite.
+// complet et super paramétrable, avec les humeurs, les danses… »). Une page, ses sections, l'API api/admin.php (le PDG,
+// connecté pour de vrai). Chaque changement s'enregistre tout de suite. Chaque poste a sa page et ses onglets
+// (#poste:<id>/<onglet>, une entrée par poste dans le rail).
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -8,7 +9,7 @@
   const euros = v => (v === null || v === undefined || v === '') ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v) + ' €';
   const quand = d => d ? new Date(String(d).replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'jamais';
   const PACKS = [['D01-tres-tot', 'Très tôt'], ['D02-tot', 'Tôt'], ['D03-midi', 'Midi'], ['D04-apres-midi', 'Après-midi'], ['D05-soir', 'Soir'], ['D06-nuit', 'Nuit']];
-  let S = null, section = (location.hash || '#acces').slice(1);
+  let S = null, [section, onglet = 'resume'] = decodeURIComponent((location.hash || '#acces').slice(1)).split('/');
 
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 
@@ -104,7 +105,7 @@
           <label>Son échelle (très content → pas content du tout)<textarea data-k="echelle" placeholder="${esc(p.defaut.echelle)}">${esc(p.echelle === p.defaut.echelle ? '' : p.echelle)}</textarea></label>
           <label>Mots-clés en plus (séparés par des virgules)<input type="text" data-k="mots" value="${esc(p.mots)}" placeholder="ex. inventaire, stock"></label>
           <div class="ligne"><small class="aide" style="margin:0">v${f.version} · ${f.lecons.length} leçon(s) · ${f.questions} réponse(s)</small><span class="esp"></span>
-            <button class="btn petit ${f.propositions.length ? 'fonce' : ''}" data-fiche="${p.id}">Fiche et formation${f.propositions.length ? ` (${f.propositions.length})` : ''}</button>
+            <button class="btn petit ${f.propositions.length ? 'fonce' : ''}" data-aller="poste:${p.id}/${f.propositions.length ? 'formation' : 'resume'}">Sa page${f.propositions.length ? ` (${f.propositions.length} à valider)` : ''} ›</button>
             <button class="btn petit" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>`; }).join('')}</div>`;
     },
     humeurs() {
@@ -136,35 +137,16 @@
             <img src="../danses/trooper_${S.pack}_DNS-${n}_${nom}.svg" alt="" loading="lazy"><span><input type="checkbox" ${d.danses.includes(x) ? 'checked' : ''} tabindex="-1">${esc(nom)}</span></div>`; }).join('')}</div></div>`;
     },
     rapports() {
-      const JOURS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-      const ligne = p => { const r = S.rapports[p.id], f = (S.formation || {})[p.id] || {};
-        const jour = r.frequence === 'semaine' ? `<select data-r="jour">${JOURS.slice(1).map((j, i) => `<option value="${i + 1}" ${r.jour === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select>`
-          : r.frequence === 'mois' ? `<select data-r="jour">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${r.jour === i + 1 ? 'selected' : ''}>le ${i + 1}</option>`).join('')}</select>` : '';
-        return `<div class="carte" data-rap="${p.id}"><div class="ligne" style="align-items:flex-start"><img src="../${esc(p.portrait)}" alt="" style="width:56px">
-          <div style="flex:1;min-width:240px"><b>${esc(p.nom)}</b><small class="aide" style="display:block;margin:2px 0 8px">${r.prochain ? 'Prochain : ' + quand(r.prochain) : 'Seulement à la demande'}${r.dernier ? ' · dernier lancé ' + quand(r.dernier) : ''}</small>
-            <div class="ligne"><select data-r="frequence">${Object.entries(S.frequences).map(([k, n]) => `<option value="${k}" ${k === r.frequence ? 'selected' : ''}>${n}</option>`).join('')}</select>
-            ${jour}${r.frequence !== 'jamais' ? `<span class="aide" style="margin:0">à</span><input type="text" data-r="heure" value="${esc(r.heure)}" style="width:70px" maxlength="5">` : ''}
-            <button class="btn petit" data-rap-ok="${p.id}">Enregistrer</button><span class="esp"></span><button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button></div>
-            ${(() => { const cs = (S.controles || []).filter(x => x.poste === p.id); return `<details style="margin-top:10px" ${cs.length ? 'open' : ''}><summary class="aide" style="cursor:pointer;margin:0">Contrôles automatiques (${cs.length}) : une API, un oui / non, une notification ou un SMS</summary>
-              ${cs.map(x => `<div class="ligne" style="border-top:1px solid var(--trait);padding:8px 0;align-items:flex-start;font-size:13px"><div style="flex:1;min-width:220px"><b>${esc(x.question)}</b>
-                <small class="aide" style="display:block;margin:2px 0 0">${esc(x.source)} ${esc(x.chemin)} · ${esc(x.champ || '(la réponse)')} ${esc(x.operateur)} ${esc(x.valeur)} · ${x.heure ? 'chaque jour à ' + esc(x.heure) : 'avec le rapport'}
-                · oui → ${esc(S.ctrl.actions[x.si_oui_action])}${x.si_oui_action !== 'rien' ? ' (' + esc(S.ctrl.destinataires[x.si_oui_dest]) + ')' : ''} · non → ${esc(S.ctrl.actions[x.si_non_action])}${x.si_non_action !== 'rien' ? ' (' + esc(S.ctrl.destinataires[x.si_non_dest]) + ')' : ''}</small>
-                ${x.dernier ? `<small class="aide" style="display:block">Dernière vérification ${quand(x.dernier.le)} : ${x.dernier.lignes.filter(l => l.oui === true).length} oui, ${x.dernier.lignes.filter(l => l.oui === false).length} non, ${x.dernier.lignes.filter(l => l.oui === null).length} ❓</small>` : ''}</div>
-                ${x.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}<button class="btn petit" data-ctrl-test="${x.id}">Tester</button><button class="btn petit" data-ctrl-edit="${x.id}">Modifier</button></div>`).join('')}
-              <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Sans Claude, sans coût. Tu peux aussi demander à Troop : « vérifie chaque jour à 18 h que… sinon SMS au franchisé » (il le crée inactif).</span><span class="esp"></span><button class="btn petit fonce" data-ctrl-new="${p.id}">Ajouter un contrôle</button></div></details>`; })()}
-            <details style="margin-top:6px"><summary class="aide" style="cursor:pointer;margin:0">Le rapport du cockpit qu'il reprend (${r.blocs.length} bloc(s))</summary>
-              <div class="magasins" style="margin-top:6px;max-height:none">${Object.entries(S.blocs_cockpit).map(([k, n]) => `<label><input type="checkbox" data-bloc="${k}" ${r.blocs.includes(k) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>
-              <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Les blocs du reporting du Cockpit CEO, calculés par le cockpit (un aperçu, jamais envoyé par e-mail) : le poste les reprend en tableaux.</span><span class="esp"></span><button class="btn petit" data-blocs-ok="${p.id}">Enregistrer les blocs</button></div></details>
-            <details style="margin-top:6px"><summary class="aide" style="cursor:pointer;margin:0">Ses points de contrôle (oui / non, magasin par magasin)${(f.fiche || {}).controles !== ((f.defaut || {}).controles || '') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>
-              <textarea data-controles style="min-height:140px;margin-top:6px;font-size:13px">${esc((f.fiche || {}).controles || '')}</textarea>
-              <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Une question par ligne, puis → où la vérifier. Le rapport commence par eux : ✅ / ❌ / ❓ et les magasins en défaut.</span><span class="esp"></span><button class="btn petit" data-controles-ok="${p.id}">Enregistrer les contrôles</button></div></details>
-            <details style="margin-top:6px"><summary class="aide" style="cursor:pointer;margin:0">Son rapport : ce qu'il contient${(f.fiche || {}).rapport !== ((f.defaut || {}).rapport || '') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>
-              <textarea data-modele style="min-height:170px;margin-top:6px;font-size:13px">${esc((f.fiche || {}).rapport || '')}</textarea>
-              <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Ses sections dans l'ordre, où il lit chaque chiffre, son graphique. La formation du poste peut aussi l'améliorer.</span><span class="esp"></span><button class="btn petit" data-modele-ok="${p.id}">Enregistrer le modèle</button></div></details>
-            ${r.derniers.length ? `<div style="margin-top:10px">${r.derniers.map(q => `<div style="border-top:1px solid var(--trait);padding:6px 0;font-size:13px"><small class="aide">${quand(q.cree)} · ${esc(q.statut === 'repondu' ? 'prêt' : q.statut === 'erreur' ? 'échec' : 'en cours')}</small><div>${esc(String(q.parole || q.texte).slice(0, 220))}</div></div>`).join('')}
-              <a class="aide" href="../?vue=questions" style="font-size:12.5px">Les lire dans Troop (onglet Questions) →</a></div>` : ''}</div></div></div>`; };
       return `<div class="ligne" style="margin-bottom:4px"><h1 style="margin:0">Rapports</h1><span class="esp"></span><button class="btn fonce" id="rap-tous">Faire tous les rapports maintenant</button></div><p class="aide">Chaque poste rend compte à son rythme : il lit les vraies données, suit sa fiche (KPI, méthode, ses 5 humeurs) et joint un graphique si c'est utile. Le rapport arrive dans l'onglet Questions de Troop, avec le portrait du poste à son humeur. Au-delà de 70 % de ton budget du jour, le rapport attend le créneau suivant.</p>
-        <div class="rapports-grille">${S.postes.filter(p => p.actif).map(ligne).join('')}</div>`;
+        ${M.matrice()}
+        <div class="rapports-grille">${S.postes.filter(p => p.actif).map(p => { const n = M.ctrlsDe(p.id).length; return `<div class="carte" data-rap="${p.id}"><div class="ligne" style="align-items:flex-start"><img src="../${esc(p.portrait)}" alt="" style="width:56px">
+          <div style="flex:1;min-width:240px"><div class="ligne"><b>${esc(p.nom)}</b><span class="esp"></span><button class="btn petit" data-aller="poste:${p.id}/rapport">Sa page ›</button></div>${M.rythme(p)}
+            <details class="zone" style="margin-top:10px" ${n ? 'open' : ''}><summary class="aide">Contrôles automatiques (${n}) : une API, un oui / non, une notification ou un SMS</summary>${M.ctrls(p)}</details>
+            <details class="zone"><summary class="aide">Le rapport du cockpit qu'il reprend : ses KPI (${S.rapports[p.id].blocs.length} bloc(s))</summary>${M.blocs(p)}</details>
+            <details><summary class="aide">Les appels à l'API que génère son rapport (${(S.rapports[p.id].appels || []).length})</summary>${M.appels(p)}</details>
+            <details class="zone"><summary class="aide">Ses points de contrôle (oui / non, magasin par magasin)${M.modifie(p.id, 'controles') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>${M.points(p)}</details>
+            <details class="zone"><summary class="aide">Son rapport : ce qu'il contient${M.modifie(p.id, 'rapport') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>${M.modele(p)}</details>
+            ${M.derniers(p, 3)}</div></div></div>`; }).join('')}</div>`;
     },
     activite() {
       const a = S.activite || [];
@@ -175,59 +157,195 @@
     },
   };
 
-  // --- la fiche et la formation d'un poste (29/11/2026, Sam : « pour chaque poste, les specs de ce poste, et comment, en
-  // formation continue, améliorer le prompt, sa vision et sa connaissance du sujet »)
+
+  // --- les morceaux d'un poste, partagés par sa page et les vues d'ensemble (Postes, Rapports)
+  const JOURS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   const SOURCES = { pdg: 'toi', troop: 'Troop (ta correction)', revision: 'formation du poste' };
-  function ficheTiroir(id) {
-    const ancien = document.querySelector('.tiroir'); if (ancien) ancien.remove();
-    const p = S.postes.find(x => x.id === id), f = S.formation[id], C = S.fiche_champs;
-    const d = document.createElement('div'); d.className = 'tiroir';
-    d.innerHTML = `<div><div class="ligne" style="margin-bottom:12px"><img src="../${esc(p.portrait)}" alt="" style="width:56px"><div><h1 style="margin:0">${esc(p.nom)}</h1>
-        <small class="aide">Version ${f.version} · ${f.lecons.length} leçon(s) · ${f.questions} réponse(s) de ce poste${f.revise_le ? ' · formé le ' + quand(f.revise_le) : ''}</small></div><span class="esp"></span><button class="btn" data-fermer>Fermer</button></div>
-      ${f.propositions.length ? `<div class="carte" style="box-shadow:0 0 0 2px var(--rubis)"><h2>À valider (${f.propositions.length})</h2>${f.propositions.map(x => `<div class="prop" data-prop="${x.id}" style="border-top:1px solid var(--trait);padding:10px 0">
-          <small class="aide">${x.genre === 'fiche' ? 'Fiche · ' + esc(C[x.champ] || x.champ) : 'Leçon'} · proposée par ${esc(SOURCES[x.source] || x.source)} · ${quand(x.cree)}${x.raison ? ' · ' + esc(x.raison) : ''}</small>
-          <textarea data-t style="min-height:${x.genre === 'fiche' ? 110 : 48}px;margin-top:4px">${esc(x.texte)}</textarea>
-          <div class="ligne" style="margin-top:6px"><span class="esp"></span><button class="btn petit" data-refuser="${x.id}">Refuser</button><button class="btn petit fonce" data-valider="${x.id}">Valider</button></div></div>`).join('')}</div>` : ''}
-      <div class="carte"><div class="ligne"><h2 style="margin:0">Former le poste</h2><span class="esp"></span><button class="btn fonce" data-reviser>Former maintenant</button></div>
-        <p class="aide" style="margin:6px 0 0">Troop relit la fiche, les leçons et les dernières réponses de ce poste, et propose des améliorations (un appel à Claude, sur ton budget du jour). Tu valides ce qui te va.</p></div>
-      <div class="carte"><h2>Ce qu'il a appris</h2><p class="aide">Une idée par leçon. Elles priment sur la fiche. « Partagée » : aussi quand il répond à un consultant ou un franchisé.</p>
-        ${f.lecons.length ? f.lecons.map(x => `<div class="ligne" style="border-top:1px solid var(--trait);padding:8px 0;align-items:flex-start"><div style="flex:1">${esc(x.texte)}<small class="aide" style="display:block;margin:2px 0 0">${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small></div>
-          <label class="interrupteur" title="Partagée avec consultants et franchisés"><input type="checkbox" data-partage="${x.id}" ${+x.partage ? 'checked' : ''}><small>partagée</small></label><button class="btn petit" data-retirer="${x.id}">Retirer</button></div>`).join('') : '<p class="vide" style="padding:4px 0">Rien encore.</p>'}
-        <div class="ligne" style="margin-top:8px"><input type="text" id="l-txt" style="flex:1" maxlength="600" placeholder="Nouvelle leçon : ex. « Le CA se compare toujours au même jour de la semaine l'an passé. »">
-          <label class="interrupteur"><input type="checkbox" id="l-part"><small>partagée</small></label><button class="btn" id="l-ok">Ajouter</button></div></div>
-      <div class="carte"><h2>Ses 5 humeurs</h2><p class="aide">Ce qui le met dans chaque humeur : il donne ce bilan d'après les faits qu'il lit, et c'est ce portrait de lui qui s'affiche.</p>
-        <div class="humeurs">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = (f.fiche[k] || '') !== ((f.defaut || {})[k] || ''); return `<div class="humeur champ-fiche" data-champ="${k}">
-          <img src="../metiers/trooper_M04-direction_${esc(p.code)}_${esc(p.id)}_H${n}-${esc(S.humeurs.slugs[n])}.svg" alt="">
-          <b style="display:block;font-size:12.5px">H${n} · ${esc(S.humeurs.bilans[n])}</b>
-          <textarea style="min-height:140px;font-size:12px;line-height:1.4;text-align:left">${esc(f.fiche[k] || '')}</textarea>
-          <div class="ligne" style="justify-content:center;gap:4px;margin-top:4px">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div></div>`; }).join('')}</div></div>
-      <div class="carte"><h2>La fiche du poste</h2><p class="aide">Elle part dans le prompt dès qu'une question est pour ce poste. Les champs marqués « siège » ne sont jamais donnés aux consultants ni aux franchisés.</p>
-        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_')).map(([k, nom]) => { const mod = (f.fiche[k] || '') !== ((f.defaut || {})[k] || ''); return `<div class="champ-fiche" data-champ="${k}" style="margin-top:12px">
+  const T = {
+    ctrlLire: t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { l = l.replace(/^[-•*]\s*/, ''); const i = l.lastIndexOf('→'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }),
+    ctrlEcrire: rows => rows.filter(([q]) => q.trim()).map(([q, src]) => '- ' + q.trim() + (src.trim() ? ' → ' + src.trim() : '')).join('\n'),
+    rapLire(t) {
+      const o = { tete: [], lignes: [], graphique: [], notes: [] };
+      String(t || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+        const m = l.match(/^\d+[.)]\s*(.*)$/);
+        if (m) { const i = m[1].indexOf(' : '); o.lignes.push(i > 0 && i < 60 ? [m[1].slice(0, i), m[1].slice(i + 3)] : ['', m[1]]); }
+        else if (/^(pas de )?graphique/i.test(l)) o.graphique.push(l);
+        else (o.lignes.length ? o.notes : o.tete).push(l);
+      });
+      return o;
+    },
+    rapEcrire: (tete, rows, graph, notes) => [tete.trim(), ...rows.filter(([a, b]) => (a + b).trim()).map(([a, b], i) => `${i + 1}. ${a.trim() ? a.trim() + ' : ' : ''}${b.trim()}`), graph.trim(), notes.trim()].filter(Boolean).join('\n'),
+    lire: z => [...z.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('[data-c]')].map(e => e.value)),
+    ligneCtrl: (n, q, src) => `<tr><td class="n">${n}</td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(q).length / 60))}" placeholder="La question, oui / non">${esc(q)}</textarea></td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(src).length / 30))}" placeholder="/route ou onglet">${esc(src)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
+    ligneSection: (n, t, c) => `<tr><td class="n">${n}</td><td><input type="text" data-c value="${esc(t)}" placeholder="(sans titre)"></td><td><textarea data-c rows="${Math.max(2, Math.ceil(String(c).length / 62))}">${esc(c)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
+  };
+  const M = {
+    // tous les postes d'un coup : les blocs du cockpit (lignes, avec leurs KPI) × les postes (colonnes)
+    matrice() {
+      const ps = S.postes.filter(p => p.actif), K = S.blocs_kpi || {};
+      return `<div class="carte"><div class="ligne"><h2 style="margin:0">Les rapports du cockpit, poste par poste</h2><span class="esp"></span><button class="btn petit fonce" id="mx-ok">Enregistrer</button></div>
+        <p class="aide" style="margin:4px 0 8px">Chaque ligne, un bloc du reporting du Cockpit CEO et les KPI qu'il donne ; chaque colonne, un poste. Coché : le poste le reprend dans son rapport.</p>
+        <div class="defile"><table class="grille matrice"><thead><tr><th>Bloc du cockpit</th><th>Les KPI qu'il prend</th>${ps.map(p => `<th class="c"><button class="lien-poste" data-aller="poste:${p.id}/rapport" title="${esc(p.nom)}"><img src="../${esc(p.portrait)}" alt=""><span>${esc(p.nom)}</span></button></th>`).join('')}</tr></thead><tbody>
+        ${Object.entries(S.blocs_cockpit).map(([k, n]) => `<tr><td><b>${esc(n)}</b><small>${esc((K[k] || [])[0] || '')}</small></td><td><small>${esc((K[k] || [])[1] || '')}</small></td>
+          ${ps.map(p => `<td class="c"><input type="checkbox" data-mx="${p.id}" data-bloc="${k}" ${S.rapports[p.id].blocs.includes(k) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}</tbody>
+        <tfoot><tr><td><b>Appels à l'API</b><small>par rapport (aperçu, lecture, contrôles, routes des sections)</small></td><td></td>${ps.map(p => `<td class="c"><b>${(S.rapports[p.id].appels || []).length}</b></td>`).join('')}</tr></tfoot></table></div></div>
+        <div class="carte"><h2>Les appels à l'API de tous les postes</h2><div class="defile"><table class="grille"><thead><tr><th>Poste</th><th style="width:60px">Méthode</th><th>Route</th><th>Quand</th><th>Pourquoi</th></tr></thead><tbody>
+        ${ps.map(p => (S.rapports[p.id].appels || []).map((x, i) => `<tr>${i ? '<td></td>' : `<td><b>${esc(p.nom)}</b></td>`}<td><span class="etiq ${x.methode === 'POST' ? 'rouge' : ''}">${esc(x.methode)}</span></td>
+          <td><code>${esc(x.route)}</code>${x.corps ? `<br><code class="corps-api">${esc(x.corps)}</code>` : ''}</td><td><small>${esc(x.quand)}</small></td><td><small>${esc(x.pourquoi)}</small></td></tr>`).join('')).join('')}</tbody></table></div></div>`;
+    },
+    fo: id => (S.formation || {})[id] || { propositions: [], lecons: [], version: 0, questions: 0, fiche: {}, defaut: {}, historique: [] },
+    ctrlsDe: id => (S.controles || []).filter(x => x.poste === id),
+    modifie: (id, k) => { const f = M.fo(id); return (f.fiche[k] || '') !== ((f.defaut || {})[k] || ''); },
+    humeur: (p, n) => `../metiers/trooper_M04-direction_${esc(p.code)}_${esc(p.id)}_H${n}-${esc(S.humeurs.slugs[n])}.svg`,
+    // ce qu'il prend, lit, rend ; son échelle ; ses mots-clés (data-poste + data-poste-ok)
+    champs(p) {
+      const t = (k, nom) => `<label>${nom}<textarea data-k="${k}" placeholder="${esc(p.defaut[k])}">${esc(p[k] === p.defaut[k] ? '' : p[k])}</textarea></label>`;
+      return `<div class="ligne"><input type="text" data-k="nom" value="${esc(p.nom)}" placeholder="${esc(p.defaut.nom)}" style="flex:1;font-weight:600">
+          <label class="interrupteur"><input type="checkbox" data-k="actif" ${p.actif ? 'checked' : ''}>actif</label></div>
+        ${t('prend', 'Prend les questions sur')}${t('lit', 'Lit')}${t('compte', 'Rend compte de')}${t('echelle', 'Son échelle (très content → pas content du tout)')}
+        <label>Mots-clés en plus (séparés par des virgules)<input type="text" data-k="mots" value="${esc(p.mots)}" placeholder="ex. inventaire, stock"></label>`;
+    },
+    rythme(p, sansBouton) {
+      const r = S.rapports[p.id];
+      const jour = r.frequence === 'semaine' ? `<select data-r="jour">${JOURS.slice(1).map((j, i) => `<option value="${i + 1}" ${r.jour === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select>`
+        : r.frequence === 'mois' ? `<select data-r="jour">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${r.jour === i + 1 ? 'selected' : ''}>le ${i + 1}</option>`).join('')}</select>` : '';
+      return `<small class="aide" style="display:block;margin:2px 0 8px">${r.prochain ? 'Prochain : ' + quand(r.prochain) : 'Seulement à la demande'}${r.dernier ? ' · dernier lancé ' + quand(r.dernier) : ''}</small>
+        <div class="ligne"><select data-r="frequence">${Object.entries(S.frequences).map(([k, n]) => `<option value="${k}" ${k === r.frequence ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          ${jour}${r.frequence !== 'jamais' ? `<span class="aide" style="margin:0">à</span><input type="text" data-r="heure" value="${esc(r.heure)}" style="width:70px" maxlength="5">` : ''}
+          <button class="btn petit" data-rap-ok="${p.id}">Enregistrer</button>${sansBouton ? '' : `<span class="esp"></span><button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button>`}</div>`;
+    },
+    ctrls(p) {
+      const cs = M.ctrlsDe(p.id), act = (a, d) => esc(S.ctrl.actions[a]) + (a !== 'rien' ? ' (' + esc(S.ctrl.destinataires[d]) + ')' : '');
+      const der = x => { if (!x.dernier) return '<small>jamais</small>'; const l = x.dernier.lignes, n = v => l.filter(k => k.oui === v).length;
+        return `<small>${quand(x.dernier.le)}</small><br>✅ ${n(true)} · ❌ ${n(false)} · ❓ ${n(null)}`; };
+      return `${cs.length ? `<div class="defile"><table class="grille"><thead><tr><th>Le point (oui / non)</th><th>Lu où</th><th>Règle</th><th>Quand</th><th>Si oui</th><th>Si non</th><th>Dernière vérification</th><th>État</th><th></th></tr></thead><tbody>
+        ${cs.map(x => `<tr><td><b>${esc(x.question)}</b></td><td><small>${esc(x.source)} ${esc(x.chemin)}${x.liste ? ' · liste ' + esc(x.liste) : ''}${x.filtre ? ' · ' + esc(x.filtre) : ''}</small></td>
+          <td><small>${esc(x.champ || '(la réponse)')} ${esc(x.operateur)} ${esc(x.valeur)}</small></td><td><small>${x.heure ? 'chaque jour à ' + esc(x.heure) : 'avec le rapport'}</small></td>
+          <td><small>${act(x.si_oui_action, x.si_oui_dest)}</small></td><td><small>${act(x.si_non_action, x.si_non_dest)}</small></td><td>${der(x)}</td>
+          <td>${x.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}</td>
+          <td class="actions"><button class="btn petit" data-ctrl-test="${x.id}">Tester</button><button class="btn petit" data-ctrl-edit="${x.id}">Modifier</button></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="vide" style="padding:6px 0">Aucun contrôle automatique pour ce poste.</p>'}
+        <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Sans Claude, sans coût. Tu peux aussi demander à Troop : « vérifie chaque jour à 18 h que… sinon SMS au franchisé » (il le crée inactif).</span><span class="esp"></span><button class="btn petit fonce" data-ctrl-new="${p.id}">Ajouter un contrôle</button></div>`;
+    },
+    // le rapport du cockpit qu'il reprend, en tableau : chaque bloc, ses KPI, son seuil, sa source (29/11/2026, Sam : « les
+    // rapports du cockpit dans un tableau, les KPI qu'il prend et les demandes à l'API qu'il génère, pour tous les postes »)
+    blocs(p) {
+      const r = S.rapports[p.id], K = S.blocs_kpi || {};
+      const ordre = [...r.blocs, ...Object.keys(S.blocs_cockpit).filter(k => !r.blocs.includes(k))];
+      return `<div class="defile"><table class="grille edit-tab"><thead><tr><th class="n">Pris</th><th>Bloc du cockpit</th><th>Levier</th><th>Les KPI qu'il prend</th><th>Seuil</th><th>Source (lue par le cockpit)</th></tr></thead><tbody>
+        ${ordre.map(k => { const pris = r.blocs.includes(k), d = K[k] || []; return `<tr class="${pris ? 'pris' : 'hors'}"><td class="n"><input type="checkbox" data-bloc="${k}" ${pris ? 'checked' : ''}></td>
+          <td><b>${esc(S.blocs_cockpit[k])}</b></td><td><small>${esc(d[0] || '')}</small></td><td>${esc(d[1] || '')}</td><td><small>${esc(d[2] || '')}</small></td><td><small>${esc(d[3] || '')}</small></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">${r.blocs.length} bloc(s) pris. Calculés par le cockpit (un aperçu, jamais envoyé par e-mail) ; le poste les reprend en tableaux. Les seuils se règlent dans le cockpit (Paramètres → Catalogue des KPI).</span><span class="esp"></span><button class="btn petit fonce" data-blocs-ok="${p.id}">Enregistrer les blocs</button></div>`;
+    },
+    appels(p) {
+      const a = S.rapports[p.id].appels || [];
+      return a.length ? `<div class="defile"><table class="grille"><thead><tr><th style="width:60px">Méthode</th><th>Route</th><th>Quand</th><th>Pourquoi</th></tr></thead><tbody>
+        ${a.map(x => `<tr><td><span class="etiq ${x.methode === 'POST' ? 'rouge' : ''}">${esc(x.methode)}</span></td><td><code>${esc(x.route)}</code>${x.corps ? `<br><code class="corps-api">${esc(x.corps)}</code>` : ''}</td>
+          <td><small>${esc(x.quand)}</small></td><td><small>${esc(x.pourquoi)}</small></td></tr>`).join('')}</tbody></table></div>
+        <p class="aide" style="margin:6px 0 0">Lecture seule (GET), sauf l'aperçu du rapport du cockpit. Les routes des sections sont lues par le sous-agent (${p.id === 'community-manager' ? 'social_lire' : 'cockpit_lire'}).</p>` : '<p class="vide">Aucun appel.</p>';
+    },
+    // les points de contrôle et le modèle du rapport, en tableaux (29/11/2026, Sam : « points de contrôle et rapport doivent
+    // être en tableaux ») : lus depuis le texte de la fiche, réécrits dans le même format (« - question → source » ;
+    // en-tête, « 1. Section : contenu », « Graphique : … ») — le serveur et le sous-agent ne changent pas.
+    points(p) {
+      const lignes = T.ctrlLire(M.fo(p.id).fiche.controles);
+      return `<table class="grille edit-tab" data-tab="controles"><thead><tr><th class="n">#</th><th>Le point (oui / non)</th><th style="width:34%">Où le vérifier</th><th class="n"></th></tr></thead>
+        <tbody>${(lignes.length ? lignes : [['', '']]).map(([q, src], i) => T.ligneCtrl(i + 1, q, src)).join('')}</tbody></table>
+        <div class="ligne" style="margin-top:6px"><button class="btn petit" data-ligne-plus="controles">+ Un point</button><span class="aide" style="margin:0">Le rapport commence par eux : ✅ / ❌ / ❓ et les magasins en défaut.</span><span class="esp"></span><button class="btn petit fonce" data-controles-ok="${p.id}">Enregistrer les contrôles</button></div>`;
+    },
+    modele(p) {
+      const o = T.rapLire(M.fo(p.id).fiche.rapport);
+      return `<label class="champ large">En-tête<input type="text" data-rap-tete value="${esc(o.tete.join(' '))}" placeholder="Rapport de la semaine :"></label>
+        <table class="grille edit-tab" data-tab="sections" style="margin-top:8px"><thead><tr><th class="n">#</th><th style="width:30%">Section</th><th>Ce qu'il y met, et où il le lit</th><th class="n"></th></tr></thead>
+        <tbody>${(o.lignes.length ? o.lignes : [['', '']]).map(([t, c], i) => T.ligneSection(i + 1, t, c)).join('')}</tbody></table>
+        <div class="ligne" style="margin-top:6px"><button class="btn petit" data-ligne-plus="sections">+ Une section</button></div>
+        <label class="champ large" style="margin-top:8px">Son graphique<input type="text" data-rap-graph value="${esc(o.graphique.join(' '))}" placeholder="Graphique : barres du CA par magasin (realise) face à l'an passé (precedent)."></label>
+        ${o.notes.length ? `<label class="champ large" style="margin-top:8px">Notes<textarea data-rap-notes style="min-height:50px">${esc(o.notes.join('\n'))}</textarea></label>` : ''}
+        <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Le sous-agent suit ces sections dans l'ordre, chaque chiffre en tableau. La formation du poste peut aussi l'améliorer.</span><span class="esp"></span><button class="btn petit fonce" data-modele-ok="${p.id}">Enregistrer le modèle</button></div>`;
+    },
+    derniers(p, max) {
+      const d = S.rapports[p.id].derniers.slice(0, max);
+      return d.length ? `<table class="grille"><thead><tr><th style="width:110px">Quand</th><th style="width:80px">État</th><th>Ce qu'il dit</th></tr></thead><tbody>${d.map(q => `<tr><td>${quand(q.cree)}</td>
+          <td>${q.statut === 'repondu' ? '<span class="etiq vert">prêt</span>' : q.statut === 'erreur' ? '<span class="etiq rouge">échec</span>' : '<span class="etiq">en cours</span>'}</td><td>${esc(String(q.parole || q.texte).slice(0, 260))}</td></tr>`).join('')}</tbody></table>
+        <a class="aide" href="../?vue=questions" style="font-size:12.5px">Les lire dans Troop (onglet Questions) →</a>` : '<p class="vide" style="padding:6px 0">Aucun rapport encore.</p>';
+    },
+  };
+
+  // --- la page d'un poste et ses onglets (29/11/2026, Sam : « pour les postes, une page par fonction, et les onglets pour
+  // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
+  const ONGLETS = [['resume', 'Résumé'], ['fiche', 'Fiche'], ['humeurs', 'Ses 5 humeurs'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['controles', 'Contrôles'], ['historique', 'Historique']];
+  const ONGLET = {
+    resume(p, f, r, cs) {
+      const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
+      return `<div class="tuiles">${tuile('Fiche', 'v' + f.version, f.revise_le ? 'formé le ' + quand(f.revise_le) : '')}${tuile('Leçons', f.lecons.length, f.propositions.length ? f.propositions.length + ' à valider' : '')}
+          ${tuile('Réponses de ce poste', f.questions)}${tuile('Prochain rapport', r.prochain ? quand(r.prochain) : 'à la demande', esc(S.frequences[r.frequence] || ''))}
+          ${tuile('Contrôles automatiques', cs.filter(x => x.actif).length, cs.length + ' en tout')}</div>
+        <div class="page-deux"><div class="carte poste role" data-poste="${p.id}"><h2>Son rôle</h2><div class="champs">${M.champs(p)}
+          <div class="ligne"><span class="aide" style="margin:0">Vide = le texte d'origine. Les mots-clés font deviner le poste dès la question.</span><span class="esp"></span><button class="btn fonce" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>
+          <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
+            <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
+    },
+    fiche(p, f) {
+      const C = S.fiche_champs;
+      return `<p class="aide">Elle part dans le prompt dès qu'une question est pour ce poste. Les champs marqués « siège » ne sont jamais donnés aux consultants ni aux franchisés. Le rapport et ses points de contrôle sont dans l'onglet Rapport, les humeurs dans le leur.</p>
+        <div class="fiche-grille">${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k); return `<div class="carte champ-fiche" data-champ="${k}">
           <div class="ligne"><b>${esc(nom)}</b>${S.fiche_partagee.includes(k) ? '' : ' <span class="etiq">siège</span>'}${mod ? ' <span class="etiq vert">modifié</span>' : ''}<span class="esp"></span>
           ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
-          <textarea style="min-height:${Math.min(220, 40 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:4px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>
-      <div class="carte"><details><summary><b>Historique</b> <small class="aide">(${f.historique.length})</small></summary>
-        ${f.historique.map(x => `<div style="border-top:1px solid var(--trait);padding:8px 0;font-size:13px"><small class="aide">#${x.id} · ${x.genre === 'fiche' ? esc(C[x.champ] || x.champ) : 'leçon'} · ${esc(x.statut)} · ${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small>
-          <div style="white-space:pre-wrap">${esc(String(x.texte).slice(0, 400))}</div>${x.genre === 'fiche' && x.statut === 'remplace' ? `<button class="btn petit" data-revenir="${x.id}">Revenir à cette version</button>` : ''}</div>`).join('') || '<p class="vide">Rien encore.</p>'}</details></div></div>`;
-    document.body.appendChild(d);
-    const refaire = async (corps, msg) => { if (await enregistrer(corps, msg)) ficheTiroir(id); };
-    d.addEventListener('click', async e => {
-      const b = e.target.closest('button'); if (e.target === d || e.target.closest('[data-fermer]')) { d.remove(); return; } if (!b) return;
-      if (b.dataset.valider) refaire({ op: 'savoir_valider', id: +b.dataset.valider, texte: b.closest('[data-prop]').querySelector('[data-t]').value }, 'Validé : le poste l\'applique dès la prochaine question.');
-      else if (b.dataset.refuser) refaire({ op: 'savoir_refuser', id: +b.dataset.refuser }, 'Refusé.');
-      else if (b.dataset.retirer) refaire({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
-      else if (b.dataset.revenir) refaire({ op: 'savoir_revenir', id: +b.dataset.revenir }, 'Version reprise.');
-      else if (b.dataset.origine) refaire({ op: 'fiche_origine', poste: id, champ: b.dataset.origine }, 'Version d\'origine reprise.');
-      else if (b.dataset.ficheok) refaire({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: b.closest('[data-champ]').querySelector('textarea').value }, 'Fiche enregistrée (nouvelle version).');
-      else if (b.id === 'l-ok') refaire({ op: 'lecon', poste: id, texte: d.querySelector('#l-txt').value, partage: d.querySelector('#l-part').checked }, 'Leçon apprise.');
-      else if ('reviser' in b.dataset) {
-        b.disabled = true; b.textContent = 'Troop relit le poste… (30 s à 1 min)';
-        if (await enregistrer({ op: 'reviser', poste: id }, 'Formation faite.')) { ficheTiroir(id); toast(S.revision ? S.revision + ' proposition(s) à valider.' : 'Rien à améliorer pour le moment.'); }
-        else { b.disabled = false; b.textContent = 'Former maintenant'; }
-      }
-    });
-    d.addEventListener('change', e => { const c = e.target.closest('[data-partage]'); if (c) refaire({ op: 'savoir_partage', id: +c.dataset.partage, partage: c.checked }, c.checked ? 'Partagée.' : 'Gardée au siège.'); });
+          <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
+    },
+    humeurs(p, f) {
+      return `<p class="aide">Ce qui le met dans chaque humeur : il donne ce bilan d'après les faits qu'il lit, et c'est ce portrait de lui qui s'affiche (Questions, rapports). Les noms des cinq bilans se règlent dans Troop → Humeurs.</p>
+        <div class="humeurs larges">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k); return `<div class="carte humeur champ-fiche" data-champ="${k}">
+          <img src="${M.humeur(p, n)}" alt=""><b style="display:block;font-size:13px">H${n} · ${esc(S.humeurs.bilans[n])}</b>
+          <textarea style="min-height:200px;font-size:12.5px;line-height:1.45;text-align:left">${esc(f.fiche[k] || '')}</textarea>
+          <div class="ligne" style="justify-content:center;gap:4px;margin-top:6px">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺ origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div></div>`; }).join('')}</div>`;
+    },
+    formation(p, f) {
+      const C = S.fiche_champs;
+      return `${f.propositions.length ? `<div class="carte" style="box-shadow:0 0 0 2px var(--rubis)"><h2>À valider (${f.propositions.length})</h2>${f.propositions.map(x => `<div class="prop" data-prop="${x.id}">
+          <small class="aide">${x.genre === 'fiche' ? 'Fiche · ' + esc(C[x.champ] || x.champ) : 'Leçon'} · proposée par ${esc(SOURCES[x.source] || x.source)} · ${quand(x.cree)}${x.raison ? ' · ' + esc(x.raison) : ''}</small>
+          <textarea data-t style="min-height:${x.genre === 'fiche' ? 120 : 52}px;margin-top:4px">${esc(x.texte)}</textarea>
+          <div class="ligne" style="margin-top:6px"><span class="esp"></span><button class="btn petit" data-refuser="${x.id}">Refuser</button><button class="btn petit fonce" data-valider="${x.id}">Valider</button></div></div>`).join('')}</div>` : ''}
+        <div class="page-deux"><div class="carte"><div class="ligne"><h2 style="margin:0">Former le poste</h2><span class="esp"></span><button class="btn fonce" data-reviser>Former maintenant</button></div>
+            <p class="aide" style="margin:6px 0 0">Troop relit la fiche, les leçons et les dernières réponses de ce poste, et propose des améliorations (un appel à Claude, sur ton budget du jour). Tu valides ce qui te va.${f.revise_le ? ' Dernière formation : ' + quand(f.revise_le) + '.' : ''}</p>
+            <h2 style="margin-top:18px">Nouvelle leçon</h2><textarea id="l-txt" maxlength="600" style="min-height:70px" placeholder="ex. « Le CA se compare toujours au même jour de la semaine l'an passé. »"></textarea>
+            <div class="ligne" style="margin-top:6px"><label class="interrupteur"><input type="checkbox" id="l-part"><small>partagée avec consultants et franchisés</small></label><span class="esp"></span><button class="btn" id="l-ok">Ajouter</button></div></div>
+          <div class="carte"><h2>Ce qu'il a appris (${f.lecons.length})</h2><p class="aide">Une idée par leçon. Elles priment sur la fiche. « Partagée » : aussi quand il répond à un consultant ou un franchisé.</p>
+            ${f.lecons.length ? f.lecons.map(x => `<div class="ligne lecon"><div style="flex:1">${esc(x.texte)}<small class="aide" style="display:block;margin:2px 0 0">${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small></div>
+              <label class="interrupteur" title="Partagée avec consultants et franchisés"><input type="checkbox" data-partage="${x.id}" ${+x.partage ? 'checked' : ''}><small>partagée</small></label><button class="btn petit" data-retirer="${x.id}">Retirer</button></div>`).join('') : '<p class="vide" style="padding:4px 0">Rien encore.</p>'}</div></div>`;
+    },
+    rapport(p) {
+      return `<div class="carte" data-rap="${p.id}"><h2>Son rythme</h2>${M.rythme(p, true)}</div>
+        <div class="carte zone"><h2>Le rapport du cockpit qu'il reprend : ses KPI</h2>${M.blocs(p)}</div>
+        <div class="carte"><h2>Les appels à l'API que génère son rapport</h2>${M.appels(p)}</div>
+        <div class="page-deux"><div class="carte zone"><h2>Ses points de contrôle${M.modifie(p.id, 'controles') ? ' <span class="etiq vert">modifié</span>' : ''}</h2>${M.points(p)}</div>
+          <div class="carte zone"><h2>Son rapport : ce qu'il contient${M.modifie(p.id, 'rapport') ? ' <span class="etiq vert">modifié</span>' : ''}</h2>${M.modele(p)}</div></div>
+        <div class="carte"><h2>Ses derniers rapports</h2>${M.derniers(p, 5)}</div>`;
+    },
+    controles(p) {
+      return `<p class="aide">Une question oui / non, sa route GET (cockpit ou Social, magasin par magasin ou en liste), et si oui / si non : rien, une notification ou un SMS. Vérifiés à leur heure, et donnés au poste avec son rapport. Une même alerte part une fois par jour et par magasin.</p>
+        <div class="carte">${M.ctrls(p)}</div>`;
+    },
+    historique(p, f) {
+      const C = S.fiche_champs;
+      return `<div class="carte">${f.historique.map(x => `<div class="rap-dernier"><small class="aide">#${x.id} · ${x.genre === 'fiche' ? esc(C[x.champ] || x.champ) : 'leçon'} · ${esc(x.statut)} · ${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small>
+        <div style="white-space:pre-wrap">${esc(String(x.texte).slice(0, 600))}</div>${x.genre === 'fiche' && x.statut === 'remplace' ? `<button class="btn petit" data-revenir="${x.id}">Revenir à cette version</button>` : ''}</div>`).join('') || '<p class="vide">Rien encore.</p>'}</div>`;
+    },
+  };
+  function pagePoste(id) {
+    const p = S.postes.find(x => x.id === id); if (!p) { section = 'postes'; return SECTIONS.postes(); }
+    const f = M.fo(id), r = S.rapports[id], cs = M.ctrlsDe(id);
+    if (!ONGLET[onglet]) onglet = 'resume';
+    const pastille = { formation: f.propositions.length, controles: cs.length };
+    return `<div class="poste-tete"><img src="../${esc(p.portrait)}" alt=""><div><h1 style="margin:0">${esc(p.nom)}</h1>
+        <small class="aide">${esc(p.prend)}</small></div><span class="esp"></span>${p.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}
+        <button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button></div>
+      <nav class="onglets" role="tablist">${ONGLETS.map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}" class="${k === onglet ? 'on' : ''}">${n}${pastille[k] ? ` <span class="pastille">${pastille[k]}</span>` : ''}</button>`).join('')}</nav>
+      <div class="onglet-corps">${ONGLET[onglet](p, f, r, cs)}</div>`;
   }
+  const posteId = () => section.startsWith('poste:') ? section.slice(6) : '';
+  function adresse() { history.replaceState(null, '', '#' + section + (posteId() ? '/' + onglet : '')); }
+  function aller(s) { [section, onglet] = String(s).split('/'); onglet = onglet || 'resume'; adresse(); rendre(); window.scrollTo(0, 0); }
 
   // --- un contrôle automatique (29/11/2026, Sam : « certaines questions ont une API spécifique, avec un si oui et un si
   // non ; la réponse peut être une notification ou un SMS »)
@@ -307,7 +425,7 @@
 
   // --- les gestes de chaque section
   function brancher() {
-    const c = $('#corps');
+    const c = $('#corps'), pid = posteId();
     if (section === 'acces') {
       $('#ouvert').onchange = e => enregistrer({ op: 'ouverture', ouvert: e.target.checked }, e.target.checked ? 'Troop est ouvert : chacun se connecte avec l\'ERP.' : 'Troop est fermé : le siège seulement.');
       $('#pdg-ok').onclick = () => enregistrer({ op: 'pdg', telephones: $('#pdg-tel').value });
@@ -316,11 +434,8 @@
     }
     if (section === 'personnes') c.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => tiroir(+b.dataset.edit); });
     if (section === 'budget') $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
-    if (section === 'postes') {
-      c.querySelectorAll('[data-fiche]').forEach(b => { b.onclick = () => ficheTiroir(b.dataset.fiche); });
-      $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
-    }
-    if (section === 'postes') c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {
+    if (section === 'postes') $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
+    if (section === 'postes' || pid) c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {
       const el = c.querySelector(`[data-poste="${b.dataset.posteOk}"]`), o = { op: 'poste', id: b.dataset.posteOk };
       el.querySelectorAll('[data-k]').forEach(x => { o[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
       enregistrer(o, 'Poste enregistré.');
@@ -332,7 +447,7 @@
         x.onchange = () => enregistrer({ op: 'parametre', cle: x.dataset.par, valeur: +x.value }, 'Caractère mis à jour.');
       });
     }
-    if (section === 'rapports') {
+    if (section === 'rapports' || pid) {
       const lire = id => { const el = c.querySelector(`[data-rap="${id}"]`), o = { op: 'rapport_cfg', poste: id }; el.querySelectorAll('[data-r]').forEach(x => { o[x.dataset.r] = x.value; }); return o; };
       c.querySelectorAll('[data-r="frequence"]').forEach(x => { x.onchange = () => { const id = x.closest('[data-rap]').dataset.rap, o = lire(id); if (o.frequence === 'semaine' || o.frequence === 'mois') o.jour = 1; if (!o.heure) o.heure = '08:00'; enregistrer(o, 'Rythme enregistré.'); }; });
       c.querySelectorAll('[data-rap-ok]').forEach(b => { b.onclick = () => enregistrer(lire(b.dataset.rapOk), 'Rythme enregistré.'); });
@@ -340,10 +455,20 @@
       c.querySelectorAll('[data-ctrl-edit]').forEach(b => { b.onclick = () => { const x = S.controles.find(k => k.id === +b.dataset.ctrlEdit); ctrlTiroir(x.poste, x.id); }; });
       c.querySelectorAll('[data-ctrl-test]').forEach(b => { b.onclick = async () => { const x = S.controles.find(k => k.id === +b.dataset.ctrlTest);
         if (await enregistrer({ op: 'controle_tester', id: x.id }, 'Essai fait (rien n\'est envoyé).')) { ctrlTiroir(x.poste, x.id); ctrlEssai(document.querySelector('#ctrl-test')); } }; });
-      c.querySelectorAll('[data-blocs-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'rapport_blocs', poste: b.dataset.blocsOk, blocs: [...b.closest('details').querySelectorAll('[data-bloc]:checked')].map(x => x.dataset.bloc) }, 'Blocs du cockpit enregistrés.'); });
-      c.querySelectorAll('[data-controles-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.controlesOk, champ: 'controles', texte: b.closest('details').querySelector('[data-controles]').value }, 'Points de contrôle enregistrés (nouvelle version de la fiche).'); });
-      c.querySelectorAll('[data-modele-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.modeleOk, champ: 'rapport', texte: b.closest('details').querySelector('[data-modele]').value }, 'Modèle de rapport enregistré (nouvelle version de la fiche).'); });
-      $('#rap-tous').onclick = async e => { if (!confirm('Lancer maintenant un rapport pour chaque poste ? (un appel à Claude par poste, sur ton budget du jour)')) return; e.target.disabled = true;
+      c.querySelectorAll('[data-blocs-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'rapport_blocs', poste: b.dataset.blocsOk, blocs: [...b.closest('.zone').querySelectorAll('[data-bloc]:checked')].map(x => x.dataset.bloc) }, 'Blocs du cockpit enregistrés.'); });
+      c.querySelectorAll('[data-controles-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.controlesOk, champ: 'controles', texte: T.ctrlEcrire(T.lire(b.closest('.zone').querySelector('[data-tab="controles"]'))) }, 'Points de contrôle enregistrés (nouvelle version de la fiche).'); });
+      c.querySelectorAll('[data-modele-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.modeleOk, champ: 'rapport', texte: (z => T.rapEcrire(z.querySelector('[data-rap-tete]').value, T.lire(z.querySelector('[data-tab="sections"]')), z.querySelector('[data-rap-graph]').value, z.querySelector('[data-rap-notes]')?.value || ''))(b.closest('.zone')) }, 'Modèle de rapport enregistré (nouvelle version de la fiche).'); });
+      const mx = $('#mx-ok');
+      if (mx) mx.onclick = async () => {
+        const par = {}; c.querySelectorAll('[data-mx]').forEach(x => { (par[x.dataset.mx] ||= []); if (x.checked) par[x.dataset.mx].push(x.dataset.bloc); });
+        const meme = (a, b) => [...a].sort().join() === [...b].sort().join(), changes = Object.entries(par).filter(([id, b]) => !meme(b, S.rapports[id].blocs));
+        if (!changes.length) { toast('Rien n\'a changé.'); return; }
+        mx.disabled = true;
+        for (const [id, b] of changes) { try { S = await api({ op: 'rapport_blocs', poste: id, blocs: b }); } catch (e) { toast(e.message); break; } }
+        toast(changes.length + ' poste(s) enregistré(s).'); rendre();
+      };
+      const tous = $('#rap-tous');
+      if (tous) tous.onclick = async e => { if (!confirm('Lancer maintenant un rapport pour chaque poste ? (un appel à Claude par poste, sur ton budget du jour)')) return; e.target.disabled = true;
         if (await enregistrer({ op: 'rapports_tous' }, 'Rapports lancés.')) { const r = S.rapports_tous || {}, ok = Object.values(r).filter(v => typeof v === 'number').length;
           toast(ok + ' rapport(s) lancé(s)' + (ok < Object.keys(r).length ? ' ; ' + Object.entries(r).filter(([, v]) => typeof v !== 'number').map(([k, v]) => k + ' : ' + v).join(' ; ') : '') + '. Ils arrivent dans Troop, onglet Questions.'); } else e.target.disabled = false; };
       c.querySelectorAll('[data-rap-go]').forEach(b => { b.onclick = async () => { b.disabled = true; if (await enregistrer({ op: 'rapport_lancer', poste: b.dataset.rapGo }, 'Rapport lancé : il arrive dans Troop d\'ici quelques minutes.')) return; b.disabled = false; }; });
@@ -358,12 +483,43 @@
     }
   }
 
+  // la fiche et la formation, sur la page du poste : un seul écouteur sur #corps (la page est redessinée à chaque changement)
+  $('#corps').addEventListener('click', async e => {
+    const a = e.target.closest('[data-aller]'); if (a) { aller(a.dataset.aller); return; }
+    const plus = e.target.closest('[data-ligne-plus]'), moins = e.target.closest('[data-ligne-moins]');
+    if (plus || moins) {
+      const tb = plus ? plus.closest('.zone').querySelector(`[data-tab="${plus.dataset.lignePlus}"] tbody`) : moins.closest('tbody');
+      if (plus) tb.insertAdjacentHTML('beforeend', plus.dataset.lignePlus === 'controles' ? T.ligneCtrl(0, '', '') : T.ligneSection(0, '', ''));
+      else if (tb.rows.length > 1) moins.closest('tr').remove(); else tb.querySelectorAll('[data-c]').forEach(x => { x.value = ''; });
+      [...tb.rows].forEach((tr, i) => { tr.cells[0].textContent = i + 1; });
+      if (plus) tb.rows[tb.rows.length - 1].querySelector('[data-c]').focus();
+      return;
+    }
+    const o = e.target.closest('[data-onglet]'); if (o && posteId()) { onglet = o.dataset.onglet; adresse(); rendre(); return; }
+    const id = posteId(), b = e.target.closest('button'); if (!id || !b) return;
+    if (b.dataset.valider) enregistrer({ op: 'savoir_valider', id: +b.dataset.valider, texte: b.closest('[data-prop]').querySelector('[data-t]').value }, 'Validé : le poste l\'applique dès la prochaine question.');
+    else if (b.dataset.refuser) enregistrer({ op: 'savoir_refuser', id: +b.dataset.refuser }, 'Refusé.');
+    else if (b.dataset.retirer) enregistrer({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
+    else if (b.dataset.revenir) enregistrer({ op: 'savoir_revenir', id: +b.dataset.revenir }, 'Version reprise.');
+    else if (b.dataset.origine) enregistrer({ op: 'fiche_origine', poste: id, champ: b.dataset.origine }, 'Version d\'origine reprise.');
+    else if (b.dataset.ficheok) enregistrer({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: b.closest('[data-champ]').querySelector('textarea').value }, 'Fiche enregistrée (nouvelle version).');
+    else if (b.id === 'l-ok') enregistrer({ op: 'lecon', poste: id, texte: $('#l-txt').value, partage: $('#l-part').checked }, 'Leçon apprise.');
+    else if ('reviser' in b.dataset) {
+      b.disabled = true; b.textContent = 'Troop relit le poste… (30 s à 1 min)';
+      if (await enregistrer({ op: 'reviser', poste: id }, 'Formation faite.')) toast(S.revision ? S.revision + ' proposition(s) à valider.' : 'Rien à améliorer pour le moment.');
+      else { b.disabled = false; b.textContent = 'Former maintenant'; }
+    }
+  });
+  $('#corps').addEventListener('change', e => { const x = e.target.closest('[data-partage]'); if (x && posteId()) enregistrer({ op: 'savoir_partage', id: +x.dataset.partage, partage: x.checked }, x.checked ? 'Partagée.' : 'Gardée au siège.'); });
+
   function rendre() {
-    document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
-    const att = Object.values(S.formation || {}).reduce((n, f) => n + f.propositions.length, 0);
-    $('#menu [data-s="postes"]').textContent = 'Postes' + (att ? ` (${att})` : '');
+    const att = id => M.fo(id).propositions.length, tout = S.postes.reduce((n, p) => n + att(p.id), 0);
+    $('#rail-postes').innerHTML = S.postes.map(p => `<button data-s="poste:${esc(p.id)}" class="rail-poste ${p.actif ? '' : 'off'}" title="${esc(p.nom)}"><img src="../${esc(p.portrait)}" alt=""><span>${esc(p.nom)}</span>${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`).join('');
+    $('#menu [data-s="postes"]').textContent = 'Tous les postes' + (tout ? ` (${tout})` : '');
     $('#menu').hidden = false;
-    $('#corps').innerHTML = (SECTIONS[section] || SECTIONS.acces)();
+    const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
+    document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
+    $('#corps').innerHTML = html;
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
     brancher();
@@ -371,6 +527,7 @@
 
   async function charger() { try { S = await api(); rendre(); } catch (e) { if (!['connexion', 'refusé'].includes(e.message)) $('#corps').innerHTML = `<div class="alerte">${esc(e.message)}</div>`; } }
 
-  $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; section = b.dataset.s; history.replaceState(null, '', '#' + section); rendre(); });
+  $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : '')); });
+  window.addEventListener('hashchange', () => { const [s, o] = decodeURIComponent(location.hash.slice(1) || 'acces').split('/'); section = s; onglet = o || 'resume'; if (S) { rendre(); window.scrollTo(0, 0); } });
   charger();
 })();

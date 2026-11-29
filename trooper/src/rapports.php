@@ -163,7 +163,7 @@ function tr_rapport_finir(int $qid, string $role, string $rapport, string $resum
 function tr_rapports_bo(): array {
     $out = [];
     foreach (tr_rapports_cfg() as $role => $c) {
-        $out[$role] = $c + ['blocs' => tr_rapport_blocs($role), 'prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
+        $out[$role] = $c + ['blocs' => tr_rapport_blocs($role), 'appels' => tr_rapport_appels($role, $c['frequence'] === 'jamais' ? 'semaine' : $c['frequence']), 'prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
             'derniers' => tr_tous("SELECT id, texte, parole, statut, humeur, cree FROM ai_tro_questions WHERE genre = 'rapport' AND role = ? ORDER BY id DESC LIMIT 5", [$role])];
     }
     return $out;

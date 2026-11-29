@@ -109,6 +109,7 @@ tr_api(function () {
         'rapports_tous' => $GLOBALS['TR_RAPPORTS_TOUS'] ?? null,
         'frequences' => TR_RAPPORT_FREQUENCES,
         'blocs_cockpit' => TR_BLOCS_COCKPIT,
+        'blocs_kpi' => TR_BLOCS_KPI,
         'controles' => (function () { tr_controles_graine(); return tr_controles(); })(),
         'ctrl' => ['sources' => TR_CTRL_SOURCES, 'operateurs' => TR_CTRL_OPERATEURS, 'actions' => TR_CTRL_ACTIONS, 'destinataires' => TR_CTRL_DESTINATAIRES],
         'controle_test' => $GLOBALS['TR_CTRL_TEST'] ?? null, 'controle_id' => $GLOBALS['TR_CTRL_ID'] ?? null,
