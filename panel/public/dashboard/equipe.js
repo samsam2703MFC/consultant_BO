@@ -966,11 +966,16 @@
    * l'assistant qui rend le plus d'euros sans découvrir sa section : le retirer si quelqu'un de sa section est là sur
    * toutes ses heures, sinon finir plus tôt ou commencer plus tard sur les heures que d'autres tiennent (au quart d'heure,
    * une heure au moins, jamais sous la durée minimale). Chaque proposition est calculée avec les précédentes appliquées :
-   * en décocher une ne découvre jamais une section.
+   * en décocher une ne découvre jamais une section. Les temps morts d'abord (29/11/2026, Sam : « vérification avec les
+   * temps morts ») : `creux` {date: [[de, a]…]} (minutes, les creux habituels du jour) ; un candidat dont les heures
+   * retirées tombent le plus dans un creux passe avant, puis le plus d'euros ; pour raccourcir, le côté le plus en creux.
    */
-  function asPropositions(P, L0) {
+  function asPropositions(P, L0, creux) {
     const eq = equipeDe(P), sec = new Map(); groupes(P, eq).forEach(([g, Ls]) => Ls.forEach(e => sec.set(e.id, g)));
     const D = DUREES(P), cible = P.budget.cible, props = [];
+    const zones = (date, a, b) => ((creux || {})[date] || []).filter(([x, y]) => Math.min(b, y) > Math.max(a, x)).map(([x, y]) => [Math.max(a, x), Math.min(b, y)]);
+    const mortDe = (date, a, b) => zones(date, a, b).reduce((m, [x, y]) => m + y - x, 0);
+    const mortTxt = (date, a, b) => { const m = mortDe(date, a, b); return m < 15 ? '' : ` Dont ${m < 60 ? m + ' min' : fHq(m / 60)} dans un temps mort habituel (${zones(date, a, b).map(([x, y]) => hh(x) + '–' + hh(y)).join(', ')}).`; };
     let L = L0.map(p => Object.assign({}, p));
     for (let n = 0; n < 14; n++) {
       const B = asBilan(P, L); if (B.trop == null || B.trop <= 0.25) { break; }
@@ -991,17 +996,19 @@
           let tout = true; for (t = p.de; t < p.a; t += 15) { if (!couvert(t)) { tout = false; break; } }
           if (tout) {
             const q = qui(p.de, p.a);
-            c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, suppr: true, dh: (p.a - p.de) / 60, t: `${jc} : retirer le service de ${pr} (${hh(p.de)}–${hh(p.a)})`, d: q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} sur ces heures.` : `Hors de l’ouverture : ${lieu} n’en a pas besoin.` };
+            c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, suppr: true, dh: (p.a - p.de) / 60, mort: mortDe(p.date, p.de, p.a), t: `${jc} : retirer le service de ${pr} (${hh(p.de)}–${hh(p.a)})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} sur ces heures.` : `Hors de l’ouverture : ${lieu} n’en a pas besoin.`) + mortTxt(p.date, p.de, p.a) };
           } else if (p.a - p.de > D.min * 60) {
             let fin = p.a; while (fin - 15 >= p.de + D.min * 60 && couvert(fin - 15)) { fin -= 15; }
             let deb = p.de; while (deb + 15 <= p.a - D.min * 60 && couvert(deb)) { deb += 15; }
-            const gF = p.a - fin, gD = deb - p.de;
+            const gF = p.a - fin, gD = deb - p.de, mF = mortDe(p.date, fin, p.a), mD = mortDe(p.date, p.de, deb);
             if (Math.max(gF, gD) >= 60) {
-              if (gF >= gD) { const q = qui(fin, p.a); c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, de1: p.de, a1: fin, dh: gF / 60, t: `${pr} : finir à ${hh(fin)} au lieu de ${hh(p.a)} (${jc})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} de ${hh(fin)} à ${hh(p.a)}` : `${lieu} n’est plus ouvert après ${hh(fin)}`) + `. Reste ${fH((fin - p.de) / 60)}.` }; }
-              else { const q = qui(p.de, deb); c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, de1: deb, a1: p.a, dh: gD / 60, t: `${pr} : commencer à ${hh(deb)} au lieu de ${hh(p.de)} (${jc})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} de ${hh(p.de)} à ${hh(deb)}` : `${lieu} n’ouvre pas avant ${hh(deb)}`) + `. Reste ${fH((p.a - deb) / 60)}.` }; }
+              // Le côté le plus en creux, puis le plus long ; une heure au moins de ce côté.
+              const finir = gD < 60 || (gF >= 60 && (mF > mD || (mF === mD && gF >= gD)));
+              if (finir) { const q = qui(fin, p.a); c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, de1: p.de, a1: fin, dh: gF / 60, mort: mF, t: `${pr} : finir à ${hh(fin)} au lieu de ${hh(p.a)} (${jc})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} de ${hh(fin)} à ${hh(p.a)}` : `${lieu} n’est plus ouvert après ${hh(fin)}`) + `. Reste ${fH((fin - p.de) / 60)}.` + mortTxt(p.date, fin, p.a) }; }
+              else { const q = qui(p.de, deb); c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, de1: deb, a1: p.a, dh: gD / 60, mort: mD, t: `${pr} : commencer à ${hh(deb)} au lieu de ${hh(p.de)} (${jc})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} de ${hh(p.de)} à ${hh(deb)}` : `${lieu} n’ouvre pas avant ${hh(deb)}`) + `. Reste ${fH((p.a - deb) / 60)}.` + mortTxt(p.date, p.de, deb) }; }
             }
           }
-          if (c) { c.euros = c.dh * taux; if (!best || c.euros > best.euros) { best = c; } }
+          if (c) { c.euros = c.dh * taux; if (!best || c.mort > best.mort || (c.mort === best.mort && c.euros > best.euros)) { best = c; } }
         }
         if (best) { break; }
       }
@@ -1129,7 +1136,7 @@
   function asAller(n) {
     const A = st.as; if (!A || A.occupe) { return; }
     const P = st.PS && st.PS.du === A.du ? st.PS : null; if (!P) { return; }
-    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanning(A, P), asRetenus(A)); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
+    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanning(A, P), asRetenus(A), A.N ? Object.fromEntries(A.N.jours.map(x => [x.date, x.creux || []])) : null); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
     A.etape = n; A.max = Math.max(A.max, n); A.err = null; rendre();
   }
   function asCreer() {
