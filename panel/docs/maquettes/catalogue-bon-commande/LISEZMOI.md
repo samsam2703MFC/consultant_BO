@@ -1,6 +1,6 @@
 # Bon de commande en PDF sur la carte d'un catalogue de la marque — maquette
 
-**Statut : proposition, à valider.** Rien n'est codé.
+**Statut : validée le 29/11/2026 (« yes »), codée** (`bonRecu` dans `panel/public/dashboard/catalogue.js`), dans les langues du catalogue.
 
 Demande du 29/11/2026 (Sam, sur le dashboard de Gosselies, la carte « Nouveau · de la marque » de « Fêtes de fin
 d'année ») : « rajouter le bon de commande en pdf (aux prix du magasin) », à l'endroit surligné au-dessus de « Le prendre
