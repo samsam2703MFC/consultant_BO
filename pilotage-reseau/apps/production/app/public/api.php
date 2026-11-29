@@ -59,33 +59,17 @@ switch ($routeInfo[0]) {
         $controllerFQCN = $handler['controller'];
         $method         = $handler['method'];
 
-        /* Device authentication is intentionally disabled for the internal API.
-        if (($handler['auth'] ?? null) === 'device') {
-            $deviceId = trim((string) ($_SERVER['HTTP_X_DEVICE_ID'] ?? ''));
-            $apiKey = (string) ($_SERVER['HTTP_X_API_KEY'] ?? '');
-            if ($deviceId === '' || $apiKey === '') {
+        // [447] API interne : Device ID + clé de « Urządzenia API ». Journal d'abord (décision du 29.11.2026) : un appel sans
+        // clé valable est noté (Urządzenia API) et refusé seulement si api.internal_auth_enforce = 1 (Ustawienia › Parametry).
+        if (str_starts_with($uri, '/api/internal/')) {
+            $refusal = $container->get(\App\Services\Api\InternalApiGate::class)->check($uri, $_SERVER);
+            if ($refusal !== null) {
                 header('Content-Type: application/json');
-                http_response_code(401);
-                echo json_encode(['status' => 'error', 'description' => 'MISSING_DEVICE_CREDENTIALS']);
-                exit;
-            }
-            try {
-                $authenticator = $container->get(\App\Services\Api\InternalDeviceAuthenticator::class);
-                \App\Core\Api\InternalApiContext::setDevice($authenticator->authenticate($_SERVER));
-            } catch (\App\Core\Api\InternalApiAuthenticationException $exception) {
-                header('Content-Type: application/json');
-                http_response_code($exception->httpStatus());
-                echo json_encode(['status' => 'error', 'description' => $exception->getMessage()]);
-                exit;
-            } catch (Throwable $exception) {
-                error_log('[internal-api] authentication failure: ' . $exception->getMessage());
-                header('Content-Type: application/json');
-                http_response_code(500);
-                echo json_encode(['status' => 'error', 'description' => 'AUTHENTICATION_FAILED']);
+                http_response_code($refusal['status']);
+                echo json_encode(['status' => 'error', 'description' => $refusal['description']]);
                 exit;
             }
         }
-        */
 
         try {
             $controller = $container->get($controllerFQCN);
