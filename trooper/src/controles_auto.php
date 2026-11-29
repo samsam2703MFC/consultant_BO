@@ -55,8 +55,8 @@ function tr_controle_ecrire(array $in): int {
     $champ = trim((string) ($in['champ'] ?? ''));
     if (!preg_match('/^[A-Za-z0-9_.#\-]{0,120}(=[^&]{0,60})?$/u', $champ)) throw new InvalidArgumentException('champ : un chemin comme total.tickets, semaines.dernier.tickets, items.# ; avec une liste : taux, ou #etat=a_noter');
     $liste = trim((string) ($in['liste'] ?? '')); $groupe = trim((string) ($in['groupe'] ?? '')); $filtre = trim((string) ($in['filtre'] ?? ''));
-    if (!preg_match('/^[A-Za-z0-9_.\-]{0,120}$/', $liste) || !preg_match('/^[A-Za-z0-9_\-]{0,60}$/', $groupe) || !preg_match('/^[A-Za-z0-9_\-]+=[^&]*(&[A-Za-z0-9_\-]+=[^&]*)*$|^$/u', $filtre))
-        throw new InvalidArgumentException('liste : un chemin (ex. magasins) ; groupe : un champ (ex. nom) ; filtre : champ=valeur&… (ex. date={hier})');
+    if (!preg_match('/^[A-Za-z0-9_.\-]{0,120}$/', $liste) || !preg_match('/^[A-Za-z0-9_\-]{0,60}$/', $groupe) || !preg_match(TR_CTRL_FILTRE_RE, $filtre))
+        throw new InvalidArgumentException('liste : un chemin (ex. magasins) ; groupe : un champ (ex. nom) ; filtre : champ=valeur&… (ex. date={hier}, ouverte=1&age>7)');
     if ($liste !== '' && $groupe === '') throw new InvalidArgumentException('une liste a besoin du champ qui nomme le magasin (groupe)');
     $heure = trim((string) ($in['heure'] ?? ''));
     if ($heure !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $heure)) throw new InvalidArgumentException('heure : HH:MM, ou vide (avec le rapport du poste)');
@@ -105,6 +105,33 @@ function tr_ctrl_juger($v, string $op, string $attendu): ?bool {
     return match ($op) { '=' => $a == $b, '!=' => $a != $b, '>' => $a > $b, '>=' => $a >= $b, '<' => $a < $b, '<=' => $a <= $b, default => null };
 }
 
+/** Un filtre de liste : « champ=valeur », reliés par & ; aussi != > >= < <= (29/11/2026 : « ouverte=1&age>7 », les
+ *  réclamations ouvertes depuis plus de 7 jours). */
+const TR_CTRL_FILTRE_RE = '/^$|^[A-Za-z0-9_\-]+(=|!=|>=|<=|>|<)[^&<>=!]*(&[A-Za-z0-9_\-]+(=|!=|>=|<=|>|<)[^&<>=!]*)*$/u';
+
+/** Le filtre lu : [[champ, opérateur, valeur]]. */
+function tr_ctrl_filtres(string $f): array {
+    $out = [];
+    if ($f === '') return $out;
+    foreach (explode('&', tr_ctrl_dates($f)) as $x) if (preg_match('/^([A-Za-z0-9_\-]+)(=|!=|>=|<=|>|<)(.*)$/u', $x, $m)) $out[] = [$m[1], $m[2], $m[3]];
+    return $out;
+}
+
+/** Une ligne de la liste passe-t-elle le filtre ? (= et != comparent le texte, true = « 1 » ; les autres, des nombres) */
+function tr_ctrl_filtre_ok(array $it, array $filtres): bool {
+    foreach ($filtres as [$k, $op, $v]) {
+        $x = $it[$k] ?? null;
+        $t = is_bool($x) ? ($x ? '1' : '0') : (is_scalar($x) ? (string) $x : '');
+        if ($v === 'true' || $v === 'false') { $v = $v === 'true' ? '1' : '0'; }   // l'assistant montre les booléens en true / false
+        if ($op === '=') { if ($t !== $v) return false; continue; }
+        if ($op === '!=') { if ($t === $v) return false; continue; }
+        if (!is_numeric($t) || !is_numeric($v)) return false;
+        $a = (float) $t; $b = (float) $v;
+        if (!match ($op) { '>' => $a > $b, '>=' => $a >= $b, '<' => $a < $b, '<=' => $a <= $b }) return false;
+    }
+    return true;
+}
+
 /** Les dates dans une route ou un filtre : {hier}, {aujourdhui}, {mois}, {mois_hier}. */
 function tr_ctrl_dates(string $s, ?int $t = null): string {
     $t ??= time();
@@ -116,12 +143,11 @@ function tr_ctrl_dates(string $s, ?int $t = null): string {
 function tr_ctrl_liste($b, array $c): array {
     $items = tr_ctrl_lire($b, (string) $c['liste']);
     if (!is_array($items)) return [];
-    $filtres = [];
-    if ($c['filtre'] !== '') foreach (explode('&', tr_ctrl_dates((string) $c['filtre'])) as $f) { [$k, $v] = explode('=', $f, 2) + [1 => '']; $filtres[$k] = $v; }
+    $filtres = tr_ctrl_filtres((string) $c['filtre']);
     $groupes = [];
     foreach ($items as $it) {
         if (!is_array($it)) continue;
-        foreach ($filtres as $k => $v) if ((string) ($it[$k] ?? '') !== $v) continue 2;
+        if (!tr_ctrl_filtre_ok($it, $filtres)) continue;
         $groupes[(string) ($it[$c['groupe']] ?? '?')][] = $it;
     }
     $out = [];
@@ -129,7 +155,8 @@ function tr_ctrl_liste($b, array $c): array {
     foreach ($groupes as $nom => $its) {
         if (str_starts_with($champ, '#')) {
             [$k, $v] = explode('=', substr($champ, 1), 2) + [1 => null];
-            $val = $k === '' ? count($its) : count(array_filter($its, static fn($x) => $v === null ? !empty($x[$k]) : (string) ($x[$k] ?? '') === $v));
+            if ($v === 'true' || $v === 'false') $v = $v === 'true' ? '1' : '0';
+            $val = $k === '' ? count($its) : count(array_filter($its, static fn($x) => $v === null ? !empty($x[$k]) : (is_bool($x[$k] ?? null) ? ($x[$k] ? '1' : '0') : (string) ($x[$k] ?? '')) === $v));
         } else $val = tr_ctrl_lire($its[0], $champ);
         $id = $its[0]['shopId'] ?? $its[0]['shop_id'] ?? null;   // le numéro du magasin, s'il est dans la liste (pour son franchisé)
         $out[] = ['magasin' => $nom, 'valeur' => $val, 'shop' => is_numeric($id) ? (int) $id : null];

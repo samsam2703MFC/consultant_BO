@@ -454,3 +454,4 @@
 2026-11-29 trooper : back office, une page par poste et ses onglets ; points de contrôle, modèle du rapport, blocs du cockpit (KPI) et appels à l'API en tableaux
 2026-11-29T16:36:48Z Trooper : les 5 humeurs de chaque poste par seuils (bas, haut, divisé par 5)
 2026-11-29T16:39:22Z Trooper : la jauge et les 5 humeurs d'un poste en tableaux
+2026-11-29T16:56:29Z Trooper : le tableau des indicateurs de chaque poste (demandes à l'API, seuils, magasin par magasin) et son assistant

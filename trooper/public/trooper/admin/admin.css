@@ -218,3 +218,40 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .grille td.actions .btn { margin-left: 4px; }
 .edit-tab select { width: 100%; }
 [data-pas] { font: 600 13px 'Gotham', sans-serif; color: var(--rubis); }
+
+/* Les indicateurs de chaque poste (Sam : « un tableau avec chaque fois les demandes à l'API, le type de réponse, seuil haut et
+   bas », « un tableau intelligible ») : les badges H1 → H5 (vert → rouge, les couleurs d'état), la tranche de maintenant. */
+.hb { display: inline-block; min-width: 26px; padding: 1px 6px; border-radius: 6px; font: 600 11.5px/18px 'Gotham', sans-serif; text-align: center; background: #f0ece6; color: #7a736a; }
+.hb.h1 { background: #1E8E3E; color: #fff; } .hb.h2 { background: #8BC79A; color: #12361d; } .hb.h3 { background: #E9E4DC; color: #4a463f; }
+.hb.h4 { background: #F2B66D; color: #4d2b00; } .hb.h5 { background: #C0392B; color: #fff; }
+.indic-tab td, .indic-tab th { vertical-align: middle; }
+.indic-tab .tr-cell, .humeurs-tab .tr-cell { font-size: 12px; color: #7a736a; white-space: nowrap; }
+.tr-cell.on { font-weight: 700; color: #222; box-shadow: inset 0 0 0 2px currentColor; }
+.tr-cell.on.h1 { background: rgba(30,142,62,.12); color: #1E8E3E; } .tr-cell.on.h2 { background: rgba(139,199,154,.25); color: #2d6b3c; }
+.tr-cell.on.h3 { background: #f3efe9; color: #4a463f; } .tr-cell.on.h4 { background: rgba(242,182,109,.25); color: #8a4f00; } .tr-cell.on.h5 { background: rgba(192,57,43,.12); color: #C0392B; }
+.mag-tab td.cell-h { white-space: nowrap; }
+.mag-tab td.cell-h.h4 { background: rgba(242,182,109,.18); } .mag-tab td.cell-h.h5 { background: rgba(192,57,43,.10); }
+.mag-tab tfoot td { font-weight: 600; border-top: 2px solid var(--trait); }
+.indic-tab td.poste-cell { vertical-align: top; border-right: 1px solid var(--trait); }
+.reglages th { width: 210px; text-align: left; vertical-align: top; padding-top: 12px; }
+.reglages td small.aide { display: block; margin: 3px 0 0; }
+.reglages .ligne input { flex: 1; min-width: 90px; }
+
+/* L'assistant d'un indicateur (Sam : « via un wizard… bibliothèque d'API, + − une seconde API, les variables, un test, la
+   donnée basse et haute, si H1 est en haut ou en bas »). */
+.assistant > div { width: min(1100px, 100%); }
+.etapes { display: flex; gap: 4px; margin: 0 0 12px; }
+.etapes button { flex: 1; border: 1px solid var(--trait); background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; font-size: 13px; color: #7a736a; text-align: left; display: flex; gap: 8px; align-items: center; }
+.etapes button span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #f0ece6; font: 600 11.5px 'Gotham', sans-serif; }
+.etapes button.on { border-color: var(--rubis); color: var(--rubis); font-weight: 600; }
+.etapes button.on span { background: var(--rubis); color: #fff; }
+.etapes button.fait span { background: #1E8E3E; color: #fff; }
+.biblio tr[data-bib] { cursor: pointer; }
+.biblio tr.on td { background: rgba(141,29,44,.05); }
+.puces { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.puce { border: 1px solid var(--trait); background: #faf7f2; border-radius: 6px; padding: 1px 7px; font: 12px/18px inherit; cursor: pointer; color: #5c5852; }
+.puce:hover { border-color: var(--rubis); color: var(--rubis); }
+.puce.fort { font-weight: 600; color: var(--texte); }
+.essai { border-top: 1px solid var(--trait); padding-top: 10px; margin-top: 6px; }
+.essai .cle { display: inline-flex; gap: 3px; align-items: center; margin: 2px 10px 2px 0; }
+.op-b { margin: 6px 0 2px; font-size: 12px; color: #7a736a; }

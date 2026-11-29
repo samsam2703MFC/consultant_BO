@@ -83,16 +83,18 @@ tr_api(function () {
                     break;
                 }
                 case 'humeurs': tr_humeurs_ecrire($in); break;
-                case 'jauge': tr_jauge_ecrire((string) ($in['poste'] ?? ''), !empty($in['retirer']) ? null : $in); break;   // seuil haut, seuil bas, divisé par 5
-                case 'jauge_origine': {   // revenir à la jauge d'origine (ou à aucune)
-                    $r = json_decode((string) tr_reglage('humeurs.jauges', '{}'), true) ?: []; unset($r[(string) ($in['poste'] ?? '')]);
-                    tr_reglage_ecrire('humeurs.jauges', json_encode($r, JSON_UNESCAPED_UNICODE)); tr_reglage_ecrire('humeurs.mesure.' . (string) ($in['poste'] ?? ''), ''); break;
-                }
+                // les indicateurs d'un poste : ses demandes à l'API, seuil bas et haut, l'écart divisé par 5
+                // l'indicateur voyage dans « jauge » : son champ « op » (A ÷ B…) n'est pas l'opération du back office
+                case 'jauge': $GLOBALS['TR_JAUGE_ID'] = tr_jauge_ecrire((string) ($in['poste'] ?? ''), (is_array($in['jauge'] ?? null) ? $in['jauge'] : []) + ['id' => (string) ($in['id'] ?? '')]); break;
+                case 'jauge_essai': $GLOBALS['TR_JAUGE_ESSAI'] = tr_jauge_essai(is_array($in['jauge'] ?? null) ? $in['jauge'] : []); break;   // l'assistant : rien n'est enregistré
+                case 'jauge_supprimer': tr_jauge_supprimer((string) ($in['poste'] ?? ''), (string) ($in['id'] ?? '')); break;
+                case 'jauge_origine': tr_jauges_origine((string) ($in['poste'] ?? '')); break;
+                case 'jauge_combinaison': tr_jauge_combinaison_ecrire((string) ($in['poste'] ?? ''), (string) ($in['combinaison'] ?? '')); break;
                 case 'jauge_mesurer': {
                     $role = (string) ($in['poste'] ?? '');
                     if ($role === 'tous') { foreach (array_keys(TR_ROLES) as $r) tr_jauge_mesurer($r, true); }
                     elseif (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
-                    elseif (tr_jauge_mesurer($role, true) === null) throw new InvalidArgumentException('ce poste n\'a pas de jauge');
+                    elseif (tr_jauge_mesurer($role, true) === null) throw new InvalidArgumentException('ce poste n\'a pas d\'indicateur');
                     break;
                 }
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
@@ -128,7 +130,9 @@ tr_api(function () {
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
         'jauges' => tr_jauges_bo(),
-        'jauge_sources' => TR_JAUGE_SOURCES, 'jauge_agregats' => TR_JAUGE_AGREGATS,
+        'jauge_sources' => TR_JAUGE_SOURCES, 'jauge_agregats' => TR_JAUGE_AGREGATS, 'jauge_types' => TR_JAUGE_TYPES, 'jauge_combinaisons' => TR_JAUGE_COMBINAISONS,
+        'jauge_id' => $GLOBALS['TR_JAUGE_ID'] ?? null, 'jauge_essai' => $GLOBALS['TR_JAUGE_ESSAI'] ?? null,
+        'jauge_ops' => TR_JAUGE_OPS, 'jauge_bibliotheque' => TR_JAUGE_BIBLIOTHEQUE,
         'danse' => tr_danse_cfg(),
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
