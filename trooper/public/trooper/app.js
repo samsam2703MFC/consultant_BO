@@ -167,6 +167,7 @@
     S.qCourante = texte;
     $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
+    poste(null);
     defiler();
     statut('Je réfléchis…'); humeur('reflechit');
     micro('stop');
@@ -212,6 +213,8 @@
           if (ev === 'texte') {
             brut += d.t;
             const h = dernierMarqueur(); if (h && h !== S.humeur && !S.parle) humeur(h); else if (h) S.humeur = humeurConnue(h);
+            const ro = brut.match(/\[\[role\s*:\s*([a-z-]+)\]\]/), bi = brut.match(/\[\[bilan\s*:\s*h?([1-5])\]\]/);
+            if (ro && ROLES[ro[1]]) poste(ro[1], bi ? bi[1] : 3);
             $('#bulle').textContent = parole(); statut('');
             direLaSuite(false);
           } else if (ev === 'statut') { statut(d.texte); if (!S.parle) humeur(d.humeur); }
@@ -235,6 +238,7 @@
       if (!brut.trim() && fin.parole) brut = fin.parole;
       $('#bulle').textContent = fin.parole || parole();
       humeur(fin.humeur);
+      poste(fin.role, fin.bilan);
       direLaSuite(true);
       S.derniere = fin;
       afficherSuite(fin);
@@ -718,14 +722,33 @@
     const r = ($('#bulle').textContent || '').trim(), fil = $('#fil');
     if (!r || !fil) return;
     if (S.qCourante) fil.insertAdjacentHTML('beforeend', `<p class="b toi vieux">${esc(S.qCourante)}</p>`);
-    fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">Troop</span>${esc(r)}</div>`);
+    fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">${esc(($('#qui') || {}).textContent || 'Troop')}</span>${esc(r)}</div>`);
     while (fil.children.length > 4) fil.firstElementChild.remove();
   }
   // Le repos : plus de bulles, le robot au milieu (à l'ouverture, après « Nouvelle », une minute sans réponse).
   function auRepos() { return $('#vue-troop').classList.contains('repos'); }
   function repos(on) {
-    if (on) { $('#fil').innerHTML = ''; S.qCourante = ''; $('#dit-pdg').hidden = true; }
+    if (on) { $('#fil').innerHTML = ''; S.qCourante = ''; $('#dit-pdg').hidden = true; poste(null); }
     $('#vue-troop').classList.toggle('repos', on);
+  }
+  // Le rôle qui répond (29/11/2026, Sam : « quand la question est pour un des rôles spécifiques, c'est le poste spécifique
+  // qui revient ») : son portrait (pack M04 du design, 5 humeurs, de très content à pas content du tout) à la place du
+  // robot, et son nom dans la bulle. La matrice des rôles est côté serveur (TR_ROLES, src/caractere.php).
+  const ROLES = { 'assistant-direction': ['Assistant de direction', 'MET-21'], 'specialiste-marketing': ['Spécialiste marketing', 'MET-22'],
+    'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Recruteur', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
+    'community-manager': ['Community manager', 'MET-26'] };
+  const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
+  const BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+  function poste(role, bilan) {
+    const r = ROLES[role], img = $('#poste'), qui = $('#qui');
+    if (!img) return;
+    if (!r) { img.hidden = true; img.removeAttribute('src'); $('#vue-troop').classList.remove('poste-on'); if (qui) qui.textContent = 'Troop'; return; }
+    const n = Math.min(5, Math.max(1, +bilan || 3));
+    const src = `metiers/trooper_M04-direction_${r[1]}_${role}_H${n}-${BILANS[n]}.svg`;
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = `Troop, ${r[0]}, ${BILANS_NOMS[n]}`;
+    img.hidden = false; $('#vue-troop').classList.add('poste-on');
+    if (qui) qui.textContent = 'Troop · ' + r[0];
   }
   function defiler() { requestAnimationFrame(() => { const e = document.scrollingElement || document.documentElement; e.scrollTop = e.scrollHeight; }); }
 

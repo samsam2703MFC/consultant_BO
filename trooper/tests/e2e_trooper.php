@@ -416,6 +416,21 @@ ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c
 ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/integration/posts'], []);
 ok('… mais pas ses routes d\'écriture', $el);
+echo "Les rôles de Troop (la matrice)\n";
+$sysR = tr_systeme('troop');
+ok('la matrice des rôles est dans son prompt : qui prend quoi, ce qu\'il lit, ce dont il rend compte, son bilan', str_contains($sysR, '[[role:<id>]]') && str_contains($sysR, 'directeur-financier (Directeur financier)')
+    && str_contains($sysR, 'Rend compte de : CA face à l\'an passé') && str_contains($sysR, 'community-manager (Community manager)'));
+$dR = tr_decouper("[[content]][[role:directeur-financier]][[bilan:h2]] Le CA monte de 6 %.\n[[ecran]]\n- détail");
+ok('le rôle et son bilan sont lus, la parole reste propre, le portrait existe', $dR['role'] === 'directeur-financier' && $dR['bilan'] === 2 && $dR['parole'] === 'Le CA monte de 6 %.'
+    && $dR['portrait'] === 'metiers/trooper_M04-direction_MET-25_directeur-financier_H2-content.svg' && is_file(dirname(__DIR__) . '/public/trooper/' . $dR['portrait']), json_encode($dR, JSON_UNESCAPED_UNICODE));
+$dR = tr_decouper('[[content]][[role:astronaute]][[bilan:h1]] Hop.');
+ok('un rôle inconnu : le robot habituel', $dR['role'] === null && $dR['portrait'] === null && $dR['parole'] === 'Hop.');
+$manquants = [];
+foreach (TR_ROLES as $id => $r) foreach (TR_BILANS as $n => $b) if (!is_file(dirname(__DIR__) . "/public/trooper/metiers/trooper_M04-direction_{$r[1]}_{$id}_H$n-$b.svg")) $manquants[] = "$id H$n";
+ok('les 30 portraits (6 rôles × 5 humeurs) sont livrés', !$manquants, implode(', ', $manquants));
+$rR = tr_parler("donne-moi le chiffre d'affaires du mois");
+ok('une question de finances : le directeur financier répond (portrait H2 content)', ($rR['role'] ?? '') === 'directeur-financier' && ($rR['bilan'] ?? 0) === 2, json_encode($rR, JSON_UNESCAPED_UNICODE));
+
 echo "Les visuels au design system\n";
 $dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
 ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')

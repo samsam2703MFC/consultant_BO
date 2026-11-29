@@ -111,6 +111,8 @@ if ($finiParOutil) {
     $texte("[[fier]][[voix:parle]] C'est fait, chef : " . (is_string($r) ? mb_substr($r, 0, 60) : 'ok') . "\n[[ecran]]\n## Détail\n- fait [[choix: Oui | Plus tard]]");
     $fin('end_turn'); exit;
 }
+// Une question pour un rôle (29/11/2026) : le directeur financier répond, content.
+if (str_contains($texteUser, "chiffre d'affaires")) { $texte("[[content]][[role:directeur-financier]][[bilan:h2]] Le chiffre d'affaires monte de 6 % sur l'an passé, chef."); $fin('end_turn'); exit; }
 if (str_contains($texteUser, 'note')) { $pensee('Le PDG veut noter une idée.'); $texte('[[memorise]] Je note.'); $outil('noter', ['genre' => 'idee', 'titre' => 'Abonnement fleurs', 'contenu' => 'Un abonnement mensuel, idée du PDG.']); $fin('tool_use'); exit; }
 if (str_contains($texteUser, 'mission')) { $outil('lancer_mission', ['titre' => 'Vérifier les dépôts', 'consigne' => 'Tout vérifier', 'sous_taches' => [['titre' => 'A', 'consigne' => 'regarde A'], ['titre' => 'B', 'consigne' => 'regarde B']]]); $fin('tool_use'); exit; }
 if (str_contains($texteUser, 'brefs')) { $outil('affiner_caractere', ['type' => 'caractere', 'cle' => 'oral', 'texte' => 'Une phrase au plus.', 'raison' => 'le PDG a dit : sois plus bref']); $fin('tool_use'); exit; }
