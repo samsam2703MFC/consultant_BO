@@ -976,8 +976,13 @@ $nextShipping = $next_shipping ?? [];
                 .then(data => {
                     Swal.close();
                     if (data.ok) {
-                        Swal.fire('Sukces', data.message || 'Reklamacje zostały pobrane.', 'success')
-                            .then(() => location.reload());
+                        // Le rapport (29.11.2026) : reçues, entrées dans l'ERP, déjà là, échecs avec leur raison.
+                        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+                        Swal.fire({
+                            title: data.problems ? 'Pobrano — są problemy' : 'Sukces',
+                            html: `<div class="text-start small">${esc(data.message || 'Reklamacje zostały pobrane.').replace(/\n/g, '<br>')}</div>`,
+                            icon: data.problems ? 'warning' : 'success',
+                        }).then(() => location.reload());
                     } else {
                         Swal.fire('Błąd', data.message || 'Wystąpił błąd podczas pobierania reklamacji.', 'error');
                     }
