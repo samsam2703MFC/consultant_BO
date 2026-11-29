@@ -472,3 +472,4 @@
 2026-11-29T19:20:40Z Trooper : le food cost du mois lit les leviers du cockpit
 2026-11-29T19:23:37Z Trooper : la main-d'œuvre du mois lit aussi les leviers du cockpit
 2026-11-29T19:47:39Z Trooper : plus de roue sur l'écran, les réglages s'ouvrent depuis le back office
+2026-11-29T20:11:24Z Trooper : deux métiers de plus (vente et planogramme, assistant technique) et la photo

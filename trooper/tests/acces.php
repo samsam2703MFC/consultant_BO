@@ -165,7 +165,7 @@ ok('un second compte du siège : consultant par défaut, pas PDG', $c === 200 &&
 ok('… et le back office lui est fermé (403)', $c === 403, "HTTP $c");
 [$c, $j] = http('pdg', 'admin.php');
 ok('le PDG ouvre le back office : fonctions, profils, personnes, postes, humeurs, danses', $c === 200 && count($j['acces']['fonctions']) === count(TR_FONCTIONS)
-    && count($j['acces']['personnes']) === 4 && count($j['postes']) === 6 && count($j['danses']) === 10 && isset($j['humeurs']['bilans'][5]), is_array($j) ? implode(',', array_keys($j)) : (string) $j);
+    && count($j['acces']['personnes']) === 4 && count($j['postes']) === 8 && count($j['danses']) === 10 && isset($j['humeurs']['bilans'][5]), is_array($j) ? implode(',', array_keys($j)) : (string) $j);
 [$c, $j] = http('pdg', 'admin.php', ['op' => 'pdg', 'telephones' => '+32470000004']);
 ok('il ne peut pas s\'enlever lui-même de la liste des PDG', $c === 422 && str_contains((string) $j['erreur'], 'ton propre téléphone'));
 [$c, $j] = http('pdg', 'admin.php', ['op' => 'personne', 'id' => (int) $pers['id'], 'nom' => 'Sophie (Halle)', 'telephone' => '+32470000003', 'profil' => 'franchise',
@@ -176,7 +176,7 @@ ok('il règle une personne : nom, un seul magasin, +web −commandes, 0,80 €',
 [$c] = http('pdg', 'admin.php', ['op' => 'poste', 'id' => 'directeur-financier', 'nom' => 'Directrice financière', 'mots' => 'trésor, banque', 'actif' => true]);
 ok('il renomme un poste et lui ajoute des mots : Troop le devine', $c === 200 && tr_roles()['directeur-financier'][0] === 'Directrice financière' && tr_role_devine('on parle à la banque ?') === 'directeur-financier');
 [$c] = http('pdg', 'admin.php', ['op' => 'poste', 'id' => 'recruteur', 'actif' => false]);
-ok('il désactive un poste : hors de la matrice et de l\'équipe', $c === 200 && !isset(tr_roles()['recruteur']) && count(tr_equipe()) === 5 && !str_contains(tr_roles_texte(), 'recruteur'));
+ok('il désactive un poste : hors de la matrice et de l\'équipe', $c === 200 && !isset(tr_roles()['recruteur']) && count(tr_equipe()) === 7 && !str_contains(tr_roles_texte(), 'recruteur'));
 [$c] = http('pdg', 'admin.php', ['op' => 'humeurs', 'bilans' => ['1' => 'aux anges', '5' => 'furax'], 'crier' => false]);
 ok('il renomme les humeurs et coupe le cri', $c === 200 && tr_humeurs()['bilans'][1] === 'aux anges' && tr_humeurs()['bilans'][5] === 'furax' && !tr_humeurs()['crier']);
 [$c] = http('pdg', 'admin.php', ['op' => 'danse', 'seuil' => 110, 'duree' => 8, 'danses' => ['03_disco', '07_dab'], 'salut' => false, 'texte' => 'objectif pulvérisé']);
