@@ -72,6 +72,8 @@ function tr_outils(string $role): array {
                 ['numero', 'message']),
         ], !tr_facebook_actif() ? [] : [
             // Les posts Facebook (29/11/2026, src/facebook.php) : par le module Social, au jeton de service des portails.
+            tr_o('social_lire', "Lit le module Social & Ads du Marketing, en lecture (GET, jeton de service) : /state (posts, publicités, campagnes, formulaires, boutiques, réglages), /shops, /meta/calendriers?du=&au= (publications des Pages, 100 jours au plus), /meta/post-stats?id=&compte=, /commentaires, /messages, /google (avis), /pub/meilleurs, /pub/demandes, /repost, /bilan?periode=semaine|mois, /operations, /suivi/abonnes, /instagram/grille, /instagram/abonnes, /darkposts/commentaires, /meta/campagnes, /meta/portefeuille, /catalogue/offres, /kit, /mediatheque, /audit/api, /shops/api.",
+                ['chemin' => $s('chemin après /api/v1/social, ex. /bilan'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
             tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles), lu à sa source (le module Social). À lire AVANT de composer un visuel : seul ce qu'il contient est admis.", []),
             tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Le visuel : compose-le en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme.",
                 ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais, si la Page est bilingue (facultatif)'),
@@ -254,6 +256,7 @@ function tr_outil_statut(string $nom, $in): array {
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
         'design_system_visuels' => ['lit-code', 'Je relis le design system'],
+        'social_lire' => ['lit-code', 'Je lis le module Social'],
         'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
@@ -393,6 +396,14 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     'titre' => mb_substr($txt('titre'), 0, 255), 'params' => json_encode(['depot' => $d['nom_complet'], 'titre' => $txt('titre'), 'description' => $txt('description'), 'fichiers' => $f], JSON_UNESCAPED_UNICODE),
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
                 return ["Pull request #$id en attente : le PDG voit la proposition (" . count($f) . " fichier(s) dans {$d['nom_complet']}) et doit la confirmer sur l'écran. Rien n'est encore envoyé.", false];
+            }
+            case 'social_lire': {
+                // « Troop doit avoir accès à tout » (29/11/2026) : tout le module Social en lecture ; jamais « forcer » (relance de calculs payants).
+                $c = '/' . ltrim($txt('chemin'), '/');
+                if (!preg_match('~^/[A-Za-z0-9_/\-]*$~', $c) || str_contains($c, '..') || str_starts_with($c, '/integration') || in_array($c, ['/media/webshop', '/google/connexion'], true)) return ['chemin refusé', true];
+                $p = array_diff_key(array_map('strval', (array) ($in['parametres'] ?? [])), ['forcer' => 1]);
+                [$code, $d] = tr_social('GET', $c . ($p ? '?' . http_build_query($p) : ''));
+                return ["HTTP $code\n" . tr_couper(tr_sans_secret((string) json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), TR_SORTIE_MAX), $code >= 400];
             }
             case 'design_system_visuels':
                 return [tr_ds_texte(), false];

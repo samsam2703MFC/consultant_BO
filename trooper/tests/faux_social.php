@@ -32,6 +32,7 @@ $rendre = function (array $p) use ($noms): array {
             'images' => $p['image'] ? [$p['image']] : []],
         'publiees' => $p['statut'] === 'Publié' ? $p['pages'] : []];
 };
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') { echo json_encode(['periode' => $_GET['periode'] ?? 'semaine', 'forcer' => isset($_GET['forcer']), 'posts' => 12]); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/pages') { echo json_encode(['pages' => $pages]); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts') {
     $id = 'troop-' . (count($etat['posts']) + 1);
