@@ -14,6 +14,12 @@ tr_api(function () {
             case 'confirmer': {
                 $a = tr_un("SELECT * FROM troop_actions WHERE id = ? AND statut = 'attente'", [$id]);
                 if (!$a) tr_erreur('action introuvable ou déjà traitée', 404);
+                if ($a['genre'] === 'facebook') {   // le post Facebook : publié par le module Social (src/facebook.php)
+                    try { tr_fb_publier($id); } catch (Throwable $e) { /* l'échec est gardé dans l'action */ }
+                    if ($a['question_id'] && !(int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE question_id = ? AND statut = 'attente'", [(int) $a['question_id']]))
+                        tr_q("UPDATE troop_questions SET statut = 'repondu' WHERE id = ? AND statut = 'attente'", [(int) $a['question_id']]);
+                    break;
+                }
                 tr_maj('troop_actions', $id, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
                 try {
                     $p = json_decode((string) $a['params'], true) ?: [];

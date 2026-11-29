@@ -18,7 +18,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   troop_questions, troop_missions, troop_actions, troop_memoire, troop_depots, troop_classes, troop_api,
   troop_dossier), créées au premier appel (`src/schema.php`). Aucune autre table n'est écrite.
 - **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
-  clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles`.
+  clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles` (avec, depuis, les jetons
+  GitHub, SMSAPI, la clé admin Anthropic et le jeton de service `erp_jeton_service`, tous par `erpCle()`).
 - **La Formation, en lecture et en écriture** (28/11/2026, Sam : « Troop est relié aussi à la formation, lecture et
   écriture ») : par l'API du cockpit, jamais dans les tables `for_` — outils `formation_lire` (GET) et
   `formation_ecrire` (POST, PUT, PATCH ; DELETE seulement après confirmation du PDG à l'écran), `src/outils.php`.
@@ -143,6 +144,20 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   à part, en euros (`budget.audit`, 15 €, pris au lancement, dans les paramètres de la mission) : ses conversations
   sont du type `expres`, hors du plafond du jour (`tr_depense_troop(…, true)`), comptées par `tr_expres_depense`,
   arrêt avant chaque appel à 90 % (`tr_expres_arret`), plus d'auditeurs lancés une fois le plafond atteint.
+- **Il annonce la durée** (29/11/2026, Sam : « quand tu cherches, annonce-moi combien de temps et donne-moi quelque chose à
+  faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, de 5 s (attends, je suis prêt) à va dormir
+  (6 h) ») : règle dictée `duree` (barème de 9 durées × 3 variantes), recalée sur ses durées réelles que le contexte
+  lui donne (`tr_durees_reelles` : médiane et plus long des 30 dernières réponses, médiane des 10 dernières missions).
+- **Les posts Facebook** (29/11/2026, Sam : « tu dois pouvoir me créer des posts Facebook, me montrer ce que ça donne, et
+  quand je te demande de les poster, tu me les postes » ; il choisit : la page de marque par défaut, un magasin quand il
+  le nomme ; des photos existantes) : `src/facebook.php`, par le module Social du Marketing (dépôt marketing,
+  `api/social/src/troop.php`, `TROOPER_SOCIAL_URL`, défaut `http://127.0.0.1/marketing/social/api/v1/social`), au
+  jeton de service `erp_jeton_service` d'`erp_cles` (en-tête `X-Service-Token`, jamais montré). Jamais Meta en direct.
+  `preparer_post_facebook` crée un BROUILLON dans le calendrier Social (rien ne part) et une action `facebook` en
+  attente : l'écran montre le post comme la Page le montrera (`carteFacebook`). Il part par le bouton « Publier sur
+  Facebook » (`questions.php`, op confirmer) ou par `publier_post_facebook`, que le serveur refuse si la dernière
+  question du PDG ne le demande pas en toutes lettres (`tr_fb_demande_explicite` : poste-le, publie-le…). Test : faux
+  module `tests/faux_social.php`.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

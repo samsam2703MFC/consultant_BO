@@ -219,6 +219,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
         $deja = tr_salutations_passees();
         $l[] = 'Le PDG te salue : ouvre par une salutation de sapeur toute neuve.' . ($deja ? " Tes dernières, à ne pas reprendre :\n- " . implode("\n- ", $deja) : '');
     }
+    if (($d = tr_durees_reelles()) !== '') $l[] = $d;   // pour annoncer juste combien de temps il va chercher
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
     if ($ch !== '') { $l[] = $ch; tr_maj('troop_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
     foreach (tr_tous("SELECT * FROM troop_missions WHERE parent_id IS NULL AND statut IN ('fini','erreur','arrete') AND signale = 0 ORDER BY id") as $m) {
@@ -413,6 +414,7 @@ function tr_question(int $id): ?array {
         $a['requete'] = isset($p['methode']) ? $p['methode'] . ' ' . $p['chemin'] : '';
         $a['numero'] = (string) ($p['numero'] ?? '');
         $a['message'] = (string) ($p['message'] ?? '');
+        if ($a['genre'] === 'facebook') $a['apercu'] = ['pages' => (array) ($p['pages'] ?? []), 'images' => (array) ($p['images'] ?? [])];
         unset($a['params']);
     }
     return $q;

@@ -280,9 +280,23 @@
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
     $('#sous-bulle').innerHTML = h;
   }
+  // Le post Facebook tel que la Page le montrera (29/11/2026, Sam : « montre-moi ce que ça donne ») : en-tête de la
+  // Page, texte, photo, barre J'aime · Commenter · Partager ; puis Publier / Refuser tant qu'il attend.
+  function carteFacebook(a) {
+    const ap = a.apercu || {}, pages = ap.pages || [], p = pages[0] || { nom: 'L\'Atelier By', message: '' }, img = (ap.images || [])[0];
+    const autres = pages.slice(1).map(x => esc(x.nom)).join(', ');
+    const etat = a.statut === 'attente' ? '' : `<p style="margin:8px 0 0"><b>${a.statut === 'fait' ? '✓ ' : ''}${esc(a.resultat || a.statut)}</b></p>`;
+    return `<div class="carte detail" data-action="${a.id}"><b>Post Facebook${a.statut === 'attente' ? ' à publier' : ''}</b>
+      <div class="fb"><div class="fb-tete"><span class="fb-av">${esc((p.nom || 'A').replace(/^L'Atelier By\s*/i, '').charAt(0) || 'A')}</span><span><b>${esc(p.nom)}</b><small>Maintenant · 🌐</small></span></div>
+      <p class="fb-txt">${esc(p.message)}</p>${img ? `<img class="fb-img" src="${esc(img)}" alt="" loading="lazy">` : ''}
+      <div class="fb-barre"><span>👍 J'aime</span><span>💬 Commenter</span><span>↗ Partager</span></div></div>
+      ${autres ? `<small>Aussi sur : ${autres}</small>` : ''}${etat}`
+      + (a.statut === 'attente' ? `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Publier sur Facebook</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div>` : '') + '</div>';
+  }
   function carteAction(a) {
     if (a.genre === 'sms') return `<div class="carte detail" data-action="${a.id}"><b>SMS à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><p style="margin:6px 0;white-space:pre-wrap;background:var(--color-surface-muted, #f4efe7);padding:10px;border-radius:10px">${esc(a.message)}</p><small>${esc(a.numero)} · ${a.message.length} caractères</small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer et envoyer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
+    if (a.genre === 'facebook') return carteFacebook(a);
     if (a.genre === 'audit') return `<div class="carte detail" data-action="${a.id}"><b>Analyse complète et audit à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small>L'activité dans le cockpit et le code de tous les dépôts, puis une synthèse ; en plus de ton plafond du jour.</small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Lancer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     if (a.genre === 'formation') return `<div class="carte detail" data-action="${a.id}"><b>Suppression dans la Formation à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small><code>${esc(a.requete)}</code></small>`

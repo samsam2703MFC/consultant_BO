@@ -28,11 +28,15 @@ putenv('TROOPER_SMSAPI_URL=http://127.0.0.1:18934');
 putenv("FAUX_SMS_JOURNAL=$tmp/sms.jsonl");
 putenv("FAUX_JOURNAL=$journal");
 putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
+putenv('TROOPER_SOCIAL_URL=http://127.0.0.1:18935');
+putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
+putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
 $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", __DIR__ . '/faux_claude.php'], [1 => ['file', "$tmp/faux.log", 'a'], 2 => ['file', "$tmp/faux.log", 'a']], $p1, null, null);
 $serv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], [1 => ['file', "$tmp/site.log", 'a'], 2 => ['file', "$tmp/site.log", 'a']], $p2, $site, null);
 usleep(600000);
-register_shutdown_function(function () use ($faux, $serv, $tmp) { proc_terminate($faux); proc_terminate($serv); exec('rm -rf ' . escapeshellarg($tmp)); });
+$social = proc_open([PHP_BINARY, '-S', '127.0.0.1:18935', __DIR__ . '/faux_social.php'], [1 => ['file', "$tmp/social.log", 'a'], 2 => ['file', "$tmp/social.log", 'a']], $p5, null, null);
+register_shutdown_function(function () use ($faux, $serv, $social, $tmp) { proc_terminate($faux); proc_terminate($serv); proc_terminate($social); exec('rm -rf ' . escapeshellarg($tmp)); });
 $requetes = function () use ($journal): array { return is_file($journal) ? array_map(fn($l) => json_decode($l, true), file($journal, FILE_IGNORE_NEW_LINES)) : []; };
 
 require $lib;
@@ -93,10 +97,12 @@ ok('résultat d\'outil dans un seul message', $der['messages'][6]['content'][0][
 ok('même prompt système que le premier tour', $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 
 $sys = tr_systeme('troop');
+ok('il annonce la durée et ce qu\'il y a à faire, de « Attends, je suis prêt » à « Va dormir »', str_contains($sys, 'Annoncer la durée') && str_contains($sys, 'Attends, je suis prêt') && str_contains($sys, 'Va boire un café') && str_contains($sys, 'Va faire un jogging') && str_contains($sys, 'Va dormir'));
+ok('le contexte lui donne ses durées réelles', str_starts_with(tr_durees_reelles(), 'Tes durées réelles : réponses ') && str_contains(tr_contexte(tr_conversation_courante()), 'Tes durées réelles'), tr_durees_reelles());
 ok('règles dictées : plus cynique, franchise 95, il crie quand ça ne va pas, sans accent street', str_contains($sys, 'Plus cynique') && str_contains($sys, 'Franchise : 95/100') && str_contains($sys, 'tu cries') && str_contains($sys, 'crie quand quelque chose ne va pas') && str_contains($sys, 'Accent : standard'));
 echo "Le caractère s'affine à la voix\n";
 tr_parler('Troop, sois plus brefs');
-ok('version 10 (2 à 9 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 10 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
+ok('version 11 (2 à 10 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
 ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'oral'") === 2);
 tr_parler('Salut encore');
 $rq2 = $requetes(); $der = end($rq2)["body"];
@@ -104,7 +110,7 @@ $sysMsgs = array_values(array_filter($der['messages'], fn($m) => $m['role'] === 
 ok('le changement arrive en message « system », le prompt système ne bouge pas', str_contains(end($sysMsgs)['content'], 'Ta table de caractère a changé') && $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 $hist = (int) tr_val("SELECT id FROM troop_regles_hist WHERE cle = 'oral' AND version = 1");
 tr_regle_revenir($hist, 'pdg');
-ok('retour en arrière : version 11, ancien texte', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
+ok('retour en arrière : version 12, ancien texte', tr_caractere_version() === 12 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
 
 echo "Refus\n";
 $r = tr_parler('refus total');
@@ -188,13 +194,13 @@ ok('« Salut Troop » : le contexte demande une salutation de sapeur toute neuve
 $ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
 ok('au salut suivant, ses dernières salutations lui sont rappelées pour ne pas les reprendre', str_contains($ctx, 'Tes dernières, à ne pas reprendre'), $ctx);
 [$c, , $j] = $http('POST', 'caractere.php', ['op' => 'ecrire', 'type' => 'parametre', 'cle' => 'humour', 'texte' => '95', 'raison' => 'plus de sarcasme']);
-ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 12 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
+ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 13 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
 [$c, , $j] = $http('POST', 'memoire.php', ['op' => 'ajouter', 'genre' => 'savoir_faire', 'titre' => 'Ouvrir un franchisé', 'contenu' => '1. contrat 2. formation']);
 ok('mémoire : ajout du savoir-faire, compteurs', $c === 200 && ($j['compteurs']['savoir_faire'] ?? 0) === 1 && $j['compteurs']['classes'] >= 4);
 [$c, , $j] = $http('GET', 'depots.php');
 ok('dépôts et API', $c === 200 && count($j['depots']) === 1 && in_array('Stripe', array_column($j['api'], 'nom'), true));
 [$c, , $j] = $http('GET', 'dossier.php');
-ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 12);
+ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 13);
 $aid = (int) tr_val("SELECT id FROM troop_actions WHERE statut = 'attente'");
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid]);
 ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid]) === 'refuse');
@@ -373,6 +379,37 @@ $aid2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'sms' ORDER BY 
 [$c] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid2]);
 ok('refusé : rien ne part', tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid2]) === 'refuse' && count(file("$tmp/sms.jsonl")) === 2);
 proc_terminate($fsms);
+echo "Les posts Facebook (module Social)\n";
+$fbEtat = fn(): array => json_decode((string) @file_get_contents("$tmp/social.json"), true) ?: ['publications' => 0];
+$noms = array_column(tr_outils('troop'), 'name');
+ok('Troop a les outils Facebook (préparer, publier)', in_array('preparer_post_facebook', $noms, true) && in_array('publier_post_facebook', $noms, true));
+$qf = tr_inserer('troop_questions', ['texte' => 'fais un post pour la brioche à Halle', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tf, $ef] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Nouvelle brioche à {ville} !', 'image' => 'https://cdn.example/brioche.jpg', 'pages' => ['halle']], ['question_id' => $qf]);
+$af = tr_un("SELECT * FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+ok('préparer : un brouillon, rien de publié, une action à confirmer', !$ef && str_contains($tf, 'RIEN n\'est publié') && $af && $af['statut'] === 'attente' && ($fbEtat()['publications'] ?? 0) === 0, $tf);
+[$tf2, $ef2] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Bruxelles']], []);
+[$tf3, $ef3] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Wavre']], []);
+ok('une Page inconnue, ou sans Page Facebook : refusée, et il dit lesquelles existent', $ef2 && str_contains($tf2, 'Halle') && $ef3 && str_contains($tf3, 'pas de Page Facebook'), "$tf2 | $tf3");
+[$c, , $jq] = $http('GET', "questions.php?id=$qf");
+$apf = $jq['question']['actions'][0]['apercu'] ?? [];
+ok('l\'écran reçoit l\'aperçu : la Page, le message tel que publié, la photo', $c === 200 && ($apf['pages'][0]['nom'] ?? '') === 'Halle'
+    && ($apf['pages'][0]['message'] ?? '') === 'Nouvelle brioche à Halle !' && ($apf['images'][0] ?? '') === 'https://cdn.example/brioche.jpg', json_encode($jq));
+$qok = tr_inserer('troop_questions', ['texte' => 'ok merci', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qok]);
+ok('publier sans que le PDG l\'ait demandé en toutes lettres : refusé, rien ne part', $ep && ($fbEtat()['publications'] ?? 0) === 0
+    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'attente', $tp);
+$qgo = tr_inserer('troop_questions', ['texte' => 'parfait, poste-le', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
+ok('« poste-le » : publié sur la Page de Halle, l\'action est faite', !$ep && str_contains($tp, 'Publié sur Facebook : Halle') && ($fbEtat()['publications'] ?? 0) === 1
+    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'fait', $tp);
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
+ok('le redemander ne republie pas', !$ep && str_contains($tp, 'déjà publié') && ($fbEtat()['publications'] ?? 0) === 1, $tp);
+tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Le pain du dimanche'], ['question_id' => $qf]);
+$af2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+[$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $af2]);
+ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$af2]) === 'fait'
+    && str_contains((string) tr_val('SELECT resultat FROM troop_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
+
 echo "Une mission en vrais processus\n";
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission en vrai']);
 $mid = (int) tr_val("SELECT id FROM troop_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");
