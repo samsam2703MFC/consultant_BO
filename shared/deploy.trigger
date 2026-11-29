@@ -474,3 +474,4 @@
 2026-11-29T19:47:39Z Trooper : plus de roue sur l'écran, les réglages s'ouvrent depuis le back office
 2026-11-29T20:11:24Z Trooper : deux métiers de plus (vente et planogramme, assistant technique) et la photo
 2026-11-29T20:21:16Z Trooper : l'assistant technique, c'est l'analyse des photos (il regarde celles des magasins)
+2026-11-29T20:43:00Z Trooper : quatre postes de plus (animateur réseau, acheteur, responsable production, formateur)

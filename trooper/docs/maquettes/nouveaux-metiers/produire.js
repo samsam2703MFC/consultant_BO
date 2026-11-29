@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const D = __dirname;
 let src = fs.readFileSync(path.join(D, 'trooper-metiers.js'), 'utf8');
-const ajout = require('./nouveaux.js');
+const ajout = require('./nouveaux.js') + (fs.existsSync(path.join(D, 'quatre.js')) ? require('./quatre.js') : '');
 // insérer les deux métiers à la fin de JOBS (juste avant « ];\n  function sec(id) »)
 const fin = src.indexOf('\n  ];\n  function sec(id)');
 if (fin < 0) throw new Error('fin de JOBS introuvable');

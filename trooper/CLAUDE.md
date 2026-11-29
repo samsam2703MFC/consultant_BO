@@ -289,6 +289,13 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     remplace par un rappel hors du tour en cours. Ses questions : photos conformes (note 4–5 parmi les notées) et photos
     en attente d'avis, sur `/controles/qualite` ; un compte (#) ne double plus un magasin nommé en court (reconnu par son
     numéro). Il propose les avis, le consultant les pose au cockpit ;
+  - DOUZE POSTES (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 -
+    3 - 6 ») : `animateur-reseau` (MET-29, âgé, lunettes rondes, une canne : Sam), `acheteur` (MET-30), `responsable-production`
+    (MET-31), `formateur` (MET-32), chacun complet (portrait, fiche, savoir-faire, rapport, contrôles, humeurs, blocs) et des
+    questions lues sur le cockpit : /visites/synthese (CA 7 jours vs objectif, signaux d'alerte `motifs.#`), /helpdesk/a-traiter,
+    /centrale/commandes (PENDING), /centrale/stock (alerte), /exploitation/invendus, /produits/completude, /formation/carte
+    (manques). Portraits : `docs/maquettes/nouveaux-metiers/quatre.js`. Les mots : l'acheteur APRÈS le contrôle qualité
+    (« réclamations aux fournisseurs » reste au contrôle qualité) ;
   - CE QU'IL SAIT FAIRE (champ `competences`, 29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des
     posts suivant le design system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en
     fonction des campagnes commerciales… ») : une ligne par savoir-faire, « - ce qu'il sait faire → avec quoi (outils de

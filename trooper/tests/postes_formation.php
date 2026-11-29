@@ -133,5 +133,15 @@ $fx = tr_fiche_texte('community-manager', false);
 ok('il part dans le prompt du poste, aussi pour un consultant ou un franchisé ; la fiche n\'est pas coupée', str_contains($fx, "## Ce qu'il sait faire") && str_contains($fx, 'design system') && !str_contains(tr_fiche_texte('community-manager', true, true), 'coupé'));
 ok('Troop le change sur ordre : outil poste_savoir_faire, dans la fonction « Former les postes »', in_array('poste_savoir_faire', TR_FONCTIONS['former_postes'][2], true));
 
+echo "Douze postes\n";
+$d = fn($t) => tr_role_devine($t);
+ok('les quatre derniers devinés dès la question (commandes → acheteur, plan de production → responsable production, visite → animateur réseau, formation → formateur) ; les réclamations restent au contrôle qualité',
+    $d('combien de commandes en attente à la centrale ?') === 'acheteur' && $d('le plan de production de demain') === 'responsable-production'
+    && $d('prépare la visite de Halle') === 'animateur-reseau' && $d('une formation pour les nouveaux') === 'formateur' && $d('combien de réclamations aux fournisseurs ?') === 'controle-qualite',
+    json_encode([$d('combien de commandes en attente à la centrale ?'), $d('le plan de production de demain'), $d('prépare la visite de Halle'), $d('une formation pour les nouveaux'), $d('combien de réclamations aux fournisseurs ?')]));
+ok('chacun a son portrait dans ses 5 humeurs, sa fiche, son tableau « Ce qu\'il sait faire » et ses questions chiffrées',
+    !array_filter(['animateur-reseau', 'acheteur', 'responsable-production', 'formateur'], fn($r) => count(glob(dirname(__DIR__) . '/public/trooper/metiers/*_' . $r . '_H*.svg')) !== 5
+        || count(tr_competences($r)) < 5 || trim(tr_fiche($r)['champs']['mission']) === '' || count(TR_JAUGES_DEFAUT[$r] ?? []) < 2));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

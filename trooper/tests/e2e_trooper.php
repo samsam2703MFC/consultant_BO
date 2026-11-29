@@ -438,8 +438,8 @@ ok('la page reçoit le poste tout de suite (événement « role »), avant la r�
 ok('une erreur de crédit Anthropic est dite en français, avec quoi faire', str_contains(tr_erreur_lisible('Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing'), 'Plus de crédit chez Anthropic'));
 
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'présente-moi tous tes postes']);
-ok("« présente tous tes postes » : la fiche de l'équipe (8 postes, portrait, ce qu'ils font et rendent compte) arrive tout de suite, sans un poste seul",
-    $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 8
+ok("« présente tous tes postes » : la fiche de l'équipe (12 postes, portrait, ce qu'ils font et rendent compte) arrive tout de suite, sans un poste seul",
+    $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 12
     && !str_contains($corps, 'event: role') && str_contains($mq[1], 'Rend') === false && str_contains($mq[1], '"compte"'), substr($corps, 0, 300));
 
 // Une photo (29/11/2026, Sam : « Assistant technique (possibilité de mettre une photo) : est-ce poussé, est-ce bien cuit ? »)

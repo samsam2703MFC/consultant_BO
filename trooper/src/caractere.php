@@ -85,6 +85,19 @@ const TR_ROLES = [
     'assistant-technique' => ['Assistant technique', 'MET-28', "analyse de photos : produits (pousse, cuisson), comptoirs, vitrines, chambre froide, étiquettes ; les photos des tâches des magasins",
         'les photos envoyées dans Troop, les photos des tâches (photos_taches), le contrôle des photos du cockpit', "photos conformes, photos en attente d'avis, produits bien poussés et bien cuits",
         "photos conformes à 95 % ou plus et rien en attente = H1 ; photos non conformes ou en souffrance = H5"],
+    // quatre de plus (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 - 3 - 6 »)
+    'animateur-reseau' => ['Animateur réseau', 'MET-29', "franchisés, visites, plans d'action, suivi des magasins, helpdesk, magasins qui décrochent",
+        'cockpit : synthèse des visites, suivi, plans, helpdesk, scoring', "CA de la semaine face à l'objectif, signaux d'alerte, visites dues, actions P0, demandes au helpdesk",
+        "tous les magasins suivis et au-dessus de l'objectif = H1 ; un magasin qui décroche sans visite ni plan = H5"],
+    'acheteur' => ["Acheteur (centrale d'achat)", 'MET-30', "achats, fournisseurs, prix des matières, commandes des franchisés, stocks, ruptures, centrale d'achat",
+        'cockpit : centrale (commandes, stock, achats, catalogue), fournisseurs, inventaires', "commandes en attente, références sous le minimum, prix des matières",
+        "commandes traitées et stocks au-dessus du minimum = H1 ; commandes en souffrance ou ruptures = H5"],
+    'responsable-production' => ['Responsable production', 'MET-31', "production, plan de production, fours, invendus, recettes, fiches techniques, allergènes, nouveaux produits, saisons",
+        'cockpit : production (plan, fours, catalogue, saisons), invendus, vérification des recettes, complétude des produits', "invendus, recettes et allergènes complets, plan face aux ventes",
+        "invendus bas et fiches complètes = H1 ; invendus au-dessus de 6 % du CA ou fiches manquantes = H5"],
+    'formateur' => ['Formateur', 'MET-32', "formation des équipes et des franchisés, procédures, examens, compétences, intégration des nouveaux",
+        'la Formation : carte des métiers, référentiel, procédures, examens', "compétences avec formation et procédure, niveaux validés, nouveaux formés",
+        "chaque compétence a sa formation et sa procédure = H1 ; des compétences sans formation ni procédure = H5"],
 ];
 const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas-content', 5 => 'pas-content-du-tout'];
 
@@ -99,7 +112,11 @@ const TR_ROLES_MOTS = [
     'specialiste-vente' => '/\b(planogrammes?|rayons?|mise en avant|facings?|assortiment|merchandising|vitrines?|vendeu(r|se)s?|paniers?( moyens?)?|articles? par ticket|ventes? crois[ée]es?|cross|upsell|sp[ée]cialiste vente)\b/u',
     'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
     'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",
+    'responsable-production' => '/\b(production|plans? de production|invendus?|recettes?|fiches? techniques?|allerg[eè]nes?|saisons?|nouveaux produits?|responsable production)\b/u',
+    'animateur-reseau' => "/\b(franchis[ée]s?|visites?|plans? d['’ ]action|animat\w*|consultants?|helpdesk|suivi des magasins|d[ée]croch\w*|scoring)\b/u",
     'controle-qualite' => '/\b(qualit[ée]|contr[oô]les?|autocontr[oô]les?|hygi[eè]ne|haccp|r[ée]clamations?|sop|conformit[ée]|dlc|temp[ée]ratures?)\b/u',
+    'acheteur' => "/\b(achats?|acheteurs?|fournisseurs?|centrale|commandes?|stocks?|ruptures?|mati[eè]res? premi[eè]res?|prix d['’ ]achat|inventaires?)\b/u",
+    'formateur' => '/\b(formations?|former|formateur|proc[ée]dures?|examens?|comp[ée]tences?|int[ée]gration|onboarding)\b/u',
     'recruteur' => '/\b(recrut\w*|ressources humaines|sp[ée]cialiste r\.?h\.?|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|heures de travail|rh)\b/u',
     'specialiste-marketing' => '/\b(campagnes?|promos?|promotions?|fid[ée]lit[ée]|newsletters?|catalogues?|marketing|flyers?|affiches?|offres?|landing)\b/u',
     'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
