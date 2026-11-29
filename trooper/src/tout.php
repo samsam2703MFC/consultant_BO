@@ -13,4 +13,5 @@ require_once __DIR__ . '/agent.php';
 require_once __DIR__ . '/missions.php';
 require_once __DIR__ . '/voix.php';
 require_once __DIR__ . '/sms.php';
+require_once __DIR__ . '/facebook.php';
 require_once __DIR__ . '/credit.php';

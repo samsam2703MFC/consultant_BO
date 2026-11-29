@@ -414,6 +414,7 @@ function tr_question(int $id): ?array {
         $a['requete'] = isset($p['methode']) ? $p['methode'] . ' ' . $p['chemin'] : '';
         $a['numero'] = (string) ($p['numero'] ?? '');
         $a['message'] = (string) ($p['message'] ?? '');
+        if ($a['genre'] === 'facebook') $a['apercu'] = ['pages' => (array) ($p['pages'] ?? []), 'images' => (array) ($p['images'] ?? [])];
         unset($a['params']);
     }
     return $q;
