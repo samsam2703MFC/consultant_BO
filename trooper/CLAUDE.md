@@ -134,6 +134,15 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - autonomie des sous-agents posée à 50 (ajout « force ») : il demande avant de lancer une mission ;
   - `worker.php diag` (journal du déploiement) commence par les dépenses des 7 derniers jours par jour, modèle et genre
     de conversation (`tr_depenses_resume`).
+- **Analyse complète et audit, seulement à la demande expresse du PDG** (29/11/2026, Sam : « mets un bouton analyse
+  complète et audit, seulement sur demande expresse de ma part » ; il choisit : code ET entreprise, plafond à part) :
+  bouton de la roue (`api/analyse.php`, confirmation) et bouton « Analyse complète et audit » de la page Dépôts
+  (`depots.php` op `audit`). `tr_analyse_complete_lancer` : synchro des dépôts + 5 analystes du cockpit (`TR_ANALYSES` :
+  ventes, exploitation et qualité, réseau, marketing, formation), puis un auditeur par dépôt, puis la synthèse ; une à la
+  fois. Troop ne la lance JAMAIS : son outil `lancer_audit` la PROPOSE (action `audit` à confirmer à l'écran). Plafond
+  à part, en euros (`budget.audit`, 15 €, pris au lancement, dans les paramètres de la mission) : ses conversations
+  sont du type `expres`, hors du plafond du jour (`tr_depense_troop(…, true)`), comptées par `tr_expres_depense`,
+  arrêt avant chaque appel à 90 % (`tr_expres_arret`), plus d'auditeurs lancés une fois le plafond atteint.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

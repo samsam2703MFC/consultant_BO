@@ -50,10 +50,35 @@ function tr_mission_simple(string $genre, string $titre, array $params = [], ?in
     return $p;
 }
 
-/** L'audit général : synchro, puis un auditeur par dépôt, puis la synthèse. */
-function tr_audit_lancer(array $depots = [], ?int $question_id = null): int {
-    $p = tr_mission_parent('audit', 'Audit général des dépôts et des API', '', $question_id, ['depots' => array_values($depots)]);
-    tr_mission_enfant($p, 'synchro', 'Inventaire : copie à jour des dépôts', '', ['depots' => array_values($depots)]);
+/** Les volets « entreprise » de l'analyse complète : un analyste chacun, sur les données du cockpit. */
+const TR_ANALYSES = [
+    'Ventes et marges' => "chiffre d'affaires par magasin et pour le réseau, évolution, panier moyen, marges, produits qui portent et qui pèsent",
+    'Exploitation et qualité' => "production, autocontrôles et contrôles qualité (résultats, magasins en défaut, grilles), tâches en retard",
+    'Réseau et franchisés' => "magasins, franchisés, consultants, visites et plans d'action, réclamations, helpdesk",
+    'Marketing et fidélité' => "campagnes, budget et mesure, fidélité, promotions, avis clients",
+    'Formation et SOP' => "manuel du réseau, SOP, formations, examens : ce qui existe, ce qui manque, ce qui est à jour",
+];
+
+const TR_CONSIGNE_ANALYSE = <<<'TXT'
+Analyse complète de L'Atelier By, pour le PDG et pour le futur repreneur — volet « %s » : %s.
+Lis les données du cockpit (cockpit_lire, formation_lire) ; ne devine pas, cite la route lue pour chaque chiffre.
+Sois économe : lis les listes et les agrégats plutôt que chaque fiche, 20 lectures au plus.
+1. L'état actuel, chiffré.
+2. La tendance (3 et 12 mois si les données existent).
+3. Ce qui cloche, du plus grave au moins grave (5 au plus), et les 3 forces.
+4. Ce qu'un repreneur doit savoir (risques, dépendances à une personne).
+5. Les 3 actions à mener.
+Termine par rendre_rapport.
+TXT;
+
+/** L'analyse complète et l'audit : seulement à la demande expresse du PDG (bouton de la roue, ou action confirmée à l'écran). */
+function tr_analyse_complete_lancer(float $plafond, ?int $question_id = null): int {
+    $deja = tr_val("SELECT id FROM troop_missions WHERE parent_id IS NULL AND genre = 'audit' AND statut = 'en_cours' AND params LIKE '%\"expres\":1%' LIMIT 1");
+    if ($deja) throw new InvalidArgumentException("une analyse complète tourne déjà (mission #$deja)");
+    if ($plafond <= 0) throw new InvalidArgumentException("plafond de l'analyse complète à régler dans la roue");
+    $p = tr_mission_parent('audit', 'Analyse complète et audit', '', $question_id, ['depots' => [], 'expres' => 1, 'plafond' => $plafond]);
+    tr_mission_enfant($p, 'synchro', 'Inventaire : copie à jour des dépôts', '', ['depots' => []]);
+    foreach (TR_ANALYSES as $titre => $quoi) tr_mission_enfant($p, 'analyse', 'Analyste : ' . $titre, sprintf(TR_CONSIGNE_ANALYSE, $titre, $quoi));
     tr_ordonnancer();
     return $p;
 }
@@ -105,7 +130,8 @@ function tr_parent_avancer(array $p): void {
     tr_q('UPDATE troop_missions SET progression = ?, etape = ?, maj = ? WHERE id = ?', [min(99, $prog), mb_substr($etape, 0, 255), tr_maintenant(), (int) $p['id']]);
     if ($faits < $n) return;
     $params = json_decode((string) $p['params'], true) ?: [];
-    if ($p['genre'] === 'audit' && !array_filter($enf, fn($e) => $e['genre'] === 'audit_depot')) {
+    $expres = !empty($params['expres']);
+    if ($p['genre'] === 'audit' && !array_filter($enf, fn($e) => $e['genre'] === 'audit_depot') && !($expres && tr_expres_arret((int) $p['id']))) {
         // La synchro est finie : un auditeur par dépôt copié.
         $w = 'actif = 1 AND instantane IS NOT NULL'; $pp = [];
         if (!empty($params['depots'])) { $w .= ' AND nom_complet IN (' . implode(',', array_fill(0, count($params['depots']), '?')) . ')'; $pp = array_map(fn($x) => tr_depot((string) $x)['nom_complet'], $params['depots']); }
@@ -117,7 +143,7 @@ function tr_parent_avancer(array $p): void {
     if (!$synth && in_array($p['genre'], ['mission', 'audit'], true) && count($enf) > 1) {
         $rapports = '';
         foreach ($enf as $e) $rapports .= "\n\n## {$e['titre']} ({$e['statut']})\n" . tr_couper((string) ($e['resultat'] ?: $e['erreur'] ?: 'pas de rapport'), 12000);
-        $but = $p['genre'] === 'audit' ? "l'audit général des dépôts et des API" : "la mission « {$p['titre']} » : {$p['consigne']}";
+        $but = $p['genre'] === 'audit' ? ($expres ? "l'analyse complète de l'entreprise (son activité dans le cockpit, et le code de ses dépôts)" : "l'audit général des dépôts et des API") : "la mission « {$p['titre']} » : {$p['consigne']}";
         tr_mission_enfant((int) $p['id'], 'synthese', 'Synthèse', "Voici les rapports des sous-agents de $but.$rapports\n\n"
             . "Écris la synthèse pour le PDG (et pour le futur repreneur) : ce qui est sûr, ce qui cloche par ordre de gravité, ce qui reste à vérifier, et les 3 prochaines actions. "
             . "Vérifie avec tes outils ce qui te paraît douteux. Termine par rendre_rapport ; le résumé (2 phrases) sera dit à voix haute par Troop, avec son caractère.");
@@ -285,15 +311,18 @@ function tr_worker(int $id): void {
                 'params' => json_encode($params + ['resume' => count($deps) . ' dépôts synchronisés, classes et API indexées.'], JSON_UNESCAPED_UNICODE)]);
         } else {
             $role = ['audit_depot' => 'audit', 'dossier' => 'dossier'][$m['genre']] ?? 'sousagent';
+            // L'analyse complète (demande expresse du PDG) : ses conversations à part, sous son propre plafond.
+            $racine = $m['parent_id'] ? json_decode((string) tr_val('SELECT params FROM troop_missions WHERE id = ?', [(int) $m['parent_id']]), true) : [];
+            $expres = !empty($racine['expres']) ? (int) $m['parent_id'] : 0;
             if ($m['conversation_id']) $conv = tr_un('SELECT * FROM troop_conversations WHERE id = ?', [(int) $m['conversation_id']]);
             else {
-                $conv = tr_conversation_creer('sousagent', tr_systeme('sousagent'), $role);
+                $conv = tr_conversation_creer($expres ? 'expres' : 'sousagent', tr_systeme('sousagent'), $role);
                 tr_maj('troop_missions', $id, ['conversation_id' => (int) $conv['id']]);
                 $consigne = $m['genre'] === 'dossier' ? tr_consigne_dossier() : (string) $m['consigne'];
                 tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $consigne]]);
             }
             $tours = 0;
-            $r = tr_boucle($conv, ['role' => $role, 'mission_id' => $id, 'continuer' => $continuer,
+            $r = tr_boucle($conv, ['role' => $role, 'mission_id' => $id, 'continuer' => $continuer, 'expres' => $expres,
                 'battement' => fn() => $battre(),
                 'etape' => function (string $s) use ($battre, &$tours) { $tours++; $battre($s, min(95, 5 + $tours * 6)); }], null, 60);
             if (($r['stop'] ?? '') === 'arret') return;

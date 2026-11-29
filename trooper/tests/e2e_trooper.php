@@ -293,8 +293,7 @@ ok('une recherche web compte (10 $ les 1 000) ; sortie plafonnée à 16 000 jeto
 tr_reglage_ecrire('budget.jour', '16');
 $res = tr_depenses_resume();
 ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,00 \$/', $res) && str_contains($res, 'plafond de 16,00 €'), $res);
-ok('70 % du plafond (12 € sur 16 €) : niveau 1, pas de mission ni d\'audit', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true
-    && str_contains(tr_outil_executer('lancer_audit', [], [])[0], 'Budget du jour'));
+ok('70 % du plafond (12 € sur 16 €) : niveau 1, pas de mission', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true);
 ok('budget dépassé : le contexte demande de répondre court', str_contains(tr_contexte(tr_conversation_courante()), 'Budget du jour presque épuisé'));
 [$c] = $http('POST', 'reglages.php', ['cle' => 'budget.jour', 'val' => '0']);
 ok('budget à 0 depuis la roue : sans limite', $c === 200 && tr_budget_niveau() === 0);
@@ -302,6 +301,37 @@ ok('budget à 0 depuis la roue : sans limite', $c === 200 && tr_budget_niveau() 
 [$c2] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'xhigh']);
 ok('effort du travail : Élevé ou Extra seulement', $c === 400 && $c2 === 200 && tr_effort() === 'xhigh');
 tr_reglage_ecrire('effort', 'high');
+echo "L'analyse complète et l'audit (seulement à la demande expresse du PDG)\n";
+$avantM = (int) tr_val('SELECT COUNT(*) FROM troop_missions');
+[$texteA, $errA] = tr_outil_executer('lancer_audit', [], ['question_id' => null]);
+$actA = tr_un("SELECT * FROM troop_actions WHERE genre = 'audit' ORDER BY id DESC LIMIT 1");
+ok('Troop ne lance rien : il propose, le PDG confirme à l\'écran (plafond à part, 15 €)', !$errA && str_contains($texteA, 'Rien n\'est lancé') && $actA && $actA['statut'] === 'attente'
+    && (int) tr_val('SELECT COUNT(*) FROM troop_missions') === $avantM && (json_decode((string) $actA['params'], true)['plafond'] ?? 0) == 15, $texteA);
+[$c] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => (int) $actA['id']]);
+ok('refusée : rien ne part', $c === 200 && (int) tr_val('SELECT COUNT(*) FROM troop_missions') === $avantM);
+tr_reglage_ecrire('sousagents.max', '1');
+[$c, , $ja] = $http('POST', 'analyse.php', ['op' => 'lancer']);
+$par = $c === 200 ? tr_un('SELECT * FROM troop_missions WHERE id = ?', [(int) $ja['mission_id']]) : null;
+$enfA = $par ? array_column(tr_tous('SELECT genre FROM troop_missions WHERE parent_id = ? ORDER BY id', [(int) $par['id']]), 'genre') : [];
+ok('le bouton : synchro des dépôts + 5 analystes de l\'entreprise, sous son plafond (15 €)', $par && (json_decode((string) $par['params'], true)['expres'] ?? 0) === 1
+    && $enfA === ['synchro', 'analyse', 'analyse', 'analyse', 'analyse', 'analyse'], json_encode([$c, $ja, $enfA]));
+[$c2] = $http('POST', 'analyse.php', ['op' => 'lancer']);
+ok('une seule analyse complète à la fois', $c2 === 409);
+tr_mission_arreter((int) $par['id']);
+// Ce qu'elle dépense : à part, hors du plafond du jour.
+$enf1 = (int) tr_val('SELECT id FROM troop_missions WHERE parent_id = ? ORDER BY id DESC LIMIT 1', [(int) $par['id']]);
+$cvx = tr_conversation_creer('expres', 'x', 'sousagent');
+tr_maj('troop_missions', $enf1, ['conversation_id' => (int) $cvx['id']]);
+$jourAvant = tr_budget_jour()['depense'];
+tr_message_ajouter((int) $cvx['id'], 'assistant', [['type' => 'text', 'text' => 'analyse']], 'claude-sonnet-5-5', ['input_tokens' => 7000000]);
+ok('l\'analyse compte à part (14 €), pas dans le plafond du jour', tr_expres_depense((int) $par['id']) == 14 && tr_budget_jour()['depense'] == $jourAvant, json_encode([tr_expres_depense((int) $par['id']), tr_budget_jour(), $jourAvant]));
+ok('son plafond : arrêt à 13,50 € pour 15 €, avant chaque appel', tr_expres_arret((int) $par['id']));
+tr_message_ajouter((int) $cvx['id'], 'user', [['type' => 'text', 'text' => 'suite']]);
+$rx = tr_boucle(tr_un('SELECT * FROM troop_conversations WHERE id = ?', [(int) $cvx['id']]) + [], ['role' => 'sousagent', 'expres' => (int) $par['id']]);
+ok('un sous-agent de l\'analyse s\'arrête à son plafond', $rx['stop'] === 'budget' && str_contains($rx['texte'], 'analyse complète'));
+[$c, , $jg] = $http('GET', 'analyse.php');
+ok('la roue voit la dernière analyse et ce qu\'elle a coûté', $c === 200 && $jg['plafond'] == 15 && $jg['derniere']['id'] === (int) $par['id'] && $jg['derniere']['depense'] == 14, json_encode($jg));
+tr_reglage_ecrire('sousagents.max', '3');
 $c1 = (int) tr_conversation_courante()['id']; tr_reglage_ecrire('modele.choisi', 'claude-opus-5-5'); $c2 = (int) tr_conversation_courante()['id'];
 ok('le modèle change : conversation neuve (la réflexion d\'un modèle ne se relit pas avec un autre)', $c2 !== $c1 && (int) tr_conversation_courante()['id'] === $c2);
 tr_reglage_ecrire('modele.choisi', 'claude-sonnet-5-5');

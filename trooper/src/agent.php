@@ -263,8 +263,9 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             continue;
         }
         // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours.
-        if (tr_budget_niveau() >= 2) {
-            $res['texte'] .= "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.";
+        if (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : tr_budget_niveau() >= 2) {
+            $res['texte'] .= !empty($ctx['expres']) ? "\n[[quota]] Plafond de l'analyse complète atteint : je m'arrête là, avec ce que j'ai."
+                : "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.";
             $res['stop'] = 'budget';
             break;
         }

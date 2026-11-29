@@ -7,7 +7,8 @@ tr_api(function () {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         switch ((string) ($in['op'] ?? '')) {
             case 'synchro': $mission = tr_mission_simple('synchro', 'Synchroniser les dépôts'); break;
-            case 'audit': $mission = tr_audit_lancer((array) ($in['depots'] ?? [])); break;
+            // L'audit = l'analyse complète, sous son propre plafond (29/11/2026, « seulement sur demande expresse de ma part »).
+            case 'audit': try { $mission = tr_analyse_complete_lancer((float) str_replace(',', '.', (string) tr_reglage('budget.audit'))); } catch (InvalidArgumentException $e) { tr_erreur($e->getMessage(), 409); } break;
             case 'dossier': $mission = tr_mission_simple('dossier', 'Rédiger le dossier de passation'); break;
             case 'api': {
                 $l = ['maj' => tr_maintenant()];
