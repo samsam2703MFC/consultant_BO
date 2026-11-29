@@ -457,6 +457,16 @@ button.eqp-fo-carte:hover{border-color:var(--muted-2)}
 .eqp-as-jours>span{padding:6px 6px 5px;border-radius:8px;background:var(--paper);font-size:11px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .eqp-as-jours>span b{display:block;font-size:12.5px;color:var(--ink);font-weight:400}
 .eqp-as-jours .eqp-m{margin-top:3px;font-size:10.5px;padding:1px 5px}
+/* Le tableau de l'étape 1 (29/11/2026, variante A) : heures, budget, CA N-1, commandes ; sans badge, la couleur du texte. */
+.eqp-as-t{grid-column:2/4;display:grid;grid-template-columns:118px repeat(7,minmax(0,1fr)) minmax(0,1.1fr);margin-top:10px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.eqp-as-t>span{padding:5px 6px;text-align:center;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eqp-as-t>span.th{border-top:0;padding-bottom:6px;color:var(--muted);font-size:11.5px}
+.eqp-as-t>span.lib{text-align:left;padding-left:0;color:var(--muted)}
+.eqp-as-t>span.s{border-left:1px solid var(--line);font-weight:700}
+.eqp-as-t .bon{color:var(--green)}
+.eqp-as-t .trop{color:var(--stop);font-weight:700}
+.eqp-as-t .mu{color:var(--muted)}
+.eqp-as-t .cde{color:var(--prize-ink)}
 .eqp-as-pied{display:flex;align-items:center;gap:10px;padding:14px 30px;border-top:1px solid var(--line);background:#fff}
 .eqp-as-pied .res{margin-right:auto;color:var(--muted-2);font-size:12.5px}
 .eqp-as-pied .res b{color:var(--ink)}
@@ -484,7 +494,7 @@ button.eqp-fo-carte:hover{border-color:var(--muted-2)}
 .eqp-as-msg .big{font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--prize-ink);white-space:nowrap}
 .eqp-as-msg .big small{display:block;font-size:11px;font-weight:400;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .eqp-as-msg p{margin:0;font-size:14px;line-height:1.55}
-.eqp-as-msg b{color:#fff}
+.eqp-as-msg b{color:var(--ink)}
 .eqp-as-cols{display:grid;grid-template-columns:1fr 300px;gap:18px}
 .eqp-as-h{margin:0 0 8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .eqp-as-prop{display:grid;grid-template-columns:20px 1fr auto;gap:3px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
@@ -559,6 +569,8 @@ button.eqp-as-et:hover b{text-decoration:underline}
 .eqp-opt-l>div{flex:1}
 .eqp-opt-l b{display:block;font-size:14px;font-weight:400}
 .eqp-opt-l span{display:block;margin-top:2px;font-size:12px;color:var(--muted-2);line-height:1.45}
+.eqp-opt-cp{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:12px;color:var(--muted-2)}
+.eqp-opt-cp select{margin-left:6px;font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
 .eqp-switch{position:relative;flex:0 0 auto;width:38px;height:22px;border:0;border-radius:999px;background:var(--chip);cursor:pointer;transition:background .15s}
 .eqp-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(28,26,23,.25);transition:left .15s}
 .eqp-switch.on{background:var(--prize)}

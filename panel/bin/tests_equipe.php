@@ -524,7 +524,7 @@ verifie('les tâches à heure fixe, pour la ligne du jour', array_column(eqpTach
 
 echo "Les options (éteintes par défaut)\n";
 Db::$options = null;
-verifie('sans réglage, toutes éteintes', eqpOptions(1) === ['assistant' => false, 'taches' => false, 'matrice' => false, 'recopie' => false], json_encode(eqpOptions(1)));
+verifie('sans réglage, toutes éteintes', eqpOptions(1) === ['assistant' => false, 'taches' => false, 'matrice' => false, 'recopie' => false, 'coupes' => false], json_encode(eqpOptions(1)));
 $_GET = ['shop' => '1', 'du' => date('Y-m-d', strtotime('monday next week'))];
 $r = eqpRoute('GET', '/dashboard/equipe/semaine/recopie');
 verifie('éteinte, la recopie est refusée (403, motif option)', ($r['motif'] ?? '') === 'option' && ($r['option'] ?? '') === 'recopie', json_encode($r));
@@ -539,13 +539,33 @@ Db::$options = null; Db::$exec = [];
 $CORPS = ['shop' => 1, 'options' => ['taches' => true, 'assistant' => true]];
 $r = wr_equipe_options();
 $up = array_values(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'INSERT INTO panel_equipe_options')));
-verifie('allumer deux options : gardé, les autres restent éteintes', ($r['options'] ?? null) === ['assistant' => true, 'taches' => true, 'matrice' => false, 'recopie' => false] && count($up) === 1 && json_decode($up[0][1][1], true)['taches'] === true, json_encode([$r, Db::$exec]));
+verifie('allumer deux options : gardé, les autres restent éteintes', ($r['options'] ?? null) === ['assistant' => true, 'taches' => true, 'matrice' => false, 'recopie' => false, 'coupes' => false] && count($up) === 1 && json_decode($up[0][1][1], true)['taches'] === true, json_encode([$r, Db::$exec]));
 $CORPS = ['shop' => 1, 'options' => ['inconnue' => true]];
 verifie('une option inconnue : refusée', isset(wr_equipe_options()['error']));
 $CORPS = ['shop' => 1, 'options' => ['taches' => 'oui']];
 verifie('une valeur qui n’est pas vrai ou faux : refusée', isset(wr_equipe_options()['error']));
 $_GET = ['shop' => '1'];
-verifie('la liste des options pour l’écran : quatre, avec leur nom', count(ep_equipe_options()['liste'] ?? []) === 4 && ep_equipe_options()['liste'][0]['nom'] === 'Assistant de la semaine');
+verifie('la liste des options pour l’écran : cinq, avec leur nom ; les horaires coupés en dernier', count(ep_equipe_options()['liste'] ?? []) === 5 && ep_equipe_options()['liste'][0]['nom'] === 'Assistant de la semaine' && ep_equipe_options()['liste'][4]['nom'] === 'Horaires coupés');
+
+echo "Les horaires coupés (29/11/2026, « libre pour les franchisés »)\n";
+verifie('les réglages de départ : partie 3 h, coupure 1 h, amplitude 12 h', ep_equipe_options()['coupes'] === ['partie' => 3.0, 'coupure' => 1.0, 'amplitude' => 12.0], json_encode(ep_equipe_options()['coupes'] ?? null));
+$REGLAGES['equipeCoupes:1'] = ['partie' => 4, 'coupure' => 1.5, 'amplitude' => 11];
+verifie('les réglages du magasin', eqpCoupes(1) === ['partie' => 4.0, 'coupure' => 1.5, 'amplitude' => 11.0] && eqpCoupes(2) === ['partie' => 3.0, 'coupure' => 1.0, 'amplitude' => 12.0]);
+$REGLAGES['equipeCoupes:1'] = ['partie' => 'x', 'coupure' => 9, 'amplitude' => 11];
+verifie('un réglage gardé hors bornes retombe sur la valeur de départ', eqpCoupes(1) === ['partie' => 3.0, 'coupure' => 1.0, 'amplitude' => 11.0], json_encode(eqpCoupes(1)));
+unset($REGLAGES['equipeCoupes:1']);
+Db::$options = '{"assistant":true}';
+$CORPS = ['shop' => 1, 'partie' => 3.5, 'coupure' => 1, 'amplitude' => 12];
+verifie('l’option éteinte : les réglages sont refusés (403, motif option)', (eqpRoute('POST', '/dashboard/equipe/coupes')['option'] ?? '') === 'coupes');
+Db::$options = '{"assistant":true,"coupes":true}'; Db::$exec = []; $JOURNAL = [];
+$r = eqpRoute('POST', '/dashboard/equipe/coupes');
+$up = array_values(array_filter(Db::$exec, static fn ($x) => str_contains($x[0], 'ceo_app_setting')));
+verifie('l’option allumée : les réglages se gardent pour ce magasin', ($r['coupes'] ?? null) === ['partie' => 3.5, 'coupure' => 1.0, 'amplitude' => 12.0] && count($up) === 1 && $up[0][1][0] === 'equipeCoupes:1' && json_decode($up[0][1][1], true)['partie'] === 3.5 && count($JOURNAL) === 1, json_encode([$r, Db::$exec]));
+foreach ([['partie' => 1, 'coupure' => 1, 'amplitude' => 12], ['partie' => 3.25, 'coupure' => 1, 'amplitude' => 12], ['partie' => 3, 'coupure' => 5, 'amplitude' => 12], ['partie' => 3, 'coupure' => 1, 'amplitude' => 15], ['partie' => 3, 'coupure' => 1]] as $x) {
+    $CORPS = ['shop' => 1] + $x;
+    verifie('réglage refusé (422) : ' . json_encode($x), isset(wr_equipe_coupes()['error']) && http_response_code() === 422);
+}
+http_response_code(200);
 Db::$options = '{"assistant":true,"taches":true,"matrice":true,"recopie":true}';
 
 echo "Retirer quelqu'un de l'horaire de la semaine\n";

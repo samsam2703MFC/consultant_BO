@@ -70,7 +70,7 @@ const hh = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 6
 const bruit = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of s) { h = Math.imul(h ^ c.charCodeAt(0), 16777619); } return ((h >>> 0) % 2001) / 1000 - 1; };
 
 /* ── l'état ── */
-const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false }, prochainId: 90001,
+const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false, coupes: false }, coupes: { partie: 3, coupure: 1, amplitude: 12 }, prochainId: 90001,
   postes: Object.fromEntries(EQUIPE.map(e => [e.id, e.postes.slice()])), matrice: null,
   roulements: { 201: 'B', 202: 'A', 203: 'A', 204: 'D', 205: 'C', 206: 'D', 207: 'C', 208: 'B', 209: 'C', 210: 'A' } };
 const COMPTOIR_IDS = new Set([201, 204, 205, 206, 208, 210]);
@@ -244,6 +244,7 @@ const OPTIONS_LISTE = [
   { cle: 'taches', nom: 'Tâches dans les temps morts', dit: 'Les checklists sans heure fixe posées dans les creux habituels du comptoir, à quelqu’un du comptoir présent : une étape de l’assistant et une ligne au jour.' },
   { cle: 'matrice', nom: 'Matrice A B C D et shift maker', dit: 'Quatre roulements sur deux semaines, la lettre de chacun dans sa fiche, les créneaux matin et après-midi, et le shift maker (test).' },
   { cle: 'recopie', nom: 'Recopier la semaine précédente', dit: 'Dans « Préparer la semaine » : la semaine d’avant reportée de sept jours, aperçu puis création.' },
+  { cle: 'coupes', nom: 'Horaires coupés', dit: 'L’assistant peut couper un service en deux dans un temps mort habituel : la personne garde son début et sa fin, le milieu est retiré. Deux services au panel.' },
 ];
 
 /* Les absences (27/11/2026, panel/src/equipe_absences.php) : payée, le service reste au planning ; non payée, il en
@@ -346,8 +347,9 @@ module.exports = function (m, p, q, c) {
   if (p.startsWith('/dashboard/equipe/personne')) { const id = +(m === 'GET' ? q.get('id') : c.id); const r = fiche(m, p, id, c); if (r !== undefined) { return r; } }
   if (p === '/dashboard/equipe/options') {
     if (m === 'POST') { Object.entries(c.options || {}).forEach(([k, v]) => { if (k in S.options) { S.options[k] = !!v; } }); return { ok: true, options: Object.assign({}, S.options) }; }
-    return { shop: 4, options: Object.assign({}, S.options), liste: OPTIONS_LISTE.map(o => Object.assign({}, o, { on: S.options[o.cle] })) };
+    return { shop: 4, options: Object.assign({}, S.options), liste: OPTIONS_LISTE.map(o => Object.assign({}, o, { on: S.options[o.cle] })), coupes: Object.assign({}, S.coupes) };
   }
+  if (p === '/dashboard/equipe/coupes' && m === 'POST') { S.coupes = { partie: +c.partie, coupure: +c.coupure, amplitude: +c.amplitude }; return { ok: true, coupes: Object.assign({}, S.coupes) }; }
   if (p === '/dashboard/equipe/planning' && m === 'GET') {
     const du = q.get('du') || AUJ, n = Math.max(1, Math.min(31, +(q.get('jours') || 7)));
     return planning(du, n);
@@ -400,6 +402,14 @@ module.exports = function (m, p, q, c) {
     if (m === 'POST') { const L = c.places || [], au = plus(c.du, 6); S.places = S.places.filter(x => x.date < c.du || x.date > au).concat(L.map(x => ({ date: x.date, code: x.code, de: x.de, a: x.a, employe: x.employe == null ? null : x.employe }))); return { ok: true, du: c.du, places: L.length }; }
     const du = q.get('du'), creux = {}; for (let i = 0; i < 7; i++) { const d = plus(du, i); creux[d] = CREUX[wd(d)]; }
     return { shop: 4, du, creux, joursLus: 7, taches: TACHES, fixes: FIXES, places: placesEntre(du, plus(du, 6)) };
+  }
+  if (p === '/dashboard/equipe/semaine/chiffre') {
+    // Le chiffre de l'assistant (29/11/2026) : le N-1 inventé de la maquette panel/docs/maquettes/assistant-chiffre-n1/.
+    const du = q.get('du'), N1 = [1520, 1610, 1580, 1700, 1890, 2450, 2150];
+    const CDE = { 3: [{ heure: '09:12', montant: 420, client: 'Brasserie du Centre', b2b: true }],
+      5: [{ heure: '08:05', montant: 610, client: 'École Les Tilleuls', b2b: true }, { heure: '15:40', montant: 285, client: null, b2b: false }] };
+    return { shop: 4, du, n1Motif: null, seuilCommande: 250, coef: { valeur: 1.06, semaines: 8, ca: 98580, caN1: 93000, motif: null },
+      jours: N1.map((ca, i) => { const d = plus(du, i); return { date: d, dateN1: plus(d, -364), caN1: ca, source: 'panel', commandes: CDE[i] || [], creux: CREUX[wd(d)].length ? CREUX[wd(d)] : null }; }) };
   }
   if (p === '/dashboard/equipe/roulement' && m === 'POST') {
     if (c.lettre) { S.roulements[c.employe] = c.lettre; } else { delete S.roulements[c.employe]; }
