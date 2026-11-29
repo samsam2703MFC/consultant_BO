@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T07:40:09Z",
+ "genere": "2026-11-29T07:40:17Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -3159,7 +3159,7 @@
      ],
      "chemin": "/fournisseurs/matiere-code",
      "handler": "wr_matiere_code",
-     "source": "panel/src/reclamations_magasin.php:329",
+     "source": "panel/src/reclamations_magasin.php:343",
      "resume": "retenir qu'un code-barres désigne une matière."
     }
    ]
@@ -3181,7 +3181,7 @@
      ],
      "chemin": "/fournisseurs/reclamation",
      "handler": "wr_reclamation_creer",
-     "source": "panel/src/reclamations_magasin.php:414",
+     "source": "panel/src/reclamations_magasin.php:428",
      "resume": "déposer une réclamation dans le panel."
     }
    ]
@@ -3202,7 +3202,7 @@
      ],
      "chemin": "/fournisseurs/reclamation-refs",
      "handler": "ep_reclamation_refs",
-     "source": "panel/src/reclamations_magasin.php:206",
+     "source": "panel/src/reclamations_magasin.php:220",
      "resume": "Ce qu'il faut pour ÉCRIRE une réclamation : motifs, matières du fournisseur (avec leur SKU), unités, et les livraisons du magasin."
     }
    ]
@@ -3223,7 +3223,7 @@
      ],
      "chemin": "/fournisseurs/reclamations",
      "handler": "ep_fournisseurs_reclamations",
-     "source": "panel/src/reclamations_magasin.php:26",
+     "source": "panel/src/reclamations_magasin.php:40",
      "resume": ""
     }
    ]
