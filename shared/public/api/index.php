@@ -64,6 +64,7 @@ require __DIR__ . '/../../../consultant/src/verification_matiere_edition.php';  
 require __DIR__ . '/../../../consultant/src/verification_references.php';   // … › références et pertes, par lot (26/11/2026)
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
+require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
 require __DIR__ . '/../../../consultant/src/fil_franchise.php';             // Le fil du franchisé : notes, photos, captures, étiquettes, fils (19/11/2026)
@@ -759,6 +760,8 @@ function route(string $method, string $path): mixed
             $path === '/produits/parametrage'         => ep_produits_parametrage(),
             // Produits › Catégories et sections (29/11/2026, consultant/src/categories_sections.php).
             $path === '/produits/categories-sections' => ep_produits_categories_sections(),
+            // Complétude ERP › les jauges (29/11/2026, consultant/src/completude_erp.php).
+            $path === '/produits/completude'          => ep_produits_completude(),
             // Le helpdesk des franchisés (15/11/2026, src/helpdesk.php).
             $path === '/helpdesk/demandes'            => ep_helpdesk_demandes(),
             $path === '/helpdesk/magasin'             => ep_helpdesk_magasin(),

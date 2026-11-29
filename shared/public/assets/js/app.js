@@ -14,6 +14,7 @@ import { valsAssistantCoachs } from './assistant-coachs-vals.js';
 import { valsVerification } from './verification-vals.js';
 import { valsParamProduits } from './produit-parametrage-vals.js';
 import { valsCatSections } from './categories-sections-vals.js';
+import { valsCompletude } from './completude-erp-vals.js';
 import { valsHelpdesk, nbDemandesOuvertes, valsATraiter } from './helpdesk-vals.js';
 import { valsCaGlissant } from './ca-glissant-vals.js';
 import { valsFil, nbFilsOuverts } from './fil-vals.js';
@@ -373,6 +374,8 @@ class App {
       paramProduits: 'produits/parametrage',
       // Produits › Catégories et sections (29/11/2026) : la zone de production de chaque catégorie, écrite dans TF Buddy.
       catSections: 'produits/categories-sections',
+      // Complétude ERP › les jauges (29/11/2026) : ce que TF Buddy sait de ce qui se vend.
+      completude: 'produits/completude',
       // Le helpdesk des franchisés (15/11/2026) : les demandes au bureau, reprises en mission de visite.
       demandesFranchises: 'franchises/demandes',
       // Benchmark (14/11/2026) : importer un concurrent (PDF ou internet par l'IA), le classer par code postal.
@@ -1185,6 +1188,7 @@ class App {
       demandesFranchises: ['Demandes des franchisés', 'Le helpdesk du panel : les demandes que les franchisés adressent au bureau. Les lire, les attribuer, y répondre — le franchisé lit la réponse dans son dashboard — et les reprendre en mission d’une visite du magasin, à contrôler sur place.'],
       paramProduits: ['Paramétrage des produits', 'Tout ce que le panel tient d’un produit, sur une page : ses champs, ses saisons et gammes, son prix dans chaque magasin, et les liaisons de l’API qui le touchent. Chaque changement se vérifie, s’écrit au panel avec le compte consultant, se relit et se note au registre.'],
       catSections: ['Catégories et sections', 'À quelle section reviennent les ventes de chaque catégorie. Chaque choix s’écrit dans TF Buddy et se relit.'],
+      completude: ['Complétude de l’ERP', 'Ce que TF Buddy sait de ce qui se vend : chaque jauge pèse les ventes des 8 dernières semaines du réseau.'],
       structure: ['Structure de gamme', 'Par catégorie, sur les ventes réseau de douze mois : le standard (80 % du CA, 6 au plus), les quatre saisons et trois périodes (4 au plus), et ce qui sort — moins de 3 % de sa catégorie. Ce qui est retenu devient l’assortiment obligatoire.'],
       promoTableau: ['Tableau d’analyse', 'Quelle promotion est utilisée dans quel magasin, et ce qu’elle pèse dans le CA du magasin et dans le CA général — lues au panel et dans les tickets.'],
       promoEdition: ['Édition', 'Le formulaire du dashboard magasin, avec le magasin à choisir — ou tous les magasins : une promotion « X achetés + Y » s’écrit au panel, réservée au magasin ou pour tout le réseau, sans validation.'],
@@ -1462,14 +1466,17 @@ class App {
       // Ce que chaque magasin fait de ce qui entre : le flux du jour, la matière, les recettes.
       ['Vérification', [
         entree('flux', 'Flux & poubelle'),
-        entree('matieres', 'Matières & inventaires'),
-        ['verifRecettes', 'Recettes à corriger', compteur('verifRecettes')]]],
+        entree('matieres', 'Matières & inventaires')]],
+      // Complétude ERP (29/11/2026, « une section spécifique avec les jauges ») : ce qui manque dans TF Buddy et où le compléter.
+      ['Complétude ERP', [
+        ['completude', 'Jauges de complétude', 0],
+        ['catSections', 'Catégories et sections', 0],
+        ['verifRecettes', 'Recettes à corriger', compteur('verifRecettes')],
+        ['paramProduits', 'Paramétrage produits', 0]]],
       // La gamme, le comptoir, la fiche produit au panel, les prix des concurrents, les promotions.
       ['Produits', [
         ['catalogue', 'Catalogue', compteur('catalogue'), ['anaprod', 'manque', 'prixvolume', 'analyse']],
         ['planogramme', 'Comptoir', (this.D.prodCatalogue || []).filter(p => (p.exigible !== undefined ? p.exigible : p.must) && !p.zone).length, ['assortiment', 'structure']],
-        ['paramProduits', 'Paramétrage produits', 0],
-        ['catSections', 'Catégories et sections', 0],
         ['benchmark', 'Benchmark', 0],
         entree('promotions', 'Promotions')]],
       // Ce que la marque finance et ce qu'elle montre : fonds, Google, objectifs de campagne, leads Meta.
@@ -1543,9 +1550,9 @@ class App {
     common.erpUrl = (this.meta && this.meta.erpUrl) || '';
     common.embed = typeof document !== 'undefined' && document.documentElement.classList.contains('is-embedded');
 
-    ['isFCC', 'isCatSect', 'isBudget', 'isEncodage', 'isMagasins', 'isObjectifs', 'isMarge', 'isReporting', 'isJournal', 'isParams', 'isSuivi', 'isControle', 'isScoring', 'isCat', 'isAsso', 'isPlano', 'isAnalyse', 'isDiag', 'isFonds', 'isMktTypes', 'isReput', 'isRJour', 'isBudgetParam', 'isMktObj', 'isUsageC', 'isManque', 'isVentes', 'isCrois', 'isSuiviM', 'isKpiT', 'isAnaprod', 'isPxv', 'isTablette', 'isAsc', 'isBrandGuard', 'isInvendus', 'isInventaires', 'isVerifR', 'isVerifFlux', 'isVerifFuites', 'isVerifEvol', 'isVerifMat', 'isVerifMouv', 'isGC', 'isFF', 'isCQM', 'isPrimesApp', 'isApiModule', 'isSvTableau', 'isSvTablette', 'isSvMsp', 'isSvFranchise', 'isSvAdmin', 'isMD', 'isCadreT', 'isAudits', 'isVisib', 'isStruct', 'isParamProd', 'isBench', 'isIaEnt', 'isFil'].forEach(k => common[k] = false);
+    ['isFCC', 'isCatSect', 'isCompl', 'isBudget', 'isEncodage', 'isMagasins', 'isObjectifs', 'isMarge', 'isReporting', 'isJournal', 'isParams', 'isSuivi', 'isControle', 'isScoring', 'isCat', 'isAsso', 'isPlano', 'isAnalyse', 'isDiag', 'isFonds', 'isMktTypes', 'isReput', 'isRJour', 'isBudgetParam', 'isMktObj', 'isUsageC', 'isManque', 'isVentes', 'isCrois', 'isSuiviM', 'isKpiT', 'isAnaprod', 'isPxv', 'isTablette', 'isAsc', 'isBrandGuard', 'isInvendus', 'isInventaires', 'isVerifR', 'isVerifFlux', 'isVerifFuites', 'isVerifEvol', 'isVerifMat', 'isVerifMouv', 'isGC', 'isFF', 'isCQM', 'isPrimesApp', 'isApiModule', 'isSvTableau', 'isSvTablette', 'isSvMsp', 'isSvFranchise', 'isSvAdmin', 'isMD', 'isCadreT', 'isAudits', 'isVisib', 'isStruct', 'isParamProd', 'isBench', 'isIaEnt', 'isFil'].forEach(k => common[k] = false);
     const key = { brandGuard: 'isBrandGuard', invendus: 'isInvendus', inventaires: 'isInventaires', verifRecettes: 'isVerifR', verifFlux: 'isVerifFlux', verifFuites: 'isVerifFuites', verifEvol: 'isVerifEvol', verifMatieres: 'isVerifMat', verifMouv: 'isVerifMouv', ficheFranchise: 'isFF', formationsContinues: 'isFCC', controlesQualite: 'isCQM', suiviTableau: 'isSvTableau', suiviTablette: 'isSvTablette', suiviMsp: 'isSvMsp', suiviFranchise: 'isSvFranchise', suiviAdmin: 'isSvAdmin', suiviSources: 'isSvSources', filFranchise: 'isFil', budget: 'isBudget', encodage: 'isEncodage', budgetparam: 'isBudgetParam', suivi: 'isSuivi', controle: 'isControle', reporting: 'isReporting', journal: 'isJournal', parametres: 'isParams', scoring: 'isScoring', catalogue: 'isCat',
-      assortiment: 'isAsso', structure: 'isStruct', paramProduits: 'isParamProd', catSections: 'isCatSect', demandesFranchises: 'isHelpdesk', benchmark: 'isBench', planogramme: 'isPlano', fonds: 'isFonds',
+      assortiment: 'isAsso', structure: 'isStruct', paramProduits: 'isParamProd', catSections: 'isCatSect', completude: 'isCompl', demandesFranchises: 'isHelpdesk', benchmark: 'isBench', planogramme: 'isPlano', fonds: 'isFonds',
       mktTypes: 'isMktTypes', mktObjectifs: 'isMktObj', reputation: 'isReput', resultatJour: 'isRJour',
       analyse: 'isAnalyse', anaprod: 'isAnaprod', prixvolume: 'isPxv', diagnostic: 'isDiag', usageConsole: 'isUsageC', manque: 'isManque', ventes: 'isVentes', croisements: 'isCrois', suiviMensuel: 'isSuiviM', iaEntrainement: 'isIaEnt', kpiTable: 'isKpiT', tablette: 'isTablette', assistantCoachs: 'isAsc', primesApp: 'isPrimesApp', apiModule: 'isApiModule', promoTableau: 'isPromoTab', promoEdition: 'isPromoEd',
       mdFormulaires: 'isMD', mdMapping: 'isMD', mdLeads: 'isMD', mdSms: 'isMD', cadreTaches: 'isCadreT', audits: 'isAudits', visibilite: 'isVisib' }[S.screen];
@@ -1987,6 +1994,7 @@ class App {
     if (common.isVerifR) { valsVerification(this, common); common.large = true; }
     if (common.isParamProd) { valsParamProduits(this, common); common.large = true; }
     if (common.isCatSect) { valsCatSections(this, common); common.large = true; }
+    if (common.isCompl) { valsCompletude(this, common); common.large = true; }
     if (common.isHelpdesk) { valsHelpdesk(this, common); common.large = true; }
     // L'accueil (Résultat) porte la carte « Demandes à traiter » : les demandes pas encore en cours, chaque jour (21/11/2026).
     if (common.isRJour) { valsATraiter(this, common); }

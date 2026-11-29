@@ -81,28 +81,43 @@ function cseCategories(): ?array
     return $L === [] ? null : $L;
 }
 
-/** La lecture complète (sans la garde). */
-function cseDonnees(): array
+/**
+ * Les ventes par produit des 8 dernières semaines, magasin par magasin, par l'API (/shops/{id}/statistics/sales/
+ * product-category-groups) ; $extra : d'autres lectures de l'API faites dans le même lot ([clé => chemin]).
+ * Rend {lignes, magasins (lus), periode {du, au}, extra [clé => corps|null]}. Sert aussi la complétude de l'ERP.
+ */
+function cseVentes(array $extra = []): array
 {
-    if (!class_exists('PanelApi') || !PanelApi::configured()) { return ['error' => 'compte du panel non configuré']; }
-    $cats = cseCategories();
-    if ($cats === null) { return ['error' => 'TF Buddy n’a pas rendu les catégories : ' . (PanelApi::$lastError ?? 'pas de réponse')]; }
     $au = date('Y-m-d', strtotime('-1 day')); $du = date('Y-m-d', strtotime($au . ' -' . (CSE_JOURS - 1) . ' days'));
     $chemins = [];
     foreach (analyseListe(PanelApi::consultantShops() ?? []) as $s) {
         $id = (int) ($s['id'] ?? 0);
         if ($id > 0) { $chemins['v' . $id] = '/shops/' . $id . '/statistics/sales/product-category-groups?' . http_build_query(['date_from' => $du, 'date_to' => $au]); }
     }
-    // Les produits des seules catégories dont le nom est en double : leurs ventes se rattachent par le produit.
-    $noms = array_count_values(array_map(static fn ($c) => (string) ($c['name'] ?? ''), $cats));
-    foreach ($cats as $c) { if (($noms[(string) ($c['name'] ?? '')] ?? 0) > 1) { $chemins['p' . (int) $c['id']] = '/product-categories/' . (int) $c['id'] . '/products'; } }
+    foreach ($extra as $k => $c) { $chemins['x' . $k] = $c; }
     $res = $chemins === [] ? [] : PanelApi::getParallele($chemins, 6);
-    $lignes = []; $produitsDe = []; $lus = 0;
+    $lignes = []; $lus = 0; $x = [];
     foreach ($res as $k => $r) {
         if ($k[0] === 'v' && is_array($r)) { $lus++; foreach (analyseListe($r) as $l) { if (is_array($l)) { $lignes[] = $l; } } }
-        if ($k[0] === 'p' && is_array($r)) { $produitsDe[(int) substr($k, 1)] = array_map(static fn ($p) => (int) ($p['id'] ?? $p['product_id'] ?? 0), analyseListe($r)); }
+        if ($k[0] === 'x') { $x[substr($k, 1)] = $r; }
     }
-    return cseCalcul($cats, $lignes, $produitsDe) + ['periode' => ['du' => $du, 'au' => $au], 'magasins' => $lus, 'lu' => date('c')];
+    return ['lignes' => $lignes, 'magasins' => $lus, 'periode' => ['du' => $du, 'au' => $au], 'extra' => $x];
+}
+
+/** La lecture complète (sans la garde). */
+function cseDonnees(): array
+{
+    if (!class_exists('PanelApi') || !PanelApi::configured()) { return ['error' => 'compte du panel non configuré']; }
+    $cats = cseCategories();
+    if ($cats === null) { return ['error' => 'TF Buddy n’a pas rendu les catégories : ' . (PanelApi::$lastError ?? 'pas de réponse')]; }
+    // Les produits des seules catégories dont le nom est en double : leurs ventes se rattachent par le produit.
+    $noms = array_count_values(array_map(static fn ($c) => (string) ($c['name'] ?? ''), $cats));
+    $extra = [];
+    foreach ($cats as $c) { if (($noms[(string) ($c['name'] ?? '')] ?? 0) > 1) { $extra[(int) $c['id']] = '/product-categories/' . (int) $c['id'] . '/products'; } }
+    $V = cseVentes($extra);
+    $produitsDe = [];
+    foreach ($V['extra'] as $id => $r) { if (is_array($r)) { $produitsDe[(int) $id] = array_map(static fn ($p) => (int) ($p['id'] ?? $p['product_id'] ?? 0), analyseListe($r)); } }
+    return cseCalcul($cats, $V['lignes'], $produitsDe) + ['periode' => $V['periode'], 'magasins' => $V['magasins'], 'lu' => date('c')];
 }
 
 /** GET /produits/categories-sections[?rafraichir=1] */

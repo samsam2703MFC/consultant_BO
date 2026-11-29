@@ -1,0 +1,26 @@
+/* Complétude ERP › les jauges (29/11/2026, maquette consultant/docs/maquettes/completude-erp). Préfixe cj-. */
+.cj-etat{padding:18px 20px;color:var(--muted-2)}
+.cj-etat.ko{color:var(--danger)}
+.cj-intro{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--muted-2)}
+.cj-intro b{color:var(--ink)}
+.cj-t{margin:18px 0 8px;font-size:12px;font-weight:400;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cj-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cj{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
+.cj-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cj-h span{font-size:14px}
+.cj-h b{font-size:22px;font-weight:700}
+.cj-h b.ok{color:var(--green)}
+.cj-h b.or{color:var(--prize-ink)}
+.cj-h b.ko{color:var(--stop)}
+.cj-bar{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.cj-bar span{display:block;height:100%}
+.cj-bar .ok{background:var(--green)}
+.cj-bar .or{background:var(--prize)}
+.cj-bar .ko{background:var(--stop)}
+.cj-m{margin:0;font-size:12px;color:var(--muted-2)}
+.cj-m b{color:var(--ink);font-weight:400}
+.cj ol{margin:0;padding:0;list-style:none;font-size:12px}
+.cj li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.cj li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.cj li em{font-style:normal;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cj-go{align-self:flex-start;margin-top:auto}

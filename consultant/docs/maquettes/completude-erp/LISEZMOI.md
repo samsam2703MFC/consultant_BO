@@ -2,10 +2,12 @@
 
 Demande de Sam : « faire une section spécifique avec les jauges pour cette page, la page avec les recettes et food cost et
 autre si nécessaire (pour voir si tout est bien complet dans l'ERP), de type catégories, section, food cost… ; fais une
-maquette en screenshot et puis on valide ». En attente de validation.
+maquette en screenshot et puis on valide ». Validé le 29/11/2026 (« oui oui » : Recettes à corriger et Paramétrage produits déplacés
+dans la section, les formules écartées) et codé : `consultant/src/completude_erp.php` ; « tout est api tf buddy ».
 
 | Fichier | Ce que c'est |
 |---|---|
+| `ecran.png` | **l'écran livré** (site assemblé, l'API remplacée par la réponse calculée sur les mêmes données) : sans les formules (groupe « Bundle & Promotion », 25 902 €), 602 901 € de ventes, 2 jauges sur 8 au-dessus de 95 % |
 | `apres.png` | une section du rail « Complétude ERP » : la page des jauges, puis les pages où l'on complète (Catégories et sections, Recettes à corriger, Paramétrage produits) ; huit jauges en trois groupes, chacune pondérée par les ventes, avec ce qui manque le plus et la page où le compléter |
 
 **Données réelles, lues en lecture seule le 29/11/2026** : les ventes par produit des 8 dernières semaines des magasins 2,
