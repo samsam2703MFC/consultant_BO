@@ -410,3 +410,10 @@
 2026-11-28T21:11:47Z Mon catalogue : « 1 image » et « 2 images » (produits en grand, photo d'ambiance si un seul) dessinées et proposées ; la liste vide dit d'où viennent les catalogues de la marque
 2026-11-29T04:01:19Z Manuels du 29/11 : Trooper (README) et dashboard magasin (Mon catalogue, Clients › Particuliers, Fidélité › Cartes) (documentation seulement)
 2026-11-29T04:19:40Z SOP du dashboard magasin : article v1.13, SOP v1.10 (vitrine repliée par défaut, résumé du jour face à l'attendu, barre J−7 rose pâle, écart du duel en mots)
+2026-11-29T06:20:26Z Mon catalogue : les dessins du Marketing (couverture, illustrations de gamme, pictogrammes) et ses photos à une adresse que le navigateur du dashboard joint
+2026-11-29T06:23:42Z Réclamations fournisseur : une acceptée sans message est réglée, pas ouverte (seules NEW / IN_REVIEW restent ouvertes) ; « en vérification » nommé ; plus de « quantité acceptée 0 » avant la décision
+2026-11-29T06:51:38Z ERP Reklamacje : la décision envoyée au panel dit si elle est passée (badge « sklep nie przyjął decyzji », message du panel, n_complaint_shop_sync, migration 259) ; « Wyślij ponownie do sklepu », quantité dans l'unité du panel
+2026-11-29T07:04:15Z Trooper : économe (Sonnet 5.5, effort Élevé, contexte 100 000 jetons, budget du jour 3 $, dépenses dans le diagnostic)
+2026-11-29T07:14:41Z ERP Reklamacje : « Pobierz nowe » dit ce que les boutiques ont rendu (nouvelles, déjà là, échecs et leur raison, erreurs de récupération) au lieu de « Reklamacje zaktualizowane »
+2026-11-29T07:19:05Z Trooper : plafond de 3 € par jour, vérifié avant chaque appel à Claude
+2026-11-29T07:38:05Z ERP Reklamacje : « Decyzja spoza ERP » — décision envoyée au panel par la clé CMP-… d'une réclamation jamais reçue par l'ERP (migration 260, journal sur la page)

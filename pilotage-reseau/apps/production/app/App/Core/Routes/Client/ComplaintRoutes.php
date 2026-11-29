@@ -14,6 +14,18 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxUpdateFranchiseComplaint'
     ]);
 
+    // Decyzja dla reklamacji spoza ERP (29.11.2026) : décision par clé (CMP-…) pour une réclamation jamais reçue par l'ERP.
+    $r->addRoute('POST', '/ajax/franchise-complaints/external-decision', [
+        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
+        'method'     => 'ajaxExternalDecision'
+    ]);
+
+    // Decyzja → sklep (29.11.2026) : wyślij ponownie decyzję, której system franczyzy nie przyjął.
+    $r->addRoute('POST', '/ajax/franchise-complaints/{id:\d+}/resend', [
+        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
+        'method'     => 'ajaxResendFranchiseComplaint'
+    ]);
+
 
 
 

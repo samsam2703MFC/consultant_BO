@@ -105,12 +105,15 @@ function tr_maj(string $table, int $id, array $ligne): void {
 //  (tr_reglages_publics les masque), ni vers Claude.
 // ---------------------------------------------------------------------------
 const TR_REGLAGES_DEFAUT = [
-    'modele.auto'      => '1',                 // toujours le plus puissant
-    'modele.choisi'    => 'claude-fable-5-2',  // quand modele.auto = 0
+    // Économe depuis le 29/11/2026 (Sam, Console : 24 $ en un mois, 15 $ en un jour : « une utilisation pareille est
+    // beaucoup de trop ») : Sonnet 5.5 (4 fois moins cher que Fable 5.2), effort Élevé, 3 sous-agents, 3 $ par jour.
+    'modele.auto'      => '0',                 // 1 : toujours le plus puissant (Fable 5.2)
+    'modele.choisi'    => 'claude-sonnet-5-5', // quand modele.auto = 0
     'modele.secours'   => 'claude-opus-5-5',
-    'effort'           => 'xhigh',             // « Extra »
-    'effort.auto'      => '1',                 // rapide pour un simple échange, Extra pour le travail (28/11/2026)
-    'sousagents.max'   => '6',
+    'effort'           => 'high',              // « Élevé » (Extra = xhigh, à choisir dans la roue)
+    'effort.auto'      => '1',                 // rapide pour un simple échange, l'effort réglé pour le travail (28/11/2026)
+    'sousagents.max'   => '3',
+    'budget.jour'      => '3',                 // EUROS par jour, plafond (29/11/2026, Sam : « ça doit me coûter max 3 € par jour ») ; 0 = sans limite
     'web'              => '1',                 // recherche web côté Claude
     'voix.nom'         => '',
     'voix.hauteur'     => '1',                 // « tonalité robot » : multiplie la hauteur du design

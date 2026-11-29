@@ -104,6 +104,7 @@ const TR_CARACTERE_AJOUTS = [
     ['parametre', 'concision', 'Concision', '90', "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »", true],
     ['parametre', 'accent', 'Accent', 'standard', "28/11/2026, le PDG : « retire l'effet street »", true],
     ['parametre', 'franchise', 'Franchise', '95', "28/11/2026, le PDG : « fais-le plus cynique »", true],
+    ['parametre', 'autonomie', 'Autonomie des sous-agents', '50', "29/11/2026, le PDG devant la Console : « une utilisation pareille est beaucoup de trop » (missions et audits : les plus gros postes)", true],
 ];
 
 function tr_caractere_ajouts(): void {
@@ -155,10 +156,11 @@ function tr_salut_prendre(): string {
 
 function tr_salut_preparer(): string {
     if (trim((string) tr_reglage('salut.prochain', '')) !== '') return 'déjà prête';
+    if (tr_budget_niveau() >= 1) return 'budget du jour : pas de nouvelle salutation';
     $deja = tr_salutations_passees(20);
     $consigne = "Écris UNE salutation de sapeur pour le PDG de L'Atelier by, qui ouvre son assistant Troop : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende, dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! ». Une seule phrase, en français, 25 mots au plus, sans guillemets ni balises. Elle doit être toute neuve : ni l'image ni la tournure d'aucune de celles-ci :\n- "
         . ($deja ? implode("\n- ", $deja) : '(aucune encore)');
-    $msg = tr_claude_flux(['model' => tr_modele(), 'max_tokens' => 1000, 'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => $consigne]]]],
+    $msg = tr_claude_flux(['model' => 'claude-haiku-5-5', 'max_tokens' => 1000, 'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => $consigne]]]],
         'output_config' => ['effort' => 'low']]);
     $t = trim((string) preg_replace(['/\[\[[^\]]*\]\]/u', '/\s+/u'], ['', ' '], tr_texte($msg->content)), " \t\n\"«»");
     if ($t === '' || mb_strlen($t) > 300) return 'rien de propre';

@@ -5,6 +5,7 @@ namespace App\Controllers\Web\Client\Complaint;
 
 use App\Core\Route;
 use App\Core\Web\BaseController;
+use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use App\Services\Client\Complaint\ComplaintCollectorService;
 use App\Services\Client\Complaint\ComplaintService;
 use App\Services\Client\Complaint\DocumentService;
@@ -21,6 +22,7 @@ class ComplaintController extends BaseController
         private DocumentService $documentService,
         private ComplaintCollectorService $complaintCollectorService,
         private PageAccessService $access,
+        private ComplaintShopSyncRepository $shopSync,
     )
     {
 
@@ -30,6 +32,17 @@ class ComplaintController extends BaseController
     public function overview()
     {
         $data['complaints'] = $this->complaintService->getComplaints();
+        // Decyzja → sklep (29.11.2026) : le dernier envoi de chaque décision au panel, accepté ou non (n_complaint_shop_sync).
+        if (is_array($data['complaints'])) {
+            $sync = $this->shopSync->byComplaintIds(array_column($data['complaints'], 'id'));
+            foreach ($data['complaints'] as &$c) {
+                $c['shop_sync'] = $sync[(int) ($c['id'] ?? 0)] ?? null;
+            }
+            unset($c);
+        }
+        // Decyzja dla reklamacji spoza ERP (29.11.2026) : les clients franchisés et les décisions déjà envoyées par clé.
+        $data['franchise_clients'] = $this->complaintService->franchiseClients();
+        $data['external_decisions'] = $this->shopSync->externalAll(30);
         $data['next_shipping'] = $this->complaintService->getNextShippingDates();
         // [243] Przełącznik « Lista / Wykres » : dane osi czasu (błąd nie blokuje listy).
         try {
@@ -101,11 +114,87 @@ class ComplaintController extends BaseController
 
         $resp = $this->complaintService->update($id, $data);
         if(!$resp){
-            return $this->json($resp);
+            return $this->json(['message' => 'Nie udało się zapisać decyzji.'], 500);
         }
 
-        $respNotify = $this->complaintCollectorService->sendComplaintUpdate($id);
-        return $this->json($respNotify);
+        // La décision est enregistrée ; « shop » dit si le panel des franchisés l'a acceptée (sinon : son message,
+        // et « Wyślij ponownie do sklepu » sur la réclamation).
+        $shop = $this->complaintCollectorService->sendComplaintUpdate($id);
+        return $this->json(['saved' => true, 'shop' => $shop]);
+    }
+
+    /**
+     * POST {shop_qty?} — renvoie au panel des franchisés la décision déjà prise (29.11.2026). shop_qty : la quantité
+     * acceptée dans l'unité du panel, quand il compte autrement que l'ERP (un carton « 6 x 1 l » = 1 au panel, 6 pièces
+     * ici) ; la quantité de l'ERP, elle, ne change pas.
+     */
+    /**
+     * POST {id_customer, keys, status, response, type, compensation?, qty?} — décision pour des réclamations du panel absentes
+     * de l'ERP (29.11.2026), par leur clé (CMP-…), une ou plusieurs (même décision).
+     */
+    #[Route('POST', '/ajax/franchise-complaints/external-decision')]
+    public function ajaxExternalDecision()
+    {
+        $d = $this->getJson(Request::createFromGlobals());
+        $keys = is_array($d['keys'] ?? null) ? $d['keys'] : preg_split('/[\s,;]+/', (string) ($d['keys'] ?? ''));
+        $keys = array_values(array_unique(array_filter(array_map(fn($k) => strtoupper(trim((string) $k)), $keys))));
+        if (!$keys || count($keys) > 20) {
+            return $this->json(['message' => 'Podaj od 1 do 20 kluczy reklamacji (CMP-…).'], 422);
+        }
+        $idCustomer = (int) ($d['id_customer'] ?? 0);
+        $status = (string) ($d['status'] ?? '');
+        $response = trim((string) ($d['response'] ?? ''));
+        if ($idCustomer <= 0 || !in_array($status, ['ACCEPTED', 'REJECTED'], true)) {
+            return $this->json(['message' => 'Wybierz klienta i decyzję.'], 422);
+        }
+        if ($status === 'REJECTED' && mb_strlen($response) < 3) {
+            return $this->json(['message' => 'Odrzucenie wymaga uzasadnienia (min. 3 znaki).'], 422);
+        }
+        if (mb_strlen($response) > 2000) {
+            return $this->json(['message' => 'Odpowiedź jest za długa (max 2000 znaków).'], 422);
+        }
+        $product = ($d['type'] ?? 'PRODUCT') !== 'NON_PRODUCT';
+        $qty = isset($d['qty']) && $d['qty'] !== '' && is_numeric($d['qty']) ? (float) $d['qty'] : null;
+        $id = user('id');
+        $results = [];
+        foreach ($keys as $key) {
+            $results[] = $this->complaintCollectorService->sendExternalDecision($idCustomer, $key, $status, $response, $product,
+                $d['compensation'] ?? null, $qty, $id ? (int) $id : null);
+        }
+        return $this->json(['results' => $results, 'sent' => count(array_filter($results, fn($r) => $r['sent']))]);
+    }
+
+    #[Route('POST', '/ajax/franchise-complaints/{id:\d+}/resend')]
+    public function ajaxResendFranchiseComplaint($id)
+    {
+        $complaint = $this->complaintService->findComplaint((int) $id);
+        if (!$complaint) {
+            return $this->json(['message' => 'Nie znaleziono reklamacji.'], 404);
+        }
+        $status = (string) ($complaint['acceptance_status'] ?? '');
+        if (!in_array($status, ['ACCEPTED', 'REJECTED', 'IN_REVIEW'], true)) {
+            return $this->json(['message' => 'Najpierw podejmij decyzję — nowa reklamacja nie ma czego wysłać.'], 422);
+        }
+
+        $data = $this->getJson(Request::createFromGlobals());
+        $shopQty = null;
+        if (isset($data['shop_qty']) && $data['shop_qty'] !== '' && $data['shop_qty'] !== null) {
+            $isProduct = ($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT';
+            if (!$isProduct || $status !== 'ACCEPTED') {
+                return $this->json(['message' => 'Ilość dla sklepu dotyczy tylko uznanej reklamacji produktowej.'], 422);
+            }
+            if (!is_numeric($data['shop_qty']) || (float) $data['shop_qty'] < 0) {
+                return $this->json(['message' => 'Podaj poprawną ilość dla sklepu (>= 0).'], 422);
+            }
+            $shopQty = (float) $data['shop_qty'];
+            $accepted = (float) ($complaint['accepted_quantity'] ?? 0);
+            if ($shopQty > $accepted) {
+                return $this->json(['message' => 'Ilość dla sklepu nie może przekroczyć ilości uznanej (' . $accepted . ' szt.).'], 422);
+            }
+        }
+
+        $shop = $this->complaintCollectorService->sendComplaintUpdate((int) $id, $shopQty);
+        return $this->json(['resent' => true, 'shop' => $shop]);
     }
 
     public function ajaxUpdatePendingShipment($id)
@@ -198,7 +287,15 @@ class ComplaintController extends BaseController
 
     public function ajaxGetComplaintsFromFranchise()
     {
-        $result = $this->complaintCollectorService->runManualCollector();
-        return $this->handleAjaxResponse($result, 'Reklamacje zaktualizowane', 'Nie udało się zaktualizować reklamacji');
+        // « Pobierz nowe » (29.11.2026) : le rapport — reçues, entrées, déjà là, échecs et pourquoi.
+        $report = $this->complaintCollectorService->runManualCollector();
+        if (!is_array($report)) {
+            return $this->handleAjaxResponse($report, 'Reklamacje zaktualizowane', 'Nie udało się zaktualizować reklamacji');
+        }
+        return $this->json([
+            'message' => ComplaintCollectorService::reportText($report),
+            'problems' => !empty($report['failed']) || !empty($report['errors']),
+            'report' => $report,
+        ]);
     }
 }

@@ -55,7 +55,10 @@ echo "La clé et le modèle\n";
 ok('sans clé : rien', tr_cle_wsb() === ['', '']);
 tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);
 ok('la clé est réglée et masquée pour la page', str_starts_with(tr_reglages_publics()['anthropic.cle'], '••••') && !str_contains(json_encode(tr_reglages_publics()), 'factice'));
-ok('« toujours le plus puissant » : Fable 5.2 choisi dans la liste', tr_modele() === 'claude-fable-5-2');
+ok('économe par défaut (29/11/2026) : Sonnet 5.5, effort Élevé, 3 sous-agents', tr_modele() === 'claude-sonnet-5-5' && tr_effort() === 'high' && tr_reglage('sousagents.max') === '3' && tr_reglage('economie.posee') !== '');
+tr_reglage_ecrire('modele.auto', '1');
+ok('« toujours le plus puissant » (roue) : Fable 5.2 choisi dans la liste', tr_modele() === 'claude-fable-5-2');
+tr_reglage_ecrire('modele.auto', '0');
 ok('relais : Opus 5.5', tr_reglage('modele.secours') === 'claude-opus-5-5');
 ok('rang : Fable > Opus > Sonnet, les ids datés ignorés', tr_modele_meilleur(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-opus-4-5-20251101']) === 'claude-opus-5-5');
 
@@ -67,13 +70,13 @@ ok('événements question, modele, texte', in_array('question', $evts, true) && 
 $q = $requetes()[0]['body'] ?? [];
 $h = $requetes()[0]['headers'] ?? [];
 ok('version 2026-10-21, relais et réflexion « updates » en beta', $h['version'] === '2026-10-21' && str_contains($h['beta'], 'server-side-fallback-2026-07-01') && str_contains($h['beta'], 'thinking-display-updates'));
-ok('Fable 5.2, « Salut Troop » en effort rapide (low), réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-fable-5-2' && $q['output_config']['effort'] === 'low' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
+ok('Sonnet 5.5, « Salut Troop » en effort rapide (low), réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-sonnet-5-5' && $q['output_config']['effort'] === 'low' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
 ok('prompt système en cache, messages : PDG puis contexte « system »', ($q['system'][0]['cache_control']['type'] ?? '') === 'ephemeral' && array_column($q['messages'], 'role') === ['user', 'system'] && str_contains($q['messages'][1]['content'], 'Maintenant'));
 ok('pas de temperature (refusée par l\'API 2026-10-21)', !isset($q['temperature']));
-ok('effort automatique : Extra dès qu\'il y a du travail, rapide pour un échange', tr_effort_pour('donne-moi les chiffres de Halle') === 'xhigh' && tr_effort_pour('pourquoi le CA baisse ?') === 'xhigh'
-    && tr_effort_pour('envoie un SMS à Alain') === 'xhigh' && tr_effort_pour('Bonjour Troop') === 'low' && tr_effort_pour('tu vas bien mon robot préféré aujourd\'hui ?') === 'medium');
+ok('effort automatique : l\'effort du travail (Élevé) dès qu\'il y a du travail, rapide pour un échange', tr_effort_pour('donne-moi les chiffres de Halle') === 'high' && tr_effort_pour('pourquoi le CA baisse ?') === 'high'
+    && tr_effort_pour('envoie un SMS à Alain') === 'high' && tr_effort_pour('Bonjour Troop') === 'low' && tr_effort_pour('tu vas bien mon robot préféré aujourd\'hui ?') === 'medium');
 tr_reglage_ecrire('effort.auto', '0');
-ok('effort automatique coupé : Extra pour tout', tr_effort_pour('Bonjour Troop') === 'xhigh');
+ok('effort automatique coupé : l\'effort du travail pour tout', tr_effort_pour('Bonjour Troop') === 'high');
 tr_reglage_ecrire('effort.auto', '1');
 
 $r = tr_parler('Troop, note cette idée : un abonnement fleurs');
@@ -93,7 +96,7 @@ $sys = tr_systeme('troop');
 ok('règles dictées : plus cynique, franchise 95, il crie quand ça ne va pas, sans accent street', str_contains($sys, 'Plus cynique') && str_contains($sys, 'Franchise : 95/100') && str_contains($sys, 'tu cries') && str_contains($sys, 'crie quand quelque chose ne va pas') && str_contains($sys, 'Accent : standard'));
 echo "Le caractère s'affine à la voix\n";
 tr_parler('Troop, sois plus brefs');
-ok('version 9 (2 à 8 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 9 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
+ok('version 10 (2 à 9 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 10 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
 ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'oral'") === 2);
 tr_parler('Salut encore');
 $rq2 = $requetes(); $der = end($rq2)["body"];
@@ -101,7 +104,7 @@ $sysMsgs = array_values(array_filter($der['messages'], fn($m) => $m['role'] === 
 ok('le changement arrive en message « system », le prompt système ne bouge pas', str_contains(end($sysMsgs)['content'], 'Ta table de caractère a changé') && $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 $hist = (int) tr_val("SELECT id FROM troop_regles_hist WHERE cle = 'oral' AND version = 1");
 tr_regle_revenir($hist, 'pdg');
-ok('retour en arrière : version 10, ancien texte', tr_caractere_version() === 10 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
+ok('retour en arrière : version 11, ancien texte', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
 
 echo "Refus\n";
 $r = tr_parler('refus total');
@@ -161,7 +164,7 @@ $http = function (string $m, string $chemin, ?array $corps = null, bool $entete 
 };
 putenv("TROOPER_CONFIG=$tmp/config.php");
 [$c, , $j] = $http('GET', 'etat.php');
-ok('etat.php : clé connectée, masquée, modèle, compteurs', $c === 200 && $j['cle']['connectee'] && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-fable-5-2' && $j['compteurs']['depots'] === 1, substr(json_encode($j), 0, 300));
+ok('etat.php : clé connectée, masquée, modèle, compteurs', $c === 200 && $j['cle']['connectee'] && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-sonnet-5-5' && $j['compteurs']['depots'] === 1, substr(json_encode($j), 0, 300));
 [$c] = $http('POST', 'reglages.php', ['cle' => 'web', 'val' => '0'], false);
 ok('POST sans en-tête X-Trooper : 403', $c === 403);
 [$c, , $j] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'low']);
@@ -185,13 +188,13 @@ ok('« Salut Troop » : le contexte demande une salutation de sapeur toute neuve
 $ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
 ok('au salut suivant, ses dernières salutations lui sont rappelées pour ne pas les reprendre', str_contains($ctx, 'Tes dernières, à ne pas reprendre'), $ctx);
 [$c, , $j] = $http('POST', 'caractere.php', ['op' => 'ecrire', 'type' => 'parametre', 'cle' => 'humour', 'texte' => '95', 'raison' => 'plus de sarcasme']);
-ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 11 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
+ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 12 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
 [$c, , $j] = $http('POST', 'memoire.php', ['op' => 'ajouter', 'genre' => 'savoir_faire', 'titre' => 'Ouvrir un franchisé', 'contenu' => '1. contrat 2. formation']);
 ok('mémoire : ajout du savoir-faire, compteurs', $c === 200 && ($j['compteurs']['savoir_faire'] ?? 0) === 1 && $j['compteurs']['classes'] >= 4);
 [$c, , $j] = $http('GET', 'depots.php');
 ok('dépôts et API', $c === 200 && count($j['depots']) === 1 && in_array('Stripe', array_column($j['api'], 'nom'), true));
 [$c, , $j] = $http('GET', 'dossier.php');
-ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 11);
+ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 12);
 $aid = (int) tr_val("SELECT id FROM troop_actions WHERE statut = 'attente'");
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid]);
 ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid]) === 'refuse');
@@ -278,6 +281,30 @@ $conv = (int) tr_val('SELECT MAX(id) FROM troop_conversations');
 tr_message_ajouter($conv, 'assistant', [['type' => 'text', 'text' => 'compte']], 'claude-fable-5-2', ['input_tokens' => 1000000, 'output_tokens' => 100000]);
 [$c, , $j] = $http('GET', 'credit.php?frais=1');
 ok('sans clé admin : solde relevé − dépenses de Troop (au prix de Fable 5.2)', $c === 200 && $j['saisi'] == 250 && $j['source'] === 'troop' && $j['depense'] >= 12 && $j['depense'] < 13 && abs($j['estime'] - (250 - $j['depense'])) < 0.01, json_encode($j));
+ok('plafond du jour (3 €, arrêt à 2,50 €, réponses courtes dès 2,10 €) : 12 $ dépensés, dit dans la roue', ($j['jour']['budget'] ?? null) == 3 && ($j['jour']['arret'] ?? null) == 2.5 && ($j['jour']['souple'] ?? null) == 2.1 && ($j['jour']['depense'] ?? 0) >= 12 && tr_budget_niveau() === 2, json_encode($j['jour'] ?? null));
+$avant = count($requetes());
+$r = tr_parler('donne-moi les chiffres de Halle');
+ok('plafond atteint : Troop se tait, sans appel à Claude, et le dit', count($requetes()) === $avant && $r['humeur'] === 'quota' && str_contains($r['parole'], 'Plafond du jour') && $r['question']['statut'] === 'repondu', json_encode($r, JSON_UNESCAPED_UNICODE));
+$cb = (int) tr_conversation_courante()['id'];
+tr_message_ajouter($cb, 'user', [['type' => 'text', 'text' => 'encore une question']]);
+$rb = tr_boucle(tr_conversation_courante(), ['role' => 'troop']);
+ok('plafond vérifié avant CHAQUE appel (un tour long, les sous-agents) : rien ne part', count($requetes()) === $avant && $rb['stop'] === 'budget' && str_contains($rb['texte'], 'Plafond du jour'), json_encode($rb, JSON_UNESCAPED_UNICODE));
+ok('une recherche web compte (10 $ les 1 000) ; sortie plafonnée à 16 000 jetons', abs(tr_cout_conso('claude-sonnet-5-5', ['server_tool_use' => ['web_search_requests' => 3]]) - 0.03) < 1e-9 && ($requetes()[0]['body']['max_tokens'] ?? 0) === 16000);
+tr_reglage_ecrire('budget.jour', '16');
+$res = tr_depenses_resume();
+ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,00 \$/', $res) && str_contains($res, 'plafond de 16,00 €'), $res);
+ok('70 % du plafond (12 € sur 16 €) : niveau 1, pas de mission ni d\'audit', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true
+    && str_contains(tr_outil_executer('lancer_audit', [], [])[0], 'Budget du jour'));
+ok('budget dépassé : le contexte demande de répondre court', str_contains(tr_contexte(tr_conversation_courante()), 'Budget du jour presque épuisé'));
+[$c] = $http('POST', 'reglages.php', ['cle' => 'budget.jour', 'val' => '0']);
+ok('budget à 0 depuis la roue : sans limite', $c === 200 && tr_budget_niveau() === 0);
+[$c] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'max']);
+[$c2] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'xhigh']);
+ok('effort du travail : Élevé ou Extra seulement', $c === 400 && $c2 === 200 && tr_effort() === 'xhigh');
+tr_reglage_ecrire('effort', 'high');
+$c1 = (int) tr_conversation_courante()['id']; tr_reglage_ecrire('modele.choisi', 'claude-opus-5-5'); $c2 = (int) tr_conversation_courante()['id'];
+ok('le modèle change : conversation neuve (la réflexion d\'un modèle ne se relit pas avec un autre)', $c2 !== $c1 && (int) tr_conversation_courante()['id'] === $c2);
+tr_reglage_ecrire('modele.choisi', 'claude-sonnet-5-5');
 [$c] = $http('POST', 'reglages.php', ['cle' => 'anthropic.cle_admin', 'val' => 'sk-ant-api03-pas-admin']);
 ok('une clé qui n\'est pas une clé admin est refusée', $c === 400);
 [$c] = $http('POST', 'reglages.php', ['cle' => 'anthropic.cle_admin', 'val' => 'sk-ant-admin01-test-factice']);

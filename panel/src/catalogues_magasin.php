@@ -280,7 +280,78 @@ function cmRoute(string $method, string $path): ?array
             . ') : erp_jeton_service doit être le même des deux côtés. Prévenez le siège.';
         $code = 502;
     }
-    // La réponse du Marketing repart telle quelle, avec son code.
+    // La réponse du Marketing repart telle quelle, avec son code — ses adresses de fichiers récrites pour le navigateur.
     http_response_code($code);
+    if ($code >= 200 && $code < 300) {
+        $j = cmAdressesPourLeNavigateur($j, cmBasePublique($base), cmCheminModule($base));
+    }
     return $j;
+}
+
+/**
+ * Le chemin du module sur le serveur, lu dans l'adresse de son API : « http://127.0.0.1/marketing/api » → « /marketing »
+ * (vide si le module est à la racine de son hôte).
+ */
+function cmCheminModule(string $baseApi): string
+{
+    $chemin = (string) parse_url($baseApi, PHP_URL_PATH);
+    return rtrim((string) preg_replace('#/api/?$#', '', $chemin), '/');
+}
+
+/**
+ * L'adresse du Marketing telle que le NAVIGATEUR du dashboard la joint : le schéma et l'hôte de la page du dashboard
+ * (même serveur), puis le chemin du module. '' si l'hôte de la requête est illisible.
+ */
+function cmBasePublique(string $baseApi): string
+{
+    $hote = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if (preg_match('/^[A-Za-z0-9.-]+(:\d+)?$/', $hote) !== 1) { return ''; }
+    $https = ($_SERVER['HTTPS'] ?? '') === 'on' || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    return ($https ? 'https' : 'http') . '://' . $hote . cmCheminModule($baseApi);
+}
+
+/**
+ * Les adresses des fichiers du Marketing (dessins de saison et de famille, logo, photos de sa médiathèque, lien
+ * d'impression) récrites vers l'adresse que le navigateur joint (29/11/2026, Sam : la couverture de « Fêtes de fin
+ * d'année », l'illustration d'Épiphanie et les pictogrammes des pages manquaient au dashboard de Corbais, pas dans le
+ * Marketing). Le Marketing compose ces adresses avec ce que LUI voit de l'appel du cockpit (le schéma de l'appel
+ * interne, l'hôte passé en X-Forwarded-Host, le chemin de mar_api_url, ou son « Adresse publique du module ») : l'une
+ * de ces pièces peut ne pas valoir pour le navigateur (https sur une adresse IP servie en http, un autre nom, un autre
+ * chemin), alors que l'écran du Marketing, lui, prend ses dessins par un chemin relatif et ne voit rien.
+ *
+ * La base fausse se lit sur un dessin de la réponse (`drawing` = « img/print/noel.png » et `drawingUrl` = sa base +
+ * « /img/print/noel.png ») ; toute adresse qui commence par elle passe sur `$bonne`. Sans dessin (la liste de la
+ * médiathèque), une adresse sous le chemin du module (« …/marketing/… ») change de schéma et d'hôte. Les photos du
+ * webshop (R2, un autre hôte) et tout le reste ne bougent pas.
+ *
+ * @param array<mixed> $j
+ * @return array<mixed>
+ */
+function cmAdressesPourLeNavigateur(array $j, string $bonne, string $chemin): array
+{
+    if ($bonne === '') { return $j; }
+    $fausses = [];
+    $relever = static function ($v) use (&$relever, &$fausses): void {
+        if (!is_array($v)) { return; }
+        foreach (['drawing' => 'drawingUrl'] as $rel => $abs) {
+            $r = $v[$rel] ?? null; $a = $v[$abs] ?? null;
+            if (is_string($r) && $r !== '' && !preg_match('#^[a-z]+:#i', $r) && is_string($a) && preg_match('#^https?://#i', $a)) {
+                $fin = '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($r, '/'))));
+                if (str_ends_with($a, $fin) && strlen($a) > strlen($fin)) { $fausses[substr($a, 0, -strlen($fin))] = true; }
+            }
+        }
+        foreach ($v as $x) { $relever($x); }
+    };
+    $relever($j);
+    unset($fausses[$bonne]);
+    $sousModule = $chemin !== '' ? '~^https?://[^/?#]+' . preg_quote($chemin, '~') . '(?=/)~i' : null;
+    $recrire = static function ($v) use (&$recrire, $fausses, $bonne, $sousModule) {
+        if (is_array($v)) { foreach ($v as $k => $x) { $v[$k] = $recrire($x); } return $v; }
+        if (!is_string($v) || !preg_match('#^https?://#i', $v)) { return $v; }
+        foreach (array_keys($fausses) as $f) {
+            if (str_starts_with($v, $f . '/')) { return $bonne . substr($v, strlen($f)); }
+        }
+        return $sousModule !== null ? (string) preg_replace_callback($sousModule, static fn (): string => $bonne, $v, 1) : $v;
+    };
+    return $recrire($j);
 }
