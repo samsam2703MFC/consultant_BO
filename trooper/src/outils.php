@@ -124,7 +124,7 @@ function tr_outils(string $role): array {
                  'si_oui_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_oui_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_oui_numero' => $s('si numero'), 'si_oui_message' => $s('message ({magasin}, {valeur}, {question})'),
                  'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_non_numero' => $s('si numero'), 'si_non_message' => $s('message ({magasin}, {valeur}, {question})'),
                  'point_haut' => ['type' => 'number', 'description' => 'H1 : la part des magasins qui répondent oui (%), DITE par le PDG'], 'point_bas' => ['type' => 'number', 'description' => 'H5 : la part des magasins qui répondent oui (%), DITE par le PDG'],
-                 'poids' => ['type' => 'integer', 'description' => 'son poids dans le score du poste, 0 à 10 (1 par défaut)']],
+                 'poids' => ['type' => 'number', 'description' => 'son poids dans le score du poste (1 par défaut)']],
                 ['poste', 'question', 'source', 'chemin', 'operateur', 'point_haut', 'point_bas']),
             // le tableau des questions d'un poste, mis à jour par les ordres du PDG (29/11/2026, Sam : « évidemment, les tableaux
             // seront mis à jour avec les ordres que je donne à chaque Trooper, à son poste », et « le Trooper doit toujours me
@@ -138,7 +138,7 @@ function tr_outils(string $role): array {
                  'liste' => $s('la liste des magasins dans la réponse (ex. lignes)'), 'groupe' => $s('le champ qui nomme le magasin (ex. magasin)'), 'filtre' => $s('champ=valeur&… ; aussi != > >= < <= (ex. ouverte=1&age>7)'),
                  'champ' => $s('le chiffre lu : a.b, # (combien de lignes), #etat=a_noter'), 'agregat' => ['type' => 'string', 'enum' => array_keys(TR_JAUGE_AGREGATS)], 'unite' => $s('l\'unité (%, €, réclamations…)'),
                  'point_haut' => ['type' => 'number', 'description' => 'H1, DIT par le PDG (oui / non : % des magasins oui)'], 'point_bas' => ['type' => 'number', 'description' => 'H5, DIT par le PDG'],
-                 'poids' => ['type' => 'integer', 'description' => '0 à 10 (1 par défaut)'], 'operateur' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_OPERATEURS)], 'valeur' => $s('ouinon : la valeur de la règle du oui'),
+                 'part' => ['type' => 'number', 'description' => 'sa part du score du poste, en % (0 à 100) : les autres questions se partagent le reste'], 'operateur' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_OPERATEURS)], 'valeur' => $s('ouinon : la valeur de la règle du oui'),
                  'heure' => $s('ouinon : HH:MM, ou vide = avec le rapport'), 'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)],
                  'si_non_message' => $s('ouinon : le message ({magasin}, {valeur}, {question})'), 'ou' => $s('rapport : où le poste le vérifie')], ['poste', 'action']),
             tr_o('poste_echelle', "Règle l'échelle d'un poste, sur ORDRE du PDG : pour chaque humeur (1 très content … 5 pas content du tout), de … à … % de l'objectif et le ton qui va avec. Les humeurs non données gardent leur réglage.",

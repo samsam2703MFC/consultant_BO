@@ -412,7 +412,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     0 à 150 %) ; le sens se lit dans les points (point haut 0, point bas 4 : moins, c'est mieux). Un oui / non : la part des
     magasins qui répondent oui (points 100 % / 80 % par défaut). Les anciens formats (jauge seule, seuils et sens, objectif)
     se relisent (`tr_jauge_normale`) ;
-  - le SCORE du poste = Σ (poids × %) ÷ Σ poids ; magasin par magasin aussi ; il tombe dans l'ÉCHELLE du poste
+  - le SCORE du poste = Σ (poids × %) ÷ Σ poids ; magasin par magasin aussi. Le POIDS est une PART du score, en % (29/11/2026,
+    Sam : « mettre plutôt en % de la somme totale ») : `tr_poids_part($role, $cle, $part)` fixe la part d'une question
+    (0 à 100) et les autres questions pondérées se partagent le reste dans leurs proportions (somme 100) ; admin op `part`
+    (et `part` avec `jauge` / `controle`), outil `poste_question` paramètre `part`. Les poids d'avant (1, 2, 3…) se lisent
+    toujours en proportion, jusqu'au premier réglage d'une part ; il tombe dans l'ÉCHELLE du poste
     (`humeurs.echelle`, `tr_echelle` : H1 → H5, de … à … % et le TON qui va avec ; d'origine H1 ≥ 115, H3 95–105, H5 < 85 ;
     onglet **Ses 5 humeurs**) : humeur, portrait et ton du poste (prompt `tr_jauge_texte` : « TON TON : … », rapports,
     réponses). Une échelle où 100 % n'est pas en H3 est signalée, pas refusée ;
@@ -421,7 +425,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     question (chiffre comme oui / non, `tr_controle_ecrire` compris) hors bibliothèque est refusée ;
   - l'ASSISTANT (`W` d'`admin.js`) suit la sorte : la question et sa sorte ; la demande (recherche dans la bibliothèque,
     les recommandées d'abord) ; variables et test (rien n'est enregistré ; on clique dans la réponse) ; seconde API (chiffre) ou
-    règle du oui (oui / non) ; points haut et bas, poids (aperçu : la réponse testée en % et son humeur, les réponses qui
+    règle du oui (oui / non) ; points haut et bas, sa part du score en % (une jauge et un champ synchronisés ; aperçu : la réponse testée en % et son humeur, les réponses qui
     donnent chaque humeur, les magasins par humeur, la part du score) ; alertes (oui / non) ; récapitulatif ;
   - les ORDRES du PDG à Troop (fonction `former_postes`) : `poste_questions` (lire le tableau), `poste_question` (ajouter,
     changer, retirer ; un oui / non avec SMS est créé INACTIF), `poste_echelle` ; `creer_controle` exige aussi ses points.

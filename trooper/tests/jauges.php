@@ -49,8 +49,8 @@ ok('lue dans le routeur du cockpit : des centaines de lectures, avec leur commen
 ok('une question hors de la bibliothèque est refusée (chiffre comme oui / non, cockpit comme Social)', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'source' => 'cockpit', 'chemin' => '/n/existe/pas', 'haut' => 1, 'bas' => 0]), 'bibliothèque')
     && $refus(fn() => tr_controle_ecrire(['poste' => 'recruteur', 'question' => 'x ?', 'source' => 'cockpit', 'chemin' => '/n/existe/pas', 'operateur' => '=', 'valeur' => '1']), 'bibliothèque')
     && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'source' => 'social', 'chemin' => '/inconnu', 'haut' => 1, 'bas' => 0]), 'bibliothèque') && tr_api_dans_bibliotheque('social', '/bilan?periode=semaine'));
-ok('refusées aussi : sans points, des points égaux, un poids hors de 0 à 10', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?']), 'point haut')
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 3, 'bas' => 3]), 'différents') && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 1, 'bas' => 0, 'poids' => 11]), 'poids'));
+ok('refusées aussi : sans points, des points égaux, un poids hors de 0 à 100 %', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?']), 'point haut')
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 3, 'bas' => 3]), 'différents') && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 1, 'bas' => 0, 'poids' => 101]), 'poids'));
 
 echo "Le contrôle qualité : chiffres et oui / non dans un même score\n";
 tr_controles_graine();
@@ -58,7 +58,7 @@ $m = tr_jauge_mesurer('controle-qualite', true);
 $ro = $q($m, 'j:reclamations-ouvertes'); $r7 = $q($m, 'j:reclamations-7j');
 ok('réclamations aux fournisseurs ouvertes (point haut 0, point bas 4) : Waterloo 2 → 100 %, Halle 0 → 115 % ; réseau 107,5 %',
     array_column($ro['magasins'], 'pct', 'magasin') === ['Halle' => 115.0, 'Waterloo' => 100.0] && $ro['pct'] === 107.5 && $ro['valeur'] === 2.0, json_encode($ro, JSON_UNESCAPED_UNICODE));
-ok('… ouvertes depuis plus de 7 jours (0 / 2, poids 2) : Waterloo 1 → 100 %, Halle → 115 %', array_column($r7['magasins'], 'pct', 'magasin') === ['Halle' => 115.0, 'Waterloo' => 100.0] && $r7['poids'] === 2);
+ok('… ouvertes depuis plus de 7 jours (0 / 2, poids 2) : Waterloo 1 → 100 %, Halle → 115 %', array_column($r7['magasins'], 'pct', 'magasin') === ['Halle' => 115.0, 'Waterloo' => 100.0] && $r7['poids'] === 2.0);
 $ouinon = array_values(array_filter($m['questions'], fn($x) => $x['sorte'] === 'ouinon'));
 ok('les 3 contrôles oui / non (points 100 % et 80 % des magasins oui) : 1 magasin sur 2 → 50 % oui → 40 % de l\'objectif', count($ouinon) === 3
     && array_unique(array_column($ouinon, 'pct')) === [40.0] && $ouinon[0]['oui'] === 1 && $ouinon[0]['non'] === 1, json_encode($ouinon, JSON_UNESCAPED_UNICODE));
@@ -69,7 +69,7 @@ $cid = (int) substr($ouinon[0]['cle'], 2);
 tr_ctrl_ponderation_ecrire($cid, 0, 50, 0);
 $m2 = tr_jauge_mesurer('controle-qualite');
 ok('un oui / non pondéré à 0 sort du score ; ses points 50 % / 0 % : la moitié qui dit oui = 115 %', $q($m2, "c:$cid")['pct'] === 115.0 && $m2['score'] === round((107.5 + 215 + 40 + 40) / 5, 1), json_encode([$m2['score']]));
-ok('refusées : un poids, des points impossibles', $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 12, 100, 80), 'poids') && $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 1, 120, 80), 'point haut')
+ok('refusées : un poids, des points impossibles', $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 101, 100, 80), 'poids') && $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 1, 120, 80), 'point haut')
     && $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 1, 80, 80), 'différents'));
 tr_ctrl_ponderation_ecrire($cid, 1, 100, 80);
 
@@ -79,7 +79,7 @@ $id = tr_jauge_ecrire('specialiste-marketing', ['indicateur' => 'Quelle part des
     'b' => $rec + ['filtre' => 'ouverte=1'], 'type' => 'pourcentage', 'haut' => '0', 'bas' => '100', 'poids' => 3, 'unite' => '%']);
 $x = $q(tr_jauge_mesurer('specialiste-marketing', true), "j:$id");
 ok('A ÷ B en %, magasin par magasin : Waterloo 1 ÷ 2 = 50 % (points 0 % / 100 % : le milieu) → 100 % ; Halle 0 ÷ 0 écarté', $x['valeur'] === 50.0
-    && count($x['magasins']) === 1 && $x['magasins'][0]['pct'] === 100.0 && $x['poids'] === 3, json_encode($x, JSON_UNESCAPED_UNICODE));
+    && count($x['magasins']) === 1 && $x['magasins'][0]['pct'] === 100.0 && $x['poids'] === 3.0, json_encode($x, JSON_UNESCAPED_UNICODE));
 $e = tr_jauge_essai(['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3']);
 $l = array_values(array_filter($e['a']['structure'], fn($s) => $s['genre'] === 'liste'))[0] ?? [];
 ok('l\'essai (rien n\'est enregistré, pas encore de points) : la forme de la réponse — la liste « lignes », 3 lignes, ses champs', ($l['chemin'] ?? '') === 'lignes' && ($l['n'] ?? 0) === 3 && isset($l['cles']['ouverte'], $l['cles']['age']));
@@ -98,9 +98,18 @@ ok('« ajoute une question » sans que le PDG ait dit les points : refusé, Troo
 $j = array_values(array_filter(tr_jauges_de('recruteur'), fn($x) => $x['indicateur'] === 'Les tâches d\'hier sont-elles faites ?'))[0] ?? [];
 ok('… avec SES points : la question est ajoutée, et Troop rend le tableau à jour (Halle 100 → 115 %, Waterloo 71 → 93,3 %)', !$err && ($j['haut'] ?? null) === 100.0 && ($j['bas'] ?? null) === 60.0
     && str_contains($t, '| j:' . $j['id']) && str_contains($t, '| 100 |') && str_contains($t, 'Score pondéré'), $t);
-[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'modifier', 'cle' => 'j:' . $j['id'], 'poids' => 4], $question('Mets son poids à 4.'));
+$avant = array_column(array_filter(tr_questions_ponderees('recruteur'), fn($q) => $q['cle'] !== 'j:' . $j['id'] && $q['poids'] > 0), 'poids', 'cle');
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'modifier', 'cle' => 'j:' . $j['id'], 'part' => 30], $question('Donne-lui 30 % du score.'));
 $j2 = array_values(array_filter(tr_jauges_de('recruteur'), fn($x) => $x['id'] === $j['id']))[0] ?? [];
-ok('« mets son poids à 4 » : changé, sans redemander les points', !$err && ($j2['poids'] ?? 0) === 4 && ($j2['haut'] ?? 0) === 100.0, $t);
+$apres = array_column(array_filter(tr_questions_ponderees('recruteur'), fn($q) => $q['cle'] !== 'j:' . $j['id'] && $q['poids'] > 0), 'poids', 'cle');
+$somme = round(array_sum(array_column(tr_questions_ponderees('recruteur'), 'poids')), 1);
+$k1 = array_key_first($avant); $k2 = array_key_last($avant);
+ok('« donne-lui 30 % du score » : sa part est 30 %, les autres se partagent les 70 % dans leurs proportions (total 100), sans redemander les points',
+    !$err && ($j2['poids'] ?? 0) === 30.0 && ($j2['haut'] ?? 0) === 100.0 && $somme === 100.0 && count($apres) === count($avant)
+    && abs($apres[$k1] / $apres[$k2] - $avant[$k1] / $avant[$k2]) < 0.05, $t . ' ' . json_encode([$avant, $apres, $somme]));
+$refusP = false; try { tr_poids_part('recruteur', 'j:' . $j['id'], 120); } catch (InvalidArgumentException $e) { $refusP = str_contains($e->getMessage(), '100'); }
+$refusQ = false; try { tr_poids_part('recruteur', 'j:inconnue', 20); } catch (InvalidArgumentException $e) { $refusQ = str_contains($e->getMessage(), 'inconnue'); }
+ok('… une part hors de 0 à 100 %, ou d\'une question inconnue : refusée', $refusP && $refusQ);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'ouinon', 'question' => 'Chaque magasin a-t-il zéro réclamation ouverte ?'] + $rec + ['filtre' => 'ouverte=1', 'operateur' => '=', 'valeur' => '0',
     'si_non_action' => 'sms', 'si_non_dest' => 'franchise', 'si_non_message' => '{magasin} : {valeur} réclamation(s) ouverte(s).', 'point_haut' => 100, 'point_bas' => 50], $question('Oui / non, haut 100 %, bas 50 %, SMS au franchisé.'));
 $cs = tr_controles('recruteur'); $c = end($cs) ?: [];
