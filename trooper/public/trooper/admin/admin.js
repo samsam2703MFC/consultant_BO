@@ -584,13 +584,18 @@
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
             <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
     },
+    // la fiche en tableau (29/11/2026, Sam : « faire un tableau ») : une ligne par champ — le champ, son texte, qui le voit,
+    // son état, ses gestes. Le rapport, ses questions et ses humeurs ont leurs onglets.
     fiche(p, f) {
-      const C = S.fiche_champs;
-      return `<p class="aide">Elle part dans le prompt dès qu'une question est pour ce poste. Les champs marqués « siège » ne sont jamais donnés aux consultants ni aux franchisés. Le rapport et ses points de contrôle sont dans l'onglet Rapport, les humeurs dans le leur.</p>
-        <div class="fiche-grille">${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k); return `<div class="carte champ-fiche" data-champ="${k}">
-          <div class="ligne"><b>${esc(nom)}</b>${S.fiche_partagee.includes(k) ? '' : ' <span class="etiq">siège</span>'}${mod ? ' <span class="etiq vert">modifié</span>' : ''}<span class="esp"></span>
-          ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
-          <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
+      const C = S.fiche_champs, lignes = txt => Math.max(2, String(txt).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 110)), 0));
+      return `<div class="carte"><h2>Sa fiche</h2><p class="aide" style="margin:2px 0 8px">Elle part dans le prompt dès qu'une question est pour ce poste. « Siège » : jamais donnée aux consultants ni aux franchisés. Son rapport est dans l'onglet Rapport, ses points de contrôle dans Questions et contrôles, ses humeurs dans Ses 5 humeurs.</p>
+        <div class="defile"><table class="grille edit-tab fiche-tab"><thead><tr><th style="width:210px">Champ</th><th>Ce que dit la fiche</th><th style="width:100px" class="c">Qui le voit</th><th style="width:90px" class="c">État</th><th style="width:190px"></th></tr></thead><tbody>
+        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr data-champ="${k}">
+          <td><b>${esc(nom)}</b></td>
+          <td><textarea data-fiche-t rows="${lignes(txt)}">${esc(txt)}</textarea></td>
+          <td class="c">${S.fiche_partagee.includes(k) ? '<small style="display:inline">tous</small>' : '<span class="etiq">siège</span>'}</td>
+          <td class="c">${mod ? '<span class="etiq vert">modifié</span>' : '<small style="display:inline">d\'origine</small>'}</td>
+          <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit fonce" data-ficheok="${k}">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
     },
     // ses 5 humeurs (29/11/2026, Sam : « H1 de 90 à 95 : dans un tableau, c'est deux variables, avec le ton qui va avec ») :
     // l'échelle du poste en % de l'objectif — de, à, le ton — et ce qui le met dans chaque humeur ; celle de maintenant marquée

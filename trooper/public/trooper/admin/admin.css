@@ -278,3 +278,4 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .biblio-liste { max-height: 460px; overflow-y: auto; }
 .reglages th small { display: block; font-weight: 400; color: #8a837a; }
 @media (max-width: 900px) { .sortes { grid-template-columns: 1fr; } }
+.fiche-tab td { vertical-align: top; } .fiche-tab td:first-child, .fiche-tab td.c, .fiche-tab td.actions { padding-top: 12px; } .fiche-tab textarea { min-height: 48px; line-height: 1.45; }
