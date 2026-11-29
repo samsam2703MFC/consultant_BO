@@ -23,6 +23,25 @@
             <?php if (empty($devices)): ?><tr><td colspan="6" class="text-center text-muted">Brak zarejestrowanych urządzeń.</td></tr><?php endif; ?>
             </tbody>
         </table></div>
+    </div></div>
+    <?php /* [447] Contrôle de l'API interne : journal d'abord, puis exigé (Ustawienia › Parametry). */ ?>
+    <div class="card"><div class="card-header"><h4 class="card-title mb-0">Wywołania bez ważnego klucza (7 dni)</h4></div><div class="card-body">
+        <?php if (!empty($enforced)): ?>
+            <div class="alert alert-success mb-3">Kontrola włączona : wywołania bez Device ID i klucza są odrzucane (401 / 403).</div>
+        <?php else: ?>
+            <div class="alert alert-warning mb-3">Tryb zapisu : wywołania bez ważnego klucza są jeszcze przyjmowane i zapisywane poniżej. Gdy aplikacja produkcyjna ma swój Device ID i klucz (brak nowych wierszy), włącz kontrolę : Ustawienia › Parametry › <code>api.internal_auth_enforce</code> = 1.</div>
+        <?php endif; ?>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>Dzień</th><th>Adres</th><th>IP</th><th>Powód</th><th class="text-end">Wywołania</th><th>Ostatnie</th><th></th></tr></thead>
+            <tbody><?php foreach (($unauth ?? []) as $u): ?><tr>
+                <td><?= htmlspecialchars((string) $u['day']) ?></td><td><code><?= htmlspecialchars((string) $u['path']) ?></code></td><td><?= htmlspecialchars((string) $u['ip']) ?></td>
+                <td><?= htmlspecialchars(['MISSING_DEVICE_CREDENTIALS' => 'brak Device ID / klucza', 'INVALID_DEVICE_CREDENTIALS' => 'zły Device ID / klucz', 'DEVICE_DISABLED' => 'urządzenie wyłączone'][$u['reason']] ?? (string) $u['reason']) ?></td>
+                <td class="text-end"><?= (int) $u['calls'] ?></td><td><?= htmlspecialchars((string) $u['last_at']) ?></td>
+                <td><?= (int) $u['refused'] ? '<span class="badge bg-danger">odrzucone</span>' : '<span class="badge bg-warning text-dark">przyjęte</span>' ?></td>
+            </tr><?php endforeach; ?>
+            <?php if (empty($unauth)): ?><tr><td colspan="7" class="text-center text-muted">Brak wywołań bez klucza.</td></tr><?php endif; ?>
+            </tbody>
+        </table></div>
     </div></div></section>
 </div>
 <?php $this->view('page_components/footer'); ?>

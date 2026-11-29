@@ -8,13 +8,14 @@ use App\Services\Integration\InternalApiDeviceService;
 
 final class InternalApiDeviceController extends BaseController
 {
-    public function __construct(private InternalApiDeviceService $devices)
+    public function __construct(private InternalApiDeviceService $devices, private \App\Services\Api\InternalApiGate $gate)
     {
     }
 
     public function overview(): void
     {
-        $this->view('integration/api_device/overview', ['devices' => $this->devices->getAll()]);
+        // [447] Appels sans clé valable des 7 derniers jours et mode du contrôle (journal / exigé).
+        $this->view('integration/api_device/overview', ['devices' => $this->devices->getAll(), 'unauth' => $this->gate->recent(7), 'enforced' => $this->gate->enforced()]);
     }
 
     public function create(): void
