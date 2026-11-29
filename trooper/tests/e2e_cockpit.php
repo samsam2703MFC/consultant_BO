@@ -109,4 +109,7 @@ ok('un produit inactif n\'est pas pris', !in_array('Pain d\'antan', $mots, true)
 ok('le détail des produits : 2 fiches lues, 1 active, 1 nom distinct', ($compte['produits']['fiches'] ?? 0) === 2 && ($compte['produits']['actives'] ?? 0) === 1 && ($compte['familles']['produits'] ?? 0) === 1, json_encode($compte, JSON_UNESCAPED_UNICODE));
 [$c, , $j] = $http('GET', 'etat.php');
 ok('la roue montre les familles et le nombre de mots envoyés à Scribe', ($j['mots']['familles']['produits'] ?? 0) === 1 && ($j['mots']['familles']['magasins'] ?? 0) === 3 && $j['mots']['gardes'] >= 19, json_encode($j['mots'] ?? null, JSON_UNESCAPED_UNICODE));
+[$c, , $j] = $http('GET', 'accueil.php');
+ok("l'accueil de l'assistant : le réseau est à 87 % de l'objectif du jour (lu dans le cockpit)", $c === 200 && ($j['texte'] ?? '') === "Hello, on est à 87 % de l'objectif aujourd'hui. Comment puis-je t'aider ?"
+    && ($j['objectif']['objectif'] ?? 0) == 1000, json_encode($j, JSON_UNESCAPED_UNICODE));
 echo "\n$ok réussis, $ko échoués\n";

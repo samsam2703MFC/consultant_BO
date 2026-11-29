@@ -182,18 +182,20 @@ ok('jeton GitHub invalide refusé', $c === 400);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Salut Troop']);
 ok('parler.php : un flux SSE question → texte → fin', $c === 200 && str_contains($corps, "event: question") && str_contains($corps, "event: texte") && str_contains($corps, "event: fin"));
 $bd = new PDO("sqlite:$tmp/trooper.sqlite");
-$sal = $bd->query("SELECT texte, version FROM troop_regles WHERE cle = 'salut_chef'")->fetch(PDO::FETCH_ASSOC);
+$sal = $bd->query("SELECT texte, version FROM troop_regles WHERE cle = 'salut_assistant'")->fetch(PDO::FETCH_ASSOC);
 $ecrit = $bd->query("SELECT texte FROM troop_regles WHERE cle = 'ecrit'")->fetchColumn();
 ok('« À l\'écrit » : la règle de concision dictée par le PDG est dans la table', is_string($ecrit) && str_contains($ecrit, 'concis') && str_contains($ecrit, '3 à 8 lignes'));
 ok('le curseur Concision passe à 90, une seule fois (un déplacement ensuite est gardé)', $bd->query("SELECT texte FROM troop_regles WHERE cle = 'concision'")->fetchColumn() === '90'
     && (int) $bd->query("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'concision' AND auteur = 'pdg' AND texte = '90'")->fetchColumn() === 1);
 $ctxC = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' AND contenu LIKE '%Ta table de caractère a changé%' ORDER BY id LIMIT 1")->fetchColumn();
 ok('la conversation en cours l\'apprend par un message système (pas besoin d\'en recommencer une)', str_contains($ctxC, 'concis'), substr($ctxC, 0, 300));
-ok('« Salut chef ! Moteurs chauds… » dicté par le PDG est dans la table de caractère, une seule fois ; plus de sapeur', $sal && str_contains($sal['texte'], 'Salut chef ! Moteurs chauds, antennes branchées') && (int) $sal['version'] === 1
-    && (int) $bd->query("SELECT COUNT(*) FROM troop_regles WHERE cle IN ('salutation', 'salutation_toujours') AND actif = 1")->fetchColumn() === 0);
+ok("le salut de l'assistant dicté par le PDG (« Hello, on est à N % de l'objectif aujourd'hui ») est dans la table, une seule fois ; plus de sapeur", $sal && str_contains($sal['texte'], "Hello, on est à N % de l'objectif aujourd'hui") && (int) $sal['version'] === 1
+    && (int) $bd->query("SELECT COUNT(*) FROM troop_regles WHERE cle IN ('salutation', 'salutation_toujours', 'salut_chef') AND actif = 1")->fetchColumn() === 0);
 ok('le ton : cynique façon Iago (Aladdin), loyal et utile', str_contains((string) $bd->query("SELECT texte FROM troop_regles WHERE cle = 'ton_iago'")->fetchColumn(), 'Iago'));
 $ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
-ok('« Salut Troop » : le contexte lui rappelle sa phrase, « Salut chef ! Moteurs chauds… », plus de sapeur', str_contains($ctx, 'Salut chef ! Moteurs chauds') && !str_contains($ctx, 'sapeur'), $ctx);
+ok("« Salut Troop » : sans objectif du jour lisible, le contexte lui donne « Hello ! Comment puis-je t'aider ? », sans chiffre inventé", str_contains($ctx, "Hello ! Comment puis-je t'aider ?") && str_contains($ctx, "Pas d'objectif du jour lisible") && !str_contains($ctx, 'sapeur'), $ctx);
+[$c, , $j] = $http('GET', 'accueil.php');
+ok("l'ouverture : « Hello ! Comment puis-je t'aider ? » (pas de chiffre hors cockpit)", $c === 200 && $j['texte'] === "Hello ! Comment puis-je t'aider ?" && $j['objectif'] === null, json_encode($j, JSON_UNESCAPED_UNICODE));
 [$c, , $j] = $http('POST', 'caractere.php', ['op' => 'ecrire', 'type' => 'parametre', 'cle' => 'humour', 'texte' => '95', 'raison' => 'plus de sarcasme']);
 ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 13 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
 [$c, , $j] = $http('POST', 'memoire.php', ['op' => 'ajouter', 'genre' => 'savoir_faire', 'titre' => 'Ouvrir un franchisé', 'contenu' => '1. contrat 2. formation']);
