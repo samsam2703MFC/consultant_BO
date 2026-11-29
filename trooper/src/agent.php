@@ -377,6 +377,8 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
     if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
+    // Le PDG salue et l'objectif du jour est dépassé : Troop danse (« si on dépasse les 100 %, un Trooper dansant »).
+    if ($emettre && tr_est_salutation($texte) && ($oj = tr_objectif_jour()) !== null && $oj['pct'] >= 100) $emettre('danse', ['pct' => $oj['pct']]);
     $equipe = tr_presentation_demandee($texte);   // « présente tes postes » : la fiche de l'équipe, tout de suite
     if ($emettre && $equipe) $emettre('equipe', ['roles' => tr_equipe()]);
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
