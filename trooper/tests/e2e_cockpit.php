@@ -44,16 +44,16 @@ ok('mauvais mot de passe : refusé', $c === 401 && str_contains($j['erreur'], 'i
 ok('mot de passe du siège : connecté (cookie du cockpit)', $c === 200 && $j['connecte'] && $j['cockpit']);
 [$c, , $j] = $http('GET', 'etat.php');
 ok('etat : la clé vient d\'erp_cles, masquée ; modèle économe (Sonnet 5.5)', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-sonnet-5-5', substr(json_encode($j), 0, 300));
-ok('tables troop_ créées dans la base du cockpit', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'troop\\_%'")['n'] === 13);
+ok('tables ai_tro_ créées dans la base du cockpit', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'ai\\_tro\\_%'")['n'] === 13);
 // La base de test garde les passages précédents : on compte ce que chaque action ajoute.
-$idees0 = (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'];
-$ecrits0 = (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'fait'")['n'];
+$idees0 = (int) Db::row("SELECT COUNT(*) n FROM ai_tro_memoire WHERE genre = 'idee'")['n'];
+$ecrits0 = (int) Db::row("SELECT COUNT(*) n FROM ai_tro_actions WHERE genre = 'formation' AND statut = 'fait'")['n'];
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, note cette idée : la carte cadeau']);
 ok('conversation en flux (MariaDB)', $c === 200 && str_contains($corps, 'event: fin'), substr($corps, -300));
-ok("l'idée est dans troop_memoire", (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'] === $idees0 + 1);
+ok("l'idée est dans ai_tro_memoire", (int) Db::row("SELECT COUNT(*) n FROM ai_tro_memoire WHERE genre = 'idee'")['n'] === $idees0 + 1);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission']);
 $fin = time() + 40; $st = '';
-while (time() < $fin) { $http('GET', 'questions.php'); $st = (string) (Db::row("SELECT statut FROM troop_missions WHERE parent_id IS NULL ORDER BY id DESC LIMIT 1")['statut'] ?? ''); if ($st === 'fini') break; usleep(500000); }
+while (time() < $fin) { $http('GET', 'questions.php'); $st = (string) (Db::row("SELECT statut FROM ai_tro_missions WHERE parent_id IS NULL ORDER BY id DESC LIMIT 1")['statut'] ?? ''); if ($st === 'fini') break; usleep(500000); }
 ok('sous-agents en vrais processus, mode cockpit : mission finie', $st === 'fini', $st . ' ' . @file_get_contents("$S/cockpit/donnees/journaux/worker.log"));
 $h = json_decode((string) file("$S/cockpit/faux.jsonl")[0], true)['headers'];
 ok('appel à Claude : version 2026-10-21', $h['version'] === '2026-10-21');
@@ -67,13 +67,13 @@ ok('Troop a reçu la réponse du cockpit', str_contains($corps, 'HTTP 200'), sub
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, écris la SOP de la caisse']);
 $r = $lc();
 ok('Formation, écriture : POST /formation/sop/fiche avec le corps', ($r[1]['methode'] ?? '') === 'POST' && ($r[1]['uri'] ?? '') === '/formation/api/cockpit/formation/sop/fiche' && ($r[1]['corps']['titre'] ?? '') === 'Ouvrir la caisse', json_encode($r[1] ?? null));
-ok("l'écriture est gardée au journal de Troop", (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'fait'")['n'] === $ecrits0 + 1);
+ok("l'écriture est gardée au journal de Troop", (int) Db::row("SELECT COUNT(*) n FROM ai_tro_actions WHERE genre = 'formation' AND statut = 'fait'")['n'] === $ecrits0 + 1);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, supprime la compétence 12']);
-ok("Formation, suppression : rien n'est envoyé, action en attente", count($lc()) === 2 && (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'attente'")['n'] === 1);
-$aid = (int) (Db::row("SELECT id FROM troop_actions WHERE genre = 'formation' AND statut = 'attente'")['id'] ?? 0);
+ok("Formation, suppression : rien n'est envoyé, action en attente", count($lc()) === 2 && (int) Db::row("SELECT COUNT(*) n FROM ai_tro_actions WHERE genre = 'formation' AND statut = 'attente'")['n'] === 1);
+$aid = (int) (Db::row("SELECT id FROM ai_tro_actions WHERE genre = 'formation' AND statut = 'attente'")['id'] ?? 0);
 [$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $aid]);
 $r = $lc();
-ok('le PDG confirme : DELETE /formation/competences/12 envoyé', ($r[2]['methode'] ?? '') === 'DELETE' && ($r[2]['uri'] ?? '') === '/formation/api/cockpit/formation/competences/12' && (Db::row('SELECT statut FROM troop_actions WHERE id = ?', [$aid])['statut'] ?? '') === 'fait', json_encode($r[2] ?? null));
+ok('le PDG confirme : DELETE /formation/competences/12 envoyé', ($r[2]['methode'] ?? '') === 'DELETE' && ($r[2]['uri'] ?? '') === '/formation/api/cockpit/formation/competences/12' && (Db::row('SELECT statut FROM ai_tro_actions WHERE id = ?', [$aid])['statut'] ?? '') === 'fait', json_encode($r[2] ?? null));
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, lis le marketing']);
 $r = $lc(); $d = end($r);
 ok('Marketing, lecture : GET /consulant_bo/api/cockpit/marketing/mesure?mois=…, en siège', ($d['methode'] ?? '') === 'GET' && ($d['uri'] ?? '') === '/consulant_bo/api/cockpit/marketing/mesure?mois=2026-11' && str_contains($d['cookie'] ?? '', '.'), json_encode($d));
@@ -95,12 +95,12 @@ ok('le jeton de service ne revient jamais à Claude', !str_contains((string) fil
 $r = $lc(); $d = end($r);
 ok('Landing : GET /landing/lp_api.php?r=seasons', ($d['uri'] ?? '') === '/landing/lp_api.php?r=seasons' && ($d['methode'] ?? '') === 'GET', json_encode($d));
 // La base de test garde les passages précédents : on efface les mots relus avant de relire.
-Db::exec("DELETE FROM troop_reglages WHERE cle IN ('ecoute.mots_auto', 'ecoute.mots_auto_compte')");
+Db::exec("DELETE FROM ai_tro_reglages WHERE cle IN ('ecoute.mots_auto', 'ecoute.mots_auto_compte')");
 [$c] = $http('POST', 'reglages.php', ['cle' => 'ecoute.relire', 'val' => '1']);
 $fin = time() + 30; $mots = []; $compte = [];
 while (time() < $fin) {
-    $compte = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto_compte'")['val'] ?? '{}'), true) ?: [];
-    if ($compte) { $mots = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto'")['val'] ?? '[]'), true) ?: []; break; }
+    $compte = json_decode((string) (Db::row("SELECT val FROM ai_tro_reglages WHERE cle = 'ecoute.mots_auto_compte'")['val'] ?? '{}'), true) ?: [];
+    if ($compte) { $mots = json_decode((string) (Db::row("SELECT val FROM ai_tro_reglages WHERE cle = 'ecoute.mots_auto'")['val'] ?? '[]'), true) ?: []; break; }
     usleep(400000);
 }
 ok('Dictée : les noms du cockpit relus en tâche de fond (magasins, franchisés, consultants, catégories, fournisseurs, produits)', $c === 200

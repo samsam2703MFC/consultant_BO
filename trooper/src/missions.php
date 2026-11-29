@@ -19,14 +19,14 @@ const TR_TERMINES = ['fini', 'erreur', 'arrete'];
 const TR_BATTEMENT_MORT = 240;     // secondes sans signe de vie : le worker est mort
 
 function tr_mission_parent(string $genre, string $titre, string $consigne, ?int $question_id, array $params = []): int {
-    $id = tr_inserer('troop_missions', ['genre' => $genre, 'titre' => mb_substr($titre, 0, 255), 'consigne' => $consigne, 'params' => json_encode($params, JSON_UNESCAPED_UNICODE),
+    $id = tr_inserer('ai_tro_missions', ['genre' => $genre, 'titre' => mb_substr($titre, 0, 255), 'consigne' => $consigne, 'params' => json_encode($params, JSON_UNESCAPED_UNICODE),
         'statut' => 'en_cours', 'question_id' => $question_id, 'debut' => tr_maintenant(), 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-    if ($question_id) tr_maj('troop_questions', $question_id, ['mission_id' => $id, 'statut' => 'mission', 'maj' => tr_maintenant()]);
+    if ($question_id) tr_maj('ai_tro_questions', $question_id, ['mission_id' => $id, 'statut' => 'mission', 'maj' => tr_maintenant()]);
     return $id;
 }
 
 function tr_mission_enfant(int $parent, string $genre, string $titre, string $consigne, array $params = []): int {
-    return tr_inserer('troop_missions', ['parent_id' => $parent, 'genre' => $genre, 'titre' => mb_substr($titre, 0, 255), 'consigne' => $consigne,
+    return tr_inserer('ai_tro_missions', ['parent_id' => $parent, 'genre' => $genre, 'titre' => mb_substr($titre, 0, 255), 'consigne' => $consigne,
         'params' => json_encode($params, JSON_UNESCAPED_UNICODE), 'statut' => 'en_attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 }
 
@@ -73,7 +73,7 @@ TXT;
 
 /** L'analyse complète et l'audit : seulement à la demande expresse du PDG (bouton de la roue, ou action confirmée à l'écran). */
 function tr_analyse_complete_lancer(float $plafond, ?int $question_id = null): int {
-    $deja = tr_val("SELECT id FROM troop_missions WHERE parent_id IS NULL AND genre = 'audit' AND statut = 'en_cours' AND params LIKE '%\"expres\":1%' LIMIT 1");
+    $deja = tr_val("SELECT id FROM ai_tro_missions WHERE parent_id IS NULL AND genre = 'audit' AND statut = 'en_cours' AND params LIKE '%\"expres\":1%' LIMIT 1");
     if ($deja) throw new InvalidArgumentException("une analyse complète tourne déjà (mission #$deja)");
     if ($plafond <= 0) throw new InvalidArgumentException("plafond de l'analyse complète à régler dans la roue");
     $p = tr_mission_parent('audit', 'Analyse complète et audit', '', $question_id, ['depots' => [], 'expres' => 1, 'plafond' => $plafond]);
@@ -99,21 +99,21 @@ TXT;
 function tr_ordonnancer(): void {
     $now = time();
     // Les processus morts : on remet en attente (3 essais), sinon erreur.
-    foreach (tr_tous("SELECT * FROM troop_missions WHERE parent_id IS NOT NULL AND statut IN ('lance','en_cours')") as $m) {
+    foreach (tr_tous("SELECT * FROM ai_tro_missions WHERE parent_id IS NOT NULL AND statut IN ('lance','en_cours')") as $m) {
         $b = $m['battement'] ? strtotime((string) $m['battement']) : 0;
         $limite = $m['statut'] === 'lance' ? 90 : TR_BATTEMENT_MORT;
         if ($now - $b < $limite) continue;
-        if ((int) $m['essais'] >= 3) tr_maj('troop_missions', (int) $m['id'], ['statut' => 'erreur', 'erreur' => 'le travail s\'est arrêté trois fois', 'maj' => tr_maintenant()]);
-        else tr_q("UPDATE troop_missions SET statut = 'en_attente', maj = ? WHERE id = ? AND statut = ?", [tr_maintenant(), (int) $m['id'], $m['statut']]);
+        if ((int) $m['essais'] >= 3) tr_maj('ai_tro_missions', (int) $m['id'], ['statut' => 'erreur', 'erreur' => 'le travail s\'est arrêté trois fois', 'maj' => tr_maintenant()]);
+        else tr_q("UPDATE ai_tro_missions SET statut = 'en_attente', maj = ? WHERE id = ? AND statut = ?", [tr_maintenant(), (int) $m['id'], $m['statut']]);
     }
     // Les parents : étapes suivantes et fin.
-    foreach (tr_tous("SELECT * FROM troop_missions WHERE parent_id IS NULL AND statut = 'en_cours'") as $p) tr_parent_avancer($p);
+    foreach (tr_tous("SELECT * FROM ai_tro_missions WHERE parent_id IS NULL AND statut = 'en_cours'") as $p) tr_parent_avancer($p);
     // Les enfants en attente, dans la limite.
     $max = max(1, (int) tr_reglage('sousagents.max'));
-    $actifs = (int) tr_val("SELECT COUNT(*) FROM troop_missions WHERE statut IN ('lance','en_cours') AND parent_id IS NOT NULL");
-    foreach (tr_tous("SELECT id FROM troop_missions WHERE statut = 'en_attente' AND parent_id IS NOT NULL ORDER BY id") as $m) {
+    $actifs = (int) tr_val("SELECT COUNT(*) FROM ai_tro_missions WHERE statut IN ('lance','en_cours') AND parent_id IS NOT NULL");
+    foreach (tr_tous("SELECT id FROM ai_tro_missions WHERE statut = 'en_attente' AND parent_id IS NOT NULL ORDER BY id") as $m) {
         if ($actifs >= $max) break;
-        $st = tr_q("UPDATE troop_missions SET statut = 'lance', battement = ?, maj = ? WHERE id = ? AND statut = 'en_attente'", [tr_maintenant(), tr_maintenant(), (int) $m['id']]);
+        $st = tr_q("UPDATE ai_tro_missions SET statut = 'lance', battement = ?, maj = ? WHERE id = ? AND statut = 'en_attente'", [tr_maintenant(), tr_maintenant(), (int) $m['id']]);
         if ($st->rowCount() !== 1) continue;
         tr_lancer_worker((int) $m['id']);
         $actifs++;
@@ -121,13 +121,13 @@ function tr_ordonnancer(): void {
 }
 
 function tr_parent_avancer(array $p): void {
-    $enf = tr_tous('SELECT * FROM troop_missions WHERE parent_id = ? ORDER BY id', [(int) $p['id']]);
+    $enf = tr_tous('SELECT * FROM ai_tro_missions WHERE parent_id = ? ORDER BY id', [(int) $p['id']]);
     $n = count($enf);
     $faits = count(array_filter($enf, fn($e) => in_array($e['statut'], TR_TERMINES, true)));
     $prog = $n ? (int) round(array_sum(array_map(fn($e) => in_array($e['statut'], TR_TERMINES, true) ? 100 : (int) $e['progression'], $enf)) / $n) : 0;
     $etape = '';
     foreach ($enf as $e) if ($e['statut'] === 'en_cours' && $e['etape'] !== '') { $etape = $e['titre'] . ' : ' . $e['etape']; break; }
-    tr_q('UPDATE troop_missions SET progression = ?, etape = ?, maj = ? WHERE id = ?', [min(99, $prog), mb_substr($etape, 0, 255), tr_maintenant(), (int) $p['id']]);
+    tr_q('UPDATE ai_tro_missions SET progression = ?, etape = ?, maj = ? WHERE id = ?', [min(99, $prog), mb_substr($etape, 0, 255), tr_maintenant(), (int) $p['id']]);
     if ($faits < $n) return;
     $params = json_decode((string) $p['params'], true) ?: [];
     $expres = !empty($params['expres']);
@@ -135,7 +135,7 @@ function tr_parent_avancer(array $p): void {
         // La synchro est finie : un auditeur par dépôt copié.
         $w = 'actif = 1 AND instantane IS NOT NULL'; $pp = [];
         if (!empty($params['depots'])) { $w .= ' AND nom_complet IN (' . implode(',', array_fill(0, count($params['depots']), '?')) . ')'; $pp = array_map(fn($x) => tr_depot((string) $x)['nom_complet'], $params['depots']); }
-        $deps = tr_tous("SELECT nom_complet FROM troop_depots WHERE $w ORDER BY pousse DESC", $pp);
+        $deps = tr_tous("SELECT nom_complet FROM ai_tro_depots WHERE $w ORDER BY pousse DESC", $pp);
         foreach ($deps as $d) tr_mission_enfant((int) $p['id'], 'audit_depot', 'Auditeur : ' . $d['nom_complet'], sprintf(TR_CONSIGNE_AUDIT, $d['nom_complet']), ['depots' => [$d['nom_complet']]]);
         if ($deps) return;
     }
@@ -154,16 +154,16 @@ function tr_parent_avancer(array $p): void {
     $res = $der ? (string) ($der['resultat'] ?? '') : implode("\n\n", array_map(fn($e) => "## {$e['titre']}\n" . $e['resultat'], $enf));
     $resume = $der ? (string) (json_decode((string) $der['params'], true)['resume'] ?? '') : '';
     $tousErreur = $n && count(array_filter($enf, fn($e) => $e['statut'] === 'erreur')) === $n;
-    tr_maj('troop_missions', (int) $p['id'], ['statut' => $tousErreur ? 'erreur' : 'fini', 'progression' => 100, 'resultat' => $res, 'signale' => 0,
+    tr_maj('ai_tro_missions', (int) $p['id'], ['statut' => $tousErreur ? 'erreur' : 'fini', 'progression' => 100, 'resultat' => $res, 'signale' => 0,
         'erreur' => $tousErreur ? (string) $enf[0]['erreur'] : null, 'etape' => '', 'maj' => tr_maintenant()]);
     if ($p['question_id']) {
-        tr_maj('troop_questions', (int) $p['question_id'], ['statut' => $tousErreur ? 'erreur' : 'repondu', 'humeur' => $tousErreur ? 'decu' : 'mission-ok',
+        tr_maj('ai_tro_questions', (int) $p['question_id'], ['statut' => $tousErreur ? 'erreur' : 'repondu', 'humeur' => $tousErreur ? 'decu' : 'mission-ok',
             'parole' => $resume !== '' ? $resume : ($tousErreur ? 'La mission a échoué.' : 'Mission accomplie.'), 'detail' => $res, 'maj' => tr_maintenant()]);
     }
     if ($p['genre'] === 'audit' && !$tousErreur) {
-        $r = tr_un("SELECT id FROM troop_dossier WHERE chapitre = 'audit'");
+        $r = tr_un("SELECT id FROM ai_tro_dossier WHERE chapitre = 'audit'");
         $l = ['titre' => 'Audit général des dépôts et des API (' . date('d.m.Y') . ')', 'contenu' => $res, 'maj' => tr_maintenant()];
-        if ($r) tr_maj('troop_dossier', (int) $r['id'], $l); else tr_inserer('troop_dossier', $l + ['chapitre' => 'audit', 'ordre' => 50]);
+        if ($r) tr_maj('ai_tro_dossier', (int) $r['id'], $l); else tr_inserer('ai_tro_dossier', $l + ['chapitre' => 'audit', 'ordre' => 50]);
     }
 }
 
@@ -210,12 +210,12 @@ function tr_tache(string $nom): string {
 /**
  * Où part l'argent (29/11/2026, Sam devant la Console : « une utilisation pareille est beaucoup de trop ») : les dépenses
  * estimées de Troop des 7 derniers jours, par jour, par modèle et par genre de conversation (le PDG, les missions et
- * leurs sous-agents, l'audit), avec les jetons d'entrée (cache compris). Rien d'autre qu'une lecture de troop_messages.
+ * leurs sous-agents, l'audit), avec les jetons d'entrée (cache compris). Rien d'autre qu'une lecture de ai_tro_messages.
  */
 function tr_depenses_resume(int $jours = 7): string {
     $depuis = date('Y-m-d 00:00:00', time() - ($jours - 1) * 86400);
     $par = [];
-    foreach (tr_tous("SELECT m.modele, m.conso, m.cree, c.type FROM troop_messages m JOIN troop_conversations c ON c.id = m.conversation_id
+    foreach (tr_tous("SELECT m.modele, m.conso, m.cree, c.type FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id
                       WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (!is_array($u)) continue;
@@ -235,9 +235,9 @@ function tr_depenses_resume(int $jours = 7): string {
 
 function tr_diagnostic(): string {
     $l = [tr_depenses_resume()];
-    $c = tr_un("SELECT id, cree, jetons, close FROM troop_conversations WHERE type = 'troop' ORDER BY id DESC LIMIT 1");
+    $c = tr_un("SELECT id, cree, jetons, close FROM ai_tro_conversations WHERE type = 'troop' ORDER BY id DESC LIMIT 1");
     if ($c) {
-        $brut = tr_tous('SELECT role FROM troop_messages WHERE conversation_id = ? ORDER BY id', [(int) $c['id']]);
+        $brut = tr_tous('SELECT role FROM ai_tro_messages WHERE conversation_id = ? ORDER BY id', [(int) $c['id']]);
         $msgs = tr_messages((int) $c['id']);
         $forme = []; $faute = '';
         foreach ($msgs as $k => $m) {
@@ -256,7 +256,7 @@ function tr_diagnostic(): string {
         $l[] = 'forme : ' . implode(' ', array_slice($forme, 0, 14)) . (count($forme) > 14 ? ' …' : '');
         // Les blocs d'outils serveur tels qu'ils sont EN BASE : type, fin d'identifiant, nom, appelant, champs.
         $det = [];
-        foreach (tr_tous('SELECT id, contenu FROM troop_messages WHERE conversation_id = ? AND role = ? ORDER BY id', [(int) $c['id'], 'assistant']) as $row) {
+        foreach (tr_tous('SELECT id, contenu FROM ai_tro_messages WHERE conversation_id = ? AND role = ? ORDER BY id', [(int) $c['id'], 'assistant']) as $row) {
             foreach ((array) json_decode((string) $row['contenu']) as $n => $b) {
                 if (!is_object($b) || !(($b->type ?? '') === 'server_tool_use' || isset($b->tool_use_id) && ($b->type ?? '') !== 'tool_result')) continue;
                 $id = (string) ($b->id ?? $b->tool_use_id ?? '');
@@ -268,7 +268,7 @@ function tr_diagnostic(): string {
         $sec = (string) tr_reglage('conv.' . (int) $c['id'] . '.sans_serveur', '');
         if ($sec !== '') $l[] = 'mode de secours depuis ' . mb_substr($sec, 0, 120);
     } else $l[] = 'aucune conversation';
-    $q = tr_un("SELECT id, statut, cree, parole FROM troop_questions ORDER BY id DESC LIMIT 1");
+    $q = tr_un("SELECT id, statut, cree, parole FROM ai_tro_questions ORDER BY id DESC LIMIT 1");
     if ($q && $q['statut'] === 'erreur') $l[] = "dernière question #{$q['id']} en erreur : " . mb_substr(preg_replace('/\s+/', ' ', (string) $q['parole']), 0, 160);
     foreach (['reglages' => tr_reglages_publics(), 'derniere' => $q ? tr_question((int) $q['id']) : null] as $nom => $v) {
         if (json_encode($v, JSON_UNESCAPED_UNICODE) === false) $l[] = "état : « $nom » ne s'encode pas en JSON (" . json_last_error_msg() . ')';
@@ -278,18 +278,18 @@ function tr_diagnostic(): string {
 
 /** Le travail d'un enfant (dans worker.php). */
 function tr_worker(int $id): void {
-    $st = tr_q("UPDATE troop_missions SET statut = 'en_cours', pid = ?, battement = ?, essais = essais + 1, debut = COALESCE(debut, ?), maj = ? WHERE id = ? AND statut = 'lance'",
+    $st = tr_q("UPDATE ai_tro_missions SET statut = 'en_cours', pid = ?, battement = ?, essais = essais + 1, debut = COALESCE(debut, ?), maj = ? WHERE id = ? AND statut = 'lance'",
         [getmypid(), tr_maintenant(), tr_maintenant(), tr_maintenant(), $id]);
     if ($st->rowCount() !== 1) return;
-    $m = tr_un('SELECT * FROM troop_missions WHERE id = ?', [$id]);
+    $m = tr_un('SELECT * FROM ai_tro_missions WHERE id = ?', [$id]);
     $params = json_decode((string) $m['params'], true) ?: [];
     $battre = function (?string $etape = null, ?int $prog = null) use ($id) {
         $l = ['battement' => tr_maintenant(), 'maj' => tr_maintenant()];
         if ($etape !== null) $l['etape'] = mb_substr($etape, 0, 255);
         if ($prog !== null) $l['progression'] = $prog;
-        tr_maj('troop_missions', $id, $l);
+        tr_maj('ai_tro_missions', $id, $l);
     };
-    $continuer = fn() => (string) tr_val('SELECT statut FROM troop_missions WHERE id = ?', [$id]) === 'en_cours';
+    $continuer = fn() => (string) tr_val('SELECT statut FROM ai_tro_missions WHERE id = ?', [$id]) === 'en_cours';
     try {
         if ($m['genre'] === 'synchro') {
             $battre('Je relis la liste des dépôts sur GitHub', 2);
@@ -297,7 +297,7 @@ function tr_worker(int $id): void {
             $n = tr_depots_rafraichir();
             $w = 'actif = 1'; $pp = [];
             if (!empty($params['depots'])) { $w .= ' AND nom_complet IN (' . implode(',', array_fill(0, count($params['depots']), '?')) . ')'; $pp = array_map(fn($x) => tr_depot((string) $x)['nom_complet'], $params['depots']); }
-            $deps = tr_tous("SELECT * FROM troop_depots WHERE $w ORDER BY pousse DESC", $pp);
+            $deps = tr_tous("SELECT * FROM ai_tro_depots WHERE $w ORDER BY pousse DESC", $pp);
             $l = []; $k = 0;
             foreach ($deps as $d) {
                 if (!$continuer()) return;
@@ -306,18 +306,18 @@ function tr_worker(int $id): void {
                 try { $r = tr_instantane($d); $l[] = "- {$d['nom_complet']} : {$r['fichiers']} fichiers"; }
                 catch (Throwable $e) { $l[] = "- {$d['nom_complet']} : ÉCHEC " . tr_sans_secret($e->getMessage()); }
             }
-            tr_maj('troop_missions', $id, ['statut' => 'fini', 'progression' => 100, 'etape' => '', 'maj' => tr_maintenant(),
+            tr_maj('ai_tro_missions', $id, ['statut' => 'fini', 'progression' => 100, 'etape' => '', 'maj' => tr_maintenant(),
                 'resultat' => "$n dépôts vus sur GitHub, " . count($deps) . " copiés :\n" . implode("\n", $l),
                 'params' => json_encode($params + ['resume' => count($deps) . ' dépôts synchronisés, classes et API indexées.'], JSON_UNESCAPED_UNICODE)]);
         } else {
             $role = ['audit_depot' => 'audit', 'dossier' => 'dossier'][$m['genre']] ?? 'sousagent';
             // L'analyse complète (demande expresse du PDG) : ses conversations à part, sous son propre plafond.
-            $racine = $m['parent_id'] ? json_decode((string) tr_val('SELECT params FROM troop_missions WHERE id = ?', [(int) $m['parent_id']]), true) : [];
+            $racine = $m['parent_id'] ? json_decode((string) tr_val('SELECT params FROM ai_tro_missions WHERE id = ?', [(int) $m['parent_id']]), true) : [];
             $expres = !empty($racine['expres']) ? (int) $m['parent_id'] : 0;
-            if ($m['conversation_id']) $conv = tr_un('SELECT * FROM troop_conversations WHERE id = ?', [(int) $m['conversation_id']]);
+            if ($m['conversation_id']) $conv = tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [(int) $m['conversation_id']]);
             else {
                 $conv = tr_conversation_creer($expres ? 'expres' : 'sousagent', tr_systeme('sousagent'), $role);
-                tr_maj('troop_missions', $id, ['conversation_id' => (int) $conv['id']]);
+                tr_maj('ai_tro_missions', $id, ['conversation_id' => (int) $conv['id']]);
                 $consigne = $m['genre'] === 'dossier' ? tr_consigne_dossier() : (string) $m['consigne'];
                 tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $consigne]]);
             }
@@ -327,27 +327,27 @@ function tr_worker(int $id): void {
                 'etape' => function (string $s) use ($battre, &$tours) { $tours++; $battre($s, min(95, 5 + $tours * 6)); }], null, 60);
             if (($r['stop'] ?? '') === 'arret') return;
             $rapport = $r['rapport'] ?? trim(tr_texte([(object) ['type' => 'text', 'text' => $r['texte']]]));
-            tr_maj('troop_missions', $id, ['statut' => 'fini', 'progression' => 100, 'etape' => '', 'resultat' => $rapport !== '' ? $rapport : '(pas de rapport)',
+            tr_maj('ai_tro_missions', $id, ['statut' => 'fini', 'progression' => 100, 'etape' => '', 'resultat' => $rapport !== '' ? $rapport : '(pas de rapport)',
                 'params' => json_encode($params + ['resume' => (string) ($r['resume'] ?? '')], JSON_UNESCAPED_UNICODE), 'maj' => tr_maintenant()]);
         }
     } catch (Throwable $e) {
         error_log('trooper worker #' . $id . ' : ' . $e->getMessage());
-        tr_maj('troop_missions', $id, ['statut' => 'erreur', 'erreur' => tr_sans_secret($e->getMessage()), 'etape' => '', 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_missions', $id, ['statut' => 'erreur', 'erreur' => tr_sans_secret($e->getMessage()), 'etape' => '', 'maj' => tr_maintenant()]);
     }
     tr_ordonnancer();
 }
 
 function tr_mission_arreter(int $id): void {
-    tr_q("UPDATE troop_missions SET statut = 'arrete', etape = '', maj = ? WHERE (id = ? OR parent_id = ?) AND statut NOT IN ('fini','erreur','arrete')", [tr_maintenant(), $id, $id]);
-    $m = tr_un('SELECT question_id FROM troop_missions WHERE id = ?', [$id]);
-    if ($m && $m['question_id']) tr_maj('troop_questions', (int) $m['question_id'], ['statut' => 'arrete', 'maj' => tr_maintenant()]);
+    tr_q("UPDATE ai_tro_missions SET statut = 'arrete', etape = '', maj = ? WHERE (id = ? OR parent_id = ?) AND statut NOT IN ('fini','erreur','arrete')", [tr_maintenant(), $id, $id]);
+    $m = tr_un('SELECT question_id FROM ai_tro_missions WHERE id = ?', [$id]);
+    if ($m && $m['question_id']) tr_maj('ai_tro_questions', (int) $m['question_id'], ['statut' => 'arrete', 'maj' => tr_maintenant()]);
 }
 
 /** Les missions pour l'onglet Questions et pour l'outil etat_missions. */
 function tr_missions_liste(int $limite = 30): array {
     $out = [];
-    foreach (tr_tous('SELECT * FROM troop_missions WHERE parent_id IS NULL ORDER BY id DESC LIMIT ' . (int) $limite) as $p) {
-        $p['enfants'] = tr_tous('SELECT id, genre, titre, statut, progression, etape, erreur, debut, maj FROM troop_missions WHERE parent_id = ? ORDER BY id', [(int) $p['id']]);
+    foreach (tr_tous('SELECT * FROM ai_tro_missions WHERE parent_id IS NULL ORDER BY id DESC LIMIT ' . (int) $limite) as $p) {
+        $p['enfants'] = tr_tous('SELECT id, genre, titre, statut, progression, etape, erreur, debut, maj FROM ai_tro_missions WHERE parent_id = ? ORDER BY id', [(int) $p['id']]);
         unset($p['consigne']);
         $p['depuis'] = max(0, (in_array($p['statut'], TR_TERMINES, true) ? strtotime((string) $p['maj']) : time()) - strtotime((string) ($p['debut'] ?: $p['cree'])));
         $out[] = $p;

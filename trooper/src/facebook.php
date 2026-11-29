@@ -81,7 +81,7 @@ function tr_fb_preparer(array $in, array $ctx): array {
         'image' => $image, 'lien' => $txt('lien'), 'pages' => $ids, 'titre' => $txt('titre')], fn($v) => $v !== '' && $v !== []));
     if ($code !== 201) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
     $noms = implode(', ', array_map(fn($p) => $p['nom'], (array) ($d['apercu']['pages'] ?? [])));
-    $id = tr_inserer('troop_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'facebook',
+    $id = tr_inserer('ai_tro_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'facebook',
         'titre' => mb_substr('Post Facebook sur ' . $noms, 0, 255),
         'params' => json_encode(['post' => (string) $d['post']['id'], 'titre' => (string) $d['post']['titre'], 'pages' => $d['apercu']['pages'] ?? [],
             'images' => $d['apercu']['images'] ?? []], JSON_UNESCAPED_UNICODE),
@@ -92,11 +92,11 @@ function tr_fb_preparer(array $in, array $ctx): array {
 
 /** Publie le brouillon d'une action Facebook en attente. Rend le résultat (lève en cas d'échec). */
 function tr_fb_publier(int $action): string {
-    $a = tr_un("SELECT * FROM troop_actions WHERE id = ? AND genre = 'facebook'", [$action]);
+    $a = tr_un("SELECT * FROM ai_tro_actions WHERE id = ? AND genre = 'facebook'", [$action]);
     if (!$a) throw new InvalidArgumentException("pas de post Facebook #$action");
     if ($a['statut'] === 'fait') return 'déjà publié : ' . (string) $a['resultat'];
     if ($a['statut'] !== 'attente') throw new InvalidArgumentException("le post #$action n'est plus à publier ({$a['statut']})");
-    tr_maj('troop_actions', $action, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
+    tr_maj('ai_tro_actions', $action, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
     $p = json_decode((string) $a['params'], true) ?: [];
     try {
         [$code, $d] = tr_social('POST', '/integration/posts/' . rawurlencode((string) $p['post']) . '/publier');
@@ -106,16 +106,16 @@ function tr_fb_publier(int $action): string {
         $ko = array_map(fn($e) => ($e['shop'] ?? '?') . ' : ' . ($e['reason'] ?? 'échec'), (array) ($d['post']['echecs'] ?? []));
         if (!$noms) throw new RuntimeException('Facebook n\'a rien publié' . ($ko ? ' — ' . implode(' ; ', $ko) : ((string) ($d['post']['erreur'] ?? '') !== '' ? ' — ' . $d['post']['erreur'] : '')));
         $res = 'Publié sur Facebook : ' . implode(', ', $noms) . ($ko ? ' ; échecs : ' . implode(' ; ', $ko) : '');
-        tr_maj('troop_actions', $action, ['statut' => 'fait', 'resultat' => $res, 'signale' => 0, 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_actions', $action, ['statut' => 'fait', 'resultat' => $res, 'signale' => 0, 'maj' => tr_maintenant()]);
         return $res;
     } catch (Throwable $e) {
-        tr_maj('troop_actions', $action, ['statut' => 'erreur', 'resultat' => tr_sans_secret($e->getMessage()), 'signale' => 0, 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_actions', $action, ['statut' => 'erreur', 'resultat' => tr_sans_secret($e->getMessage()), 'signale' => 0, 'maj' => tr_maintenant()]);
         throw $e;
     }
 }
 
 /** Le PDG a-t-il demandé de publier, en toutes lettres, dans sa dernière question ? (garde serveur de publier_post_facebook) */
 function tr_fb_demande_explicite(?int $question): bool {
-    $t = $question ? mb_strtolower((string) tr_val('SELECT texte FROM troop_questions WHERE id = ?', [$question])) : '';
+    $t = $question ? mb_strtolower((string) tr_val('SELECT texte FROM ai_tro_questions WHERE id = ?', [$question])) : '';
     return (bool) preg_match('/\b(poste|postes|postez|poster|publie|publies|publiez|publier|mets?[- ]le en ligne|balance|envoie[- ]le|go)\b/u', $t);
 }

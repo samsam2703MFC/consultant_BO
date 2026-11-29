@@ -12,7 +12,7 @@ declare(strict_types=1);
 defined('TROOPER') || exit;
 
 // 100 000 jetons de contexte au plus (600 000 jusqu'au 29/11/2026 : chaque question renvoyait tout, 5 millions de jetons
-// en un jour) ; la mémoire de Troop (troop_memoire) passe d'une conversation à l'autre.
+// en un jour) ; la mémoire de Troop (ai_tro_memoire) passe d'une conversation à l'autre.
 const TR_JETONS_MAX_CONVERSATION = 100_000;
 const TR_CONVERSATION_PAUSE = 7200;   // 2 h sans question : le cache de l'API a expiré, on repart d'une conversation neuve
 
@@ -25,24 +25,24 @@ function tr_empreinte_outils(string $role): string {
 function tr_conversation_courante(bool $nouvelle = false): array {
     $emp = tr_empreinte_outils('troop');
     if (!$nouvelle) {
-        $c = tr_un("SELECT * FROM troop_conversations WHERE type = 'troop' AND close = 0 ORDER BY id DESC LIMIT 1");
+        $c = tr_un("SELECT * FROM ai_tro_conversations WHERE type = 'troop' AND close = 0 ORDER BY id DESC LIMIT 1");
         // Le modèle a changé : la réflexion d'un modèle ne se relit pas avec un autre (l'API la refuse) → conversation neuve.
-        $dernierModele = $c ? (string) tr_val("SELECT modele FROM troop_messages WHERE conversation_id = ? AND role = 'assistant' AND modele <> '' ORDER BY id DESC LIMIT 1", [(int) $c['id']]) : '';
+        $dernierModele = $c ? (string) tr_val("SELECT modele FROM ai_tro_messages WHERE conversation_id = ? AND role = 'assistant' AND modele <> '' ORDER BY id DESC LIMIT 1", [(int) $c['id']]) : '';
         if ($c && substr((string) $c['cree'], 0, 10) === date('Y-m-d') && (int) $c['jetons'] < TR_JETONS_MAX_CONVERSATION && $c['outils_empreinte'] === $emp
             && strtotime((string) $c['maj']) > time() - TR_CONVERSATION_PAUSE && ($dernierModele === '' || str_starts_with($dernierModele, tr_modele()))) return $c;
-        if ($c) tr_maj('troop_conversations', (int) $c['id'], ['close' => 1]);
+        if ($c) tr_maj('ai_tro_conversations', (int) $c['id'], ['close' => 1]);
     } else {
-        tr_q("UPDATE troop_conversations SET close = 1 WHERE type = 'troop' AND close = 0");
+        tr_q("UPDATE ai_tro_conversations SET close = 1 WHERE type = 'troop' AND close = 0");
     }
-    $id = tr_inserer('troop_conversations', ['type' => 'troop', 'titre' => 'Conversation du ' . date('d.m.Y H:i'), 'systeme' => tr_systeme('troop'),
+    $id = tr_inserer('ai_tro_conversations', ['type' => 'troop', 'titre' => 'Conversation du ' . date('d.m.Y H:i'), 'systeme' => tr_systeme('troop'),
         'outils_empreinte' => $emp, 'caractere_version' => tr_caractere_version(), 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-    return tr_un('SELECT * FROM troop_conversations WHERE id = ?', [$id]);
+    return tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [$id]);
 }
 
 function tr_conversation_creer(string $type, string $systeme, string $role): array {
-    $id = tr_inserer('troop_conversations', ['type' => $type, 'titre' => '', 'systeme' => $systeme, 'outils_empreinte' => tr_empreinte_outils($role),
+    $id = tr_inserer('ai_tro_conversations', ['type' => $type, 'titre' => '', 'systeme' => $systeme, 'outils_empreinte' => tr_empreinte_outils($role),
         'caractere_version' => tr_caractere_version(), 'close' => 1, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-    return tr_un('SELECT * FROM troop_conversations WHERE id = ?', [$id]);
+    return tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [$id]);
 }
 
 function tr_message_ajouter(int $conv, string $role, $contenu, string $modele = '', $conso = null): void {
@@ -50,14 +50,14 @@ function tr_message_ajouter(int $conv, string $role, $contenu, string $modele = 
     // message part vide — les appels d'outils restent alors sans réponse et la conversation est bloquée (28/11/2026).
     $j = json_encode($contenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     if ($j === false) throw new RuntimeException('message illisible : ' . json_last_error_msg());
-    tr_inserer('troop_messages', ['conversation_id' => $conv, 'role' => $role,
+    tr_inserer('ai_tro_messages', ['conversation_id' => $conv, 'role' => $role,
         'contenu' => $j,
         'modele' => $modele, 'conso' => $conso === null ? null : json_encode($conso), 'cree' => tr_maintenant()]);
 }
 
 /** Complète la dernière réponse de Troop (la suite d'un tour mis en pause) : un seul message assistant pour tout le tour. */
 function tr_message_completer(int $conv, array $suite, string $modele = '', $conso = null): void {
-    $r = tr_un("SELECT id, role, contenu, conso FROM troop_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1", [$conv]);
+    $r = tr_un("SELECT id, role, contenu, conso FROM ai_tro_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1", [$conv]);
     if (!$r || $r['role'] !== 'assistant') { tr_message_ajouter($conv, 'assistant', $suite, $modele, $conso); return; }
     $avant = json_decode((string) $r['contenu']) ?: [];
     $j = json_encode(array_merge((array) $avant, $suite), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -65,13 +65,13 @@ function tr_message_completer(int $conv, array $suite, string $modele = '', $con
     // La consommation des deux parties s'additionne (le crédit estimé de la roue la lit).
     $c = json_decode((string) ($r['conso'] ?? ''), true) ?: [];
     foreach ((array) json_decode((string) json_encode($conso), true) as $k => $v) if (is_int($v) || is_float($v)) $c[$k] = ($c[$k] ?? 0) + $v;
-    tr_maj('troop_messages', (int) $r['id'], ['contenu' => $j, 'modele' => $modele, 'conso' => json_encode($c)]);
+    tr_maj('ai_tro_messages', (int) $r['id'], ['contenu' => $j, 'modele' => $modele, 'conso' => json_encode($c)]);
 }
 
 /** Les messages tels qu'on les renvoie à l'API (objets : {} reste {}). */
 function tr_messages(int $conv): array {
     $out = [];
-    foreach (tr_tous('SELECT role, contenu FROM troop_messages WHERE conversation_id = ? ORDER BY id', [$conv]) as $m) {
+    foreach (tr_tous('SELECT role, contenu FROM ai_tro_messages WHERE conversation_id = ? ORDER BY id', [$conv]) as $m) {
         $out[] = (object) ['role' => $m['role'], 'content' => json_decode((string) $m['contenu'])];
     }
     $out = tr_messages_reparer($out);
@@ -224,22 +224,22 @@ function tr_contexte(array $conv, string $texte = ''): string {
     }
     if (($d = tr_durees_reelles()) !== '') $l[] = $d;   // pour annoncer juste combien de temps il va chercher
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
-    if ($ch !== '') { $l[] = $ch; tr_maj('troop_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
-    foreach (tr_tous("SELECT * FROM troop_missions WHERE parent_id IS NULL AND statut IN ('fini','erreur','arrete') AND signale = 0 ORDER BY id") as $m) {
+    if ($ch !== '') { $l[] = $ch; tr_maj('ai_tro_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
+    foreach (tr_tous("SELECT * FROM ai_tro_missions WHERE parent_id IS NULL AND statut IN ('fini','erreur','arrete') AND signale = 0 ORDER BY id") as $m) {
         $l[] = "Mission #{$m['id']} « {$m['titre']} » terminée ({$m['statut']}) :\n" . tr_couper((string) ($m['resultat'] ?: $m['erreur']), 3000);
-        tr_maj('troop_missions', (int) $m['id'], ['signale' => 1]);
+        tr_maj('ai_tro_missions', (int) $m['id'], ['signale' => 1]);
     }
-    $enc = tr_tous("SELECT id, titre, progression FROM troop_missions WHERE parent_id IS NULL AND statut = 'en_cours'");
+    $enc = tr_tous("SELECT id, titre, progression FROM ai_tro_missions WHERE parent_id IS NULL AND statut = 'en_cours'");
     if ($enc) $l[] = 'Missions en cours : ' . implode(' ; ', array_map(fn($m) => "#{$m['id']} {$m['titre']} ({$m['progression']} %)", $enc));
-    foreach (tr_tous("SELECT * FROM troop_actions WHERE statut IN ('fait','refuse','erreur') AND signale = 0") as $a) {
+    foreach (tr_tous("SELECT * FROM ai_tro_actions WHERE statut IN ('fait','refuse','erreur') AND signale = 0") as $a) {
         $l[] = "Action #{$a['id']} « {$a['titre']} » : " . ['fait' => 'confirmée et faite', 'refuse' => 'refusée par le PDG', 'erreur' => 'échec'][$a['statut']] . ($a['resultat'] ? " — {$a['resultat']}" : '');
-        tr_maj('troop_actions', (int) $a['id'], ['signale' => 1]);
+        tr_maj('ai_tro_actions', (int) $a['id'], ['signale' => 1]);
     }
-    $att = (int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE statut = 'attente'");
+    $att = (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE statut = 'attente'");
     if ($att) $l[] = "$att action(s) attendent la confirmation du PDG.";
-    $dep = (int) tr_val('SELECT COUNT(*) FROM troop_depots WHERE actif = 1');
-    $cop = (int) tr_val('SELECT COUNT(*) FROM troop_depots WHERE actif = 1 AND instantane IS NOT NULL');
-    $l[] = "Connu : $dep dépôts ($cop copiés), " . (int) tr_val('SELECT COUNT(*) FROM troop_api') . ' API, ' . (int) tr_val('SELECT COUNT(*) FROM troop_memoire WHERE archive = 0') . ' entrées de mémoire.'
+    $dep = (int) tr_val('SELECT COUNT(*) FROM ai_tro_depots WHERE actif = 1');
+    $cop = (int) tr_val('SELECT COUNT(*) FROM ai_tro_depots WHERE actif = 1 AND instantane IS NOT NULL');
+    $l[] = "Connu : $dep dépôts ($cop copiés), " . (int) tr_val('SELECT COUNT(*) FROM ai_tro_api') . ' API, ' . (int) tr_val('SELECT COUNT(*) FROM ai_tro_memoire WHERE archive = 0') . ' entrées de mémoire.'
          . (tr_jetons_github() ? '' : ' Aucun jeton GitHub : le PDG doit en coller un dans la roue (Dépôts et API).');
     return implode("\n", $l);
 }
@@ -297,7 +297,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             }
             if ($e->http === 400 && preg_match('/web_(search|fetch)/i', $e->getMessage()) && tr_reglage('web') === '1') {
                 tr_reglage_ecrire('web', '0');
-                tr_maj('troop_conversations', (int) $conv['id'], ['outils_empreinte' => tr_empreinte_outils($role)]);
+                tr_maj('ai_tro_conversations', (int) $conv['id'], ['outils_empreinte' => tr_empreinte_outils($role)]);
                 continue;
             }
             throw $e;
@@ -309,7 +309,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         else tr_message_ajouter((int) $conv['id'], 'assistant', $content, (string) ($msg->model ?? ''), $msg->usage ?? null);
         $u = $msg->usage ?? new stdClass();
         $jetons = (int) ($u->input_tokens ?? 0) + (int) ($u->cache_read_input_tokens ?? 0) + (int) ($u->cache_creation_input_tokens ?? 0) + (int) ($u->output_tokens ?? 0);
-        tr_q('UPDATE troop_conversations SET jetons = ?, maj = ? WHERE id = ?', [$jetons, tr_maintenant(), (int) $conv['id']]);
+        tr_q('UPDATE ai_tro_conversations SET jetons = ?, maj = ? WHERE id = ?', [$jetons, tr_maintenant(), (int) $conv['id']]);
         $res['texte'] .= tr_texte($content);
         $res['modele'] = (string) ($msg->model ?? $res['modele']);
         $res['stop'] = (string) ($msg->stop_reason ?? '');
@@ -366,14 +366,14 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     if (tr_budget_niveau() >= 2) {
         $j = tr_budget_jour();
         $parole = sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_euros($j['depense']), tr_euros($j['budget']));
-        $qid = tr_inserer('troop_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        $qid = tr_inserer('ai_tro_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
         if ($emettre) $emettre('question', ['id' => $qid]);
         $d = tr_decouper("[[quota]] $parole");
-        tr_maj('troop_questions', $qid, ['statut' => 'repondu', 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_questions', $qid, ['statut' => 'repondu', 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;
     }
     $conv = tr_conversation_courante($nouvelle);
-    $qid = tr_inserer('troop_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
+    $qid = tr_inserer('ai_tro_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
     if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
@@ -389,32 +389,32 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort], $emettre);
     } catch (Throwable $e) {
         $msg = tr_erreur_lisible(tr_sans_secret($e->getMessage()));
-        tr_maj('troop_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => $msg, 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => $msg, 'maj' => tr_maintenant()]);
         throw $e;
     }
     $d = tr_decouper($r['texte']);
     if ($equipe) { $d['equipe'] = tr_equipe(); $d['role'] = null; $d['portrait'] = null; }
     if (($r['stop'] ?? '') === 'refusal') { $d['humeur'] = 'gene'; if ($d['parole'] === '') $d['parole'] = 'Ça, je ne peux pas le traiter. Reformule autrement.'; }
-    $mission = tr_val('SELECT id FROM troop_missions WHERE question_id = ? AND parent_id IS NULL ORDER BY id DESC LIMIT 1', [$qid]);
-    $attente = (int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE question_id = ? AND statut = 'attente'", [$qid]);
-    $genre = (int) tr_val('SELECT COUNT(*) FROM troop_memoire WHERE question_id = ?', [$qid]) ? (string) tr_val('SELECT genre FROM troop_memoire WHERE question_id = ? ORDER BY id LIMIT 1', [$qid]) : 'question';
-    $mfin = $mission && in_array((string) tr_val('SELECT statut FROM troop_missions WHERE id = ?', [(int) $mission]), TR_TERMINES, true);
+    $mission = tr_val('SELECT id FROM ai_tro_missions WHERE question_id = ? AND parent_id IS NULL ORDER BY id DESC LIMIT 1', [$qid]);
+    $attente = (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE question_id = ? AND statut = 'attente'", [$qid]);
+    $genre = (int) tr_val('SELECT COUNT(*) FROM ai_tro_memoire WHERE question_id = ?', [$qid]) ? (string) tr_val('SELECT genre FROM ai_tro_memoire WHERE question_id = ? ORDER BY id LIMIT 1', [$qid]) : 'question';
+    $mfin = $mission && in_array((string) tr_val('SELECT statut FROM ai_tro_missions WHERE id = ?', [(int) $mission]), TR_TERMINES, true);
     if ($mfin) {   // la mission a déjà fini (et rempli la question) pendant ce tour
-        tr_maj('troop_questions', $qid, ['sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => (int) $mission, 'maj' => tr_maintenant()]);
+        tr_maj('ai_tro_questions', $qid, ['sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => (int) $mission, 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;
     }
-    tr_maj('troop_questions', $qid, ['parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
+    tr_maj('ai_tro_questions', $qid, ['parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
         'sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => $mission ?: null, 'genre' => $genre,
         'statut' => $mission ? 'mission' : ($attente ? 'attente' : 'repondu'), 'maj' => tr_maintenant()]);
     return ['question' => tr_question((int) $qid)] + $d;
 }
 
 function tr_question(int $id): ?array {
-    $q = tr_un('SELECT * FROM troop_questions WHERE id = ?', [$id]);
+    $q = tr_un('SELECT * FROM ai_tro_questions WHERE id = ?', [$id]);
     if (!$q) return null;
     $q['choix'] = json_decode((string) ($q['choix'] ?? '[]'), true) ?: [];
     $q['sources'] = json_decode((string) ($q['sources'] ?? '[]'), true) ?: [];
-    $q['actions'] = tr_tous('SELECT id, genre, titre, statut, resultat, params FROM troop_actions WHERE question_id = ? ORDER BY id', [$id]);
+    $q['actions'] = tr_tous('SELECT id, genre, titre, statut, resultat, params FROM ai_tro_actions WHERE question_id = ? ORDER BY id', [$id]);
     foreach ($q['actions'] as &$a) {
         $p = json_decode((string) $a['params'], true) ?: [];
         $a['depot'] = $p['depot'] ?? '';

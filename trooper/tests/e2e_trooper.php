@@ -44,7 +44,7 @@ $requetes = function () use ($journal): array { return is_file($journal) ? array
 require $lib;
 
 echo "La base et le caractère\n";
-ok('tables créées, 20 règles de départ', (int) tr_val('SELECT COUNT(*) FROM troop_regles') === 20);
+ok('tables créées, 20 règles de départ', (int) tr_val('SELECT COUNT(*) FROM ai_tro_regles') === 20);
 ok('caractère : version 1', tr_caractere_version() === 1);
 $sys = tr_systeme('troop');
 ok("le prompt dit qui il est (ami infatigable, L'Atelier by)", str_contains($sys, 'ami infatigable') && str_contains($sys, "L'Atelier by") && str_contains($sys, 'cynisme réaliste'));
@@ -86,7 +86,7 @@ ok('effort automatique coupé : l\'effort du travail pour tout', tr_effort_pour(
 tr_reglage_ecrire('effort.auto', '1');
 
 $r = tr_parler('Troop, note cette idée : un abonnement fleurs');
-ok("l'idée est dans la mémoire", (int) tr_val("SELECT COUNT(*) FROM troop_memoire WHERE genre = 'idee' AND titre = 'Abonnement fleurs'") === 1);
+ok("l'idée est dans la mémoire", (int) tr_val("SELECT COUNT(*) FROM ai_tro_memoire WHERE genre = 'idee' AND titre = 'Abonnement fleurs'") === 1);
 ok('la question est rangée comme idée, avec choix et détail', $r['question']['genre'] === 'idee' && $r['choix'] === ['Oui', 'Plus tard'] && str_contains($r['detail'], '## Détail'), json_encode($r['question'], JSON_UNESCAPED_UNICODE));
 $rq = $requetes();
 $der = end($rq)['body'];
@@ -104,22 +104,22 @@ ok('le contexte lui donne ses durées réelles', str_starts_with(tr_durees_reell
 ok('règles dictées : plus cynique, franchise 95, il crie quand ça ne va pas, sans accent street', str_contains($sys, 'Plus cynique') && str_contains($sys, 'Franchise : 95/100') && str_contains($sys, 'tu cries') && str_contains($sys, 'crie quand quelque chose ne va pas') && str_contains($sys, 'Accent : standard'));
 echo "Le caractère s'affine à la voix\n";
 tr_parler('Troop, sois plus brefs');
-ok('version 11 (2 à 10 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
-ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'oral'") === 2);
+ok('version 11 (2 à 10 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM ai_tro_regles WHERE cle = 'oral'"), 'Une phrase'));
+ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM ai_tro_regles_hist WHERE cle = 'oral'") === 2);
 tr_parler('Salut encore');
 $rq2 = $requetes(); $der = end($rq2)["body"];
 $sysMsgs = array_values(array_filter($der['messages'], fn($m) => $m['role'] === 'system'));
 ok('le changement arrive en message « system », le prompt système ne bouge pas', str_contains(end($sysMsgs)['content'], 'Ta table de caractère a changé') && $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
-$hist = (int) tr_val("SELECT id FROM troop_regles_hist WHERE cle = 'oral' AND version = 1");
+$hist = (int) tr_val("SELECT id FROM ai_tro_regles_hist WHERE cle = 'oral' AND version = 1");
 tr_regle_revenir($hist, 'pdg');
-ok('retour en arrière : version 12, ancien texte', tr_caractere_version() === 12 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
+ok('retour en arrière : version 12, ancien texte', tr_caractere_version() === 12 && str_contains((string) tr_val("SELECT texte FROM ai_tro_regles WHERE cle = 'oral'"), 'deux phrases'));
 
 echo "Refus\n";
 $r = tr_parler('refus total');
 ok('refus : Troop est gêné et le dit', $r['humeur'] === 'gene' && $r['parole'] !== '');
 
 echo "Les dépôts (copie locale, recherche, classes, API)\n";
-tr_inserer('troop_depots', ['nom_complet' => 'acme/boutique', 'compte' => 'acme', 'nom' => 'boutique', 'branche' => 'main', 'pousse' => tr_maintenant(), 'maj' => tr_maintenant()]);
+tr_inserer('ai_tro_depots', ['nom_complet' => 'acme/boutique', 'compte' => 'acme', 'nom' => 'boutique', 'branche' => 'main', 'pousse' => tr_maintenant(), 'maj' => tr_maintenant()]);
 $z = "$tmp/a.zip"; $za = new ZipArchive(); $za->open($z, ZipArchive::CREATE);
 $za->addFromString('acme-boutique-abc1234/src/Panier.php', "<?php\nfinal class Panier {\n  function total() { return 1; }\n}\nfunction tva_calcul() {}\n\$u = 'https://api.stripe.com/v1/charges'; // STRIPE_SECRET_KEY\n");
 $za->addFromString('acme-boutique-abc1234/app/Caisse.tsx', "export default function Caisse() { return null }\nexport const Bouton = () => null;\n");
@@ -133,22 +133,22 @@ ok('recherche dans le code', (bool) array_filter(tr_chercher_code('tva_calc'), f
 ok('regex invalide traitée comme du texte', tr_chercher_code('total(') !== []);
 ok('lecture avec numéros de ligne', str_contains(tr_lire_fichier(tr_depot('boutique'), 'src/Panier.php'), "2\tfinal class Panier"));
 ok('chemin piégé refusé', (function () { try { tr_lire_fichier(tr_depot('boutique'), '../config.php'); return false; } catch (InvalidArgumentException $e) { return true; } })());
-$cls = array_column(tr_tous('SELECT nom FROM troop_classes'), 'nom');
+$cls = array_column(tr_tous('SELECT nom FROM ai_tro_classes'), 'nom');
 ok('index des classes : Panier, tva_calcul, Caisse, Bouton', !array_diff(['Panier', 'tva_calcul', 'Caisse', 'Bouton'], $cls), implode(',', $cls));
-ok('API détectée : Stripe, avec le fichier', str_contains((string) tr_val("SELECT depots FROM troop_api WHERE nom = 'Stripe'"), 'acme/boutique/src/Panier.php'));
+ok('API détectée : Stripe, avec le fichier', str_contains((string) tr_val("SELECT depots FROM ai_tro_api WHERE nom = 'Stripe'"), 'acme/boutique/src/Panier.php'));
 ok('nom de la clé repéré (jamais la valeur)', str_contains((string) tr_reglage('cles.noms.acme/boutique', ''), 'STRIPE_SECRET_KEY'));
 [$t] = tr_outil_executer('proposer_pull_request', (object) ['depot' => 'boutique', 'titre' => 'Corriger la TVA', 'description' => 'x', 'fichiers' => [(object) ['chemin' => 'src/Panier.php', 'contenu' => 'a']]], ['question_id' => null]);
-ok('pull request : seulement proposée, en attente de confirmation', str_contains($t, 'en attente') && (int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE statut = 'attente'") === 1);
+ok('pull request : seulement proposée, en attente de confirmation', str_contains($t, 'en attente') && (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE statut = 'attente'") === 1);
 [$t, $e] = tr_outil_executer('appeler_api', (object) ['api' => 'Stripe', 'chemin' => '/v1/balance'], []);
 ok('appeler une API sans « lecture permise » : refusé', $e && str_contains($t, "n'est pas permise"));
 [$t] = tr_outil_executer('noter', (object) ['genre' => 'fait', 'titre' => 'Clé', 'contenu' => 'la clé est sk-ant-api03-abcdefghijklmnop'], []);
-ok('un secret dicté ne finit pas en mémoire', !str_contains((string) tr_val("SELECT contenu FROM troop_memoire WHERE titre = 'Clé'"), 'abcdefghijklmnop'));
+ok('un secret dicté ne finit pas en mémoire', !str_contains((string) tr_val("SELECT contenu FROM ai_tro_memoire WHERE titre = 'Clé'"), 'abcdefghijklmnop'));
 
 echo "Une mission, des sous-agents (dans ce processus)\n";
 putenv('TROOPER_WORKER_SYNC=1');
 $r = tr_parler('lance une mission sur les dépôts');
-$m = tr_un("SELECT * FROM troop_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");
-$enf = tr_tous('SELECT genre, statut FROM troop_missions WHERE parent_id = ?', [(int) $m['id']]);
+$m = tr_un("SELECT * FROM ai_tro_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");
+$enf = tr_tous('SELECT genre, statut FROM ai_tro_missions WHERE parent_id = ?', [(int) $m['id']]);
 ok('2 sous-agents + synthèse, tous finis', count($enf) === 3 && !array_filter($enf, fn($e) => $e['statut'] !== 'fini'), json_encode($enf));
 ok('mission finie, rapport de synthèse', $m['statut'] === 'fini' && str_contains((string) $m['resultat'], 'Tout est vérifié'));
 $q = tr_question((int) $m['question_id']);
@@ -182,17 +182,17 @@ ok('jeton GitHub invalide refusé', $c === 400);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Salut Troop']);
 ok('parler.php : un flux SSE question → texte → fin', $c === 200 && str_contains($corps, "event: question") && str_contains($corps, "event: texte") && str_contains($corps, "event: fin"));
 $bd = new PDO("sqlite:$tmp/trooper.sqlite");
-$sal = $bd->query("SELECT texte, version FROM troop_regles WHERE cle = 'salut_assistant'")->fetch(PDO::FETCH_ASSOC);
-$ecrit = $bd->query("SELECT texte FROM troop_regles WHERE cle = 'ecrit'")->fetchColumn();
+$sal = $bd->query("SELECT texte, version FROM ai_tro_regles WHERE cle = 'salut_assistant'")->fetch(PDO::FETCH_ASSOC);
+$ecrit = $bd->query("SELECT texte FROM ai_tro_regles WHERE cle = 'ecrit'")->fetchColumn();
 ok('« À l\'écrit » : la règle de concision dictée par le PDG est dans la table', is_string($ecrit) && str_contains($ecrit, 'concis') && str_contains($ecrit, '3 à 8 lignes'));
-ok('le curseur Concision passe à 90, une seule fois (un déplacement ensuite est gardé)', $bd->query("SELECT texte FROM troop_regles WHERE cle = 'concision'")->fetchColumn() === '90'
-    && (int) $bd->query("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'concision' AND auteur = 'pdg' AND texte = '90'")->fetchColumn() === 1);
-$ctxC = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' AND contenu LIKE '%Ta table de caractère a changé%' ORDER BY id LIMIT 1")->fetchColumn();
+ok('le curseur Concision passe à 90, une seule fois (un déplacement ensuite est gardé)', $bd->query("SELECT texte FROM ai_tro_regles WHERE cle = 'concision'")->fetchColumn() === '90'
+    && (int) $bd->query("SELECT COUNT(*) FROM ai_tro_regles_hist WHERE cle = 'concision' AND auteur = 'pdg' AND texte = '90'")->fetchColumn() === 1);
+$ctxC = (string) $bd->query("SELECT contenu FROM ai_tro_messages WHERE role = 'system' AND contenu LIKE '%Ta table de caractère a changé%' ORDER BY id LIMIT 1")->fetchColumn();
 ok('la conversation en cours l\'apprend par un message système (pas besoin d\'en recommencer une)', str_contains($ctxC, 'concis'), substr($ctxC, 0, 300));
 ok("le salut de l'assistant dicté par le PDG (« Hello, on est à N % de l'objectif aujourd'hui ») est dans la table, une seule fois ; plus de sapeur", $sal && str_contains($sal['texte'], "Hello, on est à N % de l'objectif aujourd'hui") && (int) $sal['version'] === 1
-    && (int) $bd->query("SELECT COUNT(*) FROM troop_regles WHERE cle IN ('salutation', 'salutation_toujours', 'salut_chef') AND actif = 1")->fetchColumn() === 0);
-ok('le ton : cynique façon Iago (Aladdin), loyal et utile', str_contains((string) $bd->query("SELECT texte FROM troop_regles WHERE cle = 'ton_iago'")->fetchColumn(), 'Iago'));
-$ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
+    && (int) $bd->query("SELECT COUNT(*) FROM ai_tro_regles WHERE cle IN ('salutation', 'salutation_toujours', 'salut_chef') AND actif = 1")->fetchColumn() === 0);
+ok('le ton : cynique façon Iago (Aladdin), loyal et utile', str_contains((string) $bd->query("SELECT texte FROM ai_tro_regles WHERE cle = 'ton_iago'")->fetchColumn(), 'Iago'));
+$ctx = (string) $bd->query("SELECT contenu FROM ai_tro_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
 ok("« Salut Troop » : sans objectif du jour lisible, le contexte lui donne « Hello ! Comment puis-je t'aider ? », sans chiffre inventé", str_contains($ctx, "Hello ! Comment puis-je t'aider ?") && str_contains($ctx, "Pas d'objectif du jour lisible") && !str_contains($ctx, 'sapeur'), $ctx);
 [$c, , $j] = $http('GET', 'accueil.php');
 ok("l'ouverture : « Hello ! Comment puis-je t'aider ? » (pas de chiffre hors cockpit)", $c === 200 && $j['texte'] === "Hello ! Comment puis-je t'aider ?" && $j['objectif'] === null, json_encode($j, JSON_UNESCAPED_UNICODE));
@@ -204,9 +204,9 @@ ok('mémoire : ajout du savoir-faire, compteurs', $c === 200 && ($j['compteurs']
 ok('dépôts et API', $c === 200 && count($j['depots']) === 1 && in_array('Stripe', array_column($j['api'], 'nom'), true));
 [$c, , $j] = $http('GET', 'dossier.php');
 ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 13);
-$aid = (int) tr_val("SELECT id FROM troop_actions WHERE statut = 'attente'");
+$aid = (int) tr_val("SELECT id FROM ai_tro_actions WHERE statut = 'attente'");
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid]);
-ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid]) === 'refuse');
+ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [$aid]) === 'refuse');
 
 echo "La voix ElevenLabs\n";
 $pe = 18933;
@@ -254,8 +254,8 @@ ok('enregistrement vide : refusé proprement', $c === 400 && str_contains($j['er
 proc_terminate($fel);
 echo "Les outils côté serveur : une pause, puis la reprise\n";
 $r = tr_parler('Troop, cherche sur le web les prix du beurre');
-$conv = (int) tr_val("SELECT conversation_id FROM troop_questions WHERE texte LIKE '%cherche sur le web%' ORDER BY id DESC");
-$assis = tr_tous("SELECT contenu FROM troop_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1", [$conv]);
+$conv = (int) tr_val("SELECT conversation_id FROM ai_tro_questions WHERE texte LIKE '%cherche sur le web%' ORDER BY id DESC");
+$assis = tr_tous("SELECT contenu FROM ai_tro_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1", [$conv]);
 $blocs = array_column(json_decode((string) $assis[0]['contenu'], true), 'type');
 ok('pause_turn : Troop renvoie la réponse en pause, le serveur reprend, la réponse arrive', str_contains($r['parole'], 'Trouvé sur le web'), json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('un seul message pour tout le tour : l\'appel, son résultat, puis le texte', $blocs === ['server_tool_use', 'code_execution_tool_result', 'text'], json_encode($blocs));
@@ -273,7 +273,7 @@ ok('plus de salutation inventée à l\'ouverture (salut.php retiré, pas d\'appe
 tr_regle_ecrire('caractere', 'salutation', 'Salutation de sapeur, toujours nouvelle', 'pdg', 'ancienne règle', 'Salutation de sapeur');
 tr_reglage_ecrire('caractere.ajout.caractere.salutation.retrait', null); tr_reglage_ecrire('caractere.ajouts', null);
 tr_caractere_ajouts();
-ok('une règle de sapeur déjà en place est retirée (nouvelle version, gardée dans l\'historique)', (int) tr_val("SELECT actif FROM troop_regles WHERE cle = 'salutation'") === 0
+ok('une règle de sapeur déjà en place est retirée (nouvelle version, gardée dans l\'historique)', (int) tr_val("SELECT actif FROM ai_tro_regles WHERE cle = 'salutation'") === 0
     && !str_contains(tr_systeme('troop'), 'Salutation de sapeur'));
 echo "Le crédit Anthropic\n";
 [$c, , $j] = $http('GET', 'credit.php');
@@ -283,7 +283,7 @@ ok('un solde illisible est refusé', $c === 400);
 // Le solde relevé il y a une heure ; une réponse de Troop depuis : 1 M jetons d'entrée et 100 000 de sortie sur Fable 5.2 = 8 + 4 = 12 $.
 [$c] = $http('POST', 'reglages.php', ['cle' => 'anthropic.solde', 'val' => '250,00']);
 tr_reglage_ecrire('anthropic.solde_le', date('Y-m-d H:i:s', time() - 3600));
-$conv = (int) tr_val('SELECT MAX(id) FROM troop_conversations');
+$conv = (int) tr_val('SELECT MAX(id) FROM ai_tro_conversations');
 tr_message_ajouter($conv, 'assistant', [['type' => 'text', 'text' => 'compte']], 'claude-fable-5-2', ['input_tokens' => 1000000, 'output_tokens' => 100000]);
 [$c, , $j] = $http('GET', 'credit.php?frais=1');
 ok('sans clé admin : solde relevé − dépenses de Troop (au prix de Fable 5.2)', $c === 200 && $j['saisi'] == 250 && $j['source'] === 'troop' && $j['depense'] >= 12 && $j['depense'] < 13 && abs($j['estime'] - (250 - $j['depense'])) < 0.01, json_encode($j));
@@ -308,32 +308,32 @@ ok('budget à 0 depuis la roue : sans limite', $c === 200 && tr_budget_niveau() 
 ok('effort du travail : Élevé ou Extra seulement', $c === 400 && $c2 === 200 && tr_effort() === 'xhigh');
 tr_reglage_ecrire('effort', 'high');
 echo "L'analyse complète et l'audit (seulement à la demande expresse du PDG)\n";
-$avantM = (int) tr_val('SELECT COUNT(*) FROM troop_missions');
+$avantM = (int) tr_val('SELECT COUNT(*) FROM ai_tro_missions');
 [$texteA, $errA] = tr_outil_executer('lancer_audit', [], ['question_id' => null]);
-$actA = tr_un("SELECT * FROM troop_actions WHERE genre = 'audit' ORDER BY id DESC LIMIT 1");
+$actA = tr_un("SELECT * FROM ai_tro_actions WHERE genre = 'audit' ORDER BY id DESC LIMIT 1");
 ok('Troop ne lance rien : il propose, le PDG confirme à l\'écran (plafond à part, 15 €)', !$errA && str_contains($texteA, 'Rien n\'est lancé') && $actA && $actA['statut'] === 'attente'
-    && (int) tr_val('SELECT COUNT(*) FROM troop_missions') === $avantM && (json_decode((string) $actA['params'], true)['plafond'] ?? 0) == 15, $texteA);
+    && (int) tr_val('SELECT COUNT(*) FROM ai_tro_missions') === $avantM && (json_decode((string) $actA['params'], true)['plafond'] ?? 0) == 15, $texteA);
 [$c] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => (int) $actA['id']]);
-ok('refusée : rien ne part', $c === 200 && (int) tr_val('SELECT COUNT(*) FROM troop_missions') === $avantM);
+ok('refusée : rien ne part', $c === 200 && (int) tr_val('SELECT COUNT(*) FROM ai_tro_missions') === $avantM);
 tr_reglage_ecrire('sousagents.max', '1');
 [$c, , $ja] = $http('POST', 'analyse.php', ['op' => 'lancer']);
-$par = $c === 200 ? tr_un('SELECT * FROM troop_missions WHERE id = ?', [(int) $ja['mission_id']]) : null;
-$enfA = $par ? array_column(tr_tous('SELECT genre FROM troop_missions WHERE parent_id = ? ORDER BY id', [(int) $par['id']]), 'genre') : [];
+$par = $c === 200 ? tr_un('SELECT * FROM ai_tro_missions WHERE id = ?', [(int) $ja['mission_id']]) : null;
+$enfA = $par ? array_column(tr_tous('SELECT genre FROM ai_tro_missions WHERE parent_id = ? ORDER BY id', [(int) $par['id']]), 'genre') : [];
 ok('le bouton : synchro des dépôts + 5 analystes de l\'entreprise, sous son plafond (15 €)', $par && (json_decode((string) $par['params'], true)['expres'] ?? 0) === 1
     && $enfA === ['synchro', 'analyse', 'analyse', 'analyse', 'analyse', 'analyse'], json_encode([$c, $ja, $enfA]));
 [$c2] = $http('POST', 'analyse.php', ['op' => 'lancer']);
 ok('une seule analyse complète à la fois', $c2 === 409);
 tr_mission_arreter((int) $par['id']);
 // Ce qu'elle dépense : à part, hors du plafond du jour.
-$enf1 = (int) tr_val('SELECT id FROM troop_missions WHERE parent_id = ? ORDER BY id DESC LIMIT 1', [(int) $par['id']]);
+$enf1 = (int) tr_val('SELECT id FROM ai_tro_missions WHERE parent_id = ? ORDER BY id DESC LIMIT 1', [(int) $par['id']]);
 $cvx = tr_conversation_creer('expres', 'x', 'sousagent');
-tr_maj('troop_missions', $enf1, ['conversation_id' => (int) $cvx['id']]);
+tr_maj('ai_tro_missions', $enf1, ['conversation_id' => (int) $cvx['id']]);
 $jourAvant = tr_budget_jour()['depense'];
 tr_message_ajouter((int) $cvx['id'], 'assistant', [['type' => 'text', 'text' => 'analyse']], 'claude-sonnet-5-5', ['input_tokens' => 7000000]);
 ok('l\'analyse compte à part (14 €), pas dans le plafond du jour', tr_expres_depense((int) $par['id']) == 14 && tr_budget_jour()['depense'] == $jourAvant, json_encode([tr_expres_depense((int) $par['id']), tr_budget_jour(), $jourAvant]));
 ok('son plafond : arrêt à 13,50 € pour 15 €, avant chaque appel', tr_expres_arret((int) $par['id']));
 tr_message_ajouter((int) $cvx['id'], 'user', [['type' => 'text', 'text' => 'suite']]);
-$rx = tr_boucle(tr_un('SELECT * FROM troop_conversations WHERE id = ?', [(int) $cvx['id']]) + [], ['role' => 'sousagent', 'expres' => (int) $par['id']]);
+$rx = tr_boucle(tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [(int) $cvx['id']]) + [], ['role' => 'sousagent', 'expres' => (int) $par['id']]);
 ok('un sous-agent de l\'analyse s\'arrête à son plafond', $rx['stop'] === 'budget' && str_contains($rx['texte'], 'analyse complète'));
 [$c, , $jg] = $http('GET', 'analyse.php');
 ok('la roue voit la dernière analyse et ce qu\'elle a coûté', $c === 200 && $jg['plafond'] == 15 && $jg['derniere']['id'] === (int) $par['id'] && $jg['derniere']['depense'] == 14, json_encode($jg));
@@ -357,8 +357,8 @@ tr_reglage_ecrire('anthropic.cle_admin', null);
 echo "Les SMS (SMSAPI)\n";
 $fsms = proc_open([PHP_BINARY, '-S', '127.0.0.1:18934', __DIR__ . '/faux_smsapi.php'], [1 => ['file', "$tmp/sms.log", 'a'], 2 => ['file', "$tmp/sms.log", 'a']], $p5);
 usleep(500000);
-[$t, $err] = tr_outil_executer('envoyer_sms', (object) ['numero' => '0476 12 34 56', 'message' => 'Rappelle-moi pour Halle. Sam', 'destinataire' => 'Alain, Halle'], ['question_id' => (int) tr_val('SELECT MAX(id) FROM troop_questions')]);
-$aid = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'sms' ORDER BY id DESC");
+[$t, $err] = tr_outil_executer('envoyer_sms', (object) ['numero' => '0476 12 34 56', 'message' => 'Rappelle-moi pour Halle. Sam', 'destinataire' => 'Alain, Halle'], ['question_id' => (int) tr_val('SELECT MAX(id) FROM ai_tro_questions')]);
+$aid = (int) tr_val("SELECT id FROM ai_tro_actions WHERE genre = 'sms' ORDER BY id DESC");
 ok('envoyer_sms prépare le SMS sans l\'envoyer, et dit qu\'il manque le jeton', !$err && $aid && str_contains($t, 'Rien n\'est encore parti') && str_contains($t, 'aucun jeton SMSAPI') && !is_file("$tmp/sms.jsonl"), $t);
 [$t, $err] = tr_outil_executer('envoyer_sms', (object) ['numero' => '12', 'message' => 'x'], []);
 ok('numéro illisible refusé', $err && str_contains($t, 'illisible'));
@@ -371,21 +371,21 @@ $carte = array_values(array_filter(array_merge(...array_map(fn($q) => $q['action
 ok('l\'écran montre le numéro et le texte à confirmer', ($carte['numero'] ?? '') === '+32476123456' && ($carte['message'] ?? '') === 'Rappelle-moi pour Halle. Sam', json_encode($carte));
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $aid]);
 $envois = array_map(fn($l) => json_decode($l, true), @file("$tmp/sms.jsonl", FILE_IGNORE_NEW_LINES) ?: []);
-$fait = tr_un('SELECT statut, resultat FROM troop_actions WHERE id = ?', [$aid]);
+$fait = tr_un('SELECT statut, resultat FROM ai_tro_actions WHERE id = ?', [$aid]);
 ok('confirmé : parti en +32, expéditeur refusé (14) → reparti sans expéditeur', $fait['statut'] === 'fait' && count($envois) === 2 && $envois[0]['to'] === '32476123456' && $envois[0]['from'] === 'NonValide' && !isset($envois[1]['from']) && $envois[1]['encoding'] === 'utf-8', json_encode([$fait, $envois]));
 ok('le résultat dit où et comment il est parti', str_contains((string) $fait['resultat'], 'SMS envoyé à +32476123456') && str_contains((string) $fait['resultat'], 'id SMS2'), (string) $fait['resultat']);
 [$t, $err] = tr_outil_executer('envoyer_sms', (object) ['numero' => '+32476000000', 'message' => 'test'], []);
-$aid2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'sms' ORDER BY id DESC");
+$aid2 = (int) tr_val("SELECT id FROM ai_tro_actions WHERE genre = 'sms' ORDER BY id DESC");
 [$c] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid2]);
-ok('refusé : rien ne part', tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid2]) === 'refuse' && count(file("$tmp/sms.jsonl")) === 2);
+ok('refusé : rien ne part', tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [$aid2]) === 'refuse' && count(file("$tmp/sms.jsonl")) === 2);
 proc_terminate($fsms);
 echo "Les posts Facebook (module Social)\n";
 $fbEtat = fn(): array => json_decode((string) @file_get_contents("$tmp/social.json"), true) ?: ['publications' => 0];
 $noms = array_column(tr_outils('troop'), 'name');
 ok('Troop a les outils Facebook (préparer, publier)', in_array('preparer_post_facebook', $noms, true) && in_array('publier_post_facebook', $noms, true));
-$qf = tr_inserer('troop_questions', ['texte' => 'fais un post pour la brioche à Halle', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+$qf = tr_inserer('ai_tro_questions', ['texte' => 'fais un post pour la brioche à Halle', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 [$tf, $ef] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Nouvelle brioche à {ville} !', 'image' => 'https://cdn.example/brioche.jpg', 'pages' => ['halle']], ['question_id' => $qf]);
-$af = tr_un("SELECT * FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+$af = tr_un("SELECT * FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
 ok('préparer : un brouillon, rien de publié, une action à confirmer', !$ef && str_contains($tf, 'RIEN n\'est publié') && $af && $af['statut'] === 'attente' && ($fbEtat()['publications'] ?? 0) === 0, $tf);
 [$tf2, $ef2] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Bruxelles']], []);
 [$tf3, $ef3] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'pages' => ['Wavre']], []);
@@ -394,21 +394,21 @@ ok('une Page inconnue, ou sans Page Facebook : refusée, et il dit lesquelles ex
 $apf = $jq['question']['actions'][0]['apercu'] ?? [];
 ok('l\'écran reçoit l\'aperçu : la Page, le message tel que publié, la photo', $c === 200 && ($apf['pages'][0]['nom'] ?? '') === 'Halle'
     && ($apf['pages'][0]['message'] ?? '') === 'Nouvelle brioche à Halle !' && ($apf['images'][0] ?? '') === 'https://cdn.example/brioche.jpg', json_encode($jq));
-$qok = tr_inserer('troop_questions', ['texte' => 'ok merci', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+$qok = tr_inserer('ai_tro_questions', ['texte' => 'ok merci', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 [$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qok]);
 ok('publier sans que le PDG l\'ait demandé en toutes lettres : refusé, rien ne part', $ep && ($fbEtat()['publications'] ?? 0) === 0
-    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'attente', $tp);
-$qgo = tr_inserer('troop_questions', ['texte' => 'parfait, poste-le', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+    && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [(int) $af['id']]) === 'attente', $tp);
+$qgo = tr_inserer('ai_tro_questions', ['texte' => 'parfait, poste-le', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 [$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
 ok('« poste-le » : publié sur la Page de Halle, l\'action est faite', !$ep && str_contains($tp, 'Publié sur Facebook : Halle') && ($fbEtat()['publications'] ?? 0) === 1
-    && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [(int) $af['id']]) === 'fait', $tp);
+    && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [(int) $af['id']]) === 'fait', $tp);
 [$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => (int) $af['id']], ['question_id' => $qgo]);
 ok('le redemander ne republie pas', !$ep && str_contains($tp, 'déjà publié') && ($fbEtat()['publications'] ?? 0) === 1, $tp);
 tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Le pain du dimanche'], ['question_id' => $qf]);
-$af2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+$af2 = (int) tr_val("SELECT id FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
 [$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $af2]);
-ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$af2]) === 'fait'
-    && str_contains((string) tr_val('SELECT resultat FROM troop_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
+ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [$af2]) === 'fait'
+    && str_contains((string) tr_val('SELECT resultat FROM ai_tro_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
 
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/bilan', 'parametres' => ['periode' => 'mois', 'forcer' => '1']], []);
 ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
@@ -472,7 +472,7 @@ $svgOk = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect 
 $vis = $fbEtat()['visuels'] ?? [];
 $pngV = $vis ? base64_decode(substr((string) end($vis), strlen('data:image/png;base64,'))) : '';
 $dimV = $pngV !== '' ? getimagesizefromstring($pngV) : false;
-$apV = json_decode((string) tr_val("SELECT params FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1"), true);
+$apV = json_decode((string) tr_val("SELECT params FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1"), true);
 ok('le visuel au design system est rendu en PNG ×2 (2160×2700) et part au module Social ; l\'aperçu montre l\'image publiée', !$ev && $dimV && $dimV[0] === 2160 && $dimV[1] === 2700
     && str_starts_with((string) ($apV['images'][0] ?? ''), 'https://social.test/uploads/'), $tv);
 $imgs = fn(): array => file_exists("$tmp/social.json.img") ? file("$tmp/social.json.img", FILE_IGNORE_NEW_LINES) : [];
@@ -492,9 +492,9 @@ ok('un format hors design system : refusé', $ev && str_contains($tv, 'format re
 
 echo "Une mission en vrais processus\n";
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission en vrai']);
-$mid = (int) tr_val("SELECT id FROM troop_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");
+$mid = (int) tr_val("SELECT id FROM ai_tro_missions WHERE parent_id IS NULL AND genre = 'mission' ORDER BY id DESC");
 $fin = time() + 40; $st = '';
-while (time() < $fin) { $http('GET', 'questions.php'); $st = (string) tr_val('SELECT statut FROM troop_missions WHERE id = ?', [$mid]); if ($st === 'fini') break; usleep(500000); }
+while (time() < $fin) { $http('GET', 'questions.php'); $st = (string) tr_val('SELECT statut FROM ai_tro_missions WHERE id = ?', [$mid]); if ($st === 'fini') break; usleep(500000); }
 ok('les sous-agents ont tourné dans leurs processus et la mission est finie', $st === 'fini', "statut $st ; journal : " . @file_get_contents("$tmp/donnees/journaux/worker.log"));
 [$c, , $j] = $http('GET', 'questions.php');
 ok('questions.php : la liste et les missions', $c === 200 && count($j['questions']) >= 8 && $j['missions'][0]['enfants']);

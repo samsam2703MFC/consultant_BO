@@ -165,6 +165,23 @@ const REORG_TABLES = [
     'SM' => [   // Commercial
         'mar_prospect' => 'sm_prospect',
     ],
+    // Trooper (29/11/2026, Sam : « toutes les tables de la suite sont ai_tro_ ») : migration 007 ; Troop fait le même
+    // renommage s'il passe avant elle (trooper/src/schema.php, tr_schema_renommer).
+    'TRO' => [   // Trooper
+        'troop_reglages' => 'ai_tro_reglages',
+        'troop_regles' => 'ai_tro_regles',
+        'troop_regles_hist' => 'ai_tro_regles_hist',
+        'troop_conversations' => 'ai_tro_conversations',
+        'troop_messages' => 'ai_tro_messages',
+        'troop_questions' => 'ai_tro_questions',
+        'troop_missions' => 'ai_tro_missions',
+        'troop_actions' => 'ai_tro_actions',
+        'troop_memoire' => 'ai_tro_memoire',
+        'troop_depots' => 'ai_tro_depots',
+        'troop_classes' => 'ai_tro_classes',
+        'troop_api' => 'ai_tro_api',
+        'troop_dossier' => 'ai_tro_dossier',
+    ],
 ];
 
 /** Tous les renommages, tous domaines : [ancien => nouveau]. */

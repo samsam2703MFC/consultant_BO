@@ -18,7 +18,7 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   `docs/maquettes/portail-commercial/`. La **Prospection** y est passée le 19/11/2026 (Sam : « transvaser tout le
   /prospection/ dans le /commercial ») : page `/commercial/prospection/`, code `commercial/src/prospection.php` et
   `scouting_osm.php`, table `sm_prospect` (migration 006) ; l'ancienne adresse `/consulant_bo/prospection/` y renvoie.
-- **Trooper (« Troop »), l'assistant vocal du PDG** (28/11/2026, demande de Sam) : dossier `trooper/`, tables `troop_`,
+- **Trooper (« Troop »), l'assistant vocal du PDG** (28/11/2026, demande de Sam) : dossier `trooper/`, tables `ai_tro_` (`troop_` jusqu'au 29/11/2026, migration 007),
   page `/trooper/` et son API à côté d'elle (`trooper/public/trooper/api/`), derrière le mot de passe du siège. Relié aux
   dépôts GitHub et aux API de l'entreprise, il range ce que sait le PDG (idées, décisions, savoir-faire), audite avec des
   sous-agents et rédige le dossier de passation. Il lit la clé Claude par `erpCle` et le réglage `anthropic` du cockpit,
