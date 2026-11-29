@@ -5,6 +5,7 @@ use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Complaint\ComplaintAttachmentRepository;
 use App\Repositories\Complaint\ComplaintRepository;
+use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use GuzzleHttp\Psr7\CachingStream;
 
 class ComplaintCollectorService
@@ -14,7 +15,8 @@ class ComplaintCollectorService
         private ClientRepository $clientRepository,
         private ComplaintService $complaintService,
         private ComplaintRepository $complaintRepository,
-        private ComplaintAttachmentRepository $complaintAttachmentRepository
+        private ComplaintAttachmentRepository $complaintAttachmentRepository,
+        private ComplaintShopSyncRepository $shopSync
     )
     {
     }
@@ -206,7 +208,7 @@ class ComplaintCollectorService
         return true;
     }
 
-    private function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
+    protected function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
     {
         $headers = array_merge([
             'Content-Type: application/json',
@@ -302,7 +304,18 @@ class ComplaintCollectorService
         return $resp;
     }
 
-    public function sendComplaintUpdate($id)
+    /**
+     * La décision d'une réclamation → le panel des franchisés (webhook material-suppliers/complaints/update).
+     *
+     * Rend ['sent' => bool, 'skipped' => bool, 'code' => ?int, 'message' => string] et garde le résultat
+     * (n_complaint_shop_sync) : un refus du panel ne passe plus inaperçu (29.11.2026 — « Reklamacja uznana » s'affichait
+     * alors que le panel refusait ; CMP-3-02C3439662F45F26 restait « en vérification » au panel). skipped : client sans
+     * accès boutique, rien à envoyer.
+     *
+     * $shopQty : la quantité acceptée dans l'unité du panel, quand elle diffère des pièces de l'ERP (une soupe
+     * « 6 x 1 l » comptée 1 au panel, 6 pièces ici). Sans elle, la quantité acceptée de l'ERP part telle quelle.
+     */
+    public function sendComplaintUpdate($id, ?float $shopQty = null): array
     {
         $complaint = $this->complaintRepository->first(['id' => $id]);
         if (!$complaint) {
@@ -314,35 +327,25 @@ class ComplaintCollectorService
         }
 
         if(is_null($franchiseeClient['credentials']) || $franchiseeClient['credentials'] == ""){
-            return true;
+            return ['sent' => false, 'skipped' => true, 'code' => null, 'message' => 'Klient bez połączenia ze sklepem.'];
         }
 
         $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
         $secretHex = $credentials['secret'] ?? null;
         $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
-
-
-        if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
-            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] missing or invalid webhook_base_url for client id=' . $franchiseeClient['id']);
-            return null;
-        }
-        if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
-            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] missing or invalid secret for client id=' . $franchiseeClient['id']);
-            return null;
-        }
-
         $shopUid = $franchiseeClient['franchisee_uid'] ?? null;
-        if (!$shopUid) {
-            // bez shop_uid nie jedziemy dalej
-            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] missing shop_uid for client id=' . $franchiseeClient['id']);
-            return null;
-        }
 
+        $config = null;
         if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
-            throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
+            $config = 'brak adresu sklepu (webhooks_base_url)';
+        } elseif (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
+            $config = 'brak klucza sklepu (secret)';
+        } elseif (!$shopUid) {
+            $config = 'brak identyfikatora sklepu (franchisee_uid)';
         }
-        if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
-            throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
+        if ($config !== null) {
+            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] ' . $config . ' for client id=' . $franchiseeClient['id']);
+            return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', null);
         }
 
         $updatePayload = [
@@ -353,9 +356,13 @@ class ComplaintCollectorService
             'franchisee_uid' => $franchiseeClient['franchisee_uid'],
             'secret' => $credentials['secret'] ?? '',
         ];
+        $sentQty = null;
         if (($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT') {
             $updatePayload['compensation_method'] = $complaint['compensation_method'];
-            $updatePayload['accepted_qty'] = $complaint['accepted_quantity'] ?? 0;
+            // La quantité pour le panel : entière quand elle l'est (1, pas 1.0).
+            $updatePayload['accepted_qty'] = $shopQty !== null ? (floor($shopQty) == $shopQty ? (int) $shopQty : $shopQty)
+                : ($complaint['accepted_quantity'] ?? 0);
+            $sentQty = (float) $updatePayload['accepted_qty'];
         }
         $jsonPayload = json_encode($updatePayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
@@ -370,10 +377,49 @@ class ComplaintCollectorService
         ]);
 
         if ($curlErr || $code < 200 || $code >= 300) {
-            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl);
-            return false;
+            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl
+                . ' body=' . mb_substr((string) $body, 0, 500));
+            $message = ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr);
+            return $this->shopResult((int) $id, $complaint, false, $code ?: null, $message, $sentQty);
         }
 
-        return json_decode($body, true) ?: [];
+        return $this->shopResult((int) $id, $complaint, true, $code, '', $sentQty);
+    }
+
+    /** Le résultat d'un envoi, gardé sur la réclamation (n_complaint_shop_sync). */
+    private function shopResult(int $id, array $complaint, bool $sent, ?int $code, string $message, ?float $qty): array
+    {
+        $this->shopSync->record($id, $sent, $code, $message, $complaint['acceptance_status'] ?? null, $qty);
+        return ['sent' => $sent, 'skipped' => false, 'code' => $code, 'message' => $message];
+    }
+
+    /** Ce que le panel dit de son refus : le message de sa réponse JSON, sinon le début du corps. */
+    public static function panelMessage(string $body, ?string $curlErr = null): string
+    {
+        if ($curlErr) {
+            return 'brak połączenia ze sklepem (' . $curlErr . ')';
+        }
+        $j = json_decode($body, true);
+        if (is_array($j)) {
+            $parts = [];
+            foreach (['message', 'error', 'detail', 'description'] as $k) {
+                $v = $j[$k] ?? null;
+                if (is_array($v)) {
+                    $v = $v['message'] ?? json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                }
+                if (is_string($v) && trim($v) !== '') {
+                    $parts[] = trim($v);
+                    break;
+                }
+            }
+            if (!empty($j['errors'])) {
+                $parts[] = is_string($j['errors']) ? $j['errors'] : json_encode($j['errors'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
+            if ($parts) {
+                return mb_substr(implode(' ', $parts), 0, 400);
+            }
+        }
+        $t = trim((string) preg_replace('/\s+/', ' ', strip_tags($body)));
+        return $t !== '' ? mb_substr($t, 0, 300) : 'sklep nie podał powodu';
     }
 }

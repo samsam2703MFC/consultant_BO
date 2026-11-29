@@ -412,3 +412,4 @@
 2026-11-29T04:19:40Z SOP du dashboard magasin : article v1.13, SOP v1.10 (vitrine repliée par défaut, résumé du jour face à l'attendu, barre J−7 rose pâle, écart du duel en mots)
 2026-11-29T06:20:26Z Mon catalogue : les dessins du Marketing (couverture, illustrations de gamme, pictogrammes) et ses photos à une adresse que le navigateur du dashboard joint
 2026-11-29T06:23:42Z Réclamations fournisseur : une acceptée sans message est réglée, pas ouverte (seules NEW / IN_REVIEW restent ouvertes) ; « en vérification » nommé ; plus de « quantité acceptée 0 » avant la décision
+2026-11-29T06:51:38Z ERP Reklamacje : la décision envoyée au panel dit si elle est passée (badge « sklep nie przyjął decyzji », message du panel, n_complaint_shop_sync, migration 259) ; « Wyślij ponownie do sklepu », quantité dans l'unité du panel

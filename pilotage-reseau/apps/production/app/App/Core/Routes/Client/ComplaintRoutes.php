@@ -14,6 +14,12 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxUpdateFranchiseComplaint'
     ]);
 
+    // Decyzja → sklep (29.11.2026) : wyślij ponownie decyzję, której system franczyzy nie przyjął.
+    $r->addRoute('POST', '/ajax/franchise-complaints/{id:\d+}/resend', [
+        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
+        'method'     => 'ajaxResendFranchiseComplaint'
+    ]);
+
 
 
 
