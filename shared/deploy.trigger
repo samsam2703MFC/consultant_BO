@@ -418,4 +418,5 @@
 2026-11-29T07:19:05Z Trooper : plafond de 3 € par jour, vérifié avant chaque appel à Claude
 2026-11-29T07:38:05Z ERP Reklamacje : « Decyzja spoza ERP » — décision envoyée au panel par la clé CMP-… d'une réclamation jamais reçue par l'ERP (migration 260, journal sur la page)
 2026-11-29T07:40:25Z Mon équipe : l'assistant de la semaine prend le CA N-1 × coefficient (tableau heures · budget 17–20 % · CA · commandes N-1), coupe d'abord dans les temps morts, et les horaires coupés (option, seuils par magasin)
+2026-11-29T07:58:35Z Audit du dashboard magasin : « Retirer de l'horaire de la semaine » renvoie vers « Absente ou en congé » ; l'assistant lit le vrai nombre d'inscrits à la carte de fidélité ; 629 lignes de code mort retirées (écran inchangé) ; la note du jour revient dans l'Opérationnel ; le plan d'action rebranché (notification, rail)
 2026-11-29T07:59:58Z Trooper : bouton Analyse complète et audit (demande expresse du PDG, plafond à part)
