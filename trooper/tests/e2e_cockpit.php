@@ -65,7 +65,7 @@ $lc = fn() => array_map(fn($l) => json_decode($l, true), @file("$S/cockpit/cockp
 // ces lectures-là s'intercalent dans le journal quand la mesure a expiré (les 3 échecs « intermittents » d'avant)
 $lf = fn() => array_values(array_filter($lc(), fn($x) => str_starts_with((string) parse_url((string) ($x['uri'] ?? ''), PHP_URL_PATH), '/formation/')));
 // le journal sans les lectures des questions des postes (même raison) : ce que la question du PDG a fait envoyer
-$lt = fn() => array_values(array_filter($lc(), fn($x) => !preg_match('#/api/cockpit/(taches/classement|fournisseurs/reclamations|controles/qualite|stores|exploitation/(reseau|jour|periode)|analyse/pnl/mois|marketing/(avis|hub))$#',
+$lt = fn() => array_values(array_filter($lc(), fn($x) => !preg_match('#/api/cockpit/(taches/classement|fournisseurs/reclamations|controles/qualite|stores|exploitation/(reseau|jour|periode)|analyse/pnl/mois|leviers/magasins|marketing/(avis|hub))$#',
     (string) parse_url((string) ($x['uri'] ?? ''), PHP_URL_PATH))));
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, lis la formation']);
 $r = $lf();
