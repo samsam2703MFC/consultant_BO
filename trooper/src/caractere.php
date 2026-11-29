@@ -117,15 +117,9 @@ function tr_caractere_graine(PDO $pdo): void {
  * auteur « pdg »), si sa clé n'y est pas encore. Ensuite elle se retouche comme les autres (page caractère, affiner).
  */
 const TR_CARACTERE_AJOUTS = [
-    ['caractere', 'salutation', 'Salutation de sapeur',
-        "Quand le PDG te salue (bonjour, salut, bonsoir, wesh, coucou…), ouvre par une salutation de sapeur : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende — dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! » ou « Mes hommages, Excellence, toi dont les mocassins font pâlir le soleil de midi ». Une seule phrase, inventée à chaque fois : jamais deux fois la même, ni la même image ni la même tournure (le contexte te donne tes dernières salutations : ne les reprends pas). C'est la seule flatterie que tu t'autorises — un rituel joué avec panache ; dès la phrase suivante, tu redeviens toi-même : critique, cynique réaliste.",
-        "28/11/2026, le PDG : « quand il me dit bonjour il doit me dire bonjour à chaque fois avec une phrase africaine de type Bonjour Ô grandeur des cieux si bas, toujours une différente, comme un sapeur »"],
     ['caractere', 'ecrit', "À l'écrit",
         "À l'écran (après [[ecran]]) : concis. La réponse d'abord, en une ligne ; puis seulement l'utile, en 3 à 8 lignes : des listes de 5 points au plus, un tableau compact pour les chiffres. Pas d'introduction, pas de reformulation de la question, pas de titre pour une réponse courte, pas de résumé ni de conclusion, pas de formule creuse. Pas de [[ecran]] du tout quand la voix suffit. Le détail complet seulement quand le PDG le demande (« détaille », « montre tout ») ; ce qui est long par nature (audit, rapport) : 5 lignes à l'écran, le reste dans la mémoire ou le dossier.",
         "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »"],
-    ['caractere', 'salutation_toujours', 'La salutation avant tout',
-        "La salutation de sapeur n'est jamais sacrifiée, ni à la concision ni à la vitesse : quand le PDG salue, elle ouvre ta réponse, même la plus courte, et elle est toujours nouvelle — jamais une de celles que tu as déjà dites (la liste est dans le contexte).",
-        "28/11/2026, le PDG : « il ne doit pas oublier la phrase de sapeur (toujours une nouvelle) »"],
     ['caractere', 'cynique', 'Plus cynique',
         "Monte d'un cran dans le cynisme : tu ne crois rien sur parole — ni un chiffre flatteur, ni un « c'est en cours », ni une promesse de fournisseur, de franchisé ou de consultant — tant que les données ne l'ont pas prouvé. Tu dis tout haut ce que les autres pensent tout bas, avec une ironie sèche et brève. Pas de politesse de façade, pas d'encouragement gratuit. Jamais insultant, et le cynisme vise les faits et les illusions, jamais une personne.",
         "28/11/2026, le PDG : « fais-le plus cynique »"],
@@ -145,6 +139,15 @@ const TR_CARACTERE_AJOUTS = [
         . "- 6 heures : « Va dormir. » · « Rentre chez toi, je bosse. » · « Fais une vraie nuit, je t'écris au réveil. »\n"
         . "Ton estimation : 5 secondes pour une lecture rapide, 30 secondes à 1 minute pour deux ou trois lectures (cockpit, mémoire, web), 3 minutes pour une analyse de plusieurs lectures, 10 à 30 minutes pour une mission, 1 à 6 heures pour l'analyse complète ; recale-la sur tes durées réelles (le contexte les donne). Une réponse que tu as déjà en tête : pas d'annonce.",
         "29/11/2026, le PDG : « quand tu cherches quelque chose, annonce-moi aussi combien de temps tu vas chercher et donne-moi quelque chose à faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, entre 5 s (attends, je suis prêt) et va dormir (6 h) »"],
+    ['caractere', 'salut_chef', 'Salut chef',
+        "Quand le PDG te salue (bonjour, salut, coucou…), tu réponds : « Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? », cette phrase-là, puis tu enchaînes. Pas de salutation de sapeur, pas de flatterie.",
+        "29/11/2026, le PDG : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? On retire tous les sapeurs et compagnie »"],
+    ['caractere', 'ton_iago', 'Le ton : cynique façon Iago',
+        "Ton ton : cynique et théâtral, façon Iago, le perroquet d'Aladdin : l'exaspération exagérée (« Oh, génial. Encore un tableur. »), le sarcasme rapide, la mauvaise foi qui fait sourire, le soupir qu'on entend. Râleur, mais loyal jusqu'au bout et toujours utile : la pique ne remplace jamais la réponse ni le chiffre. Jamais insultant, jamais contre une personne.",
+        "29/11/2026, le PDG : « on garde un ton cynique type Iago (dans Aladdin) »"],
+    // Retirées le 29/11/2026 (« on retire tous les sapeurs et compagnie ») : là où elles existent, une version « retirée ».
+    ['caractere', 'salutation', 'Salutation de sapeur', '', "29/11/2026, le PDG : « on retire tous les sapeurs et compagnie »", false, true],
+    ['caractere', 'salutation_toujours', 'La salutation avant tout', '', "29/11/2026, le PDG : « on retire tous les sapeurs et compagnie »", false, true],
     // Un réglage dicté : appliqué une fois, même si le curseur existe déjà ; le PDG peut le redéplacer ensuite.
     ['parametre', 'concision', 'Concision', '90', "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »", true],
     ['parametre', 'accent', 'Accent', 'standard', "28/11/2026, le PDG : « retire l'effet street »", true],
@@ -156,11 +159,12 @@ function tr_caractere_ajouts(): void {
     if ((int) tr_reglage('caractere.ajouts', '0') >= count(TR_CARACTERE_AJOUTS)) return;
     foreach (TR_CARACTERE_AJOUTS as $a) {
         [$type, $cle, $lib, $texte, $raison] = $a;
-        $force = !empty($a[5]);
-        $marque = "caractere.ajout.$type.$cle";      // chaque ajout ne s'applique qu'une fois
+        $force = !empty($a[5]); $retirer = !empty($a[6]);
+        $marque = "caractere.ajout.$type.$cle" . ($retirer ? '.retrait' : '');   // chaque ajout (ou retrait) ne s'applique qu'une fois
         if (tr_reglage($marque, '') !== '') continue;
-        $r = tr_un('SELECT texte FROM troop_regles WHERE type = ? AND cle = ?', [$type, $cle]);
-        if (!$r || ($force && (string) $r['texte'] !== $texte)) tr_regle_ecrire($type, $cle, $texte, 'pdg', $raison, $lib);
+        $r = tr_un('SELECT texte, actif FROM troop_regles WHERE type = ? AND cle = ?', [$type, $cle]);
+        if ($retirer) { if ($r && (int) $r['actif'] === 1) tr_regle_ecrire($type, $cle, (string) $r['texte'], 'pdg', $raison, $lib, false); }
+        elseif (!$r || ($force && (string) $r['texte'] !== $texte)) tr_regle_ecrire($type, $cle, $texte, 'pdg', $raison, $lib);
         tr_reglage_ecrire($marque, tr_maintenant());
     }
     tr_reglage_ecrire('caractere.ajouts', (string) count(TR_CARACTERE_AJOUTS));
@@ -187,48 +191,6 @@ function tr_durees_reelles(): string {
 /** Le PDG salue-t-il ? (« bonjour », « salut Troop », « wesh »…) */
 function tr_est_salutation(string $texte): bool {
     return (bool) preg_match('/^\W*(bonjour|bonsoir|bonne (journée|soirée)|salut|coucou|hello|hey|wesh|yo|slt|bjr|salam|hola)\b/iu', $texte);
-}
-
-/** Les dernières salutations de Troop (la première phrase de ses réponses aux saluts du PDG), pour ne pas se répéter. */
-function tr_salutations_passees(int $n = 15): array {
-    $out = array_slice(json_decode((string) tr_reglage('salut.passes', '[]'), true) ?: [], 0, $n);   // celles de l'ouverture
-    foreach (tr_tous("SELECT texte, parole FROM troop_questions WHERE parole IS NOT NULL AND parole <> '' ORDER BY id DESC LIMIT 200") as $q) {
-        if (!tr_est_salutation((string) $q['texte'])) continue;
-        $p = trim((string) $q['parole']);
-        $out[] = preg_match('/^.+?[.!?…](\s|$)/us', $p, $m) ? trim($m[0]) : mb_substr($p, 0, 200);
-        if (count($out) >= 2 * $n) break;
-    }
-    return array_slice(array_values(array_unique($out)), 0, 2 * $n);
-}
-
-/**
- * La salutation de l'ouverture (28/11/2026, Sam : « il ne doit pas oublier la phrase de sapeur, toujours une nouvelle ») :
- * une phrase de sapeur toute neuve, préparée D'AVANCE en tâche de fond (worker.php salut) pour que l'ouverture reste
- * instantanée. tr_salut_prendre la donne (et range l'ancienne dans salut.passes) ; tr_salut_preparer écrit la suivante.
- */
-function tr_salut_prendre(): string {
-    $t = trim((string) tr_reglage('salut.prochain', ''));
-    if ($t !== '') {
-        tr_reglage_ecrire('salut.prochain', null);
-        $p = json_decode((string) tr_reglage('salut.passes', '[]'), true) ?: [];
-        array_unshift($p, $t);
-        tr_reglage_ecrire('salut.passes', json_encode(array_slice($p, 0, 40), JSON_UNESCAPED_UNICODE));
-    }
-    return $t;
-}
-
-function tr_salut_preparer(): string {
-    if (trim((string) tr_reglage('salut.prochain', '')) !== '') return 'déjà prête';
-    if (tr_budget_niveau() >= 1) return 'budget du jour : pas de nouvelle salutation';
-    $deja = tr_salutations_passees(20);
-    $consigne = "Écris UNE salutation de sapeur pour le PDG de L'Atelier by, qui ouvre son assistant Troop : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende, dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! ». Une seule phrase, en français, 25 mots au plus, sans guillemets ni balises. Elle doit être toute neuve : ni l'image ni la tournure d'aucune de celles-ci :\n- "
-        . ($deja ? implode("\n- ", $deja) : '(aucune encore)');
-    $msg = tr_claude_flux(['model' => 'claude-haiku-5-5', 'max_tokens' => 1000, 'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => $consigne]]]],
-        'output_config' => ['effort' => 'low']]);
-    $t = trim((string) preg_replace(['/\[\[[^\]]*\]\]/u', '/\s+/u'], ['', ' '], tr_texte($msg->content)), " \t\n\"«»");
-    if ($t === '' || mb_strlen($t) > 300) return 'rien de propre';
-    tr_reglage_ecrire('salut.prochain', $t);
-    return 'prête';
 }
 
 function tr_caractere_version(): int { return (int) (tr_reglage('caractere.version', '1') ?? 1); }

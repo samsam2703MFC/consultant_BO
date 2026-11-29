@@ -54,10 +54,13 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
 - **Règles dictées après la version 1** (`TR_CARACTERE_AJOUTS`, `src/caractere.php`) : écrites une fois dans
-  `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres. La première :
-  la **salutation de sapeur** (28/11/2026, Sam : « quand il me dit bonjour… une phrase africaine de type Bonjour Ô
-  grandeur des cieux si bas, toujours une différente, comme un sapeur »). Quand le PDG salue (`tr_est_salutation`),
-  le contexte rappelle à Troop ses 15 dernières salutations (`tr_salutations_passees`) pour qu'il ne se répète pas.
+  `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres ; une entrée
+  « retirer » (7e champ) passe une règle existante en « retirée », une fois (marque `….retrait`).
+- **Salut chef, ton Iago** (29/11/2026, Sam : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On
+  construit quoi aujourd'hui ? On retire tous les sapeurs et compagnie. On garde un ton cynique type Iago (dans
+  Aladdin) ») : règles `salut_chef` (cette phrase quand le PDG salue ; le contexte la rappelle) et `ton_iago` ; les
+  règles de sapeur (`salutation`, `salutation_toujours`, 28/11) sont retirées, `api/salut.php` et la salutation
+  préparée en tâche de fond (`worker.php salut`) n'existent plus ; l'ouverture dit la phrase de toujours.
 - **Les SMS par SMSAPI** (28/11/2026, Sam : « rajoute la possibilité d'envoyer des SMS via SMSAPI ») : `src/sms.php`.
   L'outil `envoyer_sms` PRÉPARE un SMS (`troop_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
   l'écran (`questions.php`, op confirmer). Jeton : roue → Clé API → SMSAPI (réglage secret `sms.smsapi_cle`), sinon
@@ -193,10 +196,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   filtrée continue d'un tour à l'autre (appel dans une réponse ; recherches avec `caller` et résultat dans la suivante,
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
-- **La salutation de sapeur à l'ouverture** (Sam : « il ne doit pas oublier la phrase de sapeur, toujours une
-  nouvelle ») : `api/salut.php` donne une salutation préparée d'avance (`salut.prochain`, `worker.php salut`,
-  `tr_salut_preparer`) et lance la suivante ; les salutations dites (`salut.passes`) comptent parmi celles à ne pas
-  reprendre. Règle dictée « La salutation avant tout » : jamais sacrifiée à la concision.
+
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

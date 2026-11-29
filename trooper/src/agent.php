@@ -215,10 +215,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
     if (tr_budget_niveau() >= 1) { $j = tr_budget_jour();
         $l[] = sprintf('Budget du jour presque épuisé (≈ %s € dépensés sur %s €) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_euros($j['depense']), tr_euros($j['budget'])); }
-    if ($texte !== '' && tr_est_salutation($texte)) {
-        $deja = tr_salutations_passees();
-        $l[] = 'Le PDG te salue : ouvre par une salutation de sapeur toute neuve.' . ($deja ? " Tes dernières, à ne pas reprendre :\n- " . implode("\n- ", $deja) : '');
-    }
+    if ($texte !== '' && tr_est_salutation($texte)) $l[] = "Le PDG te salue : « Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? »";
     if (($d = tr_durees_reelles()) !== '') $l[] = $d;   // pour annoncer juste combien de temps il va chercher
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
     if ($ch !== '') { $l[] = $ch; tr_maj('troop_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
