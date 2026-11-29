@@ -155,7 +155,7 @@ function tr_jauge_normale(array $j, int $i = 0): array {
     unset($j['sens'], $j['objectif']);
     $j['haut'] = (float) ($j['haut'] ?? 1); $j['bas'] = (float) ($j['bas'] ?? 0);
     if ($j['haut'] == $j['bas']) $j['haut'] = $j['bas'] + 1;
-    $j['poids'] = max(0, min(10, (int) $j['poids']));
+    $j['poids'] = max(0.0, min(100.0, round((float) $j['poids'], 2)));
     if ($j['op'] === '' || !is_array($j['b'])) { $j['op'] = ''; $j['b'] = null; }
     return $j;
 }
@@ -227,14 +227,14 @@ function tr_ctrl_ponderation(int $id): array {
     $r = json_decode((string) tr_reglage('humeurs.ctrl', '{}'), true) ?: [];
     $x = $r[(string) $id] ?? [];
     $h = is_numeric($x['haut'] ?? null) ? (float) $x['haut'] : 100.0; $b = is_numeric($x['bas'] ?? null) ? (float) $x['bas'] : 80.0;
-    return ['poids' => max(0, min(10, (int) ($x['poids'] ?? 1))), 'haut' => $h, 'bas' => $h == $b ? $h - 20 : $b];
+    return ['poids' => max(0.0, min(100.0, round((float) ($x['poids'] ?? 1), 2))), 'haut' => $h, 'bas' => $h == $b ? $h - 20 : $b];
 }
 function tr_ctrl_ponderation_ecrire(int $id, $poids, $haut, $bas): void {
-    if (!is_numeric($poids) || (int) $poids < 0 || (int) $poids > 10) throw new InvalidArgumentException('poids : de 0 à 10');
+    if (!is_numeric($poids) || (float) $poids < 0 || (float) $poids > 100) throw new InvalidArgumentException('poids : sa part du score, de 0 à 100 %');
     foreach (['point haut' => $haut, 'point bas' => $bas] as $n => $v) if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) throw new InvalidArgumentException("$n : la part des magasins qui répondent oui, de 0 à 100 %");
     if ((float) $haut == (float) $bas) throw new InvalidArgumentException('le point haut et le point bas doivent être différents');
     $r = json_decode((string) tr_reglage('humeurs.ctrl', '{}'), true) ?: [];
-    $r[(string) $id] = ['poids' => (int) $poids, 'haut' => (float) $haut, 'bas' => (float) $bas];
+    $r[(string) $id] = ['poids' => round((float) $poids, 2), 'haut' => (float) $haut, 'bas' => (float) $bas];
     tr_reglage_ecrire('humeurs.ctrl', json_encode($r));
     $role = (string) tr_val('SELECT poste FROM ai_tro_controles WHERE id = ?', [$id]);
     if ($role !== '') tr_reglage_ecrire("humeurs.mesure.$role", '');
@@ -281,13 +281,13 @@ function tr_jauge_preparer(array $in, bool $essai = false): array {
     if (!$essai && ($ind === '' || mb_strlen($ind) > 160)) throw new InvalidArgumentException('la question : 160 caractères au plus');
     [$haut, $bas] = tr_points($in, $essai);
     $poids = $in['poids'] ?? 1;
-    if (!is_numeric($poids) || (int) $poids < 0 || (int) $poids > 10) throw new InvalidArgumentException('poids : de 0 à 10');
+    if (!is_numeric($poids) || (float) $poids < 0 || (float) $poids > 100) throw new InvalidArgumentException('poids : sa part du score, de 0 à 100 %');
     $type = (string) ($in['type'] ?? 'nombre');
     if (!isset(TR_JAUGE_TYPES[$type])) throw new InvalidArgumentException('type de réponse : ' . implode(', ', array_keys(TR_JAUGE_TYPES)));
     $op = (string) ($in['op'] ?? '');
     if (!isset(TR_JAUGE_OPS[$op])) throw new InvalidArgumentException('opération : aucune, +, −, ×, ÷ ou ÷ en %');
     $j = ['indicateur' => $ind !== '' ? mb_substr($ind, 0, 160) : 'Essai', 'type' => $type, 'haut' => $haut, 'bas' => $bas,
-        'poids' => (int) $poids, 'unite' => mb_substr(trim((string) ($in['unite'] ?? '')), 0, 20)] + tr_jauge_partie($in) + ['op' => $op, 'b' => null];
+        'poids' => round((float) $poids, 2), 'unite' => mb_substr(trim((string) ($in['unite'] ?? '')), 0, 20)] + tr_jauge_partie($in) + ['op' => $op, 'b' => null];
     if ($op !== '') {
         if (!is_array($in['b'] ?? null)) throw new InvalidArgumentException('la seconde demande (B) manque');
         $j['b'] = tr_jauge_partie($in['b']);
@@ -659,6 +659,7 @@ function tr_poste_question_ordre(array $in, array $ctx): string {
         if ($donne('point_bas')) $j['bas'] = $in['point_bas'];
         $j += ['source' => 'cockpit', 'poids' => 1, 'type' => 'nombre'];
         $nid = tr_jauge_ecrire($role, ['id' => $action === 'modifier' ? $id : ''] + $j);
+        if ($donne('part')) tr_poids_part($role, 'j:' . $nid, $in['part']);
         return 'Question chiffrée ' . ($action === 'ajouter' ? "ajoutée (j:$nid)" : 'changée') . ".\n\n" . tr_poste_questions_texte($role);
     }
     if ($sorte !== 'ouinon') throw new InvalidArgumentException('sorte : chiffre, ouinon ou rapport');
@@ -671,5 +672,31 @@ function tr_poste_question_ordre(array $in, array $ctx): string {
     $nid = tr_controle_ecrire(['poste' => $role, 'id' => $action === 'modifier' ? (int) $id : 0] + $c);
     $pd = tr_ctrl_ponderation($nid);
     tr_ctrl_ponderation_ecrire($nid, $donne('poids') ? $in['poids'] : $pd['poids'], $donne('point_haut') ? $in['point_haut'] : $pd['haut'], $donne('point_bas') ? $in['point_bas'] : $pd['bas']);
+    if ($donne('part') && $c['actif']) tr_poids_part($role, 'c:' . $nid, $in['part']);
     return 'Question oui / non ' . ($action === 'ajouter' ? "ajoutée (c:$nid)" : 'changée') . ($sms ? ' — INACTIVE : une alerte SMS attend que le PDG l\'active au back office' : '') . ".\n\n" . tr_poste_questions_texte($role);
+}
+
+
+/**
+ * Fixe la PART d'une question dans le score de son poste, en % (29/11/2026, Sam : « le poids : plutôt en % de la somme
+ * totale ») : la question prend $part ; les autres questions pondérées (poids > 0) se partagent les 100 − $part restants
+ * dans leurs proportions d'avant. Les poids deviennent des parts : leur somme fait 100. $cle : j:<id> ou c:<numéro>.
+ */
+function tr_poids_part(string $role, string $cle, $part): void {
+    if (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
+    if (!is_numeric($part) || (float) $part < 0 || (float) $part > 100) throw new InvalidArgumentException('sa part du score : de 0 à 100 %');
+    $part = round((float) $part, 2);
+    $qs = tr_questions_ponderees($role);
+    if (!in_array($cle, array_column($qs, 'cle'), true)) throw new InvalidArgumentException('question inconnue (ou inactive)');
+    $autres = array_values(array_filter($qs, static fn($q) => $q['cle'] !== $cle && $q['poids'] > 0));
+    $somme = array_sum(array_column($autres, 'poids'));
+    $neuf = [$cle => $part];
+    foreach ($autres as $q) $neuf[$q['cle']] = $somme > 0 ? round($q['poids'] * (100 - $part) / $somme, 2) : 0.0;
+    // les chiffres : un seul rangement ; les oui / non : leur pondération
+    $js = tr_jauges_de($role); $change = false;
+    foreach ($js as &$j) if (isset($neuf['j:' . $j['id']])) { $j['poids'] = $neuf['j:' . $j['id']]; $change = true; }
+    unset($j);
+    if ($change) tr_jauges_ranger($role, $js);
+    foreach ($neuf as $k => $p) if (str_starts_with($k, 'c:')) { $pd = tr_ctrl_ponderation((int) substr($k, 2)); tr_ctrl_ponderation_ecrire((int) substr($k, 2), $p, $pd['haut'], $pd['bas']); }
+    tr_reglage_ecrire("humeurs.mesure.$role", '');
 }

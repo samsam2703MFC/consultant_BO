@@ -66,6 +66,7 @@ tr_api(function () {
                 case 'controle': $GLOBALS['TR_CTRL_ID'] = tr_controle_ecrire($in);
                     // son poids et ses points haut et bas (en % des magasins qui répondent oui), réglés avec lui
                     if (isset($in['poids']) || isset($in['haut'])) tr_ctrl_ponderation_ecrire($GLOBALS['TR_CTRL_ID'], $in['poids'] ?? 1, $in['haut'] ?? 100, $in['bas'] ?? 80);
+                    if (isset($in['part']) && $in['part'] !== '' && !empty($in['actif'])) tr_poids_part((string) ($in['poste'] ?? ''), 'c:' . $GLOBALS['TR_CTRL_ID'], $in['part']);
                     break;
                 case 'controle_tester': {
                     $id = (int) ($in['id'] ?? 0); $c = null;
@@ -88,7 +89,10 @@ tr_api(function () {
                 case 'humeurs': tr_humeurs_ecrire($in); break;
                 // les indicateurs d'un poste : ses demandes à l'API, seuil bas et haut, l'écart divisé par 5
                 // l'indicateur voyage dans « jauge » : son champ « op » (A ÷ B…) n'est pas l'opération du back office
-                case 'jauge': $GLOBALS['TR_JAUGE_ID'] = tr_jauge_ecrire((string) ($in['poste'] ?? ''), (is_array($in['jauge'] ?? null) ? $in['jauge'] : []) + ['id' => (string) ($in['id'] ?? '')]); break;
+                case 'jauge': $GLOBALS['TR_JAUGE_ID'] = tr_jauge_ecrire((string) ($in['poste'] ?? ''), (is_array($in['jauge'] ?? null) ? $in['jauge'] : []) + ['id' => (string) ($in['id'] ?? '')]);
+                    if (isset($in['part']) && $in['part'] !== '') tr_poids_part((string) ($in['poste'] ?? ''), 'j:' . $GLOBALS['TR_JAUGE_ID'], $in['part']);   // sa part du score, en %
+                    break;
+                case 'part': tr_poids_part((string) ($in['poste'] ?? ''), (string) ($in['cle'] ?? ''), $in['part'] ?? null); break;
                 case 'jauge_essai': $GLOBALS['TR_JAUGE_ESSAI'] = tr_jauge_essai(is_array($in['jauge'] ?? null) ? $in['jauge'] : []); break;   // l'assistant : rien n'est enregistré
                 case 'jauge_supprimer': tr_jauge_supprimer((string) ($in['poste'] ?? ''), (string) ($in['id'] ?? '')); break;
                 case 'jauge_origine': tr_jauges_origine((string) ($in['poste'] ?? '')); break;

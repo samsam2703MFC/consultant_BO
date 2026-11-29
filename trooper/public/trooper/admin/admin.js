@@ -239,15 +239,15 @@
         else { dem = `<small>${esc(x.item.src || '—')}</small>`; obj = '<small>✅ attendu</small></td><td class="c"><small>—</small>'; rep = '<small class="aide">le poste répond dans son rapport</small>'; }
         const pc = me && me.pct !== null && me.pct !== undefined ? `<b>${J.pct(me.pct)}</b> ${J.hb(J.humeurDe(g.echelle, me.pct))}` : '—';
         return `<tr><td class="n">${i + 1}</td><td><b>${esc(x.q)}</b></td><td><span class="sorte s-${x.sorte}">${J.SORTES[x.sorte][0]}</span></td><td>${dem}</td><td class="c">${obj}</td>
-          <td class="c">${x.poids === null ? '<small>—</small>' : `<b>${x.poids}</b><small>${total ? Math.round(x.poids / total * 100) : 0} % du score</small>`}</td><td class="c">${rep}</td><td class="c">${pc}</td><td>${alerte}</td>
+          <td class="c">${x.poids === null ? '<small>—</small>' : `<b>${total ? J.nb(Math.round(x.poids / total * 1000) / 10) : 0} %</b><small>du score</small>`}</td><td class="c">${rep}</td><td class="c">${pc}</td><td>${alerte}</td>
           <td class="actions">${x.sorte !== 'rapport' ? `<button class="btn petit" data-q-test="${esc(x.cle)}">Tester la réponse</button>` : ''}<button class="btn petit" data-q-edit="${esc(x.cle)}">Modifier</button></td></tr>`;
       };
       const differe = JSON.stringify(g.lignes.map(({ valeurs, ...x }) => x)) !== JSON.stringify(g.defaut);
       return `<div class="carte"><div class="ligne"><h2 style="margin:0">Ses questions : ses contrôles et son rapport</h2><span class="esp"></span><span>Score : ${J.resume(p.id)}</span></div>
-        <p class="aide" style="margin:6px 0 10px">Chaque question, sa demande à la bibliothèque d'API, son point haut (H1) et son point bas (H5), et son poids. Le normal (H3, 100 %) est le milieu des points ; chaque réponse devient un % de l'objectif (point haut = 115 %, point bas = 85 %) ; la moyenne pondérée, en bas, donne l'humeur du poste par son échelle (onglet Ses 5 humeurs) : 100 % = le normal = H3. Les questions « dans son rapport », le poste y répond sans poids.</p>
-        ${qs.length ? `<div class="defile"><table class="grille indic-tab q-tab"><thead><tr><th class="n">#</th><th>La question</th><th>Sorte</th><th>Demande à l'API</th><th class="c">Point haut<small>H1, très content</small></th><th class="c">Point bas<small>H5, pas content du tout</small></th><th class="c">Poids</th><th class="c">Réponse</th><th class="c">% de l'objectif</th><th>Alerte</th><th></th></tr></thead>
+        <p class="aide" style="margin:6px 0 10px">Chaque question, sa demande à la bibliothèque d'API, son point haut (H1) et son point bas (H5), et sa part du score (en %, le total fait 100 %). Le normal (H3, 100 %) est le milieu des points ; chaque réponse devient un % de l'objectif (point haut = 115 %, point bas = 85 %) ; la moyenne pondérée, en bas, donne l'humeur du poste par son échelle (onglet Ses 5 humeurs) : 100 % = le normal = H3. Les questions « dans son rapport », le poste y répond sans poids.</p>
+        ${qs.length ? `<div class="defile"><table class="grille indic-tab q-tab"><thead><tr><th class="n">#</th><th>La question</th><th>Sorte</th><th>Demande à l'API</th><th class="c">Point haut<small>H1, très content</small></th><th class="c">Point bas<small>H5, pas content du tout</small></th><th class="c">Part du score</th><th class="c">Réponse</th><th class="c">% de l'objectif</th><th>Alerte</th><th></th></tr></thead>
           <tbody>${qs.map(ligne).join('')}</tbody>
-          <tfoot><tr><td></td><td colspan="5"><b>Score pondéré du poste</b><small>Σ (poids × % de l'objectif) ÷ Σ poids</small></td><td class="c"><b>${total}</b></td><td></td>
+          <tfoot><tr><td></td><td colspan="5"><b>Score pondéré du poste</b><small>Σ (part × % de l'objectif) ÷ Σ parts</small></td><td class="c"><b>${total ? '100 %' : '—'}</b></td><td></td>
             <td class="c">${m && m.score !== null ? `<b class="score">${J.pct(m.score)}</b> ${J.hb(m.humeur)}` : '—'}</td><td colspan="2"><small>${m && m.ton ? esc(m.ton) : ''}</small></td></tr></tfoot></table></div>`
           : '<p class="vide">Aucune question : crée la première avec l\'assistant.</p>'}
         <div class="ligne" style="margin-top:10px"><button class="btn fonce" data-q-new>+ Nouvelle question (assistant)</button><span class="esp"></span>
@@ -339,7 +339,7 @@
   // --- l'assistant d'une question : ses étapes suivent sa sorte ; l'essai (op jauge_essai) n'enregistre rien
   const W = {
     VARS: ['{hier}', '{aujourdhui}', '{mois}', '{mois_hier}'],
-    NOMS: { question: 'La question', biblio: 'La demande (bibliothèque)', test: 'Variables et test', b: 'Seconde API', regle: 'La règle du oui', objectif: 'Points haut et bas, poids', alertes: 'Les alertes', ou: 'Où le vérifier', recap: 'Récapitulatif' },
+    NOMS: { question: 'La question', biblio: 'La demande (bibliothèque)', test: 'Variables et test', b: 'Seconde API', regle: 'La règle du oui', objectif: 'Points haut et bas, part du score', alertes: 'Les alertes', ou: 'Où le vérifier', recap: 'Récapitulatif' },
     vide: () => ({ source: 'cockpit', chemin: '', liste: '', groupe: '', filtre: '', champ: '', agregat: 'somme' }),
     etapes: () => W.s === 'chiffre' ? ['question', 'biblio', 'test', 'b', 'objectif', 'recap'] : W.s === 'ouinon' ? ['question', 'biblio', 'test', 'regle', 'objectif', 'alertes', 'recap'] : ['question', 'ou', 'recap'],
     ouvrir(p, cle) {
@@ -355,17 +355,27 @@
       else if (t === 'r') { const l = T.ctrlLire(M.fo(p.id).fiche.controles)[+id] || ['', '']; W.s = 'rapport'; W.j = { ...base, indicateur: l[0], src: l[1], index: +id }; W.k = 1; }
       else { W.s = 'chiffre'; W.j = base; }
       if (!W.j.b) W.j.b = W.vide();
+      W.j.part = W.partDe();
       const ancien = document.querySelector('.tiroir'); if (ancien) ancien.remove();
       W.d = document.createElement('div'); W.d.className = 'tiroir assistant'; document.body.appendChild(W.d);
       W.d.addEventListener('click', W.clic); W.d.addEventListener('input', W.saisie); W.d.addEventListener('change', W.saisie);
       W.dessiner();
+    },
+    // sa part du score, en % : celle qu'elle a (modifiée), sinon une part égale à celle des autres (nouvelle)
+    partDe() {
+      const qs = J.questions(W.p).filter(x => x.poids), tot = qs.reduce((a, x) => a + x.poids, 0), moi = qs.find(x => x.cle === W.cle);
+      if (W.cle) return moi && tot ? Math.round(moi.poids / tot * 100) : 0;
+      return Math.round(100 / (qs.length + 1));
     },
     lire() { W.d.querySelectorAll('[data-w]').forEach(e => { const [a, b] = e.dataset.w.split('.'), v = e.type === 'checkbox' ? e.checked : e.value; if (b) W.j.b[b] = v; else W.j[a] = v; }); },
     saisie(e) {
       // la recherche : à la frappe seulement (un « change » en quittant le champ redessinerait la liste sous le clic)
       if (e.target.dataset.filtre !== undefined) { if (e.type !== 'input') return; W.filtre = e.target.value; const z = W.d.querySelector('.biblio-liste'); if (z) z.innerHTML = W.biblioListe(e.target.dataset.filtre === 'b'); return; }
       if (e.target.dataset.dom !== undefined) { if (e.type !== 'change') return; W.dom = e.target.value; const z = W.d.querySelector('.biblio-liste'); if (z) z.innerHTML = W.biblioListe(e.target.dataset.dom === 'b'); return; }
-      if (!e.target.dataset.w) return;
+      // la jauge de la part : elle règle le champ chiffré, qui seul est lu
+      if (e.target.dataset.sync) { const n = W.d.querySelector(`[data-w="${e.target.dataset.sync}"]`); if (n) n.value = e.target.value; }
+      else if (e.target.dataset.w === 'part') { const r = W.d.querySelector('[data-sync="part"]'); if (r) r.value = e.target.value; }
+      if (!e.target.dataset.w && !e.target.dataset.sync) return;
       W.lire(); if (W.etapes()[W.k] === 'objectif') W.apercu();
       if (e.type === 'change' && /(^|\.)source$|^op$/.test(e.target.dataset.w)) W.dessiner();
     },
@@ -418,7 +428,7 @@
     // l'aperçu de l'objectif : la réponse testée en % de l'objectif, son humeur, et les valeurs qui donnent chaque humeur
     apercu() {
       const v = W.j, e = J.g(W.p.id).echelle, m = W.essai && W.essai.mesure, zone = W.d.querySelector('.apercu'); if (!zone) return;
-      const qs = J.questions(W.p).filter(x => x.poids && x.cle !== W.cle), autres = qs.reduce((a, x) => a + x.poids, 0), part = (+v.poids || 0) / Math.max(1, autres + (+v.poids || 0)) * 100;
+      const qs = J.questions(W.p).filter(x => x.poids && x.cle !== W.cle), autres = qs.reduce((a, x) => a + x.poids, 0), part = Math.max(0, Math.min(100, +v.part || 0));
       let corps = '';
       const okP = v.haut !== '' && v.bas !== '' && !isNaN(+v.haut) && !isNaN(+v.bas) && +v.haut !== +v.bas, u = W.s === 'chiffre' ? (v.unite ? ' ' + v.unite : '') : ' % oui';
       const val = n => { const x = e[n], a = x.de === null ? null : J.valeurDe(x.de, v), b = x.a === null ? null : J.valeurDe(x.a, v), [lo, hi] = +v.haut > +v.bas ? [a, b] : [b, a];
@@ -434,7 +444,8 @@
         <tr><th>La réponse</th>${[1, 2, 3, 4, 5].map(n => `<td class="c">${okP ? val(n) : '—'}</td>`).join('')}</tr>
         ${mags.length ? `<tr><th>Les magasins</th>${[1, 2, 3, 4, 5].map(n => `<td class="c"><small style="display:inline">${parH(n)}</small></td>`).join('')}</tr>` : ''}</tbody></table>
         ${okP ? `<p class="aide" style="margin:6px 0 0">Le normal (H3, 100 %) : ${J.nb((+v.haut + +v.bas) / 2)}${u}. ${+v.haut < +v.bas ? 'Point haut plus petit que le point bas : moins, c\'est mieux.' : 'Plus, c\'est mieux.'}</p>` : ''}`;
-      zone.innerHTML = corps + `<p class="aide" style="margin:8px 0 0">Son poids : <b>${+v.poids || 0}</b>, soit <b>${Math.round(part)} %</b> du score du poste (avec ses ${qs.length} autre(s) question(s) pondérée(s)).</p>`;
+      const reste = qs.map(x => `${esc(x.q.length > 38 ? x.q.slice(0, 36) + '…' : x.q)} : ${J.nb(Math.round(x.poids / autres * (100 - part) * 10) / 10)} %`).join(' · ');
+      zone.innerHTML = corps + `<p class="aide" style="margin:8px 0 0">Sa part : <b>${J.nb(part)} %</b> du score du poste. ${part === 0 ? 'Affichée, hors du score. ' : ''}${qs.length && autres ? `Ses ${qs.length} autre(s) question(s) se partagent les ${J.nb(100 - part)} % restants, dans leurs proportions : ${reste}.` : 'Aucune autre question pondérée : elle fait tout le score.'}</p>`;
     },
     corps() {
       const v = W.j, et = W.etapes()[W.k], opt = (o, x) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === String(x) ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -453,7 +464,7 @@
         <tr><th>Le point haut<small>H1 : très content</small></th><td><div class="ligne"><input type="number" step="any" data-w="haut" value="${esc(v.haut)}" style="width:140px"><small class="aide" style="display:inline">${W.s === 'chiffre' ? 'la réponse qui le rend très content' : '% des magasins qui répondent oui, pour H1 (ex. 100)'}</small></div></td></tr>
         <tr><th>Le point bas<small>H5 : pas content du tout</small></th><td><div class="ligne"><input type="number" step="any" data-w="bas" value="${esc(v.bas)}" style="width:140px"><small class="aide" style="display:inline">${W.s === 'chiffre' ? 'la réponse qui le rend pas content du tout (moins, c\'est mieux : le point bas est le plus grand, ex. 0 en haut, 4 en bas)' : '% des magasins oui, pour H5 (ex. 80)'}</small></div></td></tr>
         ${W.s === 'chiffre' ? `<tr><th>Unité · réponse attendue</th><td><div class="ligne"><input type="text" data-w="unite" value="${esc(v.unite)}" placeholder="%, €, réclamations…" style="width:220px"><select data-w="type" style="width:auto">${opt(S.jauge_types, v.type)}</select></div></td></tr>` : ''}
-        <tr><th>Le poids de la question</th><td><div class="ligne"><input type="range" min="0" max="10" data-w="poids" value="${esc(v.poids)}" style="flex:1"><input type="number" min="0" max="10" data-w="poids" value="${esc(v.poids)}" style="width:80px"><small class="aide" style="display:inline">0 : affichée, hors du score</small></div></td></tr>
+        <tr><th>Sa part du score<small>en % du total (100 %)</small></th><td><div class="ligne"><input type="range" min="0" max="100" step="1" data-sync="part" value="${esc(v.part)}" style="flex:1"><input type="number" min="0" max="100" step="any" data-w="part" value="${esc(v.part)}" style="width:80px"><b>%</b><small class="aide" style="display:inline">0 : affichée, hors du score</small></div></td></tr>
         </tbody></table><div class="apercu" style="margin-top:10px"></div>`;
       if (et === 'alertes') {
         const cas = c => `<tr><th>Si ${c}</th><td><div class="ligne"><select data-w="si_${c}_action" style="width:auto">${opt(S.ctrl.actions, v['si_' + c + '_action'])}</select><select data-w="si_${c}_dest" style="width:auto">${opt(S.ctrl.destinataires, v['si_' + c + '_dest'])}</select>
@@ -472,7 +483,7 @@
         if (W.s === 'chiffre' && v.op) r.push(['Opération', esc(S.jauge_ops[v.op])], ['La demande B', J.demande(v.b)]);
         if (W.s === 'ouinon') r.push(['Oui si', `${esc(v.champ)} ${esc(v.operateur)} ${esc(v.valeur)}`], ['Alertes', `si non : ${esc(S.ctrl.actions[v.si_non_action])} · si oui : ${esc(S.ctrl.actions[v.si_oui_action])} · ${v.heure ? 'chaque jour à ' + esc(v.heure) : 'avec le rapport'} · ${v.actif ? 'active' : 'inactive'}`]);
         const u2 = W.s === 'chiffre' ? ' ' + esc(v.unite) : ' % des magasins oui';
-        r.push(['Point haut (H1)', J.nb(v.haut) + u2], ['Point bas (H5)', J.nb(v.bas) + u2], ['Le normal (H3)', J.nb((+v.haut + +v.bas) / 2) + u2], ['Poids', esc(v.poids)]);
+        r.push(['Point haut (H1)', J.nb(v.haut) + u2], ['Point bas (H5)', J.nb(v.bas) + u2], ['Le normal (H3)', J.nb((+v.haut + +v.bas) / 2) + u2], ['Part du score', J.nb(+v.part || 0) + ' % (les autres questions se partagent le reste)']);
       }
       return `<table class="grille edit-tab reglages"><tbody>${r.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>`;
     },
@@ -499,10 +510,10 @@
         return;
       }
       if (W.s === 'chiffre') {
-        if (!await enregistrer({ op: 'jauge', poste: W.p.id, id, jauge: { ...v, id, b: v.op ? v.b : null } }, 'Question enregistrée.')) return;
+        if (!await enregistrer({ op: 'jauge', poste: W.p.id, id, part: v.part, jauge: { ...v, id, poids: v.part, b: v.op ? v.b : null } }, 'Question enregistrée.')) return;
       } else {
         const c = { op: 'controle', id: +id || 0, poste: W.p.id, question: v.indicateur, source: v.source, chemin: v.chemin, liste: v.liste, groupe: v.groupe, filtre: v.filtre, champ: v.champ, operateur: v.operateur, valeur: v.valeur,
-          heure: v.heure, actif: v.actif, poids: v.poids, haut: v.haut, bas: v.bas };
+          heure: v.heure, actif: v.actif, poids: v.part, part: v.part, haut: v.haut, bas: v.bas };
         ['oui', 'non'].forEach(k => ['action', 'dest', 'numero', 'message'].forEach(x => { c[`si_${k}_${x}`] = v[`si_${k}_${x}`]; }));
         if (!await enregistrer(c, 'Question oui / non enregistrée.')) return;
       }
@@ -541,6 +552,7 @@
         if (et2 === 'biblio' && W.j.source !== 'objectif' && !W.j.chemin) { toast('Choisis une demande dans la bibliothèque.'); return; }
         if (et2 === 'test' && !W.essai && W.j.source !== 'objectif') await W.tester();
         if (et2 === 'objectif' && (W.j.haut === '' || W.j.bas === '' || isNaN(+W.j.haut) || isNaN(+W.j.bas) || +W.j.haut === +W.j.bas)) { toast('Le point haut et le point bas : deux nombres différents.'); return; }
+        if (et2 === 'objectif' && (W.j.part === '' || isNaN(+W.j.part) || +W.j.part < 0 || +W.j.part > 100)) { toast('Sa part du score : de 0 à 100 %.'); return; }
         W.k++; W.dessiner(); return;
       }
       if (t.closest('[data-q-ok]')) { await W.enregistrer(); return; }
