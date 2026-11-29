@@ -30,9 +30,9 @@ if ($chemin === '/consulant_bo/api/cockpit/taches/classement') {
 }
 if ($chemin === '/consulant_bo/api/cockpit/controles/qualite') {
     $h = date('Y-m-d', strtotime('-1 day')); $av = date('Y-m-d', strtotime('-2 day'));
-    echo json_encode(['lignes' => [['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 4], ['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 5],
-        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter'], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter'],
-        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'non_rendue'], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $av, 'etat' => 'a_noter']]]); exit;
+    echo json_encode(['lignes' => [['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 4, 'photo' => true, 'note' => 4], ['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 5, 'photo' => true, 'note' => 5],
+        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter', 'photo' => true, 'note' => null], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter', 'photo' => true, 'note' => null],
+        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'non_rendue', 'photo' => false, 'note' => null], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $av, 'etat' => 'a_noter', 'photo' => true, 'note' => null]]]); exit;
 }
 // Le reporting du cockpit (consultant/src/rapports.php) : un aperçu, puis son HTML.
 // Les réclamations aux fournisseurs (/fournisseurs/reclamations, la forme d'ep_fournisseurs_reclamations) : Waterloo en a deux
@@ -43,6 +43,20 @@ if ($chemin === '/consulant_bo/api/cockpit/fournisseurs/reclamations') {
         ['id' => 2, 'shopId' => '14', 'magasin' => 'Waterloo', 'le' => date('Y-m-d', strtotime('-2 day')), 'age' => 2, 'fournisseur' => 'Laiterie Nord', 'reference' => 'Beurre AOP', 'ouverte' => true, 'statut' => 'PENDING'],
         ['id' => 3, 'shopId' => '12', 'magasin' => 'Halle', 'le' => date('Y-m-d', strtotime('-20 day')), 'age' => 20, 'fournisseur' => 'Moulin Dupont', 'reference' => 'Farine T65', 'ouverte' => false, 'statut' => 'ACCEPTED']],
         'fournisseurs' => [], 'total' => 3, 'ouvertes' => 2]); exit;
+}
+// Les photos des tâches (/pwa/tasks/photos, la forme d'ep_pwa_tasks_photos) et une liste d'essai nommant les
+// magasins en court (« Hal. »), avec leur numéro.
+if ($chemin === '/consulant_bo/api/cockpit/pwa/tasks/photos') {
+    echo json_encode(['shopId' => $_GET['shop'] ?? '', 'date' => $_GET['date'] ?? '', 'photos' => [
+        ['taskId' => '1206', 'photo' => 'https://r2.exemple.test/comptoir.jpg?sig=1', 'checklist' => '1.1.02 · Photos des comptoirs', 'reperes' => [], 'avis' => ['note' => 4, 'accepte' => true, 'comment' => 'Comptoir bien garni.']],
+        ['taskId' => '1267', 'photo' => 'https://r2.exemple.test/etiquettes.jpg?sig=2', 'checklist' => '2.2.01 · Chambre froide et étiquetage', 'reperes' => [], 'avis' => ['note' => 2, 'comment' => 'Étiquette illisible.']],
+        ['taskId' => '1208', 'photo' => 'https://r2.exemple.test/comptoir2.jpg?sig=3', 'checklist' => '1.1.02 · Photos des comptoirs', 'reperes' => [], 'avis' => []]],
+        'validite' => 1200, 'api' => ['configure' => true, 'erreur' => null]]); exit;
+}
+if ($chemin === '/consulant_bo/api/cockpit/essai/photos-court') {
+    $l = fn($n, $note, $etat, $photo = true) => ['shopId' => '12', 'shop' => 'Hal.', 'taskId' => $n, 'photo' => $photo, 'note' => $note, 'etat' => $etat];
+    echo json_encode(['mois' => date('Y-m'), 'lignes' => [$l(1, 4, 4), $l(2, 5, 5), $l(3, 2, 2), $l(4, null, 'a_noter'), $l(5, null, 'a_noter'), $l(6, null, 'non_rendue', false),
+        ['shopId' => '14', 'shop' => 'Wat.', 'taskId' => 7, 'photo' => false, 'note' => null, 'etat' => 'non_rendue']]]); exit;
 }
 // Les leviers du mois par magasin (/leviers/magasins, la forme d'ep_leviers_magasins) : le food cost du mois en mois.food.v.
 if ($chemin === '/consulant_bo/api/cockpit/leviers/magasins') {

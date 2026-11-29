@@ -181,5 +181,35 @@ ok('la main-d\'œuvre aussi, par les leviers : Halle 17 % (la cible, le normal) 
 $r3 = tr_jauge_reparee(['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.labourPct', 'haut' => 25.0, 'bas' => 35.0] + $lb);
 ok('… et sa question déjà rangée est réparée (demande et points d\'origine)', $r3['chemin'] === '/leviers/magasins' && $r3['haut'] === 14.0 && $r3['bas'] === 20.0);
 
+echo "L'assistant technique : l'analyse des photos\n";
+[$bl, $er] = tr_photos_taches(['magasin' => 'Halle', 'date' => '2026-11-28', 'max' => 2]);
+$imgs = array_values(array_filter($bl, fn($x) => $x['type'] === 'image'));
+ok('photos_taches : les images elles-mêmes (adresse signée), avec la tâche, la checklist et l\'avis posé ; 2 au plus si demandé',
+    !$er && count($imgs) === 2 && $imgs[0]['source'] === ['type' => 'url', 'url' => 'https://r2.exemple.test/comptoir.jpg?sig=1'] && str_contains($bl[0]['text'], '3 photo(s), les 2 premières')
+    && str_contains($bl[1]['text'], 'avis posé : 4/5 « Comptoir bien garni. »'), json_encode($bl, JSON_UNESCAPED_UNICODE));
+[$bl] = tr_photos_taches(['magasin' => '12', 'seulement' => 'sous_conforme']); [$bl2] = tr_photos_taches(['magasin' => 'Halle', 'contient' => 'comptoir', 'seulement' => 'a_noter']);
+ok('… filtrées : sous conforme (note < 4), à noter (sans avis), par mot de la checklist', count(array_filter($bl, fn($x) => $x['type'] === 'image')) === 1 && str_contains(json_encode($bl), 'etiquettes.jpg')
+    && count(array_filter($bl2, fn($x) => $x['type'] === 'image')) === 1 && str_contains(json_encode($bl2), 'comptoir2.jpg'));
+[$t, $er] = tr_photos_taches(['magasin' => 'Mons']);
+ok('… un magasin inconnu : refusé, avec la liste', $er && str_contains($t, '12 Halle'));
+$at = TR_JAUGES_DEFAUT['assistant-technique'];
+$conf = tr_jauge_mesurer_un(tr_jauge_normale($at[0])); $file = tr_jauge_mesurer_un(tr_jauge_normale($at[1]));
+ok('ses questions (/controles/qualite) : Halle 2 photos conformes sur 2 notées (100 %) ; photos à noter : Halle 0, Waterloo 3',
+    array_column($conf['magasins'], 'valeur', 'magasin') === ['Halle' => 100.0] && array_column($file['magasins'], 'valeur', 'magasin') === ['Halle' => 0.0, 'Waterloo' => 3.0],
+    json_encode([$conf, $file], JSON_UNESCAPED_UNICODE));
+$cc = fn($j) => tr_jauge_mesurer_un(tr_jauge_normale(['chemin' => '/essai/photos-court', 'b' => is_array($j['b'] ?? null) ? ['chemin' => '/essai/photos-court'] + $j['b'] : null] + $j));
+$conf = $cc($at[0]); $file = $cc($at[1]);
+ok('une liste qui nomme les magasins en court (« Hal. ») : 2 conformes sur 3 notées (66,7 %), 2 à noter — le magasin n\'est pas compté deux fois (reconnu par son numéro)',
+    array_column($conf['magasins'], 'valeur', 'magasin') === ['Hal.' => 66.67] && array_column($file['magasins'], 'valeur', 'magasin') === ['Hal.' => 2.0, 'Waterloo' => 0.0],
+    json_encode([$conf, $file], JSON_UNESCAPED_UNICODE));
+$h = [(object) ['role' => 'user', 'content' => [(object) ['type' => 'text', 'text' => 'regarde Halle']]],
+    (object) ['role' => 'assistant', 'content' => [(object) ['type' => 'tool_use', 'id' => 't1', 'name' => 'photos_taches', 'input' => (object) []]]],
+    (object) ['role' => 'user', 'content' => [(object) ['type' => 'tool_result', 'tool_use_id' => 't1', 'content' => [(object) ['type' => 'image', 'source' => (object) ['type' => 'url', 'url' => 'https://r2.exemple.test/a.jpg']]]]]],
+    (object) ['role' => 'assistant', 'content' => [(object) ['type' => 'text', 'text' => 'vu']]]];
+$h1 = tr_messages_photos(json_decode(json_encode($h)));
+$h2 = tr_messages_photos(array_merge(json_decode(json_encode($h)), [(object) ['role' => 'user', 'content' => [(object) ['type' => 'text', 'text' => 'et ensuite ?']]]]));
+ok('l\'image d\'une photo de magasin reste dans le tour en cours, puis devient un rappel (son adresse expire en 20 minutes)',
+    ($h1[2]->content[0]->content[0]->type ?? '') === 'image' && ($h2[2]->content[0]->content[0]->text ?? '') === '(photo regardée plus tôt)');
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

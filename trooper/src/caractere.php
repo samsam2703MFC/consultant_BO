@@ -81,9 +81,10 @@ const TR_ROLES = [
     'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant",
         'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour",
         "panier et articles par ticket au-dessus des seuils du cockpit, rayons à jour = H1 ; sous le seuil critique = H5"],
-    'assistant-technique' => ['Assistant technique', 'MET-28', "production, pousse, cuisson, fours, recettes, fiches techniques, allergènes, invendus, photos des produits",
-        'les photos envoyées, cockpit production et recettes, invendus, Formation (SOP)', "produits bien poussés et bien cuits, invendus, recettes et allergènes complets",
-        "produits conformes et peu d'invendus = H1 ; produits ratés ou invendus qui montent = H5"],
+    // l'assistant technique : surtout l'ANALYSE DE PHOTOS (29/11/2026, Sam : « Assistant technique est surtout de l'analyse photos »)
+    'assistant-technique' => ['Assistant technique', 'MET-28', "analyse de photos : produits (pousse, cuisson), comptoirs, vitrines, chambre froide, étiquettes ; les photos des tâches des magasins",
+        'les photos envoyées dans Troop, les photos des tâches (photos_taches), le contrôle des photos du cockpit', "photos conformes, photos en attente d'avis, produits bien poussés et bien cuits",
+        "photos conformes à 95 % ou plus et rien en attente = H1 ; photos non conformes ou en souffrance = H5"],
 ];
 const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas-content', 5 => 'pas-content-du-tout'];
 
@@ -94,7 +95,7 @@ const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas
  */
 const TR_ROLES_MOTS = [
     // l'assistant technique d'abord : « est-ce poussé ? est-ce bien cuit ? » (une photo de produit) est pour lui
-    'assistant-technique' => '/\b(pouss[ée]e?s?|pousse|cuits?|cuites?|cuisson|fours?|lev[ée]e?s?|p[aâ]tes?|fa[çc]onnage|fermentation|recettes?|fiches? techniques?|allerg[eè]nes?|br[uû]l[ée]e?s?|invendus?|production|assistant technique)\b/u',
+    'assistant-technique' => '/\b(photos?|clich[ée]s?|images?|comptoirs?|vitrines?|pouss[ée]e?s?|pousse|cuits?|cuites?|cuisson|fours?|lev[ée]e?s?|p[aâ]tes?|fa[çc]onnage|fermentation|br[uû]l[ée]e?s?|assistant technique)\b/u',
     'specialiste-vente' => '/\b(planogrammes?|rayons?|mise en avant|facings?|assortiment|merchandising|vitrines?|vendeu(r|se)s?|paniers?( moyens?)?|articles? par ticket|ventes? crois[ée]es?|cross|upsell|sp[ée]cialiste vente)\b/u',
     'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
     'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",

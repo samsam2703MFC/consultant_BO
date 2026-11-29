@@ -283,6 +283,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     `tr_photo_ranger` la vérifie (JPEG, PNG, WebP, 6 Mo) et la range dans `donnees/photos/` ; le message garde son chemin
     (`{type: image, tr_photo}`), `tr_messages_photos` la remet en base64 pour le tour de sa question seulement (un rappel
     ensuite) ; une photo sans autre indice va à l'assistant technique, avec sa consigne (`TR_PHOTO_CONSIGNE`) ;
+    l'ASSISTANT TECHNIQUE, c'est surtout l'ANALYSE DE PHOTOS (29/11/2026, Sam) : outil `photos_taches` (fonction `reseau_kpi`)
+    → `/pwa/tasks/photos?shop=&date=` : les photos des tâches d'un magasin un jour (filtres : mot de la checklist, à noter,
+    sous conforme ; 8 au plus), rendues en IMAGES à Claude par leur adresse signée (20 min) ; `tr_messages_photos` les
+    remplace par un rappel hors du tour en cours. Ses questions : photos conformes (note 4–5 parmi les notées) et photos
+    en attente d'avis, sur `/controles/qualite` ; un compte (#) ne double plus un magasin nommé en court (reconnu par son
+    numéro). Il propose les avis, le consultant les pose au cockpit ;
   - CE QU'IL SAIT FAIRE (champ `competences`, 29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des
     posts suivant le design system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en
     fonction des campagnes commerciales… ») : une ligne par savoir-faire, « - ce qu'il sait faire → avec quoi (outils de

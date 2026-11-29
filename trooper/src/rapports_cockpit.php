@@ -32,7 +32,7 @@ const TR_RAPPORT_BLOCS = [
     'controle-qualite'      => ['xp-bilan', 'xp-taches', 'xp-classement', 'food-stock'],
     'recruteur'             => ['labour-caetp', 'xp-classement'],
     'specialiste-vente'     => ['trafic-ca', 'trafic-clients', 'recurrence-panier', 'crois-combos'],
-    'assistant-technique'   => ['food-stock', 'xp-bilan', 'xp-taches'],
+    'assistant-technique'   => ['xp-bilan', 'xp-taches', 'xp-classement'],
 ];
 
 /** Ce que chaque bloc du cockpit donne au poste (29/11/2026, Sam : « les rapports du cockpit dans un tableau, et les KPI
