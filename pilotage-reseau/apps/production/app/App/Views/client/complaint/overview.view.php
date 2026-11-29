@@ -48,6 +48,10 @@ $nextShipping = $next_shipping ?? [];
                     <button class="btn btn-outline-secondary" onclick="getNewComplaints()">
                         <i class="bi bi-cloud-download"></i> Pobierz nowe
                     </button>
+                    <?php /* Decyzja dla reklamacji spoza ERP (29.11.2026) : une réclamation du panel jamais reçue ici, décidée par sa clé. */ ?>
+                    <button class="btn btn-outline-secondary" type="button" onclick="externalDecision()" title="Reklamacja widoczna w sklepie, której nie ma w ERP : decyzja po kluczu CMP-…">
+                        <i class="bi bi-key"></i> Decyzja spoza ERP
+                    </button>
                 </div>
             </div>
 
@@ -520,6 +524,35 @@ $nextShipping = $next_shipping ?? [];
                     </div><!-- accordion -->
 
                 <?php endif; ?>
+                <?php $externalDecisions = $external_decisions ?? []; ?>
+                <?php if (!empty($externalDecisions)): ?>
+                    <div class="card border mt-3">
+                        <div class="card-header bg-light py-2">
+                            <h6 class="mb-0"><i class="bi bi-key me-2"></i>Decyzje dla reklamacji spoza ERP</h6>
+                            <div class="small text-muted">Reklamacje ze sklepu, których ERP nigdy nie otrzymał — decyzja wysłana po kluczu.</div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0 small align-middle">
+                                <thead><tr><th>Klucz</th><th>Klient</th><th>Typ</th><th>Decyzja</th><th>Odpowiedź</th><th>Sklep</th><th>Kiedy</th></tr></thead>
+                                <tbody>
+                                <?php foreach ($externalDecisions as $xd): ?>
+                                    <tr>
+                                        <td class="font-monospace"><?= htmlspecialchars($xd['complaint_key']) ?></td>
+                                        <td><?= htmlspecialchars((string) ($xd['company'] ?? ('#' . $xd['id_customer']))) ?></td>
+                                        <td><?= ($xd['complaint_type'] ?? '') === 'NON_PRODUCT' ? 'inna' : 'produktowa' ?></td>
+                                        <td><?= $xd['status'] === 'ACCEPTED' ? '<span class="badge bg-success">Przyjęta</span>' : '<span class="badge bg-danger">Odrzucona</span>' ?></td>
+                                        <td><?= htmlspecialchars((string) ($xd['response'] ?? '')) ?></td>
+                                        <td><?= (int) $xd['sent'] ? '<span class="text-success"><i class="bi bi-check2-circle"></i> przyjął</span>'
+                                                : '<span class="text-danger" title="' . htmlspecialchars((string) ($xd['message'] ?? '')) . '"><i class="bi bi-exclamation-triangle"></i> ' . htmlspecialchars((string) ($xd['message'] ?? 'nie przyjął')) . '</span>' ?></td>
+                                        <td class="text-nowrap"><?= htmlspecialchars(date('d.m.Y H:i', strtotime((string) $xd['decided_at']))) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <script type="application/json" id="rk-franchise-clients"><?= json_encode($franchise_clients ?? [], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
                 </div><!-- rk-list -->
 
                 <?php if (!empty($chart)): ?>
@@ -661,6 +694,98 @@ $nextShipping = $next_shipping ?? [];
         if (btn.dataset.quick === 'reject') rejectComplaint(c.id, btn);
         if (btn.dataset.quick === 'resend') resendToShop(c, btn);
     });
+
+    // Decyzja dla reklamacji spoza ERP (29.11.2026) : une réclamation « nouvelle » au panel que l'ERP n'a jamais reçue,
+    // décidée par sa clé. Préremplissable par l'adresse : ?spoza=CMP-…,CMP-…&decyzja=REJECTED&typ=PRODUCT&odp=…
+    function externalDecision(pre) {
+        pre = pre || {};
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+        let clients = [];
+        try { clients = JSON.parse(document.getElementById('rk-franchise-clients')?.textContent || '[]'); } catch (e) { clients = []; }
+        const keys = (pre.keys || []).join('\n');
+        const prefixOf = (k) => (String(k).toUpperCase().match(/^CMP-\d+/) || [''])[0];
+        const guess = (k) => { const p = prefixOf(k); const m = clients.filter(c => (c.prefixes || []).includes(p)); return m.length === 1 ? m[0].id : null; };
+        const chosen = pre.keys && pre.keys.length ? guess(pre.keys[0]) : null;
+        const status = pre.status === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED';
+        const type = pre.type === 'NON_PRODUCT' ? 'NON_PRODUCT' : 'PRODUCT';
+        Swal.fire({
+            title: 'Decyzja dla reklamacji spoza ERP',
+            width: 640,
+            html: `<div class="text-start">
+                <p class="small text-muted mb-2">Reklamacja jest w sklepie (np. « nowa » w cockpicie), ale nie ma jej w ERP. Decyzja trafia do sklepu po kluczu.</p>
+                <label class="form-label" for="xd_keys">Klucze reklamacji (CMP-…), jeden na linię</label>
+                <textarea id="xd_keys" class="form-control font-monospace mb-2" rows="3">${esc(keys)}</textarea>
+                <label class="form-label" for="xd_client">Klient (franczyza)</label>
+                <select id="xd_client" class="form-select mb-2">
+                    <option value="">— wybierz —</option>
+                    ${clients.map(c => `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${esc(c.company)}${(c.prefixes || []).length ? ' · ' + esc(c.prefixes.join(', ')) : ''}</option>`).join('')}
+                </select>
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label" for="xd_type">Typ</label>
+                        <select id="xd_type" class="form-select"><option value="PRODUCT" ${type === 'PRODUCT' ? 'selected' : ''}>Produktowa</option><option value="NON_PRODUCT" ${type === 'NON_PRODUCT' ? 'selected' : ''}>Inna (np. dostawa)</option></select></div>
+                    <div class="col-6"><label class="form-label" for="xd_status">Decyzja</label>
+                        <select id="xd_status" class="form-select"><option value="REJECTED" ${status === 'REJECTED' ? 'selected' : ''}>Odrzuć</option><option value="ACCEPTED" ${status === 'ACCEPTED' ? 'selected' : ''}>Uznaj</option></select></div>
+                </div>
+                <div class="row g-2 mb-2" id="xd_prod">
+                    <div class="col-7"><label class="form-label" for="xd_comp">Rekompensata (uznana produktowa)</label>
+                        <select id="xd_comp" class="form-select"><option value="REPLACEMENT">Wymiana produktu</option><option value="REFUND">Zwrot pieniędzy</option><option value="CREDIT">Kredyt na konto</option></select></div>
+                    <div class="col-5"><label class="form-label" for="xd_qty">Ilość (jednostki sklepu)</label>
+                        <input id="xd_qty" type="number" class="form-control" min="0" step="1" value="${esc(pre.qty ?? '')}"></div>
+                </div>
+                <label class="form-label" for="xd_resp">Odpowiedź dla franczyzy (po francusku)</label>
+                <textarea id="xd_resp" class="form-control" rows="3">${esc(pre.response || '')}</textarea>
+            </div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Wyślij do sklepu',
+            cancelButtonText: 'Anuluj',
+            didOpen: (popup) => {
+                const sync = () => { popup.querySelector('#xd_prod').style.display = popup.querySelector('#xd_type').value === 'PRODUCT' && popup.querySelector('#xd_status').value === 'ACCEPTED' ? '' : 'none'; };
+                popup.querySelector('#xd_type').addEventListener('change', sync);
+                popup.querySelector('#xd_status').addEventListener('change', sync);
+                popup.querySelector('#xd_keys').addEventListener('change', (e) => {
+                    const first = e.target.value.split(/[\s,;]+/).filter(Boolean)[0];
+                    const g = first ? guess(first) : null;
+                    if (g && !popup.querySelector('#xd_client').value) popup.querySelector('#xd_client').value = String(g);
+                });
+                sync();
+            },
+            preConfirm: () => {
+                const v = (id) => document.getElementById(id)?.value ?? '';
+                const keysList = v('xd_keys').split(/[\s,;]+/).map(k => k.trim().toUpperCase()).filter(Boolean);
+                if (!keysList.length) { Swal.showValidationMessage('Podaj co najmniej jeden klucz CMP-….'); return false; }
+                if (keysList.some(k => !/^CMP-\d+-[0-9A-F]{8,40}$/.test(k))) { Swal.showValidationMessage('Niepoprawny klucz : ' + keysList.find(k => !/^CMP-\d+-[0-9A-F]{8,40}$/.test(k))); return false; }
+                if (!v('xd_client')) { Swal.showValidationMessage('Wybierz klienta.'); return false; }
+                const st = v('xd_status'), ty = v('xd_type'), resp = v('xd_resp').trim();
+                if (st === 'REJECTED' && resp.length < 3) { Swal.showValidationMessage('Odrzucenie wymaga uzasadnienia.'); return false; }
+                const body = { keys: keysList, id_customer: parseInt(v('xd_client'), 10), status: st, type: ty, response: resp };
+                if (ty === 'PRODUCT' && st === 'ACCEPTED') {
+                    const q = parseFloat(v('xd_qty'));
+                    if (Number.isNaN(q) || q < 0) { Swal.showValidationMessage('Podaj ilość uznaną (w jednostkach sklepu).'); return false; }
+                    body.qty = q; body.compensation = v('xd_comp');
+                }
+                return body;
+            }
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            Swal.fire({ title: 'Wysyłanie…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            api(`/ajax/franchise-complaints/external-decision`, { method: 'POST', data: res.value })
+                .then(r => {
+                    if (!r.ok) { Swal.fire('Błąd', r.message || 'Błąd wysyłania', 'error'); return; }
+                    const rows = (r.results || []).map(x => `<li>${x.sent ? '✅' : '❌'} <span class="font-monospace">${esc(x.key)}</span>${x.sent ? ' — sklep przyjął' : ' — ' + esc(x.message)}</li>`).join('');
+                    const all = (r.results || []).length && r.sent === r.results.length;
+                    Swal.fire({ title: all ? 'Sklep przyjął decyzje' : 'Nie wszystko przeszło', html: `<ul class="text-start small mb-0">${rows}</ul>`, icon: all ? 'success' : 'warning' })
+                        .then(() => { location.href = location.pathname; });
+                })
+                .catch(() => Swal.fire('Błąd', 'Błąd komunikacji', 'error'));
+        });
+    }
+    // Préremplissage par l'adresse (liens donnés au bureau).
+    (function () {
+        const q = new URLSearchParams(location.search);
+        if (!q.get('spoza')) return;
+        const open = () => externalDecision({ keys: q.get('spoza').split(/[\s,;]+/).filter(Boolean), status: q.get('decyzja'), type: q.get('typ'), response: q.get('odp') || '', qty: q.get('ilosc') });
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', open); else open();
+    })();
 
     // Decyzja → sklep (29.11.2026) : wyślij ponownie decyzję już zapisaną w ERP. Sklep może liczyć inaczej niż ERP
     // (karton « 6 x 1 l » = 1 w sklepie, 6 szt. tutaj) : ilość dla sklepu jest do poprawienia, ilość w ERP się nie zmienia.

@@ -396,18 +396,7 @@ class ComplaintCollectorService
         }
 
         $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
-        $secretHex = $credentials['secret'] ?? null;
-        $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
-        $shopUid = $franchiseeClient['franchisee_uid'] ?? null;
-
-        $config = null;
-        if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
-            $config = 'brak adresu sklepu (webhooks_base_url)';
-        } elseif (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
-            $config = 'brak klucza sklepu (secret)';
-        } elseif (!$shopUid) {
-            $config = 'brak identyfikatora sklepu (franchisee_uid)';
-        }
+        $config = $this->shopConfigError($franchiseeClient);
         if ($config !== null) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] ' . $config . ' for client id=' . $franchiseeClient['id']);
             return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', null);
@@ -429,26 +418,115 @@ class ComplaintCollectorService
                 : ($complaint['accepted_quantity'] ?? 0);
             $sentQty = (float) $updatePayload['accepted_qty'];
         }
-        $jsonPayload = json_encode($updatePayload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $r = $this->postDecision($franchiseeClient, $updatePayload);
+        return $this->shopResult((int) $id, $complaint, $r['sent'], $r['code'], $r['message'], $sentQty);
+    }
+
+    /** Ce qui manque au client pour parler à sa boutique (adresse, clé, identifiant), ou null. */
+    private function shopConfigError(array $client): ?string
+    {
+        $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
+        $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
+        $secretHex = $credentials['secret'] ?? null;
+        if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
+            return 'brak adresu sklepu (webhooks_base_url)';
+        }
+        if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
+            return 'brak klucza sklepu (secret)';
+        }
+        if (empty($client['franchisee_uid'])) {
+            return 'brak identyfikatora sklepu (franchisee_uid)';
+        }
+        return null;
+    }
+
+    /**
+     * Une décision → webhook material-suppliers/complaints/update du panel, signée HMAC (secret du client, en hex, sur le
+     * corps). Rend ['sent' => bool, 'code' => ?int, 'message' => string] : le message du panel quand il refuse.
+     */
+    private function postDecision(array $client, array $payload): array
+    {
+        $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
+        $secretHex = (string) ($credentials['secret'] ?? '');
+        $jsonPayload = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         // 2) Podpis HMAC (secret w HEX) – podpisujemy samo body (KISS)
         $sig = hash_hmac('sha256', $jsonPayload, hex2bin($secretHex));
 
         // 3) PULL
-        $pullUrl = rtrim($webhookBaseUrl, '/') . '/webhooks/material-suppliers/complaints/update';
+        $pullUrl = rtrim((string) $credentials['webhooks_base_url'], '/') . '/webhooks/material-suppliers/complaints/update';
         [$code, $body, $curlErr] = $this->httpPostJson($pullUrl, $jsonPayload, [
-            'X-Shop-Uid: ' . $shopUid,
+            'X-Shop-Uid: ' . $client['franchisee_uid'],
             'X-Signature: ' . $sig,
         ]);
 
         if ($curlErr || $code < 200 || $code >= 300) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl
                 . ' body=' . mb_substr((string) $body, 0, 500));
-            $message = ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr);
-            return $this->shopResult((int) $id, $complaint, false, $code ?: null, $message, $sentQty);
+            return ['sent' => false, 'code' => $code ?: null, 'message' => ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr)];
+        }
+        return ['sent' => true, 'code' => $code, 'message' => ''];
+    }
+
+    /**
+     * Decyzja dla reklamacji spoza ERP (29.11.2026) : une réclamation « nouvelle » au panel que l'ERP n'a jamais reçue
+     * (prise par une autre copie de l'ERP qui ne l'a pas importée, puis plus proposée) — la décision part par sa seule
+     * clé, avec les accès boutique du client. Comme « Uznaj », elle passe d'abord par « en vérification ». Gardée dans
+     * n_complaint_external_decision.
+     *
+     * @return array{key: string, sent: bool, code: ?int, message: string}
+     */
+    public function sendExternalDecision(int $idCustomer, string $key, string $status, string $response, bool $product,
+                                        ?string $compensation = null, ?float $qty = null, ?int $userId = null): array
+    {
+        $key = strtoupper(trim($key));
+        $fail = fn(string $m) => ['key' => $key, 'sent' => false, 'code' => null, 'message' => $m];
+        if (!preg_match('/^CMP-\d+-[0-9A-F]{8,40}$/', $key)) {
+            return $fail('Niepoprawny klucz reklamacji (oczekiwano CMP-…).');
+        }
+        if (!in_array($status, ['ACCEPTED', 'REJECTED'], true)) {
+            return $fail('Decyzja : uznana albo odrzucona.');
+        }
+        if ($this->complaintRepository->first(['complaint_key' => $key])) {
+            return $fail('Ta reklamacja jest w ERP — zdecyduj na liście reklamacji.');
+        }
+        $client = $this->clientRepository->first(['id' => $idCustomer]);
+        if (!$client) {
+            return $fail('Nieznany klient.');
+        }
+        $config = $this->shopConfigError($client);
+        if ($config !== null) {
+            return $fail('Konfiguracja klienta: ' . $config . '.');
+        }
+        if ($product && $status === 'ACCEPTED' && ($qty === null || $qty < 0)) {
+            return $fail('Podaj ilość uznaną (w jednostkach sklepu).');
         }
 
-        return $this->shopResult((int) $id, $complaint, true, $code, '', $sentQty);
+        $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
+        $base = ['complaint_key' => $key, 'franchisee_uid' => $client['franchisee_uid'], 'secret' => $credentials['secret'] ?? ''];
+        $productFields = fn(?string $method, $q) => $product ? ['compensation_method' => $method, 'accepted_qty' => $q] : [];
+
+        // « en vérification » d'abord, comme le bouton « Uznaj » ; son échec n'arrête pas la décision.
+        $review = $this->postDecision($client, $base + ['acceptance_status' => 'IN_REVIEW', 'production_response' => '', 'closed_on' => null]
+            + $productFields(null, 0));
+
+        $method = $status === 'ACCEPTED' ? (in_array($compensation, ['REPLACEMENT', 'REFUND', 'CREDIT'], true) ? $compensation : 'REPLACEMENT') : null;
+        $q = $status === 'ACCEPTED' && $qty !== null ? (floor($qty) == $qty ? (int) $qty : $qty) : 0;
+        $r = $this->postDecision($client, $base + [
+            'acceptance_status' => $status,
+            'production_response' => $response,
+            'closed_on' => $status === 'REJECTED' ? date('Y-m-d H:i:s') : null,
+        ] + $productFields($method, $q));
+
+        $message = $r['message'];
+        if (!$r['sent'] && !$review['sent']) {
+            $message .= ' (W weryfikacji : ' . $review['message'] . ')';
+        }
+        $this->shopSync->recordExternal(['key' => $key, 'id_customer' => $idCustomer, 'type' => $product ? 'PRODUCT' : 'NON_PRODUCT',
+            'status' => $status, 'response' => $response, 'compensation' => $product ? $method : null,
+            'qty' => $product && $status === 'ACCEPTED' ? (float) $q : null, 'sent' => $r['sent'], 'code' => $r['code'],
+            'message' => $message, 'id_user' => $userId]);
+        return ['key' => $key, 'sent' => $r['sent'], 'code' => $r['code'], 'message' => $message];
     }
 
     /** Le résultat d'un envoi, gardé sur la réclamation (n_complaint_shop_sync). */
