@@ -98,7 +98,7 @@ function cseVentes(array $extra = []): array
     $res = $chemins === [] ? [] : PanelApi::getParallele($chemins, 6);
     $lignes = []; $lus = 0; $x = [];
     foreach ($res as $k => $r) {
-        if ($k[0] === 'v' && is_array($r)) { $lus++; foreach (analyseListe($r) as $l) { if (is_array($l)) { $lignes[] = $l; } } }
+        if ($k[0] === 'v' && is_array($r)) { $lus++; foreach (analyseListe($r) as $l) { if (is_array($l)) { $l['shop'] = (int) substr($k, 1); $lignes[] = $l; } } }
         if ($k[0] === 'x') { $x[substr($k, 1)] = $r; }
     }
     return ['lignes' => $lignes, 'magasins' => $lus, 'periode' => ['du' => $du, 'au' => $au], 'extra' => $x];
