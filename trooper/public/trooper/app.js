@@ -825,7 +825,8 @@
   const ROLES = { 'assistant-direction': ['Assistant de direction', 'MET-21'], 'specialiste-marketing': ['Spécialiste marketing', 'MET-22'],
     'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Spécialiste R.H.', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
     'community-manager': ['Community manager', 'MET-26'], 'specialiste-vente': ['Spécialiste vente et planogramme', 'MET-27'],
-    'assistant-technique': ['Assistant technique', 'MET-28'] };
+    'assistant-technique': ['Assistant technique', 'MET-28'], 'animateur-reseau': ['Animateur réseau', 'MET-29'], 'acheteur': ["Acheteur (centrale d'achat)", 'MET-30'],
+    'responsable-production': ['Responsable production', 'MET-31'], 'formateur': ['Formateur', 'MET-32'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
   let BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];   // le back office peut les renommer
   // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant », puis « 5 s en plein écran, puis

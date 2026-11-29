@@ -26,6 +26,10 @@ const TR_RAPPORTS_DEFAUT = [
     'recruteur'             => ['frequence' => 'semaine', 'jour' => 5, 'heure' => '16:00'],
     'specialiste-vente'     => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:20'],
     'assistant-technique'   => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:30'],
+    'animateur-reseau'      => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:40'],
+    'acheteur'              => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:50'],
+    'responsable-production' => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '09:00'],
+    'formateur'             => ['frequence' => 'mois', 'jour' => 1, 'heure' => '09:10'],
 ];
 const TR_RAPPORT_RETARD_MAX = 21600;   // 6 h : au-delà, le créneau est sauté
 

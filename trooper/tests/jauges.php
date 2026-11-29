@@ -154,7 +154,7 @@ ok('un contrôle de départ supprimé par le PDG n\'est pas reposé', count(tr_c
 echo "Le back office, les formats d'avant\n";
 $bo = tr_jauges_bo();
 ok('chaque poste : ses questions chiffre (et les réponses qui bornent chaque humeur), celles d\'origine, les pondérations des oui / non, son échelle, la mesure',
-    count($bo) === 8 && count($bo['controle-qualite']['lignes']) === 2 && $bo['controle-qualite']['lignes'][0]['valeurs'][3] === [1.33, 2.67]
+    count($bo) === 12 && count($bo['controle-qualite']['lignes']) === 2 && $bo['controle-qualite']['lignes'][0]['valeurs'][3] === [1.33, 2.67]
     && count($bo['controle-qualite']['ctrl']) === 3 && $bo['controle-qualite']['echelle'][3]['de'] === 95.0 && $bo['controle-qualite']['mesure']['humeur'] === 5, json_encode($bo['controle-qualite']['lignes'][0]['valeurs']));
 tr_reglage_ecrire('humeurs.jauges', json_encode(['recruteur' => ['indicateur' => 'ancien', 'source' => 'objectif', 'sens' => 'bas', 'haut' => 5, 'bas' => 0], 'directeur-financier' => [['indicateur' => 'v2', 'objectif' => 100]]]));
 ok('les formats d\'avant se relisent : « sens bas » → points échangés (haut 0, bas 5) ; un objectif seul → ± 10 %', tr_jauges_de('recruteur')[0]['haut'] === 0.0 && tr_jauges_de('recruteur')[0]['bas'] === 5.0

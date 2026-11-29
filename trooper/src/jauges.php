@@ -134,6 +134,41 @@ const TR_JAUGES_DEFAUT = [
         ['id' => 'photos-a-noter', 'indicateur' => 'Combien de photos attendent leur avis, par magasin ?', 'source' => 'cockpit', 'chemin' => '/controles/qualite', 'liste' => 'lignes',
             'groupe' => 'shop', 'filtre' => 'photo=1', 'champ' => '#etat=a_noter', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 40.0, 'poids' => 2, 'unite' => 'photos'],
     ],
+    // l'animateur réseau (29/11/2026) : la synthèse des visites (/visites/synthese, une boutique par magasin : le CA des 7 derniers
+    // jours face à l'objectif, en %, et les signaux d'alerte — visite due, jamais visitée, note Google sous la cible…), le helpdesk
+    'animateur-reseau' => [
+        ['id' => 'ca-objectif-semaine', 'indicateur' => 'Le CA des 7 derniers jours tient-il l\'objectif, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/visites/synthese', 'liste' => 'boutiques',
+            'groupe' => 'court', 'filtre' => '', 'champ' => 'ca.pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 10.0, 'bas' => -10.0, 'poids' => 2, 'unite' => '% vs objectif'],
+        ['id' => 'signaux-alerte', 'indicateur' => 'Combien de signaux d\'alerte par magasin (visite due, jamais visité, note Google…) ?', 'source' => 'cockpit', 'chemin' => '/visites/synthese', 'liste' => 'boutiques',
+            'groupe' => 'court', 'filtre' => '', 'champ' => 'motifs.#', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 3.0, 'poids' => 2, 'unite' => 'signaux'],
+        ['id' => 'helpdesk', 'indicateur' => 'Combien de demandes des franchisés attendent au helpdesk ?', 'source' => 'cockpit', 'chemin' => '/helpdesk/a-traiter', 'liste' => '',
+            'groupe' => '', 'filtre' => '', 'champ' => 'n', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 10.0, 'poids' => 1, 'unite' => 'demandes'],
+    ],
+    // l'acheteur : les commandes des franchisés (/centrale/commandes, statut PENDING) et le stock matière (/centrale/stock :
+    // alerte = stock négatif ou sous le minimum ; les lignes en alerte viennent en tête de la liste)
+    'acheteur' => [
+        ['id' => 'commandes-attente', 'indicateur' => 'Combien de commandes des franchisés attendent, par magasin ?', 'source' => 'cockpit', 'chemin' => '/centrale/commandes', 'liste' => 'lignes',
+            'groupe' => 'magasin', 'filtre' => '', 'champ' => '#statut=PENDING', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 5.0, 'bas' => 40.0, 'poids' => 2, 'unite' => 'commandes'],
+        ['id' => 'sous-minimum', 'indicateur' => 'Combien de références sous le stock minimum, par magasin ?', 'source' => 'cockpit', 'chemin' => '/centrale/stock', 'liste' => 'lignes',
+            'groupe' => 'magasin', 'filtre' => '', 'champ' => '#alerte=true', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 40.0, 'poids' => 2, 'unite' => 'références'],
+    ],
+    // le responsable production : les invendus d'hier (en % du CA, magasins qui les déclarent) et la complétude des produits
+    // (recette liée, allergènes : /produits/completude, la ligne de chaque jauge)
+    'responsable-production' => [
+        ['id' => 'invendus-hier', 'indicateur' => 'Les invendus d\'hier tiennent-ils, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/invendus?periode=jour&date={hier}', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => 'declare=1', 'champ' => 'part', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 2.0, 'bas' => 6.0, 'poids' => 2, 'unite' => '% du CA'],
+        ['id' => 'recettes-liees', 'indicateur' => 'Les produits vendus ont-ils leur recette ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
+            'groupe' => 'cle', 'filtre' => 'cle=recette', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 90.0, 'poids' => 1, 'unite' => '% des ventes'],
+        ['id' => 'allergenes', 'indicateur' => 'Les produits vendus ont-ils leurs allergènes ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
+            'groupe' => 'cle', 'filtre' => 'cle=allergenes', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 80.0, 'poids' => 1, 'unite' => '% des ventes'],
+    ],
+    // le formateur : la carte de la Formation (/formation/carte, « manques » : compétences sans formation, sans procédure)
+    'formateur' => [
+        ['id' => 'competences-sans-formation', 'indicateur' => 'Combien de compétences n\'ont pas encore de formation ?', 'source' => 'cockpit', 'chemin' => '/formation/carte', 'liste' => '',
+            'groupe' => '', 'filtre' => '', 'champ' => 'manques.sansFormation', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 40.0, 'poids' => 2, 'unite' => 'compétences'],
+        ['id' => 'competences-sans-procedure', 'indicateur' => 'Combien de compétences n\'ont pas encore de procédure ?', 'source' => 'cockpit', 'chemin' => '/formation/carte', 'liste' => '',
+            'groupe' => '', 'filtre' => '', 'champ' => 'manques.sansProcedure', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 80.0, 'poids' => 1, 'unite' => 'compétences'],
+    ],
     // le contrôle qualité : les tâches et les photos sont ses contrôles oui / non de départ (TR_CONTROLES_GRAINE) ; ici, les réclamations
     'controle-qualite' => [
         ['id' => 'reclamations-ouvertes', 'indicateur' => 'Combien de réclamations aux fournisseurs encore ouvertes, par magasin ?', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',
