@@ -25,3 +25,16 @@ en dessous.
 | Coût sur achats réels | sans `uses_reference_prices` | 86,6 % |
 | Allergènes | `allergene` ou `grouped_allergens` | 80,4 % |
 | Marge attendue | `expected_margin` renseignée | 57,7 % |
+
+## V2 (29/11/2026, en attente de validation)
+
+Sam : « ça on retire [Coût plausible, Coût sur achats réels] et on laisse le nombre de produits reliés à une matière première
+dans les recettes (comme le food cost), attention au double emploi » ; puis le choix « Matières → recettes ».
+
+| Fichier | Ce que c'est |
+|---|---|
+| `v2-avant.png` | les huit jauges telles qu'elles sont en ligne |
+| `v2-apres.png` | sept jauges : « Coût plausible » et « Coût sur achats réels » retirées ; « Matières reliées aux recettes » : les matières en stock employées par au moins une recette vendue, et les doublons possibles (la même matière sous deux fiches). **Chiffres d'exemple** : le stock n'est pas lisible depuis la session cloud (401) |
+
+Pas de double emploi : la jauge reprend l'analyse de Recettes à corriger (les recettes et le stock qu'elle lit déjà, la règle
+« Matière jamais en recette »), elle ne relit rien. « Coût complet » reste.
