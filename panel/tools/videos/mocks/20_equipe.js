@@ -401,6 +401,14 @@ module.exports = function (m, p, q, c) {
     const du = q.get('du'), creux = {}; for (let i = 0; i < 7; i++) { const d = plus(du, i); creux[d] = CREUX[wd(d)]; }
     return { shop: 4, du, creux, joursLus: 7, taches: TACHES, fixes: FIXES, places: placesEntre(du, plus(du, 6)) };
   }
+  if (p === '/dashboard/equipe/semaine/chiffre') {
+    // Le chiffre de l'assistant (29/11/2026) : le N-1 inventé de la maquette panel/docs/maquettes/assistant-chiffre-n1/.
+    const du = q.get('du'), N1 = [1520, 1610, 1580, 1700, 1890, 2450, 2150];
+    const CDE = { 3: [{ heure: '09:12', montant: 420, client: 'Brasserie du Centre', b2b: true }],
+      5: [{ heure: '08:05', montant: 610, client: 'École Les Tilleuls', b2b: true }, { heure: '15:40', montant: 285, client: null, b2b: false }] };
+    return { shop: 4, du, n1Motif: null, seuilCommande: 250, coef: { valeur: 1.06, semaines: 8, ca: 98580, caN1: 93000, motif: null },
+      jours: N1.map((ca, i) => { const d = plus(du, i); return { date: d, dateN1: plus(d, -364), caN1: ca, source: 'panel', commandes: CDE[i] || [], creux: CREUX[wd(d)].length ? CREUX[wd(d)] : null }; }) };
+  }
   if (p === '/dashboard/equipe/roulement' && m === 'POST') {
     if (c.lettre) { S.roulements[c.employe] = c.lettre; } else { delete S.roulements[c.employe]; }
     return { ok: true, employe: c.employe, lettre: c.lettre || null, roulements: Object.assign({}, S.roulements) };

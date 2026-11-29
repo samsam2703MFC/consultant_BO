@@ -895,11 +895,13 @@
   const asEtapes = () => ['base', 'qui', 'chiffre', ...(st.opts.taches ? ['taches'] : []), 'verif'];
   const fHn = x => { const r = Math.round(x * 2) / 2; return (Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',')); };
   function ouvrirAssistant() {
-    const du = st.lundi, A = { du, etape: 1, max: 1, base: null, R: null, G: null, T: null, Rerr: null, Gerr: null, Terr: null, chargement: true, etats: {}, props: null, coches: new Set(), tOff: new Set(), sig: '', occupe: false, err: null, res: null };
+    const du = st.lundi, A = { du, etape: 1, max: 1, base: null, R: null, G: null, T: null, N: null, Rerr: null, Gerr: null, Terr: null, Nerr: null, chargement: true, etats: {}, props: null, coches: new Set(), tOff: new Set(), sig: '', occupe: false, err: null, res: null };
     st.as = A;
     if (!st.PS || st.PS.du !== du) { st.PS = null; lirePlanning('semaine'); }
     Promise.all([
       lire('/dashboard/equipe/semaine/recopie', { du }).then(r => { A.R = r; }).catch(e => { A.Rerr = e.message; }),
+      // Le chiffre N-1 (29/11/2026) : sans lui, l'assistant garde le budget du mois.
+      lire('/dashboard/equipe/semaine/chiffre', { du }).then(r => { A.N = r && Array.isArray(r.jours) ? r : null; }).catch(e => { A.Nerr = e.message; }),
       st.opts.matrice ? lire('/dashboard/equipe/semaine/generer', { du }).then(r => { A.G = r; }).catch(e => { A.Gerr = e.message; }) : null,
       st.opts.taches ? lire('/dashboard/equipe/semaine/taches', { du }).then(r => { A.T = r; }).catch(e => { A.Terr = e.message; }) : null,
     ]).then(() => {
@@ -909,6 +911,33 @@
       rendre();
     });
     rendre();
+  }
+  /**
+   * Le planning que l'assistant mesure (29/11/2026, Sam : « reprendre n-1 + le coefficient de développement ») : une copie
+   * où chaque jour à venir qui a un N-1 prend pour CA le même jour l'an passé × le coefficient ; les autres gardent le
+   * budget du mois (et un jour passé, sa caisse). `chiffre` : 'n1' si un jour au moins a pris le N-1, sinon 'mois'.
+   */
+  function asPlanning(A, P) {
+    if (A.Pmemo && A.Pmemo.P === P && A.Pmemo.N === A.N) { return A.Pmemo.Q; }
+    const N = A.N, v = N && N.coef ? N.coef.valeur : 1, par = new Map(((N && N.jours) || []).map(x => [x.date, x]));
+    let n = 0;
+    const jours = P.jours.map(J => { const x = par.get(J.date); if (!x || x.caN1 == null || J.ca > 0) { return J; } n++; return Object.assign({}, J, { objectif: Math.round(x.caN1 * v * 100) / 100, n1: { ca: x.caN1, coef: v, date: x.dateN1, commandes: x.commandes || [] } }); });
+    const Q = Object.assign({}, P, { jours, chiffre: n ? 'n1' : 'mois' });
+    A.Pmemo = { P, N: A.N, Q };
+    return Q;
+  }
+  /** « N-1 +6 % » : le coefficient en clair (sans coefficient : « N-1 »). */
+  const coefTxt = N => { const c = N && N.coef; if (!c || c.motif) { return 'N-1'; } const p = Math.round((c.valeur - 1) * 100); return p ? `N-1 ${p > 0 ? '+' : '−'}${Math.abs(p)} %` : 'N-1'; };
+  const coefTitre = N => { const c = N && N.coef; return !c ? '' : c.motif ? `Sans coefficient : ${c.motif}.` : `Le même jour l’an passé × ${String(c.valeur).replace('.', ',')} : l’évolution du magasin face au N-1 sur ses ${c.semaines} dernières semaines.`; };
+  /** La fourchette de budget d'un CA : de la cible au palier rouge, en heures au coût moyen `moy` (null sans coût moyen) et en euros. */
+  const fourchette = (P, ca, moy) => ({ e0: P.budget.cible / 100 * ca, e1: P.budget.rouge / 100 * ca, h0: moy ? P.budget.cible / 100 * ca / moy : null, h1: moy ? P.budget.rouge / 100 * ca / moy : null });
+  /** Le pied de l'étape 1 : le CA de la semaine et, au N-1, sa fourchette de budget. */
+  function asPied(A, P, L) {
+    const Q = asPlanning(A, P), B = asBilan(Q, L);
+    if (!B.ca) { return 'Pas de CA planifié pour cette semaine : le budget ne se calculera pas.'; }
+    if (Q.chiffre !== 'n1') { return `Le CA planifié de la semaine : <b>${fE(B.ca)}</b> (comptoir + B2B)${A.N && A.N.n1Motif ? ` · <span title="${esc(A.N.n1Motif)}">pas de N-1</span>` : ''}`; }
+    const F = fourchette(Q, B.ca, B.moy);
+    return `CA de la semaine : <b>${fE(B.ca)}</b> (<span title="${esc(coefTitre(A.N))}">${coefTxt(A.N)}</span>) · budget <b title="${fE(F.e0)} – ${fE(F.e1)} de personnel (${fP(Q.budget.cible)} → ${fP(Q.budget.rouge)})">${F.h0 != null ? fHn(F.h0) + '–' + fHn(F.h1) + ' h' : fE(F.e0) + ' – ' + fE(F.e1)}</b>`;
   }
   /** Les services que la base propose : {k, employe, date, de, a} (minutes). */
   function asBase(A) {
@@ -1014,8 +1043,7 @@
         ${!st.opts.matrice ? '' : carte('matrice', 'Non, partir de la matrice A B C D', G ? `${LG.length} service${LG.length > 1 ? 's' : ''} · ${hL(LG)} h` : '—', G ? `Le shift maker : la semaine ${G.cycle || ''} du roulement, matin ou après-midi selon la lettre de chacun.${(G.sansLettre || []).length ? ' Sans lettre, à placer ensuite : ' + esc(G.sansLettre.map(x => x.nom.split(' ')[0]).join(', ')) + '.' : ''}` : 'La matrice n’est pas lisible : ' + esc(A.Gerr || '—'), '', !G || !LG.length)}
         ${carte('vide', 'Non, partir d’une semaine vide', '0 service', 'Vous placez chacun vous-même, jour par jour, personne par personne, en tirant sa ligne.', '', false)}
       </div>`;
-    const ca = asBilan(P, []).ca;
-    return [corps, ca ? `Le CA planifié de la semaine : <b>${fE(ca)}</b> (comptoir + B2B)` : 'Pas de CA planifié pour cette semaine : le budget ne se calculera pas.'];
+    return [corps, asPied(A, P, asBase(A))];
   }
   /** 2 — Qui adapter ? */
   function asDeux(A, P) {
@@ -1036,11 +1064,13 @@
   }
   /** 3 — Le chiffre : le budget, les heures de trop, les propositions. */
   function asTrois(A, P) {
+    P = asPlanning(A, P);
     const L = asRetenus(A), B0 = asBilan(P, L), L1 = asAppliquer(L, A.props, A.coches), B1 = asBilan(P, L1), c = String(P.budget.cible).replace('.', ',');
+    const src = P.chiffre === 'n1' ? `(<span title="${esc(coefTitre(A.N))}">${coefTxt(A.N)}</span>)` : '(comptoir + B2B)';
     let msg;
     if (!B0.ca) { msg = `<div class="eqp-as-msg calme"><span class="big">—<small>pas de CA</small></span><p>Pas de CA planifié pour cette semaine : le budget d’heures ne se calcule pas. Vérifiez l’objectif du mois au Résultat.</p></div>`; }
-    else if (B0.trop > 0.25) { msg = `<div class="eqp-as-msg"><span class="big">${fHn(B0.trop)} h<small>de trop</small></span><p>Le chiffre d’affaires planifié est de <b>${fE(B0.ca)}</b> (comptoir + B2B). À ${c} %, le personnel peut coûter <b>${fE(B0.budget)}</b>, soit <b>${fHn(B0.budgetH)} h</b> au coût moyen de l’équipe (${fEh(B0.moy)}). La semaine en compte <b>${fHn(B0.hCa)} h</b> pour ${fE(B0.coutCa)} : ${marq(P, B0.pct)} — il y a <b>${fHn(B0.trop)} h de trop</b>.</p></div>`; }
-    else { msg = `<div class="eqp-as-msg ok"><span class="big">${fHn(-B0.trop)} h<small>encore possibles</small></span><p>Le chiffre d’affaires planifié est de <b>${fE(B0.ca)}</b> (comptoir + B2B). À ${c} %, le personnel peut coûter <b>${fE(B0.budget)}</b>, soit <b>${fHn(B0.budgetH)} h</b> au coût moyen de l’équipe (${fEh(B0.moy)}). La semaine en compte <b>${fHn(B0.hCa)} h</b> : ${marq(P, B0.pct)} — dans la cible.</p></div>`; }
+    else if (B0.trop > 0.25) { msg = `<div class="eqp-as-msg"><span class="big">${fHn(B0.trop)} h<small>de trop</small></span><p>Le chiffre d’affaires planifié est de <b>${fE(B0.ca)}</b> ${src}. À ${c} %, le personnel peut coûter <b>${fE(B0.budget)}</b>, soit <b>${fHn(B0.budgetH)} h</b> au coût moyen de l’équipe (${fEh(B0.moy)}). La semaine en compte <b>${fHn(B0.hCa)} h</b> pour ${fE(B0.coutCa)} : ${marq(P, B0.pct)} — il y a <b>${fHn(B0.trop)} h de trop</b>.</p></div>`; }
+    else { msg = `<div class="eqp-as-msg ok"><span class="big">${fHn(-B0.trop)} h<small>encore possibles</small></span><p>Le chiffre d’affaires planifié est de <b>${fE(B0.ca)}</b> ${src}. À ${c} %, le personnel peut coûter <b>${fE(B0.budget)}</b>, soit <b>${fHn(B0.budgetH)} h</b> au coût moyen de l’équipe (${fEh(B0.moy)}). La semaine en compte <b>${fHn(B0.hCa)} h</b> : ${marq(P, B0.pct)} — dans la cible.</p></div>`; }
     const props = A.props || [];
     const liste = props.length ? props.map((x, i) => `<button type="button" class="eqp-as-prop${A.coches.has(i) ? ' on' : ''}" data-eqp-as-prop="${i}" aria-pressed="${A.coches.has(i)}"><span class="eqp-as-cb"></span><span class="t">${esc(x.t)}</span><span class="g">−${fHn(x.dh)} h<small>−${fE(x.euros)}</small></span><span class="d">${esc(x.d)}</span></button>`).join('')
       : `<p class="eqp-note">${B0.trop > 0.25 ? 'Aucune proposition sûre : chaque service restant est seul à tenir sa section sur ses heures. Ajustez à la main après la création, dans la fenêtre d’un service.' : 'Rien à retirer.'}</p>`;
@@ -1055,6 +1085,7 @@
   }
   /** 4 — Vérifier et créer. */
   function asQuatre(A, P) {
+    P = asPlanning(A, P);
     const L = asAppliquer(asRetenus(A), A.props, A.coches), B = asBilan(P, L), eq = equipeDe(P);
     const longs = L.filter(p => horsDuree(P, p.de, p.a));
     const abs = Object.keys(A.etats).filter(k => A.etats[k] === 'a').map(k => (eq.get(+k) || {}).nom).filter(Boolean), rev = Object.keys(A.etats).filter(k => A.etats[k] === 'r').map(k => (eq.get(+k) || {}).nom).filter(Boolean);
@@ -1073,7 +1104,7 @@
   function asAller(n) {
     const A = st.as; if (!A || A.occupe) { return; }
     const P = st.PS && st.PS.du === A.du ? st.PS : null; if (!P) { return; }
-    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(P, asRetenus(A)); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
+    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanning(A, P), asRetenus(A)); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
     A.etape = n; A.max = Math.max(A.max, n); A.err = null; rendre();
   }
   function asCreer() {
