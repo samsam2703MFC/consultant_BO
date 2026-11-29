@@ -223,7 +223,7 @@
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
           else if (ev === 'role') poste(d.role, d.bilan);
-          else if (ev === 'danse') danser();
+          else if (ev === 'danse') danser(d.pct);
           else if (ev === 'equipe') { S.equipe = d.roles; $('#sous-bulle').innerHTML = carteEquipe(d.roles); }
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
@@ -758,16 +758,21 @@
   const DANSE_MS = 5000;
   const DANSE_FONDS = { 'D01-tres-tot': ['#E6DCF7', '#D2C4F0'], 'D02-tot': ['#FFEBB0', '#FFD98A'], 'D03-midi': ['#BEEAF0', '#9ADBE4'],
     'D04-apres-midi': ['#C8F0DA', '#A3E3BF'], 'D05-soir': ['#FFD6E8', '#FFB6D3'], 'D06-nuit': ['#2A2F6B', '#20255A'] };   // ciel, sol de chaque pack
-  function danser() {
+  function danser(pct) {
     const h = new Date().getHours();
     const p = h >= 5 && h < 7 ? 'D01-tres-tot' : h >= 7 && h < 11 ? 'D02-tot' : h >= 11 && h < 14 ? 'D03-midi' : h >= 14 && h < 18 ? 'D04-apres-midi' : h >= 18 && h < 22 ? 'D05-soir' : 'D06-nuit';
     const d = DANSES[Math.floor(Math.random() * DANSES.length)].split('_');
     let el = $('#danse');
     if (!el) {
       el = document.createElement('div'); el.id = 'danse'; el.setAttribute('role', 'img');
-      el.innerHTML = '<i class="ciel"></i><img alt=""><i class="sol"></i>'; el.addEventListener('click', finDanse); document.body.appendChild(el);
+      el.innerHTML = '<i class="ciel"><b class="danse-pct"></b><span class="danse-obj"></span></i><img alt=""><i class="sol"></i>'; el.addEventListener('click', finDanse); document.body.appendChild(el);
     }
-    el.setAttribute('aria-label', 'Troop danse : objectif du jour dépassé');
+    // Le chiffre (Sam : « rajouter 100 % objectif ») : « 112 % » / « de l'objectif du jour » ; sans chiffre, « 100 % » / « objectif ».
+    const n = Number.isFinite(+pct) && +pct > 0 ? Math.round(+pct) : null;
+    el.querySelector('.danse-pct').textContent = `${n ?? 100} %`;
+    el.querySelector('.danse-obj').textContent = n ? "de l'objectif du jour" : 'objectif';
+    el.setAttribute('aria-label', `Troop danse : ${n ?? 100} % de l'objectif du jour`);
+    el.classList.toggle('nuit', p === 'D06-nuit');
     el.style.setProperty('--ciel', DANSE_FONDS[p][0]); el.style.setProperty('--sol', DANSE_FONDS[p][1]);
     el.querySelector('img').src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`;
     el.classList.remove('fin'); el.hidden = false;
@@ -804,7 +809,7 @@
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
       $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
-      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(); } }).catch(() => {});
+      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(j.objectif && j.objectif.pct); } }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
