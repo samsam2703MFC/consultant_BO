@@ -264,6 +264,41 @@
         <tfoot><tr><td><b>Réseau</b></td>${qs.map(x => `<td class="c">${J.pct(J.mesure(p.id, x.cle).pct)}</td>`).join('')}<td class="c"><b>${J.pct(m.score)}</b></td><td class="c">${J.hb(m.humeur)}</td></tr></tfoot></table></div></div>`;
     },
     tiroir(p, cle) { W.ouvrir(p, cle); },
+    // la vue côte à côte (29/11/2026, Sam : « fais un mock-up », puis, la maquette B : « un à côté de l'autre ») :
+    // 1. ses questions → 2. le scoring (et la jauge de son échelle) → 3. son humeur, son ton et ses magasins
+    coteACote(p) {
+      const g = J.g(p.id), m = g.mesure, e = g.echelle, qs = J.questions(p), h = m && m.humeur, sc = m ? m.score : null;
+      const carte = x => { const me = J.mesure(p.id, x.cle), pc = me && me.pct !== null && me.pct !== undefined ? me.pct : null;
+        let det = '';
+        if (x.sorte === 'chiffre') det = `réponse ${me && me.valeur !== null ? J.nb(me.valeur) + esc(J.u(x.item)) : '—'} · points ${J.nb(x.item.haut)} → ${J.nb(x.item.bas)} · poids ${x.poids}`;
+        else if (x.sorte === 'ouinon') det = `${me ? `${me.oui} oui sur ${me.oui + me.non}` : (x.item.actif ? 'pas mesuré' : 'inactif')} · points ${J.nb(x.pd.haut)} → ${J.nb(x.pd.bas)} % · poids ${x.poids}`;
+        else det = 'hors du score';
+        return `<div class="q-carte ${x.sorte === 'rapport' ? 'pale' : ''}"><b>${esc(x.q)}</b><span class="pc">${x.sorte === 'rapport' ? '<small>rapport</small>' : pc !== null ? `${J.pct(pc)} ${J.hb(J.humeurDe(e, pc))}` : '—'}</span>
+          <small><span class="sorte s-${x.sorte}">${J.SORTES[x.sorte][0]}</span> ${det}</small></div>`; };
+      const ps = qs.map(x => ({ x, me: J.mesure(p.id, x.cle) })).filter(({ x, me }) => x.poids > 0 && me && me.pct !== null && me.pct !== undefined);
+      const sp = ps.reduce((a, { x }) => a + x.poids, 0), sc2 = ps.reduce((a, { x, me }) => a + x.poids * me.pct, 0);
+      // la jauge : l'échelle du poste, de 0 à 150 %
+      const pos = v => Math.max(0, Math.min(100, v / 150 * 100));
+      const zones = [5, 4, 3, 2, 1].map(n => { const de = e[n].de === null ? 0 : e[n].de, a = e[n].a === null ? 150 : e[n].a; return { n, l: pos(de), w: Math.max(0, pos(a) - pos(de)) }; });
+      const reperes = [...new Set([0, ...[1, 2, 3, 4, 5].flatMap(n => [e[n].de, e[n].a]).filter(v => v !== null && v > 0 && v < 150), 150])].sort((a, b) => a - b);
+      return `<div class="cote">
+        <div class="b-col"><h2 class="b-h"><span class="num">1</span>Ses questions<button class="btn petit" data-onglet="questions" style="margin-left:auto">Le tableau ›</button></h2>
+          ${qs.length ? qs.map(carte).join('') : '<p class="vide">Aucune question.</p>'}<button class="btn petit fonce" data-q-new style="margin-top:4px">+ Nouvelle question (assistant)</button></div>
+        <div class="b-fleche">→</div>
+        <div class="b-col"><h2 class="b-h"><span class="num">2</span>Le scoring<button class="btn petit" data-jauge-mesurer style="margin-left:auto">Mesurer</button></h2>
+          ${ps.length ? `<table class="grille"><tbody>${ps.map(({ x, me }) => `<tr><td><small style="display:inline">${esc(x.q.length > 42 ? x.q.slice(0, 40) + '…' : x.q)}</small></td><td class="c" style="white-space:nowrap">${J.pct(me.pct)} × ${x.poids}</td><td class="c"><b>${J.nb(Math.round(x.poids * me.pct * 10) / 10)}</b></td></tr>`).join('')}</tbody></table>
+            <div class="somme"><span>Σ ${J.nb(Math.round(sc2 * 10) / 10)} ÷ Σ poids ${sp}</span><span class="score-g h${h || 3}">${J.pct(sc)}</span></div>` : `<p class="vide">${m ? 'Aucune réponse lisible.' : 'Pas encore mesuré : « Mesurer ».'}</p>`}
+          <div class="jauge">${zones.map(z => `<div class="z${z.n}" style="left:${z.l}%;width:${z.w}%">${z.w > 9 ? 'H' + z.n : ''}</div>`).join('')}${sc !== null && sc !== undefined ? `<div class="curseur-j" style="left:${pos(sc)}%">${J.pct(sc)}</div>` : ''}</div>
+          <div class="echelle-l">${reperes.map(v => `<span style="left:${pos(v)}%">${J.nb(v)}${v === 0 || v === 150 ? ' %' : ''}</span>`).join('')}</div>
+          <p class="aide" style="margin:8px 0 0">Le normal = 100 % = H3. Une réponse au point haut vaut 115 %, au point bas 85 %.</p></div>
+        <div class="b-fleche">→</div>
+        <div class="b-col" style="text-align:center"><h2 class="b-h"><span class="num">3</span>Son humeur, son ton<button class="btn petit" data-onglet="humeurs" style="margin-left:auto">L'échelle ›</button></h2>
+          <img src="${M.humeur(p, h || 3)}" alt="" class="portrait-g h${h || 3}">
+          <div style="margin:10px 0">${h ? `${J.hb(h)} <b style="font-size:17px">${esc(S.humeurs.bilans[h])}</b>` : '<span class="aide" style="margin:0">pas encore de score</span>'}</div>
+          ${h ? `<div class="ton h${h}">${esc(e[h].ton)}</div>` : ''}
+          ${m && m.magasins && m.magasins.length ? `<div class="mags">${m.magasins.map(x => `<div class="mag">${J.hb(x.humeur)}<b>${esc(x.magasin)}</b><span class="p">${J.pct(x.score)}</span></div>`).join('')}</div>` : ''}</div>
+      </div>`;
+    },
     // l'ordre des choses, en tête des trois onglets : 1. les questions → 2. le scoring → 3. l'humeur et le ton
     chaine(p, ici) {
       const g = J.g(p.id), m = g.mesure, qs = J.questions(p), n = so => qs.filter(x => x.sorte === so).length;
@@ -612,7 +647,7 @@
   const ONGLET = {
     resume(p, f, r, cs) {
       const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
-      return `<div class="tuiles">${tuile('Fiche', 'v' + f.version, f.revise_le ? 'formé le ' + quand(f.revise_le) : '')}${tuile('Leçons', f.lecons.length, f.propositions.length ? f.propositions.length + ' à valider' : '')}
+      return `${J.coteACote(p)}<div class="tuiles">${tuile('Fiche', 'v' + f.version, f.revise_le ? 'formé le ' + quand(f.revise_le) : '')}${tuile('Leçons', f.lecons.length, f.propositions.length ? f.propositions.length + ' à valider' : '')}
           ${tuile('Réponses de ce poste', f.questions)}${tuile('Prochain rapport', r.prochain ? quand(r.prochain) : 'à la demande', esc(S.frequences[r.frequence] || ''))}
           ${tuile('Contrôles automatiques', cs.filter(x => x.actif).length, cs.length + ' en tout')}
           <div class="tuile"><small class="aide">Humeur, par ses indicateurs</small><div class="chiffre" style="font-size:15px">${J.resume(p.id)}</div></div></div>
