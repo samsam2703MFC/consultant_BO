@@ -442,6 +442,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (hors du bloc des GET du routeur), le CA par ETP (aucune route ne le rend). Test : `jauges.php` ; `e2e_cockpit.php` lit le
   journal du faux cockpit sans les lectures des questions (elles s'y intercalaient quand la mesure gardée avait expiré : les
   « 3 échecs intermittents »), et passe sans plafond du jour (la base de test garde les dépenses des passages d'avant).
+- **Le recruteur devient « Spécialiste R.H. »** (29/11/2026, Sam : « changer le recruteur en Spécialiste R.H. ») : le nom
+  d'origine (`TR_ROLES`, et la page `app.js`) ; l'identifiant `recruteur` reste (tableaux, fiche, rapports, portraits
+  `MET-24_recruteur_…` — leur titre SVG garde « Recruteur », fichiers signés C2PA, non retouchés). Un nom d'avant enregistré
+  tel quel au back office suit le nouveau (`TR_NOMS_ANCIENS`) ; un nom choisi par le PDG est gardé. Mots-clés en plus :
+  « ressources humaines », « spécialiste RH ».
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

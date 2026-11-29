@@ -70,7 +70,7 @@ const TR_ROLES = [
         'module Marketing, cockpit marketing, Landing', "ROI des campagnes, fonds marketing, inscrits à la fidélité", "ROI au-dessus de l'objectif = H1 ; une campagne à perte = H5"],
     'controle-qualite' => ['Contrôle qualité', 'MET-23', "autocontrôles, contrôles qualité, réclamations, SOP, hygiène",
         'cockpit qualité, réclamations, Formation', "taux de conformité, magasins en défaut, réclamations ouvertes", "conformité de 95 % ou plus = H1 ; sous 70 %, ou une réclamation grave = H5"],
-    'recruteur' => ['Recruteur', 'MET-24', "équipes, plannings, heures, formations du personnel, postes à pourvoir",
+    'recruteur' => ['Spécialiste R.H.', 'MET-24', "équipes, plannings, heures, formations du personnel, postes à pourvoir",
         "cockpit « Mon équipe », Formation (examens)", "heures face au budget (17 à 20 % du CA), formations réussies, postes à pourvoir", "dans le budget = H1–H2 ; hors budget = H4–H5"],
     'directeur-financier' => ['Directeur financier', 'MET-25', "ventes, chiffre d'affaires, marges, coûts, prix, budget de Troop",
         'cockpit ventes, marges, produits', "CA face à l'an passé, marge, panier moyen, dépenses", "CA de +10 % ou plus = H1 ; +0 à 10 % = H2 ; stable = H3 ; 0 à −10 % = H4 ; −10 % ou pire = H5"],
@@ -88,7 +88,7 @@ const TR_ROLES_MOTS = [
     'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
     'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",
     'controle-qualite' => '/\b(qualit[ée]|contr[oô]les?|autocontr[oô]les?|hygi[eè]ne|haccp|r[ée]clamations?|sop|conformit[ée]|dlc|temp[ée]ratures?)\b/u',
-    'recruteur' => '/\b(recrut\w*|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|vendeu(r|se)s?|heures de travail|rh)\b/u',
+    'recruteur' => '/\b(recrut\w*|ressources humaines|sp[ée]cialiste r\.?h\.?|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|vendeu(r|se)s?|heures de travail|rh)\b/u',
     'specialiste-marketing' => '/\b(campagnes?|promos?|promotions?|fid[ée]lit[ée]|newsletters?|catalogues?|marketing|flyers?|affiches?|offres?|landing)\b/u',
     'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
 ];
