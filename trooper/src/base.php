@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 7;   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
+const TR_SCHEMA_VERSION = 8;   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :

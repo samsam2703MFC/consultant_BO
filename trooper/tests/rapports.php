@@ -21,7 +21,7 @@ putenv("FAUX_JOURNAL=$tmp/claude.jsonl");
 putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
 $cla = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pc", __DIR__ . '/faux_claude.php'], [1 => ['file', "$tmp/c.log", 'a'], 2 => ['file', "$tmp/c.log", 'a']], $x, null, null);
-register_shutdown_function(function () use ($cla, $tmp) { proc_terminate($cla); sleep(1); exec('rm -rf ' . escapeshellarg($tmp)); });
+register_shutdown_function(function () use ($cla, $tmp) { proc_terminate($cla); sleep(1); if (getenv("GARDER")) return; exec('rm -rf ' . escapeshellarg($tmp)); });
 usleep(500000);
 require dirname(__DIR__) . '/src/tout.php';
 tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);

@@ -71,6 +71,15 @@ const TR_TABLES = [
     "CREATE TABLE IF NOT EXISTS ai_tro_savoir (id INTEGER PRIMARY KEY AUTO_INCREMENT, poste VARCHAR(40) NOT NULL, genre VARCHAR(10) NOT NULL,
         champ VARCHAR(30) NOT NULL DEFAULT '', texte TEXT NOT NULL, raison VARCHAR(500) NOT NULL DEFAULT '', source VARCHAR(20) NOT NULL DEFAULT 'pdg',
         statut VARCHAR(12) NOT NULL DEFAULT 'propose', partage INTEGER NOT NULL DEFAULT 0, question_id INTEGER, cree DATETIME, maj DATETIME)",
+    // Les contrôles automatiques des postes (src/controles_auto.php) : une question oui / non, sa route, sa règle, et ce
+    // qui se passe si oui et si non (rien, notification, SMS).
+    "CREATE TABLE IF NOT EXISTS ai_tro_controles (id INTEGER PRIMARY KEY AUTO_INCREMENT, poste VARCHAR(40) NOT NULL, question VARCHAR(200) NOT NULL,
+        source VARCHAR(12) NOT NULL DEFAULT 'cockpit', chemin VARCHAR(300) NOT NULL, champ VARCHAR(120) NOT NULL DEFAULT '', operateur VARCHAR(10) NOT NULL,
+        liste VARCHAR(120) NOT NULL DEFAULT '', groupe VARCHAR(60) NOT NULL DEFAULT '', filtre VARCHAR(200) NOT NULL DEFAULT '',
+        valeur VARCHAR(120) NOT NULL DEFAULT '', heure VARCHAR(5) NOT NULL DEFAULT '', actif INTEGER NOT NULL DEFAULT 0,
+        si_oui_action VARCHAR(14) NOT NULL DEFAULT 'rien', si_oui_dest VARCHAR(10) NOT NULL DEFAULT 'pdg', si_oui_numero VARCHAR(20) NOT NULL DEFAULT '', si_oui_message VARCHAR(300) NOT NULL DEFAULT '',
+        si_non_action VARCHAR(14) NOT NULL DEFAULT 'rien', si_non_dest VARCHAR(10) NOT NULL DEFAULT 'pdg', si_non_numero VARCHAR(20) NOT NULL DEFAULT '', si_non_message VARCHAR(300) NOT NULL DEFAULT '',
+        dernier MEDIUMTEXT, dernier_le DATETIME, cree DATETIME, maj DATETIME)",
 ];
 
 /** Les colonnes ajoutées après coup à des tables qui existent déjà (CREATE TABLE IF NOT EXISTS ne les ajoute pas). */

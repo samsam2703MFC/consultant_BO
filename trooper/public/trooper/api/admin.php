@@ -62,6 +62,16 @@ tr_api(function () {
                 case 'rapport_cfg': tr_rapport_cfg_ecrire((string) ($in['poste'] ?? ''), $in); break;
                 case 'rapport_lancer': tr_rapport_lancer((string) ($in['poste'] ?? ''), 'demande'); break;
                 case 'rapport_blocs': tr_rapport_blocs_ecrire((string) ($in['poste'] ?? ''), is_array($in['blocs'] ?? null) ? $in['blocs'] : []); break;
+                // Les contrôles automatiques (src/controles_auto.php).
+                case 'controle': $GLOBALS['TR_CTRL_ID'] = tr_controle_ecrire($in); break;
+                case 'controle_tester': {
+                    $id = (int) ($in['id'] ?? 0); $c = null;
+                    foreach (tr_controles() as $x) if ($x['id'] === $id) $c = $x;
+                    if (!$c) tr_erreur('contrôle inconnu', 404);
+                    $GLOBALS['TR_CTRL_TEST'] = ['id' => $id, 'lignes' => tr_controle_verifier($c, false)];
+                    break;
+                }
+                case 'controle_supprimer': tr_q('DELETE FROM ai_tro_controles WHERE id = ?', [(int) ($in['id'] ?? 0)]); break;
                 case 'rapports_tous': $GLOBALS['TR_RAPPORTS_TOUS'] = tr_rapports_tous(); break;
                 case 'formation_auto': tr_reglage_ecrire('formation.auto_valider', !empty($in['auto']) ? '1' : '0'); break;
                 case 'reviser': {
@@ -99,6 +109,9 @@ tr_api(function () {
         'rapports_tous' => $GLOBALS['TR_RAPPORTS_TOUS'] ?? null,
         'frequences' => TR_RAPPORT_FREQUENCES,
         'blocs_cockpit' => TR_BLOCS_COCKPIT,
+        'controles' => (function () { tr_controles_graine(); return tr_controles(); })(),
+        'ctrl' => ['sources' => TR_CTRL_SOURCES, 'operateurs' => TR_CTRL_OPERATEURS, 'actions' => TR_CTRL_ACTIONS, 'destinataires' => TR_CTRL_DESTINATAIRES],
+        'controle_test' => $GLOBALS['TR_CTRL_TEST'] ?? null, 'controle_id' => $GLOBALS['TR_CTRL_ID'] ?? null,
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
         'danse' => tr_danse_cfg(),
