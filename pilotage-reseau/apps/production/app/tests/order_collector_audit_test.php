@@ -162,6 +162,12 @@ $svcSrc = (string) file_get_contents(__DIR__ . '/../App/Services/Client/Order/Or
 $check(str_contains($svcSrc, '$this->clientRepository->lockForImport(') && str_contains($svcSrc, '$this->orderRepository->idByCustomerReference(') && str_contains($svcSrc, '"INSERT_PROFORMA_ERROR: " . $e->getMessage()'),
     'OrderService : customer lock + locking lookup before insert ; proforma error keeps its reason');
 
+// [448] Bouton : un message d'erreur dans tous les cas (délai dépassé, session expirée, serveur, réseau, arrêt de PHP).
+$view = (string) file_get_contents(__DIR__ . '/../App/Views/client/order/overview.view.php');
+$ctl = (string) file_get_contents(__DIR__ . '/../App/Controllers/Web/Client/Order/OrderController.php');
+$check(str_contains($view, 'Serwer nie odpowiedział na czas (HTTP') && str_contains($view, 'Sesja wygasła albo brak uprawnień') && str_contains($view, 'Brak połączenia z serwerem')
+    && str_contains($ctl, 'register_shutdown_function(') && str_contains($ctl, '@set_time_limit(300)'), 'button : an error message for every failure (timeout, session, server, network, PHP stopped)');
+
 $root->exec("DROP DATABASE {$db}");
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
