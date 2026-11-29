@@ -88,11 +88,38 @@ function tr_depense_organisation(string $cle, int $depuis): array {
 }
 
 /** L'état du crédit pour la roue. $frais : sans le cache de 15 minutes. */
+/**
+ * L'économie (29/11/2026, Sam : « une utilisation pareille est beaucoup de trop », Console : 15 $ en un jour, 5 millions
+ * de jetons d'entrée) : posée UNE fois sur une installation existante (les réglages déjà écrits gardaient Fable 5.2 et
+ * Extra) ; le PDG peut ensuite tout remonter dans la roue.
+ */
+function tr_economie_poser(): void {
+    if (tr_reglage('economie.posee', '') !== '') return;
+    foreach (['modele.auto' => '0', 'modele.choisi' => 'claude-sonnet-5-5', 'effort' => 'high', 'sousagents.max' => '3'] as $k => $v) tr_reglage_ecrire($k, $v);
+    tr_reglage_ecrire('economie.posee', tr_maintenant());
+}
+
+/** Ce que Troop a dépensé aujourd'hui (minuit, heure du serveur), en dollars, et son budget du jour (0 : sans limite). */
+function tr_dollars(float $v): string { return number_format($v, 2, ',', ' '); }
+
+function tr_budget_jour(): array {
+    $b = max(0.0, (float) str_replace(',', '.', (string) tr_reglage('budget.jour')));
+    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00')), 2), 'budget' => $b];
+}
+
+/** 0 : dans le budget ; 1 : dépassé (réponses courtes, pas de mission) ; 2 : deux fois dépassé (Troop se tait jusqu'à minuit). */
+function tr_budget_niveau(): int {
+    ['depense' => $d, 'budget' => $b] = tr_budget_jour();
+    if ($b <= 0) return 0;
+    return $d >= 2 * $b ? 2 : ($d >= $b ? 1 : 0);
+}
+
 function tr_credit_etat(bool $frais = false): array {
+    $jour = tr_budget_jour();
     $saisi = tr_reglage('anthropic.solde', '');
     $le = (string) tr_reglage('anthropic.solde_le', '');
     [$cle, $source] = tr_cle_admin();
-    $base = ['console' => TR_CREDIT_CONSOLE, 'cle_admin' => $cle !== '', 'cle_admin_source' => $source];
+    $base = ['console' => TR_CREDIT_CONSOLE, 'cle_admin' => $cle !== '', 'cle_admin_source' => $source, 'jour' => $jour];
     if ($saisi === null || $saisi === '' || $le === '') return $base + ['saisi' => null];
     $cache = json_decode((string) tr_reglage('credit.cache', ''), true);
     $cleCache = md5($saisi . '|' . $le . '|' . ($cle !== '' ? substr(hash('sha256', $cle), 0, 12) : ''));

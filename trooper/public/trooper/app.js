@@ -475,8 +475,9 @@
       ${modeles.map((m, i) => `<div class="reg"><div class="t"><b>${esc(nom(m))}</b><small>${esc(m)}</small></div>${m === e.modele ? '<span class="ok-vert">● Actif</span>' : i < 2 ? `<small>${auto ? 'Relais' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</small>` : auto ? '' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</div>`).join('')}
       <div class="reg"><div class="t"><small><button class="retour" id="r-modeles" style="font-size:12.5px;text-decoration:underline">Relire la liste des modèles</button></small></div></div>
       <h2 class="sec">Effort</h2>
-      <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; Extra dès qu'il y a du travail (chiffres, code, analyses, SMS…)</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
-      <div class="reg col"><small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour le travail : Extra (' + esc(e.effort) + '). Pour un simple échange : rapide.' : 'Extra pour tout (' + esc(e.effort) + ') : plus lent, même pour un bonjour.'}</small></div>
+      <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; l'effort du travail dès qu'il y a chiffres, code, analyses, SMS…</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
+      <div class="reg col"><b>Effort du travail</b><div class="seg"><button aria-pressed="${e.effort !== 'xhigh'}" data-effort="high">Élevé (économe)</button><button aria-pressed="${e.effort === 'xhigh'}" data-effort="xhigh">Extra (cher)</button></div>
+        <small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour un simple échange : rapide.' : 'Le même effort pour tout, même pour un bonjour.'}</small></div>
       <h2 class="sec">Voix</h2>
       <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'standard')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
       <div class="reg col"><b>Moteur de voix</b><div class="seg"><button aria-pressed="${(r['voix.moteur'] || 'elevenlabs') === 'elevenlabs'}" data-moteur="elevenlabs">ElevenLabs</button><button aria-pressed="${r['voix.moteur'] === 'navigateur'}" data-moteur="navigateur">Navigateur</button></div>
@@ -500,6 +501,8 @@
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
       <div class="reg"><div class="t"><b>Crédit Anthropic</b><small id="r-credit-detail">Calcul…</small></div><b id="r-credit" style="font-size:20px">…</b></div>
+      <div class="reg col"><div class="t"><b>Budget du jour</b><small id="r-budget-detail">Calcul…</small></div>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-budget" value="${esc(r['budget.jour'] || '3')}" placeholder="dollars par jour (0 = sans limite)"><button class="btn" id="r-budget-ok">Enregistrer</button></div></div>
       <details class="reg col"><summary><small>Relever le solde de la Console, clé admin</small></summary>
         <small style="display:block;margin-top:6px">Anthropic ne donne pas le solde par API : relève-le dans la Console (Facturation) et note-le ici ; Troop soustrait ensuite ce qui est dépensé.</small>
         <div class="champ"><input type="text" inputmode="decimal" id="r-solde" placeholder="solde en $, ex. 250.00"><button class="btn" id="r-solde-ok">Enregistrer</button></div>
@@ -524,6 +527,7 @@
     $('#r-auto').onclick = async () => { await ecr('modele.auto', auto ? '0' : '1'); reglages(); };
     $$('[data-modele]').forEach(b => b.onclick = async () => { await ecr('modele.choisi', b.dataset.modele, 'Modèle choisi'); reglages(); });
     $('#r-modeles').onclick = async () => { try { await api('reglages.php?op=modeles'); toast('Liste relue'); reglages(); } catch (x) { toast(x.message); } };
+    $$('[data-effort]').forEach(b => b.onclick = async () => { await ecr('effort', b.dataset.effort, 'Effort du travail : ' + b.textContent); reglages(); });
     $('#r-effort-auto').onclick = async () => { await ecr('effort.auto', e.effort_auto ? '0' : '1', e.effort_auto ? 'Extra pour tout' : 'Effort automatique'); reglages(); };
     $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?', 'parle').then(() => { S.parle = false; }); };
     $('#r-voix').onchange = (ev) => ecr('voix.nom', ev.target.value, 'Voix changée');
@@ -544,6 +548,8 @@
     const dollars = (n) => (Math.round(n * 100) / 100).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
     const credit = (frais) => api('credit.php' + (frais ? '?frais=1' : '')).then(c => {
       const b = $('#r-credit'), d = $('#r-credit-detail'); if (!b) return;
+      const bj = $('#r-budget-detail');
+      if (bj && c.jour) bj.textContent = `Aujourd'hui : ${dollars(c.jour.depense)}` + (c.jour.budget > 0 ? ` sur ${dollars(c.jour.budget)}. Au-delà : réponses courtes, sans mission ; au double, Troop se tait jusqu'à minuit.` : ' (sans limite)');
       if (c.saisi == null) { b.textContent = '—'; d.textContent = 'Relève le solde dans la Console (ci-dessous) : Troop le tiendra à jour.'; return; }
       b.textContent = '≈ ' + dollars(c.estime); b.style.color = c.estime < 10 ? 'var(--alerte)' : '';
       const le = (c.saisi_le || '').slice(0, 16).replace('T', ' ');
@@ -552,6 +558,7 @@
         + (c.erreur ? ' — clé admin refusée : ' + c.erreur : '');
     }).catch(x => { const d = $('#r-credit-detail'); if (d) d.textContent = x.message; });
     credit(false);
+    $('#r-budget-ok').onclick = async () => { const v = $('#r-budget').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.jour', v, 'Budget du jour : ' + v + ' $'); credit(true); };
     $('#r-solde-ok').onclick = async () => { const v = $('#r-solde').value.trim(); if (!v) return; await ecr('anthropic.solde', v, 'Solde relevé'); credit(true); };
     $('#r-cle-admin-ok').onclick = async () => { const v = $('#r-cle-admin').value.trim(); if (!v) return; await ecr('anthropic.cle_admin', v, 'Clé admin enregistrée'); credit(true); };
     $('#r-sms-ok').onclick = async () => { const v = $('#r-sms-cle').value.trim(); if (!v) return; await ecr('sms.smsapi_cle', v, 'Jeton SMSAPI enregistré'); reglages(); };

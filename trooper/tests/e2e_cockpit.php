@@ -43,7 +43,7 @@ ok('mauvais mot de passe : refusé', $c === 401 && str_contains($j['erreur'], 'i
 [$c, , $j] = $http('POST', 'connexion.php', ['mot_de_passe' => 'motdepasse-siege']);
 ok('mot de passe du siège : connecté (cookie du cockpit)', $c === 200 && $j['connecte'] && $j['cockpit']);
 [$c, , $j] = $http('GET', 'etat.php');
-ok('etat : la clé vient d\'erp_cles, masquée ; modèle le plus puissant', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-fable-5-2', substr(json_encode($j), 0, 300));
+ok('etat : la clé vient d\'erp_cles, masquée ; modèle économe (Sonnet 5.5)', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-sonnet-5-5', substr(json_encode($j), 0, 300));
 ok('tables troop_ créées dans la base du cockpit', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'troop\\_%'")['n'] === 13);
 // La base de test garde les passages précédents : on compte ce que chaque action ajoute.
 $idees0 = (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'];

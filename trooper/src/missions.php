@@ -181,8 +181,36 @@ function tr_tache(string $nom): string {
  * la conversation en cours telle qu'elle part à l'API (rôles et TYPES de blocs, jamais leur contenu), la règle des
  * paires d'outils serveur, la dernière erreur de question, l'encodage JSON de l'état.
  */
-function tr_diagnostic(): string {
+/**
+ * Où part l'argent (29/11/2026, Sam devant la Console : « une utilisation pareille est beaucoup de trop ») : les dépenses
+ * estimées de Troop des 7 derniers jours, par jour, par modèle et par genre de conversation (le PDG, les missions et
+ * leurs sous-agents, l'audit), avec les jetons d'entrée (cache compris). Rien d'autre qu'une lecture de troop_messages.
+ */
+function tr_depenses_resume(int $jours = 7): string {
+    $depuis = date('Y-m-d 00:00:00', time() - ($jours - 1) * 86400);
+    $par = [];
+    foreach (tr_tous("SELECT m.modele, m.conso, m.cree, c.type FROM troop_messages m JOIN troop_conversations c ON c.id = m.conversation_id
+                      WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$depuis]) as $r) {
+        $u = json_decode((string) $r['conso'], true);
+        if (!is_array($u)) continue;
+        [$in, $out, $lu] = tr_prix_modele((string) $r['modele']);
+        $entree = (int) ($u['input_tokens'] ?? 0) + (int) ($u['cache_read_input_tokens'] ?? 0) + (int) ($u['cache_creation_input_tokens'] ?? 0);
+        $cout = ((int) ($u['input_tokens'] ?? 0) * $in + (int) ($u['output_tokens'] ?? 0) * $out
+            + (int) ($u['cache_read_input_tokens'] ?? 0) * $lu + (int) ($u['cache_creation_input_tokens'] ?? 0) * $in * 1.25) / 1e6;
+        $k = substr((string) $r['cree'], 0, 10) . ' ' . ($r['modele'] ?: '?') . ' ' . $r['type'];
+        $par[$k] ??= [0.0, 0, 0, 0];
+        $par[$k][0] += $cout; $par[$k][1] += $entree; $par[$k][2] += (int) ($u['output_tokens'] ?? 0); $par[$k][3]++;
+    }
+    if (!$par) return "dépenses de Troop ($jours jours) : rien";
+    ksort($par);
     $l = [];
+    foreach ($par as $k => [$cout, $in, $out, $n]) $l[] = sprintf('%s : %s $ (%d appels, %s M jetons d\'entrée, %s k de sortie)', $k, tr_dollars($cout), $n, number_format($in / 1e6, 2, ',', ''), number_format($out / 1e3, 0, ',', ''));
+    ['depense' => $d, 'budget' => $b] = tr_budget_jour();
+    return "dépenses de Troop ($jours jours, estimées) : " . implode(' ; ', $l) . sprintf(' | aujourd\'hui %s $ pour un budget de %s $ ; modèle %s, effort %s', tr_dollars($d), tr_dollars($b), tr_modele(), tr_effort());
+}
+
+function tr_diagnostic(): string {
+    $l = [tr_depenses_resume()];
     $c = tr_un("SELECT id, cree, jetons, close FROM troop_conversations WHERE type = 'troop' ORDER BY id DESC LIMIT 1");
     if ($c) {
         $brut = tr_tous('SELECT role FROM troop_messages WHERE conversation_id = ? ORDER BY id', [(int) $c['id']]);

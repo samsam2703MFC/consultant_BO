@@ -65,7 +65,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Test : faux SMSAPI `tests/faux_smsapi.php`.
 - **Plus rapide** (28/11/2026, Sam : « comment accélérer les réponses ? », puis « fais les trois ») :
   - effort automatique (`tr_effort_pour`, réglage `effort.auto`, 1 par défaut) : `low` pour un bonjour, `medium` pour
-    une phrase courte sans travail, Extra (`xhigh`) dès qu'il y a chiffres, code, analyse, SMS… ; sous-agents en Extra ;
+    une phrase courte sans travail, l'effort du travail (Élevé depuis le 29/11/2026, Extra au choix) dès qu'il y a
+    chiffres, code, analyse, SMS… ;
   - voix ElevenLabs **Flash** (`eleven_flash_v2_5`) par défaut, mesurée deux fois plus rapide que Multilingual
     (0,3 s contre 0,6 s) ; « Qualité » dans la roue ;
   - dictée **ElevenLabs Scribe v2** (`api/ecoute.php`, `tr_el_transcrire`) : le téléphone enregistre, Scribe
@@ -116,6 +117,20 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   cynique, de temps en temps il doit crier si tout ne va pas bien ») : ajouts `accent` standard et `franchise` 95
   (« force »), règles `cynique` et `crier` (`[[voix:crie]]` avec [[fache]]/[[alerte]] quand quelque chose ne va pas,
   pas à chaque réponse ; `hurle` pour le grave) ; le protocole dit « crie quand quelque chose ne va pas ».
+- **Économe** (29/11/2026, Sam devant la Console — 24 $ ce mois, 15 $ et 5 millions de jetons d'entrée en un jour, solde
+  négatif : « une utilisation pareille est beaucoup de trop ») :
+  - Sonnet 5.5 par défaut (4 fois moins cher que Fable 5.2, qui reste au choix dans la roue : « toujours le plus
+    puissant ») ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
+    Haiku 5.5. Posé UNE fois sur l'installation existante (`tr_economie_poser`, marque `economie.posee`) ;
+  - conversation neuve à 100 000 jetons de contexte (600 000 avant : chaque question renvoyait tout), après 2 h sans
+    question, et quand le modèle change (la réflexion d'un modèle ne se relit pas avec un autre) ;
+  - retours d'outils à 15 000 caractères (`TR_SORTIE_MAX`, 40 000 avant) ;
+  - **budget du jour** (`budget.jour`, 3 $ ; roue → Clé API ; 0 = sans limite), sur les dépenses estimées de Troop
+    depuis minuit (`tr_budget_jour`, `tr_budget_niveau`) : dépassé → effort rapide, pas de mission ni d'audit, Troop
+    le dit ; deux fois dépassé → plus d'appel à Claude jusqu'à minuit ;
+  - autonomie des sous-agents posée à 50 (ajout « force ») : il demande avant de lancer une mission ;
+  - `worker.php diag` (journal du déploiement) commence par les dépenses des 7 derniers jours par jour, modèle et genre
+    de conversation (`tr_depenses_resume`).
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

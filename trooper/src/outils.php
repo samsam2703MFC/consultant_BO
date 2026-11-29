@@ -10,6 +10,10 @@
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
+// Ce qu'un outil renvoie à Claude, en caractères (40 000 jusqu'au 29/11/2026) : chaque retour reste dans la conversation
+// et repart à chaque question.
+const TR_SORTIE_MAX = 15000;
+
 const TR_GENRES_MEMOIRE = ['idee', 'decision', 'fait', 'procedure', 'personne', 'risque', 'savoir_faire'];
 
 function tr_o(string $nom, string $desc, array $props, array $requis = []): array {
@@ -309,7 +313,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 $dos = trim($txt('dossier'), '/');
                 if ($dos !== '') $f = array_values(array_filter($f, fn($x) => str_starts_with($x, $dos . '/')));
                 if ($txt('motif') !== '') $f = array_values(array_filter($f, fn($x) => fnmatch($txt('motif'), basename($x)) || fnmatch($txt('motif'), $x)));
-                return [count($f) . " fichiers\n" . tr_couper(implode("\n", array_slice($f, 0, 800)), 40000), false];
+                return [count($f) . " fichiers\n" . tr_couper(implode("\n", array_slice($f, 0, 800)), TR_SORTIE_MAX), false];
             }
             case 'lire_fichier':
                 return [tr_lire_fichier(tr_depot($txt('depot')), $txt('chemin'), max(1, $ent('de', 1)), $ent('a')), false];
@@ -347,12 +351,14 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             case 'appeler_api':
                 return [tr_appeler_api($txt('api'), $txt('chemin'), (array) ($in['parametres'] ?? [])), false];
             case 'lancer_mission': {
+                if (tr_budget_niveau() >= 1) return ["Budget du jour dépassé : pas de mission aujourd'hui. Réponds avec ce que tu as, ou le PDG remonte le budget dans la roue.", true];
                 $st = array_values(array_filter((array) ($in['sous_taches'] ?? []), fn($x) => is_array($x) && !empty($x['consigne'])));
                 if (!$st) return ['il faut au moins une sous-tâche', true];
                 $id = tr_mission_creer($txt('titre'), $txt('consigne'), $st, $ctx['question_id'] ?? null);
                 return ["Mission #$id lancée : " . count($st) . " sous-agent(s), " . (int) tr_reglage('sousagents.max') . " au plus en même temps. Le résultat te sera donné dans le contexte quand elle sera finie.", false];
             }
             case 'lancer_audit': {
+                if (tr_budget_niveau() >= 1) return ["Budget du jour dépassé : pas d'audit aujourd'hui (un sous-agent par dépôt). Le PDG peut remonter le budget dans la roue.", true];
                 $id = tr_audit_lancer((array) ($in['depots'] ?? []), $ctx['question_id'] ?? null);
                 return ["Audit général lancé (mission #$id) : d'abord la copie des dépôts, puis un auditeur par dépôt, puis la synthèse.", false];
             }
@@ -389,12 +395,12 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             case 'formation_lire': {
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
                 [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])));
-                return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), 40000), $code >= 400];
+                return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
             case 'cockpit_lire': {
                 if (!tr_cockpit()) return ['les données du cockpit n\'existent que dans consultant_BO', true];
                 [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])), null, 'cockpit');
-                return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), 40000), $code >= 400];
+                return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
             case 'marketing_module_lire': {
                 if (!tr_cockpit()) return ['le module Marketing se lit depuis consultant_BO', true];
@@ -406,14 +412,14 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 $p = array_map('strval', (array) ($in['parametres'] ?? []));
                 [$code, $rep] = tr_get($base . $c . ($p ? '?' . http_build_query($p) : ''), $j !== '' ? ['X-Marketing-Service: ' . $j] : []);
                 if ($j !== '') $rep = str_replace($j, '[jeton]', $rep);
-                return ["HTTP $code" . ($j === '' ? ' (jeton de service du module introuvable sur ce serveur)' : '') . "\n" . tr_couper(tr_sans_secret($rep), 40000), $code >= 400];
+                return ["HTTP $code" . ($j === '' ? ' (jeton de service du module introuvable sur ce serveur)' : '') . "\n" . tr_couper(tr_sans_secret($rep), TR_SORTIE_MAX), $code >= 400];
             }
             case 'landing_lire': {
                 if (!in_array($txt('route'), TR_LANDING_ROUTES, true)) return ['route inconnue : ' . implode(', ', TR_LANDING_ROUTES), true];
                 $base = rtrim((string) (getenv('TROOPER_LANDING_URL') ?: 'http://127.0.0.1/landing'), '/');
                 $p = ['r' => $txt('route')] + array_map('strval', (array) ($in['parametres'] ?? []));
                 [$code, $rep] = tr_get($base . '/lp_api.php?' . http_build_query($p));
-                return ["HTTP $code\n" . tr_couper(tr_sans_secret($rep), 40000), $code >= 400];
+                return ["HTTP $code\n" . tr_couper(tr_sans_secret($rep), TR_SORTIE_MAX), $code >= 400];
             }
             case 'formation_ecrire': {
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
@@ -491,5 +497,5 @@ function tr_appeler_api(string $nom, string $chemin, array $params): string {
     tr_maj('troop_api', (int) $a['id'], ['etat' => "GET $chemin → HTTP $code le " . tr_maintenant()]);
     $txt = (string) $r;
     if ($cle !== '') $txt = str_replace($cle, '[clé]', $txt);
-    return "HTTP $code\n" . tr_couper(tr_sans_secret($txt), 20000);
+    return "HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX);
 }
