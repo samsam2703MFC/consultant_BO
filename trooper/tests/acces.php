@@ -84,8 +84,13 @@ echo "Connexion par l'ERP\n";
 [$c, $j] = http('fr', 'connexion.php', ['realm' => 'owner', 'telephone' => '0470 00 00 03', 'mot_de_passe' => 'faux']);
 ok('mauvais mot de passe : 401, en français', $c === 401 && str_contains((string) ($j['erreur'] ?? ''), 'incorrect'), json_encode($j));
 [$c, $j] = http('fr', 'connexion.php', ['realm' => 'consultant', 'telephone' => '0470000003', 'mot_de_passe' => 'franchise-secret']);
-ok('mauvais type de compte (franchisé connecté en consultant) : refusé, dit pourquoi', $c === 401 && str_contains((string) ($j['erreur'] ?? ''), 'pas un compte consultant'), json_encode($j));
-[$c, $j] = http('fr', 'connexion.php', ['realm' => 'owner', 'telephone' => '0470000003', 'mot_de_passe' => 'franchise-secret']);
+ok('un type de compte imposé qui n\'est pas le sien : refusé, dit pourquoi', $c === 401 && str_contains((string) ($j['erreur'] ?? ''), 'pas un compte consultant'), json_encode($j));
+[$c, $j] = http('x', 'connexion.php', ['realm' => 'auto', 'telephone' => '0470000077', 'mot_de_passe' => 'peu-importe']);
+ok('un téléphone inconnu de l\'ERP : « incorrect » (rien ne dit s\'il existe)', $c === 401 && str_contains((string) ($j['erreur'] ?? ''), 'incorrect'), json_encode($j));
+@unlink("$tmp/erp.jsonl");
+[$c, $j] = http('fr', 'connexion.php', ['realm' => 'auto', 'telephone' => '0470000003', 'mot_de_passe' => 'franchise-secret']);
+$essais = array_values(array_filter(array_map(fn($l) => json_decode($l, true)['u'] ?? '', file("$tmp/erp.jsonl", FILE_IGNORE_NEW_LINES)), fn($u) => str_contains($u, '/auth/login')));
+ok('le type de compte se trouve d\'après le téléphone (siège ? consultant ? franchisé : oui)', $essais === ['/api/v1/admin/auth/login', '/api/v1/consultant/auth/login', '/api/v1/owner/auth/login'], json_encode($essais));
 ok('franchisé connecté : profil franchisé, ses magasins lus dans l\'ERP avec SES droits', $c === 200 && ($j['moi']['profil'] ?? '') === 'franchise'
     && array_column($j['moi']['magasins'] ?? [], 'nom') === ['Halle', 'Corbais'], json_encode($j, JSON_UNESCAPED_UNICODE));
 $pers = tr_un("SELECT * FROM ai_tro_personnes WHERE telephone = '+32470000003'");
@@ -146,7 +151,7 @@ ok('jeton expiré : renouvelé auprès de l\'ERP, gardé chiffré', tr_erp_jeton
 tr_moi_poser(null); unset($GLOBALS['TR_SESSION']);
 
 echo "Consultant\n";
-[$c, $j] = http('co', 'connexion.php', ['realm' => 'consultant', 'telephone' => '+32470000002', 'mot_de_passe' => 'conseil-secret']);
+[$c, $j] = http('co', 'connexion.php', ['realm' => 'auto', 'telephone' => '+32470000002', 'mot_de_passe' => 'conseil-secret']);
 ok('consultant connecté : ses magasins (Halle, Gosselies)', $c === 200 && ($j['moi']['profil'] ?? '') === 'consultant' && array_column($j['moi']['magasins'], 'id') === [4, 9]);
 
 echo "Le siège et le back office\n";
@@ -195,7 +200,10 @@ ok('ouvert : sans connexion, 401 ; le franchisé et le PDG connectés passent', 
 [$c2] = http('fr', 'etat.php');
 ok('déconnecté : sa session ne vaut plus rien', $c === 200 && $c2 === 401, "HTTP $c2");
 tr_maj('ai_tro_personnes', (int) $pers['id'], ['actif' => 0]);
-[$c, $j] = http('fr', 'connexion.php', ['realm' => 'owner', 'telephone' => '+32470000003', 'mot_de_passe' => 'franchise-secret']);
+@unlink("$tmp/erp.jsonl");
+[$c, $j] = http('fr', 'connexion.php', ['realm' => 'auto', 'telephone' => '+32470000003', 'mot_de_passe' => 'franchise-secret']);
+$essais = array_values(array_filter(array_map(fn($l) => json_decode($l, true)['u'] ?? '', file("$tmp/erp.jsonl", FILE_IGNORE_NEW_LINES)), fn($u) => str_contains($u, '/auth/login')));
+ok('déjà connu au back office : son type de compte est essayé d\'abord (un seul appel)', $essais === ['/api/v1/owner/auth/login'], json_encode($essais));
 ok('suspendu au back office : il ne peut plus se connecter', $c === 401 && str_contains((string) $j['erreur'], 'suspendu'));
 
 echo "\n$ok réussis, $ko échoués\n";

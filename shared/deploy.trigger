@@ -443,3 +443,4 @@
 2026-11-29T14:03:29Z Trooper : rangement — tables troop_ → ai_tro_ (migration 007), vérifications de livraison dans trooper/
 2026-11-29T14:15:00Z Trooper : migration 007 tolère le renommage fait par Troop pendant la livraison
 2026-11-29T14:23:04Z Trooper : back office, accès par l'ERP (PDG, consultants, franchisés), graphiques
+2026-11-29T14:24:56Z Trooper : la connexion trouve le type de compte d'après le téléphone
