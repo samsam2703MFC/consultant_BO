@@ -423,6 +423,18 @@ class OrderRepository extends BaseRepository
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
     }
 
+    /**
+     * [445] Commande déjà importée (client + order_key de la boutique) : lecture verrouillante, qui voit la dernière
+     * version validée (une lecture simple dans la transaction pouvait ne pas voir l'import concurrent → doublon).
+     */
+    public function idByCustomerReference(int $customerId, string $reference): ?int
+    {
+        $st = $this->db->prepare('SELECT id FROM customer_order WHERE id_customer = ? AND reference = ? ORDER BY id LIMIT 1 FOR UPDATE');
+        $st->execute([$customerId, $reference]);
+        $id = $st->fetchColumn();
+        return $id !== false ? (int) $id : null;
+    }
+
     /** Zmienia status zamówień (update_status_date = teraz) ; tylko z podanych statusów wyjściowych. */
     public function setStatus(array $ids, int $status, array $fromStatuses): int
     {

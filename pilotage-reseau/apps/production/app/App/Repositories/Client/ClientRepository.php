@@ -58,6 +58,12 @@ class ClientRepository extends BaseRepository
         return $this->query($sql);
     }
 
+    /** [445] Verrou de la fiche client pendant l'import d'une commande de sa boutique (deux imports du même client à la suite, jamais ensemble). */
+    public function lockForImport(int $id): void
+    {
+        $this->db->prepare('SELECT id FROM customer WHERE id = ? FOR UPDATE')->execute([$id]);
+    }
+
     public function getActive()
     {
         $sql = "SELECT * FROM `customer` WHERE active = 1 ORDER BY company";
