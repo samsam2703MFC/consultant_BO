@@ -56,7 +56,8 @@ function socRoute(string $method, string $path): array
         $db = false; $err = null;
         try { Db::pdo()->query('SELECT 1'); $db = true; } catch (Throwable $e) { $err = 'base injoignable'; }
         return [200, ['ok' => $db, 'module' => 'social', 'version' => SOCIAL_VERSION, 'db' => $db, 'dbError' => $err,
-            'bo' => ['config' => isset(boConfig()['_source']), 'auth' => authEnabled()], 'meta' => $db ? Meta::statut() : null]];
+            'bo' => ['config' => isset(boConfig()['_source']), 'auth' => authEnabled()],
+            'connexion' => ['exigee' => socConnexionExigee(), 'marketing' => socSecretSessionMarketing() !== null], 'meta' => $db ? Meta::statut() : null]];
     }
     // Le lien d'avis Google d'une boutique (QR code, affiche) : public, il compte le scan et renvoie vers la fiche.
     if ($method === 'GET' && preg_match('#^/avis/([\w-]{1,16})$#', $path, $m)) {
@@ -85,11 +86,11 @@ function socRoute(string $method, string $path): array
 
     socInstall();
     if ($method === 'GET' && $path === '/auth') {
-        return [200, ['enabled' => authEnabled(), 'authed' => authOk(), 'login' => (string) (socSetting('url_bo') ?? '/consulant_bo/')]];
+        return [200, ['enabled' => socConnexionExigee(), 'authed' => authOk(), 'login' => (string) (socSetting('url_login') ?? '/marketing/')]];
     }
     if (!authOk()) {
-        return [401, ['error' => 'auth', 'message' => 'Connectez-vous au cockpit pour accéder au module Social & Ads.',
-            'login' => (string) (socSetting('url_bo') ?? '/consulant_bo/')]];
+        return [401, ['error' => 'auth', 'message' => 'Connectez-vous au Marketing (identifiants de l’ERP, compte réseau) pour accéder au module Social & Ads.',
+            'login' => (string) (socSetting('url_login') ?? '/marketing/')]];
     }
 
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }

@@ -22,6 +22,7 @@ file_put_contents($tmp . '/bo/config/config.php', "<?php return ['auth' => false
 putenv('SOCIAL_BO_DIR=' . $tmp . '/bo');
 putenv('SOCIAL_UPLOADS_DIR=' . $tmp . '/uploads');
 putenv('SOCIAL_NO_GEOCODE=1');
+putenv('SOCIAL_SANS_CONNEXION=1');   // la recette passe les écrans sans connexion ; la connexion a ses propres tests, en fin de recette
 
 require __DIR__ . '/../src/api.php';
 
@@ -3450,6 +3451,39 @@ socItemPut('posts', ['id' => 'autre-1', 'status' => 'Brouillon', 'title' => 'pas
 [$code] = $fr('POST', '/integration/posts/autre-1/publier');
 check('Troop : il ne publie que ses propres posts (troop-…)', $code === 404);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+
+echo "Connexion exigée (29/11/2026 : le module était ouvert à quiconque avait l'adresse)\n";
+putenv('SOCIAL_SANS_CONNEXION');
+putenv('MAR_SESSION_SECRET=' . str_repeat('s', 40));
+unset($_COOKIE['mar_session'], $_COOKIE['cockpit_s'], $_SERVER['HTTP_X_SERVICE_TOKEN']);
+$_SERVER['REQUEST_METHOD'] = 'GET';
+[$code, $b] = $fr('GET', '/state');
+check('sans connexion : 401, et le refus renvoie vers le Marketing', $code === 401 && str_contains((string) ($b['message'] ?? ''), 'Marketing') && ($b['login'] ?? '') === '/marketing/', json_encode($b));
+[$code, $b] = $fr('GET', '/auth');
+check('GET /auth : connexion exigée, pas connecté', $code === 200 && $b['enabled'] === true && $b['authed'] === false);
+$scelle = static function (array $d, string $secret): string {
+    $b64 = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    $charge = $b64((string) json_encode($d));
+    return $charge . '.' . $b64(hash_hmac('sha256', $charge, $secret, true));
+};
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('s', 40));
+[$code] = $fr('GET', '/state');
+check('connecté au Marketing (compte réseau) : le module s’ouvre, et le journal sait qui', $code === 200 && socUser() === 'Sam');
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'SHOP_OWNER', 's' => [4], 'l' => 'X', 'e' => time() + 3600], str_repeat('s', 40));
+check('une session franchisé du Marketing n’ouvre pas le module réseau', !authOk());
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() - 10], str_repeat('s', 40));
+check('une session échue n’ouvre rien', !authOk());
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('x', 40));
+check('une session signée d’un autre secret n’ouvre rien', !authOk());
+unset($_COOKIE['mar_session']);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+check('Troop (jeton de service) lit tout le module en GET', authOk());
+$_SERVER['REQUEST_METHOD'] = 'POST';
+check('… mais n’écrit rien par les routes des écrans (POST refusé)', !authOk());
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux'; $_SERVER['REQUEST_METHOD'] = 'GET';
+check('un faux jeton de service n’ouvre rien', !authOk());
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+putenv('MAR_SESSION_SECRET'); putenv('SOCIAL_SANS_CONNEXION=1');
 
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);

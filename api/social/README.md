@@ -21,7 +21,7 @@ partage **tous les accès** du BO consultant :
 | Accès | D'où il vient |
 |---|---|
 | Base MySQL | identifiants lus dans `/var/www/consulant_bo/config/config.php` |
-| Connexion utilisateur | le cookie de session du cockpit (`cockpit_s`), vérifié avec le même secret (`ceo_app_setting.authSecret`) — connecté au BO = connecté ici. Écran de connexion du BO désactivé = accès ouvert, comme le BO |
+| Connexion utilisateur | **toujours exigée** (29/11/2026 : « comme le BO » laissait le module ouvert à quiconque avait l'adresse, le cockpit n'ayant pas d'écran de connexion). Entrent : une session **réseau** du Marketing (cookie `mar_session`, identifiants de l'ERP, rôle BRAND_ADMIN, vérifiée avec `MAR_SESSION_SECRET` lu dans `erp_cles` `mar.marketing.…` ou le `.env` du Marketing à côté de `master.key`) ; la session du cockpit (`cockpit_s`) quand le BO a son écran de connexion ; en **lecture (GET) seulement**, le jeton de service `erp_jeton_service` (Troop, l'assistant du PDG). Seule une config explicite (`'auth' => false`) ou la recette (`SOCIAL_SANS_CONNEXION=1`) ouvre le module. Le déploiement vérifie que la session du Marketing est reconnue (`/status` → `connexion.marketing`) et que `/state` répond 401 sans connexion |
 | Boutiques | `ceo_shop` (fermées exclues) |
 | Pages Facebook | Brand Guard (`brand_guard_pages.page_id`) |
 | Adresse, position GPS | caisse du panel (`shops`, via `ceo_shop.pwa_shop_id`) |

@@ -225,12 +225,12 @@ final class SocCles
         return $ct === false ? null : 'g1:' . base64_encode($iv . $tag . $ct);
     }
 
-    public static function dechiffrer(string $chiffre, string $nom): ?string
+    public static function dechiffrer(string $chiffre, string $nom, string $module = 'social'): ?string
     {
         $k = self::maitresse();
         if ($k === null || strlen($chiffre) < 4 || $chiffre[2] !== ':') { return null; }
         $raw = base64_decode(substr($chiffre, 3), true);
-        $ad = 'mar_keys:social:' . $nom;
+        $ad = 'mar_keys:' . $module . ':' . $nom;
         if ($raw === false) { return null; }
         if (str_starts_with($chiffre, 'x1:') && strlen($raw) > 24 && function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
             $p = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($raw, 24), $ad, substr($raw, 0, 24), $k);
@@ -365,7 +365,7 @@ function socParams(): array
 
 const BO_AUTH_COOKIE = 'cockpit_s';
 
-/** L'écran de connexion du BO est-il actif ? (sinon accès ouvert, comme le BO) */
+/** L'écran de connexion du BO est-il actif ? (la session du cockpit est alors une des clés du module) */
 function authEnabled(): bool
 {
     $o = socialConfig()['auth'] ?? null;
@@ -374,13 +374,81 @@ function authEnabled(): bool
 }
 
 /**
- * La session du cockpit est-elle valable ? Même algorithme que le BO
- * (src/auth.php) : `expiration.hmac_sha256(expiration, authSecret)`.
+ * Le module exige-t-il une connexion ? OUI, toujours (29/11/2026 : le cockpit n'ayant pas d'écran de connexion,
+ * « comme le BO » laissait le module ouvert à quiconque avait l'adresse — changer les règles du réseau, valider et
+ * publier sur les Pages de toutes les boutiques). Seule une config explicite (`'auth' => false`) ou la recette
+ * (SOCIAL_SANS_CONNEXION=1) l'ouvre.
+ */
+function socConnexionExigee(): bool
+{
+    if (getenv('SOCIAL_SANS_CONNEXION') === '1') { return false; }
+    return (socialConfig()['auth'] ?? null) !== false;
+}
+
+/**
+ * Qui peut entrer : l'hôte (hote.php), sinon
+ *  - une session RÉSEAU du Marketing (cookie `mar_session`, identifiants de l'ERP, rôle BRAND_ADMIN) : l'écran Social
+ *    vit dans l'application Marketing, son utilisateur y est déjà connecté ;
+ *  - la session du cockpit, quand le BO a son écran de connexion ;
+ *  - en lecture (GET) seulement, le jeton de service des portails (`erp_jeton_service`, en-tête X-Service-Token) :
+ *    Troop, l'assistant du PDG, lit tout le module (« Troop doit avoir accès à tout ») ; ses écritures passent par
+ *    /integration/… (src/troop.php), qui a ses propres gardes.
  */
 function authOk(): bool
 {
     if (($f = socHote('auth')) !== null) { return (bool) $f(); }
-    return socAuthCheck(authEnabled());
+    if (!socConnexionExigee()) { return true; }
+    if (socSessionMarketing() !== null) { return true; }
+    if (authEnabled() && socAuthCheck(true)) { return true; }
+    return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && socJetonServiceValide();
+}
+
+/** Le jeton de service des portails, présenté et juste. */
+function socJetonServiceValide(): bool
+{
+    $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');
+    if ($h === '' || !Db::hasTable('erp_cles')) { return false; }
+    $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'");
+    $v = $r !== null ? (string) $r['valeur'] : '';
+    return $v !== '' && hash_equals($v, $h);
+}
+
+/**
+ * Le secret qui signe les sessions du Marketing (MAR_SESSION_SECRET) : dans erp_cles (`mar.marketing.…`, chiffré
+ * avec la même clé maîtresse), sinon dans le .env du Marketing posé à côté de cette clé, sinon l'environnement.
+ */
+function socSecretSessionMarketing(): ?string
+{
+    static $s = null;   // gardé seulement trouvé (un secret posé plus tard se lit au passage suivant)
+    if ($s !== null) { return $s; }
+    $v = '';
+    try {
+        $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'mar.marketing.MAR_SESSION_SECRET'") : null;
+        if ($r !== null) { $v = (string) (SocCles::dechiffrer((string) $r['valeur'], 'MAR_SESSION_SECRET', 'marketing') ?? ''); }
+    } catch (Throwable $e) { $v = ''; }
+    if ($v === '') {
+        $env = dirname(SocCles::fichier()) . '/.env';
+        if (is_readable($env) && preg_match('/^MAR_SESSION_SECRET=["\']?([^"\'\r\n]+)/m', (string) @file_get_contents($env), $m)) { $v = trim($m[1]); }
+    }
+    if ($v === '') { $v = (string) (getenv('MAR_SESSION_SECRET') ?: ''); }
+    return $s = strlen($v) >= 32 ? $v : null;
+}
+
+/**
+ * La session réseau du Marketing (même algorithme que api/src/Support/Session.php) : `charge.signature` en base64url,
+ * signature HMAC-SHA256 du secret, échéance `e`, rôle `r` = BRAND_ADMIN. Rend le nom de la personne, ou null.
+ */
+function socSessionMarketing(): ?string
+{
+    $c = (string) ($_COOKIE['mar_session'] ?? '');
+    $secret = socSecretSessionMarketing();
+    if ($c === '' || $secret === null || substr_count($c, '.') !== 1) { return null; }
+    [$charge, $sig] = explode('.', $c, 2);
+    $b64 = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    if (!hash_equals($b64(hash_hmac('sha256', $charge, $secret, true)), $sig)) { return null; }
+    $d = json_decode((string) base64_decode(strtr($charge, '-_', '+/'), true), true);
+    if (!is_array($d) || !is_int($d['e'] ?? null) || $d['e'] < time() || ($d['r'] ?? null) !== 'BRAND_ADMIN') { return null; }
+    return (string) ($d['l'] ?? 'Réseau');
 }
 
 function socAuthCheck(bool $enabled): bool
@@ -399,6 +467,7 @@ function socAuthCheck(bool $enabled): bool
 function socUser(): string
 {
     if (($f = socHote('utilisateur')) !== null) { return (string) $f(); }
+    if (($qui = socSessionMarketing()) !== null && $qui !== '') { return $qui; }   // la personne connectée au Marketing
     $n = trim((string) (socSetting('utilisateur') ?? ''));
     return $n !== '' ? $n : (string) (socialConfig()['userName'] ?? 'Franchiseur');
 }
