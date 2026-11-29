@@ -749,22 +749,37 @@
     'community-manager': ['Community manager', 'MET-26'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
   const BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
-  // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant ») : les clips du design (10 danses × 6
-  // moments, SVG animés de 10 s) ; le pack suit l'heure (très tôt 5–7 h, tôt 7–11 h, midi 11–14 h, après-midi 14–18 h,
-  // soir 18–22 h, nuit 22–5 h), la danse est tirée au hasard ; deux boucles, puis le robot revient.
+  // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant », puis « 5 s en plein écran, puis
+  // revenir à Troop ») : un clip du design (10 danses × 6 moments, SVG animés) en fond plein écran, 5 s, puis il
+  // s'efface et Troop revient ; un toucher l'arrête. Le clip entier à la largeur de l'écran, son ciel prolongé au-dessus
+  // et son sol en dessous (un recadrage « cover » coupait le robot). Le pack suit l'heure (très tôt 5–7 h, tôt 7–11 h, midi 11–14 h,
+  // après-midi 14–18 h, soir 18–22 h, nuit 22–5 h), la danse est tirée au hasard.
   const DANSES = ['01_twist', '02_moonwalk', '03_disco', '04_robot', '05_vague', '06_floss', '07_dab', '08_electro', '09_toupie', '10_slow'];
+  const DANSE_MS = 5000;
+  const DANSE_FONDS = { 'D01-tres-tot': ['#E6DCF7', '#D2C4F0'], 'D02-tot': ['#FFEBB0', '#FFD98A'], 'D03-midi': ['#BEEAF0', '#9ADBE4'],
+    'D04-apres-midi': ['#C8F0DA', '#A3E3BF'], 'D05-soir': ['#FFD6E8', '#FFB6D3'], 'D06-nuit': ['#2A2F6B', '#20255A'] };   // ciel, sol de chaque pack
   function danser() {
     const h = new Date().getHours();
     const p = h >= 5 && h < 7 ? 'D01-tres-tot' : h >= 7 && h < 11 ? 'D02-tot' : h >= 11 && h < 14 ? 'D03-midi' : h >= 14 && h < 18 ? 'D04-apres-midi' : h >= 18 && h < 22 ? 'D05-soir' : 'D06-nuit';
     const d = DANSES[Math.floor(Math.random() * DANSES.length)].split('_');
-    const img = $('#poste'); if (!img) return;
-    img.src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`; img.alt = 'Troop danse : objectif du jour dépassé';
-    img.hidden = false; $('#vue-troop').classList.add('poste-on', 'danse');
-    clearTimeout(S.danseFin);
-    S.danseFin = setTimeout(() => { if ($('#vue-troop').classList.contains('danse')) poste(null); }, 20000);
+    let el = $('#danse');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'danse'; el.setAttribute('role', 'img');
+      el.innerHTML = '<i class="ciel"></i><img alt=""><i class="sol"></i>'; el.addEventListener('click', finDanse); document.body.appendChild(el);
+    }
+    el.setAttribute('aria-label', 'Troop danse : objectif du jour dépassé');
+    el.style.setProperty('--ciel', DANSE_FONDS[p][0]); el.style.setProperty('--sol', DANSE_FONDS[p][1]);
+    el.querySelector('img').src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`;
+    el.classList.remove('fin'); el.hidden = false;
+    clearTimeout(S.danseFin); S.danseFin = setTimeout(finDanse, DANSE_MS);
+  }
+  function finDanse() {
+    const el = $('#danse'); clearTimeout(S.danseFin);
+    if (!el || el.hidden) return;
+    el.classList.add('fin');
+    setTimeout(() => { if (el.classList.contains('fin')) { el.hidden = true; el.querySelector('img').removeAttribute('src'); } }, 400);
   }
   function poste(role, bilan) {
-    clearTimeout(S.danseFin); $('#vue-troop').classList.remove('danse');
     const r = ROLES[role], img = $('#poste'), qui = $('#qui');
     if (!img) return;
     if (!r) { img.hidden = true; img.removeAttribute('src'); $('#vue-troop').classList.remove('poste-on'); if (qui) qui.textContent = 'Troop'; return; }

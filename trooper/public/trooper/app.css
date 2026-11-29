@@ -249,7 +249,13 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 #vue-troop.scene:has(#sous-bulle .equipe) .pile { margin-left: 12px; }
 #vue-troop.scene:has(#sous-bulle .equipe) .robot, #vue-troop.scene:has(#sous-bulle .equipe) .b.lui.actuel::after { visibility: hidden; }
 
-/* La danse (objectif du jour dépassé) : le clip du design à la place du robot, sa scène en carte arrondie. */
-#vue-troop.danse .robot .poste { border-radius: 18px; box-shadow: 0 6px 18px rgba(27, 31, 75, .12); }
-#vue-troop.scene.danse:not(.repos) .robot { width: 160px; height: 140px; }
-#vue-troop.scene.repos.danse .robot { width: 280px; height: 245px; }
+/* La danse (objectif du jour dépassé) : le clip du design en fond plein écran, 5 s, puis il s'efface et Troop revient. */
+#danse { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--ciel, #BEEAF0);
+  animation: danse-entree .3s ease-out; cursor: pointer; }
+#danse[hidden] { display: none; }
+#danse .ciel { flex: 3; }
+#danse img { flex: none; width: 100%; max-height: 100%; object-fit: contain; display: block; }
+#danse .sol { flex: 1; background: var(--sol, #9ADBE4); }
+#danse.fin { opacity: 0; transition: opacity .4s ease-in; }
+@keyframes danse-entree { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #danse { animation: none; } #danse.fin { transition: none; } }
