@@ -73,6 +73,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+- **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
+  le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
+  webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
+  la boutique et **QR vers son webshop obligatoire** (sans adresse, pas de PDF). Rien n'est gardé au panel : le Marketing
+  le garde et le compose (v1.26), relayé par `src/catalogues_magasin.php` (`/dashboard/catalogues/bon…`, `/conditions`).
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. Détail : `src/LISEZMOI.md`.
