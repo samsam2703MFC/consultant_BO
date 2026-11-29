@@ -1,9 +1,10 @@
 <?php
 // ============================================================================
-//  Trooper — les indicateurs de chaque poste et ses 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas, et on
-//  divise par 5 », « chaque poste a un tableau avec chaque fois les demandes (API), le type de réponse qu'on veut, seuil
-//  haut et bas », « le contrôle qualité doit checker les contrôles qualité des magasins et les réclamations aux
-//  fournisseurs »). Faux cockpit, SQLite.
+//  Trooper — les questions pondérées de chaque poste : leurs points haut et bas, le score en % de l'objectif, l'échelle
+//  H1 → H5 et son ton, et les ordres du PDG à Troop (29/11/2026, Sam : « l'humeur dépend du % de l'objectif : normal est
+//  H3 ; chaque demande est pondérée », « contrôles et rapport fusionnés dans un tableau », « H1 de 90 à 95 : 2 variables,
+//  avec le ton », « les tableaux seront mis à jour avec les ordres que je donne à chaque Trooper », « le Trooper doit
+//  toujours me demander, à chaque nouveau contrôle, quel est le point haut et bas »). Faux cockpit, SQLite.
 //      php trooper/tests/jauges.php
 // ============================================================================
 declare(strict_types=1);
@@ -25,106 +26,113 @@ register_shutdown_function(function () use ($fck, $tmp) { proc_terminate($fck); 
 usleep(600000);
 require dirname(__DIR__) . '/src/tout.php';
 $refus = function (callable $f, string $mot = ''): bool { try { $f(); return false; } catch (InvalidArgumentException $e) { return $mot === '' || str_contains($e->getMessage(), $mot); } };
-$ligne = fn(array $m, string $id) => array_values(array_filter($m['lignes'], fn($x) => $x['id'] === $id))[0] ?? [];
+$q = fn(array $m, string $cle) => array_values(array_filter($m['questions'], fn($x) => $x['cle'] === $cle))[0] ?? [];
+$question = fn(string $t) => ['question_id' => tr_inserer('ai_tro_questions', ['texte' => $t, 'statut' => 'en_cours', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()])];
 
-echo "L'écart divisé par 5\n";
-$j = ['sens' => 'haut', 'haut' => 105.0, 'bas' => 80.0];   // une tranche = 5
-$h = array_map(fn($v) => tr_jauge_humeur($v, $j), [130, 105, 100, 99.9, 95, 94.9, 87, 85, 84.9, 80, 50]);
-ok('plus haut = mieux (80 → 105, une tranche = 5) : ≥ 100 H1, 95–100 H2, 90–95 H3, 85–90 H4, < 85 H5', $h === [1, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5], json_encode($h));
-$jb = ['sens' => 'bas', 'haut' => 20.0, 'bas' => 0.0];   // une tranche = 4
-$h = array_map(fn($v) => tr_jauge_humeur($v, $jb), [0, 2, 4, 4.1, 10, 19, 20, 35]);
-ok('plus bas = mieux (0 → 20) : 0–4 H1, 4–8 H2, 10 H3, 16–20 H5, au-delà H5', $h === [1, 1, 1, 2, 3, 5, 5, 5], json_encode($h));
-$t = tr_jauge_tranches($j);
-ok('les tranches et leurs bornes (la borne commune va à la meilleure)', $t[1] === [100.0, null] && $t[2] === [95.0, 100.0] && $t[5] === [null, 85.0]
-    && tr_jauge_borne(...[...$t[1], 'haut']) === '≥ 100' && tr_jauge_borne(null, 4.0, 'bas') === '≤ 4' && tr_jauge_borne(16.0, null, 'bas') === '> 16');
-ok('combiner : la moyenne arrondie, ou la pire', tr_jauge_combiner([1, 2, 4], 'moyenne') === 2 && tr_jauge_combiner([1, 2, 4], 'pire') === 4 && tr_jauge_combiner([null], 'pire') === null);
+echo "Les points haut et bas, le % de l'objectif, l'échelle\n";
+$h = ['haut' => 110.0, 'bas' => 90.0]; $b = ['haut' => 0.0, 'bas' => 4.0];
+$ph = array_map(fn($v) => tr_jauge_pct($v, $h), [100, 110, 90, 120, 50]); $pb = array_map(fn($v) => tr_jauge_pct($v, $b), [2, 0, 4, 6, 20]);
+ok('en ligne droite : le milieu (le normal) = 100 %, le point haut = 115 %, le point bas = 85 % ; borné de 0 à 150 %', $ph === [100.0, 115.0, 85.0, 130.0, 25.0], json_encode($ph));
+ok('« moins, c\'est mieux » se lit dans les points (haut 0, bas 4) : 2 → 100 %, 0 → 115 %, 4 → 85 %, 6 → 70 %, 20 → 0 %', $pb === [100.0, 115.0, 85.0, 70.0, 0.0], json_encode($pb));
+$hs = array_map(fn($s) => tr_echelle_humeur('recruteur', $s), [130, 115, 114.9, 105, 100, 95, 94.9, 85, 84.9, 0]);
+ok('l\'échelle d\'origine : H1 ≥ 115 (le point haut), H2 105–115, H3 95–105 (le normal), H4 85–95, H5 < 85 (sous le point bas)', $hs === [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], json_encode($hs));
+tr_echelle_ecrire('recruteur', [1 => ['de' => 90, 'a' => 95, 'ton' => 'Ravi.'], 2 => ['de' => 80, 'a' => 90], 3 => ['de' => 70, 'a' => 80], 4 => ['de' => 60, 'a' => 70], 5 => ['de' => '', 'a' => 60]]);
+ok('« H1 de 90 à 95 » : deux variables et le ton, par poste ; un trou va à la tranche la plus proche', tr_echelle_humeur('recruteur', 92) === 1 && tr_echelle('recruteur')[1]['ton'] === 'Ravi.'
+    && tr_echelle_humeur('recruteur', 99) === 1 && tr_echelle_humeur('recruteur', 50) === 5 && tr_echelle('assistant-direction')[1]['de'] === 115.0);
+ok('refusées : de ≥ à, un nombre illisible', $refus(fn() => tr_echelle_ecrire('recruteur', [1 => ['de' => 95, 'a' => 90]]), '« de »') && $refus(fn() => tr_echelle_ecrire('recruteur', [2 => ['de' => 'beaucoup']]), 'nombres'));
+tr_reglage_ecrire('humeurs.echelle', '{}');
 
-echo "Le tableau de chaque poste\n";
-$js = tr_jauges();
-ok('d\'origine : l\'assistant et le financier sur l\'objectif du jour ; le contrôle qualité : photos à noter, non rendues, réclamations fournisseurs ouvertes et de plus de 7 jours',
-    $js['assistant-direction'][0]['source'] === 'objectif' && $js['directeur-financier'][0]['haut'] === 110.0
-    && array_column($js['controle-qualite'], 'id') === ['photos-a-noter', 'photos-non-rendues', 'reclamations-ouvertes', 'reclamations-7j']
-    && $js['community-manager'] === [] && tr_jauge_combinaison('controle-qualite') === 'pire' && tr_jauge_combinaison('assistant-direction') === 'moyenne');
-tr_reglage_ecrire('humeurs.jauges', json_encode(['recruteur' => ['indicateur' => 'ancien format', 'source' => 'objectif', 'sens' => 'haut', 'haut' => 100, 'bas' => 50]]));
-ok('l\'ancien format (une jauge seule) se relit comme une liste d\'un indicateur', count(tr_jauges_de('recruteur')) === 1 && tr_jauges_de('recruteur')[0]['indicateur'] === 'ancien format');
-tr_jauges_origine('recruteur');
-ok('refusées : seuil haut ≤ bas, une route fermée, un {shop}, un type inconnu, un filtre mal écrit, une liste sans champ du magasin',
-    $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'objectif', 'haut' => 5, 'bas' => 5]), 'plus grand')
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/auth/sessions', 'haut' => 5, 'bas' => 1]))
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/ventes/semaines?shop={shop}', 'haut' => 5, 'bas' => 1]), '{shop}')
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'type' => 'couleur', 'haut' => 5, 'bas' => 1]), 'type')
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/x', 'liste' => 'l', 'groupe' => 'g', 'filtre' => 'a=>1', 'haut' => 5, 'bas' => 1]))
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/x', 'liste' => 'l', 'haut' => 5, 'bas' => 1]), 'champ du magasin'));
+echo "La bibliothèque d'API\n";
+$bib = tr_api_bibliotheque();
+ok('lue dans le routeur du cockpit : des centaines de lectures, avec leur commentaire ; sans les routes fermées', count($bib) > 300 && isset($bib['/fournisseurs/reclamations'], $bib['/controles/qualite'])
+    && !array_filter(array_keys($bib), fn($p) => preg_match(TR_COCKPIT_INTERDITS, $p)));
+ok('une question hors de la bibliothèque est refusée (chiffre comme oui / non, cockpit comme Social)', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'source' => 'cockpit', 'chemin' => '/n/existe/pas', 'haut' => 1, 'bas' => 0]), 'bibliothèque')
+    && $refus(fn() => tr_controle_ecrire(['poste' => 'recruteur', 'question' => 'x ?', 'source' => 'cockpit', 'chemin' => '/n/existe/pas', 'operateur' => '=', 'valeur' => '1']), 'bibliothèque')
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'source' => 'social', 'chemin' => '/inconnu', 'haut' => 1, 'bas' => 0]), 'bibliothèque') && tr_api_dans_bibliotheque('social', '/bilan?periode=semaine'));
+ok('refusées aussi : sans points, des points égaux, un poids hors de 0 à 10', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?']), 'point haut')
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 3, 'bas' => 3]), 'différents') && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x ?', 'haut' => 1, 'bas' => 0, 'poids' => 11]), 'poids'));
 
-echo "Le contrôle qualité : contrôles photo et réclamations aux fournisseurs, magasin par magasin\n";
+echo "Le contrôle qualité : chiffres et oui / non dans un même score\n";
+tr_controles_graine();
 $m = tr_jauge_mesurer('controle-qualite', true);
-$an = $ligne($m, 'photos-a-noter'); $nr = $ligne($m, 'photos-non-rendues'); $ro = $ligne($m, 'reclamations-ouvertes'); $r7 = $ligne($m, 'reclamations-7j');
-$par = fn(array $l) => array_column($l['magasins'] ?? [], null, 'magasin');
-ok('photos d\'hier à noter : Waterloo 2 (H2 : 0 → 5, une tranche = 1), Halle 0 (H1) ; réseau 2', ($par($an)['Waterloo']['valeur'] ?? null) === 2.0 && ($par($an)['Waterloo']['humeur'] ?? null) === 2
-    && ($par($an)['Halle']['humeur'] ?? null) === 1 && $an['valeur'] === 2.0, json_encode($an, JSON_UNESCAPED_UNICODE));
-ok('photos jamais rendues : Waterloo 1, Halle 0 (absent de la liste filtrée : compté zéro)', ($par($nr)['Waterloo']['valeur'] ?? null) === 1.0 && ($par($nr)['Halle']['valeur'] ?? null) === 0.0);
-ok('réclamations aux fournisseurs ouvertes : Waterloo 2 (H2), Halle 0 — la réglée ne compte pas', ($par($ro)['Waterloo']['valeur'] ?? null) === 2.0 && ($par($ro)['Waterloo']['humeur'] ?? null) === 2
-    && ($par($ro)['Halle']['valeur'] ?? null) === 0.0, json_encode($ro, JSON_UNESCAPED_UNICODE));
-ok('… ouvertes depuis plus de 7 jours (filtre ouverte=1&age>7) : Waterloo 1 → H2 (0 → 2,5, une tranche = 0,5)', ($par($r7)['Waterloo']['valeur'] ?? null) === 1.0 && ($par($r7)['Waterloo']['humeur'] ?? null) === 2
-    && ($par($r7)['Halle']['valeur'] ?? null) === 0.0, json_encode($r7, JSON_UNESCAPED_UNICODE));
-ok('l\'humeur du poste : la PIRE des lignes (H2), chaque ligne la pire de ses magasins', $m['humeur'] === 2 && $an['humeur'] === 2 && $m['combinaison'] === 'pire');
-tr_jauge_combinaison_ecrire('controle-qualite', 'moyenne');
-ok('… en moyenne : la moyenne des magasins, puis des lignes', tr_jauge_bilan('controle-qualite', true) === 2 && tr_jauge_mesurer('controle-qualite')['combinaison'] === 'moyenne');
-tr_jauge_combinaison_ecrire('controle-qualite', 'pire');
+$ro = $q($m, 'j:reclamations-ouvertes'); $r7 = $q($m, 'j:reclamations-7j');
+ok('réclamations aux fournisseurs ouvertes (point haut 0, point bas 4) : Waterloo 2 → 100 %, Halle 0 → 115 % ; réseau 107,5 %',
+    array_column($ro['magasins'], 'pct', 'magasin') === ['Halle' => 115.0, 'Waterloo' => 100.0] && $ro['pct'] === 107.5 && $ro['valeur'] === 2.0, json_encode($ro, JSON_UNESCAPED_UNICODE));
+ok('… ouvertes depuis plus de 7 jours (0 / 2, poids 2) : Waterloo 1 → 100 %, Halle → 115 %', array_column($r7['magasins'], 'pct', 'magasin') === ['Halle' => 115.0, 'Waterloo' => 100.0] && $r7['poids'] === 2);
+$ouinon = array_values(array_filter($m['questions'], fn($x) => $x['sorte'] === 'ouinon'));
+ok('les 3 contrôles oui / non (points 100 % et 80 % des magasins oui) : 1 magasin sur 2 → 50 % oui → 40 % de l\'objectif', count($ouinon) === 3
+    && array_unique(array_column($ouinon, 'pct')) === [40.0] && $ouinon[0]['oui'] === 1 && $ouinon[0]['non'] === 1, json_encode($ouinon, JSON_UNESCAPED_UNICODE));
+ok('le score pondéré : (107,5 + 107,5 × 2 + 40 × 3) ÷ 6 = 73,8 % → H5, avec son ton', $m['score'] === 73.8 && $m['humeur'] === 5 && $m['ton'] === TR_ECHELLE_DEFAUT[5]['ton'], json_encode([$m['score'], $m['humeur']]));
+ok('magasin par magasin : Waterloo 50 % (H5) d\'abord, Halle 115 % (H1)', array_column($m['magasins'], 'score', 'magasin') === ['Waterloo' => 50.0, 'Halle' => 115.0]
+    && $m['magasins'][0]['humeur'] === 5 && $m['magasins'][1]['humeur'] === 1);
+$cid = (int) substr($ouinon[0]['cle'], 2);
+tr_ctrl_ponderation_ecrire($cid, 0, 50, 0);
+$m2 = tr_jauge_mesurer('controle-qualite');
+ok('un oui / non pondéré à 0 sort du score ; ses points 50 % / 0 % : la moitié qui dit oui = 115 %', $q($m2, "c:$cid")['pct'] === 115.0 && $m2['score'] === round((107.5 + 215 + 40 + 40) / 5, 1), json_encode([$m2['score']]));
+ok('refusées : un poids, des points impossibles', $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 12, 100, 80), 'poids') && $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 1, 120, 80), 'point haut')
+    && $refus(fn() => tr_ctrl_ponderation_ecrire($cid, 1, 80, 80), 'différents'));
+tr_ctrl_ponderation_ecrire($cid, 1, 100, 80);
 
-echo "Ajouter, changer, supprimer une demande\n";
-$id = tr_jauge_ecrire('recruteur', ['indicateur' => 'Taux des tâches d\'hier', 'source' => 'cockpit', 'chemin' => '/taches/classement?date={hier}', 'liste' => 'magasins', 'groupe' => 'nom',
-    'champ' => 'taux', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'sens' => 'haut', 'haut' => '100', 'bas' => '50', 'unite' => '%']);
-$m = tr_jauge_mesurer('recruteur', true);
-$x = $ligne($m, $id);
-ok('un champ par magasin (taux : Halle 100 → H1, Waterloo 71 → H3), le réseau en moyenne (85,5), l\'humeur en moyenne (H2)', ($par($x)['Halle']['humeur'] ?? null) === 1
-    && ($par($x)['Waterloo']['humeur'] ?? null) === 3 && $x['valeur'] === 85.5 && $m['humeur'] === 2, json_encode($x, JSON_UNESCAPED_UNICODE));
-tr_jauge_ecrire('recruteur', ['id' => $id, 'indicateur' => 'Taux des tâches', 'source' => 'cockpit', 'chemin' => '/taches/classement', 'champ' => 'rien.ici', 'haut' => '100', 'bas' => '50']);
-$x = $ligne(tr_jauge_mesurer('recruteur', true), $id);
-ok('changée (même id) ; un champ introuvable : pas d\'humeur, l\'erreur est dite', count(tr_jauges_de('recruteur')) === 1 && $x['humeur'] === null && str_contains($x['erreur'], 'rien.ici'));
-tr_jauge_supprimer('recruteur', $id);
-ok('supprimée : le poste n\'a plus d\'indicateur, il juge sur sa fiche', tr_jauges_de('recruteur') === [] && tr_jauge_mesurer('recruteur') === null && tr_jauge_texte('recruteur') === '');
-$x = $ligne(tr_jauge_mesurer('assistant-direction', true), 'objectif');
-ok('hors cockpit, l\'objectif du jour ne se lit pas : pas d\'humeur, et c\'est dit', $x['humeur'] === null && str_contains($x['erreur'], 'objectif'));
-
-echo "Deux demandes combinées, et l'essai de l'assistant\n";
+echo "L'assistant : tester, A ÷ B\n";
 $rec = ['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes', 'groupe' => 'magasin', 'champ' => '#', 'agregat' => 'somme'];
-$id = tr_jauge_ecrire('specialiste-marketing', ['indicateur' => 'Part des réclamations ouvertes qui traînent'] + $rec + ['filtre' => 'ouverte=1&age>7', 'op' => '%',
-    'b' => $rec + ['filtre' => 'ouverte=1'], 'type' => 'pourcentage', 'sens' => 'bas', 'bas' => '0', 'haut' => '100', 'unite' => '%']);
-$x = $ligne(tr_jauge_mesurer('specialiste-marketing', true), $id);
-ok('A ÷ B en % (ouvertes depuis plus de 7 jours ÷ ouvertes), magasin par magasin : Waterloo 1 ÷ 2 = 50 % (H3) ; Halle 0 ÷ 0 n\'a pas de sens, écarté ; réseau 50 %',
-    $x['valeur'] === 50.0 && count($x['magasins']) === 1 && $x['magasins'][0]['magasin'] === 'Waterloo' && $x['magasins'][0]['valeur'] === 50.0 && $x['magasins'][0]['humeur'] === 3, json_encode($x, JSON_UNESCAPED_UNICODE));
-ok('… et le prompt dit l\'opération', str_contains(tr_jauge_texte('specialiste-marketing'), '÷ (en %) GET /fournisseurs/reclamations?mois=3 (liste lignes, ouverte=1, #)'));
-ok('refusées : une opération inconnue, une opération sans seconde demande', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'op' => '^', 'haut' => 5, 'bas' => 1]), 'opération')
-    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'op' => '+', 'haut' => 5, 'bas' => 1]), 'seconde'));
+$id = tr_jauge_ecrire('specialiste-marketing', ['indicateur' => 'Quelle part des réclamations ouvertes traîne ?'] + $rec + ['filtre' => 'ouverte=1&age>7', 'op' => '%',
+    'b' => $rec + ['filtre' => 'ouverte=1'], 'type' => 'pourcentage', 'haut' => '0', 'bas' => '100', 'poids' => 3, 'unite' => '%']);
+$x = $q(tr_jauge_mesurer('specialiste-marketing', true), "j:$id");
+ok('A ÷ B en %, magasin par magasin : Waterloo 1 ÷ 2 = 50 % (points 0 % / 100 % : le milieu) → 100 % ; Halle 0 ÷ 0 écarté', $x['valeur'] === 50.0
+    && count($x['magasins']) === 1 && $x['magasins'][0]['pct'] === 100.0 && $x['poids'] === 3, json_encode($x, JSON_UNESCAPED_UNICODE));
 $e = tr_jauge_essai(['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3']);
-$l = array_values(array_filter($e['a']['structure'], fn($x) => $x['genre'] === 'liste'))[0] ?? [];
-ok('l\'essai, sans seuils ni nom, n\'enregistre rien : la forme de la réponse (la liste « lignes », 3 lignes, ses champs ouverte, age, magasin)', ($l['chemin'] ?? '') === 'lignes' && ($l['n'] ?? 0) === 3
-    && isset($l['cles']['ouverte'], $l['cles']['age'], $l['cles']['magasin']) && $e['a']['code'] === 200 && count(tr_jauges_de('recruteur')) === 0, json_encode($e['a'], JSON_UNESCAPED_UNICODE));
-$e = tr_jauge_essai(['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes', 'groupe' => 'magasin', 'filtre' => 'ouverte=1', 'champ' => '#']);
-ok('… puis avec la liste, le champ du magasin, le filtre : Waterloo 2, Halle 0 ; réseau 2', $e['mesure']['valeur'] === 2.0 && array_column($e['mesure']['magasins'], 'valeur', 'magasin') === ['Halle' => 0.0, 'Waterloo' => 2.0]);
+$l = array_values(array_filter($e['a']['structure'], fn($s) => $s['genre'] === 'liste'))[0] ?? [];
+ok('l\'essai (rien n\'est enregistré, pas encore de points) : la forme de la réponse — la liste « lignes », 3 lignes, ses champs', ($l['chemin'] ?? '') === 'lignes' && ($l['n'] ?? 0) === 3 && isset($l['cles']['ouverte'], $l['cles']['age']));
+$e = tr_jauge_essai($rec + ['sorte' => 'ouinon', 'filtre' => 'ouverte=1', 'operateur' => '=', 'valeur' => '0']);
+ok('… et pour un oui / non : la règle du oui jugée magasin par magasin (Halle : oui ; Waterloo : non)', array_column($e['mesure']['magasins'], 'oui', 'magasin') === ['Halle' => true, 'Waterloo' => false]);
 tr_jauges_origine('specialiste-marketing');
+
+echo "Les ordres du PDG à Troop\n";
+$o = fn(array $in, array $ctx) => tr_outil_executer('poste_question', (object) $in, $ctx);
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'chiffre', 'question' => 'Les tâches d\'hier sont-elles faites ?', 'chemin' => '/taches/classement?date={hier}',
+    'liste' => 'magasins', 'groupe' => 'nom', 'champ' => 'taux', 'agregat' => 'moyenne', 'point_haut' => 100, 'point_bas' => 60], $question('Ajoute au recruteur : les tâches d\'hier faites.'));
+ok('« ajoute une question » sans que le PDG ait dit les points : refusé, Troop doit les lui DEMANDER', $err && str_contains($t, 'DEMANDE') && tr_jauges_de('recruteur') === [], $t);
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'chiffre', 'question' => 'Les tâches d\'hier sont-elles faites ?', 'chemin' => '/taches/classement?date={hier}',
+    'liste' => 'magasins', 'groupe' => 'nom', 'champ' => 'taux', 'agregat' => 'moyenne', 'point_haut' => 100, 'point_bas' => 60], $question('Point haut 100, point bas 60.'));
+$j = tr_jauges_de('recruteur')[0] ?? [];
+ok('… avec SES points : la question est ajoutée, et Troop rend le tableau à jour (Halle 100 → 115 %, Waterloo 71 → 93,3 %)', !$err && ($j['haut'] ?? null) === 100.0 && ($j['bas'] ?? null) === 60.0
+    && str_contains($t, '| j:' . $j['id']) && str_contains($t, '| 100 |') && str_contains($t, 'Score pondéré'), $t);
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'modifier', 'cle' => 'j:' . $j['id'], 'poids' => 4], $question('Mets son poids à 4.'));
+ok('« mets son poids à 4 » : changé, sans redemander les points', !$err && tr_jauges_de('recruteur')[0]['poids'] === 4 && tr_jauges_de('recruteur')[0]['haut'] === 100.0, $t);
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'ouinon', 'question' => 'Chaque magasin a-t-il zéro réclamation ouverte ?'] + $rec + ['filtre' => 'ouverte=1', 'operateur' => '=', 'valeur' => '0',
+    'si_non_action' => 'sms', 'si_non_dest' => 'franchise', 'si_non_message' => '{magasin} : {valeur} réclamation(s) ouverte(s).', 'point_haut' => 100, 'point_bas' => 50], $question('Oui / non, haut 100 %, bas 50 %, SMS au franchisé.'));
+$c = tr_controles('recruteur')[0] ?? [];
+ok('un oui / non avec SMS : ajouté INACTIF (le PDG l\'active au back office), ses points rangés', !$err && ($c['actif'] ?? 1) === 0 && tr_ctrl_ponderation((int) $c['id'])['bas'] === 50.0 && str_contains($t, 'INACTIVE'), $t);
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'rapport', 'question' => 'Les plannings de la semaine prochaine sont-ils complets ?', 'ou' => '/planning'], []);
+ok('une question « dans le rapport » : dans sa fiche, sans points ni poids', !$err && end(tr_ctrl_lignes_rapport('recruteur'))[0] === 'Les plannings de la semaine prochaine sont-ils complets ?', $t);
+$nr = count(tr_ctrl_lignes_rapport('recruteur'));
+[$t, $err] = $o(['poste' => 'recruteur', 'action' => 'retirer', 'cle' => 'r:' . ($nr - 1)], []);
+ok('retirer : la question du rapport s\'en va', !$err && count(tr_ctrl_lignes_rapport('recruteur')) === $nr - 1);
+[$t, $err] = tr_outil_executer('poste_echelle', (object) ['poste' => 'recruteur', 'humeurs' => [['n' => 1, 'de' => 120, 'ton' => 'Il exulte.']]], []);
+ok('« règle son échelle » : H1 à partir de 120 %, son ton ; le reste garde son réglage', !$err && tr_echelle('recruteur')[1]['de'] === 120.0 && tr_echelle('recruteur')[1]['ton'] === 'Il exulte.' && tr_echelle('recruteur')[3]['de'] === 95.0, $t);
+ok('ces outils sont au siège (former_postes), pas aux franchisés', !array_diff(['poste_questions', 'poste_question', 'poste_echelle'], TR_FONCTIONS['former_postes'][2]));
 
 echo "Dans le prompt et dans le rapport\n";
 $tx = tr_jauge_texte('controle-qualite');
-ok('le prompt : le tableau des demandes (route, seuils, H1, H5, maintenant), le tableau magasin par magasin, « C\'EST ton bilan »', str_contains($tx, '| Indicateur | Demande | Seuil bas | Seuil haut | H1 | H5 |')
-    && str_contains($tx, 'GET /fournisseurs/reclamations?mois=3 (liste lignes, ouverte=1&age>7, #)') && str_contains($tx, '| Magasin | Photos des tâches d\'hier encore à noter')
-    && str_contains($tx, '| Waterloo | 2 (H2) | 1 (H1) | 2 (H2) | 1 (H2) |') && str_contains($tx, 'la pire') && str_contains($tx, '[[bilan:h2]]'), $tx);
+ok('le prompt : le tableau des questions (demande, point haut, point bas, réponse, % de l\'objectif, poids), magasin par magasin, l\'échelle, le score, l\'humeur et SON TON',
+    str_contains($tx, '| Question | Demande | Point haut | Point bas | Réponse | % de l\'objectif | Poids |') && str_contains($tx, '(oui / non)') && str_contains($tx, '0 réclamations | 4 réclamations')
+    && str_contains($tx, '| Waterloo | 50 % | H5 |') && str_contains($tx, 'H3 95 – 105 %') && str_contains($tx, '73,8 % de l\'objectif → H5') && str_contains($tx, '[[bilan:h5]]') && str_contains($tx, 'TON TON : Alarmé'), $tx);
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'controle-qualite', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-tr_rapport_finir($qid, 'controle-qualite', "## Les contrôles\n| a | b |", 'Résumé.', 5);
-$q = tr_question($qid);
-ok('la fin d\'un rapport : les indicateurs imposent l\'humeur (H2), même si le sous-agent disait H5 ; le portrait suit', (int) $q['bilan'] === 2 && str_contains((string) $q['portrait'], '_H2-'), json_encode([$q['bilan'], $q['portrait']]));
+tr_rapport_finir($qid, 'controle-qualite', "## Les contrôles\n| a | b |", 'Résumé.', 1);
+ok('la fin d\'un rapport : le score impose l\'humeur (H5), même si le sous-agent disait H1 ; le portrait suit', (int) tr_question($qid)['bilan'] === 5 && str_contains((string) tr_question($qid)['portrait'], '_H5-'));
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'community-manager', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 tr_rapport_finir($qid, 'community-manager', 'x', 'y', 4);
-ok('un poste sans indicateur garde le bilan de son rapport', (int) tr_question($qid)['bilan'] === 4);
+ok('un poste sans question pondérée garde le bilan de son rapport', (int) tr_question($qid)['bilan'] === 4 && tr_jauge_texte('community-manager') === '');
 
-echo "Le back office\n";
+echo "Le back office, les formats d'avant\n";
 $bo = tr_jauges_bo();
-ok('chaque poste : ses lignes et leurs tranches, celles d\'origine, la combinaison, la dernière mesure', count($bo) === 6 && count($bo['controle-qualite']['lignes']) === 4
-    && $bo['controle-qualite']['lignes'][3]['tranches'][1] === [null, 0.5] && $bo['controle-qualite']['combinaison'] === 'pire' && $bo['controle-qualite']['mesure']['humeur'] === 2
-    && $bo['community-manager']['lignes'] === [] && count($bo['controle-qualite']['defaut']) === 4);
-tr_jauge_supprimer('controle-qualite', 'photos-a-noter'); tr_jauges_origine('controle-qualite');
-ok('indicateurs d\'origine repris', count(tr_jauges_de('controle-qualite')) === 4);
+ok('chaque poste : ses questions chiffre (et les réponses qui bornent chaque humeur), celles d\'origine, les pondérations des oui / non, son échelle, la mesure',
+    count($bo) === 6 && count($bo['controle-qualite']['lignes']) === 2 && $bo['controle-qualite']['lignes'][0]['valeurs'][3] === [1.33, 2.67]
+    && count($bo['controle-qualite']['ctrl']) === 3 && $bo['controle-qualite']['echelle'][3]['de'] === 95.0 && $bo['controle-qualite']['mesure']['humeur'] === 5, json_encode($bo['controle-qualite']['lignes'][0]['valeurs']));
+tr_reglage_ecrire('humeurs.jauges', json_encode(['recruteur' => ['indicateur' => 'ancien', 'source' => 'objectif', 'sens' => 'bas', 'haut' => 5, 'bas' => 0], 'directeur-financier' => [['indicateur' => 'v2', 'objectif' => 100]]]));
+ok('les formats d\'avant se relisent : « sens bas » → points échangés (haut 0, bas 5) ; un objectif seul → ± 10 %', tr_jauges_de('recruteur')[0]['haut'] === 0.0 && tr_jauges_de('recruteur')[0]['bas'] === 5.0
+    && tr_jauges_de('directeur-financier')[0]['haut'] === 110.0 && round(tr_jauges_de('directeur-financier')[0]['bas'], 2) === 90.0);
+tr_jauges_origine('recruteur'); tr_jauges_origine('directeur-financier');
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

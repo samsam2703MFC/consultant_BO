@@ -59,6 +59,7 @@ ok('magasin par magasin ({shop}) : Halle 1 200 → oui, Waterloo 800 → non', c
 ok('… sans rien envoyer', $sms() === [] && !(int) tr_val("SELECT COUNT(*) FROM ai_tro_questions WHERE genre = 'alerte'"));
 
 echo "L'heure venue : si oui, si non\n";
+tr_maj('ai_tro_controles', $id, ['dernier_le' => null]);   // l'essai d'avant date la vérification à maintenant : après 18 h, elle passerait pour faite
 $r = tr_controles_echus(strtotime(date('Y-m-d') . ' 18:02'));
 ok('à 18:02 : vérifié', ($r[$id] ?? '') === '1 non sur 2', json_encode($r, JSON_UNESCAPED_UNICODE));
 $al = tr_un("SELECT * FROM ai_tro_questions WHERE genre = 'alerte'");
@@ -81,7 +82,9 @@ ok('le rapport du poste reçoit le tableau de ses contrôles (question, magasin,
 ok('la notification « au franchisé » arrive dans SES questions à lui', (int) tr_val("SELECT personne_id FROM ai_tro_questions WHERE genre = 'alerte' AND parole = 'Waterloo : 800 clients.'") === $fr);
 
 echo "Par Troop\n";
-[$txt, $err] = tr_outil_executer('creer_controle', (object) (['actif' => true, 'question' => 'Halle a-t-il plus de 1 100 clients ?', 'chemin' => '/ventes/semaines?shop=12&vue=semaine&n=2', 'valeur' => '1100'] + $base), []);
+[$txt, $err] = tr_outil_executer('creer_controle', (object) ['actif' => true, 'question' => 'Halle a-t-il plus de 1 100 clients ?', 'chemin' => '/ventes/semaines?shop=12&vue=semaine&n=2', 'valeur' => '1100'], []);
+ok('sans point haut ni point bas, Troop ne crée rien : il doit les demander au PDG', $err && str_contains($txt, 'DEMANDE'), $txt);
+[$txt, $err] = tr_outil_executer('creer_controle', (object) (['actif' => true, 'question' => 'Halle a-t-il plus de 1 100 clients ?', 'chemin' => '/ventes/semaines?shop=12&vue=semaine&n=2', 'valeur' => '1100', 'point_haut' => 100, 'point_bas' => 60] + $base), []);
 $c3 = tr_un('SELECT * FROM ai_tro_controles ORDER BY id DESC LIMIT 1');
 ok('« vérifie chaque jour… » : Troop crée le contrôle INACTIF (même s\'il le demande actif) et le teste sans rien envoyer', !$err && (int) $c3['actif'] === 0
     && str_contains($txt, 'INACTIF') && str_contains($txt, 'Réseau : 1200 → oui') && count($sms()) === 1, $txt);

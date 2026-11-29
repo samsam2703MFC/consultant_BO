@@ -1,18 +1,25 @@
 <?php
-// Trooper — le tableau des indicateurs de chaque poste, et ses 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas
-// (et on divise par 5) pour avoir les 5 shades of humor of the agent », puis « chaque poste a aussi un tableau, avec
-// chaque fois les demandes (API) pour le poste, le type de réponse qu'on veut, seuil haut et bas », « fais un tableau
-// intelligible », et pour le contrôle qualité : « il doit checker les contrôles qualité des magasins, et les réclamations
-// aux fournisseurs aussi »).
+// Trooper — les QUESTIONS de chaque poste, pondérées, et ses 5 humeurs (29/11/2026, Sam : « seuil haut, bas, et on divise
+// par 5 », « chaque poste a un tableau avec chaque fois les demandes (API), le type de réponse qu'on veut », puis « pour
+// chaque poste, l'humeur dépend du % de l'objectif : normal est H3 ; chaque demande de rapport et tâche est pondérée pour
+// avoir en dessous un chiffre qui détermine l'humeur du poste ; chaque rapport doit être créé avec une bibliothèque d'API
+// disponible », « contrôles et rapport sont à fusionner dans un tableau, avec un très bien construit wizard pour créer les
+// questions et pondérer les réponses », « H1 de 90 à 95 : dans un tableau, c'est 2 variables, avec le ton qui va avec »).
 //
-// Un poste a une liste d'INDICATEURS (réglage `humeurs.jauges`, poste → liste). Chacun : une demande GET (l'objectif du
-// jour du réseau, ou une route du cockpit ou du module Social, comme un contrôle automatique : route, liste de magasins +
-// champ du magasin + filtre, le chiffre lu), le type de réponse attendu, un sens (plus haut = mieux, ou plus bas = mieux),
-// un seuil bas et un seuil haut. L'écart se divise en 5 tranches égales : H1 (très content) au bon bout, H5 (pas content
-// du tout) au mauvais ; au-delà des seuils, H1 ou H5. Une LISTE de magasins : les seuils valent pour CHAQUE magasin (un
-// magasin, une humeur) ; le chiffre du réseau (somme ou moyenne) n'est qu'affiché. L'humeur d'une ligne = celle de ses
-// magasins, l'humeur du poste = celle de ses lignes, combinées de la même façon : la moyenne arrondie, ou la pire
-// (`humeurs.combinaison`, par poste). Sans Claude, sans coût : des lectures GET, gardées 10 minutes.
+// Un poste a des questions de trois sortes, dans un même tableau :
+//  - UN CHIFFRE (ici, réglage `humeurs.jauges`, poste → liste) : une demande GET de la bibliothèque (l'objectif du jour, le
+//    cockpit, le Social ; liste de magasins, champ du magasin, filtre, chiffre ; en option A op B), son POINT HAUT (la réponse
+//    qui le rend très content, H1) et son POINT BAS (pas content du tout, H5) — Sam : « le Trooper doit toujours me demander,
+//    à chaque nouveau contrôle, quel est le point haut et bas ». Le normal (H3) est leur milieu. Sa réponse devient un % de
+//    l'objectif, en ligne droite : le milieu = 100 %, le point haut = 115 %, le point bas = 85 % (borné de 0 à 150 %) ; le sens
+//    se lit dans les points (point haut 0, point bas 4 : moins, c'est mieux). Une liste : un % par magasin, le réseau = leur
+//    moyenne ;
+//  - OUI / NON, magasin par magasin : un contrôle automatique (`ai_tro_controles`, src/controles_auto.php, avec ses alertes) ;
+//    sa réponse = la part des magasins qui répondent oui, avec ses points haut et bas (100 % et 80 % des magasins par défaut) ;
+//  - LE POSTE RÉPOND DANS SON RAPPORT : les points de contrôle de sa fiche (texte), lus par Claude, sans poids.
+// Chaque question a un POIDS ; le SCORE du poste = la moyenne pondérée des % de l'objectif. Son ÉCHELLE (`humeurs.echelle`,
+// par poste) : H1 → H5, chacune de … à … % et le TON qui va avec ; 100 % (le normal) tombe en H3. Le score donne l'humeur et
+// le ton du poste (ses réponses, ses rapports). Sans Claude, sans coût : des lectures GET, gardées 10 minutes.
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
@@ -20,7 +27,16 @@ const TR_JAUGE_SOURCES = ['objectif' => 'L\'objectif du jour du réseau', 'cockp
 const TR_JAUGE_AGREGATS = ['somme' => 'la somme des magasins', 'moyenne' => 'la moyenne des magasins'];
 const TR_JAUGE_TYPES = ['nombre' => 'Un nombre', 'pourcentage' => 'Un pourcentage', 'montant' => 'Un montant (€)', 'compte' => 'Un compte (combien de lignes)',
     'jours' => 'Un nombre de jours', 'oui_non' => 'Oui / non (1 / 0)'];
-const TR_JAUGE_COMBINAISONS = ['moyenne' => 'la moyenne (arrondie)', 'pire' => 'la pire'];
+const TR_JAUGE_PLAFOND = 150.0;   // un % de l'objectif ne dépasse pas 150 %
+const TR_JAUGE_PENTE = 30.0;   // du point bas au point haut : 30 points de % (85 % → 115 %)
+/** L'échelle d'origine d'un poste : 100 % (le normal) en H3 ; chaque humeur, de … à … % (vide : sans borne), et son ton. */
+const TR_ECHELLE_DEFAUT = [
+    1 => ['de' => 115.0, 'a' => null, 'ton' => 'Enthousiaste et fier : il félicite, cite le chiffre qui brille, propose d\'aller plus loin.'],
+    2 => ['de' => 105.0, 'a' => 115.0, 'ton' => 'Positif et encourageant : ce qui va bien d\'abord, puis un point à surveiller.'],
+    3 => ['de' => 95.0, 'a' => 105.0, 'ton' => 'Factuel et calme : les chiffres, sans emphase. Normal : on tient le cap.'],
+    4 => ['de' => 85.0, 'a' => 95.0, 'ton' => 'Préoccupé et direct : ce qui ne va pas d\'abord, les magasins en cause, une action par problème.'],
+    5 => ['de' => null, 'a' => 85.0, 'ton' => 'Alarmé, cynique, il crie : le problème grave en premier, il exige un plan tout de suite.'],
+];
 const TR_JAUGE_CACHE = 600;
 /** Deux demandes combinées (29/11/2026, Sam : « via un wizard… sélectionner dans la bibliothèque d'API, +, −, une seconde
  *  API, mettre les variables, faire un test, la donnée basse et haute, si H1 est en haut ou en bas ») : A op B, magasin par
@@ -51,31 +67,64 @@ const TR_JAUGE_BIBLIOTHEQUE = [
  *  contrôles de départ et l'écran des réclamations). Les autres postes se règlent au back office. */
 const TR_JAUGES_DEFAUT = [
     'assistant-direction' => [
-        ['id' => 'objectif', 'indicateur' => '% de l\'objectif du jour du réseau', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
-            'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'sens' => 'haut', 'haut' => 105.0, 'bas' => 80.0, 'unite' => '%'],
+        ['id' => 'objectif', 'indicateur' => 'Le réseau atteint-il l\'objectif du jour ?', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
+            'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 110.0, 'bas' => 90.0, 'poids' => 1, 'unite' => '%'],
     ],
     'directeur-financier' => [
-        ['id' => 'objectif', 'indicateur' => '% de l\'objectif du jour du réseau', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
-            'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'sens' => 'haut', 'haut' => 110.0, 'bas' => 85.0, 'unite' => '%'],
+        ['id' => 'objectif', 'indicateur' => 'Le réseau atteint-il l\'objectif du jour ?', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
+            'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 110.0, 'bas' => 90.0, 'poids' => 2, 'unite' => '%'],
     ],
+    // le contrôle qualité : les tâches et les photos sont ses contrôles oui / non de départ (TR_CONTROLES_GRAINE) ; ici, les réclamations
     'controle-qualite' => [
-        ['id' => 'photos-a-noter', 'indicateur' => 'Photos des tâches d\'hier encore à noter', 'source' => 'cockpit', 'chemin' => '/controles/qualite?m={mois_hier}', 'liste' => 'lignes',
-            'groupe' => 'shop', 'filtre' => 'date={hier}', 'champ' => '#etat=a_noter', 'agregat' => 'somme', 'type' => 'compte', 'sens' => 'bas', 'haut' => 5.0, 'bas' => 0.0, 'unite' => 'photos'],
-        ['id' => 'photos-non-rendues', 'indicateur' => 'Photos des tâches d\'hier jamais rendues', 'source' => 'cockpit', 'chemin' => '/controles/qualite?m={mois_hier}', 'liste' => 'lignes',
-            'groupe' => 'shop', 'filtre' => 'date={hier}', 'champ' => '#etat=non_rendue', 'agregat' => 'somme', 'type' => 'compte', 'sens' => 'bas', 'haut' => 5.0, 'bas' => 0.0, 'unite' => 'photos'],
-        ['id' => 'reclamations-ouvertes', 'indicateur' => 'Réclamations aux fournisseurs encore ouvertes', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',
-            'groupe' => 'magasin', 'filtre' => 'ouverte=1', 'champ' => '#', 'agregat' => 'somme', 'type' => 'compte', 'sens' => 'bas', 'haut' => 5.0, 'bas' => 0.0, 'unite' => 'réclamations'],
-        ['id' => 'reclamations-7j', 'indicateur' => 'Réclamations aux fournisseurs ouvertes depuis plus de 7 jours', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',
-            'groupe' => 'magasin', 'filtre' => 'ouverte=1&age>7', 'champ' => '#', 'agregat' => 'somme', 'type' => 'compte', 'sens' => 'bas', 'haut' => 2.5, 'bas' => 0.0, 'unite' => 'réclamations'],
+        ['id' => 'reclamations-ouvertes', 'indicateur' => 'Combien de réclamations aux fournisseurs encore ouvertes, par magasin ?', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',
+            'groupe' => 'magasin', 'filtre' => 'ouverte=1', 'champ' => '#', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 4.0, 'poids' => 1, 'unite' => 'réclamations'],
+        ['id' => 'reclamations-7j', 'indicateur' => 'Combien de réclamations aux fournisseurs ouvertes depuis plus de 7 jours ?', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',
+            'groupe' => 'magasin', 'filtre' => 'ouverte=1&age>7', 'champ' => '#', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 2.0, 'poids' => 2, 'unite' => 'réclamations'],
     ],
 ];
-const TR_JAUGE_COMBINAISON_DEFAUT = ['controle-qualite' => 'pire'];   // un risque sanitaire ne se dilue pas dans une moyenne
+/** Les routes du module Social qu'une question peut lire (le routeur du Social est dans le dépôt marketing). */
+const TR_SOCIAL_BIBLIOTHEQUE = ['/state' => 'posts, publicités, campagnes, réglages', '/shops' => 'les boutiques', '/meta/calendriers' => 'les publications des Pages (?du=&au=)',
+    '/commentaires' => 'les commentaires', '/messages' => 'les messages', '/google' => 'les avis Google', '/bilan' => 'le bilan (?periode=semaine|mois)', '/operations' => 'les opérations',
+    '/suivi/abonnes' => 'les abonnés', '/instagram/abonnes' => 'les abonnés Instagram', '/pub/meilleurs' => 'les meilleures publicités', '/meta/campagnes' => 'les campagnes Meta'];
 
-/** Un indicateur lu tel qu'il est rangé (l'ancien format, une seule jauge par poste, se relit en liste). */
+/** La bibliothèque d'API (29/11/2026, « chaque rapport doit être créé avec une bibliothèque d'API disponible ») : toutes les
+ *  routes de LECTURE du cockpit, lues dans son routeur (shared/public/api/index.php, le bloc des GET), avec le commentaire qui
+ *  les précède ; sans les routes fermées à Troop. chemin → aide. */
+function tr_api_bibliotheque(): array {
+    static $b = null;
+    if ($b !== null) return $b;
+    $b = []; $f = tr_racine_cockpit() . '/shared/public/api/index.php';
+    if (!is_file($f)) return $b;
+    $dans = false; $com = '';
+    foreach (file($f) ?: [] as $l) {
+        if (!$dans) { if (preg_match('/^\s+if \(\$method === \'GET\'\) \{\s*$/', $l)) $dans = true; continue; }
+        if (preg_match('/^\s+default\s+=>/', $l)) break;
+        if (preg_match('#^\s*//\s*(.*)$#', $l, $m)) { $com = trim($m[1]); continue; }
+        if (preg_match_all('#\$path === \'(/[A-Za-z0-9_\-/.]+)\'#', $l, $m)) foreach ($m[1] as $p) if (!preg_match(TR_COCKPIT_INTERDITS, $p)) $b[$p] = mb_substr($com, 0, 160);
+    }
+    ksort($b);
+    return $b;
+}
+
+/** Une route est-elle dans la bibliothèque ? (une bibliothèque illisible n'empêche rien) */
+function tr_api_dans_bibliotheque(string $source, string $chemin): bool {
+    $p = (string) preg_replace('/\?.*$/', '', $chemin);
+    if ($source === 'social') return isset(TR_SOCIAL_BIBLIOTHEQUE[$p]);
+    $b = tr_api_bibliotheque();
+    return !$b || isset($b[$p]);
+}
+
+/** Une question « chiffre » telle qu'elle est rangée. Les formats d'avant se relisent : une jauge seule ; « sens bas » (la
+ *  jauge du 29/11 : bas = le bon bout) → les points échangés ; un objectif seul → ± 10 % autour de lui. */
 function tr_jauge_normale(array $j, int $i = 0): array {
     $j += ['id' => 'l' . ($i + 1), 'indicateur' => '', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '',
-        'agregat' => 'somme', 'type' => 'nombre', 'sens' => 'haut', 'haut' => 0.0, 'bas' => 0.0, 'unite' => '', 'op' => '', 'b' => null];
-    $j['haut'] = (float) $j['haut']; $j['bas'] = (float) $j['bas'];
+        'agregat' => 'somme', 'type' => 'nombre', 'unite' => '', 'op' => '', 'b' => null, 'poids' => 1];
+    if (!isset($j['haut'], $j['bas']) && isset($j['objectif'])) { $o = (float) $j['objectif']; $j['haut'] = round($o * 1.1, 4); $j['bas'] = round($o * 0.9, 4); }
+    if (($j['sens'] ?? '') === 'bas') { [$j['haut'], $j['bas']] = [$j['bas'] ?? 0, $j['haut'] ?? 1]; }
+    unset($j['sens'], $j['objectif']);
+    $j['haut'] = (float) ($j['haut'] ?? 1); $j['bas'] = (float) ($j['bas'] ?? 0);
+    if ($j['haut'] == $j['bas']) $j['haut'] = $j['bas'] + 1;
+    $j['poids'] = max(0, min(10, (int) $j['poids']));
     if ($j['op'] === '' || !is_array($j['b'])) { $j['op'] = ''; $j['b'] = null; }
     return $j;
 }
@@ -95,26 +144,62 @@ function tr_jauges(): array {
 
 function tr_jauges_de(string $role): array { return tr_jauges()[$role] ?? []; }
 
-function tr_jauge_combinaison(string $role): string {
-    $c = json_decode((string) tr_reglage('humeurs.combinaison', '{}'), true) ?: [];
-    $v = (string) ($c[$role] ?? TR_JAUGE_COMBINAISON_DEFAUT[$role] ?? 'moyenne');
-    return isset(TR_JAUGE_COMBINAISONS[$v]) ? $v : 'moyenne';
+/** L'échelle d'un poste : H1 → H5, chacune de … à … % de l'objectif (null : sans borne) et son ton. */
+function tr_echelle(string $role): array {
+    $r = json_decode((string) tr_reglage('humeurs.echelle', '{}'), true) ?: [];
+    $e = TR_ECHELLE_DEFAUT;
+    foreach ($r[$role] ?? [] as $n => $x) if (isset($e[(int) $n]) && is_array($x)) $e[(int) $n] = ['de' => is_numeric($x['de'] ?? null) ? (float) $x['de'] : null,
+        'a' => is_numeric($x['a'] ?? null) ? (float) $x['a'] : null, 'ton' => (string) ($x['ton'] ?? $e[(int) $n]['ton'])];
+    return $e;
 }
 
-function tr_jauge_combinaison_ecrire(string $role, string $v): void {
+/** Règle l'échelle d'un poste. Chaque humeur : de < à ; H1 sans haut et H5 sans bas possibles. */
+function tr_echelle_ecrire(string $role, array $in): void {
     if (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
-    if (!isset(TR_JAUGE_COMBINAISONS[$v])) throw new InvalidArgumentException('combinaison : moyenne ou pire');
-    $c = json_decode((string) tr_reglage('humeurs.combinaison', '{}'), true) ?: [];
-    $c[$role] = $v;
-    tr_reglage_ecrire('humeurs.combinaison', json_encode($c));
+    $e = [];
+    foreach ([1, 2, 3, 4, 5] as $n) {
+        $x = is_array($in[$n] ?? null) ? $in[$n] : (is_array($in[(string) $n] ?? null) ? $in[(string) $n] : []);
+        $num = static fn($v) => $v === null || $v === '' ? null : (is_numeric(str_replace(',', '.', (string) $v)) ? (float) str_replace(',', '.', (string) $v) : false);
+        $de = $num($x['de'] ?? null); $a = $num($x['a'] ?? null);
+        if ($de === false || $a === false) throw new InvalidArgumentException("H$n : de et à sont des nombres (en % de l'objectif), ou vides");
+        if ($de !== null && $a !== null && $de >= $a) throw new InvalidArgumentException("H$n : « de » doit être plus petit que « à »");
+        $ton = trim((string) ($x['ton'] ?? ''));
+        if (mb_strlen($ton) > 300) throw new InvalidArgumentException("H$n : le ton, 300 caractères au plus");
+        $e[$n] = ['de' => $de, 'a' => $a, 'ton' => $ton !== '' ? $ton : TR_ECHELLE_DEFAUT[$n]['ton']];
+    }
+    // 100 % (le normal) devrait tomber en H3 : le back office le signale, sans l'empêcher (c'est le choix du PDG)
+    $r = json_decode((string) tr_reglage('humeurs.echelle', '{}'), true) ?: [];
+    $r[$role] = $e;
+    tr_reglage_ecrire('humeurs.echelle', json_encode($r, JSON_UNESCAPED_UNICODE));
     tr_reglage_ecrire("humeurs.mesure.$role", '');
 }
 
-/** Combine des humeurs (1 … 5) : la moyenne arrondie, ou la pire. null s'il n'y en a aucune. */
-function tr_jauge_combiner(array $h, string $comment): ?int {
-    $h = array_values(array_filter($h, static fn($x) => is_int($x)));
-    if (!$h) return null;
-    return $comment === 'pire' ? max($h) : max(1, min(5, (int) round(array_sum($h) / count($h))));
+/** L'humeur d'un score selon une échelle : la ligne où il tombe (bornes : de ≤ score < à) ; dans un trou, la plus proche. */
+function tr_echelle_humeur_de(array $e, float $s): int {
+    foreach ([1, 2, 3, 4, 5] as $n) if (($e[$n]['de'] === null || $s >= $e[$n]['de']) && ($e[$n]['a'] === null || $s < $e[$n]['a'])) return $n;
+    $mieux = 3; $d = INF;
+    foreach ([1, 2, 3, 4, 5] as $n) foreach (['de', 'a'] as $k) if ($e[$n][$k] !== null && abs($s - $e[$n][$k]) < $d) { $d = abs($s - $e[$n][$k]); $mieux = $n; }
+    return $mieux;
+}
+function tr_echelle_humeur(string $role, float $s): int { return tr_echelle_humeur_de(tr_echelle($role), $s); }
+
+/** La pondération d'un contrôle oui / non (réglage `humeurs.ctrl`, numéro → poids, point haut et point bas en % des magasins
+ *  qui répondent oui ; 100 % et 80 % par défaut). */
+function tr_ctrl_ponderation(int $id): array {
+    $r = json_decode((string) tr_reglage('humeurs.ctrl', '{}'), true) ?: [];
+    $x = $r[(string) $id] ?? [];
+    $h = is_numeric($x['haut'] ?? null) ? (float) $x['haut'] : 100.0; $b = is_numeric($x['bas'] ?? null) ? (float) $x['bas'] : 80.0;
+    return ['poids' => max(0, min(10, (int) ($x['poids'] ?? 1))), 'haut' => $h, 'bas' => $h == $b ? $h - 20 : $b];
+}
+function tr_ctrl_ponderation_ecrire(int $id, $poids, $haut, $bas): void {
+    if (!is_numeric($poids) || (int) $poids < 0 || (int) $poids > 10) throw new InvalidArgumentException('poids : de 0 à 10');
+    foreach (['point haut' => $haut, 'point bas' => $bas] as $n => $v) if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) throw new InvalidArgumentException("$n : la part des magasins qui répondent oui, de 0 à 100 %");
+    if ((float) $haut == (float) $bas) throw new InvalidArgumentException('le point haut et le point bas doivent être différents');
+    $r = json_decode((string) tr_reglage('humeurs.ctrl', '{}'), true) ?: [];
+    $r[(string) $id] = ['poids' => (int) $poids, 'haut' => (float) $haut, 'bas' => (float) $bas];
+    tr_reglage_ecrire('humeurs.ctrl', json_encode($r));
+    $role = (string) tr_val('SELECT poste FROM ai_tro_controles WHERE id = ?', [$id]);
+    if ($role !== '') tr_reglage_ecrire("humeurs.mesure.$role", '');
 }
 
 /** Les indicateurs d'un poste, rangés (et la mesure oubliée). */
@@ -135,28 +220,36 @@ function tr_jauge_partie(array $in): array {
     $c['agregat'] = $agr;
     if ($src === 'objectif') return $c;
     foreach (['chemin', 'champ', 'liste', 'groupe', 'filtre'] as $k) $c[$k] = trim((string) ($in[$k] ?? ''));
-    if (str_contains($c['chemin'], '{shop}')) throw new InvalidArgumentException('un indicateur lit le réseau : pas de {shop} (une liste de magasins, chacun jugé par les seuils)');
+    if (str_contains($c['chemin'], '{shop}')) throw new InvalidArgumentException('une question « chiffre » lit le réseau : pas de {shop} (une liste de magasins, chacun jugé)');
     tr_jauge_valider_route($c);
+    if (!tr_api_dans_bibliotheque($src, $c['chemin'])) throw new InvalidArgumentException('route hors de la bibliothèque d\'API : choisis-la dans la bibliothèque');
     return $c;
 }
 
-/** Un indicateur validé (sans l'écrire). $essai : seuils et nom pas encore exigés (l'assistant teste avant). */
+/** Les points haut et bas d'une question : deux nombres différents (Sam : « le Trooper doit toujours me demander quel est le
+ *  point haut et bas »). */
+function tr_points(array $in, bool $essai = false): array {
+    $n = static fn($k) => is_numeric(str_replace(',', '.', (string) ($in[$k] ?? ''))) ? (float) str_replace(',', '.', (string) $in[$k]) : null;
+    $h = $n('haut'); $b = $n('bas');
+    if ($essai) return [$h ?? 1.0, $b ?? ($h !== null ? $h - 1 : 0.0)];
+    if ($h === null || $b === null) throw new InvalidArgumentException('le point haut (très content, H1) et le point bas (pas content du tout, H5) : deux nombres — demande-les au PDG');
+    if ($h == $b) throw new InvalidArgumentException('le point haut et le point bas doivent être différents');
+    return [$h, $b];
+}
+
+/** Une question « chiffre » validée (sans l'écrire). $essai : nom et points pas encore exigés (l'assistant teste avant). */
 function tr_jauge_preparer(array $in, bool $essai = false): array {
     $ind = trim((string) ($in['indicateur'] ?? ''));
-    if (!$essai && ($ind === '' || mb_strlen($ind) > 120)) throw new InvalidArgumentException('indicateur : son nom, 120 caractères au plus');
-    $num = static fn($k) => is_numeric(str_replace(',', '.', (string) ($in[$k] ?? '')));
-    if (!$essai) foreach (['haut', 'bas'] as $k) if (!$num($k)) throw new InvalidArgumentException("seuil $k : un nombre");
-    $haut = $num('haut') ? (float) str_replace(',', '.', (string) $in['haut']) : 1.0; $bas = $num('bas') ? (float) str_replace(',', '.', (string) $in['bas']) : 0.0;
-    if (!$essai && $haut <= $bas) throw new InvalidArgumentException('le seuil haut doit être plus grand que le seuil bas');
-    if ($essai && $haut <= $bas) { $haut = $bas + 1; }
-    $sens = (string) ($in['sens'] ?? 'haut');
-    if (!in_array($sens, ['haut', 'bas'], true)) throw new InvalidArgumentException('sens : haut (plus haut = mieux) ou bas (plus bas = mieux)');
+    if (!$essai && ($ind === '' || mb_strlen($ind) > 160)) throw new InvalidArgumentException('la question : 160 caractères au plus');
+    [$haut, $bas] = tr_points($in, $essai);
+    $poids = $in['poids'] ?? 1;
+    if (!is_numeric($poids) || (int) $poids < 0 || (int) $poids > 10) throw new InvalidArgumentException('poids : de 0 à 10');
     $type = (string) ($in['type'] ?? 'nombre');
     if (!isset(TR_JAUGE_TYPES[$type])) throw new InvalidArgumentException('type de réponse : ' . implode(', ', array_keys(TR_JAUGE_TYPES)));
     $op = (string) ($in['op'] ?? '');
     if (!isset(TR_JAUGE_OPS[$op])) throw new InvalidArgumentException('opération : aucune, +, −, ×, ÷ ou ÷ en %');
-    $j = ['indicateur' => $ind !== '' ? mb_substr($ind, 0, 120) : 'Essai', 'type' => $type, 'sens' => $sens, 'haut' => $haut, 'bas' => $bas,
-        'unite' => mb_substr(trim((string) ($in['unite'] ?? '')), 0, 20)] + tr_jauge_partie($in) + ['op' => $op, 'b' => null];
+    $j = ['indicateur' => $ind !== '' ? mb_substr($ind, 0, 160) : 'Essai', 'type' => $type, 'haut' => $haut, 'bas' => $bas,
+        'poids' => (int) $poids, 'unite' => mb_substr(trim((string) ($in['unite'] ?? '')), 0, 20)] + tr_jauge_partie($in) + ['op' => $op, 'b' => null];
     if ($op !== '') {
         if (!is_array($in['b'] ?? null)) throw new InvalidArgumentException('la seconde demande (B) manque');
         $j['b'] = tr_jauge_partie($in['b']);
@@ -206,32 +299,30 @@ function tr_jauge_valider_route(array $c): void {
     if ($c['liste'] !== '' && $c['groupe'] === '') throw new InvalidArgumentException('une liste a besoin du champ du magasin (celui qui le nomme, ex. magasin ou shop)');
 }
 
-/** L'humeur d'une valeur : l'écart haut − bas divisé en 5 tranches égales (H1 au bon bout ; au-delà des seuils, H1 ou H5). */
-function tr_jauge_humeur(float $v, array $j): int {
-    $pas = ((float) $j['haut'] - (float) $j['bas']) / 5;
-    if ($pas <= 0) return 3;
-    $n = ($j['sens'] ?? 'haut') === 'haut' ? (int) ceil(((float) $j['haut'] - $v) / $pas) : (int) ceil(($v - (float) $j['bas']) / $pas);
-    return max(1, min(5, $n));
-}
-
-/** Les 5 tranches : humeur → [de, à] (null = sans borne). */
-function tr_jauge_tranches(array $j): array {
-    $h = (float) $j['haut']; $b = (float) $j['bas']; $pas = ($h - $b) / 5; $out = [];
-    for ($n = 1; $n <= 5; $n++) {
-        $out[$n] = ($j['sens'] ?? 'haut') === 'haut'
-            ? [$n === 5 ? null : round($h - $n * $pas, 2), $n === 1 ? null : round($h - ($n - 1) * $pas, 2)]
-            : [$n === 1 ? null : round($b + ($n - 1) * $pas, 2), $n === 5 ? null : round($b + $n * $pas, 2)];
-    }
-    return $out;
-}
-
-/** Une tranche en mots. La borne commune à deux tranches va à la meilleure : plus haut = mieux, « ≥ 100 » puis « 95 – 100 »
- *  (95 compris), … « < 85 » ; plus bas = mieux, « ≤ 4 » puis « 4 – 8 » (8 compris), … « > 16 ». */
-function tr_jauge_borne(?float $de, ?float $a, string $sens): string {
+/** Une borne de l'échelle en mots (de ≤ score < à) : « ≥ 115 », « 95 – 105 », « < 85 ». */
+function tr_jauge_borne(?float $de, ?float $a, string $sens = 'haut'): string {
     $f = static fn(float $x) => rtrim(rtrim(number_format($x, 2, ',', ''), '0'), ',');
-    if ($de === null) return ($sens === 'bas' ? '≤ ' : '< ') . $f((float) $a);
-    if ($a === null) return ($sens === 'bas' ? '> ' : '≥ ') . $f($de);
+    if ($de === null && $a === null) return 'tout';
+    if ($de === null) return '< ' . $f($a);
+    if ($a === null) return '≥ ' . $f($de);
     return $f($de) . ' – ' . $f($a);
+}
+
+/** Une réponse en % de l'objectif, en ligne droite entre les points : le milieu (le normal) = 100 %, le point haut = 115 %,
+ *  le point bas = 85 % ; borné de 0 à 150 %. Le sens se lit dans les points (haut < bas : moins, c'est mieux). */
+function tr_jauge_pct(float $v, array $j): float {
+    $h = (float) $j['haut']; $b = (float) $j['bas'];
+    if ($h == $b) return 100.0;
+    $p = 100 + TR_JAUGE_PENTE * ($v - ($h + $b) / 2) / ($h - $b);
+    return round(max(0.0, min(TR_JAUGE_PLAFOND, $p)), 1);
+}
+
+/** Les réponses qui bornent chaque humeur de l'échelle du poste : n → [de, à] (dans l'unité de la question, croissant). */
+function tr_jauge_valeurs(array $j, array $e): array {
+    $h = (float) $j['haut']; $b = (float) $j['bas']; $out = [];
+    $v = static fn(?float $p) => $p === null ? null : round(($h + $b) / 2 + ($p - 100) / TR_JAUGE_PENTE * ($h - $b), 2);
+    foreach ($e as $n => $x) { $a = $v($x['de']); $z = $v($x['a']); $out[$n] = $h > $b ? [$a, $z] : [$z, $a]; }
+    return $out;
 }
 
 /** Lit une demande : ['valeur' => réseau|null, 'magasins' => [nom => chiffre], 'erreur', 'reponse' => la réponse décodée]. */
@@ -272,9 +363,9 @@ function tr_jauge_operer(?float $a, ?float $b, string $op): ?float {
     return match ($op) { '+' => $a + $b, '-' => $a - $b, '*' => $a * $b, '/' => $b == 0.0 ? null : $a / $b, '%' => $b == 0.0 ? null : $a / $b * 100, default => $a };
 }
 
-/** Mesure un indicateur : ['id', 'valeur', 'humeur', 'erreur', 'magasins' => [[magasin, valeur, humeur]]] (+ 'parties' pour l'essai). */
-function tr_jauge_mesurer_un(array $j, string $comment, bool $garderReponses = false): array {
-    $m = ['id' => $j['id'] ?? '', 'valeur' => null, 'humeur' => null, 'erreur' => '', 'magasins' => []];
+/** Mesure une question « chiffre » : ['id', 'valeur', 'pct', 'erreur', 'magasins' => [[magasin, valeur, pct]]] (+ 'parties' pour l'essai). */
+function tr_jauge_mesurer_un(array $j, bool $garderReponses = false): array {
+    $m = ['id' => $j['id'] ?? '', 'valeur' => null, 'pct' => null, 'erreur' => '', 'magasins' => []];
     $a = tr_jauge_lire_partie($j);
     $b = $j['op'] !== '' && is_array($j['b']) ? tr_jauge_lire_partie($j['b']) : null;
     if ($garderReponses) $m['parties'] = ['a' => $a, 'b' => $b];
@@ -288,9 +379,10 @@ function tr_jauge_mesurer_un(array $j, string $comment, bool $garderReponses = f
         $m['valeur'] = tr_jauge_operer($a['valeur'], $b['valeur'], $j['op']);
         if ($m['valeur'] === null && !$mags) { $m['erreur'] = 'division par zéro'; return $m; }
     } else $m['valeur'] = $a['valeur'];
-    foreach ($mags as $nom => $v) $m['magasins'][] = ['magasin' => (string) $nom, 'valeur' => round((float) $v, 2), 'humeur' => tr_jauge_humeur((float) $v, $j)];
+    foreach ($mags as $nom => $v) $m['magasins'][] = ['magasin' => (string) $nom, 'valeur' => round((float) $v, 2), 'pct' => tr_jauge_pct((float) $v, $j)];
     if ($m['valeur'] !== null) $m['valeur'] = round($m['valeur'], 2);
-    $m['humeur'] = $m['magasins'] ? tr_jauge_combiner(array_column($m['magasins'], 'humeur'), $comment) : ($m['valeur'] !== null ? tr_jauge_humeur($m['valeur'], $j) : null);
+    // le % du réseau : la moyenne des magasins (une liste), sinon celui du chiffre du réseau
+    $m['pct'] = $m['magasins'] ? round(array_sum(array_column($m['magasins'], 'pct')) / count($m['magasins']), 1) : ($m['valeur'] !== null ? tr_jauge_pct($m['valeur'], $j) : null);
     return $m;
 }
 
@@ -319,28 +411,70 @@ function tr_jauge_structure($d, string $chemin = '', int $prof = 0, array &$out 
 /** L'essai de l'assistant (rien n'est enregistré) : la mesure de l'indicateur en cours, et la forme des réponses A et B. */
 function tr_jauge_essai(array $in): array {
     $j = tr_jauge_preparer($in, true) + ['id' => 'essai'];
-    $m = tr_jauge_mesurer_un($j, 'moyenne', true);
+    $m = tr_jauge_mesurer_un($j, true);
+    // une question oui / non : la règle du oui, magasin par magasin
+    if (($in['sorte'] ?? '') === 'ouinon' && isset(TR_CTRL_OPERATEURS[(string) ($in['operateur'] ?? '')])) {
+        foreach ($m['magasins'] as &$g) $g['oui'] = tr_ctrl_juger($g['valeur'], (string) $in['operateur'], (string) ($in['valeur'] ?? ''));
+        unset($g);
+        if (!$m['magasins'] && $m['valeur'] !== null) $m['oui'] = tr_ctrl_juger($m['valeur'], (string) $in['operateur'], (string) ($in['valeur'] ?? ''));
+    }
     $p = $m['parties']; unset($m['parties']);
     $forme = static fn(?array $x) => $x === null ? null : ['code' => $x['code'], 'erreur' => $x['erreur'], 'valeur' => $x['valeur'] !== null ? round($x['valeur'], 2) : null,
         'magasins' => count($x['magasins']), 'structure' => is_array($x['reponse']) ? tr_jauge_structure($x['reponse']) : []];
     return ['mesure' => $m, 'a' => $forme($p['a']), 'b' => $forme($p['b'])];
 }
 
-/** Mesure tous les indicateurs d'un poste : ['lignes' => …, 'humeur' => combinée, 'le', 't'] ; null sans indicateur.
- *  Gardée 10 minutes. */
-function tr_jauge_mesurer(string $role, bool $frais = false): ?array {
-    $js = tr_jauges_de($role);
-    if (!$js) return null;
-    $c = json_decode((string) tr_reglage("humeurs.mesure.$role", ''), true);
-    if (!$frais && is_array($c) && (int) ($c['t'] ?? 0) > time() - TR_JAUGE_CACHE && isset($c['lignes'])) return $c;
-    $comment = tr_jauge_combinaison($role);
-    $lignes = array_map(static fn($j) => tr_jauge_mesurer_un($j, $comment), $js);
-    $m = ['lignes' => $lignes, 'humeur' => tr_jauge_combiner(array_column($lignes, 'humeur'), $comment), 'combinaison' => $comment, 'le' => tr_maintenant(), 't' => time()];
-    tr_reglage_ecrire("humeurs.mesure.$role", json_encode($m, JSON_UNESCAPED_UNICODE));
+/** Une question oui / non mesurée : la part des magasins qui répondent oui, en % de l'objectif entre ses points. */
+function tr_ctrl_mesurer(array $c): array {
+    $pd = tr_ctrl_ponderation((int) $c['id']);
+    $m = ['id' => (int) $c['id'], 'valeur' => null, 'pct' => null, 'erreur' => '', 'magasins' => [], 'oui' => 0, 'non' => 0, 'nsp' => 0];
+    try { $lignes = tr_controle_verifier($c, false); } catch (Throwable $e) { $m['erreur'] = mb_substr(tr_sans_secret($e->getMessage()), 0, 200); return $m; }
+    foreach ($lignes as $l) {
+        if ($l['oui'] === null) { $m['nsp']++; if (($l['erreur'] ?? '') !== '' && $l['erreur'] !== null) $m['erreur'] = (string) $l['erreur']; continue; }
+        $m[$l['oui'] ? 'oui' : 'non']++;
+        if ($l['magasin'] !== 'Réseau') $m['magasins'][] = ['magasin' => (string) $l['magasin'], 'valeur' => $l['oui'] ? 1 : 0, 'pct' => tr_jauge_pct($l['oui'] ? 100.0 : 0.0, $pd)];
+    }
+    $n = $m['oui'] + $m['non'];
+    if ($n) { $m['valeur'] = round($m['oui'] / $n * 100, 1); $m['pct'] = tr_jauge_pct($m['valeur'], $pd); $m['erreur'] = ''; }
+    elseif ($m['erreur'] === '') $m['erreur'] = 'aucune réponse lisible';
     return $m;
 }
 
-/** L'humeur que ses indicateurs imposent au poste, ou null (aucun indicateur, aucune mesure). */
+/** Les questions pondérées d'un poste : ses chiffres et ses contrôles oui / non actifs. [[sorte, cle, poids, …]] */
+function tr_questions_ponderees(string $role): array {
+    $q = [];
+    foreach (tr_jauges_de($role) as $j) $q[] = ['sorte' => 'chiffre', 'cle' => 'j:' . $j['id'], 'poids' => $j['poids'], 'item' => $j];
+    foreach (tr_controles($role, true) as $c) $q[] = ['sorte' => 'ouinon', 'cle' => 'c:' . $c['id'], 'poids' => tr_ctrl_ponderation((int) $c['id'])['poids'], 'item' => $c];
+    return $q;
+}
+
+/** Mesure le poste : chaque question (son % de l'objectif), le SCORE (moyenne pondérée), l'humeur et le ton de l'échelle, et
+ *  magasin par magasin. null : aucune question pondérée. Gardée 10 minutes. */
+function tr_jauge_mesurer(string $role, bool $frais = false): ?array {
+    $qs = tr_questions_ponderees($role);
+    if (!$qs) return null;
+    $c = json_decode((string) tr_reglage("humeurs.mesure.$role", ''), true);
+    if (!$frais && is_array($c) && (int) ($c['t'] ?? 0) > time() - TR_JAUGE_CACHE && isset($c['questions'])) return $c;
+    $res = []; $som = 0.0; $poids = 0; $mags = [];
+    foreach ($qs as $q) {
+        $m = $q['sorte'] === 'chiffre' ? tr_jauge_mesurer_un($q['item']) : tr_ctrl_mesurer($q['item']);
+        $m['cle'] = $q['cle']; $m['sorte'] = $q['sorte']; $m['poids'] = $q['poids'];
+        if ($m['pct'] !== null && $q['poids'] > 0) { $som += $m['pct'] * $q['poids']; $poids += $q['poids']; }
+        foreach ($m['magasins'] as $g) if ($q['poids'] > 0) { $mags[$g['magasin']]['s'] = ($mags[$g['magasin']]['s'] ?? 0) + $g['pct'] * $q['poids']; $mags[$g['magasin']]['p'] = ($mags[$g['magasin']]['p'] ?? 0) + $q['poids']; }
+        $res[] = $m;
+    }
+    $e = tr_echelle($role);
+    $score = $poids ? round($som / $poids, 1) : null;
+    $parMag = [];
+    foreach ($mags as $nom => $x) { $s = round($x['s'] / $x['p'], 1); $parMag[] = ['magasin' => (string) $nom, 'score' => $s, 'humeur' => tr_echelle_humeur_de($e, $s)]; }
+    usort($parMag, static fn($a, $b) => $a['score'] <=> $b['score']);
+    $h = $score !== null ? tr_echelle_humeur_de($e, $score) : null;
+    $out = ['questions' => $res, 'score' => $score, 'humeur' => $h, 'ton' => $h ? $e[$h]['ton'] : '', 'magasins' => $parMag, 'le' => tr_maintenant(), 't' => time()];
+    tr_reglage_ecrire("humeurs.mesure.$role", json_encode($out, JSON_UNESCAPED_UNICODE));
+    return $out;
+}
+
+/** L'humeur que ses questions imposent au poste, ou null (aucune question, aucune réponse). */
 function tr_jauge_bilan(string $role, bool $frais = false): ?int {
     if (!isset(TR_ROLES[$role])) return null;
     return tr_jauge_mesurer($role, $frais)['humeur'] ?? null;
@@ -352,44 +486,147 @@ function tr_jauge_demande_texte(array $c): string {
     return 'GET ' . ($c['source'] === 'social' ? '/social' : '') . $c['chemin'] . ($c['liste'] !== '' ? " (liste {$c['liste']}" . ($c['filtre'] !== '' ? ", {$c['filtre']}" : '') . ", {$c['champ']})" : " → {$c['champ']}");
 }
 
-/** Pour le prompt du poste : ses indicateurs en tableau, leurs seuils, la mesure, et magasin par magasin. '' sans indicateur. */
+/** Pour le prompt du poste : ses questions en tableau (réponse, % de l'objectif, poids), le score, l'humeur et son TON, et
+ *  magasin par magasin. '' sans question pondérée. */
 function tr_jauge_texte(string $role, bool $frais = false): string {
-    $js = tr_jauges_de($role);
-    if (!$js) return '';
     $m = tr_jauge_mesurer($role, $frais);
-    $par = array_column($m['lignes'] ?? [], null, 'id');
+    if ($m === null) return '';
     $nb = static fn($v) => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ',');
-    $noms = tr_humeurs()['bilans'];
-    $l = "## Tes indicateurs (demandes à l'API, seuils bas et haut, l'écart divisé par 5)\n"
-        . "| Indicateur | Demande | Seuil bas | Seuil haut | H1 | H5 | Maintenant | Humeur |\n|---|---|---|---|---|---|---|---|\n";
-    foreach ($js as $j) {
-        $tr = tr_jauge_tranches($j); $x = $par[$j['id']] ?? []; $u = $j['unite'] !== '' ? ' ' . $j['unite'] : '';
-        $dem = tr_jauge_demande_texte($j) . ($j['op'] !== '' ? ' ' . TR_JAUGE_OP_SIGNES[$j['op']] . ' ' . tr_jauge_demande_texte($j['b']) : '');
-        $l .= "| {$j['indicateur']} | " . str_replace('|', '/', $dem) . " | {$nb($j['bas'])}$u | {$nb($j['haut'])}$u | " . tr_jauge_borne($tr[1][0], $tr[1][1], $j['sens']) . ' | ' . tr_jauge_borne($tr[5][0], $tr[5][1], $j['sens'])
-            . ' | ' . (($x['erreur'] ?? '') !== '' ? '❓ ' . $x['erreur'] : $nb($x['valeur'] ?? null) . $u) . ' | ' . (($x['humeur'] ?? null) ? 'H' . $x['humeur'] : '—') . " |\n";
+    $js = array_column(tr_jauges_de($role), null, 'id'); $cs = array_column(tr_controles($role, true), null, 'id');
+    $l = "## Tes questions pondérées (point haut = H1, point bas = H5, le normal = leur milieu = 100 % = H3)\n| Question | Demande | Point haut | Point bas | Réponse | % de l'objectif | Poids |\n|---|---|---|---|---|---|---|\n";
+    foreach ($m['questions'] as $x) {
+        if ($x['sorte'] === 'chiffre') { $j = $js[substr($x['cle'], 2)] ?? null; if (!$j) continue; $u = $j['unite'] !== '' ? ' ' . $j['unite'] : '';
+            $q = $j['indicateur']; $dem = tr_jauge_demande_texte($j) . ($j['op'] !== '' ? ' ' . TR_JAUGE_OP_SIGNES[$j['op']] . ' ' . tr_jauge_demande_texte($j['b']) : '');
+            $obj = $nb($j['haut']) . $u . ' | ' . $nb($j['bas']) . $u; $rep = $x['erreur'] !== '' ? '❓ ' . $x['erreur'] : $nb($x['valeur']) . $u; }
+        else { $c = $cs[(int) substr($x['cle'], 2)] ?? null; if (!$c) continue; $pd = tr_ctrl_ponderation((int) $c['id']);
+            $q = $c['question'] . ' (oui / non)'; $dem = 'GET ' . ($c['source'] === 'social' ? '/social' : '') . $c['chemin'] . " → {$c['champ']} {$c['operateur']} {$c['valeur']}";
+            $obj = $nb($pd['haut']) . ' % des magasins oui | ' . $nb($pd['bas']) . ' %'; $rep = $x['erreur'] !== '' ? '❓ ' . $x['erreur'] : "{$x['oui']} oui, {$x['non']} non"; }
+        $l .= '| ' . str_replace('|', '/', $q) . ' | ' . str_replace('|', '/', $dem) . " | $obj | $rep | " . ($x['pct'] === null ? '—' : $nb($x['pct']) . ' %') . " | {$x['poids']} |\n";
     }
-    // magasin par magasin : les indicateurs en liste, côte à côte
-    $enListe = array_values(array_filter($js, static fn($j) => $j['liste'] !== '' && !empty($par[$j['id']]['magasins'])));
-    if ($enListe) {
-        $mags = [];
-        foreach ($enListe as $j) foreach ($par[$j['id']]['magasins'] as $x) $mags[$x['magasin']][$j['id']] = $x;
-        $l .= "\nMagasin par magasin (chaque magasin jugé par les seuils) :\n| Magasin | " . implode(' | ', array_column($enListe, 'indicateur')) . " |\n|---" . str_repeat('|---', count($enListe)) . "|\n";
-        foreach ($mags as $nom => $c) $l .= "| $nom | " . implode(' | ', array_map(static fn($j) => isset($c[$j['id']]) ? $nb($c[$j['id']]['valeur']) . ' (H' . $c[$j['id']]['humeur'] . ')' : '—', $enListe)) . " |\n";
+    if ($m['magasins']) {
+        $l .= "\nMagasin par magasin (score pondéré) :\n| Magasin | Score | Humeur |\n|---|---|---|\n";
+        foreach ($m['magasins'] as $g) $l .= "| {$g['magasin']} | {$nb($g['score'])} % | H{$g['humeur']} |\n";
     }
-    $comb = TR_JAUGE_COMBINAISONS[tr_jauge_combinaison($role)];
-    if (($m['humeur'] ?? null) !== null) $l .= "\nTon humeur = $comb de ces humeurs : H{$m['humeur']} (" . ($noms[$m['humeur']] ?? '') . "). C'EST ton bilan : [[bilan:h{$m['humeur']}]] (le serveur l'impose) ; dis les chiffres qui le donnent, et reprends ces tableaux.";
-    else $l .= "\nAucune mesure n'a pu être lue : juge sur ta fiche, et dis que tes indicateurs n'ont pas pu lire.";
+    $e = tr_echelle($role); $noms = tr_humeurs()['bilans'];
+    $l .= "\nTon échelle : " . implode(' ; ', array_map(static fn($n) => "H$n " . tr_jauge_borne($e[$n]['de'], $e[$n]['a'], 'haut') . ' %', [1, 2, 3, 4, 5])) . '.';
+    if ($m['humeur'] !== null) $l .= "\nTon score pondéré : {$nb($m['score'])} % de l'objectif → H{$m['humeur']} (" . ($noms[$m['humeur']] ?? '') . "). C'EST ton bilan : [[bilan:h{$m['humeur']}]] (le serveur l'impose). TON TON : {$m['ton']} Dis le score et les questions qui le tirent, et reprends ces tableaux.";
+    else $l .= "\nAucune réponse n'a pu être lue : juge sur ta fiche, et dis que tes questions n'ont pas pu lire.";
     return $l;
 }
 
-/** Pour le back office : chaque poste, ses indicateurs (avec leurs tranches), ceux d'origine, la combinaison, la dernière mesure. */
+/** Pour le back office : chaque poste, ses questions « chiffre » (et celles d'origine), ses pondérations des oui / non,
+ *  son échelle, la dernière mesure. */
 function tr_jauges_bo(): array {
-    $out = [];
+    $out = []; $pd = json_decode((string) tr_reglage('humeurs.ctrl', '{}'), true) ?: [];
     foreach (tr_jauges() as $role => $js) {
-        $c = json_decode((string) tr_reglage("humeurs.mesure.$role", ''), true);
-        $out[$role] = ['lignes' => array_map(static fn($j) => $j + ['tranches' => tr_jauge_tranches($j)], $js),
-            'defaut' => array_map('tr_jauge_normale', TR_JAUGES_DEFAUT[$role] ?? []), 'combinaison' => tr_jauge_combinaison($role),
-            'mesure' => is_array($c) && isset($c['lignes']) ? $c : null];
+        $c = json_decode((string) tr_reglage("humeurs.mesure.$role", ''), true); $e = tr_echelle($role);
+        $out[$role] = ['lignes' => array_map(static fn($j) => $j + ['valeurs' => tr_jauge_valeurs($j, $e)], $js),
+            'defaut' => array_map('tr_jauge_normale', TR_JAUGES_DEFAUT[$role] ?? []), 'echelle' => $e,
+            'ctrl' => array_map(static fn($x) => tr_ctrl_ponderation((int) $x['id']), array_column(tr_controles($role), null, 'id')),
+            'mesure' => is_array($c) && isset($c['questions']) ? $c : null];
     }
     return $out;
+}
+
+/** Le PDG a-t-il dit ces points ? (29/11/2026, Sam : « le Trooper doit toujours me demander, à chaque nouveau contrôle, quel
+ *  est le point haut et bas ») : les deux nombres doivent être dans SA question en cours. Sans question (un appel interne),
+ *  rien à vérifier. Refus : Troop doit les lui demander. */
+function tr_points_dits(array $ctx, $haut, $bas): void {
+    if (!is_numeric($haut) || !is_numeric($bas)) throw new InvalidArgumentException('le point haut (H1) et le point bas (H5) manquent : DEMANDE-LES au PDG, ne les invente pas');
+    if (empty($ctx['question_id'])) return;
+    $t = (string) tr_val('SELECT texte FROM ai_tro_questions WHERE id = ?', [(int) $ctx['question_id']]);
+    $dit = static function ($x) use ($t): bool {
+        $f = rtrim(rtrim(number_format((float) $x, 4, '.', ''), '0'), '.');
+        foreach (array_unique([$f, str_replace('.', ',', $f)]) as $c) if (preg_match('/(?<![\d.,])' . preg_quote($c, '/') . '(?![\d])/u', $t)) return true;
+        return false;
+    };
+    if (!$dit($haut) || !$dit($bas)) throw new InvalidArgumentException("le PDG n'a pas dit ces points ($haut et $bas) dans sa demande : DEMANDE-LUI le point haut (très content, H1) et le point bas (pas content du tout, H5), puis recommence avec SES chiffres");
+}
+
+/** Le tableau des questions d'un poste, pour Troop (outil poste_questions) : chaque question et sa clé, ses points, son poids,
+ *  sa réponse ; le score, l'humeur, le ton ; l'échelle. */
+function tr_poste_questions_texte(string $role): string {
+    if (!isset(TR_ROLES[$role])) return 'poste inconnu';
+    $m = tr_jauge_mesurer($role);
+    $par = $m ? array_column($m['questions'], null, 'cle') : [];
+    $nb = static fn($v) => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ',');
+    $l = "Le tableau du poste « " . (tr_roles(true)[$role][0] ?? $role) . " » :\n| Clé | Question | Sorte | Demande | Point haut (H1) | Point bas (H5) | Poids | Réponse | % de l'objectif |\n|---|---|---|---|---|---|---|---|---|\n";
+    foreach (tr_jauges_de($role) as $j) { $x = $par['j:' . $j['id']] ?? null; $u = $j['unite'] !== '' ? ' ' . $j['unite'] : '';
+        $l .= "| j:{$j['id']} | {$j['indicateur']} | chiffre | " . str_replace('|', '/', tr_jauge_demande_texte($j)) . " | {$nb($j['haut'])}$u | {$nb($j['bas'])}$u | {$j['poids']} | " . ($x ? ($x['erreur'] !== '' ? '❓' : $nb($x['valeur']) . $u) : '—') . ' | ' . ($x && $x['pct'] !== null ? $nb($x['pct']) . ' %' : '—') . " |\n"; }
+    foreach (tr_controles($role) as $c) { $pd = tr_ctrl_ponderation((int) $c['id']); $x = $par['c:' . $c['id']] ?? null;
+        $l .= "| c:{$c['id']} | {$c['question']} | oui / non" . ($c['actif'] ? '' : ' (inactif)') . " | GET {$c['chemin']} → {$c['champ']} {$c['operateur']} {$c['valeur']} | {$nb($pd['haut'])} % oui | {$nb($pd['bas'])} % oui | {$pd['poids']} | "
+            . ($x ? "{$x['oui']} oui, {$x['non']} non" : '—') . ' | ' . ($x && $x['pct'] !== null ? $nb($x['pct']) . ' %' : '—') . " |\n"; }
+    foreach (tr_ctrl_lignes_rapport($role) as $i => [$q, $o]) $l .= "| r:$i | $q | dans le rapport | $o | — | — | — | — | — |\n";
+    $e = tr_echelle($role);
+    $l .= "\nÉchelle : " . implode(' ; ', array_map(static fn($n) => "H$n " . tr_jauge_borne($e[$n]['de'], $e[$n]['a']) . " % ({$e[$n]['ton']})", [1, 2, 3, 4, 5])) . '.';
+    $l .= $m && $m['humeur'] !== null ? "\nScore pondéré : {$nb($m['score'])} % de l'objectif → H{$m['humeur']}." : "\nPas encore de score.";
+    return $l;
+}
+
+/** Les questions « dans le rapport » d'un poste (les points de contrôle de sa fiche) : [[question, où]]. */
+function tr_ctrl_lignes_rapport(string $role): array {
+    $out = [];
+    foreach (preg_split('/\R/u', (string) (tr_fiche($role)['champs']['controles'] ?? '')) as $l) {
+        $l = trim((string) preg_replace('/^[-•*]\s*/u', '', trim($l)));
+        if ($l === '') continue;
+        $i = mb_strrpos($l, '→');
+        $out[] = $i === false ? [$l, ''] : [trim(mb_substr($l, 0, $i)), trim(mb_substr($l, $i + 1))];
+    }
+    return $out;
+}
+
+/** Un ordre du PDG sur le tableau d'un poste (outil poste_question) : ajouter, changer, retirer une question. Les points haut et
+ *  bas d'une question nouvelle (ou changés) doivent avoir été dits par le PDG. Rend le compte rendu et le tableau à jour. */
+function tr_poste_question_ordre(array $in, array $ctx): string {
+    $role = (string) ($in['poste'] ?? ''); $action = (string) ($in['action'] ?? ''); $cle = (string) ($in['cle'] ?? '');
+    if (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
+    $sorte = (string) ($in['sorte'] ?? ($cle !== '' ? ['j' => 'chiffre', 'c' => 'ouinon', 'r' => 'rapport'][$cle[0]] ?? '' : ''));
+    [$t, $id] = array_pad(explode(':', $cle, 2), 2, '');
+    $donne = static fn(string $k) => array_key_exists($k, $in) && $in[$k] !== null && $in[$k] !== '';
+    $qid = isset($ctx['question_id']) ? (int) $ctx['question_id'] : null;
+    $rapport = function (array $lignes) use ($role, $qid): void {
+        tr_savoir_ajouter($role, 'fiche', 'controles', implode("\n", array_map(static fn($x) => '- ' . $x[0] . ($x[1] !== '' ? ' → ' . $x[1] : ''), $lignes)), 'ordre du PDG', 'pdg', $qid, true);
+    };
+    if ($action === 'retirer') {
+        if ($t === 'j') tr_jauge_supprimer($role, $id);
+        elseif ($t === 'c') tr_q('DELETE FROM ai_tro_controles WHERE id = ? AND poste = ?', [(int) $id, $role]);
+        elseif ($t === 'r') { $l = tr_ctrl_lignes_rapport($role); if (!isset($l[(int) $id])) throw new InvalidArgumentException('question inconnue'); array_splice($l, (int) $id, 1); $rapport($l); }
+        else throw new InvalidArgumentException('la clé de la question à retirer (poste_questions)');
+        tr_reglage_ecrire("humeurs.mesure.$role", '');
+        return "Question $cle retirée.\n\n" . tr_poste_questions_texte($role);
+    }
+    if (!in_array($action, ['ajouter', 'modifier'], true)) throw new InvalidArgumentException('action : ajouter, modifier ou retirer');
+    if ($action === 'modifier' && $id === '') throw new InvalidArgumentException('la clé de la question à modifier (poste_questions)');
+    // les points : demandés au PDG pour une question nouvelle, ou quand ils changent
+    if ($sorte !== 'rapport' && ($action === 'ajouter' || $donne('point_haut') || $donne('point_bas'))) tr_points_dits($ctx, $in['point_haut'] ?? null, $in['point_bas'] ?? null);
+    if ($sorte === 'rapport') {
+        $l = tr_ctrl_lignes_rapport($role); $q = trim((string) ($in['question'] ?? ''));
+        if ($action === 'ajouter') { if ($q === '') throw new InvalidArgumentException('la question'); $l[] = [$q, trim((string) ($in['ou'] ?? ''))]; }
+        else { if (!isset($l[(int) $id])) throw new InvalidArgumentException('question inconnue'); $l[(int) $id] = [$q !== '' ? $q : $l[(int) $id][0], $donne('ou') ? trim((string) $in['ou']) : $l[(int) $id][1]]; }
+        $rapport($l);
+        return 'Question du rapport ' . ($action === 'ajouter' ? 'ajoutée' : 'changée') . ".\n\n" . tr_poste_questions_texte($role);
+    }
+    if ($sorte === 'chiffre') {
+        $base = $action === 'modifier' ? (array_values(array_filter(tr_jauges_de($role), static fn($j) => $j['id'] === $id))[0] ?? null) : [];
+        if ($base === null) throw new InvalidArgumentException('question inconnue');
+        $j = $base;
+        foreach (['source', 'chemin', 'liste', 'groupe', 'filtre', 'champ', 'agregat', 'unite', 'poids'] as $k) if ($donne($k)) $j[$k] = $in[$k];
+        if ($donne('question')) $j['indicateur'] = $in['question'];
+        if ($donne('point_haut')) $j['haut'] = $in['point_haut'];
+        if ($donne('point_bas')) $j['bas'] = $in['point_bas'];
+        $j += ['source' => 'cockpit', 'poids' => 1, 'type' => 'nombre'];
+        $nid = tr_jauge_ecrire($role, ['id' => $action === 'modifier' ? $id : ''] + $j);
+        return 'Question chiffrée ' . ($action === 'ajouter' ? "ajoutée (j:$nid)" : 'changée') . ".\n\n" . tr_poste_questions_texte($role);
+    }
+    if ($sorte !== 'ouinon') throw new InvalidArgumentException('sorte : chiffre, ouinon ou rapport');
+    $c = $action === 'modifier' ? (array_values(array_filter(tr_controles($role), static fn($x) => $x['id'] === (int) $id))[0] ?? null) : ['si_oui_action' => 'rien', 'si_non_action' => 'notification', 'si_non_dest' => 'pdg', 'si_non_message' => '{question} Non pour {magasin} ({valeur}).', 'source' => 'cockpit'];
+    if ($c === null) throw new InvalidArgumentException('question inconnue');
+    foreach (['source', 'chemin', 'liste', 'groupe', 'filtre', 'champ', 'operateur', 'valeur', 'heure', 'si_non_action', 'si_non_dest', 'si_non_message'] as $k) if ($donne($k)) $c[$k] = $in[$k];
+    if ($donne('question')) $c['question'] = $in['question'];
+    $sms = ($c['si_non_action'] ?? '') === 'sms' || ($c['si_oui_action'] ?? '') === 'sms';
+    $c['actif'] = $action === 'modifier' ? ((int) ($c['actif'] ?? 0) === 1 && !$sms) : !$sms;   // une alerte SMS attend le PDG au back office
+    $nid = tr_controle_ecrire(['poste' => $role, 'id' => $action === 'modifier' ? (int) $id : 0] + $c);
+    $pd = tr_ctrl_ponderation($nid);
+    tr_ctrl_ponderation_ecrire($nid, $donne('poids') ? $in['poids'] : $pd['poids'], $donne('point_haut') ? $in['point_haut'] : $pd['haut'], $donne('point_bas') ? $in['point_bas'] : $pd['bas']);
+    return 'Question oui / non ' . ($action === 'ajouter' ? "ajoutée (c:$nid)" : 'changée') . ($sms ? ' — INACTIVE : une alerte SMS attend que le PDG l\'active au back office' : '') . ".\n\n" . tr_poste_questions_texte($role);
 }

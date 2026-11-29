@@ -397,6 +397,36 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   écarte le magasin) ; 4. la donnée basse et haute, H1 en haut ou en bas, l'unité, la réponse attendue (les 5 tranches en
   direct, où tombe le réseau, combien de magasins par tranche) ; 5. le nom, Enregistrer et mesurer. L'indicateur voyage
   dans `jauge` (op `jauge`) : son champ `op` n'est pas l'opération du back office. Test : `php trooper/tests/jauges.php`.
+- **Les questions de chaque poste : contrôles et rapport dans un seul tableau, pondérés** (29/11/2026, Sam : « l'humeur de
+  chaque poste dépend du % de l'objectif : normal est H3 ; chaque demande est pondérée pour avoir en dessous un chiffre qui
+  détermine l'humeur du poste ; chaque rapport doit être créé avec une bibliothèque d'API disponible », « contrôles et
+  rapport sont à fusionner dans un tableau, avec un très bien construit wizard pour créer les questions et pondérer les
+  réponses », « H1 de 90 à 95 : dans un tableau, c'est 2 variables, avec le ton qui va avec », « les tableaux seront mis à
+  jour avec les ordres que je donne à chaque Trooper », « le Trooper doit toujours me demander, à chaque nouveau contrôle,
+  quel est le point haut et bas ») — `src/jauges.php` :
+  - trois SORTES de questions, un tableau (back office, page du poste → **Questions et contrôles**) : UN CHIFFRE (réglage
+    `humeurs.jauges`), OUI / NON magasin par magasin (les contrôles automatiques, `ai_tro_controles`, avec leurs alertes ;
+    poids et points dans `humeurs.ctrl`), DANS SON RAPPORT (les points de contrôle de sa fiche, sans poids) ;
+  - chaque question chiffrée ou oui / non a un POINT HAUT (H1) et un POINT BAS (H5) ; sa réponse devient un % de l'objectif
+    en ligne droite (`tr_jauge_pct` : le milieu des points = le normal = 100 %, le point haut = 115 %, le point bas = 85 % ;
+    0 à 150 %) ; le sens se lit dans les points (point haut 0, point bas 4 : moins, c'est mieux). Un oui / non : la part des
+    magasins qui répondent oui (points 100 % / 80 % par défaut). Les anciens formats (jauge seule, seuils et sens, objectif)
+    se relisent (`tr_jauge_normale`) ;
+  - le SCORE du poste = Σ (poids × %) ÷ Σ poids ; magasin par magasin aussi ; il tombe dans l'ÉCHELLE du poste
+    (`humeurs.echelle`, `tr_echelle` : H1 → H5, de … à … % et le TON qui va avec ; d'origine H1 ≥ 115, H3 95–105, H5 < 85 ;
+    onglet **Ses 5 humeurs**) : humeur, portrait et ton du poste (prompt `tr_jauge_texte` : « TON TON : … », rapports,
+    réponses). Une échelle où 100 % n'est pas en H3 est signalée, pas refusée ;
+  - la BIBLIOTHÈQUE d'API (`tr_api_bibliotheque`) : les lectures du cockpit lues dans son routeur
+    (`shared/public/api/index.php`, bloc des GET, ~350 routes, sans les routes fermées) + `TR_SOCIAL_BIBLIOTHEQUE` ; une
+    question (chiffre comme oui / non, `tr_controle_ecrire` compris) hors bibliothèque est refusée ;
+  - l'ASSISTANT (`W` d'`admin.js`) suit la sorte : la question et sa sorte ; la demande (recherche dans la bibliothèque,
+    les recommandées d'abord) ; variables et test (rien n'est enregistré ; on clique dans la réponse) ; seconde API (chiffre) ou
+    règle du oui (oui / non) ; points haut et bas, poids (aperçu : la réponse testée en % et son humeur, les réponses qui
+    donnent chaque humeur, les magasins par humeur, la part du score) ; alertes (oui / non) ; récapitulatif ;
+  - les ORDRES du PDG à Troop (fonction `former_postes`) : `poste_questions` (lire le tableau), `poste_question` (ajouter,
+    changer, retirer ; un oui / non avec SMS est créé INACTIF), `poste_echelle` ; `creer_controle` exige aussi ses points.
+    Les points d'une question nouvelle (ou changés) doivent être dans la question du PDG (`tr_points_dits`) : sinon refus,
+    Troop doit les lui demander. Test : `php trooper/tests/jauges.php`.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).
