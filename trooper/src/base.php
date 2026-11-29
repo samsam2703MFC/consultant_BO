@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 3;
+const TR_SCHEMA_VERSION = 8;   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -130,25 +130,25 @@ const TR_REGLAGES_DEFAUT = [
 ];
 
 function tr_reglage(string $cle, ?string $defaut = null): ?string {
-    $v = tr_val('SELECT val FROM troop_reglages WHERE cle = ?', [$cle]);
+    $v = tr_val('SELECT val FROM ai_tro_reglages WHERE cle = ?', [$cle]);
     if ($v === null) $v = $defaut ?? (TR_REGLAGES_DEFAUT[$cle] ?? null);
     return $v === null ? null : (string) $v;
 }
 
 function tr_reglage_ecrire(string $cle, ?string $val, bool $secret = false): void {
-    if ($val === null) { tr_q('DELETE FROM troop_reglages WHERE cle = ?', [$cle]); return; }
-    $n = (int) tr_val('SELECT COUNT(*) FROM troop_reglages WHERE cle = ?', [$cle]);
-    if ($n) tr_q('UPDATE troop_reglages SET val = ?, secret = ?, maj = ? WHERE cle = ?', [$val, $secret ? 1 : 0, tr_maintenant(), $cle]);
-    else tr_q('INSERT INTO troop_reglages (cle, val, secret, maj) VALUES (?,?,?,?)', [$cle, $val, $secret ? 1 : 0, tr_maintenant()]);
+    if ($val === null) { tr_q('DELETE FROM ai_tro_reglages WHERE cle = ?', [$cle]); return; }
+    $n = (int) tr_val('SELECT COUNT(*) FROM ai_tro_reglages WHERE cle = ?', [$cle]);
+    if ($n) tr_q('UPDATE ai_tro_reglages SET val = ?, secret = ?, maj = ? WHERE cle = ?', [$val, $secret ? 1 : 0, tr_maintenant(), $cle]);
+    else tr_q('INSERT INTO ai_tro_reglages (cle, val, secret, maj) VALUES (?,?,?,?)', [$cle, $val, $secret ? 1 : 0, tr_maintenant()]);
 }
 
 /** Les réglages tels que la page les voit : un secret devient « réglé » ou rien. */
 /** Les réglages internes (caches, listes) que la page n'affiche pas : l'état passait à 52 Ko avec les mots de Scribe. */
-const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste'];
+const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste', 'ds.cache', 'logos.franchise', 'objectif.jour'];
 
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;
-    foreach (tr_tous('SELECT cle, val, secret FROM troop_reglages') as $r) {
+    foreach (tr_tous('SELECT cle, val, secret FROM ai_tro_reglages') as $r) {
         if (in_array($r['cle'], TR_REGLAGES_INTERNES, true)) continue;
         $out[$r['cle']] = (int) $r['secret'] ? ($r['val'] !== '' ? '••••' . substr((string) $r['val'], -4) : '') : (string) $r['val'];
     }
@@ -204,6 +204,11 @@ function tr_connexion_exigee(): bool {
 
 function tr_connecte(): bool {
     if (!tr_cockpit() || !tr_connexion_exigee()) return true;
+    return tr_siege_valide();
+}
+/** Le cookie du siège du cockpit (cockpit_s) est-il là et valide ? (Le PDG, quel que soit le réglage de connexion.) */
+function tr_siege_valide(): bool {
+    if (!tr_cockpit()) return false;
     $secret = (string) tr_reglage_cockpit('authSecret');
     $c = (string) ($_COOKIE[TR_COOKIE_SIEGE] ?? '');
     if ($secret === '' || $c === '' || !str_contains($c, '.')) return false;

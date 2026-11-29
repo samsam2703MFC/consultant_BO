@@ -424,3 +424,28 @@
 2026-11-29T08:29:24Z Complétude ERP : les jauges et la section du rail ; l'assistant de la semaine tout par l'API de TF Buddy (plus de lecture de la copie de caisse)
 2026-11-29T08:58:07Z Dashboard magasin : le personnel en % du CA suit partout la règle de Mon équipe (17 / 20 / 22 %) et s'appelle « Personnel » ; dans les vues par heure, « marge après personnel » (la marge nette reste le résultat) ; Année en français ; 147 lignes de code mort retirées
 2026-11-29T09:07:14Z Complétude ERP v2 : « Matières reliées aux recettes » (matières en stock dans une recette vendue, doublons possibles) remplace Coût plausible et Coût sur achats réels
+2026-11-29T09:33:43Z Mon catalogue : « Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque (maquette catalogue-bon-commande validée)
+2026-11-29T10:20:01Z Trooper : il annonce combien de temps il va chercher et ce qu'il y a à faire pendant ce temps
+2026-11-29T10:28:17Z Trooper : les posts Facebook (brouillon, aperçu à l'écran, publication à la demande du PDG) par le module Social
+2026-11-29T10:35:58Z Trooper : les visuels des posts composés au design system seul, rendus en PNG (librsvg2-bin)
+2026-11-29T10:34:34Z Dashboard : « Bon de commande » dans le rail (Marketing) — le bon de la boutique, ses produits du webshop, une ou deux langues, retrait, contact, logo et QR obligatoire (maquette bon-de-commande validée ; Marketing v1.26)
+2026-11-29T10:45:55Z Trooper : il lit tout le module Social (social_lire)
+2026-11-29T10:51:19Z Trooper : les rôles (6 postes × 5 humeurs) selon la question, la matrice de qui fait quoi et rend compte de quoi
+2026-11-29T10:57:46Z Trooper : les personnages des postes (second jeu du design) à la place du robot
+2026-11-29T11:02:56Z Trooper : « Salut chef ! Moteurs chauds… », ton cynique façon Iago, plus de sapeur
+2026-11-29T11:07:49Z Trooper : « Hello, on est à N % de l'objectif aujourd'hui. Comment puis-je t'aider ? », ton Iago, plus de sapeur
+2026-11-29T11:08:40Z Bon de commande : l'aperçu quasi instantané — composé à chaque geste sans enregistrer (Marketing v1.27), le cadre ne se recharge plus
+2026-11-29T11:23:20Z Trooper : le poste deviné dès la question, erreurs de l'API en français
+2026-11-29T11:27:21Z Trooper : « présente tes postes » montre la fiche de l'équipe
+2026-11-29T12:09:44Z Trooper : au-delà de 100 % de l'objectif du jour, Troop danse
+2026-11-29T12:13:48Z Trooper : la danse passe 5 s en plein écran, puis Troop revient
+2026-11-29T12:24:59Z Trooper : la danse montre le pourcentage de l'objectif du jour
+2026-11-29T14:03:29Z Trooper : rangement — tables troop_ → ai_tro_ (migration 007), vérifications de livraison dans trooper/
+2026-11-29T14:15:00Z Trooper : migration 007 tolère le renommage fait par Troop pendant la livraison
+2026-11-29T14:23:04Z Trooper : back office, accès par l'ERP (PDG, consultants, franchisés), graphiques
+2026-11-29T14:24:56Z Trooper : la connexion trouve le type de compte d'après le téléphone
+2026-11-29T15:34:13Z Trooper : fiche des postes, 5 humeurs, formation continue ; graphiques au design system, fins
+2026-11-29T15:41:19Z Trooper : rapports des postes (chaque jour, chaque semaine, à la demande)
+2026-11-29T15:44:47Z Trooper : le rapport propre à chaque poste, tous les rapports d'un coup
+2026-11-29T15:49:06Z Trooper : rapports en tableaux, points de contrôle, reporting du cockpit repris
+2026-11-29T16:08:07Z Trooper : contrôles automatiques (tâches faites, notées), back office au bureau, danse

@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="app.css">
 <script src="trooper-robot.js" defer></script>
 <script src="voix.js" defer></script>
+<script src="graphique.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -39,14 +40,14 @@
     <div class="pile" id="pile">
       <div class="fil" id="fil"></div>
       <p class="b toi dit-pdg" id="dit-pdg" hidden></p>
-      <div class="b lui actuel"><span class="qui">Troop</span>
+      <div class="b lui actuel"><span class="qui" id="qui">Troop</span>
         <div class="statut" id="statut" aria-live="polite"></div>
         <div class="bulle" id="bulle" aria-live="polite"></div>
         <div id="sous-bulle"></div>
         <div class="puces" id="puces"></div>
       </div>
     </div>
-    <div class="robot" id="robot" aria-live="off"><div></div></div>
+    <div class="robot" id="robot" aria-live="off"><div></div><img class="poste" id="poste" alt="" hidden></div>
     <div class="onde" id="onde" aria-hidden="true"><i style="animation-delay:-.1s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.7s"></i><i></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.8s"></i></div>
   </main>
 

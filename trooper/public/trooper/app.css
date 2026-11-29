@@ -218,3 +218,86 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 #vue-troop.scene.repos .b.lui.actuel::after { display: none; }
 #vue-troop.scene.repos .bulle, #vue-troop.scene.repos .statut { text-align: center; }
 #vue-troop.scene.repos .puces { justify-content: center; }
+
+/* Le post Facebook (29/11/2026) : l'aperçu tel que la Page le montrera. */
+.fb { background: #fff; border: 1px solid #dddfe2; border-radius: 10px; margin: 8px 0; overflow: hidden; color: #050505; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.fb-tete { display: flex; gap: 8px; align-items: center; padding: 10px 12px 4px; }
+.fb-tete b { display: block; font-size: 14px; } .fb-tete small { color: #65676b; font-size: 12px; }
+.fb-av { width: 36px; height: 36px; border-radius: 50%; background: #8D1D2C; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.fb-txt { margin: 4px 12px 10px; white-space: pre-wrap; font-size: 14.5px; line-height: 1.35; }
+.fb-img { display: block; width: 100%; max-height: 420px; object-fit: cover; background: #f0f2f5; }
+.fb-barre { display: flex; justify-content: space-around; border-top: 1px solid #dddfe2; padding: 8px 0; color: #65676b; font-size: 13px; font-weight: 600; }
+
+/* Le rôle qui répond (29/11/2026, second jeu du design : « je refais les visuels pour les utiliser comme Troop ») :
+   le personnage du poste prend la place du robot (fond retiré, halo de l'humeur gardé) ; il bouge doucement quand il
+   parle. */
+.robot .poste { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
+#vue-troop.poste-on .robot > div, #vue-troop.poste-on .robot::before { display: none; }
+#vue-troop.scene.poste-on:not(.repos) .robot { width: 150px; height: 131px; }
+#vue-troop.scene.poste-on:not(.repos) .pile { margin-left: 132px; }
+#vue-troop:has(#onde.on) .robot .poste { animation: poste-parle .45s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+@keyframes poste-parle { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-3px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { #vue-troop:has(#onde.on) .robot .poste { animation: none; } }
+
+/* L'équipe de Troop : un poste par ligne, son portrait, ce qu'il prend, ce dont il rend compte. */
+.equipe .eq-ligne { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--color-border, #E2DAD0); }
+.equipe .eq-ligne:first-of-type { border-top: 0; }
+.equipe .eq-ligne img { width: 72px; height: auto; flex: none; }
+.equipe .eq-ligne b { display: block; font-size: 14px; }
+.equipe .eq-ligne small { display: block; font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.equipe .eq-ligne small span { color: var(--color-text-muted); }
+#vue-troop.scene:has(#sous-bulle .equipe) .pile { margin-left: 12px; }
+#vue-troop.scene:has(#sous-bulle .equipe) .robot, #vue-troop.scene:has(#sous-bulle .equipe) .b.lui.actuel::after { visibility: hidden; }
+
+/* La danse (objectif du jour dépassé) : le clip du design en fond plein écran, 5 s, puis il s'efface et Troop revient. */
+#danse { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--ciel, #BEEAF0);
+  animation: danse-entree .3s ease-out; cursor: pointer; }
+#danse[hidden] { display: none; }
+#danse .ciel { flex: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 0; color: #1B1F4B; text-align: center; font-style: normal; }
+#danse.nuit .ciel { color: #fff; }
+#danse .danse-pct { font: 400 clamp(72px, 26vw, 140px)/1 var(--font-display); letter-spacing: .01em; animation: danse-pct .6s ease-out .15s both; }
+#danse .danse-obj { font: 500 18px/1.3 'Gotham', system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; }
+@keyframes danse-pct { from { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } to { opacity: 1; transform: none; } }
+#danse img { flex: none; width: 100%; max-height: 100%; object-fit: contain; display: block; }
+#danse .sol { flex: 1; background: var(--sol, #9ADBE4); }
+#danse.fin { opacity: 0; transition: opacity .4s ease-in; }
+@keyframes danse-entree { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #danse, #danse .danse-pct { animation: none; } #danse.fin { transition: none; } }
+
+/* Les graphiques (29/11/2026) : graphique.js, au design system (docs/DESIGN_SYSTEM.md) : encres --ink / --muted, filets --line.
+   Texte aux encres du texte, jamais à la couleur d'une série. */
+.gr { --gr-ink: #1c1a17; --gr-muted: #7a736a; --gr-line: #e6e0d8; }
+.gr .gr-zone { position: relative; margin-top: 6px; }
+.gr svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.gr .gr-grille { stroke: var(--gr-line); stroke-width: .6; }
+.gr .gr-grille.zero { stroke: var(--gr-muted); stroke-opacity: .45; }
+.gr .gr-ax { font: 400 9.5px var(--font-ui); fill: var(--gr-muted); }
+.gr .gr-val { font: 400 9.5px var(--font-ui); fill: var(--gr-ink); }
+.gr .gr-tot { font: 400 14px var(--font-ui); fill: var(--gr-ink); }
+.gr .gr-croix { stroke: var(--gr-muted); stroke-width: .6; stroke-dasharray: 3 3; }
+.gr-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11.5px; color: var(--color-text); }
+.gr-leg span, .gr-tip span { display: inline-flex; align-items: center; gap: 5px; }
+.gr-leg i, .gr-tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+.gr-leg.trait i { width: 12px; height: 2px; border-radius: 1px; }
+.gr > b { font-weight: 500; font-size: 14px; }
+.gr-tip { position: absolute; z-index: 3; min-width: 150px; max-width: 240px; pointer-events: none; background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border-tertiary); border-radius: 8px; box-shadow: var(--ombre); padding: 6px 9px; font-size: 12px; line-height: 1.45; }
+.gr-tip b { display: block; font-weight: 500; }
+.gr-tip span { display: flex; align-items: center; gap: 6px; }
+.gr-src { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: 11.5px; }
+.gr-tab { margin-top: 6px; font-size: 12.5px; }
+.gr-tab summary { cursor: pointer; color: var(--color-text-muted); }
+.gr-tab table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.gr-tab th, .gr-tab td { padding: 3px 6px; border-bottom: 1px solid var(--color-border-tertiary); text-align: right; font-weight: 400; }
+.gr-tab th:first-child { text-align: left; }
+.gr-tab tr:first-child th { font-weight: 500; }
+
+/* Les tableaux des réponses et des rapports (29/11/2026, « des tableaux pour toutes ces données ») : fins, lisibles. */
+.md .tab { overflow-x: auto; margin: 8px 0; -webkit-overflow-scrolling: touch; }
+.md table { border-collapse: collapse; width: 100%; font-size: 12.5px; line-height: 1.35; display: table; overflow: visible; }
+.md th, .md td { padding: 5px 8px; border-bottom: 1px solid #e6e0d8; text-align: left; vertical-align: top; white-space: nowrap; }
+.md td:first-child, .md th:first-child { white-space: normal; min-width: 110px; }
+.md th { font-weight: 500; color: #7a736a; background: #FBF9F5; font-size: 11.5px; }
+.md td.num, .md th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.md td.ok { color: #3f7a52; } .md td.ko { color: #A32014; font-weight: 500; } .md td.nsp { color: #7A5207; }

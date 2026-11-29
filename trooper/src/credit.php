@@ -12,7 +12,7 @@
 //      • avec une clé admin (sk-ant-admin…) : toute l'organisation, par
 //        GET /v1/organizations/analytics/cost (beta analytics-usage-cost-2026-08-24 ;
 //        31 jours au plus par requête ; données en retard de 4 à 24 h) ;
-//      • sans : les seules dépenses de Troop, comptées sur ses jetons (troop_messages.conso)
+//      • sans : les seules dépenses de Troop, comptées sur ses jetons (ai_tro_messages.conso)
 //        au prix public des modèles.
 //  Résultat gardé 15 minutes (credit.cache).
 // ============================================================================
@@ -59,9 +59,12 @@ function tr_cout_conso(string $modele, array $u): float {
 }
 
 /** Ce que Troop a dépensé depuis une date, en dollars. $horsExpres : sans l'analyse complète (elle a son propre plafond). */
-function tr_depense_troop(string $depuis, bool $horsExpres = false): float {
+function tr_depense_troop(string $depuis, bool $horsExpres = false, bool $pdgSeul = false): float {
     $total = 0.0;
-    $sql = "SELECT m.modele, m.conso FROM troop_messages m" . ($horsExpres ? " JOIN troop_conversations c ON c.id = m.conversation_id AND c.type <> 'expres'" : '')
+    // Le plafond du PDG ne compte que ses conversations (29/11/2026 : consultants et franchisés ont les leurs, src/acces.php).
+    $sql = "SELECT m.modele, m.conso FROM ai_tro_messages m"
+        . ($horsExpres || $pdgSeul ? " JOIN ai_tro_conversations c ON c.id = m.conversation_id" . ($horsExpres ? " AND c.type <> 'expres'" : '')
+            . ($pdgSeul ? " AND (c.personne_id = 0 OR c.personne_id IN (SELECT id FROM ai_tro_personnes WHERE profil = 'pdg'))" : '') : '')
         . " WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?";
     foreach (tr_tous($sql, [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
@@ -122,7 +125,7 @@ function tr_euros(float $v): string { return number_format($v, 2, ',', ' '); }
 function tr_budget_jour(): array {
     $b = max(0.0, (float) str_replace(',', '.', (string) tr_reglage('budget.jour')));
     $marge = min(0.5, $b * 0.2);
-    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00'), true) / TR_DOLLARS_PAR_EURO, 2), 'budget' => $b,
+    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00'), true, true) / TR_DOLLARS_PAR_EURO, 2), 'budget' => $b,
         'souple' => round($b * 0.7, 2), 'arret' => round($b - $marge, 2)];
 }
 
@@ -140,7 +143,7 @@ function tr_budget_niveau(): int {
  */
 function tr_expres_depense(int $parent): float {
     $t = 0.0;
-    foreach (tr_tous("SELECT m.modele, m.conso FROM troop_messages m JOIN troop_missions x ON x.conversation_id = m.conversation_id
+    foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_missions x ON x.conversation_id = m.conversation_id
                       WHERE x.parent_id = ? AND m.role = 'assistant' AND m.conso IS NOT NULL", [$parent]) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (is_array($u)) $t += tr_cout_conso((string) $r['modele'], $u);
@@ -149,7 +152,7 @@ function tr_expres_depense(int $parent): float {
 }
 
 function tr_expres_arret(int $parent): bool {
-    $p = json_decode((string) tr_val('SELECT params FROM troop_missions WHERE id = ?', [$parent]), true) ?: [];
+    $p = json_decode((string) tr_val('SELECT params FROM ai_tro_missions WHERE id = ?', [$parent]), true) ?: [];
     $plafond = (float) ($p['plafond'] ?? 0);
     return $plafond > 0 && tr_expres_depense($parent) >= $plafond - min(1.5, $plafond * 0.1);
 }

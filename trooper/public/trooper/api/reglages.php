@@ -1,6 +1,7 @@
 <?php
 // POST {cle, val} : un réglage. Les secrets (clé Anthropic, jetons GitHub, clés d'API) ne repartent jamais vers la page.
 // GET ?op=modeles : relit la liste des modèles disponibles.
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 const TR_REGLABLES = ['modele.auto' => '/^[01]$/', 'modele.choisi' => '/^claude-[a-z0-9-]+$/', 'sousagents.max' => '/^([1-9]|1[0-2])$/', 'web' => '/^[01]$/',
     'voix.nom' => '/^.{0,120}$/u', 'voix.hauteur' => '/^[0-2](\.\d+)?$/', 'voix.vitesse' => '/^[0-2](\.\d+)?$/', 'voix.bips' => '/^[01](\.\d+)?$/',
@@ -49,7 +50,7 @@ tr_api(function () {
     } elseif ($cle === 'github.vider') {
         tr_reglage_ecrire('github.jetons', null);
     } elseif (preg_match('/^api\.(\d+)\.cle$/', $cle, $m)) {
-        if (!tr_un('SELECT id FROM troop_api WHERE id = ?', [(int) $m[1]])) tr_erreur('API inconnue', 404);
+        if (!tr_un('SELECT id FROM ai_tro_api WHERE id = ?', [(int) $m[1]])) tr_erreur('API inconnue', 404);
         $v = trim((string) $val);
         tr_reglage_ecrire($cle, $v === '' ? null : $v, true);
     } elseif (isset(TR_REGLABLES[$cle])) {

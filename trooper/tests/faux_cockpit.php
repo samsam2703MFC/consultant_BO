@@ -12,5 +12,35 @@ $listes = [
         ['pid' => 2, 'nom' => 'Pain d\'antan', 'cat' => 'Pains', 'actif' => false]], 'magasins' => [['id' => '12', 'nom' => 'Halle']]],
 ];
 $chemin = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Le résultat de la semaine (objectif du jour, réalisé) : 870 € sur 1 000 € aujourd'hui.
+if ($chemin === '/consulant_bo/api/cockpit/exploitation/periode') {
+    echo json_encode(['reseau' => ['jours' => [['date' => date('Y-m-d', strtotime('-1 day')), 'objectif' => 900, 'ca' => 950, 'passe' => true, 'aujourdhui' => false],
+        ['date' => date('Y-m-d'), 'objectif' => 1000, 'ca' => 870, 'passe' => true, 'aujourdhui' => true]]]]);
+    exit;
+}
+// Le trafic par semaine d'un magasin (/ventes/semaines?shop=) : Halle 1 200 clients, Waterloo 800 (contrôles automatiques).
+if ($chemin === '/consulant_bo/api/cockpit/ventes/semaines') {
+    $t = ['12' => 1200, '14' => 800][(string) ($_GET['shop'] ?? '')] ?? null;
+    if ($t === null) { http_response_code(400); echo json_encode(['error' => 'shop manquant']); exit; }
+    echo json_encode(['shop' => $_GET['shop'], 'semaines' => [['tickets' => $t - 100], ['tickets' => $t]], 'total' => ['tickets' => 2 * $t - 100]]); exit;
+}
+// Les tâches (contrôles de départ) : le classement d'hier et les photos du mois.
+if ($chemin === '/consulant_bo/api/cockpit/taches/classement') {
+    echo json_encode(['date' => $_GET['date'] ?? '', 'magasins' => [['shopId' => '12', 'nom' => 'Halle', 'obligatoiresManquees' => 0, 'taux' => 100], ['shopId' => '14', 'nom' => 'Waterloo', 'obligatoiresManquees' => 2, 'taux' => 71]]]); exit;
+}
+if ($chemin === '/consulant_bo/api/cockpit/controles/qualite') {
+    $h = date('Y-m-d', strtotime('-1 day')); $av = date('Y-m-d', strtotime('-2 day'));
+    echo json_encode(['lignes' => [['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 4], ['shopId' => '12', 'shop' => 'Halle', 'date' => $h, 'etat' => 5],
+        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter'], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'a_noter'],
+        ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'non_rendue'], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $av, 'etat' => 'a_noter']]]); exit;
+}
+// Le reporting du cockpit (consultant/src/rapports.php) : un aperçu, puis son HTML.
+if ($chemin === '/consulant_bo/api/cockpit/rapports/apercu' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(['ok' => true, 'runId' => 77, 'statut' => 'genere', 'resume' => '2 tâches sous le seuil']); exit; }
+if ($chemin === '/consulant_bo/api/cockpit/rapports/run/77') {
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<html><head><style>td{color:red}</style></head><body><h2>Bilan des tâches de la période</h2><table><tr><th>Magasin</th><th>Faites</th><th>Contrôlées</th></tr>'
+        . '<tr><td>Halle</td><td>92 %</td><td>88 %</td></tr><tr><td>Waterloo</td><td>61 %</td><td>40 %</td></tr></table><p>Waterloo &amp; ses photos en retard.</p></body></html>';
+    exit;
+}
 if (isset($listes[$chemin])) { echo json_encode($listes[$chemin], JSON_UNESCAPED_UNICODE); exit; }
 echo json_encode(['ok' => true, 'sops' => [['code' => 'SOP-001', 'titre' => 'Ouverture du magasin']]]);

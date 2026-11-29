@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — Bon de commande (rail)</title>
+<!-- Maquette du 29/11/2026 : « pour le bon de commande, faire une entrée dans le rail, où le franchisé choisit lui-même
+     une ou deux langues, quels produits, et toutes les données variables (heure de retrait…) ». Rien n'est codé.
+     Produits et prix : Gosselies, lus dans TF Buddy le 29/11 ; jours et heures de retrait : exemple. -->
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<link rel="stylesheet" href="../../../public/dashboard/catalogue.css">
+<style>
+  body{margin:0;background:var(--color-background-tertiary,#F7F3EE)}
+  .mq{display:grid;grid-template-columns:246px 1fr;min-height:100vh}
+  .mq-rail{background:#fff;border-right:1px solid var(--color-border-tertiary,#ece6dc);padding:14px 10px}
+  .mq-rail .logo{font:500 20px/1 'Gotham',system-ui;letter-spacing:.32em;margin:4px 8px 2px}
+  .mq-rail .logo small{display:block;font-size:7px;letter-spacing:.3em;margin-top:3px;color:#8a8178}
+  .mq-rail .sub{font:600 9px system-ui;letter-spacing:.2em;color:var(--color-primary,#8D1D2C);margin:6px 8px 14px}
+  .mq-main{padding:18px 26px}
+  .mq-top .k{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#7a7168;font-weight:600}
+  .mq-top h1{margin:4px 0 14px;font:500 22px 'Gotham',system-ui}
+  .mq-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+  .mq-card{background:#fff;border:1px solid var(--color-border-tertiary,#ece6dc);border-radius:12px;padding:16px 18px}
+  .mq-card + .mq-card{margin-top:12px}
+  .mq-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .mq-h .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#7a7168;font-weight:600}
+  .mq-h .sp{flex:1}
+  .mq-sel{font:inherit;font-size:13px;padding:6px 10px;border:1px solid #ddd5c9;border-radius:8px;background:#fff}
+  table.mq-t{width:100%;border-collapse:collapse;font-size:12.5px}
+  .mq-t th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8a8178;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #eee6da}
+  .mq-t td{padding:6px 8px;border-bottom:1px solid #f3eee6;vertical-align:middle}
+  .mq-t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mq-t tr.cat td{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#7a7168;font-weight:600;background:#faf7f2}
+  .mq-t tr.off td{color:#aaa197}
+  .mq-t .promo{color:var(--color-primary,#8D1D2C)}
+  .cb{display:inline-block;width:14px;height:14px;border-radius:3px;border:1.5px solid #c9bfb2;vertical-align:-2px}
+  .cb.on{background:var(--color-primary,#8D1D2C);border-color:var(--color-primary,#8D1D2C);box-shadow:inset 0 0 0 2px #fff}
+  .mq-foot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:12px;color:#7a7168}
+  .mq-foot a{color:var(--color-primary,#8D1D2C);text-decoration:underline}
+  .mq-in{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid #ddd5c9;border-radius:7px;background:#fff;width:auto}
+  .mq-in.w{width:100%;box-sizing:border-box}
+  .mq-t.d td:first-child{width:190px;color:#5c5852;white-space:nowrap}
+  .mq-pied{display:flex;gap:10px;align-items:center;margin-top:14px}
+  .mq-pied .cm-cpt{margin-left:4px}
+  /* L'aperçu A4 du bon */
+  .a4{background:#fff;border:1px solid #e6ded2;border-radius:6px;box-shadow:0 8px 24px rgba(36,28,26,.08);aspect-ratio:210/297;padding:22px 24px;box-sizing:border-box;font-size:9.5px;color:#241C1A;display:flex;flex-direction:column}
+  .a4 .lg{font:500 13px 'Gotham',system-ui;letter-spacing:.3em;text-align:center}
+  .a4 .tt{text-align:center;margin:8px 0 2px;font:500 15px 'Vank','Gotham',serif;letter-spacing:.04em;text-transform:uppercase;color:#8D1D2C}
+  .a4 .st{text-align:center;color:#7a7168;margin-bottom:8px}
+  .a4 .cl{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;border:1px solid #e6ded2;border-radius:5px;padding:7px 9px;margin-bottom:8px}
+  .a4 .cl span{border-bottom:1px dotted #bbb;padding-bottom:2px}
+  .a4 table{width:100%;border-collapse:collapse}
+  .a4 th{font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:#8a8178;text-align:left;padding:3px 4px;border-bottom:1px solid #e6ded2}
+  .a4 td{padding:3px 4px;border-bottom:1px solid #f1ebe2}
+  .a4 td.n{text-align:right;white-space:nowrap}
+  .a4 td.q{width:34px}
+  .a4 td.q i{display:block;border:1px solid #cfc6b8;height:11px;border-radius:2px}
+  .a4 tr.cat td{font:500 8px 'Gotham',system-ui;letter-spacing:.16em;text-transform:uppercase;color:#8D1D2C;padding-top:7px}
+  .a4 .pr{color:#8D1D2C;font-size:8px}
+  .a4 .cond{margin-top:auto;border-top:1.5px solid #F2C9A0;padding-top:6px;line-height:1.5}
+  .a4 .cond b{font-weight:600}
+  .mq-ap .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#7a7168;font-weight:600;margin:0 0 8px}
+  .mq-ap .note{font-size:11.5px;color:#7a7168;margin:8px 2px 0}
+</style>
+</head>
+<body>
+<div class="mq">
+  <nav class="mq-rail sidebar" aria-label="Rail (extrait)">
+    <div class="logo">L’ATELIER<small>SUCRÉ · SALÉ · À EMPORTER</small></div>
+    <div class="sub">DASHBOARD MAGASIN</div>
+    <div class="sidebar__groups">
+      <div class="sidebar__group"><div class="sidebar__group-label">Vendre</div>
+        <button class="sidebar__item"><span class="sidebar__item-label">Analyse</span></button>
+        <button class="sidebar__item"><span class="sidebar__item-label">Produits</span></button>
+        <button class="sidebar__item"><span class="sidebar__item-label">Promotions</span></button>
+        <button class="sidebar__item"><span class="sidebar__item-label">Clients</span></button>
+        <button class="sidebar__item"><span class="sidebar__item-label">Offres</span></button>
+      </div>
+      <div class="sidebar__group"><div class="sidebar__group-label">Marketing</div>
+        <button class="sidebar__item"><svg class="sidebar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v12H4zM2 20h20M9 8l4 2-4 2z"/></svg><span class="sidebar__item-label">Mon marketing</span></button>
+        <button class="sidebar__item"><svg class="sidebar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg><span class="sidebar__item-label">Réseaux sociaux</span></button>
+        <button class="sidebar__item"><svg class="sidebar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span class="sidebar__item-label">Fidélité</span></button>
+        <button class="sidebar__item"><svg class="sidebar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg><span class="sidebar__item-label">Mon catalogue</span></button>
+        <button class="sidebar__item is-active" aria-current="page"><svg class="sidebar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2h9l3 3v17H6zM9 8h6M9 12h6M9 16h4"/></svg><span class="sidebar__item-label">Bon de commande</span></button>
+      </div>
+      <div class="sidebar__group"><div class="sidebar__group-label">Se former</div>
+        <button class="sidebar__item"><span class="sidebar__item-label">Formations et suivi</span></button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="mq-main">
+    <div class="mq-top"><div class="k">Atelier by Max &amp; Sandra - Gosselies</div><h1>Bon de commande</h1></div>
+    <div class="mq-grid">
+      <div>
+        <section class="mq-card">
+          <div class="mq-h"><span class="k">Produits sur le bon</span><span class="sp"></span>
+            <span class="cm-cpt">À partir de</span><select class="mq-sel"><option>Fêtes de fin d’année</option></select>
+            <div class="cm-seg"><button>FR</button><button>NL</button><button class="on">FR + NL</button></div></div>
+          <table class="mq-t">
+            <thead><tr><th style="width:22px"></th><th>Produit</th><th style="text-align:right">Mon prix</th><th>Promotion (TF Buddy)</th></tr></thead>
+            <tbody>
+              <tr class="cat"><td colspan="4">Cougnou</td></tr>
+              <tr><td><span class="cb on"></span></td><td>Cougnou - Sucre</td><td class="n">2,90 €</td><td></td></tr>
+              <tr><td><span class="cb on"></span></td><td>Cougnou - Sucre &amp; Cannelle</td><td class="n">2,90 €</td><td></td></tr>
+              <tr><td><span class="cb on"></span></td><td>Cougnou - Sucre &amp; Chocolat</td><td class="n">2,90 €</td><td></td></tr>
+              <tr><td><span class="cb on"></span></td><td>Cougnou - Sucre &amp; Raisin</td><td class="n">2,90 €</td><td></td></tr>
+              <tr><td><span class="cb on"></span></td><td>Cougnou Nature - 400 g</td><td class="n">5,80 €</td><td></td></tr>
+              <tr class="cat"><td colspan="4">Noël</td></tr>
+              <tr><td><span class="cb on"></span></td><td>Galette Frangipane</td><td class="n">24,90 €</td><td class="promo">−5,00 € · du 1/11 au 31/12</td></tr>
+              <tr><td><span class="cb on"></span></td><td>Sapin de Noël en pain d’épice</td><td class="n">9,50 €</td><td></td></tr>
+              <tr><td><span class="cb on"></span></td><td>Saint Nicolas - Lait</td><td class="n">10,90 €</td><td></td></tr>
+              <tr class="off"><td><span class="cb"></span></td><td>Saint Nicolas - Blanc</td><td class="n">10,90 €</td><td></td></tr>
+              <tr class="off"><td><span class="cb"></span></td><td>Saint Nicolas - Noir</td><td class="n">10,90 €</td><td></td></tr>
+            </tbody>
+          </table>
+          <div class="mq-foot"><span>9 sur 11 · <a>Tout cocher</a> · <a>Tout décocher</a></span><span style="flex:1"></span><span>prix et promotions relus dans TF Buddy à chaque PDF</span></div>
+        </section>
+
+        <section class="mq-card">
+          <div class="mq-h"><span class="k">Retrait et commande</span></div>
+          <table class="mq-t d">
+            <tbody>
+              <tr><td>Jours de retrait</td><td>
+                <input class="mq-in" value="mer 24/12"> <input class="mq-in" value="7:00" size="4"> – <input class="mq-in" value="16:00" size="4"><br>
+                <input class="mq-in" value="mer 31/12" style="margin-top:6px"> <input class="mq-in" value="7:00" size="4"> – <input class="mq-in" value="16:00" size="4">
+                <a class="cm-lien" style="margin-left:6px">＋ un jour</a></td></tr>
+              <tr><td>Commander au plus tard</td><td><input class="mq-in" value="48" size="3"> h avant · pour le 24/12 : <input class="mq-in" value="21/12" size="5"></td></tr>
+              <tr><td>Acompte</td><td><input class="mq-in" value="30" size="3"> %</td></tr>
+              <tr><td>Livraison</td><td><button class="cm-sw abr" role="switch" aria-checked="false"><span class="tr" aria-hidden="true"></span><span class="l">Non</span></button></td></tr>
+              <tr><td>Pour commander</td><td><input class="mq-in" value="071 218 001" size="12"> <input class="mq-in" value="gosselies@atelierby.be" size="22"></td></tr>
+              <tr><td>Mention (FR · NL)</td><td><input class="mq-in w" value="Bûches glacées : au congélateur dans l’heure"></td></tr>
+            </tbody>
+          </table>
+          <div class="mq-pied"><button class="cm-btn pri">Télécharger le PDF</button><button class="cm-btn">Imprimer</button><span class="cm-cpt">FR + NL · 2 feuilles A4</span></div>
+        </section>
+      </div>
+
+      <aside class="mq-ap">
+        <div class="k">Aperçu · FR</div>
+        <div class="a4">
+          <div class="lg">L’ATELIER</div>
+          <div class="tt">Bon de commande · Fêtes de fin d’année</div>
+          <div class="st">Atelier by Max &amp; Sandra · Rue du Pircha 202, 6041 Gosselies · 071 218 001</div>
+          <div class="cl"><span>Nom</span><span>Téléphone</span><span>Retrait : ☐ mer 24/12 &nbsp; ☐ mer 31/12</span><span>Heure (7:00 – 16:00)</span></div>
+          <table>
+            <thead><tr><th>Produit</th><th style="text-align:right">Prix</th><th>Qté</th></tr></thead>
+            <tbody>
+              <tr class="cat"><td colspan="3">Cougnou</td></tr>
+              <tr><td>Cougnou - Sucre</td><td class="n">2,90 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Cougnou - Sucre &amp; Cannelle</td><td class="n">2,90 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Cougnou - Sucre &amp; Chocolat</td><td class="n">2,90 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Cougnou - Sucre &amp; Raisin</td><td class="n">2,90 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Cougnou Nature - 400 g</td><td class="n">5,80 €</td><td class="q"><i></i></td></tr>
+              <tr class="cat"><td colspan="3">Noël</td></tr>
+              <tr><td>Galette Frangipane <span class="pr">−5,00 € du 1/11 au 31/12</span></td><td class="n">24,90 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Sapin de Noël en pain d’épice</td><td class="n">9,50 €</td><td class="q"><i></i></td></tr>
+              <tr><td>Saint Nicolas - Lait</td><td class="n">10,90 €</td><td class="q"><i></i></td></tr>
+            </tbody>
+          </table>
+          <div class="cond"><b>Retrait</b> mer 24/12 et mer 31/12, de 7:00 à 16:00 · <b>Commande</b> 48 h avant, au plus tard le 21/12 pour le 24/12 · <b>Acompte</b> 30 % · <b>Commander</b> 071 218 001 · gosselies@atelierby.be<br>Bûches glacées : au congélateur dans l’heure</div>
+        </div>
+        <p class="note">La feuille NL suit, avec les mêmes produits et les mêmes données.</p>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

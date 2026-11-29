@@ -60,6 +60,15 @@ declare(strict_types=1);
  * Le PDF du bon : la page d'impression du Marketing, par le même lien signé que le catalogue (…/impression), avec
  * `&bon=fr,nl` (`&mode=printer` : traits de coupe).
  *
+ * Le bon de la boutique (29/11/2026, Sam : « une entrée dans le rail : le franchisé choisit une ou deux langues, quels
+ * produits du webshop, les données variables (heure de retrait…) ; logo de la boutique, QR vers son webshop obligatoire ») :
+ *   GET    /dashboard/catalogues/bon                 → …/order-form (titre, langues, produits)
+ *   PUT    /dashboard/catalogues/bon                 → …/order-form {title, langs, products}
+ *   GET    /dashboard/catalogues/bon/document?lang=  → …/order-form/document (le bon composé : aperçu, avertissements)
+ *   POST   /dashboard/catalogues/bon/impression {lang} → …/order-form/print-links (le lien de la page d'impression)
+ *   POST   /dashboard/catalogues/bon/apercu?lang=   → …/order-form/previews (v1.27 : le brouillon composé, rien d'écrit)
+ * Ses jours de retrait, son contact et son webshop (le QR) passent par …/conditions (pickupSlots, contact, webshopUrl).
+ *
  * Réglages (aucun écrit en dur) :
  *   - l'adresse de l'API du Marketing : `mar_api_url` d'erp_cles (portail commun, comme rec_api_url / pil_api_url ;
  *     ex. « https://<hôte>/marketing/api »), à défaut `marketingApi` de config/config.php ;
@@ -69,7 +78,9 @@ declare(strict_types=1);
 /** `offers` ({type, id, on} : les promotions de TFBuddy cochées) et `showAvailability` (booléen) : 14/11/2026. */
 const CM_CHAMPS_CREER = ['title', 'source', 'format', 'pageCount', 'langs', 'products', 'pages', 'offers', 'showAvailability'];
 /** Les conditions du bon de commande que la boutique règle (25/11/2026). */
-const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note'];
+const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'pickupSlots', 'contact', 'webshopUrl'];
+/** Le bon de la boutique, hors de tout catalogue (Marketing v1.26, 29/11/2026) : son titre, ses langues, ses produits. */
+const CM_CHAMPS_BON = ['title', 'langs', 'products'];
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
 const CM_CHAMPS_MODIFIER = ['title', 'format', 'pageCount', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];
@@ -192,6 +203,23 @@ function cmRoute(string $method, string $path): ?array
         $cible = '/catalogue-media';
         $b = body();
         $corps = ['name' => mb_substr(trim((string) ($b['name'] ?? '')), 0, 120), 'contentBase64' => (string) ($b['contentBase64'] ?? '')];
+    } elseif ($suite === '/bon' && in_array($method, ['GET', 'PUT'], true)) {
+        $cible = '/order-form';
+        if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_BON); }
+    } elseif ($suite === '/bon/document' && $method === 'GET') {
+        $cible = '/order-form/document';
+        $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+    } elseif ($suite === '/bon/apercu' && $method === 'POST') {
+        // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, sur les lectures en cache.
+        $cible = '/order-form/previews';
+        $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $corps = cmCorps(array_merge(CM_CHAMPS_BON, ['conditions']));
+        if (isset($corps['conditions']) && is_array($corps['conditions'])) {
+            $corps['conditions'] = array_intersect_key($corps['conditions'], array_flip(CM_CHAMPS_CONDITIONS));
+        }
+    } elseif ($suite === '/bon/impression' && $method === 'POST') {
+        $cible = '/order-form/print-links';
+        $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
     } elseif ($suite === '/conditions' && in_array($method, ['GET', 'PUT'], true)) {
         $cible = '/order-conditions';
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_CONDITIONS); }
