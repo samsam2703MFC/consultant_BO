@@ -42,7 +42,7 @@ function tr_depots_connus(array $vus): int {
                 if ($code === 200 && is_array($d)) $l += ['description' => (string) ($d['description'] ?? ''), 'langage' => (string) ($d['language'] ?? ''),
                     'branche' => (string) ($d['default_branch'] ?? 'main'), 'pousse' => !empty($d['pushed_at']) ? date('Y-m-d H:i:s', strtotime((string) $d['pushed_at'])) : null];
             } catch (Throwable $e) { /* hors ligne : on garde le nom */ }
-        } else $l['description'] = 'Dépôt privé : un jeton GitHub est nécessaire pour le lire (roue → Dépôts et API).';
+        } else $l['description'] = 'Dépôt privé : un jeton GitHub est nécessaire pour le lire (Réglages de Troop → Dépôts et API).';
         $id = tr_val('SELECT id FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
         if ($id) tr_maj('ai_tro_depots', (int) $id, $l); else tr_inserer('ai_tro_depots', $l + ['nom_complet' => $nom, 'branche' => $l['branche'] ?? 'main']);
         $n++;
@@ -118,7 +118,7 @@ function tr_depot_dossier(array $d): string { return tr_donnees('depots') . '/' 
 
 /** Télécharge l'archive du dépôt et remplace la copie locale. */
 function tr_instantane(array $d): array {
-    if ((int) $d['prive'] && !isset(tr_jetons_github()[(int) $d['jeton']])) throw new RuntimeException('dépôt privé : il faut un jeton GitHub (roue → Dépôts et API)');
+    if ((int) $d['prive'] && !isset(tr_jetons_github()[(int) $d['jeton']])) throw new RuntimeException('dépôt privé : il faut un jeton GitHub (Réglages de Troop → Dépôts et API)');
     $zip = tempnam(sys_get_temp_dir(), 'trz');
     $fh = fopen($zip, 'wb');
     $jetons = tr_jetons_github();

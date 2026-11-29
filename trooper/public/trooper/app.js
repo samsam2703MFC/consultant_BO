@@ -269,7 +269,7 @@
     } catch (x) {
       clearTimeout(longue);
       humeur(/clé|401/.test(x.message) ? 'fache' : /429|quota|rate/i.test(x.message) ? 'etourdi' : 'erreur');
-      $('#bulle').textContent = /clé/.test(x.message) && !/refusée/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre la roue, chef.' : (x.serveur ? x.message : 'Ça a coincé : ' + x.message);
+      $('#bulle').textContent = /clé/.test(x.message) && !/refusée/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.' : (x.serveur ? x.message : 'Ça a coincé : ' + x.message);
       if ($('#vue-troop').classList.contains('poste-on')) { const src = ($('#poste').getAttribute('src') || '').match(/_(MET-\d+)_([a-z-]+)_H/); if (src) poste(src[2], 5); }   // le poste, pas content du tout
       statut(''); S.parle = false; $('#onde').classList.remove('on');
     } finally {
@@ -489,7 +489,7 @@
     if (S.memGenre) {
       const nom = (CATS.find(x => x[0] === S.memGenre) || [0, ''])[1];
       h += `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><button class="retour" id="mem-retour">‹ Toute la mémoire</button><b>${esc(nom)}</b></div>`;
-      if (S.memGenre === 'classes') h += j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<div class="ligne"><span class="t"><b>${esc(x.nom)} <small style="display:inline">${esc(x.genre)}</small></b><small>${esc(x.depot)}/${esc(x.fichier)}${x.ligne ? ':' + x.ligne : ''}</small>${x.resume ? `<small>${esc(x.resume)}</small>` : ''}</span></div>`).join('') + '</div>' : '<p class="vide">Aucune classe : synchronise les dépôts (roue → Dépôts et API).</p>';
+      if (S.memGenre === 'classes') h += j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<div class="ligne"><span class="t"><b>${esc(x.nom)} <small style="display:inline">${esc(x.genre)}</small></b><small>${esc(x.depot)}/${esc(x.fichier)}${x.ligne ? ':' + x.ligne : ''}</small>${x.resume ? `<small>${esc(x.resume)}</small>` : ''}</span></div>`).join('') + '</div>' : '<p class="vide">Aucune classe : synchronise les dépôts (Réglages de Troop → Dépôts et API).</p>';
       else if (S.memGenre === 'depots' || S.memGenre === 'api') { pageDepots(S.memGenre); S.memGenre = ''; return chargerMemoire(); }
       else h += (j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<details class="ligne" style="display:block"><summary><b style="display:inline">${esc(x.titre)}</b> <small style="display:inline">${quand(x.cree)} · ${esc(x.source)}</small></summary>${md(x.contenu)}<div class="btns"><button class="btn" data-archiver="${x.id}">Archiver</button></div></details>`).join('') + '</div>' : '<p class="vide">Rien ici. Dicte-le à Troop : « Troop, note que… »</p>')
         + `<div class="carte" style="margin-top:14px"><b>Ajouter à la main</b><input class="recherche" id="mem-titre" placeholder="Titre" style="margin-top:8px;box-shadow:none"><textarea class="zone" id="mem-contenu" placeholder="Le détail, compréhensible par un inconnu"></textarea><div class="btns"><button class="btn fonce" id="mem-ajout">Ajouter</button></div></div>`;
@@ -514,14 +514,18 @@
 
   /* ---------------------------------------------------------------- Feuilles */
   function ouvrir(id) { $('#voile').classList.add('on'); $('#' + id).classList.add('on'); }
-  function fermer() { $$('.feuille').forEach(f => f.classList.remove('on')); $('#voile').classList.remove('on'); }
+  function fermer() { $$('.feuille').forEach(f => f.classList.remove('on')); $('#voile').classList.remove('on'); if (location.hash === '#reglages') history.replaceState(null, '', location.pathname + location.search); }
   function page(html) { $('#page').innerHTML = html; $('#feuille-reglages').classList.remove('on'); ouvrir('feuille-page'); $('#feuille-page').scrollTop = 0; }
   $('#voile').onclick = fermer;
   document.addEventListener('click', e => { if (e.target.closest('[data-fermer]')) fermer(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
 
   /* ---------------------------------------------------------------- La roue */
-  $('#roue').onclick = () => { reglages(); ouvrir('feuille-reglages'); };
+  // Plus de roue sur l'écran (29/11/2026, Sam : « take off paramètre dans l'application ») : les réglages s'ouvrent à
+  // l'adresse #reglages (lien « Réglages de Troop » du back office) ; fermés, l'adresse redevient celle de la page.
+  function reglagesParAdresse() { if (location.hash === '#reglages') { reglages(); ouvrir('feuille-reglages'); } }
+  window.addEventListener('hashchange', reglagesParAdresse);
+  setTimeout(reglagesParAdresse, 0);
   // La roue d'un consultant ou d'un franchisé : qui il est, ses magasins, ce qu'il peut demander, se déconnecter.
   function reglagesPersonne(e) {
     const m = e.moi;
@@ -852,7 +856,7 @@
     humeur(h >= 22 || h < 6 ? 'mode-nuit' : 'salut');
     await chargerEtat();
     const e = S.etat;
-    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre la roue en bas à droite, chef.'; }
+    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.'; }
     else {
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.

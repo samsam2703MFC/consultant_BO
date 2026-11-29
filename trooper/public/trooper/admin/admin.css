@@ -125,6 +125,8 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rail button:hover { background: #faf7f2; }
 .rail button.on { background: rgba(141,29,44,.08); box-shadow: none; color: var(--rubis); font-weight: 600; }
 .rail .retour-troop { margin-top: auto; padding: 10px; color: #7a736a; text-decoration: none; font-size: 13px; }
+.rail .rail-lien { color: #5c5852; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 13px; }
+.rail .rail-lien:hover { background: #faf7f2; }
 .corps { margin-left: 220px; padding: 76px 36px 48px; max-width: none; }
 .corps > .carte, .corps > .defile { max-width: none; }
 .postes { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }

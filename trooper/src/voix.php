@@ -31,7 +31,7 @@ function tr_cle_elevenlabs(): array {
 /** Un appel à ElevenLabs : [code HTTP, JSON décodé ou null, corps brut]. */
 function tr_elevenlabs(string $methode, string $chemin, ?array $corps = null, array $query = []): array {
     [$cle] = tr_cle_elevenlabs();
-    if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : roue → Voix', 401, 'cle');
+    if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : Réglages de Troop → Voix', 401, 'cle');
     $ch = curl_init(tr_el_url() . $chemin . ($query ? '?' . http_build_query($query) : ''));
     $h = ['xi-api-key: ' . $cle, 'Accept: application/json'];
     if ($corps !== null) $h[] = 'Content-Type: application/json';
@@ -55,7 +55,7 @@ function tr_el_dire(string $texte, string $mode = 'parle'): array {
     $texte = trim(mb_substr($texte, 0, 2500));
     if ($texte === '') throw new InvalidArgumentException('rien à dire');
     $voix = tr_el_voix_choisie();
-    if ($voix === '') throw new TrRefusApi('aucune voix ElevenLabs choisie : roue → Voix', 400, 'voix');
+    if ($voix === '') throw new TrRefusApi('aucune voix ElevenLabs choisie : Réglages de Troop → Voix', 400, 'voix');
     $vs = (TR_EL_MODES[$mode] ?? TR_EL_MODES['parle']) + ['use_speaker_boost' => true];
     [$code, $j, $brut] = tr_elevenlabs('POST', '/v1/text-to-speech/' . rawurlencode($voix) . '/with-timestamps',
         ['text' => $texte, 'model_id' => (string) tr_reglage('voix.elevenlabs_modele', TR_EL_MODELE_DEFAUT), 'voice_settings' => $vs],
@@ -219,7 +219,7 @@ function tr_ecoute_mots_a_jour(bool $forcer = false): void {
 function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_BUDGET): array {
     if (strlen($audio) < 1000) throw new TrRefusApi('enregistrement vide ou trop court', 400, 'ecoute');
     [$cle] = tr_cle_elevenlabs();
-    if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : roue → Clé API', 401, 'cle');
+    if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : Réglages de Troop → Clé API', 401, 'cle');
     $mime = strtolower(trim((string) preg_replace('/;.*/', '', $mime))) ?: 'audio/webm';
     if (!preg_match('#^(audio|video)/[a-z0-9.+-]+$#', $mime)) $mime = 'audio/webm';
     $ext = str_contains($mime, 'mp4') || str_contains($mime, 'm4a') || str_contains($mime, 'aac') ? 'm4a' : (str_contains($mime, 'ogg') ? 'ogg' : (str_contains($mime, 'mpeg') ? 'mp3' : (str_contains($mime, 'wav') ? 'wav' : 'webm')));
