@@ -42,7 +42,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`cplMarges`, 29/11/2026) : le poids de chaque catégorie (part du CA HT, part du volume), sa marge pondérée par le CA et par le
   volume, ce qu'il faut gagner pour 37 % de food cost (`CPL_FC_CIBLE`, « 37 % en moyenne pondérée partout », cette page seule ;
   la cible du réseau reste 40 %), et par pièce le prix de vente TTC à monter ou le prix d'achat HT à baisser (`cplParPiece`,
-  sur les produits sous l'objectif), le food cost de chaque magasin ; les seuls produits au coût complet. Tests : `php consultant/bin/tests_completude_erp.php`.
+  sur les produits sous l'objectif), le food cost de chaque magasin ; les seuls produits au coût complet. Puis **les produits,
+  marge technique 2,85** (`cplProduits`, `CPL_COEF`) : prix de vente, marge technique actuelle, prix d'achat théorique (vente ÷
+  2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du
+  classement (« recette à vérifier »). **Tout en HT** (Sam, 29/11/2026). Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
