@@ -118,6 +118,16 @@ verifie('par catégorie : poids, marge par le CA et par le volume', $MG['categor
 verifie('à gagner pour 37 % : le pain à 50 % de food cost (200 € de vente, 100 € de coût → 26 €)', $Cm['Pain']['gain'] === 26.0 && $Cm['Tartes']['gain'] === 0.0 && $MG['aGagner'] === 26.0 && $MG['cible'] === 37.0, json_encode([$Cm['Pain']['gain'], $MG['aGagner']]));
 verifie('chaque magasin, nommé', $MG['magasins'] === [['id' => 2, 'nom' => 'Corbais', 'fc' => 30.0, 'fcVol' => 45.0], ['id' => 3, 'nom' => 'Gosselies', 'fc' => 40.0, 'fcVol' => 48.2]], json_encode($MG['magasins']));
 verifie('aucune ligne : pas de division par zéro', cplMarges([])['fc'] === null && cplMarges([])['categories'] === []);
+// Par pièce : le pain (produit 1 : 200 € HT, 100 € de coût, 200 pièces ; sous 37 %) ; le produit 2 (20 %) n'a rien à monter.
+// Vente : HT visé 100 / 0,37 = 270,27 → +70,27 € HT, au TTC (lignes sans sales_value : TTC = HT) → +0,35 € par pièce, 1,00 → 1,35 €.
+// Achat : 26 € de coût à gagner sur 200 pièces → −0,13 € par pièce, 0,50 → 0,37 €.
+$PP = $Cm['Pain'];
+verifie('par pièce, le prix de vente à monter : +0,35 €, 1,00 → 1,35 €, sur 1 produit', $PP['nc'] === 1 && $PP['vente'] === ['plus' => 0.35, 'avant' => 1.0, 'apres' => 1.35], json_encode($PP));
+verifie('par pièce, ou le coût d’achat à baisser : −0,13 €, 0,50 → 0,37 €', $PP['achat'] === ['moins' => 0.13, 'avant' => 0.5, 'apres' => 0.37], json_encode($PP['achat']));
+verifie('une catégorie dans l’objectif : rien par pièce', $Cm['Tartes']['vente'] === null && $Cm['Tartes']['nc'] === 0);
+$LT = [['product_id' => 7, 'category_name' => 'Quiches', 'group_name' => 'Quiches', 'margin_status' => 'COMPLETE', 'sales_net' => '100', 'sales_value' => '106', 'total_cost' => '50', 'sold_qty' => '10', 'shop' => 2]];
+verifie('le prix de vente porté au TTC du produit (6 %) : (50 / 0,37 − 100) × 1,06 / 10 = +3,72 €', cplMarges($LT)['parPiece']['vente'] === ['plus' => 3.72, 'avant' => 10.6, 'apres' => 14.32], json_encode(cplMarges($LT)['parPiece']));
+verifie('le réseau par pièce : les produits sous l’objectif de toutes les catégories', $MG['parPiece']['nc'] === 1 && $MG['parPiece']['achat']['moins'] === 0.13);
 
 echo "La lecture (tout par l'API)\n";
 $au = date('Y-m-d', strtotime('-1 day')); $du = date('Y-m-d', strtotime($au . ' -55 days'));
@@ -133,9 +143,9 @@ verifie('la réponse porte les marges par catégorie', isset($r['marges']['categ
 verifie('gardée une heure', (bool) array_filter(Db::$exec, static fn ($e) => $e[1][0] === 'cplDonnees'));
 PanelApi::$lus = [];
 $REGLAGES['cplDonnees'] = ['le' => time(), 'r' => ['garde' => true]];
-verifie('une réponse gardée d’avant les marges est relue', !isset(ep_produits_completude()['garde']) && PanelApi::$lus !== []);
+verifie('une réponse gardée d’avant les marges (ou d’avant le prix par pièce) est relue', !isset(ep_produits_completude()['garde']) && PanelApi::$lus !== []);
 PanelApi::$lus = [];
-$REGLAGES['cplDonnees'] = ['le' => time(), 'r' => ['garde' => true, 'marges' => []]];
+$REGLAGES['cplDonnees'] = ['le' => time(), 'r' => ['garde' => true, 'marges' => ['parPiece' => []]]];
 verifie('relue dans l’heure sans relire le panel', (ep_produits_completude()['garde'] ?? false) === true && PanelApi::$lus === []);
 $_GET = ['rafraichir' => '1'];
 verifie('« Relire » relit le panel', !isset(ep_produits_completude()['garde']));
