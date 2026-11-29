@@ -105,8 +105,10 @@
           <label>Son échelle (très content → pas content du tout)<textarea data-k="echelle" placeholder="${esc(p.defaut.echelle)}">${esc(p.echelle === p.defaut.echelle ? '' : p.echelle)}</textarea></label>
           <label>Mots-clés en plus (séparés par des virgules)<input type="text" data-k="mots" value="${esc(p.mots)}" placeholder="ex. inventaire, stock"></label>
           <div class="ligne"><small class="aide" style="margin:0">v${f.version} · ${f.lecons.length} leçon(s) · ${f.questions} réponse(s)</small><span class="esp"></span>
+            <button class="btn petit" data-aller="poste:${p.id}/savoir" title="Ce qu'il sait faire">${T.compLire((f.fiche || {}).competences).length} savoir-faire ›</button>
             <button class="btn petit ${f.propositions.length ? 'fonce' : ''}" data-aller="poste:${p.id}/${f.propositions.length ? 'formation' : 'resume'}">Sa page${f.propositions.length ? ` (${f.propositions.length} à valider)` : ''} ›</button>
-            <button class="btn petit" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>`; }).join('')}</div>`;
+            <button class="btn petit" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>`; }).join('')}</div>
+        ${M.savoirTous()}`;
     },
     humeurs() {
       const h = S.humeurs, p = S.parametres;
@@ -182,6 +184,9 @@
     },
     rapEcrire: (tete, rows, graph, notes) => [tete.trim(), ...rows.filter(([a, b]) => (a + b).trim()).map(([a, b], i) => `${i + 1}. ${a.trim() ? a.trim() + ' : ' : ''}${b.trim()}`), graph.trim(), notes.trim()].filter(Boolean).join('\n'),
     lire: z => [...z.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('[data-c]')].map(e => e.value)),
+    compLire: t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const p = l.replace(/^[-•*]\s*/, '').split('→').map(x => x.trim()); return [p[0] || '', p[1] || '', p.slice(2).join(' → ')]; }),
+    compEcrire: rows => rows.map(r => r.map(x => String(x).replace(/→/g, '->').replace(/\s*\n\s*/g, ' ').trim())).filter(([a]) => a).map(([a, b, c]) => '- ' + a + (b || c ? ' → ' + b : '') + (c ? ' → ' + c : '')).join('\n'),
+    ligneComp: (n, a, b, c) => `<tr><td class="n">${n}</td>${[[a, 'ex. Créer un post suivant le design system', 46], [b, 'ex. design_system_visuels, preparer_post_facebook', 40], [c, 'ex. couleurs et gabarit du design system, photo réelle', 46]].map(([v, ph, w]) => `<td><textarea data-c rows="${Math.max(2, Math.ceil(String(v).length / w))}" placeholder="${esc(ph)}">${esc(v)}</textarea></td>`).join('')}<td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
     ligneCtrl: (n, q, src) => `<tr><td class="n">${n}</td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(q).length / 60))}" placeholder="La question, oui / non">${esc(q)}</textarea></td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(src).length / 30))}" placeholder="/route ou onglet">${esc(src)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
     ligneSection: (n, t, c) => `<tr><td class="n">${n}</td><td><input type="text" data-c value="${esc(t)}" placeholder="(sans titre)"></td><td><textarea data-c rows="${Math.max(2, Math.ceil(String(c).length / 62))}">${esc(c)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
   };
@@ -627,6 +632,22 @@
     // les points de contrôle et le modèle du rapport, en tableaux (29/11/2026, Sam : « points de contrôle et rapport doivent
     // être en tableaux ») : lus depuis le texte de la fiche, réécrits dans le même format (« - question → source » ;
     // en-tête, « 1. Section : contenu », « Graphique : … ») — le serveur et le sous-agent ne changent pas.
+    // ce qu'il sait faire (29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des posts suivant le design
+    // system, vérifier et adapter les posts, proposer des posts Facebook en fonction des campagnes commerciales… »)
+    // tous les postes : un seul tableau, poste par poste (on le change sur la page du poste)
+    savoirTous() {
+      const ps = S.postes.filter(p => p.actif);
+      return `<div class="carte"><div class="ligne"><h2 style="margin:0">Ce que chaque poste sait faire</h2><span class="esp"></span><span class="aide" style="margin:0">Pour le changer : « Modifier » (la page du poste), ou dis-le à Troop.</span></div>
+        <div class="defile"><table class="grille savoir-tab" style="margin-top:8px"><thead><tr><th style="width:170px">Poste</th><th class="n">#</th><th style="width:28%">Ce qu'il sait faire</th><th style="width:28%">Avec quoi</th><th>Bien fait quand…</th></tr></thead><tbody>
+        ${ps.map(p => { const l = T.compLire(M.fo(p.id).fiche.competences); return (l.length ? l : [['—', '', '']]).map(([a, b, c], i) => `<tr class="${i ? '' : 'debut'}">${i ? '<td></td>' : `<td><b>${esc(p.nom)}</b><br><button class="btn petit" data-aller="poste:${p.id}/savoir">Modifier ›</button></td>`}<td class="n">${l.length ? i + 1 : ''}</td><td>${esc(a)}</td><td><small style="display:inline">${esc(b)}</small></td><td><small style="display:inline">${esc(c)}</small></td></tr>`).join(''); }).join('')}</tbody></table></div></div>`;
+    },
+    savoir(p) {
+      const lignes = T.compLire(M.fo(p.id).fiche.competences), mod = M.modifie(p.id, 'competences');
+      return `<div class="zone"><table class="grille edit-tab savoir-tab" data-tab="competences"><thead><tr><th class="n">#</th><th style="width:30%">Ce qu'il sait faire</th><th style="width:30%">Avec quoi<small>ses outils dans Troop, les routes, les règles</small></th><th>Bien fait quand…<small>le résultat attendu, qu'on peut vérifier</small></th><th class="n"></th></tr></thead>
+        <tbody>${(lignes.length ? lignes : [['', '', '']]).map(([a, b, c], i) => T.ligneComp(i + 1, a, b, c)).join('')}</tbody></table>
+        <div class="ligne" style="margin-top:6px"><button class="btn petit" data-ligne-plus="competences">+ Un savoir-faire</button><span class="aide" style="margin:0">Il part dans son prompt dès qu'une question est pour ce poste. Troop le met à jour sur ton ordre (« le community manager doit savoir… »).</span><span class="esp"></span>
+          ${mod ? `<button class="btn petit" data-origine="competences">Version d'origine</button>` : ''}<button class="btn petit fonce" data-competences-ok="${p.id}">Enregistrer</button></div></div>`;
+    },
     points(p) {
       const lignes = T.ctrlLire(M.fo(p.id).fiche.controles);
       return `<table class="grille edit-tab" data-tab="controles"><thead><tr><th class="n">#</th><th>Le point (oui / non)</th><th style="width:34%">Où le vérifier</th><th class="n"></th></tr></thead>
@@ -655,7 +676,7 @@
   // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
   // l'ordre (29/11/2026, Sam : « les humeurs dépendent d'un scoring, ce scoring vient d'un tableau (questions, contrôles et rapport) ») :
   // les questions → le scoring → les humeurs ; puis la fiche, la formation, le rapport
-  const ONGLETS = [['resume', 'Résumé'], ['questions', '1. Questions et contrôles'], ['scoring', '2. Scoring'], ['humeurs', '3. Ses 5 humeurs'], ['fiche', 'Fiche'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
+  const ONGLETS = [['resume', 'Résumé'], ['savoir', 'Ce qu\'il sait faire'], ['questions', '1. Questions et contrôles'], ['scoring', '2. Scoring'], ['humeurs', '3. Ses 5 humeurs'], ['fiche', 'Fiche'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
   const ONGLET = {
     resume(p, f, r, cs) {
       const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
@@ -668,13 +689,16 @@
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
             <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
     },
+    savoir(p) {
+      return `<div class="carte"><h2>Ce qu'il sait faire</h2><p class="aide" style="margin:2px 0 8px">Une ligne par savoir-faire : ce qu'il sait faire, avec quoi (ses outils dans Troop, les routes du cockpit et du Social, les règles), et à quoi on voit que c'est bien fait. C'est une partie de sa fiche (versions dans l'Historique).</p>${M.savoir(p)}</div>`;
+    },
     // la fiche en tableau (29/11/2026, Sam : « faire un tableau ») : une ligne par champ — le champ, son texte, qui le voit,
     // son état, ses gestes. Le rapport, ses questions et ses humeurs ont leurs onglets.
     fiche(p, f) {
       const C = S.fiche_champs, lignes = txt => Math.max(2, String(txt).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 110)), 0));
       return `<div class="carte"><h2>Sa fiche</h2><p class="aide" style="margin:2px 0 8px">Elle part dans le prompt dès qu'une question est pour ce poste. « Siège » : jamais donnée aux consultants ni aux franchisés. Son rapport est dans l'onglet Rapport, ses points de contrôle dans Questions et contrôles, ses humeurs dans Ses 5 humeurs.</p>
         <div class="defile"><table class="grille edit-tab fiche-tab"><thead><tr><th style="width:210px">Champ</th><th>Ce que dit la fiche</th><th style="width:100px" class="c">Qui le voit</th><th style="width:90px" class="c">État</th><th style="width:190px"></th></tr></thead><tbody>
-        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr data-champ="${k}">
+        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && !['rapport', 'controles', 'competences'].includes(k)).map(([k, nom]) => { const mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr data-champ="${k}">
           <td><b>${esc(nom)}</b></td>
           <td><textarea data-fiche-t rows="${lignes(txt)}">${esc(txt)}</textarea></td>
           <td class="c">${S.fiche_partagee.includes(k) ? '<small style="display:inline">tous</small>' : '<span class="etiq">siège</span>'}</td>
@@ -754,7 +778,7 @@
     const p = S.postes.find(x => x.id === id); if (!p) { section = 'postes'; return SECTIONS.postes(); }
     const f = M.fo(id), r = S.rapports[id], cs = M.ctrlsDe(id);
     if (!ONGLET[onglet]) onglet = 'resume';
-    const pastille = { formation: f.propositions.length, questions: J.questions(p).length };
+    const pastille = { formation: f.propositions.length, questions: J.questions(p).length, savoir: T.compLire(f.fiche.competences).length };
     return `<div class="poste-tete"><img src="../${esc(p.portrait)}" alt=""><div><h1 style="margin:0">${esc(p.nom)}</h1>
         <small class="aide">${esc(p.prend)}</small></div><span class="esp"></span>${p.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}
         <button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button></div>
@@ -908,7 +932,7 @@
     const plus = e.target.closest('[data-ligne-plus]'), moins = e.target.closest('[data-ligne-moins]');
     if (plus || moins) {
       const tb = plus ? plus.closest('.zone').querySelector(`[data-tab="${plus.dataset.lignePlus}"] tbody`) : moins.closest('tbody');
-      if (plus) tb.insertAdjacentHTML('beforeend', plus.dataset.lignePlus === 'controles' ? T.ligneCtrl(0, '', '') : T.ligneSection(0, '', ''));
+      if (plus) tb.insertAdjacentHTML('beforeend', plus.dataset.lignePlus === 'controles' ? T.ligneCtrl(0, '', '') : plus.dataset.lignePlus === 'competences' ? T.ligneComp(0, '', '', '') : T.ligneSection(0, '', ''));
       else if (tb.rows.length > 1) moins.closest('tr').remove(); else tb.querySelectorAll('[data-c]').forEach(x => { x.value = ''; });
       [...tb.rows].forEach((tr, i) => { tr.cells[0].textContent = i + 1; });
       if (plus) tb.rows[tb.rows.length - 1].querySelector('[data-c]').focus();
@@ -929,6 +953,7 @@
     else if (b.dataset.retirer) enregistrer({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
     else if (b.dataset.revenir) enregistrer({ op: 'savoir_revenir', id: +b.dataset.revenir }, 'Version reprise.');
     else if (b.dataset.origine) enregistrer({ op: 'fiche_origine', poste: id, champ: b.dataset.origine }, 'Version d\'origine reprise.');
+    else if (b.dataset.competencesOk) enregistrer({ op: 'fiche', poste: id, champ: 'competences', texte: T.compEcrire(T.lire(b.closest('.zone').querySelector('[data-tab="competences"]'))) }, 'Ce qu\'il sait faire : enregistré (nouvelle version de sa fiche).');
     else if (b.dataset.ficheok) enregistrer({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: (b.closest('[data-champ]').querySelector('[data-fiche-t]') || b.closest('[data-champ]').querySelector('textarea')).value }, 'Fiche enregistrée (nouvelle version).');
     else if (b.id === 'l-ok') enregistrer({ op: 'lecon', poste: id, texte: $('#l-txt').value, partage: $('#l-part').checked }, 'Leçon apprise.');
     else if ('reviser' in b.dataset) {

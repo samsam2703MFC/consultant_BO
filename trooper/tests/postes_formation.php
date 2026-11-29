@@ -30,7 +30,7 @@ tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);
 echo "La fiche de chaque poste\n";
 $vides = [];
 foreach (array_keys(TR_ROLES) as $r) foreach (TR_FICHE_CHAMPS as $k => $n) if (trim(tr_fiche($r)['champs'][$k] ?? '') === '') $vides[] = "$r/$k";
-ok('les six postes ont une fiche complète (11 champs, dont leur rapport et leurs points de contrôle) et leurs 5 humeurs', $vides === [] && count(TR_FICHE_CHAMPS) === 16, implode(', ', $vides));
+ok('les six postes ont une fiche complète (12 champs, dont ce qu\'ils savent faire, leur rapport et leurs points de contrôle) et leurs 5 humeurs', $vides === [] && count(TR_FICHE_CHAMPS) === 17, implode(', ', $vides));
 ok('les points de contrôle sont des questions oui / non avec leur source (5 par poste)', !array_filter(array_keys(TR_ROLES), fn($r) => preg_match_all('/\? .*→ /u', TR_FICHE_CONTROLES[$r]) < 5)
     && str_contains(TR_FICHE_CONTROLES['community-manager'], 'Chaque magasin a-t-il publié au moins un post') && str_contains(TR_FICHE_CONTROLES['assistant-direction'], 'tâches'));
 ok('le modèle de rapport ne part qu\'avec un rapport (pas dans chaque question)', !str_contains(tr_fiche_texte('community-manager'), 'Son rapport')
@@ -110,6 +110,28 @@ $js = (string) file_get_contents(dirname(__DIR__) . '/public/trooper/graphique.j
 ok('graphique.js : les couleurs du design system (réalisé #B03048, objectif #1B6FA8, précédent #EBD3D8) et des traits fins', str_contains($js, "realise: '#B03048'") && str_contains($js, "objectif: '#1B6FA8'")
     && str_contains($js, "precedent: '#EBD3D8'") && str_contains($js, 'stroke-width="1.5"') && !str_contains($js, '#3D5AFE'));
 ok('Troop sait où lire le trafic d\'un magasin par semaine', str_contains(TR_COCKPIT_ROUTES, '/ventes/semaines?shop=<id>&vue=semaine'));
+
+echo "Ce qu'il sait faire : un tableau par poste\n";
+$tous = array_filter(array_keys(TR_ROLES), static fn($r) => count(tr_competences($r)) >= 5);
+ok('chaque poste a son tableau d\'origine (5 savoir-faire ou plus, avec quoi, bien fait quand)', count($tous) === count(TR_ROLES)
+    && !array_filter(tr_competences('community-manager'), static fn($x) => $x[1] === '' || $x[2] === ''));
+$cm = array_column(tr_competences('community-manager'), 0);
+ok('le community manager : créer des posts suivant le design system, vérifier et adapter les posts, proposer des posts Facebook selon les campagnes',
+    (bool) preg_grep('/design system/u', $cm) && (bool) preg_grep('/Vérifier et adapter/u', $cm) && (bool) preg_grep('/campagnes commerciales/u', $cm));
+$avant = count(tr_competences('community-manager'));
+$t = tr_competences_ordre(['poste' => 'community-manager', 'action' => 'ajouter', 'savoir_faire' => 'Faire une story Instagram par promotion', 'avec' => 'preparer_post_facebook', 'bien_fait' => 'une story par promotion en cours']);
+$l = tr_competences('community-manager');
+ok('ordre du PDG « ajoute » : une ligne de plus, rendue dans le tableau à jour, nouvelle version de la fiche', count($l) === $avant + 1 && end($l) === ['Faire une story Instagram par promotion', 'preparer_post_facebook', 'une story par promotion en cours']
+    && str_contains($t, '| ' . ($avant + 1) . ' | Faire une story Instagram'));
+tr_competences_ordre(['poste' => 'community-manager', 'action' => 'modifier', 'numero' => $avant + 1, 'bien_fait' => 'chaque promotion a sa story → avant son début']);
+$l = tr_competences('community-manager');
+ok('« change la ligne N » : seul ce qui est dit change (une flèche dans le texte ne casse pas les colonnes)', end($l) === ['Faire une story Instagram par promotion', 'preparer_post_facebook', 'chaque promotion a sa story -> avant son début']);
+tr_competences_ordre(['poste' => 'community-manager', 'action' => 'retirer', 'numero' => $avant + 1]);
+ok('« retire la ligne N »', count(tr_competences('community-manager')) === $avant);
+ok('un numéro inconnu est refusé', (function () { try { tr_competences_ordre(['poste' => 'community-manager', 'action' => 'retirer', 'numero' => 99]); return false; } catch (InvalidArgumentException $e) { return str_contains($e->getMessage(), 'numéro'); } })());
+$fx = tr_fiche_texte('community-manager', false);
+ok('il part dans le prompt du poste, aussi pour un consultant ou un franchisé ; la fiche n\'est pas coupée', str_contains($fx, "## Ce qu'il sait faire") && str_contains($fx, 'design system') && !str_contains(tr_fiche_texte('community-manager', true, true), 'coupé'));
+ok('Troop le change sur ordre : outil poste_savoir_faire, dans la fonction « Former les postes »', in_array('poste_savoir_faire', TR_FONCTIONS['former_postes'][2], true));
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

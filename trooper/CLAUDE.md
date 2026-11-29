@@ -269,6 +269,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     et ses 5 HUMEURS (`humeur_1` … `humeur_5` : ce qui le met dans chacune ; son bilan [[bilan:hN]] et son portrait
     suivent). Version 0 dans le code (`TR_FICHES`, `TR_FICHE_HUMEURS`) ; chaque changement validé est une ligne de
     `ai_tro_savoir` (genre `fiche`), l'ancienne passe « remplacée » : historique, retour à une version, version d'origine.
+  - CE QU'IL SAIT FAIRE (champ `competences`, 29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des
+    posts suivant le design system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en
+    fonction des campagnes commerciales… ») : une ligne par savoir-faire, « - ce qu'il sait faire → avec quoi (outils de
+    Troop, routes, règles) → bien fait quand ». Version 0 : `TR_FICHE_COMPETENCES` (les six postes) ; lu par
+    `tr_competences`, écrit par `tr_competences_ecrire` (une version de la fiche, validée). Partagé (consultants et
+    franchisés aussi), il part dans le prompt du poste — la fiche est coupée à 6 000 caractères (4 000 coupait ses leçons).
+    Back office : onglet « Ce qu'il sait faire » de chaque poste (tableau éditable) et, sur « Tous les postes », un tableau
+    de tous les postes. Troop : outil `poste_savoir_faire` (fonction `former_postes`) : lire, ajouter, modifier, retirer.
   - Les LEÇONS (genre `lecon`) : une idée chacune ; elles priment sur la fiche. « Partagée » : aussi pour les consultants
     et franchisés (sinon au siège).
   - La FORMATION CONTINUE, tout PROPOSÉ puis validé par le PDG (back office → Postes → « Fiche et formation ») : Troop
