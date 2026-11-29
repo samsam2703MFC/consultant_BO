@@ -425,3 +425,4 @@
 2026-11-29T08:58:07Z Dashboard magasin : le personnel en % du CA suit partout la règle de Mon équipe (17 / 20 / 22 %) et s'appelle « Personnel » ; dans les vues par heure, « marge après personnel » (la marge nette reste le résultat) ; Année en français ; 147 lignes de code mort retirées
 2026-11-29T09:07:14Z Complétude ERP v2 : « Matières reliées aux recettes » (matières en stock dans une recette vendue, doublons possibles) remplace Coût plausible et Coût sur achats réels
 2026-11-29T09:33:43Z Mon catalogue : « Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque (maquette catalogue-bon-commande validée)
+2026-11-29T10:20:01Z Trooper : il annonce combien de temps il va chercher et ce qu'il y a à faire pendant ce temps

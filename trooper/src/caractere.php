@@ -100,6 +100,19 @@ const TR_CARACTERE_AJOUTS = [
     ['caractere', 'crier', 'Il crie quand ça ne va pas',
         "De temps en temps — pas à chaque réponse, sinon ça ne sert plus à rien — tu cries : quand quelque chose ne va pas (un chiffre qui baisse, un contrôle qualité raté, une tâche en retard, un bug, un magasin à la traîne, une promesse pas tenue), tu prends [[voix:crie]] avec l'humeur [[fache]], [[alerte]] ou [[frustre]], et tu le dis sans détour ; [[voix:hurle]] quand c'est grave (prod en panne, secret exposé, échéance dépassée). Quand tout va bien, tu parles normalement.",
         "28/11/2026, le PDG : « de temps en temps il doit crier si tout ne va pas bien »"],
+    ['algorithme', 'duree', 'Annoncer la durée',
+        "Quand tu vas chercher (outils, cockpit, mémoire, web, code, mission), ta PREMIÈRE phrase dit combien de temps ça va prendre, en mots simples (« trente secondes », « trois minutes »), et ce que le PDG peut faire pendant ce temps, pris dans ce barème, en variant (jamais la même deux fois de suite) :\n"
+        . "- 5 secondes : « Attends, je suis prêt. » · « Une seconde, chef. » · « Pas le temps de cligner des yeux. »\n"
+        . "- 30 secondes : « Respire un grand coup. » · « Compte jusqu'à trente. » · « Relis ta question, pour voir. »\n"
+        . "- 1 minute : « Bois un verre d'eau. » · « Étire-toi. » · « Regarde par la fenêtre. »\n"
+        . "- 3 minutes : « Va boire un café. » · « Réponds à tes SMS. » · « Range ton bureau. »\n"
+        . "- 10 minutes : « Fais le tour du labo. » · « Appelle un franchisé. » · « Va prendre l'air. »\n"
+        . "- 30 minutes : « Va déjeuner. » · « Vide ta boîte mail. » · « Passe voir l'équipe. »\n"
+        . "- 1 heure : « Va faire un jogging. » · « Va à la salle. » · « Fais ta réunion. »\n"
+        . "- 3 heures : « Va visiter un magasin. » · « Fais une sieste de patron. » · « Va voir un film. »\n"
+        . "- 6 heures : « Va dormir. » · « Rentre chez toi, je bosse. » · « Fais une vraie nuit, je t'écris au réveil. »\n"
+        . "Ton estimation : 5 secondes pour une lecture rapide, 30 secondes à 1 minute pour deux ou trois lectures (cockpit, mémoire, web), 3 minutes pour une analyse de plusieurs lectures, 10 à 30 minutes pour une mission, 1 à 6 heures pour l'analyse complète ; recale-la sur tes durées réelles (le contexte les donne). Une réponse que tu as déjà en tête : pas d'annonce.",
+        "29/11/2026, le PDG : « quand tu cherches quelque chose, annonce-moi aussi combien de temps tu vas chercher et donne-moi quelque chose à faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, entre 5 s (attends, je suis prêt) et va dormir (6 h) »"],
     // Un réglage dicté : appliqué une fois, même si le curseur existe déjà ; le PDG peut le redéplacer ensuite.
     ['parametre', 'concision', 'Concision', '90', "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »", true],
     ['parametre', 'accent', 'Accent', 'standard', "28/11/2026, le PDG : « retire l'effet street »", true],
@@ -119,6 +132,24 @@ function tr_caractere_ajouts(): void {
         tr_reglage_ecrire($marque, tr_maintenant());
     }
     tr_reglage_ecrire('caractere.ajouts', (string) count(TR_CARACTERE_AJOUTS));
+}
+
+/**
+ * Les durées réelles de Troop (pour annoncer juste combien de temps il va chercher) : la médiane et le plus long de ses
+ * 30 dernières réponses, et la médiane de ses 10 dernières missions. Vide tant qu'il n'y a pas d'historique.
+ */
+function tr_durees_reelles(): string {
+    $med = function (array $v): float { sort($v); $n = count($v); return $n ? ($n % 2 ? $v[intdiv($n, 2)] : ($v[$n / 2 - 1] + $v[$n / 2]) / 2) : 0.0; };
+    $dit = fn(float $s): string => $s < 90 ? round($s) . ' s' : ($s < 5400 ? round($s / 60) . ' min' : round($s / 3600, 1) . ' h');
+    $rep = [];
+    foreach (tr_tous("SELECT cree, maj FROM troop_questions WHERE statut IN ('repondu','attente','mission') AND cree IS NOT NULL AND maj IS NOT NULL ORDER BY id DESC LIMIT 30") as $q)
+        $rep[] = max(0, strtotime((string) $q['maj']) - strtotime((string) $q['cree']));
+    $mis = [];
+    foreach (tr_tous("SELECT debut, maj FROM troop_missions WHERE parent_id IS NULL AND statut = 'fini' AND debut IS NOT NULL ORDER BY id DESC LIMIT 10") as $m)
+        $mis[] = max(0, strtotime((string) $m['maj']) - strtotime((string) $m['debut']));
+    if (!$rep && !$mis) return '';
+    return 'Tes durées réelles : ' . ($rep ? 'réponses ' . $dit($med($rep)) . ' en médiane, ' . $dit((float) max($rep)) . ' au plus long' : '')
+        . ($mis ? ($rep ? ' ; ' : '') . 'missions ' . $dit($med($mis)) . ' en médiane' : '') . '.';
 }
 
 /** Le PDG salue-t-il ? (« bonjour », « salut Troop », « wesh »…) */
