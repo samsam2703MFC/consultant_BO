@@ -494,7 +494,7 @@ button.eqp-fo-carte:hover{border-color:var(--muted-2)}
 .eqp-as-msg .big{font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--prize-ink);white-space:nowrap}
 .eqp-as-msg .big small{display:block;font-size:11px;font-weight:400;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .eqp-as-msg p{margin:0;font-size:14px;line-height:1.55}
-.eqp-as-msg b{color:#fff}
+.eqp-as-msg b{color:var(--ink)}
 .eqp-as-cols{display:grid;grid-template-columns:1fr 300px;gap:18px}
 .eqp-as-h{margin:0 0 8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .eqp-as-prop{display:grid;grid-template-columns:20px 1fr auto;gap:3px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
