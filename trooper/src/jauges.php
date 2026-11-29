@@ -124,15 +124,15 @@ const TR_JAUGES_DEFAUT = [
             'groupe' => '', 'filtre' => '', 'champ' => 'poses', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 60.0, 'poids' => 1, 'unite' => '% des rayons', 'op' => '%',
             'b' => ['source' => 'cockpit', 'chemin' => '/rayons/photos', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => 'total', 'agregat' => 'somme']],
     ],
-    // l'assistant technique (29/11/2026) : les invendus d'hier (en % du CA, magasins qui les déclarent), et la complétude des
-    // produits (recette liée, allergènes : /produits/completude, la ligne de chaque jauge). Ses photos sont jugées à la demande.
+    // l'assistant technique : l'analyse des photos (29/11/2026, Sam : « surtout de l'analyse photos ») — les photos des tâches du
+    // mois (/controles/qualite : une ligne par tâche, sa photo, sa note de 1 à 5, son état) : la part des photos notées qui sont
+    // conformes (4 ou 5), et la file des photos qui attendent un avis. Les photos elles-mêmes : l'outil photos_taches.
     'assistant-technique' => [
-        ['id' => 'invendus-hier', 'indicateur' => 'Les invendus d\'hier tiennent-ils, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/invendus?periode=jour&date={hier}', 'liste' => 'magasins',
-            'groupe' => 'magasin', 'filtre' => 'declare=1', 'champ' => 'part', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 2.0, 'bas' => 6.0, 'poids' => 2, 'unite' => '% du CA'],
-        ['id' => 'recettes-liees', 'indicateur' => 'Les produits vendus ont-ils leur recette ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
-            'groupe' => 'cle', 'filtre' => 'cle=recette', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 90.0, 'poids' => 1, 'unite' => '% des ventes'],
-        ['id' => 'allergenes', 'indicateur' => 'Les produits vendus ont-ils leurs allergènes ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
-            'groupe' => 'cle', 'filtre' => 'cle=allergenes', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 80.0, 'poids' => 1, 'unite' => '% des ventes'],
+        ['id' => 'photos-conformes', 'indicateur' => 'Les photos des tâches du mois sont-elles conformes, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/controles/qualite', 'liste' => 'lignes',
+            'groupe' => 'shop', 'filtre' => 'photo=1&note>=4', 'champ' => '#', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 80.0, 'poids' => 3, 'unite' => '% conformes', 'op' => '%',
+            'b' => ['source' => 'cockpit', 'chemin' => '/controles/qualite', 'liste' => 'lignes', 'groupe' => 'shop', 'filtre' => 'photo=1&note>=1', 'champ' => '#', 'agregat' => 'somme']],
+        ['id' => 'photos-a-noter', 'indicateur' => 'Combien de photos attendent leur avis, par magasin ?', 'source' => 'cockpit', 'chemin' => '/controles/qualite', 'liste' => 'lignes',
+            'groupe' => 'shop', 'filtre' => 'photo=1', 'champ' => '#etat=a_noter', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 40.0, 'poids' => 2, 'unite' => 'photos'],
     ],
     // le contrôle qualité : les tâches et les photos sont ses contrôles oui / non de départ (TR_CONTROLES_GRAINE) ; ici, les réclamations
     'controle-qualite' => [
@@ -429,12 +429,15 @@ function tr_jauge_lire_partie(array $c): array {
         if ($code !== 200) { $r['erreur'] = "HTTP $code"; return $r; }
         if ($c['liste'] !== '') {
             if (!is_array(tr_ctrl_lire($b, $c['liste']))) { $r['erreur'] = 'pas de liste « ' . $c['liste'] . ' » dans la réponse'; return $r; }
+            $vus = [];
             foreach (tr_ctrl_liste($b, $c) as $l) {
                 $v = is_bool($l['valeur']) ? ($l['valeur'] ? 1 : 0) : $l['valeur'];
                 if (is_numeric($v)) $r['magasins'][(string) $l['magasin']] = (float) $v;
+                if ($l['shop'] !== null) $vus[] = (int) $l['shop'];
             }
-            // un compte (#…) : un magasin ouvert absent de la liste filtrée en a zéro
-            if (str_starts_with($c['champ'], '#')) foreach (tr_ctrl_magasins() as $s) if (!isset($r['magasins'][$s['nom']])) $r['magasins'][$s['nom']] = 0.0;
+            // un compte (#…) : un magasin ouvert absent de la liste filtrée en a zéro — reconnu par son nom ou par son numéro
+            // (une liste qui nomme les magasins en court, « Halle », mais porte leur numéro : pas de doublon « Atelier by - Halle »)
+            if (str_starts_with($c['champ'], '#')) foreach (tr_ctrl_magasins() as $s) if (!isset($r['magasins'][$s['nom']]) && !in_array((int) $s['id'], $vus, true)) $r['magasins'][$s['nom']] = 0.0;
             ksort($r['magasins'], SORT_NATURAL | SORT_FLAG_CASE);
             $v = array_values($r['magasins']);
             if (!$v) { $r['erreur'] = 'aucun magasin lisible : pas de chiffre « ' . $c['champ'] . ' » dans la liste « ' . $c['liste'] . ' »'; return $r; }

@@ -87,7 +87,7 @@ function tr_outils(string $role): array {
     $noter = tr_o('noter', "Range une chose dans la mémoire de l'entreprise (pour le PDG et le futur repreneur). Une entrée par idée, décision, fait, procédure, personne, risque ou savoir-faire. Jamais de secret.",
         ['genre' => ['type' => 'string', 'enum' => TR_GENRES_MEMOIRE], 'titre' => $s('titre court'), 'contenu' => $s('le détail, compréhensible par un inconnu : quoi, pourquoi, qui, quand'), 'tags' => $s('mots-clés séparés par des virgules')],
         ['genre', 'titre', 'contenu']);
-    if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_marketing_module(), tr_outil_landing()]);
+    if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_photos(), tr_outil_marketing_module(), tr_outil_landing()]);
     if (($o = tr_outil_erp_moi()) !== null) $lecture[] = $o;   // un consultant, un franchisé : ses magasins, par l'ERP
     $lecture[] = tr_o('fiche_poste', 'La fiche d\'un poste (mission, KPI, méthode, règles…) et ce qu\'il a appris. À lire quand tu réponds en ce poste sans l\'avoir dans le contexte.',
         ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']);
@@ -239,6 +239,50 @@ Lectures (GET), les mêmes que le dashboard magasin et le back office du cockpit
 - Formation : /formation… ; Tablettes : /tablette/book, /tablette/objectifs, /tablette/remarques ; PWA : /pwa… ; IA : /ia…, /assistant…
 Une route inconnue répond 404 : essaie le segment voisin. Les données de clients et d'employés ne se répètent pas à voix haute.
 TXT;
+
+/**
+ * Les photos des magasins, à REGARDER (29/11/2026, Sam : « l'assistant technique, c'est surtout de l'analyse de photos ») :
+ * les photos des tâches d'un magasin un jour donné (/pwa/tasks/photos : la tâche, sa checklist, l'avis déjà posé), rendues
+ * en IMAGES à Claude (adresse signée, valable 20 minutes : tr_messages_photos ne la garde que dans le tour en cours).
+ */
+const TR_PHOTOS_MAX = 8;
+function tr_outil_photos(): array {
+    return tr_o('photos_taches', "Regarde les PHOTOS des tâches d'un magasin un jour donné (comptoirs, vitrines, chambre froide, étiquetage, produits…) : tu reçois les images elles-mêmes, avec la tâche, sa checklist et l'avis déjà posé (note de 1 à 5 : 5 exemplaire, 4 conforme, 3 non conforme mineur, 2 majeur, 1 critique). C'est l'outil de l'assistant technique : juge ce que tu VOIS (produits bien poussés, bien cuits, réguliers ; comptoir plein et rangé ; étiquettes lisibles), dis ta confiance, et compare à l'avis posé.",
+        ['magasin' => ['type' => 'string', 'description' => 'le magasin : son numéro ou son nom (ex. Halle)'], 'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD (défaut : hier)'],
+         'contient' => ['type' => 'string', 'description' => 'seulement les tâches dont la checklist ou la tâche contient ce mot (ex. comptoir, vitrine, étiquetage)'],
+         'seulement' => ['type' => 'string', 'enum' => ['toutes', 'a_noter', 'sous_conforme'], 'description' => 'a_noter : sans avis ; sous_conforme : note sous 4'],
+         'max' => ['type' => 'integer', 'description' => 'combien de photos (1 à ' . TR_PHOTOS_MAX . ', défaut 6)']], ['magasin']);
+}
+
+/** Les photos des tâches d'un magasin, en blocs pour Claude : [blocs, erreur ?]. */
+function tr_photos_taches(array $in): array {
+    $m = trim((string) ($in['magasin'] ?? '')); $mags = tr_ctrl_magasins(); $shop = null;
+    foreach ($mags as $s) if ((string) $s['id'] === $m || ($m !== '' && mb_stripos($s['nom'], $m) !== false)) { $shop = $s; break; }
+    if (!$shop) return ['Magasin inconnu : ' . ($mags ? implode(', ', array_map(fn($s) => $s['id'] . ' ' . $s['nom'], $mags)) : 'liste des magasins illisible'), true];
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($in['date'] ?? '')) ? (string) $in['date'] : date('Y-m-d', strtotime('-1 day'));
+    [$code, $r] = tr_cockpit_api('GET', '/pwa/tasks/photos', ['shop' => (string) $shop['id'], 'date' => $date], null, 'cockpit', 60);
+    $j = json_decode($r, true);
+    if ($code !== 200 || !is_array($j)) return ["Photos illisibles (HTTP $code).", true];
+    $mot = mb_strtolower(trim((string) ($in['contient'] ?? ''))); $seul = (string) ($in['seulement'] ?? 'toutes');
+    $max = max(1, min(TR_PHOTOS_MAX, (int) ($in['max'] ?? 6)));
+    $ph = array_values(array_filter((array) ($j['photos'] ?? []), function ($p) use ($mot, $seul) {
+        if (!is_array($p) || !preg_match('~^https://~', (string) ($p['photo'] ?? ''))) return false;
+        if ($mot !== '' && !str_contains(mb_strtolower(($p['checklist'] ?? '') . ' ' . ($p['tache'] ?? '')), $mot)) return false;
+        $n = $p['avis']['note'] ?? null;
+        return $seul === 'a_noter' ? $n === null : ($seul === 'sous_conforme' ? ($n !== null && (int) $n < 4) : true);
+    }));
+    $tot = count($ph); $ph = array_slice($ph, 0, $max);
+    $tete = "{$shop['nom']}, le $date : $tot photo(s)" . ($mot !== '' ? " (« $mot »)" : '') . ($tot > $max ? ", les $max premières" : '') . '.' . ($j['api']['erreur'] ?? null ? ' Le panel dit : ' . $j['api']['erreur'] : '');
+    if (!$ph) return [$tete . ' Aucune photo à regarder.', false];
+    $blocs = [['type' => 'text', 'text' => $tete]];
+    foreach ($ph as $i => $p) {
+        $a = (array) ($p['avis'] ?? []);
+        $blocs[] = ['type' => 'text', 'text' => sprintf('Photo %d — %s (tâche %s)%s', $i + 1, $p['checklist'] ?? '?', $p['taskId'] ?? '?',
+            isset($a['note']) ? " — avis posé : {$a['note']}/5" . (!empty($a['comment']) ? ' « ' . mb_substr((string) $a['comment'], 0, 200) . ' »' : '') : ' — sans avis')];
+        $blocs[] = ['type' => 'image', 'source' => ['type' => 'url', 'url' => (string) $p['photo']]];
+    }
+    return [$blocs, false];
+}
 
 function tr_outil_cockpit(): array {
     return tr_o('cockpit_lire', "Lit les données de L'Atelier By comme le dashboard magasin et le back office du cockpit (lecture seule : rien ne s'écrit).\n" . TR_COCKPIT_ROUTES,
@@ -407,6 +451,7 @@ function tr_outil_statut(string $nom, $in): array {
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
         'cockpit_lire' => ['cherche', 'Je regarde le cockpit : ' . ($d['chemin'] ?? '')],
+        'photos_taches' => ['cherche', 'Je regarde les photos : ' . ($d['magasin'] ?? '')],
         'formation_lire' => ['lit-code', 'J\'ouvre la Formation : ' . ($d['chemin'] ?? '')],
         'formation_ecrire' => ['memorise', 'J\'écris dans la Formation : ' . ($d['pourquoi'] ?? ($d['chemin'] ?? ''))],
         'web_search' => ['cherche', 'Je cherche sur le web'],
@@ -627,6 +672,9 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
+            case 'photos_taches':
+                if (!tr_cockpit()) return ['les photos des magasins se lisent depuis le cockpit (consultant_BO)', true];
+                return tr_photos_taches($in);
             case 'cockpit_lire': {
                 if (!tr_cockpit()) return ['les données du cockpit n\'existent que dans consultant_BO', true];
                 [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])), null, 'cockpit');

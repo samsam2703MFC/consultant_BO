@@ -92,6 +92,12 @@ function tr_messages_photos(array $msgs): array {
                 ? (object) ['type' => 'image', 'source' => (object) ['type' => 'base64', 'media_type' => (string) ($b->media_type ?? 'image/jpeg'), 'data' => base64_encode((string) file_get_contents($f))]]
                 : (object) ['type' => 'text', 'text' => is_file($f) ? '(une photo envoyée plus tôt)' : '(une photo, plus disponible)'];
         }
+        // les photos des magasins (outil photos_taches) : leur adresse signée expire ; hors du tour en cours, un rappel
+        if ($derniere !== null && $k < $derniere) foreach ($m->content as $b) {
+            if (!is_object($b) || ($b->type ?? '') !== 'tool_result' || !is_array($b->content ?? null)) continue;
+            foreach ($b->content as $j => $c) if (is_object($c) && ($c->type ?? '') === 'image' && (($c->source->type ?? '') === 'url'))
+                $b->content[$j] = (object) ['type' => 'text', 'text' => '(photo regardée plus tôt)'];
+        }
     }
     return $msgs;
 }
@@ -388,7 +394,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
             if ($src === '' && $nom === 'chercher_code') $src = 'code : ' . mb_substr((string) ($b->input->motif ?? ''), 0, 40);
             if ($src !== '' && !in_array($src, $res['sources'], true)) $res['sources'][] = $src;
         }
-        $r = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => $txt === '' ? '(vide)' : $txt];
+        $r = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => $txt === '' || $txt === [] ? '(vide)' : $txt];   // un tableau : des blocs (texte, images)
         if ($err) $r['is_error'] = true;
         $resultats[] = $r;
     }
