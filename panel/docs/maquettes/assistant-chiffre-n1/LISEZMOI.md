@@ -9,6 +9,8 @@ fourchette de budget disponible (par semaine) et par jour ». Conception : `docs
 | `avant.png` | l'étape 1 telle qu'elle est : les vignettes des jours, leurs % sur le budget du mois |
 | `apres.png` | **la variante A, choisie** : un tableau sans badge (heures prévues, budget, CA N-1 +6 %, commandes N-1), la colonne Semaine, le pied « CA de la semaine · budget » |
 | `v4-badges-ecartee.png` | la version à pastilles, écartée (« éviter les badges, c'est surchargé ») |
+| `ecran.png` | **l'écran livré**, étape 1 (même fausse API) : il reprend `apres.png` |
+| `ecran-etape3.png` | l'écran livré, étape « Le chiffre » : le CA N-1 +6 %, une proposition qui coupe dans un temps mort habituel |
 | `variante-b-barres-ecartee.png` | la variante B, des barres et la fourchette en zone verte, écartée (la zone est trop fine pour se lire) |
 
 **Comment elles sont faites.** Le vrai dashboard, site assemblé servi en local, avec la fausse API des vidéos
