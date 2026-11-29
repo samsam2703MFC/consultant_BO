@@ -1,6 +1,7 @@
 <?php
 // GET : la table (règles, réglages) et son historique.
 // POST {op: ecrire, type, cle, texte, libelle?, raison?, actif?} · {op: revenir, id (historique)}
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();

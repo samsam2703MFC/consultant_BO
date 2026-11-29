@@ -18,8 +18,11 @@ $v($prefixe !== '' && count(REORG_TABLES['TRO']) === 13, 'le registre donne les 
 
 // La base d'avant : les mêmes tables sous l'ancien préfixe, avec des données.
 $pdo = new PDO("sqlite:$base", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-foreach (TR_TABLES as $sql) $pdo->exec(str_replace(['ai_tro_', 'AUTO_INCREMENT'], [$prefixe, 'AUTOINCREMENT'], $sql));
-foreach (TR_INDEX as $sql) $pdo->exec(str_replace('ai_tro_', $prefixe, $sql));
+// Seules les 13 tables du registre existaient avant ; les colonnes et la table ajoutées depuis viennent après.
+$avant = static fn(string $sql): bool => (bool) preg_match('/(?:TABLE IF NOT EXISTS|ON) (ai_tro_\w+)/', $sql, $m) && in_array($m[1], REORG_TABLES['TRO'], true)
+    && !str_contains($sql, 'personne_id');
+foreach (array_filter(TR_TABLES, $avant) as $sql) $pdo->exec(str_replace(['ai_tro_', 'AUTO_INCREMENT'], [$prefixe, 'AUTOINCREMENT'], $sql));
+foreach (array_filter(TR_INDEX, $avant) as $sql) $pdo->exec(str_replace('ai_tro_', $prefixe, $sql));
 $pdo->exec("INSERT INTO {$prefixe}memoire (genre, titre, contenu, cree, maj) VALUES ('idee', 'Ouvrir à Liège', 'avant 2027', '2026-11-01', '2026-11-01')");
 $pdo->exec("INSERT INTO {$prefixe}reglages (cle, val, secret, maj) VALUES ('budget.jour', '3', 0, '2026-11-29')");
 $pdo = null;
@@ -31,7 +34,8 @@ $p = tr_pdo();
 
 $tables = $p->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")->fetchAll(PDO::FETCH_COLUMN);
 $v(!array_filter($tables, fn($t) => str_starts_with($t, $prefixe)), 'plus aucune table sous l\'ancien préfixe');
-$v(count(array_filter($tables, fn($t) => str_starts_with($t, 'ai_tro_'))) === 13, 'les 13 tables sous ai_tro_');
+$v(!array_diff(REORG_TABLES['TRO'], $tables), 'les 13 tables du registre sous ai_tro_');
+$v((int) $p->query("SELECT COUNT(*) FROM ai_tro_memoire WHERE personne_id = 0")->fetchColumn() === 1, 'la colonne personne_id est ajoutée : la note d\'avant est au PDG (0)');
 $m = $p->query("SELECT titre, contenu FROM ai_tro_memoire")->fetchAll(PDO::FETCH_ASSOC);
 $v(count($m) === 1 && $m[0]['titre'] === 'Ouvrir à Liège', 'la mémoire d\'avant est là, sous ai_tro_memoire');
 $v($p->query("SELECT val FROM ai_tro_reglages WHERE cle = 'budget.jour'")->fetchColumn() === '3', 'les réglages d\'avant sont gardés (budget.jour = 3)');

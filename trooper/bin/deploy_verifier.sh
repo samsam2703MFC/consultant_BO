@@ -25,3 +25,8 @@ tr_vis=$(timeout 90 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.p
 log "Trooper : ${tr_vis:-visuels : pas de réponse}"
 tr_diag=$(timeout 60 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" diag 2>&1 | tail -n 3 || true)
 log "Trooper : diagnostic → ${tr_diag:-rien}"
+# Le back office (29/11/2026) : la page s'ouvre, son API exige une vraie connexion (401 sans).
+tr_bo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/trooper/admin/" 2>/dev/null || echo 000)
+tr_bo_api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1/trooper/api/admin.php" 2>/dev/null || echo 000)
+log "Trooper : back office /trooper/admin/ → HTTP ${tr_bo} ; API admin.php → HTTP ${tr_bo_api} (401 attendu : connexion)"
+[[ "$tr_bo_api" == "401" ]] || warn "Trooper : l'API du back office ne demande pas de connexion (HTTP ${tr_bo_api}) — à vérifier."

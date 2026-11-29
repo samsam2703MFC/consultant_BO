@@ -1,6 +1,7 @@
 <?php
 // GET ?genre=&q= : la mémoire et ses compteurs (idées, décisions…, plus classes, dépôts, API).
 // POST {op: ajouter|modifier|archiver, …}
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();

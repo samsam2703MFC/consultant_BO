@@ -2,6 +2,7 @@
 // L'analyse complète et l'audit (29/11/2026, Sam : « un bouton analyse complète et audit, seulement sur demande expresse
 // de ma part ») : GET → son plafond, celle qui tourne et la dernière (avec ce qu'elle a coûté) ; POST {op: lancer} → la
 // lance (le bouton de la roue, après la confirmation du PDG), sous le plafond budget.audit, hors du plafond du jour.
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();

@@ -5,5 +5,7 @@ require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $o = tr_objectif_jour();
     // Au-delà de 100 % de l'objectif du jour, Troop danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant »).
-    tr_json(['texte' => tr_phrase_accueil(), 'objectif' => $o, 'danse' => $o !== null && $o['pct'] >= 100]);
+    // Seuil, durée, danses et texte : le back office (src/personnalisation.php).
+    tr_json(['texte' => tr_phrase_accueil(), 'objectif' => $o, 'danse' => tr_danse_pour($o, 'ouverture'), 'danse_cfg' => tr_danse_cfg(),
+        'humeurs' => tr_humeurs()['bilans']]);
 });

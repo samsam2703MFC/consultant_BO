@@ -1,0 +1,79 @@
+<?php
+// Le back office de Troop (29/11/2026, Sam : « un vrai back office avec qui a accès à quoi, tous les postes et
+// fonctions… complet et super paramétrable, avec les humeurs, les danses ») : /trooper/admin/. Le PDG seulement, et
+// toujours avec une vraie connexion (l'ERP, compte du siège, ou le mot de passe du siège du cockpit) : il contient les
+// noms et les téléphones des personnes.
+// GET : tout. POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
+define('TR_PDG_SEUL', 1);
+define('TR_AUTH_REELLE', 1);
+require __DIR__ . '/_amorce.php';
+
+/** Les magasins du réseau (pour cocher ceux d'une personne) : la liste du cockpit, gardée une heure. */
+function tr_bo_magasins(): array {
+    $c = json_decode((string) tr_reglage('bo.magasins', ''), true);
+    if (is_array($c) && (int) ($c['le'] ?? 0) > time() - 3600) return $c['l'];
+    $l = [];
+    try {
+        [$code, $r] = tr_cockpit_api('GET', '/stores', [], null, 'cockpit', 20);
+        foreach ($code === 200 ? (json_decode($r, true) ?: []) : [] as $s)
+            if (is_array($s) && (int) ($s['id'] ?? 0) > 0) $l[] = ['id' => (int) $s['id'], 'nom' => (string) ($s['nom'] ?? ''), 'fr' => (string) ($s['fr'] ?? ''), 'ouvert' => ($s['status'] ?? '') === 'Ouvert'];
+    } catch (Throwable $e) { error_log('trooper bo magasins : ' . $e->getMessage()); }
+    if ($l) tr_reglage_ecrire('bo.magasins', json_encode(['le' => time(), 'l' => $l], JSON_UNESCAPED_UNICODE));
+    return $l;
+}
+
+tr_api(function () {
+    $in = tr_entree();
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $op = (string) ($in['op'] ?? '');
+        try {
+            switch ($op) {
+                case 'ouverture': tr_reglage_ecrire('acces.ouvert', !empty($in['ouvert']) ? '1' : '0'); break;
+                case 'pdg': {
+                    $t = array_values(array_unique(array_filter(array_map('tr_telephone_normal', is_array($in['telephones'] ?? null) ? $in['telephones'] : explode(',', (string) ($in['telephones'] ?? ''))))));
+                    if (!$t) throw new InvalidArgumentException('au moins un téléphone de PDG (+32…)');
+                    $moi = tr_moi();
+                    if (($moi['telephone'] ?? '') !== '' && !in_array($moi['telephone'], $t, true)) throw new InvalidArgumentException('ton propre téléphone doit rester dans la liste (sinon tu perds l\'accès)');
+                    tr_reglage_ecrire('acces.pdg', implode(',', $t));
+                    break;
+                }
+                case 'profils': tr_profils_ecrire(is_array($in['profils'] ?? null) ? $in['profils'] : []); break;
+                case 'personne': $in['id'] = tr_personne_ecrire($in); break;
+                case 'budget': {
+                    foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau'] as $k => $cle) {
+                        if (!array_key_exists($k, $in)) continue;
+                        $v = str_replace(',', '.', trim((string) $in[$k]));
+                        if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");
+                        tr_reglage_ecrire($cle, $v);
+                    }
+                    break;
+                }
+                case 'poste': tr_poste_ecrire((string) ($in['id'] ?? ''), $in); break;
+                case 'humeurs': tr_humeurs_ecrire($in); break;
+                case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
+                case 'parametre': {
+                    $cle = (string) ($in['cle'] ?? '');
+                    if (!in_array($cle, ['humour', 'franchise', 'concision', 'autonomie'], true)) throw new InvalidArgumentException('réglage inconnu');
+                    $v = (string) (int) ($in['valeur'] ?? -1);
+                    if ((int) $v < 0 || (int) $v > 100) throw new InvalidArgumentException('de 0 à 100');
+                    tr_regle_ecrire('parametre', $cle, $v, 'pdg', 'back office');
+                    break;
+                }
+                default: tr_erreur('opération inconnue');
+            }
+        } catch (InvalidArgumentException $e) { tr_erreur($e->getMessage(), 422); }
+    }
+    $parametres = array_column(tr_tous("SELECT cle, texte FROM ai_tro_regles WHERE type = 'parametre'"), 'texte', 'cle');
+    tr_json([
+        'moi' => tr_moi_public(),
+        'acces' => tr_acces_etat() + ['pdg_telephones' => tr_pdg_telephones()],
+        'postes' => tr_postes_bo(),
+        'humeurs' => tr_humeurs(),
+        'danse' => tr_danse_cfg(),
+        'danses' => TR_DANSES,
+        'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
+        'magasins' => tr_cockpit() ? tr_bo_magasins() : [],
+        'activite' => tr_tous("SELECT q.id, q.texte, q.statut, q.cree, q.personne_id, p.nom, p.profil FROM ai_tro_questions q JOIN ai_tro_personnes p ON p.id = q.personne_id
+            WHERE q.personne_id > 0 AND p.profil <> 'pdg' ORDER BY q.id DESC LIMIT 40"),
+    ]);
+});
