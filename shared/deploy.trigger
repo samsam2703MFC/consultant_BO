@@ -416,3 +416,4 @@
 2026-11-29T07:04:15Z Trooper : économe (Sonnet 5.5, effort Élevé, contexte 100 000 jetons, budget du jour 3 $, dépenses dans le diagnostic)
 2026-11-29T07:14:41Z ERP Reklamacje : « Pobierz nowe » dit ce que les boutiques ont rendu (nouvelles, déjà là, échecs et leur raison, erreurs de récupération) au lieu de « Reklamacje zaktualizowane »
 2026-11-29T07:19:05Z Trooper : plafond de 3 € par jour, vérifié avant chaque appel à Claude
+2026-11-29T07:38:05Z ERP Reklamacje : « Decyzja spoza ERP » — décision envoyée au panel par la clé CMP-… d'une réclamation jamais reçue par l'ERP (migration 260, journal sur la page)

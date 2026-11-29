@@ -62,6 +62,8 @@ final class MemSync extends ComplaintShopSyncRepository
     {
         $this->records[] = compact('idComplaint', 'sent', 'httpCode', 'message', 'status', 'qty');
     }
+    public array $external = [];
+    public function recordExternal(array $row): void { $this->external[] = $row; }
 }
 /** Le panel simulé : rend la réponse préparée et garde ce qui lui a été envoyé. */
 final class PanelStub extends ComplaintCollectorService
@@ -193,6 +195,46 @@ check($R['pulled'] === 0 && str_contains(ComplaintCollectorService::reportText($
 $svc->byUrl = ['/complaints/pull' => [401, '{"message":"Invalid signature"}', null]];
 $R = $svc->runManualCollector();
 check(count($R['errors']) === 1 && str_contains($R['errors'][0], 'HTTP 401: Invalid signature'), 'la récupération refusée par le panel est dite', json_encode($R['errors']));
+
+echo "Décision par clé, pour une réclamation absente de l'ERP\n";
+$svc->byUrl = []; $svc->reply = [200, '{"ok":true}', null]; $svc->calls = [];
+$r = $svc->sendExternalDecision(3, 'cmp-3-02224af0661e0883', 'REJECTED', 'Doublon de la réclamation du 23/11, déjà acceptée et remplacée.', true, null, null, 7);
+check($r['sent'] === true && $r['key'] === 'CMP-3-02224AF0661E0883', 'refus envoyé (clé remise en majuscules)', json_encode($r));
+check(count($svc->calls) === 2 && $svc->calls[0]['body']['acceptance_status'] === 'IN_REVIEW' && $svc->calls[1]['body']['acceptance_status'] === 'REJECTED',
+    'd’abord « en vérification », puis la décision', json_encode(array_column(array_column($svc->calls, 'body'), 'acceptance_status')));
+$b = $svc->calls[1]['body'];
+check($b['complaint_key'] === 'CMP-3-02224AF0661E0883' && $b['franchisee_uid'] === 'shop-3' && $b['compensation_method'] === null && $b['accepted_qty'] === 0
+    && $b['closed_on'] !== null && str_starts_with($b['production_response'], 'Doublon'), 'refus produit : sans compensation, 0 accepté, clos', json_encode($b));
+check(in_array('X-Signature: ' . hash_hmac('sha256', $svc->calls[1]['raw'], hex2bin($secret)), $svc->calls[1]['headers'], true), 'signé avec la clé de la boutique');
+$x = end($sync->external);
+check($x['key'] === 'CMP-3-02224AF0661E0883' && $x['status'] === 'REJECTED' && $x['sent'] === true && $x['id_user'] === 7 && $x['type'] === 'PRODUCT', 'gardé (n_complaint_external_decision)', json_encode($x));
+
+$svc->calls = [];
+$r = $svc->sendExternalDecision(3, 'CMP-3-89E67C5B4B9C56E1', 'ACCEPTED', 'Merci, c’est pris en compte avec nos chauffeurs.', false);
+$b = $svc->calls[1]['body'] ?? [];
+check($r['sent'] === true && $b['acceptance_status'] === 'ACCEPTED' && !array_key_exists('accepted_qty', $b) && !array_key_exists('compensation_method', $b) && $b['closed_on'] === null,
+    'livraison acceptée : ni quantité ni compensation', json_encode($b));
+check(end($sync->external)['type'] === 'NON_PRODUCT', 'gardée comme « inna »');
+
+$svc->calls = [];
+$r = $svc->sendExternalDecision(3, 'CMP-3-AAAABBBBCCCCDDDD', 'ACCEPTED', '', true, 'REFUND', 1.0);
+$b = $svc->calls[1]['body'] ?? [];
+check($r['sent'] === true && $b['compensation_method'] === 'REFUND' && $b['accepted_qty'] === 1, 'acceptation produit : compensation et quantité de la boutique', json_encode($b));
+$r = $svc->sendExternalDecision(3, 'CMP-3-AAAABBBBCCCCDDDD', 'ACCEPTED', '', true);
+check($r['sent'] === false && str_contains($r['message'], 'ilość'), 'acceptation produit sans quantité : refusée', json_encode($r));
+
+$n = count($svc->calls);
+$r = $svc->sendExternalDecision(3, 'CMP-3-02C3439662F45F26', 'REJECTED', 'x x x', true);
+check($r['sent'] === false && str_contains($r['message'], 'jest w ERP') && count($svc->calls) === $n, 'une réclamation présente dans l’ERP : décidée dans la liste, pas ici');
+$r = $svc->sendExternalDecision(3, 'ORD-3-123', 'REJECTED', 'x x x', true);
+check($r['sent'] === false && str_contains($r['message'], 'klucz') && count($svc->calls) === $n, 'une clé qui n’est pas CMP-… : refusée');
+$r = $svc->sendExternalDecision(9, 'CMP-9-AAAABBBBCCCCDDDD', 'REJECTED', 'x x x', true);
+check($r['sent'] === false && str_contains($r['message'], 'Konfiguracja') && count($svc->calls) === $n, 'client sans boutique : refusée, rien envoyé', json_encode($r));
+
+$svc->byUrl = ['/complaints/update' => [409, '{"message":"COMPLAINT_ALREADY_CLOSED"}', null]];
+$r = $svc->sendExternalDecision(3, 'CMP-3-4E6379CA342BBDBF', 'REJECTED', 'Réclamation de test.', true);
+check($r['sent'] === false && str_contains($r['message'], 'HTTP 409: COMPLAINT_ALREADY_CLOSED'), 'le refus du panel est rendu', $r['message']);
+check(end($sync->external)['sent'] === false && end($sync->external)['code'] === 409, 'et gardé');
 
 echo "\n" . ($ko ? "{$ko} échec(s), {$ok} réussi(s)\n" : "tout passe ({$ok})\n");
 exit($ko ? 1 : 0);

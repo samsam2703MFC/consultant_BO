@@ -40,6 +40,9 @@ class ComplaintController extends BaseController
             }
             unset($c);
         }
+        // Decyzja dla reklamacji spoza ERP (29.11.2026) : les clients franchisés et les décisions déjà envoyées par clé.
+        $data['franchise_clients'] = $this->complaintService->franchiseClients();
+        $data['external_decisions'] = $this->shopSync->externalAll(30);
         $data['next_shipping'] = $this->complaintService->getNextShippingDates();
         // [243] Przełącznik « Lista / Wykres » : dane osi czasu (błąd nie blokuje listy).
         try {
@@ -125,6 +128,42 @@ class ComplaintController extends BaseController
      * acceptée dans l'unité du panel, quand il compte autrement que l'ERP (un carton « 6 x 1 l » = 1 au panel, 6 pièces
      * ici) ; la quantité de l'ERP, elle, ne change pas.
      */
+    /**
+     * POST {id_customer, keys, status, response, type, compensation?, qty?} — décision pour des réclamations du panel absentes
+     * de l'ERP (29.11.2026), par leur clé (CMP-…), une ou plusieurs (même décision).
+     */
+    #[Route('POST', '/ajax/franchise-complaints/external-decision')]
+    public function ajaxExternalDecision()
+    {
+        $d = $this->getJson(Request::createFromGlobals());
+        $keys = is_array($d['keys'] ?? null) ? $d['keys'] : preg_split('/[\s,;]+/', (string) ($d['keys'] ?? ''));
+        $keys = array_values(array_unique(array_filter(array_map(fn($k) => strtoupper(trim((string) $k)), $keys))));
+        if (!$keys || count($keys) > 20) {
+            return $this->json(['message' => 'Podaj od 1 do 20 kluczy reklamacji (CMP-…).'], 422);
+        }
+        $idCustomer = (int) ($d['id_customer'] ?? 0);
+        $status = (string) ($d['status'] ?? '');
+        $response = trim((string) ($d['response'] ?? ''));
+        if ($idCustomer <= 0 || !in_array($status, ['ACCEPTED', 'REJECTED'], true)) {
+            return $this->json(['message' => 'Wybierz klienta i decyzję.'], 422);
+        }
+        if ($status === 'REJECTED' && mb_strlen($response) < 3) {
+            return $this->json(['message' => 'Odrzucenie wymaga uzasadnienia (min. 3 znaki).'], 422);
+        }
+        if (mb_strlen($response) > 2000) {
+            return $this->json(['message' => 'Odpowiedź jest za długa (max 2000 znaków).'], 422);
+        }
+        $product = ($d['type'] ?? 'PRODUCT') !== 'NON_PRODUCT';
+        $qty = isset($d['qty']) && $d['qty'] !== '' && is_numeric($d['qty']) ? (float) $d['qty'] : null;
+        $id = user('id');
+        $results = [];
+        foreach ($keys as $key) {
+            $results[] = $this->complaintCollectorService->sendExternalDecision($idCustomer, $key, $status, $response, $product,
+                $d['compensation'] ?? null, $qty, $id ? (int) $id : null);
+        }
+        return $this->json(['results' => $results, 'sent' => count(array_filter($results, fn($r) => $r['sent']))]);
+    }
+
     #[Route('POST', '/ajax/franchise-complaints/{id:\d+}/resend')]
     public function ajaxResendFranchiseComplaint($id)
     {
