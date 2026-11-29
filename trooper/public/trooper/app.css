@@ -228,12 +228,13 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 .fb-img { display: block; width: 100%; max-height: 420px; object-fit: cover; background: #f0f2f5; }
 .fb-barre { display: flex; justify-content: space-around; border-top: 1px solid #dddfe2; padding: 8px 0; color: #65676b; font-size: 13px; font-weight: 600; }
 
-/* Le rôle qui répond (29/11/2026) : son portrait en tête de la réponse ; le petit robot s'efface ; il bouge doucement
-   pendant qu'il parle. */
-.b.lui .poste { display: block; width: 100%; max-width: 280px; height: auto; border-radius: 12px; margin: 2px 0 8px; }
-#vue-troop.scene.poste-on .robot, #vue-troop.scene.poste-on .onde { visibility: hidden; }
-#vue-troop.scene.poste-on .pile { margin-left: 12px; }
-#vue-troop.scene.poste-on .b.lui.actuel::after { display: none; }
-#vue-troop:has(#onde.on) .b.lui .poste { animation: poste-parle .45s ease-in-out infinite alternate; transform-origin: 50% 90%; }
-@keyframes poste-parle { from { transform: translateY(0) rotate(-.6deg); } to { transform: translateY(-2px) rotate(.6deg); } }
-@media (prefers-reduced-motion: reduce) { #vue-troop:has(#onde.on) .b.lui .poste { animation: none; } }
+/* Le rôle qui répond (29/11/2026, second jeu du design : « je refais les visuels pour les utiliser comme Troop ») :
+   le personnage du poste prend la place du robot (fond retiré, halo de l'humeur gardé) ; il bouge doucement quand il
+   parle. */
+.robot .poste { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
+#vue-troop.poste-on .robot > div, #vue-troop.poste-on .robot::before { display: none; }
+#vue-troop.scene.poste-on .robot { width: 150px; height: 131px; }
+#vue-troop.scene.poste-on .pile { margin-left: 132px; }
+#vue-troop:has(#onde.on) .robot .poste { animation: poste-parle .45s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+@keyframes poste-parle { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-3px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { #vue-troop:has(#onde.on) .robot .poste { animation: none; } }
