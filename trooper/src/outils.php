@@ -113,8 +113,8 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
-            tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
-                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']),
+            tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager ») ; poste « tous » : un rapport par poste (« fais les rapports de chaque poste »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
+                ['poste' => ['type' => 'string', 'enum' => array_merge(array_keys(TR_ROLES), ['tous'])]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
                 ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'texte' => $s('la leçon (ou le champ de fiche COMPLET réécrit)'),
                  'raison' => $s('ce que le PDG a dit'), 'champ' => ['type' => 'string', 'enum' => array_keys(TR_FICHE_CHAMPS), 'description' => 'seulement pour corriger un champ de la fiche']],
@@ -388,6 +388,10 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
     try {
         switch ($nom) {
             case 'lancer_rapport':
+                if ($txt('poste') === 'tous') {
+                    $r = tr_rapports_tous();
+                    return ['Rapports lancés : ' . implode(' ; ', array_map(fn($k, $v) => $k . (is_int($v) ? ' (#' . $v . ')' : ' : ' . $v), array_keys($r), $r)) . ". Ils arrivent dans l'onglet Questions.", false];
+                }
                 $q = tr_rapport_lancer($txt('poste'), 'demande');
                 return ["Rapport lancé (question #$q) : il arrive dans l'onglet Questions d'ici quelques minutes.", false];
             case 'fiche_poste':

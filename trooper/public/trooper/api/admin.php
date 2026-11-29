@@ -61,6 +61,7 @@ tr_api(function () {
                 // Les rapports des postes (src/rapports.php).
                 case 'rapport_cfg': tr_rapport_cfg_ecrire((string) ($in['poste'] ?? ''), $in); break;
                 case 'rapport_lancer': tr_rapport_lancer((string) ($in['poste'] ?? ''), 'demande'); break;
+                case 'rapports_tous': $GLOBALS['TR_RAPPORTS_TOUS'] = tr_rapports_tous(); break;
                 case 'formation_auto': tr_reglage_ecrire('formation.auto_valider', !empty($in['auto']) ? '1' : '0'); break;
                 case 'reviser': {
                     set_time_limit(300);
@@ -94,6 +95,7 @@ tr_api(function () {
         'fiche_partagee' => TR_FICHE_PARTAGEE,
         'formation_auto' => tr_formation_auto(),
         'rapports' => tr_rapports_bo(),
+        'rapports_tous' => $GLOBALS['TR_RAPPORTS_TOUS'] ?? null,
         'frequences' => TR_RAPPORT_FREQUENCES,
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),

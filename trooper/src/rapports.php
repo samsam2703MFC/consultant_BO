@@ -104,15 +104,24 @@ function tr_rapport_lancer(string $role, string $pourquoi = 'demande', bool $aut
     $consigne = "Tu es le poste « {$roles[$role][0]} » de Troop, l'assistant du PDG de L'Atelier By. Rédige ton RAPPORT pour le PDG.\n"
         . 'Période : ' . tr_rapport_periode($freq) . ".\n"
         . "Lis les VRAIES données avec tes outils (jamais un chiffre inventé ; une donnée manquante se dit). Suis ta fiche ci-dessous : tes KPI et leurs seuils, ta méthode, ton ton.\n"
-        . "Le rapport (markdown, court, lisible sur un téléphone) : 1. ton bilan en une phrase ; 2. les chiffres clés face à la période de comparaison ; 3. ce qui va, ce qui ne va pas ; 4. trois actions au plus, concrètes (qui, quoi, quand).\n"
-        . "Un graphique (outil graphique) quand il y a une évolution ou plus de 3 chiffres à comparer, avec les rôles realise / precedent / objectif.\n"
+        . "Le rapport (markdown, court, lisible sur un téléphone) commence par ton bilan en une phrase, puis suit EXACTEMENT le modèle « Son rapport » de ta fiche (ses sections dans l'ordre, ses sources, son graphique avec les rôles realise / precedent / objectif). Une section sans donnée se dit en une ligne, elle ne disparaît pas.\n"
         . "Termine par rendre_rapport : le rapport, un résumé de deux phrases (dit à voix haute au PDG) et ton bilan de 1 (très content) à 5 (pas content du tout), selon ta fiche et les faits.\n\n"
-        . tr_fiche_texte($role, true);
+        . tr_fiche_texte($role, true, true);
     $p = tr_mission_parent('groupe', $titre, '', $qid, ['rapport' => $role]);
     tr_mission_enfant($p, 'rapport', $titre, $consigne, ['role' => $role, 'question_id' => $qid, 'frequence' => $freq, 'pourquoi' => $pourquoi]);
     tr_reglage_ecrire("rapports.dernier.$role", tr_maintenant());
     tr_ordonnancer();
     return $qid;
+}
+
+/** Tous les rapports maintenant (« faire les rapports pour chaque poste ») : chaque poste actif, à la demande. */
+function tr_rapports_tous(): array {
+    $out = [];
+    foreach (array_keys(tr_roles()) as $role) {
+        try { $out[$role] = tr_rapport_lancer($role, 'demande'); }
+        catch (InvalidArgumentException $e) { $out[$role] = $e->getMessage(); }
+    }
+    return $out;
 }
 
 /** L'heure venue : les rapports dont le créneau est passé et pas encore fait partent. Rend ce qui est parti ou sauté. */

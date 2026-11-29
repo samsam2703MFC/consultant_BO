@@ -60,7 +60,8 @@ ok('… et son graphique', count(array_filter($q['actions'], fn($a) => $a['genre
 $req = array_map(fn($l) => json_decode($l, true), file("$tmp/claude.jsonl", FILE_IGNORE_NEW_LINES));
 $premier = array_values(array_filter($req, fn($x) => str_contains(json_encode($x['body']['messages'][0] ?? [], JSON_UNESCAPED_UNICODE), 'Community manager')))[0]['body'] ?? [];
 $consigne = (string) ($premier['messages'][0]['content'][0]['text'] ?? '');
-ok('le sous-agent reçoit sa fiche (KPI, ses 5 humeurs), la période, et les outils de lecture + graphique', str_contains($consigne, 'la semaine écoulée') && str_contains($consigne, '## KPI suivis')
+ok('le sous-agent reçoit sa fiche (KPI, ses 5 humeurs, SON modèle de rapport), la période, et les outils de lecture + graphique', str_contains($consigne, 'la semaine écoulée') && str_contains($consigne, '## KPI suivis')
+    && str_contains($consigne, '## Son rapport') && str_contains($consigne, 'Avis Google') && str_contains($consigne, 'suit EXACTEMENT le modèle')
     && str_contains($consigne, '[[bilan:h5]]') && in_array('graphique', array_column($premier['tools'] ?? [], 'name'), true) && !in_array('envoyer_sms', array_column($premier['tools'] ?? [], 'name'), true));
 ok('ses dépenses comptent dans le budget du PDG', tr_depense_troop(date('Y-m-d 00:00:00'), true, true) > 0);
 
@@ -78,6 +79,16 @@ $bo = tr_rapports_bo();
 ok('le back office voit chaque poste : rythme, prochain créneau, derniers rapports', isset($bo['community-manager']['prochain']) && count($bo['community-manager']['derniers']) === 1
     && $bo['assistant-direction']['frequence'] === 'jour');
 ok('l\'horloge du serveur : worker.php rapports répond', str_starts_with(tr_tache('rapports'), 'rapports :'));
+
+echo "Tous les rapports\n";
+tr_reglage_ecrire('budget.jour', '0');   // sans limite pour cet essai
+$tous = tr_rapports_tous();
+ok('« fais les rapports pour chaque poste » : un par poste actif, lancés ensemble', count($tous) === 6 && count(array_filter($tous, 'is_int')) === 6, json_encode($tous, JSON_UNESCAPED_UNICODE));
+$fini = $attendre(fn() => (int) tr_val("SELECT COUNT(*) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu'") === 10, 120);
+ok('les six arrivent dans Questions, chacun avec le portrait de son poste', $fini && (int) tr_val("SELECT COUNT(DISTINCT role) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu' AND bilan IS NOT NULL") === 6);
+[$txt] = tr_outil_executer('lancer_rapport', (object) ['poste' => 'tous'], []);
+ok('par la voix (poste « tous ») : lancés aussi', str_contains($txt, 'Rapports lancés'), $txt);
+$attendre(fn() => !(int) tr_val("SELECT COUNT(*) FROM ai_tro_missions WHERE statut IN ('en_attente','lance','en_cours')"), 120);
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

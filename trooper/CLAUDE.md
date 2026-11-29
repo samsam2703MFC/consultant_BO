@@ -292,6 +292,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `bin/deploy_verifier.sh`) et l'ouverture de Troop par le PDG ; un créneau en retard de plus de 6 h est sauté, au-delà
   de 70 % du budget du jour il attend ; à la demande : bouton « Faire le rapport maintenant » ou outil `lancer_rapport`
   (« fais le rapport du community manager »). Marque `rapports.dernier.<poste>`. Test : `php trooper/tests/rapports.php`.
+  **Le rapport de chaque poste** (Sam : « faire les rapports pour chaque poste ») : un champ de sa fiche, `rapport`
+  (`TR_FICHE_RAPPORTS` : ses sections dans l'ordre, la route où il lit chaque chiffre, son graphique — assistant : à
+  confirmer, missions, noté hier, objectif d'hier, la priorité ; financier : CA réseau S-1 et N-1, clients et panier,
+  3 hauts et 3 bas, marge, décisions ; community manager : publié, en souffrance, avis Google, abonnés, idées ;
+  marketing : campagnes et ROI, fidélité, newsletter, fonds ; qualité : conformité, magasins sous 85 / 70 %,
+  réclamations, contrôle IA, actions, risque sanitaire d'abord ; recruteur : heures / CA, trous de planning,
+  formations, absences). Le sous-agent le suit EXACTEMENT ; il ne part que dans un rapport (`tr_fiche_texte(…, true,
+  true)`), pas dans chaque question ; il est au siège. Modifiable dans Rapports (« Son rapport ») ou dans la fiche, et
+  amélioré par la formation. « Faire tous les rapports maintenant » (`tr_rapports_tous`, op `rapports_tous`) et
+  `lancer_rapport` poste « tous ».
 - **Les graphiques au design system, fins** (29/11/2026, Sam : « les graphiques gardés via le design system », « le plus
   fin possible », « par exemple le trafic du magasin de Halle sur les 5 dernières semaines ») : les couleurs de
   `docs/DESIGN_SYSTEM.md` — chaque série peut avoir un rôle (`realise` --chart-real #B03048, `precedent` --chart-prev

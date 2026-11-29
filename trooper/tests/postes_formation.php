@@ -30,7 +30,9 @@ tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);
 echo "La fiche de chaque poste\n";
 $vides = [];
 foreach (array_keys(TR_ROLES) as $r) foreach (TR_FICHE_CHAMPS as $k => $n) if (trim(tr_fiche($r)['champs'][$k] ?? '') === '') $vides[] = "$r/$k";
-ok('les six postes ont une fiche complète (9 champs) et leurs 5 humeurs', $vides === [] && count(TR_FICHE_CHAMPS) === 14, implode(', ', $vides));
+ok('les six postes ont une fiche complète (10 champs, dont leur rapport) et leurs 5 humeurs', $vides === [] && count(TR_FICHE_CHAMPS) === 15, implode(', ', $vides));
+ok('le modèle de rapport ne part qu\'avec un rapport (pas dans chaque question)', !str_contains(tr_fiche_texte('community-manager'), 'Son rapport')
+    && str_contains(tr_fiche_texte('community-manager', true, true), '## Son rapport') && str_contains(tr_fiche_texte('community-manager', true, true), '/commentaires'));
 ok('version 0 au départ', tr_fiche('directeur-financier')['version'] === 0);
 $t = tr_fiche_texte('directeur-financier', true);
 ok('dans le prompt du PDG : mission, vision, sources, ses 5 humeurs en bilans', str_contains($t, '## Mission') && str_contains($t, '## Vision') && str_contains($t, '## Sources')
