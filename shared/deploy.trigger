@@ -464,3 +464,4 @@
 2026-11-29T17:52:05Z Trooper : la vue côte à côte d'un poste (maquette B) — questions → scoring → humeur et ton
 2026-11-29T17:53:52Z Trooper : l'assistant « Nouvelle question » en modale
 2026-11-29T18:16:14Z Trooper : les tableaux de questions de tous les postes, remplis
+2026-11-29T18:25:14Z Complétude ERP : 2,85 partout (la marge technique HT vise aussi le tableau par catégorie)
