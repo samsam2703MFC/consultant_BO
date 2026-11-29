@@ -3438,6 +3438,14 @@ $n1 = count($appels);
 check('Troop : publier deux fois ne republie pas', $code === 200 && $b['post']['statut'] === 'Publié' && count($appels) === $n1);
 [$code, $b] = $fr('GET', "/integration/posts/$tid");
 check('Troop : il relit où en est le post', $code === 200 && $b['post']['statut'] === 'Publié' && !empty($b['post']['publieLe']));
+// Le visuel composé par Troop au design system, rendu en PNG : envoyé en data:, écrit sous uploads/ comme ceux du studio.
+$png = imagecreatetruecolor(120, 150); imagefill($png, 0, 0, imagecolorallocate($png, 141, 29, 44)); ob_start(); imagepng($png); $pngBin = (string) ob_get_clean();
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'Fermé lundi', 'image' => 'data:image/png;base64,' . base64_encode($pngBin), 'pages' => ['4']]);
+$pv = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('Troop : son visuel rendu (PNG data:) est écrit sous uploads/, le post garde le chemin', $code === 201 && str_starts_with((string) ($pv['img'] ?? ''), 'uploads/') && str_ends_with((string) $pv['img'], '.png')
+    && is_file(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $pv['img'], strlen('uploads/'))) && str_ends_with((string) ($b['apercu']['images'][0] ?? ''), '.png'), json_encode([$code, $b]));
+[$code] = $fr('POST', '/integration/posts', ['texte' => 'x', 'image' => 'data:image/svg+xml;base64,' . base64_encode(str_repeat('<svg/>', 60)), 'pages' => ['4']]);
+check('Troop : un visuel qui n’est ni PNG ni JPEG est refusé (422)', $code === 422);
 socItemPut('posts', ['id' => 'autre-1', 'status' => 'Brouillon', 'title' => 'pas de Troop']);
 [$code] = $fr('POST', '/integration/posts/autre-1/publier');
 check('Troop : il ne publie que ses propres posts (troop-…)', $code === 404);

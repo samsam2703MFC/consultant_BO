@@ -62,7 +62,7 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
   `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`). `GET /integration/pages` (la
   marque et les boutiques du réseau), `POST /integration/posts` (un **brouillon**, rien ne part : texte, `texteNl`,
-  image https, lien, `pages` ; rend l'aperçu Page par Page, `socMessage`), `GET /integration/posts/{id}`,
+  image https ou le visuel que Troop compose au design system, rendu en PNG `data:`, lien, `pages` ; rend l'aperçu Page par Page, `socMessage`), `GET /integration/posts/{id}`,
   `POST /integration/posts/{id}/publier` (« Publier maintenant », seulement un brouillon `troop-…`, Facebook seul ;
   Troop ne l'appelle qu'après la confirmation du PDG sur son écran). Les posts vivent dans le calendrier comme les
   autres ; la page de marque garde son repost automatique.
