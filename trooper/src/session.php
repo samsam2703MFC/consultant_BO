@@ -101,28 +101,41 @@ function tr_pdg_telephones(): array {
 }
 
 /**
- * Se connecter : le réalm de l'ERP choisi à l'écran (siège, consultant, franchisé), le téléphone, le mot de passe.
- * Rend la personne. Le premier compte du siège qui se connecte quand aucun PDG n'est encore nommé le devient (la mise en
+ * Se connecter : le téléphone et le mot de passe ; le réalm de l'ERP se TROUVE d'après le téléphone (29/11/2026, Sam :
+ * « en fonction du téléphone, on dit quelle session il a ») : celui de son profil s'il est déjà au back office, sinon
+ * siège, puis consultant, puis franchisé — le premier où l'ERP dit oui. Un réalm donné ('admin' pour le back office)
+ * n'essaie que celui-là. Rend la personne. Le premier compte du siège qui se connecte quand aucun PDG n'est encore nommé le devient (la mise en
  * route ; le back office le montre et le change).
  */
 function tr_connecter_erp(string $realm, string $telephone, string $mdp): array {
-    if (!isset(TR_REALM_PROFIL[$realm])) throw new InvalidArgumentException('choisis : siège, consultant ou franchisé');
+    if ($realm !== '' && $realm !== 'auto' && !isset(TR_REALM_PROFIL[$realm])) throw new InvalidArgumentException('type de compte inconnu');
     $tel = tr_telephone_normal($telephone);
     if ($tel === '' || $mdp === '') throw new InvalidArgumentException('téléphone et mot de passe');
     $cleEssais = 'connexion.echecs.' . substr(hash('sha256', $tel), 0, 16);
     [$n, $quand] = array_map('intval', explode('|', (string) tr_reglage($cleEssais, '0|0')) + [1 => 0]);
     if ($n >= 5 && time() - $quand < 900) throw new InvalidArgumentException('Trop d\'essais. Réessaie dans un quart d\'heure.');
-    [$code, $b] = tr_erp_http('POST', '/' . $realm . '/auth/login', ['phone' => $tel, 'password' => $mdp]);
-    if ($code === 401 || $code === 422) {
-        tr_reglage_ecrire($cleEssais, ($n + 1) . '|' . time());
-        usleep(400000);
-        throw new InvalidArgumentException('Téléphone ou mot de passe incorrect.');
+    $connu = tr_un('SELECT profil FROM ai_tro_personnes WHERE telephone = ?', [$tel]);
+    $ordre = $realm !== '' && $realm !== 'auto' ? [$realm]
+        : array_values(array_unique(array_filter([$connu ? (TR_PROFIL_REALM[$connu['profil']] ?? null) : null, 'admin', 'consultant', 'owner'])));
+    $codes = [];
+    foreach ($ordre as $r) {
+        [$code, $b] = tr_erp_http('POST', '/' . $r . '/auth/login', ['phone' => $tel, 'password' => $mdp]);
+        $codes[] = $code;
+        if ($code === 200) { $realm = $r; break; }
+        if ($code >= 500 || $code === 0) throw new RuntimeException("L'ERP a répondu $code à la connexion.");
     }
-    if ($code === 403 || $code === 409) {
-        $qui = ['admin' => 'du siège', 'consultant' => 'consultant', 'owner' => 'franchisé'][$realm];
-        throw new InvalidArgumentException("Ce compte n'est pas un compte $qui dans l'ERP. Choisis l'autre type de compte.");
+    if (($code ?? 0) !== 200) {
+        if (array_intersect($codes, [401, 422])) {
+            tr_reglage_ecrire($cleEssais, ($n + 1) . '|' . time());
+            usleep(400000);
+            throw new InvalidArgumentException('Téléphone ou mot de passe incorrect.');
+        }
+        if (count($ordre) === 1) {
+            $qui = ['admin' => 'du siège', 'consultant' => 'consultant', 'owner' => 'franchisé'][$ordre[0]];
+            throw new InvalidArgumentException("Ce compte n'est pas un compte $qui dans l'ERP.");
+        }
+        throw new InvalidArgumentException("Ce téléphone n'a pas de compte dans l'ERP (ni siège, ni consultant, ni franchisé).");
     }
-    if ($code !== 200) throw new RuntimeException("L'ERP a répondu $code à la connexion.");
     tr_reglage_ecrire($cleEssais, null);
     $j = tr_erp_jetons($b);
     if ($j['acces'] === '') throw new RuntimeException("L'ERP n'a pas rendu de jeton.");

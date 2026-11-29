@@ -25,31 +25,27 @@
     if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
     return j;
   }
-  /* La connexion (29/11/2026) : les identifiants de l'ERP — franchisé (owner), consultant, siège (admin) ; le mot de passe
-     du siège du cockpit reste possible pour le PDG. */
+  /* La connexion (29/11/2026) : le téléphone et le mot de passe de l'ERP ; le serveur trouve d'après le téléphone si c'est
+     un compte du siège, de consultant ou de franchisé (Sam : « en fonction du téléphone, on dit quelle session il a »).
+     Le mot de passe du siège du cockpit reste possible pour le PDG. */
   function connexion() {
     if ($('#c-tel') || $('#c-mdp')) return;
     humeur('vigilant');
-    const types = [['owner', 'Franchisé'], ['consultant', 'Consultant'], ['admin', 'Siège']];
-    const choisi = localStorage.getItem('troop.realm') || 'owner';
     page(`<h1>Bonjour</h1><p style="color:var(--color-text-muted)">Connecte-toi avec ton compte de l'ERP.</p>
-      <form id="c-form"><div class="champ" style="display:flex;gap:6px">${types.map(([k, n]) => `<label style="flex:1;display:flex;gap:6px;align-items:center;justify-content:center;border:1px solid var(--color-border-secondary);border-radius:10px;padding:8px;cursor:pointer"><input type="radio" name="c-realm" value="${k}" ${k === choisi ? 'checked' : ''}>${n}</label>`).join('')}</div>
-      <div class="champ"><input type="tel" id="c-tel" autocomplete="username" placeholder="Téléphone (+32…)" aria-label="Téléphone"></div>
+      <form id="c-form"><div class="champ"><input type="tel" id="c-tel" autocomplete="username" placeholder="Téléphone (+32…)" aria-label="Téléphone"></div>
       <div class="champ"><input type="password" id="c-mdp" autocomplete="current-password" placeholder="Mot de passe de l'ERP" aria-label="Mot de passe"></div>
       <div class="btns"><button class="btn fonce" type="submit">Se connecter</button></div><p id="c-err" style="color:var(--alerte);font-size:13px"></p>
       <p style="font-size:12.5px;color:var(--color-text-muted)"><a href="#" id="c-siege">Mot de passe du siège du cockpit</a></p></form>`);
     $('#voile').onclick = null;
     let siege = false;
-    $('#c-siege').onclick = e => { e.preventDefault(); siege = !siege; $('#c-tel').closest('.champ').hidden = siege; $('#c-form .champ').hidden = siege;
+    $('#c-siege').onclick = e => { e.preventDefault(); siege = !siege; $('#c-tel').closest('.champ').hidden = siege;
       $('#c-mdp').placeholder = siege ? 'Mot de passe du siège' : 'Mot de passe de l\'ERP'; e.target.textContent = siege ? 'Compte de l\'ERP' : 'Mot de passe du siège du cockpit'; };
     $('#c-form').onsubmit = async (e) => {
       e.preventDefault();
-      const realm = (document.querySelector('[name=c-realm]:checked') || {}).value || 'owner';
-      const corps = siege ? { mot_de_passe: $('#c-mdp').value } : { realm, telephone: $('#c-tel').value, mot_de_passe: $('#c-mdp').value };
+      const corps = siege ? { mot_de_passe: $('#c-mdp').value } : { realm: 'auto', telephone: $('#c-tel').value, mot_de_passe: $('#c-mdp').value };
       const r = await fetch('api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(corps) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.connecte) { $('#c-err').textContent = j.erreur || 'Connexion refusée.'; humeur('non'); return; }
-      if (!siege) localStorage.setItem('troop.realm', realm);
       $('#voile').onclick = fermer; fermer(); humeur('salut'); demarrer();
     };
     setTimeout(() => $('#c-tel') && $('#c-tel').focus(), 300);
