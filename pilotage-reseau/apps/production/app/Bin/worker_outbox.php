@@ -8,43 +8,52 @@ require_once __DIR__ . '/../public/vendor/autoload.php';
 use Dotenv\Dotenv;
 use Aws\S3\S3Client;
 
+// [446] File « boutiques des franchisés » (table outbox) : proforma.upload (PDF → S3), proforma.notify (boutique avertie,
+// bucket et clé du PDF), complaint.update (réponse à une réclamation). Lancé par cron toutes les 5 minutes (deploy/server.sh,
+// avec la récupération des commandes). Conditions :
+//  - interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, rien ne part ;
+//  - un seul passage à la fois (verrou MySQL nommé) ; un travail resté « processing » plus de 15 minutes (passage coupé)
+//    repart en file ;
+//  - clés S3 (.env AWS_* ou erp_cles : aws_access_key_id, aws_secret_access_key, aws_s3_bucket, aws_region) absentes :
+//    les proformas attendent dans la file (aucune tentative perdue), les autres envois partent.
+// Journal : sortie standard (journal du cron). Aucune clé n'est écrite au journal.
+
 // ─── Config ─────────────────────────────────────────────────────────────────────
-$dotenv = Dotenv::createImmutable(__DIR__ . '/../', null, false);
-$dotenv->load();
+if (is_file(__DIR__ . '/../.env')) Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 const BATCH_SIZE = 50;         // ile rekordów na przebieg
 const MAX_ATTEMPTS = 6;          // po tylu próbach oznaczamy jako "dead"
 const DEFAULT_BACKOFF = [5, 30, 120, 600, 1800, 7200]; // sek: 5s, 30s, 2m, 10m, 30m, 2h
+const S3_TYPES = ['proforma.upload'];
 
 $workerId = 'outbox-worker-' . getmypid();
 
 // ─── Infra init ─────────────────────────────────────────────────────────────────
-$pdo = new PDO('mysql:host=' . $_ENV['DB_HOST'] . ';dbname=' . $_ENV['DB_NAME'], $_ENV['DB_USER'], $_ENV['DB_PASS'], [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-]);
+$pdo = app_service(PDO::class);
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+if (App\Core\AutoSend::skip('worker_outbox')) exit(0);
+if ((int) $pdo->query("SELECT GET_LOCK('erp_outbox_worker', 0)")->fetchColumn() !== 1) exit(0);
 
-$s3 = new S3Client([
+// Passage précédent coupé en plein travail : ses travaux reprennent.
+$pdo->exec("UPDATE outbox SET status = 'pending', locked_at = NULL, locked_by = NULL WHERE status = 'processing' AND locked_at < NOW() - INTERVAL 15 MINUTE");
+
+$storage = App\Services\Document\ProformaStorageConfig::resolve($pdo);
+$s3 = $storage === null ? null : new S3Client([
     'version' => 'latest',
-    'region' => $_ENV['AWS_REGION'],
-    'credentials' => [
-        'key' => $_ENV['AWS_ACCESS_KEY_ID'],
-        'secret' => $_ENV['AWS_SECRET_ACCESS_KEY'],
-    ],
+    'region' => $storage['region'],
+    'credentials' => ['key' => $storage['key'], 'secret' => $storage['secret']],
 ]);
+if ($storage === null) {
+    $waiting = (int) $pdo->query("SELECT COUNT(*) FROM outbox WHERE status = 'pending' AND type IN ('" . implode("','", S3_TYPES) . "')")->fetchColumn();
+    if ($waiting > 0) logMsg("S3 not configured (erp_cles aws_* or .env AWS_*): {$waiting} proforma upload(s) waiting");
+}
 
-// Tu podepnij swoje serwisy z aplikacji (przykład – zmień na własne):
 $proformaService = app_service('App\Services\Document\ProformaService');
 $proformaRepo = app_service('App\Repositories\Document\Proforma\ProformaRepository');
 $complaintService = app_service('App\Services\Client\Complaint\ComplaintService');
 
-// ─── Run one batch and exit (idealne pod Task Scheduler) ────────────────────────
-$jobs = lockBatch($pdo, BATCH_SIZE, $workerId);
-if (!$jobs) {
-//    logMsg("No jobs to XD.");
-    exit(0);
-}
-
+// ─── Run one batch and exit ─────────────────────────────────────────────────────
+$jobs = lockBatch($pdo, BATCH_SIZE, $workerId, $storage === null ? S3_TYPES : []);
 foreach ($jobs as $job) {
     try {
         processJob($job);
@@ -53,13 +62,14 @@ foreach ($jobs as $job) {
         scheduleRetry($pdo, $job, $e);
     }
 }
+$pdo->query("SELECT RELEASE_LOCK('erp_outbox_worker')");
 exit(0);
 
 // ─── Logic ─────────────────────────────────────────────────────────────────────
 
 function processJob(array $job): void
 {
-    global $s3, $proformaService, $proformaRepo, $complaintService;
+    global $s3, $storage, $proformaService, $proformaRepo, $complaintService;
 
     $type = $job['type'];
     $payload = json_decode((string)$job['payload_json'], true, 512, JSON_THROW_ON_ERROR);
@@ -86,7 +96,7 @@ function processJob(array $job): void
             $tags = http_build_query(['tenant' => $tenant, 'order_key' => $orderKey]);
 
             // 2) upload do S3
-            $bucket = $_ENV['AWS_S3_BUCKET'];
+            $bucket = $storage['bucket'];
             try {
                 $s3->putObject([
                     'Bucket' => $bucket,
@@ -112,6 +122,7 @@ function processJob(array $job): void
 
             // 4) dodaj następne zadanie: notify
             addJobOutbox('proforma.notify', $payload + [
+                    's3_bucket' => $bucket,
                     'checksum_sha256' => $sha256Hex,
                     'size_bytes' => strlen($pdfBytes),
                 ], $payload['order_key'] . '|' . $uuid . '|notify');
@@ -129,7 +140,7 @@ function processJob(array $job): void
                 'franchisee_code' => $payload['franchisee_code'],
                 'order_key' => $payload['order_key'],
                 'proforma_uuid' => $payload['proforma_uuid'],
-                's3_bucket' => $_ENV['AWS_S3_BUCKET'],
+                's3_bucket' => $payload['s3_bucket'] ?? ($storage['bucket'] ?? ''),
                 's3_key' => $payload['s3_key'],
                 'checksum_sha256' => $payload['checksum_sha256'],
                 'size_bytes' => $payload['size_bytes'],
@@ -197,16 +208,17 @@ function processJob(array $job): void
 
 // ─── Outbox DB helpers ─────────────────────────────────────────────────────────
 
-function lockBatch(PDO $pdo, int $limit, string $workerId): array
+function lockBatch(PDO $pdo, int $limit, string $workerId, array $skipTypes = []): array
 {
-    // 1) Zajmij paczkę zadań atomowo
+    // 1) Zajmij paczkę zadań atomowo ([446] sans les types en attente de configuration, ex. S3)
+    $skip = $skipTypes ? " AND type NOT IN ('" . implode("','", array_map(fn($t) => preg_replace('/[^a-z._]/', '', $t), $skipTypes)) . "')" : '';
     $stmt = $pdo->prepare("
         UPDATE outbox
            SET status='processing',
                locked_at=NOW(),
                locked_by=:w
          WHERE status='pending'
-           AND next_try_at <= NOW()
+           AND next_try_at <= NOW(){$skip}
          ORDER BY next_try_at ASC, id ASC
          LIMIT :lim
     ");
@@ -323,8 +335,8 @@ function httpPostJson(string $url, string $jsonBody, array $headers): bool
 function logMsg(string $msg): void
 {
     global $workerId;
-    file_put_contents(__DIR__ . '/outbox_worker.log',
-        date('Y-m-d H:i:s') . " [$workerId] $msg\n", FILE_APPEND);
+    // [446] Journal du cron (sortie standard) : le dossier Bin/ n'est pas inscriptible par www-data.
+    echo date('Y-m-d H:i:s') . " [$workerId] $msg\n";
 }
 
 /**
