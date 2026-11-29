@@ -38,7 +38,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ventes des 8 dernières semaines (catégorie → section, produit → secteur, recette, coût complet, allergènes, marge attendue)
   et « Matières reliées aux recettes » (v2 du 29/11 : comptée en matières, les doublons possibles ; elle lit le résumé que
   l'analyse de Recettes à corriger garde, `vfRegles` › `matieres`, rien de relu), les formules (groupe « Bundle & Promotion »)
-  écartées, **tout par l'API de TF Buddy** (Sam : « tout est api tf buddy »). Tests : `php consultant/bin/tests_completude_erp.php`.
+  écartées, **tout par l'API de TF Buddy** (Sam : « tout est api tf buddy »). Sous les jauges, **les marges brutes par catégorie**
+  (`cplMarges`, 29/11/2026) : le poids de chaque catégorie (part du CA HT, part du volume), sa marge pondérée par le CA et par le
+  volume, ce qu'il faut gagner pour 37 % de food cost (`CPL_FC_CIBLE`, « 37 % en moyenne pondérée partout », cette page seule ;
+  la cible du réseau reste 40 %), le food cost de chaque magasin ; les seuls produits au coût complet. Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

@@ -44,4 +44,35 @@ export function valsCompletude(app, c){
       ouvrir: () => app.setState({ screen: j.page }) });
   });
   v.groupes = groupes;
+  v.marges = marges(D.marges);
+}
+
+/* Les marges brutes par catégorie (29/11/2026, maquette marges-categories.png) : le poids de chaque catégorie (part du CA,
+ * part du volume), sa marge pondérée par le CA et par le volume, ce qu'il faut gagner pour 37 % de food cost. La couleur de
+ * la barre dit la marge face à l'objectif (63 % de marge) : rouge dessous, gris autour, bleu au-dessus (lisible daltonien). */
+const MG_TOP = 16;
+const pc = v => v == null ? '—' : nf(v, 1) + ' %';
+const couleur = m => m < 30 ? '#7A1C12' : m < 50 ? '#B8432F' : m < 60 ? '#E8907A' : m < 70 ? '#E2DED8' : '#1B6FA8';
+function marges(M){
+  if (!M || !(M.categories || []).length) { return null; }
+  const objectif = 100 - M.cible;
+  const tonM = m => m == null ? 'mu' : m >= objectif ? 'ok' : m >= 50 ? 'or' : 'ko';
+  const tonFc = f => f == null ? '' : f <= M.cible ? 'ok' : f <= M.cible + 5 ? 'or' : 'ko';
+  const C = M.categories, maxP = Math.max(...C.map(r => Math.max(r.pca, r.pvol))) || 1;
+  const w = v => (v / maxP * 100).toFixed(1) + '%';
+  const somme = (L, k) => L.reduce((a, r) => a + (r[k] || 0), 0);
+  const ligne = r => ({ cat: r.cat, sous: r.grp + ' · ' + r.n + ' produit' + (r.n > 1 ? 's' : ''), barre: w(r.pca), trait: w(r.pvol), couleur: couleur(r.m),
+    pca: pc(r.pca), pvol: pc(r.pvol), m: pc(r.m), tm: tonM(r.m), mv: pc(r.mv), tmv: tonM(r.mv), gain: r.gain > 0 ? eur(r.gain) : '·', g: r.gain > 0,
+    titre: r.cat + ' : ' + eur(r.ca) + ' HT, ' + nf(r.vol, 0) + ' pièces' });
+  const reste = C.slice(MG_TOP), caR = somme(reste, 'ca'), volR = somme(reste, 'vol');
+  const mR = caR > 0 ? reste.reduce((a, r) => a + r.ca * r.m, 0) / caR : null, mvR = volR > 0 ? reste.reduce((a, r) => a + r.vol * (r.mv || 0), 0) / volR : null;
+  return {
+    fc: pc(M.fc), tfc: tonFc(M.fc), fcVol: pc(M.fcVol), tfcVol: tonFc(M.fcVol), cible: nf(M.cible, 0) + ' %', objectif: nf(objectif, 0) + ' %', aGagner: eur(M.aGagner),
+    magasins: (M.magasins || []).map(m => ({ nom: m.nom, fc: pc(m.fc), ton: tonFc(m.fc), titre: 'par le volume : ' + pc(m.fcVol) })),
+    lignes: C.slice(0, MG_TOP).map(ligne),
+    reste: reste.length ? { n: reste.length + ' autre' + (reste.length > 1 ? 's' : '') + ' catégorie' + (reste.length > 1 ? 's' : ''), pca: pc(somme(reste, 'pca')), pvol: pc(somme(reste, 'pvol')),
+      m: pc(mR == null ? null : Math.round(mR * 10) / 10), tm: tonM(mR), mv: pc(mvR == null ? null : Math.round(mvR * 10) / 10), tmv: tonM(mvR), gain: eur(somme(reste, 'gain')) } : null,
+    tot: { sous: M.produits + ' produits au coût complet', m: pc(M.marge), tm: tonM(M.marge), mv: pc(M.margeVol), tmv: tonM(M.margeVol), gain: eur(M.aGagner) },
+    legende: [['#7A1C12', ''], ['#B8432F', ''], ['#E8907A', 'sous 60 %'], ['#E2DED8', '60–70 % (objectif ' + nf(objectif, 0) + ' %)'], ['#1B6FA8', '70 % et plus']]
+  };
 }

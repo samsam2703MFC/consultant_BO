@@ -98,6 +98,27 @@ verifie('chaque jauge dit où compléter', $J['zone']['page'] === 'catSections' 
 $R0 = cplCalcul([], $CATS, []);
 verifie('aucune vente : des jauges vides, pas de division par zéro', $R0['total'] === 0.0 && $R0['jauges'][0]['pct'] === null);
 
+echo "Les marges brutes par catégorie\n";
+$LM = [
+    ['product_id' => 1, 'category_name' => 'Pain', 'group_name' => 'Boulangerie', 'margin_status' => 'COMPLETE', 'sales_net' => '100', 'total_cost' => '50', 'sold_qty' => '100', 'shop' => 2],
+    ['product_id' => 1, 'category_name' => 'Pain', 'group_name' => 'Boulangerie', 'margin_status' => 'COMPLETE', 'sales_net' => '100', 'total_cost' => '50', 'sold_qty' => '100', 'shop' => 3],
+    ['product_id' => 2, 'category_name' => 'Pain', 'group_name' => 'Boulangerie', 'margin_status' => 'COMPLETE', 'sales_net' => '200', 'total_cost' => '40', 'sold_qty' => '20', 'shop' => 2],
+    ['product_id' => 3, 'category_name' => 'Tartes', 'group_name' => 'Tartes', 'margin_status' => 'COMPLETE_REFERENCE', 'sales_net' => '100', 'total_cost' => '30', 'sold_qty' => '10', 'shop' => 3],
+    ['product_id' => 4, 'category_name' => 'Tartes', 'group_name' => 'Tartes', 'margin_status' => 'COST_INCOMPLETE', 'sales_net' => '900', 'total_cost' => '10', 'sold_qty' => '9', 'shop' => 3],   // coût incomplet : écarté
+    ['product_id' => 5, 'category_name' => 'Anti-Gaspi', 'group_name' => 'Bundle & Promotion', 'margin_status' => 'COMPLETE', 'sales_net' => '500', 'total_cost' => '100', 'sold_qty' => '50', 'shop' => 2], // formule
+    ['product_id' => 6, 'category_name' => 'Tartes', 'group_name' => 'Tartes', 'margin_status' => 'COMPLETE', 'sales_net' => '50', 'total_cost' => '0', 'sold_qty' => '5', 'shop' => 2],   // coût nul : écarté
+];
+$MG = cplMarges($LM, [2 => 'Corbais', 3 => 'Gosselies']);
+$Cm = array_column($MG['categories'], null, 'cat');
+verifie('les seuls produits au coût complet, sans formule ni coût nul : 3 produits, 500 € HT', $MG['produits'] === 3 && $MG['caHt'] === 500.0, json_encode([$MG['produits'], $MG['caHt']]));
+verifie('le food cost pondéré par le CA : 170 / 500 = 34 % ; marge 66 %', $MG['fc'] === 34.0 && $MG['marge'] === 66.0);
+// par le volume : produit 1 (fc 50 %, 200 pièces), produit 2 (20 %, 20), produit 3 (30 %, 10) → (100 + 4 + 3) / 230
+verifie('le food cost pondéré par le volume : 46,5 %', $MG['fcVol'] === 46.5, json_encode($MG['fcVol']));
+verifie('par catégorie : poids, marge par le CA et par le volume', $MG['categories'][0]['cat'] === 'Pain' && $Cm['Pain']['pca'] === 80.0 && $Cm['Pain']['m'] === 65.0 && $Cm['Pain']['pvol'] === 95.65 && $Cm['Pain']['mv'] === 52.7 && $Cm['Tartes']['m'] === 70.0, json_encode($Cm));
+verifie('à gagner pour 37 % : le pain à 50 % de food cost (200 € de vente, 100 € de coût → 26 €)', $Cm['Pain']['gain'] === 26.0 && $Cm['Tartes']['gain'] === 0.0 && $MG['aGagner'] === 26.0 && $MG['cible'] === 37.0, json_encode([$Cm['Pain']['gain'], $MG['aGagner']]));
+verifie('chaque magasin, nommé', $MG['magasins'] === [['id' => 2, 'nom' => 'Corbais', 'fc' => 30.0, 'fcVol' => 45.0], ['id' => 3, 'nom' => 'Gosselies', 'fc' => 40.0, 'fcVol' => 48.2]], json_encode($MG['magasins']));
+verifie('aucune ligne : pas de division par zéro', cplMarges([])['fc'] === null && cplMarges([])['categories'] === []);
+
 echo "La lecture (tout par l'API)\n";
 $au = date('Y-m-d', strtotime('-1 day')); $du = date('Y-m-d', strtotime($au . ' -55 days'));
 PanelApi::$reponses = ['/product-categories' => $CATS,
@@ -108,9 +129,13 @@ $_GET = [];
 $r = ep_produits_completude();
 verifie('les ventes, les catégories et les fiches de chaque magasin par l’API, aucune lecture de la base',
     in_array('/shops/2/products/available', PanelApi::$lus, true) && in_array('/shops/3/products/available', PanelApi::$lus, true) && Db::$sql === [] && ($r['total'] ?? null) === 1000.0, json_encode([PanelApi::$lus, Db::$sql]));
+verifie('la réponse porte les marges par catégorie', isset($r['marges']['categories']) && ($r['marges']['cible'] ?? null) === 37.0);
 verifie('gardée une heure', (bool) array_filter(Db::$exec, static fn ($e) => $e[1][0] === 'cplDonnees'));
 PanelApi::$lus = [];
 $REGLAGES['cplDonnees'] = ['le' => time(), 'r' => ['garde' => true]];
+verifie('une réponse gardée d’avant les marges est relue', !isset(ep_produits_completude()['garde']) && PanelApi::$lus !== []);
+PanelApi::$lus = [];
+$REGLAGES['cplDonnees'] = ['le' => time(), 'r' => ['garde' => true, 'marges' => []]];
 verifie('relue dans l’heure sans relire le panel', (ep_produits_completude()['garde'] ?? false) === true && PanelApi::$lus === []);
 $_GET = ['rafraichir' => '1'];
 verifie('« Relire » relit le panel', !isset(ep_produits_completude()['garde']));

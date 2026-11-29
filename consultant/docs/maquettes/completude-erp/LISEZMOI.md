@@ -39,13 +39,14 @@ dans les recettes (comme le food cost), attention au double emploi » ; puis le 
 Pas de double emploi : la jauge reprend l'analyse de Recettes à corriger (les recettes et le stock qu'elle lit déjà, la règle
 « Matière jamais en recette »), elle ne relit rien. « Coût complet » reste.
 
-## Les marges brutes (29/11/2026, en attente de validation)
+## Les marges brutes (29/11/2026, mise en ligne : la version par catégorie)
 
 Sam : « rajouter un tableau avec les marges brutes par produits moins de 30 %, ensuite 40, 50, 60, 70 ; tu peux décimer plus
 bas si besoin ; le but est d'arriver à 37 % en moyenne pondérée partout ; rajoute la pondération de volume ».
 
 | Fichier | Ce que c'est |
 |---|---|
+| `marges-ecran.png` | **l'écran mis en ligne** (« push online »), capturé avec les chiffres de la maquette : la version par catégorie |
 | `marges-avant.png` | la page des jauges telle qu'elle est |
 | `marges-categories.png` | **la version par catégorie** (« le tableau doit me donner quelles marges pour quelles catégories et quel est le poids ») : une ligne par catégorie (les 16 qui font 88 % du CA, puis les autres), une barre = son poids dans le CA, colorée selon sa marge (trois rouges sous 60 %, gris de 60 à 70 % — l'objectif 63 % —, bleu à 70 % et plus), un trait = son poids dans le volume ; puis le poids (CA, volume), la marge pondérée (CA, volume) et ce qu'il faut gagner pour 37 % de food cost |
 | `marges-apres-graphique.png` | **la version graphique** (« fais un tableau plus graphique avec des colonnes de couleurs ») : une colonne par tranche, sa hauteur = la part du CA, un trait = la part du volume (même axe : des parts du total), la couleur = la place face à l'objectif (trois rouges sous l'objectif, du plus loin au plus proche ; gris autour de 63 % ; bleu au-dessus — rouge ↔ bleu plutôt que rouge ↔ vert, lisible pour les daltoniens ; palette vérifiée avec le validateur du skill dataviz), et sous chaque tranche ce qu'il faut gagner ; le tableau reste derrière « Voir le tableau » |
@@ -54,3 +55,9 @@ bas si besoin ; le but est d'arriver à 37 % en moyenne pondérée partout ; raj
 **Données réelles** (lecture seule, 29/11/2026) : les ventes par produit des 8 dernières semaines des 4 magasins, les seuls
 produits au coût complet (`margin_status` COMPLETE, coût et vente HT positifs), sans les formules : 295 produits,
 415 759 € HT. À confirmer : « 37 % » lu comme le food cost visé (la cible du réseau au cockpit est 40 %, `foodCostCible`).
+
+**Ce qui est en ligne** (choix annoncés, sans réponse contraire) : le tableau par catégorie remplace le graphique par
+tranche ; les 37 % de food cost (63 % de marge) ne valent que pour cette page (`CPL_FC_CIBLE` ; la cible du réseau,
+`foodCostCible` 40 %, ne change pas) ; seuls les produits au coût complet sont comptés. Serveur : `cplMarges`
+(`consultant/src/completude_erp.php`, la réponse de `GET /produits/completude` porte `marges`) ; les ventes de
+`cseVentes` portent leur magasin. Tout par l'API de TF Buddy, rien de relu en plus des ventes déjà lues pour les jauges.
