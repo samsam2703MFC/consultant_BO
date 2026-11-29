@@ -428,6 +428,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     (`humeurs.echelle`, `tr_echelle` : H1 → H5, de … à … % et le TON qui va avec ; d'origine H1 ≥ 115, H3 95–105, H5 < 85 ;
     onglet **Ses 5 humeurs**) : humeur, portrait et ton du poste (prompt `tr_jauge_texte` : « TON TON : … », rapports,
     réponses). Une échelle où 100 % n'est pas en H3 est signalée, pas refusée ;
+  - le FOOD COST du mois (directeur financier) lit `/leviers/magasins` (`mois.food.v`, le chiffre des leviers du cockpit),
+    points 36 / 44 (normal = 40 %, la cible du réseau). Il lisait `/analyse/pnl/mois` (`cumul.matierePct`) : le P&L
+    quotidien du panel y rend un coût matière à 0, donc 0 % partout (29/11/2026, Sam : « ne fonctionne pas »). La question
+    déjà rangée est réparée à la lecture (`TR_JAUGES_REPAREES`, `tr_jauge_reparee` : demande remplacée, poids gardé, points
+    gardés s'ils ont été changés). Une liste sans aucun magasin lisible est une ERREUR, plus un zéro ;
   - la BIBLIOTHÈQUE d'API (`tr_api_bibliotheque`) : les lectures du cockpit lues dans son routeur
     (`shared/public/api/index.php`, bloc des GET, ~350 routes, sans les routes fermées) + `TR_SOCIAL_BIBLIOTHEQUE` ; une
     question (chiffre comme oui / non, `tr_controle_ecrire` compris) hors bibliothèque est refusée ;

@@ -161,5 +161,18 @@ ok('les formats d\'avant se relisent : « sens bas » → points échangés (hau
     && tr_jauges_de('directeur-financier')[0]['haut'] === 110.0 && round(tr_jauges_de('directeur-financier')[0]['bas'], 2) === 90.0);
 tr_jauges_origine('recruteur'); tr_jauges_origine('directeur-financier');
 
+echo "Le food cost du mois\n";
+$fc = array_values(array_filter(TR_JAUGES_DEFAUT['directeur-financier'], fn($x) => $x['id'] === 'food-cost'))[0];
+ok('il lit les leviers du cockpit (le P&L quotidien du panel rend un coût matière à 0), dans la bibliothèque ; normal (H3) = 40 %, la cible du réseau',
+    $fc['chemin'] === '/leviers/magasins' && $fc['champ'] === 'mois.food.v' && tr_api_dans_bibliotheque('cockpit', '/leviers/magasins') && ($fc['haut'] + $fc['bas']) / 2 === 40.0);
+$x = tr_jauge_mesurer_un(tr_jauge_normale($fc));
+ok('Halle 38 % → 107,5 % ; Waterloo 44 % (le point bas) → 85 %', $x['erreur'] === '' && array_column($x['magasins'], 'pct', 'magasin') === ['Halle' => 107.5, 'Waterloo' => 85.0], json_encode($x, JSON_UNESCAPED_UNICODE));
+$vieux = ['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.matierePct', 'haut' => 30.0, 'bas' => 38.0, 'poids' => 7.5] + $fc;
+$r1 = tr_jauge_reparee($vieux); $r2 = tr_jauge_reparee(['haut' => 32.0, 'bas' => 41.0] + $vieux);
+ok('la question déjà rangée est réparée : sa demande remplacée, son poids gardé ; ses points d\'origine suivent, ceux du PDG restent',
+    $r1['chemin'] === '/leviers/magasins' && $r1['champ'] === 'mois.food.v' && $r1['poids'] === 7.5 && $r1['haut'] === 36.0 && $r2['haut'] === 32.0 && $r2['bas'] === 41.0 && $r2['chemin'] === '/leviers/magasins');
+$y = tr_jauge_mesurer_un(tr_jauge_normale(['champ' => 'mois.rien.v'] + $fc));
+ok('aucun magasin lisible : une erreur, pas un zéro (qui passait pour un très bon chiffre)', $y['pct'] === null && str_contains($y['erreur'], 'aucun magasin lisible'), json_encode($y, JSON_UNESCAPED_UNICODE));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

@@ -44,6 +44,12 @@ if ($chemin === '/consulant_bo/api/cockpit/fournisseurs/reclamations') {
         ['id' => 3, 'shopId' => '12', 'magasin' => 'Halle', 'le' => date('Y-m-d', strtotime('-20 day')), 'age' => 20, 'fournisseur' => 'Moulin Dupont', 'reference' => 'Farine T65', 'ouverte' => false, 'statut' => 'ACCEPTED']],
         'fournisseurs' => [], 'total' => 3, 'ouvertes' => 2]); exit;
 }
+// Les leviers du mois par magasin (/leviers/magasins, la forme d'ep_leviers_magasins) : le food cost du mois en mois.food.v.
+if ($chemin === '/consulant_bo/api/cockpit/leviers/magasins') {
+    $m = fn($nom, $fc) => ['id' => '1', 'nom' => $nom, 'mois' => ['ouverture' => false, 'food' => ['v' => $fc, 'n1' => null, 'delta' => null, 'niveau' => 'o'], 'labour' => ['v' => 18.0]], 'cumul' => ['food' => ['v' => $fc]]];
+    echo json_encode(['annee' => 2026, 'mois' => 11, 'seuils' => ['food' => ['code' => 'food-cost-pct', 'alerte' => 40, 'critique' => 44, 'sens' => 'haut']],
+        'magasins' => [$m('Halle', 38.0), $m('Waterloo', 44.0)], 'reseau' => ['mois' => ['food' => ['v' => 41.0]]]]); exit;
+}
 if ($chemin === '/consulant_bo/api/cockpit/rapports/apercu' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(['ok' => true, 'runId' => 77, 'statut' => 'genere', 'resume' => '2 tâches sous le seuil']); exit; }
 if ($chemin === '/consulant_bo/api/cockpit/rapports/run/77') {
     header('Content-Type: text/html; charset=UTF-8');
