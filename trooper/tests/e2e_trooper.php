@@ -442,6 +442,19 @@ ok("« présente tous tes postes » : la fiche de l'équipe (6 postes, portrait,
     $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 6
     && !str_contains($corps, 'event: role') && str_contains($mq[1], 'Rend') === false && str_contains($mq[1], '"compte"'), substr($corps, 0, 300));
 
+// Objectif du jour dépassé (le cockpit dit 112 %) : Troop danse, à l'ouverture et quand le PDG salue.
+tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'pct' => 112, 'ca' => 1120.0, 'objectif' => 1000.0]));
+[$c, , $j] = $http('GET', 'accueil.php');
+ok('au-delà de 100 % de l\'objectif du jour : « on est à 112 % » et Troop danse', $c === 200 && $j['danse'] === true && str_contains($j['texte'], '112 %'), json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Salut Troop']);
+ok('le PDG salue un jour à 112 % : la page reçoit « danse »', $c === 200 && str_contains($corps, "event: danse\ndata: {\"pct\":112}"), substr($corps, 0, 300));
+tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'pct' => 87, 'ca' => 870.0, 'objectif' => 1000.0]));
+[$c, , $j] = $http('GET', 'accueil.php');
+ok('sous 100 % : pas de danse', $j['danse'] === false);
+$danses = glob(dirname(__DIR__) . '/public/trooper/danses/trooper_D0*_DNS-*.svg');
+ok('les 60 danses du design (10 danses × 6 moments de la journée) sont livrées', count($danses) === 60);
+tr_reglage_ecrire('objectif.jour', null);
+
 echo "Les visuels au design system\n";
 $dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
 ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')

@@ -200,6 +200,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   prennent, ce dont ils rendent compte) arrive tout de suite (événement SSE `equipe`, et `equipe` dans la réponse),
   la bulle prend toute la largeur ; Troop les nomme à l'oral. Les packs M01–M03 (métiers d'usine) ne sont
   pas pour Troop.
+- **La danse** (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant ») : quand le réseau dépasse 100 % de
+  l'objectif du jour (`tr_objectif_jour`), Troop danse à l'ouverture (`accueil.php` renvoie `danse`) et quand le PDG le
+  salue (événement SSE `danse`). Les clips sont ceux du design (`danses/`, 10 danses × 6 moments, SVG animés) : le pack
+  suit l'heure (D01 5–7 h, D02 7–11 h, D03 11–14 h, D04 14–18 h, D05 18–22 h, D06 22–5 h), la danse est tirée au
+  hasard, 20 s puis le robot revient (`danser()` dans `app.js`, `window.Troop.danser()` pour l'essayer). Hors cockpit,
+  pas d'objectif, pas de danse.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

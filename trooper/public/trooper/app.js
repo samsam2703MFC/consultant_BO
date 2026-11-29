@@ -223,6 +223,7 @@
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
           else if (ev === 'role') poste(d.role, d.bilan);
+          else if (ev === 'danse') danser();
           else if (ev === 'equipe') { S.equipe = d.roles; $('#sous-bulle').innerHTML = carteEquipe(d.roles); }
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
@@ -748,7 +749,22 @@
     'community-manager': ['Community manager', 'MET-26'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
   const BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+  // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant ») : les clips du design (10 danses × 6
+  // moments, SVG animés de 10 s) ; le pack suit l'heure (très tôt 5–7 h, tôt 7–11 h, midi 11–14 h, après-midi 14–18 h,
+  // soir 18–22 h, nuit 22–5 h), la danse est tirée au hasard ; deux boucles, puis le robot revient.
+  const DANSES = ['01_twist', '02_moonwalk', '03_disco', '04_robot', '05_vague', '06_floss', '07_dab', '08_electro', '09_toupie', '10_slow'];
+  function danser() {
+    const h = new Date().getHours();
+    const p = h >= 5 && h < 7 ? 'D01-tres-tot' : h >= 7 && h < 11 ? 'D02-tot' : h >= 11 && h < 14 ? 'D03-midi' : h >= 14 && h < 18 ? 'D04-apres-midi' : h >= 18 && h < 22 ? 'D05-soir' : 'D06-nuit';
+    const d = DANSES[Math.floor(Math.random() * DANSES.length)].split('_');
+    const img = $('#poste'); if (!img) return;
+    img.src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`; img.alt = 'Troop danse : objectif du jour dépassé';
+    img.hidden = false; $('#vue-troop').classList.add('poste-on', 'danse');
+    clearTimeout(S.danseFin);
+    S.danseFin = setTimeout(() => { if ($('#vue-troop').classList.contains('danse')) poste(null); }, 20000);
+  }
   function poste(role, bilan) {
+    clearTimeout(S.danseFin); $('#vue-troop').classList.remove('danse');
     const r = ROLES[role], img = $('#poste'), qui = $('#qui');
     if (!img) return;
     if (!r) { img.hidden = true; img.removeAttribute('src'); $('#vue-troop').classList.remove('poste-on'); if (qui) qui.textContent = 'Troop'; return; }
@@ -773,7 +789,7 @@
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
       $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
-      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) $('#bulle').textContent = j.texte; }).catch(() => {});
+      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(); } }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
@@ -782,5 +798,5 @@
     if (v === 'questions' || v === 'memoire') vue(v);
   }
   window.addEventListener('load', demarrer);
-  window.Troop = { envoyer, humeur, vue };
+  window.Troop = { envoyer, humeur, vue, danser };
 })();

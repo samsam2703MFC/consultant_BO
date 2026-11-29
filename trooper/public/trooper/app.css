@@ -233,8 +233,8 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
    parle. */
 .robot .poste { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
 #vue-troop.poste-on .robot > div, #vue-troop.poste-on .robot::before { display: none; }
-#vue-troop.scene.poste-on .robot { width: 150px; height: 131px; }
-#vue-troop.scene.poste-on .pile { margin-left: 132px; }
+#vue-troop.scene.poste-on:not(.repos) .robot { width: 150px; height: 131px; }
+#vue-troop.scene.poste-on:not(.repos) .pile { margin-left: 132px; }
 #vue-troop:has(#onde.on) .robot .poste { animation: poste-parle .45s ease-in-out infinite alternate; transform-origin: 50% 85%; }
 @keyframes poste-parle { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-3px) rotate(1deg); } }
 @media (prefers-reduced-motion: reduce) { #vue-troop:has(#onde.on) .robot .poste { animation: none; } }
@@ -248,3 +248,8 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 .equipe .eq-ligne small span { color: var(--color-text-muted); }
 #vue-troop.scene:has(#sous-bulle .equipe) .pile { margin-left: 12px; }
 #vue-troop.scene:has(#sous-bulle .equipe) .robot, #vue-troop.scene:has(#sous-bulle .equipe) .b.lui.actuel::after { visibility: hidden; }
+
+/* La danse (objectif du jour dépassé) : le clip du design à la place du robot, sa scène en carte arrondie. */
+#vue-troop.danse .robot .poste { border-radius: 18px; box-shadow: 0 6px 18px rgba(27, 31, 75, .12); }
+#vue-troop.scene.danse:not(.repos) .robot { width: 160px; height: 140px; }
+#vue-troop.scene.repos.danse .robot { width: 280px; height: 245px; }
