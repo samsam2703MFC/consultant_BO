@@ -204,7 +204,7 @@
     apercu(z) {
       const j = J.lire(z), ok = J.valide(j), tr = ok ? J.tranches(j) : null;
       document.querySelectorAll('[data-tranche]').forEach(e => { e.textContent = ok ? J.texte(tr[e.dataset.tranche], j.unite, j.sens) : '—'; });
-      const pas = z.querySelector('[data-pas]'); if (pas) pas.textContent = ok ? `une tranche = ${J.nb((+j.haut - +j.bas) / 5)}${j.unite ? ' ' + j.unite : ''}` : 'le seuil haut doit être plus grand que le seuil bas';
+      const pas = z.querySelector('[data-pas]'); if (pas) pas.textContent = ok ? `${J.nb((+j.haut - +j.bas) / 5)}${j.unite ? ' ' + j.unite : ''}` : 'seuil haut ≤ seuil bas';
       z.querySelectorAll('.jauge-route').forEach(e => { e.hidden = j.source === 'objectif'; });
     },
     mesure(id) {
@@ -217,20 +217,18 @@
     form(p) {
       const g = (S.jauges || {})[p.id] || {}, j = g.jauge || { indicateur: '', source: 'objectif', chemin: '', liste: '', groupe: '', filtre: '', champ: '', agregat: 'somme', sens: 'haut', haut: '', bas: '', unite: '' };
       const opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
-      const t = (k, nom, ph, cl) => `<label class="champ ${cl || ''}">${nom}<input type="text" data-j="${k}" value="${esc(j[k] ?? '')}" placeholder="${esc(ph || '')}"></label>`;
       const differe = JSON.stringify(g.jauge) !== JSON.stringify(g.defaut);
+      const inp = (k, ph, typ) => `<input type="${typ || 'text'}" ${typ === 'number' ? 'step="any"' : ''} data-j="${k}" value="${esc(j[k] ?? '')}" placeholder="${esc(ph || '')}">`;
       return `<div class="carte" data-jauge="${p.id}"><div class="ligne"><h2 style="margin:0">Ses seuils : bas, haut, l'écart divisé par 5</h2><span class="esp"></span><span>Maintenant : ${J.mesure(p.id)}</span></div>
-        <p class="aide" style="margin:6px 0 10px">Un indicateur, un seuil bas et un seuil haut : l'écart se divise en 5 tranches égales, de H1 (très content) au bon bout à H5 (pas content du tout) au mauvais ; au-delà des seuils, H1 ou H5. Quand la jauge mesure, c'est elle qui donne son humeur (ses réponses et ses rapports). Sans jauge, il juge sur sa fiche.${g.jauge ? '' : ' <b>Ce poste n\'a pas encore de jauge.</b>'}</p>
-        <div class="ligne">${t('indicateur', 'Indicateur', 'ex. % de l\'objectif du jour du réseau', 'large')}
-          <label class="champ">Lu où<select data-j="source">${opt(S.jauge_sources, j.source)}</select></label>
-          <label class="champ">Sens<select data-j="sens"><option value="haut" ${j.sens !== 'bas' ? 'selected' : ''}>plus haut = mieux</option><option value="bas" ${j.sens === 'bas' ? 'selected' : ''}>plus bas = mieux</option></select></label></div>
-        <div class="ligne jauge-route" ${j.source === 'objectif' ? 'hidden' : ''} style="margin-top:8px">${t('chemin', 'Route (GET ; {hier}, {mois}, {mois_hier})', '/controles/qualite?m={mois_hier}', 'large')}${t('liste', 'Liste des magasins', 'lignes')}${t('groupe', 'Champ du magasin', 'shop')}</div>
-        <div class="ligne jauge-route" ${j.source === 'objectif' ? 'hidden' : ''} style="margin-top:8px">${t('filtre', 'Filtre', 'date={hier}')}${t('champ', 'Le chiffre (a.b ; liste : champ, ou #etat=a_noter)', '#etat=a_noter', 'large')}
-          <label class="champ">Réseau =<select data-j="agregat">${opt(S.jauge_agregats, j.agregat)}</select></label></div>
-        <div class="ligne seuils" style="margin-top:10px"><label class="champ">Seuil bas<input type="number" step="any" data-j="bas" value="${esc(j.bas)}"></label>
-          <label class="champ">Seuil haut<input type="number" step="any" data-j="haut" value="${esc(j.haut)}"></label>${t('unite', 'Unité', '%')}
-          <span class="aide" data-pas style="margin:16px 0 0"></span><span class="esp"></span>
-          ${g.defaut && differe ? '<button class="btn petit" data-jauge-origine>Jauge d\'origine</button>' : ''}${g.jauge ? '<button class="btn petit" data-jauge-retirer>Retirer la jauge</button><button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button>' : ''}
+        <p class="aide" style="margin:6px 0 10px">L'écart entre le seuil bas et le seuil haut se divise en 5 tranches égales : H1 (très content) au bon bout, H5 (pas content du tout) au mauvais ; au-delà des seuils, H1 ou H5. Quand la jauge mesure, c'est elle qui donne son humeur (réponses et rapports). Sans jauge, il juge sur sa fiche.${g.jauge ? '' : ' <b>Ce poste n\'a pas encore de jauge.</b>'}</p>
+        <table class="grille edit-tab"><thead><tr><th>Indicateur</th><th style="width:220px">Lu où</th><th style="width:180px">Sens</th><th style="width:110px">Seuil bas</th><th style="width:110px">Seuil haut</th><th style="width:90px">Unité</th><th style="width:150px">Une tranche (÷ 5)</th></tr></thead>
+          <tbody><tr><td>${inp('indicateur', 'ex. % de l\'objectif du jour du réseau')}</td><td><select data-j="source">${opt(S.jauge_sources, j.source)}</select></td>
+            <td><select data-j="sens"><option value="haut" ${j.sens !== 'bas' ? 'selected' : ''}>plus haut = mieux</option><option value="bas" ${j.sens === 'bas' ? 'selected' : ''}>plus bas = mieux</option></select></td>
+            <td>${inp('bas', '', 'number')}</td><td>${inp('haut', '', 'number')}</td><td>${inp('unite', '%')}</td><td data-pas></td></tr></tbody></table>
+        <table class="grille edit-tab jauge-route" ${j.source === 'objectif' ? 'hidden' : ''} style="margin-top:8px"><thead><tr><th>Route (GET ; {hier}, {mois}, {mois_hier})</th><th style="width:140px">Liste des magasins</th><th style="width:130px">Champ du magasin</th><th style="width:150px">Filtre</th><th>Le chiffre (a.b ; liste : champ, ou #etat=a_noter)</th><th style="width:220px">Réseau =</th></tr></thead>
+          <tbody><tr><td>${inp('chemin', '/controles/qualite?m={mois_hier}')}</td><td>${inp('liste', 'lignes')}</td><td>${inp('groupe', 'shop')}</td><td>${inp('filtre', 'date={hier}')}</td><td>${inp('champ', '#etat=a_noter')}</td>
+            <td><select data-j="agregat">${opt(S.jauge_agregats, j.agregat)}</select></td></tr></tbody></table>
+        <div class="ligne" style="margin-top:10px"><span class="esp"></span>${g.defaut && differe ? '<button class="btn petit" data-jauge-origine>Jauge d\'origine</button>' : ''}${g.jauge ? '<button class="btn petit" data-jauge-retirer>Retirer la jauge</button><button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button>' : ''}
           <button class="btn fonce" data-jauge-ok>Enregistrer</button></div></div>`;
     },
   };
@@ -349,14 +347,19 @@
           ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
           <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
     },
+    // les 5 humeurs en tableau (29/11/2026, Sam : « faire des tableaux, c'est plus compréhensible ») : une ligne par
+    // humeur — son portrait, son nom, sa tranche (les seuils divisés par 5), ce qui l'y met ; celle de maintenant marquée
     humeurs(p, f) {
       const g = (S.jauges || {})[p.id] || {}, tr = g.jauge ? J.tranches(g.jauge) : null, now = g.mesure && g.mesure.humeur;
-      return `${J.form(p)}<p class="aide">Ce qui le met dans chaque humeur : la tranche de sa jauge, et ce qu'il lit dans les faits. C'est ce portrait de lui qui s'affiche (Questions, rapports). Les noms des cinq bilans se règlent dans Troop → Humeurs.</p>
-        <div class="humeurs larges">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k); return `<div class="carte humeur champ-fiche ${now === n ? 'maintenant' : ''}" data-champ="${k}">
-          <img src="${M.humeur(p, n)}" alt=""><b style="display:block;font-size:13px">H${n} · ${esc(S.humeurs.bilans[n])}</b>
-          <div class="tranche" data-tranche="${n}">${tr ? J.texte(tr[n], g.jauge.unite, g.jauge.sens) : '—'}</div>${now === n ? '<div class="etiq vert" style="margin:2px auto 4px;display:inline-block">maintenant</div>' : ''}
-          <textarea style="min-height:200px;font-size:12.5px;line-height:1.45;text-align:left">${esc(f.fiche[k] || '')}</textarea>
-          <div class="ligne" style="justify-content:center;gap:4px;margin-top:6px">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺ origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div></div>`; }).join('')}</div>`;
+      return `${J.form(p)}
+        <div class="carte"><h2>Ses 5 humeurs</h2><p class="aide" style="margin:2px 0 8px">La tranche vient de sa jauge ; le texte dit ce qui le met dans cette humeur quand il lit les faits. C'est ce portrait de lui qui s'affiche (Questions, rapports). Les noms des cinq bilans se règlent dans Troop → Humeurs.</p>
+        <table class="grille edit-tab humeurs-tab"><thead><tr><th style="width:84px"></th><th style="width:170px">Humeur</th><th style="width:150px">Sa tranche</th><th>Ce qui le met dans cette humeur</th><th style="width:120px"></th></tr></thead><tbody>
+        ${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr class="${now === n ? 'maintenant' : ''}" data-champ="${k}">
+          <td><img src="${M.humeur(p, n)}" alt="" class="portrait-h"></td>
+          <td><b>H${n} · ${esc(S.humeurs.bilans[n])}</b>${now === n ? `<br><span class="etiq vert">maintenant</span>` : ''}${mod ? '<br><span class="etiq">modifié</span>' : ''}</td>
+          <td class="tranche" data-tranche="${n}">${tr ? J.texte(tr[n], g.jauge.unite, g.jauge.sens) : '—'}</td>
+          <td><textarea rows="${Math.max(2, Math.ceil(txt.length / 90))}">${esc(txt)}</textarea></td>
+          <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺ origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div>`;
     },
     formation(p, f) {
       const C = S.fiche_champs;

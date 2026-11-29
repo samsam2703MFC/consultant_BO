@@ -369,6 +369,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   chaque portrait, recalculée en direct, celle de maintenant encadrée), Résumé (l'humeur du moment), Troop → Humeurs
   (les seuils de tous les postes, Mesurer tous les postes). Test : `php trooper/tests/jauges.php` (et `e2e_cockpit.php` :
   87 % → H4).
+  En tableaux (Sam : « faire des tableaux, c'est plus compréhensible ») : la jauge (indicateur | lu où | sens | seuil bas |
+  seuil haut | unité | une tranche, puis la route) et les 5 humeurs (portrait | humeur | sa tranche | ce qui le met dans
+  cette humeur | Enregistrer), celle de maintenant marquée.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

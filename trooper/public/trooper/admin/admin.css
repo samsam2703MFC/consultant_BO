@@ -208,3 +208,13 @@ details.zone > summary { cursor: pointer; margin: 0; }
 .humeurs.larges .carte.maintenant { box-shadow: 0 0 0 2px var(--rubis); }
 .seuils .champ input[type=number] { width: 110px; }
 td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
+/* Les 5 humeurs en tableau (Sam : « faire des tableaux, c'est plus compréhensible »). */
+.humeurs-tab td { vertical-align: middle; }
+.humeurs-tab .portrait-h { width: 72px; height: auto; border-radius: 8px; background: #faf8f5; display: block; }
+.humeurs-tab td.tranche { font: 600 13.5px 'Gotham', sans-serif; color: var(--rubis); white-space: nowrap; }
+.humeurs-tab tr.maintenant td { background: rgba(141,29,44,.06); }
+.humeurs-tab tr.maintenant td:first-child { box-shadow: inset 3px 0 0 var(--rubis); }
+.grille td.actions { white-space: nowrap; text-align: right; }
+.grille td.actions .btn { margin-left: 4px; }
+.edit-tab select { width: 100%; }
+[data-pas] { font: 600 13px 'Gotham', sans-serif; color: var(--rubis); }
