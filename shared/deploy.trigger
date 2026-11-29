@@ -414,3 +414,4 @@
 2026-11-29T06:23:42Z Réclamations fournisseur : une acceptée sans message est réglée, pas ouverte (seules NEW / IN_REVIEW restent ouvertes) ; « en vérification » nommé ; plus de « quantité acceptée 0 » avant la décision
 2026-11-29T06:51:38Z ERP Reklamacje : la décision envoyée au panel dit si elle est passée (badge « sklep nie przyjął decyzji », message du panel, n_complaint_shop_sync, migration 259) ; « Wyślij ponownie do sklepu », quantité dans l'unité du panel
 2026-11-29T07:04:15Z Trooper : économe (Sonnet 5.5, effort Élevé, contexte 100 000 jetons, budget du jour 3 $, dépenses dans le diagnostic)
+2026-11-29T07:14:41Z ERP Reklamacje : « Pobierz nowe » dit ce que les boutiques ont rendu (nouvelles, déjà là, échecs et leur raison, erreurs de récupération) au lieu de « Reklamacje zaktualizowane »

@@ -248,7 +248,15 @@ class ComplaintController extends BaseController
 
     public function ajaxGetComplaintsFromFranchise()
     {
-        $result = $this->complaintCollectorService->runManualCollector();
-        return $this->handleAjaxResponse($result, 'Reklamacje zaktualizowane', 'Nie udało się zaktualizować reklamacji');
+        // « Pobierz nowe » (29.11.2026) : le rapport — reçues, entrées, déjà là, échecs et pourquoi.
+        $report = $this->complaintCollectorService->runManualCollector();
+        if (!is_array($report)) {
+            return $this->handleAjaxResponse($report, 'Reklamacje zaktualizowane', 'Nie udało się zaktualizować reklamacji');
+        }
+        return $this->json([
+            'message' => ComplaintCollectorService::reportText($report),
+            'problems' => !empty($report['failed']) || !empty($report['errors']),
+            'report' => $report,
+        ]);
     }
 }

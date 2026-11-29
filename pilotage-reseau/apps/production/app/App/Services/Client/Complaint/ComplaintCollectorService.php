@@ -10,6 +10,25 @@ use GuzzleHttp\Psr7\CachingStream;
 
 class ComplaintCollectorService
 {
+    /**
+     * Le rapport du dernier « Pobierz nowe » (29.11.2026) : combien le panel en a rendu, lesquelles sont entrées dans l'ERP,
+     * lesquelles y étaient déjà, lesquelles ont échoué et pourquoi, et les erreurs de récupération. Avant, le bouton disait
+     * « Reklamacje zaktualizowane » quoi qu'il arrive ; des réclamations restaient « nouvelles » au panel sans jamais
+     * arriver dans l'ERP, sans que personne le voie.
+     */
+    private array $report = [];
+
+    /** Les raisons d'échec d'un import, en clair. */
+    private const IMPORT_REASONS = [
+        'ORDER_NOT_FOUND' => 'zamówienie sklepu nie istnieje w ERP',
+        'ORDER_NOT_LINKED_WITH_WDT' => 'zamówienie bez dokumentu WDT',
+        'WDT_NOT_FOUND' => 'brak dokumentu WDT zamówienia',
+        'WDT_PRODUCTS_NOT_FOUND' => 'WDT zamówienia bez produktów',
+        'PRODUCT_NOT_FOUND_IN_WDT' => 'produktu nie ma na WDT zamówienia',
+        'CLIENT_NOT_FOUND' => 'nieznany klient (franchisee_uid)',
+        'INVALID_COMPLAINT_TYPE' => 'nieznany typ reklamacji',
+        'INVALID_ROW' => 'niepełne dane ze sklepu',
+    ];
 
     public function __construct(
         private ClientRepository $clientRepository,
@@ -62,24 +81,29 @@ class ComplaintCollectorService
 
     public function runManualCollector(int $limit = 50)
     {
+        $this->report = ['shops' => 0, 'pulled' => 0, 'new' => [], 'known' => [], 'failed' => [], 'errors' => []];
         $franchiseeClients = $this->clientRepository->getFranchisee();
 
         if (empty($franchiseeClients)) {
-            return;
+            $this->report['errors'][] = 'brak klientów franczyzy z połączeniem do sklepu';
+            return $this->report;
         }
 
         foreach ($franchiseeClients as $franchiseeClient) {
             $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
             $secretHex = $credentials['secret'] ?? null;
             $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
+            $who = trim((string) ($franchiseeClient['company'] ?? '')) ?: ('klient #' . $franchiseeClient['id']);
 
 
             if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
                 error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid webhook_base_url for client id=' . $franchiseeClient['id']);
+                $this->report['errors'][] = $who . ' : brak adresu sklepu';
                 continue;
             }
             if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
                 error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid secret for client id=' . $franchiseeClient['id']);
+                $this->report['errors'][] = $who . ' : brak klucza sklepu';
                 continue;
             }
 
@@ -89,20 +113,50 @@ class ComplaintCollectorService
             if (!$shopUid) {
                 // bez shop_uid nie jedziemy dalej
                 error_log(date('Y-m-d H:i:s') . '[collector] missing shop_uid for client id=' . $franchiseeClient['id']);
+                $this->report['errors'][] = $who . ' : brak identyfikatora sklepu';
                 continue;
             }
 
+            $this->report['shops']++;
             try {
-                $this->collectFromClient($shopUid, $webhookBaseUrl, $secretHex, $limit);
+                $this->collectFromClient($shopUid, $webhookBaseUrl, $secretHex, $limit, $who);
             } catch (\Throwable $e) {
                 error_log(date('Y-m-d H:i:s') . '[collector] collect error for ' . $shopUid . ': ' . $e->getMessage());
+                $this->report['errors'][] = $who . ' : ' . $e->getMessage();
             }
         }
 
-        return true;
+        return $this->report;
     }
 
-    public function collectFromClient(string $shopUid, string $baseUrl, ?string $secretHex, int $limit = 50): bool
+    /** Le rapport de « Pobierz nowe », en une phrase par ligne (polonais, comme l'écran). */
+    public static function reportText(array $r): string
+    {
+        $lines = [];
+        $pulled = (int) ($r['pulled'] ?? 0);
+        $lines[] = $pulled === 0
+            ? 'Sklepy nie mają reklamacji do pobrania (sklepy sprawdzone : ' . (int) ($r['shops'] ?? 0) . ').'
+            : 'Ze sklepów : ' . $pulled . ' reklamacji do pobrania (sklepy sprawdzone : ' . (int) ($r['shops'] ?? 0) . ').';
+        if (!empty($r['new'])) {
+            $lines[] = 'Nowe w ERP (' . count($r['new']) . ') : ' . implode(', ', $r['new']) . '.';
+        }
+        if (!empty($r['known'])) {
+            $lines[] = 'Już były w ERP (' . count($r['known']) . ') : ' . implode(', ', $r['known']) . '.';
+        }
+        if (!empty($r['failed'])) {
+            $lines[] = 'Nie zaimportowane (' . count($r['failed']) . ') :';
+            foreach ($r['failed'] as $f) {
+                $code = (string) ($f['reason'] ?? '');
+                $lines[] = '• ' . ($f['key'] ?? '?') . ' — ' . (self::IMPORT_REASONS[$code] ?? 'błąd') . ' (' . $code . ')';
+            }
+        }
+        foreach ($r['errors'] ?? [] as $e) {
+            $lines[] = 'Błąd : ' . $e;
+        }
+        return implode("\n", $lines);
+    }
+
+    public function collectFromClient(string $shopUid, string $baseUrl, ?string $secretHex, int $limit = 50, ?string $who = null): bool
     {
         if (!$baseUrl || !filter_var($baseUrl, FILTER_VALIDATE_URL)) {
             throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
@@ -130,11 +184,13 @@ class ComplaintCollectorService
 
         if ($curlErr || $code < 200 || $code >= 300) {
             error_log(date('Y-m-d H:i:s') . '[complaint_collector] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl);
+            $this->report['errors'][] = ($who ?? $shopUid) . ' : pobieranie nieudane — ' . ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr);
             return false;
         }
 
         $resp = json_decode($body, true) ?: [];
         $items = $resp['items'] ?? [];
+        $this->report['pulled'] = ($this->report['pulled'] ?? 0) + (is_array($items) ? count($items) : 0);
         if (!$items) {
             return true; // nic do roboty
         }
@@ -151,14 +207,20 @@ class ComplaintCollectorService
 
             if (!$complaintUuid || !is_array($payload)) {
                 error_log(date('Y-m-d H:i:s') . '[complaint_collector] invalid row shape');
+                $this->report['failed'][] = ['key' => (string) ($payload['complaint_key'] ?? $complaintUuid ?? '?'), 'reason' => 'INVALID_ROW'];
                 continue;
             }
+            $key = (string) ($payload['complaint_key'] ?? $complaintUuid);
 
             try {
                 $complaintType = $payload['complaint_type'] ?? 'PRODUCT';
                 if (!in_array($complaintType, ['PRODUCT', 'NON_PRODUCT'], true)) {
                     throw new CustomException('INVALID_COMPLAINT_TYPE', 'errors', 400);
                 }
+
+                // Już w ERP ? (insertFromCollector la reconnaît par uuid, puis par clé)
+                $known = $this->complaintRepository->first(['complaint_uuid' => $complaintUuid])
+                    ?: ($key !== '' ? $this->complaintRepository->first(['complaint_key' => $key]) : []);
 
                 // 1 Import samej reklamacji
                 $this->complaintService->insertFromCollector([
@@ -178,8 +240,10 @@ class ComplaintCollectorService
                 ], $payload['attachments'] ?? []);
 
                 $doneKeys[] = $complaintUuid;
+                $this->report[$known ? 'known' : 'new'][] = $key;
             } catch (\Throwable $e) {
                 error_log(date('Y-m-d H:i:s') . '[complaint_collector] import failed for ' . $complaintUuid . ': ' . $e->getMessage());
+                $this->report['failed'][] = ['key' => $key, 'reason' => $e->getMessage()];
                 continue;
             }
         }
@@ -202,6 +266,7 @@ class ComplaintCollectorService
             if ($ackErr || $ackCode < 200 || $ackCode >= 300) {
                 // nic nie psujemy – import MUSI być idempotentny
                 error_log(date('Y-m-d H:i:s') . '[complaint_collector] ack(done) failed code=' . $ackCode . ' err=' . $ackErr);
+                $this->report['errors'][] = ($who ?? $shopUid) . ' : potwierdzenie (ACK) nieudane — HTTP ' . $ackCode . ($ackErr ? ' ' . $ackErr : '');
             }
         }
 

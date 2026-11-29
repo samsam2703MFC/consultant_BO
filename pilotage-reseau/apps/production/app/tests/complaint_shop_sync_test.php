@@ -25,6 +25,7 @@ use App\Repositories\Client\ClientRepository;
 use App\Repositories\Complaint\ComplaintRepository;
 use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use App\Services\Client\Complaint\ComplaintCollectorService;
+use App\Services\Client\Complaint\ComplaintService;
 
 $ok = 0; $ko = 0;
 function check(bool $cond, string $name, string $detail = ''): void
@@ -38,12 +39,19 @@ final class MemComplaints extends ComplaintRepository
 {
     public array $rows = [];
     public function __construct() {}
-    public function first(array $where = [], array $whereNot = []): array { return $this->rows[(int) ($where['id'] ?? 0)] ?? []; }
+    public function first(array $where = [], array $whereNot = []): array
+    {
+        foreach ($this->rows as $r) {
+            if (array_diff_assoc(array_map('strval', $where), array_map('strval', array_intersect_key($r, $where))) === [] && count(array_intersect_key($r, $where)) === count($where)) { return $r; }
+        }
+        return [];
+    }
 }
 final class MemClients extends ClientRepository
 {
     public array $rows = [];
     public function __construct() {}
+    public function getFranchisee() { return array_values(array_filter($this->rows, fn($r) => !empty($r['franchise']))); }
     public function first(array $where = [], array $whereNot = []): array { return $this->rows[(int) ($where['id'] ?? 0)] ?? []; }
 }
 final class MemSync extends ComplaintShopSyncRepository
@@ -60,10 +68,29 @@ final class PanelStub extends ComplaintCollectorService
 {
     public array $reply = [200, '{"ok":true}', null];
     public array $calls = [];
+    /** Réponses par fin d'adresse (pull, ack…) ; sinon $reply. */
+    public array $byUrl = [];
     protected function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
     {
         $this->calls[] = ['url' => $url, 'body' => json_decode($rawJson, true), 'raw' => $rawJson, 'headers' => $extraHeaders];
+        foreach ($this->byUrl as $end => $r) {
+            if (str_ends_with($url, $end)) { return $r; }
+        }
         return $this->reply;
+    }
+}
+
+/** L'import de l'ERP simulé : une commande inconnue échoue comme insertFromCollector (ORDER_NOT_FOUND). */
+final class ImportStub extends ComplaintService
+{
+    public function __construct(private MemComplaints $mem) {}
+    public function insertFromCollector(array $data, array $attachments = [])
+    {
+        if (($data['order_key'] ?? '') === 'ORD-INCONNUE') { throw new App\Exceptions\CustomException('ORDER_NOT_FOUND', 'errors', 500); }
+        if ($e = $this->mem->first(['complaint_key' => $data['complaint_key']])) { return $e['id']; }
+        $id = max(array_keys($this->mem->rows)) + 1;
+        $this->mem->rows[$id] = ['id' => $id, 'complaint_key' => $data['complaint_key'], 'complaint_uuid' => $data['complaint_uuid'], 'acceptance_status' => 'NEW'];
+        return $id;
     }
 }
 
@@ -81,7 +108,7 @@ $complaints->rows = [
 ];
 $clients = new MemClients();
 $clients->rows = [
-    3 => ['id' => 3, 'franchisee_uid' => 'shop-3', 'credentials' => json_encode(['secret' => $secret, 'webhooks_base_url' => 'https://panel.example/api/v1'])],
+    3 => ['id' => 3, 'company' => 'Max & Sandra SRL', 'franchise' => 1, 'franchisee_uid' => 'shop-3', 'credentials' => json_encode(['secret' => $secret, 'webhooks_base_url' => 'https://panel.example/api/v1'])],
     9 => ['id' => 9, 'franchisee_uid' => null, 'credentials' => null],              // client sans boutique
     4 => ['id' => 4, 'franchisee_uid' => 'shop-4', 'credentials' => json_encode(['secret' => 'court', 'webhooks_base_url' => 'https://panel.example/api/v1'])],
 ];
@@ -135,6 +162,37 @@ $r = $svc->sendComplaintUpdate(61);
 check($r['message'] === 'HTTP 500: Server Error', 'une page d’erreur HTML : son texte seulement', $r['message']);
 check(ComplaintCollectorService::panelMessage('') === 'sklep nie podał powodu', 'un corps vide : « sklep nie podał powodu »');
 check(ComplaintCollectorService::panelMessage('{"error":{"message":"Invalid signature"}}') === 'Invalid signature', 'error.message du panel');
+
+echo "« Pobierz nowe » : le rapport\n";
+$parent->getProperty('complaintService')->setValue($svc, new ImportStub($complaints));
+$svc->calls = [];
+$svc->byUrl = [
+    '/complaints/pull' => [200, json_encode(['items' => [
+        ['complaint_uuid' => 'u-60', 'payload' => ['complaint_key' => 'CMP-3-5C8897DBD356F500', 'complaint_type' => 'PRODUCT', 'order_key' => 'ORD-3-136B63C4AF6322C1', 'supplier_sku' => '1003985', 'product_quantity' => 6]],
+        ['complaint_uuid' => 'u-61', 'payload' => ['complaint_key' => 'CMP-3-02C3439662F45F26', 'complaint_type' => 'PRODUCT', 'order_key' => 'ORD-3-136B63C4AF6322C1']],
+        ['complaint_uuid' => 'u-49', 'payload' => ['complaint_key' => 'CMP-3-4E6379CA342BBDBF', 'complaint_type' => 'PRODUCT', 'order_key' => 'ORD-INCONNUE']],
+        ['complaint_uuid' => 'u-x'],
+    ]]), null],
+    '/complaints/ack' => [500, 'oops', null],
+];
+$R = $svc->runManualCollector();
+check($R['shops'] === 1 && $R['pulled'] === 4, 'un magasin interrogé, 4 réclamations rendues par le panel', json_encode($R));
+check($R['new'] === ['CMP-3-5C8897DBD356F500'], 'la nouvelle entre dans l’ERP', json_encode($R['new']));
+check($R['known'] === ['CMP-3-02C3439662F45F26'], 'celle déjà dans l’ERP est reconnue', json_encode($R['known']));
+check(count($R['failed']) === 2 && $R['failed'][0] === ['key' => 'CMP-3-4E6379CA342BBDBF', 'reason' => 'ORDER_NOT_FOUND']
+    && $R['failed'][1] === ['key' => 'u-x', 'reason' => 'INVALID_ROW'], 'les échecs, avec leur raison', json_encode($R['failed']));
+$ack = array_values(array_filter($svc->calls, fn($c) => str_ends_with($c['url'], '/ack')))[0]['body'] ?? [];
+check(($ack['complaint_uids'] ?? null) === ['u-60', 'u-61'], 'seules les importées sont acquittées au panel', json_encode($ack));
+check(count($R['errors']) === 1 && str_contains($R['errors'][0], 'Max & Sandra SRL') && str_contains($R['errors'][0], 'ACK'), 'l’acquittement refusé est dit', json_encode($R['errors']));
+$T = ComplaintCollectorService::reportText($R);
+check(str_contains($T, 'Ze sklepów : 4') && str_contains($T, 'Nowe w ERP (1)') && str_contains($T, 'Już były w ERP (1)')
+    && str_contains($T, 'CMP-3-4E6379CA342BBDBF — zamówienie sklepu nie istnieje w ERP (ORDER_NOT_FOUND)'), 'le texte du rapport', $T);
+$svc->byUrl = ['/complaints/pull' => [200, '{"items":[]}', null]];
+$R = $svc->runManualCollector();
+check($R['pulled'] === 0 && str_contains(ComplaintCollectorService::reportText($R), 'Sklepy nie mają reklamacji do pobrania'), 'rien à prendre : dit comme tel', ComplaintCollectorService::reportText($R));
+$svc->byUrl = ['/complaints/pull' => [401, '{"message":"Invalid signature"}', null]];
+$R = $svc->runManualCollector();
+check(count($R['errors']) === 1 && str_contains($R['errors'][0], 'HTTP 401: Invalid signature'), 'la récupération refusée par le panel est dite', json_encode($R['errors']));
 
 echo "\n" . ($ko ? "{$ko} échec(s), {$ok} réussi(s)\n" : "tout passe ({$ok})\n");
 exit($ko ? 1 : 0);
