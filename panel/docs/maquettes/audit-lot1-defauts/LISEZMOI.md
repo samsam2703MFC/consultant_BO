@@ -15,4 +15,8 @@ démo, données fictives). **Les captures « après »** sont le même écran, m
 le code n'a pas changé.
 
 **Validé le 29/11/2026** : planche 1 (« Magasin A, B, C… » et la médiane), planche 2 (nouvelle infobulle), planche 3. Les
-captures `absence-*-reel.png` sont celles du code modifié. La planche 4 attend une décision.
+captures `absence-*-reel.png` sont celles du code modifié.
+
+**Planche 4, décision du 29/11/2026 : l'accès reste ouvert (« laisser tel quel »).** La planche 1 n'est donc pas codée :
+en accès ouvert, la garde de l'API ne s'applique pas et l'anonymisation n'aurait aucun effet. À reprendre si l'accès est
+refermé (`COCKPIT_ACCES=console`) ; le relevé des routes concernées est au §5 de l'audit.

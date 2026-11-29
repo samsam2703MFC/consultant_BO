@@ -340,6 +340,35 @@ Autres libellés faux :
 
    La correction : pour une session de magasin, le serveur rend le magasin et des repères anonymes (rang, médiane), comme
    le fait déjà `/analyse/produits/magasin`. Le Top 10 se calcule côté serveur.
+
+   **Ce que le relevé complet a ajouté (29/11/2026).** Le cockpit tourne en accès « ouvert » depuis le 13/11/2026
+   (`shared/bin/deploy.sh:329`). Dans ce mode, la garde de l'API ne s'applique pas : toute personne qui a l'adresse lit
+   toute l'API, sans connexion. Cela comprend :
+   - le numéro national et l'IBAN d'un employé en clair (`/ventes/equipe/profil?emp=…&voir=1`,
+     `panel/src/profil_employe.php:497`) et la photo de sa carte d'identité (`/ventes/equipe/profil/carte`) ;
+   - le P&L complet de chaque magasin (`/analyse/pnl/mois?tous=1`) ;
+   - le classement des vendeuses avec leur nom, leur magasin et leur CA par heure (`/ventes/classement`) ;
+   - les liens publics des rapports mensuels (`/pwa/reports`) ;
+   - les sondes de débogage.
+
+   **Décision du 29/11/2026 : l'accès reste ouvert, rien n'est changé.** L'anonymisation (maquette validée,
+   `panel/docs/maquettes/audit-lot1-defauts/planche-1-confidentialite.png`) ne servirait qu'en accès fermé
+   (`COCKPIT_ACCES=console`, un code par magasin) : elle est à reprendre si l'accès est refermé.
+   Routes à anonymiser alors :
+   - `/exploitation/jour` et `/exploitation/periode` ;
+   - `/analyse/produits/magasin` ;
+   - `/analyse/matieres/fiche` ;
+   - `/fidelite/cartes` ;
+   - `/leviers/magasins` ;
+   - `/analyse/produits`.
+
+   Routes à limiter au magasin de la session :
+   - `/exploitation/rentabilite` ;
+   - `/stores/perf` ;
+   - `/pwa/tasks` et `/pwa/tasks/heatmap/mois` ;
+   - les routes qui rendent tout le réseau sans `shop` : canaux, offres, invendus, réclamations, remarques de la tablette.
+
+   Le plus simple serait de réduire `ACCES_FRANCHISE` aux chemins que les écrans appellent (`api-index.json`).
 2. **« Retirer de l'horaire de la semaine » contredit la règle des absences (sûr, vérifié).**
    - Dans la fenêtre d'un service (`eq:820`), ce bouton a pour infobulle « Absent·e, en congé : tous ses services de la
      semaine sont supprimés ». À côté, « Absente ou en congé » garde les heures payées.
@@ -361,8 +390,8 @@ Autres libellés faux :
 
 ## 6. Ordre proposé
 
-1. **Le §5** : la confidentialité des données du réseau, le bouton d'absence, la phrase de l'assistant, la note du jour
-   (remettre ou retirer).
+1. **Le §5** (fait le 29/11/2026, sauf l'accès, laissé ouvert) : le bouton d'absence, la phrase de l'assistant ; la note
+   du jour reste à décider (remettre ou retirer).
 2. **Le nettoyage sans effet visible** (§2) : le code mort, les lectures inutiles, `visites.js` à la demande, l'assistant
    des promotions dans son fichier. Il retire environ 1 500 lignes de `dashboard.js` et 4 lectures toutes les 2 minutes.
 3. **Un vocabulaire et un fichier commun** (§3.3, §4) :
