@@ -119,6 +119,9 @@ function cplJaugeMatieres(?array $m, string $titre, string $groupe, string $page
  * HT positifs), sans les formules. Pour chaque catégorie : son poids (part du CA HT, part du volume), sa marge pondérée par
  * le CA et par le volume, et ce qu'il faut gagner sur le coût pour ramener chacun de ses produits à CPL_FC_CIBLE % de food
  * cost. Le réseau et chaque magasin : le food cost pondéré par le CA et par le volume.
+ * Par pièce (Sam : « prix de vente +0,38 €, ou acheter xx moins cher ») : sur les seuls produits sous l'objectif, ce qu'il
+ * faut monter au prix de vente TTC (prix HT visé = coût ÷ 0,37, porté au TTC par le rapport TTC ÷ HT du produit) ou baisser
+ * au coût d'achat HT (le gain), pondéré par leurs pièces vendues ; leur prix moyen et leur coût moyen avant → après.
  * @param array<int, string> $noms [magasin => nom]
  */
 function cplMarges(array $lignes, array $noms = []): array
@@ -129,34 +132,52 @@ function cplMarges(array $lignes, array $noms = []): array
         if (!in_array((string) ($l['margin_status'] ?? ''), ['COMPLETE', 'COMPLETE_REFERENCE'], true)) { continue; }
         $n = (float) ($l['sales_net'] ?? 0); $c = (float) ($l['total_cost'] ?? 0); $q = (float) ($l['sold_qty'] ?? 0);
         if ($n <= 0 || $c <= 0) { continue; }
+        $t = (float) ($l['sales_value'] ?? 0);
         $pid = (int) ($l['product_id'] ?? 0);
-        $P[$pid] ??= ['cat' => (string) ($l['category_name'] ?? ''), 'grp' => (string) ($l['group_name'] ?? ''), 'n' => 0.0, 'c' => 0.0, 'q' => 0.0];
-        $P[$pid]['n'] += $n; $P[$pid]['c'] += $c; $P[$pid]['q'] += $q;
+        $P[$pid] ??= ['cat' => (string) ($l['category_name'] ?? ''), 'grp' => (string) ($l['group_name'] ?? ''), 'n' => 0.0, 'c' => 0.0, 'q' => 0.0, 't' => 0.0];
+        $P[$pid]['n'] += $n; $P[$pid]['c'] += $c; $P[$pid]['q'] += $q; $P[$pid]['t'] += $t > 0 ? $t : $n;
         $sid = (int) ($l['shop'] ?? 0);
         $mag[$sid] ??= ['n' => 0.0, 'c' => 0.0, 'q' => 0.0, 'fq' => 0.0];
         $mag[$sid]['n'] += $n; $mag[$sid]['c'] += $c; $mag[$sid]['q'] += $q; $mag[$sid]['fq'] += $q * $c / $n;
     }
     $C = []; $N = 0.0; $K = 0.0; $Q = 0.0; $FQ = 0.0; $G = 0.0;
+    $Z0 = ['nc' => 0, 'qc' => 0.0, 'tc' => 0.0, 'cc' => 0.0, 'gc' => 0.0, 'hv' => 0.0];   // les produits sous l'objectif
+    $Z = $Z0;
     foreach ($P as $p) {
         $k = $p['cat'];
-        $C[$k] ??= ['cat' => $k, 'grp' => $p['grp'], 'n' => 0, 'ca' => 0.0, 'c' => 0.0, 'vol' => 0.0, 'mq' => 0.0, 'gain' => 0.0];
+        $C[$k] ??= ['cat' => $k, 'grp' => $p['grp'], 'n' => 0, 'ca' => 0.0, 'c' => 0.0, 'vol' => 0.0, 'mq' => 0.0, 'gain' => 0.0] + $Z0;
         $C[$k]['n']++; $C[$k]['ca'] += $p['n']; $C[$k]['c'] += $p['c']; $C[$k]['vol'] += $p['q'];
         $C[$k]['mq'] += $p['q'] * ($p['n'] - $p['c']) / $p['n'];
         $g = max(0.0, $p['c'] - CPL_FC_CIBLE / 100 * $p['n']);
         $C[$k]['gain'] += $g; $G += $g;
+        if ($g > 0 && $p['q'] > 0) {
+            $h = $g / (CPL_FC_CIBLE / 100) * $p['t'] / $p['n'];
+            foreach ([&$C[$k], &$Z] as &$x) { $x['nc']++; $x['qc'] += $p['q']; $x['tc'] += $p['t']; $x['cc'] += $p['c']; $x['gc'] += $g; $x['hv'] += $h; }
+            unset($x);
+        }
         $N += $p['n']; $K += $p['c']; $Q += $p['q']; $FQ += $p['q'] * $p['c'] / $p['n'];
     }
     usort($C, static fn ($a, $b) => $b['ca'] <=> $a['ca']);
     $cats = array_map(static fn ($c) => ['cat' => $c['cat'], 'grp' => $c['grp'], 'n' => $c['n'], 'ca' => round($c['ca'], 2), 'pca' => $N > 0 ? round($c['ca'] / $N * 100, 2) : 0.0,
         'vol' => round($c['vol']), 'pvol' => $Q > 0 ? round($c['vol'] / $Q * 100, 2) : 0.0, 'm' => round(($c['ca'] - $c['c']) / $c['ca'] * 100, 1),
-        'mv' => $c['vol'] > 0 ? round($c['mq'] / $c['vol'] * 100, 1) : null, 'gain' => round($c['gain'], 2)], $C);
+        'mv' => $c['vol'] > 0 ? round($c['mq'] / $c['vol'] * 100, 1) : null, 'gain' => round($c['gain'], 2)] + cplParPiece($c), $C);
     $parMag = [];
     ksort($mag);
     foreach ($mag as $sid => $m) { $parMag[] = ['id' => $sid, 'nom' => $noms[$sid] ?? ('Magasin ' . $sid), 'fc' => round($m['c'] / $m['n'] * 100, 1), 'fcVol' => $m['q'] > 0 ? round($m['fq'] / $m['q'] * 100, 1) : null]; }
     return ['cible' => CPL_FC_CIBLE, 'produits' => count($P), 'caHt' => round($N, 2),
         'fc' => $N > 0 ? round($K / $N * 100, 1) : null, 'fcVol' => $Q > 0 ? round($FQ / $Q * 100, 1) : null,
         'marge' => $N > 0 ? round(100 - $K / $N * 100, 1) : null, 'margeVol' => $Q > 0 ? round(100 - $FQ / $Q * 100, 1) : null,
-        'aGagner' => round($G, 2), 'magasins' => $parMag, 'categories' => $cats];
+        'aGagner' => round($G, 2), 'parPiece' => cplParPiece($Z), 'magasins' => $parMag, 'categories' => $cats];
+}
+
+/** Par pièce, sur les produits sous l'objectif : le prix de vente TTC à monter, ou le coût d'achat HT à baisser. */
+function cplParPiece(array $z): array
+{
+    $q = (float) $z['qc'];
+    if ($q <= 0) { return ['nc' => 0, 'qc' => 0.0, 'hv' => 0.0, 'gc' => 0.0, 'vente' => null, 'achat' => null]; }
+    return ['nc' => (int) $z['nc'], 'qc' => round($q, 3), 'hv' => round($z['hv'], 2), 'gc' => round($z['gc'], 2),
+        'vente' => ['plus' => round($z['hv'] / $q, 2), 'avant' => round($z['tc'] / $q, 2), 'apres' => round(($z['tc'] + $z['hv']) / $q, 2)],
+        'achat' => ['moins' => round($z['gc'] / $q, 2), 'avant' => round($z['cc'] / $q, 2), 'apres' => round(($z['cc'] - $z['gc']) / $q, 2)]];
 }
 
 /** La lecture complète (sans la garde) : tout par l'API de TF Buddy. */
@@ -182,7 +203,7 @@ function cplDonnees(): array
 function ep_produits_completude(): array
 {
     $g = setting('cplDonnees');
-    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
+    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']['parPiece']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
     $r = cplDonnees();
     if (isset($r['error'])) { http_response_code(502); return $r; }
     try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['cplDonnees', json_encode(['le' => time(), 'r' => $r])]); }

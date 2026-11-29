@@ -62,9 +62,14 @@ tranche ; les 37 % de food cost (63 % de marge) ne valent que pour cette page (`
 (`consultant/src/completude_erp.php`, la réponse de `GET /produits/completude` porte `marges`) ; les ventes de
 `cseVentes` portent leur magasin. Tout par l'API de TF Buddy, rien de relu en plus des ventes déjà lues pour les jauges.
 
-## Le prix à monter par pièce (29/11/2026, en attente de validation)
+## Le prix à monter par pièce (29/11/2026, validé et mis en ligne)
 
-Sam : « À gagner pour 37 % : rajouter le prix à augmenter par pièce pour y arriver ».
+Sam : « À gagner pour 37 % : rajouter le prix à augmenter par pièce pour y arriver », puis à la validation : « yes, put on
+it ; mettre le prix de vente ou le prix d'achat : prix de vente +0,38 €, ou acheter xx moins cher (calculer) ».
+En ligne (`marges-prix-ecran.png`, données réelles) : deux colonnes, « Prix de vente par pièce TTC » (+0,38 €, et dessous
+le prix moyen avant → après) et « ou prix d'achat par pièce HT » (−0,13 €, le coût moyen avant → après), sur les seuls
+produits sous l'objectif ; au survol, combien de produits de la catégorie. Le coût à baisser par pièce = l'« à gagner » de
+ces produits ÷ leurs pièces vendues.
 
 | Fichier | Ce que c'est |
 |---|---|
