@@ -123,6 +123,7 @@ function tr_modeles_disponibles(): array {
 /** Le modèle de Troop maintenant. « Toujours le plus puissant » : la liste
  *  est relue une fois par jour ; sans réponse, Fable 5.2. */
 function tr_modele(): string {
+    tr_economie_poser();
     if (tr_reglage('modele.auto') !== '1') return (string) tr_reglage('modele.choisi');
     $d = (string) tr_reglage('modele.decouvert', '');
     $quand = (string) tr_reglage('modele.decouvert_le', '');
@@ -145,7 +146,7 @@ function tr_modele(): string {
 
 function tr_effort(): string {
     $e = (string) tr_reglage('effort');
-    return in_array($e, TR_EFFORTS, true) ? $e : 'xhigh';
+    return in_array($e, TR_EFFORTS, true) ? $e : 'high';
 }
 
 /**

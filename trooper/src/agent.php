@@ -11,7 +11,10 @@
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
-const TR_JETONS_MAX_CONVERSATION = 600_000;
+// 100 000 jetons de contexte au plus (600 000 jusqu'au 29/11/2026 : chaque question renvoyait tout, 5 millions de jetons
+// en un jour) ; la mémoire de Troop (troop_memoire) passe d'une conversation à l'autre.
+const TR_JETONS_MAX_CONVERSATION = 100_000;
+const TR_CONVERSATION_PAUSE = 7200;   // 2 h sans question : le cache de l'API a expiré, on repart d'une conversation neuve
 
 function tr_empreinte_outils(string $role): string {
     return substr(sha1(json_encode([tr_outils($role), tr_outils_serveur()])), 0, 16);
@@ -23,7 +26,10 @@ function tr_conversation_courante(bool $nouvelle = false): array {
     $emp = tr_empreinte_outils('troop');
     if (!$nouvelle) {
         $c = tr_un("SELECT * FROM troop_conversations WHERE type = 'troop' AND close = 0 ORDER BY id DESC LIMIT 1");
-        if ($c && substr((string) $c['cree'], 0, 10) === date('Y-m-d') && (int) $c['jetons'] < TR_JETONS_MAX_CONVERSATION && $c['outils_empreinte'] === $emp) return $c;
+        // Le modèle a changé : la réflexion d'un modèle ne se relit pas avec un autre (l'API la refuse) → conversation neuve.
+        $dernierModele = $c ? (string) tr_val("SELECT modele FROM troop_messages WHERE conversation_id = ? AND role = 'assistant' AND modele <> '' ORDER BY id DESC LIMIT 1", [(int) $c['id']]) : '';
+        if ($c && substr((string) $c['cree'], 0, 10) === date('Y-m-d') && (int) $c['jetons'] < TR_JETONS_MAX_CONVERSATION && $c['outils_empreinte'] === $emp
+            && strtotime((string) $c['maj']) > time() - TR_CONVERSATION_PAUSE && ($dernierModele === '' || str_starts_with($dernierModele, tr_modele()))) return $c;
         if ($c) tr_maj('troop_conversations', (int) $c['id'], ['close' => 1]);
     } else {
         tr_q("UPDATE troop_conversations SET close = 1 WHERE type = 'troop' AND close = 0");
@@ -207,6 +213,8 @@ function tr_contexte(array $conv, string $texte = ''): string {
     tr_caractere_ajouts();
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
+    if (tr_budget_niveau() >= 1) { ['depense' => $d, 'budget' => $b] = tr_budget_jour();
+        $l[] = sprintf('Budget du jour dépassé (%s $ dépensés pour %s $) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_dollars($d), tr_dollars($b)); }
     if ($texte !== '' && tr_est_salutation($texte)) {
         $deja = tr_salutations_passees();
         $l[] = 'Le PDG te salue : ouvre par une salutation de sapeur toute neuve.' . ($deja ? " Tes dernières, à ne pas reprendre :\n- " . implode("\n- ", $deja) : '');
@@ -343,6 +351,16 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
 
 /** Un tour de conversation avec le PDG (appelé par api/parler.php). */
 function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = false): array {
+    // Le budget du jour deux fois dépassé : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue).
+    if (tr_budget_niveau() >= 2) {
+        ['depense' => $d, 'budget' => $b] = tr_budget_jour();
+        $parole = sprintf("Budget du jour grillé : %s dollars dépensés pour %s prévus. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_dollars($d), tr_dollars($b));
+        $qid = tr_inserer('troop_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        if ($emettre) $emettre('question', ['id' => $qid]);
+        $d = tr_decouper("[[quota]] $parole");
+        tr_maj('troop_questions', $qid, ['statut' => 'repondu', 'maj' => tr_maintenant()]);
+        return ['question' => tr_question((int) $qid)] + $d;
+    }
     $conv = tr_conversation_courante($nouvelle);
     $qid = tr_inserer('troop_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
@@ -350,7 +368,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
     tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
-        $effort = tr_effort_pour($texte);
+        $effort = tr_budget_niveau() >= 1 ? 'low' : tr_effort_pour($texte);   // budget dépassé : réponses rapides
         if ($emettre) $emettre('effort', ['effort' => $effort]);
         $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort], $emettre);
     } catch (Throwable $e) {
