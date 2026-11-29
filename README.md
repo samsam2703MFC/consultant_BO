@@ -9,7 +9,7 @@ Un dépôt, quatre domaines, chacun dans son dossier et avec son préfixe de tab
 | [`consultant/`](consultant/) | Pilotage consultant (cockpit du siège, visites, suivi, plans, audits, rapports, vérification, planogramme) | `con_` |
 | [`commercial/`](commercial/) | Portail Commercial (bureaux, offres, échantillons, prospection B2B) | `sm_` |
 | [`panel/`](panel/) | Dashboard / day panel franchisé (dashboard magasin, assistant IA, boîte mail, trésorerie, app employés et primes) | `panel_` |
-| [`trooper/`](trooper/) | Trooper, l'assistant vocal du PDG (`/trooper/`, 28/11/2026) | `troop_` |
+| [`trooper/`](trooper/) | Trooper, l'assistant vocal du PDG (`/trooper/`, 28/11/2026) | `ai_tro_` |
 | [`shared/`](shared/) | Partagé : accès, clés (`erp_cles`), base, routeur de l'API, déploiement | noms conservés |
 | [`pilotage-reseau/`](pilotage-reseau/) | Hors périmètre : copie de l'ERP, module RH / Dimona | — |
 

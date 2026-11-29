@@ -14,9 +14,18 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   test (connexion du siège, clé d'erp_cles, sous-agents, Formation sur `tests/faux_cockpit.php`).
 
 ## Règles propres
-- **Tables** : préfixe `troop_` (troop_reglages, troop_regles, troop_regles_hist, troop_conversations, troop_messages,
-  troop_questions, troop_missions, troop_actions, troop_memoire, troop_depots, troop_classes, troop_api,
-  troop_dossier), créées au premier appel (`src/schema.php`). Aucune autre table n'est écrite.
+- **Tables** : préfixe `ai_tro_` (29/11/2026, Sam : « toutes les tables de la suite sont ai_tro_ » ; `troop_` avant) :
+  ai_tro_reglages, ai_tro_regles, ai_tro_regles_hist, ai_tro_conversations, ai_tro_messages, ai_tro_questions,
+  ai_tro_missions, ai_tro_actions, ai_tro_memoire, ai_tro_depots, ai_tro_classes, ai_tro_api, ai_tro_dossier, créées
+  au premier appel (`src/schema.php`). Aucune autre table n'est écrite. Le renommage : migration
+  `shared/db/migrations/007_trooper_tables.php` (registre `shared/src/reorg_tables.php`, groupe TRO), et
+  `tr_schema_renommer` fait la même chose si Troop passe avant elle (jamais de tables vides à côté des anciennes ; index
+  renommés). Test : `php trooper/tests/renommage_tables.php`.
+- **Tout Trooper est dans ce dossier** (29/11/2026, Sam : « recentrer tout ce qui est Trooper dans un dossier ») : code,
+  page, API, tests, polices, et les vérifications de fin de livraison (`bin/deploy_verifier.sh`, lu par
+  `shared/bin/deploy.sh`). Restent dehors, parce qu'ils appartiennent à d'autres : l'alias Apache `/trooper/` et le
+  paquet `librsvg2-bin` (`shared/bin/deploy.sh`, qui configure tout le serveur), et le point d'entrée de Troop dans le
+  module Social (`api/social/src/troop.php`, dépôt marketing).
 - **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
   clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles` (avec, depuis, les jetons
   GitHub, SMSAPI, la clé admin Anthropic et le jeton de service `erp_jeton_service`, tous par `erpCle()`).
@@ -24,7 +33,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   écriture ») : par l'API du cockpit, jamais dans les tables `for_` — outils `formation_lire` (GET) et
   `formation_ecrire` (POST, PUT, PATCH ; DELETE seulement après confirmation du PDG à l'écran), `src/outils.php`.
   Appel à `TROOPER_COCKPIT_URL` (défaut `http://127.0.0.1`) + `/formation/api/cockpit/formation/…`, en siège (cookie
-  `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `troop_actions` (genre `formation`). Les routes des
+  `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `ai_tro_actions` (genre `formation`). Les routes des
   tablettes (`/formation/sop/tablette/…`) sont refusées.
 - **Les données du cockpit, en lecture** (28/11/2026, Sam : « relie aussi Troop au marketing en lecture », puis « il
   doit avoir accès aux mêmes données que les dashboards et le back office ») : outil `cockpit_lire`, GET sur toute l'API
@@ -54,7 +63,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
 - **Règles dictées après la version 1** (`TR_CARACTERE_AJOUTS`, `src/caractere.php`) : écrites une fois dans
-  `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres ; une entrée
+  `ai_tro_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres ; une entrée
   « retirer » (7e champ) passe une règle existante en « retirée », une fois (marque `….retrait`).
 - **Le salut de l'assistant, ton Iago** (29/11/2026, Sam : « on retire tous les sapeurs et compagnie. On garde un ton
   cynique type Iago (dans Aladdin) », puis « il est l'assistant, donc il devrait lui dire : Hello, on est à xxx % de
@@ -64,7 +73,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   null sans objectif ou hors cockpit — jamais inventé) ; `tr_phrase_accueil` ; `api/accueil.php` pour l'ouverture de
   la page ; le contexte le donne quand le PDG salue. `api/salut.php` et `worker.php salut` n'existent plus.
 - **Les SMS par SMSAPI** (28/11/2026, Sam : « rajoute la possibilité d'envoyer des SMS via SMSAPI ») : `src/sms.php`.
-  L'outil `envoyer_sms` PRÉPARE un SMS (`troop_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
+  L'outil `envoyer_sms` PRÉPARE un SMS (`ai_tro_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
   l'écran (`questions.php`, op confirmer). Jeton : roue → Clé API → SMSAPI (réglage secret `sms.smsapi_cle`), sinon
   `erp_cles` « smsapi_token », sinon `SMSAPI_TOKEN`. Plateformes .com puis .pl (celle qui marche est retenue,
   `sms.plateforme`), expéditeur `sms.expediteur` (refusé → reparti sans), indicatif par défaut `sms.pays` (32).
@@ -102,7 +111,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   API, `anthropic.solde`, daté `anthropic.solde_le`), Troop soustrait les dépenses depuis — toute l'organisation avec
   une clé admin (`anthropic.cle_admin` secret, sinon `erp_cles` « anthropic_admin_key », `GET
   /v1/organizations/analytics/cost`, beta `analytics-usage-cost-2026-08-24`, 31 jours par requête, retard 4 à 24 h),
-  sinon les seules dépenses de Troop (jetons de `troop_messages.conso` × `TR_PRIX_MODELES`). Cache 15 min.
+  sinon les seules dépenses de Troop (jetons de `ai_tro_messages.conso` × `TR_PRIX_MODELES`). Cache 15 min.
 - **Écrit concis** (28/11/2026, Sam : « faire en sorte que l'output qu'il écrit soit concis ») : règle dictée « À l'écrit »
   (`TR_CARACTERE_AJOUTS`, réponse d'abord, 3 à 8 lignes, pas d'introduction ni de conclusion) et curseur Concision
   posé à 90 une fois (un ajout « force » ; chaque ajout a sa marque `caractere.ajout.<type>.<clé>`, un déplacement

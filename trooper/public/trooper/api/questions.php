@@ -9,18 +9,18 @@ tr_api(function () {
         switch ((string) ($in['op'] ?? '')) {
             case 'arreter': tr_mission_arreter($id); break;
             case 'refuser':
-                tr_q("UPDATE troop_actions SET statut = 'refuse', maj = ? WHERE id = ? AND statut = 'attente'", [tr_maintenant(), $id]);
+                tr_q("UPDATE ai_tro_actions SET statut = 'refuse', maj = ? WHERE id = ? AND statut = 'attente'", [tr_maintenant(), $id]);
                 break;
             case 'confirmer': {
-                $a = tr_un("SELECT * FROM troop_actions WHERE id = ? AND statut = 'attente'", [$id]);
+                $a = tr_un("SELECT * FROM ai_tro_actions WHERE id = ? AND statut = 'attente'", [$id]);
                 if (!$a) tr_erreur('action introuvable ou déjà traitée', 404);
                 if ($a['genre'] === 'facebook') {   // le post Facebook : publié par le module Social (src/facebook.php)
                     try { tr_fb_publier($id); } catch (Throwable $e) { /* l'échec est gardé dans l'action */ }
-                    if ($a['question_id'] && !(int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE question_id = ? AND statut = 'attente'", [(int) $a['question_id']]))
-                        tr_q("UPDATE troop_questions SET statut = 'repondu' WHERE id = ? AND statut = 'attente'", [(int) $a['question_id']]);
+                    if ($a['question_id'] && !(int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE question_id = ? AND statut = 'attente'", [(int) $a['question_id']]))
+                        tr_q("UPDATE ai_tro_questions SET statut = 'repondu' WHERE id = ? AND statut = 'attente'", [(int) $a['question_id']]);
                     break;
                 }
-                tr_maj('troop_actions', $id, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
+                tr_maj('ai_tro_actions', $id, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
                 try {
                     $p = json_decode((string) $a['params'], true) ?: [];
                     if ($a['genre'] === 'sms') {
@@ -34,12 +34,12 @@ tr_api(function () {
                         if ($code >= 400) throw new RuntimeException("{$p['methode']} {$p['chemin']} → HTTP $code " . mb_substr($rep, 0, 200));
                         $url = "{$p['methode']} {$p['chemin']} → HTTP $code";
                     } else $url = tr_pull_request(tr_depot((string) $p['depot']), (string) $p['titre'], (string) $p['description'], (array) $p['fichiers']);
-                    tr_maj('troop_actions', $id, ['statut' => 'fait', 'resultat' => $url, 'signale' => 0, 'maj' => tr_maintenant()]);
+                    tr_maj('ai_tro_actions', $id, ['statut' => 'fait', 'resultat' => $url, 'signale' => 0, 'maj' => tr_maintenant()]);
                 } catch (Throwable $e) {
-                    tr_maj('troop_actions', $id, ['statut' => 'erreur', 'resultat' => tr_sans_secret($e->getMessage()), 'signale' => 0, 'maj' => tr_maintenant()]);
+                    tr_maj('ai_tro_actions', $id, ['statut' => 'erreur', 'resultat' => tr_sans_secret($e->getMessage()), 'signale' => 0, 'maj' => tr_maintenant()]);
                 }
-                if ($a['question_id'] && !(int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE question_id = ? AND statut = 'attente'", [(int) $a['question_id']]))
-                    tr_q("UPDATE troop_questions SET statut = 'repondu' WHERE id = ? AND statut = 'attente'", [(int) $a['question_id']]);
+                if ($a['question_id'] && !(int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE question_id = ? AND statut = 'attente'", [(int) $a['question_id']]))
+                    tr_q("UPDATE ai_tro_questions SET statut = 'repondu' WHERE id = ? AND statut = 'attente'", [(int) $a['question_id']]);
                 break;
             }
             default: tr_erreur('opération inconnue');
@@ -52,6 +52,6 @@ tr_api(function () {
         tr_json(['question' => $q]);
     }
     tr_ordonnancer();
-    $q = array_map(fn($r) => tr_question((int) $r['id']), tr_tous('SELECT id FROM troop_questions ORDER BY id DESC LIMIT 60'));
+    $q = array_map(fn($r) => tr_question((int) $r['id']), tr_tous('SELECT id FROM ai_tro_questions ORDER BY id DESC LIMIT 60'));
     tr_json(['questions' => $q, 'missions' => tr_missions_liste(30)]);
 });

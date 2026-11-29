@@ -440,3 +440,4 @@
 2026-11-29T12:09:44Z Trooper : au-delà de 100 % de l'objectif du jour, Troop danse
 2026-11-29T12:13:48Z Trooper : la danse passe 5 s en plein écran, puis Troop revient
 2026-11-29T12:24:59Z Trooper : la danse montre le pourcentage de l'objectif du jour
+2026-11-29T14:03:29Z Trooper : rangement — tables troop_ → ai_tro_ (migration 007), vérifications de livraison dans trooper/
