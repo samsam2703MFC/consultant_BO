@@ -215,7 +215,7 @@
   // Les sections et les pages du rail du dashboard, dans son ordre (panel/public/dashboard/dashboard.js, RAIL).
   var VSECTIONS = [
     { s: { fr: 'En haut du rail', nl: 'Bovenaan' }, p: [['boite', 'Boîte mail'], ['assistant', 'Assistant IA']] },
-    { s: { fr: 'La journée', nl: 'De dag' }, p: [['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['taches', 'Tâches'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['primes', 'Primes']] },
+    { s: { fr: 'La journée', nl: 'De dag' }, p: [['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['primes', 'Primes']] },
     { s: { fr: 'Les chiffres', nl: 'De cijfers' }, p: [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie']] },
     { s: { fr: 'Vendre', nl: 'Verkopen' }, p: [['analyse', 'Analyse'], ['produits', 'Produits'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence']] },
     { s: { fr: 'Marketing', nl: 'Marketing' }, p: [['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue']] },

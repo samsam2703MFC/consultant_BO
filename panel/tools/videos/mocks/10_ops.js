@@ -8,6 +8,14 @@ module.exports = function (m, p, q) {
   if (p === '/ventes/stats' && q.get('vue') === 'jour') { return require('./10_ops_ventes').enrichir(J.ventesStatsJour(q.get('date') || D.AUJ)); }
   if (p === '/production/flux/suivi') { return J.suiviProduction(q.get('date') || D.AUJ); }
   if (p === '/exploitation/canaux') { return J.canaux(q.get('date') || D.AUJ); }
+  // La note du jour (29/11/2026, de retour dans l'Opérationnel, sous « La journée ») : rien encore ce jour, une note dans la
+  // semaine, deux la même semaine l'an dernier. Notes inventées.
+  if (p === '/exploitation/notes') {
+    return { shop: D.SHOP, jour: q.get('date') || D.AUJ, note: null,
+      semaine: { du: '2026-11-16', au: '2026-11-22', notes: [{ jour: '2026-11-17', texte: 'Pluie toute la matinée, terrasse fermée ; beaucoup de commandes webshop.', par: 'Julie' }] },
+      n1: { du: '2025-11-17', au: '2025-11-23', notes: [{ jour: '2025-11-20', texte: 'Marché de Noël sur la place : +30 % l’après-midi.', par: 'Camille' },
+        { jour: '2025-11-22', texte: 'Panne du four 2 de 7 h à 9 h.', par: 'Julie' }] } };
+  }
   if (p === '/analyse/produits/magasin') { return require('./lib/fiche').fiche(q.get('pid'), +(q.get('mois') || 1)); }
   if (p === '/analyse/produits/recette') { return require('./lib/fiche').recette(q.get('pid')); }
   if (p === '/exploitation/invendus/detail') { return require('./lib/fiche').invendusDetail(q.get('date') || D.AUJ); }

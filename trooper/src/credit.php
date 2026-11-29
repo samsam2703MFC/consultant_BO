@@ -58,9 +58,12 @@ function tr_cout_conso(string $modele, array $u): float {
         + (int) ($u['server_tool_use']['web_search_requests'] ?? 0) * 0.01;
 }
 
-function tr_depense_troop(string $depuis): float {
+/** Ce que Troop a dépensé depuis une date, en dollars. $horsExpres : sans l'analyse complète (elle a son propre plafond). */
+function tr_depense_troop(string $depuis, bool $horsExpres = false): float {
     $total = 0.0;
-    foreach (tr_tous("SELECT modele, conso FROM troop_messages WHERE role = 'assistant' AND conso IS NOT NULL AND cree >= ?", [$depuis]) as $r) {
+    $sql = "SELECT m.modele, m.conso FROM troop_messages m" . ($horsExpres ? " JOIN troop_conversations c ON c.id = m.conversation_id AND c.type <> 'expres'" : '')
+        . " WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?";
+    foreach (tr_tous($sql, [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (is_array($u)) $total += tr_cout_conso((string) $r['modele'], $u);
     }
@@ -119,7 +122,7 @@ function tr_euros(float $v): string { return number_format($v, 2, ',', ' '); }
 function tr_budget_jour(): array {
     $b = max(0.0, (float) str_replace(',', '.', (string) tr_reglage('budget.jour')));
     $marge = min(0.5, $b * 0.2);
-    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00')) / TR_DOLLARS_PAR_EURO, 2), 'budget' => $b,
+    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00'), true) / TR_DOLLARS_PAR_EURO, 2), 'budget' => $b,
         'souple' => round($b * 0.7, 2), 'arret' => round($b - $marge, 2)];
 }
 
@@ -128,6 +131,27 @@ function tr_budget_niveau(): int {
     $j = tr_budget_jour();
     if ($j['budget'] <= 0) return 0;
     return $j['depense'] >= $j['arret'] ? 2 : ($j['depense'] >= $j['souple'] ? 1 : 0);
+}
+
+/**
+ * L'analyse complète et l'audit (29/11/2026, Sam : « un bouton analyse complète et audit, seulement sur demande expresse
+ * de ma part ») : son propre plafond (budget.audit, en euros, pris au lancement), hors du plafond du jour ; ses
+ * conversations sont du type « expres ». Arrêt au plafond moins une marge (trois sous-agents peuvent finir un appel).
+ */
+function tr_expres_depense(int $parent): float {
+    $t = 0.0;
+    foreach (tr_tous("SELECT m.modele, m.conso FROM troop_messages m JOIN troop_missions x ON x.conversation_id = m.conversation_id
+                      WHERE x.parent_id = ? AND m.role = 'assistant' AND m.conso IS NOT NULL", [$parent]) as $r) {
+        $u = json_decode((string) $r['conso'], true);
+        if (is_array($u)) $t += tr_cout_conso((string) $r['modele'], $u);
+    }
+    return round($t / TR_DOLLARS_PAR_EURO, 2);
+}
+
+function tr_expres_arret(int $parent): bool {
+    $p = json_decode((string) tr_val('SELECT params FROM troop_missions WHERE id = ?', [$parent]), true) ?: [];
+    $plafond = (float) ($p['plafond'] ?? 0);
+    return $plafond > 0 && tr_expres_depense($parent) >= $plafond - min(1.5, $plafond * 0.1);
 }
 
 function tr_credit_etat(bool $frais = false): array {
