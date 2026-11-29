@@ -450,6 +450,20 @@ class OrderController extends BaseController
 
     public function ajaxGetOrdersFromFranchise()
     {
+        // [448] Plusieurs boutiques lentes (20 s chacune au plus) : plus de temps que la limite PHP par défaut ; et si PHP
+        // s'arrête quand même (limite de temps, erreur fatale), le bouton reçoit un JSON avec la raison au lieu d'une page vide.
+        @set_time_limit(300);
+        register_shutdown_function(static function (): void {
+            $e = error_get_last();
+            if ($e === null || !in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true) || headers_sent()) return;
+            while (ob_get_level() > 0) ob_end_clean();
+            http_response_code(500);
+            header('Content-Type: application/json');
+            $timeout = str_contains((string) $e['message'], 'Maximum execution time');
+            echo json_encode(['message' => $timeout
+                ? 'Pobieranie przerwane : sklepy odpowiadają zbyt wolno (limit czasu serwera). Zamówienia już pobrane są zapisane ; spróbuj ponownie za kilka minut.'
+                : 'Pobieranie przerwane przez błąd serwera : ' . mb_substr((string) $e['message'], 0, 200)], JSON_UNESCAPED_UNICODE);
+        });
 
         try {
             $report = $this->orderCollectorService->runManualCollector();

@@ -468,4 +468,5 @@
 2026-11-29T18:40:48Z Trooper : le recruteur devient « Spécialiste R.H. »
 2026-11-29T18:48:07Z Trooper : le poids d'une question devient sa part du score, en %
 2026-11-29T18:52:54Z Trooper : le tableau « Ce qu'il sait faire » de chaque poste
+2026-11-29T19:08:51Z Production : « Pobierz zamówienia » — message d'erreur clair dans tous les cas
 2026-11-29T19:20:40Z Trooper : le food cost du mois lit les leviers du cockpit
