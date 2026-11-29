@@ -25,9 +25,13 @@ export function tplCompletude(c, x){
 /** Les marges brutes par catégorie : la bande (food cost pondéré, objectif, à gagner, chaque magasin) et le tableau. */
 function tplMarges(M, esc){
   const num = (v, t) => `<td class="num ${t || ''}">${esc(v)}</td>`;
+  // Par pièce : le prix de vente à monter, ou le prix d'achat à baisser ; dessous, avant → après.
+  const piece = P => P.aucun ? `<td class="num mu">·</td><td class="num mu">·</td>`
+    : `<td class="num px"${P.titre ? ` title="${esc(P.titre)}"` : ''}><b class="g">${esc(P.vente)}</b>${P.venteSous ? `<small>${esc(P.venteSous)}</small>` : ''}</td>`
+      + `<td class="num px"${P.titre ? ` title="${esc(P.titre)}"` : ''}><b>${esc(P.achat)}</b>${P.achatSous ? `<small>${esc(P.achatSous)}</small>` : ''}</td>`;
   const ligne = r => `<tr title="${esc(r.titre)}"><td><b>${esc(r.cat)}</b><small>${esc(r.sous)}</small></td>
       <td class="barre"><span class="piste"><i class="b" style="width:${r.barre};background:${r.couleur}"></i><i class="t" style="left:${r.trait}"></i></span></td>
-      ${num(r.pca)}${num(r.pvol, 'mu')}${num(r.m, r.tm)}${num(r.mv, r.tmv)}${num(r.gain, r.g ? 'g' : 'mu')}</tr>`;
+      ${num(r.pca)}${num(r.pvol, 'mu')}${num(r.m, r.tm)}${num(r.mv, r.tmv)}${num(r.gain, r.g ? 'g' : 'mu')}${piece(r.piece)}</tr>`;
   const R = M.reste, T = M.tot;
   return `<h2 class="cj-t">Les marges brutes par catégorie</h2>
     <section class="card mg-band"><div><span>Food cost pondéré · par le CA</span><b class="${M.tfc}">${esc(M.fc)}</b></div>
@@ -37,8 +41,9 @@ function tplMarges(M, esc){
       <div class="mg-mag">${M.magasins.map(m => `<span title="${esc(m.titre)}">${esc(m.nom)} <b class="${m.ton}">${esc(m.fc)}</b></span>`).join('')}</div></section>
     <section class="card mg-tab"><table><thead><tr><th>Catégorie</th>
       <th>Poids · CA <span class="mg-leg">${M.legende.map(([c, t]) => `<i class="c" style="background:${c}"></i>${t ? ' ' + esc(t) + ' ' : ''}`).join('')}<i class="trait"></i> poids · volume</span></th>
-      <th class="num">Poids · CA</th><th class="num">Poids · volume</th><th class="num">Marge · CA</th><th class="num">Marge · volume</th><th class="num">À gagner pour ${esc(M.cible)}</th></tr></thead>
+      <th class="num">Poids · CA</th><th class="num">Poids · volume</th><th class="num">Marge · CA</th><th class="num">Marge · volume</th><th class="num">À gagner pour ${esc(M.cible)}</th>
+      <th class="num px">Prix de vente<br>par pièce TTC</th><th class="num px">ou prix d’achat<br>par pièce HT</th></tr></thead>
     <tbody>${M.lignes.map(ligne).join('')}
-      ${R ? `<tr class="reste"><td><b>${esc(R.n)}</b></td><td></td>${num(R.pca)}${num(R.pvol, 'mu')}${num(R.m, R.tm)}${num(R.mv, R.tmv)}${num(R.gain, 'g')}</tr>` : ''}
-      <tr class="tot"><td><b>Toutes</b><small>${esc(T.sous)}</small></td><td></td>${num('100 %')}${num('100 %')}${num(T.m, T.tm)}${num(T.mv, T.tmv)}${num(T.gain, 'g')}</tr></tbody></table></section>`;
+      ${R ? `<tr class="reste"><td><b>${esc(R.n)}</b></td><td></td>${num(R.pca)}${num(R.pvol, 'mu')}${num(R.m, R.tm)}${num(R.mv, R.tmv)}${num(R.gain, 'g')}${piece(R.piece)}</tr>` : ''}
+      <tr class="tot"><td><b>Toutes</b><small>${esc(T.sous)}</small></td><td></td>${num('100 %')}${num('100 %')}${num(T.m, T.tm)}${num(T.mv, T.tmv)}${num(T.gain, 'g')}${piece(T.piece)}</tr></tbody></table></section>`;
 }

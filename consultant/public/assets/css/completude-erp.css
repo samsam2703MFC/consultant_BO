@@ -48,11 +48,15 @@
 .mg-tab .or{color:var(--prize-ink)}
 .mg-tab .ko{color:var(--stop)}
 .mg-tab .g{color:var(--prize-ink)}
-.mg-tab td.barre{width:34%;min-width:160px}
+.mg-tab td.barre{width:26%;min-width:140px}
+.mg-tab tbody td:first-child{min-width:190px}
+.mg-tab thead th:nth-child(2),.mg-tab th.px{white-space:normal;line-height:1.25}
+.mg-tab td.px b{display:block}
+.mg-tab td.px small{text-align:right;white-space:nowrap}
 .mg-tab .piste{position:relative;display:block;height:14px}
 .mg-tab .piste .b{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}
 .mg-tab .piste .t{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
-.mg-tab th .mg-leg{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:11px}
+.mg-tab th .mg-leg{display:inline;margin-left:6px;font-size:11px}
 .mg-tab th .mg-leg i.c{display:inline-block;width:9px;height:9px;border-radius:2px}
 .mg-tab th .mg-leg i.trait{display:inline-block;width:2px;height:11px;background:var(--ink);margin-left:6px}
 .mg-tab tr.reste td{color:var(--muted-2)}
