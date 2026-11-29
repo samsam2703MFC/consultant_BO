@@ -372,6 +372,31 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   En tableaux (Sam : « faire des tableaux, c'est plus compréhensible ») : la jauge (indicateur | lu où | sens | seuil bas |
   seuil haut | unité | une tranche, puis la route) et les 5 humeurs (portrait | humeur | sa tranche | ce qui le met dans
   cette humeur | Enregistrer), celle de maintenant marquée.
+- **Le tableau des indicateurs de chaque poste** (29/11/2026, Sam : « chaque poste a aussi un tableau, avec chaque fois les
+  demandes (API) pour le poste, le type de réponse qu'on veut, seuil haut et bas », « fais un tableau intelligible », « le
+  contrôle qualité doit checker les contrôles qualité des magasins et les réclamations aux fournisseurs ») : la jauge unique
+  devient une LISTE d'indicateurs par poste (`humeurs.jauges`, poste → liste ; l'ancien format se relit). Chacun : une
+  demande GET (objectif du jour, cockpit ou Social ; liste de magasins, champ du magasin, filtre, chiffre), la réponse
+  attendue (`TR_JAUGE_TYPES`), le sens, le seuil bas et haut. Une LISTE : les seuils jugent CHAQUE magasin (un compte `#…` :
+  un magasin ouvert absent compte zéro). L'humeur d'une ligne = celle de ses magasins, celle du poste = celle de ses lignes,
+  combinées par la moyenne arrondie ou la pire (`humeurs.combinaison` ; le contrôle qualité : la pire). D'origine, le
+  contrôle qualité a 4 lignes : photos d'hier à noter, jamais rendues (`/controles/qualite`), réclamations aux fournisseurs
+  ouvertes et ouvertes depuis plus de 7 jours (`/fournisseurs/reclamations?mois=3`, filtre `ouverte=1&age>7`). Les filtres
+  de liste (contrôles automatiques compris) acceptent `= != > >= < <=` (`tr_ctrl_filtres`, `TR_CTRL_FILTRE_RE`) et
+  `true`/`false` pour les booléens. Le prompt du poste reçoit les deux tableaux (demandes et seuils ; magasin par magasin).
+  Back office, page du poste → **Indicateurs** (le tableau : demande, réponse attendue, seuils, H1 → H5, maintenant,
+  humeur ; puis Magasin par magasin, le pire en haut) ; Ses 5 humeurs : une colonne de tranches par indicateur ;
+  Troop → Humeurs : les indicateurs de tous les postes.
+- **L'assistant d'un indicateur** (Sam : « via un wizard, je dois pouvoir ajouter un rapport : sélectionner dans la
+  bibliothèque d'API, + − une seconde API, mettre les variables, faire un test, la donnée basse et haute, si H1 est en haut
+  ou en bas ») : `W` d'`admin.js`, 5 étapes — 1. la demande (`TR_JAUGE_BIBLIOTHEQUE`, ou une autre route) ; 2. les
+  variables ({hier}, {aujourdhui}, {mois}, {mois_hier}) et le TEST (op `jauge_essai`, `tr_jauge_essai` : rien n'est
+  enregistré ; la forme de la réponse, `tr_jauge_structure` : ses listes et leurs champs, ses nombres — on clique
+  « magasin », « chiffre », « #= ») ; 3. la seconde API (`TR_JAUGE_OPS` : A + B, A − B, A × B, A ÷ B, A ÷ B en % ;
+  magasin par magasin quand les deux sont des listes, le réseau = A du réseau op B du réseau, une division par zéro
+  écarte le magasin) ; 4. la donnée basse et haute, H1 en haut ou en bas, l'unité, la réponse attendue (les 5 tranches en
+  direct, où tombe le réseau, combien de magasins par tranche) ; 5. le nom, Enregistrer et mesurer. L'indicateur voyage
+  dans `jauge` (op `jauge`) : son champ `op` n'est pas l'opération du back office. Test : `php trooper/tests/jauges.php`.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

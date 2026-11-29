@@ -1,7 +1,9 @@
 <?php
 // ============================================================================
-//  Trooper — les 5 humeurs d'un poste par seuils (29/11/2026, Sam : « seuil haut, bas, et on divise par 5, pour avoir
-//  les 5 shades of humor of the agent »). Faux cockpit, SQLite.
+//  Trooper — les indicateurs de chaque poste et ses 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas, et on
+//  divise par 5 », « chaque poste a un tableau avec chaque fois les demandes (API), le type de réponse qu'on veut, seuil
+//  haut et bas », « le contrôle qualité doit checker les contrôles qualité des magasins et les réclamations aux
+//  fournisseurs »). Faux cockpit, SQLite.
 //      php trooper/tests/jauges.php
 // ============================================================================
 declare(strict_types=1);
@@ -23,6 +25,7 @@ register_shutdown_function(function () use ($fck, $tmp) { proc_terminate($fck); 
 usleep(600000);
 require dirname(__DIR__) . '/src/tout.php';
 $refus = function (callable $f, string $mot = ''): bool { try { $f(); return false; } catch (InvalidArgumentException $e) { return $mot === '' || str_contains($e->getMessage(), $mot); } };
+$ligne = fn(array $m, string $id) => array_values(array_filter($m['lignes'], fn($x) => $x['id'] === $id))[0] ?? [];
 
 echo "L'écart divisé par 5\n";
 $j = ['sens' => 'haut', 'haut' => 105.0, 'bas' => 80.0];   // une tranche = 5
@@ -32,56 +35,96 @@ $jb = ['sens' => 'bas', 'haut' => 20.0, 'bas' => 0.0];   // une tranche = 4
 $h = array_map(fn($v) => tr_jauge_humeur($v, $jb), [0, 2, 4, 4.1, 10, 19, 20, 35]);
 ok('plus bas = mieux (0 → 20) : 0–4 H1, 4–8 H2, 10 H3, 16–20 H5, au-delà H5', $h === [1, 1, 1, 2, 3, 5, 5, 5], json_encode($h));
 $t = tr_jauge_tranches($j);
-ok('les tranches, pour l\'écran et le prompt', $t[1] === [100.0, null] && $t[2] === [95.0, 100.0] && $t[5] === [null, 85.0] && tr_jauge_tranches($jb)[1] === [null, 4.0] && tr_jauge_tranches($jb)[5] === [16.0, null], json_encode($t));
+ok('les tranches et leurs bornes (la borne commune va à la meilleure)', $t[1] === [100.0, null] && $t[2] === [95.0, 100.0] && $t[5] === [null, 85.0]
+    && tr_jauge_borne(...[...$t[1], 'haut']) === '≥ 100' && tr_jauge_borne(null, 4.0, 'bas') === '≤ 4' && tr_jauge_borne(16.0, null, 'bas') === '> 16');
+ok('combiner : la moyenne arrondie, ou la pire', tr_jauge_combiner([1, 2, 4], 'moyenne') === 2 && tr_jauge_combiner([1, 2, 4], 'pire') === 4 && tr_jauge_combiner([null], 'pire') === null);
 
-echo "Les jauges de chaque poste\n";
+echo "Le tableau de chaque poste\n";
 $js = tr_jauges();
-ok('d\'origine : l\'assistant et le financier sur l\'objectif du jour, le contrôle qualité sur les photos à noter ; les autres sans jauge',
-    $js['assistant-direction']['source'] === 'objectif' && $js['directeur-financier']['haut'] === 110.0 && $js['controle-qualite']['champ'] === '#etat=a_noter'
-    && $js['community-manager'] === null && $js['recruteur'] === null && $js['specialiste-marketing'] === null);
-ok('refusées : seuil haut ≤ bas, une route fermée, un {shop}, un poste inconnu, un seuil qui n\'est pas un nombre',
+ok('d\'origine : l\'assistant et le financier sur l\'objectif du jour ; le contrôle qualité : photos à noter, non rendues, réclamations fournisseurs ouvertes et de plus de 7 jours',
+    $js['assistant-direction'][0]['source'] === 'objectif' && $js['directeur-financier'][0]['haut'] === 110.0
+    && array_column($js['controle-qualite'], 'id') === ['photos-a-noter', 'photos-non-rendues', 'reclamations-ouvertes', 'reclamations-7j']
+    && $js['community-manager'] === [] && tr_jauge_combinaison('controle-qualite') === 'pire' && tr_jauge_combinaison('assistant-direction') === 'moyenne');
+tr_reglage_ecrire('humeurs.jauges', json_encode(['recruteur' => ['indicateur' => 'ancien format', 'source' => 'objectif', 'sens' => 'haut', 'haut' => 100, 'bas' => 50]]));
+ok('l\'ancien format (une jauge seule) se relit comme une liste d\'un indicateur', count(tr_jauges_de('recruteur')) === 1 && tr_jauges_de('recruteur')[0]['indicateur'] === 'ancien format');
+tr_jauges_origine('recruteur');
+ok('refusées : seuil haut ≤ bas, une route fermée, un {shop}, un type inconnu, un filtre mal écrit, une liste sans champ du magasin',
     $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'objectif', 'haut' => 5, 'bas' => 5]), 'plus grand')
     && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/auth/sessions', 'haut' => 5, 'bas' => 1]))
     && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/ventes/semaines?shop={shop}', 'haut' => 5, 'bas' => 1]), '{shop}')
-    && $refus(fn() => tr_jauge_ecrire('inconnu', ['indicateur' => 'x', 'haut' => 5, 'bas' => 1]), 'poste') && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'haut' => 'beaucoup', 'bas' => 1]), 'nombre'));
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'type' => 'couleur', 'haut' => 5, 'bas' => 1]), 'type')
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/x', 'liste' => 'l', 'groupe' => 'g', 'filtre' => 'a=>1', 'haut' => 5, 'bas' => 1]))
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/x', 'liste' => 'l', 'haut' => 5, 'bas' => 1]), 'champ du magasin'));
 
-echo "Mesurer\n";
+echo "Le contrôle qualité : contrôles photo et réclamations aux fournisseurs, magasin par magasin\n";
 $m = tr_jauge_mesurer('controle-qualite', true);
-ok('le contrôle qualité : 2 photos d\'hier à noter dans le réseau (somme des magasins) → H1 (0 → 20, une tranche = 4)', $m['valeur'] === 2.0 && $m['humeur'] === 1 && $m['magasins'] === 2, json_encode($m));
-tr_jauge_ecrire('controle-qualite', ['indicateur' => 'Photos à noter', 'source' => 'cockpit', 'chemin' => '/controles/qualite?m={mois_hier}', 'liste' => 'lignes', 'groupe' => 'shop',
-    'filtre' => 'date={hier}', 'champ' => '#etat=a_noter', 'agregat' => 'somme', 'sens' => 'bas', 'haut' => '5', 'bas' => '0', 'unite' => 'photos']);
-ok('seuils resserrés (0 → 5, une tranche = 1) : les 2 photos font H2 ; la mesure gardée est oubliée au changement', tr_jauge_bilan('controle-qualite') === 2);
-tr_jauge_ecrire('controle-qualite', ['indicateur' => 'Photos à noter, en moyenne', 'source' => 'cockpit', 'chemin' => '/controles/qualite?m={mois_hier}', 'liste' => 'lignes', 'groupe' => 'shop',
-    'filtre' => 'date={hier}', 'champ' => '#etat=a_noter', 'agregat' => 'moyenne', 'sens' => 'bas', 'haut' => '5', 'bas' => '0', 'unite' => '']);
-ok('la moyenne des magasins : (0 + 2) / 2 = 1 → H1', ($m = tr_jauge_mesurer('controle-qualite'))['valeur'] === 1.0 && $m['humeur'] === 1, json_encode($m));
-tr_jauge_ecrire('recruteur', ['indicateur' => 'Taux des tâches d\'hier, Halle', 'source' => 'cockpit', 'chemin' => '/taches/classement?date={hier}', 'champ' => 'magasins.premier.taux',
-    'sens' => 'haut', 'haut' => '100', 'bas' => '50']);
-ok('un champ simple (magasins.premier.taux = 100, 50 → 100) → H1', tr_jauge_bilan('recruteur', true) === 1);
-tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'source' => 'cockpit', 'chemin' => '/taches/classement', 'champ' => 'rien.ici', 'haut' => '100', 'bas' => '50']);
+$an = $ligne($m, 'photos-a-noter'); $nr = $ligne($m, 'photos-non-rendues'); $ro = $ligne($m, 'reclamations-ouvertes'); $r7 = $ligne($m, 'reclamations-7j');
+$par = fn(array $l) => array_column($l['magasins'] ?? [], null, 'magasin');
+ok('photos d\'hier à noter : Waterloo 2 (H2 : 0 → 5, une tranche = 1), Halle 0 (H1) ; réseau 2', ($par($an)['Waterloo']['valeur'] ?? null) === 2.0 && ($par($an)['Waterloo']['humeur'] ?? null) === 2
+    && ($par($an)['Halle']['humeur'] ?? null) === 1 && $an['valeur'] === 2.0, json_encode($an, JSON_UNESCAPED_UNICODE));
+ok('photos jamais rendues : Waterloo 1, Halle 0 (absent de la liste filtrée : compté zéro)', ($par($nr)['Waterloo']['valeur'] ?? null) === 1.0 && ($par($nr)['Halle']['valeur'] ?? null) === 0.0);
+ok('réclamations aux fournisseurs ouvertes : Waterloo 2 (H2), Halle 0 — la réglée ne compte pas', ($par($ro)['Waterloo']['valeur'] ?? null) === 2.0 && ($par($ro)['Waterloo']['humeur'] ?? null) === 2
+    && ($par($ro)['Halle']['valeur'] ?? null) === 0.0, json_encode($ro, JSON_UNESCAPED_UNICODE));
+ok('… ouvertes depuis plus de 7 jours (filtre ouverte=1&age>7) : Waterloo 1 → H2 (0 → 2,5, une tranche = 0,5)', ($par($r7)['Waterloo']['valeur'] ?? null) === 1.0 && ($par($r7)['Waterloo']['humeur'] ?? null) === 2
+    && ($par($r7)['Halle']['valeur'] ?? null) === 0.0, json_encode($r7, JSON_UNESCAPED_UNICODE));
+ok('l\'humeur du poste : la PIRE des lignes (H2), chaque ligne la pire de ses magasins', $m['humeur'] === 2 && $an['humeur'] === 2 && $m['combinaison'] === 'pire');
+tr_jauge_combinaison_ecrire('controle-qualite', 'moyenne');
+ok('… en moyenne : la moyenne des magasins, puis des lignes', tr_jauge_bilan('controle-qualite', true) === 2 && tr_jauge_mesurer('controle-qualite')['combinaison'] === 'moyenne');
+tr_jauge_combinaison_ecrire('controle-qualite', 'pire');
+
+echo "Ajouter, changer, supprimer une demande\n";
+$id = tr_jauge_ecrire('recruteur', ['indicateur' => 'Taux des tâches d\'hier', 'source' => 'cockpit', 'chemin' => '/taches/classement?date={hier}', 'liste' => 'magasins', 'groupe' => 'nom',
+    'champ' => 'taux', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'sens' => 'haut', 'haut' => '100', 'bas' => '50', 'unite' => '%']);
 $m = tr_jauge_mesurer('recruteur', true);
-ok('un champ introuvable : pas d\'humeur, l\'erreur est dite (le poste juge sur sa fiche)', $m['humeur'] === null && str_contains($m['erreur'], 'rien.ici') && tr_jauge_bilan('recruteur') === null);
-$m = tr_jauge_mesurer('assistant-direction', true);
-ok('hors cockpit, l\'objectif du jour ne se lit pas : pas d\'humeur, et c\'est dit', $m['humeur'] === null && str_contains($m['erreur'], 'objectif'));
+$x = $ligne($m, $id);
+ok('un champ par magasin (taux : Halle 100 → H1, Waterloo 71 → H3), le réseau en moyenne (85,5), l\'humeur en moyenne (H2)', ($par($x)['Halle']['humeur'] ?? null) === 1
+    && ($par($x)['Waterloo']['humeur'] ?? null) === 3 && $x['valeur'] === 85.5 && $m['humeur'] === 2, json_encode($x, JSON_UNESCAPED_UNICODE));
+tr_jauge_ecrire('recruteur', ['id' => $id, 'indicateur' => 'Taux des tâches', 'source' => 'cockpit', 'chemin' => '/taches/classement', 'champ' => 'rien.ici', 'haut' => '100', 'bas' => '50']);
+$x = $ligne(tr_jauge_mesurer('recruteur', true), $id);
+ok('changée (même id) ; un champ introuvable : pas d\'humeur, l\'erreur est dite', count(tr_jauges_de('recruteur')) === 1 && $x['humeur'] === null && str_contains($x['erreur'], 'rien.ici'));
+tr_jauge_supprimer('recruteur', $id);
+ok('supprimée : le poste n\'a plus d\'indicateur, il juge sur sa fiche', tr_jauges_de('recruteur') === [] && tr_jauge_mesurer('recruteur') === null && tr_jauge_texte('recruteur') === '');
+$x = $ligne(tr_jauge_mesurer('assistant-direction', true), 'objectif');
+ok('hors cockpit, l\'objectif du jour ne se lit pas : pas d\'humeur, et c\'est dit', $x['humeur'] === null && str_contains($x['erreur'], 'objectif'));
+
+echo "Deux demandes combinées, et l'essai de l'assistant\n";
+$rec = ['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes', 'groupe' => 'magasin', 'champ' => '#', 'agregat' => 'somme'];
+$id = tr_jauge_ecrire('specialiste-marketing', ['indicateur' => 'Part des réclamations ouvertes qui traînent'] + $rec + ['filtre' => 'ouverte=1&age>7', 'op' => '%',
+    'b' => $rec + ['filtre' => 'ouverte=1'], 'type' => 'pourcentage', 'sens' => 'bas', 'bas' => '0', 'haut' => '100', 'unite' => '%']);
+$x = $ligne(tr_jauge_mesurer('specialiste-marketing', true), $id);
+ok('A ÷ B en % (ouvertes depuis plus de 7 jours ÷ ouvertes), magasin par magasin : Waterloo 1 ÷ 2 = 50 % (H3) ; Halle 0 ÷ 0 n\'a pas de sens, écarté ; réseau 50 %',
+    $x['valeur'] === 50.0 && count($x['magasins']) === 1 && $x['magasins'][0]['magasin'] === 'Waterloo' && $x['magasins'][0]['valeur'] === 50.0 && $x['magasins'][0]['humeur'] === 3, json_encode($x, JSON_UNESCAPED_UNICODE));
+ok('… et le prompt dit l\'opération', str_contains(tr_jauge_texte('specialiste-marketing'), '÷ (en %) GET /fournisseurs/reclamations?mois=3 (liste lignes, ouverte=1, #)'));
+ok('refusées : une opération inconnue, une opération sans seconde demande', $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'op' => '^', 'haut' => 5, 'bas' => 1]), 'opération')
+    && $refus(fn() => tr_jauge_ecrire('recruteur', ['indicateur' => 'x', 'op' => '+', 'haut' => 5, 'bas' => 1]), 'seconde'));
+$e = tr_jauge_essai(['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3']);
+$l = array_values(array_filter($e['a']['structure'], fn($x) => $x['genre'] === 'liste'))[0] ?? [];
+ok('l\'essai, sans seuils ni nom, n\'enregistre rien : la forme de la réponse (la liste « lignes », 3 lignes, ses champs ouverte, age, magasin)', ($l['chemin'] ?? '') === 'lignes' && ($l['n'] ?? 0) === 3
+    && isset($l['cles']['ouverte'], $l['cles']['age'], $l['cles']['magasin']) && $e['a']['code'] === 200 && count(tr_jauges_de('recruteur')) === 0, json_encode($e['a'], JSON_UNESCAPED_UNICODE));
+$e = tr_jauge_essai(['source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes', 'groupe' => 'magasin', 'filtre' => 'ouverte=1', 'champ' => '#']);
+ok('… puis avec la liste, le champ du magasin, le filtre : Waterloo 2, Halle 0 ; réseau 2', $e['mesure']['valeur'] === 2.0 && array_column($e['mesure']['magasins'], 'valeur', 'magasin') === ['Halle' => 0.0, 'Waterloo' => 2.0]);
+tr_jauges_origine('specialiste-marketing');
 
 echo "Dans le prompt et dans le rapport\n";
 $tx = tr_jauge_texte('controle-qualite');
-ok('le prompt du poste : son indicateur, ses seuils, les 5 tranches, la mesure et « C\'EST ton bilan »', str_contains($tx, 'seuil bas 0') && str_contains($tx, 'H1 ≤ 1') && str_contains($tx, 'H5 > 4')
-    && str_contains($tx, 'Maintenant : 1') && str_contains($tx, '[[bilan:h1]]'), $tx);
-ok('sans mesure : « juge sur ta fiche » ; sans jauge : rien', str_contains(tr_jauge_texte('recruteur'), 'juge sur ta fiche') && tr_jauge_texte('community-manager') === '');
+ok('le prompt : le tableau des demandes (route, seuils, H1, H5, maintenant), le tableau magasin par magasin, « C\'EST ton bilan »', str_contains($tx, '| Indicateur | Demande | Seuil bas | Seuil haut | H1 | H5 |')
+    && str_contains($tx, 'GET /fournisseurs/reclamations?mois=3 (liste lignes, ouverte=1&age>7, #)') && str_contains($tx, '| Magasin | Photos des tâches d\'hier encore à noter')
+    && str_contains($tx, '| Waterloo | 2 (H2) | 1 (H1) | 2 (H2) | 1 (H2) |') && str_contains($tx, 'la pire') && str_contains($tx, '[[bilan:h2]]'), $tx);
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'controle-qualite', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 tr_rapport_finir($qid, 'controle-qualite', "## Les contrôles\n| a | b |", 'Résumé.', 5);
 $q = tr_question($qid);
-ok('la fin d\'un rapport : la jauge impose l\'humeur (H1), même si le sous-agent disait H5 ; le portrait suit', (int) $q['bilan'] === 1 && str_contains((string) $q['portrait'], '_H1-'), json_encode([$q['bilan'], $q['portrait']]));
+ok('la fin d\'un rapport : les indicateurs imposent l\'humeur (H2), même si le sous-agent disait H5 ; le portrait suit', (int) $q['bilan'] === 2 && str_contains((string) $q['portrait'], '_H2-'), json_encode([$q['bilan'], $q['portrait']]));
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'community-manager', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 tr_rapport_finir($qid, 'community-manager', 'x', 'y', 4);
-ok('un poste sans jauge garde le bilan de son rapport', (int) tr_question($qid)['bilan'] === 4);
+ok('un poste sans indicateur garde le bilan de son rapport', (int) tr_question($qid)['bilan'] === 4);
 
-echo "Retirer, revenir\n";
-tr_jauge_ecrire('assistant-direction', null);
-ok('retirer la jauge d\'un poste qui en avait une d\'origine : elle reste retirée', tr_jauge('assistant-direction') === null && tr_jauges_bo()['assistant-direction']['defaut']['source'] === 'objectif');
+echo "Le back office\n";
 $bo = tr_jauges_bo();
-ok('le back office voit chaque poste : sa jauge, celle d\'origine, ses tranches, sa dernière mesure', $bo['controle-qualite']['tranches'][1] === [null, 1.0] && $bo['controle-qualite']['mesure']['humeur'] === 1
-    && $bo['community-manager']['jauge'] === null && count($bo) === 6);
+ok('chaque poste : ses lignes et leurs tranches, celles d\'origine, la combinaison, la dernière mesure', count($bo) === 6 && count($bo['controle-qualite']['lignes']) === 4
+    && $bo['controle-qualite']['lignes'][3]['tranches'][1] === [null, 0.5] && $bo['controle-qualite']['combinaison'] === 'pire' && $bo['controle-qualite']['mesure']['humeur'] === 2
+    && $bo['community-manager']['lignes'] === [] && count($bo['controle-qualite']['defaut']) === 4);
+tr_jauge_supprimer('controle-qualite', 'photos-a-noter'); tr_jauges_origine('controle-qualite');
+ok('indicateurs d\'origine repris', count(tr_jauges_de('controle-qualite')) === 4);
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

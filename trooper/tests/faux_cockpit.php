@@ -35,6 +35,15 @@ if ($chemin === '/consulant_bo/api/cockpit/controles/qualite') {
         ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $h, 'etat' => 'non_rendue'], ['shopId' => '14', 'shop' => 'Waterloo', 'date' => $av, 'etat' => 'a_noter']]]); exit;
 }
 // Le reporting du cockpit (consultant/src/rapports.php) : un aperçu, puis son HTML.
+// Les réclamations aux fournisseurs (/fournisseurs/reclamations, la forme d'ep_fournisseurs_reclamations) : Waterloo en a deux
+// ouvertes, dont une depuis 12 jours ; Halle, une réglée.
+if ($chemin === '/consulant_bo/api/cockpit/fournisseurs/reclamations') {
+    echo json_encode(['lignes' => [
+        ['id' => 1, 'shopId' => '14', 'magasin' => 'Waterloo', 'le' => date('Y-m-d', strtotime('-12 day')), 'age' => 12, 'fournisseur' => 'Moulin Dupont', 'reference' => 'Farine T65', 'ouverte' => true, 'statut' => 'PENDING'],
+        ['id' => 2, 'shopId' => '14', 'magasin' => 'Waterloo', 'le' => date('Y-m-d', strtotime('-2 day')), 'age' => 2, 'fournisseur' => 'Laiterie Nord', 'reference' => 'Beurre AOP', 'ouverte' => true, 'statut' => 'PENDING'],
+        ['id' => 3, 'shopId' => '12', 'magasin' => 'Halle', 'le' => date('Y-m-d', strtotime('-20 day')), 'age' => 20, 'fournisseur' => 'Moulin Dupont', 'reference' => 'Farine T65', 'ouverte' => false, 'statut' => 'ACCEPTED']],
+        'fournisseurs' => [], 'total' => 3, 'ouvertes' => 2]); exit;
+}
 if ($chemin === '/consulant_bo/api/cockpit/rapports/apercu' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(['ok' => true, 'runId' => 77, 'statut' => 'genere', 'resume' => '2 tâches sous le seuil']); exit; }
 if ($chemin === '/consulant_bo/api/cockpit/rapports/run/77') {
     header('Content-Type: text/html; charset=UTF-8');
