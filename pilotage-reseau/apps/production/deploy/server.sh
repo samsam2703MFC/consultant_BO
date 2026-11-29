@@ -473,6 +473,10 @@ if [[ -f "$IMPORT_OK" ]]; then
       fi
     fi
     poller_line="*/5 * * * * ${CRON_RUN} Bin/poller.php >> /var/log/production-erp-mail.log 2>&1"
+    # [446] File « boutiques » (outbox) : proformas (S3 puis boutique) et réponses aux réclamations. Sans clés S3 (erp_cles
+    # aws_* ou .env AWS_*), les proformas attendent ; system.auto_send = 0 : rien ne part.
+    poller_line="${poller_line}
+*/5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1"
   fi
   # E-mails : la copie contient de vraies adresses de clients, rien n'en part (log_only),
   # sauf choix explicite ERP_MAIL_MODE=redirect avec ERP_MAIL_REDIRECT_TO (recette).
