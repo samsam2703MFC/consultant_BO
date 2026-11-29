@@ -25,6 +25,8 @@ const CPL_GARDE = 3600;
 const CPL_FORMULES = ['Bundle & Promotion'];   // les groupes de catégories des formules, écartés des jauges
 const CPL_TOP = 3;                             // ce qui manque le plus, par jauge
 const CPL_FC_CIBLE = 37.0;                     // les marges brutes : le food cost visé, en moyenne pondérée, partout (Sam, 29/11/2026)
+const CPL_COEF = 2.85;                         // la marge technique des produits : prix de vente HT ÷ prix d'achat HT (Sam : « tout HT »)
+const CPL_PRODUITS_TOP = 20;                   // le tableau des produits : les plus gros écarts d'abord
 
 /** Les jauges : clé => [titre, groupe, écran où compléter, ce que mesure le manque, sur la fiche du produit ?]. */
 const CPL_JAUGES = [
@@ -119,9 +121,11 @@ function cplJaugeMatieres(?array $m, string $titre, string $groupe, string $page
  * HT positifs), sans les formules. Pour chaque catégorie : son poids (part du CA HT, part du volume), sa marge pondérée par
  * le CA et par le volume, et ce qu'il faut gagner sur le coût pour ramener chacun de ses produits à CPL_FC_CIBLE % de food
  * cost. Le réseau et chaque magasin : le food cost pondéré par le CA et par le volume.
- * Par pièce (Sam : « prix de vente +0,38 €, ou acheter xx moins cher ») : sur les seuls produits sous l'objectif, ce qu'il
- * faut monter au prix de vente TTC (prix HT visé = coût ÷ 0,37, porté au TTC par le rapport TTC ÷ HT du produit) ou baisser
- * au coût d'achat HT (le gain), pondéré par leurs pièces vendues ; leur prix moyen et leur coût moyen avant → après.
+ * Par pièce (Sam : « prix de vente +0,38 €, ou acheter xx moins cher » ; « tout HT ») : sur les seuls produits sous
+ * l'objectif, ce qu'il faut monter au prix de vente HT (prix visé = coût ÷ 0,37) ou baisser au coût d'achat HT (le gain),
+ * pondéré par leurs pièces vendues ; leur prix moyen et leur coût moyen avant → après.
+ * Les produits (« produits / prix de vente / marge technique 2,85 / prix d'achat théorique / actuel / différence ») : voir
+ * cplProduits.
  * @param array<int, string> $noms [magasin => nom]
  */
 function cplMarges(array $lignes, array $noms = []): array
@@ -132,10 +136,9 @@ function cplMarges(array $lignes, array $noms = []): array
         if (!in_array((string) ($l['margin_status'] ?? ''), ['COMPLETE', 'COMPLETE_REFERENCE'], true)) { continue; }
         $n = (float) ($l['sales_net'] ?? 0); $c = (float) ($l['total_cost'] ?? 0); $q = (float) ($l['sold_qty'] ?? 0);
         if ($n <= 0 || $c <= 0) { continue; }
-        $t = (float) ($l['sales_value'] ?? 0);
         $pid = (int) ($l['product_id'] ?? 0);
-        $P[$pid] ??= ['cat' => (string) ($l['category_name'] ?? ''), 'grp' => (string) ($l['group_name'] ?? ''), 'n' => 0.0, 'c' => 0.0, 'q' => 0.0, 't' => 0.0];
-        $P[$pid]['n'] += $n; $P[$pid]['c'] += $c; $P[$pid]['q'] += $q; $P[$pid]['t'] += $t > 0 ? $t : $n;
+        $P[$pid] ??= ['id' => $pid, 'nom' => (string) ($l['product_name'] ?? ''), 'cat' => (string) ($l['category_name'] ?? ''), 'grp' => (string) ($l['group_name'] ?? ''), 'n' => 0.0, 'c' => 0.0, 'q' => 0.0];
+        $P[$pid]['n'] += $n; $P[$pid]['c'] += $c; $P[$pid]['q'] += $q;
         $sid = (int) ($l['shop'] ?? 0);
         $mag[$sid] ??= ['n' => 0.0, 'c' => 0.0, 'q' => 0.0, 'fq' => 0.0];
         $mag[$sid]['n'] += $n; $mag[$sid]['c'] += $c; $mag[$sid]['q'] += $q; $mag[$sid]['fq'] += $q * $c / $n;
@@ -151,8 +154,8 @@ function cplMarges(array $lignes, array $noms = []): array
         $g = max(0.0, $p['c'] - CPL_FC_CIBLE / 100 * $p['n']);
         $C[$k]['gain'] += $g; $G += $g;
         if ($g > 0 && $p['q'] > 0) {
-            $h = $g / (CPL_FC_CIBLE / 100) * $p['t'] / $p['n'];
-            foreach ([&$C[$k], &$Z] as &$x) { $x['nc']++; $x['qc'] += $p['q']; $x['tc'] += $p['t']; $x['cc'] += $p['c']; $x['gc'] += $g; $x['hv'] += $h; }
+            $h = $g / (CPL_FC_CIBLE / 100);
+            foreach ([&$C[$k], &$Z] as &$x) { $x['nc']++; $x['qc'] += $p['q']; $x['tc'] += $p['n']; $x['cc'] += $p['c']; $x['gc'] += $g; $x['hv'] += $h; }
             unset($x);
         }
         $N += $p['n']; $K += $p['c']; $Q += $p['q']; $FQ += $p['q'] * $p['c'] / $p['n'];
@@ -167,7 +170,33 @@ function cplMarges(array $lignes, array $noms = []): array
     return ['cible' => CPL_FC_CIBLE, 'produits' => count($P), 'caHt' => round($N, 2),
         'fc' => $N > 0 ? round($K / $N * 100, 1) : null, 'fcVol' => $Q > 0 ? round($FQ / $Q * 100, 1) : null,
         'marge' => $N > 0 ? round(100 - $K / $N * 100, 1) : null, 'margeVol' => $Q > 0 ? round(100 - $FQ / $Q * 100, 1) : null,
-        'aGagner' => round($G, 2), 'parPiece' => cplParPiece($Z), 'magasins' => $parMag, 'categories' => $cats];
+        'aGagner' => round($G, 2), 'parPiece' => cplParPiece($Z), 'magasins' => $parMag, 'categories' => $cats, 'parProduit' => cplProduits($P)];
+}
+
+/**
+ * LES PRODUITS, MARGE TECHNIQUE 2,85 (pur ; 29/11/2026, Sam : « un tableau avec les produits / le prix de vente / marge
+ * technique (2,85) // ensuite le prix d'achat théorique / le prix d'achat actuel / et la différence » ; « tout HT »). Par
+ * produit, sur le réseau : le prix de vente HT par pièce, la marge technique actuelle (vente HT ÷ achat HT), le prix d'achat
+ * théorique (vente HT ÷ CPL_COEF), le prix d'achat actuel (le coût de la recette), la différence par pièce et sur la période.
+ * Triés par l'écart sur la période, le plus gros d'abord. Un coût au-dessus du prix de vente est presque sûrement une
+ * recette fausse : il sort du classement, « recette à vérifier ».
+ * @param array<int, array{id:int, nom:string, cat:string, n:float, c:float, q:float}> $P les produits au coût complet
+ */
+function cplProduits(array $P): array
+{
+    $L = []; $V = [];
+    foreach ($P as $p) {
+        if ($p['q'] <= 0) { continue; }
+        $pv = $p['n'] / $p['q']; $pa = $p['c'] / $p['q']; $th = $pv / CPL_COEF;
+        $r = ['id' => $p['id'], 'nom' => $p['nom'], 'cat' => $p['cat'], 'q' => round($p['q']), 'pv' => round($pv, 2), 'coef' => round($p['n'] / $p['c'], 2),
+            'th' => round($th, 2), 'pa' => round($pa, 2), 'diff' => round($pa - $th, 2), 'ecart' => round(($pa - $th) * $p['q'], 2)];
+        if ($p['c'] >= $p['n']) { $V[] = $r; } else { $L[] = $r; }
+    }
+    usort($L, static fn ($a, $b) => $b['ecart'] <=> $a['ecart']);
+    usort($V, static fn ($a, $b) => $b['ecart'] <=> $a['ecart']);
+    $plus = array_filter($L, static fn ($r) => $r['ecart'] > 0);
+    return ['coef' => CPL_COEF, 'top' => CPL_PRODUITS_TOP, 'lignes' => $L, 'aVerifier' => $V,
+        'auDessus' => count($plus), 'ecart' => round(array_sum(array_column($plus, 'ecart')), 2)];
 }
 
 /** Par pièce, sur les produits sous l'objectif : le prix de vente TTC à monter, ou le coût d'achat HT à baisser. */
@@ -203,7 +232,7 @@ function cplDonnees(): array
 function ep_produits_completude(): array
 {
     $g = setting('cplDonnees');
-    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']['parPiece']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
+    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']['parProduit']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
     $r = cplDonnees();
     if (isset($r['error'])) { http_response_code(502); return $r; }
     try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['cplDonnees', json_encode(['le' => time(), 'r' => $r])]); }

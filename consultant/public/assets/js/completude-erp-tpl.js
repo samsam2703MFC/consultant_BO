@@ -19,6 +19,7 @@ export function tplCompletude(c, x){
       <button class="vx-lien" ${x.A(E.relire)}${E.relire ? '' : ' disabled'}>${E.relecture ? 'Lecture…' : 'Relire'}</button></p>
     ${V.groupes.map(g => `<h2 class="cj-t">${esc(g.nom)}</h2><div class="cj-g">${g.jauges.map(carte).join('')}</div>`).join('')}
     ${V.marges ? tplMarges(V.marges, esc) : ''}
+    ${V.produits ? tplProduits(V.produits, x) : ''}
   </div>`;
 }
 
@@ -42,8 +43,27 @@ function tplMarges(M, esc){
     <section class="card mg-tab"><table><thead><tr><th>Catégorie</th>
       <th>Poids · CA <span class="mg-leg">${M.legende.map(([c, t]) => `<i class="c" style="background:${c}"></i>${t ? ' ' + esc(t) + ' ' : ''}`).join('')}<i class="trait"></i> poids · volume</span></th>
       <th class="num">Poids · CA</th><th class="num">Poids · volume</th><th class="num">Marge · CA</th><th class="num">Marge · volume</th><th class="num">À gagner pour ${esc(M.cible)}</th>
-      <th class="num px">Prix de vente<br>par pièce TTC</th><th class="num px">ou prix d’achat<br>par pièce HT</th></tr></thead>
+      <th class="num px">Prix de vente<br>par pièce HT</th><th class="num px">ou prix d’achat<br>par pièce HT</th></tr></thead>
     <tbody>${M.lignes.map(ligne).join('')}
       ${R ? `<tr class="reste"><td><b>${esc(R.n)}</b></td><td></td>${num(R.pca)}${num(R.pvol, 'mu')}${num(R.m, R.tm)}${num(R.mv, R.tmv)}${num(R.gain, 'g')}${piece(R.piece)}</tr>` : ''}
       <tr class="tot"><td><b>Toutes</b><small>${esc(T.sous)}</small></td><td></td>${num('100 %')}${num('100 %')}${num(T.m, T.tm)}${num(T.mv, T.tmv)}${num(T.gain, 'g')}${piece(T.piece)}</tr></tbody></table></section>`;
+}
+
+/** Les produits, marge technique 2,85 : le filtre par catégorie, le tableau, les recettes à vérifier. */
+function tplProduits(P, x){
+  const { esc } = x;
+  const num = (v, t) => `<td class="num ${t || ''}">${esc(v)}</td>`;
+  const ligne = r => `<tr><td><b>${esc(r.nom)}</b><small>${esc(r.sous)}</small></td>${num(r.pv)}${num(r.coef, r.tc)}${num(r.th)}${num(r.pa)}${num(r.diff, r.td)}${num(r.ecart, r.te)}</tr>`;
+  const R = P.reste, T = P.tot, W = P.verifier;
+  return `<div class="mp-h"><h2 class="cj-t">Les produits · marge technique ${esc(P.coef)}</h2>
+      <span class="mp-f">Catégorie <select ${x.C(P.choisir)}>${P.options.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.t)}</option>`).join('')}</select> · triés par l’écart sur 8 semaines</span></div>
+    <section class="card mg-tab mp-tab"><table><thead><tr><th>Produit</th><th class="num">Prix de vente<br>HT</th><th class="num">Marge technique<br>actuelle (cible ${esc(P.coef)})</th>
+      <th class="num">Prix d’achat théorique<br>HT (vente ÷ ${esc(P.coef)})</th><th class="num">Prix d’achat<br>actuel HT</th><th class="num">Différence<br>par pièce</th><th class="num">Sur 8 semaines</th></tr></thead>
+    <tbody>${P.lignes.map(ligne).join('')}
+      ${R ? `<tr class="reste"><td><b>${esc(R.n)}</b><small><button class="mp-lien" ${x.A(R.voir)}>Voir tout</button></small></td><td></td><td></td><td></td><td></td><td></td>${num(R.ecart, 'g')}</tr>` : ''}
+      ${P.reduire ? `<tr class="reste"><td colspan="7"><button class="mp-lien" ${x.A(P.reduire)}>Les ${esc(P.top)} premiers seulement</button></td></tr>` : ''}
+      <tr class="tot"><td><b>${esc(T.nom)}</b><small>${esc(T.sous)}</small></td><td></td><td></td><td></td><td></td><td></td>${num(T.ecart, 'g')}</tr></tbody></table></section>
+    ${W ? `<section class="card mp-v"><p><b>${esc(W.n)}</b> : le prix d’achat dépasse le prix de vente, la recette est presque sûrement fausse (hors du classement).</p>
+      <ul>${W.liste.map(r => `<li><span>${esc(r.nom)}</span><em>${esc(r.txt)}</em></li>`).join('')}</ul>
+      <button class="btn btn--ghost btn--sm" ${x.A(W.ouvrir)}>Recettes à corriger ›</button></section>` : ''}`;
 }

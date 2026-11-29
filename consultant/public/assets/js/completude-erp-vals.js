@@ -45,6 +45,35 @@ export function valsCompletude(app, c){
   });
   v.groupes = groupes;
   v.marges = marges(D.marges);
+  v.produits = produits(app, D.marges && D.marges.parProduit, (D.marges && D.marges.categories) || []);
+}
+
+/* Les produits, marge technique 2,85 (29/11/2026, maquette produits-coef-apres.png ; « tout HT ») : par produit, le prix de
+ * vente HT, la marge technique actuelle, le prix d'achat théorique (vente ÷ 2,85), l'actuel, la différence par pièce et sur
+ * 8 semaines ; les plus gros écarts d'abord, un filtre par catégorie ; les coûts au-dessus du prix de vente à part. */
+const prix = v => nf(v, 2) + ' €';
+const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 2) + ' €';
+function produits(app, P, cats){
+  if (!P || !((P.lignes || []).length + (P.aVerifier || []).length)) { return null; }
+  const cat = app.state.cjCat || '', tout = !!app.state.cjTout, coef = P.coef;
+  const tonC = c => c >= coef ? 'ok' : c >= 2.5 ? 'or' : 'ko';
+  const dans = r => !cat || r.cat === cat;
+  const L = P.lignes.filter(dans), V = (P.aVerifier || []).filter(dans);
+  const montre = tout ? L : L.slice(0, P.top), reste = tout ? [] : L.slice(P.top);
+  const positif = A => A.reduce((a, r) => a + (r.ecart > 0 ? r.ecart : 0), 0);
+  const presentes = new Set(P.lignes.concat(P.aVerifier || []).map(r => r.cat));
+  return {
+    coef: nf(coef, 2), top: String(P.top),
+    options: [{ v: '', t: 'Toutes', on: !cat }].concat(cats.filter(c => presentes.has(c.cat)).map(c => ({ v: c.cat, t: c.cat, on: c.cat === cat }))),
+    choisir: e => app.setState({ cjCat: e.target.value, cjTout: false }),
+    lignes: montre.map(r => ({ nom: r.nom, sous: r.cat + ' · ' + nf(r.q, 0) + ' pièce' + (r.q > 1 ? 's' : ''), pv: prix(r.pv), coef: nf(r.coef, 2), tc: tonC(r.coef),
+      th: prix(r.th), pa: prix(r.pa), diff: signe(r.diff), td: r.diff > 0 ? 'ko' : 'ok', ecart: r.ecart > 0 ? nf(r.ecart, 0) + ' €' : '·', te: r.ecart > 0 ? 'g' : 'mu' })),
+    reste: reste.length ? { n: reste.length + ' autre' + (reste.length > 1 ? 's' : '') + ' produit' + (reste.length > 1 ? 's' : ''), ecart: nf(positif(reste), 0) + ' €', voir: () => app.setState({ cjTout: true }) } : null,
+    reduire: tout && L.length > P.top ? () => app.setState({ cjTout: false }) : null,
+    tot: { nom: cat ? cat : 'Tous', sous: L.length + ' produit' + (L.length > 1 ? 's' : '') + ' au coût complet · ' + L.filter(r => r.ecart > 0).length + ' achetés au-dessus du théorique', ecart: nf(positif(L), 0) + ' €' },
+    verifier: V.length ? { n: V.length + ' recette' + (V.length > 1 ? 's' : '') + ' à vérifier', liste: V.map(r => ({ nom: r.nom, txt: prix(r.pa) + ' d’achat pour ' + prix(r.pv) + ' de vente' })),
+      ouvrir: () => app.setState({ screen: 'verifRecettes' }) } : null
+  };
 }
 
 /* Les marges brutes par catégorie (29/11/2026, maquette marges-categories.png) : le poids de chaque catégorie (part du CA,
@@ -52,12 +81,12 @@ export function valsCompletude(app, c){
  * la barre dit la marge face à l'objectif (63 % de marge) : rouge dessous, gris autour, bleu au-dessus (lisible daltonien). */
 const MG_TOP = 16;
 const pc = v => v == null ? '—' : nf(v, 1) + ' %';
-/** Par pièce, sur les produits sous l'objectif : « +0,38 € » de prix de vente TTC, ou « −0,14 € » de coût d'achat HT. */
+/** Par pièce, sur les produits sous l'objectif : « +0,38 € » de prix de vente HT, ou « −0,14 € » de coût d'achat HT (tout HT). */
 const parPiece = (z, n) => !z || !z.vente ? { vente: '·', achat: '·', aucun: true }
   : { vente: '+' + nf(z.vente.plus, 2) + ' €', venteSous: nf(z.vente.avant, 2) + ' → ' + nf(z.vente.apres, 2) + ' €',
     achat: '−' + nf(z.achat.moins, 2) + ' €', achatSous: nf(z.achat.avant, 2) + ' → ' + nf(z.achat.apres, 2) + ' €',
     titre: 'sur ' + z.nc + (n ? ' des ' + n : '') + ' produit' + (z.nc > 1 ? 's' : '') + ' sous l’objectif : prix de vente moyen ' + nf(z.vente.avant, 2) + ' → ' + nf(z.vente.apres, 2)
-      + ' € TTC, ou coût d’achat moyen ' + nf(z.achat.avant, 2) + ' → ' + nf(z.achat.apres, 2) + ' € HT, par pièce' };
+      + ' € HT, ou coût d’achat moyen ' + nf(z.achat.avant, 2) + ' → ' + nf(z.achat.apres, 2) + ' € HT, par pièce' };
 const couleur = m => m < 30 ? '#7A1C12' : m < 50 ? '#B8432F' : m < 60 ? '#E8907A' : m < 70 ? '#E2DED8' : '#1B6FA8';
 function marges(M){
   if (!M || !(M.categories || []).length) { return null; }

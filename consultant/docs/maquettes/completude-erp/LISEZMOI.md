@@ -81,7 +81,7 @@ divisée par les pièces vendues. Monter le prix demande plus que baisser le co�
 environ 109 000 € TTC de ventes en plus, car le prix monté relève aussi les 37 %. Données réelles des 8 semaines (les mêmes
 que le tableau : les « à gagner » recalculés tombent juste).
 
-## Les produits, marge technique 2,85 (29/11/2026, en attente de validation)
+## Les produits, marge technique 2,85 (29/11/2026, validé « tout HT » et mis en ligne)
 
 Sam : « il me faut un tableau avec les produits / le prix de vente / marge technique (2,85) // ensuite le prix d'achat
 théorique / le prix d'achat actuel / et la différence entre théorique et actuel ».
@@ -89,10 +89,15 @@ théorique / le prix d'achat actuel / et la différence entre théorique et actu
 | Fichier | Ce que c'est |
 |---|---|
 | `produits-coef-avant.png` | le bas de la page en ligne (le tableau par catégorie) |
-| `produits-coef-apres.png` | dessous, « Les produits · marge technique 2,85 » : par produit (moyenne du réseau, 8 semaines), le prix de vente TTC, la marge technique actuelle (vente TTC ÷ achat HT, rouge sous 2,50, or sous 2,85), le prix d'achat théorique HT (vente TTC ÷ 2,85), le prix d'achat actuel HT (le coût de la recette dans TF Buddy), la différence par pièce et sur 8 semaines ; les 20 plus gros écarts, puis les autres (« Voir tout »), un filtre par catégorie |
+| `produits-coef-ecran.png` | **l'écran mis en ligne**, tout HT, avec les recettes à vérifier |
+| `produits-coef-apres.png` | la maquette (prix TTC) : dessous, « Les produits · marge technique 2,85 » : par produit (moyenne du réseau, 8 semaines), le prix de vente TTC, la marge technique actuelle (vente TTC ÷ achat HT, rouge sous 2,50, or sous 2,85), le prix d'achat théorique HT (vente TTC ÷ 2,85), le prix d'achat actuel HT (le coût de la recette dans TF Buddy), la différence par pièce et sur 8 semaines ; les 20 plus gros écarts, puis les autres (« Voir tout »), un filtre par catégorie |
 
-**Le calcul** : 2,85 s'applique au prix TTC (2,85 ≈ 1,06 ÷ 0,37 : à 6 % de TVA, c'est 37 % de food cost sur le HT ; à confirmer).
-Données réelles : 295 produits, 190 achetés au-dessus du théorique, 37 107 € sur 8 semaines (38 030 € au calcul à 37 %).
+**La réponse de Sam : « tout HT »**. Le prix de vente est HT partout : la marge technique = vente HT ÷ achat HT, le prix
+d'achat théorique = vente HT ÷ 2,85 (soit 35,1 % de food cost) ; la colonne « Prix de vente par pièce » du tableau par
+catégorie passe aussi en HT. Les coûts au-dessus du prix de vente sortent du classement, « recettes à vérifier » (proposé,
+sans réponse contraire), avec le bouton vers Recettes à corriger. En ligne (`produits-coef-ecran.png`, données réelles) :
+288 produits classés, 201 achetés au-dessus du théorique, 41 447 € sur 8 semaines (plus que les 38 030 € à 37 % : 2,85 en HT
+vise 35 %), 7 recettes à vérifier. Serveur : `cplProduits` (`marges` › `parProduit`).
 Le champ `expected_margin` des fiches TF Buddy ne sert pas : il mêle des coefficients (2,50 : 215 fiches ; 3,00 : 88) et des
 pourcentages (30, 60, 65, 67…). Des coûts plus hauts que le prix de vente (Opéra Ind. 22,64 € pour 4,50 € ; Chocolat & Caramel
 Mignardise 42,45 € pour 1,50 €) sont presque sûrement des recettes fausses.
