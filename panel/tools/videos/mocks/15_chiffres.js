@@ -54,7 +54,7 @@ function periode(vue, date) {
   const moi = lignePeriode(vue, date, SHOP, NOM, 1);
   const L = [moi].concat(VOISINS.map(([id, k]) => { const l = lignePeriode(vue, date, String(100 + id), 'Magasin ' + id, k); l.netPct = r1(l.netPct + (D.alea('n' + id)() * 8 - 4)); return l; }));
   const tot = L.reduce((a, l) => ({ ca: a.ca + l.realise, tk: a.tk + l.tickets, caC: a.caC + l.caComptoir, tkC: a.tkC + l.ticketsComptoir, net: a.net + l.netPct }), { ca: 0, tk: 0, caC: 0, tkC: 0, net: 0 });
-  return { vue, date, du, au, aujourdhui: AUJ, seuils: { food: 32, labour: 17, overhead: 13.5 },
+  return { vue, date, du, au, aujourdhui: AUJ, seuils: { food: 32, labour: 17, overhead: 13.5, personnel: { cible: 17, rouge: 20, noir: 22 } },
     magasins: L.sort((a, b) => b.realise - a.realise),
     reseau: { magasins: L.length, ca: r2(tot.ca), tickets: tot.tk, panier: r2(tot.ca / tot.tk), panierComptoir: r2(tot.caC / tot.tkC), netPct: r1(tot.net / L.length) } };
 }

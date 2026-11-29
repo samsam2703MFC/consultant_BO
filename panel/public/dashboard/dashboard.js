@@ -353,7 +353,7 @@
   const VALO_JOURS = 730, VALO_AN = 365, VALO_MULT = 3.5, VALO_MULT_T = '3,5';
   const VALO_REGLE = '(marge brute réelle − charges normatives du réseau) × ' + VALO_MULT_T;
   // Les charges normatives : les seuils du réseau (GET /meta → seuils), en % du CA ; par défaut, ceux du serveur.
-  const VALO_NORMES = [['labour', 'main-d’œuvre', 17], ['overhead', 'frais généraux', 13.5], ['royalties', 'redevances', 3], ['financieres', 'charges financières', 2.2]];
+  const VALO_NORMES = [['labour', 'personnel', 17], ['overhead', 'frais généraux', 13.5], ['royalties', 'redevances', 3], ['financieres', 'charges financières', 2.2]];
   // Le personnel de la valeur quand le modèle de Budget › Paramètres n'en a pas : la cible personnel du réseau, la même
   // partout (18/11/2026 ; 20 % du 15 au 18/11/2026), servie par /meta dans `seuils.labour`, 17 % en repli.
   const VALO_PERSONNEL = 17;
@@ -854,11 +854,6 @@
     const d = m.tickets - J.tickets, cls = d > 0 ? 'ok' : (d < 0 ? 'ko' : 'mu');
     return ` <small class="db-j7 ${cls}" title="clients à J−7 (${fD(J.date)})${J.moment ? ' à ' + J.moment : ''} : ${fN(J.tickets)}">${d > 0 ? '+' : (d < 0 ? '−' : '=')}${d ? fN(Math.abs(d)) : ''}</small>`;
   }
-  function j7Texte(m) {
-    const J = m && m.j7; if (!J || J.tickets == null) { return ''; }
-    const pct = J.tickets > 0 && m.tickets != null ? Math.round(100 * (m.tickets - J.tickets) / J.tickets) : null;
-    return fN(J.tickets) + ' client' + (J.tickets > 1 ? 's' : '') + ' à J−7' + (J.moment ? ' à la même heure' : '') + ' (' + JOURS_C[new Date(J.date + 'T12:00:00').getDay()] + ' ' + fD(J.date) + ')' + (pct != null && pct !== 0 ? ' · ' + (pct > 0 ? '+ ' : '− ') + Math.abs(pct) + ' %' : '');
-  }
   function murC(k, v, s, cls, ouvre, apres) {
     return `<div${ouvre ? ` data-${ouvre}="1" data-ouvre="1"` : ''}><div class="k">${k}</div>`
       + `<div class="v ${cls || ''}">${v}</div>`
@@ -1140,9 +1135,7 @@
     // matière, % des ventes, face à la cible food cost du réseau (la même partout, rendue par l'API dans `seuils.food`) :
     // vert jusqu'au seuil, orange jusqu'à dix points au-dessus. Sans seuil lu, la même cible, 40 %.
     mat: (p, s) => p == null ? 'n' : (p <= (s != null ? s : 40) ? 'v' : (p <= (s != null ? s : 40) + 10 ? 'o' : 'r')),
-    // main-d'œuvre, % des ventes, face à la cible personnel du réseau (la même partout, `seuils.labour`) : vert jusqu'à
-    // la cible, orange jusqu'à cinq points au-dessus (avant le 18/11/2026 : 20 / 25 en dur). Sans cible lue, 17 %.
-    mo: (p, s) => p == null ? 'n' : (p <= (s != null ? s : 17) ? 'v' : (p <= (s != null ? s : 17) + 5 ? 'o' : 'r')),
+    // Le personnel, % des ventes : la règle commune (persNiveau, 29/11/2026), plus une règle à lui.
     poub: p => p == null ? 'n' : (p <= 1.5 ? 'v' : (p <= 3 ? 'o' : 'r')),             // poubelle, % du chiffre
     ctrl: (r, t) => !t ? 'n' : (r >= t ? 'v' : (r / t >= 0.8 ? 'o' : 'r')),           // contrôles rendus
     cli: (n, j7) => n == null || !j7 ? 'n' : (n >= 0.95 * j7 ? 'v' : (n >= 0.85 * j7 ? 'o' : 'r')),
@@ -1153,11 +1146,6 @@
     return x && x.food != null ? +x.food : null;
   };
   const maSeuilLib = d => { const v = maSeuilMat(d); return v != null ? 'seuil ' + fP(v) : 'seuil —'; };
-  /** La cible personnel du réseau telle que l'API la rend (la même partout) ; null si elle n'est pas encore lue. */
-  const maSeuilMo = d => {
-    const x = (d && d.seuils) || ((S.aux['jourM|' + S.date] || {}).seuils) || null;
-    return x && x.labour != null ? +x.labour : null;
-  };
   /** La poubelle du jour regardé, même depuis l'onglet Semaine (qui lit celle de la semaine). */
   function maInvJour() { const I = S.aux['inv|' + S.shop + '|' + S.date]; return I && !I.error ? I : null; }
   const maPire = L => L.includes('r') ? 'r' : (L.includes('o') ? 'o' : (L.includes('v') ? 'v' : 'n'));
@@ -1263,7 +1251,7 @@
       v: m.tickets != null ? fN(m.tickets) + j7Delta(m) : '—', s: [m.j7 && m.j7.tickets != null ? fN(m.j7.tickets) + ' à J−7' : '', panTxt(PM)].filter(Boolean).join(' · ') });
     T.push({ k: 'Matière', court: 'la matière', pt: MA.mat(m.coutMatierePct, maSeuilMat(d)), v: fP(m.coutMatierePct),
       s: maSeuilLib(d) + (m.margeBrutePct != null ? ' · marge brute ' + fP(m.margeBrutePct) : '') });
-    T.push({ k: 'Main-d’œuvre', court: 'la main-d’œuvre', pt: auj ? 'n' : MA.mo(m.labourPct, maSeuilMo(d)), v: m.labourPct != null ? fP(m.labourPct) : '—',
+    T.push({ k: 'Personnel', court: 'le personnel', pt: auj ? 'n' : ({ ok: 'v', orange: 'o', rouge: 'r', noir: 'r' }[persNiveau(m.labourPct, (d && d.seuils) || (S.aux['jourM|' + S.date] || {}).seuils)] || 'n'), v: m.labourPct != null ? fP(m.labourPct) : '—',
       s: m.planningHeures ? nf(m.planningHeures, 1) + ' h au planning' : 'des ventes' });
     T.push({ k: 'Invendus', court: 'la poubelle', ouvre: 'invdrop', ouvert: S.invOuvert, tir: () => invCarte(true),
       pt: !I || !I.lu ? 'n' : (!I.declare ? (auj ? 'n' : 'o') : MA.poub(m.ca ? 100 * I.cout / m.ca : null)),
@@ -1396,7 +1384,7 @@
       s: (att != null ? fP(att) + ' de l’objectif à ce jour' : '') + (m.tickets ? ' · ' + fN(m.tickets) + ' clients' : '') + (prochain ? ' · ' + esc(jl(prochain)).toLowerCase() + ' : objectif ' + fE(prochain.objectif) : ''),
       apres: maBarres(J.map(j => ({ l: jl(j), v: j.ca != null && j.objectif ? 100 * j.ca / j.objectif : null, c: j.ca != null && j.objectif ? 'p' + maJourCA(j) : '' })), 120) });
     T.push({ k: 'Résultat', court: 'le résultat', pt: netSem == null ? 'n' : MA.net(baseNet ? 100 * netSem / baseNet : null),
-      v: netSem != null ? fS(netSem) : '—', s: netSem != null ? (m.net == null ? 'somme des jours, main-d’œuvre répartie' : 'la semaine') + (baseNet ? ' · ' + fPS(100 * netSem / baseNet) + ' des ventes hors TVA' : '') : 'P&amp;L incomplet' });
+      v: netSem != null ? fS(netSem) : '—', s: netSem != null ? (m.net == null ? 'somme des jours, personnel réparti' : 'la semaine') + (baseNet ? ' · ' + fPS(100 * netSem / baseNet) + ' des ventes hors TVA' : '') : 'P&amp;L incomplet' });
     T.push({ k: 'Matière', court: 'la matière', pt: MA.mat(m.coutMatierePct, maSeuilMat(d)), v: fP(m.coutMatierePct), s: maSeuilLib(d) + ' · la semaine' });
     T.push({ k: 'Poubelle', court: 'la poubelle', ouvre: 'invdrop', ouvert: S.invOuvert, tir: () => invCarte(true), pt: m.invendus == null ? 'n' : MA.poub(m.invendusPct),
       v: m.invendus != null ? fE(m.invendus) : '—', s: m.invendusPieces != null ? maPl(m.invendusPieces, 'pièce') + (m.invendusPct != null ? ' · ' + fP(m.invendusPct) + ' du chiffre' : '') : 'pas déclarée' });
@@ -1418,7 +1406,7 @@
     h += ligne('Notés', j => { const c = X[j.date] && X[j.date].controles; return c ? (c.nc ? cell('r', c.nc + ' NC') : (c.notes ? cell('v', String(c.notes)) : cell('n', '—'))) : cell('n', SJ ? '—' : '…'); });
     h += ligne('Poubelle', j => { const p = X[j.date] && X[j.date].poubelle; if (!p) { return cell('n', SJ ? '—' : '…'); } if (!p.pieces) { return cell('n', '0'); }
       return cell(auj(j) ? 'n' : MA.poub(j.ca ? 100 * p.cout / j.ca : null), nf(Math.round(p.cout), 0) + '€'); });
-    h += `</table><div class="ma-leg"><span><i class="v"></i>bon</span><span><i class="o"></i>à surveiller</span><span><i class="r"></i>à reprendre</span><span><i class="n"></i>rien ou en cours</span></div><div class="ma-note">Résultat : la main-d’œuvre du mois répartie sur les jours, mesurée au planning pour le ${esc(fD(S.date))} seulement.</div></div>`;
+    h += `</table><div class="ma-leg"><span><i class="v"></i>bon</span><span><i class="o"></i>à surveiller</span><span><i class="r"></i>à reprendre</span><span><i class="n"></i>rien ou en cours</span></div><div class="ma-note">Résultat : le personnel du mois réparti sur les jours, mesuré au planning pour le ${esc(fD(S.date))} seulement.</div></div>`;
     return h;
   }
   /** La couleur d'un jour de la semaine face à son objectif ; aujourd'hui, en dessous, n'est pas encore jugé. */
@@ -8406,20 +8394,6 @@
   }
   const fSE = v => v == null ? '—' : (v < 0 ? '− ' + fE(-v) : fE(v));
   function tuile(k, v, s, cls) { return `<div class="db-tui ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`; }
-  /** La tuile avec sa tendance : l'écart avec le dernier même jour de semaine. */
-  function tuileTend(k, v, s, cls, serie, auj, fmt, inverse, cmp) {
-    const pts = serie.filter(x => x != null);
-    if ((!pts.length && !cmp) || auj == null) { return tuile(k, v, s, cls); }
-    const all = pts.concat([auj]), mn = Math.min(...all), mx = Math.max(...all), n = all.length;
-    const xy = all.map((x, i) => [(i * 70 / Math.max(1, n - 1)), 24 - 22 * (x - mn) / ((mx - mn) || 1) + 1]);
-    // L'écart : face à J−7 à la même heure quand on le connaît (cmp), sinon face au dernier même jour entier.
-    const dern = cmp ? cmp.val : pts[pts.length - 1], d = dern ? 100 * (auj - dern) / dern : null;
-    const sens = d == null ? 'eq' : (Math.abs(d) < 1 ? 'eq' : ((d > 0) !== !!inverse ? 'up' : 'dn'));
-    const TT = S.aux['tend|' + S.shop + '|' + S.date];
-    const lib = cmp ? cmp.lib : 'vs ' + esc(fD(TT && TT.jours && TT.jours.length ? TT.jours.slice(-1)[0].date : ''));
-    const titre = cmp ? `${cmp.titre} : ${fmt(dern)}` : `dernier même jour : ${fmt(dern)}`;
-    return `<div class="db-tui ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div>${d == null ? '' : `<span class="db-dl ${sens}" title="${titre}">${d >= 0 ? '+ ' : '− '}${fP(Math.abs(d))} ${lib}</span>`}</div>`;
-  }
   /* Le P&L court hors TVA (16/11/2026, src/pnl_ht.php, maquette docs/maquettes/frais-tva) : le CA encaissé (TTC) en tête,
    * la TVA des tickets retirée, puis tout se rapporte au CA hors TVA ; les frais généraux sans leur TVA (onglet Frais).
    * Une réponse d'avant (sans `caHt`) garde l'ancienne cascade. */
@@ -8449,7 +8423,7 @@
       ${ligne('− Coût matière', se.food != null ? 'seuil ' + fP(se.food) : '', m.coutMatiere == null ? '—' : fE(-m.coutMatiere), fP(m.coutMatierePct), feu(m.coutMatierePct, se.food), barre(m.coutMatierePct), false)}
       ${ligne('= Marge brute', '', fE(m.margeBrute), fP(mbPct), 'var(--color-text)', barre(mbPct), true)}
       ${m.invendus === undefined ? '' : ligne('− Invendus et poubelle', m.invendus == null ? 'panel muet — rien retranché' : (m.invendusDeclare ? (m.invendusPieces ? fN(m.invendusPieces) + ' pièce' + (m.invendusPieces > 1 ? 's' : '') : '') : 'rien déclaré au panel'), m.invendus == null ? '—' : fE(-m.invendus), m.invendus == null ? '' : fP(m.invendusPct), m.invendus ? (m.invendusPct > 5 ? 'var(--stop)' : 'var(--prize)') : 'var(--color-text-muted)', barre(m.invendusPct), false, 'les saisies ▸', ' data-invmodale="1" role="button" tabindex="0" title="Le détail des saisies : heure, opérateur, produit, quantité"')}
-      ${ligne('− Main-d’œuvre', se.labour != null ? 'seuil ' + fP(se.labour) : '', m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), feu(m.labourPct, se.labour), barre(m.labourPct), false, fr)}
+      ${ligne('− Personnel', se.labour != null ? 'cible ' + fP(persPaliers(se).cible) : '', m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), persCoul(m.labourPct, se), barre(m.labourPct), false, fr)}
       ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', se.overhead != null ? 'seuil ' + fP(se.overhead) : '', m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
       ${ligne(ht ? '= Résultat hors TVA' : '= Résultat', m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
     </div>`;
@@ -8496,57 +8470,13 @@
     return `<div class="db-card acp"><div class="ct"><span class="db-lab">À compléter pour des chiffres justes</span></div><div class="acp-g">${v1}${v2}</div></div>`;
   }
 
+  /** Les cartes de la journée qu'affiche l'Opérationnel (29/11/2026 : les autres morceaux servaient l'ancienne vue Jour du
+   *  bureau) : le P&L court et les ventes par catégorie. */
   function jourPieces(m, d, st) {
     const P = {};
-    const TT = S.aux['tend|' + S.shop + '|' + S.date], TJ = TT && Array.isArray(TT.jours) ? TT.jours : [];
-    const ref = d.reference || {};
-    const att = m.objectifJour ? Math.min(100, 100 * m.ca / m.objectifJour) : 0;
-    // Aujourd'hui, chaque tuile se compare à J−7 à la même heure (08/10/2026) ; un jour passé, au dernier même jour entier.
-    const J7 = d.estAujourdhui && m.j7 && m.j7.moment ? m.j7 : null;
-    const c7 = (val, quoi) => J7 && val ? { val, lib: 'vs J−7 à ' + esc(J7.moment), titre: quoi + ' de J−7 (' + fD(J7.date) + ') à ' + J7.moment } : null;
-    // Le panier moyen hors clients pro quand ils sont lus (21/10/2026) : la tendance, J−7 et le réseau sur la même base —
-    // un jour de la tendance sans tickets pro lus sort de la courbe plutôt que d'y entrer pro compris.
-    const PM = panDe(m), pCpt = PM.base === 'comptoir';
-    const panJ = j => pCpt ? (j.panierBase === 'comptoir' ? j.panierComptoir : null) : j.panier;
-    const pan7 = !J7 ? null : (pCpt ? (J7.panierBase === 'comptoir' ? J7.panierRetenu : null) : (J7.tickets ? J7.ca / J7.tickets : null));
-    const derP = TJ.slice().reverse().find(j => panJ(j) != null), panRes = panReseau(d.reseau, PM.base);
-    const cmpP = c7(pan7, 'panier') || (derP && derP !== TJ[TJ.length - 1] ? { val: panJ(derP), lib: 'vs ' + esc(fD(derP.date)), titre: 'panier du ' + esc(fD(derP.date)) } : null);
-    let h = `<div class="db-tuiles">
-      ${tuileTend('CA du jour', fK(m.ca), m.objectifJour ? 'objectif ' + fK(m.objectifJour) + ' · ' + fP(100 * (m.objectifAtteinte || 0)) + ' atteint' + ((CJ => !CJ ? '' : (CJ.n > 0 ? ' · <b class="ko">−' + fN(CJ.n) + ' clients' + (CJ.comptoir ? ' comptoir' : '') + '</b> (' + fE(Math.abs(CJ.ecart)) + ' ÷ ' + fU(CJ.panier) + ')' : ' · <b class="ok">+' + fN(-CJ.n) + ' clients' + (CJ.comptoir ? ' comptoir' : '') + '</b> d’avance'))(clientsJour(m))) : 'pas d’objectif du jour', '', TJ.map(j => j.ca), m.ca, fK, false, c7(J7 && J7.ca, 'CA'))}
-      ${tuileTend('Marge brute', fK(m.margeBrute), fP(m.margeBrutePct != null ? m.margeBrutePct : (m.ca ? 100 * m.margeBrute / m.ca : null)) + ' des ventes · matière ' + fK(m.coutMatiere), '', TJ.map(j => j.mb), m.margeBrute, fK, false, c7(J7 && J7.mb, 'marge brute'))}
-      ${tuileTend('Clients', fN(m.tickets) + j7Delta(m), [j7Texte(m), 'référence ' + fN(m.refTickets) + (m.ticketsDelta != null ? ' · ' + (m.ticketsDelta >= 0 ? '+ ' : '− ') + fP(Math.abs(m.ticketsDelta)) : ''), m.produits ? fN(m.produits) + ' produits vendus' : ''].filter(Boolean).join(' · '), '', TJ.map(j => j.tickets), m.tickets, fN, false, c7(J7 && J7.tickets, 'clients'))}
-      ${tuileTend('Panier moyen', fU(PM.v), [panSous(PM.base), panRes ? 'réseau ' + fU(panRes) : '', m.produitsParClient ? nf(m.produitsParClient, 2) + ' produits / client' : ''].filter(Boolean).join(' · '), '', TJ.map(panJ), PM.v, fU, false, cmpP)}
-      ${tuile('Projection fin de journée', m.projection != null ? fK(m.projection) : '—', m.projection != null ? (m.projectionPart != null ? fP(m.projectionPart) + ' de la journée écoulée' : '') + (m.projectionRythme ? ' · au rythme : ' + fK(m.projectionRythme) : '') : esc(m.projectionMotif || ''))}
-      ${tuile('Résultat net du jour', m.net == null ? '—' : fSK(m.net), m.net == null ? esc(m.motifNet || '') : fP(m.netPct) + ' des ventes', m.net == null ? '' : (m.net >= 0 ? 'bon' : 'vif'))}
-    </div>`;
-    P.tuiles = h; h = '';
-    P.split = splitCarte(m);
-    if (m.objectifJour) {
-      // Objectif atteint : la ligne passe en or, badge trophée et pluie de
-      // confettis (V1). Record de jour du magasin : bandeau plein or, feux
-      // d'artifice et le record en gros à droite (V3).
-      const or = m.ca >= m.objectifJour, attReel = 100 * m.ca / m.objectifJour;
-      const R = S.aux['record|' + S.shop + '|' + S.date];
-      const rec = R && R.jours > 0 && R.meilleur && m.ca > R.meilleur.ca;
-      const nomJ = R && R.nom ? R.nom : (m.objectifJourNom || 'jour');
-      const lab = `Objectif du jour — ${fK(m.objectifJour)}${m.objectifJourNom ? ' · profil des ' + esc(m.objectifJourNom) + 's' : ''}`;
-      const bar = `<div class="db-bar"><i style="width:${att.toFixed(1)}%"></i>${m.projectionPart != null ? `<b style="left:${Math.min(100, m.projectionPart).toFixed(1)}%"></b>` : ''}</div>`;
-      const repere = m.projectionPart != null ? ' · le repère noir est la part de journée normalement écoulée (' + fP(m.projectionPart) + ')' : '';
-      if (rec) {
-        h += `<div class="db-card db-or db-rec"><div class="db-conf">${confettis(80)}</div><canvas class="db-feux"></canvas>
-          <div class="big"><span>${fK(m.ca)}<br><small>record des ${esc(nomJ)}s<br>précédent ${fK(R.meilleur.ca)} le ${fD(R.meilleur.date)}</small></span></div>
-          <div class="in"><div class="db-lab">${lab}${or ? `<span class="db-badge-or">Objectif atteint</span>` : ''}</div>${bar}
-          <div class="db-mini" style="margin-top:5px"><b>${fP(attReel)} réalisé</b>${or ? ' · dépassé de ' + fK(m.ca - m.objectifJour) : ''} · meilleur ${esc(nomJ)} du magasin${R.depuis ? ' depuis le ' + fD(R.depuis) : ''} (${fN(R.jours)} jours de ventes relus)${repere}</div></div></div>`;
-      } else {
-        h += `<div class="db-card${or ? ' db-or' : ''}">${or ? '<div class="db-conf">' + confettis(60) + '</div>' : ''}<div class="in"><div class="db-lab">${lab}${or ? `<span class="db-badge-or">Objectif atteint · ${fK(m.ca)}</span>` : ''}</div>${bar}
-          <div class="db-mini" style="margin-top:5px">${or ? '<b>' + fP(attReel) + ' réalisé</b> · dépassé de ' + fK(m.ca - m.objectifJour) : fP(att) + ' réalisé'}${R && R.meilleur ? ' · record des ' + esc(nomJ) + 's : ' + fK(R.meilleur.ca) + ' le ' + fD(R.meilleur.date) : ''}${repere}</div></div></div>`;
-      }
-    }
-    P.objectif = h; h = '';
-    h = `<div class="db-card"><div class="ct"><span class="db-lab">Le P&amp;L court de la journée</span></div>${cascade(m, d)}</div>`;
+    let h = `<div class="db-card"><div class="ct"><span class="db-lab">Le P&amp;L court de la journée</span></div>${cascade(m, d)}</div>`;
     P.pnl = h; h = '';
     const cats = Array.isArray(m.categories) ? m.categories : [];
-    const plan = Array.isArray(m.planning) ? m.planning : [];
     // Les catégories lues dans les tickets portent la marge brute (CA − coût matière) :
     // c'est elle qui colore le treemap. Sans tickets lus, repli sur l'écart à la référence du panel.
     const catsM = st && Array.isArray(st.categories) ? st.categories.filter(c => c.v > 0).map(c => ({ categorie: c.nom, groupe: c.groupe, ca: c.v, part: c.part != null ? c.part / 100 : null, mat: c.c, m: c.m, taux: c.taux, refs: c.refs, q: c.q, vC: c.vChiffre, nSans: c.nSans || 0, vSans: c.vSans || 0, produits: Array.isArray(c.produits) ? c.produits : [],
@@ -8565,44 +8495,10 @@
       ? `<div class="db-card"><div class="ct"><span class="db-lab">Ventes par catégorie</span><span class="db-mini">lecture des tickets en cours…</span></div><div class="db-acc"><div class="db-sk" style="height:300px"></div></div></div>`
       : `<div class="db-card"><div class="ct"><span class="db-lab">Ventes par catégorie${enHt && parMarge && !['promo', 'portion'].includes(S.cVue) ? ' · hors TVA' : ''}</span><span class="db-ong db-cvue db-ong--seg"><button data-cvue="liste" class="${S.cVue === 'liste' || (['promo', 'portion'].includes(S.cVue) && !parMarge) ? 'on' : ''}">Liste</button><button data-cvue="treemap" class="${S.cVue === 'treemap' ? 'on' : ''}">Treemap</button>${parMarge ? `<button data-cvue="promo" class="${S.cVue === 'promo' ? 'on' : ''}">Promotions</button><button data-cvue="portion" class="${S.cVue === 'portion' ? 'on' : ''}">Portions</button>` : ''}</span></div>
       ${S.cVue === 'portion' && parMarge ? portionOnglet(st, catsM) : S.cVue === 'promo' && parMarge ? promoOnglet(st, catsM) : (parMarge ? catsM : cats).length ? (S.cVue === 'treemap' ? `<div class="db-tm">${treemap(parMarge ? catsH : cats)}</div>` : accordeon(parMarge ? catsH : cats, parMarge, m && m.ca != null && m.margeBrute != null ? (enHt && m.caHt != null ? { ca: m.caHt, m: m.margeBrute, A: st && st.aCompleter ? Object.assign({}, st.aCompleter, { caLignes: (st.aCompleter.caLignes || 0) * (1 - (m.tvaPart || 0) / 100), caTickets: (st.aCompleter.caTickets || 0) * (1 - (m.tvaPart || 0) / 100) }) : null } : { ca: m.ca, m: m.coutMatiere != null ? m.ca - m.coutMatiere : m.margeBrute, A: st && st.aCompleter }) : null)) + `<div class="db-leg">${lc.map(e => `<span><i class="${e.c === 'or' ? 'or' : ''}" style="${e.c === 'or' ? '' : 'background:' + e.c}"></i>${e.l}</span>`).join('')}<span><i style="background:#B9B2A8"></i>${parMarge ? 'coût matière inconnu' : 'sans référence'}</span></div>` : `<div class="db-note" style="padding-top:12px">Pas de ventilation par catégorie pour ce jour.</div>`}</div>`;
-    P.categories = h + aCompleterCarte(st, m); h = '';
-    const hMin = plan.length ? Math.floor(Math.min(...plan.map(p => hDe(p.debut)))) : 6, hMax = plan.length ? Math.ceil(Math.max(...plan.map(p => hDe(p.fin)))) : 19;
-    // Qui est en poste : replié, la frise effectif / budget de l'heure ; déplié, le planning par personne.
-    const seuilLab = (d.seuils && d.seuils.labour) || 17;   // la cible personnel du réseau
-    const LH2 = st && Array.isArray(st.heures) ? st.heures.filter(x => x.ca > 0 || x.poste > 0) : [];
-    const budgetJour = m.ca ? m.ca * seuilLab / 100 : null;
-    const hRouges = LH2.filter(x => x.trav > x.ca * seuilLab / 100).map(x => x.h + ' h');
-    const caParH = m.planningHeures ? m.ca / m.planningHeures : null;
-    const frise = (!st && !S.err[cleSt()]) ? `<div style="padding:12px 16px 14px">${Array.from({ length: 3 }, () => '<div class="db-sk" style="margin-bottom:8px"></div>').join('')}</div>` : LH2.length ? `<div class="db-fz"><div class="row"><div class="n">Heure</div><div class="hs" style="grid-template-columns:repeat(${LH2.length},1fr)">${LH2.map(x => `<span class="lb">${x.h} h</span>`).join('')}</div></div>
-      <div class="row"><div class="n">En poste</div><div class="hs" style="grid-template-columns:repeat(${LH2.length},1fr)">${LH2.map(x => `<i class="p${Math.min(4, Math.max(0, Math.round(x.poste)))}" title="${x.h} – ${x.h + 1} h · ${nf(x.poste, 1)} en poste · ${fE(x.trav)} de rémunération">${nf(x.poste, x.poste % 1 ? 1 : 0)}</i>`).join('')}</div></div>
-      <div class="row"><div class="n">Personnel / CA</div><div class="hs" style="grid-template-columns:repeat(${LH2.length},1fr)">${LH2.map(x => { const pct = x.ca ? 100 * x.trav / x.ca : null, ok = pct != null && pct <= seuilLab, vide = pct == null; return `<i class="c ${vide ? 'vide' : (ok ? 'ok' : 'ko')}" title="${x.h} – ${x.h + 1} h · rémunération ${fE(x.trav)} pour ${fE(x.ca)} de ventes · seuil ${seuilLab} %">${vide ? (x.trav ? fE(x.trav) + ' / 0' : '—') : fP(pct)}</i>`; }).join('')}</div></div>
-      <div class="sum"><span><b>${plan.length}</b> personne${plan.length > 1 ? 's' : ''} · <b>${m.planningHeures != null ? nf(m.planningHeures, 1) + ' h' : '—'}</b>${m.planningHeuresFranchise ? ' dont ' + nf(m.planningHeuresFranchise, 1) + ' h franchisé' : ''}</span><span>coût <b>${fE(m.planningCout)}</b>${m.labourPct != null ? ' · <b>' + fP(m.labourPct) + '</b> du CA (seuil ' + seuilLab + ' %)' : ''}</span>${budgetJour != null ? `<span>budget du jour <b>${fE(budgetJour)}</b> · reste ${fSE(budgetJour - (m.planningCout || 0))}</span>` : ''}${caParH != null ? `<span><b>${fE(caParH)}</b> de CA / h travaillée</span>` : ''}<span>${hRouges.length ? 'heures au-dessus du seuil : <b>' + hRouges.join(', ') + '</b>' : 'aucune heure au-dessus du seuil'}</span></div></div>` : `<div class="db-note" style="padding:10px 16px 4px">${st ? 'Pas d’heure vendue pour ce jour.' : 'Lecture des heures en cours…'}</div>`;
-    h += `<div class="db-card"><div class="ct"><span class="db-lab">Qui est en poste</span><span class="db-mini">planning du panel · effectif en poste et coût du personnel en % des ventes de l’heure (seuil ${seuilLab} %)${m.planningHeuresZero ? ' · ' + nf(m.planningHeuresZero, 1) + ' h à 0 €/h (' + esc((m.planningZeroNoms || []).join(', ')) + ')' : ''}</span></div>
-      ${frise}
-      <div class="db-cdr" data-pdrop="1">${S.pOuvert ? 'replier le planning ▴' : 'voir le planning ▾'}</div>
-      ${S.pOuvert ? planningSecteurs(plan, hMin, hMax) : ''}</div>`;
-    P.poste = h; h = '';
-    const serie = Array.isArray(m.serie) ? m.serie.filter(x => x.ouvert) : [];
-    if (serie.length) {
-      // Le jour dans le mois : la marge nette en % des ventes, une barre par
-      // jour sur des bandes de paliers (noir < 0, rouge, orange, ambre, vert,
-      // vert clair, or ≥ 35 %). Pas de chiffre sur les barres : le détail est
-      // dans l'info-bulle, l'échelle en légende.
-      const cumNet = serie.reduce((a, x) => a + (x.net || 0), 0), cumCa = serie.reduce((a, x) => a + (x.ca || 0), 0);
-      const lo = -10, hi = Math.max(50, Math.ceil(Math.max(...serie.map(x => x.netPct || 0)) / 5) * 5 + 5);
-      const y = v => 100 * (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
-      const bornes = [lo, 0, 10, 20, 40, hi];
-      const bandes = bornes.slice(0, -1).map((bo, i) => { const p = palier(bo); const o = p.c === 'or'; return `<div style="flex:0 0 ${(100 * (bornes[i + 1] - bo) / (hi - lo)).toFixed(2)}%;background:${o ? '#B0792A' : p.c}22"></div>`; }).join('');
-      const y0 = y(0);
-      h += `<div class="db-card"><div class="ct"><span class="db-lab">Le jour dans le mois</span><span class="db-mini">marge nette en % des ventes, un jour = une barre, du noir (perte) à l’or (≥ 40 %) — <b>${fE(cumNet)}</b> cumulés sur ${fE(cumCa)} de ventes · main-d’œuvre et frais généraux répartis</span></div>
-        <div class="db-jm"><div class="bandes">${bandes}</div><div class="g" style="grid-template-columns:repeat(${serie.length},1fr)">${serie.map(x => {
-          const pct = x.netPct == null ? null : x.netPct, p = palier(pct == null ? 0 : pct), o = p.c === 'or', neg = pct != null && pct < 0, yy = y(pct == null ? 0 : pct);
-          return `<div class="jh${x.date === dateH() ? ' sel' : ''}" data-jh="${esc(x.date)}" title="${esc(x.date)} · CA ${fE(x.ca)} · net ${fE(x.net)}${pct == null ? '' : ' (' + fP(pct) + ')'} · cliquer pour lire ses heures"><div class="bb">${pct == null ? '' : `<i class="${o ? 'o' : ''}${neg ? ' neg' : ''}" style="${neg ? `top:${(100 - y0).toFixed(2)}%;height:${(y0 - yy).toFixed(2)}%` : `bottom:${y0.toFixed(2)}%;height:${(yy - y0).toFixed(2)}%`};${o ? '' : 'background:' + p.c};${x.date === dateH() ? 'outline:2px solid var(--ink);outline-offset:1px' : ''}"></i>`}</div><span>${fD(x.date)}</span></div>`; }).join('')}</div></div>
-        <div class="db-leg">${PALIERS.map(p => `<span><i class="${p.c === 'or' ? 'or' : ''}" style="${p.c === 'or' ? '' : 'background:' + p.c}"></i>${p.l}</span>`).join('')}<span style="margin-left:auto"><i style="background:#fff;outline:2px solid var(--ink);outline-offset:-1px"></i>jour lu dans « les heures »</span></div></div>`;
-    }
-    P.mois = h;
+    P.categories = h + aCompleterCarte(st, m);
     return P;
   }
+
 
   /** « 3 jours », « 1 jour » : un nombre et son mot, accordé. */
   const pl = (n, mot, motPl) => n + ' ' + (n > 1 ? (motPl || mot + 's') : mot);
@@ -8613,6 +8509,19 @@
    *  La marge nette (en % des ventes, le jour dans le mois, une heure) et l'écart à la référence : une perte, moins de 20 %, 20 % et plus. */
   const PALIERS = [{ s: -Infinity, c: '#A32014', l: '< 0 % : perte' }, { s: 0, c: '#B0792A', l: '0 – 20 %' }, { s: 20, c: '#3f7a52', l: '≥ 20 %' }];
   const ECARTS = PALIERS;
+  /** Le personnel en % du CA, une seule règle partout (29/11/2026, audit du dashboard ; maquette panel/docs/maquettes/audit-lot3/) :
+   *  celle de Mon équipe (personnelNiveau, shared/src/cibles_reseau.php) — dans la cible, au-dessus (orange), au-dessus du palier
+   *  rouge, du palier noir. Les paliers viennent du Résultat (`seuils.personnel`, réglables au siège) ; sans eux, de la cible
+   *  (`seuils.labour`, 17 %) et des paliers de départ (20 %, 22 %). Le nom, partout : « Personnel ». */
+  function persPaliers(se) {
+    const p = se && se.personnel;
+    if (p && p.cible != null) { return p; }
+    const c = se && se.labour != null ? +se.labour : 17, r = c < 20 ? 20 : c + 3;
+    return { cible: c, rouge: r, noir: Math.max(22, r + 2) };
+  }
+  function persNiveau(pct, se) { if (pct == null) { return null; } const p = persPaliers(se); return pct <= p.cible ? 'ok' : (pct <= p.rouge ? 'orange' : (pct <= p.noir ? 'rouge' : 'noir')); }
+  const PERS_COUL = { ok: 'var(--green)', orange: 'var(--prize)', rouge: 'var(--stop)', noir: 'var(--ink)' };
+  const persCoul = (pct, se) => { const n = persNiveau(pct, se); return n ? PERS_COUL[n] : 'var(--color-text-muted)'; };
   /** La marge brute d'une catégorie (CA − coût matière, en % du CA) : la même règle que la colonne Taux, la fiche produit et les offres
    *  (× 1,67 et × 2,5) — faible sous 40 %, à surveiller de 40 à 60 %, bonne à partir de 60 %. */
   const MARGES = [{ s: -Infinity, c: '#A32014', l: '< 40 % : faible' }, { s: 40, c: '#B0792A', l: '40 – 60 %' }, { s: 60, c: '#3f7a52', l: '≥ 60 % : bonne' }];
@@ -9407,18 +9316,6 @@
     const ent = `<div class="db-ent" style="${grille}"><span></span><span>Catégorie › produit</span><span class="pt-bh">En pièces entières, par taille</span>${tailles.map(k => `<span class="n ts">${portLib(F[k].f, F[k].lib)}</span>`).join('')}<span class="n eq">En entières</span><span class="n rs" title="ce qui reste en parts dans la dernière pièce coupée, si rien ne restait d’hier et que rien n’a été recoupé">Reste</span><span class="n ca">CA</span><span class="n pe">€ par entière</span></div>`;
     return bande + `<div class="db-acc pot">${ent}${rows}</div>`;
   }
-  /** Le planning déplié, groupé par secteur : le premier poste de travail de la personne dans le panel ; « sans secteur » sinon. */
-  function planningSecteurs(plan, hMin, hMax) {
-    if (!plan.length) { return '<div class="db-note" style="padding:8px 16px 12px">Pas de planning lu pour ce jour.</div>'; }
-    const COUL = { 'vente': '#1f4e8c', 'production patisserie': '#8D1D2C', 'production pâtisserie': '#8D1D2C', 'production boulangerie': '#b8860b', 'production traiteur': '#3f7a52', 'nettoyage': '#7a7a7a' };
-    const coulS = n => COUL[String(n || '').toLowerCase()] || (n ? '#5f5a55' : '#B9B2A8');
-    const G = {};
-    plan.forEach(p => { const sec = (p.postes && p.postes[0]) || ''; (G[sec] = G[sec] || { nom: sec, h: 0, cout: 0, pers: [] }); G[sec].h += p.h || 0; G[sec].cout += p.cout || 0; G[sec].pers.push(p); });
-    const secteurs = Object.values(G).sort((a, b) => (a.nom === '') - (b.nom === '') || b.h - a.h);
-    const axe = `<div class="db-axe2"><div></div><div>${(function () { const o = []; for (let h = Math.ceil(hMin); h <= hMax; h += 2) { o.push(`<span style="left:${(100 * (h - hMin) / (hMax - hMin)).toFixed(1)}%">${h} h</span>`); } return o.join(''); })()}</div><div></div></div>`;
-    return `<div style="padding:4px 0 12px">${axe}${secteurs.map(g => `<div class="db-sect"><div><i class="sq" style="background:${coulS(g.nom)}"></i>${g.nom ? esc(g.nom) : 'Sans secteur'}<span class="mu"> · ${g.pers.length} personne${g.pers.length > 1 ? 's' : ''}${g.pers.some(p => (p.postes || []).length > 1) ? ' · polyvalent' + (g.pers.filter(p => (p.postes || []).length > 1).length > 1 ? 'es' : 'e') : ''}${g.nom ? '' : ' · poste à renseigner dans le panel'}</span></div><div></div><div class="r">${nf(g.h, 1)} h · ${fE(g.cout)}</div></div>`
-      + `<div class="db-plans">` + g.pers.map(p => `<div class="db-plan sec" title="${(p.postes || []).length ? 'postes : ' + esc(p.postes.join(', ')) : 'aucun poste dans le panel'}"><span><b>${esc(p.nom)}</b><br><span class="mu">${esc(p.debut)} – ${esc(p.fin)} · ${nf(p.h, 1)} h${p.franchise ? ' · franchisé' : ''}${(p.postes || []).length > 1 ? ' · polyvalent' : ''}</span></span><span class="g"><i style="left:${(100 * (hDe(p.debut) - hMin) / (hMax - hMin)).toFixed(1)}%;width:${(100 * (hDe(p.fin) - hDe(p.debut)) / (hMax - hMin)).toFixed(1)}%;background:${p.franchise ? '#B0792A' : coulS(g.nom)}"></i></span><span style="text-align:right"><b>${fE(p.cout)}</b><br><span class="mu">${p.caH != null ? fE(p.caH) + '/h vendu' : ''}</span></span></div>`).join('') + `</div>`).join('')}</div>`;
-  }
   function hDe(t) { const p = String(t || '0:0').split(':'); return (+p[0] || 0) + (+p[1] || 0) / 60; }
 
   /* Résultat › Semaine, Mois — le magasin déplié. */
@@ -9469,15 +9366,15 @@
     if (enCours && A && A.sig !== 'green') { L.push({ sig: A.sig, txt: `En retard de ${fE(m.attendu - m.realise)} sur l’attendu`, attr: va('qb-jours') + ' title="les jours face à leur objectif"' }); }
     const seuil = (lib, v, s) => { if (v != null && s != null && v > s) { L.push({ sig: v > s * 1.3 ? 'stop' : 'prize', txt: `${lib} ${fP(v)} · seuil ${fP(s)}`, attr: va('qb-res') + ' title="le résultat, ligne par ligne"' }); } };
     seuil('Coût matière', m.coutMatierePct, se.food);
-    seuil('Main-d’œuvre', m.labourPct, se.labour);
+    { const n = persNiveau(m.labourPct, se); if (n && n !== 'ok') { L.push({ sig: n === 'orange' ? 'prize' : 'stop', txt: `Personnel ${fP(m.labourPct)} · cible ${fP(persPaliers(se).cible)}`, attr: va('qb-res') + ' title="le résultat, ligne par ligne"' }); } }
     seuil('Frais généraux', m.overheadPct, se.overhead);
     if (m.invendus != null && m.invendusPct > 5) { L.push({ sig: 'stop', txt: `Invendus ${fP(m.invendusPct)} des ventes`, attr: va('qb-res') }); }
     if (m.net != null && m.net < 0) { L.push({ sig: 'stop', txt: `Résultat ${fSK(m.net)}`, attr: va('qb-res') }); }
     const H = st && Array.isArray(st.heures) ? st.heures.filter(l => l.ca > 0 && l.moy && l.moy.ca > 0) : [];
     const hs = T => T.map(l => l.h + ' h').join(', '), hT = T => T.map(l => l.h + '–' + (l.h + 1) + ' h').join(', ');
     const hP = H.filter(l => l.moy.res < 0), hB = H.filter(l => l.moy.res >= 0 && 100 * l.moy.res / l.moy.ca < 20);
-    if (hP.length) { L.push({ sig: 'stop', txt: `${hs(hP)} : à perte`, attr: va('qb-heures') + ` title="${esc(hT(hP))} : la marge nette de l’heure est négative"` }); }
-    if (hB.length) { L.push({ sig: 'prize', txt: `${hs(hB)} : marge nette sous 20 %`, attr: va('qb-heures') + ` title="${esc(hT(hB))}"` }); }
+    if (hP.length) { L.push({ sig: 'stop', txt: `${hs(hP)} : à perte`, attr: va('qb-heures') + ` title="${esc(hT(hP))} : la marge après personnel de l’heure est négative"` }); }
+    if (hB.length) { L.push({ sig: 'prize', txt: `${hs(hB)} : marge après personnel sous 20 %`, attr: va('qb-heures') + ` title="${esc(hT(hB))}"` }); }
     const lev = sansO || !enCours ? '' : (m.reste > 0 && restants.length
       ? `<span class="chr-lh">Reste ${fE(m.reste)} en ${restants.length} jour${restants.length > 1 ? 's' : ''}</span><span>soit ${fE(m.reste / restants.length)} par jour pour l’objectif${proj != null ? ' · au rythme actuel : ' + fK(proj) + ' en fin de ' + per : ''}</span>`
       : `<span class="chr-lh">Objectif ${m.reste > 0 ? 'à finir aujourd’hui' : 'déjà atteint'}</span><span>${proj != null ? 'au rythme actuel : ' + fK(proj) + ' en fin de ' + per : ''}</span>`);
@@ -9538,9 +9435,9 @@
     const cols = `grid-template-columns:repeat(${L.length},minmax(0,1fr))`;
     return `<div class="db-card" id="qb-heures">${tete}<span class="db-mini">${best.h}–${best.h + 1} h rapporte le plus (${fS(best.moy.res)} par jour) · ${worst.h}–${worst.h + 1} h ${worst.moy.res < 0 ? 'perd' : 'rapporte le moins'} (${fS(worst.moy.res)})</span></div>
       <div class="qb-h" style="${cols}">${L.map(l => { const pct = l.moy.ca > 0 ? 100 * l.moy.res / l.moy.ca : null;
-        return `<div style="${teinte(pct)}" title="${l.h} – ${l.h + 1} h · ventes ${fE(l.moy.ca)} · marge nette ${fS(l.moy.res)} par jour ouvert">${fN(l.moy.ca)} €<small>${fS(l.moy.res).replace(' €', '')}</small></div>`; }).join('')}</div>
+        return `<div style="${teinte(pct)}" title="${l.h} – ${l.h + 1} h · ventes ${fE(l.moy.ca)} · après personnel ${fS(l.moy.res)} par jour ouvert">${fN(l.moy.ca)} €<small>${fS(l.moy.res).replace(' €', '')}</small></div>`; }).join('')}</div>
       <div class="qb-hl" style="${cols}">${L.map(l => `<span>${l.h} h</span>`).join('')}</div>
-      <p class="qb-note">ventes de l’heure en moyenne par jour ouvert · dessous : sa marge nette (ventes − matière − rémunération) · <span class="ok">vert : 20 % et plus</span>, <span class="wa">or : 0 à 20 %</span>, <span class="ko">rouge : à perte</span></p></div>`;
+      <p class="qb-note">ventes de l’heure en moyenne par jour ouvert · dessous : sa marge après personnel (ventes − matière − personnel) · <span class="ok">vert : 20 % et plus</span>, <span class="wa">or : 0 à 20 %</span>, <span class="ko">rouge : à perte</span></p></div>`;
   }
   // « Ce qui rapporte » (les 3 produits à la plus forte marge brute hors TVA) : retiré du dashboard, Semaine puis Mois
   // (16/11/2026, Sam : « take off »).
@@ -11271,9 +11168,9 @@
     const an = cells.filter(c => +c.annee === Y && c.ca).sort((a, b) => a.mois - b.mois);
     if (!an.length) { return ''; }
     return `<div class="db-card"><div class="ct"><span class="db-lab">${Y}, mois par mois</span></div>
-      <table class="db-t an-mois"><thead><tr><th>Mois</th><th>CA</th><th>Budget</th><th title="${esc(ATTEINTE.map(x => x.l).join(' · '))}">Atteinte</th><th>Clients</th><th title="${esc(PAN_TH)}">Panier</th><th>Food cost</th><th>Labour</th><th>Overhead</th><th title="${esc(PALIERS.map(x => x.l).join(' · '))}">Marge nette</th></tr></thead><tbody>
+      <table class="db-t an-mois"><thead><tr><th>Mois</th><th>CA</th><th>Budget</th><th title="${esc(ATTEINTE.map(x => x.l).join(' · '))}">Atteinte</th><th>Clients</th><th title="${esc(PAN_TH)}">Panier</th><th>Matière</th><th>Personnel</th><th>Frais généraux</th><th title="${esc(PALIERS.map(x => x.l).join(' · '))}">Marge nette</th></tr></thead><tbody>
       ${an.map(c => { const bud = c.caBudget || c.caTheorique; const pct = bud ? 100 * c.ca / bud : null;
-        return `<tr><td>${MO3[c.mois - 1]} ${Y}</td><td>${fK(c.ca)}</td><td class="mu">${fK(bud)}</td><td class="${pct == null || anEnCours(Y, +c.mois) ? 'mu' : (pct >= 100 ? 'ok' : (pct >= 90 ? 'wa' : 'ko'))}">${fP(pct)}${anEnCours(Y, +c.mois) ? '<span class="sub">en cours</span>' : ''}</td><td>${fN(c.tickets)}</td>${panTd(panDe({ panierBase: c.panierBase, panierRetenu: c.panierRetenu, panier: c.panierMoyen }))}<td>${fP(c.foodCostPct)}</td><td>${c.coutsManque ? '<span class="mu" title="le P&L mensuel du panel ne répond pas pour ce mois">…</span>' : fP(c.labourCostPct)}${c.sansPlanning ? ` <b class="ko" title="${c.sansPlanning} jour${c.sansPlanning > 1 ? 's' : ''} vendu${c.sansPlanning > 1 ? 's' : ''} sans planning au panel : la main-d’œuvre du mois est incomplète">!</b>` : ''}</td><td>${c.coutsManque ? '<span class="mu">…</span>' : fP(c.overheadPct)}</td><td class="${c.margePct == null ? 'mu' : (c.margePct >= 0.2 ? 'ok' : (c.margePct >= 0 ? 'wa' : 'ko'))}">${c.margePct == null ? '—' : fP(100 * c.margePct)}${c.margeNette != null ? ' <span class="mu">· ' + fK(c.margeNette) + '</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+        return `<tr><td>${MO3[c.mois - 1]} ${Y}</td><td>${fK(c.ca)}</td><td class="mu">${fK(bud)}</td><td class="${pct == null || anEnCours(Y, +c.mois) ? 'mu' : (pct >= 100 ? 'ok' : (pct >= 90 ? 'wa' : 'ko'))}">${fP(pct)}${anEnCours(Y, +c.mois) ? '<span class="sub">en cours</span>' : ''}</td><td>${fN(c.tickets)}</td>${panTd(panDe({ panierBase: c.panierBase, panierRetenu: c.panierRetenu, panier: c.panierMoyen }))}<td>${fP(c.foodCostPct)}</td><td>${c.coutsManque ? '<span class="mu" title="le P&L mensuel du panel ne répond pas pour ce mois">…</span>' : fP(c.labourCostPct)}${c.sansPlanning ? ` <b class="ko" title="${c.sansPlanning} jour${c.sansPlanning > 1 ? 's' : ''} vendu${c.sansPlanning > 1 ? 's' : ''} sans planning au panel : le personnel du mois est incomplet">!</b>` : ''}</td><td>${c.coutsManque ? '<span class="mu">…</span>' : fP(c.overheadPct)}</td><td class="${c.margePct == null ? 'mu' : (c.margePct >= 0.2 ? 'ok' : (c.margePct >= 0 ? 'wa' : 'ko'))}">${c.margePct == null ? '—' : fP(100 * c.margePct)}${c.margeNette != null ? ' <span class="mu">· ' + fK(c.margeNette) + '</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   /** Un pli : fermé par défaut, il se souvient d'être ouvert d'un rendu à l'autre (S.anPli). */
@@ -11295,7 +11192,7 @@
     h += `<div class="db-sec">Le trafic — ${Y} face à ${Y - 1}<small>clients, panier moyen, articles par client, mois par mois</small></div>`;
     h += rendAnneeMesures();
     const tab = cells ? anTableMois(cells, Y) : '';
-    if (tab) { h += anPli('mois', 'Le détail des mois', 'CA, budget, clients, panier, food, labour, overhead, marge nette', tab); }
+    if (tab) { h += anPli('mois', 'Le détail des mois', 'CA, budget, clients, panier, matière, personnel, frais généraux, marge nette', tab); }
     const rampe = plan && plan.annee ? anRampe(plan, Y) : '';
     if (rampe) { h += anPli('rampe', 'Le long terme', 'la rampe à 5 ans de l’étude de marché, et les engagements', rampe); }
     return h;
@@ -11317,7 +11214,7 @@
       ${hCli ? tuile('Heure avec le plus de clients', hCli.h + ' – ' + (hCli.h + 1) + ' h', fN(moy ? hCli.moy.tickets : hCli.tickets) + ' clients' + (moy ? ' par jour ouvert' : '') + ' · ' + panTxt(panDe(hCli)) + ' · ' + fP(tot.tickets ? 100 * hCli.tickets / tot.tickets : null) + ' des clients') : tuile('Heure avec le plus de clients', '—', '')}
       ${hCa ? tuile('Heure avec le plus de CA', hCa.h + ' – ' + (hCa.h + 1) + ' h', fK(moy ? hCa.moy.ca : hCa.ca) + (moy ? ' par jour ouvert' : '') + ' · ' + fP(tot.ca ? 100 * hCa.ca / tot.ca : null) + ' des ventes · matière ' + fP(hCa.mbPct == null ? null : 100 - hCa.mbPct)) : tuile('Heure avec le plus de CA', '—', '')}
       ${tuile('Marge brute', fK(tot.mb), fP(tot.mbPct) + ' des ventes')}
-      ${tuile('Marge nette des heures', fSK(tot.res), fP(tot.resPct) + ' des ventes · rémunération ' + fK(tot.trav), tot.res >= 0 ? 'bon' : 'vif')}
+      ${tuile('Marge après personnel', fSK(tot.res), fP(tot.resPct) + ' des ventes · personnel ' + fK(tot.trav), tot.res >= 0 ? 'bon' : 'vif')}
       ${st.meilleure ? tuile('Heure la plus rentable', st.meilleure.h + ' – ' + (st.meilleure.h + 1) + ' h', fSK(moy ? st.meilleure.moy : st.meilleure.res) + (moy ? ' par jour ouvert' : ''), 'bon') : ''}
       ${st.pire ? tuile('Heure la moins rentable', st.pire.h + ' – ' + (st.pire.h + 1) + ' h', fSK(moy ? st.pire.moy : st.pire.res) + (moy ? ' par jour ouvert' : ''), (moy ? st.pire.moy : st.pire.res) < 0 ? 'vif' : '') : ''}
     </div>`;
@@ -11335,26 +11232,26 @@
       const on = l.h === sel.h;
       barres += `<div class="bh${on ? ' sel' : ''}" data-h="${l.h}"><em>${fE(ca)}</em><div class="st" style="height:${Math.max(2, (HB - 20) * ca / max).toFixed(0)}px"><i style="height:${pm.toFixed(1)}%;background:#e5c9a0"></i><i style="height:${pt.toFixed(1)}%;background:var(--prize)"></i><i style="height:${pr.toFixed(1)}%;background:var(--green)"></i>${mn < 0 && ca > 0 ? `<i style="height:${Math.min(100, 100 * Math.abs(mn) / ca).toFixed(1)}%;background:repeating-linear-gradient(45deg,var(--stop),var(--stop) 3px,#f2c9cf 3px,#f2c9cf 6px)"></i>` : ''}</div></div>`;
       heures += `<div class="hh${on ? ' sel' : ''}" data-h="${l.h}">${l.h} h</div>`;
-      cases += `<div class="cell${on ? ' sel' : ''}" data-h="${l.h}" style="background:${teinteMn(pct)}" title="${l.h} – ${l.h + 1} h · marge nette ${fS(mn)}${pct != null ? ' · ' + fP(pct) + ' des ventes' : ''}">${fS(mn)}</div>`;
+      cases += `<div class="cell${on ? ' sel' : ''}" data-h="${l.h}" style="background:${teinteMn(pct)}" title="${l.h} – ${l.h + 1} h · après personnel ${fS(mn)}${pct != null ? ' · ' + fP(pct) + ' des ventes' : ''}">${fS(mn)}</div>`;
     });
     h += `<div class="db-card"><div class="ct"><span class="db-lab">${S.vue === 'jour' ? 'Ce que chaque heure rapporte' : (moy ? 'La journée type — moyenne par jour ouvert' : 'La période — total des heures')}</span>
       ${S.vue !== 'jour' ? `<div class="db-ong" style="margin-left:8px"><button data-mode="moy" class="${moy ? 'on' : ''}">Moyenne / jour ouvert</button><button data-mode="tot" class="${moy ? '' : 'on'}">Total</button></div>` : ''}
-      <span class="db-mini">le chiffre au-dessus : les ventes de l’heure · la case : la marge nette · cliquez une heure</span></div>
+      <span class="db-mini">le chiffre au-dessus : les ventes de l’heure · la case : la marge après personnel · cliquez une heure</span></div>
       <div class="db-gr" style="grid-template-columns:104px repeat(${L.length},minmax(0,1fr))">
         <div class="lab">Ventes de l’heure</div>${barres}
         <div class="axe"></div><div></div>${heures}
-        <div class="lab">Marge nette<br><span>marge brute − rémunération</span></div>${cases}
+        <div class="lab">Après personnel<br><span>marge brute − personnel</span></div>${cases}
       </div>
-      <div class="db-axe" style="padding-top:8px"><span><i class="c" style="background:#e5c9a0"></i>coût matière &nbsp; <i class="c" style="background:var(--prize)"></i>rémunération &nbsp; <i class="c" style="background:var(--green)"></i>marge nette de l’heure &nbsp; <i class="c" style="background:var(--stop)"></i>perte</span><span>hauteur de la barre = ventes · case, la marge nette en % des ventes : ${PALIERS.map(x => x.l).join(' · ')}</span></div></div>`;
+      <div class="db-axe" style="padding-top:8px"><span><i class="c" style="background:#e5c9a0"></i>coût matière &nbsp; <i class="c" style="background:var(--prize)"></i>personnel &nbsp; <i class="c" style="background:var(--green)"></i>marge après personnel &nbsp; <i class="c" style="background:var(--stop)"></i>perte</span><span>hauteur de la barre = ventes · case, la marge après personnel en % des ventes : ${PALIERS.map(x => x.l).join(' · ')}</span></div></div>`;
     // La semaine par périodes — matin, midi, après-midi — sous la journée type.
     if ((S.vue === 'semaine' || S.vue === 'mois') && st.periodes && st.periodes.jours) { h += rendPeriodes(st); }
     // Tableau + panneau.
     h += `<div class="db-g2">`;
-    h += `<div class="db-card"><div class="ct"><span class="db-lab">Heure par heure — ventes − matière = marge brute · marge brute − rémunération = marge nette</span></div>
-      <table class="db-t"><tr><th>Heure</th><th>Clients</th><th${panDe(tot).base ? ` title="${esc(panSous(panDe(tot).base))}"` : ''}>Panier${panDe(tot).base === 'comptoir' ? ' <small class="mu">hors pro</small>' : ''}</th><th>Ventes</th><th>− Matière</th><th>= Marge brute</th><th>En poste</th><th>− Rémunération</th><th>= Marge nette</th></tr>
+    h += `<div class="db-card"><div class="ct"><span class="db-lab">Heure par heure — ventes − matière = marge brute · marge brute − personnel = marge après personnel</span></div>
+      <table class="db-t"><tr><th>Heure</th><th>Clients</th><th${panDe(tot).base ? ` title="${esc(panSous(panDe(tot).base))}"` : ''}>Panier${panDe(tot).base === 'comptoir' ? ' <small class="mu">hors pro</small>' : ''}</th><th>Ventes</th><th>− Matière</th><th>= Marge brute</th><th>En poste</th><th>− Personnel</th><th>= Après personnel</th></tr>
       ${L.map(l => `<tr class="hv${l.h === sel.h ? ' sel' : ''}${val(l, 'res') < 0 ? ' perte' : ''}" data-h="${l.h}"><td>${l.h === sel.h ? '▾' : '▸'} ${l.h} – ${l.h + 1} h</td><td>${moy ? nf(l.moy.tickets, 0) : fN(l.tickets)}</td><td>${fU(panDe(l).v)}</td><td>${fE(val(l, 'ca'))}</td><td class="mu">${fE(val(l, 'mat'))}</td><td><b>${fE(val(l, 'mb'))}</b> <span class="mu" style="font-weight:400">${fP(l.mbPct)}</span></td><td>${l.poste}</td><td class="mu">${fE(val(l, 'trav'))}</td><td class="${coul(val(l, 'res'))}"><b>${fS(val(l, 'res'))}</b></td></tr>`).join('')}
       <tr class="tot"><td>${S.vue === 'jour' ? 'Journée' : (moy ? 'Jour type' : 'Période')}</td><td>${fN(tot.tickets / (moy ? nJ : 1))}</td><td>${fU(panDe(tot).v)}</td><td>${fE(tot.ca / (moy ? nJ : 1))}</td><td>${fE(tot.mat / (moy ? nJ : 1))}</td><td>${fE(tot.mb / (moy ? nJ : 1))} <span class="mu" style="font-weight:400">${fP(tot.mbPct)}</span></td><td>—</td><td>${fE(tot.trav / (moy ? nJ : 1))}</td><td class="${coul(tot.res)}">${fS(tot.res / (moy ? nJ : 1))}</td></tr></table>
-      <div class="db-note" style="padding-top:10px">Ventes, matière, rémunération et marge de l’heure viennent du panel (répartition horaire). Le personnel en poste est la moyenne des jours ouverts.${panDe(tot).base === 'comptoir' ? ' Le panier est hors clients pro.' : (panDe(tot).base === 'total' ? ' Le panier compte les clients pro : leurs tickets ne sont pas encore lus sur toute la période.' : '')}</div></div>`;
+      <div class="db-note" style="padding-top:10px">Ventes, matière, personnel et marge de l’heure viennent du panel (répartition horaire). Le personnel en poste est la moyenne des jours ouverts.${panDe(tot).base === 'comptoir' ? ' Le panier est hors clients pro.' : (panDe(tot).base === 'total' ? ' Le panier compte les clients pro : leurs tickets ne sont pas encore lus sur toute la période.' : '')}</div></div>`;
     h += rendPanneau(st, sel, moy, nJ);
     h += `</div>`;
     return h;
@@ -11385,7 +11282,7 @@
     colonnes.forEach(c => { PJ[c.cle] = {}; B.forEach(b => { const o = { ca: 0, tickets: 0, mb: 0, res: 0 }; c.dates.forEach(d => { const v = P.jours[d][b.cle] || {}; ['ca', 'tickets', 'mb', 'res'].forEach(k => { o[k] += v[k] || 0; }); }); PJ[c.cle][b.cle] = o; }); });
     const dates = colonnes.map(c => c.cle);
     const col = ['ca', 'res', 'tickets'].includes(S.perCol) ? S.perCol : 'ca';
-    const NOM = { ca: 'CA', res: 'Marge nette', tickets: 'Clients' };
+    const NOM = { ca: 'CA', res: 'Après personnel', tickets: 'Clients' };
     const jourNom = d => { const t = new Date(d + 'T12:00:00'); const w = t.toLocaleDateString('fr-BE', { weekday: 'long' }); return w.charAt(0).toUpperCase() + w.slice(1); };
     const enTete = c => {
       if (!mois) { return `<div class="hd">${esc(jourNom(c.cle))}<small>${esc(fD(c.cle))}</small></div>`; }
@@ -11554,7 +11451,6 @@
     $.querySelectorAll('[data-cvue]').forEach(b => b.addEventListener('click', () => { S.cVue = ['treemap', 'promo', 'portion'].includes(b.dataset.cvue) ? b.dataset.cvue : 'liste'; try { localStorage.setItem('db.cVue', S.cVue); } catch (e) { /* navigation privée */ } rendre(); }));
     $.querySelectorAll('[data-cacc]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.cacc; S.cOuv[k] = !S.cOuv[k]; rendre(); }));
     $.querySelectorAll('details[data-acpo]').forEach(d => d.addEventListener('toggle', () => { S.cOuv['acp:' + d.dataset.acpo] = d.open; }));
-    $.querySelectorAll('[data-pdrop]').forEach(b => b.addEventListener('click', () => { S.pOuvert = !S.pOuvert; rendre(); }));
     $.querySelectorAll('[data-perdrop]').forEach(b => b.addEventListener('click', () => { S.perOuvert = !S.perOuvert; rendre(); }));
     $.querySelectorAll('[data-percol]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.perCol = b.dataset.percol; rendre(); }));
     $.querySelectorAll('[data-levvue]').forEach(b => b.addEventListener('click', () => { S.levVue = b.dataset.levvue === 'annee' ? 'annee' : 'mois'; try { localStorage.setItem('db.levVue', S.levVue); } catch (e) { /* navigation privée */ } rendre(); }));
@@ -11600,8 +11496,6 @@
       S.ncLigne = S.ncLigne === b.dataset.ncrow ? null : b.dataset.ncrow; rendre(); }));
     $.querySelectorAll('[data-ncgrp]').forEach(b => b.addEventListener('click', () => {
       const n = b.dataset.ncgrp; S.ncGrav[n] = !S.ncGrav[n]; rendre(); }));
-    // Un jour cliqué dans « le jour dans le mois » se lit dans « les heures » : la vue en lignes ouvre celles-ci.
-    $.querySelectorAll('[data-jh]').forEach(el => el.addEventListener('click', () => { S.jourH = el.dataset.jh || null; S.heure = null; charger(false); }));
     $.querySelectorAll('[data-cmddrop]').forEach(b => b.addEventListener('click', () => { S.cmdOuvert = !S.cmdOuvert; rendre(); }));
     $.querySelectorAll('[data-rgdrop]').forEach(b => b.addEventListener('click', () => { S.rgOuvert = !S.rgOuvert; rendre(); }));
     $.querySelectorAll('[data-ctlret]').forEach(b => b.addEventListener('click', () => { S.vue = 'taches'; S.tjAllerRet = true; S.heure = null; S.jourH = null; urlMaj(); charger(false); }));
