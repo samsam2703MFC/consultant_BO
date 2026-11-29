@@ -409,3 +409,4 @@
 2026-11-28 trooper : repos au centre sans bulles, accent standard, plus cynique, il crie quand ça ne va pas
 2026-11-28T21:11:47Z Mon catalogue : « 1 image » et « 2 images » (produits en grand, photo d'ambiance si un seul) dessinées et proposées ; la liste vide dit d'où viennent les catalogues de la marque
 2026-11-29T04:01:19Z Manuels du 29/11 : Trooper (README) et dashboard magasin (Mon catalogue, Clients › Particuliers, Fidélité › Cartes) (documentation seulement)
+2026-11-29T04:19:40Z SOP du dashboard magasin : article v1.13, SOP v1.10 (vitrine repliée par défaut, résumé du jour face à l'attendu, barre J−7 rose pâle, écart du duel en mots)

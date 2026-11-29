@@ -104,8 +104,8 @@
       "nl": "Etalage en volgende bakbeurt"
      },
      "texte": {
-      "fr": "Lire dans « À corriger » combien de produits vont manquer et les euros à sauver ; le bouton amène la vitrine.\nReporter les « +N à cuire » sur la prochaine cuisson.\nUn produit vide alors que des clients le demandent passe en premier.",
-      "nl": "In « À corriger » lezen hoeveel producten zullen ontbreken en de euro’s te redden; de knop brengt de vitrine in beeld.\nDe « +N te bakken » overnemen in de volgende bakbeurt.\nEen product dat leeg is terwijl klanten ernaar vragen, gaat eerst."
+      "fr": "Lire dans « À corriger » combien de produits vont manquer et les euros à sauver ; le bouton amène la vitrine et la déplie (repliée, elle ne montre que son bilan ; un toucher sur son en-tête l’ouvre aussi).\nReporter les « +N à cuire » sur la prochaine cuisson.\nUn produit vide alors que des clients le demandent passe en premier.",
+      "nl": "In « À corriger » lezen hoeveel producten zullen ontbreken en de euro’s te redden; de knop brengt de vitrine in beeld en klapt haar open (ingeklapt toont ze alleen haar balans; een tik op haar kop opent ze ook).\nDe « +N te bakken » overnemen in de volgende bakbeurt.\nEen product dat leeg is terwijl klanten ernaar vragen, gaat eerst."
      },
      "critique": true,
      "photo": "dash-vitrine.jpg",

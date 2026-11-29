@@ -964,6 +964,14 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   parties), parties 2, 3, 11 à 16, 18, 22, 25, 26, 28 à 36, deux questions ; SOP 1.2 à 1.5, 3.3, 5.3 (les jours en rouge,
   sous 90 %), 5.7, une question. 18 captures refaites (dont `dash-acorriger`, nouvelle). NL à relire. À décider : le seuil
   de la SOP 5.3 (75 → 90 %).
+- **29/11/2026 — ART-PIL-01 v1.13, SOP-PIL-01 v1.10** (dashboard jusqu'à `f908c0cd` du 28/11, 45 commits du dashboard
+  depuis `4c588047`) : la vitrine repliée par défaut, son bilan sur une ligne, dépliée par son en-tête ou par « À corriger »
+  (`7f6d5e3d`) ; le résumé du jour de l'Opérationnel face à l'attendu à cette heure, jauge, reste pour l'objectif et
+  fermeture au rythme actuel ; la barre J−7 de l'objectif rose pâle (plus bleue) ; l'écart du duel en mots (devant,
+  derrière, à égalité) (`2b7de118`). Le reste (design system des autres onglets, Mon catalogue, Clients › Particuliers,
+  Fidélité › Cartes, SMS des formulaires, Bureaux) sans effet sur le texte. Article : parties 4, 7, 9, 13 ; SOP 1.4 (geste :
+  la vitrine se déplie). Captures non refaites (la capture du dashboard en ligne a été refusée en session) :
+  `dash-vitrine`, `dash-objectif`, `dash-acorriger`, `dash-duel` à refaire. NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
