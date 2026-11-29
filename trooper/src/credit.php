@@ -50,14 +50,19 @@ function tr_prix_modele(string $modele): array {
 }
 
 /** Ce que Troop a dépensé depuis une date, en dollars, d'après les jetons de ses réponses. */
+/** Le coût d'une réponse en dollars : jetons au prix du modèle (écriture du cache × 1,25), recherches web à 10 $ les 1 000. */
+function tr_cout_conso(string $modele, array $u): float {
+    [$in, $out, $lu] = tr_prix_modele($modele);
+    return ((int) ($u['input_tokens'] ?? 0) * $in + (int) ($u['output_tokens'] ?? 0) * $out
+        + (int) ($u['cache_read_input_tokens'] ?? 0) * $lu + (int) ($u['cache_creation_input_tokens'] ?? 0) * $in * 1.25) / 1e6
+        + (int) ($u['server_tool_use']['web_search_requests'] ?? 0) * 0.01;
+}
+
 function tr_depense_troop(string $depuis): float {
     $total = 0.0;
     foreach (tr_tous("SELECT modele, conso FROM troop_messages WHERE role = 'assistant' AND conso IS NOT NULL AND cree >= ?", [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
-        if (!is_array($u)) continue;
-        [$in, $out, $lu] = tr_prix_modele((string) $r['modele']);
-        $total += ((int) ($u['input_tokens'] ?? 0) * $in + (int) ($u['output_tokens'] ?? 0) * $out
-            + (int) ($u['cache_read_input_tokens'] ?? 0) * $lu + (int) ($u['cache_creation_input_tokens'] ?? 0) * $in * 1.25) / 1e6;
+        if (is_array($u)) $total += tr_cout_conso((string) $r['modele'], $u);
     }
     return $total;
 }
@@ -88,11 +93,49 @@ function tr_depense_organisation(string $cle, int $depuis): array {
 }
 
 /** L'état du crédit pour la roue. $frais : sans le cache de 15 minutes. */
+/**
+ * L'économie (29/11/2026, Sam : « une utilisation pareille est beaucoup de trop », Console : 15 $ en un jour, 5 millions
+ * de jetons d'entrée) : posée UNE fois sur une installation existante (les réglages déjà écrits gardaient Fable 5.2 et
+ * Extra) ; le PDG peut ensuite tout remonter dans la roue.
+ */
+function tr_economie_poser(): void {
+    if (tr_reglage('economie.posee', '') !== '') return;
+    foreach (['modele.auto' => '0', 'modele.choisi' => 'claude-sonnet-5-5', 'effort' => 'high', 'sousagents.max' => '3'] as $k => $v) tr_reglage_ecrire($k, $v);
+    tr_reglage_ecrire('economie.posee', tr_maintenant());
+}
+
+/**
+ * Le plafond du jour (29/11/2026, Sam : « ça doit me coûter max 3 euros par jour »). Le budget est en euros ; les prix de
+ * l'API sont en dollars, comptés 1 € = 1 $ PAR PRUDENCE (l'euro vaut plus qu'un dollar : 3 $ restent sous 3 €).
+ * À 70 % : effort rapide, plus de mission ni d'audit. Au plafond moins une marge (un appel en cours peut encore coûter
+ * jusqu'à ≈ 0,40 $ : 100 000 jetons de contexte et 16 000 de sortie sur Sonnet 5.5) : plus AUCUN appel à Claude jusqu'à
+ * minuit, vérifié avant chaque appel (tr_boucle : les sous-agents aussi).
+ */
+const TR_DOLLARS_PAR_EURO = 1.0;
+
+function tr_dollars(float $v): string { return number_format($v, 2, ',', ' '); }
+function tr_euros(float $v): string { return number_format($v, 2, ',', ' '); }
+
+function tr_budget_jour(): array {
+    $b = max(0.0, (float) str_replace(',', '.', (string) tr_reglage('budget.jour')));
+    $marge = min(0.5, $b * 0.2);
+    return ['depense' => round(tr_depense_troop(date('Y-m-d 00:00:00')) / TR_DOLLARS_PAR_EURO, 2), 'budget' => $b,
+        'souple' => round($b * 0.7, 2), 'arret' => round($b - $marge, 2)];
+}
+
+/** 0 : dans le budget ; 1 : 70 % atteints (réponses courtes, pas de mission) ; 2 : plafond (plus d'appel jusqu'à minuit). */
+function tr_budget_niveau(): int {
+    $j = tr_budget_jour();
+    if ($j['budget'] <= 0) return 0;
+    return $j['depense'] >= $j['arret'] ? 2 : ($j['depense'] >= $j['souple'] ? 1 : 0);
+}
+
 function tr_credit_etat(bool $frais = false): array {
+    $jour = tr_budget_jour();
     $saisi = tr_reglage('anthropic.solde', '');
     $le = (string) tr_reglage('anthropic.solde_le', '');
     [$cle, $source] = tr_cle_admin();
-    $base = ['console' => TR_CREDIT_CONSOLE, 'cle_admin' => $cle !== '', 'cle_admin_source' => $source];
+    $base = ['console' => TR_CREDIT_CONSOLE, 'cle_admin' => $cle !== '', 'cle_admin_source' => $source, 'jour' => $jour];
     if ($saisi === null || $saisi === '' || $le === '') return $base + ['saisi' => null];
     $cache = json_decode((string) tr_reglage('credit.cache', ''), true);
     $cleCache = md5($saisi . '|' . $le . '|' . ($cle !== '' ? substr(hash('sha256', $cle), 0, 12) : ''));

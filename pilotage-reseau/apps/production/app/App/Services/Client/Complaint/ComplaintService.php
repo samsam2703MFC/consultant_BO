@@ -56,6 +56,30 @@ class ComplaintService
         return $this->complaintRepository->getById($id);
     }
 
+    /**
+     * Les clients franchisés et le préfixe de clé de leurs réclamations (CMP-3 = boutique 3 du panel) : pour choisir le client
+     * d'une réclamation absente de l'ERP à partir de sa seule clé (29.11.2026).
+     */
+    public function franchiseClients(): array
+    {
+        $prefixes = [];
+        foreach ($this->complaintRepository->query("SELECT id_customer, SUBSTRING_INDEX(complaint_key, '-', 2) AS p FROM complaint
+                WHERE complaint_key LIKE 'CMP-%' GROUP BY id_customer, p") ?: [] as $r) {
+            $prefixes[(int) $r['id_customer']][] = (string) $r['p'];
+        }
+        $out = [];
+        foreach ($this->clientRepository->getFranchisee() ?: [] as $c) {
+            $out[] = ['id' => (int) $c['id'], 'company' => (string) ($c['company'] ?? ('#' . $c['id'])), 'prefixes' => $prefixes[(int) $c['id']] ?? []];
+        }
+        return $out;
+    }
+
+    /** La réclamation elle-même (table complaint) : pour renvoyer sa décision au panel (29.11.2026). */
+    public function findComplaint(int $id): array
+    {
+        return $this->complaintRepository->first(['id' => $id]) ?: [];
+    }
+
     public function realise($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {

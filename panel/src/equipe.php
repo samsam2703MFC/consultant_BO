@@ -47,6 +47,9 @@ const EQP_POSTES_MAX = 300;          // le plafond du panel pour une liste de po
 const EQP_JOURS_MAX = 31;            // un planning lu couvre un mois au plus (la vue Mois, 23/11/2026)
 const EQP_SEUIL_MORT = 10;           // un temps mort : 10 minutes et plus sans ticket (la valeur par défaut de l'onglet)
 const EQP_CREUX_PART = 0.5;          // un creux habituel : un quart d'heure mort au moins un jour sur deux des 4 d'avant
+// Les horaires coupés : les seuils de départ (heures) et leurs bornes [min, max] au pas d'une demi-heure ; chaque magasin règle les siens.
+const EQP_COUPES_DEFAUT = ['partie' => 3.0, 'coupure' => 1.0, 'amplitude' => 12.0];
+const EQP_COUPES_BORNES = ['partie' => [2.0, 6.0], 'coupure' => [0.5, 4.0], 'amplitude' => [8.0, 14.0]];
 
 /*
  * LES OPTIONS (23/11/2026, Sam : « tous ces modules doivent être dans une option, pas dans le module principal » ; puis
@@ -59,6 +62,9 @@ const EQP_OPTIONS = [
     'taches' => ['nom' => 'Tâches dans les temps morts', 'dit' => 'Les checklists sans heure fixe posées dans les creux habituels du comptoir, à quelqu’un du comptoir présent : une étape de l’assistant et une ligne au jour.'],
     'matrice' => ['nom' => 'Matrice A B C D et shift maker', 'dit' => 'Quatre roulements sur deux semaines, la lettre de chacun dans sa fiche, les créneaux matin et après-midi, et le shift maker (test).'],
     'recopie' => ['nom' => 'Recopier la semaine précédente', 'dit' => 'Dans « Préparer la semaine » : la semaine d’avant reportée de sept jours, aperçu puis création.'],
+    // Les horaires coupés (29/11/2026, Sam : « rajoute aussi les horaires coupés », « libre pour les franchisés ») : chaque
+    // magasin l'allume et règle ses seuils (eqpCoupes) ; le réseau n'impose rien.
+    'coupes' => ['nom' => 'Horaires coupés', 'dit' => 'L’assistant peut couper un service en deux dans un temps mort habituel : la personne garde son début et sa fin, le milieu est retiré. Deux services au panel.'],
 ];
 
 /** Les options d'un magasin : clé → allumée ; éteintes par défaut. */
@@ -81,7 +87,7 @@ function ensureEquipeOptions(): void
     if ($fait) { return; }
     Db::exec('CREATE TABLE IF NOT EXISTS panel_equipe_options ('
         . 'shop_id VARCHAR(16) NOT NULL PRIMARY KEY,'
-        . 'options TEXT NOT NULL,'                  // {assistant: bool, taches: bool, matrice: bool, recopie: bool}
+        . 'options TEXT NOT NULL,'                  // {assistant: bool, taches: bool, matrice: bool, recopie: bool, coupes: bool}
         . 'maj_le DATETIME NOT NULL'
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $fait = true;
@@ -96,7 +102,9 @@ function eqpOptionsRoute(string $method, string $path): array
         $path === '/dashboard/equipe/semaine/recopie' && $method === 'GET' => ['recopie', 'assistant'],
         $path === '/dashboard/equipe/semaine/recopie' => ['recopie'],
         $path === '/dashboard/equipe/semaine/creer' => ['assistant'],
+        $path === '/dashboard/equipe/semaine/chiffre' => ['assistant'],      // le chiffre N-1 de l'assistant (29/11/2026)
         $path === '/dashboard/equipe/semaine/taches' => ['taches'],
+        $path === '/dashboard/equipe/coupes' => ['coupes'],
         default => [],
     };
 }
@@ -107,7 +115,43 @@ function ep_equipe_options(): array
     $shop = eqpShop();
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     $o = eqpOptions($shop);
-    return ['shop' => $shop, 'options' => $o, 'liste' => array_map(static fn ($k) => ['cle' => $k] + EQP_OPTIONS[$k] + ['on' => $o[$k]], array_keys(EQP_OPTIONS))];
+    return ['shop' => $shop, 'options' => $o, 'liste' => array_map(static fn ($k) => ['cle' => $k] + EQP_OPTIONS[$k] + ['on' => $o[$k]], array_keys(EQP_OPTIONS)),
+        'coupes' => eqpCoupes($shop)];
+}
+
+/** Un seuil des horaires coupés est-il valable : un nombre dans ses bornes, au pas d'une demi-heure. */
+function eqpCoupeValable(string $k, mixed $v): bool
+{
+    if (!is_int($v) && !is_float($v)) { return false; }
+    [$a, $b] = EQP_COUPES_BORNES[$k];
+    return $v >= $a && $v <= $b && abs($v * 2 - round($v * 2)) < 1e-9;
+}
+
+/** Les seuils des horaires coupés d'un magasin (réglage equipeCoupes:{shop}) : {partie, coupure, amplitude} en heures. */
+function eqpCoupes(int $shop): array
+{
+    $g = function_exists('setting') ? setting('equipeCoupes:' . $shop, null) : null;
+    $o = [];
+    foreach (EQP_COUPES_DEFAUT as $k => $d) { $v = is_array($g) ? ($g[$k] ?? null) : null; $o[$k] = eqpCoupeValable($k, $v) ? (float) $v : $d; }
+    return $o;
+}
+
+/** POST /dashboard/equipe/coupes {shop, partie, coupure, amplitude} — les seuils des horaires coupés du magasin (option « coupes »). */
+function wr_equipe_coupes(): array
+{
+    $b = body();
+    $shop = eqpShop($b);
+    if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
+    $o = [];
+    foreach (EQP_COUPES_BORNES as $k => [$a, $z]) {
+        if (!eqpCoupeValable($k, $b[$k] ?? null)) { return eqpErreur(422, $k . ' : de ' . $a . ' à ' . $z . ' h, à la demi-heure'); }
+        $o[$k] = (float) $b[$k];
+    }
+    try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['equipeCoupes:' . $shop, json_encode($o)]); }
+    catch (Throwable $e) { return eqpErreur(500, 'les réglages n’ont pas été gardés'); }
+    try { journalAdd('Magasin ' . $shop, 'Planning', null, 'Mon équipe › Horaires coupés : chaque partie ' . $o['partie'] . ' h au moins, coupure ' . $o['coupure'] . ' h au moins, amplitude ' . $o['amplitude'] . ' h au plus'); }
+    catch (Throwable $e) { /* le journal ne bloque pas */ }
+    return ['ok' => true, 'coupes' => $o];
 }
 
 /** POST /dashboard/equipe/options {shop, options: {cle: bool}} — allume ou éteint des options ; les autres ne bougent pas. */
@@ -150,6 +194,8 @@ function eqpRoute(string $method, string $path): ?array
     if (function_exists('eqfRoute') && ($c = eqfRoute($method, $path)) !== null) { return $c; }
     // Les absences, les congés et leurs remplacements (27/11/2026, panel/src/equipe_absences.php).
     if (function_exists('eqaRoute') && ($c = eqaRoute($method, $path)) !== null) { return $c; }
+    // Le chiffre de l'assistant de la semaine : le N-1, le coefficient, les grosses commandes (29/11/2026, panel/src/equipe_chiffre.php).
+    if (function_exists('eqcRoute') && ($c = eqcRoute($method, $path)) !== null) { return $c; }
     if ($method === 'GET' && $path === '/dashboard/equipe/carte') { return ep_equipe_carte(); }
     if ($method === 'POST' && $path === '/dashboard/equipe/postes') { return wr_equipe_postes(); }
     if ($method === 'GET' && $path === '/dashboard/equipe/planning') { return ep_equipe_planning(); }
@@ -166,6 +212,7 @@ function eqpRoute(string $method, string $path): ?array
         if ($method === 'POST') { return wr_equipe_recopie(); }
     }
     if ($method === 'POST' && $path === '/dashboard/equipe/semaine/creer') { return wr_equipe_semaine_creer(); }
+    if ($method === 'POST' && $path === '/dashboard/equipe/coupes') { return wr_equipe_coupes(); }
     if ($method === 'POST' && $path === '/dashboard/equipe/semaine/retirer') { return wr_equipe_semaine_retirer(); }
     if ($path === '/dashboard/equipe/semaine/taches') {
         if ($method === 'GET') { return ep_equipe_taches(); }
@@ -1200,6 +1247,20 @@ function eqpTachesPlaces(int $shop, string $du, string $au): array
 }
 
 /** GET /dashboard/equipe/semaine/taches?shop=&du= — les creux habituels de chaque jour, les tâches qui peuvent y aller, celles posées. */
+/**
+ * Les creux habituels de chaque jour (les temps morts, eqpTempsMorts) : [date => [[de, a], …] en minutes], ou null quand
+ * moins de deux jours d'habitude sont mesurés. Les tâches des creux et le chiffre de l'assistant (29/11/2026) les lisent.
+ */
+function eqpCreuxSemaine(int $shop, array $jours): array
+{
+    $creux = [];
+    foreach ($jours as $d) {
+        $t = eqpTempsMorts($shop, $d);
+        $creux[$d] = empty($t['indispo']) && (int) ($t['habitude']['jours'] ?? 0) >= 2 ? array_values((array) $t['habitude']['creux']) : null;
+    }
+    return $creux;
+}
+
 function ep_equipe_taches(): array
 {
     $shop = eqpShop();
@@ -1207,14 +1268,8 @@ function ep_equipe_taches(): array
     $du = (string) ($_GET['du'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(422, 'du : AAAA-MM-JJ'); }
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
-    $creux = []; $lus = 0;
-    foreach ($jours as $d) {
-        $t = eqpTempsMorts($shop, $d);
-        $ok = empty($t['indispo']) && (int) ($t['habitude']['jours'] ?? 0) >= 2;
-        $creux[$d] = $ok ? array_values((array) $t['habitude']['creux']) : null;
-        if ($ok) { $lus++; }
-    }
-    return ['shop' => $shop, 'du' => $du, 'creux' => $creux, 'joursLus' => $lus, 'taches' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[6])];
+    $creux = eqpCreuxSemaine($shop, $jours);
+    return ['shop' => $shop, 'du' => $du, 'creux' => $creux, 'joursLus' => count(array_filter($creux, static fn ($c) => $c !== null)), 'taches' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[6])];
 }
 
 /**
