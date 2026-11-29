@@ -369,8 +369,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : un rail fixe à
   gauche (Qui, Les postes, Troop, Suivi), le contenu sur toute la largeur, grilles larges ; sur un téléphone, une bande.
 - **Une page par poste, des onglets pour chaque partie du poste** (29/11/2026, Sam : « pour les postes, une page par
-  fonction et les onglets pour chaque fonction du poste ») : le rail du back office a une entrée par poste (portrait, nom,
-  pastille des propositions à valider) ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
+  fonction et les onglets pour chaque fonction du poste ») : chaque poste a son entrée (portrait, nom, pastille des
+  propositions à valider) — depuis le 29/11/2026 (Sam : « mettre les postes en horizontal et dynamique ») dans une BANDE
+  horizontale fixée sous l'en-tête (`#bande-postes`, `rendre()` d'`admin.js`), plus dans le rail : « Tous les postes », puis
+  chaque poste à son humeur mesurée (portrait H1–H5, pastille Hn, score en %), le poste ouvert surligné ; les tuiles se
+  partagent la largeur (12 postes sur une ligne au bureau), la bande défile sur un petit écran ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
   Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
   maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues
   d'ensemble ; le tiroir « Fiche et formation » n'existe plus. Les morceaux communs : `M` d'`admin.js`.

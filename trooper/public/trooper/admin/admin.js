@@ -966,7 +966,13 @@
 
   function rendre() {
     const att = id => M.fo(id).propositions.length, tout = S.postes.reduce((n, p) => n + att(p.id), 0);
-    $('#rail-postes').innerHTML = S.postes.map(p => `<button data-s="poste:${esc(p.id)}" class="rail-poste ${p.actif ? '' : 'off'}" title="${esc(p.nom)}"><img src="../${esc(p.portrait)}" alt=""><span>${esc(p.nom)}</span>${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`).join('');
+    // la bande des postes (en haut, horizontale) : chacun à son humeur mesurée, son score et ses propositions à valider
+    $('#bande-postes').innerHTML = `<button data-s="postes" class="bp tous ${section === 'postes' ? 'on' : ''}">Tous les postes${tout ? ` <span class="pastille">${tout}</span>` : ''}</button>`
+      + S.postes.map(p => { const m = J.g(p.id).mesure, h = m && m.humeur;
+        return `<button data-s="poste:${esc(p.id)}" class="bp ${p.actif ? '' : 'off'} ${posteId() === p.id ? 'on' : ''}" title="${esc(p.nom)}${h ? ' · ' + esc(S.humeurs.bilans[h]) : ''}">
+          <span class="bp-img"><img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt="">${h ? J.hb(h) : ''}</span><span><b>${esc(p.nom)}</b><small>${h ? J.pct(m.score) : p.actif ? 'à mesurer' : 'inactif'}</small></span>
+          ${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`; }).join('');
+    { const on = $('#bande-postes .bp.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#menu [data-s="postes"]').textContent = 'Tous les postes' + (tout ? ` (${tout})` : '');
     $('#menu').hidden = false;
     const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
@@ -980,6 +986,7 @@
   async function charger() { try { S = await api(); rendre(); } catch (e) { if (!['connexion', 'refusé'].includes(e.message)) $('#corps').innerHTML = `<div class="alerte">${esc(e.message)}</div>`; } }
 
   $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : '')); });
+  $('#bande-postes').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : '')); });
   window.addEventListener('hashchange', () => { const [s, o] = decodeURIComponent(location.hash.slice(1) || 'acces').split('/'); section = s; onglet = o || 'resume'; if (S) { rendre(); window.scrollTo(0, 0); } });
   charger();
 })();

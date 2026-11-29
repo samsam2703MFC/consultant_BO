@@ -101,6 +101,8 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 .alerte { border-left: 3px solid var(--alerte); padding: 8px 12px; background: rgba(192,57,43,.05); border-radius: 6px; font-size: 13px; margin-bottom: 12px; }
 .info { border-left: 3px solid var(--marine); padding: 8px 12px; background: rgba(27,31,75,.04); border-radius: 6px; font-size: 13px; margin-bottom: 12px; }
 @media (max-width: 760px) {
+  .bande-postes { position: static; padding: 8px 12px; }
+  .bande-postes ~ .corps { padding-top: 12px; }
   .cadre { grid-template-columns: 1fr; padding: 12px; }
   .menu { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
   .menu button { white-space: nowrap; }
@@ -128,6 +130,26 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rail .rail-lien { color: #5c5852; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 13px; }
 .rail .rail-lien:hover { background: #faf7f2; }
 .corps { margin-left: 220px; padding: 76px 36px 48px; max-width: none; }
+/* Les postes en BANDE horizontale (29/11/2026, Sam : « mettre les postes en horizontal et dynamique ») : fixée sous l'en-tête,
+   au-dessus de chaque page ; chaque poste à son humeur mesurée (son portrait H1–H5), son score, ses propositions à valider ;
+   le poste ouvert surligné ; elle défile quand les postes dépassent la largeur. */
+.bande-postes { position: fixed; top: 52px; left: 220px; right: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 8px 16px;
+  background: rgba(246,243,239,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #e6e0d8; scrollbar-width: thin; }
+.bande-postes:empty { display: none; }
+.bande-postes .bp { flex: 1 1 0; min-width: 108px; max-width: 210px; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border-radius: 10px; background: #fff;
+  border: 1px solid #e6e0d8; color: #3b3732; font-size: 12px; text-align: left; cursor: pointer; position: relative; }
+.bande-postes .bp > span:not(.pastille) { min-width: 0; }
+.bande-postes .bp:hover { border-color: #cfc6ba; }
+.bande-postes .bp.on { border-color: var(--rubis); box-shadow: 0 0 0 2px rgba(141,29,44,.12); }
+.bande-postes .bp.off { opacity: .45; }
+.bande-postes .bp img { width: 38px; height: 36px; object-fit: cover; object-position: center 25%; border-radius: 8px; background: #faf7f2; flex: none; }
+.bande-postes .bp b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 11.5px; line-height: 1.15; }
+.bande-postes .bp-img { position: relative; flex: none; }
+.bande-postes .bp-img .hb { position: absolute; right: -4px; bottom: -3px; transform: scale(.85); }
+.bande-postes .bp small { display: flex; align-items: center; gap: 4px; color: #7a736a; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bande-postes .bp .pastille { position: absolute; top: -5px; right: -5px; }
+.bande-postes .bp.tous { flex: none; min-width: 0; padding: 5px 12px; font-weight: 600; }
+.bande-postes ~ .corps { padding-top: 140px; }
 .corps > .carte, .corps > .defile { max-width: none; }
 .postes { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
 .corps .rapports-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); gap: 14px; align-items: start; }
