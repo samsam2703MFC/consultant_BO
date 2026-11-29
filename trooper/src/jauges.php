@@ -77,8 +77,11 @@ const TR_JAUGES_DEFAUT = [
             'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 110.0, 'bas' => 90.0, 'poids' => 2, 'unite' => '%'],
         ['id' => 'ca-n1', 'indicateur' => 'Le CA de la semaine tient-il face à l\'an passé, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/reseau?periode=semaine', 'liste' => 'magasins',
             'groupe' => 'magasin', 'filtre' => '', 'champ' => 'ecart', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 10.0, 'bas' => -10.0, 'poids' => 3, 'unite' => '% vs N-1'],
-        ['id' => 'food-cost', 'indicateur' => 'Le food cost du mois tient-il, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'liste' => 'magasins',
-            'groupe' => 'nom', 'filtre' => '', 'champ' => 'cumul.matierePct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 30.0, 'bas' => 38.0, 'poids' => 2, 'unite' => '%'],
+        // le food cost du mois : celui des leviers du cockpit (29/11/2026, Sam : « ne fonctionne pas » — le P&L quotidien du panel
+        // (/analyse/pnl/mois) rend un coût matière à 0 : 0 % partout). Points : 36 / 44 → le normal (H3) = 40 %, la cible du
+        // réseau (FOOD_COST_CIBLE) ; 44 % = le seuil critique du cockpit.
+        ['id' => 'food-cost', 'indicateur' => 'Le food cost du mois tient-il, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/leviers/magasins', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'mois.food.v', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 36.0, 'bas' => 44.0, 'poids' => 2, 'unite' => '%'],
     ],
     'recruteur' => [
         ['id' => 'labour', 'indicateur' => 'La main-d\'œuvre tient-elle dans le CA du mois, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'liste' => 'magasins',
@@ -174,9 +177,26 @@ function tr_jauges(): array {
             $ids = array_column($l, 'id'); $ret = tr_jauges_retirees()[$role] ?? [];
             foreach (TR_JAUGES_DEFAUT[$role] ?? [] as $d) if (!in_array($d['id'], $ids, true) && !in_array($d['id'], $ret, true)) $l[] = $d;
         }
+        $l = array_map('tr_jauge_reparee', $l);
         $out[$role] = array_map('tr_jauge_normale', $l, array_keys($l));
     }
     return $out;
+}
+
+/** Les questions d'origine rangées avec une lecture qui s'est révélée fausse : leur demande est remplacée (le poids et la
+ *  question restent ; les points aussi, sauf s'ils sont encore ceux d'origine). 29/11/2026 : le food cost lisait le coût
+ *  matière du P&L quotidien du panel, toujours à 0. */
+const TR_JAUGES_REPAREES = [
+    'food-cost' => ['ancien' => ['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.matierePct'], 'points' => [30.0, 38.0]],
+];
+function tr_jauge_reparee(array $j): array {
+    $r = TR_JAUGES_REPAREES[$j['id'] ?? ''] ?? null;
+    if (!$r || ($j['chemin'] ?? '') !== $r['ancien']['chemin'] || ($j['champ'] ?? '') !== $r['ancien']['champ']) return $j;
+    $d = null; foreach (TR_JAUGES_DEFAUT as $l) foreach ($l as $x) if ($x['id'] === $j['id']) $d = $x;
+    if (!$d) return $j;
+    foreach (['source', 'chemin', 'liste', 'groupe', 'filtre', 'champ', 'agregat'] as $k) $j[$k] = $d[$k];
+    if ((float) ($j['haut'] ?? 0) === $r['points'][0] && (float) ($j['bas'] ?? 0) === $r['points'][1]) { $j['haut'] = $d['haut']; $j['bas'] = $d['bas']; }
+    return $j;
 }
 
 function tr_jauges_de(string $role): array { return tr_jauges()[$role] ?? []; }
@@ -390,6 +410,7 @@ function tr_jauge_lire_partie(array $c): array {
             if (str_starts_with($c['champ'], '#')) foreach (tr_ctrl_magasins() as $s) if (!isset($r['magasins'][$s['nom']])) $r['magasins'][$s['nom']] = 0.0;
             ksort($r['magasins'], SORT_NATURAL | SORT_FLAG_CASE);
             $v = array_values($r['magasins']);
+            if (!$v) { $r['erreur'] = 'aucun magasin lisible : pas de chiffre « ' . $c['champ'] . ' » dans la liste « ' . $c['liste'] . ' »'; return $r; }
             $r['valeur'] = $v ? ($c['agregat'] === 'moyenne' ? array_sum($v) / count($v) : array_sum($v)) : 0.0;
             return $r;
         }
