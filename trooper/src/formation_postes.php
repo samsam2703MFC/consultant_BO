@@ -31,6 +31,9 @@ const TR_FICHE_CHAMPS = [
     // Son rapport (29/11/2026, Sam : « faire les rapports pour chaque poste ») : ce qu'il contient, où il le lit, son
     // graphique. Le sous-agent du rapport le suit (src/rapports.php) ; la formation continue l'améliore comme le reste.
     'rapport' => 'Son rapport : sections, données lues, graphique',
+    // Ses points de contrôle (Sam : « structurer aussi : est-ce que leurs tâches et contrôles sont faits, est-ce qu'il y a
+    // des posts, est-ce que… ») : des questions oui / non, vérifiées dans les données, magasin par magasin, en tête du rapport.
+    'controles' => 'Ses points de contrôle (oui / non, magasin par magasin)',
     // Ses 5 humeurs (29/11/2026, Sam : « chaque poste a ses 5 humeurs ») : quand il est dans chacune — le bilan [[bilan:hN]]
     // qu'il donne, et le portrait de lui qui s'affiche (metiers/…_H1-tres-content … _H5-pas-content-du-tout).
     'humeur_1' => 'Humeur 1 · très content : quand',
@@ -41,6 +44,40 @@ const TR_FICHE_CHAMPS = [
 ];
 /** Ce qu'un consultant ou un franchisé reçoit de la fiche (le reste est au siège). */
 const TR_FICHE_PARTAGEE = ['mission', 'responsabilites', 'kpis', 'methode', 'regles', 'limites', 'ton', 'humeur_1', 'humeur_2', 'humeur_3', 'humeur_4', 'humeur_5'];
+
+/** Les points de contrôle de chaque poste, version 0 : une question oui / non par ligne, puis où la vérifier. */
+const TR_FICHE_CONTROLES = [
+    'assistant-direction' => "- Les tâches d'hier de chaque magasin sont-elles faites ? → cockpit /taches, /exploitation… (tâches)\n"
+        . "- Les tâches photo d'hier sont-elles contrôlées ? → /controles/qualite\n"
+        . "- Chaque magasin a-t-il remonté ses ventes d'hier ? → /exploitation/periode, /ventes…\n"
+        . "- Les actions qui attendent ta confirmation ont-elles toutes moins de 48 h ? → onglet Questions\n"
+        . "- Les missions et rapports prévus sont-ils partis et finis sans erreur ? → etat_missions",
+    'directeur-financier' => "- Chaque magasin a-t-il remonté toutes ses ventes de la semaine (7 jours) ? → /ventes/reseau?vue=semaine\n"
+        . "- L'objectif de la semaine du réseau est-il atteint ? → /exploitation/periode?vue=semaine\n"
+        . "- Chaque magasin est-il au-dessus de l'an passé ? (sinon : lesquels, et de combien) → /ventes/reseau\n"
+        . "- Le panier moyen tient-il face à l'an passé ? → /ventes/reseau\n"
+        . "- La marge est-elle lisible pour chaque magasin ? → /produits…, /analyse…",
+    'community-manager' => "- Chaque magasin a-t-il publié au moins un post cette semaine ? → /meta/calendriers?du=&au=\n"
+        . "- La Page de la marque a-t-elle publié ? → /meta/calendriers\n"
+        . "- Tous les commentaires ont-ils une réponse en moins de 24 h ? → /commentaires\n"
+        . "- Tous les messages ont-ils une réponse en moins de 24 h ? → /messages\n"
+        . "- Tous les avis Google ont-ils une réponse ? La note tient-elle à 4,5 ou plus ? → /google",
+    'specialiste-marketing' => "- Chaque campagne en cours a-t-elle sa mesure (coût et CA) ? → /marketing…, module Marketing\n"
+        . "- Les promotions du moment sont-elles en place dans chaque magasin ? → /promotions…, /promos-magasin\n"
+        . "- Chaque magasin a-t-il des inscrits à la fidélité cette semaine ? → /fidelite…\n"
+        . "- La newsletter prévue est-elle partie ? → /marketing… (newsletter)\n"
+        . "- Le fonds marketing est-il dans son budget ? → /fonds",
+    'controle-qualite' => "- Chaque magasin a-t-il fait ses autocontrôles de la semaine ? → /autocontrole/controles\n"
+        . "- Les tâches photo sont-elles faites ET contrôlées ? → /controles/qualite, /ia/controles/auto\n"
+        . "- Les relevés de température sont-ils faits chaque jour ? → /autocontrole/controles\n"
+        . "- Chaque magasin est-il à 85 % de conformité ou plus ? → /autocontrole/controles\n"
+        . "- Toutes les réclamations ont-elles une réponse en moins de 7 jours ? → /reclamations",
+    'recruteur' => "- Le planning de la semaine prochaine est-il complet dans chaque magasin ? → /planning\n"
+        . "- Les heures de la semaine sont-elles pointées ? → /exploitation… (équipe)\n"
+        . "- Chaque magasin est-il sous 20 % d'heures sur son CA ? → /exploitation… (équipe), /ventes…\n"
+        . "- Les formations obligatoires sont-elles à jour ? → Formation (formations, examens)\n"
+        . "- Les absences de la semaine sont-elles remplacées ? → /planning, /exploitation…",
+];
 
 /** Le rapport de chaque poste, version 0 : ses sections dans l'ordre, où il lit chaque chiffre, son graphique. */
 const TR_FICHE_RAPPORTS = [
@@ -192,6 +229,7 @@ function tr_fiche_defaut(string $role): array {
     $f = array_merge(array_fill_keys(array_keys(TR_FICHE_CHAMPS), ''), TR_FICHES[$role] ?? []);
     foreach (TR_FICHE_HUMEURS[$role] ?? [] as $n => $t) $f["humeur_$n"] = $t;
     if (isset(TR_FICHE_RAPPORTS[$role])) $f['rapport'] = TR_FICHE_RAPPORTS[$role];
+    if (isset(TR_FICHE_CONTROLES[$role])) $f['controles'] = TR_FICHE_CONTROLES[$role];
     return $f;
 }
 
@@ -265,7 +303,7 @@ function tr_fiche_texte(string $role, bool $pdg = true, bool $avecRapport = fals
     $f = tr_fiche($role);
     $l = ["Fiche du poste « {$roles[$role][0]} » (version {$f['version']}) — applique-la :"];
     foreach (TR_FICHE_CHAMPS as $k => $nom) {
-        if (str_starts_with($k, 'humeur_') || ($k === 'rapport' && !$avecRapport) || (!$pdg && !in_array($k, TR_FICHE_PARTAGEE, true))) continue;
+        if (str_starts_with($k, 'humeur_') || (in_array($k, ['rapport', 'controles'], true) && !$avecRapport) || (!$pdg && !in_array($k, TR_FICHE_PARTAGEE, true))) continue;
         if (trim($f['champs'][$k] ?? '') !== '') $l[] = "## $nom\n" . trim($f['champs'][$k]);
     }
     $noms = tr_humeurs()['bilans'];

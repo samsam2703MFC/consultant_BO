@@ -18,5 +18,13 @@ if ($chemin === '/consulant_bo/api/cockpit/exploitation/periode') {
         ['date' => date('Y-m-d'), 'objectif' => 1000, 'ca' => 870, 'passe' => true, 'aujourdhui' => true]]]]);
     exit;
 }
+// Le reporting du cockpit (consultant/src/rapports.php) : un aperçu, puis son HTML.
+if ($chemin === '/consulant_bo/api/cockpit/rapports/apercu' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(['ok' => true, 'runId' => 77, 'statut' => 'genere', 'resume' => '2 tâches sous le seuil']); exit; }
+if ($chemin === '/consulant_bo/api/cockpit/rapports/run/77') {
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<html><head><style>td{color:red}</style></head><body><h2>Bilan des tâches de la période</h2><table><tr><th>Magasin</th><th>Faites</th><th>Contrôlées</th></tr>'
+        . '<tr><td>Halle</td><td>92 %</td><td>88 %</td></tr><tr><td>Waterloo</td><td>61 %</td><td>40 %</td></tr></table><p>Waterloo &amp; ses photos en retard.</p></body></html>';
+    exit;
+}
 if (isset($listes[$chemin])) { echo json_encode($listes[$chemin], JSON_UNESCAPED_UNICODE); exit; }
 echo json_encode(['ok' => true, 'sops' => [['code' => 'SOP-001', 'titre' => 'Ouverture du magasin']]]);

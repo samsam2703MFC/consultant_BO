@@ -104,7 +104,13 @@ function tr_rapport_lancer(string $role, string $pourquoi = 'demande', bool $aut
     $consigne = "Tu es le poste « {$roles[$role][0]} » de Troop, l'assistant du PDG de L'Atelier By. Rédige ton RAPPORT pour le PDG.\n"
         . 'Période : ' . tr_rapport_periode($freq) . ".\n"
         . "Lis les VRAIES données avec tes outils (jamais un chiffre inventé ; une donnée manquante se dit). Suis ta fiche ci-dessous : tes KPI et leurs seuils, ta méthode, ton ton.\n"
-        . "Le rapport (markdown, court, lisible sur un téléphone) commence par ton bilan en une phrase, puis suit EXACTEMENT le modèle « Son rapport » de ta fiche (ses sections dans l'ordre, ses sources, son graphique avec les rôles realise / precedent / objectif). Une section sans donnée se dit en une ligne, elle ne disparaît pas.\n"
+        . "Le rapport (markdown, court, lisible sur un téléphone) :\n"
+        . "1. Ton bilan en une phrase.\n"
+        . "2. « ## Les contrôles » : CHACUN de tes points de contrôle (ta fiche), vérifié dans les données, dans un tableau | Point | Réponse | Magasins en défaut |, la réponse en ✅ oui, ❌ non ou ❓ (donnée introuvable — dis laquelle), et les magasins concernés par leur nom. Aucun point sauté.\n"
+        . "3. Puis EXACTEMENT le modèle « Son rapport » de ta fiche (ses sections dans l'ordre, ses sources, son graphique avec les rôles realise / precedent / objectif). Une section sans donnée se dit en une ligne, elle ne disparaît pas.\n"
+        . "Ton bilan suit tes contrôles : plusieurs ❌ ne font pas un très content.\n"
+        . "Le rapport du cockpit (plus bas, déjà calculé) est ta base : ses chiffres vont dans tes contrôles et tes tableaux ; tes outils complètent ce qu'il n'a pas.\n"
+        . "TABLEAUX (Sam : « des tableaux pour toutes ces données, c'est plus compréhensible ») : chaque chiffre va dans un tableau markdown, jamais dans une phrase — une ligne par magasin (ou par campagne, par Page…), une colonne par chiffre, la période de comparaison en colonne (« S-1 », « N-1 », « Écart »), une ligne « Réseau » en bas quand elle a un sens. Les phrases ne servent qu'à dire ce que le tableau montre et ce qu'il faut faire.\n"
         . "Termine par rendre_rapport : le rapport, un résumé de deux phrases (dit à voix haute au PDG) et ton bilan de 1 (très content) à 5 (pas content du tout), selon ta fiche et les faits.\n\n"
         . tr_fiche_texte($role, true, true);
     $p = tr_mission_parent('groupe', $titre, '', $qid, ['rapport' => $role]);
@@ -157,7 +163,7 @@ function tr_rapport_finir(int $qid, string $role, string $rapport, string $resum
 function tr_rapports_bo(): array {
     $out = [];
     foreach (tr_rapports_cfg() as $role => $c) {
-        $out[$role] = $c + ['prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
+        $out[$role] = $c + ['blocs' => tr_rapport_blocs($role), 'prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
             'derniers' => tr_tous("SELECT id, texte, parole, statut, humeur, cree FROM ai_tro_questions WHERE genre = 'rapport' AND role = ? ORDER BY id DESC LIMIT 5", [$role])];
     }
     return $out;

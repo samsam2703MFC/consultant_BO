@@ -61,7 +61,8 @@ $req = array_map(fn($l) => json_decode($l, true), file("$tmp/claude.jsonl", FILE
 $premier = array_values(array_filter($req, fn($x) => str_contains(json_encode($x['body']['messages'][0] ?? [], JSON_UNESCAPED_UNICODE), 'Community manager')))[0]['body'] ?? [];
 $consigne = (string) ($premier['messages'][0]['content'][0]['text'] ?? '');
 ok('le sous-agent reçoit sa fiche (KPI, ses 5 humeurs, SON modèle de rapport), la période, et les outils de lecture + graphique', str_contains($consigne, 'la semaine écoulée') && str_contains($consigne, '## KPI suivis')
-    && str_contains($consigne, '## Son rapport') && str_contains($consigne, 'Avis Google') && str_contains($consigne, 'suit EXACTEMENT le modèle')
+    && str_contains($consigne, '## Son rapport') && str_contains($consigne, 'Avis Google') && str_contains($consigne, 'EXACTEMENT le modèle')
+    && str_contains($consigne, '## Les contrôles') && str_contains($consigne, 'Chaque magasin a-t-il publié au moins un post') && str_contains($consigne, '✅ oui, ❌ non ou ❓') && str_contains($consigne, 'chaque chiffre va dans un tableau') && str_contains($consigne, '# Le rapport du cockpit pour ton poste')
     && str_contains($consigne, '[[bilan:h5]]') && in_array('graphique', array_column($premier['tools'] ?? [], 'name'), true) && !in_array('envoyer_sms', array_column($premier['tools'] ?? [], 'name'), true));
 ok('ses dépenses comptent dans le budget du PDG', tr_depense_troop(date('Y-m-d 00:00:00'), true, true) > 0);
 

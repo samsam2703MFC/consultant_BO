@@ -302,6 +302,20 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   true)`), pas dans chaque question ; il est au siège. Modifiable dans Rapports (« Son rapport ») ou dans la fiche, et
   amélioré par la formation. « Faire tous les rapports maintenant » (`tr_rapports_tous`, op `rapports_tous`) et
   `lancer_rapport` poste « tous ».
+  **Ses points de contrôle** (Sam : « structurer aussi : est-ce que leurs tâches et contrôles sont faits, est-ce qu'il y
+  a des posts… ») : champ `controles` de la fiche (`TR_FICHE_CONTROLES`, 5 questions oui / non par poste avec leur
+  source : tâches faites et contrôlées, ventes remontées, posts de chaque magasin, réponses aux commentaires et avis,
+  autocontrôles, températures, plannings…). Le rapport commence par « ## Les contrôles » : un tableau | Point | Réponse
+  | Magasins en défaut |, ✅ / ❌ / ❓. **Tout en tableaux** (Sam : « des tableaux pour toutes ces données, c'est plus
+  compréhensible ») : chaque chiffre dans un tableau (une ligne par magasin, S-1 / N-1 / Écart, ligne Réseau) ; la page
+  (`md()` d'`app.js`) rend la première ligne en en-tête, les chiffres à droite, ✅ / ❌ / ❓ en couleur, défilement de côté.
+  **Les rapports du Cockpit CEO repris** (Sam : « récupérer les rapports de consultant_BO CEO, et les adapter pour
+  Troop ») : `src/rapports_cockpit.php`. Chaque poste a ses blocs du reporting du cockpit (`TR_RAPPORT_BLOCS`, réglage
+  `rapports.blocs`, back office → Rapports) ; le worker du rapport demande au cockpit un APERÇU (`POST
+  /rapports/apercu`, sans `envoyer` ni destinataires : jamais d'e-mail ; la seule écriture permise au cockpit hors
+  Formation, `tr_cockpit_rapport_apercu`), lit son HTML (`GET /rapports/run/<id>`), le remet en markdown
+  (`tr_html_vers_md`, tableaux gardés) et le donne au sous-agent comme base (« ses chiffres sont sûrs »). L'outil
+  `rapport_cockpit` (fonction `reseau_kpi`) le fait à la demande. Test : `e2e_cockpit.php` (faux cockpit).
 - **Les graphiques au design system, fins** (29/11/2026, Sam : « les graphiques gardés via le design system », « le plus
   fin possible », « par exemple le trafic du magasin de Halle sur les 5 dernières semaines ») : les couleurs de
   `docs/DESIGN_SYSTEM.md` — chaque série peut avoir un rôle (`realise` --chart-real #B03048, `precedent` --chart-prev

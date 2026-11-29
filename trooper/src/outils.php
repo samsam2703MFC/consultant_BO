@@ -113,6 +113,9 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
+            tr_o('rapport_cockpit', "Le reporting du cockpit (Cockpit CEO) : demande un aperçu de ses blocs calculés (rien n'est envoyé par e-mail) et le lit en tableaux. Blocs : " . implode(', ', array_map(fn($k, $v) => "$k ($v)", array_keys(TR_BLOCS_COCKPIT), TR_BLOCS_COCKPIT)) . '. Pour un chiffre de réseau déjà calculé (CA N vs N-1, tâches, food cost, CA par ETP…), c\'est plus sûr que de le recalculer.',
+                ['blocs' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(TR_BLOCS_COCKPIT)]], 'periode' => ['type' => 'string', 'enum' => ['jour', 'semaine', 'mois'], 'description' => 'jour = hier, semaine = semaine passée, mois = mois passé'],
+                 'magasins' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (vide = tout le réseau)']], ['blocs']),
             tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager ») ; poste « tous » : un rapport par poste (« fais les rapports de chaque poste »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
                 ['poste' => ['type' => 'string', 'enum' => array_merge(array_keys(TR_ROLES), ['tous'])]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
@@ -357,6 +360,7 @@ function tr_outil_statut(string $nom, $in): array {
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
         'fiche_poste' => ['lit-code', 'Je relis la fiche du poste'],
         'lancer_rapport' => ['delegue', 'Je lance le rapport du poste'],
+        'rapport_cockpit' => ['cherche', 'Je demande son rapport au cockpit'],
         'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
         'graphique' => ['idee', 'Je dessine le graphique : ' . ($d['titre'] ?? '')],
@@ -387,6 +391,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
     $txt = fn(string $k) => trim((string) ($in[$k] ?? ''));
     try {
         switch ($nom) {
+            case 'rapport_cockpit':
+                return [tr_rapport_cockpit('', $txt('periode') ?: 'semaine', array_values(array_intersect(array_keys(TR_BLOCS_COCKPIT), (array) ($in['blocs'] ?? []))), (array) ($in['magasins'] ?? [])), false];
             case 'lancer_rapport':
                 if ($txt('poste') === 'tous') {
                     $r = tr_rapports_tous();
