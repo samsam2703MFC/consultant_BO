@@ -20,6 +20,9 @@ tr_api(function () {
                     if ($a['genre'] === 'sms') {
                         $r = tr_sms_envoyer((string) $p['numero'], (string) $p['message']);
                         $url = "SMS envoyé à {$r['a']} par {$r['plateforme']}" . ($r['id'] !== '' ? " (id {$r['id']})" : '') . ($r['expediteur'] !== '' ? ", expéditeur {$r['expediteur']}" : '');
+                    } elseif ($a['genre'] === 'audit') {
+                        $mid = tr_analyse_complete_lancer((float) ($p['plafond'] ?? 0), $a['question_id'] ? (int) $a['question_id'] : null);
+                        $url = "Analyse complète #$mid lancée (plafond " . tr_euros((float) $p['plafond']) . ' €) : son avancement dans Questions';
                     } elseif ($a['genre'] === 'formation') {
                         [$code, $rep] = tr_cockpit_api((string) $p['methode'], (string) $p['chemin'], [], $p['corps'] ?? null);
                         if ($code >= 400) throw new RuntimeException("{$p['methode']} {$p['chemin']} → HTTP $code " . mb_substr($rep, 0, 200));

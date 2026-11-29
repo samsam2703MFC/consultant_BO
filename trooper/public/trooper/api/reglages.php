@@ -6,7 +6,7 @@ const TR_REGLABLES = ['modele.auto' => '/^[01]$/', 'modele.choisi' => '/^claude-
     'voix.nom' => '/^.{0,120}$/u', 'voix.hauteur' => '/^[0-2](\.\d+)?$/', 'voix.vitesse' => '/^[0-2](\.\d+)?$/', 'voix.bips' => '/^[01](\.\d+)?$/',
     'voix.robot' => '/^[01](\.\d+)?$/', 'voix.moteur' => '/^(elevenlabs|navigateur)$/',
     'voix.elevenlabs_voix' => '/^[A-Za-z0-9]{8,40}$/', 'voix.elevenlabs_modele' => '/^[a-z0-9_]{3,60}$/', 'mains_libres' => '/^[01]$/',
-    'effort.auto' => '/^[01]$/', 'budget.jour' => '/^\d{1,4}(\.\d{1,2})?$/', 'effort' => '/^(low|medium|high|xhigh|max)$/', 'ecoute.moteur' => '/^(scribe|navigateur)$/', 'ecoute.mots' => '/^[^<>]{0,3000}$/u',
+    'effort.auto' => '/^[01]$/', 'budget.jour' => '/^\d{1,4}(\.\d{1,2})?$/', 'budget.audit' => '/^\d{1,4}(\.\d{1,2})?$/', 'effort' => '/^(low|medium|high|xhigh|max)$/', 'ecoute.moteur' => '/^(scribe|navigateur)$/', 'ecoute.mots' => '/^[^<>]{0,3000}$/u',
     'sms.expediteur' => '/^[A-Za-z0-9 .\-]{0,11}$/', 'sms.pays' => '/^[1-9]\d{0,3}$/', 'langue' => '/^[a-z]{2}-[A-Z]{2}$/'];
 tr_api(function () {
     $in = tr_entree();

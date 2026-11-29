@@ -113,6 +113,7 @@ const TR_REGLAGES_DEFAUT = [
     'effort'           => 'high',              // « Élevé » (Extra = xhigh, à choisir dans la roue)
     'effort.auto'      => '1',                 // rapide pour un simple échange, l'effort réglé pour le travail (28/11/2026)
     'sousagents.max'   => '3',
+    'budget.audit'     => '15',                // EUROS, plafond À PART de l'analyse complète et de l'audit, lancés par le PDG seul
     'budget.jour'      => '3',                 // EUROS par jour, plafond (29/11/2026, Sam : « ça doit me coûter max 3 € par jour ») ; 0 = sans limite
     'web'              => '1',                 // recherche web côté Claude
     'voix.nom'         => '',

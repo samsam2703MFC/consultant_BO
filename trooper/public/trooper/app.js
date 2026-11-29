@@ -283,6 +283,8 @@
   function carteAction(a) {
     if (a.genre === 'sms') return `<div class="carte detail" data-action="${a.id}"><b>SMS à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><p style="margin:6px 0;white-space:pre-wrap;background:var(--color-surface-muted, #f4efe7);padding:10px;border-radius:10px">${esc(a.message)}</p><small>${esc(a.numero)} · ${a.message.length} caractères</small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer et envoyer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
+    if (a.genre === 'audit') return `<div class="carte detail" data-action="${a.id}"><b>Analyse complète et audit à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small>L'activité dans le cockpit et le code de tous les dépôts, puis une synthèse ; en plus de ton plafond du jour.</small>`
+      + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Lancer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     if (a.genre === 'formation') return `<div class="carte detail" data-action="${a.id}"><b>Suppression dans la Formation à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small><code>${esc(a.requete)}</code></small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     return `<div class="carte detail" data-action="${a.id}"><b>Pull request à confirmer</b><p style="margin:6px 0">${esc(a.titre)} — <code>${esc(a.depot)}</code></p>`
@@ -501,6 +503,10 @@
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
       <div class="reg"><div class="t"><b>Crédit Anthropic</b><small id="r-credit-detail">Calcul…</small></div><b id="r-credit" style="font-size:20px">…</b></div>
+      <h2 class="sec">Analyse complète et audit</h2>
+      <div class="reg col"><div class="t"><b>Analyse complète et audit</b><small id="r-analyse-detail">L'activité de l'entreprise dans le cockpit (ventes, qualité, réseau, marketing, formation) et le code de tous les dépôts, puis une synthèse. Seulement quand tu le demandes, sous son propre plafond, en plus du plafond du jour.</small></div>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-analyse-plafond" value="${esc(r['budget.audit'] || '15')}" placeholder="plafond en euros"><button class="btn" id="r-analyse-plafond-ok">Plafond</button></div>
+        <button class="btn fonce" id="r-analyse" style="margin-top:8px">Lancer l'analyse complète</button></div>
       <div class="reg col"><div class="t"><b>Plafond du jour (€)</b><small id="r-budget-detail">Calcul…</small></div>
         <div class="champ"><input type="text" inputmode="decimal" id="r-budget" value="${esc(r['budget.jour'] || '3')}" placeholder="euros par jour (0 = sans limite)"><button class="btn" id="r-budget-ok">Enregistrer</button></div></div>
       <details class="reg col"><summary><small>Relever le solde de la Console, clé admin</small></summary>
@@ -559,6 +565,22 @@
         + (c.erreur ? ' — clé admin refusée : ' + c.erreur : '');
     }).catch(x => { const d = $('#r-credit-detail'); if (d) d.textContent = x.message; });
     credit(false);
+    const eur2 = v => (+v).toFixed(2).replace('.', ',') + ' €';
+    api('analyse.php').then(a => {
+      const d = $('#r-analyse-detail'), m = a.derniere; if (!d || !m) return;
+      d.textContent = `Dernière : #${m.id}, ${m.statut === 'en_cours' ? 'en cours (' + m.progression + ' %)' : m.statut}, ${eur2(m.depense)} sur ${eur2(m.plafond)}.`;
+      if (m.statut === 'en_cours') { $('#r-analyse').disabled = true; $('#r-analyse').textContent = 'Analyse en cours…'; }
+    }).catch(() => {});
+    $('#r-analyse-plafond-ok').onclick = async () => { const v = $('#r-analyse-plafond').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.audit', v, 'Plafond de l\'analyse : ' + v + ' €'); };
+    $('#r-analyse').onclick = async () => {
+      const p = $('#r-analyse-plafond').value.trim().replace(',', '.') || r['budget.audit'] || '15';
+      if (!confirm(`Lancer l'analyse complète et l'audit ?\n\nL'activité dans le cockpit et le code de tous les dépôts. Jusqu'à ${p} €, en plus de ton plafond du jour.`)) return;
+      try {
+        if (p !== (r['budget.audit'] || '15')) await ecr('budget.audit', p);
+        const j = await api('analyse.php', { op: 'lancer' });
+        fermer(); toast(`Analyse complète #${j.mission_id} lancée`); vue('questions');
+      } catch (x) { toast(x.message); }
+    };
     $('#r-budget-ok').onclick = async () => { const v = $('#r-budget').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.jour', v, 'Plafond du jour : ' + v + ' €'); credit(true); };
     $('#r-solde-ok').onclick = async () => { const v = $('#r-solde').value.trim(); if (!v) return; await ecr('anthropic.solde', v, 'Solde relevé'); credit(true); };
     $('#r-cle-admin-ok').onclick = async () => { const v = $('#r-cle-admin').value.trim(); if (!v) return; await ecr('anthropic.cle_admin', v, 'Clé admin enregistrée'); credit(true); };
@@ -609,7 +631,7 @@
       <h2 class="sec">GitHub</h2>
       <div class="carte"><div class="reg" style="border:0"><div class="t"><b>${j.jetons} jeton(s)</b><small>Un par compte (samsam2703MFC, ThaiZu…). GitHub → Settings → Developer settings → Personal access tokens. Lecture des dépôts ; écriture seulement pour les pull requests que tu confirmes.</small></div></div>
         <div class="champ"><input type="password" id="d-jeton" placeholder="ghp_… ou github_pat_…" autocomplete="off"><button class="btn" id="d-jeton-ok">Ajouter</button></div>
-        <div class="btns"><button class="btn fonce" id="d-synchro">Synchroniser</button><button class="btn fonce" id="d-audit">Audit général</button>${j.jetons ? '<button class="btn" id="d-vider">Oublier les jetons</button>' : ''}</div></div>
+        <div class="btns"><button class="btn fonce" id="d-synchro">Synchroniser</button><button class="btn fonce" id="d-audit">Analyse complète et audit</button>${j.jetons ? '<button class="btn" id="d-vider">Oublier les jetons</button>' : ''}</div></div>
       <h2 class="sec" id="sec-depots">Repos · ${j.depots.length}</h2>
       ${j.depots.length ? '<div class="carte lst">' + j.depots.map(d => `<details class="ligne" style="display:block"><summary><b style="display:inline">${esc(d.nom_complet)}</b> <small style="display:inline">${esc(d.langage || '?')}${+d.prive ? ' · privé' : ''} · push ${quand(d.pousse)}${d.instantane ? ' · ' + d.fichiers + ' fichiers' : ' · pas copié'}${d.audit_maj ? ' · audité' : ''}</small></summary>${md(d.resume || d.description || '_Pas encore audité._')}</details>`).join('') + '</div>' : '<p class="vide">Aucun dépôt : ajoute un jeton GitHub puis Synchroniser.</p>'}
       <h2 class="sec" id="sec-api">API · ${j.api.length}</h2>
@@ -622,7 +644,7 @@
     if (focus === 'api') $('#sec-api').scrollIntoView();
     const lancer = async (op, msg, h) => { try { await api('depots.php', { op }); humeur(h); toast(msg); fermer(); vue('questions'); } catch (x) { toast(x.message); } };
     $('#d-synchro').onclick = () => lancer('synchro', 'Synchronisation lancée', 'synchro');
-    $('#d-audit').onclick = () => lancer('audit', 'Audit général lancé : un auditeur par dépôt', 'audit');
+    $('#d-audit').onclick = () => { if (confirm(`Lancer l'analyse complète et l'audit ?\n\nL'activité dans le cockpit et le code de tous les dépôts. Jusqu'à ${(S.etat && S.etat.reglages['budget.audit']) || '15'} €, en plus de ton plafond du jour.`)) lancer('audit', 'Analyse complète et audit lancés', 'audit'); };
     $('#d-jeton-ok').onclick = async () => { try { await api('reglages.php', { cle: 'github.jeton', val: $('#d-jeton').value.trim() }); toast('Jeton ajouté'); pageDepots(); } catch (x) { toast(x.message); } };
     const v = $('#d-vider'); if (v) v.onclick = async () => { if (confirm('Oublier tous les jetons GitHub ?')) { await api('reglages.php', { cle: 'github.vider', val: '' }); pageDepots(); } };
     $$('[data-lecture]').forEach(b => b.onclick = () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')));

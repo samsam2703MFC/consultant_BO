@@ -60,8 +60,7 @@ function tr_outils(string $role): array {
                 ['titre' => $s('titre court'), 'consigne' => $s('le but de la mission'),
                  'sous_taches' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['titre' => ['type' => 'string'], 'consigne' => ['type' => 'string'], 'depots' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['titre', 'consigne']]]],
                 ['titre', 'consigne', 'sous_taches']),
-            tr_o('lancer_audit', "Lance l'audit général : copie à jour de chaque dépôt, puis un sous-agent auditeur par dépôt (inventaire, langages, dépendances, secrets exposés, tests, classes, dette, API), puis la synthèse.",
-                ['depots' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'limiter à ces dépôts (sinon tous)']]),
+            tr_o('lancer_audit', "Propose l'analyse complète et l'audit (l'activité dans le cockpit, un analyste par volet ; le code, un auditeur par dépôt ; puis la synthèse). Coûteux : SEULEMENT quand le PDG le demande expressément. Rien ne part : le PDG confirme à l'écran (ou par le bouton de la roue), sous un plafond à part.", []),
             tr_o('synchroniser', 'Relit la liste des dépôts sur GitHub et met à jour leurs copies locales, l\'index des classes et les API détectées.', []),
             tr_o('etat_missions', 'L\'état des missions en cours ou récentes, et leurs résultats.', ['id' => ['type' => 'integer']]),
             tr_o('proposer_pull_request', 'Propose un changement de code : le PDG le voit et confirme sur l\'écran ; seulement alors une branche et une pull request sont créées.',
@@ -358,9 +357,12 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return ["Mission #$id lancée : " . count($st) . " sous-agent(s), " . (int) tr_reglage('sousagents.max') . " au plus en même temps. Le résultat te sera donné dans le contexte quand elle sera finie.", false];
             }
             case 'lancer_audit': {
-                if (tr_budget_niveau() >= 1) return ["Budget du jour presque épuisé : pas d'audit aujourd'hui (un sous-agent par dépôt). Le PDG peut remonter le budget dans la roue.", true];
-                $id = tr_audit_lancer((array) ($in['depots'] ?? []), $ctx['question_id'] ?? null);
-                return ["Audit général lancé (mission #$id) : d'abord la copie des dépôts, puis un auditeur par dépôt, puis la synthèse.", false];
+                // 29/11/2026, Sam : « seulement sur demande expresse de ma part » → une action à confirmer, jamais un lancement.
+                $plafond = (float) str_replace(',', '.', (string) tr_reglage('budget.audit'));
+                $aid = tr_inserer('troop_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'audit',
+                    'titre' => sprintf('Analyse complète et audit (jusqu\'à %s €)', tr_euros($plafond)), 'params' => json_encode(['plafond' => $plafond]),
+                    'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+                return [sprintf("Analyse complète #%d proposée : le PDG la voit et doit la confirmer à l'écran (plafond %s €, en plus du plafond du jour). Rien n'est lancé.", $aid, tr_euros($plafond)), false];
             }
             case 'synchroniser': {
                 $id = tr_mission_simple('synchro', 'Synchroniser les dépôts', [], $ctx['question_id'] ?? null);
