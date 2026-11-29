@@ -61,3 +61,17 @@ tranche ; les 37 % de food cost (63 % de marge) ne valent que pour cette page (`
 `foodCostCible` 40 %, ne change pas) ; seuls les produits au coût complet sont comptés. Serveur : `cplMarges`
 (`consultant/src/completude_erp.php`, la réponse de `GET /produits/completude` porte `marges`) ; les ventes de
 `cseVentes` portent leur magasin. Tout par l'API de TF Buddy, rien de relu en plus des ventes déjà lues pour les jauges.
+
+## Le prix à monter par pièce (29/11/2026, en attente de validation)
+
+Sam : « À gagner pour 37 % : rajouter le prix à augmenter par pièce pour y arriver ».
+
+| Fichier | Ce que c'est |
+|---|---|
+| `marges-prix-avant.png` | le tableau en ligne |
+| `marges-prix-apres.png` | une colonne « Prix à monter par pièce TTC » : la hausse moyenne par pièce des seuls produits sous 37 % de food cost (pondérée par leurs pièces vendues), et dessous leur prix moyen avant → après ; au survol, combien de produits de la catégorie sont concernés. Le légende du poids passe sur deux lignes pour faire la place |
+
+**Le calcul**, par produit sous 37 % : prix HT visé = coût ÷ 0,37 ; la hausse = (coût ÷ 0,37 − ventes HT) × (ventes TTC ÷ ventes HT),
+divisée par les pièces vendues. Monter le prix demande plus que baisser le coût : les 38 030 € à gagner sur le coût valent
+environ 109 000 € TTC de ventes en plus, car le prix monté relève aussi les 37 %. Données réelles des 8 semaines (les mêmes
+que le tableau : les « à gagner » recalculés tombent juste).
