@@ -138,7 +138,7 @@
     $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vue === v)));
     $$('.vue').forEach(e => e.classList.toggle('on', e.id === 'vue-' + v));
     $('#mini').hidden = v === 'troop'; $('#etat').hidden = v !== 'troop';
-    $('#micro').style.display = v === 'troop' ? '' : 'none'; $('#micro-txt').style.display = v === 'troop' ? '' : 'none'; $('#clavier').style.display = v === 'troop' ? '' : 'none';
+    $('#micro').style.display = v === 'troop' ? '' : 'none'; $('#micro-txt').style.display = v === 'troop' ? '' : 'none'; $('#clavier').style.display = v === 'troop' ? '' : 'none'; $('#photo').style.display = v === 'troop' ? '' : 'none';
     if (v !== 'troop') $('#saisie').classList.remove('on');
     if (v === 'questions') chargerQuestions();
     if (v === 'memoire') chargerMemoire();
@@ -174,17 +174,34 @@
   }
   function pastille(n) { const p = $('#pastille'); p.hidden = !n; p.textContent = n; }
 
+  /* ---------------------------------------------------------------- La photo */
+  function photoRetirer() { S.photo = ''; $('#saisie-photo').hidden = true; $('#saisie-photo img').removeAttribute('src'); }
+  function photoReduite(f, max = 1600) {
+    return new Promise((ok, ko) => {
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('illisible')); };
+      img.src = url;
+    });
+  }
+
   /* ---------------------------------------------------------------- Parler */
   function nettoyer(t) { return t.replace(/\[\[[a-z\-]+(\s*:\s*[^\]]*)?\]\]/g, '').replace(/\[\[[^\]]*$/, '').replace(/\s+/g, ' ').trim(); }
-  async function envoyer(texte) {
-    texte = (texte || '').trim();
+  async function envoyer(texte, photo) {
+    texte = (texte || '').trim(); photo = photo || '';
+    if (photo && !texte) texte = 'Est-ce bien poussé ? Est-ce bien cuit ?';
     if (!texte || S.occupe) return;
     Voix.stop(); S.vis = null;
     S.occupe = true; S.dernierGeste = Date.now();
     if (auRepos()) { $('#bulle').textContent = ''; repos(false); }   // la salutation du repos ne passe pas dans le fil
     else archiver();
     S.qCourante = texte;
-    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = texte;
+    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = (photo ? '📷 ' : '') + texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
     poste(null);
     defiler();
@@ -212,7 +229,7 @@
     };
     S.mode = 'parle';
     try {
-      const r = await fetch('api/parler.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify({ texte, nouvelle: !!S.nouvelle }) });
+      const r = await fetch('api/parler.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(photo ? { texte, nouvelle: !!S.nouvelle, photo } : { texte, nouvelle: !!S.nouvelle }) });
       S.nouvelle = false;
       if (r.status === 401) { connexion(); throw new Error('connexion'); }
       if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
@@ -400,7 +417,19 @@
     m.addEventListener('pointerup', relache); m.addEventListener('pointercancel', relache); m.addEventListener('pointerleave', relache);
     m.addEventListener('contextmenu', e => e.preventDefault());
     $('#clavier').addEventListener('click', () => { Voix.debloquer(); const s = $('#saisie'); s.classList.toggle('on'); if (s.classList.contains('on')) $('#saisie-txt').focus(); });
-    $('#saisie').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#saisie-txt').value; $('#saisie-txt').value = ''; $('#saisie').classList.remove('on'); envoyer(t); });
+    $('#saisie').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#saisie-txt').value, ph = S.photo || ''; $('#saisie-txt').value = ''; $('#saisie').classList.remove('on'); photoRetirer(); envoyer(t, ph); });
+    // Une photo (29/11/2026, Sam : « Assistant technique (possibilité de mettre une photo) : est-ce que c'est poussé, est-ce
+    // bien cuit ? ») : l'appareil du téléphone (ou un fichier), réduite à 1 600 px en JPEG, puis la question dans la saisie.
+    $('#photo').addEventListener('click', () => { Voix.debloquer(); $('#photo-fichier').value = ''; $('#photo-fichier').click(); });
+    $('#photo-fichier').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try { S.photo = await photoReduite(f); } catch (x) { toast('Cette photo ne se lit pas : essaie en JPEG.'); return; }
+      $('#saisie-photo img').src = S.photo; $('#saisie-photo').hidden = false;
+      const s = $('#saisie'); s.classList.add('on');
+      if (!$('#saisie-txt').value.trim()) $('#saisie-txt').value = 'Est-ce bien poussé ? Est-ce bien cuit ?';
+      $('#saisie-txt').focus(); $('#saisie-txt').select();
+    });
+    $('#saisie-photo-x').addEventListener('click', () => photoRetirer());
   })();
   Voix.surVisemes((v, mode, tete) => { S.vis = v; S.visMode = mode || 'parle'; S.visTete = tete || 0; dessiner(); });
 
@@ -795,7 +824,8 @@
   // robot, et son nom dans la bulle. La matrice des rôles est côté serveur (TR_ROLES, src/caractere.php).
   const ROLES = { 'assistant-direction': ['Assistant de direction', 'MET-21'], 'specialiste-marketing': ['Spécialiste marketing', 'MET-22'],
     'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Spécialiste R.H.', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
-    'community-manager': ['Community manager', 'MET-26'] };
+    'community-manager': ['Community manager', 'MET-26'], 'specialiste-vente': ['Spécialiste vente et planogramme', 'MET-27'],
+    'assistant-technique': ['Assistant technique', 'MET-28'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
   let BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];   // le back office peut les renommer
   // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant », puis « 5 s en plein écran, puis

@@ -60,7 +60,9 @@ const TR_HUMEURS = 'content joyeux rire salut clin-oeil amoureux fier cool recon
  * Les rôles de Troop (29/11/2026, Sam : « en fonction des questions que je demande, mets un des profils de Troop, de
  * très content à pas content du tout », « quand la question est pour un des rôles spécifiques, c'est le poste
  * spécifique qui revient », « il faudra faire une matrice de quel profil fait quoi et rend quoi comme compte »).
- * Les portraits : pack M04 « Direction & bureau » du design (public/trooper/metiers/, 6 rôles × 5 humeurs H1–H5).
+ * Les portraits : pack M04 « Direction & bureau » du design (public/trooper/metiers/, 8 rôles × 5 humeurs H1–H5). Les deux
+ * derniers (29/11/2026, Sam : « rajouter 2 métiers : Spécialiste Vente et Planogramme et Assistant Technique ») sont produits
+ * par le générateur du design (docs/maquettes/nouveaux-metiers/), au format du pack livré.
  * id => [nom, code du design, questions qu'il prend, ce qu'il lit, ce dont il rend compte, son échelle H1 → H5]
  */
 const TR_ROLES = [
@@ -76,6 +78,12 @@ const TR_ROLES = [
         'cockpit ventes, marges, produits', "CA face à l'an passé, marge, panier moyen, dépenses", "CA de +10 % ou plus = H1 ; +0 à 10 % = H2 ; stable = H3 ; 0 à −10 % = H4 ; −10 % ou pire = H5"],
     'community-manager' => ['Community manager', 'MET-26', "Facebook, Instagram, posts, commentaires, messages, avis Google",
         'module Social, posts Facebook', "posts publiés, engagement, note Google, messages sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou messages en souffrance = H5"],
+    'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant",
+        'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour",
+        "panier et articles par ticket au-dessus des seuils du cockpit, rayons à jour = H1 ; sous le seuil critique = H5"],
+    'assistant-technique' => ['Assistant technique', 'MET-28', "production, pousse, cuisson, fours, recettes, fiches techniques, allergènes, invendus, photos des produits",
+        'les photos envoyées, cockpit production et recettes, invendus, Formation (SOP)', "produits bien poussés et bien cuits, invendus, recettes et allergènes complets",
+        "produits conformes et peu d'invendus = H1 ; produits ratés ou invendus qui montent = H5"],
 ];
 const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas-content', 5 => 'pas-content-du-tout'];
 
@@ -85,10 +93,13 @@ const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas
  * de Claude ([[role:…]]) le confirme ou le change. Null : question générale.
  */
 const TR_ROLES_MOTS = [
+    // l'assistant technique d'abord : « est-ce poussé ? est-ce bien cuit ? » (une photo de produit) est pour lui
+    'assistant-technique' => '/\b(pouss[ée]e?s?|pousse|cuits?|cuites?|cuisson|fours?|lev[ée]e?s?|p[aâ]tes?|fa[çc]onnage|fermentation|recettes?|fiches? techniques?|allerg[eè]nes?|br[uû]l[ée]e?s?|invendus?|production|assistant technique)\b/u',
+    'specialiste-vente' => '/\b(planogrammes?|rayons?|mise en avant|facings?|assortiment|merchandising|vitrines?|vendeu(r|se)s?|paniers?( moyens?)?|articles? par ticket|ventes? crois[ée]es?|cross|upsell|sp[ée]cialiste vente)\b/u',
     'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
     'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",
     'controle-qualite' => '/\b(qualit[ée]|contr[oô]les?|autocontr[oô]les?|hygi[eè]ne|haccp|r[ée]clamations?|sop|conformit[ée]|dlc|temp[ée]ratures?)\b/u',
-    'recruteur' => '/\b(recrut\w*|ressources humaines|sp[ée]cialiste r\.?h\.?|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|vendeu(r|se)s?|heures de travail|rh)\b/u',
+    'recruteur' => '/\b(recrut\w*|ressources humaines|sp[ée]cialiste r\.?h\.?|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|heures de travail|rh)\b/u',
     'specialiste-marketing' => '/\b(campagnes?|promos?|promotions?|fid[ée]lit[ée]|newsletters?|catalogues?|marketing|flyers?|affiches?|offres?|landing)\b/u',
     'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
 ];

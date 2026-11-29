@@ -24,6 +24,8 @@ const TR_RAPPORTS_DEFAUT = [
     'specialiste-marketing' => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:00'],
     'controle-qualite'      => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:10'],
     'recruteur'             => ['frequence' => 'semaine', 'jour' => 5, 'heure' => '16:00'],
+    'specialiste-vente'     => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:20'],
+    'assistant-technique'   => ['frequence' => 'semaine', 'jour' => 1, 'heure' => '08:30'],
 ];
 const TR_RAPPORT_RETARD_MAX = 21600;   // 6 h : au-delà, le créneau est sauté
 

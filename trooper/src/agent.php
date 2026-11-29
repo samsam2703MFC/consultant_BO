@@ -74,8 +74,26 @@ function tr_messages(int $conv): array {
     foreach (tr_tous('SELECT role, contenu FROM ai_tro_messages WHERE conversation_id = ? ORDER BY id', [$conv]) as $m) {
         $out[] = (object) ['role' => $m['role'], 'content' => json_decode((string) $m['contenu'])];
     }
-    $out = tr_messages_reparer($out);
+    $out = tr_messages_photos(tr_messages_reparer($out));
     return tr_reglage("conv.$conv.sans_serveur", '') !== '' ? tr_messages_sans_serveur($out) : $out;
+}
+
+/** Les photos des messages (bloc {type: image, tr_photo}) : en base64 dans la dernière question du PDG, un simple rappel
+ *  dans les plus anciennes (l'API ne reçoit jamais le bloc tel qu'il est rangé). */
+function tr_messages_photos(array $msgs): array {
+    $derniere = null;
+    foreach ($msgs as $k => $m) if ($m->role === 'user' && is_array($m->content) && array_filter($m->content, fn($b) => is_object($b) && ($b->type ?? '') === 'text')) $derniere = $k;
+    foreach ($msgs as $k => $m) {
+        if ($m->role !== 'user' || !is_array($m->content)) continue;
+        foreach ($m->content as $i => $b) {
+            if (!is_object($b) || ($b->type ?? '') !== 'image' || !isset($b->tr_photo)) continue;
+            $f = tr_donnees() . '/' . basename(dirname((string) $b->tr_photo)) . '/' . basename((string) $b->tr_photo);
+            $m->content[$i] = $k === $derniere && is_file($f)
+                ? (object) ['type' => 'image', 'source' => (object) ['type' => 'base64', 'media_type' => (string) ($b->media_type ?? 'image/jpeg'), 'data' => base64_encode((string) file_get_contents($f))]]
+                : (object) ['type' => 'text', 'text' => is_file($f) ? '(une photo envoyée plus tôt)' : '(une photo, plus disponible)'];
+        }
+    }
+    return $msgs;
 }
 
 /**
@@ -379,7 +397,31 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
 }
 
 /** Un tour de conversation avec le PDG (appelé par api/parler.php). */
-function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = false): array {
+/**
+ * Une photo envoyée avec une question (29/11/2026, Sam : « Assistant technique (possibilité de mettre une photo) : est-ce
+ * que c'est poussé, est-ce bien cuit ? ») : une image data: (JPEG, PNG ou WebP, 6 Mo au plus) vérifiée, rangée dans les
+ * données de Troop (photos/). Rend [chemin relatif, type]. Le message garde ce chemin, pas l'image : tr_messages la
+ * remet en base64 pour le tour de sa question seulement (une photo ne se repaie pas à chaque tour).
+ */
+const TR_PHOTO_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+const TR_PHOTO_MAX = 6 * 1024 * 1024;
+function tr_photo_ranger(string $data): array {
+    if (!preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$#', $data, $m)) throw new InvalidArgumentException('photo illisible (JPEG, PNG ou WebP attendu)');
+    $bin = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+    if ($bin === false || $bin === '') throw new InvalidArgumentException('photo illisible');
+    if (strlen($bin) > TR_PHOTO_MAX) throw new InvalidArgumentException('photo trop lourde (6 Mo au plus)');
+    $i = @getimagesizefromstring($bin);
+    if (!$i || ($i['mime'] ?? '') !== $m[1] || $i[0] < 32 || $i[1] < 32) throw new InvalidArgumentException('ce n\'est pas une photo lisible');
+    $rel = 'photos/' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.' . TR_PHOTO_TYPES[$m[1]];
+    tr_donnees('photos');
+    if (file_put_contents(tr_donnees() . '/' . $rel, $bin) === false) throw new RuntimeException('photo non enregistrée');
+    return [$rel, $m[1]];
+}
+
+/** La consigne jointe à une photo : qui répond, et ce qu'on juge sur un produit. */
+const TR_PHOTO_CONSIGNE = "[Photo jointe. Si c'est un produit de boulangerie ou de pâtisserie, c'est l'assistant technique qui répond ([[role:assistant-technique]]) : le produit reconnu ; la POUSSE (volume, alvéoles, grigne ou feuilletage) ; la CUISSON (couleur de la croûte, dessous, brillance) ; la forme et la régularité de la fournée ; ton verdict (bien poussé ? bien cuit ?), la cause probable et la correction. Dis ta confiance ; si la photo ne suffit pas (floue, sombre, de trop loin), dis-le et demande une vue de dessus, de profil, et le dessous. Pas de verdict sanitaire sur une photo.]";
+
+function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = false, string $photo = ''): array {
     // Le plafond du jour atteint : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue). Un
     // consultant ou un franchisé : son plafond (0 € = pas encore ouvert) et celui du réseau, réglés au back office.
     $refus = tr_est_pdg() ? '' : tr_budget_refus();
@@ -393,17 +435,22 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         tr_maj('ai_tro_questions', $qid, ['statut' => 'repondu', 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;
     }
+    $ph = $photo !== '' ? tr_photo_ranger($photo) : null;   // refusée avant toute question si elle est illisible
     $conv = tr_conversation_courante($nouvelle);
     $qid = tr_inserer('ai_tro_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
         'humeur' => 'reflechit', 'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
-    if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
+    // le poste, tout de suite ; une photo sans autre indice : l'assistant technique (s'il est actif)
+    $rd = tr_role_devine($texte) ?? ($ph && isset(tr_roles()['assistant-technique']) ? 'assistant-technique' : null);
+    if ($emettre && $rd !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);
     // Le PDG salue et l'objectif du jour est dépassé : Troop danse (« si on dépasse les 100 %, un Trooper dansant »).
     // Seuil, durée, danses et texte : le back office (tr_danse_cfg).
     if ($emettre && tr_est_salutation($texte) && tr_danse_pour($oj = tr_objectif_jour(), 'salut')) $emettre('danse', ['pct' => $oj['pct'], 'cfg' => tr_danse_cfg()]);
     $equipe = tr_presentation_demandee($texte);   // « présente tes postes » : la fiche de l'équipe, tout de suite
     if ($emettre && $equipe) $emettre('equipe', ['roles' => tr_equipe()]);
-    tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
+    tr_message_ajouter((int) $conv['id'], 'user', $ph ? [['type' => 'image', 'tr_photo' => $ph[0], 'media_type' => $ph[1]], ['type' => 'text', 'text' => $texte . "\n\n" . TR_PHOTO_CONSIGNE]]
+        : [['type' => 'text', 'text' => $texte]]);
+    if ($ph) tr_maj('ai_tro_questions', $qid, ['texte' => mb_substr('📷 ' . $texte, 0, 4000)]);
     tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
         $effort = tr_budget_niveau() >= 1 ? 'low' : tr_effort_pour($texte);   // budget dépassé : réponses rapides

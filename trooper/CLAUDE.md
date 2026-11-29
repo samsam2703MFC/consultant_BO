@@ -272,6 +272,17 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     et ses 5 HUMEURS (`humeur_1` … `humeur_5` : ce qui le met dans chacune ; son bilan [[bilan:hN]] et son portrait
     suivent). Version 0 dans le code (`TR_FICHES`, `TR_FICHE_HUMEURS`) ; chaque changement validé est une ligne de
     `ai_tro_savoir` (genre `fiche`), l'ancienne passe « remplacée » : historique, retour à une version, version d'origine.
+  - HUIT POSTES depuis le 29/11/2026 (Sam : « rajouter 2 métiers : Spécialiste Vente et Planogramme et Assistant Technique
+    (possibilité de mettre une photo) : est-ce que c'est poussé, est-ce bien cuit ? ») : `specialiste-vente` (MET-27) et
+    `assistant-technique` (MET-28), avec rôle, mots-clés, fiche, 5 humeurs, rapport, points de contrôle, savoir-faire, blocs du
+    cockpit et questions chiffrées VÉRIFIÉES sur le cockpit (panier et articles par ticket de la semaine, aux seuils du KPI du
+    cockpit ; photos types des rayons ; invendus d'hier en % du CA ; recettes et allergènes de /produits/completude). Portraits :
+    le générateur du design (`docs/maquettes/nouveaux-metiers/` : les deux scènes ajoutées à `trooper-metiers.js`, puis le
+    format du pack livré : halo, sans décor). La PHOTO : bouton appareil de l'écran (à droite), réduite à 1 600 px en JPEG,
+    envoyée avec la question (`parler.php` `photo`, par défaut « Est-ce bien poussé ? Est-ce bien cuit ? ») ;
+    `tr_photo_ranger` la vérifie (JPEG, PNG, WebP, 6 Mo) et la range dans `donnees/photos/` ; le message garde son chemin
+    (`{type: image, tr_photo}`), `tr_messages_photos` la remet en base64 pour le tour de sa question seulement (un rappel
+    ensuite) ; une photo sans autre indice va à l'assistant technique, avec sa consigne (`TR_PHOTO_CONSIGNE`) ;
   - CE QU'IL SAIT FAIRE (champ `competences`, 29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des
     posts suivant le design system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en
     fonction des campagnes commerciales… ») : une ligne par savoir-faire, « - ce qu'il sait faire → avec quoi (outils de

@@ -111,6 +111,29 @@ const TR_JAUGES_DEFAUT = [
         ['id' => 'note-google', 'indicateur' => 'La note Google de chaque magasin tient-elle ?', 'source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes',
             'groupe' => 'nom', 'filtre' => '', 'champ' => 'note', 'agregat' => 'moyenne', 'type' => 'nombre', 'haut' => 4.7, 'bas' => 4.2, 'poids' => 1, 'unite' => '★'],
     ],
+    // le spécialiste vente et planogramme (29/11/2026) : la semaine du réseau (/exploitation/reseau : panier, produits, tickets
+    // par magasin) ; points = seuils du cockpit (KPI « Ticket moyen » alerte 13 €, critique 11 € ; « Articles par ticket » 3,6 et 3,2) :
+    // le normal (H3) = le seuil d'alerte, le point bas = le seuil critique. Les photos types des rayons : posées ÷ rayons.
+    'specialiste-vente' => [
+        ['id' => 'panier-semaine', 'indicateur' => 'Le panier moyen de la semaine tient-il, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/reseau?periode=semaine', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => '', 'champ' => 'panier', 'agregat' => 'moyenne', 'type' => 'montant', 'haut' => 15.0, 'bas' => 11.0, 'poids' => 2, 'unite' => '€'],
+        ['id' => 'articles-ticket', 'indicateur' => 'Combien d\'articles par ticket cette semaine, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/reseau?periode=semaine', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => '', 'champ' => 'produits', 'agregat' => 'somme', 'type' => 'nombre', 'haut' => 4.0, 'bas' => 3.2, 'poids' => 2, 'unite' => 'articles', 'op' => '/',
+            'b' => ['source' => 'cockpit', 'chemin' => '/exploitation/reseau?periode=semaine', 'liste' => 'magasins', 'groupe' => 'magasin', 'filtre' => '', 'champ' => 'tickets', 'agregat' => 'somme']],
+        ['id' => 'photos-rayons', 'indicateur' => 'Les photos types des rayons sont-elles posées ?', 'source' => 'cockpit', 'chemin' => '/rayons/photos', 'liste' => '',
+            'groupe' => '', 'filtre' => '', 'champ' => 'poses', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 60.0, 'poids' => 1, 'unite' => '% des rayons', 'op' => '%',
+            'b' => ['source' => 'cockpit', 'chemin' => '/rayons/photos', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => 'total', 'agregat' => 'somme']],
+    ],
+    // l'assistant technique (29/11/2026) : les invendus d'hier (en % du CA, magasins qui les déclarent), et la complétude des
+    // produits (recette liée, allergènes : /produits/completude, la ligne de chaque jauge). Ses photos sont jugées à la demande.
+    'assistant-technique' => [
+        ['id' => 'invendus-hier', 'indicateur' => 'Les invendus d\'hier tiennent-ils, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/invendus?periode=jour&date={hier}', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => 'declare=1', 'champ' => 'part', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 2.0, 'bas' => 6.0, 'poids' => 2, 'unite' => '% du CA'],
+        ['id' => 'recettes-liees', 'indicateur' => 'Les produits vendus ont-ils leur recette ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
+            'groupe' => 'cle', 'filtre' => 'cle=recette', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 90.0, 'poids' => 1, 'unite' => '% des ventes'],
+        ['id' => 'allergenes', 'indicateur' => 'Les produits vendus ont-ils leurs allergènes ?', 'source' => 'cockpit', 'chemin' => '/produits/completude', 'liste' => 'jauges',
+            'groupe' => 'cle', 'filtre' => 'cle=allergenes', 'champ' => 'pct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 80.0, 'poids' => 1, 'unite' => '% des ventes'],
+    ],
     // le contrôle qualité : les tâches et les photos sont ses contrôles oui / non de départ (TR_CONTROLES_GRAINE) ; ici, les réclamations
     'controle-qualite' => [
         ['id' => 'reclamations-ouvertes', 'indicateur' => 'Combien de réclamations aux fournisseurs encore ouvertes, par magasin ?', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => 'lignes',

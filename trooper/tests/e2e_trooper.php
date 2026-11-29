@@ -438,9 +438,35 @@ ok('la page reçoit le poste tout de suite (événement « role »), avant la r�
 ok('une erreur de crédit Anthropic est dite en français, avec quoi faire', str_contains(tr_erreur_lisible('Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing'), 'Plus de crédit chez Anthropic'));
 
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'présente-moi tous tes postes']);
-ok("« présente tous tes postes » : la fiche de l'équipe (6 postes, portrait, ce qu'ils font et rendent compte) arrive tout de suite, sans un poste seul",
-    $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 6
+ok("« présente tous tes postes » : la fiche de l'équipe (8 postes, portrait, ce qu'ils font et rendent compte) arrive tout de suite, sans un poste seul",
+    $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 8
     && !str_contains($corps, 'event: role') && str_contains($mq[1], 'Rend') === false && str_contains($mq[1], '"compte"'), substr($corps, 0, 300));
+
+// Une photo (29/11/2026, Sam : « Assistant technique (possibilité de mettre une photo) : est-ce poussé, est-ce bien cuit ? »)
+$im = imagecreatetruecolor(80, 60); imagefill($im, 0, 0, imagecolorallocate($im, 214, 160, 78)); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
+file_put_contents($journal, '');
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => '', 'photo' => 'data:image/jpeg;base64,' . base64_encode($jpg)]);
+$req = array_values(array_filter(array_map(fn($l) => json_decode($l, true), file($journal) ?: [])));
+$rq = array_values(array_filter($req, fn($r) => str_contains(json_encode($r['body']['messages'] ?? []), 'POUSSE')))[0] ?? ['body' => ['messages' => []]];
+$umsg = array_values(array_filter($rq['body']['messages'], fn($m) => $m['role'] === 'user'));
+$der = end($umsg) ?: ['content' => []]; $blocs = array_column($der['content'], 'type');
+$img = array_values(array_filter($der['content'], fn($b) => ($b['type'] ?? '') === 'image'))[0] ?? [];
+ok('une photo seule : l\'assistant technique tout de suite, la question par défaut, l\'image en base64 pour Claude (et la consigne : pousse, cuisson)',
+    $c === 200 && preg_match('/event: role\ndata: \{"role":"assistant-technique"/', $corps) === 1 && $blocs === ['image', 'text']
+    && ($img['source']['type'] ?? '') === 'base64' && ($img['source']['media_type'] ?? '') === 'image/jpeg' && base64_decode($img['source']['data'] ?? '') === $jpg
+    && str_contains($der['content'][1]['text'], 'Est-ce bien poussé ? Est-ce bien cuit ?') && str_contains($der['content'][1]['text'], 'POUSSE') && !isset($img['tr_photo']),
+    substr($corps, 0, 300) . json_encode($blocs));
+$rangee = json_decode((string) tr_val("SELECT contenu FROM ai_tro_messages WHERE role = 'user' AND contenu LIKE '%tr_photo%' ORDER BY id DESC LIMIT 1"), true);
+ok('… rangée dans les données de Troop (photos/), pas dans la conversation', is_file(tr_donnees() . '/' . ($rangee[0]['tr_photo'] ?? 'x')) && !str_contains(json_encode($rangee), base64_encode($jpg))
+    && str_starts_with((string) tr_val("SELECT texte FROM ai_tro_questions ORDER BY id DESC LIMIT 1"), '📷 '));
+file_put_contents($journal, '');
+[$c] = $http('POST', 'parler.php', ['texte' => 'Et la suivante ?']);
+$req = array_values(array_filter(array_map(fn($l) => json_decode($l, true), file($journal) ?: [])));
+$tout = ''; foreach ($req as $r) { $t = json_encode($r['body']['messages'], JSON_UNESCAPED_UNICODE); if (str_contains($t, 'Et la suivante ?')) { $tout = $t; break; } }
+ok('au tour suivant, la photo ne repart pas (un rappel à sa place)', $c === 200 && !str_contains($tout, '"type":"image"') && str_contains($tout, 'une photo envoyée plus tôt'), substr($tout, 0, 1500));
+$nq = (int) tr_val('SELECT COUNT(*) FROM ai_tro_questions');
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'x', 'photo' => 'data:image/jpeg;base64,' . base64_encode('pas une image')]);
+ok('une photo illisible est refusée, sans question créée', str_contains($corps, 'event: erreur') && str_contains($corps, 'photo') && (int) tr_val('SELECT COUNT(*) FROM ai_tro_questions') === $nq, substr($corps, 0, 300));
 
 // Objectif du jour dépassé (le cockpit dit 112 %) : Troop danse, à l'ouverture et quand le PDG salue.
 tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'pct' => 112, 'ca' => 1120.0, 'objectif' => 1000.0]));

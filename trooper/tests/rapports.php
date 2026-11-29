@@ -44,6 +44,8 @@ tr_rapport_cfg_ecrire('recruteur', ['frequence' => 'jamais', 'heure' => '08:00']
 tr_rapport_cfg_ecrire('specialiste-marketing', ['frequence' => 'jamais', 'heure' => '08:00']);
 tr_rapport_cfg_ecrire('controle-qualite', ['frequence' => 'jamais', 'heure' => '08:00']);
 tr_rapport_cfg_ecrire('directeur-financier', ['frequence' => 'jamais', 'heure' => '08:00']);
+tr_rapport_cfg_ecrire('specialiste-vente', ['frequence' => 'jamais', 'heure' => '08:00']);
+tr_rapport_cfg_ecrire('assistant-technique', ['frequence' => 'jamais', 'heure' => '08:00']);
 ok('le back office règle un poste : « jamais » = seulement à la demande', tr_rapports_cfg()['recruteur']['frequence'] === 'jamais' && tr_rapport_prochain(tr_rapports_cfg()['recruteur']) === null);
 
 echo "L'heure venue\n";
@@ -89,9 +91,9 @@ ok('l\'horloge du serveur : worker.php rapports répond', str_starts_with(tr_tac
 echo "Tous les rapports\n";
 tr_reglage_ecrire('budget.jour', '0');   // sans limite pour cet essai
 $tous = tr_rapports_tous();
-ok('« fais les rapports pour chaque poste » : un par poste actif, lancés ensemble', count($tous) === 6 && count(array_filter($tous, 'is_int')) === 6, json_encode($tous, JSON_UNESCAPED_UNICODE));
-$fini = $attendre(fn() => (int) tr_val("SELECT COUNT(*) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu'") === 10, 120);
-ok('les six arrivent dans Questions, chacun avec le portrait de son poste', $fini && (int) tr_val("SELECT COUNT(DISTINCT role) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu' AND bilan IS NOT NULL") === 6);
+ok('« fais les rapports pour chaque poste » : un par poste actif, lancés ensemble', count($tous) === 8 && count(array_filter($tous, 'is_int')) === 8, json_encode($tous, JSON_UNESCAPED_UNICODE));
+$fini = $attendre(fn() => (int) tr_val("SELECT COUNT(*) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu'") === 12, 120);
+ok('les huit arrivent dans Questions, chacun avec le portrait de son poste', $fini && (int) tr_val("SELECT COUNT(DISTINCT role) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu' AND bilan IS NOT NULL") === 8);
 [$txt] = tr_outil_executer('lancer_rapport', (object) ['poste' => 'tous'], []);
 ok('par la voix (poste « tous ») : lancés aussi', str_contains($txt, 'Rapports lancés'), $txt);
 $attendre(fn() => !(int) tr_val("SELECT COUNT(*) FROM ai_tro_missions WHERE statut IN ('en_attente','lance','en_cours')"), 120);
