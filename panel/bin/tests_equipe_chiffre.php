@@ -18,13 +18,12 @@ ob_start();
 final class Db
 {
     public static ?string $options = '{"assistant":true}';
-    public static array $commandes = [];
     public static array $sql = [];
     public static array $exec = [];
     public static function rows(string $sql, array $a = []): array
     {
         self::$sql[] = [$sql, $a];
-        return str_contains($sql, '`transaction`') ? self::$commandes : [];
+        return [];
     }
     public static function row(string $sql, array $a = []): ?array
     {
@@ -35,30 +34,44 @@ final class Db
 final class PanelApi
 {
     public static ?string $lastError = null;
+    public static array $reponses = [];
+    public static array $lus = [];
     public static function configured(): bool { return true; }
+    public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
+    {
+        $o = [];
+        foreach ($paths as $k => $p) { self::$lus[] = $p; $o[$k] = self::$reponses[$p] ?? null; }
+        return $o;
+    }
 }
 $REGLAGES = [];
 function setting(string $k, mixed $d = null): mixed { global $REGLAGES; return $REGLAGES[$k] ?? $d; }
 function body(): array { return []; }
-function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : []; }
+function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : []); }
 
-// Les ventes face au N-1 (shared/src/ventes_semaines.php) : des jours fixes.
-$VS = ['panel' => [], 'caisse' => [], 'semaines' => [], 'motif' => null, 'periodes' => null];
+// Les ventes du panel jour par jour (shared/src/ventes_semaines.php, margin-heatmap : l'API) : des jours fixes.
+$VS = ['panel' => [], 'fenetres' => null, 'periodes' => null];
+/** Huit semaines finies le 22/11/2026 (lundi 28/09 → dimanche 22/11), et leur N-1 à 364 jours. */
 function vsPeriodes(string $vue, string $date, int $n): array
 {
     global $VS;
     $VS['periodes'] = [$vue, $date, $n];
     $out = [];
-    for ($i = 0; $i < $n; $i++) { $out[] = ['du' => 'S' . $i, 'jusqua' => 'S' . $i, 'du1' => 'S' . $i, 'au1' => 'S' . $i, 'futur' => false]; }
+    for ($i = 0; $i < $n; $i++) {
+        $du = date('Y-m-d', strtotime('2026-09-28 +' . (7 * $i) . ' days')); $au = date('Y-m-d', strtotime($du . ' +6 days'));
+        $out[] = ['du' => $du, 'jusqua' => $au, 'du1' => date('Y-m-d', strtotime($du . ' -364 days')), 'au1' => date('Y-m-d', strtotime($au . ' -364 days')), 'futur' => false];
+    }
     return $out;
 }
-function vsLireMagasin(int $sid, array $periodes): array { global $VS; $VS['lus'] = $periodes; return ['panel' => $VS['panel'], 'caisse' => $VS['caisse']]; }
-function vsMagasin(int $sid, array $periodes, array $lu): array
+function vsPanelJours(int $sid, array $fenetres): array { global $VS; $VS['fenetres'] = $fenetres; return $VS['panel']; }
+/** Les jours des huit semaines : six jours vendus par semaine, 1 060 € cette année, 1 000 € l'an passé. */
+function vsJoursCoef(): array
 {
-    global $VS;
-    $p = [];
-    foreach ($VS['semaines'] as $s) { $p[] = ['ca' => $s[0], 'jours' => $s[1], 'source' => $s[0] > 0 ? 'panel' : null, 'n1' => $s[2] === null ? null : ['ca' => $s[2], 'jours' => $s[3]]]; }
-    return ['periodes' => $p, 'n1Motif' => $VS['motif']];
+    $j = [];
+    foreach (vsPeriodes('semaine', '2026-11-22', 8) as $p) {
+        for ($k = 0; $k < 6; $k++) { $j[date('Y-m-d', strtotime($p['du'] . " +$k days"))] = ['ca' => 1060 / 6, 'tickets' => 1]; $j[date('Y-m-d', strtotime($p['du1'] . " +$k days"))] = ['ca' => 1000 / 6, 'tickets' => 1]; }
+    }
+    return $j;
 }
 // Les temps morts (panel/src/temps_morts.php) : chaque jour d'habitude a un trou de 14 h à 15 h, si $CREUX est allumé.
 $CREUX = false;
@@ -119,7 +132,13 @@ verifie('le CA N-1 et sa source ; un jour N-1 sans vente reste vide', $J[0]['caN
 verifie('les commandes du jour N-1, les creux du jour', count($J[3]['commandes']) === 1 && $J[0]['commandes'] === [] && $J[0]['creux'] === [[840, 900]] && $J[1]['creux'] === null && $J[2]['creux'] === null);
 
 // --- la route --------------------------------------------------------------------------------------------------------
-echo "La route GET /dashboard/equipe/semaine/chiffre\n";
+echo "Les semaines du coefficient (pur)\n";
+$W = eqcSemaines([['du' => '2026-11-16', 'jusqua' => '2026-11-22', 'du1' => '2025-11-17', 'au1' => '2025-11-23']],
+    ['2026-11-16' => ['ca' => 100.0], '2026-11-17' => ['ca' => 50.0], '2025-11-17' => ['ca' => 90.0], '2025-11-30' => ['ca' => 999.0]]);
+verifie('la semaine et son N-1, sommés jour par jour', $W === [['ca' => 150.0, 'jours' => 2, 'caN1' => 90.0, 'joursN1' => 1]], json_encode($W));
+verifie('une semaine sans vente : ca et caN1 nuls', eqcSemaines([['du' => '2026-11-16', 'jusqua' => '2026-11-22', 'du1' => '2025-11-17', 'au1' => '2025-11-23']], []) === [['ca' => null, 'jours' => 0, 'caN1' => null, 'joursN1' => 0]]);
+
+echo "La route GET /dashboard/equipe/semaine/chiffre (tout par l'API de TF Buddy)\n";
 http_response_code(200);
 $_GET = ['shop' => '4', 'du' => '2026-12-01'];
 $r = ep_equipe_chiffre();
@@ -130,23 +149,30 @@ $r = ep_equipe_chiffre();
 verifie('422 si du n’est pas une date', isset($r['error']) && http_response_code() === 422);
 
 http_response_code(200);
-$VS['panel'] = ['2025-12-01' => ['ca' => 1520.0, 'tickets' => 300], '2025-12-02' => ['ca' => 1610.0, 'tickets' => 310]];
-$VS['caisse'] = ['2025-12-02' => ['ca' => 9999.0, 'tickets' => 1], '2025-12-04' => ['ca' => 1700.0, 'tickets' => 320]];
-$VS['semaines'] = array_fill(0, 8, [1060.0, 6, 1000.0, 6]);
-Db::$commandes = [['ticket' => 'A', 'ts' => '2025-12-04 09:12:00', 'ttc' => '420.00', 'societe' => 'Brasserie du Centre', 'b2b' => 1]];
+$VS['panel'] = vsJoursCoef() + ['2025-12-01' => ['ca' => 1520.0, 'tickets' => 300], '2025-12-02' => ['ca' => 1610.0, 'tickets' => 310]];
+PanelApi::$reponses = [
+    '/shops/4/transactions?date=2025-12-04' => [
+        ['id' => 501, 'insert_timestamp' => '2025-12-04 09:12:00', 'total_gross_amount_after_discount' => '420.00', 'is_client_b2b' => 1, 'id_client' => 77],
+        ['id' => 502, 'insert_timestamp' => '2025-12-04 10:00:00', 'total_gross_amount_after_discount' => '120.00', 'is_client_b2b' => 0],
+        ['id' => 503, 'insert_timestamp' => '2025-12-04 16:30:00', 'total_value_after_discount' => 300, 'is_client_b2b' => 0, 'id_client' => 88]],
+    '/shops/4/transactions?date=2025-12-06' => ['data' => [['id' => 601, 'insert_timestamp' => '2025-12-06 08:05:00', 'total_gross_amount_after_discount' => 610, 'is_client_b2b' => 1, 'client_name' => 'École Les Tilleuls']]],
+    '/shops/4/clients/77' => ['id' => 77, 'company_name' => 'Brasserie du Centre', 'is_b2b' => 1, 'name' => 'Jean', 'surname' => 'Dupont']];
+PanelApi::$lus = []; Db::$sql = [];
 $CREUX = true;
 $_GET = ['shop' => '4', 'du' => '2026-11-30'];
 $r = ep_equipe_chiffre();
 $dimanche = date('Y-m-d', strtotime(date('Y-m-d', strtotime('monday this week')) . ' -1 day'));
 verifie('7 jours, le N-1 à 364 jours', count($r['jours'] ?? []) === 7 && $r['jours'][0]['dateN1'] === '2025-12-01' && $r['du'] === '2026-11-30', json_encode($r['jours'][0] ?? null));
-verifie('le panel d’abord, la caisse pour un jour que le panel n’a pas',
-    $r['jours'][0]['caN1'] === 1520.0 && $r['jours'][1]['caN1'] === 1610.0 && $r['jours'][1]['source'] === 'panel' && $r['jours'][3]['caN1'] === 1700.0 && $r['jours'][3]['source'] === 'caisse' && $r['jours'][2]['caN1'] === null);
-verifie('le coefficient sur les 8 semaines finies avant la semaine d’aujourd’hui', ($r['coef']['valeur'] ?? null) === 1.06 && $VS['periodes'] === ['semaine', $dimanche, 8], json_encode($VS['periodes']));
-verifie('la semaine N-1 lue avec les 8 semaines', in_array(['du' => '2025-12-01', 'jusqua' => '2025-12-07', 'du1' => '2025-12-01', 'au1' => '2025-12-07', 'futur' => false], $VS['lus'], true));
-verifie('les grosses commandes du jeudi N-1, le seuil rendu', count($r['jours'][3]['commandes']) === 1 && $r['jours'][3]['commandes'][0]['montant'] === 420.0 && $r['seuilCommande'] === 250.0 && $r['n1Motif'] === null);
-$sqlCde = end(Db::$sql);
-verifie('les commandes : la semaine N-1 du magasin, par ticket, à partir du seuil',
-    str_contains($sqlCde[0], 'ticket_key') && str_contains($sqlCde[0], 'HAVING') && $sqlCde[1] === [4, '2025-12-01 00:00:00', '2025-12-08 00:00:00', 4, '2025-12-01 00:00:00', '2025-12-08 00:00:00', 250.0], json_encode($sqlCde[1]));
+verifie('le CA N-1 de l’API (margin-heatmap) ; un jour qu’elle n’a pas reste vide, sans repli', $r['jours'][0]['caN1'] === 1520.0 && $r['jours'][0]['source'] === 'panel' && $r['jours'][1]['caN1'] === 1610.0 && $r['jours'][3]['caN1'] === null);
+verifie('aucune lecture de la base (copie de caisse)', !array_filter(Db::$sql, static fn ($q) => str_contains($q[0], 'transaction')), json_encode(Db::$sql));
+verifie('le coefficient sur les 8 semaines finies avant la semaine d’aujourd’hui', ($r['coef']['valeur'] ?? null) === 1.06 && ($r['coef']['semaines'] ?? null) === 8 && $VS['periodes'] === ['semaine', $dimanche, 8], json_encode([$r['coef'] ?? null, $VS['periodes']]));
+verifie('la semaine N-1 lue avec les 8 semaines, en une lecture', in_array(['2025-12-01', '2025-12-07'], $VS['fenetres'], true) && count($VS['fenetres']) === 17, json_encode($VS['fenetres']));
+verifie('les tickets de chaque jour N-1 par l’API', count(preg_grep('#^/shops/4/transactions\?date=2025-12-0[1-7]$#', PanelApi::$lus)) === 7);
+$jeu = $r['jours'][3]['commandes'];
+verifie('les grosses commandes du jeudi N-1 : 250 € et plus, par heure ; la société d’un client pro lue par l’API',
+    $jeu === [['heure' => '09:12', 'montant' => 420.0, 'client' => 'Brasserie du Centre', 'b2b' => true], ['heure' => '16:30', 'montant' => 300.0, 'client' => null, 'b2b' => false]], json_encode($jeu));
+verifie('le nom d’un particulier n’est jamais lu', !in_array('/shops/4/clients/88', PanelApi::$lus, true));
+verifie('le nom porté par le ticket suffit (pas de lecture du client)', $r['jours'][5]['commandes'][0]['client'] === 'École Les Tilleuls' && $r['seuilCommande'] === 250.0 && $r['n1Motif'] === null);
 verifie('les creux habituels de chaque jour', $r['jours'][0]['creux'] === [[840, 900]] && $r['jours'][6]['creux'] === [[840, 900]], json_encode($r['jours'][0]['creux']));
 verifie('gardée une heure', (bool) array_filter(Db::$exec, static fn ($e) => str_contains($e[0], 'ceo_app_setting') && $e[1][0] === 'eqcChiffre:4:2026-11-30'));
 
@@ -155,11 +181,10 @@ $r = ep_equipe_chiffre();
 verifie('relue dans l’heure sans relire le panel', ($r['garde'] ?? false) === true);
 unset($REGLAGES['eqcChiffre:4:2026-11-30']);
 
-$VS['panel'] = []; $VS['caisse'] = []; $VS['motif'] = 'pas de N-1 : la caisse a sonné pour la première fois le 12/02/2026';
-Db::$commandes = []; $CREUX = false;
+$VS['panel'] = []; PanelApi::$reponses = []; $CREUX = false;
 $_GET = ['shop' => '5', 'du' => '2026-11-30'];
 $r = ep_equipe_chiffre();
-verifie('sans N-1 : le motif, aucun CA N-1, aucun creux', $r['n1Motif'] === $VS['motif'] && array_filter(array_column($r['jours'], 'caN1')) === [] && $r['jours'][0]['creux'] === null, json_encode($r['n1Motif']));
+verifie('sans N-1 : le motif, aucun CA N-1, aucun creux, coefficient 1,00', $r['n1Motif'] === 'pas de N-1 : aucune vente lue la même semaine l’an passé' && array_filter(array_column($r['jours'], 'caN1')) === [] && $r['jours'][0]['creux'] === null && $r['coef']['valeur'] === 1.0, json_encode([$r['n1Motif'], $r['coef']]));
 
 http_response_code(200);
 Db::$options = '{"assistant":false}';

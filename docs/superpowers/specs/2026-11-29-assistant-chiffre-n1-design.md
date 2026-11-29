@@ -48,6 +48,12 @@ fourchette d'heures disponibles.
 - La règle des propositions : à euros égaux ou non, un service dont les heures retirées tombent dans un creux habituel
   passe avant ; entre deux candidats dans un creux, le plus d'euros.
 
+## Révision du 29/11/2026 : tout par l'API de TF Buddy
+
+Sam : « tout est api tf buddy ». Le CA N-1 et le coefficient se lisent dans le relevé jour par jour de l'API (margin-heatmap),
+sans repli sur la copie de caisse ; les grosses commandes, dans les tickets du jour (`/shops/{id}/transactions?date=`), la
+société d'un client pro par `/shops/{id}/clients/{id}`. Aucune lecture de la base.
+
 ## Hors de cette phase
 
 - **Le planning par section** (phase 2 : chaque section avec son chiffre, son budget et ses contraintes ; la production

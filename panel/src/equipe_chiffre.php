@@ -10,14 +10,18 @@ declare(strict_types=1);
  *
  * L'assistant mesurait la semaine au budget du mois réparti par jour (resObjectifsJours). Il prend maintenant, pour
  * chaque jour à venir, le CA du même jour l'an passé (364 jours plus tôt : un lundi tombe sur un lundi ; comptoir + B2B,
- * TTC, comme l'objectif : margin-heatmap du panel, la copie de caisse à défaut) × le coefficient de développement : le
- * CA des 8 dernières semaines complètes ÷ leur N-1. L'écran en tire la fourchette de budget (de la cible au palier rouge
- * du réseau). Sans N-1 ce jour-là, l'écran garde le budget du mois.
+ * TTC, comme l'objectif : margin-heatmap du panel) × le coefficient de développement : le CA des 8 dernières semaines
+ * complètes ÷ leur N-1. L'écran en tire la fourchette de budget (de la cible au palier rouge du réseau). Sans N-1 ce
+ * jour-là, l'écran garde le budget du mois.
+ *
+ * TOUT PAR L'API DE TF BUDDY (29/11/2026, Sam : « tout est api tf buddy ») : le CA jour par jour (margin-heatmap, sans
+ * repli sur la copie de caisse), les tickets d'un jour (/shops/{id}/transactions?date=), la société d'un client pro
+ * (/shops/{id}/clients/{id}) ; aucune lecture de la base.
  *
  *   GET /dashboard/equipe/semaine/chiffre?shop=&du= (option « Assistant de la semaine ») — {jours: [{date, dateN1, caN1,
  *       source, commandes: [{heure, montant, client, b2b}], creux}], coef: {valeur, semaines, ca, caN1, motif}, n1Motif,
  *       seuilCommande}. Les commandes : les tickets de EQP_GROSSE_CDE € TTC et plus du même jour N-1, pour info (rien
- *       n'est retiré du CA). Les creux : les temps morts habituels du jour (eqpTempsMorts), où les propositions coupent
+ *       n'est retiré du CA) ; le nom d'un particulier n'est jamais lu. Les creux : les temps morts habituels du jour (eqpTempsMorts), où les propositions coupent
  *       d'abord. Gardé une heure (eqcChiffre:{shop}:{du}).
  */
 
@@ -96,20 +100,53 @@ function eqcJours(array $dates, array $caN1, array $commandes, array $creux): ar
     return $out;
 }
 
-/** Les lignes de la copie de caisse des tickets de $seuil € et plus, du $du1 au $au1 (compris) : [] si la base ne répond pas. */
+/**
+ * Les grosses commandes des jours $du1 … $au1 par l'API : les tickets de chaque jour (/shops/{id}/transactions?date=),
+ * ceux de $seuil € TTC et plus, au format d'eqcCommandes. La société d'un client pro : le nom porté par le ticket, sinon
+ * /shops/{id}/clients/{id} ; le nom d'un particulier n'est jamais lu. Un jour que l'API ne rend pas : aucune commande.
+ */
 function eqcLignesCommandes(int $shop, string $du1, string $au1, float $seuil): array
 {
-    $de = $du1 . ' 00:00:00'; $a = date('Y-m-d', strtotime($au1 . ' +1 day')) . ' 00:00:00';
-    try {
-        return Db::rows('SELECT /*+ MAX_EXECUTION_TIME(8000) */ t.ticket_key ticket, t.insert_timestamp ts, t.total_gross_amount_after_discount ttc,
-                                k.company_name societe, COALESCE(k.is_b2b, 0) b2b
-                           FROM `transaction` t LEFT JOIN client k ON k.id = t.id_client
-                          WHERE t.id_shop = ? AND t.insert_timestamp >= ? AND t.insert_timestamp < ?
-                            AND t.ticket_key IN (SELECT g.ticket_key FROM (SELECT ticket_key FROM `transaction`
-                                                  WHERE id_shop = ? AND insert_timestamp >= ? AND insert_timestamp < ?
-                                                  GROUP BY ticket_key HAVING SUM(total_gross_amount_after_discount) >= ?) g)',
-            [$shop, $de, $a, $shop, $de, $a, $seuil]);
-    } catch (Throwable $e) { return []; }
+    $chemins = [];
+    for ($d = $du1; $d <= $au1; $d = date('Y-m-d', strtotime($d . ' +1 day'))) { $chemins[$d] = '/shops/' . $shop . '/transactions?date=' . $d; }
+    $lignes = []; $clients = [];
+    foreach (PanelApi::getParallele($chemins, 7) as $r) {
+        foreach (analyseListe($r) as $t) {
+            if (!is_array($t)) { continue; }
+            $ttc = (float) ($t['total_gross_amount_after_discount'] ?? $t['total_value_after_discount'] ?? 0);
+            if ($ttc + 1e-9 < $seuil) { continue; }
+            $b2b = !empty($t['is_client_b2b']) || !empty($t['is_b2b']);
+            $soc = $b2b ? trim((string) ($t['client_name'] ?? $t['company_name'] ?? '')) : '';
+            $cli = (int) ($t['id_client'] ?? $t['client_id'] ?? 0);
+            if ($b2b && $soc === '' && $cli > 0) { $clients['c' . $cli] = '/shops/' . $shop . '/clients/' . $cli; }
+            $lignes[] = ['ticket' => (string) ($t['id'] ?? ''), 'ts' => (string) ($t['insert_timestamp'] ?? ''), 'ttc' => $ttc, 'societe' => $soc !== '' ? $soc : null, 'b2b' => $b2b ? 1 : 0, 'cli' => $b2b ? $cli : 0];
+        }
+    }
+    $noms = [];
+    foreach ($clients === [] ? [] : PanelApi::getParallele($clients, 6) as $k => $c) {
+        if (is_array($c)) { $n = trim((string) ($c['company_name'] ?? $c['invoice_name'] ?? '')); if ($n !== '') { $noms[(int) substr($k, 1)] = $n; } }
+    }
+    foreach ($lignes as &$l) { if ($l['societe'] === null && $l['cli'] > 0) { $l['societe'] = $noms[$l['cli']] ?? null; } unset($l['cli']); }
+    unset($l);
+    return $lignes;
+}
+
+/**
+ * Les semaines du coefficient (pur) : chaque période {du, jusqua, du1, au1} et son N-1, sommées jour par jour dans les
+ * jours lus ([date => {ca}]) ; une semaine sans vente rend ca null.
+ * @return list<array{ca: ?float, jours: int, caN1: ?float, joursN1: int}>
+ */
+function eqcSemaines(array $periodes, array $jours): array
+{
+    $somme = static function (string $a, string $b) use ($jours): array {
+        $ca = 0.0; $n = 0;
+        for ($d = $a; $d <= $b; $d = date('Y-m-d', strtotime($d . ' +1 day'))) { $v = (float) ($jours[$d]['ca'] ?? 0); if ($v > 0) { $ca += $v; $n++; } }
+        return [$n > 0 ? round($ca, 2) : null, $n];
+    };
+    return array_map(static function ($p) use ($somme) {
+        [$ca, $n] = $somme($p['du'], $p['jusqua']); [$ca1, $n1] = $somme($p['du1'], $p['au1']);
+        return ['ca' => $ca, 'jours' => $n, 'caN1' => $ca1, 'joursN1' => $n1];
+    }, $periodes);
 }
 
 /** La réponse de la route (sans la garde) : les jours de la semaine du $du face au N-1, le coefficient, les commandes, les creux. */
@@ -117,24 +154,22 @@ function eqcDonnees(int $shop, string $du, string $auj): array
 {
     $dates = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
     $n1du = date('Y-m-d', strtotime($du . ' -364 days')); $n1au = date('Y-m-d', strtotime($n1du . ' +6 days'));
-    // Les 8 semaines du coefficient : finies avant la semaine d'aujourd'hui ; la semaine N-1 lue avec elles.
+    // Les 8 semaines du coefficient : finies avant la semaine d'aujourd'hui ; la semaine N-1 lue avec elles, en une
+    // lecture du relevé jour par jour du panel (margin-heatmap, l'API), sans repli sur la copie de caisse.
     $dim = date('Y-m-d', strtotime(date('Y-m-d', strtotime('monday this week', strtotime($auj))) . ' -1 day'));
     $per = function_exists('vsPeriodes') ? vsPeriodes('semaine', $dim, EQC_SEMAINES) : [];
-    $pseudo = ['du' => $n1du, 'jusqua' => $n1au, 'du1' => $n1du, 'au1' => $n1au, 'futur' => false];
-    $lu = function_exists('vsLireMagasin') ? vsLireMagasin($shop, array_merge($per, [$pseudo])) : ['panel' => [], 'caisse' => []];
+    $fen = [];
+    foreach ($per as $p) { $fen[] = [$p['du'], $p['jusqua']]; $fen[] = [$p['du1'], $p['au1']]; }
+    $fen[] = [$n1du, $n1au];
+    $lu = function_exists('vsPanelJours') ? vsPanelJours($shop, $fen) : [];
     $caN1 = [];
     for ($d = $n1du; $d <= $n1au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
-        foreach (['panel', 'caisse'] as $src) {
-            $x = $lu[$src][$d] ?? null;
-            if (is_array($x) && (float) ($x['ca'] ?? 0) > 0) { $caN1[$d] = ['ca' => (float) $x['ca'], 'source' => $src]; break; }
-        }
+        if ((float) ($lu[$d]['ca'] ?? 0) > 0) { $caN1[$d] = ['ca' => (float) $lu[$d]['ca'], 'source' => 'panel']; }
     }
-    $m = $per !== [] && function_exists('vsMagasin') ? vsMagasin($shop, $per, $lu) : ['periodes' => [], 'n1Motif' => null];
-    $sem = array_map(static fn ($p) => ['ca' => $p['source'] !== null ? (float) $p['ca'] : null, 'jours' => (int) $p['jours'],
-        'caN1' => is_array($p['n1'] ?? null) ? (float) $p['n1']['ca'] : null, 'joursN1' => is_array($p['n1'] ?? null) ? (int) $p['n1']['jours'] : 0], (array) $m['periodes']);
+    $sem = eqcSemaines($per, $lu);
     $jours = eqcJours($dates, $caN1, eqcCommandes(eqcLignesCommandes($shop, $n1du, $n1au, EQP_GROSSE_CDE), EQP_GROSSE_CDE), eqpCreuxSemaine($shop, $dates));
     return ['shop' => $shop, 'du' => $du, 'jours' => $jours, 'coef' => eqcCoef($sem),
-        'n1Motif' => $caN1 !== [] ? null : ($m['n1Motif'] ?? null ?: 'pas de N-1 : aucune vente lue la même semaine l’an passé'),
+        'n1Motif' => $caN1 !== [] ? null : 'pas de N-1 : aucune vente lue la même semaine l’an passé',
         'seuilCommande' => EQP_GROSSE_CDE];
 }
 

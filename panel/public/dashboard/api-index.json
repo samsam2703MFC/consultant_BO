@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T08:07:32Z",
+ "genere": "2026-11-29T08:29:18Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -3549,7 +3549,16 @@
      ],
      "chemin": "/produits/categories-sections",
      "handler": "ep_produits_categories_sections",
-     "source": "consultant/src/categories_sections.php:109",
+     "source": "consultant/src/categories_sections.php:124",
+     "resume": ""
+    },
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/produits/completude",
+     "handler": "ep_produits_completude",
+     "source": "consultant/src/completude_erp.php:107",
      "resume": ""
     },
     {
@@ -3603,7 +3612,7 @@
      ],
      "chemin": "/produits/categories-sections",
      "handler": "wr_produits_categories_sections",
-     "source": "consultant/src/categories_sections.php:121",
+     "source": "consultant/src/categories_sections.php:136",
      "resume": "changements: [{id, zone}]} — écrit, relit, constate."
     }
    ]

@@ -1,0 +1,27 @@
+# Complétude de l'ERP : les jauges (maquette, 29/11/2026)
+
+Demande de Sam : « faire une section spécifique avec les jauges pour cette page, la page avec les recettes et food cost et
+autre si nécessaire (pour voir si tout est bien complet dans l'ERP), de type catégories, section, food cost… ; fais une
+maquette en screenshot et puis on valide ». Validé le 29/11/2026 (« oui oui » : Recettes à corriger et Paramétrage produits déplacés
+dans la section, les formules écartées) et codé : `consultant/src/completude_erp.php` ; « tout est api tf buddy ».
+
+| Fichier | Ce que c'est |
+|---|---|
+| `ecran.png` | **l'écran livré** (site assemblé, l'API remplacée par la réponse calculée sur les mêmes données) : sans les formules (groupe « Bundle & Promotion », 25 902 €), 602 901 € de ventes, 2 jauges sur 8 au-dessus de 95 % |
+| `apres.png` | une section du rail « Complétude ERP » : la page des jauges, puis les pages où l'on complète (Catégories et sections, Recettes à corriger, Paramétrage produits) ; huit jauges en trois groupes, chacune pondérée par les ventes, avec ce qui manque le plus et la page où le compléter |
+
+**Données réelles, lues en lecture seule le 29/11/2026** : les ventes par produit des 8 dernières semaines des magasins 2,
+3, 4, 5 (`/shops/{id}/statistics/sales/product-category-groups`, 628 804 € TTC), `/product-categories`, les fiches des
+produits (`/shops/{id}/products/available`, 96,6 % du CA retrouvé). Couleurs : vert à 95 % et plus, or de 80 à 95 %, rouge
+en dessous.
+
+| Jauge | Mesure | Complet |
+|---|---|---|
+| Catégorie → section | la catégorie a une zone de production | 73,5 % |
+| Produit → secteur | le produit a un `sector_id` | 53,2 % |
+| Recette liée | le produit a un `id_recipe` | 93,5 % |
+| Coût complet | `margin_status` COMPLETE | 69,7 % |
+| Coût plausible | le coût ne dépasse pas la vente nette | 96,9 % |
+| Coût sur achats réels | sans `uses_reference_prices` | 86,6 % |
+| Allergènes | `allergene` ou `grouped_allergens` | 80,4 % |
+| Marge attendue | `expected_margin` renseignée | 57,7 % |
