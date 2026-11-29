@@ -454,7 +454,14 @@ class OrderController extends BaseController
         try {
             $report = $this->orderCollectorService->runManualCollector();
         } catch (\App\Exceptions\CustomException $e) {
+            // [445] Un passage (automatique toutes les 5 min ou un autre clic) est déjà en cours : pas un échec.
+            if ($e->getMessage() === 'COLLECTOR_BUSY') {
+                return $this->json(['message' => 'Pobieranie zamówień już trwa (automatyczne co 5 minut albo inny użytkownik) — odśwież stronę za minutę.', 'busy' => true], 409);
+            }
             return $this->json(['message' => $e->getMessage() === 'MISSING_FRANCHISE' ? 'Brak klientów franczyzowych (sklepów) w ERP.' : $e->getMessage()], 500);
+        } catch (\Throwable $e) {
+            error_log(date('Y-m-d H:i:s') . ' [order_manual_collector] ' . $e->getMessage());
+            return $this->json(['message' => 'Pobieranie zamówień przerwane : ' . \App\Services\Client\Order\OrderCollectorService::reasonText($e->getMessage())], 500);
         }
         // [261] Bilan réel : sans boutique configurée ni réponse, ce n'est pas un succès.
         $ok = $report['answered'] > 0;

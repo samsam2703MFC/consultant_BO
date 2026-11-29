@@ -238,6 +238,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
             . 'Réponds : « ' . tr_phrase_accueil() . ' »';
     }
     if ($texte !== '' && ($rd = tr_role_devine($texte)) !== null && ($ft = tr_fiche_texte($rd, true)) !== '') $l[] = $ft;   // la fiche du poste et ses leçons
+    if (isset($rd) && $rd !== null && ($jt = tr_jauge_texte($rd)) !== '') $l[] = $jt;   // son humeur, par ses seuils
     if (($d = tr_durees_reelles()) !== '') $l[] = $d;   // pour annoncer juste combien de temps il va chercher
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
     if ($ch !== '') { $l[] = $ch; tr_maj('ai_tro_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
@@ -414,6 +415,9 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         throw $e;
     }
     $d = tr_decouper($r['texte']);
+    if (!empty($d['role']) && tr_est_pdg() && ($jb = tr_jauge_bilan((string) $d['role'])) !== null && $jb !== $d['bilan']) {   // la jauge du poste impose son humeur
+        $d['bilan'] = $jb; $d['portrait'] = preg_replace('/_H[1-5]-[a-z\-]+\.svg$/', sprintf('_H%d-%s.svg', $jb, TR_BILANS[$jb]), (string) $d['portrait']);
+    }
     if ($equipe) { $d['equipe'] = tr_equipe(); $d['role'] = null; $d['portrait'] = null; }
     if (($r['stop'] ?? '') === 'refusal') { $d['humeur'] = 'gene'; if ($d['parole'] === '') $d['parole'] = 'Ça, je ne peux pas le traiter. Reformule autrement.'; }
     $mission = tr_val('SELECT id FROM ai_tro_missions WHERE question_id = ? AND parent_id IS NULL ORDER BY id DESC LIMIT 1', [$qid]);

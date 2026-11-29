@@ -47,7 +47,10 @@ foreach (['clientRepository' => $clients, 'issues' => $issues] as $prop => $valu
 // 1) Quatre boutiques sans adresse de webhooks (cas du serveur de test) : rien n'est récupéré, et c'est dit.
 $clients->rows = array_map(fn($i) => ['id' => $i, 'credentials' => '{}', 'franchisee_uid' => 'shop-' . $i], [1, 2, 3, 4]);
 $r = $svc->runManualCollector();
-expectOc($r === ['shops' => 4, 'not_configured' => 4, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0], 'bilan : 4 boutiques non configurées');
+$counts = array_intersect_key($r, array_flip(['shops', 'not_configured', 'unreachable', 'answered', 'imported', 'failed']));
+expectOc($counts === ['shops' => 4, 'not_configured' => 4, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0], 'bilan : 4 boutiques non configurées');
+// [445] Le bilan dit aussi pourquoi, boutique par boutique.
+expectOc($r['failures'] === [] && count($r['errors']) === 4 && str_contains($r['errors'][0], 'Brak adresu webhooków sklepu'), 'bilan : la raison de chaque boutique');
 expectOc($recorded() === 4, 'chaque boutique notée dans Stan wysyłek (cas « config » ouverts)');
 $msg = OrderCollectorService::reportMessage($r);
 expectOc(str_contains($msg, 'Sklepy : 4') && str_contains($msg, 'Bez adresu lub klucza sklepu w karcie klienta : 4') && !str_contains($msg, 'Odpowiedziały'), 'message : rien pris, raison donnée');

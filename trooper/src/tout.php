@@ -13,6 +13,7 @@ require_once __DIR__ . '/formation_postes.php';
 require_once __DIR__ . '/rapports.php';
 require_once __DIR__ . '/rapports_cockpit.php';
 require_once __DIR__ . '/controles_auto.php';
+require_once __DIR__ . '/jauges.php';
 require_once __DIR__ . '/claude.php';
 require_once __DIR__ . '/depots.php';
 require_once __DIR__ . '/outils.php';

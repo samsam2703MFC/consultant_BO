@@ -201,3 +201,10 @@ details.zone > summary { cursor: pointer; margin: 0; }
 .lien-poste img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: top; background: #f3eee8; }
 .lien-poste:hover span { color: var(--rubis); }
 .matrice tbody tr:hover td { background: rgba(141,29,44,.04); }
+
+/* Les 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas, et on divise par 5 ») : la tranche sous chaque portrait,
+   celle de maintenant soulignée. */
+.humeur .tranche { font: 600 12.5px 'Gotham', sans-serif; color: var(--rubis); margin: 2px 0 6px; }
+.humeurs.larges .carte.maintenant { box-shadow: 0 0 0 2px var(--rubis); }
+.seuils .champ input[type=number] { width: 110px; }
+td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }

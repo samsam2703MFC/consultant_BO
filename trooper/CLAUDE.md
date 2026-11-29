@@ -353,6 +353,22 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     /rapports/run/{id}`, les routes de ses contrôles automatiques, celles que citent ses points de contrôle et son modèle
     (cockpit, ou `/social` pour le community manager) ; un tableau par poste et celui de tous les postes ;
   - les contrôles automatiques et les derniers rapports sont aussi en tableaux.
+- **Les 5 humeurs par seuils** (29/11/2026, Sam : « seuil haut, bas, et on divise par 5, pour avoir les 5 shades of humor
+  of the agent ») : `src/jauges.php`. Chaque poste peut avoir sa JAUGE (réglage `humeurs.jauges`) : un indicateur — l'objectif
+  du jour du réseau (`tr_objectif_jour`), ou un chiffre lu en GET sur le cockpit ou le module Social, comme un contrôle
+  automatique (route, liste + groupe + filtre, champ ou `#etat=…`, réseau = somme ou moyenne des magasins ; pas de
+  `{shop}`, routes fermées refusées) —, un sens (plus haut = mieux, ou plus bas = mieux), un seuil bas et un seuil haut.
+  L'écart se divise en 5 tranches égales (`tr_jauge_humeur`, `tr_jauge_tranches`) : H1 au bon bout, H5 au mauvais,
+  au-delà des seuils H1 ou H5 ; la borne commune va à la meilleure tranche (« ≥ 100 », « 95 – 100 »… « < 85 » ; plus
+  bas = mieux : « ≤ 4 »… « > 16 »). Mesure gardée 10 min (`humeurs.mesure.<poste>`), sans Claude. Quand elle mesure,
+  c'est ELLE qui donne le bilan : dans le prompt du poste (`tr_jauge_texte` : seuils, tranches, « C'EST ton bilan »),
+  à la fin d'un rapport (`tr_rapport_finir`) et d'une réponse de poste au PDG (`tr_question`, portrait compris) ; sans
+  jauge ou sans mesure, il juge sur sa fiche, comme avant. D'origine (`TR_JAUGES_DEFAUT`) : l'assistant (objectif du
+  jour, 80 → 105 %), le financier (85 → 110 %), le contrôle qualité (photos d'hier à noter, plus bas = mieux, 0 → 20) ;
+  les autres à régler. Back office : page du poste → Ses 5 humeurs (la jauge, Mesurer maintenant, la tranche sous
+  chaque portrait, recalculée en direct, celle de maintenant encadrée), Résumé (l'humeur du moment), Troop → Humeurs
+  (les seuils de tous les postes, Mesurer tous les postes). Test : `php trooper/tests/jauges.php` (et `e2e_cockpit.php` :
+  87 % → H4).
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

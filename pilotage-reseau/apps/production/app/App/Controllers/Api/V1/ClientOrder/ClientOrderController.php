@@ -32,25 +32,11 @@ class ClientOrderController extends BaseController
         if(empty($data))
             ResponseHandler::sendError('MISSING_DATA', 400);
 
-        try {
-            $this->orderService->validateOrderFromApi($data);
-
-            $idOrder = $this->orderService->insertFromApiWithProforma($data);
-            if (!$idOrder) {
-                ResponseHandler::sendError('UNDEFINED_ERROR');
-            }
-
-            ResponseHandler::send(['data' => [
-                'internal_id_order' => $idOrder,
-                'order_reference' => $data['order_key'],
-                'status' => 'received']
-            ]);
-        } catch (CustomException $e) {
-            ResponseHandler::sendError('ORDER_ERROR:' . $e->getMessage(), $e->getCode());
-        } catch (\Exception $e) {
-            // Ogólna obsługa innych wyjątków
-            ResponseHandler::sendError('GENERAL_ORDER_ERROR', 500);
-        }
+        // [445] L'envoi des commandes par les boutiques (push) est remplacé par la récupération (pull, Bin/poller.php toutes
+        // les 5 minutes, « Pobierz zamówienia ») : la méthode d'insertion de cette route n'existe plus (commentée dans
+        // OrderService) et chaque appel finissait en erreur fatale PHP sans réponse JSON. Réponse claire à la place ; rien
+        // n'est écrit (cette route n'a pas d'authentification).
+        ResponseHandler::sendError('ORDER_PUSH_RETIRED: orders are pulled by the ERP from the shop (POST {webhooks_base_url}/webhooks/material-orders/pull every 5 minutes)', 410);
     }
 
     public function test()
