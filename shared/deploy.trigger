@@ -460,3 +460,4 @@
 2026-11-29T17:24:49Z Production : envoi des proformas et réponses aux réclamations vers les boutiques (cron) ; API interne contrôlée par appareil, journal d'abord
 2026-11-29T17:43:48Z Trooper : la fiche d'un poste en tableau, et « Tester la réponse » sur chaque question
 2026-11-29T17:46:48Z Trooper : l'ordre des choses — 1. questions et contrôles, 2. le scoring (en tableau), 3. l'humeur et le ton
+2026-11-29T17:49:18Z Complétude ERP : les produits, marge technique 2,85 (prix d'achat théorique et actuel) ; tout en HT
