@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "5a4a30b83192cbbb4573546ee642cdc5699a03f6",
-  "dernierCommitLuLe": "2026-11-28T04:59:58+01:00",
-  "passeLe": "2026-11-28",
+  "dernierCommitLu": "23699f0a70d45bde6444f81daeb55880d6ca45a3",
+  "dernierCommitLuLe": "2026-11-29T05:20:00+01:00",
+  "passeLe": "2026-11-29",
   "prochainNumero": 12,
   "themes": [
     {
@@ -675,6 +675,83 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-11-28"
+    },
+    {
+      "sujet": "Trooper (« Troop »), l'assistant vocal du PDG : page /trooper/, voix, dictée, SMS, outils, PWA et correctifs",
+      "sources": [
+        "f794326e",
+        "d3208fdb",
+        "552abf65",
+        "7f42b26f",
+        "e6cb54c9",
+        "30bda41a",
+        "bb167b08",
+        "dc5e910f",
+        "9dfd14fe",
+        "25f3729e",
+        "335158fc",
+        "19c7f985",
+        "…"
+      ],
+      "raison": "écran du siège (PDG)",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Contrôles des tâches : le contrôle IA automatique des photos toutes les 30 min, SMS à Sam, ligne « Contrôle automatique » dans la bande de l'assistant IA",
+      "sources": [
+        "6ad9fb39",
+        "ce2136f8",
+        "5329b81e"
+      ],
+      "raison": "écran du siège (cockpit) ; l'IA propose seulement, rien ne change en magasin",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Dashboard magasin au design system, toutes les pages",
+      "sources": [
+        "1d59128a",
+        "2b7de118",
+        "…"
+      ],
+      "raison": "changement d'apparence sans nouveau geste ; suivi par la routine SOP du dashboard magasin (ART-PIL-01, SOP-PIL-01)",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Paramétrage et Analyse des produits : toutes les pages du catalogue du panel (500 au plus avant)",
+      "sources": [
+        "329263c9",
+        "1ab599c8"
+      ],
+      "raison": "changement interne",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Commercial : l'ancienne adresse /consulant_bo/commercial/ renvoie au portail ; réponse HTML de l'API",
+      "sources": [
+        "9159a81f"
+      ],
+      "raison": "changement interne",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Vidéos Bureaux (26-03) et Paramètres (24-01) retournées",
+      "sources": [
+        "d449b5a4",
+        "cc705f74"
+      ],
+      "raison": "contenu des vidéos remis à l'écran du jour, sans nouveau geste",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "SOP du dashboard magasin (article v1.12 et v1.13, SOP v1.9 et v1.10) ; Manuel opératoire, thème 11 publié ; Manuels du 29/11",
+      "sources": [
+        "3c9c044a",
+        "78722d11",
+        "6339e1f2",
+        "e1466963"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-11-29"
     }
   ],
   "misesAJourSignalees": [
@@ -862,6 +939,56 @@
         "40be275a"
       ],
       "le": "2026-11-28"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l'onglet Mon catalogue",
+      "change": "pages de la marque rendues comme le Marketing (couverture B Papier, pages 2 et avant-dernière A Papier avec lettrine, dernière page C Rubis) ; présentation de gamme : images en haut, en bas, à gauche, à droite ou en pleine page, l'illustration de la gamme comme image ; mises en page « 1 image » et « 2 images » ; la liste vide dit d'où viennent les catalogues de la marque (28/11)",
+      "sources": [
+        "1fe31bfb",
+        "a12130181",
+        "f908c0cd",
+        "8de5a10a",
+        "660bf914"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.68",
+      "titre": "Le dashboard : Vendre › Clients (particuliers, entreprises B2B, bureaux)",
+      "change": "Particuliers : colonne et jauge « Compte en ligne » (filtre Tous · En ligne · Pas de compte), « Nettoyer la base » (aperçu avant → après, annulable), filtre « Nom incomplet », colonne « Fidélité » (Découverte … Fanbase) et radar dans la fiche, fiche serrée, frise des 90 jours (« Ses passages ») et ticket du passage au clic ; Bureaux › demandes hors zone : « Créer le bureau » ouvre l'assistant « Ajouter un bureau » pré-rempli, la poubelle, bouton « Nouveau bureau en développement » retiré ; un formulaire bureau envoie un SMS au GSM du franchisé (Paramètres › Alertes SMS) (28/11)",
+      "sources": [
+        "75c06770",
+        "d6a8246e",
+        "c8051a41",
+        "3d7aaba6",
+        "13870b57",
+        "1bbda5c8",
+        "ba3171dd",
+        "5e9f3732",
+        "58d67fb6"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.48",
+      "titre": "Le dashboard : l'onglet Fidélité",
+      "change": "Fidélité › Cartes de fidélité : interrupteur Particuliers · Entreprises, résumé, « À corriger », cartes dessinées (timbres, points) et bingo de la saison par public, sociétés en tuiles (28/11)",
+      "sources": [
+        "138f21cd",
+        "74b83375",
+        "c70d9c21"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.37",
+      "titre": "Le dashboard : l'onglet Opérationnel",
+      "change": "La vitrine repliée par défaut, son bilan sur une ligne (« N produits vont manquer · X € à sauver ») ; un clic la déplie, « À corriger » l'ouvre sur la durée de vie concernée (28/11)",
+      "sources": [
+        "7f6d5e3d"
+      ],
+      "le": "2026-11-29"
     }
   ],
   "regles": [
