@@ -56,6 +56,12 @@ class ComplaintService
         return $this->complaintRepository->getById($id);
     }
 
+    /** La réclamation elle-même (table complaint) : pour renvoyer sa décision au panel (29.11.2026). */
+    public function findComplaint(int $id): array
+    {
+        return $this->complaintRepository->first(['id' => $id]) ?: [];
+    }
+
     public function realise($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {

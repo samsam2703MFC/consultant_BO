@@ -138,6 +138,11 @@ $nextShipping = $next_shipping ?? [];
                             $waitClass = $waitDays === null ? '' : ($waitDays > 7 ? 'at-pill-danger' : ($waitDays >= 3 ? 'at-pill-warn' : 'at-pill-muted'));
 
                             $nextShip = $nextShipping[$complaint['id_customer'] ?? 0] ?? null;
+                            // Decyzja → sklep (29.11.2026) : ostatnie wysłanie decyzji do systemu franczyzy (n_complaint_shop_sync).
+                            $shopSync = $complaint['shop_sync'] ?? null;
+                            $shopFailed = $shopSync && !(int) $shopSync['sent'];
+                            $shopWhen = $shopSync && strtotime((string) $shopSync['attempted_at']) ? date('d.m.Y H:i', strtotime($shopSync['attempted_at'])) : '';
+                            $isDecided = in_array($accStatus, ['ACCEPTED', 'REJECTED'], true);
                             $quick = [
                                 'id' => $cid,
                                 'status' => $accStatus ?: 'NEW',
@@ -147,6 +152,8 @@ $nextShipping = $next_shipping ?? [];
                                 'product' => $productName,
                                 'customer' => $customerName,
                                 'nextShip' => $nextShip ? date('d/m/Y', strtotime($nextShip)) : null,
+                                'accepted' => $acceptedQty !== null ? (float) $acceptedQty : null,
+                                'shopError' => $shopFailed ? (string) ($shopSync['message'] ?? '') : null,
                             ];
                             ?>
 
@@ -179,6 +186,9 @@ $nextShipping = $next_shipping ?? [];
                                                         <?php else: ?>
                                                             <span class="at-pill at-pill-warn" title="Grupa produkcji jeszcze nie potwierdziła na tablecie"><i class="bi bi-eye-slash"></i> grupa nie widziała</span>
                                                         <?php endif; ?>
+                                                    <?php endif; ?>
+                                                    <?php if ($shopFailed): ?>
+                                                        <span class="at-pill at-pill-danger" title="<?= htmlspecialchars('Wysłano ' . $shopWhen . ' — ' . ($shopSync['message'] ?? '')) ?>"><i class="bi bi-exclamation-triangle"></i> sklep nie przyjął decyzji</span>
                                                     <?php endif; ?>
                                                 </div>
                                                 <div class="text-muted small">
@@ -274,6 +284,13 @@ $nextShipping = $next_shipping ?? [];
                                             <i class="bi bi-x"></i> Odrzuć
                                         </button>
                                         <span class="at-quick-hint">Decyzja trafia do systemu franczyzy.</span>
+                                    </div>
+                                <?php elseif ($isDecided && $shopFailed): ?>
+                                    <div class="at-quick" data-complaint="<?= htmlspecialchars(json_encode($quick, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
+                                        <button class="btn btn-sm btn-outline-danger" type="button" data-quick="resend">
+                                            <i class="bi bi-send"></i> Wyślij ponownie do sklepu
+                                        </button>
+                                        <span class="at-quick-hint">Decyzja zapisana w ERP, sklep jej nie przyjął (<?= htmlspecialchars($shopWhen) ?>) : <?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></span>
                                     </div>
                                 <?php endif; ?>
 
@@ -430,11 +447,26 @@ $nextShipping = $next_shipping ?? [];
 
                                                         <?php if ($accStatus === 'REJECTED' || $accStatus === 'ACCEPTED'): ?>
 
-                                                            <div class="alert alert-light border mb-0">
+                                                            <div class="alert alert-light border mb-2">
                                                                 <div class="fw-semibold">Archiwum</div>
                                                                 <div class="text-muted small">
-                                                                    Ten wpis jest zamknięty — brak dostępnych akcji.
+                                                                    Decyzja podjęta — wpis zamknięty.
                                                                 </div>
+                                                            </div>
+
+                                                            <?php /* Decyzja → sklep (29.11.2026) : czy system franczyzy ją przyjął. */ ?>
+                                                            <?php if ($shopSync && !$shopFailed): ?>
+                                                                <div class="small text-success mb-2"><i class="bi bi-check2-circle"></i> Sklep przyjął decyzję (<?= htmlspecialchars($shopWhen) ?>).</div>
+                                                            <?php elseif ($shopFailed): ?>
+                                                                <div class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> Sklep nie przyjął decyzji (<?= htmlspecialchars($shopWhen) ?>)
+                                                                    <div class="text-muted"><?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></div></div>
+                                                            <?php else: ?>
+                                                                <div class="small text-muted mb-2">Brak zapisu wysłania do sklepu (decyzja sprzed 29.11.2026 albo klient bez sklepu).</div>
+                                                            <?php endif; ?>
+                                                            <div class="d-grid" data-complaint="<?= htmlspecialchars(json_encode($quick, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
+                                                                <button class="btn btn-sm <?= $shopFailed ? 'btn-danger' : 'btn-outline-secondary' ?>" type="button" data-quick="resend">
+                                                                    <i class="bi bi-send"></i> Wyślij ponownie do sklepu
+                                                                </button>
                                                             </div>
 
                                                         <?php elseif ($accStatus === 'IN_REVIEW'): ?>
@@ -534,6 +566,16 @@ $nextShipping = $next_shipping ?? [];
         return '';
     }
 
+    // Decyzja → sklep (29.11.2026) : decyzja zapisana w ERP — czy system franczyzy ją przyjął ? null = tak (albo nie dotyczy).
+    function shopProblem(result) {
+        const s = result && result.shop;
+        return s && s.sent === false && !s.skipped ? (s.message || 'sklep nie podał powodu') : null;
+    }
+    function savedButShopRefused(problem) {
+        showSnack(false, 'Zapisano w ERP, ale sklep nie przyjął decyzji : ' + problem + ' — « Wyślij ponownie do sklepu » na reklamacji.');
+        setTimeout(() => location.reload(), 5000);
+    }
+
     function patchComplaint(id, payload) {
         return api(`/ajax/franchise-complaints/${id}`, { method: 'PATCH', data: payload }).then(result => {
             if (!result.ok) throw new Error(result.description || result.message || 'Błąd aktualizacji');
@@ -601,7 +643,11 @@ $nextShipping = $next_shipping ?? [];
             if (btn) btn.disabled = true;
             const first = c.status === 'NEW' ? patchComplaint(c.id, { acceptance_status: 'IN_REVIEW' }) : Promise.resolve();
             first.then(() => patchComplaint(c.id, res.value))
-                .then(() => { showSnack(true, 'Reklamacja uznana'); setTimeout(() => location.reload(), 800); })
+                .then((r) => {
+                    const problem = shopProblem(r);
+                    if (problem) { savedButShopRefused(problem); return; }
+                    showSnack(true, 'Reklamacja uznana'); setTimeout(() => location.reload(), 800);
+                })
                 .catch(err => { showSnack(false, err.message || 'Błąd komunikacji'); if (btn) btn.disabled = false; });
         });
     }
@@ -613,7 +659,50 @@ $nextShipping = $next_shipping ?? [];
         if (btn.dataset.quick === 'accept') quickAccept(c, btn);
         if (btn.dataset.quick === 'review') acceptComplaint(c.id, btn);
         if (btn.dataset.quick === 'reject') rejectComplaint(c.id, btn);
+        if (btn.dataset.quick === 'resend') resendToShop(c, btn);
     });
+
+    // Decyzja → sklep (29.11.2026) : wyślij ponownie decyzję już zapisaną w ERP. Sklep może liczyć inaczej niż ERP
+    // (karton « 6 x 1 l » = 1 w sklepie, 6 szt. tutaj) : ilość dla sklepu jest do poprawienia, ilość w ERP się nie zmienia.
+    function resendToShop(c, btn) {
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+        const withQty = !c.nonProduct && c.status === 'ACCEPTED' && c.accepted !== null;
+        const html = `<div class="text-start">
+                ${c.shopError ? `<div class="alert alert-danger py-2 small">Ostatnia odpowiedź sklepu : ${esc(c.shopError)}</div>` : ''}
+                ${c.nonProduct ? '' : `<p class="mb-2"><strong>${esc(c.product)}</strong><br><span class="text-muted">${esc(c.customer)} · zgłoszono ${c.qty} szt.${c.accepted !== null ? ' · uznano ' + c.accepted + ' szt.' : ''}</span></p>`}
+                ${withQty ? `<label class="form-label" for="shop_qty">Ilość uznana — w jednostkach sklepu</label>
+                <input id="shop_qty" type="number" class="form-control" min="0" step="1" max="${c.accepted}" value="${c.accepted}">
+                <div class="form-text">Jeśli sklep liczy w kartonach, wpisz liczbę kartonów (np. « 6 x 1 l » : 6 szt. = 1). Ilość w ERP się nie zmienia.</div>` : ''}
+            </div>`;
+        Swal.fire({
+            title: 'Wyślij decyzję ponownie do sklepu',
+            html,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Wyślij',
+            cancelButtonText: 'Anuluj',
+            preConfirm: () => {
+                if (!withQty) return {};
+                const q = parseFloat(document.getElementById('shop_qty')?.value ?? '');
+                if (Number.isNaN(q) || q < 0) { Swal.showValidationMessage('Podaj poprawną ilość (>= 0).'); return false; }
+                if (q > c.accepted) { Swal.showValidationMessage('Nie więcej niż uznano w ERP (' + c.accepted + ' szt.).'); return false; }
+                return { shop_qty: q };
+            }
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            if (btn) btn.disabled = true;
+            api(`/ajax/franchise-complaints/${c.id}/resend`, { method: 'POST', data: res.value })
+                .then(result => {
+                    if (!result.ok) { showSnack(false, result.message || 'Błąd wysyłania'); if (btn) btn.disabled = false; return; }
+                    const s = result.shop || {};
+                    if (s.sent) { showSnack(true, 'Sklep przyjął decyzję.'); setTimeout(() => location.reload(), 800); return; }
+                    if (s.skipped) { showSnack(false, s.message || 'Klient bez połączenia ze sklepem.'); if (btn) btn.disabled = false; return; }
+                    showSnack(false, 'Sklep znów nie przyjął decyzji : ' + (s.message || 'sklep nie podał powodu'));
+                    setTimeout(() => location.reload(), 5000);
+                })
+                .catch(() => { showSnack(false, 'Błąd komunikacji'); if (btn) btn.disabled = false; });
+        });
+    }
 
     function acceptComplaint(id, btn) {
         updateComplaint(id, { acceptance_status: 'IN_REVIEW' }, btn, 'Reklamacja przyjęta do weryfikacji');
@@ -787,6 +876,8 @@ $nextShipping = $next_shipping ?? [];
         })
             .then(result => {
                 if (result.ok) {
+                    const problem = shopProblem(result);
+                    if (problem) { savedButShopRefused(problem); return; }
                     showSnack(true, result.description || successMsg || 'Zapisano');
                     setTimeout(() => location.reload(), 800);
                 } else {
