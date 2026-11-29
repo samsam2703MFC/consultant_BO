@@ -72,9 +72,11 @@ function tr_outils(string $role): array {
                 ['numero', 'message']),
         ], !tr_facebook_actif() ? [] : [
             // Les posts Facebook (29/11/2026, src/facebook.php) : par le module Social, au jeton de service des portails.
-            tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, la photo). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Image : une photo EXISTANTE par son adresse https (photo produit du catalogue via cockpit_lire, ou médiathèque via marketing_module_lire /media-assets) ; sans photo convenable, un post texte. Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme.",
+            tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles), lu à sa source (le module Social). À lire AVANT de composer un visuel : seul ce qu'il contient est admis.", []),
+            tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Le visuel : compose-le en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme.",
                 ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais, si la Page est bilingue (facultatif)'),
-                 'image' => $s('adresse https d\'une photo existante (facultatif)'), 'lien' => $s('lien à mettre sous le post (facultatif)'),
+                 'visuel' => $s('le visuel en SVG complet, au design system (viewBox 0 0 1080 1350 de préférence) ; facultatif'),
+                 'image' => $s('ou : adresse https d\'une photo existante (facultatif)'), 'lien' => $s('lien à mettre sous le post (facultatif)'),
                  'pages' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (« Halle ») ; vide = la page de la marque'],
                  'titre' => $s('titre court, pour le calendrier')], ['texte']),
             tr_o('publier_post_facebook', "Publie MAINTENANT un post Facebook préparé (action en attente). SEULEMENT quand le PDG le demande en toutes lettres dans son dernier message (« poste-le », « publie-le ») : jamais de toi-même, jamais sur un « ok » vague. Sinon, il le publie lui-même avec le bouton de l'écran.",
@@ -250,7 +252,8 @@ function tr_outil_statut(string $nom, $in): array {
         'etat_missions' => ['concentre', 'Je regarde où en sont les missions'],
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
-        'preparer_post_facebook' => ['idee', 'Je prépare le post Facebook'],
+        'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
+        'design_system_visuels' => ['lit-code', 'Je relis le design system'],
         'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
@@ -391,6 +394,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
                 return ["Pull request #$id en attente : le PDG voit la proposition (" . count($f) . " fichier(s) dans {$d['nom_complet']}) et doit la confirmer sur l'écran. Rien n'est encore envoyé.", false];
             }
+            case 'design_system_visuels':
+                return [tr_ds_texte(), false];
             case 'preparer_post_facebook':
                 return tr_fb_preparer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true), $ctx);
             case 'publier_post_facebook': {

@@ -30,6 +30,8 @@ putenv("FAUX_JOURNAL=$journal");
 putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
 putenv('TROOPER_SOCIAL_URL=http://127.0.0.1:18935');
 putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
+putenv('TROOPER_DS_URL=http://127.0.0.1:18935/');
+putenv('TROOPER_MARKETING_URL=http://127.0.0.1:18935');
 putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
 $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", __DIR__ . '/faux_claude.php'], [1 => ['file', "$tmp/faux.log", 'a'], 2 => ['file', "$tmp/faux.log", 'a']], $p1, null, null);
@@ -409,6 +411,36 @@ $af2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'facebook' ORDER
 [$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $af2]);
 ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$af2]) === 'fait'
     && str_contains((string) tr_val('SELECT resultat FROM troop_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
+
+echo "Les visuels au design system\n";
+$dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
+ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')
+    && str_contains($dsT, 'logo-clair') && str_contains($dsT, 'ds-p-croissant (Croissant)') && str_contains($dsT, 'Pastille Ruby'), substr($dsT, 0, 400));
+$svgOk = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#8D1D2C"/>'
+    . '<text x="540" y="500" text-anchor="middle" font-family="GC VANK" font-size="120" fill="#F5EFE4">FERMÉ LUNDI</text>'
+    . '<text x="540" y="620" text-anchor="middle" style="font-family:\'Gotham Light\';fill:#F5EFE4" font-size="40">Réouverture mardi</text>'
+    . '<image href="ds-p-croissant" x="390" y="700" width="300" height="120"/><image href="logo-clair" x="390" y="1210" width="300" height="51"/></svg>';
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Fermé lundi', 'visuel' => $svgOk, 'pages' => ['Halle']], ['question_id' => $qf]);
+$vis = $fbEtat()['visuels'] ?? [];
+$pngV = $vis ? base64_decode(substr((string) end($vis), strlen('data:image/png;base64,'))) : '';
+$dimV = $pngV !== '' ? getimagesizefromstring($pngV) : false;
+$apV = json_decode((string) tr_val("SELECT params FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1"), true);
+ok('le visuel au design system est rendu en PNG ×2 (2160×2700) et part au module Social ; l\'aperçu montre l\'image publiée', !$ev && $dimV && $dimV[0] === 2160 && $dimV[1] === 2700
+    && str_starts_with((string) ($apV['images'][0] ?? ''), 'https://social.test/uploads/'), $tv);
+$imgs = fn(): array => file_exists("$tmp/social.json.img") ? file("$tmp/social.json.img", FILE_IGNORE_NEW_LINES) : [];
+ok('sur la Page de Halle, qui a son logo : le logo du franchisé à la place du logo officiel', str_contains($tv, 'Logo : celui du franchisé') && in_array('/img/logo-halle.png', $imgs(), true)
+    && !in_array('/img/logo-white.png', $imgs(), true), $tv . ' | ' . implode(',', $imgs()));
+@unlink("$tmp/social.json.img");
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Fermé lundi', 'visuel' => $svgOk], ['question_id' => $qf]);
+ok('sur la page de la marque : le logo officiel', !$ev && str_contains($tv, "Logo : l'officiel de la marque") && in_array('/img/logo-white.png', $imgs(), true) && !in_array('/img/logo-halle.png', $imgs(), true), $tv);
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace(['GC VANK', 'fill="#8D1D2C"'], ['Arial', 'fill="red"'], $svgOk)], []);
+ok('une police ou une couleur hors design system : refusé, et il dit quoi corriger', $ev && str_contains($tv, 'police hors design system : Arial') && str_contains($tv, 'couleur hors design system : red'), $tv);
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace('ds-p-croissant', 'https://example.com/photo.png', $svgOk)], []);
+ok('une image venue d\'ailleurs que le design system, la médiathèque ou le catalogue : refusée', $ev && str_contains($tv, 'image refusée'), $tv);
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace('<rect', '<script>alert(1)</script><rect', $svgOk)], []);
+ok('rien d\'actif dans un visuel (script) : refusé', $ev && str_contains($tv, 'élément refusé'), $tv);
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace('0 0 1080 1350', '0 0 800 800', $svgOk)], []);
+ok('un format hors design system : refusé', $ev && str_contains($tv, 'format refusé'), $tv);
 
 echo "Une mission en vrais processus\n";
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission en vrai']);

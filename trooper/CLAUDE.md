@@ -158,6 +158,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Facebook » (`questions.php`, op confirmer) ou par `publier_post_facebook`, que le serveur refuse si la dernière
   question du PDG ne le demande pas en toutes lettres (`tr_fb_demande_explicite` : poste-le, publie-le…). Test : faux
   module `tests/faux_social.php`.
+- **Les visuels des posts, au design system SEULEMENT** (29/11/2026, Sam : « tu devrais pouvoir faire avec le design
+  system comme dans Claude », puis « attention, n'utiliser que les typos et le reste du design system — voir le
+  Marketing et la médiathèque ») : `src/visuel.php`. Le design system vient de SA source, `ds-catalogue.js` du module
+  Social (dépôt marketing, servi à `/marketing/social/`, `TROOPER_DS_URL`, lu une heure en cache `ds.cache`) : palette
+  (DS_FONDS, DS_TRAITS), étiquettes, logos, illustrations (`ds-…`). Outil `design_system_visuels` ; Troop compose le
+  visuel en SVG (`preparer_post_facebook`, paramètre `visuel`), le serveur le VÉRIFIE (`tr_visuel_verifier` : polices
+  `TR_DS_POLICES` — Vank, Gotham Medium, Gotham Light, Playwrite —, couleurs de la palette, images = logos et
+  illustrations par leur id, photos de la médiathèque du Marketing et du catalogue R2 ; ni script, ni lien, ni DOCTYPE ;
+  formats 1080×1350, 1080×1080, 1080×1920, 1200×630) et le rend en PNG ×2 (`rsvg-convert`, paquet `librsvg2-bin`
+  installé par `deploy.sh`, polices de la marque dans `trooper/visuel/polices` par un `fonts.conf` à part). Le PNG part
+  au module Social en `data:` (écrit sous ses uploads/). Essai à chaque déploiement : `worker.php visuel`.
+  **Le logo** (Sam : « le logo de la marque doit être l'officiel, et en fallback s'il n'y a pas le logo du
+  franchisé ») : le visuel pose le logo officiel (`logo-clair` / `logo-fonce`, DS_LOGOS) ; sur la Page d'UN magasin qui a
+  son logo dans le Marketing (catalogue → boutique, `GET /catalogue-charter/checks`, `logoUrl`, relu chaque jour,
+  `tr_logo_franchise`), le serveur met le logo du franchisé dans la même case.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web
