@@ -116,14 +116,33 @@ function tr_outils(string $role): array {
             tr_o('rapport_cockpit', "Le reporting du cockpit (Cockpit CEO) : demande un aperçu de ses blocs calculés (rien n'est envoyé par e-mail) et le lit en tableaux. Blocs : " . implode(', ', array_map(fn($k, $v) => "$k ($v)", array_keys(TR_BLOCS_COCKPIT), TR_BLOCS_COCKPIT)) . '. Pour un chiffre de réseau déjà calculé (CA N vs N-1, tâches, food cost, CA par ETP…), c\'est plus sûr que de le recalculer.',
                 ['blocs' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(TR_BLOCS_COCKPIT)]], 'periode' => ['type' => 'string', 'enum' => ['jour', 'semaine', 'mois'], 'description' => 'jour = hier, semaine = semaine passée, mois = mois passé'],
                  'magasins' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (vide = tout le réseau)']], ['blocs']),
-            tr_o('creer_controle', "Crée un contrôle automatique d'un poste (le PDG : « vérifie chaque jour à 18 h que les tâches de chaque magasin sont faites, sinon SMS au franchisé ») : une question oui / non, la route GET qui y répond (cockpit ou social ; {shop} = magasin par magasin), le chiffre à y lire (champ : a.b, dernier, # = combien), la règle, l'heure, et si oui / si non : rien, notification (une alerte dans Troop) ou sms (pdg, franchise du magasin, ou un numéro). Explore d'abord la route avec cockpit_lire pour trouver le bon champ. Le contrôle est créé INACTIF et testé (rien n'est envoyé) : le PDG l'active au back office (Rapports).",
+            tr_o('creer_controle', "Crée un contrôle automatique d'un poste (le PDG : « vérifie chaque jour à 18 h que les tâches de chaque magasin sont faites, sinon SMS au franchisé ») : une question oui / non, la route GET qui y répond (cockpit ou social ; {shop} = magasin par magasin), le chiffre à y lire (champ : a.b, dernier, # = combien), la règle, l'heure, et si oui / si non : rien, notification (une alerte dans Troop) ou sms (pdg, franchise du magasin, ou un numéro). Explore d'abord la route avec cockpit_lire pour trouver le bon champ. Le contrôle est créé INACTIF et testé (rien n'est envoyé) : le PDG l'active au back office. Son POINT HAUT et son POINT BAS (la part des magasins qui répondent oui, en %, pour H1 et H5) : demande-les TOUJOURS au PDG, ne les invente jamais. Préfère poste_question, qui fait aussi les questions chiffrées.",
                 ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'question' => $s('la question, finie par « ? »'), 'source' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_SOURCES)],
                  'chemin' => $s('la route GET, ex. /ventes/semaines?shop={shop}&vue=semaine&n=2 ; dates : {hier}, {aujourdhui}, {mois}, {mois_hier}'), 'champ' => $s('le chiffre à lire, ex. semaines.dernier.tickets ; avec une liste : un champ (taux) ou un comptage (#etat=a_noter)'),
                  'liste' => $s('si la route rend tous les magasins d\'un coup : la liste (ex. magasins, lignes)'), 'groupe' => $s('avec une liste : le champ qui nomme le magasin (ex. nom, shop)'), 'filtre' => $s('avec une liste : champ=valeur&… (ex. date={hier})'),
                  'operateur' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_OPERATEURS)], 'valeur' => $s('la valeur de la règle'), 'heure' => $s('HH:MM, ou vide = avec le rapport du poste'),
                  'si_oui_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_oui_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_oui_numero' => $s('si numero'), 'si_oui_message' => $s('message ({magasin}, {valeur}, {question})'),
-                 'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_non_numero' => $s('si numero'), 'si_non_message' => $s('message ({magasin}, {valeur}, {question})')],
-                ['poste', 'question', 'source', 'chemin', 'operateur']),
+                 'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_non_numero' => $s('si numero'), 'si_non_message' => $s('message ({magasin}, {valeur}, {question})'),
+                 'point_haut' => ['type' => 'number', 'description' => 'H1 : la part des magasins qui répondent oui (%), DITE par le PDG'], 'point_bas' => ['type' => 'number', 'description' => 'H5 : la part des magasins qui répondent oui (%), DITE par le PDG'],
+                 'poids' => ['type' => 'integer', 'description' => 'son poids dans le score du poste, 0 à 10 (1 par défaut)']],
+                ['poste', 'question', 'source', 'chemin', 'operateur', 'point_haut', 'point_bas']),
+            // le tableau des questions d'un poste, mis à jour par les ordres du PDG (29/11/2026, Sam : « évidemment, les tableaux
+            // seront mis à jour avec les ordres que je donne à chaque Trooper, à son poste », et « le Trooper doit toujours me
+            // demander, à chaque nouveau contrôle, quel est le point haut et bas »)
+            tr_o('poste_questions', "Le tableau des questions d'un poste : chaque question (un chiffre comparé à ses points, un oui / non magasin par magasin, ou à répondre dans son rapport), sa demande à l'API, son point haut (H1) et son point bas (H5), son poids, sa réponse et son % de l'objectif ; le score pondéré, l'humeur et le ton ; l'échelle. Lis-le avant de le changer.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']),
+            tr_o('poste_question', "Ajoute, change ou retire une question du tableau d'un poste, sur ORDRE du PDG. Sortes : chiffre (une route GET de la bibliothèque d'API, comparée à ses points), ouinon (un contrôle magasin par magasin, avec alerte ; une alerte SMS le crée INACTIF, le PDG l'active au back office), rapport (le poste y répond dans son rapport, sans poids). Pour chiffre et ouinon, le POINT HAUT (très content, H1) et le POINT BAS (pas content du tout, H5) : demande-les TOUJOURS au PDG avant de créer, ne les invente JAMAIS (le serveur refuse des points que le PDG n'a pas dits). Le normal (H3) est leur milieu ; pour « moins, c'est mieux », le point haut est le plus petit (ex. 0 réclamation en haut, 4 en bas). Explore la route avec cockpit_lire pour le bon champ.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'action' => ['type' => 'string', 'enum' => ['ajouter', 'modifier', 'retirer']],
+                 'cle' => $s('pour modifier ou retirer : la clé de la question (poste_questions : j:…, c:…, r:…)'), 'sorte' => ['type' => 'string', 'enum' => ['chiffre', 'ouinon', 'rapport']],
+                 'question' => $s('la question'), 'source' => ['type' => 'string', 'enum' => array_keys(TR_JAUGE_SOURCES)], 'chemin' => $s('la route GET de la bibliothèque, avec ses paramètres (ex. /fournisseurs/reclamations?mois=3)'),
+                 'liste' => $s('la liste des magasins dans la réponse (ex. lignes)'), 'groupe' => $s('le champ qui nomme le magasin (ex. magasin)'), 'filtre' => $s('champ=valeur&… ; aussi != > >= < <= (ex. ouverte=1&age>7)'),
+                 'champ' => $s('le chiffre lu : a.b, # (combien de lignes), #etat=a_noter'), 'agregat' => ['type' => 'string', 'enum' => array_keys(TR_JAUGE_AGREGATS)], 'unite' => $s('l\'unité (%, €, réclamations…)'),
+                 'point_haut' => ['type' => 'number', 'description' => 'H1, DIT par le PDG (oui / non : % des magasins oui)'], 'point_bas' => ['type' => 'number', 'description' => 'H5, DIT par le PDG'],
+                 'poids' => ['type' => 'integer', 'description' => '0 à 10 (1 par défaut)'], 'operateur' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_OPERATEURS)], 'valeur' => $s('ouinon : la valeur de la règle du oui'),
+                 'heure' => $s('ouinon : HH:MM, ou vide = avec le rapport'), 'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)],
+                 'si_non_message' => $s('ouinon : le message ({magasin}, {valeur}, {question})'), 'ou' => $s('rapport : où le poste le vérifie')], ['poste', 'action']),
+            tr_o('poste_echelle', "Règle l'échelle d'un poste, sur ORDRE du PDG : pour chaque humeur (1 très content … 5 pas content du tout), de … à … % de l'objectif et le ton qui va avec. Les humeurs non données gardent leur réglage.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'humeurs' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['n' => ['type' => 'integer'], 'de' => ['type' => ['number', 'null']], 'a' => ['type' => ['number', 'null']], 'ton' => ['type' => 'string']], 'required' => ['n']]]], ['poste', 'humeurs']),
             tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager ») ; poste « tous » : un rapport par poste (« fais les rapports de chaque poste »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
                 ['poste' => ['type' => 'string', 'enum' => array_merge(array_keys(TR_ROLES), ['tous'])]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
@@ -369,6 +388,9 @@ function tr_outil_statut(string $nom, $in): array {
         'fiche_poste' => ['lit-code', 'Je relis la fiche du poste'],
         'lancer_rapport' => ['delegue', 'Je lance le rapport du poste'],
         'creer_controle' => ['concentre', 'Je règle un contrôle automatique'],
+        'poste_questions' => ['lit-code', 'Je relis le tableau du poste'],
+        'poste_question' => ['concentre', 'Je mets à jour le tableau du poste'],
+        'poste_echelle' => ['concentre', 'Je règle l\'échelle du poste'],
         'rapport_cockpit' => ['cherche', 'Je demande son rapport au cockpit'],
         'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
@@ -403,7 +425,9 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             case 'rapport_cockpit':
                 return [tr_rapport_cockpit('', $txt('periode') ?: 'semaine', array_values(array_intersect(array_keys(TR_BLOCS_COCKPIT), (array) ($in['blocs'] ?? []))), (array) ($in['magasins'] ?? [])), false];
             case 'creer_controle': {
+                tr_points_dits($ctx, $in['point_haut'] ?? null, $in['point_bas'] ?? null);
                 $id = tr_controle_ecrire(['actif' => false] + $in);
+                tr_ctrl_ponderation_ecrire($id, $in['poids'] ?? 1, $in['point_haut'], $in['point_bas']);
                 $l = tr_controle_verifier(tr_controles()[array_search($id, array_column(tr_controles(), 'id'), true)], false);
                 return ["Contrôle #$id créé, INACTIF (le PDG l'active au back office → Rapports). Essai sans rien envoyer :\n"
                     . implode("\n", array_map(fn($x) => "- {$x['magasin']} : " . ($x['erreur'] ?? json_encode($x['valeur'], JSON_UNESCAPED_UNICODE)) . ' → ' . ($x['oui'] === null ? '❓' : ($x['oui'] ? 'oui' : 'non')), array_slice($l, 0, 20))), false];
@@ -417,6 +441,15 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return ["Rapport lancé (question #$q) : il arrive dans l'onglet Questions d'ici quelques minutes.", false];
             case 'fiche_poste':
                 return [tr_fiche_texte($txt('poste'), tr_est_pdg()) ?: 'poste inconnu ou désactivé', false];
+            case 'poste_questions': return [tr_poste_questions_texte($txt('poste')), false];
+            case 'poste_question': return [tr_poste_question_ordre($in, $ctx), false];
+            case 'poste_echelle': {
+                $e = tr_echelle($txt('poste'));
+                foreach ((array) ($in['humeurs'] ?? []) as $h) { $h = (array) $h; $n = (int) ($h['n'] ?? 0); if (!isset($e[$n])) continue;
+                    foreach (['de', 'a', 'ton'] as $k) if (array_key_exists($k, $h)) $e[$n][$k] = $h[$k]; }
+                tr_echelle_ecrire($txt('poste'), $e);
+                return ["Échelle du poste réglée :\n" . tr_poste_questions_texte($txt('poste')), false];
+            }
             case 'proposer_lecon': {
                 $champ = $txt('champ');
                 $id = tr_savoir_ajouter($txt('poste'), $champ !== '' ? 'fiche' : 'lecon', $champ, $txt('texte'), $txt('raison'), 'troop',

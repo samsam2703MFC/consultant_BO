@@ -63,7 +63,10 @@ tr_api(function () {
                 case 'rapport_lancer': tr_rapport_lancer((string) ($in['poste'] ?? ''), 'demande'); break;
                 case 'rapport_blocs': tr_rapport_blocs_ecrire((string) ($in['poste'] ?? ''), is_array($in['blocs'] ?? null) ? $in['blocs'] : []); break;
                 // Les contrôles automatiques (src/controles_auto.php).
-                case 'controle': $GLOBALS['TR_CTRL_ID'] = tr_controle_ecrire($in); break;
+                case 'controle': $GLOBALS['TR_CTRL_ID'] = tr_controle_ecrire($in);
+                    // son poids et ses points haut et bas (en % des magasins qui répondent oui), réglés avec lui
+                    if (isset($in['poids']) || isset($in['haut'])) tr_ctrl_ponderation_ecrire($GLOBALS['TR_CTRL_ID'], $in['poids'] ?? 1, $in['haut'] ?? 100, $in['bas'] ?? 80);
+                    break;
                 case 'controle_tester': {
                     $id = (int) ($in['id'] ?? 0); $c = null;
                     foreach (tr_controles() as $x) if ($x['id'] === $id) $c = $x;
@@ -89,7 +92,8 @@ tr_api(function () {
                 case 'jauge_essai': $GLOBALS['TR_JAUGE_ESSAI'] = tr_jauge_essai(is_array($in['jauge'] ?? null) ? $in['jauge'] : []); break;   // l'assistant : rien n'est enregistré
                 case 'jauge_supprimer': tr_jauge_supprimer((string) ($in['poste'] ?? ''), (string) ($in['id'] ?? '')); break;
                 case 'jauge_origine': tr_jauges_origine((string) ($in['poste'] ?? '')); break;
-                case 'jauge_combinaison': tr_jauge_combinaison_ecrire((string) ($in['poste'] ?? ''), (string) ($in['combinaison'] ?? '')); break;
+                case 'echelle': tr_echelle_ecrire((string) ($in['poste'] ?? ''), is_array($in['echelle'] ?? null) ? $in['echelle'] : []); break;   // H1 → H5 : de, à, le ton
+                case 'ctrl_ponderation': tr_ctrl_ponderation_ecrire((int) ($in['id'] ?? 0), $in['poids'] ?? null, $in['haut'] ?? null, $in['bas'] ?? null); break;
                 case 'jauge_mesurer': {
                     $role = (string) ($in['poste'] ?? '');
                     if ($role === 'tous') { foreach (array_keys(TR_ROLES) as $r) tr_jauge_mesurer($r, true); }
@@ -130,9 +134,11 @@ tr_api(function () {
         'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
         'jauges' => tr_jauges_bo(),
-        'jauge_sources' => TR_JAUGE_SOURCES, 'jauge_agregats' => TR_JAUGE_AGREGATS, 'jauge_types' => TR_JAUGE_TYPES, 'jauge_combinaisons' => TR_JAUGE_COMBINAISONS,
+        'jauge_sources' => TR_JAUGE_SOURCES, 'jauge_agregats' => TR_JAUGE_AGREGATS, 'jauge_types' => TR_JAUGE_TYPES,
         'jauge_id' => $GLOBALS['TR_JAUGE_ID'] ?? null, 'jauge_essai' => $GLOBALS['TR_JAUGE_ESSAI'] ?? null,
         'jauge_ops' => TR_JAUGE_OPS, 'jauge_bibliotheque' => TR_JAUGE_BIBLIOTHEQUE,
+        // la bibliothèque complète : les lectures du cockpit (son routeur) et du Social
+        'api_bibliotheque' => ['cockpit' => tr_api_bibliotheque(), 'social' => TR_SOCIAL_BIBLIOTHEQUE],
         'danse' => tr_danse_cfg(),
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),

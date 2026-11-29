@@ -456,3 +456,4 @@
 2026-11-29T16:39:22Z Trooper : la jauge et les 5 humeurs d'un poste en tableaux
 2026-11-29T16:56:29Z Trooper : le tableau des indicateurs de chaque poste (demandes à l'API, seuils, magasin par magasin) et son assistant
 2026-11-29T17:18:59Z Complétude ERP : par pièce, le prix de vente à monter ou le prix d'achat à baisser pour 37 % de food cost
+2026-11-29T17:32:52Z Trooper : contrôles et rapport en un tableau de questions pondérées (points haut et bas, échelle et ton), bibliothèque d'API, assistant, ordres à Troop
