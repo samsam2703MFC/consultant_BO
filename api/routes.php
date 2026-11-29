@@ -192,6 +192,7 @@ return static function (Router $router): void {
     $router->put($shopBase . '/order-form',                        [$shopCatalogues, 'saveShopOrderForm'], true);
     $router->get($shopBase . '/order-form/document',               [$shopCatalogues, 'shopOrderFormDocument'], true);
     $router->post($shopBase . '/order-form/print-links',           [$shopCatalogues, 'shopOrderFormPrintLink'], true);
+    $router->post($shopBase . '/order-form/previews',              [$shopCatalogues, 'shopOrderFormPreview'], true);
     // L'assistant du franchisé : Vérifier · Imprimer · Diffuser (son catalogue, ou celui de la marque reçu).
     foreach (['catalogues', 'brand-catalogues'] as $kind) {
         $router->get($shopBase . '/' . $kind . '/{id}/checks',          [$shopCatalogues, 'checks'], true);

@@ -7574,6 +7574,7 @@ $promoRouter->get($SB . '/order-form', [$bonShop, 'shopOrderForm'], true);
 $promoRouter->put($SB . '/order-form', [$bonShop, 'saveShopOrderForm'], true);
 $promoRouter->get($SB . '/order-form/document', [$bonShop, 'shopOrderFormDocument'], true);
 $promoRouter->post($SB . '/order-form/print-links', [$bonShop, 'shopOrderFormPrintLink'], true);
+$promoRouter->post($SB . '/order-form/previews', [$bonShop, 'shopOrderFormPreview'], true);
 $pdo->exec('DELETE FROM mar_shop_order_form');
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
 AuthContext::clear();
@@ -7633,6 +7634,23 @@ check('bon de la boutique : produit hors de SON webshop, langue, titre ou champ 
     $refusBon === ['422:products[0]', '422:products[0]', '422:langs', '422:langs', '422:title', '422:couleur']
         && ($autreBon['body']['data']['configured'] ?? null) === false && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x'),
     json_encode([$refusBon, $autreBon['body']]));
+// L'aperçu du brouillon (29/11/2026, « la visualisation doit être quasi instantanée ») : composé, rien d'écrit.
+$apB = call($promoRouter, 'POST', $SA4 . '/order-form/previews', ['lang' => 'nl'], ['title' => 'Kerst', 'langs' => ['nl'], 'products' => [11],
+    'conditions' => ['pickup' => true, 'pickupSlots' => [['date' => '2026-12-25', 'from' => '08:00', 'to' => '12:00']], 'contact' => ['phone' => '', 'email' => ''], 'webshopUrl' => 'https://webshop.example.be/?shop=9104']]);
+$ap = $apB['body']['data'] ?? [];
+$refusAp = [];
+foreach ([['products' => [999999]], ['products' => [11], 'conditions' => ['pickupSlots' => [['date' => '2026-12-25', 'from' => '12:00', 'to' => '8:00']]]], ['products' => [11], 'couleur' => 'rouge'], ['products' => [11], 'conditions' => 'non']] as $mauvais) {
+    $r = call($promoRouter, 'POST', $SA4 . '/order-form/previews', [], $mauvais);
+    $refusAp[] = $r['status'] . ':' . ($r['body']['error']['details'][0]['field'] ?? '');
+}
+check('bon de la boutique : l’aperçu du brouillon — ses produits, sa langue, ses jours de retrait — sans rien écrire ; mêmes refus (422) qu’à l’enregistrement',
+    $apB['status'] === 200 && count(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $ap['categories'] ?? []))) === 1
+        && ($ap['labels']['subtitle'] ?? '') === 'Kerst · ' . ($ap['version']['shop']['name'] ?? 'x')
+        && in_array('Afhalen: vr 25/12 van 8:00 tot 12:00.', $ap['conditions']['lines'] ?? [], true)
+        && $refusAp === ['422:products[0]', '422:conditions.pickupSlots[0].to', '422:couleur', '422:conditions']
+        && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x')
+        && (call($promoRouter, 'GET', $SA4 . '/order-conditions')['body']['data'] ?? null) === $cs,
+    json_encode([$apB['body']['error'] ?? null, $ap['labels'] ?? null, $ap['conditions']['lines'] ?? null, $refusAp], JSON_UNESCAPED_UNICODE));
 $lienBb = call($promoRouter, 'POST', $SA4 . '/order-form/print-links', [], ['lang' => 'fr']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 $pubBb = call($promoRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . ($lienBb['body']['data']['token'] ?? '') . '/order-form', ['lang' => 'nl']);
