@@ -117,14 +117,12 @@
           <div class="ligne" style="margin-top:12px"><label class="interrupteur"><input type="checkbox" id="crier" ${h.crier ? 'checked' : ''}>Troop crie quand quelque chose ne va pas</label><span class="esp"></span><button class="btn" id="h-ok">Enregistrer</button></div></div>
         <div class="carte"><h2>Caractère</h2><p class="aide">Les curseurs de sa table (une nouvelle version à chaque changement ; les conversations en cours l'apprennent).</p>
           ${curseur('humour', 'Humour')}${curseur('franchise', 'Franchise')}${curseur('concision', 'Concision')}${curseur('autonomie', 'Autonomie')}</div>
-        <div class="carte"><div class="ligne"><h2 style="margin:0">Les indicateurs de chaque poste</h2><span class="esp"></span><button class="btn petit fonce" id="jauges-mesurer">Mesurer tous les postes</button></div>
-          <p class="aide" style="margin:4px 0 8px">Chaque poste, ses demandes à l'API et leurs seuils ; l'écart divisé par 5 donne les tranches H1 → H5, et la tranche où tombe la réponse donne son humeur. Se règle sur la page du poste (onglet Indicateurs).</p>
-          <div class="defile"><table class="grille indic-tab"><thead><tr><th>Poste</th><th>Indicateur</th><th>Demande à l'API</th><th class="c">Seuil bas</th><th class="c">Seuil haut</th>${[1, 2, 3, 4, 5].map(n => `<th class="c">${J.hb(n)}</th>`).join('')}<th class="c">Maintenant</th><th class="c">Humeur</th></tr></thead><tbody>
-          ${S.postes.map(p => { const g = J.g(p.id), tete = `<td rowspan="${Math.max(1, g.lignes.length)}" class="poste-cell"><button class="btn petit" data-aller="poste:${p.id}/indicateurs">${esc(p.nom)} ›</button><div style="margin-top:6px">${J.hb((g.mesure || {}).humeur)}</div></td>`;
-            if (!g.lignes.length) return `<tr>${tete}<td colspan="11"><small>pas d'indicateur : il juge sur sa fiche</small></td></tr>`;
-            return g.lignes.map((j, i) => { const x = J.m(p.id, j.id), tr = J.tranches(j); return `<tr>${i ? '' : tete}<td><b>${esc(j.indicateur)}</b><small>${j.sens === 'bas' ? 'plus bas = mieux' : 'plus haut = mieux'}</small></td><td>${J.demande(j)}</td>
-              <td class="c">${J.nb(j.bas)}${esc(J.u(j))}</td><td class="c">${J.nb(j.haut)}${esc(J.u(j))}</td>${[1, 2, 3, 4, 5].map(n => `<td class="c tr-cell ${x && x.humeur === n ? 'on h' + n : ''}">${J.texte(tr[n], '', j.sens)}</td>`).join('')}
-              <td class="c">${J.valeur(j, x)}</td><td class="c">${J.hb(x && x.humeur)}</td></tr>`; }).join(''); }).join('')}</tbody></table></div></div>`;
+        <div class="carte"><div class="ligne"><h2 style="margin:0">Le score de chaque poste</h2><span class="esp"></span><button class="btn petit fonce" id="jauges-mesurer">Mesurer tous les postes</button></div>
+          <p class="aide" style="margin:4px 0 8px">Ses questions pondérées, leur score en % de l'objectif (100 % = le normal = H3), son humeur et son ton. Chaque poste se règle sur sa page (onglets Questions et contrôles, Ses 5 humeurs).</p>
+          <div class="defile"><table class="grille indic-tab"><thead><tr><th>Poste</th><th class="c">Chiffres</th><th class="c">Oui / non</th><th class="c">Dans le rapport</th><th class="c">Score</th><th class="c">Humeur</th><th>Son ton</th></tr></thead><tbody>
+          ${S.postes.map(p => { const qs = J.questions(p), m = J.g(p.id).mesure, n = so => qs.filter(x => x.sorte === so).length;
+            return `<tr><td><button class="btn petit" data-aller="poste:${p.id}/questions">${esc(p.nom)} ›</button></td><td class="c">${n('chiffre')}</td><td class="c">${n('ouinon')}</td><td class="c">${n('rapport')}</td>
+              <td class="c"><b>${m ? J.pct(m.score) : '—'}</b></td><td class="c">${J.hb(m && m.humeur)}</td><td><small>${m && m.ton ? esc(m.ton) : ''}</small></td></tr>`; }).join('')}</tbody></table></div></div>`;
     },
     danses() {
       const d = S.danse, h = new Date().getHours();
@@ -187,199 +185,296 @@
     ligneCtrl: (n, q, src) => `<tr><td class="n">${n}</td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(q).length / 60))}" placeholder="La question, oui / non">${esc(q)}</textarea></td><td><textarea data-c rows="${Math.max(1, Math.ceil(String(src).length / 30))}" placeholder="/route ou onglet">${esc(src)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
     ligneSection: (n, t, c) => `<tr><td class="n">${n}</td><td><input type="text" data-c value="${esc(t)}" placeholder="(sans titre)"></td><td><textarea data-c rows="${Math.max(2, Math.ceil(String(c).length / 62))}">${esc(c)}</textarea></td><td class="n"><button class="btn petit" data-ligne-moins title="Retirer">✕</button></td></tr>`,
   };
-  // --- les indicateurs d'un poste et ses 5 humeurs par seuils (29/11/2026, Sam : « seuil haut, bas, et on divise par 5 »,
-  // puis « chaque poste a un tableau avec chaque fois les demandes (API), le type de réponse qu'on veut, seuil haut et bas »,
-  // « fais un tableau intelligible »). Les mêmes calculs que src/jauges.php, pour l'aperçu en direct.
+  // --- les QUESTIONS de chaque poste (29/11/2026, Sam : « l'humeur dépend du % de l'objectif : normal est H3 ; chaque demande
+  // est pondérée pour avoir en dessous un chiffre qui détermine l'humeur du poste », « contrôles et rapport à fusionner dans
+  // un tableau, avec un très bien construit wizard pour créer les questions et pondérer les réponses », « H1 de 90 à 95 : deux
+  // variables, avec le ton qui va avec »). Trois sortes : un chiffre (comparé à un objectif), oui / non (un contrôle
+  // automatique, avec ses alertes), dans son rapport (le poste répond). Mêmes calculs que src/jauges.php.
   const J = {
     nb: v => v === null || v === undefined || v === '' ? '—' : new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 2 }).format(+v),
-    tranches(j) {
-      const h = +j.haut, b = +j.bas, pas = (h - b) / 5, o = {};
-      for (let n = 1; n <= 5; n++) o[n] = j.sens === 'bas' ? [n === 1 ? null : b + (n - 1) * pas, n === 5 ? null : b + n * pas] : [n === 5 ? null : h - n * pas, n === 1 ? null : h - (n - 1) * pas];
-      return o;
-    },
-    // la borne commune à deux tranches va à la meilleure (comme tr_jauge_borne) : « ≥ 100 », « < 85 » ; plus bas = mieux, « ≤ 4 », « > 16 »
-    texte(t, u, sens) { const [de, a] = t, s = u ? ' ' + u : ''; return de === null ? `${sens === 'bas' ? '≤' : '<'} ${J.nb(a)}${s}` : a === null ? `${sens === 'bas' ? '>' : '≥'} ${J.nb(de)}${s}` : `${J.nb(de)} – ${J.nb(a)}${s}`; },
-    lire(z) { const o = {}; z.querySelectorAll('[data-j]').forEach(e => { o[e.dataset.j] = e.value; }); return o; },
-    valide: j => j.haut !== '' && j.bas !== '' && !isNaN(+j.haut) && !isNaN(+j.bas) && +j.haut > +j.bas,
-    g: id => (S.jauges || {})[id] || { lignes: [], defaut: [], combinaison: 'moyenne', mesure: null },
-    m: (id, jid) => ((J.g(id).mesure || {}).lignes || []).find(x => x.id === jid) || null,
+    pct: v => v === null || v === undefined ? '—' : J.nb(v) + ' %',
+    g: id => (S.jauges || {})[id] || { lignes: [], defaut: [], echelle: {}, ctrl: {}, mesure: null },
     hb: n => n ? `<span class="hb h${n}" title="${esc(S.humeurs.bilans[n])}">H${n}</span>` : '<span class="hb">—</span>',
-    u: j => j.unite ? ' ' + j.unite : '',
-    demande(j) {
-      if (j.source === 'objectif') return '<b>Objectif du jour</b><small>CA réalisé ÷ objectif du jour du réseau (cockpit)</small>';
-      return `<code>GET ${esc(j.source === 'social' ? '/social' : '/api/cockpit')}${esc(j.chemin)}</code><small>${j.liste ? `liste « ${esc(j.liste)} » par magasin (${esc(j.groupe)})${j.filtre ? ', filtre ' + esc(j.filtre) : ''} · lit ${esc(j.champ === '#' ? 'combien de lignes' : j.champ)}` : 'lit ' + esc(j.champ || '(la réponse)')}</small>`;
+    u: j => j && j.unite ? ' ' + j.unite : '',
+    SORTES: { chiffre: ['Un chiffre', 'une API comparée à un objectif'], ouinon: ['Oui / non', 'magasin par magasin, avec alerte'], rapport: ['Dans son rapport', 'le poste répond ✅ / ❌ / ❓'] },
+    borne: x => x.de === null && x.a === null ? 'tout' : x.de === null ? `< ${J.nb(x.a)} %` : x.a === null ? `≥ ${J.nb(x.de)} %` : `${J.nb(x.de)} – ${J.nb(x.a)} %`,
+    humeurDe(e, s) {
+      for (let n = 1; n <= 5; n++) { const x = e[n]; if (x && (x.de === null || s >= x.de) && (x.a === null || s < x.a)) return n; }
+      let mieux = 3, d = Infinity;
+      for (let n = 1; n <= 5; n++) ['de', 'a'].forEach(k => { const v = e[n] && e[n][k]; if (v !== null && v !== undefined && Math.abs(s - v) < d) { d = Math.abs(s - v); mieux = n; } });
+      return mieux;
     },
-    valeur(j, x) {
-      if (!x) return '<small class="aide">pas mesuré</small>';
-      if (x.erreur) return `<span class="etiq rouge" title="${esc(x.erreur)}">❓ illisible</span>`;
-      return `<b>${J.nb(x.valeur)}</b>${esc(J.u(j))}${j.op ? `<small>${esc(S.jauge_ops[j.op])} (réseau)</small>` : j.liste ? `<small>${esc(S.jauge_agregats[j.agregat] || '')}</small>` : ''}`;
+    // en ligne droite entre les points (comme tr_jauge_pct) : le milieu = 100 %, le point haut = 115 %, le point bas = 85 %
+    pctDe: (v, j) => { const h = +j.haut, b = +j.bas; if (h === b) return 100; const p = 100 + 30 * (v - (h + b) / 2) / (h - b); return Math.round(Math.max(0, Math.min(150, p)) * 10) / 10; },
+    valeurDe: (p, j) => (+j.haut + +j.bas) / 2 + (p - 100) / 30 * (+j.haut - +j.bas),
+    demande(c) {
+      if (!c) return '';
+      if (c.source === 'objectif') return '<b>Objectif du jour</b><small>CA réalisé ÷ objectif du jour du réseau (cockpit)</small>';
+      return `<code>GET ${esc(c.source === 'social' ? '/social' : '/api/cockpit')}${esc(c.chemin)}</code><small>${c.liste ? `liste « ${esc(c.liste)} » par magasin (${esc(c.groupe)})${c.filtre ? ', filtre ' + esc(c.filtre) : ''} · lit ${esc(c.champ === '#' ? 'combien de lignes' : c.champ)}` : 'lit ' + esc(c.champ || '(la réponse)')}</small>`;
+    },
+    mesure: (id, cle) => ((J.g(id).mesure || {}).questions || []).find(x => x.cle === cle) || null,
+    // toutes les questions du poste, dans un ordre : les chiffres, les oui / non, celles du rapport
+    questions(p) {
+      const g = J.g(p.id), out = [];
+      g.lignes.forEach(j => out.push({ sorte: 'chiffre', cle: 'j:' + j.id, q: j.indicateur, item: j, poids: j.poids }));
+      (S.controles || []).filter(c => c.poste === p.id).forEach(c => { const pd = g.ctrl[c.id] || { poids: 1, haut: 100, bas: 80 }; out.push({ sorte: 'ouinon', cle: 'c:' + c.id, q: c.question, item: c, pd, poids: c.actif ? pd.poids : 0 }); });
+      T.ctrlLire(M.fo(p.id).fiche.controles).forEach(([q, src], i) => out.push({ sorte: 'rapport', cle: 'r:' + i, q, item: { q, src, i }, poids: null }));
+      return out;
     },
     resume(id) {
       const g = J.g(id), m = g.mesure;
-      if (!g.lignes.length) return '<span class="aide" style="margin:0">pas d\'indicateur : il juge sur sa fiche</span>';
-      if (!m) return `<span class="aide" style="margin:0">${g.lignes.length} indicateur(s), pas encore mesuré(s)</span>`;
-      return m.humeur ? `${J.hb(m.humeur)} <b>${esc(S.humeurs.bilans[m.humeur])}</b> <small class="aide" style="display:inline">(${esc(S.jauge_combinaisons[m.combinaison] || '')} de ${g.lignes.length} indicateur(s), ${quand(m.le)})</small>`
-        : '<span class="etiq rouge">aucune mesure lisible</span>';
+      if (!m) return '<span class="aide" style="margin:0">pas encore mesuré</span>';
+      return m.humeur ? `${J.hb(m.humeur)} <b>${J.pct(m.score)}</b> de l'objectif · ${esc(S.humeurs.bilans[m.humeur])} <small class="aide" style="display:inline">(${quand(m.le)})</small>` : '<span class="etiq rouge">aucune réponse lisible</span>';
     },
-    // le tableau des indicateurs d'un poste : une ligne par demande à l'API
+    // le tableau : une ligne par question, le score pondéré en bas
     tableau(p) {
-      const g = J.g(p.id), differe = JSON.stringify(g.lignes.map(({ tranches, ...x }) => x)) !== JSON.stringify(g.defaut);
-      return `<div class="carte"><div class="ligne"><h2 style="margin:0">Ses demandes à l'API, et le seuil bas et haut de chaque réponse</h2><span class="esp"></span><span>Son humeur : ${J.resume(p.id)}</span></div>
-        <p class="aide" style="margin:6px 0 10px">Chaque ligne : ce que Troop demande à l'API pour ce poste, le type de réponse attendu, et deux seuils. L'écart entre le seuil bas et le seuil haut se divise en 5 tranches égales : H1 (très content) au bon bout, H5 (pas content du tout) au mauvais ; au-delà, H1 ou H5. Une liste de magasins : chaque magasin est jugé par les seuils. Sans Claude, sans coût.</p>
-        ${g.lignes.length ? `<div class="defile"><table class="grille indic-tab"><thead><tr><th class="n">#</th><th>Indicateur</th><th>Demande à l'API</th><th>Réponse attendue</th><th class="c">Seuil bas</th><th class="c">Seuil haut</th>
-          ${[1, 2, 3, 4, 5].map(n => `<th class="c">${J.hb(n)}</th>`).join('')}<th class="c">Maintenant</th><th class="c">Humeur</th><th></th></tr></thead><tbody>
-          ${g.lignes.map((j, i) => { const x = J.m(p.id, j.id), tr = J.tranches(j); return `<tr><td class="n">${i + 1}</td><td><b>${esc(j.indicateur)}</b><small>${j.sens === 'bas' ? 'plus bas = mieux' : 'plus haut = mieux'}</small></td>
-            <td>${J.demande(j)}${j.op ? `<div class="op-b"><b>${esc(S.jauge_ops[j.op])}</b> où B =</div>${J.demande(j.b)}` : ''}</td><td><small style="display:inline">${esc(S.jauge_types[j.type] || j.type)}</small></td><td class="c">${J.nb(j.bas)}${esc(J.u(j))}</td><td class="c">${J.nb(j.haut)}${esc(J.u(j))}</td>
-            ${[1, 2, 3, 4, 5].map(n => `<td class="c tr-cell ${x && x.humeur === n ? 'on h' + n : ''}">${J.texte(tr[n], '', j.sens)}</td>`).join('')}
-            <td class="c">${J.valeur(j, x)}</td><td class="c">${J.hb(x && x.humeur)}</td><td class="actions"><button class="btn petit" data-jauge-edit="${esc(j.id)}">Modifier</button></td></tr>`; }).join('')}</tbody></table></div>`
-          : '<p class="vide">Aucune demande pour ce poste : il juge sur sa fiche. Ajoute la première.</p>'}
-        <div class="ligne" style="margin-top:10px"><button class="btn petit fonce" data-jauge-new>+ Ajouter un indicateur (assistant)</button>
-          ${g.lignes.length > 1 ? `<label class="interrupteur" style="gap:6px"><small>Son humeur =</small><select data-jauge-comb>${Object.entries(S.jauge_combinaisons).map(([k, n]) => `<option value="${k}" ${k === g.combinaison ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><small>des lignes</small></label>` : ''}
-          <span class="esp"></span>${g.defaut.length || g.lignes.length ? (differe ? '<button class="btn petit" data-jauge-origine>Indicateurs d\'origine</button>' : '') : ''}${g.lignes.length ? '<button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button>' : ''}</div></div>`;
+      const g = J.g(p.id), m = g.mesure, qs = J.questions(p), total = qs.reduce((a, x) => a + (x.poids || 0), 0);
+      const ligne = (x, i) => {
+        const me = J.mesure(p.id, x.cle); let dem = '', obj = '', rep = '', alerte = '<small>—</small>';
+        if (x.sorte === 'chiffre') { const j = x.item; dem = J.demande(j) + (j.op ? `<div class="op-b"><b>${esc(S.jauge_ops[j.op])}</b>, où B =</div>${J.demande(j.b)}` : '');
+          obj = `${J.nb(j.haut)}${esc(J.u(j))}</td><td class="c">${J.nb(j.bas)}${esc(J.u(j))}`; rep = !me ? '<small class="aide">pas mesuré</small>' : me.erreur ? `<span class="etiq rouge" title="${esc(me.erreur)}">❓ illisible</span>` : `<b>${J.nb(me.valeur)}</b>${esc(J.u(j))}`; }
+        else if (x.sorte === 'ouinon') { const c = x.item; dem = `<code>GET ${esc(c.source === 'social' ? '/social' : '/api/cockpit')}${esc(c.chemin)}</code><small>oui si ${esc(c.champ || '(la réponse)')} ${esc(c.operateur)} ${esc(c.valeur)}${c.liste ? ' · liste « ' + esc(c.liste) + ' »' : ''}</small>`;
+          obj = `${J.nb(x.pd.haut)} %<small>des magasins oui</small></td><td class="c">${J.nb(x.pd.bas)} %<small>des magasins oui</small>`; rep = !c.actif ? '<span class="etiq">inactif</span>' : !me ? '<small class="aide">pas mesuré</small>' : me.erreur && me.pct === null ? `<span class="etiq rouge" title="${esc(me.erreur)}">❓</span>` : `✅ ${me.oui} · ❌ ${me.non}${me.nsp ? ' · ❓ ' + me.nsp : ''}`;
+          alerte = `<small>${esc(S.ctrl.actions[c.si_non_action] || '')} si non${c.si_oui_action !== 'rien' ? ', ' + esc(S.ctrl.actions[c.si_oui_action]) + ' si oui' : ''}${c.heure ? ' · ' + esc(c.heure) : ' · avec le rapport'}</small>`; }
+        else { dem = `<small>${esc(x.item.src || '—')}</small>`; obj = '<small>✅ attendu</small></td><td class="c"><small>—</small>'; rep = '<small class="aide">le poste répond dans son rapport</small>'; }
+        const pc = me && me.pct !== null && me.pct !== undefined ? `<b>${J.pct(me.pct)}</b> ${J.hb(J.humeurDe(g.echelle, me.pct))}` : '—';
+        return `<tr><td class="n">${i + 1}</td><td><b>${esc(x.q)}</b></td><td><span class="sorte s-${x.sorte}">${J.SORTES[x.sorte][0]}</span></td><td>${dem}</td><td class="c">${obj}</td>
+          <td class="c">${x.poids === null ? '<small>—</small>' : `<b>${x.poids}</b><small>${total ? Math.round(x.poids / total * 100) : 0} % du score</small>`}</td><td class="c">${rep}</td><td class="c">${pc}</td><td>${alerte}</td>
+          <td class="actions"><button class="btn petit" data-q-edit="${esc(x.cle)}">Modifier</button></td></tr>`;
+      };
+      const differe = JSON.stringify(g.lignes.map(({ valeurs, ...x }) => x)) !== JSON.stringify(g.defaut);
+      return `<div class="carte"><div class="ligne"><h2 style="margin:0">Ses questions : ses contrôles et son rapport</h2><span class="esp"></span><span>Score : ${J.resume(p.id)}</span></div>
+        <p class="aide" style="margin:6px 0 10px">Chaque question, sa demande à la bibliothèque d'API, son point haut (H1) et son point bas (H5), et son poids. Le normal (H3, 100 %) est le milieu des points ; chaque réponse devient un % de l'objectif (point haut = 115 %, point bas = 85 %) ; la moyenne pondérée, en bas, donne l'humeur du poste par son échelle (onglet Ses 5 humeurs) : 100 % = le normal = H3. Les questions « dans son rapport », le poste y répond sans poids.</p>
+        ${qs.length ? `<div class="defile"><table class="grille indic-tab q-tab"><thead><tr><th class="n">#</th><th>La question</th><th>Sorte</th><th>Demande à l'API</th><th class="c">Point haut<small>H1, très content</small></th><th class="c">Point bas<small>H5, pas content du tout</small></th><th class="c">Poids</th><th class="c">Réponse</th><th class="c">% de l'objectif</th><th>Alerte</th><th></th></tr></thead>
+          <tbody>${qs.map(ligne).join('')}</tbody>
+          <tfoot><tr><td></td><td colspan="5"><b>Score pondéré du poste</b><small>Σ (poids × % de l'objectif) ÷ Σ poids</small></td><td class="c"><b>${total}</b></td><td></td>
+            <td class="c">${m && m.score !== null ? `<b class="score">${J.pct(m.score)}</b> ${J.hb(m.humeur)}` : '—'}</td><td colspan="2"><small>${m && m.ton ? esc(m.ton) : ''}</small></td></tr></tfoot></table></div>`
+          : '<p class="vide">Aucune question : crée la première avec l\'assistant.</p>'}
+        <div class="ligne" style="margin-top:10px"><button class="btn fonce" data-q-new>+ Nouvelle question (assistant)</button><span class="esp"></span>
+          ${differe ? '<button class="btn petit" data-jauge-origine>Chiffres d\'origine</button>' : ''}<button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button></div></div>`;
     },
-    // magasin par magasin : les indicateurs en liste, côte à côte ; le pire magasin d'abord
+    // magasin par magasin : le % de l'objectif de chaque question en liste, et le score du magasin ; le plus bas en haut
     magasins(p) {
-      const g = J.g(p.id), js = g.lignes.filter(j => j.liste && (J.m(p.id, j.id) || {}).magasins && J.m(p.id, j.id).magasins.length);
-      if (!js.length) return '';
-      const mags = {};
-      js.forEach(j => J.m(p.id, j.id).magasins.forEach(x => { (mags[x.magasin] ||= {})[j.id] = x; }));
-      const pire = c => Math.max(...Object.values(c).map(x => x.humeur)), moy = c => Math.round(Object.values(c).reduce((a, x) => a + x.humeur, 0) / Object.values(c).length);
-      const comb = c => g.combinaison === 'pire' ? pire(c) : moy(c);
-      const lignes = Object.entries(mags).sort((a, b) => comb(b[1]) - comb(a[1]) || a[0].localeCompare(b[0]));
-      return `<div class="carte"><h2>Magasin par magasin</h2><p class="aide" style="margin:2px 0 8px">Chaque case : le chiffre du magasin et son humeur d'après les seuils de la ligne. Le magasin le plus en difficulté en haut.</p>
-        <div class="defile"><table class="grille mag-tab"><thead><tr><th>Magasin</th>${js.map(j => `<th class="c">${esc(j.indicateur)}<small>${j.sens === 'bas' ? 'bas' : 'haut'} = mieux · ${J.nb(j.bas)} → ${J.nb(j.haut)}</small></th>`).join('')}<th class="c">Le magasin</th></tr></thead><tbody>
-        ${lignes.map(([nom, c]) => `<tr><td><b>${esc(nom)}</b></td>${js.map(j => { const x = c[j.id]; return x ? `<td class="c cell-h h${x.humeur}">${J.nb(x.valeur)} ${J.hb(x.humeur)}</td>` : '<td class="c">—</td>'; }).join('')}<td class="c">${J.hb(comb(c))}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><td><b>Réseau</b></td>${js.map(j => { const x = J.m(p.id, j.id); return `<td class="c">${J.nb(x.valeur)}${esc(J.u(j))} ${J.hb(x.humeur)}</td>`; }).join('')}<td class="c">${J.hb((g.mesure || {}).humeur)}</td></tr></tfoot></table></div></div>`;
+      const g = J.g(p.id), m = g.mesure; if (!m || !m.magasins || !m.magasins.length) return '';
+      const qs = J.questions(p).filter(x => { const me = J.mesure(p.id, x.cle); return me && me.magasins && me.magasins.length && x.poids; });
+      const cell = (x, nom) => { const g2 = (J.mesure(p.id, x.cle).magasins || []).find(y => y.magasin === nom); return g2 ? `<td class="c cell-h h${J.humeurDe(g.echelle, g2.pct)}">${J.pct(g2.pct)}<small>${x.sorte === 'ouinon' ? (g2.valeur ? '✅ oui' : '❌ non') : J.nb(g2.valeur) + esc(J.u(x.item))}</small></td>` : '<td class="c">—</td>'; };
+      return `<div class="carte"><h2>Magasin par magasin</h2><p class="aide" style="margin:2px 0 8px">Chaque case : le % de l'objectif du magasin (et sa réponse) ; à droite, son score pondéré et son humeur. Le magasin le plus bas en haut.</p>
+        <div class="defile"><table class="grille mag-tab"><thead><tr><th>Magasin</th>${qs.map(x => `<th class="c">${esc(x.q)}<small>poids ${x.poids}</small></th>`).join('')}<th class="c">Score</th><th class="c">Humeur</th></tr></thead>
+        <tbody>${m.magasins.map(s => `<tr><td><b>${esc(s.magasin)}</b></td>${qs.map(x => cell(x, s.magasin)).join('')}<td class="c"><b>${J.pct(s.score)}</b></td><td class="c">${J.hb(s.humeur)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td><b>Réseau</b></td>${qs.map(x => `<td class="c">${J.pct(J.mesure(p.id, x.cle).pct)}</td>`).join('')}<td class="c"><b>${J.pct(m.score)}</b></td><td class="c">${J.hb(m.humeur)}</td></tr></tfoot></table></div></div>`;
     },
-    // l'assistant d'une demande (29/11/2026, Sam : « via un wizard, je dois pouvoir ajouter un rapport : sélectionner dans la
-    // bibliothèque d'API, + − une seconde API, mettre les variables, faire un test, mettre la donnée basse et haute, si H1
-    // est en haut ou en bas ») : 5 étapes ; l'essai (op jauge_essai) n'enregistre rien.
-    tiroir(p, jid) { W.ouvrir(p, jid); },
+    tiroir(p, cle) { W.ouvrir(p, cle); },
   };
+
+  // --- l'assistant d'une question : ses étapes suivent sa sorte ; l'essai (op jauge_essai) n'enregistre rien
   const W = {
-    ETAPES: ['La demande', 'Variables et test', 'Seconde API', 'Seuils', 'Nom'],
     VARS: ['{hier}', '{aujourdhui}', '{mois}', '{mois_hier}'],
+    NOMS: { question: 'La question', biblio: 'La demande (bibliothèque)', test: 'Variables et test', b: 'Seconde API', regle: 'La règle du oui', objectif: 'Points haut et bas, poids', alertes: 'Les alertes', ou: 'Où le vérifier', recap: 'Récapitulatif' },
     vide: () => ({ source: 'cockpit', chemin: '', liste: '', groupe: '', filtre: '', champ: '', agregat: 'somme' }),
-    ouvrir(p, jid) {
-      const j = J.g(p.id).lignes.find(x => x.id === jid);
-      W.p = p; W.id = jid || ''; W.essai = null; W.etape = j ? 2 : 1;
-      W.j = j ? JSON.parse(JSON.stringify({ ...j, tranches: undefined })) : { indicateur: '', type: 'nombre', sens: 'haut', haut: '', bas: '', unite: '', op: '', b: null, ...W.vide() };
+    etapes: () => W.s === 'chiffre' ? ['question', 'biblio', 'test', 'b', 'objectif', 'recap'] : W.s === 'ouinon' ? ['question', 'biblio', 'test', 'regle', 'objectif', 'alertes', 'recap'] : ['question', 'ou', 'recap'],
+    ouvrir(p, cle) {
+      W.p = p; W.cle = cle || ''; W.essai = null; W.k = 0; W.filtre = ''; W.dom = '';
+      const [t, id] = (cle || ':').split(':');
+      const base = { indicateur: '', type: 'nombre', haut: '', bas: '', poids: 1, unite: '', op: '', b: null, ...W.vide(), operateur: '=', valeur: '0', heure: '', actif: true,
+        si_oui_action: 'rien', si_oui_dest: 'pdg', si_oui_numero: '', si_oui_message: '', si_non_action: 'notification', si_non_dest: 'pdg', si_non_numero: '', si_non_message: '{question} Non pour {magasin} ({valeur}).', src: '' };
+      if (t === 'j') { const j = J.g(p.id).lignes.find(x => x.id === id); W.s = 'chiffre'; W.j = { ...base, ...JSON.parse(JSON.stringify(j)), valeurs: undefined }; W.k = 2; }
+      else if (t === 'c') { const c = S.controles.find(x => x.id === +id), pd = J.g(p.id).ctrl[c.id] || { poids: 1, haut: 100, bas: 80 }; W.s = 'ouinon';
+        W.j = { ...base, indicateur: c.question, source: c.source, chemin: c.chemin, liste: c.liste || '', groupe: c.groupe || '', filtre: c.filtre || '', champ: c.champ, operateur: c.operateur, valeur: c.valeur, heure: c.heure, actif: !!c.actif,
+          si_oui_action: c.si_oui_action, si_oui_dest: c.si_oui_dest, si_oui_numero: c.si_oui_numero || '', si_oui_message: c.si_oui_message || '', si_non_action: c.si_non_action, si_non_dest: c.si_non_dest, si_non_numero: c.si_non_numero || '', si_non_message: c.si_non_message || '',
+          poids: pd.poids, haut: pd.haut, bas: pd.bas }; W.k = 2; }
+      else if (t === 'r') { const l = T.ctrlLire(M.fo(p.id).fiche.controles)[+id] || ['', '']; W.s = 'rapport'; W.j = { ...base, indicateur: l[0], src: l[1], index: +id }; W.k = 1; }
+      else { W.s = 'chiffre'; W.j = base; }
       if (!W.j.b) W.j.b = W.vide();
       const ancien = document.querySelector('.tiroir'); if (ancien) ancien.remove();
       W.d = document.createElement('div'); W.d.className = 'tiroir assistant'; document.body.appendChild(W.d);
       W.d.addEventListener('click', W.clic); W.d.addEventListener('input', W.saisie); W.d.addEventListener('change', W.saisie);
       W.dessiner();
     },
-    // les champs de l'écran → W.j (data-w="cle" pour A, data-w="b.cle" pour B)
-    lire() { W.d.querySelectorAll('[data-w]').forEach(e => { const [a, b] = e.dataset.w.split('.'); if (b) W.j.b[b] = e.value; else W.j[a] = e.value; }); },
-    saisie(e) { if (!e.target.dataset.w) return; W.lire(); if (W.etape === 4) W.apercu(); if (e.type === 'change' && /(^|\.)source$/.test(e.target.dataset.w)) W.dessiner(); if (e.type === 'change' && e.target.dataset.w === 'op') W.dessiner(); },
+    lire() { W.d.querySelectorAll('[data-w]').forEach(e => { const [a, b] = e.dataset.w.split('.'), v = e.type === 'checkbox' ? e.checked : e.value; if (b) W.j.b[b] = v; else W.j[a] = v; }); },
+    saisie(e) {
+      // la recherche : à la frappe seulement (un « change » en quittant le champ redessinerait la liste sous le clic)
+      if (e.target.dataset.filtre !== undefined) { if (e.type !== 'input') return; W.filtre = e.target.value; const z = W.d.querySelector('.biblio-liste'); if (z) z.innerHTML = W.biblioListe(e.target.dataset.filtre === 'b'); return; }
+      if (e.target.dataset.dom !== undefined) { if (e.type !== 'change') return; W.dom = e.target.value; const z = W.d.querySelector('.biblio-liste'); if (z) z.innerHTML = W.biblioListe(e.target.dataset.dom === 'b'); return; }
+      if (!e.target.dataset.w) return;
+      W.lire(); if (W.etapes()[W.k] === 'objectif') W.apercu();
+      if (e.type === 'change' && /(^|\.)source$|^op$/.test(e.target.dataset.w)) W.dessiner();
+    },
+    // la bibliothèque : les recommandées (avec leur liste et leur chiffre), puis toutes les lectures du cockpit et du Social
+    biblio(pre) {
+      const c = pre ? W.j.b : W.j, doms = [...new Set(Object.keys(S.api_bibliotheque.cockpit).map(x => x.split('/')[1]))].sort();
+      return `<div class="ligne" style="margin-bottom:8px"><span>Choisie : ${c.source === 'objectif' ? '<b>l\'objectif du jour</b>' : c.chemin ? `<code>${esc(c.source === 'social' ? '/social' : '/api/cockpit')}${esc(c.chemin)}</code>` : '<span class="aide" style="margin:0">aucune</span>'}</span><span class="esp"></span>
+          <input type="search" data-filtre="${pre ? 'b' : 'a'}" value="${esc(W.filtre)}" placeholder="Chercher : réclamations, ventes, tâches…" style="width:320px">
+          <select data-dom="${pre ? 'b' : 'a'}" style="width:auto"><option value="">tous les domaines</option><option value="social" ${W.dom === 'social' ? 'selected' : ''}>Social</option>${doms.map(d => `<option value="${esc(d)}" ${W.dom === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
+        <div class="biblio-liste">${W.biblioListe(pre)}</div>`;
+    },
+    biblioListe(pre) {
+      const c = pre ? W.j.b : W.j, f = W.filtre.toLowerCase(), ok = x => (!f || (x.chemin + ' ' + (x.nom || '') + ' ' + x.aide).toLowerCase().includes(f)) && (!W.dom || x.dom === W.dom);
+      const reco = S.jauge_bibliotheque.map(x => ({ ...x, dom: x.source === 'social' ? 'social' : (x.chemin.split('/')[1] || '') })).filter(x => (pre ? x.source !== 'objectif' || true : true) && ok(x));
+      const tout = [...Object.entries(S.api_bibliotheque.cockpit).map(([ch, aide]) => ({ source: 'cockpit', chemin: ch, aide, dom: ch.split('/')[1] })),
+        ...Object.entries(S.api_bibliotheque.social).map(([ch, aide]) => ({ source: 'social', chemin: ch, aide, dom: 'social' }))].filter(ok);
+      const choisie = x => x.source === c.source && (x.source === 'objectif' || String(c.chemin).split('?')[0] === x.chemin.split('?')[0]);
+      return `${reco.length ? `<h3 class="bib-h">Recommandées (liste et chiffre déjà réglés)</h3><table class="grille biblio"><tbody>${reco.map(x => `<tr class="${choisie(x) ? 'on' : ''}" data-bib="${esc(x.id)}" data-pre="${pre ? 1 : ''}">
+          <td style="width:30px" class="c">${choisie(x) ? '●' : '○'}</td><td style="width:110px"><small style="display:inline">${esc(x.groupe_bib)}</small></td><td><b>${esc(x.nom)}</b><small>${esc(x.aide)}</small></td><td>${x.source === 'objectif' ? '—' : `<code>${esc(x.chemin)}</code>`}</td></tr>`).join('')}</tbody></table>` : ''}
+        <h3 class="bib-h">Toute la bibliothèque : ${tout.length} lecture(s)${tout.length > 120 ? ' — les 120 premières, cherche pour affiner' : ''}</h3>
+        <table class="grille biblio"><tbody>${tout.slice(0, 120).map(x => `<tr class="${choisie(x) ? 'on' : ''}" data-pick="${x.source}|${esc(x.chemin)}" data-pre="${pre ? 1 : ''}"><td style="width:30px" class="c">${choisie(x) ? '●' : '○'}</td>
+          <td style="width:110px"><small style="display:inline">${esc(x.dom)}</small></td><td><code>${esc(x.source === 'social' ? '/social' : '')}${esc(x.chemin)}</code></td><td><small style="display:inline">${esc(x.aide)}</small></td></tr>`).join('') || '<tr><td class="vide">Rien ne correspond.</td></tr>'}</tbody></table>`;
+    },
     champs(pre) {
       const c = pre ? W.j.b : W.j, w = k => (pre ? 'b.' : '') + k;
       const inp = (k, ph) => `<input type="text" data-w="${w(k)}" value="${esc(c[k] ?? '')}" placeholder="${esc(ph)}">`;
       if (c.source === 'objectif') return '<p class="aide">L\'objectif du jour : rien à régler (CA réalisé ÷ objectif du jour du réseau, en %).</p>';
       return `<table class="grille edit-tab reglages"><tbody>
-        <tr><th>La demande (GET)</th><td>${inp('chemin', '/fournisseurs/reclamations?mois=3')}<div class="puces">${W.VARS.map(v => `<button class="puce" data-var="${v}" data-pour="${w('chemin')}">${v}</button>`).join('')}<small class="aide" style="display:inline">variables : remplacées à chaque lecture (hier, aujourd'hui, ce mois, le mois d'hier)</small></div></td></tr>
-        <tr><th>Liste des magasins</th><td>${inp('liste', 'lignes (vide : un seul chiffre pour le réseau)')}</td></tr>
-        <tr><th>Champ du magasin</th><td>${inp('groupe', 'magasin, shop, nom…')}</td></tr>
-        <tr><th>Filtre</th><td>${inp('filtre', 'ouverte=1&age>7')}<div class="puces">${W.VARS.slice(0, 1).map(v => `<button class="puce" data-var="date=${v}" data-pour="${w('filtre')}">date=${v}</button>`).join('')}<small class="aide" style="display:inline">champ=valeur, et aussi != > >= < <=, reliés par &amp;</small></div></td></tr>
+        <tr><th>La demande (GET)</th><td>${inp('chemin', 'choisie dans la bibliothèque')}<div class="puces">${W.VARS.map(v => `<button class="puce" data-var="${v}" data-pour="${w('chemin')}">${v}</button>`).join('')}<small class="aide" style="display:inline">les variables, remplacées à chaque lecture ; ajoute les paramètres après « ? » (ex. ?mois=3, ?date={hier})</small></div></td></tr>
+        <tr><th>Liste des magasins</th><td>${inp('liste', 'ex. lignes, magasins (vide : un seul chiffre pour le réseau)')}</td></tr>
+        <tr><th>Champ du magasin</th><td>${inp('groupe', 'ex. magasin, shop, nom')}</td></tr>
+        <tr><th>Filtre</th><td>${inp('filtre', 'ex. ouverte=1&age>7')}<div class="puces"><button class="puce" data-var="date={hier}" data-pour="${w('filtre')}">date={hier}</button><small class="aide" style="display:inline">champ=valeur, et aussi != > >= < <=, reliés par &amp;</small></div></td></tr>
         <tr><th>Le chiffre lu</th><td>${inp('champ', '# (combien de lignes), #etat=a_noter, ou un champ (a.b)')}</td></tr>
-        <tr><th>Le réseau</th><td><select data-w="${w('agregat')}">${Object.entries(S.jauge_agregats).map(([k, n]) => `<option value="${k}" ${k === c.agregat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr></tbody></table>`;
+        ${W.s === 'chiffre' ? `<tr><th>Le réseau</th><td><select data-w="${w('agregat')}">${Object.entries(S.jauge_agregats).map(([k, n]) => `<option value="${k}" ${k === c.agregat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>` : ''}</tbody></table>`;
     },
-    biblio(pre) {
-      const c = pre ? W.j.b : W.j, choisi = S.jauge_bibliotheque.find(x => x.source === c.source && x.chemin === c.chemin);
-      return `<table class="grille biblio"><thead><tr><th style="width:34px"></th><th style="width:110px">Domaine</th><th>Demande</th><th>Route</th><th>Ce qu'elle donne</th></tr></thead><tbody>
-        ${S.jauge_bibliotheque.map(x => `<tr class="${choisi && choisi.id === x.id ? 'on' : ''}" data-bib="${x.id}" data-pre="${pre ? 1 : ''}"><td class="c"><input type="radio" name="bib${pre ? 'b' : 'a'}" ${choisi && choisi.id === x.id ? 'checked' : ''}></td>
-          <td><small style="display:inline">${esc(x.groupe_bib)}</small></td><td><b>${esc(x.nom)}</b></td><td>${x.source === 'objectif' ? '—' : `<code>${esc(x.source === 'social' ? '/social' : '/api/cockpit')}${esc(x.chemin)}</code>`}</td><td><small style="display:inline">${esc(x.aide)}</small></td></tr>`).join('')}
-        <tr class="${!choisi ? 'on' : ''}"><td class="c"><input type="radio" name="bib${pre ? 'b' : 'a'}" ${!choisi ? 'checked' : ''} data-autre="${pre ? 1 : ''}"></td><td><small style="display:inline">Autre</small></td>
-          <td colspan="3"><div class="ligne"><select data-w="${pre ? 'b.' : ''}source" style="width:auto">${Object.entries(S.jauge_sources).map(([k, n]) => `<option value="${k}" ${k === c.source ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-          ${c.source !== 'objectif' ? `<input type="text" data-w="${pre ? 'b.' : ''}chemin" value="${esc(c.chemin)}" placeholder="/une/route?param={hier}" style="flex:1">` : ''}</div></td></tr></tbody></table>`;
-    },
-    // le résultat d'un essai : la valeur, la forme de la réponse (on clique pour choisir), magasin par magasin
+    // l'essai : la valeur, la forme de la réponse (on clique pour choisir), magasin par magasin
     resultat(cote) {
-      const e = W.essai; if (!e) return '<p class="aide">Pas encore testé.</p>';
+      const e = W.essai; if (!e || !e[cote]) return '<p class="aide">Pas encore testé.</p>';
       const x = e[cote], m = e.mesure, pre = cote === 'b' ? 'b.' : '';
-      if (!x) return '';
       const listes = x.structure.filter(s => s.genre === 'liste'), nombres = x.structure.filter(s => s.genre === 'nombre');
-      return `<div class="essai"><div class="ligne"><b>Réponse ${cote.toUpperCase()}</b>${x.code ? `<span class="etiq ${x.code === 200 ? 'vert' : 'rouge'}">HTTP ${x.code}</span>` : ''}${x.erreur ? `<span class="etiq rouge">${esc(x.erreur)}</span>` : ''}
+      return `<div class="essai"><div class="ligne"><b>Réponse ${cote === 'b' ? 'B' : ''}</b>${x.code ? `<span class="etiq ${x.code === 200 ? 'vert' : 'rouge'}">HTTP ${x.code}</span>` : ''}${x.erreur ? `<span class="etiq rouge">${esc(x.erreur)}</span>` : ''}
           ${x.valeur !== null ? `<span>chiffre lu : <b>${J.nb(x.valeur)}</b>${x.magasins ? ` (${x.magasins} magasins)` : ''}</span>` : ''}</div>
-        ${listes.length ? `<table class="grille"><thead><tr><th>Liste</th><th class="c">Lignes</th><th>Ses champs (exemple) — clique : <i>magasin</i>, <i>chiffre</i> ou <i>#</i> (combien)</th></tr></thead><tbody>
+        ${listes.length ? `<table class="grille"><thead><tr><th>Liste</th><th class="c">Lignes</th><th>Ses champs (exemple) — clique : <i>magasin</i>, <i>chiffre</i>, ou <i>#=</i> (combien valent ça)</th></tr></thead><tbody>
           ${listes.map(l => `<tr><td><button class="puce fort" data-met="${pre}liste" data-val="${esc(l.chemin)}">${esc(l.chemin || '(la réponse)')}</button></td><td class="c">${l.n}</td>
             <td>${Object.entries(l.cles).map(([k, v]) => `<span class="cle"><code>${esc(k)}</code> <small style="display:inline">${esc(v)}</small><button class="puce" data-met="${pre}groupe" data-val="${esc(k)}" data-liste="${esc(l.chemin)}">magasin</button><button class="puce" data-met="${pre}champ" data-val="${esc(k)}" data-liste="${esc(l.chemin)}">chiffre</button><button class="puce" data-met="${pre}champ" data-val="#${esc(k)}=${esc(v)}" data-liste="${esc(l.chemin)}">#=</button></span>`).join('')}</td></tr>`).join('')}</tbody></table>` : ''}
         ${nombres.length ? `<details ${listes.length ? '' : 'open'}><summary class="aide">Les nombres de la réponse (${nombres.length}) — clique pour le lire</summary><div class="puces">${nombres.map(n => `<button class="puce" data-met="${pre}champ" data-val="${esc(n.chemin)}" data-liste="">${esc(n.chemin)} = ${esc(n.exemple)}</button>`).join('')}</div></details>` : ''}
-        ${cote === 'a' || W.j.op ? `<div class="ligne" style="margin-top:8px"><b>Résultat${W.j.op ? ' (' + esc(S.jauge_ops[W.j.op]) + ')' : ''}</b> réseau : <b>${J.nb(m.valeur)}</b>${m.erreur ? ` <span class="etiq rouge">${esc(m.erreur)}</span>` : ''}</div>
-        ${m.magasins.length ? `<div class="defile" style="max-height:220px"><table class="grille"><thead><tr><th>Magasin</th><th class="c">Chiffre</th></tr></thead><tbody>${m.magasins.map(g => `<tr><td>${esc(g.magasin)}</td><td class="c">${J.nb(g.valeur)}</td></tr>`).join('')}</tbody></table></div>` : ''}` : ''}</div>`;
+        <div class="ligne" style="margin-top:8px"><b>Résultat${W.j.op && W.s === 'chiffre' ? ' (' + esc(S.jauge_ops[W.j.op]) + ')' : ''}</b> réseau : <b>${J.nb(m.valeur)}</b>${m.erreur ? ` <span class="etiq rouge">${esc(m.erreur)}</span>` : ''}</div>
+        ${m.magasins.length ? `<div class="defile" style="max-height:220px"><table class="grille"><thead><tr><th>Magasin</th><th class="c">Chiffre</th>${W.s === 'ouinon' ? '<th class="c">Oui ?</th>' : ''}</tr></thead><tbody>${m.magasins.map(g => `<tr><td>${esc(g.magasin)}</td><td class="c">${J.nb(g.valeur)}</td>${W.s === 'ouinon' ? `<td class="c">${g.oui === true ? '✅ oui' : g.oui === false ? '❌ non' : '❓'}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
     },
+    // l'aperçu de l'objectif : la réponse testée en % de l'objectif, son humeur, et les valeurs qui donnent chaque humeur
     apercu() {
-      const v = W.j, ok = J.valide(v), tr = ok ? J.tranches(v) : null, m = W.essai && W.essai.mesure;
-      const h = x => { const pas = (+v.haut - +v.bas) / 5, n = v.sens === 'bas' ? Math.ceil((x - +v.bas) / pas) : Math.ceil((+v.haut - x) / pas); return Math.max(1, Math.min(5, n)); };
-      W.d.querySelectorAll('[data-tranche]').forEach(e => { e.textContent = ok ? J.texte(tr[e.dataset.tranche], v.unite, v.sens) : '—'; });
-      W.d.querySelectorAll('[data-compte]').forEach(e => { const n = +e.dataset.compte; e.textContent = ok && m && m.magasins.length ? m.magasins.filter(g => h(g.valeur) === n).length + ' magasin(s)' : ''; });
-      W.d.querySelectorAll('[data-reseau]').forEach(e => { const n = +e.dataset.reseau; e.classList.toggle('on', !!(ok && m && m.valeur !== null && h(m.valeur) === n)); e.classList.toggle('h' + n, !!(ok && m && m.valeur !== null && h(m.valeur) === n)); });
-      const pas = W.d.querySelector('[data-pas]'); if (pas) pas.textContent = ok ? `Une tranche = (haut − bas) ÷ 5 = ${J.nb((+v.haut - +v.bas) / 5)}${v.unite ? ' ' + v.unite : ''}.` : 'Le seuil haut doit être plus grand que le seuil bas.';
+      const v = W.j, e = J.g(W.p.id).echelle, m = W.essai && W.essai.mesure, zone = W.d.querySelector('.apercu'); if (!zone) return;
+      const qs = J.questions(W.p).filter(x => x.poids && x.cle !== W.cle), autres = qs.reduce((a, x) => a + x.poids, 0), part = (+v.poids || 0) / Math.max(1, autres + (+v.poids || 0)) * 100;
+      let corps = '';
+      const okP = v.haut !== '' && v.bas !== '' && !isNaN(+v.haut) && !isNaN(+v.bas) && +v.haut !== +v.bas, u = W.s === 'chiffre' ? (v.unite ? ' ' + v.unite : '') : ' % oui';
+      const val = n => { const x = e[n], a = x.de === null ? null : J.valeurDe(x.de, v), b = x.a === null ? null : J.valeurDe(x.a, v), [lo, hi] = +v.haut > +v.bas ? [a, b] : [b, a];
+        return lo === null && hi === null ? 'tout' : lo === null ? `< ${J.nb(Math.round(hi * 100) / 100)}${u}` : hi === null ? `≥ ${J.nb(Math.round(lo * 100) / 100)}${u}` : `${J.nb(Math.round(lo * 100) / 100)} – ${J.nb(Math.round(hi * 100) / 100)}${u}`; };
+      let rep = null, mags = [];
+      if (m && W.s === 'chiffre') { rep = m.valeur; mags = m.magasins.map(g => g.valeur); }
+      if (m && W.s === 'ouinon') { const t2 = m.magasins.filter(g => g.oui === true || g.oui === false); rep = t2.length ? Math.round(t2.filter(g => g.oui).length / t2.length * 1000) / 10 : null; mags = t2.map(g => g.oui ? 100 : 0); }
+      const pr = okP && rep !== null ? J.pctDe(rep, v) : null, hum = pr !== null ? J.humeurDe(e, pr) : null;
+      const parH = n => okP && mags.length ? mags.filter(x => J.humeurDe(e, J.pctDe(x, v)) === n).length + ' magasin(s)' : '';
+      corps = `<p>La réponse testée : <b>${rep !== null ? J.nb(rep) + u : '—'}</b>${pr !== null ? ` → <b>${J.pct(pr)}</b> de l'objectif → ${J.hb(hum)} ${esc(S.humeurs.bilans[hum])}` : okP ? '' : ' — <span class="etiq rouge">donne le point haut et le point bas (deux nombres différents)</span>'}</p>
+        <table class="grille"><thead><tr><th></th>${[1, 2, 3, 4, 5].map(n => `<th class="c">${J.hb(n)} ${esc(S.humeurs.bilans[n])}</th>`).join('')}</tr></thead><tbody>
+        <tr><th>% de l'objectif (son échelle)</th>${[1, 2, 3, 4, 5].map(n => `<td class="c tr-cell ${hum === n ? 'on h' + n : ''}">${J.borne(e[n])}</td>`).join('')}</tr>
+        <tr><th>La réponse</th>${[1, 2, 3, 4, 5].map(n => `<td class="c">${okP ? val(n) : '—'}</td>`).join('')}</tr>
+        ${mags.length ? `<tr><th>Les magasins</th>${[1, 2, 3, 4, 5].map(n => `<td class="c"><small style="display:inline">${parH(n)}</small></td>`).join('')}</tr>` : ''}</tbody></table>
+        ${okP ? `<p class="aide" style="margin:6px 0 0">Le normal (H3, 100 %) : ${J.nb((+v.haut + +v.bas) / 2)}${u}. ${+v.haut < +v.bas ? 'Point haut plus petit que le point bas : moins, c\'est mieux.' : 'Plus, c\'est mieux.'}</p>` : ''}`;
+      zone.innerHTML = corps + `<p class="aide" style="margin:8px 0 0">Son poids : <b>${+v.poids || 0}</b>, soit <b>${Math.round(part)} %</b> du score du poste (avec ses ${qs.length} autre(s) question(s) pondérée(s)).</p>`;
     },
     corps() {
-      const v = W.j, e = W.etape;
-      if (e === 1) return `<p class="aide">Choisis ce que Troop demande à l'API : une demande de la bibliothèque, ou une autre route (lecture seulement).</p>${W.biblio(false)}`;
-      if (e === 2) return `${W.champs(false)}<div class="ligne" style="margin:10px 0"><button class="btn fonce" data-tester>Tester la demande</button><span class="aide" style="margin:0">Rien n'est enregistré. La réponse s'affiche : clique sur la liste, le champ du magasin et le chiffre.</span></div>${W.resultat('a')}`;
-      if (e === 3) return `<p class="aide">En option : combiner avec une seconde demande (B), magasin par magasin quand les deux sont des listes.</p>
-        <div class="ligne"><label class="champ">Opération<select data-w="op">${Object.entries(S.jauge_ops).map(([k, n]) => `<option value="${k}" ${k === v.op ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-        ${v.op ? `<h2 style="margin-top:14px">La seconde demande (B)</h2>${W.biblio(true)}${W.champs(true)}<div class="ligne" style="margin:10px 0"><button class="btn fonce" data-tester>Tester ${esc(S.jauge_ops[v.op])}</button></div>${W.resultat('b')}` : ''}`;
-      if (e === 4) {
-        const m = W.essai && W.essai.mesure;
-        return `<div class="ligne" style="margin-bottom:8px"><span>Le chiffre testé : ${m ? `<b>${J.nb(m.valeur)}</b>${m.magasins.length ? ` au réseau, ${m.magasins.length} magasin(s)` : ''}` : '<span class="aide" style="margin:0">pas encore testé</span>'}</span><span class="esp"></span><button class="btn petit" data-tester>Retester</button></div>
+      const v = W.j, et = W.etapes()[W.k], opt = (o, x) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === String(x) ? 'selected' : ''}>${esc(n)}</option>`).join('');
+      if (et === 'question') return `<table class="grille edit-tab reglages"><tbody><tr><th>La question</th><td><input type="text" data-w="indicateur" value="${esc(v.indicateur)}" maxlength="160" placeholder="ex. Les réclamations aux fournisseurs ont-elles une réponse en moins de 7 jours ?"></td></tr></tbody></table>
+        <h3 class="bib-h">Sa sorte de réponse</h3><div class="sortes">${Object.entries(J.SORTES).map(([k, [n, a]]) => `<button class="sorte-carte ${W.s === k ? 'on' : ''}" data-sorte="${k}" ${W.cle && W.s !== k ? 'disabled' : ''}><b>${n}</b><small>${a}</small><small class="ex">${{ chiffre: 'ex. combien de réclamations ouvertes par magasin ? (objectif : 2 au plus)', ouinon: 'ex. chaque magasin a-t-il noté ses photos d\'hier ? sinon, une alerte', rapport: 'ex. les relevés de température sont-ils faits ? (le poste le dit)' }[k]}</small></button>`).join('')}</div>`;
+      if (et === 'biblio') return `<p class="aide">Choisis la demande dans la bibliothèque d'API : les lectures du cockpit (lues dans son routeur) et du Social. Seule une demande de la bibliothèque est acceptée.</p>${W.biblio(false)}`;
+      if (et === 'test') return `${W.champs(false)}<div class="ligne" style="margin:10px 0"><button class="btn fonce" data-tester>Tester la demande</button><span class="aide" style="margin:0">Rien n'est enregistré. La réponse s'affiche : clique sur la liste, le champ du magasin et le chiffre.</span></div>${W.resultat('a')}`;
+      if (et === 'b') return `<p class="aide">En option : combiner avec une seconde demande (B), magasin par magasin quand les deux sont des listes ; le réseau = A du réseau op B du réseau.</p>
+        <div class="ligne"><label class="champ">Opération<select data-w="op">${opt(S.jauge_ops, v.op)}</select></label></div>
+        ${v.op ? `<h3 class="bib-h">La seconde demande (B)</h3>${W.biblio(true)}${W.champs(true)}<div class="ligne" style="margin:10px 0"><button class="btn fonce" data-tester>Tester ${esc(S.jauge_ops[v.op])}</button></div>${W.resultat('b')}` : ''}`;
+      if (et === 'regle') return `<p class="aide">Quand un magasin répond-il OUI ? Sa réponse (le chiffre lu) comparée à une valeur.</p>
+        <table class="grille edit-tab reglages"><tbody><tr><th>Oui si le chiffre est</th><td><div class="ligne"><select data-w="operateur" style="width:auto">${opt(S.ctrl.operateurs, v.operateur)}</select><input type="text" data-w="valeur" value="${esc(v.valeur)}" style="width:160px"></div></td></tr></tbody></table>
+        <div class="ligne" style="margin:10px 0"><button class="btn fonce" data-tester>Tester la règle</button></div>${W.resultat('a')}`;
+      if (et === 'objectif') return `<div class="ligne" style="margin-bottom:8px"><b>${esc(v.indicateur)}</b><span class="esp"></span><button class="btn petit" data-tester>Retester</button></div>
         <table class="grille edit-tab reglages"><tbody>
-          <tr><th>H1 (très content) est</th><td><select data-w="sens"><option value="haut" ${v.sens !== 'bas' ? 'selected' : ''}>en haut : plus haut = mieux</option><option value="bas" ${v.sens === 'bas' ? 'selected' : ''}>en bas : plus bas = mieux</option></select></td></tr>
-          <tr><th>La donnée basse (seuil bas)</th><td><input type="number" step="any" data-w="bas" value="${esc(v.bas)}"></td></tr>
-          <tr><th>La donnée haute (seuil haut)</th><td><input type="number" step="any" data-w="haut" value="${esc(v.haut)}"></td></tr>
-          <tr><th>Unité · réponse attendue</th><td><div class="ligne"><input type="text" data-w="unite" value="${esc(v.unite)}" placeholder="%, €, réclamations…" style="flex:1"><select data-w="type" style="width:auto">${Object.entries(S.jauge_types).map(([k, n]) => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></td></tr></tbody></table>
-        <table class="grille" style="margin-top:10px"><thead><tr>${[1, 2, 3, 4, 5].map(n => `<th class="c">${J.hb(n)} ${esc(S.humeurs.bilans[n])}</th>`).join('')}</tr></thead>
-          <tbody><tr>${[1, 2, 3, 4, 5].map(n => `<td class="c tr-cell" data-tranche="${n}" data-reseau="${n}">—</td>`).join('')}</tr>
-          <tr>${[1, 2, 3, 4, 5].map(n => `<td class="c"><small style="display:inline" data-compte="${n}"></small></td>`).join('')}</tr></tbody></table>
-        <p class="aide" data-pas style="margin:6px 0 0"></p><p class="aide" style="margin:2px 0 0">La case encadrée : où tombe le chiffre du réseau ; dessous, combien de magasins dans chaque tranche.</p>`;
+        <tr><th>Le point haut<small>H1 : très content</small></th><td><div class="ligne"><input type="number" step="any" data-w="haut" value="${esc(v.haut)}" style="width:140px"><small class="aide" style="display:inline">${W.s === 'chiffre' ? 'la réponse qui le rend très content' : '% des magasins qui répondent oui, pour H1 (ex. 100)'}</small></div></td></tr>
+        <tr><th>Le point bas<small>H5 : pas content du tout</small></th><td><div class="ligne"><input type="number" step="any" data-w="bas" value="${esc(v.bas)}" style="width:140px"><small class="aide" style="display:inline">${W.s === 'chiffre' ? 'la réponse qui le rend pas content du tout (moins, c\'est mieux : le point bas est le plus grand, ex. 0 en haut, 4 en bas)' : '% des magasins oui, pour H5 (ex. 80)'}</small></div></td></tr>
+        ${W.s === 'chiffre' ? `<tr><th>Unité · réponse attendue</th><td><div class="ligne"><input type="text" data-w="unite" value="${esc(v.unite)}" placeholder="%, €, réclamations…" style="width:220px"><select data-w="type" style="width:auto">${opt(S.jauge_types, v.type)}</select></div></td></tr>` : ''}
+        <tr><th>Le poids de la question</th><td><div class="ligne"><input type="range" min="0" max="10" data-w="poids" value="${esc(v.poids)}" style="flex:1"><input type="number" min="0" max="10" data-w="poids" value="${esc(v.poids)}" style="width:80px"><small class="aide" style="display:inline">0 : affichée, hors du score</small></div></td></tr>
+        </tbody></table><div class="apercu" style="margin-top:10px"></div>`;
+      if (et === 'alertes') {
+        const cas = c => `<tr><th>Si ${c}</th><td><div class="ligne"><select data-w="si_${c}_action" style="width:auto">${opt(S.ctrl.actions, v['si_' + c + '_action'])}</select><select data-w="si_${c}_dest" style="width:auto">${opt(S.ctrl.destinataires, v['si_' + c + '_dest'])}</select>
+          <input type="tel" data-w="si_${c}_numero" value="${esc(v['si_' + c + '_numero'])}" placeholder="+32… (si « un numéro »)" style="width:170px"></div><input type="text" data-w="si_${c}_message" value="${esc(v['si_' + c + '_message'])}" maxlength="300" placeholder="{magasin}, {valeur}, {question}" style="margin-top:6px"></td></tr>`;
+        return `<table class="grille edit-tab reglages"><tbody><tr><th>Vérifiée</th><td><div class="ligne"><input type="text" data-w="heure" value="${esc(v.heure)}" placeholder="18:00" maxlength="5" style="width:90px"><small class="aide" style="display:inline">chaque jour à cette heure (vide : avec le rapport du poste)</small>
+          <label class="interrupteur"><input type="checkbox" data-w="actif" ${v.actif ? 'checked' : ''}>active</label></div></td></tr>${cas('oui')}${cas('non')}</tbody></table>
+          <p class="aide" style="margin:8px 0 0">Une même alerte part une fois par jour et par magasin. Les SMS partent sans confirmation à l'écran : c'est toi qui les règles ici.</p>`;
       }
-      const tr = J.valide(v) ? J.tranches(v) : null;
-      return `<table class="grille edit-tab reglages"><tbody><tr><th>Le nom de l'indicateur</th><td><input type="text" data-w="indicateur" value="${esc(v.indicateur)}" maxlength="120" placeholder="ex. Réclamations aux fournisseurs ouvertes depuis plus de 7 jours"></td></tr>
-        <tr><th>Demande A</th><td>${J.demande(v)}</td></tr>${v.op ? `<tr><th>Opération</th><td>${esc(S.jauge_ops[v.op])}</td></tr><tr><th>Demande B</th><td>${J.demande(v.b)}</td></tr>` : ''}
-        <tr><th>Seuils</th><td>bas ${J.nb(v.bas)} · haut ${J.nb(v.haut)} ${esc(v.unite)} · H1 ${v.sens === 'bas' ? 'en bas' : 'en haut'}</td></tr>
-        <tr><th>Les 5 tranches</th><td>${tr ? [1, 2, 3, 4, 5].map(n => `${J.hb(n)} ${J.texte(tr[n], v.unite, v.sens)}`).join(' &nbsp; ') : '<span class="etiq rouge">seuils à revoir (étape 4)</span>'}</td></tr></tbody></table>`;
+      if (et === 'ou') return `<table class="grille edit-tab reglages"><tbody><tr><th>Où le poste le vérifie</th><td><input type="text" data-w="src" value="${esc(v.src)}" placeholder="ex. /autocontrole/controles, ou « onglet Questions »"><small class="aide">une route de la bibliothèque (clique ci-dessous) ou un endroit ; le poste y répond ✅ / ❌ / ❓ dans son rapport, magasin par magasin.</small></td></tr></tbody></table>
+        <input type="search" data-filtre="r" value="${esc(W.filtre)}" placeholder="Chercher dans la bibliothèque…" style="width:320px;margin:10px 0 6px"><div class="biblio-liste">${W.biblioListe(false)}</div>`;
+      // le récapitulatif
+      const r = [['La question', esc(v.indicateur)], ['Sorte', J.SORTES[W.s][0] + ' — ' + J.SORTES[W.s][1]]];
+      if (W.s === 'rapport') r.push(['Où le vérifier', esc(v.src || '—')]);
+      else {
+        r.push(['La demande', J.demande(v)]);
+        if (W.s === 'chiffre' && v.op) r.push(['Opération', esc(S.jauge_ops[v.op])], ['La demande B', J.demande(v.b)]);
+        if (W.s === 'ouinon') r.push(['Oui si', `${esc(v.champ)} ${esc(v.operateur)} ${esc(v.valeur)}`], ['Alertes', `si non : ${esc(S.ctrl.actions[v.si_non_action])} · si oui : ${esc(S.ctrl.actions[v.si_oui_action])} · ${v.heure ? 'chaque jour à ' + esc(v.heure) : 'avec le rapport'} · ${v.actif ? 'active' : 'inactive'}`]);
+        const u2 = W.s === 'chiffre' ? ' ' + esc(v.unite) : ' % des magasins oui';
+        r.push(['Point haut (H1)', J.nb(v.haut) + u2], ['Point bas (H5)', J.nb(v.bas) + u2], ['Le normal (H3)', J.nb((+v.haut + +v.bas) / 2) + u2], ['Poids', esc(v.poids)]);
+      }
+      return `<table class="grille edit-tab reglages"><tbody>${r.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>`;
     },
     dessiner() {
-      const e = W.etape;
-      W.d.innerHTML = `<div><div class="ligne" style="margin-bottom:10px"><h1 style="margin:0">${W.id ? 'Modifier : ' + esc(W.j.indicateur) : 'Nouvelle demande'} <small class="aide" style="display:inline">${esc(W.p.nom)}</small></h1><span class="esp"></span><button class="btn" data-fermer>Fermer</button></div>
-        <nav class="etapes">${W.ETAPES.map((n, i) => `<button data-etape="${i + 1}" class="${i + 1 === e ? 'on' : i + 1 < e ? 'fait' : ''}"><span>${i + 1}</span>${n}</button>`).join('')}</nav>
+      const es = W.etapes(); W.k = Math.min(W.k, es.length - 1);
+      W.d.innerHTML = `<div><div class="ligne" style="margin-bottom:10px"><h1 style="margin:0">${W.cle ? 'Modifier la question' : 'Nouvelle question'} <small class="aide" style="display:inline">${esc(W.p.nom)}</small></h1><span class="esp"></span><button class="btn" data-fermer>Fermer</button></div>
+        <nav class="etapes">${es.map((x, i) => `<button data-etape="${i}" class="${i === W.k ? 'on' : i < W.k ? 'fait' : ''}"><span>${i + 1}</span>${W.NOMS[x]}</button>`).join('')}</nav>
         <div class="carte">${W.corps()}</div>
-        <div class="ligne">${W.id ? '<button class="btn" data-jauge-suppr>Supprimer</button>' : ''}<span class="esp"></span>${e > 1 ? '<button class="btn" data-prec>‹ Précédent</button>' : ''}
-          ${e < 5 ? '<button class="btn fonce" data-suiv>Suivant ›</button>' : '<button class="btn fonce" data-jauge-ok>Enregistrer et mesurer</button>'}</div></div>`;
-      if (e === 4) W.apercu();
+        <div class="ligne">${W.cle ? '<button class="btn" data-q-suppr>Supprimer</button>' : ''}<span class="esp"></span>${W.k > 0 ? '<button class="btn" data-prec>‹ Précédent</button>' : ''}
+          ${W.k < es.length - 1 ? '<button class="btn fonce" data-suiv>Suivant ›</button>' : '<button class="btn fonce" data-q-ok>Enregistrer la question</button>'}</div></div>`;
+      if (es[W.k] === 'objectif') W.apercu();
     },
     async tester() {
       W.lire();
-      try { const r = await api({ op: 'jauge_essai', poste: W.p.id, jauge: { ...W.j, b: W.j.op ? W.j.b : null } }); S = r; W.essai = r.jauge_essai; toast('Testé (rien n\'est enregistré).'); }
+      try { const r = await api({ op: 'jauge_essai', poste: W.p.id, jauge: { ...W.j, sorte: W.s, op: W.s === 'chiffre' ? W.j.op : '', b: W.s === 'chiffre' && W.j.op ? W.j.b : null } }); S = r; W.essai = r.jauge_essai; toast('Testé (rien n\'est enregistré).'); }
       catch (e) { if (e.message !== 'connexion') toast(e.message); }
       W.dessiner();
+    },
+    async enregistrer() {
+      W.lire(); const v = W.j, id = W.cle.split(':')[1] || '';
+      if (W.s === 'rapport') {
+        const l = T.ctrlLire(M.fo(W.p.id).fiche.controles); if (v.index !== undefined) l[v.index] = [v.indicateur, v.src]; else l.push([v.indicateur, v.src]);
+        if (await enregistrer({ op: 'fiche', poste: W.p.id, champ: 'controles', texte: T.ctrlEcrire(l) }, 'Question du rapport enregistrée.')) W.d.remove();
+        return;
+      }
+      if (W.s === 'chiffre') {
+        if (!await enregistrer({ op: 'jauge', poste: W.p.id, id, jauge: { ...v, id, b: v.op ? v.b : null } }, 'Question enregistrée.')) return;
+      } else {
+        const c = { op: 'controle', id: +id || 0, poste: W.p.id, question: v.indicateur, source: v.source, chemin: v.chemin, liste: v.liste, groupe: v.groupe, filtre: v.filtre, champ: v.champ, operateur: v.operateur, valeur: v.valeur,
+          heure: v.heure, actif: v.actif, poids: v.poids, haut: v.haut, bas: v.bas };
+        ['oui', 'non'].forEach(k => ['action', 'dest', 'numero', 'message'].forEach(x => { c[`si_${k}_${x}`] = v[`si_${k}_${x}`]; }));
+        if (!await enregistrer(c, 'Question oui / non enregistrée.')) return;
+      }
+      W.d.remove(); await enregistrer({ op: 'jauge_mesurer', poste: W.p.id }, 'Question enregistrée et mesurée.');
+    },
+    async supprimer() {
+      const [t, id] = W.cle.split(':');
+      if (!confirm('Supprimer cette question ?')) return;
+      let ok = false;
+      if (t === 'j') ok = await enregistrer({ op: 'jauge_supprimer', poste: W.p.id, id }, 'Question supprimée.');
+      else if (t === 'c') ok = await enregistrer({ op: 'controle_supprimer', id: +id }, 'Question supprimée.');
+      else { const l = T.ctrlLire(M.fo(W.p.id).fiche.controles); l.splice(+id, 1); ok = await enregistrer({ op: 'fiche', poste: W.p.id, champ: 'controles', texte: T.ctrlEcrire(l) }, 'Question supprimée.'); }
+      if (ok) W.d.remove();
     },
     async clic(ev) {
       const t = ev.target, d = W.d;
       if (t === d || t.closest('[data-fermer]')) { d.remove(); return; }
+      const so = t.closest('[data-sorte]'); if (so && !so.disabled) { W.lire(); W.s = so.dataset.sorte; W.essai = null; W.dessiner(); return; }
       const bib = t.closest('[data-bib]');
       if (bib) { const x = S.jauge_bibliotheque.find(y => y.id === bib.dataset.bib), c = bib.dataset.pre ? W.j.b : W.j;
-        Object.assign(c, { source: x.source, chemin: x.chemin, liste: x.liste, groupe: x.groupe, filtre: x.filtre, champ: x.champ });
-        if (!bib.dataset.pre && !W.j.indicateur) W.j.indicateur = x.nom; W.essai = null; W.dessiner(); return; }
+        Object.assign(c, { source: x.source, chemin: x.chemin, liste: x.liste, groupe: x.groupe, filtre: x.filtre, champ: x.champ }); W.essai = null; W.dessiner(); return; }
+      const pick = t.closest('[data-pick]');
+      if (pick) { const [src, ch] = pick.dataset.pick.split('|');
+        if (W.etapes()[W.k] === 'ou') { W.lire(); W.j.src = ch; W.dessiner(); return; }
+        const c = pick.dataset.pre ? W.j.b : W.j; Object.assign(c, { source: src, chemin: ch, liste: '', groupe: '', filtre: '', champ: '' }); W.essai = null; W.dessiner(); return; }
       if (t.dataset.var) { const e = d.querySelector(`[data-w="${t.dataset.pour}"]`); e.value += (e.value && t.dataset.pour.endsWith('filtre') ? '&' : '') + t.dataset.var; W.lire(); return; }
       if (t.dataset.met) { const [a, b] = t.dataset.met.split('.'), c = b ? W.j.b : W.j, k = b || a;
-        c[k] = t.dataset.val; if (t.dataset.liste !== undefined && k !== 'liste') c.liste = t.dataset.liste;
-        if (k === 'champ' && t.dataset.liste === '') c.liste = '';
+        W.lire(); c[k] = t.dataset.val; if (t.dataset.liste !== undefined && k !== 'liste') c.liste = t.dataset.liste;
         W.dessiner(); return; }
-      const et = t.closest('[data-etape]'); if (et) { W.lire(); W.etape = +et.dataset.etape; W.dessiner(); return; }
+      const et = t.closest('[data-etape]'); if (et) { W.lire(); W.k = +et.dataset.etape; W.dessiner(); return; }
       if (t.closest('[data-tester]')) { await W.tester(); return; }
-      if (t.closest('[data-prec]')) { W.lire(); W.etape--; W.dessiner(); return; }
-      if (t.closest('[data-suiv]')) { W.lire(); if (W.etape === 2 && !W.essai && W.j.source !== 'objectif') { await W.tester(); } W.etape++; W.dessiner(); return; }
-      if (t.closest('[data-jauge-ok]')) {
-        W.lire();
-        if (!await enregistrer({ op: 'jauge', poste: W.p.id, id: W.id, jauge: { ...W.j, id: W.id, b: W.j.op ? W.j.b : null } }, 'Indicateur enregistré.')) return;
-        d.remove(); await enregistrer({ op: 'jauge_mesurer', poste: W.p.id }, 'Indicateur enregistré et mesuré.'); return;
+      if (t.closest('[data-prec]')) { W.lire(); W.k--; W.dessiner(); return; }
+      if (t.closest('[data-suiv]')) {
+        W.lire(); const et2 = W.etapes()[W.k];
+        if (et2 === 'question' && !String(W.j.indicateur).trim()) { toast('Écris d\'abord la question.'); return; }
+        if (et2 === 'biblio' && W.j.source !== 'objectif' && !W.j.chemin) { toast('Choisis une demande dans la bibliothèque.'); return; }
+        if (et2 === 'test' && !W.essai && W.j.source !== 'objectif') await W.tester();
+        if (et2 === 'objectif' && (W.j.haut === '' || W.j.bas === '' || isNaN(+W.j.haut) || isNaN(+W.j.bas) || +W.j.haut === +W.j.bas)) { toast('Le point haut et le point bas : deux nombres différents.'); return; }
+        W.k++; W.dessiner(); return;
       }
-      if (t.closest('[data-jauge-suppr]') && confirm('Supprimer cet indicateur ?')) { if (await enregistrer({ op: 'jauge_supprimer', poste: W.p.id, id: W.id }, 'Indicateur supprimé.')) d.remove(); }
+      if (t.closest('[data-q-ok]')) { await W.enregistrer(); return; }
+      if (t.closest('[data-q-suppr]')) { await W.supprimer(); }
     },
   };
   const M = {
@@ -476,7 +571,7 @@
 
   // --- la page d'un poste et ses onglets (29/11/2026, Sam : « pour les postes, une page par fonction, et les onglets pour
   // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
-  const ONGLETS = [['resume', 'Résumé'], ['fiche', 'Fiche'], ['indicateurs', 'Indicateurs'], ['humeurs', 'Ses 5 humeurs'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['controles', 'Contrôles'], ['historique', 'Historique']];
+  const ONGLETS = [['resume', 'Résumé'], ['fiche', 'Fiche'], ['questions', 'Questions et contrôles'], ['humeurs', 'Ses 5 humeurs'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
   const ONGLET = {
     resume(p, f, r, cs) {
       const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
@@ -497,22 +592,24 @@
           ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
           <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
     },
-    // les 5 humeurs en tableau (29/11/2026, Sam : « faire des tableaux, c'est plus compréhensible ») : une ligne par
-    // humeur — son portrait, son nom, la tranche de chaque indicateur (seuils ÷ 5), ce qui l'y met ; celle de maintenant marquée
+    // ses 5 humeurs (29/11/2026, Sam : « H1 de 90 à 95 : dans un tableau, c'est deux variables, avec le ton qui va avec ») :
+    // l'échelle du poste en % de l'objectif — de, à, le ton — et ce qui le met dans chaque humeur ; celle de maintenant marquée
     humeurs(p, f) {
-      const g = J.g(p.id), now = g.mesure && g.mesure.humeur;
-      return `<div class="carte"><h2>Ses 5 humeurs</h2><p class="aide" style="margin:2px 0 8px">Une colonne par indicateur (onglet Indicateurs) : sa tranche pour chaque humeur. Son humeur : ${J.resume(p.id)}. Le texte dit ce qui le met dans cette humeur quand il lit les faits ; c'est ce portrait de lui qui s'affiche (Questions, rapports).</p>
-        <div class="defile"><table class="grille edit-tab humeurs-tab"><thead><tr><th style="width:84px"></th><th style="width:150px">Humeur</th>
-          ${g.lignes.map(j => `<th class="c" style="min-width:110px">${esc(j.indicateur)}<small>${j.sens === 'bas' ? 'plus bas = mieux' : 'plus haut = mieux'}</small></th>`).join('')}
-          <th>Ce qui le met dans cette humeur</th><th style="width:120px"></th></tr></thead><tbody>
+      const g = J.g(p.id), e = g.echelle, m = g.mesure, now = m && m.humeur, normal = J.humeurDe(e, 100);
+      const num = (n, k) => `<input type="number" step="any" data-e="${n}.${k}" value="${e[n][k] === null ? '' : esc(e[n][k])}" placeholder="${k === 'de' ? 'sans bas' : 'sans haut'}" style="width:96px">`;
+      return `<div class="carte" data-echelle="${p.id}"><div class="ligne"><h2 style="margin:0">Son échelle : chaque humeur, de … à … % de l'objectif, et le ton qui va avec</h2><span class="esp"></span><span>Maintenant : ${J.resume(p.id)}</span></div>
+        <p class="aide" style="margin:6px 0 8px">Le score pondéré de ses questions (onglet Questions et contrôles) tombe dans une ligne : c'est son humeur, son portrait et son ton (ses réponses, ses rapports). De ≤ score < à ; vide = sans borne. Le point haut d'une question vaut 115 %, son point bas 85 % ; le normal, 100 %, ${normal === 3 ? 'tombe en H3.' : `<span class="etiq rouge">tombe en H${normal}, pas en H3</span>.`}</p>
+        <div class="defile"><table class="grille edit-tab humeurs-tab"><thead><tr><th style="width:84px"></th><th style="width:150px">Humeur</th><th style="width:110px">De (%)</th><th style="width:110px">À (%)</th><th>Le ton qui va avec</th><th>Ce qui le met dans cette humeur</th><th style="width:120px"></th></tr></thead><tbody>
         ${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr class="${now === n ? 'maintenant' : ''}" data-champ="${k}">
           <td><img src="${M.humeur(p, n)}" alt="" class="portrait-h"></td>
-          <td>${J.hb(n)} <b>${esc(S.humeurs.bilans[n])}</b>${now === n ? `<br><span class="etiq vert">maintenant</span>` : ''}${mod ? '<br><span class="etiq">modifié</span>' : ''}</td>
-          ${g.lignes.map(j => { const x = J.m(p.id, j.id); return `<td class="c tr-cell ${x && x.humeur === n ? 'on h' + n : ''}">${J.texte(J.tranches(j)[n], j.unite, j.sens)}</td>`; }).join('')}
-          <td><textarea rows="${Math.max(2, Math.ceil(txt.length / 70))}">${esc(txt)}</textarea></td>
-          <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺ origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+          <td>${J.hb(n)} <b>${esc(S.humeurs.bilans[n])}</b>${now === n ? `<br><span class="etiq vert">maintenant · ${J.pct(m.score)}</span>` : ''}${n === 3 ? '<br><small class="aide" style="display:inline">le normal</small>' : ''}</td>
+          <td>${num(n, 'de')}</td><td>${num(n, 'a')}</td>
+          <td><textarea data-e="${n}.ton" rows="3">${esc(e[n].ton)}</textarea></td>
+          <td><textarea data-fiche-t rows="${Math.max(3, Math.ceil(txt.length / 60))}">${esc(txt)}</textarea>${mod ? '<span class="etiq">modifié</span>' : ''}</td>
+          <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺</button>` : ''}<button class="btn petit" data-ficheok="${k}" title="Enregistrer « ce qui le met dans cette humeur »">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="ligne" style="margin-top:10px"><span class="aide" style="margin:0">« Enregistrer l'échelle » garde les « de », « à » et les tons ; chaque « Enregistrer » de ligne garde « ce qui le met dans cette humeur » (sa fiche).</span><span class="esp"></span><button class="btn fonce" data-echelle-ok>Enregistrer l'échelle</button></div></div>`;
     },
-    indicateurs(p) { return J.tableau(p) + J.magasins(p); },
+    questions(p) { return J.tableau(p) + J.magasins(p); },
     formation(p, f) {
       const C = S.fiche_champs;
       return `${f.propositions.length ? `<div class="carte" style="box-shadow:0 0 0 2px var(--rubis)"><h2>À valider (${f.propositions.length})</h2>${f.propositions.map(x => `<div class="prop" data-prop="${x.id}">
@@ -531,13 +628,8 @@
       return `<div class="carte" data-rap="${p.id}"><h2>Son rythme</h2>${M.rythme(p, true)}</div>
         <div class="carte zone"><h2>Le rapport du cockpit qu'il reprend : ses KPI</h2>${M.blocs(p)}</div>
         <div class="carte"><h2>Les appels à l'API que génère son rapport</h2>${M.appels(p)}</div>
-        <div class="page-deux"><div class="carte zone"><h2>Ses points de contrôle${M.modifie(p.id, 'controles') ? ' <span class="etiq vert">modifié</span>' : ''}</h2>${M.points(p)}</div>
-          <div class="carte zone"><h2>Son rapport : ce qu'il contient${M.modifie(p.id, 'rapport') ? ' <span class="etiq vert">modifié</span>' : ''}</h2>${M.modele(p)}</div></div>
+        <div class="carte zone"><h2>Son rapport : ce qu'il contient${M.modifie(p.id, 'rapport') ? ' <span class="etiq vert">modifié</span>' : ''}</h2><p class="aide" style="margin:2px 0 6px">Ses questions et contrôles (le tableau de l'onglet Questions et contrôles) ouvrent le rapport ; puis ces sections.</p>${M.modele(p)}</div>
         <div class="carte"><h2>Ses derniers rapports</h2>${M.derniers(p, 5)}</div>`;
-    },
-    controles(p) {
-      return `<p class="aide">Une question oui / non, sa route GET (cockpit ou Social, magasin par magasin ou en liste), et si oui / si non : rien, une notification ou un SMS. Vérifiés à leur heure, et donnés au poste avec son rapport. Une même alerte part une fois par jour et par magasin.</p>
-        <div class="carte">${M.ctrls(p)}</div>`;
     },
     historique(p, f) {
       const C = S.fiche_champs;
@@ -549,7 +641,7 @@
     const p = S.postes.find(x => x.id === id); if (!p) { section = 'postes'; return SECTIONS.postes(); }
     const f = M.fo(id), r = S.rapports[id], cs = M.ctrlsDe(id);
     if (!ONGLET[onglet]) onglet = 'resume';
-    const pastille = { formation: f.propositions.length, controles: cs.length, indicateurs: J.g(id).lignes.length };
+    const pastille = { formation: f.propositions.length, questions: J.questions(p).length };
     return `<div class="poste-tete"><img src="../${esc(p.portrait)}" alt=""><div><h1 style="margin:0">${esc(p.nom)}</h1>
         <small class="aide">${esc(p.prend)}</small></div><span class="esp"></span>${p.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}
         <button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button></div>
@@ -711,17 +803,18 @@
     }
     const o = e.target.closest('[data-onglet]'); if (o && posteId()) { onglet = o.dataset.onglet; adresse(); rendre(); return; }
     const id = posteId(), b = e.target.closest('button'); if (!id || !b) return;
-    const pp = S.postes.find(x => x.id === id);
-    if ('jaugeNew' in b.dataset) { J.tiroir(pp, ''); return; }
-    if (b.dataset.jaugeEdit) { J.tiroir(pp, b.dataset.jaugeEdit); return; }
+    const pp = S.postes.find(x => x.id === id), c0 = x => x.closest('[data-echelle]');
+    if ('qNew' in b.dataset) { J.tiroir(pp, ''); return; }
+    if (b.dataset.qEdit) { J.tiroir(pp, b.dataset.qEdit); return; }
+    if ('echelleOk' in b.dataset) { const e = {}; c0(b).querySelectorAll('[data-e]').forEach(x => { const [n, k] = x.dataset.e.split('.'); (e[n] ||= {})[k] = x.value; }); enregistrer({ op: 'echelle', poste: id, echelle: e }, 'Échelle enregistrée : son humeur et son ton la suivent.'); return; }
     if ('jaugeMesurer' in b.dataset) { b.disabled = true; enregistrer({ op: 'jauge_mesurer', poste: id }, 'Mesuré.'); return; }
-    if ('jaugeOrigine' in b.dataset) { if (confirm('Revenir aux indicateurs d\'origine de ce poste ?')) enregistrer({ op: 'jauge_origine', poste: id }, 'Indicateurs d\'origine repris.'); return; }
+    if ('jaugeOrigine' in b.dataset) { if (confirm('Revenir aux questions « chiffre » d\'origine de ce poste ?')) enregistrer({ op: 'jauge_origine', poste: id }, 'Questions d\'origine reprises.'); return; }
     if (b.dataset.valider) enregistrer({ op: 'savoir_valider', id: +b.dataset.valider, texte: b.closest('[data-prop]').querySelector('[data-t]').value }, 'Validé : le poste l\'applique dès la prochaine question.');
     else if (b.dataset.refuser) enregistrer({ op: 'savoir_refuser', id: +b.dataset.refuser }, 'Refusé.');
     else if (b.dataset.retirer) enregistrer({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
     else if (b.dataset.revenir) enregistrer({ op: 'savoir_revenir', id: +b.dataset.revenir }, 'Version reprise.');
     else if (b.dataset.origine) enregistrer({ op: 'fiche_origine', poste: id, champ: b.dataset.origine }, 'Version d\'origine reprise.');
-    else if (b.dataset.ficheok) enregistrer({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: b.closest('[data-champ]').querySelector('textarea').value }, 'Fiche enregistrée (nouvelle version).');
+    else if (b.dataset.ficheok) enregistrer({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: (b.closest('[data-champ]').querySelector('[data-fiche-t]') || b.closest('[data-champ]').querySelector('textarea')).value }, 'Fiche enregistrée (nouvelle version).');
     else if (b.id === 'l-ok') enregistrer({ op: 'lecon', poste: id, texte: $('#l-txt').value, partage: $('#l-part').checked }, 'Leçon apprise.');
     else if ('reviser' in b.dataset) {
       b.disabled = true; b.textContent = 'Troop relit le poste… (30 s à 1 min)';
@@ -729,7 +822,6 @@
       else { b.disabled = false; b.textContent = 'Former maintenant'; }
     }
   });
-  $('#corps').addEventListener('change', e => { const x = e.target.closest('[data-jauge-comb]'); if (x && posteId()) enregistrer({ op: 'jauge_combinaison', poste: posteId(), combinaison: x.value }, 'Son humeur suit ' + x.selectedOptions[0].text + ' de ses lignes.'); });
   $('#corps').addEventListener('change', e => { const x = e.target.closest('[data-partage]'); if (x && posteId()) enregistrer({ op: 'savoir_partage', id: +x.dataset.partage, partage: x.checked }, x.checked ? 'Partagée.' : 'Gardée au siège.'); });
 
   function rendre() {

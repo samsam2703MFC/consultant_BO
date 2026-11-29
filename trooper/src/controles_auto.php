@@ -50,6 +50,7 @@ function tr_controle_ecrire(array $in): int {
     $ch = trim((string) ($in['chemin'] ?? ''));
     if (!preg_match('#^/[A-Za-z0-9_\-/{}.]*(\?[A-Za-z0-9_\-=&{}.,:%]*)?$#', $ch)) throw new InvalidArgumentException('route : un chemin qui commence par « / » (ex. /ventes/semaines?shop={shop}&vue=semaine&n=2)');
     if ($src === 'cockpit') tr_chemin_cockpit((string) preg_replace('/\?.*$/', '', str_replace('{shop}', '1', $ch)));   // mêmes routes fermées que cockpit_lire
+    if (function_exists('tr_api_dans_bibliotheque') && !tr_api_dans_bibliotheque($src, $ch)) throw new InvalidArgumentException('route hors de la bibliothèque d\'API : choisis-la dans la bibliothèque');
     $op = (string) ($in['operateur'] ?? '');
     if (!isset(TR_CTRL_OPERATEURS[$op])) throw new InvalidArgumentException('règle : ' . implode(' ', array_keys(TR_CTRL_OPERATEURS)));
     $champ = trim((string) ($in['champ'] ?? ''));
