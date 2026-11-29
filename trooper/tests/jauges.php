@@ -174,5 +174,12 @@ ok('la question déjà rangée est réparée : sa demande remplacée, son poids 
 $y = tr_jauge_mesurer_un(tr_jauge_normale(['champ' => 'mois.rien.v'] + $fc));
 ok('aucun magasin lisible : une erreur, pas un zéro (qui passait pour un très bon chiffre)', $y['pct'] === null && str_contains($y['erreur'], 'aucun magasin lisible'), json_encode($y, JSON_UNESCAPED_UNICODE));
 
+$lb = array_values(array_filter(array_merge(...array_values(TR_JAUGES_DEFAUT)), fn($x) => $x['id'] === 'labour'))[0];
+$z = tr_jauge_mesurer_un(tr_jauge_normale($lb));
+ok('la main-d\'œuvre aussi, par les leviers : Halle 17 % (la cible, le normal) → 100 % ; Waterloo 23 % (au-delà du point bas, 20) → 70 %',
+    $lb['chemin'] === '/leviers/magasins' && $lb['champ'] === 'mois.labour.v' && $z['erreur'] === '' && array_column($z['magasins'], 'pct', 'magasin') === ['Halle' => 100.0, 'Waterloo' => 70.0], json_encode($z, JSON_UNESCAPED_UNICODE));
+$r3 = tr_jauge_reparee(['chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'champ' => 'cumul.labourPct', 'haut' => 25.0, 'bas' => 35.0] + $lb);
+ok('… et sa question déjà rangée est réparée (demande et points d\'origine)', $r3['chemin'] === '/leviers/magasins' && $r3['haut'] === 14.0 && $r3['bas'] === 20.0);
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

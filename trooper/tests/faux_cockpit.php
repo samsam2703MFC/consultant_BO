@@ -46,7 +46,7 @@ if ($chemin === '/consulant_bo/api/cockpit/fournisseurs/reclamations') {
 }
 // Les leviers du mois par magasin (/leviers/magasins, la forme d'ep_leviers_magasins) : le food cost du mois en mois.food.v.
 if ($chemin === '/consulant_bo/api/cockpit/leviers/magasins') {
-    $m = fn($nom, $fc) => ['id' => '1', 'nom' => $nom, 'mois' => ['ouverture' => false, 'food' => ['v' => $fc, 'n1' => null, 'delta' => null, 'niveau' => 'o'], 'labour' => ['v' => 18.0]], 'cumul' => ['food' => ['v' => $fc]]];
+    $m = fn($nom, $fc) => ['id' => '1', 'nom' => $nom, 'mois' => ['ouverture' => false, 'food' => ['v' => $fc, 'n1' => null, 'delta' => null, 'niveau' => 'o'], 'labour' => ['v' => $nom === 'Halle' ? 17.0 : 23.0]], 'cumul' => ['food' => ['v' => $fc]]];
     echo json_encode(['annee' => 2026, 'mois' => 11, 'seuils' => ['food' => ['code' => 'food-cost-pct', 'alerte' => 40, 'critique' => 44, 'sens' => 'haut']],
         'magasins' => [$m('Halle', 38.0), $m('Waterloo', 44.0)], 'reseau' => ['mois' => ['food' => ['v' => 41.0]]]]); exit;
 }
