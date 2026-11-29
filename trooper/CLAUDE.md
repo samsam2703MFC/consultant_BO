@@ -3,7 +3,10 @@
 Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 
 ## Ce dossier (ajouté le 28/11/2026, demande de Sam : « push it on consultant bo, and online »)
-- `public/trooper/` : la page mobile (onglets Trooper · Questions · Mémoire, roue des réglages) et son API à côté
+- `public/trooper/` : la page mobile (onglets Trooper · Questions · Mémoire) et son API à côté. Plus de roue sur
+  l'écran (29/11/2026, Sam : « take off paramètre dans l'application ») : les RÉGLAGES DE TROOP (la « roue » de ce
+  document : moteur, effort, voix, clés, dépôts et API, crédit, budget…) s'ouvrent à l'adresse `/trooper/#reglages`, par
+  le lien « Réglages de Troop » du rail du back office ; un consultant ou un franchisé y trouve sa déconnexion
   d'elle (`public/trooper/api/*.php`), servie à `/trooper/` (alias Apache de `shared/bin/deploy.sh`).
 - `src/` : le code serveur (base, schéma, caractère, Claude, dépôts, outils, boucle, missions). Il ne se charge PAS
   dans l'API du cockpit (`trooper` n'est pas dans `DEPOT_DOMAINES`) : chaque fichier commence par

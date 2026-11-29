@@ -257,7 +257,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
     $dep = (int) tr_val('SELECT COUNT(*) FROM ai_tro_depots WHERE actif = 1');
     $cop = (int) tr_val('SELECT COUNT(*) FROM ai_tro_depots WHERE actif = 1 AND instantane IS NOT NULL');
     $l[] = "Connu : $dep dépôts ($cop copiés), " . (int) tr_val('SELECT COUNT(*) FROM ai_tro_api') . ' API, ' . (int) tr_val('SELECT COUNT(*) FROM ai_tro_memoire WHERE archive = 0') . ' entrées de mémoire.'
-         . (tr_jetons_github() ? '' : ' Aucun jeton GitHub : le PDG doit en coller un dans la roue (Dépôts et API).');
+         . (tr_jetons_github() ? '' : ' Aucun jeton GitHub : le PDG doit en coller un dans les Réglages de Troop (Dépôts et API).');
     return implode("\n", $l);
 }
 
@@ -385,7 +385,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     $refus = tr_est_pdg() ? '' : tr_budget_refus();
     if ($refus !== '' || (tr_est_pdg() && tr_budget_niveau() >= 2)) {
         $j = tr_budget_jour();
-        $parole = $refus !== '' ? $refus : sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_euros($j['depense']), tr_euros($j['budget']));
+        $parole = $refus !== '' ? $refus : sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans les Réglages de Troop.", tr_euros($j['depense']), tr_euros($j['budget']));
         $qid = tr_inserer('ai_tro_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole,
             'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
         if ($emettre) $emettre('question', ['id' => $qid]);

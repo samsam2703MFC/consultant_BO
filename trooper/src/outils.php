@@ -106,7 +106,7 @@ function tr_outils(string $role): array {
                 ['titre' => $s('titre court'), 'consigne' => $s('le but de la mission'),
                  'sous_taches' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['titre' => ['type' => 'string'], 'consigne' => ['type' => 'string'], 'depots' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['titre', 'consigne']]]],
                 ['titre', 'consigne', 'sous_taches']),
-            tr_o('lancer_audit', "Propose l'analyse complète et l'audit (l'activité dans le cockpit, un analyste par volet ; le code, un auditeur par dépôt ; puis la synthèse). Coûteux : SEULEMENT quand le PDG le demande expressément. Rien ne part : le PDG confirme à l'écran (ou par le bouton de la roue), sous un plafond à part.", []),
+            tr_o('lancer_audit', "Propose l'analyse complète et l'audit (l'activité dans le cockpit, un analyste par volet ; le code, un auditeur par dépôt ; puis la synthèse). Coûteux : SEULEMENT quand le PDG le demande expressément. Rien ne part : le PDG confirme à l'écran (ou par le bouton des Réglages de Troop), sous un plafond à part.", []),
             tr_o('synchroniser', 'Relit la liste des dépôts sur GitHub et met à jour leurs copies locales, l\'index des classes et les API détectées.', []),
             tr_o('etat_missions', 'L\'état des missions en cours ou récentes, et leurs résultats.', ['id' => ['type' => 'integer']]),
             tr_o('proposer_pull_request', 'Propose un changement de code : le PDG le voit et confirme sur l\'écran ; seulement alors une branche et une pull request sont créées.',
@@ -509,7 +509,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             }
             case 'lister_depots': {
                 $r = tr_tous('SELECT nom_complet, langage, prive, pousse, instantane, fichiers, resume, description FROM ai_tro_depots WHERE actif = 1 ORDER BY pousse DESC');
-                if (!$r) return ['Aucun dépôt connu : il faut un jeton GitHub dans la roue (Dépôts et API), puis synchroniser.', false];
+                if (!$r) return ['Aucun dépôt connu : il faut un jeton GitHub dans les Réglages de Troop (Dépôts et API), puis synchroniser.', false];
                 return [implode("\n", array_map(fn($d) => "- {$d['nom_complet']} [" . ($d['langage'] ?: '?') . ($d['prive'] ? ', privé' : '') . "] push {$d['pousse']}"
                     . ($d['instantane'] ? ", copie du {$d['instantane']} ({$d['fichiers']} fichiers)" : ', pas encore copié')
                     . (($d['resume'] ?: $d['description']) ? ' — ' . mb_substr((string) ($d['resume'] ?: $d['description']), 0, 300) : ''), $r)), false];
@@ -559,7 +559,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             case 'appeler_api':
                 return [tr_appeler_api($txt('api'), $txt('chemin'), (array) ($in['parametres'] ?? [])), false];
             case 'lancer_mission': {
-                if (tr_budget_niveau() >= 1) return ["Budget du jour presque épuisé : pas de mission aujourd'hui. Réponds avec ce que tu as, ou le PDG remonte le budget dans la roue.", true];
+                if (tr_budget_niveau() >= 1) return ["Budget du jour presque épuisé : pas de mission aujourd'hui. Réponds avec ce que tu as, ou le PDG remonte le budget dans les Réglages de Troop.", true];
                 $st = array_values(array_filter((array) ($in['sous_taches'] ?? []), fn($x) => is_array($x) && !empty($x['consigne'])));
                 if (!$st) return ['il faut au moins une sous-tâche', true];
                 $id = tr_mission_creer($txt('titre'), $txt('consigne'), $st, $ctx['question_id'] ?? null);
@@ -620,7 +620,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     'params' => json_encode(['numero' => '+' . $num, 'message' => $msg, 'destinataire' => $qui], JSON_UNESCAPED_UNICODE),
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
                 return ["SMS #$id prêt pour +$num (" . mb_strlen($msg) . " caractères) : le PDG le voit et doit le confirmer sur l'écran. Rien n'est encore parti."
-                    . ($jeton === '' ? ' Attention : aucun jeton SMSAPI réglé (roue → Clé API → SMSAPI) — dis-le au PDG.' : ''), false];
+                    . ($jeton === '' ? ' Attention : aucun jeton SMSAPI réglé (Réglages de Troop → Clé API → SMSAPI) — dis-le au PDG.' : ''), false];
             }
             case 'formation_lire': {
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
@@ -712,7 +712,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
 function tr_appeler_api(string $nom, string $chemin, array $params): string {
     $a = tr_un('SELECT * FROM ai_tro_api WHERE nom = ?', [$nom]);
     if (!$a) throw new InvalidArgumentException("API inconnue : $nom");
-    if (!(int) $a['lecture']) throw new InvalidArgumentException("La lecture de $nom n'est pas permise : le PDG l'active dans la roue (Dépôts et API).");
+    if (!(int) $a['lecture']) throw new InvalidArgumentException("La lecture de $nom n'est pas permise : le PDG l'active dans les Réglages de Troop (Dépôts et API).");
     $base = rtrim((string) $a['base_url'], '/');
     if (!preg_match('~^https://[a-z0-9.-]+(:\d+)?(/.*)?$~i', $base)) throw new InvalidArgumentException('adresse de base invalide (https seulement)');
     $chemin = '/' . ltrim($chemin, '/');

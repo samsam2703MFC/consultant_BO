@@ -64,7 +64,7 @@ function tr_sms_erreur(int $code, $res, string $base): string {
  */
 function tr_sms_envoyer(string $numero, string $message): array {
     [$jeton] = tr_cle_sms();
-    if ($jeton === '') throw new TrRefusApi('aucun jeton SMSAPI : roue → Clé API → SMSAPI', 401, 'cle');
+    if ($jeton === '') throw new TrRefusApi('aucun jeton SMSAPI : Réglages de Troop → Clé API → SMSAPI', 401, 'cle');
     $to = tr_sms_numero($numero);
     if ($to === null) throw new TrRefusApi('numéro illisible : ' . $numero, 400, 'sms');
     $message = trim($message);

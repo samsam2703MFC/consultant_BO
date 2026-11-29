@@ -122,7 +122,7 @@ function tr_erreur_lisible(string $m): string {
     if (preg_match('/credit balance is too low/i', $m)) return "Plus de crédit chez Anthropic, chef. Recharge le compte dans la Console (Plans & Billing) et je reprends.";
     if (preg_match('/overloaded|529/i', $m)) return 'Anthropic est saturé. Réessaie dans une minute.';
     if (preg_match('/rate.?limit|429/i', $m)) return "Trop de demandes d'un coup chez Anthropic. Réessaie dans une minute.";
-    if (preg_match('/invalid x-api-key|authentication|401/i', $m)) return "La clé Anthropic est refusée. Vérifie-la dans la roue (Clé API).";
+    if (preg_match('/invalid x-api-key|authentication|401/i', $m)) return "La clé Anthropic est refusée. Vérifie-la dans les Réglages de Troop (Clé API).";
     return $m;
 }
 
