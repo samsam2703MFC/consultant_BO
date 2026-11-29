@@ -101,3 +101,11 @@ vise 35 %), 7 recettes à vérifier. Serveur : `cplProduits` (`marges` › `parP
 Le champ `expected_margin` des fiches TF Buddy ne sert pas : il mêle des coefficients (2,50 : 215 fiches ; 3,00 : 88) et des
 pourcentages (30, 60, 65, 67…). Des coûts plus hauts que le prix de vente (Opéra Ind. 22,64 € pour 4,50 € ; Chocolat & Caramel
 Mignardise 42,45 € pour 1,50 €) sont presque sûrement des recettes fausses.
+
+## 2,85 partout (29/11/2026, mis en ligne)
+
+Les deux tableaux visaient deux objectifs : 37 % de food cost (soit 2,70 en HT) pour les catégories, 2,85 en HT (35,1 %) pour
+les produits. Sam : « 2,85 ». Tout vise maintenant la marge technique 2,85 HT (`CPL_FC_CIBLE = 100 / CPL_COEF`) : la bande
+(« Marge technique, partout 2,85 · food cost 35,1 % · marge 64,9 % »), « À gagner pour 2,85 », les couleurs (objectif 64,9 %
+de marge), le prix de vente ou d'achat par pièce. `coef-285-avant.png` / `coef-285-apres.png`. Données réelles : 44 084 € à
+gagner sur 8 semaines, soit les 41 447 € des produits classés + 2 637 € des 7 recettes à vérifier.
