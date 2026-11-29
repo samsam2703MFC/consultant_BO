@@ -434,3 +434,4 @@
 2026-11-29T10:57:46Z Trooper : les personnages des postes (second jeu du design) à la place du robot
 2026-11-29T11:02:56Z Trooper : « Salut chef ! Moteurs chauds… », ton cynique façon Iago, plus de sapeur
 2026-11-29T11:07:49Z Trooper : « Hello, on est à N % de l'objectif aujourd'hui. Comment puis-je t'aider ? », ton Iago, plus de sapeur
+2026-11-29T11:08:40Z Bon de commande : l'aperçu quasi instantané — composé à chaque geste sans enregistrer (Marketing v1.27), le cadre ne se recharge plus
