@@ -143,6 +143,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   à part, en euros (`budget.audit`, 15 €, pris au lancement, dans les paramètres de la mission) : ses conversations
   sont du type `expres`, hors du plafond du jour (`tr_depense_troop(…, true)`), comptées par `tr_expres_depense`,
   arrêt avant chaque appel à 90 % (`tr_expres_arret`), plus d'auditeurs lancés une fois le plafond atteint.
+- **Il annonce la durée** (29/11/2026, Sam : « quand tu cherches, annonce-moi combien de temps et donne-moi quelque chose à
+  faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, de 5 s (attends, je suis prêt) à va dormir
+  (6 h) ») : règle dictée `duree` (barème de 9 durées × 3 variantes), recalée sur ses durées réelles que le contexte
+  lui donne (`tr_durees_reelles` : médiane et plus long des 30 dernières réponses, médiane des 10 dernières missions).
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

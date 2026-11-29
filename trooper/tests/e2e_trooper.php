@@ -93,10 +93,12 @@ ok('résultat d\'outil dans un seul message', $der['messages'][6]['content'][0][
 ok('même prompt système que le premier tour', $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 
 $sys = tr_systeme('troop');
+ok('il annonce la durée et ce qu\'il y a à faire, de « Attends, je suis prêt » à « Va dormir »', str_contains($sys, 'Annoncer la durée') && str_contains($sys, 'Attends, je suis prêt') && str_contains($sys, 'Va boire un café') && str_contains($sys, 'Va faire un jogging') && str_contains($sys, 'Va dormir'));
+ok('le contexte lui donne ses durées réelles', str_starts_with(tr_durees_reelles(), 'Tes durées réelles : réponses ') && str_contains(tr_contexte(tr_conversation_courante()), 'Tes durées réelles'), tr_durees_reelles());
 ok('règles dictées : plus cynique, franchise 95, il crie quand ça ne va pas, sans accent street', str_contains($sys, 'Plus cynique') && str_contains($sys, 'Franchise : 95/100') && str_contains($sys, 'tu cries') && str_contains($sys, 'crie quand quelque chose ne va pas') && str_contains($sys, 'Accent : standard'));
 echo "Le caractère s'affine à la voix\n";
 tr_parler('Troop, sois plus brefs');
-ok('version 10 (2 à 9 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 10 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
+ok('version 11 (2 à 10 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
 ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'oral'") === 2);
 tr_parler('Salut encore');
 $rq2 = $requetes(); $der = end($rq2)["body"];
@@ -104,7 +106,7 @@ $sysMsgs = array_values(array_filter($der['messages'], fn($m) => $m['role'] === 
 ok('le changement arrive en message « system », le prompt système ne bouge pas', str_contains(end($sysMsgs)['content'], 'Ta table de caractère a changé') && $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 $hist = (int) tr_val("SELECT id FROM troop_regles_hist WHERE cle = 'oral' AND version = 1");
 tr_regle_revenir($hist, 'pdg');
-ok('retour en arrière : version 11, ancien texte', tr_caractere_version() === 11 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
+ok('retour en arrière : version 12, ancien texte', tr_caractere_version() === 12 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
 
 echo "Refus\n";
 $r = tr_parler('refus total');
@@ -188,13 +190,13 @@ ok('« Salut Troop » : le contexte demande une salutation de sapeur toute neuve
 $ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
 ok('au salut suivant, ses dernières salutations lui sont rappelées pour ne pas les reprendre', str_contains($ctx, 'Tes dernières, à ne pas reprendre'), $ctx);
 [$c, , $j] = $http('POST', 'caractere.php', ['op' => 'ecrire', 'type' => 'parametre', 'cle' => 'humour', 'texte' => '95', 'raison' => 'plus de sarcasme']);
-ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 12 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
+ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 13 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
 [$c, , $j] = $http('POST', 'memoire.php', ['op' => 'ajouter', 'genre' => 'savoir_faire', 'titre' => 'Ouvrir un franchisé', 'contenu' => '1. contrat 2. formation']);
 ok('mémoire : ajout du savoir-faire, compteurs', $c === 200 && ($j['compteurs']['savoir_faire'] ?? 0) === 1 && $j['compteurs']['classes'] >= 4);
 [$c, , $j] = $http('GET', 'depots.php');
 ok('dépôts et API', $c === 200 && count($j['depots']) === 1 && in_array('Stripe', array_column($j['api'], 'nom'), true));
 [$c, , $j] = $http('GET', 'dossier.php');
-ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 12);
+ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 13);
 $aid = (int) tr_val("SELECT id FROM troop_actions WHERE statut = 'attente'");
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid]);
 ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid]) === 'refuse');
