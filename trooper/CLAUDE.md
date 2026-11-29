@@ -333,6 +333,70 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Test : `php trooper/tests/controles_auto.php`.
 - **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : un rail fixe à
   gauche (Qui, Les postes, Troop, Suivi), le contenu sur toute la largeur, grilles larges ; sur un téléphone, une bande.
+- **Une page par poste, des onglets pour chaque partie du poste** (29/11/2026, Sam : « pour les postes, une page par
+  fonction et les onglets pour chaque fonction du poste ») : le rail du back office a une entrée par poste (portrait, nom,
+  pastille des propositions à valider) ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
+  Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
+  maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues
+  d'ensemble ; le tiroir « Fiche et formation » n'existe plus. Les morceaux communs : `M` d'`admin.js`.
+- **Tout en tableaux au back office** (Sam : « points de contrôle et rapport doivent être en tableaux », puis « les rapports
+  du cockpit dans un tableau, les KPI qu'il prend et les demandes à l'API qu'il génère, pour tous les postes ») :
+  - les points de contrôle (# | le point | où le vérifier) et le modèle du rapport (en-tête, # | section | ce qu'il y
+    met et où il le lit, graphique) sont des tableaux qu'on modifie ligne par ligne (+ / ✕) ; ils sont relus et
+    réécrits dans le MÊME texte de la fiche (`T` d'`admin.js` : « - question → source », « 1. Section : contenu ») —
+    rien ne change pour le serveur ni pour le sous-agent ; l'aller-retour des six fiches d'origine est exact ;
+  - le rapport du cockpit d'un poste : un tableau des 22 blocs (pris, levier, les KPI qu'il prend, seuil, source lue
+    par le cockpit — `TR_BLOCS_KPI`, `src/rapports_cockpit.php`) ; pour tous les postes, la matrice blocs × postes de
+    « Tous les rapports » (cocher, Enregistrer) ;
+  - les appels à l'API que génère le rapport d'un poste (`tr_rapport_appels`, dans `tr_rapports_bo` → `appels`) :
+    l'aperçu `POST /api/cockpit/rapports/apercu` (son corps : blocs, période, A-1 ; jamais d'e-mail), `GET
+    /rapports/run/{id}`, les routes de ses contrôles automatiques, celles que citent ses points de contrôle et son modèle
+    (cockpit, ou `/social` pour le community manager) ; un tableau par poste et celui de tous les postes ;
+  - les contrôles automatiques et les derniers rapports sont aussi en tableaux.
+- **Les 5 humeurs par seuils** (29/11/2026, Sam : « seuil haut, bas, et on divise par 5, pour avoir les 5 shades of humor
+  of the agent ») : `src/jauges.php`. Chaque poste peut avoir sa JAUGE (réglage `humeurs.jauges`) : un indicateur — l'objectif
+  du jour du réseau (`tr_objectif_jour`), ou un chiffre lu en GET sur le cockpit ou le module Social, comme un contrôle
+  automatique (route, liste + groupe + filtre, champ ou `#etat=…`, réseau = somme ou moyenne des magasins ; pas de
+  `{shop}`, routes fermées refusées) —, un sens (plus haut = mieux, ou plus bas = mieux), un seuil bas et un seuil haut.
+  L'écart se divise en 5 tranches égales (`tr_jauge_humeur`, `tr_jauge_tranches`) : H1 au bon bout, H5 au mauvais,
+  au-delà des seuils H1 ou H5 ; la borne commune va à la meilleure tranche (« ≥ 100 », « 95 – 100 »… « < 85 » ; plus
+  bas = mieux : « ≤ 4 »… « > 16 »). Mesure gardée 10 min (`humeurs.mesure.<poste>`), sans Claude. Quand elle mesure,
+  c'est ELLE qui donne le bilan : dans le prompt du poste (`tr_jauge_texte` : seuils, tranches, « C'EST ton bilan »),
+  à la fin d'un rapport (`tr_rapport_finir`) et d'une réponse de poste au PDG (`tr_question`, portrait compris) ; sans
+  jauge ou sans mesure, il juge sur sa fiche, comme avant. D'origine (`TR_JAUGES_DEFAUT`) : l'assistant (objectif du
+  jour, 80 → 105 %), le financier (85 → 110 %), le contrôle qualité (photos d'hier à noter, plus bas = mieux, 0 → 20) ;
+  les autres à régler. Back office : page du poste → Ses 5 humeurs (la jauge, Mesurer maintenant, la tranche sous
+  chaque portrait, recalculée en direct, celle de maintenant encadrée), Résumé (l'humeur du moment), Troop → Humeurs
+  (les seuils de tous les postes, Mesurer tous les postes). Test : `php trooper/tests/jauges.php` (et `e2e_cockpit.php` :
+  87 % → H4).
+  En tableaux (Sam : « faire des tableaux, c'est plus compréhensible ») : la jauge (indicateur | lu où | sens | seuil bas |
+  seuil haut | unité | une tranche, puis la route) et les 5 humeurs (portrait | humeur | sa tranche | ce qui le met dans
+  cette humeur | Enregistrer), celle de maintenant marquée.
+- **Le tableau des indicateurs de chaque poste** (29/11/2026, Sam : « chaque poste a aussi un tableau, avec chaque fois les
+  demandes (API) pour le poste, le type de réponse qu'on veut, seuil haut et bas », « fais un tableau intelligible », « le
+  contrôle qualité doit checker les contrôles qualité des magasins et les réclamations aux fournisseurs ») : la jauge unique
+  devient une LISTE d'indicateurs par poste (`humeurs.jauges`, poste → liste ; l'ancien format se relit). Chacun : une
+  demande GET (objectif du jour, cockpit ou Social ; liste de magasins, champ du magasin, filtre, chiffre), la réponse
+  attendue (`TR_JAUGE_TYPES`), le sens, le seuil bas et haut. Une LISTE : les seuils jugent CHAQUE magasin (un compte `#…` :
+  un magasin ouvert absent compte zéro). L'humeur d'une ligne = celle de ses magasins, celle du poste = celle de ses lignes,
+  combinées par la moyenne arrondie ou la pire (`humeurs.combinaison` ; le contrôle qualité : la pire). D'origine, le
+  contrôle qualité a 4 lignes : photos d'hier à noter, jamais rendues (`/controles/qualite`), réclamations aux fournisseurs
+  ouvertes et ouvertes depuis plus de 7 jours (`/fournisseurs/reclamations?mois=3`, filtre `ouverte=1&age>7`). Les filtres
+  de liste (contrôles automatiques compris) acceptent `= != > >= < <=` (`tr_ctrl_filtres`, `TR_CTRL_FILTRE_RE`) et
+  `true`/`false` pour les booléens. Le prompt du poste reçoit les deux tableaux (demandes et seuils ; magasin par magasin).
+  Back office, page du poste → **Indicateurs** (le tableau : demande, réponse attendue, seuils, H1 → H5, maintenant,
+  humeur ; puis Magasin par magasin, le pire en haut) ; Ses 5 humeurs : une colonne de tranches par indicateur ;
+  Troop → Humeurs : les indicateurs de tous les postes.
+- **L'assistant d'un indicateur** (Sam : « via un wizard, je dois pouvoir ajouter un rapport : sélectionner dans la
+  bibliothèque d'API, + − une seconde API, mettre les variables, faire un test, la donnée basse et haute, si H1 est en haut
+  ou en bas ») : `W` d'`admin.js`, 5 étapes — 1. la demande (`TR_JAUGE_BIBLIOTHEQUE`, ou une autre route) ; 2. les
+  variables ({hier}, {aujourdhui}, {mois}, {mois_hier}) et le TEST (op `jauge_essai`, `tr_jauge_essai` : rien n'est
+  enregistré ; la forme de la réponse, `tr_jauge_structure` : ses listes et leurs champs, ses nombres — on clique
+  « magasin », « chiffre », « #= ») ; 3. la seconde API (`TR_JAUGE_OPS` : A + B, A − B, A × B, A ÷ B, A ÷ B en % ;
+  magasin par magasin quand les deux sont des listes, le réseau = A du réseau op B du réseau, une division par zéro
+  écarte le magasin) ; 4. la donnée basse et haute, H1 en haut ou en bas, l'unité, la réponse attendue (les 5 tranches en
+  direct, où tombe le réseau, combien de magasins par tranche) ; 5. le nom, Enregistrer et mesurer. L'indicateur voyage
+  dans `jauge` (op `jauge`) : son champ `op` n'est pas l'opération du back office. Test : `php trooper/tests/jauges.php`.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

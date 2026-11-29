@@ -126,4 +126,8 @@ ok('le rapport du cockpit du contrôle qualité : un APERÇU de ses blocs (tâch
     && !array_key_exists('envoyer', $ap['corps'] ?? []) && !array_key_exists('destinataires', $ap['corps'] ?? []) && ($ap['cookie'] ?? '') !== '', json_encode($ap, JSON_UNESCAPED_UNICODE));
 ok('… lu en markdown : le titre, le tableau (en-tête et magasins), le texte, sans le style', str_contains($rc, '## Bilan des tâches de la période') && str_contains($rc, '| Magasin | Faites | Contrôlées |')
     && str_contains($rc, '| Waterloo | 61 % | 40 % |') && str_contains($rc, 'Waterloo & ses photos') && !str_contains($rc, 'color:red'), $rc);
+// Les 5 humeurs par seuils (29/11/2026, « seuil haut, bas, et on divise par 5 ») : l'assistant, sur l'objectif du jour.
+$m = tr_jauge_mesurer('assistant-direction', true);
+ok('l\'indicateur de l\'assistant : 87 % de l\'objectif du jour, seuils 80 → 105 (une tranche = 5) → H4, pas content', ($m['lignes'][0]['valeur'] ?? null) === 87.0 && ($m['humeur'] ?? null) === 4
+    && str_contains(tr_jauge_texte('assistant-direction'), '[[bilan:h4]]'), json_encode($m, JSON_UNESCAPED_UNICODE));
 echo "\n$ok réussis, $ko échoués\n";

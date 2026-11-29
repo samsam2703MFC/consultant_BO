@@ -112,7 +112,8 @@ function tr_rapport_lancer(string $role, string $pourquoi = 'demande', bool $aut
         . "Le rapport du cockpit (plus bas, déjà calculé) est ta base : ses chiffres vont dans tes contrôles et tes tableaux ; tes outils complètent ce qu'il n'a pas.\n"
         . "TABLEAUX (Sam : « des tableaux pour toutes ces données, c'est plus compréhensible ») : chaque chiffre va dans un tableau markdown, jamais dans une phrase — une ligne par magasin (ou par campagne, par Page…), une colonne par chiffre, la période de comparaison en colonne (« S-1 », « N-1 », « Écart »), une ligne « Réseau » en bas quand elle a un sens. Les phrases ne servent qu'à dire ce que le tableau montre et ce qu'il faut faire.\n"
         . "Termine par rendre_rapport : le rapport, un résumé de deux phrases (dit à voix haute au PDG) et ton bilan de 1 (très content) à 5 (pas content du tout), selon ta fiche et les faits.\n\n"
-        . tr_fiche_texte($role, true, true);
+        . tr_fiche_texte($role, true, true)
+        . (($jt = tr_jauge_texte($role, true)) !== '' ? "\n\n" . $jt : '');   // ses 5 humeurs, par ses seuils
     $p = tr_mission_parent('groupe', $titre, '', $qid, ['rapport' => $role]);
     tr_mission_enfant($p, 'rapport', $titre, $consigne, ['role' => $role, 'question_id' => $qid, 'frequence' => $freq, 'pourquoi' => $pourquoi]);
     tr_reglage_ecrire("rapports.dernier.$role", tr_maintenant());
@@ -154,6 +155,7 @@ function tr_rapports_echus(?int $maintenant = null): array {
 /** La fin d'un rapport : la question reçoit le rapport (détail), le résumé (parole), le bilan et le portrait du poste. */
 function tr_rapport_finir(int $qid, string $role, string $rapport, string $resume, ?int $bilan): void {
     $bilan = $bilan !== null ? max(1, min(5, $bilan)) : 3;
+    if (($jb = tr_jauge_bilan($role)) !== null) $bilan = $jb;   // la jauge du poste (seuil haut, seuil bas, divisé par 5) donne le bilan
     $humeur = [1 => 'joyeux', 2 => 'content', 3 => 'concentre', 4 => 'sceptique', 5 => 'fache'][$bilan];
     tr_maj('ai_tro_questions', $qid, ['statut' => 'repondu', 'role' => $role, 'humeur' => $humeur,
         'parole' => $resume !== '' ? $resume : mb_substr(trim(strip_tags($rapport)), 0, 300), 'detail' => $rapport, 'bilan' => $bilan, 'maj' => tr_maintenant()]);
@@ -163,7 +165,7 @@ function tr_rapport_finir(int $qid, string $role, string $rapport, string $resum
 function tr_rapports_bo(): array {
     $out = [];
     foreach (tr_rapports_cfg() as $role => $c) {
-        $out[$role] = $c + ['blocs' => tr_rapport_blocs($role), 'prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
+        $out[$role] = $c + ['blocs' => tr_rapport_blocs($role), 'appels' => tr_rapport_appels($role, $c['frequence'] === 'jamais' ? 'semaine' : $c['frequence']), 'prochain' => tr_rapport_prochain($c), 'dernier' => (string) tr_reglage("rapports.dernier.$role", ''),
             'derniers' => tr_tous("SELECT id, texte, parole, statut, humeur, cree FROM ai_tro_questions WHERE genre = 'rapport' AND role = ? ORDER BY id DESC LIMIT 5", [$role])];
     }
     return $out;

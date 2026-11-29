@@ -406,21 +406,19 @@
                 })
                 .then(data => {
                     Swal.close(); // Zamknięcie loadera
-                    if (data.ok) {
-                        Swal.fire(
-                            'Sukces',
-                            data.message || 'Zamówienia zostały pomyślnie pobrane.',
-                            'success'
-                        ).then(() => {
-                            location.reload(); // Odświeżenie strony
-                        });
-                    } else {
-                        Swal.fire(
-                            'Błąd',
-                            data.message || 'Wystąpił błąd podczas pobierania zamówień.',
-                            'error'
-                        );
-                    }
+                    // [445] Bilan ligne par ligne (commandes refusées et boutiques en erreur, avec la raison) ;
+                    // avertissement s'il y a un échec, information si un passage est déjà en cours.
+                    const r = data.report || {};
+                    const warn = data.ok && ((r.failed || 0) > 0 || (r.errors || []).length > 0);
+                    const html = String(data.message || (data.ok ? 'Zamówienia zostały pobrane.' : 'Wystąpił błąd podczas pobierania zamówień.'))
+                        .replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])).replace(/\n/g, '<br>');
+                    Swal.fire({
+                        title: data.busy ? 'Pobieranie trwa' : (data.ok ? (warn ? 'Pobrano — z błędami' : 'Sukces') : 'Błąd'),
+                        html: '<div style="text-align:left">' + html + '</div>',
+                        icon: data.busy ? 'info' : (data.ok ? (warn ? 'warning' : 'success') : 'error'),
+                    }).then(() => {
+                        if (data.ok) location.reload(); // Odświeżenie strony
+                    });
                 })
                 .catch(error => {
                     Swal.close(); // Zamknięcie loadera
