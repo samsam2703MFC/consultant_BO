@@ -23,6 +23,20 @@ declare(strict_types=1);
  * fournisseur : mesuré, elles répondent 401 avec le compte consultant. L'écran
  * le dit plutôt que d'afficher des boutons qui ne feraient rien.
  */
+
+/** Les statuts du panel qui disent que le fournisseur a décidé (l'ERP pousse ACCEPTED ou REJECTED). */
+const RC_DECIDEES = ['ACCEPTED', 'REJECTED', 'RESOLVED', 'CLOSED'];
+
+/**
+ * Une réclamation est ouverte tant que le fournisseur ne l'a pas décidée (NEW, IN_REVIEW…). Acceptée, elle est réglée,
+ * avec ou sans texte de réponse : l'ERP accepte souvent sans écrire (29/11/2026, Sam : « problème de relecture des
+ * réclamations acceptées » — 20 acceptées, quantité et compensation posées, passaient pour ouvertes faute de texte).
+ */
+function rcOuverte(array $c): bool
+{
+    return !in_array(strtoupper((string) ($c['status'] ?? '')), RC_DECIDEES, true);
+}
+
 function ep_fournisseurs_reclamations(): array
 {
     if (!PanelApi::configured()) {
@@ -73,9 +87,8 @@ function ep_fournisseurs_reclamations(): array
             if ($le !== '') {
                 try { $age = (int) (new DateTimeImmutable($le))->diff($auj)->days; } catch (Exception $e) { $age = null; }
             }
-            // « Ouverte » n'est pas un statut du panel : c'est une réclamation
-            // acceptée que personne n'a suivie d'effet. C'est celle-là qui coûte.
-            $ouverte = $statut !== 'REJECTED' && $rep === '';
+            // « Ouverte » : pas encore décidée par le fournisseur (rcOuverte).
+            $ouverte = rcOuverte($c);
             if ($depuis !== null && $le !== '' && $le < $depuis) { $ecartees++; continue; }
             $qte = isset($c['qty']) ? (float) $c['qty'] : null;
             $pu = $prix[(int) ($c['id_material'] ?? 0)] ?? null;
@@ -99,7 +112,8 @@ function ep_fournisseurs_reclamations(): array
                 'statut' => $statut,
                 'reponse' => $rep,
                 'reponseLe' => $rep !== '' ? substr((string) ($c['updated_at'] ?? ''), 0, 10) : null,
-                'qteAcceptee' => isset($c['accepted_qty']) && $c['accepted_qty'] !== null ? (float) $c['accepted_qty'] : null,
+                // Avant la décision, le panel tient accepted_qty à 0 : ce n'est pas « 0 accepté ».
+                'qteAcceptee' => !$ouverte && isset($c['accepted_qty']) && $c['accepted_qty'] !== null ? (float) $c['accepted_qty'] : null,
                 'compensation' => (string) ($c['compensation_method'] ?? ''),
                 'pj' => count((array) ($c['attachments'] ?? [])),
                 // Les photos prises depuis le dashboard, gardées par le cockpit.

@@ -214,6 +214,39 @@ verifie('la source le dit', $A3['livreSource'] === 'grand livre', (string) $A3['
 verifie('le grand livre : entrées liées à une commande, produits réclamés', $A3['ensemble']['total']['lq'] == 4000, json_encode($A3['ensemble']['total']));
 Db::exec('ALTER TABLE material_order_item_x RENAME TO material_order_item');
 
+// La relecture des acceptées (29/11/2026, Sam : « problème de relecture des réclamations acceptées ») : une décision
+// du fournisseur règle la réclamation, avec ou sans texte de réponse ; seule celle qu'il n'a pas encore décidée est
+// ouverte. Les cas sont ceux du panel ce jour-là (CMP-3-02C3439662F45F26 : IN_REVIEW, accepted_qty 0).
+echo "La relecture des acceptées\n";
+$avant = PanelApi::$complaints;
+PanelApi::$complaints = [['shop_id' => 3, 'complaints' => [
+    ['id' => 30, 'id_material' => 10, 'qty' => 1, 'reported_at' => '2026-08-14 08:00:00', 'supplier_name' => 'SLFood', 'id_supplier' => 1,
+     'status' => 'ACCEPTED', 'accepted_qty' => 1, 'compensation_method' => 'REFUND', 'production_response' => '', 'attachments' => []],
+    ['id' => 58, 'id_material' => 10, 'qty' => 126, 'reported_at' => '2026-11-19 08:00:00', 'supplier_name' => 'SLFood', 'id_supplier' => 1,
+     'status' => 'ACCEPTED', 'accepted_qty' => 126, 'compensation_method' => 'REPLACEMENT', 'production_response' => 'Expédition le 24/11/2026', 'updated_at' => '2026-11-23 10:00:00', 'attachments' => []],
+    ['id' => 61, 'id_material' => 10, 'qty' => 1, 'reported_at' => '2026-11-23 09:46:00', 'supplier_name' => 'SLFood', 'id_supplier' => 1,
+     'status' => 'IN_REVIEW', 'accepted_qty' => 0, 'production_response' => '', 'attachments' => []],
+    ['id' => 60, 'id_material' => 10, 'qty' => 1, 'reported_at' => '2026-11-20 08:00:00', 'supplier_name' => 'SLFood', 'id_supplier' => 1,
+     'status' => 'NEW', 'attachments' => []],
+    ['id' => 57, 'id_material' => 10, 'qty' => 10, 'reported_at' => '2026-11-10 08:00:00', 'supplier_name' => 'SLFood', 'id_supplier' => 1,
+     'status' => 'REJECTED', 'accepted_qty' => 0, 'production_response' => '', 'attachments' => []],
+]]];
+$_GET = ['mois' => '0'];
+$R = ep_fournisseurs_reclamations();
+$parId = array_column($R['lignes'], null, 'id');
+verifie('acceptée sans texte de réponse : réglée, pas ouverte', $parId[30]['ouverte'] === false, json_encode($parId[30]));
+verifie('acceptée avec réponse : réglée', $parId[58]['ouverte'] === false);
+verifie('en vérification au fournisseur : ouverte', $parId[61]['ouverte'] === true);
+verifie('nouvelle : ouverte', $parId[60]['ouverte'] === true);
+verifie('refusée sans texte : pas ouverte', $parId[57]['ouverte'] === false);
+verifie('les comptes : 2 ouvertes, 2 réglées, 1 refusée', $R['ouvertes'] === 2 && $R['reglees'] === 2 && $R['refusees'] === 1, json_encode([$R['ouvertes'], $R['reglees'], $R['refusees']]));
+verifie('le montant ouvert : les deux non décidées seulement (2 × 0,80 €)', abs((float) $R['montantOuvert'] - 1.6) < 0.001, json_encode($R['montantOuvert']));
+verifie('non décidée : pas de « quantité acceptée 0 »', $parId[61]['qteAcceptee'] === null && $parId[30]['qteAcceptee'] === 1.0, json_encode([$parId[61]['qteAcceptee'], $parId[30]['qteAcceptee']]));
+$_GET = ['annee' => '2026'];
+$T = ep_reclamations_annuel()['types'];
+verifie('le tableau annuel compte les mêmes ouvertes (2)', $T['produit']['ouvertes'] + $T['livraison']['ouvertes'] === 2, json_encode($T));
+PanelApi::$complaints = $avant;
+
 echo "La photo obligatoire\n";
 $base = ['shopId' => 3, 'idMatiere' => 10, 'sku' => '1002343', 'quantite' => 5, 'idLivraison' => 33, 'idUnite' => 1, 'motif' => 'product_quality', 'texte' => 'pâte crue'];
 $GLOBALS['corps'] = $base;
