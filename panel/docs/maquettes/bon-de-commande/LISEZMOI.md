@@ -1,6 +1,10 @@
 # Bon de commande dans le rail — maquette
 
-**Statut : proposition, à décider.** Rien n'est codé.
+**Statut : validée le 29/11/2026, codée.** Sam : « oui avec le logo de la boutique, code QR vers son webshop
+obligatoire », puis « produit from webshop » : les produits ne viennent pas d'un catalogue (le menu « À partir de » de
+la maquette est retiré) mais de **tout le webshop de la boutique**, par catégorie (`panel/public/dashboard/bon.js`,
+`bon.css` ; Marketing v1.26, `…/shops/{shopId}/order-form`). Le QR est obligatoire : sans l'adresse du webshop, le PDF
+ne part pas. Le logo est celui de la charte de la boutique.
 
 Demande du 29/11/2026 (Sam) : « pour le bon de commande, faire une entrée dans le rail, spécifique pour le franchisé :
 il choisit lui-même une ou deux langues, quels produits, et toutes les données variables nécessaires (heure de

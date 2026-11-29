@@ -1685,7 +1685,9 @@
     const dl = f.dl.filter(d => d.for || d.until);
     if (dl.some(d => !d.for || !d.until)) { err.push('Dates des fêtes : chaque ligne a sa date et son dernier jour de commande.'); }
     return [err, { minDelay: lv === null ? null : { value: lv, unit: f.lu }, depositPct: dp, holidayDeadlines: dl, pickup: f.pk,
-      delivery: { enabled: f.dv, radiusKm: f.dv ? rk : null, feeCents: f.dv ? fee : null }, note: { fr: f.nfr.trim(), nl: f.nnl.trim() } }];
+      delivery: { enabled: f.dv, radiusKm: f.dv ? rk : null, feeCents: f.dv ? fee : null }, note: { fr: f.nfr.trim(), nl: f.nnl.trim() },
+      // Réglés dans « Bon de commande » (rail, Marketing v1.26) : renvoyés tels quels, pour ne pas les effacer d'ici.
+      ...(B.cond && Array.isArray(B.cond.pickupSlots) ? { pickupSlots: B.cond.pickupSlots, contact: B.cond.contact || { phone: '', email: '' }, webshopUrl: B.cond.webshopUrl || '' } : {}) }];
   }
   function enregistrerConditions(S) {
     const B = bonEtat(S), [err, corps] = bonCorps(B);
