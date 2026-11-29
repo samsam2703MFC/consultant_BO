@@ -5637,6 +5637,14 @@ check('boutique : lien d\'impression signé (48 h) — la page du Marketing comp
     $lien['status'] === 201 && str_contains((string) ($lien['body']['data']['url'] ?? ''), '/catalogue/?t=') && $imprime['status'] === 200
         && ($imprime['body']['data']['version']['lang'] ?? '') === 'nl' && ($imprime['body']['data']['version']['shop']['erpShopId'] ?? 0) === 9104,
     json_encode([$lien['body'], $imprime['body']['error'] ?? null]));
+// Ce qui s'imprime relit TF Buddy (29/11/2026, « il faut absolument relire les api ») : une copie gardée, vidée exprès et
+// datée de maintenant, est remplacée par la lecture au lieu d'être servie.
+$pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:9104', '[]', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload = '[]', read_at = UTC_TIMESTAMP()");
+$imprimeFrais = call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $token);
+$relu9104 = (string) $pdo->query("SELECT payload FROM mar_catalogue_cache WHERE cle = 'produits:9104'")->fetchColumn();
+check('impression : le PDF relit TF Buddy (prix, promotions), jamais la copie gardée',
+    $imprimeFrais['status'] === 200 && $relu9104 !== '[]' && $relu9104 !== '' && count($imprimeFrais['body']['data']['pages'] ?? []) === count($imprime['body']['data']['pages'] ?? []),
+    json_encode([$imprimeFrais['status'], strlen($relu9104)]));
 $falsifie = substr($token, 0, -2) . (str_ends_with($token, 'AA') ? 'BB' : 'AA');
 $expire = $catService->printToken($idMien, 'fr', time() - 200000)['token'] ?? '';
 check('boutique : lien falsifié, expiré ou mal formé (404)', call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $falsifie)['status'] === 404
