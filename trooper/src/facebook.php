@@ -66,8 +66,14 @@ function tr_fb_preparer(array $in, array $ctx): array {
     if ($txt('texte') === '') return ['texte du post vide', true];
     [$ids, $err] = tr_fb_pages((array) ($in['pages'] ?? []));
     if ($err !== null) return [$err, true];
+    $image = $txt('image');
+    if ($txt('visuel') !== '') {   // le visuel composé au design system, vérifié puis rendu en PNG ici
+        try { [$png] = tr_visuel_rendre($txt('visuel')); $image = 'data:image/png;base64,' . base64_encode($png); }
+        catch (InvalidArgumentException $e) { return [$e->getMessage(), true]; }
+        catch (Throwable $e) { return ['visuel : ' . tr_sans_secret($e->getMessage()), true]; }
+    }
     [$code, $d] = tr_social('POST', '/integration/posts', array_filter(['texte' => $txt('texte'), 'texteNl' => $txt('texte_nl'),
-        'image' => $txt('image'), 'lien' => $txt('lien'), 'pages' => $ids, 'titre' => $txt('titre')], fn($v) => $v !== '' && $v !== []));
+        'image' => $image, 'lien' => $txt('lien'), 'pages' => $ids, 'titre' => $txt('titre')], fn($v) => $v !== '' && $v !== []));
     if ($code !== 201) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
     $noms = implode(', ', array_map(fn($p) => $p['nom'], (array) ($d['apercu']['pages'] ?? [])));
     $id = tr_inserer('troop_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'facebook',

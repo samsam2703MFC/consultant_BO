@@ -90,6 +90,8 @@ command -v curl      >/dev/null 2>&1 || need+=(curl)
 # le build Ubuntu n'est pas headless) rend le PDF téléchargeable.
 php -m 2>/dev/null | grep -qi '^gd$' || need+=(php-gd)
 command -v wkhtmltopdf >/dev/null 2>&1 || need+=(wkhtmltopdf xvfb)
+# Trooper : les visuels des posts (SVG au design system → PNG, polices de trooper/visuel/polices).
+command -v rsvg-convert >/dev/null 2>&1 || need+=(librsvg2-bin)
 if [[ ${#need[@]} -gt 0 ]]; then
   log "Paquets manquants : ${need[*]} (attente du verrou apt si nécessaire, max 10 min)…"
   if ! aptget update -qq; then
@@ -1135,6 +1137,9 @@ tr_etat=$(curl -s --max-time 20 "http://127.0.0.1/trooper/api/etat.php" 2>/dev/n
   if (is_array($j) && isset($j["cle"])) { echo "JSON lisible (" . strlen($b) . " octets)"; exit; }
   $p = strpos($b, "{"); echo "ILLISIBLE (" . strlen($b) . " octets, " . json_last_error_msg() . ") : " . substr(preg_replace("/\s+/", " ", strip_tags($p === false ? $b : substr($b, 0, $p))), 0, 300);' 2>&1 || true)
 log "Trooper : état de la page → ${tr_etat:-pas de réponse}"
+# Les visuels des posts : le design system du module Social lu, les polices de la marque, un rendu d'essai.
+tr_vis=$(timeout 90 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" visuel 2>&1 | tail -n 2 || true)
+log "Trooper : ${tr_vis:-visuels : pas de réponse}"
 tr_diag=$(timeout 60 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" diag 2>&1 | tail -n 3 || true)
 log "Trooper : diagnostic → ${tr_diag:-rien}"
 
