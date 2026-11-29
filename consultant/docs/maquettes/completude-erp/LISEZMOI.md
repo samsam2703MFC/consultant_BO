@@ -38,3 +38,17 @@ dans les recettes (comme le food cost), attention au double emploi » ; puis le 
 
 Pas de double emploi : la jauge reprend l'analyse de Recettes à corriger (les recettes et le stock qu'elle lit déjà, la règle
 « Matière jamais en recette »), elle ne relit rien. « Coût complet » reste.
+
+## Les marges brutes (29/11/2026, en attente de validation)
+
+Sam : « rajouter un tableau avec les marges brutes par produits moins de 30 %, ensuite 40, 50, 60, 70 ; tu peux décimer plus
+bas si besoin ; le but est d'arriver à 37 % en moyenne pondérée partout ; rajoute la pondération de volume ».
+
+| Fichier | Ce que c'est |
+|---|---|
+| `marges-avant.png` | la page des jauges telle qu'elle est |
+| `marges-apres.png` | sous les jauges, « Les marges brutes » : le food cost pondéré par le CA et par le volume, l'objectif (37 % de food cost, soit 63 % de marge), ce qu'il faut gagner sur le coût, chaque magasin ; le tableau par tranche de marge (négative, 0–10, 10–20, 20–30, puis par 10 jusqu'à 70 et plus), produits, CA HT, volume, marge pondérée par le CA et par le volume, à gagner pour 37 % ; une tranche s'ouvre sur ses produits |
+
+**Données réelles** (lecture seule, 29/11/2026) : les ventes par produit des 8 dernières semaines des 4 magasins, les seuls
+produits au coût complet (`margin_status` COMPLETE, coût et vente HT positifs), sans les formules : 295 produits,
+415 759 € HT. À confirmer : « 37 % » lu comme le food cost visé (la cible du réseau au cockpit est 40 %, `foodCostCible`).
