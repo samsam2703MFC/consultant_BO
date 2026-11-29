@@ -11,7 +11,7 @@ export function tplCompletude(c, x){
   const carte = j => `<section class="card cj">
       <div class="cj-h"><span>${esc(j.titre)}</span><b class="${j.ton}">${esc(j.pct)}</b></div>
       <div class="cj-bar"><span class="${j.ton}" style="width:${j.largeur}%"></span></div>
-      <p class="cj-m"><b>${esc(j.manque)}</b> ${esc(j.txt)}</p>
+      <p class="cj-m">${j.message.gras ? `<b>${esc(j.message.gras)}</b> ` : ''}${esc(j.message.txt)}</p>
       <ol>${j.top.map(t => `<li><span title="${esc(t.nom)}">${esc(t.nom)}</span><em>${esc(t.ca)}</em></li>`).join('')}</ol>
       <button class="btn btn--ghost btn--sm cj-go" ${x.A(j.ouvrir)}>${esc(j.page)} ›</button></section>`;
   return `<div data-screen="completude" class="cj-p">

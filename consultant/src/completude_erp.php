@@ -7,7 +7,13 @@ declare(strict_types=1);
  * tout est bien complet dans l'ERP), de type catégories, section, food cost… » ; « oui oui » au déplacement de Recettes à
  * corriger et Paramétrage produits dans la section, et aux formules écartées ; « tout est api tf buddy ».
  *
- *   GET /produits/completude[?rafraichir=1] — huit jauges, chacune pondérée par les ventes des 8 dernières semaines du
+ * V2 (29/11/2026, Sam : « ça on retire [Coût plausible, Coût sur achats réels] et on laisse le nombre de produits reliés à une
+ * matière première dans les recettes, attention au double emploi », puis « Matières → recettes ») : sept jauges ; « Matières
+ * reliées aux recettes » compte les matières en stock employées par au moins une recette vendue, et les doublons possibles.
+ * Pas de double emploi : elle lit le résumé que l'analyse de Recettes à corriger garde déjà (vfAnalyse › matieres), rien de
+ * relu ; « Coût complet » reste.
+ *
+ *   GET /produits/completude[?rafraichir=1] — sept jauges, chacune pondérée par les ventes des 8 dernières semaines du
  *       réseau (cseVentes : /shops/{id}/statistics/sales/product-category-groups), avec ce qui manque le plus et l'écran où
  *       le compléter. Les catégories : /product-categories ; les fiches des produits : /shops/{id}/products/available (au
  *       plus 500 par magasin : un produit dont la fiche n'est pas lue n'est ni complet ni manquant dans les jauges de la
@@ -25,8 +31,7 @@ const CPL_JAUGES = [
     'secteur' => ['Produit → secteur', 'Le planning par section', 'paramProduits', 'de ventes de produits sans secteur', false],
     'recette' => ['Recette liée', 'Le food cost', 'paramProduits', 'de ventes de produits sans recette', true],
     'cout' => ['Coût complet', 'Le food cost', 'verifRecettes', 'de ventes au coût incomplet', false],
-    'plausible' => ['Coût plausible', 'Le food cost', 'verifRecettes', 'de ventes dont le coût dépasse le prix', false],
-    'reels' => ['Coût sur achats réels', 'Le food cost', 'verifMatieres', 'de ventes au coût de prix de référence', false],
+    'matieres' => ['Matières reliées aux recettes', 'Le food cost', 'verifRecettes', 'matières en stock dans une recette vendue', false],
     'allergenes' => ['Allergènes', 'La vente et l’étiquette', 'paramProduits', 'de ventes de produits sans allergènes', true],
     'marge' => ['Marge attendue', 'La vente et l’étiquette', 'paramProduits', 'de ventes de produits sans marge attendue', true],
 ];
@@ -44,8 +49,9 @@ function cplRempli(mixed $v): bool
  * @param list<array> $lignes   les ventes par produit (cseVentes)
  * @param list<array> $cats     /product-categories
  * @param array<int, array> $fiches les fiches lues : [product_id => produit]
+ * @param ?array $matieres le résumé des matières de l'analyse de Recettes à corriger (vfRegles › matieres), ou null
  */
-function cplCalcul(array $lignes, array $cats, array $fiches): array
+function cplCalcul(array $lignes, array $cats, array $fiches, ?array $matieres = null): array
 {
     $zoneDe = [];
     foreach ($cats as $c) { $n = (string) ($c['name'] ?? ''); $zoneDe[$n] = ($zoneDe[$n] ?? false) || (int) ($c['id_production_area'] ?? 0) > 0; }
@@ -60,14 +66,11 @@ function cplCalcul(array $lignes, array $cats, array $fiches): array
         $pid = (int) ($l['product_id'] ?? 0); $nomP = (string) ($l['product_name'] ?? ('Produit ' . $pid)); $cat = (string) ($l['category_name'] ?? '');
         $F = $fiches[$pid] ?? null;
         if ($F !== null) { $lu += $v; }
-        $net = (float) ($l['sales_net'] ?? 0); $cout = (float) ($l['total_cost'] ?? 0);
         $tests = [
             'zone' => [!empty($zoneDe[$cat]), $cat !== '' ? $cat : $nomP],
             'secteur' => [cplRempli($l['sector_id'] ?? null), $nomP],
             'recette' => [$F === null ? null : cplRempli($F['id_recipe'] ?? null), $nomP],
             'cout' => [($l['margin_status'] ?? '') === 'COMPLETE' || ($l['margin_status'] ?? '') === 'COMPLETE_REFERENCE', $nomP],
-            'plausible' => [!($net > 0 && $cout > $net), $nomP],
-            'reels' => [empty($l['uses_reference_prices']) && empty($l['uses_reference_price']), $nomP],
             'allergenes' => [$F === null ? null : (cplRempli($F['allergene'] ?? null) || cplRempli($F['grouped_allergens'] ?? null)), $nomP],
             'marge' => [$F === null ? null : cplRempli($F['expected_margin'] ?? null), $nomP],
         ];
@@ -79,6 +82,7 @@ function cplCalcul(array $lignes, array $cats, array $fiches): array
     }
     $J = [];
     foreach (CPL_JAUGES as $k => [$titre, $groupe, $page, $txt, $fiche]) {
+        if ($k === 'matieres') { $J[] = cplJaugeMatieres($matieres, $titre, $groupe, $page, $txt); continue; }
         $a = $acc[$k]; arsort($a['manque']);
         $top = [];
         foreach (array_slice($a['manque'], 0, CPL_TOP, true) as $nom => $ca) { $top[] = ['nom' => (string) $nom, 'ca' => round($ca, 2)]; }
@@ -87,6 +91,24 @@ function cplCalcul(array $lignes, array $cats, array $fiches): array
             'manque' => round($a['base'] - $a['ok'], 2), 'top' => $top];
     }
     return ['jauges' => $J, 'total' => round($total, 2), 'formules' => round($formules, 2), 'fichesLues' => $total > 0 ? round($lu / $total * 100, 1) : null];
+}
+
+/**
+ * La jauge des matières (pure) : comptée en matières, pas en euros ; ce qui manque le plus : les matières jamais en recette
+ * qui pèsent le plus en stock, puis les doublons possibles. Sans résumé jugé : la jauge le dit.
+ */
+function cplJaugeMatieres(?array $m, string $titre, string $groupe, string $page, string $txt): array
+{
+    $base = ['cle' => 'matieres', 'titre' => $titre, 'groupe' => $groupe, 'page' => $page, 'txt' => $txt, 'fiche' => false, 'compte' => null, 'pct' => null, 'base' => null, 'manque' => null, 'top' => []];
+    if (!is_array($m) || empty($m['juge']) || (int) ($m['enStock'] ?? 0) <= 0) {
+        return $base + ['motif' => is_array($m) ? 'l’analyse de Recettes à corriger n’a pas encore lu assez de recettes' : 'l’analyse de Recettes à corriger n’est pas encore faite'];
+    }
+    $orph = array_map(static fn ($o) => ['nom' => (string) $o['nom'], 'note' => null, 'ca' => (float) ($o['valeur'] ?? 0)], (array) ($m['top'] ?? []));
+    $dbl = array_map(static fn ($d) => ['nom' => implode(' ↔ ', array_slice((array) $d['noms'], 0, 2)), 'note' => 'doublon', 'ca' => null], (array) ($m['doublons'] ?? []));
+    $nO = min(count($orph), max(1, CPL_TOP - count($dbl)));
+    $top = array_slice(array_merge(array_slice($orph, 0, $nO), $dbl, array_slice($orph, $nO)), 0, CPL_TOP);
+    return array_merge($base, ['compte' => ['enStock' => (int) $m['enStock'], 'enRecette' => (int) $m['enRecette'], 'jamais' => (int) $m['jamais'], 'doublons' => count((array) ($m['doublons'] ?? []))],
+        'pct' => round((int) $m['enRecette'] / (int) $m['enStock'] * 100, 1), 'top' => $top]);
 }
 
 /** La lecture complète (sans la garde) : tout par l'API de TF Buddy. */
@@ -100,7 +122,9 @@ function cplDonnees(): array
     $V = cseVentes($extra);
     $fiches = [];
     foreach ($V['extra'] as $r) { foreach (analyseListe($r) as $p) { if (is_array($p) && (int) ($p['id'] ?? 0) > 0) { $fiches[(int) $p['id']] = $p; } } }
-    return cplCalcul($V['lignes'], $cats, $fiches) + ['periode' => $V['periode'], 'magasins' => $V['magasins'], 'lu' => date('c')];
+    // Le résumé des matières : celui que l'analyse de Recettes à corriger garde (deux jours au plus), rien de relu.
+    $A = function_exists('vfCache') ? vfCache('vfAnalyse', 2 * 86400) : null;
+    return cplCalcul($V['lignes'], $cats, $fiches, is_array($A['v']['matieres'] ?? null) ? $A['v']['matieres'] : null) + ['periode' => $V['periode'], 'magasins' => $V['magasins'], 'lu' => date('c')];
 }
 
 /** GET /produits/completude[?rafraichir=1] */

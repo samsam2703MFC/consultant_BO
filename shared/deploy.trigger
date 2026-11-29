@@ -423,3 +423,4 @@
 2026-11-29T08:07:38Z Produits › Catégories et sections : la zone de production de chaque catégorie, écrite dans TF Buddy et relue (phase 2 du planning par section)
 2026-11-29T08:29:24Z Complétude ERP : les jauges et la section du rail ; l'assistant de la semaine tout par l'API de TF Buddy (plus de lecture de la copie de caisse)
 2026-11-29T08:58:07Z Dashboard magasin : le personnel en % du CA suit partout la règle de Mon équipe (17 / 20 / 22 %) et s'appelle « Personnel » ; dans les vues par heure, « marge après personnel » (la marge nette reste le résultat) ; Année en français ; 147 lignes de code mort retirées
+2026-11-29T09:07:14Z Complétude ERP v2 : « Matières reliées aux recettes » (matières en stock dans une recette vendue, doublons possibles) remplace Coût plausible et Coût sur achats réels
