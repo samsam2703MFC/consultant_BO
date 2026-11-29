@@ -197,7 +197,7 @@ function tr_corps(array $conv, string $role, array $messages, ?string $effort = 
     $outils = array_merge(tr_outils($role), tr_outils_serveur());
     return [
         'model' => tr_modele(),
-        'max_tokens' => 64000,
+        'max_tokens' => 16000,   // 64 000 jusqu'au 29/11/2026 : une réponse plafonne à ≈ 0,16 $ de sortie sur Sonnet 5.5
         'system' => [['type' => 'text', 'text' => (string) $conv['systeme'], 'cache_control' => ['type' => 'ephemeral']]],
         'tools' => $outils,
         'messages' => $messages,
@@ -213,8 +213,8 @@ function tr_contexte(array $conv, string $texte = ''): string {
     tr_caractere_ajouts();
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
-    if (tr_budget_niveau() >= 1) { ['depense' => $d, 'budget' => $b] = tr_budget_jour();
-        $l[] = sprintf('Budget du jour dépassé (%s $ dépensés pour %s $) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_dollars($d), tr_dollars($b)); }
+    if (tr_budget_niveau() >= 1) { $j = tr_budget_jour();
+        $l[] = sprintf('Budget du jour presque épuisé (≈ %s € dépensés sur %s €) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_euros($j['depense']), tr_euros($j['budget'])); }
     if ($texte !== '' && tr_est_salutation($texte)) {
         $deja = tr_salutations_passees();
         $l[] = 'Le PDG te salue : ouvre par une salutation de sapeur toute neuve.' . ($deja ? " Tes dernières, à ne pas reprendre :\n- " . implode("\n- ", $deja) : '');
@@ -261,6 +261,12 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             $fin = tr_executer_appels($appels, $conv, $ctx, $emit, $res);
             if ($fin) break;
             continue;
+        }
+        // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours.
+        if (tr_budget_niveau() >= 2) {
+            $res['texte'] .= "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.";
+            $res['stop'] = 'budget';
+            break;
         }
         $corps = tr_corps($conv, $role, $msgs, $ctx['effort'] ?? null);
         $dernierBattement = time();
@@ -351,10 +357,10 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
 
 /** Un tour de conversation avec le PDG (appelé par api/parler.php). */
 function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = false): array {
-    // Le budget du jour deux fois dépassé : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue).
+    // Le plafond du jour atteint : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue).
     if (tr_budget_niveau() >= 2) {
-        ['depense' => $d, 'budget' => $b] = tr_budget_jour();
-        $parole = sprintf("Budget du jour grillé : %s dollars dépensés pour %s prévus. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_dollars($d), tr_dollars($b));
+        $j = tr_budget_jour();
+        $parole = sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_euros($j['depense']), tr_euros($j['budget']));
         $qid = tr_inserer('troop_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
         if ($emettre) $emettre('question', ['id' => $qid]);
         $d = tr_decouper("[[quota]] $parole");

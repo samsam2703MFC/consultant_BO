@@ -156,6 +156,7 @@ function tr_salut_prendre(): string {
 
 function tr_salut_preparer(): string {
     if (trim((string) tr_reglage('salut.prochain', '')) !== '') return 'déjà prête';
+    if (tr_budget_niveau() >= 1) return 'budget du jour : pas de nouvelle salutation';
     $deja = tr_salutations_passees(20);
     $consigne = "Écris UNE salutation de sapeur pour le PDG de L'Atelier by, qui ouvre son assistant Troop : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende, dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! ». Une seule phrase, en français, 25 mots au plus, sans guillemets ni balises. Elle doit être toute neuve : ni l'image ni la tournure d'aucune de celles-ci :\n- "
         . ($deja ? implode("\n- ", $deja) : '(aucune encore)');

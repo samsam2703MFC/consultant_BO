@@ -125,9 +125,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - conversation neuve à 100 000 jetons de contexte (600 000 avant : chaque question renvoyait tout), après 2 h sans
     question, et quand le modèle change (la réflexion d'un modèle ne se relit pas avec un autre) ;
   - retours d'outils à 15 000 caractères (`TR_SORTIE_MAX`, 40 000 avant) ;
-  - **budget du jour** (`budget.jour`, 3 $ ; roue → Clé API ; 0 = sans limite), sur les dépenses estimées de Troop
-    depuis minuit (`tr_budget_jour`, `tr_budget_niveau`) : dépassé → effort rapide, pas de mission ni d'audit, Troop
-    le dit ; deux fois dépassé → plus d'appel à Claude jusqu'à minuit ;
+  - **plafond du jour en euros** (29/11/2026, Sam : « ça doit me coûter max 3 euros par jour » ; `budget.jour`, 3 € ;
+    roue → Clé API ; 0 = sans limite), sur les dépenses estimées de Troop depuis minuit (`tr_cout_conso` : jetons et
+    recherches web ; comptées 1 € = 1 $ par prudence, `TR_DOLLARS_PAR_EURO`) : à 70 % → effort rapide, pas de mission
+    ni d'audit, pas de nouvelle salutation ; au plafond moins une marge (0,50 € pour 3 €) → plus AUCUN appel à Claude
+    jusqu'à minuit, vérifié avant chaque appel (`tr_boucle` : tours longs et sous-agents compris). Sortie plafonnée à
+    16 000 jetons par appel. Les voix et la dictée ElevenLabs (abonnement à part) n'y sont pas comptées ;
   - autonomie des sous-agents posée à 50 (ajout « force ») : il demande avant de lancer une mission ;
   - `worker.php diag` (journal du déploiement) commence par les dépenses des 7 derniers jours par jour, modèle et genre
     de conversation (`tr_depenses_resume`).
