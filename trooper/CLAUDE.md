@@ -281,6 +281,17 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     (`tr_fiche_texte`, 4 000 caractères au plus) ; l'outil commun `fiche_poste` la donne sinon (`TR_OUTILS_COMMUNS`).
     Un consultant ou un franchisé n'en reçoit que `TR_FICHE_PARTAGEE` (ni vision, ni sources du siège) et les leçons
     partagées. Test : `php trooper/tests/postes_formation.php`.
+- **Les rapports des postes** (29/11/2026, Sam : « un système de reporting : une fois par semaine le community manager,
+  etc., l'assistant tous les jours, ou à la demande ») : `src/rapports.php`. Rythme par poste (`TR_RAPPORTS_DEFAUT` :
+  l'assistant chaque jour 07:30 ; financier, community manager, marketing, qualité le lundi 07:40–08:10 ; recruteur le
+  vendredi 16:00 ; réglage `rapports`, back office → Rapports : jamais, jour, semaine + jour, mois + jour, heure). Un
+  rapport = une mission (genre `rapport`) : un sous-agent (rôle `rapport` : outils de lecture + `graphique`) suit la
+  fiche du poste et rend rapport, résumé et bilan (`rendre_rapport`, champ `bilan`) ; il arrive dans Questions (genre
+  `rapport`, `role`, `bilan` → portrait du poste à son humeur, `tr_question` : `portrait`, `role_nom`) avec ses
+  graphiques. L'horloge : `/etc/cron.d/trooper-rapports` (toutes les 5 min, www-data, `worker.php rapports`, posé par
+  `bin/deploy_verifier.sh`) et l'ouverture de Troop par le PDG ; un créneau en retard de plus de 6 h est sauté, au-delà
+  de 70 % du budget du jour il attend ; à la demande : bouton « Faire le rapport maintenant » ou outil `lancer_rapport`
+  (« fais le rapport du community manager »). Marque `rapports.dernier.<poste>`. Test : `php trooper/tests/rapports.php`.
 - **Les graphiques au design system, fins** (29/11/2026, Sam : « les graphiques gardés via le design system », « le plus
   fin possible », « par exemple le trafic du magasin de Halle sur les 5 dernières semaines ») : les couleurs de
   `docs/DESIGN_SYSTEM.md` — chaque série peut avoir un rôle (`realise` --chart-real #B03048, `precedent` --chart-prev

@@ -445,3 +445,4 @@
 2026-11-29T14:23:04Z Trooper : back office, accès par l'ERP (PDG, consultants, franchisés), graphiques
 2026-11-29T14:24:56Z Trooper : la connexion trouve le type de compte d'après le téléphone
 2026-11-29T15:34:13Z Trooper : fiche des postes, 5 humeurs, formation continue ; graphiques au design system, fins
+2026-11-29T15:41:19Z Trooper : rapports des postes (chaque jour, chaque semaine, à la demande)

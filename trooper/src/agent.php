@@ -357,6 +357,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         if ($nom === 'rendre_rapport') {
             $res['rapport'] = (string) ($b->input->rapport ?? '');
             $res['resume'] = (string) ($b->input->resume ?? '');
+            $res['bilan'] = isset($b->input->bilan) && is_numeric($b->input->bilan) ? (int) $b->input->bilan : null;
             $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'Rapport reçu. Merci.'];
             $fini = true;
             continue;
@@ -423,7 +424,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         tr_maj('ai_tro_questions', $qid, ['sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => (int) $mission, 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;
     }
-    tr_maj('ai_tro_questions', $qid, ['role' => (string) ($d['role'] ?? ''), 'parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
+    tr_maj('ai_tro_questions', $qid, ['role' => (string) ($d['role'] ?? ''), 'bilan' => $d['bilan'] ?? null, 'parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
         'sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => $mission ?: null, 'genre' => $genre,
         'statut' => $mission ? 'mission' : ($attente ? 'attente' : 'repondu'), 'maj' => tr_maintenant()]);
     return ['question' => tr_question((int) $qid)] + $d;
@@ -435,6 +436,11 @@ function tr_question(int $id): ?array {
     $q['choix'] = json_decode((string) ($q['choix'] ?? '[]'), true) ?: [];
     $q['sources'] = json_decode((string) ($q['sources'] ?? '[]'), true) ?: [];
     $q['actions'] = tr_tous('SELECT id, genre, titre, statut, resultat, params FROM ai_tro_actions WHERE question_id = ? ORDER BY id', [$id]);
+    // Le portrait du poste qui a répondu, à son bilan (un rapport, une réponse de poste).
+    $roles = tr_roles(true);
+    $q['portrait'] = ($q['role'] ?? '') !== '' && isset($roles[$q['role']]) && !empty($q['bilan'])
+        ? sprintf('metiers/trooper_M04-direction_%s_%s_H%d-%s.svg', $roles[$q['role']][1], $q['role'], (int) $q['bilan'], TR_BILANS[(int) $q['bilan']]) : null;
+    $q['role_nom'] = ($q['role'] ?? '') !== '' && isset($roles[$q['role']]) ? $roles[$q['role']][0] : null;
     foreach ($q['actions'] as &$a) {
         $p = json_decode((string) $a['params'], true) ?: [];
         $a['depot'] = $p['depot'] ?? '';

@@ -83,6 +83,8 @@ const TR_COLONNES = [
     ['ai_tro_memoire', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
     // Le poste qui a répondu (formation continue : ses dernières réponses relues).
     ['ai_tro_questions', 'role', "VARCHAR(40) NOT NULL DEFAULT ''"],
+    // Le bilan du poste (1 très content … 5 pas content du tout) : le portrait d'un rapport (src/rapports.php).
+    ['ai_tro_questions', 'bilan', 'INTEGER'],
 ];
 
 const TR_INDEX = [

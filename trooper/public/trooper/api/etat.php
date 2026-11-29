@@ -17,6 +17,8 @@ tr_api(function () {
             'derniere' => tr_question((int) tr_val('SELECT id FROM ai_tro_questions WHERE personne_id = ? ORDER BY id DESC LIMIT 1', [(int) $moi['id']])),
             'moi' => tr_moi_public()]);
     }
+    // Les rapports des postes à l'heure (src/rapports.php) : le cron du serveur s'en charge ; l'ouverture de Troop en secours.
+    try { tr_rapports_echus(); } catch (Throwable $e) { error_log('trooper rapports : ' . $e->getMessage()); }
     // Les dépôts de l'entreprise se relient seuls : une synchronisation à la première ouverture (une seule fois).
     if (!getenv('TROOPER_SANS_SYNCHRO_AUTO') && !(int) tr_val('SELECT COUNT(*) FROM ai_tro_depots') && tr_reglage('depots.premiere_synchro', '') === '') {
         tr_reglage_ecrire('depots.premiere_synchro', tr_maintenant());
