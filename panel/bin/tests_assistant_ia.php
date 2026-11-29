@@ -83,6 +83,7 @@ require __DIR__ . '/../src/stats_ventes.php';
 require __DIR__ . '/../src/historique_ventes.php';
 require __DIR__ . '/../../formation/src/sop.php';
 require __DIR__ . '/../src/assistant_magasin.php';
+require __DIR__ . '/../../marketing/src/fidelite_cartes.php';   // la carte de fidélité lue par l'assistant (29/11/2026)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -274,6 +275,21 @@ verifie('la règle des coachs : citer le manuel, le lire avant d’en tirer un g
     str_contains(AM_SYSTEME, 'Tu cites le manuel opératoire') && str_contains(AM_SYSTEME, 'documentProbableDuManuel') && str_contains(AM_SYSTEME, 'lis-le (manuel_lire)') && str_contains(AM_SYSTEME, 'mets son id dans `sources`'));
 verifie('… sans document inventé pour un conseil que le manuel ne couvre pas', str_contains(AM_SYSTEME, 'ne lui invente pas de document'));
 verifie('le Professeur reçoit aussi le document probable', str_contains(AIA_SYSTEME_PROF, 'documentProbableDuManuel'));
+
+echo "La carte de fidélité, lue comme Fidélité › Cartes (29/11/2026)\n";
+$lu = [];
+$GLOBALS['FC_ERP'] = function (string $chemin) use (&$lu) { $lu[] = $chemin;
+    return ['code' => 200, 'corps' => ['participants' => ['unique_customers' => 248, 'active_in_period' => 131]]]; };
+$c = amCarteFidelite(4);
+verifie('les inscrits et les actifs du mois, tels que TF Buddy les rend', ($c['inscrits'] ?? null) === 248 && ($c['actifsCeMois'] ?? null) === 131);
+verifie('une seule lecture : les statistiques du magasin, depuis le 1er du mois', count($lu) === 1
+    && str_starts_with($lu[0], '/shops/4/loyalty/statistics?') && str_contains($lu[0], 'from=' . date('Y-m-01')));
+$GLOBALS['FC_ERP'] = fn (string $chemin) => ['code' => 403, 'corps' => null];
+verifie('TF Buddy refuse : rien (pas de « aucun » inventé)', amCarteFidelite(4) === null);
+$GLOBALS['FC_ERP'] = fn (string $chemin) => ['code' => 200, 'corps' => ['participants' => []]];
+verifie('une réponse sans inscrits : rien', amCarteFidelite(4) === null);
+unset($GLOBALS['FC_ERP']);
+verifie('la ligne écrite en dur a disparu du code', !str_contains((string) file_get_contents(__DIR__ . '/../src/assistant_magasin.php'), "'membresCarteActive'"));
 
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);
