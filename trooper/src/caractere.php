@@ -79,6 +79,36 @@ const TR_ROLES = [
 ];
 const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas-content', 5 => 'pas-content-du-tout'];
 
+/**
+ * Le rôle deviné dès la question, par ses mots (29/11/2026, Sam devant un « vraiment faire un post » resté au robot,
+ * Claude ayant échoué : « post, donc métier community manager ») : la page montre le poste tout de suite ; la réponse
+ * de Claude ([[role:…]]) le confirme ou le change. Null : question générale.
+ */
+const TR_ROLES_MOTS = [
+    'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
+    'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",
+    'controle-qualite' => '/\b(qualit[ée]|contr[oô]les?|autocontr[oô]les?|hygi[eè]ne|haccp|r[ée]clamations?|sop|conformit[ée]|dlc|temp[ée]ratures?)\b/u',
+    'recruteur' => '/\b(recrut\w*|embauch\w*|cv|candidat\w*|[ée]quipes?|plannings?|horaires?|personnel|salari[ée]s?|vendeu(r|se)s?|heures de travail|rh)\b/u',
+    'specialiste-marketing' => '/\b(campagnes?|promos?|promotions?|fid[ée]lit[ée]|newsletters?|catalogues?|marketing|flyers?|affiches?|offres?|landing)\b/u',
+    'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
+];
+
+function tr_role_devine(string $texte): ?string {
+    $t = mb_strtolower($texte);
+    if (preg_match('/\bpostes? (à|a) pourvoir\b/u', $t)) return 'recruteur';   // le « poste » d'un emploi, pas un post
+    foreach (TR_ROLES_MOTS as $role => $re) if (preg_match($re, $t)) return $role;
+    return null;
+}
+
+/** Une erreur de l'API Anthropic, dite au PDG en français (la page l'affiche et la lit). */
+function tr_erreur_lisible(string $m): string {
+    if (preg_match('/credit balance is too low/i', $m)) return "Plus de crédit chez Anthropic, chef. Recharge le compte dans la Console (Plans & Billing) et je reprends.";
+    if (preg_match('/overloaded|529/i', $m)) return 'Anthropic est saturé. Réessaie dans une minute.';
+    if (preg_match('/rate.?limit|429/i', $m)) return "Trop de demandes d'un coup chez Anthropic. Réessaie dans une minute.";
+    if (preg_match('/invalid x-api-key|authentication|401/i', $m)) return "La clé Anthropic est refusée. Vérifie-la dans la roue (Clé API).";
+    return $m;
+}
+
 /** La matrice des rôles, dite à Troop (dans le protocole). */
 function tr_roles_texte(): string {
     $l = [];

@@ -24,8 +24,8 @@ try {
     $r = tr_parler($texte, $envoyer, !empty($in['nouvelle']));
     $envoyer('fin', $r);
 } catch (TrRefusApi $e) {
-    $envoyer('erreur', ['message' => $e->getMessage(), 'code' => $e->http, 'type' => $e->type]);
+    $envoyer('erreur', ['message' => tr_erreur_lisible($e->getMessage()), 'code' => $e->http, 'type' => $e->type]);
 } catch (Throwable $e) {
     error_log('trooper parler : ' . $e->getMessage());
-    $envoyer('erreur', ['message' => tr_sans_secret($e->getMessage())]);
+    $envoyer('erreur', ['message' => tr_erreur_lisible(tr_sans_secret($e->getMessage()))]);
 }
