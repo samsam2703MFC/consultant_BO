@@ -477,3 +477,4 @@
 2026-11-29T20:43:00Z Trooper : quatre postes de plus (animateur réseau, acheteur, responsable production, formateur)
 2026-11-29T21:05:55Z Trooper : les postes en bande horizontale au back office, à leur humeur
 2026-11-29T21:20:51Z Trooper : la bande des postes, en tuiles verticales et pastilles douces
+2026-11-29T21:23:04Z Trooper : la bande des postes, horizontale, la couleur de l'humeur en ombre

@@ -136,21 +136,23 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 .bande-postes { position: fixed; top: 52px; left: 220px; right: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 8px 16px;
   background: rgba(246,243,239,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #e6e0d8; scrollbar-width: thin; }
 .bande-postes:empty { display: none; }
-.bande-postes .bp { flex: 1 1 0; min-width: 96px; max-width: 170px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 6px 7px;
-  border-radius: 12px; background: #fff; border: 1px solid #ece6de; color: #3b3732; text-align: center; cursor: pointer; position: relative; }
+.bande-postes .bp { flex: 1 1 0; min-width: 118px; max-width: 220px; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px;
+  border-radius: 12px; background: #fff; border: 1px solid #ece6de; color: #3b3732; text-align: left; cursor: pointer; position: relative; }
 .bande-postes .bp:hover { border-color: #d9d0c4; }
 .bande-postes .bp.on { border-color: var(--rubis); box-shadow: 0 0 0 2px rgba(141,29,44,.10); }
 .bande-postes .bp.off { opacity: .45; }
-/* l'avatar, puis le poste à la ligne, puis une pastille douce (teinte pâle de l'humeur, pas d'aplat vif) */
-.bande-postes .bp img { width: 44px; height: 40px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
-.bande-postes .bp b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 11.5px; line-height: 1.2; min-height: 2.4em; }
-.bande-postes .bp .doux { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 10.5px; line-height: 16px; white-space: nowrap; background: #f4f0ea; color: #8a8277; }
-.bande-postes .bp .doux.h1 { background: #E6F3EA; color: #1E6B35; } .bande-postes .bp .doux.h2 { background: #EEF6F0; color: #3C7A4E; }
-.bande-postes .bp .doux.h3 { background: #F2EFEA; color: #5E584F; } .bande-postes .bp .doux.h4 { background: #FBF0E2; color: #95601F; }
-.bande-postes .bp .doux.h5 { background: #F8E8E6; color: #A0392D; }
+/* horizontal (Sam) : l'avatar à gauche ; à sa droite le poste, puis la pastille — fond blanc, la COULEUR de l'humeur en ombre */
+.bande-postes .bp .txt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.bande-postes .bp img { flex: none; width: 42px; height: 40px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
+.bande-postes .bp b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 11px; line-height: 1.15; }
+.bande-postes .bp .doux { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 10.5px; line-height: 16px; white-space: nowrap; background: #fff; color: #8a8277;
+  box-shadow: 0 1px 5px rgba(122,115,106,.30); }
+.bande-postes .bp .doux.h1 { color: #1E6B35; box-shadow: 0 1px 6px rgba(30,142,62,.45); } .bande-postes .bp .doux.h2 { color: #3C7A4E; box-shadow: 0 1px 6px rgba(139,199,154,.70); }
+.bande-postes .bp .doux.h3 { color: #5E584F; box-shadow: 0 1px 6px rgba(160,150,135,.45); } .bande-postes .bp .doux.h4 { color: #95601F; box-shadow: 0 1px 6px rgba(242,182,109,.75); }
+.bande-postes .bp .doux.h5 { color: #A0392D; box-shadow: 0 1px 6px rgba(192,57,43,.45); }
 .bande-postes .bp .pastille { position: absolute; top: -5px; right: -5px; }
 .bande-postes .bp.tous { flex: none; min-width: 0; justify-content: center; padding: 6px 14px; font-weight: 600; font-size: 12.5px; }
-.bande-postes ~ .corps { padding-top: 190px; }
+.bande-postes ~ .corps { padding-top: 150px; }
 .corps > .carte, .corps > .defile { max-width: none; }
 .postes { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
 .corps .rapports-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); gap: 14px; align-items: start; }
