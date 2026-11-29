@@ -125,7 +125,7 @@ function exploitationJour(s) {
   return {
     date: s, estAujourdhui: s === AUJ, relu: D.hm(MAINTENANT),
     reference: { libelle: 'moyenne des 4 derniers ' + D.JOURS[D.dow(s)] + 's' },
-    seuils: { food: 32, labour: 17, overhead: 13.5 },
+    seuils: { food: 32, labour: 17, overhead: 13.5, personnel: { cible: 17, rouge: 20, noir: 22 } },
     magasins: L.sort((a, b) => b.ca - a.ca),
     reseau: { magasins: L.length, ca: r2(tot.ca), tickets: tot.tk, panier: r2(tot.ca / tot.tk), panierComptoir: r2(tot.caC / tot.tkC), panierBase: 'comptoir', categories: [] },
   };
