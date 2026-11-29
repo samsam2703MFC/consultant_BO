@@ -28,6 +28,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   helpdesk). L'IA propose seulement : rien ne part au panel sans le consultant. Réglage dans la bande de l'assistant
   (Contrôle des tâches, mode assisté) ; routes `GET|PUT /ia/controles/auto`, `POST /ia/controles/auto/lancer`,
   `GET /ia/controles/cron?jeton=`. Tests : `php consultant/bin/tests_ia_controles_auto.php`.
+- **Catégories et sections** (29/11/2026, `src/categories_sections.php`, écran `assets/js/categories-sections-*.js`, Produits ›
+  Catégories et sections, siège seul) : la zone de production (`id_production_area`) de chaque catégorie de la marque,
+  écrite dans TF Buddy (`PATCH /product-categories/{id}`) puis relue ; les catégories sans zone d'abord, par leurs ventes
+  des 8 dernières semaines du réseau. Sert le planning par section de Mon équipe (phase 2). Tests :
+  `php consultant/bin/tests_categories_sections.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

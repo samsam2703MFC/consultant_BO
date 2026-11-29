@@ -37,7 +37,8 @@ final class PanelApi
     {
         self::$lus[] = $p;
         if ($p === '/product-categories' && is_array(self::$garde)) {
-            $L = self::$reponses[$p];
+            $L = self::$reponses[$p] ?? null;
+            if (!is_array($L)) { return null; }
             foreach ($L as &$c) { if (array_key_exists($c['id'], self::$garde)) { $c['id_production_area'] = self::$garde[$c['id']]; } }
             return $L;
         }

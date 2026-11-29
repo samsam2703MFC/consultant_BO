@@ -2,10 +2,11 @@
 
 Demande de Sam : « phase 2 : fais un formulaire de travail avec les API vers TF Buddy » — pour rattacher chaque catégorie
 de produits à sa section (sa zone de production), avant le planning par section de Mon équipe (« les produits sont reliés
-par catégorie et les catégories par secteur »). En attente de validation.
+par catégorie et les catégories par secteur »). Validé le 29/11/2026 (« oui ») et codé : `consultant/src/categories_sections.php`.
 
 | Fichier | Ce que c'est |
 |---|---|
+| `ecran.png` | **l'écran livré** (site assemblé, l'API remplacée par la réponse calculée sur les mêmes données) après un envoi : une catégorie écrite, une refusée (403) et « Réessayer avec le compte administrateur » |
 | `apres.png` | Produits › Catégories et sections (cockpit du siège, nouvelle page : pas d'« avant ») : la part des ventes rattachées à une section, les catégories sans zone triées par CA, la zone à choisir, « Enregistrer dans TF Buddy » |
 
 **Données réelles, lues en lecture seule le 29/11/2026** : `/product-categories` (81 catégories, 50 sans zone) et
