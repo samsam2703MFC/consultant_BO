@@ -150,7 +150,8 @@ class BaseRepository {
             $stmt = $this->db->prepare($sql);
             $check = $stmt->execute($data);
         } catch (PDOException $e) {
-            echo $e;
+            // [445] Journal seulement : l'exception imprimée cassait le JSON des appels ajax et de l'API (« Pobierz
+            // zamówienia » en erreur sans message) et exposait la requête SQL et la trace.
             $this->logError($e);
             return false;
         }
@@ -188,7 +189,8 @@ class BaseRepository {
             $stmt = $this->db->prepare($sql);
             return $stmt->execute($data);
         } catch (PDOException $e) {
-            echo $e;
+            // [445] Journal seulement : l'exception imprimée cassait le JSON des appels ajax et de l'API (« Pobierz
+            // zamówienia » en erreur sans message) et exposait la requête SQL et la trace.
             $this->logError($e);
             return false;
         }
