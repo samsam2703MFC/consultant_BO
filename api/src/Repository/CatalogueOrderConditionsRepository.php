@@ -14,7 +14,7 @@ use Marketing\Support\Database;
  */
 final class CatalogueOrderConditionsRepository
 {
-    private const COLUMNS = 'shop_id, lead_value, lead_unit, deposit_pct, holiday_deadlines, pickup, delivery, delivery_radius_km, delivery_fee_cents, note_fr, note_nl, updated_at';
+    private const COLUMNS = 'shop_id, lead_value, lead_unit, deposit_pct, holiday_deadlines, pickup, delivery, delivery_radius_km, delivery_fee_cents, note_fr, note_nl, pickup_slots, order_phone, order_email, webshop_url, updated_at';
 
     /** @return array<string,mixed>|null */
     public function find(int $shopId): ?array
@@ -46,12 +46,14 @@ final class CatalogueOrderConditionsRepository
     /** Remplace les conditions de la boutique (validées par le service). @param array<string,mixed> $c */
     public function save(int $shopId, array $c): void
     {
-        $sql = 'INSERT INTO mar_catalogue_order_conditions (shop_id, lead_value, lead_unit, deposit_pct, holiday_deadlines, pickup, delivery, delivery_radius_km, delivery_fee_cents, note_fr, note_nl)
-                VALUES (:s, :lv, :lu, :dp, :hd, :pk, :dl, :dr, :df, :nf, :nn)
+        $sql = 'INSERT INTO mar_catalogue_order_conditions (shop_id, lead_value, lead_unit, deposit_pct, holiday_deadlines, pickup, delivery, delivery_radius_km, delivery_fee_cents, note_fr, note_nl, pickup_slots, order_phone, order_email, webshop_url)
+                VALUES (:s, :lv, :lu, :dp, :hd, :pk, :dl, :dr, :df, :nf, :nn, :ps, :op, :oe, :wu)
                 ON DUPLICATE KEY UPDATE lead_value = VALUES(lead_value), lead_unit = VALUES(lead_unit), deposit_pct = VALUES(deposit_pct),
                     holiday_deadlines = VALUES(holiday_deadlines), pickup = VALUES(pickup), delivery = VALUES(delivery),
                     delivery_radius_km = VALUES(delivery_radius_km), delivery_fee_cents = VALUES(delivery_fee_cents),
-                    note_fr = VALUES(note_fr), note_nl = VALUES(note_nl), updated_at = CURRENT_TIMESTAMP';
+                    note_fr = VALUES(note_fr), note_nl = VALUES(note_nl), pickup_slots = VALUES(pickup_slots),
+                    order_phone = VALUES(order_phone), order_email = VALUES(order_email), webshop_url = VALUES(webshop_url), updated_at = CURRENT_TIMESTAMP';
+        $slots = array_map(static fn (array $p): array => [$p['date'], $p['from'], $p['to']], $c['pickupSlots'] ?? []);
         $deadlines = array_map(static fn (array $d): array => [$d['for'], $d['until']], $c['holidayDeadlines']);
         Database::connection()->prepare($sql)->execute([
             's'  => $shopId,
@@ -65,6 +67,10 @@ final class CatalogueOrderConditionsRepository
             'df' => $c['delivery']['feeCents'],
             'nf' => $c['note']['fr'] !== '' ? $c['note']['fr'] : null,
             'nn' => $c['note']['nl'] !== '' ? $c['note']['nl'] : null,
+            'ps' => $slots === [] ? null : json_encode($slots),
+            'op' => ($c['contact']['phone'] ?? '') !== '' ? $c['contact']['phone'] : null,
+            'oe' => ($c['contact']['email'] ?? '') !== '' ? $c['contact']['email'] : null,
+            'wu' => ($c['webshopUrl'] ?? '') !== '' ? $c['webshopUrl'] : null,
         ]);
     }
 
@@ -84,6 +90,14 @@ final class CatalogueOrderConditionsRepository
             }
         }
 
+        $slots = [];
+        $rawSlots = json_decode((string) ($r['pickup_slots'] ?? ''), true);
+        foreach (is_array($rawSlots) ? $rawSlots : [] as $slot) {
+            if (is_array($slot) && isset($slot[0], $slot[1], $slot[2]) && is_string($slot[0]) && is_string($slot[1]) && is_string($slot[2])) {
+                $slots[] = ['date' => $slot[0], 'from' => $slot[1], 'to' => $slot[2]];
+            }
+        }
+
         return [
             'shopId'           => (int) $r['shop_id'],
             'minDelay'         => $r['lead_value'] !== null && $r['lead_unit'] !== null ? ['value' => (int) $r['lead_value'], 'unit' => (string) $r['lead_unit']] : null,
@@ -96,6 +110,9 @@ final class CatalogueOrderConditionsRepository
                 'feeCents' => $r['delivery_fee_cents'] !== null ? (int) $r['delivery_fee_cents'] : null,
             ],
             'note'             => ['fr' => (string) ($r['note_fr'] ?? ''), 'nl' => (string) ($r['note_nl'] ?? '')],
+            'pickupSlots'      => $slots,
+            'contact'          => ['phone' => (string) ($r['order_phone'] ?? ''), 'email' => (string) ($r['order_email'] ?? '')],
+            'webshopUrl'       => (string) ($r['webshop_url'] ?? ''),
             'updatedAt'        => (string) $r['updated_at'],
         ];
     }

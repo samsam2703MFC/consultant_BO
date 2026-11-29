@@ -253,6 +253,10 @@ function Head({ form, sheet }: { form: OrderForm; sheet: OrderFormSheet }) {
   const c = form.conditions
   const showPickup = !c.configured || c.pickup
   const showDelivery = !c.configured || c.delivery
+  // Les jours de retrait réglés par la boutique (v1.26) : le client coche le sien ; une seule plage d'heures : à côté de « Heure ».
+  const slots = c.slots ?? []
+  const sameHours = slots.length > 0 && slots.every((s) => s.hours === slots[0].hours) ? slots[0].hours : null
+  const wideSlots = slots.length > 2 && !showDelivery
   if (!sheet.first) {
     return (
       <div className="bdc-hd2" style={{ height: mm(TOP_NEXT) }}>
@@ -323,9 +327,21 @@ function Head({ form, sheet }: { form: OrderForm; sheet: OrderFormSheet }) {
             </span>
           ) : null}
         </div>
-        <Field label={L.date} />
-        <Field label={L.time} />
-        {showDelivery ? <Field label={L.address} /> : <span />}
+        {slots.length > 0 ? (
+          <div className={`bdc-f bdc-cks${wideSlots ? ' bdc-span2' : ''}`}>
+            <span className="bdc-lb">{L.date}</span>
+            {slots.map((s) => (
+              <span className="bdc-ck" key={s.date + s.from}>
+                <i />
+                {s.label}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <Field label={L.date} />
+        )}
+        <Field label={sameHours ? `${L.time} (${sameHours})` : L.time} />
+        {showDelivery ? <Field label={L.address} /> : wideSlots ? null : <span />}
         <div className="bdc-f bdc-span3">
           <span className="bdc-lb">{L.remark}</span>
           <span className="bdc-ln" />

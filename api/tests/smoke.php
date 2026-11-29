@@ -7434,7 +7434,7 @@ $cA = $luA['body']['data'] ?? [];
 check('conditions (boutique) : rien de réglé d’abord ; enregistrées (idempotent), relues à l’identique, clés dans un ordre fixe, dates des fêtes triées',
     $avantCond['status'] === 200 && ($avantCond['body']['data']['configured'] ?? null) === false && ($avantCond['body']['data']['holidayDeadlines'] ?? null) === []
         && $posA['status'] === 200 && $posA2['status'] === 200 && $luA['status'] === 200
-        && array_keys($cA) === ['shopId', 'configured', 'minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'updatedAt']
+        && array_keys($cA) === ['shopId', 'configured', 'minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'pickupSlots', 'contact', 'webshopUrl', 'updatedAt']
         && $cA['configured'] === true && $cA['minDelay'] === ['value' => 3, 'unit' => 'days'] && $cA['depositPct'] === 30
         && $cA['holidayDeadlines'] === [['for' => '2026-12-24', 'until' => '2026-12-21'], ['for' => '2026-12-31', 'until' => '2026-12-28']]
         && $cA['delivery'] === ['enabled' => true, 'radiusKm' => 10, 'feeCents' => 500] && $cA['note'] === ['fr' => 'Bûches glacées : à mettre au congélateur dans l’heure.', 'nl' => 'IJsstronken: binnen het uur in de diepvries.']
@@ -7565,6 +7565,85 @@ check('bon de commande (page publique) : le lien signé rend le bon, FR et NL ; 
     json_encode([$pubFr['body']['error'] ?? null, $pubNl['status'], $pubKo['status']]));
 $pdo->exec('DELETE FROM mar_catalogue WHERE id = ' . $idBon);
 $pdo->exec('DELETE FROM mar_catalogue_order_conditions');
+
+// --- Le bon de la boutique (v1.26, 29/11/2026) ---------------------------------
+// Sam : « une entrée dans le rail : le franchisé choisit une ou deux langues, quels produits (du webshop), les données
+// variables (heure de retrait…) », puis « avec le logo de la boutique, code QR vers son webshop obligatoire ».
+echo "\nCatalogues : le bon de la boutique\n";
+$promoRouter->get($SB . '/order-form', [$bonShop, 'shopOrderForm'], true);
+$promoRouter->put($SB . '/order-form', [$bonShop, 'saveShopOrderForm'], true);
+$promoRouter->get($SB . '/order-form/document', [$bonShop, 'shopOrderFormDocument'], true);
+$promoRouter->post($SB . '/order-form/print-links', [$bonShop, 'shopOrderFormPrintLink'], true);
+$pdo->exec('DELETE FROM mar_shop_order_form');
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+AuthContext::clear();
+$SA4 = '/api/v1/integration/marketing/shops/9104';
+$condSlots = ['pickup' => true, 'pickupSlots' => [['date' => '2026-12-31', 'from' => '7:00', 'to' => '16:00'], ['date' => '2026-12-24', 'from' => '07:00', 'to' => '16:00']],
+    'contact' => ['phone' => '071 218 001', 'email' => 'gosselies@atelierby.be'], 'webshopUrl' => 'https://webshop.example.be/?shop=9104'];
+$posSlots = call($promoRouter, 'PUT', $SA4 . '/order-conditions', [], $condSlots);
+$cs = $posSlots['body']['data'] ?? [];
+check('bon de la boutique : jours de retrait (triés, heures HH:MM), contact, webshop du QR — enregistrés, clés dans un ordre fixe',
+    $posSlots['status'] === 200 && array_keys($cs) === ['shopId', 'configured', 'minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'pickupSlots', 'contact', 'webshopUrl', 'updatedAt']
+        && $cs['pickupSlots'] === [['date' => '2026-12-24', 'from' => '07:00', 'to' => '16:00'], ['date' => '2026-12-31', 'from' => '07:00', 'to' => '16:00']]
+        && $cs['contact'] === ['phone' => '071 218 001', 'email' => 'gosselies@atelierby.be'] && $cs['webshopUrl'] === 'https://webshop.example.be/?shop=9104',
+    json_encode($posSlots['body'], JSON_UNESCAPED_UNICODE));
+$refusSlots = [];
+foreach ([
+    ['pickupSlots' => [['date' => '24/12', 'from' => '7:00', 'to' => '16:00']]], ['pickupSlots' => [['date' => '2026-12-24', 'from' => '16:00', 'to' => '7:00']]],
+    ['contact' => ['phone' => 'appelez-moi', 'email' => '']], ['contact' => ['phone' => '', 'email' => 'pas-une-adresse']], ['webshopUrl' => 'webshop sans http'],
+] as $mauvais) {
+    $r = call($promoRouter, 'PUT', $SA4 . '/order-conditions', [], $mauvais);
+    $refusSlots[] = $r['status'] . ':' . ($r['body']['error']['details'][0]['field'] ?? '');
+}
+check('bon de la boutique : jour, heure, téléphone, e-mail ou webshop illisibles refusés (422, champ nommé), rien n’est écrit',
+    $refusSlots === ['422:pickupSlots[0].date', '422:pickupSlots[0].to', '422:contact.phone', '422:contact.email', '422:webshopUrl']
+        && (call($promoRouter, 'GET', $SA4 . '/order-conditions')['body']['data'] ?? null) === $cs,
+    json_encode($refusSlots));
+$avantBon = call($promoRouter, 'GET', $SA4 . '/order-form');
+$videBon = call($promoRouter, 'GET', $SA4 . '/order-form/document');
+$posBon = call($promoRouter, 'PUT', $SA4 . '/order-form', [], ['title' => 'Fêtes de fin d’année', 'langs' => ['nl', 'fr'], 'products' => [12, 11, 12]]);
+$luBon = call($promoRouter, 'GET', $SA4 . '/order-form');
+check('bon de la boutique : rien d’abord (le bon le dit) ; enregistré — titre, langues fr puis nl, produits sans doublon dans l’ordre donné',
+    $avantBon['status'] === 200 && ($avantBon['body']['data']['configured'] ?? null) === false && ($avantBon['body']['data']['products'] ?? null) === []
+        && $videBon['status'] === 200 && in_array('ORDER_FORM_NO_PRODUCT', array_column($videBon['body']['data']['warnings'] ?? [], 'code'), true)
+        && $posBon['status'] === 200 && ($luBon['body']['data'] ?? null) === ($posBon['body']['data'] ?? 'x')
+        && ($luBon['body']['data']['langs'] ?? null) === ['fr', 'nl'] && ($luBon['body']['data']['products'] ?? null) === [12, 11]
+        && ($luBon['body']['data']['title'] ?? '') === 'Fêtes de fin d’année' && ($luBon['body']['data']['configured'] ?? null) === true,
+    json_encode([$avantBon['body'], $posBon['body'], $videBon['body']['data']['warnings'] ?? $videBon['body']], JSON_UNESCAPED_UNICODE));
+$docBb = call($promoRouter, 'GET', $SA4 . '/order-form/document');
+$bb = $docBb['body']['data'] ?? [];
+$lB = array_column(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $bb['categories'] ?? [])), null, 'id');
+check('bon de la boutique : ses produits à SES prix (remise programmée barrée), sans numéros de pages ; son titre ; son QR (son webshop) ; ses jours de retrait à cocher ; retrait et contact imprimés',
+    $docBb['status'] === 200 && array_keys($bb) === ['catalogue', 'version', 'charter', 'qr', 'categories', 'offers', 'counts', 'pages', 'conditions', 'labels', 'warnings']
+        && count($lB) === 2 && isset($lB[11], $lB[12]) && ($lB[11]['oldPriceCents'] ?? null) === 3290 && ($lB[11]['priceCents'] ?? null) === 2961
+        && ($bb['pages'] ?? null) === [] && array_merge([], ...array_map(static fn (array $c): array => $c['pages'], $bb['categories'] ?? [])) === []
+        && ($bb['labels']['subtitle'] ?? '') === 'Fêtes de fin d’année · ' . ($bb['version']['shop']['name'] ?? 'x')
+        && ($bb['qr']['url'] ?? '') === 'https://webshop.example.be/?shop=9104' && !in_array('ORDER_FORM_NO_QR', array_column($bb['warnings'] ?? [], 'code'), true)
+        && array_column($bb['conditions']['slots'] ?? [], 'label') === ['jeu 24/12', 'jeu 31/12']
+        && in_array('Retrait : jeu 24/12 de 7:00 à 16:00 · jeu 31/12 de 7:00 à 16:00.', $bb['conditions']['lines'] ?? [], true)
+        && in_array('Pour commander : 071 218 001 · gosselies@atelierby.be.', $bb['conditions']['lines'] ?? [], true),
+    json_encode([$docBb['body']['error'] ?? null, array_keys($lB), $bb['labels']['subtitle'] ?? null, $bb['qr'] ?? null, $bb['conditions'] ?? null, $bb['warnings'] ?? null], JSON_UNESCAPED_UNICODE));
+$refusBon = [];
+foreach ([['products' => [999999]], ['products' => ['11']], ['langs' => ['de']], ['langs' => []], ['title' => "deux\nlignes"], ['couleur' => 'rouge']] as $mauvais) {
+    $r = call($promoRouter, 'PUT', $SA4 . '/order-form', [], $mauvais);
+    $refusBon[] = $r['status'] . ':' . ($r['body']['error']['details'][0]['field'] ?? '');
+}
+$autreBon = call($promoRouter, 'GET', '/api/v1/integration/marketing/shops/9105/order-form');
+check('bon de la boutique : produit hors de SON webshop, langue, titre ou champ inconnus refusés (422) ; une autre boutique ne le voit pas',
+    $refusBon === ['422:products[0]', '422:products[0]', '422:langs', '422:langs', '422:title', '422:couleur']
+        && ($autreBon['body']['data']['configured'] ?? null) === false && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x'),
+    json_encode([$refusBon, $autreBon['body']]));
+$lienBb = call($promoRouter, 'POST', $SA4 . '/order-form/print-links', [], ['lang' => 'fr']);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$pubBb = call($promoRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . ($lienBb['body']['data']['token'] ?? '') . '/order-form', ['lang' => 'nl']);
+check('bon de la boutique : lien d’impression signé (201) ; la page publique rend le bon en NL — « Afhalen: do 24/12 van 7:00 tot 16:00 »',
+    $lienBb['status'] === 201 && str_contains((string) ($lienBb['body']['data']['url'] ?? ''), '/catalogue/?t=') && $pubBb['status'] === 200
+        && ($pubBb['body']['data']['labels']['title'] ?? '') === 'Bestelbon' && count(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $pubBb['body']['data']['categories'] ?? []))) === 2
+        && in_array('Afhalen: do 24/12 van 7:00 tot 16:00 · do 31/12 van 7:00 tot 16:00.', $pubBb['body']['data']['conditions']['lines'] ?? [], true),
+    json_encode([$lienBb['body'], $pubBb['body']['error'] ?? null, $pubBb['body']['data']['conditions'] ?? null], JSON_UNESCAPED_UNICODE));
+$pdo->exec('DELETE FROM mar_shop_order_form');
+$pdo->exec('DELETE FROM mar_catalogue_order_conditions');
+AuthContext::set(1, 'BRAND_ADMIN', 1);
 
 // TFBuddy muet sur les promotions : le document le dit, aucune vignette, aucun prix barré — rien d'inventé.
 \Marketing\Repository\WebshopCatalogueRepository::purge();
