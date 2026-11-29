@@ -331,3 +331,8 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .tiroir.assistant .etapes { padding: 0 22px 12px; margin: 0; background: #fff; border-bottom: 1px solid var(--trait); }
 .tiroir.assistant > div > .carte { margin: 0; border: 0; border-radius: 0; overflow: auto; flex: 1; padding: 18px 22px; background: var(--fond); box-shadow: none; }
 .tiroir.assistant > div > .ligne:last-child { padding: 12px 22px; margin: 0; background: #fff; border-top: 1px solid var(--trait); }
+
+/* ce qu'il sait faire : un tableau, une ligne par savoir-faire */
+.savoir-tab th small { display: block; font-weight: 400; color: var(--gris, #6b6b6b); }
+.savoir-tab tr.debut td { border-top: 2px solid var(--trait, #ddd); }
+.savoir-tab td { vertical-align: top; }

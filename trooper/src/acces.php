@@ -31,7 +31,7 @@ const TR_FONCTIONS = [
     'missions'       => ['Missions de fond', 'Lancer des sous-agents en parallèle, et les rapports des postes', ['lancer_mission', 'etat_missions', 'lancer_rapport'], true],
     'audit'          => ['Analyse complète et audit', 'Proposer l\'audit (confirmé à l\'écran, plafond à part)', ['lancer_audit'], true],
     'caractere'      => ['Caractère de Troop', 'Changer ses règles et ses réglages', ['affiner_caractere'], true],
-    'former_postes'  => ['Former les postes', 'Proposer des leçons aux postes quand on le corrige (validées au back office) ; mettre à jour le tableau des questions et l\'échelle d\'un poste sur ordre (points haut et bas demandés)', ['proposer_lecon', 'creer_controle', 'poste_questions', 'poste_question', 'poste_echelle'], true],
+    'former_postes'  => ['Former les postes', 'Proposer des leçons aux postes quand on le corrige (validées au back office) ; mettre à jour le tableau des questions et l\'échelle d\'un poste sur ordre (points haut et bas demandés) ; son tableau « Ce qu\'il sait faire »', ['proposer_lecon', 'creer_controle', 'poste_questions', 'poste_question', 'poste_echelle', 'poste_savoir_faire'], true],
 ];
 
 /** Les outils de tout le monde : lire la fiche d'un poste (la partie métier seulement hors du siège). */

@@ -21,6 +21,10 @@ defined('TROOPER') || exit;
 const TR_FICHE_CHAMPS = [
     'mission' => 'Mission',
     'responsabilites' => 'Responsabilités',
+    // Ce qu'il sait faire (29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des posts suivant le design
+    // system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en fonction des campagnes
+    // commerciales… ») : une ligne par savoir-faire — « - ce qu'il sait faire → avec quoi → bien fait quand ».
+    'competences' => 'Ce qu\'il sait faire',
     'kpis' => 'KPI suivis et seuils',
     'sources' => 'Sources de données',
     'methode' => "Méthode d'analyse",
@@ -43,7 +47,46 @@ const TR_FICHE_CHAMPS = [
     'humeur_5' => 'Humeur 5 · pas content du tout : quand',
 ];
 /** Ce qu'un consultant ou un franchisé reçoit de la fiche (le reste est au siège). */
-const TR_FICHE_PARTAGEE = ['mission', 'responsabilites', 'kpis', 'methode', 'regles', 'limites', 'ton', 'humeur_1', 'humeur_2', 'humeur_3', 'humeur_4', 'humeur_5'];
+const TR_FICHE_PARTAGEE = ['mission', 'responsabilites', 'competences', 'kpis', 'methode', 'regles', 'limites', 'ton', 'humeur_1', 'humeur_2', 'humeur_3', 'humeur_4', 'humeur_5'];
+
+/** Ce que chaque poste sait faire, version 0 : « - le savoir-faire → avec quoi (outils de Troop, routes, règles) → bien fait quand ». */
+const TR_FICHE_COMPETENCES = [
+    'community-manager' => "- Créer un post suivant le design system de L'Atelier By → design_system_visuels (couleurs, typographie, gabarits, logo), preparer_post_facebook → couleurs et gabarit du design system, photo réelle du produit, le nom du magasin, une seule idée, pas de texte en gras inutile\n"
+        . "- Vérifier et adapter les posts des magasins → social_lire (/meta/calendriers, /state) → chaque post programmé relu avant sa sortie : design system, prix et dates justes, ton de la marque, sans faute ; sinon, la version corrigée proposée\n"
+        . "- Proposer des posts Facebook en fonction des campagnes commerciales → marketing_module_lire (les campagnes, leurs dates et leurs produits), preparer_post_facebook → au moins un post proposé par campagne en cours, publié avant son début, avec l'offre exacte de la campagne\n"
+        . "- Tenir le calendrier de publication du réseau → social_lire (/meta/calendriers) → chaque magasin a au moins un post par semaine ; les trous signalés au PDG\n"
+        . "- Répondre aux commentaires et aux messages → social_lire (/commentaires, /messages) → tout est répondu en moins de 24 h, dans le ton de la marque ; une plainte part au contrôle qualité\n"
+        . "- Suivre les avis Google → social_lire (/google) → chaque avis de 3 étoiles ou moins a une réponse ; la note de chaque magasin suivie semaine après semaine\n"
+        . "- Lire les résultats et en tirer la suite → social_lire (/bilan, /pub/meilleurs, /suivi/abonnes) → les 3 meilleurs posts et le pourquoi, une idée pour la semaine suivante\n"
+        . "- Publier, sur ordre seulement → publier_post_facebook → rien ne part sans la confirmation du PDG à l'écran",
+    'specialiste-marketing' => "- Monter une campagne commerciale → marketing_module_lire (campagnes, catalogues, budget) → des dates, des produits, un objectif de CA par magasin et un budget\n"
+        . "- Préparer les supports de la campagne (catalogue, affiches, écrans) → marketing_module_lire, design_system_visuels → tout suit le design system et sort avant le début de la campagne\n"
+        . "- Lancer les promotions et la fidélité → cockpit_lire (/marketing, /marketing/hub) → chaque promotion a ses dates, ses magasins et sa mesure\n"
+        . "- Mesurer le ROI d'une campagne → cockpit_lire (/marketing/budget-campagnes) → le CA de la campagne face à son objectif et à son coût, magasin par magasin\n"
+        . "- Donner au community manager de quoi publier → marketing_module_lire → chaque campagne a son message et ses visuels prêts pour les réseaux\n"
+        . "- Suivre le site public → landing_lire → les offres du site sont celles des campagnes en cours",
+    'controle-qualite' => "- Vérifier les autocontrôles des magasins → cockpit_lire (/controles/qualite) → chaque magasin a fait les siens hier ; les manques nommés\n"
+        . "- Contrôler les photos des tâches → cockpit_lire (/controles/qualite) → les photos d'hier sont notées, les mauvaises renvoyées au magasin\n"
+        . "- Suivre les réclamations aux fournisseurs → cockpit_lire (/fournisseurs/reclamations) → aucune réclamation ouverte depuis plus de 7 jours sans relance\n"
+        . "- Traiter les plaintes des clients → social_lire (/commentaires, /google) → chaque plainte a une cause et une action\n"
+        . "- Tenir les SOP et l'hygiène → formation_lire → chaque SOP a sa formation, et les écarts vus deviennent une leçon\n"
+        . "- Régler les contrôles automatiques → creer_controle → chaque contrôle a ses points haut et bas, dits par le PDG",
+    'recruteur' => "- Suivre les heures face au budget → cockpit_lire (« Mon équipe ») → heures entre 17 et 20 % du CA, magasin par magasin\n"
+        . "- Vérifier les plannings → cockpit_lire (/exploitation/jour) → chaque magasin ouvert a son planning, publié à temps\n"
+        . "- Suivre les formations du personnel → formation_lire (examens) → chaque nouveau a passé ses examens du premier mois\n"
+        . "- Recruter pour les postes à pourvoir → cockpit_lire, web_search → chaque poste ouvert a une annonce et des candidats suivis\n"
+        . "- Préparer les documents RH → (module RH) → les Dimona et contrats sont faits avant le premier jour",
+    'directeur-financier' => "- Lire les ventes du réseau → cockpit_lire (/ventes/reseau) → chaque magasin face à l'an passé et à son objectif, en € et en %\n"
+        . "- Suivre les marges et les coûts → cockpit_lire (/produits, /analyse) → la marge de chaque magasin lisible ; les écarts expliqués\n"
+        . "- Suivre le panier moyen et les tickets → cockpit_lire (/ventes/reseau) → le panier et le nombre de tickets, leur tendance\n"
+        . "- Montrer les chiffres → graphique → un graphique simple, une idée, les montants en €\n"
+        . "- Tenir le budget de Troop → cockpit_lire → la dépense du jour et du mois face au plafond",
+    'assistant-direction' => "- Tenir les actions à confirmer → l'onglet Questions → aucune action de plus de 48 h sans réponse\n"
+        . "- Suivre les tâches des magasins → cockpit_lire (/taches, /exploitation) → les tâches d'hier faites ; les retards nommés\n"
+        . "- Préparer un SMS → envoyer_sms → le texte court, le bon destinataire, rien ne part sans confirmation\n"
+        . "- Lancer et suivre les missions et les rapports → lancer_rapport, etat_missions → chaque rapport prévu est parti, sans erreur\n"
+        . "- Retenir les décisions → la mémoire de Troop → chaque décision du PDG notée, avec sa date",
+];
 
 /** Les points de contrôle de chaque poste, version 0 : une question oui / non par ligne, puis où la vérifier. */
 const TR_FICHE_CONTROLES = [
@@ -230,6 +273,7 @@ function tr_fiche_defaut(string $role): array {
     foreach (TR_FICHE_HUMEURS[$role] ?? [] as $n => $t) $f["humeur_$n"] = $t;
     if (isset(TR_FICHE_RAPPORTS[$role])) $f['rapport'] = TR_FICHE_RAPPORTS[$role];
     if (isset(TR_FICHE_CONTROLES[$role])) $f['controles'] = TR_FICHE_CONTROLES[$role];
+    if (isset(TR_FICHE_COMPETENCES[$role])) $f['competences'] = TR_FICHE_COMPETENCES[$role];
     return $f;
 }
 
@@ -295,7 +339,7 @@ function tr_formation_auto(): bool { return tr_reglage('formation.auto_valider',
 
 /**
  * Ce qui part dans le contexte d'une question pour ce poste : sa fiche et ses leçons. Un consultant ou un franchisé n'en
- * reçoit que la partie métier. Coupé à 4 000 caractères.
+ * reçoit que la partie métier. Coupé à 6 000 caractères (29/11/2026 : avec « ce qu'il sait faire », 4 000 coupait ses leçons).
  */
 function tr_fiche_texte(string $role, bool $pdg = true, bool $avecRapport = false): string {
     $roles = tr_roles(true);
@@ -313,7 +357,7 @@ function tr_fiche_texte(string $role, bool $pdg = true, bool $avecRapport = fals
     $lecons = tr_lecons($role, !$pdg);
     if ($lecons) $l[] = "## Ce que ce poste a appris (prime sur la fiche si elles se contredisent)\n" . implode("\n", array_map(static fn($r) => '- ' . $r['texte'], $lecons));
     if ($pdg) $l[] = "Si le PDG te corrige ou t'apprend quelque chose sur ce métier, propose-le avec proposer_lecon (une leçon courte, une idée).";
-    return tr_couper(implode("\n\n", $l), 4000);
+    return tr_couper(implode("\n\n", $l), 6000);
 }
 
 /** Les chiffres de la formation, par poste, pour le back office. */
@@ -373,4 +417,53 @@ function tr_poste_reviser(string $role): int {
     }
     tr_reglage_ecrire("formation.revise.$role", tr_maintenant());
     return $n;
+}
+
+/** Ce que sait faire un poste (sa fiche, champ « competences ») : [[savoir-faire, avec quoi, bien fait quand], …]. */
+function tr_competences(string $role): array {
+    $out = [];
+    foreach (preg_split('/\R/u', (string) (tr_fiche($role)['champs']['competences'] ?? '')) as $l) {
+        $l = trim((string) preg_replace('/^[-•*]\s*/u', '', trim($l)));
+        if ($l === '') continue;
+        $p = array_map('trim', explode('→', $l, 3));
+        $out[] = array_pad($p, 3, '');
+    }
+    return $out;
+}
+
+/** Écrit le tableau « Ce qu'il sait faire » d'un poste : une nouvelle version de sa fiche, validée (ordre du PDG). */
+function tr_competences_ecrire(string $role, array $lignes, ?int $question = null, string $raison = 'ordre du PDG'): void {
+    $t = [];
+    foreach ($lignes as $x) {
+        $x = array_map(static fn($v) => trim(str_replace(['→', "\n", "\r"], ['->', ' ', ' '], (string) $v)), array_pad(array_values((array) $x), 3, ''));
+        if ($x[0] === '') continue;
+        $t[] = '- ' . $x[0] . ($x[1] !== '' || $x[2] !== '' ? ' → ' . $x[1] : '') . ($x[2] !== '' ? ' → ' . $x[2] : '');
+    }
+    if (!$t) throw new InvalidArgumentException('au moins un savoir-faire');
+    tr_savoir_ajouter($role, 'fiche', 'competences', implode("\n", $t), $raison, 'pdg', $question, true);
+}
+
+/** Le tableau « Ce qu'il sait faire » d'un poste, pour Troop (outil poste_savoir_faire) : numéroté pour pouvoir le changer. */
+function tr_competences_texte(string $role): string {
+    $n = tr_roles(true)[$role][0] ?? $role;
+    $l = "Ce que sait faire le poste « $n » :\n\n| # | Ce qu'il sait faire | Avec quoi | Bien fait quand |\n|---|---|---|---|\n";
+    foreach (tr_competences($role) as $i => [$a, $b, $c]) $l .= '| ' . ($i + 1) . " | $a | $b | $c |\n";
+    return $l;
+}
+
+/** Un ordre du PDG sur ce que sait faire un poste : ajouter, changer (numéro), retirer (numéro). */
+function tr_competences_ordre(array $in, array $ctx = []): string {
+    $role = (string) ($in['poste'] ?? ''); $action = (string) ($in['action'] ?? 'lire');
+    if (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
+    if ($action === 'lire') return tr_competences_texte($role);
+    $l = tr_competences($role); $n = (int) ($in['numero'] ?? 0);
+    $ligne = [(string) ($in['savoir_faire'] ?? ''), (string) ($in['avec'] ?? ''), (string) ($in['bien_fait'] ?? '')];
+    if ($action === 'ajouter') { if (trim($ligne[0]) === '') throw new InvalidArgumentException('le savoir-faire'); $l[] = $ligne; }
+    elseif ($action === 'modifier' || $action === 'retirer') {
+        if (!isset($l[$n - 1])) throw new InvalidArgumentException('le numéro de la ligne (de 1 à ' . count($l) . ')');
+        if ($action === 'retirer') array_splice($l, $n - 1, 1);
+        else foreach ($ligne as $k => $v) if (trim($v) !== '') $l[$n - 1][$k] = $v;
+    } else throw new InvalidArgumentException('action : lire, ajouter, modifier, retirer');
+    tr_competences_ecrire($role, $l, isset($ctx['question_id']) ? (int) $ctx['question_id'] : null);
+    return ['ajouter' => 'Savoir-faire ajouté.', 'modifier' => "Ligne $n changée.", 'retirer' => "Ligne $n retirée."][$action] . "\n\n" . tr_competences_texte($role);
 }

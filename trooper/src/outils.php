@@ -143,6 +143,10 @@ function tr_outils(string $role): array {
                  'si_non_message' => $s('ouinon : le message ({magasin}, {valeur}, {question})'), 'ou' => $s('rapport : où le poste le vérifie')], ['poste', 'action']),
             tr_o('poste_echelle', "Règle l'échelle d'un poste, sur ORDRE du PDG : pour chaque humeur (1 très content … 5 pas content du tout), de … à … % de l'objectif et le ton qui va avec. Les humeurs non données gardent leur réglage.",
                 ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'humeurs' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['n' => ['type' => 'integer'], 'de' => ['type' => ['number', 'null']], 'a' => ['type' => ['number', 'null']], 'ton' => ['type' => 'string']], 'required' => ['n']]]], ['poste', 'humeurs']),
+            tr_o('poste_savoir_faire', "Le tableau « Ce qu'il sait faire » d'un poste (ex. community manager : créer des posts suivant le design system, vérifier et adapter les posts, proposer des posts Facebook selon les campagnes) : le lire, et sur ORDRE du PDG ajouter, changer ou retirer une ligne. Une ligne : le savoir-faire, avec quoi (tes outils, les routes, les règles), bien fait quand. Rends-lui le tableau à jour.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'action' => ['type' => 'string', 'enum' => ['lire', 'ajouter', 'modifier', 'retirer']],
+                 'numero' => ['type' => 'integer', 'description' => 'modifier ou retirer : le numéro de la ligne (lire d\'abord)'], 'savoir_faire' => $s('ce qu\'il sait faire'),
+                 'avec' => $s('avec quoi : tes outils (preparer_post_facebook, social_lire…), les routes, les règles'), 'bien_fait' => $s('bien fait quand : le résultat attendu, vérifiable')], ['poste', 'action']),
             tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager ») ; poste « tous » : un rapport par poste (« fais les rapports de chaque poste »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
                 ['poste' => ['type' => 'string', 'enum' => array_merge(array_keys(TR_ROLES), ['tous'])]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
@@ -391,6 +395,7 @@ function tr_outil_statut(string $nom, $in): array {
         'poste_questions' => ['lit-code', 'Je relis le tableau du poste'],
         'poste_question' => ['concentre', 'Je mets à jour le tableau du poste'],
         'poste_echelle' => ['concentre', 'Je règle l\'échelle du poste'],
+        'poste_savoir_faire' => ['concentre', 'Je mets à jour ce que sait faire le poste'],
         'rapport_cockpit' => ['cherche', 'Je demande son rapport au cockpit'],
         'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
@@ -441,6 +446,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return ["Rapport lancé (question #$q) : il arrive dans l'onglet Questions d'ici quelques minutes.", false];
             case 'fiche_poste':
                 return [tr_fiche_texte($txt('poste'), tr_est_pdg()) ?: 'poste inconnu ou désactivé', false];
+            case 'poste_savoir_faire': return [tr_competences_ordre($in, $ctx), false];
             case 'poste_questions': return [tr_poste_questions_texte($txt('poste')), false];
             case 'poste_question': return [tr_poste_question_ordre($in, $ctx), false];
             case 'poste_echelle': {

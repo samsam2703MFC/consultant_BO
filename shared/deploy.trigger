@@ -467,3 +467,4 @@
 2026-11-29T18:25:14Z Complétude ERP : 2,85 partout (la marge technique HT vise aussi le tableau par catégorie)
 2026-11-29T18:40:48Z Trooper : le recruteur devient « Spécialiste R.H. »
 2026-11-29T18:48:07Z Trooper : le poids d'une question devient sa part du score, en %
+2026-11-29T18:52:54Z Trooper : le tableau « Ce qu'il sait faire » de chaque poste
