@@ -412,6 +412,10 @@ $af2 = (int) tr_val("SELECT id FROM troop_actions WHERE genre = 'facebook' ORDER
 ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$af2]) === 'fait'
     && str_contains((string) tr_val('SELECT resultat FROM troop_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
 
+[$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/bilan', 'parametres' => ['periode' => 'mois', 'forcer' => '1']], []);
+ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
+[$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/integration/posts'], []);
+ok('… mais pas ses routes d\'écriture', $el);
 echo "Les visuels au design system\n";
 $dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
 ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')

@@ -173,6 +173,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   franchisé ») : le visuel pose le logo officiel (`logo-clair` / `logo-fonce`, DS_LOGOS) ; sur la Page d'UN magasin qui a
   son logo dans le Marketing (catalogue → boutique, `GET /catalogue-charter/checks`, `logoUrl`, relu chaque jour,
   `tr_logo_franchise`), le serveur met le logo du franchisé dans la même case.
+- **Tout le module Social, en lecture** (29/11/2026, Sam : « Troop doit avoir accès à tout », quand le module Social est
+  fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
+  `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
+  ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web
