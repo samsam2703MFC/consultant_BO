@@ -3403,6 +3403,46 @@ MarketingMedia::$transport = null;
 socSettingPut('url_publique', '');
 @unlink($mmJeton);
 
+echo "Troop, l'assistant du PDG : posts Facebook au jeton de service\n";
+// 29/11/2026, Sam : « tu dois pouvoir me créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les
+// poster, tu me les postes ». Brouillon d'abord (rien ne part), aperçu Page par Page, publication à la demande.
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux';
+[$code] = $fr('GET', '/integration/pages');
+check('Troop : sans le bon jeton de service, 401', $code === 401);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$code, $b] = $fr('GET', '/integration/pages');
+$pgs = array_column($b['pages'] ?? [], null, 'id');
+check('Troop : les Pages (la marque d’abord, puis les boutiques du réseau), Page Facebook reliée ou non', $code === 200 && ($b['pages'][0]['id'] ?? '') === 'marque'
+    && ($pgs['4']['nom'] ?? '') === 'Halle' && ($pgs['4']['facebook'] ?? null) === true && !isset($pgs['old']), json_encode($b));
+$appelsAvant = count($appels);
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => '']);
+check('Troop : un post sans texte est refusé (422)', $code === 422);
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'x', 'pages' => ['999']]);
+check('Troop : une Page inconnue est refusée (422)', $code === 422 && str_contains((string) $b['error'], 'inconnue'));
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'x', 'image' => 'http://pas-https.example/a.jpg', 'pages' => ['4']]);
+check('Troop : une image hors https est refusée (422)', $code === 422);
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => "Nouvelle brioche à {ville} !", 'image' => 'https://cdn.example/brioche.jpg', 'pages' => ['4']]);
+$tid = (string) ($b['post']['id'] ?? '');
+check('Troop : brouillon créé, RIEN publié chez Meta, rien en file', $code === 201 && str_starts_with($tid, 'troop-') && $b['post']['statut'] === 'Brouillon'
+    && count($appels) === $appelsAvant && !Db::rows("SELECT id FROM mar_sa_publication WHERE content_id = ?", [$tid]), json_encode($b));
+check('Troop : l’aperçu dit le message tel que la Page le publiera (variables remplies) et l’image', ($b['apercu']['pages'][0]['nom'] ?? '') === 'Halle'
+    && str_contains((string) ($b['apercu']['pages'][0]['message'] ?? ''), 'Nouvelle brioche à Halle') && ($b['apercu']['images'][0] ?? '') === 'https://cdn.example/brioche.jpg', json_encode($b['apercu'] ?? null));
+$pc = socItem('posts', $tid);
+check('Troop : le brouillon est dans le calendrier Social comme les autres (Facebook seul, sur Halle)', $pc !== null && $pc['shops'] === ['4'] && $pc['ch']['4'] === ['fb' => true, 'ig' => false] && empty($pc['marque']));
+[$code, $b] = $fr('POST', "/integration/posts/$tid/publier");
+$photos = array_values(array_filter(array_slice($appels, $appelsAvant), static fn ($a) => $a[0] === 'POST' && $a[1] === '111/photos'));
+check('Troop : publié à la demande, sur la Page de Halle, avec la photo et le message', $code === 200 && $b['post']['statut'] === 'Publié' && $b['publiees'] === ['4']
+    && count($photos) === 1 && ($photos[0][2]['url'] ?? '') === 'https://cdn.example/brioche.jpg' && str_contains((string) ($photos[0][2]['caption'] ?? ''), 'Nouvelle brioche à Halle'), json_encode([$b, $photos]));
+$n1 = count($appels);
+[$code, $b] = $fr('POST', "/integration/posts/$tid/publier");
+check('Troop : publier deux fois ne republie pas', $code === 200 && $b['post']['statut'] === 'Publié' && count($appels) === $n1);
+[$code, $b] = $fr('GET', "/integration/posts/$tid");
+check('Troop : il relit où en est le post', $code === 200 && $b['post']['statut'] === 'Publié' && !empty($b['post']['publieLe']));
+socItemPut('posts', ['id' => 'autre-1', 'status' => 'Brouillon', 'title' => 'pas de Troop']);
+[$code] = $fr('POST', '/integration/posts/autre-1/publier');
+check('Troop : il ne publie que ses propres posts (troop-…)', $code === 404);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);
 $exp = (string) (time() + 3600);

@@ -359,6 +359,19 @@ disque du BO. Leur racine vient de la configuration (`VITE_COCKPIT_BASE`,
 (module Social & Ads, `/marketing/social/` sur le serveur) : posts, publications et
 publicités Meta rattachés, et l'adresse du webshop des liens suivis. Lecture seule.
 
+**Module Social : les posts Facebook de Troop** (l'assistant vocal du PDG, consultant_BO `trooper/` ; 29/11/2026).
+Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), sous `{social}/api/v1/social` :
+
+| Route | Rôle |
+|---|---|
+| `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`) |
+| `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` |
+| `GET /integration/posts/{id}` | l'état : statut, Pages publiées, échecs |
+| `POST /integration/posts/{id}/publier` | publier maintenant un brouillon `troop-…` (Facebook seul), après la confirmation du PDG |
+
+Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
+
 **Routes lues par le Calendrier marketing** (vue Réseau seule, lecture seule) :
 
 | Route | Ce que la frise en tire |

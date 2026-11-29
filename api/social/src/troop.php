@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Les posts Facebook de Troop, l'assistant vocal du PDG (cockpit, `trooper/` de consultant_BO).
+ *
+ * 29/11/2026, Sam : « tu dois pouvoir me créer des posts Facebook, me montrer ce que ça donne, et quand je te demande
+ * de les poster, tu me les postes ». Entre portails, au jeton de service d'erp_cles (en-tête X-Service-Token, comme
+ * /integration/formulaires) :
+ *
+ *   GET  /integration/pages               les Pages Facebook : la marque et les boutiques (id, nom, Page connue ou non)
+ *   POST /integration/posts               un BROUILLON (rien ne part) : texte, image (adresse https), lien, Pages ;
+ *                                         rend le post et son aperçu, Page par Page (le message tel qu'il sera publié)
+ *   GET  /integration/posts/{id}          où il en est (statut, Pages publiées, échecs)
+ *   POST /integration/posts/{id}/publier  le publie maintenant (le « Publier maintenant » de l'écran Posts)
+ *
+ * Seulement les posts créés ici (identifiant « troop-… »), seulement Facebook. Ils vivent dans la même table et le
+ * même calendrier que les autres (modifiables, supprimables à l'écran) ; la page de marque garde son repost
+ * automatique vers les boutiques. Troop ne publie qu'après la confirmation du PDG sur son écran.
+ */
+
+const SOC_TROOP_PREFIXE = 'troop-';
+
+function socTroopRoute(string $method, string $path): ?array
+{
+    if (!str_starts_with($path, '/integration/pages') && !str_starts_with($path, '/integration/posts')) { return null; }
+    socInstall();
+    sfJetonServiceExige();
+    if ($method === 'GET' && $path === '/integration/pages') { return [200, ['pages' => socTroopPages()]]; }
+    if ($method === 'POST' && $path === '/integration/posts') { return [201, socTroopCreer(body())]; }
+    if ($method === 'GET' && preg_match('#^/integration/posts/(troop-[\w.\-]{1,58})$#', $path, $m)) { return [200, socTroopEtat(socTroopPost($m[1]))]; }
+    if ($method === 'POST' && preg_match('#^/integration/posts/(troop-[\w.\-]{1,58})/publier$#', $path, $m)) { return [200, socTroopPublier($m[1])]; }
+    throw new HttpError(404, 'route inconnue');
+}
+
+/** Les Pages où Troop peut publier : la marque, puis les boutiques du réseau (les magasins tests exclus). */
+function socTroopPages(): array
+{
+    $out = [];
+    $b = socBrand();
+    $out[] = ['id' => 'marque', 'nom' => (string) $b['name'], 'marque' => true, 'facebook' => (string) ($b['ids']['page_id'] ?? '') !== ''];
+    foreach (socReseau() as $s) {
+        $out[] = ['id' => (string) $s['id'], 'nom' => (string) $s['name'], 'marque' => false, 'facebook' => (string) ($s['ids']['page_id'] ?? '') !== ''];
+    }
+    return $out;
+}
+
+/** Une Page par son id ('marque' ou une boutique du réseau), avec ses ids Meta ; null si inconnue. */
+function socTroopShop(string $id): ?array
+{
+    if ($id === 'marque') { return socBrand(); }
+    foreach (socReseau() as $s) { if ((string) $s['id'] === $id) { return $s; } }
+    return null;
+}
+
+function socTroopPost(string $id): array
+{
+    $p = socItem('posts', $id);
+    if ($p === null) { throw new HttpError(404, 'post introuvable'); }
+    return $p;
+}
+
+/** Le brouillon : rien ne part, le PDG voit l'aperçu sur l'écran de Troop. */
+function socTroopCreer(array $b): array
+{
+    $texte = trim((string) ($b['texte'] ?? ''));
+    $texteNl = trim((string) ($b['texteNl'] ?? ''));
+    if ($texte === '' && $texteNl === '') { throw new HttpError(422, 'texte obligatoire'); }
+    if (mb_strlen($texte) > 5000 || mb_strlen($texteNl) > 5000) { throw new HttpError(422, 'texte trop long (5 000 caractères au plus)'); }
+    $image = trim((string) ($b['image'] ?? ''));
+    if ($image !== '' && !preg_match('#^https://[^\s]{4,490}$#', $image)) { throw new HttpError(422, 'image : une adresse https attendue'); }
+    $lien = trim((string) ($b['lien'] ?? ''));
+    if ($lien !== '' && !preg_match('#^https?://[^\s]{4,490}$#', $lien)) { throw new HttpError(422, 'lien : une adresse http(s) attendue'); }
+    $ids = array_values(array_unique(array_map('strval', (array) ($b['pages'] ?? ['marque'])))) ?: ['marque'];
+    $shops = []; $ch = []; $marque = false;
+    foreach ($ids as $id) {
+        $s = socTroopShop($id);
+        if ($s === null) { throw new HttpError(422, "Page inconnue : $id (GET /integration/pages)"); }
+        if ((string) ($s['ids']['page_id'] ?? '') === '') { throw new HttpError(422, "pas de Page Facebook reliée pour « {$s['name']} »"); }
+        if ($id === 'marque') { $marque = true; } else { $shops[] = $id; }
+        $ch[$id] = ['fb' => true, 'ig' => false];
+    }
+    $id = SOC_TROOP_PREFIXE . date('Ymd-His') . '-' . bin2hex(random_bytes(3));
+    $titre = trim((string) ($b['titre'] ?? '')) ?: mb_substr((string) preg_replace('/\s+/u', ' ', $texte !== '' ? $texte : $texteNl), 0, 60);
+    $post = ['id' => $id, 'type' => 'Libre', 'title' => mb_substr($titre, 0, 200), 'status' => 'Brouillon',
+        'date' => date('Y-m-d'), 'time' => date('H:i'), 'text' => $texte, 'textNl' => $texteNl, 'link' => $lien,
+        'shops' => $shops, 'marque' => $marque, 'ch' => $ch, 'fb' => true, 'ig' => false,
+        'img' => $image !== '' ? $image : null, 'media' => $image !== '' ? [['src' => $image, 'kind' => 'img', 'name' => basename((string) parse_url($image, PHP_URL_PATH))]] : [],
+        'auteur' => 'Troop'];
+    $r = socStateSave(['changes' => ['posts' => ['upsert' => [$post]]],
+        'activity' => [['who' => 'Troop', 'what' => 'Brouillon de post', 'detail' => $titre]]]);
+    if ($r['errors']) { throw new HttpError(422, (string) $r['errors'][0]['error']); }
+    return socTroopEtat(socTroopPost($id));
+}
+
+/** Le post, et ce qu'il donne Page par Page : le message tel que Facebook le recevra, l'image. */
+function socTroopEtat(array $p): array
+{
+    $pages = [];
+    foreach (array_merge(!empty($p['marque']) ? ['marque'] : [], array_map('strval', (array) ($p['shops'] ?? []))) as $id) {
+        $s = socTroopShop($id);
+        if ($s === null) { continue; }
+        $pages[] = ['id' => $id, 'nom' => (string) $s['name'], 'message' => socMessage($p, $s, 'fb')];
+    }
+    [$imgs] = socMedias($p);
+    $publiees = array_map(static fn ($r) => (string) $r['shop_id'], Db::rows("SELECT shop_id FROM mar_sa_publication WHERE content_id = ? AND statut = 'publie'", [(string) $p['id']]));
+    return ['post' => ['id' => (string) $p['id'], 'titre' => (string) ($p['title'] ?? ''), 'statut' => (string) ($p['status'] ?? ''),
+        'publieLe' => $p['publishedAt'] ?? null, 'erreur' => $p['error'] ?? null, 'echecs' => $p['partial']['ko'] ?? []],
+        'apercu' => ['pages' => $pages, 'images' => array_map('socPublicUrl', $imgs)], 'publiees' => $publiees];
+}
+
+/** Publier maintenant : seulement un brouillon de Troop ; le serveur publie dans la requête, Meta dit le résultat. */
+function socTroopPublier(string $id): array
+{
+    $p = socTroopPost($id);
+    $s = (string) ($p['status'] ?? '');
+    if (in_array($s, ['Publié', 'Échec'], true)) { return socTroopEtat($p); }   // déjà fait : on le redit, on ne republie pas
+    if ($s !== 'Brouillon') { throw new HttpError(409, "le post n'est plus un brouillon ($s) : il se gère dans le calendrier Social"); }
+    $p['status'] = 'Publié';
+    $r = socStateSave(['changes' => ['posts' => ['upsert' => [$p]]],
+        'activity' => [['who' => 'Troop', 'what' => 'Post publié (confirmé par le PDG)', 'detail' => (string) ($p['title'] ?? $id)]]]);
+    $etat = socTroopEtat(socTroopPost($id));
+    if ($r['errors']) { $etat['post']['erreur'] = (string) $r['errors'][0]['error']; }
+    return $etat;
+}

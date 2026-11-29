@@ -38,6 +38,7 @@ require_once __DIR__ . '/googleapi.php';
 require_once __DIR__ . '/googleavis.php';
 require_once __DIR__ . '/bilan.php';
 require_once __DIR__ . '/kit.php';
+require_once __DIR__ . '/troop.php';
 require_once __DIR__ . '/boost.php';
 require_once __DIR__ . '/messages.php';
 require_once __DIR__ . '/plan.php';
@@ -71,6 +72,8 @@ function socRoute(string $method, string $path): array
         socInstall();
         return [200, sfIntegrationSession(body())];
     }
+    // Les posts Facebook de Troop, l'assistant du PDG (29/11/2026, src/troop.php) : au jeton de service.
+    if (($r = socTroopRoute($method, $path)) !== null) { return $r; }
     if ($path === '/webhook') {
         socInstall();
         if ($method === 'GET') { return [200, socWebhookVerif()]; }

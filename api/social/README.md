@@ -58,6 +58,14 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   ignore un lead d'un formulaire qui n'est pas le sien (une candidature du
   CRM peut voisiner avec les nôtres dans le même envoi). Le cron continue de
   relire nos formulaires (`socLeadsSync`).
+- **Posts Facebook de Troop** (l'assistant vocal du PDG, `trooper/` du cockpit ; 29/11/2026, Sam : « tu dois pouvoir me
+  créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
+  `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`). `GET /integration/pages` (la
+  marque et les boutiques du réseau), `POST /integration/posts` (un **brouillon**, rien ne part : texte, `texteNl`,
+  image https, lien, `pages` ; rend l'aperçu Page par Page, `socMessage`), `GET /integration/posts/{id}`,
+  `POST /integration/posts/{id}/publier` (« Publier maintenant », seulement un brouillon `troop-…`, Facebook seul ;
+  Troop ne l'appelle qu'après la confirmation du PDG sur son écran). Les posts vivent dans le calendrier comme les
+  autres ; la page de marque garde son repost automatique.
 - **Une seule application Meta pour l'ERP : la nôtre** (client, 7 nov. 2026 : « garde une seule application
   Meta, celle de Social »). `socMetaPartager` publie l'application du module (identifiant — le nôtre, sinon
   celui que Meta donne pour notre jeton —, clé secrète, jeton de l'utilisateur système) dans les lignes
