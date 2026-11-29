@@ -91,20 +91,23 @@ echo "Les ordres du PDG à Troop\n";
 $o = fn(array $in, array $ctx) => tr_outil_executer('poste_question', (object) $in, $ctx);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'chiffre', 'question' => 'Les tâches d\'hier sont-elles faites ?', 'chemin' => '/taches/classement?date={hier}',
     'liste' => 'magasins', 'groupe' => 'nom', 'champ' => 'taux', 'agregat' => 'moyenne', 'point_haut' => 100, 'point_bas' => 60], $question('Ajoute au recruteur : les tâches d\'hier faites.'));
-ok('« ajoute une question » sans que le PDG ait dit les points : refusé, Troop doit les lui DEMANDER', $err && str_contains($t, 'DEMANDE') && tr_jauges_de('recruteur') === [], $t);
+$nrec = count(tr_jauges_de('recruteur'));
+ok('« ajoute une question » sans que le PDG ait dit les points : refusé, Troop doit les lui DEMANDER', $err && str_contains($t, 'DEMANDE') && count(tr_jauges_de('recruteur')) === $nrec, $t);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'chiffre', 'question' => 'Les tâches d\'hier sont-elles faites ?', 'chemin' => '/taches/classement?date={hier}',
     'liste' => 'magasins', 'groupe' => 'nom', 'champ' => 'taux', 'agregat' => 'moyenne', 'point_haut' => 100, 'point_bas' => 60], $question('Point haut 100, point bas 60.'));
-$j = tr_jauges_de('recruteur')[0] ?? [];
+$j = array_values(array_filter(tr_jauges_de('recruteur'), fn($x) => $x['indicateur'] === 'Les tâches d\'hier sont-elles faites ?'))[0] ?? [];
 ok('… avec SES points : la question est ajoutée, et Troop rend le tableau à jour (Halle 100 → 115 %, Waterloo 71 → 93,3 %)', !$err && ($j['haut'] ?? null) === 100.0 && ($j['bas'] ?? null) === 60.0
     && str_contains($t, '| j:' . $j['id']) && str_contains($t, '| 100 |') && str_contains($t, 'Score pondéré'), $t);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'modifier', 'cle' => 'j:' . $j['id'], 'poids' => 4], $question('Mets son poids à 4.'));
-ok('« mets son poids à 4 » : changé, sans redemander les points', !$err && tr_jauges_de('recruteur')[0]['poids'] === 4 && tr_jauges_de('recruteur')[0]['haut'] === 100.0, $t);
+$j2 = array_values(array_filter(tr_jauges_de('recruteur'), fn($x) => $x['id'] === $j['id']))[0] ?? [];
+ok('« mets son poids à 4 » : changé, sans redemander les points', !$err && ($j2['poids'] ?? 0) === 4 && ($j2['haut'] ?? 0) === 100.0, $t);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'ouinon', 'question' => 'Chaque magasin a-t-il zéro réclamation ouverte ?'] + $rec + ['filtre' => 'ouverte=1', 'operateur' => '=', 'valeur' => '0',
     'si_non_action' => 'sms', 'si_non_dest' => 'franchise', 'si_non_message' => '{magasin} : {valeur} réclamation(s) ouverte(s).', 'point_haut' => 100, 'point_bas' => 50], $question('Oui / non, haut 100 %, bas 50 %, SMS au franchisé.'));
-$c = tr_controles('recruteur')[0] ?? [];
+$cs = tr_controles('recruteur'); $c = end($cs) ?: [];
 ok('un oui / non avec SMS : ajouté INACTIF (le PDG l\'active au back office), ses points rangés', !$err && ($c['actif'] ?? 1) === 0 && tr_ctrl_ponderation((int) $c['id'])['bas'] === 50.0 && str_contains($t, 'INACTIVE'), $t);
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'ajouter', 'sorte' => 'rapport', 'question' => 'Les plannings de la semaine prochaine sont-ils complets ?', 'ou' => '/planning'], []);
-ok('une question « dans le rapport » : dans sa fiche, sans points ni poids', !$err && end(tr_ctrl_lignes_rapport('recruteur'))[0] === 'Les plannings de la semaine prochaine sont-ils complets ?', $t);
+$lr = tr_ctrl_lignes_rapport('recruteur');
+ok('une question « dans le rapport » : dans sa fiche, sans points ni poids', !$err && end($lr)[0] === 'Les plannings de la semaine prochaine sont-ils complets ?', $t);
 $nr = count(tr_ctrl_lignes_rapport('recruteur'));
 [$t, $err] = $o(['poste' => 'recruteur', 'action' => 'retirer', 'cle' => 'r:' . ($nr - 1)], []);
 ok('retirer : la question du rapport s\'en va', !$err && count(tr_ctrl_lignes_rapport('recruteur')) === $nr - 1);
@@ -120,9 +123,24 @@ ok('le prompt : le tableau des questions (demande, point haut, point bas, répon
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'controle-qualite', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 tr_rapport_finir($qid, 'controle-qualite', "## Les contrôles\n| a | b |", 'Résumé.', 1);
 ok('la fin d\'un rapport : le score impose l\'humeur (H5), même si le sous-agent disait H1 ; le portrait suit', (int) tr_question($qid)['bilan'] === 5 && str_contains((string) tr_question($qid)['portrait'], '_H5-'));
+foreach (tr_jauges_de('community-manager') as $x) tr_jauge_supprimer('community-manager', $x['id']);   // un poste dont le PDG a retiré toutes les questions
 $qid = tr_inserer('ai_tro_questions', ['texte' => 'Rapport', 'statut' => 'en_cours', 'genre' => 'rapport', 'role' => 'community-manager', 'personne_id' => 0, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
 tr_rapport_finir($qid, 'community-manager', 'x', 'y', 4);
 ok('un poste sans question pondérée garde le bilan de son rapport', (int) tr_question($qid)['bilan'] === 4 && tr_jauge_texte('community-manager') === '');
+
+echo "Les tableaux de tous les postes\n";
+$js = tr_jauges();
+ok('chaque poste a ses questions d\'origine, toutes dans la bibliothèque : l\'assistant 2, le financier 3, le recruteur 2 (+ un oui / non « planning »), le marketing 2, le community manager 4 (Social), le contrôle qualité 2',
+    count(TR_JAUGES_DEFAUT['assistant-direction']) === 2 && count(TR_JAUGES_DEFAUT['directeur-financier']) === 3 && count(TR_JAUGES_DEFAUT['recruteur']) === 2 && count(TR_JAUGES_DEFAUT['specialiste-marketing']) === 2
+    && count(TR_JAUGES_DEFAUT['community-manager']) === 4 && in_array("Chaque magasin ouvert hier avait-il un planning ?", array_column(tr_controles('recruteur'), 'question'), true)
+    && !array_filter(array_merge(...array_values(TR_JAUGES_DEFAUT)), function ($j) { try { tr_jauge_preparer($j); return false; } catch (Throwable $e) { return true; } }));
+ok('une question d\'origine retirée par le PDG ne revient pas ; « questions d\'origine » la rend', !in_array('posts-quota', array_column(tr_jauges_de('community-manager'), 'id'), true)
+    && (function () { tr_jauges_origine('community-manager'); return count(tr_jauges_de('community-manager')) === 4; })());
+tr_jauges_ranger('specialiste-marketing', [['id' => 'perso', 'indicateur' => 'Ma question ?', 'source' => 'objectif', 'haut' => 110, 'bas' => 90]]);
+ok('un tableau déjà réglé reçoit les questions d\'origine qui lui manquent, sans perdre les siennes', array_column(tr_jauges_de('specialiste-marketing'), 'id') === ['perso', 'note-google', 'campagnes']);
+tr_jauges_origine('specialiste-marketing');
+$n = count(tr_controles('recruteur')); tr_q('DELETE FROM ai_tro_controles WHERE question = ?', ["Chaque magasin ouvert hier avait-il un planning ?"]); tr_controles_graine();
+ok('un contrôle de départ supprimé par le PDG n\'est pas reposé', count(tr_controles('recruteur')) === $n - 1);
 
 echo "Le back office, les formats d'avant\n";
 $bo = tr_jauges_bo();

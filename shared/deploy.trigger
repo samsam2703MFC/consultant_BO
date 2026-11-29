@@ -463,3 +463,4 @@
 2026-11-29T17:49:18Z Complétude ERP : les produits, marge technique 2,85 (prix d'achat théorique et actuel) ; tout en HT
 2026-11-29T17:52:05Z Trooper : la vue côte à côte d'un poste (maquette B) — questions → scoring → humeur et ton
 2026-11-29T17:53:52Z Trooper : l'assistant « Nouvelle question » en modale
+2026-11-29T18:16:14Z Trooper : les tableaux de questions de tous les postes, remplis

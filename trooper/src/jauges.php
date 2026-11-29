@@ -69,10 +69,41 @@ const TR_JAUGES_DEFAUT = [
     'assistant-direction' => [
         ['id' => 'objectif', 'indicateur' => 'Le réseau atteint-il l\'objectif du jour ?', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
             'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 110.0, 'bas' => 90.0, 'poids' => 1, 'unite' => '%'],
+        ['id' => 'taches-hier', 'indicateur' => 'Les tâches d\'hier sont-elles faites, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/taches/classement?date={hier}', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'taux', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 80.0, 'poids' => 2, 'unite' => '%'],
     ],
     'directeur-financier' => [
         ['id' => 'objectif', 'indicateur' => 'Le réseau atteint-il l\'objectif du jour ?', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '',
             'champ' => '', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 110.0, 'bas' => 90.0, 'poids' => 2, 'unite' => '%'],
+        ['id' => 'ca-n1', 'indicateur' => 'Le CA de la semaine tient-il face à l\'an passé, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/reseau?periode=semaine', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => '', 'champ' => 'ecart', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 10.0, 'bas' => -10.0, 'poids' => 3, 'unite' => '% vs N-1'],
+        ['id' => 'food-cost', 'indicateur' => 'Le food cost du mois tient-il, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'cumul.matierePct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 30.0, 'bas' => 38.0, 'poids' => 2, 'unite' => '%'],
+    ],
+    'recruteur' => [
+        ['id' => 'labour', 'indicateur' => 'La main-d\'œuvre tient-elle dans le CA du mois, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/analyse/pnl/mois?tous=1&du={mois}&au={mois}', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'cumul.labourPct', 'agregat' => 'moyenne', 'type' => 'pourcentage', 'haut' => 25.0, 'bas' => 35.0, 'poids' => 2, 'unite' => '%'],
+        ['id' => 'ca-heure', 'indicateur' => 'Combien de CA par heure planifiée hier, magasin par magasin ?', 'source' => 'cockpit', 'chemin' => '/exploitation/jour?date={hier}', 'liste' => 'magasins',
+            'groupe' => 'magasin', 'filtre' => 'ouvert=1', 'champ' => 'ca', 'agregat' => 'moyenne', 'type' => 'montant', 'haut' => 95.0, 'bas' => 60.0, 'poids' => 2, 'unite' => '€/h', 'op' => '/',
+            'b' => ['source' => 'cockpit', 'chemin' => '/exploitation/jour?date={hier}', 'liste' => 'magasins', 'groupe' => 'magasin', 'filtre' => 'ouvert=1', 'champ' => 'planningHeures', 'agregat' => 'somme']],
+    ],
+    'specialiste-marketing' => [
+        ['id' => 'note-google', 'indicateur' => 'La note Google de chaque magasin tient-elle ?', 'source' => 'cockpit', 'chemin' => '/marketing/avis', 'liste' => 'magasins',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'note', 'agregat' => 'moyenne', 'type' => 'nombre', 'haut' => 4.7, 'bas' => 4.2, 'poids' => 2, 'unite' => '★'],
+        ['id' => 'campagnes', 'indicateur' => 'Combien de campagnes sont en cours dans le réseau ?', 'source' => 'cockpit', 'chemin' => '/marketing/hub', 'liste' => '',
+            'groupe' => '', 'filtre' => '', 'champ' => 'campagnes.chiffres.enCours', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 3.0, 'bas' => 0.0, 'poids' => 1, 'unite' => 'campagnes'],
+    ],
+    // le community manager : le bilan Social de la semaine (module Social, une ligne par boutique)
+    'community-manager' => [
+        ['id' => 'posts-quota', 'indicateur' => 'Chaque magasin a-t-il publié son quota de la semaine ?', 'source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'posts', 'agregat' => 'somme', 'type' => 'pourcentage', 'haut' => 100.0, 'bas' => 50.0, 'poids' => 3, 'unite' => '% du quota', 'op' => '%',
+            'b' => ['source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes', 'groupe' => 'nom', 'filtre' => '', 'champ' => 'quota', 'agregat' => 'somme']],
+        ['id' => 'a-traiter', 'indicateur' => 'Combien de commentaires et messages à traiter, par magasin ?', 'source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'aTraiter', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 5.0, 'poids' => 2, 'unite' => 'à traiter'],
+        ['id' => 'en-retard', 'indicateur' => 'Combien de réponses en retard (plus de 24 h), par magasin ?', 'source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'enRetard', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 3.0, 'poids' => 2, 'unite' => 'en retard'],
+        ['id' => 'note-google', 'indicateur' => 'La note Google de chaque magasin tient-elle ?', 'source' => 'social', 'chemin' => '/bilan?periode=semaine', 'liste' => 'lignes',
+            'groupe' => 'nom', 'filtre' => '', 'champ' => 'note', 'agregat' => 'moyenne', 'type' => 'nombre', 'haut' => 4.7, 'bas' => 4.2, 'poids' => 1, 'unite' => '★'],
     ],
     // le contrôle qualité : les tâches et les photos sont ses contrôles oui / non de départ (TR_CONTROLES_GRAINE) ; ici, les réclamations
     'controle-qualite' => [
@@ -137,12 +168,19 @@ function tr_jauges(): array {
         $l = array_key_exists($role, $r) ? $r[$role] : (TR_JAUGES_DEFAUT[$role] ?? []);
         if (is_array($l) && $l !== [] && !array_is_list($l)) $l = [$l];   // l'ancien format : une jauge seule
         $l = is_array($l) ? array_values(array_filter($l, 'is_array')) : [];
+        // les questions d'origine (la liste grandit : « remplis les tableaux de tous les postes ») rejoignent un tableau déjà réglé,
+        // sauf celles que le PDG a retirées (`humeurs.jauges.retirees`)
+        if (array_key_exists($role, $r)) {
+            $ids = array_column($l, 'id'); $ret = tr_jauges_retirees()[$role] ?? [];
+            foreach (TR_JAUGES_DEFAUT[$role] ?? [] as $d) if (!in_array($d['id'], $ids, true) && !in_array($d['id'], $ret, true)) $l[] = $d;
+        }
         $out[$role] = array_map('tr_jauge_normale', $l, array_keys($l));
     }
     return $out;
 }
 
 function tr_jauges_de(string $role): array { return tr_jauges()[$role] ?? []; }
+function tr_jauges_retirees(): array { return json_decode((string) tr_reglage('humeurs.jauges.retirees', '{}'), true) ?: []; }
 
 /** L'échelle d'un poste : H1 → H5, chacune de … à … % de l'objectif (null : sans borne) et son ton. */
 function tr_echelle(string $role): array {
@@ -278,6 +316,10 @@ function tr_jauge_ecrire(string $role, array $in): string {
 
 function tr_jauge_supprimer(string $role, string $id): void {
     if (!isset(TR_ROLES[$role])) throw new InvalidArgumentException('poste inconnu');
+    if (in_array($id, array_column(TR_JAUGES_DEFAUT[$role] ?? [], 'id'), true)) {   // une question d'origine retirée ne revient pas
+        $r = tr_jauges_retirees(); $r[$role] = array_values(array_unique([...($r[$role] ?? []), $id]));
+        tr_reglage_ecrire('humeurs.jauges.retirees', json_encode($r));
+    }
     tr_jauges_ranger($role, array_values(array_filter(tr_jauges_de($role), static fn($j) => $j['id'] !== $id)));
 }
 
@@ -286,6 +328,7 @@ function tr_jauges_origine(string $role): void {
     $r = json_decode((string) tr_reglage('humeurs.jauges', '{}'), true) ?: [];
     unset($r[$role]);
     tr_reglage_ecrire('humeurs.jauges', json_encode($r, JSON_UNESCAPED_UNICODE));
+    $ret = tr_jauges_retirees(); unset($ret[$role]); tr_reglage_ecrire('humeurs.jauges.retirees', json_encode((object) $ret));
     tr_reglage_ecrire("humeurs.mesure.$role", '');
 }
 

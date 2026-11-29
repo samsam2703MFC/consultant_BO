@@ -427,6 +427,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     changer, retirer ; un oui / non avec SMS est créé INACTIF), `poste_echelle` ; `creer_controle` exige aussi ses points.
     Les points d'une question nouvelle (ou changés) doivent être dans la question du PDG (`tr_points_dits`) : sinon refus,
     Troop doit les lui demander. Test : `php trooper/tests/jauges.php`.
+- **Les tableaux de tous les postes, remplis** (29/11/2026, Sam : « remplis tous les tableaux de tous les postes ») : chaque
+  poste a ses questions d'origine (`TR_JAUGES_DEFAUT`), toutes dans la bibliothèque, sur des champs relevés dans le code des
+  routes (pas de champ deviné) — assistant : objectif du jour, tâches d'hier (`/taches/classement`, `taux`) ; financier :
+  objectif du jour, CA de la semaine face à N-1 (`/exploitation/reseau?periode=semaine`, `ecart`, +10 / −10), food cost du
+  mois (`/analyse/pnl/mois?tous=1`, `cumul.matierePct`, 30 / 38) ; recruteur : main-d'œuvre du mois (`cumul.labourPct`,
+  25 / 35), CA par heure planifiée hier (`/exploitation/jour`, `ca` ÷ `planningHeures`, 95 / 60 €/h), et le oui / non
+  « chaque magasin ouvert hier avait-il un planning ? » ; marketing : note Google (`/marketing/avis`, 4,7 / 4,2), campagnes en
+  cours (`/marketing/hub`) ; community manager (Social, `/bilan?periode=semaine`) : posts ÷ quota, à traiter, en retard,
+  note ; contrôle qualité : ses réclamations et ses trois oui / non. Les points sont des propositions, réglables au tableau.
+  Les questions d'origine rejoignent un tableau déjà réglé ; une question d'origine retirée par le PDG ne revient pas
+  (`humeurs.jauges.retirees`) ; les contrôles de départ sont posés un à un (`controles.graine.faites`), un contrôle supprimé
+  n'est pas reposé. Non retenus : `/fidelite/programme` (la fonction n'est pas chargée par le routeur), `/autocontrole/…`
+  (hors du bloc des GET du routeur), le CA par ETP (aucune route ne le rend). Test : `jauges.php` ; `e2e_cockpit.php` lit le
+  journal du faux cockpit sans les lectures des questions (elles s'y intercalaient quand la mesure gardée avait expiré : les
+  « 3 échecs intermittents »), et passe sans plafond du jour (la base de test garde les dépenses des passages d'avant).
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

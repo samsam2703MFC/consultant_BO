@@ -291,6 +291,10 @@ const TR_CONTROLES_GRAINE = [
     ['poste' => 'controle-qualite', 'question' => "Les photos des tâches d'hier ont-elles toutes été rendues ?", 'source' => 'cockpit', 'chemin' => '/controles/qualite?m={mois_hier}',
         'liste' => 'lignes', 'groupe' => 'shop', 'filtre' => 'date={hier}', 'champ' => '#etat=non_rendue', 'operateur' => '=', 'valeur' => '0', 'heure' => '10:00', 'actif' => true,
         'si_oui_action' => 'rien', 'si_non_action' => 'notification', 'si_non_dest' => 'pdg', 'si_non_message' => "{magasin} : {valeur} photo(s) de tâche d'hier jamais rendue(s)."],
+    // 29/11/2026, « remplis les tableaux de tous les postes » : le recruteur (points : 100 % et 80 % des magasins oui)
+    ['poste' => 'recruteur', 'question' => "Chaque magasin ouvert hier avait-il un planning ?", 'source' => 'cockpit', 'chemin' => '/exploitation/jour?date={hier}',
+        'liste' => 'magasins', 'groupe' => 'magasin', 'filtre' => 'ouvert=1', 'champ' => 'planningHeures', 'operateur' => '>', 'valeur' => '0', 'heure' => '09:30', 'actif' => true,
+        'si_oui_action' => 'rien', 'si_non_action' => 'notification', 'si_non_dest' => 'pdg', 'si_non_message' => "{magasin} : ouvert hier sans planning.", 'ponderation' => [1, 100, 80]],
 ];
 /** Les contrôles de départ : chacun posé UNE fois (29/11/2026 : la liste grandit — « remplis les tableaux de tous les
  *  postes »). Ceux déjà posés sont retenus (`controles.graine.faites`) : un contrôle que le PDG a supprimé ne revient pas.
