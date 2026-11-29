@@ -190,7 +190,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   écrit `[[role:<id>]]` et `[[bilan:hN]]`, `tr_decouper` rend `role`, `bilan`, `portrait`. Le personnage du poste
   (pack M04 « Direction & bureau », second jeu du design, « je refais les visuels pour les utiliser comme Troop » :
   `public/trooper/metiers/`, 6 rôles × 5 humeurs, fond beige retiré à la copie, halo de l'humeur gardé) prend la place
-  du robot, et son nom va dans la bulle ; une question générale garde le robot. Les packs M01–M03 (métiers d'usine) ne sont
+  du robot, et son nom va dans la bulle ; une question générale garde le robot.
+  Le poste est DEVINÉ dès la question (`tr_role_devine`, mots de `TR_ROLES_MOTS` : post → community manager, CA →
+  directeur financier…), envoyé à la page (événement SSE `role`) avant la réponse de Claude, qui le confirme ou le
+  change ; une erreur le laisse en « pas content du tout ». Les erreurs de l'API sont dites en français
+  (`tr_erreur_lisible` : crédit épuisé, saturation, trop de demandes, clé refusée). Les packs M01–M03 (métiers d'usine) ne sont
   pas pour Troop.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).

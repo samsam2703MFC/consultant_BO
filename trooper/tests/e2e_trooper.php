@@ -429,6 +429,14 @@ ok('les 30 portraits (6 rôles × 5 humeurs) sont livrés', !$manquants, implode
 $rR = tr_parler("donne-moi le chiffre d'affaires du mois");
 ok('une question de finances : le directeur financier répond (portrait H2 content)', ($rR['role'] ?? '') === 'directeur-financier' && ($rR['bilan'] ?? 0) === 2, json_encode($rR, JSON_UNESCAPED_UNICODE));
 
+ok('le poste deviné dès la question (post → community manager, CA → directeur financier, « postes à pourvoir » → recruteur, bonjour → aucun)',
+    tr_role_devine('vraiment faire un poste') === 'community-manager' && tr_role_devine("le chiffre d'affaires du mois") === 'directeur-financier'
+    && tr_role_devine('3 postes à pourvoir') === 'recruteur' && tr_role_devine('combien de réclamations ?') === 'controle-qualite' && tr_role_devine('Bonjour Troop') === null);
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'fais un post pour la brioche']);
+ok('la page reçoit le poste tout de suite (événement « role »), avant la réponse de Claude', $c === 200 && preg_match('/event: role\ndata: \{"role":"community-manager"/', $corps) === 1
+    && strpos($corps, 'event: role') < strpos($corps, 'event: texte'), substr($corps, 0, 400));
+ok('une erreur de crédit Anthropic est dite en français, avec quoi faire', str_contains(tr_erreur_lisible('Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing'), 'Plus de crédit chez Anthropic'));
+
 echo "Les visuels au design system\n";
 $dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
 ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')

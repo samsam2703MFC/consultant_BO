@@ -222,6 +222,7 @@
           else if (ev === 'modele') { if (d.relais) toast('Relais : ' + d.modele); }
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
+          else if (ev === 'role') poste(d.role, d.bilan);
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
       }
@@ -247,7 +248,8 @@
     } catch (x) {
       clearTimeout(longue);
       humeur(/clé|401/.test(x.message) ? 'fache' : /429|quota|rate/i.test(x.message) ? 'etourdi' : 'erreur');
-      $('#bulle').textContent = /clé/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre la roue, chef.' : 'Ça a coincé : ' + x.message;
+      $('#bulle').textContent = /clé/.test(x.message) && !/refusée/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre la roue, chef.' : (x.serveur ? x.message : 'Ça a coincé : ' + x.message);
+      if ($('#vue-troop').classList.contains('poste-on')) { const src = ($('#poste').getAttribute('src') || '').match(/_(MET-\d+)_([a-z-]+)_H/); if (src) poste(src[2], 5); }   // le poste, pas content du tout
       statut(''); S.parle = false; $('#onde').classList.remove('on');
     } finally {
       S.occupe = false; S.dernierGeste = Date.now(); micro('repos'); chargerEtat();

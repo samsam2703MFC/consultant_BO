@@ -374,6 +374,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     $qid = tr_inserer('troop_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
+    if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
     tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
@@ -381,7 +382,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         if ($emettre) $emettre('effort', ['effort' => $effort]);
         $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort], $emettre);
     } catch (Throwable $e) {
-        $msg = tr_sans_secret($e->getMessage());
+        $msg = tr_erreur_lisible(tr_sans_secret($e->getMessage()));
         tr_maj('troop_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => $msg, 'maj' => tr_maintenant()]);
         throw $e;
     }
