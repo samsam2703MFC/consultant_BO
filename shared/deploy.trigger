@@ -449,3 +449,4 @@
 2026-11-29T15:44:47Z Trooper : le rapport propre à chaque poste, tous les rapports d'un coup
 2026-11-29T15:49:06Z Trooper : rapports en tableaux, points de contrôle, reporting du cockpit repris
 2026-11-29T16:08:07Z Trooper : contrôles automatiques (tâches faites, notées), back office au bureau, danse
+2026-11-29T16:29:07Z Complétude ERP : les marges brutes par catégorie (poids CA et volume, marge pondérée, à gagner pour 37 % de food cost)
