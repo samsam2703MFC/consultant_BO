@@ -1174,6 +1174,7 @@ catégorie ». Une feuille A4 (une seconde si le contenu dépasse, en-tête rép
 | GET / PUT | `…/shops/{shopId}/order-form` | v1.26 — le bon de la boutique, hors de tout catalogue : `{title, langs, products}` (produits de SON webshop, 300 au plus ; un autre : 422 `products[i]`) |
 | GET | `…/shops/{shopId}/order-form/document?lang=` | v1.26 — le bon composé (aperçu) : ses prix, ses promotions, son logo, son QR, ses conditions ; sans numéros de pages ; `ORDER_FORM_NO_QR`, `ORDER_FORM_NO_PRODUCT` |
 | POST | `…/shops/{shopId}/order-form/print-links` `{lang}` | v1.26 — lien signé 48 h vers `catalogue/?t=…&bon=` ; la page publique relit TF Buddy |
+| POST | `…/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` | v1.27 — l'aperçu du brouillon, composé sur les lectures en cache, rien n'est écrit ; la page d'impression `&ecoute=1` le reçoit par `postMessage` |
 | GET | `…/shops/{shopId}/catalogues/{id}/order-form?lang=` · `…/brand-catalogues/{id}/order-form?lang=` | le bon de sa version ; une autre boutique : 404 |
 | GET | `/api/v1/public/marketing/catalogue-prints/{token}/order-form?lang=` | le bon d'un lien d'impression (page `catalogue/?t=…&bon=fr,nl[&mode=printer]`) |
 

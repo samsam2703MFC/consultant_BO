@@ -54,7 +54,33 @@ function OrderPage({ token }: { token: string }) {
   const [forms, setForms] = useState<OrderForm[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const key = langs.join(',')
+  // `ecoute=1` (29/11/2026, l'aperçu quasi instantané du dashboard) : le cadre ne relit rien, le dashboard lui envoie le bon
+  // composé à chaque changement (`postMessage`, même origine seulement). Sans réponse du dashboard dans les 4 s (ni le bon,
+  // ni `bdc-ecoute` : « je compose ») : la lecture par le lien.
+  const ecoute = params.get('ecoute') === '1' && window.parent !== window
+  const [attente, setAttente] = useState(ecoute)
   useEffect(() => {
+    if (!ecoute) return
+    const secours = window.setTimeout(() => setAttente((a) => (a ? false : a)), 4000)
+    const recevoir = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== window.parent) return
+      const data = e.data as { type?: string; forms?: OrderForm[] } | null
+      if (data?.type === 'bdc-ecoute') window.clearTimeout(secours)
+      if (data?.type === 'bdc-forms' && Array.isArray(data.forms) && data.forms.length > 0) {
+        setAttente(false)
+        setError(null)
+        setForms(data.forms)
+      }
+    }
+    window.addEventListener('message', recevoir)
+    window.parent.postMessage({ type: 'bdc-pret' }, window.location.origin)
+    return () => {
+      window.removeEventListener('message', recevoir)
+      window.clearTimeout(secours)
+    }
+  }, [ecoute])
+  useEffect(() => {
+    if (attente || (ecoute && forms)) return
     Promise.all((key ? key.split(',') : ['fr']).map((l) => api.getCataloguePrintOrderForm(token, l as CatalogueLang))).then(
       (list) => {
         setForms(list)
@@ -62,7 +88,8 @@ function OrderPage({ token }: { token: string }) {
       },
       (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
     )
-  }, [token, key])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, key, attente])
   useEffect(() => {
     if (forms && params.get('imprimer') !== '0') printWhenReady(window)
   }, [forms])

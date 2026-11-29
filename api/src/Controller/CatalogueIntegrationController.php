@@ -405,6 +405,23 @@ final class CatalogueIntegrationController
         });
     }
 
+    /**
+     * `POST …/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` : le bon tel qu'il est à
+     * l'écran, composé sans rien enregistrer, sur les lectures de TF Buddy gardées en cache (l'aperçu quasi instantané du
+     * dashboard, 29/11/2026). Mêmes refus que l'enregistrement (422, `conditions.…` pour les conditions).
+     */
+    public function shopOrderFormPreview(Request $request): array
+    {
+        return $this->withShop($request, function (array $shop) use ($request): array {
+            $lang = self::langQuery($request);
+            if (is_array($lang)) {
+                return $lang;
+            }
+
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->previewShopForm($shop, $request->body, $lang)));
+        });
+    }
+
     /** `POST …/shops/{shopId}/order-form/print-links` `{lang}` : le lien signé (48 h) de la page d'impression du bon. */
     public function shopOrderFormPrintLink(Request $request): array
     {

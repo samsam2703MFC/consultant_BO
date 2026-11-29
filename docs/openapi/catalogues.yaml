@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.26.0
+  version: 1.27.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,6 +210,11 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.27 (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») : `POST …/order-form/previews?lang=`
+    `{title, langs, products, conditions?}` compose le bon tel qu'il est à l'écran, sans rien enregistrer, sur les
+    lectures de TF Buddy gardées en cache (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
+    page d'impression accepte `&ecoute=1` dans un cadre : elle ne relit rien et affiche le bon que la page qui la contient
+    lui envoie (`postMessage` `{type: 'bdc-forms', forms}`, même origine) ; sans réponse en 4 s, elle lit par le lien.
     Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
     `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
     (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
@@ -1202,6 +1207,32 @@ paths:
       security: [{ serviceToken: [] }]
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/previews:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: L'aperçu du bon pas encore enregistré (v1.27) — composé sur les lectures en cache, rien n'est écrit
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 120 }
+                langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
+                products: { type: array, maxItems: 300, items: { type: integer } }
+                conditions: { $ref: '#/components/schemas/OrderConditionsWrite' }
       responses:
         '200': { $ref: '#/components/responses/OrderForm' }
         '401': { $ref: '#/components/responses/Error' }

@@ -81,6 +81,21 @@ final class CatalogueOrderFormService
      */
     public function saveConditions(int $shopId, array $input): array
     {
+        $c = $this->validConditions($shopId, $input);
+        $this->conditions->save($shopId, $c);
+
+        return $this->conditionsOf($shopId);
+    }
+
+    /**
+     * Les conditions validées (le corps entier ; un champ absent prend sa valeur vide), sans rien écrire : pour les
+     * enregistrer, ou pour l'aperçu d'un bon pas encore enregistré. 422 au moindre champ illisible.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function validConditions(int $shopId, array $input): array
+    {
         $errors = [];
         foreach (array_keys($input) as $key) {
             if (!in_array($key, ['minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'pickupSlots', 'contact', 'webshopUrl'], true)) {
@@ -234,9 +249,8 @@ final class CatalogueOrderFormService
         if ($errors !== []) {
             throw new CatalogueError('VALIDATION_FAILED', 'Conditions du bon de commande invalides.', 422, $errors);
         }
-        $this->conditions->save($shopId, $c);
 
-        return $this->conditionsOf($shopId);
+        return $c;
     }
 
     /** @return array<string,mixed> */
@@ -502,9 +516,24 @@ final class CatalogueOrderFormService
      */
     public function saveShopForm(array $shop, array $input): array
     {
+        $form = $this->validShopForm($shop, $input, ['title', 'langs', 'products']);
+        $this->shopForms->save($shop['id'], $form['title'], $form['langs'], $form['products']);
+
+        return $this->shopForm($shop);
+    }
+
+    /**
+     * Le bon de la boutique validé `{title, langs, products}`, sans rien écrire (pour l'enregistrer, ou pour l'aperçu).
+     *
+     * @param array<string,mixed> $input
+     * @param list<string> $keys les champs admis dans le corps
+     * @return array{title:string, langs:list<string>, products:list<int>}
+     */
+    private function validShopForm(array $shop, array $input, array $keys): array
+    {
         $errors = [];
         foreach (array_keys($input) as $key) {
-            if (!in_array($key, ['title', 'langs', 'products'], true)) {
+            if (!in_array($key, $keys, true)) {
                 $errors[] = ['field' => (string) $key, 'message' => 'Champ inconnu.'];
             }
         }
@@ -539,9 +568,35 @@ final class CatalogueOrderFormService
         if ($errors !== []) {
             throw new CatalogueError('VALIDATION_FAILED', 'Bon de commande invalide.', 422, $errors);
         }
-        $this->shopForms->save($shop['id'], trim($title), array_values(array_intersect(CatalogueService::LANGS, $langs)), $ids);
 
-        return $this->shopForm($shop);
+        return ['title' => trim($title), 'langs' => array_values(array_intersect(CatalogueService::LANGS, $langs)), 'products' => $ids];
+    }
+
+    /**
+     * L'aperçu du bon de la boutique tel qu'il est à l'écran, pas encore enregistré (29/11/2026, Sam : « la visualisation
+     * doit être quasi instantanée ») : `{title, langs, products, conditions?}` validés comme à l'enregistrement, composés
+     * sur les lectures de TF Buddy gardées en cache (le PDF, lui, relit tout). Rien n'est écrit. Sans `conditions` :
+     * celles enregistrées.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function previewShopForm(array $shop, array $input, string $lang): array
+    {
+        $form = $this->validShopForm($shop, array_diff_key($input, ['conditions' => true]), ['title', 'langs', 'products']);
+        $conditions = null;
+        if (array_key_exists('conditions', $input)) {
+            if (!is_array($input['conditions']) || ($input['conditions'] !== [] && array_is_list($input['conditions']))) {
+                throw new CatalogueError('VALIDATION_FAILED', 'Bon de commande invalide.', 422, [['field' => 'conditions', 'message' => 'Objet des conditions attendu.']]);
+            }
+            try {
+                $conditions = $this->validConditions($shop['id'], $input['conditions']);
+            } catch (CatalogueError $e) {
+                throw new CatalogueError('VALIDATION_FAILED', $e->getMessage(), 422, array_map(static fn (array $d): array => ['field' => 'conditions.' . $d['field'], 'message' => $d['message']], $e->details));
+            }
+        }
+
+        return $this->forShop($shop, $lang, ['shopId' => $shop['id'], 'configured' => true, 'updatedAt' => null] + $form, $conditions);
     }
 
     /**
@@ -550,9 +605,9 @@ final class CatalogueOrderFormService
      *
      * @return array<string,mixed>
      */
-    public function forShop(array $shop, string $lang): array
+    public function forShop(array $shop, string $lang, ?array $form = null, ?array $conditions = null): array
     {
-        $form = $this->shopForm($shop);
+        $form ??= $this->shopForm($shop);
         $read = $this->catalogues->webshopProducts([$shop]);
         $known = array_column($read['products'], null, 'id');
         $byCategory = [];
@@ -591,7 +646,7 @@ final class CatalogueOrderFormService
             ],
         ];
         $doc = $this->catalogues->document($row, null, $lang);
-        $out = self::compose($doc, $this->catalogues->leadHours(), $this->conditions->find($shop['id']), $lang, $row);
+        $out = self::compose($doc, $this->catalogues->leadHours(), $conditions ?? $this->conditions->find($shop['id']), $lang, $row);
 
         // Pas de catalogue derrière ce bon : ni numéros de pages, ni avertissements de mise en page.
         $nl = $lang === 'nl';
