@@ -420,3 +420,4 @@
 2026-11-29T07:40:25Z Mon équipe : l'assistant de la semaine prend le CA N-1 × coefficient (tableau heures · budget 17–20 % · CA · commandes N-1), coupe d'abord dans les temps morts, et les horaires coupés (option, seuils par magasin)
 2026-11-29T07:58:35Z Audit du dashboard magasin : « Retirer de l'horaire de la semaine » renvoie vers « Absente ou en congé » ; l'assistant lit le vrai nombre d'inscrits à la carte de fidélité ; 629 lignes de code mort retirées (écran inchangé) ; la note du jour revient dans l'Opérationnel ; le plan d'action rebranché (notification, rail)
 2026-11-29T07:59:58Z Trooper : bouton Analyse complète et audit (demande expresse du PDG, plafond à part)
+2026-11-29T08:07:38Z Produits › Catégories et sections : la zone de production de chaque catégorie, écrite dans TF Buddy et relue (phase 2 du planning par section)

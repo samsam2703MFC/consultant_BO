@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T07:40:17Z",
+ "genere": "2026-11-29T08:07:32Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -41,7 +41,7 @@
    ],
    "fichiers": [
     "analyse.js:173",
-    "dashboard.js:9223"
+    "dashboard.js:8707"
    ],
    "magasin": true,
    "routes": [
@@ -62,7 +62,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9212"
+    "dashboard.js:8696"
    ],
    "magasin": true,
    "routes": [
@@ -83,7 +83,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5875"
+    "dashboard.js:5690"
    ],
    "magasin": true,
    "routes": [
@@ -104,7 +104,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9194"
+    "dashboard.js:8678"
    ],
    "magasin": true,
    "routes": [
@@ -147,7 +147,7 @@
    ],
    "fichiers": [
     "analyse.js:165",
-    "dashboard.js:9191"
+    "dashboard.js:8675"
    ],
    "magasin": true,
    "routes": [
@@ -168,7 +168,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:9467"
+    "dashboard.js:8951"
    ],
    "magasin": true,
    "routes": [
@@ -189,7 +189,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9200"
+    "dashboard.js:8684"
    ],
    "magasin": true,
    "routes": [
@@ -210,7 +210,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6091"
+    "dashboard.js:5906"
    ],
    "magasin": true,
    "routes": [
@@ -220,7 +220,7 @@
      ],
      "chemin": "/assistant/magasin",
      "handler": "wr_assistant_magasin",
-     "source": "panel/src/assistant_magasin.php:1057",
+     "source": "panel/src/assistant_magasin.php:1076",
      "resume": "shop, question, ton, fil:[{q, r}], origine, conversation} → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton}. `ton` : un coach ou « professeur » (le manuel, l'agent rapide)."
     }
    ]
@@ -336,8 +336,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6072",
-    "dashboard.js:6573"
+    "dashboard.js:5887",
+    "dashboard.js:6388"
    ],
    "magasin": true,
    "routes": [
@@ -347,7 +347,7 @@
      ],
      "chemin": "/assistant/magasin/questions",
      "handler": "ep_assistant_questions",
-     "source": "panel/src/assistant_magasin.php:1035",
+     "source": "panel/src/assistant_magasin.php:1054",
      "resume": "Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton)."
     }
    ]
@@ -358,7 +358,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5588"
+    "dashboard.js:5403"
    ],
    "magasin": true,
    "routes": [
@@ -379,7 +379,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:5840"
+    "dashboard.js:5655"
    ],
    "magasin": true,
    "routes": [
@@ -658,7 +658,7 @@
     "automatisations.js:38",
     "boite.js:1058",
     "boite.js:106",
-    "dashboard.js:8179"
+    "dashboard.js:7989"
    ],
    "magasin": true,
    "routes": [
@@ -707,8 +707,8 @@
    "fichiers": [
     "automatisations.js:44",
     "automatisations.js:53",
-    "dashboard.js:8182",
-    "dashboard.js:8256"
+    "dashboard.js:7992",
+    "dashboard.js:8066"
    ],
    "magasin": true,
    "routes": [
@@ -1575,8 +1575,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1890",
-    "equipe.js:1906"
+    "equipe.js:1893",
+    "equipe.js:1909"
    ],
    "magasin": true,
    "routes": [
@@ -1639,8 +1639,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1358",
-    "equipe.js:1394"
+    "equipe.js:1361",
+    "equipe.js:1397"
    ],
    "magasin": true,
    "routes": [
@@ -1683,8 +1683,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1432",
-    "equipe.js:1474"
+    "equipe.js:1435",
+    "equipe.js:1477"
    ],
    "magasin": true,
    "routes": [
@@ -1705,7 +1705,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1484"
+    "equipe.js:1487"
    ],
    "magasin": true,
    "routes": [
@@ -1726,7 +1726,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1439"
+    "equipe.js:1442"
    ],
    "magasin": true,
    "routes": [
@@ -1747,7 +1747,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1440"
+    "equipe.js:1443"
    ],
    "magasin": true,
    "routes": [
@@ -1768,7 +1768,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1773",
+    "equipe.js:1776",
     "equipe.js:83"
    ],
    "magasin": true,
@@ -1832,7 +1832,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1401"
+    "equipe.js:1404"
    ],
    "magasin": true,
    "routes": [
@@ -1853,7 +1853,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:918"
+    "equipe.js:921"
    ],
    "magasin": true,
    "routes": [
@@ -1874,7 +1874,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1193"
+    "equipe.js:1196"
    ],
    "magasin": true,
    "routes": [
@@ -1895,8 +1895,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1290",
-    "equipe.js:919"
+    "equipe.js:1293",
+    "equipe.js:922"
    ],
    "magasin": true,
    "routes": [
@@ -1917,8 +1917,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1289",
-    "equipe.js:916"
+    "equipe.js:1292",
+    "equipe.js:919"
    ],
    "magasin": true,
    "routes": [
@@ -1939,7 +1939,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:751"
+    "equipe.js:754"
    ],
    "magasin": true,
    "routes": [
@@ -1960,8 +1960,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1270",
-    "equipe.js:920"
+    "equipe.js:1273",
+    "equipe.js:923"
    ],
    "magasin": true,
    "routes": [
@@ -1982,7 +1982,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:894"
+    "equipe.js:897"
    ],
    "magasin": true,
    "routes": [
@@ -2003,7 +2003,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1914"
+    "equipe.js:1917"
    ],
    "magasin": true,
    "routes": [
@@ -2109,9 +2109,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8270",
-    "dashboard.js:8299",
-    "dashboard.js:8311"
+    "dashboard.js:8080",
+    "dashboard.js:8109",
+    "dashboard.js:8121"
    ],
    "magasin": true,
    "routes": [
@@ -2133,7 +2133,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8308"
+    "dashboard.js:8118"
    ],
    "magasin": true,
    "routes": [
@@ -2175,7 +2175,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2340"
+    "dashboard.js:2276"
    ],
    "magasin": true,
    "routes": [
@@ -2205,7 +2205,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1675"
+    "dashboard.js:1611"
    ],
    "magasin": true,
    "routes": [
@@ -2226,7 +2226,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1757"
+    "dashboard.js:1693"
    ],
    "magasin": true,
    "routes": [
@@ -2247,7 +2247,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:3378"
+    "dashboard.js:3311"
    ],
    "magasin": true,
    "routes": [
@@ -2268,9 +2268,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2614",
-    "dashboard.js:3784",
-    "dashboard.js:3788"
+    "dashboard.js:2546",
+    "dashboard.js:3717",
+    "dashboard.js:3721"
    ],
    "magasin": true,
    "routes": [
@@ -2291,7 +2291,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:7738"
+    "dashboard.js:7553"
    ],
    "magasin": true,
    "routes": [
@@ -2312,7 +2312,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:7923"
+    "dashboard.js:7738"
    ],
    "magasin": true,
    "routes": [
@@ -2333,7 +2333,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:7931"
+    "dashboard.js:7746"
    ],
    "magasin": true,
    "routes": [
@@ -2354,7 +2354,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:7810"
+    "dashboard.js:7625"
    ],
    "magasin": true,
    "routes": [
@@ -2375,7 +2375,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2127"
+    "dashboard.js:2063"
    ],
    "magasin": true,
    "routes": [
@@ -2396,7 +2396,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2277"
+    "dashboard.js:2213"
    ],
    "magasin": true,
    "routes": [
@@ -2418,7 +2418,7 @@
    ],
    "fichiers": [
     "analyse.js:162",
-    "dashboard.js:2166"
+    "dashboard.js:2102"
    ],
    "magasin": true,
    "routes": [
@@ -2442,9 +2442,9 @@
     "dashboard.js:145",
     "dashboard.js:216",
     "dashboard.js:227",
-    "dashboard.js:2615",
-    "dashboard.js:7814",
-    "dashboard.js:7914"
+    "dashboard.js:2547",
+    "dashboard.js:7629",
+    "dashboard.js:7729"
    ],
    "magasin": true,
    "routes": [
@@ -2465,7 +2465,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2555"
+    "dashboard.js:2487"
    ],
    "magasin": true,
    "routes": [
@@ -2486,7 +2486,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2500"
+    "dashboard.js:2429"
    ],
    "magasin": true,
    "routes": [
@@ -2507,7 +2507,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1575",
+    "dashboard.js:1511",
     "marketing.js:51"
    ],
    "magasin": true,
@@ -2529,7 +2529,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1678"
+    "dashboard.js:1614"
    ],
    "magasin": true,
    "routes": [
@@ -2648,7 +2648,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2381"
+    "dashboard.js:2310"
    ],
    "magasin": true,
    "routes": [
@@ -2669,7 +2669,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:3282"
+    "dashboard.js:3215"
    ],
    "magasin": true,
    "routes": [
@@ -2690,7 +2690,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1621"
+    "dashboard.js:1557"
    ],
    "magasin": true,
    "routes": [
@@ -2708,14 +2708,12 @@
   {
    "chemin": "/exploitation/promos-magasin",
    "methodes": [
-    "DELETE",
     "GET",
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:3990",
-    "dashboard.js:5060",
-    "dashboard.js:5081"
+    "dashboard.js:3924",
+    "dashboard.js:4915"
    ],
    "magasin": true,
    "routes": [
@@ -2755,9 +2753,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:4874",
-    "dashboard.js:4890",
-    "dashboard.js:4914"
+    "dashboard.js:4729",
+    "dashboard.js:4745",
+    "dashboard.js:4769"
    ],
    "magasin": true,
    "routes": [
@@ -2787,7 +2785,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:3994"
+    "dashboard.js:3928"
    ],
    "magasin": true,
    "routes": [
@@ -2809,8 +2807,8 @@
    ],
    "fichiers": [
     "boite.js:374",
-    "dashboard.js:4843",
-    "dashboard.js:4863",
+    "dashboard.js:4698",
+    "dashboard.js:4718",
     "offres.js:100"
    ],
    "magasin": true,
@@ -2833,7 +2831,7 @@
    ],
    "fichiers": [
     "boite.js:208",
-    "dashboard.js:3992",
+    "dashboard.js:3926",
     "offres.js:83"
    ],
    "magasin": true,
@@ -2897,7 +2895,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5867"
+    "dashboard.js:5682"
    ],
    "magasin": true,
    "routes": [
@@ -2918,7 +2916,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6586"
+    "dashboard.js:6401"
    ],
    "magasin": true,
    "routes": [
@@ -2939,7 +2937,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6588"
+    "dashboard.js:6403"
    ],
    "magasin": true,
    "routes": [
@@ -2960,7 +2958,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6584"
+    "dashboard.js:6399"
    ],
    "magasin": true,
    "routes": [
@@ -2981,7 +2979,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6712"
+    "dashboard.js:6527"
    ],
    "magasin": true,
    "routes": [
@@ -3002,7 +3000,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6594"
+    "dashboard.js:6409"
    ],
    "magasin": true,
    "routes": [
@@ -3044,7 +3042,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6582"
+    "dashboard.js:6397"
    ],
    "magasin": true,
    "routes": [
@@ -3065,7 +3063,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6592"
+    "dashboard.js:6407"
    ],
    "magasin": true,
    "routes": [
@@ -3086,7 +3084,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6590"
+    "dashboard.js:6405"
    ],
    "magasin": true,
    "routes": [
@@ -3149,7 +3147,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:11602"
+    "dashboard.js:11042"
    ],
    "magasin": true,
    "routes": [
@@ -3170,8 +3168,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:11632",
-    "dashboard.js:2331"
+    "dashboard.js:11072",
+    "dashboard.js:2267"
    ],
    "magasin": true,
    "routes": [
@@ -3192,7 +3190,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:11049"
+    "dashboard.js:10489"
    ],
    "magasin": true,
    "routes": [
@@ -3213,7 +3211,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:11047"
+    "dashboard.js:10487"
    ],
    "magasin": true,
    "routes": [
@@ -3235,9 +3233,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6392",
-    "dashboard.js:6470",
-    "dashboard.js:9458"
+    "dashboard.js:6207",
+    "dashboard.js:6285",
+    "dashboard.js:8942"
    ],
    "magasin": true,
    "routes": [
@@ -3267,7 +3265,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:8622"
+    "dashboard.js:8400"
    ],
    "magasin": true,
    "routes": [
@@ -3310,8 +3308,7 @@
    ],
    "fichiers": [
     "dashboard.js:139",
-    "dashboard.js:145",
-    "dashboard.js:155"
+    "dashboard.js:145"
    ],
    "magasin": false,
    "routes": [
@@ -3374,7 +3371,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2613"
+    "dashboard.js:2545"
    ],
    "magasin": true,
    "routes": [
@@ -3395,7 +3392,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1921"
+    "dashboard.js:1857"
    ],
    "magasin": true,
    "routes": [
@@ -3416,7 +3413,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2119"
+    "dashboard.js:2055"
    ],
    "magasin": true,
    "routes": [
@@ -3437,7 +3434,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2111"
+    "dashboard.js:2047"
    ],
    "magasin": true,
    "routes": [
@@ -3548,6 +3545,15 @@
     },
     {
      "methodes": [
+      "GET"
+     ],
+     "chemin": "/produits/categories-sections",
+     "handler": "ep_produits_categories_sections",
+     "source": "consultant/src/categories_sections.php:109",
+     "resume": ""
+    },
+    {
+     "methodes": [
       "POST"
      ],
      "chemin": "/produits/actif",
@@ -3590,6 +3596,15 @@
      "handler": "wr_produits_parametrage",
      "source": "consultant/src/produit_parametrage.php:490",
      "resume": "les champs, puis les gammes, puis les prix des magasins."
+    },
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/produits/categories-sections",
+     "handler": "wr_produits_categories_sections",
+     "source": "consultant/src/categories_sections.php:121",
+     "resume": "changements: [{id, zone}]} — écrit, relit, constate."
     }
    ]
   },
@@ -3673,11 +3688,11 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10800",
-    "dashboard.js:2616",
+    "dashboard.js:10240",
+    "dashboard.js:2549",
     "dashboard.js:262",
     "dashboard.js:263",
-    "dashboard.js:7204"
+    "dashboard.js:7019"
    ],
    "magasin": true,
    "routes": [
@@ -3698,7 +3713,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10591"
+    "dashboard.js:10031"
    ],
    "magasin": true,
    "routes": [
@@ -3740,9 +3755,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10508",
-    "dashboard.js:10522",
-    "dashboard.js:7207"
+    "dashboard.js:7022",
+    "dashboard.js:9948",
+    "dashboard.js:9962"
    ],
    "magasin": true,
    "routes": [
@@ -3763,9 +3778,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10801",
-    "dashboard.js:10810",
-    "dashboard.js:7398"
+    "dashboard.js:10241",
+    "dashboard.js:10250",
+    "dashboard.js:7213"
    ],
    "magasin": true,
    "routes": [
@@ -3787,9 +3802,9 @@
     "PUT"
    ],
    "fichiers": [
-    "dashboard.js:7525",
-    "dashboard.js:7548",
-    "dashboard.js:7572"
+    "dashboard.js:7340",
+    "dashboard.js:7363",
+    "dashboard.js:7387"
    ],
    "magasin": true,
    "routes": [
@@ -3811,7 +3826,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12249"
+    "dashboard.js:11684"
    ],
    "magasin": true,
    "routes": [
@@ -3928,7 +3943,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2617",
+    "dashboard.js:2550",
     "dashboard.js:269"
    ],
    "magasin": true,
@@ -3977,7 +3992,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5316"
+    "dashboard.js:5131"
    ],
    "magasin": true,
    "routes": [
@@ -3998,7 +4013,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5314"
+    "dashboard.js:5129"
    ],
    "magasin": true,
    "routes": [
@@ -4049,8 +4064,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10228",
-    "dashboard.js:10350"
+    "dashboard.js:9668",
+    "dashboard.js:9790"
    ],
    "magasin": true,
    "routes": [
