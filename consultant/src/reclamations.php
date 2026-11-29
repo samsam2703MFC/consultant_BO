@@ -327,7 +327,7 @@ function ep_reclamations_annuel(): array
         $ty = rcTypeReclamation($x['c']); $pu = $prixT[(int) ($x['c']['id_material'] ?? 0)] ?? null;
         $types[$ty]['n']++;
         if ($pu !== null) { $types[$ty]['reclame'] += $pu * (float) ($x['c']['qty'] ?? 0); }
-        if (trim((string) ($x['c']['production_response'] ?? '')) === '' && strtoupper((string) ($x['c']['status'] ?? '')) !== 'REJECTED') { $types[$ty]['ouvertes']++; }
+        if (rcOuverte($x['c'])) { $types[$ty]['ouvertes']++; }
     }
     foreach ($types as $k => $v) { $types[$k]['reclame'] = round($v['reclame'], 2); }
     $type = in_array($_GET['type'] ?? '', ['produit', 'livraison'], true) ? (string) $_GET['type'] : '';
