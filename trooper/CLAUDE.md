@@ -372,7 +372,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fonction et les onglets pour chaque fonction du poste ») : chaque poste a son entrée (portrait, nom, pastille des
   propositions à valider) — depuis le 29/11/2026 (Sam : « mettre les postes en horizontal et dynamique ») dans une BANDE
   horizontale fixée sous l'en-tête (`#bande-postes`, `rendre()` d'`admin.js`), plus dans le rail : « Tous les postes », puis
-  chaque poste à son humeur mesurée (portrait H1–H5, pastille Hn, score en %), le poste ouvert surligné ; les tuiles se
+  chaque poste en tuile verticale (Sam : « avatar, poste à la ligne, pastille » ; les aplats de couleur « pas chill ») : le portrait à
+  son humeur mesurée, le nom en entier dessous, puis une pastille DOUCE (`.doux.hN` : teinte pâle de l'humeur, « H5 · 74,6 % »), le poste ouvert surligné ; les tuiles se
   partagent la largeur (12 postes sur une ligne au bureau), la bande défile sur un petit écran ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
   Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
   maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues
