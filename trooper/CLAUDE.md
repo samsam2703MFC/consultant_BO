@@ -182,9 +182,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
   direction, spécialiste marketing, contrôle qualité, recruteur, directeur financier, community manager ; pour chacun
   les questions qu'il prend, ce qu'il lit, ce dont il rend compte, son échelle H1 → H5) est dans le protocole ; Troop
-  écrit `[[role:<id>]]` et `[[bilan:hN]]`, `tr_decouper` rend `role`, `bilan`, `portrait`. La page met le portrait du
-  rôle (pack M04 « Direction & bureau » du design, `public/trooper/metiers/`, 6 rôles × 5 humeurs) en tête de la
-  réponse et son nom dans la bulle ; une question générale garde le robot. Les packs M01–M03 (métiers d'usine) ne sont
+  écrit `[[role:<id>]]` et `[[bilan:hN]]`, `tr_decouper` rend `role`, `bilan`, `portrait`. Le personnage du poste
+  (pack M04 « Direction & bureau », second jeu du design, « je refais les visuels pour les utiliser comme Troop » :
+  `public/trooper/metiers/`, 6 rôles × 5 humeurs, fond beige retiré à la copie, halo de l'humeur gardé) prend la place
+  du robot, et son nom va dans la bulle ; une question générale garde le robot. Les packs M01–M03 (métiers d'usine) ne sont
   pas pour Troop.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
