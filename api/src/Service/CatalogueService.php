@@ -280,6 +280,25 @@ final class CatalogueService
      * @param list<array{id:int, name:string, erpShopId:?int}> $shops
      * @return array<string,mixed>
      */
+    /**
+     * Une composition qui relit TF Buddy (produits, prix, promotions, remises programmées) au lieu de sa copie gardée
+     * (29/11/2026, Sam, sur le bon de commande : « la promotion a changé à chaque fois, il faut absolument relire les
+     * api ») : ce qui s'imprime — le PDF du catalogue et le bon de commande — ne part jamais d'une lecture de 15 minutes.
+     *
+     * @template T
+     * @param callable(): T $compose
+     * @return T
+     */
+    public function fresh(callable $compose): mixed
+    {
+        $this->webshop->relire();
+        try {
+            return $compose();
+        } finally {
+            $this->webshop->relire(false);
+        }
+    }
+
     public function webshopProducts(array $shops, bool $relire = false): array
     {
         if ($relire) {
@@ -545,6 +564,9 @@ final class CatalogueService
         $errors = [];
         if ($read['error'] !== null) {
             $errors[] = $read['error'];
+            // TF Buddy illisible : aucune promotion plutôt que la dernière copie gardée (29/11/2026 : une promotion changée
+            // dans TF Buddy restait imprimée sur le bon). L'avertissement PROMOTIONS_UNREADABLE le dit.
+            $read['offers'] = [];
         }
         foreach ($read['errors'] as $family => $message) {
             $errors[] = $family . ' : ' . $message;
