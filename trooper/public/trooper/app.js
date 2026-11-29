@@ -790,7 +790,7 @@
   // qui revient ») : son portrait (pack M04 du design, 5 humeurs, de très content à pas content du tout) à la place du
   // robot, et son nom dans la bulle. La matrice des rôles est côté serveur (TR_ROLES, src/caractere.php).
   const ROLES = { 'assistant-direction': ['Assistant de direction', 'MET-21'], 'specialiste-marketing': ['Spécialiste marketing', 'MET-22'],
-    'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Recruteur', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
+    'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Spécialiste R.H.', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
     'community-manager': ['Community manager', 'MET-26'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
   let BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];   // le back office peut les renommer

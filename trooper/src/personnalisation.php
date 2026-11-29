@@ -7,12 +7,18 @@ declare(strict_types=1);
 defined('TROOPER') || exit;
 
 /** Les postes tels que réglés : id => [nom, code du portrait, prend, lit, rend compte de, échelle], actifs seulement. */
+/** Les noms d'origine d'avant (un nom enregistré identique au back office n'était pas un choix). */
+const TR_NOMS_ANCIENS = ['recruteur' => ['Recruteur']];
+
 function tr_roles(bool $tous = false): array {
     $r = json_decode((string) tr_reglage('postes', '{}'), true) ?: [];
     $out = [];
     foreach (TR_ROLES as $id => [$nom, $code, $prend, $lit, $compte, $echelle]) {
         $o = is_array($r[$id] ?? null) ? $r[$id] : [];
         if (!$tous && isset($o['actif']) && !$o['actif']) continue;
+        // un nom d'avant, enregistré tel quel au back office, suit le nouveau nom d'origine (29/11/2026, Sam : « changer le
+        // recruteur en Spécialiste R.H. ») ; un nom vraiment choisi par le PDG est gardé
+        if (in_array($o['nom'] ?? null, TR_NOMS_ANCIENS[$id] ?? [], true)) unset($o['nom']);
         $t = static fn(string $k, string $d) => isset($o[$k]) && is_string($o[$k]) && trim($o[$k]) !== '' ? trim($o[$k]) : $d;
         $out[$id] = [$t('nom', $nom), $code, $t('prend', $prend), $t('lit', $lit), $t('compte', $compte), $t('echelle', $echelle)];
     }
