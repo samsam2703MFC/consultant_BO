@@ -448,3 +448,4 @@
 2026-11-29T15:41:19Z Trooper : rapports des postes (chaque jour, chaque semaine, à la demande)
 2026-11-29T15:44:47Z Trooper : le rapport propre à chaque poste, tous les rapports d'un coup
 2026-11-29T15:49:06Z Trooper : rapports en tableaux, points de contrôle, reporting du cockpit repris
+2026-11-29T16:08:07Z Trooper : contrôles automatiques (tâches faites, notées), back office au bureau, danse

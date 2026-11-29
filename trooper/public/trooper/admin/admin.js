@@ -145,7 +145,14 @@
             <div class="ligne"><select data-r="frequence">${Object.entries(S.frequences).map(([k, n]) => `<option value="${k}" ${k === r.frequence ? 'selected' : ''}>${n}</option>`).join('')}</select>
             ${jour}${r.frequence !== 'jamais' ? `<span class="aide" style="margin:0">à</span><input type="text" data-r="heure" value="${esc(r.heure)}" style="width:70px" maxlength="5">` : ''}
             <button class="btn petit" data-rap-ok="${p.id}">Enregistrer</button><span class="esp"></span><button class="btn petit fonce" data-rap-go="${p.id}">Faire le rapport maintenant</button></div>
-            <details style="margin-top:10px"><summary class="aide" style="cursor:pointer;margin:0">Le rapport du cockpit qu'il reprend (${r.blocs.length} bloc(s))</summary>
+            ${(() => { const cs = (S.controles || []).filter(x => x.poste === p.id); return `<details style="margin-top:10px" ${cs.length ? 'open' : ''}><summary class="aide" style="cursor:pointer;margin:0">Contrôles automatiques (${cs.length}) : une API, un oui / non, une notification ou un SMS</summary>
+              ${cs.map(x => `<div class="ligne" style="border-top:1px solid var(--trait);padding:8px 0;align-items:flex-start;font-size:13px"><div style="flex:1;min-width:220px"><b>${esc(x.question)}</b>
+                <small class="aide" style="display:block;margin:2px 0 0">${esc(x.source)} ${esc(x.chemin)} · ${esc(x.champ || '(la réponse)')} ${esc(x.operateur)} ${esc(x.valeur)} · ${x.heure ? 'chaque jour à ' + esc(x.heure) : 'avec le rapport'}
+                · oui → ${esc(S.ctrl.actions[x.si_oui_action])}${x.si_oui_action !== 'rien' ? ' (' + esc(S.ctrl.destinataires[x.si_oui_dest]) + ')' : ''} · non → ${esc(S.ctrl.actions[x.si_non_action])}${x.si_non_action !== 'rien' ? ' (' + esc(S.ctrl.destinataires[x.si_non_dest]) + ')' : ''}</small>
+                ${x.dernier ? `<small class="aide" style="display:block">Dernière vérification ${quand(x.dernier.le)} : ${x.dernier.lignes.filter(l => l.oui === true).length} oui, ${x.dernier.lignes.filter(l => l.oui === false).length} non, ${x.dernier.lignes.filter(l => l.oui === null).length} ❓</small>` : ''}</div>
+                ${x.actif ? '<span class="etiq vert">actif</span>' : '<span class="etiq">inactif</span>'}<button class="btn petit" data-ctrl-test="${x.id}">Tester</button><button class="btn petit" data-ctrl-edit="${x.id}">Modifier</button></div>`).join('')}
+              <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Sans Claude, sans coût. Tu peux aussi demander à Troop : « vérifie chaque jour à 18 h que… sinon SMS au franchisé » (il le crée inactif).</span><span class="esp"></span><button class="btn petit fonce" data-ctrl-new="${p.id}">Ajouter un contrôle</button></div></details>`; })()}
+            <details style="margin-top:6px"><summary class="aide" style="cursor:pointer;margin:0">Le rapport du cockpit qu'il reprend (${r.blocs.length} bloc(s))</summary>
               <div class="magasins" style="margin-top:6px;max-height:none">${Object.entries(S.blocs_cockpit).map(([k, n]) => `<label><input type="checkbox" data-bloc="${k}" ${r.blocs.includes(k) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>
               <div class="ligne" style="margin-top:6px"><span class="aide" style="margin:0">Les blocs du reporting du Cockpit CEO, calculés par le cockpit (un aperçu, jamais envoyé par e-mail) : le poste les reprend en tableaux.</span><span class="esp"></span><button class="btn petit" data-blocs-ok="${p.id}">Enregistrer les blocs</button></div></details>
             <details style="margin-top:6px"><summary class="aide" style="cursor:pointer;margin:0">Ses points de contrôle (oui / non, magasin par magasin)${(f.fiche || {}).controles !== ((f.defaut || {}).controles || '') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>
@@ -157,7 +164,7 @@
             ${r.derniers.length ? `<div style="margin-top:10px">${r.derniers.map(q => `<div style="border-top:1px solid var(--trait);padding:6px 0;font-size:13px"><small class="aide">${quand(q.cree)} · ${esc(q.statut === 'repondu' ? 'prêt' : q.statut === 'erreur' ? 'échec' : 'en cours')}</small><div>${esc(String(q.parole || q.texte).slice(0, 220))}</div></div>`).join('')}
               <a class="aide" href="../?vue=questions" style="font-size:12.5px">Les lire dans Troop (onglet Questions) →</a></div>` : ''}</div></div></div>`; };
       return `<div class="ligne" style="margin-bottom:4px"><h1 style="margin:0">Rapports</h1><span class="esp"></span><button class="btn fonce" id="rap-tous">Faire tous les rapports maintenant</button></div><p class="aide">Chaque poste rend compte à son rythme : il lit les vraies données, suit sa fiche (KPI, méthode, ses 5 humeurs) et joint un graphique si c'est utile. Le rapport arrive dans l'onglet Questions de Troop, avec le portrait du poste à son humeur. Au-delà de 70 % de ton budget du jour, le rapport attend le créneau suivant.</p>
-        ${S.postes.filter(p => p.actif).map(ligne).join('')}`;
+        <div class="rapports-grille">${S.postes.filter(p => p.actif).map(ligne).join('')}</div>`;
     },
     activite() {
       const a = S.activite || [];
@@ -220,6 +227,47 @@
       }
     });
     d.addEventListener('change', e => { const c = e.target.closest('[data-partage]'); if (c) refaire({ op: 'savoir_partage', id: +c.dataset.partage, partage: c.checked }, c.checked ? 'Partagée.' : 'Gardée au siège.'); });
+  }
+
+  // --- un contrôle automatique (29/11/2026, Sam : « certaines questions ont une API spécifique, avec un si oui et un si
+  // non ; la réponse peut être une notification ou un SMS »)
+  function ctrlTiroir(poste, id) {
+    const x = id ? S.controles.find(c => c.id === id) : { poste, question: '', source: 'cockpit', chemin: '', champ: '', operateur: '>=', valeur: '', heure: '', actif: 0,
+      si_oui_action: 'rien', si_oui_dest: 'pdg', si_oui_numero: '', si_oui_message: '', si_non_action: 'notification', si_non_dest: 'pdg', si_non_numero: '', si_non_message: '{question} Non pour {magasin} ({valeur}).' };
+    const C = S.ctrl, opt = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const cas = c => `<div class="carte"><h2>Si ${c}</h2><div class="ligne"><label class="champ">Action<select data-c="si_${c}_action">${opt(C.actions, x['si_' + c + '_action'])}</select></label>
+      <label class="champ">À qui<select data-c="si_${c}_dest">${opt(C.destinataires, x['si_' + c + '_dest'])}</select></label>
+      <label class="champ">Numéro (si « un numéro »)<input type="tel" data-c="si_${c}_numero" value="${esc(x['si_' + c + '_numero'])}" placeholder="+32…"></label></div>
+      <label class="champ large" style="margin-top:8px">Message<input type="text" data-c="si_${c}_message" value="${esc(x['si_' + c + '_message'])}" maxlength="300" placeholder="{magasin}, {valeur}, {question}"></label></div>`;
+    const d = document.createElement('div'); d.className = 'tiroir';
+    d.innerHTML = `<div><div class="ligne" style="margin-bottom:12px"><h1 style="margin:0">${id ? 'Contrôle #' + id : 'Nouveau contrôle'}</h1><span class="esp"></span><button class="btn" data-fermer>Fermer</button></div>
+      <div class="carte"><label class="champ large">La question (oui / non)<input type="text" data-c="question" value="${esc(x.question)}" maxlength="200" placeholder="Les tâches du jour de chaque magasin sont-elles faites ?"></label>
+        <div class="ligne" style="margin-top:8px"><label class="champ">Source<select data-c="source">${opt(C.sources, x.source)}</select></label>
+        <label class="champ large">Route (GET ; {shop} = chaque magasin ; {hier}, {mois}…)<input type="text" data-c="chemin" value="${esc(x.chemin)}" placeholder="/ventes/semaines?shop={shop}&vue=semaine&n=2"></label></div>
+        <div class="ligne" style="margin-top:8px"><label class="champ">Liste (tous les magasins d'un coup)<input type="text" data-c="liste" value="${esc(x.liste || '')}" placeholder="magasins"></label>
+          <label class="champ">Champ du magasin<input type="text" data-c="groupe" value="${esc(x.groupe || '')}" placeholder="nom"></label>
+          <label class="champ large">Filtre<input type="text" data-c="filtre" value="${esc(x.filtre || '')}" placeholder="date={hier}"></label></div>
+        <div class="ligne" style="margin-top:8px"><label class="champ large">Le chiffre à lire (a.b, dernier, # = combien ; liste : taux, ou #etat=a_noter)<input type="text" data-c="champ" value="${esc(x.champ)}" placeholder="semaines.dernier.tickets"></label>
+        <label class="champ">Règle<select data-c="operateur">${opt(C.operateurs, x.operateur)}</select></label><label class="champ">Valeur<input type="text" data-c="valeur" value="${esc(x.valeur)}"></label></div>
+        <div class="ligne" style="margin-top:8px"><label class="champ">Chaque jour à (vide = avec le rapport du poste)<input type="text" data-c="heure" value="${esc(x.heure)}" placeholder="18:00" maxlength="5"></label>
+        <label class="interrupteur" style="margin-top:16px"><input type="checkbox" data-c="actif" ${x.actif ? 'checked' : ''}>actif</label></div></div>
+      ${cas('oui')}${cas('non')}
+      <div id="ctrl-test"></div>
+      <div class="ligne">${id ? '<button class="btn" id="ctrl-suppr">Supprimer</button>' : ''}<span class="esp"></span>${id ? '<button class="btn" id="ctrl-essai">Tester (rien n\'est envoyé)</button>' : ''}<button class="btn fonce" id="ctrl-ok">Enregistrer</button></div>
+      <p class="aide" style="margin-top:10px">Une même alerte part une fois par jour et par magasin. Les SMS partent sans confirmation à l'écran : c'est toi qui les règles ici.</p></div>`;
+    document.body.appendChild(d);
+    const lire = () => { const o = { op: 'controle', id: id || 0, poste }; d.querySelectorAll('[data-c]').forEach(e => { o[e.dataset.c] = e.type === 'checkbox' ? e.checked : e.value; }); return o; };
+    d.addEventListener('click', async e => {
+      if (e.target === d || e.target.closest('[data-fermer]')) { d.remove(); return; }
+      if (e.target.id === 'ctrl-ok') { if (await enregistrer(lire(), 'Contrôle enregistré.')) { d.remove(); if (!id && S.controle_id) ctrlTiroir(poste, S.controle_id); } }
+      if (e.target.id === 'ctrl-suppr' && confirm('Supprimer ce contrôle ?')) { if (await enregistrer({ op: 'controle_supprimer', id }, 'Contrôle supprimé.')) d.remove(); }
+      if (e.target.id === 'ctrl-essai') { if (await enregistrer({ op: 'controle_tester', id }, 'Essai fait (rien n\'est envoyé).')) ctrlEssai(d.querySelector('#ctrl-test')); }
+    });
+  }
+  function ctrlEssai(el) {
+    const t = S.controle_test; if (!t || !el) return;
+    el.innerHTML = `<div class="carte"><h2>Essai</h2><table class="grille"><tr><th>Magasin</th><th>Valeur lue</th><th>Réponse</th></tr>${t.lignes.map(l => `<tr><td>${esc(l.magasin)}</td><td>${esc(l.erreur || (l.valeur === null ? '—' : String(l.valeur)))}</td>
+      <td>${l.oui === null ? '❓' : l.oui ? '✅ oui' : '❌ non'}</td></tr>`).join('')}</table></div>`;
   }
 
   // --- le tiroir d'une personne
@@ -288,6 +336,10 @@
       const lire = id => { const el = c.querySelector(`[data-rap="${id}"]`), o = { op: 'rapport_cfg', poste: id }; el.querySelectorAll('[data-r]').forEach(x => { o[x.dataset.r] = x.value; }); return o; };
       c.querySelectorAll('[data-r="frequence"]').forEach(x => { x.onchange = () => { const id = x.closest('[data-rap]').dataset.rap, o = lire(id); if (o.frequence === 'semaine' || o.frequence === 'mois') o.jour = 1; if (!o.heure) o.heure = '08:00'; enregistrer(o, 'Rythme enregistré.'); }; });
       c.querySelectorAll('[data-rap-ok]').forEach(b => { b.onclick = () => enregistrer(lire(b.dataset.rapOk), 'Rythme enregistré.'); });
+      c.querySelectorAll('[data-ctrl-new]').forEach(b => { b.onclick = () => ctrlTiroir(b.dataset.ctrlNew, 0); });
+      c.querySelectorAll('[data-ctrl-edit]').forEach(b => { b.onclick = () => { const x = S.controles.find(k => k.id === +b.dataset.ctrlEdit); ctrlTiroir(x.poste, x.id); }; });
+      c.querySelectorAll('[data-ctrl-test]').forEach(b => { b.onclick = async () => { const x = S.controles.find(k => k.id === +b.dataset.ctrlTest);
+        if (await enregistrer({ op: 'controle_tester', id: x.id }, 'Essai fait (rien n\'est envoyé).')) { ctrlTiroir(x.poste, x.id); ctrlEssai(document.querySelector('#ctrl-test')); } }; });
       c.querySelectorAll('[data-blocs-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'rapport_blocs', poste: b.dataset.blocsOk, blocs: [...b.closest('details').querySelectorAll('[data-bloc]:checked')].map(x => x.dataset.bloc) }, 'Blocs du cockpit enregistrés.'); });
       c.querySelectorAll('[data-controles-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.controlesOk, champ: 'controles', texte: b.closest('details').querySelector('[data-controles]').value }, 'Points de contrôle enregistrés (nouvelle version de la fiche).'); });
       c.querySelectorAll('[data-modele-ok]').forEach(b => { b.onclick = () => enregistrer({ op: 'fiche', poste: b.dataset.modeleOk, champ: 'rapport', texte: b.closest('details').querySelector('[data-modele]').value }, 'Modèle de rapport enregistré (nouvelle version de la fiche).'); });
@@ -310,6 +362,7 @@
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     const att = Object.values(S.formation || {}).reduce((n, f) => n + f.propositions.length, 0);
     $('#menu [data-s="postes"]').textContent = 'Postes' + (att ? ` (${att})` : '');
+    $('#menu').hidden = false;
     $('#corps').innerHTML = (SECTIONS[section] || SECTIONS.acces)();
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };

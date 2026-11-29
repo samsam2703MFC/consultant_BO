@@ -203,7 +203,9 @@ function tr_tache(string $nom): string {
     if ($nom === 'diag') return tr_diagnostic();
     if ($nom === 'rapports') {   // l'horloge des rapports des postes (cron du serveur, toutes les 5 minutes)
         $r = tr_rapports_echus(); tr_ordonnancer();
-        return $r ? 'rapports : ' . implode(' ; ', array_map(fn($k, $v) => "$k $v", array_keys($r), $r)) : 'rapports : rien à l\'heure';
+        $c = tr_controles_echus();   // les contrôles automatiques réglés à une heure (src/controles_auto.php)
+        return ($r ? 'rapports : ' . implode(' ; ', array_map(fn($k, $v) => "$k $v", array_keys($r), $r)) : 'rapports : rien à l\'heure')
+            . ($c ? ' ; contrôles : ' . implode(' ; ', array_map(fn($k, $v) => "#$k $v", array_keys($c), $c)) : '');
     }
     if ($nom === 'visuel') { try { return tr_visuel_essai(); } catch (Throwable $e) { return 'visuels : ' . tr_sans_secret($e->getMessage()); } }
     return '';
@@ -331,6 +333,8 @@ function tr_worker(int $id): void {
                     $battre('Je demande le rapport du cockpit', 3);
                     try { $rc = tr_rapport_cockpit((string) $params['role'], (string) ($params['frequence'] ?? 'semaine')); }
                     catch (Throwable $e) { $rc = '(rapport du cockpit indisponible : ' . tr_sans_secret($e->getMessage()) . ')'; }
+                    try { $ca = tr_controles_tableau((string) $params['role']); } catch (Throwable $e) { $ca = ''; }
+                    if ($ca !== '') $consigne .= "\n\n# Tes contrôles automatiques, vérifiés à l'instant (déjà faits : reprends-les tels quels dans « Les contrôles »)\n" . $ca;
                     $consigne .= "\n\n# Le rapport du cockpit pour ton poste (déjà calculé par le cockpit : ses chiffres sont sûrs, ne les recalcule pas ; reprends-les dans tes tableaux et tes contrôles)\n" . $rc;
                 }
                 tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $consigne]]);

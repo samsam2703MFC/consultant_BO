@@ -111,3 +111,34 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* Les 5 humeurs d'un poste (29/11/2026, « chaque poste a ses 5 humeurs ») : la bande des portraits sur sa carte. */
 .cinq { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .cinq img { width: 100%; height: auto; border-radius: 6px; background: #faf8f5; }
+
+/* Le bureau (29/11/2026, Sam : « le back office doit être optimisé pour un ordinateur : toute la largeur, et un rail ») :
+   un rail fixe à gauche (sections groupées, l'entrée active au fond bordeaux pâle, comme le cockpit), le contenu sur
+   toute la largeur, des grilles qui prennent la place. Sur un téléphone, le rail redevient une bande qui défile. */
+.barre { position: fixed; left: 0; right: 0; top: 0; height: 52px; }
+.cadre { display: block; max-width: none; margin: 0; padding: 0; }
+.rail { position: fixed; top: 52px; bottom: 0; left: 0; width: 220px; height: calc(100vh - 52px); box-sizing: border-box; overflow-y: auto; background: #fff; border-right: 1px solid #e6e0d8;
+  padding: 14px 10px 20px; display: flex; flex-direction: column; gap: 1px; z-index: 4; }
+.rail .groupe { font: 600 10.5px 'Gotham', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #B8B2A8; padding: 14px 10px 4px; }
+.rail .groupe:first-child { padding-top: 2px; }
+.rail button { color: #5c5852; padding: 7px 10px; border-radius: 6px; }
+.rail button:hover { background: #faf7f2; }
+.rail button.on { background: rgba(141,29,44,.08); box-shadow: none; color: var(--rubis); font-weight: 600; }
+.rail .retour-troop { margin-top: auto; padding: 10px; color: #7a736a; text-decoration: none; font-size: 13px; }
+.corps { margin-left: 220px; padding: 76px 36px 48px; max-width: none; }
+.corps > .carte, .corps > .defile { max-width: none; }
+.postes { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.corps .rapports-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); gap: 14px; align-items: start; }
+.corps .rapports-grille > .carte { margin: 0; }
+.danses { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.humeurs { grid-template-columns: repeat(5, minmax(0, 220px)); }
+.tiroir > div { width: min(760px, 100%); }
+.tuiles { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+@media (max-width: 900px) {
+  .barre { position: sticky; }
+  .rail { position: static; width: auto; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #e6e0d8; padding: 8px; }
+  .rail .groupe, .rail .retour-troop { display: none; }
+  .corps { margin-left: 0; padding: 16px 12px 40px; }
+  .corps .rapports-grille { grid-template-columns: 1fr; }
+  .humeurs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

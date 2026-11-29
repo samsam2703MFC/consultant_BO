@@ -436,6 +436,13 @@
   }
   // Quand une mission se termine, Troop l'annonce (s'il n'est pas occupé).
   function surveillerMissions(j) {
+    // Les alertes des contrôles automatiques (29/11/2026) : une notification sur le téléphone, et un mot à l'écran.
+    const alertes = (j.questions || []).filter(q => q.genre === 'alerte');
+    if (S.alertesVues) alertes.filter(q => !S.alertesVues.has(q.id)).forEach(q => {
+      const phrase = (q.texte || '').replace(/^🔔\s*/, '') + (q.parole ? ' — ' + q.parole : '');
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) notifier(phrase); else toast('🔔 ' + phrase);
+    });
+    S.alertesVues = new Set(alertes.map(q => q.id));
     const finies = new Set(j.missions.filter(m => m.statut !== 'en_cours').map(m => m.id));
     S.missionsActives = j.missions.some(m => m.statut === 'en_cours');
     if (S.finies) {
@@ -850,11 +857,20 @@
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
       $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
-      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(j.objectif && j.objectif.pct, j.danse_cfg); }
+      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) $('#bulle').textContent = j.texte;
+        // La danse ne dépend plus de la bulle (29/11/2026, Sam : « j'ai 100 % et il ne danse pas ») : à l'ouverture, toujours.
+        if (j.danse) { danser(j.objectif && j.objectif.pct, j.danse_cfg); localStorage.setItem('troop.danse', new Date().toDateString()); }
         if (j.danse_cfg) S.danseCfg = j.danse_cfg;
         if (j.humeurs) BILANS_NOMS = ['', ...[1, 2, 3, 4, 5].map(n => j.humeurs[n] || BILANS_NOMS[n])]; }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
+    // L'objectif atteint pendant que Troop est ouvert : il le voit (toutes les 5 minutes) et danse, une fois par jour.
+    clearInterval(S.guetDanse);
+    S.guetDanse = setInterval(() => {
+      if (localStorage.getItem('troop.danse') === new Date().toDateString()) return;
+      api('accueil.php').then(j => { if (j.danse_cfg) S.danseCfg = j.danse_cfg;
+        if (j.danse) { danser(j.objectif && j.objectif.pct, j.danse_cfg); localStorage.setItem('troop.danse', new Date().toDateString()); } }).catch(() => {});
+    }, 300000);
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
     planifierQuestions(S.missionsActives);
     const v = new URLSearchParams(location.search).get('vue');   // raccourcis de l'icône (appui long)

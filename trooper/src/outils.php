@@ -116,6 +116,14 @@ function tr_outils(string $role): array {
             tr_o('rapport_cockpit', "Le reporting du cockpit (Cockpit CEO) : demande un aperçu de ses blocs calculés (rien n'est envoyé par e-mail) et le lit en tableaux. Blocs : " . implode(', ', array_map(fn($k, $v) => "$k ($v)", array_keys(TR_BLOCS_COCKPIT), TR_BLOCS_COCKPIT)) . '. Pour un chiffre de réseau déjà calculé (CA N vs N-1, tâches, food cost, CA par ETP…), c\'est plus sûr que de le recalculer.',
                 ['blocs' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(TR_BLOCS_COCKPIT)]], 'periode' => ['type' => 'string', 'enum' => ['jour', 'semaine', 'mois'], 'description' => 'jour = hier, semaine = semaine passée, mois = mois passé'],
                  'magasins' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (vide = tout le réseau)']], ['blocs']),
+            tr_o('creer_controle', "Crée un contrôle automatique d'un poste (le PDG : « vérifie chaque jour à 18 h que les tâches de chaque magasin sont faites, sinon SMS au franchisé ») : une question oui / non, la route GET qui y répond (cockpit ou social ; {shop} = magasin par magasin), le chiffre à y lire (champ : a.b, dernier, # = combien), la règle, l'heure, et si oui / si non : rien, notification (une alerte dans Troop) ou sms (pdg, franchise du magasin, ou un numéro). Explore d'abord la route avec cockpit_lire pour trouver le bon champ. Le contrôle est créé INACTIF et testé (rien n'est envoyé) : le PDG l'active au back office (Rapports).",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'question' => $s('la question, finie par « ? »'), 'source' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_SOURCES)],
+                 'chemin' => $s('la route GET, ex. /ventes/semaines?shop={shop}&vue=semaine&n=2 ; dates : {hier}, {aujourdhui}, {mois}, {mois_hier}'), 'champ' => $s('le chiffre à lire, ex. semaines.dernier.tickets ; avec une liste : un champ (taux) ou un comptage (#etat=a_noter)'),
+                 'liste' => $s('si la route rend tous les magasins d\'un coup : la liste (ex. magasins, lignes)'), 'groupe' => $s('avec une liste : le champ qui nomme le magasin (ex. nom, shop)'), 'filtre' => $s('avec une liste : champ=valeur&… (ex. date={hier})'),
+                 'operateur' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_OPERATEURS)], 'valeur' => $s('la valeur de la règle'), 'heure' => $s('HH:MM, ou vide = avec le rapport du poste'),
+                 'si_oui_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_oui_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_oui_numero' => $s('si numero'), 'si_oui_message' => $s('message ({magasin}, {valeur}, {question})'),
+                 'si_non_action' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_ACTIONS)], 'si_non_dest' => ['type' => 'string', 'enum' => array_keys(TR_CTRL_DESTINATAIRES)], 'si_non_numero' => $s('si numero'), 'si_non_message' => $s('message ({magasin}, {valeur}, {question})')],
+                ['poste', 'question', 'source', 'chemin', 'operateur']),
             tr_o('lancer_rapport', "Lance MAINTENANT le rapport d'un poste (à la demande du PDG : « fais le rapport du community manager ») ; poste « tous » : un rapport par poste (« fais les rapports de chaque poste »). Un sous-agent le rédige avec les vraies données ; il arrive dans l'onglet Questions, avec le portrait du poste et son humeur. Coûte un peu : seulement sur demande.",
                 ['poste' => ['type' => 'string', 'enum' => array_merge(array_keys(TR_ROLES), ['tous'])]], ['poste']),
             tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
@@ -360,6 +368,7 @@ function tr_outil_statut(string $nom, $in): array {
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
         'fiche_poste' => ['lit-code', 'Je relis la fiche du poste'],
         'lancer_rapport' => ['delegue', 'Je lance le rapport du poste'],
+        'creer_controle' => ['concentre', 'Je règle un contrôle automatique'],
         'rapport_cockpit' => ['cherche', 'Je demande son rapport au cockpit'],
         'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
@@ -393,6 +402,12 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
         switch ($nom) {
             case 'rapport_cockpit':
                 return [tr_rapport_cockpit('', $txt('periode') ?: 'semaine', array_values(array_intersect(array_keys(TR_BLOCS_COCKPIT), (array) ($in['blocs'] ?? []))), (array) ($in['magasins'] ?? [])), false];
+            case 'creer_controle': {
+                $id = tr_controle_ecrire(['actif' => false] + $in);
+                $l = tr_controle_verifier(tr_controles()[array_search($id, array_column(tr_controles(), 'id'), true)], false);
+                return ["Contrôle #$id créé, INACTIF (le PDG l'active au back office → Rapports). Essai sans rien envoyer :\n"
+                    . implode("\n", array_map(fn($x) => "- {$x['magasin']} : " . ($x['erreur'] ?? json_encode($x['valeur'], JSON_UNESCAPED_UNICODE)) . ' → ' . ($x['oui'] === null ? '❓' : ($x['oui'] ? 'oui' : 'non')), array_slice($l, 0, 20))), false];
+            }
             case 'lancer_rapport':
                 if ($txt('poste') === 'tous') {
                     $r = tr_rapports_tous();
