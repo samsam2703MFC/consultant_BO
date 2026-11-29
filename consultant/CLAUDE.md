@@ -40,8 +40,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   l'analyse de Recettes à corriger garde, `vfRegles` › `matieres`, rien de relu), les formules (groupe « Bundle & Promotion »)
   écartées, **tout par l'API de TF Buddy** (Sam : « tout est api tf buddy »). Sous les jauges, **les marges brutes par catégorie**
   (`cplMarges`, 29/11/2026) : le poids de chaque catégorie (part du CA HT, part du volume), sa marge pondérée par le CA et par le
-  volume, ce qu'il faut gagner pour 37 % de food cost (`CPL_FC_CIBLE`, « 37 % en moyenne pondérée partout », cette page seule ;
-  la cible du réseau reste 40 %), et par pièce le prix de vente TTC à monter ou le prix d'achat HT à baisser (`cplParPiece`,
+  volume, ce qu'il faut gagner pour la marge technique 2,85 HT (`CPL_COEF` ; `CPL_FC_CIBLE` = 100 ÷ 2,85 = 35,1 % de food cost,
+  d'abord 37 %, aligné sur 2,85 le 29/11/2026 ; cette page seule, la cible du réseau reste 40 %), et par pièce le prix de vente TTC à monter ou le prix d'achat HT à baisser (`cplParPiece`,
   sur les produits sous l'objectif), le food cost de chaque magasin ; les seuls produits au coût complet. Puis **les produits,
   marge technique 2,85** (`cplProduits`, `CPL_COEF`) : prix de vente, marge technique actuelle, prix d'achat théorique (vente ÷
   2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du

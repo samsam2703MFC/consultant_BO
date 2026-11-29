@@ -37,12 +37,12 @@ function tplMarges(M, esc){
   return `<h2 class="cj-t">Les marges brutes par catégorie</h2>
     <section class="card mg-band"><div><span>Food cost pondéré · par le CA</span><b class="${M.tfc}">${esc(M.fc)}</b></div>
       <div><span>par le volume</span><b class="${M.tfcVol}">${esc(M.fcVol)}</b></div>
-      <div><span>Objectif, partout</span><b>${esc(M.cible)}</b><em>marge ${esc(M.objectif)}</em></div>
+      <div><span>Marge technique, partout</span><b>${esc(M.coef)}</b><em>food cost ${esc(M.cible)} · marge ${esc(M.objectif)}</em></div>
       <div><span>À gagner sur le coût</span><b>${esc(M.aGagner)}</b><em>en 8 semaines</em></div>
       <div class="mg-mag">${M.magasins.map(m => `<span title="${esc(m.titre)}">${esc(m.nom)} <b class="${m.ton}">${esc(m.fc)}</b></span>`).join('')}</div></section>
     <section class="card mg-tab"><table><thead><tr><th>Catégorie</th>
       <th>Poids · CA <span class="mg-leg">${M.legende.map(([c, t]) => `<i class="c" style="background:${c}"></i>${t ? ' ' + esc(t) + ' ' : ''}`).join('')}<i class="trait"></i> poids · volume</span></th>
-      <th class="num">Poids · CA</th><th class="num">Poids · volume</th><th class="num">Marge · CA</th><th class="num">Marge · volume</th><th class="num">À gagner pour ${esc(M.cible)}</th>
+      <th class="num">Poids · CA</th><th class="num">Poids · volume</th><th class="num">Marge · CA</th><th class="num">Marge · volume</th><th class="num">À gagner pour ${esc(M.coef)}</th>
       <th class="num px">Prix de vente<br>par pièce HT</th><th class="num px">ou prix d’achat<br>par pièce HT</th></tr></thead>
     <tbody>${M.lignes.map(ligne).join('')}
       ${R ? `<tr class="reste"><td><b>${esc(R.n)}</b></td><td></td>${num(R.pca)}${num(R.pvol, 'mu')}${num(R.m, R.tm)}${num(R.mv, R.tmv)}${num(R.gain, 'g')}${piece(R.piece)}</tr>` : ''}

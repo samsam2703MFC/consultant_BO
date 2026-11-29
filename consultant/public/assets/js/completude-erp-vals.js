@@ -78,7 +78,8 @@ function produits(app, P, cats){
 
 /* Les marges brutes par catégorie (29/11/2026, maquette marges-categories.png) : le poids de chaque catégorie (part du CA,
  * part du volume), sa marge pondérée par le CA et par le volume, ce qu'il faut gagner pour 37 % de food cost. La couleur de
- * la barre dit la marge face à l'objectif (63 % de marge) : rouge dessous, gris autour, bleu au-dessus (lisible daltonien). */
+ * la barre dit la marge face à l'objectif (la marge technique 2,85, soit 64,9 % de marge) : rouge dessous, gris autour, bleu
+ * au-dessus (lisible daltonien). */
 const MG_TOP = 16;
 const pc = v => v == null ? '—' : nf(v, 1) + ' %';
 /** Par pièce, sur les produits sous l'objectif : « +0,38 € » de prix de vente HT, ou « −0,14 € » de coût d'achat HT (tout HT). */
@@ -90,7 +91,7 @@ const parPiece = (z, n) => !z || !z.vente ? { vente: '·', achat: '·', aucun: t
 const couleur = m => m < 30 ? '#7A1C12' : m < 50 ? '#B8432F' : m < 60 ? '#E8907A' : m < 70 ? '#E2DED8' : '#1B6FA8';
 function marges(M){
   if (!M || !(M.categories || []).length) { return null; }
-  const objectif = 100 - M.cible;
+  const objectif = Math.round((100 - M.cible) * 10) / 10, coef = nf(M.coef || 100 / M.cible, 2);
   const tonM = m => m == null ? 'mu' : m >= objectif ? 'ok' : m >= 50 ? 'or' : 'ko';
   const tonFc = f => f == null ? '' : f <= M.cible ? 'ok' : f <= M.cible + 5 ? 'or' : 'ko';
   const C = M.categories, maxP = Math.max(...C.map(r => Math.max(r.pca, r.pvol))) || 1;
@@ -103,13 +104,13 @@ function marges(M){
   const mR = caR > 0 ? reste.reduce((a, r) => a + r.ca * r.m, 0) / caR : null, mvR = volR > 0 ? reste.reduce((a, r) => a + r.vol * (r.mv || 0), 0) / volR : null;
   const qR = somme(reste, 'qc'), pieceR = qR > 0 ? { vente: '+' + nf(somme(reste, 'hv') / qR, 2) + ' €', achat: '−' + nf(somme(reste, 'gc') / qR, 2) + ' €' } : { vente: '·', achat: '·', aucun: true };
   return {
-    fc: pc(M.fc), tfc: tonFc(M.fc), fcVol: pc(M.fcVol), tfcVol: tonFc(M.fcVol), cible: nf(M.cible, 0) + ' %', objectif: nf(objectif, 0) + ' %', aGagner: eur(M.aGagner),
+    fc: pc(M.fc), tfc: tonFc(M.fc), fcVol: pc(M.fcVol), tfcVol: tonFc(M.fcVol), coef, cible: nf(M.cible, 1) + ' %', objectif: nf(objectif, 1) + ' %', aGagner: eur(M.aGagner),
     magasins: (M.magasins || []).map(m => ({ nom: m.nom, fc: pc(m.fc), ton: tonFc(m.fc), titre: 'par le volume : ' + pc(m.fcVol) })),
     lignes: C.slice(0, MG_TOP).map(ligne),
     reste: reste.length ? { n: reste.length + ' autre' + (reste.length > 1 ? 's' : '') + ' catégorie' + (reste.length > 1 ? 's' : ''), pca: pc(somme(reste, 'pca')), pvol: pc(somme(reste, 'pvol')),
       m: pc(mR == null ? null : Math.round(mR * 10) / 10), tm: tonM(mR), mv: pc(mvR == null ? null : Math.round(mvR * 10) / 10), tmv: tonM(mvR), gain: eur(somme(reste, 'gain')), piece: pieceR } : null,
     tot: { sous: M.produits + ' produits au coût complet', m: pc(M.marge), tm: tonM(M.marge), mv: pc(M.margeVol), tmv: tonM(M.margeVol), gain: eur(M.aGagner),
-      piece: Object.assign(parPiece(M.parPiece, 0), M.parPiece && M.parPiece.nc ? { venteSous: M.parPiece.nc + ' produits sous ' + nf(M.cible, 0) + ' %', achatSous: '' } : {}) },
-    legende: [['#7A1C12', ''], ['#B8432F', ''], ['#E8907A', 'sous 60 %'], ['#E2DED8', '60–70 % (objectif ' + nf(objectif, 0) + ' %)'], ['#1B6FA8', '70 % et plus']]
+      piece: Object.assign(parPiece(M.parPiece, 0), M.parPiece && M.parPiece.nc ? { venteSous: M.parPiece.nc + ' produits sous ' + coef, achatSous: '' } : {}) },
+    legende: [['#7A1C12', ''], ['#B8432F', ''], ['#E8907A', 'sous 60 %'], ['#E2DED8', '60–70 % (objectif ' + nf(objectif, 1) + ' %)'], ['#1B6FA8', '70 % et plus']]
   };
 }

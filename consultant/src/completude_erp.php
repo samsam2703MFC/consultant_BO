@@ -24,8 +24,8 @@ declare(strict_types=1);
 const CPL_GARDE = 3600;
 const CPL_FORMULES = ['Bundle & Promotion'];   // les groupes de catégories des formules, écartés des jauges
 const CPL_TOP = 3;                             // ce qui manque le plus, par jauge
-const CPL_FC_CIBLE = 37.0;                     // les marges brutes : le food cost visé, en moyenne pondérée, partout (Sam, 29/11/2026)
-const CPL_COEF = 2.85;                         // la marge technique des produits : prix de vente HT ÷ prix d'achat HT (Sam : « tout HT »)
+const CPL_COEF = 2.85;                         // la marge technique : prix de vente HT ÷ prix d'achat HT (Sam : « tout HT », « 2,85 » partout)
+const CPL_FC_CIBLE = 100 / CPL_COEF;           // le food cost visé, partout : 35,1 % (d'abord 37 % ; aligné sur 2,85 le 29/11/2026)
 const CPL_PRODUITS_TOP = 20;                   // le tableau des produits : les plus gros écarts d'abord
 
 /** Les jauges : clé => [titre, groupe, écran où compléter, ce que mesure le manque, sur la fiche du produit ?]. */
@@ -167,7 +167,7 @@ function cplMarges(array $lignes, array $noms = []): array
     $parMag = [];
     ksort($mag);
     foreach ($mag as $sid => $m) { $parMag[] = ['id' => $sid, 'nom' => $noms[$sid] ?? ('Magasin ' . $sid), 'fc' => round($m['c'] / $m['n'] * 100, 1), 'fcVol' => $m['q'] > 0 ? round($m['fq'] / $m['q'] * 100, 1) : null]; }
-    return ['cible' => CPL_FC_CIBLE, 'produits' => count($P), 'caHt' => round($N, 2),
+    return ['cible' => round(CPL_FC_CIBLE, 1), 'coef' => CPL_COEF, 'produits' => count($P), 'caHt' => round($N, 2),
         'fc' => $N > 0 ? round($K / $N * 100, 1) : null, 'fcVol' => $Q > 0 ? round($FQ / $Q * 100, 1) : null,
         'marge' => $N > 0 ? round(100 - $K / $N * 100, 1) : null, 'margeVol' => $Q > 0 ? round(100 - $FQ / $Q * 100, 1) : null,
         'aGagner' => round($G, 2), 'parPiece' => cplParPiece($Z), 'magasins' => $parMag, 'categories' => $cats, 'parProduit' => cplProduits($P)];
@@ -232,7 +232,7 @@ function cplDonnees(): array
 function ep_produits_completude(): array
 {
     $g = setting('cplDonnees');
-    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']['parProduit']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
+    if (empty($_GET['rafraichir']) && is_array($g) && is_array($g['r'] ?? null) && isset($g['r']['marges']['coef']) && time() - (int) ($g['le'] ?? 0) <= CPL_GARDE) { return $g['r']; }
     $r = cplDonnees();
     if (isset($r['error'])) { http_response_code(502); return $r; }
     try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['cplDonnees', json_encode(['le' => time(), 'r' => $r])]); }
