@@ -103,7 +103,12 @@
     const out = []; let liste = null, code = null, table = null;
     const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    const fermer = () => { if (liste) { out.push(`</${liste}>`); liste = null; } if (table) { out.push('</table>'); table = null; } };
+    const fermer = () => { if (liste) { out.push(`</${liste}>`); liste = null; } if (table) { out.push('</table></div>'); table = null; } };
+    // Les tableaux des rapports (29/11/2026, Sam : « des tableaux pour toutes ces données, c'est plus compréhensible ») : la
+    // première ligne en en-tête, les chiffres à droite, ✅ / ❌ / ❓ en couleur, défilement de côté sur un téléphone.
+    const cellule = (c, th) => { const t = c.trim(), num = /^[−+-]?[\d\s.,]+\s*(%|€|k€|h|pts?)?$/.test(t) && /\d/.test(t);
+      const etat = /^✅/.test(t) ? ' class="ok"' : /^❌/.test(t) ? ' class="ko"' : /^❓/.test(t) ? ' class="nsp"' : num ? ' class="num"' : '';
+      return `<${th ? 'th' : 'td'}${etat}>${inl(t)}</${th ? 'th' : 'td'}>`; };
     for (const l of lignes) {
       if (code !== null) { if (/^```/.test(l)) { out.push('<pre><code>' + esc(code) + '</code></pre>'); code = null; } else code += l + '\n'; continue; }
       if (/^```/.test(l)) { fermer(); code = ''; continue; }
@@ -111,8 +116,9 @@
       if ((m = l.match(/^(#{1,4})\s+(.*)/))) { fermer(); const n = Math.min(3, m[1].length); out.push(`<h${n}>${inl(m[2])}</h${n}>`); continue; }
       if (/^\s*\|.*\|\s*$/.test(l)) {
         if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;
-        if (!table) { fermer(); out.push('<table>'); table = true; }
-        out.push('<tr>' + l.trim().slice(1, -1).split('|').map(c => '<td>' + inl(c.trim()) + '</td>').join('') + '</tr>'); continue;
+        const premiere = !table;
+        if (!table) { fermer(); out.push('<div class="tab"><table>'); table = true; }
+        out.push('<tr>' + l.trim().slice(1, -1).split('|').map(c => cellule(c, premiere)).join('') + '</tr>'); continue;
       }
       if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (liste !== 'ul') { fermer(); out.push('<ul>'); liste = 'ul'; } out.push('<li>' + inl(m[1]) + '</li>'); continue; }
       if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (liste !== 'ol') { fermer(); out.push('<ol>'); liste = 'ol'; } out.push('<li>' + inl(m[1]) + '</li>'); continue; }

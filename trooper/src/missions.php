@@ -326,6 +326,13 @@ function tr_worker(int $id): void {
                 $conv = tr_conversation_creer($expres ? 'expres' : 'sousagent', tr_systeme('sousagent'), $role);
                 tr_maj('ai_tro_missions', $id, ['conversation_id' => (int) $conv['id']]);
                 $consigne = $m['genre'] === 'dossier' ? tr_consigne_dossier() : (string) $m['consigne'];
+                // Un rapport de poste : le rapport du cockpit de ses blocs, déjà calculé (src/rapports_cockpit.php).
+                if ($m['genre'] === 'rapport' && !empty($params['role'])) {
+                    $battre('Je demande le rapport du cockpit', 3);
+                    try { $rc = tr_rapport_cockpit((string) $params['role'], (string) ($params['frequence'] ?? 'semaine')); }
+                    catch (Throwable $e) { $rc = '(rapport du cockpit indisponible : ' . tr_sans_secret($e->getMessage()) . ')'; }
+                    $consigne .= "\n\n# Le rapport du cockpit pour ton poste (déjà calculé par le cockpit : ses chiffres sont sûrs, ne les recalcule pas ; reprends-les dans tes tableaux et tes contrôles)\n" . $rc;
+                }
                 tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $consigne]]);
             }
             $tours = 0;
