@@ -31,7 +31,11 @@ const TR_FONCTIONS = [
     'missions'       => ['Missions de fond', 'Lancer des sous-agents en parallèle', ['lancer_mission', 'etat_missions'], true],
     'audit'          => ['Analyse complète et audit', 'Proposer l\'audit (confirmé à l\'écran, plafond à part)', ['lancer_audit'], true],
     'caractere'      => ['Caractère de Troop', 'Changer ses règles et ses réglages', ['affiner_caractere'], true],
+    'former_postes'  => ['Former les postes', 'Proposer des leçons aux postes quand on le corrige (validées au back office)', ['proposer_lecon'], true],
 ];
+
+/** Les outils de tout le monde : lire la fiche d'un poste (la partie métier seulement hors du siège). */
+const TR_OUTILS_COMMUNS = ['fiche_poste'];
 
 const TR_PROFILS = ['pdg' => 'PDG', 'consultant' => 'Consultant', 'franchise' => 'Franchisé'];
 
@@ -140,7 +144,7 @@ function tr_peut(string $fonction, ?array $p = null): bool {
 function tr_outils_permis(array $outils, ?array $p = null): array {
     $p ??= tr_moi();
     if ($p['profil'] === 'pdg') return $outils;
-    $ok = [];
+    $ok = array_fill_keys(TR_OUTILS_COMMUNS, true);
     foreach (tr_fonctions_de($p) as $f) foreach (TR_FONCTIONS[$f][2] as $o) $ok[$o] = true;
     return array_values(array_filter($outils, static fn($o) => isset($ok[(string) ($o['name'] ?? '')])));
 }

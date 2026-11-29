@@ -16,6 +16,9 @@ const TR_SORTIE_MAX = 15000;
 
 /** Les graphiques (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : le rendu est sur la page. */
 const TR_GRAPHIQUE_TYPES = ['barres', 'barres_empilees', 'courbe', 'aire', 'camembert'];
+/** Les rôles d'une série, aux couleurs du design system (docs/DESIGN_SYSTEM.md, Sam : « les graphiques gardés via le design
+ *  system ») : réalisé --chart-real, période précédente --chart-prev, objectif --chart-goal, réseau --muted. */
+const TR_GRAPHIQUE_ROLES = ['realise', 'precedent', 'objectif', 'reseau'];
 
 /** Vérifie un graphique demandé par Claude et le rend propre (rien d'inventé : on ne complète pas, on refuse). */
 function tr_graphique_valider(array $in): array {
@@ -29,9 +32,11 @@ function tr_graphique_valider(array $in): array {
         $v = is_array($s['valeurs'] ?? null) ? array_values($s['valeurs']) : [];
         if (count($v) !== count($et)) throw new InvalidArgumentException('chaque série a une valeur par étiquette (' . count($et) . ')');
         foreach ($v as $x) if (!is_int($x) && !is_float($x) && !(is_string($x) && is_numeric($x))) throw new InvalidArgumentException('valeurs : des nombres');
-        $se[] = ['nom' => mb_substr(trim((string) ($s['nom'] ?? '')), 0, 60) ?: 'Série ' . (count($se) + 1), 'valeurs' => array_map(static fn($x) => round((float) $x, 4), $v)];
+        $role = (string) ($s['role'] ?? '');
+        $se[] = ['nom' => mb_substr(trim((string) ($s['nom'] ?? '')), 0, 60) ?: 'Série ' . (count($se) + 1), 'valeurs' => array_map(static fn($x) => round((float) $x, 4), $v),
+            'role' => in_array($role, TR_GRAPHIQUE_ROLES, true) ? $role : ''];
     }
-    if (!$se || count($se) > 6) throw new InvalidArgumentException('series : de 1 à 6');
+    if (!$se || count($se) > 5) throw new InvalidArgumentException('series : de 1 à 5 (au-delà, regroupe en « Autres » ou fais deux graphiques)');
     if ($type === 'camembert') {
         if (count($se) !== 1 || count($et) > 6) throw new InvalidArgumentException('camembert : une seule série, 6 parts au plus (sinon des barres)');
         foreach ($se[0]['valeurs'] as $x) if ($x < 0) throw new InvalidArgumentException('camembert : pas de part négative');
@@ -72,6 +77,8 @@ function tr_outils(string $role): array {
         ['genre', 'titre', 'contenu']);
     if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_marketing_module(), tr_outil_landing()]);
     if (($o = tr_outil_erp_moi()) !== null) $lecture[] = $o;   // un consultant, un franchisé : ses magasins, par l'ERP
+    $lecture[] = tr_o('fiche_poste', 'La fiche d\'un poste (mission, KPI, méthode, règles…) et ce qu\'il a appris. À lire quand tu réponds en ce poste sans l\'avoir dans le contexte.',
+        ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']);
     if ($role === 'troop') {
         return array_merge($lecture, [
             $noter,
@@ -94,10 +101,15 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
-            tr_o('graphique', "Montre un graphique à l'écran, sous ta réponse (barres, barres empilées, courbe, aire, camembert). Les chiffres viennent de ce que tu as LU (outils), jamais inventés. Une seule échelle ; 6 séries au plus ; 60 étiquettes au plus. Courbe/aire pour une évolution dans le temps ; barres pour comparer ; camembert seulement pour les parts d'un tout (6 parts au plus). À l'oral, dis la conclusion, pas les chiffres un par un.",
+            tr_o('proposer_lecon', "Propose une leçon à un poste (ou une correction d'un champ de sa fiche) quand le PDG te corrige ou t'apprend quelque chose sur ce métier : une idée par leçon, courte, utile la prochaine fois. Le PDG la valide au back office ; rien ne change avant.",
+                ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)], 'texte' => $s('la leçon (ou le champ de fiche COMPLET réécrit)'),
+                 'raison' => $s('ce que le PDG a dit'), 'champ' => ['type' => 'string', 'enum' => array_keys(TR_FICHE_CHAMPS), 'description' => 'seulement pour corriger un champ de la fiche']],
+                ['poste', 'texte', 'raison']),
+            tr_o('graphique', "Montre un graphique à l'écran, sous ta réponse (barres, barres empilées, courbe, aire, camembert). Les chiffres viennent de ce que tu as LU (outils), jamais inventés. Une seule échelle ; 5 séries au plus ; 60 étiquettes au plus. Aux couleurs du design system : donne à chaque série son rôle quand il y en a un (realise = le chiffre du moment, precedent = l'an passé ou la période d'avant, objectif = l'objectif, reseau = la moyenne du réseau). Ex. « le trafic de Halle sur 5 semaines » : cockpit_lire /ventes/semaines?shop=<id de Halle>&vue=semaine&n=5, puis une courbe des tickets (role realise) avec ceux de l'an passé (n1, role precedent). Courbe/aire pour une évolution dans le temps ; barres pour comparer ; camembert seulement pour les parts d'un tout (6 parts au plus). À l'oral, dis la conclusion, pas les chiffres un par un.",
                 ['type' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_TYPES], 'titre' => $s('titre court, ex. « CA par magasin, novembre »'),
                  'unite' => $s('unité des valeurs : €, %, clients, h…'), 'etiquettes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'les étiquettes de l\'axe (dates, magasins…), dans l\'ordre'],
-                 'series' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['nom' => ['type' => 'string'], 'valeurs' => ['type' => 'array', 'items' => ['type' => 'number']]], 'required' => ['nom', 'valeurs']], 'description' => 'une à six séries, une valeur par étiquette'],
+                 'series' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['nom' => ['type' => 'string'], 'valeurs' => ['type' => 'array', 'items' => ['type' => 'number']],
+                     'role' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_ROLES]], 'required' => ['nom', 'valeurs']], 'description' => 'une à cinq séries, une valeur par étiquette'],
                  'source' => $s('d\'où viennent les chiffres (outil, route, période)')],
                 ['type', 'titre', 'etiquettes', 'series']),
             tr_o('envoyer_sms', "Prépare un SMS (SMSAPI) : le PDG voit le numéro et le texte, et confirme sur l'écran ; seulement alors il part. Numéro international (+32…) ou belge (04…). Texte court, signé si besoin ; 918 caractères au plus.",
@@ -173,6 +185,9 @@ const TR_COCKPIT_ROUTES = <<<'TXT'
 Lectures (GET), les mêmes que le dashboard magasin et le back office du cockpit (beaucoup prennent ?shop=<id> et une période) :
 - Réseau : /stores (magasins), /stores/perf, /franchises, /consultants, /centrale…, /benchmarks…, /kpi-table…, /targets, /scoring…
 - Ventes et analyse : /ventes… (64 routes : jour, semaine, mois, année, produits, canaux, historique), /analyse…, /croisements…, /historique…, /kpi…
+  · Trafic (clients = tickets), CA et panier d'UN magasin, période par période face à l'an passé : /ventes/semaines?shop=<id>&vue=semaine|mois&n=2…13
+    (ex. Halle, 5 dernières semaines : n=5 ; chaque période : tickets, ca, panier, et n1 = la même période un an plus tôt). L'id d'un magasin : /stores.
+  · Tous les magasins face à l'an passé : /ventes/reseau?vue=semaine|mois|annee
 - Exploitation du magasin : /exploitation… (commandes, tâches, temps morts, équipe), /caisse…, /stock…, /tresorerie…, /taches, /planning, /cadence…
 - Production et produits : /production…, /produits…, /products…, /rayons, /planogramme…, /fournisseurs…, /referentiels…
 - Pilotage consultant : /visites…, /suivi…, /plan…, /plans, /rapports…, /verification…, /helpdesk…, /reclamations, /dossiers…, /journal…, /projects…
@@ -331,6 +346,8 @@ function tr_outil_statut(string $nom, $in): array {
         'etat_missions' => ['concentre', 'Je regarde où en sont les missions'],
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
+        'fiche_poste' => ['lit-code', 'Je relis la fiche du poste'],
+        'proposer_lecon' => ['memorise', 'Je retiens la leçon pour le poste'],
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
         'graphique' => ['idee', 'Je dessine le graphique : ' . ($d['titre'] ?? '')],
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
@@ -360,6 +377,14 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
     $txt = fn(string $k) => trim((string) ($in[$k] ?? ''));
     try {
         switch ($nom) {
+            case 'fiche_poste':
+                return [tr_fiche_texte($txt('poste'), tr_est_pdg()) ?: 'poste inconnu ou désactivé', false];
+            case 'proposer_lecon': {
+                $champ = $txt('champ');
+                $id = tr_savoir_ajouter($txt('poste'), $champ !== '' ? 'fiche' : 'lecon', $champ, $txt('texte'), $txt('raison'), 'troop',
+                    isset($ctx['question_id']) ? (int) $ctx['question_id'] : null, tr_formation_auto());
+                return [tr_formation_auto() ? "Leçon #$id apprise par le poste (validation automatique)." : "Leçon #$id proposée : le PDG la valide au back office (Postes → Formation).", false];
+            }
             case 'erp_mes_magasins':
                 return [tr_erp_moi_lire($txt('chemin'), is_array($in['parametres'] ?? null) ? $in['parametres'] : []), false];
             case 'graphique': {

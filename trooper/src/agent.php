@@ -221,6 +221,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
         if ($texte !== '' && tr_presentation_demandee($texte))
             $l[] = "Il veut que tu présentes tes postes : à l'oral, nomme-les en une phrase chacun, sans [[role:…]].";
         if ($texte !== '' && tr_est_salutation($texte)) $l[] = "Il te salue. Réponds : « Hello $prenom ! Comment puis-je t'aider ? »";
+        if ($texte !== '' && ($rd = tr_role_devine($texte)) !== null && ($ft = tr_fiche_texte($rd, false)) !== '') $l[] = $ft;   // la fiche du poste
         foreach (tr_tous("SELECT a.* FROM ai_tro_actions a JOIN ai_tro_questions q ON q.id = a.question_id WHERE q.personne_id = ? AND a.statut IN ('fait','refuse','erreur') AND a.signale = 0 AND a.genre <> 'graphique'", [(int) $moi['id']]) as $a) {
             $l[] = "Action #{$a['id']} « {$a['titre']} » : " . ['fait' => 'confirmée et faite', 'refuse' => 'refusée', 'erreur' => 'échec'][$a['statut']];
             tr_maj('ai_tro_actions', (int) $a['id'], ['signale' => 1]);
@@ -236,6 +237,7 @@ function tr_contexte(array $conv, string $texte = ''): string {
         $l[] = 'Le PDG te salue. ' . ($o !== null ? "Le réseau est à {$o['pct']} % de l'objectif du jour ({$o['ca']} € réalisés sur {$o['objectif']} €). " : "Pas d'objectif du jour lisible : pas de chiffre. ")
             . 'Réponds : « ' . tr_phrase_accueil() . ' »';
     }
+    if ($texte !== '' && ($rd = tr_role_devine($texte)) !== null && ($ft = tr_fiche_texte($rd, true)) !== '') $l[] = $ft;   // la fiche du poste et ses leçons
     if (($d = tr_durees_reelles()) !== '') $l[] = $d;   // pour annoncer juste combien de temps il va chercher
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
     if ($ch !== '') { $l[] = $ch; tr_maj('ai_tro_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
@@ -421,7 +423,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         tr_maj('ai_tro_questions', $qid, ['sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => (int) $mission, 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;
     }
-    tr_maj('ai_tro_questions', $qid, ['parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
+    tr_maj('ai_tro_questions', $qid, ['role' => (string) ($d['role'] ?? ''), 'parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
         'sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => $mission ?: null, 'genre' => $genre,
         'statut' => $mission ? 'mission' : ($attente ? 'attente' : 'repondu'), 'maj' => tr_maintenant()]);
     return ['question' => tr_question((int) $qid)] + $d;

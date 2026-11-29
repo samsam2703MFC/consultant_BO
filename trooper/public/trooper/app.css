@@ -265,21 +265,26 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 @keyframes danse-entree { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #danse, #danse .danse-pct { animation: none; } #danse.fin { transition: none; } }
 
-/* Les graphiques (29/11/2026) : graphique.js. Grille et axes discrets, texte aux encres du texte, jamais à la couleur. */
+/* Les graphiques (29/11/2026) : graphique.js, au design system (docs/DESIGN_SYSTEM.md) : encres --ink / --muted, filets --line.
+   Texte aux encres du texte, jamais à la couleur d'une série. */
+.gr { --gr-ink: #1c1a17; --gr-muted: #7a736a; --gr-line: #e6e0d8; }
 .gr .gr-zone { position: relative; margin-top: 6px; }
 .gr svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
-.gr .gr-grille { stroke: var(--color-border-tertiary); stroke-width: 1; }
-.gr .gr-grille.zero { stroke: var(--color-border-secondary); }
-.gr .gr-ax { font: 400 10px var(--font-ui); fill: var(--color-text-muted); }
-.gr .gr-val { font: 500 10.5px var(--font-ui); fill: var(--color-text); }
-.gr .gr-tot { font: 500 15px var(--font-ui); fill: var(--color-text); }
-.gr .gr-croix { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.gr-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--color-text); }
+.gr .gr-grille { stroke: var(--gr-line); stroke-width: .6; }
+.gr .gr-grille.zero { stroke: var(--gr-muted); stroke-opacity: .45; }
+.gr .gr-ax { font: 400 9.5px var(--font-ui); fill: var(--gr-muted); }
+.gr .gr-val { font: 400 9.5px var(--font-ui); fill: var(--gr-ink); }
+.gr .gr-tot { font: 400 14px var(--font-ui); fill: var(--gr-ink); }
+.gr .gr-croix { stroke: var(--gr-muted); stroke-width: .6; stroke-dasharray: 3 3; }
+.gr-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11.5px; color: var(--color-text); }
 .gr-leg span, .gr-tip span { display: inline-flex; align-items: center; gap: 5px; }
-.gr-leg i, .gr-tip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
-.gr-tip { position: absolute; z-index: 3; min-width: 120px; max-width: 220px; pointer-events: none; background: var(--color-surface); color: var(--color-text);
+.gr-leg i, .gr-tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+.gr-leg.trait i { width: 12px; height: 2px; border-radius: 1px; }
+.gr > b { font-weight: 500; font-size: 14px; }
+.gr-tip { position: absolute; z-index: 3; min-width: 150px; max-width: 240px; pointer-events: none; background: var(--color-surface); color: var(--color-text);
   border: 1px solid var(--color-border-tertiary); border-radius: 8px; box-shadow: var(--ombre); padding: 6px 9px; font-size: 12px; line-height: 1.45; }
-.gr-tip b, .gr-tip span { display: block; }
+.gr-tip b { display: block; font-weight: 500; }
+.gr-tip span { display: flex; align-items: center; gap: 6px; }
 .gr-src { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: 11.5px; }
 .gr-tab { margin-top: 6px; font-size: 12.5px; }
 .gr-tab summary { cursor: pointer; color: var(--color-text-muted); }

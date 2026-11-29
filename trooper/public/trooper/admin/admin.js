@@ -89,16 +89,23 @@
           <p class="aide" style="margin:10px 0 0">Par personne : le budget de son profil (section Accès), ou le sien (section Personnes). Il faut les deux : le sien et celui du réseau.</p></div>`;
     },
     postes() {
+      const attente = Object.values(S.formation || {}).reduce((n, f) => n + f.propositions.length, 0);
       return `<h1>Postes</h1><p class="aide">Les six métiers de Troop : quand une question est pour l'un d'eux, c'est lui qui répond et rend compte. Vide = le texte d'origine. Les mots-clés font deviner le poste dès la question.</p>
-        <div class="postes">${S.postes.map(p => `<div class="carte poste" data-poste="${p.id}"><img src="../${esc(p.portrait)}" alt="">
-          <div class="champs"><div class="ligne"><input type="text" data-k="nom" value="${esc(p.nom)}" placeholder="${esc(p.defaut.nom)}" style="flex:1;font-weight:600">
+        <div class="carte"><div class="ligne"><b>Formation continue</b><span class="aide" style="margin:0">Chaque poste a sa fiche (mission, KPI, méthode, règles, vision…) et ce qu'il a appris. Troop propose une leçon quand tu le corriges ; « Former le poste » relit ses réponses et propose des améliorations. Rien ne change sans toi.</span></div>
+          <div class="ligne"><label class="interrupteur"><input type="checkbox" id="f-auto" ${S.formation_auto ? 'checked' : ''}>Valider seules les leçons que Troop tire de tes corrections</label>
+          <span class="esp"></span>${attente ? `<span class="etiq rouge">${attente} proposition(s) à valider</span>` : '<span class="etiq vert">rien à valider</span>'}</div></div>
+        <div class="postes">${S.postes.map(p => { const f = (S.formation || {})[p.id] || { propositions: [], lecons: [], version: 0, questions: 0 }; return `<div class="carte poste" data-poste="${p.id}"><img src="../${esc(p.portrait)}" alt="">
+          <div class="champs"><div class="cinq" title="Ses 5 humeurs">${[1, 2, 3, 4, 5].map(n => `<img src="../metiers/trooper_M04-direction_${esc(p.code)}_${esc(p.id)}_H${n}-${esc(S.humeurs.slugs[n])}.svg" alt="H${n} ${esc(S.humeurs.bilans[n])}" title="H${n} · ${esc(S.humeurs.bilans[n])} : ${esc((f.fiche || {})['humeur_' + n] || '')}" loading="lazy">`).join('')}</div>
+          <div class="ligne"><input type="text" data-k="nom" value="${esc(p.nom)}" placeholder="${esc(p.defaut.nom)}" style="flex:1;font-weight:600">
             <label class="interrupteur"><input type="checkbox" data-k="actif" ${p.actif ? 'checked' : ''}></label></div>
           <label>Prend les questions sur<textarea data-k="prend" placeholder="${esc(p.defaut.prend)}">${esc(p.prend === p.defaut.prend ? '' : p.prend)}</textarea></label>
           <label>Lit<textarea data-k="lit" placeholder="${esc(p.defaut.lit)}">${esc(p.lit === p.defaut.lit ? '' : p.lit)}</textarea></label>
           <label>Rend compte de<textarea data-k="compte" placeholder="${esc(p.defaut.compte)}">${esc(p.compte === p.defaut.compte ? '' : p.compte)}</textarea></label>
           <label>Son échelle (très content → pas content du tout)<textarea data-k="echelle" placeholder="${esc(p.defaut.echelle)}">${esc(p.echelle === p.defaut.echelle ? '' : p.echelle)}</textarea></label>
           <label>Mots-clés en plus (séparés par des virgules)<input type="text" data-k="mots" value="${esc(p.mots)}" placeholder="ex. inventaire, stock"></label>
-          <div class="ligne"><span class="esp"></span><button class="btn petit" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>`).join('')}</div>`;
+          <div class="ligne"><small class="aide" style="margin:0">v${f.version} · ${f.lecons.length} leçon(s) · ${f.questions} réponse(s)</small><span class="esp"></span>
+            <button class="btn petit ${f.propositions.length ? 'fonce' : ''}" data-fiche="${p.id}">Fiche et formation${f.propositions.length ? ` (${f.propositions.length})` : ''}</button>
+            <button class="btn petit" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>`; }).join('')}</div>`;
     },
     humeurs() {
       const h = S.humeurs, p = S.parametres;
@@ -136,6 +143,60 @@
           : '<p class="vide">Aucune question pour le moment.</p>'}</div>`;
     },
   };
+
+  // --- la fiche et la formation d'un poste (29/11/2026, Sam : « pour chaque poste, les specs de ce poste, et comment, en
+  // formation continue, améliorer le prompt, sa vision et sa connaissance du sujet »)
+  const SOURCES = { pdg: 'toi', troop: 'Troop (ta correction)', revision: 'formation du poste' };
+  function ficheTiroir(id) {
+    const ancien = document.querySelector('.tiroir'); if (ancien) ancien.remove();
+    const p = S.postes.find(x => x.id === id), f = S.formation[id], C = S.fiche_champs;
+    const d = document.createElement('div'); d.className = 'tiroir';
+    d.innerHTML = `<div><div class="ligne" style="margin-bottom:12px"><img src="../${esc(p.portrait)}" alt="" style="width:56px"><div><h1 style="margin:0">${esc(p.nom)}</h1>
+        <small class="aide">Version ${f.version} · ${f.lecons.length} leçon(s) · ${f.questions} réponse(s) de ce poste${f.revise_le ? ' · formé le ' + quand(f.revise_le) : ''}</small></div><span class="esp"></span><button class="btn" data-fermer>Fermer</button></div>
+      ${f.propositions.length ? `<div class="carte" style="box-shadow:0 0 0 2px var(--rubis)"><h2>À valider (${f.propositions.length})</h2>${f.propositions.map(x => `<div class="prop" data-prop="${x.id}" style="border-top:1px solid var(--trait);padding:10px 0">
+          <small class="aide">${x.genre === 'fiche' ? 'Fiche · ' + esc(C[x.champ] || x.champ) : 'Leçon'} · proposée par ${esc(SOURCES[x.source] || x.source)} · ${quand(x.cree)}${x.raison ? ' · ' + esc(x.raison) : ''}</small>
+          <textarea data-t style="min-height:${x.genre === 'fiche' ? 110 : 48}px;margin-top:4px">${esc(x.texte)}</textarea>
+          <div class="ligne" style="margin-top:6px"><span class="esp"></span><button class="btn petit" data-refuser="${x.id}">Refuser</button><button class="btn petit fonce" data-valider="${x.id}">Valider</button></div></div>`).join('')}</div>` : ''}
+      <div class="carte"><div class="ligne"><h2 style="margin:0">Former le poste</h2><span class="esp"></span><button class="btn fonce" data-reviser>Former maintenant</button></div>
+        <p class="aide" style="margin:6px 0 0">Troop relit la fiche, les leçons et les dernières réponses de ce poste, et propose des améliorations (un appel à Claude, sur ton budget du jour). Tu valides ce qui te va.</p></div>
+      <div class="carte"><h2>Ce qu'il a appris</h2><p class="aide">Une idée par leçon. Elles priment sur la fiche. « Partagée » : aussi quand il répond à un consultant ou un franchisé.</p>
+        ${f.lecons.length ? f.lecons.map(x => `<div class="ligne" style="border-top:1px solid var(--trait);padding:8px 0;align-items:flex-start"><div style="flex:1">${esc(x.texte)}<small class="aide" style="display:block;margin:2px 0 0">${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small></div>
+          <label class="interrupteur" title="Partagée avec consultants et franchisés"><input type="checkbox" data-partage="${x.id}" ${+x.partage ? 'checked' : ''}><small>partagée</small></label><button class="btn petit" data-retirer="${x.id}">Retirer</button></div>`).join('') : '<p class="vide" style="padding:4px 0">Rien encore.</p>'}
+        <div class="ligne" style="margin-top:8px"><input type="text" id="l-txt" style="flex:1" maxlength="600" placeholder="Nouvelle leçon : ex. « Le CA se compare toujours au même jour de la semaine l'an passé. »">
+          <label class="interrupteur"><input type="checkbox" id="l-part"><small>partagée</small></label><button class="btn" id="l-ok">Ajouter</button></div></div>
+      <div class="carte"><h2>Ses 5 humeurs</h2><p class="aide">Ce qui le met dans chaque humeur : il donne ce bilan d'après les faits qu'il lit, et c'est ce portrait de lui qui s'affiche.</p>
+        <div class="humeurs">${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = (f.fiche[k] || '') !== ((f.defaut || {})[k] || ''); return `<div class="humeur champ-fiche" data-champ="${k}">
+          <img src="../metiers/trooper_M04-direction_${esc(p.code)}_${esc(p.id)}_H${n}-${esc(S.humeurs.slugs[n])}.svg" alt="">
+          <b style="display:block;font-size:12.5px">H${n} · ${esc(S.humeurs.bilans[n])}</b>
+          <textarea style="min-height:140px;font-size:12px;line-height:1.4;text-align:left">${esc(f.fiche[k] || '')}</textarea>
+          <div class="ligne" style="justify-content:center;gap:4px;margin-top:4px">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div></div>`; }).join('')}</div></div>
+      <div class="carte"><h2>La fiche du poste</h2><p class="aide">Elle part dans le prompt dès qu'une question est pour ce poste. Les champs marqués « siège » ne sont jamais donnés aux consultants ni aux franchisés.</p>
+        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_')).map(([k, nom]) => { const mod = (f.fiche[k] || '') !== ((f.defaut || {})[k] || ''); return `<div class="champ-fiche" data-champ="${k}" style="margin-top:12px">
+          <div class="ligne"><b>${esc(nom)}</b>${S.fiche_partagee.includes(k) ? '' : ' <span class="etiq">siège</span>'}${mod ? ' <span class="etiq vert">modifié</span>' : ''}<span class="esp"></span>
+          ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
+          <textarea style="min-height:${Math.min(220, 40 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:4px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>
+      <div class="carte"><details><summary><b>Historique</b> <small class="aide">(${f.historique.length})</small></summary>
+        ${f.historique.map(x => `<div style="border-top:1px solid var(--trait);padding:8px 0;font-size:13px"><small class="aide">#${x.id} · ${x.genre === 'fiche' ? esc(C[x.champ] || x.champ) : 'leçon'} · ${esc(x.statut)} · ${esc(SOURCES[x.source] || x.source)} · ${quand(x.maj)}</small>
+          <div style="white-space:pre-wrap">${esc(String(x.texte).slice(0, 400))}</div>${x.genre === 'fiche' && x.statut === 'remplace' ? `<button class="btn petit" data-revenir="${x.id}">Revenir à cette version</button>` : ''}</div>`).join('') || '<p class="vide">Rien encore.</p>'}</details></div></div>`;
+    document.body.appendChild(d);
+    const refaire = async (corps, msg) => { if (await enregistrer(corps, msg)) ficheTiroir(id); };
+    d.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (e.target === d || e.target.closest('[data-fermer]')) { d.remove(); return; } if (!b) return;
+      if (b.dataset.valider) refaire({ op: 'savoir_valider', id: +b.dataset.valider, texte: b.closest('[data-prop]').querySelector('[data-t]').value }, 'Validé : le poste l\'applique dès la prochaine question.');
+      else if (b.dataset.refuser) refaire({ op: 'savoir_refuser', id: +b.dataset.refuser }, 'Refusé.');
+      else if (b.dataset.retirer) refaire({ op: 'savoir_retirer', id: +b.dataset.retirer }, 'Leçon retirée.');
+      else if (b.dataset.revenir) refaire({ op: 'savoir_revenir', id: +b.dataset.revenir }, 'Version reprise.');
+      else if (b.dataset.origine) refaire({ op: 'fiche_origine', poste: id, champ: b.dataset.origine }, 'Version d\'origine reprise.');
+      else if (b.dataset.ficheok) refaire({ op: 'fiche', poste: id, champ: b.dataset.ficheok, texte: b.closest('[data-champ]').querySelector('textarea').value }, 'Fiche enregistrée (nouvelle version).');
+      else if (b.id === 'l-ok') refaire({ op: 'lecon', poste: id, texte: d.querySelector('#l-txt').value, partage: d.querySelector('#l-part').checked }, 'Leçon apprise.');
+      else if ('reviser' in b.dataset) {
+        b.disabled = true; b.textContent = 'Troop relit le poste… (30 s à 1 min)';
+        if (await enregistrer({ op: 'reviser', poste: id }, 'Formation faite.')) { ficheTiroir(id); toast(S.revision ? S.revision + ' proposition(s) à valider.' : 'Rien à améliorer pour le moment.'); }
+        else { b.disabled = false; b.textContent = 'Former maintenant'; }
+      }
+    });
+    d.addEventListener('change', e => { const c = e.target.closest('[data-partage]'); if (c) refaire({ op: 'savoir_partage', id: +c.dataset.partage, partage: c.checked }, c.checked ? 'Partagée.' : 'Gardée au siège.'); });
+  }
 
   // --- le tiroir d'une personne
   function tiroir(id) {
@@ -183,6 +244,10 @@
     }
     if (section === 'personnes') c.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => tiroir(+b.dataset.edit); });
     if (section === 'budget') $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
+    if (section === 'postes') {
+      c.querySelectorAll('[data-fiche]').forEach(b => { b.onclick = () => ficheTiroir(b.dataset.fiche); });
+      $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
+    }
     if (section === 'postes') c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {
       const el = c.querySelector(`[data-poste="${b.dataset.posteOk}"]`), o = { op: 'poste', id: b.dataset.posteOk };
       el.querySelectorAll('[data-k]').forEach(x => { o[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; });
@@ -207,6 +272,8 @@
 
   function rendre() {
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
+    const att = Object.values(S.formation || {}).reduce((n, f) => n + f.propositions.length, 0);
+    $('#menu [data-s="postes"]').textContent = 'Postes' + (att ? ` (${att})` : '');
     $('#corps').innerHTML = (SECTIONS[section] || SECTIONS.acces)();
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
