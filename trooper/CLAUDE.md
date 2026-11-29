@@ -177,6 +177,15 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
   ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
+  content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
+  quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
+  direction, spécialiste marketing, contrôle qualité, recruteur, directeur financier, community manager ; pour chacun
+  les questions qu'il prend, ce qu'il lit, ce dont il rend compte, son échelle H1 → H5) est dans le protocole ; Troop
+  écrit `[[role:<id>]]` et `[[bilan:hN]]`, `tr_decouper` rend `role`, `bilan`, `portrait`. La page met le portrait du
+  rôle (pack M04 « Direction & bureau » du design, `public/trooper/metiers/`, 6 rôles × 5 humeurs) en tête de la
+  réponse et son nom dans la bulle ; une question générale garde le robot. Les packs M01–M03 (métiers d'usine) ne sont
+  pas pour Troop.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

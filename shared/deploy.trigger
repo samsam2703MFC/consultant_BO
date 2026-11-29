@@ -430,3 +430,4 @@
 2026-11-29T10:35:58Z Trooper : les visuels des posts composés au design system seul, rendus en PNG (librsvg2-bin)
 2026-11-29T10:34:34Z Dashboard : « Bon de commande » dans le rail (Marketing) — le bon de la boutique, ses produits du webshop, une ou deux langues, retrait, contact, logo et QR obligatoire (maquette bon-de-commande validée ; Marketing v1.26)
 2026-11-29T10:45:55Z Trooper : il lit tout le module Social (social_lire)
+2026-11-29T10:51:19Z Trooper : les rôles (6 postes × 5 humeurs) selon la question, la matrice de qui fait quoi et rend compte de quoi
