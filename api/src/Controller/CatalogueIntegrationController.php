@@ -265,11 +265,11 @@ final class CatalogueIntegrationController
                 return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);
             }
 
-            // Ce qui s'imprime relit TF Buddy (prix, promotions) : jamais la copie gardée (29/11/2026).
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->shops->document($row, $shop, $read['lang']))));
+            // Ce qui s'imprime relit TF Buddy en direct (prix, promotions), comme toute composition (02/12/2026).
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->shops->document($row, $shop, $read['lang'])));
         }
 
-        return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->service->document($row, null, $read['lang']))));
+        return CatalogueController::guard(fn (): array => Envelope::ok($this->service->document($row, null, $read['lang'])));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -392,7 +392,7 @@ final class CatalogueIntegrationController
         ));
     }
 
-    /** `GET …/shops/{shopId}/order-form/document?lang=` : le bon de la boutique composé (l'aperçu ; lecture gardée 15 min). */
+    /** `GET …/shops/{shopId}/order-form/document?lang=` : le bon de la boutique composé (l'aperçu ; TF Buddy lu en direct). */
     public function shopOrderFormDocument(Request $request): array
     {
         return $this->withShop($request, function (array $shop) use ($request): array {
@@ -407,7 +407,7 @@ final class CatalogueIntegrationController
 
     /**
      * `POST …/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` : le bon tel qu'il est à
-     * l'écran, composé sans rien enregistrer, sur les lectures de TF Buddy gardées en cache (l'aperçu quasi instantané du
+     * l'écran, composé sans rien enregistrer, sur TF Buddy lu en direct (02/12/2026 ; lectures parallèles pour l'aperçu du
      * dashboard, 29/11/2026). Mêmes refus que l'enregistrement (422, `conditions.…` pour les conditions).
      */
     public function shopOrderFormPreview(Request $request): array
@@ -472,7 +472,7 @@ final class CatalogueIntegrationController
             }
             $lang = isset($request->query['lang']) ? $lang : $read['lang'];
 
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forShop($shop, $lang))));
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forShop($shop, $lang)));
         }
         $row = $read !== null ? $this->service->find($read['id']) : null;
         if ($row === null) {
@@ -489,11 +489,11 @@ final class CatalogueIntegrationController
                 return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);
             }
 
-            // Le bon de commande imprimé relit TF Buddy (prix, promotions) : jamais la copie gardée (29/11/2026).
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang)))));
+            // Le bon de commande imprimé relit TF Buddy en direct (prix, promotions), comme toute composition (02/12/2026).
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang))));
         }
 
-        return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forVersion($row, null, $lang))));
+        return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forVersion($row, null, $lang)));
     }
 
     // ---------------------------------------------------------------------------------------------

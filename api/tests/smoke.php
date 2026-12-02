@@ -5295,17 +5295,49 @@ check('catalogues : les familles du catalogue du Marketing absentes du webshop �
         && array_values(array_filter(array_column($horsWeb['body']['data']['offWebshopCategories'] ?? [], 'name'), static fn (string $n): bool => $n === 'Bûches' || stripos($n, 'B2B') === 0)) === []
         && array_keys($horsWeb['body']['data']['products'] ?? []) !== [] && array_column($horsWeb['body']['data']['products'], 'id') === array_keys($prods),
     json_encode($horsWeb['body']['data']['offWebshopCategories'] ?? $horsWeb['body']));
-// « ↻ Relire le webshop » : `relire=1` relit l'ERP au lieu de la lecture gardée (ici vidée exprès) et la remplace.
-$pdo->exec("UPDATE mar_catalogue_cache SET payload = '[]', read_at = UTC_TIMESTAMP() WHERE cle LIKE 'produits:%'");
-$pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:0', '[]', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload = '[]'");
+// En direct (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API ») : `relire=1`
+// (l'ancien « ↻ Relire le webshop ») reste accepté, sans effet ; rien n'est plus écrit dans `mar_catalogue_cache`.
+$cacheAvant = (int) $pdo->query('SELECT COUNT(*) FROM mar_catalogue_cache')->fetchColumn();
 $avecRelire = call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => $catA . ',' . $catB, 'relire' => '1']);
-$videes = (int) $pdo->query("SELECT COUNT(*) FROM mar_catalogue_cache WHERE cle LIKE 'produits:%' AND cle <> 'produits:0' AND payload = '[]'")->fetchColumn();
-$relues = (int) $pdo->query("SELECT COUNT(*) FROM mar_catalogue_cache WHERE cle LIKE 'produits:%' AND cle <> 'produits:0' AND payload <> '[]'")->fetchColumn();
-check('catalogues : « relire=1 » ignore la lecture gardée et la remplace ; « relire=2 » refusé (422)',
-    $avecRelire['status'] === 200 && count($avecRelire['body']['data']['products'] ?? []) > 0 && $videes === 0 && $relues > 0
-        && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['relire' => '2'])['status'] === 422,
-    json_encode([$videes, $relues, count($avecRelire['body']['data']['products'] ?? [])]));
-$pdo->exec("DELETE FROM mar_catalogue_cache WHERE cle = 'produits:0'");
+$sansRelire = call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => $catA . ',' . $catB]);
+check('catalogues : « relire=1 » accepté sans effet (même réponse) ; « relire=2 » refusé (422) ; `mar_catalogue_cache` n’est plus écrite',
+    $avecRelire['status'] === 200 && count($avecRelire['body']['data']['products'] ?? []) > 0
+        && array_column($avecRelire['body']['data']['products'], 'priceCents', 'id') === array_column($sansRelire['body']['data']['products'] ?? [], 'priceCents', 'id')
+        && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['relire' => '2'])['status'] === 422
+        && (int) $pdo->query('SELECT COUNT(*) FROM mar_catalogue_cache')->fetchColumn() === $cacheAvant,
+    json_encode([$avecRelire['status'], $cacheAvant]));
+// Une lecture n'est plus gardée d'une requête à l'autre : le faux ERP change de prix entre deux appels, le catalogue suit
+// aussitôt ; l'ERP en panne, l'erreur est dite et l'ancien prix n'est pas servi.
+$prixDirect = '4.00';
+$tfbDirect = static function (string $url, array $entetes = [], int $delai = 5, string $methode = 'GET', ?string $corps = null) use (&$prixDirect, $tfbCat): array {
+    if ((string) parse_url($url, PHP_URL_PATH) === '/api/v1/shops/9104/products/available') {
+        if ($prixDirect === 'panne') {
+            return [503, 'Service Unavailable'];
+        }
+        $fete = ['id' => 600, 'name' => 'Viennoiseries de fête'];
+        return [200, (string) json_encode([['id' => 13, 'name' => 'Cougnou 500 g', 'is_active' => 1, 'id_category' => 600, 'category_name' => $fete['name'], 'category' => $fete,
+            'portion_price' => $prixDirect, 'webshop' => ['price_gross' => $prixDirect]]])];
+    }
+    return $tfbCat($url, $entetes, $delai, $methode, $corps);
+};
+$directRouter = new Router();
+$directRouter->get('/api/v1/marketing/catalogue-products', [new \Marketing\Controller\CatalogueController(new \Marketing\Service\CatalogueService(
+    new \Marketing\Repository\CatalogueRepository(),
+    new \Marketing\Repository\WebshopCatalogueRepository(new \Marketing\Support\ErpClient($tfbDirect))
+)), 'products']);
+$prixDe13 = static fn (array $r): ?int => array_column($r['body']['data']['products'] ?? [], 'priceCents', 'id')[13] ?? null;
+$direct1 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$prixDirect = '4.50';
+$direct2 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$prixDirect = 'panne';
+$direct3 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$erreur3 = (string) ($direct3['body']['data']['shops'][0]['error'] ?? '');
+check('catalogues en direct : le prix changé dans l’ERP se lit à l’appel suivant (aucune lecture gardée)',
+    $prixDe13($direct1) === 400 && $prixDe13($direct2) === 450, json_encode([$prixDe13($direct1), $prixDe13($direct2)]));
+check('catalogues en direct : l’ERP en panne — l’erreur est dite (503), l’ancien prix n’est pas servi, aucune date de lecture',
+    $direct3['status'] === 200 && str_contains($erreur3, '503') && $prixDe13($direct3) !== 450
+        && array_key_exists('readAt', $direct3['body']['data']['shops'][0] ?? []) && $direct3['body']['data']['shops'][0]['readAt'] === null,
+    json_encode([$erreur3, $prixDe13($direct3)]));
 check('catalogues : paramètre illisible (422)', call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => 'a'])['status'] === 422
     && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['pirate' => '1'])['status'] === 422);
 
@@ -5637,14 +5669,14 @@ check('boutique : lien d\'impression signé (48 h) — la page du Marketing comp
     $lien['status'] === 201 && str_contains((string) ($lien['body']['data']['url'] ?? ''), '/catalogue/?t=') && $imprime['status'] === 200
         && ($imprime['body']['data']['version']['lang'] ?? '') === 'nl' && ($imprime['body']['data']['version']['shop']['erpShopId'] ?? 0) === 9104,
     json_encode([$lien['body'], $imprime['body']['error'] ?? null]));
-// Ce qui s'imprime relit TF Buddy (29/11/2026, « il faut absolument relire les api ») : une copie gardée, vidée exprès et
-// datée de maintenant, est remplacée par la lecture au lieu d'être servie.
-$pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:9104', '[]', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload = '[]', read_at = UTC_TIMESTAMP()");
+// Ce qui s'imprime relit TF Buddy (29/11/2026, « il faut absolument relire les api ») : en direct, comme tout (02/12/2026).
+$appelsAvantImpression = count($appelsCat);
 $imprimeFrais = call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $token);
-$relu9104 = (string) $pdo->query("SELECT payload FROM mar_catalogue_cache WHERE cle = 'produits:9104'")->fetchColumn();
-check('impression : le PDF relit TF Buddy (prix, promotions), jamais la copie gardée',
-    $imprimeFrais['status'] === 200 && $relu9104 !== '[]' && $relu9104 !== '' && count($imprimeFrais['body']['data']['pages'] ?? []) === count($imprime['body']['data']['pages'] ?? []),
-    json_encode([$imprimeFrais['status'], strlen($relu9104)]));
+$relusImpression = array_slice($appelsCat, $appelsAvantImpression);
+check('impression : le PDF relit TF Buddy en direct (produits de la boutique), même nombre de pages',
+    $imprimeFrais['status'] === 200 && array_filter($relusImpression, static fn (string $u): bool => str_contains($u, '/shops/9104/products/available')) !== []
+        && count($imprimeFrais['body']['data']['pages'] ?? []) === count($imprime['body']['data']['pages'] ?? []),
+    json_encode([$imprimeFrais['status'], count($relusImpression)]));
 $falsifie = substr($token, 0, -2) . (str_ends_with($token, 'AA') ? 'BB' : 'AA');
 $expire = $catService->printToken($idMien, 'fr', time() - 200000)['token'] ?? '';
 check('boutique : lien falsifié, expiré ou mal formé (404)', call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $falsifie)['status'] === 404
@@ -6024,7 +6056,9 @@ call($catRouter, 'POST', '/api/v1/marketing/catalogue-charter/publications', [],
 AuthContext::set(1, 'BRAND_ADMIN', 1);
 $appelsAvant = count($appelsCat);
 call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document');
-check('catalogues : les lectures du webshop sont gardées (pas de nouvel appel à TFBuddy)', count($appelsCat) === $appelsAvant, (string) (count($appelsCat) - $appelsAvant));
+$relusDocument = array_slice($appelsCat, $appelsAvant);
+check('catalogues : chaque composition relit TFBuddy en direct, et une même lecture n’est pas faite deux fois dans la requête',
+    $relusDocument !== [] && count($relusDocument) === count(array_unique($relusDocument)), json_encode($relusDocument));
 $e1 = call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idCat);
 $e2 = call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idCat);
 check('catalogues : supprimé (204), puis introuvable (404)', $e1['status'] === 204 && $e2['status'] === 404);

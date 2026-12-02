@@ -275,40 +275,15 @@ final class CatalogueService
     /**
      * Les produits du webshop des boutiques données, réunis par produit : nom FR/NL, photo,
      * catégorie, gammes, et le prix de chaque boutique qui le vend. Un produit absent d'une
-     * boutique n'a pas de prix pour elle.
+     * boutique n'a pas de prix pour elle. Tout est lu EN DIRECT dans l'ERP (02/12/2026, client : « je ne veux pas de
+     * cache, seulement du direct API ») ; les lectures indépendantes partent ensemble.
      *
      * @param list<array{id:int, name:string, erpShopId:?int}> $shops
      * @return array<string,mixed>
      */
-    /**
-     * Une composition qui relit TF Buddy (produits, prix, promotions, remises programmées) au lieu de sa copie gardée
-     * (29/11/2026, Sam, sur le bon de commande : « la promotion a changé à chaque fois, il faut absolument relire les
-     * api ») : ce qui s'imprime — le PDF du catalogue et le bon de commande — ne part jamais d'une lecture de 15 minutes.
-     *
-     * @template T
-     * @param callable(): T $compose
-     * @return T
-     */
-    public function fresh(callable $compose): mixed
+    public function webshopProducts(array $shops): array
     {
-        $this->webshop->relire();
-        try {
-            return $compose();
-        } finally {
-            $this->webshop->relire(false);
-        }
-    }
-
-    public function webshopProducts(array $shops, bool $relire = false): array
-    {
-        if ($relire) {
-            $this->webshop->relire();
-            try {
-                return $this->webshopProducts($shops);
-            } finally {
-                $this->webshop->relire(false);
-            }
-        }
+        $this->webshop->prechargerCatalogue(array_values(array_filter(array_map(static fn (array $s): ?int => $s['erpShopId'], $shops))));
         $byId = [];
         $categories = [];
         $read = [];
@@ -431,7 +406,8 @@ final class CatalogueService
         usort($categoryOrder, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
         usort($products, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 
-        $gammes = $this->webshop->gammes()['gammes'];
+        $gammesRead = $this->webshop->gammes();
+        $gammes = $gammesRead['gammes'];
         foreach ($products as &$product) {
             $product['availability'] = self::availabilityOf($product, array_column($gammes, null, 'id'));
         }
@@ -449,6 +425,8 @@ final class CatalogueService
             'shops'       => $read,
             'offers'      => array_map(fn (array $o): array => $this->offerOut($o, array_column($products, null, 'id'), null, 'fr'), $offers['offers']),
             'offersError' => $offers['error'],
+            // Les gammes illisibles dans TFBuddy : dites, jamais remplacées en silence.
+            'gammesError' => $gammesRead['error'],
         ];
     }
 
@@ -4181,6 +4159,9 @@ final class CatalogueService
             if ($read['error'] !== null) {
                 $warnings[] = ['code' => 'WEBSHOP_UNREADABLE', 'message' => sprintf('Webshop de %s illisible : %s', $read['name'], $read['error'])];
             }
+        }
+        if ($data['gammesError'] !== null) {
+            $warnings[] = ['code' => 'GAMMES_UNREADABLE', 'message' => 'Gammes de TFBuddy illisibles : ' . $data['gammesError']];
         }
 
         $chosen = [];

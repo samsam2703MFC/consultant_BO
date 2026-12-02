@@ -809,10 +809,13 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
     window.scrollTo({ top: 0 })
   }
 
-  /** « ↻ Relire le webshop » : 0 = lecture gardée (30 min), puis chaque clic relit l'ERP. */
+  /**
+   * « ↻ Recharger » : tout est lu en direct dans l'ERP (02/12/2026, plus de lecture gardée) ; le bouton relit le webshop
+   * et recompose l'aperçu sans quitter l'écran (un prix ou une promotion changés pendant qu'il est ouvert).
+   */
   const [reread, setReread] = useState(0)
   const webshop = useAsync(
-    () => api.getWebshopProducts(cat.owner === 'boutique' && cat.shop ? [cat.shop.id] : cat.shopIds, reread > 0),
+    () => api.getWebshopProducts(cat.owner === 'boutique' && cat.shop ? [cat.shop.id] : cat.shopIds),
     [cat.shopIds.join(','), cat.owner, reread],
   )
   // Le webshop relu : l'aperçu se recompose avec les produits, prix et promotions à jour.
@@ -1228,9 +1231,9 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
           className="btn btn--sm catv-reread"
           disabled={webshop.loading}
           onClick={() => setReread((n) => n + 1)}
-          title={`Relit tout de suite le webshop (produits, catégories, prix, photos, gammes et promotions) au lieu de la lecture gardée 30 minutes.${readAtLabel ? ` Dernière lecture : ${readAtLabel}.` : ''}`}
+          title={`Relit le webshop (produits, catégories, prix, photos, gammes et promotions) et recompose l’aperçu. Tout est lu en direct dans l’ERP, sans copie gardée.${readAtLabel ? ` Dernière lecture : ${readAtLabel}.` : ''}`}
         >
-          {webshop.loading ? 'Lecture…' : '↻ Relire le webshop'}
+          {webshop.loading ? 'Lecture…' : '↻ Recharger'}
         </button>
       </div>
       {webshop.loading ? <p className="muted">Lecture du webshop…</p> : null}
@@ -1240,6 +1243,7 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
           Webshop de {s.name} illisible : {s.error}
         </p>
       ))}
+      {webshop.data?.gammesError ? <p className="catv-warn">Gammes de TFBuddy illisibles : {webshop.data.gammesError}</p> : null}
       <div className="catv-products">
         {[...groups.entries()].map(([group, entries]) => {
           const sellable = entries.filter(({ product }) => product !== null)

@@ -182,6 +182,7 @@ final class CatalogueController
             }
             $ids[] = (int) $part;
         }
+        // `relire=1` (l'ancien « ↻ Relire le webshop ») reste accepté, sans effet : tout est lu en direct (02/12/2026).
         $relire = (string) ($request->query['relire'] ?? '');
         if ($relire !== '' && $relire !== '1') {
             return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => 'relire', 'message' => '« 1 » seulement.']]);
@@ -192,7 +193,7 @@ final class CatalogueController
             }
         }
 
-        return Envelope::ok($this->service->webshopProducts($this->service->shops($ids), $relire === '1'));
+        return Envelope::ok($this->service->webshopProducts($this->service->shops($ids)));
     }
 
     /** `GET …/catalogue-charter` */

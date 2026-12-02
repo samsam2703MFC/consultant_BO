@@ -2215,7 +2215,7 @@ export function getWebshopNav(shop: number): Promise<WebshopNav> {
 /**
  * Le catalogue du webshop avec ses images, tel que « Créer un post » le présente : photo de chaque
  * produit, illustration de chaque rayon et de chaque catégorie, photo de chaque gamme. Lu par le
- * module Social dans TFBuddy (30 min de cache), sans boutique : la structure seule, sans prix.
+ * module Social dans TFBuddy, relu en direct (`forcer`), sans boutique : la structure seule, sans prix.
  */
 export interface WebshopCatalogue {
   groupes: Array<{ id: number; name: string; image: string | null; cats: number[]; n: number }>
@@ -2226,7 +2226,9 @@ export interface WebshopCatalogue {
 }
 
 export function getWebshopCatalogue(): Promise<WebshopCatalogue> {
-  return request<WebshopCatalogue>(`${SOCIAL_ROOT}/api/v1/social/catalogue/nav`)
+  // `forcer` : Social relit TFBuddy au lieu de sa lecture gardée 30 minutes — la médiathèque des catalogues est en direct
+  // (02/12/2026, « seulement du direct API »).
+  return request<WebshopCatalogue>(`${SOCIAL_ROOT}/api/v1/social/catalogue/nav`, { query: { forcer: 1 } })
 }
 
 /** Adresse absolue d'un fichier servi par le module Social (les illustrations du design system). */
@@ -3205,7 +3207,8 @@ export interface WebshopProducts {
   /** Promotions et bundles de TFBuddy qui valent pour le réseau ou l'une des boutiques. */
   offers?: WebshopOffer[]
   /** TFBuddy illisible pour les promotions : la raison. */
-  offersError?: string | null
+  offersError?: string | null  /** TFBuddy illisible pour les gammes : la raison (lues en direct, jamais remplacées en silence). */
+  gammesError?: string | null
 }
 
 export interface CatalogueShopInfo {
@@ -3792,10 +3795,9 @@ export async function getCataloguePrint(token: string): Promise<CatalogueDocumen
   return (await request<Envelope<CatalogueDocument>>(`${API_ROOT}/api/v1/public/marketing/catalogue-prints/${encodeURIComponent(token)}`, { anonymous: true })).data
 }
 
-/** `relire` : ignore les lectures gardées (30 min) et relit le webshop, les gammes et les promotions. */
-export async function getWebshopProducts(shopIds: number[], relire = false): Promise<WebshopProducts> {
+/** Le webshop, les gammes et les promotions, lus EN DIRECT dans l'ERP à chaque appel (02/12/2026 : plus de lecture gardée). */
+export async function getWebshopProducts(shopIds: number[]): Promise<WebshopProducts> {
   const query: Record<string, string> = shopIds.length ? { shopIds: shopIds.join(',') } : {}
-  if (relire) query.relire = '1'
   return (await request<Envelope<WebshopProducts>>(`${BASE}/catalogue-products`, { query })).data
 }
 

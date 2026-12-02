@@ -9,6 +9,7 @@ use Marketing\Support\Config;
 use Marketing\Support\Database;
 use Marketing\Support\Keys;
 use Marketing\Support\ErpClient;
+use Marketing\Support\RequestScope;
 use RuntimeException;
 use Throwable;
 
@@ -28,17 +29,15 @@ use Throwable;
  *    (swagger de l'ERP : avec `webshop`, seules les périodes dont `webshop_active` est vrai) ;
  *  - `GET /api/v1/public/shops`, à défaut `GET /api/v1/shops` — adresse, horaires, téléphone.
  *
- * Gardé quelques minutes dans `mar_catalogue_cache` (un cache, pas une copie). TFBuddy muet :
- * la dernière lecture gardée, si elle existe, et l'erreur est rendue avec elle.
+ * En DIRECT (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API ») : chaque
+ * requête relit l'ERP. Seul reste un mémo le temps de la requête (une même lecture n'est pas faite deux fois pour
+ * composer un même document), vidé à chaque requête (`RequestScope`). TFBuddy muet : l'erreur est rendue, avec des
+ * listes vides — jamais une ancienne lecture présentée comme fraîche. La table `mar_catalogue_cache` (les lectures
+ * gardées 15 à 30 minutes d'avant) n'est plus ni lue ni écrite ; elle reste en base (aucune table supprimée en migration).
+ * Les lectures indépendantes partent ensemble (`precharger`, `ErpClient::getMany`).
  */
 final class WebshopCatalogueRepository
 {
-    /** Catalogue d'une boutique : 30 minutes, comme Social. */
-    private const TTL_PRODUCTS = 1800;
-
-    /** Gammes et boutiques : 15 minutes. */
-    private const TTL_REFERENCES = 900;
-
     private const INCLUDE = 'webshop,portions,availability_periods,webshop_availability';
 
     /** Les promotions qu'un catalogue montre (swagger de l'ERP, réalm admin). Les campagnes de bons n'y vont pas. */
@@ -49,18 +48,100 @@ final class WebshopCatalogueRepository
         'scheduledDiscount' => '/api/v1/admin/promotions/scheduled-product-discount',
     ];
 
-    /** Lectures déjà faites pendant la requête. @var array<string, array{data:array<mixed>, error:?string}> */
+    /** Lectures déjà mises en forme pendant la requête. @var array<string, array{data:array<mixed>, error:?string, readAt:?string}> */
     private array $memo = [];
 
-    /** « ↻ Relire le webshop » : la prochaine lecture ignore les lectures gardées et les remplace. */
-    private bool $relire = false;
+    /** Réponses brutes de l'ERP pendant la requête (chemin + paramètres → corps décodé). @var array<string, array<mixed>|Throwable> */
+    private array $bruts = [];
 
+    /** Les lectures en échec des deux comptes (ERP du Marketing, puis Social) : l'erreur, sans réessayer. @var array<string, RuntimeException> */
+    private array $echecs = [];
+
+    /** La requête à qui appartiennent les mémos (`RequestScope::id()` et le nombre de `purge()`). */
+    private string $portee = '';
+
+    /** Le nombre d'appels à `purge()` : un mémo d'avant n'est plus valable. */
+    private static int $purges = 0;
+
+    /**
+     * Oublie les lectures de la requête : la suivante relit l'ERP. Les lectures étant faites en direct, il ne sert plus
+     * qu'à recommencer une composition dans la même requête ; `false` ne fait rien (gardé pour les appelants d'avant).
+     */
     public function relire(bool $oui = true): void
     {
-        $this->relire = $oui;
         if ($oui) {
             $this->memo = [];
+            $this->bruts = [];
+            $this->echecs = [];
         }
+    }
+
+    /** Les mémos ne valent que pour la requête en cours. */
+    private function portee(): void
+    {
+        $now = RequestScope::id() . ':' . self::$purges;
+        if ($now !== $this->portee) {
+            $this->portee = $now;
+            $this->relire();
+        }
+    }
+
+    /** @param array<string, string|int|null> $query */
+    private static function cle(string $path, array $query): string
+    {
+        $q = array_filter($query, static fn ($v): bool => $v !== null && $v !== '');
+        ksort($q);
+
+        return $path . '?' . http_build_query($q);
+    }
+
+    /**
+     * Envoie ENSEMBLE des lectures indépendantes (cURL multi) et garde leurs réponses pour la requête : les lectures qui
+     * suivent (`products`, `gammes`, `promotions`…) les trouvent sans attendre. Une lecture en échec est refaite par
+     * `lire()` (compte de Social), comme avant.
+     *
+     * @param list<array{0:string, 1:array<string, string|int|null>}> $requests
+     */
+    private function precharger(array $requests): void
+    {
+        $this->portee();
+        $todo = [];
+        foreach ($requests as [$path, $query]) {
+            $cle = self::cle($path, $query);
+            if (!array_key_exists($cle, $this->bruts) && !isset($this->echecs[$cle])) {
+                $todo[$cle] = [$path, $query];
+            }
+        }
+        if (count($todo) < 2) {
+            return;
+        }
+        foreach ($this->erp->getMany($todo) as $cle => $reponse) {
+            $this->bruts[$cle] = $reponse;
+        }
+    }
+
+    /**
+     * Ce qu'une composition de catalogue va lire, envoyé d'un coup : les produits de chaque boutique (FR et NL), les
+     * gammes, les boutiques et la première page de chaque famille de promotions.
+     *
+     * @param list<int> $erpShopIds
+     */
+    public function prechargerCatalogue(array $erpShopIds): void
+    {
+        $requests = [];
+        $query = ['webshop_active' => 1, 'alias_type' => 'webshop', 'include' => self::INCLUDE];
+        foreach (array_values(array_unique($erpShopIds)) as $id) {
+            foreach (['fr', 'nl'] as $lang) {
+                $requests[] = ['/api/v1/shops/' . $id . '/products/available', ['lang_code' => $lang] + $query];
+            }
+        }
+        $requests[] = ['/api/v1/product-availability-periods', ['lang_code' => 'fr', 'alias_type' => 'webshop']];
+        $requests[] = ['/api/v1/public/shops', []];
+        $requests[] = ['/api/v1/shops', []];
+        foreach (self::PROMOTION_FAMILIES as $path) {
+            $requests[] = [$path, ['status' => 'ACTIVE', 'limit' => 100, 'page' => 1]];
+        }
+        $this->precharger($requests);
     }
 
     /** @var null|callable(string $method, string $url, list<string> $headers, ?string $body): array{0:int,1:string} */
@@ -88,14 +169,26 @@ final class WebshopCatalogueRepository
      */
     private function lire(string $path, array $query = []): array
     {
-        try {
-            return $this->erp->get($path, $query);
-        } catch (Throwable $first) {
+        $this->portee();
+        $cle = self::cle($path, $query);
+        if (isset($this->echecs[$cle])) {
+            throw $this->echecs[$cle];
+        }
+        if (!array_key_exists($cle, $this->bruts)) {
             try {
-                return $this->lireViaSocial($path, $query);
-            } catch (Throwable $second) {
-                throw new RuntimeException($first->getMessage() . ' (accès de Social : ' . $second->getMessage() . ')', 0, $first);
+                $this->bruts[$cle] = $this->erp->get($path, $query);
+            } catch (Throwable $e) {
+                $this->bruts[$cle] = $e;
             }
+        }
+        $first = $this->bruts[$cle];
+        if (!$first instanceof Throwable) {
+            return $first;
+        }
+        try {
+            return $this->bruts[$cle] = $this->lireViaSocial($path, $query);
+        } catch (Throwable $second) {
+            throw $this->echecs[$cle] = new RuntimeException($first->getMessage() . ' (accès de Social : ' . $second->getMessage() . ')', 0, $first);
         }
     }
 
@@ -181,8 +274,10 @@ final class WebshopCatalogueRepository
      */
     public function products(int $erpShopId): array
     {
-        $read = $this->cached('produits:' . $erpShopId, self::TTL_PRODUCTS, function () use ($erpShopId): array {
+        $read = $this->direct('produits:' . $erpShopId, function () use ($erpShopId): array {
             $query = ['webshop_active' => 1, 'alias_type' => 'webshop', 'include' => self::INCLUDE];
+            // Le français et le néerlandais, ensemble.
+            $this->precharger([['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query], ['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query]]);
             $fr = ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query));
             $nl = [];
             $nlCats = [];
@@ -334,7 +429,7 @@ final class WebshopCatalogueRepository
      */
     public function gammes(): array
     {
-        $read = $this->cached('gammes', self::TTL_REFERENCES, function (): array {
+        $read = $this->direct('gammes', function (): array {
             $out = [];
             foreach (ErpClient::rows($this->lire('/api/v1/product-availability-periods', ['lang_code' => 'fr', 'alias_type' => 'webshop'])) as $row) {
                 if (empty($row['id']) || empty($row['is_active'])) {
@@ -373,7 +468,8 @@ final class WebshopCatalogueRepository
                     ];
                 }
                 if ($local !== []) {
-                    return ['gammes' => $local, 'error' => null];
+                    // Dit, jamais en silence : l'écran et le document montrent que les gammes viennent du Marketing.
+                    return ['gammes' => $local, 'error' => $read['error'] !== null ? $read['error'] . ' — gammes reprises du catalogue du Marketing.' : null];
                 }
             } catch (Throwable) {
                 // rien de plus à proposer : l'erreur de TFBuddy reste dite
@@ -390,7 +486,7 @@ final class WebshopCatalogueRepository
      */
     public function shop(int $erpShopId): array
     {
-        $read = $this->cached('boutiques', self::TTL_REFERENCES, function (): array {
+        $read = $this->direct('boutiques', function (): array {
             $rows = [];
             $errors = [];
             foreach (['/api/v1/public/shops', '/api/v1/shops'] as $path) {
@@ -476,10 +572,25 @@ final class WebshopCatalogueRepository
      */
     public function promotions(): array
     {
-        $read = $this->cached('promotions', self::TTL_REFERENCES, function (): array {
+        $read = $this->direct('promotions', function (): array {
             $normalizer = new \Marketing\Service\ErpPromotionService();
             $offers = [];
             $errors = [];
+            // Les listes des quatre familles, ensemble ; puis toutes les fiches, ensemble (la liste ne porte que l'en-tête).
+            $this->precharger(array_map(static fn (string $path): array => [$path, ['status' => 'ACTIVE', 'limit' => 100, 'page' => 1]], array_values(self::PROMOTION_FAMILIES)));
+            $fiches = [];
+            foreach (self::PROMOTION_FAMILIES as $path) {
+                try {
+                    foreach (ErpClient::rows($this->lire($path, ['status' => 'ACTIVE', 'limit' => 100, 'page' => 1]), ['items']) as $row) {
+                        if (isset($row['id'])) {
+                            $fiches[] = [$path . '/' . rawurlencode((string) $row['id']), []];
+                        }
+                    }
+                } catch (Throwable) {
+                    // dite plus bas, famille par famille
+                }
+            }
+            $this->precharger($fiches);
             foreach (self::PROMOTION_FAMILIES as $family => $path) {
                 try {
                     $rows = [];
@@ -533,7 +644,7 @@ final class WebshopCatalogueRepository
      */
     public function activeScheduledDiscounts(int $erpShopId): array
     {
-        $read = $this->cached('remises-actives:' . $erpShopId, self::TTL_REFERENCES, function () use ($erpShopId): array {
+        $read = $this->direct('remises-actives:' . $erpShopId, function () use ($erpShopId): array {
             $ids = [];
             foreach (ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/scheduled-product-discounts/active'), ['items']) as $row) {
                 $id = $row['id_promotion'] ?? $row['promotion_id'] ?? (is_array($row['promotion'] ?? null) ? ($row['promotion']['id'] ?? null) : null) ?? $row['id'] ?? null;
@@ -545,7 +656,7 @@ final class WebshopCatalogueRepository
             return ['ids' => array_values(array_unique($ids))];
         });
 
-        return ['ids' => $read['error'] !== null && $read['readAt'] === null ? null : ($read['data']['ids'] ?? null), 'error' => $read['error']];
+        return ['ids' => $read['error'] !== null ? null : ($read['data']['ids'] ?? null), 'error' => $read['error']];
     }
 
     private static function image(mixed $value): ?string
@@ -556,59 +667,28 @@ final class WebshopCatalogueRepository
     }
 
     /**
-     * Une lecture gardée : en mémoire pour la requête, en base pour quelques minutes. En échec,
-     * la dernière lecture gardée revient avec l'erreur ; sans elle, une liste vide et l'erreur.
+     * Une lecture en direct : l'ERP est appelé, et la réponse mise en forme reste pour la requête (une même lecture
+     * n'est pas refaite pour composer le même document). En échec : une liste vide et l'erreur — aucune ancienne copie.
      *
      * @param callable(): array<mixed> $read
      * @return array{data: array<mixed>, error: ?string, readAt: ?string}
      */
-    private function cached(string $key, int $ttl, callable $read): array
+    private function direct(string $key, callable $read): array
     {
+        $this->portee();
         if (isset($this->memo[$key])) {
             return $this->memo[$key];
         }
-
-        $row = null;
         try {
-            $statement = Database::connection()->prepare('SELECT payload, read_at FROM mar_catalogue_cache WHERE cle = :cle');
-            $statement->execute(['cle' => $key]);
-            $row = $statement->fetch() ?: null;
-        } catch (Throwable) {
-            $row = null;
-        }
-
-        $fresh = !$this->relire && $row !== null && strtotime((string) $row['read_at'] . ' UTC') >= time() - $ttl;
-        if ($fresh) {
-            $data = json_decode((string) $row['payload'], true);
-            if (is_array($data)) {
-                return $this->memo[$key] = ['data' => $data, 'error' => null, 'readAt' => gmdate('c', (int) strtotime((string) $row['read_at'] . ' UTC'))];
-            }
-        }
-
-        try {
-            $data = $read();
-            $now  = gmdate('Y-m-d H:i:s');
-            $save = Database::connection()->prepare(
-                'INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES (:cle, :payload, :read_at)
-                 ON DUPLICATE KEY UPDATE payload = VALUES(payload), read_at = VALUES(read_at)'
-            );
-            $save->execute(['cle' => $key, 'payload' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'read_at' => $now]);
-
-            return $this->memo[$key] = ['data' => $data, 'error' => null, 'readAt' => gmdate('c', (int) strtotime($now . ' UTC'))];
+            return $this->memo[$key] = ['data' => $read(), 'error' => null, 'readAt' => gmdate('c')];
         } catch (Throwable $e) {
-            $old = $row !== null ? json_decode((string) $row['payload'], true) : null;
-
-            return $this->memo[$key] = [
-                'data'   => is_array($old) ? $old : [],
-                'error'  => $e->getMessage(),
-                'readAt' => is_array($old) ? gmdate('c', (int) strtotime((string) $row['read_at'] . ' UTC')) : null,
-            ];
+            return $this->memo[$key] = ['data' => [], 'error' => $e->getMessage(), 'readAt' => null];
         }
     }
 
-    /** Oublie les lectures (tests). */
+    /** Oublie les lectures de la requête en cours, pour tous les objets (tests : une « nouvelle requête »). */
     public static function purge(): void
     {
-        Database::connection()->exec('DELETE FROM mar_catalogue_cache');
+        self::$purges++;
     }
 }
