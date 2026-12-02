@@ -501,8 +501,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   « ressources humaines », « spécialiste RH ».
 - **Les agents à faire défiler sur l'écran principal** (01/12/2026, Sam : « je dois pouvoir swiper sur l'écran principal tous
   les agents un par un, en voyant directement quelle est leur humeur du jour ») : au repos, un glissement à gauche ou à droite
-  (ou les flèches, ou les points sous le robot) passe de Troop à chaque agent : son portrait à son humeur du jour, son nom,
-  « Hn · humeur · score % », son ton, l'heure de la mesure (`montrerAgent`, `pointsAgents` d'`app.js`). Les données :
+  (ou les flèches) passe de Troop à chaque agent : son portrait à son humeur du jour, son nom, et la VIGNETTE (`vignette` :
+  une petite jauge ronde du score sur 150 %, à la couleur de l'humeur, le score au centre ; l'humeur et le ton à côté), l'heure
+  de la mesure (`montrerAgent` d'`app.js`). L'ANNEAU (Sam : « retravailler le swipe, avec des mini Troopers de plus en plus
+  petits qui vont en cercle ») : Troop et les agents en mini, chacun à son humeur, sur un cercle vu en perspective autour des
+  pieds du poste montré (plus petits et pâles derrière) ; il tourne au glissement, un mini touché vient au centre
+  (`pointsAgents`, `#anneau`). Les données :
   `accueil.php` → `agents` (au siège seulement), `tr_humeurs_du_jour` (src/jauges.php : la dernière mesure si elle est
   d'aujourd'hui, jamais de calcul à l'ouverture). Elles restent fraîches : l'horloge (worker `rapports`, toutes les 5 min)
   remesure les postes dont la mesure a plus d'une heure, 3 à la fois, les plus anciennes d'abord (`tr_humeurs_rafraichir` ;

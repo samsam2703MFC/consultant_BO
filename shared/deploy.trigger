@@ -480,3 +480,4 @@
 2026-11-29T21:23:04Z Trooper : la bande des postes, horizontale, la couleur de l'humeur en ombre
 2026-11-29T21:33:14Z Trooper : la pastille des postes centrée sous l'avatar
 2026-12-02T19:35:09Z Trooper : les agents à faire défiler sur l'écran principal, et les positions de Troop au repos
+2026-12-02T19:39:22Z Trooper : l'anneau des agents et la vignette de leur humeur du jour
