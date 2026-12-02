@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageCountAuto } from './PageCountAuto'
 import type { CSSProperties, DragEvent as ReactDragEvent, ReactNode } from 'react'
 import * as api from '../../lib/api/module'
 import type { Catalogue, CatalogueDocument, CatalogueHeader, CatalogueLang, CatalogueLayout, CataloguePageCount, CatalogueTemplate } from '../../lib/api/module'
@@ -293,8 +294,9 @@ function StepCatalogue(p: WizardProps) {
           </div>
           <div className="wz-row">
             <span>Pages</span>
-            <Seg label="Pages" value={cat.pageCount} options={PAGE_COUNTS.map((x) => [x, String(x)])} disabled={busy} onChange={(pageCount) => change({ pageCount })} />
-            <small>Toujours par 2, dont 4 de la marque : {cat.pageCount - BRAND_PAGES} pages de produits.</small>
+            <PageCountAuto cat={cat} onChange={change} disabled={busy}>
+              <Seg label="Pages" value={cat.pageCount} options={PAGE_COUNTS.map((x) => [x, String(x)])} disabled={busy} onChange={(pageCount) => change({ pageCount })} />
+            </PageCountAuto>
           </div>
           <div className="wz-row">
             <span>Langues</span>
@@ -387,7 +389,10 @@ function StepProducts(p: WizardProps) {
           <div className="wz-kick">Étape 2 · Produits</div>
           <p>
             Les produits du webshop, par catégorie : chaque catégorie cochée a ses pages ; les produits seuls vont en « Notre sélection ».{' '}
-            <b>{checked} produit{checked > 1 ? 's' : ''} choisi{checked > 1 ? 's' : ''}.</b>
+            <b>{checked} produit{checked > 1 ? 's' : ''} choisi{checked > 1 ? 's' : ''}.</b>{' '}
+            <span className="catv-pagecount-live" title={p.cat.pageCountFixed ? 'Nombre de pages fixé à la main (étape 1).' : 'Les 4 pages de la marque + les pages des catégories cochées, par 2 : il suit ce que vous cochez.'}>
+              {p.cat.pageCount} pages{p.cat.pageCountFixed ? ' (fixé)' : ' (calculé)'}
+            </span>
           </p>
         </div>
         {p.productsPanel}
@@ -921,17 +926,19 @@ function StepPresentation(p: WizardProps) {
               <div className="wz-opt__t">
                 Nombre de pages
                 <span className="wz-grow" />
-                <span className="wz-seg">
-                  {PAGE_COUNTS.map((x) => (
-                    <button key={x} type="button" className={x === cat.pageCount ? 'is-on' : ''} disabled={x - BRAND_PAGES < used || busy} onClick={() => setCount(x)}>
-                      {x}
-                    </button>
-                  ))}
-                </span>
+                <PageCountAuto cat={cat} onChange={change} disabled={busy}>
+                  <span className="wz-seg">
+                    {PAGE_COUNTS.map((x) => (
+                      <button key={x} type="button" className={x === cat.pageCount ? 'is-on' : ''} disabled={x - BRAND_PAGES < used || busy} onClick={() => setCount(x)}>
+                        {x}
+                      </button>
+                    ))}
+                  </span>
+                </PageCountAuto>
               </div>
               <small>
-                Toujours par 2, dont 4 de la marque.{' '}
-                {inner - used > 1 ? `À ${cat.pageCount - 2} pages, 2 pages libres partent.` : used === inner ? 'Toutes les pages de produits sont prises.' : '1 page libre : une photo ou l’illustration de la gamme la prend.'}
+                {cat.pageCountFixed ? 'Fixé à la main, toujours par 2, dont 4 de la marque. ' : 'Calculé : 4 pages de la marque + celles des catégories cochées, par 2. '}
+                {cat.pageCountFixed && inner - used > 1 ? `À ${cat.pageCount - 2} pages, 2 pages libres partent.` : used === inner ? 'Toutes les pages de produits sont prises.' : '1 page libre : une photo ou l’illustration de la gamme la prend.'}
               </small>
             </div>
             <div className="wz-opt">

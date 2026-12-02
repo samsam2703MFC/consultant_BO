@@ -917,9 +917,12 @@ gammes et prix sont relus dans TFBuddy par le client unique de l'ERP (`ErpClient
 (FR, puis NL pour les noms ; `webshop.price_gross` = prix du webshop de la boutique,
 `portion_price` = prix au comptoir, `availability_periods` = gammes ; cartons B2B écartés),
 `GET /api/v1/product-availability-periods` (gammes actives) et `GET /api/v1/public/shops`
-(adresse, horaires, téléphone ; `GET /api/v1/shops` en complément). Gardé 30 min (produits) et
-15 min (gammes, boutiques) dans `mar_catalogue_cache` — un cache, pas une copie ; TFBuddy muet :
-la dernière lecture, et l'erreur est dite (`WEBSHOP_UNREADABLE`). Campagne : les produits ERP de
+(adresse, horaires, téléphone ; `GET /api/v1/shops` en complément). **Lu en direct** depuis le 02/12/2026
+(client : « dans les catalogues, je ne veux pas de cache, seulement du direct API ») : plus de lecture gardée
+(avant : 30 min les produits, 15 min les gammes, les boutiques et les promotions, dans `mar_catalogue_cache`) ; une
+même lecture n'est pas refaite dans une requête (mémo vidé à chaque requête, `RequestScope`) et les lectures
+indépendantes partent ensemble (`ErpClient::getMany`, cURL multi). TFBuddy muet : des listes vides et l'erreur dite
+(`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`, `GAMMES_UNREADABLE`), jamais une ancienne copie. Campagne : les produits ERP de
 son offre (`mar_offer_item.sku_ref` = `erp-{id}`) et ses boutiques. Adresse du webshop (QR) :
 réglage `webshop_url` du module Social, à défaut `MAR_WEBSHOP_URL` ; sinon pas de QR, dit.
 
@@ -927,7 +930,8 @@ réglage `webshop_url` du module Social, à défaut `MAR_WEBSHOP_URL` ; sinon pa
 `shop_id`, source `gamme | campagne | choix` et sa référence, format, état
 `brouillon | pret | imprime`, exemplaires, réglages JSON validés : langues, boutiques des
 versions, nombre de pages `pageCount`, produits `{id, on}`, pages intérieures `{layout, category}`),
-`mar_catalogue_cache`. Migration 049 : `pageCount` posé une fois sur les catalogues d'avant (le plus
+`mar_catalogue_cache` (**plus ni lue ni écrite depuis le 02/12/2026** : gardée en base par prudence — aucune table
+n'est supprimée par une migration ; elle peut l'être plus tard, à part). Migration 049 : `pageCount` posé une fois sur les catalogues d'avant (le plus
 petit de 8 / 12 / 16 qui contient leurs pages intérieures + 4 ; aucune page retirée, une liste plus
 courte est complétée de pages vides à la lecture). La charte vit dans `mar_variable`
 (`catalogues.charte` : logo de la médiathèque, couleurs, couvertures par gamme avec une générique,
@@ -941,6 +945,20 @@ plus longue, `422 VALIDATION_FAILED` (`pages`) ; `[]` = répartition automatique
 fin SANS produit partent — sinon `422 CATALOGUE_PAGES_NOT_EMPTY` (une ligne par page) et rien n'est
 écrit. Le document rend `pageCount` pages : `cover`, `brand` (`slot: page2`), les pages intérieures,
 `brand` (`slot: penultimate`), `back` — les quatre de la marque `locked: true`.
+
+**Nombre de pages calculé (02/12/2026, v1.28).** Client : « le catalogue doit s'adapter au nombre de pages des
+catégories cochées (par paire, car c'est comme ça que ça s'imprime) ». Par défaut (`pageCountFixed` faux), le nombre
+se calcule à chaque `PUT` qui change `products`, `pages`, `shopIds` ou `gammeBlocks`, et à la création
+(`CatalogueService::autoSize`) : 4 pages de la marque + les pages qui portent des produits (selon leur mise en page) +
+les présentations de gamme + les pages libres de parité d'une présentation (gamme par gamme), arrondi au pair
+supérieur, 8 à 16. Une catégorie qui manque de place prend sa page (`placeCategories` ; gamme par gamme `autoBlocks`),
+une page qui ne porte plus rien part ; une seule page libre peut rester (parité, ou 8 pages au moins), celle qui a sa
+photo d'abord, à sa place. Au-delà de 16 : `422 CATALOGUE_PAGES_OVERFLOW` (les catégories sans place nommées), rien
+n'est écrit ; un catalogue qui débordait déjà (créé d'une grande gamme, à 16 pages) n'est pas bloqué pendant qu'on
+décoche. `pageCountFixed: true` (« Fixer le nombre de pages ») garde la règle ci-dessus (`pageCount` choisi) ; un
+`pageCount` envoyé seul (dashboard d'avant, dont le relais ne transmet pas `pageCountFixed`) est vérifié puis ignoré :
+le dashboard franchisé suit le calcul et lit le même document. Ni les leaflets et dépliants, ni un catalogue imprimé
+ne bougent. Écrans : « 12 pages (calculé) » et la case « Fixer le nombre de pages » (`PageCountAuto.tsx`).
 
 **Pages de présentation, gabarits, place libre (14 novembre 2026).** Demandes du client : « une
 page de présentation (seule ou avec liste de produits), templates et layout ; chaque gamme doit avoir
@@ -982,7 +1000,8 @@ et `eligible_product_ids` ; `reward_product_ids`, `reward_category_ids`, `discou
 `valid_from`/`valid_to`, `schedule[]`, `shop_scope_type`/`shop_ids` (texte « 4,5 » accepté),
 `activation_mode`. Version d'une boutique : `GET /api/v1/shops/{id}/scheduled-product-discounts/active` (non
 décrite par le swagger : identifiants `id_promotion`, `promotion_id` ou `id` ; illisible = la liste du
-réseau fait foi). Gardé 15 min (`mar_catalogue_cache`, clés `promotions`, `remises-actives:{id}`).
+réseau fait foi). Lu en direct (02/12/2026 ; gardé 15 min avant) : les listes des quatre familles ensemble, puis
+toutes les fiches ensemble.
 **Appliquées** : actives, pas « avec un bon seulement » (`VOUCHER_ONLY`), du réseau (version générale) ou de la
 boutique de la version, valables pendant que le catalogue circule (la période de sa première gamme datée,
 sinon dès aujourd'hui ; une promotion finie ne s'imprime jamais), touchant au moins un produit ou une
@@ -1057,12 +1076,12 @@ police ajoutée. `familyDrawingUrl` : le dessin de la famille du titre (vignette
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | GET | `/api/v1/marketing/catalogues` | liste paginée (`page`, `perPage` ≤ 100, `sort` ∈ `updatedAt, createdAt, title`, `filter[owner|status|shop][eq]`) |
-| POST | `/api/v1/marketing/catalogues` | création `{title, source{kind, ref}, format?, pageCount? (8 · 10 · 12 · 14 · 16), langs?, shopIds?, products?, pages?}` — `201`. v1.18 (21/11/2026, fusion des imprimés, étape 2) : `support?` (`catalogue` · `leaflet` · `depliant`, marque seule, format fixe A5 / A4) et `brochureTemplate?` (un modèle des brochures, `papier` par défaut) ; 422 `support`, `format`, `brochureTemplate` |
+| POST | `/api/v1/marketing/catalogues` | création `{title, source{kind, ref}, format?, pageCount? (8 · 10 · 12 · 14 · 16, pris seulement avec `pageCountFixed: true` depuis la v1.28 — sinon calculé), pageCountFixed?, langs?, shopIds?, products?, pages?}` — `201`. v1.18 (21/11/2026, fusion des imprimés, étape 2) : `support?` (`catalogue` · `leaflet` · `depliant`, marque seule, format fixe A5 / A4) et `brochureTemplate?` (un modèle des brochures, `papier` par défaut) ; 422 `support`, `format`, `brochureTemplate` |
 | GET / PUT / DELETE | `/api/v1/marketing/catalogues/{id}` | lecture, remplacement des champs présents (`pages: []` = répartition automatique), suppression `204` puis `404`. v1.18 : chaque catalogue porte `support`, `brochureTemplate`, `brochureTexts` (null pour un catalogue) ; en `PUT` d'un leaflet ou d'un dépliant, `brochureTemplate` et `brochureTexts` (`{fr|nl: {clé: texte}}`, 400 caractères, une langue envoyée remplace la sienne) ; le document d'un leaflet n'a qu'UNE page de produits (tous les produits cochés) ; le dashboard franchisé ne reçoit pas les leaflets ni les dépliants |
 | GET | `/api/v1/marketing/catalogue-brochures` | v1.19 (21/11/2026, fusion des imprimés, étape 3) — les brochures enregistrées des campagnes (`mar_campaign_brochure`, l'ancien générateur), paginées : campagne, format, support, modèle, produits cochés, date, `catalogueId` (le leaflet repris, null sinon). Marque seule. Création `POST …/catalogues` avec `fromBrochure: {campaignId, format}` (support du format, source = la campagne, réglages présents ; sinon 422 `fromBrochure`) : rejouée, rend le catalogue déjà repris en `200`. Les routes `…/campaigns/{id}/brochures` ne changent pas |
 | GET | `/api/v1/marketing/catalogues/{id}/document?shopId=&lang=` | la version mise en pages (couverture, pages, dernière page, alertes) |
 | GET / PUT | `/api/v1/marketing/catalogues/{id}/brand-pages` | v1.10 (21/11/2026) — les 4 pages de la marque PROPRES à un catalogue de la marque (couverture, page 2, avant-dernière, dernière) : `common` (celles de la charte publiée qu'il lit) et `own` (les siennes, null = suit la charte). PUT : chaque page entière ou null ; rangées dans `settings.brandPages` (sans migration) ; le document les prend sans publication, les autres catalogues ne bougent pas ; la copie adaptée par une boutique les garde. Catalogue de boutique `422` (`owner`), 404 inconnu, 422 nommé. v1.11 : une couverture (charte ou propre) porte `showShop` (vrai par défaut ; faux = pas de nom de boutique sous le titre). v1.12 : chaque page de la marque porte `look` {élément: {show, font, color}} (logo, titres, textes, QR, coordonnées…) et la couverture `kickerFr` / `kickerNl` ; au document, `look` sur chaque page, les éléments de données masqués n'y partent pas. v1.15 : élément `name` de la dernière page (le nom de la boutique, masquable seul) ; vérification `fit` : 850 à l'avant-dernière en gabarit A. v1.16 : police et couleur sur chaque champ de texte (QR, coordonnées, nom, légende), couleur du logo. v1.17 : dernière page `qrTarget` (webshop / business) et `qrLabelFr` / `qrLabelNl`, élément `delivery` ; charte `colors.rule` (filets, abricot) ; dessin `bureau` |
-| GET | `/api/v1/marketing/catalogue-products?shopIds=&relire=1` | le webshop des boutiques : par produit, le prix de chacune, le prix le plus répandu et les boutiques qui en ont un autre. v1.22 (27/11/2026) : `relire=1` relit l'ERP au lieu de la lecture gardée 30 min (« ↻ Relire le webshop » de l'étape 2). v1.21 (26/11/2026) : `offWebshopCategories` — familles du catalogue du Marketing dont aucun produit n'est sur ce webshop (nommées à l'étape 2, pas ajoutables) ; aussi dans `catalogue-products` de la boutique |
+| GET | `/api/v1/marketing/catalogue-products?shopIds=&relire=1` | le webshop des boutiques : par produit, le prix de chacune, le prix le plus répandu et les boutiques qui en ont un autre. v1.22 (27/11/2026) : `relire=1` relisait l'ERP au lieu de la lecture gardée 30 min ; v1.28 (02/12/2026) : tout est lu en direct, `relire=1` reste accepté sans effet (« ↻ Recharger » de l'étape 2), `gammesError` rendu. v1.21 (26/11/2026) : `offWebshopCategories` — familles du catalogue du Marketing dont aucun produit n'est sur ce webshop (nommées à l'étape 2, pas ajoutables) ; aussi dans `catalogue-products` de la boutique |
 | GET / PUT | `/api/v1/marketing/catalogue-charter` | la Charte des catalogues (v1.9 : police et couleur du titre et du sous-titre de chaque couverture) |
 | PUT | `/api/v1/marketing/catalogue-shops/{id}` | v1.9 (17/11/2026) — ce qu'une boutique imprime en plus à la dernière page et que l'ERP ne porte pas : second téléphone, webshop direct (le QR), logo (médiathèque), et (v1.13, 21/11/2026, migration 054) ses horaires des fêtes FR / NL `holidayHoursFr`, `holidayHoursNl` (600 caractères, plusieurs lignes ; `DocShop.holidayHours` au document), et (v1.14, migration 055) la page « Le magasin » (gabarit C de la dernière page) : `photoMediaId`, `mapsUrl` (vide : fait de l'adresse de l'ERP), `openingHoursFr` / `openingHoursNl` (vides : ceux de l'ERP) ; `DocShop.photoUrl`, `DocShop.mapsUrl` au document ; (v1.17, migration 056) catalogue « Bureaux » : `businessUrl` (le QR de commande entreprise), `deliveryHoursFr` / `deliveryHoursNl` (`DocShop.deliveryHours`) ; `mar_catalogue_shop_contact`. L'e-mail est lu dans l'ERP. Marque seule ; 404 boutique inconnue, 422 nommé |
 

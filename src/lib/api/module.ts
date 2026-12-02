@@ -3068,9 +3068,14 @@ export interface Catalogue {
   offers: CatalogueOfferRow[]
   /** La disponibilité (période, délai de commande) sous le prix ; vrai par défaut. */
   showAvailability: boolean
-  /** 8, 10, 12, 14 ou 16, les 4 pages de la marque comprises. */
+  /**
+   * 8, 10, 12, 14 ou 16, les 4 pages de la marque comprises. CALCULÉ (02/12/2026) d'après les catégories cochées, leur
+   * mise en page et les présentations, arrondi au pair supérieur — sauf `pageCountFixed`.
+   */
   pageCount: CataloguePageCount
   innerPageCount: number
+  /** « Fixer le nombre de pages » : `pageCount` est celui choisi à la main ; false : il se calcule. */
+  pageCountFixed: boolean
   /** Les pages de la marque que ce catalogue a à lui (v1.10) ; les autres suivent la charte publiée. */
   brandPagesOwn?: CatalogueBrandSlot[]
   /** Gamme par gamme (v1.23) : les blocs dans leur ordre ; null : les pages libres d'avant. */
@@ -3103,7 +3108,9 @@ export interface CatalogueCreate {
   /** `ref` : une gamme, ou plusieurs (liste d'identifiants, 8 au plus). */
   source: { kind: CatalogueSourceKind; ref?: number | number[] }
   format?: CatalogueFormat
+  /** Seulement avec `pageCountFixed: true` ; sinon le nombre de pages se calcule. */
   pageCount?: CataloguePageCount
+  pageCountFixed?: boolean
   langs?: CatalogueLang[]
   shopIds?: number[]
   products?: CatalogueProductRow[]
@@ -3112,7 +3119,7 @@ export interface CatalogueCreate {
   showAvailability?: boolean
 }
 
-export type CatalogueUpdate = Partial<Pick<Catalogue, 'title' | 'format' | 'pageCount' | 'langs' | 'shopIds' | 'products' | 'pages' | 'status' | 'printQty' | 'offers' | 'showAvailability'>> & {
+export type CatalogueUpdate = Partial<Pick<Catalogue, 'title' | 'format' | 'pageCount' | 'pageCountFixed' | 'langs' | 'shopIds' | 'products' | 'pages' | 'status' | 'printQty' | 'offers' | 'showAvailability'>> & {
   /** Gamme par gamme (v1.23) : les blocs (null : retour aux pages libres), les gammes validées, les présentations (null : retirée). */
   gammeBlocks?: number[] | null
   gammesOk?: number[]

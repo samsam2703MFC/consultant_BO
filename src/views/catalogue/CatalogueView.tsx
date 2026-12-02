@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageCountAuto } from './PageCountAuto'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -524,7 +525,6 @@ function NewCatalogue({
   const [choisies, setChoisies] = useState<number[]>([])
   const [campaign, setCampaign] = useState<number | null>(null)
   const [title, setTitle] = useState('')
-  const [pageCount, setPageCount] = useState<CataloguePageCount>(8)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -552,7 +552,8 @@ function NewCatalogue({
     try {
       const created = await api.createCatalogue({
         title: title.trim() || suggestion,
-        ...(leaflet ? { support } : { pageCount }),
+        // Le nombre de pages se calcule d'après les catégories cochées (02/12/2026) : rien à envoyer.
+        ...(leaflet ? { support } : {}),
         source: kind === 'choix' ? { kind } : kind === 'gamme' ? { kind, ref: choisies.length === 1 ? choisies[0] : choisies } : { kind, ref: campaign ?? 0 },
       })
       onCreated(created.id)
@@ -696,8 +697,10 @@ function NewCatalogue({
           ) : null}
           {leaflet ? null : (
             <div className="catv-field">
-              <span>Nombre de pages · dont 4 de la marque</span>
-              <PageCountChoice value={pageCount} onChange={setPageCount} />
+              <span>Nombre de pages</span>
+              <span className="catv-sub" title="Les 4 pages de la marque + les pages des catégories cochées, arrondi au nombre pair supérieur. Il peut se fixer ensuite.">
+                Calculé d’après les catégories cochées : 8 à 16, par 2
+              </span>
             </div>
           )}
           <label className="catv-field catv-field--grow">
@@ -1541,7 +1544,9 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
                 pages 3 à {docPages.length - 2} · {productsShown} produits
               </span>
             ) : null}
-            <PageCountChoice value={cat.pageCount} onChange={setPageCount} disabled={save.status === 'saving'} />
+            <PageCountAuto cat={cat} onChange={(patch) => change(patch)} disabled={save.status === 'saving'}>
+              <PageCountChoice value={cat.pageCount} onChange={setPageCount} disabled={save.status === 'saving'} />
+            </PageCountAuto>
             <button type="button" className="btn btn--sm" onClick={() => change({ pages: [] })} title={`Une catégorie après l’autre, sur les ${cat.innerPageCount} pages de produits`}>
               Répartir automatiquement
             </button>

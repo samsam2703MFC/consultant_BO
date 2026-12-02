@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageCountAuto } from './PageCountAuto'
 import type { CSSProperties, ReactNode } from 'react'
 import * as api from '../../lib/api/module'
 import type {
@@ -1365,15 +1366,20 @@ function FinalView(
             <div className="wz-opt__t">
               Nombre de pages
               <span className="wz-grow" />
-              <span className="wz-seg">
-                {PAGE_COUNTS.map((x) => (
-                  <button key={x} type="button" className={x === cat.pageCount ? 'is-on' : ''} disabled={x - BRAND_PAGES < used || busy} onClick={() => setCount(x)}>
-                    {x}
-                  </button>
-                ))}
-              </span>
+              <PageCountAuto cat={cat} onChange={p.change} disabled={busy}>
+                <span className="wz-seg">
+                  {PAGE_COUNTS.map((x) => (
+                    <button key={x} type="button" className={x === cat.pageCount ? 'is-on' : ''} disabled={x - BRAND_PAGES < used || busy} onClick={() => setCount(x)}>
+                      {x}
+                    </button>
+                  ))}
+                </span>
+              </PageCountAuto>
             </div>
-            <small>Toujours par 2, dont 4 de la marque · {inner - used} page{inner - used > 1 ? 's' : ''} libre{inner - used > 1 ? 's' : ''}.</small>
+            <small>
+              {cat.pageCountFixed ? 'Fixé à la main, toujours par 2' : 'Calculé : 4 pages de la marque + les présentations et les catégories cochées, par 2'}
+              {' '}· {inner - used} page{inner - used > 1 ? 's' : ''} libre{inner - used > 1 ? 's' : ''}.
+            </small>
           </div>
           <div className="wz-opt">
             <div className="wz-opt__t">

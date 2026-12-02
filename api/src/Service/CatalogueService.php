@@ -13,11 +13,11 @@ use Marketing\Support\Keys;
 /**
  * Les catalogues produits : règles, contraintes et composition.
  *
- * Un catalogue a de 8 à 16 pages, toujours un nombre pair (`pageCount` : 8, 10, 12, 14 ou 16, choisi à la
- * création, modifiable par 2). Quatre viennent
+ * Un catalogue a de 8 à 16 pages, toujours un nombre pair (`pageCount` : 8, 10, 12, 14 ou 16), CALCULÉ d'après les
+ * catégories cochées depuis le 02/12/2026 (`autoSize`) — ou fixé à la main (`pageCountFixed`). Quatre viennent
  * de la Charte des catalogues de la marque et sont verrouillées : la couverture (page 1), la page 2,
- * l'avant-dernière et la dernière (« commandez en ligne », QR et boutique). Les autres — 4, 8 ou 12
- * pages intérieures, en nombre FIXÉ par le format — sont remplies par catégorie du webshop, chacune
+ * l'avant-dernière et la dernière (« commandez en ligne », QR et boutique). Les autres — de 4 à 12
+ * pages intérieures — sont remplies par catégorie du webshop, chacune
  * dans l'une des trois mises en page (`vedette` 1 + 4, `grille` 2 × 3, `liste` avec prix) — ou sont la
  * page de présentation d'une gamme (`presentation`, `presentation_liste`), chacune en gabarit A, B ou C,
  * la place libre d'une page pas pleine prise par une photo de la médiathèque ou une illustration. Les produits,
@@ -1007,6 +1007,8 @@ final class CatalogueService
             'productCount' => count(array_filter($settings['products'] ?? [], static fn (array $p): bool => (bool) ($p['on'] ?? false))),
             'pageCount'    => self::pageCountOf($settings),
             'innerPageCount' => self::pageCountOf($settings) - self::BRAND_PAGES,
+            // false : le nombre de pages se calcule d'après les catégories cochées (02/12/2026) ; true : fixé à la main.
+            'pageCountFixed' => self::pageCountFixedOf($settings),
             'createdAt'    => self::iso((string) $row['created_at']),
             'updatedAt'    => self::iso((string) $row['updated_at']),
         ];
@@ -1172,6 +1174,21 @@ final class CatalogueService
         return $value;
     }
 
+    /** `pageCountFixed` : booléen ; absent = null (inchangé). */
+    private static function pageCountFixedInput(array $input, array &$errors): ?bool
+    {
+        if (!array_key_exists('pageCountFixed', $input)) {
+            return null;
+        }
+        if (!is_bool($input['pageCountFixed'])) {
+            $errors[] = ['field' => 'pageCountFixed', 'message' => 'Booléen attendu : true fixe le nombre de pages à `pageCount`, false le laisse se calculer.'];
+
+            return null;
+        }
+
+        return $input['pageCountFixed'];
+    }
+
     private static function pageCountInput(mixed $value, array &$errors): int
     {
         if (!is_int($value) || !in_array($value, self::PAGE_COUNTS, true)) {
@@ -1202,7 +1219,7 @@ final class CatalogueService
     public function create(array $input, ?array $shop, ?int $userId): array
     {
         $owner = $shop === null ? 'marque' : 'boutique';
-        $allowed = ['title', 'source', 'format', 'pageCount', 'langs', 'products', 'pages', 'offers', 'showAvailability', 'support', 'brochureTemplate', 'brochureTexts'];
+        $allowed = ['title', 'source', 'format', 'pageCount', 'pageCountFixed', 'langs', 'products', 'pages', 'offers', 'showAvailability', 'support', 'brochureTemplate', 'brochureTexts'];
         if ($owner === 'marque') {
             $allowed[] = 'shopIds';
             $allowed[] = 'fromBrochure';
@@ -1257,6 +1274,9 @@ final class CatalogueService
             $errors[] = ['field' => 'format', 'message' => sprintf('Un %s est en %s.', $support === 'leaflet' ? 'leaflet' : 'dépliant', self::SUPPORT_FORMATS[$support])];
         }
         $pageCount = self::pageCountInput($input['pageCount'] ?? self::PAGE_COUNTS[0], $errors);
+        // Le nombre de pages se calcule (02/12/2026) ; `pageCountFixed: true` le fixe à `pageCount` (« Fixer le nombre de
+        // pages »). Un `pageCount` envoyé seul (le dashboard d'avant) est vérifié, puis le calcul l'emporte.
+        $fixed = self::pageCountFixedInput($input, $errors) ?? false;
         $langs = self::langs($input['langs'] ?? ['fr'], $errors);
         // Repris d'une brochure du générateur d'avant (21/11/2026) : la campagne de la brochure est la source, son format
         // fixe le support, et la brochure doit avoir des réglages enregistrés.
@@ -1311,6 +1331,7 @@ final class CatalogueService
             'status'       => 'brouillon',
             'print_qty'    => null,
             'settings'     => ['langs' => $langs, 'shopIds' => $shopIds, 'pageCount' => $pageCount, 'products' => [], 'pages' => []]
+                + ($fixed ? ['pageCountFixed' => true] : [])
                 + ($support !== 'catalogue' ? ['support' => $support, 'brochureTemplate' => $template] : [])
                 + ($texts !== null ? ['brochureTexts' => $texts] : [])
                 + ($fromBrochure !== null ? ['fromBrochure' => $fromBrochure] : []),
@@ -1352,12 +1373,25 @@ final class CatalogueService
         if (array_key_exists('offers', $input)) {
             $row['settings']['offers'] = $this->offerRows($input['offers'], $row);
         }
+        $auto = !$fixed && $support === 'catalogue';
+        $work = $auto ? self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1] : $pageCount;
         $row['settings']['pages'] = array_key_exists('pages', $input)
-            ? $this->pageRows($input['pages'], $pageCount, $row)
+            ? $this->pageRows($input['pages'], $work, $row)
             : [];
         $row['settings']['pages'] = $row['settings']['pages'] === []
-            ? self::autoPages($row['settings']['products'], $known, $pageCount - self::BRAND_PAGES, $gammeIds)
-            : self::pad($row['settings']['pages'], $pageCount);
+            ? self::autoPages($row['settings']['products'], $known, $work - self::BRAND_PAGES, $gammeIds)
+            : self::pad($row['settings']['pages'], $work);
+        if ($auto) {
+            try {
+                $sized = self::autoSize($row['settings']['pages'], $row['settings']['products'], $known, null);
+                $row['settings']['pages'] = $sized['pages'];
+                $row['settings']['pageCount'] = $sized['pageCount'];
+            } catch (CatalogueError) {
+                // Une source trop grande pour 16 pages (une gamme entière) : le catalogue est créé à 16 pages, « Notre
+                // sélection » prend ce qui reste et le document le dit ; décocher des produits le fait redescendre.
+                $row['settings']['pageCount'] = $work;
+            }
+        }
 
         $id = $this->catalogues->insert($row, $userId);
 
@@ -1373,7 +1407,7 @@ final class CatalogueService
     public function update(array $current, array $input, ?int $scopeShopId, ?int $userId): array
     {
         $boutique = $current['owner'] === 'boutique';
-        $allowed = ['title', 'format', 'pageCount', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];
+        $allowed = ['title', 'format', 'pageCount', 'pageCountFixed', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];
         if (!$boutique) {
             $allowed[] = 'shopIds';
         }
@@ -1406,7 +1440,21 @@ final class CatalogueService
             $settings['langs'] = self::langs($input['langs'], $errors);
         }
         $pageCountBefore = self::pageCountOf($settings);
+        $fixedInput = self::pageCountFixedInput($input, $errors);
+        if ($fixedInput === true) {
+            $settings['pageCountFixed'] = true;
+        } elseif ($fixedInput === false) {
+            unset($settings['pageCountFixed']);
+        }
+        // Le nombre de pages AUTOMATIQUE (02/12/2026) : un `pageCount` envoyé est vérifié, mais seul un catalogue au nombre
+        // fixé (`pageCountFixed`) le prend ; sinon il suit les catégories cochées. Un catalogue imprimé ne bouge pas.
+        $auto = !self::pageCountFixedOf($settings) && $supportOf === 'catalogue' && $current['status'] !== 'imprime';
         $pageCount = array_key_exists('pageCount', $input) ? self::pageCountInput($input['pageCount'], $errors) : $pageCountBefore;
+        if ($auto) {
+            $pageCount = $pageCountBefore;
+        }
+        // Les mises en page se calculent sur 16 pages au plus ; `autoSize` ramène ensuite au nombre juste.
+        $work = $auto ? self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1] : $pageCount;
         if (array_key_exists('shopIds', $input)) {
             $settings['shopIds'] = $this->shopIds($input['shopIds'], $errors);
         }
@@ -1485,7 +1533,10 @@ final class CatalogueService
             $settings['offers'] = $this->offerRows($input['offers'], $row);
             $row['settings'] = $settings;
         }
-        $resize = $pageCount !== $pageCountBefore && !array_key_exists('pages', $input);
+        $resize = !$auto && $pageCount !== $pageCountBefore && !array_key_exists('pages', $input);
+        $known = null;
+        $names = [];
+        $categoryNames = [];
         $blocks = self::blocksOf($settings);
         if ($blocks !== null) {
             // Une gamme qui arrive dans le catalogue : sa présentation part du modèle de la gamme, s'il y en a un.
@@ -1504,6 +1555,7 @@ final class CatalogueService
             // Gamme par gamme : les pages se rangent par blocs (hors gamme, puis chaque gamme, sa présentation à gauche).
             $read = $this->webshopProducts($this->shopsOf($row));
             $known = array_column($read['products'], null, 'id');
+            $categoryNames = array_column($read['categories'], 'name', 'id');
             $names = [];
             foreach ($read['gammes'] as $gamme) {
                 $names[(int) $gamme['id']] = self::gammeLabel((string) $gamme['name']);
@@ -1515,10 +1567,10 @@ final class CatalogueService
             if (array_key_exists('pages', $input)) {
                 $sent = $this->pageRows($input['pages'], self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1], $row);
                 $laid = $sent === []
-                    ? self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $pageCount, true, $names)
-                    : self::organise($sent, $blocks, $pageCount, !array_key_exists('pageCount', $input), $names);
+                    ? self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, true, $names)
+                    : self::organise($sent, $blocks, $auto ? self::PAGE_COUNTS[0] : $pageCount, $auto || !array_key_exists('pageCount', $input), $names);
             } elseif (array_key_exists('products', $input) || array_key_exists('gammeBlocks', $input) || array_key_exists('shopIds', $input)) {
-                $laid = self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $pageCount, $blocksBefore === null, $names);
+                $laid = self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, $blocksBefore === null, $names);
             } else {
                 $laid = self::organise($settings['pages'], $blocks, $pageCount, false, $names);
             }
@@ -1526,25 +1578,58 @@ final class CatalogueService
             $settings['pageCount'] = $laid['pageCount'];
             $row['settings'] = $settings;
         } elseif (array_key_exists('products', $input) || array_key_exists('pages', $input) || array_key_exists('shopIds', $input) || $resize) {
-            $known = array_column($this->webshopProducts($this->shopsOf($row))['products'], null, 'id');
+            $read = $this->webshopProducts($this->shopsOf($row));
+            $known = array_column($read['products'], null, 'id');
+            $categoryNames = array_column($read['categories'], 'name', 'id');
             if (array_key_exists('products', $input)) {
                 $settings['products'] = $this->productRows($input['products'], $row, $known);
             }
             $row['settings'] = $settings;
             if (array_key_exists('pages', $input)) {
-                $settings['pages'] = $this->pageRows($input['pages'], $pageCount, $row);
+                $settings['pages'] = $this->pageRows($input['pages'], $work, $row);
                 $settings['pages'] = $settings['pages'] === []
-                    ? self::autoPages($settings['products'], $known, $pageCount - self::BRAND_PAGES, self::gammeIdsOf($row))
-                    : self::pad($settings['pages'], $pageCount);
+                    ? self::autoPages($settings['products'], $known, $work - self::BRAND_PAGES, self::gammeIdsOf($row))
+                    : self::pad($settings['pages'], $auto ? count($settings['pages']) + self::BRAND_PAGES : $pageCount);
             } elseif ($resize) {
                 $settings['pages'] = self::resize($settings['pages'], $pageCount, $settings['products'], $known);
             }
-            // Des produits changés sans liste de pages : une catégorie ajoutée (ou qui grandit) prend sa page.
+            // Des produits changés sans liste de pages : une catégorie ajoutée (ou qui grandit) prend sa page. Au nombre de
+            // pages automatique, `autoSize` (plus bas) retire ensuite ce qui ne porte plus rien.
             if (array_key_exists('products', $input) && !array_key_exists('pages', $input)) {
-                $placed = self::placeCategories($settings['pages'], $pageCount, $current['settings']['products'] ?? [], $settings['products'], $known);
+                $placed = self::placeCategories($settings['pages'], $auto ? count($settings['pages']) + self::BRAND_PAGES : $pageCount, $current['settings']['products'] ?? [], $settings['products'], $known);
                 $settings['pages'] = $placed['pages'];
                 $settings['pageCount'] = $placed['pageCount'];
             }
+            $row['settings'] = $settings;
+        }
+
+        // Le nombre de pages suit ce qui est coché, à chaque changement de produits, de pages ou de gammes, et au retour
+        // au calcul (`pageCountFixed: false`).
+        $layoutChanged = array_key_exists('products', $input) || array_key_exists('pages', $input) || array_key_exists('shopIds', $input)
+            || array_key_exists('gammeBlocks', $input) || $fixedInput === false;
+        if ($auto && $layoutChanged) {
+            if ($known === null) {
+                $read = $this->webshopProducts($this->shopsOf($row));
+                $known = array_column($read['products'], null, 'id');
+                $categoryNames = array_column($read['categories'], 'name', 'id');
+                foreach ($read['gammes'] as $gamme) {
+                    $names[(int) $gamme['id']] = self::gammeLabel((string) $gamme['name']);
+                }
+            }
+            try {
+                $sized = self::autoSize($settings['pages'], $settings['products'], $known, $blocks, $names, $categoryNames);
+            } catch (CatalogueError $e) {
+                // Un catalogue qui débordait déjà (créé d'une grande gamme) n'est pas bloqué : il reste à 16 pages tant
+                // qu'on décoche, et « Notre sélection » prend ce qui reste. Un changement qui le fait déborder est refusé.
+                $before = self::autoSizeOverflowing($current['settings']['pages'] ?? [], $current['settings']['products'] ?? [], $known, self::blocksOf($current['settings']));
+                if ($blocks !== null || !$before) {
+                    throw $e;
+                }
+                $max = self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1];
+                $sized = ['pages' => self::pad(array_slice($settings['pages'], 0, $max - self::BRAND_PAGES), $max), 'pageCount' => $max];
+            }
+            $settings['pages'] = $sized['pages'];
+            $settings['pageCount'] = $sized['pageCount'];
             $row['settings'] = $settings;
         }
 
@@ -2393,6 +2478,132 @@ final class CatalogueService
         }
 
         return ['pages' => $out, 'pageCount' => $pageCount];
+    }
+
+    /** Des produits cochés restés sans place (le catalogue débordait déjà) ? */
+    private static function autoSizeOverflowing(array $pages, array $products, array $known, ?array $blocks): bool
+    {
+        $chosen = [];
+        foreach ($products as $item) {
+            if (($item['on'] ?? false) && isset($known[$item['id']])) {
+                $chosen[] = ['id' => $item['id'], 'categoryId' => $known[$item['id']]['categoryId'] ?? null, 'gammes' => $known[$item['id']]['gammes'] ?? []];
+            }
+        }
+
+        return $pages !== [] && self::fill(array_values($pages), $chosen, $blocks)['left'] > 0;
+    }
+
+    /** Le nombre de pages est-il fixé à la main (`pageCountFixed`) ? Sinon il se calcule (02/12/2026). */
+    public static function pageCountFixedOf(array $settings): bool
+    {
+        return ($settings['pageCountFixed'] ?? false) === true;
+    }
+
+    /**
+     * Le nombre de pages AUTOMATIQUE (02/12/2026, client : « le catalogue doit s'adapter au nombre de pages des catégories
+     * cochées, par paire, car c'est comme ça que ça s'imprime ») : les 4 pages de la marque + les pages qui portent des
+     * produits (selon leur mise en page) + les présentations de gamme + les pages libres de parité d'une présentation,
+     * arrondi au nombre PAIR supérieur ; 8 au moins, 16 au plus. Une catégorie qui manque de place prend sa page (la
+     * règle de `placeCategories`, gamme par gamme celle d'`autoBlocks`) ; une page qui ne porte rien (catégorie décochée,
+     * page libre de remplissage) part. Une seule page libre peut rester : celle qui rend le total pair (elle prend une
+     * photo ou l'illustration, comme avant ; une page libre qui avait une photo est reprise d'abord). Au-delà de 16 : 422
+     * `CATALOGUE_PAGES_OVERFLOW`, qui nomme ce qui ne tient pas.
+     *
+     * @param list<array<string,mixed>> $pages
+     * @param list<array{id:int, on:bool}> $products
+     * @param array<int, array<string,mixed>> $known
+     * @param ?list<int> $blocks
+     * @param array<int,string> $names Le nom de chaque gamme (les erreurs).
+     * @param array<int,string> $categoryNames Le nom de chaque catégorie (les erreurs).
+     * @return array{pages: list<array<string,mixed>>, pageCount:int}
+     */
+    public static function autoSize(array $pages, array $products, array $known, ?array $blocks, array $names = [], array $categoryNames = []): array
+    {
+        $min = self::PAGE_COUNTS[0];
+        $max = self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1];
+        $chosen = [];
+        foreach ($products as $item) {
+            if (($item['on'] ?? false) && isset($known[$item['id']])) {
+                $chosen[] = ['id' => $item['id'], 'categoryId' => $known[$item['id']]['categoryId'] ?? null, 'gammes' => $known[$item['id']]['gammes'] ?? []];
+            }
+        }
+        $pages = array_values($pages);
+        if ($blocks !== null) {
+            // Gamme par gamme : des produits sans place → les pages de leur (gamme, catégorie) se complètent.
+            $filled = self::fill($pages, $chosen, $blocks);
+            if ($filled['left'] > 0) {
+                $pages = self::autoBlocks($products, $known, $blocks, $pages, $min, false, $names)['pages'];
+                $filled = self::fill($pages, $chosen, $blocks);
+            }
+            $trim = [];
+            foreach ($pages as $i => $page) {
+                // Une page de catégorie qui ne porte rien part ; les présentations et les pages libres sont rangées par `organise`.
+                if (!in_array($page['layout'], self::PRESENTATIONS, true) && !self::isSpacer($page) && $filled['items'][$i] === []) {
+                    continue;
+                }
+                $trim[] = $page;
+            }
+            $laid = self::organise($trim, $blocks, $min, true, $names);
+            // Garde-fou : une page libre qui portait des produits (« Notre sélection ») ne part pas avec eux.
+            if (self::fill($laid['pages'], $chosen, $blocks)['left'] > $filled['left']) {
+                return self::organise($pages, $blocks, $min, true, $names);
+            }
+
+            return $laid;
+        }
+
+        if (count($pages) % 2 === 1) {
+            $pages[] = self::EMPTY_PAGE;
+        }
+        if (self::fill($pages, $chosen)['left'] > 0) {
+            // Une catégorie sans assez de place prend sa page (une page vide d'abord, sinon +2 pages, 16 au plus).
+            $placed = self::placeCategories($pages, count($pages) + self::BRAND_PAGES, [], $products, $known);
+            if ($placed['unplaced'] !== []) {
+                $details = [];
+                foreach ($placed['unplaced'] as $category) {
+                    $n = count(array_filter($chosen, static fn (array $p): bool => (int) ($p['categoryId'] ?? 0) === (int) $category));
+                    $name = (string) ($categoryNames[(int) $category] ?? '');
+                    $details[] = ['field' => 'products', 'message' => sprintf('%s : %d produit%s coché%s sans place.', $name !== '' ? $name : 'Catégorie ' . $category, $n, $n > 1 ? 's' : '', $n > 1 ? 's' : '')];
+                }
+                throw new CatalogueError('CATALOGUE_PAGES_OVERFLOW', sprintf(
+                    'Les catégories cochées ne tiennent pas en %d pages (les 4 pages de la marque comprises). Décochez des produits ou une catégorie, ou choisissez des mises en page plus denses (liste).', $max), 422, $details);
+            }
+            $pages = $placed['pages'];
+        }
+        $items = self::fill($pages, $chosen)['items'];
+        $kept = [];
+        $free = [];
+        foreach ($pages as $i => $page) {
+            if (in_array($page['layout'], self::PRESENTATIONS, true) || $items[$i] !== []) {
+                $kept[$i] = true;
+            } elseif (self::isSpacer($page)) {
+                $free[] = $i; // une page libre vide : gardée à sa place s'il en faut une (une page de catégorie vide part)
+            }
+        }
+        $need = count($kept) + self::BRAND_PAGES;
+        $count = max($min, $need + $need % 2);
+        if ($count > $max) {
+            throw new CatalogueError('CATALOGUE_PAGES_OVERFLOW', sprintf(
+                'Le catalogue demanderait %d pages, 16 au plus (les 4 pages de la marque comprises). Décochez des produits ou une catégorie, ou choisissez des mises en page plus denses (liste).', $count), 422,
+                [['field' => 'pages', 'message' => sprintf('%d pages de produits et de présentation.', count($kept))]]);
+        }
+        // Les pages libres qui restent (parité, 8 pages au moins) : celles qui ont leur photo ou leur texte d'abord, à leur
+        // place ; il en manque, des pages libres neuves en fin.
+        usort($free, static fn (int $a, int $b): int => [array_diff_key($pages[$a], self::EMPTY_PAGE) === [], $a] <=> [array_diff_key($pages[$b], self::EMPTY_PAGE) === [], $b]);
+        foreach (array_slice($free, 0, $count - $need) as $i) {
+            $kept[$i] = true;
+        }
+        $out = [];
+        foreach ($pages as $i => $page) {
+            if (isset($kept[$i])) {
+                $out[] = $page;
+            }
+        }
+        while (count($out) < $count - self::BRAND_PAGES) {
+            $out[] = self::EMPTY_PAGE;
+        }
+
+        return ['pages' => $out, 'pageCount' => $count];
     }
 
     /** La plus petite taille de catalogue (`PAGE_COUNTS`) qui tient `$need` pages, jamais moins que `$pageCount`. */
