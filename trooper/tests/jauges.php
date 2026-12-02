@@ -211,5 +211,22 @@ $h2 = tr_messages_photos(array_merge(json_decode(json_encode($h)), [(object) ['r
 ok('l\'image d\'une photo de magasin reste dans le tour en cours, puis devient un rappel (son adresse expire en 20 minutes)',
     ($h1[2]->content[0]->content[0]->type ?? '') === 'image' && ($h2[2]->content[0]->content[0]->text ?? '') === '(photo regardée plus tôt)');
 
+echo "L'écran principal : les agents et leur humeur du jour\n";
+tr_reglage_ecrire('humeurs.mesure.formateur', '');
+$hj = array_column(tr_humeurs_du_jour(), null, 'id');
+$cq = $hj['controle-qualite'] ?? [];
+ok('chaque agent actif, sa mesure d\'aujourd\'hui (humeur, score, ton, heure) et son portrait à cette humeur ; pas mesuré : pas d\'humeur, portrait H2',
+    count($hj) === count(tr_roles()) && $hj['formateur']['humeur'] === null && str_ends_with($hj['formateur']['portrait'], '_H2-content.svg')
+    && (($cq['humeur'] ?? null) === null || str_contains($cq['portrait'], '_H' . $cq['humeur'] . '-')), json_encode([count($hj), count(tr_roles()), $hj['formateur'] ?? null], JSON_UNESCAPED_UNICODE));
+$vieille = json_encode(['humeur' => 4, 'score' => 90, 'ton' => 'x', 'le' => date('Y-m-d H:i:s', strtotime('-1 day')), 't' => time() - 86400, 'questions' => []]);
+tr_reglage_ecrire('humeurs.mesure.directeur-financier', $vieille);
+ok('une mesure d\'hier n\'est pas l\'humeur du jour', array_column(tr_humeurs_du_jour(), null, 'id')['directeur-financier']['humeur'] === null, json_encode(array_column(tr_humeurs_du_jour(), null, 'id')['directeur-financier'] ?? 'absent'));
+$f = tr_humeurs_rafraichir(2);
+$f2 = tr_humeurs_rafraichir(20);
+$f3 = tr_humeurs_rafraichir(20);
+ok('l\'horloge remesure 2 postes à la fois (les jamais mesurés d\'abord), puis le reste ; une mesure de moins d\'une heure n\'est pas refaite',
+    count($f) === 2 && isset($f2['directeur-financier']) && !isset($f2[array_key_first($f)]) && $f3 === []
+    && (int) (json_decode((string) tr_reglage('humeurs.mesure.directeur-financier', ''), true)['t'] ?? 0) > time() - 120, json_encode([$f, $f2, $f3], JSON_UNESCAPED_UNICODE));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

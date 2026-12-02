@@ -786,3 +786,41 @@ function tr_poids_part(string $role, string $cle, $part): void {
     foreach ($neuf as $k => $p) if (str_starts_with($k, 'c:')) { $pd = tr_ctrl_ponderation((int) substr($k, 2)); tr_ctrl_ponderation_ecrire((int) substr($k, 2), $p, $pd['haut'], $pd['bas']); }
     tr_reglage_ecrire("humeurs.mesure.$role", '');
 }
+
+/**
+ * Les agents et leur humeur du jour, pour l'écran principal de Troop (01/12/2026, Sam : « je dois pouvoir swiper sur l'écran
+ * principal tous les agents un par un, en voyant directement quelle est leur humeur du jour ») : chaque poste actif, sa
+ * dernière mesure si elle est d'aujourd'hui (jamais de calcul ici : l'écran s'ouvre sans attendre), son portrait à cette
+ * humeur, son score et son ton. Au siège seulement (accueil.php).
+ */
+function tr_humeurs_du_jour(): array {
+    $out = []; $auj = date('Y-m-d'); $noms = tr_humeurs()['bilans'];
+    foreach (tr_roles() as $id => [$nom, $code]) {
+        $m = json_decode((string) tr_reglage("humeurs.mesure.$id", ''), true);
+        $ok = is_array($m) && str_starts_with((string) ($m['le'] ?? ''), $auj) && ($m['humeur'] ?? null) !== null;
+        $h = $ok ? (int) $m['humeur'] : null;
+        $out[] = ['id' => $id, 'nom' => $nom, 'humeur' => $h, 'humeur_nom' => $h ? ($noms[$h] ?? '') : '', 'score' => $ok ? $m['score'] : null,
+            'ton' => $ok ? (string) ($m['ton'] ?? '') : '', 'le' => $ok ? substr((string) $m['le'], 11, 5) : null,
+            'portrait' => sprintf('metiers/trooper_M04-direction_%s_%s_H%d-%s.svg', $code, $id, $h ?: 2, TR_BILANS[$h ?: 2])];
+    }
+    return $out;
+}
+
+/** L'horloge (worker « rapports », toutes les 5 minutes) remesure les postes dont la mesure a plus d'une heure, $max à la
+ *  fois, les plus anciennes d'abord : sans Claude, seulement des lectures du cockpit. Rend les postes mesurés. */
+function tr_humeurs_rafraichir(int $max = 3, int $age = 3600): array {
+    $vieux = [];
+    foreach (array_keys(tr_roles()) as $id) {
+        if (!tr_questions_ponderees($id)) continue;
+        $m = json_decode((string) tr_reglage("humeurs.mesure.$id", ''), true);
+        $t = is_array($m) ? (int) ($m['t'] ?? 0) : 0;
+        if ($t < time() - $age) $vieux[$id] = $t;
+    }
+    asort($vieux);
+    $fait = [];
+    foreach (array_slice(array_keys($vieux), 0, $max) as $id) {
+        try { $m = tr_jauge_mesurer($id, true); $fait[$id] = $m && $m['humeur'] ? 'H' . $m['humeur'] : 'sans réponse'; }
+        catch (Throwable $e) { $fait[$id] = 'erreur : ' . mb_substr(tr_sans_secret($e->getMessage()), 0, 80); }
+    }
+    return $fait;
+}

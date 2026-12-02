@@ -63,6 +63,7 @@
       svg = typeof S.vis === 'object' && R().speakParams ? R().speakParams(S.visMode, S.vis, { blink: S.cligne, headDy: S.visTete || 0 }) : R().speak(S.visMode, S.vis, { blink: S.cligne });
       motion = (R().SPEECH[S.visMode] || {}).motion || 'float';
     }
+    else if (S.pose && POSES[S.pose]) { svg = poseSVG(S.pose, S.cligne); motion = POSES[S.pose].motion; }
     else {
       const e = R().byId[humeurConnue(S.humeur)];
       svg = S.cligne && !['dort', 'veille', 'baille'].includes(e.id) ? R().draw(Object.assign({}, e, { eyes: 'line' })) : R().svg(e.id);
@@ -88,14 +89,108 @@
     const inactif = (Date.now() - S.dernierGeste) / 1000;
     // Une minute sans rien : les bulles s'en vont, Troop revient au milieu (la réponse reste dans l'onglet Questions).
     if (inactif > 60 && !auRepos()) { repos(true); $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = ''; }
-    if (inactif > 900 && S.humeur !== 'dort') humeur('dort');
-    else if (inactif > 120 && inactif <= 900 && !['veille', 'dort'].includes(S.humeur)) humeur('veille');
+    if (S.agentI) { if (inactif > 120) montrerAgent(0); return; }   // un agent montré : retour à Troop après 2 min
+    if (inactif > 900 && auRepos()) { if (S.pose !== 'couche') prendrePose('couche'); }   // un quart d'heure : il se couche et dort
+    else if (inactif > 900 && S.humeur !== 'dort') humeur('dort');
+    else if (inactif > 120 && inactif <= 900 && !S.pose && !['veille', 'dort'].includes(S.humeur)) humeur('veille');
   }, 10000);
+  // Les positions (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis, contre le
+  // téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, Troop change de position toutes les 40 à 60 s ; la
+  // nuit (22 h – 6 h), il est couché ou dort. Composées avec le robot du design (trooper-robot.js), jamais redessiné : un
+  // tabouret, un coussin, un téléphone, et sa pose tournée.
+  function prendrePose(nom) {
+    const p = POSES[nom]; if (!p) return;
+    S.pose = nom; humeur(p.humeur);
+  }
+  function quitterPose() { if (S.pose) { S.pose = null; dessiner(); } }
+  setInterval(() => {
+    if (!auRepos() || S.occupe || S.parle || S.ecoute || S.agentI || !R() || document.hidden) return;
+    const inactif = (Date.now() - S.dernierGeste) / 1000;
+    if (inactif < 30 || inactif > 900) return;
+    const h = new Date().getHours(), nuit = h >= 22 || h < 6;
+    const choix = (nuit ? CYCLE_NUIT : CYCLE_JOUR).filter(x => x !== (S.pose || S.humeur));
+    const x = choix[Math.floor(Math.random() * choix.length)];
+    if (POSES[x]) prendrePose(x); else { S.pose = null; humeur(x); }
+  }, 40000 + Math.floor(Math.random() * 20000));
   ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => {
     const etaitEndormi = ['veille', 'dort'].includes(S.humeur);
     S.dernierGeste = Date.now();
+    if (S.pose) { S.pose = null; if (!S.occupe) humeur(etaitEndormi ? 'reveil' : 'content'); return; }
     if (etaitEndormi && !S.occupe) humeur('reveil');
   }, true));
+
+  /* ---------------------------------------------------------------- Les positions de Troop */
+  // Un bras qui monte à l'oreille droite (le téléphone), ajouté aux bras du design sans toucher son fichier.
+  const BRAS_TEL = { L: 'M62 162 Q44 174 48 192', R: 'M138 158 Q182 140 170 100', front: 'R' };
+  const CYCLE_JOUR = ['assis', 'telephone', 'assis', 'telephone', 'couche', 'zen', 'reveur', 'chante', 'lit-code', 'baille', 'content'];
+  const CYCLE_NUIT = ['couche', 'couche', 'dort', 'baille'];
+  const POSES = {
+    // assis sur un tabouret, une tasse à côté
+    assis: { humeur: 'content', motion: 'breathe', vb: '-50 -6 300 266', avant: (I) =>
+      `<ellipse cx="100" cy="252" rx="84" ry="7" fill="${I}" opacity=".12"/><rect x="58" y="194" width="84" height="14" rx="7" fill="#E9B98A" stroke="${I}" stroke-width="4"/>`
+      + `<path d="M70 208 L62 250 M130 208 L138 250 M76 232 H124" stroke="${I}" stroke-width="5" stroke-linecap="round"/>`
+      + `<rect x="170" y="206" width="34" height="8" rx="3" fill="#C98B5A" stroke="${I}" stroke-width="3.5"/><path d="M176 214 V250 M198 214 V250" stroke="${I}" stroke-width="4" stroke-linecap="round"/>`,
+      apres: (I) => `<rect x="176" y="186" width="20" height="20" rx="4" fill="#fff" stroke="${I}" stroke-width="3.5"/><path d="M196 190 q8 0 8 6 q0 6 -8 6" fill="none" stroke="${I}" stroke-width="3.5"/>`
+        + `<path d="M182 180 q-4 -6 0 -12 M190 180 q-4 -6 0 -12" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>`,
+      robot: { y: -18 } },
+    // au téléphone, la main à l'oreille
+    telephone: { humeur: 'parle-a', bras: 'tel', motion: 'sway', vb: '-30 -10 260 244',
+      apres: (I) => `<g transform="rotate(14 172 84)"><rect x="162" y="58" width="22" height="42" rx="6" fill="${I}"/><rect x="166" y="64" width="14" height="28" rx="2" fill="#9FE7F5"/></g>`
+        + `<path d="M196 64 q8 8 0 16 M204 58 q14 14 0 28" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round" opacity=".5"/>` },
+    // couché sur un coussin (le soir, et après un quart d'heure sans geste) : il dort
+    couche: { humeur: 'dort', motion: 'breathe', vb: '-40 -20 290 260', sansOmbre: true, extras: [], avant: (I) =>
+      `<ellipse cx="100" cy="232" rx="128" ry="7" fill="${I}" opacity=".12"/><rect x="-30" y="196" width="260" height="30" rx="14" fill="#CAD4FF" stroke="${I}" stroke-width="4"/>`
+      + `<ellipse cx="66" cy="190" rx="50" ry="15" fill="#fff" stroke="${I}" stroke-width="4"/>`,
+      apres: (I) => `<text x="150" y="40" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px">z</text><text x="166" y="22" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:30px">Z</text>`
+        + `<text x="190" y="0" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:38px">Z</text>`,
+      robot: { tourne: -90, x: 0, y: 12 } },
+  };
+  function poseSVG(nom, cligne) {
+    const T = R(), p = POSES[nom], I = '#1B1F4B';
+    if (!T.ARMS.tel) T.ARMS.tel = BRAS_TEL;
+    const e = Object.assign({}, T.byId[humeurConnue(p.humeur)], p.bras ? { arms: p.bras } : {}, p.extras ? { extras: p.extras } : {},
+      cligne && !['dort', 'veille', 'baille'].includes(p.humeur) ? { eyes: 'line' } : {});
+    const r = p.robot || {};
+    let rob = T.draw(e, { size: 200 }).replace('<svg ', `<svg x="0" y="0" `);
+    if (p.sansOmbre) rob = rob.replace(/<ellipse cx="100" cy="216"[^>]*\/>/, '');   // couché : son ombre de robot debout n'a plus de sens
+    rob = `<g transform="translate(${r.x || 0} ${r.y || 0})${r.tourne ? ` rotate(${r.tourne} 100 112)` : ''}">${rob}</g>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${p.vb}" width="100%" height="100%" style="overflow:visible;display:block" role="img" aria-label="Troop ${nom}">`
+      + (p.avant ? p.avant(I) : '') + rob + (p.apres ? p.apres(I) : '') + '</svg>';
+  }
+
+  /* ---------------------------------------------------------------- Les agents, à faire défiler */
+  // Au repos, un glissement à gauche ou à droite montre chaque agent à son humeur du jour (accueil.php → agents) ; Troop est
+  // le premier ; les flèches du clavier aussi. Rien n'est demandé au serveur pendant le défilement.
+  function pointsAgents() {
+    const z = $('#agents-points'); if (!z) return;
+    const n = (S.agents || []).length;
+    z.hidden = !n;
+    if (!n) return;
+    z.innerHTML = [-1, ...S.agents.map((a, i) => i)].map(i => `<button data-agent="${i + 1}" class="${(S.agentI || 0) === i + 1 ? 'on' : ''}" aria-label="${i < 0 ? 'Troop' : esc(S.agents[i].nom)}"></button>`).join('');
+  }
+  function montrerAgent(i) {
+    const n = (S.agents || []).length; if (!n) return;
+    i = ((i % (n + 1)) + n + 1) % (n + 1);
+    S.agentI = i;
+    if (!i) { poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
+    const a = S.agents[i - 1];
+    poste(a.id, a.humeur || 2);
+    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${a.humeur
+      ? `<span class="humeur-du-jour h${a.humeur}">H${a.humeur} · ${esc(a.humeur_nom)} · ${String(a.score).replace('.', ',')} %</span><small>${esc(a.ton)}</small><small>mesuré à ${esc(a.le)}</small>`
+      : '<span class="humeur-du-jour">pas encore mesuré aujourd\'hui</span>'}</span>`;
+    pointsAgents();
+  }
+  (function glisser() {
+    const v = $('#vue-troop'); let x0 = null, y0 = 0;
+    v.addEventListener('pointerdown', e => { if (!auRepos() || S.occupe || !(S.agents || []).length) return; x0 = e.clientX; y0 = e.clientY; });
+    v.addEventListener('pointerup', e => {
+      if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) montrerAgent((S.agentI || 0) + (dx < 0 ? 1 : -1));
+    });
+    $('#agents-points').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) montrerAgent(+b.dataset.agent); });
+    addEventListener('keydown', e => { if (!auRepos() || S.occupe || e.target.closest('input, textarea')) return;
+      if (e.key === 'ArrowRight') montrerAgent((S.agentI || 0) + 1); else if (e.key === 'ArrowLeft') montrerAgent((S.agentI || 0) - 1); });
+  })();
 
   /* ---------------------------------------------------------------- Markdown (sûr) */
   function md(src) {
@@ -200,7 +295,7 @@
     S.occupe = true; S.dernierGeste = Date.now();
     if (auRepos()) { $('#bulle').textContent = ''; repos(false); }   // la salutation du repos ne passe pas dans le fil
     else archiver();
-    S.qCourante = texte;
+    S.qCourante = texte; S.agentI = 0; S.pose = null; pointsAgents();
     $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = (photo ? '📷 ' : '') + texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
     poste(null);
@@ -887,12 +982,15 @@
     humeur(h >= 22 || h < 6 ? 'mode-nuit' : 'salut');
     await chargerEtat();
     const e = S.etat;
-    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.'; }
+    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.';
+      // les agents et leur humeur du jour ne demandent pas Claude : ils se font défiler même sans clé
+      api('accueil.php').then(j => { if (Array.isArray(j.agents)) { S.agents = j.agents; pointsAgents(); } }).catch(() => {}); }
     else {
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
       $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
-      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) $('#bulle').textContent = j.texte;
+      api('accueil.php').then(j => { if (j.texte) S.accueilTexte = j.texte; if (j.texte && !S.occupe && !S.qCourante && !S.agentI) $('#bulle').textContent = j.texte;
+        if (Array.isArray(j.agents)) { S.agents = j.agents; pointsAgents(); }
         // La danse ne dépend plus de la bulle (29/11/2026, Sam : « j'ai 100 % et il ne danse pas ») : à l'ouverture, toujours.
         if (j.danse) { danser(j.objectif && j.objectif.pct, j.danse_cfg); localStorage.setItem('troop.danse', new Date().toDateString()); }
         if (j.danse_cfg) S.danseCfg = j.danse_cfg;
@@ -912,5 +1010,5 @@
     if (v === 'questions' || v === 'memoire') vue(v);
   }
   window.addEventListener('load', demarrer);
-  window.Troop = { envoyer, humeur, vue, danser };
+  window.Troop = { envoyer, humeur, vue, danser, pose: prendrePose, agent: montrerAgent };
 })();

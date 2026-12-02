@@ -204,8 +204,10 @@ function tr_tache(string $nom): string {
     if ($nom === 'rapports') {   // l'horloge des rapports des postes (cron du serveur, toutes les 5 minutes)
         $r = tr_rapports_echus(); tr_ordonnancer();
         $c = tr_controles_echus();   // les contrôles automatiques réglés à une heure (src/controles_auto.php)
+        $h = tr_humeurs_rafraichir(3);   // l'humeur du jour des agents (écran principal) : 3 postes à la fois, plus d'une heure
         return ($r ? 'rapports : ' . implode(' ; ', array_map(fn($k, $v) => "$k $v", array_keys($r), $r)) : 'rapports : rien à l\'heure')
-            . ($c ? ' ; contrôles : ' . implode(' ; ', array_map(fn($k, $v) => "#$k $v", array_keys($c), $c)) : '');
+            . ($c ? ' ; contrôles : ' . implode(' ; ', array_map(fn($k, $v) => "#$k $v", array_keys($c), $c)) : '')
+            . ($h ? ' ; humeurs : ' . implode(' ; ', array_map(fn($k, $v) => "$k $v", array_keys($h), $h)) : '');
     }
     if ($nom === 'visuel') { try { return tr_visuel_essai(); } catch (Throwable $e) { return 'visuels : ' . tr_sans_secret($e->getMessage()); } }
     return '';

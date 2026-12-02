@@ -499,6 +499,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `MET-24_recruteur_…` — leur titre SVG garde « Recruteur », fichiers signés C2PA, non retouchés). Un nom d'avant enregistré
   tel quel au back office suit le nouveau (`TR_NOMS_ANCIENS`) ; un nom choisi par le PDG est gardé. Mots-clés en plus :
   « ressources humaines », « spécialiste RH ».
+- **Les agents à faire défiler sur l'écran principal** (01/12/2026, Sam : « je dois pouvoir swiper sur l'écran principal tous
+  les agents un par un, en voyant directement quelle est leur humeur du jour ») : au repos, un glissement à gauche ou à droite
+  (ou les flèches, ou les points sous le robot) passe de Troop à chaque agent : son portrait à son humeur du jour, son nom,
+  « Hn · humeur · score % », son ton, l'heure de la mesure (`montrerAgent`, `pointsAgents` d'`app.js`). Les données :
+  `accueil.php` → `agents` (au siège seulement), `tr_humeurs_du_jour` (src/jauges.php : la dernière mesure si elle est
+  d'aujourd'hui, jamais de calcul à l'ouverture). Elles restent fraîches : l'horloge (worker `rapports`, toutes les 5 min)
+  remesure les postes dont la mesure a plus d'une heure, 3 à la fois, les plus anciennes d'abord (`tr_humeurs_rafraichir` ;
+  lectures du cockpit, sans Claude). Retour à Troop après 2 min sans geste, et à chaque question.
+- **Les positions de Troop** (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis,
+  au téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, il change de position toutes les 40 à 60 s
+  (`CYCLE_JOUR` : assis sur un tabouret avec sa tasse, au téléphone, couché, zen, rêveur, chante, lit, bâille… ; la nuit,
+  22 h – 6 h, `CYCLE_NUIT` : couché ou dort) ; après un quart d'heure, il se couche et dort ; un toucher le réveille.
+  `POSES` / `poseSVG` d'`app.js` : le robot du design (`trooper-robot.js`, jamais redessiné ni modifié) posé dans une scène
+  (tabouret, matelas et coussin, téléphone), tourné pour « couché » (son ombre retirée, « Zzz » droits) ; le bras du téléphone
+  (`BRAS_TEL`) s'ajoute aux bras du design au chargement. `window.Troop.pose('assis')` pour l'essayer.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).
