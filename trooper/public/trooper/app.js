@@ -161,12 +161,36 @@
   /* ---------------------------------------------------------------- Les agents, à faire défiler */
   // Au repos, un glissement à gauche ou à droite montre chaque agent à son humeur du jour (accueil.php → agents) ; Troop est
   // le premier ; les flèches du clavier aussi. Rien n'est demandé au serveur pendant le défilement.
+  // L'anneau : Troop et les agents sur un cercle vu en perspective, autour des pieds du poste montré ; le poste montré est au
+  // centre (en grand), ses voisins sur les côtés, les plus loin derrière, de plus en plus petits et pâles.
+  const COULEURS_H = ['', '#1E8E3E', '#5FAF74', '#A0968A', '#E3962F', '#C0392B'];
   function pointsAgents() {
-    const z = $('#agents-points'); if (!z) return;
-    const n = (S.agents || []).length;
-    z.hidden = !n;
-    if (!n) return;
-    z.innerHTML = [-1, ...S.agents.map((a, i) => i)].map(i => `<button data-agent="${i + 1}" class="${(S.agentI || 0) === i + 1 ? 'on' : ''}" aria-label="${i < 0 ? 'Troop' : esc(S.agents[i].nom)}"></button>`).join('');
+    const z = $('#anneau'); if (!z) return;
+    const ag = S.agents || [], n = ag.length + 1;
+    z.hidden = n < 2;
+    if (n < 2) return;
+    if (z.children.length !== n) {
+      z.innerHTML = [null, ...ag].map((a, k) => `<button class="mini" data-agent="${k}" aria-label="${a ? esc(a.nom) : 'Troop'}">${a ? `<img src="${esc(a.portrait)}" alt="">` : R() ? R().svg('content', { size: 58 }) : ''}</button>`).join('');
+    }
+    const i = S.agentI || 0, Rx = 168, Ry = 40;
+    [...z.children].forEach((b, k) => {
+      let d = ((k - i) % n + n) % n; if (d > n / 2) d -= n;             // la place sur l'anneau, de −n/2 à n/2
+      const th = d * 2 * Math.PI / n, c = Math.cos(th);
+      const x = Rx * Math.sin(th), y = Ry * c, s = 0.38 + 0.5 * (1 + c) / 2;   // devant : grand et bas ; derrière : petit et haut
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(3)})`;
+      b.style.opacity = d === 0 ? '0' : (0.35 + 0.65 * (1 + c) / 2).toFixed(2);   // le poste montré est le grand, au centre
+      b.style.pointerEvents = d === 0 ? 'none' : '';
+      b.classList.toggle('devant', c > 0.2);
+    });
+  }
+  // la vignette de l'humeur du jour : une petite jauge ronde (le score sur 150 %, à la couleur de l'humeur), le score au centre
+  function vignette(a) {
+    if (!a.humeur) return `<span class="jour vide"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#ECE6DE" stroke-width="5"/><text x="25" y="29.5" text-anchor="middle" font-size="12" fill="#A0968A">—</text></svg><span><span class="hum">pas encore mesuré</span><small>aujourd'hui</small></span></span>`;
+    const p = Math.max(0, Math.min(1, (+a.score || 0) / 150)), L = 2 * Math.PI * 20, col = COULEURS_H[a.humeur];
+    return `<span class="jour h${a.humeur}"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#F1ECE6" stroke-width="5"/>`
+      + `<circle cx="25" cy="25" r="20" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 25 25)"/>`
+      + `<text x="25" y="28.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3b3732">${Math.round(+a.score)}%</text></svg>`
+      + `<span><span class="hum">${esc(a.humeur_nom)}</span><small>${esc(a.ton)}</small></span></span>`;
   }
   function montrerAgent(i) {
     const n = (S.agents || []).length; if (!n) return;
@@ -175,9 +199,7 @@
     if (!i) { poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
     const a = S.agents[i - 1];
     poste(a.id, a.humeur || 2);
-    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${a.humeur
-      ? `<span class="humeur-du-jour h${a.humeur}">H${a.humeur} · ${esc(a.humeur_nom)} · ${String(a.score).replace('.', ',')} %</span><small>${esc(a.ton)}</small><small>mesuré à ${esc(a.le)}</small>`
-      : '<span class="humeur-du-jour">pas encore mesuré aujourd\'hui</span>'}</span>`;
+    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${vignette(a)}${a.humeur ? `<span class="quand">son humeur du jour · mesurée à ${esc(a.le)}</span>` : ''}</span>`;
     pointsAgents();
   }
   (function glisser() {
@@ -187,7 +209,7 @@
       if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) montrerAgent((S.agentI || 0) + (dx < 0 ? 1 : -1));
     });
-    $('#agents-points').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) montrerAgent(+b.dataset.agent); });
+    $('#anneau').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) montrerAgent(+b.dataset.agent); });
     addEventListener('keydown', e => { if (!auRepos() || S.occupe || e.target.closest('input, textarea')) return;
       if (e.key === 'ArrowRight') montrerAgent((S.agentI || 0) + 1); else if (e.key === 'ArrowLeft') montrerAgent((S.agentI || 0) - 1); });
   })();
