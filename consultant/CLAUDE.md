@@ -49,9 +49,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 - **Franchisés Master** (03/12/2026, `src/masters.php`, écrans `assets/js/masters-*.js` et `assets/css/masters.css`, section
   du rail Franchisés Master › Zones & cheptels, Rémunération ; siège seul) : un Master a une zone de codes postaux
   (`con_master`, `con_master_cp` : un code, un Master), dessinée sur la carte du CRM (`assets/geo/`, outils cercle,
-  commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Redevance : 1,5 % du CA HT
-  du mois (TF Buddy, groupes de catégories), pondérée par Google 30 / Tâches 30 / Objectif 30 / Visites 10, chaque
-  critère par paliers (tâches 100/90/80 → 100/90/80 %, sous 80 rien) ; actions fantômes : un magasin vaut 0,7 × son CA HT
+  commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Rémunération (v2 du
+  03/12/2026, Sam) : 1 % du CA HT du mois de chaque magasin (TF Buddy, groupes de catégories), et 0,5 % du CA HT cumulé
+  de l'année quand le scoring de l'année (moyenne des scores des mois, seuil 80) et l'objectif de CA de l'année (CA TTC
+  sur budget, 100 %) sont atteints, magasin par magasin. Le scoring : note Google, % de l'objectif de CA, notes des
+  tâches (moyenne sur 5 de `con_tache_jour.note`, une tâche pas faite vaut 0), résultat de la visite de marque
+  (`con_visite.score` du protocole, la dernière des 3 mois), 25 chacun, par paliers ; sans mesure, le critère ne compte
+  pas. Scoring partagé cockpit / page du Master : `assets/js/masters-score.js`. Réglages v1 (redevance 1,5 %) ignorés ;
+  actions fantômes : un magasin vaut 0,7 × son CA HT
   annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
   magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`
   (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`). Maquettes et choix :
