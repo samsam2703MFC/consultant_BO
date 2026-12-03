@@ -3,7 +3,7 @@
 Sam, 03/12/2026 : « dans le système de prise de photo pour les contrôles qualité, si la checklist est de contrôle qualité,
 dans quelle mesure je peux mettre un blueprint ou viseur sur l'écran (produit droit, pas de prise vue en angle…) », puis
 « trouver un moyen que la photo se fasse toujours de face dans le même angle », et « visible directement à l'écran avec un
-voyant rouge ou vert, avec des signalétiques pour guider ». Maquettes seulement : rien n'est codé avant validation.
+voyant rouge ou vert, avec des signalétiques pour guider ». Maquettes validées le même jour ; la v1 est livrée (plus bas).
 
 | Écran | Fichier |
 |---|---|
@@ -65,12 +65,42 @@ automatiques et redressement), après un essai sur une tablette de magasin.
   d'alignement ou « hors conditions », que le contrôle des tâches devrait pouvoir voir.
 - Non vérifié d'ici : `GET /tasks` rend 401 depuis la session cloud.
 
-## À trancher
+## Tranché (03/12/2026)
 
-1. Rouge = bloquant ? Proposition : non. Le déclencheur reste utilisable et la photo arrive marquée « hors conditions ».
-   Sinon une tablette sans capteurs rendrait la checklist impossible à terminer.
-2. Photo automatique quand tout est vert : oui ou non.
-3. Qui prend le modèle : le consultant en visite, à la tablette du magasin (« Prendre le modèle » dans le réglage).
+1. Rouge = bloquant ? **Non** (Sam : « ok non bloquant »). Le déclencheur reste utilisable et la photo arrive marquée
+   « hors conditions » dans la note de la tâche.
+2. Photo automatique quand tout est vert : **oui**.
+3. Qui prend le modèle : pas encore répondu. En v1, toute personne au poste sur la tablette (le modèle garde qui l'a pris).
+
+## v1 livrée (03/12/2026) : app Cuisine, dépôt TFB-Kitchen
+
+Sam : « un générateur de modèle de blueprint à base de la photo, je mettrai les lignes et frontières avec l'éditeur ».
+Captures réelles (la vraie vue checklist, caméra simulée par les photos de Gosselies, capteurs simulés) : `v1/`.
+
+| Écran | Fichier |
+|---|---|
+| Hors angle : voyant et bord rouges, niveau penché, jauge de visée, « Visez plus haut · 9° » | `v1/1-rouge.jpg` |
+| Aligné : tout vert, l'anneau du déclencheur se remplit, la photo part seule | `v1/2-vert.jpg` |
+| Prendre le modèle | `v1/3-modele-prise.jpg` |
+| Générateur : les lignes droites proposées (pointillés bleus), « Garder les 8 lignes » | `v1/4-generateur.jpg` |
+| Vue Plan : les contours de la photo, blanc sur bleu | `v1/5-vue-plan.jpg` |
+| Éditeur : lignes, zone, poignées | `v1/6-editeur.jpg` |
+| Produit à plat (2.2.02) : la bulle | `v1/7-plat.jpg` |
+| Juste après la photo : floue → Reprendre / Garder quand même | `v1/8-refus.jpg` |
+| Tablette en paysage | `v1/9-paysage.jpg` |
+| Planche | `v1/planche.jpg` |
+
+Ce qui est fait : 1, 2, 3, 4, 6, 7 de la proposition ci-dessus, plus le générateur et l'éditeur du plan (lignes et
+zones tracées sur la photo modèle, dessinées ensuite sur l'image en direct). Le 5 et le 8 (flèches automatiques par
+analyse d'image, redressement) restent pour une v2.
+
+Où sont les données : le modèle (photo, angle de la tablette, plan) arrive par la lecture que l'app Cuisine fait déjà de
+la checklist (`GET /consultant/shops/{s}/checklists/{c}/progress`, un objet `photo_guide` sur chaque tâche à photo) et
+s'enregistre par `POST /shops/{s}/tasks/{t}/photo-guide`, **par magasin**. TF Buddy ne sert encore ni l'un ni l'autre :
+en attendant, chaque tablette garde ses modèles pour elle. Contrat complet : `TFB-Kitchen/docs/photo-viseur.md`.
+
+Régénérer les captures : `php bin/photo-viseur-test.php` dans TFB-Kitchen (avec `CHECKLIST_FIXTURE_DIR=…`), puis
+`python3 v1/preparer_cameras.py <dossier>` et `KITCHEN=… FIX=… CAM=<dossier> node v1/capturer.cjs`.
 
 ## Régénérer
 
