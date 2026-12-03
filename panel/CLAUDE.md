@@ -194,6 +194,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
   celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
   (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`.
+- **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
+  du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en trois onglets —
+  Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
+  SMTP et e-mail de test), Paiements (Stripe : statut, actualiser, connecter après confirmation du vendeur, retour au
+  dashboard) et Demandes de livraison (statut de traitement). Les routes `/panel/shops/{s}/webshop-*`, avec le compte
+  TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
+  n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),

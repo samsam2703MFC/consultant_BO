@@ -1,0 +1,465 @@
+/* Dashboard magasin › Marketing › Boutique en ligne (03/12/2026, module 9 du transfert de TF Buddy ; Sam : « fais tout »).
+ * Les pages webshop du panel TF Buddy, en trois onglets :
+ *   - RÉGLAGES : le retrait sur place et la livraison (jours, horaires, heure limite, délai, commandes par créneau, durée,
+ *     créneaux, « Créer selon les horaires »), le fuseau horaire, les exceptions par date, les réductions par jour de
+ *     retrait, les restrictions de retrait par produit, catégorie ou groupe, la boîte e-mail du magasin (SMTP, e-mail de
+ *     test). Chaque bloc s'enregistre seul, comme au panel ;
+ *   - PAIEMENTS : le compte Stripe du magasin (vendeur, environnement, statut, encaissement, virements), « Actualiser le
+ *     statut », « Connecter Stripe » ou « Poursuivre la configuration » après la confirmation du vendeur ;
+ *   - DEMANDES DE LIVRAISON : les demandes de clients hors zone, filtrées par statut, le statut changé sur la ligne.
+ * Tout se lit et s'écrit dans TF Buddy avec le compte du magasin (panel/src/boutique_tfb.php, GET /dashboard/boutique/
+ * {reglages, paiements, demandes}, POST /dashboard/boutique/…). Le mot de passe SMTP n'est lu dans son champ qu'à l'envoi,
+ * jamais gardé. Les classes de mise en page sont celles de la Caisse (caisse.css, .cai-*), plus boutique.css (.btq-*).
+ * Sobre : pas de badge, la couleur du texte dit l'état.
+ *
+ * `window.DashBoutique.racine(shop, {apiBase, onglet, onOnglet, intention})` rend l'élément du module, gardé d'un rendu à
+ * l'autre ; `relire()` relit l'onglet ouvert.
+ */
+(function () {
+  'use strict';
+  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements'], ['demandes', 'Demandes de livraison']];
+  const JOURS = [[1, 'lun'], [2, 'mar'], [3, 'mer'], [4, 'jeu'], [5, 'ven'], [6, 'sam'], [7, 'dim']];
+  const JOURS_L = { 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi', 7: 'dimanche' };
+  const MODES = { collect: ['retrait', 'Retrait sur place', 'le retrait'], delivery: ['livraison', 'Livraison', 'la livraison'] };
+  const CIBLES = [['product', 'Produit', 'produits'], ['category', 'Catégorie', 'categories'], ['category_group', 'Groupe de catégories', 'groupes']];
+  const STATUTS = [['new', 'Nouvelle'], ['reviewing', 'En analyse'], ['contacted', 'Contacté'], ['closed', 'Clôturée']];
+  const FILTRES = { new: 'Nouvelles', reviewing: 'En analyse', contacted: 'Contactées', closed: 'Clôturées' };
+  const STRIPE = { not_started: ['Non connecté', 'cai-faible'], pending: ['Configuration ou vérification en cours', 'cai-att'], ready: ['Compte prêt', 'cai-ok'],
+    restricted: ['Compte limité', 'cai-ko'], unavailable: ['Indisponible', 'cai-faible'] };
+  const MAIL = { sent: ['Envoyée', 'cai-ok'], failed: ['Non envoyée', 'cai-ko'], pending: ['En attente', 'cai-att'] };
+
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null,
+    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, filtre: 'tous', q: '', confirme: false, relance: false, stripe: null };
+
+  /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
+  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
+  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
+  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
+  const get = p => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams({ shop: st.shop }).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
+  const post = (p, b) => tfb().then(h => fetch(st.api + p, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin',
+    body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(vuExpire)
+    .catch(e => { if (e.corps && e.corps.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
+
+  const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements', demandes: '/dashboard/boutique/demandes' };
+  function lire(cle, force) {
+    if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
+    st.lit[cle] = true; delete st.err[cle];
+    return get(CH[cle]).then(d => { st.D[cle] = d; if (cle === 'reglages') { st.B = brouillon(d); } return d; })
+      .catch(e => { st.err[cle] = e.message; st.D[cle] = e.corps && e.corps.refus ? e.corps : undefined; if (!st.D[cle]) { delete st.D[cle]; } })
+      .finally(() => { delete st.lit[cle]; rendre(); if (cle === 'paiements' && st.stripe === 'retour') { st.stripe = null; stripe('actualiser'); } });
+  }
+  const charger = force => lire(st.onglet, force);
+
+  /** Le brouillon des réglages : une copie que les champs modifient, rendue telle quelle d'un rendu à l'autre. */
+  function brouillon(d) {
+    if (!d || !d.ok) { return null; }
+    const c = x => JSON.parse(JSON.stringify(x));
+    const mode = m => Object.assign(c(m), { limite: m.limite || '', debut: m.debut || '', fin: m.fin || '' });
+    return { collect: mode(d.retrait), delivery: mode(d.livraison), fuseau: d.fuseau, exceptions: c(d.exceptions || []),
+      remises: d.remises ? c(d.remises) : null, mail: d.mail ? c(d.mail) : null };
+  }
+
+  /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────── */
+  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  function message() {
+    const m = st.msg;
+    if (!m) { return ''; }
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(maj(m.err || m.texte))}</div>`;
+  }
+  function refus(D, err, quoi) {
+    const texte = D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire et les modifier ici.`
+      : (D && (D.texte || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
+    const connecter = D && D.refus && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
+    return `<section class="card cai-refus"><p>${esc(maj(texte))}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div></section>`;
+  }
+  function pret(cle, quoi) {
+    const D = st.D[cle];
+    if (!D && !st.err[cle]) { return [null, attente('Lecture ' + quoi + ' dans TF Buddy…')]; }
+    if (!D || !D.ok) { return [null, refus(D, st.err[cle], quoi)]; }
+    return [D, null];
+  }
+  function tete(outils) {
+    return `<div class="cai-tete"><nav class="page-tabs cai-tabs" aria-label="Onglets">${ONGLETS.map(([k, l]) => `<button type="button" class="page-tabs__tab${k === st.onglet ? ' is-on' : ''}" data-act="onglet" data-v="${k}">${l}</button>`).join('')}</nav><div class="cai-outils">${outils || ''}</div></div>`;
+  }
+  /** Le pied d'un bloc : son message, son bouton. */
+  function pied(bloc, lib, extra) {
+    const m = st.bmsg[bloc];
+    const occ = st.occ[bloc];
+    return `<div class="btq-pied">${m ? `<p class="cai-aide ${m.err ? 'cai-ko' : 'cai-ok'}" role="status">${esc(maj(m.err || m.texte))}</p>` : '<span></span>'}
+      <span class="cai-btns">${extra || ''}<button type="button" class="btn btn--primary btn--sm${occ ? ' is-busy' : ''}" data-act="enregistrer" data-bloc="${bloc}"${occ ? ' disabled' : ''}>${lib}</button></span></div>`;
+  }
+  const bloc = (id, titre, etat, corps, large) => `<section class="card btq-bloc${large ? ' btq-large' : ''}" data-bloc="${id}"><div class="btq-bt"><h3 class="cai-titre2">${titre}</h3>${etat ? `<span class="btq-etat">${etat}</span>` : ''}</div>${corps}</section>`;
+  const heure = (champ, v, lab, extra) => `<input type="time" class="cai-date btq-h" data-b="${champ}" value="${esc(v || '')}"${lab ? ` aria-label="${esc(lab)}"` : ''}${extra || ''}>`;
+  const nombre = (champ, v, min, max, lab) => `<input type="number" class="cai-date btq-n" data-b="${champ}" value="${esc(v == null ? '' : v)}" min="${min}" max="${max}" step="1" aria-label="${esc(lab)}">`;
+
+  /* ── Réglages ───────────────────────────────────────────────────────────────────────────────── */
+  function etatMode(m) {
+    if (!m.actif) { return '<span class="cai-faible">Coupé tous les jours</span>'; }
+    const j = m.jours.map(x => JOURS_L[x]);
+    return j.length ? `<span class="cai-ok">Ouvert ${esc(j.join(', '))}</span>${m.debut && m.fin ? ` <span class="cai-faible">· ${esc(m.debut)} – ${esc(m.fin)}</span>` : ''}` : '<span class="cai-att">Aucun jour coché</span>';
+  }
+  function blocMode(k) {
+    const m = st.B[k], [cle, titre, le] = MODES[k];
+    const p = k + '.';
+    const cr = m.creneaux.map((c, i) => `<div class="btq-cr">${heure(p + 'creneaux.' + i + '.debut', c.debut, 'Début du créneau')}<span class="cai-faible">–</span>${heure(p + 'creneaux.' + i + '.fin', c.fin, 'Fin du créneau')}
+      <button type="button" class="linklike btq-x" data-act="cr-ote" data-mode="${k}" data-i="${i}" aria-label="Retirer ce créneau">Retirer</button></div>`).join('');
+    const corps = `<label class="cai-case btq-on"><input type="checkbox" data-b="${p}actif"${m.actif ? ' checked' : ''}> Proposer ${le} dans la boutique en ligne</label>
+      <div class="btq-f"><span class="cai-lab">Jours</span><div class="btq-jours">${JOURS.map(([n, l]) => `<label class="btq-jour${m.jours.includes(n) ? ' is-on' : ''}"><input type="checkbox" data-b="${p}jour" value="${n}"${m.jours.includes(n) ? ' checked' : ''}>${l}</label>`).join('')}</div>
+        <span class="cai-aide">Les jours non cochés sont fermés, sauf exception.</span></div>
+      <div class="btq-grille">
+        <div class="btq-f"><span class="cai-lab">Remise de … à …</span><span class="btq-ligne">${heure(p + 'debut', m.debut, 'Remise à partir de')}<span class="cai-faible">–</span>${heure(p + 'fin', m.fin, 'Remise jusqu’à')}</span></div>
+        <div class="btq-f"><span class="cai-lab">Commandes pour aujourd’hui jusqu’à <em>vide : pas de limite</em></span>${heure(p + 'limite', m.limite, 'Heure limite')}</div>
+        <div class="btq-f"><span class="cai-lab">Délai minimum <em>heures</em></span>${nombre(p + 'delai', m.delai, 0, 720, 'Délai minimum en heures')}</div>
+        <div class="btq-f"><span class="cai-lab">Commandes par créneau</span>${nombre(p + 'capacite', m.capacite, m.actif ? 1 : 0, 100000, 'Commandes par créneau')}</div>
+        <div class="btq-f"><span class="cai-lab">Durée des créneaux <em>minutes</em></span>${nombre(p + 'duree', m.duree, 5, 1440, 'Durée des nouveaux créneaux en minutes')}</div>
+      </div>
+      <div class="btq-f"><span class="cai-lab">Créneaux proposés <em>${m.creneaux.length}</em></span>
+        <div class="btq-crs">${cr || '<span class="cai-faible">Aucun créneau.</span>'}</div>
+        <span class="cai-acts"><button type="button" class="linklike" data-act="cr-ajout" data-mode="${k}">Ajouter un créneau</button><span class="cai-faible">·</span><button type="button" class="linklike" data-act="cr-generer" data-mode="${k}">Créer selon les horaires</button></span>
+        <span class="cai-aide">Seuls les créneaux compris dans les horaires du jour sont proposés aux clients ; les autres peuvent servir aux exceptions.</span></div>
+      ${pied(k, 'Enregistrer ' + le)}`;
+    return bloc(k, titre, etatMode(m), corps);
+  }
+  function blocFuseau(D) {
+    const z = st.B.fuseau;
+    const L = D.fuseaux.includes(z) ? D.fuseaux : [z].concat(D.fuseaux);
+    return bloc('fuseau', 'Fuseau horaire', D.fuseauLu ? '' : '<span class="cai-att">Pas encore enregistré</span>',
+      `<div class="btq-f"><select class="cai-date" data-b="fuseau" aria-label="Fuseau horaire du magasin">${L.map(x => `<option value="${esc(x)}"${x === z ? ' selected' : ''}>${esc(x.replace('_', ' '))}</option>`).join('')}</select>
+        <span class="cai-aide">Les horaires de la boutique sont à l’heure locale du magasin.</span></div>${pied('fuseau', 'Enregistrer le fuseau')}`);
+  }
+  function blocExceptions() {
+    const E = st.B.exceptions;
+    const choix = (champ, v) => `<select class="cai-date" data-b="${champ}"><option value=""${v == null ? ' selected' : ''}>Selon la semaine</option><option value="1"${v === true ? ' selected' : ''}>Ouvert</option><option value="0"${v === false ? ' selected' : ''}>Fermé</option></select>`;
+    const lignes = E.map((e, i) => {
+      const p = 'exceptions.' + i + '.', ferme = e.type === 'closed';
+      const mode = (k, lib) => ferme ? `<td class="cai-faible">${lib} ${k === 'livraison' ? 'fermée' : 'fermé'}</td>` : `<td><span class="btq-ligne">${choix(p + k, e[k])} ${heure(p + k + 'Debut', e[k + 'Debut'], lib + ' à partir de')}<span class="cai-faible">–</span>${heure(p + k + 'Fin', e[k + 'Fin'], lib + ' jusqu’à')}</span></td>`;
+      return `<tr><td><input type="date" class="cai-date" data-b="${p}date" value="${esc(e.date)}" aria-label="Date"></td>
+        <td><select class="cai-date" data-b="${p}type"><option value="closed"${ferme ? ' selected' : ''}>Fermé</option><option value="custom"${ferme ? '' : ' selected'}>Réglages du jour</option></select></td>
+        <td><input type="text" class="cai-date btq-motif" data-b="${p}motif" value="${esc(e.motif)}" maxlength="200" placeholder="Jour férié, dimanche ouvert…" aria-label="Motif"></td>
+        ${mode('retrait', 'Retrait')}${mode('livraison', 'Livraison')}
+        <td class="cai-act"><button type="button" class="linklike" data-act="ex-ote" data-i="${i}">Retirer</button></td></tr>`;
+    }).join('');
+    const corps = `<p class="cai-aide">Fermez un jour férié, ou ouvrez exceptionnellement (un dimanche, par exemple). Les horaires vides reprennent ceux de la semaine.</p>
+      ${E.length ? `<div class="table-scroll"><table class="cai-mini btq-ex"><thead><tr><th>Date</th><th>Type</th><th>Motif</th><th>Retrait</th><th>Livraison</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="cai-faible btq-rien">Aucune exception.</p>'}
+      ${pied('exceptions', 'Enregistrer les exceptions', '<button type="button" class="btn btn--ghost btn--sm" data-act="ex-ajout">Ajouter une exception</button>')}`;
+    const a = new Date().toISOString().slice(0, 10), n = E.filter(e => e.date >= a).length;
+    return bloc('exceptions', 'Exceptions par date', E.length ? `<span class="cai-faible">${n} à venir</span>` : '', corps, true);
+  }
+  function blocRemises() {
+    const R = st.B.remises;
+    if (!R) { return bloc('remises', 'Réductions par jour de retrait', '', '<p class="cai-aide cai-ko">TF Buddy ne rend pas les réductions par jour. Relisez dans un instant.</p>'); }
+    const n = R.filter(r => +r.pourcent > 0).length;
+    const corps = `<table class="cai-mini btq-rem"><thead><tr><th>Jour</th><th class="num">Réduction</th><th class="num">Panier minimum</th></tr></thead><tbody>
+      ${R.map((r, i) => `<tr><td>${esc(maj(r.nom))}</td><td class="num"><span class="btq-ligne btq-droite"><input type="number" class="cai-date btq-n" data-b="remises.${i}.pourcent" value="${esc(r.pourcent)}" min="0" max="100" step="0.5" aria-label="Réduction du ${esc(r.nom)} en %"> %</span></td>
+        <td class="num"><span class="btq-ligne btq-droite"><input type="number" class="cai-date btq-n" data-b="remises.${i}.minimum" value="${esc(r.minimum)}" min="0" step="0.01" aria-label="Panier minimum du ${esc(r.nom)} en euros"> €</span></td></tr>`).join('')}
+      </tbody></table>
+      <p class="cai-aide">Le jour est celui du retrait ou de la livraison. Le minimum se calcule sur le panier brut après les autres réductions ; la réduction du jour ne se cumule pas avec les promotions, formules ou bons.</p>
+      ${pied('remises', 'Enregistrer les réductions')}`;
+    return bloc('remises', 'Réductions par jour de retrait', n ? `<span class="cai-ok">${n} jour${n > 1 ? 's' : ''} avec réduction</span>` : '<span class="cai-faible">Aucune réduction</span>', corps);
+  }
+  function blocRestrictions(D) {
+    const K = D.restrictions;
+    if (!K) { return bloc('restrictions', 'Restrictions de retrait', '', '<p class="cai-aide cai-ko">TF Buddy ne rend pas les restrictions de retrait. Relisez dans un instant.</p>', true); }
+    const f = st.rs || { id: null, type: 'product', cible: '', heure: '', creneau: '' };
+    const liste = (CIBLES.find(c => c[0] === f.type) || CIBLES[0])[2];
+    const lignes = K.liste.map(r => `<tr${f.id === r.id ? ' class="cai-ouv"' : ''}><td>${esc(r.typeNom)}</td><td>${esc(r.nom)}</td><td class="num">${esc(r.heure || '—')}</td><td>${esc(r.creneauNom || '—')}</td>
+      <td class="cai-act">${st.rsSuppr === r.id ? `<span class="cai-ko">Supprimer ?</span><button type="button" class="linklike" data-act="rs-suppr-oui" data-id="${r.id}">Oui</button><button type="button" class="linklike" data-act="rs-suppr-non">Non</button>`
+        : `<button type="button" class="linklike" data-act="rs-modif" data-id="${r.id}">Modifier</button><button type="button" class="linklike" data-act="rs-suppr" data-id="${r.id}">Supprimer</button>`}</td></tr>`).join('');
+    const form = `<div class="btq-rs-form">
+      <label class="btq-f"><span class="cai-lab">Type</span><select class="cai-date" data-rs="type">${CIBLES.map(([k, l]) => `<option value="${k}"${k === f.type ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="btq-f btq-rs-cible"><span class="cai-lab">Élément</span><select class="cai-date" data-rs="cible"><option value="">Choisir…</option>${(K[liste] || []).map(x => `<option value="${x.id}"${String(x.id) === String(f.cible) ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>
+      <label class="btq-f"><span class="cai-lab">Heure limite</span><input type="time" class="cai-date btq-h" data-rs="heure" value="${esc(f.heure)}"></label>
+      <label class="btq-f"><span class="cai-lab">Premier créneau du lendemain</span><select class="cai-date" data-rs="creneau"><option value="">Choisir…</option>${K.creneaux.map(x => `<option value="${x.id}"${String(x.id) === String(f.creneau) ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>
+      </div>`;
+    const corps = `<p class="cai-aide">Après l’heure limite, l’élément ne se retire demain qu’à partir du créneau choisi. Les règles se cumulent : le créneau le plus tardif l’emporte. Le retrait le jour même, les dates suivantes et la livraison ne sont pas concernés.</p>
+      ${K.liste.length ? `<div class="table-scroll"><table class="cai-mini"><thead><tr><th>Type</th><th>Élément</th><th class="num">Heure limite</th><th>Premier créneau le lendemain</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="cai-faible btq-rien">Aucune restriction de retrait.</p>'}
+      <p class="cai-lab btq-st">${f.id ? 'Modifier la restriction' : 'Nouvelle restriction'}</p>${form}
+      ${pied('restrictions', f.id ? 'Enregistrer la restriction' : 'Ajouter la restriction', f.id ? '<button type="button" class="linklike" data-act="rs-annuler">Annuler</button>' : '')}`;
+    return bloc('restrictions', 'Restrictions de retrait', K.liste.length ? `<span class="cai-faible">${K.liste.length} règle${K.liste.length > 1 ? 's' : ''}</span>` : '', corps, true);
+  }
+  function blocMail(D) {
+    const M = st.B.mail;
+    if (!M) { return bloc('mail', 'Boîte e-mail du magasin', '', '<p class="cai-aide cai-ko">TF Buddy ne rend pas les réglages de la boîte e-mail. Relisez dans un instant.</p>'); }
+    const t = (champ, v, lab, type, extra) => `<label class="btq-f"><span class="cai-lab">${lab}</span><input type="${type || 'text'}" class="cai-date" data-b="mail.${champ}" value="${esc(v)}"${extra || ''}></label>`;
+    const etat = M.configuree ? (M.active ? '<span class="cai-ok">Les messages partent de la boîte du magasin</span>' : '<span class="cai-faible">Coupée : la boîte de TF Buddy sert</span>') : '<span class="cai-faible">Pas configurée : la boîte de TF Buddy sert</span>';
+    const testable = M.configuree && M.active;
+    const corps = `<label class="cai-case btq-on"><input type="checkbox" data-b="mail.active"${M.active ? ' checked' : ''}> Envoyer les messages de la boutique depuis la boîte du magasin</label>
+      <div class="btq-grille btq-grille-mail">
+        ${t('serveur', M.serveur, 'Serveur SMTP', 'text', ' placeholder="smtp.exemple.be" autocomplete="off"')}
+        <label class="btq-f"><span class="cai-lab">Port</span><input type="number" class="cai-date btq-n" data-b="mail.port" value="${esc(M.port)}" min="1" max="65535"></label>
+        <label class="btq-f"><span class="cai-lab">Chiffrement</span><select class="cai-date" data-b="mail.chiffrement">${D.chiffrements.map(c => `<option value="${c.cle}"${c.cle === M.chiffrement ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></label>
+        ${t('utilisateur', M.utilisateur, 'Nom d’utilisateur', 'text', ' autocomplete="off"')}
+        <label class="btq-f"><span class="cai-lab">Mot de passe SMTP</span><input type="password" class="cai-date" data-mdp="1" value="" autocomplete="new-password" placeholder="${M.configuree ? 'Enregistré (vide : inchangé)' : 'Obligatoire la première fois'}"></label>
+        ${t('expediteur', M.expediteur, 'Adresse d’expédition', 'email', ' autocomplete="off"')}
+        ${t('nom', M.nom, 'Nom de l’expéditeur')}
+        ${t('reponse', M.reponse, 'Adresse de réponse <em>facultative</em>', 'email', ' autocomplete="off"')}
+      </div>
+      <p class="cai-aide">Le mot de passe part chiffré à TF Buddy ; il n’est ni gardé au cockpit ni réaffiché.</p>
+      ${pied('mail', 'Enregistrer la boîte', `<button type="button" class="btn btn--ghost btn--sm${st.occ.test ? ' is-busy' : ''}" data-act="mail-test"${testable && !st.occ.test ? '' : ' disabled'} title="${testable ? 'TF Buddy envoie un e-mail à l’adresse d’expédition' : 'Activez la boîte et enregistrez-la d’abord'}">Envoyer un e-mail de test</button>`)}`;
+    return bloc('mail', 'Boîte e-mail du magasin', etat, corps);
+  }
+  function pageReglages() {
+    const [D, x] = pret('reglages', 'les réglages de la boutique en ligne');
+    if (!D) { return tete('') + x; }
+    if (!st.B) { st.B = brouillon(D); }
+    const avert = D.configure ? '' : '<div class="cai-msg cai-att">Le magasin n’a pas encore d’horaires dans TF Buddy : complétez le retrait ou la livraison pour que les clients puissent choisir un créneau.</div>';
+    return tete('<span class="cai-aide">Chaque bloc s’enregistre seul, dans TF Buddy.</span>') + avert
+      + `<div class="btq-cols">${blocMode('collect')}${blocMode('delivery')}</div>${blocExceptions()}${blocRestrictions(D)}
+      <div class="btq-cols">${blocRemises()}<div class="btq-pile">${blocFuseau(D)}${blocMail(D)}</div></div>`;
+  }
+
+  /* ── Paiements ──────────────────────────────────────────────────────────────────────────────── */
+  function pagePaiements() {
+    const [D, x] = pret('paiements', 'les paiements de la boutique en ligne');
+    const outils = D ? `<button type="button" class="btn btn--ghost btn--sm${st.occ.stripe === 'actualiser' ? ' is-busy' : ''}" data-act="stripe" data-v="actualiser"${D.peutActualiser && !st.occ.stripe ? '' : ' disabled'}>Actualiser le statut</button>` : '';
+    if (!D) { return tete('') + x; }
+    const [lib, cls] = STRIPE[D.statut] || STRIPE.unavailable;
+    const oui = v => v == null ? '<span class="cai-faible">Non disponible</span>' : (v ? '<span class="cai-ok">Activé</span>' : '<span class="cai-faible">Désactivé</span>');
+    const v = D.vendeur || {};
+    const env = D.environnement === 'live' ? 'Réel' : D.environnement === 'test' ? '<span class="cai-att">Test — aucun paiement réel</span>' : '<span class="cai-faible">Non disponible</span>';
+    const rangs = [['Vendeur', v.nom ? `${esc(v.nom)}<span class="sub">${esc([v.tva, v.pays, v.email].filter(Boolean).join(' · '))}</span>` : '<span class="cai-faible">Non renseigné dans la fiche du magasin</span>'],
+      ['Environnement', env], ['Statut du compte', `<span class="${cls}">${lib}</span>`], ['Encaissement des paiements', oui(D.encaissement)], ['Virements Stripe', oui(D.virements)]];
+    const notes = [];
+    if (D.statut === 'ready') { notes.push(D.caisseEnLigne ? '<p class="cai-aide cai-ok">Les paiements par carte sont ouverts dans la boutique ; Stripe confirme le paiement de chaque commande.</p>' : '<p class="cai-aide">Le compte Stripe est prêt. L’administrateur de TF Buddy doit encore configurer les notifications de paiement pour ouvrir le paiement des commandes.</p>'); }
+    if (D.aCompleter) { notes.push('<p class="cai-aide cai-att">Stripe demande des informations supplémentaires : poursuivez la configuration pour les compléter.</p>'); }
+    if (D.raison) { notes.push(`<p class="cai-aide cai-ko">${esc(maj(D.raison))}.</p>`); }
+    if (D.reprise) { notes.push(`<p class="cai-aide cai-att">Que faire ensuite : ${esc(D.reprise.raison || 'actualisez le statut')}.${D.reprise.reference ? ` <span class="cai-faible">Référence à donner à l’administrateur : ${esc(D.reprise.reference)}.</span>` : ''}</p>`); }
+    const relancer = D.reprise && /reject|rejet/i.test(D.reprise.type || '');
+    const connecter = D.peutConnecter ? `<div class="btq-stripe-go">
+        <label class="cai-case"><input type="checkbox" data-champ="confirme"${st.confirme ? ' checked' : ''}> Je confirme représenter le vendeur indiqué et connecter son compte pour recevoir les paiements de ce magasin.</label>
+        ${relancer ? `<label class="cai-case"><input type="checkbox" data-champ="relance"${st.relance ? ' checked' : ''}> La cause de l’erreur a été corrigée ; je veux réessayer la connexion.</label>` : ''}
+        <span class="cai-acts"><button type="button" class="btn btn--primary btn--sm${st.occ.stripe === 'connecter' ? ' is-busy' : ''}" data-act="stripe" data-v="connecter"${st.confirme && (!relancer || st.relance) && !st.occ.stripe ? '' : ' disabled'}>${D.compte ? 'Poursuivre la configuration' : 'Connecter Stripe'}</button>
+        <span class="cai-aide">La configuration se termine sur le site sécurisé de Stripe, qui ramène ensuite à cette page.</span></span></div>` : '';
+    return tete(outils) + `<section class="card btq-bloc btq-stripe"><div class="btq-bt"><h3 class="cai-titre2">Compte Stripe du magasin</h3></div>
+      <table class="cai-mini btq-fiche"><tbody>${rangs.map(([k, h]) => `<tr><th scope="row">${k}</th><td>${h}</td></tr>`).join('')}</tbody></table>
+      ${notes.join('')}${connecter}</section>
+      <p class="cai-aide">Le compte Stripe est celui de l’entreprise qui exploite le magasin ; Stripe vérifie ses informations et son compte bancaire.</p>`;
+  }
+
+  /* ── Demandes de livraison ──────────────────────────────────────────────────────────────────── */
+  function pageDemandes() {
+    const [D, x] = pret('demandes', 'les demandes de livraison');
+    if (!D) { return tete('') + x; }
+    const tous = D.demandes.length;
+    const seg = `<div class="seg cai-seg" role="group" aria-label="Statut">${[['tous', 'Toutes', tous]].concat(STATUTS.map(([k]) => [k, FILTRES[k], D.parStatut[k] || 0])).map(([k, l, n]) => `<button type="button" class="${st.filtre === k ? 'is-on' : ''}" data-act="filtre" data-v="${k}">${l} <span class="cai-faible">${n}</span></button>`).join('')}</div>`;
+    const outils = `${seg}<input type="search" class="field cai-q" data-champ="q" value="${esc(st.q)}" placeholder="Rechercher" aria-label="Rechercher par code postal, ville, société ou e-mail">`;
+    const q = st.q.trim().toLowerCase();
+    const L = D.demandes.filter(d => (st.filtre === 'tous' || d.statut === st.filtre) && (!q || [d.cp, d.ville, d.societe, d.email].join(' ').toLowerCase().includes(q)));
+    const date = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}<span class="sub">${s.slice(11, 16)}</span>` : '—';
+    const lignes = L.map(d => {
+      const [ml, mc] = MAIL[d.mail] || ['—', 'cai-faible'];
+      const fin = d.statut === 'closed', occ = st.occ['d' + d.id];
+      return `<tr${fin ? ' class="btq-close"' : ''}><td class="num">${date(d.recue)}</td><td>${esc(d.cp)}<span class="sub">${esc(d.ville)}</span></td><td>${esc(d.societe || '—')}</td>
+        <td>${d.email ? `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : '—'}</td><td class="num">${d.personnes == null ? '—' : d.personnes}</td><td class="${mc}">${ml}</td>
+        <td><select class="cai-date btq-st-sel${d.statut === 'new' ? ' cai-att' : ''}" data-champ="statut" data-id="${d.id}"${occ ? ' disabled' : ''} aria-label="Statut de la demande">${STATUTS.map(([k, l]) => `<option value="${k}"${k === d.statut ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`;
+    }).join('');
+    const intro = '<p class="cai-res">Des clients dont la zone n’est pas encore desservie. La notification e-mail ne dit que l’envoi technique du message ; le statut de traitement est le vôtre.</p>';
+    return tete(outils) + intro + (tous ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th class="num">Reçue le</th><th>Zone</th><th>Société</th><th>Contact</th><th class="num">Personnes</th><th>Notification e-mail</th><th>Statut</th></tr></thead>
+      <tbody>${lignes || '<tr><td colspan="7" class="cai-faible">Aucune demande pour ce filtre.</td></tr>'}</tbody></table></div></section>` : attente('Aucune demande de zone de livraison.'));
+  }
+
+  /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────── */
+  let rend = false;
+  /** Le rendu. `garde` : les champs des réglages reportés d'abord dans le brouillon (un rendu venu d'ailleurs que d'un geste
+   *  qui vient de changer le brouillon lui-même : sinon les anciennes valeurs de la page l'écraseraient). */
+  function rendre(garde) {
+    if (!st.el || rend) { return; }
+    if (garde) { garder(); }
+    rend = true;
+    try {
+      const actif = document.activeElement;
+      const champ = actif && st.el.contains(actif) && actif.dataset ? (actif.dataset.champ || actif.dataset.b || null) : null;
+      const corps = st.onglet === 'paiements' ? pagePaiements() : st.onglet === 'demandes' ? pageDemandes() : pageReglages();
+      const lecture = Object.keys(st.lit).length > 0;
+      st.el.innerHTML = `<div class="cai btq">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
+      const re = champ ? st.el.querySelector(`[data-champ="${champ}"], [data-b="${champ}"]`) : null;
+      if (re) { re.focus(); }
+    } finally { rend = false; }
+  }
+  /** Les champs des réglages reportés dans le brouillon (le mot de passe, jamais). */
+  function garder() {
+    if (!st.el || !st.B) { return; }
+    const jours = {};
+    st.el.querySelectorAll('[data-b]').forEach(i => {
+      const k = i.dataset.b;
+      if (/\.jour$/.test(k)) { (jours[k] = jours[k] || []); if (i.checked) { jours[k].push(+i.value); } return; }
+      const v = i.type === 'checkbox' ? i.checked : i.value;
+      const p = k.split('.'); let o = st.B;
+      for (let n = 0; n < p.length - 1; n++) { if (o == null) { return; } o = o[p[n]]; }
+      if (o == null) { return; }
+      const der = p[p.length - 1];
+      if (/^(retrait|livraison)$/.test(der)) { o[der] = v === '' ? null : v === '1'; return; }
+      o[der] = v;
+    });
+    Object.keys(jours).forEach(k => { const m = k.split('.')[0]; if (st.B[m]) { st.B[m].jours = jours[k].sort((a, b) => a - b); } });
+    const f = st.rs || { id: null, type: 'product', cible: '', heure: '', creneau: '' };
+    st.el.querySelectorAll('[data-rs]').forEach(i => { f[i.dataset.rs] = i.value; });
+    if (st.el.querySelector('[data-rs]')) { st.rs = f; }
+  }
+  function allerOnglet(o) {
+    if (!ONGLETS.some(x => x[0] === o)) { return; }
+    garder();
+    st.onglet = o; st.msg = null;
+    if (st.onOnglet) { st.onOnglet(o); }
+    rendre(); charger(false);
+  }
+
+  /* ── Les écritures ──────────────────────────────────────────────────────────────────────────── */
+  function ecrire(blocId, chemin, corps, apres) {
+    if (st.occ[blocId]) { return; }
+    st.occ[blocId] = true; delete st.bmsg[blocId]; rendre(true);
+    return post(chemin, corps).then(r => { garder(); st.bmsg[blocId] = { texte: r.texte || 'Enregistré dans TF Buddy.' }; if (apres) { apres(r); } })
+      .catch(e => { garder(); st.bmsg[blocId] = { err: e.message }; if (e.corps && e.corps.refus) { st.D.reglages = e.corps; st.B = null; } })
+      .finally(() => { delete st.occ[blocId]; rendre(); });
+  }
+  /** Les réglages relus après une écriture, le brouillon des autres blocs gardé. */
+  function relireBloc(cle) {
+    return get(CH.reglages).then(d => { garder(); const neuf = brouillon(d); st.D.reglages = d; if (neuf && st.B) { st.B[cle] = neuf[cle]; } else { st.B = neuf; } rendre(); }).catch(() => {});
+  }
+  function enregistrer(b) {
+    garder();
+    const B = st.B;
+    if (b === 'collect' || b === 'delivery') {
+      const m = B[b];
+      return ecrire(b, '/dashboard/boutique/mode', { mode: b, actif: !!m.actif, jours: m.jours, debut: m.debut, fin: m.fin, limite: m.limite, delai: m.delai, capacite: m.capacite, duree: m.duree, creneaux: m.creneaux },
+        () => relireBloc(b === 'collect' ? 'collect' : 'delivery'));
+    }
+    if (b === 'fuseau') { return ecrire(b, '/dashboard/boutique/fuseau', { fuseau: B.fuseau }); }
+    if (b === 'exceptions') { return ecrire(b, '/dashboard/boutique/exceptions', { exceptions: B.exceptions }, () => relireBloc('exceptions')); }
+    if (b === 'remises') { return ecrire(b, '/dashboard/boutique/remises', { remises: B.remises }, r => { if (r.remises) { B.remises = r.remises; } }); }
+    if (b === 'mail') {
+      // Le mot de passe : lu dans son champ au moment d'envoyer, jamais gardé dans l'état du module.
+      const mdpEl = st.el.querySelector('[data-mdp]');
+      const corps = Object.assign({}, B.mail, { motdepasse: mdpEl ? mdpEl.value : '' });
+      return ecrire(b, '/dashboard/boutique/mail', corps, r => { if (r.mail) { B.mail = r.mail; if (st.D.reglages) { st.D.reglages.mail = r.mail; } } });
+    }
+    if (b === 'restrictions') {
+      const f = st.rs || {};
+      return ecrire(b, '/dashboard/boutique/restriction', { id: f.id || null, type: f.type || 'product', cible: f.cible ? +f.cible : null, heure: f.heure, creneau: f.creneau ? +f.creneau : null },
+        r => { st.rs = null; if (r.restrictions && st.D.reglages) { st.D.reglages.restrictions = r.restrictions; } else { relireBloc('restrictions'); } });
+    }
+  }
+  function supprimerRestriction(id) {
+    st.rsSuppr = null;
+    return ecrire('restrictions', '/dashboard/boutique/restriction/supprimer', { id }, () => {
+      const K = st.D.reglages && st.D.reglages.restrictions;
+      if (K) { K.liste = K.liste.filter(r => r.id !== id); }
+      if (st.rs && st.rs.id === id) { st.rs = null; }
+    });
+  }
+  function mailTest() {
+    if (st.occ.test) { return; }
+    st.occ.test = true; delete st.bmsg.mail; rendre(true);
+    post('/dashboard/boutique/mail/test', {}).then(r => { st.bmsg.mail = { texte: r.texte }; }).catch(e => { st.bmsg.mail = { err: e.message }; })
+      .finally(() => { delete st.occ.test; rendre(true); });
+  }
+  function stripe(action) {
+    if (st.occ.stripe) { return; }
+    st.occ.stripe = action; st.msg = null; rendre();
+    post('/dashboard/boutique/stripe', { action, confirme: st.confirme === true, relance: st.relance === true }).then(r => {
+      if (action === 'connecter') {
+        if (r.url && /^https:\/\/(connect|accounts)\.stripe\.com\//.test(r.url)) { st.msg = { texte: 'Ouverture du site sécurisé de Stripe…' }; rendre(); window.location.assign(r.url); return; }
+        throw new Error('TF Buddy n’a pas rendu une adresse de Stripe.');
+      }
+      const D = Object.assign({}, r); delete D.texte;
+      st.D.paiements = D; st.msg = { texte: r.texte || 'Statut relu chez Stripe.' };
+    }).catch(e => { st.msg = { err: e.message }; if (e.corps && e.corps.refus) { st.D.paiements = e.corps; } })
+      .finally(() => { delete st.occ.stripe; rendre(); });
+  }
+  function statutDemande(id, v, sel) {
+    const D = st.D.demandes;
+    const d = D && D.demandes.find(x => x.id === id);
+    if (!d || d.statut === v) { return; }
+    const avant = d.statut;
+    st.occ['d' + id] = true; st.msg = null; rendre();
+    post('/dashboard/boutique/demande', { id, statut: v }).then(r => {
+      d.statut = v; D.parStatut[avant]--; D.parStatut[v] = (D.parStatut[v] || 0) + 1;
+      st.msg = { texte: r.texte };
+    }).catch(e => { st.msg = { err: e.message }; }).finally(() => { delete st.occ['d' + id]; rendre(); });
+  }
+
+  /* ── Les gestes ─────────────────────────────────────────────────────────────────────────────── */
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const mn = h => /^\d{2}:\d{2}$/.test(h || '') ? (+h.slice(0, 2)) * 60 + (+h.slice(3, 5)) : null;
+  function geste(ev) {
+    const a = ev.target.closest('[data-act]');
+    if (!a || !st.el.contains(a) || a.disabled) { return; }
+    if (a.tagName === 'LABEL' || a.tagName === 'INPUT' || a.tagName === 'SELECT') { return; }
+    ev.preventDefault();
+    const act = a.dataset.act, v = a.dataset.v;
+    switch (act) {
+      case 'onglet': allerOnglet(v); break;
+      case 'relire': st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); break;
+      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.B = null; st.msg = null; rendre(); charger(true); }); } break;
+      case 'enregistrer': enregistrer(a.dataset.bloc); break;
+      case 'cr-ajout': { garder(); const m = st.B[a.dataset.mode], der = m.creneaux[m.creneaux.length - 1], d = der ? mn(der.fin) : mn(m.debut);
+        m.creneaux.push(d != null && d + (+m.duree || 60) <= 1440 ? { debut: hm(d), fin: hm(d + (+m.duree || 60)) } : { debut: '', fin: '' }); delete st.bmsg[a.dataset.mode]; rendre(); break; }
+      case 'cr-ote': garder(); st.B[a.dataset.mode].creneaux.splice(+a.dataset.i, 1); delete st.bmsg[a.dataset.mode]; rendre(); break;
+      case 'cr-generer': {
+        garder();
+        const k = a.dataset.mode, m = st.B[k], d0 = mn(m.debut), d1 = mn(m.fin), du = +m.duree;
+        if (d0 == null || d1 == null || d0 >= d1 || !(du >= 5 && du <= 1440)) { st.bmsg[k] = { err: 'indiquez des horaires valables et une durée de 5 à 1440 minutes' }; rendre(); break; }
+        const L = []; for (let t = d0; t + du <= d1 && L.length < 288; t += du) { L.push({ debut: hm(t), fin: hm(t + du) }); }
+        m.creneaux = L; st.bmsg[k] = { texte: L.length + ' créneau' + (L.length > 1 ? 'x' : '') + ' préparé' + (L.length > 1 ? 's' : '') + ' : vérifiez, puis enregistrez' };
+        rendre(); break;
+      }
+      case 'ex-ajout': garder(); st.B.exceptions.push({ date: '', type: 'closed', motif: '', retrait: null, retraitDebut: '', retraitFin: '', livraison: null, livraisonDebut: '', livraisonFin: '' }); delete st.bmsg.exceptions; rendre(); break;
+      case 'ex-ote': garder(); st.B.exceptions.splice(+a.dataset.i, 1); delete st.bmsg.exceptions; rendre(); break;
+      case 'rs-modif': { garder(); const r = st.D.reglages.restrictions.liste.find(x => x.id === +a.dataset.id); if (r) { st.rs = { id: r.id, type: r.type, cible: String(r.cible), heure: r.heure || '', creneau: String(r.creneau || '') }; st.rsSuppr = null; delete st.bmsg.restrictions; rendre(); } break; }
+      case 'rs-annuler': st.rs = null; delete st.bmsg.restrictions; rendre(); break;
+      case 'rs-suppr': garder(); st.rsSuppr = +a.dataset.id; rendre(); break;
+      case 'rs-suppr-non': garder(); st.rsSuppr = null; rendre(); break;
+      case 'rs-suppr-oui': supprimerRestriction(+a.dataset.id); break;
+      case 'mail-test': mailTest(); break;
+      case 'stripe': stripe(v); break;
+      case 'filtre': st.filtre = v; rendre(); break;
+    }
+  }
+  function saisie(ev) {
+    const t = ev.target;
+    if (t.dataset && t.dataset.b) {
+      // Un réglage qui change l'allure du bloc (un mode coupé, un type d'exception, un jour) : redessiner.
+      if (ev.type === 'change' && /(\.actif|\.type|\.jour|^exceptions\.\d+\.(retrait|livraison))$/.test(t.dataset.b)) { rendre(true); }
+      return;
+    }
+    if (t.dataset && t.dataset.rs) { if (ev.type === 'change' && t.dataset.rs === 'type') { garder(); st.rs.cible = ''; rendre(); } return; }
+    const c = t.dataset && t.dataset.champ;
+    if (!c) { return; }
+    if (c === 'q' && ev.type === 'input') { st.q = t.value; rendre(); return; }
+    if (ev.type !== 'change') { return; }
+    if (c === 'confirme') { st.confirme = t.checked; rendre(); return; }
+    if (c === 'relance') { st.relance = t.checked; rendre(); return; }
+    if (c === 'statut') { statutDemande(+t.dataset.id, t.value, t); }
+  }
+
+  window.DashBoutique = {
+    racine(shop, o) {
+      o = o || {};
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      const neuf = !st.el || st.shop !== String(shop);
+      if (neuf) {
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, filtre: 'tous', q: '', confirme: false, relance: false });
+        st.el = document.createElement('div'); st.el.className = 'btq-module';
+        st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', saisie);
+      }
+      const L = ONGLETS.map(x => x[0]);
+      const i = o.intention || {};
+      let onglet = L.includes(i.onglet) ? i.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'reglages');
+      // Le retour de Stripe (?stripe=retour) : l'onglet Paiements, le statut relu chez Stripe une fois.
+      if (i.stripe === 'retour' || i.stripe === 'relancer') {
+        onglet = 'paiements';
+        if (i.stripe === 'retour') { st.stripe = 'retour'; delete st.D.paiements; }
+        else { st.msg = { texte: 'Le lien Stripe a expiré : confirmez le vendeur et poursuivez la configuration pour en obtenir un nouveau.' }; }
+      }
+      if (onglet !== st.onglet && !i.stripe) { st.msg = null; }
+      st.onglet = onglet;
+      if (st.onOnglet) { st.onOnglet(onglet); }
+      rendre(); charger(false);
+      return st.el;
+    },
+    relire() { if (st.el) { st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); } },
+    onglets: () => ONGLETS.map(x => x[0]),
+  };
+})();

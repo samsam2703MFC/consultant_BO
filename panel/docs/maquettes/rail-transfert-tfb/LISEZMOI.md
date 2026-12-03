@@ -50,7 +50,8 @@ Deux écarts avec la maquette :
   (03/12/2026, `../preparation-tfb/`). Rapports (Jour · Mois · Période · Ventes et marge · Objectifs) est venu avec le
   module 7 (03/12/2026, `../rapports-tfb/`), entre Année et Caisse. « Nouvelle personne », désactiver et réactiver (Mon
   équipe) et le rappel des tâches en retard (Tâches, avec son nombre au rail) sont venus avec le module 8 (03/12/2026,
-  `../personnel-tfb/`).
+  `../personnel-tfb/`). Boutique en ligne (Réglages · Paiements · Demandes de livraison) est venue avec le module 9
+  (03/12/2026, `../boutique-tfb/`), après Mon marketing ; les demandes de zone de livraison du panel y ont leur onglet.
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 
