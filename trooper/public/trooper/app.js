@@ -190,17 +190,28 @@
     return `<span class="jour h${a.humeur}"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#F1ECE6" stroke-width="5"/>`
       + `<circle cx="25" cy="25" r="20" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 25 25)"/>`
       + `<text x="25" y="28.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3b3732">${Math.round(+a.score)}%</text></svg>`
-      + `<span><span class="hum">${esc(a.humeur_nom)}</span><small>${esc(a.ton)}</small></span></span>`;
+      + `<span><span class="hum">H${a.humeur} · ${esc(a.humeur_nom)}</span><small>${esc(a.ton)}</small></span></span>`;
   }
   function montrerAgent(i) {
     const n = (S.agents || []).length; if (!n) return;
     i = ((i % (n + 1)) + n + 1) % (n + 1);
     S.agentI = i;
-    if (!i) { poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
+    if (!i) { direAgent(null); poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
     const a = S.agents[i - 1];
     poste(a.id, a.humeur || 2);
-    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${vignette(a)}${a.humeur ? `<span class="quand">son humeur du jour · mesurée à ${esc(a.le)}</span>` : ''}</span>`;
+    // son humeur ET pourquoi (03/12/2026, Sam : « il me donne son humeur et une phrase qui explique son humeur et pourquoi ») :
+    // la phrase vient du serveur (tr_humeur_phrase), il la dit s'il reste montré un instant
+    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${vignette(a)}${a.phrase ? `<span class="phrase">${esc(a.phrase)}</span>` : ''}${a.humeur ? `<span class="quand">son humeur du jour · mesurée à ${esc(a.le)}</span>` : ''}</span>`;
     pointsAgents();
+    direAgent(a);
+  }
+  function direAgent(a) {
+    clearTimeout(S.agentDire); Voix.stop(); S.parle = false; S.vis = null;
+    if (!a || !a.phrase) return;
+    S.agentDire = setTimeout(() => {
+      if (S.agents[(S.agentI || 0) - 1] !== a || S.occupe) return;
+      S.parle = true; Voix.dire(a.phrase, 'parle').then(() => { S.parle = false; S.vis = null; dessiner(); }).catch(() => { S.parle = false; });
+    }, 700);
   }
   (function glisser() {
     const v = $('#vue-troop'); let x0 = null, y0 = 0;

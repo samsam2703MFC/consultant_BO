@@ -243,6 +243,7 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
    le ton (Sam : « retravailler la vignette H… ») */
 .agent-carte { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .agent-carte b { font-size: 17px; }
+.agent-carte .phrase { max-width: 320px; font-size: 14px; line-height: 1.35; text-align: center; color: var(--color-text, #3b3732); }
 .agent-carte .jour { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border-radius: 14px; padding: 6px 12px 6px 6px; max-width: 320px; }
 .agent-carte .jour svg { flex: none; width: 50px; height: 50px; }
 .agent-carte .jour .hum { font-weight: 600; font-size: 14px; display: block; }
