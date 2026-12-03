@@ -1628,6 +1628,12 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   3 photos, noms floutés ; aucune absence posée à Halle : ni semaine hachurée, ni Opérationnel, ni app employés en
   photo). Captures : `data/formation/nouveautes/captures_absences.js` (lecture seule ; « Poser l'absence » jamais cliqué).
 
+### Passe du 03/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.72 « Le dashboard : le Bon de commande de la boutique » — publiée, v1.0 (thème 12 ; bouton Franchisé ; D3.3,
+  FO-43 et FO-45 ; 12 parties, 4 photos, 4 questions). Captures : `data/formation/nouveautes/captures_bon.js` (lecture
+  seule : l'aperçu du Marketing, composé sur un POST, est masqué ; rien n'est enregistré).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
