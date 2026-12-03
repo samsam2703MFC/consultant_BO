@@ -972,6 +972,16 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   Fidélité › Cartes, SMS des formulaires, Bureaux) sans effet sur le texte. Article : parties 4, 7, 9, 13 ; SOP 1.4 (geste :
   la vitrine se déplie). Captures non refaites (la capture du dashboard en ligne a été refusée en session) :
   `dash-vitrine`, `dash-objectif`, `dash-acorriger`, `dash-duel` à refaire. NL à relire.
+- **03/12/2026 — ART-PIL-01 v1.14, SOP-PIL-01 v1.11** (dashboard jusqu'à `97c7b012` du 29/11, 22 commits du dashboard
+  depuis `f908c0cd`) : le personnel en % du CA suit partout la règle de Mon équipe (vert dans la cible, or au-dessus,
+  rouge au-dessus de 20 %, noir au-dessus de 22 %), nommé « Personnel » partout ; dans les heures, « marge après
+  personnel » (ventes − matière − personnel) (`167eda24`) ; « Plan d'action » dans le rail (La journée, après Tâches) et
+  la note du jour sous « La journée » de l'Opérationnel (`0fed83ae`) ; « Bon de commande » dans le rail, Marketing
+  (`aa103dd6`). Hors champ : assistant de Mon équipe, bon de commande, Complétude ERP (api-index), code mort retiré.
+  Article : parties 1, 2, 10, 12, 22, 26, 32 ; SOP 3.1, 4.6 (précision, même geste). Encodé sans --revalider. Captures
+  non refaites : le dashboard en ligne demande une session (garde d'accès, http renvoyé en https) ; le code servi est
+  identique à la branche de déploiement. À refaire : `dash-pl`, `dash-journee`, `dash-heures-semaine`, `dash-resultat`,
+  `dash-entete` (et celles du 29/11). NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)

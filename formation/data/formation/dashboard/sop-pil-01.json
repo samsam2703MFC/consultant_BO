@@ -204,8 +204,8 @@
       "nl": "Het resultaat van de dag"
      },
      "texte": {
-      "fr": "Lire le P&L court, hors TVA : chiffre d’affaires hors TVA, marge brute, résultat.\nCoût matière au-dessus de son seuil (la cible food cost du réseau) ou main-d’œuvre au-dessus du sien (la cible personnel) : noter la cause probable.",
-      "nl": "De korte W&V lezen, exclusief btw: omzet exclusief btw, brutomarge, resultaat.\nGrondstofkost boven zijn drempel (de food-cost-doelstelling van het netwerk) of personeelskost boven de zijne (de personeelsdoelstelling): de waarschijnlijke oorzaak noteren."
+      "fr": "Lire le P&L court, hors TVA : chiffre d’affaires hors TVA, marge brute, résultat.\nCoût matière au-dessus de son seuil (la cible food cost du réseau) ou personnel au-dessus de sa cible (la cible personnel ; or au-dessus, rouge au-dessus de 20 %) : noter la cause probable.",
+      "nl": "De korte W&V lezen, exclusief btw: omzet exclusief btw, brutomarge, resultaat.\nGrondstofkost boven zijn drempel (de food-cost-doelstelling van het netwerk) of personeelskost boven zijn doelstelling (de personeelsdoelstelling; goud erboven, rood boven 20 %): de waarschijnlijke oorzaak noteren."
      },
      "critique": false,
      "photo": "dash-pl.jpg",
@@ -338,8 +338,8 @@
       "nl": "De uren en de planning"
      },
      "texte": {
-      "fr": "Dans « Les heures — une journée type », lire l’heure qui rapporte le plus et celle qui rapporte le moins ; « Le détail heure par heure » ▾ pour la journée type en tableau.\nUne heure en rouge (marge nette négative) plusieurs jours : ajuster le planning de la semaine suivante.\nOnglet Temps morts, jour par jour : les heures souvent sans client sont celles où le planning peut s’alléger.",
-      "nl": "In « Les heures — une journée type » het uur lezen dat het meest opbrengt en het uur dat het minst opbrengt; « Le détail heure par heure » ▾ voor de typedag in een tabel.\nEen uur in het rood (negatieve nettomarge) meerdere dagen: de planning van de volgende week bijsturen.\nTabblad Dode tijd, dag per dag: de uren die vaak zonder klant zijn, zijn die waar de planning lichter kan."
+      "fr": "Dans « Les heures — une journée type », lire l’heure qui rapporte le plus et celle qui rapporte le moins ; « Le détail heure par heure » ▾ pour la journée type en tableau.\nUne heure en rouge (marge après personnel négative) plusieurs jours : ajuster le planning de la semaine suivante.\nOnglet Temps morts, jour par jour : les heures souvent sans client sont celles où le planning peut s’alléger.",
+      "nl": "In « Les heures — une journée type » het uur lezen dat het meest opbrengt en het uur dat het minst opbrengt; « Le détail heure par heure » ▾ voor de typedag in een tabel.\nEen uur in het rood (negatieve marge na personeel) meerdere dagen: de planning van de volgende week bijsturen.\nTabblad Dode tijd, dag per dag: de uren die vaak zonder klant zijn, zijn die waar de planning lichter kan."
      },
      "critique": false,
      "photo": "dash-heures-semaine.jpg",
