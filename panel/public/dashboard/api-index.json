@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T15:34:56Z",
+ "genere": "2026-12-03T15:53:01Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -604,6 +604,15 @@
      "chemin": "/dashboard/production/document",
      "handler": "ep_production_document",
      "source": "panel/src/production_tfb.php:301",
+     "resume": ""
+    },
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/preparation/document",
+     "handler": "ep_preparation_document",
+     "source": "panel/src/preparation_tfb.php:290",
      "resume": ""
     }
    ]
@@ -1663,7 +1672,7 @@
     "GET"
    ],
    "fichiers": [
-    "commandes.js:490"
+    "commandes.js:508"
    ],
    "magasin": true,
    "routes": [
@@ -1684,7 +1693,7 @@
     "GET"
    ],
    "fichiers": [
-    "commandes.js:87"
+    "commandes.js:95"
    ],
    "magasin": true,
    "routes": [
@@ -1705,7 +1714,7 @@
     "GET"
    ],
    "fichiers": [
-    "commandes.js:96"
+    "commandes.js:104"
    ],
    "magasin": true,
    "routes": [
@@ -2337,6 +2346,50 @@
      "handler": "dmRoute",
      "source": "panel/src/dashboard_marketing.php:201",
      "resume": "Les routes du marketing du magasin."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/preparation",
+   "methodes": [
+    "GET",
+    "POST"
+   ],
+   "fichiers": [
+    "preparation.js:49",
+    "preparation.js:51"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/preparation/document",
+     "handler": "ep_preparation_document",
+     "source": "panel/src/preparation_tfb.php:290",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/preparation/document",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "preparation.js:67"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/preparation/document",
+     "handler": "ep_preparation_document",
+     "source": "panel/src/preparation_tfb.php:290",
+     "resume": ""
     }
    ]
   },

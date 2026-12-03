@@ -155,10 +155,23 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   écriture exige le compte du magasin. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/production_sim.php` ; captures `docs/maquettes/production-tfb/code-*.png`. Tests :
   `php panel/bin/tests_production.php`.
+- **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
+  03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
+  (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
+  l'éditeur de commande du panel TF Buddy — les commandes du jour (magasin et webshop), l'état qui avance ou recule d'un
+  pas avec l'état lu (409 : l'écran relit) ; le détail ; pour une commande du magasin nouvelle ou en production :
+  Modifier, Changer de client, Bon de commande, Supprimer (payée : ses lignes ne changent plus, elle ne se supprime
+  pas) ; à droite, ce qu'il faut produire et les tournées avec leurs fiches (originaux de TF Buddy) ; l'heure limite des
+  commandes du lendemain, avec la version lue. La saisie : un client du magasin, le retrait à venir, les produits en
+  vente ce jour-là (nom, TVA, prix de TF Buddy ; le prix se change par ligne). Fiche de production, fiche de préparation
+  et fiches du jour composées (`doc_magasin.php`). Tout est lu et écrit dans TF Buddy, rien n'est gardé ; une écriture
+  exige le compte du magasin. Le rail garde son nombre ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/preparation_sim.php` ; captures `docs/maquettes/preparation-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_preparation.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
-  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) et de la Production (liste de production)
+  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) de la Production (liste de production) et des Commandes (fiche de production, fiches de préparation)
   sont composées au gabarit A4 version A (`docs/DESIGN_SYSTEM.md` §13.4) depuis les données de TF Buddy, puis imprimées
   par le moteur du cockpit (`rapPdfRendu`, pied « Page n / N »). L'émetteur est la fiche du magasin dans TF Buddy, lue par
   liste blanche (`dmMagasinDe` : jamais le mot de passe de la boîte mail que la fiche porte). Une facture ou une note de
