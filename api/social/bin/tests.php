@@ -3450,6 +3450,32 @@ check('Troop : un visuel qui n’est ni PNG ni JPEG est refusé (422)', $code ==
 socItemPut('posts', ['id' => 'autre-1', 'status' => 'Brouillon', 'title' => 'pas de Troop']);
 [$code] = $fr('POST', '/integration/posts/autre-1/publier');
 check('Troop : il ne publie que ses propres posts (troop-…)', $code === 404);
+// 03/12/2026 (« ça doit être le Trooper ») : il programme, et il connaît la langue de chaque Page.
+[$code, $b] = $fr('GET', '/integration/pages');
+$pgs = array_column($b['pages'] ?? [], null, 'id');
+check('Troop : chaque Page dit ses langues', $code === 200 && is_array($pgs['4']['langues'] ?? null) && $pgs['4']['langues'] !== [] && is_array($pgs['marque']['langues'] ?? null), json_encode($pgs['4'] ?? null));
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'Fermé lundi 30', 'texteNl' => 'Gesloten maandag 30', 'pages' => ['4']]);
+$pid = (string) ($b['post']['id'] ?? '');
+$n2 = count($appels);
+[$code] = $fr('POST', "/integration/posts/$pid/programmer", ['date' => date('Y-m-d', time() - 86400), 'heure' => '19:00']);
+check('Troop : programmer dans le passé est refusé (422)', $code === 422);
+[$code] = $fr('POST', "/integration/posts/$pid/programmer", ['date' => '2026-02-30', 'heure' => '19:00']);
+check('Troop : une date qui n’existe pas est refusée (422)', $code === 422);
+[$code] = $fr('POST', "/integration/posts/$pid/programmer", ['date' => date('Y-m-d', time() + 86400), 'heure' => '25:00']);
+check('Troop : une heure hors forme est refusée (422)', $code === 422);
+$demain = date('Y-m-d', time() + 86400);
+[$code, $b] = $fr('POST', "/integration/posts/$pid/programmer", ['date' => $demain, 'heure' => '19:00']);
+$file = Db::rows("SELECT shop_id, canal, prevue_le, statut FROM mar_sa_publication WHERE content_id = ?", [$pid]);
+check('Troop : programmé à l’heure dite, en file (Halle, Facebook), RIEN publié maintenant', $code === 200 && $b['post']['statut'] === 'Programmé'
+    && $b['post']['programmeLe'] === "$demain 19:00" && count($appels) === $n2
+    && count($file) === 1 && $file[0]['shop_id'] === '4' && $file[0]['canal'] === 'fb' && $file[0]['prevue_le'] === "$demain 19:00:00" && $file[0]['statut'] === 'attente', json_encode([$code, $b, $file]));
+[$code, $b] = $fr('POST', "/integration/posts/$pid/programmer", ['date' => $demain, 'heure' => '18:30']);
+$file = Db::rows("SELECT prevue_le FROM mar_sa_publication WHERE content_id = ?", [$pid]);
+check('Troop : reprogrammer change l’heure, une seule ligne en file', $code === 200 && count($file) === 1 && $file[0]['prevue_le'] === "$demain 18:30:00", json_encode($file));
+[$code] = $fr('POST', "/integration/posts/$tid/programmer", ['date' => $demain, 'heure' => '19:00']);
+check('Troop : un post déjà publié ne se programme plus (409)', $code === 409);
+[$code] = $fr('POST', '/integration/posts/autre-1/programmer', ['date' => $demain, 'heure' => '19:00']);
+check('Troop : il ne programme que ses propres posts (troop-…)', $code === 404);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
 echo "Connexion exigée (29/11/2026 : le module était ouvert à quiconque avait l'adresse)\n";

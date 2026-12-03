@@ -364,10 +364,11 @@ Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`
 
 | Route | Rôle |
 |---|---|
-| `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`) |
+| `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`, `langues` — 03/12/2026) |
 | `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` |
 | `GET /integration/posts/{id}` | l'état : statut, Pages publiées, échecs |
 | `POST /integration/posts/{id}/publier` | publier maintenant un brouillon `troop-…` (Facebook seul), après la confirmation du PDG |
+| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG |
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
 erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
