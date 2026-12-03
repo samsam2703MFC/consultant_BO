@@ -801,9 +801,98 @@ function tr_humeurs_du_jour(): array {
         $h = $ok ? (int) $m['humeur'] : null;
         $out[] = ['id' => $id, 'nom' => $nom, 'humeur' => $h, 'humeur_nom' => $h ? ($noms[$h] ?? '') : '', 'score' => $ok ? $m['score'] : null,
             'ton' => $ok ? (string) ($m['ton'] ?? '') : '', 'le' => $ok ? substr((string) $m['le'], 11, 5) : null,
+            'phrase' => tr_humeur_phrase($id, $ok ? $m : null),
             'portrait' => sprintf('metiers/trooper_M04-direction_%s_%s_H%d-%s.svg', $code, $id, $h ?: 2, TR_BILANS[$h ?: 2])];
     }
     return $out;
+}
+
+/**
+ * La phrase qui dit l'humeur d'un agent et POURQUOI (03/12/2026, Sam : « à chaque fois que je sélectionne un poste, il me
+ * donne son humeur et une phrase qui explique son humeur et pourquoi : tout va bien, on est à 98 % et il reste 5 h
+ * d'ouverture »). Sans Claude : la dernière mesure du poste (ses questions, son score, ses magasins) et les heures
+ * d'ouverture du jour (`tr_ouverture_jour`). La question citée : la plus lourde quand ça va, la plus basse quand ça coince ;
+ * le magasin le plus en retard quand le poste n'est pas content.
+ */
+function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): string {
+    $qs = tr_questions_ponderees($role);
+    if (!$qs) return 'Pas de question pour me mesurer : règle mes questions au back office.';
+    if (!$m || ($m['humeur'] ?? null) === null) return 'Pas encore mesuré aujourd\'hui : l\'horloge me mesure dans l\'heure.';
+    $h = (int) $m['humeur'];
+    $etat = [1 => 'Tout va très bien', 2 => 'Tout va bien', 3 => 'Ça tient', 4 => 'Ça coince', 5 => 'Ça ne va pas du tout'][$h] ?? 'Ça tient';
+    $items = [];
+    foreach ($qs as $q) $items[$q['cle']] = $q;
+    $rep = array_values(array_filter((array) ($m['questions'] ?? []), static fn($x) => ($x['pct'] ?? null) !== null && ($x['poids'] ?? 0) > 0 && isset($items[$x['cle'] ?? ''])));
+    $dit = static function (array $x) use ($items): string {
+        $it = $items[$x['cle']]['item'];
+        if ($x['sorte'] === 'ouinon') {
+            $n = (int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0);
+            return '« ' . tr_humeur_libelle((string) ($it['question'] ?? '')) . ' » : oui pour ' . (int) ($x['oui'] ?? 0) . ' magasin' . ((int) ($x['oui'] ?? 0) > 1 ? 's' : '') . ' sur ' . $n;
+        }
+        $v = $x['valeur'];
+        $val = $v === null ? '—' : number_format((float) $v, abs((float) $v) < 10 && round((float) $v, 1) != round((float) $v) ? 1 : 0, ',', ' ');
+        if (($it['source'] ?? '') === 'objectif') return "on est à $val % de l'objectif du jour";
+        $u = trim((string) ($it['unite'] ?? ''));
+        return '« ' . tr_humeur_libelle((string) ($it['indicateur'] ?? '')) . ' » : ' . $val . ($u === '' ? '' : ' ' . $u);
+    };
+    $raison = '';
+    if ($rep) {
+        $cite = $rep[0];
+        foreach ($rep as $x) {
+            if ($h >= 4 ? (float) $x['pct'] < (float) $cite['pct'] : (float) $x['poids'] > (float) $cite['poids']) $cite = $x;
+        }
+        $raison = $dit($cite);
+        // quand ça va, une question qui tire vers le bas se dit aussi
+        if ($h <= 3) foreach ($rep as $x) if ($x !== $cite && (float) $x['pct'] < 95) { $raison .= ', mais ' . $dit($x); break; }
+    }
+    if ($h >= 3 && !empty($m['magasins'][0]['magasin']) && (float) ($m['magasins'][0]['score'] ?? 100) < 95 && count($m['magasins']) > 1)
+        $raison .= ($raison !== '' ? ' ; ' : '') . 'le plus en retard : ' . $m['magasins'][0]['magasin'] . ' (' . round((float) $m['magasins'][0]['score']) . ' %)';
+    // les heures d'ouverture : pour un poste qui suit l'objectif du jour (le chiffre se fait encore)
+    $temps = '';
+    $objectif = (bool) array_filter($qs, static fn($q) => $q['sorte'] === 'chiffre' && ($q['item']['source'] ?? '') === 'objectif');
+    if ($objectif && ($o = tr_ouverture_jour()) !== null) {
+        $t = $maintenant ?? time();
+        $min = (int) date('G', $t) * 60 + (int) date('i', $t);
+        if ($min < $o['ouverture'] * 60) $temps = 'ouverture à ' . $o['ouverture'] . ' h';
+        elseif ($min < $o['fermeture'] * 60) {
+            $r = $o['fermeture'] * 60 - $min;
+            $temps = 'il reste ' . ($r >= 90 ? round($r / 60) . ' h' : $r . ' min') . " d'ouverture";
+        } else $temps = 'les magasins sont fermés';
+    }
+    $p = $etat . ($raison !== '' ? ', ' . $raison : '') . ($temps !== '' ? ($raison !== '' ? ' et ' : ', ') . $temps : '');
+    return $p . '.';
+}
+
+/** Une question du tableau dite dans une phrase : sans « magasin par magasin », sans point d'interrogation. */
+function tr_humeur_libelle(string $q): string {
+    $q = trim(preg_replace('/\s*,?\s*magasin par magasin\s*/iu', ' ', $q));
+    return rtrim(trim($q), " ?");
+}
+
+/**
+ * Les heures d'ouverture du réseau aujourd'hui (la plus tôt, la plus tard des magasins ouverts) : celles où ce jour de
+ * semaine vend d'habitude, lues dans `/exploitation/jour` du cockpit (`ouvertureHabituelle`, `fermetureHabituelle`, le
+ * profil horaire des six mêmes jours). Gardées pour la journée (`ouverture.jour`) ; sans réponse, retentées après 30 min.
+ * null : hors cockpit, ou pas d'heures connues.
+ */
+function tr_ouverture_jour(): ?array {
+    $c = json_decode((string) tr_reglage('ouverture.jour', ''), true);
+    if (is_array($c) && ($c['date'] ?? '') === date('Y-m-d') && (isset($c['fermeture']) || (int) ($c['quand'] ?? 0) > time() - 1800))
+        return isset($c['fermeture']) ? $c : null;
+    if (!tr_cockpit()) return null;
+    $o = ['date' => date('Y-m-d'), 'quand' => time()];
+    try {
+        [$code, $rep] = tr_cockpit_api('GET', '/exploitation/jour', [], null, 'cockpit', 40);
+        $d = $code === 200 ? json_decode($rep, true) : null;
+        $ouv = []; $fer = [];
+        foreach ((array) ($d['magasins'] ?? []) as $l) {
+            if (empty($l['ouvert']) || !is_numeric($l['fermetureHabituelle'] ?? null) || !is_numeric($l['ouvertureHabituelle'] ?? null)) continue;
+            $ouv[] = (int) $l['ouvertureHabituelle']; $fer[] = (int) $l['fermetureHabituelle'];
+        }
+        if ($fer) $o += ['ouverture' => min($ouv), 'fermeture' => max($fer), 'magasins' => count($fer)];
+    } catch (Throwable $e) { error_log('trooper : heures d\'ouverture : ' . $e->getMessage()); }
+    tr_reglage_ecrire('ouverture.jour', json_encode($o));
+    return isset($o['fermeture']) ? $o : null;
 }
 
 /** L'horloge (worker « rapports », toutes les 5 minutes) remesure les postes dont la mesure a plus d'une heure, $max à la

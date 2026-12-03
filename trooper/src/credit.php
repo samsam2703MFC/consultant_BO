@@ -105,9 +105,17 @@ function tr_depense_organisation(string $cle, int $depuis): array {
  * Extra) ; le PDG peut ensuite tout remonter dans la roue.
  */
 function tr_economie_poser(): void {
-    if (tr_reglage('economie.posee', '') !== '') return;
-    foreach (['modele.auto' => '0', 'modele.choisi' => 'claude-sonnet-5-5', 'effort' => 'high', 'sousagents.max' => '3'] as $k => $v) tr_reglage_ecrire($k, $v);
-    tr_reglage_ecrire('economie.posee', tr_maintenant());
+    if (tr_reglage('economie.posee', '') === '') {
+        foreach (['modele.auto' => '0', 'modele.choisi' => 'claude-sonnet-5-5', 'effort' => 'high', 'sousagents.max' => '3'] as $k => $v) tr_reglage_ecrire($k, $v);
+        tr_reglage_ecrire('economie.posee', tr_maintenant());
+    }
+    // 03/12/2026, Sam : « passe sur Fable ». Posé UNE fois (marque fable.pose) : un autre choix fait ensuite dans la roue
+    // (Réglages → Modèle) est gardé.
+    if (tr_reglage('fable.pose', '') === '') {
+        tr_reglage_ecrire('modele.auto', '0');
+        tr_reglage_ecrire('modele.choisi', 'claude-fable-5-2');
+        tr_reglage_ecrire('fable.pose', tr_maintenant());
+    }
 }
 
 /**

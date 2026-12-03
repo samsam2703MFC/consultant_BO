@@ -228,5 +228,26 @@ ok('l\'horloge remesure 2 postes à la fois (les jamais mesurés d\'abord), puis
     count($f) === 2 && isset($f2['directeur-financier']) && !isset($f2[array_key_first($f)]) && $f3 === []
     && (int) (json_decode((string) tr_reglage('humeurs.mesure.directeur-financier', ''), true)['t'] ?? 0) > time() - 120, json_encode([$f, $f2, $f3], JSON_UNESCAPED_UNICODE));
 
+echo "Son humeur et pourquoi, en une phrase (03/12/2026)\n";
+$cles = array_column(tr_questions_ponderees('directeur-financier'), 'cle');
+$mq = fn(array $pcts, array $vals) => array_map(fn($k) => ['cle' => $k, 'sorte' => 'chiffre', 'poids' => 1, 'pct' => $pcts[$k] ?? 100.0, 'valeur' => $vals[$k] ?? 1.0, 'erreur' => '', 'magasins' => []], $cles);
+tr_reglage_ecrire('ouverture.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'ouverture' => 7, 'fermeture' => 19, 'magasins' => 12]));
+$quatorze = strtotime(date('Y-m-d 14:00:00'));
+$bien = ['humeur' => 2, 'score' => 103, 'questions' => $mq(['j:objectif' => 98.0], ['j:objectif' => 98.0]), 'magasins' => []];
+$p1 = tr_humeur_phrase('directeur-financier', $bien, $quatorze);
+ok('ça va : « Tout va bien, on est à 98 % de l\'objectif du jour et il reste 5 h d\'ouverture. »', str_starts_with($p1, 'Tout va bien, ') && str_contains($p1, 'on est à 98 % de l\'objectif du jour')
+    && str_ends_with($p1, 'et il reste 5 h d\'ouverture.'), $p1);
+ok('avant l\'ouverture, après la fermeture', str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 06:10:00'))), 'ouverture à 7 h')
+    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 19:30:00'))), 'les magasins sont fermés')
+    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 18:20:00'))), 'il reste 40 min d\'ouverture'));
+$mal = ['humeur' => 5, 'score' => 70, 'questions' => $mq([$cles[1] => 40.0, 'j:objectif' => 95.0], [$cles[1] => -18.0]), 'magasins' => [['magasin' => 'Halle', 'score' => 52.0, 'humeur' => 5], ['magasin' => 'Waterloo', 'score' => 99.0, 'humeur' => 3]]];
+$p2 = tr_humeur_phrase('directeur-financier', $mal, $quatorze);
+ok('ça ne va pas : la question la plus basse, le magasin le plus en retard', str_starts_with($p2, 'Ça ne va pas du tout, « ') && str_contains($p2, ' : -18') && str_contains($p2, 'le plus en retard : Halle (52 %)')
+    && !str_contains($p2, '?') && !str_contains($p2, 'magasin par magasin'), $p2);
+ok('pas de question sur l\'objectif du jour : pas d\'heures d\'ouverture', !str_contains(tr_humeur_phrase('controle-qualite', ['humeur' => 1, 'score' => 120, 'questions' => [], 'magasins' => []], $quatorze), 'ouverture'));
+ok('pas mesuré : il le dit', str_contains(tr_humeur_phrase('directeur-financier', null), 'Pas encore mesuré'));
+tr_reglage_ecrire('humeurs.mesure.directeur-financier', json_encode($bien + ['ton' => 'serein', 'le' => tr_maintenant(), 't' => time()]));
+ok('l\'écran principal reçoit la phrase avec l\'agent', str_starts_with(array_column(tr_humeurs_du_jour(), null, 'id')['directeur-financier']['phrase'] ?? '', 'Tout va bien'));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

@@ -138,7 +138,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Économe** (29/11/2026, Sam devant la Console — 24 $ ce mois, 15 $ et 5 millions de jetons d'entrée en un jour, solde
   négatif : « une utilisation pareille est beaucoup de trop ») :
   - Sonnet 5.5 par défaut (4 fois moins cher que Fable 5.2, qui reste au choix dans la roue : « toujours le plus
-    puissant ») ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
+    puissant ») — **remplacé le 03/12/2026** (Sam : « passe sur Fable ») : Fable 5.2 est le modèle choisi, posé UNE fois
+    (`tr_economie_poser`, marque `fable.pose`), un autre choix fait ensuite dans la roue est gardé. Le plafond du jour
+    reste celui de la roue (3 € à l'origine ; 10 € sur le serveur le 03/12/2026) : il est atteint environ 4 fois plus vite qu'avec
+    Sonnet ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
     Haiku 5.5. Posé UNE fois sur l'installation existante (`tr_economie_poser`, marque `economie.posee`) ;
   - conversation neuve à 100 000 jetons de contexte (600 000 avant : chaque question renvoyait tout), après 2 h sans
     question, et quand le modèle change (la réflexion d'un modèle ne se relit pas avec un autre) ;
@@ -230,7 +233,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - les photos des produits et des façades se trouvent dans `landing_lire r=all` (`catalog` → `products[].image`, prix, `hook_fr` /
     `hook_nl` ; `shops[]` : `illus`, adresse, téléphone) ;
   - l'essai du déploiement (`worker.php visuel`) rend aussi les trois modèles avec leurs vraies images.
-  Le modèle reste celui des Réglages (Sonnet par défaut, plafond du jour) : Fable y est au choix, pour plus de finesse.
+  Le modèle reste celui des Réglages (Fable 5.2 depuis le 03/12/2026, plafond du jour).
 - **Tout le module Social, en lecture** (29/11/2026, Sam : « Troop doit avoir accès à tout », quand le module Social est
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
@@ -552,6 +555,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   d'aujourd'hui, jamais de calcul à l'ouverture). Elles restent fraîches : l'horloge (worker `rapports`, toutes les 5 min)
   remesure les postes dont la mesure a plus d'une heure, 3 à la fois, les plus anciennes d'abord (`tr_humeurs_rafraichir` ;
   lectures du cockpit, sans Claude). Retour à Troop après 2 min sans geste, et à chaque question.
+  **Son humeur et pourquoi** (03/12/2026, Sam : « à chaque fois que je sélectionne un poste, il me donne son humeur et une phrase
+  qui explique son humeur et pourquoi : tout va bien, on est à 98 % et il reste 5 h d'ouverture ») : `tr_humeur_phrase`
+  (src/jauges.php, `phrase` de `tr_humeurs_du_jour`), sans Claude, depuis la dernière mesure : l'état (H1 « Tout va très bien »
+  … H5 « Ça ne va pas du tout »), la question citée (la plus lourde quand ça va, plus une sous 95 % ; la plus basse quand ça
+  coince), le magasin le plus en retard (H3 et plus), et pour un poste qui suit l'objectif du jour les heures d'ouverture
+  (« il reste 5 h d'ouverture », « ouverture à 7 h », « les magasins sont fermés »). Les heures : `tr_ouverture_jour`, lues une
+  fois par jour dans `/exploitation/jour` du cockpit (`ouvertureHabituelle` / `fermetureHabituelle` de chaque magasin ouvert,
+  ajoutés ce jour-là : les heures où ce jour de semaine vend d'habitude, profil horaire des six mêmes jours), réglage interne
+  `ouverture.jour`. La carte montre « H2 · content », la phrase, l'heure de la mesure ; Troop la DIT si l'agent reste montré
+  0,7 s (`direAgent` d'`app.js` ; un autre glissement coupe la voix).
 - **Les positions de Troop** (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis,
   au téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, il change de position toutes les 40 à 60 s
   (`CYCLE_JOUR` : assis sur un tabouret avec sa tasse, au téléphone, couché, zen, rêveur, chante, lit, bâille… ; la nuit,

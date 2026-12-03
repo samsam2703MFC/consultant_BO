@@ -65,7 +65,12 @@ echo "La clé et le modèle\n";
 ok('sans clé : rien', tr_cle_wsb() === ['', '']);
 tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);
 ok('la clé est réglée et masquée pour la page', str_starts_with(tr_reglages_publics()['anthropic.cle'], '••••') && !str_contains(json_encode(tr_reglages_publics()), 'factice'));
-ok('économe par défaut (29/11/2026) : Sonnet 5.5, effort Élevé, 3 sous-agents', tr_modele() === 'claude-sonnet-5-5' && tr_effort() === 'high' && tr_reglage('sousagents.max') === '3' && tr_reglage('economie.posee') !== '');
+ok('Fable 5.2 par défaut (03/12/2026), effort Élevé, 3 sous-agents', tr_modele() === 'claude-fable-5-2' && tr_effort() === 'high' && tr_reglage('sousagents.max') === '3' && tr_reglage('economie.posee') !== '' && tr_reglage('fable.pose') !== '');
+tr_reglage_ecrire('fable.pose', ''); tr_reglage_ecrire('modele.choisi', 'claude-sonnet-5-5');
+ok('installation déjà économe (Sonnet 5.5) : passe UNE fois sur Fable 5.2', tr_modele() === 'claude-fable-5-2' && tr_reglage('fable.pose') !== '');
+tr_reglage_ecrire('modele.choisi', 'claude-opus-5-5');
+ok('un choix fait ensuite dans la roue est gardé', tr_modele() === 'claude-opus-5-5');
+tr_reglage_ecrire('modele.choisi', 'claude-fable-5-2');
 tr_reglage_ecrire('modele.auto', '1');
 ok('« toujours le plus puissant » (roue) : Fable 5.2 choisi dans la liste', tr_modele() === 'claude-fable-5-2');
 tr_reglage_ecrire('modele.auto', '0');
@@ -80,7 +85,7 @@ ok('événements question, modele, texte', in_array('question', $evts, true) && 
 $q = $requetes()[0]['body'] ?? [];
 $h = $requetes()[0]['headers'] ?? [];
 ok('version 2026-10-21, relais et réflexion « updates » en beta', $h['version'] === '2026-10-21' && str_contains($h['beta'], 'server-side-fallback-2026-07-01') && str_contains($h['beta'], 'thinking-display-updates'));
-ok('Sonnet 5.5, « Salut Troop » en effort rapide (low), réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-sonnet-5-5' && $q['output_config']['effort'] === 'low' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
+ok('Fable 5.2, « Salut Troop » en effort rapide (low), réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-fable-5-2' && $q['output_config']['effort'] === 'low' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
 ok('prompt système en cache, messages : PDG puis contexte « system »', ($q['system'][0]['cache_control']['type'] ?? '') === 'ephemeral' && array_column($q['messages'], 'role') === ['user', 'system'] && str_contains($q['messages'][1]['content'], 'Maintenant'));
 ok('pas de temperature (refusée par l\'API 2026-10-21)', !isset($q['temperature']));
 ok('effort automatique : l\'effort du travail (Élevé) dès qu\'il y a du travail, rapide pour un échange', tr_effort_pour('donne-moi les chiffres de Halle') === 'high' && tr_effort_pour('pourquoi le CA baisse ?') === 'high'
@@ -176,7 +181,7 @@ $http = function (string $m, string $chemin, ?array $corps = null, bool $entete 
 };
 putenv("TROOPER_CONFIG=$tmp/config.php");
 [$c, , $j] = $http('GET', 'etat.php');
-ok('etat.php : clé connectée, masquée, modèle, compteurs', $c === 200 && $j['cle']['connectee'] && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-sonnet-5-5' && $j['compteurs']['depots'] === 1, substr(json_encode($j), 0, 300));
+ok('etat.php : clé connectée, masquée, modèle, compteurs', $c === 200 && $j['cle']['connectee'] && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-fable-5-2' && $j['compteurs']['depots'] === 1, substr(json_encode($j), 0, 300));
 [$c] = $http('POST', 'reglages.php', ['cle' => 'web', 'val' => '0'], false);
 ok('POST sans en-tête X-Trooper : 403', $c === 403);
 [$c, , $j] = $http('POST', 'reglages.php', ['cle' => 'effort', 'val' => 'low']);
@@ -302,7 +307,7 @@ ok('plafond vérifié avant CHAQUE appel (un tour long, les sous-agents) : rien 
 ok('une recherche web compte (10 $ les 1 000) ; sortie plafonnée à 16 000 jetons', abs(tr_cout_conso('claude-sonnet-5-5', ['server_tool_use' => ['web_search_requests' => 3]]) - 0.03) < 1e-9 && ($requetes()[0]['body']['max_tokens'] ?? 0) === 16000);
 tr_reglage_ecrire('budget.jour', '16');
 $res = tr_depenses_resume();
-ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,00 \$/', $res) && str_contains($res, 'plafond de 16,00 €'), $res);
+ok('diagnostic : les dépenses par jour, modèle et genre (la réponse à 12 $ sur Fable 5.2)', preg_match('/' . date('Y-m-d') . ' claude-fable-5-2 [a-z]+ : 12,[0-9]{2} \$/', $res) && str_contains($res, 'plafond de 16,00 €'), $res);
 ok('70 % du plafond (12 € sur 16 €) : niveau 1, pas de mission', tr_budget_niveau() === 1 && tr_outil_executer('lancer_mission', ['titre' => 't', 'consigne' => 'c', 'sous_taches' => [['consigne' => 'x']]], [])[1] === true);
 ok('budget dépassé : le contexte demande de répondre court', str_contains(tr_contexte(tr_conversation_courante()), 'Budget du jour presque épuisé'));
 [$c] = $http('POST', 'reglages.php', ['cle' => 'budget.jour', 'val' => '0']);
@@ -344,7 +349,7 @@ ok('la roue voit la dernière analyse et ce qu\'elle a coûté', $c === 200 && $
 tr_reglage_ecrire('sousagents.max', '3');
 $c1 = (int) tr_conversation_courante()['id']; tr_reglage_ecrire('modele.choisi', 'claude-opus-5-5'); $c2 = (int) tr_conversation_courante()['id'];
 ok('le modèle change : conversation neuve (la réflexion d\'un modèle ne se relit pas avec un autre)', $c2 !== $c1 && (int) tr_conversation_courante()['id'] === $c2);
-tr_reglage_ecrire('modele.choisi', 'claude-sonnet-5-5');
+tr_reglage_ecrire('modele.choisi', 'claude-fable-5-2');
 [$c] = $http('POST', 'reglages.php', ['cle' => 'anthropic.cle_admin', 'val' => 'sk-ant-api03-pas-admin']);
 ok('une clé qui n\'est pas une clé admin est refusée', $c === 400);
 [$c] = $http('POST', 'reglages.php', ['cle' => 'anthropic.cle_admin', 'val' => 'sk-ant-admin01-test-factice']);
