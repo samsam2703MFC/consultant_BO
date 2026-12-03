@@ -2,12 +2,17 @@
  * « fais-moi les vraies pages »). Deux écrans, une section du rail :
  *   Zones & cheptels (masterZones) : la carte des zones et des zones de chalandise, les Masters et leurs magasins (CA moyen,
  *     montant de la redevance au taux plein), la fiche d'un Master, l'éditeur de zone (les outils du CRM : cercle, commune,
- *     province, à la main), le lien personnel de sa page /masterzone/ ;
+ *     province, à la main), le lien personnel de sa page /masterzone/ ; l'assistant « Ajouter un Master » (le Master, sa
+ *     zone et les magasins qu'elle prend, leurs zones de chalandise et les magasins à ouvrir, le récapitulatif) ; les
+ *     magasins à ouvrir (pas encore dans TF Buddy : sur la carte et pour le CRM, sans chiffre) ;
  *   Rémunération (masterRemu) : la redevance du mois critère par critère (paliers), ce que la marque demande (tâches faites
  *     et pas faites), les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages.
  * Serveur : consultant/src/masters.php. Gabarit : masters-tpl.js. Carte : masters-carte.js. */
 import { readOne, write } from './api.js';
-import { geoCharger, geoPret, carteSvg, cpsCercle, cpsCommune, cpsProvince, commune } from './masters-carte.js';
+import { geoCharger, geoPret, carteSvg, commune } from './masters-carte.js';
+import { editeur, communesTxt } from './masters-editeur.js';
+
+const MST_COULEURS = ['#8D1D2C', '#4B3C8C', '#2F6B5E', '#B0792A', '#3A5A8C', '#7A3E6C'];   // celles de masters.php
 
 const nf = (n, d) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/[  ]/g, ' ');
 const eur = v => v == null ? '—' : nf(v, 0) + ' €';
@@ -72,35 +77,47 @@ export function valsMasters(app, c, ecran){
   v.msg = S.mzMsg || null;
   v.fermerMsg = () => app.setState({ mzMsg: null });
   v.carteErr = !!S.mzGeoErr;
-  const points = D.magasins.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: m.master ? MS[m.master].couleur : '#7a736a' }));
   const cpTxt = cp => cp ? cp + (G ? ' ' + commune(G, cp) : '') : 'code postal inconnu';
 
-  if (ecran === 'zones') { valsZones(app, v, D, G, MS, MG, points, cpTxt); return; }
+  if (ecran === 'zones') { valsZones(app, v, D, G, MS, MG, cpTxt); return; }
   valsRemu(app, v, D, MS, MG, R);
 }
 
 /* --- Zones & cheptels ---------------------------------------------------------------------------------------------- */
 
-function valsZones(app, v, D, G, MS, MG, points, cpTxt){
+/** Les points de la carte : les magasins ouverts (pleins) et à ouvrir (creux), à la couleur de leur Master. */
+function pointsDe(D, MS){
+  const coul = m => m.master && MS[m.master] ? MS[m.master].couleur : '#7a736a';
+  return D.magasins.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: coul(m) }))
+    .concat((D.prevus || []).map(m => ({ cp: m.cp, nom: m.nom, couleur: coul(m), creux: true })));
+}
+const zonesDe = (D, sauf) => D.masters.filter(x => x.id !== sauf).map(x => ({ id: x.id, nom: x.nom, couleur: x.couleur, cps: x.cps.map(y => y.cp) }));
+const prisPar = (D, sauf) => { const P = {}; D.masters.forEach(x => { if (x.id !== sauf) { x.cps.forEach(y => { P[y.cp] = x.nom; }); } }); return P; };
+const moisFr = d => d ? moisNom(d.slice(0, 7)) : '';
+
+function valsZones(app, v, D, G, MS, MG, cpTxt){
   const S = app.state;
+  const points = pointsDe(D, MS);
+  if (S.mzAs) { v.assistant = valsAssistant(app, D, G, MS, MG, cpTxt); return; }
+  if (S.mzEd) { valsEdition(app, v, D, G, MS, points, S.mzEd); return; }
   const Z = v.zones = {};
-  const ed = S.mzEd;
-  if (ed) { valsEdition(app, v, D, G, MS, MG, points, cpTxt, ed); return; }
-  Z.carte = G ? carteSvg(G, { zones: D.masters.map(x => ({ id: x.id, nom: x.nom, couleur: x.couleur, cps: x.cps.map(y => y.cp) })),
-    chalandises: D.magasins.map(m => ({ cps: m.chalandise.map(y => y.cp) })), points, cadre: [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: 0.06 }) : null;
+  Z.carte = G ? carteSvg(G, { zones: zonesDe(D, null), chalandises: D.magasins.concat(D.prevus || []).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
+    points, cadre: [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: 0.06 }) : null;
   Z.legende = D.masters.map(x => ({ couleur: x.couleur, nom: x.nom }));
   Z.horsZone = D.magasins.some(m => !m.master);
-  Z.ajouter = () => app.setState({ mzForm: { id: null, nom: '', email: '', region: '', couleur: '', taux: '' }, mzMsg: null });
-  const taux = x => x.taux;
+  Z.aOuvrir = (D.prevus || []).length > 0;
+  Z.ajouter = () => app.setState({ mzAs: nouvelAssistant(), mzMsg: null, mzForm: null, mzMag: null });
+  Z.ajouterMag = () => app.setState({ mzMag: { id: null, nom: '', cp: '', adresse: '', ouverture: '' }, mzMsg: null, mzForm: null });
   const lignes = [];
   let tMoy = 0, tMois = 0;
+  const prevusDe = id => (D.prevus || []).filter(m => m.master === id);
   for (const x of D.masters) {
     const mags = x.magasins.map(id => MG[id]);
-    const moisM = x.caMoyen * taux(x) / 100;
+    const moisM = x.caMoyen * x.taux / 100;
     tMoy += x.caMoyen; tMois += moisM;
-    lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %' + (x.tauxPropre ? '' : ''),
+    lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %',
       caMoyen: eur(x.caMoyen), mois: eur(moisM), an: eur(moisM * 12),
-      fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null }),
+      fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null, mzMag: null }),
       zone: () => app.setState({ mzEd: { type: 'master', id: x.id, nom: x.nom, couleur: x.couleur, cps: Object.fromEntries(x.cps.map(y => [y.cp, y.origine])), outil: 'cercle', km: 10, marge: 0.1 }, mzMsg: null }),
       lien: () => {
         const url = location.origin + '/masterzone/?m=' + x.id + '&jeton=' + x.jeton;
@@ -111,33 +128,51 @@ function valsZones(app, v, D, G, MS, MG, points, cpTxt){
         if (!window.confirm('Retirer ' + x.nom + ' ? Sa zone est libérée et ses magasins sortent de son cheptel.')) { return; }
         envoyer(app, 'POST', '/masters/' + x.id + '/retirer', {}).then(r => { app.setState({ mzMsg: r.ok ? { ok: true, txt: x.nom + ' est retiré.' } : { ok: false, txt: r.error } }); if (r.ok) { charger(app, true); } });
       } });
-    if (!mags.length) { lignes.push({ vide: true, txt: x.cps.length ? 'Aucun magasin dans cette zone pour l’instant.' : 'Pas encore de zone : « Zone » pour la dessiner.' }); }
+    const pv = prevusDe(x.id);
+    if (!mags.length && !pv.length) { lignes.push({ vide: true, txt: x.cps.length ? 'Aucun magasin dans cette zone pour l’instant.' : 'Pas encore de zone : « Zone » pour la dessiner.' }); }
     for (const m of mags) { lignes.push(ligneMag(app, m, x, cpTxt)); }
+    for (const m of pv) { lignes.push(lignePrevu(app, m, cpTxt)); }
   }
-  const hors = D.magasins.filter(m => !m.master);
-  if (hors.length) {
+  const hors = D.magasins.filter(m => !m.master), horsP = prevusDe(null);
+  if (hors.length || horsP.length) {
     lignes.push({ groupe: true, hors: true, nom: 'Hors zone Master', couleur: '#7a736a' });
     for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt)); }
+    for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt)); }
   }
   Z.lignes = lignes;
   Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(tMois * 12) };
   Z.form = formMaster(app);
+  Z.formMag = formMagasin(app, G, D);
 }
+
+const chalTxt = n => n ? n + (n > 1 ? ' codes' : ' code') : 'à dessiner';
 
 function ligneMag(app, m, x, cpTxt){
   const moisM = x ? m.caMoyen * x.taux / 100 : null;
   return { nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
     taux: x ? virg(x.taux) + ' %' : '—', mois: x ? eur(moisM) : '—', an: x ? eur(moisM * 12) : '—',
     tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '',
-    chalandise: m.chalandise.length ? m.chalandise.length + (m.chalandise.length > 1 ? ' codes' : ' code') : 'à dessiner',
+    chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.court, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }) };
+}
+
+/** Un magasin à ouvrir dans le tableau : sans chiffre, sa date d'ouverture prévue. */
+function lignePrevu(app, m, cpTxt){
+  return { prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
+    chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
+    dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.nom, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }),
+    modifier: () => app.setState({ mzMag: { id: m.id, nom: m.nom, cp: m.cp, adresse: m.adresse || '', ouverture: m.ouverture ? m.ouverture.slice(0, 7) : '' }, mzMsg: null, mzForm: null }),
+    retirer: () => {
+      if (!window.confirm('Retirer ' + m.nom + ' de la carte ?')) { return; }
+      envoyer(app, 'POST', '/masters/magasins/' + m.id + '/retirer', {}).then(r => { app.setState({ mzMsg: r.ok ? { ok: true, txt: m.nom + ' est retiré de la carte.' } : { ok: false, txt: r.error } }); if (r.ok) { charger(app, true); } });
+    } };
 }
 
 function formMaster(app){
   const F = app.state.mzForm;
   if (!F) { return null; }
   const poser = k => e => app.setState({ mzForm: Object.assign({}, app.state.mzForm, { [k]: e.target.value, erreur: null }) });
-  return { titre: F.id ? 'Modifier ' + F.nom : 'Ajouter un Master', nom: F.nom, email: F.email, region: F.region, couleur: F.couleur || '#8D1D2C', taux: F.taux, erreur: F.erreur || null, envoi: !!F.envoi,
+  return { titre: 'Modifier ' + F.nom, nom: F.nom, email: F.email, region: F.region, couleur: F.couleur || '#8D1D2C', taux: F.taux, erreur: F.erreur || null, envoi: !!F.envoi,
     poserNom: poser('nom'), poserEmail: poser('email'), poserRegion: poser('region'), poserCouleur: poser('couleur'), poserTaux: poser('taux'),
     annuler: () => app.setState({ mzForm: null }),
     enregistrer: () => {
@@ -146,78 +181,207 @@ function formMaster(app){
       const t = String(f.taux || '').trim();
       const corps = { nom: f.nom, email: f.email, region: f.region, couleur: f.couleur || '', taux: t === '' ? null : num(t) };
       app.setState({ mzForm: Object.assign({}, f, { envoi: true, erreur: null }) });
-      envoyer(app, f.id ? 'PUT' : 'POST', f.id ? '/masters/' + f.id : '/masters', corps).then(r => {
+      envoyer(app, 'PUT', '/masters/' + f.id, corps).then(r => {
         if (!r.ok) { app.setState({ mzForm: Object.assign({}, app.state.mzForm, { envoi: false, erreur: r.error || 'refusé' }) }); return; }
-        // Un nouveau Master : sa zone se dessine aussitôt.
-        app.setState({ mzForm: null, mzMsg: { ok: true, txt: f.id ? 'Fiche enregistrée.' : f.nom + ' est ajouté : dessinez sa zone.' },
-          mzEd: f.id ? null : { type: 'master', id: r.id, nom: f.nom, couleur: f.couleur || '#8D1D2C', cps: {}, outil: 'cercle', km: 10, marge: 0.1 } });
+        app.setState({ mzForm: null, mzMsg: { ok: true, txt: 'Fiche enregistrée.' } });
         charger(app, true);
       });
     } };
 }
 
-/** L'éditeur de zone : la zone d'un Master (un code postal, un Master) ou la zone de chalandise d'un magasin. */
-function valsEdition(app, v, D, G, MS, MG, points, cpTxt, ed){
-  const E = v.edition = { titre: ed.type === 'master' ? 'La zone de ' + ed.nom : 'La zone de chalandise de ' + ed.nom, master: ed.type === 'master' };
-  const maj = o => app.setState({ mzEd: Object.assign({}, app.state.mzEd, o) });
-  const pris = {};
-  if (ed.type === 'master') { for (const x of D.masters) { if (x.id !== ed.id) { for (const y of x.cps) { pris[y.cp] = x.nom; } } } }
-  E.outils = [['cercle', 'Cercle'], ['commune', 'Commune'], ['province', 'Province'], ['manuel', 'À la main']].map(([k, nom]) => ({ nom, on: ed.outil === k, choisir: () => maj({ outil: k }) }));
-  E.kms = ed.outil === 'cercle' ? [5, 8, 10, 15, 20].map(k => ({ nom: k + ' km', on: ed.km === k, choisir: () => maj({ km: k }) })) : null;
-  E.aide = { cercle: 'Cliquez le centre : les codes postaux dont le centre est dans le cercle s’ajoutent.', commune: 'Cliquez un code : toute sa commune s’ajoute, ou se retire si elle y est déjà.',
-    province: 'Cliquez un code : toute sa province s’ajoute, ou se retire si elle y est déjà.', manuel: 'Cliquez un code pour l’ajouter ou le retirer.' }[ed.outil];
-  // Le clic sur la carte : l'outil choisi, et jamais un code déjà pris par un autre Master.
-  const clic = e => {
-    const el = e.target && e.target.closest ? e.target.closest('[data-cp]') : null;
-    if (!el || !G) { return; }
-    const cp = el.getAttribute('data-cp'), cur = Object.assign({}, app.state.mzEd.cps), o = app.state.mzEd;
-    let L = [cp];
-    if (o.outil === 'cercle') { L = cpsCercle(G, cp, o.km); }
-    if (o.outil === 'commune') { L = cpsCommune(G, cp); }
-    if (o.outil === 'province') { L = cpsProvince(G, cp); }
-    const refuses = L.filter(x => pris[x]);
-    L = L.filter(x => !pris[x]);
-    const tous = L.length && L.every(x => cur[x]);
-    if (o.outil === 'manuel' || o.outil === 'commune' || o.outil === 'province') {
-      if (tous) { L.forEach(x => { delete cur[x]; }); } else { L.forEach(x => { if (!cur[x]) { cur[x] = o.outil; } }); }
-    } else { L.forEach(x => { if (!cur[x]) { cur[x] = 'cercle'; } }); }
-    maj({ cps: cur, conflits: refuses.length ? refuses.map(x => ({ cp: x, master: pris[x] })) : null, erreur: null });
-  };
-  const sel = Object.keys(ed.cps).sort();
-  const autres = D.masters.filter(x => x.id !== ed.id).map(x => ({ id: x.id, nom: x.nom, couleur: x.couleur, cps: x.cps.map(y => y.cp) }));
-  const zones = (ed.type === 'master' ? autres : D.masters.map(x => ({ id: x.id, nom: x.nom, couleur: x.couleur, cps: x.cps.map(y => y.cp) })))
-    .concat([{ id: 'ed', nom: ed.type === 'master' ? ed.nom : 'chalandise', couleur: ed.couleur, cps: sel, edition: true }]);
-  const cadre = sel.length ? sel.concat(ed.cpMag ? [ed.cpMag] : []) : points.map(p => p.cp);
-  E.carte = G ? carteSvg(G, { zones, points, cadre, marge: ed.marge, clic: '__CLIC__' }) : null;
-  E.clic = clic;
-  E.elargir = () => maj({ marge: Math.min(2, (app.state.mzEd.marge || 0.1) + 0.15) });
-  E.resserrer = ed.marge > 0.1 ? () => maj({ marge: Math.max(0.05, ed.marge - 0.15) }) : null;
-  E.effacer = sel.length ? () => maj({ cps: {}, conflits: null }) : null;
-  E.n = sel.length;
-  E.conflits = (ed.conflits || []).slice(0, 6).map(x => x.cp + ' ' + (G ? commune(G, x.cp) : '') + ' est déjà dans la zone de ' + x.master);
-  E.nConflits = (ed.conflits || []).length;
-  E.codes = sel.slice(0, 40).map(cp => ({ cp, commune: G ? commune(G, cp) : '', origine: ed.cps[cp], retirer: () => { const cur = Object.assign({}, app.state.mzEd.cps); delete cur[cp]; maj({ cps: cur }); } }));
-  E.reste = Math.max(0, sel.length - 40);
-  if (ed.type === 'master') {
+/** Le formulaire d'un magasin à ouvrir (hors assistant) : enregistré, sa zone de chalandise se dessine aussitôt. */
+function formMagasin(app, G, D){
+  const F = app.state.mzMag;
+  if (!F) { return null; }
+  const poser = k => e => app.setState({ mzMag: Object.assign({}, app.state.mzMag, { [k]: e.target.value, erreur: null }) });
+  const cp = String(F.cp || '').trim();
+  const x = /^\d{4}$/.test(cp) ? D.masters.find(y => y.cps.some(z => z.cp === cp)) : null;
+  return { titre: F.id ? 'Modifier ' + F.nom : 'Ajouter un magasin à ouvrir', nom: F.nom, cp: F.cp, adresse: F.adresse, ouverture: F.ouverture,
+    commune: /^\d{4}$/.test(cp) && G ? commune(G, cp) : '', master: /^\d{4}$/.test(cp) ? (x ? 'dans la zone de ' + x.nom : 'hors zone Master') : '',
+    erreur: F.erreur || null, envoi: !!F.envoi,
+    poserNom: poser('nom'), poserCp: poser('cp'), poserAdresse: poser('adresse'), poserOuverture: poser('ouverture'),
+    annuler: () => app.setState({ mzMag: null }),
+    enregistrer: () => {
+      const f = app.state.mzMag;
+      if (f.envoi) { return; }
+      app.setState({ mzMag: Object.assign({}, f, { envoi: true, erreur: null }) });
+      const corps = { nom: f.nom, cp: String(f.cp || '').trim(), adresse: f.adresse, ouverture: f.ouverture };
+      envoyer(app, f.id ? 'PUT' : 'POST', f.id ? '/masters/magasins/' + f.id : '/masters/magasins', corps).then(r => {
+        if (!r.ok) { app.setState({ mzMag: Object.assign({}, app.state.mzMag, { envoi: false, erreur: r.error || 'refusé' }) }); return; }
+        app.setState({ mzMag: null, mzMsg: { ok: true, txt: f.id ? f.nom + ' est enregistré.' : f.nom + ' est sur la carte : dessinez sa zone de chalandise.' },
+          mzEd: f.id ? null : { type: 'chalandise', id: r.id, nom: f.nom, couleur: '#3A3530', cps: {}, outil: 'cercle', km: 8, marge: 0.08, cpMag: corps.cp } });
+        charger(app, true);
+      });
+    } };
+}
+
+/** L'éditeur de l'écran : la zone d'un Master (un code postal, un Master) ou la zone de chalandise d'un magasin. */
+function valsEdition(app, v, D, G, MS, points, ed){
+  const maj = o => app.setState({ mzEd: Object.assign({}, app.state.mzEd, o, o.cps ? { erreur: null } : {}) });
+  const master = ed.type === 'master';
+  const E = v.edition = editeur(G, ed, maj, { pris: master ? prisPar(D, ed.id) : {}, zones: zonesDe(D, master ? ed.id : null),
+    nom: master ? ed.nom : 'chalandise', couleur: ed.couleur, points, cadre: ed.cpMag ? [ed.cpMag] : [] });
+  E.titre = master ? 'La zone de ' + ed.nom : 'La zone de chalandise de ' + ed.nom;
+  E.master = master;
+  if (master) {
     const mags = D.magasins.filter(m => m.cp && ed.cps[m.cp]);
     const x = MS[ed.id];
     const taux = x ? x.taux : D.reglages.taux, moy = mags.reduce((a, m) => a + m.caMoyen, 0);
-    E.cheptel = { noms: mags.map(m => m.court).join(', ') || 'aucun magasin', caMoyen: eur(moy), mois: eur(moy * taux / 100), taux: virg(taux) + ' %' };
+    E.cheptel = { noms: mags.map(m => m.court).concat((D.prevus || []).filter(m => ed.cps[m.cp]).map(m => m.nom + ' (à ouvrir)')).join(', ') || 'aucun magasin',
+      caMoyen: eur(moy), mois: eur(moy * taux / 100), taux: virg(taux) + ' %' };
   }
   E.erreur = ed.erreur || null;
   E.envoi = !!ed.envoi;
   E.annuler = () => app.setState({ mzEd: null });
+  E.libelle = 'Enregistrer la zone';
   E.enregistrer = () => {
     const o = app.state.mzEd;
     if (o.envoi) { return; }
-    maj({ envoi: true, erreur: null });
+    maj({ envoi: true });
     const chemin = o.type === 'master' ? '/masters/' + o.id + '/zone' : '/masters/chalandise/' + o.id;
     envoyer(app, 'PUT', chemin, { cps: Object.keys(o.cps).sort().map(cp => ({ cp, origine: o.cps[cp] })) }).then(r => {
-      if (!r.ok) { maj({ envoi: false, erreur: r.error || 'refusé', conflits: r.conflits || app.state.mzEd.conflits }); return; }
+      if (!r.ok) { app.setState({ mzEd: Object.assign({}, app.state.mzEd, { envoi: false, erreur: r.error || 'refusé', conflits: r.conflits || app.state.mzEd.conflits }) }); return; }
       app.setState({ mzEd: null, mzMsg: { ok: true, txt: (o.type === 'master' ? 'Zone de ' : 'Zone de chalandise de ') + o.nom + ' enregistrée : ' + r.codes + ' codes postaux.' } });
       charger(app, true);
     });
   };
+}
+
+/* --- L'assistant « Ajouter un Master » --------------------------------------------------------------------------------
+ * Quatre étapes : le Master ; sa zone (et, à mesure, les magasins qu'elle prend) ; les magasins de la zone et leurs zones
+ * de chalandise, avec ceux à ouvrir ; le récapitulatif. Rien n'est écrit avant « Créer le Master » (POST
+ * /masters/assistant, une transaction). */
+
+const ETAPES = ['Le Master', 'Sa zone', 'Les magasins', 'Récapitulatif'];
+function nouvelAssistant(){
+  return { etape: 0, master: { nom: '', email: '', region: '', couleur: '', taux: '' }, cps: {}, outil: 'cercle', km: 10, marge: 0.1, conflits: null,
+    chal: {}, nouveaux: [], dessin: null, form: null, erreur: null, envoi: false };
+}
+
+function valsAssistant(app, D, G, MS, MG, cpTxt){
+  const A = app.state.mzAs;
+  const maj = o => app.setState({ mzAs: Object.assign({}, app.state.mzAs, o) });
+  const R = D.reglages;
+  const M = A.master;
+  const couleur = M.couleur || MST_COULEURS[D.masters.length % MST_COULEURS.length];
+  const tauxN = String(M.taux || '').trim() === '' ? R.taux : (num(M.taux) == null ? R.taux : num(M.taux));
+  // Les magasins que la zone prend : les ouverts (TF Buddy), ceux à ouvrir déjà connus, ceux ajoutés ici.
+  const dansZone = cp => !!(cp && A.cps[cp]);
+  const ouverts = D.magasins.filter(m => dansZone(m.cp));
+  const connus = (D.prevus || []).filter(m => dansZone(m.cp));
+  const nouveaux = A.nouveaux;
+  const moy = ouverts.reduce((a, m) => a + m.caMoyen, 0);
+  const V = { etapes: ETAPES.map((nom, i) => ({ nom, n: i + 1, on: i === A.etape, fait: i < A.etape, aller: i < A.etape ? () => maj({ etape: i, erreur: null, dessin: null }) : null })),
+    etape: A.etape, erreur: A.erreur, envoi: A.envoi, nom: M.nom || 'le nouveau Master',
+    annuler: () => { if (window.confirm('Fermer l’assistant ? Rien n’a été enregistré.')) { app.setState({ mzAs: null }); } } };
+  const suivant = ok => ok === true ? () => maj({ etape: A.etape + 1, erreur: null, dessin: null }) : () => maj({ erreur: ok });
+  V.precedent = A.etape > 0 && !A.dessin ? () => maj({ etape: A.etape - 1, erreur: null }) : null;
+  const pris = prisPar(D, null);
+  const pointsAs = pointsDe(D, MS).map(p => (dansZone(p.cp) && !(D.masters.some(x => x.cps.some(y => y.cp === p.cp))) ? Object.assign({}, p, { couleur }) : p))
+    .concat(nouveaux.filter(n => n.cp).map(n => ({ cp: n.cp, nom: n.nom, couleur, creux: true })));
+  const cheptel = { ouverts: ouverts.map(m => ({ nom: m.court, cp: cpTxt(m.cp), statut: 'ouvert', caMoyen: eur(m.caMoyen), mois: eur(m.caMoyen * tauxN / 100) })),
+    aOuvrir: connus.map(m => ({ nom: m.nom, cp: cpTxt(m.cp), statut: m.ouverture ? 'à ouvrir · ' + moisFr(m.ouverture) : 'à ouvrir' }))
+      .concat(nouveaux.map(n => ({ nom: n.nom, cp: cpTxt(n.cp), statut: n.ouverture ? 'à ouvrir · ' + moisFr(n.ouverture) : 'à ouvrir', nouveau: true }))),
+    caMoyen: eur(moy), mois: eur(moy * tauxN / 100), an: eur(moy * tauxN / 100 * 12), taux: virg(tauxN) + ' %' };
+  V.cheptel = cheptel;
+
+  if (A.etape === 0) {
+    const poser = k => e => maj({ master: Object.assign({}, app.state.mzAs.master, { [k]: e.target.value }), erreur: null });
+    V.master = { nom: M.nom, email: M.email, region: M.region, couleur, taux: M.taux, tauxReseau: virg(R.taux),
+      poserNom: poser('nom'), poserEmail: poser('email'), poserRegion: poser('region'), poserCouleur: poser('couleur'), poserTaux: poser('taux') };
+    const t = String(M.taux || '').trim();
+    V.suivant = suivant(!String(M.nom || '').trim() ? 'Donnez un nom au Master.'
+      : (t !== '' && (num(t) == null || num(t) < 0 || num(t) > 10) ? 'Taux propre : de 0 à 10 %, ou vide pour le taux du réseau.' : true));
+    return V;
+  }
+  if (A.etape === 1) {
+    V.zone = editeur(G, A, o => maj(o), { pris, zones: zonesDe(D, null), nom: M.nom, couleur, points: pointsAs,
+      chalandises: [] });
+    V.suivant = suivant(Object.keys(A.cps).length ? true : 'Dessinez la zone : au moins un code postal.');
+    return V;
+  }
+  if (A.etape === 2) {
+    // Le dessin d'une zone de chalandise, dans l'assistant.
+    if (A.dessin) {
+      const d = A.dessin;
+      const majD = o => maj({ dessin: Object.assign({}, app.state.mzAs.dessin, o) });
+      const E = V.dessin = editeur(G, d, majD, { zones: [{ id: 'mz', nom: M.nom, couleur, cps: Object.keys(A.cps) }], nom: 'chalandise', couleur: '#3A3530',
+        points: pointsAs, cadre: d.cpMag ? [d.cpMag] : Object.keys(A.cps) });
+      E.titre = 'La zone de chalandise de ' + d.nom;
+      E.valider = () => {
+        const o = app.state.mzAs, dd = o.dessin;
+        if (dd.cle[0] === 'n') {
+          const N = o.nouveaux.slice(); N[+dd.cle.slice(1)] = Object.assign({}, N[+dd.cle.slice(1)], { cps: dd.cps });
+          maj({ nouveaux: N, dessin: null });
+        } else { maj({ chal: Object.assign({}, o.chal, { [dd.cle]: dd.cps }), dessin: null }); }
+      };
+      E.annuler = () => maj({ dessin: null });
+      return V;
+    }
+    const dessiner = (cle, nom, cp, cps) => () => maj({ dessin: { cle, nom, cpMag: cp, cps: Object.assign({}, cps || {}), outil: 'cercle', km: 8, marge: 0.08, conflits: null } });
+    const deja = m => A.chal[m.id] || Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine]));
+    V.magasins = ouverts.map(m => { const c = deja(m); return { nom: m.court, cp: cpTxt(m.cp), statut: 'ouvert', chalandise: chalTxt(Object.keys(c).length), chalVide: !Object.keys(c).length,
+      modifie: !!A.chal[m.id], dessiner: dessiner(m.id, m.court, m.cp, c) }; })
+      .concat(connus.map(m => { const c = deja(m); return { nom: m.nom, cp: cpTxt(m.cp), statut: m.ouverture ? 'à ouvrir · ' + moisFr(m.ouverture) : 'à ouvrir', aOuvrir: true,
+        chalandise: chalTxt(Object.keys(c).length), chalVide: !Object.keys(c).length, modifie: !!A.chal[m.id], dessiner: dessiner(m.id, m.nom, m.cp, c) }; }))
+      .concat(nouveaux.map((n, i) => ({ nom: n.nom, cp: cpTxt(n.cp), statut: (n.ouverture ? 'à ouvrir · ' + moisFr(n.ouverture) : 'à ouvrir') + ' · nouveau', aOuvrir: true,
+        chalandise: chalTxt(Object.keys(n.cps).length), chalVide: !Object.keys(n.cps).length, dessiner: dessiner('n' + i, n.nom, n.cp, n.cps),
+        retirer: () => { const N = app.state.mzAs.nouveaux.slice(); N.splice(i, 1); maj({ nouveaux: N }); } })));
+    // Ajouter un magasin à ouvrir : son code postal doit être dans la zone (sinon il n'entre pas dans le cheptel).
+    const F = A.form;
+    V.ouvrirForm = F ? null : () => maj({ form: { nom: '', cp: '', adresse: '', ouverture: '' } });
+    if (F) {
+      const poser = k => e => maj({ form: Object.assign({}, app.state.mzAs.form, { [k]: e.target.value, erreur: null }) });
+      const cp = String(F.cp || '').trim();
+      V.form = { nom: F.nom, cp: F.cp, adresse: F.adresse, ouverture: F.ouverture, erreur: F.erreur || null,
+        commune: /^\d{4}$/.test(cp) && G ? commune(G, cp) + (dansZone(cp) ? ' · dans la zone' : ' · hors de la zone') : '', horsZone: /^\d{4}$/.test(cp) && !dansZone(cp),
+        poserNom: poser('nom'), poserCp: poser('cp'), poserAdresse: poser('adresse'), poserOuverture: poser('ouverture'),
+        annuler: () => maj({ form: null }),
+        ajouter: () => {
+          const f = app.state.mzAs.form, c = String(f.cp || '').trim();
+          const err = !String(f.nom || '').trim() ? 'Donnez un nom au magasin.' : (!/^\d{4}$/.test(c) ? 'Code postal : 4 chiffres.'
+            : (!app.state.mzAs.cps[c] ? 'Ce code postal n’est pas dans la zone : ajoutez-le à l’étape « Sa zone », ou ajoutez ce magasin plus tard depuis Zones & cheptels.' : null));
+          if (err) { maj({ form: Object.assign({}, f, { erreur: err }) }); return; }
+          const n = { nom: String(f.nom).trim(), cp: c, adresse: String(f.adresse || '').trim(), ouverture: f.ouverture || '', cps: {} };
+          const N = app.state.mzAs.nouveaux.concat([n]);
+          // Aussitôt ajouté, sa zone de chalandise se dessine.
+          maj({ nouveaux: N, form: null, dessin: { cle: 'n' + (N.length - 1), nom: n.nom, cpMag: c, cps: {}, outil: 'cercle', km: 8, marge: 0.08, conflits: null } });
+        } };
+    }
+    V.suivant = suivant(true);
+    return V;
+  }
+  // Le récapitulatif, puis la création en une fois.
+  const sel = Object.keys(A.cps).sort();
+  V.recap = { nom: M.nom, email: M.email || '—', region: M.region || '—', couleur, taux: virg(tauxN) + ' %' + (String(M.taux || '').trim() === '' ? ' (taux du réseau)' : ' (taux propre)'),
+    codes: sel.length, communes: communesTxt(G, sel, 8),
+    chalandises: Object.keys(A.chal).length + nouveaux.filter(n => Object.keys(n.cps).length).length,
+    sansChal: ouverts.concat(connus).filter(m => !(A.chal[m.id] ? Object.keys(A.chal[m.id]).length : m.chalandise.length)).map(m => m.court || m.nom)
+      .concat(nouveaux.filter(n => !Object.keys(n.cps).length).map(n => n.nom)).join(', '),
+    carte: G ? carteSvg(G, { zones: zonesDe(D, null).concat([{ id: 'n', nom: M.nom, couleur, cps: sel, edition: true }]),
+      chalandises: ouverts.concat(connus).map(m => ({ cps: Object.keys(A.chal[m.id] || Object.fromEntries(m.chalandise.map(y => [y.cp, 1]))) }))
+        .concat(nouveaux.map(n => ({ cps: Object.keys(n.cps) }))), points: pointsAs, cadre: sel, marge: 0.08 }) : null };
+  const liste = o => Object.keys(o).sort().map(cp => ({ cp, origine: o[cp] }));
+  V.creer = () => {
+    const o = app.state.mzAs;
+    if (o.envoi) { return; }
+    maj({ envoi: true, erreur: null });
+    const t = String(o.master.taux || '').trim();
+    const corps = { master: { nom: o.master.nom, email: o.master.email, region: o.master.region, couleur: o.master.couleur || couleur, taux: t === '' ? null : num(t) },
+      cps: liste(o.cps), chalandises: Object.fromEntries(Object.entries(o.chal).map(([k, c]) => [k, liste(c)])),
+      nouveaux: o.nouveaux.map(n => ({ nom: n.nom, cp: n.cp, adresse: n.adresse, ouverture: n.ouverture, cps: liste(n.cps) })) };
+    envoyer(app, 'POST', '/masters/assistant', corps).then(r => {
+      if (!r.ok) {
+        const conf = r.conflits ? { etape: 1, conflits: r.conflits } : {};
+        maj(Object.assign({ envoi: false, erreur: r.error || 'refusé' }, conf));
+        return;
+      }
+      const url = location.origin + '/masterzone/?m=' + r.id + '&jeton=' + r.jeton;
+      app.setState({ mzAs: null, mzMsg: { ok: true, txt: o.master.nom + ' est créé avec ' + sel.length + ' codes postaux. Son lien personnel : ', lien: url } });
+      charger(app, true);
+    });
+  };
+  return V;
 }
 
 /* --- Rémunération ---------------------------------------------------------------------------------------------------- */

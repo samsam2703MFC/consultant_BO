@@ -27,7 +27,9 @@ declare(strict_types=1);
  *   - visites : le cadre de visite du magasin face aux visites terminées (vcAttendu, consultant/src/visites_cadre.php).
  *
  * Tables : `con_master` (le Master), `con_master_cp` (sa zone : un code postal, un Master), `con_master_chalandise` (la
- * zone de chalandise de chaque magasin, dessinée au cockpit avec les mêmes outils : le CRM n'a pas de route qui la rende).
+ * zone de chalandise de chaque magasin, dessinée au cockpit avec les mêmes outils : le CRM n'a pas de route qui la rende),
+ * `con_master_magasin` (les magasins à ouvrir, pas encore dans TF Buddy : leur code postal et leur zone de chalandise,
+ * clé « p{id}» dans con_master_chalandise ; ajouté le 03/12/2026 avec l'assistant, « utile pour le CRM »).
  * Réglages : ceo_app_setting `mastersReglages` ; secret des liens : `mastersJeton`.
  *
  * Routes du siège (la session de la console franchisé ne les ouvre pas) :
@@ -39,11 +41,19 @@ declare(strict_types=1);
  *   PUT  /masters/chalandise/{magasin}            {cps: [{cp, origine}]}
  *   GET|PUT /masters/reglages                     taux, critères (poids, paliers), tâche faite, multiple, prime
  *   POST /masters/{id}/lien                       un nouveau lien personnel (l'ancien ne vaut plus)
+ *   POST /masters/assistant                       l'assistant « Ajouter un Master », en une fois (une transaction) :
+ *                                                 {master, cps, chalandises: {magasin: cps}, nouveaux: [{nom, cp, adresse,
+ *                                                 ouverture, cps}]}
+ *   POST /masters/magasins                        {nom, cp, adresse?, ouverture?} — un magasin à ouvrir (« p{id} »)
+ *   PUT  /masters/magasins/p{id}                  les mêmes champs ; POST …/retirer : il sort de la carte
+ *   GET  /masters/carte                           pour le CRM (aussi par le jeton de service, X-Service-Token) : les
+ *                                                 zones des Masters, les magasins ouverts et à ouvrir, leurs zones de
+ *                                                 chalandise ; aucun chiffre
  * Route publique (la page /masterzone/ du Master, sans session : son lien personnel est sa clé) :
  *   GET  /masterzone/public?m=&jeton=[&mois=]     son cheptel seul, et le total du réseau
  */
 
-const MST_SCHEMA = 1;
+const MST_SCHEMA = 2;
 const MST_MOIS = 12;                        // la fenêtre du CA moyen et de la valeur : les 12 mois jusqu'au mois demandé
 const MST_GARDE_COURANT = 3600;             // le mois en cours se relit après une heure
 const MST_ORIGINES = ['cercle', 'forme', 'commune', 'province', 'manuel'];
@@ -235,6 +245,13 @@ function mstCalcul(array $p): array
             'criteres' => $cr['criteres'], 'part' => $cr['part'], 'redevance' => null, 'redevanceMax' => null,
             'chalandise' => $p['chalandise'][$sid] ?? []];
     }
+    // Les magasins à ouvrir : sur la carte et dans le cheptel, sans chiffre.
+    $prevus = [];
+    foreach ($p['prevus'] ?? [] as $x) {
+        $pid = 'p' . (int) $x['id'];
+        $prevus[] = ['id' => $pid, 'nom' => (string) $x['nom'], 'cp' => (string) $x['cp'], 'adresse' => (string) ($x['adresse'] ?? ''),
+            'ouverture' => $x['ouverture'] ?? null, 'master' => $zone[(string) $x['cp']] ?? null, 'chalandise' => $p['chalandise'][$pid] ?? []];
+    }
     $prime = round($reseau * $R['primePourMille'] / 1000, 2);
     $masters = [];
     foreach ($p['masters'] as $x) {
@@ -257,10 +274,11 @@ function mstCalcul(array $p): array
             'depuis' => $x['depuis'] ?? null, 'jeton' => $x['jeton'] ?? null,
             'cps' => array_values(array_map(static fn ($l) => ['cp' => (string) $l['cp'], 'origine' => (string) $l['origine']],
                 array_filter($p['cps'], static fn ($l) => (int) $l['master_id'] === $id))),
-            'magasins' => $ids, 'caHt' => round($ca, 2), 'caMoyen' => round($moy, 2), 'redevance' => round($red, 2), 'redevanceMax' => round($max, 2),
+            'magasins' => $ids, 'prevus' => array_values(array_map(static fn ($q) => $q['id'], array_filter($prevus, static fn ($q) => $q['master'] === $id))),
+            'caHt' => round($ca, 2), 'caMoyen' => round($moy, 2), 'redevance' => round($red, 2), 'redevanceMax' => round($max, 2),
             'valeurCheptel' => round($val, 2), 'partReseau' => $reseau > 0 ? (int) round($val / $reseau * 100) : 0, 'prime' => $prime];
     }
-    return ['mois' => $M, 'fenetre' => $F, 'reglages' => $R, 'magasins' => array_values($mags), 'masters' => $masters,
+    return ['mois' => $M, 'fenetre' => $F, 'reglages' => $R, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
         'reseau' => ['valeur' => round($reseau, 2), 'ca12' => round($ca12Reseau, 2), 'prime' => $prime, 'magasins' => count($mags)],
         'tachesJours' => $p['tachesJours'] ?? null];
 }
@@ -273,7 +291,8 @@ function mstVueMaster(array $D, int $id): ?array
     if ($ms === null) { return null; }
     unset($ms['jeton'], $ms['email']);
     $mags = array_values(array_filter($D['magasins'], static fn ($m) => $m['master'] === $id));
-    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'reglages' => $D['reglages'], 'master' => $ms, 'magasins' => $mags,
+    $prevus = array_values(array_filter($D['prevus'] ?? [], static fn ($m) => $m['master'] === $id));
+    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'reglages' => $D['reglages'], 'master' => $ms, 'magasins' => $mags, 'prevus' => $prevus,
         'reseau' => $D['reseau'], 'tachesJours' => $D['tachesJours']];
 }
 
@@ -311,6 +330,18 @@ function mstTables(): void
         origine VARCHAR(12) NOT NULL DEFAULT \'manuel\',
         ajoute_le DATETIME NOT NULL,
         PRIMARY KEY (shop_id, cp)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // Les magasins à ouvrir (schéma 2, 03/12/2026) : pas encore dans TF Buddy, ils comptent sur la carte, pas dans l'argent.
+    Db::exec('CREATE TABLE IF NOT EXISTS con_master_magasin (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nom VARCHAR(120) NOT NULL,
+        cp CHAR(4) NOT NULL,
+        adresse VARCHAR(200) NOT NULL DEFAULT \'\',
+        ouverture DATE NULL,
+        actif TINYINT NOT NULL DEFAULT 1,
+        cree_le DATETIME NOT NULL,
+        maj_le DATETIME NULL,
+        KEY idx_mm_cp (cp)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     // Le secret des liens personnels : un par installation, jamais montré.
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = value', ['mastersJeton', json_encode(bin2hex(random_bytes(24)))]);
@@ -466,7 +497,107 @@ function mstDonnees(string $mois): array
     return mstCalcul(['mois' => $mois, 'fenetre' => $F, 'reglages' => $R, 'magasins' => $mags, 'ventes' => mstVentes(array_keys($mags), $F),
         'google' => mstGoogle(), 'taches' => $taches, 'tachesJours' => $jours, 'visites' => mstVisites($mois), 'budgets' => mstBudgets($F),
         'masters' => $masters, 'cps' => Db::rows('SELECT m.cp, m.master_id, m.origine FROM con_master_cp m JOIN con_master x ON x.id = m.master_id AND x.actif = 1 ORDER BY m.cp'),
-        'chalandise' => $chal]) + ['lu' => date('c')];
+        'chalandise' => $chal, 'prevus' => mstPrevus()]) + ['lu' => date('c')];
+}
+
+/** Les magasins à ouvrir (con_master_magasin), actifs. */
+function mstPrevus(): array
+{
+    return Db::rows('SELECT id, nom, cp, adresse, ouverture FROM con_master_magasin WHERE actif = 1 ORDER BY nom');
+}
+
+/**
+ * Pour le CRM (et la carte) : les zones des Masters, les magasins ouverts et à ouvrir avec leur code postal et leur zone
+ * de chalandise. Aucun chiffre, aucun lien personnel : le CRM le lit avec le jeton de service.
+ */
+function mstCarte(): array
+{
+    mstTables();
+    $ms = Db::rows('SELECT id, nom, region, couleur FROM con_master WHERE actif = 1 ORDER BY id');
+    $cps = [];
+    foreach (Db::rows('SELECT m.cp, m.master_id, m.origine FROM con_master_cp m JOIN con_master x ON x.id = m.master_id AND x.actif = 1 ORDER BY m.cp') as $r) {
+        $cps[(int) $r['master_id']][] = ['cp' => (string) $r['cp'], 'origine' => (string) $r['origine']];
+    }
+    $zone = [];
+    foreach ($cps as $id => $L) { foreach ($L as $l) { $zone[$l['cp']] = $id; } }
+    $chal = [];
+    foreach (Db::rows('SELECT shop_id, cp, origine FROM con_master_chalandise ORDER BY shop_id, cp') as $r) { $chal[(string) $r['shop_id']][] = ['cp' => (string) $r['cp'], 'origine' => (string) $r['origine']]; }
+    $mags = [];
+    foreach (mstMagasins() as $sid => $m) {
+        $mags[] = ['id' => (string) $sid, 'nom' => $m['nom'], 'court' => $m['court'], 'cp' => $m['cp'], 'statut' => 'ouvert',
+            'master' => $zone[$m['cp']] ?? null, 'chalandise' => $chal[(string) $sid] ?? []];
+    }
+    foreach (mstPrevus() as $x) {
+        $pid = 'p' . (int) $x['id'];
+        $mags[] = ['id' => $pid, 'nom' => (string) $x['nom'], 'court' => (string) $x['nom'], 'cp' => (string) $x['cp'], 'statut' => 'a_ouvrir',
+            'adresse' => (string) $x['adresse'], 'ouverture' => $x['ouverture'], 'master' => $zone[(string) $x['cp']] ?? null, 'chalandise' => $chal[$pid] ?? []];
+    }
+    return ['masters' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'region' => (string) $x['region'],
+        'couleur' => (string) (($x['couleur'] ?? '') ?: MST_COULEURS[max(0, (int) $x['id'] - 1) % count(MST_COULEURS)]), 'cps' => $cps[(int) $x['id']] ?? []], $ms),
+        'magasins' => $mags, 'lu' => date('c')];
+}
+
+/** Les champs d'un magasin à ouvrir : [valeurs, null] ou [null, message]. */
+function mstChampsMagasin(array $b, bool $creation): array
+{
+    $v = [];
+    if ($creation || array_key_exists('nom', $b)) {
+        $nom = trim((string) ($b['nom'] ?? ''));
+        if ($nom === '' || mb_strlen($nom) > 120) { return [null, 'nom du magasin : de 1 à 120 caractères']; }
+        $v['nom'] = $nom;
+    }
+    if ($creation || array_key_exists('cp', $b)) {
+        $cp = trim((string) ($b['cp'] ?? ''));
+        if (!preg_match('/^\d{4}$/', $cp)) { return [null, 'code postal du magasin : 4 chiffres']; }
+        $v['cp'] = $cp;
+    }
+    if (array_key_exists('adresse', $b)) {
+        $a = trim((string) ($b['adresse'] ?? ''));
+        if (mb_strlen($a) > 200) { return [null, 'adresse : 200 caractères au plus']; }
+        $v['adresse'] = $a;
+    }
+    if (array_key_exists('ouverture', $b)) {
+        $d = trim((string) ($b['ouverture'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}$/', $d)) { $d .= '-01'; }
+        if ($d !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || strtotime($d) === false)) { return [null, 'ouverture prévue : AAAA-MM ou AAAA-MM-JJ']; }
+        $v['ouverture'] = $d === '' ? null : $d;
+    }
+    return [$v, null];
+}
+
+/** Un magasin à ouvrir, ajouté. */
+function mstAjouterPrevu(array $v): int
+{
+    Db::exec('INSERT INTO con_master_magasin (nom, cp, adresse, ouverture, actif, cree_le) VALUES (?,?,?,?,1,?)',
+        [$v['nom'], $v['cp'], $v['adresse'] ?? '', $v['ouverture'] ?? null, date('Y-m-d H:i:s')]);
+    return (int) Db::pdo()->lastInsertId();
+}
+
+/** La zone de chalandise d'un magasin (ouvert ou à ouvrir), remplacée. */
+function mstPoserChalandise(string $sid, array $L): void
+{
+    Db::exec('DELETE FROM con_master_chalandise WHERE shop_id = ?', [$sid]);
+    $t = date('Y-m-d H:i:s');
+    foreach ($L as $cp => $o) { Db::exec('INSERT INTO con_master_chalandise (shop_id, cp, origine, ajoute_le) VALUES (?,?,?,?)', [$sid, (string) $cp, $o, $t]); }
+}
+
+/** Les codes déjà pris par un autre Master (aucun Master : $id = 0). */
+function mstConflits(int $id, array $L): array
+{
+    if ($L === []) { return []; }
+    return Db::rows('SELECT c.cp, c.master_id, x.nom FROM con_master_cp c JOIN con_master x ON x.id = c.master_id WHERE c.master_id <> ? AND c.cp IN ('
+        . implode(',', array_fill(0, count($L), '?')) . ')', array_merge([$id], array_map('strval', array_keys($L))));
+}
+
+/** Le nom d'un magasin ouvert ou à ouvrir ; null s'il n'existe pas. */
+function mstNomMagasin(string $sid): ?string
+{
+    if (preg_match('/^p(\d+)$/', $sid, $m)) {
+        $x = Db::row('SELECT nom FROM con_master_magasin WHERE id = ? AND actif = 1', [(int) $m[1]]);
+        return $x === null ? null : (string) $x['nom'];
+    }
+    $v = viMagasins();
+    return isset($v[$sid]) ? (string) $v[$sid]['court'] : null;
 }
 
 /* --- le lien personnel du Master ----------------------------------------------------------------------------------- */
@@ -607,8 +738,7 @@ function mstRoute(string $method, string $path): ?array
             [$L, $e] = mstCodes(body()['cps'] ?? null);
             if ($L === null) { return mstErreur(422, $e); }
             if ($L !== []) {
-                $pris = Db::rows('SELECT c.cp, c.master_id, x.nom FROM con_master_cp c JOIN con_master x ON x.id = c.master_id WHERE c.master_id <> ? AND c.cp IN ('
-                    . implode(',', array_fill(0, count($L), '?')) . ')', array_merge([$id], array_map('strval', array_keys($L))));
+                $pris = mstConflits($id, $L);
                 if ($pris !== []) {
                     return mstErreur(409, count($pris) . ' code' . (count($pris) > 1 ? 's sont' : ' est') . ' déjà dans la zone d’un autre Master',
                         ['conflits' => array_map(static fn ($r) => ['cp' => (string) $r['cp'], 'master' => (string) $r['nom']], $pris)]);
@@ -624,16 +754,102 @@ function mstRoute(string $method, string $path): ?array
     }
     if ($method === 'PUT' && preg_match('#^/masters/chalandise/(\w{1,8})$#', $path, $m)) {
         $sid = $m[1];
-        if (!isset(viMagasins()[$sid])) { return mstErreur(404, 'magasin inconnu'); }
+        $nom = mstNomMagasin($sid);
+        if ($nom === null) { return mstErreur(404, 'magasin inconnu'); }
         [$L, $e] = mstCodes(body()['cps'] ?? null);
         if ($L === null) { return mstErreur(422, $e); }
-        Db::exec('DELETE FROM con_master_chalandise WHERE shop_id = ?', [$sid]);
-        $t = date('Y-m-d H:i:s');
-        foreach ($L as $cp => $o) { Db::exec('INSERT INTO con_master_chalandise (shop_id, cp, origine, ajoute_le) VALUES (?,?,?,?)', [$sid, (string) $cp, $o, $t]); }
-        journalAdd('Siège', 'Franchisés Master', null, 'Zone de chalandise de ' . viMagasins()[$sid]['court'] . ' : ' . count($L) . ' code' . (count($L) > 1 ? 's' : '') . ' postaux');
+        mstPoserChalandise($sid, $L);
+        journalAdd('Siège', 'Franchisés Master', null, 'Zone de chalandise de ' . $nom . ' : ' . count($L) . ' code' . (count($L) > 1 ? 's' : '') . ' postaux');
         return ['ok' => true, 'codes' => count($L)];
     }
+    if ($method === 'GET' && $path === '/masters/carte') { return mstCarte(); }
+    if ($method === 'POST' && $path === '/masters/magasins') {
+        [$v, $e] = mstChampsMagasin(body(), true);
+        if ($v === null) { return mstErreur(422, $e); }
+        $pid = mstAjouterPrevu($v);
+        journalAdd('Siège', 'Franchisés Master', null, 'Magasin à ouvrir ajouté : ' . $v['nom'] . ' (' . $v['cp'] . ')');
+        return ['ok' => true, 'id' => 'p' . $pid];
+    }
+    if (preg_match('#^/masters/magasins/p(\d+)(/retirer)?$#', $path, $m)) {
+        $pid = (int) $m[1];
+        $x = Db::row('SELECT * FROM con_master_magasin WHERE id = ? AND actif = 1', [$pid]);
+        if ($x === null) { return mstErreur(404, 'magasin à ouvrir inconnu'); }
+        if ($method === 'POST' && ($m[2] ?? '') === '/retirer') {
+            Db::exec('UPDATE con_master_magasin SET actif = 0, maj_le = ? WHERE id = ?', [date('Y-m-d H:i:s'), $pid]);
+            journalAdd('Siège', 'Franchisés Master', null, 'Magasin à ouvrir retiré : ' . $x['nom']);
+            return ['ok' => true];
+        }
+        if ($method === 'PUT' && ($m[2] ?? '') === '') {
+            [$v, $e] = mstChampsMagasin(body(), false);
+            if ($v === null) { return mstErreur(422, $e); }
+            if ($v === []) { return ['ok' => true]; }
+            $set = implode(', ', array_map(static fn ($k) => $k . ' = ?', array_keys($v)));
+            Db::exec('UPDATE con_master_magasin SET ' . $set . ', maj_le = ? WHERE id = ?', array_merge(array_values($v), [date('Y-m-d H:i:s'), $pid]));
+            journalAdd('Siège', 'Franchisés Master', null, 'Magasin à ouvrir modifié : ' . ($v['nom'] ?? $x['nom']));
+            return ['ok' => true];
+        }
+        return mstErreur(405, 'méthode non prise en charge');
+    }
+    if ($method === 'POST' && $path === '/masters/assistant') { return mstAssistant(body()); }
     return mstErreur(404, 'route inconnue');
+}
+
+/**
+ * L'assistant « Ajouter un Master », en une transaction : le Master, sa zone, les zones de chalandise des magasins de
+ * la zone, les magasins à ouvrir et les leurs. Rien n'est écrit si une partie est refusée.
+ */
+function mstAssistant(array $b): array
+{
+    [$v, $e] = mstChamps(is_array($b['master'] ?? null) ? $b['master'] : [], true);
+    if ($v === null) { return mstErreur(422, $e); }
+    [$L, $e] = mstCodes($b['cps'] ?? []);
+    if ($L === null) { return mstErreur(422, $e); }
+    $pris = mstConflits(0, $L);
+    if ($pris !== []) {
+        return mstErreur(409, count($pris) . ' code' . (count($pris) > 1 ? 's sont' : ' est') . ' déjà dans la zone d’un autre Master',
+            ['conflits' => array_map(static fn ($r) => ['cp' => (string) $r['cp'], 'master' => (string) $r['nom']], $pris)]);
+    }
+    $chal = [];
+    foreach ((is_array($b['chalandises'] ?? null) ? $b['chalandises'] : []) as $sid => $cps) {
+        $sid = (string) $sid;
+        if (mstNomMagasin($sid) === null) { return mstErreur(422, 'magasin inconnu : ' . mb_substr($sid, 0, 12)); }
+        [$C, $e] = mstCodes($cps);
+        if ($C === null) { return mstErreur(422, $e); }
+        $chal[$sid] = $C;
+    }
+    $nouveaux = [];
+    $N = $b['nouveaux'] ?? [];
+    if (!is_array($N) || !array_is_list($N) || count($N) > 30) { return mstErreur(422, 'nouveaux : une liste de 30 magasins au plus'); }
+    foreach ($N as $i => $x) {
+        [$w, $e] = mstChampsMagasin(is_array($x) ? $x : [], true);
+        if ($w === null) { return mstErreur(422, 'magasin à ouvrir n° ' . ($i + 1) . ' : ' . $e); }
+        [$C, $e] = mstCodes(is_array($x) ? ($x['cps'] ?? []) : []);
+        if ($C === null) { return mstErreur(422, 'magasin à ouvrir n° ' . ($i + 1) . ' : ' . $e); }
+        $nouveaux[] = [$w, $C];
+    }
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $n = (int) (Db::row('SELECT COUNT(*) AS n FROM con_master')['n'] ?? 0);
+        Db::exec('INSERT INTO con_master (nom, email, region, couleur, taux, depuis, sel, actif, cree_le) VALUES (?,?,?,?,?,?,?,1,?)',
+            [$v['nom'], $v['email'] ?? null, $v['region'] ?? '', $v['couleur'] ?? MST_COULEURS[$n % count(MST_COULEURS)], $v['taux'] ?? null,
+                $v['depuis'] ?? date('Y-m-d'), bin2hex(random_bytes(8)), date('Y-m-d H:i:s')]);
+        $id = (int) $pdo->lastInsertId();
+        $t = date('Y-m-d H:i:s');
+        foreach ($L as $cp => $o) { Db::exec('INSERT INTO con_master_cp (cp, master_id, origine, ajoute_le) VALUES (?,?,?,?)', [(string) $cp, $id, $o, $t]); }
+        foreach ($chal as $sid => $C) { mstPoserChalandise($sid, $C); }
+        $ids = [];
+        foreach ($nouveaux as [$w, $C]) { $pid = 'p' . mstAjouterPrevu($w); $ids[] = $pid; mstPoserChalandise($pid, $C); }
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        $pdo->rollBack();
+        throw $ex;
+    }
+    journalAdd('Siège', 'Franchisés Master', null, 'Master ajouté par l’assistant : ' . $v['nom'] . ', ' . count($L) . ' codes postaux'
+        . ($nouveaux ? ', ' . count($nouveaux) . ' magasin' . (count($nouveaux) > 1 ? 's' : '') . ' à ouvrir' : '')
+        . ($chal ? ', ' . count($chal) . ' zone' . (count($chal) > 1 ? 's' : '') . ' de chalandise' : ''));
+    $y = mstMasterActif($id);
+    return ['ok' => true, 'id' => $id, 'jeton' => mstJeton($id, (string) $y['sel']), 'nouveaux' => $ids];
 }
 
 /** La route publique de /masterzone/ : le lien personnel du Master est sa clé ; null si le chemin n'est pas à elle. */
