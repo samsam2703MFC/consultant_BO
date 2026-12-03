@@ -1062,6 +1062,7 @@ function route(string $method, string $path): mixed
     if ($method === 'DELETE' && preg_match('#^/croisements/combo/(\d+)$#', $path, $m)) { return wr_croisement_combo_suppr((int) $m[1]); }
     if ($method === 'POST' && $path === '/consultants/note') { return wr_consultant_note(); }
     if ($method === 'POST' && $path === '/fournisseurs/reclamation') { return wr_reclamation_creer(); }
+    if ($method === 'POST' && $path === '/fournisseurs/reclamation/annexes') { return wr_reclamation_annexes(); }
     if ($method === 'POST' && $path === '/equipe/remarques') { return wr_equipe_remarque_creer(); }
     if ($method === 'POST' && $path === '/fournisseurs/matiere-code') { return wr_matiere_code(); }
     // --- campagnes marketing (tables mar_*, reprises du module supprimé)
