@@ -467,6 +467,15 @@
       if (onglet !== st.onglet) { st.msg = null; st.mo = null; if (onglet !== 'corrections') { st.cor = null; } }
       st.onglet = onglet;
       if (st.onOnglet) { st.onOnglet(onglet); }
+      // Un ticket trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : ouvert, à son jour.
+      const tk = o.intention && /^\d+$/.test(String(o.intention.ticket || '')) ? +o.intention.ticket : 0;
+      if (tk && onglet === 'tickets') {
+        Object.assign(st, { ouvert: tk, filtre: 'tous', q: '', plus: true, msg: null });
+        R.ticket(tk).then(d => {
+          const v = d && d.ticket ? String(d.ticket.jour || d.ticket.le || '') : '', j = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null;
+          if (j && j !== st.jour && j <= AUJ() && st.ouvert === tk) { st.jour = j; rendre(); charger(false); }
+        });
+      }
       rendre(); charger(false);
       return st.el;
     },

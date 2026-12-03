@@ -1,0 +1,140 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+ob_start(); // http_response_code() des lectures, sans en-têtes déjà partis
+
+/**
+ * Tests de la barre du haut, Rechercher et Notifications (panel/src/barre_tfb.php, 03/12/2026, module 14 du transfert) —
+ * sans base, sans réseau.
+ *
+ *   php panel/bin/tests_barre.php
+ *
+ * Les formes (un résultat, sa page du dashboard ; une notification en texte, sa page) ; puis les routes avec un TF Buddy
+ * en doublure : le compte du magasin, et le bon ; un résultat d'un autre magasin écarté ; marquer lue seulement une
+ * notification relue parmi celles du magasin, par l'employé du jeton.
+ */
+
+// --- doublures -----------------------------------------------------------------------
+final class PanelApi
+{
+    public static function configured(): bool { return true; }
+}
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
+function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
+function tfbmCharge(string $j): ?array { return $GLOBALS['shopJeton'] === null ? ['id_owner' => 57] : ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton']]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jeton'] === null) { return null; }
+    $GLOBALS['envois'][] = ['magasin', $m, $p, $b];
+    $r = $GLOBALS['rep'][$m . ' ' . $p] ?? [404, ['description' => 'NOT_FOUND_TEST']];
+    return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
+}
+function setting(string $k, mixed $d = null): mixed { return $d; }
+function body(): array { return $GLOBALS['corps']; }
+function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBALS['journal'][] = $m; }
+
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/boutique_tfb.php';
+require __DIR__ . '/../src/campagnes_tfb.php';
+require __DIR__ . '/../src/assistance_tfb.php';
+require __DIR__ . '/../src/redevances_tfb.php';
+require_once __DIR__ . '/../src/doc_magasin.php';
+require __DIR__ . '/../src/reglages_tfb.php';
+require __DIR__ . '/../src/barre_tfb.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; }
+    else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+function get(string $chemin, array $q = []): array { $_GET = $q + ['shop' => '3']; http_response_code(200); $GLOBALS['envois'] = []; return barRoute('GET', $chemin) ?? ['nul' => true]; }
+function post(string $chemin, array $b): array { $_GET = []; $GLOBALS['corps'] = $b + ['shop' => 3]; http_response_code(200); $GLOBALS['envois'] = []; return barRoute('POST', $chemin) ?? ['nul' => true]; }
+function envoyes(string $m = ''): array { return array_values(array_filter($GLOBALS['envois'], static fn ($e) => $e[0] === 'magasin' && ($m === '' || $e[1] === $m))); }
+function propre($x): bool { return !preg_match('/LEURRE|<script|alert\\(|\\/Clients\\//', (string) json_encode($x)); }
+$ok200 = static fn ($d) => [200, ['success' => true, 'data' => $d]];
+$_SERVER['HTTP_HOST'] = 'cockpit.exemple.be'; $_SERVER['HTTPS'] = 'on';
+
+
+echo "Les formes\n";
+$r = barResultatDe(['type' => 'client', 'id' => 1018, 'title' => 'Louis Lambert', 'subtitle' => '+32 488 · Gosselies', 'matched_by' => 'nom', 'url' => '/Clients/1018?LEURRE', 'email' => 'LEURRE'], 3);
+verifie('client : titre, sous-titre, trouvé par, sa fiche', $r === ['type' => 'client', 'id' => 1018, 'titre' => 'Louis Lambert', 'sousTitre' => '+32 488 · Gosselies', 'par' => 'nom', 'aller' => ['vue' => 'clients', 'client' => 1018]]);
+verifie('client : ni adresse du panel ni e-mail', propre($r));
+verifie('offre : Vendre › Offres, ouverte', barResultatDe(['type' => 'offer', 'id' => 5101, 'title' => 'Offre'], 3)['aller'] === ['vue' => 'offres', 'voir' => 5101]);
+verifie('ticket : la Caisse, Tickets, ouvert', barResultatDe(['type' => 'transaction', 'id' => 9, 'title' => ''], 3)['aller'] === ['vue' => 'caisse', 'onglet' => 'tickets', 'ticket' => 9]);
+verifie('ticket sans titre : #id', barResultatDe(['type' => 'transaction', 'id' => 9], 3)['titre'] === '#9');
+verifie('type inconnu, id illisible : écartés', barResultatDe(['type' => 'invoice', 'id' => 7], 3) === null && barResultatDe(['type' => 'client', 'id' => 0], 3) === null && barResultatDe('x', 3) === null);
+verifie('un autre magasin (id_shop, shop_id, shop) : écarté', barResultatDe(['type' => 'client', 'id' => 1, 'id_shop' => 5], 3) === null && barResultatDe(['type' => 'client', 'id' => 1, 'shop_id' => '5'], 3) === null
+    && barResultatDe(['type' => 'client', 'id' => 1, 'shop' => 5], 3) === null && barResultatDe(['type' => 'client', 'id' => 1, 'id_shop' => 3], 3) !== null);
+$G = barResultats(['groups' => ['client' => ['results' => [['id' => 1, 'title' => 'A'], ['id' => 1, 'title' => 'A']]], 'offer' => ['results' => [['id' => 2, 'title' => 'B']]]]], 3);
+verifie('résultats par groupe : le type du groupe, sans doublon', array_map(static fn ($x) => $x['type'] . $x['id'], $G) === ['client1', 'offer2']);
+verifie('résultats : soixante au plus', count(barResultats(['results' => array_map(static fn ($i) => ['type' => 'client', 'id' => $i], range(1, 80))], 3)) === 60);
+
+verifie('destination : clé symbolique', barDestination('royalty_invoice_details', null) === ['vue' => 'redevances', 'page' => 'Redevances']);
+verifie('destination : onglet', barDestination('price_change_batch', null) === ['vue' => 'matieres', 'page' => 'Matières', 'onglet' => 'tarifs']);
+verifie('destination : adresse du panel (/cases/…, /panel/royalties/…)', barDestination('/cases/requests', null)['vue'] === 'assistance' && barDestination('/panel/royalties/invoices/4', null)['vue'] === 'redevances');
+verifie('destination : la source quand la clé manque', barDestination(null, 'complaint_reviewed')['vue'] === 'reclamation' && barDestination('', 'suppliers_list')['onglet'] === 'fournisseurs');
+verifie('destination inconnue ou externe : aucune', barDestination('https://evil.example/x', null) === null && barDestination('/inconnu/1', null) === null && barDestination('pirate', 'pirate') === null && barDestination(null, null) === null);
+$N = barNotifDe(['id' => 72, 'title' => 'Prix &amp; <b>matières</b>', 'message' => '<p>Les prix changent.</p><script>alert("LEURRE")</script><img src=x onerror=alert(1)>', 'priority' => 'URGENT',
+    'visible_from' => '2026-12-02 09:30:00', 'created_at' => '2026-12-01 08:00:00', 'source_type' => 'price_change_batch', 'source_id' => 12, 'action_label' => '']);
+verifie('notification : titre et message en texte, sans script', $N['titre'] === 'Prix & matières' && $N['texte'] === 'Les prix changent.' && propre($N));
+verifie('notification : priorité, date de visibilité, page et libellé par défaut', $N['priorite'] === 'urgent' && $N['le'] === '2026-12-02 09:30' && $N['aller']['vue'] === 'matieres' && $N['libelle'] === 'Ouvrir Matières');
+verifie('notification : priorité inconnue → info ; sans page, sans libellé', barNotifDe(['id' => 1, 'priority' => 'pirate', 'action_label' => 'Aller'])['priorite'] === 'info' && barNotifDe(['id' => 1, 'action_label' => 'Aller'])['libelle'] === null);
+verifie('notification lue : lue le, combien de fois', ($l = barNotifDe(['id' => 1, 'last_read_at' => '2026-11-30 10:00:00', 'read_count' => '3']))['lueLe'] === '2026-11-30 10:00' && $l['fois'] === 3);
+verifie('notification d’un lot de prix sans clé : Matières › Tarifs', barNotifDe(['id' => 1, 'batch_id' => 4])['aller']['onglet'] === 'tarifs');
+verifie('notifications illisibles écartées', count(barNotifs([['id' => 1], ['id' => 0], 'x', null])) === 1 && barNotifs(['notifications' => [['id' => 2]]])[0]['id'] === 2);
+
+echo "\nLe compte du magasin\n";
+$GLOBALS['jeton'] = null;
+foreach (['notifications' => [], 'notifications/lues' => [], 'recherche' => ['q' => 'lam']] as $o => $q) {
+    $x = get('/dashboard/barre/' . $o, $q);
+    verifie("sans le compte du magasin : $o refusé, rien envoyé", ($x['refus'] ?? false) && http_response_code() === 403 && $GLOBALS['envois'] === []);
+}
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 5;
+verifie('jeton d’un autre magasin : recherche refusée, rien envoyé', (get('/dashboard/barre/recherche', ['q' => 'lam'])['refus'] ?? false) && $GLOBALS['envois'] === []);
+verifie('jeton d’un autre magasin : notifications refusées, rien envoyé', (get('/dashboard/barre/notifications')['refus'] ?? false) && $GLOBALS['envois'] === []);
+verifie('jeton d’un autre magasin : marquer lue refusé, rien envoyé', (post('/dashboard/barre/notifications/lue', ['id' => 71])['refus'] ?? false) && $GLOBALS['envois'] === []);
+$GLOBALS['shopJeton'] = 3;
+verifie('route inconnue : 404', isset(get('/dashboard/barre/pirate')['error']) && http_response_code() === 404);
+verifie('hors de la barre : pas pour ce module', barRoute('GET', '/dashboard/reglages/profil') === null);
+
+echo "\nRechercher\n";
+$GLOBALS['rep']['GET /search?q=lam&types=client%2Coffer%2Ctransaction'] = $ok200(['query' => 'lam', 'count' => 4, 'results' => [
+    ['type' => 'client', 'id' => 1018, 'title' => 'Louis Lambert', 'url' => '/Clients/1018'], ['type' => 'client', 'id' => 99001, 'id_shop' => 5, 'title' => 'LEURRE'],
+    ['type' => 'offer', 'id' => 5101, 'title' => 'Offre 5101'], ['type' => 'invoice', 'id' => 7, 'title' => 'LEURRE']]]);
+$x = get('/dashboard/barre/recherche', ['q' => '  lam ']);
+verifie('recherche : les trois types demandés, la phrase nettoyée', $x['ok'] && envoyes()[0][2] === '/search?q=lam&types=client%2Coffer%2Ctransaction' && $x['q'] === 'lam');
+verifie('recherche : le client d’un autre magasin et le type inconnu écartés', array_column($x['resultats'], 'id') === [1018, 5101] && $x['nombres'] === ['client' => 1, 'offer' => 1, 'transaction' => 0] && propre($x));
+$GLOBALS['rep']['GET /search?q=3202&types=transaction'] = $ok200(['results' => [['type' => 'transaction', 'id' => 9, 'title' => 'Ticket']]]);
+verifie('recherche d’un seul type', get('/dashboard/barre/recherche', ['q' => '3202', 'type' => 'transaction'])['resultats'][0]['type'] === 'transaction');
+verifie('une lettre : 422 sans appel', !(get('/dashboard/barre/recherche', ['q' => 'l'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+verifie('81 caractères : 422 sans appel', !(get('/dashboard/barre/recherche', ['q' => str_repeat('a', 81)])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+verifie('type inconnu : 422 sans appel', !(get('/dashboard/barre/recherche', ['q' => 'lam', 'type' => 'invoice'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+$GLOBALS['rep']['GET /search?q=zzz&types=client%2Coffer%2Ctransaction'] = [502, ['error' => 'search_failed']];
+verifie('TF Buddy en panne : refus dit, pas de résultat', !(get('/dashboard/barre/recherche', ['q' => 'zzz'])['ok'] ?? true));
+
+echo "\nNotifications\n";
+$n = static fn (int $id, array $plus = []) => $plus + ['id' => $id, 'title' => 'N' . $id, 'message' => 'm', 'priority' => 'info', 'status' => 'published'];
+$GLOBALS['rep']['GET /shops/3/notifications?status=published'] = $ok200([$n(71, ['action_url' => 'royalty_invoice_details']), $n(73)]);
+$x = get('/dashboard/barre/notifications');
+verifie('à lire : deux, le nombre', $x['ok'] && $x['n'] === 2 && $x['notifications'][0]['aller']['vue'] === 'redevances');
+$GLOBALS['rep']['GET /shops/3/notifications/read?limit=21&offset=20'] = $ok200(array_map(static fn ($i) => $n($i, ['last_read_at' => '2026-11-01 10:00:00', 'read_count' => 1]), range(1, 21)));
+$x = get('/dashboard/barre/notifications/lues', ['page' => '1']);
+verifie('lues : page 2, vingt, une suite', $x['ok'] && count($x['notifications']) === 20 && $x['suite'] && $x['page'] === 1 && envoyes()[0][2] === '/shops/3/notifications/read?limit=21&offset=20');
+get('/dashboard/barre/notifications/lues', ['page' => '-4']);
+verifie('lues : page illisible → la première', envoyes()[0][2] === '/shops/3/notifications/read?limit=21&offset=0');
+$GLOBALS['rep']['POST /notifications/73/read'] = [204, null];
+$x = post('/dashboard/barre/notifications/lue', ['id' => 73]);
+$p = envoyes('POST');
+verifie('marquer lue : relue, puis l’employé du jeton et le magasin', $x['ok'] && count($p) === 1 && $p[0][2] === '/notifications/73/read' && $p[0][3] === ['id_employee' => 57, 'id_shop' => 3]);
+$x = post('/dashboard/barre/notifications/lue', ['id' => 999]);
+verifie('marquer lue une notification d’ailleurs : 404, rien envoyé, la liste rendue', !$x['ok'] && http_response_code() === 404 && envoyes('POST') === [] && count($x['notifications']) === 2);
+verifie('marquer lue sans id : 422 sans appel', !(post('/dashboard/barre/notifications/lue', ['id' => 'x'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+$GLOBALS['rep']['GET /shops/3/notifications?status=published'] = [401, ['description' => 'EXPIRED']];
+$x = get('/dashboard/barre/notifications');
+verifie('session expirée : refus du compte du magasin', !$x['ok'] && ($x['refus'] ?? false) && ($x['magasinExpire'] ?? false));
+
+echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s), $ok réussite(s).") . "\n";
+exit($ko === 0 ? 0 : 1);

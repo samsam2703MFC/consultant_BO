@@ -14,7 +14,7 @@
  * « Préparer une offre » ouvre la page Offres (offres.js) sur ce client. Tout se lit et s'écrit dans TF Buddy par les
  * comptes du cockpit (panel/src/clients_panel.php) ; ce que TF Buddy leur refuse se dit à l'écran.
  *
- * `window.DashClients.racine(shop, {apiBase, nomShop, aller, mode, onChange})` rend l'élément du module, gardé d'un rendu à
+ * `window.DashClients.racine(shop, {apiBase, nomShop, aller, mode, onChange, client})` rend l'élément du module, gardé d'un rendu à
  * l'autre (`mode` : complet, le défaut, Vendre › Clients | bureaux | tournee ; `onChange()` : après l'écriture d'un bureau
  * ou d'une tournée, pour que Livraison se relise) ; `relire()` relit l'onglet ouvert. Pour Livraison : `ajouterBureau()`,
  * `bureau(id)` (sa fiche), `nouvelleTournee({points, depot, apres})` (l'assistant sans bureau en cours).
@@ -1506,6 +1506,8 @@
       // Changer de page ferme les fenêtres et l'assistant de l'autre page (pas la fiche d'un bureau ouverte depuis Livraison).
       if (!neuf && mode !== avant) { st.mo = null; if (mode !== 'bureaux') { st.b.w = null; st.b.devSel = null; } }
       if (neuf || mode !== avant) { rendre(); charger(); } else { rendre(); }
+      // Un client trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : Particuliers, sa fiche ouverte.
+      if (mode === 'complet' && o.client && /^\d+$/.test(String(o.client))) { st.onglet = 'b2c'; lireFiche(st.p, +o.client); }
       return st.el;
     },
     relire() { if (st.el) { charger(true); } },

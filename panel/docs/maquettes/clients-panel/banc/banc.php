@@ -26,6 +26,8 @@ declare(strict_types=1);
  *   GET /banc/redevances-raz les remet à zéro.
  *   Les réglages de la roue (03/12/2026, appareils, étiquettes, vente, modèles, profil, abonnement ; rglRoute) :
  *   reglages_sim.php, données FICTIVES ; GET /banc/reglages-raz les remet à zéro. Le PIN se change avec le PIN 4321.
+ *   La barre du haut (03/12/2026, Rechercher et Notifications ; barRoute) : barre_sim.php, données FICTIVES ;
+ *   GET /banc/barre-raz la remet à zéro.
  *   La caisse (03/12/2026, Les chiffres › Caisse : Tickets, Corrections, Contrôle ; caiRoute) : caisse_sim.php, même
  *   principe ; GET /banc/caisse-raz la remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
@@ -45,6 +47,7 @@ require __DIR__ . '/campagnes_sim.php';
 require __DIR__ . '/assistance_sim.php';
 require __DIR__ . '/redevances_sim.php';
 require __DIR__ . '/reglages_sim.php';
+require __DIR__ . '/barre_sim.php';
 $u = parse_url($_SERVER['REQUEST_URI']);
 $chemin = $u['path'];
 // Le webshop simulé (26/11/2026) : l'inscription d'un client (un e-mail qui contient « deja » existe déjà), sa session
@@ -95,6 +98,7 @@ if ($chemin === '/banc/factures-raz') { bancFacEtat(bancFacDepart()); @unlink(sy
 if ($chemin === '/banc/caisse-raz') { bancCaiEtat(bancCaiDepart()); @unlink(sys_get_temp_dir() . '/banc-caisse-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/personnel-raz') { bancPstEtat(bancPstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/reglages-raz') { bancRglEtat(bancRglDepart()); @unlink(sys_get_temp_dir() . '/banc-reglages-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/barre-raz') { bancBarEtat(bancBarDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
@@ -226,6 +230,8 @@ function bancRep(string $m, string $p, ?array $b): array
     if (($x = bancRedevances($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Les réglages de la roue (03/12/2026) : reglages_sim.php.
     if (($x = bancReglages($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
+    // La barre du haut (03/12/2026) : barre_sim.php (recherche, notifications).
+    if (($x = bancBarre($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Le menu Finances › Factures de TF Buddy (Factures, 03/12/2026) : factures_sim.php, avant les clients (ses routes /shops/3/clients/…).
     if (($x = bancFactures($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // L'équipe de TF Buddy (Mon équipe, Tâches en retard ; 03/12/2026) : personnel_sim.php, avant les produits (il donne
@@ -389,6 +395,7 @@ require RACINE . '/panel/src/campagnes_tfb.php';
 require RACINE . '/panel/src/assistance_tfb.php';
 require RACINE . '/panel/src/redevances_tfb.php';
 require RACINE . '/panel/src/reglages_tfb.php';
+require RACINE . '/panel/src/barre_tfb.php';
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
@@ -403,7 +410,7 @@ if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

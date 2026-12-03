@@ -237,6 +237,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   licence, les factures du magasin seul, le portail ou le paiement de Stripe, « Vérifier » au retour). Le compte TF Buddy
   du magasin seul, et le bon. Appareils lus par liste blanche (ni identifiant, ni clé, ni PIN d'administration). Pas de
   nombre au rail ; pas au téléphone. Routes `/dashboard/reglages/*`. Tests : `php bin/tests_reglages.php`.
+- **La barre du haut : Rechercher et Notifications** (`src/barre_tfb.php`, `public/dashboard/barre.js` + `.css`, 03/12/2026,
+  module 14 du transfert, « fais tout » ; `docs/maquettes/barre-tfb`) : deux boutons en haut à droite (pas au téléphone).
+  **Rechercher** (« / ») : clients, offres, tickets de TF Buddy (`/search`), chaque résultat mène à sa page du dashboard
+  (fiche client, Vendre › Offres, Caisse › Tickets au jour du ticket) ; liste blanche, ni adresse du panel ni e-mail, un
+  autre magasin écarté. **Notifications** : à lire (le nombre), colorées par priorité, en texte seulement (jamais le HTML
+  de TF Buddy) ; « Ouvrir … » mène à une page connue du dashboard, jamais au-dehors ; « Marquer lue » seulement une
+  notification relue du magasin, pour l'employé du jeton ; les déjà lues par pages. Le compte TF Buddy du magasin seul,
+  et le bon. Routes `/dashboard/barre/*`. Tests : `php bin/tests_barre.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),

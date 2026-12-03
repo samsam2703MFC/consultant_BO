@@ -103,6 +103,8 @@ function rglTexteDe($h): string
 {
     $h = pclTexte($h);
     if ($h === '') { return ''; }
+    // Ni script ni style : leur contenu n'est pas du texte à montrer.
+    $h = preg_replace('#<\s*(script|style)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', $h) ?? $h;
     $h = preg_replace('#<\s*br\s*/?>#i', "\n", $h) ?? $h;
     $h = preg_replace('#</\s*(p|div|li|h[1-6])\s*>#i', "\n\n", $h) ?? $h;
     $t = html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');

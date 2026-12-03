@@ -8183,7 +8183,8 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashClients) { p.innerHTML = '<div class="db-err">Le module Clients n’a pas été chargé.</div>'; return; }
-    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false });
+    const i = S.intention; S.intention = null;
+    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false, client: i && i.client });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   function eqpMonter(id) {
@@ -8573,7 +8574,10 @@
     // Les vignettes (15/11/2026, « identiques en taille et en hauteur », variante « rangée ») : une rangée à elles, sous le
     // titre, six vignettes égales sur toute la largeur ; le titre et la date au-dessus, s'il y en a.
     // La vidéo d'explication de la page (03/12/2026) : une icône à côté du titre, son texte au survol (titreTuto()).
-    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><div class="db-vt-l"><h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}</div></div>`) + navPeriode();
+    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><div class="db-vt-l"><h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}</div></div>`) + navPeriode()
+      // La barre du haut (03/12/2026, module 14 du transfert : Rechercher et Notifications de TF Buddy, barre.js) : à droite
+      // du titre de chaque page qui a la barre commune ; pas au téléphone.
+      + (propre || estMobile() || !window.DashBarre ? '' : '<span class="bar-place" id="db-bar-place"></span>');
     // La boîte mail (21/11/2026, « dans la boîte mail, et uniquement là, pas les en-têtes du dashboard ») : le titre seul,
     // sans les vignettes (Relire, valeur du magasin, demande au bureau, revue du soir, API) ; la boîte a sa propre barre.
     // Puis (22/11/2026, Sam : « Dossier de formation, Relire, Valeur du magasin, Demande au bureau, Revue du soir, API :
@@ -11809,6 +11813,8 @@
   }
 
   function brancher() {
+    const bp = document.getElementById('db-bar-place');
+    if (bp && window.DashBarre) { window.DashBarre.monter(bp, { shop: S.shop, apiBase: API, aller: allerVers }); }
     $.querySelectorAll('canvas.db-feux').forEach(feux);
     $.querySelectorAll('[data-c12]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); c12Ouvrir(b); }));
     $.querySelectorAll('[data-fprod]').forEach(b => { b.addEventListener('click', () => ficheOuvrir(b)); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ficheOuvrir(b); } }); });
