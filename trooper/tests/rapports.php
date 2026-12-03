@@ -75,7 +75,8 @@ ok('« fais le rapport du directeur financier » : lancé, même réglé sur « 
     && str_contains((string) tr_val("SELECT consigne FROM ai_tro_missions WHERE genre = 'rapport' AND params LIKE '%directeur-financier%'"), 'la semaine écoulée'), $txt);
 $attendre(fn() => (int) tr_val("SELECT COUNT(*) FROM ai_tro_questions WHERE genre = 'rapport' AND statut = 'repondu'") === 3);
 $cf = (int) tr_val("SELECT id FROM ai_tro_conversations ORDER BY id DESC LIMIT 1");
-tr_message_ajouter($cf, 'assistant', [['type' => 'text', 'text' => 'x']], 'claude-sonnet-5-5', ['input_tokens' => 1200000, 'output_tokens' => 0]);   // ≈ 2,40 € sur 3
+// ≈ 2,40 € sur 3 en tout, ce que les rapports d'avant ont déjà coûté compris (sur Fable 5.2 depuis le 03/12/2026)
+tr_message_ajouter($cf, 'assistant', [['type' => 'text', 'text' => 'x']], 'claude-sonnet-5-5', ['input_tokens' => (int) max(0, (2.4 - tr_budget_jour()['depense']) / 2.0 * 1e6), 'output_tokens' => 0]);
 ok('au-delà de 70 % du budget du jour : l\'horloge ne lance pas, la demande expresse encore', $refus(fn() => tr_rapport_lancer('recruteur', 'creneau', true))
     && tr_rapport_lancer('recruteur', 'demande') > 0);
 $attendre(fn() => !(int) tr_val("SELECT COUNT(*) FROM ai_tro_missions WHERE statut IN ('en_attente','lance','en_cours')"), 60);
