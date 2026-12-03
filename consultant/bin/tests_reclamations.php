@@ -66,6 +66,7 @@ final class PanelApi
     public static array $complaints = [];
     public static array $posts = [];
     public static array $gets = [];
+    public static mixed $boutique = null;
     public static function configured(): bool { return true; }
     public static function liste(mixed $r): array { return is_array($r) && isset($r['data']) ? $r['data'] : (is_array($r) && array_is_list($r) ? $r : []); }
     public static function get(string $path): mixed
@@ -76,6 +77,8 @@ final class PanelApi
             ['id' => 11, 'base_unit_price_net' => 2.0, 'id_material_category' => 7], ['id' => 99, 'base_unit_price_net' => 5.0], ['id' => 12, 'base_unit_price_net' => 1.0, 'material_category_name' => 'Viennoiserie']]; }
         if ($path === '/material-categories') { return [['id' => 7, 'name' => 'Pâtisserie']]; }
         if ($path === '/material-suppliers/1/connected-materials') { return [['id' => 10], ['id' => 11]]; }
+        // Les réclamations de la boutique, relues après l'envoi des pièces jointes (03/12/2026) : null = illisible.
+        if ($path === '/shops/3/material-complaints') { return self::$boutique; }
         return null;
     }
     public static function getParallele(array $paths): array
@@ -276,6 +279,7 @@ $GLOBALS['corps'] = $base + ['photos' => ['data:image/png;base64,' . base64_enco
 $r = wr_reclamation_creer();
 verifie('avec une photo : déposée', ($r['ok'] ?? false) === true && count($r['photos']) === 1, json_encode($r));
 verifie('le lien de la photo part dans la description', str_contains((string) (PanelApi::$posts[0][1]['description'] ?? ''), 'https://cockpit.exemple/consulant_bo/uploads/reclamations/'));
+verifie('les pièces jointes sont annoncées à la création (contains_attachments = 1)', (PanelApi::$posts[0][1]['contains_attachments'] ?? null) === 1, json_encode(PanelApi::$posts[0][1] ?? null));
 $poses = $r['photos'] ?? [];
 verifie('la photo part aussi en pièce jointe du panel, puis l’export est relancé', count(PanelApi::$fichiers) === 1
     && PanelApi::$fichiers[0]['path'] === '/material-complaints/777/attachments' && PanelApi::$fichiers[0]['liste'] === true
@@ -289,8 +293,22 @@ verifie('liste refusée : un envoi par photo, sous attachments', $a['ok'] && $a[
     && PanelApi::$fichiers[1]['liste'] === false && PanelApi::$fichiers[1]['champ'] === 'attachments', json_encode([$a, PanelApi::$fichiers]));
 PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [500];
 $a = rcAnnexer(777, $poses);
-verifie('panel en panne (500) : pas de nouvel essai, pas d’export relancé, l’erreur est rendue', !$a['ok'] && count(PanelApi::$fichiers) === 1
-    && PanelApi::$requetes === [] && $a['erreur'] === 'HTTP 500', json_encode($a));
+verifie('panel en panne (500) : pas de nouvel essai, l’erreur est rendue, l’export est quand même finalisé', !$a['ok'] && count(PanelApi::$fichiers) === 1
+    && PanelApi::$requetes === ['POST /material-complaints/777/finalize-export'] && $a['erreur'] === 'HTTP 500', json_encode($a));
+
+// Un 200 ne prouve rien (la n° 62) : le nombre de pièces jointes est relu côté boutique, et c'est lui qui fait « ok ».
+PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [];
+PanelApi::$boutique = ['data' => [['id' => 777, 'complaint_key' => 'CMP-3-X', 'attachments' => []]]];
+$a = rcAnnexer(777, $poses, 3);
+verifie('200 mais rien de gardé au panel : pas ok, et c’est dit', !$a['ok'] && $a['envoyees'] === 1 && $a['gardees'] === 0
+    && str_contains((string) $a['erreur'], 'aucune pièce jointe') && str_contains(rcAnnexesTexte($a), '0 gardée'), json_encode($a));
+PanelApi::$boutique = ['data' => [['id' => 777, 'complaint_key' => 'CMP-3-X', 'attachments' => [['id' => 1], ['id' => 2]]]]];
+$a = rcAnnexer(777, $poses, 3);
+verifie('gardées au panel : ok, le nombre relu est rendu', $a['ok'] && $a['gardees'] === 2 && $a['erreur'] === null, json_encode($a));
+PanelApi::$boutique = null;
+$a = rcAnnexer(777, $poses, 3);
+verifie('boutique illisible : on s’en tient au code de l’envoi', $a['ok'] && $a['gardees'] === null && str_contains(rcAnnexesTexte($a), 'illisible'), json_encode($a));
+PanelApi::$fichiers = []; PanelApi::$requetes = [];
 verifie('un chemin hors des photos de réclamation n’est jamais envoyé', !rcAnnexer(777, ['../../shared/config/config.php', 'uploads/documents/x.png'])['ok']);
 
 // Une réclamation déjà déposée, ses photos parties en liens seulement (la n° 62 du 03/12/2026) : on les joint, une fois.

@@ -494,3 +494,4 @@
 2026-12-03T07:21:40Z Réclamation fournisseur : diagnostic des pièces jointes (lecture des deux côtés du panel, réponses du panel rendues)
 2026-12-03T07:11:26Z Trooper : l'objectif du jour des agents jugé sur la projection de fin de journée
 2026-12-03T07:20:21Z Trooper : les mesures d'avant la projection sont refaites d'abord
+2026-12-03T07:51:18Z Réclamation fournisseur : pièces jointes annoncées à la création (contains_attachments), export toujours finalisé, nombre gardé relu au panel
