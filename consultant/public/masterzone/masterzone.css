@@ -1,0 +1,11 @@
+/* La page du Franchisé Master (/masterzone/, 03/12/2026). Le reste du style : assets/css/masters.css (mz-). */
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Gotham,system-ui,sans-serif}
+.mzp-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;max-width:1180px;margin:0 auto;padding:26px 24px 14px}
+.mzp-tete h1{margin:0;font-size:24px}
+.mzp-k{margin:0 0 4px;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.mzp-tete select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;margin-left:6px}
+.mzp-tete label{font-size:13px;color:var(--muted)}
+.mzp{max-width:1180px;margin:0 auto;padding:0 24px 40px}
+.mzp .mz-kpis{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;grid-template-columns:repeat(4,1fr)}
+.mzp .mz-tab{overflow-x:auto}
+@media (max-width:760px){.mzp .mz-kpis{grid-template-columns:1fr 1fr}.mzp-tete{flex-direction:column;align-items:flex-start}}

@@ -65,6 +65,7 @@ require __DIR__ . '/../../../consultant/src/verification_references.php';   // �
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
 require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
+require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
 require __DIR__ . '/../../../consultant/src/fil_franchise.php';             // Le fil du franchisé : notes, photos, captures, étiquettes, fils (19/11/2026)
@@ -353,6 +354,12 @@ try {
         exit;
     }
 
+    // La page du Master (/masterzone/, 03/12/2026) : pas de session du cockpit, son lien personnel est sa clé (consultant/src/masters.php).
+    if (($pub = mstRoutePublique($method, $path)) !== null) {
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     // L'audit des fournisseurs (audit/) : le franchisé répond par son lien personnel, sans session (src/audits.php).
     if (str_starts_with($path, '/audits/public') && ($pub = auRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
@@ -441,6 +448,8 @@ function route(string $method, string $path): mixed
 {
     // L'essai de la fiche du ticket (siège) : les tickets d'un jour et leurs liens signés (marketing/src/ticket_client.php).
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
+    // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).
+    if (($c = mstRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon catalogue : relayé à l'API d'intégration du Marketing (src/catalogues_magasin.php).
     if (($c = cmRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon marketing (15/11/2026) : le hub du marketing, pour le magasin de la requête (src/dashboard_marketing.php).

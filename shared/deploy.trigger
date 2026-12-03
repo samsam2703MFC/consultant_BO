@@ -503,3 +503,4 @@
 2026-12-03T11:54:31Z Livraison : Nouveau site et Nouvelle tournée en assistants à tiroir ; le site créé en dernier arrêt de sa tournée active (un seul wizard)
 2026-12-03T13:30:05Z Dashboard : l'icône de la vidéo d'explication à côté du titre de chaque page (bouton de lecture Ruby, « Vidéo d'explication · durée » au survol, le clic ouvre la vidéo de la page)
 2026-12-03T13:30:16Z Bon de commande : produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois
+2026-12-03T16:06:16Z Franchisés Master : Zones & cheptels (carte des zones, outils du CRM), Rémunération (critères à paliers, réglages, actions fantômes) et la page du Master /masterzone/ par lien personnel

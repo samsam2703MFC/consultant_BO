@@ -26,6 +26,12 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   (suppressions sur confirmation) — et lit les mêmes données que le dashboard magasin et le back office (toute l'API du
   cockpit en lecture, sauf coffre-fort, accès, administration et routes qui lancent un travail), et lit le module Marketing
   (son API, jeton de service) et le site public Landing (`lp_api.php`). Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
+- **La page du Franchisé Master** (03/12/2026, demande de Sam) : `/masterzone/`, page du domaine Pilotage
+  (`consultant/public/masterzone/`, module `consultant/src/masters.php`, tables `con_master*`), son API à côté d'elle
+  (`/masterzone/api/cockpit/masterzone/public`, même routeur). Lecture seule, par le lien personnel que le siège donne
+  au Master (`?m=&jeton=`, HMAC du secret `mastersJeton` et du sel du Master, renouvelable), sans mot de passe, comme
+  `audit/` : il n'y voit que son cheptel. Le siège la règle dans le cockpit (Franchisés Master › Zones & cheptels,
+  Rémunération).
 - **L'application Marketing reste dans son dépôt** (décision du 21/11/2026) : le module Marketing autonome — campagnes,
   catalogues imprimés, Social, signage, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
   (`mar_api_url` d'`erp_cles`) — vit dans le dépôt `marketing` (samsam2703MFC/marketing), qui ne sera pas versé ici :

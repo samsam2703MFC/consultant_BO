@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- La page du Franchisé Master (03/12/2026) : sa zone, son cheptel, ce que la marque demande, sa redevance et ses
+       actions fantômes. Elle vit à /masterzone/ (alias de shared/bin/deploy.sh) et s'ouvre par le lien personnel que le
+       siège lui donne (?m=&jeton=), sans mot de passe, comme audit/. Ouverte sous le site du cockpit, elle y revient. -->
+  <script>(function () { var i = location.pathname.indexOf('/masterzone/'); if (i > 0) location.replace(location.pathname.slice(i) + location.search + location.hash); })();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ma zone — L’Atelier By</title>
+  <link rel="stylesheet" href="assets/ds/global.css">
+  <link rel="stylesheet" href="assets/css/masters.css">
+  <link rel="stylesheet" href="masterzone.css">
+</head>
+<body>
+  <header class="mzp-tete"><div><p class="mzp-k">L’Atelier By · Franchisé Master</p><h1 id="titre">Ma zone</h1></div><div id="outils"></div></header>
+  <main class="mz mzp" id="page"><div class="card mz-etat">Lecture de votre zone…</div></main>
+  <script type="module" src="masterzone.js"></script>
+</body>
+</html>
