@@ -61,7 +61,7 @@ l'API. Le fournisseur Peppol, la bibliothèque SMTP et le service SMS ne sont pa
 | 3 | Le Modèle de la semaine alimente le Plan ; la Clôture valide les Retours ; obligatoire = 1 pièce | 2b14d10 |
 | 4 | Le prix de vente : un seul écrivain (arrondi 5 c, maximum, trace), aperçu avant d'enregistrer | f4f0791 |
 | 5 | Commandes : un état, un calcul (Liste et Préparation), l'état ne change que dans la Préparation | d0c0e98 |
-| 6 | Un chiffre d'objectif du mois : celui de TF Buddy quand il existe, sinon le budget, la source dite | e12e8b8 |
+| 6 | Objectifs : **annulé à la demande de Sam, le budget du cockpit reste** (Rapports › Objectifs lit TF Buddy) | e12e8b8 retiré |
 | 7 | Tâches en retard : une seule liste | d0c0e98 |
 | 8 | Impayés d'un client : une lecture (Factures), échu / à échoir, la relance de Factures | ae11fd4 |
 | 9 | Campagnes : un seul endroit, Mon marketing | 8b72e62 |
@@ -70,8 +70,7 @@ l'API. Le fournisseur Peppol, la bibliothèque SMTP et le service SMS ne sont pa
 Chaque correction a ses captures avant / après dans `panel/docs/maquettes/<sujet>/`.
 
 **Restes connus** : la Préparation compte 11 commandes du jour là où la Liste en compte 12 (un webshop au paiement en
-attente) — le « à préparer » est le même ; l'Assistant IA, la vue Année et l'assistant de Mon équipe lisent encore le
-budget du cockpit ; la colonne Crédit de la liste B2B vient de TF Buddy, la fiche des impayés ; « Adapter mon prix de
+attente) — le « à préparer » est le même ; la colonne Crédit de la liste B2B vient de TF Buddy, la fiche des impayés ; « Adapter mon prix de
 vente » écrit désormais avec le compte du magasin seul (avant : le compte du cockpit) ; le n° de tâche du rappel n'est
 pas vérifié sur des données réelles (repli sur le nom) ; un rendu concurrent dans la recherche de Factures peut lever
 une erreur de page (existait avant).
@@ -94,4 +93,7 @@ décodeurs de data-URL, la feuille commune Caisse/Achats (détail : `maquettes/m
 
 ## 8. Mise en ligne
 
-(à compléter)
+PR samsam2703MFC/consultant_BO#481 fusionnée dans `claude/new-session-deedox` (a585fde), branche de déploiement avancée
+au même commit ; workflow « Deploy — Cockpit CEO » réussi (run 47193755728). Vérifié en ligne : le nouveau
+`tfb-magasin.js` est servi, le Plan de production renvoie le Modèle (`modele`). Modules 1 à 7 : mis en ligne plus tôt
+le même jour.
