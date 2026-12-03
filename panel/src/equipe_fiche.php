@@ -18,8 +18,9 @@ declare(strict_types=1);
  * Les contrôles du cockpit (comme les postes, equipe.php) : la personne est relue dans la liste des employés DU
  * magasin avant toute lecture de sa fiche et toute écriture ; un service noté est relu au planning du magasin, à sa
  * date, et doit être le sien. Le compte : celui du cockpit, puis le compte admin de l'ERP s'il est refusé
- * (eqpGetParallele, eqpEcrire). Le téléphone, le PIN et la désactivation ne s'écrivent pas d'ici (un changement de
- * téléphone ou de PIN révoque les accès de la personne : c'est au panel).
+ * (eqpGetParallele, eqpEcrire). Le téléphone et le PIN ne s'écrivent pas d'ici (un changement de téléphone ou de PIN
+ * révoque les accès de la personne : c'est au panel). Désactiver et réactiver : panel/src/personnel_tfb.php (03/12/2026),
+ * avec le compte TF Buddy du magasin.
  *
  * Les ventes ne relisent pas les tickets : les jours déjà gravés par le cockpit (pvVentesJour : vendu et tickets par
  * vendeuse ; la moisson des tickets, pvLignesJour : les LIGNES par ticket, la règle du cockpit — « pièces par ticket »

@@ -14,13 +14,16 @@
  * du magasin connecté depuis le dashboard (tfb-magasin.js). Les classes de mise en page sont celles de la Caisse
  * (caisse.css, .cai-*), plus factures.css (.fac-*). Sobre : pas de badge, la couleur du texte dit l'état.
  *
+ * Les impayés d'un client (03/12/2026, audit des doublons, doublon 8 ; docs/maquettes/impayes-une-lecture) : la fiche
+ * d'une entreprise (Clients) ouvre Émises sur ce client (`intention.client`, et `relancer` pour la fenêtre de relance,
+ * l'échu coché) ; la même lecture (`GET /dashboard/factures/impayees`) et le même calcul (`resume` : échu, à échoir).
  * `window.DashFactures.racine(shop, {apiBase, onglet, onCompte, onOnglet, intention})` rend l'élément du module, gardé
  * d'un rendu à l'autre ; `relire()` relit l'onglet ouvert ; `compte(shop, apiBase)` → Promise du nombre de clients à
  * facturer, pour le rail avant la première visite.
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fQ = n => nf(n, Number.isInteger(+n) ? 0 : 3);
@@ -42,16 +45,14 @@
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'afacturer', onCompte: null, onOnglet: null,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
     att: { facture: { client: null, coches: null, date: null, conf: false }, differe: { client: null, coches: null, date: null, conf: false, delai: null, remise: true } },
-    pType: 'mois', mois: null, annee: null, filtre: 'tous', q: '', ouvert: null, avoir: null,
+    pType: 'mois', mois: null, annee: null, filtre: 'tous', q: '', ouvert: null, avoir: null, client: null, relancer: false,
     dMois: null, pAnnee: null, pFiltre: 'non' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/factures/' + action, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixePost: '/dashboard/factures/' });
+  const { get, post } = C;
+  const tfb = C.entetes;
 
   function lire(cle, chemin, prm, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
@@ -90,6 +91,10 @@
       const type = typeDe(st.onglet), a = st.att[type];
       return Promise.all([R.attente(type, force), a.client ? R.tickets(type, a.client, force) : null]);
     }
+    if (st.onglet === 'emises' && st.client && !st.avoir) {
+      const c = st.client;
+      return Promise.all([R.impayees(c.id, force).then(D => { if (st.relancer && st.client === c && D && D.ok) { st.relancer = false; ouvrirRelance(c.id, c.nom, null, false); } }), st.ouvert ? R.facture(st.ouvert, force) : null]);
+    }
     if (st.onglet === 'emises') { return st.avoir ? R.avoir(st.avoir.id, force) : Promise.all([R.emises(periode(), force), st.ouvert ? R.facture(st.ouvert, force) : null]); }
     if (st.onglet === 'documents') { return R.emises(st.dMois, force); }
     if (st.onglet === 'peppol') { return R.emises(st.pAnnee, force); }
@@ -120,21 +125,20 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = (h, cls) => `<section class="card table-card cai-carte${cls ? ' ' + cls : ''}"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="cai-res">${h}</p>`;
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   const seg = (act, L, on) => `<div class="seg cai-seg" role="group">${L.map(([k, l]) => `<button type="button" class="${String(k) === String(on) ? 'is-on' : ''}" data-act="${act}" data-v="${esc(k)}">${l}</button>`).join('')}</div>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  const magasinConnecte = C.connecte;
   const sansMagasin = quoi => magasinConnecte() ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
     const pdfBtn = m.pdf ? ` <button type="button" class="linklike" data-act="fpdf" data-id="${m.pdf}">PDF</button> <button type="button" class="linklike" data-act="aller-emises">voir dans Émises</button>` : '';
-    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${pdfBtn}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${pdfBtn}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = ((D && D.refus) || err) && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(texte)}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="cai-aide">Les factures s’établissent, se paient et s’envoient avec le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et Achats.</p></section>`;
+    return C.refus(texte, (D && D.refus) || err, `
+      <p class="cai-aide">Les factures s’établissent, se paient et s’envoient avec le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et Achats.</p>`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -211,8 +215,23 @@
       ? `<select class="input cai-sel" data-champ="annee" aria-label="Année">${annees().map(y => `<option${y === st.annee ? ' selected' : ''}>${y}</option>`).join('')}</select>`
       : `<input type="month" class="cai-date" data-champ="mois" value="${esc(st.mois)}" max="${AUJ().slice(0, 7)}" aria-label="Mois">`);
   }
+  /** Échu, à échoir : la phrase des impayés d'un client, la même que sa fiche dans Clients (facImpayesResume). */
+  const echuTexte = S => `${S.echu.n ? `<span class="cai-ko">${S.echu.n} ${pl(S.echu.n, 'échue', 'échues')} · ${fE(S.echu.montant)}</span>` : 'rien d’échu'} · ${S.aEchoir.n} à échoir · ${fE(S.aEchoir.montant)}`;
+  /** Les impayés d'un client (depuis sa fiche) : la lecture de la relance, ses factures, « Relancer le client… ». */
+  function pageClient() {
+    const c = st.client;
+    const barre = `<div class="cai-barre"><button type="button" class="linklike cai-retour" data-act="client-retour">‹ Toutes les factures</button><span class="cai-titre2">${esc(c.nom)}</span><span class="cai-aide">les factures à payer</span></div>`;
+    const [D, vide] = pret('imp|' + c.id, 'les factures non payées de ce client');
+    if (!D) { return tete('') + barre + vide; }
+    const S = D.resume;
+    if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture à payer pour ce client.')}</div>`; }
+    const res = resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')} à payer</b> · ${fE(S.montant)} : ${echuTexte(S)}.`);
+    const outils = `<div class="fac-filtres"><button type="button" class="btn btn--sm" data-act="relancer-client"${st.busy ? ' disabled' : ''}>Relancer le client…</button><span class="cai-sp"></span>${langues()}</div>`;
+    return tete('') + `<div class="fac-client">${barre}${res}${outils}${carte(`<table><thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${D.factures.map(f => ligneFacture(f)).join('')}</tbody></table>`)}</div>`;
+  }
   function pageEmises() {
     if (st.avoir) { return pageAvoir(); }
+    if (st.client) { return pageClient(); }
     const outils = choixPeriode() + `<input class="input cai-q" type="search" id="fac-q" placeholder="N°, client ou montant" value="${esc(st.q)}" aria-label="Rechercher une facture">`;
     const [D, vide] = pret('em|' + periode(), 'les factures');
     if (!D) { return tete(outils) + vide; }
@@ -300,7 +319,7 @@
     const L = [];
     D.factures.filter(f => f.b2b).forEach(f => {
       L.push({ id: f.id, f: f.id, cor: 0, t: 'facture', numero: f.numero, client: f.client.nom, tva: f.client.tva, date: f.date, montant: f.montant, etat: f.peppol, err: f.peppolErreur });
-      f.corrections.forEach(c => L.push({ id: c.id, f: f.id, cor: c.id, t: 'note de crédit', numero: c.numero, client: f.client.nom, tva: f.client.tva, date: c.date, montant: c.montant, etat: c.peppol, err: null }));
+      f.corrections.forEach(c => L.push({ id: c.id, f: f.id, cor: c.id, t: 'note de crédit', numero: c.numero, client: f.client.nom, tva: f.client.tva, date: c.date, montant: c.montant, etat: c.peppol, err: c.peppolErreur || null }));
     });
     return L.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
   }
@@ -325,7 +344,7 @@
     const m = st.mo;
     return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="${esc(titre)}">
       <div class="cai-fen-tete"><h3>${esc(titre)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${corps}
-      ${m && m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button>' : ''}</div>` : ''}<div class="confirm__actions">${actions}</div></div></div>`;
+      ${m && m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}${m.corps && m.corps.refus ? ' <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button>' : ''}</div>` : ''}<div class="confirm__actions">${actions}</div></div></div>`;
   }
   const pied = (lib, act, ok) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${st.mo && st.mo.busy ? ' is-busy' : ''}" data-act="${act}"${ok && !(st.mo && st.mo.busy) ? '' : ' disabled'}>${lib}</button>`;
   function fenCourante() {
@@ -362,12 +381,25 @@
   }
   function allerOnglet(o, garder) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
-    st.onglet = o; if (!garder) { st.msg = null; } st.mo = null;
+    st.onglet = o; if (!garder) { st.msg = null; } st.mo = null; st.client = null; st.relancer = false;
     if (o !== 'emises') { st.avoir = null; }
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
-  const factureDe = id => { const D = st.D['em|' + periode()]; return (D && D.ok && D.factures.find(f => f.id === id)) || ((st.D['fa|' + id] || {}).facture) || null; };
+  const factureDe = id => { const D = st.D['em|' + periode()], I = st.client ? st.D['imp|' + st.client.id] : null;
+    return (D && D.ok && D.factures.find(f => f.id === id)) || (I && I.ok && I.factures.find(f => f.id === id)) || ((st.D['fa|' + id] || {}).facture) || null; };
+  /** La fenêtre de relance d'un client : la facture choisie et les échues cochées (toutes, s'il n'y a ni l'une ni les autres). */
+  function ouvrirRelance(cl, nom, id, retard) {
+    st.mo = { type: 'relance', client: cl, nom, ton: retard ? 'ferme' : 'aimable', choix: id ? { [id]: true } : {} }; rendre();
+    R.impayees(cl, true).then(D => {
+      const m = st.mo;
+      if (!m || m.type !== 'relance' || m.client !== cl || !D || !D.ok) { return; }
+      const ech = D.factures.filter(x => x.retard);
+      (ech.length || id ? ech : D.factures).forEach(x => { m.choix[x.id] = true; });
+      if (!id && ech.length) { m.ton = 'ferme'; }
+      rendre();
+    });
+  }
   /** Après une écriture sur une facture : les listes et le détail se relisent. */
   function factureChange(id) { oublier(/^(em|fa|av|imp)\|/); if (id) { delete st.D['fa|' + id]; } charger(true); }
   /** Les documents Peppol à envoyer, l'un après l'autre. */
@@ -393,7 +425,7 @@
     switch (act) {
       case 'fermer': if (!(m && m.busy)) { st.mo = null; rendre(); } break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
       case 'lang': st.lang = v; rendre(); break;
       case 'aller-emises': { const f = st.msg && st.msg.date; st.pType = 'mois'; st.mois = (f || AUJ()).slice(0, 7); st.filtre = 'tous'; st.ouvert = st.msg && st.msg.pdf; allerOnglet('emises', true); break; }
@@ -434,8 +466,9 @@
         ecrire('avoir', { id: av.id, motif: av.motif.trim(), lignes: av.lignes }, d => `Note de crédit établie sur la facture ${d.numero} : − ${fE(d.montant)}.`, () => { st.ouvert = av.id; st.avoir = null; factureChange(av.id); });
         break;
       }
-      case 'relancer': { const f = factureDe(id) || {}; const cl = (f.client || {}).id; if (!cl) { break; } st.mo = { type: 'relance', client: cl, nom: f.client.nom, ton: f.retard ? 'ferme' : 'aimable', choix: { [id]: true } }; rendre();
-        R.impayees(cl, true).then(D => { if (st.mo && st.mo.type === 'relance' && D && D.ok) { D.factures.forEach(x => { if (x.retard) { st.mo.choix[x.id] = true; } }); rendre(); } }); break; }
+      case 'relancer': { const f = factureDe(id) || {}; const cl = (f.client || {}).id; if (cl) { ouvrirRelance(cl, f.client.nom, id, f.retard); } break; }
+      case 'relancer-client': if (st.client) { ouvrirRelance(st.client.id, st.client.nom, null, false); } break;
+      case 'client-retour': st.client = null; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
       case 'ton': m.ton = v; rendre(); break;
       case 'relance-ok': ecrire('relance', { client: m.client, ton: m.ton, factures: Object.keys(m.choix).filter(k => m.choix[k]).map(Number) }, d => `Relance ${d.ton} envoyée à ${m.nom} (${d.n} ${pl(d.n, 'facture', 'factures')}).`); break;
       // Documents, Peppol.
@@ -488,8 +521,14 @@
       }
       const L = ONGLETS.map(x => x[0]);
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'afacturer');
-      if (onglet !== st.onglet) { st.msg = null; st.mo = null; if (onglet !== 'emises') { st.avoir = null; } }
+      if (onglet !== st.onglet) { st.msg = null; st.mo = null; st.client = null; if (onglet !== 'emises') { st.avoir = null; } }
       st.onglet = onglet;
+      // Depuis la fiche d'une entreprise (Clients) : ses impayés, et la relance si elle est demandée (doublon 8).
+      const ic = o.intention && o.intention.client;
+      if (ic && +ic.id > 0 && onglet === 'emises') {
+        st.client = { id: +ic.id, nom: String(ic.nom || 'client n° ' + ic.id) }; st.relancer = !!o.intention.relancer;
+        st.avoir = null; st.ouvert = null; st.msg = null; st.mo = null;
+      }
       if (st.onOnglet) { st.onOnglet(onglet); }
       rendre(); charger(false);
       return st.el;
@@ -499,7 +538,7 @@
     /** Le nombre de clients à facturer (factures et paiements différés). Pour le rail, avant la première visite. */
     compte(shop, apiBase) {
       const api = apiBase || st.api;
-      return (window.DashTfb ? window.DashTfb.entetes(String(shop), api) : Promise.resolve({}))
+      return window.DashTfb.entetes(String(shop), api)
         .then(h => fetch(api + '/dashboard/factures/compte?' + new URLSearchParams({ shop: String(shop) }).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
         .then(r => r.ok ? r.json() : {}).then(d => (d && d.ok ? d.aFacturer : null)).catch(() => null);
     },

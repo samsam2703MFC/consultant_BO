@@ -1,0 +1,79 @@
+/* Dashboard magasin › Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js).
+ * La mise en page est celle de la Caisse (caisse.css, .cai-*) et de la Boutique en ligne (boutique.css : .btq-f, .btq-grille,
+ * .btq-pied) ; ici, ce qui est propre aux campagnes (.cpg-*). Sobre : pas de badge, la couleur du texte dit l'état (vert
+ * active, ocre brouillon ou à venir, gris terminée ou expirée, bordeaux une faute). */
+.cpg-module { display: block; }
+.cpg-tete { border-bottom: 0; }
+.cpg-outils { justify-content: flex-start; padding-bottom: 0; }
+.cpg-sel { padding: 6px 8px; font-size: 12.5px; }
+.cpg-nom { font-size: 13.5px; color: var(--ink); text-align: left; }
+button.cpg-nom:hover { color: var(--accent); }
+.cpg-ext { max-width: 330px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpg td.num, .cpg-nw { white-space: nowrap; }
+.cpg-defile { overflow-x: auto; }
+.cpg td.cpg-acts { white-space: nowrap; text-align: right; font-size: 12.5px; }
+.cpg td a { color: var(--ink); text-decoration-color: var(--line); }
+.cpg td a:hover { color: var(--accent); }
+.cpg-retour { justify-self: start; font-size: 12.5px; color: var(--muted); }
+.cpg-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.cpg-h2 { margin: 0; font-weight: 400; font-size: 20px; color: var(--ink); }
+.cpg-h4 { margin: 6px 0 2px; font-weight: 400; font-size: 13px; color: var(--ink); }
+/* La fiche. */
+.cpg-fiche { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; align-items: start; }
+.cpg-carte { margin: 0; padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
+.cpg-carte .cai-titre2, .cpg-pan .cai-titre2 { margin: 0; }
+.cpg-faits { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; }
+.cpg-fait { display: grid; gap: 2px; }
+.cpg-fait-l { grid-column: 1 / -1; }
+.cpg-fait dt { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.cpg-fait dd { margin: 0; font-size: 13px; color: var(--ink); white-space: pre-line; }
+.cpg-desc { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted-2); }
+.cpg-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cpg-kpi { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.cpg-kpi strong { font-weight: 400; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cpg-ent { margin: 0; font-size: 12.5px; color: var(--muted); }
+.cpg-ent strong { font-weight: 400; color: var(--ink); }
+.cpg-lu { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--row-line); }
+.cpg-lu:first-child { border-top: 0; padding-top: 0; }
+.cpg-lu-rows { display: grid; gap: 4px; }
+/* L'assistant : les étapes à gauche, l'étape à droite. */
+.cpg-ed { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }
+.cpg-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; position: sticky; top: 12px; }
+.cpg-etapes button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: var(--muted); text-align: left; cursor: pointer; }
+.cpg-etapes button span { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; font-size: 11.5px; color: var(--muted); background: #fff; flex: 0 0 auto; }
+.cpg-etapes button:hover { color: var(--ink); }
+.cpg-etapes button.is-on { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.cpg-etapes button.is-on span { border-color: var(--accent); color: var(--accent); }
+.cpg-etapes button:disabled { cursor: default; }
+.cpg-pan { margin: 0; padding: 14px 16px; display: grid; gap: 12px; }
+.cpg-grille { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start; }
+.cpg-large { grid-column: 1 / -1; }
+.cpg-champ .cpg-in { width: 100%; box-sizing: border-box; }
+.cpg-champ .cpg-n { max-width: 160px; }
+.cpg-ta { min-height: 70px; resize: vertical; font-size: 13px; }
+.cpg-in.cpg-inv, .cpg-ta.cpg-inv { border-color: var(--stop); outline: 1px solid var(--stop); }
+.cpg-val { font-size: 13px; color: var(--ink); padding: 6px 0; }
+.cpg-bool { align-self: end; padding-bottom: 6px; }
+.cpg-cases { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 210px; overflow: auto; padding: 6px 0; }
+.cpg-case { font-size: 13px; }
+.cpg-case.is-on { color: var(--ink); }
+.cpg-mq { width: 240px; }
+.cpg-rows { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--row-line); }
+.cpg-rows > .btn { justify-self: start; }
+.cpg-ligne { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.cpg-ligne-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cpg-ligne-n { font-size: 13px; color: var(--ink); }
+.cpg-analyse { display: grid; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--row-line); }
+.cpg-analyse > .btn { justify-self: start; }
+.cpg-photo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cpg-fic { cursor: pointer; }
+.cpg-visuels { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.cpg-visuel { margin: 0; border: 1px solid; border-radius: 8px; overflow: hidden; background: #fff; }
+.cpg-visuel img { display: block; width: 100%; }
+.cpg-visuel figcaption { padding: 5px 8px; font-size: 11.5px; border-top: 2px solid; }
+.cpg-pied { margin-top: 2px; }
+@media (max-width: 1100px) {
+  .cpg-fiche, .cpg-ed { grid-template-columns: 1fr; }
+  .cpg-etapes { position: static; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .cpg-kpis { grid-template-columns: 1fr 1fr 1fr; }
+}

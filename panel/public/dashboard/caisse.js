@@ -20,7 +20,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fQ = n => nf(n, Number.isInteger(+n) ? 0 : 2);
@@ -52,12 +52,10 @@
     du: null, au: null, fen: 3, cf: 'pm', pOuv: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/caisse/' + action, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixePost: '/dashboard/caisse/' });
+  const { get, post } = C;
+  const tfb = C.entetes;
 
   /** Lit une ressource (une fois ; `force` : relire). La clé range la réponse dans st.D. */
   function lire(cle, chemin, prm, force) {
@@ -111,19 +109,18 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="cai-res">${h}</p>`;
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   const seg = (act, L, on) => `<div class="seg cai-seg" role="group">${L.map(([k, l]) => `<button type="button" class="${String(k) === String(on) ? 'is-on' : ''}" data-act="${act}" data-v="${esc(k)}">${l}</button>`).join('')}</div>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  const magasinConnecte = C.connecte;
   const sansMagasin = quoi => magasinConnecte() ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
   function message() {
     if (!st.msg) { return ''; }
-    return `<div class="cai-msg ${st.msg.err ? 'cai-ko' : 'cai-ok'}">${esc(st.msg.err || st.msg.texte)}${st.msg.corps && st.msg.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="cai-msg ${st.msg.err ? 'cai-ko' : 'cai-ok'}">${esc(st.msg.err || st.msg.texte)}${st.msg.corps && st.msg.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = ((D && D.refus) || err) && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(texte)}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="cai-aide">Le Contrôle et toutes les écritures (rattacher, corriger, annuler, classer une paire) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme Vendre › Clients et Achats.</p></section>`;
+    return C.refus(texte, (D && D.refus) || err, `
+      <p class="cai-aide">Le Contrôle et toutes les écritures (rattacher, corriger, annuler, classer une paire) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme Vendre › Clients et Achats.</p>`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -291,7 +288,7 @@
     const m = st.mo;
     return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="${esc(titre)}">
       <div class="cai-fen-tete"><h3>${esc(titre)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${corps}
-      ${m && m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button>' : ''}</div>` : ''}<div class="confirm__actions">${actions}</div></div></div>`;
+      ${m && m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}${m.corps && m.corps.refus ? ' <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button>' : ''}</div>` : ''}<div class="confirm__actions">${actions}</div></div></div>`;
   }
   const pied = (lib, act, ok, danger) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn ${danger ? 'btn--danger' : 'btn--primary'}${st.mo && st.mo.busy ? ' is-busy' : ''}" data-act="${act}"${ok && !(st.mo && st.mo.busy) ? '' : ' disabled'}>${lib}</button>`;
   const ticketDe = id => { const T = st.D['tickets|' + st.jour]; return (T && T.ok && T.tickets.find(t => t.id === id)) || null; };
@@ -367,7 +364,7 @@
     switch (act) {
       case 'fermer': if (!(m && m.busy)) { st.mo = null; rendre(); } break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
       // Tickets.
       case 'jour': { const j = decaler(st.jour, +v); if (j <= AUJ()) { st.jour = j; st.ouvert = null; st.plus = false; st.msg = null; rendre(); charger(false); } break; }
@@ -467,6 +464,15 @@
       if (onglet !== st.onglet) { st.msg = null; st.mo = null; if (onglet !== 'corrections') { st.cor = null; } }
       st.onglet = onglet;
       if (st.onOnglet) { st.onOnglet(onglet); }
+      // Un ticket trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : ouvert, à son jour.
+      const tk = o.intention && /^\d+$/.test(String(o.intention.ticket || '')) ? +o.intention.ticket : 0;
+      if (tk && onglet === 'tickets') {
+        Object.assign(st, { ouvert: tk, filtre: 'tous', q: '', plus: true, msg: null });
+        R.ticket(tk).then(d => {
+          const v = d && d.ticket ? String(d.ticket.jour || d.ticket.le || '') : '', j = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null;
+          if (j && j !== st.jour && j <= AUJ() && st.ouvert === tk) { st.jour = j; rendre(); charger(false); }
+        });
+      }
       rendre(); charger(false);
       return st.el;
     },
@@ -475,7 +481,7 @@
     /** Le nombre de paires à vérifier (30 jours) ; null sans le compte du magasin. Pour le rail, avant la première visite. */
     compte(shop, apiBase) {
       const api = apiBase || st.api;
-      return (window.DashTfb ? window.DashTfb.entetes(String(shop), api) : Promise.resolve({}))
+      return window.DashTfb.entetes(String(shop), api)
         .then(h => fetch(api + '/dashboard/caisse/compte?' + new URLSearchParams({ shop: String(shop) }).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
         .then(r => r.ok ? r.json() : {}).then(d => (d && d.ok ? d.aVerifier : null)).catch(() => null);
     },

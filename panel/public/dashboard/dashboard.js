@@ -28,7 +28,7 @@
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -37,7 +37,9 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
+    mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
@@ -95,6 +97,16 @@
   function ecrire(path, corps) {
     return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
+  }
+  /** Une écriture dans TF Buddy avec le compte du magasin (en-tête X-TFB-Jeton de tfb-magasin.js) : le corps d'un refus
+   *  reste sur l'erreur (e.corps), pour dire ce que le serveur dit (« Adapter mon prix de vente », 03/12/2026). */
+  function ecrireTfb(path, corps) {
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    return h.then(t => fetch(API + path, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, t || {}), credentials: 'same-origin', body: JSON.stringify(corps) }))
+      .then(r => r.json().catch(() => null).then(j => {
+        if (r.ok && j) { return j; }
+        const e = new Error((j && (j.texte || j.error)) || ('HTTP ' + r.status)); e.corps = j; throw e;
+      }));
   }
   function cleRes() { return S.vue + '|' + S.date; }
   /** Le jour dont on lit les heures : en vue Jour, un jour cliqué dans « le jour dans le mois », sinon la date. */
@@ -155,11 +167,13 @@
     // Le dossier de formation (22/11/2026) : ce qu'il reste à faire, sur le bouton abricot ; ses nouveautés, sur le rail.
     if (!EMBED && !EMBED_PM) { lireAux('fc|' + S.shop, '/formation/continue/magasin?shop=' + encodeURIComponent(S.shop), force); }
     // Le rail du bureau (15/11/2026) : l'objectif du jour et la note Google, en haut du rail, sur tous les onglets.
+    // L'objectif du mois de TF Buddy (03/12/2026, audit des doublons, 6) : il fait foi quand il existe.
+    if (!EMBED && !EMBED_PM) { otfCharger(force); }
     if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux('avis', '/marketing/avis', force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
     // Mon catalogue (14/11/2026) : le module lit lui-même ses catalogues, relayés au Marketing (catalogue.js).
-    if (S.vue === 'catalogue') { rendre(); return; }
+    if (S.vue === 'catalogue') { rendre(); if (force && S.ctOng === 'supports' && window.DashCampagnes) { window.DashCampagnes.relire('supports'); } return; }
     // Bon de commande (29/11/2026) : le module lit lui-même le bon de la boutique, relayé au Marketing (bon.js).
     if (S.vue === 'bon') { rendre(); if (force && window.DbBon) { window.DbBon.relire(S.shop); } return; }
     // QR codes (03/12/2026) : le module lit lui-même les liens du magasin (qrcodes.js) ; « ↻ Relire » les relit.
@@ -169,7 +183,7 @@
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
     // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js).
-    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
+    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } if (force && window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } return; }
     if (S.vue === 'social') { rendre(); if (force && window.DashReseaux) { window.DashReseaux.relire(); } return; }
     // Boîte mail (15/11/2026) : le module lit et écrit lui-même (boite.js) ; « ↻ Relire » relit la boîte.
     if (S.vue === 'boite') { rendre(); if (force && window.DashBoite) { window.DashBoite.relire(); } return; }
@@ -194,6 +208,12 @@
     if (S.vue === 'factures') { rendre(); if (force && window.DashFactures) { window.DashFactures.relire(); } return; }
     // Rapports (03/12/2026) : le module lit lui-même dans TF Buddy (rapports.js) ; « ↻ Relire » relit l'onglet ouvert.
     if (S.vue === 'rapports') { rendre(); if (force && window.DashRapports) { window.DashRapports.relire(); } return; }
+    // Boutique en ligne (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (boutique.js).
+    if (S.vue === 'boutique') { rendre(); if (force && window.DashBoutique) { window.DashBoutique.relire(); } return; }
+    // Assistance (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (assistance.js).
+    if (S.vue === 'assistance') { rendre(); if (force && window.DashAssistance) { window.DashAssistance.relire(); } return; }
+    // Réglages TF Buddy (03/12/2026, la roue) : le module lit et écrit lui-même dans TF Buddy (reglages.js).
+    if (S.vue === 'reglages') { rendre(); if (force && window.DashReglages) { window.DashReglages.relire(); } return; }
     // L'assistant en pleine page (17/11/2026) : il lit ses questions et ses modèles ; les chiffres, il les lit à la question.
     if (S.vue === 'assistant') { if (!IA.modeles) { iaModelesLire(); } rendre(); return; }
     // La réclamation fournisseur (téléphone) : la liste du magasin, et ce
@@ -204,17 +224,20 @@
     if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }
     // Les temps morts : une lecture, le jour et sa semaine (07/11/2026).
     // Les tâches et les checklists du magasin (08/11/2026) : la semaine jour par jour, les photos et les retours du contrôle.
-    if (S.vue === 'taches') { tjCharger(force); rendre(); return; }
+    if (S.vue === 'taches') { tjCharger(force); tjRetardLire(); rendre(); return; }
     // La fidélité du magasin (12/11/2026) : ses profils de fréquence, ou la fiche d'un client.
     if (S.vue === 'fidelite') { if (S.fdClient) { lireAux(cleFDC(), cheminFDC(), force); lireAux(cleFDK(), cheminFDK(), force); } else if (S.fdOnglet === 'c') { lireAux(cleFDCA(), cheminFDCA(), force); lireAux(cleFDB(), cheminFDB(), force); if (S.fdCarte) { lireAux(cleFDCD(), cheminFDCD(), force); } } else { lireAux(cleFD(), cheminFD(), force); lireAux(cleFDT(), cheminFDT(), force); lireAux(cleFDS(), cheminFDS(), force); } rendre(); return; }
     // La trésorerie (14/11/2026) : le module lit et écrit lui-même (tresorerie.js) ; « ↻ Relire » relit ses repères.
     // Les Frais (22/11/2026, Sam : « mettre les Frais dans la Trésorerie pour gagner de la place dans le rail ») : un onglet
     // de la Trésorerie ; une adresse « vue=frais » ou le lien « Frais ▸ » du P&L ouvrent cet onglet.
     if (S.vue === 'frais') { S.vue = 'tresorerie'; S.trOnglet = 'frais'; urlMaj(); }
+    // Les Redevances (03/12/2026, module 12 du transfert de TF Buddy) : un onglet de la Trésorerie, comme les Frais.
+    if (S.vue === 'redevances') { S.vue = 'tresorerie'; S.trOnglet = 'redevances'; urlMaj(); }
     if (S.vue === 'tresorerie') {
       lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force);
       // Les frais du mois au panel et le choix de chaque poste (16/11/2026), lus quand l'onglet Frais est ouvert.
       if (S.trOnglet === 'frais' || (window.DashTresorerie && window.DashTresorerie.onglet() === 'frais')) { S.frMois = S.frMois || AUJ.slice(0, 7); lireAux(cleFR(), cheminFR(), force); }
+      if (force && window.DashRedevances && window.DashTresorerie && window.DashTresorerie.onglet() === 'redevances') { window.DashRedevances.relire(); }
       rendre(); if (force && window.DashTresorerie) { window.DashTresorerie.relire(); } return;
     }
     // L'onglet Produits (11/11/2026) : une lecture, les 13 dernières semaines du magasin.
@@ -281,7 +304,7 @@
     if (S.vue === 'semaine' || S.vue === 'mois') { lireAux(cleS12(), cheminS12(), force); }
     // La frise des périodes (10/10/2026), au bureau : les jours, les semaines ou les mois autour de la période regardée.
     if (!EMBED && !estMobile()) {
-      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force)); }
+      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => { lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force); otfLire(ym, force); }); }
       if (S.vue === 'mois') { lireAux(clePerf(), cheminPerf(), force); }
     }
     // Le stock est vivant : il se relit avec la page, et la page se relit
@@ -316,6 +339,11 @@
     if (vue === 'caisse') { S.caiOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'factures') { S.facOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'rapports') { S.rptOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
+    if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
   }
@@ -331,6 +359,13 @@
     if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
     if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
+    if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
+    if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
+    if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
+    u.searchParams.delete('abo'); u.searchParams.delete('session_id');
+    u.searchParams.delete('stripe');
+    u.searchParams.delete('mk');
+    if (S.vue === 'catalogue' && S.ctOng === 'supports') { u.searchParams.set('ct', 'supports'); } else { u.searchParams.delete('ct'); }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
     if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
     if (EMBED_PM) { u.searchParams.delete('date'); u.searchParams.delete('ouvrir'); }
@@ -349,8 +384,110 @@
   /* --- le magasin dans la réponse Résultat --------------------------------- */
   function magasin(d) {
     if (!d || !Array.isArray(d.magasins)) { return null; }
-    return d.magasins.find(m => String(m.shopId) === String(S.shop)) || null;
+    const m = d.magasins.find(x => String(x.shopId) === String(S.shop)) || null;
+    return m ? otfLigne(m, d) : null;
   }
+
+  /* --- Un seul chiffre d'objectif du mois (03/12/2026, audit des doublons, 6 ; docs/maquettes/objectif-un-chiffre) -------
+   * L'objectif du mois saisi dans TF Buddy (Rapports › Objectifs : le chiffre d'affaires, seuil « atteint ») fait foi quand
+   * il existe : chaque objectif de jour du Résultat (le budget du cockpit × la part du jour, son profil de jour) est refait
+   * avec lui, mois par mois, là où le magasin est lu (magasin()) ; les totaux de la période suivent. Un mois sans objectif
+   * dans TF Buddy, un mois à venir (TF Buddy ne l'évalue pas) ou le compte du magasin absent : le budget du cockpit. La
+   * source est dite en texte (otfSource). La part du jour vient du serveur (`objectifPartJour`, `part` de chaque jour) ;
+   * une réponse qui ne la porte pas encore se règle au prorata du budget du mois. */
+  const OTF = {}, OTF_LIT = {}, OTF_MEMO = new WeakMap();
+  const otfCle = ym => S.shop + '|' + ym;
+  const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 10000;
+  function otfConnecte() { return !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte); }
+  /** L'objectif du mois de TF Buddy (Rapports › Objectifs), lu une fois par mois et par magasin. */
+  function otfLire(ym, force) {
+    if (!/^\d{4}-\d{2}$/.test(ym) || ym > AUJ.slice(0, 7) || !otfConnecte()) { return; }
+    const k = otfCle(ym), shop = S.shop;
+    if (OTF_LIT[k] || (k in OTF && !force)) { return; }
+    OTF_LIT[k] = true;
+    window.DashTfb.entetes(shop, API)
+      .then(h => fetch(API + '/dashboard/rapports/objectifs?shop=' + encodeURIComponent(shop) + '&mois=' + ym, { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
+      .then(r => r.json().catch(() => ({})))
+      .then(d => {
+        if (d && d.magasinExpire && window.DashTfb.oublier) { window.DashTfb.oublier(shop); }
+        OTF[k] = d && d.ok && d.ca && +d.ca.montant > 0 ? { montant: +d.ca.montant, fixePar: d.ca.fixePar || null } : null;
+      })
+      .catch(() => { OTF[k] = null; })
+      .finally(() => { delete OTF_LIT[k]; rendre(); railMaj(avecRail()); });
+  }
+  function otfMontant(ym) { const x = otfConnecte() ? OTF[otfCle(ym)] : null; return x ? x.montant : null; }
+  /** Le budget du cockpit d'un mois, tel que le Résultat du jour le porte (la ligne brute) ; null sinon. */
+  function otfBudget(ym) {
+    const D = S.aux['jourM|' + S.date] || S.res['jour|' + S.date];
+    const m = D && Array.isArray(D.magasins) ? D.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
+    return m && String(D.date || S.date).slice(0, 7) === ym && m.objectifMois > 0 ? +m.objectifMois : null;
+  }
+  /** La part d'un jour dans son mois : celle du serveur, sinon son objectif au prorata du budget du mois. */
+  function otfPart(j, budget) {
+    if (j.part != null) { return +j.part; }
+    return j.objectif != null && budget > 0 ? j.objectif / budget : null;
+  }
+  /** Les jours d'une semaine ou d'une période, refaits avec l'objectif du mois de TF Buddy : [jours, changé]. */
+  function otfJours(J, budgetDe) {
+    let chg = false;
+    const L = J.map(j => {
+      if (!j || !j.date || j.ferme) { return j; }
+      const ym = j.date.slice(0, 7), t = otfMontant(ym), p = t != null ? otfPart(j, budgetDe(ym)) : null;
+      if (p == null) { return j; }
+      chg = true;
+      return Object.assign({}, j, { objectif: r2(t * p), objectifSource: 'tfbuddy' });
+    });
+    return [L, chg];
+  }
+  function otfJour(m, date) {
+    const ym = date.slice(0, 7), T = otfMontant(ym);
+    const budgetDe = y => y === ym && m.objectifMois > 0 ? +m.objectifMois : otfBudget(y);
+    let x = m;
+    if (T != null) {
+      const part = m.objectifPartJour != null ? +m.objectifPartJour
+        : (m.objectifMois > 0 && m.objectifJour != null ? m.objectifJour / m.objectifMois : (m.objectifPart != null ? m.objectifPart / 100 : (m.joursOuverts > 0 ? 1 / m.joursOuverts : null)));
+      if (part != null) {
+        const oj = r2(T * part);
+        x = Object.assign({}, m, { objectifJour: oj, objectifMois: T, objectifSource: 'tfbuddy', objectifBudget: m.objectifMois,
+          objectifAtteinte: oj > 0 ? r4((m.ca || 0) / oj) : null, projectionAtteinte: m.projection != null && oj > 0 ? r4(m.projection / oj) : null });
+        if (m.clientsBase === 'comptoir' && m.caComptoir != null && m.panierComptoir) { const e = m.caComptoir - oj; x.ecartComptoir = r2(e); x.clientsManquants = Math.round(-e / m.panierComptoir); }
+      }
+    }
+    if (Array.isArray(m.semaine)) {
+      const [sem, chg] = otfJours(m.semaine, budgetDe);
+      if (chg) { x = Object.assign(x === m ? Object.assign({}, m) : x, { semaine: sem }); }
+    }
+    return x;
+  }
+  function otfPeriode(m) {
+    const [J, chg] = otfJours(m.jours, otfBudget);
+    if (!chg) { return m; }
+    let o = 0, a = 0, pr = 0, n = 0, tout = true;
+    J.forEach(j => { if (!j || j.objectif == null) { return; } n++; o += j.objectif; if (j.passe) { a += j.objectif; } else { pr += j.objectif; } if (j.objectifSource !== 'tfbuddy') { tout = false; } });
+    const x = Object.assign({}, m, { jours: J, objectif: n ? r2(o) : null, objectifSource: tout ? 'tfbuddy' : 'tfbuddy-budget' });
+    if ('attendu' in m) {
+      const re = m.realise || 0;
+      Object.assign(x, { attendu: n ? r2(a) : null, prevu: n ? r2(pr) : null, reste: n ? r2(o - re) : null, ecart: n ? r2(re - a) : null, atteinte: n && a > 0 ? r4(re / a) : null });
+      if ('clientsManquants' in m) { x.clientsManquants = x.ecart != null && m.panier > 0 ? Math.round(-x.ecart / m.panier) : null; }
+    }
+    return x;
+  }
+  /** La ligne du magasin, ses objectifs refaits avec TF Buddy quand il en a (gardée tant que rien ne change). */
+  function otfLigne(m, d) {
+    if (!otfConnecte() || !Object.keys(OTF).some(k => k.startsWith(S.shop + '|') && OTF[k])) { return m; }
+    const sig = JSON.stringify(OTF) + '|' + otfBudget((S.date || '').slice(0, 7));
+    const memo = OTF_MEMO.get(m);
+    if (memo && memo.sig === sig) { return memo.x; }
+    const x = Array.isArray(m.jours) ? otfPeriode(m) : ('objectifJour' in m || Array.isArray(m.semaine) ? otfJour(m, String(d.date || S.date)) : m);
+    OTF_MEMO.set(m, { sig, x });
+    return x;
+  }
+  /** D'où vient l'objectif, en mots. */
+  function otfSource(src) {
+    return { tfbuddy: 'objectif du mois de TF Buddy', 'tfbuddy-budget': 'objectif du mois de TF Buddy et budget du cockpit', budget: 'budget du cockpit', theorique: 'CA théorique de l’étude' }[src] || '';
+  }
+  /** Les mois dont le dashboard regarde l'objectif : celui de la date et celui du lundi de sa semaine. */
+  function otfCharger(force) { [S.date.slice(0, 7), bornesSemaine()[0].slice(0, 7)].forEach(ym => otfLire(ym, force)); }
   function nomShop() {
     const s = S.stores.find(x => String(x.id) === String(S.shop));
     return s ? s.nom : ('Magasin ' + S.shop);
@@ -1037,7 +1174,7 @@
   /** La semaine vue depuis le jour : le retard, et les sept barres. */
   function murSemaineResume() {
     const d = S.aux['sem|' + bornesSemaine()[0]];
-    const m = d && Array.isArray(d.magasins) ? d.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
+    const m = magasin(d);
     if (!m) { return murC('La semaine', '…', 'lecture de la semaine…'); }
     const av = m.ecart != null && m.ecart >= 0;
     const J = Array.isArray(m.jours) ? m.jours : null;
@@ -2562,6 +2699,14 @@
         S.frMois = S.frMois || AUJ.slice(0, 7);
         const k = cleFR(); if (!S.aux[k] && !S.err[k]) { lireAux(k, cheminFR(), false); }
         zone.innerHTML = rendFrais(); frBrancher();
+      } }, {
+      // Les Redevances (03/12/2026, module 12 du transfert de TF Buddy) : les factures du franchiseur, lues dans TF Buddy
+      // avec le compte du magasin (redevances.js) ; l'élément du module est gardé d'un rendu à l'autre.
+      cle: 'redevances', nom: 'Redevances', titre: 'Redevances', sous: 'Les factures de redevances du franchiseur, leur règlement et leur paiement',
+      rendre: zone => {
+        if (!window.DashRedevances) { zone.innerHTML = '<div class="db-alerte">Le module des redevances n’est pas chargé.</div>'; return; }
+        const el = window.DashRedevances.racine(S.shop, { apiBase: API });
+        if (zone.firstChild !== el) { zone.replaceChildren(el); }
       } }] });
   }
   function monterActions() {
@@ -3878,7 +4023,7 @@
       aria: 'Résumé du jour', v: fE(ca),
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
       q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
-      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
+      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}${otfSource(m.objectifSource) ? ' (' + esc(otfSource(m.objectifSource)) + ')' : ''}` : 'pas d’objectif du jour',
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
       lev, L, titre: 'À corriger', ok: pret ? 'Rien à corriger pour l’instant.' : ''
@@ -5921,7 +6066,8 @@
     IA.ouvert = true;
     // Le mode demandé est appliqué (26/11/2026 : seul « d » l'était ; « Demander au Professeur » sans question ouvrait la
     // fenêtre sur son dernier onglet — Bilan, ou Demande au bureau — au lieu de la Conversation).
-    if (mode === 'd') { IA.mode = 'd'; hdLire(false); } else if (mode === 'a' || mode === 'b') { IA.mode = mode; } else if (IA.mode === 'd' && !(IA.questions && IA.questions.actif)) { IA.mode = 'd'; }
+    if (mode === 'd') { hdAller(); return; }
+    if (mode === 'a' || mode === 'b') { IA.mode = mode; } else if (IA.mode !== 'a' && IA.mode !== 'b') { IA.mode = 'b'; }
     if (!IA.questions) { lire('/assistant/magasin/questions').then(q => { IA.questions = q; iaRendre(); }).catch(() => { IA.questions = { tuiles: [], groupes: [] }; iaRendre(); }); }
     if (!IA.modeles) { iaModelesLire(); }
     iaRendre();
@@ -6232,100 +6378,24 @@
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’assistant à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
-  /* --- Le helpdesk (15/11/2026, maquette C de docs/maquettes/helpdesk-franchises, « intégrer dans un avatar ») ---------
-   * La demande au bureau vit dans la fenêtre de l'assistant, troisième mode : l'avatar choisi (Pierre ou le Coach) la
-   * transmet. Le sujet (les six domaines du helpdesk), le titre, la demande, jusqu'à quatre photos, et « un passage du
-   * consultant ? » ; en dessous, « Mes demandes » : le statut de chacune et la réponse du bureau.
-   * Lecture : GET /helpdesk/magasin?shop= ; écriture : POST /helpdesk/magasin (le panel : POST /cases).
-   * « Mes demandes » s'ouvre sur le filtre « Ouvertes » (20/11/2026). */
-  const HLP = { d: null, chargement: false, err: null, f: { domaine: '', titre: '', desc: '', passage: false, urgent: false, photos: [] }, envoi: false, msg: null, filtre: 'ouvertes' };
+  /* --- Le helpdesk (15/11/2026) ; une seule voie (03/12/2026, audit des doublons, Sam : « Une seule voie ») ------------
+   * La demande au bureau ne vit plus dans la fenêtre de l'assistant : « ✉ Demande au bureau » ouvre Se former et aide ›
+   * Assistance › Mes demandes (assistance.js), qui part par le helpdesk (urgent, passage du consultant, photos, suivi du
+   * consultant, SMS au bureau). Ici ne reste que le nombre de demandes ouvertes, sur les boutons : GET /helpdesk/magasin. */
+  const HLP = { d: null, chargement: false, err: null };
   function hdLire(force) {
     if (HLP.chargement || (HLP.d && !force && HLP.shop === S.shop)) { return; }
     HLP.chargement = true; HLP.shop = S.shop;
     lire('/helpdesk/magasin?shop=' + encodeURIComponent(S.shop)).then(d => { HLP.d = d; HLP.err = d && d.erreur ? d.erreur : null; })
-      .catch(e => { HLP.err = e.message; }).then(() => { HLP.chargement = false; if (IA.ouvert) { iaRendre(); } else { rendre(); } });
+      .catch(e => { HLP.err = e.message; }).then(() => { HLP.chargement = false; rendre(); });
   }
   function hdOuvertes() { if (!EMBED && !EMBED_PM && !HLP.d && !HLP.chargement && HLP.tente !== S.shop) { HLP.tente = S.shop; setTimeout(() => hdLire(false), 0); }
     return hdOuvertesN(); }
   function hdOuvertesN() { return HLP.d && HLP.shop === S.shop ? (HLP.d.demandes || []).filter(x => x.ouverte).length : 0; }
-  const HD_ETAT = { NEW: ['att', 'Envoyée'], IN_PROGRESS: ['sans', 'En cours'], RESOLVED: ['ok', 'Résolue'], CLOSED: ['ok', 'Fermée'], CANCELLED: ['ko', 'Annulée'] };
-  function hdCarte(x) {
-    const e = HD_ETAT[x.statut] || ['att', x.statutNom];
-    const j = x.cree ? Math.max(0, Math.round((Date.parse(AUJ) - Date.parse(x.cree.slice(0, 10))) / 864e5)) : null;
-    // La date limite que le consultant a fixée à la réception (20/11/2026).
-    const ech = x.echeance && x.ouverte && !x.reponse ? ' · réponse prévue d’ici le ' + esc(fD(x.echeance)) : '';
-    const rep = x.reponse ? `<div class="rep ok"><b>Le bureau${x.reponseLe ? ' · ' + esc(fD(String(x.reponseLe).slice(0, 10))) : ''} :</b> ${esc(x.reponse)}</div>`
-      : (x.visite ? `<div class="rep att">Reprise dans la visite${x.visite.consultant ? ' de ' + esc(x.visite.consultant) : ''}${x.visite.le ? ' du ' + esc(fD(x.visite.le)) : ''} — réponse après la visite</div>`
-        : (x.statut === 'NEW' ? `<div class="rep att">Envoyée ${j ? 'il y a ' + j + ' jour' + (j > 1 ? 's' : '') : 'aujourd’hui'} — ${ech ? 'reçue par le bureau' + ech : 'pas encore lue par le bureau'}</div>`
-          : (x.ouverte ? `<div class="rep sans">En cours${x.consultant ? ' chez ' + esc(x.consultant) : ''}${ech}</div>` : '')));
-    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e[0]}">${esc(e[1])}</span><span class="d">${esc(fD(x.cree.slice(0, 10)))} · ${esc(x.ref.replace('CASE-', ''))}</span></div>
-      <b class="ref">${x.urgent ? '<span class="hd-urg-tag">Urgente</span> ' : ''}${esc(x.titre)}</b><div class="l2">${esc(x.domaineNom)}</div>${x.description ? `<div class="tx">${esc(x.description)}</div>` : ''}${rep}</div>`;
-  }
-  function hdVue() {
-    const t = iaTons().length ? iaTonCle() : '';
-    const qui = (t && iaNomTon(t)) || 'L’assistant';
-    const dom = (HLP.d && HLP.d.domaines) || { strategy: 'Stratégie', product: 'Produit', operational_activities: 'Activités opérationnelles', sales: 'Ventes', app_development: 'Application', social_media: 'Réseaux sociaux' };
-    const F = HLP.f;
-    let h = `<div class="hd-qui"><span class="ia-av hd-av">${t ? iaVisage(t, 56) : iaIcone(26)}</span><p><b>${esc(qui)}</b> transmet votre demande au bureau : une question, un besoin, un changement dans la caisse, un passage du consultant. La réponse revient ici.</p></div>`;
-    if (HLP.msg) { h += `<div class="${HLP.msg.ok ? 'hd-ok' : 'rc-err'}">${esc(HLP.msg.t)}</div>`; }
-    h += `<div class="hd-cols2"><div class="rc-form hd-form">
-      <div class="rc-champ"><label>Le sujet</label><div class="rc-puces">${Object.entries(dom).map(([k, n]) => `<button type="button" data-hddom="${esc(k)}" class="${F.domaine === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
-      <div class="rc-champ"><label for="hd-titre">Le titre</label><input id="hd-titre" class="rc-in" data-hd="titre" maxlength="190" autocomplete="off" placeholder="En quelques mots" value="${esc(F.titre)}"></div>
-      <div class="rc-champ"><label for="hd-desc">La demande</label><textarea id="hd-desc" class="rc-in" data-hd="desc" rows="4" maxlength="8000" placeholder="Ce dont vous avez besoin, le plus précisément possible…">${esc(F.desc)}</textarea></div>
-      <div class="rc-champ"><label>Photos <em>facultatif · 4 au plus</em></label><div class="rc-photos">${F.photos.map((p, i) => `<div class="ph"><img src="${esc(p)}" alt=""><button type="button" data-hdphotox="${i}" aria-label="Retirer">✕</button></div>`).join('')}${F.photos.length < 4 ? '<button type="button" class="plus" data-hdphoto="1"><b>＋</b>Ajouter</button>' : ''}</div></div>
-      <div class="rc-champ"><label>Un passage du consultant ?</label><div class="rc-puces"><button type="button" data-hdpass="1" class="${F.passage ? 'on' : ''}">Oui, à la prochaine visite</button><button type="button" data-hdpass="0" class="${F.passage ? '' : 'on'}">Non, une réponse suffit</button></div></div>
-      <div class="rc-champ"><label>Urgent ? <em>le bureau est prévenu tout de suite par SMS, en « URGENT »</em></label><div class="rc-puces"><button type="button" data-hdurg="1" class="${F.urgent ? 'on hd-urg' : ''}">Oui, urgent</button><button type="button" data-hdurg="0" class="${F.urgent ? '' : 'on'}">Non</button></div></div>
-      <button type="button" class="rc-prise hd-envoi" data-hdenvoyer="1"${HLP.envoi ? ' disabled' : ''}><span>${HLP.envoi ? 'Envoi…' : 'Envoyer au bureau'}</span></button></div>`;
-    const L = (HLP.d && HLP.d.demandes) || [];
-    const n = k => L.filter(x => (k === 'ouvertes' ? x.ouverte : !!x.reponse)).length;
-    const vis = HLP.filtre === 'ouvertes' ? L.filter(x => x.ouverte) : (HLP.filtre === 'rep' ? L.filter(x => x.reponse) : L);
-    h += `<div class="rc-hist hd-hist"><div class="rc-lab">Mes demandes</div>`;
-    if (HLP.chargement && !HLP.d) { h += '<div class="rc-pt">lecture de vos demandes…</div>'; }
-    else if (HLP.err) { h += `<div class="rc-err">${esc(HLP.err)}</div>`; }
-    else if (!L.length) { h += '<div class="rc-pt">Aucune demande envoyée pour l’instant.</div>'; }
-    else {
-      const sans = L.filter(x => x.ouverte && !x.reponse && x.cree && (Date.parse(AUJ) - Date.parse(x.cree.slice(0, 10))) / 864e5 > 30).length;
-      h += `<div class="rc-resume"><b>${n('ouvertes')}</b> ouverte${n('ouvertes') > 1 ? 's' : ''}${sans ? ' · ' + sans + ' sans réponse depuis plus de 30 jours' : ''}</div>
-        <div class="rc-filtres">${[['toutes', 'Toutes', L.length], ['ouvertes', 'Ouvertes', n('ouvertes')], ['rep', 'Répondues', n('rep')]].map(([k, l, c]) => `<button type="button" data-hdfiltre="${k}" class="${HLP.filtre === k ? 'on' : ''}">${l}<b>${c}</b></button>`).join('')}</div>${vis.length ? vis.map(hdCarte).join('') : `<div class="rc-pt">${HLP.filtre === 'ouvertes' ? 'Aucune demande ouverte.' : 'Aucune demande répondue pour l’instant.'}</div>`}`;
-    }
-    return h + '</div></div>';
-  }
-  /** Une photo réduite à 1600 px de côté, en JPEG : la demande part vite, même du téléphone. */
-  function hdReduire(fichier) {
-    return new Promise((ok, ko) => {
-      const r = new FileReader();
-      r.onerror = () => ko(new Error('photo illisible'));
-      r.onload = () => { const img = new Image(); img.onerror = () => ko(new Error('photo illisible')); img.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        ok(c.toDataURL('image/jpeg', 0.85)); }; img.src = r.result; };
-      r.readAsDataURL(fichier);
-    });
-  }
-  function hdLier(b) {
-    b.querySelectorAll('[data-hddom]').forEach(e => e.addEventListener('click', () => { HLP.f.domaine = e.dataset.hddom; HLP.msg = null; iaRendre(); }));
-    b.querySelectorAll('[data-hdpass]').forEach(e => e.addEventListener('click', () => { HLP.f.passage = e.dataset.hdpass === '1'; iaRendre(); }));
-    b.querySelectorAll('[data-hdurg]').forEach(e => e.addEventListener('click', () => { HLP.f.urgent = e.dataset.hdurg === '1'; iaRendre(); }));
-    b.querySelectorAll('[data-hdfiltre]').forEach(e => e.addEventListener('click', () => { HLP.filtre = e.dataset.hdfiltre; iaRendre(); }));
-    b.querySelectorAll('[data-hd]').forEach(e => e.addEventListener('input', () => { HLP.f[e.dataset.hd] = e.value; }));
-    b.querySelectorAll('[data-hdphotox]').forEach(e => e.addEventListener('click', () => { HLP.f.photos.splice(+e.dataset.hdphotox, 1); iaRendre(); }));
-    b.querySelectorAll('[data-hdphoto]').forEach(e => e.addEventListener('click', () => {
-      const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-      i.addEventListener('change', () => { const f = i.files && i.files[0]; if (!f) { return; }
-        hdReduire(f).then(u => { if (HLP.f.photos.length < 4) { HLP.f.photos.push(u); } iaRendre(); }).catch(er => { HLP.msg = { ok: false, t: er.message }; iaRendre(); }); });
-      i.click();
-    }));
-    b.querySelectorAll('[data-hdenvoyer]').forEach(e => e.addEventListener('click', () => {
-      const F = HLP.f;
-      if (!F.domaine) { HLP.msg = { ok: false, t: 'Choisissez le sujet de la demande.' }; iaRendre(); return; }
-      if (!F.titre.trim() || !F.desc.trim()) { HLP.msg = { ok: false, t: 'Le titre et la demande sont requis.' }; iaRendre(); return; }
-      HLP.envoi = true; HLP.msg = null; iaRendre();
-      ecrire('/helpdesk/magasin', { shop: S.shop, domaine: F.domaine, titre: F.titre.trim(), description: F.desc.trim(), passage: F.passage, urgent: F.urgent, photos: F.photos })
-        .then(r => { if (r && r.ok === false) { throw new Error(r.error || 'refusée'); }
-          HLP.f = { domaine: '', titre: '', desc: '', passage: false, urgent: false, photos: [] }; HLP.msg = { ok: true, t: '✓ Demande envoyée au bureau' + (r && r.ref ? ' (' + r.ref + ')' : '') + '. La réponse s’affichera ici.' }; HLP.d = null; hdLire(true); })
-        .catch(er => { HLP.msg = { ok: false, t: 'La demande n’est pas partie : ' + er.message }; })
-        .then(() => { HLP.envoi = false; iaRendre(); });
-    }));
+  /** « ✉ Demande au bureau » : Assistance › Mes demandes — la liste s'il y en a d'ouvertes, sinon une nouvelle demande. */
+  function hdAller() {
+    if (IA.ouvert) { iaFermer(); }
+    allerVers('assistance', hdOuvertesN() ? { onglet: 'demandes' } : { onglet: 'demandes', nouvelle: true });
   }
   /* L'assistant en pleine page (17/11/2026, Sam : « le mettre sous Boîte mail et l'ouvrir en pleine page ») : l'onglet
    * « assistant » du rail. Le même assistant que la fenêtre (le même fil, les mêmes modèles), en Bilan ou en Conversation ;
@@ -6338,7 +6408,7 @@
     if (S.vue === 'assistant') { iaRendre(); return; }
     S.vue = 'assistant'; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); window.scrollTo(0, 0);
   }
-  function iaCorps(m) { return m === 'd' ? `<div class="ia-b">${hdVue()}</div>` : (m === 'a' ? iaConversation() : `<div class="ia-b">${iaBilan()}</div>`); }
+  function iaCorps(m) { return m === 'a' ? iaConversation() : `<div class="ia-b">${iaBilan()}</div>`; }
   /** Les graphiques se dessinent à la largeur réelle de leur cadre : les textes gardent leur taille (17/11/2026). */
   function iaDessiner(b) { b.querySelectorAll('[data-iagraphe]').forEach(el => { const v = IA.reg[el.dataset.iagraphe]; if (v) { el.innerHTML = iaDessin(v, Math.max(260, Math.floor(el.clientWidth))); } }); }
   /** La conversation tient dans l'écran : le fil défile, la saisie reste en bas. */
@@ -6354,10 +6424,10 @@
       document.body.classList.add('ia-ouvert');
       const filEl = b.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
       b.innerHTML = `<div class="ia-voile" data-iafermer="1"></div><div class="ia-modale ${IA.mode === 'a' ? 'ma' : 'mb'}" role="dialog" aria-modal="true" aria-label="Assistant du magasin">
-      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · ${iaProf() && IA.mode !== 'd' ? 'le Professeur lit le manuel opératoire du réseau' : 'il lit les chiffres de votre magasin et le manuel opératoire'}</span></div>
-        <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation'], ['d', 'Demande au bureau']] : [['d', 'Demande au bureau']]).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}</span>
+      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · ${iaProf() ? 'le Professeur lit le manuel opératoire du réseau' : 'il lit les chiffres de votre magasin et le manuel opératoire'}</span></div>
+        <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation']] : []).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}<button data-iabureau="1" title="Assistance › Mes demandes">✉ Demande au bureau</button></span>
         <button class="ia-x" data-iafermer="1" aria-label="Fermer">×</button></header>
-      ${IA.mode === 'd' ? '' : iaChoixTon()}
+      ${iaChoixTon()}
       ${iaCorps(IA.mode)}</div>`;
       iaDessiner(b);
       const f = b.querySelector('.ia-fil');
@@ -6395,8 +6465,8 @@
       if (q) { iaDemander(q, m, 'suite'); return; }
       if (page) { IA.pm = m; iaRendre(); return; }
       // Au bureau, le Bilan et la Conversation de la fenêtre mènent à la page ; au téléphone, ils restent dans la fenêtre.
-      if (m !== 'd' && !estMobile() && IA.questions && IA.questions.actif) { iaPage(m); return; }
-      IA.mode = m; if (m === 'd') { hdLire(false); } iaRendre();
+      if (!estMobile() && IA.questions && IA.questions.actif) { iaPage(m); return; }
+      IA.mode = m; iaRendre();
     }));
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
@@ -6413,7 +6483,7 @@
     b.querySelectorAll('[data-iapdf]').forEach(e => e.addEventListener('click', () => iaPdf(e.dataset.iapdf)));
     b.querySelectorAll('[data-iamodo]').forEach(e => e.addEventListener('click', () => iaModeleOuvrir(e.dataset.iamodo)));
     b.querySelectorAll('[data-iamodx]').forEach(e => e.addEventListener('click', () => iaModeleRetirer(e.dataset.iamodx)));
-    if (!page) { hdLier(b); }
+    b.querySelectorAll('[data-iabureau]').forEach(e => e.addEventListener('click', hdAller));
     b.querySelectorAll('[data-iaform]').forEach(fm => {
       const i = fm.querySelector('input');
       i.addEventListener('input', () => { IA.saisie = i.value; });
@@ -7214,12 +7284,29 @@
     if (t.statut === 'aControler' || t.statut === 'aValider') { return '<span class="tj-st mu">à contrôler</span>'; }
     return '';
   }
+  /** Les tâches en retard de TF Buddy (le rappel, S.tjRet) rangées dans la liste du jour (03/12/2026, audit des doublons,
+   * point 7 ; docs/maquettes/taches-une-liste) : une tâche du rappel pas encore faite dans une checklist d'aujourd'hui y
+   * est montrée, sur sa ligne (même n° de tâche ; sinon le même nom, s'il n'y en a qu'une) ; le bloc du rappel ne garde que
+   * les autres. Une tâche n'est jamais montrée deux fois. → {par: {n° de la checklist → tâche du rappel}, deja: Set des
+   * n° du rappel montrés sur leur ligne}. */
+  function tjRetardDans(D) {
+    const R = S.tjRet, par = {}, deja = new Set();
+    if (S.date !== AUJ || !D || !R || !R.magasin || !R.n || !Array.isArray(R.taches)) { return { par, deja }; }
+    const T = tachesJour(D).filter(t => !tjFaite(t));
+    R.taches.forEach(r => {
+      let t = T.find(x => String(x.taskId) === String(r.id) && !par[String(x.taskId)]);
+      if (!t) { const L = T.filter(x => tjNorm(x.tache) === tjNorm(r.nom) && !par[String(x.taskId)]); if (L.length === 1) { t = L[0]; } }
+      if (t) { par[String(t.taskId)] = r; deja.add(String(r.id)); }
+    });
+    return { par, deja };
+  }
   function tjTache(t, X, niveaux) {
-    const ok = tjFaite(t), sp = tjSansPhoto(t), x = X[String(t.taskId)];
+    const ok = tjFaite(t), sp = tjSansPhoto(t), x = X[String(t.taskId)], rt = !ok && S.tjRT ? S.tjRT.par[String(t.taskId)] : null;
     const quand = v => hhmm(v) + (String(v).slice(0, 10) !== S.date ? ' (le ' + fD(String(v).slice(0, 10)) + ')' : '');
     const qui = t.faitePar ? ' par ' + esc(t.faitePar) : '';
     const meta = ok ? (t.faitLe ? 'faite à ' + quand(t.faitLe) + qui : 'faite' + qui)
-      : (sp ? 'cochée sans photo' + (t.faitLe ? ' à ' + quand(t.faitLe) : '') + qui : (S.date === AUJ ? 'pas encore faite' : 'pas faite') + (t.heure ? ' · prévue à ' + esc(t.heure) : ''));
+      : (sp ? 'cochée sans photo' + (t.faitLe ? ' à ' + quand(t.faitLe) : '') + qui : (S.date === AUJ ? 'pas encore faite' : 'pas faite') + (t.heure ? ' · prévue à ' + esc(t.heure) : ''))
+      + (rt && window.DashPersonnel ? ` · <span style="color:var(--stop)">${esc(window.DashPersonnel.retardTexte(rt))}</span> <span style="color:var(--color-text-muted)">(rappel de TF Buddy, échéance ${esc(window.DashPersonnel.echeance(rt))})</span>` : '');
     const com = t.note != null && t.comment && !/^auto/i.test(t.comment) ? `<q>${esc(t.comment)}</q>` : '';
     // La photo reste à sa place, notée ou non (15/11/2026, « même après notation, laisse la photo ») : une tâche faite ou
     // notée garde sa case photo pendant que les photos se lisent (elle palpite), puis la photo s'y pose.
@@ -7234,7 +7321,9 @@
     const p = tjPct(c.faites, c.total), ouv = !!S.tjOuv[c.cle], coul = { faite: 'var(--green)', partie: 'var(--prize)', pas: 'var(--stop)', avenir: 'var(--color-border-secondary)' }[c.etat];
     const zc = c.zone ? TJ_ZONES[c.zone][1] : '#5c5852';
     const st = { faite: '<span class="tj-st ok">faite</span>', partie: '<span class="tj-st wa">en partie</span>', pas: `<span class="tj-st ko">${S.date === AUJ ? 'pas commencée' : 'pas faite'}</span>`, avenir: '<span class="tj-st mu">à venir</span>' }[c.etat];
-    const sous = [c.heure ? esc(c.heure) : 'sans heure', c.zone ? TJ_ZONES[c.zone][0] : (c.code ? 'ancien code' : ''), c.moment ? TJ_MOMENTS[c.moment] : ''].filter(Boolean).join(' · ');
+    const nRt = S.tjRT ? c.T.filter(t => !tjFaite(t) && S.tjRT.par[String(t.taskId)]).length : 0;
+    const sous = [c.heure ? esc(c.heure) : 'sans heure', c.zone ? TJ_ZONES[c.zone][0] : (c.code ? 'ancien code' : ''), c.moment ? TJ_MOMENTS[c.moment] : ''].filter(Boolean).join(' · ')
+      + (nRt ? ` · <span style="color:var(--stop)">${nRt} en retard</span>` : '');
     const T = c.T.slice().sort((a, b) => (tjFaite(a) ? 0 : 1) - (tjFaite(b) ? 0 : 1) || String(a.heure || '').localeCompare(String(b.heure || '')) || String(a.tache).localeCompare(String(b.tache)));
     return `<div class="tj-cl${ouv ? ' open' : ''}"${c.i != null ? ` id="tj-cl-${c.i}"` : ''}><div class="tj-h" data-tjcl="${esc(c.cle)}" role="button" tabindex="0" aria-expanded="${ouv}">
         <span class="tj-code" style="background:${zc}">${esc(c.code || '—')}</span><span class="tj-nom">${esc(c.titre)}<small>${sous}</small></span>
@@ -7317,6 +7406,10 @@
     let h = mob ? `<div class="db-sec">Tâches et checklists<small>ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</small></div>`
       : `<p class="db-sous">${esc(fDL(S.date))} · ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</p>`;
     h += tjBande(mob);
+    // Les tâches en retard (03/12/2026, module 8 du transfert : le rappel du panel TF Buddy), le jour même. Une seule liste
+    // (audit des doublons, point 7) : celles des checklists du jour sont sur leur ligne (tjRetardDans), le bloc garde les autres.
+    S.tjRT = tjRetardDans(D);
+    if (S.date === AUJ && window.DashPersonnel) { h += window.DashPersonnel.blocRetard(S.tjRet, S.tjRT.deja); }
     if (!mob) { h += tjACorriger(D, R); }
     if (S.err[k]) { h += `<div class="db-err">Tâches : ${esc(S.err[k])} <button class="db-btn" data-recharger="1">↻ Relire</button></div>`; }
     if (!D) { return h + (S.err[k] ? '' : squelette(6)) + tjGuide([]); }
@@ -7877,6 +7970,8 @@
     factures: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5M10 8h2',
     // Rapports (03/12/2026, module 7) : un document et ses barres.
     rapports: 'M6 3h9l4 4v14H6zM15 3v4h4M9 17v-3M12 17v-6M15 17v-4',
+    boutique: 'M4 7h16l-1.2 13H5.2zM8.5 7V5.5a3.5 3.5 0 0 1 7 0V7M9 11v1M15 11v1',
+    assistance: 'M4 13a8 8 0 0 1 16 0M4 13v3a2 2 0 0 0 2 2h1v-6H6a2 2 0 0 0-2 2M20 13v3a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2M17 18c0 1.7-2 3-5 3',
     reclam: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   };
   const railIco = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"></path></svg>`;
@@ -7913,24 +8008,25 @@
     // QR codes (03/12/2026, maquette docs/maquettes/qr-codes-marketing validée : « A ») : le webshop, Maps et l'avis
     // Google du magasin, en PNG (qrcodes.js), au bout du groupe Marketing.
     ['Achats', [['matieres', 'Matières', 'matiere'], ['cmdfour', 'Commandes fournisseurs', 'cmdfour'], ['stock', 'Stock et inventaires', 'stockach'], ['reclamation', 'Réclamations', 'reclam']]],
-    ['Marketing', [['marketing', 'Mon marketing', 'pub'], ['social', 'Réseaux sociaux', 'reseaux'], ['fidelite', 'Fidélité', 'etoile'], ['catalogue', 'Mon catalogue', 'brochures'], ['bon', 'Bon de commande', 'bon'], ['qr', 'QR codes', 'qr']]],
+    ['Marketing', [['marketing', 'Mon marketing', 'pub'], ['boutique', 'Boutique en ligne', 'boutique'], ['social', 'Réseaux sociaux', 'reseaux'], ['fidelite', 'Fidélité', 'etoile'], ['catalogue', 'Mon catalogue', 'brochures'], ['bon', 'Bon de commande', 'bon'], ['qr', 'QR codes', 'qr']]],
     // Paramètres (16/11/2026, maquette docs/maquettes/parametres-mails/) : ce que le magasin envoie tout seul.
     // Se former (22/11/2026) : la page Formation du magasin, où mène aussi le bouton abricot de la barre.
-    // « Se former et aide » (03/12/2026, même maquette) : l'Assistance y arrivera avec son module.
-    ['Se former et aide', [['formation', 'Formations et suivi', 'formation']]],
+    // « Se former et aide » (03/12/2026, même maquette) : l'Assistance y est venue avec le module 11 (assistance.js).
+    ['Se former et aide', [['formation', 'Formations et suivi', 'formation'], ['assistance', 'Assistance', 'assistance']]],
   ];
   /** L'entrée du rail allumée : la sienne ; les primes allument Mon équipe (24/11/2026). */
   const railOn = v => S.vue === v || (v === 'equipe' && S.vue === 'primes');
   /** Le compte d'une entrée du rail : [nombre, texte, titre], ou null. */
   function railCompte(v) {
     if (v === 'offres' && S.ofN) { return [S.ofN, S.ofN, '']; }
-    if (v === 'commandes' && S.cmdN) { return [S.cmdN, S.cmdN, 'À préparer aujourd’hui']; }
+    if (v === 'commandes' && S.cmdN) { return [S.cmdN, S.cmdN, 'Commandes à préparer aujourd’hui (pas encore prêtes : à préparer ou en production), le même nombre que « à préparer » dans la Liste et dans la Préparation']; }
     if (v === 'sites' && S.livN.sites) { return [S.livN.sites, S.livN.sites, 'Sans tournée active']; }
     if (v === 'bureaux' && S.livN.bureaux) { return [S.livN.bureaux, S.livN.bureaux, 'Sans site de livraison']; }
     if (v === 'cmdfour' && S.achN.cmdfour) { return [S.achN.cmdfour, S.achN.cmdfour, 'Livraisons attendues à réceptionner']; }
     if (v === 'stock' && S.achN.stock) { return [S.achN.stock, S.achN.stock, 'Minimums par jour à corriger']; }
     if (v === 'caisse' && S.caiN) { return [S.caiN, S.caiN, 'Paires de tickets à vérifier']; }
     if (v === 'factures' && S.facN) { return [S.facN, S.facN, 'Clients à facturer']; }
+    if (v === 'taches' && S.tjRet && S.tjRet.n) { return [S.tjRet.n, S.tjRet.n, 'Tâches du magasin en retard (le rappel de TF Buddy) : chacune une fois dans la page, sur sa ligne dans les checklists du jour ou, hors checklist, dans le bloc « En retard » ; elles se font dans Kitchen'];  }
     if (v === 'formation') { const n = fcNouveaux(); if (n) { return [n, n + ' nouv.', '']; } }
     return null;
   }
@@ -7962,7 +8058,7 @@
     const nb = o ? '' : (n ? `<span class="db-rg-n vif" title="À traiter ou à voir">${n}</span>` : `<span class="db-rg-n" title="${L.length} entrée${L.length > 1 ? 's' : ''}">${L.length}</span>`);
     return `<div class="sidebar__group${o ? '' : ' db-rg-ferme'}"><button type="button" class="sidebar__group-label db-rg" data-rg="${i}" aria-expanded="${o}"><span class="db-rg-l">${g}</span>${nb}<span class="db-rg-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg></span></button>${o ? L.map(railEntree).join('') : ''}</div>`;
   }
-  const railLib = v => { if (v === 'primes') { return 'Mon équipe'; } for (const g of RAIL) { const e = g[1].find(x => x[0] === v); if (e) { return e[1]; } } return v === 'trimestre' ? 'Trimestre' : v === 'boite' ? 'Boîte mail' : v === 'assistant' ? 'Assistant IA' : v === 'coffre' ? 'Mon coffre-fort' : v === 'mails' ? 'Mails et automatisations' : 'Dashboard'; };
+  const railLib = v => { if (v === 'primes') { return 'Mon équipe'; } for (const g of RAIL) { const e = g[1].find(x => x[0] === v); if (e) { return e[1]; } } return v === 'trimestre' ? 'Trimestre' : v === 'boite' ? 'Boîte mail' : v === 'assistant' ? 'Assistant IA' : v === 'coffre' ? 'Mon coffre-fort' : v === 'mails' ? 'Mails et automatisations' : v === 'reglages' ? 'Réglages TF Buddy' : 'Dashboard'; };
   /** Le dossier de formation (22/11/2026) : ce qu'il reste à faire (en retard, en cours) et les nouveautés pas encore ouvertes. */
   function fcAFaire() { const F = S.aux['fc|' + S.shop]; return F && F.reperes ? (F.reperes.enRetard || 0) + (F.reperes.enCours || 0) : 0; }
   function fcNouveaux() { const F = S.aux['fc|' + S.shop]; return F && F.nouveautes ? F.nouveautes.filter(n => n.nouveau).length : 0; }
@@ -8058,7 +8154,75 @@
       onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
     p.replaceWith(el);
   }
+  /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
+   *  Le retour de Stripe (?stripe=retour) ouvre l'onglet Paiements et relit le statut. Rien au rail, rien au téléphone. */
+  /** Les onglets de Mon catalogue (Mon catalogue · Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. Mon
+   *  marketing n'en a plus (03/12/2026, audit des doublons, 9) : une page, les campagnes du réseau puis les campagnes locales. */
+  function ongletsMkt(quoi) {
+    const L = [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
+    const on = S.ctOng;
+    return `<nav class="page-tabs mk-ong" aria-label="${quoi === 'mk' ? 'Mon marketing' : 'Mon catalogue'}">${L.map(([k, l]) => `<button type="button" class="page-tabs__tab${on === k ? ' is-on' : ''}" data-${quoi}ong="${k}">${l}</button>`).join('')}</nav>`;
+  }
+  /** Les campagnes et les supports de TF Buddy (03/12/2026) : l'élément du module campagnes.js, gardé d'un rendu à l'autre. */
+  function cpgMonter(id, mode) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashCampagnes) { p.innerHTML = '<div class="db-err">Le module des campagnes n’a pas été chargé.</div>'; return; }
+    p.replaceWith(window.DashCampagnes.racine(S.shop, { apiBase: API, mode }));
+  }
+  function btqMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashBoutique) { p.innerHTML = '<div class="db-err">Le module Boutique en ligne n’a pas été chargé.</div>'; return; }
+    const i = S.intention || (S.btqStripe ? {} : null); S.intention = null;
+    if (S.btqStripe) { i.stripe = S.btqStripe; S.btqStripe = null; }
+    const el = window.DashBoutique.racine(S.shop, { apiBase: API, onglet: S.btqOng, intention: i,
+      onOnglet: o => { if (S.vue === 'boutique' && S.btqOng !== o) { S.btqOng = o; urlMaj(); } } });
+    p.replaceWith(el);
+    urlMaj();
+  }
+  /** Assistance (03/12/2026, module 11 du transfert) : l'élément du module (assistance.js), gardé d'un rendu à l'autre. */
+  function asMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashAssistance) { p.innerHTML = '<div class="db-err">Le module Assistance n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashAssistance.racine(S.shop, { apiBase: API, onglet: S.asOng, intention: i,
+      onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); } },
+      onEnvoi: () => { HLP.d = null; hdLire(true); } });
+    p.replaceWith(el);
+    urlMaj();
+  }
+  /** Réglages TF Buddy (03/12/2026, module 13 du transfert ; la roue) : l'élément du module (reglages.js), gardé d'un rendu à l'autre. */
+  function rgMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashReglages) { p.innerHTML = '<div class="db-err">Le module Réglages n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const retour = S.rgRetour; S.rgRetour = null;
+    const el = window.DashReglages.racine(S.shop, { apiBase: API, onglet: S.rgOng, modele: i && i.modele ? i.modele : null, retour,
+      onOnglet: o => { if (S.vue === 'reglages' && S.rgOng !== o) { S.rgOng = o; urlMaj(); } } });
+    p.replaceWith(el);
+    urlMaj();
+  }
   function facCompte(n) { if (S.facN !== n) { S.facN = n; railMaj(avecRail()); } }
+  /** Les tâches du magasin en retard (03/12/2026, module 8 du transfert ; personnel.js) : le compte du rail, le bloc de la
+   *  page Tâches. Avec le compte TF Buddy du magasin seulement (TF Buddy ne les ouvre qu'à lui). */
+  function tjRetardLire() {
+    if (!window.DashPersonnel || document.hidden) { return; }
+    if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { if (S.tjRet) { S.tjRet = null; railMaj(avecRail()); } return; }
+    const shop = S.shop;
+    window.DashPersonnel.retard(shop, API).then(r => {
+      if (S.shop !== shop) { return; }
+      if (r && r.magasinExpire && window.DashTfb.oublier) { window.DashTfb.oublier(shop); }
+      const avant = S.tjRet ? S.tjRet.n : 0; S.tjRet = r && r.magasin ? r : null;
+      if ((S.tjRet ? S.tjRet.n : 0) !== avant) { railMaj(avecRail()); }
+      if (S.vue === 'taches') { rendre(); }
+    }).catch(e => {
+      // Refusé (un compte TF Buddy d'un autre magasin, 403) : plus rien de ce rappel n'est montré.
+      if (e && e.code === 403 && S.shop === shop && S.tjRet) { S.tjRet = null; railMaj(avecRail()); if (S.vue === 'taches') { rendre(); } }
+    });
+  }
   function facCompter() {
     if (!window.DashFactures || document.hidden || S.vue === 'factures' || estMobile()) { return; }
     if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { return; }
@@ -8089,14 +8253,15 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashClients) { p.innerHTML = '<div class="db-err">Le module Clients n’a pas été chargé.</div>'; return; }
-    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false });
+    const i = S.intention; S.intention = null;
+    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false, client: i && i.client });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   function eqpMonter(id) {
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashEquipe) { p.innerHTML = '<div class="db-err">Le module Mon équipe n’a pas été chargé.</div>'; return; }
-    const el = window.DashEquipe.racine(S.shop, { apiBase: API, aller: allerVers, bureau: () => iaOuvrir('d'), primes: () => allerVers('primes') });
+    const el = window.DashEquipe.racine(S.shop, { apiBase: API, aller: allerVers, bureau: hdAller, primes: () => allerVers('primes') });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   /** La page des primes, onglet de Mon équipe (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le
@@ -8116,7 +8281,7 @@
     const proj = auj && m.projection != null ? 100 * m.projection / m.objectifJour : null;
     return `<button type="button" class="db-rcarte" data-vue="ops">${tete(auj ? 'en direct' : esc(fD(S.date)))}<div class="v">${fP0(pct)}<small>de ${fE(m.objectifJour)}</small></div>
       <div class="db-rech"><i class="${pct >= 100 ? 'ok' : 'att'}" style="width:${Math.min(100, pct).toFixed(1)}%"></i>${proj != null ? `<b style="left:${Math.min(100, proj).toFixed(1)}%${proj >= 100 ? ';margin-left:-2px' : ''}"></b>` : ''}</div>
-      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div></button>`;
+      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div>${otfSource(m.objectifSource) ? `<div class="s">${esc(otfSource(m.objectifSource))}</div>` : ''}</button>`;
   }
   /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. */
   function railGoogle() {
@@ -8191,6 +8356,11 @@
     bulle: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     loupe: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5.2-5.2"/>',
     sms: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4M9 7h6M9 10.5h4"/>',
+    imprimante: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
+    etiquette: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',
+    vente: '<path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.8h8.2a2 2 0 0 0 2-1.6L21 8H6M9 21h.01M18 21h.01"/>',
+    personne: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 16 0v1"/>',
+    carte: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
     roue: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
   };
   const parSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k] || ''}</svg>`;
@@ -8228,6 +8398,19 @@
       ['Alertes SMS', [
         { k: 'smsf', ic: 'sms', nom: 'SMS des formulaires bureaux', desc: 'un SMS à chaque inscription ou demande hors zone',
           et: PAR.sms ? (PAR.sms.magasin.actif ? ['ok', 'allumés'] : ['off', 'éteints']) : (PAR.smsLecture ? ['off', 'lecture…'] : null), detail: 'smsf' }]],
+      // Les réglages du panel TF Buddy (03/12/2026, module 13 du transfert) : la page Réglages TF Buddy, à l'onglet voulu.
+      ['Magasin', [
+        { k: 'rg-appareils', ic: 'imprimante', nom: 'Appareils', desc: 'la caisse qui imprime les commandes en ligne', aller: ['reglages', { onglet: 'appareils' }] },
+        { k: 'rg-etiquettes', ic: 'etiquette', nom: 'Imprimante d’étiquettes', desc: 'les étiquettes des produits, à la réception de la cuisine', aller: ['reglages', { onglet: 'etiquettes' }] },
+        { k: 'rg-vente', ic: 'vente', nom: 'Paramètres de vente', desc: 'les jours des menus, les prix des produits composés', aller: ['reglages', { onglet: 'vente' }] }]],
+      ['Messages de TF Buddy', [
+        { k: 'rg-facture', ic: 'modele', nom: 'Facture', desc: 'l’e-mail qui accompagne une facture', aller: ['reglages', { onglet: 'modeles', modele: 'invoice' }] },
+        { k: 'rg-offre', ic: 'modele', nom: 'Offre', desc: 'l’e-mail qui accompagne une offre', aller: ['reglages', { onglet: 'modeles', modele: 'offer' }] },
+        { k: 'rg-matieres', ic: 'modele', nom: 'Commande de matières', desc: 'l’e-mail d’une commande au fournisseur', aller: ['reglages', { onglet: 'modeles', modele: 'material_order' }] },
+        { k: 'rg-relances', ic: 'modele', nom: 'Relances', desc: 'les rappels de paiement, aimable et ferme', aller: ['reglages', { onglet: 'modeles', modele: 'soft_payment_reminder' }] }]],
+      ['Compte', [
+        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
+        { k: 'rg-abonnement', ic: 'carte', nom: 'Abonnement', desc: 'la licence TF Buddy du magasin, ses factures', aller: ['reglages', { onglet: 'abonnement' }] }]],
       ['Cet appareil', [
         { k: 'alertes', ic: 'cloche', nom: 'Alertes de stock', desc: alerteKo ? (S.pushMotif || 'indisponibles sur cet appareil') : 'une notification quand une référence passe sous son minimum',
           sw: S.pushEtat === 'abonne', swKo: alerteKo || S.pushOccupe }]]
@@ -8416,7 +8599,7 @@
   /** Mon coffre-fort (22/11/2026, Sam : « dans son dashboard, un lien direct, tout en dessous ») : épinglé au bas du rail. */
   function railCoffre() {
     const on = S.vue === 'coffre', n = coffreNouveaux();
-    return `<div class="db-rail-coffre db-rail-bas"><button type="button" class="db-roue${PAR.ouvert || S.vue === 'mails' ? ' on' : ''}" data-par="1" title="Paramètres" aria-label="Paramètres" aria-haspopup="dialog" aria-expanded="${PAR.ouvert ? 'true' : 'false'}">${parSvg('roue')}</button><button type="button" class="sidebar__item${on ? ' is-active' : ''}" data-vue="coffre"${on ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.coffre)}<span class="sidebar__item-label">Mon coffre-fort</span>${n ? `<span class="sidebar__count">${n}</span>` : ''}</button></div>`;
+    return `<div class="db-rail-coffre db-rail-bas"><button type="button" class="db-roue${PAR.ouvert || S.vue === 'mails' || S.vue === 'reglages' ? ' on' : ''}" data-par="1" title="Paramètres" aria-label="Paramètres" aria-haspopup="dialog" aria-expanded="${PAR.ouvert ? 'true' : 'false'}">${parSvg('roue')}</button><button type="button" class="sidebar__item${on ? ' is-active' : ''}" data-vue="coffre"${on ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.coffre)}<span class="sidebar__item-label">Mon coffre-fort</span>${n ? `<span class="sidebar__count">${n}</span>` : ''}</button></div>`;
   }
   /** Sans rail (téléphone, petit écran) : le même lien, tout en bas de chaque onglet, hors de #dash (il survit aux rendus). */
   function coffreBasMaj(on) {
@@ -8433,10 +8616,10 @@
   }
   /** La date et ses boutons, comme dans la rangée d'onglets (les mêmes règles, par onglet). */
   function navPeriode() {
-    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'];
+    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
     return `${sans.includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
       ${sans.includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
+      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
   }
   /** La barre du haut du rail : le magasin et l'onglet, la date, Relire, la valeur en vignette, le coach et la revue du soir. */
   /** L'icône de « Relire » (15/11/2026, « soigner l'icône ») : un cercle ouvert et sa flèche, au trait des autres vignettes. */
@@ -8461,7 +8644,10 @@
     // Les vignettes (15/11/2026, « identiques en taille et en hauteur », variante « rangée ») : une rangée à elles, sous le
     // titre, six vignettes égales sur toute la largeur ; le titre et la date au-dessus, s'il y en a.
     // La vidéo d'explication de la page (03/12/2026) : une icône à côté du titre, son texte au survol (titreTuto()).
-    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><div class="db-vt-l"><h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}</div></div>`) + navPeriode();
+    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><div class="db-vt-l"><h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}</div></div>`) + navPeriode()
+      // La barre du haut (03/12/2026, module 14 du transfert : Rechercher et Notifications de TF Buddy, barre.js) : à droite
+      // du titre de chaque page qui a la barre commune ; pas au téléphone.
+      + (propre || estMobile() || !window.DashBarre ? '' : '<span class="bar-place" id="db-bar-place"></span>');
     // La boîte mail (21/11/2026, « dans la boîte mail, et uniquement là, pas les en-têtes du dashboard ») : le titre seul,
     // sans les vignettes (Relire, valeur du magasin, demande au bureau, revue du soir, API) ; la boîte a sa propre barre.
     // Puis (22/11/2026, Sam : « Dossier de formation, Relire, Valeur du magasin, Demande au bureau, Revue du soir, API :
@@ -8559,12 +8745,13 @@
       // Le mois, le trimestre et l'année n'existent pas au téléphone : on
       // retombe sur le jour plutôt que d'afficher un écran vide.
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
-      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
+      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
-      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock') {
-        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
+      // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
+      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock' || S.vue === 'assistance') {
+        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : S.vue === 'assistance' ? 'Demande au bureau' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
         $.classList.add('mob'); brancher();
-        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
+        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else if (S.vue === 'assistance') { asMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
         return;
       }
       // Les tâches et les checklists (08/11/2026) : la même page qu'au bureau, en une colonne.
@@ -8598,6 +8785,7 @@
     // fournisseur, qui n'existait qu'au téléphone, a sa page au bureau depuis le 03/12/2026 (Achats › Réclamations).
     if (S.vue === 'jour') { S.vue = 'ops'; urlMaj(); charger(false); return; }
     if (S.vue === 'frais') { S.vue = 'tresorerie'; S.trOnglet = 'frais'; urlMaj(); charger(false); return; }
+    if (S.vue === 'redevances') { S.vue = 'tresorerie'; S.trOnglet = 'redevances'; urlMaj(); charger(false); return; }
     if (EMBED) { const g = ppGarder(); $.classList.remove('mob'); document.body.classList.add('pp-emb'); $.innerHTML = rendProduction(); brancher(); ppRestaurer(g); return; }
     if (EMBED_PM) { const g = pmGarder(); $.classList.remove('mob'); document.body.classList.add('pm-emb'); $.innerHTML = rendPmEmbed(); brancher(); pmRestaurer(g); return; }
     $.classList.remove('mob');
@@ -8609,10 +8797,10 @@
     h += `<div class="db-hd"><img src="../assets/img/logo.png" alt=""><div><div class="db-titre">${esc(nomShop())}</div></div>
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
-      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
@@ -8634,7 +8822,7 @@
     if (S.vue === 'morts') { h += rendTempsMorts(); $.innerHTML = h; brancher(); return; }
     if (S.vue === 'fidelite') { h += rendFidelite(); $.innerHTML = h; brancher(); fdBrancher(); return; }
     // Mon catalogue : l'élément du module, gardé d'un rendu à l'autre (son état et ses champs ne se perdent pas).
-    if (S.vue === 'catalogue') { h += '<div id="db-cat"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-cat'); if (p && window.DbCatalogue) { p.replaceWith(window.DbCatalogue.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du catalogue n’a pas été chargé.</div>'; } return; }
+    if (S.vue === 'catalogue') { h += ongletsMkt('ct') + (S.ctOng === 'supports' ? '<div id="db-supports"></div>' : '<div id="db-cat"></div>'); $.innerHTML = h; brancher(); if (S.ctOng === 'supports') { cpgMonter('db-supports', 'supports'); return; } const p = document.getElementById('db-cat'); if (p && window.DbCatalogue) { p.replaceWith(window.DbCatalogue.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du catalogue n’a pas été chargé.</div>'; } return; }
     if (S.vue === 'tresorerie') { h += '<div id="db-tresorerie"></div>'; $.innerHTML = h; brancher(); monterTresorerie(); return; }
     // Bon de commande (29/11/2026) : l'élément du module, gardé d'un rendu à l'autre comme Mon catalogue.
     if (S.vue === 'bon') { h += '<div id="db-bon"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-bon'); if (p && window.DbBon) { p.replaceWith(window.DbBon.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du bon de commande n’a pas été chargé.</div>'; } return; }
@@ -8647,7 +8835,20 @@
     // Réseaux sociaux : la barre seule dans #dash ; le cadre de l'espace boutique vit à côté (reseauxMaj).
     if (S.vue === 'social') { h += window.DashReseaux ? '' : '<div class="db-err">Le module des réseaux sociaux n’a pas été chargé.</div>'; $.innerHTML = h; brancher(); reseauxMaj(true); return; }
     if (S.vue === 'analyse') { h += '<div id="db-analyse-p"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-analyse-p'); if (p && window.DashAnalyse) { p.replaceWith(window.DashAnalyse.racine(S.shop, { apiBase: API })); if (S.intention) { const i = S.intention; S.intention = null; window.DashAnalyse.ouvrir(i); } } else if (p) { p.innerHTML = '<div class="db-err">Le module d’analyse n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'marketing') { h += '<div id="db-marketing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-marketing'); if (p && window.DashMarketing) { p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); } })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; } return; }
+    // Mon marketing (03/12/2026, audit des doublons, 9 ; docs/maquettes/campagnes-un-endroit) : un seul endroit pour les
+    // campagnes — celles du réseau et leur note (l'application Marketing), puis, dessous, les campagnes locales de TF Buddy
+    // (campagnes.js, monté dans la page de marketing.js) ; une campagne du réseau déjà décrite n'y est pas répétée.
+    if (S.vue === 'marketing') {
+      h += '<div id="db-marketing"></div>'; $.innerHTML = h; brancher();
+      const p = document.getElementById('db-marketing');
+      if (p && window.DashMarketing) {
+        const loc = window.DashCampagnes ? window.DashCampagnes.racine(S.shop, { apiBase: API, mode: 'campagnes', reseauConnu: nom => window.DashMarketing.connue(nom) }) : null;
+        p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); }, locales: loc,
+          apresRendu: () => { if (window.DashCampagnes) { window.DashCampagnes.rafraichir('campagnes'); } } }));
+        if (S.mkLocales) { S.mkLocales = false; window.DashMarketing.montrerLocales(); }
+      } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; }
+      return;
+    }
     // Mails et automatisations : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'mails') { h += '<div id="db-mails"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-mails'); if (p && window.DashAuto) { p.replaceWith(window.DashAuto.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des automatisations n’a pas été chargé.</div>'; } return; }
     // Formations et suivi (22/11/2026) : l'élément du module ; le Professeur s'ouvre sur la page (modale).
@@ -8660,6 +8861,9 @@
     if (S.vue === 'caisse') { h += '<div id="db-caisse"></div>'; $.innerHTML = h; brancher(); caiMonter('db-caisse'); return; }
     if (S.vue === 'factures') { h += '<div id="db-factures"></div>'; $.innerHTML = h; brancher(); facMonter('db-factures'); return; }
     if (S.vue === 'rapports') { h += '<div id="db-rapports"></div>'; $.innerHTML = h; brancher(); rptMonter('db-rapports'); return; }
+    if (S.vue === 'boutique') { h += '<div id="db-boutique"></div>'; $.innerHTML = h; brancher(); btqMonter('db-boutique'); return; }
+    if (S.vue === 'assistance') { h += '<div id="db-assistance"></div>'; $.innerHTML = h; brancher(); asMonter('db-assistance'); return; }
+    if (S.vue === 'reglages') { h += '<div id="db-reglages"></div>'; $.innerHTML = h; brancher(); rgMonter('db-reglages'); return; }
     // Mon coffre-fort (22/11/2026) : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'coffre') { h += '<div id="db-coffre"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-coffre'); if (p && window.DashCoffre) { p.replaceWith(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du coffre-fort n’a pas été chargé.</div>'; } return; }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { h += '<div id="db-produits"></div>'; $.innerHTML = h; brancher(); pdMonter('db-produits'); return; }
@@ -9112,38 +9316,47 @@
    * La pièce : prix encaissé, coût de recette et marge viennent de la ligne cliquée (ce que les tickets ont
    * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (copie locale du panel) ; la
    * catégorie et le magasin du jour des stats déjà lues ; le prix réseau de la fiche ; les seuils du P&L. */
-  /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin au panel.
-   * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, le panel porte le prix TTC ;
-   * la ligne de confirmation montre ce qui sera écrit, puis « Confirmer » l'écrit. F.adapt = {etat, plan, r, err, pour, demande}.
+  /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin dans TF Buddy.
+   * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, TF Buddy porte le prix TTC ;
+   * la ligne de confirmation montre ce qui sera écrit, puis « Confirmer » l'écrit. F.adapt = {etat, plan, r, err, corps, pour, demande}.
+   * Un seul écrivain du prix (03/12/2026, audit des doublons, doublon 4) : le serveur (pxpEcrire, le même que Produits ›
+   * Tarifs) arrondit aux 5 centimes, borne au maximum du réseau, écrit avec le compte TF Buddy du magasin (le bon) et
+   * rédige les phrases (texte de l'aperçu, message du résultat) : la fiche les montre telles quelles.
    * Au-dessus du prix maximum du réseau, rien ne s'écrit : « Demander au réseau de relever le maximum » envoie la demande
    * au bureau par le helpdesk (POST /helpdesk/magasin, domaine Ventes) — F.adapt.demande = {etat, ref, err}. */
   function ficheAdapter(F, sim) {
     if (!/^\d+$/.test(String(F.pid || ''))) { return ''; }   // une portion (« produit:portion ») ne se règle pas d'ici
     const A = F.adapt && F.adapt.pour === sim ? F.adapt : null, fPt = n => n == null ? '—' : nf(n, 2) + ' €';
     const bouton = (lib, off) => `<button type="button" class="db-btn prim" data-fadapt="lire"${off ? ' disabled' : ''}>${lib}</button>`;
-    if (!A) { return `<div class="fi-radapt">${bouton('Adapter mon prix de vente')}<small>enregistre ${fPt(sim)} hors TVA comme prix de vente du magasin dans l’ERP</small></div>`; }
-    if (A.etat === 'lecture') { return `<div class="fi-radapt">${bouton('Lecture du prix dans l’ERP…', true)}</div>`; }
-    if (A.etat === 'envoi') { return `<div class="fi-radapt">${bouton('Envoi à l’ERP…', true)}</div>`; }
+    const connecter = window.DashTfb ? '<button type="button" class="db-btn" data-fadapt="connecter">Connecter le compte TF Buddy du magasin</button>' : '';
+    if (!A) { return `<div class="fi-radapt">${bouton('Adapter mon prix de vente')}<small>enregistre ${fPt(sim)} hors TVA comme prix de vente du magasin dans TF Buddy, arrondi aux 5 centimes</small></div>`; }
+    if (A.etat === 'lecture') { return `<div class="fi-radapt">${bouton('Lecture du prix dans TF Buddy…', true)}</div>`; }
+    if (A.etat === 'envoi') { return `<div class="fi-radapt">${bouton('Envoi à TF Buddy…', true)}</div>`; }
     if (A.etat === 'fait') {
       const r = A.r || {};
-      return `<div class="fi-radapt fait ${r.ok ? 'ok' : 'ko'}"><span>${r.ok ? `<b>Prix enregistré dans l’ERP : ${fPt(r.ecrit)} TTC</b>${r.avant != null ? ' au lieu de ' + fPt(r.avant) : ''}${r.part < 1 ? ' la portion' : ''}.${r.message ? ' ' + esc(r.message) : ''} Le prix encaissé de cette fiche suivra avec les prochains tickets.` : esc(r.message || 'Le prix n’a pas changé.')}</span></div>`;
+      return `<div class="fi-radapt fait ${r.ok ? 'ok' : 'ko'}"><span>${r.ok ? `<b>${esc(r.message || '')}</b> Le prix encaissé de cette fiche suivra avec les prochains tickets.` : esc(r.message || 'Le prix n’a pas changé.')}</span></div>`;
     }
-    if (A.etat === 'erreur') { return `<div class="fi-radapt fait ko"><span>${esc(A.err || 'Le prix n’a pas pu être enregistré.')}</span>${bouton('Réessayer')}</div>`; }
-    // L'aperçu : ce que le panel porte, ce qui sera écrit.
+    if (A.etat === 'erreur') { const C = A.corps || {}; return `<div class="fi-radapt fait ko"><span>${esc(A.err || 'Le prix n’a pas pu être enregistré.')}</span>${C.refus || C.magasin === false ? connecter : bouton('Réessayer')}</div>`; }
+    // L'aperçu : ce que TF Buddy porte, ce qui sera écrit — la phrase du serveur, la même que dans Produits › Tarifs.
     const p = A.plan || {};
     if (p.erreur) {
       // Au-dessus du maximum du réseau : la demande de le relever part au bureau (le helpdesk), d'un clic.
       const D = A.demande, dem = p.bloque !== 'max' ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
       if (D && D.etat === 'fait') { return `<div class="fi-radapt fait ok"><span><b>Demande envoyée au réseau${D.ref ? ' (réf. ' + esc(D.ref) + ')' : ''}.</b> Votre consultant la reçoit ; la réponse arrive dans vos demandes. En attendant, le prix en caisse ne change pas.</span></div>`; }
-      return `<div class="fi-radapt fait ko"><span>${esc(p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
+      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
     }
-    return `<div class="fi-radapt conf"><span>En caisse, TVA ${nf(p.tva, p.tva % 1 ? 1 : 0)} % comprise : <b>${p.avant != null ? fPt(p.avant) + ' → ' : ''}${fPt(p.ecrit)} TTC</b>${p.part < 1 ? ' la portion (' + fPt(p.pieceTtc) + ' la pièce entière)' : ''}, soit ${fPt(p.pieceHt)} hors TVA${p.max != null ? ' · maximum du réseau ' + fPt(p.max) : ''}.</span>
-      <span class="b"><button type="button" class="db-btn prim" data-fadapt="confirmer">Confirmer ce prix</button><button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
+    // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
+    return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
+      <span class="b">${p.magasin === false ? connecter : '<button type="button" class="db-btn prim" data-fadapt="confirmer">Confirmer ce prix</button>'}<button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
   }
   function ficheAdapterAgir(quoi) {
     const F = S.fiche; if (!F || F.simPrix == null) { return; }
     const sim = F.simPrix, pid = F.pid, encore = () => S.fiche === F && F.simPrix === sim;
     if (quoi === 'annuler') { delete F.adapt; ficheRendre(); return; }
+    if (quoi === 'connecter') {
+      if (window.DashTfb) { window.DashTfb.ouvrir(S.shop, API, () => { if (S.fiche === F) { delete F.adapt; ficheAdapterAgir('lire'); } }); }
+      return;
+    }
     if (quoi === 'demander') {
       const A = F.adapt, p = A && A.plan;
       if (!A || A.pour !== sim || !p || p.bloque !== 'max' || (A.demande && (A.demande.etat === 'envoi' || A.demande.etat === 'fait'))) { return; }
@@ -9164,9 +9377,9 @@
     const confirmer = quoi === 'confirmer';
     if (F.adapt && (F.adapt.etat === 'lecture' || F.adapt.etat === 'envoi')) { return; }
     F.adapt = { pour: sim, etat: confirmer ? 'envoi' : 'lecture', plan: F.adapt && F.adapt.plan }; ficheRendre();
-    ecrire('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? {} : { apercu: true }))
+    ecrireTfb('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? {} : { apercu: true }))
       .then(r => { if (!encore()) { return; } F.adapt = confirmer ? { pour: sim, etat: 'fait', r: r } : { pour: sim, etat: 'apercu', plan: r }; })
-      .catch(e => { if (encore()) { F.adapt = { pour: sim, etat: 'erreur', err: e.message }; } })
+      .catch(e => { if (encore()) { F.adapt = { pour: sim, etat: 'erreur', err: e.message, corps: e.corps || null }; } })
       .finally(() => { if (S.fiche === F) { ficheRendre(); } });
   }
   const FI_ZONES = { ko: 100 / 60, att: 2.5 };   // marge < 40 % ⇔ coef < 1,67 ; < 60 % ⇔ < 2,5 (échelle MARGES)
@@ -9667,7 +9880,7 @@
     const att = sansO || !m.attendu ? null : 100 * m.realise / m.attendu;
     const proj = sansO || !m.attendu ? null : m.realise / m.attendu * m.objectif;
     const repere = enCours ? m.attendu : m.objectif, A = att == null ? null : atteinte(att);
-    const srcO = m.objectifSource === 'budget' ? 'budget validé' : (m.objectifSource === 'theorique' ? 'CA théorique de l’étude' : esc(m.objectifSource || ''));
+    const srcO = esc(otfSource(m.objectifSource) || m.objectifSource || '');
     const per = sem ? 'semaine' : 'mois';
     const L = [], va = id => `data-ac="${id}"`;
     if (enCours && A && A.sig !== 'green') { L.push({ sig: A.sig, txt: `En retard de ${fE(m.attendu - m.realise)} sur l’attendu`, attr: va('qb-jours') + ' title="les jours face à leur objectif"' }); }
@@ -10057,7 +10270,7 @@
       let attente = false;
       [...new Set(W.flat().map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
+        const mg = magasin(P);
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le CA de la semaine n'est plus répété ici (26/11/2026) : il est dans sa case et dans le résumé.
@@ -10076,7 +10289,7 @@
       let attente = false;
       [...new Set(J.map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
+        const mg = magasin(P);
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le jour regardé prend le chiffre en direct de la page (/exploitation/jour, relu toutes les 2 min) :
@@ -11298,6 +11511,12 @@
     const n = b.dataset.pdong === 'developpement' ? null : b.dataset.pdong;
     if (S.pdOng !== n) { S.pdOng = n; urlMaj(); charger(false); }
   });
+  /* Les onglets de Mon marketing et de Mon catalogue (03/12/2026) : une délégation sur la page, posée une fois. */
+  $.addEventListener('click', e => {
+    const b = e.target.closest('[data-mkong], [data-ctong]'); if (!b || !$.contains(b)) { return; }
+    if (b.dataset.mkong) { return; }
+    if (b.dataset.ctong && S.vue === 'catalogue' && S.ctOng !== b.dataset.ctong) { S.ctOng = b.dataset.ctong; urlMaj(); charger(false); }
+  });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {
     if (S.vue !== 'reclamation') { return; }
@@ -11688,6 +11907,8 @@
   }
 
   function brancher() {
+    const bp = document.getElementById('db-bar-place');
+    if (bp && window.DashBarre) { window.DashBarre.monter(bp, { shop: S.shop, apiBase: API, aller: allerVers }); }
     $.querySelectorAll('canvas.db-feux').forEach(feux);
     $.querySelectorAll('[data-c12]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); c12Ouvrir(b); }));
     $.querySelectorAll('[data-fprod]').forEach(b => { b.addEventListener('click', () => ficheOuvrir(b)); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ficheOuvrir(b); } }); });
@@ -11719,7 +11940,7 @@
     // « À corriger » (26/11/2026) : le geste du point, puis son bloc à l'écran.
     $.querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', () => acAller(b.dataset.ac, b.dataset.acg)));
     // L'assistant s'ouvre en pleine page au bureau (17/11/2026) ; la fenêtre reste pour la demande au bureau et au téléphone.
-    $.querySelectorAll('[data-iaouvrir]').forEach(b => b.addEventListener('click', () => { if (b.dataset.iaouvrir === 'd') { iaOuvrir('d'); } else if (estMobile()) { iaOuvrir(null); } else { iaPage(null); } }));
+    $.querySelectorAll('[data-iaouvrir]').forEach(b => b.addEventListener('click', () => { if (b.dataset.iaouvrir === 'd') { hdAller(); } else if (estMobile()) { iaOuvrir(null); } else { iaPage(null); } }));
     $.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
     // La page des primes, onglet de Mon équipe (24/11/2026) : Responsabilités et Planning rouvrent le module sur leur onglet.
     $.querySelectorAll('[data-eqponglet]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.eqponglet; if (k === 'primes') { return; } if (window.DashEquipe) { window.DashEquipe.onglet(k); } allerVers('equipe'); }));
@@ -11899,6 +12120,7 @@
   setTimeout(bmCompter, 1500); setInterval(bmCompter, 120000);
   setTimeout(caiCompter, 2500); setInterval(caiCompter, 600000);
   setTimeout(facCompter, 3000); setInterval(facCompter, 600000);
+  setTimeout(tjRetardLire, 3500); setInterval(tjRetardLire, 300000);
   // La journée en cours se relit toutes les dix minutes.
   setInterval(() => { if ((S.vue === 'jour' || S.vue === 'morts' || S.vue === 'taches') && S.date === AUJ) { charger(true); } }, 600000);
   // L'onglet Opérationnel suit la journée de plus près : toutes les deux minutes.

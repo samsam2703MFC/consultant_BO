@@ -23,6 +23,8 @@ declare(strict_types=1);
  *   GET /dashboard/commandes/periode?shop=&du=&au= (31 jours au plus)
  */
 
+require_once __DIR__ . '/commandes_etat.php';   // l'état d'une commande, le même que la Préparation (03/12/2026)
+
 const PCO_COUPURE = '16:00';        // commander jusqu'à la veille 16 h (les modèles du portail Commercial)
 const PCO_PERIODE_MAX = 31;         // une période lue : un mois au plus
 
@@ -44,22 +46,14 @@ function pcoLivree(array $c): bool
 }
 
 /**
- * L'état d'une commande : fait (remise ou livrée), prete, prep, afaire, nonretiree, annulee. `id_order_status` du panel :
- * 1 new, 2 completed (prête), 3 picked_up (remise), 4 unpicked, 5 in_production. Une commande encaissée en caisse
- * (`id_transaction`) dont l'heure est passée compte remise (mesuré à Halle : le panel la laisse « new ») ; encaissée
- * d'avance pour plus tard, elle garde son état.
+ * L'état d'une commande : celui de la Préparation (cmdEtat, commandes_etat.php, 03/12/2026, audit des doublons, point 5) —
+ * nouvelle (« à préparer »), production, prete, remise (ou livrée), nonretiree, attente (paiement en ligne pas confirmé),
+ * annulee. Une commande encaissée en caisse dont l'heure est passée compte remise (mesuré à Halle : le panel la laisse
+ * « new ») ; encaissée d'avance pour plus tard, elle garde son état.
  */
 function pcoStatut(array $c, string $quand, string $now): string
 {
-    if (($c['non_collection_id_reason'] ?? null) !== null) { return 'annulee'; }
-    $st = strtolower(trim((string) ($c['order_status'] ?? '')));
-    $id = (int) ($c['id_order_status'] ?? 0);
-    if (($c['issuing_timestamp'] ?? null) !== null || $st === 'picked_up' || $st === 'delivered' || $id === 3) { return 'fait'; }
-    if ($st === 'unpicked' || $id === 4) { return 'nonretiree'; }
-    if ((int) ($c['id_transaction'] ?? 0) > 0 && $quand <= $now) { return 'fait'; }
-    if ($st === 'completed' || $id === 2 || ($c['completion_timestamp'] ?? null) !== null) { return 'prete'; }
-    if ($st === 'in_production' || $id === 5) { return 'prep'; }
-    return 'afaire';
+    return cmdEtat($c, $quand, $now)['etat'];
 }
 
 /** Le paiement : en ligne, encaissée, sur facture (client à paiement différé), en attente, à encaisser. */
@@ -95,7 +89,8 @@ function pcoNormaliser(array $c, string $now): ?array
     if (!preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/', $quand)) { return null; }
     $jour = substr($quand, 0, 10);
     $heure = substr($quand, 11, 5);
-    $statut = pcoStatut($c, $jour . ' ' . $heure, $now);
+    $E = cmdEtat($c, $jour . ' ' . $heure, $now, pcoLivree($c));
+    $statut = $E['etat'];
     if ($statut === 'annulee') { return null; }
     $cl = is_array($c['client'] ?? null) ? $c['client'] : [];
     $note = trim(preg_replace('/\s+/u', ' ', (string) ($c['comment'] ?? '')) ?? '');
@@ -103,10 +98,11 @@ function pcoNormaliser(array $c, string $now): ?array
     return ['id' => (int) ($c['id'] ?? 0), 'jour' => $jour, 'heure' => $heure, 'canal' => pcoCanal($c), 'livraison' => pcoLivree($c),
         'client' => ['id' => (int) ($c['id_client'] ?? $cl['id'] ?? 0), 'nom' => pcoClientNom($cl), 'pro' => !empty($cl['is_b2b']) || trim((string) ($cl['company_name'] ?? '')) !== ''],
         'note' => mb_strlen($note) > 160 ? mb_substr($note, 0, 157) . '…' : $note,
-        'montant' => round((float) ($c['total_value'] ?? 0), 2), 'statut' => $statut,
+        'montant' => round((float) ($c['total_value'] ?? 0), 2), 'statut' => $statut, 'etatTexte' => $E['texte'], 'ton' => $E['ton'],
+        'aPreparer' => $E['aPreparer'], 'retard' => $E['retard'],
         // L'heure de la remise, si le panel l'a notée près de l'heure prévue (± 90 min) : une commande marquée remise à
         // l'encaissement, des heures après la livraison, ne dit pas quand elle est partie (Gosselies, 13/11 : 07:30 → 11:41).
-        'fait' => $statut === 'fait' && preg_match('/^\d{2}:\d{2}$/', substr($fait, 11, 5)) && substr($fait, 0, 10) === $jour
+        'fait' => $statut === 'remise' && preg_match('/^\d{2}:\d{2}$/', substr($fait, 11, 5)) && substr($fait, 0, 10) === $jour
             && abs(pcoMin(substr($fait, 11, 5)) - pcoMin($heure)) <= 90 ? substr($fait, 11, 5) : null,
         'paiement' => pcoPaiement($c)];
 }
@@ -150,15 +146,15 @@ function pcoAffecter(array $cmds, array $tournees, array $manuels): array
 }
 
 /** L'état d'une tournée, le jour regardé : terminee (tout est livré), route (partie), prep (une commande prête ou en
- *  préparation), afaire ; vide sans commande. */
+ *  production), afaire ; vide sans commande. */
 function pcoEtatTournee(array $t, array $cmds, string $date, string $auj, ?string $maintenant): string
 {
     if ($cmds === []) { return 'vide'; }
-    $faites = count(array_filter($cmds, static fn ($c) => $c['statut'] === 'fait'));
+    $faites = count(array_filter($cmds, static fn ($c) => $c['statut'] === 'remise'));
     if ($faites === count($cmds)) { return 'terminee'; }
     if ($date < $auj) { return 'terminee'; }
     if ($date === $auj && $maintenant !== null && $maintenant >= (string) $t['depart']) { return 'route'; }
-    return array_filter($cmds, static fn ($c) => in_array($c['statut'], ['prete', 'prep'], true)) ? 'prep' : 'afaire';
+    return array_filter($cmds, static fn ($c) => in_array($c['statut'], ['prete', 'production'], true)) ? 'prep' : 'afaire';
 }
 
 /**
@@ -215,6 +211,7 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
         $jour[$i]['arret'] = $a['t'] !== null ? ($rang[$a['t']] = ($rang[$a['t']] ?? 0) + 1) : null;
         // À placer : le panel dit « livraison » sans tournée, ou un bureau commande hors de ses tournées.
         $jour[$i]['sansTournee'] = $a['t'] === null && $a['mode'] !== 'manuel' && ($c['livraison'] || $a['mode'] === 'hors');
+        if ($c['statut'] === 'remise' && ($a['t'] !== null || $c['livraison'])) { $jour[$i]['etatTexte'] = 'livrée'; }
     }
     $somme = static fn (array $L) => ['n' => count($L), 'ca' => round(array_sum(array_column($L, 'montant')), 2)];
     $tOut = [];
@@ -240,7 +237,8 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
     $par = static fn (string $k) => array_values(array_filter($jour, static fn ($c) => $c['canal'] === $k));
     $totaux = ['total' => $somme($jour), 'webshop' => $somme($par('webshop')), 'comptoir' => $somme($par('comptoir')), 'bureau' => $somme($par('bureau')),
         'livrer' => $somme($livrer), 'retirer' => $somme($retirer),
-        'aPreparer' => $date < $auj ? 0 : count(array_filter($jour, static fn ($c) => in_array($c['statut'], ['afaire', 'prep'], true))),
+        // « À préparer » : le calcul de la Préparation (cmdEtatAPreparer), le même nombre au rail (03/12/2026).
+        'aPreparer' => cmdEtatAPreparer($jour),
         'sansTournee' => count(array_filter($jour, static fn ($c) => $c['sansTournee']))];
 
     // Demain : les bureaux des tournées qui roulent le lendemain, et ceux qui ont déjà commandé pour ce jour-là.
@@ -399,7 +397,8 @@ function ep_commandes_jour(): array
 {
     $shop = pcoShop();
     if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    $auj = date('Y-m-d');
+    $now = cmdEtatMaintenant();
+    $auj = substr($now, 0, 10);
     $date = (string) ($_GET['date'] ?? $auj);
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $date = $auj; }
     $demain = date('Y-m-d', strtotime($date . ' 12:00:00 +1 day'));
@@ -408,7 +407,7 @@ function ep_commandes_jour(): array
     $tournees = $opt['parJour'][$date] ?? [];
     $opt['tourneesDemain'] = $opt['parJour'][$demain] ?? [];
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $date, $demain, 25);
-    $j = pcoJournee($brut, $tournees, $manuels[$date] ?? [], $date, date('Y-m-d H:i'), array_diff_key($opt, ['parJour' => 1, 'roule' => 1, 'noms' => 1]));
+    $j = pcoJournee($brut, $tournees, $manuels[$date] ?? [], $date, $now, array_diff_key($opt, ['parJour' => 1, 'roule' => 1, 'noms' => 1]));
     return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'coupure' => PCO_COUPURE, 'source' => 'tfbuddy', 'tfb' => $tfb]
         + $j + ['toutes' => $tournees];
 }
@@ -430,7 +429,7 @@ function ep_commandes_periode(): array
     [$tournees, $manuels, $opt, $tfb] = pcoTourneesTf($shop, $jours);
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $avDu, $au, 40);
     return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'source' => 'tfbuddy', 'tfb' => $tfb]
-        + pcoPeriode($brut, $tournees, $manuels, $du, $au, date('Y-m-d H:i'), array_diff_key($opt, ['parJour' => 1])) + ['toutes' => $tournees];
+        + pcoPeriode($brut, $tournees, $manuels, $du, $au, cmdEtatMaintenant(), array_diff_key($opt, ['parJour' => 1])) + ['toutes' => $tournees];
 }
 
 function pcoJournal(int $shop, string $msg): void

@@ -58,12 +58,16 @@
   const JOURS_C = { 1: 'L', 2: 'M', 3: 'M', 4: 'J', 5: 'V', 6: 'S', 7: 'D' };
 
   /* --- lecture, écriture ----------------------------------------------------- */
+  // Le compte TF Buddy du magasin (doublon 3, 03/12/2026) : le Plan lit le Modèle de la semaine, la Clôture valide le
+  // rapprochement ; dans son cadre, l'application prend le jeton au dashboard (même origine), sinon elle s'en passe.
+  const DT = (() => { try { return (window.parent !== window && window.parent.DashTfb) || window.DashTfb || null; } catch (e) { return window.DashTfb || null; } })();
+  const tfb = () => DT ? Promise.resolve().then(() => DT.entetes(S.shop, API)).catch(() => ({})) : Promise.resolve({});
   function lire(path) {
-    return fetch(API + path, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    return tfb().then(h => fetch(API + path, { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
   }
   function ecrire(path, corps) {
-    return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
+    return tfb().then(h => fetch(API + path, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin', body: JSON.stringify(corps) }))
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
   }
   const cle = () => S.page + '|' + S.shop + '|' + (S.page === 'params' ? '' : S.date);
@@ -218,7 +222,7 @@
     h += `<div class="pf-card"><div class="pf-ct"><span class="pf-k">4 · Les produits : obligatoires et heure maximum de vente</span><span class="pf-mini">${nOb} obligatoire${nOb > 1 ? 's' : ''} · ${nH} vendu${nH > 1 ? 's' : ''} jusqu’à une heure · les jours où le produit doit être en vitrine, et le minimum à produire même sans vente · « réseau » : l’assortiment obligatoire du cockpit · « Vendu jusqu’à » : rien n’est prévu après cette heure, ni cuisson qui ouvre plus tard</span></div>
       <div class="pf-pied" style="border-top:none;padding-top:0"><input class="pf-in" style="width:260px" placeholder="chercher un produit, une catégorie…" data-filtre="1" data-f="filtre" value="${esc(S.filtre)}"><label><input type="checkbox" data-seuls="1"${S.seulsOblig ? ' checked' : ''}> seulement les produits réglés</label><span class="pf-mini">${P.length} produit${P.length > 1 ? 's' : ''}</span></div>
       <table class="pf-tab"><thead><tr><th>Produit</th><th class="n">Vendu / jour</th>${[1, 2, 3, 4, 5, 6, 7].map(j => `<th class="c" title="${esc(d.jours[j])}">${JOURS_C[j]}</th>`).join('')}<th class="c">Tous</th><th class="n">Minimum</th><th class="c">Vendu jusqu’à</th></tr></thead><tbody>
-      ${P.slice(0, 400).map(p => { const o = E.oblig[p.pid] || { jours: [], min: 2, reseau: false }; const gr = p.groupe || 'Sans section';
+      ${P.slice(0, 400).map(p => { const o = E.oblig[p.pid] || { jours: [], min: 1, reseau: false }; const gr = p.groupe || 'Sans section';
         let t = ''; if (gr !== g) { t += `<tr class="grp"><td colspan="12">${esc(gr)}</td></tr>`; g = gr; gc = null; } if (p.cat !== gc) { t += `<tr class="scat"><td colspan="12">${esc(p.cat)}</td></tr>`; gc = p.cat; }
         return t + `<tr class="${o.jours.length ? 'ob' : ''}"><td class="nom">${esc(p.nom)}${o.reseau ? ' <span class="pf-tag or">réseau</span>' : ''}</td><td class="n mu">${p.parJour ? fQ(p.parJour) : '—'}</td>
           ${[1, 2, 3, 4, 5, 6, 7].map(j => `<td class="c"><input type="checkbox" data-obj="${p.pid}" data-jj="${j}"${o.jours.includes(j) ? ' checked' : ''}></td>`).join('')}
@@ -257,7 +261,7 @@
     L.forEach(l => { const v = l.j7.verdict; if (v === 'peu') { V7.peu++; } else if (v === 'trop') { V7.trop++; } else if (v === 'mixte') { V7.mixte++; }
       if (l.ajustJ7 > 0) { V7.plus += l.ajustJ7; } else if (l.ajustJ7 < 0) { V7.moins -= l.ajustJ7; }
       if (l.j7.plus > 0 && d.j7.modePeu === 'stock') { V7.smin++; } });
-    let h = `<div class="pf-intro"><b>${esc(fDL(d.date))} — ${d.nCuissons} cuisson${d.nCuissons > 1 ? 's' : ''}</b>, la 1re à ${fP(d.minPct)} de la journée au minimum. Prévision : ${d.base.poidsJ7 ? `le ${esc(d.jourNom)} passé pèse ${fN(d.base.poidsJ7)} %, les ${fN(d.base.lus - 1)} autres derniers ${esc(d.jourNom)}s lus ${fN(100 - d.base.poidsJ7)} %` : `moyenne des ${d.base.lus} derniers ${esc(d.jourNom)}s lus`}, heure par heure, + sécurité.${d.base.manquants.length ? ` <b class="wa">${d.base.manquants.length} jour(s) encore en lecture : le plan se complète tout seul.</b>` : ''}</div>`;
+    let h = `<div class="pf-intro"><b>${esc(fDL(d.date))} — ${d.nCuissons} cuisson${d.nCuissons > 1 ? 's' : ''}</b>, la 1re à ${fP(d.minPct)} de la journée au minimum. Prévision : ${d.modele && d.modele.lu && d.modele.produits ? `le Modèle de la semaine de TF Buddy pour ${fN(d.modele.produits)} produit${d.modele.produits > 1 ? 's' : ''} (la quantité du jour, répartie heure par heure, sans sécurité ni ajustement J−7 ; elle se change dans l’onglet Modèle de la semaine) ; pour les autres, ` : ''}${d.base.poidsJ7 ? `le ${esc(d.jourNom)} passé pèse ${fN(d.base.poidsJ7)} %, les ${fN(d.base.lus - 1)} autres derniers ${esc(d.jourNom)}s lus ${fN(100 - d.base.poidsJ7)} %` : `moyenne des ${d.base.lus} derniers ${esc(d.jourNom)}s lus`}, heure par heure, + sécurité.${d.modele && !d.modele.lu ? ' <span class="mu">Le Modèle de la semaine de TF Buddy ne se lit qu’avec le compte du magasin : connectez-le en haut du dashboard pour que le plan le suive.</span>' : ''}${d.base.manquants.length ? ` <b class="wa">${d.base.manquants.length} jour(s) encore en lecture : le plan se complète tout seul.</b>` : ''}</div>`;
     h += `<div class="pf-tuiles">${C.map((c, i) => `<div><div class="k">${nomC(c, i)} · ${esc(c.nom)}</div><div class="v">${fN(tot.c[c.id] || 0)} <small>pièces</small></div><div class="s">au four ${esc(c.four)} · vente ${esc(c.de)}–${esc(c.a)} · ${fE(caC(c.id))}</div></div>`).join('')}
       <div class="veille"><div class="k">Préparer pour demain matin</div><div class="v">${fN(tot.veille)} <small>pièces</small></div><div class="s">1re cuisson de ${esc(d.lendemain.jourNom)} · ${d.lendemain.categories} catégorie${d.lendemain.categories > 1 ? 's' : ''} préparée${d.lendemain.categories > 1 ? 's' : ''} la veille${d.lendemain.complet ? '' : ' · <b class="wa">lecture en cours</b>'}</div></div>
       <div><div class="k">Report de la veille</div><div class="v">${fN(d.reportVeille.pieces)} <small>pièces</small></div><div class="s">${d.reportVeille.cloture ? d.reportVeille.produits + ' produit' + (d.reportVeille.produits > 1 ? 's' : '') + ' gardé' + (d.reportVeille.produits > 1 ? 's' : '') + ' à la clôture d’hier, déduit' + (d.reportVeille.produits > 1 ? 's' : '') + ' de la 1re cuisson' : 'pas de clôture hier : rien de déduit'}</div></div>
@@ -327,7 +331,7 @@
       corps += sousTot('sec', esc(g.nom), rowsG);
       g.cats.forEach(c => {
         if (g.cats.length > 1 || c.nom !== g.nom) { corps += sousTot('scat', esc(c.nom), c.lignes); }
-        corps += c.lignes.map(l => `<tr${aCmd(l) ? ` class="cl${ouvert(l) ? ' ouv' : ''}" data-cmdp="${l.pid}" title="voir les commandes"` : ''}><td class="nom">${aCmd(l) ? `<span class="pf-car">${ouvert(l) ? '▾' : '▸'}</span>` : ''}${l.oblig ? '<span class="pf-ob" title="obligatoire ce jour">★</span> ' : ''}${esc(l.nom)}${l.heureMax ? ` <span class="pf-tag" title="vendu jusqu’à ${esc(l.heureMax)} : rien n’est prévu après">≤ ${esc(l.heureMax.replace(':00', ' h'))}</span>` : ''}</td>
+        corps += c.lignes.map(l => `<tr${aCmd(l) ? ` class="cl${ouvert(l) ? ' ouv' : ''}" data-cmdp="${l.pid}" title="voir les commandes"` : ''}><td class="nom">${aCmd(l) ? `<span class="pf-car">${ouvert(l) ? '▾' : '▸'}</span>` : ''}${l.oblig ? '<span class="pf-ob" title="obligatoire ce jour">★</span> ' : ''}${esc(l.nom)}${l.modele != null ? ` <small class="mu" title="la quantité du jour du Modèle de la semaine de TF Buddy">modèle ${fN(l.modele)}</small>` : ''}${l.heureMax ? ` <span class="pf-tag" title="vendu jusqu’à ${esc(l.heureMax)} : rien n’est prévu après">≤ ${esc(l.heureMax.replace(':00', ' h'))}</span>` : ''}</td>
           <td class="n">${fN(l.j7.magasin)}</td><td class="n">${l.j7.webshop == null ? '<span class="mu">—</span>' : (Math.round(l.j7.webshop) ? fN(l.j7.webshop) : '<span class="mu">0</span>')}</td><td class="n">${Math.round(l.j7.commandes || 0) ? fN(l.j7.commandes) : '<span class="mu">0</span>'}</td>
           <td class="n q">${cDer(l)}</td><td class="n">${cPoub(l)}</td><td class="c">${cVerd(l)}</td>
           <td class="n mu">${fN(l.prevJ)}</td><td class="n">${cCmd(l)}</td><td class="n">${Math.round(l.report || 0) ? fN(l.report) : '<span class="mu">—</span>'}</td><td class="n q prop">${cProp(l)}</td>
@@ -389,7 +393,7 @@
     const L = d.lignes || [];
     if (!S.clot || S.clot.cle !== cle()) { const x = {}; L.forEach(l => { x[l.pid] = { report: l.report, jete: l.jete, compte: l.compte == null ? '' : l.compte }; }); S.clot = { cle: cle(), l: x }; }
     const X = S.clot.l;
-    let h = `<div class="pf-intro"><b>Clôture du ${esc(fDL(d.date))}.</b> Pour chaque produit : report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie. Comptez la vitrine et notez le « Compté » : il remplace le calcul. Dites ensuite ce qui se garde pour demain (il entre dans le plan de ${esc(fDL(d.lendemain))} comme stock de départ de la 1re cuisson) et ce qui se jette (à encoder en caisse comme poubelle).${d.enregistree ? ` <b>Clôture enregistrée${d.le ? ' le ' + esc(fD(d.le.slice(0, 10))) + ' à ' + esc(d.le.slice(11, 16)) : ''}${d.par ? ' par ' + esc(d.par) : ''}.</b>` : ''}</div>`;
+    let h = `<div class="pf-intro"><b>Clôture du ${esc(fDL(d.date))}.</b> Pour chaque produit : report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie. Comptez la vitrine et notez le « Compté » : il remplace le calcul. Dites ensuite ce qui se garde pour demain (il entre dans le plan de ${esc(fDL(d.lendemain))} comme stock de départ de la 1re cuisson) et ce qui se jette (à encoder en caisse comme poubelle). Une seule saisie : avec le compte TF Buddy du magasin, la clôture valide aussi le rapprochement du jour dans TF Buddy (l’onglet Retours) avec ces comptages, quand chaque produit y est compté.${d.enregistree ? ` <b>Clôture enregistrée${d.le ? ' le ' + esc(fD(d.le.slice(0, 10))) + ' à ' + esc(d.le.slice(11, 16)) : ''}${d.par ? ' par ' + esc(d.par) : ''}.</b>` : ''}</div>`;
     if (d.cuissonsValidees < d.cuissons) { h += `<div class="pf-note"><b class="wa">${d.cuissons - d.cuissonsValidees} cuisson${d.cuissons - d.cuissonsValidees > 1 ? 's' : ''} sur ${d.cuissons} pas validée${d.cuissons - d.cuissonsValidees > 1 ? 's' : ''}</b> : leur « sorti » est celui du plan, et le reste calculé avec lui : comptez la vitrine ici.</div>`; }
     h += cloTuiles(L, X);
     let g = null;
@@ -409,7 +413,7 @@
     const l = {}; d.lignes.forEach(x => { const v = S.clot.l[x.pid] || {}; const c = cloCompte(v); l[x.pid] = { report: +v.report || 0, jete: +v.jete || 0, reste: x.reste, compte: c }; });
     S.envoi = true; rendre();
     ecrire('/production/flux/cloture', { shop: +S.shop, date: S.date, lignes: l, par: S.par })
-      .then(r => { S.msg = { ok: true, t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.` }; S.clot = null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
+      .then(r => { S.msg = { ok: true, t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.${r.tfbuddy && r.tfbuddy.texte ? ' ' + r.tfbuddy.texte : ''}` }; S.clot = null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
       .catch(e => { S.msg = { ok: false, t: 'Pas enregistrée : ' + e.message }; })
       .finally(() => { S.envoi = false; rendre(); });
   }
@@ -639,7 +643,7 @@
     on('[data-modepeu]', 'change', s => { E.modePeu = s.value === 'stock' ? 'stock' : 'production'; });
     on('[data-catv]', 'change', c => { E.categories[c.dataset.catv].veille = c.checked; });
     on('[data-catg]', 'change', c => { E.categories[c.dataset.catg].garde = c.checked; });
-    const ob = pid => E.oblig[pid] || (E.oblig[pid] = { jours: [], min: 2, reseau: false });
+    const ob = pid => E.oblig[pid] || (E.oblig[pid] = { jours: [], min: 1, reseau: false });
     on('[data-obj]', 'change', c => { const o = ob(c.dataset.obj), j = +c.dataset.jj; o.jours = c.checked ? [...new Set(o.jours.concat([j]))].sort() : o.jours.filter(x => x !== j); rendre(); });
     on('[data-obtous]', 'click', b => { const o = ob(b.dataset.obtous); o.jours = o.jours.length === 7 ? [] : [1, 2, 3, 4, 5, 6, 7]; rendre(); });
     on('[data-obmin]', 'input', i => { ob(i.dataset.obmin).min = i.value; });

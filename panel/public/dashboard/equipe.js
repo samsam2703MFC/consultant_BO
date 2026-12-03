@@ -63,7 +63,7 @@
     R: null, Rerr: null, sel: null, q: '', secteur: '', tousProduits: false, mod: null,
     PJ: null, PS: null, PM: null, Perr: null, vue: 'tableau', ouvrir: null, jour: AUJ, lundi: lundiDe(AUJ), mois: moisDe(AUJ), edit: null, edSection: null, as: null, glisse: null,
     opts: { assistant: false, taches: false, matrice: false, recopie: false }, O: null, optMod: false,
-    pdf: null, rec: null, M: null, mat: null, flash: null, occupe: false, fp: null };
+    pdf: null, rec: null, M: null, mat: null, flash: null, occupe: false, fp: null, des: null, desOuv: false };
 
   /* ── L'API ──────────────────────────────────────────────────────────────────────────────────────────────────── */
   const json = r => r.json().catch(() => ({})).then(j => (r.ok ? j : Promise.reject(Object.assign(new Error((j && j.error) || ('HTTP ' + r.status)), { j, code: r.status }))));
@@ -84,7 +84,7 @@
       .then(r => { if (quoi === 'jour') { st.PJ = r; } else if (quoi === 'mois') { st.PM = r; } else { st.PS = r; } rouvrirSi(); })
       .catch(e => { st.Perr = e.message; }).finally(rendre);
   }
-  function relireTout() { lireCarte(); lireOptions(); lirePlanning('semaine'); if (st.onglet === 'planning' && (st.vue === 'jour' || st.vue === 'mois')) { lirePlanning(st.vue); } }
+  function relireTout() { lireCarte(); lireOptions(); lireDesactives(); lirePlanning('semaine'); if (st.onglet === 'planning' && (st.vue === 'jour' || st.vue === 'mois')) { lirePlanning(st.vue); } }
   /** Les options du magasin (23/11/2026, « ces modules doivent être dans une option, pas dans le module principal ») :
    *  éteintes par défaut ; la matrice ne se lit que si son option est allumée. */
   function lireOptions() {
@@ -208,9 +208,9 @@
     const alerte = r.produits ? '' : '<div class="eqp-err">Aucun produit dans l’assortiment actif du magasin : la carte ne peut rien dire.</div>';
     return `<p class="eqp-sous">Qui s’occupe de quoi : les postes de chacun et les produits qui en dépendent, dans l’assortiment actif du magasin.</p>${kpis}
       <div class="eqp-grille"><section class="card" aria-label="Responsabilités de l’équipe">
-        <div class="toolbar"><input type="search" placeholder="Rechercher un employé, un poste ou un produit…" aria-label="Rechercher" value="${esc(st.q)}" data-eqp-q="1"><select aria-label="Secteur" data-eqp-secteur="1"><option value="">Tous les secteurs</option>${R.secteurs.map(s => `<option value="${s.id}"${String(s.id) === st.secteur ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select><span class="eqp-sp"></span><button type="button" class="btn btn--primary" data-eqp-postes="${st.sel || ''}"${st.sel ? '' : ' disabled'}>Modifier les affectations</button></div>
+        <div class="toolbar"><input type="search" placeholder="Rechercher un employé, un poste ou un produit…" aria-label="Rechercher" value="${esc(st.q)}" data-eqp-q="1"><select aria-label="Secteur" data-eqp-secteur="1"><option value="">Tous les secteurs</option>${R.secteurs.map(s => `<option value="${s.id}"${String(s.id) === st.secteur ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select><span class="eqp-sp"></span>${window.DashPersonnel ? '<button type="button" class="btn" data-eqp-nouvelle="1">Nouvelle personne</button>' : ''}<button type="button" class="btn btn--primary" data-eqp-postes="${st.sel || ''}"${st.sel ? '' : ' disabled'}>Modifier les affectations</button></div>
         <div class="eqp-table"><table><thead><tr><th>Employé</th>${th}<th>Autres postes<span class="sub">sans produits</span></th></tr></thead><tbody>${lignes}</tbody></table></div>
-        <p class="eqp-note">Les produits suivent le secteur du poste. La carte montre les affectations permanentes, ni les qualifications ni la présence : la présence est dans l’onglet Planning.</p>
+        <p class="eqp-note">Les produits suivent le secteur du poste. La carte montre les affectations permanentes, ni les qualifications ni la présence : la présence est dans l’onglet Planning.</p>${rendDesactives()}
       </section>${rendFiche(R, sec)}</div>${alerte}`;
   }
   function rendFiche(R, sec) {
@@ -229,6 +229,24 @@
       <div class="eqp-actions"><button type="button" class="btn btn--sm btn--primary" data-eqp-fiche="${e.id}">Fiche complète</button><button type="button" class="btn btn--sm" data-eqp-postes="${e.id}">Modifier ses postes</button></div>
     </aside>`;
   }
+
+  /* ── Nouvelle personne, désactiver, réactiver (03/12/2026, module 8 du transfert de TF Buddy ; personnel.js) ───── */
+  function lireDesactives() {
+    if (!window.DashPersonnel) { return; }
+    window.DashPersonnel.desactives(st.shop, st.api).then(r => { st.des = r.personnes || []; }).catch(() => { st.des = null; }).finally(() => { if (st.onglet === 'resp') { rendre(); } });
+  }
+  function rendDesactives() {
+    const L = st.des; if (!L || !L.length) { return ''; }
+    return `<div class="pst-des"><button type="button" class="linklike" data-eqp-des-voir="1" aria-expanded="${st.desOuv}">${st.desOuv ? 'Replier' : 'Voir'} les personnes désactivées · ${L.length}</button>
+      ${st.desOuv ? L.map(p => `<div class="pst-des-l"><span>${esc(p.nom)}<span class="sub">${esc(p.contrat || '')}</span></span><button type="button" class="btn btn--sm" data-eqp-reactiver="${p.id}">Réactiver</button></div>`).join('') : ''}</div>`;
+  }
+  /** Après une création ou un changement d'activité : la carte, la fiche ouverte et la liste se relisent. */
+  function apresPersonnel(type, msg) {
+    if (st.fp) { st.fp = null; }
+    flash(type, msg); st.PM = null; relireTout();
+  }
+  function nouvellePersonne() { if (window.DashPersonnel) { window.DashPersonnel.nouvelle(st.shop, st.api, apresPersonnel); } }
+  function changerActivite(p) { if (window.DashPersonnel) { window.DashPersonnel.activer(st.shop, st.api, p, apresPersonnel); } }
 
   /* ── La fenêtre des postes ───────────────────────────────────────────────────────────────────────────────────── */
   function ouvrirPostes(id) {
@@ -1507,7 +1525,8 @@
         <h4 style="margin-top:14px">Accès</h4>
         <div class="eqp-fp-ch"><label>Téléphone</label><span class="val">${esc(p.telephone || '—')}</span></div>
         <div class="eqp-fp-ch"><label>PIN de caisse</label><span class="val">${p.pin ? 'défini' : 'pas défini'} · app employés ${p.appPrete ? 'prête' : 'pas prête'}</span></div>
-        <p class="eqp-note" style="margin:4px 0 0">Le téléphone, le PIN et la désactivation se changent au panel TF Buddy.</p></div>
+        <p class="eqp-note" style="margin:4px 0 0">Le téléphone et le PIN se changent au panel TF Buddy.</p>
+        ${window.DashPersonnel && p.role !== 'franchisee' && p.role !== 'franchise_partner' ? `<div class="eqp-fp-acces"><button type="button" class="pst-desact" data-eqp-desactiver="${p.id}">Désactiver cette personne</button><span>plus d’accès à la caisse ni à Kitchen ; son historique reste</span></div>` : ''}</div>
       <div class="eqp-fp-effet" data-eqp-fp-effet="1"${fpEffet() ? '' : ' hidden'}>${fpEffet()}</div></div>`;
   }
   function fpCout(p) {
@@ -1949,6 +1968,10 @@
     on('[data-eqp-secteur]', 'change', e => { st.secteur = e.target.value; rendre(); });
     on('[data-eqp-tous]', 'click', () => { st.tousProduits = !st.tousProduits; rendre(); });
     on('[data-eqp-postes]', 'click', e => { const id = +e.currentTarget.dataset.eqpPostes; if (id) { ouvrirPostes(id); } });
+    on('[data-eqp-nouvelle]', 'click', nouvellePersonne);
+    on('[data-eqp-des-voir]', 'click', () => { st.desOuv = !st.desOuv; rendre(); });
+    on('[data-eqp-reactiver]', 'click', e => { const id = +e.currentTarget.dataset.eqpReactiver, p = (st.des || []).find(x => x.id === id); if (p) { changerActivite({ id, nom: p.nom, actif: false }); } });
+    on('[data-eqp-desactiver]', 'click', e => { const id = +e.currentTarget.dataset.eqpDesactiver, f = st.fp, P = f && f.F && f.F.personne; if (P && P.id === id) { changerActivite({ id, nom: [P.prenom, P.nomFamille].filter(Boolean).join(' ') || P.affiche || 'cette personne', actif: true }); } });
     on('[data-eqp-aller-planning]', 'click', () => { st.onglet = 'planning'; st.vue = 'tableau'; st.lundi = lundiDe(AUJ); chargerVue(); rendre(); });
     on('[data-eqp-coche]', 'change', e => { const id = +e.target.dataset.eqpCoche; if (e.target.checked) { st.mod.coches.add(id); } else { st.mod.coches.delete(id); } rendre(); });
     on('[data-eqp-fermer]', 'click', e => { if (e.target !== e.currentTarget || (st.mod && st.mod.occupe) || (st.rec && st.rec.etat === 'envoi') || (st.mat && st.mat.occupe)) { return; } st.mod = null; st.rec = null; st.mat = null; rendre(); });

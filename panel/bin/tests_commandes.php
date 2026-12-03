@@ -52,14 +52,14 @@ verifie('delivery : livrée ; collect : non', pcoLivree(cmd(1, '2026-11-24 12:00
 
 echo "L'état\n";
 $now = '2026-11-24 10:40';
-verifie('picked_up : fait', pcoStatut(cmd(1, '2026-11-24 09:30', ['order_status' => 'picked_up', 'id_order_status' => 3]), '2026-11-24 09:30', $now) === 'fait');
+verifie('picked_up : remise', pcoStatut(cmd(1, '2026-11-24 09:30', ['order_status' => 'picked_up', 'id_order_status' => 3]), '2026-11-24 09:30', $now) === 'remise');
 verifie('completed : prête', pcoStatut(cmd(1, '2026-11-24 12:00', ['order_status' => 'completed', 'id_order_status' => 2]), '2026-11-24 12:00', $now) === 'prete');
-verifie('in_production : en préparation', pcoStatut(cmd(1, '2026-11-24 12:00', ['order_status' => 'in_production', 'id_order_status' => 5]), '2026-11-24 12:00', $now) === 'prep');
-verifie('new : à préparer', pcoStatut(cmd(1, '2026-11-24 12:00'), '2026-11-24 12:00', $now) === 'afaire');
+verifie('in_production : en production', pcoStatut(cmd(1, '2026-11-24 12:00', ['order_status' => 'in_production', 'id_order_status' => 5]), '2026-11-24 12:00', $now) === 'production');
+verifie('new : à préparer', pcoStatut(cmd(1, '2026-11-24 12:00'), '2026-11-24 12:00', $now) === 'nouvelle');
 verifie('unpicked : pas retirée', pcoStatut(cmd(1, '2026-11-24 09:00', ['order_status' => 'unpicked', 'id_order_status' => 4]), '2026-11-24 09:00', $now) === 'nonretiree');
-verifie('encaissée, l’heure passée : faite (le panel la laisse « new »)', pcoStatut(cmd(1, '2026-11-24 09:30', ['id_transaction' => 55]), '2026-11-24 09:30', $now) === 'fait');
-verifie('encaissée d’avance pour plus tard : pas encore faite', pcoStatut(cmd(1, '2026-11-24 16:00', ['id_transaction' => 55]), '2026-11-24 16:00', $now) === 'afaire');
-verifie('encaissée d’avance pour demain : pas encore faite', pcoStatut(cmd(1, '2026-11-25 08:00', ['id_transaction' => 55]), '2026-11-25 08:00', $now) === 'afaire');
+verifie('encaissée, l’heure passée : remise (le panel la laisse « new »)', pcoStatut(cmd(1, '2026-11-24 09:30', ['id_transaction' => 55]), '2026-11-24 09:30', $now) === 'remise');
+verifie('encaissée d’avance pour plus tard : pas encore faite', pcoStatut(cmd(1, '2026-11-24 16:00', ['id_transaction' => 55]), '2026-11-24 16:00', $now) === 'nouvelle');
+verifie('encaissée d’avance pour demain : pas encore faite', pcoStatut(cmd(1, '2026-11-25 08:00', ['id_transaction' => 55]), '2026-11-25 08:00', $now) === 'nouvelle');
 verifie('annulée', pcoStatut(cmd(1, '2026-11-24 12:00', ['non_collection_id_reason' => 2]), '2026-11-24 12:00', $now) === 'annulee');
 verifie('une commande annulée ne se montre pas', pcoNormaliser(cmd(1, '2026-11-24 12:00', ['non_collection_id_reason' => 2]), $now) === null);
 verifie('sans heure de retrait : ignorée', pcoNormaliser(['id' => 3, 'pick_up_datetime' => null], $now) === null);
@@ -131,10 +131,10 @@ verifie('midi : un bureau sans commande (Lefèvre)', $J['tournees'][1]['sansComm
 verifie('la livraison webshop à domicile : sans tournée, signalée', $par[6]['sansTournee'] === true && $J['totaux']['sansTournee'] === 1);
 verifie('à livrer : 5 commandes (4 en tournée, 1 sans) ; à retirer : 3', $J['totaux']['livrer']['n'] === 5 && $J['totaux']['retirer']['n'] === 3, json_encode([$J['totaux']['livrer'], $J['totaux']['retirer']]));
 verifie('à préparer : 4 (Horizon, la livraison webshop, le click & collect, la précommande de 16:00)', $J['totaux']['aPreparer'] === 4, (string) $J['totaux']['aPreparer']);
-verifie('encaissée à 09:30 : remise', $par[3]['statut'] === 'fait');
+verifie('encaissée à 09:30 : remise', $par[3]['statut'] === 'remise');
 verifie('livrée à 07:28 : l’heure de la remise', $par[1]['fait'] === '07:28', (string) $par[1]['fait']);
 $tard = pcoNormaliser(cmd(40, '2026-11-24 07:30', ['issuing_timestamp' => '2026-11-24 11:41:00', 'order_status' => 'picked_up', 'id_order_status' => 3]), '2026-11-24 12:00');
-verifie('marquée remise des heures après (11:41 pour 07:30) : faite, sans heure', $tard['statut'] === 'fait' && $tard['fait'] === null, json_encode($tard['fait']));
+verifie('marquée remise des heures après (11:41 pour 07:30) : faite, sans heure', $tard['statut'] === 'remise' && $tard['fait'] === null, json_encode($tard['fait']));
 verifie('le paiement d’un bureau : sur facture', $par[5]['paiement']['code'] === 'facture');
 verifie('demain : mercredi 25/11, commandes jusqu’à 16:00, encore ouvert', $J['demain']['date'] === '2026-11-25' && $J['demain']['coupure'] === '16:00' && $J['demain']['ouvert'] === true);
 $dm = []; foreach ($J['demain']['tournees'] as $t) { foreach ($t['bureaux'] as $b) { $dm[$b['client']] = $b['commande']; } }

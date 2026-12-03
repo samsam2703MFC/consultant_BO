@@ -26,6 +26,8 @@ declare(strict_types=1);
  *   POST /dashboard/bureaux-dev/questionnaire {shop, actif, promo, titre, message, regenerer}
  *   POST /dashboard/bureaux-dev/valider {shop, id, statut: active|pending, nom, tva, route_id}   → le bureau dans TF Buddy
  *   POST /dashboard/bureaux-dev/refuser {shop, id}
+ *   GET  /dashboard/bureaux-dev/hors-zone?shop=         les demandes hors zone : l'original de TF Buddy et la copie réunis
+ *   POST /dashboard/bureaux-dev/hors-zone/statut {shop, id, statut}   le statut de l'original, dans TF Buddy (03/12/2026)
  *
  * Tables : panel_bureau_questionnaire (un par magasin), panel_bureau_dev (les demandes ; les données de la personne y
  * restent pour la validation, effacées 90 jours après qu'elle est traitée). Un questionnaire reçoit au plus
@@ -679,6 +681,112 @@ function wr_bureaux_dev_effacer(): array
     return ['ok' => true];
 }
 
+/* ── Les demandes hors zone, un seul endroit (03/12/2026, audit des doublons, doublon 2) ──────────────────────────
+ * Sam : « Un seul endroit : Livraison ». La même demande était à deux endroits : la copie du cockpit dans Livraison ›
+ * Bureaux, l'original de TF Buddy dans Boutique en ligne › Demandes de livraison (avec son statut de traitement).
+ * L'onglet de la Boutique est retiré ; Livraison › Bureaux lit l'original (`/panel/shops/{s}/webshop-delivery-interests`,
+ * le compte TF Buddy du magasin seul, et le bon) et y écrit le statut. La copie du cockpit ne garde que ce que TF Buddy
+ * n'a pas : la page d'origine, la distance, « pas reçue » (Renvoyer) et la reprise en bureau. Le statut est celui de TF
+ * Buddy, un seul : Nouvelle, En analyse, Contacté, Clôturée ; « Créer le bureau » clôture l'original.
+ *
+ *   GET  /dashboard/bureaux-dev/hors-zone?shop=            les demandes, l'original et la copie réunis
+ *   POST /dashboard/bureaux-dev/hors-zone/statut {shop, id, statut}   le statut de l'original, dans TF Buddy
+ */
+
+/** La copie du cockpit, réduite à ce que la liste montre (jamais les données brutes ni la clé d'envoi). */
+function bdvHorsZoneCopie(array $x): array
+{
+    $d = is_array($x['d'] ?? null) ? $x['d'] : [];
+    return ['id' => (int) $x['id'], 'origine' => in_array($d['origine'] ?? '', ['landing', 'webshop'], true) ? $d['origine'] : null,
+        'distance' => isset($d['distance']) && is_numeric($d['distance']) ? (float) $d['distance'] : null,
+        'recue' => ($d['_tfbuddy'] ?? '') === 'ok', 'erreurs' => array_values((array) ($x['erreurs'] ?? [])),
+        'statut' => (string) ($x['statut'] ?? 'hors_zone'), 'officeId' => $x['officeId'] ?? null];
+}
+
+/**
+ * L'original et la copie réunis (sans base ni réseau : testé). `$orig` : les demandes de TF Buddy (btqDemandesDe), null
+ * si elles ne se lisent pas ; `$copies` : les copies du cockpit (bdvLigne, source hors_zone). Une copie va à l'original
+ * de même e-mail et même code postal, le plus proche dans le temps, chaque original au plus une fois. Une ligne est
+ * ouverte tant que l'original n'est pas clôturé et que la copie n'est pas reprise. Rend les lignes, les plus récentes d'abord.
+ */
+function bdvHorsZoneFusion(?array $orig, array $copies): array
+{
+    $cle = static fn (string $e, string $cp): string => mb_strtolower(trim($e)) . '|' . preg_replace('/\s+/', '', strtoupper($cp));
+    $t = static fn (?string $s): int => $s ? (int) strtotime($s) : 0;
+    $pris = [];
+    $lignes = [];
+    $parCle = [];
+    foreach ($orig ?? [] as $i => $o) { $parCle[$cle((string) $o['email'], (string) $o['cp'])][] = $i; }
+    // Les copies les plus récentes d'abord : chacune prend l'original libre le plus proche.
+    usort($copies, static fn ($a, $b) => strcmp((string) $b['le'], (string) $a['le']) ?: $b['id'] <=> $a['id']);
+    $copieDe = [];
+    foreach ($copies as $c) {
+        $best = null;
+        foreach ($parCle[$cle((string) $c['email'], (string) $c['cp'])] ?? [] as $i) {
+            if (isset($pris[$i])) { continue; }
+            $ecart = abs($t($orig[$i]['recue']) - $t($c['le']));
+            if ($best === null || $ecart < $best[1]) { $best = [$i, $ecart]; }
+        }
+        if ($best !== null) { $pris[$best[0]] = true; $copieDe[$best[0]] = $c; }
+        else { $lignes[] = ['tfb' => null, 'copie' => bdvHorsZoneCopie($c), 'cp' => (string) $c['cp'], 'ville' => (string) $c['ville'], 'societe' => (string) $c['societe'],
+            'personnes' => (int) $c['personnes'] > 0 ? (int) $c['personnes'] : null, 'email' => (string) $c['email'], 'le' => (string) $c['le']]; }
+    }
+    foreach ($orig ?? [] as $i => $o) {
+        $c = $copieDe[$i] ?? null;
+        $lignes[] = ['tfb' => ['id' => (int) $o['id'], 'statut' => (string) $o['statut'], 'mail' => $o['mail'] ?? null],
+            'copie' => $c !== null ? bdvHorsZoneCopie($c) : null, 'cp' => (string) $o['cp'], 'ville' => (string) ($o['ville'] !== '' ? $o['ville'] : ($c['ville'] ?? '')),
+            'societe' => (string) ($o['societe'] !== '' ? $o['societe'] : ($c['societe'] ?? '')), 'personnes' => $o['personnes'] ?? ($c !== null && (int) $c['personnes'] > 0 ? (int) $c['personnes'] : null),
+            'email' => (string) $o['email'], 'le' => (string) ($c['le'] ?? $o['recue'] ?? '')];
+    }
+    foreach ($lignes as &$l) {
+        $l['ouverte'] = !(($l['tfb']['statut'] ?? '') === 'closed' || ($l['copie']['statut'] ?? '') === 'reprise');
+    }
+    unset($l);
+    usort($lignes, static fn ($a, $b) => strcmp($b['le'], $a['le']) ?: (($b['tfb']['id'] ?? 0) <=> ($a['tfb']['id'] ?? 0)) ?: (($b['copie']['id'] ?? 0) <=> ($a['copie']['id'] ?? 0)));
+    return $lignes;
+}
+
+/** Les originaux de TF Buddy : ['etat' => ok | sans | refus | erreur, 'liste' => …|null, 'texte' => …]. Jamais de code HTTP posé : la copie se lit quand même. */
+function bdvInteretsTfb(int $shop): array
+{
+    if (!function_exists('btqMagasin') || !function_exists('btqBonMagasin')) { return ['etat' => 'sans', 'liste' => null, 'texte' => 'Le relais de la Boutique en ligne n’est pas chargé.']; }
+    $code = http_response_code();
+    $refus = btqBonMagasin($shop, 'le statut des demandes hors zone');
+    if ($refus !== null) {
+        if (is_int($code)) { http_response_code($code); }
+        return ['etat' => function_exists('tfbmJeton') && tfbmJeton() !== null ? 'refus' : 'sans', 'liste' => null, 'texte' => (string) $refus['texte']];
+    }
+    $r = btqMagasin('GET', btqChemin($shop, 'webshop-delivery-interests'));
+    if (!btqOk($r)) { return ['etat' => 'erreur', 'liste' => null, 'texte' => 'TF Buddy ne donne pas les demandes de livraison' . ($r !== null ? ' (HTTP ' . (int) $r['code'] . ')' : '') . '.']; }
+    return ['etat' => 'ok', 'liste' => btqDemandesDe($r['corps']), 'texte' => ''];
+}
+
+function ep_bureaux_dev_hors_zone(): array
+{
+    $shop = bdvShop();
+    if ($shop === '') { http_response_code(400); return ['error' => 'shop manquant']; }
+    ensureBureauxDevTables();
+    $copies = array_map('bdvLigne', Db::rows('SELECT * FROM panel_bureau_dev WHERE shop_id = ? AND source = "hors_zone" ORDER BY id DESC LIMIT 200', [$shop]));
+    $T = bdvInteretsTfb((int) $shop);
+    $L = bdvHorsZoneFusion($T['liste'], $copies);
+    $n = ['ouvertes' => count(array_filter($L, static fn ($l) => $l['ouverte']))];
+    return ['ok' => true, 'shop' => $shop, 'tfbuddy' => $T['etat'], 'texte' => $T['texte'], 'lignes' => $L, 'nombre' => $n,
+        'statuts' => defined('BTQ_STATUTS') ? array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v], array_keys(BTQ_STATUTS), BTQ_STATUTS) : []];
+}
+
+/** Le statut de l'original, dans TF Buddy : le compte du magasin, et le bon. */
+function wr_bureaux_dev_hors_zone_statut(): array
+{
+    $b = body();
+    $shop = (int) bdvShop($b);
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    if (!function_exists('wr_boutique_demande')) { http_response_code(503); return ['error' => 'Le relais de la Boutique en ligne n’est pas chargé.']; }
+    if (($refus = btqBonMagasin($shop, 'le statut des demandes hors zone')) !== null) { return $refus; }
+    $r = wr_boutique_demande($b, $shop);
+    if (!empty($r['ok']) && function_exists('journalAdd')) { journalAdd('dashboard', 'bureaux', null, 'Magasin ' . $shop . ' : demande hors zone n° ' . (int) $r['id'] . ' de TF Buddy — ' . mb_strtolower(BTQ_STATUTS[$r['statut']])); }
+    return $r;
+}
+
 /* ── Les routes du dashboard ────────────────────────────────────────────────────────────────────────────────── */
 
 function bdvShop(?array $b = null): string
@@ -841,6 +949,7 @@ function bdvRoute(string $method, string $path): ?array
     ensureBureauxDevTables();
     if ($method === 'GET' && $path === '/dashboard/bureaux-dev') { return ep_bureaux_dev(); }
     if ($method === 'GET' && $path === '/dashboard/bureaux-dev/tournees') { return ep_bureaux_dev_tournees(); }
+    if ($method === 'GET' && $path === '/dashboard/bureaux-dev/hors-zone') { return ep_bureaux_dev_hors_zone(); }
     if ($method === 'POST') {
         switch ($path) {
             case '/dashboard/bureaux-dev': return wr_bureaux_dev_creer();
@@ -850,6 +959,7 @@ function bdvRoute(string $method, string $path): ?array
             case '/dashboard/bureaux-dev/renvoyer': return wr_bureaux_dev_renvoyer();
             case '/dashboard/bureaux-dev/effacer': return wr_bureaux_dev_effacer();
             case '/dashboard/bureaux-dev/reprendre': return wr_bureaux_dev_reprendre();
+            case '/dashboard/bureaux-dev/hors-zone/statut': return wr_bureaux_dev_hors_zone_statut();
         }
     }
     http_response_code(404);

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
 
 /**
  * Dashboard magasin › Vendre › PRODUITS, les onglets repris de TF Buddy (03/12/2026, module 4 du transfert ; Sam :
@@ -33,7 +34,8 @@ require_once __DIR__ . '/doc_magasin.php';
  *   GET  /dashboard/produits/mouvements?shop=&du=&au=&sens=&type=&produit=&curseur=   les mouvements de stock
  *   GET  /dashboard/produits/pertes?shop=&du=&au=      les pertes d'une période, par catégorie
  *   GET  /dashboard/produits/document?shop=&type=tarifs|periode|pertes|pertes-detail|mouvements&…   le PDF (ou CSV) de TF Buddy
- *   POST /dashboard/produits/{prix|portion|stock}
+ *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu]} → pxpEcrire, l'unique
+ *        écrivain du prix de vente (panel/src/prix_produit.php ; audit des doublons du 03/12/2026, doublon 4)
  */
 
 /** Le coefficient de prix d'une catégorie qui n'en dit pas (celui du panel). */
@@ -110,8 +112,9 @@ function pdtProduit(array $p, array $coefs, array $caisse = []): array
         $op = pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null);
         [$oc, $oe] = pdtCout(is_array($o['manufacturing'] ?? null) ? $o['manufacturing'] : null, $o['calculated_cost']['gross'] ?? null);
         [$ok, $oke] = pdtCoefEtat($op, $oc, $oe, $cible);
+        $om = ($m = pdtNb($o['max_shop_price_gross'] ?? $o['max_shop_price'] ?? null)) !== null && $m > 0 ? $m : null;
         $P[] = ['id' => (int) ($o['id'] ?? $o['product_portion_id'] ?? 0), 'nom' => pclTexte($o['label'] ?? $o['portion_label'] ?? $o['portion_type'] ?? '') ?: 'portion',
-            'prix' => $op, 'max' => ($m = pdtNb($o['max_shop_price_gross'] ?? $o['max_shop_price'] ?? null)) !== null && $m > 0 ? $m : null,
+            'prix' => $op, 'max' => $om, 'horsMax' => pxpHorsMax($op, $om) ? pxpHorsMaxTexte((float) $op, (float) $om) : null,
             'aSonPrix' => !empty($o['has_shop_price']), 'pret' => !empty($o['is_ready_for_sale']), 'cout' => $oc, 'coutEtat' => $oe, 'coef' => $ok, 'coefEtat' => $oke,
             'marge' => $oe === 'complet' && $op > 0 ? pdtNb($o['margin']['percent'] ?? $o['economics']['margin_percent'] ?? null) : null];
     }
@@ -119,7 +122,7 @@ function pdtProduit(array $p, array $coefs, array $caisse = []): array
     foreach ((array) ($p['availability_periods'] ?? []) as $x) { if (is_array($x) && (!isset($x['is_active']) || (int) $x['is_active'])) { $periodes[] = pclTexte($x['name'] ?? ''); } }
     return ['id' => $id, 'nom' => pclTexte($p['name'] ?? '') ?: 'produit n° ' . $id, 'categorie' => pclTexte($p['category_name'] ?? '') ?: 'sans catégorie', 'idCat' => $idCat,
         'tva' => (int) round((float) ($p['tax_val_perc'] ?? $p['tax_value_percent'] ?? 6)), 'poids' => !empty($p['is_divisible']),
-        'prix' => $prix, 'max' => $max !== null && $max > 0 ? $max : null, 'cout' => $cout, 'coutEtat' => $etat, 'coef' => $k, 'coefEtat' => $kEtat, 'coefCible' => round($cible, 2),
+        'prix' => $prix, 'max' => $max !== null && $max > 0 ? $max : null, 'horsMax' => pxpHorsMax($prix, $max) ? pxpHorsMaxTexte((float) $prix, (float) $max) : null, 'cout' => $cout, 'coutEtat' => $etat, 'coef' => $k, 'coefEtat' => $kEtat, 'coefCible' => round($cible, 2),
         'conseille' => $cout !== null && $etat === 'complet' ? round($cout * $cible, 2) : null, 'marge' => $marge !== null ? round($marge, 1) : null,
         'caisse' => array_key_exists($id, $caisse) ? $caisse[$id] : null, 'periodes' => array_values(array_filter($periodes)), 'portions' => $P];
 }
@@ -127,8 +130,9 @@ function pdtProduit(array $p, array $coefs, array $caisse = []): array
 /** Le résumé des tarifs. */
 function pdtResumeTarifs(array $L): array
 {
-    $r = ['n' => count($L), 'sansPrix' => 0, 'sousCoef' => 0, 'coutManquant' => 0, 'pasEnCaisse' => 0, 'margeNegative' => 0];
+    $r = ['n' => count($L), 'sansPrix' => 0, 'sousCoef' => 0, 'coutManquant' => 0, 'pasEnCaisse' => 0, 'margeNegative' => 0, 'horsMax' => 0];
     foreach ($L as $p) {
+        if ($p['horsMax'] !== null || array_filter($p['portions'], static fn ($o) => $o['horsMax'] !== null)) { $r['horsMax']++; }
         if (!($p['prix'] > 0) && $p['portions'] === []) { $r['sansPrix']++; }
         if ($p['coefEtat'] === 'ko') { $r['sousCoef']++; }
         if ($p['coutEtat'] !== 'complet') { $r['coutManquant']++; }
@@ -136,16 +140,6 @@ function pdtResumeTarifs(array $L): array
         if ($p['marge'] !== null && $p['marge'] < 0) { $r['margeNegative']++; }
     }
     return $r;
-}
-
-/** Un nouveau prix : [prix | null, erreur | null]. Positif ou nul, deux décimales, pas au-dessus du maximum du réseau. */
-function pdtPrixValide($v, ?float $max): array
-{
-    $t = str_replace(',', '.', trim(is_scalar($v) ? (string) $v : ''));
-    if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $t)) { return [null, 'un prix en euros, deux décimales au plus (ex. 4.90)']; }
-    $p = round((float) $t, 2);
-    if ($max !== null && $max > 0 && $p > $max + 1e-9) { return [null, 'le réseau fixe le prix maximum à ' . number_format($max, 2, ',', ' ') . ' €']; }
-    return [$p, null];
 }
 
 /** Un produit de « En caisse » (`/shops/{s}/products/sale-diagnostics`). */
@@ -502,9 +496,7 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']));
             if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
-            header('Content-Type: text/csv; charset=utf-8'); header('Content-Length: ' . strlen($raw)); header('X-Content-Type-Options: nosniff');
-            header('Content-Disposition: attachment; filename="Mouvements_' . $du . '_' . $au . '.csv"');
-            echo $raw; exit;
+            dmCsvSortie($raw, 'Mouvements_' . $du . '_' . $au);
         default:
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
@@ -605,28 +597,8 @@ function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail):
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function pdtEchec(array $r, string $quoi): array
-{
-    $c = $r['corps'] ?? null;
-    $nom = is_array($c) ? strtoupper(pclTexte($c['description'] ?? $c['message'] ?? $c['code'] ?? '')) : '';
-    if (empty($r['refus']) && isset(PDT_ERREURS[$nom])) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . PDT_ERREURS[$nom] . '.', 'relire' => true]; }
-    if (empty($r['refus']) && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . PDT_ERREURS['STOCK_CONFLICT'] . '.', 'relire' => true]; }
-    return achEchec($r, $quoi);
-}
-
-function pdtJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'produits', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
-
-/** Un produit en vente du magasin, tel que les tarifs le lisent : [produit brut | null, réponse]. */
-function pdtProduitBrut(int $shop, int $id): array
-{
-    [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions', 40);
-    if ($d === null) { return [null, $r]; }
-    foreach (achListe($d) as $p) { if ((int) ($p['id'] ?? 0) === $id) { return [$p, $r]; } }
-    return [null, $r + ['absent' => true]];
-}
+/** Un refus de TF Buddy sur une écriture des Produits (ses refus nommés, puis le conflit de stock), dit au magasin. */
+function pdtEchec(array $r, string $quoi): array { return tfaEchec($r, $quoi, PDT_ERREURS, PDT_ERREURS['STOCK_CONFLICT'] . '.'); }
 
 /** POST /dashboard/produits/{action}. */
 function wr_produits(string $action): array
@@ -639,40 +611,15 @@ function wr_produits(string $action): array
     @set_time_limit(60);
     $id = (int) ($b['id'] ?? 0);
     switch ($action) {
-        case 'prix': {
-            if ($id <= 0) { return $mal('produit manquant'); }
-            if ($emp === null) { return achSansMagasin('changer un prix'); }
-            [$p, $r] = pdtProduitBrut($shop, $id);
-            if ($p === null) { return !empty($r['absent']) ? caiPasAMoi('Ce produit n’est pas en vente dans ce magasin.') : achEchec($r, 'la lecture du produit'); }
-            $max = pdtNb($p['max_portion_price'] ?? null);
-            [$prix, $err] = pdtPrixValide($b['prix'] ?? '', $max);
-            if ($err !== null) { return $mal($err); }
-            $avant = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
-            [$ok, $r] = achEcrire('PATCH', '/shops/' . $shop . '/products/' . $id . '/price', ['id_product' => $id, 'portion_price' => number_format($prix, 2, '.', '')]);
-            if (!$ok) { return pdtEchec($r, 'ce prix'); }
-            [$d] = achLire('/shops/' . $shop . '/products/' . $id . '?include=economics', 20);
-            $o = achObjet($d);
-            $nom = pclTexte($p['name'] ?? '');
-            pdtJournal($shop, 'prix de ' . $nom . ' : ' . ($avant === null ? '—' : number_format($avant, 2, ',', ' ')) . ' → ' . number_format($prix, 2, ',', ' ') . ' €');
-            return ['ok' => true, 'id' => $id, 'nom' => $nom, 'prix' => $prix, 'avant' => $avant, 'marge' => $o !== null ? pdtNb($o['economics']['margin_percent'] ?? null) : null];
-        }
+        // Le prix d'un produit ou d'une portion : l'unique écrivain du prix (pxpEcrire, panel/src/prix_produit.php ; audit des
+        // doublons, doublon 4) — l'arrondi aux 5 centimes, le maximum du réseau, l'aperçu, le compte du magasin, la trace.
+        case 'prix':
         case 'portion': {
-            $produit = (int) ($b['produit'] ?? 0);
-            if ($id <= 0 || $produit <= 0) { return $mal('portion manquante'); }
-            if ($emp === null) { return achSansMagasin('changer un prix'); }
-            [$p, $r] = pdtProduitBrut($shop, $produit);
-            if ($p === null) { return !empty($r['absent']) ? caiPasAMoi('Ce produit n’est pas en vente dans ce magasin.') : achEchec($r, 'la lecture du produit'); }
-            $o = null;
-            foreach ((array) ($p['portions'] ?? []) as $x) { if (is_array($x) && (int) ($x['id'] ?? $x['product_portion_id'] ?? 0) === $id) { $o = $x; } }
-            if ($o === null) { return caiPasAMoi('Cette portion n’est pas de ce produit.'); }
-            [$prix, $err] = pdtPrixValide($b['prix'] ?? '', pdtNb($o['max_shop_price_gross'] ?? $o['max_shop_price'] ?? null));
+            $produit = $action === 'portion' ? (int) ($b['produit'] ?? 0) : $id;
+            if ($id <= 0 || $produit <= 0) { return $mal($action === 'portion' ? 'portion manquante' : 'produit manquant'); }
+            [$prix, $err] = pxpPrixTape($b['prix'] ?? '');
             if ($err !== null) { return $mal($err); }
-            [$ok, $r] = achEcrire('PATCH', '/shops/' . $shop . '/product-portions/' . $id . '/price', ['price' => number_format($prix, 2, '.', '')]);
-            if (!$ok) { return pdtEchec($r, 'ce prix'); }
-            $nom = pclTexte($p['name'] ?? '') . ' · ' . (pclTexte($o['label'] ?? $o['portion_type'] ?? '') ?: 'portion');
-            pdtJournal($shop, 'prix de ' . $nom . ' : ' . number_format($prix, 2, ',', ' ') . ' €');
-            $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
-            return ['ok' => true, 'id' => $id, 'produit' => $produit, 'nom' => $nom, 'prix' => pdtNb($c['shop_price_gross'] ?? null) ?? $prix];
+            return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs');
         }
         case 'stock': {
             if ($id <= 0) { return $mal('produit manquant'); }
@@ -698,7 +645,7 @@ function wr_produits(string $action): array
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
             if (!$ok) { return pdtEchec($r, 'ce comptage'); }
             $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
-            pdtJournal($shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
+            tfaJournal('produits', $shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
             return ['ok' => true, 'id' => $id, 'nom' => $s['nom'], 'stock' => pdtNb($c['in_stock'] ?? null) ?? (float) $t, 'avant' => $s['stock']];
         }
     }

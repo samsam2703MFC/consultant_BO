@@ -1,0 +1,29 @@
+/* Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard (03/12/2026, module 8 ; personnel.js). */
+.pst .pst-mod{width:min(860px,100%)}
+.pst-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 26px}
+.pst .eqp-fp-ch{grid-template-columns:110px minmax(0,1fr);align-items:start}
+.pst .eqp-fp-ch>label{padding-top:8px}
+.pst .eqp-fp-ch .aide{margin-top:4px}
+.pst .input{width:100%;padding:7px 10px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;color:var(--ink)}
+.pst-tel{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px}
+.pst-pin{max-width:120px;letter-spacing:.3em}
+.pst-pin::placeholder{letter-spacing:0}
+.pst-postes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 6px;max-height:228px;overflow:auto}
+.pst-postes .eqp-opt{padding:7px 9px;font-size:12.5px}
+.pst-postes .eqp-opt.on{padding:6px 8px}
+.pst-refus{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--paper);font-size:12.5px;color:var(--ink);line-height:1.5}
+.pst .error{margin:12px 0 0;font-size:12.5px;color:var(--stop)}
+.pst-retard{margin-bottom:12px}
+.pst-rt{width:100%;border-collapse:collapse;font-size:13px}
+.pst-rt td{padding:8px 16px;border-top:1px solid var(--line)}
+.pst-rt td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.pst-rt td.pst-ko{color:var(--color-primary,var(--accent))}
+/* Dans Mon équipe : la ligne des personnes désactivées, le bouton de la fiche */
+.pst-des{margin-top:14px}
+.pst-des-l{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.pst-des-l .sub{display:inline;margin:0 0 0 6px}
+.pst-des-l .btn{margin-left:auto}
+.eqp-fp-acces{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.pst-desact{padding:0;border:0;background:none;font:inherit;font-size:12.5px;color:var(--stop);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.pst-desact:hover{color:var(--ink)}
+@media (max-width:760px){.pst-g,.pst-postes{grid-template-columns:minmax(0,1fr)}}

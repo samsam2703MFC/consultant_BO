@@ -21,9 +21,22 @@ declare(strict_types=1);
  *
  * Rien ne s'écrit au panel : réglages, validations et clôtures vivent dans ceo_app_setting
  * (gpEcrire). La poubelle à déclarer en caisse est listée, pas encodée.
+ *
+ * LE MODÈLE ALIMENTE LE PLAN (03/12/2026, audit des doublons, doublon 3 ; Sam : « Le Modèle alimente le Plan ») — deux
+ * moteurs disaient ce qu'il faut produire, et deux saisies fermaient la journée. Désormais :
+ *   - la prévision du Plan est le Modèle de la semaine de TF Buddy (production_tfb.php, lu avec le compte du magasin) :
+ *     la quantité du jour de chaque produit (l'exception d'un jour d'événement comprise), répartie heure par heure comme
+ *     le produit se vend (sinon comme sa catégorie, sinon comme le magasin) ; sans marge de sécurité en plus, sans
+ *     l'ajustement de J−7 ; les commandes du jour s'ajoutent, le report de la veille se déduit, la plaque arrondit. Une
+ *     case vide du modèle laisse la moyenne des derniers mêmes jours ; 0 retire le produit du jour. Sans le compte du
+ *     magasin, le Plan reste sur la moyenne, et le dit (pfModele, pfAvecModele) ;
+ *   - une règle pour les obligatoires : 1 pièce minimum, celle du Modèle de TF Buddy (PF_MIN_OBLIG, 2 jusque-là) ;
+ *   - une saisie de fin de journée : la Clôture. Enregistrée avec le compte du magasin, elle valide aussi le
+ *     rapprochement du jour de TF Buddy (Production › Retours), avec ses comptages (pfVersRetours) ; un produit sans
+ *     comptage, à recompter ou en autre unité que la pièce laisse le rapprochement ouvert dans Retours, et c'est dit.
  */
 
-const PF_MIN_OBLIG = 2;           // pièces minimum d'un obligatoire sans réglage
+const PF_MIN_OBLIG = 1;           // pièces minimum d'un obligatoire sans réglage : la règle du Modèle de TF Buddy (2 jusqu'au 03/12/2026)
 const PF_RISQUE = 0.25;           // stock projeté sous 25 % de la vente de l'heure suivante : risque
 const PF_TROP = 0.35;             // fin de journée projetée au-delà de 35 % de la prévision : trop produit
 const PF_STEPS = [1, 8, 20];      // les steps de production proposés (pièces par fournée) ; un autre nombre reste permis
@@ -326,6 +339,9 @@ function pfCalcul(int $sid, string $date, int &$cout, int $budget, bool $avecCom
     $pf = pfParams($sid, $gp, $date);
     $jour = pfJour($date);
     $jp = pfJourParams($gp, $pf, $jour);
+    // Le Modèle de la semaine de TF Buddy (doublon 3) : la quantité du jour remplace la moyenne, sans la sécurité.
+    $mod = pfModele($sid, $date);
+    if ($mod !== null) { $base = pfAvecModele($base, $mod['q'], 1 + (float) ($jp['params']['regles']['securite'] ?? 0) / 100); }
     $oblig = pfObligDuJour($pf, $jour);
     $stock0 = pfReport($sid, pfDecale($date, -1));
     $F = pfFaits($sid, $date);
@@ -338,7 +354,8 @@ function pfCalcul(int $sid, string $date, int &$cout, int $budget, bool $avecCom
     $T = []; foreach ($plan as $c) { foreach ($c['lignes'] as $l) { $T[(int) $l['pid']] = ($T[(int) $l['pid']] ?? 0) + (int) $l['sortie'] - $l['cmd'] - $l['ws']; } }
     foreach ($T as $k => $v) { $T[$k] = max(0, (int) round($v)); }
     $J7 = pfJ7($sid, $date, $base, $jp['params'], $cout, $budget, $T, $A, $hMax);
-    if ($pf['ajusterJ7'] && $J7['lu']) { $plan = pfAjuster($plan, $J7['par'], $pf['modePeu']); }
+    // Un produit du Modèle garde sa quantité : J−7 ne la corrige pas (le Modèle se change dans son onglet).
+    if ($pf['ajusterJ7'] && $J7['lu']) { $plan = pfAjuster($plan, $mod !== null ? array_diff_key($J7['par'], $mod['q']) : $J7['par'], $pf['modePeu']); }
     // Le stock minimum de recuisson de chaque produit : celui de sa catégorie, relevé du « trop
     // peu » de J−7 quand c'est la réponse choisie ; il ne vaut que jusqu'à la dernière recuisson.
     $smin = [];
@@ -353,7 +370,104 @@ function pfCalcul(int $sid, string $date, int &$cout, int $budget, bool $avecCom
             if ($q > 0) { $smin[$pid] = ['q' => $q, 'limite' => $lim]; }
         }
     }
-    return ['sem' => $sem, 'base' => $base, 'gp' => $gp, 'pf' => $pf, 'jour' => $jour, 'jp' => $jp, 'oblig' => $oblig, 'stock0' => $stock0, 'faits' => $F['faits'], 'valid' => $F['valid'], 'cmds' => $cmds, 'prix' => $prix, 'plan' => $plan, 'j7' => $J7, 'smin' => $smin, 'A' => $A];
+    return ['sem' => $sem, 'modele' => $mod, 'base' => $base, 'gp' => $gp, 'pf' => $pf, 'jour' => $jour, 'jp' => $jp, 'oblig' => $oblig, 'stock0' => $stock0, 'faits' => $F['faits'], 'valid' => $F['valid'], 'cmds' => $cmds, 'prix' => $prix, 'plan' => $plan, 'j7' => $J7, 'smin' => $smin, 'A' => $A];
+}
+
+/**
+ * Le Modèle de la semaine de TF Buddy pour une date (doublon 3) : ['q' => [pid => pièces du jour], 'produits' => n,
+ * 'remplis' => n] ; null sans le compte du magasin (le modèle ne s'ouvre qu'à lui), avec celui d'un autre magasin, ou
+ * si TF Buddy ne le donne pas. Une case vide n'entre pas dans `q`. Lu une fois par requête, gardé nulle part.
+ */
+function pfModele(int $sid, string $date): ?array
+{
+    static $memo = [];
+    $k = $sid . '|' . $date;
+    if (array_key_exists($k, $memo)) { return $memo[$k]; }
+    if (!function_exists('ptfModeleLu') || !function_exists('tfbmJeton') || tfbmJeton() === null) { return $memo[$k] = null; }
+    if (function_exists('btqShopDuJeton') && ($j = btqShopDuJeton()) !== null && $j !== $sid) { return $memo[$k] = null; }
+    try { [$M] = ptfModeleLu($sid, $date); } catch (Throwable $e) { $M = null; }
+    $i = $M !== null ? array_search($date, $M['semaine'], true) : false;
+    if ($M === null || $i === false) { return $memo[$k] = null; }
+    $q = [];
+    foreach ($M['produits'] as $p) { $n = ptfQuantiteDu($p, $date, (int) $i); if ($n !== null) { $q[(int) $p['id']] = max(0, (int) $n); } }
+    return $memo[$k] = ['q' => $q, 'produits' => count($M['produits']), 'remplis' => count($q)];
+}
+
+/**
+ * La base de prévision où le Modèle fait foi (sans base ni réseau : testé). Pour chaque produit de `$q` : ses pièces du
+ * jour réparties heure par heure comme il se vend (sinon comme sa catégorie, sinon comme le magasin), divisées par la
+ * sécurité `$sec` que le plan ajoute ensuite (le modèle est déjà la cible) ; 0 le retire du jour. Un produit absent de la
+ * base y entre (catalogue : `$cat`, pid → [nom, catId, cat, catCle, groupe]). Les autres gardent la moyenne.
+ */
+function pfAvecModele(array $base, array $q, float $sec, ?callable $cat = null): array
+{
+    $tout = []; $parCat = [];
+    foreach ($base['produits'] as $p) {
+        foreach ((array) $p['h'] as $h => $v) { $tout[(int) $h] = ($tout[(int) $h] ?? 0.0) + (float) $v; $parCat[(string) $p['catCle']][(int) $h] = ($parCat[(string) $p['catCle']][(int) $h] ?? 0.0) + (float) $v; }
+    }
+    $forme = static function (array $p): array { $s = array_sum($p); if ($s <= 0) { return []; } ksort($p); return array_map(static fn ($v) => (float) $v / $s, $p); };
+    $sec = max(1.0, $sec);
+    $n = 0;
+    foreach ($q as $pid => $pieces) {
+        $pid = (int) $pid; $pieces = max(0, (int) $pieces);
+        $p = $base['produits'][$pid] ?? null;
+        if ($p === null) {
+            if ($pieces === 0) { continue; }
+            $c = $cat !== null ? $cat($pid) : (function_exists('gpCatDe') ? gpCatDe($pid, gpCatalogue()['produits'][$pid] ?? null) + ['nom' => gpCatalogue()['produits'][$pid]['nom'] ?? ''] : null);
+            if (!is_array($c)) { continue; }
+            $p = ['nom' => ($c['nom'] ?? '') !== '' ? $c['nom'] : 'Produit ' . $pid, 'catId' => $c['catId'] ?? null, 'cat' => (string) ($c['cat'] ?? ''), 'catCle' => $c['catCle'] ?? null, 'groupe' => (string) ($c['groupe'] ?? ''), 'h' => [], 'moy' => []];
+        }
+        $f = $forme((array) $p['h']) ?: $forme($parCat[(string) $p['catCle']] ?? []) ?: $forme($tout);
+        if ($f === [] && $pieces > 0) { continue; }   // aucune heure de vente connue : le modèle ne se place pas, la moyenne reste
+        $p['h'] = array_map(static fn ($x) => round($x * $pieces / $sec, 3), $f);
+        $p['modele'] = $pieces;
+        $base['produits'][$pid] = $p;
+        $n++;
+    }
+    $base['modele'] = ['produits' => $n];
+    return $base;
+}
+
+/** Une unité comptée en pièces (la clôture compte des pièces) : vide, ou un nom de pièce. */
+function pfUnitePiece(?string $u): bool { return $u === null || in_array(mb_strtolower(trim($u)), ['', 'pcs', 'pc', 'pce', 'pièce', 'pièces', 'piece', 'pieces', 'szt', 'st', 'stuk', 'unit', 'unité', 'u'], true); }
+
+/**
+ * La clôture vers le rapprochement du jour de TF Buddy (doublon 3 : une saisie). Avec le compte du magasin (et le bon),
+ * le rapprochement est relu, puis validé en entier (sa version, une clé d'opération) : la quantité confirmée d'un produit
+ * est le comptage de la clôture, sinon celui de TF Buddy. Un produit sans comptage, à recompter, en autre unité que la
+ * pièce, ou qui laisserait un stock négatif : rien n'est validé, c'est dit (Retours). → [etat, texte, …].
+ */
+function pfVersRetours(int $sid, string $date, array $l): array
+{
+    $plusTard = ' Il se valide dans Production › Retours.';
+    if (!function_exists('ptfRapprochementLu') || !function_exists('tfbmJeton') || tfbmJeton() === null || !function_exists('achEmploye') || achEmploye() === null) {
+        return ['etat' => 'sans', 'texte' => 'Le rapprochement de TF Buddy n’est pas envoyé : il demande le compte du magasin.' . $plusTard];
+    }
+    if (function_exists('btqShopDuJeton') && ($j = btqShopDuJeton()) !== null && $j !== $sid) {
+        return ['etat' => 'refus', 'texte' => 'Le compte TF Buddy connecté est celui d’un autre magasin : le rapprochement n’est pas envoyé.'];
+    }
+    [$R, $r] = ptfRapprochementLu($sid, $date);
+    if ($R === null) { return ['etat' => 'erreur', 'texte' => 'TF Buddy ne donne pas le rapprochement du jour.' . $plusTard]; }
+    if (!$R['pilote']) { return ['etat' => 'hors', 'texte' => 'Le rapprochement de TF Buddy n’est pas ouvert à ce magasin.']; }
+    if ($R['statut'] === 'approved') { return ['etat' => 'deja', 'texte' => 'Le rapprochement de TF Buddy était déjà validé pour ce jour.']; }
+    if (!$R['peutValider']) { return ['etat' => 'attente', 'texte' => 'TF Buddy ne laisse pas encore valider ce jour (journée pas close, ou droit manquant).' . $plusTard]; }
+    $lignes = []; $manque = [];
+    foreach ($R['lignes'] as $x) {
+        $c = $l[(string) $x['id']]['compte'] ?? null;
+        $q = $c !== null && pfUnitePiece($x['unite']) ? (float) $c : $x['compte'];
+        if ($x['recompter'] || $q === null || $q + $x['apres'] < 0) { $manque[] = $x['nom']; continue; }
+        $lignes[] = ['product_id' => $x['id'], 'confirmed_quantity' => ptfEnvoi((float) $q)];
+    }
+    if ($lignes === [] && $manque === []) { return ['etat' => 'vide', 'texte' => 'Le rapprochement de TF Buddy n’a aucun produit ce jour.']; }
+    if ($manque !== []) {
+        return ['etat' => 'incomplet', 'manque' => array_slice($manque, 0, 8), 'n' => count($manque),
+            'texte' => 'Le rapprochement de TF Buddy reste ouvert : ' . count($manque) . ' produit' . (count($manque) > 1 ? 's' : '') . ' sans comptage ou à recompter (' . implode(', ', array_slice($manque, 0, 4)) . (count($manque) > 4 ? '…' : '') . ').' . $plusTard];
+    }
+    $cle = 'clot-' . $sid . '-' . str_replace('-', '', $date) . '-' . substr(sha1($R['version']), 0, 12);
+    [$ok, $w] = achEcrire('POST', '/shops/' . $sid . '/production-reconciliation/approve', ['date' => $date, 'version' => $R['version'], 'request_id' => $cle, 'lines' => $lignes], 45);
+    if (!$ok) { return ['etat' => 'erreur', 'texte' => 'TF Buddy n’a pas pris le rapprochement (HTTP ' . (int) ($w['code'] ?? 0) . ').' . $plusTard]; }
+    if (function_exists('ptfJournal')) { ptfJournal($sid, 'rapprochement du ' . $date . ' validé depuis la clôture (' . count($lignes) . ' produits)'); }
+    return ['etat' => 'valide', 'n' => count($lignes), 'texte' => 'Rapprochement de TF Buddy validé (' . count($lignes) . ' produit' . (count($lignes) > 1 ? 's' : '') . '), avec les comptages de la clôture.'];
 }
 
 /** Le step de production d'une catégorie (pièces par fournée) : le réglage, 1 — à l'unité — sinon. */
@@ -641,7 +755,7 @@ function ep_production_flux_plan(): array
         if ($l['prix'] !== null) { $ca = round($tot * (float) $l['prix'], 2); }
         $mag = $v7 !== null ? (float) ($v7['tot'][$pid] ?? 0) : null;
         $cmdJ = 0.0; $wsJ = 0.0; foreach ($l['c'] as $x) { $cmdJ += (float) ($x['cmd'] ?? 0); $wsJ += (float) ($x['ws'] ?? 0); }
-        $lignes[] = ['pid' => $pid, 'nom' => $l['nom'], 'groupe' => $l['groupe'] !== '' ? $l['groupe'] : $l['cat'], 'cat' => $l['cat'], 'catCle' => $l['catCle'], 'oblig' => $l['oblig'], 'prix' => $l['prix'], 'heureMax' => $l['heureMax'] ?? ($K['pf']['heureMax'][$pid] ?? null),
+        $lignes[] = ['pid' => $pid, 'nom' => $l['nom'], 'groupe' => $l['groupe'] !== '' ? $l['groupe'] : $l['cat'], 'cat' => $l['cat'], 'catCle' => $l['catCle'], 'oblig' => $l['oblig'], 'modele' => isset($K['base']['produits'][$pid]['modele']) ? (int) $K['base']['produits'][$pid]['modele'] : null, 'prix' => $l['prix'], 'heureMax' => $l['heureMax'] ?? ($K['pf']['heureMax'][$pid] ?? null),
             'commandesJour' => ['pos' => round($cmdJ, 1), 'webshop' => round($wsJ, 1)],
             'j7' => ['magasin' => $mag !== null ? round(max(0.0, $mag), 1) : null, 'webshop' => $cmdLues ? round((float) ($v7['ws'][$pid] ?? 0), 1) : null, 'commandes' => $cmdLues ? round((float) ($v7['cmd'][$pid] ?? 0), 1) : null,
                 'derniere' => $J7['par'][$pid]['derniere'] ?? null, 'poubelle' => $J7['par'][$pid]['poubelle'] ?? ($J7['poubelleLue'] ? 0.0 : null),
@@ -668,7 +782,8 @@ function ep_production_flux_plan(): array
         'lendemain' => ['date' => $d1, 'jourNom' => PF_JOURS[pfJour($d1)], 'categories' => count($K['pf']['veille']), 'complet' => $K1 === null || $K1['base']['manquants'] === [], 'lus' => $K1 !== null ? count($K1['base']['lus']) : 0, 'jours' => $K1 !== null ? count($K1['base']['jours']) : 0],
         'base' => ['semaines' => $K['sem'], 'jours' => count($K['base']['jours']), 'lus' => count($K['base']['lus']), 'manquants' => $K['base']['manquants'], 'commandes' => $K['base']['commandes'] ?? null, 'poidsJ7' => $K['base']['poidsJ7'] ?? null],
         'commandes' => ['lues' => $K['A'] !== null, 'complet' => $K['A'] !== null && !$K['A']['incomplet'], 'pos' => $nJ['pos'], 'webshop' => $nJ['web'], 'ca' => round($nJ['ca'], 2), 'sansDetail' => $nJ['sansDetail'], 'pieces' => round($nJ['pieces'], 1)],
-        'source' => 'prévision : ventes comptoir du panel (tickets moins ceux des commandes), les ' . $K['sem'] . ' derniers ' . PF_JOURS[$K['jour']] . 's heure par heure' . (($K['base']['poidsJ7'] ?? null) ? ', le dernier à ' . $K['base']['poidsJ7'] . ' %' : '') . ', + les commandes POS et webshop du jour (articles de leur ticket) · J−7 : tickets du ' . $j7];
+        'modele' => $K['modele'] !== null ? ['lu' => true, 'produits' => $K['base']['modele']['produits'] ?? 0, 'remplis' => $K['modele']['remplis']] : ['lu' => false],
+        'source' => ($K['modele'] !== null ? 'prévision : le Modèle de la semaine de TF Buddy pour ' . ($K['base']['modele']['produits'] ?? 0) . ' produits (sans marge de sécurité, sans ajustement J−7) ; les autres : ' : 'prévision (le Modèle de la semaine de TF Buddy demande le compte du magasin) : ') . 'ventes comptoir du panel (tickets moins ceux des commandes), les ' . $K['sem'] . ' derniers ' . PF_JOURS[$K['jour']] . 's heure par heure' . (($K['base']['poidsJ7'] ?? null) ? ', le dernier à ' . $K['base']['poidsJ7'] . ' %' : '') . ', + les commandes POS et webshop du jour (articles de leur ticket) · J−7 : tickets du ' . $j7];
 }
 
 /**
@@ -1060,7 +1175,11 @@ function wr_production_flux_cloture(): array
     if (count($l) > 3000) { http_response_code(422); return ['error' => 'trop de lignes']; }
     gpEcrire('pfCloture:' . $sid . ':' . $date, ['l' => $l, 'le' => date('c'), 'par' => mb_substr(trim((string) ($b['par'] ?? '')), 0, 80) ?: null]);
     $rep = 0.0; $jet = 0.0; $nC = 0; foreach ($l as $x) { $rep += $x['report']; $jet += $x['jete']; if ($x['compte'] !== null) { $nC++; } }
-    return ['ok' => true, 'lignes' => count($l), 'report' => round($rep, 1), 'jete' => round($jet, 1), 'comptes' => $nC];
+    // Une saisie (doublon 3) : la clôture valide aussi le rapprochement du jour de TF Buddy, quand il est complet.
+    $code = http_response_code();
+    $tfb = pfVersRetours($sid, $date, $l);
+    if (is_int($code)) { http_response_code($code); }
+    return ['ok' => true, 'lignes' => count($l), 'report' => round($rep, 1), 'jete' => round($jet, 1), 'comptes' => $nC, 'tfbuddy' => $tfb];
 }
 
 /**

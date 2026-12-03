@@ -15,3 +15,6 @@
 .pdt .pdt-compte { flex-wrap: wrap; justify-content: flex-end; }
 .pdt .pdt-compte .cai-case { font-size: 12px; white-space: nowrap; }
 .pdt td .sub { display: block; font-size: 11.5px; color: var(--muted); }
+/* L'aperçu d'un prix tapé (03/12/2026, un seul écrivain du prix) : la phrase du serveur, puis Confirmer / Annuler. */
+.pdt tr.pdt-apercu-l td { background: var(--table-head); }
+.pdt .pdt-apercu { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }

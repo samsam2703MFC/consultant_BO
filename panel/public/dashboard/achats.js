@@ -21,7 +21,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = (n, d) => n == null ? '—' : nf(n, d == null ? 2 : d) + ' €';
   const fQ = n => n == null ? '—' : (Math.abs(n - Math.round(n)) < 0.005 ? nf(Math.round(n)) : nf(n, 2));
@@ -56,12 +56,10 @@
     rec: null, detail: null, nv: null, stF: 'sous', inv: null, hist: null, hp: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/achats/' + action, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixePost: '/dashboard/achats/' });
+  const { get, post } = C;
+  const tfb = C.entetes;
 
   /** Lit une ressource (une fois ; `force` : relire). La clé range la réponse dans st.D. */
   function lire(cle, chemin, prm, force) {
@@ -128,20 +126,19 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = (h, cls) => `<section class="card table-card ach-carte${cls ? ' ' + cls : ''}"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="ach-res">${h}</p>`;
-  const attente = t => `<div class="ach-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t, 'ach-vide');
   const stepper = (act, id, n, max) => `<span class="ach-qte"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="-1" aria-label="Un de moins"${n <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0"${max ? ' max="' + max + '"' : ''} step="1" value="${n}" data-champ="${act}" data-id="${esc(id)}" aria-label="Quantité"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="1" aria-label="Un de plus">+</button></span>`;
   const ecartTxt = (e, zero) => e === 0 ? '<span class="ach-ok">✓</span>' : `<span class="${e < 0 ? (zero ? 'ach-ko' : 'ach-att') : 'ach-bleu'}">${e > 0 ? '+' : '−'} ${fQ(Math.abs(e))}</span>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  const magasinConnecte = C.connecte;
   function message() {
     if (!st.msg) { return ''; }
-    return `<div class="ach-msg ${st.msg.err ? 'ach-ko' : 'ach-ok'}">${esc(st.msg.err || st.msg.texte)}${st.msg.corps && st.msg.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="ach-msg ${st.msg.err ? 'ach-ko' : 'ach-ok'}">${esc(st.msg.err || st.msg.texte)}${st.msg.corps && st.msg.corps.refus ? C.LIEN : ''}</div>`;
   }
   /** TF Buddy ne donne pas ce qu'il faut : pourquoi, et la connexion du compte du magasin si c'est elle qui manque. */
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = ((D && D.refus) || err) && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card ach-refus"><p>${esc(texte)}</p><div class="ach-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="ach-aide">Les commandes, les conditions des fournisseurs et toutes les écritures (commander, réceptionner, inventorier) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme Vendre › Clients.</p></section>`;
+    return C.refus(texte, (D && D.refus) || err, `
+      <p class="ach-aide">Les commandes, les conditions des fournisseurs et toutes les écritures (commander, réceptionner, inventorier) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme Vendre › Clients.</p>`, 'ach');
   }
   /** La donnée d'une clé, ou ce qu'il faut montrer à sa place (lecture, refus). */
   function pret(cle, quoi) {
@@ -574,7 +571,7 @@
     switch (act) {
       case 'fermer': if (!(m && m.busy)) { st.mo = null; rendre(); } break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
       case 'cat': { const k = st.onglet + '|' + v, ouv = a.classList.contains('ferme'); st.ouv[k] = ouv; rendre(); break; }
       case 'plus': { const k = st.onglet + '|' + v; st.plus[k] = (st.plus[k] || PAS) + PAS * 3; rendre(); break; }

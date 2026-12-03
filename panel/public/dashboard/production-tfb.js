@@ -15,7 +15,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 4 : d }).replace(/\s/g, ' ');
   const fQ = n => n == null ? '—' : nf(n, Number.isInteger(+n) ? 0 : null);
   const fS = n => n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + fQ(Math.abs(n));
@@ -36,12 +36,10 @@
     m: { date: null, q: '', filtre: 'tous', duree: '', edit: null }, r: { date: null, filtre: 'tous', saisie: null, version: null, revue: null, retour: null } };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/production/' + action, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixePost: '/dashboard/production/' });
+  const { get, post } = C;
+  const tfb = C.entetes;
   function lire(cle, chemin, prm, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -68,20 +66,19 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="cai-res">${h}</p>`;
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   const seg = (act, L, on) => `<div class="seg cai-seg" role="group">${L.map(([k, l]) => `<button type="button" class="${String(k) === String(on) ? 'is-on' : ''}" data-act="${act}" data-v="${esc(k)}">${l}</button>`).join('')}</div>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  const magasinConnecte = C.connecte;
   const sansMagasin = quoi => magasinConnecte() ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
-    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = window.DashTfb && !magasinConnecte() ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(texte)}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="cai-aide">Le modèle de la semaine et le rapprochement ne s’ouvrent qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et les Produits.</p></section>`;
+    return C.refus(texte, !magasinConnecte(), `
+      <p class="cai-aide">Le modèle de la semaine et le rapprochement ne s’ouvrent qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et les Produits.</p>`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -313,7 +310,7 @@
     ev.preventDefault();
     switch (act) {
       case 'relire': st.D = {}; st.err = {}; st.r.saisie = null; st.r.version = null; st.r.revue = null; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       // Le modèle.
       case 'msem': st.m.date = +v === 0 ? AUJ() : decaler(st.m.date, +v); st.m.edit = null; st.msg = null; rendre(); R.modele(); break;
       case 'mfiltre': st.m.filtre = v; rendre(); break;

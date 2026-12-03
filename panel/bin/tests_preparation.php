@@ -100,6 +100,45 @@ verifie('commande payée : un ticket', prpCommande(cmd(104, 1, ['id_transaction'
 $R = prpResume([$c, $w, prpCommande(cmd(105, 2), 3), prpCommande(cmd(106, 1), 3)]);
 verifie('résumé : l’attente ne compte pas', $R['commandes'] === 3 && $R['attente'] === 1 && $R['aPreparer'] === 2 && $R['prete'] === 1 && $R['montant'] === 22.8, json_encode($R));
 
+echo "Un état, un calcul : la Liste et la Préparation (03/12/2026, audit des doublons, point 5)\n";
+$now = '2026-12-03 12:00';
+// La même commande, telle que la rendent les deux routes : client-orders (la Liste) et franchise/dashboard (la Préparation).
+$liste = static fn (array $o) => $o + ['id' => 1, 'pick_up_datetime' => '2026-12-03 11:00:00', 'id_order_status' => 1, 'order_status' => 'new', 'is_webshop' => false,
+    'id_transaction' => null, 'payment_status' => null, 'issuing_timestamp' => null, 'completion_timestamp' => null, 'non_collection_id_reason' => null];
+$prepa = static fn (array $o) => $o + ['id' => 1, 'pick_up_datetime' => '2026-12-03 11:00:00', 'id_order_status' => 1, 'channel' => 'internal', 'order_details' => ['payment' => ['method' => 'shop']]];
+$meme = static fn (array $a, array $b) => array_intersect_key($a, array_flip(['etat', 'texte', 'aPreparer', 'retard'])) === array_intersect_key($b, array_flip(['etat', 'texte', 'aPreparer', 'retard']));
+foreach ([
+    'nouvelle, l’heure passée' => [[], []],
+    'en production' => [['id_order_status' => 5, 'order_status' => 'in_production'], ['id_order_status' => 5]],
+    'prête' => [['id_order_status' => 2, 'order_status' => 'completed'], ['id_order_status' => 2]],
+    'encaissée, l’heure passée' => [['id_transaction' => 55], ['order_details' => ['transaction' => ['id' => 55], 'payment' => ['method' => 'shop']]]],
+    'encaissée d’avance, pour plus tard' => [['id_transaction' => 55, 'pick_up_datetime' => '2026-12-03 16:00:00'], ['id_transaction' => 55, 'pick_up_datetime' => '2026-12-03 16:00:00']],
+    'webshop, paiement en ligne pas confirmé' => [['is_webshop' => true, 'payment_status' => 'pending'], ['channel' => 'webshop', 'order_details' => ['payment' => ['method' => 'stripe', 'status' => 'pending']]]],
+    'pas retirée' => [['id_order_status' => 4, 'order_status' => 'unpicked'], ['id_order_status' => 4]],
+] as $nom => [$a, $b]) {
+    $A = $liste($a); $B = $prepa($b);
+    $ea = cmdEtat($A, substr($A['pick_up_datetime'], 0, 16), $now); $eb = cmdEtat($B, substr($B['pick_up_datetime'], 0, 16), $now);
+    verifie('même état des deux routes : ' . $nom . ' (' . $ea['texte'] . ')', $meme($ea, $eb), json_encode([$ea, $eb], JSON_UNESCAPED_UNICODE));
+}
+$e = cmdEtat($liste([]), '2026-12-03 11:00', $now);
+verifie('nouvelle, l’heure passée : « à préparer », en retard', $e['etat'] === 'nouvelle' && $e['texte'] === 'à préparer' && $e['aPreparer'] && $e['retard']);
+$e = cmdEtat($liste(['id_transaction' => 55]), '2026-12-03 11:00', $now);
+verifie('encaissée l’heure passée : remise, hors de « à préparer »', $e['etat'] === 'remise' && !$e['aPreparer'] && !$e['retard']);
+verifie('remise d’une livraison : « livrée »', cmdEtat($liste(['id_order_status' => 3]), '2026-12-03 11:00', $now, true)['texte'] === 'livrée');
+verifie('paiement en attente : hors de « à préparer » ; commencée quand même : en production', !cmdEtat($liste(['is_webshop' => true, 'payment_status' => 'pending']), '2026-12-03 13:00', $now)['aPreparer']
+    && cmdEtat($liste(['is_webshop' => true, 'payment_status' => 'pending', 'id_order_status' => 5]), '2026-12-03 13:00', $now)['etat'] === 'production');
+verifie('payée au retrait, en attente : pas « paiement en attente »', cmdEtat($prepa(['channel' => 'webshop', 'order_details' => ['payment' => ['method' => 'pay_at_pickup', 'status' => 'pending']]]), '2026-12-03 13:00', $now)['etat'] === 'nouvelle');
+verifie('annulée : à part', cmdEtat($liste(['non_collection_id_reason' => 2]), '2026-12-03 11:00', $now)['etat'] === 'annulee');
+$t = prpCommande(cmd(107, 1, ['pick_up_datetime' => '2026-12-03 09:00:00', 'id_transaction' => 901]), 3, $now);
+verifie('Préparation : encaissée l’heure passée, remise comme dans la Liste, plus modifiable ici', $t['etat'] === 'remise' && $t['etatTexte'] === 'remise' && !$t['aPreparer'] && !$t['modifiable']);
+$n = prpCommande(cmd(108, 1, ['pick_up_datetime' => '2026-12-03 09:00:00']), 3, $now);
+verifie('Préparation : nouvelle, l’heure passée : à préparer, en retard', $n['etat'] === 'nouvelle' && $n['etatTexte'] === 'à préparer' && $n['retard'] && $n['modifiable']);
+$C3 = [$c, $w, $t, $n, prpCommande(cmd(109, 2), 3, $now)];
+$R = prpResume($C3);
+verifie('« à préparer » : le calcul commun (en production + nouvelle ; ni attente, ni remise, ni prête)', $R['aPreparer'] === 2 && $R['aPreparer'] === cmdEtatAPreparer($C3) && $R['remise'] === 1, json_encode($R));
+$P = prpAProduireDe($C3);
+verifie('« À produire » : les lignes des seules commandes à préparer, additionnées', count($P) === 1 && $P[0]['nom'] === 'Croissant' && $P[0]['quantite'] === 8.0, json_encode($P, JSON_UNESCAPED_UNICODE));
+
 echo "La journée et le catalogue\n";
 $GLOBALS['rep']['GET /panel/shops/3/franchise/dashboard?date=2026-12-03'] = [200, ['success' => true, 'data' => ['date' => '2026-12-03',
     'orders' => [cmd(101, 5), cmd(105, 2), cmd(106, 1, ['pick_up_datetime' => '2026-12-03 09:00:00'])], 'preparation_orders' => [['id' => 101], ['id' => 106]],
@@ -108,7 +147,7 @@ $GLOBALS['rep']['GET /panel/shops/3/franchise/dashboard?date=2026-12-03'] = [200
     'delivery' => ['routes' => [['id' => 7, 'name' => 'Tournée matin', 'start_time' => '09:30:00', 'order_count' => 1, 'sites' => [['id' => 71, 'offices' => [['id' => 42, 'site_id' => 71, 'name' => 'Bureau Test', 'orders' => [['id' => 101]]]]]]]], 'unassigned' => [['id' => 1]], 'invalid_assignments' => 2]]]];
 $J = lit('jour', ['date' => '2026-12-03']);
 verifie('jour : les commandes dans l’ordre du retrait', ($J['ok'] ?? false) && array_column($J['commandes'], 'id') === [106, 101, 105], json_encode(array_column($J['commandes'] ?? [], 'id')));
-verifie('jour : à préparer, production, réglages', $J['aPreparerIds'] === [101, 106] && $J['production'][0]['quantite'] === 8.0 && $J['reglages']['heure'] === '16:00' && $J['reglages']['version'] === 3);
+verifie('jour : à préparer, production, réglages', $J['aPreparerIds'] === [106, 101] && $J['production'][0]['quantite'] === 8.0 && $J['reglages']['heure'] === '16:00' && $J['reglages']['version'] === 3);
 verifie('jour : la tournée et ses bureaux', $J['tournees'][0]['nom'] === 'Tournée matin' && $J['tournees'][0]['depart'] === '09:30' && $J['tournees'][0]['bureaux'][0]['nom'] === 'Bureau Test');
 verifie('jour : à placer, affectations à revoir', $J['aPlacer'] === 1 && $J['invalides'] === 2);
 $GLOBALS['jeton'] = null;

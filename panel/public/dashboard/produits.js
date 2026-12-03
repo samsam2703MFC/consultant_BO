@@ -1,6 +1,8 @@
 /* Dashboard magasin › Vendre › Produits, les onglets repris de TF Buddy (03/12/2026, module 4 du transfert ; Sam :
  * « fais tout »). Développement reste la page du dashboard (dashboard.js, rendProduits) ; ce module rend les cinq autres :
- *   - TARIFS : le prix de chaque produit et de chaque portion, à changer sur place ; le coût, le coefficient face à celui
+ *   - TARIFS : le prix de chaque produit et de chaque portion, à changer sur place (un aperçu d'abord : l'arrondi aux 5
+ *     centimes, le maximum du réseau, la même phrase que « Adapter mon prix de vente » de la fiche produit — un seul
+ *     écrivain du prix, pxpEcrire, audit des doublons du 03/12/2026, doublon 4) ; le coût, le coefficient face à celui
  *     de la catégorie (vert au-dessus, ocre à 70 % au moins, bordeaux en dessous), le prix conseillé, la marge, l'état en
  *     caisse ; le coût élément par élément ; la liste des prix en PDF ;
  *   - EN CAISSE : ce que la caisse peut vendre aujourd'hui, et pour les autres, pourquoi (prix, période, stock…), qui peut
@@ -18,7 +20,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fQ = n => n == null ? '—' : nf(n, Number.isInteger(+n) ? 0 : 2);
@@ -44,12 +46,10 @@
     s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: null, au: null, sens: 'all', type: '' }, w: { du: null, au: null, filtre: 'tous' } };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/produits/' + action, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixePost: '/dashboard/produits/' });
+  const { get, post } = C;
+  const tfb = C.entetes;
   function lire(cle, chemin, prm, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -91,20 +91,19 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="cai-res">${h}</p>`;
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   const seg = (act, L, on) => `<div class="seg cai-seg" role="group">${L.map(([k, l]) => `<button type="button" class="${String(k) === String(on) ? 'is-on' : ''}" data-act="${act}" data-v="${esc(k)}">${l}</button>`).join('')}</div>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  const magasinConnecte = C.connecte;
   const sansMagasin = quoi => magasinConnecte() ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
-    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = ((D && D.refus) || err) && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(texte)}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="cai-aide">En caisse et le stock ne s’ouvrent qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et Achats.</p></section>`;
+    return C.refus(texte, (D && D.refus) || err, `
+      <p class="cai-aide">En caisse et le stock ne s’ouvrent qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et Achats.</p>`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -121,15 +120,25 @@
   const margeTxt = m => m == null ? '<span class="cai-faible">—</span>' : `<span class="${m < 0 ? 'cai-ko' : ''}">${fP(m)}</span>`;
 
   /* ── Tarifs ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-  const T_FILTRES = [['tous', 'Tous', 'n'], ['sansPrix', 'Sans prix', 'sansPrix'], ['sousCoef', 'Sous le coefficient', 'sousCoef'], ['margeNegative', 'Marge négative', 'margeNegative'], ['coutManquant', 'Coût à compléter', 'coutManquant'], ['pasEnCaisse', 'Pas en caisse', 'pasEnCaisse']];
-  const tGarde = (p, f) => f === 'sansPrix' ? !(p.prix > 0) && !p.portions.length : f === 'sousCoef' ? p.coefEtat === 'ko' : f === 'margeNegative' ? p.marge != null && p.marge < 0
+  const T_FILTRES = [['tous', 'Tous', 'n'], ['horsMax', 'Au-dessus du maximum', 'horsMax'], ['sansPrix', 'Sans prix', 'sansPrix'], ['sousCoef', 'Sous le coefficient', 'sousCoef'], ['margeNegative', 'Marge négative', 'margeNegative'], ['coutManquant', 'Coût à compléter', 'coutManquant'], ['pasEnCaisse', 'Pas en caisse', 'pasEnCaisse']];
+  const tGarde = (p, f) => f === 'horsMax' ? p.horsMax != null || p.portions.some(o => o.horsMax != null) : f === 'sansPrix' ? !(p.prix > 0) && !p.portions.length : f === 'sousCoef' ? p.coefEtat === 'ko' : f === 'margeNegative' ? p.marge != null && p.marge < 0
     : f === 'coutManquant' ? p.coutEtat !== 'complet' : f === 'pasEnCaisse' ? p.caisse === false : true;
-  function prixCase(type, id, produit, prix, max) {
+  function prixCase(type, id, produit, prix, max, hors) {
     const e = st.t.edit;
     if (e && e.type === type && e.id === id) {
       return `<span class="pdt-edit"><input class="input pdt-prix" id="pdt-prix" inputmode="decimal" value="${esc(e.val)}" aria-label="Nouveau prix TTC"${max ? ` title="maximum du réseau : ${fE(max)}"` : ''}><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-ok"${st.busy ? ' disabled' : ''}>OK</button><button type="button" class="linklike" data-act="prix-annuler">annuler</button></span>`;
     }
-    return `<button type="button" class="linklike pdt-px${prix > 0 ? '' : ' cai-ko'}" data-act="prix" data-type="${type}" data-id="${id}" data-p="${produit}" title="changer le prix">${prix > 0 ? fE(prix) : 'sans prix'}</button>`;
+    // Un prix que TF Buddy porte au-dessus du maximum du réseau : en bordeaux, la phrase du serveur au survol (pxpHorsMaxTexte).
+    return `<button type="button" class="linklike pdt-px${prix > 0 && !hors ? '' : ' cai-ko'}" data-act="prix" data-type="${type}" data-id="${id}" data-p="${produit}" title="${esc(hors || 'changer le prix')}">${prix > 0 ? fE(prix) : 'sans prix'}</button>`;
+  }
+  /** L'aperçu d'un prix tapé (POST …/prix, apercu) : la phrase du serveur, la même que dans la fiche produit ; « Confirmer
+   *  ce prix » seulement s'il s'écrit (dans les règles, compte du magasin connecté). */
+  function apercuLigne(type, id) {
+    const e = st.t.edit;
+    if (!e || e.type !== type || e.id !== id || !e.apercu) { return ''; }
+    const A = e.apercu, pret = A.ok && A.magasin;
+    return `<tr class="pdt-apercu-l"><td colspan="9"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}</span>
+      <span class="cai-btns">${pret ? `<button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-confirmer"${st.busy ? ' disabled' : ''}>Confirmer ce prix</button>` : ''}${A.ok && !A.magasin && window.DashTfb ? '<button type="button" class="btn btn--sm" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="prix-annuler">Annuler</button></span></div></td></tr>`;
   }
   function pageTarifs() {
     const [D, vide] = pret('tarifs', 'les tarifs');
@@ -138,7 +147,7 @@
     const S = D.resume, L = D.produits;
     const cats = [...new Set(L.map(p => p.categorie))];
     const outils2 = `<select class="input cai-sel" data-champ="tcat" aria-label="Catégorie"><option value="">Toutes les catégories</option>${cats.map(c => `<option${c === st.t.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` + outils;
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes.`);
+    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum du réseau</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes, arrondi aux 5 centimes, après un aperçu.`);
     const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-sp"></span>PDF ${langues()}<button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix</button></div>`;
     const q = norm(st.t.q);
     const V = L.filter(p => tGarde(p, st.t.filtre) && (!st.t.cat || p.categorie === st.t.cat) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
@@ -147,12 +156,12 @@
       if (p.categorie !== cat) { cat = p.categorie; h += `<tr class="pdt-cat"><td colspan="9">${esc(cat)}<span class="cai-faible"> · coefficient ${nf(p.coefCible, 2)}</span></td></tr>`; }
       const caisse = p.caisse === true ? '<span class="cai-ok">vendable</span>' : p.caisse === false ? `<button type="button" class="linklike cai-ko" data-act="pourquoi" data-id="${p.id}">pas en caisse</button>` : '<span class="cai-faible">—</span>';
       h += `<tr><td>${esc(p.nom)}${p.periodes.length ? `<span class="sub">${esc(p.periodes.join(' · '))}</span>` : ''}</td>
-        <td class="num">${p.portions.length && !(p.prix > 0) ? '<span class="cai-faible">par portion</span>' : prixCase('prix', p.id, p.id, p.prix, p.max)}</td><td class="num cai-faible">${p.max ? fE(p.max) : '—'}</td>
+        <td class="num">${p.portions.length && !(p.prix > 0) ? '<span class="cai-faible">par portion</span>' : prixCase('prix', p.id, p.id, p.prix, p.max, p.horsMax)}</td><td class="num cai-faible">${p.max ? fE(p.max) : '—'}</td>
         <td class="num">${p.cout != null ? `<button type="button" class="linklike" data-act="cout" data-id="${p.id}">${fE(p.cout)}</button>${p.coutEtat === 'partiel' ? '<span class="sub cai-att">partiel</span>' : ''}` : '<span class="cai-att">à compléter</span>'}</td>
-        <td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td><td class="num">${p.conseille != null ? fE(p.conseille) : '—'}</td><td class="num">${margeTxt(p.marge)}</td><td>${caisse}</td><td class="num">${p.tva} %</td></tr>`;
+        <td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td><td class="num">${p.conseille != null ? fE(p.conseille) : '—'}</td><td class="num">${margeTxt(p.marge)}</td><td>${caisse}</td><td class="num">${p.tva} %</td></tr>${apercuLigne('prix', p.id)}`;
       p.portions.forEach(o => {
-        h += `<tr class="pdt-portion"><td>${esc(o.nom)}${o.pret ? '' : '<span class="sub cai-att">pas prête à la vente</span>'}${!o.aSonPrix ? '<span class="sub cai-att">prix à fixer</span>' : ''}</td><td class="num">${prixCase('portion', o.id, p.id, o.prix, o.max)}</td><td class="num cai-faible">${o.max ? fE(o.max) : '—'}</td>
-          <td class="num">${o.cout != null ? fE(o.cout) : '<span class="cai-faible">—</span>'}</td><td class="num">${coefTxt(o.coef, o.coefEtat, p.coefCible)}</td><td class="num">—</td><td class="num">${margeTxt(o.marge)}</td><td></td><td></td></tr>`;
+        h += `<tr class="pdt-portion"><td>${esc(o.nom)}${o.pret ? '' : '<span class="sub cai-att">pas prête à la vente</span>'}${!o.aSonPrix ? '<span class="sub cai-att">prix à fixer</span>' : ''}</td><td class="num">${prixCase('portion', o.id, p.id, o.prix, o.max, o.horsMax)}</td><td class="num cai-faible">${o.max ? fE(o.max) : '—'}</td>
+          <td class="num">${o.cout != null ? fE(o.cout) : '<span class="cai-faible">—</span>'}</td><td class="num">${coefTxt(o.coef, o.coefEtat, p.coefCible)}</td><td class="num">—</td><td class="num">${margeTxt(o.marge)}</td><td></td><td></td></tr>${apercuLigne('portion', o.id)}`;
       });
     });
     if (!V.length) { h = `<tr><td colspan="9" class="cai-plus">Aucun produit ne correspond.</td></tr>`; }
@@ -315,10 +324,20 @@
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
+  const corpsPrix = e => e.type === 'portion' ? { id: e.id, produit: e.produit, prix: e.val } : { id: e.id, prix: e.val };
+  /** Le prix tapé : l'aperçu d'abord (ce qui sera écrit, arrondi, face au maximum), rien n'est écrit. */
+  function apercuPrix() {
+    const e = st.t.edit; if (!e || st.busy) { return; }
+    st.busy = true; st.msg = null; rendre();
+    post(e.type === 'portion' ? 'portion' : 'prix', Object.assign(corpsPrix(e), { apercu: 1 }))
+      .then(d => { if (st.t.edit === e) { e.apercu = d; } })
+      .catch(x => { if (st.t.edit === e) { e.apercu = { ok: false, texte: x.message }; } })
+      .finally(() => { st.busy = false; rendre(); });
+  }
+  /** « Confirmer ce prix » : l'écriture, le message du serveur (le même que dans la fiche produit). */
   function enregistrerPrix() {
-    const e = st.t.edit; if (!e) { return; }
-    const corps = e.type === 'portion' ? { id: e.id, produit: e.produit, prix: e.val } : { id: e.id, prix: e.val };
-    ecrire(e.type === 'portion' ? 'portion' : 'prix', corps, d => `Prix de ${d.nom} : ${fE(d.prix)}${d.avant != null ? ' (avant ' + fE(d.avant) + ')' : ''}${d.marge != null ? ', marge ' + fP(d.marge) : ''}.`,
+    const e = st.t.edit; if (!e || !e.apercu || !e.apercu.ok) { return; }
+    ecrire(e.type === 'portion' ? 'portion' : 'prix', corpsPrix(e), d => d.message || `Prix de ${d.nom} : ${fE(d.prix)}.`,
       () => { st.t.edit = null; delete st.D.tarifs; delete st.D.caisse; R.tarifs(true); });
   }
   function enregistrerCompte() {
@@ -339,7 +358,7 @@
     switch (act) {
       case 'fermer': st.mo = null; rendre(); break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
       case 'lang': st.lang = v; rendre(); break;
       // Tarifs.
@@ -348,7 +367,8 @@
         const val = o ? o.prix : p ? p.prix : null; st.t.edit = { type: a.dataset.type, id, produit: +a.dataset.p, val: val > 0 ? String(val.toFixed(2)) : '' }; st.msg = null; rendre();
         const i = st.el.querySelector('#pdt-prix'); if (i) { i.focus(); i.select(); } break; }
       case 'prix-annuler': st.t.edit = null; rendre(); break;
-      case 'prix-ok': enregistrerPrix(); break;
+      case 'prix-ok': apercuPrix(); break;
+      case 'prix-confirmer': enregistrerPrix(); break;
       case 'cout': { const p = (st.D.tarifs.produits || []).find(x => x.id === id); st.mo = { type: 'cout', id, nom: p ? p.nom : '' }; rendre(); R.cout(id); break; }
       case 'tarifs-pdf': doc({ type: 'tarifs', lang: st.lang, date: (st.D.tarifs && st.D.tarifs.date) || AUJ(), categories: st.t.cat && st.D.tarifs ? String((st.D.tarifs.produits.find(p => p.categorie === st.t.cat) || {}).idCat || '') : '' }); break;
       case 'pourquoi': st.c.filtre = 'tous'; st.c.ouvert = id; st.c.q = ''; allerOnglet('caisse'); R.detail(id); break;
@@ -382,7 +402,7 @@
     if (t.id === 'pdt-tq') { st.t.q = val; rendre(); return; }
     if (t.id === 'pdt-cq') { st.c.q = val; rendre(); return; }
     if (t.id === 'pdt-sq') { st.s.q = val; rendre(); return; }
-    if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; return; }
+    if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; if (st.t.edit.apercu) { delete st.t.edit.apercu; rendre(); } return; }
     if (t.id === 'pdt-compte' && st.s.edit) { const avant = /^\d{1,8}$/.test(String(st.s.edit.val).trim()); st.s.edit.val = val; if (avant !== /^\d{1,8}$/.test(val.trim())) { rendre(); } return; }
     if (!c) { return; }
     switch (c) {
@@ -394,7 +414,7 @@
     }
   }
   function touche(ev) {
-    if (ev.key === 'Enter' && ev.target.id === 'pdt-prix') { ev.preventDefault(); enregistrerPrix(); }
+    if (ev.key === 'Enter' && ev.target.id === 'pdt-prix') { ev.preventDefault(); apercuPrix(); }
     if (ev.key === 'Escape' && (st.t.edit || st.s.edit || st.mo)) { st.t.edit = null; st.s.edit = null; st.mo = null; rendre(); }
   }
 

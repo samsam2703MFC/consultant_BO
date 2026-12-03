@@ -54,6 +54,8 @@ function bancFacDepart(): array
         [802, -21, [[6, 2], [4, 12]], 0, -15, 'envoyee'], [801, -18, [[1, 12], [2, 12], [8, 12]], 0, null, null], [807, -12, [[5, 20], [4, 20]], 0, -3, null],
         [800, -8, [[6, 2], [8, 10]], 1, null, null], [803, -5, [[7, 4], [1, 4]], 0, null, null], [809, -3, [[6, 1], [4, 6]], 0, -3, null],
         [804, -2, [[1, 6], [8, 6]], 1, null, null], [802, -1, [[5, 24], [4, 24]], 0, null, null],
+        // Une facture différée de 800 restée impayée après son échéance (03/12/2026, doublon 8 : échu et à échoir chez le même client).
+        [800, -50, [[6, 2], [4, 8]], 1, null, 'envoyee'],
     ];
     $F = []; $n = 0; $P = bancFacProduits();
     foreach ($E as [$cl, $dec, $L, $diff, $paye, $pep]) {

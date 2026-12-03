@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+require_once __DIR__ . '/commandes_etat.php';   // l'état d'une commande, le même que la Liste (03/12/2026)
 
 /**
  * COMMANDES › PRÉPARATION ET NOUVELLE COMMANDE (03/12/2026, module 6 du transfert de TF Buddy, « fais tout » ;
@@ -25,6 +27,10 @@ require_once __DIR__ . '/doc_magasin.php';
  *      à la suite ; celles d'une tournée et d'un bureau restent les PDF de TF Buddy.
  *   6. L'heure limite de commande se lit et se change (la version lue part avec ; 409 : relire).
  *   7. Le rail garde son nombre (Commandes : à préparer aujourd'hui) ; rien de nouveau au téléphone.
+ *   8. Un état, un calcul (03/12/2026, audit des doublons, point 5 ; docs/maquettes/commandes-un-etat) : l'état d'une
+ *      commande et « à préparer » viennent de cmdEtat (commandes_etat.php), la règle de la Liste aussi ; « À produire »
+ *      additionne les lignes des commandes à préparer de cette règle ; les fiches de préparation, ces commandes-là. Les
+ *      changements d'état ne se font qu'ici ; la Liste y renvoie.
  *
  * Tout passe par l'API de TF Buddy, jamais par la base ; rien n'est gardé ici. Les routes `/panel/shops/{s}/franchise/…`
  * ne répondent qu'au compte TF Buddy du magasin (`tfb_magasin.php`) ; toute écriture l'exige.
@@ -35,8 +41,8 @@ require_once __DIR__ . '/doc_magasin.php';
  * Préfixe des fonctions : prp.
  */
 
-/** `id_order_status` de TF Buddy → [clé, texte]. */
-const PRP_ETATS = [1 => ['nouvelle', 'nouvelle'], 5 => ['production', 'en production'], 2 => ['prete', 'prête'], 3 => ['remise', 'remise'], 4 => ['nonretiree', 'non retirée']];
+/** `id_order_status` de TF Buddy → [clé, texte] : les passages et le journal ; l'état montré vient de cmdEtat. */
+const PRP_ETATS = [1 => ['nouvelle', 'à préparer'], 5 => ['production', 'en production'], 2 => ['prete', 'prête'], 3 => ['remise', 'remise'], 4 => ['nonretiree', 'pas retirée']];
 /** Les passages que TF Buddy permet (`preparation-status`). */
 const PRP_PASSAGES = ['1>5', '5>2', '2>5', '5>1'];
 const PRP_PAIEMENTS = ['shop' => 'au retrait', 'pay_at_pickup' => 'au retrait', 'company_invoice' => 'sur facture', 'online' => 'en ligne', 'stripe' => 'en ligne'];
@@ -87,8 +93,8 @@ function prpAdresse($a): ?string
     return $t !== '' ? $t : null;
 }
 
-/** Une commande de TF Buddy, mise en forme ; null si elle n'est pas de ce magasin. */
-function prpCommande(array $o, int $shop): ?array
+/** Une commande de TF Buddy, mise en forme ; null si elle n'est pas de ce magasin. `$now` : « AAAA-MM-JJ HH:MM ». */
+function prpCommande(array $o, int $shop, ?string $now = null): ?array
 {
     $id = (int) ($o['id'] ?? 0);
     if ($id <= 0 || (int) ($o['id_shop'] ?? $shop) !== $shop) { return null; }
@@ -97,18 +103,19 @@ function prpCommande(array $o, int $shop): ?array
     $canal = ($o['channel'] ?? 'internal') === 'webshop' ? 'webshop' : 'magasin';
     $methode = pclTexte($d['payment']['method'] ?? $o['webshop_payment_method'] ?? '');
     $pStatut = pclTexte($d['payment']['status'] ?? $o['webshop_payment_status'] ?? '');
-    $attente = $canal === 'webshop' && $methode === 'stripe' && $pStatut === 'pending';
-    [$cle, $texte] = PRP_ETATS[$st] ?? ['inconnu', pclTexte($o['order_status'] ?? '') ?: 'état inconnu'];
-    if ($attente) { [$cle, $texte] = ['attente', 'paiement en ligne en attente']; }
+    $retraitLu = prpRetrait($o['pick_up_datetime'] ?? null);
+    $mode = pclTexte($d['fulfilment']['mode'] ?? $o['webshop_fulfilment_mode'] ?? '');
+    // L'état : la règle commune à la Liste et à la Préparation (commandes_etat.php).
+    $E = cmdEtat($o, $retraitLu ?? '', $now ?? cmdEtatMaintenant(), $mode === 'delivery');
+    $attente = $E['etat'] === 'attente';
     $ctx = is_array($d['shopping_context'] ?? null) ? $d['shopping_context'] : [];
     $payeur = is_array($d['payer'] ?? null) && ($d['payer']['mode'] ?? 'person') === 'company' ? (pclTexte($d['payer']['name'] ?? '') ?: null) : null;
     $cu = is_array($d['customer'] ?? null) ? $d['customer'] : [];
-    $retrait = prpRetrait($o['pick_up_datetime'] ?? null);
+    $retrait = $retraitLu;
     $ticket = (int) ($d['transaction']['id'] ?? $o['id_transaction'] ?? 0) ?: null;
     $L = array_values(array_map('prpLigne', array_filter((array) ($o['products'] ?? []), 'is_array')));
     $montant = prpN($o['total_value'] ?? null) ?? round(array_sum(array_map(static fn ($l) => $l['montant'] ?? 0, $L)), 2);
-    $mode = pclTexte($d['fulfilment']['mode'] ?? $o['webshop_fulfilment_mode'] ?? '');
-    return ['id' => $id, 'statut' => $st, 'etat' => $cle, 'etatTexte' => $texte, 'canal' => $canal, 'ref' => pclTexte($o['webshop_reference'] ?? '') ?: null,
+    return ['id' => $id, 'statut' => $st, 'etat' => $E['etat'], 'etatTexte' => $E['texte'], 'ton' => $E['ton'], 'aPreparer' => $E['aPreparer'], 'retard' => $E['retard'], 'canal' => $canal, 'ref' => pclTexte($o['webshop_reference'] ?? '') ?: null,
         'client' => pclTexte($cu['name'] ?? '') ?: (pclTexte($o['client_name'] ?? '') ?: 'client sans nom'), 'clientId' => (int) ($o['id_client'] ?? 0) ?: null,
         'payeur' => $payeur, 'tva' => $payeur !== null ? (pclTexte($d['payer']['tax_number'] ?? '') ?: null) : null,
         'bureau' => !empty($ctx['office_id']) ? (pclTexte($ctx['office_name'] ?? '') ?: 'bureau n° ' . (int) $ctx['office_id']) : null,
@@ -120,29 +127,43 @@ function prpCommande(array $o, int $shop): ?array
         'contact' => ['email' => pclTexte($cu['email'] ?? '') ?: null, 'tel' => pclTexte($cu['phone'] ?? '') ?: null, 'adresse' => prpAdresse($cu['address'] ?? null)],
         'livraison' => ['mode' => $mode === 'delivery' ? 'livraison' : ($mode === 'collect' ? 'retrait' : null), 'creneau' => pclTexte($d['fulfilment']['slot_label'] ?? '') ?: null,
             'adresse' => prpAdresse($d['fulfilment']['address'] ?? null)],
-        'lignes' => $L, 'modifiable' => $canal === 'magasin' && in_array($st, [1, 5], true)];
+        'lignes' => $L, 'modifiable' => $canal === 'magasin' && in_array($st, [1, 5], true) && $E['aPreparer']];
 }
 
-/** Une ligne de la production du jour (`production[]`) : les produits de toutes les commandes à préparer. */
-function prpAProduire(array $p): array
-{
-    $l = prpLigne($p);
-    return ['produit' => $l['produit'], 'nom' => $l['nom'], 'portion' => $l['portion'], 'quantite' => $l['quantite'], 'piece' => $l['piece'], 'poids' => $l['poids'], 'options' => $l['options']];
-}
-
-/** Le résumé : chaque état, ce qui reste à préparer. Un paiement en ligne en attente ne compte pas comme une commande. */
+/** Le résumé : chaque état, ce qui reste à préparer (cmdEtatAPreparer, le calcul de la Liste et du rail). Un paiement en
+ *  ligne en attente ne compte pas comme une commande. */
 function prpResume(array $C): array
 {
-    $r = ['commandes' => 0, 'nouvelle' => 0, 'production' => 0, 'prete' => 0, 'remise' => 0, 'nonretiree' => 0, 'attente' => 0, 'inconnu' => 0, 'aPreparer' => 0, 'montant' => 0.0];
+    $r = ['commandes' => 0, 'nouvelle' => 0, 'production' => 0, 'prete' => 0, 'remise' => 0, 'nonretiree' => 0, 'attente' => 0, 'inconnu' => 0, 'aPreparer' => cmdEtatAPreparer($C), 'montant' => 0.0];
     foreach ($C as $c) {
         $r[$c['etat']] = ($r[$c['etat']] ?? 0) + 1;
         if ($c['etat'] === 'attente') { continue; }
         $r['commandes']++;
         $r['montant'] += (float) $c['montant'];
-        $r['aPreparer'] += in_array($c['etat'], ['nouvelle', 'production'], true) ? 1 : 0;
     }
     $r['montant'] = round($r['montant'], 2);
     return $r;
+}
+
+/**
+ * « À produire » (03/12/2026, audit des doublons, point 5) : les lignes des commandes à préparer (la règle commune),
+ * additionnées par produit, portion, options et poids. Une commande encaissée l'heure passée (remise pour la règle) n'y
+ * est plus, même si TF Buddy la garde dans sa propre liste.
+ */
+function prpAProduireDe(array $C): array
+{
+    $P = [];
+    foreach ($C as $c) {
+        if (empty($c['aPreparer'])) { continue; }
+        foreach ($c['lignes'] as $l) {
+            $k = $l['produit'] . '|' . $l['portion'] . '|' . $l['poids'] . '|' . implode('·', $l['options']);
+            $P[$k] ??= ['produit' => $l['produit'], 'nom' => $l['nom'], 'portion' => $l['portion'], 'quantite' => 0.0, 'piece' => $l['piece'], 'poids' => $l['poids'], 'options' => $l['options']];
+            $P[$k]['quantite'] = round($P[$k]['quantite'] + $l['quantite'], 4);
+        }
+    }
+    $P = array_values($P);
+    usort($P, static fn ($a, $b) => strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])) ?: strcmp((string) $a['portion'], (string) $b['portion']));
+    return $P;
 }
 
 /** La journée lue (`franchise/dashboard?date=`) : [journée | null, réponse]. */
@@ -153,11 +174,12 @@ function prpJourLu(int $shop, string $date): array
     if (!is_array($o) || !is_array($o['orders'] ?? null)) { return [null, $r + ['refus' => $r['refus'] ?? false]]; }
     if (isset($o['date']) && $o['date'] !== $date) { return [null, ['code' => 502, 'corps' => null, 'refus' => false]]; }
     $C = [];
-    foreach ($o['orders'] as $x) { if (is_array($x) && ($c = prpCommande($x, $shop)) !== null) { $C[] = $c; } }
+    $now = cmdEtatMaintenant();
+    foreach ($o['orders'] as $x) { if (is_array($x) && ($c = prpCommande($x, $shop, $now)) !== null) { $C[] = $c; } }
     usort($C, static fn ($a, $b) => [$a['retrait'] ?? '9', $a['id']] <=> [$b['retrait'] ?? '9', $b['id']]);
-    $prep = array_values(array_filter(array_map(static fn ($x) => is_array($x) ? (int) ($x['id'] ?? 0) : 0, (array) ($o['preparation_orders'] ?? []))));
-    $P = array_values(array_filter(array_map(static fn ($p) => is_array($p) ? prpAProduire($p) : null, (array) ($o['production'] ?? []))));
-    usort($P, static fn ($a, $b) => strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])) ?: strcmp((string) $a['portion'], (string) $b['portion']));
+    // À préparer et à produire : la règle commune (cmdEtat), plus les listes de TF Buddy (`preparation_orders`, `production`).
+    $prep = array_values(array_map(static fn ($c) => $c['id'], array_filter($C, static fn ($c) => $c['aPreparer'])));
+    $P = prpAProduireDe($C);
     $s = is_array($o['settings'] ?? null) ? $o['settings'] : [];
     $T = [];
     foreach ((array) ($o['delivery']['routes'] ?? []) as $t) {
@@ -322,8 +344,7 @@ function ep_preparation_document(): void
         $C = array_values(array_filter($C, static fn ($c) => $c['id'] === $id));
         if ($C === []) { $json(404, 'Cette commande n’est pas dans la journée de ce magasin.'); }
     } else {
-        $ids = $J['aPreparerIds'];
-        $C = array_values(array_filter($C, static fn ($c) => $ids !== [] ? in_array($c['id'], $ids, true) : in_array($c['etat'], ['nouvelle', 'production'], true)));
+        $C = array_values(array_filter($C, static fn ($c) => $c['aPreparer']));   // la règle commune (cmdEtat)
     }
     $html = prpDocFiches($C, $m, $date, $type === 'fiche');
     dmSortie($html, $type === 'fiche' ? dmFichier('Fiche-de-preparation', (string) $C[0]['id']) : dmFichier('Fiches-de-preparation', dmCourt($m), $date),
@@ -384,18 +405,6 @@ function prpDocFiches(array $C, array $m, string $date, bool $une): string
 }
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
-
-function prpJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'commandes', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
-
-/** Un refus de TF Buddy, dit au magasin (409 : relire). */
-function prpEchec(array $r, string $quoi, string $conflit): array
-{
-    if (empty($r['refus']) && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . $conflit, 'relire' => true]; }
-    return achEchec($r, $quoi);
-}
 
 /** Le client choisi : un client de ce magasin (particulier ou entreprise) ; [id, nom] ou null. */
 function prpClient(int $shop, $id): ?array
@@ -485,8 +494,8 @@ function wr_preparation(string $action): array
             if (!in_array($de . '>' . $vers, PRP_PASSAGES, true)) { return $mal('ce passage n’existe pas (nouvelle → en production → prête, un pas en arrière)'); }
             if ($emp === null) { return achSansMagasin('changer l’état d’une commande'); }
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/orders/' . $id . '/preparation-status', ['expected_status' => $de, 'target_status' => $vers]);
-            if (!$ok) { return prpEchec($r, 'ce changement', 'la commande a changé d’état depuis la lecture : relisez.'); }
-            prpJournal($shop, 'commande n° ' . $id . ' : ' . PRP_ETATS[$de][1] . ' → ' . PRP_ETATS[$vers][1]);
+            if (!$ok) { return tfaEchec($r, 'ce changement', [], 'la commande a changé d’état depuis la lecture : relisez.'); }
+            tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . PRP_ETATS[$de][1] . ' → ' . PRP_ETATS[$vers][1]);
             return ['ok' => true, 'id' => $id, 'statut' => $vers, 'etat' => PRP_ETATS[$vers][0], 'etatTexte' => PRP_ETATS[$vers][1]];
         }
         case 'creer': {
@@ -509,7 +518,7 @@ function wr_preparation(string $action): array
             $c = $r['corps'] ?? null;
             $nid = (int) (is_array($c) ? ($c['id'] ?? $c['data']['id'] ?? $c['id_order'] ?? 0) : 0) ?: null;
             $tot = round(array_sum(array_column($L, 'total_gross_value_after_discount')), 2);
-            prpJournal($shop, 'nouvelle commande' . ($nid ? ' n° ' . $nid : '') . ' pour ' . $cl[1] . ', retrait le ' . dmDate(substr($retrait, 0, 10)) . ' à ' . substr($retrait, 11, 5) . ' (' . count($L) . ' ligne' . (count($L) > 1 ? 's' : '') . ', ' . number_format($tot, 2, ',', ' ') . ' €)');
+            tfaJournal('commandes', $shop, 'nouvelle commande' . ($nid ? ' n° ' . $nid : '') . ' pour ' . $cl[1] . ', retrait le ' . dmDate(substr($retrait, 0, 10)) . ' à ' . substr($retrait, 11, 5) . ' (' . count($L) . ' ligne' . (count($L) > 1 ? 's' : '') . ', ' . number_format($tot, 2, ',', ' ') . ' €)');
             return ['ok' => true, 'id' => $nid, 'client' => $cl[1], 'retrait' => substr($retrait, 0, 16), 'montant' => $tot];
         }
         case 'modifier': case 'client': case 'bon': case 'supprimer': {
@@ -522,7 +531,7 @@ function wr_preparation(string $action): array
                 if ($e['_payee']) { http_response_code(409); return ['error' => 'Cette commande est payée : elle ne se supprime pas (passez par la caisse).']; }
                 [$ok, $r] = achEcrire('DELETE', '/client-orders/' . $id, []);
                 if (!$ok) { return achEchec($r, 'cette suppression'); }
-                prpJournal($shop, 'commande n° ' . $id . ' de ' . $e['_commande']['client'] . ' supprimée');
+                tfaJournal('commandes', $shop, 'commande n° ' . $id . ' de ' . $e['_commande']['client'] . ' supprimée');
                 return ['ok' => true, 'id' => $id];
             }
             $corps = [];
@@ -548,7 +557,7 @@ function wr_preparation(string $action): array
             }
             [$ok, $r] = achEcrire('PATCH', '/client-orders/' . $id, $corps);
             if (!$ok) { return achEchec($r, 'ce changement'); }
-            prpJournal($shop, 'commande n° ' . $id . ' : ' . ['modifier' => 'modifiée', 'client' => 'client changé', 'bon' => 'bon de commande changé'][$action]);
+            tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . ['modifier' => 'modifiée', 'client' => 'client changé', 'bon' => 'bon de commande changé'][$action]);
             return ['ok' => true, 'id' => $id];
         }
         case 'reglages': {
@@ -559,8 +568,8 @@ function wr_preparation(string $action): array
             if (!is_numeric($b['version'] ?? null) || (int) $b['version'] < 0) { return $mal('version manquante : relisez'); }
             if ($emp === null) { return achSansMagasin('changer l’heure limite des commandes'); }
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/preparation-settings', ['cutoff_time' => $h, 'timezone' => $tz, 'version' => (int) $b['version']]);
-            if (!$ok) { return prpEchec($r, 'cette heure limite', 'quelqu’un l’a changée depuis la lecture : relisez.'); }
-            prpJournal($shop, 'heure limite des commandes : ' . $h . ' (' . $tz . ')');
+            if (!$ok) { return tfaEchec($r, 'cette heure limite', [], 'quelqu’un l’a changée depuis la lecture : relisez.'); }
+            tfaJournal('commandes', $shop, 'heure limite des commandes : ' . $h . ' (' . $tz . ')');
             return ['ok' => true, 'heure' => $h, 'fuseau' => $tz];
         }
     }

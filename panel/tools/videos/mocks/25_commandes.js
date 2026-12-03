@@ -45,13 +45,16 @@ const PAY = { facture: { code: 'facture', lib: 'Sur facture · 30 j' }, enligne:
   aencaisser: { code: 'aencaisser', lib: 'À encaisser' } };
 const PRENOMS = ['Hélène M.', 'Julien D.', 'Sophie R.', 'Marc D.', 'Claire V.', 'Pierre G.', 'Lucie T.', 'Karim B.', 'Nathalie F.', 'Aline M.', 'Olivier P.', 'Manon S.', 'Hugo C.', 'Emma W.', 'Louis H.', 'Chloé N.'];
 const plusMin = (h, n) => D.hm(D.toMin(h) + n);
-/** [id, heure, canal, client (id pro ou prénom), montant, statut, note, livraison, fait] */
+/** L'état de la règle commune (panel/src/commandes_etat.php, 03/12/2026, audit des doublons, point 5) : [clé, texte, ton]. */
+const ETAT = { fait: ['remise', 'remise', 'faible'], prete: ['prete', 'prête', 'ok'], prep: ['production', 'en production', 'bleu'], afaire: ['nouvelle', 'à préparer', ''] };
+/** [id, heure, canal, client (id pro ou prénom), montant, statut (fait, prete, prep, afaire), note, livraison, fait] */
 function cmd(jour, [id, heure, canal, client, montant, statut, note, livraison, fait]) {
   const p = typeof client === 'number' ? pro(client) : null;
   const passe = (jour + ' ' + heure) <= NOW;
   const paiement = canal === 'bureau' ? PAY.facture : canal === 'webshop' ? PAY.enligne : (statut === 'fait' || passe ? PAY.caisse : PAY.aencaisser);
   return { id, jour, heure, canal, livraison: !!livraison, client: p ? { id: p.id, nom: p.nom, pro: true } : { id: 9000 + (id % 997), nom: client, pro: false },
-    note: note || '', montant: r2(montant), statut, fait: fait || null, paiement };
+    note: note || '', montant: r2(montant), statut: ETAT[statut][0], etatTexte: statut === 'fait' && livraison ? 'livrée' : ETAT[statut][1], ton: ETAT[statut][2],
+    aPreparer: statut === 'afaire' || statut === 'prep', retard: (statut === 'afaire' || statut === 'prep') && (jour + ' ' + heure) < NOW, fait: fait || null, paiement };
 }
 const JEUDI = [
   [5101, '07:20', 'bureau', 7202, 48.00, 'fait', 'Goûter du jeudi : 24 brioches', true, '07:28'],
@@ -147,10 +150,10 @@ function affecter(cmds, tournees, manuels) {
 }
 function etatTournee(t, cmds, date, auj, maintenant) {
   if (!cmds.length) { return 'vide'; }
-  if (cmds.filter(c => c.statut === 'fait').length === cmds.length) { return 'terminee'; }
+  if (cmds.filter(c => c.statut === 'remise').length === cmds.length) { return 'terminee'; }
   if (date < auj) { return 'terminee'; }
   if (date === auj && maintenant != null && maintenant >= t.depart) { return 'route'; }
-  return cmds.some(c => c.statut === 'prete' || c.statut === 'prep') ? 'prep' : 'afaire';
+  return cmds.some(c => c.statut === 'prete' || c.statut === 'production') ? 'prep' : 'afaire';
 }
 function journee(date) {
   const auj = NOW.slice(0, 10), maintenant = date === auj ? NOW.slice(11, 16) : null, demain = D.plus(date, 1);
@@ -174,7 +177,7 @@ function journee(date) {
   const livrer = jour.filter(c => c.tournee !== null || c.sansTournee), retirer = jour.filter(c => c.tournee === null && !c.sansTournee);
   const par = k => jour.filter(c => c.canal === k);
   const totaux = { total: somme(jour), webshop: somme(par('webshop')), comptoir: somme(par('comptoir')), bureau: somme(par('bureau')), livrer: somme(livrer), retirer: somme(retirer),
-    aPreparer: date < auj ? 0 : jour.filter(c => c.statut === 'afaire' || c.statut === 'prep').length, sansTournee: jour.filter(c => c.sansTournee).length };
+    aPreparer: jour.filter(c => c.aPreparer).length, sansTournee: jour.filter(c => c.sansTournee).length };
   let dem = null;
   if (date === auj) {
     const cl = new Set(lendemain.map(c => c.client.id));

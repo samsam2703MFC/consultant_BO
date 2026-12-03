@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
 
 /**
  * Dashboard magasin › CAISSE (03/12/2026 ; maquette panel/docs/maquettes/caisse/, validée par Sam : « ok fait tout ») :
@@ -342,7 +343,8 @@ function caiCle($v): string
 
 /* ── Les lectures ───────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function caiMagasin(): bool { return function_exists('tfbmJeton') && tfbmJeton() !== null; }
+/** Le compte TF Buddy du magasin est-il là ? (tfaAvecMagasin) */
+function caiMagasin(): bool { return tfaAvecMagasin(); }
 
 /** Les tickets d'un jour, rangés et numérotés : [liste | null, réponse]. */
 function caiTicketsDuJour(int $shop, string $jour): array
@@ -611,25 +613,8 @@ function caiDocControle(array $R, array $m): array
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-/** Un refus de TF Buddy sur une écriture de la Caisse, dit au magasin (ses refus nommés d'abord). */
-function caiEchec(array $r, string $quoi): array
-{
-    $c = $r['corps'] ?? null;
-    $nom = is_array($c) ? strtoupper(pclTexte($c['description'] ?? $c['message'] ?? $c['code'] ?? '')) : '';
-    if (empty($r['refus']) && isset(CAI_ERREURS[$nom])) {
-        http_response_code(409);
-        return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . CAI_ERREURS[$nom] . '.', 'relire' => true];
-    }
-    return achEchec($r, $quoi);
-}
-
 /** Ce qui est à un autre magasin : ni lu ni changé d'ici. */
 function caiPasAMoi(string $t): array { http_response_code(404); return ['error' => $t]; }
-
-function caiJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'caisse', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
 
 /** POST /dashboard/caisse/{action}. */
 function wr_caisse(string $action): array
@@ -668,8 +653,8 @@ function wr_caisse(string $action): array
                 $corps['remark'] = achTxt($b['remarque'] ?? '', 255);
             }
             [$ok, $r] = achEcrire('PATCH', '/transactions/' . $id, $corps);
-            if (!$ok) { return caiEchec($r, $quoi); }
-            caiJournal($shop, $action . ' ticket ' . $id . ' ' . json_encode($corps, JSON_UNESCAPED_UNICODE));
+            if (!$ok) { return tfaEchec($r, $quoi, CAI_ERREURS); }
+            tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode($corps, JSON_UNESCAPED_UNICODE));
             [$o2] = caiTicketBrut($shop, $id, false);
             return ['ok' => true, 'ticket' => caiTicket($o2 ?? array_merge($o, $corps))];
         }
@@ -693,10 +678,10 @@ function wr_caisse(string $action): array
             if ($err !== null) { return $mal($err); }
             $corps = ['reason' => $motif, 'id_refund_payment_type' => $rb, 'disposition' => $disp, 'idempotency_key' => caiCle($b['cle'] ?? ''), 'items' => $items];
             [$ok, $r] = achEcrire('POST', '/transactions/' . $id . '/corrections', $corps);
-            if (!$ok) { return caiEchec($r, 'cette correction'); }
+            if (!$ok) { return tfaEchec($r, 'cette correction', CAI_ERREURS); }
             $c = achObjet($r['corps'] ?? null) ?? [];
             $h = is_array($c['header'] ?? null) ? $c['header'] : $c;
-            caiJournal($shop, 'correction du ticket ' . $id . ' (' . count($items) . ' ligne(s), ' . caiPaiement($rb) . ') : ' . $motif);
+            tfaJournal('caisse', $shop, 'correction du ticket ' . $id . ' (' . count($items) . ' ligne(s), ' . caiPaiement($rb) . ') : ' . $motif);
             return ['ok' => true, 'correction' => ['id' => (int) ($h['id'] ?? $h['id_sales_correction'] ?? 0), 'numero' => (string) ($h['correction_number'] ?? '')],
                 'montant' => caiValeur($etat, $items)];
         }
@@ -709,8 +694,8 @@ function wr_caisse(string $action): array
             if ($c === null) { return !empty($r['autre']) ? caiPasAMoi('Cette correction n’est pas celle du magasin.') : achEchec($r, 'la lecture de la correction'); }
             if ($c['statut'] !== 'reglee') { http_response_code(409); return ['error' => 'Cette correction est déjà annulée.', 'relire' => true]; }
             [$ok, $r] = achEcrire('POST', '/sales-corrections/' . $id . '/cancel', ['reason' => $motif]);
-            if (!$ok) { return caiEchec($r, 'l’annulation de cette correction'); }
-            caiJournal($shop, 'correction ' . ($c['numero'] ?: $id) . ' annulée : ' . $motif);
+            if (!$ok) { return tfaEchec($r, 'l’annulation de cette correction', CAI_ERREURS); }
+            tfaJournal('caisse', $shop, 'correction ' . ($c['numero'] ?: $id) . ' annulée : ' . $motif);
             return ['ok' => true, 'numero' => $c['numero']];
         }
         case 'analyser': {
@@ -723,7 +708,7 @@ function wr_caisse(string $action): array
             if (!$ok) { return achEchec($r, 'l’analyse'); }
             $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
             $s = $c['data']['data']['summary'] ?? $c['data']['summary'] ?? $c['summary'] ?? [];
-            caiJournal($shop, 'analyse du Contrôle du ' . $p[0] . ' au ' . $p[1] . ' (' . $fen . ' min)');
+            tfaJournal('caisse', $shop, 'analyse du Contrôle du ' . $p[0] . ' au ' . $p[1] . ' (' . $fen . ' min)');
             return ['ok' => true, 'du' => $p[0], 'au' => $p[1], 'trouvees' => (int) ($s['detected'] ?? 0), 'nouvelles' => (int) ($s['created'] ?? 0),
                 'dejaVues' => (int) ($s['duplicates_skipped'] ?? 0), 'comparees' => (int) ($s['pairs_evaluated'] ?? 0)];
         }
@@ -734,7 +719,7 @@ function wr_caisse(string $action): array
             if ($emp === null) { return achSansMagasin('changer le statut d’une paire'); }
             [$ok, $r] = achEcrire('PATCH', '/panel/sales-anomalies/' . $id . '/status', ['status' => $st]);
             if (!$ok) { return achEchec($r, 'ce statut'); }
-            caiJournal($shop, 'paire ' . $id . ' : ' . $st);
+            tfaJournal('caisse', $shop, 'paire ' . $id . ' : ' . $st);
             return ['ok' => true, 'id' => $id, 'statut' => $st];
         }
     }

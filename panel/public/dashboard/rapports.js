@@ -19,7 +19,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fD = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '—';
@@ -43,10 +43,10 @@
     D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st);
+  const { get } = C;
+  const tfb = C.entetes;
 
   function lire(cle, chemin, prm, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
@@ -83,8 +83,8 @@
       if (!r.ok) { return r.json().catch(() => ({})).then(j => { throw new Error(j.error || ('erreur ' + r.status)); }); }
       return r.blob().then(b => {
         const nom = window.DashDoc && window.DashDoc._nomDe ? window.DashDoc._nomDe(r, titre, b.type) : titre + '.csv';
-        const u = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+        const u = URL.createObjectURL(b);
+        if (window.DashDoc && window.DashDoc.telecharger) { window.DashDoc.telecharger(u, nom); } else { const a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(() => URL.revokeObjectURL(u), 60000);
         st.msg = { texte: nom + ' téléchargé.' };
       });
@@ -94,7 +94,7 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = (h, cls) => `<section class="card table-card cai-carte${cls ? ' ' + cls : ''}"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="cai-res">${h}</p>`;
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   const titre = (t, sous) => `<div class="rpt-t"><h3 class="cai-titre2">${t}</h3>${sous ? `<span class="cai-aide">${sous}</span>` : ''}</div>`;
   function message() {
     const m = st.msg;
@@ -106,9 +106,9 @@
     // Le refus des objectifs : le texte commun dit « les lire et les modifier », or le magasin ne les modifie pas.
     const texte = D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire ici.`
       : (D && (D.texte || D.motif || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = D && D.refus && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(texte.charAt(0).toUpperCase() + texte.slice(1))}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      ${connecter ? '<p class="cai-aide">Les rapports de ventes, eux, s’ouvrent sans ce compte. Les objectifs se fixent dans TF Buddy par le consultant ou le réseau.</p>' : ''}</section>`;
+    const connecter = !!(D && D.refus);
+    return C.refus(C.maj(texte), connecter, `
+      ${connecter ? '<p class="cai-aide">Les rapports de ventes, eux, s’ouvrent sans ce compte. Les objectifs se fixent dans TF Buddy par le consultant ou le réseau.</p>' : ''}`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -275,7 +275,7 @@
     const enCours = m === AUJ().slice(0, 7);
     const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))} : ${parts.map(p => `<span class="${p[3]}">${p[0]} ${pl(p[0], p[1], p[2])}</span>`).join(', ')}${enCours ? ' — le mois n’est pas fini : le réalisé est celui d’aujourd’hui.' : '.'}`);
     const mag = M.filter(x => x.groupe === 'magasin'), res2 = M.filter(x => x.groupe !== 'magasin');
-    const note = `<p class="cai-aide rpt-note">Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau (« Fixé par ») ; le magasin ne les change pas. L’« Objectif du jour » de l’Opérationnel est le budget du cockpit, pas la cible de chiffre d’affaires de TF Buddy. Le mois d’avant et la tendance sont ceux que TF Buddy calcule.</p>`;
+    const note = `<p class="cai-aide rpt-note">Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau (« Fixé par ») ; le magasin ne les change pas. Le chiffre d’affaires « atteint » est l’objectif du mois de tout le dashboard : l’« Objectif du jour » en est la part du jour (le profil des jours) ; sans objectif ici, c’est le budget du cockpit. Les coachs suivent leurs propres cibles (food cost, personnel, clients scannés…), pas ce chiffre. Le mois d’avant et la tendance sont ceux que TF Buddy calcule.</p>`;
     return tete(outils) + res
       + (mag.length ? titre('Ce qui dépend du magasin') + tableMesures(mag) : '')
       + (res2.length ? titre('Ce que le réseau fixe') + tableMesures(res2) : '') + note;
@@ -313,7 +313,7 @@
     switch (act) {
       case 'onglet': allerOnglet(v); break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'pas': { const d = decaler(st.date, +v); if (d <= AUJ()) { st.date = d; st.msg = null; rendre(); R.jour(d); } break; }
       case 'mpas': { const c = a.dataset.champ2, m = moisDecale(st[c], +v); if (m <= AUJ().slice(0, 7)) { st[c] = m; st.msg = null; st.tard = false; rendre(); charger(false); } break; }
       case 'racc': st[a.dataset.a] = a.dataset.du; st[a.dataset.b] = a.dataset.au; st.msg = null; rendre(); break;

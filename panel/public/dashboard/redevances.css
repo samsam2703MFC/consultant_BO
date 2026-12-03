@@ -1,0 +1,16 @@
+/* Dashboard magasin › Trésorerie › Redevances (03/12/2026, redevances.js). La mise en page est celle de la Caisse
+ * (caisse.css, .cai-*) et de l'Assistance (assistance.css, .ast-*) ; ici, ce qui est propre aux redevances (.red-*).
+ * Sobre : pas de badge, la couleur du texte dit l'état (ocre émise, bordeaux en retard, vert payée, gris annulée). */
+.red-module { display: block; }
+.red-etat { margin: 0 0 12px; line-height: 1.6; }
+.red-etat .linklike { margin-left: 6px; }
+.red-outils { margin-bottom: 10px; flex-wrap: wrap; gap: 8px 12px; }
+.red-acts { white-space: nowrap; text-align: right; }
+.red-acts .btn { margin-left: 8px; }
+.red .sub { display: block; font-size: 11.5px; margin-top: 2px; }
+.red-total td { border-top: 1px solid var(--line); color: var(--ink); }
+.red-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.red-parties .cai-lab { display: block; margin-bottom: 4px; }
+@media (max-width: 1100px) { .red-parties { grid-template-columns: 1fr; } }
+.red .ast-txt.cai-ok { color: var(--green); }
+.red .ast-txt.cai-bleu { color: #1f5f8b; }
