@@ -504,3 +504,4 @@
 2026-12-03T13:30:05Z Dashboard : l'icône de la vidéo d'explication à côté du titre de chaque page (bouton de lecture Ruby, « Vidéo d'explication · durée » au survol, le clic ouvre la vidéo de la page)
 2026-12-03T13:30:16Z Bon de commande : produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois
 2026-12-03T16:06:16Z Franchisés Master : Zones & cheptels (carte des zones, outils du CRM), Rémunération (critères à paliers, réglages, actions fantômes) et la page du Master /masterzone/ par lien personnel
+2026-12-03T16:18:20Z Dashboard magasin : le transfert de TF Buddy, étape 1 et modules 1 à 7 (rail repliable, Achats, Caisse, Factures, Produits, Production, Commandes › Préparation, Rapports et objectifs) et les documents au design system
