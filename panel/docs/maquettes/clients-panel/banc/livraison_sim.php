@@ -131,7 +131,13 @@ function bancLivraison(string $m, string $chem, array $Q, ?array $b): ?array
             if ($q === 'delivery-routes/wizard') {
                 foreach ((array) ($b['sites'] ?? []) as $s) {
                     $sk = (int) ($s['id'] ?? 0) > 0 ? $trouver($E['sites'], (int) $s['id']) : null;
-                    if ($sk === null) { $E['sites'][] = ['id' => $nouveau(), 'version' => 1, 'id_shop' => 3, 'name' => $s['name'] ?? 'Site', 'address' => $s['address'] ?? '', 'postal_code' => $s['postal_code'] ?? '', 'city' => $s['city'] ?? '', 'access_minutes' => $s['access_minutes'] ?? null, 'active' => 1]; $sid = $E['n']; }
+                    // Un arrêt sans id : un site créé, comme par delivery-sites/save (son bureau compris).
+                    if ($sk === null) {
+                        $E['sites'][] = ['id' => $nouveau(), 'version' => 1, 'id_shop' => 3, 'active' => 1, 'name' => $s['name'] ?? 'Site', 'address' => $s['address'] ?? '']
+                            + array_intersect_key($s, array_flip(['postal_code', 'city', 'access_minutes', 'latitude', 'longitude', 'place_id', 'office_id']));
+                        $sid = $E['n'];
+                        if (!empty($s['office_id'])) { $E['office_sites'][] = ['id' => $nouveau(), 'id_shop' => 3, 'office_id' => (int) $s['office_id'], 'delivery_site_id' => $sid, 'active' => 1]; }
+                    }
                     else { $sid = (int) $s['id']; }
                     if (!empty($s['move_from_route_id'])) { foreach ($E['routes'] as &$rr) { if ((int) $rr['id'] === (int) $s['move_from_route_id']) { $rr['site_ids'] = array_values(array_diff($rr['site_ids'], [$sid])); $rr['version']++; } } unset($rr); }
                     $ids[] = $sid;

@@ -1,6 +1,7 @@
 # Livraison : un assistant en tiroir pour chaque création
 
-**Statut : maquette proposée le 03/12/2026, à valider.** Rien n'est codé.
+**Statut : validée et codée le 03/12/2026** (« ok valide, 1 cacher les inactives, 2 dernier arrêt, code-le »). Les
+captures `code-*.png` montrent le code ; les captures numérotées sont la maquette.
 
 Le 03/12/2026, après la mise en ligne de Livraison, Sam a demandé un champ Tournée dans « Nouveau site », puis :
 
@@ -50,22 +51,51 @@ Aucune route nouvelle, ni au cockpit ni dans TF Buddy. Les routes de TF Buddy so
 Au cockpit, `POST /dashboard/livraison/site` prend en plus la tournée choisie. C'est un champ de plus sur une route qui
 existe déjà.
 
-## À trancher
+## Tranché le 03/12/2026
 
-1. **Tournées inactives** : l'étape 2 les montre (en clair, « inactive »). Y mettre un site le laisse « sans tournée
-   active », en rouge dans la liste. Les montrer ou les cacher ?
-2. **Place du site dans la tournée** : il devient le dernier arrêt. Livraison ne change pas encore l'ordre des arrêts
-   d'une tournée (le panel TF Buddy le fait). Ou bien demander à TF Buddy d'optimiser l'ordre à la création ? Le
-   paramètre `optimize` de `wizard` le permet, mais il peut alors déplacer les autres arrêts de la tournée.
-3. **Au téléphone** : le tiroir prend toute la largeur, et le second tiroir recouvre le premier.
+1. **Tournées inactives : cachées.** L'étape 2 ne propose que les tournées actives. Une tournée créée en chemin et
+   laissée inactive n'est pas choisie : l'étape le dit. Le serveur refuse aussi une tournée devenue inactive entre-temps
+   (409, la page se relit).
+2. **Place du site : le dernier arrêt.** Pas d'`optimize` : les autres arrêts gardent leur ordre. Le récapitulatif le
+   dit (« le 5e, le dernier » quand la tournée a quatre arrêts).
+3. **Au téléphone** : le tiroir prend toute la largeur ; le second tiroir recouvre le premier. Tant qu'un tiroir est
+   ouvert, l'en-tête et les onglets du bas du dashboard s'effacent (ils en cachaient le titre et le pied, Retour et
+   Suivant), et la phrase d'aide du pied aussi.
+
+## Ce qui est codé
+
+- **Nouveau site** (`livraison.js`, `tirSite`) : l'assistant en trois étapes, Le site → Tournée et bureau →
+  Récapitulatif. Échap ferme le tiroir à l'étape 1 seulement. La modification d'un site garde sa fenêtre (`fenSite`).
+- **Nouvelle tournée** (`clients.js`, `fenTournee`) : l'assistant en quatre étapes devient un tiroir, seul (Livraison ›
+  Tournées) ou par-dessus un autre (« Créer une tournée » depuis Ajouter un bureau ou Nouveau site). Échap ferme la
+  tournée seule, et seulement à son étape 1. Créée depuis Nouveau site, la tournée revient choisie, et l'itinéraire le
+  dit : le nouveau site la rejoint en dernier arrêt.
+- **Serveur** (`livraison.php`, `livNouveauSite`) : `POST /dashboard/livraison/site` prend `tournee`. Un seul
+  `delivery-routes/wizard`, le nouveau site en dernier arrêt, sans `id`. `livDeplacer` (changer la tournée d'un site)
+  refuse désormais, lui aussi, une tournée dont un arrêt ne se relit pas : le `wizard` remplace tous les arrêts, un
+  arrêt oublié en serait retiré.
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `code-1-site-etape-1.png` | Nouveau site, étape 1 · Le site, l'adresse proposée par TF Buddy |
+| `code-2-site-etape-2.png` | étape 2 · les tournées actives seulement, Midi choisie, le bureau |
+| `code-3-site-recapitulatif.png` | étape 3 · le récapitulatif : le 5e arrêt de Midi, le dernier |
+| `code-4-site-cree.png` | le site créé, dans Midi, avec son bureau ; le message sous le titre |
+| `code-5-tournee-sur-le-site.png` | « Créer une tournée » depuis l'étape 2 : le tiroir de la tournée par-dessus |
+| `code-6-tournee-choisie.png` | la tournée créée revient choisie à l'étape 2 |
+| `code-7-nouvelle-tournee.png` | Livraison › Tournées › « Nouvelle tournée », le tiroir seul |
+| `code-8-bureau-creer-tournee.png` | Ajouter un bureau › Sites › « Créer une tournée », le tiroir par-dessus |
+| `code-9-telephone.png` | au téléphone (390 × 844), l'étape 2 |
 
 ## Refaire les captures
 
 ```bash
 php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
 BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 panel/docs/maquettes/clients-panel/banc/banc.php &
-node panel/docs/maquettes/livraison-assistants/capturer.cjs
+node panel/docs/maquettes/livraison-assistants/capturer-code.cjs   # le code, avec ses vérifications
+node panel/docs/maquettes/livraison-assistants/capturer.cjs        # la maquette
 ```
 
-Le banc simule TF Buddy (données fictives). Le reste est lu en production, en lecture seule, et rien n'est envoyé. Les
-écrans « après » sont les vrais écrans, retouchés dans la page.
+Le banc simule TF Buddy (données fictives) et reçoit les écritures de Livraison et de Clients ; le reste est lu en
+production, en lecture seule, et rien d'autre n'est envoyé. `capturer-code.cjs` vérifie ce qui part (un seul `wizard`,
+le site en dernier, son bureau ; la tournée créée en chemin) et affiche `ok` ou `KO` par point.

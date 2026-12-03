@@ -245,15 +245,18 @@ function livSiteCorps(array $s): array
  */
 function livDeplacer(array $routes, array $sites, int $site, int $cible): array
 {
-    $parSite = [];
-    foreach ($sites as $s) { if (is_array($s)) { $parSite[(int) ($s['id'] ?? 0)] = $s; } }
+    $parSite = livParId($sites);
     if (!isset($parSite[$site])) { return [null, 'Ce site n’est plus dans TF Buddy : la page se relit.']; }
     $sur = array_values(array_filter($routes, static fn ($r) => is_array($r) && in_array($site, livIds($r['site_ids'] ?? []), true)));
     usort($sur, static fn ($a, $b) => (int) empty($a['active']) <=> (int) empty($b['active']));   // une tournée active d'abord
-    $arrets = static fn (array $r, int $sauf = 0) => array_values(array_map('livSiteCorps', array_filter(array_map(static fn ($id) => $parSite[$id] ?? null,
-        array_filter(livIds($r['site_ids'] ?? []), static fn ($id) => $id !== $sauf)))));
     if ($cible <= 0) {
-        return [array_map(static fn ($r) => ['route' => livRouteCorps($r), 'sites' => $arrets($r, $site), 'nom' => pclTexte($r['name'] ?? '')], $sur), null];
+        $plans = [];
+        foreach ($sur as $r) {
+            $L = livArrets($r, $parSite, $site);
+            if ($L === null) { return [null, livArretIllisible($r)]; }
+            $plans[] = ['route' => livRouteCorps($r), 'sites' => $L, 'nom' => pclTexte($r['name'] ?? '')];
+        }
+        return [$plans, null];
     }
     $R = array_values(array_filter($routes, static fn ($r) => is_array($r) && (int) ($r['id'] ?? 0) === $cible))[0] ?? null;
     if ($R === null) { return [null, 'Cette tournée n’est plus dans TF Buddy : la page se relit.']; }
@@ -261,9 +264,56 @@ function livDeplacer(array $routes, array $sites, int $site, int $cible): array
     $s = livSiteCorps($parSite[$site]);
     $de = $sur[0] ?? null;
     if ($de !== null && (int) ($de['id'] ?? 0) > 0 && (int) ($de['version'] ?? 0) >= 1) { $s['move_from_route_id'] = (int) $de['id']; $s['move_from_route_version'] = (int) $de['version']; }
-    $L = $arrets($R);
+    $L = livArrets($R, $parSite);
+    if ($L === null) { return [null, livArretIllisible($R)]; }
     $L[] = $s;
     return [[['route' => livRouteCorps($R), 'sites' => $L, 'nom' => pclTexte($R['name'] ?? ''), 'depuis' => $de !== null ? pclTexte($de['name'] ?? '') : null]], null];
+}
+
+/**
+ * Ce qu'il faut envoyer à `delivery-routes/wizard` pour créer un site directement dans la tournée active `$cible`, fonction
+ * pure (Livraison › Sites de livraison › « Nouveau site », validé le 03/12/2026). La tournée garde ses arrêts dans l'ordre ;
+ * le nouveau site vient en dernier, sans `id` : TF Buddy le crée (le swagger donne aux arrêts de `wizard` les champs de
+ * `delivery-sites/save`). Une tournée inactive est refusée : l'assistant ne la propose pas.
+ * → [{route, sites, nom, rang}, null] ou [null, erreur].
+ */
+function livNouveauSite(array $routes, array $sites, int $cible, array $site): array
+{
+    $R = array_values(array_filter($routes, static fn ($r) => is_array($r) && (int) ($r['id'] ?? 0) === $cible))[0] ?? null;
+    if ($R === null) { return [null, 'Cette tournée n’est plus dans TF Buddy : la page se relit.']; }
+    if (isset($R['active']) && (int) $R['active'] !== 1) { return [null, 'Cette tournée n’est plus active : la page se relit.']; }
+    $L = livArrets($R, livParId($sites));
+    if ($L === null) { return [null, livArretIllisible($R)]; }
+    unset($site['id'], $site['version']);
+    $L[] = $site;
+    return [['route' => livRouteCorps($R), 'sites' => $L, 'nom' => pclTexte($R['name'] ?? ''), 'rang' => count($L)], null];
+}
+
+/** Les lignes de sites, par id. */
+function livParId(array $sites): array
+{
+    $P = [];
+    foreach ($sites as $s) { if (is_array($s) && (int) ($s['id'] ?? 0) > 0) { $P[(int) $s['id']] = $s; } }
+    return $P;
+}
+
+/**
+ * Les arrêts d'une tournée, dans l'ordre, tels que `wizard` les reçoit (sans `$sauf`). Null si l'un d'eux ne se lit pas :
+ * `wizard` remplace tous les arrêts de la tournée, il ne faut donc pas l'appeler avec une liste incomplète.
+ */
+function livArrets(array $r, array $parSite, int $sauf = 0): ?array
+{
+    $L = [];
+    foreach (livIds($r['site_ids'] ?? []) as $id) {
+        if ($id === $sauf) { continue; }
+        if (!isset($parSite[$id])) { return null; }
+        $L[] = livSiteCorps($parSite[$id]);
+    }
+    return $L;
+}
+function livArretIllisible(array $r): string
+{
+    return 'Un arrêt de la tournée « ' . pclTexte($r['name'] ?? '') . ' » ne se lit pas dans TF Buddy : rien n’est changé, la page se relit.';
 }
 
 /**
@@ -534,6 +584,16 @@ function wr_livraison(string $action): array
                 $S = $ov !== null ? livTrouver(livLignes($ov['sites'] ?? [], $shop), $num('id')) : null;
                 if ($S === null) { http_response_code(409); return ['error' => 'Ce site n’est plus dans TF Buddy : la page se relit.', 'relire' => true]; }
                 $corps = ['id' => (int) $S['id'], 'version' => (int) ($S['version'] ?? 0), 'id_client' => livEntier($S['id_client'] ?? null, 1)] + $corps;
+            } elseif ($num('tournee') > 0) {
+                // Un nouveau site dans sa tournée : un seul envoi à `wizard` ; si TF Buddy refuse, rien n'est créé.
+                [$ov, $r] = $jour();
+                if ($ov === null) { return livEchec($r, 'la lecture des tournées'); }
+                [$plan, $err] = livNouveauSite(livLignes($ov['routes'], $shop), livLignes($ov['sites'] ?? [], $shop), $num('tournee'), $corps);
+                if ($err !== null) { http_response_code(409); return ['error' => $err, 'relire' => true]; }
+                [$ok, $x] = livEcrire($shop, 'delivery-routes/wizard', ['route' => $plan['route'], 'sites' => $plan['sites']]);
+                if (!$ok) { return livEchec($x, 'le site et sa tournée'); }
+                livJournal($shop, 'site « ' . $nom . ' » créé dans la tournée « ' . $plan['nom'] . ' » (TF Buddy)');
+                return ['ok' => true, 'tournee' => $plan['nom'], 'rang' => $plan['rang']];
             }
             [$ok, $x] = livEcrire($shop, 'delivery-sites/save', $corps);
             if (!$ok) { return livEchec($x, 'le site'); }
