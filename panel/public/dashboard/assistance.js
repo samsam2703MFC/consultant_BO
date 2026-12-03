@@ -10,8 +10,14 @@
  * mise en page sont celles de la Caisse (caisse.css, .cai-*), plus assistance.css (.ast-*). Sobre : pas de badge, la
  * couleur du texte dit l'état.
  *
- * `window.DashAssistance.racine(shop, {apiBase, onglet, onOnglet, intention})` rend l'élément du module, gardé d'un rendu
- * à l'autre ; `relire()` relit l'onglet ouvert.
+ * Une seule voie vers le bureau (03/12/2026, audit des doublons) : une demande aux consultants part par le helpdesk du
+ * cockpit — « urgent », « un passage du consultant », jusqu'à quatre photos (réduites à 1 600 px, vues par le consultant),
+ * le suivi du consultant (urgente, réponse prévue, visite) dans la liste. Sans compte TF Buddy du magasin, Mes demandes
+ * se lit et s'écrit avec le compte du cockpit ; les pièces jointes (PDF, vidéo) demandent le compte du magasin. La
+ * « Demande au bureau » de l'Assistant IA ouvre cet onglet.
+ *
+ * `window.DashAssistance.racine(shop, {apiBase, onglet, onOnglet, intention, onEnvoi})` rend l'élément du module, gardé
+ * d'un rendu à l'autre ; `relire()` relit l'onglet ouvert ; `onEnvoi()` après chaque demande envoyée.
  */
 (function () {
   'use strict';
@@ -22,10 +28,11 @@
   const R_STATUT = { NEW: 'cai-att', IN_PROGRESS: 'cai-bleu', IN_REVIEW: 'cai-bleu', APPROVED: 'cai-ok', PUBLISHED: 'cai-ok', REJECTED: 'cai-ko' };
   const FICHIERS = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4'];
   const FICHIER_MAX = 6 * 1024 * 1024;
+  const PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];   // réduites, puis envoyées par le helpdesk (4 au plus)
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'demandes', onOnglet: null, D: {}, err: {}, lit: {}, msg: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'demandes', onOnglet: null, onEnvoi: null, D: {}, err: {}, lit: {}, msg: null,
     vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
     f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
 
@@ -53,7 +60,15 @@
     if (st.vue[st.onglet] === 'fiche' && (force || !st.fiche[st.onglet])) { ouvrir(st.onglet, st.fid[st.onglet]); }
   }
   function ouvrir(quoi, id) {
-    st.vue[quoi] = 'fiche'; st.fid[quoi] = id; st.fiche[quoi] = null; st.com = ''; rendre();
+    st.vue[quoi] = 'fiche'; st.fid[quoi] = id; st.fiche[quoi] = null; st.com = '';
+    // Lue avec le compte du cockpit : la fiche vient de la liste (la relire, et ses pièces, demande le compte du magasin).
+    const D = st.D.demandes;
+    if (quoi === 'demandes' && D && D.compte === 'cockpit') {
+      const d = (D.demandes || []).find(x => x.id === id);
+      st.fiche.demandes = d ? Object.assign({ cockpit: true }, d) : { erreur: 'Cette demande n’est plus dans la liste.' };
+      rendre(); return;
+    }
+    rendre();
     get(quoi === 'reseau' ? '/dashboard/assistance/reseau/fiche' : '/dashboard/assistance/demande', { id })
       .then(d => { st.fiche[quoi] = d.demande; })
       .catch(e => { st.fiche[quoi] = { erreur: e.message, refus: e.corps && e.corps.refus }; })
@@ -97,10 +112,13 @@
       <span class="cai-aide">JPEG, PNG, GIF, WebP, PDF ou MP4 · 6 Mo au plus · 10 fichiers par demande</span>` : '';
     return l + (plus ? `<div class="ast-joindre">${plus}</div>` : '');
   }
-  function aJoindre() {
-    return `<div class="ast-f ast-large"><span class="cai-lab">Pièces jointes</span>
+  function aJoindre(compte) {
+    const aide = st.onglet === 'demandes' && st.vue.demandes === 'nouvelle'
+      ? `Photos JPEG, PNG ou WebP : 4 au plus, réduites, vues par le consultant · ${compte === 'cockpit' ? 'un PDF ou une vidéo demande le compte TF Buddy du magasin' : 'PDF, GIF ou MP4 : joints dans TF Buddy, 6 Mo au plus'}`
+      : 'JPEG, PNG, GIF, WebP, PDF ou MP4 · 6 Mo au plus · 10 fichiers';
+    return `<div class="ast-f ast-large"><span class="cai-lab">Photos et pièces jointes</span>
       <div class="ast-joindre"><label class="btn btn--sm ast-fic">Choisir des fichiers<input type="file" hidden data-act="ajouter" accept="${FICHIERS.join(',')}" multiple></label>
-      <span class="cai-aide">JPEG, PNG, GIF, WebP, PDF ou MP4 · 6 Mo au plus · 10 fichiers</span></div>
+      <span class="cai-aide">${aide}</span></div>
       ${st.fichiers.length ? `<ul class="ast-pieces">${st.fichiers.map((f, i) => `<li><span>${esc(f.nom)}</span> <span class="cai-faible">${esc(taille(f.taille))}</span> <button type="button" class="linklike" data-act="retirer" data-i="${i}">Retirer</button></li>`).join('')}</ul>` : ''}</div>`;
   }
 
@@ -118,22 +136,34 @@
       ${choix('filtre.domaine', f.domaine, D.domaines, 'Tous les sujets', 'ast-filtre')}
       <input type="search" class="field cai-q" data-f="filtre.q" value="${esc(f.q)}" placeholder="Titre ou numéro" aria-label="Rechercher une demande">
       <span class="cai-sp"></span><button type="button" class="btn btn--primary btn--sm" data-act="nouvelle">Nouvelle demande</button>`;
-    const lignes = L.map(d => `<tr><td><button type="button" class="linklike ast-nom" data-act="fiche" data-id="${d.id}">${esc(d.titre)}</button><div class="cai-faible ast-ref">${esc(d.ref)}</div></td>
+    const lignes = L.map(d => `<tr><td>${d.urgent ? '<span class="cai-ko ast-urg">Urgente</span> ' : ''}<button type="button" class="linklike ast-nom" data-act="fiche" data-id="${d.id}">${esc(d.titre)}</button><div class="cai-faible ast-ref">${esc(d.ref)}</div></td>
       <td>${esc(d.domaineNom)}</td><td class="${C_STATUT[d.statut] || ''}">${esc(d.statutNom)}</td><td>${d.consultant ? esc(d.consultant) : '<span class="cai-faible">Pas encore assigné</span>'}</td>
       <td>${d.reunion ? `${esc(d.reunionTitre || 'Réunion')}${d.reunionLe ? ` <span class="cai-faible ast-nw">${esc(date(d.reunionLe))}</span>` : ''}` : '<span class="cai-faible">—</span>'}</td>
-      <td>${d.reponse ? '<span class="cai-ok">Réponse du siège</span>' : '<span class="cai-faible">—</span>'}</td><td class="num ast-nw">${esc(date(d.cree))}</td></tr>`).join('');
-    const corps = L0.length ? (L.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th>Demande</th><th>Sujet</th><th>Statut</th><th>Consultant</th><th>Réunion</th><th>Réponse</th><th class="num">Créée le</th></tr></thead><tbody>${lignes}</tbody></table></div></section>`
+      <td>${suivi(d)}</td><td class="num ast-nw">${esc(date(d.cree))}</td></tr>`).join('');
+    const corps = L0.length ? (L.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th>Demande</th><th>Sujet</th><th>Statut</th><th>Consultant</th><th>Réunion</th><th>Suivi</th><th class="num">Créée le</th></tr></thead><tbody>${lignes}</tbody></table></div></section>`
       : attente('Aucune demande ne correspond aux filtres.'))
       : `<section class="card cai-vide"><p>Aucune demande aux consultants pour l’instant.</p><div class="cai-acts"><button type="button" class="btn btn--primary" data-act="nouvelle">Soumettre une première demande</button></div></section>`;
-    return tete(outils) + corps;
+    return tete(outils) + cockpit(D) + corps;
+  }
+  /** Le suivi d'une demande, en une ligne : la réponse du siège, la visite qui la reprend, ou la réponse prévue. */
+  function suivi(d) {
+    if (d.reponse) { return '<span class="cai-ok">Réponse du siège</span>'; }
+    const ouverte = d.statut === 'NEW' || d.statut === 'IN_PROGRESS';
+    if (ouverte && d.visite) { return `<span class="cai-bleu">Reprise à la visite${d.visite.le ? ' du ' + esc(date(d.visite.le)) : ''}</span>${d.visite.consultant ? `<div class="cai-faible">${esc(d.visite.consultant)}</div>` : ''}`; }
+    if (ouverte && d.echeance) { return `<span class="cai-att">Réponse prévue d’ici le ${esc(date(d.echeance))}</span>`; }
+    return '<span class="cai-faible">—</span>';
+  }
+  /** Lue avec le compte du cockpit : une ligne le dit, et propose le compte du magasin (pièces jointes, réunions). */
+  function cockpit(D) {
+    return D && D.compte === 'cockpit' ? `<p class="cai-aide ast-cockpit">Lues avec le compte du cockpit. Les pièces jointes s’ouvrent avec le compte TF Buddy du magasin${window.DashTfb ? ` : <button type="button" class="linklike" data-act="tfb-connecter">le connecter</button>` : ''}.</p>` : '';
   }
   function pageFiche() {
     const d = st.fiche.demandes;
     const retour = '<button type="button" class="linklike cai-retour" data-act="liste">← Mes demandes</button>';
     if (!d) { return tete(retour) + attente('Lecture de la demande dans TF Buddy…'); }
     if (d.erreur) { return tete(retour) + refus(d.refus ? { refus: true } : null, d.erreur, 'la demande'); }
-    const faits = [['Numéro', d.ref], ['Sujet', d.domaineNom], ['Statut', `<span class="${C_STATUT[d.statut] || ''}">${esc(d.statutNom)}</span>`, 1], ['Consultant', d.consultant || 'Pas encore assigné : le siège le décide'],
-      ['Demandeur', d.demandeur || '—'], ['Créée le', quand(d.cree)], ['Mise à jour', quand(d.maj)]];
+    const faits = [['Numéro', d.ref], ['Sujet', d.domaineNom], ['Statut', `<span class="${C_STATUT[d.statut] || ''}">${esc(d.statutNom)}</span>${d.urgent ? ' · <span class="cai-ko">urgente</span>' : ''}`, 1], ['Consultant', d.consultant || 'Pas encore assigné : le siège le décide'],
+      ['Suivi', suivi(d), 1], ['Demandeur', d.demandeur || '—'], ['Créée le', quand(d.cree)], ['Mise à jour', quand(d.maj)]];
     return tete(retour) + `<div class="ast-fiche">
       <section class="card ast-carte"><h2 class="ast-h2">${esc(d.titre)}</h2>
         <dl class="ast-faits">${faits.map(([k, v, html]) => `<div><dt>${k}</dt><dd>${html ? v : esc(v)}</dd></div>`).join('')}</dl>
@@ -142,7 +172,7 @@
       <div class="ast-pile">
         <section class="card ast-carte"><h3 class="cai-titre2">Réponse du siège</h3>${d.reponse ? `${texte(d.reponse)}<p class="cai-faible ast-txt">${esc(quand(d.reponseLe))}</p>` : '<p class="cai-faible ast-txt">Pas encore de réponse.</p>'}</section>
         <section class="card ast-carte"><h3 class="cai-titre2">Réunion associée</h3>${d.reunion ? `<p class="ast-txt">${esc(d.reunionTitre || 'Réunion')}${d.reunionLe ? ' · ' + esc(jourLong(d.reunionLe)) : ''}</p><button type="button" class="linklike" data-act="onglet" data-v="reunions">Voir les réunions</button>` : '<p class="cai-faible ast-txt">Aucune : le siège décide si le sujet passe en réunion.</p>'}</section>
-        <section class="card ast-carte"><h3 class="cai-titre2">Pièces jointes</h3>${pieces(d.pieces, 'demande', d.id, true)}</section>
+        <section class="card ast-carte"><h3 class="cai-titre2">Pièces jointes</h3>${d.cockpit ? `<p class="cai-faible ast-txt">Les pièces jointes s’ouvrent avec le compte TF Buddy du magasin.</p>${window.DashTfb ? '<button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte du magasin</button>' : ''}` : pieces(d.pieces, 'demande', d.id, true)}</section>
       </div></div>`;
   }
   function pageNouvelle() {
@@ -154,14 +184,18 @@
     const qui = dom ? (dom.consultants.length ? `Consultants de ce sujet : ${dom.consultants.map(c => c.nom + (c.poste ? ' (' + c.poste + ')' : '')).join(', ')}. Le siège assigne la demande à l’un d’eux.` : 'Aucun consultant n’a encore ce sujet : le siège assignera la demande.') : '';
     const reunions = [{ cle: '', nom: 'Ne pas associer à une réunion' }].concat(D.reunions.map(r => ({ cle: r.id, nom: `${date(r.date)}${r.heure ? ' · ' + r.heure.replace(':', ' h ') : ''} — ${r.titre}` })));
     return tete(retour) + `<section class="card ast-carte ast-form"><h2 class="ast-h2">Nouvelle demande aux consultants</h2>
-      <p class="cai-aide">Choisissez un sujet, décrivez le problème et, si vous le souhaitez, indiquez une réunion pour en discuter.</p>
+      <p class="cai-aide">Choisissez un sujet, décrivez le problème et, si vous le souhaitez, indiquez une réunion pour en discuter. La demande part au bureau ; la réponse revient ici.</p>
       <div class="ast-grille">
         ${champ('Sujet', choix('F.domaine', F.domaine, D.domaines, '— Choisir —'), esc(qui))}
         ${champ('Réunion pour en discuter', choix('F.reunion', F.reunion, reunions), D.reunions.length ? 'Sans réunion, le siège décide si le sujet passe en réunion.' : 'Aucune réunion à venir au calendrier.', 'ast-double')}
         ${champ('Titre', saisie('F.titre', F.titre, ' maxlength="255" placeholder="En une phrase"'), '', 'ast-large')}
         ${champ('Description', zone('F.description', F.description, ' rows="6" placeholder="Ce que vous souhaitez : la portée, vos attentes, vos questions…"'), '', 'ast-large')}
         ${champ('Contexte <em>facultatif</em>', zone('F.contexte', F.contexte, ' rows="3" placeholder="Pourquoi cette demande ? Quel problème ou quelle occasion ?"'), '', 'ast-large')}
-        ${aJoindre()}
+        <div class="ast-f ast-large ast-choix">
+          <label class="cai-case ast-case${F.passage ? ' is-on' : ''}"><input type="checkbox" data-f="F.passage"${F.passage ? ' checked' : ''}> Un passage du consultant à la prochaine visite</label>
+          <label class="cai-case ast-case${F.urgent ? ' is-on' : ''}"><input type="checkbox" data-f="F.urgent"${F.urgent ? ' checked' : ''}> Urgent <span class="cai-aide">le bureau est prévenu tout de suite par SMS</span></label>
+        </div>
+        ${aJoindre(D.compte)}
       </div>
       <div class="btq-pied"><span></span><span class="cai-btns"><button type="button" class="btn" data-act="liste">Annuler</button><button type="button" class="btn btn--primary${st.occ ? ' is-busy' : ''}" data-act="envoyer"${st.occ ? ' disabled' : ''}>Envoyer la demande</button></span></div></section>`;
   }
@@ -313,23 +347,44 @@
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
-  const neufF = dom => ({ domaine: dom || '', reunion: '', titre: '', description: '', contexte: '' });
+  const neufF = dom => ({ domaine: dom || '', reunion: '', titre: '', description: '', contexte: '', passage: false, urgent: false });
   const neufR = type => ({ type: type || 'SOCIAL_MEDIA', titre: '', description: '', contenu: '', echeance: '', plateformes: [], notesVisuelles: '', categorie: '', volume: '', prix: '', motivation: '',
     role: '', besoins: [], benefice: '', priorite: 'MEDIUM', notes: '' });
   function nouvelle(dom) { st.onglet = 'demandes'; st.vue.demandes = 'nouvelle'; st.F = neufF(dom); st.fichiers = []; st.msg = null; if (st.onOnglet) { st.onOnglet('demandes'); } rendre(); lire('formulaire', false); }
 
-  /** Les fichiers choisis (FileReader), contrôlés avant tout envoi : type, 6 Mo, 10 au plus. */
+  /** Une photo réduite à 1 600 px de côté, en JPEG (comme le helpdesk) : la demande part vite, même du téléphone. */
+  function reduire(data) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onerror = () => res(null);
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = data;
+    });
+  }
+  /** Les fichiers choisis (FileReader), contrôlés avant tout envoi : type, 6 Mo, 10 au plus ; les photos réduites. */
   function lireFichiers(liste, deja) {
     const L = Array.from(liste || []);
     const refus = [];
     const ok = L.filter(f => {
       if (!FICHIERS.includes(f.type)) { refus.push(f.name + ' (format refusé)'); return false; }
-      if (f.size > FICHIER_MAX) { refus.push(f.name + ' (plus de 6 Mo)'); return false; }
+      if (f.size > FICHIER_MAX && !PHOTOS.includes(f.type)) { refus.push(f.name + ' (plus de 6 Mo)'); return false; }
       return true;
     }).slice(0, Math.max(0, 10 - deja));
     if (L.length - refus.length > ok.length) { refus.push('dix fichiers au plus'); }
-    return Promise.all(ok.map(f => new Promise(res => { const r = new FileReader(); r.onload = () => res({ nom: f.name, taille: f.size, data: r.result }); r.onerror = () => res(null); r.readAsDataURL(f); })))
-      .then(X => ({ fichiers: X.filter(Boolean), refus }));
+    const lire = f => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
+    return Promise.all(ok.map(f => lire(f).then(data => {
+      if (!data) { refus.push(f.name + ' (illisible)'); return null; }
+      if (!PHOTOS.includes(f.type)) { return { nom: f.name, taille: f.size, data }; }
+      return reduire(data).then(r => {
+        const t = r ? Math.round((r.length - r.indexOf(',') - 1) * 3 / 4) : 0;
+        if (!r || t > FICHIER_MAX) { refus.push(f.name + (r ? ' (plus de 6 Mo)' : ' (photo illisible)')); return null; }
+        return { nom: f.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg', taille: t, data: r, photo: true };
+      });
+    }))).then(X => ({ fichiers: X.filter(Boolean), refus }));
   }
   /** Les fichiers envoyés un à un à la demande créée : [envoyés, refusés]. */
   function envoyerFichiers(quoi, id, L) {
@@ -341,11 +396,18 @@
     const F = st.F;
     const faute = !F.domaine ? 'Choisissez un sujet.' : !F.titre.trim() ? 'Saisissez un titre.' : !F.description.trim() ? 'Saisissez une description.' : null;
     if (faute) { st.msg = { err: faute }; rendre(); return; }
+    // Les photos (4 au plus) partent avec la demande, par le helpdesk ; le reste se joint ensuite dans TF Buddy.
+    const photos = st.fichiers.filter(f => f.photo).slice(0, 4);
+    const autres = st.fichiers.filter(f => !photos.includes(f));
     st.occ = true; st.msg = null; rendre();
-    post('/dashboard/assistance/demande', { domaine: F.domaine, titre: F.titre, description: F.description, contexte: F.contexte, reunion: F.reunion ? +F.reunion : null })
-      .then(d => envoyerFichiers('demande', d.id, st.fichiers).then(([n, ko]) => {
+    post('/dashboard/assistance/demande', { domaine: F.domaine, titre: F.titre, description: F.description, contexte: F.contexte, reunion: F.reunion ? +F.reunion : null,
+      passage: !!F.passage, urgent: !!F.urgent, photos: photos.map(f => f.data) })
+      .then(d => (d.compte === 'cockpit' ? Promise.resolve([0, autres.map(f => f.nom + ' : le compte TF Buddy du magasin est requis')]) : envoyerFichiers('demande', d.id, autres)).then(([n, ko]) => {
+        n += photos.length;
         st.msg = ko.length ? { err: d.texte + ' Fichiers non joints : ' + ko.join(' ; ') + '.' } : { texte: d.texte + (n ? ` ${n} fichier${n > 1 ? 's' : ''} joint${n > 1 ? 's' : ''}.` : '') };
-        st.fichiers = []; st.F = null; delete st.D.demandes; lire('demandes', true); ouvrir('demandes', d.id);
+        st.fichiers = []; st.F = null; delete st.D.demandes;
+        if (st.onEnvoi) { try { st.onEnvoi(); } catch (e) { /* le compte du rail se relira */ } }
+        if (d.compte === 'cockpit') { st.vue.demandes = 'liste'; lire('demandes', true); } else { lire('demandes', true); ouvrir('demandes', d.id); }
       }))
       .catch(e => { st.msg = { err: e.message }; })
       .finally(() => { st.occ = false; rendre(); });
@@ -437,7 +499,7 @@
     if (!M) { return; }
     if (t.type === 'checkbox') {
       if (ev.type !== 'change') { return; }
-      M[k] = t.checked ? M[k].concat([t.value]) : M[k].filter(x => x !== t.value); rendre(); return;
+      M[k] = typeof M[k] === 'boolean' ? t.checked : (t.checked ? M[k].concat([t.value]) : M[k].filter(x => x !== t.value)); rendre(); return;
     }
     M[k] = t.value;
     if (o === 'F' && k === 'domaine' && ev.type === 'change') { rendre(); }
@@ -446,7 +508,7 @@
   window.DashAssistance = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.onEnvoi = o.onEnvoi || st.onEnvoi;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
           f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });

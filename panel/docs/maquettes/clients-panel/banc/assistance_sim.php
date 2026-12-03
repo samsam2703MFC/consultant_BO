@@ -148,8 +148,15 @@ function bancAssistance(string $m, string $chem, array $Q, $b, bool $magasin): ?
         return [200, ['data' => $R]];
     }
     if ($m === 'GET' && preg_match('#^/attachments/(\d+)/presigned-url$#', $chem, $x)) { return [200, ['data' => ['url' => 'https://medias.exemple.be/pieces/' . $x[1] . '?sig=banc', 'expires_at' => time() + 1200]]]; }
+    // Le compte du cockpit (le helpdesk, 03/12/2026) : toutes les demandes du magasin par son chemin (le leurre du magasin 5
+    // y est : le dashboard l'écarte), et la création d'une demande.
+    if ($m === 'GET' && preg_match('#^/shops/(\d+)/cases$#', $chem)) {
+        $L = bancAstEtat()['cases'];
+        usort($L, static fn ($a, $b) => strcmp($b['created_at'], $a['created_at']));
+        return [200, ['status' => 'success', 'data' => array_map(static fn ($c) => array_diff_key($c, ['attachments' => 1]), $L)]];
+    }
     if (!preg_match('#^/(cases|demands|shops/\d+/demands)(/|$)#', $chem)) { return null; }
-    if (!$magasin) { return [401, ['status' => 'error', 'description' => 'UNAUTHORIZED']]; }
+    if (!$magasin && !($m === 'POST' && $chem === '/cases')) { return [401, ['status' => 'error', 'description' => 'UNAUTHORIZED']]; }
     $E = bancAstEtat();
     $ok = static fn ($d, int $c = 200) => [$c, ['status' => 'success', 'data' => $d]];
     $sans = static fn (array $c) => array_diff_key($c, ['attachments' => 1, 'comments' => 1, 'history' => 1]);
@@ -176,10 +183,10 @@ function bancAssistance(string $m, string $chem, array $Q, $b, bool $magasin): ?
         $id = $E['suivant']++;
         array_unshift($E['cases'], ['id' => $id, 'ref' => 'CASE-' . date('Ymd') . '-' . strtoupper(substr(md5((string) $id), 0, 5)), 'area_key' => $b['area_key'], 'status' => 'NEW', 'title' => $b['title'], 'description' => $b['description'],
             'context' => $b['context'] ?? null, 'shop_id' => (int) ($b['shop_id'] ?? 3), 'created_by_user_id' => 57, 'id_meeting' => $b['id_meeting'] ?? null, 'meeting_title' => ($b['id_meeting'] ?? null) ? 'Point mensuel Gosselies' : null,
-            'meeting_date' => ($b['id_meeting'] ?? null) ? '2026-12-08' : null, 'requester_name' => 'Sandra Exemple', 'requester_email' => 'leurre.demandeur@exemple.be', 'consultant_name' => null, 'admin_reply' => null,
+            'meeting_date' => ($b['id_meeting'] ?? null) ? '2026-12-08' : null, 'requester_name' => $magasin ? 'Sandra Exemple' : 'Cockpit', 'requester_email' => 'leurre.demandeur@exemple.be', 'consultant_name' => null, 'admin_reply' => null,
             'admin_reply_at' => null, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'), 'attachments' => []]);
         bancAstEtat($E);
-        return [201, ['status' => 'success', 'inserted_id' => $id]];
+        return [201, ['status' => 'success', 'inserted_id' => $id, 'data' => ['id' => $id, 'ref' => $E['cases'][0]['ref'], 'shop_name' => 'Gosselies']]];
     }
     // Les demandes au réseau : la liste par le chemin du magasin, sans comparaison au jeton (le leurre du magasin 5 y est).
     if ($m === 'GET' && preg_match('#^/shops/(\d+)/demands$#', $chem)) {
@@ -208,7 +215,7 @@ function bancAssistance(string $m, string $chem, array $Q, $b, bool $magasin): ?
             'meta' => $b['meta'] ?? [], 'shop_id' => (int) ($b['shop_id'] ?? 3), 'created_by_user_id' => 57, 'requester_name' => 'Sandra Exemple', 'requester_email' => 'leurre.demandeur@exemple.be',
             'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'), 'comments' => [], 'history' => [], 'attachments' => []]);
         bancAstEtat($E);
-        return [201, ['status' => 'success', 'inserted_id' => $id]];
+        return [201, ['status' => 'success', 'inserted_id' => $id, 'data' => ['id' => $id, 'ref' => $E['cases'][0]['ref'], 'shop_name' => 'Gosselies']]];
     }
     if ($m === 'POST' && preg_match('#^/demands/(\d+)/comments$#', $chem, $x)) {
         $b = is_array($b) ? $b : [];

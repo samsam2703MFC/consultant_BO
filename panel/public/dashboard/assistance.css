@@ -70,3 +70,28 @@ button.ast-nom:hover { color: var(--accent); }
   .ast-reus { grid-template-columns: 1fr; }
   .ast-double { grid-column: 1 / -1; }
 }
+/* Une seule voie vers le bureau (03/12/2026) : « passage du consultant », « urgent », le suivi, le compte du cockpit. */
+.ast-choix { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.ast-choix .cai-aide { margin-left: 4px; }
+.ast-urg { font-size: 12px; font-weight: 600; }
+.ast-cockpit { margin: -4px 0 12px; }
+/* Au téléphone (03/12/2026) : « ✉ Demande au bureau » y mène. Les onglets défilent, les filtres passent à la ligne, une
+ * demande est une carte (plus de tableau large), le formulaire en une colonne. */
+@media (max-width: 700px) {
+  .ast-module { display: block; width: calc(100vw - 24px); max-width: calc(100vw - 24px); min-width: 0; }
+  .ast > *, .ast .cai-tete > * { min-width: 0; max-width: 100%; }
+  .ast .cai-tete { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ast .cai-tabs { overflow-x: auto; max-width: 100%; }
+  .ast .cai-outils { justify-content: flex-start; }
+  .ast .cai-seg { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; }
+  .ast .cai-seg button { white-space: nowrap; }
+  .ast .cai-q, .ast .ast-filtre { flex: 1 1 100%; width: 100%; }
+  .ast .table-scroll { overflow: visible; }
+  .ast table, .ast tbody, .ast tr, .ast td { display: block; width: auto; }
+  .ast thead { display: none; }
+  .ast tr { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .ast td { border: 0 !important; padding: 2px 10px !important; text-align: left !important; }
+  .ast td:empty, .ast td > .cai-faible:only-child { display: none; }
+  .ast-grille, .ast-fiche { grid-template-columns: 1fr; }
+  .ast-choix { flex-direction: column; }
+}

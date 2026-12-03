@@ -34,6 +34,10 @@ declare(strict_types=1);
  *   POST /helpdesk/magasin {shop, domaine, titre, description, passage, photos[]} — POST /cases ; les photos sont gardées
  *        par le cockpit (public/uploads/helpdesk, nom aléatoire) et leurs liens partent dans la description
  *        ; un SMS avec le résumé de la demande part au bureau (réglage `helpdeskSms`)
+ *   Une seule voie (03/12/2026) : Se former et aide › Assistance › Mes demandes (panel/src/assistance_tfb.php) passe par
+ *        les mêmes hdkPreparer et hdkSuivre, avec le compte TF Buddy du magasin s'il est connecté ; le formulaire de la
+ *        fenêtre de l'assistant est retiré (« ✉ Demande au bureau » ouvre l'Assistance). GET /helpdesk/magasin donne
+ *        toujours le nombre de demandes ouvertes des boutons.
  *
  * Contrat : swagger test.tfbuddy.com, lu le 15/11/2026 (POST /cases {*area_key, *title, *description, shop_id}).
  */
@@ -552,49 +556,81 @@ function hdkPhoto(string $data, int $shop): array
     return ['chemin' => $chemin];
 }
 
-/** POST /helpdesk/magasin {shop, domaine, titre, description, passage, photos[]} — la demande part au bureau. */
+/**
+ * La demande au bureau, une seule voie (03/12/2026, audit des doublons, Sam : « Une seule voie ») : le helpdesk et
+ * Se former et aide › Assistance › Mes demandes passent tous deux par hdkPreparer puis hdkSuivre — le sujet, le titre,
+ * la demande, « urgent », « un passage du consultant », jusqu'à quatre photos (gardées sous public/uploads/helpdesk, leurs
+ * liens dans le texte) ; puis la ligne de suivi du consultant (con_hdk_demande), le SMS au bureau et le journal.
+ * Seul le compte qui crée la demande dans TF Buddy change (le cockpit ici, le magasin depuis l'Assistance s'il est connecté).
+ *
+ * hdkPreparer : ['ok' => true, 'corps' => {area_key, title, description, shop_id}, 'suivi' => […]] ou ['ok' => false, 'error'].
+ */
+function hdkPreparer(array $b, int $shop, int $titreMax = 190, int $descMax = 8000): array
+{
+    $dom = (string) ($b['domaine'] ?? '');
+    $titre = mb_substr(trim((string) ($b['titre'] ?? '')), 0, $titreMax);
+    $desc = trim((string) ($b['description'] ?? ''));
+    if ($shop <= 0 || !isset(HDK_DOMAINES[$dom])) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le sujet de la demande.']; }
+    if ($titre === '' || $desc === '') { http_response_code(422); return ['ok' => false, 'error' => 'Le titre et la demande sont requis.']; }
+    $P = is_array($b['photos'] ?? null) ? $b['photos'] : [];
+    if (count($P) > 4) { http_response_code(422); return ['ok' => false, 'error' => 'Quatre photos au plus.']; }
+    $liens = [];
+    foreach ($P as $p) {
+        $x = hdkPhoto((string) $p, $shop);
+        if (isset($x['error'])) { http_response_code(422); return ['ok' => false, 'error' => 'Photo : ' . $x['error']]; }
+        $liens[] = $x['chemin'];
+    }
+    $base = rtrim((string) (function_exists('setting') ? (setting('urlPublique', '') ?: '') : ''), '/');
+    if ($base === '' && !empty($_SERVER['HTTP_HOST'])) { $base = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . preg_replace('#/api/.*$#', '', (string) ($_SERVER['SCRIPT_NAME'] ?? '')); }
+    $texte = mb_substr($desc, 0, $descMax);
+    $urgent = !empty($b['urgent']);
+    $passage = !empty($b['passage']);
+    if ($urgent) { $texte .= "\n\n— URGENT : le franchisé a marqué cette demande urgente."; }
+    if ($passage) { $texte .= "\n\n— Passage du consultant souhaité à la prochaine visite."; }
+    if ($liens !== []) { $texte .= "\n\nPhotos :\n" . implode("\n", array_map(static fn ($c) => $base . '/' . $c, $liens)); }
+    return ['ok' => true, 'corps' => ['area_key' => $dom, 'title' => $titre, 'description' => $texte, 'shop_id' => $shop],
+        'suivi' => ['domaine' => $dom, 'titre' => $titre, 'description' => $desc, 'urgent' => $urgent, 'passage' => $passage, 'liens' => $liens]];
+}
+
+/**
+ * Après la création dans TF Buddy : la ligne de suivi du consultant, le SMS au bureau (qui ne fait jamais échouer la
+ * demande), le journal. $c : la demande créée (id, ref, shop_name, requester_name). Rend [id, ref, sms].
+ */
+function hdkSuivre(array $c, int $shop, array $s, string $par = 'Helpdesk'): array
+{
+    $id = (int) ($c['id'] ?? 0);
+    if ($id > 0) {
+        try {
+            hdkTable();
+            Db::exec('INSERT INTO con_hdk_demande (case_id, shop_id, passage, photos, cree_le) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE passage = VALUES(passage)', [$id, (string) $shop, $s['passage'] ? 1 : 0, json_encode($s['liens']), date('Y-m-d H:i:s')]);
+            if ($s['urgent']) { Db::exec('UPDATE con_hdk_demande SET urgent = 1 WHERE case_id = ?', [$id]); }
+        } catch (Throwable $e) { error_log('helpdesk : suivi de la demande ' . $id . ' non écrit : ' . $e->getMessage()); }
+    }
+    // Le SMS au bureau (20/11/2026) : la demande est enregistrée ; un SMS qui ne part pas ne la fait jamais échouer.
+    $sms = '';
+    try {
+        $x = hdkSmsBureau(['shop' => (string) $shop, 'magasin' => trim((string) ($c['shop_name'] ?? '')), 'domaine' => HDK_DOMAINES[$s['domaine']] ?? $s['domaine'], 'titre' => $s['titre'], 'description' => $s['description'],
+            'passage' => $s['passage'], 'photos' => count($s['liens']), 'ref' => (string) ($c['ref'] ?? ''), 'demandeur' => trim((string) ($c['requester_name'] ?? '')), 'urgent' => $s['urgent']]);
+        $sms = ' · ' . $x['resume'];
+    } catch (Throwable $e) { $sms = ' · SMS au bureau non parti : ' . $e->getMessage(); }
+    if (function_exists('journalAdd')) { journalAdd('Magasin ' . $shop, $par, null, ($s['urgent'] ? 'Nouvelle demande URGENTE au bureau : ' : 'Nouvelle demande au bureau : ') . $s['titre'] . $sms); }
+    return ['id' => $id, 'ref' => (string) ($c['ref'] ?? ''), 'sms' => $sms];
+}
+
+/** POST /helpdesk/magasin {shop, domaine, titre, description, passage, urgent, photos[]} — la demande part au bureau (compte du cockpit). */
 function wr_helpdesk_magasin(): array
 {
     hdkTable();
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
-    $dom = (string) ($b['domaine'] ?? '');
-    $titre = mb_substr(trim((string) ($b['titre'] ?? '')), 0, 190);
-    $desc = trim((string) ($b['description'] ?? ''));
-    if ($shop <= 0 || !isset(HDK_DOMAINES[$dom])) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le sujet de la demande.']; }
-    if ($titre === '' || $desc === '') { http_response_code(422); return ['ok' => false, 'error' => 'Le titre et la demande sont requis.']; }
-    $liens = [];
-    foreach (array_slice((array) ($b['photos'] ?? []), 0, 4) as $p) {
-        $x = hdkPhoto((string) $p, $shop);
-        if (isset($x['error'])) { return ['ok' => false, 'error' => 'Photo : ' . $x['error']]; }
-        $liens[] = $x['chemin'];
-    }
-    $base = rtrim((string) (function_exists('setting') ? (setting('urlPublique', '') ?: '') : ''), '/');
-    if ($base === '' && !empty($_SERVER['HTTP_HOST'])) { $base = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . preg_replace('#/api/.*$#', '', (string) ($_SERVER['SCRIPT_NAME'] ?? '')); }
-    $texte = mb_substr($desc, 0, 8000);
-    $urgent = !empty($b['urgent']);
-    if ($urgent) { $texte .= "\n\n— URGENT : le franchisé a marqué cette demande urgente."; }
-    if (!empty($b['passage'])) { $texte .= "\n\n— Passage du consultant souhaité à la prochaine visite."; }
-    if ($liens !== []) { $texte .= "\n\nPhotos :\n" . implode("\n", array_map(static fn ($c) => $base . '/' . $c, $liens)); }
-    $corps = ['area_key' => $dom, 'title' => $titre, 'description' => $texte, 'shop_id' => $shop];
-    $r = hdkEnvoi('POST', '/cases', $corps);
-    if (!$r['ok'] && hdkAdmin()) { $r = hdkEnvoi('POST', '/cases', $corps); }
+    $p = hdkPreparer($b, $shop);
+    if (!$p['ok']) { return $p; }
+    $r = hdkEnvoi('POST', '/cases', $p['corps']);
+    if (!$r['ok'] && hdkAdmin()) { $r = hdkEnvoi('POST', '/cases', $p['corps']); }
     if (!$r['ok']) { return $r; }
     $c = is_array($r['res']) ? (vrcDeballer($r['res'], ['data', 'case']) ?? $r['res']) : [];
-    $id = (int) ($c['id'] ?? 0);
-    if ($id > 0) {
-        Db::exec('INSERT INTO con_hdk_demande (case_id, shop_id, passage, photos, cree_le) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE passage = VALUES(passage)', [$id, (string) $shop, !empty($b['passage']) ? 1 : 0, json_encode($liens), date('Y-m-d H:i:s')]);
-        if ($urgent) { Db::exec('UPDATE con_hdk_demande SET urgent = 1 WHERE case_id = ?', [$id]); }
-    }
-    // Le SMS au bureau (20/11/2026) : la demande est enregistrée ; un SMS qui ne part pas ne la fait jamais échouer.
-    $sms = '';
-    try {
-        $s = hdkSmsBureau(['shop' => (string) $shop, 'magasin' => trim((string) ($c['shop_name'] ?? '')), 'domaine' => HDK_DOMAINES[$dom], 'titre' => $titre, 'description' => $desc,
-            'passage' => !empty($b['passage']), 'photos' => count($liens), 'ref' => (string) ($c['ref'] ?? ''), 'demandeur' => trim((string) ($c['requester_name'] ?? '')), 'urgent' => $urgent]);
-        $sms = ' · ' . $s['resume'];
-    } catch (Throwable $e) { $sms = ' · SMS au bureau non parti : ' . $e->getMessage(); }
-    if (function_exists('journalAdd')) { journalAdd('Magasin ' . $shop, 'Helpdesk', null, ($urgent ? 'Nouvelle demande URGENTE au bureau : ' : 'Nouvelle demande au bureau : ') . $titre . $sms); }
-    return ['ok' => true, 'id' => $id, 'ref' => (string) ($c['ref'] ?? '')];
+    $s = hdkSuivre($c, $shop, $p['suivi']);
+    return ['ok' => true, 'id' => $s['id'], 'ref' => $s['ref']];
 }
 
 /* ---------------------------------------------------------------------------------------------

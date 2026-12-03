@@ -23,6 +23,12 @@ declare(strict_types=1);
  *      réunion de groupe ne garde que les points du magasin ; les commentaires internes du réseau ne sortent pas.
  *   6. Les fichiers : un par envoi, JPEG, PNG, GIF, WebP, PDF ou MP4 (le type lu dans les octets), 6 Mo au plus, 10 par
  *      demande. Le statut d'une demande au réseau reste au siège (TF Buddy le réserve à l'administrateur).
+ *   7. Une seule voie vers le bureau (03/12/2026, audit des doublons, Sam : « Une seule voie ») : une demande aux
+ *      consultants part par le helpdesk du cockpit (consultant/src/helpdesk.php : hdkPreparer, hdkSuivre) — « urgent »,
+ *      « un passage du consultant », jusqu'à quatre photos, la ligne de suivi du consultant, le SMS au bureau. La
+ *      « Demande au bureau » de l'Assistant IA ouvre cet onglet. Sans compte du magasin, Mes demandes se lit et s'écrit
+ *      avec le compte du cockpit, comme le helpdesk le faisait ; un jeton d'un autre magasin reste refusé. La liste dit
+ *      le suivi du consultant : urgente, la date de réponse prévue, la visite qui reprend la demande.
  *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/assistance/{demandes, demande, formulaire, piece,
  * reseau, reseau/fiche, consultants, reunions}, POST /dashboard/assistance/{demande, piece, reseau, reseau/commentaire}.
@@ -332,13 +338,39 @@ function astIdCree($c): int
 }
 /** Les noms des sujets, pour l'écran. */
 function astCles(array $L): array { return array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v], array_keys($L), $L); }
+/**
+ * Le compte des demandes aux consultants : 'magasin' (le compte TF Buddy du magasin, et le bon), 'cockpit' (pas de compte
+ * du magasin : celui du cockpit, comme le helpdesk), ou le refus (un jeton d'un autre magasin, ou pas de helpdesk).
+ */
+function astCompteDemande(int $shop): array|string
+{
+    if ((function_exists('tfbmJeton') && tfbmJeton() !== null) || !function_exists('hdkEnvoi')) { return btqBonMagasin($shop, 'les demandes aux consultants') ?? 'magasin'; }
+    return 'cockpit';
+}
+/** Le suivi du consultant (con_hdk_demande, con_hdk_mission) ajouté aux demandes : urgente, réponse prévue, visite. */
+function astSuivi(array $L): array
+{
+    if ($L === [] || !function_exists('hdkUrgentes')) { return $L; }
+    $ids = array_column($L, 'id');
+    try { $U = hdkUrgentes($ids); $E = hdkEcheances($ids); $M = hdkMissions($ids); }
+    catch (Throwable $e) { return $L; }
+    foreach ($L as &$d) {
+        $d['urgent'] = isset($U[$d['id']]);
+        $d['echeance'] = cpgDate($E[$d['id']]['echeance'] ?? null);
+        $ms = array_values(array_filter($M[$d['id']] ?? [], static fn ($x) => ($x['cloture'] ?? null) === null));
+        $d['visite'] = $ms !== [] ? ['le' => cpgDate($ms[0]['visiteLe'] ?? null), 'consultant' => pclTexte($ms[0]['consultant'] ?? '')] : null;
+    }
+    unset($d);
+    return $L;
+}
 
 /* ── Les lectures ─────────────────────────────────────────────────────────────────────────────── */
 
 /** GET /dashboard/assistance/demandes?statut=&domaine=&q= : les demandes du magasin aux consultants. */
 function ep_assistance_demandes(int $shop): array
 {
-    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    $compte = astCompteDemande($shop);
+    if (is_array($compte)) { return $compte; }
     $q = [];
     $st = pclTexte($_GET['statut'] ?? '');
     if ($st !== '') { if (!isset(AST_STATUTS[$st])) { return astErreur(422, 'Statut inconnu.'); } $q['status'] = $st; }
@@ -346,13 +378,26 @@ function ep_assistance_demandes(int $shop): array
     if ($d !== '') { if (!isset(AST_DOMAINES[$d])) { return astErreur(422, 'Sujet inconnu.'); } $q['area_key'] = $d; }
     $txt = mb_substr(pclTexte($_GET['q'] ?? ''), 0, 120);
     if ($txt !== '') { $q['q'] = $txt; }
+    $base = ['ok' => true, 'magasin' => $compte === 'magasin', 'compte' => $compte, 'statuts' => astCles(AST_STATUTS), 'domaines' => astCles(AST_DOMAINES)];
+    if ($compte === 'cockpit') {
+        // Le compte du cockpit lit toutes les demandes du magasin (GET /shops/{s}/cases) : le magasin de chacune vérifié,
+        // les filtres appliqués ici.
+        $s = PanelApi::sondeGet('/shops/' . $shop . '/cases', 25);
+        if ((int) ($s['code'] ?? 0) < 200 || (int) ($s['code'] ?? 0) >= 300) { return astErreur(502, 'TF Buddy ne rend pas les demandes du magasin (' . ((int) ($s['code'] ?? 0) === 0 ? 'pas de réponse' : 'HTTP ' . (int) $s['code']) . ').'); }
+        $L = array_map('astDemandeDe', array_values(array_filter(astListe($s['corps'] ?? null), static fn ($c) => !isset($c['shop_id']) || $c['shop_id'] === null || (int) $c['shop_id'] === $shop)));
+        $par = astCompteurs(array_count_values(array_column($L, 'statut')), array_keys(AST_STATUTS));
+        $total = count($L);
+        $L = array_values(array_filter($L, static fn ($x) => ($st === '' || $x['statut'] === $st) && ($d === '' || $x['domaine'] === $d)
+            && ($txt === '' || str_contains(mb_strtolower($x['titre'] . ' ' . $x['ref'] . ' ' . $x['description']), mb_strtolower($txt)))));
+        usort($L, static fn ($a, $b) => strcmp((string) $b['cree'], (string) $a['cree']));
+        return $base + ['demandes' => astSuivi($L), 'total' => $total, 'parStatut' => $par];
+    }
     $r = btqMagasin('GET', '/cases' . ($q !== [] ? '?' . http_build_query($q) : ''));
     if (!btqOk($r)) { return btqEchec($r ?? ['code' => 0], 'les demandes', 'les demandes aux consultants'); }
     $L = array_map('astDemandeDe', astListe($r['corps']));
     $s = btqMagasin('GET', '/cases/stats');
     $S = btqOk($s) ? (cpgDonnees($s['corps']) ?? []) : [];
-    return ['ok' => true, 'magasin' => true, 'demandes' => $L, 'total' => (int) ($S['total'] ?? count($L)),
-        'parStatut' => astCompteurs($S['by_status'] ?? null, array_keys(AST_STATUTS)), 'statuts' => astCles(AST_STATUTS), 'domaines' => astCles(AST_DOMAINES)];
+    return $base + ['demandes' => astSuivi($L), 'total' => (int) ($S['total'] ?? count($L)), 'parStatut' => astCompteurs($S['by_status'] ?? null, array_keys(AST_STATUTS))];
 }
 
 /** GET /dashboard/assistance/demande?id= : une demande, avec ses pièces. */
@@ -360,19 +405,20 @@ function ep_assistance_demande(int $shop): array
 {
     if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     [$c, $e] = astRelireDemande($shop, (int) ($_GET['id'] ?? 0));
-    return $c === null ? $e : ['ok' => true, 'demande' => astDemandeDe($c)];
+    return $c === null ? $e : ['ok' => true, 'demande' => astSuivi([astDemandeDe($c)])[0]];
 }
 
 /** GET /dashboard/assistance/formulaire : les sujets (avec leurs consultants) et les réunions à venir. */
 function ep_assistance_formulaire(int $shop): array
 {
-    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    $compte = astCompteDemande($shop);
+    if (is_array($compte)) { return $compte; }
     $C = astEquipe($shop)[0] ?? [];
     $par = [];
     foreach ($C as $c) { foreach ($c['domaines'] as $d) { $par[$d['cle']][] = ['nom' => $c['nom'], 'poste' => $c['poste']]; } }
-    $r = btqMagasin('GET', '/panel/shops/' . $shop . '/meetings/upcoming');
+    [$r] = astLireOuCockpit($shop, '/panel/shops/' . $shop . '/meetings/upcoming');
     $R = btqOk($r) ? array_values(array_filter(astReunionsDuMagasin(astListe($r['corps']), $shop), static fn ($m) => !$m['annulee'] && $m['date'] !== null)) : [];
-    return ['ok' => true, 'domaines' => array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v, 'consultants' => $par[$k] ?? []], array_keys(AST_DOMAINES), AST_DOMAINES),
+    return ['ok' => true, 'compte' => $compte, 'domaines' => array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v, 'consultants' => $par[$k] ?? []], array_keys(AST_DOMAINES), AST_DOMAINES),
         'reunions' => array_map(static fn ($m) => ['id' => $m['id'], 'titre' => $m['titre'], 'date' => $m['date'], 'heure' => $m['heure'], 'typeNom' => $m['typeNom']], $R)];
 }
 
@@ -482,18 +528,41 @@ function ep_assistance_reunions(int $shop): array
 /** POST /dashboard/assistance/demande : une nouvelle demande aux consultants. */
 function wr_assistance_demande(array $b, int $shop): array
 {
-    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    $compte = astCompteDemande($shop);
+    if (is_array($compte)) { return $compte; }
     $k = astCorpsDemande($b, $shop);
     if (isset($k['erreur'])) { return astErreur(422, $k['erreur']); }
-    $r = btqMagasin('POST', '/cases', $k);
-    if (!btqOk($r)) {
-        $c = (int) ($r['code'] ?? 0);
-        if ($c === 400 || $c === 422) { return astErreur(422, 'TF Buddy refuse la demande' . (($t = pclTexte(($r['corps'] ?? [])['description'] ?? '')) !== '' ? ' (' . mb_substr($t, 0, 160) . ')' : '') . '.'); }
-        return btqEchec($r ?? ['code' => 0], 'la demande', 'les demandes aux consultants');
+    // Le helpdesk prépare la demande : « urgent », « un passage du consultant », les photos (liens dans le texte).
+    $suivi = null;
+    if (function_exists('hdkPreparer')) {
+        $p = hdkPreparer(['domaine' => $k['area_key'], 'titre' => $k['title'], 'description' => $k['description'], 'urgent' => !empty($b['urgent']), 'passage' => !empty($b['passage']),
+            'photos' => is_array($b['photos'] ?? null) ? $b['photos'] : []], $shop, 255, 20000);
+        if (!$p['ok']) { return astErreur(422, (string) $p['error']); }
+        $k['description'] = $p['corps']['description'];
+        $suivi = $p['suivi'];
     }
-    $id = astIdCree($r['corps']);
+    if ($compte === 'cockpit') {
+        $r = hdkEnvoi('POST', '/cases', $k);
+        if (!$r['ok']) { return astErreur(502, 'La demande n’est pas partie : ' . $r['error'] . '.'); }
+        $c = is_array($r['res']) ? (cpgDonnees($r['res']) ?? $r['res']) : [];
+        $c = is_array($c['case'] ?? null) ? $c['case'] : $c;
+        $id = astIdCree($r['res']) ?: (int) ($c['id'] ?? 0);
+    } else {
+        $r = btqMagasin('POST', '/cases', $k);
+        if (!btqOk($r)) {
+            $code = (int) ($r['code'] ?? 0);
+            if ($code === 400 || $code === 422) { return astErreur(422, 'TF Buddy refuse la demande' . (($t = pclTexte(($r['corps'] ?? [])['description'] ?? '')) !== '' ? ' (' . mb_substr($t, 0, 160) . ')' : '') . '.'); }
+            return btqEchec($r ?? ['code' => 0], 'la demande', 'les demandes aux consultants');
+        }
+        $c = cpgDonnees($r['corps']);
+        $c = is_array($c) ? $c : [];
+        $id = astIdCree($r['corps']);
+    }
     if ($id <= 0) { return astErreur(502, 'TF Buddy n’a pas confirmé la demande ; relisez la liste avant de recommencer.'); }
-    return ['ok' => true, 'id' => $id, 'texte' => 'Demande envoyée. Les consultants du sujet sont prévenus ; le siège l’assigne à la bonne personne.'];
+    $ref = pclTexte($c['ref'] ?? '');
+    if ($suivi !== null) { $ref = hdkSuivre(['id' => $id, 'ref' => $ref, 'shop_name' => $c['shop_name'] ?? '', 'requester_name' => $c['requester_name'] ?? ''], $shop, $suivi, 'Assistance')['ref']; }
+    return ['ok' => true, 'id' => $id, 'ref' => $ref, 'compte' => $compte,
+        'texte' => 'Demande envoyée' . ($ref !== '' ? ' (' . $ref . ')' : '') . '. ' . (!empty($b['urgent']) ? 'Le bureau est prévenu tout de suite, en urgent ; ' : 'Le bureau est prévenu ; ') . 'le siège l’assigne au consultant du sujet.'];
 }
 
 /** POST /dashboard/assistance/reseau : une nouvelle demande au réseau. */

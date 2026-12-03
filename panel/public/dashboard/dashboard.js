@@ -5950,7 +5950,8 @@
     IA.ouvert = true;
     // Le mode demandé est appliqué (26/11/2026 : seul « d » l'était ; « Demander au Professeur » sans question ouvrait la
     // fenêtre sur son dernier onglet — Bilan, ou Demande au bureau — au lieu de la Conversation).
-    if (mode === 'd') { IA.mode = 'd'; hdLire(false); } else if (mode === 'a' || mode === 'b') { IA.mode = mode; } else if (IA.mode === 'd' && !(IA.questions && IA.questions.actif)) { IA.mode = 'd'; }
+    if (mode === 'd') { hdAller(); return; }
+    if (mode === 'a' || mode === 'b') { IA.mode = mode; } else if (IA.mode !== 'a' && IA.mode !== 'b') { IA.mode = 'b'; }
     if (!IA.questions) { lire('/assistant/magasin/questions').then(q => { IA.questions = q; iaRendre(); }).catch(() => { IA.questions = { tuiles: [], groupes: [] }; iaRendre(); }); }
     if (!IA.modeles) { iaModelesLire(); }
     iaRendre();
@@ -6261,100 +6262,24 @@
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’assistant à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
-  /* --- Le helpdesk (15/11/2026, maquette C de docs/maquettes/helpdesk-franchises, « intégrer dans un avatar ») ---------
-   * La demande au bureau vit dans la fenêtre de l'assistant, troisième mode : l'avatar choisi (Pierre ou le Coach) la
-   * transmet. Le sujet (les six domaines du helpdesk), le titre, la demande, jusqu'à quatre photos, et « un passage du
-   * consultant ? » ; en dessous, « Mes demandes » : le statut de chacune et la réponse du bureau.
-   * Lecture : GET /helpdesk/magasin?shop= ; écriture : POST /helpdesk/magasin (le panel : POST /cases).
-   * « Mes demandes » s'ouvre sur le filtre « Ouvertes » (20/11/2026). */
-  const HLP = { d: null, chargement: false, err: null, f: { domaine: '', titre: '', desc: '', passage: false, urgent: false, photos: [] }, envoi: false, msg: null, filtre: 'ouvertes' };
+  /* --- Le helpdesk (15/11/2026) ; une seule voie (03/12/2026, audit des doublons, Sam : « Une seule voie ») ------------
+   * La demande au bureau ne vit plus dans la fenêtre de l'assistant : « ✉ Demande au bureau » ouvre Se former et aide ›
+   * Assistance › Mes demandes (assistance.js), qui part par le helpdesk (urgent, passage du consultant, photos, suivi du
+   * consultant, SMS au bureau). Ici ne reste que le nombre de demandes ouvertes, sur les boutons : GET /helpdesk/magasin. */
+  const HLP = { d: null, chargement: false, err: null };
   function hdLire(force) {
     if (HLP.chargement || (HLP.d && !force && HLP.shop === S.shop)) { return; }
     HLP.chargement = true; HLP.shop = S.shop;
     lire('/helpdesk/magasin?shop=' + encodeURIComponent(S.shop)).then(d => { HLP.d = d; HLP.err = d && d.erreur ? d.erreur : null; })
-      .catch(e => { HLP.err = e.message; }).then(() => { HLP.chargement = false; if (IA.ouvert) { iaRendre(); } else { rendre(); } });
+      .catch(e => { HLP.err = e.message; }).then(() => { HLP.chargement = false; rendre(); });
   }
   function hdOuvertes() { if (!EMBED && !EMBED_PM && !HLP.d && !HLP.chargement && HLP.tente !== S.shop) { HLP.tente = S.shop; setTimeout(() => hdLire(false), 0); }
     return hdOuvertesN(); }
   function hdOuvertesN() { return HLP.d && HLP.shop === S.shop ? (HLP.d.demandes || []).filter(x => x.ouverte).length : 0; }
-  const HD_ETAT = { NEW: ['att', 'Envoyée'], IN_PROGRESS: ['sans', 'En cours'], RESOLVED: ['ok', 'Résolue'], CLOSED: ['ok', 'Fermée'], CANCELLED: ['ko', 'Annulée'] };
-  function hdCarte(x) {
-    const e = HD_ETAT[x.statut] || ['att', x.statutNom];
-    const j = x.cree ? Math.max(0, Math.round((Date.parse(AUJ) - Date.parse(x.cree.slice(0, 10))) / 864e5)) : null;
-    // La date limite que le consultant a fixée à la réception (20/11/2026).
-    const ech = x.echeance && x.ouverte && !x.reponse ? ' · réponse prévue d’ici le ' + esc(fD(x.echeance)) : '';
-    const rep = x.reponse ? `<div class="rep ok"><b>Le bureau${x.reponseLe ? ' · ' + esc(fD(String(x.reponseLe).slice(0, 10))) : ''} :</b> ${esc(x.reponse)}</div>`
-      : (x.visite ? `<div class="rep att">Reprise dans la visite${x.visite.consultant ? ' de ' + esc(x.visite.consultant) : ''}${x.visite.le ? ' du ' + esc(fD(x.visite.le)) : ''} — réponse après la visite</div>`
-        : (x.statut === 'NEW' ? `<div class="rep att">Envoyée ${j ? 'il y a ' + j + ' jour' + (j > 1 ? 's' : '') : 'aujourd’hui'} — ${ech ? 'reçue par le bureau' + ech : 'pas encore lue par le bureau'}</div>`
-          : (x.ouverte ? `<div class="rep sans">En cours${x.consultant ? ' chez ' + esc(x.consultant) : ''}${ech}</div>` : '')));
-    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e[0]}">${esc(e[1])}</span><span class="d">${esc(fD(x.cree.slice(0, 10)))} · ${esc(x.ref.replace('CASE-', ''))}</span></div>
-      <b class="ref">${x.urgent ? '<span class="hd-urg-tag">Urgente</span> ' : ''}${esc(x.titre)}</b><div class="l2">${esc(x.domaineNom)}</div>${x.description ? `<div class="tx">${esc(x.description)}</div>` : ''}${rep}</div>`;
-  }
-  function hdVue() {
-    const t = iaTons().length ? iaTonCle() : '';
-    const qui = (t && iaNomTon(t)) || 'L’assistant';
-    const dom = (HLP.d && HLP.d.domaines) || { strategy: 'Stratégie', product: 'Produit', operational_activities: 'Activités opérationnelles', sales: 'Ventes', app_development: 'Application', social_media: 'Réseaux sociaux' };
-    const F = HLP.f;
-    let h = `<div class="hd-qui"><span class="ia-av hd-av">${t ? iaVisage(t, 56) : iaIcone(26)}</span><p><b>${esc(qui)}</b> transmet votre demande au bureau : une question, un besoin, un changement dans la caisse, un passage du consultant. La réponse revient ici.</p></div>`;
-    if (HLP.msg) { h += `<div class="${HLP.msg.ok ? 'hd-ok' : 'rc-err'}">${esc(HLP.msg.t)}</div>`; }
-    h += `<div class="hd-cols2"><div class="rc-form hd-form">
-      <div class="rc-champ"><label>Le sujet</label><div class="rc-puces">${Object.entries(dom).map(([k, n]) => `<button type="button" data-hddom="${esc(k)}" class="${F.domaine === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
-      <div class="rc-champ"><label for="hd-titre">Le titre</label><input id="hd-titre" class="rc-in" data-hd="titre" maxlength="190" autocomplete="off" placeholder="En quelques mots" value="${esc(F.titre)}"></div>
-      <div class="rc-champ"><label for="hd-desc">La demande</label><textarea id="hd-desc" class="rc-in" data-hd="desc" rows="4" maxlength="8000" placeholder="Ce dont vous avez besoin, le plus précisément possible…">${esc(F.desc)}</textarea></div>
-      <div class="rc-champ"><label>Photos <em>facultatif · 4 au plus</em></label><div class="rc-photos">${F.photos.map((p, i) => `<div class="ph"><img src="${esc(p)}" alt=""><button type="button" data-hdphotox="${i}" aria-label="Retirer">✕</button></div>`).join('')}${F.photos.length < 4 ? '<button type="button" class="plus" data-hdphoto="1"><b>＋</b>Ajouter</button>' : ''}</div></div>
-      <div class="rc-champ"><label>Un passage du consultant ?</label><div class="rc-puces"><button type="button" data-hdpass="1" class="${F.passage ? 'on' : ''}">Oui, à la prochaine visite</button><button type="button" data-hdpass="0" class="${F.passage ? '' : 'on'}">Non, une réponse suffit</button></div></div>
-      <div class="rc-champ"><label>Urgent ? <em>le bureau est prévenu tout de suite par SMS, en « URGENT »</em></label><div class="rc-puces"><button type="button" data-hdurg="1" class="${F.urgent ? 'on hd-urg' : ''}">Oui, urgent</button><button type="button" data-hdurg="0" class="${F.urgent ? '' : 'on'}">Non</button></div></div>
-      <button type="button" class="rc-prise hd-envoi" data-hdenvoyer="1"${HLP.envoi ? ' disabled' : ''}><span>${HLP.envoi ? 'Envoi…' : 'Envoyer au bureau'}</span></button></div>`;
-    const L = (HLP.d && HLP.d.demandes) || [];
-    const n = k => L.filter(x => (k === 'ouvertes' ? x.ouverte : !!x.reponse)).length;
-    const vis = HLP.filtre === 'ouvertes' ? L.filter(x => x.ouverte) : (HLP.filtre === 'rep' ? L.filter(x => x.reponse) : L);
-    h += `<div class="rc-hist hd-hist"><div class="rc-lab">Mes demandes</div>`;
-    if (HLP.chargement && !HLP.d) { h += '<div class="rc-pt">lecture de vos demandes…</div>'; }
-    else if (HLP.err) { h += `<div class="rc-err">${esc(HLP.err)}</div>`; }
-    else if (!L.length) { h += '<div class="rc-pt">Aucune demande envoyée pour l’instant.</div>'; }
-    else {
-      const sans = L.filter(x => x.ouverte && !x.reponse && x.cree && (Date.parse(AUJ) - Date.parse(x.cree.slice(0, 10))) / 864e5 > 30).length;
-      h += `<div class="rc-resume"><b>${n('ouvertes')}</b> ouverte${n('ouvertes') > 1 ? 's' : ''}${sans ? ' · ' + sans + ' sans réponse depuis plus de 30 jours' : ''}</div>
-        <div class="rc-filtres">${[['toutes', 'Toutes', L.length], ['ouvertes', 'Ouvertes', n('ouvertes')], ['rep', 'Répondues', n('rep')]].map(([k, l, c]) => `<button type="button" data-hdfiltre="${k}" class="${HLP.filtre === k ? 'on' : ''}">${l}<b>${c}</b></button>`).join('')}</div>${vis.length ? vis.map(hdCarte).join('') : `<div class="rc-pt">${HLP.filtre === 'ouvertes' ? 'Aucune demande ouverte.' : 'Aucune demande répondue pour l’instant.'}</div>`}`;
-    }
-    return h + '</div></div>';
-  }
-  /** Une photo réduite à 1600 px de côté, en JPEG : la demande part vite, même du téléphone. */
-  function hdReduire(fichier) {
-    return new Promise((ok, ko) => {
-      const r = new FileReader();
-      r.onerror = () => ko(new Error('photo illisible'));
-      r.onload = () => { const img = new Image(); img.onerror = () => ko(new Error('photo illisible')); img.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        ok(c.toDataURL('image/jpeg', 0.85)); }; img.src = r.result; };
-      r.readAsDataURL(fichier);
-    });
-  }
-  function hdLier(b) {
-    b.querySelectorAll('[data-hddom]').forEach(e => e.addEventListener('click', () => { HLP.f.domaine = e.dataset.hddom; HLP.msg = null; iaRendre(); }));
-    b.querySelectorAll('[data-hdpass]').forEach(e => e.addEventListener('click', () => { HLP.f.passage = e.dataset.hdpass === '1'; iaRendre(); }));
-    b.querySelectorAll('[data-hdurg]').forEach(e => e.addEventListener('click', () => { HLP.f.urgent = e.dataset.hdurg === '1'; iaRendre(); }));
-    b.querySelectorAll('[data-hdfiltre]').forEach(e => e.addEventListener('click', () => { HLP.filtre = e.dataset.hdfiltre; iaRendre(); }));
-    b.querySelectorAll('[data-hd]').forEach(e => e.addEventListener('input', () => { HLP.f[e.dataset.hd] = e.value; }));
-    b.querySelectorAll('[data-hdphotox]').forEach(e => e.addEventListener('click', () => { HLP.f.photos.splice(+e.dataset.hdphotox, 1); iaRendre(); }));
-    b.querySelectorAll('[data-hdphoto]').forEach(e => e.addEventListener('click', () => {
-      const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-      i.addEventListener('change', () => { const f = i.files && i.files[0]; if (!f) { return; }
-        hdReduire(f).then(u => { if (HLP.f.photos.length < 4) { HLP.f.photos.push(u); } iaRendre(); }).catch(er => { HLP.msg = { ok: false, t: er.message }; iaRendre(); }); });
-      i.click();
-    }));
-    b.querySelectorAll('[data-hdenvoyer]').forEach(e => e.addEventListener('click', () => {
-      const F = HLP.f;
-      if (!F.domaine) { HLP.msg = { ok: false, t: 'Choisissez le sujet de la demande.' }; iaRendre(); return; }
-      if (!F.titre.trim() || !F.desc.trim()) { HLP.msg = { ok: false, t: 'Le titre et la demande sont requis.' }; iaRendre(); return; }
-      HLP.envoi = true; HLP.msg = null; iaRendre();
-      ecrire('/helpdesk/magasin', { shop: S.shop, domaine: F.domaine, titre: F.titre.trim(), description: F.desc.trim(), passage: F.passage, urgent: F.urgent, photos: F.photos })
-        .then(r => { if (r && r.ok === false) { throw new Error(r.error || 'refusée'); }
-          HLP.f = { domaine: '', titre: '', desc: '', passage: false, urgent: false, photos: [] }; HLP.msg = { ok: true, t: '✓ Demande envoyée au bureau' + (r && r.ref ? ' (' + r.ref + ')' : '') + '. La réponse s’affichera ici.' }; HLP.d = null; hdLire(true); })
-        .catch(er => { HLP.msg = { ok: false, t: 'La demande n’est pas partie : ' + er.message }; })
-        .then(() => { HLP.envoi = false; iaRendre(); });
-    }));
+  /** « ✉ Demande au bureau » : Assistance › Mes demandes — la liste s'il y en a d'ouvertes, sinon une nouvelle demande. */
+  function hdAller() {
+    if (IA.ouvert) { iaFermer(); }
+    allerVers('assistance', hdOuvertesN() ? { onglet: 'demandes' } : { onglet: 'demandes', nouvelle: true });
   }
   /* L'assistant en pleine page (17/11/2026, Sam : « le mettre sous Boîte mail et l'ouvrir en pleine page ») : l'onglet
    * « assistant » du rail. Le même assistant que la fenêtre (le même fil, les mêmes modèles), en Bilan ou en Conversation ;
@@ -6367,7 +6292,7 @@
     if (S.vue === 'assistant') { iaRendre(); return; }
     S.vue = 'assistant'; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); window.scrollTo(0, 0);
   }
-  function iaCorps(m) { return m === 'd' ? `<div class="ia-b">${hdVue()}</div>` : (m === 'a' ? iaConversation() : `<div class="ia-b">${iaBilan()}</div>`); }
+  function iaCorps(m) { return m === 'a' ? iaConversation() : `<div class="ia-b">${iaBilan()}</div>`; }
   /** Les graphiques se dessinent à la largeur réelle de leur cadre : les textes gardent leur taille (17/11/2026). */
   function iaDessiner(b) { b.querySelectorAll('[data-iagraphe]').forEach(el => { const v = IA.reg[el.dataset.iagraphe]; if (v) { el.innerHTML = iaDessin(v, Math.max(260, Math.floor(el.clientWidth))); } }); }
   /** La conversation tient dans l'écran : le fil défile, la saisie reste en bas. */
@@ -6383,10 +6308,10 @@
       document.body.classList.add('ia-ouvert');
       const filEl = b.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
       b.innerHTML = `<div class="ia-voile" data-iafermer="1"></div><div class="ia-modale ${IA.mode === 'a' ? 'ma' : 'mb'}" role="dialog" aria-modal="true" aria-label="Assistant du magasin">
-      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · ${iaProf() && IA.mode !== 'd' ? 'le Professeur lit le manuel opératoire du réseau' : 'il lit les chiffres de votre magasin et le manuel opératoire'}</span></div>
-        <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation'], ['d', 'Demande au bureau']] : [['d', 'Demande au bureau']]).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}</span>
+      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · ${iaProf() ? 'le Professeur lit le manuel opératoire du réseau' : 'il lit les chiffres de votre magasin et le manuel opératoire'}</span></div>
+        <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation']] : []).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}<button data-iabureau="1" title="Assistance › Mes demandes">✉ Demande au bureau</button></span>
         <button class="ia-x" data-iafermer="1" aria-label="Fermer">×</button></header>
-      ${IA.mode === 'd' ? '' : iaChoixTon()}
+      ${iaChoixTon()}
       ${iaCorps(IA.mode)}</div>`;
       iaDessiner(b);
       const f = b.querySelector('.ia-fil');
@@ -6424,8 +6349,8 @@
       if (q) { iaDemander(q, m, 'suite'); return; }
       if (page) { IA.pm = m; iaRendre(); return; }
       // Au bureau, le Bilan et la Conversation de la fenêtre mènent à la page ; au téléphone, ils restent dans la fenêtre.
-      if (m !== 'd' && !estMobile() && IA.questions && IA.questions.actif) { iaPage(m); return; }
-      IA.mode = m; if (m === 'd') { hdLire(false); } iaRendre();
+      if (!estMobile() && IA.questions && IA.questions.actif) { iaPage(m); return; }
+      IA.mode = m; iaRendre();
     }));
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
@@ -6442,7 +6367,7 @@
     b.querySelectorAll('[data-iapdf]').forEach(e => e.addEventListener('click', () => iaPdf(e.dataset.iapdf)));
     b.querySelectorAll('[data-iamodo]').forEach(e => e.addEventListener('click', () => iaModeleOuvrir(e.dataset.iamodo)));
     b.querySelectorAll('[data-iamodx]').forEach(e => e.addEventListener('click', () => iaModeleRetirer(e.dataset.iamodx)));
-    if (!page) { hdLier(b); }
+    b.querySelectorAll('[data-iabureau]').forEach(e => e.addEventListener('click', hdAller));
     b.querySelectorAll('[data-iaform]').forEach(fm => {
       const i = fm.querySelector('input');
       i.addEventListener('input', () => { IA.saisie = i.value; });
@@ -8122,7 +8047,8 @@
     if (!window.DashAssistance) { p.innerHTML = '<div class="db-err">Le module Assistance n’a pas été chargé.</div>'; return; }
     const i = S.intention; S.intention = null;
     const el = window.DashAssistance.racine(S.shop, { apiBase: API, onglet: S.asOng, intention: i,
-      onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); } } });
+      onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); } },
+      onEnvoi: () => { HLP.d = null; hdLire(true); } });
     p.replaceWith(el);
     urlMaj();
   }
@@ -8191,7 +8117,7 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashEquipe) { p.innerHTML = '<div class="db-err">Le module Mon équipe n’a pas été chargé.</div>'; return; }
-    const el = window.DashEquipe.racine(S.shop, { apiBase: API, aller: allerVers, bureau: () => iaOuvrir('d'), primes: () => allerVers('primes') });
+    const el = window.DashEquipe.racine(S.shop, { apiBase: API, aller: allerVers, bureau: hdAller, primes: () => allerVers('primes') });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   /** La page des primes, onglet de Mon équipe (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le
@@ -8675,12 +8601,13 @@
       // Le mois, le trimestre et l'année n'existent pas au téléphone : on
       // retombe sur le jour plutôt que d'afficher un écran vide.
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
-      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
+      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
-      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock') {
-        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
+      // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
+      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock' || S.vue === 'assistance') {
+        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : S.vue === 'assistance' ? 'Demande au bureau' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
         $.classList.add('mob'); brancher();
-        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
+        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else if (S.vue === 'assistance') { asMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
         return;
       }
       // Les tâches et les checklists (08/11/2026) : la même page qu'au bureau, en une colonne.
@@ -11846,7 +11773,7 @@
     // « À corriger » (26/11/2026) : le geste du point, puis son bloc à l'écran.
     $.querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', () => acAller(b.dataset.ac, b.dataset.acg)));
     // L'assistant s'ouvre en pleine page au bureau (17/11/2026) ; la fenêtre reste pour la demande au bureau et au téléphone.
-    $.querySelectorAll('[data-iaouvrir]').forEach(b => b.addEventListener('click', () => { if (b.dataset.iaouvrir === 'd') { iaOuvrir('d'); } else if (estMobile()) { iaOuvrir(null); } else { iaPage(null); } }));
+    $.querySelectorAll('[data-iaouvrir]').forEach(b => b.addEventListener('click', () => { if (b.dataset.iaouvrir === 'd') { hdAller(); } else if (estMobile()) { iaOuvrir(null); } else { iaPage(null); } }));
     $.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
     // La page des primes, onglet de Mon équipe (24/11/2026) : Responsabilités et Planning rouvrent le module sur leur onglet.
     $.querySelectorAll('[data-eqponglet]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.eqponglet; if (k === 'primes') { return; } if (window.DashEquipe) { window.DashEquipe.onglet(k); } allerVers('equipe'); }));

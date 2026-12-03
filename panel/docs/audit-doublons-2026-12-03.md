@@ -8,6 +8,9 @@ Portée : les modules 1 à 12 du transfert de TF Buddy (`panel/src/*_tfb.php`, `
 
 ### Graves (vérifiés)
 
+Décisions de Sam (03/12/2026) : 1 « Une seule voie », 2 « Un seul endroit : Livraison », 3 « Le Modèle alimente le
+Plan ». **1 : fait** (`maquettes/assistance-une-voie/`).
+
 | # | Doublon | Où | Le problème |
 |---|---|---|---|
 | 1 | **Demandes aux consultants** : Assistance › Mes demandes (module 11) et « ✉ Demande au bureau » de l'Assistant IA (15/11/2026) | `panel/src/assistance_tfb.php` (`/cases`) ; `consultant/src/helpdesk.php` (`ep_helpdesk_magasin`, `wr_helpdesk_magasin`), `dashboard.js` (helpdesk) | Les deux lisent et créent les mêmes demandes TF Buddy (`/cases`). Seule la Demande au bureau garde la ligne `con_hdk_demande` (passage du consultant, photos, urgence) : une demande faite depuis l'Assistance échappe au suivi du cockpit consultant. Comptes différents (cockpit pour l'une, magasin pour l'autre). |

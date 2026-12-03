@@ -257,5 +257,57 @@ verifie('PUT : 404', isset(astRoute('PUT', '/dashboard/assistance/demande')['err
 $_GET = ['shop' => 'x'];
 verifie('magasin invalide refusé', !((astRoute('GET', '/dashboard/assistance/demandes') ?? [])['ok'] ?? false));
 
+echo "\nUne seule voie vers le bureau (le helpdesk)\n";
+// Le helpdesk du cockpit en doublure, déclaré ici seulement (pas hissé : les tests du dessus tournent sans lui).
+if (true) {
+    function hdkEnvoi(string $m, string $route, array $corps): array { $GLOBALS['envois'][] = ['helpdesk', $m, $route, $corps]; $r = $GLOBALS['rep']['HDK ' . $m . ' ' . $route] ?? [false, null]; return $r[0] ? ['ok' => true, 'res' => $r[1]] : ['ok' => false, 'error' => 'refus'] ; }
+    function hdkPreparer(array $b, int $shop, int $titreMax = 190, int $descMax = 8000): array
+    {
+        $GLOBALS['prep'] = [$b, $shop, $titreMax, $descMax];
+        if (count($b['photos']) > 4) { return ['ok' => false, 'error' => 'Quatre photos au plus.']; }
+        return ['ok' => true, 'corps' => ['description' => $b['description'] . ($b['urgent'] ? ' — URGENT' : '') . ($b['passage'] ? ' — Passage' : '')],
+            'suivi' => ['domaine' => $b['domaine'], 'titre' => $b['titre'], 'description' => $b['description'], 'urgent' => $b['urgent'], 'passage' => $b['passage'], 'liens' => []]];
+    }
+    function hdkSuivre(array $c, int $shop, array $s, string $par = 'Helpdesk'): array { $GLOBALS['suivi'][] = [$c, $shop, $s, $par]; return ['id' => $c['id'], 'ref' => $c['ref'] !== '' ? $c['ref'] : 'CASE-' . $c['id'], 'sms' => '']; }
+    function hdkUrgentes(array $ids): array { return [41 => true]; }
+    function hdkEcheances(array $ids): array { return [41 => ['echeance' => '2026-12-09']]; }
+    function hdkMissions(array $ids): array { return [40 => [['cloture' => null, 'visiteLe' => '2026-12-11', 'consultant' => 'Claire Fontaine'], ['cloture' => '2026-11-01', 'visiteLe' => '2026-10-30', 'consultant' => 'X']]]; }
+}
+$GLOBALS['jeton'] = null; $GLOBALS['shopJeton'] = 3; $GLOBALS['suivi'] = [];
+$GLOBALS['rep']['COCKPIT /shops/3/cases'] = $ok200([$case(41, 3, 'NEW'), $case(40, 3, 'IN_PROGRESS', ['created_at' => '2026-12-01 08:00:00']), $case(99, 5), $case(39, 3, 'RESOLVED', ['title' => 'Couque', 'created_at' => '2026-11-20 08:00:00'])]);
+$x = get('/dashboard/assistance/demandes');
+verifie('sans compte du magasin : lu avec le compte du cockpit, GET /shops/3/cases', $x['ok'] && $x['compte'] === 'cockpit' && !$x['magasin'] && envoyes('cockpit')[0][2] === '/shops/3/cases' && envoyes() === []);
+verifie('compte du cockpit : la demande d’un autre magasin écartée, ni e-mail', array_column($x['demandes'], 'id') === [41, 40, 39] && $x['total'] === 3 && !str_contains(json_encode($x), 'leurre'));
+verifie('compte du cockpit : compteurs par statut', $x['parStatut']['NEW'] === 1 && $x['parStatut']['IN_PROGRESS'] === 1 && $x['parStatut']['RESOLVED'] === 1);
+verifie('le suivi du consultant : urgente, réponse prévue, visite ouverte', $x['demandes'][0]['urgent'] && $x['demandes'][0]['echeance'] === '2026-12-09' && $x['demandes'][1]['visite'] === ['le' => '2026-12-11', 'consultant' => 'Claire Fontaine'] && $x['demandes'][2]['visite'] === null);
+$x = get('/dashboard/assistance/demandes', ['statut' => 'RESOLVED', 'q' => 'couq']);
+verifie('compte du cockpit : filtres appliqués au cockpit', array_column($x['demandes'], 'id') === [39] && $x['total'] === 3);
+$GLOBALS['rep']['COCKPIT /shops/3/cases'] = [500, null];
+verifie('compte du cockpit muet : 502', !(get('/dashboard/assistance/demandes')['ok'] ?? true) && http_response_code() === 502);
+
+$GLOBALS['rep']['HDK POST /cases'] = [true, ['success' => true, 'data' => ['id' => 44, 'ref' => 'CASE-44', 'shop_name' => 'Gosselies']]];
+$x = post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'Vitrine', 'description' => 'En panne', 'contexte' => 'Ctx', 'reunion' => 301, 'urgent' => true, 'passage' => true, 'photos' => ['data:a'], 'shop_id' => 5]);
+$h = envoyes('helpdesk');
+verifie('sans compte du magasin : la demande part par le helpdesk (compte du cockpit)', $x['ok'] && $x['id'] === 44 && $x['ref'] === 'CASE-44' && $x['compte'] === 'cockpit' && count($h) === 1 && $h[0][2] === '/cases' && envoyes() === []);
+verifie('le corps : le magasin de l’écran, le contexte, la réunion, le texte du helpdesk', $h[0][3]['shop_id'] === 3 && $h[0][3]['context'] === 'Ctx' && $h[0][3]['id_meeting'] === 301 && $h[0][3]['description'] === 'En panne — URGENT — Passage');
+verifie('le helpdesk prépare : titre 255, description 20 000, photos passées', $GLOBALS['prep'][2] === 255 && $GLOBALS['prep'][3] === 20000 && $GLOBALS['prep'][0]['photos'] === ['data:a'] && $GLOBALS['prep'][1] === 3);
+verifie('puis le suivi du consultant (urgent, passage), depuis l’Assistance', count($GLOBALS['suivi']) === 1 && $GLOBALS['suivi'][0][0]['id'] === 44 && $GLOBALS['suivi'][0][1] === 3 && $GLOBALS['suivi'][0][2]['urgent'] && $GLOBALS['suivi'][0][2]['passage'] && $GLOBALS['suivi'][0][3] === 'Assistance');
+verifie('le texte dit l’urgence', str_contains($x['texte'], 'urgent'));
+$GLOBALS['rep']['HDK POST /cases'] = [false, null];
+$GLOBALS['suivi'] = [];
+verifie('helpdesk refusé : 502, pas de suivi', !(post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D'])['ok'] ?? true) && http_response_code() === 502 && $GLOBALS['suivi'] === []);
+verifie('cinq photos : 422 sans appel', !(post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D', 'photos' => [1, 2, 3, 4, 5]])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3; $GLOBALS['suivi'] = [];
+$GLOBALS['rep']['POST /cases'] = [201, ['success' => true, 'inserted_id' => 45]];
+$x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'Couque', 'description' => 'D', 'urgent' => true]);
+$m = envoyes();
+verifie('avec le compte du magasin : la demande part avec lui, préparée par le helpdesk', $x['ok'] && $x['id'] === 45 && $x['compte'] === 'magasin' && count($m) === 1 && $m[0][3]['description'] === 'D — URGENT' && envoyes('helpdesk') === []);
+verifie('avec le compte du magasin : le suivi du consultant aussi', count($GLOBALS['suivi']) === 1 && $GLOBALS['suivi'][0][0]['id'] === 45 && $x['ref'] === 'CASE-45');
+$GLOBALS['shopJeton'] = 5; $GLOBALS['suivi'] = [];
+verifie('jeton d’un autre magasin : refusé même avec le helpdesk, rien envoyé', (post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D'])['refus'] ?? false) && $GLOBALS['envois'] === [] && $GLOBALS['suivi'] === []);
+verifie('jeton d’un autre magasin : la liste refusée, pas de repli sur le cockpit', (get('/dashboard/assistance/demandes')['refus'] ?? false) && $GLOBALS['envois'] === []);
+$GLOBALS['shopJeton'] = 3;
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

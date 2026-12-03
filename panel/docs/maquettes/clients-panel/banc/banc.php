@@ -100,7 +100,7 @@ if ($chemin === '/banc/personnel-raz') { bancPstEtat(bancPstDepart()); header('C
 if ($chemin === '/banc/reglages-raz') { bancRglEtat(bancRglDepart()); @unlink(sys_get_temp_dir() . '/banc-reglages-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/barre-raz') { bancBarEtat(bancBarDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
-if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(sys_get_temp_dir() . '/banc-hdk.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/boutique-raz') { bancBtqEtat(bancBtqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
@@ -123,7 +123,30 @@ if (!str_contains($chemin, '/api/cockpit')) {
 
 // Une vraie base si COCKPIT_DB_NAME est donnée (les bureaux en développement gardent leurs demandes), sinon une doublure.
 if (getenv('COCKPIT_DB_NAME')) { require RACINE . '/shared/src/Db.php'; }
-else { eval('final class Db { public static function exec(string $s, array $a = []): int { return 1; } public static function row(string $s, array $a = []): ?array { return null; } public static function rows(string $s, array $a = []): array { return []; } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+else { eval('final class Db { public static function exec(string $s, array $a = []): int { bancHdkEcrit($s, $a); return 1; } public static function row(string $s, array $a = []): ?array { return null; } public static function rows(string $s, array $a = []): array { return bancHdkLit($s); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+/* Le suivi du consultant du helpdesk (03/12/2026, une seule voie vers le bureau) sans base : les demandes envoyées
+ * (urgente) gardées dans banc-hdk.json ; une date de réponse prévue (demande 41) et une visite qui reprend la demande 38,
+ * FICTIVES. GET /banc/assistance-raz les remet à zéro. */
+function bancHdkFichier(): string { return sys_get_temp_dir() . '/banc-hdk.json'; }
+function bancHdkEtat(?array $E = null): array
+{
+    if ($E !== null) { file_put_contents(bancHdkFichier(), json_encode($E)); return $E; }
+    $x = is_file(bancHdkFichier()) ? json_decode((string) file_get_contents(bancHdkFichier()), true) : null;
+    return is_array($x) ? $x : ['urgentes' => [], 'passages' => []];
+}
+function bancHdkEcrit(string $s, array $a): void
+{
+    if (str_starts_with($s, 'INSERT INTO con_hdk_demande (case_id, shop_id, passage')) { $E = bancHdkEtat(); $E['passages'][(string) $a[0]] = (int) $a[2]; bancHdkEtat($E); }
+    if (str_starts_with($s, 'UPDATE con_hdk_demande SET urgent = 1')) { $E = bancHdkEtat(); $E['urgentes'][] = (int) $a[0]; bancHdkEtat($E); }
+}
+function bancHdkLit(string $s): array
+{
+    if (str_contains($s, 'FROM con_hdk_demande WHERE urgent = 1')) { return array_map(static fn ($i) => ['case_id' => $i], bancHdkEtat()['urgentes']); }
+    if (str_contains($s, 'FROM con_hdk_demande WHERE echeance IS NOT NULL')) { return [['case_id' => 41, 'delai_jours' => 10, 'echeance' => '2026-12-12', 'echeance_par' => 'Claire Fontaine', 'echeance_le' => '2026-12-02 11:00:00']]; }
+    if (str_contains($s, 'FROM con_hdk_mission')) { return [['id' => 1, 'case_id' => 38, 'case_ref' => 'CASE-20261126-1C2B7', 'titre' => 'Cuisson du dimanche', 'shop_id' => '3', 'visite_id' => 501, 'quand' => 'visite', 'points' => '[]', 'cloture_le' => null, 'reponse' => null, 'cree_le' => '2026-11-27 09:00:00']]; }
+    if (str_contains($s, 'FROM con_visite')) { return [['id' => 501, 'shop_id' => '3', 'prevu_le' => '2026-12-10', 'statut' => 'prevue', 'consultant_nom' => 'Claire Fontaine', 'motif' => '']]; }
+    return [];
+}
 function accesNomMagasin(string $s): string { return 'Gosselies'; }
 function accesMagasins(): array { return ['2' => 'Corbais', '3' => 'Gosselies', '4' => 'Halle', '5' => 'Sombreffe']; }
 function accesMode(): string { return 'ouvert'; }
@@ -333,7 +356,12 @@ function bancRep(string $m, string $p, ?array $b): array
 final class PanelApi
 {
     public static ?string $jetonImpose = null;
+    public static ?string $lastError = null;
     public static function configured(): bool { return true; }
+    /** Le helpdesk du cockpit (consultant/src/helpdesk.php) : lire et écrire avec le compte du cockpit. */
+    public static function get(string $p): mixed { [$c, $b] = bancRep('GET', $p, null); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return $c >= 200 && $c < 300 ? $b : null; }
+    public static function liste(mixed $r): array { return is_array($r) && is_array($r['data'] ?? null) ? $r['data'] : []; }
+    public static function envoi(string $m, string $p, array $b): array { [$c, $r] = bancRep($m, $p, $b); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return [$c >= 200 && $c < 300, $r]; }
     public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
     public static function jetonSonde(): ?string { return null; }
@@ -396,6 +424,7 @@ require RACINE . '/panel/src/assistance_tfb.php';
 require RACINE . '/panel/src/redevances_tfb.php';
 require RACINE . '/panel/src/reglages_tfb.php';
 require RACINE . '/panel/src/barre_tfb.php';
+require RACINE . '/consultant/src/helpdesk.php';   // une seule voie vers le bureau (03/12/2026) : l'Assistance part par le helpdesk
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
@@ -407,6 +436,7 @@ if ($path === '/dashboard/produits/document') { ep_produits_document(); }
 if ($path === '/dashboard/production/document') { ep_production_document(); }
 if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
+if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
 if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }

@@ -219,7 +219,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin au jeton) ; ni e-mail du demandeur ni des participants, ni commentaire interne, ni point d'ordre du jour d'un
   autre magasin. Une pièce ne s'ouvre que si elle est de la demande relue du magasin, en https ; un fichier joint est
   contrôlé au cockpit (type lu dans les octets, 6 Mo, dix par demande). Le statut d'une demande reste au réseau. Pas de
-  nombre au rail ; pas au téléphone. Routes `/dashboard/assistance/*`. Tests : `php bin/tests_assistance.php`.
+  nombre au rail. Routes `/dashboard/assistance/*`. Tests : `php bin/tests_assistance.php`. **Une seule voie vers le
+  bureau** (03/12/2026, audit des doublons ; `docs/maquettes/assistance-une-voie`) : une demande de Mes demandes part par
+  le helpdesk du cockpit (`hdkPreparer`, `hdkSuivre` de `consultant/src/helpdesk.php` : urgent, passage du consultant,
+  4 photos, `con_hdk_demande`, SMS au bureau) ; la liste dit le suivi (urgente, réponse prévue, visite). Sans compte du
+  magasin, Mes demandes se lit (`GET /shops/{s}/cases`) et s'écrit avec le compte du cockpit ; un jeton d'un autre
+  magasin reste refusé. « ✉ Demande au bureau » (Opérationnel, Contrôle au téléphone, Mon équipe, l'Assistant IA) ouvre
+  cet onglet, au téléphone aussi ; la fenêtre de l'assistant n'a plus de formulaire.
 - **Trésorerie › Redevances** (`src/redevances_tfb.php`, `public/dashboard/redevances.js` + `.css`, 03/12/2026, module 12 du
   transfert, « fais tout » ; `docs/maquettes/redevances-tfb`) : un onglet de la Trésorerie (prêté comme les Frais,
   `?vue=redevances`), repris de « Factures de royalties » du panel TF Buddy — l'état du compte (à jour, échéance proche, en
