@@ -25,9 +25,16 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    route TF Buddy (`PATCH /shops/{s}/products/{p}/price`).
 5. **Commandes, Liste et Préparation** : deux sources TF Buddy pour les mêmes commandes (`client-orders` ;
    `franchise/dashboard`), deux états, « à produire » calculé deux fois ; le nombre au rail vient de la Liste.
+   → fait (03/12/2026) : les deux lectures restent (aucune ne remplace l'autre sans perte), une règle les sert
+   (`panel/src/commandes_etat.php`, `cmdEtat`) : même état, mêmes mots, même couleur, même « à préparer » ; « À produire »
+   se compte sur les commandes à préparer ; l'état ne se change que dans la Préparation (la Liste y mène) ; le rail compte
+   la vue ouverte, avec la même règle (`maquettes/commandes-un-etat/`).
 6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
    coachs.
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
+   → fait (03/12/2026) : une liste ; une tâche du rappel qui est dans une checklist du jour est montrée sur sa ligne
+   (« en retard de … », la source en gris), le bloc ne garde que les autres ; aucune tâche deux fois ; un jeton d'un autre
+   magasin est refusé (`btqBonMagasin`) avant l'appel à TF Buddy (`maquettes/taches-une-liste/`).
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
 

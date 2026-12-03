@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   Les produits (03/12/2026, Vendre › Produits ; pdtRoute) : produits_sim.php, même principe ; GET /banc/produits-raz.
  *   La production (03/12/2026, Production › Modèle de la semaine, Retours ; ptfRoute) : production_sim.php ; GET /banc/production-raz.
  *   La préparation (03/12/2026, Commandes › Préparation, Nouvelle commande ; prpRoute) : preparation_sim.php ; GET /banc/preparation-raz.
+ *   La Liste de Commandes (03/12/2026, pcoRoute ; les mêmes commandes par `/shops/3/client-orders`) : preparation_sim.php.
  *   Les rapports (03/12/2026, Les chiffres › Rapports et objectifs ; rptRoute) : rapports_sim.php (lecture seule).
  *   L'équipe (03/12/2026, Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard ; eqpRoute, pstRoute) :
  *   personnel_sim.php, personnes FICTIVES ; GET /banc/personnel-raz le remet à zéro.
@@ -453,6 +454,7 @@ require RACINE . '/panel/src/factures.php';
 require RACINE . '/panel/src/produits_tfb.php';
 require RACINE . '/panel/src/production_tfb.php';
 require RACINE . '/panel/src/preparation_tfb.php';
+require RACINE . '/panel/src/commandes_tournees.php';   // la Liste de Commandes (03/12/2026, audit des doublons, point 5)
 require RACINE . '/panel/src/rapports_tfb.php';
 if (!function_exists('analyseListe')) { function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : []); } }
 require RACINE . '/panel/src/equipe.php';
@@ -480,7 +482,7 @@ if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { ech
 if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? pcoRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

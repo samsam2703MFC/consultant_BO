@@ -255,6 +255,13 @@ function wr_personnel_activer(array $b, int $shop): array
 /** GET /dashboard/taches/retard : les tâches du magasin en retard (le rappel du panel), avec le compte du magasin. */
 function ep_taches_retard(int $shop): array
 {
+    // Le compte du magasin, et le bon (03/12/2026, audit des doublons, point 7) : TF Buddy ne compare pas le magasin au
+    // jeton sur ses routes de tâches ; un jeton d'un autre magasin est refusé ici, avant tout appel. Sans le contrôle
+    // (boutique_tfb.php pas chargé), rien ne part.
+    if (function_exists('tfbmJeton') && tfbmJeton() !== null) {
+        if (!function_exists('btqBonMagasin')) { http_response_code(503); return ['ok' => false, 'error' => 'Le contrôle du compte du magasin n’est pas chargé.']; }
+        if (($x = btqBonMagasin($shop, 'les tâches en retard')) !== null) { return $x + ['n' => null, 'taches' => []]; }
+    }
     $r = pstMagasin('GET', '/shops/' . $shop . '/task-reminders');
     if ($r === null) { return ['ok' => true, 'magasin' => false, 'n' => null, 'taches' => []]; }
     if ($r['code'] < 200 || $r['code'] >= 300) {

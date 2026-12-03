@@ -4,7 +4,8 @@ declare(strict_types=1);
  * (panel/src/preparation_tfb.php). Magasin 3. Les NOMS des produits et leurs prix sont ceux du réseau
  * (produits-gosselies.json) ; les clients sont ceux, FICTIFS, du banc (bancDonnees) ; TOUT LE RESTE EST FICTIF : les
  * commandes du jour, leurs états, les bureaux et les tournées. L'état (états changés, commandes créées, modifiées,
- * supprimées, heure limite) vit dans un fichier temporaire ; GET /banc/preparation-raz le remet à zéro. Comme TF Buddy :
+ * supprimées, heure limite) vit dans un fichier temporaire ; GET /banc/preparation-raz le remet à zéro. Les mêmes commandes
+ * se lisent aussi par `/shops/3/client-orders` (la Liste de Commandes, audit des doublons du 03/12/2026). Comme TF Buddy :
  * les routes /panel/shops/3/franchise/… ne répondent qu'au compte du magasin. Ce que le cockpit écrit est noté dans
  * banc-preparation-ecrit.json. */
 
@@ -140,9 +141,38 @@ function bancPrpBinaire(string $chem, bool $magasin): ?array
     return [200, bancAchPdf('Banc TF Buddy : fiche de la tournée'), 'application/pdf'];
 }
 
+/**
+ * Les mêmes commandes, telles que la Liste de Commandes les lit (`/shops/3/client-orders?date_from=&date_to=`, tout jeton ;
+ * 03/12/2026, audit des doublons, point 5) : les champs de cette route, le nom du client à part, le bureau en offre.
+ */
+function bancPrpClientOrders(string $du, string $au, array $E): array
+{
+    $D = bancDonnees(); $L = [];
+    for ($d = $du; $d <= $au; $d = date('Y-m-d', strtotime($d . ' 12:00:00 +1 day'))) {
+        foreach (bancPrpCommandes($d, $E) as $o) {
+            $cl = $D['b2c'][(int) $o['id_client']] ?? $D['b2b'][(int) $o['id_client']] ?? [];
+            $st = (int) $o['id_order_status'];
+            $bur = $o['order_details']['shopping_context']['office_id'] ?? null;
+            $L[] = ['id' => $o['id'], 'id_shop' => 3, 'id_client' => (int) $o['id_client'], 'pick_up_datetime' => $o['pick_up_datetime'], 'id_order_status' => $st,
+                'order_status' => [1 => 'new', 5 => 'in_production', 2 => 'completed', 3 => 'picked_up', 4 => 'unpicked'][$st] ?? 'new',
+                'is_webshop' => $o['channel'] === 'webshop', 'fulfilment_mode' => $o['order_details']['fulfilment']['mode'] ?? 'collect', 'office_offer_id' => $bur,
+                'total_value' => $o['total_value'], 'id_transaction' => $o['id_transaction'], 'payment_status' => $o['webshop_payment_status'],
+                'issuing_timestamp' => null, 'completion_timestamp' => null, 'non_collection_id_reason' => null, 'comment' => $o['comment'] ?? '', 'products' => [],
+                'client' => ['id' => (int) ($cl['id'] ?? 0), 'name' => $cl['name'] ?? null, 'surname' => $cl['surname'] ?? null, 'company_name' => $cl['company_name'] ?? null,
+                    'is_b2b' => (int) ($cl['is_b2b'] ?? 0), 'can_deferral' => (int) ($cl['can_deferral'] ?? 0), 'payment_terms' => 0]];
+        }
+    }
+    return $L;
+}
+
 /** Le TF Buddy simulé du hub des commandes : [code, corps] ou null si la route n'est pas la sienne. */
 function bancPreparation(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
+    if ($m === 'GET' && $chem === '/shops/3/client-orders') {
+        $du = achDate($Q['date_from'] ?? '') ?? date('Y-m-d'); $au = achDate($Q['date_to'] ?? '') ?? $du;
+        $L = bancPrpClientOrders($du, $au, bancPrpEtat());
+        return $L ? [200, $L] : [404, ['status' => 'error', 'description' => 'NO_ORDERS_FOR_PICKUP_DATE']];
+    }
     if (!preg_match('#^/(panel/shops/3/franchise/(dashboard|orders|preparation-settings)|client-orders(/|$))#', $chem)) { return null; }
     if (str_starts_with($chem, '/panel/') && !$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }
     if ($m !== 'GET' && !$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }

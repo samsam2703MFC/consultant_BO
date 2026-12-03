@@ -6,7 +6,9 @@
  *   window.DashPersonnel.activer(shop, api, p, apres)        → la question, puis désactiver ou réactiver p = {id, nom, actif}
  *   window.DashPersonnel.desactives(shop, api)               → Promise<{personnes}>
  *   window.DashPersonnel.retard(shop, api)                   → Promise<{magasin, n, taches}>
- *   window.DashPersonnel.blocRetard(R)                       → le bloc HTML de la page Tâches (vide s'il n'y a rien)
+ *   window.DashPersonnel.blocRetard(R, deja)                 → le bloc HTML de la page Tâches, sans les tâches de `deja`
+ *                                                              (montrées sur leur ligne) ; vide s'il ne reste rien
+ *   window.DashPersonnel.retardTexte(t), .echeance(t)        → les mots d'une tâche en retard, pour sa ligne
  *
  * Le PIN ne vit que dans le champ de la fenêtre : il part à TF Buddy à l'envoi et la fenêtre l'efface aussitôt ; il n'est
  * gardé ni ici, ni au serveur du cockpit.
@@ -125,10 +127,20 @@
   /* ── Les tâches en retard ───────────────────────────────────────────────────────────────────────────────────── */
   const quand = s => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); return m ? (+m[3]) + ' ' + MOIS[+m[2] - 1] + ' à ' + m[4] + ':' + m[5] : s; };
   const depuis = n => n < 60 ? n + ' min' : (n < 1440 ? Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + String(n % 60).padStart(2, '0') : '') : Math.floor(n / 1440) + ' j');
-  function blocRetard(R) {
+  const retardTexte = t => t.retard ? 'en retard de ' + depuis(t.retard) : 'en retard depuis l’instant';
+  /** Le bloc des tâches en retard. `deja` (Set des n° de tâche) : celles que la page montre déjà sur leur ligne, dans les
+   * checklists du jour (03/12/2026, audit des doublons, point 7 : une tâche n'est jamais montrée deux fois) ; le bloc ne
+   * garde que les autres, et disparaît s'il n'en reste pas. */
+  function blocRetard(R, deja) {
     if (!R || !R.magasin || !R.n) { return ''; }
-    return `<div class="db-card pst-retard" role="status"><div class="ct"><span class="db-lab">En retard</span><span class="db-mini">${R.n} tâche${R.n > 1 ? 's' : ''} du magasin dont l’échéance est passée · elles se font dans Kitchen, sur la tablette</span></div>
-      <table class="pst-rt"><tbody>${R.taches.map(t => `<tr><td>${esc(t.nom)}</td><td class="num">échéance ${esc(quand(t.echeance))}</td><td class="num pst-ko">${t.retard ? 'en retard de ' + depuis(t.retard) : 'à l’instant'}</td></tr>`).join('')}</tbody></table></div>`;
+    const L = R.taches.filter(t => !(deja && deja.has(String(t.id))));
+    if (!L.length) { return ''; }
+    const hors = deja && deja.size;
+    const lab = hors ? 'En retard, hors des checklists du jour' : 'En retard';
+    const mini = hors ? `${L.length} ${L.length > 1 ? 'tâches' : 'tâche'} du rappel de TF Buddy dans aucune checklist de ce jour (${R.n - L.length} autre${R.n - L.length > 1 ? 's' : ''} sur ${R.n - L.length > 1 ? 'leur ligne' : 'sa ligne'}, plus bas) · elles se font dans Kitchen, sur la tablette`
+      : `${L.length} tâche${L.length > 1 ? 's' : ''} du magasin dont l’échéance est passée (le rappel de TF Buddy) · elles se font dans Kitchen, sur la tablette`;
+    return `<div class="db-card pst-retard" role="status"><div class="ct"><span class="db-lab">${lab}</span><span class="db-mini">${mini}</span></div>
+      <table class="pst-rt"><tbody>${L.map(t => `<tr><td>${esc(t.nom)}</td><td class="num">échéance ${esc(quand(t.echeance))}</td><td class="num pst-ko">${retardTexte(t)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   window.DashPersonnel = {
@@ -137,5 +149,9 @@
     desactives: (shop, api) => lire(String(shop), api, '/dashboard/personnel/desactives'),
     retard: (shop, api) => lire(String(shop), api, '/dashboard/taches/retard'),
     blocRetard,
+    /** « en retard de 2 h 40 » : les mots du bloc, pour la ligne d'une tâche dans sa checklist. */
+    retardTexte,
+    /** L'échéance en mots : « 3 déc. à 17:21 ». */
+    echeance: t => quand(t.echeance),
   };
 })();

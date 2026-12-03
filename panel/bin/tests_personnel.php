@@ -30,7 +30,8 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -44,6 +45,7 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBAL
 
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/boutique_tfb.php'; // btqBonMagasin : le jeton du bon magasin (audit des doublons, point 7)
 require __DIR__ . '/../src/personnel_tfb.php';
 
 $ok = 0; $ko = 0;
@@ -172,6 +174,20 @@ $GLOBALS['jeton'] = null;
 $r = get('/dashboard/taches/retard');
 verifie('sans le compte du magasin : rien, sans erreur ni appel', ($r['ok'] ?? false) && $r['magasin'] === false && $r['n'] === null && $GLOBALS['envois'] === []);
 $GLOBALS['jeton'] = 'j';
+
+echo "Le bon magasin (03/12/2026, audit des doublons, point 7)\n";
+$GLOBALS['rep']['GET /shops/3/task-reminders'] = [200, $rap(['valid_until' => date(DATE_ATOM, time() + 300)])];
+$GLOBALS['charge'] = ['id_owner' => 58, 'shop' => 4];
+$r = get('/dashboard/taches/retard');
+verifie('un jeton d’un autre magasin : refusé (403), rien ne part à TF Buddy', http_response_code() === 403 && !empty($r['refus']) && $r['magasin'] === false && $r['taches'] === [] && $GLOBALS['envois'] === [], json_encode($r));
+$GLOBALS['charge'] = ['id_owner' => 58, 'id_shop' => '4'];
+$r = get('/dashboard/taches/retard');
+verifie('le magasin dit autrement (id_shop) : refusé aussi', http_response_code() === 403 && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+$r = get('/dashboard/taches/retard');
+verifie('le jeton du magasin : lu', ($r['ok'] ?? false) && $r['magasin'] === true && $r['n'] === 2 && count($GLOBALS['envois']) === 1);
+$r = get('/dashboard/taches/retard', ['shop' => '4']);
+verifie('le magasin 4 demandé avec le jeton du 3 : refusé, rien ne part', http_response_code() === 403 && $GLOBALS['envois'] === []);
 
 echo "Le routeur\n";
 verifie('hors du module : rien', pstRoute('GET', '/dashboard/equipe/carte') === null && pstRoute('GET', '/dashboard/taches') === null);

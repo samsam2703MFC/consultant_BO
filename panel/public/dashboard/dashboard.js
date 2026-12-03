@@ -7168,12 +7168,29 @@
     if (t.statut === 'aControler' || t.statut === 'aValider') { return '<span class="tj-st mu">à contrôler</span>'; }
     return '';
   }
+  /** Les tâches en retard de TF Buddy (le rappel, S.tjRet) rangées dans la liste du jour (03/12/2026, audit des doublons,
+   * point 7 ; docs/maquettes/taches-une-liste) : une tâche du rappel pas encore faite dans une checklist d'aujourd'hui y
+   * est montrée, sur sa ligne (même n° de tâche ; sinon le même nom, s'il n'y en a qu'une) ; le bloc du rappel ne garde que
+   * les autres. Une tâche n'est jamais montrée deux fois. → {par: {n° de la checklist → tâche du rappel}, deja: Set des
+   * n° du rappel montrés sur leur ligne}. */
+  function tjRetardDans(D) {
+    const R = S.tjRet, par = {}, deja = new Set();
+    if (S.date !== AUJ || !D || !R || !R.magasin || !R.n || !Array.isArray(R.taches)) { return { par, deja }; }
+    const T = tachesJour(D).filter(t => !tjFaite(t));
+    R.taches.forEach(r => {
+      let t = T.find(x => String(x.taskId) === String(r.id) && !par[String(x.taskId)]);
+      if (!t) { const L = T.filter(x => tjNorm(x.tache) === tjNorm(r.nom) && !par[String(x.taskId)]); if (L.length === 1) { t = L[0]; } }
+      if (t) { par[String(t.taskId)] = r; deja.add(String(r.id)); }
+    });
+    return { par, deja };
+  }
   function tjTache(t, X, niveaux) {
-    const ok = tjFaite(t), sp = tjSansPhoto(t), x = X[String(t.taskId)];
+    const ok = tjFaite(t), sp = tjSansPhoto(t), x = X[String(t.taskId)], rt = !ok && S.tjRT ? S.tjRT.par[String(t.taskId)] : null;
     const quand = v => hhmm(v) + (String(v).slice(0, 10) !== S.date ? ' (le ' + fD(String(v).slice(0, 10)) + ')' : '');
     const qui = t.faitePar ? ' par ' + esc(t.faitePar) : '';
     const meta = ok ? (t.faitLe ? 'faite à ' + quand(t.faitLe) + qui : 'faite' + qui)
-      : (sp ? 'cochée sans photo' + (t.faitLe ? ' à ' + quand(t.faitLe) : '') + qui : (S.date === AUJ ? 'pas encore faite' : 'pas faite') + (t.heure ? ' · prévue à ' + esc(t.heure) : ''));
+      : (sp ? 'cochée sans photo' + (t.faitLe ? ' à ' + quand(t.faitLe) : '') + qui : (S.date === AUJ ? 'pas encore faite' : 'pas faite') + (t.heure ? ' · prévue à ' + esc(t.heure) : ''))
+      + (rt && window.DashPersonnel ? ` · <span style="color:var(--stop)">${esc(window.DashPersonnel.retardTexte(rt))}</span> <span style="color:var(--color-text-muted)">(rappel de TF Buddy, échéance ${esc(window.DashPersonnel.echeance(rt))})</span>` : '');
     const com = t.note != null && t.comment && !/^auto/i.test(t.comment) ? `<q>${esc(t.comment)}</q>` : '';
     // La photo reste à sa place, notée ou non (15/11/2026, « même après notation, laisse la photo ») : une tâche faite ou
     // notée garde sa case photo pendant que les photos se lisent (elle palpite), puis la photo s'y pose.
@@ -7188,7 +7205,9 @@
     const p = tjPct(c.faites, c.total), ouv = !!S.tjOuv[c.cle], coul = { faite: 'var(--green)', partie: 'var(--prize)', pas: 'var(--stop)', avenir: 'var(--color-border-secondary)' }[c.etat];
     const zc = c.zone ? TJ_ZONES[c.zone][1] : '#5c5852';
     const st = { faite: '<span class="tj-st ok">faite</span>', partie: '<span class="tj-st wa">en partie</span>', pas: `<span class="tj-st ko">${S.date === AUJ ? 'pas commencée' : 'pas faite'}</span>`, avenir: '<span class="tj-st mu">à venir</span>' }[c.etat];
-    const sous = [c.heure ? esc(c.heure) : 'sans heure', c.zone ? TJ_ZONES[c.zone][0] : (c.code ? 'ancien code' : ''), c.moment ? TJ_MOMENTS[c.moment] : ''].filter(Boolean).join(' · ');
+    const nRt = S.tjRT ? c.T.filter(t => !tjFaite(t) && S.tjRT.par[String(t.taskId)]).length : 0;
+    const sous = [c.heure ? esc(c.heure) : 'sans heure', c.zone ? TJ_ZONES[c.zone][0] : (c.code ? 'ancien code' : ''), c.moment ? TJ_MOMENTS[c.moment] : ''].filter(Boolean).join(' · ')
+      + (nRt ? ` · <span style="color:var(--stop)">${nRt} en retard</span>` : '');
     const T = c.T.slice().sort((a, b) => (tjFaite(a) ? 0 : 1) - (tjFaite(b) ? 0 : 1) || String(a.heure || '').localeCompare(String(b.heure || '')) || String(a.tache).localeCompare(String(b.tache)));
     return `<div class="tj-cl${ouv ? ' open' : ''}"${c.i != null ? ` id="tj-cl-${c.i}"` : ''}><div class="tj-h" data-tjcl="${esc(c.cle)}" role="button" tabindex="0" aria-expanded="${ouv}">
         <span class="tj-code" style="background:${zc}">${esc(c.code || '—')}</span><span class="tj-nom">${esc(c.titre)}<small>${sous}</small></span>
@@ -7271,8 +7290,10 @@
     let h = mob ? `<div class="db-sec">Tâches et checklists<small>ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</small></div>`
       : `<p class="db-sous">${esc(fDL(S.date))} · ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</p>`;
     h += tjBande(mob);
-    // Les tâches en retard (03/12/2026, module 8 du transfert : le rappel du panel TF Buddy), le jour même.
-    if (S.date === AUJ && window.DashPersonnel) { h += window.DashPersonnel.blocRetard(S.tjRet); }
+    // Les tâches en retard (03/12/2026, module 8 du transfert : le rappel du panel TF Buddy), le jour même. Une seule liste
+    // (audit des doublons, point 7) : celles des checklists du jour sont sur leur ligne (tjRetardDans), le bloc garde les autres.
+    S.tjRT = tjRetardDans(D);
+    if (S.date === AUJ && window.DashPersonnel) { h += window.DashPersonnel.blocRetard(S.tjRet, S.tjRT.deja); }
     if (!mob) { h += tjACorriger(D, R); }
     if (S.err[k]) { h += `<div class="db-err">Tâches : ${esc(S.err[k])} <button class="db-btn" data-recharger="1">↻ Relire</button></div>`; }
     if (!D) { return h + (S.err[k] ? '' : squelette(6)) + tjGuide([]); }
@@ -7878,14 +7899,14 @@
   /** Le compte d'une entrée du rail : [nombre, texte, titre], ou null. */
   function railCompte(v) {
     if (v === 'offres' && S.ofN) { return [S.ofN, S.ofN, '']; }
-    if (v === 'commandes' && S.cmdN) { return [S.cmdN, S.cmdN, 'À préparer aujourd’hui']; }
+    if (v === 'commandes' && S.cmdN) { return [S.cmdN, S.cmdN, 'Commandes à préparer aujourd’hui (pas encore prêtes : à préparer ou en production), le même nombre que « à préparer » dans la Liste et dans la Préparation']; }
     if (v === 'sites' && S.livN.sites) { return [S.livN.sites, S.livN.sites, 'Sans tournée active']; }
     if (v === 'bureaux' && S.livN.bureaux) { return [S.livN.bureaux, S.livN.bureaux, 'Sans site de livraison']; }
     if (v === 'cmdfour' && S.achN.cmdfour) { return [S.achN.cmdfour, S.achN.cmdfour, 'Livraisons attendues à réceptionner']; }
     if (v === 'stock' && S.achN.stock) { return [S.achN.stock, S.achN.stock, 'Minimums par jour à corriger']; }
     if (v === 'caisse' && S.caiN) { return [S.caiN, S.caiN, 'Paires de tickets à vérifier']; }
     if (v === 'factures' && S.facN) { return [S.facN, S.facN, 'Clients à facturer']; }
-    if (v === 'taches' && S.tjRet && S.tjRet.n) { return [S.tjRet.n, S.tjRet.n, 'Tâches du magasin en retard : à faire dans Kitchen'];  }
+    if (v === 'taches' && S.tjRet && S.tjRet.n) { return [S.tjRet.n, S.tjRet.n, 'Tâches du magasin en retard (le rappel de TF Buddy) : chacune une fois dans la page, sur sa ligne dans les checklists du jour ou, hors checklist, dans le bloc « En retard » ; elles se font dans Kitchen'];  }
     if (v === 'formation') { const n = fcNouveaux(); if (n) { return [n, n + ' nouv.', '']; } }
     return null;
   }
@@ -8077,7 +8098,10 @@
       const avant = S.tjRet ? S.tjRet.n : 0; S.tjRet = r && r.magasin ? r : null;
       if ((S.tjRet ? S.tjRet.n : 0) !== avant) { railMaj(avecRail()); }
       if (S.vue === 'taches') { rendre(); }
-    }).catch(() => {});
+    }).catch(e => {
+      // Refusé (un compte TF Buddy d'un autre magasin, 403) : plus rien de ce rappel n'est montré.
+      if (e && e.code === 403 && S.shop === shop && S.tjRet) { S.tjRet = null; railMaj(avecRail()); if (S.vue === 'taches') { rendre(); } }
+    });
   }
   function facCompter() {
     if (!window.DashFactures || document.hidden || S.vue === 'factures' || estMobile()) { return; }

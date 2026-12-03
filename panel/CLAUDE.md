@@ -184,7 +184,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   et fiches du jour composées (`doc_magasin.php`). Tout est lu et écrit dans TF Buddy, rien n'est gardé ; une écriture
   exige le compte du magasin. Le rail garde son nombre ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/preparation_sim.php` ; captures `docs/maquettes/preparation-tfb/code-*.png`. Tests :
-  `php panel/bin/tests_preparation.php`.
+  `php panel/bin/tests_preparation.php`. **Un état, un calcul** (03/12/2026, audit des doublons, 5 ;
+  `docs/maquettes/commandes-un-etat`) : la Liste (`client-orders`) et la Préparation (`franchise/dashboard`) gardent leur
+  lecture, aucune ne remplace l'autre sans perte, mais une seule règle les sert (`src/commandes_etat.php`, `cmdEtat`) :
+  même état, mêmes mots, même couleur du texte (« à préparer », « en production », « prête », « remise » ou « livrée »,
+  « pas retirée », « paiement en attente » ; plus de badge dans la Liste), même retard (l'heure en rouge), le même « à
+  préparer » (nouvelle ou en production) ; encaissée en caisse et l'heure passée : remise, dans les deux. « À produire »
+  se compte sur ces commandes (`prpAProduireDe`, plus la production de TF Buddy). Le même « maintenant » (Bruxelles). L'état
+  ne se change que dans la Préparation : la fenêtre d'une commande de la Liste y mène (`DashPrepa.ouvrirCommande`). Le
+  nombre du rail est celui de la vue ouverte, par la même règle, et l'infobulle le dit.
 - **Rapports** (`src/rapports_tfb.php`, `public/dashboard/rapports.js` + `.css`, 03/12/2026, module 7 du transfert, « fais
   tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
   « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
@@ -205,7 +213,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   liste des désactivées avec « Réactiver » ; le rappel des tâches en retard de TF Buddy (`/shops/{s}/task-reminders`,
   contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
   celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
-  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`.
+  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Une liste**
+  (03/12/2026, audit des doublons, 7 ; `docs/maquettes/taches-une-liste`) : une tâche du rappel pas encore faite qui est
+  dans une checklist du jour (même n° de tâche, sinon le même nom s'il est seul) est montrée sur sa ligne (« en retard de
+  … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde
+  que les autres, et disparaît s'il n'en reste pas : aucune tâche deux fois, le nombre du rail est celui de la page. Le
+  jeton d'un autre magasin est refusé avant l'appel (`btqBonMagasin` : TF Buddy ne compare pas le magasin au jeton).
 - **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
   du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en deux onglets —
   Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
