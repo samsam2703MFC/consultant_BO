@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>D — la zone d'un Master se dessine (vue marque)</title></head><body><script>
+const ms = MS('A');
+const codes = ms.liste.slice(0, 22).map((c) => `<div class="l"><b>${c.cp}</b><span>${c.commune}</span><em>${c.origine}</em></div>`).join('') + `<div class="l"><span class="mu" style="color:var(--muted)">… et ${ms.liste.length - 22} autres codes (Charleroi, Courcelles, Fleurus, Farciennes…)</span></div>`;
+coque('masterZones', true, `<div class="titre"><h1>Zone de ${ms.nom}</h1><span class="ss">Zones & cheptels › modifier</span></div>
+<div class="grille g2b"><div class="carte">
+  <div class="outils"><span class="on">◯ Cercle · 5 · 8 · 10 · <b>15 km</b></span><span>⬠ Forme</span><span>Commune</span><span>Province</span><span>✎ Un code à la main</span><span>Effacer</span></div>
+  ${carte({ masters: ['A', 'B'], edition: 'A' })}
+  <div class="leg"><span><i style="background:rgba(141,29,44,.34);border:2px solid #8D1D2C"></i>sa zone, code par code</span><span><i style="background:rgba(75,60,140,.14);border:2px solid #4B3C8C"></i>déjà chez C. Verhaegen</span><span>les mêmes contours que la zone de chalandise d’un emplacement du CRM</span></div></div>
+<div class="carte"><h3>${ms.nom}</h3>
+  <div class="champ"><span>Consultant TF Buddy</span><b>Thomas Lambert ▾</b></div>
+  <div class="champ"><span>Région</span><b>${ms.region}</b></div>
+  <div class="champ"><span>Taux</span><b>1,5 % du CA HT</b></div>
+  <div class="champ"><span>Depuis</span><b>01/09/2026</b></div>
+  <div class="champ"><span>Cheptel</span><b>Gosselies, Sombreffe</b></div>
+  <div class="alerte">1450 Chastre est déjà dans la zone de C. Verhaegen : un code postal n’appartient qu’à un Master.</div>
+  <div class="lab" style="margin:12px 0 6px;font:700 10px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">${ms.cps.length} codes postaux</div>
+  <div class="liste">${codes}</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span class="b">Annuler</span><span class="b p">Enregistrer la zone</span></div>
+</div></div>`);
+</script></body></html>

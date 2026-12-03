@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>C — Rémunération : redevances et actions fantômes (vue marque)</title></head><body><script>
+const ligne = (m) => `<tr><td style="padding-left:24px">${m.nom}</td><td>${eur(m.caNov)}</td>${crit(m, 'google', virg(m.google))}${crit(m, 'taches', m.taches + ' %')}${crit(m, 'objectif', m.objectifPct + ' %')}${crit(m, 'visites', m.visites[0] + ' / ' + m.visites[1])}
+  <td class="${m.part === 100 ? 'ok' : 'part'}">${virg(m.part)} %</td><td class="fort">${eur(m.redevance)}</td><td class="mu">${eur(m.redevanceMax)}</td></tr>`;
+let lignes = '';
+for (const ms of FM.masters) {
+  lignes += `<tr class="groupe"><td colspan="6"><span class="puce" style="background:${ms.couleur}"></span>${ms.nom} <span class="mu" style="font-weight:400">· ${ms.region} · ${pct(virg(ms.taux))}</span></td><td></td><td>${eur(ms.redevance)}</td><td class="mu">${eur(ms.redevanceMax)}</td></tr>`;
+  lignes += ms.magasins.map(M).map(ligne).join('');
+}
+const tot = FM.masters.reduce((s, ms) => s + ms.redevance, 0), max = FM.masters.reduce((s, ms) => s + ms.redevanceMax, 0);
+lignes += `<tr class="total"><td>Total à verser</td><td>${eur(FM.masters.reduce((s, ms) => s + ms.caNov, 0))}</td><td colspan="5"></td><td>${eur(tot)}</td><td class="mu">${eur(max)}</td></tr>`;
+const poids = FM.criteres.map((c) => `<b>${c.nom} ${c.poids} %</b> <span class="mu">(${paliersTxt(c)})</span>`).join(' · ');
+const so = M('Sombreffe'), co = M('Corbais');
+const V = FM.valeur;
+const vMag = FM.magasins.slice().sort((a, b) => b.valeur - a.valeur).map((m) => `<tr><td>${m.master ? `<span class="puce" style="background:${MS(m.master).couleur}"></span>` : '<span class="puce" style="background:#7a736a"></span>'}${m.nom}<small style="padding-left:16px">${m.master ? MS(m.master).court : 'hors zone Master'}</small></td>
+  <td>${eur(m.ca12)}<small>${m.moisMoyenne < 12 ? 'annualisé (' + m.moisMoyenne + ' mois)' : '12 mois'}</small></td><td class="fort">${eur(m.valeur)}</td><td class="mu">${Math.round(m.valeur / V.reseau * 100)} %</td></tr>`).join('')
+  + `<tr class="total"><td>Le réseau · ${FM.magasins.length} magasins</td><td>${eur(V.ca12)}</td><td>${eur(V.reseau)}</td><td>100 %</td></tr>`;
+const vMs = FM.masters.map((ms) => `<tr><td><span class="puce" style="background:${ms.couleur}"></span>${ms.nom}<small style="padding-left:16px">${ms.magasins.join(', ')}</small></td>
+  <td>${eur(ms.valeurCheptel)}</td><td class="mu">${ms.partReseau} %</td><td class="fort">${eur(ms.prime)}</td></tr>`).join('')
+  + `<tr class="total"><td>${FM.masters.length} Masters</td><td></td><td></td><td>${eur(V.prime * FM.masters.length)}</td></tr>`;
+const fantomes = `<div class="carte" style="max-width:1080px;margin-top:16px"><h3>Actions fantômes<small>la valeur du réseau · ${virg(V.multiple)} × le CA HT annuel (méthode à choisir) · prime ${V.primePourMille} ‰ de la valeur totale du réseau</small></h3>
+<div class="grille" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<table class="t"><thead><tr><th>Magasin</th><th>CA HT annuel</th><th>Valeur</th><th>Part</th></tr></thead><tbody>${vMag}</tbody></table>
+<table class="t"><thead><tr><th>Master</th><th>Valeur du cheptel</th><th>Part du réseau</th><th>Prime 1 ‰</th></tr></thead><tbody>${vMs}</tbody></table></div>
+<div class="pied">Chaque Master touche 1 ‰ de la valeur du réseau complet (${eur(V.reseau)}), soit ${eur(V.prime)}, quelle que soit la taille de son cheptel ; la valeur de son cheptel lui montre sa part dans la croissance. Halle, hors zone Master, compte dans le réseau.</div></div>`;
+coque('masterRedevances', true, `<div class="titre"><h1>Rémunération des Masters</h1><span class="ss">la redevance du mois et les actions fantômes</span></div>
+<div class="carte" style="max-width:1080px"><h3>Redevances de novembre 2026<small>1,5 % du CA HT, réparti en quatre critères</small></h3><div style="font-size:12.5px;margin-bottom:12px">${poids}</div>
+<table class="t"><thead><tr><th>Master · magasin</th><th>CA HT du mois</th><th>Google</th><th>Tâches</th><th>Objectif</th><th>Visites</th><th>Part due</th><th>Redevance</th><th>Au taux plein</th></tr></thead><tbody>${lignes}</tbody></table>
+<div class="pied">Chaque critère donne sa part selon sa grille de paliers (Réglages) ; sous le dernier palier, rien. Sous chaque mesure : les points gagnés sur le poids du critère.
+Sombreffe : Google ${virg(so.google)}, sous 4,5 → 0 / 30 ; tâches ${so.taches} % → palier 90 % → ${virg(so.points.taches)} / 30 ; part due ${virg(so.part)} % → ${eur(so.redevance)} au lieu de ${eur(so.redevanceMax)}.
+Corbais : tâches ${co.taches} % → palier 80 % → ${virg(co.points.taches)} / 30 ; visite du cadre manquée → 0 / 10 ; part due ${virg(co.part)} % → ${eur(co.redevance)}.
+Halle est hors zone Master : pas de redevance Master.</div></div>${fantomes}`,
+{ boutons: '<span class="b sel">Novembre 2026</span><span class="b">Réglages</span><span class="b">Exporter</span>' });
+</script></body></html>

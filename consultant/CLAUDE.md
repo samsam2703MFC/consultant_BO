@@ -46,6 +46,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   marge technique 2,85** (`cplProduits`, `CPL_COEF`) : prix de vente, marge technique actuelle, prix d'achat théorique (vente ÷
   2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du
   classement (« recette à vérifier »). **Tout en HT** (Sam, 29/11/2026). Tests : `php consultant/bin/tests_completude_erp.php`.
+- **Franchisés Master** (03/12/2026, `src/masters.php`, écrans `assets/js/masters-*.js` et `assets/css/masters.css`, section
+  du rail Franchisés Master › Zones & cheptels, Rémunération ; siège seul) : un Master a une zone de codes postaux
+  (`con_master`, `con_master_cp` : un code, un Master), dessinée sur la carte du CRM (`assets/geo/`, outils cercle,
+  commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Redevance : 1,5 % du CA HT
+  du mois (TF Buddy, groupes de catégories), pondérée par Google 30 / Tâches 30 / Objectif 30 / Visites 10, chaque
+  critère par paliers (tâches 100/90/80 → 100/90/80 %, sous 80 rien) ; actions fantômes : un magasin vaut 0,7 × son CA HT
+  annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
+  magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`
+  (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`). Maquettes et choix :
+  `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

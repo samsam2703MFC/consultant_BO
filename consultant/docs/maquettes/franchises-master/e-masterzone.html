@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>E — /masterzone/ : la page du Master</title></head><body><script>
+const ms = MS('A'), mags = ms.magasins.map(M);
+const caNov = mags.reduce((s, m) => s + m.caNov, 0), obj = mags.reduce((s, m) => s + m.objectifNov, 0);
+const ytd = mags.reduce((s, m) => s + m.caAnnee, 0), bud = mags.reduce((s, m) => s + m.budgetAuNov, 0);
+const objPct = Math.round(caNov / obj * 100), budPct = Math.round(ytd / bud * 100);
+const cheptel = mags.map((m) => `<tr><td>${m.nom}<small>${m.cp} ${m.commune}</small></td><td>${eur(m.caNov)}</td><td>${eur(m.caMoyen)}</td>
+  <td class="${m.objectifPct >= 100 ? 'ok' : 'ko'}">${m.objectifPct} %<small>${eur(m.objectifNov)}</small></td><td class="${m.budgetPct >= 100 ? 'ok' : 'ko'}">${m.budgetPct} %<small>${eur(m.caAnnee)} / ${eur(m.budgetAuNov)}</small></td></tr>`).join('')
+  + `<tr class="total"><td>Mon cheptel</td><td>${eur(caNov)}</td><td>${eur(ms.caMoyen)}</td><td>${objPct} %</td><td>${budPct} %</td></tr>`;
+const red = mags.map((m) => `<tr><td>${m.nom}</td>${crit(m, 'google', virg(m.google) + ' · ' + m.avis + ' avis')}${crit(m, 'taches', m.taches + ' %')}${crit(m, 'objectif', m.objectifPct + ' %')}${crit(m, 'visites', m.visites[0] + ' / ' + m.visites[1])}
+  <td class="${m.part === 100 ? 'ok' : 'part'}">${virg(m.part)} %</td><td class="fort">${eur(m.redevance)}</td><td class="mu">${eur(m.redevanceMax)}</td></tr>`).join('')
+  + `<tr class="total"><td>Total</td><td colspan="5"></td><td>${eur(ms.redevance)}</td><td class="mu">${eur(ms.redevanceMax)}</td></tr>`;
+// Ce que la marque demande : le Master est payé pour que ce soit fait. Les tâches pas faites, par magasin, à relancer.
+const tP = C('taches');
+const dem = mags.map((m) => {
+  const d = m.demandes;
+  const liste = d.manquees.length ? d.manquees.map(([n, k]) => `${n} <span class="mu">× ${k}</span>`).join('<br>') : '<span class="ok">tout est fait</span>';
+  return `<tr><td>${m.nom}</td><td>${d.attendues}</td><td>${d.faites}</td><td class="${d.pasFaites ? 'ko' : 'mu'}">${d.pasFaites}</td>${crit(m, 'taches', m.taches + ' %')}<td style="text-align:left;white-space:normal;line-height:1.5">${liste}</td></tr>`;
+}).join('');
+const demandes = `<div class="carte" style="margin-top:16px"><h3>Ce que la marque demande<small>novembre 2026 · les tâches à faire dans mes magasins</small></h3>
+<table class="t"><thead><tr><th>Magasin</th><th>Demandées</th><th>Faites</th><th>Pas faites</th><th>Taux · points</th><th style="text-align:left">À relancer</th></tr></thead><tbody>${dem}</tbody></table>
+<div class="pied">Une tâche est faite quand elle est rendue dans l’application du magasin (photo, contrôle ou statut fait), comme la marque la compte sur son écran Contrôle des tâches.
+Part Tâches de ma redevance : ${paliersTxt(tP)} ; sous ${tP.paliers[tP.paliers.length - 1][0]} %, rien.</div></div>`;
+document.body.innerHTML = `<div class="mz">
+<header><div class="logo">L'ATELIER<small>ESPACE MASTER</small></div><div class="qui">${ms.nom} · ${ms.region}<br><span style="font-size:11px">/masterzone/</span></div><span style="flex:1"></span><span class="b sel">Novembre 2026</span><span class="b">Se déconnecter</span></header>
+<div class="titre"><h1>Mon cheptel</h1><span class="ss">${mags.length} magasins dans ma zone · chiffres HT</span></div>
+<div class="chiffres">
+  <div><div class="k">CA de novembre</div><div class="v">${eur(caNov)}</div><div class="s">moyenne ${eur(ms.caMoyen)} / mois</div></div>
+  <div><div class="k">Objectif de novembre</div><div class="v ${objPct >= 100 ? 'ok' : 'ko'}">${objPct} %</div><div class="s">objectif ${eur(obj)}</div></div>
+  <div><div class="k">Budget 2026 à fin novembre</div><div class="v ${budPct >= 100 ? 'ok' : 'ko'}">${budPct} %</div><div class="s">${eur(ytd)} sur ${eur(bud)}</div></div>
+  <div><div class="k">Ma redevance de novembre</div><div class="v">${eur(ms.redevance)}</div><div class="s">sur ${eur(ms.redevanceMax)} à 1,5 %</div></div></div>
+<div class="grille g2"><div class="carte">${carte({ masters: ['A'], chalandise: true, focus: 'A' })}${legende(false, false)}</div>
+<div class="carte"><h3>Les magasins<small>novembre 2026</small></h3>
+<table class="t"><thead><tr><th>Magasin</th><th>CA du mois</th><th>CA moyen</th><th>Objectif</th><th>Budget 2026</th></tr></thead><tbody>${cheptel}</tbody></table>
+<div class="pied">Un magasin qui ouvre dans ma zone entre dans mon cheptel.</div></div></div>
+${demandes}
+<div class="carte" style="margin-top:16px"><h3>Ma redevance de novembre<small>1,5 % du CA HT</small></h3><div style="font-size:12.5px;margin-bottom:10px" class="mu">${reglesTxt()}</div>
+<table class="t"><thead><tr><th>Magasin</th><th>Google</th><th>Tâches</th><th>Objectif</th><th>Visites</th><th>Part due</th><th>Redevance</th><th>Au taux plein</th></tr></thead><tbody>${red}</tbody></table>
+<div class="pied">Sombreffe : note Google ${virg(M('Sombreffe').google)}, sous 4,5 : la part Google n’est pas due ce mois-ci ; ${M('Sombreffe').taches} % des tâches faites : 90 % de la part Tâches (${virg(M('Sombreffe').points.taches)} sur 30).</div></div>
+<div class="carte" style="margin-top:16px"><h3>Mes actions fantômes<small>la valeur du réseau · ${virg(FM.valeur.multiple)} × le CA HT annuel</small></h3>
+<div class="chiffres c3" style="margin-bottom:8px">
+  <div style="background:#FBF9F5"><div class="k">Valeur de mon cheptel</div><div class="v">${eur(ms.valeurCheptel)}</div><div class="s">${ms.partReseau} % du réseau · ${mags.map((m) => m.nom + ' ' + keur(m.valeur)).join(' · ')}</div></div>
+  <div style="background:#FBF9F5"><div class="k">Valeur du réseau</div><div class="v">${eur(FM.valeur.reseau)}</div><div class="s">${FM.magasins.length} magasins · CA HT annuel ${eur(FM.valeur.ca12)}</div></div>
+  <div style="background:#FBF9F5"><div class="k">Ma prime · 1 ‰ du réseau</div><div class="v">${eur(ms.prime)}</div><div class="s">${FM.valeur.primePourMille} ‰ de ${eur(FM.valeur.reseau)}</div></div></div>
+<div class="pied">Le détail des autres magasins du réseau n’est pas montré : seulement leur valeur totale.</div></div></div>`;
+cadrer();
+</script></body></html>

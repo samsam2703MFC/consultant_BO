@@ -1,0 +1,282 @@
+{
+ "lu_le": "2026-12-03",
+ "source": "API TF Buddy, GET /shops (zip, royalty_assistance_percentage) et /shops/{id}/statistics/sales/product-category-groups (somme de sales_net = CA HT ; sales_value = TTC), un appel par mois, lecture seule",
+ "magasins": [
+  {
+   "id": 2,
+   "nom": "Corbais",
+   "cp": "1435",
+   "societe": "Berdiff s.a.",
+   "tauxAssistanceTfb": 0.0,
+   "mois": [
+    {
+     "mois": "2025-12",
+     "caHt": 171336,
+     "caTtc": 182217
+    },
+    {
+     "mois": "2026-01",
+     "caHt": 158397,
+     "caTtc": 168473
+    },
+    {
+     "mois": "2026-02",
+     "caHt": 129003,
+     "caTtc": 137214
+    },
+    {
+     "mois": "2026-03",
+     "caHt": 148187,
+     "caTtc": 157576
+    },
+    {
+     "mois": "2026-04",
+     "caHt": 151573,
+     "caTtc": 161184
+    },
+    {
+     "mois": "2026-05",
+     "caHt": 146114,
+     "caTtc": 155392
+    },
+    {
+     "mois": "2026-06",
+     "caHt": 149481,
+     "caTtc": 158960
+    },
+    {
+     "mois": "2026-07",
+     "caHt": 122494,
+     "caTtc": 130277
+    },
+    {
+     "mois": "2026-08",
+     "caHt": 135610,
+     "caTtc": 144236
+    },
+    {
+     "mois": "2026-09",
+     "caHt": 134703,
+     "caTtc": 143239
+    },
+    {
+     "mois": "2026-10",
+     "caHt": 147333,
+     "caTtc": 156694
+    },
+    {
+     "mois": "2026-11",
+     "caHt": 155583,
+     "caTtc": 165430
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "nom": "Gosselies",
+   "cp": "6041",
+   "societe": "Max & Sandra De Cnop",
+   "tauxAssistanceTfb": 0.0,
+   "mois": [
+    {
+     "mois": "2025-12",
+     "caHt": 71396,
+     "caTtc": 75940
+    },
+    {
+     "mois": "2026-01",
+     "caHt": 64630,
+     "caTtc": 68752
+    },
+    {
+     "mois": "2026-02",
+     "caHt": 46811,
+     "caTtc": 49800
+    },
+    {
+     "mois": "2026-03",
+     "caHt": 53020,
+     "caTtc": 56414
+    },
+    {
+     "mois": "2026-04",
+     "caHt": 54283,
+     "caTtc": 57764
+    },
+    {
+     "mois": "2026-05",
+     "caHt": 55791,
+     "caTtc": 59364
+    },
+    {
+     "mois": "2026-06",
+     "caHt": 48640,
+     "caTtc": 51751
+    },
+    {
+     "mois": "2026-07",
+     "caHt": 42781,
+     "caTtc": 45520
+    },
+    {
+     "mois": "2026-08",
+     "caHt": 46220,
+     "caTtc": 49178
+    },
+    {
+     "mois": "2026-09",
+     "caHt": 48753,
+     "caTtc": 51866
+    },
+    {
+     "mois": "2026-10",
+     "caHt": 57280,
+     "caTtc": 60931
+    },
+    {
+     "mois": "2026-11",
+     "caHt": 62271,
+     "caTtc": 66217
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "nom": "Halle",
+   "cp": "1500",
+   "societe": "Neutralles SRL",
+   "tauxAssistanceTfb": 1.5,
+   "mois": [
+    {
+     "mois": "2025-12",
+     "caHt": 0,
+     "caTtc": 0
+    },
+    {
+     "mois": "2026-01",
+     "caHt": 0,
+     "caTtc": 0
+    },
+    {
+     "mois": "2026-02",
+     "caHt": 6174,
+     "caTtc": 6566
+    },
+    {
+     "mois": "2026-03",
+     "caHt": 46213,
+     "caTtc": 49150
+    },
+    {
+     "mois": "2026-04",
+     "caHt": 52986,
+     "caTtc": 56356
+    },
+    {
+     "mois": "2026-05",
+     "caHt": 57255,
+     "caTtc": 60893
+    },
+    {
+     "mois": "2026-06",
+     "caHt": 44750,
+     "caTtc": 47594
+    },
+    {
+     "mois": "2026-07",
+     "caHt": 43941,
+     "caTtc": 46735
+    },
+    {
+     "mois": "2026-08",
+     "caHt": 50046,
+     "caTtc": 53230
+    },
+    {
+     "mois": "2026-09",
+     "caHt": 48339,
+     "caTtc": 51416
+    },
+    {
+     "mois": "2026-10",
+     "caHt": 55940,
+     "caTtc": 59476
+    },
+    {
+     "mois": "2026-11",
+     "caHt": 57423,
+     "caTtc": 61031
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "nom": "Sombreffe",
+   "cp": "5140",
+   "societe": "Antalramo s.r.l.",
+   "tauxAssistanceTfb": 1.5,
+   "mois": [
+    {
+     "mois": "2025-12",
+     "caHt": 59368,
+     "caTtc": 63149
+    },
+    {
+     "mois": "2026-01",
+     "caHt": 53671,
+     "caTtc": 57088
+    },
+    {
+     "mois": "2026-02",
+     "caHt": 41420,
+     "caTtc": 44073
+    },
+    {
+     "mois": "2026-03",
+     "caHt": 47285,
+     "caTtc": 50303
+    },
+    {
+     "mois": "2026-04",
+     "caHt": 49128,
+     "caTtc": 52257
+    },
+    {
+     "mois": "2026-05",
+     "caHt": 47504,
+     "caTtc": 50529
+    },
+    {
+     "mois": "2026-06",
+     "caHt": 53062,
+     "caTtc": 56460
+    },
+    {
+     "mois": "2026-07",
+     "caHt": 42758,
+     "caTtc": 45481
+    },
+    {
+     "mois": "2026-08",
+     "caHt": 45377,
+     "caTtc": 48273
+    },
+    {
+     "mois": "2026-09",
+     "caHt": 52078,
+     "caTtc": 55412
+    },
+    {
+     "mois": "2026-10",
+     "caHt": 53626,
+     "caTtc": 57070
+    },
+    {
+     "mois": "2026-11",
+     "caHt": 66181,
+     "caTtc": 70426
+    }
+   ]
+  }
+ ]
+}
