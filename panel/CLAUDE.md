@@ -101,6 +101,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
   la boutique et **QR vers son webshop obligatoire** (sans adresse, pas de PDF). Rien n'est gardé au panel : le Marketing
   le garde et le compose (v1.26), relayé par `src/catalogues_magasin.php` (`/dashboard/catalogues/bon…`, `/conditions`).
+  **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
+  produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
+  chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
