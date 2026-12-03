@@ -51,10 +51,23 @@ export function annuelTxt(m, R){
   return { montant: A.enJeu, etat: 'en jeu · ' + manque.join(', '), cls: 'ko' };
 }
 
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Le bonus annuel d'une année : quand il est versé (en une fois, l'année suivante) et s'il est définitif (décembre). */
+export function bonusInfo(R, mois){
+  const an = +String(mois || '').slice(0, 4) || new Date().getFullYear();
+  return { an, verse: MOIS[(R.bonusMois || 1) - 1] + ' ' + (an + 1), definitif: String(mois || '').slice(5, 7) === '12' };
+}
+
+/** Les conditions du bonus annuel, en une phrase courte. */
+export function conditionsBonus(R){
+  return 'scoring de l’année ≥ ' + R.seuilScoring + (R.seuilObjectif > 0 ? ' et objectif de CA de l’année ≥ ' + R.seuilObjectif + ' %' : '');
+}
+
 /** La règle de la rémunération, en une phrase. */
 export function regleRemu(R, taux){
   const t = virg(taux == null ? R.tauxMensuel : taux);
   return t + ' % du CA HT de chaque magasin chaque mois' + (R.mensuelSelonScoring ? ', multiplié par son score du mois' : '') +
-    ' ; en plus, ' + virg(R.tauxAnnuel) + ' % du CA HT cumulé de l’année si son scoring de l’année atteint ' + R.seuilScoring +
-    ' et son objectif de CA de l’année ' + R.seuilObjectif + ' %.';
+    ' ; en plus, un bonus annuel de ' + virg(R.tauxAnnuel) + ' % du CA HT de l’année, versé en une fois en ' + MOIS[(R.bonusMois || 1) - 1] +
+    ' de l’année suivante, magasin par magasin, si ' + conditionsBonus(R) + '.';
 }
