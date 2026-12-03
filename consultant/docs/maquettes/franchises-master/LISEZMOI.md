@@ -95,3 +95,47 @@ Relancer : `node generer.cjs <codes_postaux.geojson> <cpBelgique.data.ts>` (deux
 7. **Les zones de chalandise des magasins** sont rangées par emplacement dans le CRM (`crm_opp_zone_cp`), sans lien
    avec un magasin TF Buddy. Il faut une route de lecture dans l'API d'intégration du CRM, comme `scouting-reseau`.
    Le lien se fait par le code postal du magasin.
+
+## v2 de la rémunération (03/12/2026)
+
+Sam : « rémunération sont 1 % par mois et 0.5 % cumulé sur l'année si le scoring et les objectifs de CA sont faits »,
+« mettre les scoring dans leur page master », « note Google - % des objectifs CA - notes des tâches - résultat des
+visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessus est remplacée :
+
+- **Chaque mois** : 1 % du CA HT de chaque magasin du cheptel, versé en entier (réglable : multiplié par le score).
+- **Sur l'année** : 0,5 % du CA HT cumulé de janvier au mois choisi, acquis magasin par magasin quand son scoring de
+  l'année (moyenne des scores des mois) atteint 80 et son objectif de CA de l'année (CA TTC sur budget) 100 %.
+- **Le scoring** (sur 100) : note Google (4,5 / 4,3 / 4 → 100 / 80 / 50 %), % de l'objectif de CA (100 / 95 / 90 →
+  100 / 80 / 50 %), notes des tâches (moyenne sur 5 des notes du contrôle, une tâche pas faite vaut 0 ; 4,5 / 4 / 3,5 →
+  100 / 90 / 80 %), visite de marque (score du protocole sur 100, la dernière des 3 derniers mois ; 80 / 70 / 60 →
+  100 / 80 / 50 %), 25 points chacun. Un critère sans mesure ne compte pas (réglable : 0 point). La note Google est celle
+  du jour, la même pour tous les mois.
+- **La page du Master** montre son scoring (le mois critère par critère, puis mois par mois) et sa rémunération.
+- Tout reste réglable (Rémunération › Réglages) ; des réglages enregistrés avant la v2 sont ignorés.
+- **Le bonus annuel** (Sam, 03/12/2026 : « le bonus annuel de 0,5 % payable en une fois sur l'année suivante suivant le
+  scoring ») : le 0,5 % a son propre bloc, « Le bonus annuel {année} », versé en une fois l'année suivante (janvier par
+  défaut, réglable) ; acquis magasin par magasin si le scoring de l'année atteint le seuil (et l'objectif de CA, condition
+  gardée ; seuil à 0 : pas de condition). Le montant versé est celui de décembre ; avant, il est « à ce jour ».
+- **Hors zone Master** (Zones & cheptels) : leur CA moyen par mois, et en gris la cible : ce qu'un Master toucherait au
+  taux du réseau s'il prenait ces magasins (hors du total des Masters).
+- **Magasins à ouvrir comptés** (Sam, 03/12/2026 : « mettre un toggle dans les magasins à ouvrir (on/off) pour le
+  compter dans la rémunération du Master ») : allumé, le magasin entre dans la rémunération prévue du Master (Zones &
+  cheptels, chaque mois et par an), au CA HT prévu par mois saisi (vide : la moyenne du réseau) ; éteint, il est montré
+  sans être compté. La rémunération réelle reste celle des ventes.
+- **Glisser-déposer** (Sam, 03/12/2026 : « faire un drag and drop pour déplacer les magasins dans les Masters ») : dans
+  Zones & cheptels, une ligne de magasin (ouvert ou à ouvrir) se lâche sur un Master ou sur Hors zone Master. Puis
+  (« déplacer un magasin et sa zone de chalandise dans un Master, et donc sa zone de chalandise change de couleur ») :
+  le code postal du magasin et ceux de sa zone de chalandise passent dans la zone du Master, peints à sa couleur sur la
+  carte, avec les magasins de ces codes ; une confirmation les liste, et les codes pris à un troisième Master. Lâché
+  sur Hors zone Master, ceux de son Master sortent des zones.
+- **Bonus annuel théorique** (Sam, 03/12/2026) : une colonne de Zones & cheptels, le 0,5 % d'une année au CA moyen,
+  comme s'il était acquis ; « Par an » n'est plus que les 12 mois du 1 % (le bonus n'est pas compté deux fois).
+- **Le % du bonus annuel en variable** (Sam, 03/12/2026) : il se change sur place dans le titre « Bonus annuel {année} »
+  de Rémunération (le même réglage que Réglages › Bonus annuel), et la rémunération est recalculée.
+- **La Belgique entière** (Sam, 03/12/2026 : « avoir un dézoom et la Belgique entière ») : au-dessus de la carte de
+  Zones & cheptels, « Les zones » (le cadre serré) ou « Belgique entière » ; puis (« ou en haut avoir les provinces à
+  cocher ») les onze provinces à cocher, la carte se cadre sur celles qui le sont.
+- **Le bonus devient trimestriel** (Sam, 03/12/2026 : « Bonus annuel devient un bonus trimestriel ») : 0,5 % du CA HT
+  du trimestre, acquis magasin par magasin si le scoring du trimestre (moyenne de ses mois) et l'objectif de CA du
+  trimestre atteignent les seuils, versé en une fois le mois qui suit (avril, juillet, octobre, janvier). Le réglage du
+  mois de versement disparaît ; « Bonus trimestriel théorique » (Zones & cheptels) = 0,5 % de 3 mois de CA moyen.

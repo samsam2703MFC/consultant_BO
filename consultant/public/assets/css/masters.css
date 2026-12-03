@@ -85,4 +85,79 @@
 .mz-pls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .mz-pl{white-space:nowrap}
 .mz-pl .vx-lien{margin-left:4px}
-@media (max-width:900px){.mz-ed,.mz-reg-g,.mz-deux{grid-template-columns:1fr}.mz-kpis{grid-template-columns:1fr}}
+.mz-leg i.creux{background:#fff;border:2px solid var(--muted);border-radius:50%;width:9px;height:9px}
+.mz-tab-tete span{display:flex;gap:8px}
+.mz-tab tr.mz-prevu td{color:var(--muted-2)}
+/* L'assistant « Ajouter un Master » */
+.mz-etapes{display:flex;gap:0;list-style:none;margin:0 0 14px;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.mz-etapes li{flex:1;border-right:1px solid var(--line)}
+.mz-etapes li:last-child{border-right:0}
+.mz-etapes span,.mz-etapes button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;border:0;background:none;font:inherit;font-size:13px;color:var(--muted);text-align:left}
+.mz-etapes button{cursor:pointer;color:var(--muted-2)}
+.mz-etapes button:hover{background:var(--table-head)}
+.mz-etapes i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11.5px}
+.mz-etapes li.on span{color:var(--ink);font-weight:700}
+.mz-etapes li.on i{background:var(--ink);border-color:var(--ink);color:#fff}
+.mz-etapes li.fait i{background:var(--green);border-color:var(--green);color:#fff}
+.mz-compris{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mz-compris h4,.mz-recap h4{margin:0 0 6px;font-size:13px}
+.mz-mini{width:100%;border-collapse:collapse;font-size:12.5px}
+.mz-mini th{text-align:left;font-weight:400;font-size:11.5px;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.mz-mini td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.mz-mini tfoot td{font-weight:600;border-bottom:0}
+.mz-mini .num{text-align:right;white-space:nowrap}
+.mz-mini small{font-size:11px}
+.mz-note{font-size:11.5px;margin:6px 0 0}
+.mz-vide{font-size:12.5px;margin:0}
+.mz-sous{margin:0 0 10px;font-size:13.5px}
+.mz-form-in{border-top:1px solid var(--line);margin:0;padding:14px 16px}
+.mz-in-pied{padding:0 16px 14px}
+.mz-recap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
+.mz-recap .mz-carte{margin:0}
+.mz-recap .mz-form{margin:0}
+.mz-dl{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;margin:0 0 14px;font-size:13px}
+.mz-dl dt{color:var(--muted)}
+.mz-dl dd{margin:0}
+.mz-dl small{display:block;font-size:11.5px;margin-top:2px}
+.mz-champs input[type=month]{padding:5px 8px}
+@media (max-width:900px){.mz-ed,.mz-reg-g,.mz-deux,.mz-recap{grid-template-columns:1fr}.mz-kpis{grid-template-columns:1fr}}
+.mz-cote .mz-boutons{flex-wrap:wrap;gap:8px}
+.mz-reg .mz-champs-l{margin-top:12px;max-width:320px}
+/* Vue du Master (cockpit) : la page /masterzone/ du Master choisi (masters-page.js) */
+.mz-choix{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 16px;margin-bottom:14px;font-size:13px}
+.mz-choix select{font:inherit;font-size:14px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);margin-left:4px;min-width:260px}
+.mz-choix span{display:flex;gap:16px;align-items:center}
+.mz-vue .mz-kpis{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;grid-template-columns:repeat(4,1fr)}
+.mz-vue .mz-tab{overflow-x:auto}
+@media (max-width:900px){.mz-vue .mz-kpis{grid-template-columns:1fr 1fr}}
+/* Les jauges (03/12/2026) : une barre fine sous le chiffre, la couleur dit l'état, un trait marque le seuil. */
+.mz-j{display:block;position:relative;height:5px;margin-top:5px;min-width:56px;background:#ece7e0;border-radius:3px}
+.mz-j i{display:block;height:100%;border-radius:3px;background:var(--muted)}
+.mz-j.ok i{background:var(--green)}
+.mz-j.part i{background:#A86A12}
+.mz-j.ko i{background:var(--danger)}
+.mz-j b{position:absolute;top:-3px;width:2px;height:11px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.mz-kpis .mz-j{height:7px;margin:8px 0 4px;max-width:240px}
+.mz-tab .mz-j{margin-left:auto;max-width:110px}
+/* Le toggle d'un magasin à ouvrir : compté dans la rémunération prévue du Master (03/12/2026). */
+.mz-prev{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
+.mz-sw{position:relative;display:inline-block;width:30px;height:17px;flex:none;cursor:pointer}
+.mz-sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.mz-sw span{position:absolute;inset:0;background:#d8d2ca;border-radius:9px;transition:background .15s;pointer-events:none}
+.mz-sw span::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;background:#fff;border-radius:50%;transition:transform .15s}
+.mz-sw input:checked+span{background:var(--green)}
+.mz-sw input:checked+span::after{transform:translateX(13px)}
+.mz-sw input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.mz-tab .mz-ca{width:80px}
+/* Le glisser-déposer de Zones & cheptels : une ligne de magasin se prend, la ligne du Master visé s'allume. */
+.mz-tab tr[draggable="true"]{cursor:grab}
+.mz-tab tr[draggable="true"]:active{cursor:grabbing}
+.mz-tab tr.mz-g.depot td{background:#efe6d6;box-shadow:inset 0 2px 0 var(--ink),inset 0 -2px 0 var(--ink)}
+/* Le % du bonus annuel, modifiable dans le titre de son bloc (Rémunération). */
+.mz-tab h3 .mz-pct{width:46px;font-size:13px;padding:2px 5px;margin-right:2px;font-weight:600}
+/* Le cadre de la carte de Zones & cheptels : les zones, les provinces cochées ou la Belgique entière. */
+.mz-cadre{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:8px}
+.mz-provs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted-2)}
+.mz-provs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.mz-provs input{margin:0;accent-color:var(--ink)}
+.mz-cadre .mz-seg{flex:none}

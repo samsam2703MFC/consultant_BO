@@ -183,6 +183,7 @@ require __DIR__ . '/../../../panel/src/revue_soir.php';         // la revue du s
 require __DIR__ . '/../../../panel/src/catalogues_magasin.php'; // Mon catalogue du dashboard magasin, relayé au Marketing (14/11/2026)
 require __DIR__ . '/../../../panel/src/offres_client.php';     // Vendre › Offres : les offres de prix aux clients, par l'API de TF Buddy (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_marketing.php'; // Marketing › Mon marketing : le hub du marketing d'un magasin (15/11/2026)
+require __DIR__ . '/../../../panel/src/qr_magasin.php';        // Marketing › QR codes : le webshop, Maps et l'avis Google du magasin (03/12/2026)
 require __DIR__ . '/../../../panel/src/offres_newsletter.php';  // Vendre › Offres › Newsletter : le module newsletter, au rôle du magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/boite_mail.php';         // Boîte mail du magasin : IMAP/SMTP de sa boîte OVH, modèles, messages automatiques (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_analyse.php';  // Vendre › Analyse : le magasin face au réseau sans nom, mois par mois, jour par jour (15/11/2026)

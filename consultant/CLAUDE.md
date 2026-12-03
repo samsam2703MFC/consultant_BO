@@ -47,15 +47,25 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du
   classement (« recette à vérifier »). **Tout en HT** (Sam, 29/11/2026). Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Franchisés Master** (03/12/2026, `src/masters.php`, écrans `assets/js/masters-*.js` et `assets/css/masters.css`, section
-  du rail Franchisés Master › Zones & cheptels, Rémunération ; siège seul) : un Master a une zone de codes postaux
+  du rail Franchisés Master › Zones & cheptels, Rémunération, Vue du Master ; siège seul) : un Master a une zone de codes postaux
   (`con_master`, `con_master_cp` : un code, un Master), dessinée sur la carte du CRM (`assets/geo/`, outils cercle,
-  commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Redevance : 1,5 % du CA HT
-  du mois (TF Buddy, groupes de catégories), pondérée par Google 30 / Tâches 30 / Objectif 30 / Visites 10, chaque
-  critère par paliers (tâches 100/90/80 → 100/90/80 %, sous 80 rien) ; actions fantômes : un magasin vaut 0,7 × son CA HT
+  commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Rémunération (v2 du
+  03/12/2026, Sam) : 1 % du CA HT du mois de chaque magasin (TF Buddy, groupes de catégories), et un bonus trimestriel (annuel jusqu'au
+  03/12/2026) de 0,5 % du CA HT du trimestre, versé en une fois le mois suivant (avril, juillet, octobre, janvier ; `mstMoisTrimestre`), quand le scoring du trimestre (moyenne des scores de ses mois, seuil 80) et l'objectif de CA du trimestre (CA TTC
+  sur budget, 100 %) sont atteints, magasin par magasin ; les champs gardent leur nom d'avant (`tauxAnnuel`, `annuel`, `annuelAcquis`). Le scoring : note Google, % de l'objectif de CA, notes des
+  tâches (moyenne sur 5 de `con_tache_jour.note`, une tâche pas faite vaut 0), résultat de la visite de marque
+  (`con_visite.score` du protocole, la dernière des 3 mois), 25 chacun, par paliers ; sans mesure, le critère ne compte
+  pas. Hors zone Master (Zones & cheptels) : leur CA moyen par mois et, en gris, la cible (ce qu'un Master toucherait). Zones & cheptels : « Par an » = 12 mois du 1 %, puis la colonne « Bonus trimestriel théorique » (0,5 % de 3 mois, comme s'il était acquis). Magasins à ouvrir : un toggle (`con_master_magasin.compte`, CA prévu `ca_prevu`, vide : la moyenne du réseau) les compte dans la rémunération prévue du Master (Zones & cheptels), jamais dans la réelle. Glisser-déposer (Zones & cheptels) : une ligne de magasin lâchée sur un Master y fait passer son code postal et sa zone de chalandise (peints à sa couleur sur la carte), avec les magasins de ces codes ; lâchée sur Hors zone Master, ceux de son Master en sortent (`PUT /masters/magasins/{sid}/master` `{master: id|null}`, calcul `mstDeplacement`). Scoring partagé cockpit / page du Master : `assets/js/masters-score.js`. Réglages v1 (redevance 1,5 %) ignorés ;
+  actions fantômes : un magasin vaut 0,7 × son CA HT
   annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
   magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`
-  (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`). Maquettes et choix :
-  `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`.
+  (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`) ; son contenu est `assets/js/masters-page.js`, que le
+  cockpit montre aussi dans Vue du Master (le Master choisi dans une liste, 03/12/2026). Maquettes et choix :
+  `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`. L'assistant « Ajouter un
+  Master » (03/12/2026, `POST /masters/assistant`, une transaction) : le Master, sa zone avec les magasins qu'elle prend,
+  leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
+  chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
+  jeton de service (`X-Service-Token`, `erpRouteIntegration`).
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

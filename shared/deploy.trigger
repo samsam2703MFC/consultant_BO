@@ -505,3 +505,17 @@
 2026-12-03T13:30:16Z Bon de commande : produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois
 2026-12-03T16:06:16Z Franchisés Master : Zones & cheptels (carte des zones, outils du CRM), Rémunération (critères à paliers, réglages, actions fantômes) et la page du Master /masterzone/ par lien personnel
 2026-12-03T16:18:20Z Dashboard magasin : le transfert de TF Buddy, étape 1 et modules 1 à 7 (rail repliable, Achats, Caisse, Factures, Produits, Production, Commandes › Préparation, Rapports et objectifs) et les documents au design system
+2026-12-03T16:28:09Z Franchisés Master : l'assistant « Ajouter un Master » (le Master, sa zone et les magasins compris, leurs zones de chalandise et les magasins à ouvrir, récapitulatif) ; GET /masters/carte pour le CRM
+2026-12-03T16:49:27Z Franchisés Master v2 : 1 % par mois, 0,5 % sur l'année si scoring et objectif atteints ; scoring sur la page du Master
+2026-12-03T17:07:47Z Franchisés Master : Vue du Master dans le cockpit (le Master choisi dans une liste, sa page /masterzone/)
+2026-12-03T18:05:42Z Franchisés Master : bonus annuel de 0,5 % versé en une fois l'année suivante ; hors zone Master, CA moyen et cible
+2026-12-03T18:18:14Z Dashboard magasin › Marketing › QR codes : le webshop, Google Maps et l'avis Google du magasin, en PNG avec légende ou QR seul
+2026-12-03T18:18:36Z Franchisés Master : jauges sur le scoring, le bonus et les notes des tâches ; textes réduits au nécessaire
+2026-12-03T18:34:24Z Franchisés Master : toggle des magasins à ouvrir, comptés dans la rémunération prévue du Master au CA prévu
+2026-12-03T18:43:15Z Franchisés Master : glisser-déposer d'un magasin sur un Master (son code postal change de zone)
+2026-12-03T18:58:30Z Franchisés Master : le glisser-déposer emporte la zone de chalandise du magasin dans la zone du Master (à sa couleur)
+2026-12-03T19:13:37Z Franchisés Master : colonne bonus annuel théorique dans Zones & cheptels ; Par an = 12 mois du 1 %
+2026-12-03T19:14:20Z Franchisés Master : le % du bonus annuel se change dans le titre de son bloc (Rémunération)
+2026-12-03T19:35:45Z Franchisés Master : la carte de Zones & cheptels en Belgique entière (au choix avec les zones)
+2026-12-03T19:38:51Z Franchisés Master : les provinces à cocher au-dessus de la carte de Zones & cheptels
+2026-12-03T19:51:04Z Franchisés Master : le bonus annuel devient trimestriel (0,5 % du CA HT du trimestre, versé le mois suivant)
