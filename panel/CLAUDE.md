@@ -8,7 +8,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin (`/production`), le résultat au téléphone, l'app employés (`/employee`), les primes et les grands prix. Le
   pointage (l'app, `/borne`, la caisse) est retiré le 19/11/2026 ; ses tables `panel_mot_pointage` et `_borne` restent.
 - **Tables** : `panel_*` (`panel_aia_*` pour l'assistant, `panel_mot_*` pour l'app employés et les primes,
-  `panel_boite_*` pour la boîte mail, `panel_equipe_*` pour Mon équipe : la matrice A B C D, les roulements, les options du magasin, les tâches posées dans les temps morts, les absences (`panel_equipe_absence`) ; `panel_tournee*` pour les tournées de la page Commandes).
+  `panel_boite_*` pour la boîte mail, `panel_equipe_*` pour Mon équipe : la matrice A B C D, les roulements, les options du magasin, les tâches posées dans les temps morts, les absences (`panel_equipe_absence`) ; `panel_tournee*` : les tournées de la page Commandes jusqu'au 03/12/2026, restées en base, ni lues ni écrites).
 - **Code** : `src/` (les anciens `panel/src/*` et les modules propres au dashboard), `panel/apps/employee/` (l'app
   employés, dépendances commises dans `vendor/`), écrans `public/`. L'index de l'API du dashboard :
   `panel/public/dashboard/api-index.json`, régénéré par `python3 panel/tools/dashboard-api-index.py` après chaque route.
@@ -36,9 +36,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (webshop, comptoir, bureau) liées aux tournées et aux bureaux à livrer ; deux vues, Liste et Tournées, sur un
   interrupteur à l'Abricot de la marque (Sam : « A et B on toggle (apricot) »), au jour, à la semaine et au mois
   (« faire une vue semaine et mois (en plus) »). Les commandes se lisent au panel, jamais
-  gardées ; les tournées et leurs bureaux n'existent pas au panel : tables `panel_tournee*`.
+  gardées. **Les tournées sont celles de TF Buddy** (03/12/2026, Sam : « lire TF Buddy ») : lues le jour regardé avec leurs
+  affectations (`livTourneesPourCommandes`, `src/livraison.php`) ; placer une commande l'affecte dans TF Buddy
+  (`delivery-assignments`) ; « Gérer les tournées » mène à Livraison › Tournées. Plus de tournée au cockpit.
 - **Clients** (`src/clients_panel.php`, `public/dashboard/clients.js`, 25/11/2026) : le module « Klienci » du panel TF
-  Buddy (Vendre › Clients : Particuliers, Entreprises B2B, Bureaux, Analyse B2B), lu et écrit dans TF Buddy par trois
+  Buddy (Vendre › Clients : Particuliers, Entreprises B2B, Analyse B2B ; l'onglet Bureaux est passé dans Livraison ›
+  Bureaux le 03/12/2026, même code : `DashClients.racine(…, {mode: 'bureaux'})`), lu et écrit dans TF Buddy par trois
   comptes (Sam : « all should work either with admin, consultant or shop token ») : celui du magasin, connecté depuis le
   dashboard (`src/tfb_magasin.php`, `tfb-magasin.js` : téléphone, PIN, SMS ; la session reste dans le navigateur, en-tête
   `X-TFB-Jeton`), le consultant, l'admin. Les routes `/panel/shops/{s}/…` n'ouvrent qu'au compte du magasin ; sans lui, le
@@ -58,25 +61,36 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   avant → après, par lots de 25, annulable (table `panel_clients_nettoyage`, 90 jours). Les noms incomplets (« ... » de la caisse) se
   signalent (filtre `filtre=incomplet`), **ne s'effacent jamais d'ici** (Sam : « aucune, juste les signaler »).
   **Bureaux en développement** (`src/bureaux_dev.php`, 26/11/2026) : une nouvelle personne et son futur bureau, saisis au
-  dashboard ou par le questionnaire public du magasin (`public/bureau/`, un par magasin, lien et QR dans Clients ›
+  dashboard ou par le questionnaire public du magasin (`public/bureau/`, un par magasin, lien et QR dans Livraison ›
   Bureaux) ; la personne, la société (si TVA) et le bon de bienvenue se créent tout de suite, le bureau à la validation
   (compte du magasin). Tables `panel_bureau_questionnaire`, `panel_bureau_dev`. Le formulaire public en six étapes
   (`public/bureau/`, 26/11/2026) crée aussi le compte webshop, sans jamais recevoir de mot de passe ; le générateur de liens
-  par magasin (`…/bureau/?m={shop}`, QR) est dans l'onglet Bureaux.
+  par magasin (`…/bureau/?m={shop}`, QR) est dans Livraison › Bureaux (l'onglet Bureaux de Clients jusqu'au 03/12/2026).
   **Les demandes hors zone** (27/11/2026) : « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (landing
   atelierby.be, landing du webshop) part dans TF Buddy (`delivery-interest`) ; une copie reste dans `panel_bureau_dev`
   (source `hors_zone`, route publique `POST /bureau-hors-zone`), au magasin le plus proche choisi par le visiteur. La base
   des zones est celle des tournées que le webshop publie (`/webshop/shops/{n}/delivery-zones`), montrées dans « Ce que voient vos clients ».
   **Créer une tournée** (03/12/2026, maquette `docs/maquettes/bureau-creer-tournee` validée) : sous « Livré par » de l'étape
   Sites de l'assistant « Ajouter un bureau », un assistant en quatre étapes crée la tournée **dans TF Buddy** (tous ses réglages :
-  `delivery-routes/save`, les horaires et fermetures du `delivery-hub`, l'aperçu `preview`), puis la choisit. Les tournées de la
-  page Commandes (`panel_tournee*`) n'y paraissent pas : « Livré par » ne liste que celles de TF Buddy.
+  `delivery-routes/save`, les horaires et fermetures du `delivery-hub`, l'aperçu `preview`), puis la choisit. Le même
+  assistant, ouvert seul, est « Nouvelle tournée » de Livraison › Tournées (`DashClients.nouvelleTournee`).
   Sur chaque demande : « Créer le bureau » (l'assistant « Ajouter un bureau » pré-rempli, « Ajouter la société » à l'étape 1 ;
   le bureau créé, `…/reprendre` passe la demande `reprise`) et la poubelle (`…/effacer` : la copie seule, l'original reste dans
   TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026).
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+- **Livraison** (`src/livraison.php`, `public/dashboard/livraison.js`, 03/12/2026, maquette `docs/maquettes/rail-livraison`
+  validée : « ok valide, 1 oui, 2 lire TF Buddy, code-le ») : un groupe du rail sous La journée, les quatre onglets de la page
+  Tournées du panel TF Buddy — **Tournées** (le jour de livraison, chaque tournée, ses horaires, l'itinéraire du jour par
+  `preview`, la feuille de route imprimée, « Modifier », les fermetures, « Nouvelle tournée »), **Sites de livraison** (la
+  tournée d'un site se change d'un menu : `wizard` avec `move_from_route_id`), **Bureaux** (le site de chaque bureau ; la
+  fiche, « Ajouter un bureau » et les bureaux en développement sont ceux de Clients, monté dans la page), **Clients des
+  bureaux** (chaque personne : bureaux, département, livrée au bureau, B2B, bloquée). Tout est lu et écrit dans TF Buddy
+  (`delivery-routes?date=`, `delivery-hub`, leurs écritures), rien n'est gardé ; les champs des lignes sont ceux du panel
+  TF Buddy (dépôt ThaiZu/tfb-panel). Le rail compte ce qui est à corriger (un site sans tournée active, un bureau sans
+  site). Sobre : pas de badge, la couleur du texte dit l'état. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
+  (TF Buddy simulé, avec ses écritures) ; captures `docs/maquettes/rail-livraison/code-*.png`. Tests : `php panel/bin/tests_livraison.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

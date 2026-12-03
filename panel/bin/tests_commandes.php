@@ -8,8 +8,8 @@ declare(strict_types=1);
  *   php panel/bin/tests_commandes.php
  *
  * Le canal, l'état, le paiement et le nom d'une commande, la tournée qui la prend, la journée assemblée (arrêts,
- * livraisons sans tournée, bureaux sans commande, demain), la lecture d'une tournée et des clients pro : des fonctions
- * pures, nourries de commandes faites comme celles du panel (`/shops/{id}/client-orders`).
+ * livraisons sans tournée, bureaux sans commande, demain), sur les tournées du cockpit et sur celles de TF Buddy : des
+ * fonctions pures, nourries de commandes faites comme celles du panel (`/shops/{id}/client-orders`).
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -186,19 +186,39 @@ verifie('une tournée à plat, ses sites comptés, rien d’autre', $R['tournees
 verifie('les valeurs simples gardées, jamais une valeur d’une liste', $R['valeurs']['depot_address'] === 'Rue X 1' && !str_contains(json_encode($R), '+32'));
 verifie('l’enveloppe data défaite', pcoTfResume(['data' => ['cutoff_time' => '11:30', 'version' => 3]])['valeurs']['cutoff_time'] === '11:30');
 
-echo "Une tournée lue, les clients pro\n";
-[$t, $e] = pcoTourneeLue(['nom' => ' Midi ', 'depart' => '11:15', 'retour' => '12:40', 'jours' => '5321x3', 'livreur' => 'Nadia']);
-verifie('les jours rangés, sans doublon', $t !== null && $t['jours'] === '1235' && $t['nom'] === 'Midi', json_encode([$t, $e], JSON_UNESCAPED_UNICODE));
-verifie('le retour avant le départ : refusé', pcoTourneeLue(['nom' => 'X', 'depart' => '12:00', 'retour' => '11:00', 'jours' => '1'])[0] === null);
-verifie('sans nom : refusé', pcoTourneeLue(['nom' => '', 'depart' => '11:00', 'retour' => '12:00', 'jours' => '1'])[0] === null);
-verifie('sans jour : refusé', pcoTourneeLue(['nom' => 'X', 'depart' => '11:00', 'retour' => '12:00', 'jours' => '89'])[0] === null);
-verifie('une heure mal écrite : refusée', pcoTourneeLue(['nom' => 'X', 'depart' => '7:00', 'retour' => '12:00', 'jours' => '1'])[0] === null);
-$B = pcoBureauxDe([['id' => 3, 'is_b2b' => 1, 'company_name' => 'Zénith', 'city' => 'Jumet', 'zip' => '6040', 'password_hash' => 'x'],
-    ['id' => 4, 'is_b2b' => 0, 'company_name' => 'Particulier SA'], ['id' => 5, 'is_b2b' => 1, 'company_name' => ''],
-    ['id' => 6, 'is_b2b' => 1, 'company_name' => 'Ancien', 'active' => 0], ['id' => 7, 'is_b2b' => 1, 'company_name' => 'Fusionné', 'merged_into_id' => 3],
-    ['id' => 8, 'is_b2b' => 1, 'company_name' => 'Atelier Delta', 'city' => 'Gosselies']]);
-verifie('les clients pro actifs avec une société, par nom', array_column($B, 'id') === [8, 3], json_encode($B, JSON_UNESCAPED_UNICODE));
-verifie('rien que l’id, la société, la ville et le code postal', array_keys($B[1]) === ['id', 'nom', 'ville', 'cp']);
+echo "Les tournées de TF Buddy (03/12/2026)\n";
+// Comme livTourneesPourCommandes (panel/src/livraison.php) : les arrêts sont des sites, avec leurs bureaux (TF Buddy).
+$tf = [
+    ['id' => 71, 'nom' => 'Matin', 'depart' => '07:00', 'retour' => '09:30', 'livreur' => 'Kevin', 'vehicule' => 'Camionnette 1', 'jours' => '12345', 'couleur' => '#8d1d2c',
+        'bureaux' => [['client' => 100, 'bureau' => 10, 'site' => 1, 'nom' => 'Fiduciaire', 'consigne' => 'Lunchroom', 'ordre' => 1],
+            ['client' => 0, 'bureau' => 20, 'site' => 1, 'nom' => 'Aéro-Tech', 'consigne' => 'Lunchroom', 'ordre' => 1]]],
+    ['id' => 72, 'nom' => 'Midi', 'depart' => '11:15', 'retour' => '13:00', 'livreur' => '', 'vehicule' => '', 'jours' => '12345',
+        'bureaux' => [['client' => 300, 'bureau' => 30, 'site' => 2, 'nom' => 'Hainaut', 'consigne' => 'Accueil', 'ordre' => 1],
+            ['client' => 0, 'bureau' => null, 'site' => 3, 'nom' => 'Zoning Nord', 'consigne' => 'Rue A 1', 'ordre' => 2]]],
+];
+$opt = ['auto' => false, 'bureauDe' => [1 => 10, 4 => 30, 5 => 50, 20 => 10], 'siteDe' => [6 => 3], 'aLivrer' => [1 => true, 4 => true, 5 => true, 6 => true],
+    'tourneesDemain' => [$tf[0]]];
+$JT = pcoJournee($brut, $tf, [1 => 71, 4 => 72, 6 => 72], '2026-11-24', '2026-11-24 10:40', $opt);
+$pt = []; foreach ($JT['commandes'] as $c) { $pt[$c['id']] = $c; }
+verifie('TF : une commande n’entre dans une tournée que si TF Buddy l’y a mise', $pt[1]['tournee'] === 71 && $pt[4]['tournee'] === 72 && $pt[2]['tournee'] === null, json_encode([$pt[1]['tournee'], $pt[2]['tournee']]));
+verifie('TF : une commande à livrer pour TF Buddy, sans tournée : à placer', $pt[5]['tournee'] === null && $pt[5]['sansTournee'] === true);
+verifie('TF : une commande que TF Buddy ne livre pas, sans tournée : à retirer', $pt[2]['sansTournee'] === false && $pt[3]['sansTournee'] === false);
+$tMidi = array_values(array_filter($JT['tournees'], static fn ($t) => $t['id'] === 72))[0];
+verifie('TF : l’arrêt reconnaît sa commande par le bureau (Hainaut) et par le site (Zoning Nord)', $tMidi['bureaux'][0]['commande'] === 4 && $tMidi['bureaux'][1]['commande'] === 6, json_encode($tMidi['bureaux'], JSON_UNESCAPED_UNICODE));
+verifie('TF : le bureau et le site de chaque arrêt restent', $tMidi['bureaux'][0]['bureau'] === 30 && $tMidi['bureaux'][1]['site'] === 3 && !isset($tMidi['bureaux'][0]['servi']));
+$tMat = array_values(array_filter($JT['tournees'], static fn ($t) => $t['id'] === 71))[0];
+verifie('TF : la couleur de la tournée suit ; Aéro-Tech, sur le même site, sans commande', $tMat['couleur'] === '#8d1d2c' && $tMat['sansCommande'] === 1 && $tMat['bureaux'][1]['commande'] === null);
+verifie('TF : demain, les tournées du lendemain ; Fiduciaire a commandé (son bureau), Aéro-Tech pas', count($JT['demain']['tournees']) === 1 && $JT['demain']['tournees'][0]['bureaux'][0]['commande'] === true && $JT['demain']['tournees'][0]['bureaux'][1]['commande'] === false, json_encode($JT['demain']['tournees'], JSON_UNESCAPED_UNICODE));
+$JT0 = pcoJournee($brut, $tf, [], '2026-11-24', '2026-11-24 10:40', $opt + ['tourneesDemain' => []]);
+verifie('TF : sans affectation, rien dans les tournées, les quatre commandes de TF Buddy à placer', $JT0['totaux']['sansTournee'] === 4 && array_sum(array_map(static fn ($t) => count($t['commandes']), $JT0['tournees'])) === 0, (string) $JT0['totaux']['sansTournee']);
+$PT = pcoPeriode($brutP, $tf, ['2026-11-24' => [1 => 71, 4 => 72], '2026-11-25' => [20 => 71]], '2026-11-23', '2026-11-29', '2026-11-24 10:40',
+    ['auto' => false, 'bureauDe' => $opt['bureauDe'], 'siteDe' => $opt['siteDe'], 'aLivrer' => $opt['aLivrer'], 'roule' => ['2026-11-26' => [72 => true]], 'noms' => ['b50' => 'Horizon']]);
+$pm = array_values(array_filter($PT['tournees'], static fn ($t) => $t['id'] === 71))[0];
+verifie('TF, la semaine : le matin roule 4 jours (fermé le jeudi 26)', $pm['roule'] === 4 && !isset($pm['parJour']['2026-11-26']), (string) $pm['roule']);
+verifie('TF, la semaine : mardi 1 commande, mercredi 1', $pm['parJour']['2026-11-24']['n'] === 1 && $pm['parJour']['2026-11-25']['n'] === 1, json_encode($pm['parJour']));
+$bt = []; foreach ($PT['bureaux'] as $b) { $bt[$b['nom']] = $b; }
+verifie('TF, la semaine : les bureaux par bureau de TF Buddy (Fiduciaire 2, Aéro-Tech 0), l’arrêt sans bureau dehors', $bt['Fiduciaire']['total']['n'] === 2 && $bt['Aéro-Tech']['total']['n'] === 0 && !isset($bt['Zoning Nord']), json_encode(array_keys($bt), JSON_UNESCAPED_UNICODE));
+verifie('TF, la semaine : un bureau hors tournée prend son nom de TF Buddy', isset($bt['Horizon']) && $bt['Horizon']['client'] === 50 && $bt['Horizon']['total']['n'] === 1, json_encode(array_keys($bt), JSON_UNESCAPED_UNICODE));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

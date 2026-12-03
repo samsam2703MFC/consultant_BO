@@ -3336,12 +3336,11 @@ A et B retenues sur un interrupteur abricot). Serveur : `panel/src/commandes_tou
 
     GET    /dashboard/commandes/jour?shop=&date=       la journée (défaut : aujourd'hui)
     GET    /dashboard/commandes/periode?shop=&du=&au=  la semaine ou le mois (31 jours au plus), face à la période d'avant
-    GET    /dashboard/commandes/bureaux?shop=&q=       les clients pro du magasin (30 au plus), pour composer une tournée
-    POST   /dashboard/commandes/tournees               {shop, nom, depart, retour, livreur, vehicule, jours}   → {ok, id}
-    PUT    /dashboard/commandes/tournees               {shop, id, …les mêmes champs}                           → {ok, id}
-    DELETE /dashboard/commandes/tournees               {shop, id}  (ses bureaux et les choix qui la nomment s'effacent)
-    POST   /dashboard/commandes/tournees/bureaux       {shop, tournee, bureaux: [{client, nom, consigne}]}  (la liste remplace l'ancienne, dans l'ordre de passage)
-    POST   /dashboard/commandes/affecter               {shop, commande, date, tournee: id | 0 (au magasin) | null (automatique)}
+    GET    /dashboard/commandes/tfb?shop=&date=        les tournées, le hub et la préparation de TF Buddy, résumés (lecture, diagnostic)
+    POST   /dashboard/commandes/affecter               {shop, commande, date, tournee: id | 0 (aucune tournée), site?}  → TF Buddy (`delivery-assignments`)
+
+Retirées le 03/12/2026 (les tournées sont celles de TF Buddy, rail › Livraison) : `GET …/bureaux`, `POST|PUT|DELETE
+…/tournees`, `POST …/tournees/bureaux`.
 
 **Les commandes** se lisent au panel à chaque appel (`/shops/{id}/client-orders?date_from=&date_to=`, le jour et le
 lendemain), sans être gardées : elles portent le nom du client (la société d'un client pro ; pour un particulier, le
@@ -3353,14 +3352,15 @@ encaissée en caisse et l'heure passée), `prete` (`completed`), `prep` (`in_pro
 `caisse` (encaissée), `enligne` (`payment_status` paid), `facture` (client à paiement différé, « Sur facture · 14 j »),
 `attente`, `aencaisser`.
 
-**Les tournées** n'existent pas au panel (mesuré le 24/11/2026 : aucune route de tournée, de bureau ni de département ;
-`office_id` et `department_id` vides sur toutes les fiches clients). Elles se tiennent au cockpit : `panel_tournee`
-(magasin, nom, départ, retour, livreur, véhicule, jours ISO « 12345 »), `panel_tournee_bureau` (tournée, client pro du
-panel, nom, consigne, ordre de passage), `panel_tournee_commande` (le choix du magasin pour une commande : une tournée, ou
-0 = gardée au magasin). Une commande va d'elle-même dans la tournée de son bureau qui roule ce jour-là et dont la fenêtre
-(départ − 60 min → retour + 30 min) couvre son heure (la plus proche du départ s'il y en a plusieurs) ; hors de cette
-fenêtre, elle est « à placer » (`sansTournee`, `mode: "hors"`), comme une commande que le panel dit livrée sans tournée.
-Les arrêts suivent l'ordre des heures. 30 tournées par magasin, 60 bureaux par tournée.
+**Les tournées** sont celles de TF Buddy depuis le 03/12/2026 (Sam : « lire TF Buddy » ; avant : `panel_tournee*` au
+cockpit, tables restées en base, ni lues ni écrites). Elles se lisent le jour regardé (`delivery-routes?date=` et
+`delivery-hub`, par `livTourneesPourCommandes` de `panel/src/livraison.php`) : une tournée inactive ou fermée ce jour-là
+n'y est pas ; ses arrêts sont ses sites dans l'ordre, chacun avec ses bureaux (ou le site seul s'il n'en a pas) ; son
+retour : la fin du créneau du jour + 30 min, sinon le départ + 2 h. Une commande est dans une tournée quand TF Buddy l'y
+a mise (`assignments`, `mode: "manuel"`) ; sinon elle va d'elle-même dans la tournée de son bureau qui roule ce
+jour-là et dont la fenêtre (départ − 60 min → retour + 30 min) couvre son heure (`mode: "auto"`), et une commande que
+TF Buddy compte à livrer sans tournée est « à placer » (`sansTournee`). `source: "tfbuddy"`, `tfb: {ok, refus, motif}`
+dit si les tournées ont pu se lire (sans elles, les commandes restent, sans tournée).
 
 La journée :
 
@@ -3389,11 +3389,57 @@ tournées qui roulent ce jour-là, le choix du magasin, la fenêtre de la tourn�
                 tournées et les clients qui commandent par le canal bureau, le plus gros d'abord ; un bureau sans commande reste, à 0
       toutes:   [ les tournées du magasin, avec leurs bureaux ] }
 
-Les clients pro (`/bureaux`) : la liste `/shops/{id}/clients` du panel (2,4 Mo à Gosselies : 1 332 fiches), réduite aux
-fiches pro actives avec un nom de société — `{id, nom, ville, cp}`, rien d'autre (la fiche du panel porte aussi des
-secrets) — et gardée six heures (`ceo_app_setting`, `pcoBur:{shop}`). Tests : `php panel/bin/tests_commandes.php`.
+Tests : `php panel/bin/tests_commandes.php`.
+
+### `/dashboard/livraison/*` — Livraison : tournées, sites de livraison, bureaux, clients des bureaux (03/12/2026)
+
+Le groupe Livraison du rail, sous La journée (`livraison.js`, maquette `panel/docs/maquettes/rail-livraison/`, validée le
+03/12/2026) : les quatre onglets de la page Tournées du panel TF Buddy. Serveur : `panel/src/livraison.php`. Ouvert à une
+session de magasin, pour son magasin. Tout se lit et s'écrit dans TF Buddy (`/panel/shops/{s}/franchise/…`, le compte du
+magasin d'abord, comme Clients) ; rien n'est gardé au cockpit. Les champs des lignes, que le swagger laisse libres, sont
+ceux du panel TF Buddy (dépôt ThaiZu/tfb-panel : `delivery-hub.js`, `delivery-route-builder.js`).
+
+    GET  /dashboard/livraison?shop=&date=              les quatre pages (`delivery-routes?date=`, puis `delivery-hub`)
+    POST /dashboard/livraison/site-tournee             {shop, date, site, tournee (0 : aucune)}       → `delivery-routes/wizard` (`move_from_route_id`)
+    POST /dashboard/livraison/bureau-site              {shop, bureau, site (0 : détaché)}             → `delivery-hub/office-site`
+    POST /dashboard/livraison/tournee                  {shop, date, id, tournee: {…}, horaires?: […]} → `wizard` (arrêts gardés), `schedule-save`, `schedule-delete`
+    POST /dashboard/livraison/tournee-effacer          {shop, date, id}                               → `delivery-routes/delete`
+    POST /dashboard/livraison/itineraire               {shop, date, tournee}                          → `delivery-routes/preview` (avec ses horaires)
+    POST /dashboard/livraison/fermeture                {shop, id?, date, tournee?, type, raison}      → `delivery-hub/closure-save`
+    POST /dashboard/livraison/fermeture-effacer        {shop, id}                                     → `delivery-hub/closure-delete`
+    POST /dashboard/livraison/site                     {shop, date, id?, nom, adresse, cp, ville, acces, placeId, lat, lng, bureau?} → `delivery-sites/save`
+    POST /dashboard/livraison/site-effacer             {shop, date, id}                               → `delivery-sites/delete`
+    POST /dashboard/livraison/membre                   {shop, client, champs: {name, surname, email, phone, …}} → `delivery-hub/member-save`
+    POST /dashboard/livraison/membre-statut            {shop, client, bloque?, b2b?}                  → `delivery-hub/member-status`
+    POST /dashboard/livraison/membre-bureau            {shop, client, bureau, departement?, retirer?} → `delivery-hub/membership`
+    POST /dashboard/livraison/membre-livraison         {shop, client, actif, lien?}                   → `delivery-hub/office-delivery`
+    POST /dashboard/livraison/affecter                 {shop, commande, tournee (0 : aucune), date, site?} → `delivery-assignments`
+
+La lecture :
+
+    { ok, compte, date, depot,
+      tournees: [ { id, version, nom, court, couleur, actif, depart, jours: [1…7], vehicule, livreur, retour, maxCommandes, maxBureaux,
+                    coutFixe, coutKm, codes, depot, sites: [id…] (l'ordre des arrêts), horaires: [{id, tournee, jour, de, a, limite, avant, max}],
+                    ferme, roule (ce jour-là), commandes (affectées ce jour-là), max (du jour) } ],
+      sites:    [ { id, version, nom, adresse, cp, ville, acces (min), actif, bureaux: [id…], lat, lng } ],
+      bureaux:  [ { id, nom, societe, statut, ville, cp, tva, site, lien (office_site), liens: [{id, site, actif}], personnes } ],
+      membres:  [ { id (client), prenom, nom, email, tel, societe, tva, rue, num, cp, ville, bureaux: [{bureau, dep}], livre, bloque, b2b, actif,
+                    commandes, total, derniere } ],
+      departements: [{id, nom, bureau}], fermetures: [{id, tournee | null (toutes), date, type, raison}],
+      affectations: [{id, commande, tournee, site, retrait, perime}], commandes: [{id, client, retrait, bureau, sites, candidats}],
+      clients: [{id, nom, email, tel}] (pour « Ajouter une personne »), hub: {ok, motif} }
+
+Sans le hub (`hub.ok` faux : TF Buddy ne l'a pas ouvert, `DELIVERY_HUB_MIGRATION_REQUIRED`), les tournées et les sites
+restent, sans horaires, fermetures ni personnes ; « Modifier » n'envoie alors pas d'horaires (rien ne s'efface). Chaque
+écriture relit d'abord ce qu'elle change (la version que TF Buddy exige, l'ordre des arrêts) : l'écran n'envoie que des
+numéros. Une version dépassée ou une limite franchie : 409, `{error, relire: true}`, la page se relit. Un refus de droit :
+celui de Clients (`pclRefusDit`). « Nouvelle tournée » est l'assistant de « Créer une tournée »
+(`POST /dashboard/clients/tournees`), ouvert sans bureau en cours ; « Ajouter un bureau » et la fiche d'un bureau, ceux de
+Clients (`/dashboard/clients/bureaux*`). Tests : `php panel/bin/tests_livraison.php`.
 
 ### `/dashboard/clients/*` — Vendre › Clients : particuliers, entreprises B2B, bureaux, analyse B2B (25/11/2026)
+
+Depuis le 03/12/2026, l'onglet Bureaux est dans le rail, Livraison › Bureaux ; ses routes (`/dashboard/clients/bureaux*`) ne changent pas.
 
 Le module « Klienci » du panel TF Buddy dans le dashboard (`clients.js`, maquettes `panel/docs/maquettes/clients-panel/`).
 Serveur : `panel/src/clients_panel.php`. Ouvert à une session de magasin (`/dashboard`), pour son magasin ; le `shop`

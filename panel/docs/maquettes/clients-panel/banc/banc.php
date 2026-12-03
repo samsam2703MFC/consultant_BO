@@ -5,9 +5,12 @@ declare(strict_types=1);
  *   BANC_ACCES=panel : les routes /panel/shops/{s}/… répondent (ce que l'accès de service R1 ouvrira) ;
  *   sinon elles refusent les comptes du cockpit (404 ORDER_NOT_FOUND, mesuré le 24/11/2026) et l'écran se rabat.
  *   Le compte TF Buddy du magasin se connecte au banc avec le PIN 4321 et le code SMS 000000 (panel simulé, /tfb-sim/).
+ *   La livraison (03/12/2026, Livraison › Tournées, Sites, Bureaux, Clients des bureaux ; livRoute) : livraison_sim.php,
+ *   un TF Buddy qui garde ses écritures ; GET /banc/livraison-raz le remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
+require __DIR__ . '/livraison_sim.php';
 $u = parse_url($_SERVER['REQUEST_URI']);
 $chemin = $u['path'];
 // Le webshop simulé (26/11/2026) : l'inscription d'un client (un e-mail qui contient « deja » existe déjà), sa session
@@ -42,6 +45,8 @@ if (str_starts_with($chemin, '/tfb-sim/panel/auth/')) {
     };
     http_response_code($r[0]); echo json_encode($r[1]); return true;
 }
+// La livraison simulée remise à son état de départ (livraison_sim.php).
+if ($chemin === '/banc/livraison-raz') { bancLivEtat(bancLivDepart()); @unlink(sys_get_temp_dir() . '/banc-livraison-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
 if (!str_contains($chemin, '/api/cockpit')) {
     $f = match (true) {
@@ -181,24 +186,21 @@ function bancRep(string $m, string $p, ?array $b): array
     if ($chem === '/panel/shops/3/offices/options') { return [200, ['companies' => array_map(static fn ($c) => ['id' => $c['id'], 'name' => $c['company_name'], 'tax_number' => $c['tax_number']], array_values($D['b2b'])), 'routes' => [['id' => 1, 'name' => 'Midi · Gosselies – Charleroi', 'start_time' => '11:15:00'], ['id' => 2, 'name' => 'Matin · Jumet', 'start_time' => '08:30:00']],
         'delivery_sites' => [['id' => 5, 'name' => 'Lunchroom', 'address' => 'bd Tirou 45, Charleroi', 'route_id' => 1], ['id' => 6, 'name' => 'Accueil', 'address' => 'rue du Prince 3, 6041 Gosselies', 'route_id' => null]], 'vouchers' => [['id' => 3, 'code' => 'BIENVENUE5', 'name' => '5 % la première commande']], 'department_presets' => ['Direction', 'Comptabilité', 'Ressources humaines', 'Commercial', 'Informatique']]]; }
     // Les tournées (« Créer une tournée », 03/12/2026) : le dépôt, les codes postaux, l'aperçu, l'enregistrement (fictifs).
-    if ($m === 'GET' && $chem === '/panel/shops/3/franchise/delivery-routes') { return [200, ['date' => $Q['date'] ?? '', 'depot_address' => 'Chaussée de Bruxelles 120, 6041 Gosselies', 'routes' => []]]; }
     if ($chem === '/panel/shops/3/franchise/delivery-routes/postcodes') {
         $T = [['6040', 'Jumet'], ['6041', 'Gosselies'], ['6042', 'Lodelinsart'], ['6043', 'Ransart'], ['6044', 'Roux'], ['6000', 'Charleroi'], ['6001', 'Marcinelle'], ['6010', 'Couillet']];
         $qq = mb_strtolower((string) ($Q['query'] ?? ''));
         return [200, ['postcodes' => array_values(array_map(static fn ($x) => ['postal_code' => $x[0], 'city' => $x[1]], array_filter($T, static fn ($x) => str_starts_with($x[0], $qq) || str_starts_with(mb_strtolower($x[1]), $qq))))]];
     }
+    // Gardés pour capturer-code.cjs de « Créer une tournée » : ce que l'assistant envoie ; la suite passe au TF Buddy simulé.
     if ($m === 'POST' && $chem === '/panel/shops/3/franchise/delivery-routes/preview') {
         file_put_contents(sys_get_temp_dir() . '/banc-tournee-apercu.json', json_encode($b, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        $n = count($b['sites'] ?? []); $km = 9.6 + 4.6 * $n;
-        return [200, ['km' => round($km, 1), 'minutes' => 19 + 12 * $n, 'service_minutes' => 5 * $n, 'wait_minutes' => 0, 'total_minutes' => 24 + 17 * $n,
-            'cost' => round((float) str_replace(',', '.', (string) ($b['route']['base_cost'] ?? 0)) + $km * (float) str_replace(',', '.', (string) ($b['route']['cost_per_km'] ?? 0)), 2), 'schedule_complete' => true, 'optimized' => !empty($b['optimize']), 'start_time' => $b['route']['start_time'] ?? null]];
     }
     if ($m === 'POST' && preg_match('#^/panel/shops/3/franchise/(delivery-routes/save|delivery-hub/schedule-save|delivery-hub/closure-save)$#', $chem, $mm)) {
         $f = sys_get_temp_dir() . '/banc-tournee.json'; $J = $mm[1] === 'delivery-routes/save' ? [] : (json_decode((string) @file_get_contents($f), true) ?: []);
         $J[] = [$mm[1], $b]; file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        return $mm[1] === 'delivery-routes/save' ? [200, ['id' => 9, 'name' => $b['name'] ?? '']] : [200, ['ok' => true]];
     }
-    // Les adresses (geo) : suggestions, une adresse vérifiée, les localités d'un code postal (fictif).
+    // La livraison de TF Buddy (Livraison › Tournées, Sites, Bureaux, Clients des bureaux ; 03/12/2026) : livraison_sim.php.
+    if (($x = bancLivraison($m, $chem, $Q, $b)) !== null) { return $x; }
     if ($chem === '/panel/shops/3/offices/geo/autocomplete') {
         $qq = (string) ($Q['query'] ?? '');
         return [200, ['available' => true, 'suggestions' => [['id' => 'banc-1', 'label' => 'Rue de la Station 14, 6040 Jumet, Belgique'], ['id' => 'banc-2', 'label' => 'Rue de la Station 14, 6041 Gosselies, Belgique'], ['id' => 'banc-3', 'label' => $qq . ' (autre)']]]];
@@ -250,13 +252,14 @@ require RACINE . '/panel/src/tfb_magasin.php';
 require RACINE . '/panel/src/clients_panel.php';
 require RACINE . '/panel/src/clients_nettoyage.php';
 require RACINE . '/panel/src/bureaux_dev.php';
+require RACINE . '/panel/src/livraison.php';
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
 if ($path === '/dashboard/clients/bureaux/pdf') { ep_clients_bureaux_pdf(); }   // comme shared/public/api/index.php : sort le PDF, puis exit
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

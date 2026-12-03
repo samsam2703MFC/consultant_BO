@@ -152,6 +152,8 @@
 .pco-col { padding: 0; overflow: hidden; min-width: 0; }
 .pco-coltete { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
 .pco-colnom { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; font-size: 14px; }
+/* La couleur de la tournée dans TF Buddy (03/12/2026), un filet devant son nom. */
+.pco-colnom .pco-tcoul { display: inline-block; width: 4px; height: 14px; border-radius: 2px; margin-right: 8px; vertical-align: -2px; }
 .pco-colmeta { display: flex; align-items: flex-start; gap: 5px; margin-top: 5px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 .pco-colmeta svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
 .pco-colmeta span { min-width: 0; }
