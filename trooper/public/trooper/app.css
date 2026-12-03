@@ -89,6 +89,8 @@ button { cursor: pointer; }
 .rond svg { width: 21px; height: 21px; fill: none; stroke: var(--color-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .roue { right: 20px; }
 .clavier { left: 20px; }
+.carte.affiche img { display: block; width: 100%; max-width: 320px; margin: 8px auto; border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.18); background: #fff; }
+.carte.affiche .btns a { text-decoration: none; text-align: center; }
 .photo { right: 20px; }
 /* la photo à envoyer (29/11/2026) : sa vignette dans la saisie, retirable */
 .saisie-photo { position: relative; flex: none; width: 44px; height: 44px; }

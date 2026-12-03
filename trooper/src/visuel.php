@@ -21,6 +21,11 @@ const TR_DS_POLICES = [
     'script' => ['Playwrite DE VA Light', 'Playwrite — manuscrit, une touche, jamais un paragraphe'],
 ];
 const TR_DS_FORMATS = ['carre' => [1080, 1080], 'portrait' => [1080, 1350], 'story' => [1080, 1920], 'paysage' => [1200, 630]];
+// L'affiche A4 (03/12/2026, Sam : « ça doit être le Trooper », devant l'affiche de fermeture de Halle faite à la main) :
+// 1240 × 1754 (A4 à 150 dpi), rendue en PDF à 210 × 297 mm et en aperçu PNG.
+const TR_DS_A4 = ['a4' => [1240, 1754]];
+// Les sites de la marque : leurs photos et dessins (façades des magasins, produits) peuvent entrer dans un visuel.
+const TR_VISUEL_SITES = ['atelierby.be', 'www.atelierby.be', 'latelierby.be', 'www.latelierby.be'];
 const TR_DS_GENERIQUES = ['sans-serif', 'serif', 'cursive', 'inherit'];
 
 /** L'adresse du module Social public (le catalogue du design system, ses images). */
@@ -90,8 +95,9 @@ function tr_visuel_hote_admis(string $hote): bool {
     $hote = strtolower($hote);
     if ($hote === '') return false;
     if (preg_match('/^[a-z0-9-]+\.r2\.dev$/', $hote)) return true;
-    $admis = ['127.0.0.1', 'localhost', strtolower((string) parse_url(tr_ds_base(), PHP_URL_HOST)),
-        strtolower((string) parse_url((string) (getenv('TROOPER_MARKETING_URL') ?: 'http://127.0.0.1/marketing/api/v1/marketing'), PHP_URL_HOST))];
+    $admis = array_merge(['127.0.0.1', 'localhost', strtolower((string) parse_url(tr_ds_base(), PHP_URL_HOST)),
+        strtolower((string) parse_url((string) (getenv('TROOPER_MARKETING_URL') ?: 'http://127.0.0.1/marketing/api/v1/marketing'), PHP_URL_HOST)),
+        strtolower((string) parse_url((string) (getenv('TROOPER_LANDING_URL') ?: 'http://127.0.0.1/landing'), PHP_URL_HOST))], TR_VISUEL_SITES);
     foreach (preg_split('/[\s,]+/', (string) tr_reglage('visuel.hotes', '')) ?: [] as $h) if ($h !== '') $admis[] = strtolower($h);
     return in_array($hote, $admis, true);
 }
@@ -101,10 +107,11 @@ function tr_visuel_image(string $href, array $ds, ?string $logoFranchise = null)
     if (isset($ds['logos'][$href]) && $logoFranchise !== null) $url = $logoFranchise;   // la Page d'un magasin qui a son logo
     elseif (isset($ds['logos'][$href])) $url = tr_ds_base() . $ds['logos'][$href]['src'];
     elseif (isset($ds['illus'][$href])) $url = tr_ds_base() . $ds['illus'][$href]['src'];
+    elseif (preg_match('/^erp-media:([A-Za-z0-9_-]{1,64})$/', $href, $m)) $url = tr_mediatheque_url($m[1]);   // la Médiathèque de l'ERP (lien signé)
     elseif (preg_match('#^https?://#i', $href)) {
-        if (!tr_visuel_hote_admis((string) parse_url($href, PHP_URL_HOST))) throw new InvalidArgumentException("image refusée ($href) : seulement les logos et illustrations du design system, la médiathèque du Marketing et les photos du catalogue");
+        if (!tr_visuel_hote_admis((string) parse_url($href, PHP_URL_HOST))) throw new InvalidArgumentException("image refusée ($href) : seulement les logos et illustrations du design system, la médiathèque du Marketing, les photos du catalogue et celles du site de la marque (atelierby.be)");
         $url = $href;
-    } else throw new InvalidArgumentException("image inconnue : « $href » (un id d'illustration ds-…, logo-fonce, logo-clair, ou une photo de la médiathèque)");
+    } else throw new InvalidArgumentException("image inconnue : « $href » (un id d'illustration ds-…, logo-fonce, logo-clair, erp-media:<id> de la Médiathèque de l'ERP, ou une photo de la médiathèque)");
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXFILESIZE => 12 * 1024 * 1024,
         CURLOPT_HTTPHEADER => ['Accept: image/*', 'User-Agent: trooper']]);
@@ -129,7 +136,7 @@ function tr_visuel_familles(string $v): array {
  * Vérifie le SVG contre le design system et le prépare au rendu (images en data:). Rend le SVG prêt ; lève
  * InvalidArgumentException avec la liste de ce qui n'est pas admis (Troop corrige et recommence).
  */
-function tr_visuel_verifier(string $svg, ?string $logoFranchise = null): array {
+function tr_visuel_verifier(string $svg, ?string $logoFranchise = null, array $formats = TR_DS_FORMATS, ?array $dimensions = null): array {
     if (strlen($svg) > 400_000) throw new InvalidArgumentException('visuel trop lourd (400 Ko de SVG au plus)');
     if (preg_match('/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i', $svg)) throw new InvalidArgumentException('visuel refusé : DOCTYPE, entités et feuilles externes interdits');
     $ds = tr_ds();
@@ -141,8 +148,8 @@ function tr_visuel_verifier(string $svg, ?string $logoFranchise = null): array {
     if (!$racine || $racine->localName !== 'svg') throw new InvalidArgumentException('visuel illisible : un document SVG complet est attendu');
     $vb = preg_split('/[\s,]+/', trim($racine->getAttribute('viewBox')));
     $taille = count($vb) === 4 ? [(int) $vb[2], (int) $vb[3]] : [0, 0];
-    if (!in_array($taille, array_values(TR_DS_FORMATS), true)) throw new InvalidArgumentException('format refusé : viewBox "0 0 1080 1350" (portrait), "0 0 1080 1080", "0 0 1080 1920" ou "0 0 1200 630"');
-    $racine->setAttribute('width', (string) $taille[0]); $racine->setAttribute('height', (string) $taille[1]);
+    if (!in_array($taille, array_values($formats), true)) throw new InvalidArgumentException('format refusé : viewBox ' . implode(' ou ', array_map(fn($f) => '"0 0 ' . $f[0] . ' ' . $f[1] . '"', array_values($formats))));
+    $racine->setAttribute('width', (string) ($dimensions[0] ?? $taille[0])); $racine->setAttribute('height', (string) ($dimensions[1] ?? $taille[1]));
     $polices = array_map('strtolower', array_merge(array_column(TR_DS_POLICES, 0), TR_DS_GENERIQUES));
     $palette = array_keys($ds['palette']);
     $fautes = [];
@@ -188,9 +195,12 @@ function tr_visuel_verifier(string $svg, ?string $logoFranchise = null): array {
     return [$doc->saveXML($racine), $taille];
 }
 
-/** Rend le visuel en PNG (×2) : rsvg-convert et les polices de la marque. Rend [png, largeur, hauteur]. */
-function tr_visuel_rendre(string $svg, ?string $logoFranchise = null): array {
-    [$pret, [$l, $h]] = tr_visuel_verifier($svg, $logoFranchise);
+/**
+ * Rend le visuel : PNG ×2 (un post), ou PDF (l'affiche, aux dimensions données : '210mm', '297mm'), ou PNG ×$zoom ;
+ * rsvg-convert et les polices de la marque. Rend [octets, largeur, hauteur] (en pixels du rendu ; ceux du viewBox en PDF).
+ */
+function tr_visuel_rendre(string $svg, ?string $logoFranchise = null, array $formats = TR_DS_FORMATS, string $sortie = 'png', ?array $dimensions = null, float $zoom = 2.0): array {
+    [$pret, [$l, $h]] = tr_visuel_verifier($svg, $logoFranchise, $formats, $sortie === 'pdf' ? $dimensions : null);
     $outil = trim((string) shell_exec('command -v rsvg-convert 2>/dev/null'));
     if ($outil === '') throw new RuntimeException('rendu des visuels indisponible : rsvg-convert absent du serveur (paquet librsvg2-bin)');
     $tmp = sys_get_temp_dir() . '/troop-visuel-' . bin2hex(random_bytes(6));
@@ -199,13 +209,43 @@ function tr_visuel_rendre(string $svg, ?string $logoFranchise = null): array {
     file_put_contents("$tmp/fonts.conf", "<?xml version=\"1.0\"?>\n<fontconfig><dir>$polices</dir><cachedir>$tmp/cache</cachedir><config></config></fontconfig>\n");
     file_put_contents("$tmp/visuel.svg", $pret);
     $env = ['FONTCONFIG_FILE' => "$tmp/fonts.conf", 'PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => $tmp];
-    $p = proc_open(['timeout', '60', $outil, '--zoom=2', '--format=png', '--output', "$tmp/visuel.png", "$tmp/visuel.svg"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $tmp, $env);
+    $pdf = $sortie === 'pdf';
+    $cmd = $pdf ? ['timeout', '60', $outil, '--format=pdf', '--output', "$tmp/visuel.out", "$tmp/visuel.svg"]
+        : ['timeout', '60', $outil, '--zoom=' . rtrim(rtrim(sprintf('%.3F', $zoom), '0'), '.'), '--format=png', '--output', "$tmp/visuel.out", "$tmp/visuel.svg"];
+    $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $tmp, $env);
     $err = $p ? stream_get_contents($pipes[2]) : 'proc_open';
     if ($p) { fclose($pipes[1]); fclose($pipes[2]); $code = proc_close($p); } else $code = 1;
-    $png = is_file("$tmp/visuel.png") ? (string) file_get_contents("$tmp/visuel.png") : '';
+    $out = is_file("$tmp/visuel.out") ? (string) file_get_contents("$tmp/visuel.out") : '';
     exec('rm -rf ' . escapeshellarg($tmp));
-    if ($code !== 0 || $png === '') throw new RuntimeException('rendu du visuel raté : ' . mb_substr(trim((string) $err), 0, 300));
-    return [$png, $l * 2, $h * 2];
+    if ($code !== 0 || $out === '') throw new RuntimeException('rendu du visuel raté : ' . mb_substr(trim((string) $err), 0, 300));
+    return $pdf ? [$out, $l, $h] : [$out, (int) round($l * $zoom), (int) round($h * $zoom)];
+}
+
+/**
+ * L'AFFICHE A4 (03/12/2026, Sam : « ça doit être le Trooper », devant l'annonce de fermeture de Halle faite à la main :
+ * affiche A4 en PDF, visuel Facebook 4:5, post programmé sur la Page du magasin, en néerlandais). Troop la compose en SVG
+ * au design system (viewBox 0 0 1240 1754), le serveur la vérifie comme un visuel, la rend en PDF A4 (210 × 297 mm) et en
+ * aperçu PNG, et la range dans donnees/affiches/. Rien n'est envoyé ni imprimé : le PDG la voit à l'écran et la télécharge
+ * (api/affiche.php). Une action `affiche` (faite) la rattache à la question. Rend [texte pour Claude, erreur ?].
+ */
+function tr_affiche_preparer(array $in, array $ctx): array {
+    $svg = trim((string) ($in['visuel'] ?? ''));
+    $titre = trim((string) ($in['titre'] ?? '')) ?: 'Affiche';
+    if ($svg === '') return ['visuel vide : l\'affiche en SVG complet, viewBox "0 0 1240 1754"', true];
+    try {
+        [$pdf] = tr_visuel_rendre($svg, null, TR_DS_A4, 'pdf', ['210mm', '297mm']);
+        [$png, $l, $h] = tr_visuel_rendre($svg, null, TR_DS_A4, 'png', null, 1.0);
+    } catch (InvalidArgumentException $e) { return [$e->getMessage(), true]; }
+    catch (Throwable $e) { return ['affiche : ' . tr_sans_secret($e->getMessage()), true]; }
+    $nom = 'affiches/' . date('Ymd-His') . '-' . bin2hex(random_bytes(4));
+    tr_donnees('affiches');
+    if (file_put_contents(tr_donnees() . "/$nom.pdf", $pdf) === false || file_put_contents(tr_donnees() . "/$nom.png", $png) === false)
+        return ['affiche non enregistrée (dossier des données)', true];
+    $id = tr_inserer('ai_tro_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'affiche',
+        'titre' => mb_substr($titre, 0, 255), 'params' => json_encode(['fichier' => $nom, 'titre' => $titre, 'format' => 'A4', 'png' => [$l, $h],
+            'ko' => intdiv(strlen($pdf), 1024)], JSON_UNESCAPED_UNICODE),
+        'statut' => 'fait', 'resultat' => 'Affiche A4 prête (PDF)', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+    return ["Affiche #$id prête : A4 (210 × 297 mm) en PDF, " . intdiv(strlen($pdf), 1024) . " Ko, et son aperçu. Le PDG la voit sous ta réponse et la télécharge ; rien n'est envoyé ni imprimé.", false];
 }
 
 /** L'essai du déploiement : le design system lu, les polices de la marque trouvées, un visuel rendu. */

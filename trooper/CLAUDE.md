@@ -190,6 +190,29 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   franchisé ») : le visuel pose le logo officiel (`logo-clair` / `logo-fonce`, DS_LOGOS) ; sur la Page d'UN magasin qui a
   son logo dans le Marketing (catalogue → boutique, `GET /catalogue-charter/checks`, `logoUrl`, relu chaque jour,
   `tr_logo_franchise`), le serveur met le logo du franchisé dans la même case.
+- **L'annonce d'un magasin, de bout en bout** (03/12/2026, Sam : « ça doit être le Trooper », devant la fermeture de Halle du
+  30/11 faite à la main dans une autre session : affiche A4 en PDF, visuel Facebook 4:5, post programmé à 19 h sur la Page de
+  Halle, en néerlandais) :
+  - **la langue de la Page** : le module Social dit les `langues` de chaque Page (`GET /integration/pages`) ; une Page qui ne
+    publie pas en français (néerlandais seul) refuse un post sans `texte_nl`, et Troop entend la langue dans la réponse ;
+  - **programmer** : `preparer_post_facebook` prend `date` et `heure` (10 minutes à 90 jours) ; le brouillon attend comme
+    avant, l'écran dit « Programmer le lundi 30/11 à 19:00 » ; à la confirmation (bouton, ou « programme-le » en toutes
+    lettres : `tr_fb_demande_explicite`), `tr_fb_publier` appelle `POST /integration/posts/{id}/programmer` (dépôt marketing) :
+    le post passe « Programmé » dans le calendrier du siège, la file le publie à l'heure dite. Les règles de l'espace
+    franchisé (délai, quota, validation) ne sont pas en jeu : c'est le calendrier du siège, comme à l'écran ; aucune route
+    sans jeton ;
+  - **l'affiche A4** : outil `preparer_affiche` (fonction `facebook`, renommée « Posts Facebook et affiches ») — SVG au design
+    system, viewBox `0 0 1240 1754` (`TR_DS_A4`), vérifié comme un visuel (`tr_visuel_verifier(…, $formats)`), rendu en PDF A4
+    (210 × 297 mm, `rsvg-convert --format=pdf`) et en aperçu PNG, rangé dans `donnees/affiches/`, action `affiche` (faite) ;
+    l'écran montre l'aperçu et « Télécharger le PDF (A4) » (`api/affiche.php?id=&f=pdf|png`, au PDG ou à l'auteur de la
+    question). Rien n'est imprimé ni envoyé ;
+  - **les images** : celles du site de la marque (`TR_VISUEL_SITES` : atelierby.be, latelierby.be — façades, produits ;
+    `landing_lire r=all` pour l'adresse et le téléphone) et la **Médiathèque de l'ERP** (Sam colle la doc « Mediateka » de
+    TFBuddy) : `src/mediatheque.php`, outil `mediatheque_erp`, en LECTURE seulement — `GET /media-library` (liste, tags,
+    filtres de l'ERP passés tels quels) et `GET /media-library/{id}/preview` (lien signé) ; jamais `/admin/media-library`
+    (dépôt, archive, tags, studio). Jeton : celui de la personne connectée par l'ERP, sinon, au siège, le jeton admin que le
+    cockpit garde (`erpAdminToken`, lu seulement) ; jamais montré à Claude. Dans un visuel ou une affiche :
+    `<image href="erp-media:<id>"/>`, récupérée par son lien signé. Tests : `e2e_trooper.php` (faux ERP, faux Social).
 - **Tout le module Social, en lecture** (29/11/2026, Sam : « Troop doit avoir accès à tout », quand le module Social est
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
