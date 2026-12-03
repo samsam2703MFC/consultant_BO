@@ -48,7 +48,9 @@ Deux écarts avec la maquette :
   Fours), et non ceux de l'ancienne vue du dashboard (Plan du jour, Suivi et recuissons, Paramètres) : c'est l'application
   que le rail ouvre. Modèle de la semaine et Retours sont venus avec le module 5 (03/12/2026, `../production-tfb/`). La vue Préparation de Commandes et « Nouvelle commande » sont venues avec le module 6
   (03/12/2026, `../preparation-tfb/`). Rapports (Jour · Mois · Période · Ventes et marge · Objectifs) est venu avec le
-  module 7 (03/12/2026, `../rapports-tfb/`), entre Année et Caisse.
+  module 7 (03/12/2026, `../rapports-tfb/`), entre Année et Caisse. « Nouvelle personne », désactiver et réactiver (Mon
+  équipe) et le rappel des tâches en retard (Tâches, avec son nombre au rail) sont venus avec le module 8 (03/12/2026,
+  `../personnel-tfb/`).
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 

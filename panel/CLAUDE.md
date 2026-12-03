@@ -186,6 +186,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+- **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
+  `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
+  le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
+  « Désactiver cette personne » dans la fiche (la personne relue : autre magasin, connectée, franchisée → refus) et la
+  liste des désactivées avec « Réactiver » ; le rappel des tâches en retard de TF Buddy (`/shops/{s}/task-reminders`,
+  contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
+  celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
+  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),

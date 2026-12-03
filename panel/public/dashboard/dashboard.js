@@ -202,7 +202,7 @@
     if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }
     // Les temps morts : une lecture, le jour et sa semaine (07/11/2026).
     // Les tâches et les checklists du magasin (08/11/2026) : la semaine jour par jour, les photos et les retours du contrôle.
-    if (S.vue === 'taches') { tjCharger(force); rendre(); return; }
+    if (S.vue === 'taches') { tjCharger(force); tjRetardLire(); rendre(); return; }
     // La fidélité du magasin (12/11/2026) : ses profils de fréquence, ou la fiche d'un client.
     if (S.vue === 'fidelite') { if (S.fdClient) { lireAux(cleFDC(), cheminFDC(), force); lireAux(cleFDK(), cheminFDK(), force); } else if (S.fdOnglet === 'c') { lireAux(cleFDCA(), cheminFDCA(), force); lireAux(cleFDB(), cheminFDB(), force); if (S.fdCarte) { lireAux(cleFDCD(), cheminFDCD(), force); } } else { lireAux(cleFD(), cheminFD(), force); lireAux(cleFDT(), cheminFDT(), force); lireAux(cleFDS(), cheminFDS(), force); } rendre(); return; }
     // La trésorerie (14/11/2026) : le module lit et écrit lui-même (tresorerie.js) ; « ↻ Relire » relit ses repères.
@@ -7315,6 +7315,8 @@
     let h = mob ? `<div class="db-sec">Tâches et checklists<small>ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</small></div>`
       : `<p class="db-sous">${esc(fDL(S.date))} · ce qui a été fait ou pas, checklist par checklist, et ce qu’en dit le contrôle qualité</p>`;
     h += tjBande(mob);
+    // Les tâches en retard (03/12/2026, module 8 du transfert : le rappel du panel TF Buddy), le jour même.
+    if (S.date === AUJ && window.DashPersonnel) { h += window.DashPersonnel.blocRetard(S.tjRet); }
     if (!mob) { h += tjACorriger(D, R); }
     if (S.err[k]) { h += `<div class="db-err">Tâches : ${esc(S.err[k])} <button class="db-btn" data-recharger="1">↻ Relire</button></div>`; }
     if (!D) { return h + (S.err[k] ? '' : squelette(6)) + tjGuide([]); }
@@ -7925,6 +7927,7 @@
     if (v === 'stock' && S.achN.stock) { return [S.achN.stock, S.achN.stock, 'Minimums par jour à corriger']; }
     if (v === 'caisse' && S.caiN) { return [S.caiN, S.caiN, 'Paires de tickets à vérifier']; }
     if (v === 'factures' && S.facN) { return [S.facN, S.facN, 'Clients à facturer']; }
+    if (v === 'taches' && S.tjRet && S.tjRet.n) { return [S.tjRet.n, S.tjRet.n, 'Tâches du magasin en retard : à faire dans Kitchen'];  }
     if (v === 'formation') { const n = fcNouveaux(); if (n) { return [n, n + ' nouv.', '']; } }
     return null;
   }
@@ -8053,6 +8056,20 @@
     p.replaceWith(el);
   }
   function facCompte(n) { if (S.facN !== n) { S.facN = n; railMaj(avecRail()); } }
+  /** Les tâches du magasin en retard (03/12/2026, module 8 du transfert ; personnel.js) : le compte du rail, le bloc de la
+   *  page Tâches. Avec le compte TF Buddy du magasin seulement (TF Buddy ne les ouvre qu'à lui). */
+  function tjRetardLire() {
+    if (!window.DashPersonnel || document.hidden) { return; }
+    if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { if (S.tjRet) { S.tjRet = null; railMaj(avecRail()); } return; }
+    const shop = S.shop;
+    window.DashPersonnel.retard(shop, API).then(r => {
+      if (S.shop !== shop) { return; }
+      if (r && r.magasinExpire && window.DashTfb.oublier) { window.DashTfb.oublier(shop); }
+      const avant = S.tjRet ? S.tjRet.n : 0; S.tjRet = r && r.magasin ? r : null;
+      if ((S.tjRet ? S.tjRet.n : 0) !== avant) { railMaj(avecRail()); }
+      if (S.vue === 'taches') { rendre(); }
+    }).catch(() => {});
+  }
   function facCompter() {
     if (!window.DashFactures || document.hidden || S.vue === 'factures' || estMobile()) { return; }
     if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { return; }
@@ -11891,6 +11908,7 @@
   setTimeout(bmCompter, 1500); setInterval(bmCompter, 120000);
   setTimeout(caiCompter, 2500); setInterval(caiCompter, 600000);
   setTimeout(facCompter, 3000); setInterval(facCompter, 600000);
+  setTimeout(tjRetardLire, 3500); setInterval(tjRetardLire, 300000);
   // La journée en cours se relit toutes les dix minutes.
   setInterval(() => { if ((S.vue === 'jour' || S.vue === 'morts' || S.vue === 'taches') && S.date === AUJ) { charger(true); } }, 600000);
   // L'onglet Opérationnel suit la journée de plus près : toutes les deux minutes.
