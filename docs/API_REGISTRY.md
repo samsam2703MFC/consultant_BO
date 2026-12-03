@@ -1075,7 +1075,7 @@ identifiant de caisse ERP de la boutique. Jeton de service entre portails : `X-S
 
 | Méthode | Chemin (après `…/shops/{shopId}`) | Rôle |
 |---|---|---|
-| GET | `/catalogue-products` | ce que la boutique vend au webshop, à SES prix (`priceCents`, `shopPriceCents`), catégories, gammes, mises en page et nombres de pages permis (`pageCounts`) |
+| GET | `/catalogue-products[?direct=1]` | ce que la boutique vend au webshop, à SES prix (`priceCents`, `shopPriceCents`), catégories, gammes, mises en page et nombres de pages permis (`pageCounts`). v1.28 (03/12/2026) : `direct=1` lit TF Buddy à l'instant, sans la lecture gardée ni repli — les produits à cocher du bon de commande ; une autre valeur : 422 |
 | GET | `/catalogue-media` | les images de la médiathèque qu'elle peut mettre à la place libre d'une page : du réseau et les siennes, ni archivées ni vidéos (paginé, `perPage` ≤ 100, `filter[name][like]`) |
 | POST | `/catalogue-media` | importer une photo `{name, contentBase64}` (15/11/2026) : dans la médiathèque, rangée à SA boutique (source `cockpit`) ; une image seulement, 5 Mo au plus ; `201` créée, `200` si le même fichier y est déjà (pas de copie), `409` s'il est à une autre boutique ; `422` sinon. Pour la place libre d'une page ou la vignette d'une promotion (`offers[].mediaId`) |
 | GET | `/catalogues` | ses catalogues seulement (paginé, `filter[status][eq]`) |
@@ -1173,11 +1173,13 @@ catégorie ». Une feuille A4 (une seconde si le contenu dépasse, en-tête rép
 | GET | `/api/v1/marketing/catalogue-order-conditions?page=&perPage=` | conditions réglées par les boutiques (lecture seule, paginée) |
 | GET / PUT | `…/shops/{shopId}/order-conditions` | ses conditions (jeton de service) : `minDelay {value, unit}`, `depositPct`, `holidayDeadlines [{for, until}]`, `pickup`, `delivery {enabled, radiusKm, feeCents}`, `note {fr, nl}`, v1.26 `pickupSlots [{date, from, to}]`, `contact {phone, email}`, `webshopUrl` (le QR) ; 422 champ nommé, rien n'est écrit |
 | GET / PUT | `…/shops/{shopId}/order-form` | v1.26 — le bon de la boutique, hors de tout catalogue : `{title, langs, products}` (produits de SON webshop, 300 au plus ; un autre : 422 `products[i]`) |
-| GET | `…/shops/{shopId}/order-form/document?lang=` | v1.26 — le bon composé (aperçu) : ses prix, ses promotions, son logo, son QR, ses conditions ; sans numéros de pages ; `ORDER_FORM_NO_QR`, `ORDER_FORM_NO_PRODUCT` |
+| GET | `…/shops/{shopId}/order-form/document?lang=` | v1.26 — le bon composé (aperçu ; v1.28 : lu dans TF Buddy à l'instant, sans cache) : ses prix, ses promotions, son logo, son QR, ses conditions ; sans numéros de pages ; `ORDER_FORM_NO_QR`, `ORDER_FORM_NO_PRODUCT` |
 | POST | `…/shops/{shopId}/order-form/print-links` `{lang}` | v1.26 — lien signé 48 h vers `catalogue/?t=…&bon=` ; la page publique relit TF Buddy |
-| POST | `…/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` | v1.27 — l'aperçu du brouillon, composé sur les lectures en cache, rien n'est écrit ; la page d'impression `&ecoute=1` le reçoit par `postMessage` |
+| POST | `…/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` | v1.27 — l'aperçu du brouillon, rien n'est écrit (v1.28 : lu dans TF Buddy à chaque appel, sans cache — il était composé sur les lectures gardées) ; la page d'impression `&ecoute=1` le reçoit par `postMessage` |
 | GET | `…/shops/{shopId}/catalogues/{id}/order-form?lang=` · `…/brand-catalogues/{id}/order-form?lang=` | le bon de sa version ; une autre boutique : 404 |
 | GET | `/api/v1/public/marketing/catalogue-prints/{token}/order-form?lang=` | le bon d'un lien d'impression (page `catalogue/?t=…&bon=fr,nl[&mode=printer]`) |
+
+**Le bon de commande en lecture directe** (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : toutes les routes du bon ci-dessus (le bon d'une version, de la marque ou de la boutique, le bon de la boutique, son aperçu, son enregistrement, la page publique) lisent TF Buddy à chaque appel (`CatalogueService::direct`). La lecture gardée (`mar_catalogue_cache`) n'y sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP : TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`). La lecture faite est rangée quand même : Mon catalogue et les écrans du Marketing gardent leur lecture de 15 / 30 min.
 
 Composition (`CatalogueOrderFormService`) : À PARTIR du document du catalogue (`CatalogueService::document`), rien de
 ressaisi. Catégories = pages produits au même titre, dans l'ordre (« gamme — catégorie », n° de pages) ; produits une

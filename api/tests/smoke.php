@@ -7651,6 +7651,50 @@ check('bon de la boutique : l’aperçu du brouillon — ses produits, sa langue
         && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x')
         && (call($promoRouter, 'GET', $SA4 . '/order-conditions')['body']['data'] ?? null) === $cs,
     json_encode([$apB['body']['error'] ?? null, $ap['labels'] ?? null, $ap['conditions']['lines'] ?? null, $refusAp], JSON_UNESCAPED_UNICODE));
+// Lecture directe, sans cache (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») :
+// une copie gardée, vidée exprès et datée de maintenant (produits ET promotions), n'est servie ni par le bon composé, ni
+// par son aperçu, ni par ses produits à cocher (`catalogue-products?direct=1`) ; sans `direct`, « Mon catalogue » la sert.
+$promoRouter->get($SB . '/catalogue-products', [$bonShop, 'products'], true);
+$viderCopie = static function () use ($pdo): void {
+    $pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:9104', '[]', UTC_TIMESTAMP()), ('promotions', '{\"offers\":[],\"errors\":[]}', UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE payload = VALUES(payload), read_at = UTC_TIMESTAMP()");
+};
+$itemsBon = static fn (array $d): array => array_column(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $d['categories'] ?? [])), null, 'id');
+$viderCopie();
+$docD = call($promoRouter, 'GET', $SA4 . '/order-form/document');
+$luD = $itemsBon($docD['body']['data'] ?? []);
+$copieD = (string) $pdo->query("SELECT payload FROM mar_catalogue_cache WHERE cle = 'produits:9104'")->fetchColumn();
+$viderCopie();
+$apD = call($promoRouter, 'POST', $SA4 . '/order-form/previews', [], ['title' => '', 'langs' => ['fr'], 'products' => [11]]);
+$apDl = $itemsBon($apD['body']['data'] ?? []);
+$viderCopie();
+$prodD = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1'])['body']['data']['products'] ?? [], 'id');
+$viderCopie();
+$prodG = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
+check('bon de la boutique : lu dans TF Buddy à chaque appel — ni le bon, ni l’aperçu, ni ses produits à cocher ne servent la copie gardée (sans `direct`, Mon catalogue la sert) ; direct=2 ou un autre paramètre : 422',
+    $docD['status'] === 200 && isset($luD[11], $luD[12]) && ($luD[11]['oldPriceCents'] ?? null) === 3290 && ($luD[11]['priceCents'] ?? null) === 2961
+        && $copieD !== '[]' && $copieD !== ''
+        && $apD['status'] === 200 && array_keys($apDl) === [11] && ($apDl[11]['priceCents'] ?? null) === 2961
+        && in_array(11, $prodD, true) && in_array(12, $prodD, true) && !in_array(11, $prodG, true) && !in_array(12, $prodG, true)
+        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '2'])['status'] === 422
+        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['relire' => '1'])['status'] === 422,
+    json_encode([$docD['body']['error'] ?? null, $luD[11] ?? null, strlen($copieD), $apD['body']['error'] ?? null, $prodD, $prodG], JSON_UNESCAPED_UNICODE));
+// TF Buddy muet : le bon le dit, et la copie gardée (pleine, datée de maintenant) ne revient pas en repli.
+call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1']);
+$bonMuet = new \Marketing\Controller\CatalogueIntegrationController(new \Marketing\Service\CatalogueService(
+    new \Marketing\Repository\CatalogueRepository(),
+    new \Marketing\Repository\WebshopCatalogueRepository(new \Marketing\Support\ErpClient($muet), static fn (string $m, string $url, array $h, ?string $corps): array => [503, '{}'])
+));
+$muetRouter = new Router();
+$muetRouter->get($SB . '/order-form/document', [$bonMuet, 'shopOrderFormDocument'], true);
+$muetRouter->get($SB . '/catalogue-products', [$bonMuet, 'products'], true);
+$docM = call($muetRouter, 'GET', $SA4 . '/order-form/document');
+$prodM = array_column(call($muetRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
+check('bon de la boutique : TF Buddy muet — le bon le dit (WEBSHOP_UNREADABLE), sans les produits de la copie gardée ; Mon catalogue, lui, garde son repli',
+    $docM['status'] === 200 && $itemsBon($docM['body']['data'] ?? []) === []
+        && in_array('WEBSHOP_UNREADABLE', array_column($docM['body']['data']['warnings'] ?? [], 'code'), true)
+        && in_array(11, $prodM, true),
+    json_encode([$docM['body']['error'] ?? null, $docM['body']['data']['warnings'] ?? null, $prodM], JSON_UNESCAPED_UNICODE));
 $lienBb = call($promoRouter, 'POST', $SA4 . '/order-form/print-links', [], ['lang' => 'fr']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 $pubBb = call($promoRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . ($lienBb['body']['data']['token'] ?? '') . '/order-form', ['lang' => 'nl']);

@@ -48,14 +48,24 @@ final class CatalogueIntegrationController
         $this->orderForms = $orderForms ?? new CatalogueOrderFormService($service);
     }
 
-    /** `GET …/shops/{shopId}/catalogue-products` : ce que la boutique vend au webshop, à ses prix. */
+    /**
+     * `GET …/shops/{shopId}/catalogue-products[?direct=1]` : ce que la boutique vend au webshop, à ses prix. `direct=1`
+     * (v1.28, 03/12/2026) : lu dans TF Buddy à l'instant, sans la lecture gardée — les produits à cocher du bon de commande.
+     */
     public function products(Request $request): array
     {
         return $this->withShop($request, function (array $shop) use ($request): array {
-            if ($request->query !== []) {
-                return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => (string) array_key_first($request->query), 'message' => 'Paramètre inconnu.']]);
+            $unknown = array_diff(array_keys($request->query), ['direct']);
+            if ($unknown !== []) {
+                return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => (string) reset($unknown), 'message' => 'Paramètre inconnu.']]);
             }
-            $data = $this->service->webshopProducts([$shop]);
+            $direct = (string) ($request->query['direct'] ?? '');
+            if ($direct !== '' && $direct !== '1') {
+                return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => 'direct', 'message' => '« 1 » seulement.']]);
+            }
+            $data = $direct === '1'
+                ? $this->service->direct(fn (): array => $this->service->webshopProducts([$shop]))
+                : $this->service->webshopProducts([$shop]);
             // Le prix de SA boutique, le seul qu'elle imprime.
             foreach ($data['products'] as &$product) {
                 $mine = $product['prices'][0] ?? null;
@@ -384,15 +394,21 @@ final class CatalogueIntegrationController
         });
     }
 
-    /** `PUT …/shops/{shopId}/order-form` `{title, langs, products}` : idempotent ; un produit hors de SON webshop : 422. */
+    /**
+     * `PUT …/shops/{shopId}/order-form` `{title, langs, products}` : idempotent ; un produit hors de SON webshop : 422 (son
+     * webshop lu dans TF Buddy à l'instant, v1.28).
+     */
     public function saveShopOrderForm(Request $request): array
     {
         return $this->withShop($request, fn (array $shop): array => CatalogueController::guard(
-            fn (): array => Envelope::ok($this->orderForms->saveShopForm($shop, $request->body))
+            fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->saveShopForm($shop, $request->body)))
         ));
     }
 
-    /** `GET …/shops/{shopId}/order-form/document?lang=` : le bon de la boutique composé (l'aperçu ; lecture gardée 15 min). */
+    /**
+     * `GET …/shops/{shopId}/order-form/document?lang=` : le bon de la boutique composé — lu dans TF Buddy à l'instant, sans
+     * cache (v1.28, 03/12/2026 ; jusque-là, la lecture gardée 15 min).
+     */
     public function shopOrderFormDocument(Request $request): array
     {
         return $this->withShop($request, function (array $shop) use ($request): array {
@@ -401,14 +417,15 @@ final class CatalogueIntegrationController
                 return $lang;
             }
 
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forShop($shop, $lang)));
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forShop($shop, $lang))));
         });
     }
 
     /**
      * `POST …/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` : le bon tel qu'il est à
-     * l'écran, composé sans rien enregistrer, sur les lectures de TF Buddy gardées en cache (l'aperçu quasi instantané du
-     * dashboard, 29/11/2026). Mêmes refus que l'enregistrement (422, `conditions.…` pour les conditions).
+     * l'écran, composé sans rien enregistrer (l'aperçu du dashboard, 29/11/2026). Mêmes refus que l'enregistrement (422,
+     * `conditions.…` pour les conditions). Lu dans TF Buddy à chaque appel, sans cache (v1.28, 03/12/2026, Sam : « bon de
+     * commande : lecture directe dans les API, sans cache » ; jusque-là, sur les lectures gardées).
      */
     public function shopOrderFormPreview(Request $request): array
     {
@@ -418,7 +435,7 @@ final class CatalogueIntegrationController
                 return $lang;
             }
 
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->previewShopForm($shop, $request->body, $lang)));
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->previewShopForm($shop, $request->body, $lang))));
         });
     }
 
@@ -440,7 +457,10 @@ final class CatalogueIntegrationController
         });
     }
 
-    /** `GET …/catalogues/{id}/order-form?lang=` · `GET …/brand-catalogues/{id}/order-form?lang=` : le bon de SA version. */
+    /**
+     * `GET …/catalogues/{id}/order-form?lang=` · `GET …/brand-catalogues/{id}/order-form?lang=` : le bon de SA version, lu
+     * dans TF Buddy à l'instant (v1.28).
+     */
     public function orderForm(Request $request): array
     {
         return $this->withAny($request, function (array $row, array $shop) use ($request): array {
@@ -449,7 +469,7 @@ final class CatalogueIntegrationController
                 return $lang;
             }
 
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang))));
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang)))));
         });
     }
 
@@ -460,7 +480,7 @@ final class CatalogueIntegrationController
     public function printOrderForm(Request $request): array
     {
         $read = $this->service->readPrintToken((string) $request->param('token'));
-        // Le bon de la boutique (v1.26) : un lien sans catalogue (0) mais avec sa boutique ; relu dans TF Buddy.
+        // Le bon de la boutique (v1.26) : un lien sans catalogue (0) mais avec sa boutique ; lu dans TF Buddy, sans cache (v1.28).
         if ($read !== null && $read['id'] === 0 && $read['shop'] !== null) {
             $shop = $this->service->shops([$read['shop']])[0] ?? null;
             $lang = self::langQuery($request);
@@ -472,7 +492,7 @@ final class CatalogueIntegrationController
             }
             $lang = isset($request->query['lang']) ? $lang : $read['lang'];
 
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forShop($shop, $lang))));
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forShop($shop, $lang))));
         }
         $row = $read !== null ? $this->service->find($read['id']) : null;
         if ($row === null) {
@@ -489,11 +509,12 @@ final class CatalogueIntegrationController
                 return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);
             }
 
-            // Le bon de commande imprimé relit TF Buddy (prix, promotions) : jamais la copie gardée (29/11/2026).
-            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang)))));
+            // Le bon de commande imprimé lit TF Buddy (prix, promotions) : jamais la copie gardée (29/11/2026), pas même en
+            // repli (lecture directe, v1.28, 03/12/2026).
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forVersion($row, null, $lang, $this->shops->document($row, $shop, $lang)))));
         }
 
-        return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forVersion($row, null, $lang))));
+        return CatalogueController::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forVersion($row, null, $lang))));
     }
 
     // ---------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.27.0
+  version: 1.28.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -215,6 +215,13 @@ info:
     lectures de TF Buddy gardées en cache (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
     page d'impression accepte `&ecoute=1` dans un cadre : elle ne relit rien et affiche le bon que la page qui la contient
     lui envoie (`postMessage` `{type: 'bdc-forms', forms}`, même origine) ; sans réponse en 4 s, elle lit par le lien.
+    v1.28 (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : tout le bon de commande lit
+    TF Buddy à chaque appel — `…/order-form/document`, `…/order-form/previews`, l'enregistrement `PUT …/order-form` (sa
+    vérification des produits), le bon d'un catalogue (`…/catalogues/{id}/order-form`, `…/brand-catalogues/{id}/order-form`,
+    `/api/v1/marketing/catalogues/{id}/order-form`) et celui d'un lien d'impression. La lecture gardée
+    (`mar_catalogue_cache`) ne sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP :
+    TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`) sans les prix d'avant. Les produits à
+    cocher du bon : `GET …/shops/{shopId}/catalogue-products?direct=1` (sans `direct`, la lecture gardée 30 min, comme avant).
     Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
     `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
     (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
@@ -652,10 +659,13 @@ paths:
       tags: [Catalogues (boutique, entre portails)]
       summary: Ce que la boutique vend au webshop, à SES prix
       security: [{ serviceToken: [] }]
+      parameters:
+        - { name: direct, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 : lu dans TF Buddy à l’instant, sans la lecture gardée ni repli (les produits à cocher du bon de commande). Absent : la lecture gardée 30 min. Une autre valeur ou un autre paramètre : 422.' }
       responses:
         '200': { $ref: '#/components/responses/ShopProducts' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /api/v1/integration/marketing/shops/{shopId}/catalogue-media:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
@@ -1203,7 +1213,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
     get:
       tags: [Catalogues (boutique, entre portails), Bon de commande]
-      summary: Le bon de la boutique composé (aperçu ; lecture de TF Buddy gardée 15 min)
+      summary: Le bon de la boutique composé — lu dans TF Buddy à l'instant, sans cache (v1.28)
       security: [{ serviceToken: [] }]
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
@@ -1217,7 +1227,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
     post:
       tags: [Catalogues (boutique, entre portails), Bon de commande]
-      summary: L'aperçu du bon pas encore enregistré (v1.27) — composé sur les lectures en cache, rien n'est écrit
+      summary: L'aperçu du bon pas encore enregistré (v1.27) — lu dans TF Buddy à chaque appel, sans cache (v1.28), rien n'est écrit
       security: [{ serviceToken: [] }]
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
