@@ -496,9 +496,7 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']));
             if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
-            header('Content-Type: text/csv; charset=utf-8'); header('Content-Length: ' . strlen($raw)); header('X-Content-Type-Options: nosniff');
-            header('Content-Disposition: attachment; filename="Mouvements_' . $du . '_' . $au . '.csv"');
-            echo $raw; exit;
+            dmCsvSortie($raw, 'Mouvements_' . $du . '_' . $au);
         default:
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
