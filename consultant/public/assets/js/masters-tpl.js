@@ -55,7 +55,7 @@ function tplZones(V, x){
       ${FM.erreur ? `<p class="ko">${esc(FM.erreur)}</p>` : ''}
       <div class="mz-boutons"><button class="btn btn--ghost" ${x.A(FM.annuler)}>Annuler</button><button class="btn btn--primary" ${x.A(FM.enregistrer)}>${FM.envoi ? 'Enregistrement…' : 'Enregistrer'}</button></div></section>` : ''}
     <section class="card mz-tab"><div class="mz-tab-tete"><h3>Les Masters et leurs magasins</h3><span><button class="btn btn--ghost" ${x.A(Z.ajouterMag)}>Ajouter un magasin à ouvrir</button><button class="btn btn--primary" ${x.A(Z.ajouter)}>Ajouter un Master</button></span></div>
-      <table><thead><tr><th>Master · magasin</th><th>Code postal</th><th>Zone de chalandise</th><th class="num">CA HT moyen / mois</th><th class="num">Taux</th><th class="num">Chaque mois</th><th class="num" title="12 mois du taux mensuel">Par an</th><th class="num" title="${esc(Z.bonusAide)}">Bonus annuel théorique</th><th></th></tr></thead>
+      <table><thead><tr><th>Master · magasin</th><th>Code postal</th><th>Zone de chalandise</th><th class="num">CA HT moyen / mois</th><th class="num">Taux</th><th class="num">Chaque mois</th><th class="num" title="12 mois du taux mensuel">Par an</th><th class="num" title="${esc(Z.bonusAide)}">Bonus trimestriel théorique</th><th></th></tr></thead>
       <tbody>${((ds, dp) => Z.lignes.map(l => l.groupe ? `<tr class="mz-g" ${dp(l.deposer)}><td colspan="3"><i class="pt" style="background:${esc(l.couleur)}"></i><b>${esc(l.nom)}</b>${l.region ? ` <span class="mu">· ${esc(l.region)}</span>` : ''}${l.hors ? ` <span class="mu" title="Ce qu’un Master toucherait au taux du réseau s’il prenait ces magasins (hors du total).">· cible</span>` : ` <span class="mu">· ${l.codes} codes postaux</span>`}</td>
           <td class="num"${l.dontPrevu ? ` title="${esc(l.dontPrevu)}"` : ''}>${esc(l.caMoyen)}${l.dontPrevu ? '<small class="mu"> *</small>' : ''}</td><td class="num${l.hors ? ' mu' : ''}">${esc(l.taux)}</td><td class="num${l.hors ? ' mu' : ''}"><b>${esc(l.mois)}</b></td><td class="num${l.hors ? ' mu' : ''}">${esc(l.an)}</td><td class="num mu">${esc(l.bonus)}</td>
           <td class="mz-act">${l.hors ? '' : `<button class="vx-lien" ${x.A(l.zone)}>Zone</button><button class="vx-lien" ${x.A(l.fiche)}>Fiche</button><button class="vx-lien" ${x.A(l.lien)}>Lien</button><button class="vx-lien ko" ${x.A(l.retirer)}>Retirer</button>`}</td></tr>`
@@ -113,7 +113,7 @@ function tplCompris(C, x, court){
     ${C.ouverts.map(m => `<tr><td>${esc(m.nom)}</td>${court ? '' : `<td class="mu">${esc(m.cp)}</td>`}<td class="num">${esc(m.caMoyen)}</td><td class="num">${esc(m.mois)}</td></tr>`).join('')}
     ${C.aOuvrir.map(m => `<tr><td>${esc(m.nom)} <small class="mu">${esc(m.statut)}</small></td>${court ? '' : `<td class="mu">${esc(m.cp)}</td>`}<td class="num mu">—</td><td class="num mu">—</td></tr>`).join('')}
     </tbody><tfoot><tr><td${court ? '' : ' colspan="2"'}>${n} magasin${n > 1 ? 's' : ''}</td><td class="num">${esc(C.caMoyen)}</td><td class="num"><b>${esc(C.mois)}</b></td></tr></tfoot></table>
-    <p class="mu mz-note">Par mois : ${esc(C.taux)} du CA HT ; ${esc(C.an)} par an avec le ${esc(C.annuel)} de l’année, s’il est acquis.</p>`;
+    <p class="mu mz-note">Par mois : ${esc(C.taux)} du CA HT ; ${esc(C.an)} par an avec le bonus trimestriel de ${esc(C.annuel)}, s’il est acquis.</p>`;
 }
 
 function tplAssistant(A, x){
@@ -183,7 +183,7 @@ function tplRemu(V, x){
   const S = R.seuil;
   const point = c => `<i class="pt" style="background:${esc(c)}"></i>`;
   const groupe = (l, n, taux) => `<td colspan="${n}">${point(l.couleur)}<b>${esc(l.nom)}</b>${taux ? ` <span class="mu">· ${esc(l.taux)}</span>` : ''}</td>`;
-  const sc = R.vide ? '<p class="mu mz-regles">Aucun Master.</p>' : `<table><thead><tr><th>Master · magasin</th>${R.criteres.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">Score du mois</th><th class="num">Score de l’année</th></tr></thead>
+  const sc = R.vide ? '<p class="mu mz-regles">Aucun Master.</p>' : `<table><thead><tr><th>Master · magasin</th>${R.criteres.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">Score du mois</th><th class="num">Score du trimestre</th></tr></thead>
       <tbody>${R.score.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 5)}<td class="num ${l.cls}"><b>${esc(l.score)}</b>${jauge(l.pct, l.cls, S)}</td><td></td></tr>`
         : `<tr><td class="mz-in">${esc(l.nom)}</td>${l.crit.map(k => `<td class="num ${k.cls}" title="${esc(k.sous)}">${esc(k.txt)}${jauge(k.pct, k.cls)}</td>`).join('')}
           <td class="num ${l.cls}"><b>${esc(l.score)}</b>${jauge(l.pct, l.cls, S)}</td><td class="num ${l.clsAn}">${esc(l.scoreAn)}${jauge(l.pctAn, l.clsAn, S)}</td></tr>`).join('')}</tbody></table>`;
@@ -191,7 +191,7 @@ function tplRemu(V, x){
       <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 3, true)}<td class="num"><b>${esc(l.mensuel)}</b>${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`
         : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.ca)}</td><td class="num ${l.scoreCls}">${esc(l.score)}${jauge(l.scorePct, l.scoreCls, S)}</td><td class="num">${esc(l.mensuel)}${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="num">${esc(R.total.ca)}</td><td></td><td class="num"><b>${esc(R.total.mensuel)}</b>${R.total.max ? `<small> ${esc(R.total.max)}</small>` : ''}</td></tr></tfoot></table>`;
-  const bo = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT de l’année</th><th class="num">Scoring de l’année</th><th class="num">Objectif de l’année</th><th class="num">Bonus</th></tr></thead>
+  const bo = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT du trimestre</th><th class="num">Scoring du trimestre</th><th class="num">Objectif du trimestre</th><th class="num">Bonus</th></tr></thead>
       <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 4)}<td class="num"><b class="${l.acquisCls}">${esc(l.acquis)}</b> <small class="mu">/ ${esc(l.enJeu)}</small></td></tr>`
         : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.caAn)}</td><td class="num ${l.scoringCls}">${esc(l.scoring)}${jauge(l.scoringPct, l.scoringCls, S)}</td>
           <td class="num ${l.objectifCls}">${esc(l.objectif)}${jauge(l.objectifN, l.objectifCls, R.seuilObjectif)}</td><td class="num ${l.annuelCls}" title="${esc(l.etat)}"><b>${esc(l.annuel)}</b></td></tr>`).join('')}</tbody>
@@ -202,7 +202,7 @@ function tplRemu(V, x){
     ${reg ? tplReglages(reg, x) : ''}
     <section class="card mz-tab"><h3>Rémunération · ${esc(R.mois)} <small class="mu">${esc(R.taux)} par mois</small></h3>
       ${re}</section>
-    <section class="card mz-tab"><h3 title="${esc(R.aide.bonus)}">Bonus annuel ${R.bonus.an} <small class="mu"><input class="mz-n mz-pct" value="${esc(R.annuelValeur)}" inputmode="decimal" title="% du CA HT de l’année : se change ici" ${x.C(R.poserAnnuel)}> % · versé en ${esc(R.bonus.verse)}${R.bonus.definitif ? '' : ' · à ce jour'}</small></h3>
+    <section class="card mz-tab"><h3 title="${esc(R.aide.bonus)}">Bonus trimestriel ${R.bonus.tri} <small class="mu"><input class="mz-n mz-pct" value="${esc(R.annuelValeur)}" inputmode="decimal" title="% du CA HT du trimestre : se change ici" ${x.C(R.poserAnnuel)}> % · versé en ${esc(R.bonus.verse)}${R.bonus.definitif ? '' : ' · à ce jour'}</small></h3>
       ${bo}</section>
     <section class="card mz-tab"><h3>Ce que la marque demande <small class="mu">${esc(R.mois)}</small></h3>
       <table><thead><tr><th>Magasin</th><th>Master</th><th class="num">Demandées</th><th class="num">Faites</th><th class="num">Pas faites</th><th class="num">Note</th><th>Les plus manquées</th></tr></thead>
@@ -235,10 +235,9 @@ function tplReglages(G, x){
     </div><div class="mz-champs">
       <label>Chaque mois <small>% du CA HT du mois</small><input class="mz-n" value="${esc(G.tauxMensuel)}" inputmode="decimal" ${x.I(G.poserTauxMensuel)}></label>
       <label>Le montant du mois<select ${x.C(G.poserSelon)}>${opt('0', G.selonScoring, 'versé en entier')}${opt('1', G.selonScoring, 'multiplié par le score du mois')}</select></label>
-      <label>Bonus annuel <small>% du CA HT de l’année</small><input class="mz-n" value="${esc(G.tauxAnnuel)}" inputmode="decimal" ${x.I(G.poserTauxAnnuel)}></label>
-      <label>versé en une fois, l’année suivante, en<select ${x.C(G.poserBonusMois)}>${G.moisNoms.map((m, i) => opt(String(i + 1), G.bonusMois, m)).join('')}</select></label>
-      <label>si le scoring de l’année atteint <small>sur 100</small><input class="mz-n" value="${esc(G.seuilScoring)}" inputmode="decimal" ${x.I(G.poserSeuilScoring)}></label>
-      <label>et l’objectif de CA de l’année <small>% du budget ; 0 : pas de condition</small><input class="mz-n" value="${esc(G.seuilObjectif)}" inputmode="decimal" ${x.I(G.poserSeuilObjectif)}></label>
+      <label>Bonus trimestriel <small>% du CA HT du trimestre, versé le mois suivant</small><input class="mz-n" value="${esc(G.tauxAnnuel)}" inputmode="decimal" ${x.I(G.poserTauxAnnuel)}></label>
+      <label>si le scoring du trimestre atteint <small>sur 100</small><input class="mz-n" value="${esc(G.seuilScoring)}" inputmode="decimal" ${x.I(G.poserSeuilScoring)}></label>
+      <label>et l’objectif de CA du trimestre <small>% du budget ; 0 : pas de condition</small><input class="mz-n" value="${esc(G.seuilObjectif)}" inputmode="decimal" ${x.I(G.poserSeuilObjectif)}></label>
       <label>Valeur d’un magasin <small>× CA HT annuel</small><input class="mz-n" value="${esc(G.multiple)}" inputmode="decimal" ${x.I(G.poserMultiple)}></label>
       <label>Prime de chaque Master <small>‰ de la valeur du réseau</small><input class="mz-n" value="${esc(G.prime)}" inputmode="decimal" ${x.I(G.poserPrime)}></label>
       <label>Prime versée<select ${x.C(G.poserVersee)}>${opt('annee', G.versee, 'chaque année')}${opt('sortie', G.versee, 'à la sortie du Master')}</select></label>

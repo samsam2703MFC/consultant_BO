@@ -135,3 +135,7 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
 - **La Belgique entière** (Sam, 03/12/2026 : « avoir un dézoom et la Belgique entière ») : au-dessus de la carte de
   Zones & cheptels, « Les zones » (le cadre serré) ou « Belgique entière » ; puis (« ou en haut avoir les provinces à
   cocher ») les onze provinces à cocher, la carte se cadre sur celles qui le sont.
+- **Le bonus devient trimestriel** (Sam, 03/12/2026 : « Bonus annuel devient un bonus trimestriel ») : 0,5 % du CA HT
+  du trimestre, acquis magasin par magasin si le scoring du trimestre (moyenne de ses mois) et l'objectif de CA du
+  trimestre atteignent les seuils, versé en une fois le mois qui suit (avril, juillet, octobre, janvier). Le réglage du
+  mois de versement disparaît ; « Bonus trimestriel théorique » (Zones & cheptels) = 0,5 % de 3 mois de CA moyen.
