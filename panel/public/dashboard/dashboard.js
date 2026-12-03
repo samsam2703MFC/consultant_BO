@@ -26,6 +26,7 @@
   const LIV_VUES = ['tournees', 'sites', 'bureaux', 'membres'];
   // Les trois pages Achats du rail (03/12/2026, achats.js) ; Réclamations › Hors produit est aussi de ce module.
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
+  const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
@@ -36,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
@@ -213,6 +214,7 @@
       rendre(); if (force && window.DashTresorerie) { window.DashTresorerie.relire(); } return;
     }
     // L'onglet Produits (11/11/2026) : une lecture, les 13 dernières semaines du magasin.
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { rendre(); if (force && window.DashProduits) { window.DashProduits.relire(); } return; }
     if (S.vue === 'produits') { lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux(clePD(), cheminPD(), force); rendre(); return; }
     if (S.vue === 'morts') { lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux(cleTM(), cheminTM(), force); rendre(); return; }
     // Les primes de l'équipe (30/10/2026) : le mois ou l'année, rien d'autre.
@@ -309,6 +311,7 @@
     if (ACH_VUES.includes(vue)) { S.achOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'caisse') { S.caiOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'factures') { S.facOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
   }
   /** Les non-lus de la boîte mail du magasin, sur l'entrée du rail (null : boîte non reliée ou fermée sur cet appareil). */
@@ -322,6 +325,7 @@
     if (ACH_VUES.includes(S.vue) && S.achOng) { u.searchParams.set('ao', S.achOng); } else { u.searchParams.delete('ao'); }
     if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
     if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
     if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
     if (EMBED_PM) { u.searchParams.delete('date'); u.searchParams.delete('ouvrir'); }
     if (estMobile() && S.vue === 'jour') { u.searchParams.set('mo', S.mo); } else { u.searchParams.delete('mo'); }
@@ -8037,6 +8041,22 @@
     if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { return; }
     window.DashFactures.compte(S.shop, API).then(n => { if (n != null) { facCompte(n); } });
   }
+  /** Produits (03/12/2026, module 4 du transfert) : Développement reste cette page (rendProduits) ; Tarifs, En caisse,
+   *  Périodes, Stock et Pertes sont le module produits.js, monté dans la page et gardé d'un rendu à l'autre. Pas au
+   *  téléphone (la page Développement seule). Pas de nombre au rail. */
+  function pdOnglets() {
+    if (!window.DashProduits || estMobile()) { return ''; }
+    return `<nav class="page-tabs pd-ong" aria-label="Produits">${window.DashProduits.onglets().map(([k, l]) => `<button type="button" class="page-tabs__tab${(S.pdOng || 'developpement') === k ? ' is-on' : ''}" data-pdong="${k}">${l}</button>`).join('')}</nav>`;
+  }
+  function pdMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashProduits) { p.innerHTML = '<div class="db-err">Le module Produits n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashProduits.racine(S.shop, { apiBase: API, onglet: S.pdOng, intention: i,
+      onOnglet: o => { const n = o === 'developpement' ? null : o; if (S.vue === 'produits' && S.pdOng !== n) { S.pdOng = n; urlMaj(); if (!n) { charger(false); } } } });
+    p.replaceWith(el);
+  }
   /** Les onglets des Réclamations : Produits (la page d'avant) et Hors produit (achats.js). */
   function rcOnglets(mob) {
     return `<nav class="page-tabs rc-ong${mob ? ' rc-ong-mob' : ''}" aria-label="Réclamations">${[['produits', 'Produits'], ['hors', 'Hors produit']].map(([k, l]) => `<button type="button" class="page-tabs__tab${S.rcOng === k ? ' is-on' : ''}" data-rcong="${k}">${l}</button>`).join('')}</nav>`;
@@ -8599,7 +8619,8 @@
     if (S.vue === 'factures') { h += '<div id="db-factures"></div>'; $.innerHTML = h; brancher(); facMonter('db-factures'); return; }
     // Mon coffre-fort (22/11/2026) : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'coffre') { h += '<div id="db-coffre"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-coffre'); if (p && window.DashCoffre) { p.replaceWith(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du coffre-fort n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'produits') { h += rendProduits(); $.innerHTML = h; brancher(); $.querySelectorAll('[data-pdg]').forEach(b => b.addEventListener('click', () => pdOuvrir(b.dataset.pdg))); pdRendre(); return; }
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { h += '<div id="db-produits"></div>'; $.innerHTML = h; brancher(); pdMonter('db-produits'); return; }
+    if (S.vue === 'produits') { h += pdOnglets() + rendProduits(); $.innerHTML = h; brancher(); $.querySelectorAll('[data-pdg]').forEach(b => b.addEventListener('click', () => pdOuvrir(b.dataset.pdg))); pdRendre(); return; }
     if (S.vue === 'taches') { h += rendTachesMag() + cqLoupe(false); $.innerHTML = h; brancher(); tjBrancher(); cqRestaurer(cqPos); return; }
     if (S.vue === 'promos') { const g = pmGarder(); h += rendPromos(); $.innerHTML = h; brancher(); bndMonter(); pmRestaurer(g); return; }
     if (S.vue === 'concurrence') { const g = bmGarder(); h += rendConcurrence(); $.innerHTML = h; brancher(); bmBrancher(); bmRestaurer(g); return; }
@@ -11227,6 +11248,13 @@
       .catch(e => { R.envoi = false; R.err = e.message; rendre(); });
   }
 
+  /* Les onglets de Produits sur la page Développement (03/12/2026) ; les autres onglets sont ceux de produits.js. */
+  $.addEventListener('click', e => {
+    if (S.vue !== 'produits') { return; }
+    const b = e.target.closest('[data-pdong]'); if (!b || !$.contains(b)) { return; }
+    const n = b.dataset.pdong === 'developpement' ? null : b.dataset.pdong;
+    if (S.pdOng !== n) { S.pdOng = n; urlMaj(); charger(false); }
+  });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {
     if (S.vue !== 'reclamation') { return; }

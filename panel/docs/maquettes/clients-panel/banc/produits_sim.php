@@ -1,0 +1,208 @@
+<?php
+declare(strict_types=1);
+/* Banc : le menu Produits de TF Buddy simulé (03/12/2026), pour Vendre › Produits (panel/src/produits_tfb.php). Magasin 3.
+ * RÉEL (produits-gosselies.json, lu en production le 03/12/2026) : une sélection de 45 produits en vente à Gosselies
+ * (nom, catégorie, prix, prix maximum, coût, marge, portions, périodes), les périodes de vente du réseau et les pertes de
+ * novembre 2026 (sans la fiche du magasin que TF Buddy y joint). FICTIF : ce que la caisse peut vendre (calculé ici :
+ * un prix, une période en cours, du stock), le stock des produits, ses mouvements, le détail des coûts. L'état (prix
+ * changés, stock compté) vit dans un fichier temporaire ; GET /banc/produits-raz le remet à zéro. Comme TF Buddy : En
+ * caisse et le stock (/panel/…) ne répondent qu'au compte du magasin ; les écritures aussi. */
+
+function bancPdtFichier(): string { return sys_get_temp_dir() . '/banc-produits.json'; }
+
+function bancPdtSource(): array
+{
+    static $S = null;
+    return $S ??= json_decode((string) file_get_contents(__DIR__ . '/produits-gosselies.json'), true);
+}
+
+/** L'état de départ : les prix réels, un stock fictif (les produits à la pièce), quelques mouvements fictifs. */
+function bancPdtDepart(): array
+{
+    $prix = []; $portions = []; $stock = [];
+    $i = 0;
+    foreach (bancPdtSource()['produits'] as $p) {
+        $prix[$p['id']] = (string) $p['portion_price'];
+        foreach ($p['portions'] as $o) { $portions[$o['id']] = (string) $o['shop_price_gross']; }
+        $i++;
+        if ((int) $p['is_divisible'] === 1) { continue; }
+        // Fictif : une partie jamais comptée, une partie vide, le reste avec quelques pièces ; une réservation de temps en temps.
+        $stock[$p['id']] = ['in_stock' => $i % 9 === 0 ? null : (string) ($i % 7 === 0 ? 0 : ($i * 7) % 23 + 1), 'reserved_quantity' => $i % 5 === 0 ? '2' : '0',
+            'inventory_initialized_at' => $i % 9 === 0 ? null : date('Y-m-d', strtotime('-' . ($i % 30 + 1) . ' days')) . ' 06:1' . ($i % 10) . ':00', 'last_movement_id' => (string) (5000 + $i)];
+    }
+    return ['prix' => $prix, 'portions' => $portions, 'stock' => $stock, 'n' => 6000];
+}
+
+function bancPdtEtat(?array $E = null): array
+{
+    if ($E !== null) { file_put_contents(bancPdtFichier(), json_encode($E, JSON_UNESCAPED_UNICODE)); return $E; }
+    $E = json_decode((string) @file_get_contents(bancPdtFichier()), true);
+    return is_array($E) && isset($E['prix']) ? $E : bancPdtEtat(bancPdtDepart());
+}
+
+function bancPdtNote(string $m, string $chem, $b): void
+{
+    $f = sys_get_temp_dir() . '/banc-produits-ecrit.json';
+    $J = json_decode((string) @file_get_contents($f), true) ?: [];
+    $J[] = [$m, $chem, $b];
+    file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
+
+/** Un produit avec l'état du banc (prix changés, marge recalculée sur le coût réel). */
+function bancPdtProduit(array $p, array $E): array
+{
+    $p['portion_price'] = $p['portion_price_gross'] = $E['prix'][$p['id']] ?? $p['portion_price'];
+    $c = (float) ($p['manufacturing']['manufacturing_cost']['gross'] ?? 0);
+    $px = (float) $p['portion_price'];
+    if ($c > 0 && $px > 0 && ($p['economics']['margin_status'] ?? '') === 'COMPLETE') {
+        $net = $px / (1 + (float) $p['tax_val_perc'] / 100);
+        $p['economics']['margin_percent'] = (string) round(($net - $c / (1 + (float) $p['tax_val_perc'] / 100)) / $net * 100, 4);
+    }
+    foreach ($p['portions'] as &$o) { $o['shop_price_gross'] = $E['portions'][$o['id']] ?? $o['shop_price_gross']; $o['shop_price'] = $o['shop_price_gross']; }
+    unset($o);
+    if (isset($E['stock'][$p['id']])) { $p['in_stock'] = $E['stock'][$p['id']]['in_stock']; }
+    return $p;
+}
+
+/** Une période couvre-t-elle aujourd'hui (from_md / to_md, MMJJ) ? */
+function bancPdtPeriodeAuj(array $x): bool
+{
+    if (!(int) ($x['is_active'] ?? 1)) { return false; }
+    $md = (int) date('md'); $a = (int) ($x['from_md'] ?? 101); $b = (int) ($x['to_md'] ?? 1231);
+    return $a <= $b ? ($md >= $a && $md <= $b) : ($md >= $a || $md <= $b);
+}
+
+/** Les contrôles d'un produit, calculés comme TF Buddy les décrit : un prix, une période en cours, du stock. */
+function bancPdtControles(array $p, array $E): array
+{
+    $prix = (float) $p['portion_price'] > 0 || array_filter($p['portions'], static fn ($o) => (float) ($E['portions'][$o['id']] ?? $o['shop_price_gross']) > 0);
+    $per = (bool) array_filter($p['availability_periods'], 'bancPdtPeriodeAuj');
+    $s = $E['stock'][$p['id']] ?? null;
+    $init = (int) $p['is_divisible'] === 1 || ($s !== null && $s['inventory_initialized_at'] !== null);
+    $pos = (int) $p['is_divisible'] === 1 || ($s !== null && (float) $s['in_stock'] > 0);
+    $C = [['code' => 'PRODUCT_ACTIVE', 'passed' => true, 'owner' => 'central'], ['code' => 'SHOP_SALE_ENABLED', 'passed' => true, 'owner' => 'central'],
+        ['code' => 'ACTIVE_PERIOD', 'passed' => $per, 'owner' => 'central'], ['code' => 'PRICE_CONFIGURED', 'passed' => (bool) $prix, 'owner' => 'shop'],
+        ['code' => 'INVENTORY_INITIALIZED', 'passed' => $init, 'owner' => 'shop'], ['code' => 'STOCK_POSITIVE', 'passed' => $pos, 'owner' => 'shop']];
+    return [$C, array_values(array_map(static fn ($c) => $c['code'], array_filter($C, static fn ($c) => !$c['passed'])))];
+}
+
+function bancPdtBinaire(string $chem, bool $magasin): ?array
+{
+    if (preg_match('#^/panel/shops/3/inventory/movements/export$#', $chem)) {
+        if (!$magasin) { return [401, '', 'text/plain']; }
+        return [200, "date;produit;type;quantite\n" . date('Y-m-d') . ";Croissant;PRODUCTION;24\n", 'text/csv'];
+    }
+    if (!preg_match('#^/shops/3/(products/price-list/document|product-availability-periods/\d+/products/document|products/waste-evidence/(general|full)/pdf)$#', $chem)) { return null; }
+    return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
+}
+
+/** Le TF Buddy simulé du menu Produits : [code, corps] ou null si la route n'est pas la sienne. */
+function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?array
+{
+    if (!preg_match('#^/(shops/3/products(/|$)|shops/3/product-portions/|product-categories/used$|product-availability-periods$|panel/shops/3/inventory)#', $chem)) { return null; }
+    $S = bancPdtSource(); $E = bancPdtEtat();
+    $parId = [];
+    foreach ($S['produits'] as $p) { $parId[$p['id']] = bancPdtProduit($p, $E); }
+    if ($m !== 'GET') {
+        if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
+        bancPdtNote($m, $chem, $b);
+    }
+    if ($m === 'GET' && $chem === '/shops/3/products/available') { return [200, array_values($parId)]; }
+    if ($m === 'GET' && $chem === '/product-categories/used') { return [200, ['data' => $S['categories']]]; }
+    if ($m === 'GET' && $chem === '/product-availability-periods') { return [200, ['data' => $S['periodes']]]; }
+    if ($m === 'GET' && $chem === '/shops/3/products/waste') {
+        // TF Buddy y joint la fiche du magasin ; le banc met une fiche fictive pour vérifier que le cockpit ne la rend pas.
+        return [200, ['shop' => ['id' => 3, 'email_password' => 'secret-du-banc', 'bank_iban' => 'BE00 0000 0000 0000'], 'products' => []] + $S['pertes']];
+    }
+    if ($m === 'GET' && $chem === '/shops/3/products/sale-diagnostics') {
+        if (!$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }
+        $L = [];
+        foreach ($parId as $p) { [, $R] = bancPdtControles($p, $E); $L[] = ['id' => $p['id'], 'name' => $p['name'], 'category_name' => $p['category_name'], 'available' => $R === [], 'reasons' => $R]; }
+        return [200, ['data' => ['shop' => ['name' => 'Gosselies'], 'date' => date('Y-m-d'), 'timezone' => 'Europe/Brussels', 'products' => $L]]];
+    }
+    if ($m === 'GET' && preg_match('#^/shops/3/products/(\d+)/sale-diagnostics$#', $chem, $mm)) {
+        if (!$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }
+        $p = $parId[(int) $mm[1]] ?? null;
+        if ($p === null) { return [404, ['description' => 'PRODUCT_NOT_FOUND']]; }
+        [$C, $R] = bancPdtControles($p, $E);
+        $s = $E['stock'][$p['id']] ?? null;
+        $V = $p['portions'] === [] ? [['portion_type' => (int) $p['is_divisible'] ? 'WEIGHT' : 'WHOLE', 'price' => $p['portion_price'], 'ready' => (float) $p['portion_price'] > 0]]
+            : array_map(static fn ($o) => ['portion_type' => $o['portion_type'], 'price' => $o['shop_price_gross'], 'ready' => (float) $o['shop_price_gross'] > 0], $p['portions']);
+        return [200, ['data' => ['products' => [['id' => $p['id'], 'name' => $p['name'], 'available' => $R === []]], 'checks' => $C, 'reasons' => $R,
+            'inventory' => ['initialized' => $s !== null && $s['inventory_initialized_at'] !== null, 'in_stock' => $s['in_stock'] ?? null], 'variants' => $V,
+            'periods' => array_map(static fn ($x) => ['name' => $x['name'], 'matches_today' => bancPdtPeriodeAuj($x)], $p['availability_periods'])]]];
+    }
+    if ($m === 'GET' && preg_match('#^/shops/3/products/(\d+)/cost-breakdown$#', $chem, $mm)) {
+        $p = $parId[(int) $mm[1]] ?? null;
+        if ($p === null) { return [404, ['description' => 'PRODUCT_NOT_FOUND']]; }
+        $c = (float) ($p['manufacturing']['manufacturing_cost']['gross'] ?? 0);
+        // Fictif : trois matières et un emballage qui font le coût réel du produit.
+        return [200, ['data' => ['recipe' => ['elements' => [
+            ['type' => 'material', 'name' => 'Farine T65', 'quantity_cost' => 0.12, 'unit_name' => 'kg', 'price_source' => 'LOCAL', 'calculated_req_price_gross' => round($c * 0.3, 4)],
+            ['type' => 'recipe', 'name' => 'Garniture maison', 'quantity_cost' => 1, 'unit_name' => 'pièce', 'price_source' => 'LOCAL', 'calculated_req_price_gross' => round($c * 0.55, 4), 'elements' => [
+                ['type' => 'material', 'name' => 'Beurre doux', 'quantity_cost' => 0.02, 'unit_name' => 'kg', 'price_source' => 'REFERENCE', 'calculated_req_price_gross' => round($c * 0.2, 4)]]]]],
+            'packaging' => ['materials' => [['name' => 'Sachet kraft', 'quantity' => 1, 'unit_name' => 'pièce', 'price_source' => 'MISSING', 'cost_gross' => round($c * 0.15, 4)]]]]]];
+    }
+    if ($m === 'GET' && preg_match('#^/shops/3/products/(\d+)$#', $chem, $mm)) {
+        $p = $parId[(int) $mm[1]] ?? null;
+        return $p === null ? [404, ['description' => 'PRODUCT_NOT_FOUND']] : [200, ['data' => $p]];
+    }
+    if ($m === 'PATCH' && preg_match('#^/shops/3/products/(\d+)/price$#', $chem, $mm)) {
+        $id = (int) $mm[1];
+        if (!isset($parId[$id])) { return [404, ['description' => 'FAILED_UPDATE_PRODUCT']]; }
+        if ($id === 2300016) { return [422, ['description' => 'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION']]; }
+        $E['prix'][$id] = (string) $b['portion_price']; bancPdtEtat($E);
+        return [204, null];
+    }
+    if ($m === 'PATCH' && preg_match('#^/shops/3/product-portions/(\d+)/price$#', $chem, $mm)) {
+        if (!isset($E['portions'][(int) $mm[1]])) { return [404, ['description' => 'PORTION_NOT_FOUND']]; }
+        $E['portions'][(int) $mm[1]] = (string) $b['price']; bancPdtEtat($E);
+        return [200, ['data' => ['id' => (int) $mm[1], 'shop_price_gross' => (string) $b['price']]]];
+    }
+    // Le stock des produits : le compte du magasin seulement (comme TF Buddy).
+    if (str_starts_with($chem, '/panel/shops/3/inventory')) {
+        if (!$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }
+        if ($m === 'GET' && $chem === '/panel/shops/3/inventory') {
+            $L = [];
+            foreach ($parId as $p) {
+                $s = $E['stock'][$p['id']] ?? null;
+                $L[] = ['id_product' => $p['id'], 'name' => $p['name'], 'is_piece_based' => 1, 'is_divisible' => (int) $p['is_divisible'], 'inventory_tracking_enabled' => (int) $p['is_divisible'] ? 0 : 1,
+                    'in_stock' => $s['in_stock'] ?? null, 'reserved_quantity' => $s['reserved_quantity'] ?? '0', 'inventory_initialized_at' => $s['inventory_initialized_at'] ?? null, 'last_movement_id' => $s['last_movement_id'] ?? '0'];
+            }
+            return [200, ['data' => $L]];
+        }
+        if ($m === 'GET' && $chem === '/panel/shops/3/inventory/movements') {
+            $T = ['PRODUCTION', 'SALE', 'SALE', 'WASTE', 'ADJUSTMENT', 'SALE', 'PRODUCTION'];
+            $I = []; $k = 0;
+            foreach (array_slice(array_values($parId), 0, 14) as $p) {
+                foreach ([0, 1] as $j) {
+                    $t = $T[($k + $j) % 7]; $q = $t === 'PRODUCTION' ? 12 : ($t === 'SALE' ? -3 : ($t === 'WASTE' ? -1 : 2));
+                    $I[] = ['id' => (string) (9000 + $k * 2 + $j), 'product_name' => $p['name'], 'quantity' => abs($q), 'stock_quantity_delta' => $q, 'stock_before' => 10, 'stock_after' => 10 + $q,
+                        'source' => $t, 'reason' => $t === 'WASTE' ? 'expiration' : null, 'employee_name' => ['Julie', 'Marc', 'Inès'][$k % 3], 'comment' => null,
+                        'created_at_local' => date('Y-m-d', strtotime('-' . ($k % 6) . ' days')) . ' ' . sprintf('%02d:%02d', 7 + $k % 9, ($k * 13 + $j * 23) % 60), 'direction' => $q > 0 ? 'in' : 'out'];
+                }
+                $k++;
+            }
+            $sens = $Q['direction'] ?? 'all';
+            if ($sens !== 'all') { $I = array_values(array_filter($I, static fn ($x) => $x['direction'] === $sens)); }
+            if (!empty($Q['type'])) { $I = array_values(array_filter($I, static fn ($x) => $x['source'] === $Q['type'])); }
+            usort($I, static fn ($a, $b) => strcmp($b['created_at_local'], $a['created_at_local']));
+            return [200, ['data' => ['items' => $I, 'summary' => ['received_quantity' => 168, 'sold_quantity' => 42, 'waste_quantity' => 3, 'adjustment_count' => 4], 'next_cursor' => null]]];
+        }
+        if ($m === 'POST' && preg_match('#^/panel/shops/3/inventory/(\d+)$#', $chem, $mm)) {
+            $id = (int) $mm[1]; $s = $E['stock'][$id] ?? null;
+            if ($s === null) { return [404, ['description' => 'PRODUCT_NOT_FOUND']]; }
+            // Le contrôle de TF Buddy : ce que l'écran a lu doit être encore vrai.
+            if ((string) ($b['expected_movement_id'] ?? '') !== (string) $s['last_movement_id'] || ($b['expected_initialized_at'] ?? null) !== $s['inventory_initialized_at']
+                || abs((float) ($b['expected_in_stock'] ?? 0) - (float) ($s['in_stock'] ?? 0)) > 1e-9) {
+                return [409, ['description' => 'INVENTORY_CONFLICT']];
+            }
+            $E['n']++;
+            $E['stock'][$id] = ['in_stock' => (string) $b['in_stock'], 'reserved_quantity' => $s['reserved_quantity'], 'inventory_initialized_at' => $s['inventory_initialized_at'] ?? date('Y-m-d H:i:s'),
+                'last_movement_id' => (string) (7000 + $E['n'])];
+            bancPdtEtat($E);
+            return [200, ['data' => ['id_shop' => 3, 'id_product' => $id, 'in_stock' => (string) $b['in_stock'], 'movement_id' => (string) (7000 + $E['n']), 'idempotent' => false]]];
+        }
+    }
+    return [404, ['description' => 'NOT_FOUND_BANC']];
+}

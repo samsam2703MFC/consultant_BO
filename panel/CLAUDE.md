@@ -132,6 +132,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
   `php panel/bin/tests_factures.php`.
+- **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
+  `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
+  et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
+  portion changé sur place, refusé au-dessus du maximum du réseau ; le coût élément par élément, le coefficient face à
+  celui de la catégorie, le prix conseillé, la marge ; la liste des prix PDF FR/NL/EN), **En caisse** (vendable ou non
+  aujourd'hui, ce qui manque, qui le règle), **Périodes** (les gammes du réseau, lues), **Stock** (le comptage : le
+  nombre compté, confirmé, avec ce que l'écran a lu ; les mouvements et leur CSV) et **Pertes** (par catégorie et
+  produit, la raison ; les deux PDF). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture
+  exige le compte du magasin. Pas de nombre au rail. La réponse des pertes de TF Buddy porte la fiche du magasin (mot de
+  passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
+  `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
+  `php panel/bin/tests_produits.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

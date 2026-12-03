@@ -1,0 +1,206 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
+
+/**
+ * Tests des Produits (panel/src/produits_tfb.php, 03/12/2026) — sans base, sans réseau.
+ *
+ *   php panel/bin/tests_produits.php
+ *
+ * Le coût (complet, partiel, manquant, arrondi à zéro), le coefficient face à la catégorie, un produit des tarifs et ses
+ * portions, le résumé, le nouveau prix (format, maximum du réseau), les contrôles de la caisse, les périodes (une fois,
+ * chaque année, par-dessus le Nouvel An, toute l'année), le stock, les mouvements, les pertes (la fiche du magasin ne
+ * sort jamais), la période de dates ; puis les écritures (prix, portion, comptage), avec un TF Buddy en doublure (le
+ * compte du magasin : ce qui est envoyé, et à quel chemin) et sans ce compte (refus, rien n'est envoyé).
+ */
+
+// --- doublures -----------------------------------------------------------------------
+final class Db
+{
+    public static function rows(string $sql, array $a = []): array { return []; }
+    public static function row(string $sql, array $a = []): ?array { return null; }
+    public static function exec(string $sql, array $a = []): int { return 1; }
+}
+/** Le compte consultant : il ne lit rien ici (tout passe par le compte du magasin), il refuse. */
+final class PanelApi
+{
+    public static ?string $jetonImpose = null;
+    public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
+    public static function configured(): bool { return true; }
+    public static function sondeGet(string $p, int $t = 12): array { return ['code' => 403, 'corps' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    public static function getParallele(array $c, int $n = 4, int $t = 25): array { $o = []; foreach ($c as $k => $p) { $r = tfbmAppel('GET', $p); $o[$k] = $r !== null && $r['code'] === 200 ? $r['corps'] : null; } return $o; }
+    public static function binaire(string $p): array { return [404, '', 'text/plain']; }
+}
+/** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
+$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
+function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jeton'] === null) { return null; }
+    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; }
+    $r = $GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]);
+    return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
+}
+function setting(string $k, mixed $d = null): mixed { return $d; }
+function body(): array { return $GLOBALS['corpsTest']; }
+function journalAdd(string $a, string $k, ?string $p, string $m): void {}
+
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/caisse.php';
+require __DIR__ . '/../src/produits_tfb.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; }
+    else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+function ecrit(string $action, array $corps): array
+{
+    $GLOBALS['corpsTest'] = $corps + ['shop' => 3]; $GLOBALS['envois'] = [];
+    http_response_code(200);
+    $r = pdtRoute('POST', '/dashboard/produits/' . $action);
+    return [$r, http_response_code(), $GLOBALS['envois']];
+}
+function lit(string $quoi, array $get): array
+{
+    $_GET = $get + ['shop' => '3']; http_response_code(200);
+    return pdtRoute('GET', '/dashboard/produits/' . $quoi);
+}
+
+echo "Coût et coefficient\n";
+verifie('coût complet', pdtCout(['cost_status' => 'COMPLETE_LOCAL', 'manufacturing_cost' => ['gross' => '0.794']]) === [0.79, 'complet']);
+verifie('coût partiel', pdtCout(['cost_status' => 'PARTIAL', 'manufacturing_cost' => ['gross' => 1.2]])[1] === 'partiel');
+verifie('coût absent : le repli', pdtCout(null, '0.5') === [0.5, 'complet']);
+verifie('coût arrondi à zéro : manquant', pdtCout(['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 0.002]]) === [null, 'manquant']);
+verifie('coût inconnu : manquant', pdtCout(['cost_status' => 'MISSING', 'manufacturing_cost' => ['gross' => 1]])[1] === 'manquant');
+verifie('coefficient au-dessus : ok', pdtCoefEtat(2.2, 1.0, 'complet', 2.15) === [2.2, 'ok']);
+verifie('coefficient à 70 % au moins : att', pdtCoefEtat(1.6, 1.0, 'complet', 2.15) === [1.6, 'att']);
+verifie('coefficient en dessous : ko', pdtCoefEtat(1.2, 1.0, 'complet', 2.15) === [1.2, 'ko']);
+verifie('coefficient sans coût sûr : rien', pdtCoefEtat(2.0, 1.0, 'partiel', 2.15) === [null, null] && pdtCoefEtat(2.0, 0.0, 'complet', 2.15) === [null, null]);
+verifie('coefficient sans prix : rien', pdtCoefEtat(0.0, 1.0, 'complet', 2.15) === [null, null]);
+
+echo "Un produit des tarifs\n";
+$p = pdtProduit(['id' => 11, 'name' => 'Croissant', 'id_category' => 4, 'category_name' => 'Viennoiserie', 'tax_val_perc' => '6.00', 'portion_price_gross' => '1.70',
+    'max_portion_price' => '2.20', 'manufacturing' => ['cost_status' => 'COMPLETE_LOCAL', 'manufacturing_cost' => ['gross' => 0.5]], 'economics' => ['margin_percent' => 66.4],
+    'availability_periods' => [['name' => 'Gamme Standard', 'is_active' => 1], ['name' => 'Vieille', 'is_active' => 0]],
+    'portions' => [['id' => 7, 'label' => 'demi', 'shop_price_gross' => '0.9', 'has_shop_price' => 1, 'is_ready_for_sale' => 1, 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 0.3]]],
+        ['id' => 8, 'label' => 'éteinte', 'is_active' => 0]]], [4 => 3.0], [11 => true]);
+verifie('nom, catégorie, TVA', $p['nom'] === 'Croissant' && $p['categorie'] === 'Viennoiserie' && $p['tva'] === 6);
+verifie('prix, maximum, coût', $p['prix'] === 1.7 && $p['max'] === 2.2 && $p['cout'] === 0.5 && $p['coutEtat'] === 'complet');
+verifie('coefficient de la catégorie (3) : 3,4 ok', $p['coefCible'] === 3.0 && $p['coef'] === 3.4 && $p['coefEtat'] === 'ok');
+verifie('prix conseillé : coût × coefficient', $p['conseille'] === 1.5);
+verifie('marge, caisse', $p['marge'] === 66.4 && $p['caisse'] === true);
+verifie('périodes actives seulement', $p['periodes'] === ['Gamme Standard']);
+verifie('portions actives seulement, avec leur coefficient', count($p['portions']) === 1 && $p['portions'][0]['coef'] === 3.0 && $p['portions'][0]['pret']);
+$p2 = pdtProduit(['id' => 12, 'name' => 'Coca', 'portion_price' => '0.00', 'max_portion_price' => 0, 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 0.75]], 'economics' => ['margin_percent' => -100]], [], []);
+verifie('sans prix : pas de marge ni de coefficient, le coefficient du réseau', $p2['prix'] === 0.0 && $p2['marge'] === null && $p2['coef'] === null && $p2['coefCible'] === 2.15 && $p2['max'] === null);
+verifie('caisse inconnue : null', $p2['caisse'] === null);
+$p3 = pdtProduit(['id' => 13, 'name' => 'Soupe', 'portion_price_gross' => '2', 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 2.5]], 'economics' => ['margin_percent' => -25]], [], [13 => false]);
+$R = pdtResumeTarifs([$p, $p2, $p3]);
+verifie('résumé : sans prix, sous le coefficient, marge négative, pas en caisse', $R === ['n' => 3, 'sansPrix' => 1, 'sousCoef' => 1, 'coutManquant' => 0, 'pasEnCaisse' => 1, 'margeNegative' => 1], json_encode($R));
+
+echo "Nouveau prix\n";
+verifie('virgule acceptée', pdtPrixValide('1,90', 2.2) === [1.9, null]);
+verifie('zéro accepté', pdtPrixValide('0', null) === [0.0, null]);
+verifie('trois décimales refusées', pdtPrixValide('1.999', null)[0] === null);
+verifie('texte refusé', pdtPrixValide('gratuit', null)[0] === null && pdtPrixValide('-1', null)[0] === null);
+verifie('au-dessus du maximum : refusé, le maximum dit', pdtPrixValide('2.50', 2.2)[1] === 'le réseau fixe le prix maximum à 2,20 €');
+verifie('au maximum : accepté', pdtPrixValide('2.20', 2.2) === [2.2, null]);
+
+echo "En caisse\n";
+$d = pdtDiag(['id' => 5, 'name' => 'Frais', 'available' => 0, 'reasons' => [['code' => 'PRICE_CONFIGURED'], 'INCONNU_X']]);
+verifie('pas vendable, raisons dites', !$d['dispo'] && count($d['raisons']) === 2 && $d['raisons'][1] === 'inconnu x');
+verifie('un code connu a son texte', $d['raisons'][0] === 'il a un prix');
+
+echo "Périodes\n";
+$a = pdtPeriode(['id' => 1, 'name' => 'Noël', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'is_recurring' => 0], '2026-12-03');
+verifie('une fois : en cours', $a['enCours'] && !$a['recurrente'] && $a['du'] === '2026-12-01');
+$b = pdtPeriode(['id' => 2, 'name' => 'Hiver', 'is_recurring' => 1, 'from_md' => 1018, 'to_md' => 115, 'start_date' => '2019-10-18'], '2026-01-10');
+verifie('chaque année, par-dessus le Nouvel An : en cours le 10/01', $b['enCours'] && $b['du'] === '10-18' && $b['au'] === '01-15' && !$b['toujours']);
+verifie('… pas le 01/06', !pdtPeriode(['is_recurring' => 1, 'from_md' => 1018, 'to_md' => 115], '2026-06-01')['enCours']);
+verifie('toute l’année : 0101 → 1231', pdtPeriode(['is_recurring' => 1, 'from_md' => 101, 'to_md' => 1231], '2026-06-01')['toujours']);
+verifie('toute l’année : du 01/04 au 31/03', pdtPeriode(['is_recurring' => 1, 'from_md' => 401, 'to_md' => 400], '2026-06-01')['toujours']);
+verifie('un seul jour n’est pas toute l’année', !pdtPeriode(['is_recurring' => 1, 'from_md' => 101, 'to_md' => 101], '2026-06-01')['toujours']);
+verifie('inactive : jamais en cours', !pdtPeriode(['is_recurring' => 1, 'from_md' => 101, 'to_md' => 1231, 'is_active' => 0], '2026-06-01')['enCours']);
+
+echo "Stock, mouvements, pertes\n";
+$s = pdtStock(['id_product' => 11, 'name' => 'Croissant', 'in_stock' => '12', 'reserved_quantity' => '2', 'inventory_initialized_at' => '2026-11-22 06:00:00', 'last_movement_id' => 501]);
+verifie('stock, réservé, disponible', $s['stock'] === 12.0 && $s['reserve'] === 2.0 && $s['dispo'] === 10.0 && $s['piece'] && $s['mouvement'] === '501');
+$s2 = pdtStock(['id_product' => 12, 'in_stock' => null, 'is_divisible' => 1]);
+verifie('jamais compté, au poids', $s2['stock'] === null && $s2['dispo'] === null && $s2['initialise'] === null && !$s2['piece'] && $s2['mouvement'] === '0');
+$m = pdtMouvement(['id' => 9, 'product_name' => 'Brioche', 'source' => 'WASTE', 'stock_quantity_delta' => -3, 'reason' => 'expiration', 'employee_name' => 'Julie']);
+verifie('mouvement : perte, date dépassée', $m['type'] === 'perte' && $m['q'] === -3.0 && $m['raison'] === 'date dépassée' && $m['qui'] === 'Julie');
+$W = pdtPertes(['shop' => ['email_password' => 'SECRET', 'iban' => 'BE00'], 'period_summary' => ['net_turnover' => 1000, 'total_ca_waste_net' => 50, 'total_waste_qty' => 12, 'total_recipe_waste_gross' => 15],
+    'grouped_products' => [['category_name' => 'Pains', 'products' => [['id_product' => 1, 'product_name' => 'Baguette', 'waste_qty' => 10, 'sold_qty' => 100, 'pct_waste_to_sold' => 10, 'ca_waste_net' => 40, 'recipe_waste_gross' => 12, 'top_reason' => 'expiration', 'top_reason_count' => 8]]],
+        ['category_name' => 'Tartes', 'products' => [['id_product' => 2, 'product_name' => 'Tarte', 'waste_qty' => 2, 'ca_waste_net' => 10, 'top_reason' => 'damage', 'top_reason_count' => 2]]]]]);
+verifie('pertes : résumé, part du CA', $W['resume']['valeur'] === 50.0 && $W['resume']['pctCa'] === 5.0 && $W['resume']['jetes'] === 12.0 && $W['resume']['produits'] === 2);
+verifie('pertes : la raison la plus fréquente', $W['resume']['raison'] === 'date dépassée');
+verifie('pertes : catégories par valeur', $W['categories'][0]['nom'] === 'Pains' && $W['categories'][1]['produits'][0]['raison'] === 'abîmé');
+verifie('pertes : la fiche du magasin ne sort jamais', !str_contains(json_encode($W), 'SECRET') && !str_contains(json_encode($W), 'BE00'));
+verifie('dates : dans l’ordre', pdtDuAu('2026-11-30', '2026-11-01', '2026-12-03') === ['2026-11-01', '2026-11-30']);
+verifie('dates : pas après aujourd’hui', pdtDuAu('2026-12-01', '2027-01-01', '2026-12-03')[1] === '2026-12-03');
+verifie('dates : 366 jours au plus', pdtDuAu('2020-01-01', '2026-12-03', '2026-12-03')[0] === '2025-12-02');
+verifie('dates : par défaut le mois en cours', pdtDuAu(null, null, '2026-12-03') === ['2026-12-01', '2026-12-03']);
+
+echo "Lectures\n";
+$GLOBALS['rep']['GET /shops/3/products/waste?date_from=2026-11-01&date_to=2026-11-30'] = [200, ['data' => ['shop' => ['email_password' => 'SECRET'], 'grouped_products' => [], 'period_summary' => []]]];
+$r = lit('pertes', ['du' => '2026-11-01', 'au' => '2026-11-30']);
+verifie('pertes lues, sans la fiche du magasin', ($r['ok'] ?? false) && !str_contains(json_encode($r), 'SECRET'), json_encode($r));
+$GLOBALS['rep']['GET /panel/shops/3/inventory'] = [200, ['data' => [['id_product' => 11, 'name' => 'Croissant', 'in_stock' => '12', 'reserved_quantity' => 0, 'inventory_initialized_at' => '2026-11-22', 'last_movement_id' => 501],
+    ['id_product' => 12, 'name' => 'Pain au poids', 'in_stock' => '3', 'is_divisible' => 1, 'inventory_initialized_at' => '2026-11-22', 'last_movement_id' => 7],
+    ['id_product' => 13, 'name' => 'Neuf', 'in_stock' => null]]]];
+$r = lit('stock', []);
+verifie('stock lu : un jamais compté', ($r['ok'] ?? false) && $r['resume']['jamais'] === 1 && $r['resume']['n'] === 3, json_encode($r['resume'] ?? $r));
+
+echo "Écritures\n";
+$GLOBALS['rep']['GET /shops/3/products/available?include=portions'] = [200, ['data' => [
+    ['id' => 11, 'name' => 'Croissant', 'portion_price_gross' => '1.70', 'max_portion_price' => '2.20', 'portions' => [['id' => 7, 'label' => 'demi', 'max_shop_price_gross' => 1.2]]],
+    ['id' => 14, 'name' => 'Club', 'portion_price_gross' => '4.90']]]];
+$GLOBALS['rep']['GET /shops/3/products/11?include=economics'] = [200, ['data' => ['economics' => ['margin_percent' => 61.0]]]];
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1,90']);
+verifie('prix : envoyé à TF Buddy', ($r['ok'] ?? false) && $env === [['PATCH /shops/3/products/11/price', ['id_product' => 11, 'portion_price' => '1.90']]], json_encode([$r, $env]));
+verifie('prix : avant, après, marge', $r['avant'] === 1.7 && $r['prix'] === 1.9 && $r['marge'] === 61.0);
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '2.50']);
+verifie('prix au-dessus du maximum : 400, rien n’est envoyé', $code === 400 && $env === [] && str_contains($r['error'], '2,20'));
+[$r, $code, $env] = ecrit('prix', ['id' => 99, 'prix' => '1']);
+verifie('produit hors du magasin : refusé, rien n’est envoyé', $code >= 400 && $env === []);
+$GLOBALS['rep']['PATCH /shops/3/products/14/price'] = [422, ['description' => 'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION']];
+[$r, $code, $env] = ecrit('prix', ['id' => 14, 'prix' => '5']);
+verifie('promotion en cours : 409, à relire', $code === 409 && !empty($r['relire']) && str_contains($r['error'], 'promotion'), json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 11, 'prix' => '1.10']);
+verifie('portion : envoyée', ($r['ok'] ?? false) && $env === [['PATCH /shops/3/product-portions/7/price', ['price' => '1.10']]], json_encode([$r, $env]));
+[$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 11, 'prix' => '1.50']);
+verifie('portion au-dessus de son maximum : refusée', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 14, 'prix' => '1']);
+verifie('portion d’un autre produit : refusée', $code >= 400 && $env === []);
+$cle = str_repeat('a', 20);
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '18', 'confirme' => 1, 'cle' => $cle, 'attendu' => 12, 'attenduInit' => '2026-11-22', 'attenduMouvement' => '501']);
+verifie('comptage : envoyé avec ce que l’écran a lu', ($r['ok'] ?? false) && $env === [['POST /panel/shops/3/inventory/11', ['in_stock' => '18', 'expected_in_stock' => '12', 'expected_initialized_at' => '2026-11-22', 'expected_movement_id' => '501', 'idempotency_key' => $cle]]], json_encode([$r, $env]));
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '18', 'cle' => $cle]);
+verifie('comptage sans confirmation : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '1.5', 'confirme' => 1, 'cle' => $cle]);
+verifie('comptage décimal : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '3', 'confirme' => 1, 'cle' => 'court']);
+verifie('comptage sans clé : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('stock', ['id' => 12, 'compte' => '3', 'confirme' => 1, 'cle' => $cle]);
+verifie('produit au poids : ne se compte pas ici', $code === 400 && $env === [] && str_contains($r['error'], 'poids'));
+$GLOBALS['rep']['POST /panel/shops/3/inventory/11'] = [409, ['description' => 'INVENTORY_CONFLICT']];
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '18', 'confirme' => 1, 'cle' => $cle, 'attendu' => 9]);
+verifie('le stock a bougé : 409, à relire', $code === 409 && !empty($r['relire']) && count($env) === 1, json_encode([$code, $r]));
+$GLOBALS['jeton'] = null;
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1.80']);
+verifie('sans le compte du magasin : refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '3', 'confirme' => 1, 'cle' => $cle]);
+verifie('comptage sans le compte du magasin : refusé', $code === 403 && $env === []);
+$GLOBALS['jeton'] = 'j';
+[$r, $code] = ecrit('inconnue', []);
+verifie('action inconnue : 404', $code === 404);
+
+echo "\n$ok ok, $ko KO\n";
+exit($ko > 0 ? 1 : 0);

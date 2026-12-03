@@ -196,6 +196,7 @@ require __DIR__ . '/../../../panel/src/livraison.php';                 // Livrai
 require __DIR__ . '/../../../panel/src/achats.php';                    // Achats : matières, commandes fournisseurs, stock et inventaires, hors produit, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/caisse.php';                    // Caisse : tickets, corrections, contrôle, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/factures.php';                  // Factures : à facturer, différés, émises, Peppol, lus et écrits dans TF Buddy (03/12/2026)
+require __DIR__ . '/../../../panel/src/produits_tfb.php';              // Produits : tarifs, en caisse, périodes, stock, pertes, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/clients_nettoyage.php';        // Vendre › Clients › « Nettoyer la base » : la mise en forme des noms dans TF Buddy, annulable (28/11/2026)
 require __DIR__ . '/../../../panel/src/sms_formulaires.php';            // Les SMS des formulaires bureaux au franchisé et au siège (28/11/2026)
 require __DIR__ . '/../../../panel/src/bureaux_dev.php';                // Bureaux en développement : le questionnaire public du magasin, les demandes à valider (26/11/2026)             // Vendre › Clients : le module Klienci de TF Buddy, par les comptes du cockpit (25/11/2026)
@@ -274,6 +275,11 @@ try {
     if ($method === 'GET' && $path === '/dashboard/factures/document') {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
         ep_factures_document();   // sort le PDF, puis exit
+    }
+    // Les documents de Produits (03/12/2026) : tarifs, période, pertes (PDF), mouvements de stock (CSV) (panel/src/produits_tfb.php).
+    if ($method === 'GET' && $path === '/dashboard/produits/document') {
+        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
+        ep_produits_document();   // sort le document, puis exit
     }
     // Le PDF d'une offre client (15/11/2026) : celui que TF Buddy rend, tel quel (src/offres_client.php).
     if ($method === 'GET' && $path === '/exploitation/offres-client/pdf') {
@@ -483,6 +489,8 @@ function route(string $method, string $path): mixed
     if (($c = caiRoute($method, $path)) !== null) { return $c; }
     // Factures (03/12/2026) : le menu Finances › Factures et Paiements différés du panel TF Buddy (panel/src/factures.php).
     if (($c = facRoute($method, $path)) !== null) { return $c; }
+    // Produits (03/12/2026) : les menus Tarifs, Disponibilité à la vente, Périodes, Stock et Pertes du panel TF Buddy (panel/src/produits_tfb.php).
+    if (($c = pdtRoute($method, $path)) !== null) { return $c; }
     // Le compte TF Buddy du magasin (25/11/2026) : connexion au panel depuis le dashboard (panel/src/tfb_magasin.php).
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).
