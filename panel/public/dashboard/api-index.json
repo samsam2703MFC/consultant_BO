@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T07:50:45Z",
+ "genere": "2026-12-03T09:41:15Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -558,7 +558,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:939",
+     "source": "panel/src/clients_panel.php:943",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
@@ -1060,7 +1060,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1229"
+    "clients.js:1393"
    ],
    "magasin": true,
    "routes": [
@@ -1081,7 +1081,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1248"
+    "clients.js:1412"
    ],
    "magasin": true,
    "routes": [
@@ -1102,7 +1102,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1243"
+    "clients.js:1407"
    ],
    "magasin": true,
    "routes": [
@@ -1123,7 +1123,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1232"
+    "clients.js:1396"
    ],
    "magasin": true,
    "routes": [
@@ -1144,7 +1144,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:979"
+    "clients.js:980"
    ],
    "magasin": true,
    "routes": [
@@ -1186,7 +1186,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1239"
+    "clients.js:1403"
    ],
    "magasin": true,
    "routes": [
@@ -1260,7 +1260,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1271,14 +1271,14 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1116",
     "clients.js:115",
+    "clients.js:1265",
     "clients.js:131",
     "clients.js:151",
     "clients.js:602",
     "clients.js:613",
     "clients.js:624",
-    "clients.js:975"
+    "clients.js:976"
    ],
    "magasin": true,
    "routes": [
@@ -1288,7 +1288,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:939",
+     "source": "panel/src/clients_panel.php:943",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
@@ -1299,7 +1299,7 @@
     "POST"
    ],
    "fichiers": [
-    "clients.js:1110"
+    "clients.js:1259"
    ],
    "magasin": true,
    "routes": [
@@ -1309,7 +1309,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:939",
+     "source": "panel/src/clients_panel.php:943",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
@@ -1320,7 +1320,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1094"
+    "clients.js:1243"
    ],
    "magasin": true,
    "routes": [
@@ -1330,7 +1330,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1351,7 +1351,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1372,7 +1372,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1395,7 +1395,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1416,7 +1416,91 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/clients/tournees",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:1123"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/clients…",
+     "handler": "pclRoute",
+     "source": "panel/src/clients_panel.php:1218",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/clients/tournees/apercu",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:1049"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/clients…",
+     "handler": "pclRoute",
+     "source": "panel/src/clients_panel.php:1218",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/clients/tournees/codes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:1058"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/clients…",
+     "handler": "pclRoute",
+     "source": "panel/src/clients_panel.php:1218",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/clients/tournees/depart",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:1006"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/clients…",
+     "handler": "pclRoute",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]
@@ -1427,7 +1511,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1100"
+    "clients.js:1249"
    ],
    "magasin": true,
    "routes": [
@@ -1437,7 +1521,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:983",
+     "source": "panel/src/clients_panel.php:1218",
      "resume": ""
     }
    ]

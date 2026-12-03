@@ -67,6 +67,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   atelierby.be, landing du webshop) part dans TF Buddy (`delivery-interest`) ; une copie reste dans `panel_bureau_dev`
   (source `hors_zone`, route publique `POST /bureau-hors-zone`), au magasin le plus proche choisi par le visiteur. La base
   des zones est celle des tournées que le webshop publie (`/webshop/shops/{n}/delivery-zones`), montrées dans « Ce que voient vos clients ».
+  **Créer une tournée** (03/12/2026, maquette `docs/maquettes/bureau-creer-tournee` validée) : sous « Livré par » de l'étape
+  Sites de l'assistant « Ajouter un bureau », un assistant en quatre étapes crée la tournée **dans TF Buddy** (tous ses réglages :
+  `delivery-routes/save`, les horaires et fermetures du `delivery-hub`, l'aperçu `preview`), puis la choisit. Les tournées de la
+  page Commandes (`panel_tournee*`) n'y paraissent pas : « Livré par » ne liste que celles de TF Buddy.
   Sur chaque demande : « Créer le bureau » (l'assistant « Ajouter un bureau » pré-rempli, « Ajouter la société » à l'étape 1 ;
   le bureau créé, `…/reprendre` passe la demande `reprise`) et la poubelle (`…/effacer` : la copie seule, l'original reste dans
   TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026).

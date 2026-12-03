@@ -419,3 +419,29 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-tk-m.error { color: var(--stop); }
 .pcl-tk-nav { display: flex; justify-content: space-between; margin-top: 7px; }
 .pcl-tk-nav .linklike { padding: 2px 0; font-size: 11.5px; }
+
+/* « Créer une tournée » (03/12/2026, maquette docs/maquettes/bureau-creer-tournee) : le bouton sous « Livré par »,
+   puis l'assistant en quatre étapes par-dessus celui du bureau. */
+.pcl-t-bt { margin-top: -4px; }
+.pcl-t-bt .btn svg, .pcl-t-plus svg, .pcl-t-ferm .btn svg { width: 14px; height: 14px; }
+.pcl-fen .pcl-stepper.pcl-st4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2px 0 14px; padding: 0; border: 0; }
+.pcl-coul { display: flex; gap: 8px; align-items: center; height: 36px; }
+.pcl-coul button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
+.pcl-coul button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pcl-coul button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pcl-thor { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pcl-thor th { padding: 4px 6px 8px 0; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; }
+.pcl-thor th:nth-child(2) { padding-right: 14px; }
+.pcl-thor td { padding: 3px 6px 3px 0; }
+.pcl-thor td:first-child { padding-right: 8px; }
+.pcl-thor tr.is-off td:first-child { color: var(--muted); }
+.pcl-thor input:not([type="checkbox"]), .pcl-thor select, .pcl-t-ferm input, .pcl-t-ferm select { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); font: 13px 'Gotham', system-ui, sans-serif; }
+.pcl-thor input:disabled, .pcl-thor select:disabled { background: var(--table-head); color: var(--muted); }
+.pcl-t-ferm { display: grid; grid-template-columns: 150px 150px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pcl-t-arrets td { font-size: 12.5px; vertical-align: top; }
+.pcl-t-arrets b { font-weight: 500; }
+.pcl-t-arrets .pcl-aide { display: block; }
+.pcl-t-n { width: 22px; color: var(--muted); }
+.pcl-t-ap th { padding-bottom: 6px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; }
+.pcl-t-ap td { font-size: 15px; }
+@media (max-width: 720px) { .pcl-t-ferm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .pcl-t-ferm input[type="text"] { grid-column: 1 / -2; } }
