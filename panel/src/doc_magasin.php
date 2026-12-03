@@ -341,7 +341,15 @@ function dmCsv(string $fichier, array $entete, array $lignes): void
     $ecrire($entete);
     foreach ($lignes as $l) { $ecrire($l); }
     rewind($f);
-    $csv = (string) stream_get_contents($f);
+    dmCsvSortie((string) stream_get_contents($f), $fichier);
+}
+
+/**
+ * Sert un CSV tel quel, en téléchargement sous `$fichier`.csv, puis exit : la sortie commune des CSV du dashboard (le
+ * CSV composé par dmCsv, ceux de TF Buddy des Rapports et des mouvements de stock ; 03/12/2026, audit des doublons, B).
+ */
+function dmCsvSortie(string $csv, string $fichier): void
+{
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Length: ' . strlen($csv));
     header('X-Content-Type-Options: nosniff');

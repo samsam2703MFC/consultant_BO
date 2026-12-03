@@ -18,8 +18,8 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const esc = window.DashTfb.esc;
+  const maj = window.DashTfb.maj;
   const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements']];
   const JOURS = [[1, 'lun'], [2, 'mar'], [3, 'mer'], [4, 'jeu'], [5, 'ven'], [6, 'sam'], [7, 'dim']];
   const JOURS_L = { 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi', 7: 'dimanche' };
@@ -32,13 +32,9 @@
     D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, confirme: false, relance: false, stripe: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = p => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams({ shop: st.shop }).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (p, b) => tfb().then(h => fetch(st.api + p, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin',
-    body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(vuExpire)
-    .catch(e => { if (e.corps && e.corps.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { shopNombre: true, expire: 'post' });
+  const { get, post } = C;
 
   const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements' };
   function lire(cle, force) {
@@ -60,7 +56,7 @@
   }
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────── */
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
@@ -69,8 +65,7 @@
   function refus(D, err, quoi) {
     const texte = D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire et les modifier ici.`
       : (D && (D.texte || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = D && D.refus && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card cai-refus"><p>${esc(maj(texte))}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div></section>`;
+    return C.refus(maj(texte), D && D.refus);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -357,7 +352,7 @@
     switch (act) {
       case 'onglet': allerOnglet(v); break;
       case 'relire': st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.err = {}; st.B = null; st.msg = null; rendre(); charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.B = null; st.msg = null; rendre(); charger(true); }); break;
       case 'enregistrer': enregistrer(a.dataset.bloc); break;
       case 'cr-ajout': { garder(); const m = st.B[a.dataset.mode], der = m.creneaux[m.creneaux.length - 1], d = der ? mn(der.fin) : mn(m.debut);
         m.creneaux.push(d != null && d + (+m.duree || 60) <= 1440 ? { debut: hm(d), fin: hm(d + (+m.duree || 60)) } : { debut: '', fin: '' }); delete st.bmsg[a.dataset.mode]; rendre(); break; }

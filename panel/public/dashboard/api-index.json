@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T19:24:10Z",
+ "genere": "2026-12-03T19:57:26Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -178,7 +178,7 @@
      ],
      "chemin": "/analyse/produits/prix",
      "handler": "wr_analyse_produit_prix",
-     "source": "panel/src/prix_produit.php:290",
+     "source": "panel/src/prix_produit.php:287",
      "resume": "le prix testé hors TVA de la fiche produit (voir l'en-tête)."
     }
    ]
@@ -554,20 +554,11 @@
    "routes": [
     {
      "methodes": [
-      "POST"
-     ],
-     "chemin": "/dashboard/clients/bureaux/pdf",
-     "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:945",
-     "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
-    },
-    {
-     "methodes": [
       "GET"
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:845",
+     "source": "panel/src/achats.php:783",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     },
     {
@@ -576,7 +567,7 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:509",
+     "source": "panel/src/caisse.php:511",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     },
     {
@@ -585,7 +576,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:412",
+     "source": "panel/src/factures.php:413",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     },
     {
@@ -594,7 +585,7 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:416",
+     "source": "panel/src/produits_tfb.php:417",
      "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     },
     {
@@ -603,7 +594,7 @@
      ],
      "chemin": "/dashboard/production/document",
      "handler": "ep_production_document",
-     "source": "panel/src/production_tfb.php:301",
+     "source": "panel/src/production_tfb.php:302",
      "resume": ""
     },
     {
@@ -612,7 +603,7 @@
      ],
      "chemin": "/dashboard/preparation/document",
      "handler": "ep_preparation_document",
-     "source": "panel/src/preparation_tfb.php:311",
+     "source": "panel/src/preparation_tfb.php:312",
      "resume": ""
     },
     {
@@ -623,6 +614,15 @@
      "handler": "ep_rapports_document",
      "source": "panel/src/rapports_tfb.php:290",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
+    },
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/clients/bureaux/pdf",
+     "handler": "ep_clients_bureaux_pdf",
+     "source": "panel/src/clients_panel.php:945",
+     "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
   },
@@ -632,7 +632,7 @@
     "POST"
    ],
    "fichiers": [
-    "achats.js:63"
+    "achats.js:60"
    ],
    "magasin": true,
    "routes": [
@@ -642,7 +642,7 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:845",
+     "source": "panel/src/achats.php:783",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
@@ -653,7 +653,7 @@
     "GET"
    ],
    "fichiers": [
-    "achats.js:125"
+    "achats.js:123"
    ],
    "magasin": true,
    "routes": [
@@ -663,7 +663,7 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:845",
+     "source": "panel/src/achats.php:783",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
@@ -1356,7 +1356,7 @@
     "POST"
    ],
    "fichiers": [
-    "caisse.js:59"
+    "caisse.js:56"
    ],
    "magasin": true,
    "routes": [
@@ -1366,7 +1366,7 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:509",
+     "source": "panel/src/caisse.php:511",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     }
    ]
@@ -1377,7 +1377,7 @@
     "GET"
    ],
    "fichiers": [
-    "caisse.js:108"
+    "caisse.js:106"
    ],
    "magasin": true,
    "routes": [
@@ -1387,7 +1387,7 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:509",
+     "source": "panel/src/caisse.php:511",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     }
    ]
@@ -1470,8 +1470,8 @@
     "clients.js:607",
     "clients.js:618",
     "clients.js:629",
-    "livraison.js:436",
-    "livraison.js:445"
+    "livraison.js:432",
+    "livraison.js:441"
    ],
    "magasin": true,
    "routes": [
@@ -2237,7 +2237,7 @@
     "POST"
    ],
    "fichiers": [
-    "factures.js:56"
+    "factures.js:53"
    ],
    "magasin": true,
    "routes": [
@@ -2247,7 +2247,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:412",
+     "source": "panel/src/factures.php:413",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -2258,7 +2258,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:124"
+    "factures.js:122"
    ],
    "magasin": true,
    "routes": [
@@ -2268,7 +2268,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:412",
+     "source": "panel/src/factures.php:413",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -2279,10 +2279,10 @@
     "GET"
    ],
    "fichiers": [
-    "livraison.js:537",
-    "livraison.js:72",
-    "livraison.js:85",
-    "livraison.js:94"
+    "livraison.js:533",
+    "livraison.js:69",
+    "livraison.js:82",
+    "livraison.js:91"
    ],
    "magasin": true,
    "routes": [
@@ -2292,7 +2292,7 @@
      ],
      "chemin": "/dashboard/livraison…",
      "handler": "livRoute",
-     "source": "panel/src/livraison.php:752",
+     "source": "panel/src/livraison.php:749",
      "resume": ""
     }
    ]
@@ -2303,7 +2303,7 @@
     "GET"
    ],
    "fichiers": [
-    "livraison.js:215"
+    "livraison.js:211"
    ],
    "magasin": true,
    "routes": [
@@ -2313,7 +2313,7 @@
      ],
      "chemin": "/dashboard/livraison…",
      "handler": "livRoute",
-     "source": "panel/src/livraison.php:752",
+     "source": "panel/src/livraison.php:749",
      "resume": ""
     }
    ]
@@ -2409,8 +2409,7 @@
     "POST"
    ],
    "fichiers": [
-    "preparation.js:56",
-    "preparation.js:58"
+    "preparation.js:54"
    ],
    "magasin": true,
    "routes": [
@@ -2420,7 +2419,7 @@
      ],
      "chemin": "/dashboard/preparation/document",
      "handler": "ep_preparation_document",
-     "source": "panel/src/preparation_tfb.php:311",
+     "source": "panel/src/preparation_tfb.php:312",
      "resume": ""
     }
    ]
@@ -2431,7 +2430,7 @@
     "GET"
    ],
    "fichiers": [
-    "preparation.js:79"
+    "preparation.js:76"
    ],
    "magasin": true,
    "routes": [
@@ -2441,7 +2440,7 @@
      ],
      "chemin": "/dashboard/preparation/document",
      "handler": "ep_preparation_document",
-     "source": "panel/src/preparation_tfb.php:311",
+     "source": "panel/src/preparation_tfb.php:312",
      "resume": ""
     }
    ]
@@ -2452,7 +2451,7 @@
     "POST"
    ],
    "fichiers": [
-    "production-tfb.js:43"
+    "production-tfb.js:40"
    ],
    "magasin": true,
    "routes": [
@@ -2462,7 +2461,7 @@
      ],
      "chemin": "/dashboard/production/document",
      "handler": "ep_production_document",
-     "source": "panel/src/production_tfb.php:301",
+     "source": "panel/src/production_tfb.php:302",
      "resume": ""
     }
    ]
@@ -2473,7 +2472,7 @@
     "GET"
    ],
    "fichiers": [
-    "production-tfb.js:65"
+    "production-tfb.js:63"
    ],
    "magasin": true,
    "routes": [
@@ -2483,7 +2482,7 @@
      ],
      "chemin": "/dashboard/production/document",
      "handler": "ep_production_document",
-     "source": "panel/src/production_tfb.php:301",
+     "source": "panel/src/production_tfb.php:302",
      "resume": ""
     }
    ]
@@ -2494,7 +2493,7 @@
     "POST"
    ],
    "fichiers": [
-    "produits.js:53"
+    "produits.js:50"
    ],
    "magasin": true,
    "routes": [
@@ -2504,7 +2503,7 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:416",
+     "source": "panel/src/produits_tfb.php:417",
      "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     }
    ]
@@ -2515,7 +2514,7 @@
     "GET"
    ],
    "fichiers": [
-    "produits.js:89"
+    "produits.js:87"
    ],
    "magasin": true,
    "routes": [
@@ -2525,7 +2524,7 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:416",
+     "source": "panel/src/produits_tfb.php:417",
      "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     }
    ]
@@ -3660,7 +3659,7 @@
     "GET"
    ],
    "fichiers": [
-    "achats.js:84",
+    "achats.js:82",
     "dashboard.js:10896"
    ],
    "magasin": true,

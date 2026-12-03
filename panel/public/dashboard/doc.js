@@ -102,5 +102,6 @@
     return Promise.resolve();
   }
 
-  window.DashDoc = { ouvrir, fermer, _nomDe: nomDe };
+  // `telecharger(url, nom)` : le téléchargement d'un fichier sous son nom, partagé (03/12/2026, audit des doublons, partie B).
+  window.DashDoc = { ouvrir, fermer, telecharger, _nomDe: nomDe };
 })();

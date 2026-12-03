@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › Se former et aide › Assistance (03/12/2026, module 11 du transfert de TF Buddy ; Sam : « fais tout »).
  *
@@ -274,11 +276,11 @@ function astCorpsReseau(array $b, int $shop): array
 
 /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
 
-function astErreur(int $code, string $t): array { http_response_code($code); return ['ok' => false, 'error' => $t]; }
+function astErreur(int $code, string $t): array { return tfaErreur($code, $t); }
 /** Une lecture avec le compte du magasin s'il est là (et le bon), sinon avec celui du cockpit : [réponse, compte]. */
 function astLireOuCockpit(int $shop, string $p): array
 {
-    if (function_exists('tfbmJeton') && tfbmJeton() !== null && (btqShopDuJeton() ?? $shop) === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
+    if (tfaAvecMagasin() && (btqShopDuJeton() ?? $shop) === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
     $s = PanelApi::sondeGet($p, 25);
     return [['code' => (int) ($s['code'] ?? 0), 'corps' => $s['corps'] ?? null], 'cockpit'];
 }
@@ -344,7 +346,7 @@ function astCles(array $L): array { return array_map(static fn ($k, $v) => ['cle
  */
 function astCompteDemande(int $shop): array|string
 {
-    if ((function_exists('tfbmJeton') && tfbmJeton() !== null) || !function_exists('hdkEnvoi')) { return btqBonMagasin($shop, 'les demandes aux consultants') ?? 'magasin'; }
+    if (tfaAvecMagasin() || !function_exists('hdkEnvoi')) { return btqBonMagasin($shop, 'les demandes aux consultants') ?? 'magasin'; }
     return 'cockpit';
 }
 /** Le suivi du consultant (con_hdk_demande, con_hdk_mission) ajouté aux demandes : urgente, réponse prévue, visite. */

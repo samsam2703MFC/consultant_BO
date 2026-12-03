@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
 require_once __DIR__ . '/commandes_etat.php';   // l'état d'une commande, le même que la Liste (03/12/2026)
 
 /**
@@ -405,18 +406,6 @@ function prpDocFiches(array $C, array $m, string $date, bool $une): string
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function prpJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'commandes', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
-
-/** Un refus de TF Buddy, dit au magasin (409 : relire). */
-function prpEchec(array $r, string $quoi, string $conflit): array
-{
-    if (empty($r['refus']) && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . $conflit, 'relire' => true]; }
-    return achEchec($r, $quoi);
-}
-
 /** Le client choisi : un client de ce magasin (particulier ou entreprise) ; [id, nom] ou null. */
 function prpClient(int $shop, $id): ?array
 {
@@ -505,8 +494,8 @@ function wr_preparation(string $action): array
             if (!in_array($de . '>' . $vers, PRP_PASSAGES, true)) { return $mal('ce passage n’existe pas (nouvelle → en production → prête, un pas en arrière)'); }
             if ($emp === null) { return achSansMagasin('changer l’état d’une commande'); }
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/orders/' . $id . '/preparation-status', ['expected_status' => $de, 'target_status' => $vers]);
-            if (!$ok) { return prpEchec($r, 'ce changement', 'la commande a changé d’état depuis la lecture : relisez.'); }
-            prpJournal($shop, 'commande n° ' . $id . ' : ' . PRP_ETATS[$de][1] . ' → ' . PRP_ETATS[$vers][1]);
+            if (!$ok) { return tfaEchec($r, 'ce changement', [], 'la commande a changé d’état depuis la lecture : relisez.'); }
+            tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . PRP_ETATS[$de][1] . ' → ' . PRP_ETATS[$vers][1]);
             return ['ok' => true, 'id' => $id, 'statut' => $vers, 'etat' => PRP_ETATS[$vers][0], 'etatTexte' => PRP_ETATS[$vers][1]];
         }
         case 'creer': {
@@ -529,7 +518,7 @@ function wr_preparation(string $action): array
             $c = $r['corps'] ?? null;
             $nid = (int) (is_array($c) ? ($c['id'] ?? $c['data']['id'] ?? $c['id_order'] ?? 0) : 0) ?: null;
             $tot = round(array_sum(array_column($L, 'total_gross_value_after_discount')), 2);
-            prpJournal($shop, 'nouvelle commande' . ($nid ? ' n° ' . $nid : '') . ' pour ' . $cl[1] . ', retrait le ' . dmDate(substr($retrait, 0, 10)) . ' à ' . substr($retrait, 11, 5) . ' (' . count($L) . ' ligne' . (count($L) > 1 ? 's' : '') . ', ' . number_format($tot, 2, ',', ' ') . ' €)');
+            tfaJournal('commandes', $shop, 'nouvelle commande' . ($nid ? ' n° ' . $nid : '') . ' pour ' . $cl[1] . ', retrait le ' . dmDate(substr($retrait, 0, 10)) . ' à ' . substr($retrait, 11, 5) . ' (' . count($L) . ' ligne' . (count($L) > 1 ? 's' : '') . ', ' . number_format($tot, 2, ',', ' ') . ' €)');
             return ['ok' => true, 'id' => $nid, 'client' => $cl[1], 'retrait' => substr($retrait, 0, 16), 'montant' => $tot];
         }
         case 'modifier': case 'client': case 'bon': case 'supprimer': {
@@ -542,7 +531,7 @@ function wr_preparation(string $action): array
                 if ($e['_payee']) { http_response_code(409); return ['error' => 'Cette commande est payée : elle ne se supprime pas (passez par la caisse).']; }
                 [$ok, $r] = achEcrire('DELETE', '/client-orders/' . $id, []);
                 if (!$ok) { return achEchec($r, 'cette suppression'); }
-                prpJournal($shop, 'commande n° ' . $id . ' de ' . $e['_commande']['client'] . ' supprimée');
+                tfaJournal('commandes', $shop, 'commande n° ' . $id . ' de ' . $e['_commande']['client'] . ' supprimée');
                 return ['ok' => true, 'id' => $id];
             }
             $corps = [];
@@ -568,7 +557,7 @@ function wr_preparation(string $action): array
             }
             [$ok, $r] = achEcrire('PATCH', '/client-orders/' . $id, $corps);
             if (!$ok) { return achEchec($r, 'ce changement'); }
-            prpJournal($shop, 'commande n° ' . $id . ' : ' . ['modifier' => 'modifiée', 'client' => 'client changé', 'bon' => 'bon de commande changé'][$action]);
+            tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . ['modifier' => 'modifiée', 'client' => 'client changé', 'bon' => 'bon de commande changé'][$action]);
             return ['ok' => true, 'id' => $id];
         }
         case 'reglages': {
@@ -579,8 +568,8 @@ function wr_preparation(string $action): array
             if (!is_numeric($b['version'] ?? null) || (int) $b['version'] < 0) { return $mal('version manquante : relisez'); }
             if ($emp === null) { return achSansMagasin('changer l’heure limite des commandes'); }
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/preparation-settings', ['cutoff_time' => $h, 'timezone' => $tz, 'version' => (int) $b['version']]);
-            if (!$ok) { return prpEchec($r, 'cette heure limite', 'quelqu’un l’a changée depuis la lecture : relisez.'); }
-            prpJournal($shop, 'heure limite des commandes : ' . $h . ' (' . $tz . ')');
+            if (!$ok) { return tfaEchec($r, 'cette heure limite', [], 'quelqu’un l’a changée depuis la lecture : relisez.'); }
+            tfaJournal('commandes', $shop, 'heure limite des commandes : ' . $h . ' (' . $tz . ')');
             return ['ok' => true, 'heure' => $h, 'fuseau' => $tz];
         }
     }

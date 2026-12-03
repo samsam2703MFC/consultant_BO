@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › Marketing › Mon marketing · Campagnes locales, et Mon catalogue · Supports marketing
  * (03/12/2026, module 10 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -446,7 +448,7 @@ function cpgCampagnes(int $shop): array
     $L = is_array($x['campaigns'] ?? null) ? $x['campaigns'] : (array_is_list($x) ? $x : []);
     return [array_map(static fn ($c) => cpgCampagneDe($c, $shop), array_values(array_filter($L, 'is_array'))), null];
 }
-function cpgErreur(int $code, string $t): array { http_response_code($code); return ['ok' => false, 'error' => $t]; }
+function cpgErreur(int $code, string $t): array { return tfaErreur($code, $t); }
 
 /* ── Les lectures ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -497,7 +499,7 @@ function ep_campagnes_fiche(int $shop): array
 /** GET /dashboard/supports : les supports marketing du magasin et leurs types. */
 function ep_supports(int $shop): array
 {
-    $magasin = function_exists('tfbmJeton') && tfbmJeton() !== null;
+    $magasin = tfaAvecMagasin();
     $lire = static function (string $p) use ($magasin): array {
         if ($magasin) { $r = tfbmAppel('GET', $p); } else { $s = PanelApi::sondeGet($p, 25); $r = ['code' => (int) ($s['code'] ?? 0), 'corps' => $s['corps'] ?? null]; }
         return $r ?? ['code' => 0, 'corps' => null];

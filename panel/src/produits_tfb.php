@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
 
 /**
  * Dashboard magasin › Vendre › PRODUITS, les onglets repris de TF Buddy (03/12/2026, module 4 du transfert ; Sam :
@@ -495,9 +496,7 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']));
             if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
-            header('Content-Type: text/csv; charset=utf-8'); header('Content-Length: ' . strlen($raw)); header('X-Content-Type-Options: nosniff');
-            header('Content-Disposition: attachment; filename="Mouvements_' . $du . '_' . $au . '.csv"');
-            echo $raw; exit;
+            dmCsvSortie($raw, 'Mouvements_' . $du . '_' . $au);
         default:
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
@@ -598,19 +597,8 @@ function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail):
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function pdtEchec(array $r, string $quoi): array
-{
-    $c = $r['corps'] ?? null;
-    $nom = is_array($c) ? strtoupper(pclTexte($c['description'] ?? $c['message'] ?? $c['code'] ?? '')) : '';
-    if (empty($r['refus']) && isset(PDT_ERREURS[$nom])) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . PDT_ERREURS[$nom] . '.', 'relire' => true]; }
-    if (empty($r['refus']) && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . PDT_ERREURS['STOCK_CONFLICT'] . '.', 'relire' => true]; }
-    return achEchec($r, $quoi);
-}
-
-function pdtJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'produits', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
+/** Un refus de TF Buddy sur une écriture des Produits (ses refus nommés, puis le conflit de stock), dit au magasin. */
+function pdtEchec(array $r, string $quoi): array { return tfaEchec($r, $quoi, PDT_ERREURS, PDT_ERREURS['STOCK_CONFLICT'] . '.'); }
 
 /** POST /dashboard/produits/{action}. */
 function wr_produits(string $action): array
@@ -657,7 +645,7 @@ function wr_produits(string $action): array
             [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
             if (!$ok) { return pdtEchec($r, 'ce comptage'); }
             $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
-            pdtJournal($shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
+            tfaJournal('produits', $shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
             return ['ok' => true, 'id' => $id, 'nom' => $s['nom'], 'stock' => pdtNb($c['in_stock'] ?? null) ?? (float) $t, 'avant' => $s['stock']];
         }
     }

@@ -24,8 +24,8 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const esc = window.DashTfb.esc;
+  const maj = window.DashTfb.maj;
   const nf = (v, d) => (v == null || v === '' || isNaN(v)) ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 2 : d }).format(+v).replace(/[  ]/g, ' ');
   const eur = v => (v == null || v === '' || isNaN(v)) ? '—' : nf(v, 2) + ' €';
   const dt = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
@@ -43,13 +43,13 @@
   }
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = st => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(st, d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (st, p, q) => tfb(st).then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, q || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
-    .then(json).then(d => vuExpire(st, d)).catch(e => { vuExpire(st, e.corps); throw e; });
-  const post = (st, p, b) => tfb(st).then(h => fetch(st.api + p, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin',
-    body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(d => vuExpire(st, d)).catch(e => { vuExpire(st, e.corps); throw e; });
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026), un par
+  // état (campagnes, supports) ; une erreur qui dit la session périmée l'oublie aussi.
+  const CL = {};
+  const cl = st => CL[st.mode] || (CL[st.mode] = window.DashTfb.client(st, { shopNombre: true, expire: 'tout' }));
+  const get = (st, p, q) => cl(st).get(p, q);
+  const post = (st, p, b) => cl(st).post(p, b);
+  const K = window.DashTfb.client({});   // les cartes communes, qui ne lisent pas l'état
 
   function charger(st, force) {
     if (st.lit || (st.D && !force)) { return; }
@@ -67,7 +67,7 @@
   }
 
   /* ── Les morceaux communs ───────────────────────────────────────────────────────────────────── */
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => K.attente(t);
   function message(st) {
     const m = st.msg;
     return m ? `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}" role="status">${esc(maj(m.err || m.texte))}</div>` : '';
@@ -75,8 +75,7 @@
   function refus(D, err, quoi) {
     const texte = D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire et les modifier ici.`
       : (D && (D.texte || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
-    const connecter = D && D.refus && window.DashTfb ? '<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : '';
-    return `<section class="card cai-refus"><p>${esc(maj(texte))}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div></section>`;
+    return K.refus(maj(texte), D && D.refus);
   }
   const statut = c => `<span class="${STATUT_CL[c.statut] || ''}">${esc(c.statutNom)}</span>`;
   const portee = c => c.local ? 'Locale' : (c.reseau ? 'Réseau' : 'Autre boutique');
@@ -510,7 +509,7 @@
     const ed = st.ed;
     switch (a.dataset.act) {
       case 'relire': st.D = null; st.err = null; if (st.vue === 'fiche' && st.fiche && st.fiche.campagne) { chargerFiche(st, st.fiche.campagne.id); } rendre(st); charger(st, true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = null; st.msg = null; st.vue = 'liste'; st.ed = null; rendre(st); charger(st, true); }); } break;
+      case 'tfb-connecter': cl(st).connecter(() => { st.D = null; st.msg = null; st.vue = 'liste'; st.ed = null; rendre(st); charger(st, true); }); break;
       case 'filtre': st.f.statut = a.dataset.v; rendre(st); break;
       case 'liste': st.vue = 'liste'; st.ed = null; st.msg = null; rendre(st); charger(st, false); break;
       case 'fiche': st.vue = 'fiche'; st.msg = null; chargerFiche(st, +a.dataset.id); break;

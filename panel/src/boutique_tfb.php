@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › Marketing › Boutique en ligne (03/12/2026, module 9 du transfert de TF Buddy ; Sam : « fais tout »).
  *
@@ -370,41 +372,21 @@ function btqDemandesDe($d): array
 /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
 
 /** Un appel avec le compte du magasin, lui seul : null sans lui. */
-function btqMagasin(string $m, string $chemin, ?array $corps = null, int $timeout = 30): ?array
-{
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return null; }
-    return tfbmAppel($m, $chemin, $corps, $timeout);
-}
+function btqMagasin(string $m, string $chemin, ?array $corps = null, int $timeout = 30): ?array { return tfaMagasin($m, $chemin, $corps, $timeout); }
 function btqChemin(int $shop, string $s): string { return '/panel/shops/' . $shop . '/' . $s; }
-function btqOk(?array $r): bool
-{
-    $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
-    return $r !== null && $r['code'] >= 200 && $r['code'] < 300 && !(array_key_exists('success', $c) && $c['success'] === false);
-}
+function btqOk(?array $r): bool { return tfaOk($r); }
 function btqSansMagasin(string $quoi): array
 {
-    http_response_code(403);
-    $t = 'TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).';
-    return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
+    return tfaRefusMagasin('TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).');
 }
 /** Le magasin que porte le jeton du magasin (lu sans vérifier, TF Buddy le vérifie) ; null s'il n'en dit rien. */
-function btqShopDuJeton(): ?int
-{
-    $j = function_exists('tfbmJeton') ? tfbmJeton() : null;
-    $c = $j !== null && function_exists('tfbmCharge') ? tfbmCharge($j) : null;
-    foreach (['shop', 'id_shop', 'shop_id'] as $k) { if (is_array($c) && isset($c[$k]) && is_numeric($c[$k])) { return (int) $c[$k]; } }
-    return null;
-}
+function btqShopDuJeton(): ?int { return tfaDuJeton(['shop', 'id_shop', 'shop_id'], false); }
 /** Le compte du magasin, et le bon (TF Buddy ne compare pas toujours le magasin au jeton) : null si c’est lui ; le refus sinon. */
 function btqBonMagasin(int $shop, string $quoi): ?array
 {
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return btqSansMagasin($quoi); }
+    if (!tfaAvecMagasin()) { return btqSansMagasin($quoi); }
     $s = btqShopDuJeton();
-    if ($s !== null && $s !== $shop) {
-        http_response_code(403);
-        $t = 'Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.';
-        return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
-    }
+    if ($s !== null && $s !== $shop) { return tfaRefusMagasin('Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
     return null;
 }
 /** Le refus de TF Buddy, dit en clair. Le corps envoyé (avec un mot de passe) n'y figure jamais. */

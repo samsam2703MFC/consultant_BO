@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /*
  * LE PRIX DE VENTE D'UN MAGASIN — un seul écrivain (03/12/2026, audit des doublons, doublon 4 ;
  * panel/docs/maquettes/prix-un-ecrivain). Deux entrées, deux angles, une seule fonction qui écrit (pxpEcrire) :
@@ -228,11 +230,6 @@ function pxpRelire(int $shop, array $c, array $reponse): array
     return [$v !== null && $v > 0 ? $v : null, $m];
 }
 
-function pxpJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'produits', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
-
 /**
  * L'UNIQUE écrivain du prix de vente d'un magasin. $ttc (les Tarifs) ou $ht (la fiche) ; $portion pour une portion ;
  * $depuis : « tarifs » ou « fiche », pour le journal. L'aperçu lit et calcule sans rien écrire, et dit si le compte du
@@ -278,7 +275,7 @@ function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, 
             [(string) $shop, $pid, mb_substr($c['nom'] !== '' ? $c['nom'] : 'produit ' . $pid, 0, 190), $p['avant'], $ecrit, $ht ?? round($ecrit / $p['part'] / (1 + $tva / 100), 4), $tva,
                 (int) ($rep['code'] ?? 0), $resultat, mb_substr($message, 0, 400), date('Y-m-d H:i:s'), is_array($qui) && isset($qui['nom']) ? mb_substr((string) $qui['nom'], 0, 120) : null]);
     } catch (Throwable $ex) { /* la trace ne bloque pas l'écriture */ }
-    pxpJournal($shop, 'prix de ' . $c['nom'] . ' (' . $depuis . ') : ' . ($p['avant'] === null ? '—' : number_format((float) $p['avant'], 2, ',', ' ')) . ' → '
+    tfaJournal('produits', $shop, 'prix de ' . $c['nom'] . ' (' . $depuis . ') : ' . ($p['avant'] === null ? '—' : number_format((float) $p['avant'], 2, ',', ' ')) . ' → '
         . number_format($ecrit, 2, ',', ' ') . ' € · ' . $resultat);
     if ($resultat === 'ok' && class_exists('PanelApi') && method_exists('PanelApi', 'oublierDispo')) { PanelApi::oublierDispo(); }
     if ($echec !== null) { return ['error' => $message, 'resultat' => $resultat] + $echec + $base; }

@@ -317,16 +317,10 @@ function ep_rapports_document(): void
     rptSortieCsv($csv, $nom);
 }
 
-/** Sert un CSV, puis exit. */
+/** Sert un CSV sous un nom nettoyé, puis exit (dmCsvSortie). */
 function rptSortieCsv(string $csv, string $nom): void
 {
-    $nom = preg_replace('/[^A-Za-z0-9._-]+/', '-', $nom) ?: 'rapport';
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Length: ' . strlen($csv));
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: attachment; filename="' . $nom . '.csv"');
-    echo $csv;
-    exit;
+    dmCsvSortie($csv, preg_replace('/[^A-Za-z0-9._-]+/', '-', $nom) ?: 'rapport');
 }
 
 /** Une valeur d'objectif lisible. */

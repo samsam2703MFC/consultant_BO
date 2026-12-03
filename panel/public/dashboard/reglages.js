@@ -18,8 +18,8 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const esc = window.DashTfb.esc;
+  const maj = window.DashTfb.maj;
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const JOURS = [[1, 'lundi'], [2, 'mardi'], [3, 'mercredi'], [4, 'jeudi'], [5, 'vendredi'], [6, 'samedi'], [7, 'dimanche']];
   const ONGLETS = [['appareils', 'Appareils'], ['etiquettes', 'Imprimante d’étiquettes'], ['vente', 'Paramètres de vente'], ['modeles', 'Modèles de messages'], ['profil', 'Mon profil'], ['abonnement', 'Abonnement']];
@@ -30,13 +30,9 @@
     f: {}, modele: { type: 'invoice', langue: 'fr' }, compQ: '', aboOuvert: false };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, q) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, q || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (p, b) => tfb().then(h => fetch(st.api + p, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin',
-    body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(vuExpire)
-    .catch(e => { if (e.corps && e.corps.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { shopNombre: true, expire: 'post' });
+  const { get, post } = C;
 
   const ROUTE = { appareils: '/dashboard/reglages/appareils', etiquettes: '/dashboard/reglages/etiquettes', vente: '/dashboard/reglages/vente',
     modeles: '/dashboard/reglages/modeles', profil: '/dashboard/reglages/profil', abonnement: '/dashboard/reglages/abonnement' };
@@ -70,12 +66,11 @@
   const nf = (n, d) => Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const fE = (n, dev) => n == null ? '—' : nf(n, 2) + (dev && dev !== 'EUR' ? ' ' + dev : ' €');
   function date(d) { if (!d) { return '—'; } const [a, m, j] = d.slice(0, 10).split('-'); return `${+j} ${MOIS[+m - 1]} ${a}`; }
-  const attente = t => `<div class="cai-vide card">${esc(t)}</div>`;
+  const attente = t => C.attente(t);
   function message() { const m = st.msg; return m ? `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}" role="status">${esc(maj(m.err || m.texte))}</div>` : ''; }
   function refus(D, err) {
     const t = D && D.refus ? (D.texte || 'TF Buddy n’ouvre ces réglages qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).') : (D && (D.texte || D.error)) || err || 'TF Buddy ne répond pas.';
-    const connecter = D && D.refus && window.DashTfb ? '<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : '';
-    return `<section class="card cai-refus"><p>${esc(maj(t))}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div></section>`;
+    return C.refus(maj(t), D && D.refus);
   }
   const occupe = k => st.occ === k ? ' is-busy' : '';
   const dis = () => st.occ ? ' disabled' : '';
@@ -253,7 +248,7 @@
     switch (a) {
       case 'onglet': if (b.dataset.v !== st.onglet) { st.onglet = b.dataset.v; st.msg = null; if (st.onOnglet) { st.onOnglet(st.onglet); } rendre(); charger(false); } break;
       case 'relire': st.D[st.onglet] = null; st.msg = null; charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.D = {}; st.msg = null; charger(true); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.msg = null; charger(true); }); break;
       case 'appareils-ok': ecrire('appareils', '/dashboard/reglages/appareils', { appareil: st.f.imprimante }, 'appareils'); break;
       case 'etiquettes-ok': ecrire('etiquettes', '/dashboard/reglages/etiquettes', st.f.etiquettes, 'etiquettes'); break;
       case 'menus-ok': ecrire('vente', '/dashboard/reglages/vente/menus', { jours: st.f.jours }, 'menus'); break;

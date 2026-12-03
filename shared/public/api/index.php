@@ -272,40 +272,28 @@ try {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
         ep_clients_bureaux_pdf();   // sort le PDF, puis exit
     }
-    // Les PDF d'Achats (03/12/2026) : commande, demande d'achat, inventaire, tarif, tels que TF Buddy les rend (panel/src/achats.php).
-    if ($method === 'GET' && $path === '/dashboard/achats/document') {
+    // Les documents des modules repris de TF Buddy (03/12/2026), chacun sorti par son module, puis exit ; une table
+    // (audit des doublons, partie B, 03/12/2026), le même refus d'accès pour tous :
+    //   achats       commande, demande d'achat, inventaire, tarif, tels que TF Buddy les rend (panel/src/achats.php)
+    //   caisse       le reçu d'un ticket (sa facture s'il est facturé), une correction, le rapport du Contrôle (caisse.php)
+    //   factures     une facture, une note de crédit, le récapitulatif d'un mois (factures.php)
+    //   produits     tarifs, période, pertes (PDF), mouvements de stock (CSV) (produits_tfb.php)
+    //   production   la liste de production : le modèle de la semaine en PDF (production_tfb.php)
+    //   preparation  les fiches de préparation et de production, ou le PDF d'une tournée de TF Buddy (preparation_tfb.php)
+    //   rapports     les rapports de ventes de TF Buddy, tels quels, et les objectifs du mois composés (rapports_tfb.php)
+    $docTfb = $method !== 'GET' ? null : match (true) {
+        $path === '/dashboard/achats/document'      => ep_achats_document(...),
+        $path === '/dashboard/caisse/document'      => ep_caisse_document(...),
+        $path === '/dashboard/factures/document'    => ep_factures_document(...),
+        $path === '/dashboard/produits/document'    => ep_produits_document(...),
+        $path === '/dashboard/production/document'  => ep_production_document(...),
+        $path === '/dashboard/preparation/document' => ep_preparation_document(...),
+        $path === '/dashboard/rapports/document'    => ep_rapports_document(...),
+        default => null,
+    };
+    if ($docTfb !== null) {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_achats_document();   // sort le PDF, puis exit
-    }
-    // Les PDF de la Caisse (03/12/2026) : le reçu d'un ticket (sa facture s'il est facturé), une correction, le rapport du Contrôle (panel/src/caisse.php).
-    if ($method === 'GET' && $path === '/dashboard/caisse/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_caisse_document();   // sort le PDF, puis exit
-    }
-    // Les PDF des Factures (03/12/2026) : une facture, une note de crédit, le récapitulatif d'un mois (panel/src/factures.php).
-    if ($method === 'GET' && $path === '/dashboard/factures/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_factures_document();   // sort le PDF, puis exit
-    }
-    // Les documents de Produits (03/12/2026) : tarifs, période, pertes (PDF), mouvements de stock (CSV) (panel/src/produits_tfb.php).
-    if ($method === 'GET' && $path === '/dashboard/produits/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_produits_document();   // sort le document, puis exit
-    }
-    // La liste de production (03/12/2026) : le modèle de la semaine en PDF (panel/src/production_tfb.php).
-    if ($method === 'GET' && $path === '/dashboard/production/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_production_document();   // sort le PDF, puis exit
-    }
-    // Les fiches de préparation et de production (03/12/2026) : composées, ou le PDF d'une tournée de TF Buddy (panel/src/preparation_tfb.php).
-    if ($method === 'GET' && $path === '/dashboard/preparation/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_preparation_document();   // sort le PDF, puis exit
-    }
-    // Les rapports de ventes de TF Buddy, tels quels, et les objectifs du mois composés (03/12/2026, panel/src/rapports_tfb.php).
-    if ($method === 'GET' && $path === '/dashboard/rapports/document') {
-        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
-        ep_rapports_document();   // sort le fichier, puis exit
+        $docTfb();   // sort le document, puis exit
     }
     // Le PDF d'une offre client (15/11/2026) : celui que TF Buddy rend, tel quel (src/offres_client.php).
     if ($method === 'GET' && $path === '/exploitation/offres-client/pdf') {

@@ -72,6 +72,8 @@ Mon catalogue ; Rapports et Semaine/Mois/Année ; Factures et Trésorerie ; Cais
 | Faible | `cpgHttps`/`astHttps`, `cpgDonnees`/`btqDonnees`/`achObjet`, `cpgDate`/`achDate`, six décodeurs de data-URL | garder un seul de chaque |
 | Faible | `caisse.css` reprend 27 règles d'`achats.css` ; huit modules utilisent `.cai-*` | une feuille commune au préfixe neutre |
 
+→ fait (03/12/2026) : le client commun `DashTfb.client` (14 écrans), `panel/src/tfb_appel.php` (appel, lecture, écriture, refus sans magasin, `tfaEchec`, `tfaErreur`, `tfaJournal` ; les anciens noms en enveloppes), la table des sept documents du routeur, `dmCsvSortie`, les `.hd-*` morts retirés ; sans effet visible (106 écrans au même HTML, `panel/docs/maquettes/mise-en-commun/`). Pas mis en commun, le comportement changerait : `cpgHttps`/`astHttps`, `cpgDonnees`/`btqDonnees`/`achObjet`, `cpgDate`/`achDate`, les décodeurs de data-URL, `btqEchec`/`pstEchec`, la feuille commune `caisse.css`/`achats.css` (détail dans le `LISEZMOI.md` de la maquette).
+
 **Déjà fait (03/12/2026, module 12)** : la vérification « le jeton est celui de ce magasin » est une seule fonction
 (`btqBonMagasin`, `btqShopDuJeton`), partagée par l'Assistance et les Redevances ; le contrôle de l'adresse Stripe
 (`btqStripeUrl`) est partagé par la Boutique en ligne et les Redevances.
