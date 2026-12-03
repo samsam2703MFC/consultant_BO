@@ -215,5 +215,14 @@ $d = mstDeplacement(['6220', '6000', '1300', '5030'], $z, null, 1);
 ok($d['retirer'] === ['6220', '6000'] && $d['poser'] === [], 'hors zone : seuls les codes de son Master sortent');
 ok(mstDeplacement(['5030'], $z, null, null) === ['retirer' => [], 'poser' => [], 'pris' => []], 'hors zone déjà : rien');
 
+// --- le magasin pilote ----------------------------------------------------------------------------------------------------
+ok(mstPilote('12') === ['12', null] && mstPilote('p3') === ['p3', null] && mstPilote(7) === ['7', null] && mstPilote(null) === [null, null], 'pilote : un magasin, un magasin à ouvrir, ou aucun');
+ok(mstPilote('x; DROP')[1] !== null && mstPilote(['1'])[1] !== null, 'pilote illisible : refusé');
+ok(mstPiloteDuCheptel('5', ['3', '5'], []) === '5' && mstPiloteDuCheptel('p7', ['3'], ['p7']) === 'p7', 'le pilote dans le cheptel');
+ok(mstPiloteDuCheptel('4', ['3', '5'], []) === null && mstPiloteDuCheptel(null, ['3'], []) === null, 'un pilote sorti du cheptel ne compte plus');
+$pp = $p; $pp['masters'][0]['pilote'] = '5'; $pp['masters'][1]['pilote'] = '3';
+$Dp = mstCalcul($pp);
+ok($Dp['masters'][0]['pilote'] === '5' && $Dp['masters'][1]['pilote'] === null, 'le calcul : Sombreffe pilote de A ; Gosselies n’est pas chez B');
+
 echo "\n" . ($n - $ko) . " / $n\n";
 exit($ko ? 1 : 0);

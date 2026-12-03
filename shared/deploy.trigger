@@ -519,3 +519,4 @@
 2026-12-03T19:35:45Z Franchisés Master : la carte de Zones & cheptels en Belgique entière (au choix avec les zones)
 2026-12-03T19:38:51Z Franchisés Master : les provinces à cocher au-dessus de la carte de Zones & cheptels
 2026-12-03T19:51:04Z Franchisés Master : le bonus annuel devient trimestriel (0,5 % du CA HT du trimestre, versé le mois suivant)
+2026-12-03T20:24:19Z Franchisés Master : le magasin pilote de chaque Master, une boule en or sur la carte

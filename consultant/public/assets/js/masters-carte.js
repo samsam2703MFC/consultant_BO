@@ -84,10 +84,13 @@ const escS = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&a
  *   cadre: [cp…]         les codes à montrer en entier (sinon tous ceux des zones et des magasins) ; marge : en degrés
  *   zones: [{id, couleur, cps: [cp…], edition}]          les zones des Masters (l'édition les peint plus fort)
  *   chalandises: [{cps: [cp…]}]                         les zones de chalandise des magasins, en tirets
- *   points: [{cp, nom, couleur, creux}]                les magasins (creux : à ouvrir)
+ *   points: [{cp, nom, couleur, creux, pilote}]        les magasins (creux : à ouvrir ; pilote : la boule en or)
  *   clic: 'data-h="…"'                                  rend chaque code cliquable (son attribut data-cp)
  *   largeur }
  */
+/** La boule en or du magasin pilote : un dégradé, posé une fois par carte qui en a une. */
+const OR = '<defs><radialGradient id="mzOr" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#FFF4B8"/><stop offset=".45" stop-color="#E2B23A"/><stop offset="1" stop-color="#9A6E12"/></radialGradient></defs>';
+
 export function carteSvg(G, o){
   o = o || {};
   const L = o.largeur || 760;
@@ -133,11 +136,12 @@ export function carteSvg(G, o){
   const tirets = chal.filter(c => c.cps.length).map(c => `<path d="${bord(c.cps)}" fill="none" stroke="#3a3530" stroke-opacity=".7" stroke-width="1.3" stroke-dasharray="4 3" pointer-events="none"/>`).join('');
   const points = pts.filter(p => G.parCp[p.cp]).map(p => {
     const [la, ln] = G.parCp[p.cp].centre, xy = px(ln, la).split(' ').map(Number);
-    // Un magasin à ouvrir : un cercle creux de la couleur de son Master.
-    const rond = p.creux ? `<circle cx="${xy[0]}" cy="${xy[1]}" r="5.5" fill="#fff" stroke="${p.couleur || '#7a736a'}" stroke-width="2.6"/>`
+    // Le magasin pilote d'un Master : une boule en or cerclée de sa couleur. Un magasin à ouvrir : un cercle creux.
+    const rond = p.pilote ? `<circle cx="${xy[0]}" cy="${xy[1]}" r="8.5" fill="url(#mzOr)" stroke="${p.couleur || '#7a736a'}" stroke-width="2.2"/>`
+      : p.creux ? `<circle cx="${xy[0]}" cy="${xy[1]}" r="5.5" fill="#fff" stroke="${p.couleur || '#7a736a'}" stroke-width="2.6"/>`
       : `<circle cx="${xy[0]}" cy="${xy[1]}" r="6.5" fill="${p.couleur || '#7a736a'}" stroke="#fff" stroke-width="2.2"/>`;
     return `<g pointer-events="none">${rond}
       <text x="${xy[0] + 10}" y="${xy[1] + 4}" font-size="12.5" font-weight="700" fill="#1c1a17" paint-order="stroke" stroke="#fff" stroke-width="3.5">${escS(p.nom)}</text></g>`;
   }).join('');
-  return `<svg class="mz-svg" viewBox="0 0 ${L} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Gotham, system-ui, sans-serif"${o.clic ? ' ' + o.clic : ''}>${fond}${bords}${tirets}${points}</svg>`;
+  return `<svg class="mz-svg" viewBox="0 0 ${L} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Gotham, system-ui, sans-serif"${o.clic ? ' ' + o.clic : ''}>${pts.some(p => p.pilote) ? OR : ''}${fond}${bords}${tirets}${points}</svg>`;
 }

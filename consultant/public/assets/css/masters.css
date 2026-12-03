@@ -161,3 +161,8 @@
 .mz-provs label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .mz-provs input{margin:0;accent-color:var(--ink)}
 .mz-cadre .mz-seg{flex:none}
+/* Le magasin pilote de chaque Master : la boule en or (03/12/2026). */
+.mz-boule{display:inline-block;vertical-align:-1px;width:12px;height:12px;margin:0 7px 0 0;padding:0;border-radius:50%;border:1.5px dashed #c9bfb2;background:transparent;cursor:pointer;opacity:0;transition:opacity .12s}
+.mz-tab tr:hover .mz-boule,.mz-boule:focus-visible{opacity:1}
+.mz-boule.on{opacity:1;border:1px solid #9A6E12;background:radial-gradient(circle at 35% 32%,#FFF4B8,#E2B23A 45%,#9A6E12)}
+.mz-leg i.or{border-radius:50%;background:radial-gradient(circle at 35% 32%,#FFF4B8,#E2B23A 45%,#9A6E12)}

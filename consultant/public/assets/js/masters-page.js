@@ -64,7 +64,7 @@ export function pageMaster(D, G){
     <tfoot><tr><td>Total</td><td class="num">${eur(mags.reduce((a, m) => a + (m.annuel.caHt || 0), 0))}</td><td colspan="2"></td><td class="num"><b>${eur(X.annuelAcquis)}</b> <small>/ ${eur(X.annuelEnJeu)}</small></td></tr></tfoot></table></section>`;
 
   const carte = G ? carteSvg(G, { zones: [{ id: X.id, nom: X.nom, couleur: X.couleur, cps: X.cps.map(y => y.cp) }], chalandises: mags.concat(prevus).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
-    points: mags.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: X.couleur })).concat(prevus.map(m => ({ cp: m.cp, nom: m.nom, couleur: X.couleur, creux: true }))), marge: 0.06 }) : '<div class="mz-etat mu">Lecture de la carte…</div>';
+    points: mags.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: X.couleur, pilote: X.pilote === m.id })).concat(prevus.map(m => ({ cp: m.cp, nom: m.nom, couleur: X.couleur, creux: true, pilote: X.pilote === m.id }))), marge: 0.06 }) : '<div class="mz-etat mu">Lecture de la carte…</div>';
   const zone = `<section class="card mz-carte">${carte}<div class="mz-leg"><span><i style="background:${esc(X.couleur)}"></i>ma zone · ${X.cps.length} codes postaux</span><span><i class="tir"></i>chalandise</span>${prevus.length ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}</div></section>`;
   const aOuvrir = prevus.length ? `<section class="card mz-tab"><h3>Mes magasins à ouvrir</h3>
     <table><thead><tr><th>Magasin</th><th>Code postal</th><th>Adresse</th><th>Ouverture prévue</th><th>Zone de chalandise</th></tr></thead>

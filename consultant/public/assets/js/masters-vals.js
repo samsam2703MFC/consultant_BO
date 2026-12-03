@@ -108,11 +108,13 @@ export function valsMasters(app, c, ecran){
 
 /* --- Zones & cheptels ---------------------------------------------------------------------------------------------- */
 
-/** Les points de la carte : les magasins ouverts (pleins) et à ouvrir (creux), à la couleur de leur Master. */
+/** Les points de la carte : les magasins ouverts (pleins) et à ouvrir (creux), à la couleur de leur Master ; son
+ *  magasin pilote en boule en or. */
 function pointsDe(D, MS){
   const coul = m => m.master && MS[m.master] ? MS[m.master].couleur : '#7a736a';
-  return D.magasins.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: coul(m) }))
-    .concat((D.prevus || []).map(m => ({ cp: m.cp, nom: m.nom, couleur: coul(m), creux: true })));
+  const pil = m => !!(m.master && MS[m.master] && MS[m.master].pilote === m.id);
+  return D.magasins.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: coul(m), pilote: pil(m) }))
+    .concat((D.prevus || []).map(m => ({ cp: m.cp, nom: m.nom, couleur: coul(m), creux: true, pilote: pil(m) })));
 }
 const zonesDe = (D, sauf) => D.masters.filter(x => x.id !== sauf).map(x => ({ id: x.id, nom: x.nom, couleur: x.couleur, cps: x.cps.map(y => y.cp) }));
 const prisPar = (D, sauf) => { const P = {}; D.masters.forEach(x => { if (x.id !== sauf) { x.cps.forEach(y => { P[y.cp] = x.nom; }); } }); return P; };
@@ -181,6 +183,7 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(tMois * 12), bonus: eur(bonusTh(tMoy, D.reglages)) };
   Z.regle = 'Rémunération : ' + regleRemu(D.reglages);
   Z.cible = hors.length > 0;
+  Z.pilote = D.masters.some(x => x.pilote);
   Z.bonusAide = virg(D.reglages.tauxAnnuel) + ' % du CA HT d’un trimestre (3 mois) à ce CA moyen, versé le mois suivant s’il est acquis (scoring et objectif atteints) ; quatre par an';
   Z.form = formMaster(app);
   Z.formMag = formMagasin(app, G, D);
@@ -195,10 +198,21 @@ const bonusTh = (caMoyen, R) => caMoyen * 3 * R.tauxAnnuel / 100;
 
 const chalTxt = n => n ? n + (n > 1 ? ' codes' : ' code') : 'à dessiner';
 
+/** Le bouton du magasin pilote d'un Master : un clic le désigne, un second le retire. */
+function piloter(app, m, nom, x){
+  if (!x) { return null; }
+  const on = x.pilote === m.id;
+  return { pilote: on, piloteAide: on ? nom + ' est le magasin pilote de ' + x.nom + ' : cliquer pour le retirer' : 'Faire de ' + nom + ' le magasin pilote de ' + x.nom,
+    piloter: () => envoyer(app, 'PUT', '/masters/' + x.id, { pilote: on ? null : m.id }).then(r => {
+      app.setState({ mzMsg: r.ok ? { ok: true, txt: on ? x.nom + ' n’a plus de magasin pilote.' : nom + ' est le magasin pilote de ' + x.nom + '.' } : { ok: false, txt: r.error || 'refusé' } });
+      if (r.ok) { charger(app, true); }
+    }) };
+}
+
 function ligneMag(app, m, x, cpTxt, R){
   // Hors zone : la cible, au taux du réseau (en gris).
   const t = x ? x.taux : R.tauxMensuel, moisM = m.caMoyen * t / 100;
-  return { nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
+  return { ...piloter(app, m, m.court, x), nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
     taux: virg(t) + ' %', mois: eur(moisM), an: eur(douze(m.caMoyen, t)), bonus: eur(bonusTh(m.caMoyen, R)), cible: !x,
     tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '', glisser: prendre(m, m.court, x ? x.id : null),
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
@@ -213,7 +227,7 @@ function lignePrevu(app, m, cpTxt, x, D){
     if (!r.ok) { app.setState({ mzMsg: { ok: false, txt: r.error || 'refusé' } }); return; }
     charger(app, true);
   });
-  return { prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
+  return { ...piloter(app, m, m.nom, x), prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
     glisser: prendre(m, m.nom, x ? x.id : null), compte: !!m.compte, caPrevu: m.caPrevu == null ? '' : String(Math.round(m.caPrevu)), moyenne: String(Math.round(D.caMoyenReseau || 0)),
     taux: virg(t) + ' %', mois: m.compte ? eur(ca * t / 100) : '', an: m.compte ? eur(douze(ca, t)) : '', bonus: m.compte ? eur(bonusTh(ca, R)) : '',
     basculer: e => maj({ compte: !!e.target.checked }),

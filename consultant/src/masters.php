@@ -59,7 +59,7 @@ declare(strict_types=1);
  *   GET  /masterzone/public?m=&jeton=[&mois=]     son cheptel seul, et le total du réseau
  */
 
-const MST_SCHEMA = 3;
+const MST_SCHEMA = 4;
 const MST_MOIS = 12;                        // la fenêtre du CA moyen et de la valeur : les 12 mois jusqu'au mois demandé
 const MST_GARDE_COURANT = 3600;             // le mois en cours se relit après une heure
 const MST_ORIGINES = ['cercle', 'forme', 'commune', 'province', 'manuel'];
@@ -239,6 +239,13 @@ function mstMoisDemande(): string
  *      {score, le} (le résultat de la visite de marque qui vaut pour ce mois), budgets [sid][mois] => montant,
  *      masters (lignes de con_master), cps (lignes de con_master_cp), chalandise [sid => [{cp, origine}]], prevus.
  */
+/** Le pilote d'un Master s'il est l'un de ses magasins ($ids, ouverts ; $pids, à ouvrir), sinon null. */
+function mstPiloteDuCheptel(mixed $pilote, array $ids, array $pids): ?string
+{
+    $p = $pilote === null ? '' : (string) $pilote;
+    return $p !== '' && (in_array($p, $ids, true) || in_array($p, array_values($pids), true)) ? $p : null;
+}
+
 /** Les mois du trimestre de $mois, du premier à $mois, pris dans la fenêtre $F. */
 function mstMoisTrimestre(string $mois, array $F): array
 {
@@ -360,6 +367,8 @@ function mstCalcul(array $p): array
             'caHt' => round($ca, 2), 'caMoyen' => round($moy, 2), 'mensuel' => round($mens, 2), 'mensuelMax' => round($max, 2),
             'annuelEnJeu' => round($enJeu, 2), 'annuelAcquis' => round($acquis, 2), 'score' => $scs ? round(array_sum($scs) / count($scs), 1) : null,
             'prevuCa' => round($pCa, 2), 'prevuMensuel' => round($pMens, 2),
+            // Le pilote, s'il est encore dans le cheptel (un magasin sorti de la zone le perd).
+            'pilote' => mstPiloteDuCheptel($x['pilote'] ?? null, $ids, array_map(static fn ($q) => $q['id'], array_filter($prevus, static fn ($q) => $q['master'] === $id))),
             'valeurCheptel' => round($val, 2), 'partReseau' => $reseau > 0 ? (int) round($val / $reseau * 100) : 0, 'prime' => $prime];
     }
     return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'moisTri' => $moisTri, 'reglages' => $R, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
@@ -432,6 +441,10 @@ function mstTables(): void
     $cols = array_column(Db::rows('SHOW COLUMNS FROM con_master_magasin'), 'Field');
     if (!in_array('compte', $cols, true)) { Db::exec('ALTER TABLE con_master_magasin ADD COLUMN compte TINYINT NOT NULL DEFAULT 0'); }
     if (!in_array('ca_prevu', $cols, true)) { Db::exec('ALTER TABLE con_master_magasin ADD COLUMN ca_prevu DECIMAL(12,2) NULL'); }
+    // Schéma 4 (03/12/2026) : le magasin pilote de chaque Master (Sam : « une boule en or dans le magasin pilote de chaque
+    // Master ») : un magasin de son cheptel, ouvert ou à ouvrir (clé `p{id}`).
+    $cols = array_column(Db::rows('SHOW COLUMNS FROM con_master'), 'Field');
+    if (!in_array('pilote', $cols, true)) { Db::exec('ALTER TABLE con_master ADD COLUMN pilote VARCHAR(8) NULL'); }
     // Le secret des liens personnels : un par installation, jamais montré.
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = value', ['mastersJeton', json_encode(bin2hex(random_bytes(24)))]);
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersSchema', json_encode(MST_SCHEMA)]);
@@ -629,7 +642,7 @@ function mstPrevus(): array
 function mstCarte(): array
 {
     mstTables();
-    $ms = Db::rows('SELECT id, nom, region, couleur FROM con_master WHERE actif = 1 ORDER BY id');
+    $ms = Db::rows('SELECT id, nom, region, couleur, pilote FROM con_master WHERE actif = 1 ORDER BY id');
     $cps = [];
     foreach (Db::rows('SELECT m.cp, m.master_id, m.origine FROM con_master_cp m JOIN con_master x ON x.id = m.master_id AND x.actif = 1 ORDER BY m.cp') as $r) {
         $cps[(int) $r['master_id']][] = ['cp' => (string) $r['cp'], 'origine' => (string) $r['origine']];
@@ -649,7 +662,9 @@ function mstCarte(): array
             'adresse' => (string) $x['adresse'], 'ouverture' => $x['ouverture'], 'master' => $zone[(string) $x['cp']] ?? null, 'chalandise' => $chal[$pid] ?? []];
     }
     return ['masters' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'region' => (string) $x['region'],
-        'couleur' => (string) (($x['couleur'] ?? '') ?: MST_COULEURS[max(0, (int) $x['id'] - 1) % count(MST_COULEURS)]), 'cps' => $cps[(int) $x['id']] ?? []], $ms),
+        'couleur' => (string) (($x['couleur'] ?? '') ?: MST_COULEURS[max(0, (int) $x['id'] - 1) % count(MST_COULEURS)]), 'cps' => $cps[(int) $x['id']] ?? [],
+        // Le magasin pilote, s'il est encore dans sa zone.
+        'pilote' => mstPiloteDuCheptel($x['pilote'] ?? null, array_map(static fn ($m) => $m['id'], array_filter($mags, static fn ($m) => $m['master'] === (int) $x['id'])), [])], $ms),
         'magasins' => $mags, 'lu' => date('c')];
 }
 
@@ -785,6 +800,15 @@ function mstChamps(array $b, bool $creation): array
     return [$v, null];
 }
 
+/** Le magasin pilote envoyé : un identifiant de magasin (« 12 », ou « p3 » pour un magasin à ouvrir) ou null. */
+function mstPilote(mixed $v): array
+{
+    if ($v === null || $v === '') { return [null, null]; }
+    if (is_int($v)) { $v = (string) $v; }
+    if (!is_string($v) || !preg_match('/^p?\d{1,7}$/', $v)) { return [null, 'pilote : l’identifiant d’un magasin, ou null']; }
+    return [$v, null];
+}
+
 /** La liste {cp, origine} envoyée, nettoyée : [liste, null] ou [null, message]. */
 function mstCodes(mixed $L): array
 {
@@ -874,6 +898,22 @@ function mstRoute(string $method, string $path): ?array
         $id = (int) $m[1]; $quoi = $m[2] ?? '';
         $x = mstMasterActif($id);
         if ($x === null) { return mstErreur(404, 'Master inconnu'); }
+        if ($method === 'PUT' && $quoi === '' && array_key_exists('pilote', body())) {
+            // Le magasin pilote : un magasin du cheptel (son code postal dans la zone du Master), ou null pour aucun.
+            [$sid, $e] = mstPilote(body()['pilote']);
+            if ($e !== null) { return mstErreur(422, $e); }
+            if ($sid !== null) {
+                $nomP = mstNomMagasin($sid);
+                if ($nomP === null) { return mstErreur(404, 'magasin inconnu'); }
+                $cpP = mstCpMagasin($sid);
+                if ($cpP === '' || Db::row('SELECT 1 AS ok FROM con_master_cp WHERE cp = ? AND master_id = ?', [$cpP, $id]) === null) {
+                    return mstErreur(422, $nomP . ' n’est pas dans le cheptel de ' . $x['nom']);
+                }
+            }
+            Db::exec('UPDATE con_master SET pilote = ?, maj_le = ? WHERE id = ?', [$sid, date('Y-m-d H:i:s'), $id]);
+            journalAdd('Siège', 'Franchisés Master', null, 'Magasin pilote de ' . $x['nom'] . ' : ' . ($sid === null ? 'aucun' : $nomP));
+            return ['ok' => true];
+        }
         if ($method === 'PUT' && $quoi === '') {
             [$v, $e] = mstChamps(body(), false);
             if ($v === null) { return mstErreur(422, $e); }
