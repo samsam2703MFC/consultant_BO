@@ -179,7 +179,25 @@ function bancRep(string $m, string $p, ?array $b): array
     }
     if ($chem === '/panel/shops/3/offices') { return $m === 'GET' ? [200, ['offices' => $D['bureaux']]] : [200, ['id' => 99]]; }
     if ($chem === '/panel/shops/3/offices/options') { return [200, ['companies' => array_map(static fn ($c) => ['id' => $c['id'], 'name' => $c['company_name'], 'tax_number' => $c['tax_number']], array_values($D['b2b'])), 'routes' => [['id' => 1, 'name' => 'Midi · Gosselies – Charleroi', 'start_time' => '11:15:00'], ['id' => 2, 'name' => 'Matin · Jumet', 'start_time' => '08:30:00']],
-        'delivery_sites' => [['id' => 5, 'name' => 'Lunchroom', 'address' => 'bd Tirou 45, Charleroi', 'route_id' => 1]], 'vouchers' => [['id' => 3, 'code' => 'BIENVENUE5', 'name' => '5 % la première commande']], 'department_presets' => ['Direction', 'Comptabilité', 'Ressources humaines', 'Commercial', 'Informatique']]]; }
+        'delivery_sites' => [['id' => 5, 'name' => 'Lunchroom', 'address' => 'bd Tirou 45, Charleroi', 'route_id' => 1], ['id' => 6, 'name' => 'Accueil', 'address' => 'rue du Prince 3, 6041 Gosselies', 'route_id' => null]], 'vouchers' => [['id' => 3, 'code' => 'BIENVENUE5', 'name' => '5 % la première commande']], 'department_presets' => ['Direction', 'Comptabilité', 'Ressources humaines', 'Commercial', 'Informatique']]]; }
+    // Les tournées (« Créer une tournée », 03/12/2026) : le dépôt, les codes postaux, l'aperçu, l'enregistrement (fictifs).
+    if ($m === 'GET' && $chem === '/panel/shops/3/franchise/delivery-routes') { return [200, ['date' => $Q['date'] ?? '', 'depot_address' => 'Chaussée de Bruxelles 120, 6041 Gosselies', 'routes' => []]]; }
+    if ($chem === '/panel/shops/3/franchise/delivery-routes/postcodes') {
+        $T = [['6040', 'Jumet'], ['6041', 'Gosselies'], ['6042', 'Lodelinsart'], ['6043', 'Ransart'], ['6044', 'Roux'], ['6000', 'Charleroi'], ['6001', 'Marcinelle'], ['6010', 'Couillet']];
+        $qq = mb_strtolower((string) ($Q['query'] ?? ''));
+        return [200, ['postcodes' => array_values(array_map(static fn ($x) => ['postal_code' => $x[0], 'city' => $x[1]], array_filter($T, static fn ($x) => str_starts_with($x[0], $qq) || str_starts_with(mb_strtolower($x[1]), $qq))))]];
+    }
+    if ($m === 'POST' && $chem === '/panel/shops/3/franchise/delivery-routes/preview') {
+        file_put_contents(sys_get_temp_dir() . '/banc-tournee-apercu.json', json_encode($b, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $n = count($b['sites'] ?? []); $km = 9.6 + 4.6 * $n;
+        return [200, ['km' => round($km, 1), 'minutes' => 19 + 12 * $n, 'service_minutes' => 5 * $n, 'wait_minutes' => 0, 'total_minutes' => 24 + 17 * $n,
+            'cost' => round((float) str_replace(',', '.', (string) ($b['route']['base_cost'] ?? 0)) + $km * (float) str_replace(',', '.', (string) ($b['route']['cost_per_km'] ?? 0)), 2), 'schedule_complete' => true, 'optimized' => !empty($b['optimize']), 'start_time' => $b['route']['start_time'] ?? null]];
+    }
+    if ($m === 'POST' && preg_match('#^/panel/shops/3/franchise/(delivery-routes/save|delivery-hub/schedule-save|delivery-hub/closure-save)$#', $chem, $mm)) {
+        $f = sys_get_temp_dir() . '/banc-tournee.json'; $J = $mm[1] === 'delivery-routes/save' ? [] : (json_decode((string) @file_get_contents($f), true) ?: []);
+        $J[] = [$mm[1], $b]; file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        return $mm[1] === 'delivery-routes/save' ? [200, ['id' => 9, 'name' => $b['name'] ?? '']] : [200, ['ok' => true]];
+    }
     // Les adresses (geo) : suggestions, une adresse vérifiée, les localités d'un code postal (fictif).
     if ($chem === '/panel/shops/3/offices/geo/autocomplete') {
         $qq = (string) ($Q['query'] ?? '');

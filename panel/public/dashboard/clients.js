@@ -906,7 +906,8 @@
         ${w.sites.map((s, i) => `<div class="pcl-site"><div class="pcl-h">Site ${i + 1}${s.delivery_site_id ? ' · point existant' : ''}${i ? ` <button type="button" class="linklike" data-act="w-site-retirer" data-i="${i}">retirer</button>` : ''}</div><div class="pcl-form2">
           ${champ('name', 'Nom du site', { src: s, ou: 's' + i })}${champ('country', 'Pays', { src: s, ou: 's' + i, choix: [['BE', 'Belgique'], ['PL', 'Pologne'], ['FR', 'France'], ['NL', 'Pays-Bas'], ['LU', 'Luxembourg']] })}
           ${champ('address', 'Adresse', { src: s, ou: 's' + i, requis: true, plein: true, aide: 'Commencez à taper : TF Buddy propose les adresses' })}${geoBloc('s' + i, s)}${champ('postal_code', 'Code postal', { src: s, ou: 's' + i })}${champ('city', 'Ville', { src: s, ou: 's' + i, liste: 'pcl-villes-s' + i })}${villes('s' + i)}
-          ${champ('building', 'Bâtiment', { src: s, ou: 's' + i })}${champ('floor', 'Étage', { src: s, ou: 's' + i })}${champ('access_minutes', 'Temps d’accès sur place (min)', { src: s, ou: 's' + i, type: 'number' })}${champ('route_id', 'Livré par', { src: s, ou: 's' + i, choix: R })}</div></div>`).join('')}
+          ${champ('building', 'Bâtiment', { src: s, ou: 's' + i })}${champ('floor', 'Étage', { src: s, ou: 's' + i })}${champ('access_minutes', 'Temps d’accès sur place (min)', { src: s, ou: 's' + i, type: 'number' })}${champ('route_id', 'Livré par', { src: s, ou: 's' + i, choix: R })}
+          <span></span><div class="pcl-t-bt"><button type="button" class="btn btn--sm" data-act="t-ouvrir" data-i="${i}">${SVG(ICO.plus)}Créer une tournée</button></div></div></div>`).join('')}
         <div class="pcl-pad"><button type="button" class="btn btn--sm" data-act="w-site-plus">${SVG(ICO.plus)}Un autre site</button></div>
         <div class="pcl-form2">${champ('delivery_window_start', 'Créneau : de', { src: f, type: 'time' })}${champ('delivery_window_end', 'à', { src: f, type: 'time' })}${champ('delivery_validation', 'Validation de la remise', { src: f, choix: [['', '—'], ['qr', 'QR'], ['signature', 'Signature'], ['dropoff', 'Dépôt']] })}
           <label class="pcl-champ plein">Jours desservis<span class="pcl-jours">${JOURS.map(([n, l]) => `<button type="button" class="${w.jours.includes(n) ? 'is-on' : ''}" data-act="w-jour" data-v="${n}">${l}</button>`).join('')}</span></label></div>`;
@@ -982,6 +983,153 @@
     }).catch(e => { w.busy = false; w.err = e.message; rendre(); });
   }
 
+  /* ── « Créer une tournée » (03/12/2026, maquette panel/docs/maquettes/bureau-creer-tournee/) ───────────────────
+   * Depuis « Livré par » de l'assistant « Ajouter un bureau » : quatre étapes par-dessus l'assistant (sa saisie reste
+   * derrière), tous les réglages d'une tournée de TF Buddy ; créée, elle s'ajoute à « Livré par » et y est choisie. */
+  const T_ETAPES = ['La tournée', 'Jours et horaires', 'Zone et coûts', 'Itinéraire'];
+  const T_COULEURS = ['#8d1d2c', '#c8692b', '#e0a526', '#3f7d4e', '#2f6690', '#6b4c9a'];
+  const T_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+  const T_AVANT = [['0', '0 (le jour même)'], ['1', '1 (la veille)'], ['2', '2'], ['3', '3']];
+  const T_FERMETURES = [['holiday', 'Jour férié'], ['driver', 'Livreur absent'], ['maintenance', 'Entretien'], ['other', 'Autre']];
+  const heureOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
+  /** Les codes postaux d'une saisie (« 6040 Jumet, 6041 Gosselies » → « 6040, 6041 ») : ce que reçoit TF Buddy. */
+  const codesDe = t => Array.from(new Set(String(t || '').match(/\b\d{4}\b/g) || [])).join(', ');
+  function ouvrirTournee(i) {
+    const w = st.b.w, f = w.f, H = {};
+    JOURS.forEach(([n]) => { H[n] = { on: w.jours.includes(n), de: f.delivery_window_start || '', a: f.delivery_window_end || '', lim: f.delivery_window_start ? '16:00' : '', avant: '1', cap: '' }; });
+    const s = w.sites[i] || {};
+    ouvrir('t-tournee', { name: '', short_name: '', start_time: '', color: T_COULEURS[4], vehicle: '', driver: '', depot_address: '', return_to_depot: true, active: true,
+      postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: true, point: '' },
+      { assistant: w, site: i, etape: 1, jours: H, fermetures: [], arrets: [], apercu: null, cp: null });
+    // L'adresse de départ des tournées du magasin (le dépôt de TF Buddy), pour pré-remplir.
+    const m = st.mo;
+    lire('/dashboard/clients/tournees/depart').then(d => { if (st.mo === m && d.ok && d.depot && !m.f.depot_address) { m.f.depot_address = d.depot; rendre(); } }).catch(() => null);
+  }
+  const tJoursOn = m => JOURS.map(([n]) => n).filter(n => m.jours[n].on);
+  const tRoute = m => { const f = m.f; return { name: f.name, short_name: f.short_name, start_time: f.start_time, weekdays: tJoursOn(m), color: f.color, vehicle: f.vehicle, driver: f.driver,
+    depot_address: f.depot_address, return_to_depot: !!f.return_to_depot, active: !!f.active, postcodes: codesDe(f.postcodes), max_orders: f.max_orders, max_offices: f.max_offices,
+    base_cost: f.base_cost, cost_per_km: f.cost_per_km, site_ids: m.arrets.map(p => p.id) }; };
+  /** Ce qui manque pour passer l'étape (le serveur revérifie tout) ; null si l'étape est bonne. */
+  function tValide(m) {
+    const f = m.f;
+    if (m.etape === 1) {
+      if (!String(f.name || '').trim()) { return 'Le nom de la tournée est attendu.'; }
+      if (!heureOk(f.start_time)) { return 'L’heure de départ du magasin est attendue (11:15).'; }
+    }
+    if (m.etape === 2) {
+      const on = tJoursOn(m);
+      if (!on.length) { return 'Cochez au moins un jour où la tournée roule.'; }
+      for (const n of on) {
+        const H = m.jours[n], rien = !H.de && !H.a && !H.lim;
+        if (rien) { continue; }
+        if (!heureOk(H.de) || !heureOk(H.a) || !heureOk(H.lim)) { return T_JOURS[n - 1] + ' : le créneau (de, à) et l’heure limite de commande, ou rien.'; }
+        if (H.de >= H.a) { return T_JOURS[n - 1] + ' : le début du créneau doit précéder sa fin.'; }
+      }
+      if (m.fermetures.some(x => !x.date)) { return 'Une fermeture sans date : donnez-la, ou retirez la ligne.'; }
+    }
+    if (m.etape === 3) {
+      for (const [k, l] of [['max_orders', 'le nombre de commandes'], ['max_offices', 'le nombre de bureaux']]) { const v = String(f[k] || '').trim(); if (v && !(/^\d+$/.test(v) && +v >= 1)) { return 'Un nombre entier, 1 ou plus, pour ' + l + '.'; } }
+      for (const [k, l] of [['base_cost', 'le coût fixe'], ['cost_per_km', 'le coût au km']]) { const v = String(f[k] || '').trim().replace(',', '.'); if (v && !(/^\d+(\.\d+)?$/.test(v))) { return 'Un montant en euros pour ' + l + ' (5,00).'; } }
+    }
+    return null;
+  }
+  /** Les arrêts de l'aperçu : le site du bureau en cours (pas encore dans TF Buddy, par son adresse), puis les points ajoutés. */
+  function tArrets(m) {
+    const w = m.assistant, s = w.sites[m.site] || {}, L = [];
+    if (s.delivery_site_id) { L.push({ id: s.delivery_site_id, name: s.name, address: s.address }); }
+    else if (String(s.address || '').trim()) { L.push({ name: String(s.name || '').trim() || w.f.name, address: s.address.trim(), postal_code: s.postal_code, city: s.city, place_id: s.place_id || '', latitude: s.latitude, longitude: s.longitude, access_minutes: s.access_minutes }); }
+    return L.concat(m.arrets.map(p => ({ id: p.id, name: p.name, address: p.address })));
+  }
+  function tApercu() {
+    const m = st.mo; if (!m || m.type !== 't-tournee') { return; }
+    const arrets = tArrets(m);
+    if (!arrets.length) { m.apercu = { err: 'Donnez l’adresse du site du bureau (étape Sites) pour calculer l’itinéraire.' }; rendre(); return; }
+    const n = m.apercuN = (m.apercuN || 0) + 1;
+    m.apercu = { lecture: true }; rendre();
+    envoyer('/dashboard/clients/tournees/apercu', { tournee: tRoute(m), arrets, optimiser: !!m.f.optimiser })
+      .then(d => { if (m.apercuN === n) { m.apercu = d.ok ? Object.assign({ ok: true }, d.apercu) : { err: 'L’itinéraire ne se calcule pas : ' + (d.motif || 'TF Buddy ne répond pas') + '. La tournée peut être créée quand même.' }; } })
+      .catch(e => { if (m.apercuN === n) { m.apercu = { err: e.message }; } }).finally(() => { if (st.mo === m) { rendre(); } });
+  }
+  let tCp2 = null;
+  function tCodes(txt) {
+    const m = st.mo; clearTimeout(tCp2);
+    const q = String(txt || '').split(',').pop().trim();
+    if (q.length < 2) { m.cp = null; tCodesMaj(); return; }
+    tCp2 = setTimeout(() => { lire('/dashboard/clients/tournees/codes', { q }).then(d => { if (st.mo === m) { m.cp = d.ok ? d.codes : []; tCodesMaj(); } }).catch(() => null); }, 300);
+  }
+  function tCodesBloc(m) {
+    const pris = codesDe(m.f.postcodes).split(', ');
+    return `<div class="pcl-geo plein" id="pcl-t-cp">${(m.cp || []).filter(x => x.cp && !pris.includes(x.cp)).map(x => `<button type="button" data-act="t-cp" data-v="${esc(x.cp + (x.ville ? ' ' + x.ville : ''))}">${esc(x.cp)} ${esc(x.ville)}</button>`).join('')}</div>`;
+  }
+  function tCodesMaj() { const el = st.el.querySelector('#pcl-t-cp'); if (el && st.mo && st.mo.type === 't-tournee') { el.outerHTML = tCodesBloc(st.mo); } }
+  const hPlus = (h, min) => { if (!heureOk(h) || min == null) { return null; } const t = (+h.slice(0, 2)) * 60 + (+h.slice(3)) + Math.round(min); return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  function fenTournee(m) {
+    const f = m.f, E = m.etape, w = m.assistant, s = w.sites[m.site] || {};
+    const pas = `<div class="pcl-stepper pcl-st4">${T_ETAPES.map((x, i) => `<button type="button" class="${i + 1 < E ? 'fait' : i + 1 === E ? 'on' : ''}" data-act="t-aller" data-v="${i + 1}"${i + 1 > E ? ' disabled' : ''}><i></i>${i + 1} · ${x}</button>`).join('')}</div>`;
+    let corps = '';
+    if (E === 1) {
+      corps = `<div class="pcl-form2">${champ('name', 'Nom de la tournée', { requis: true, aide: 'Midi · Jumet – Gosselies' })}${champ('short_name', 'Nom court', { aide: 'sur la feuille de route' })}
+        ${champ('start_time', 'Départ du magasin', { requis: true, type: 'time' })}
+        <div class="pcl-champ"><span>Couleur</span><span class="pcl-coul">${T_COULEURS.map(c => `<button type="button" class="${f.color === c ? 'is-on' : ''}" style="background:${c}" data-act="t-couleur" data-v="${c}" aria-label="Couleur ${c}"></button>`).join('')}</span></div>
+        ${champ('vehicle', 'Véhicule', { aide: 'Camionnette 1' })}${champ('driver', 'Livreur', { aide: 'Prénom' })}
+        ${champ('depot_address', 'Adresse de départ', { plein: true, aide: 'L’adresse du magasin' })}<span class="pcl-aide plein" style="margin-top:-6px">Le magasin, sauf si la tournée part d’un autre dépôt.</span>
+        ${champ('return_to_depot', 'Retour au magasin en fin de tournée', { type: 'case', plein: true })}${champ('active', 'Active : proposée aux clients du webshop', { type: 'case', plein: true })}</div>`;
+    } else if (E === 2) {
+      const lig = JOURS.map(([n], i) => { const H = m.jours[n], off = H.on ? '' : ' disabled';
+        return `<tr class="${H.on ? '' : 'is-off'}"><td>${T_JOURS[i]}</td><td><input type="checkbox" id="pcl-t-${n}-on" data-tj="${n}" data-k="on"${H.on ? ' checked' : ''} aria-label="${T_JOURS[i]} : la tournée roule"></td>
+          <td><input type="time" id="pcl-t-${n}-de" data-tj="${n}" data-k="de" value="${esc(H.de)}"${off}></td><td><input type="time" id="pcl-t-${n}-a" data-tj="${n}" data-k="a" value="${esc(H.a)}"${off}></td>
+          <td><input type="time" id="pcl-t-${n}-lim" data-tj="${n}" data-k="lim" value="${esc(H.lim)}"${off}></td>
+          <td><select id="pcl-t-${n}-avant" data-tj="${n}" data-k="avant"${off}>${T_AVANT.map(([v, l]) => `<option value="${v}"${String(H.avant) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+          <td><input type="number" min="1" id="pcl-t-${n}-cap" data-tj="${n}" data-k="cap" value="${esc(H.cap)}" placeholder="—"${off}></td></tr>`; }).join('');
+      const ferm = m.fermetures.map((x, i) => `<div class="pcl-t-ferm"><input type="date" id="pcl-tf-${i}-date" data-tf="${i}" data-k="date" value="${esc(x.date)}" aria-label="Date">
+          <select id="pcl-tf-${i}-kind" data-tf="${i}" data-k="kind" aria-label="Raison">${T_FERMETURES.map(([v, l]) => `<option value="${v}"${x.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+          <input type="text" id="pcl-tf-${i}-reason" data-tf="${i}" data-k="reason" value="${esc(x.reason)}" maxlength="500" placeholder="Précision (facultatif)" aria-label="Précision">
+          <button type="button" class="btn btn--sm btn--icon" data-act="t-ferm-retirer" data-i="${i}" aria-label="Retirer">${SVG(ICO.x)}</button></div>`).join('');
+      const on1 = tJoursOn(m)[0];
+      corps = `<div class="table-scroll"><table class="pcl-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Jours avant</th><th>Commandes max.</th></tr></thead><tbody>${lig}</tbody></table></div>
+        <p class="pcl-aide" style="margin:8px 0 14px">${on1 ? `<button type="button" class="linklike" data-act="t-recopier">Recopier ${T_JOURS[on1 - 1].toLowerCase()} sur les jours cochés</button> · ` : ''}au départ, les jours du bureau ; un jour sans heure reste sans horaire.</p>
+        <div class="pcl-h">Fermetures</div>${ferm || '<p class="pcl-aide" style="margin:0 0 8px">Aucune. Un jour férié, un livreur absent, un entretien : la tournée ne roule pas ce jour-là.</p>'}
+        <button type="button" class="btn btn--sm pcl-t-plus" data-act="t-ferm-plus">${SVG(ICO.plus)}Ajouter une date</button>`;
+    } else if (E === 3) {
+      corps = `<div class="pcl-form2">${champ('postcodes', 'Codes postaux desservis', { plein: true, aide: 'Tapez un code ou une ville : TF Buddy propose les codes belges' })}${tCodesBloc(m)}
+        ${champ('max_orders', 'Commandes au plus, par tournée', { type: 'number' })}${champ('max_offices', 'Bureaux au plus', { type: 'number' })}
+        ${champ('base_cost', 'Coût fixe (€)', { aide: '5,00' })}${champ('cost_per_km', 'Coût au km (€)', { aide: '0,50' })}</div>
+        <p class="pcl-aide" style="margin:4px 0 0">Les limites et les coûts sont facultatifs ; les coûts servent à l’aperçu de l’itinéraire.</p>`;
+    } else {
+      const libre = (w.opt.delivery_sites || []).filter(p => !p.route_id && +p.id !== +s.delivery_site_id && !m.arrets.some(x => x.id === +p.id));
+      const ad = [s.address, [s.postal_code, s.city].filter(Boolean).join(' ')].filter(x => String(x || '').trim()).join(', ');
+      const lignes = `<tr><td class="pcl-t-n">1</td><td><b>${esc(s.name || w.f.name || 'Le site du bureau')}</b><span class="pcl-aide">${esc(w.f.name || 'Le bureau')}, le bureau en cours</span></td><td>${ad ? esc(ad) : '<span class="tag-warn">adresse à donner (étape Sites)</span>'}</td><td class="num">${s.access_minutes ? esc(s.access_minutes) + ' min sur place' : ''}</td><td></td></tr>`
+        + m.arrets.map((p, i) => `<tr><td class="pcl-t-n">${i + 2}</td><td><b>${esc(p.name || 'Point ' + p.id)}</b></td><td>${esc(p.address || '')}</td><td></td><td class="num"><button type="button" class="linklike" data-act="t-point-retirer" data-i="${i}">retirer</button></td></tr>`).join('');
+      const A = m.apercu || {}, fin = A.ok ? hPlus(A.depart || f.start_time, A.total != null ? A.total : (A.minutes || 0) + (A.surPlace || 0) + (A.attente || 0)) : null;
+      const nb = (v, u, d) => v == null ? '—' : nf(v, d || 0) + (u ? ' ' + u : '');
+      const ap = A.lecture ? '<p class="pcl-aide">TF Buddy calcule l’itinéraire…</p>' : A.err ? `<p class="pcl-aide">${esc(A.err)}</p>`
+        : A.ok ? `<table class="pcl-mini pcl-t-ap"><thead><tr><th>Distance</th><th>Trajet</th><th>Sur place</th><th>Attente</th><th>${f.return_to_depot ? 'Retour au magasin' : 'Fin de tournée'}</th><th>Coût</th></tr></thead>
+            <tbody><tr><td>${nb(A.km, 'km', 1)}</td><td>${nb(A.minutes, 'min')}</td><td>${nb(A.surPlace, 'min')}</td><td>${nb(A.attente, 'min')}</td><td>${fin || '—'}</td><td>${A.cout == null ? '—' : fE(A.cout)}</td></tr></tbody></table>
+            <p class="pcl-aide" style="margin-top:8px">Calculé par TF Buddy (Google), rien n’est enregistré.${A.complet === false ? ' Des jours cochés n’ont pas encore d’horaire.' : A.complet ? ' Les horaires sont complets.' : ''} <button type="button" class="linklike" data-act="t-apercu">recalculer</button></p>` : '';
+      corps = `<div class="pcl-h">Les arrêts</div><table class="pcl-mini pcl-t-arrets"><tbody>${lignes}</tbody></table>
+        ${libre.length ? `<div class="pcl-ligne-in" style="margin-top:10px">${champ('point', 'Ajouter un point de livraison sans tournée', { choix: [['', 'Choisir…'], ...libre.map(p => [p.id, [p.name, p.address].filter(Boolean).join(' · ')])] })}<button type="button" class="btn btn--sm" data-act="t-point">Ajouter</button></div>` : ''}
+        <div style="margin:10px 0 14px">${champ('optimiser', 'Optimiser l’ordre des arrêts', { type: 'case' })}</div>
+        <div class="pcl-h">Aperçu de l’itinéraire</div>${ap}
+        <p class="pcl-aide" style="margin-top:10px">Le site du bureau rejoint la tournée quand le bureau est créé.</p>`;
+    }
+    const pied = `<button type="button" class="btn btn--ghost" data-act="${E === 1 ? 'fermer' : 't-retour'}">${E === 1 ? 'Annuler' : 'Retour'}</button>
+      <button type="button" class="btn btn--primary${m.busy ? ' is-busy' : ''}" data-act="${E === 4 ? 't-creer' : 't-suivant'}"${m.busy ? ' disabled' : ''}>${E === 4 ? 'Créer la tournée' : 'Suivant · ' + T_ETAPES[E]}</button>`;
+    return fenetre('Nouvelle tournée', `<p class="pcl-aide" style="margin:-6px 0 10px">Étape ${E} sur 4 · créée dans TF Buddy, puis choisie pour « ${esc(s.name || s.address || 'Site ' + (m.site + 1))} »</p>${pas}${corps}`, pied, true);
+  }
+  function tCreer() {
+    const m = st.mo, w = m.assistant;
+    const horaires = tJoursOn(m).map(n => { const H = m.jours[n]; return { weekday: n, start_time: H.de, end_time: H.a, cutoff_time: H.lim, cutoff_days_before: H.avant, capacity: H.cap }; });
+    m.busy = true; m.err = null; rendre();
+    envoyer('/dashboard/clients/tournees', { tournee: tRoute(m), horaires, fermetures: m.fermetures }).then(d => {
+      const r = { id: d.id, name: d.nom, start_time: d.depart };
+      // w.opt et st.b.options sont souvent le même objet : la tournée s'y ajoute une fois.
+      [w.opt, st.b.options].forEach(o => { if (o && !(o.routes || []).some(x => +x.id === +d.id)) { o.routes = (o.routes || []).concat(r); } });
+      if (w.sites[m.site]) { w.sites[m.site].route_id = String(d.id); }
+      w.ok = 'Tournée « ' + d.nom + ' » créée dans TF Buddy et choisie pour ce site.'; w.err = d.avertissement || null;
+      st.mo = null; rendre();
+    }).catch(e => { if (st.mo === m) { m.busy = false; m.err = e.message; } rendre(); });
+  }
+
   /* ── Analyse B2B ──────────────────────────────────────────────────────────────────────────────────────────── */
   function vueAnalyse() {
     const A = st.a, d = A.d, auj = new Date();
@@ -1020,6 +1168,7 @@
     const m = st.mo;
     if (!m) { return ''; }
     if (m.type === 'n-nettoyer') { return fenNettoyage(m); }
+    if (m.type === 't-tournee') { return fenTournee(m); }
     const pied = (lib, act, danger) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn ${danger ? 'confirm__danger' : 'btn--primary'}${m.busy ? ' is-busy' : ''}" data-act="${act}"${m.busy ? ' disabled' : ''}>${lib}</button>`;
     const tvaBloc = `<div class="pcl-ligne-in plein">${champ('tax_number', 'Numéro de TVA', { requis: true, aide: 'BE0123456789' })}<button type="button" class="btn btn--sm" data-act="tva">Vérifier</button></div>
       ${m.tva ? `<p class="${m.tva.trouve ? 'pcl-ok' : 'error'} plein">${m.tva.trouve ? 'Trouvée' + (m.tva.source ? ' (' + esc(m.tva.source) + ')' : '') + (m.tva.existe ? ' · déjà cliente dans TF Buddy' + (m.tva.rattache ? ', déjà rattachée à ce magasin' : ' : elle sera rattachée à ce magasin') : '') : 'Introuvable : vérifiez le numéro.'}</p>` : ''}`;
@@ -1119,7 +1268,7 @@
     const a = ev.target.closest('[data-act]');
     if (!a || !st.el.contains(a)) { return; }
     const act = a.dataset.act, id = a.dataset.id ? +a.dataset.id : null, v = a.dataset.v;
-    if (act === 'fermer-fond') { if (ev.target === a && !(st.mo && st.mo.prog && !st.mo.fin)) { st.mo = null; rendre(); } return; }
+    if (act === 'fermer-fond') { if (ev.target === a && !(st.mo && ((st.mo.prog && !st.mo.fin) || st.mo.type === 't-tournee'))) { st.mo = null; rendre(); } return; }
     if (act === 'b-fermer-fond') { if (ev.target === a) { st.b.sel = null; st.b.pdf = null; rendre(); } return; }
     if (act === 'dev-fermer-fond') { if (ev.target === a) { st.b.devSel = null; st.b.devMsg = null; rendre(); } return; }
     if (a.tagName === 'TR' && ev.target.closest('button')) { return; }
@@ -1207,9 +1356,24 @@
       // L'assistant
       case 'w-ouvrir': B.w = nouvelAssistant({}); B.entre = true; rendre(); lireOptions().then(o => { if (B.w) { B.w.opt = o; rendre(); } }); break;
       case 'w-fermer': { const w = B.w, f = w.f; if ((f.name || f.contact_name || w.sites.some(x => x.address)) && !window.confirm('Abandonner ce bureau ? Ce qui est saisi sera perdu.')) { break; } B.w = null; st.geo = {}; rendre(); break; }
-      case 'w-retour': B.w.etape--; B.w.err = null; B.hautTiroir = 0; rendre(); break;
-      case 'w-aller': if (+v <= B.w.etape) { B.w.etape = +v; B.w.err = null; B.hautTiroir = 0; rendre(); } break;
-      case 'w-suivant': { const e = assistantValide(B.w); B.w.err = e; if (!e) { B.w.etape++; B.hautTiroir = 0; } rendre(); break; }
+      case 'w-retour': B.w.etape--; B.w.err = null; B.w.ok = null; B.hautTiroir = 0; rendre(); break;
+      case 'w-aller': if (+v <= B.w.etape) { B.w.etape = +v; B.w.err = null; B.w.ok = null; B.hautTiroir = 0; rendre(); } break;
+      case 'w-suivant': { const e = assistantValide(B.w); B.w.err = e; B.w.ok = null; if (!e) { B.w.etape++; B.hautTiroir = 0; } rendre(); break; }
+      // « Créer une tournée » (03/12/2026)
+      case 't-ouvrir': ouvrirTournee(+a.dataset.i); break;
+      case 't-aller': if (+v < m.etape) { m.etape = +v; m.err = null; rendre(); } break;
+      case 't-retour': m.etape--; m.err = null; rendre(); break;
+      case 't-suivant': { const e = tValide(m); m.err = e; if (!e) { m.etape++; if (m.etape === 4) { tApercu(); break; } } rendre(); break; }
+      case 't-couleur': m.f.color = v; rendre(); break;
+      case 't-recopier': { const on = tJoursOn(m), H0 = on.length ? m.jours[on[0]] : null; if (H0) { on.slice(1).forEach(n => { Object.assign(m.jours[n], { de: H0.de, a: H0.a, lim: H0.lim, avant: H0.avant, cap: H0.cap }); }); } rendre(); break; }
+      case 't-ferm-plus': m.fermetures.push({ date: '', kind: 'holiday', reason: '' }); rendre(); break;
+      case 't-ferm-retirer': m.fermetures.splice(+a.dataset.i, 1); rendre(); break;
+      case 't-cp': { const L = String(m.f.postcodes || '').split(','); L[L.length - 1] = ' ' + v; m.f.postcodes = L.join(',').replace(/^\s+/, '') + ', '; m.cp = null; rendre();
+        const i = st.el.querySelector('#pcl-c-m-postcodes'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } break; }
+      case 't-point': { const p = (m.assistant.opt.delivery_sites || []).find(x => String(x.id) === String(m.f.point)); if (p) { m.arrets.push({ id: +p.id, name: p.name || '', address: p.address || '' }); m.f.point = ''; tApercu(); } break; }
+      case 't-point-retirer': m.arrets.splice(+a.dataset.i, 1); tApercu(); break;
+      case 't-apercu': tApercu(); break;
+      case 't-creer': tCreer(); break;
       case 'w-logo-retirer': B.w.logo = null; B.w.logoErr = null; rendre(); break;
       case 'geo-place': geoChoisir(a.dataset.cle, a.dataset.id); break;
       case 'dev-traitees': B.devTraitees = !B.devTraitees; rendre(); break;
@@ -1277,6 +1441,13 @@
     if (t.id === 'pcl-bq') { st.b.q = t.value; rendre(); return; }
     if (t.dataset && t.dataset.lienShop !== undefined && ev.type === 'change') { st.b.lienShop = t.value; st.b.lienCopie = null; rendre(); return; }
     if (t.dataset && t.dataset.logo && ev.type === 'change') { logoLire(t.files && t.files[0]); return; }
+    if (st.mo && st.mo.type === 't-tournee' && t.dataset) {
+      const m = st.mo;
+      if (t.dataset.tj) { const H = m.jours[+t.dataset.tj]; if (H) { H[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.k === 'on') { rendre(); } } return; }
+      if (t.dataset.tf != null) { const F = m.fermetures[+t.dataset.tf]; if (F) { F[t.dataset.k] = t.value; } return; }
+      if (t.dataset.f === 'postcodes' && ev.type === 'input') { m.f.postcodes = t.value; tCodes(t.value); return; }
+      if (t.dataset.f === 'optimiser' && ev.type === 'change') { m.f.optimiser = t.checked; tApercu(); return; }
+    }
     if (!t.dataset || !t.dataset.f) { return; }
     const val = t.type === 'checkbox' ? t.checked : t.value;
     const ou = t.dataset.ou;
@@ -1301,6 +1472,7 @@
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el)) { return; }
     if (st.mo && st.mo.prog && !st.mo.fin) { return; }   // un nettoyage en cours ne se ferme pas d'un geste
+    if (st.mo && st.mo.type === 't-tournee' && st.mo.etape > 1) { return; }   // ni une tournée saisie sur plusieurs étapes (la croix la ferme)
     if (st.mo) { st.mo = null; rendre(); } else if (st.onglet === 'b2c' && st.f.sel) { st.f.sel = null; rendre(); } else if (st.onglet === 'bur' && st.b.devSel && !st.b.w) { st.b.devSel = null; st.b.devMsg = null; rendre(); } else if (st.onglet === 'bur' && st.b.sel && !st.b.w) { st.b.sel = null; st.b.pdf = null; rendre(); }
   });
 

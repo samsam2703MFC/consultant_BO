@@ -355,5 +355,76 @@ remettre();
 verifie('sans jeton du magasin, le refus propose de le connecter', str_contains(pclRefusDit(pclTf('GET', '/panel/shops/3/offices'), 'les bureaux')['texte'], 'Connectez le compte TF Buddy du magasin'));
 
 verifie('« aux bureaux », « au profil », « à son… »', pclA('les bureaux') === 'aux bureaux' && pclA('le profil') === 'au profil' && pclA('son tableau') === 'à son tableau');
+echo "Créer une tournée (03/12/2026)\n";
+[$c, $e] = pclTourneeRoute(['name' => ' Midi · Jumet ', 'start_time' => '11:15', 'weekdays' => [5, 1, '2', 1]]);
+verifie('une tournée minimale : nom, départ, jours triés sans doublon ; active et sans retour par défaut', $e === null && $c === ['name' => 'Midi · Jumet', 'start_time' => '11:15', 'weekdays' => [1, 2, 5], 'return_to_depot' => 0, 'active' => 1], json_encode($c));
+[$c, $e] = pclTourneeRoute(['name' => 'T', 'start_time' => '07:05:00', 'weekdays' => [1], 'short_name' => 'MJG', 'vehicle' => '', 'driver' => 'Karim', 'depot_address' => 'Rue X 1',
+    'return_to_depot' => true, 'active' => false, 'max_orders' => '40', 'max_offices' => '', 'base_cost' => '5,00', 'cost_per_km' => '0.5', 'postcodes' => '6040, 6041', 'color' => '#2F6690', 'site_ids' => ['12', 12, 0, 'x']]);
+verifie('tous les réglages : textes vides écartés, montants à virgule, couleur, arrêts', $e === null && $c['start_time'] === '07:05' && $c['short_name'] === 'MJG' && !isset($c['vehicle']) && $c['driver'] === 'Karim'
+    && $c['return_to_depot'] === 1 && $c['active'] === 0 && $c['max_orders'] === 40 && !isset($c['max_offices']) && $c['base_cost'] === 5.0 && $c['cost_per_km'] === 0.5 && $c['postcodes'] === '6040, 6041' && $c['color'] === '#2f6690' && $c['site_ids'] === [12], json_encode($c));
+verifie('sans nom : refusé', pclTourneeRoute(['start_time' => '11:15', 'weekdays' => [1]])[1] !== null);
+verifie('une heure de départ illisible : refusée', str_contains((string) pclTourneeRoute(['name' => 'T', 'start_time' => '25:00', 'weekdays' => [1]])[1], 'départ'));
+verifie('aucun jour : refusé', str_contains((string) pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => []])[1], 'jour'));
+verifie('un jour 8 : refusé', pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [8]])[1] !== null);
+verifie('0 commande au plus : refusé', str_contains((string) pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [1], 'max_orders' => '0'])[1], 'commandes'));
+verifie('un coût négatif : refusé', pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [1], 'base_cost' => '-2'])[1] !== null);
+verifie('une couleur qui n’est pas #RRVVBB : refusée', pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [1], 'color' => 'bleu'])[1] !== null);
+
+[$h, $e] = pclTourneeHoraires([['weekday' => 2, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00', 'cutoff_days_before' => '1', 'capacity' => ''],
+    ['weekday' => 1, 'start_time' => '11:30', 'end_time' => '12:00', 'cutoff_time' => '10:00', 'cutoff_days_before' => '0', 'capacity' => '25'],
+    ['weekday' => 6, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00'], ['weekday' => 3, 'start_time' => '', 'end_time' => '', 'cutoff_time' => '']], [1, 2, 3]);
+verifie('les horaires : par jour, un jour décoché et un jour vide ne partent pas, capacité vide = null', $e === null && count($h) === 2 && $h[0]['weekday'] === 1 && $h[0]['capacity'] === 25 && $h[1]['cutoff_days_before'] === 1 && $h[1]['capacity'] === null, json_encode($h));
+verifie('un jour commencé doit être complet', str_contains((string) pclTourneeHoraires([['weekday' => 1, 'start_time' => '12:00', 'end_time' => '', 'cutoff_time' => '16:00']], [1])[1], 'Lundi'));
+verifie('un créneau à l’envers : refusé', str_contains((string) pclTourneeHoraires([['weekday' => 2, 'start_time' => '13:00', 'end_time' => '12:00', 'cutoff_time' => '16:00']], [2])[1], 'Mardi'));
+
+[$f, $e] = pclTourneeFermetures([['date' => '2026-12-25', 'kind' => 'holiday', 'reason' => 'Noël'], ['date' => '2026-12-28', 'kind' => 'vacances'], ['date' => '']]);
+verifie('les fermetures : un genre inconnu devient « autre », une ligne sans date ne part pas', $e === null && count($f) === 2 && $f[0]['reason'] === 'Noël' && $f[1]['kind'] === 'other', json_encode($f));
+verifie('une date qui n’existe pas : refusée', pclTourneeFermetures([['date' => '2026-02-30']])[1] !== null);
+
+$A = pclTourneeArrets([['id' => 5, 'name' => 'Lunchroom', 'address' => 'bd Tirou 45'], ['name' => '', 'address' => 'Rue de la Station 14', 'postal_code' => '6040', 'city' => 'Jumet', 'latitude' => '50.44', 'longitude' => 4.43, 'access_minutes' => '5'], ['name' => 'Sans adresse', 'address' => '']]);
+verifie('les arrêts d’un aperçu : un point existant par son numéro, le site du bureau par son adresse', count($A) === 2 && $A[0]['id'] === 5 && !isset($A[1]['id']) && $A[1]['name'] === 'Rue de la Station 14' && $A[1]['latitude'] === 50.44 && $A[1]['access_minutes'] === 5, json_encode($A));
+
+remettre();
+$_SERVER['HTTP_X_TFB_JETON'] = $jwt;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi · Jumet', 'start_time' => '11:15', 'weekdays' => [1, 2]],
+    'horaires' => [['weekday' => 1, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00', 'cutoff_days_before' => '1', 'capacity' => '25'], ['weekday' => 2, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00', 'cutoff_days_before' => '1', 'capacity' => '']],
+    'fermetures' => [['date' => '2026-12-25', 'kind' => 'holiday']]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [200, ['data' => ['id' => 41]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/schedule-save'] = [200, ['data' => ['id' => 7]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/closure-save'] = [200, ['data' => ['id' => 8]]];
+$r = wr_clients_tournees();
+$cs = PanelApi::$corps['POST /panel/shops/3/franchise/delivery-hub/schedule-save'] ?? [];
+verifie('créer : la tournée avec le compte du magasin, puis ses horaires et sa fermeture, rattachés à son numéro', ($r['ok'] ?? false) && $r['id'] === 41 && $r['horaires'] === 2 && $r['avertissement'] === null
+    && $cs['route_id'] === 41 && $cs['weekday'] === 2 && !array_key_exists('capacity', $cs) && (PanelApi::$corps['POST /panel/shops/3/franchise/delivery-hub/closure-save']['route_id'] ?? 0) === 41, json_encode([$r, $cs]));
+remettre();
+$_SERVER['HTTP_X_TFB_JETON'] = $jwt;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]], 'horaires' => [['weekday' => 1, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00']]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [200, ['data' => ['id' => 42]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/schedule-save'] = [409, ['status' => 'error', 'description' => 'DELIVERY_CONFLICT']];
+$r = wr_clients_tournees();
+verifie('un horaire refusé n’annule pas la tournée : il est dit', ($r['ok'] ?? false) && $r['id'] === 42 && $r['horaires'] === 0 && str_contains((string) $r['avertissement'], 'lundi'), json_encode($r));
+remettre();
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]], 'horaires' => [['weekday' => 1, 'start_time' => '12:00', 'end_time' => '', 'cutoff_time' => '16:00']]];
+$r = wr_clients_tournees();
+verifie('un horaire incomplet : rien n’est envoyé à TF Buddy', str_contains($r['error'] ?? '', 'Lundi') && PanelApi::$vus === [] && ErpApi::$vus === []);
+remettre();
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]]];
+$r = wr_clients_tournees();
+verifie('sans le compte du magasin, refusée par les comptes du cockpit : « connectez le compte »', ($r['refus'] ?? false) && str_contains($r['texte'] ?? '', 'Connectez le compte TF Buddy du magasin') && ($r['error'] ?? '') === $r['texte'], json_encode($r));
+remettre();
+$_SERVER['HTTP_X_TFB_JETON'] = $jwt;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1, 2], 'site_ids' => [9]], 'arrets' => [['address' => 'Rue de la Station 14', 'city' => 'Jumet']], 'optimiser' => true];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/preview'] = [200, ['data' => ['start_time' => '11:15', 'km' => 14.2, 'minutes' => 31, 'service_minutes' => 5, 'wait_minutes' => 0, 'total_minutes' => 36, 'cost' => 12.1, 'schedule_complete' => true, 'optimized' => true]]];
+$r = wr_clients_tournees_apercu();
+$cp = PanelApi::$corps['POST /panel/shops/3/franchise/delivery-routes/preview'] ?? [];
+verifie('l’aperçu : la tournée et ses arrêts non enregistrés, l’ordre optimisé ; km, minutes, coût', ($r['ok'] ?? false) && $r['apercu']['km'] === 14.2 && $r['apercu']['total'] === 36.0 && $r['apercu']['complet'] === true
+    && $cp['optimize'] === 1 && !isset($cp['route']['site_ids']) && $cp['sites'][0]['name'] === 'Rue de la Station 14', json_encode([$r, $cp]));
+remettre();
+$_SERVER['HTTP_X_TFB_JETON'] = $jwt;
+$_GET = ['shop' => '3', 'q' => '604'];
+PanelApi::$repMagasin['GET /panel/shops/3/franchise/delivery-routes/postcodes?query=604'] = [200, ['postcodes' => [['postal_code' => '6040', 'city' => 'Jumet'], ['postal_code' => '6041', 'city' => 'Gosselies']]]];
+$r = ep_clients_tournees_codes();
+verifie('les codes postaux proposés par TF Buddy', ($r['ok'] ?? false) && $r['codes'] === [['cp' => '6040', 'ville' => 'Jumet'], ['cp' => '6041', 'ville' => 'Gosselies']], json_encode($r));
+$_GET = [];
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

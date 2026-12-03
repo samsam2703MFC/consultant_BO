@@ -21,6 +21,10 @@ declare(strict_types=1);
  *   GET  /dashboard/clients/bureaux?shop=3&chemin=/12/sites[&query=…]             relais des bureaux (liste blanche)
  *   POST /dashboard/clients/bureaux {shop, methode, chemin, corps}                écriture des bureaux (liste blanche)
  *   POST /dashboard/clients/bureaux/pdf {shop, bureau, type, corps}               affiche, cartes, brochure (le PDF tel quel)
+ *   GET  /dashboard/clients/tournees/depart?shop=3                                l'adresse de départ des tournées (le dépôt)
+ *   GET  /dashboard/clients/tournees/codes?shop=3&q=604                           les codes postaux belges (TF Buddy)
+ *   POST /dashboard/clients/tournees/apercu {shop, tournee, arrets, optimiser}     l'itinéraire calculé sans enregistrer
+ *   POST /dashboard/clients/tournees {shop, tournee, horaires, fermetures}        « Créer une tournée » (03/12/2026)
  *
  * Les routes de TF Buddy :
  *   - hors panel, lues et écrites par les deux comptes : `/shops/{s}/clients` (liste, création), `/shops/{s}/clients/{id}`
@@ -978,6 +982,237 @@ function ep_clients_bureaux_pdf(): void
     $json($dernier[0] === 0 || pclRefus($dernier[0], $j) ? 403 : 502, ['error' => 'TF Buddy ne rend pas ce document (' . pclMotif($r) . ').']);
 }
 
+/* ── Les tournées : « Créer une tournée » depuis l'assistant « Ajouter un bureau » (03/12/2026) ──────────────────
+ * Maquette validée : panel/docs/maquettes/bureau-creer-tournee/. « Livré par » liste les tournées de TF Buddy
+ * (`offices/options` › `routes`) : la tournée se crée donc dans TF Buddy, avec tous ses réglages (swagger
+ * test.tfbuddy.com/docs) — la tournée (`franchise/delivery-routes/save`), l'horaire de chaque jour
+ * (`franchise/delivery-hub/schedule-save`), les fermetures (`…/closure-save`) — et l'itinéraire se calcule sans rien
+ * enregistrer (`franchise/delivery-routes/preview`). Le site du bureau s'y rattache quand le bureau est créé (`route_id`
+ * de ses sites, `offices/onboard`). Rien n'est gardé au cockpit. */
+
+const PCL_TOURNEE_TEXTES = ['short_name' => 50, 'vehicle' => 160, 'driver' => 160, 'depot_address' => 500, 'postcodes' => 2000];
+const PCL_FERMETURES = ['holiday', 'driver', 'maintenance', 'other'];
+const PCL_JOURS = [1 => 'lundi', 2 => 'mardi', 3 => 'mercredi', 4 => 'jeudi', 5 => 'vendredi', 6 => 'samedi', 7 => 'dimanche'];
+
+/** « 11:15 » ou « 11:15:00 » → « 11:15 » ; sinon null. */
+function pclHeure($v): ?string
+{
+    $t = pclTexte($v);
+    return preg_match('/^([01]\d|2[0-3]):[0-5]\d(:00)?$/', $t) ? substr($t, 0, 5) : null;
+}
+
+/** Un montant saisi (« 5,00 », 5, « 0.5 ») ≥ 0 ; null s'il est vide ; false s'il est illisible. */
+function pclMontant($v): float|false|null
+{
+    $t = str_replace([',', ' ', '€'], ['.', '', ''], pclTexte($v));
+    if ($t === '') { return null; }
+    return is_numeric($t) && (float) $t >= 0 ? round((float) $t, 2) : false;
+}
+
+/** Un entier ≥ 1 saisi ; null s'il est vide ; false s'il est illisible. */
+function pclEntier1($v): int|false|null
+{
+    $t = pclTexte($v);
+    if ($t === '') { return null; }
+    return ctype_digit($t) && (int) $t >= 1 ? (int) $t : false;
+}
+
+/**
+ * La tournée telle que TF Buddy l'enregistre (`delivery-routes/save`), depuis ce que l'écran envoie (fonction pure).
+ * → [corps, null] ou [null, erreur lisible]. Les champs vides ne partent pas (TF Buddy garde ses valeurs par défaut).
+ */
+function pclTourneeRoute(array $t): array
+{
+    $nom = pclTexte($t['name'] ?? '');
+    if ($nom === '' || mb_strlen($nom) > 160) { return [null, 'Le nom de la tournée est attendu (160 caractères au plus).']; }
+    $depart = pclHeure($t['start_time'] ?? '');
+    if ($depart === null) { return [null, 'L’heure de départ du magasin est attendue (11:15).']; }
+    $jours = array_values(array_unique(array_map('intval', array_filter((array) ($t['weekdays'] ?? []), 'is_scalar'))));
+    sort($jours);
+    if (!$jours || array_filter($jours, static fn ($j) => $j < 1 || $j > 7)) { return [null, 'Cochez au moins un jour où la tournée roule.']; }
+    $c = ['name' => $nom, 'start_time' => $depart, 'weekdays' => $jours,
+        'return_to_depot' => empty($t['return_to_depot']) ? 0 : 1, 'active' => array_key_exists('active', $t) && empty($t['active']) ? 0 : 1];
+    foreach (PCL_TOURNEE_TEXTES as $k => $max) {
+        $v = pclTexte($t[$k] ?? '');
+        if ($v === '') { continue; }
+        if (mb_strlen($v) > $max) { return [null, 'Trop long : ' . ['short_name' => 'le nom court', 'vehicle' => 'le véhicule', 'driver' => 'le livreur', 'depot_address' => 'l’adresse de départ', 'postcodes' => 'les codes postaux'][$k] . ' (' . $max . ' caractères au plus).']; }
+        $c[$k] = $v;
+    }
+    foreach (['max_orders' => 'le nombre de commandes', 'max_offices' => 'le nombre de bureaux'] as $k => $lib) {
+        $n = pclEntier1($t[$k] ?? '');
+        if ($n === false) { return [null, 'Un nombre entier, 1 ou plus, pour ' . $lib . '.']; }
+        if ($n !== null) { $c[$k] = $n; }
+    }
+    foreach (['base_cost' => 'le coût fixe', 'cost_per_km' => 'le coût au km'] as $k => $lib) {
+        $n = pclMontant($t[$k] ?? '');
+        if ($n === false) { return [null, 'Un montant en euros pour ' . $lib . ' (5,00).']; }
+        if ($n !== null) { $c[$k] = $n; }
+    }
+    $coul = pclTexte($t['color'] ?? '');
+    if ($coul !== '') {
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $coul)) { return [null, 'Une couleur #RRVVBB.']; }
+        $c['color'] = strtolower($coul);
+    }
+    $sites = array_values(array_unique(array_filter(array_map('intval', array_filter((array) ($t['site_ids'] ?? []), 'is_scalar')), static fn ($i) => $i >= 1)));
+    if (count($sites) > 100) { return [null, 'Cent arrêts au plus.']; }
+    if ($sites) { $c['site_ids'] = $sites; }
+    return [$c, null];
+}
+
+/**
+ * Les horaires des jours où la tournée roule (`delivery-hub/schedule-save`, sans `route_id` : il vient après la création ;
+ * fonction pure). Un jour sans aucune heure n'a pas d'horaire ; un jour commencé doit être complet. → [liste, null] ou [null, erreur].
+ */
+function pclTourneeHoraires(array $h, array $jours): array
+{
+    $out = [];
+    foreach ($h as $x) {
+        if (!is_array($x)) { continue; }
+        $j = (int) ($x['weekday'] ?? 0);
+        if (!in_array($j, $jours, true)) { continue; }   // un jour décoché : son horaire ne part pas
+        $de = pclTexte($x['start_time'] ?? ''); $a = pclTexte($x['end_time'] ?? ''); $lim = pclTexte($x['cutoff_time'] ?? '');
+        if ($de === '' && $a === '' && $lim === '') { continue; }
+        $nom = ucfirst(PCL_JOURS[$j]);
+        [$de, $a, $lim] = [pclHeure($de), pclHeure($a), pclHeure($lim)];
+        if ($de === null || $a === null || $lim === null) { return [null, $nom . ' : le créneau (de, à) et l’heure limite de commande, en heures (12:00).']; }
+        if ($de >= $a) { return [null, $nom . ' : le début du créneau doit précéder sa fin.']; }
+        $avant = pclTexte($x['cutoff_days_before'] ?? '0');
+        if (!ctype_digit($avant) || (int) $avant > 30) { return [null, $nom . ' : le nombre de jours avant (0 à 30).']; }
+        $cap = pclEntier1($x['capacity'] ?? '');
+        if ($cap === false) { return [null, $nom . ' : un nombre entier de commandes, 1 ou plus.']; }
+        $out[$j] = ['weekday' => $j, 'start_time' => $de, 'end_time' => $a, 'cutoff_time' => $lim, 'cutoff_days_before' => (int) $avant, 'capacity' => $cap];
+    }
+    ksort($out);
+    return [array_values($out), null];
+}
+
+/** Les fermetures (`delivery-hub/closure-save`, sans `route_id` ; fonction pure). → [liste, null] ou [null, erreur]. */
+function pclTourneeFermetures(array $f): array
+{
+    $out = [];
+    foreach ($f as $x) {
+        if (!is_array($x)) { continue; }
+        $d = pclTexte($x['date'] ?? '');
+        if ($d === '') { continue; }
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $d);
+        if (!$dt || $dt->format('Y-m-d') !== $d) { return [null, 'Une fermeture : une date valide.']; }
+        $k = pclTexte($x['kind'] ?? 'other');
+        $r = pclTexte($x['reason'] ?? '');
+        if (mb_strlen($r) > 500) { return [null, 'Une fermeture : 500 caractères au plus pour la raison.']; }
+        $out[$d] = ['date' => $d, 'kind' => in_array($k, PCL_FERMETURES, true) ? $k : 'other'] + ($r !== '' ? ['reason' => $r] : []);
+    }
+    ksort($out);
+    return [array_values($out), null];
+}
+
+/** Les arrêts d'un aperçu (`delivery-routes/preview` › `sites`) : un point existant par son numéro, un site pas encore
+ *  enregistré (celui du bureau en cours) par son adresse (fonction pure). */
+function pclTourneeArrets(array $arrets): array
+{
+    $out = [];
+    foreach (array_slice($arrets, 0, 100) as $a) {
+        if (!is_array($a)) { continue; }
+        if ((int) ($a['id'] ?? 0) > 0) { $out[] = ['id' => (int) $a['id'], 'name' => mb_substr(pclTexte($a['name'] ?? '') ?: 'Point ' . (int) $a['id'], 0, 160), 'address' => mb_substr(pclTexte($a['address'] ?? '') ?: '-', 0, 500)]; continue; }
+        $adr = pclTexte($a['address'] ?? '');
+        if ($adr === '') { continue; }
+        $s = ['name' => mb_substr(pclTexte($a['name'] ?? '') ?: $adr, 0, 160), 'address' => mb_substr($adr, 0, 500)];
+        foreach (['postal_code' => 20, 'city' => 200, 'place_id' => 200] as $k => $max) { $v = pclTexte($a[$k] ?? ''); if ($v !== '') { $s[$k] = mb_substr($v, 0, $max); } }
+        foreach (['latitude' => 90, 'longitude' => 180] as $k => $max) { if (is_numeric($a[$k] ?? null) && abs((float) $a[$k]) <= $max) { $s[$k] = (float) $a[$k]; } }
+        if (is_numeric($a['access_minutes'] ?? null) && (int) $a['access_minutes'] >= 0 && (int) $a['access_minutes'] <= 1440) { $s['access_minutes'] = (int) $a['access_minutes']; }
+        $out[] = $s;
+    }
+    return $out;
+}
+
+/** Le corps d'une réponse d'écriture de TF Buddy (`{data: {…}}`, ou l'objet lui-même). */
+function pclDonnee($corps): array
+{
+    if (is_array($corps) && is_array($corps['data'] ?? null)) { return $corps['data']; }
+    return is_array($corps) ? $corps : [];
+}
+
+/** GET /dashboard/clients/tournees/depart — l'adresse de départ des tournées du magasin (`depot_address`), pour pré-remplir. */
+function ep_clients_tournees_depart(): array
+{
+    $shop = pclShop();
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    $r = pclTf('GET', '/panel/shops/' . $shop . '/franchise/delivery-routes?date=' . date('Y-m-d'));
+    if ($r['code'] >= 200 && $r['code'] < 300) { $d = pclDonnee($r['corps']); return ['ok' => true, 'depot' => pclTexte($d['depot_address'] ?? '') ?: null]; }
+    return ['ok' => false, 'refus' => $r['refus'], 'motif' => pclMotif($r)];
+}
+
+/** GET /dashboard/clients/tournees/codes?q= — les codes postaux belges que TF Buddy propose (20 au plus). */
+function ep_clients_tournees_codes(): array
+{
+    $shop = pclShop();
+    $q = mb_substr(pclTexte($_GET['q'] ?? ''), 0, 80);
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    if ($q === '') { return ['ok' => true, 'codes' => []]; }
+    $r = pclTf('GET', '/panel/shops/' . $shop . '/franchise/delivery-routes/postcodes?' . http_build_query(['query' => $q]), null, 12);
+    if ($r['code'] >= 200 && $r['code'] < 300) {
+        $L = pclDonnee($r['corps'])['postcodes'] ?? [];
+        return ['ok' => true, 'codes' => array_values(array_map(static fn ($x) => ['cp' => pclTexte($x['postal_code'] ?? ''), 'ville' => pclTexte($x['city'] ?? '')], array_filter(array_slice((array) $L, 0, 20), 'is_array')))];
+    }
+    return ['ok' => false, 'refus' => $r['refus'], 'motif' => pclMotif($r)];
+}
+
+/** POST /dashboard/clients/tournees/apercu {tournee, arrets, optimiser} — l'itinéraire calculé par TF Buddy (Google), rien d'enregistré. */
+function wr_clients_tournees_apercu(): array
+{
+    $b = body();
+    $shop = pclShop($b);
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    [$route, $err] = pclTourneeRoute(is_array($b['tournee'] ?? null) ? $b['tournee'] : []);
+    if ($err !== null) { return ['ok' => false, 'motif' => $err]; }
+    $arrets = pclTourneeArrets(is_array($b['arrets'] ?? null) ? $b['arrets'] : []);
+    if (!$arrets) { return ['ok' => false, 'motif' => 'Aucun arrêt avec une adresse.']; }
+    unset($route['site_ids']);
+    $r = pclTf('POST', '/panel/shops/' . $shop . '/franchise/delivery-routes/preview', ['route' => $route, 'sites' => $arrets, 'optimize' => empty($b['optimiser']) ? 0 : 1], 40);
+    if ($r['code'] >= 200 && $r['code'] < 300) {
+        $d = pclDonnee($r['corps']);
+        $n = static fn ($k) => is_numeric($d[$k] ?? null) ? (float) $d[$k] : null;
+        return ['ok' => true, 'apercu' => ['km' => $n('km'), 'minutes' => $n('minutes'), 'surPlace' => $n('service_minutes'), 'attente' => $n('wait_minutes'), 'total' => $n('total_minutes'),
+            'cout' => $n('cost'), 'complet' => isset($d['schedule_complete']) ? (bool) $d['schedule_complete'] : null, 'optimise' => !empty($d['optimized']), 'depart' => pclHeure($d['start_time'] ?? '') ?? $route['start_time']]];
+    }
+    return ['ok' => false, 'refus' => $r['refus'], 'motif' => $r['code'] === 503 ? 'le calcul d’itinéraire de TF Buddy (Google) n’est pas disponible pour ce magasin' : pclMotif($r)];
+}
+
+/**
+ * POST /dashboard/clients/tournees {tournee, horaires, fermetures} — crée la tournée dans TF Buddy, puis l'horaire de
+ * chaque jour et les fermetures. La tournée créée, un horaire ou une fermeture refusés ne l'annulent pas : ils sont dits.
+ */
+function wr_clients_tournees(): array
+{
+    $b = body();
+    $shop = pclShop($b);
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    [$route, $err] = pclTourneeRoute(is_array($b['tournee'] ?? null) ? $b['tournee'] : []);
+    [$horaires, $errH] = $err === null ? pclTourneeHoraires(is_array($b['horaires'] ?? null) ? $b['horaires'] : [], $route['weekdays']) : [[], null];
+    [$fermetures, $errF] = $err === null && $errH === null ? pclTourneeFermetures(is_array($b['fermetures'] ?? null) ? $b['fermetures'] : []) : [[], null];
+    if (($e = $err ?? $errH ?? $errF) !== null) { http_response_code(400); return ['error' => $e]; }
+    $base = '/panel/shops/' . $shop . '/franchise/';
+    $r = pclTf('POST', $base . 'delivery-routes/save', $route);
+    if (!($r['code'] >= 200 && $r['code'] < 300)) {
+        // Le texte du refus (« Connectez le compte TF Buddy du magasin… ») est ce que l'assistant affiche.
+        if ($r['refus']) { http_response_code(403); $x = pclRefusDit($r, 'la création des tournées'); return $x + ['error' => $x['texte']]; }
+        return pclEchec($r, 'la tournée');
+    }
+    $id = (int) (pclDonnee($r['corps'])['id'] ?? 0);
+    if ($id <= 0) { http_response_code(502); return ['error' => 'TF Buddy n’a pas rendu le numéro de la tournée : relisez la liste des tournées avant de recommencer.']; }
+    $notes = []; $okH = 0;
+    foreach ($horaires as $h) {
+        $x = pclTf('POST', $base . 'delivery-hub/schedule-save', ['route_id' => $id] + array_filter($h, static fn ($v) => $v !== null));
+        if ($x['code'] >= 200 && $x['code'] < 300) { $okH++; } else { $notes[] = 'l’horaire du ' . PCL_JOURS[$h['weekday']] . ' (' . pclMotif($x) . ')'; }
+    }
+    foreach ($fermetures as $f) {
+        $x = pclTf('POST', $base . 'delivery-hub/closure-save', ['route_id' => $id] + $f);
+        if (!($x['code'] >= 200 && $x['code'] < 300)) { $notes[] = 'la fermeture du ' . date('d/m/Y', strtotime($f['date'])) . ' (' . pclMotif($x) . ')'; }
+    }
+    if (function_exists('journalAdd')) { journalAdd('dashboard', 'clients', null, 'Magasin ' . $shop . ' : tournée « ' . $route['name'] . ' » (' . $id . ') créée dans TF Buddy, ' . count($horaires) . ' horaire(s), ' . count($fermetures) . ' fermeture(s)'); }
+    return ['ok' => true, 'id' => $id, 'nom' => $route['name'], 'depart' => $route['start_time'], 'horaires' => $okH,
+        'avertissement' => $notes ? 'La tournée est créée, mais TF Buddy n’a pas pris ' . implode(' ; ', $notes) . '.' : null, 'compte' => $r['compte']];
+}
+
 /* ── Le routeur ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 function pclRoute(string $method, string $path): ?array
@@ -991,6 +1226,8 @@ function pclRoute(string $method, string $path): ?array
             case '/dashboard/clients/analyse': return ep_clients_analyse();
             case '/dashboard/clients/bureaux': return ep_clients_bureaux();
             case '/dashboard/clients/nettoyage': return ep_clients_nettoyage();   // panel/src/clients_nettoyage.php (28/11/2026)
+            case '/dashboard/clients/tournees/depart': return ep_clients_tournees_depart();
+            case '/dashboard/clients/tournees/codes': return ep_clients_tournees_codes();
         }
     }
     if ($method === 'POST') {
@@ -999,6 +1236,8 @@ function pclRoute(string $method, string $path): ?array
             case '/dashboard/clients/tva': return wr_clients_tva();
             case '/dashboard/clients/bureaux': return wr_clients_bureaux();
             case '/dashboard/clients/nettoyage': return wr_clients_nettoyage();
+            case '/dashboard/clients/tournees': return wr_clients_tournees();
+            case '/dashboard/clients/tournees/apercu': return wr_clients_tournees_apercu();
         }
     }
     http_response_code(404);
