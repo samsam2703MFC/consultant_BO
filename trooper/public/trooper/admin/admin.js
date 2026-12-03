@@ -214,7 +214,7 @@
     valeurDe: (p, j) => (+j.haut + +j.bas) / 2 + (p - 100) / 30 * (+j.haut - +j.bas),
     demande(c) {
       if (!c) return '';
-      if (c.source === 'objectif') return '<b>Objectif du jour</b><small>CA réalisé ÷ objectif du jour du réseau (cockpit)</small>';
+      if (c.source === 'objectif') return '<b>Objectif du jour</b><small>Projection de fin de journée ÷ objectif du jour du réseau (cockpit : réalisé + ce que les heures restantes rapportent d\'habitude)</small>';
       return `<code>GET ${esc(c.source === 'social' ? '/social' : '/api/cockpit')}${esc(c.chemin)}</code><small>${c.liste ? `liste « ${esc(c.liste)} » par magasin (${esc(c.groupe)})${c.filtre ? ', filtre ' + esc(c.filtre) : ''} · lit ${esc(c.champ === '#' ? 'combien de lignes' : c.champ)}` : 'lit ' + esc(c.champ || '(la réponse)')}</small>`;
     },
     mesure: (id, cle) => ((J.g(id).mesure || {}).questions || []).find(x => x.cle === cle) || null,

@@ -566,6 +566,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   des magasins, pas le plus tardif), réglage interne
   `ouverture.jour`. La carte montre « H2 · content », la phrase, l'heure de la mesure ; Troop la DIT si l'agent reste montré
   0,7 s (`direAgent` d'`app.js` ; un autre glissement coupe la voix).
+  **Jugé sur la projection de fin de journée** (03/12/2026, Sam : « oui, juge sur la projection de fin de journée » — à 8 h, le
+  réalisé face à l'objectif de toute la journée mettait l'assistant et le financier en H5 tous les matins) : la question
+  « objectif du jour » (source `objectif`) lit `tr_projection_jour` — `/exploitation/jour`, magasin par magasin : réalisé +
+  ce que les heures restantes rapportent d'habitude (`ca` + `projectionReste`), sommé sur les magasins ouverts qui ont un
+  objectif et déjà une vente (les autres, objectif compris, laissés de côté), gardé 10 min (`projection.jour`) ; son % est
+  celui du réseau (pondéré par les objectifs), ses magasins donnent « le plus en retard ». Sans projection (aucune vente
+  encore), la question ne compte pas. La phrase : « la journée finirait à 98 % de l'objectif (13 % fait) », l'objectif cité
+  d'abord. L'accueil (« on est à xx % ») et la danse restent sur le RÉALISÉ (`tr_objectif_jour`).
 - **Les positions de Troop** (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis,
   au téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, il change de position toutes les 40 à 60 s
   (`CYCLE_JOUR` : assis sur un tabouret avec sa tasse, au téléphone, couché, zen, rêveur, chante, lit, bâille… ; la nuit,

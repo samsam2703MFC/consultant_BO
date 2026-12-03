@@ -23,7 +23,7 @@
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
-const TR_JAUGE_SOURCES = ['objectif' => 'L\'objectif du jour du réseau', 'cockpit' => 'Le cockpit (GET)', 'social' => 'Le module Social (GET)'];
+const TR_JAUGE_SOURCES = ['objectif' => 'L\'objectif du jour du réseau (projection de fin de journée)', 'cockpit' => 'Le cockpit (GET)', 'social' => 'Le module Social (GET)'];
 const TR_JAUGE_AGREGATS = ['somme' => 'la somme des magasins', 'moyenne' => 'la moyenne des magasins'];
 const TR_JAUGE_TYPES = ['nombre' => 'Un nombre', 'pourcentage' => 'Un pourcentage', 'montant' => 'Un montant (€)', 'compte' => 'Un compte (combien de lignes)',
     'jours' => 'Un nombre de jours', 'oui_non' => 'Oui / non (1 / 0)'];
@@ -46,7 +46,7 @@ const TR_JAUGE_OP_SIGNES = ['+' => '+', '-' => '−', '*' => '×', '/' => '÷', 
 /** La bibliothèque de l'assistant : les demandes de lecture connues, avec la liste et le chiffre quand on les connaît (sinon,
  *  l'essai montre la réponse et on choisit). Les routes : celles que lisent déjà les écrans du cockpit et du Social. */
 const TR_JAUGE_BIBLIOTHEQUE = [
-    ['id' => 'objectif', 'groupe_bib' => 'Réseau', 'nom' => 'L\'objectif du jour du réseau (%)', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '', 'aide' => 'CA réalisé aujourd\'hui ÷ objectif du jour, en %.'],
+    ['id' => 'objectif', 'groupe_bib' => 'Réseau', 'nom' => 'L\'objectif du jour du réseau, en projection de fin de journée (%)', 'source' => 'objectif', 'chemin' => '', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '', 'aide' => 'CA réalisé aujourd\'hui ÷ objectif du jour, en %.'],
     ['id' => 'periode', 'groupe_bib' => 'Réseau', 'nom' => 'Le résultat de la semaine, jour par jour', 'source' => 'cockpit', 'chemin' => '/exploitation/periode?vue=semaine', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '', 'aide' => 'reseau.jours : CA, objectif de chaque jour.'],
     ['id' => 'stores-perf', 'groupe_bib' => 'Réseau', 'nom' => 'La performance des magasins', 'source' => 'cockpit', 'chemin' => '/stores/perf', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '', 'aide' => 'Tester pour voir ses chiffres.'],
     ['id' => 'ventes-reseau', 'groupe_bib' => 'Ventes', 'nom' => 'Les ventes du réseau de la semaine (face à l\'an passé)', 'source' => 'cockpit', 'chemin' => '/ventes/reseau?vue=semaine', 'liste' => '', 'groupe' => '', 'filtre' => '', 'champ' => '', 'aide' => 'Tester pour voir ses chiffres.'],
@@ -455,8 +455,11 @@ function tr_jauge_lire_partie(array $c): array {
     $r = ['valeur' => null, 'magasins' => [], 'erreur' => '', 'reponse' => null, 'code' => null];
     try {
         if ($c['source'] === 'objectif') {
-            $o = tr_objectif_jour();
-            if ($o === null) $r['erreur'] = 'pas d\'objectif du jour (hors cockpit, ou pas d\'objectif aujourd\'hui)'; else $r['valeur'] = (float) $o['pct'];
+            // jugé sur la PROJECTION de fin de journée (03/12/2026, Sam : « oui, juge sur la projection de fin de journée » — à
+            // 8 h, le réalisé face à l'objectif de toute la journée mettait l'assistant en H5 tous les matins)
+            $p = tr_projection_jour();
+            if ($p === null) $r['erreur'] = 'pas encore de projection de fin de journée (aucune vente aujourd\'hui, pas d\'objectif, ou hors cockpit)';
+            else { $r['valeur'] = (float) $p['pct']; $r['magasins'] = $p['magasins']; }
             return $r;
         }
         [$code, $b] = tr_ctrl_appeler($c, null);
@@ -511,7 +514,8 @@ function tr_jauge_mesurer_un(array $j, bool $garderReponses = false): array {
     foreach ($mags as $nom => $v) $m['magasins'][] = ['magasin' => (string) $nom, 'valeur' => round((float) $v, 2), 'pct' => tr_jauge_pct((float) $v, $j)];
     if ($m['valeur'] !== null) $m['valeur'] = round($m['valeur'], 2);
     // le % du réseau : la moyenne des magasins (une liste), sinon celui du chiffre du réseau
-    $m['pct'] = $m['magasins'] ? round(array_sum(array_column($m['magasins'], 'pct')) / count($m['magasins']), 1) : ($m['valeur'] !== null ? tr_jauge_pct($m['valeur'], $j) : null);
+    // (l'objectif du jour : celui du réseau, pondéré par les objectifs des magasins ; ses magasins servent au « plus en retard »)
+    $m['pct'] = $m['magasins'] && ($j['source'] ?? '') !== 'objectif' ? round(array_sum(array_column($m['magasins'], 'pct')) / count($m['magasins']), 1) : ($m['valeur'] !== null ? tr_jauge_pct($m['valeur'], $j) : null);
     return $m;
 }
 
@@ -598,7 +602,8 @@ function tr_jauge_mesurer(string $role, bool $frais = false): ?array {
     foreach ($mags as $nom => $x) { $s = round($x['s'] / $x['p'], 1); $parMag[] = ['magasin' => (string) $nom, 'score' => $s, 'humeur' => tr_echelle_humeur_de($e, $s)]; }
     usort($parMag, static fn($a, $b) => $a['score'] <=> $b['score']);
     $h = $score !== null ? tr_echelle_humeur_de($e, $score) : null;
-    $out = ['questions' => $res, 'score' => $score, 'humeur' => $h, 'ton' => $h ? $e[$h]['ton'] : '', 'magasins' => $parMag, 'le' => tr_maintenant(), 't' => time()];
+    // v 2 : l'objectif du jour en projection de fin de journée (03/12/2026) ; une mesure sans v le lisait en réalisé
+    $out = ['questions' => $res, 'score' => $score, 'humeur' => $h, 'ton' => $h ? $e[$h]['ton'] : '', 'magasins' => $parMag, 'le' => tr_maintenant(), 't' => time(), 'v' => 2];
     tr_reglage_ecrire("humeurs.mesure.$role", json_encode($out, JSON_UNESCAPED_UNICODE));
     return $out;
 }
@@ -611,7 +616,7 @@ function tr_jauge_bilan(string $role, bool $frais = false): ?int {
 
 /** Une demande en mots (pour le prompt). */
 function tr_jauge_demande_texte(array $c): string {
-    if ($c['source'] === 'objectif') return 'objectif du jour';
+    if ($c['source'] === 'objectif') return 'objectif du jour (projection de fin de journée ÷ objectif)';
     return 'GET ' . ($c['source'] === 'social' ? '/social' : '') . $c['chemin'] . ($c['liste'] !== '' ? " (liste {$c['liste']}" . ($c['filtre'] !== '' ? ", {$c['filtre']}" : '') . ", {$c['champ']})" : " → {$c['champ']}");
 }
 
@@ -823,7 +828,8 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
     $items = [];
     foreach ($qs as $q) $items[$q['cle']] = $q;
     $rep = array_values(array_filter((array) ($m['questions'] ?? []), static fn($x) => ($x['pct'] ?? null) !== null && ($x['poids'] ?? 0) > 0 && isset($items[$x['cle'] ?? ''])));
-    $dit = static function (array $x) use ($items): string {
+    $ancienne = (int) ($m['v'] ?? 0) < 2;
+    $dit = static function (array $x) use ($items, $ancienne): string {
         $it = $items[$x['cle']]['item'];
         if ($x['sorte'] === 'ouinon') {
             $n = (int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0);
@@ -831,7 +837,11 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
         }
         $v = $x['valeur'];
         $val = $v === null ? '—' : number_format((float) $v, abs((float) $v) < 10 && round((float) $v, 1) != round((float) $v) ? 1 : 0, ',', ' ');
-        if (($it['source'] ?? '') === 'objectif') return "on est à $val % de l'objectif du jour";
+        if (($it['source'] ?? '') === 'objectif') {
+            if ($ancienne) return "on était à $val % de l'objectif du jour";   // mesurée avant la projection : le réalisé
+            $fait = tr_objectif_jour();
+            return "la journée finirait à $val % de l'objectif" . ($fait !== null ? " ({$fait['pct']} % fait)" : '');
+        }
         $u = trim((string) ($it['unite'] ?? ''));
         return '« ' . tr_humeur_libelle((string) ($it['indicateur'] ?? '')) . ' » : ' . $val . ($u === '' ? '' : ' ' . $u);
     };
@@ -841,9 +851,12 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
         foreach ($rep as $x) {
             if ($h >= 4 ? (float) $x['pct'] < (float) $cite['pct'] : (float) $x['poids'] > (float) $cite['poids']) $cite = $x;
         }
+        // l'objectif du jour d'abord, quand le poste le suit (« on finirait à 98 % ») ; puis la question qui tire vers le bas
+        foreach ($rep as $x) if (($items[$x['cle']]['item']['source'] ?? '') === 'objectif') { $cite = $x; break; }
         $raison = $dit($cite);
-        // quand ça va, une question qui tire vers le bas se dit aussi
-        if ($h <= 3) foreach ($rep as $x) if ($x !== $cite && (float) $x['pct'] < 95) { $raison .= ', mais ' . $dit($x); break; }
+        $autres = array_values(array_filter($rep, static fn($x) => $x !== $cite && (float) $x['pct'] < 95));
+        usort($autres, static fn($a, $b) => (float) $a['pct'] <=> (float) $b['pct']);
+        if ($autres) $raison .= ($h <= 3 ? ', mais ' : ', et ') . $dit($autres[0]);
     }
     if ($h >= 3 && !empty($m['magasins'][0]['magasin']) && (float) ($m['magasins'][0]['score'] ?? 100) < 95 && count($m['magasins']) > 1)
         $raison .= ($raison !== '' ? ' ; ' : '') . 'le plus en retard : ' . $m['magasins'][0]['magasin'] . ' (' . round((float) $m['magasins'][0]['score']) . ' %)';
@@ -897,6 +910,36 @@ function tr_ouverture_jour(): ?array {
     return isset($o['fermeture']) ? $o : null;
 }
 
+/**
+ * La projection de fin de journée du réseau, en % de l'objectif du jour (03/12/2026) : celle du cockpit, magasin par magasin
+ * (`/exploitation/jour` : le réalisé PLUS ce que les heures restantes rapportent d'habitude, `ca` + `projectionReste`, la
+ * moyenne des six mêmes jours heure par heure — des euros observés, pas une tendance), sommée sur les magasins ouverts qui
+ * ont un objectif et une projection (un magasin sans vente encore aujourd'hui n'en a pas : il est laissé de côté, objectif
+ * compris). Gardée 10 minutes (`projection.jour`). null : hors cockpit, ou aucun magasin projetable.
+ * Rend pct, projection, objectif, ca (€, des magasins retenus), magasins (nom → % projeté), n.
+ */
+function tr_projection_jour(): ?array {
+    $c = json_decode((string) tr_reglage('projection.jour', ''), true);
+    if (is_array($c) && ($c['date'] ?? '') === date('Y-m-d') && (int) ($c['quand'] ?? 0) > time() - 600) return isset($c['pct']) ? $c : null;
+    if (!tr_cockpit()) return null;
+    $o = ['date' => date('Y-m-d'), 'quand' => time()];
+    try {
+        [$code, $rep] = tr_cockpit_api('GET', '/exploitation/jour', [], null, 'cockpit', 40);
+        $d = $code === 200 ? json_decode($rep, true) : null;
+        $pr = 0.0; $ob = 0.0; $ca = 0.0; $mags = [];
+        foreach ((array) ($d['magasins'] ?? []) as $l) {
+            $obj = $l['objectifJour'] ?? null; $reste = $l['projectionReste'] ?? null;
+            if (empty($l['ouvert']) || !is_numeric($obj) || (float) $obj <= 0 || !is_numeric($reste)) continue;
+            $p = (float) ($l['ca'] ?? 0) + (float) $reste;
+            $pr += $p; $ob += (float) $obj; $ca += (float) ($l['ca'] ?? 0);
+            $mags[(string) ($l['magasin'] ?? $l['shopId'] ?? '?')] = round($p / (float) $obj * 100, 1);
+        }
+        if ($ob > 0) $o += ['pct' => (int) round($pr / $ob * 100), 'projection' => round($pr, 2), 'objectif' => round($ob, 2), 'ca' => round($ca, 2), 'magasins' => $mags, 'n' => count($mags)];
+    } catch (Throwable $e) { error_log('trooper : projection du jour : ' . $e->getMessage()); }
+    tr_reglage_ecrire('projection.jour', json_encode($o, JSON_UNESCAPED_UNICODE));
+    return isset($o['pct']) ? $o : null;
+}
+
 /** L'horloge (worker « rapports », toutes les 5 minutes) remesure les postes dont la mesure a plus d'une heure, $max à la
  *  fois, les plus anciennes d'abord : sans Claude, seulement des lectures du cockpit. Rend les postes mesurés. */
 function tr_humeurs_rafraichir(int $max = 3, int $age = 3600): array {
@@ -905,6 +948,8 @@ function tr_humeurs_rafraichir(int $max = 3, int $age = 3600): array {
         if (!tr_questions_ponderees($id)) continue;
         $m = json_decode((string) tr_reglage("humeurs.mesure.$id", ''), true);
         $t = is_array($m) ? (int) ($m['t'] ?? 0) : 0;
+        // une mesure d'avant la projection (sans v 2) d'un poste qui suit l'objectif du jour : refaite d'abord
+        if ($t && (int) ($m['v'] ?? 0) < 2 && array_filter(tr_questions_ponderees($id), static fn($q) => ($q['item']['source'] ?? '') === 'objectif')) $t = 1;
         if ($t < time() - $age) $vieux[$id] = $t;
     }
     asort($vieux);
