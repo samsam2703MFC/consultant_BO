@@ -7,10 +7,13 @@ declare(strict_types=1);
  *   Le compte TF Buddy du magasin se connecte au banc avec le PIN 4321 et le code SMS 000000 (panel simulé, /tfb-sim/).
  *   La livraison (03/12/2026, Livraison › Tournées, Sites, Bureaux, Clients des bureaux ; livRoute) : livraison_sim.php,
  *   un TF Buddy qui garde ses écritures ; GET /banc/livraison-raz le remet à zéro.
+ *   Les matières premières (03/12/2026, Achats › Matières, Commandes fournisseurs, Stock et inventaires, Réclamations ›
+ *   Hors produit ; achRoute) : achats_sim.php, même principe ; GET /banc/achats-raz le remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
 require __DIR__ . '/livraison_sim.php';
+require __DIR__ . '/achats_sim.php';
 $u = parse_url($_SERVER['REQUEST_URI']);
 $chemin = $u['path'];
 // Le webshop simulé (26/11/2026) : l'inscription d'un client (un e-mail qui contient « deja » existe déjà), sa session
@@ -32,7 +35,7 @@ if (str_starts_with($chemin, '/tfb-sim/clients/auth/')) {
 if (str_starts_with($chemin, '/tfb-sim/panel/auth/')) {
     header('Content-Type: application/json');
     $b = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
-    $jwt = static fn () => 'eyJhbGciOiJub25lIn0.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 300, 'shop' => 3])), '+/', '-_'), '=') . '.banc-magasin';
+    $jwt = static fn () => 'eyJhbGciOiJub25lIn0.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 300, 'shop' => 3, 'id_owner' => 57])), '+/', '-_'), '=') . '.banc-magasin';
     $r = match (basename($chemin)) {
         // 60 s entre deux SMS, comme TF Buddy (PANEL_AUTH_RESEND_WAIT) ; le PIN 9999 simule le blocage (PANEL_AUTH_LIMIT).
         'login' => ($b['pin'] ?? '') === '9999' ? [429, ['status' => 429, 'error' => 'PANEL_AUTH_LIMIT']]
@@ -47,6 +50,8 @@ if (str_starts_with($chemin, '/tfb-sim/panel/auth/')) {
 }
 // La livraison simulée remise à son état de départ (livraison_sim.php).
 if ($chemin === '/banc/livraison-raz') { bancLivEtat(bancLivDepart()); @unlink(sys_get_temp_dir() . '/banc-livraison-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+// Les matières premières simulées remises à leur état de départ (achats_sim.php).
+if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
 if (!str_contains($chemin, '/api/cockpit')) {
     $f = match (true) {
@@ -201,6 +206,8 @@ function bancRep(string $m, string $p, ?array $b): array
     }
     // La livraison de TF Buddy (Livraison › Tournées, Sites, Bureaux, Clients des bureaux ; 03/12/2026) : livraison_sim.php.
     if (($x = bancLivraison($m, $chem, $Q, $b)) !== null) { return $x; }
+    // Les matières premières de TF Buddy (Achats, 03/12/2026) : achats_sim.php.
+    if (($x = bancAchats($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     if ($chem === '/panel/shops/3/offices/geo/autocomplete') {
         $qq = (string) ($Q['query'] ?? '');
         return [200, ['available' => true, 'suggestions' => [['id' => 'banc-1', 'label' => 'Rue de la Station 14, 6040 Jumet, Belgique'], ['id' => 'banc-2', 'label' => 'Rue de la Station 14, 6041 Gosselies, Belgique'], ['id' => 'banc-3', 'label' => $qq . ' (autre)']]]];
@@ -247,19 +254,53 @@ final class PanelApi
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
     public static function jetonSonde(): ?string { return null; }
     public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim']; }
+    /** Des lectures de front (achats.php) : les données d'une réponse 2xx, sinon null. */
+    public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
+    {
+        $r = [];
+        foreach ($paths as $k => $p) { [$c, $d] = bancRep('GET', $p, null); $r[$k] = $c >= 200 && $c < 300 ? $d : null; }
+        return $r;
+    }
+    /** Un document (PDF) : [code, octets, type]. */
+    public static function binaire(string $path, int $timeout = 30): array
+    {
+        $magasin = self::$jetonImpose !== null && str_ends_with(self::$jetonImpose, '.banc-magasin');
+        return bancAchBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? [404, null, null];
+    }
+    public static function fichiers(string $path, array $fichiers, string $champ = 'attachments', bool $liste = true, int $timeout = 60): array
+    {
+        bancAchNote('POST', $path, ['fichiers' => count($fichiers)]);
+        return ['code' => 200, 'data' => ['success' => true], 'erreur' => null];
+    }
+}
+/* Les photos d'une réclamation (reclamations_magasin.php au cockpit) : gardées dans le dossier temporaire du banc. */
+function rcPhotoEnregistrer(string $data, int $shop): array
+{
+    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $data)) { return ['code' => 422, 'error' => 'photo illisible']; }
+    $nom = 'banc-photo-' . bin2hex(random_bytes(4)) . '.jpg';
+    file_put_contents(sys_get_temp_dir() . '/' . $nom, base64_decode(substr($data, strpos($data, ',') + 1)));
+    return ['chemin' => 'uploads/banc/' . $nom];
+}
+function rcAnnexer(int $id, array $chemins, int $shop): array
+{
+    bancAchNote('POST', '/material-complaints/' . $id . '/attachments', ['photos' => count($chemins)]);
+    return ['ok' => true, 'envoyees' => count($chemins), 'gardees' => 0];
 }
 require RACINE . '/panel/src/tfb_magasin.php';
 require RACINE . '/panel/src/clients_panel.php';
 require RACINE . '/panel/src/clients_nettoyage.php';
 require RACINE . '/panel/src/bureaux_dev.php';
 require RACINE . '/panel/src/livraison.php';
+require RACINE . '/panel/src/achats.php';
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
 if ($path === '/dashboard/clients/bureaux/pdf') { ep_clients_bureaux_pdf(); }   // comme shared/public/api/index.php : sort le PDF, puis exit
+if ($path === '/dashboard/achats/document') { ep_achats_document(); }
+if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

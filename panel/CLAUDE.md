@@ -101,6 +101,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `pfDate`) ; le groupe **Achats** naît avec **Réclamations** (la réclamation fournisseur, qui n'existait qu'au téléphone,
   a sa page au bureau) ; « Se former » devient **Se former et aide**. Les autres entrées arrivent avec leur module, sans page
   vide. La médiathèque suit le rail (`VSECTIONS` du catalogue de formation). Captures : `docs/maquettes/rail-transfert-tfb/code-*.png`.
+- **Achats** (`src/achats.php`, `public/dashboard/achats.js`, 03/12/2026, module 1 du transfert, maquette
+  `docs/maquettes/achats` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le menu « Matières premières » du panel TF
+  Buddy en trois entrées du groupe Achats — **Matières** (Matières · Tarifs · Fournisseurs), **Commandes fournisseurs**
+  (En cours, avec la réception et la livraison libre · Nouvelle commande, sur une page · Reçues · Demandes d'achat, avec
+  « Clôturer celles de plus d'un mois ») et **Stock et inventaires** (Stock, filtre « à corriger » · Inventaire, saisir
+  ou scanner · Historique) — et l'onglet **Hors produit** de Réclamations. Tout est lu et écrit dans TF Buddy, jamais en
+  SQL, rien n'est gardé ; une écriture exige le compte du magasin (son employé signe la commande, l'inventaire). `erase`
+  (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
+  `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
+  `php panel/bin/tests_achats.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

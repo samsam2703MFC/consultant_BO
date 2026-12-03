@@ -1,6 +1,7 @@
 # Achats : module 1 du transfert de TF Buddy
 
-**Statut : à valider** (maquette du 03/12/2026). Rien n'est codé : la maquette attend la réponse aux questions en bas.
+**Statut : validée et codée** (maquette du 03/12/2026 ; Sam : « 1 oui 2 oui 3 oui 4 oui, code-le »). Le code, son banc et
+ses captures : la section « Le code » en bas. Les décisions : « Tranché », juste au-dessus.
 
 Le plan validé le 03/12/2026 (`../rail-transfert-tfb/LISEZMOI.md`, « B, reprendre, 3 ok 4 ok ») commence par Achats.
 Le groupe a aujourd'hui **une seule entrée**, Réclamations (étape 1). La maquette lui donne les **quatre entrées** du plan,
@@ -99,7 +100,11 @@ compte. Il se connecte depuis le dashboard
 (`tfb-magasin.js`), comme pour Clients et Livraison. Sans lui, Achats affiche ce qu'il peut lire et invite à se
 connecter. Le code sera fait sur le banc (TF Buddy simulé, avec ses écritures), comme Livraison.
 
-## À trancher
+## Tranché (03/12/2026)
+
+Les quatre premières, validées par Sam (« 1 oui 2 oui 3 oui 4 oui ») ; les quatre suivantes, sans réponse, prises
+comme la maquette les proposait (elles se changent sans toucher au reste).
+
 
 1. **Nouvelle commande sur une page.** TF Buddy la fait en quatre étapes : fournisseur, période, lignes, résumé. La
    maquette met tout sur une page : les réglages en haut, le besoin calculé et modifiable, le total et les boutons en
@@ -118,3 +123,31 @@ connecter. Le code sera fait sur le banc (TF Buddy simulé, avec ses écritures)
    - Tarifs montre seulement les changements à venir.
 7. **L'Opérationnel** : la ligne « N références sous le minimum » de « À corriger » mène à Achats › Stock ?
 8. **Au téléphone** : seulement Réclamations et Inventaire (saisir ou scanner, en chambre froide) ; le reste au bureau ?
+
+Réponses : 1 une page ; 2 le bouton « Clôturer celles de plus d'un mois » (`REALISED`) ; 3 la livraison libre reste sous
+En cours ; 4 `erase` reste hors du dashboard ; 5 les minimums de 500 et plus par jour sont écartés de la commande et
+signalés dans Stock (filtre « à corriger », le minimum se corrige sur la ligne) ; 6 le modèle d'e-mail attend le module 13,
+les avis de prix le module 14, et Tarifs a un choix « À venir · Tout » ; 7 la ligne de l'Opérationnel mène à Achats ›
+Stock ; 8 au téléphone, seulement Réclamations et Inventaire (Contrôle › Inventaire).
+
+## Le code (03/12/2026)
+
+- **Serveur** : `panel/src/achats.php` (routes `/dashboard/achats/*`, relayées par `shared/public/api/index.php`). Tout
+  est lu et écrit dans TF Buddy, avec le compte du magasin d'abord ; rien n'est gardé au cockpit. Une écriture porte
+  l'employé du jeton du magasin (`id_owner`) : sans ce compte, elle n'est pas envoyée et l'écran dit de le connecter.
+  L'écran n'envoie que des numéros et des quantités : le serveur relit dans TF Buddy le colis, le prix, le SKU, la
+  position du catalogue, les lignes en route, le stock.
+- **Écran** : `panel/public/dashboard/achats.js` et `achats.css` (`window.DashAchats`), monté par `dashboard.js` pour
+  les trois entrées du rail (`?vue=matieres|cmdfour|stock`, onglet `&ong=`) et l'onglet Hors produit de Réclamations. Le
+  rail compte les commandes attendues aujourd'hui ou avant (Commandes fournisseurs) et les minimums à corriger (Stock).
+  L'inventaire en cours se garde dans le navigateur (`ach.inv.{shop}`) jusqu'à la validation ; le mode Scanner lit les
+  codes-barres à la caméra (zxing) ou au lecteur, et TF Buddy les reconnaît (`verify-codes`).
+- **Pas encore codé** : modifier les contacts d'un fournisseur, créer un fournisseur libre, modifier un inventaire validé
+  (seule l'annulation du dernier l'est, `revert-last`), marquer un avis de prix comme lu (module 14).
+- **Banc** : `panel/docs/maquettes/clients-panel/banc/achats_sim.php` (TF Buddy simulé, données fictives, écritures
+  comprises, notées dans `banc-achats-ecrit.json` du dossier temporaire ; `GET /banc/achats-raz` remet à zéro).
+- **Captures** : `capturer-code.cjs` → `code-1-matieres.png` … `code-19-telephone-inventaire.png` (le vrai dashboard,
+  Achats branché sur le banc avec le compte du magasin, le reste lu en production, en lecture seule) : les dix onglets,
+  une réception avec un écart, une commande passée, la clôture des vieilles demandes, le filtre « à corriger »,
+  l'inventaire et son résumé, Hors produit, l'inventaire au téléphone.
+- **Tests** : `php panel/bin/tests_achats.php`.

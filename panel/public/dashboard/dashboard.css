@@ -4098,3 +4098,9 @@ body.db-vue-social{overflow:hidden}
 .vt-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .vt-tog-r{font-size:12.5px;color:var(--stop)}.vt-tog-r.ok{color:var(--green)}
 .vt.vt-replie>.ct{border-bottom:0}
+
+/* Contrôle au téléphone : le bouton de l'inventaire (Achats › Stock et inventaires, 03/12/2026). */
+.ma-rc.ma-inv{margin-top:8px}
+/* Réclamations : les onglets Produits et Hors produit (03/12/2026). */
+.rc-ong{margin:0 0 14px}
+.rc-ong-mob{margin:0;padding:0 12px;background:#fff}
