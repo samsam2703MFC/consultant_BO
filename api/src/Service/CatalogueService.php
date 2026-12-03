@@ -299,6 +299,26 @@ final class CatalogueService
         }
     }
 
+    /**
+     * Le bon de commande en lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans
+     * cache ») : tout ce qu'il montre — ses produits à cocher, l'aperçu, le bon composé, son PDF, sa validation — lit TF
+     * Buddy à chaque appel. Plus strict que `fresh` : la lecture gardée ne sert pas non plus de repli. TF Buddy muet, le bon
+     * le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`) au lieu de montrer les prix d'avant.
+     *
+     * @template T
+     * @param callable(): T $compose
+     * @return T
+     */
+    public function direct(callable $compose): mixed
+    {
+        $this->webshop->direct();
+        try {
+            return $compose();
+        } finally {
+            $this->webshop->direct(false);
+        }
+    }
+
     public function webshopProducts(array $shops, bool $relire = false): array
     {
         if ($relire) {

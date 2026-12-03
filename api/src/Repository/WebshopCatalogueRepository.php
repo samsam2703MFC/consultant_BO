@@ -63,6 +63,21 @@ final class WebshopCatalogueRepository
         }
     }
 
+    /**
+     * Le bon de commande (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : chaque
+     * lecture va à TF Buddy, et la lecture gardée ne sert ni de réponse ni de repli — TF Buddy muet, l'erreur revient sans
+     * les données d'avant. La lecture faite est quand même rangée (les autres écrans en profitent). Les lectures de la
+     * requête (`memo`) valent le temps du mode : une composition ne relit pas deux fois la même route, mais une lecture
+     * directe (une erreur sans repli) n'est pas reprise ensuite par une lecture ordinaire, ni l'inverse.
+     */
+    private bool $direct = false;
+
+    public function direct(bool $oui = true): void
+    {
+        $this->direct = $oui;
+        $this->memo = [];
+    }
+
     /** @var null|callable(string $method, string $url, list<string> $headers, ?string $body): array{0:int,1:string} */
     private $socialTransport;
 
@@ -283,6 +298,10 @@ final class WebshopCatalogueRepository
      */
     public function localProducts(): array
     {
+        // En lecture directe (le bon de commande), rien que TF Buddy : ni produits, ni gammes, ni familles repris d'ici.
+        if ($this->direct) {
+            return [];
+        }
         try {
             $db = Database::connection();
             $saisons = [];
@@ -355,8 +374,8 @@ final class WebshopCatalogueRepository
             return $out;
         });
 
-        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing.
-        if ($read['data'] === []) {
+        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing (pas en lecture directe).
+        if ($read['data'] === [] && !$this->direct) {
             try {
                 $local = [];
                 foreach (Database::connection()->query(
@@ -558,6 +577,7 @@ final class WebshopCatalogueRepository
     /**
      * Une lecture gardée : en mémoire pour la requête, en base pour quelques minutes. En échec,
      * la dernière lecture gardée revient avec l'erreur ; sans elle, une liste vide et l'erreur.
+     * En lecture directe (`direct`), la base n'est pas ouverte : la lecture de TF Buddy ou son erreur.
      *
      * @param callable(): array<mixed> $read
      * @return array{data: array<mixed>, error: ?string, readAt: ?string}
@@ -569,12 +589,14 @@ final class WebshopCatalogueRepository
         }
 
         $row = null;
-        try {
-            $statement = Database::connection()->prepare('SELECT payload, read_at FROM mar_catalogue_cache WHERE cle = :cle');
-            $statement->execute(['cle' => $key]);
-            $row = $statement->fetch() ?: null;
-        } catch (Throwable) {
-            $row = null;
+        if (!$this->direct) {
+            try {
+                $statement = Database::connection()->prepare('SELECT payload, read_at FROM mar_catalogue_cache WHERE cle = :cle');
+                $statement->execute(['cle' => $key]);
+                $row = $statement->fetch() ?: null;
+            } catch (Throwable) {
+                $row = null;
+            }
         }
 
         $fresh = !$this->relire && $row !== null && strtotime((string) $row['read_at'] . ' UTC') >= time() - $ttl;

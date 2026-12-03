@@ -375,7 +375,8 @@ final class CatalogueController
             return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, $errors);
         }
 
-        return self::guard(fn (): array => Envelope::ok($this->orderForms->forVersion($row, $shop !== null ? (int) $shop : null, (string) ($request->query['lang'] ?? 'fr'))));
+        // Lu dans TF Buddy à l'instant, sans cache (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API »).
+        return self::guard(fn (): array => Envelope::ok($this->service->direct(fn (): array => $this->orderForms->forVersion($row, $shop !== null ? (int) $shop : null, (string) ($request->query['lang'] ?? 'fr')))));
     }
 
     /**
