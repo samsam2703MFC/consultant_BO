@@ -140,7 +140,7 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     const moyP = x.caMoyen + (x.prevuCa || 0), moisM = moyP * x.taux / 100;
     tMoy += moyP; tMois += moisM;
     lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %', deposer: deposer(app, D, x.id, x.nom),
-      caMoyen: eur(moyP), mois: eur(moisM), an: eur(parAn(moyP, x.taux, D.reglages)),
+      caMoyen: eur(moyP), mois: eur(moisM), an: eur(douze(moyP, x.taux)), bonus: eur(bonusTh(moyP, D.reglages)),
       dontPrevu: x.prevuCa ? 'dont ' + eur(x.prevuCa) + ' prévus (magasins à ouvrir comptés)' : '',
       fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null, mzMag: null }),
       zone: () => app.setState({ mzEd: { type: 'master', id: x.id, nom: x.nom, couleur: x.couleur, cps: Object.fromEntries(x.cps.map(y => [y.cp, y.origine])), outil: 'cercle', km: 10, marge: 0.1 }, mzMsg: null }),
@@ -164,20 +164,25 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     // Hors zone : leur CA moyen par mois, et la cible : ce qu'un Master toucherait au taux du réseau s'il les prenait.
     const moyH = hors.reduce((a, m) => a + m.caMoyen, 0), tR = D.reglages.tauxMensuel;
     lignes.push({ groupe: true, hors: true, deposer: deposer(app, D, null), nom: 'Hors zone Master', couleur: '#7a736a', n: hors.length, caMoyen: eur(moyH),
-      taux: virg(tR) + ' %', mois: eur(moyH * tR / 100), an: eur(parAn(moyH, tR, D.reglages)) });
+      taux: virg(tR) + ' %', mois: eur(moyH * tR / 100), an: eur(douze(moyH, tR)), bonus: eur(bonusTh(moyH, D.reglages)) });
     for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt, D.reglages)); }
     for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt, null, D)); }
   }
   Z.lignes = lignes;
-  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(D.masters.reduce((a, x) => a + parAn(x.caMoyen + (x.prevuCa || 0), x.taux, D.reglages), 0)) };
+  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(tMois * 12), bonus: eur(bonusTh(tMoy, D.reglages)) };
   Z.regle = 'Rémunération : ' + regleRemu(D.reglages) + ' Par an : 12 mois du ' + virg(D.reglages.tauxMensuel) + ' % et le bonus annuel de ' + virg(D.reglages.tauxAnnuel) + ' %, s’il est acquis.';
   Z.cible = hors.length > 0;
+  Z.bonusAide = virg(D.reglages.tauxAnnuel) + ' % du CA HT d’une année à ce CA moyen, versé en une fois l’année suivante s’il est acquis (scoring et objectif atteints)';
   Z.form = formMaster(app);
   Z.formMag = formMagasin(app, G, D);
 }
 
 /** Ce qu'un CA HT moyen rapporte au Master sur un an : 12 mois du 1 % et le 0,5 % de l'année (s'il est acquis). */
 const parAn = (caMoyen, taux, R) => caMoyen * 12 * (taux + R.tauxAnnuel) / 100;
+/** Zones & cheptels : « Par an », les 12 mois du 1 % ; « Bonus annuel théorique », le 0,5 % d'une année à ce CA moyen,
+ *  comme s'il était acquis (scoring et objectif atteints). */
+const douze = (caMoyen, taux) => caMoyen * 12 * taux / 100;
+const bonusTh = (caMoyen, R) => caMoyen * 12 * R.tauxAnnuel / 100;
 
 const chalTxt = n => n ? n + (n > 1 ? ' codes' : ' code') : 'à dessiner';
 
@@ -185,7 +190,7 @@ function ligneMag(app, m, x, cpTxt, R){
   // Hors zone : la cible, au taux du réseau (en gris).
   const t = x ? x.taux : R.tauxMensuel, moisM = m.caMoyen * t / 100;
   return { nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
-    taux: virg(t) + ' %', mois: eur(moisM), an: eur(parAn(m.caMoyen, t, R)), cible: !x,
+    taux: virg(t) + ' %', mois: eur(moisM), an: eur(douze(m.caMoyen, t)), bonus: eur(bonusTh(m.caMoyen, R)), cible: !x,
     tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '', glisser: prendre(m, m.court, x ? x.id : null),
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.court, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }) };
@@ -201,7 +206,7 @@ function lignePrevu(app, m, cpTxt, x, D){
   });
   return { prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
     glisser: prendre(m, m.nom, x ? x.id : null), compte: !!m.compte, caPrevu: m.caPrevu == null ? '' : String(Math.round(m.caPrevu)), moyenne: String(Math.round(D.caMoyenReseau || 0)),
-    taux: virg(t) + ' %', mois: m.compte ? eur(ca * t / 100) : '', an: m.compte ? eur(parAn(ca, t, R)) : '',
+    taux: virg(t) + ' %', mois: m.compte ? eur(ca * t / 100) : '', an: m.compte ? eur(douze(ca, t)) : '', bonus: m.compte ? eur(bonusTh(ca, R)) : '',
     basculer: e => maj({ compte: !!e.target.checked }),
     poserCa: e => { const v = String(e.target.value || '').replace(/\s/g, '').replace(',', '.'); maj({ caPrevu: v === '' ? null : Number(v) }); },
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
