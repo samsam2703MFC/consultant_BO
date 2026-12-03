@@ -201,5 +201,12 @@ ok($v !== null && $v['taux'] === null && $v['couleur'] === '#4B3C8C', 'taux vide
 [$v, $e] = mstChamps(['taux' => 11], false);
 ok($v === null, 'un taux propre au-dessus de 10 % est refusé');
 
+// --- le glisser-déposer : où va le code postal -------------------------------------------------------------------------------
+ok(mstDestination(['master' => 3]) === [3, null], 'déposé sur un Master');
+ok(mstDestination(['master' => '3']) === [3, null], 'identifiant en texte');
+ok(mstDestination(['master' => null]) === [null, null], 'déposé hors zone');
+ok(mstDestination([])[1] !== null, 'sans master : refusé');
+ok(mstDestination(['master' => 0])[1] !== null && mstDestination(['master' => 'x'])[1] !== null && mstDestination(['master' => 2.5])[1] !== null, 'identifiant illisible : refusé');
+
 echo "\n" . ($n - $ko) . " / $n\n";
 exit($ko ? 1 : 0);

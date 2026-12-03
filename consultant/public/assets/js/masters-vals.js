@@ -41,6 +41,31 @@ function chargerGeo(app){
 }
 const envoyer = (app, m, p, corps) => write(app.source || 'api', m, p, corps);
 
+// Le magasin qu'on tient pendant un glisser-déposer (Zones & cheptels) : pas dans l'état, qui redessinerait l'écran
+// au milieu du geste.
+let tenu = null;
+const prendre = (cp, nom, de) => e => {
+  tenu = { cp, nom, de };
+  if (e.dataTransfer) { e.dataTransfer.setData('text/plain', cp); e.dataTransfer.effectAllowed = 'move'; }
+};
+
+/** Lâché sur un Master (id) ou sur Hors zone Master (null) : le code postal du magasin change de zone, avec tous ses magasins. */
+function deposer(app, D, dest, nomDest){
+  return e => {
+    e.preventDefault();
+    const t = tenu; tenu = null;
+    if (!t || t.de === dest) { return; }
+    const memes = D.magasins.map(m => ({ cp: m.cp, nom: m.court })).concat((D.prevus || []).map(m => ({ cp: m.cp, nom: m.nom }))).filter(m => m.cp === t.cp);
+    const vers = dest === null ? 'hors zone' : 'dans la zone de ' + nomDest;
+    if (memes.length > 1 && !window.confirm('Le code postal ' + t.cp + ' passe ' + vers + ', avec ses ' + memes.length + ' magasins : '
+      + memes.map(m => m.nom).join(', ') + '. Continuer ?')) { return; }
+    envoyer(app, 'PUT', '/masters/codes/' + t.cp, { master: dest }).then(r => {
+      app.setState({ mzMsg: r.ok ? { ok: true, txt: t.nom + ' (' + t.cp + ') passe ' + vers + '.' } : { ok: false, txt: r.error || 'refusé' } });
+      if (r.ok) { charger(app, true); }
+    });
+  };
+}
+
 export function valsMasters(app, c, ecran){
   const S = app.state;
   charger(app, false);
@@ -104,7 +129,7 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     // Les magasins à ouvrir comptés (le toggle) entrent dans la rémunération prévue, à leur CA prévu.
     const moyP = x.caMoyen + (x.prevuCa || 0), moisM = moyP * x.taux / 100;
     tMoy += moyP; tMois += moisM;
-    lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %',
+    lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %', deposer: deposer(app, D, x.id, x.nom),
       caMoyen: eur(moyP), mois: eur(moisM), an: eur(parAn(moyP, x.taux, D.reglages)),
       dontPrevu: x.prevuCa ? 'dont ' + eur(x.prevuCa) + ' prévus (magasins à ouvrir comptés)' : '',
       fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null, mzMag: null }),
@@ -124,10 +149,11 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     for (const m of pv) { lignes.push(lignePrevu(app, m, cpTxt, x, D)); }
   }
   const hors = D.magasins.filter(m => !m.master), horsP = prevusDe(null);
-  if (hors.length || horsP.length) {
+  // Toujours là quand il y a des Masters : c'est aussi là qu'on lâche un magasin pour le sortir des zones.
+  if (hors.length || horsP.length || D.masters.length) {
     // Hors zone : leur CA moyen par mois, et la cible : ce qu'un Master toucherait au taux du réseau s'il les prenait.
     const moyH = hors.reduce((a, m) => a + m.caMoyen, 0), tR = D.reglages.tauxMensuel;
-    lignes.push({ groupe: true, hors: true, nom: 'Hors zone Master', couleur: '#7a736a', n: hors.length, caMoyen: eur(moyH),
+    lignes.push({ groupe: true, hors: true, deposer: deposer(app, D, null), nom: 'Hors zone Master', couleur: '#7a736a', n: hors.length, caMoyen: eur(moyH),
       taux: virg(tR) + ' %', mois: eur(moyH * tR / 100), an: eur(parAn(moyH, tR, D.reglages)) });
     for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt, D.reglages)); }
     for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt, null, D)); }
@@ -150,7 +176,7 @@ function ligneMag(app, m, x, cpTxt, R){
   const t = x ? x.taux : R.tauxMensuel, moisM = m.caMoyen * t / 100;
   return { nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
     taux: virg(t) + ' %', mois: eur(moisM), an: eur(parAn(m.caMoyen, t, R)), cible: !x,
-    tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '',
+    tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '', glisser: prendre(m.cp, m.court, x ? x.id : null),
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.court, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }) };
 }
@@ -164,7 +190,7 @@ function lignePrevu(app, m, cpTxt, x, D){
     charger(app, true);
   });
   return { prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
-    compte: !!m.compte, caPrevu: m.caPrevu == null ? '' : String(Math.round(m.caPrevu)), moyenne: String(Math.round(D.caMoyenReseau || 0)),
+    glisser: prendre(m.cp, m.nom, x ? x.id : null), compte: !!m.compte, caPrevu: m.caPrevu == null ? '' : String(Math.round(m.caPrevu)), moyenne: String(Math.round(D.caMoyenReseau || 0)),
     taux: virg(t) + ' %', mois: m.compte ? eur(ca * t / 100) : '', an: m.compte ? eur(parAn(ca, t, R)) : '',
     basculer: e => maj({ compte: !!e.target.checked }),
     poserCa: e => { const v = String(e.target.value || '').replace(/\s/g, '').replace(',', '.'); maj({ caPrevu: v === '' ? null : Number(v) }); },

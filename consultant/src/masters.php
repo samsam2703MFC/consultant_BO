@@ -794,6 +794,16 @@ function mstCodes(mixed $L): array
     return [$out, null];
 }
 
+/** Le Master où déposer un code postal : {master: id} ou {master: null} (hors zone). [id|null, erreur|null] */
+function mstDestination(mixed $b): array
+{
+    if (!is_array($b) || !array_key_exists('master', $b)) { return [null, 'master : l’identifiant du Master, ou null pour hors zone']; }
+    $v = $b['master'];
+    if ($v === null || $v === '') { return [null, null]; }
+    if (is_int($v) || (is_string($v) && ctype_digit($v))) { return $v > 0 ? [(int) $v, null] : [null, 'master : un identifiant positif']; }
+    return [null, 'master : l’identifiant du Master, ou null pour hors zone'];
+}
+
 function mstMasterActif(int $id): ?array
 {
     return Db::row('SELECT * FROM con_master WHERE id = ? AND actif = 1', [$id]);
@@ -878,6 +888,26 @@ function mstRoute(string $method, string $path): ?array
         mstPoserChalandise($sid, $L);
         journalAdd('Siège', 'Franchisés Master', null, 'Zone de chalandise de ' . $nom . ' : ' . count($L) . ' code' . (count($L) > 1 ? 's' : '') . ' postaux');
         return ['ok' => true, 'codes' => count($L)];
+    }
+    if ($method === 'PUT' && preg_match('#^/masters/codes/(\d{4})$#', $path, $m)) {
+        // Le glisser-déposer de Zones & cheptels : un code postal change de Master (ou sort des zones), avec tous ses magasins.
+        $cp = $m[1];
+        [$dest, $e] = mstDestination(body());
+        if ($e !== null) { return mstErreur(422, $e); }
+        $y = $dest === null ? null : mstMasterActif($dest);
+        if ($dest !== null && $y === null) { return mstErreur(404, 'Master inconnu'); }
+        $avant = Db::row('SELECT c.master_id, x.nom FROM con_master_cp c JOIN con_master x ON x.id = c.master_id WHERE c.cp = ?', [$cp]);
+        if (($avant === null && $dest === null) || ($avant !== null && (int) $avant['master_id'] === $dest)) { return ['ok' => true, 'inchange' => true]; }
+        $pdo = Db::pdo();
+        $pdo->beginTransaction();
+        try {
+            Db::exec('DELETE FROM con_master_cp WHERE cp = ?', [$cp]);
+            if ($dest !== null) { Db::exec('INSERT INTO con_master_cp (cp, master_id, origine, ajoute_le) VALUES (?,?,?,?)', [$cp, $dest, 'manuel', date('Y-m-d H:i:s')]); }
+            $pdo->commit();
+        } catch (Throwable $t) { $pdo->rollBack(); throw $t; }
+        journalAdd('Siège', 'Franchisés Master', null, 'Code postal ' . $cp . ' : ' . ($avant === null ? 'hors zone' : 'zone de ' . $avant['nom'])
+            . ' → ' . ($y === null ? 'hors zone' : 'zone de ' . $y['nom']));
+        return ['ok' => true];
     }
     if ($method === 'GET' && $path === '/masters/carte') { return mstCarte(); }
     if ($method === 'POST' && $path === '/masters/magasins') {
