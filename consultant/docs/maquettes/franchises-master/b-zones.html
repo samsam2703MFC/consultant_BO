@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>B — Zones & cheptels (vue marque)</title></head><body><script>
+let lignes = '';
+for (const ms of FM.masters) {
+  const mags = ms.magasins.map(M);
+  lignes += `<tr class="groupe"><td><span class="puce" style="background:${ms.couleur}"></span>${ms.nom}<small style="font-weight:400">${ms.region} · ${ms.cps.length} codes postaux · Modifier la zone · Sa page /masterzone ↗</small></td>
+    <td>${eur(ms.caMoyen)}</td><td>${pct(virg(ms.taux))}</td><td>${eur(ms.caMoyen * ms.taux / 100)}</td><td>${eur(ms.caMoyen * ms.taux / 100 * 12)}</td></tr>`;
+  lignes += mags.map((m) => `<tr><td style="padding-left:24px">${m.nom}<small>${m.cp} ${m.commune} · chalandise ${m.chalandise.length} codes (CRM)</small></td>
+    <td>${eur(m.caMoyen)}<small>${m.moisMoyenne} mois</small></td><td class="mu">${pct(virg(ms.taux))}</td><td>${eur(m.caMoyen * ms.taux / 100)}</td><td>${eur(m.caMoyen * ms.taux / 100 * 12)}</td></tr>`).join('');
+}
+const hors = FM.magasins.filter((m) => !m.master);
+lignes += `<tr class="groupe"><td class="mu">Hors zone Master<small style="font-weight:400">suivis par le siège</small></td><td></td><td></td><td></td><td></td></tr>`
+  + hors.map((m) => `<tr><td style="padding-left:24px">${m.nom}<small>${m.cp} ${m.commune}</small></td><td>${eur(m.caMoyen)}<small>${m.moisMoyenne} mois</small></td><td class="mu">—</td><td class="mu">—</td><td class="mu">—</td></tr>`).join('');
+const tot = FM.masters.reduce((s, ms) => s + ms.caMoyen * ms.taux / 100, 0);
+lignes += `<tr class="total"><td>2 Masters · 3 magasins</td><td>${eur(FM.masters.reduce((s, ms) => s + ms.caMoyen, 0))}</td><td></td><td>${eur(tot)}</td><td>${eur(tot * 12)}</td></tr>`;
+coque('masterZones', true, `<div class="titre"><h1>Zones & cheptels</h1><span class="ss">un magasin dont le code postal est dans la zone d’un Master entre dans son cheptel</span></div>
+<div class="grille g2"><div class="carte">${carte({ masters: ['A', 'B'], chalandise: true })}${legende(true)}</div>
+<div class="carte"><h3>Les Masters<small>CA HT, moyenne des mois complets des 12 derniers mois</small></h3>
+<table class="t"><thead><tr><th>Master · magasin</th><th>CA moyen / mois</th><th>Taux</th><th>Montant / mois</th><th>Par an</th></tr></thead><tbody>${lignes}</tbody></table>
+<div class="pied">Montant au taux plein, si tous les critères sont bons (Google, tâches, objectif, visites) : le montant dû se lit chaque mois dans Redevances.</div></div></div>`,
+{ boutons: '<span class="b p">+ Ajouter un Master</span>' });
+</script></body></html>
