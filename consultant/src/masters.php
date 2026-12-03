@@ -794,7 +794,34 @@ function mstCodes(mixed $L): array
     return [$out, null];
 }
 
-/** Le Master où déposer un code postal : {master: id} ou {master: null} (hors zone). [id|null, erreur|null] */
+/**
+ * Ce que le glisser-déposer change dans les zones : $codes (le code du magasin et ceux de sa chalandise), $zone
+ * (code => Master), $dest (null : hors zone), $source (le Master du magasin). Vers un Master, tous ses codes y vont,
+ * pris où qu'ils soient ($pris : ceux d'un troisième Master) ; hors zone, seuls ceux du Master du magasin en sortent.
+ */
+function mstDeplacement(array $codes, array $zone, ?int $dest, ?int $source): array
+{
+    $retirer = []; $poser = []; $pris = [];
+    foreach ($codes as $cp) {
+        $cp = (string) $cp; $a = $zone[$cp] ?? null;
+        if ($dest === null) { if ($source !== null && $a === $source) { $retirer[] = $cp; } continue; }
+        if ($a === $dest) { continue; }
+        if ($a !== null) { $retirer[] = $cp; if ($a !== $source) { $pris[$cp] = $a; } }
+        $poser[] = $cp;
+    }
+    return ['retirer' => $retirer, 'poser' => $poser, 'pris' => $pris];
+}
+
+/** Le code postal d'un magasin (p{id} : un magasin à ouvrir), '' s'il n'en a pas. */
+function mstCpMagasin(string $sid): string
+{
+    if (preg_match('/^p(\d+)$/', $sid, $m)) {
+        return (string) (Db::row('SELECT cp FROM con_master_magasin WHERE id = ? AND actif = 1', [(int) $m[1]])['cp'] ?? '');
+    }
+    return (string) (mstMagasins()[$sid]['cp'] ?? '');
+}
+
+/** Le Master où déposer un magasin : {master: id} ou {master: null} (hors zone). [id|null, erreur|null] */
 function mstDestination(mixed $b): array
 {
     if (!is_array($b) || !array_key_exists('master', $b)) { return [null, 'master : l’identifiant du Master, ou null pour hors zone']; }
@@ -889,25 +916,41 @@ function mstRoute(string $method, string $path): ?array
         journalAdd('Siège', 'Franchisés Master', null, 'Zone de chalandise de ' . $nom . ' : ' . count($L) . ' code' . (count($L) > 1 ? 's' : '') . ' postaux');
         return ['ok' => true, 'codes' => count($L)];
     }
-    if ($method === 'PUT' && preg_match('#^/masters/codes/(\d{4})$#', $path, $m)) {
-        // Le glisser-déposer de Zones & cheptels : un code postal change de Master (ou sort des zones), avec tous ses magasins.
-        $cp = $m[1];
+    if ($method === 'PUT' && preg_match('#^/masters/magasins/(\w{1,8})/master$#', $path, $m)) {
+        // Le glisser-déposer de Zones & cheptels : le magasin et sa zone de chalandise entrent dans la zone d'un Master
+        // (ou en sortent : Hors zone Master), avec les magasins de ces codes. La carte les peint à sa couleur.
+        $sid = $m[1];
         [$dest, $e] = mstDestination(body());
         if ($e !== null) { return mstErreur(422, $e); }
         $y = $dest === null ? null : mstMasterActif($dest);
         if ($dest !== null && $y === null) { return mstErreur(404, 'Master inconnu'); }
-        $avant = Db::row('SELECT c.master_id, x.nom FROM con_master_cp c JOIN con_master x ON x.id = c.master_id WHERE c.cp = ?', [$cp]);
-        if (($avant === null && $dest === null) || ($avant !== null && (int) $avant['master_id'] === $dest)) { return ['ok' => true, 'inchange' => true]; }
+        $nom = mstNomMagasin($sid);
+        if ($nom === null) { return mstErreur(404, 'magasin inconnu'); }
+        $cp = mstCpMagasin($sid);
+        $codes = array_column(Db::rows('SELECT cp FROM con_master_chalandise WHERE shop_id = ?', [$sid]), 'cp');
+        $origine = array_column(Db::rows('SELECT cp, origine FROM con_master_chalandise WHERE shop_id = ?', [$sid]), 'origine', 'cp');
+        if ($cp !== '') { array_unshift($codes, $cp); }
+        $codes = array_values(array_unique(array_map('strval', $codes)));
+        if ($codes === []) { return mstErreur(422, $nom . ' n’a ni code postal ni zone de chalandise'); }
+        $zone = [];
+        foreach (Db::rows('SELECT c.cp, c.master_id FROM con_master_cp c JOIN con_master x ON x.id = c.master_id AND x.actif = 1') as $r) { $zone[(string) $r['cp']] = (int) $r['master_id']; }
+        $source = $cp !== '' ? ($zone[$cp] ?? null) : null;
+        $d = mstDeplacement($codes, $zone, $dest, $source);
+        if ($d['retirer'] === [] && $d['poser'] === []) { return ['ok' => true, 'inchange' => true]; }
         $pdo = Db::pdo();
         $pdo->beginTransaction();
         try {
-            Db::exec('DELETE FROM con_master_cp WHERE cp = ?', [$cp]);
-            if ($dest !== null) { Db::exec('INSERT INTO con_master_cp (cp, master_id, origine, ajoute_le) VALUES (?,?,?,?)', [$cp, $dest, 'manuel', date('Y-m-d H:i:s')]); }
+            foreach ($d['retirer'] as $c) { Db::exec('DELETE FROM con_master_cp WHERE cp = ?', [$c]); }
+            $t = date('Y-m-d H:i:s');
+            foreach ($d['poser'] as $c) {
+                Db::exec('INSERT INTO con_master_cp (cp, master_id, origine, ajoute_le) VALUES (?,?,?,?)', [$c, $dest, $origine[$c] ?? 'manuel', $t]);
+            }
             $pdo->commit();
         } catch (Throwable $t) { $pdo->rollBack(); throw $t; }
-        journalAdd('Siège', 'Franchisés Master', null, 'Code postal ' . $cp . ' : ' . ($avant === null ? 'hors zone' : 'zone de ' . $avant['nom'])
-            . ' → ' . ($y === null ? 'hors zone' : 'zone de ' . $y['nom']));
-        return ['ok' => true];
+        $n = count($d['retirer']) + count($d['poser']) - count(array_intersect($d['retirer'], $d['poser']));
+        journalAdd('Siège', 'Franchisés Master', null, $nom . ' et sa zone de chalandise : ' . $n . ' code' . ($n > 1 ? 's' : '') . ' postaux '
+            . ($y === null ? 'sortis des zones' : 'dans la zone de ' . $y['nom']) . ($d['pris'] !== [] ? ' (dont ' . implode(', ', array_keys($d['pris'])) . ' pris à un autre Master)' : ''));
+        return ['ok' => true, 'codes' => $n, 'pris' => array_keys($d['pris'])];
     }
     if ($method === 'GET' && $path === '/masters/carte') { return mstCarte(); }
     if ($method === 'POST' && $path === '/masters/magasins') {

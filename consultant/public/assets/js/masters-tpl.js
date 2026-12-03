@@ -67,7 +67,7 @@ function tplZones(V, x){
             <td class="num">${esc(l.caMoyen)}${l.sur ? ` <small class="mu">${esc(l.sur)}</small>` : ''}</td><td class="num mu">${esc(l.taux)}</td><td class="num${l.cible ? ' mu' : ''}">${esc(l.mois)}</td><td class="num mu">${esc(l.an)}</td>
             <td class="mz-act"><button class="vx-lien" ${x.A(l.dessiner)}>Chalandise</button></td></tr>`).join(''))(
         // Le glisser-déposer : un magasin se prend par sa ligne et se lâche sur un Master (ou Hors zone Master).
-        fn => x.DS && fn ? `draggable="true" title="Glisser sur un Master pour y déplacer son code postal" ${x.DS(fn)}` : '', fn => x.DP && fn ? x.DP(fn) : '')}</tbody>
+        fn => x.DS && fn ? `draggable="true" title="Glisser sur un Master : le magasin et sa zone de chalandise y passent" ${x.DS(fn)}` : '', fn => x.DP && fn ? x.DP(fn) : '')}</tbody>
       <tfoot><tr><td colspan="3">Total des Masters</td><td class="num">${esc(Z.total.caMoyen)}</td><td></td><td class="num"><b>${esc(Z.total.mois)}</b></td><td class="num">${esc(Z.total.an)}</td><td></td></tr></tfoot></table>
       </section>
   </div>`;
