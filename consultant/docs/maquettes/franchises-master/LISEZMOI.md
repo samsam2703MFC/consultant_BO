@@ -139,3 +139,7 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   du trimestre, acquis magasin par magasin si le scoring du trimestre (moyenne de ses mois) et l'objectif de CA du
   trimestre atteignent les seuils, versé en une fois le mois qui suit (avril, juillet, octobre, janvier). Le réglage du
   mois de versement disparaît ; « Bonus trimestriel théorique » (Zones & cheptels) = 0,5 % de 3 mois de CA moyen.
+- **Le magasin pilote** (Sam, 03/12/2026 : « mettre une boule en or dans le magasin pilote de chaque Master ») : dans
+  Zones & cheptels, une boule devant chaque magasin d'un Master (en pointillés au survol) ; un clic en fait son pilote
+  (un par Master), un second le retire. Sur les cartes (cockpit et page du Master), le pilote est une boule en or cerclée
+  de la couleur du Master ; la légende l'indique.

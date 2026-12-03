@@ -38,9 +38,11 @@ function tplZones(V, x){
   const Z = V.zones;
   const carte = Z.carte ? Z.carte : `<div class="mz-etat mu">${V.carteErr ? 'La carte n’a pas pu être lue.' : 'Lecture de la carte…'}</div>`;
   const F = Z.form, FM = Z.formMag;
+  // La boule en or du magasin pilote : pleine sur le pilote, en pointillés au survol des autres magasins d'un Master.
+  const boule = l => l.piloter ? `<button class="mz-boule${l.pilote ? ' on' : ''}" title="${esc(l.piloteAide)}" aria-label="${esc(l.piloteAide)}" ${x.A(l.piloter)}></button>` : '';
   return `<div data-screen="masters" class="mz">${entete(V, x, 'Zones & cheptels', '')}
     <section class="card mz-carte">${Z.cadres.length ? `<div class="mz-cadre"><span class="mz-provs">${Z.provinces.map(o => `<label><input type="checkbox"${o.on ? ' checked' : ''} ${x.C(o.cocher)}>${esc(o.nom)}</label>`).join('')}</span><span class="mz-seg">${Z.cadres.map(o => `<button class="${o.on ? 'on' : ''}" ${x.A(o.choisir)}>${esc(o.nom)}</button>`).join('')}</span></div>` : ''}${carte}
-      <div class="mz-leg">${Z.legende.map(l => `<span><i style="background:${esc(l.couleur)}"></i>${esc(l.nom)}</span>`).join('')}<span><i class="tir"></i>zone de chalandise</span>${Z.aOuvrir ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}${Z.horsZone ? '<span><i style="background:#7a736a"></i>hors zone Master</span>' : ''}</div></section>
+      <div class="mz-leg">${Z.legende.map(l => `<span><i style="background:${esc(l.couleur)}"></i>${esc(l.nom)}</span>`).join('')}<span><i class="tir"></i>zone de chalandise</span>${Z.pilote ? '<span><i class="or"></i>magasin pilote</span>' : ''}${Z.aOuvrir ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}${Z.horsZone ? '<span><i style="background:#7a736a"></i>hors zone Master</span>' : ''}</div></section>
     ${F ? `<section class="card mz-form"><h3>${esc(F.titre)}</h3>
       <div class="mz-champs">
         <label>Nom<input value="${esc(F.nom)}" ${x.I(F.poserNom)}></label>
@@ -60,10 +62,10 @@ function tplZones(V, x){
           <td class="num"${l.dontPrevu ? ` title="${esc(l.dontPrevu)}"` : ''}>${esc(l.caMoyen)}${l.dontPrevu ? '<small class="mu"> *</small>' : ''}</td><td class="num${l.hors ? ' mu' : ''}">${esc(l.taux)}</td><td class="num${l.hors ? ' mu' : ''}"><b>${esc(l.mois)}</b></td><td class="num${l.hors ? ' mu' : ''}">${esc(l.an)}</td><td class="num mu">${esc(l.bonus)}</td>
           <td class="mz-act">${l.hors ? '' : `<button class="vx-lien" ${x.A(l.zone)}>Zone</button><button class="vx-lien" ${x.A(l.fiche)}>Fiche</button><button class="vx-lien" ${x.A(l.lien)}>Lien</button><button class="vx-lien ko" ${x.A(l.retirer)}>Retirer</button>`}</td></tr>`
         : l.vide ? `<tr><td colspan="9" class="mu mz-in">${esc(l.txt)}</td></tr>`
-          : l.prevu ? `<tr class="mz-prevu" ${ds(l.glisser)}><td class="mz-in">${esc(l.nom)} <small class="mu">${esc(l.ouverture)}</small></td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
+          : l.prevu ? `<tr class="mz-prevu" ${ds(l.glisser)}><td class="mz-in">${boule(l)}${esc(l.nom)} <small class="mu">${esc(l.ouverture)}</small></td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
             <td class="num"><span class="mz-prev"><label class="mz-sw" title="Compter dans la rémunération prévue du Master"><input type="checkbox"${l.compte ? ' checked' : ''} ${x.C(l.basculer)}><span></span></label>${l.compte ? `<input class="mz-n mz-ca" value="${esc(l.caPrevu)}" placeholder="${esc(l.moyenne)}" inputmode="decimal" title="CA HT prévu par mois ; vide : la moyenne du réseau" ${x.C(l.poserCa)}> €` : '<span class="mu">non compté</span>'}</span></td><td class="num mu">${l.compte ? esc(l.taux) : ''}</td><td class="num mu">${esc(l.mois)}</td><td class="num mu">${esc(l.an)}</td><td class="num mu">${esc(l.bonus)}</td>
             <td class="mz-act"><button class="vx-lien" ${x.A(l.dessiner)}>Chalandise</button><button class="vx-lien" ${x.A(l.modifier)}>Fiche</button><button class="vx-lien ko" ${x.A(l.retirer)}>Retirer</button></td></tr>`
-          : `<tr ${ds(l.glisser)}><td class="mz-in">${esc(l.nom)}${l.tfb ? ` <small class="mu">${esc(l.tfb)}</small>` : ''}</td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
+          : `<tr ${ds(l.glisser)}><td class="mz-in">${boule(l)}${esc(l.nom)}${l.tfb ? ` <small class="mu">${esc(l.tfb)}</small>` : ''}</td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
             <td class="num">${esc(l.caMoyen)}${l.sur ? ` <small class="mu">${esc(l.sur)}</small>` : ''}</td><td class="num mu">${esc(l.taux)}</td><td class="num${l.cible ? ' mu' : ''}">${esc(l.mois)}</td><td class="num mu">${esc(l.an)}</td><td class="num mu">${esc(l.bonus)}</td>
             <td class="mz-act"><button class="vx-lien" ${x.A(l.dessiner)}>Chalandise</button></td></tr>`).join(''))(
         // Le glisser-déposer : un magasin se prend par sa ligne et se lâche sur un Master (ou Hors zone Master).
