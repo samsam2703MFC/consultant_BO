@@ -500,3 +500,4 @@
 2026-12-03T09:39:18Z Trooper : la phrase des agents, le fait seul, sans faute
 2026-12-03T09:43:01Z Clients › Bureaux : « Créer une tournée » depuis « Livré par » (assistant en quatre étapes, la tournée créée dans TF Buddy puis choisie)
 2026-12-03T11:16:05Z Livraison dans le rail : Tournées, Sites de livraison, Bureaux (venu de Clients), Clients des bureaux, tout par TF Buddy ; Commandes lit les tournées et affectations de TF Buddy
+2026-12-03T11:54:31Z Livraison : Nouveau site et Nouvelle tournée en assistants à tiroir ; le site créé en dernier arrêt de sa tournée active (un seul wizard)
