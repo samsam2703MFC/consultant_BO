@@ -130,3 +130,12 @@
 .mz-vue .mz-kpis{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;grid-template-columns:repeat(4,1fr)}
 .mz-vue .mz-tab{overflow-x:auto}
 @media (max-width:900px){.mz-vue .mz-kpis{grid-template-columns:1fr 1fr}}
+/* Les jauges (03/12/2026) : une barre fine sous le chiffre, la couleur dit l'état, un trait marque le seuil. */
+.mz-j{display:block;position:relative;height:5px;margin-top:5px;min-width:56px;background:#ece7e0;border-radius:3px}
+.mz-j i{display:block;height:100%;border-radius:3px;background:var(--muted)}
+.mz-j.ok i{background:var(--green)}
+.mz-j.part i{background:#A86A12}
+.mz-j.ko i{background:var(--danger)}
+.mz-j b{position:absolute;top:-3px;width:2px;height:11px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.mz-kpis .mz-j{height:7px;margin:8px 0 4px;max-width:240px}
+.mz-tab .mz-j{margin-left:auto;max-width:110px}

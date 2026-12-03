@@ -412,7 +412,7 @@ function valsRemu(app, v, D, MS, MG, R){
   const score = [], remu = [];
   const t = { ca: 0, mens: 0, max: 0, caAn: 0, enJeu: 0, acquis: 0 };
   for (const x of D.masters) {
-    score.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, score: scoreTxt(x.score), cls: scoreCls(x.score, R) });
+    score.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, score: scoreTxt(x.score), cls: scoreCls(x.score, R), pct: x.score });
     remu.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, taux: virg(x.taux) + ' %' + (x.tauxPropre ? ' (taux propre)' : ''),
       mensuel: eur(x.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(x.mensuelMax) : '', acquis: eur(x.annuelAcquis), enJeu: eur(x.annuelEnJeu),
       acquisCls: x.annuelAcquis > 0 ? 'ok' : 'mu' });
@@ -421,9 +421,9 @@ function valsRemu(app, v, D, MS, MG, R){
       const m = MG[id], A = m.annuel, an = annuelTxt(m, R);
       t.ca += m.caHt || 0; t.caAn += A.caHt || 0;
       score.push({ nom: m.court, crit: CLES.map(k => caseCrit(m, k)), score: scoreTxt(m.score), cls: scoreCls(m.score, R),
-        scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R) });
+        scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R), pct: m.score, pctAn: A.scoring });
       remu.push({ nom: m.court, ca: eur(m.caHt), mensuel: eur(m.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(m.mensuelMax) : '',
-        score: scoreTxt(m.score), scoreCls: scoreCls(m.score, R),
+        score: scoreTxt(m.score), scoreCls: scoreCls(m.score, R), scorePct: m.score, scoringPct: A.scoring, objectifN: A.objectifPct,
         caAn: eur(A.caHt), scoring: scoreTxt(A.scoring), scoringCls: A.scoring == null ? 'mu' : (A.scoringOk ? 'ok' : 'ko'),
         objectif: A.objectifPct == null ? 'pas de budget' : A.objectifPct + ' %', objectifCls: A.objectifPct == null ? 'mu' : (A.objectifOk ? 'ok' : 'ko'),
         annuel: eur(an.montant), etat: an.etat, annuelCls: an.cls });
@@ -432,6 +432,9 @@ function valsRemu(app, v, D, MS, MG, R){
   Rm.score = score; Rm.remu = remu;
   Rm.total = { ca: eur(t.ca), mensuel: eur(t.mens), max: R.mensuelSelonScoring ? 'sur ' + eur(t.max) : '', caAn: eur(t.caAn), acquis: eur(t.acquis), enJeu: eur(t.enJeu) };
   Rm.vide = !D.masters.length;
+  Rm.seuilObjectif = R.seuilObjectif;
+  Rm.aide = { score: reglesTxt(R) + '. ' + (R.sansMesure === 'zero' ? 'Sans mesure : 0 point.' : 'Sans mesure : le critère ne compte pas.'),
+    bonus: 'Acquis si ' + conditionsBonus(R) + (Rm.bonus.definitif ? '.' : ' ; le montant versé est celui de décembre.') };
   Rm.horsZone = D.magasins.filter(m => !m.master).map(m => m.court).join(', ');
   Rm.sansMesure = R.sansMesure === 'zero' ? 'Sans mesure, un critère vaut 0 point.' : 'Sans mesure (pas de budget, pas de visite depuis 3 mois…), le critère ne compte pas : le score se calcule sur les autres.';
   Rm.couverture = D.tachesJours && D.tachesJours.total ? (D.tachesJours.releves < D.tachesJours.total ? 'Tâches relevées sur ' + D.tachesJours.releves + ' jours du mois sur ' + D.tachesJours.total + '.' : '') : '';
@@ -440,7 +443,7 @@ function valsRemu(app, v, D, MS, MG, R){
     const c = caseCrit(m, 'taches');
     return { nom: m.court, master: m.master ? MS[m.master].nom : 'hors zone', couleur: m.master ? MS[m.master].couleur : '#7a736a',
       attendues: m.taches.attendues || '—', faites: m.taches.attendues ? m.taches.faites : '—', pasFaites: m.taches.pasFaites || 0,
-      note: c.txt === 'pas de note' ? 'pas de note' : c.txt + ' / 5', cls: m.taches.note == null ? 'mu' : c.cls,
+      note: c.txt === 'pas de note' ? 'pas de note' : c.txt + ' / 5', cls: m.taches.note == null ? 'mu' : c.cls, notePct: m.taches.note == null ? null : m.taches.note * 20,
       manquees: m.taches.manquees.slice(0, 3).map(([n, k]) => n + ' × ' + k).join(' · ') || (m.taches.attendues && !m.taches.pasFaites ? 'tout est fait' : '') };
   });
   // Les actions fantômes.
