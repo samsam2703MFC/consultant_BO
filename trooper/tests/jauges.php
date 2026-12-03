@@ -241,10 +241,10 @@ ok('avant l\'ouverture, après la fermeture', str_contains(tr_humeur_phrase('dir
     && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 18:20:00'))), 'encore 40 min d\'ouverture'));
 $mal = ['v' => 2, 'humeur' => 5, 'score' => 70, 'questions' => $mq([$cles[1] => 40.0, 'j:objectif' => 70.0], [$cles[1] => -18.0, 'j:objectif' => 82.0]), 'magasins' => [['magasin' => 'Halle', 'score' => 52.0, 'humeur' => 5], ['magasin' => 'Waterloo', 'score' => 99.0, 'humeur' => 3]]];
 $p2 = tr_humeur_phrase('directeur-financier', $mal, $quatorze);
-ok('ça ne va pas : l\'objectif seulement, ni seconde question, ni magasin', $p2 === 'Ça ne va pas du tout, on finirait à 82 % de l\'objectif, encore 5 h d\'ouverture.', $p2);
+ok('ça ne va pas : la vraie cause (la plus basse) même si l\'objectif tient mieux ; ni seconde question, ni magasin, ni heures', $p2 === 'Ça ne va pas du tout, CA de la semaine : -18 % vs N-1.', $p2);
 $sansObj = $mal; $sansObj['questions'] = array_values(array_filter($mal['questions'], fn($x) => $x['cle'] !== 'j:objectif'));
 $p3 = tr_humeur_phrase('directeur-financier', $sansObj, $quatorze);
-ok('sans l\'objectif : la question la plus basse, en quelques mots (le sujet, sans article ni « magasin par magasin »)', $p3 === 'Ça ne va pas du tout, CA de la semaine : -18 % vs N-1, encore 5 h d\'ouverture.', $p3);
+ok('sans l\'objectif : la question la plus basse, en quelques mots (le sujet, sans article ni « magasin par magasin »)', $p3 === 'Ça ne va pas du tout, CA de la semaine : -18 % vs N-1.', $p3);
 ok('« Combien de… » : le nombre devant le nom', tr_humeur_libelle('Combien de références sous le stock minimum, par magasin ?', '179 références') === '179 références sous le stock minimum'
     && tr_humeur_libelle('Combien de réponses en retard (plus de 24 h), par magasin ?', '19 en retard') === '19 réponses en retard'
     && tr_humeur_libelle('Combien de CA par heure planifiée hier ?', '23 €/h') === 'CA par heure planifiée hier : 23 €/h');

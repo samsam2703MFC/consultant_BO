@@ -816,8 +816,9 @@ function tr_humeurs_du_jour(): array {
  * La phrase qui dit l'humeur d'un agent et POURQUOI (03/12/2026, Sam : « à chaque fois que je sélectionne un poste, il me
  * donne son humeur et une phrase qui explique son humeur et pourquoi : tout va bien, on est à 98 % et il reste 5 h
  * d'ouverture »). Sans Claude : la dernière mesure du poste (ses questions, son score, ses magasins) et les heures
- * d'ouverture du jour (`tr_ouverture_jour`). UNE raison courte : l'objectif du jour s'il le suit, sinon la question la plus
- * basse quand ça coince, la plus lourde quand ça va (« Ça coince : 179 références sous le stock minimum. »).
+ * d'ouverture du jour (`tr_ouverture_jour`). UNE raison courte : quand ça coince (H4, H5), la question la plus basse ; sinon
+ * l'objectif du jour s'il le suit, ou la plus lourde (« Ça coince, 179 références sous le stock minimum. ») ; les heures
+ * d'ouverture seulement avec l'objectif du jour.
  */
 function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): string {
     $qs = tr_questions_ponderees($role);
@@ -849,13 +850,15 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
         foreach ($rep as $x) {
             if ($h >= 4 ? (float) $x['pct'] < (float) $cite['pct'] : (float) $x['poids'] > (float) $cite['poids']) $cite = $x;
         }
-        foreach ($rep as $x) if (($items[$x['cle']]['item']['source'] ?? '') === 'objectif') { $cite = $x; break; }
+        // l'objectif du jour d'abord quand ça va ou que ça tient ; quand ça coince, la VRAIE cause (la plus basse), même si
+        // l'objectif tient (l'assistant en H5 par ses tâches d'hier ne dit pas « on finirait à 96 % »)
+        if ($h <= 3) foreach ($rep as $x) if (($items[$x['cle']]['item']['source'] ?? '') === 'objectif') { $cite = $x; break; }
         $raison = $dit($cite);
+        $citeObjectif = ($items[$cite['cle']]['item']['source'] ?? '') === 'objectif';
     }
     // les heures d'ouverture : pour un poste qui suit l'objectif du jour (le chiffre se fait encore)
     $temps = '';
-    $objectif = (bool) array_filter($qs, static fn($q) => $q['sorte'] === 'chiffre' && ($q['item']['source'] ?? '') === 'objectif');
-    if ($objectif && ($o = tr_ouverture_jour()) !== null) {
+    if (!empty($citeObjectif) && ($o = tr_ouverture_jour()) !== null) {
         $t = $maintenant ?? time();
         $min = (int) date('G', $t) * 60 + (int) date('i', $t);
         if ($min < $o['ouverture'] * 60) $temps = 'ouverture à ' . $o['ouverture'] . ' h';
