@@ -124,6 +124,9 @@ def appels_dashboard():
                         meth = mm
                 if re.search(r'\becrire\(\s*$', avant) or re.search(r"\becrire\(\s*'", ligne[max(0, m.start() - 8):m.start() + 1]):
                     meth = 'POST'
+                # Le client commun des écrans repris de TF Buddy (DashTfb.client, 03/12/2026) : « prefixePost: '/x/' ».
+                if re.search(r'\bprefixePost:\s*$', avant):
+                    meth = 'POST'
                 e = out.setdefault(ch, {'methodes': set(), 'fichiers': set()})
                 e['methodes'].add(meth)
                 e['fichiers'].add(nom + ':' + str(n))
