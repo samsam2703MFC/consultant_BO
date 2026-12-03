@@ -548,7 +548,7 @@ function wr_reclamation_creer(): array
  * son refus n'enlève rien aux pièces jointes, sa réponse est rendue telle quelle.
  *
  * @param string[] $chemins chemins relatifs à public/ (uploads/reclamations/…)
- * @return array{ok:bool, envoyees:int, erreur:?string, export:?array}
+ * @return array{ok:bool, envoyees:int, erreur:?string, export:?array, reponses:list<array>}
  */
 function rcAnnexer(int $id, array $chemins): array
 {
@@ -562,12 +562,16 @@ function rcAnnexer(int $id, array $chemins): array
     }
     if ($f === []) { return ['ok' => false, 'envoyees' => 0, 'erreur' => 'aucune photo à joindre', 'export' => null]; }
     $chemin = '/material-complaints/' . $id . '/attachments';
+    // Ce que le panel a répondu, tel quel (tronqué) : un 200 ne dit pas combien de fichiers il a gardés (03/12/2026, n° 62).
+    $brut = static fn (array $x): array => ['code' => $x['code'], 'corps' => mb_substr((string) json_encode($x['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 800)];
     $r = PanelApi::fichiers($chemin, $f);
+    $reponses = [$brut($r)];
     $n = $r['code'] >= 200 && $r['code'] < 300 ? count($f) : 0;
     $erreur = $n > 0 ? null : $r['erreur'];
     if ($n === 0 && $r['code'] >= 400 && $r['code'] < 500) {
         foreach ($f as $x) {
             $r1 = PanelApi::fichiers($chemin, [$x], 'attachments', false);
+            $reponses[] = $brut($r1);
             if ($r1['code'] >= 200 && $r1['code'] < 300) { $n++; } else { $erreur = $r1['erreur']; }
         }
         if ($n > 0) { $erreur = null; }
@@ -575,9 +579,39 @@ function rcAnnexer(int $id, array $chemins): array
     $export = null;
     if ($n > 0) {
         $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
-        $export = ['code' => $e['code'], 'erreur' => $e['erreur']];
+        $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
     }
-    return ['ok' => $n > 0, 'envoyees' => $n, 'erreur' => $erreur, 'export' => $export];
+    return ['ok' => $n > 0, 'envoyees' => $n, 'erreur' => $erreur, 'export' => $export, 'reponses' => $reponses];
+}
+
+/**
+ * GET /fournisseurs/reclamation/annexes?shop=&id= — lecture seule, rien n'est écrit : une réclamation telle que le panel
+ * la rend au compte consultant (`/consultant/shops/material-complaints`) et telle que la boutique la lit
+ * (`/shops/{id}/material-complaints`, la route de l'app cuisine), pour voir ses pièces jointes (03/12/2026 : la n° 62 a
+ * reçu un 200 à l'envoi de ses deux photos, et le compte consultant en lit toujours 0).
+ */
+function ep_reclamation_annexes(): array
+{
+    $id = (int) ($_GET['id'] ?? 0);
+    $shop = (int) ($_GET['shop'] ?? 0);
+    if ($id <= 0 || $shop <= 0) { http_response_code(422); return ['error' => 'il manque la réclamation ou le magasin']; }
+    if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'compte consultant non configuré']; }
+    $trouver = static function (mixed $corps) use ($id): mixed {
+        $pile = [$corps];
+        while ($pile) {
+            $x = array_pop($pile);
+            if (!is_array($x)) { continue; }
+            if ((int) ($x['id'] ?? 0) === $id && (isset($x['complaint_key']) || isset($x['attachments']) || isset($x['id_material']))) { return $x; }
+            foreach ($x as $v) { if (is_array($v)) { $pile[] = $v; } }
+        }
+        return null;
+    };
+    $out = ['id' => $id, 'shopId' => $shop];
+    foreach (['consultant' => '/consultant/shops/material-complaints', 'boutique' => '/shops/' . $shop . '/material-complaints'] as $k => $chemin) {
+        $r = PanelApi::sondeGet($chemin, 20);
+        $out[$k] = ['chemin' => $chemin, 'code' => $r['code'], 'erreur' => $r['erreur'], 'reclamation' => $trouver($r['corps'])];
+    }
+    return $out;
 }
 
 /**

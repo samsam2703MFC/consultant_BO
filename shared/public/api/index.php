@@ -652,6 +652,7 @@ function route(string $method, string $path): mixed
             // consultant/src/reclamations.php). Le tableau annuel couvre tout le réseau : hors des préfixes d'un
             // magasin (ACCES_FRANCHISE), il est réservé au siège.
             $path === '/fournisseurs/reclamation-fiche' => ep_reclamation_fiche(),
+            $path === '/fournisseurs/reclamation/annexes' => ep_reclamation_annexes(),
             $path === '/reclamations/annuel'           => ep_reclamations_annuel(),
             $path === '/diagnostic/panel-consultant'   => ep_panel_sonde_consultant(),
             // Le canal vers le module Marketing (jeton de service), par une lecture sans effet (21/11/2026).

@@ -96,6 +96,12 @@ final class PanelApi
         $code = array_shift(self::$codesFichiers) ?? 201;
         return ['code' => $code, 'data' => null, 'erreur' => $code >= 300 ? 'HTTP ' . $code : null];
     }
+    public static function sondeGet(string $path, int $t = 12): array
+    {
+        if ($path === '/consultant/shops/material-complaints') { return ['code' => 200, 'corps' => ['shops' => self::$complaints], 'erreur' => null]; }
+        if ($path === '/shops/3/material-complaints') { return ['code' => 200, 'corps' => ['data' => [['id' => 777, 'complaint_key' => 'CMP-3-X', 'attachments' => [['id' => 9, 'status' => 'PENDING']]]]], 'erreur' => null]; }
+        return ['code' => 401, 'corps' => null, 'erreur' => 'HTTP 401'];
+    }
     public static function requete(string $m, string $path, ?array $body = null): array { self::$requetes[] = $m . ' ' . $path; return ['code' => 200, 'data' => ['message' => 'ok'], 'erreur' => null]; }
     public static function shopChecklists(int $s, string $d): array { return [['id' => 5]]; }
     public static function checklistProgress(int $s, int $c, string $d): array { return [['task_id' => 42, 'attachment_id' => 900]]; }
@@ -298,6 +304,10 @@ PanelApi::$complaints[0]['complaints'][count(PanelApi::$complaints[0]['complaint
 PanelApi::$fichiers = [];
 $a = wr_reclamation_annexes();
 verifie('déjà jointes au panel : refusé, rien n’est renvoyé', isset($a['error']) && ($a['deja'] ?? 0) === 1 && PanelApi::$fichiers === [], json_encode($a));
+$_GET = ['shop' => '3', 'id' => '777'];
+$d = ep_reclamation_annexes();
+verifie('diagnostic : la réclamation lue des deux côtés, pièces jointes comprises', ($d['consultant']['reclamation']['id'] ?? 0) === 777
+    && ($d['boutique']['reclamation']['attachments'][0]['status'] ?? '') === 'PENDING', json_encode($d));
 $GLOBALS['corps'] = ['id' => 4, 'shopId' => 3];
 $a = wr_reclamation_annexes();
 verifie('sans photo gardée au cockpit : refusé', isset($a['error']) && str_contains($a['error'], 'aucune photo'), json_encode($a));

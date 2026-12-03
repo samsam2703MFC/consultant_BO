@@ -491,5 +491,6 @@
 2026-12-03T06:47:15Z Réclamation fournisseur : le formulaire trouve aussi les produits reliés par le catalogue du fournisseur (Cinnamon rolls, tartes 28 Ø…)
 2026-12-03T07:06:03Z Réclamation fournisseur : les photos partent en pièces jointes du panel (et la route qui les joint à une réclamation déjà déposée)
 2026-12-03T06:56:49Z Trooper : heures d'ouverture du réseau plus justes (médiane des magasins, heures qui comptent)
+2026-12-03T07:21:40Z Réclamation fournisseur : diagnostic des pièces jointes (lecture des deux côtés du panel, réponses du panel rendues)
 2026-12-03T07:11:26Z Trooper : l'objectif du jour des agents jugé sur la projection de fin de journée
 2026-12-03T07:20:21Z Trooper : les mesures d'avant la projection sont refaites d'abord
