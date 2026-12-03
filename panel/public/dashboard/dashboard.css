@@ -4109,5 +4109,5 @@ body.db-vue-social{overflow:hidden}
 /* Contrôle au téléphone : le bouton de l'inventaire (Achats › Stock et inventaires, 03/12/2026). */
 .ma-rc.ma-inv{margin-top:8px}
 /* Réclamations : les onglets Produits et Hors produit (03/12/2026). */
-.rc-ong,.pd-ong{margin:0 0 14px}
+.rc-ong,.pd-ong,.mk-ong{margin:0 0 14px}
 .rc-ong-mob{margin:0;padding:0 12px;background:#fff}

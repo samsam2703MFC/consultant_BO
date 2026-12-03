@@ -38,6 +38,8 @@
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements', 'demandes'].includes(q.get('bo')) ? q.get('bo') : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
+    mkOng: q.get('mk') === 'campagnes' ? 'campagnes' : 'note', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
@@ -159,7 +161,7 @@
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
     // Mon catalogue (14/11/2026) : le module lit lui-même ses catalogues, relayés au Marketing (catalogue.js).
-    if (S.vue === 'catalogue') { rendre(); return; }
+    if (S.vue === 'catalogue') { rendre(); if (force && S.ctOng === 'supports' && window.DashCampagnes) { window.DashCampagnes.relire('supports'); } return; }
     // Bon de commande (29/11/2026) : le module lit lui-même le bon de la boutique, relayé au Marketing (bon.js).
     if (S.vue === 'bon') { rendre(); if (force && window.DbBon) { window.DbBon.relire(S.shop); } return; }
     // Vendre › Offres (15/11/2026) : le module lit et écrit lui-même (offres.js) ; « ↻ Relire » relit la liste.
@@ -167,7 +169,7 @@
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
     // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js).
-    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
+    if (S.vue === 'marketing') { rendre(); if (force && S.mkOng === 'campagnes') { if (window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } } else if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
     if (S.vue === 'social') { rendre(); if (force && window.DashReseaux) { window.DashReseaux.relire(); } return; }
     // Boîte mail (15/11/2026) : le module lit et écrit lui-même (boite.js) ; « ↻ Relire » relit la boîte.
     if (S.vue === 'boite') { rendre(); if (force && window.DashBoite) { window.DashBoite.relire(); } return; }
@@ -317,6 +319,8 @@
     if (vue === 'factures') { S.facOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'rapports') { S.rptOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'marketing') { S.mkOng = intention && intention.onglet === 'campagnes' ? 'campagnes' : 'note'; }
+    if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
   }
@@ -334,6 +338,8 @@
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     u.searchParams.delete('stripe');
+    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { u.searchParams.set('mk', 'campagnes'); } else { u.searchParams.delete('mk'); }
+    if (S.vue === 'catalogue' && S.ctOng === 'supports') { u.searchParams.set('ct', 'supports'); } else { u.searchParams.delete('ct'); }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
     if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
     if (EMBED_PM) { u.searchParams.delete('date'); u.searchParams.delete('ouvrir'); }
@@ -8063,6 +8069,20 @@
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
    *  Le retour de Stripe (?stripe=retour) ouvre l'onglet Paiements et relit le statut. Rien au rail, rien au téléphone. */
+  /** Les onglets de Mon marketing (la note des campagnes en cours · Campagnes locales) et de Mon catalogue (Mon catalogue ·
+   *  Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. */
+  function ongletsMkt(quoi) {
+    const L = quoi === 'mk' ? [['note', 'Mon marketing'], ['campagnes', 'Campagnes locales']] : [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
+    const on = quoi === 'mk' ? S.mkOng : S.ctOng;
+    return `<nav class="page-tabs mk-ong" aria-label="${quoi === 'mk' ? 'Mon marketing' : 'Mon catalogue'}">${L.map(([k, l]) => `<button type="button" class="page-tabs__tab${on === k ? ' is-on' : ''}" data-${quoi}ong="${k}">${l}</button>`).join('')}</nav>`;
+  }
+  /** Les campagnes et les supports de TF Buddy (03/12/2026) : l'élément du module campagnes.js, gardé d'un rendu à l'autre. */
+  function cpgMonter(id, mode) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashCampagnes) { p.innerHTML = '<div class="db-err">Le module des campagnes n’a pas été chargé.</div>'; return; }
+    p.replaceWith(window.DashCampagnes.racine(S.shop, { apiBase: API, mode }));
+  }
   function btqMonter(id) {
     const p = document.getElementById(id);
     if (!p) { return; }
@@ -8664,7 +8684,7 @@
     if (S.vue === 'morts') { h += rendTempsMorts(); $.innerHTML = h; brancher(); return; }
     if (S.vue === 'fidelite') { h += rendFidelite(); $.innerHTML = h; brancher(); fdBrancher(); return; }
     // Mon catalogue : l'élément du module, gardé d'un rendu à l'autre (son état et ses champs ne se perdent pas).
-    if (S.vue === 'catalogue') { h += '<div id="db-cat"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-cat'); if (p && window.DbCatalogue) { p.replaceWith(window.DbCatalogue.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du catalogue n’a pas été chargé.</div>'; } return; }
+    if (S.vue === 'catalogue') { h += ongletsMkt('ct') + (S.ctOng === 'supports' ? '<div id="db-supports"></div>' : '<div id="db-cat"></div>'); $.innerHTML = h; brancher(); if (S.ctOng === 'supports') { cpgMonter('db-supports', 'supports'); return; } const p = document.getElementById('db-cat'); if (p && window.DbCatalogue) { p.replaceWith(window.DbCatalogue.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du catalogue n’a pas été chargé.</div>'; } return; }
     if (S.vue === 'tresorerie') { h += '<div id="db-tresorerie"></div>'; $.innerHTML = h; brancher(); monterTresorerie(); return; }
     // Bon de commande (29/11/2026) : l'élément du module, gardé d'un rendu à l'autre comme Mon catalogue.
     if (S.vue === 'bon') { h += '<div id="db-bon"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-bon'); if (p && window.DbBon) { p.replaceWith(window.DbBon.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du bon de commande n’a pas été chargé.</div>'; } return; }
@@ -8675,7 +8695,8 @@
     // Réseaux sociaux : la barre seule dans #dash ; le cadre de l'espace boutique vit à côté (reseauxMaj).
     if (S.vue === 'social') { h += window.DashReseaux ? '' : '<div class="db-err">Le module des réseaux sociaux n’a pas été chargé.</div>'; $.innerHTML = h; brancher(); reseauxMaj(true); return; }
     if (S.vue === 'analyse') { h += '<div id="db-analyse-p"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-analyse-p'); if (p && window.DashAnalyse) { p.replaceWith(window.DashAnalyse.racine(S.shop, { apiBase: API })); if (S.intention) { const i = S.intention; S.intention = null; window.DashAnalyse.ouvrir(i); } } else if (p) { p.innerHTML = '<div class="db-err">Le module d’analyse n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'marketing') { h += '<div id="db-marketing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-marketing'); if (p && window.DashMarketing) { p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); } })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; } return; }
+    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { h += ongletsMkt('mk') + '<div id="db-campagnes"></div>'; $.innerHTML = h; brancher(); cpgMonter('db-campagnes', 'campagnes'); return; }
+    if (S.vue === 'marketing') { h += ongletsMkt('mk') + '<div id="db-marketing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-marketing'); if (p && window.DashMarketing) { p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); } })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; } return; }
     // Mails et automatisations : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'mails') { h += '<div id="db-mails"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-mails'); if (p && window.DashAuto) { p.replaceWith(window.DashAuto.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des automatisations n’a pas été chargé.</div>'; } return; }
     // Formations et suivi (22/11/2026) : l'élément du module ; le Professeur s'ouvre sur la page (modale).
@@ -11326,6 +11347,12 @@
     const b = e.target.closest('[data-pdong]'); if (!b || !$.contains(b)) { return; }
     const n = b.dataset.pdong === 'developpement' ? null : b.dataset.pdong;
     if (S.pdOng !== n) { S.pdOng = n; urlMaj(); charger(false); }
+  });
+  /* Les onglets de Mon marketing et de Mon catalogue (03/12/2026) : une délégation sur la page, posée une fois. */
+  $.addEventListener('click', e => {
+    const b = e.target.closest('[data-mkong], [data-ctong]'); if (!b || !$.contains(b)) { return; }
+    if (b.dataset.mkong && S.vue === 'marketing' && S.mkOng !== b.dataset.mkong) { S.mkOng = b.dataset.mkong; urlMaj(); charger(false); }
+    if (b.dataset.ctong && S.vue === 'catalogue' && S.ctOng !== b.dataset.ctong) { S.ctOng = b.dataset.ctong; urlMaj(); charger(false); }
   });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {

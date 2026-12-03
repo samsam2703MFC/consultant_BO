@@ -201,6 +201,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard) et Demandes de livraison (statut de traitement). Les routes `/panel/shops/{s}/webshop-*`, avec le compte
   TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
   n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
+- **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,
+  `public/dashboard/campagnes.js` + `.css`, 03/12/2026, module 10 du transfert, « fais tout » ; `docs/maquettes/campagnes-tfb`) :
+  les campagnes de la franchise du panel TF Buddy en onglet de Mon marketing (`?mk=campagnes`) — liste, fiche (cadrage,
+  suivi, brief), assistant à étapes qui suit la définition `builder` de TF Buddy (analyse, objectifs, photo, aperçu) — et
+  les supports du siège en onglet de Mon catalogue (`?ct=supports`). Les campagnes avec le compte TF Buddy du magasin
+  seul ; une campagne du réseau ne s'écrit jamais (relue avant l'écriture), la version lue part avec elle. Références et
+  supports en liste blanche (ni e-mail ni téléphone). Le CRM des campagnes n'est pas repris. Routes
+  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
