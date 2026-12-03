@@ -55,7 +55,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
   magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`
   (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`). Maquettes et choix :
-  `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`.
+  `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`. L'assistant « Ajouter un
+  Master » (03/12/2026, `POST /masters/assistant`, une transaction) : le Master, sa zone avec les magasins qu'elle prend,
+  leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
+  chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
+  jeton de service (`X-Service-Token`, `erpRouteIntegration`).
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

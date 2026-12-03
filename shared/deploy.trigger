@@ -505,3 +505,4 @@
 2026-12-03T13:30:16Z Bon de commande : produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois
 2026-12-03T16:06:16Z Franchisés Master : Zones & cheptels (carte des zones, outils du CRM), Rémunération (critères à paliers, réglages, actions fantômes) et la page du Master /masterzone/ par lien personnel
 2026-12-03T16:18:20Z Dashboard magasin : le transfert de TF Buddy, étape 1 et modules 1 à 7 (rail repliable, Achats, Caisse, Factures, Produits, Production, Commandes › Préparation, Rapports et objectifs) et les documents au design system
+2026-12-03T16:28:09Z Franchisés Master : l'assistant « Ajouter un Master » (le Master, sa zone et les magasins compris, leurs zones de chalandise et les magasins à ouvrir, récapitulatif) ; GET /masters/carte pour le CRM

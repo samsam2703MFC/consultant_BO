@@ -84,7 +84,7 @@ const escS = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&a
  *   cadre: [cp…]         les codes à montrer en entier (sinon tous ceux des zones et des magasins) ; marge : en degrés
  *   zones: [{id, couleur, cps: [cp…], edition}]          les zones des Masters (l'édition les peint plus fort)
  *   chalandises: [{cps: [cp…]}]                         les zones de chalandise des magasins, en tirets
- *   points: [{cp, nom, couleur}]                       les magasins
+ *   points: [{cp, nom, couleur, creux}]                les magasins (creux : à ouvrir)
  *   clic: 'data-h="…"'                                  rend chaque code cliquable (son attribut data-cp)
  *   largeur }
  */
@@ -133,7 +133,10 @@ export function carteSvg(G, o){
   const tirets = chal.filter(c => c.cps.length).map(c => `<path d="${bord(c.cps)}" fill="none" stroke="#3a3530" stroke-opacity=".7" stroke-width="1.3" stroke-dasharray="4 3" pointer-events="none"/>`).join('');
   const points = pts.filter(p => G.parCp[p.cp]).map(p => {
     const [la, ln] = G.parCp[p.cp].centre, xy = px(ln, la).split(' ').map(Number);
-    return `<g pointer-events="none"><circle cx="${xy[0]}" cy="${xy[1]}" r="6.5" fill="${p.couleur || '#7a736a'}" stroke="#fff" stroke-width="2.2"/>
+    // Un magasin à ouvrir : un cercle creux de la couleur de son Master.
+    const rond = p.creux ? `<circle cx="${xy[0]}" cy="${xy[1]}" r="5.5" fill="#fff" stroke="${p.couleur || '#7a736a'}" stroke-width="2.6"/>`
+      : `<circle cx="${xy[0]}" cy="${xy[1]}" r="6.5" fill="${p.couleur || '#7a736a'}" stroke="#fff" stroke-width="2.2"/>`;
+    return `<g pointer-events="none">${rond}
       <text x="${xy[0] + 10}" y="${xy[1] + 4}" font-size="12.5" font-weight="700" fill="#1c1a17" paint-order="stroke" stroke="#fff" stroke-width="3.5">${escS(p.nom)}</text></g>`;
   }).join('');
   return `<svg class="mz-svg" viewBox="0 0 ${L} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Gotham, system-ui, sans-serif"${o.clic ? ' ' + o.clic : ''}>${fond}${bords}${tirets}${points}</svg>`;

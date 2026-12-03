@@ -123,6 +123,23 @@ ok($msA['partReseau'] === (int) round($msA['valeurCheptel'] / $D['reseau']['vale
 ok($msB['couleur'] === MST_COULEURS[1], 'sans couleur : celle de la palette');
 ok($parId['3']['chalandise'] === [['cp' => '6041', 'origine' => 'cercle']], 'la zone de chalandise du magasin suit');
 
+// --- les magasins à ouvrir ------------------------------------------------------------------------------------------------
+$p2 = $p;
+$p2['prevus'] = [['id' => 7, 'nom' => 'Fleurus', 'cp' => '6041', 'adresse' => 'rue X', 'ouverture' => '2027-03-01'],
+    ['id' => 8, 'nom' => 'Namur', 'cp' => '5000', 'adresse' => '', 'ouverture' => null]];
+$p2['chalandise']['p7'] = [['cp' => '6040', 'origine' => 'cercle']];
+$D2 = mstCalcul($p2);
+$pv = array_column($D2['prevus'], null, 'id');
+ok($pv['p7']['master'] === 1 && $pv['p8']['master'] === null, 'un magasin à ouvrir entre dans le cheptel par son code postal');
+ok($D2['masters'][0]['prevus'] === ['p7'] && $D2['masters'][1]['prevus'] === [], 'le Master voit ses magasins à ouvrir');
+ok($pv['p7']['chalandise'] === [['cp' => '6040', 'origine' => 'cercle']], 'sa zone de chalandise suit (clé p7)');
+ok($D2['reseau'] == $D['reseau'] && $D2['masters'][0]['redevance'] == $msA['redevance'], 'un magasin à ouvrir ne compte ni dans la redevance ni dans la valeur du réseau');
+ok(array_column(mstVueMaster($D2, 1)['prevus'], 'id') === ['p7'], 'la page du Master montre ses magasins à ouvrir, pas les autres');
+[$v, $e] = mstChampsMagasin(['nom' => 'Fleurus', 'cp' => '6220', 'ouverture' => '2027-03'], true);
+ok($v !== null && $v['ouverture'] === '2027-03-01', 'ouverture prévue : un mois suffit');
+[$v, $e] = mstChampsMagasin(['nom' => 'Fleurus', 'cp' => '62'], true);
+ok($v === null, 'un magasin à ouvrir sans code postal lisible est refusé');
+
 // --- la page du Master ---------------------------------------------------------------------------------------------------
 $Vu = mstVueMaster($D, 1);
 ok($Vu !== null && array_column($Vu['magasins'], 'id') === ['3', '5'], 'le Master ne voit que son cheptel');

@@ -45,7 +45,7 @@ function rendre(){
     $('page').innerHTML = `<div class="card mz-etat ko">${esc((D && D.error) || 'Lien incomplet.')}</div>`;
     return;
   }
-  const X = D.master, R = D.reglages, V = D.reseau, mags = D.magasins;
+  const X = D.master, R = D.reglages, V = D.reseau, mags = D.magasins, prevus = D.prevus || [];
   document.title = 'Ma zone — ' + X.nom;
   $('titre').textContent = X.nom + (X.region ? ' · ' + X.region : '');
   // Le mois : les 12 derniers mois clos et le mois en cours.
@@ -61,9 +61,13 @@ function rendre(){
     <div><span class="mu">Mes actions fantômes</span><b>${eur(V.prime)}</b><small class="mu">${virg(R.primePourMille)} ‰ de la valeur du réseau (${eur(V.valeur)}), versée ${R.primeVersee === 'sortie' ? 'à ma sortie' : 'chaque année'}</small></div>
     <div><span class="mu">Valeur de mon cheptel</span><b>${eur(X.valeurCheptel)}</b><small class="mu">${X.partReseau} % du réseau · ${virg(R.multiple)} × CA HT annuel</small></div></div>`;
 
-  const carte = G ? carteSvg(G, { zones: [{ id: X.id, nom: X.nom, couleur: X.couleur, cps: X.cps.map(y => y.cp) }], chalandises: mags.map(m => ({ cps: m.chalandise.map(y => y.cp) })),
-    points: mags.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: X.couleur })), marge: 0.06 }) : '<div class="mz-etat mu">Lecture de la carte…</div>';
-  const zone = `<section class="card mz-carte">${carte}<div class="mz-leg"><span><i style="background:${esc(X.couleur)}"></i>ma zone · ${X.cps.length} codes postaux</span><span><i class="tir"></i>zone de chalandise d’un magasin</span></div></section>`;
+  const carte = G ? carteSvg(G, { zones: [{ id: X.id, nom: X.nom, couleur: X.couleur, cps: X.cps.map(y => y.cp) }], chalandises: mags.concat(prevus).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
+    points: mags.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: X.couleur })).concat(prevus.map(m => ({ cp: m.cp, nom: m.nom, couleur: X.couleur, creux: true }))), marge: 0.06 }) : '<div class="mz-etat mu">Lecture de la carte…</div>';
+  const zone = `<section class="card mz-carte">${carte}<div class="mz-leg"><span><i style="background:${esc(X.couleur)}"></i>ma zone · ${X.cps.length} codes postaux</span><span><i class="tir"></i>zone de chalandise d’un magasin</span>${prevus.length ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}</div></section>`;
+  const aOuvrir = prevus.length ? `<section class="card mz-tab"><h3>Mes magasins à ouvrir</h3>
+    <table><thead><tr><th>Magasin</th><th>Code postal</th><th>Adresse</th><th>Ouverture prévue</th><th>Zone de chalandise</th></tr></thead>
+    <tbody>${prevus.map(m => `<tr><td>${esc(m.nom)}</td><td class="mu">${esc(m.cp)}${G ? ' ' + esc(commune(G, m.cp)) : ''}</td><td class="mu">${esc(m.adresse || '—')}</td>
+      <td>${m.ouverture ? esc(moisNom(m.ouverture.slice(0, 7))) : '—'}</td><td class="${m.chalandise.length ? '' : 'mu'}">${m.chalandise.length ? m.chalandise.length + ' codes postaux' : 'pas encore dessinée'}</td></tr>`).join('')}</tbody></table></section>` : '';
 
   const crit = R.criteres.map(c => `<b>${CRIT[c.k]} ${c.poids} %</b> ${esc(MESURE[c.k])} (${esc(paliersTxt(c))})`).join(' · ');
   const red = `<section class="card mz-tab"><h3>Ma redevance, magasin par magasin</h3>
@@ -89,7 +93,7 @@ function rendre(){
     <tbody>${mags.map(m => `<tr><td>${esc(m.court)}</td><td class="num">${eur(m.ca12)} <small class="mu">${m.moisMoyenne < 12 ? 'annualisé (' + m.moisMoyenne + ' mois)' : '12 mois'}</small></td><td class="num">${eur(m.valeur)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Mon cheptel</td><td></td><td class="num">${eur(X.valeurCheptel)}</td></tr></tfoot></table></section>`;
 
-  $('page').innerHTML = kpis + zone + red + dem + fan;
+  $('page').innerHTML = kpis + zone + red + aOuvrir + dem + fan;
 }
 
 if (!Q.get('m') || !Q.get('jeton')) { D = { error: 'Ouvrez cette page par le lien personnel que le siège vous a envoyé.' }; rendre(); }
