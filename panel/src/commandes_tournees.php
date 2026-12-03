@@ -10,49 +10,21 @@ declare(strict_types=1);
  *   le mode « office »), WEBSHOP (`is_webshop`), sinon COMPTOIR (prise au magasin, au téléphone, par mail). Une commande
  *   annulée (`non_collection_id_reason`) ne compte pas.
  *   GET /dashboard/commandes/jour?shop=&date=
- * - LES TOURNÉES : le panel n'en a pas (mesuré le 24/11/2026 : aucune route de tournée, de bureau ni de département ;
- *   `office_id`, `department_id` vides sur toutes les fiches clients). Elles se tiennent ici, magasin par magasin
- *   (panel_tournee) : un nom, un départ, un retour, un livreur, un véhicule, des jours ; et leurs bureaux dans l'ordre de
- *   passage (panel_tournee_bureau : un client pro du panel, une consigne). Une commande d'un bureau va d'elle-même dans
- *   la tournée de ce bureau qui roule ce jour-là ; le magasin peut la mettre dans une autre, ou la garder au magasin
- *   (panel_tournee_commande, le choix d'une commande).
- *   POST /dashboard/commandes/tournees {shop, nom, depart, retour, livreur, vehicule, jours} ; PUT {shop, id, …} ;
- *   DELETE {shop, id} ; POST /dashboard/commandes/tournees/bureaux {shop, tournee, bureaux: [{client, nom, consigne}]} ;
- *   POST /dashboard/commandes/affecter {shop, commande, date, tournee: id | 0 (au magasin) | null (automatique)} ;
- *   GET /dashboard/commandes/bureaux?shop=&q= (les clients pro du magasin, pour composer une tournée).
+ * - LES TOURNÉES : celles de TF Buddy (03/12/2026, Sam : « lire TF Buddy » ; panel/src/livraison.php, rail › Livraison),
+ *   lues le jour regardé avec leurs affectations (`delivery-routes?date=`) : une tournée inactive ou fermée ce jour-là n'y
+ *   est pas ; ses arrêts sont ses sites, et les bureaux de chaque site. Une commande va dans une tournée quand TF Buddy l'y
+ *   a mise (`delivery-assignments`) ; une commande que TF Buddy compte à livrer sans tournée est « à placer ». Plus de
+ *   tournée gardée au cockpit : « Gérer les tournées » mène à Livraison › Tournées. Les tables `panel_tournee`,
+ *   `panel_tournee_bureau`, `panel_tournee_commande` (24/11/2026) restent en base, ni lues ni écrites (aucune tournée n'y
+ *   avait été créée, panel/docs/livreur/CAHIER_DES_CHARGES_TFBUDDY.md).
+ *   POST /dashboard/commandes/affecter {shop, commande, date, tournee: id | 0 (aucune tournée)} → TF Buddy.
  * - LA SEMAINE ET LE MOIS (24/11/2026, « faire une vue semaine et mois (en plus) ») : les mêmes commandes, jour par jour,
  *   par tournée et par bureau, face à la période d'avant (la même longueur, juste avant).
  *   GET /dashboard/commandes/periode?shop=&du=&au= (31 jours au plus)
  */
 
 const PCO_COUPURE = '16:00';        // commander jusqu'à la veille 16 h (les modèles du portail Commercial)
-const PCO_BUREAUX_CACHE_H = 6;      // les clients pro d'un magasin : six heures (nom de société, ville ; rien d'autre)
-const PCO_TOURNEES_MAX = 30;        // tournées par magasin
-const PCO_BUREAUX_MAX = 60;         // bureaux par tournée
 const PCO_PERIODE_MAX = 31;         // une période lue : un mois au plus
-
-function ensureCommandesTables(): void
-{
-    static $fait = false;
-    if ($fait) { return; }
-    Db::exec('CREATE TABLE IF NOT EXISTS panel_tournee ('
-        . 'id INT AUTO_INCREMENT PRIMARY KEY, shop_id VARCHAR(16) NOT NULL, nom VARCHAR(80) NOT NULL,'
-        . 'depart CHAR(5) NOT NULL, retour CHAR(5) NOT NULL, livreur VARCHAR(60) NOT NULL DEFAULT "", vehicule VARCHAR(40) NOT NULL DEFAULT "",'
-        . 'jours VARCHAR(7) NOT NULL DEFAULT "12345",'          // jours ISO : 1 lundi … 7 dimanche
-        . 'cree_le DATETIME NOT NULL, maj_le DATETIME NOT NULL, INDEX (shop_id)'
-        . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS panel_tournee_bureau ('
-        . 'id INT AUTO_INCREMENT PRIMARY KEY, tournee_id INT NOT NULL, shop_id VARCHAR(16) NOT NULL, client_id INT NOT NULL,'
-        . 'nom VARCHAR(200) NOT NULL, consigne VARCHAR(200) NOT NULL DEFAULT "", ordre INT NOT NULL DEFAULT 0,'
-        . 'INDEX (tournee_id), INDEX (shop_id, client_id)'
-        . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS panel_tournee_commande ('
-        . 'shop_id VARCHAR(16) NOT NULL, commande_id INT NOT NULL, jour DATE NOT NULL,'
-        . 'tournee_id INT NOT NULL,'                              // 0 : gardée au magasin (retrait)
-        . 'qui VARCHAR(80) NOT NULL DEFAULT "", maj_le DATETIME NOT NULL, PRIMARY KEY (shop_id, commande_id), INDEX (shop_id, jour)'
-        . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    $fait = true;
-}
 
 /* ── Les commandes, normalisées (fonctions pures) ───────────────────────────────────────────────────────────── */
 
@@ -190,13 +162,34 @@ function pcoEtatTournee(array $t, array $cmds, string $date, string $auj, ?strin
 }
 
 /**
+ * Ce qui relie une commande à un arrêt (fonction pure) : son client (les tournées du cockpit, 24/11/2026) ou, avec
+ * `bureauDe` (les tournées de TF Buddy), son bureau, sinon le site où TF Buddy l'a mise (`siteDe`). → [clé commande, clé arrêt].
+ */
+function pcoCles(array $opt): array
+{
+    $bureauDe = $opt['bureauDe'] ?? null;
+    $siteDe = $opt['siteDe'] ?? [];
+    if ($bureauDe === null) {
+        return [static fn (array $c) => 'c' . (int) $c['client']['id'], static fn (array $b) => 'c' . (int) $b['client']];
+    }
+    return [static fn (array $c) => isset($bureauDe[$c['id']]) ? 'b' . (int) $bureauDe[$c['id']] : (isset($siteDe[$c['id']]) ? 's' . (int) $siteDe[$c['id']] : null),
+        static fn (array $b) => !empty($b['bureau']) ? 'b' . (int) $b['bureau'] : 's' . (int) ($b['site'] ?? 0)];
+}
+
+/**
  * La journée assemblée (pure) : les commandes du jour avec leur tournée et leur arrêt, les tournées qui roulent avec
  * leurs arrêts et leurs bureaux sans commande, les totaux, et demain (les bureaux des tournées du lendemain : ont-ils
  * commandé ?). `$brut` : les commandes du panel (le jour et le lendemain) ; `$tournees` : toutes celles du magasin, avec
  * `bureaux` [{client, nom, consigne, ordre}] ; `$now` : l'instant, « AAAA-MM-JJ HH:MM ».
+ * `$opt` (les tournées de TF Buddy, 03/12/2026) : `auto` false (une commande n'entre dans une tournée que si TF Buddy l'y a
+ * mise : `$manuels`), `bureauDe` et `siteDe` (pcoCles), `aLivrer` [commande => true] (les commandes que TF Buddy livre :
+ * sans tournée, elles sont à placer), `tourneesDemain` (les tournées du lendemain, s'il en a d'autres, fermetures comprises).
  */
-function pcoJournee(array $brut, array $tournees, array $manuels, string $date, string $now): array
+function pcoJournee(array $brut, array $tournees, array $manuels, string $date, string $now, array $opt = []): array
 {
+    $auto = $opt['auto'] ?? true;
+    $aLivrer = $opt['aLivrer'] ?? [];
+    [$cleCmd, $cleArret] = pcoCles($opt);
     $auj = substr($now, 0, 10);
     $maintenant = $date === $auj ? substr($now, 11, 5) : null;
     $demain = date('Y-m-d', strtotime($date . ' 12:00:00 +1 day'));
@@ -205,10 +198,11 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
         if (!is_array($c)) { continue; }
         $n = pcoNormaliser($c, $now);
         if ($n === null) { continue; }
+        if (isset($aLivrer[$n['id']])) { $n['livraison'] = true; }
         if ($n['jour'] === $date) { $jour[] = $n; } elseif ($n['jour'] === $demain) { $lendemain[] = $n; }
     }
     usort($jour, static fn ($a, $b) => [$a['heure'], $a['id']] <=> [$b['heure'], $b['id']]);
-    $avecClients = static fn ($t) => $t + ['clients' => array_map(static fn ($b) => (int) $b['client'], $t['bureaux'] ?? [])];
+    $avecClients = static fn ($t) => $t + ['clients' => $auto ? array_map(static fn ($b) => (int) $b['client'], $t['bureaux'] ?? []) : []];
     $roulent = array_values(array_map($avecClients, array_filter($tournees, static fn ($t) => pcoTourneeRoule($t, $date))));
     usort($roulent, static fn ($a, $b) => [$a['depart'], $a['id']] <=> [$b['depart'], $b['id']]);
     $aff = pcoAffecter($jour, $roulent, $manuels);
@@ -226,17 +220,20 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
     $tOut = [];
     foreach ($roulent as $t) {
         $L = array_values(array_filter($jour, static fn ($c) => $c['tournee'] === (int) $t['id']));
-        $servis = array_map(static fn ($c) => (int) $c['client']['id'], $L);
+        $servis = array_map($cleCmd, $L);
         $bureaux = [];
         foreach ($t['bureaux'] ?? [] as $b) {
+            $k = $cleArret($b);
             $cmd = null;
-            foreach ($L as $c) { if ((int) $c['client']['id'] === (int) $b['client']) { $cmd = $c['id']; break; } }
-            $bureaux[] = ['client' => (int) $b['client'], 'nom' => (string) $b['nom'], 'consigne' => (string) ($b['consigne'] ?? ''), 'commande' => $cmd];
+            foreach ($L as $c) { if ($cleCmd($c) === $k) { $cmd = $c['id']; break; } }
+            $bureaux[] = ['client' => (int) $b['client'], 'nom' => (string) $b['nom'], 'consigne' => (string) ($b['consigne'] ?? ''), 'commande' => $cmd, 'servi' => in_array($k, $servis, true)]
+                + (array_key_exists('bureau', $b) ? ['bureau' => $b['bureau'], 'site' => $b['site'] ?? null] : []);
         }
         $tOut[] = ['id' => (int) $t['id'], 'nom' => $t['nom'], 'depart' => $t['depart'], 'retour' => $t['retour'], 'livreur' => $t['livreur'],
             'vehicule' => $t['vehicule'], 'jours' => $t['jours'], 'etat' => pcoEtatTournee($t, $L, $date, $auj, $maintenant),
-            'commandes' => array_map(static fn ($c) => $c['id'], $L), 'bureaux' => $bureaux,
-            'sansCommande' => count(array_filter($bureaux, static fn ($b) => $b['commande'] === null && !in_array($b['client'], $servis, true))), 'total' => $somme($L)];
+            'commandes' => array_map(static fn ($c) => $c['id'], $L), 'bureaux' => array_map(static fn ($b) => array_diff_key($b, ['servi' => 1]), $bureaux),
+            'sansCommande' => count(array_filter($bureaux, static fn ($b) => $b['commande'] === null && !$b['servi'])), 'total' => $somme($L)]
+            + (isset($t['couleur']) ? ['couleur' => $t['couleur']] : []);
     }
     $livrer = array_values(array_filter($jour, static fn ($c) => $c['tournee'] !== null || $c['sansTournee']));
     $retirer = array_values(array_filter($jour, static fn ($c) => $c['tournee'] === null && !$c['sansTournee']));
@@ -249,10 +246,10 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
     // Demain : les bureaux des tournées qui roulent le lendemain, et ceux qui ont déjà commandé pour ce jour-là.
     $dem = null;
     if ($date === $auj) {
-        $clientsDemain = array_flip(array_map(static fn ($c) => (int) $c['client']['id'], $lendemain));
+        $clientsDemain = array_flip(array_filter(array_map($cleCmd, $lendemain), 'is_string'));
         $tD = [];
-        foreach (array_filter($tournees, static fn ($t) => pcoTourneeRoule($t, $demain)) as $t) {
-            $B = array_map(static fn ($b) => ['client' => (int) $b['client'], 'nom' => (string) $b['nom'], 'commande' => isset($clientsDemain[(int) $b['client']])], $t['bureaux'] ?? []);
+        foreach (array_filter($opt['tourneesDemain'] ?? $tournees, static fn ($t) => pcoTourneeRoule($t, $demain)) as $t) {
+            $B = array_map(static fn ($b) => ['client' => (int) $b['client'], 'nom' => (string) $b['nom'], 'commande' => isset($clientsDemain[$cleArret($b)])], $t['bureaux'] ?? []);
             if ($B !== []) { $tD[] = ['id' => (int) $t['id'], 'nom' => $t['nom'], 'depart' => $t['depart'], 'bureaux' => $B]; }
         }
         usort($tD, static fn ($a, $b) => strcmp($a['depart'], $b['depart']));
@@ -268,9 +265,16 @@ function pcoJournee(array $brut, array $tournees, array $manuels, string $date, 
  * du panel de la période d'avant et de la période ; `$manuels` : [jour => [id commande => id tournée]] ; `$now` :
  * « AAAA-MM-JJ HH:MM ». Chaque jour se range comme la journée (pcoAffecter) : une tournée ne compte que les jours où elle
  * roule ; un bureau, ce sont les bureaux des tournées et les clients qui commandent par le canal bureau.
+ * `$opt` : comme pcoJournee (`auto`, `bureauDe`, `siteDe`, `aLivrer`), et `roule` [jour => [tournée => true]] (les tournées
+ * de TF Buddy qui roulent ce jour-là, fermetures comprises ; un jour absent : ses jours de la semaine), `noms` [clé => nom].
  */
-function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, string $au, string $now): array
+function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, string $au, string $now, array $opt = []): array
 {
+    $auto = $opt['auto'] ?? true;
+    $aLivrer = $opt['aLivrer'] ?? [];
+    [$cleCmd, $cleArret] = pcoCles($opt);
+    $tf = isset($opt['bureauDe']);
+    $roule = static fn (array $t, string $d) => pcoTourneeRoule($t, $d) && (!isset($opt['roule'][$d]) || isset($opt['roule'][$d][(int) $t['id']]));
     $n = (int) round((strtotime($au . ' 12:00:00') - strtotime($du . ' 12:00:00')) / 86400) + 1;
     $avDu = date('Y-m-d', strtotime($du . ' 12:00:00 -' . $n . ' days'));
     $vide = static fn () => ['n' => 0, 'ca' => 0.0];
@@ -280,6 +284,7 @@ function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, st
         if (!is_array($c)) { continue; }
         $x = pcoNormaliser($c, $now);
         if ($x === null) { continue; }
+        if (isset($aLivrer[$x['id']])) { $x['livraison'] = true; }
         if ($x['jour'] >= $du && $x['jour'] <= $au) { $parJour[$x['jour']][] = $x; }
         elseif ($x['jour'] >= $avDu && $x['jour'] < $du) { $ajoute($avant['total'], $x['montant']); $ajoute($avant[$x['canal']], $x['montant']); }
     }
@@ -288,8 +293,9 @@ function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, st
         $T[(int) $t['id']] = ['id' => (int) $t['id'], 'nom' => $t['nom'], 'depart' => $t['depart'], 'retour' => $t['retour'], 'livreur' => $t['livreur'],
             'vehicule' => $t['vehicule'], 'jours' => $t['jours'], 'bureaux' => count($t['bureaux'] ?? []), 'roule' => 0, 'parJour' => [], 'total' => $vide()];
         foreach ($t['bureaux'] ?? [] as $b) {
-            $k = (int) $b['client'];
-            $B[$k] ??= ['client' => $k, 'nom' => (string) $b['nom'], 'tournees' => [], 'parJour' => [], 'total' => $vide(), 'dernier' => null];
+            if ($tf && empty($b['bureau'])) { continue; }   // un arrêt sans bureau n'est pas un bureau
+            $k = $cleArret($b);
+            $B[$k] ??= ['client' => $tf ? (int) $b['bureau'] : (int) $b['client'], 'nom' => (string) $b['nom'], 'tournees' => [], 'parJour' => [], 'total' => $vide(), 'dernier' => null];
             $B[$k]['tournees'][] = (int) $t['id'];
         }
     }
@@ -299,8 +305,8 @@ function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, st
         $d = date('Y-m-d', strtotime($du . ' 12:00:00 +' . $i . ' days'));
         $L = $parJour[$d] ?? [];
         usort($L, static fn ($a, $b) => [$a['heure'], $a['id']] <=> [$b['heure'], $b['id']]);
-        $roulent = array_values(array_map(static fn ($t) => $t + ['clients' => array_map(static fn ($b) => (int) $b['client'], $t['bureaux'] ?? [])],
-            array_filter($tournees, static fn ($t) => pcoTourneeRoule($t, $d))));
+        $roulent = array_values(array_map(static fn ($t) => $t + ['clients' => $auto ? array_map(static fn ($b) => (int) $b['client'], $t['bureaux'] ?? []) : []],
+            array_filter($tournees, static fn ($t) => $roule($t, $d))));
         foreach ($roulent as $t) { $T[(int) $t['id']]['roule']++; $T[(int) $t['id']]['parJour'][$d] = ['n' => 0, 'ca' => 0.0, 'servis' => 0]; }
         $aff = pcoAffecter($L, $roulent, $manuels[$d] ?? []);
         $j = ['date' => $d, 'total' => $vide(), 'webshop' => $vide(), 'comptoir' => $vide(), 'bureau' => $vide(), 'livrer' => $vide(), 'retirer' => $vide(), 'sansTournee' => 0];
@@ -313,11 +319,11 @@ function pcoPeriode(array $brut, array $tournees, array $manuels, string $du, st
             if ($a['t'] !== null) {
                 $ajoute($T[$a['t']]['total'], $c['montant']);
                 $pj = &$T[$a['t']]['parJour'][$d]; $pj['n']++; $pj['ca'] = round($pj['ca'] + $c['montant'], 2); unset($pj);
-                $servis[$a['t']][(int) $c['client']['id']] = true;
+                $servis[$a['t']][$cleCmd($c) ?? 'c0'] = true;
             }
-            $k = (int) $c['client']['id'];
-            if ($k > 0 && (isset($B[$k]) || $c['canal'] === 'bureau')) {
-                $B[$k] ??= ['client' => $k, 'nom' => $c['client']['nom'], 'tournees' => [], 'parJour' => [], 'total' => $vide(), 'dernier' => null];
+            $k = $cleCmd($c);
+            if ($k !== null && $k !== 'c0' && (isset($B[$k]) || $c['canal'] === 'bureau' || ($tf && $k[0] === 'b'))) {   // TF Buddy : livrée à un bureau
+                $B[$k] ??= ['client' => (int) substr($k, 1), 'nom' => $opt['noms'][$k] ?? $c['client']['nom'], 'tournees' => [], 'parJour' => [], 'total' => $vide(), 'dernier' => null];
                 $B[$k]['parJour'][$d] ??= $vide();
                 $ajoute($B[$k]['parJour'][$d], $c['montant']); $ajoute($B[$k]['total'], $c['montant']);
                 $B[$k]['dernier'] = $d;
@@ -360,20 +366,35 @@ function pcoAucuneCommande(int $code, mixed $corps): bool
     return $code === 404 && is_array($corps) && str_contains(strtoupper((string) ($corps['description'] ?? $corps['code'] ?? $corps['error'] ?? '')), 'NO_ORDERS');
 }
 
-/** Les tournées d'un magasin, avec leurs bureaux dans l'ordre. */
-function pcoTournees(int $shop): array
+/**
+ * Les tournées de TF Buddy pour la journée (et le lendemain, si c'est aujourd'hui) ou pour une période : [tournées,
+ * affectations [jour => [commande => tournée]], options de pcoJournee / pcoPeriode, état de la lecture]. Sans le compte
+ * du magasin (ou si TF Buddy ne répond pas), aucune tournée : les commandes se montrent sans elles, avec le motif.
+ */
+function pcoTourneesTf(int $shop, array $jours): array
 {
-    ensureCommandesTables();
-    $T = Db::rows('SELECT id, nom, depart, retour, livreur, vehicule, jours FROM panel_tournee WHERE shop_id = ? ORDER BY depart, id', [(string) $shop]);
-    if ($T === []) { return []; }
-    $B = Db::rows('SELECT tournee_id, client_id, nom, consigne, ordre FROM panel_tournee_bureau WHERE shop_id = ? ORDER BY tournee_id, ordre, id', [(string) $shop]);
-    $par = [];
-    foreach ($B as $b) { $par[(int) $b['tournee_id']][] = ['client' => (int) $b['client_id'], 'nom' => (string) $b['nom'], 'consigne' => (string) $b['consigne'], 'ordre' => (int) $b['ordre']]; }
-    return array_map(static fn ($t) => ['id' => (int) $t['id'], 'nom' => (string) $t['nom'], 'depart' => (string) $t['depart'], 'retour' => (string) $t['retour'],
-        'livreur' => (string) $t['livreur'], 'vehicule' => (string) $t['vehicule'], 'jours' => (string) $t['jours'], 'bureaux' => $par[(int) $t['id']] ?? []], $T);
+    if (!function_exists('livPourCommandes')) { return [[], [], ['auto' => false, 'bureauDe' => []], ['ok' => false, 'refus' => false, 'motif' => 'le module Livraison n’est pas chargé']]; }
+    $tf = livPourCommandes($shop, $jours);
+    $T = []; $manuels = []; $opt = ['auto' => false, 'bureauDe' => [], 'siteDe' => [], 'aLivrer' => [], 'roule' => [], 'noms' => []];
+    foreach ($tf['parJour'] as $d => $J) {
+        foreach ($J['tournees'] as $t) {
+            $T[$t['id']] ??= $t;
+            $opt['roule'][$d][$t['id']] = true;
+            foreach ($t['bureaux'] as $b) { if (!empty($b['bureau'])) { $opt['noms']['b' . $b['bureau']] = $b['nom']; } }
+        }
+        $opt['roule'][$d] ??= [];
+        $manuels[$d] = $J['manuels'];
+        $opt['bureauDe'] += $J['bureauDe'];
+        $opt['siteDe'] += $J['siteDe'];
+        $opt['aLivrer'] += $J['aLivrer'];
+    }
+    $T = array_values($T);
+    usort($T, static fn ($a, $b) => [$a['depart'], $a['id']] <=> [$b['depart'], $b['id']]);
+    $opt['parJour'] = array_map(static fn ($J) => $J['tournees'], $tf['parJour']);
+    return [$T, $manuels, $opt, ['ok' => $tf['ok'], 'refus' => $tf['refus'], 'motif' => $tf['motif']]];
 }
 
-/** GET /dashboard/commandes/jour?shop=&date= — les commandes du jour, leurs canaux, les tournées et demain. */
+/** GET /dashboard/commandes/jour?shop=&date= — les commandes du jour, leurs canaux, les tournées de TF Buddy et demain. */
 function ep_commandes_jour(): array
 {
     $shop = pcoShop();
@@ -382,23 +403,18 @@ function ep_commandes_jour(): array
     $date = (string) ($_GET['date'] ?? $auj);
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $date = $auj; }
     $demain = date('Y-m-d', strtotime($date . ' 12:00:00 +1 day'));
-    try { $tournees = pcoTournees($shop); }
-    catch (Throwable $e) { return pcoErreur(500, 'les tournées ne se lisent pas'); }
-    $manuels = [];
-    try {
-        foreach (Db::rows('SELECT commande_id, tournee_id FROM panel_tournee_commande WHERE shop_id = ? AND jour = ?', [(string) $shop, $date]) as $r) {
-            $manuels[(int) $r['commande_id']] = (int) $r['tournee_id'];
-        }
-    } catch (Throwable $e) { /* sans choix du magasin */ }
-    @set_time_limit(60);
+    @set_time_limit(90);
+    [, $manuels, $opt, $tfb] = pcoTourneesTf($shop, $date === $auj ? [$date, $demain] : [$date]);
+    $tournees = $opt['parJour'][$date] ?? [];
+    $opt['tourneesDemain'] = $opt['parJour'][$demain] ?? [];
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $date, $demain, 25);
-    $j = pcoJournee($brut, $tournees, $manuels, $date, date('Y-m-d H:i'));
-    return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'coupure' => PCO_COUPURE]
+    $j = pcoJournee($brut, $tournees, $manuels[$date] ?? [], $date, date('Y-m-d H:i'), array_diff_key($opt, ['parJour' => 1, 'roule' => 1, 'noms' => 1]));
+    return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'coupure' => PCO_COUPURE, 'source' => 'tfbuddy', 'tfb' => $tfb]
         + $j + ['toutes' => $tournees];
 }
 
 /** GET /dashboard/commandes/periode?shop=&du=&au= — la semaine ou le mois : jour par jour, par tournée, par bureau, face à
- *  la période d'avant. */
+ *  la période d'avant. Les tournées et les affectations de TF Buddy se lisent jour par jour. */
 function ep_commandes_periode(): array
 {
     $shop = pcoShop();
@@ -408,41 +424,13 @@ function ep_commandes_periode(): array
     $n = (int) round((strtotime($au . ' 12:00:00') - strtotime($du . ' 12:00:00')) / 86400) + 1;
     if ($n > PCO_PERIODE_MAX) { return pcoErreur(422, PCO_PERIODE_MAX . ' jours au plus'); }
     $avDu = date('Y-m-d', strtotime($du . ' 12:00:00 -' . $n . ' days'));
-    try { $tournees = pcoTournees($shop); }
-    catch (Throwable $e) { return pcoErreur(500, 'les tournées ne se lisent pas'); }
-    $manuels = [];
-    try {
-        foreach (Db::rows('SELECT commande_id, jour, tournee_id FROM panel_tournee_commande WHERE shop_id = ? AND jour BETWEEN ? AND ?', [(string) $shop, $du, $au]) as $r) {
-            $manuels[(string) $r['jour']][(int) $r['commande_id']] = (int) $r['tournee_id'];
-        }
-    } catch (Throwable $e) { /* sans choix du magasin */ }
-    @set_time_limit(90);
+    @set_time_limit(180);
+    $jours = [];
+    for ($i = 0; $i < $n; $i++) { $jours[] = date('Y-m-d', strtotime($du . ' 12:00:00 +' . $i . ' days')); }
+    [$tournees, $manuels, $opt, $tfb] = pcoTourneesTf($shop, $jours);
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $avDu, $au, 40);
-    return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif] + pcoPeriode($brut, $tournees, $manuels, $du, $au, date('Y-m-d H:i')) + ['toutes' => $tournees];
-}
-
-/** Une tournée lue dans un corps de requête, vérifiée : [champs, null] ou [null, message]. */
-function pcoTourneeLue(array $b): array
-{
-    $nom = trim((string) ($b['nom'] ?? ''));
-    $dep = trim((string) ($b['depart'] ?? ''));
-    $ret = trim((string) ($b['retour'] ?? ''));
-    $jours = implode('', array_unique(str_split(preg_replace('/[^1-7]/', '', (string) ($b['jours'] ?? '')) ?? '')));
-    if ($nom === '' || mb_strlen($nom) > 80) { return [null, 'le nom de la tournée : 1 à 80 caractères']; }
-    if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $dep) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $ret)) { return [null, 'départ et retour : HH:MM']; }
-    if ($ret <= $dep) { return [null, 'le retour vient après le départ']; }
-    if ($jours === '') { return [null, 'au moins un jour']; }
-    $chars = str_split($jours); sort($chars);
-    $liv = trim((string) ($b['livreur'] ?? '')); $veh = trim((string) ($b['vehicule'] ?? ''));
-    if (mb_strlen($liv) > 60 || mb_strlen($veh) > 40) { return [null, 'livreur : 60 caractères au plus ; véhicule : 40']; }
-    return [['nom' => $nom, 'depart' => $dep, 'retour' => $ret, 'jours' => implode('', $chars), 'livreur' => $liv, 'vehicule' => $veh], null];
-}
-
-/** La tournée `id` est-elle bien de ce magasin ? */
-function pcoTourneeDuMagasin(int $id, int $shop): bool
-{
-    ensureCommandesTables();
-    return $id > 0 && Db::row('SELECT id FROM panel_tournee WHERE id = ? AND shop_id = ?', [$id, (string) $shop]) !== null;
+    return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'source' => 'tfbuddy', 'tfb' => $tfb]
+        + pcoPeriode($brut, $tournees, $manuels, $du, $au, date('Y-m-d H:i'), array_diff_key($opt, ['parJour' => 1])) + ['toutes' => $tournees];
 }
 
 function pcoJournal(int $shop, string $msg): void
@@ -450,147 +438,18 @@ function pcoJournal(int $shop, string $msg): void
     try { journalAdd('Magasin ' . $shop, 'Commandes', null, $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ }
 }
 
-/** POST /dashboard/commandes/tournees {shop, nom, depart, retour, livreur, vehicule, jours} — crée une tournée. */
-function wr_commandes_tournee_creer(): array
-{
-    $b = body(); $shop = pcoShop($b);
-    if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    [$t, $err] = pcoTourneeLue($b);
-    if ($t === null) { return pcoErreur(422, $err); }
-    try {
-        ensureCommandesTables();
-        $n = (int) (Db::row('SELECT COUNT(*) n FROM panel_tournee WHERE shop_id = ?', [(string) $shop])['n'] ?? 0);
-        if ($n >= PCO_TOURNEES_MAX) { return pcoErreur(422, PCO_TOURNEES_MAX . ' tournées au plus par magasin'); }
-        Db::exec('INSERT INTO panel_tournee (shop_id, nom, depart, retour, livreur, vehicule, jours, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,NOW(),NOW())',
-            [(string) $shop, $t['nom'], $t['depart'], $t['retour'], $t['livreur'], $t['vehicule'], $t['jours']]);
-        $id = (int) Db::pdo()->lastInsertId();
-    } catch (Throwable $e) { return pcoErreur(500, 'la tournée n’a pas été créée'); }
-    pcoJournal($shop, 'Commandes › tournée créée : ' . $t['nom'] . ' (' . $t['depart'] . ')');
-    return ['ok' => true, 'id' => $id];
-}
-
-/** PUT /dashboard/commandes/tournees {shop, id, nom, depart, retour, livreur, vehicule, jours} — modifie une tournée. */
-function wr_commandes_tournee_modifier(): array
-{
-    $b = body(); $shop = pcoShop($b); $id = (int) ($b['id'] ?? 0);
-    if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    [$t, $err] = pcoTourneeLue($b);
-    if ($t === null) { return pcoErreur(422, $err); }
-    try {
-        if (!pcoTourneeDuMagasin($id, $shop)) { return pcoErreur(404, 'tournée inconnue pour ce magasin'); }
-        Db::exec('UPDATE panel_tournee SET nom = ?, depart = ?, retour = ?, livreur = ?, vehicule = ?, jours = ?, maj_le = NOW() WHERE id = ? AND shop_id = ?',
-            [$t['nom'], $t['depart'], $t['retour'], $t['livreur'], $t['vehicule'], $t['jours'], $id, (string) $shop]);
-    } catch (Throwable $e) { return pcoErreur(500, 'la tournée n’a pas été modifiée'); }
-    pcoJournal($shop, 'Commandes › tournée modifiée : ' . $t['nom']);
-    return ['ok' => true, 'id' => $id];
-}
-
-/** DELETE /dashboard/commandes/tournees {shop, id} — retire une tournée, ses bureaux et les choix qui la nomment. */
-function wr_commandes_tournee_supprimer(): array
-{
-    $b = body(); $shop = pcoShop($b); $id = (int) ($b['id'] ?? 0);
-    if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    try {
-        if (!pcoTourneeDuMagasin($id, $shop)) { return pcoErreur(404, 'tournée inconnue pour ce magasin'); }
-        $nom = (string) (Db::row('SELECT nom FROM panel_tournee WHERE id = ?', [$id])['nom'] ?? '');
-        Db::exec('DELETE FROM panel_tournee_bureau WHERE tournee_id = ? AND shop_id = ?', [$id, (string) $shop]);
-        Db::exec('DELETE FROM panel_tournee_commande WHERE tournee_id = ? AND shop_id = ?', [$id, (string) $shop]);
-        Db::exec('DELETE FROM panel_tournee WHERE id = ? AND shop_id = ?', [$id, (string) $shop]);
-    } catch (Throwable $e) { return pcoErreur(500, 'la tournée n’a pas été retirée'); }
-    pcoJournal($shop, 'Commandes › tournée retirée : ' . $nom);
-    return ['ok' => true];
-}
-
-/** POST /dashboard/commandes/tournees/bureaux {shop, tournee, bureaux: [{client, nom, consigne}]} — les bureaux de la
- *  tournée, dans l'ordre de passage (la liste remplace la précédente). */
-function wr_commandes_tournee_bureaux(): array
-{
-    $b = body(); $shop = pcoShop($b); $id = (int) ($b['tournee'] ?? 0);
-    if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    $L = $b['bureaux'] ?? null;
-    if (!is_array($L) || !array_is_list($L)) { return pcoErreur(422, 'bureaux : une liste'); }
-    if (count($L) > PCO_BUREAUX_MAX) { return pcoErreur(422, PCO_BUREAUX_MAX . ' bureaux au plus par tournée'); }
-    $propres = []; $vus = [];
-    foreach ($L as $x) {
-        $cli = (int) ($x['client'] ?? 0); $nom = trim((string) ($x['nom'] ?? '')); $cons = trim((string) ($x['consigne'] ?? ''));
-        if ($cli <= 0 || $nom === '') { return pcoErreur(422, 'chaque bureau : un client du panel et un nom'); }
-        if (isset($vus[$cli])) { continue; }
-        $vus[$cli] = true;
-        $propres[] = [$cli, mb_substr($nom, 0, 200), mb_substr($cons, 0, 200)];
-    }
-    try {
-        if (!pcoTourneeDuMagasin($id, $shop)) { return pcoErreur(404, 'tournée inconnue pour ce magasin'); }
-        $pdo = Db::pdo(); $pdo->beginTransaction();
-        try {
-            Db::exec('DELETE FROM panel_tournee_bureau WHERE tournee_id = ? AND shop_id = ?', [$id, (string) $shop]);
-            foreach ($propres as $i => [$cli, $nom, $cons]) {
-                Db::exec('INSERT INTO panel_tournee_bureau (tournee_id, shop_id, client_id, nom, consigne, ordre) VALUES (?,?,?,?,?,?)', [$id, (string) $shop, $cli, $nom, $cons, $i + 1]);
-            }
-            $pdo->commit();
-        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
-    } catch (Throwable $e) { return pcoErreur(500, 'les bureaux n’ont pas été gardés'); }
-    pcoJournal($shop, 'Commandes › ' . count($propres) . ' bureau(x) sur la tournée n° ' . $id);
-    return ['ok' => true, 'n' => count($propres)];
-}
-
-/** POST /dashboard/commandes/affecter {shop, commande, date, tournee} — la tournée d'une commande : un numéro de tournée,
- *  0 pour la garder au magasin, null pour revenir au choix automatique (la tournée de son bureau). */
+/** POST /dashboard/commandes/affecter {shop, commande, date, tournee, site?} — la tournée de TF Buddy d'une commande, ce
+ *  jour-là ; 0 (ou null) la retire de sa tournée. */
 function wr_commandes_affecter(): array
 {
     $b = body(); $shop = pcoShop($b); $cmd = (int) ($b['commande'] ?? 0); $date = (string) ($b['date'] ?? '');
     if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
     if ($cmd <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { return pcoErreur(422, 'commande et date (AAAA-MM-JJ)'); }
-    $t = $b['tournee'] ?? null;
-    try {
-        ensureCommandesTables();
-        if ($t === null) {
-            Db::exec('DELETE FROM panel_tournee_commande WHERE shop_id = ? AND commande_id = ?', [(string) $shop, $cmd]);
-            return ['ok' => true, 'tournee' => null];
-        }
-        $t = (int) $t;
-        if ($t !== 0 && !pcoTourneeDuMagasin($t, $shop)) { return pcoErreur(404, 'tournée inconnue pour ce magasin'); }
-        Db::exec('INSERT INTO panel_tournee_commande (shop_id, commande_id, jour, tournee_id, qui, maj_le) VALUES (?,?,?,?,?,NOW())'
-            . ' ON DUPLICATE KEY UPDATE jour = VALUES(jour), tournee_id = VALUES(tournee_id), qui = VALUES(qui), maj_le = NOW()',
-            [(string) $shop, $cmd, $date, $t, 'Magasin ' . $shop]);
-    } catch (Throwable $e) { return pcoErreur(500, 'le choix n’a pas été gardé'); }
-    pcoJournal($shop, 'Commandes › commande n° ' . $cmd . ($t === 0 ? ' gardée au magasin' : ' dans la tournée n° ' . $t));
-    return ['ok' => true, 'tournee' => $t];
-}
-
-/** Les clients pro d'un magasin (fiche pro avec un nom de société), mis à plat : id, société, ville. Fonction pure. */
-function pcoBureauxDe(array $clients): array
-{
-    $out = [];
-    foreach ($clients as $c) {
-        if (!is_array($c) || empty($c['is_b2b']) || (isset($c['active']) && !(int) $c['active']) || !empty($c['merged_into_id'])) { continue; }
-        $soc = trim((string) ($c['company_name'] ?? ''));
-        if ($soc === '' || (int) ($c['id'] ?? 0) <= 0) { continue; }
-        $out[] = ['id' => (int) $c['id'], 'nom' => $soc, 'ville' => trim((string) ($c['city'] ?? $c['locality'] ?? '')), 'cp' => trim((string) ($c['zip'] ?? ''))];
-    }
-    usort($out, static fn ($a, $b) => strcasecmp($a['nom'], $b['nom']));
-    return $out;
-}
-
-/** GET /dashboard/commandes/bureaux?shop=&q= — les clients pro du magasin (30 au plus), pour composer une tournée. */
-function ep_commandes_bureaux(): array
-{
-    $shop = pcoShop();
-    if ($shop <= 0) { return pcoErreur(400, 'shop manquant'); }
-    $q = mb_strtolower(trim((string) ($_GET['q'] ?? '')));
-    $cle = 'pcoBur:' . $shop;
-    $memo = setting($cle);
-    $L = is_array($memo) && isset($memo['le'], $memo['v']) && time() - (int) $memo['le'] < PCO_BUREAUX_CACHE_H * 3600 ? $memo['v'] : null;
-    if ($L === null) {
-        if (!PanelApi::configured()) { return pcoErreur(503, 'le compte du panel n’est pas configuré'); }
-        @set_time_limit(60);
-        $r = PanelApi::sondeGet('/shops/' . $shop . '/clients', 40);
-        if ((int) ($r['code'] ?? 0) !== 200) { return is_array($memo['v'] ?? null) ? ['shop' => $shop, 'bureaux' => array_slice($memo['v'], 0, 30), 'ancien' => true] : pcoErreur(502, 'le panel ne rend pas les clients'); }
-        $L = pcoBureauxDe(analyseListe($r['corps'] ?? null));
-        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, json_encode(['le' => time(), 'v' => $L], JSON_UNESCAPED_UNICODE)]); }
-        catch (Throwable $e) { /* sans mémo */ }
-    }
-    if ($q !== '') { $L = array_values(array_filter($L, static fn ($b) => str_contains(mb_strtolower($b['nom'] . ' ' . $b['ville'] . ' ' . $b['cp']), $q))); }
-    return ['shop' => $shop, 'n' => count($L), 'bureaux' => array_slice($L, 0, 30)];
+    if (!function_exists('livAffecter')) { return pcoErreur(503, 'le module Livraison n’est pas chargé'); }
+    $t = (int) ($b['tournee'] ?? 0);
+    $r = livAffecter($shop, $cmd, max(0, $t), $date, (int) ($b['site'] ?? 0));
+    if (!empty($r['ok'])) { pcoJournal($shop, 'Commandes › commande n° ' . $cmd . ($t > 0 ? ' dans la tournée n° ' . $t : ' sans tournée') . ' (TF Buddy)'); }
+    return $r;
 }
 
 /* ── Les livraisons de TF Buddy (24/11/2026, « le maximum sur TF Buddy ») ─────────────────────────────────────
@@ -657,20 +516,13 @@ function ep_commandes_tfb(): array
     return $out;
 }
 
-/** Les routes de la page Commandes : la journée, la semaine et le mois, les clients pro, les tournées et leurs bureaux, la tournée d'une commande. */
+/** Les routes de la page Commandes : la journée, la semaine et le mois, la tournée de TF Buddy d'une commande. */
 function pcoRoute(string $method, string $path): ?array
 {
     if ($path !== '/dashboard/commandes' && !str_starts_with($path, '/dashboard/commandes/')) { return null; }
     if ($method === 'GET' && $path === '/dashboard/commandes/jour') { return ep_commandes_jour(); }
-    if ($method === 'GET' && $path === '/dashboard/commandes/bureaux') { return ep_commandes_bureaux(); }
     if ($method === 'GET' && $path === '/dashboard/commandes/periode') { return ep_commandes_periode(); }
     if ($method === 'GET' && $path === '/dashboard/commandes/tfb') { return ep_commandes_tfb(); }
-    if ($path === '/dashboard/commandes/tournees') {
-        if ($method === 'POST') { return wr_commandes_tournee_creer(); }
-        if ($method === 'PUT') { return wr_commandes_tournee_modifier(); }
-        if ($method === 'DELETE') { return wr_commandes_tournee_supprimer(); }
-    }
-    if ($method === 'POST' && $path === '/dashboard/commandes/tournees/bureaux') { return wr_commandes_tournee_bureaux(); }
     if ($method === 'POST' && $path === '/dashboard/commandes/affecter') { return wr_commandes_affecter(); }
     http_response_code(404);
     return ['error' => 'route inconnue'];

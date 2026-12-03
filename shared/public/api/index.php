@@ -192,6 +192,7 @@ require __DIR__ . '/../../../panel/src/equipe_absences.php';    // Mon équipe �
 require __DIR__ . '/../../../panel/src/commandes_tournees.php';        // Commandes : webshop, comptoir, bureau, liées aux tournées et aux bureaux à livrer (24/11/2026)
 require __DIR__ . '/../../../panel/src/tfb_magasin.php';               // Le compte TF Buddy du magasin : téléphone, PIN, SMS ; le jeton reste dans le navigateur (25/11/2026)
 require __DIR__ . '/../../../panel/src/clients_panel.php';
+require __DIR__ . '/../../../panel/src/livraison.php';                 // Livraison : tournées, sites, bureaux et clients des bureaux de TF Buddy, dans le rail (03/12/2026)
 require __DIR__ . '/../../../panel/src/clients_nettoyage.php';        // Vendre › Clients › « Nettoyer la base » : la mise en forme des noms dans TF Buddy, annulable (28/11/2026)
 require __DIR__ . '/../../../panel/src/sms_formulaires.php';            // Les SMS des formulaires bureaux au franchisé et au siège (28/11/2026)
 require __DIR__ . '/../../../panel/src/bureaux_dev.php';                // Bureaux en développement : le questionnaire public du magasin, les demandes à valider (26/11/2026)             // Vendre › Clients : le module Klienci de TF Buddy, par les comptes du cockpit (25/11/2026)
@@ -456,6 +457,8 @@ function route(string $method, string $path): mixed
     if (($c = pcoRoute($method, $path)) !== null) { return $c; }
     // Vendre › Clients (25/11/2026) : particuliers, entreprises B2B, bureaux, analyse B2B, lus et écrits dans TF Buddy (panel/src/clients_panel.php).
     if (($c = pclRoute($method, $path)) !== null) { return $c; }
+    // Livraison (03/12/2026) : tournées, sites de livraison, bureaux, clients des bureaux, lus et écrits dans TF Buddy (panel/src/livraison.php).
+    if (($c = livRoute($method, $path)) !== null) { return $c; }
     // Le compte TF Buddy du magasin (25/11/2026) : connexion au panel depuis le dashboard (panel/src/tfb_magasin.php).
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).

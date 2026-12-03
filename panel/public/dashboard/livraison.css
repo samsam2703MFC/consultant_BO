@@ -1,0 +1,111 @@
+/* Dashboard magasin › Livraison (03/12/2026, livraison.js ; maquette panel/docs/maquettes/rail-livraison/, ses classes .ml
+ * reprises telles quelles). Les composants communs viennent de ../assets/ds/global.css (.card, .btn, .ds-table, .confirm,
+ * .linklike…) ; ici, ce qui est propre au module, tout sous .lv-page (le module Clients, monté à côté dans .lv-pcl, garde
+ * ses styles). Sobre : pas de badge, la couleur du texte dit l'état (.ml-ko rouge : à corriger ; .ml-ok vert ; .ml-faible :
+ * rien à dire). */
+.lv-module { display: grid; gap: 14px; }
+.lv-page .ml { display: grid; gap: 14px; position: relative; }
+.lv-page .ml-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lv-page .ml-tete .sp { flex: 1; }
+.lv-page .ml-tete svg, .lv-page .btn svg { width: 15px; height: 15px; }
+.lv-page .ml-res { font-size: 13px; color: var(--muted); }
+.lv-page .ml-res b { font-weight: 400; color: var(--ink); }
+.lv-page .ml-ko { color: var(--accent); }
+.lv-page .ml-ok { color: var(--green); }
+.lv-page .ml-faible { color: var(--faint); }
+.lv-page .ml-champ { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.lv-page .ml-champ input, .lv-page .ml-champ select, .lv-page select.ml-sel { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: 13px 'Gotham', system-ui, sans-serif; }
+.lv-page select.ml-sel { padding: 5px 8px; font-size: 12.5px; max-width: 230px; }
+.lv-page select.ml-sel.ml-ko { color: var(--accent); border-color: rgba(141, 29, 44, 0.45); }
+.lv-page select.ml-sel:disabled { opacity: 0.6; }
+.lv-page .card { padding: 0; overflow: hidden; }   /* les tableaux défilent de côté dans leur .table-scroll */
+.lv-page .card > h2 { margin: 0; padding: 14px 16px 10px; font-size: 14px; font-weight: 400; }
+.lv-page table.ds-table { min-width: 0; }
+.lv-page table.ds-table tbody td { padding: 11px 14px; vertical-align: middle; }
+.lv-page table.ds-table th.num, .lv-page table.ds-table td.num { text-align: right; }
+.lv-page td .sub { display: block; font-size: 11px; color: var(--muted); }
+.lv-page .nom { display: flex; align-items: center; gap: 10px; }
+.lv-page .nom i { width: 4px; align-self: stretch; min-height: 30px; border-radius: 2px; flex: 0 0 4px; }
+.lv-page .jours { letter-spacing: 0.18em; font-size: 12px; white-space: nowrap; }
+.lv-page .jours span { color: var(--faint); }
+.lv-page .jours b { font-weight: 400; color: var(--ink); }
+.lv-page .pied { padding: 10px 16px 12px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--row-line); }
+.lv-page .ml-cherche { flex: 0 1 320px; }
+.lv-page .ml-cherche input { width: 100%; box-sizing: border-box; }
+.lv-page tr.is-sel td { background: var(--table-head); }
+.lv-page .lv-vide { padding: 18px 16px; font-size: 13px; color: var(--muted); }
+.lv-page .lv-msg { font-size: 13px; }
+.lv-page .lv-aide { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.lv-page .lv-refus { padding: 18px 20px; display: grid; gap: 10px; }
+.lv-page .lv-refus p { margin: 0; font-size: 13px; }
+.lv-page .lv-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+/* La lecture : un filet qui court en haut, comme Clients. */
+.lv-page .lv-fil { position: absolute; left: 0; right: 0; top: -8px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 50% 100%; animation: lv-fil 1.1s linear infinite; }
+@keyframes lv-fil { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .lv-page .lv-fil { animation: none; background: var(--accent); opacity: 0.4; } }
+
+/* La tournée ouverte : un tiroir à droite, comme la fiche d'un bureau. */
+.lv-page .ml-fond { position: fixed; inset: 0; background: rgba(33, 27, 22, 0.28); z-index: 40; }
+.lv-page .ml-tir { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); background: #fff; z-index: 41; box-shadow: -12px 0 40px rgba(0, 0, 0, 0.12); overflow-y: auto; padding: 22px 26px 30px; box-sizing: border-box; display: grid; gap: 16px; align-content: start; }
+.lv-page .ml-tir h3 { margin: 0; padding-right: 40px; font-size: 20px; font-weight: 400; display: flex; align-items: center; gap: 10px; }
+.lv-page .ml-tir h3 i { width: 5px; height: 22px; border-radius: 2px; flex: 0 0 5px; }
+.lv-page .ml-tir h4 { margin: 0 0 6px; font-size: 11px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lv-page .ml-tir .sous { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.lv-page .ml-tir .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.lv-page .ml-tir table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.lv-page .ml-tir th { text-align: left; font-weight: 400; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 0 8px 6px 0; }
+.lv-page .ml-tir td { padding: 7px 8px 7px 0; border-top: 1px solid var(--row-line); vertical-align: top; }
+.lv-page .ml-tir td.num, .lv-page .ml-tir th.num { text-align: right; }
+.lv-page .ml-tir tr.lv-jour td { color: var(--ink); background: var(--table-head); }
+.lv-page .ml-tir .sub { display: block; font-size: 11px; color: var(--muted); }
+.lv-page .ml-tir .ligne { font-size: 13px; }
+.lv-page .ml-tir .x { position: absolute; top: 18px; right: 20px; }
+.lv-page .ml-kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.lv-page .ml-kv div { font-size: 11px; color: var(--muted); }
+.lv-page .ml-kv b { display: block; font-size: 17px; font-weight: 400; color: var(--ink); margin-top: 2px; }
+
+/* Les fenêtres : au-dessus du tiroir (« Modifier » s'ouvre depuis lui). */
+.lv-page .lv-fen { z-index: 50; }
+.lv-page .lv-fen .confirm__box { width: min(560px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; padding: 22px 24px; }   /* .card du module : sans marge */
+.lv-page .lv-fen .confirm__box.lv-fen-l { width: min(780px, 100%); }
+.lv-page .lv-fen-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.lv-page .lv-fen-tete h3 { margin: 0; }
+.lv-page .lv-fen .confirm__actions { align-items: center; }
+.lv-page .lv-sp { flex: 1; }
+.lv-page .lv-danger { color: var(--danger); }
+.lv-page .lv-h { margin: 16px 0 8px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lv-page .lv-form2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.lv-page .lv-form2 .plein { grid-column: 1 / -1; }
+.lv-page .lv-champ { display: grid; gap: 5px; font-size: 11.5px; color: var(--muted); min-width: 0; }
+.lv-page .lv-champ em { font-style: normal; color: var(--accent); }
+.lv-page .lv-champ input, .lv-page .lv-champ select { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: 13px 'Gotham', system-ui, sans-serif; }
+.lv-page .lv-case { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
+.lv-page .lv-coul { display: flex; gap: 8px; align-items: center; height: 36px; }
+.lv-page .lv-coul button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
+.lv-page .lv-coul button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lv-page .lv-coul button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-page .lv-thor { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.lv-page .lv-thor th { text-align: left; font-weight: 400; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 0 6px 6px 0; }
+.lv-page .lv-thor td { padding: 4px 6px 4px 0; border-top: 1px solid var(--row-line); }
+.lv-page .lv-thor tr.is-off td { color: var(--faint); }
+.lv-page .lv-thor input[type="time"], .lv-page .lv-thor input[type="number"], .lv-page .lv-thor select { padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; font: 12.5px 'Gotham', system-ui, sans-serif; color: var(--ink); background: #fff; }
+.lv-page .lv-thor input[type="number"] { width: 64px; }
+.lv-page .lv-thor :disabled { opacity: 0.45; }
+.lv-page .lv-geo { display: flex; flex-direction: column; gap: 2px; margin-top: -6px; }
+.lv-page .lv-geo:empty { display: none; }
+.lv-page .lv-geo button { text-align: left; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: 12.5px 'Gotham', system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+.lv-page .lv-geo button:hover { border-color: var(--accent); color: var(--accent); }
+.lv-page .lv-geo-etat { font-size: 11.5px; color: var(--muted); }
+.lv-page .lv-liste { margin: 0; padding: 0 0 0 18px; font-size: 13px; display: grid; gap: 4px; }
+.lv-page .lv-ligne { display: flex; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.lv-page .lv-ligne .lv-champ { flex: 1; }
+.lv-page .lv-choisi { grid-column: 1 / -1; font-size: 13px; }
+.lv-page .lv-choisi .sub { display: inline; margin-left: 8px; font-size: 11.5px; color: var(--muted); }
+
+@media (max-width: 720px) {
+  .lv-page .ml-kv { grid-template-columns: repeat(2, 1fr); }
+  .lv-page .table-scroll > table.ds-table:not(.lv-court) { min-width: 860px; }   /* les noms tiennent sur une ou deux lignes */
+  .lv-page .lv-form2 { grid-template-columns: 1fr; }
+  .lv-page .ml-tir { padding: 18px 16px 26px; }
+}
+@media print { .lv-page .ml-fond, .lv-page .ml-tir { display: none; } }
