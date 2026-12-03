@@ -17,7 +17,7 @@ export function tplMasters(c, x){
   if (V.chargement) { return `<div data-screen="masters" class="mz"><div class="card mz-etat">Lecture des magasins, des ventes de TF Buddy, des tâches et des visites…</div></div>`; }
   if (V.erreur) { return `<div data-screen="masters" class="mz"><div class="card mz-etat ko">${esc(V.erreur)}</div></div>`; }
   if (!V.mois) { return ''; }
-  return V.ecran === 'zones' ? tplZones(V, x) : tplRemu(V, x);
+  return V.ecran === 'zones' ? tplZones(V, x) : (V.ecran === 'vue' ? tplVue(V, x) : tplRemu(V, x));
 }
 
 /* --- Zones & cheptels ------------------------------------------------------------------------------------------------ */
@@ -159,6 +159,19 @@ function tplAssistant(A, x){
 }
 
 /* --- Rémunération ---------------------------------------------------------------------------------------------------- */
+
+/* --- Vue du Master ------------------------------------------------------------------------------------------------- */
+
+function tplVue(V, x){
+  const { esc } = x;
+  const W = V.vue;
+  const tete = entete(V, x, 'Vue du Master', 'Sa page, telle qu’il la voit sur /masterzone/ par son lien personnel.');
+  if (W.vide) { return `<div data-screen="masters" class="mz">${tete}<div class="card mz-etat">Aucun Master : ajoutez-en un dans Zones &amp; cheptels.</div></div>`; }
+  return `<div data-screen="masters" class="mz">${tete}
+    <div class="card mz-choix"><label class="mu">Master <i class="pt" style="background:${esc(W.couleur)}"></i><select ${x.C(W.choisir)}>${W.options.map(o => `<option value="${esc(o.val)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></label>
+      <span><button class="vx-lien" ${x.A(W.copier)}>Copier son lien</button><a class="vx-lien" href="${esc(W.url)}" target="_blank" rel="noopener">Ouvrir sa page</a></span></div>
+    <div class="mz-vue">${W.html}</div></div>`;
+}
 
 function tplRemu(V, x){
   const { esc } = x;

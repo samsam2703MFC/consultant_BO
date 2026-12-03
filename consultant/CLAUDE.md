@@ -47,7 +47,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du
   classement (« recette à vérifier »). **Tout en HT** (Sam, 29/11/2026). Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Franchisés Master** (03/12/2026, `src/masters.php`, écrans `assets/js/masters-*.js` et `assets/css/masters.css`, section
-  du rail Franchisés Master › Zones & cheptels, Rémunération ; siège seul) : un Master a une zone de codes postaux
+  du rail Franchisés Master › Zones & cheptels, Rémunération, Vue du Master ; siège seul) : un Master a une zone de codes postaux
   (`con_master`, `con_master_cp` : un code, un Master), dessinée sur la carte du CRM (`assets/geo/`, outils cercle,
   commune, province, à la main) ; les magasins dont le code postal y est forment son cheptel. Rémunération (v2 du
   03/12/2026, Sam) : 1 % du CA HT du mois de chaque magasin (TF Buddy, groupes de catégories), et 0,5 % du CA HT cumulé
@@ -59,7 +59,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   actions fantômes : un magasin vaut 0,7 × son CA HT
   annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
   magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`
-  (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`). Maquettes et choix :
+  (`/masterzone/`, lien personnel `?m=&jeton=`, secret `mastersJeton`) ; son contenu est `assets/js/masters-page.js`, que le
+  cockpit montre aussi dans Vue du Master (le Master choisi dans une liste, 03/12/2026). Maquettes et choix :
   `docs/maquettes/franchises-master/LISEZMOI.md`. Tests : `php consultant/bin/tests_masters.php`. L'assistant « Ajouter un
   Master » (03/12/2026, `POST /masters/assistant`, une transaction) : le Master, sa zone avec les magasins qu'elle prend,
   leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans

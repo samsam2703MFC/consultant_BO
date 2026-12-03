@@ -8,12 +8,15 @@
  *   Rémunération (masterRemu) : le scoring du mois (note Google, % de l'objectif de CA, notes des tâches, visite de marque,
  *     par paliers ; masters-score.js), la rémunération (1 % du CA HT du mois ; 0,5 % du CA HT cumulé de l'année si le
  *     scoring et l'objectif de CA de l'année sont atteints), ce que la marque demande (tâches faites, pas faites, notes),
- *     les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages (v2 du 03/12/2026).
+ *     les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages (v2 du 03/12/2026) ;
+ *   Vue du Master (masterVue) : la page d'un Master choisi dans une liste, celle qu'il voit sur /masterzone/
+ *     (masters-page.js, la même), avec son lien personnel.
  * Serveur : consultant/src/masters.php. Gabarit : masters-tpl.js. Carte : masters-carte.js. */
 import { readOne, write } from './api.js';
 import { geoCharger, geoPret, carteSvg, commune } from './masters-carte.js';
 import { editeur, communesTxt } from './masters-editeur.js';
 import { CRIT, CLES, caseCrit, reglesTxt, scoreTxt, scoreCls, annuelTxt, regleRemu } from './masters-score.js';
+import { pageMaster, vueMaster } from './masters-page.js';
 
 const MST_COULEURS = ['#8D1D2C', '#4B3C8C', '#2F6B5E', '#B0792A', '#3A5A8C', '#7A3E6C'];   // celles de masters.php
 
@@ -64,6 +67,7 @@ export function valsMasters(app, c, ecran){
   const cpTxt = cp => cp ? cp + (G ? ' ' + commune(G, cp) : '') : 'code postal inconnu';
 
   if (ecran === 'zones') { valsZones(app, v, D, G, MS, MG, cpTxt); return; }
+  if (ecran === 'vue') { valsVue(app, v, D, G, MS); return; }
   valsRemu(app, v, D, MS, MG, R);
 }
 
@@ -370,6 +374,26 @@ function valsAssistant(app, D, G, MS, MG, cpTxt){
     });
   };
   return V;
+}
+
+/* --- Vue du Master : sa page /masterzone/, le Master choisi dans la liste ------------------------------------------- */
+
+function valsVue(app, v, D, G, MS){
+  const S = app.state;
+  const id = S.mzVue && MS[S.mzVue] ? S.mzVue : (D.masters[0] ? D.masters[0].id : null);
+  const V = v.vue = { vide: id == null };
+  if (id == null) { return; }
+  const x = MS[id];
+  const url = location.origin + '/masterzone/?m=' + x.id + '&jeton=' + x.jeton + (D.mois ? '&mois=' + D.mois : '');
+  V.options = D.masters.map(m => ({ val: String(m.id), nom: m.nom + (m.region ? ' · ' + m.region : ''), on: m.id === id }));
+  V.choisir = e => app.setState({ mzVue: +e.target.value });
+  V.couleur = x.couleur;
+  V.url = url;
+  V.copier = () => {
+    const fini = ok => app.setState({ mzMsg: { ok: true, txt: (ok ? 'Lien copié' : 'Lien') + ' pour ' + x.nom + ' : ', lien: url.replace(/&mois=.*$/, '') } });
+    if (navigator.clipboard) { navigator.clipboard.writeText(url.replace(/&mois=.*$/, '')).then(() => fini(true), () => fini(false)); } else { fini(false); }
+  };
+  V.html = pageMaster(vueMaster(D, id), G);
 }
 
 /* --- Rémunération ---------------------------------------------------------------------------------------------------- */
