@@ -1,0 +1,31 @@
+/* Dashboard magasin › Production › Modèle de la semaine et Retours (03/12/2026, production-tfb.js). La mise en page est
+ * celle de la Caisse (caisse.css, .cai-*) et des Produits (produits.css, .pdt-*) ; ici, ce qui est propre à la
+ * production (.ptf-*). Sobre : pas de badge, la couleur du texte dit l'état. */
+.ptf-module { display: block; }
+.ptf-barre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.ptf-nav { display: inline-flex; align-items: center; gap: 8px; }
+.ptf-nav b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ptf-t td.num, .ptf-t th.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ptf-t th .sub, .ptf-t td .sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.ptf-t th.ptf-ev { color: var(--accent); }
+.ptf-t tr.pdt-cat td { background: var(--table-head); font-weight: 600; font-size: 12.5px; letter-spacing: .01em; }
+.ptf-t tr.ptf-tot td { font-weight: 600; border-top: 1px solid var(--line); }
+.ptf-q { width: 56px; text-align: right; padding: 4px 8px; height: 30px; font-variant-numeric: tabular-nums; }
+.ptf-q.ptf-vide { border-color: var(--warn, #b7791f); }
+.ptf-raison { min-width: 200px; height: 30px; padding: 4px 8px; }
+.ptf-rap td:last-child { min-width: 210px; max-width: 260px; }
+.ptf-rap td:last-child .cai-case { display: block; margin: 0 0 4px; }
+.ptf-rap .cai-case { font-size: 12px; white-space: nowrap; }
+.ptf-t > tbody > tr > td:first-child { min-width: 190px; }
+.ptf-rap .ptf-raison { min-width: 0; width: 100%; box-sizing: border-box; }
+.ptf-stats { width: 100%; }
+.ptf-stats td:first-child { white-space: nowrap; }
+.ptf-revue { padding: 14px 16px; margin: 0 0 12px; }
+.ptf-revue h3, .ptf-h { font-size: 15px; font-weight: 600; margin: 18px 0 6px; }
+.ptf-revue h3 { margin-top: 0; }
+.ptf-ret { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ptf-ret label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.ptf-ret .ptf-raison { flex: 1 1 260px; }
+.cai .ptf-t th, .cai .ptf-t td { padding-left: 8px; padding-right: 8px; }
+.cai .ptf-t th:first-child, .cai .ptf-t td:first-child { padding-left: 16px; }
+.cai .ptf-t td.cai-act { width: 1%; padding-right: 16px; }

@@ -1,0 +1,68 @@
+/* Dashboard magasin › Commandes › Préparation et Nouvelle commande (03/12/2026, preparation.js). La mise en page est
+ * celle de la Caisse (caisse.css, .cai-*) ; ici, ce qui est propre à la préparation (.prp-*). Sobre : pas de badge, la
+ * couleur du texte dit l'état. */
+.prp-module { display: block; }
+.prp-outils { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.prp-2 { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.prp-volet { display: grid; gap: 12px; }
+.prp-t td.num, .prp-t th.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prp-t td .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.prp-t tr.prp-passe td { color: var(--muted); }
+.cai .prp-t td.prp-act { white-space: nowrap; text-align: right; }
+.prp-act > * + * { margin-left: 10px; }
+.prp-det { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; padding: 4px 0 8px; }
+.prp-lignes { width: 100%; font-size: 13px; }
+.prp-lignes td { padding: 3px 6px; border: 0; vertical-align: top; }
+.prp-lignes td.num { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.prp-lignes td:first-child { width: 1%; }
+.prp-lignes tfoot td { border-top: 1px solid var(--line); font-weight: 600; padding-top: 6px; }
+.prp-lignes .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.prp-info { display: grid; gap: 8px; font-size: 13px; align-content: start; }
+.prp-info > div { display: grid; gap: 2px; }
+.prp-gestes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.prp-suppr { color: var(--ko, #8D1D2C); }
+.prp-btn-ko { background: var(--ko, #8D1D2C); color: #fff; border-color: transparent; }
+.prp-geste { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.prp-geste .input { min-width: 220px; height: 32px; }
+.prp-cherche { position: relative; display: grid; gap: 6px; }
+.prp-res { display: grid; border: 1px solid var(--line); border-radius: 10px; background: #fff; max-height: 300px; overflow: auto; }
+.prp-res button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 13px; cursor: pointer; }
+.prp-res button:last-child { border-bottom: 0; }
+.prp-res button:hover, .prp-res button:focus-visible { background: var(--table-head, #f6f3ee); }
+.prp-res b { font-weight: 600; }
+.prp-res > span { padding: 7px 10px; font-size: 13px; }
+.prp-geste .prp-cherche { flex: 1 1 320px; }
+.prp-client { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.prp-carte { padding: 12px 14px; margin: 0; }
+.prp-carte h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+.prp-carte h3 span { font-weight: 400; font-size: 12px; }
+.prp-mini { width: 100%; font-size: 13px; }
+.prp-mini td { padding: 3px 0; border: 0; border-bottom: 1px solid var(--line); }
+.prp-mini td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.prp-mini .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.prp-tour { padding: 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.prp-tour:last-of-type { border-bottom: 0; }
+.prp-tour-t { display: grid; gap: 2px; margin-bottom: 4px; }
+.prp-tour ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.prp-tour li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+.prp-tour li .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.prp-coupure { white-space: nowrap; }
+.prp-coup { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; }
+.prp-h { width: 110px; height: 30px; }
+.prp-tete { display: flex; align-items: baseline; gap: 14px; }
+.prp-tete h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.prp-saisie { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+.prp-ligne { display: flex; gap: 8px; }
+.prp-ligne input[type=date] { width: 170px; }
+.prp-panier { display: grid; gap: 10px; }
+.prp-lt { width: 100%; }
+.prp-lt td, .prp-lt th { padding: 6px 8px; }
+.prp-n { width: 78px; text-align: right; height: 30px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+.prp-p { width: 88px; text-align: right; height: 30px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+.prp-mauvais { border-color: var(--ko, #8D1D2C); }
+@media (max-width: 1100px) { .prp-2, .prp-det { grid-template-columns: 1fr; } }
+/* Au téléphone, Commandes garde ses deux vues : la préparation est un écran du magasin, sur un grand écran. */
+@media (max-width: 700px) { .pco-bascule [data-v="preparation"], .pco-barre [data-act="nouvelle"] { display: none; } }
+.prp-t td:nth-child(5) { white-space: nowrap; }
+.prp-outils .cai-q { min-width: 160px; flex: 1 1 160px; max-width: 280px; }

@@ -96,6 +96,109 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   un site créé ; sans tournée, `delivery-sites/save`). « Nouvelle tournée » et « Créer une tournée » (depuis un bureau ou
   un site) : un tiroir, par-dessus le premier s'il y en a un. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
   (TF Buddy simulé, avec ses écritures) ; captures `docs/maquettes/rail-livraison/code-*.png`. Tests : `php panel/bin/tests_livraison.php`.
+- **Le transfert de TF Buddy, étape 1** (03/12/2026, maquette `docs/maquettes/rail-transfert-tfb` validée : « B, reprendre,
+  3 ok 4 ok ») : le plan reprend, module par module, les écrans du panel TF Buddy qui manquent au dashboard (une maquette,
+  une validation, puis le code, chaque fois ; l'ordre et le plan entrée par entrée : le `LISEZMOI.md` de la maquette).
+  L'étape 1 réorganise ce qui existe : les **groupes du rail se replient** (ouverts : La journée et le groupe de la page
+  regardée ; les autres comme le magasin les a laissés, `localStorage db.railOuv` ; fermé, un groupe montre son nombre
+  d'entrées, ou en bordeaux ce qu'il cache à traiter) ; **Production** entre dans La journée (l'application `/production`
+  en `?embed=1` dans un cadre hors de `#dash`, ses quatre pages en onglets, `?pf=` ; le jour revient par `postMessage`
+  `pfDate`) ; le groupe **Achats** naît avec **Réclamations** (la réclamation fournisseur, qui n'existait qu'au téléphone,
+  a sa page au bureau) ; « Se former » devient **Se former et aide**. Les autres entrées arrivent avec leur module, sans page
+  vide. La médiathèque suit le rail (`VSECTIONS` du catalogue de formation). Captures : `docs/maquettes/rail-transfert-tfb/code-*.png`.
+- **Achats** (`src/achats.php`, `public/dashboard/achats.js`, 03/12/2026, module 1 du transfert, maquette
+  `docs/maquettes/achats` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le menu « Matières premières » du panel TF
+  Buddy en trois entrées du groupe Achats — **Matières** (Matières · Tarifs · Fournisseurs), **Commandes fournisseurs**
+  (En cours, avec la réception et la livraison libre · Nouvelle commande, sur une page · Reçues · Demandes d'achat, avec
+  « Clôturer celles de plus d'un mois ») et **Stock et inventaires** (Stock, filtre « à corriger » · Inventaire, saisir
+  ou scanner · Historique) — et l'onglet **Hors produit** de Réclamations. Tout est lu et écrit dans TF Buddy, jamais en
+  SQL, rien n'est gardé ; une écriture exige le compte du magasin (son employé signe la commande, l'inventaire). `erase`
+  (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
+  `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
+  `php panel/bin/tests_achats.php`.
+- **Caisse** (`src/caisse.php`, `public/dashboard/caisse.js`, 03/12/2026, module 2 du transfert, maquette
+  `docs/maquettes/caisse` validée : « ok fait tout ») : une entrée de Les chiffres, après Année, avec trois onglets repris
+  du panel TF Buddy — **Tickets** (les tickets d'un jour, le détail, le reçu ou la facture PDF, la remarque, rattacher un
+  client et « facture requise », Corriger), **Corrections** (rendre une partie d'un ticket, en espèces, carte ou webshop,
+  avec un motif ; la liste du mois, le PDF, l'annulation avec un motif) et **Contrôle** (les paires de tickets semblables,
+  ouvert sur « Paiement différent » ; « Analyser » à la main ; À vérifier, Fausse alerte, Vérifiée, Confirmer). Tout est
+  lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du magasin. Un ticket facturé,
+  à facturer ou différé ne se corrige pas ici. Le rail compte en bordeaux les paires à vérifier (30 jours). Pas au
+  téléphone. Banc : `docs/maquettes/clients-panel/banc/caisse_sim.php` ; captures `docs/maquettes/caisse/code-*.png`.
+  Tests : `php panel/bin/tests_caisse.php`.
+- **Factures** (`src/factures.php`, `public/dashboard/factures.js`, 03/12/2026, module 3 du transfert, « fais tout » ;
+  `docs/maquettes/factures`) : une entrée de Les chiffres, après Caisse, avec cinq onglets repris du menu Finances du panel
+  TF Buddy — **À facturer** (les clients aux tickets « facture requise », les tickets cochés, la date ; un ticket d'un
+  autre mois demande une confirmation ; une demande du webshop se facture seule), **Émises** (un mois ou une année ; le
+  détail, le PDF FR/NL/EN, Marquer payée, l'e-mail, Peppol, la note de crédit qui ne fait que réduire, motif obligatoire,
+  la relance aimable ou ferme), **Paiements différés** (le délai du client, sinon 14 jours ; la remise personnelle ; un
+  bon de commande par facture), **Documents** (le récapitulatif PDF d'un mois) et **Peppol** (à envoyer, refusées avec la
+  raison, envoyées). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du
+  magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
+  `php panel/bin/tests_factures.php`.
+- **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
+  `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
+  et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
+  portion changé sur place, refusé au-dessus du maximum du réseau ; le coût élément par élément, le coefficient face à
+  celui de la catégorie, le prix conseillé, la marge ; la liste des prix PDF FR/NL/EN), **En caisse** (vendable ou non
+  aujourd'hui, ce qui manque, qui le règle), **Périodes** (les gammes du réseau, lues), **Stock** (le comptage : le
+  nombre compté, confirmé, avec ce que l'écran a lu ; les mouvements et leur CSV) et **Pertes** (par catégorie et
+  produit, la raison ; les deux PDF). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture
+  exige le compte du magasin. Pas de nombre au rail. La réponse des pertes de TF Buddy porte la fiche du magasin (mot de
+  passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
+  `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
+  `php panel/bin/tests_produits.php`.
+- **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
+  03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
+  (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
+  panel TF Buddy — **Modèle de la semaine** (les pièces de chaque produit du lundi au dimanche et les jours d'événement ;
+  un produit se change sur sa ligne avec la révision lue, ses six semaines dessous, « Compléter les cases vides » par la
+  proposition de TF Buddy ; un obligatoire garde 1 pièce chaque jour ; la liste de production PDF) et **Retours** (le
+  rapprochement d'un jour, validé en entier avec la version lue, un recomptage dit sa raison ; les retours physiques des
+  ventes, revendable ou jeté, avec une raison). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une
+  écriture exige le compte du magasin. Pas de nombre au rail ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/production_sim.php` ; captures `docs/maquettes/production-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_production.php`.
+- **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
+  03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
+  (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
+  l'éditeur de commande du panel TF Buddy — les commandes du jour (magasin et webshop), l'état qui avance ou recule d'un
+  pas avec l'état lu (409 : l'écran relit) ; le détail ; pour une commande du magasin nouvelle ou en production :
+  Modifier, Changer de client, Bon de commande, Supprimer (payée : ses lignes ne changent plus, elle ne se supprime
+  pas) ; à droite, ce qu'il faut produire et les tournées avec leurs fiches (originaux de TF Buddy) ; l'heure limite des
+  commandes du lendemain, avec la version lue. La saisie : un client du magasin, le retrait à venir, les produits en
+  vente ce jour-là (nom, TVA, prix de TF Buddy ; le prix se change par ligne). Fiche de production, fiche de préparation
+  et fiches du jour composées (`doc_magasin.php`). Tout est lu et écrit dans TF Buddy, rien n'est gardé ; une écriture
+  exige le compte du magasin. Le rail garde son nombre ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/preparation_sim.php` ; captures `docs/maquettes/preparation-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_preparation.php`.
+- **Rapports** (`src/rapports_tfb.php`, `public/dashboard/rapports.js` + `.css`, 03/12/2026, module 7 du transfert, « fais
+  tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
+  « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
+  effet net, après, en brut, TVA et net, et par mode de remboursement ; au mois, les corrections faites plus tard et les
+  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
+  de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
+  et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
+  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
+  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
+  du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
+  du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_rapports.php`.
+- **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
+  retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
+  Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
+  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) de la Production (liste de production) et des Commandes (fiche de production, fiches de préparation) et des Rapports (objectifs du mois)
+  sont composées au gabarit A4 version A (`docs/DESIGN_SYSTEM.md` §13.4) depuis les données de TF Buddy, puis imprimées
+  par le moteur du cockpit (`rapPdfRendu`, pied « Page n / N »). L'émetteur est la fiche du magasin dans TF Buddy, lue par
+  liste blanche (`dmMagasinDe` : jamais le mot de passe de la boîte mail que la fiche porte). Une facture ou une note de
+  crédit dont une mention obligatoire manque, ou dont les lignes ne retombent pas sur le total de TF Buddy (2 cents),
+  n'est pas recomposée : l'original TF Buddy est servi ; une note de crédit n'est recomposée que seule sur sa facture.
+  Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
+  `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
+  sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
+  Tests : `php panel/bin/tests_documents.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

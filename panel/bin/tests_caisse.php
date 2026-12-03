@@ -1,0 +1,234 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
+
+/**
+ * Tests de la Caisse (panel/src/caisse.php, 03/12/2026) — sans base, sans réseau.
+ *
+ *   php panel/bin/tests_caisse.php
+ *
+ * Les tickets (paiement, différé, client, facture, corrigé), leur rang dans la journée et le résumé du jour ; ce qui reste
+ * à rendre d'un ticket et ce qui le bloque (facturé, à facturer, différé, tout rendu) ; les lignes d'une correction
+ * (entières, pas plus que ce qui reste, les unités payées d'abord) ; les corrections et leur détail ; les paires du
+ * Contrôle (l'explication en texte JSON, la comparaison des deux tickets, le paiement différent) ; les périodes ; puis les
+ * écritures, avec un TF Buddy en doublure (le compte du magasin : ce qui est envoyé, et à quel chemin) et sans ce compte
+ * (refus, rien n'est envoyé).
+ */
+
+// --- doublures -----------------------------------------------------------------------
+final class Db
+{
+    public static function rows(string $sql, array $a = []): array { return []; }
+    public static function row(string $sql, array $a = []): ?array { return null; }
+    public static function exec(string $sql, array $a = []): int { return 1; }
+}
+/** Le compte consultant : il ne lit rien ici (tout passe par le compte du magasin), il refuse. */
+final class PanelApi
+{
+    public static ?string $jetonImpose = null;
+    public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
+    public static function configured(): bool { return true; }
+    public static function sondeGet(string $p, int $t = 12): array { return ['code' => 403, 'corps' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    public static function getParallele(array $c, int $n = 4, int $t = 25): array { $o = []; foreach ($c as $k => $p) { $r = tfbmAppel('GET', $p); $o[$k] = $r !== null && $r['code'] === 200 ? $r['corps'] : null; } return $o; }
+    public static function binaire(string $p): array { return [404, '', 'text/plain']; }
+}
+/** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
+$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
+function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jeton'] === null) { return null; }
+    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; }
+    $r = $GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]);
+    return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
+}
+function setting(string $k, mixed $d = null): mixed { return $d; }
+function body(): array { return $GLOBALS['corpsTest']; }
+function journalAdd(string $a, string $k, ?string $p, string $m): void {}
+
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/caisse.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; }
+    else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+function ecrit(string $action, array $corps): array
+{
+    $GLOBALS['corpsTest'] = $corps + ['shop' => 3]; $GLOBALS['envois'] = [];
+    http_response_code(200);
+    $r = caiRoute('POST', '/dashboard/caisse/' . $action);
+    return [$r, http_response_code(), $GLOBALS['envois']];
+}
+
+echo "Tickets\n";
+$brut = [
+    ['id' => 12, 'ticket_key' => '3202612020000012', 'insert_time' => '2026-12-02 13:05:10', 'total_gross_amount_after_discount' => 36.4, 'id_payment_type' => 0, 'deferral_payment' => 1,
+        'id_client' => 800, 'client_name' => 'Bureau Delta SRL', 'is_client_b2b' => 1, 'will_be_invoiced' => 1, 'id_invoice' => null, 'discount_total_value' => 1.6, 'id_serving_method' => 2],
+    ['id' => 10, 'ticket_key' => 'k10', 'insert_time' => '2026-12-02 07:02:00', 'total_gross_amount_after_discount' => '4.10', 'id_payment_type' => 1, 'id_serving_method' => 0,
+        'correction_flags' => ['is_fully_corrected' => false], 'active_corrections_count' => 1],
+    ['id' => 11, 'ticket_key' => 'k11', 'insert_time' => '2026-12-02 07:02:00', 'total_gross_amount_after_discount' => 9.5, 'id_payment_type' => 2, 'correction_flags' => ['is_fully_corrected' => true]],
+    ['id' => 13, 'ticket_key' => 'k13', 'insert_time' => '2026-12-02 18:40:00', 'total_gross_amount_after_discount' => 20, 'id_payment_type' => 15, 'id_invoice' => 77, 'id_client' => 5, 'will_be_invoiced' => 1],
+];
+$T = caiRanger(array_map('caiTicket', $brut));
+verifie('rangés par heure, numérotés dans la journée', array_column($T, 'id') === [10, 11, 12, 13] && array_column($T, 'n') === [1, 2, 3, 4]);
+verifie('l’heure HH:MM', $T[0]['h'] === '07:02' && $T[0]['jour'] === '2026-12-02');
+verifie('un différé est « différé », quel que soit son mode', $T[2]['paiement'] === 'différé' && $T[2]['differe']);
+verifie('espèces, carte, webshop', $T[0]['paiement'] === 'espèces' && $T[1]['paiement'] === 'carte' && $T[3]['paiement'] === 'webshop');
+verifie('client pro, facture requise', $T[2]['client'] === ['id' => 800, 'nom' => 'Bureau Delta SRL', 'pro' => true] && $T[2]['facture'] && $T[2]['facturee'] === null);
+verifie('un client sans nom garde son numéro', $T[3]['client']['nom'] === 'client n° 5');
+verifie('corrigé en partie, tout rendu', $T[0]['corrige'] === 'partie' && $T[1]['corrige'] === 'tout' && $T[2]['corrige'] === null);
+verifie('sur place, à emporter, inconnu', $T[0]['surPlace'] === true && $T[2]['surPlace'] === false && $T[1]['surPlace'] === null);
+$S = caiResume($T);
+verifie('résumé : nombre, chiffre, panier', $S['n'] === 4 && abs($S['total'] - 70.0) < 0.001 && abs($S['panier'] - 17.5) < 0.001);
+verifie('résumé : les paiements', $S['paiements']['espèces'] === 4.1 && $S['paiements']['carte'] === 9.5 && $S['paiements']['différé'] === 36.4 && $S['paiements']['webshop'] === 20.0);
+verifie('résumé : à facturer ne compte pas le facturé', $S['aFacturer'] === 1 && $S['clients'] === 2 && $S['differes'] === 1 && $S['remises'] === 1 && $S['corriges'] === 2);
+verifie('résumé d’un jour vide', caiResume([])['n'] === 0 && caiResume([])['panier'] === null);
+verifie('un mode de paiement inconnu', caiPaiement(7) === 'autre (7)' && caiPaiement(null) === '—');
+$l = caiLigne(['product_name' => 'Club', 'product_portion_label' => 'grand', 'unit_gross_price' => 6.2, 'quantity' => 2, 'item_discount_value' => 0.4, 'total_gross_value_after_discount' => 12]);
+verifie('une ligne de ticket, sa portion', $l === ['nom' => 'Club · grand', 'q' => 2.0, 'pu' => 6.2, 'remise' => 0.4, 'total' => 12.0]);
+
+echo "Ce qui reste à rendre\n";
+$etatBrut = ['transaction' => ['ticket_key' => 'k', 'insert_timestamp' => '2026-12-02 12:58:00', 'employee' => ['name' => 'Nadia'], 'payment' => ['id' => 2, 'name' => 'Carte'], 'totals' => ['gross' => 18.3]],
+    'flags' => ['has_invoice' => false, 'will_be_invoiced' => false, 'is_deferred_payment' => false, 'is_fully_corrected' => false],
+    'items' => [
+        ['id_transaction_product' => 501, 'product_name_snapshot' => 'Club', 'unit_gross_price_snapshot' => 6.2, 'quantity_sold' => 2, 'quantity_corrected' => 0, 'quantity_available' => 2, 'gross_available' => 11.6],
+        ['id_transaction_product' => 502, 'product_name_snapshot' => 'Café', 'unit_gross_price_snapshot' => 2.3, 'quantity_sold' => 3, 'quantity_corrected' => 1, 'quantity_available' => 2, 'gross_available' => 2.3,
+            'return_allocation' => ['paid_available' => 1, 'gift_available' => 1]],
+    ]];
+$E = caiEtat($etatBrut);
+verifie('l’en-tête : la personne, le paiement', $E['employe'] === 'Nadia' && $E['paiement'] === 'Carte' && $E['idPaiement'] === 2 && $E['bloque'] === null);
+verifie('ce que rend une unité (la remise comprise)', $E['lignes'][0]['parUnite'] === 5.8 && $E['lignes'][0]['reste'] === 2.0);
+verifie('une unité offerte rend 0 € : la valeur sur les unités payées', $E['lignes'][1]['parUnite'] === 2.3 && $E['lignes'][1]['repartition'] && $E['lignes'][1]['offert'] === 1.0);
+foreach ([['has_invoice', 'facturé'], ['will_be_invoiced', 'à facturer'], ['is_deferred_payment', 'paiement différé'], ['is_fully_corrected', 'tout le ticket']] as [$k, $mot]) {
+    verifie('bloqué : ' . $k, str_contains((string) caiBloque([$k => true]), $mot));
+}
+[$I, $err] = caiCorrectionItems($E, [501 => 1, 502 => 2]);
+verifie('les lignes d’une correction, les unités payées d’abord', $err === null && $I === [['id_transaction_product' => 501, 'quantity' => 1], ['id_transaction_product' => 502, 'quantity' => 2, 'return_allocation' => ['paid' => 1, 'gift' => 1]]], json_encode([$I, $err]));
+verifie('ce qu’elle rendra (l’offerte : 0 €)', caiValeur($E, $I) === 8.1);
+verifie('pas plus qu’il n’en reste', caiCorrectionItems($E, [501 => 3])[1] !== null);
+verifie('une quantité entière', caiCorrectionItems($E, [501 => 1.5])[1] !== null);
+verifie('une ligne d’un autre ticket', caiCorrectionItems($E, [999 => 1])[1] !== null);
+verifie('rien à rendre', caiCorrectionItems($E, [501 => 0])[1] !== null);
+
+echo "Corrections\n";
+$c = caiCorrection(['id' => 4, 'correction_number' => 'COR-3-2026-0014', 'created_at' => '2026-12-02 13:22:05', 'original_ticket_key' => 'k', 'original_insert_timestamp' => '2026-12-02 12:58:00',
+    'employee_name' => 'Nadia', 'gross_delta' => -5.2, 'id_refund_payment_type' => 2, 'status' => 'SETTLED']);
+verifie('une correction de la liste', $c['montant'] === 5.2 && $c['rendu'] === 'carte' && $c['statut'] === 'reglee' && $c['le'] === '2026-12-02 13:22');
+$R = caiResumeCorrections([$c, array_merge($c, ['statut' => 'annulee', 'montant' => 9.0]), array_merge($c, ['rendu' => 'espèces', 'montant' => 2.9])]);
+verifie('le résumé ne compte que les réglées', $R['reglees'] === 2 && $R['annulees'] === 1 && $R['rendu'] === 8.1 && $R['parMode'] === ['carte' => 5.2, 'espèces' => 2.9]);
+$d = caiCorrectionDetail(['header' => ['id' => 4, 'correction_number' => 'COR', 'status' => 'CANCELLED', 'created_at' => '2026-12-02 13:22:05'], 'original_sale_snapshot' => ['id_original_transaction' => 12],
+    'payment_snapshot' => ['original' => ['name' => 'Carte'], 'refund' => ['name' => 'Espèces']], 'totals' => ['gross_delta' => -5.2],
+    'items' => [['product_name_snapshot' => 'Club', 'unit_gross_price_snapshot' => 6.2, 'original_quantity' => 2, 'quantity_corrected' => 1, 'gross_delta' => -5.2, 'return_allocation' => ['paid' => 1, 'gift' => 0]]],
+    'events' => [['event_type' => 'CREATED', 'reason' => 'Sandwich tombé', 'created_at' => '2026-12-02 13:22:05'], ['event_type' => 'CANCELLED', 'reason' => 'Erreur', 'created_at' => '2026-12-02 14:00:00']]]);
+verifie('le détail : le motif est celui de la création', $d['motif'] === 'Sandwich tombé' && $d['statut'] === 'annulee' && $d['transaction'] === 12 && count($d['historique']) === 2 && $d['rendu'] === 'Espèces');
+
+echo "Contrôle\n";
+$alerte = ['id' => 7, 'match_type' => 'EXACT_PRODUCTS_AND_QUANTITIES', 'business_date' => '2026-12-02', 'transaction_id_1' => 10, 'transaction_id_2' => 11,
+    'transaction_1_payment_name' => 'Espèces', 'transaction_1_payment_type_id' => 1, 'transaction_2_payment_name' => 'Carte', 'transaction_2_payment_type_id' => 2,
+    'explanation_json' => json_encode(['time_difference_seconds' => 70, 'common_products' => [['id_product' => 1, 'product_name' => 'Club', 'transaction_1_quantity' => 1, 'transaction_2_quantity' => 1]],
+        'quantity_differences' => [['id_product' => 2, 'product_name' => 'Café', 'transaction_1_quantity' => 1, 'transaction_2_quantity' => 2]],
+        'different_products' => [['id_product' => 3, 'product_name' => 'Au chocolat', 'transaction_1_quantity' => 0, 'transaction_2_quantity' => 1], ['id_product' => 4, 'product_name' => 'Brioche', 'transaction_1_quantity' => 1, 'transaction_2_quantity' => 0]]]),
+    'employee_display_name' => 'Nadia', 'device_name' => 'Caisse 1', 'status' => 'NEW', 'severity_score' => 92];
+$a = caiAlerte($alerte);
+verifie('une paire : le type, le jour, l’écart', $a['type'] === 'exact' && $a['jour'] === '2026-12-02' && $a['ecart'] === 70 && $a['statut'] === 'NEW' && $a['score'] === 92);
+verifie('payée autrement (espèces, puis carte)', $a['paiementDifferent'] && $a['t1']['paiement'] === 'espèces' && $a['t2']['paiement'] === 'carte');
+verifie('la comparaison des deux tickets', array_map(static fn ($l) => $l['nom'] . ':' . $l['diff'], $a['lignes']) === ['Au chocolat:plus', 'Brioche:moins', 'Café:autre', 'Club:pareil']);
+verifie('le même paiement n’est pas « différent »', !caiAlerte(array_merge($alerte, ['transaction_2_payment_type_id' => 1]))['paiementDifferent']);
+verifie('le drapeau mismatch de TF Buddy l’emporte', caiAlerte(array_merge($alerte, ['explanation' => ['payment' => ['mismatch' => false]]]))['paiementDifferent'] === false);
+verifie('un statut inconnu : à vérifier', caiAlerte(array_merge($alerte, ['status' => 'X']))['statut'] === 'NEW');
+verifie('l’enveloppe data.data.alerts', count(caiAlertes(['success' => true, 'data' => ['data' => ['alerts' => [$alerte, $alerte]]]])) === 2 && count(caiAlertes(['data' => [$alerte]])) === 1);
+verifie('une période : par défaut aujourd’hui, remise dans l’ordre', caiPeriode('', '', '2026-12-03') === ['2026-12-03', '2026-12-03', 1] && caiPeriode('2026-12-03', '2026-12-01', '2026-12-03') === ['2026-12-01', '2026-12-03', 3]);
+verifie('une période de plus de 31 jours : refusée', caiPeriode('2026-10-01', '2026-12-01', '2026-12-03') === null);
+verifie('un mois : ses bornes', caiMois('2026-02', '2026-12-03') === ['2026-02', '2026-02-01', '2026-02-28'] && caiMois('n’importe', '2026-12-03')[0] === '2026-12');
+verifie('la clé d’idempotence de l’écran est gardée', caiCle('0B8F6F1E-2F0C-4C6E-9A51-3B2D1F0A9C11') === '0b8f6f1e-2f0c-4c6e-9a51-3b2d1f0a9c11' && caiCle('x') !== 'x');
+
+echo "Écritures\n";
+$GLOBALS['rep'] = [
+    'GET /transactions/12' => [200, ['id' => 12, 'id_shop' => 3, 'id_client' => 800, 'id_invoice' => null]],
+    'GET /transactions/13' => [200, ['id' => 13, 'id_shop' => 3, 'id_client' => 5, 'id_invoice' => 77]],
+    'GET /transactions/40' => [200, ['id' => 40, 'id_shop' => 4]],
+    'GET /transactions/12/correction-state' => [200, ['success' => true, 'data' => $etatBrut]],
+    'POST /transactions/12/corrections' => [201, ['success' => true, 'data' => ['header' => ['id' => 9, 'correction_number' => 'COR-3-2026-0015']]]],
+    'GET /shops/3/clients?type=b2b' => [200, [['id' => 800, 'is_b2b' => 1, 'company_name' => 'Bureau Delta SRL', 'tax_number' => 'BE0712345678']]],
+    'GET /shops/3/clients?type=b2c' => [200, [['id' => 1001, 'is_b2b' => 0, 'name' => 'Julie', 'surname' => 'Martin']]],
+    'GET /sales-corrections/9' => [200, ['success' => true, 'data' => ['header' => ['id' => 9, 'correction_number' => 'COR-9', 'status' => 'SETTLED'], 'original_sale_snapshot' => ['id_original_transaction' => 12]]]],
+    'GET /sales-corrections/8' => [200, ['success' => true, 'data' => ['header' => ['id' => 8, 'status' => 'CANCELLED'], 'original_sale_snapshot' => ['id_original_transaction' => 12]]]],
+    'GET /sales-corrections/7' => [200, ['success' => true, 'data' => ['header' => ['id' => 7, 'status' => 'SETTLED'], 'original_sale_snapshot' => ['id_original_transaction' => 40]]]],
+];
+[$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 800, 'facture' => true]);
+verifie('rattacher : id_client et facture requise, en un envoi', $r['ok'] && $env[0] === ['PATCH /transactions/12', ['id_client' => 800, 'will_be_invoiced' => 1]], json_encode($env));
+[$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 4242]);
+verifie('rattacher un client d’ailleurs : refusé, rien n’est envoyé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 0, 'facture' => true]);
+verifie('retirer le client : plus de facture', $env[0][1] === ['id_client' => null, 'will_be_invoiced' => 0]);
+[$r, $code, $env] = ecrit('rattacher', ['id' => 13, 'client' => 800]);
+verifie('un ticket facturé ne change plus de client', $code === 409 && $env === []);
+[$r, $code, $env] = ecrit('rattacher', ['id' => 40, 'client' => 800]);
+verifie('le ticket d’un autre magasin : ni lu ni changé', $code === 404 && $env === []);
+[$r, $code, $env] = ecrit('facture', ['id' => 12, 'facture' => false]);
+verifie('facture requise : non', $env[0] === ['PATCH /transactions/12', ['will_be_invoiced' => 0]]);
+[$r, $code, $env] = ecrit('remarque', ['id' => 13, 'remarque' => str_repeat('a', 300)]);
+verifie('une remarque, même sur un ticket facturé, coupée à 255', $r['ok'] && mb_strlen($env[0][1]['remark']) === 255);
+$cor = ['id' => 12, 'motif' => 'Sandwich tombé', 'rembourse' => 2, 'produit' => 'waste', 'lignes' => [501 => 1], 'cle' => '0b8f6f1e-2f0c-4c6e-9a51-3b2d1f0a9c11'];
+[$r, $code, $env] = ecrit('corriger', $cor);
+verifie('corriger : ce qui part chez TF Buddy', $r['ok'] && $env[0][0] === 'POST /transactions/12/corrections'
+    && $env[0][1] === ['reason' => 'Sandwich tombé', 'id_refund_payment_type' => 2, 'disposition' => 'WASTE', 'idempotency_key' => '0b8f6f1e-2f0c-4c6e-9a51-3b2d1f0a9c11', 'items' => [['id_transaction_product' => 501, 'quantity' => 1]]], json_encode($env));
+verifie('corriger : le numéro et le montant', $r['correction'] === ['id' => 9, 'numero' => 'COR-3-2026-0015'] && $r['montant'] === 5.8);
+[$r, $code, $env] = ecrit('corriger', array_merge($cor, ['motif' => ' ']));
+verifie('corriger sans motif : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('corriger', array_merge($cor, ['rembourse' => 0]));
+verifie('rembourser en « non payé » : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('corriger', array_merge($cor, ['lignes' => [501 => 5]]));
+verifie('rendre plus qu’il n’en reste : refusé', $code === 400 && $env === []);
+$GLOBALS['rep']['GET /transactions/12/correction-state'] = [200, ['data' => array_merge($etatBrut, ['flags' => ['will_be_invoiced' => true]])]];
+[$r, $code, $env] = ecrit('corriger', $cor);
+verifie('un ticket à facturer ne se corrige pas ici', $code === 409 && $env === [] && str_contains($r['error'], 'note de crédit'));
+$GLOBALS['rep']['GET /transactions/12/correction-state'] = [200, ['data' => $etatBrut]];
+$GLOBALS['rep']['POST /transactions/12/corrections'] = [409, ['status' => 'error', 'description' => 'IDEMPOTENCY_KEY_REUSED']];
+[$r, $code] = ecrit('corriger', $cor);
+verifie('un second envoi de la même correction : dit au magasin', $code === 409 && str_contains($r['error'], 'déjà été enregistrée'));
+[$r, $code, $env] = ecrit('annuler', ['id' => 9, 'motif' => 'Erreur de ticket']);
+verifie('annuler une correction, avec son motif', $r['ok'] && $env[0] === ['POST /sales-corrections/9/cancel', ['reason' => 'Erreur de ticket']]);
+[$r, $code, $env] = ecrit('annuler', ['id' => 8, 'motif' => 'Erreur de ticket']);
+verifie('une correction déjà annulée', $code === 409 && $env === []);
+[$r, $code, $env] = ecrit('annuler', ['id' => 7, 'motif' => 'Erreur de ticket']);
+verifie('la correction d’un autre magasin', $code === 404 && $env === []);
+[$r, $code, $env] = ecrit('annuler', ['id' => 9, 'motif' => '']);
+verifie('annuler sans motif : refusé', $code === 400 && $env === []);
+$GLOBALS['rep']['POST /panel/sales-anomalies/detect'] = [200, ['success' => true, 'data' => ['data' => ['summary' => ['detected' => 20, 'created' => 7, 'duplicates_skipped' => 13, 'pairs_evaluated' => 900]]]]];
+[$r, $code, $env] = ecrit('analyser', ['du' => '2026-12-01', 'au' => '2026-12-03', 'fenetre' => 3]);
+verifie('analyser : la période et la fenêtre', $env[0] === ['POST /panel/sales-anomalies/detect', ['date_from' => '2026-12-01', 'date_to' => '2026-12-03', 'window_minutes' => 3, 'dry_run' => false]]);
+verifie('analyser : le résumé', $r['trouvees'] === 20 && $r['nouvelles'] === 7 && $r['dejaVues'] === 13 && $r['comparees'] === 900);
+[$r, $code] = ecrit('analyser', ['du' => '2026-09-01', 'au' => '2026-12-03']);
+verifie('analyser plus de 31 jours : refusé', $code === 400);
+[$r, $code, $env] = ecrit('statut', ['id' => 7, 'statut' => 'false_positive']);
+verifie('classer une paire', $env[0] === ['PATCH /panel/sales-anomalies/7/status', ['status' => 'FALSE_POSITIVE']]);
+[$r, $code] = ecrit('statut', ['id' => 7, 'statut' => 'PEUT-ETRE']);
+verifie('un statut inconnu : refusé', $code === 400);
+
+echo "Sans le compte du magasin\n";
+$GLOBALS['jeton'] = null;
+foreach ([['rattacher', ['id' => 12, 'client' => 800]], ['corriger', $cor], ['annuler', ['id' => 9, 'motif' => 'Erreur']], ['analyser', []], ['statut', ['id' => 7, 'statut' => 'REVIEWED']]] as [$act, $corps]) {
+    [$r, $code, $env] = ecrit($act, $corps);
+    verifie($act . ' : refusé, rien n’est envoyé', $code === 403 && !empty($r['refus']) && $env === []);
+}
+$_GET = ['shop' => 3];
+http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/controle');
+verifie('le Contrôle : « connectez le compte du magasin »', $r['ok'] === false && $r['refus'] === true);
+$r = caiRoute('GET', '/dashboard/caisse/compte');
+verifie('le rail : pas de compte, pas de nombre', $r === ['ok' => true, 'aVerifier' => null]);
+[$r, $code] = ecrit('n-importe', []);
+verifie('route inconnue', $code === 404);
+
+ob_end_flush();
+echo "\n$ok ok, $ko KO\n";
+exit($ko > 0 ? 1 : 0);

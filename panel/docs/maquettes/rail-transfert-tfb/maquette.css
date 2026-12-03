@@ -1,0 +1,35 @@
+/* Maquette « Le rail et ses onglets pour reprendre TF Buddy » (03/12/2026) : posée sur le vrai dashboard par capturer.cjs. */
+.tu-annonce { display: none !important; }
+.mr-neuf { color: var(--accent); }
+/* Le rail : une entrée nouvelle a son libellé en bordeaux (l'entrée allumée garde son fond et son gras). */
+#db-rail .sidebar__item-label.mr-neuf { color: var(--accent); }
+/* La barre du haut : Rechercher et Notifications, sur la ligne du titre, à droite (les vignettes ne bougent pas). */
+.mr-barres { display: flex; gap: 8px; align-self: center; }
+.mr-barre { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--accent); font-family: inherit; font-weight: 400; font-size: 12.5px; cursor: pointer; }
+.mr-barre svg { width: 16px; height: 16px; }
+/* Variante B : les groupes se replient ; le libellé du groupe devient un bouton. */
+.mr-gl { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; cursor: pointer;
+  font-family: inherit; font-weight: 400; font-size: 10px; line-height: 1; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); padding: 0 10px 8px; text-align: left; }
+.mr-gl span:first-child { flex: 1; }
+.mr-ferme .mr-gl { color: var(--muted); padding: 9px 10px; border-radius: 9px; font-size: 10.5px; }
+.mr-ferme { margin-top: 6px !important; }
+.mr-nb { letter-spacing: 0; font-size: 11px; color: var(--faint); }
+.mr-chev { font-size: 12px; letter-spacing: 0; color: var(--faint); }
+/* Le plan. */
+.mr { display: grid; gap: 14px; }
+.mr-res { font-size: 13px; color: var(--muted); }
+.mr-res b { font-weight: 400; color: var(--accent); }
+.mr .card { padding: 0; overflow: hidden; }
+.mr table.mr-t { min-width: 0; }
+.mr table.mr-t tbody td { padding: 8px 14px; vertical-align: top; font-size: 12.5px; }
+.mr tr.mr-gr td { background: var(--table-head); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding: 7px 14px; }
+.mr td.mr-e { color: var(--ink); white-space: nowrap; }
+.mr td.mr-e.mr-neuf { color: var(--accent); }
+.mr td.mr-o i { font-style: normal; color: var(--faint); margin: 0 6px; }
+.mr td.mr-o span { color: var(--ink); }
+.mr td.mr-o span.mr-neuf, .mr-plus .mr-neuf { color: var(--accent); }
+.mr .mr-plus { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.mr td.mr-tf { color: var(--muted); font-size: 12px; }
+.mr .mr-deja { color: var(--faint); font-size: 11.5px; }
+.mr .mr-faible { color: var(--faint); }

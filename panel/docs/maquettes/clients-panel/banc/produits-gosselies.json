@@ -1,0 +1,4368 @@
+{
+"note": "Magasin 3 (Gosselies), lu en production le 03/12/2026 : produits en vente (une sélection), périodes du réseau, pertes de novembre 2026 (sans la fiche du magasin).",
+"produits": [
+{
+"id": 2300007,
+"name": "Boulette Liégoise",
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "5.20",
+"portion_price_gross": "5.20",
+"max_portion_price": "6.00",
+"recipe_cost_gross": "1.85844613",
+"expected_margin": "0.00",
+"in_stock": "931.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 1.85844613
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "64.26065147",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2300013,
+"name": "Brie, Pommes & Miel",
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "5.50",
+"portion_price_gross": "5.50",
+"max_portion_price": "7.00",
+"recipe_cost_gross": "2.25882648",
+"expected_margin": "0.00",
+"in_stock": "947.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.25882648
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "58.93042759",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2300016,
+"name": "Club",
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "5.20",
+"portion_price_gross": "5.20",
+"max_portion_price": "7.00",
+"recipe_cost_gross": "1.64585383",
+"expected_margin": "0.00",
+"in_stock": "713.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 1.64585383
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "68.34896486",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2300020,
+"name": "Figues & Fromage Frais",
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "5.20",
+"portion_price_gross": "5.20",
+"max_portion_price": "5.20",
+"recipe_cost_gross": "0.00299980",
+"expected_margin": "0.00",
+"in_stock": "998.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.0029998
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "99.94231154",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1300003,
+"name": "Baguette Tradition",
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "2.50",
+"portion_price_gross": "2.50",
+"max_portion_price": "2.50",
+"recipe_cost_gross": "1.51050000",
+"expected_margin": "2.50",
+"in_stock": "99819.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 1.5105
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "39.58000000",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1300016,
+"name": "Baguettes (x2)",
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "3.99",
+"portion_price_gross": "3.99",
+"max_portion_price": "3.99",
+"recipe_cost_gross": "3.02100000",
+"expected_margin": "2.50",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:40:59.869190",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.021
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "24.28571429",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1300019,
+"name": "Brioche 400g.",
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.90",
+"portion_price_gross": "4.90",
+"max_portion_price": "6.90",
+"recipe_cost_gross": "1.90203750",
+"expected_margin": "2.50",
+"in_stock": "999.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 1.9020375
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "61.18290816",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1300006,
+"name": "Brioche tressée au chocolat",
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "5.90",
+"portion_price_gross": "5.90",
+"max_portion_price": "5.90",
+"recipe_cost_gross": "3.10116250",
+"expected_margin": "2.50",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:40:59.835329",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.1011625
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "47.43792373",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1610008,
+"name": "Baulus",
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "2.20",
+"portion_price_gross": "2.20",
+"max_portion_price": "2.20",
+"recipe_cost_gross": "0.80659375",
+"expected_margin": "65.00",
+"in_stock": "840.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.6500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.80659375
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "63.33664773",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1610006,
+"name": "Croissant",
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "1.70",
+"portion_price_gross": "1.70",
+"max_portion_price": "2.20",
+"recipe_cost_gross": "0.74084063",
+"expected_margin": "65.00",
+"in_stock": "99999962.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.6500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.74084063
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "56.42113971",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1610001,
+"name": "Croissant Amandes",
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "2.60",
+"portion_price_gross": "2.60",
+"max_portion_price": "3.10",
+"recipe_cost_gross": "0.95996250",
+"expected_margin": "65.00",
+"in_stock": "765.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.6500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.9599625
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "63.07836538",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1600001,
+"name": "Croissant Sucré",
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "1.80",
+"portion_price_gross": "1.80",
+"max_portion_price": "2.20",
+"recipe_cost_gross": "0.74084063",
+"expected_margin": "65.00",
+"in_stock": "9999706.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.6500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.74084063
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "58.84218750",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2130013,
+"name": "Poke Poulet Effiloché",
+"id_category": 21300,
+"category_name": "Salades",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "10.90",
+"portion_price_gross": "10.90",
+"max_portion_price": "12.90",
+"recipe_cost_gross": "3.16466971",
+"expected_margin": "0.00",
+"in_stock": "957.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.16466971
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "70.96633296",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2130014,
+"name": "Poke Saumon",
+"id_category": 21300,
+"category_name": "Salades",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "12.90",
+"portion_price_gross": "12.90",
+"max_portion_price": "12.90",
+"recipe_cost_gross": "6.15197500",
+"expected_margin": "0.00",
+"in_stock": "939.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 6.151975
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "52.31027132",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2130001,
+"name": "Salade Campagnarde",
+"id_category": 21300,
+"category_name": "Salades",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "10.90",
+"portion_price_gross": "10.90",
+"max_portion_price": "12.90",
+"recipe_cost_gross": "3.27823626",
+"expected_margin": "0.00",
+"in_stock": "966.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.27823626
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "69.92443805",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2130002,
+"name": "Salade Italienne",
+"id_category": 21300,
+"category_name": "Salades",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "10.90",
+"portion_price_gross": "10.90",
+"max_portion_price": "12.90",
+"recipe_cost_gross": "4.47384223",
+"expected_margin": "0.00",
+"in_stock": "983.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.47384223
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "58.95557594",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700237,
+"name": "Abricot",
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "21.90",
+"portion_price_gross": "21.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "9.08854600",
+"expected_margin": "2.50",
+"in_stock": "9.7500",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.7000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 9.417146
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "56.99933333",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 1,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "11.90",
+"max_shop_price_gross": "12.90",
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.544273
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "61.81283193"
+}
+},
+{
+"id": 2,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "6.90",
+"max_shop_price_gross": "6.90",
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.2721365
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "67.07048551"
+}
+}
+]
+},
+{
+"id": 6700238,
+"name": "Abricot & Cerise",
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "21.90",
+"portion_price_gross": "21.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "9.45557100",
+"expected_margin": "2.50",
+"in_stock": "19.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.7000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 9.784171
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "55.32342009",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 7,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "11.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.7277855
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "60.27071008"
+}
+},
+{
+"id": 8,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "6.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.36389275
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "65.74068478"
+}
+}
+]
+},
+{
+"id": 6700239,
+"name": "Abricot & Rhubarbe",
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "21.90",
+"portion_price_gross": "21.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "8.34872960",
+"expected_margin": "2.50",
+"in_stock": "12.7500",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.7000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 8.6773296
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "60.37749041",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 9,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "11.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.1743648
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "64.92130420"
+}
+},
+{
+"id": 10,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "6.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.0871824
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "69.75097971"
+}
+}
+]
+},
+{
+"id": 1150023,
+"name": "Bleuet",
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "15.90",
+"portion_price_gross": "15.90",
+"max_portion_price": "15.90",
+"recipe_cost_gross": "7.11154000",
+"expected_margin": "2.50",
+"in_stock": "995.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.7000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 7.44014
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "53.20666667",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700092,
+"name": "Bouteille Coca-Cola 50cl",
+"id_category": 34000,
+"category_name": "Boissons froides",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "0.74910200",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.749102
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700093,
+"name": "Bouteille Coca-Cola Zero 50cl",
+"id_category": 34000,
+"category_name": "Boissons froides",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "0.74910200",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.749102
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700095,
+"name": "Bouteille Fanta 50cl",
+"id_category": 34000,
+"category_name": "Boissons froides",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "0.80030000",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.8003
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700094,
+"name": "Bouteille Sprite 50cl",
+"id_category": 34000,
+"category_name": "Boissons froides",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "0.78440000",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.7844
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2110004,
+"name": "Cannelloni - tomates séchées, chèvre & courgettes",
+"id_category": 21100,
+"category_name": "Plat Prepare - Chaud",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "10.50",
+"portion_price_gross": "10.50",
+"max_portion_price": "14.00",
+"recipe_cost_gross": "5.10676396",
+"expected_margin": "60.00",
+"in_stock": "999.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 5.10676396
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "51.36415275",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700057,
+"name": "Cime di Rappe ",
+"id_category": 21100,
+"category_name": "Plat Prepare - Chaud",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "14.00",
+"recipe_cost_gross": "6.15197500",
+"expected_margin": "60.00",
+"in_stock": "999.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 6.151975
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700012,
+"name": "Spaghetti Bolognaise",
+"id_category": 21100,
+"category_name": "Plat Prepare - Chaud",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "12.90",
+"portion_price_gross": "12.90",
+"max_portion_price": "9.90",
+"recipe_cost_gross": "5.17271837",
+"expected_margin": "60.00",
+"in_stock": "997.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 5.63456037
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "56.32123745",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2110021,
+"name": "Blanquette de veau & Riz",
+"id_category": 21100,
+"category_name": "Plat Prepare - Chaud",
+"tax_val_perc": 6,
+"is_divisible": 1,
+"is_piece_based": 1,
+"portion_price": "10.50",
+"portion_price_gross": "10.50",
+"max_portion_price": "14.00",
+"recipe_cost_gross": null,
+"expected_margin": "60.00",
+"in_stock": "999.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": null,
+"economics": {
+"margin_percent": null,
+"margin_status": "COST_INCOMPLETE"
+},
+"portions": []
+},
+{
+"id": 1530017,
+"name": "Bagatelle Ind.",
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "23.99840000",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 23.9984
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1530007,
+"name": "Bombe Chocolat Ind.",
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.00",
+"portion_price_gross": "4.00",
+"max_portion_price": "4.00",
+"recipe_cost_gross": "0.10012583",
+"expected_margin": "0.00",
+"in_stock": "918.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 0.10012583
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "97.49685425",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1530003,
+"name": "Chambord Ind.",
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "23.99840000",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 23.9984
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1530005,
+"name": "Choco & Noisette Ind.",
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": "23.99840000",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 23.9984
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 1410015,
+"name": "Quiche aux champignons",
+"id_category": 14100,
+"category_name": "Quiches",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "24.90",
+"portion_price_gross": "24.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "9.61420000",
+"expected_margin": "50.00",
+"in_stock": "49.7500",
+"inventory_initialized_at": "2026-10-20 20:40:59.928423",
+"category": {
+"price_coefficient": "2.5000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 9.6142
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "61.38875502",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 63,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "13.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.8071
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "65.41654676"
+}
+},
+{
+"id": 64,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "7.10",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.40355
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "66.14718310"
+}
+}
+]
+},
+{
+"id": 1410013,
+"name": "Quiche boeufs & curry de légumes",
+"id_category": 14100,
+"category_name": "Quiches",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "24.90",
+"portion_price_gross": "24.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "11.03062500",
+"expected_margin": "50.00",
+"in_stock": "993.5000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.5000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 11.030625
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "55.70030120",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 65,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "13.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 5.5153125
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "60.32149281"
+}
+},
+{
+"id": 66,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "7.10",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.75765625
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "61.15977113"
+}
+}
+]
+},
+{
+"id": 1410010,
+"name": "Quiche feta, aubergines & citron",
+"id_category": 14100,
+"category_name": "Quiches",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "24.90",
+"portion_price_gross": "24.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "9.27146702",
+"expected_margin": "50.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:40:59.913347",
+"category": {
+"price_coefficient": "2.5000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 9.27146702
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "62.76519269",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 61,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "13.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 4.63573351
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "66.64939921"
+}
+},
+{
+"id": 62,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "7.10",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.31786676
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "67.35398937"
+}
+}
+]
+},
+{
+"id": 1410004,
+"name": "Quiche Jambon & Chicons",
+"id_category": 14100,
+"category_name": "Quiches",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "24.90",
+"portion_price_gross": "24.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": "13.56535000",
+"expected_margin": "50.00",
+"in_stock": "992.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.5000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 13.56535
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "45.52068273",
+"margin_status": "COMPLETE"
+},
+"portions": [
+{
+"id": 57,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "13.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 6.782675
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "51.20377698"
+}
+},
+{
+"id": 58,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "7.10",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.3913375
+},
+"missing_materials": []
+},
+"margin": {
+"percent": "52.23468310"
+}
+}
+]
+},
+{
+"id": 1410001,
+"name": "Quiche au Fromage Fumé, Tomate & Basilic",
+"id_category": 14100,
+"category_name": "Quiches",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "24.90",
+"portion_price_gross": "24.90",
+"max_portion_price": "24.90",
+"recipe_cost_gross": null,
+"expected_margin": "50.00",
+"in_stock": "998.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.5000"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COST_INCOMPLETE"
+},
+"portions": [
+{
+"id": 83,
+"portion_type": "ONE_HALF",
+"label": "1/2",
+"is_active": 1,
+"shop_price_gross": "13.90",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"margin": {
+"percent": null
+}
+},
+{
+"id": 84,
+"portion_type": "ONE_QUARTER",
+"label": "1/4",
+"is_active": 1,
+"shop_price_gross": "7.10",
+"max_shop_price_gross": null,
+"has_shop_price": true,
+"is_ready_for_sale": true,
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"margin": {
+"percent": null
+}
+}
+]
+},
+{
+"id": 6700141,
+"name": "Bol de soupe",
+"id_category": 21200,
+"category_name": "Soupes",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "3.00",
+"recipe_cost_gross": "1.63681667",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:41:00.955565",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 1.93689667
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2120009,
+"name": "Soupe Carotte & Gigembre",
+"id_category": 21200,
+"category_name": "Soupes",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.90",
+"portion_price_gross": "4.90",
+"max_portion_price": "4.90",
+"recipe_cost_gross": "6.54726667",
+"expected_margin": "0.00",
+"in_stock": "976.0000",
+"inventory_initialized_at": "2026-09-27 08:27:35.792097",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+},
+{
+"id": 6,
+"name": "Automnale",
+"start_date": "2025-09-01",
+"end_date": "2025-11-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 901,
+"to_md": 1101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 6.54726667
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "-33.61768715",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2120004,
+"name": "Soupe Potiron & Citron",
+"id_category": 21200,
+"category_name": "Soupes",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.90",
+"portion_price_gross": "4.90",
+"max_portion_price": "4.90",
+"recipe_cost_gross": "7.39880000",
+"expected_margin": "0.00",
+"in_stock": "972.0000",
+"inventory_initialized_at": "2026-09-27 08:27:23.518433",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+},
+{
+"id": 6,
+"name": "Automnale",
+"start_date": "2025-09-01",
+"end_date": "2025-11-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 901,
+"to_md": 1101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 7.3988
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "-50.99591837",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 2120008,
+"name": "Soupe Tomate & Boulettes",
+"id_category": 21200,
+"category_name": "Soupes",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.90",
+"portion_price_gross": "4.90",
+"max_portion_price": "4.90",
+"recipe_cost_gross": "2.01576667",
+"expected_margin": "0.00",
+"in_stock": "984.0000",
+"inventory_initialized_at": "2026-09-14 23:26:53.000000",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 101
+},
+{
+"id": 6,
+"name": "Automnale",
+"start_date": "2025-09-01",
+"end_date": "2025-11-01",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 901,
+"to_md": 1101
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 2.01576667
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "58.86190469",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 5100005,
+"name": "FlipFlap + Dessert",
+"id_category": 51000,
+"category_name": "Anti-Gaspi",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "4.90",
+"portion_price_gross": "4.90",
+"max_portion_price": "9.90",
+"recipe_cost_gross": "3.99266702",
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:41:00.750723",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "COMPLETE_LOCAL",
+"cost_complete": true,
+"manufacturing_cost": {
+"gross": 3.99266702
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": "18.51699959",
+"margin_status": "COMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700214,
+"name": "Flip-Flap & Boisson",
+"id_category": 51000,
+"category_name": "Anti-Gaspi",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "9.90",
+"recipe_cost_gross": null,
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:41:01.021175",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COST_INCOMPLETE"
+},
+"portions": []
+},
+{
+"id": 6700294,
+"name": "Frais ",
+"id_category": 51000,
+"category_name": "Anti-Gaspi",
+"tax_val_perc": 21,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "0.00",
+"portion_price_gross": "0.00",
+"max_portion_price": "0.00",
+"recipe_cost_gross": null,
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": null,
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [],
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COST_INCOMPLETE"
+},
+"portions": []
+},
+{
+"id": 5100003,
+"name": "Lunch ( salade ou baguette garnie + boisson + dessert)",
+"id_category": 51000,
+"category_name": "Anti-Gaspi",
+"tax_val_perc": 6,
+"is_divisible": 0,
+"is_piece_based": 1,
+"portion_price": "6.90",
+"portion_price_gross": "6.90",
+"max_portion_price": "14.90",
+"recipe_cost_gross": null,
+"expected_margin": "0.00",
+"in_stock": "0.0000",
+"inventory_initialized_at": "2026-10-20 20:41:00.747794",
+"category": {
+"price_coefficient": "2.1500"
+},
+"availability_periods": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"from_md": 101,
+"to_md": 1231
+}
+],
+"manufacturing": {
+"cost_status": "ERROR",
+"cost_complete": false,
+"manufacturing_cost": {
+"gross": 0
+},
+"missing_materials": []
+},
+"economics": {
+"margin_percent": null,
+"margin_status": "COST_INCOMPLETE"
+},
+"portions": []
+}
+],
+"periodes": [
+{
+"id": 14,
+"name": "🥖 Gamme Standard",
+"description": "Pain, viennoiseries et pâtisseries classiques disponibles en permanence\r\n",
+"start_date": "2000-01-01",
+"end_date": "2000-12-31",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 0,
+"from_md": 101,
+"to_md": 1231
+},
+{
+"id": 19,
+"name": "Gamme Bureau",
+"description": "",
+"start_date": "2000-01-01",
+"end_date": "2000-01-01",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 0,
+"from_md": 101,
+"to_md": 101
+},
+{
+"id": 13,
+"name": "🎉 Gamme Saint-Valentin (14 Février)",
+"description": "Spécialités élégantes et romantiques aux notes chocolatées et fruitées, parfaites pour séduire et offrir.",
+"start_date": "2025-02-14",
+"end_date": "2025-02-16",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 214,
+"to_md": 216
+},
+{
+"id": 4,
+"name": "🌸 Gamme Printanière (Mars à Mai)",
+"description": "Produits frais et légers aux saveurs fruitées et herbacées. Idéal pour répondre au désir de fraîcheur et de légèreté de vos clients dès le retour des beaux jours.",
+"start_date": "2025-03-01",
+"end_date": "2025-05-01",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 301,
+"to_md": 501
+},
+{
+"id": 12,
+"name": "🐣 Gamme Pascale (Mars-Avril)",
+"description": "Traditions gourmandes revisitées : cougnoles, œufs en chocolat et pâtisseries printanières. Idéale pour les réunions familiales et les cadeaux gourmands.",
+"start_date": "2025-03-15",
+"end_date": "2025-04-15",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 315,
+"to_md": 415
+},
+{
+"id": 11,
+"name": "🌷 Gamme Fête des Mères (2e dimanche de Mai)",
+"description": "Sélection raffinée et délicate, spécialement conçue pour célébrer toutes les mamans. Une belle occasion de proposer des cadeaux gourmands prêts à offrir.",
+"start_date": "2025-05-07",
+"end_date": "2026-05-14",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 507,
+"to_md": 514
+},
+{
+"id": 5,
+"name": "test",
+"description": "Offre rafraîchissante et gourmande composée de tartes aux fruits, pains méditerranéens et boissons glacées. Parfaite pour accompagner les repas d'été et les moments conviviaux à l'extérieur",
+"start_date": "2025-06-01",
+"end_date": "2025-09-01",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 601,
+"to_md": 901
+},
+{
+"id": 6,
+"name": "Automnale",
+"description": "De Septembre à Novembre, sélection chaleureuse et réconfortante à base de pommes, poires, noix et potirons. Une gamme idéale pour créer une ambiance cosy et gourmande en magasin",
+"start_date": "2025-09-01",
+"end_date": "2025-11-01",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 901,
+"to_md": 1101
+},
+{
+"id": 8,
+"name": "Noël & Nouvel An",
+"description": "Offre festive et généreuse avec bûches, biscuits et pains d’épices, pour accompagner toutes les célébrations de fin d’année.",
+"start_date": "2025-10-18",
+"end_date": "2026-01-15",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 1018,
+"to_md": 115
+},
+{
+"id": 10,
+"name": "Épiphanie",
+"description": "Traditionnelle galette des rois, appréciée de tous.",
+"start_date": "2025-11-01",
+"end_date": "2026-01-15",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 1101,
+"to_md": 115
+},
+{
+"id": 7,
+"name": "❄️ Gamme Hivernale (Décembre à Février)",
+"description": "Produits généreux et chaleureux, comme le pain d’épices, les pâtisseries riches et les chocolats chauds artisanaux. Adaptée pour réchauffer vos clients durant les journées froides.",
+"start_date": "2025-12-01",
+"end_date": "2026-02-01",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 1201,
+"to_md": 201
+},
+{
+"id": 17,
+"name": "🍦 Icône - Gamme Glace (Avril - Septembre)",
+"description": "",
+"start_date": "2026-01-04",
+"end_date": "2036-01-03",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 104,
+"to_md": 103
+},
+{
+"id": 15,
+"name": "🥞 Chandeleur – Fête des crêpes",
+"description": "Le 2 février approche… et chez nous, ça sent bon la crêpe maison 😍\r\nÀ l’occasion de la Chandeleur, découvrez notre gamme de crêpes préparées avec soin dans nos magasins.",
+"start_date": "2026-01-24",
+"end_date": "2026-02-08",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 124,
+"to_md": 208
+},
+{
+"id": 16,
+"name": "📦 Gamme B.-2-B. ",
+"description": "",
+"start_date": "2026-03-17",
+"end_date": "2036-03-17",
+"is_recurring": 0,
+"is_active": 1,
+"webshop_active": 0,
+"from_md": 317,
+"to_md": 317
+},
+{
+"id": 9,
+"name": "Saint-Nicolas",
+"description": "",
+"start_date": "2026-10-18",
+"end_date": "2025-12-10",
+"is_recurring": 1,
+"is_active": 1,
+"webshop_active": 1,
+"from_md": 1018,
+"to_md": 1210
+}
+],
+"categories": [
+{
+"id": 13000,
+"name": "Petite Boulangerie",
+"price_coefficient": "2.1500"
+},
+{
+"id": 14100,
+"name": "Quiches",
+"price_coefficient": "2.5000"
+},
+{
+"id": 15300,
+"name": "Entremets - Individuel",
+"price_coefficient": "2.1500"
+},
+{
+"id": 16100,
+"name": "Viennoiserie Ind.",
+"price_coefficient": "2.6500"
+},
+{
+"id": 21100,
+"name": "Plat Prepare - Chaud",
+"price_coefficient": "2.1500"
+},
+{
+"id": 21200,
+"name": "Soupes",
+"price_coefficient": "2.1500"
+},
+{
+"id": 21300,
+"name": "Salades",
+"price_coefficient": "2.1500"
+},
+{
+"id": 23000,
+"name": "Sandwiches garnis",
+"price_coefficient": "2.1500"
+},
+{
+"id": 34000,
+"name": "Boissons froides",
+"price_coefficient": "2.1500"
+},
+{
+"id": 51000,
+"name": "Anti-Gaspi",
+"price_coefficient": "2.1500"
+},
+{
+"id": 81125,
+"name": "Tartes – Ø 28 cm",
+"price_coefficient": "2.7000"
+}
+],
+"pertes": {
+"grouped_products": [
+{
+"category_name": "Boissons froides",
+"waste_qty": 25,
+"ca_waste_net": 82.25,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 138,
+"products": [
+{
+"id_category": 34000,
+"category_name": "Boissons froides",
+"product_name": "Red Bull ",
+"id_product": 3400029,
+"waste_qty": 25,
+"ca_waste_net": "82.25",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "15.34",
+"net_turnover": "59973.69",
+"sold_qty": "138.000000000",
+"sold_full_product_equivalent": "138.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "damage",
+"top_reason_count": "25.0000"
+}
+]
+},
+{
+"category_name": "Chocolaterie",
+"waste_qty": 7,
+"ca_waste_net": 27.65,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 129,
+"products": [
+{
+"id_category": 33000,
+"category_name": "Chocolaterie",
+"product_name": "Melocake Blanc",
+"id_product": 6700268,
+"waste_qty": 2,
+"ca_waste_net": "7.90",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "5.00",
+"net_turnover": "59973.69",
+"sold_qty": "38.000000000",
+"sold_full_product_equivalent": "38.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 33000,
+"category_name": "Chocolaterie",
+"product_name": "Melocake Lait",
+"id_product": 6700262,
+"waste_qty": 2,
+"ca_waste_net": "7.90",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "2.30",
+"net_turnover": "59973.69",
+"sold_qty": "85.000000000",
+"sold_full_product_equivalent": "85.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 33000,
+"category_name": "Chocolaterie",
+"product_name": "Melocake Spéculoos",
+"id_product": 6700266,
+"waste_qty": 3,
+"ca_waste_net": "11.85",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "33.33",
+"net_turnover": "59973.69",
+"sold_qty": "6.000000000",
+"sold_full_product_equivalent": "6.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+}
+]
+},
+{
+"category_name": "Cookies",
+"waste_qty": 3,
+"ca_waste_net": 8.46,
+"recipe_waste_gross": 3.53,
+"pct_window_ca_over_recipe": 0.01,
+"total_sold_qty": 465,
+"products": [
+{
+"id_category": 32100,
+"category_name": "Cookies",
+"product_name": "Cookie Chocolat Blanc",
+"id_product": 3210001,
+"waste_qty": 3,
+"ca_waste_net": "8.46",
+"recipe_waste_gross": "3.53",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "0.64",
+"net_turnover": "59973.69",
+"sold_qty": "465.000000000",
+"sold_full_product_equivalent": "465.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+}
+]
+},
+{
+"category_name": "Cougnou",
+"waste_qty": 24,
+"ca_waste_net": 65.03,
+"recipe_waste_gross": 7.15,
+"pct_window_ca_over_recipe": 0.01,
+"total_sold_qty": 7285,
+"products": [
+{
+"id_category": 81126,
+"category_name": "Cougnou",
+"product_name": "Cougnou - Sucre",
+"id_product": 4100001,
+"waste_qty": 16,
+"ca_waste_net": "39.41",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.42",
+"net_turnover": "59973.69",
+"sold_qty": "3783.000000000",
+"sold_full_product_equivalent": "3783.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "quality",
+"top_reason_count": "13.0000"
+},
+{
+"id_category": 81126,
+"category_name": "Cougnou",
+"product_name": "Cougnou - Sucre & Chocolat",
+"id_product": 4100003,
+"waste_qty": 6,
+"ca_waste_net": "14.72",
+"recipe_waste_gross": "7.15",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "0.18",
+"net_turnover": "59973.69",
+"sold_qty": "3313.000000000",
+"sold_full_product_equivalent": "3313.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "6.0000"
+},
+{
+"id_category": 81126,
+"category_name": "Cougnou",
+"product_name": "Cougnou Nature - 400 g.",
+"id_product": 6700139,
+"waste_qty": 2,
+"ca_waste_net": "10.90",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "1.05",
+"net_turnover": "59973.69",
+"sold_qty": "189.000000000",
+"sold_full_product_equivalent": "189.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+}
+]
+},
+{
+"category_name": "Entremets - 190Ø",
+"waste_qty": 2,
+"ca_waste_net": 41.18,
+"recipe_waste_gross": 19.09,
+"pct_window_ca_over_recipe": 0.03,
+"total_sold_qty": 86,
+"products": [
+{
+"id_category": 15200,
+"category_name": "Entremets - 190Ø",
+"product_name": "Duo Framboise & Passion - 180⌀",
+"id_product": 1520001,
+"waste_qty": 2,
+"ca_waste_net": "41.18",
+"recipe_waste_gross": "19.09",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "2.27",
+"net_turnover": "59973.69",
+"sold_qty": "86.000000000",
+"sold_full_product_equivalent": "86.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+}
+]
+},
+{
+"category_name": "Entremets - Individuel",
+"waste_qty": 22,
+"ca_waste_net": 82.72999999999999,
+"recipe_waste_gross": 31.54,
+"pct_window_ca_over_recipe": 0.05,
+"total_sold_qty": 614,
+"products": [
+{
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"product_name": "Duo Chocolat & Passion Ind.",
+"id_product": 1530009,
+"waste_qty": 2,
+"ca_waste_net": "7.52",
+"recipe_waste_gross": "3.38",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "6.67",
+"net_turnover": "59973.69",
+"sold_qty": "28.000000000",
+"sold_full_product_equivalent": "28.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"product_name": "Duo Framboise & Passion Ind.",
+"id_product": 1530012,
+"waste_qty": 14,
+"ca_waste_net": "52.65",
+"recipe_waste_gross": "16.57",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "8.92",
+"net_turnover": "59973.69",
+"sold_qty": "143.000000000",
+"sold_full_product_equivalent": "143.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "14.0000"
+},
+{
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"product_name": "Merveilleux",
+"id_product": 1530006,
+"waste_qty": 3,
+"ca_waste_net": "11.28",
+"recipe_waste_gross": "6.29",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "1.00",
+"net_turnover": "59973.69",
+"sold_qty": "297.000000000",
+"sold_full_product_equivalent": "297.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 15300,
+"category_name": "Entremets - Individuel",
+"product_name": "Misérable Ind.",
+"id_product": 1530002,
+"waste_qty": 3,
+"ca_waste_net": "11.28",
+"recipe_waste_gross": "5.30",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "2.01",
+"net_turnover": "59973.69",
+"sold_qty": "146.000000000",
+"sold_full_product_equivalent": "146.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+}
+]
+},
+{
+"category_name": "Pain",
+"waste_qty": 5,
+"ca_waste_net": 16.44,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 3075,
+"products": [
+{
+"id_category": 12000,
+"category_name": "Pain",
+"product_name": "Fermier Seigle & Levain ",
+"id_product": 1200005,
+"waste_qty": 2,
+"ca_waste_net": "7.70",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.53",
+"net_turnover": "59973.69",
+"sold_qty": "375.000000000",
+"sold_full_product_equivalent": "375.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 12000,
+"category_name": "Pain",
+"product_name": "Pain Doré",
+"id_product": 1200003,
+"waste_qty": 3,
+"ca_waste_net": "8.74",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.11",
+"net_turnover": "59973.69",
+"sold_qty": "2700.000000000",
+"sold_full_product_equivalent": "2700.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+}
+]
+},
+{
+"category_name": "Pain Tradition",
+"waste_qty": 34,
+"ca_waste_net": 117.79999999999998,
+"recipe_waste_gross": 67.57999999999998,
+"pct_window_ca_over_recipe": 0.11,
+"total_sold_qty": 1382,
+"products": [
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Ciabatta",
+"id_product": 1210010,
+"waste_qty": 1,
+"ca_waste_net": "2.94",
+"recipe_waste_gross": "1.57",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "1.37",
+"net_turnover": "59973.69",
+"sold_qty": "72.000000000",
+"sold_full_product_equivalent": "72.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Focaccia - Aromates",
+"id_product": 1210002,
+"waste_qty": 7,
+"ca_waste_net": "24.37",
+"recipe_waste_gross": "13.14",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "2.24",
+"net_turnover": "59973.69",
+"sold_qty": "305.000000000",
+"sold_full_product_equivalent": "305.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "7.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Focaccia - Olives",
+"id_product": 6700129,
+"waste_qty": 4,
+"ca_waste_net": "13.92",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "7.27",
+"net_turnover": "59973.69",
+"sold_qty": "51.000000000",
+"sold_full_product_equivalent": "51.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Pain Tradition - 4 Céréales",
+"id_product": 1210005,
+"waste_qty": 2,
+"ca_waste_net": "6.96",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.88",
+"net_turnover": "59973.69",
+"sold_qty": "226.000000000",
+"sold_full_product_equivalent": "226.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Pain Tradition - Noisettes ",
+"id_product": 1210003,
+"waste_qty": 2,
+"ca_waste_net": "6.96",
+"recipe_waste_gross": "6.28",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "1.08",
+"net_turnover": "59973.69",
+"sold_qty": "183.000000000",
+"sold_full_product_equivalent": "183.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Pain Tradition - Noix et Raisins",
+"id_product": 1210011,
+"waste_qty": 4,
+"ca_waste_net": "13.92",
+"recipe_waste_gross": "10.18",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "1.97",
+"net_turnover": "59973.69",
+"sold_qty": "199.000000000",
+"sold_full_product_equivalent": "199.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Pain Tradition - Oignons et Lardons ",
+"id_product": 1210004,
+"waste_qty": 9,
+"ca_waste_net": "31.33",
+"recipe_waste_gross": "24.74",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "6.34",
+"net_turnover": "59973.69",
+"sold_qty": "133.000000000",
+"sold_full_product_equivalent": "133.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "9.0000"
+},
+{
+"id_category": 12100,
+"category_name": "Pain Tradition",
+"product_name": "Pain Tradition - Olives",
+"id_product": 1210006,
+"waste_qty": 5,
+"ca_waste_net": "17.40",
+"recipe_waste_gross": "11.67",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "2.29",
+"net_turnover": "59973.69",
+"sold_qty": "213.000000000",
+"sold_full_product_equivalent": "213.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "5.0000"
+}
+]
+},
+{
+"category_name": "Petite Boulangerie",
+"waste_qty": 251,
+"ca_waste_net": 387.62,
+"recipe_waste_gross": 97.57,
+"pct_window_ca_over_recipe": 0.16,
+"total_sold_qty": 16769,
+"products": [
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Baguette Poivre & Sel ",
+"id_product": 1300023,
+"waste_qty": 16,
+"ca_waste_net": "43.66",
+"recipe_waste_gross": "25.81",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "3.43",
+"net_turnover": "59973.69",
+"sold_qty": "450.000000000",
+"sold_full_product_equivalent": "450.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "16.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Baguette Tradition 500 g.",
+"id_product": 1300003,
+"waste_qty": 13,
+"ca_waste_net": "30.55",
+"recipe_waste_gross": "19.64",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "0.28",
+"net_turnover": "59973.69",
+"sold_qty": "4641.000000000",
+"sold_full_product_equivalent": "4641.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "damage",
+"top_reason_count": "10.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Brioche tressée Raisin",
+"id_product": 6700171,
+"waste_qty": 14,
+"ca_waste_net": "77.74",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "28.57",
+"net_turnover": "59973.69",
+"sold_qty": "35.000000000",
+"sold_full_product_equivalent": "35.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "14.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Brioche tressée au sucre perlé",
+"id_product": 1300005,
+"waste_qty": 1,
+"ca_waste_net": "5.55",
+"recipe_waste_gross": "2.82",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "2.56",
+"net_turnover": "59973.69",
+"sold_qty": "38.000000000",
+"sold_full_product_equivalent": "38.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Cinnamon rolls",
+"id_product": 1300018,
+"waste_qty": 13,
+"ca_waste_net": "47.71",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "3.11",
+"net_turnover": "59973.69",
+"sold_qty": "405.000000000",
+"sold_full_product_equivalent": "405.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "13.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Pistolet à l'Ancienne",
+"id_product": 1300001,
+"waste_qty": 48,
+"ca_waste_net": "45.13",
+"recipe_waste_gross": "14.97",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "0.97",
+"net_turnover": "59973.69",
+"sold_qty": "4911.000000000",
+"sold_full_product_equivalent": "4911.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "48.0000"
+},
+{
+"id_category": 13000,
+"category_name": "Petite Boulangerie",
+"product_name": "Sandwich",
+"id_product": 1300012,
+"waste_qty": 146,
+"ca_waste_net": "137.28",
+"recipe_waste_gross": "34.33",
+"pct_window_ca_over_recipe": "0.06",
+"pct_waste_to_sold": "2.27",
+"net_turnover": "59973.69",
+"sold_qty": "6289.000000000",
+"sold_full_product_equivalent": "6289.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "146.0000"
+}
+]
+},
+{
+"category_name": "Plat Prepare - Chaud",
+"waste_qty": 3,
+"ca_waste_net": 36.38,
+"recipe_waste_gross": 21,
+"pct_window_ca_over_recipe": 0.04,
+"total_sold_qty": 24,
+"products": [
+{
+"id_category": 21100,
+"category_name": "Plat Prepare - Chaud",
+"product_name": "Lasagne Jambon & Bolognaise ",
+"id_product": 2110014,
+"waste_qty": 3,
+"ca_waste_net": "36.38",
+"recipe_waste_gross": "21.00",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "11.11",
+"net_turnover": "59973.69",
+"sold_qty": "24.000000000",
+"sold_full_product_equivalent": "24.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+}
+]
+},
+{
+"category_name": "Quiches",
+"waste_qty": 12,
+"ca_waste_net": 181.10999999999999,
+"recipe_waste_gross": 133.89,
+"pct_window_ca_over_recipe": 0.22,
+"total_sold_qty": 345,
+"products": [
+{
+"id_category": 14100,
+"category_name": "Quiches",
+"product_name": "Quiche Lorraine",
+"id_product": 1410003,
+"waste_qty": 9,
+"ca_waste_net": "136.37",
+"recipe_waste_gross": "126.91",
+"pct_window_ca_over_recipe": "0.21",
+"pct_waste_to_sold": "4.46",
+"net_turnover": "59973.69",
+"sold_qty": "193.000000000",
+"sold_full_product_equivalent": "193.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "9.0000"
+},
+{
+"id_category": 14100,
+"category_name": "Quiches",
+"product_name": "Quiche Montagnarde",
+"id_product": 1410012,
+"waste_qty": 1,
+"ca_waste_net": "14.95",
+"recipe_waste_gross": "6.98",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "1.05",
+"net_turnover": "59973.69",
+"sold_qty": "94.250000000",
+"sold_full_product_equivalent": "94.250000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 14100,
+"category_name": "Quiches",
+"product_name": "Tian de Legumes ",
+"id_product": 1410008,
+"waste_qty": 2,
+"ca_waste_net": "29.79",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "3.35",
+"net_turnover": "59973.69",
+"sold_qty": "57.750000000",
+"sold_full_product_equivalent": "57.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+}
+]
+},
+{
+"category_name": "Saint-Valentin",
+"waste_qty": 6,
+"ca_waste_net": 22.01,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 137,
+"products": [
+{
+"id_category": 81121,
+"category_name": "Saint-Valentin",
+"product_name": "Coeur Crookie",
+"id_product": 6700165,
+"waste_qty": 6,
+"ca_waste_net": "22.01",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "4.20",
+"net_turnover": "59973.69",
+"sold_qty": "137.000000000",
+"sold_full_product_equivalent": "137.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "6.0000"
+}
+]
+},
+{
+"category_name": "Salades",
+"waste_qty": 48,
+"ca_waste_net": 504.1700000000001,
+"recipe_waste_gross": 74.33,
+"pct_window_ca_over_recipe": 0.12,
+"total_sold_qty": 387,
+"products": [
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Poke Poulet Classique ",
+"id_product": 2130012,
+"waste_qty": 3,
+"ca_waste_net": "30.75",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "4.11",
+"net_turnover": "59973.69",
+"sold_qty": "70.000000000",
+"sold_full_product_equivalent": "70.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Poke Poulet Effiloché",
+"id_product": 2130013,
+"waste_qty": 7,
+"ca_waste_net": "70.97",
+"recipe_waste_gross": "22.15",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "25.00",
+"net_turnover": "59973.69",
+"sold_qty": "21.000000000",
+"sold_full_product_equivalent": "21.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "7.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Poke Saumon",
+"id_product": 2130014,
+"waste_qty": 5,
+"ca_waste_net": "60.29",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "3.65",
+"net_turnover": "59973.69",
+"sold_qty": "132.000000000",
+"sold_full_product_equivalent": "132.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "5.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Salade Campagnarde",
+"id_product": 2130001,
+"waste_qty": 5,
+"ca_waste_net": "51.28",
+"recipe_waste_gross": "16.39",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "22.73",
+"net_turnover": "59973.69",
+"sold_qty": "17.000000000",
+"sold_full_product_equivalent": "17.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "5.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Salade Grecque",
+"id_product": 2130005,
+"waste_qty": 15,
+"ca_waste_net": "153.83",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "26.32",
+"net_turnover": "59973.69",
+"sold_qty": "42.000000000",
+"sold_full_product_equivalent": "42.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "15.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Salade Italienne",
+"id_product": 2130002,
+"waste_qty": 3,
+"ca_waste_net": "30.75",
+"recipe_waste_gross": "13.42",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "18.75",
+"net_turnover": "59973.69",
+"sold_qty": "13.000000000",
+"sold_full_product_equivalent": "13.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Salade Poulet & Parmesan",
+"id_product": 2130004,
+"waste_qty": 8,
+"ca_waste_net": "82.01",
+"recipe_waste_gross": "22.37",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "9.09",
+"net_turnover": "59973.69",
+"sold_qty": "80.000000000",
+"sold_full_product_equivalent": "80.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "8.0000"
+},
+{
+"id_category": 21300,
+"category_name": "Salades",
+"product_name": "Salades Legumes de Saisons",
+"id_product": 6700133,
+"waste_qty": 2,
+"ca_waste_net": "24.29",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "14.29",
+"net_turnover": "59973.69",
+"sold_qty": "12.000000000",
+"sold_full_product_equivalent": "12.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+}
+]
+},
+{
+"category_name": "Sandwiches garnis",
+"waste_qty": 53,
+"ca_waste_net": 263.32,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 3773,
+"products": [
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Américain Maison",
+"id_product": 2300004,
+"waste_qty": 4,
+"ca_waste_net": "20.69",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.85",
+"net_turnover": "59973.69",
+"sold_qty": "465.000000000",
+"sold_full_product_equivalent": "465.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Boulette Liégoise",
+"id_product": 2300007,
+"waste_qty": 3,
+"ca_waste_net": "14.67",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "2.88",
+"net_turnover": "59973.69",
+"sold_qty": "101.000000000",
+"sold_full_product_equivalent": "101.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Brie, Pommes & Miel",
+"id_product": 2300013,
+"waste_qty": 2,
+"ca_waste_net": "10.35",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "1.49",
+"net_turnover": "59973.69",
+"sold_qty": "132.000000000",
+"sold_full_product_equivalent": "132.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Club",
+"id_product": 2300016,
+"waste_qty": 3,
+"ca_waste_net": "14.67",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.28",
+"net_turnover": "59973.69",
+"sold_qty": "1057.000000000",
+"sold_full_product_equivalent": "1057.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Italien ",
+"id_product": 2300003,
+"waste_qty": 18,
+"ca_waste_net": "88.04",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "2.74",
+"net_turnover": "59973.69",
+"sold_qty": "639.000000000",
+"sold_full_product_equivalent": "639.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "18.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Omelette & Lardons",
+"id_product": 2300002,
+"waste_qty": 9,
+"ca_waste_net": "46.45",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "3.67",
+"net_turnover": "59973.69",
+"sold_qty": "236.000000000",
+"sold_full_product_equivalent": "236.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "9.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Poulet Curry",
+"id_product": 2300005,
+"waste_qty": 7,
+"ca_waste_net": "34.24",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "3.76",
+"net_turnover": "59973.69",
+"sold_qty": "179.000000000",
+"sold_full_product_equivalent": "179.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "7.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Poulet César",
+"id_product": 2300001,
+"waste_qty": 3,
+"ca_waste_net": "14.66",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.69",
+"net_turnover": "59973.69",
+"sold_qty": "429.000000000",
+"sold_full_product_equivalent": "429.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Thon",
+"id_product": 2300010,
+"waste_qty": 3,
+"ca_waste_net": "14.66",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.70",
+"net_turnover": "59973.69",
+"sold_qty": "426.000000000",
+"sold_full_product_equivalent": "426.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "3.0000"
+},
+{
+"id_category": 23000,
+"category_name": "Sandwiches garnis",
+"product_name": "Tomates & Mozzarella",
+"id_product": 2300011,
+"waste_qty": 1,
+"ca_waste_net": "4.89",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.91",
+"net_turnover": "59973.69",
+"sold_qty": "109.000000000",
+"sold_full_product_equivalent": "109.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+}
+]
+},
+{
+"category_name": "Soupes",
+"waste_qty": 18,
+"ca_waste_net": 82.98,
+"recipe_waste_gross": 101.87,
+"pct_window_ca_over_recipe": 0.17,
+"total_sold_qty": 312,
+"products": [
+{
+"id_category": 21200,
+"category_name": "Soupes",
+"product_name": "Soupe Carotte & Gigembre",
+"id_product": 2120009,
+"waste_qty": 8,
+"ca_waste_net": "36.88",
+"recipe_waste_gross": "52.38",
+"pct_window_ca_over_recipe": "0.09",
+"pct_waste_to_sold": "7.34",
+"net_turnover": "59973.69",
+"sold_qty": "101.000000000",
+"sold_full_product_equivalent": "101.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "8.0000"
+},
+{
+"id_category": 21200,
+"category_name": "Soupes",
+"product_name": "Soupe Courgette",
+"id_product": 2120013,
+"waste_qty": 4,
+"ca_waste_net": "18.44",
+"recipe_waste_gross": "15.86",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "3.36",
+"net_turnover": "59973.69",
+"sold_qty": "115.000000000",
+"sold_full_product_equivalent": "115.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 21200,
+"category_name": "Soupes",
+"product_name": "Soupe Potiron & Citron",
+"id_product": 2120004,
+"waste_qty": 4,
+"ca_waste_net": "18.44",
+"recipe_waste_gross": "29.60",
+"pct_window_ca_over_recipe": "0.05",
+"pct_waste_to_sold": "4.88",
+"net_turnover": "59973.69",
+"sold_qty": "78.000000000",
+"sold_full_product_equivalent": "78.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 21200,
+"category_name": "Soupes",
+"product_name": "Soupe Tomate & Boulettes",
+"id_product": 2120008,
+"waste_qty": 2,
+"ca_waste_net": "9.22",
+"recipe_waste_gross": "4.03",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "10.00",
+"net_turnover": "59973.69",
+"sold_qty": "18.000000000",
+"sold_full_product_equivalent": "18.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+}
+]
+},
+{
+"category_name": "Tartes – Ø 28 cm",
+"waste_qty": 19,
+"ca_waste_net": 406.97999999999996,
+"recipe_waste_gross": 125.08999999999997,
+"pct_window_ca_over_recipe": 0.21,
+"total_sold_qty": 1422.375,
+"products": [
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Abricot",
+"id_product": 6700237,
+"waste_qty": 1,
+"ca_waste_net": "20.93",
+"recipe_waste_gross": "6.33",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "2.74",
+"net_turnover": "59973.69",
+"sold_qty": "35.500000000",
+"sold_full_product_equivalent": "35.500000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Abricot & Cerise",
+"id_product": 6700238,
+"waste_qty": 1,
+"ca_waste_net": "20.59",
+"recipe_waste_gross": "7.33",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "2.05",
+"net_turnover": "59973.69",
+"sold_qty": "47.750000000",
+"sold_full_product_equivalent": "47.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Abricot & Rhubarbe",
+"id_product": 6700239,
+"waste_qty": 2,
+"ca_waste_net": "46.41",
+"recipe_waste_gross": "12.65",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "5.16",
+"net_turnover": "59973.69",
+"sold_qty": "36.750000000",
+"sold_full_product_equivalent": "36.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Brookie",
+"id_product": 6700231,
+"waste_qty": 2,
+"ca_waste_net": "35.05",
+"recipe_waste_gross": "12.37",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "0.70",
+"net_turnover": "59973.69",
+"sold_qty": "212.750000000",
+"sold_full_product_equivalent": "212.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.5000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Brownies",
+"id_product": 6700230,
+"waste_qty": 1,
+"ca_waste_net": "24.82",
+"recipe_waste_gross": "10.61",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "0.31",
+"net_turnover": "59973.69",
+"sold_qty": "317.875000000",
+"sold_full_product_equivalent": "317.875000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Cerise",
+"id_product": 6700234,
+"waste_qty": 2,
+"ca_waste_net": "43.87",
+"recipe_waste_gross": "18.38",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "1.88",
+"net_turnover": "59973.69",
+"sold_qty": "104.250000000",
+"sold_full_product_equivalent": "104.250000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Frangipane & Abricots",
+"id_product": 6700240,
+"waste_qty": 1,
+"ca_waste_net": "25.18",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "1.84",
+"net_turnover": "59973.69",
+"sold_qty": "53.250000000",
+"sold_full_product_equivalent": "53.250000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "damage",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Fromage",
+"id_product": 6700233,
+"waste_qty": 2,
+"ca_waste_net": "47.51",
+"recipe_waste_gross": "10.38",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "1.21",
+"net_turnover": "59973.69",
+"sold_qty": "163.500000000",
+"sold_full_product_equivalent": "163.500000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Groseille",
+"id_product": 6700242,
+"waste_qty": 2,
+"ca_waste_net": "36.48",
+"recipe_waste_gross": "16.83",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "4.22",
+"net_turnover": "59973.69",
+"sold_qty": "39.750000000",
+"sold_full_product_equivalent": "39.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.7500"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Moelleux au chocolat",
+"id_product": 6700243,
+"waste_qty": 1,
+"ca_waste_net": "11.70",
+"recipe_waste_gross": "4.68",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "0.37",
+"net_turnover": "59973.69",
+"sold_qty": "134.750000000",
+"sold_full_product_equivalent": "134.750000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "0.5000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Plusieurs Fruits",
+"id_product": 6700283,
+"waste_qty": 2,
+"ca_waste_net": "46.82",
+"recipe_waste_gross": "12.30",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "18.18",
+"net_turnover": "59973.69",
+"sold_qty": "9.000000000",
+"sold_full_product_equivalent": "9.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Pommes Tranches",
+"id_product": 6700228,
+"waste_qty": 2,
+"ca_waste_net": "41.99",
+"recipe_waste_gross": "12.30",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "1.52",
+"net_turnover": "59973.69",
+"sold_qty": "129.250000000",
+"sold_full_product_equivalent": "129.250000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "2.0000"
+},
+{
+"id_category": 81125,
+"category_name": "Tartes – Ø 28 cm",
+"product_name": "Riz",
+"id_product": 6700246,
+"waste_qty": 0,
+"ca_waste_net": "5.63",
+"recipe_waste_gross": "0.93",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.18",
+"net_turnover": "59973.69",
+"sold_qty": "138.000000000",
+"sold_full_product_equivalent": "138.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "0.2500"
+}
+]
+},
+{
+"category_name": "Tartocake - 22Ø",
+"waste_qty": 1,
+"ca_waste_net": 23.19,
+"recipe_waste_gross": 0,
+"pct_window_ca_over_recipe": 0,
+"total_sold_qty": 5.25,
+"products": [
+{
+"id_category": 11400,
+"category_name": "Tartocake - 22Ø",
+"product_name": "TartoCake - Cerise & Pistache",
+"id_product": 6700124,
+"waste_qty": 1,
+"ca_waste_net": "23.19",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "16.00",
+"net_turnover": "59973.69",
+"sold_qty": "5.250000000",
+"sold_full_product_equivalent": "5.250000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "1.0000"
+}
+]
+},
+{
+"category_name": "Viennoiserie Ind.",
+"waste_qty": 389,
+"ca_waste_net": 767.52,
+"recipe_waste_gross": 253.3,
+"pct_window_ca_over_recipe": 0.42,
+"total_sold_qty": 22351,
+"products": [
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Baulus",
+"id_product": 1610008,
+"waste_qty": 26,
+"ca_waste_net": "53.83",
+"recipe_waste_gross": "20.97",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "3.29",
+"net_turnover": "59973.69",
+"sold_qty": "764.000000000",
+"sold_full_product_equivalent": "764.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "26.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Couque au Beurre",
+"id_product": 6700170,
+"waste_qty": 84,
+"ca_waste_net": "150.09",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "5.00",
+"net_turnover": "59973.69",
+"sold_qty": "1596.000000000",
+"sold_full_product_equivalent": "1596.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "84.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Couque à la Crème",
+"id_product": 1610010,
+"waste_qty": 4,
+"ca_waste_net": "13.16",
+"recipe_waste_gross": "0.00",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "1.29",
+"net_turnover": "59973.69",
+"sold_qty": "306.000000000",
+"sold_full_product_equivalent": "306.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Croissant",
+"id_product": 1610006,
+"waste_qty": 41,
+"ca_waste_net": "65.51",
+"recipe_waste_gross": "30.37",
+"pct_window_ca_over_recipe": "0.05",
+"pct_waste_to_sold": "0.78",
+"net_turnover": "59973.69",
+"sold_qty": "5213.000000000",
+"sold_full_product_equivalent": "5213.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "41.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Croissant Amandes",
+"id_product": 1610001,
+"waste_qty": 28,
+"ca_waste_net": "68.41",
+"recipe_waste_gross": "26.88",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "5.75",
+"net_turnover": "59973.69",
+"sold_qty": "459.000000000",
+"sold_full_product_equivalent": "459.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "28.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Croissant Sucré",
+"id_product": 1600001,
+"waste_qty": 9,
+"ca_waste_net": "15.23",
+"recipe_waste_gross": "6.67",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "1.02",
+"net_turnover": "59973.69",
+"sold_qty": "875.000000000",
+"sold_full_product_equivalent": "875.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "9.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Crookie",
+"id_product": 1610011,
+"waste_qty": 19,
+"ca_waste_net": "46.42",
+"recipe_waste_gross": "14.77",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "4.71",
+"net_turnover": "59973.69",
+"sold_qty": "384.000000000",
+"sold_full_product_equivalent": "384.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "19.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Gosette Pomme",
+"id_product": 1610007,
+"waste_qty": 37,
+"ca_waste_net": "90.42",
+"recipe_waste_gross": "38.04",
+"pct_window_ca_over_recipe": "0.06",
+"pct_waste_to_sold": "6.10",
+"net_turnover": "59973.69",
+"sold_qty": "570.000000000",
+"sold_full_product_equivalent": "570.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "37.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Huit",
+"id_product": 1610005,
+"waste_qty": 41,
+"ca_waste_net": "84.88",
+"recipe_waste_gross": "41.98",
+"pct_window_ca_over_recipe": "0.07",
+"pct_waste_to_sold": "4.08",
+"net_turnover": "59973.69",
+"sold_qty": "965.000000000",
+"sold_full_product_equivalent": "965.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "41.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Pain au Chocolat",
+"id_product": 1610004,
+"waste_qty": 20,
+"ca_waste_net": "31.97",
+"recipe_waste_gross": "17.06",
+"pct_window_ca_over_recipe": "0.03",
+"pct_waste_to_sold": "0.34",
+"net_turnover": "59973.69",
+"sold_qty": "5934.000000000",
+"sold_full_product_equivalent": "5934.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "20.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Pain au Chocolat Nappé",
+"id_product": 1610009,
+"waste_qty": 6,
+"ca_waste_net": "10.72",
+"recipe_waste_gross": "5.44",
+"pct_window_ca_over_recipe": "0.01",
+"pct_waste_to_sold": "0.18",
+"net_turnover": "59973.69",
+"sold_qty": "3418.000000000",
+"sold_full_product_equivalent": "3418.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "6.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Suisse",
+"id_product": 1610002,
+"waste_qty": 31,
+"ca_waste_net": "64.17",
+"recipe_waste_gross": "25.90",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "2.45",
+"net_turnover": "59973.69",
+"sold_qty": "1236.000000000",
+"sold_full_product_equivalent": "1236.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "29.0000"
+},
+{
+"id_category": 16100,
+"category_name": "Viennoiserie Ind.",
+"product_name": "Tortillon",
+"id_product": 1610003,
+"waste_qty": 43,
+"ca_waste_net": "72.71",
+"recipe_waste_gross": "25.22",
+"pct_window_ca_over_recipe": "0.04",
+"pct_waste_to_sold": "6.38",
+"net_turnover": "59973.69",
+"sold_qty": "631.000000000",
+"sold_full_product_equivalent": "631.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "43.0000"
+}
+]
+},
+{
+"category_name": "Viennoiserie réduction ",
+"waste_qty": 139,
+"ca_waste_net": 154.9,
+"recipe_waste_gross": 79.93999999999998,
+"pct_window_ca_over_recipe": 0.13,
+"total_sold_qty": 8491.997,
+"products": [
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Chocolat",
+"id_product": 1620003,
+"waste_qty": 23,
+"ca_waste_net": "25.64",
+"recipe_waste_gross": "12.28",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "0.97",
+"net_turnover": "59973.69",
+"sold_qty": "2338.000000000",
+"sold_full_product_equivalent": "2338.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "23.0000"
+},
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Chocolat Nappé",
+"id_product": 1620010,
+"waste_qty": 4,
+"ca_waste_net": "4.52",
+"recipe_waste_gross": "2.35",
+"pct_window_ca_over_recipe": "0.00",
+"pct_waste_to_sold": "0.45",
+"net_turnover": "59973.69",
+"sold_qty": "885.000000000",
+"sold_full_product_equivalent": "885.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "4.0000"
+},
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Croissant",
+"id_product": 1620005,
+"waste_qty": 26,
+"ca_waste_net": "29.11",
+"recipe_waste_gross": "11.39",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "1.01",
+"net_turnover": "59973.69",
+"sold_qty": "2552.998000000",
+"sold_full_product_equivalent": "2552.998000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "26.0000"
+},
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Frangipane",
+"id_product": 1620007,
+"waste_qty": 21,
+"ca_waste_net": "23.44",
+"recipe_waste_gross": "14.43",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "1.87",
+"net_turnover": "59973.69",
+"sold_qty": "1103.000000000",
+"sold_full_product_equivalent": "1103.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "21.0000"
+},
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Huit",
+"id_product": 1620001,
+"waste_qty": 24,
+"ca_waste_net": "26.70",
+"recipe_waste_gross": "11.93",
+"pct_window_ca_over_recipe": "0.02",
+"pct_waste_to_sold": "2.89",
+"net_turnover": "59973.69",
+"sold_qty": "807.000000000",
+"sold_full_product_equivalent": "807.000000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "24.0000"
+},
+{
+"id_category": 16200,
+"category_name": "Viennoiserie réduction ",
+"product_name": "Mini - Pomme",
+"id_product": 1620006,
+"waste_qty": 41,
+"ca_waste_net": "45.49",
+"recipe_waste_gross": "27.56",
+"pct_window_ca_over_recipe": "0.05",
+"pct_waste_to_sold": "4.84",
+"net_turnover": "59973.69",
+"sold_qty": "805.999000000",
+"sold_full_product_equivalent": "805.999000000",
+"total_sold_quantity": "19139.500000000",
+"top_reason": "expiration",
+"top_reason_count": "41.0000"
+}
+]
+}
+],
+"period_summary": {
+"net_turnover": "59973.69",
+"total_sold_quantity": "19139.500000000",
+"total_waste_qty": 1061,
+"total_ca_waste_net": 3271.7199999999993,
+"total_recipe_waste_gross": 1015.8799999999997,
+"pct_window_ca_over_recipe": 1.69,
+"wasted_products_sold_quantity": 67191.622,
+"total_sold_products_qty": 1722555
+}
+}
+}

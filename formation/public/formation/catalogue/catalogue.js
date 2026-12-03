@@ -212,14 +212,18 @@
      planning), accepte un début de mot et une faute de frappe, et classe titre d'abord, puis onglet et page, puis
      résumé. « / » met le curseur dans la recherche, Entrée ouvre le premier résultat, Échap l'efface. */
   var VNIV = { page: { fr: 'Page', nl: 'Pagina' }, onglet: { fr: 'Onglet', nl: 'Tabblad' }, fonction: { fr: 'Fonction', nl: 'Functie' } };
-  // Les sections et les pages du rail du dashboard, dans son ordre (panel/public/dashboard/dashboard.js, RAIL).
+  // Les sections et les pages du rail du dashboard, dans son ordre (panel/public/dashboard/dashboard.js, RAIL). Le
+  // 03/12/2026 (étape 1 du transfert de TF Buddy) : Production, Livraison, Achats › Réclamations, « Se former et aide » ;
+  // module 2 (03/12/2026) : Les chiffres › Caisse.
   var VSECTIONS = [
     { s: { fr: 'En haut du rail', nl: 'Bovenaan' }, p: [['boite', 'Boîte mail'], ['assistant', 'Assistant IA']] },
-    { s: { fr: 'La journée', nl: 'De dag' }, p: [['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['primes', 'Primes']] },
-    { s: { fr: 'Les chiffres', nl: 'De cijfers' }, p: [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie']] },
+    { s: { fr: 'La journée', nl: 'De dag' }, p: [['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['primes', 'Primes']] },
+    { s: { fr: 'Livraison', nl: 'Levering' }, p: [['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux']] },
+    { s: { fr: 'Les chiffres', nl: 'De cijfers' }, p: [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie']] },
     { s: { fr: 'Vendre', nl: 'Verkopen' }, p: [['analyse', 'Analyse'], ['produits', 'Produits'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence']] },
-    { s: { fr: 'Marketing', nl: 'Marketing' }, p: [['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue']] },
-    { s: { fr: 'Se former', nl: 'Leren' }, p: [['formation', 'Formations et suivi']] },
+    { s: { fr: 'Achats', nl: 'Aankopen' }, p: [['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations']] },
+    { s: { fr: 'Marketing', nl: 'Marketing' }, p: [['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande']] },
+    { s: { fr: 'Se former et aide', nl: 'Leren en hulp' }, p: [['formation', 'Formations et suivi']] },
     { s: { fr: 'En bas du rail', nl: 'Onderaan' }, p: [['coffre', 'Mon coffre-fort'], ['mails', 'Paramètres']] },
   ];
   /* Les COLLECTIONS (26/11/2026, Sam : « vidéo d'utilisation du dashboard, vidéo de production… ») : le dashboard (le
@@ -234,7 +238,7 @@
   function vSlug(s) { return vNorm(s).replace(/ /g, '-') || 'autres'; }
   var RACINE_SITE = new URL('../../', location.href).href;   // le site : le catalogue vit sous formation/catalogue/
   VNIV.video = { fr: 'Vidéo', nl: 'Video' };
-  var VALIAS = { jour: 'ops', trimestre: 'annee', frais: 'tresorerie', reclamation: 'ops' };
+  var VALIAS = { jour: 'ops', trimestre: 'annee', frais: 'tresorerie' };
   var VTYPES = [['tout', { fr: 'Tout', nl: 'Alles' }], ['page', { fr: 'Pages', nl: 'Pagina’s' }], ['onglet', { fr: 'Onglets', nl: 'Tabbladen' }],
     ['fonction', { fr: 'Fonctions', nl: 'Functies' }], ['formation', { fr: 'Formations', nl: 'Opleidingen' }], ['nouveau', { fr: 'Nouveautés', nl: 'Nieuw' }]];
   // Des mots qui se valent pour chercher (un mot tapé trouve aussi les autres de son groupe).

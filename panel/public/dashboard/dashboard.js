@@ -24,19 +24,29 @@
   const EMBED_PM = q.get('embed') === 'promos';
   // Les quatre pages du groupe Livraison du rail (03/12/2026, livraison.js).
   const LIV_VUES = ['tournees', 'sites', 'bureaux', 'membres'];
+  // Les trois pages Achats du rail (03/12/2026, achats.js) ; Réclamations › Hors produit est aussi de ce module.
+  const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
+  const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
     livN: { sites: 0, bureaux: 0 },
+    // Achats (03/12/2026) : les nombres du rail (commandes à réceptionner, minimums à corriger), l'onglet ouvert (?ao=) et
+    // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
+    achN: {}, achOng: q.get('ao') || null,
+    // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
     levVue: (function () { try { return ['annee', 'cumul'].includes(localStorage.getItem('db.levVue')) ? 'annee' : 'mois'; } catch (e) { return 'mois'; } })(),
     opPro: (function () { try { return localStorage.getItem('db.opPro') === 'combi' ? 'combi' : 'sep'; } catch (e) { return 'sep'; } })(),
     stockOuvert: false, stockVues: null, cmdOuvert: false, invOuvert: false, cmdListeOuvert: false,
-    ppOnglet: ['plan', 'suivi', 'params'].includes(q.get('onglet')) ? q.get('onglet') : 'plan', ppEdit: null, ppOuvert: {}, ppMsg: null, ppEnvoi: false,
+    ppOnglet: ['plan', 'suivi', 'params'].includes(q.get('onglet')) ? q.get('onglet') : 'plan', ppEdit: null,
+    // Production dans le rail (03/12/2026) : la page de l'application /production ouverte, et le jour qu'elle a choisi.
+    pfPage: ['params', 'modele', 'plan', 'cloture', 'retours', 'fours'].includes(q.get('pf')) ? q.get('pf') : 'plan', pfDate: null, ppOuvert: {}, ppMsg: null, ppEnvoi: false,
     noteOuvert: false, noteBrouillon: null, noteEtat: null, objOuvert: false, promoOuvert: false, proOuvert: false, coCanal: null,
     a4: null, a4Vise: false,
     anQ: null, anPli: {},
@@ -175,12 +185,21 @@
     if (S.vue === 'clients') { rendre(); if (force && window.DashClients) { window.DashClients.relire(); } return; }
     // Livraison (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (livraison.js) ; « ↻ Relire » relit les tournées.
     if (LIV_VUES.includes(S.vue)) { rendre(); if (force && window.DashLivraison) { window.DashLivraison.relire(); } return; }
+    // Achats (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (achats.js) ; « ↻ Relire » relit l'onglet ouvert.
+    if (ACH_VUES.includes(S.vue) || (S.vue === 'reclamation' && S.rcOng === 'hors')) { rendre(); if (force && window.DashAchats) { window.DashAchats.relire(); } return; }
+    // Caisse (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (caisse.js) ; « ↻ Relire » relit l'onglet ouvert.
+    if (S.vue === 'caisse') { rendre(); if (force && window.DashCaisse) { window.DashCaisse.relire(); } return; }
+    if (S.vue === 'factures') { rendre(); if (force && window.DashFactures) { window.DashFactures.relire(); } return; }
+    // Rapports (03/12/2026) : le module lit lui-même dans TF Buddy (rapports.js) ; « ↻ Relire » relit l'onglet ouvert.
+    if (S.vue === 'rapports') { rendre(); if (force && window.DashRapports) { window.DashRapports.relire(); } return; }
     // L'assistant en pleine page (17/11/2026) : il lit ses questions et ses modèles ; les chiffres, il les lit à la question.
     if (S.vue === 'assistant') { if (!IA.modeles) { iaModelesLire(); } rendre(); return; }
     // La réclamation fournisseur (téléphone) : la liste du magasin, et ce
     // qu'il faut pour en écrire une — produits, livraisons, motifs.
     if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); lireAux(cleRCR(), cheminRCR(), force); rendre(); return; }
-    if (S.vue === 'production') { lireAux(clePP(), cheminPP(), force); rendre(); return; }
+    // Production (03/12/2026) : au bureau, l'application /production lit elle-même ; « ↻ Relire » la recharge. Le plan
+    // d'avant (production/plan) ne se lit plus que pour l'écran intégré au cockpit (?embed=1).
+    if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }
     // Les temps morts : une lecture, le jour et sa semaine (07/11/2026).
     // Les tâches et les checklists du magasin (08/11/2026) : la semaine jour par jour, les photos et les retours du contrôle.
     if (S.vue === 'taches') { tjCharger(force); rendre(); return; }
@@ -197,6 +216,7 @@
       rendre(); if (force && window.DashTresorerie) { window.DashTresorerie.relire(); } return;
     }
     // L'onglet Produits (11/11/2026) : une lecture, les 13 dernières semaines du magasin.
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { rendre(); if (force && window.DashProduits) { window.DashProduits.relire(); } return; }
     if (S.vue === 'produits') { lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux(clePD(), cheminPD(), force); rendre(); return; }
     if (S.vue === 'morts') { lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux(cleTM(), cheminTM(), force); rendre(); return; }
     // Les primes de l'équipe (30/10/2026) : le mois ou l'année, rien d'autre.
@@ -284,6 +304,17 @@
     S.vue = vue; S.intention = intention || null; S.heure = null; S.jourH = null; S.anQ = null;
     // « Son historique » depuis la fiche d'un particulier (clients.js, 28/11/2026) : la fiche Fidélité de ce client.
     if (vue === 'fidelite' && intention && intention.fdClient) { S.fdClient = String(intention.fdClient); S.intention = null; }
+    // « réclamer » depuis Achats › Reçues (03/12/2026) : Réclamations › Produits, la matière et la livraison déjà choisies.
+    if (vue === 'reclamation') {
+      S.rcOng = intention && intention.hors ? 'hors' : 'produits';
+      if (intention && intention.matiere) { S.rc = Object.assign(rcNeuf(), { matiere: intention.matiere, livraison: intention.livraison || null }); S.rcMode = 'saisie'; S.rcFait = null; }
+      S.intention = null;
+    }
+    if (ACH_VUES.includes(vue)) { S.achOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'caisse') { S.caiOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'factures') { S.facOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'rapports') { S.rptOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
   }
   /** Les non-lus de la boîte mail du magasin, sur l'entrée du rail (null : boîte non reliée ou fermée sur cet appareil). */
@@ -293,6 +324,13 @@
     const u = new URL(location.href);
     u.searchParams.set('shop', S.shop); u.searchParams.set('vue', S.vue); u.searchParams.set('date', S.date);
     if (EMBED) { u.searchParams.set('onglet', S.ppOnglet); }
+    if (S.vue === 'production' && !EMBED) { u.searchParams.set('pf', S.pfPage); } else { u.searchParams.delete('pf'); }
+    if (ACH_VUES.includes(S.vue) && S.achOng) { u.searchParams.set('ao', S.achOng); } else { u.searchParams.delete('ao'); }
+    if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
+    if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
+    if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
+    if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
     if (EMBED_PM) { u.searchParams.delete('date'); u.searchParams.delete('ouvrir'); }
     if (estMobile() && S.vue === 'jour') { u.searchParams.set('mo', S.mo); } else { u.searchParams.delete('mo'); }
     if (S.vue === 'fidelite' && S.fdClient) { u.searchParams.set('client', S.fdClient); } else { u.searchParams.delete('client'); }
@@ -1341,6 +1379,8 @@
     const o = hdOuvertes();
     h += `<div class="ma-rc2"><button type="button" class="ma-rc" data-vue="reclamation" title="Réclamer un produit au fournisseur">✎ Réclamation</button>`
       + `<button type="button" class="ma-rc hd-rc" data-iaouvrir="d" title="Une demande au bureau${o ? ' · ' + o + ' ouverte' + (o > 1 ? 's' : '') : ''}">✉ Demande au bureau${o ? ` <span class="hd-b">${o}</span>` : ''}</button></div>`;
+    // L'inventaire (03/12/2026, défaut 8 de la maquette Achats) : au téléphone, en chambre froide — saisir ou scanner.
+    h += `<button type="button" class="ma-rc ma-inv" data-vue="stock" title="Compter le stock : saisir ou scanner">▤ Inventaire</button>`;
     return h;
   }
   /** La carte du jour de l'onglet Contrôle (téléphone) : les contrôles en photo comptés comme le carrousel les montre
@@ -3787,7 +3827,8 @@
     const [k, v] = String(g || '').split(/:(.*)/s);
     if (k === 'vit') { S.vitCarte = true; const O = S.vitOuv || (S.vitOuv = {}); v.split(',').filter(Boolean).forEach(x => { O[x] = true; }); }
     else if (k === 'cq') { S.cqFiltre = v; S.cqRaz = true; }
-    else if (k === 'stock') { S.stockOuvert = true; }
+    // Le stock (03/12/2026, défaut 7 de la maquette Achats) : la ligne mène à Achats › Stock (sous le minimum) ou à l'Inventaire.
+    else if (k === 'stock') { allerVers('stock', v === 'inventaire' ? { onglet: 'inventaire' } : { onglet: 'stock', filtre: 'sous' }); return; }
     else if (k === 'anq') { S.anQ = +v; }
     else if (k === 'tjcl') { S.tjOuv[v] = true; const c = tjChecklists(S.aux[cleTJ(S.date)]).find(x => x.cle === v); if (c && S.tjF !== 'tout' && S.tjF !== c.etat) { S.tjF = 'tout'; } }
     if (k) { rendre(); }
@@ -3815,8 +3856,8 @@
       if (n('ko')) { L.push({ sig: 'stop', txt: `${pl(n('ko'), 'photo pas encore rendue', 'photos pas encore rendues')}`, attr: 'data-ac="op-cq" data-acg="cq:ko"' }); }
     }
     if (E && !E.indispo && E.n) {
-      if (E.alertes) { L.push({ sig: 'stop', txt: `${pl(E.alertes, 'référence', 'références')} sous le minimum${E.ruptures ? ' · ' + fN(E.ruptures) + ' à zéro' : ''}`, attr: 'data-ac="op-stock" data-acg="stock"' }); }
-      else if (E.vieux) { L.push({ sig: 'prize', txt: `Inventaire non recompté depuis ${fN(E.jours)} jours`, attr: 'data-ac="op-stock" data-acg="stock"' }); }
+      if (E.alertes) { L.push({ sig: 'stop', txt: `${pl(E.alertes, 'référence', 'références')} sous le minimum${E.ruptures ? ' · ' + fN(E.ruptures) + ' à zéro' : ''}`, attr: 'data-ac="op-stock" data-acg="stock:sous"' }); }
+      else if (E.vieux) { L.push({ sig: 'prize', txt: `Inventaire non recompté depuis ${fN(E.jours)} jours`, attr: 'data-ac="op-stock" data-acg="stock:inventaire"' }); }
     }
     if (fcAFaire()) { L.push({ sig: 'prize', txt: `Dossier de formation : ${fN(fcAFaire())} à faire`, attr: 'data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Professeur"' }); }
     const m = D.m, obj = m && m.objectifJour ? m.objectifJour : null, ca = D.ca;
@@ -7823,17 +7864,31 @@
     camion: 'M10 17h4V5H2v12h3M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1M7.5 17.5a2.5 2.5 0 1 0 0 .01M17.5 17.5a2.5 2.5 0 1 0 0 .01',
     epingle: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
     immeuble: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4',
+    // Production et Réclamations (03/12/2026, maquette docs/maquettes/rail-transfert-tfb/) : le four, le triangle d'alerte.
+    four: 'M3 4h18v16H3zM3 9h18M7 13h10v4H7zM7 6.5h.01M10 6.5h.01',
+    matiere: 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10',
+    cmdfour: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2 2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2M9 14l2 2 4-4',
+    stockach: 'M3 3h18v4H3zM5 7v14h14V7M10 11h4',
+    caisse: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
+    factures: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5M10 8h2',
+    // Rapports (03/12/2026, module 7) : un document et ses barres.
+    rapports: 'M6 3h9l4 4v14H6zM15 3v4h4M9 17v-3M12 17v-6M15 17v-4',
+    reclam: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   };
   const railIco = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"></path></svg>`;
   // Les onglets d'avant, dans leur ordre, rangés en groupes (le §8.3 : la journée, les chiffres, la vente, le marketing).
   const RAIL = [
     // Mon équipe (23/11/2026, « adapter le module équipe du panel ») : la carte des responsabilités et le planogramme des horaires.
     // Commandes (24/11/2026, maquettes docs/maquettes/commandes-tournees/) : webshop, comptoir, bureau, liées aux tournées.
-    ['La journée', [['ops', 'Opérationnel', 'tdb'], ['commandes', 'Commandes', 'commandes'], ['taches', 'Tâches', 'controle'], ['actions', 'Plan d’action', 'plan'], ['morts', 'Temps morts', 'journal'], ['equipe', 'Mon équipe', 'equipe']]],
+    // Production (03/12/2026, étape 1 du transfert de TF Buddy, maquette docs/maquettes/rail-transfert-tfb/ validée : « B,
+    // reprendre, 3 ok 4 ok ») : l'application /production entre dans le rail, après Commandes.
+    ['La journée', [['ops', 'Opérationnel', 'tdb'], ['commandes', 'Commandes', 'commandes'], ['production', 'Production', 'four'], ['taches', 'Tâches', 'controle'], ['actions', 'Plan d’action', 'plan'], ['morts', 'Temps morts', 'journal'], ['equipe', 'Mon équipe', 'equipe']]],
     // Livraison (03/12/2026, maquette docs/maquettes/rail-livraison/ validée : « ok valide, 1 oui, 2 lire TF Buddy ») : les
     // quatre onglets de la page Tournées de TF Buddy, dans leur ordre (livraison.js). Les bureaux y passent depuis Clients.
     ['Livraison', [['tournees', 'Tournées', 'camion'], ['sites', 'Sites de livraison', 'epingle'], ['bureaux', 'Bureaux', 'immeuble'], ['membres', 'Clients des bureaux', 'personnes']]],
-    ['Les chiffres', [['semaine', 'Semaine', 'cal'], ['mois', 'Mois', 'calEd'], ['annee', 'Année', 'perf'], ['tresorerie', 'Trésorerie', 'fonds']]],
+    // Caisse (03/12/2026, module 2 du transfert, maquette docs/maquettes/caisse/ validée : « ok fait tout ») : le menu Ventes
+    // de TF Buddy — Tickets, Corrections, Contrôle (caisse.js) —, après Année.
+    ['Les chiffres', [['semaine', 'Semaine', 'cal'], ['mois', 'Mois', 'calEd'], ['annee', 'Année', 'perf'], ['rapports', 'Rapports', 'rapports'], ['caisse', 'Caisse', 'caisse'], ['factures', 'Factures', 'factures'], ['tresorerie', 'Trésorerie', 'fonds']]],
     // Offres (15/11/2026) : les offres de prix du magasin à ses clients, dans TF Buddy (offres.js).
     // Analyse (15/11/2026, « go E et F, A en entrée ») : le magasin, ses familles et ses produits, question par question (analyse.js).
     // Primes (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le planning ») : plus dans Vendre ; un onglet
@@ -7848,13 +7903,59 @@
     // Plus de lien vers l'espace boutique (15/11/2026, « pas de liens dans le rail, tout doit se faire dans le cockpit
     // franchisé ») : le calendrier des posts est un onglet de Mon marketing.
     // Réseaux sociaux (15/11/2026) : l'espace boutique du Marketing, dans le cockpit (reseaux.js).
+    // Achats (03/12/2026, même maquette) : le groupe des matières premières. La réclamation fournisseur, qui n'existait qu'au
+    // téléphone, y entre. Module 1 du transfert (03/12/2026, maquette docs/maquettes/achats/ validée : « 1 oui 2 oui 3 oui 4 oui,
+    // code-le ») : Matières, Commandes fournisseurs et Stock et inventaires, le menu « Matières premières » de TF Buddy (achats.js).
+    ['Achats', [['matieres', 'Matières', 'matiere'], ['cmdfour', 'Commandes fournisseurs', 'cmdfour'], ['stock', 'Stock et inventaires', 'stockach'], ['reclamation', 'Réclamations', 'reclam']]],
     ['Marketing', [['marketing', 'Mon marketing', 'pub'], ['social', 'Réseaux sociaux', 'reseaux'], ['fidelite', 'Fidélité', 'etoile'], ['catalogue', 'Mon catalogue', 'brochures'], ['bon', 'Bon de commande', 'bon']]],
     // Paramètres (16/11/2026, maquette docs/maquettes/parametres-mails/) : ce que le magasin envoie tout seul.
     // Se former (22/11/2026) : la page Formation du magasin, où mène aussi le bouton abricot de la barre.
-    ['Se former', [['formation', 'Formations et suivi', 'formation']]],
+    // « Se former et aide » (03/12/2026, même maquette) : l'Assistance y arrivera avec son module.
+    ['Se former et aide', [['formation', 'Formations et suivi', 'formation']]],
   ];
   /** L'entrée du rail allumée : la sienne ; les primes allument Mon équipe (24/11/2026). */
   const railOn = v => S.vue === v || (v === 'equipe' && S.vue === 'primes');
+  /** Le compte d'une entrée du rail : [nombre, texte, titre], ou null. */
+  function railCompte(v) {
+    if (v === 'offres' && S.ofN) { return [S.ofN, S.ofN, '']; }
+    if (v === 'commandes' && S.cmdN) { return [S.cmdN, S.cmdN, 'À préparer aujourd’hui']; }
+    if (v === 'sites' && S.livN.sites) { return [S.livN.sites, S.livN.sites, 'Sans tournée active']; }
+    if (v === 'bureaux' && S.livN.bureaux) { return [S.livN.bureaux, S.livN.bureaux, 'Sans site de livraison']; }
+    if (v === 'cmdfour' && S.achN.cmdfour) { return [S.achN.cmdfour, S.achN.cmdfour, 'Livraisons attendues à réceptionner']; }
+    if (v === 'stock' && S.achN.stock) { return [S.achN.stock, S.achN.stock, 'Minimums par jour à corriger']; }
+    if (v === 'caisse' && S.caiN) { return [S.caiN, S.caiN, 'Paires de tickets à vérifier']; }
+    if (v === 'factures' && S.facN) { return [S.facN, S.facN, 'Clients à facturer']; }
+    if (v === 'formation') { const n = fcNouveaux(); if (n) { return [n, n + ' nouv.', '']; } }
+    return null;
+  }
+  /* Les groupes se replient (03/12/2026, variante B de la maquette docs/maquettes/rail-transfert-tfb/, validée : « B ») :
+   * ouverts, La journée et le groupe de la page regardée ; les autres, comme le magasin les a laissés sur cet appareil
+   * (localStorage db.railOuv). Le groupe de la page regardée se ferme aussi, le temps qu'on reste sur la page. Fermé, un
+   * groupe montre son nombre d'entrées, ou, en bordeaux, ce qu'il cache à traiter (commandes, offres, sites…). */
+  const RAIL_PLI = { ouv: (function () { try { const o = JSON.parse(localStorage.getItem('db.railOuv') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })(), ferme: null, vu: null };
+  const railActif = () => { const g = RAIL.find(x => x[1].some(e => railOn(e[0]))); return g ? g[0] : null; };
+  function railOuvert(g, actif) {
+    if (g === actif && RAIL_PLI.ferme !== g) { return true; }
+    return Object.prototype.hasOwnProperty.call(RAIL_PLI.ouv, g) ? !!RAIL_PLI.ouv[g] : g === 'La journée';
+  }
+  function railPlier(i) {
+    const g = RAIL[i] && RAIL[i][0]; if (!g) { return; }
+    const actif = railActif(), o = railOuvert(g, actif);
+    RAIL_PLI.ouv[g] = !o;
+    if (g === actif) { RAIL_PLI.ferme = o ? g : null; }
+    try { localStorage.setItem('db.railOuv', JSON.stringify(RAIL_PLI.ouv)); } catch (e) { /* stockage refusé */ }
+    railMaj(avecRail());
+    const b = document.querySelector('#db-rail [data-rg="' + i + '"]'); if (b) { b.focus({ preventScroll: true }); }
+  }
+  function railEntree([v, l, i]) {
+    const on = railOn(v), c = railCompte(v);
+    return `<button type="button" class="sidebar__item${on ? ' is-active' : ''}" data-vue="${v}"${on ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO[i])}<span class="sidebar__item-label">${l}</span>${c ? `<span class="sidebar__count"${c[2] ? ` title="${c[2]}"` : ''}>${c[1]}</span>` : ''}</button>`;
+  }
+  function railGroupe([g, L], i, actif) {
+    const o = railOuvert(g, actif), n = o ? 0 : L.reduce((t, e) => { const c = railCompte(e[0]); return t + (c ? c[0] : 0); }, 0);
+    const nb = o ? '' : (n ? `<span class="db-rg-n vif" title="À traiter ou à voir">${n}</span>` : `<span class="db-rg-n" title="${L.length} entrée${L.length > 1 ? 's' : ''}">${L.length}</span>`);
+    return `<div class="sidebar__group${o ? '' : ' db-rg-ferme'}"><button type="button" class="sidebar__group-label db-rg" data-rg="${i}" aria-expanded="${o}"><span class="db-rg-l">${g}</span>${nb}<span class="db-rg-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg></span></button>${o ? L.map(railEntree).join('') : ''}</div>`;
+  }
   const railLib = v => { if (v === 'primes') { return 'Mon équipe'; } for (const g of RAIL) { const e = g[1].find(x => x[0] === v); if (e) { return e[1]; } } return v === 'trimestre' ? 'Trimestre' : v === 'boite' ? 'Boîte mail' : v === 'assistant' ? 'Assistant IA' : v === 'coffre' ? 'Mon coffre-fort' : v === 'mails' ? 'Mails et automatisations' : 'Dashboard'; };
   /** Le dossier de formation (22/11/2026) : ce qu'il reste à faire (en retard, en cours) et les nouveautés pas encore ouvertes. */
   function fcAFaire() { const F = S.aux['fc|' + S.shop]; return F && F.reperes ? (F.reperes.enRetard || 0) + (F.reperes.enCours || 0) : 0; }
@@ -7895,6 +7996,87 @@
     const el = window.DashLivraison.racine(S.shop, { apiBase: API, page: S.vue, aller: allerVers, intention: i,
       onCompte: n => { if (S.livN.sites !== n.sites || S.livN.bureaux !== n.bureaux) { S.livN = n; railMaj(avecRail()); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
+  }
+  /** Achats (03/12/2026) : l'élément du module (achats.js), le même pour ses trois pages et Réclamations › Hors produit,
+   *  gardé d'un rendu à l'autre ; il dit au rail les commandes attendues à réceptionner et les minimums à corriger. Au
+   *  téléphone, Stock et inventaires n'ouvre que l'inventaire (défaut 8 de la maquette). */
+  function achMonter(id, page) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashAchats) { p.innerHTML = '<div class="db-err">Le module Achats n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashAchats.racine(S.shop, { apiBase: API, page: page || S.vue, onglet: S.achOng, aller: allerVers, intention: i, telephone: estMobile(),
+      onOnglet: o => { if (ACH_VUES.includes(S.vue) && S.achOng !== o) { S.achOng = o; urlMaj(); } },
+      onCompte: n => { const a = Object.assign({}, S.achN, n); if (a.cmdfour !== S.achN.cmdfour || a.stock !== S.achN.stock) { S.achN = a; railMaj(avecRail()); } } });
+    if (id === 'db-mod-mob' || id === 'db-ach-mob') { p.appendChild(el); } else { p.replaceWith(el); }
+  }
+  /** Caisse (03/12/2026) : l'élément du module (caisse.js), gardé d'un rendu à l'autre ; il dit au rail les paires de tickets
+   *  à vérifier (30 jours). Pas au téléphone (décision 6 de la maquette). */
+  function caiMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashCaisse) { p.innerHTML = '<div class="db-err">Le module Caisse n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashCaisse.racine(S.shop, { apiBase: API, onglet: S.caiOng, aller: allerVers, intention: i,
+      onOnglet: o => { if (S.vue === 'caisse' && S.caiOng !== o) { S.caiOng = o; urlMaj(); } },
+      onCompte: n => caiCompte(n.caisse) });
+    p.replaceWith(el);
+  }
+  /** Le nombre de paires à vérifier, sur l'entrée Caisse du rail ; lu au chargement si le compte du magasin est connecté. */
+  function caiCompte(n) { if (S.caiN !== n) { S.caiN = n; railMaj(avecRail()); } }
+  function caiCompter() {
+    if (!window.DashCaisse || document.hidden || S.vue === 'caisse' || estMobile()) { return; }
+    if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { return; }
+    window.DashCaisse.compte(S.shop, API).then(n => { if (n != null) { caiCompte(n); } });
+  }
+  /** Factures (03/12/2026) : l'élément du module (factures.js), gardé d'un rendu à l'autre ; il dit au rail les clients à
+   *  facturer (factures et paiements différés). Pas au téléphone. */
+  function facMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashFactures) { p.innerHTML = '<div class="db-err">Le module Factures n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashFactures.racine(S.shop, { apiBase: API, onglet: S.facOng, aller: allerVers, intention: i,
+      onOnglet: o => { if (S.vue === 'factures' && S.facOng !== o) { S.facOng = o; urlMaj(); } },
+      onCompte: n => facCompte(n.factures) });
+    p.replaceWith(el);
+  }
+  /** Rapports (03/12/2026, module 7 du transfert) : l'élément du module (rapports.js), gardé d'un rendu à l'autre. Rien ne
+   *  s'écrit, pas de nombre au rail, pas au téléphone. */
+  function rptMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i,
+      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
+    p.replaceWith(el);
+  }
+  function facCompte(n) { if (S.facN !== n) { S.facN = n; railMaj(avecRail()); } }
+  function facCompter() {
+    if (!window.DashFactures || document.hidden || S.vue === 'factures' || estMobile()) { return; }
+    if (!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte)) { return; }
+    window.DashFactures.compte(S.shop, API).then(n => { if (n != null) { facCompte(n); } });
+  }
+  /** Produits (03/12/2026, module 4 du transfert) : Développement reste cette page (rendProduits) ; Tarifs, En caisse,
+   *  Périodes, Stock et Pertes sont le module produits.js, monté dans la page et gardé d'un rendu à l'autre. Pas au
+   *  téléphone (la page Développement seule). Pas de nombre au rail. */
+  function pdOnglets() {
+    if (!window.DashProduits || estMobile()) { return ''; }
+    return `<nav class="page-tabs pd-ong" aria-label="Produits">${window.DashProduits.onglets().map(([k, l]) => `<button type="button" class="page-tabs__tab${(S.pdOng || 'developpement') === k ? ' is-on' : ''}" data-pdong="${k}">${l}</button>`).join('')}</nav>`;
+  }
+  function pdMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashProduits) { p.innerHTML = '<div class="db-err">Le module Produits n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const el = window.DashProduits.racine(S.shop, { apiBase: API, onglet: S.pdOng, intention: i,
+      onOnglet: o => { const n = o === 'developpement' ? null : o; if (S.vue === 'produits' && S.pdOng !== n) { S.pdOng = n; urlMaj(); if (!n) { charger(false); } } } });
+    p.replaceWith(el);
+  }
+  /** Les onglets des Réclamations : Produits (la page d'avant) et Hors produit (achats.js). */
+  function rcOnglets(mob) {
+    return `<nav class="page-tabs rc-ong${mob ? ' rc-ong-mob' : ''}" aria-label="Réclamations">${[['produits', 'Produits'], ['hors', 'Hors produit']].map(([k, l]) => `<button type="button" class="page-tabs__tab${S.rcOng === k ? ' is-on' : ''}" data-rcong="${k}">${l}</button>`).join('')}</nav>`;
   }
   /** Clients (25/11/2026) : l'élément du module (clients.js), gardé d'un rendu à l'autre ; « Préparer une offre » mène aux Offres. */
   function pclMonter(id) {
@@ -7950,6 +8132,7 @@
     // Le même geste que les onglets d'avant (brancher : [data-vue]).
     n.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
     n.querySelectorAll('[data-par]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); parBasculer(); }));
+    n.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => railPlier(+b.dataset.rg)));
     if (PAR.ouvert) { parPlacer(); }
     // L'entrée active reste visible quand l'onglet change (le rail défile seul).
     const a = n.querySelector('.sidebar__item.is-active');
@@ -7974,10 +8157,13 @@
    * page n'a pas de vidéo. */
   function titreTuto(vue) { return `<span class="db-tu-vid" data-vue="${esc(vue)}">${window.DashTutos && window.DashTutos.lien ? window.DashTutos.lien(vue) : ''}</span>`; }
   function railHtml() {
+    // La page change : le groupe qu'on avait fermé sur la page d'avant se rouvre quand on y revient.
+    if (RAIL_PLI.vu !== S.vue) { RAIL_PLI.vu = S.vue; RAIL_PLI.ferme = null; }
+    const actif = railActif();
     return `
       <div class="sidebar__head"><img class="sidebar__logo" src="../assets/img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Dashboard magasin</div></div>
       <div class="db-rail-rep">${railObjectif()}${railGoogle()}</div>
-      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map(([g, L]) => `<div class="sidebar__group"><div class="sidebar__group-label">${g}</div>${L.map(([v, l, i]) => `<button type="button" class="sidebar__item${railOn(v) ? ' is-active' : ''}" data-vue="${v}"${railOn(v) ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO[i])}<span class="sidebar__item-label">${l}</span>${v === 'offres' && S.ofN ? `<span class="sidebar__count">${S.ofN}</span>` : ''}${v === 'commandes' && S.cmdN ? `<span class="sidebar__count" title="À préparer aujourd’hui">${S.cmdN}</span>` : ''}${v === 'sites' && S.livN.sites ? `<span class="sidebar__count" title="Sans tournée active">${S.livN.sites}</span>` : ''}${v === 'bureaux' && S.livN.bureaux ? `<span class="sidebar__count" title="Sans site de livraison">${S.livN.bureaux}</span>` : ''}${v === 'formation' && fcNouveaux() ? `<span class="sidebar__count">${fcNouveaux()} nouv.</span>` : ''}</button>`).join('')}</div>`).join('')}</div>${railCoffre()}`;
+      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map((x, i) => railGroupe(x, i, actif)).join('')}</div>${railCoffre()}`;
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
    * le rail, une roue dans une icône carrée à gauche du Coffre-fort ; au clic, tous les paramètres dans une fenêtre type
@@ -8241,10 +8427,10 @@
   }
   /** La date et ses boutons, comme dans la rangée d'onglets (les mêmes règles, par onglet). */
   function navPeriode() {
-    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne'];
+    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'];
     return `${sans.includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
       ${sans.includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
+      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
   }
   /** La barre du haut du rail : le magasin et l'onglet, la date, Relire, la valeur en vignette, le coach et la revue du soir. */
   /** L'icône de « Relire » (15/11/2026, « soigner l'icône ») : un cercle ouvert et sa flèche, au trait des autres vignettes. */
@@ -8293,11 +8479,69 @@
     n.hidden = false;
     window.DashReseaux.racine(S.shop, { apiBase: API });
   }
+  /* --- Production (03/12/2026, étape 1 du transfert de TF Buddy, maquette docs/maquettes/rail-transfert-tfb/ validée :
+   * « B, reprendre, 3 ok 4 ok ») : l'application /production du magasin entre dans le rail, sous La journée. Ses quatre
+   * pages, dans l'ordre de la journée, sont les onglets de la page ; l'application, ouverte en ?embed=1 (ni en-tête ni
+   * onglets), vit dans un cadre HORS de #dash, comme les réseaux sociaux : un rendu du dashboard ne la recharge pas et ne
+   * perd rien de ce qui s'y saisit. Le jour se choisit dans sa barre des jours ; elle le renvoie (postMessage pfDate) et
+   * l'onglet suivant s'ouvre sur ce jour. Lectures et écritures : celles de l'application (production/flux/…). */
+  const PF_PAGES = [['params', 'Paramètres'], ['modele', 'Modèle de la semaine'], ['plan', 'Plan de production'], ['cloture', 'Clôture'], ['retours', 'Retours'], ['fours', 'Fours']];
+  /* Modèle de la semaine et Retours (03/12/2026, module 5 du transfert de TF Buddy) : le modèle de la semaine, le
+   * rapprochement du jour et les retours physiques de TF Buddy, rendus par production-tfb.js DANS #dash (pas de cadre).
+   * Pas au téléphone : l'onglet n'y paraît pas, la page retombe sur le plan. */
+  const PF_TFB = ['modele', 'retours'];
+  const pfTfb = () => PF_TFB.includes(S.pfPage) && !!window.DashProdTfb && !estMobile();
+  function pfTfbMonter() {
+    const p = document.getElementById('db-prodtfb');
+    if (!p) { return; }
+    p.replaceWith(window.DashProdTfb.racine(S.shop, { apiBase: API, onglet: S.pfPage, date: S.pfDate }));
+  }
+  function pfUrl() {
+    const u = new URLSearchParams({ shop: S.shop, page: S.pfPage, embed: '1' });
+    if (S.pfDate) { u.set('date', S.pfDate); }
+    return '../production/?' + u.toString();
+  }
+  function pfOnglets() {
+    return `<nav class="page-tabs db-pf-tabs" aria-label="Production">${PF_PAGES.filter(([k]) => !PF_TFB.includes(k) || (window.DashProdTfb && !estMobile())).map(([k, l]) => `<button type="button" class="page-tabs__tab${S.pfPage === k ? ' is-on' : ''}" data-pfpage="${k}"${S.pfPage === k ? ' aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+  }
+  function pfBrancher() {
+    $.querySelectorAll('[data-pfpage]').forEach(b => b.addEventListener('click', () => { if (S.pfPage !== b.dataset.pfpage) { S.pfPage = b.dataset.pfpage; urlMaj(); rendre(); } }));
+  }
+  /** Le cadre : rechargé seulement quand le magasin ou la page change ; il prend la hauteur qui reste dans la fenêtre. */
+  function pfMaj(on) {
+    let n = document.getElementById('db-production');
+    if (!on) { if (n) { n.hidden = true; } return; }
+    if (!n) { n = document.createElement('div'); n.id = 'db-production'; $.insertAdjacentElement('afterend', n); }
+    n.hidden = false;
+    const cle = S.shop + '|' + S.pfPage;
+    if (!n.firstChild || n.dataset.cle !== cle) {
+      n.dataset.cle = cle;
+      n.innerHTML = `<iframe class="db-pf-cadre" src="${esc(pfUrl())}" title="Production — ${esc((PF_PAGES.find(p => p[0] === S.pfPage) || PF_PAGES[2])[1])}"></iframe>`;
+    }
+    requestAnimationFrame(pfAjuster);
+  }
+  function pfAjuster() {
+    const f = document.querySelector('#db-production:not([hidden]) .db-pf-cadre');
+    if (f) { f.style.height = Math.max(480, window.innerHeight - Math.max(0, f.getBoundingClientRect().top)) + 'px'; }
+  }
+  /** « ↻ Relire » : l'application se recharge, sur sa page et son jour. */
+  function pfRelire() { const n = document.getElementById('db-production'); if (n) { n.dataset.cle = ''; } }
+  if (!EMBED && !EMBED_PM) {
+    window.addEventListener('resize', pfAjuster);
+    window.addEventListener('message', e => {
+      if (e.origin !== location.origin || !e.data || typeof e.data.pfDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.data.pfDate)) { return; }
+      S.pfDate = e.data.pfDate;
+    });
+  }
   function rendre() {
     const surRail = avecRail();
     // Le cadre des réseaux sociaux se cache hors de son onglet (il garde son état, le post en cours compris).
     if (S.vue !== 'social' || estMobile()) { reseauxMaj(false); }
     document.body.classList.toggle('db-vue-social', S.vue === 'social' && !estMobile());
+    // Le cadre de la production aussi (il garde sa page, son jour et ce qui s'y saisit).
+    const pfOn = S.vue === 'production' && !EMBED && !EMBED_PM && !estMobile() && !pfTfb();
+    if (!pfOn) { pfMaj(false); }
+    document.body.classList.toggle('db-vue-production', pfOn);
     document.body.classList.toggle('db-rail-on', surRail);
     railMaj(surRail);
     coffreBasMaj(!surRail && !EMBED && !EMBED_PM && S.vue !== 'coffre');
@@ -8309,12 +8553,12 @@
       // Le mois, le trimestre et l'année n'existent pas au téléphone : on
       // retombe sur le jour plutôt que d'afficher un écran vide.
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
-      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
+      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
-      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue)) {
-        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
+      if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock') {
+        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
         $.classList.add('mob'); brancher();
-        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
+        if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
         return;
       }
       // Les tâches et les checklists (08/11/2026) : la même page qu'au bureau, en une colonne.
@@ -8327,6 +8571,7 @@
       if (S.vue === 'reclamation') {
         const champ = rcGarder();
         $.innerHTML = rendReclamation(); $.classList.add('mob'); brancher();
+        if (S.rcOng === 'hors') { achMonter('db-ach-mob', 'hors'); }
         cqRestaurer(cqPos); rcRestaurer(champ);
         // Après un envoi, on remonte : le bandeau « Envoyée » est en haut.
         if (S.rcHaut) { S.rcHaut = false; mbAller(0); }
@@ -8343,9 +8588,9 @@
       if (forcee || (objectifAtteint(m) && (S.vue !== 'jour' || S.mo === 'exp'))) { feteObjectif(forcee); }
       return;
     }
-    // La réclamation fournisseur n'existe qu'au téléphone.
-    // Sur ordinateur, plus d'onglet Jour (10/10/2026) : Opérationnel montre toute la journée, en plus complet.
-    if (S.vue === 'reclamation' || S.vue === 'jour') { S.vue = 'ops'; urlMaj(); charger(false); return; }
+    // Sur ordinateur, plus d'onglet Jour (10/10/2026) : Opérationnel montre toute la journée, en plus complet. La réclamation
+    // fournisseur, qui n'existait qu'au téléphone, a sa page au bureau depuis le 03/12/2026 (Achats › Réclamations).
+    if (S.vue === 'jour') { S.vue = 'ops'; urlMaj(); charger(false); return; }
     if (S.vue === 'frais') { S.vue = 'tresorerie'; S.trOnglet = 'frais'; urlMaj(); charger(false); return; }
     if (EMBED) { const g = ppGarder(); $.classList.remove('mob'); document.body.classList.add('pp-emb'); $.innerHTML = rendProduction(); brancher(); ppRestaurer(g); return; }
     if (EMBED_PM) { const g = pmGarder(); $.classList.remove('mob'); document.body.classList.add('pm-emb'); $.innerHTML = rendPmEmbed(); brancher(); pmRestaurer(g); return; }
@@ -8358,15 +8603,27 @@
     h += `<div class="db-hd"><img src="../assets/img/logo.png" alt=""><div><div class="db-titre">${esc(nomShop())}</div></div>
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
-      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
     if (S.vue === 'assistant') { h += '<div id="db-ia-page" class="ia-page"></div>'; $.innerHTML = h; brancher(); iaRendre(); return; }
-    if (S.vue === 'production') { const g = ppGarder(); h += rendProduction(); $.innerHTML = h; brancher(); ppRestaurer(g); return; }
+    // Production (03/12/2026) : ses quatre pages en onglets ; l'application, dans son cadre, sous #dash (pfMaj).
+    if (S.vue === 'production' && pfTfb()) { h += pfOnglets() + '<div id="db-prodtfb"></div>'; $.innerHTML = h; brancher(); pfBrancher(); pfTfbMonter(); return; }
+    if (S.vue === 'production') { if (PF_TFB.includes(S.pfPage)) { S.pfPage = 'plan'; } h += pfOnglets(); $.innerHTML = h; brancher(); pfBrancher(); pfMaj(true); return; }
+    // Réclamations (03/12/2026) : le formulaire du téléphone et la liste du magasin, côte à côte au bureau.
+    if (S.vue === 'reclamation') {
+      const champ = rcGarder();
+      h += rcOnglets(false);
+      if (S.rcOng === 'hors') { h += '<div id="db-achats"></div>'; $.innerHTML = h; brancher(); achMonter('db-achats', 'hors'); return; }
+      h += `<div class="rc-vue rc-bureau"><div class="rc-col">${rcFormulaire()}</div><div class="rc-col">${rcHistorique()}</div></div>`;
+      $.innerHTML = h; brancher(); rcRestaurer(champ);
+      if (S.rcHaut) { S.rcHaut = false; window.scrollTo(0, 0); }
+      return;
+    }
     if (S.vue === 'ops') { h += rendOps() + cqLoupe(false); $.innerHTML = h; brancher(); cqRestaurer(cqPos); return; }
     if (S.vue === 'morts') { h += rendTempsMorts(); $.innerHTML = h; brancher(); return; }
     if (S.vue === 'fidelite') { h += rendFidelite(); $.innerHTML = h; brancher(); fdBrancher(); return; }
@@ -8391,9 +8648,14 @@
     if (S.vue === 'commandes') { h += '<div id="db-commandes"></div>'; $.innerHTML = h; brancher(); pcoMonter('db-commandes'); return; }
     if (S.vue === 'clients') { h += '<div id="db-clients"></div>'; $.innerHTML = h; brancher(); pclMonter('db-clients'); return; }
     if (LIV_VUES.includes(S.vue)) { h += '<div id="db-livraison"></div>'; $.innerHTML = h; brancher(); livMonter('db-livraison'); return; }
+    if (ACH_VUES.includes(S.vue)) { h += '<div id="db-achats"></div>'; $.innerHTML = h; brancher(); achMonter('db-achats'); return; }
+    if (S.vue === 'caisse') { h += '<div id="db-caisse"></div>'; $.innerHTML = h; brancher(); caiMonter('db-caisse'); return; }
+    if (S.vue === 'factures') { h += '<div id="db-factures"></div>'; $.innerHTML = h; brancher(); facMonter('db-factures'); return; }
+    if (S.vue === 'rapports') { h += '<div id="db-rapports"></div>'; $.innerHTML = h; brancher(); rptMonter('db-rapports'); return; }
     // Mon coffre-fort (22/11/2026) : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'coffre') { h += '<div id="db-coffre"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-coffre'); if (p && window.DashCoffre) { p.replaceWith(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du coffre-fort n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'produits') { h += rendProduits(); $.innerHTML = h; brancher(); $.querySelectorAll('[data-pdg]').forEach(b => b.addEventListener('click', () => pdOuvrir(b.dataset.pdg))); pdRendre(); return; }
+    if (S.vue === 'produits' && S.pdOng && !estMobile()) { h += '<div id="db-produits"></div>'; $.innerHTML = h; brancher(); pdMonter('db-produits'); return; }
+    if (S.vue === 'produits') { h += pdOnglets() + rendProduits(); $.innerHTML = h; brancher(); $.querySelectorAll('[data-pdg]').forEach(b => b.addEventListener('click', () => pdOuvrir(b.dataset.pdg))); pdRendre(); return; }
     if (S.vue === 'taches') { h += rendTachesMag() + cqLoupe(false); $.innerHTML = h; brancher(); tjBrancher(); cqRestaurer(cqPos); return; }
     if (S.vue === 'promos') { const g = pmGarder(); h += rendPromos(); $.innerHTML = h; brancher(); bndMonter(); pmRestaurer(g); return; }
     if (S.vue === 'concurrence') { const g = bmGarder(); h += rendConcurrence(); $.innerHTML = h; brancher(); bmBrancher(); bmRestaurer(g); return; }
@@ -10441,7 +10703,8 @@
     if (l.reponse) { return { c: 'ok', lib: 'Répondue' }; }
     return { c: 'att', lib: 'Envoyée · en attente' };
   }
-  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes : []; }
+  /** Les réclamations de produits : celles sans matière ou au motif brut « delivery_issue » sont dans Hors produit (03/12/2026). */
+  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes.filter(l => l.idMatiere && l.motifCode !== 'delivery_issue') : []; }
 
   function rcCarte(l) {
     const e = rcEtat(l), j = rcJours(l.le);
@@ -10634,7 +10897,7 @@
   }
   function rendReclamation() {
     return `${mbEntete({ sous: 'Réclamation fournisseur', boutons: 'relire' })}
-      <div class="mb-sc"><div class="rc-vue">${rcFormulaire()}${rcHistorique()}</div></div>${mbOnglets()}`;
+      <div class="mb-sc">${rcOnglets(true)}${S.rcOng === 'hors' ? '<div id="db-ach-mob" class="rc-vue"></div>' : `<div class="rc-vue">${rcFormulaire()}${rcHistorique()}</div>`}</div>${mbOnglets()}`;
   }
   /** Le champ actif garde son focus et sa sélection quand la page se redessine. */
   function rcGarder() {
@@ -11020,11 +11283,19 @@
       .catch(e => { R.envoi = false; R.err = e.message; rendre(); });
   }
 
+  /* Les onglets de Produits sur la page Développement (03/12/2026) ; les autres onglets sont ceux de produits.js. */
+  $.addEventListener('click', e => {
+    if (S.vue !== 'produits') { return; }
+    const b = e.target.closest('[data-pdong]'); if (!b || !$.contains(b)) { return; }
+    const n = b.dataset.pdong === 'developpement' ? null : b.dataset.pdong;
+    if (S.pdOng !== n) { S.pdOng = n; urlMaj(); charger(false); }
+  });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {
     if (S.vue !== 'reclamation') { return; }
     const b = e.target.closest('button'); if (!b || b.disabled || !$.contains(b)) { return; }
     const R = rcForm(), d = b.dataset;
+    if (d.rcong) { if (S.rcOng !== d.rcong) { S.rcOng = d.rcong; urlMaj(); charger(false); } return; }
     if (d.rcphoto) { rcAppareil(); return; }
     if (d.rcscan) { if (rcDirectPossible()) { rcDirectOuvrir(); } else { rcScanAppareil(); } return; }
     if (d.rcscanphoto) { rcScanAppareil(); return; }
@@ -11618,6 +11889,8 @@
   charger(false);
   // La boîte mail : ses non-lus sur le rail, à l'ouverture puis toutes les deux minutes.
   setTimeout(bmCompter, 1500); setInterval(bmCompter, 120000);
+  setTimeout(caiCompter, 2500); setInterval(caiCompter, 600000);
+  setTimeout(facCompter, 3000); setInterval(facCompter, 600000);
   // La journée en cours se relit toutes les dix minutes.
   setInterval(() => { if ((S.vue === 'jour' || S.vue === 'morts' || S.vue === 'taches') && S.date === AUJ) { charger(true); } }, 600000);
   // L'onglet Opérationnel suit la journée de plus près : toutes les deux minutes.

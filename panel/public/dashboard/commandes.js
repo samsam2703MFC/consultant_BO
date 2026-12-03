@@ -7,7 +7,10 @@
  *     l'arrêt de chacune (ou le retrait au magasin), les filtres ; à droite, les tournées du jour et demain (les bureaux
  *     qui n'ont pas encore commandé, avant 16:00) ;
  *   - TOURNÉES : la journée en frise (chaque véhicule, le retrait au magasin, l'heure qu'il est), puis une colonne par
- *     tournée — ses arrêts dans l'ordre, ses bureaux sans commande — et une colonne pour le retrait au magasin.
+ *     tournée — ses arrêts dans l'ordre, ses bureaux sans commande — et une colonne pour le retrait au magasin ;
+ *   - PRÉPARATION (03/12/2026, module 6 du transfert de TF Buddy) : le hub de préparation de TF Buddy, rendu par
+ *     preparation.js (`window.DashPrepa`) pour le jour de la barre ; « Nouvelle commande », dans la barre, l'ouvre sur la
+ *     saisie. Jour seulement ; pas au téléphone (preparation.css).
  * Un clic sur une commande l'ouvre : sa tournée se choisit parmi celles qui roulent ce jour-là, ou aucune.
  * Les tournées sont celles de TF Buddy (03/12/2026, Sam : « lire TF Buddy ») : lues avec leurs affectations, réglées dans
  * le rail › Livraison › Tournées (`aller('tournees', id)`) ; « Gérer les tournées » et « Modifier » y mènent. Plus de
@@ -46,6 +49,8 @@
     camion: 'M1 5h13v11H1zM14 9h4l4 4v3h-8M5.5 18.5a1.8 1.8 0 1 0 0-.01M17.5 18.5a1.8 1.8 0 1 0 0-.01',
     magasin: 'M3 9l1.5-5h15L21 9M3 9h18v11H3zM9 20v-6h6v6',
     horloge: 'M12 7v5l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9',
+    prep: 'M9 4h6v3H9zM7 5.5H5v15h14v-15h-2M8.5 12l2 2 4-4M8.5 17h7',
+    plus: 'M12 5v14M5 12h14',
     g: 'M15 18l-6-6 6-6', d: 'M9 18l6-6-6-6', x: 'M18 6L6 18M6 6l12 12',
   };
   // Les couleurs d'identification des canaux : celles de .pco (commandes.css), une seule source (28/11/2026).
@@ -81,7 +86,10 @@
   }
 
   /* ── La lecture ─────────────────────────────────────────────────────────────────────────────────────────── */
+  const prepa = () => st.vue === 'preparation' && !!window.DashPrepa;
   function charger() {
+    // La préparation se lit elle-même (preparation.js), pour le jour de la barre.
+    if (prepa()) { rendre(); return Promise.resolve(); }
     if (st.periode !== 'jour') { return chargerPeriode(); }
     const date = st.date; st.lecture = true; rendre();
     return lire('/dashboard/commandes/jour', { date }).then(D => {
@@ -135,7 +143,8 @@
     const J = st.periode === 'jour', D = J ? st.D : st.P, nT = D ? D.tournees.length : 0;
     return `<div class="pco-bascule" role="tablist" aria-label="Vue des commandes">
       <button type="button" role="tab" aria-selected="${st.vue === 'liste'}" class="${st.vue === 'liste' ? 'is-on' : ''}" data-act="vue" data-v="liste">${SVG(ICO.liste)}Liste</button>
-      <button type="button" role="tab" aria-selected="${st.vue === 'tournees'}" class="${st.vue === 'tournees' ? 'is-on' : ''}" data-act="vue" data-v="tournees">${SVG(ICO.camion)}Tournées${D ? ` <em>${nT}</em>` : ''}</button></div>`;
+      <button type="button" role="tab" aria-selected="${st.vue === 'tournees'}" class="${st.vue === 'tournees' ? 'is-on' : ''}" data-act="vue" data-v="tournees">${SVG(ICO.camion)}Tournées${D && !prepa() ? ` <em>${nT}</em>` : ''}</button>${window.DashPrepa ? `
+      <button type="button" role="tab" aria-selected="${st.vue === 'preparation'}" class="${st.vue === 'preparation' ? 'is-on' : ''}" data-act="vue" data-v="preparation">${SVG(ICO.prep)}Préparation</button>` : ''}</div>`;
   }
   function barre() {
     const P = st.periode, A = AUJ(), now = maintenant();
@@ -150,8 +159,8 @@
     return `<div class="pco-barre"><button type="button" class="btn btn--sm btn--icon" data-act="pas" data-pas="-1" aria-label="${nom[0]}">${SVG(ICO.g)}</button>
       <span class="pco-date">${lib}</span><button type="button" class="btn btn--sm btn--icon" data-act="pas" data-pas="1" aria-label="${nom[1]}">${SVG(ICO.d)}</button>
       ${ici ? (P === 'jour' ? `<span class="pco-ici">Aujourd’hui${now ? ' · ' + now : ''}</span>` : '') : `<button type="button" class="btn btn--sm" data-act="auj">${nom[2]}</button>`}
-      <span class="pco-sp"></span><span class="seg pco-per">${per('jour', 'Jour')}${per('semaine', 'Semaine')}${per('mois', 'Mois')}</span>
-      ${st.aller ? '<button type="button" class="btn btn--sm" data-act="gerer">Gérer les tournées</button>' : ''}${bascule()}</div>`;
+      <span class="pco-sp"></span>${prepa() ? '' : `<span class="seg pco-per">${per('jour', 'Jour')}${per('semaine', 'Semaine')}${per('mois', 'Mois')}</span>
+      ${st.aller ? '<button type="button" class="btn btn--sm" data-act="gerer">Gérer les tournées</button>' : ''}`}${window.DashPrepa && !prepa() ? `<button type="button" class="btn btn--sm" data-act="nouvelle">${SVG(ICO.plus)}Nouvelle commande</button>` : ''}${bascule()}</div>`;
   }
 
   /* ── Le résumé et « À corriger » (26/11/2026) ───────────────────────────────────────────────────────────── */
@@ -452,6 +461,12 @@
       corps = (st.D.panel ? '' : `<div class="pco-err">Les commandes du panel ne se lisent pas${st.D.motif ? ' : ' + esc(st.D.motif) : ''}. Les tournées restent visibles.</div>`) + noteTf(st.D)
         + (st.err ? `<div class="pco-err">${esc(st.err)}</div>` : '') + (st.vue === 'tournees' ? vueTournees() : vueListe());
     }
+    if (prepa()) {
+      // La préparation : la barre de Commandes, puis l'élément de preparation.js, gardé d'un rendu à l'autre.
+      st.el.innerHTML = barre();
+      st.el.appendChild(window.DashPrepa.racine(st.shop, { apiBase: st.api, date: st.date }));
+      return;
+    }
     const mo = !st.mo || !(J ? st.D : st.P) ? '' : st.mo.type === 'cmd' ? fenCommande() : '';
     st.el.innerHTML = barre() + corps + mo;
     if (garde != null) { const i = st.el.querySelector('#pco-q'); if (i) { i.focus(); i.setSelectionRange(garde, garde); } }
@@ -459,6 +474,8 @@
   function geste(ev) {
     const a = ev.target.closest('[data-act]');
     if (!a || !st.el.contains(a)) { return; }
+    // Ce qui se passe dans la préparation est à preparation.js (son élément écoute lui-même).
+    if (prepa() && a.closest('.prp-module')) { return; }
     const act = a.dataset.act, id = a.dataset.id ? +a.dataset.id : null;
     if (act === 'fermer-fond') { if (ev.target === a) { st.mo = null; rendre(); } return; }
     ev.preventDefault();
@@ -468,7 +485,8 @@
     else if (act === 'auj') { st.date = AUJ(); st.D = null; charger(); }
     else if (act === 'per') { st.periode = a.dataset.v; try { localStorage.setItem('pco-per:' + st.shop, st.periode); } catch (e) { /* sans mémoire */ } charger(); }
     else if (act === 'aller-jour') { st.date = a.dataset.d; st.periode = 'jour'; st.D = null; try { localStorage.setItem('pco-per:' + st.shop, 'jour'); } catch (e) { /* sans mémoire */ } charger(); window.scrollTo(0, 0); }
-    else if (act === 'vue') { vue(a.dataset.v); rendre(); if (a.closest('.pco-tcarte')) { window.scrollTo(0, 0); } }
+    else if (act === 'vue') { const avant = st.vue; vue(a.dataset.v); if (prepa()) { st.periode = 'jour'; } if (avant === 'preparation' && st.vue !== 'preparation') { st.D = null; charger(); } else { rendre(); } if (a.closest('.pco-tcarte')) { window.scrollTo(0, 0); } }
+    else if (act === 'nouvelle') { vue('preparation'); st.periode = 'jour'; rendre(); window.DashPrepa.nouvelle(); }
     else if (act === 'canal') { st.canal = a.dataset.v; rendre(); }
     else if (act === 'mode') { st.mode = a.dataset.v; rendre(); }
     else if (act === 'col') { const c = st.el.querySelector('#pco-col-' + id); if (c) { c.scrollIntoView({ behavior: doux(), block: 'start' }); } }
@@ -497,6 +515,7 @@
   function vue(v) { st.vue = v; try { localStorage.setItem('pco-vue:' + st.shop, st.vue); } catch (e) { /* sans mémoire */ } }
   function saisie(ev) {
     const t = ev.target;
+    if (prepa()) { return; }
     if (t.id === 'pco-q') { st.q = t.value; rendre(); }
   }
   function clavier(ev) {
@@ -512,18 +531,21 @@
       o = o || {};
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: null, err: null, mo: null, canal: '', mode: '', q: '', date: /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') ? o.date : AUJ() });
-        try { st.vue = localStorage.getItem('pco-vue:' + st.shop) === 'tournees' ? 'tournees' : 'liste'; } catch (e) { st.vue = 'liste'; }
+        try { const v = localStorage.getItem('pco-vue:' + st.shop); st.vue = v === 'tournees' || (v === 'preparation' && window.DashPrepa && !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches)) ? v : 'liste'; } catch (e) { st.vue = 'liste'; }
         try { const p = localStorage.getItem('pco-per:' + st.shop); st.periode = p === 'semaine' || p === 'mois' ? p : 'jour'; } catch (e) { st.periode = 'jour'; }
+        if (st.vue === 'preparation') { st.periode = 'jour'; }
         st.el = document.createElement('div'); st.el.className = 'pco';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('keydown', clavier);
         st.api = o.apiBase || st.api; st.onCompte = o.onCompte || null; st.aller = o.aller || null;
         rendre(); charger();
         // La journée se relit toute seule toutes les deux minutes, tant que la page est ouverte sur aujourd'hui.
         clearInterval(st.minuterie);
-        st.minuterie = setInterval(() => { if (st.el && document.body.contains(st.el) && !document.hidden && !st.mo && st.periode === 'jour' && st.date === AUJ() && !st.lecture) { charger(); } }, 120000);
+        st.minuterie = setInterval(() => { if (st.el && document.body.contains(st.el) && !document.hidden && !st.mo && st.periode === 'jour' && st.date === AUJ() && !st.lecture) { if (prepa()) { if (!window.DashPrepa.occupe()) { window.DashPrepa.relire(); } } else { charger(); } } }, 120000);
       } else { st.onCompte = o.onCompte || st.onCompte; st.aller = o.aller || st.aller; rendre(); }
       return st.el;
     },
-    relire() { if (st.el) { charger(); } },
+    relire() { if (st.el) { if (prepa()) { window.DashPrepa.relire(); } else { charger(); } } },
+    /** Ouvrir un jour (preparation.js, après une commande créée pour un autre jour). */
+    allerJour(d) { if (st.el && /^\d{4}-\d{2}-\d{2}$/.test(d)) { st.date = d; st.periode = 'jour'; st.D = null; charger(); } },
   };
 })();

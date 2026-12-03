@@ -3320,6 +3320,39 @@ button.db-rcarte{cursor:pointer}button.db-rcarte:hover{background:var(--paper)}
 .db-av.vif .db-av__t .v{color:var(--accent)}
 .db-vign:focus-visible,.db-av:focus-visible,.db-rcarte:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media print{.db-rail{display:none}body.db-rail-on #dash{margin-left:0}}
+/* Les groupes du rail se replient (03/12/2026, variante B de docs/maquettes/rail-transfert-tfb/, validée) : le libellé du
+   groupe (§8 du design system) devient un bouton ; fermé, le groupe est une ligne, avec son nombre d'entrées en gris, ou, en
+   bordeaux, ce qu'il cache à traiter. Le chevron tourne quand le groupe s'ouvre. */
+button.db-rg{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;cursor:pointer;font-family:inherit;line-height:1;text-align:left;border-radius:9px}
+button.db-rg:hover{color:var(--muted)}
+.db-rg-l{flex:1;min-width:0}
+.db-rg-n{letter-spacing:0;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.db-rg-n.vif{color:var(--accent)}
+.db-rg-chev{display:inline-flex;width:12px;flex:0 0 12px;justify-content:center;color:var(--faint)}
+.db-rg-chev svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+button.db-rg[aria-expanded="true"] .db-rg-chev svg{transform:rotate(90deg)}
+.sidebar__group.db-rg-ferme{margin-top:4px}
+.db-rg-ferme button.db-rg{padding:9px 10px;font-size:10.5px;color:var(--muted)}
+.db-rg-ferme button.db-rg:hover{background:var(--paper);color:var(--ink)}
+button.db-rg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.db-rg-chev svg{transition:none}}
+/* Production dans le rail (03/12/2026) : les quatre pages en onglets, puis l'application dans son cadre, hors de #dash
+   (comme les réseaux sociaux) ; c'est le cadre qui défile. */
+.db-pf-tabs{margin:0 0 4px}
+#db-production{max-width:1440px;margin:0 auto;padding:0 22px}
+body.db-rail-on #db-production{max-width:none;margin:0 0 0 246px;padding:0 24px}
+body.db-vue-production #dash{padding-bottom:0}
+body.db-vue-production{overflow:hidden}
+.db-pf-cadre{display:block;width:100%;min-height:480px;border:0;background:transparent;color-scheme:light}
+@media print{#db-production{display:none}}
+/* Réclamations au bureau (03/12/2026, Achats › Réclamations) : le formulaire du téléphone à gauche, la liste du magasin à
+   droite ; une colonne sous 1 180 px. */
+.rc-vue.rc-bureau{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:24px;align-items:start;padding-top:0}
+.rc-bureau .rc-col{min-width:0}
+.rc-bureau .rc-form{border:1px solid var(--line)}
+/* Au bureau, « Prendre la photo » ouvre le choix d'un fichier : un bouton à la mesure de l'écran. */
+.rc-bureau .rc-prise{height:64px}
+@media (max-width:1180px){.rc-vue.rc-bureau{grid-template-columns:minmax(0,560px)}}
 .bm-cp-t{cursor:pointer}.bm-cp-t:hover{background:var(--paper)}.bm-cp-dr{margin-left:auto;font-size:12px;color:var(--accent);white-space:nowrap}
 
 /* Chercher une tâche (15/11/2026) : le champ, puis chaque tâche trouvée et ses sept jours. */
@@ -4072,3 +4105,9 @@ body.db-vue-social{overflow:hidden}
 .vt-tog:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .vt-tog-r{font-size:12.5px;color:var(--stop)}.vt-tog-r.ok{color:var(--green)}
 .vt.vt-replie>.ct{border-bottom:0}
+
+/* Contrôle au téléphone : le bouton de l'inventaire (Achats › Stock et inventaires, 03/12/2026). */
+.ma-rc.ma-inv{margin-top:8px}
+/* Réclamations : les onglets Produits et Hors produit (03/12/2026). */
+.rc-ong,.pd-ong{margin:0 0 14px}
+.rc-ong-mob{margin:0;padding:0 12px;background:#fff}
