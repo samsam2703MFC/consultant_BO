@@ -39,7 +39,7 @@ function tplZones(V, x){
   const carte = Z.carte ? Z.carte : `<div class="mz-etat mu">${V.carteErr ? 'La carte n’a pas pu être lue.' : 'Lecture de la carte…'}</div>`;
   const F = Z.form, FM = Z.formMag;
   return `<div data-screen="masters" class="mz">${entete(V, x, 'Zones & cheptels', '')}
-    <section class="card mz-carte"><div class="mz-cadre"><span class="mz-seg">${Z.cadres.map(o => `<button class="${o.on ? 'on' : ''}" ${x.A(o.choisir)}>${esc(o.nom)}</button>`).join('')}</span></div>${carte}
+    <section class="card mz-carte">${Z.cadres.length ? `<div class="mz-cadre"><span class="mz-provs">${Z.provinces.map(o => `<label><input type="checkbox"${o.on ? ' checked' : ''} ${x.C(o.cocher)}>${esc(o.nom)}</label>`).join('')}</span><span class="mz-seg">${Z.cadres.map(o => `<button class="${o.on ? 'on' : ''}" ${x.A(o.choisir)}>${esc(o.nom)}</button>`).join('')}</span></div>` : ''}${carte}
       <div class="mz-leg">${Z.legende.map(l => `<span><i style="background:${esc(l.couleur)}"></i>${esc(l.nom)}</span>`).join('')}<span><i class="tir"></i>zone de chalandise</span>${Z.aOuvrir ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}${Z.horsZone ? '<span><i style="background:#7a736a"></i>hors zone Master</span>' : ''}</div></section>
     ${F ? `<section class="card mz-form"><h3>${esc(F.titre)}</h3>
       <div class="mz-champs">

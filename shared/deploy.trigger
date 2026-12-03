@@ -517,3 +517,4 @@
 2026-12-03T19:13:37Z Franchisés Master : colonne bonus annuel théorique dans Zones & cheptels ; Par an = 12 mois du 1 %
 2026-12-03T19:14:20Z Franchisés Master : le % du bonus annuel se change dans le titre de son bloc (Rémunération)
 2026-12-03T19:35:45Z Franchisés Master : la carte de Zones & cheptels en Belgique entière (au choix avec les zones)
+2026-12-03T19:38:51Z Franchisés Master : les provinces à cocher au-dessus de la carte de Zones & cheptels

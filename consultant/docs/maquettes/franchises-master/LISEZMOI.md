@@ -133,4 +133,5 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
 - **Le % du bonus annuel en variable** (Sam, 03/12/2026) : il se change sur place dans le titre « Bonus annuel {année} »
   de Rémunération (le même réglage que Réglages › Bonus annuel), et la rémunération est recalculée.
 - **La Belgique entière** (Sam, 03/12/2026 : « avoir un dézoom et la Belgique entière ») : au-dessus de la carte de
-  Zones & cheptels, « Les zones » (le cadre serré) ou « Belgique entière ».
+  Zones & cheptels, « Les zones » (le cadre serré) ou « Belgique entière » ; puis (« ou en haut avoir les provinces à
+  cocher ») les onze provinces à cocher, la carte se cadre sur celles qui le sont.

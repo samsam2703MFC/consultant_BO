@@ -124,11 +124,17 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   if (S.mzAs) { v.assistant = valsAssistant(app, D, G, MS, MG, cpTxt); return; }
   if (S.mzEd) { valsEdition(app, v, D, G, MS, points, S.mzEd); return; }
   const Z = v.zones = {};
-  // Le cadre : les zones (serré) ou la Belgique entière, au choix au-dessus de la carte.
-  const be = app.state.mzCadre === 'be';
+  // Le cadre : les zones (serré), ou les provinces cochées au-dessus de la carte (toutes : la Belgique entière).
+  const provs = app.state.mzProv || [], nP = G ? G.provinces.length : 0;
+  const cadre = provs.length ? G.feats.filter(f => provs.includes((G.communes[f.cp] || [])[0])).map(f => f.cp)
+    : [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp));
   Z.carte = G ? carteSvg(G, { zones: zonesDe(D, null), chalandises: D.magasins.concat(D.prevus || []).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
-    points, cadre: be ? G.feats.map(f => f.cp) : [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: be ? 0.02 : 0.06 }) : null;
-  Z.cadres = [['', 'Les zones'], ['be', 'Belgique entière']].map(([k, nom]) => ({ nom, on: (app.state.mzCadre || '') === k, choisir: () => app.setState({ mzCadre: k }) }));
+    points, cadre, marge: provs.length ? 0.03 : 0.06 }) : null;
+  Z.cadres = G ? [
+    { nom: 'Les zones', on: !provs.length, choisir: () => app.setState({ mzProv: [] }) },
+    { nom: 'Belgique entière', on: provs.length === nP, choisir: () => app.setState({ mzProv: G.provinces.map((_, i) => i) }) }] : [];
+  Z.provinces = G ? G.provinces.map((nom, i) => ({ nom, on: provs.includes(i),
+    cocher: e => app.setState({ mzProv: e.target.checked ? provs.concat(i) : provs.filter(k => k !== i) }) })) : [];
   Z.legende = D.masters.map(x => ({ couleur: x.couleur, nom: x.nom }));
   Z.horsZone = D.magasins.some(m => !m.master);
   Z.aOuvrir = (D.prevus || []).length > 0;
