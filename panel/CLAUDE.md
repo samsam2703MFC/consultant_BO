@@ -153,7 +153,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   exige le compte du magasin. Pas de nombre au rail. La réponse des pertes de TF Buddy porte la fiche du magasin (mot de
   passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
   `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
-  `php panel/bin/tests_produits.php`.
+  `php panel/bin/tests_produits.php`. **Un seul écrivain du prix** (03/12/2026, audit des doublons, 4 ;
+  `docs/maquettes/prix-un-ecrivain`) : Tarifs et « Adapter mon prix de vente » de la fiche produit passent par
+  `pxpEcrire` (`src/prix_produit.php`) — l'arrondi aux 5 centimes montré dans un aperçu avant d'enregistrer, la même
+  phrase et le même message dans les deux écrans, refusé au-dessus du maximum du réseau (422), la trace `panel_prix_modif`
+  et le journal, le compte TF Buddy du magasin seul et le bon (la fiche n'écrit plus avec le compte du cockpit) ; un
+  prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du

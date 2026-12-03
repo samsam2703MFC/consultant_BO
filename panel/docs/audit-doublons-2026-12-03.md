@@ -23,6 +23,10 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
 4. **Le prix de vente s'écrit à deux endroits** : Produits › Tarifs (`produits_tfb.php`, compte du magasin, sans arrondi
    ni trace) et « Adapter mon prix de vente » (`prix_produit.php`, arrondi à 5 cents, trace `panel_prix_modif`). Même
    route TF Buddy (`PATCH /shops/{s}/products/{p}/price`).
+   → fait (03/12/2026) : un seul écrivain, `pxpEcrire` (`prix_produit.php`), appelé par les deux écrans : arrondi aux
+   5 centimes dit dans un aperçu, maximum du réseau (422), trace `panel_prix_modif` et journal, compte TF Buddy du
+   magasin seul et le bon ; la même phrase et le même message ; un prix déjà au-dessus du maximum signalé dans Tarifs.
+   `docs/maquettes/prix-un-ecrivain`.
 5. **Commandes, Liste et Préparation** : deux sources TF Buddy pour les mêmes commandes (`client-orders` ;
    `franchise/dashboard`), deux états, « à produire » calculé deux fois ; le nombre au rail vient de la Liste.
 6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
