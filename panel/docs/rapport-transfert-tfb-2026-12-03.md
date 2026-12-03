@@ -94,4 +94,7 @@ décodeurs de data-URL, la feuille commune Caisse/Achats (détail : `maquettes/m
 
 ## 8. Mise en ligne
 
-(à compléter)
+PR samsam2703MFC/consultant_BO#481 fusionnée dans `claude/new-session-deedox` (a585fde), branche de déploiement avancée
+au même commit ; workflow « Deploy — Cockpit CEO » réussi (run 47193755728). Vérifié en ligne : le nouveau
+`tfb-magasin.js` est servi, le Plan de production renvoie le Modèle (`modele`). Modules 1 à 7 : mis en ligne plus tôt
+le même jour.
