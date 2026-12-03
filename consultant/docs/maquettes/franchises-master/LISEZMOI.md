@@ -112,3 +112,9 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   du jour, la même pour tous les mois.
 - **La page du Master** montre son scoring (le mois critère par critère, puis mois par mois) et sa rémunération.
 - Tout reste réglable (Rémunération › Réglages) ; des réglages enregistrés avant la v2 sont ignorés.
+- **Le bonus annuel** (Sam, 03/12/2026 : « le bonus annuel de 0,5 % payable en une fois sur l'année suivante suivant le
+  scoring ») : le 0,5 % a son propre bloc, « Le bonus annuel {année} », versé en une fois l'année suivante (janvier par
+  défaut, réglable) ; acquis magasin par magasin si le scoring de l'année atteint le seuil (et l'objectif de CA, condition
+  gardée ; seuil à 0 : pas de condition). Le montant versé est celui de décembre ; avant, il est « à ce jour ».
+- **Hors zone Master** (Zones & cheptels) : leur CA moyen par mois, et en gris la cible : ce qu'un Master toucherait au
+  taux du réseau s'il prenait ces magasins (hors du total des Masters).

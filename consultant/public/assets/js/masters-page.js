@@ -8,7 +8,7 @@
  *     D : la vue d'un Master (mstVueMaster de consultant/src/masters.php, ou vueMaster(D, id) ci-dessous côté cockpit)
  *     G : la carte (masters-carte.js), ou null tant qu'elle n'est pas lue */
 import { carteSvg, commune } from './masters-carte.js';
-import { CRIT, CLES, MESURE, paliersTxt, caseCrit, scoreTxt, scoreCls, annuelTxt, regleRemu, moisCourt } from './masters-score.js';
+import { CRIT, CLES, MESURE, paliersTxt, caseCrit, scoreTxt, scoreCls, annuelTxt, regleRemu, moisCourt, bonusInfo, conditionsBonus } from './masters-score.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (n, d) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/[  ]/g, ' ');
@@ -31,10 +31,11 @@ export function pageMaster(D, G){
   const caHt = mags.reduce((a, m) => a + (m.caHt || 0), 0);
   const moisAn = D.moisAn || [D.mois];
   const an = moisNom(moisAn[0]).split(' ')[0] + ' – ' + moisNom(D.mois);
+  const B = bonusInfo(R, D.mois);
   const kpis = `<div class="mz-kpis">
     <div><span class="mu">Ma rémunération de ${esc(moisNom(D.mois))}</span><b>${eur(X.mensuel)}</b><small class="mu">${virg(X.taux)} % du CA HT de mes magasins (${eur(caHt)})${R.mensuelSelonScoring ? ', × leur score, sur ' + eur(X.mensuelMax) : ''}</small></div>
-    <div><span class="mu">Le ${virg(R.tauxAnnuel)} % de l’année, à ce jour</span><b class="${X.annuelAcquis > 0 ? 'ok' : ''}">${eur(X.annuelAcquis)}</b><small class="mu">acquis sur ${eur(X.annuelEnJeu)} en jeu (${esc(an)})</small></div>
-    <div><span class="mu">Le scoring de mes magasins</span><b class="${scoreCls(X.score, R)}">${scoreTxt(X.score)}</b><small class="mu">sur 100 en ${esc(moisNom(D.mois))} · ${R.seuilScoring} sur l’année pour le ${virg(R.tauxAnnuel)} %</small></div>
+    <div><span class="mu">Mon bonus annuel ${B.an}${B.definitif ? '' : ', à ce jour'}</span><b class="${X.annuelAcquis > 0 ? 'ok' : ''}">${eur(X.annuelAcquis)}</b><small class="mu">acquis sur ${eur(X.annuelEnJeu)} en jeu · versé en une fois en ${esc(B.verse)}</small></div>
+    <div><span class="mu">Le scoring de mes magasins</span><b class="${scoreCls(X.score, R)}">${scoreTxt(X.score)}</b><small class="mu">sur 100 en ${esc(moisNom(D.mois))} · ${R.seuilScoring} sur l’année pour le bonus annuel</small></div>
     <div><span class="mu">Mes actions fantômes</span><b>${eur(V.prime)}</b><small class="mu">${virg(R.primePourMille)} ‰ de la valeur du réseau (${eur(V.valeur)}), versée ${R.primeVersee === 'sortie' ? 'à ma sortie' : 'chaque année'}</small></div></div>`;
 
   // Le scoring : le mois critère par critère, puis le score de chaque mois de l'année.
@@ -53,15 +54,20 @@ export function pageMaster(D, G){
     <p class="mz-pied mu">Le score de l’année : la moyenne des scores des mois de ${esc(an)}. La note Google est celle d’aujourd’hui.</p></section>`;
 
   // La rémunération, magasin par magasin.
-  const remu = `<section class="card mz-tab"><h3>Ma rémunération, magasin par magasin</h3>
+  const remu = `<section class="card mz-tab"><h3>Ma rémunération de ${esc(moisNom(D.mois))} <small class="mu">${virg(X.taux)} % du CA HT de chaque magasin, versé chaque mois</small></h3>
     <p class="mu mz-regles">${esc(regleRemu(R, X.taux))}</p>
-    <table><thead><tr><th>Magasin</th><th class="num">CA HT du mois</th><th class="num">Le mois</th><th class="num">CA HT de l’année</th><th class="num">Scoring de l’année</th><th class="num">Objectif de l’année</th><th class="num">${virg(R.tauxAnnuel)} % de l’année</th></tr></thead>
+    <table><thead><tr><th>Magasin</th><th class="num">CA HT du mois</th><th class="num">Score du mois</th><th class="num">${R.mensuelSelonScoring ? 'Le mois (× score)' : 'Le mois'}</th></tr></thead>
+    <tbody>${mags.map(m => `<tr><td>${esc(m.court)}</td><td class="num">${eur(m.caHt)}</td><td class="num ${scoreCls(m.score, R)}">${scoreTxt(m.score)}</td><td class="num">${eur(m.mensuel)}${R.mensuelSelonScoring ? `<small class="mu"> sur ${eur(m.mensuelMax)}</small>` : ''}</td></tr>`).join('') || vide(4)}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${eur(caHt)}</td><td></td><td class="num"><b>${eur(X.mensuel)}</b></td></tr></tfoot></table></section>
+  <section class="card mz-tab"><h3>Mon bonus annuel ${B.an} <small class="mu">${virg(R.tauxAnnuel)} % du CA HT de l’année, versé en une fois en ${esc(B.verse)}</small></h3>
+    <p class="mu mz-regles">Magasin par magasin, le bonus est acquis si ${esc(conditionsBonus(R))}. ${B.definitif ? 'L’année est close : le montant acquis est celui versé en ' + esc(B.verse) + '.' : 'À ce jour (' + esc(an) + ') : il se décide sur l’année entière, le montant versé est celui de décembre.'}</p>
+    <table><thead><tr><th>Magasin</th><th class="num">CA HT de l’année</th><th class="num">Scoring de l’année</th><th class="num">Objectif de l’année</th><th class="num">Bonus annuel</th></tr></thead>
     <tbody>${mags.map(m => { const A = m.annuel, a = annuelTxt(m, R);
-      return `<tr><td>${esc(m.court)}</td><td class="num">${eur(m.caHt)}</td><td class="num">${eur(m.mensuel)}${R.mensuelSelonScoring ? `<small class="mu"> sur ${eur(m.mensuelMax)}</small>` : ''}</td><td class="num">${eur(A.caHt)}</td>
+      return `<tr><td>${esc(m.court)}</td><td class="num">${eur(A.caHt)}</td>
         <td class="num ${A.scoring == null ? 'mu' : (A.scoringOk ? 'ok' : 'ko')}">${scoreTxt(A.scoring)}</td><td class="num ${A.objectifPct == null ? 'mu' : (A.objectifOk ? 'ok' : 'ko')}">${A.objectifPct == null ? 'pas de budget' : A.objectifPct + ' %'}</td>
-        <td class="num mz-crit ${a.cls}">${eur(a.montant)}<small>${esc(a.etat)}</small></td></tr>`; }).join('') || vide(7)}</tbody>
-    <tfoot><tr><td>Total</td><td class="num">${eur(caHt)}</td><td class="num"><b>${eur(X.mensuel)}</b></td><td class="num">${eur(mags.reduce((a, m) => a + (m.annuel.caHt || 0), 0))}</td><td colspan="2"></td><td class="num"><b>${eur(X.annuelAcquis)}</b> <small>acquis sur ${eur(X.annuelEnJeu)}</small></td></tr></tfoot></table>
-    <p class="mz-pied mu">Le ${virg(R.tauxAnnuel)} % se décide magasin par magasin : acquis (vert) quand son scoring de l’année atteint ${R.seuilScoring} et son objectif de CA de l’année ${R.seuilObjectif} % (CA TTC sur le budget, ${esc(an)}) ; en jeu (rouge) sinon, avec ce qui manque.</p></section>`;
+        <td class="num mz-crit ${a.cls}">${eur(a.montant)}<small>${esc(a.etat)}</small></td></tr>`; }).join('') || vide(5)}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${eur(mags.reduce((a, m) => a + (m.annuel.caHt || 0), 0))}</td><td colspan="2"></td><td class="num"><b>${eur(X.annuelAcquis)}</b> <small>acquis sur ${eur(X.annuelEnJeu)}</small></td></tr></tfoot></table>
+    <p class="mz-pied mu">Vert : acquis ; rouge : en jeu, avec ce qui manque. Scoring de l’année : la moyenne des scores des mois ; objectif de l’année : le CA TTC sur le budget (${esc(an)}).</p></section>`;
 
   const carte = G ? carteSvg(G, { zones: [{ id: X.id, nom: X.nom, couleur: X.couleur, cps: X.cps.map(y => y.cp) }], chalandises: mags.concat(prevus).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
     points: mags.filter(m => m.cp).map(m => ({ cp: m.cp, nom: m.court, couleur: X.couleur })).concat(prevus.map(m => ({ cp: m.cp, nom: m.nom, couleur: X.couleur, creux: true }))), marge: 0.06 }) : '<div class="mz-etat mu">Lecture de la carte…</div>';
