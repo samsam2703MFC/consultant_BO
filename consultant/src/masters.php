@@ -9,8 +9,8 @@ declare(strict_types=1);
  * technique des zones de chalandise du CRM (un code postal n'appartient qu'à une zone). Tout magasin dont le code postal
  * est dans sa zone entre dans son CHEPTEL : rien n'est à refaire quand un magasin ouvre.
  *
- * Sa rémunération (Sam, 03/12/2026, réglable) : 1 % du CA HT de chaque magasin, chaque mois ; et 0,5 % du CA HT cumulé
- * de l'année, acquis pour un magasin si son SCORING moyen de l'année et son objectif de CA de l'année sont atteints
+ * Sa rémunération (Sam, 03/12/2026, réglable) : 1 % du CA HT de chaque magasin, chaque mois ; et un BONUS ANNUEL de
+ * 0,5 % du CA HT cumulé de l'année, versé en une fois l'année suivante (janvier par défaut, `bonusMois`), acquis pour un magasin si son SCORING moyen de l'année et son objectif de CA de l'année sont atteints
  * (80/100 et 100 % par défaut). Le scoring, une note sur 100 par magasin et par mois, montrée au Master sur sa page :
  * note Google, % de l'objectif de CA, notes des tâches, résultat des visites de marque ; chaque critère a un poids et une
  * grille de paliers (le premier palier atteint donne son pourcentage du poids, sous le dernier rien). Le franchiseur doit
@@ -82,6 +82,7 @@ function mstReglagesDefaut(): array
         'tauxAnnuel' => 0.5,
         'seuilScoring' => 80,
         'seuilObjectif' => 100,
+        'bonusMois' => 1,
         'sansMesure' => 'neutre',
         'criteres' => [
             ['k' => 'google', 'poids' => 25, 'paliers' => [[4.5, 100], [4.3, 80], [4, 50]]],
@@ -117,6 +118,8 @@ function mstValiderReglages(mixed $r): array
     if ($ss === null || $ss < 0 || $ss > 100) { return [null, 'scoring à atteindre : de 0 à 100']; }
     $so = $num($r['seuilObjectif'] ?? null);
     if ($so === null || $so < 0 || $so > 200) { return [null, 'objectif de CA à atteindre : de 0 à 200 %']; }
+    $bm = $num($r['bonusMois'] ?? 1);
+    if ($bm === null || $bm < 1 || $bm > 12 || floor($bm) !== $bm) { return [null, 'mois du versement du bonus : de 1 à 12']; }
     $mult = $num($r['multiple'] ?? null);
     if ($mult === null || $mult < 0 || $mult > 20) { return [null, 'multiple de la valeur : de 0 à 20']; }
     $prime = $num($r['primePourMille'] ?? null);
@@ -154,7 +157,7 @@ function mstValiderReglages(mixed $r): array
     if ($somme !== 100) { return [null, 'les poids font ' . $somme . ' %, pas 100 %']; }
     $ent = static fn (float $x) => floor($x) === $x ? (int) $x : round($x, 2);
     return [['v' => 2, 'tauxMensuel' => round($tm, 2), 'mensuelSelonScoring' => !empty($r['mensuelSelonScoring']), 'tauxAnnuel' => round($ta, 2),
-        'seuilScoring' => $ent($ss), 'seuilObjectif' => $ent($so), 'sansMesure' => $sans, 'criteres' => $out, 'multiple' => round($mult, 3),
+        'seuilScoring' => $ent($ss), 'seuilObjectif' => $ent($so), 'bonusMois' => (int) $bm, 'sansMesure' => $sans, 'criteres' => $out, 'multiple' => round($mult, 3),
         'primePourMille' => round($prime, 3), 'primeVersee' => $versee], null];
 }
 
@@ -295,7 +298,7 @@ function mstCalcul(array $p): array
             'scoresMois' => array_map(static fn ($x) => $x['score'], $parMois),
             'mensuel' => null, 'mensuelMax' => null,
             'annuel' => ['caHt' => round($caAnHt, 2), 'mois' => count($moisAn), 'scoring' => $scoreAn, 'scoringOk' => $scoreAn !== null && $scoreAn >= $R['seuilScoring'] - 1e-9,
-                'objectifPct' => $budgetPct, 'objectifOk' => $budgetPct !== null && $budgetPct >= $R['seuilObjectif'], 'enJeu' => null, 'acquis' => null],
+                'objectifPct' => $budgetPct, 'objectifOk' => $R['seuilObjectif'] <= 0 || ($budgetPct !== null && $budgetPct >= $R['seuilObjectif']), 'enJeu' => null, 'acquis' => null],
             'chalandise' => $p['chalandise'][$sid] ?? []];
     }
     // Les magasins à ouvrir : sur la carte et dans le cheptel, sans chiffre.
@@ -784,7 +787,7 @@ function mstRoute(string $method, string $path): ?array
         if ($r === null) { return mstErreur(422, $e); }
         Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersReglages', json_encode($r)]);
         journalAdd('Siège', 'Franchisés Master', null, 'Réglages de la rémunération : ' . str_replace('.', ',', (string) $r['tauxMensuel']) . ' % par mois, '
-            . str_replace('.', ',', (string) $r['tauxAnnuel']) . ' % sur l’année (scoring ' . $r['seuilScoring'] . ', objectif ' . $r['seuilObjectif'] . ' %), '
+            . str_replace('.', ',', (string) $r['tauxAnnuel']) . ' % de bonus annuel versé au mois ' . $r['bonusMois'] . ' de l’année suivante (scoring ' . $r['seuilScoring'] . ', objectif ' . $r['seuilObjectif'] . ' %), '
             . implode(', ', array_map(static fn ($c) => MST_CRITERES[$c['k']] . ' ' . $c['poids'] . ' %', $r['criteres'])));
         return ['ok' => true, 'reglages' => $r];
     }

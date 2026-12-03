@@ -507,3 +507,5 @@
 2026-12-03T16:18:20Z Dashboard magasin : le transfert de TF Buddy, étape 1 et modules 1 à 7 (rail repliable, Achats, Caisse, Factures, Produits, Production, Commandes › Préparation, Rapports et objectifs) et les documents au design system
 2026-12-03T16:28:09Z Franchisés Master : l'assistant « Ajouter un Master » (le Master, sa zone et les magasins compris, leurs zones de chalandise et les magasins à ouvrir, récapitulatif) ; GET /masters/carte pour le CRM
 2026-12-03T16:49:27Z Franchisés Master v2 : 1 % par mois, 0,5 % sur l'année si scoring et objectif atteints ; scoring sur la page du Master
+2026-12-03T17:07:47Z Franchisés Master : Vue du Master dans le cockpit (le Master choisi dans une liste, sa page /masterzone/)
+2026-12-03T18:05:42Z Franchisés Master : bonus annuel de 0,5 % versé en une fois l'année suivante ; hors zone Master, CA moyen et cible

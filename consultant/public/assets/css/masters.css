@@ -123,3 +123,10 @@
 @media (max-width:900px){.mz-ed,.mz-reg-g,.mz-deux,.mz-recap{grid-template-columns:1fr}.mz-kpis{grid-template-columns:1fr}}
 .mz-cote .mz-boutons{flex-wrap:wrap;gap:8px}
 .mz-reg .mz-champs-l{margin-top:12px;max-width:320px}
+/* Vue du Master (cockpit) : la page /masterzone/ du Master choisi (masters-page.js) */
+.mz-choix{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 16px;margin-bottom:14px;font-size:13px}
+.mz-choix select{font:inherit;font-size:14px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);margin-left:4px;min-width:260px}
+.mz-choix span{display:flex;gap:16px;align-items:center}
+.mz-vue .mz-kpis{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;grid-template-columns:repeat(4,1fr)}
+.mz-vue .mz-tab{overflow-x:auto}
+@media (max-width:900px){.mz-vue .mz-kpis{grid-template-columns:1fr 1fr}}
