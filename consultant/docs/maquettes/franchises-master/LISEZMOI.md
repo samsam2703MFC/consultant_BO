@@ -128,3 +128,7 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   le code postal du magasin et ceux de sa zone de chalandise passent dans la zone du Master, peints à sa couleur sur la
   carte, avec les magasins de ces codes ; une confirmation les liste, et les codes pris à un troisième Master. Lâché
   sur Hors zone Master, ceux de son Master sortent des zones.
+- **Bonus annuel théorique** (Sam, 03/12/2026) : une colonne de Zones & cheptels, le 0,5 % d'une année au CA moyen,
+  comme s'il était acquis ; « Par an » n'est plus que les 12 mois du 1 % (le bonus n'est pas compté deux fois).
+- **Le % du bonus annuel en variable** (Sam, 03/12/2026) : il se change sur place dans le titre « Bonus annuel {année} »
+  de Rémunération (le même réglage que Réglages › Bonus annuel), et la rémunération est recalculée.
