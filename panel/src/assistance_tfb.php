@@ -60,14 +60,6 @@ function astHttps($v): string
     $v = is_string($v) ? trim($v) : '';
     return $v !== '' && preg_match('#^https://[^\s<>"\']+$#i', $v) === 1 && filter_var($v, FILTER_VALIDATE_URL) !== false ? $v : '';
 }
-/** Le magasin que porte le jeton du magasin (lu sans vérifier, TF Buddy le vérifie) ; null s'il n'en dit rien. */
-function astShopDuJeton(): ?int
-{
-    $j = function_exists('tfbmJeton') ? tfbmJeton() : null;
-    $c = $j !== null && function_exists('tfbmCharge') ? tfbmCharge($j) : null;
-    foreach (['shop', 'id_shop', 'shop_id'] as $k) { if (is_array($c) && isset($c[$k]) && is_numeric($c[$k])) { return (int) $c[$k]; } }
-    return null;
-}
 /** Une pièce jointe, par liste blanche (jamais la clé de stockage). */
 function astPieceDe($p): ?array
 {
@@ -277,22 +269,10 @@ function astCorpsReseau(array $b, int $shop): array
 /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
 
 function astErreur(int $code, string $t): array { http_response_code($code); return ['ok' => false, 'error' => $t]; }
-/** Le compte du magasin, et le bon : null si c’est lui ; le refus sinon. */
-function astMagasin(int $shop, string $quoi): ?array
-{
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return btqSansMagasin($quoi); }
-    $s = astShopDuJeton();
-    if ($s !== null && $s !== $shop) {
-        http_response_code(403);
-        $t = 'Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.';
-        return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
-    }
-    return null;
-}
 /** Une lecture avec le compte du magasin s'il est là (et le bon), sinon avec celui du cockpit : [réponse, compte]. */
 function astLireOuCockpit(int $shop, string $p): array
 {
-    if (function_exists('tfbmJeton') && tfbmJeton() !== null && (astShopDuJeton() ?? $shop) === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
+    if (function_exists('tfbmJeton') && tfbmJeton() !== null && (btqShopDuJeton() ?? $shop) === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
     $s = PanelApi::sondeGet($p, 25);
     return [['code' => (int) ($s['code'] ?? 0), 'corps' => $s['corps'] ?? null], 'cockpit'];
 }
@@ -358,7 +338,7 @@ function astCles(array $L): array { return array_map(static fn ($k, $v) => ['cle
 /** GET /dashboard/assistance/demandes?statut=&domaine=&q= : les demandes du magasin aux consultants. */
 function ep_assistance_demandes(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     $q = [];
     $st = pclTexte($_GET['statut'] ?? '');
     if ($st !== '') { if (!isset(AST_STATUTS[$st])) { return astErreur(422, 'Statut inconnu.'); } $q['status'] = $st; }
@@ -378,7 +358,7 @@ function ep_assistance_demandes(int $shop): array
 /** GET /dashboard/assistance/demande?id= : une demande, avec ses pièces. */
 function ep_assistance_demande(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     [$c, $e] = astRelireDemande($shop, (int) ($_GET['id'] ?? 0));
     return $c === null ? $e : ['ok' => true, 'demande' => astDemandeDe($c)];
 }
@@ -386,7 +366,7 @@ function ep_assistance_demande(int $shop): array
 /** GET /dashboard/assistance/formulaire : les sujets (avec leurs consultants) et les réunions à venir. */
 function ep_assistance_formulaire(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     $C = astEquipe($shop)[0] ?? [];
     $par = [];
     foreach ($C as $c) { foreach ($c['domaines'] as $d) { $par[$d['cle']][] = ['nom' => $c['nom'], 'poste' => $c['poste']]; } }
@@ -399,7 +379,7 @@ function ep_assistance_formulaire(int $shop): array
 /** GET /dashboard/assistance/piece?quoi=demande|reseau&id=&piece= : l'adresse (https, 20 minutes) d'une pièce de la demande relue. */
 function ep_assistance_piece(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les pièces jointes')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les pièces jointes')) !== null) { return $x; }
     $quoi = ($_GET['quoi'] ?? '') === 'reseau' ? 'reseau' : 'demande';
     $pid = (int) ($_GET['piece'] ?? 0);
     [$c, $e] = $quoi === 'reseau' ? astRelireReseau($shop, (int) ($_GET['id'] ?? 0)) : astRelireDemande($shop, (int) ($_GET['id'] ?? 0));
@@ -415,7 +395,7 @@ function ep_assistance_piece(int $shop): array
 /** GET /dashboard/assistance/reseau?statut=&type=&q= : les demandes du magasin au réseau. */
 function ep_assistance_reseau(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
     $q = [];
     $st = pclTexte($_GET['statut'] ?? '');
     if ($st !== '') { if (!isset(AST_R_STATUTS[$st])) { return astErreur(422, 'Statut inconnu.'); } $q['status'] = $st; }
@@ -439,7 +419,7 @@ function ep_assistance_reseau(int $shop): array
 /** GET /dashboard/assistance/reseau/fiche?id= : une demande au réseau, ses commentaires, son historique, ses pièces. */
 function ep_assistance_reseau_fiche(int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
     [$c, $e] = astRelireReseau($shop, (int) ($_GET['id'] ?? 0));
     return $c === null ? $e : ['ok' => true, 'demande' => astReseauDe($c)];
 }
@@ -502,7 +482,7 @@ function ep_assistance_reunions(int $shop): array
 /** POST /dashboard/assistance/demande : une nouvelle demande aux consultants. */
 function wr_assistance_demande(array $b, int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     $k = astCorpsDemande($b, $shop);
     if (isset($k['erreur'])) { return astErreur(422, $k['erreur']); }
     $r = btqMagasin('POST', '/cases', $k);
@@ -519,7 +499,7 @@ function wr_assistance_demande(array $b, int $shop): array
 /** POST /dashboard/assistance/reseau : une nouvelle demande au réseau. */
 function wr_assistance_reseau(array $b, int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
     $k = astCorpsReseau($b, $shop);
     if (isset($k['erreur'])) { return astErreur(422, $k['erreur']); }
     $r = btqMagasin('POST', '/demands', $k);
@@ -536,7 +516,7 @@ function wr_assistance_reseau(array $b, int $shop): array
 /** POST /dashboard/assistance/reseau/commentaire : un commentaire (public) sur une demande au réseau du magasin. */
 function wr_assistance_commentaire(array $b, int $shop): array
 {
-    if (($x = astMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les demandes au réseau')) !== null) { return $x; }
     $t = is_string($b['texte'] ?? null) ? trim($b['texte']) : '';
     if ($t === '') { return astErreur(422, 'Écrivez le commentaire.'); }
     if (mb_strlen($t) > 4000) { return astErreur(422, 'Le commentaire fait 4 000 caractères au plus.'); }
@@ -553,7 +533,7 @@ function wr_assistance_commentaire(array $b, int $shop): array
 /** POST /dashboard/assistance/piece {quoi: demande|reseau, id, nom, fichier: data-URL} : un fichier joint à une demande du magasin. */
 function wr_assistance_piece(array $b, int $shop): array
 {
-    if (($x = astMagasin($shop, 'les pièces jointes')) !== null) { return $x; }
+    if (($x = btqBonMagasin($shop, 'les pièces jointes')) !== null) { return $x; }
     $quoi = ($b['quoi'] ?? '') === 'reseau' ? 'reseau' : 'demande';
     $f = astFichier($b['fichier'] ?? null, $b['nom'] ?? '');
     if ($f[0] === null) { return astErreur(str_contains($f[1], 'lourd') ? 413 : 422, ucfirst($f[1]) . '.'); }

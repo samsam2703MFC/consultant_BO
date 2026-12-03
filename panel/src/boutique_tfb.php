@@ -330,12 +330,12 @@ function btqStripeDe($d): array
             'reference' => pclTexte($rec['reference'] ?? '')]];
 }
 
-/** L'adresse que TF Buddy rend pour aller chez Stripe : https, chez Stripe seulement ; sinon null. */
-function btqStripeUrl($u): ?string
+/** L'adresse que TF Buddy rend pour aller chez Stripe : https, chez Stripe seulement (les hôtes admis) ; sinon null. */
+function btqStripeUrl($u, array $hotes = BTQ_STRIPE_HOTES): ?string
 {
     if (!is_string($u) || strlen($u) > 2000) { return null; }
     $p = parse_url($u);
-    return is_array($p) && ($p['scheme'] ?? '') === 'https' && in_array(strtolower((string) ($p['host'] ?? '')), BTQ_STRIPE_HOTES, true) && !isset($p['user']) && !isset($p['port']) ? $u : null;
+    return is_array($p) && ($p['scheme'] ?? '') === 'https' && in_array(strtolower((string) ($p['host'] ?? '')), $hotes, true) && !isset($p['user']) && !isset($p['port']) ? $u : null;
 }
 
 /** L'adresse de retour de Stripe : le dashboard du magasin, onglet Paiements (l'hôte de la requête, contrôlé). */
@@ -384,6 +384,26 @@ function btqSansMagasin(string $quoi): array
     http_response_code(403);
     $t = 'TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).';
     return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
+}
+/** Le magasin que porte le jeton du magasin (lu sans vérifier, TF Buddy le vérifie) ; null s'il n'en dit rien. */
+function btqShopDuJeton(): ?int
+{
+    $j = function_exists('tfbmJeton') ? tfbmJeton() : null;
+    $c = $j !== null && function_exists('tfbmCharge') ? tfbmCharge($j) : null;
+    foreach (['shop', 'id_shop', 'shop_id'] as $k) { if (is_array($c) && isset($c[$k]) && is_numeric($c[$k])) { return (int) $c[$k]; } }
+    return null;
+}
+/** Le compte du magasin, et le bon (TF Buddy ne compare pas toujours le magasin au jeton) : null si c’est lui ; le refus sinon. */
+function btqBonMagasin(int $shop, string $quoi): ?array
+{
+    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return btqSansMagasin($quoi); }
+    $s = btqShopDuJeton();
+    if ($s !== null && $s !== $shop) {
+        http_response_code(403);
+        $t = 'Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.';
+        return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
+    }
+    return null;
 }
 /** Le refus de TF Buddy, dit en clair. Le corps envoyé (avec un mot de passe) n'y figure jamais. */
 function btqEchec(array $r, string $quoi, string $lire = ''): array

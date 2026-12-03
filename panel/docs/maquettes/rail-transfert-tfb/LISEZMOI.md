@@ -54,7 +54,8 @@ Deux écarts avec la maquette :
   (03/12/2026, `../boutique-tfb/`), après Mon marketing ; les demandes de zone de livraison du panel y ont leur onglet. Campagnes locales (onglet
   de Mon marketing) et Supports marketing (onglet de Mon catalogue) sont venus avec le module 10 (03/12/2026,
   `../campagnes-tfb/`), sans entrée nouvelle au rail. Assistance (Mes demandes · Demandes au réseau · Consultants ·
-  Réunions) est venue avec le module 11 (03/12/2026, `../assistance-tfb/`), dans Se former et aide.
+  Réunions) est venue avec le module 11 (03/12/2026, `../assistance-tfb/`), dans Se former et aide. Redevances est
+  venue avec le module 12 (03/12/2026, `../redevances-tfb/`), en onglet de la Trésorerie.
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 

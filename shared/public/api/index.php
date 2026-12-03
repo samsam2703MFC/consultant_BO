@@ -205,6 +205,7 @@ require __DIR__ . '/../../../panel/src/personnel_tfb.php';             // Mon é
 require __DIR__ . '/../../../panel/src/boutique_tfb.php';              // Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/campagnes_tfb.php';             // Mon marketing · Campagnes locales, Mon catalogue · Supports marketing, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se former et aide › Assistance : demandes, consultants, réunions, dans TF Buddy (03/12/2026)
+require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/clients_nettoyage.php';        // Vendre › Clients › « Nettoyer la base » : la mise en forme des noms dans TF Buddy, annulable (28/11/2026)
 require __DIR__ . '/../../../panel/src/sms_formulaires.php';            // Les SMS des formulaires bureaux au franchisé et au siège (28/11/2026)
 require __DIR__ . '/../../../panel/src/bureaux_dev.php';                // Bureaux en développement : le questionnaire public du magasin, les demandes à valider (26/11/2026)             // Vendre › Clients : le module Klienci de TF Buddy, par les comptes du cockpit (25/11/2026)
@@ -536,6 +537,8 @@ function route(string $method, string $path): mixed
     if (($c = cpgRoute($method, $path)) !== null) { return $c; }
     // Se former et aide › Assistance (03/12/2026, panel/src/assistance_tfb.php).
     if (($c = astRoute($method, $path)) !== null) { return $c; }
+    // Trésorerie › Redevances (03/12/2026, panel/src/redevances_tfb.php).
+    if (($c = redRoute($method, $path)) !== null) { return $c; }
     // Le compte TF Buddy du magasin (25/11/2026) : connexion au panel depuis le dashboard (panel/src/tfb_magasin.php).
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).

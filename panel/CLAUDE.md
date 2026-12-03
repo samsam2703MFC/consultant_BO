@@ -220,6 +220,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   autre magasin. Une pièce ne s'ouvre que si elle est de la demande relue du magasin, en https ; un fichier joint est
   contrôlé au cockpit (type lu dans les octets, 6 Mo, dix par demande). Le statut d'une demande reste au réseau. Pas de
   nombre au rail ; pas au téléphone. Routes `/dashboard/assistance/*`. Tests : `php bin/tests_assistance.php`.
+- **Trésorerie › Redevances** (`src/redevances_tfb.php`, `public/dashboard/redevances.js` + `.css`, 03/12/2026, module 12 du
+  transfert, « fais tout » ; `docs/maquettes/redevances-tfb`) : un onglet de la Trésorerie (prêté comme les Frais,
+  `?vue=redevances`), repris de « Factures de royalties » du panel TF Buddy — l'état du compte (à jour, échéance proche, en
+  retard), les factures, la fiche (règlement, lignes, paiements, vendeur et destinataire), le PDF de TF Buddy tel quel,
+  « Payer par carte » (Stripe Checkout, nouvel onglet) et « Vérifier le paiement ». Le compte TF Buddy du magasin seul, et
+  le bon (`btqBonMagasin`). Pas de nombre au rail ; pas au téléphone. Routes `/dashboard/redevances/*`. Tests :
+  `php bin/tests_redevances.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),

@@ -28,7 +28,7 @@
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -215,10 +215,13 @@
     // Les Frais (22/11/2026, Sam : « mettre les Frais dans la Trésorerie pour gagner de la place dans le rail ») : un onglet
     // de la Trésorerie ; une adresse « vue=frais » ou le lien « Frais ▸ » du P&L ouvrent cet onglet.
     if (S.vue === 'frais') { S.vue = 'tresorerie'; S.trOnglet = 'frais'; urlMaj(); }
+    // Les Redevances (03/12/2026, module 12 du transfert de TF Buddy) : un onglet de la Trésorerie, comme les Frais.
+    if (S.vue === 'redevances') { S.vue = 'tresorerie'; S.trOnglet = 'redevances'; urlMaj(); }
     if (S.vue === 'tresorerie') {
       lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force);
       // Les frais du mois au panel et le choix de chaque poste (16/11/2026), lus quand l'onglet Frais est ouvert.
       if (S.trOnglet === 'frais' || (window.DashTresorerie && window.DashTresorerie.onglet() === 'frais')) { S.frMois = S.frMois || AUJ.slice(0, 7); lireAux(cleFR(), cheminFR(), force); }
+      if (force && window.DashRedevances && window.DashTresorerie && window.DashTresorerie.onglet() === 'redevances') { window.DashRedevances.relire(); }
       rendre(); if (force && window.DashTresorerie) { window.DashTresorerie.relire(); } return;
     }
     // L'onglet Produits (11/11/2026) : une lecture, les 13 dernières semaines du magasin.
@@ -2575,6 +2578,14 @@
         S.frMois = S.frMois || AUJ.slice(0, 7);
         const k = cleFR(); if (!S.aux[k] && !S.err[k]) { lireAux(k, cheminFR(), false); }
         zone.innerHTML = rendFrais(); frBrancher();
+      } }, {
+      // Les Redevances (03/12/2026, module 12 du transfert de TF Buddy) : les factures du franchiseur, lues dans TF Buddy
+      // avec le compte du magasin (redevances.js) ; l'élément du module est gardé d'un rendu à l'autre.
+      cle: 'redevances', nom: 'Redevances', titre: 'Redevances', sous: 'Les factures de redevances du franchiseur, leur règlement et leur paiement',
+      rendre: zone => {
+        if (!window.DashRedevances) { zone.innerHTML = '<div class="db-alerte">Le module des redevances n’est pas chargé.</div>'; return; }
+        const el = window.DashRedevances.racine(S.shop, { apiBase: API });
+        if (zone.firstChild !== el) { zone.replaceChildren(el); }
       } }] });
   }
   function monterActions() {
@@ -8664,6 +8675,7 @@
     // fournisseur, qui n'existait qu'au téléphone, a sa page au bureau depuis le 03/12/2026 (Achats › Réclamations).
     if (S.vue === 'jour') { S.vue = 'ops'; urlMaj(); charger(false); return; }
     if (S.vue === 'frais') { S.vue = 'tresorerie'; S.trOnglet = 'frais'; urlMaj(); charger(false); return; }
+    if (S.vue === 'redevances') { S.vue = 'tresorerie'; S.trOnglet = 'redevances'; urlMaj(); charger(false); return; }
     if (EMBED) { const g = ppGarder(); $.classList.remove('mob'); document.body.classList.add('pp-emb'); $.innerHTML = rendProduction(); brancher(); ppRestaurer(g); return; }
     if (EMBED_PM) { const g = pmGarder(); $.classList.remove('mob'); document.body.classList.add('pm-emb'); $.innerHTML = rendPmEmbed(); brancher(); pmRestaurer(g); return; }
     $.classList.remove('mob');
