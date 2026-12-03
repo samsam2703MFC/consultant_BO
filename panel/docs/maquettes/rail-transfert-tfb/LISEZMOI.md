@@ -53,7 +53,8 @@ Deux écarts avec la maquette :
   `../personnel-tfb/`). Boutique en ligne (Réglages · Paiements · Demandes de livraison) est venue avec le module 9
   (03/12/2026, `../boutique-tfb/`), après Mon marketing ; les demandes de zone de livraison du panel y ont leur onglet. Campagnes locales (onglet
   de Mon marketing) et Supports marketing (onglet de Mon catalogue) sont venus avec le module 10 (03/12/2026,
-  `../campagnes-tfb/`), sans entrée nouvelle au rail.
+  `../campagnes-tfb/`), sans entrée nouvelle au rail. Assistance (Mes demandes · Demandes au réseau · Consultants ·
+  Réunions) est venue avec le module 11 (03/12/2026, `../assistance-tfb/`), dans Se former et aide.
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 

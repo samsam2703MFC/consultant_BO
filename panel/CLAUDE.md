@@ -209,6 +209,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   seul ; une campagne du réseau ne s'écrit jamais (relue avant l'écriture), la version lue part avec elle. Références et
   supports en liste blanche (ni e-mail ni téléphone). Le CRM des campagnes n'est pas repris. Routes
   `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`.
+- **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
+  du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
+  repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et
+  les pièces, nouvelle demande par sujet avec une réunion à venir), **Demandes au réseau** (`/demands` : réseaux sociaux,
+  nouveau produit, développement de l'application ; le fil de commentaires publics), **Consultants** (l'équipe, ses
+  domaines et missions, « Soumettre une demande ») et **Réunions** (à venir, passées, Google Agenda). Les demandes avec le
+  compte TF Buddy du magasin seul, et le bon : un jeton dont le magasin diffère est refusé (TF Buddy ne compare pas le
+  magasin au jeton) ; ni e-mail du demandeur ni des participants, ni commentaire interne, ni point d'ordre du jour d'un
+  autre magasin. Une pièce ne s'ouvre que si elle est de la demande relue du magasin, en https ; un fichier joint est
+  contrôlé au cockpit (type lu dans les octets, 6 Mo, dix par demande). Le statut d'une demande reste au réseau. Pas de
+  nombre au rail ; pas au téléphone. Routes `/dashboard/assistance/*`. Tests : `php bin/tests_assistance.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
