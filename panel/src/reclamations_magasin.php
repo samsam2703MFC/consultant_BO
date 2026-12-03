@@ -509,6 +509,10 @@ function wr_reclamation_creer(): array
         'description' => $texte,
         'requested_action' => in_array($b['action'] ?? '', ['REPLACEMENT', 'REFUND', 'CREDIT_NOTE'], true) ? $b['action'] : 'REPLACEMENT',
         'complaint_type' => 'PRODUCT',
+        // Annoncer les pièces jointes dès la création, comme l'app cuisine de TF Buddy (ThaiZu/TFB-Kitchen,
+        // ComplaintRepository::insert) : le 03/12/2026, sans ce drapeau, la n° 62 a reçu 200 à l'envoi de ses photos
+        // et le panel n'en a gardé aucune. Hypothèse à vérifier sur la prochaine réclamation (rcAnnexer rend `gardees`).
+        'contains_attachments' => $poses !== [] ? 1 : 0,
     ];
     if ((int) ($b['idFournisseur'] ?? 0) > 0) { $corps['id_supplier'] = (int) $b['idFournisseur']; }
 
@@ -523,7 +527,7 @@ function wr_reclamation_creer(): array
     foreach ([$res['inserted_id'] ?? null, $res['id'] ?? null] as $v) { if (is_numeric($v)) { $id = (int) $v; break; } }
     // Les photos en PIÈCES JOINTES du panel (03/12/2026) : les liens de la description restent, le panel ne laissant
     // pas réécrire le texte d'une réclamation après coup ; un échec ici n'annule pas la réclamation déposée.
-    $annexes = ($id !== null && $poses !== []) ? rcAnnexer($id, $poses) : null;
+    $annexes = ($id !== null && $poses !== []) ? rcAnnexer($id, $poses, $shopId) : null;
     if ($poses !== []) {
         try {
             ensureReclamationPhotos();
@@ -536,21 +540,24 @@ function wr_reclamation_creer(): array
     journalAdd('CEO', 'Réclamation', magasinNom((string) ($b['shopId'] ?? '')) ?? null,
         'Réclamation déposée' . ($id ? ' (#' . $id . ')' : '') . ' — ' . (string) ($b['nomMatiere'] ?? $b['sku'])
         . ' · ' . $corps['product_quantity'] . ' · ' . $corps['complaint_reason_code']
-        . ($annexes !== null ? ' · ' . ($annexes['ok'] ? $annexes['envoyees'] . ' photo(s) en pièces jointes' : 'pièces jointes refusées : ' . $annexes['erreur']) : ''));
+        . ($annexes !== null ? ' · ' . rcAnnexesTexte($annexes) : ''));
     return ['ok' => true, 'id' => $id, 'photos' => $poses, 'annexes' => $annexes];
 }
 
 /**
  * Les photos d'une réclamation en PIÈCES JOINTES du panel (03/12/2026, Sam : « il manque les photos en annexe ») :
  * `POST /material-complaints/{id}/attachments`, multipart `attachments[]` (la route et le champ de l'app cuisine de TF
- * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Puis `POST /material-complaints/{id}/finalize-export`,
- * pour que l'export vers le fournisseur reparte avec elles (l'ERP relit les pièces d'une réclamation qu'il connaît déjà) ;
- * son refus n'enlève rien aux pièces jointes, sa réponse est rendue telle quelle.
+ * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Puis TOUJOURS `POST /material-complaints/{id}/finalize-export`,
+ * même si l'envoi a échoué : la réclamation est créée avec `contains_attachments` = 1, et si le panel la retient en
+ * attendant ses pièces jointes, c'est cet appel qui la libère vers le fournisseur. Sa réponse est rendue telle quelle.
+ *
+ * Un 200 ne prouve rien (03/12/2026, n° 62 : 200 et corps `null`, aucune pièce gardée) : avec le magasin, le nombre de
+ * pièces jointes est relu au panel juste après (`gardees`, null si illisible), et c'est lui qui fait `ok`.
  *
  * @param string[] $chemins chemins relatifs à public/ (uploads/reclamations/…)
- * @return array{ok:bool, envoyees:int, erreur:?string, export:?array, reponses:list<array>}
+ * @return array{ok:bool, envoyees:int, gardees:?int, erreur:?string, export:?array, reponses:list<array>}
  */
-function rcAnnexer(int $id, array $chemins): array
+function rcAnnexer(int $id, array $chemins, int $shop = 0): array
 {
     $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     $f = [];
@@ -560,28 +567,58 @@ function rcAnnexer(int $id, array $chemins): array
         if (!preg_match('#^uploads/reclamations/[\w.-]+$#', (string) $c) || !isset($types[$ext]) || !is_file($abs)) { continue; }
         $f[] = ['chemin' => $abs, 'type' => $types[$ext], 'nom' => basename((string) $c)];
     }
-    if ($f === []) { return ['ok' => false, 'envoyees' => 0, 'erreur' => 'aucune photo à joindre', 'export' => null]; }
-    $chemin = '/material-complaints/' . $id . '/attachments';
     // Ce que le panel a répondu, tel quel (tronqué) : un 200 ne dit pas combien de fichiers il a gardés (03/12/2026, n° 62).
     $brut = static fn (array $x): array => ['code' => $x['code'], 'corps' => mb_substr((string) json_encode($x['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 800)];
-    $r = PanelApi::fichiers($chemin, $f);
-    $reponses = [$brut($r)];
-    $n = $r['code'] >= 200 && $r['code'] < 300 ? count($f) : 0;
-    $erreur = $n > 0 ? null : $r['erreur'];
-    if ($n === 0 && $r['code'] >= 400 && $r['code'] < 500) {
-        foreach ($f as $x) {
-            $r1 = PanelApi::fichiers($chemin, [$x], 'attachments', false);
-            $reponses[] = $brut($r1);
-            if ($r1['code'] >= 200 && $r1['code'] < 300) { $n++; } else { $erreur = $r1['erreur']; }
+    $n = 0; $erreur = 'aucune photo à joindre'; $reponses = [];
+    if ($f !== []) {
+        $chemin = '/material-complaints/' . $id . '/attachments';
+        $r = PanelApi::fichiers($chemin, $f);
+        $reponses[] = $brut($r);
+        $n = $r['code'] >= 200 && $r['code'] < 300 ? count($f) : 0;
+        $erreur = $n > 0 ? null : $r['erreur'];
+        if ($n === 0 && $r['code'] >= 400 && $r['code'] < 500) {
+            foreach ($f as $x) {
+                $r1 = PanelApi::fichiers($chemin, [$x], 'attachments', false);
+                $reponses[] = $brut($r1);
+                if ($r1['code'] >= 200 && $r1['code'] < 300) { $n++; } else { $erreur = $r1['erreur']; }
+            }
+            if ($n > 0) { $erreur = null; }
         }
-        if ($n > 0) { $erreur = null; }
     }
-    $export = null;
-    if ($n > 0) {
-        $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
-        $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
+    $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
+    $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
+    $gardees = $shop > 0 ? rcPiecesAuPanel($shop, $id) : null;
+    if ($gardees === 0 && $n > 0) { $erreur = 'le panel a répondu ' . $reponses[0]['code'] . ' mais n’a gardé aucune pièce jointe'; }
+    return ['ok' => $gardees !== null ? $gardees > 0 : $n > 0, 'envoyees' => $n, 'gardees' => $gardees, 'erreur' => $erreur,
+        'export' => $export, 'reponses' => $reponses];
+}
+
+/** Le nombre de pièces jointes que le panel garde pour une réclamation (lu côté boutique), null s'il ne la rend pas. */
+function rcPiecesAuPanel(int $shop, int $id): ?int
+{
+    $c = rcTrouverReclamation(PanelApi::get('/shops/' . $shop . '/material-complaints'), $id);
+    return $c === null ? null : count((array) ($c['attachments'] ?? []));
+}
+
+/** La réclamation `$id` dans une réponse du panel, quelle que soit son enveloppe (`data`, `shops[].complaints`…). */
+function rcTrouverReclamation(mixed $corps, int $id): ?array
+{
+    $pile = [$corps];
+    while ($pile) {
+        $x = array_pop($pile);
+        if (!is_array($x)) { continue; }
+        if ((int) ($x['id'] ?? 0) === $id && (isset($x['complaint_key']) || isset($x['attachments']) || isset($x['id_material']))) { return $x; }
+        foreach ($x as $v) { if (is_array($v)) { $pile[] = $v; } }
     }
-    return ['ok' => $n > 0, 'envoyees' => $n, 'erreur' => $erreur, 'export' => $export, 'reponses' => $reponses];
+    return null;
+}
+
+/** Le résultat de rcAnnexer en une ligne de journal. */
+function rcAnnexesTexte(array $a): string
+{
+    if ($a['envoyees'] === 0) { return 'pièces jointes refusées : ' . ($a['erreur'] ?? 'motif inconnu'); }
+    return $a['envoyees'] . ' photo(s) envoyée(s) en pièces jointes, '
+        . ($a['gardees'] === null ? 'nombre gardé au panel illisible' : $a['gardees'] . ' gardée(s) au panel');
 }
 
 /**
@@ -596,20 +633,10 @@ function ep_reclamation_annexes(): array
     $shop = (int) ($_GET['shop'] ?? 0);
     if ($id <= 0 || $shop <= 0) { http_response_code(422); return ['error' => 'il manque la réclamation ou le magasin']; }
     if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'compte consultant non configuré']; }
-    $trouver = static function (mixed $corps) use ($id): mixed {
-        $pile = [$corps];
-        while ($pile) {
-            $x = array_pop($pile);
-            if (!is_array($x)) { continue; }
-            if ((int) ($x['id'] ?? 0) === $id && (isset($x['complaint_key']) || isset($x['attachments']) || isset($x['id_material']))) { return $x; }
-            foreach ($x as $v) { if (is_array($v)) { $pile[] = $v; } }
-        }
-        return null;
-    };
     $out = ['id' => $id, 'shopId' => $shop];
     foreach (['consultant' => '/consultant/shops/material-complaints', 'boutique' => '/shops/' . $shop . '/material-complaints'] as $k => $chemin) {
         $r = PanelApi::sondeGet($chemin, 20);
-        $out[$k] = ['chemin' => $chemin, 'code' => $r['code'], 'erreur' => $r['erreur'], 'reclamation' => $trouver($r['corps'])];
+        $out[$k] = ['chemin' => $chemin, 'code' => $r['code'], 'erreur' => $r['erreur'], 'reclamation' => rcTrouverReclamation($r['corps'], $id)];
     }
     return $out;
 }
@@ -638,9 +665,8 @@ function wr_reclamation_annexes(): array
     if ($c === null) { http_response_code(404); return ['error' => 'réclamation ' . $id . ' introuvable au panel pour ce magasin']; }
     $deja = count((array) ($c['attachments'] ?? []));
     if ($deja >= count($photos)) { http_response_code(409); return ['error' => 'le panel a déjà ' . $deja . ' pièce(s) jointe(s) pour cette réclamation', 'deja' => $deja]; }
-    $a = rcAnnexer($id, $photos);
-    journalAdd('CEO', 'Réclamation', magasinNom((string) $shop) ?? null, 'Réclamation #' . $id . ' — '
-        . ($a['ok'] ? $a['envoyees'] . ' photo(s) jointe(s) au panel' : 'pièces jointes refusées : ' . $a['erreur']));
+    $a = rcAnnexer($id, $photos, $shop);
+    journalAdd('CEO', 'Réclamation', magasinNom((string) $shop) ?? null, 'Réclamation #' . $id . ' — ' . rcAnnexesTexte($a));
     if (!$a['ok']) { http_response_code(502); return ['error' => 'le panel a refusé les pièces jointes : ' . $a['erreur'], 'annexes' => $a]; }
     return ['ok' => true, 'id' => $id, 'annexes' => $a];
 }
