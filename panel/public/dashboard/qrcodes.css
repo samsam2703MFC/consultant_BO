@@ -1,0 +1,18 @@
+/* Dashboard › Marketing › QR codes (03/12/2026, qrcodes.js) : trois cartes alignées, sans badge. */
+.qrm { display: grid; gap: 14px; }
+.qrm-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.qrm-carte { display: grid; grid-template-rows: auto auto 1fr auto auto auto; justify-items: center; gap: 10px; padding: 18px 18px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: center; min-width: 0; }
+.qrm-carte h2 { margin: 0; justify-self: stretch; text-align: left; font-size: 14px; font-weight: 400; }
+.qrm-sous { justify-self: stretch; text-align: left; margin-top: -8px; font-size: 12px; color: var(--muted); }
+.qrm-qr { width: 200px; height: 200px; padding: 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.qrm-qr svg { width: 100%; height: 100%; display: block; }
+.qrm-qr.qrm-vide { background: var(--table-head, #faf7f2); border-style: dashed; }
+.qrm-url { max-width: 100%; font-size: 11.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.qrm-url:hover { text-decoration: underline; }
+.qrm-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.qrm-copier { border: none; background: none; padding: 2px 4px; font: 400 12px var(--font-ui, 'Gotham', system-ui, sans-serif); color: var(--muted); cursor: pointer; }
+.qrm-copier:hover { color: var(--ink); text-decoration: underline; }
+.qrm-manque { max-width: 260px; font-size: 12px; color: var(--muted); }
+.qrm-pied { font-size: 11.5px; color: var(--muted); }
+.qrm-attente { padding: 24px 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 1180px) { .qrm-trois { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

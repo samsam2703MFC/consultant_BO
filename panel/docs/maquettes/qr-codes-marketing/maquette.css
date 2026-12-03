@@ -1,0 +1,23 @@
+/* Maquette « QR codes du magasin » (03/12/2026) : posée sur le vrai dashboard par capturer.cjs. */
+.tu-annonce { display: none !important; }
+.mq { display: grid; gap: 14px; }
+.mq-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.mq-carte { display: grid; justify-items: center; gap: 10px; padding: 18px 18px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: center; }
+.mq-carte h2 { margin: 0; justify-self: stretch; text-align: left; font-size: 14px; font-weight: 400; }
+.mq-carte .sous { justify-self: stretch; text-align: left; margin-top: -8px; font-size: 12px; color: var(--muted); }
+.mq-qr { width: 200px; height: 200px; padding: 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.mq-qr svg { width: 100%; height: 100%; display: block; }
+.mq-url { max-width: 100%; font-size: 11.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mq-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.mq-pied { font-size: 11.5px; color: var(--muted); }
+.mq-ok { color: var(--green); }
+/* Variante B : une bande en tête de Mon marketing, trois petits QR. */
+.mq-bande { display: flex; align-items: center; gap: 22px; padding: 14px 18px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.mq-bande > b { font-weight: 400; font-size: 14px; flex: 0 0 auto; margin-right: 6px; }
+.mq-petit { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.mq-petit .mq-qr { width: 84px; height: 84px; padding: 5px; border-radius: 8px; flex: none; }
+.mq-petit .t { font-size: 13px; }
+.mq-petit .u { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.mq-petit button { margin-top: 6px; border: none; background: none; padding: 0; font: 400 12px var(--font-ui, 'Gotham', system-ui, sans-serif); color: var(--accent); cursor: pointer; text-decoration: underline; }
+/* Le repère de la maquette : ce qui est nouveau. */
+.mq-neuf { outline: 2px dashed #E8A05C; outline-offset: 4px; }
