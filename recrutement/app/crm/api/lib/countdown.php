@@ -207,7 +207,7 @@ function cdn_pin_libre(): string
 function cdn_modele_semer(): void
 {
     cdn_schema();
-    if (setting('cdn_modele_2026_10') === '1') { cdn_bail_2026_10(); return; }
+    if (setting('cdn_modele_2026_10') === '1') { cdn_bail_2026_10(); cdn_societe_2026_12(); return; }
     $pdo = db();
     if ((int) $pdo->query('SELECT COUNT(*) FROM crm_cdn_modele')->fetchColumn() === 0) {
         $ins = $pdo->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?)');
@@ -222,6 +222,7 @@ function cdn_modele_semer(): void
     }
     setting_put('cdn_modele_2026_10', '1');
     cdn_bail_2026_10();
+    cdn_societe_2026_12();
 }
 
 /**
@@ -358,6 +359,152 @@ function cdn_bail_2026_10(): void
     }
     setting_put('cdn_bail_2026_10', date('c'));
     setting_put('cdn_bail_2026_10_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+}
+
+/**
+ * Création de la société (client, 3 déc. 2026 : son document « Étapes création société L'Atelier By »,
+ * annexe 19 du DIP) : huit points de l'Administration, avant la formation initiale (J-60), ajoutés UNE fois
+ * au modèle et aux countdowns ouverts (cdn_societe_2026_12). Même forme que CDN_POINTS_BAIL_2026_10 ;
+ * NL / EN fournis (origine « ia », à relire).
+ */
+const CDN_POINTS_SOCIETE_2026_12 = [
+    [55, ['Choisir l’expert-comptable et signer sa lettre de mission', 'De accountant kiezen en zijn opdrachtbrief ondertekenen', 'Choose the accountant and sign the engagement letter'], 'D', 'T', -150, 'franchise',
+        ['Annexe 19 du DIP · ce que la lettre de mission doit couvrir', 'Bijlage 19 van het PID · wat de opdrachtbrief moet bevatten', 'Appendix 19 of the DIP · what the engagement letter must cover'],
+        ['Membre de l’ITAA, il accompagne la création de la société puis la tenue des comptes. Sa lettre de mission est signée avant le début de la mission ; une copie est remise au franchiseur avant la formation initiale.',
+         'Als lid van het ITAA begeleidt hij de oprichting van de vennootschap en daarna de boekhouding. Zijn opdrachtbrief wordt vóór de start van de opdracht ondertekend; een kopie wordt vóór de initiële opleiding aan de franchisegever bezorgd.',
+         'A member of the ITAA, the accountant supports the company’s formation and then its bookkeeping. The engagement letter is signed before the assignment starts; a copy is given to the franchisor before the initial training.'],
+        [
+            [['Aide à la constitution : plan financier, statuts, BCE, TVA, caisse d’assurances sociales', 'Hulp bij de oprichting: financieel plan, statuten, KBO, btw, sociaal verzekeringsfonds', 'Help with formation: financial plan, articles of association, CBE, VAT, social insurance fund'], null],
+            [['Comptabilité selon le modèle de pratique comptable du réseau (annexe 16)', 'Boekhouding volgens het model van boekhoudpraktijk van het netwerk (bijlage 16)', 'Bookkeeping following the network’s accounting practice model (appendix 16)'], null],
+            [['Transmission des informations au franchiseur (article 5.2.7 du contrat)', 'Overdracht van informatie aan de franchisegever (artikel 5.2.7 van de overeenkomst)', 'Information sent to the franchisor (article 5.2.7 of the agreement)'], null],
+            [['TVA, impôt des sociétés, comptes annuels', 'Btw, vennootschapsbelasting, jaarrekening', 'VAT, corporate tax, annual accounts'], null],
+            [['Honoraires, durée, préavis, personne de contact', 'Ereloon, duur, opzegtermijn, contactpersoon', 'Fees, term, notice period, contact person'], null],
+        ]],
+    [56, ['Plan financier établi avec l’expert-comptable', 'Financieel plan opgesteld met de accountant', 'Financial plan drawn up with the accountant'], 'D', 'T', -140, 'ensemble',
+        ['Obligatoire pour constituer une SRL (article 5:4 du CSA), sur deux ans au moins', 'Verplicht om een BV op te richten (artikel 5:4 WVV), over minstens twee jaar', 'Required to form a private limited company (article 5:4 of the Companies Code), covering at least two years'],
+        ['Le plan financier sert au notaire, à la banque et au franchiseur : il reprend l’investissement, le financement (apport, crédit, leasings) et le compte de résultat prévisionnel.',
+         'Het financieel plan dient voor de notaris, de bank en de franchisegever: het bevat de investering, de financiering (inbreng, krediet, leasings) en de geraamde resultatenrekening.',
+         'The financial plan is used by the notary, the bank and the franchisor: it covers the investment, the financing (own contribution, loan, leases) and the forecast income statement.'],
+        []],
+    [57, ['Offre de crédit de la banque', 'Kredietaanbod van de bank', 'Loan offer from the bank'], 'D', 'T', -130, 'franchise',
+        ['Accord de principe, puis offre écrite', 'Principieel akkoord, daarna een schriftelijk aanbod', 'Agreement in principle, then a written offer'],
+        ['La banque demande en général un apport personnel d’environ 20 % du crédit sollicité, selon les garanties de chacun et la décision de son comité de crédit.',
+         'De bank vraagt doorgaans een eigen inbreng van ongeveer 20 % van het gevraagde krediet, naargelang van de waarborgen van elkeen en de beslissing van haar kredietcomité.',
+         'The bank usually asks for an own contribution of about 20 % of the loan requested, depending on each person’s guarantees and its credit committee’s decision.'],
+        [
+            [['Plan financier présenté à la banque', 'Financieel plan aan de bank voorgelegd', 'Financial plan presented to the bank'], null],
+            [['Offre de crédit écrite : montant, durée, taux, garanties', 'Schriftelijk kredietaanbod: bedrag, looptijd, rentevoet, waarborgen', 'Written loan offer: amount, term, rate, guarantees'], null],
+            [['Délai compatible avec les conditions suspensives du contrat (article 2.1)', 'Termijn verenigbaar met de opschortende voorwaarden van de overeenkomst (artikel 2.1)', 'Timing compatible with the agreement’s conditions precedent (article 2.1)'], null],
+        ]],
+    [58, ['Statuts et acte de constitution chez le notaire', 'Statuten en oprichtingsakte bij de notaris', 'Articles of association and deed of incorporation at the notary'], 'D', 'T', -120, 'franchise',
+        ['SRL conseillée · objet social de l’annexe 19 du DIP', 'BV aanbevolen · maatschappelijk doel van bijlage 19 van het PID', 'Private limited company recommended · corporate purpose from appendix 19 of the DIP'],
+        ['Le notaire reçoit l’acte, le dépose au greffe et fait publier les statuts au Moniteur belge : le dépôt donne à la société son numéro d’entreprise.',
+         'De notaris verlijdt de akte, legt ze neer ter griffie en laat de statuten in het Belgisch Staatsblad bekendmaken: de neerlegging geeft de vennootschap haar ondernemingsnummer.',
+         'The notary executes the deed, files it with the court registry and has the articles published in the Belgian Official Gazette: the filing gives the company its enterprise number.'],
+        [
+            [['Projet de statuts relu avec l’expert-comptable', 'Ontwerp van statuten nagelezen met de accountant', 'Draft articles reviewed with the accountant'], null],
+            [['État de frais du notaire reçu', 'Kostenstaat van de notaris ontvangen', 'Notary’s statement of costs received'], null],
+            [['Capitaux propres de départ versés sur un compte spécial · attestation de la banque', 'Aanvangsvermogen gestort op een bijzondere rekening · attest van de bank', 'Initial equity paid into a special account · bank certificate'], null],
+            [['Acte signé', 'Akte ondertekend', 'Deed signed'], null],
+        ]],
+    [59, ['Inscription à la BCE et activation de la TVA', 'Inschrijving in de KBO en activering van de btw', 'Registration with the CBE and VAT activation'], 'D', 'T', -105, 'franchise',
+        ['Guichet d’entreprises · codes NACE 10.712 et 56.112', 'Ondernemingsloket · NACE-codes 10.712 en 56.112', 'Business counter · NACE codes 10.712 and 56.112'],
+        ['Le guichet d’entreprises inscrit la société comme entreprise commerciale, avec l’adresse du point de vente et ses codes d’activité, et vérifie les compétences professionnelles exigées dans la Région.',
+         'Het ondernemingsloket schrijft de vennootschap in als handelsonderneming, met het adres van het verkooppunt en haar activiteitscodes, en gaat de beroepsbekwaamheid na die in het Gewest vereist is.',
+         'The business counter registers the company as a commercial enterprise, with the store’s address and its activity codes, and checks the professional skills required in the Region.'],
+        [
+            [['Inscription comme entreprise commerciale, unité d’établissement du point de vente', 'Inschrijving als handelsonderneming, vestigingseenheid van het verkooppunt', 'Registration as a commercial enterprise, establishment unit for the store'], null],
+            [['Numéro de TVA activé', 'Btw-nummer geactiveerd', 'VAT number activated'], null],
+            [['Extrait BCE de la société', 'KBO-uittreksel van de vennootschap', 'CBE extract for the company'], null],
+        ]],
+    [60, ['Affiliation à une caisse d’assurances sociales', 'Aansluiting bij een sociaal verzekeringsfonds', 'Joining a social insurance fund'], 'D', 'T', -100, 'franchise',
+        ['Le gérant et la société, au plus tard au début de l’activité', 'De zaakvoerder en de vennootschap, uiterlijk bij de start van de activiteit', 'The manager and the company, at the latest when activity starts'],
+        [null, null, null],
+        [
+            [['Affiliation du gérant (indépendant)', 'Aansluiting van de zaakvoerder (zelfstandige)', 'Manager joins (self-employed)'], null],
+            [['Affiliation de la société (cotisation annuelle des sociétés)', 'Aansluiting van de vennootschap (jaarlijkse vennootschapsbijdrage)', 'Company joins (annual company contribution)'], null],
+        ]],
+    [61, ['Compte professionnel et déblocage des capitaux propres de départ', 'Professionele rekening en vrijmaking van het aanvangsvermogen', 'Business account and release of the initial equity'], 'D', 'T', -95, 'franchise',
+        ['Avec l’extrait BCE de la société', 'Met het KBO-uittreksel van de vennootschap', 'With the company’s CBE extract'],
+        [null, null, null],
+        []],
+    [62, ['Documents de la société remis au franchiseur', 'Documenten van de vennootschap aan de franchisegever bezorgd', 'Company documents given to the franchisor'], 'D', 'T', -65, 'ensemble',
+        ['Avant la formation initiale · annexe 19 du DIP', 'Vóór de initiële opleiding · bijlage 19 van het PID', 'Before the initial training · appendix 19 of the DIP'],
+        [null, null, null],
+        [
+            [['Lettre de mission de l’expert-comptable, signée', 'Ondertekende opdrachtbrief van de accountant', 'Signed engagement letter from the accountant'], null],
+            [['Plan financier présenté à la banque', 'Financieel plan aan de bank voorgelegd', 'Financial plan presented to the bank'], null],
+            [['Offre de crédit', 'Kredietaanbod', 'Loan offer'], null],
+            [['Projet de statuts, puis acte de constitution', 'Ontwerp van statuten, daarna oprichtingsakte', 'Draft articles, then deed of incorporation'], null],
+            [['Attestation de dépôt des capitaux propres de départ', 'Attest van storting van het aanvangsvermogen', 'Certificate of deposit of the initial equity'], null],
+            [['Extrait BCE de la société constituée', 'KBO-uittreksel van de opgerichte vennootschap', 'CBE extract for the incorporated company'], null],
+        ]],
+];
+
+function cdn_societe_2026_12(): void
+{
+    if (setting('cdn_societe_2026_12') !== null) return;
+    $pdo = db();
+    $L = CDN_POINTS_SOCIETE_2026_12;
+    $bilan = ['modele' => [], 'projets' => 0, 'traductions' => 0];
+    try {
+        $pdo->beginTransaction();
+        $min = (int) ($pdo->query('SELECT COALESCE(MIN(position), 0) FROM crm_cdn_modele')->fetchColumn());
+        $cherche = $pdo->prepare('SELECT id FROM crm_cdn_modele WHERE titre = ? LIMIT 1');
+        $ins = $pdo->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,?,?,?,?,?,NULL,?,?,?,?,NULL,NOW(),?)');
+        $nouveaux = [];
+        foreach ($L as $i => [$n, $titre, $ligne, $type, $j, $resp, $note, $desc, $sous]) {
+            $cherche->execute([$titre[0]]);
+            if ($cherche->fetchColumn()) { $bilan['modele'][$titre[0]] = 'déjà là'; continue; }
+            $ins->execute([$min - count($L) + $i, $n, $ligne, $titre[0], $type, $j, $resp, $note[0], $desc[0],
+                $sous ? json_encode(array_map(fn ($s) => ['t' => $s[0][0], 'info' => $s[1][0] ?? ''], $sous), JSON_UNESCAPED_UNICODE) : null, 'Création de la société']);
+            $nouveaux[] = ['id' => (int) $pdo->lastInsertId(), 'pos' => $i];
+            $bilan['modele'][$titre[0]] = 'ajouté';
+        }
+        if ($nouveaux) {
+            $modele = $pdo->prepare('SELECT * FROM crm_cdn_modele WHERE id = ?');
+            $insP = $pdo->prepare('INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            foreach ($pdo->query('SELECT id, ouverture FROM crm_cdn_projets WHERE archive = 0')->fetchAll() as $pr) {
+                $pid = (int) $pr['id'];
+                $q = $pdo->prepare('SELECT COALESCE(MIN(position), 0) FROM crm_cdn_points WHERE projet_id = ?');
+                $q->execute([$pid]);
+                $minP = (int) $q->fetchColumn();
+                foreach ($nouveaux as $nv) {
+                    $modele->execute([$nv['id']]);
+                    $m = $modele->fetch();
+                    [$d] = cdn_dater($pr['ouverture'] ?: null, (int) $m['j_avant'], null, (string) $m['type']);
+                    $insP->execute([$pid, $minP - count($L) + $nv['pos'], (int) $m['n'], $m['ligne'], $m['titre'], $m['type'], $d,
+                        (int) $m['j_avant'], null, $m['resp'], $m['note'], $m['description'], $m['sous'], null, $nv['id']]);
+                    // Déjà passé à l'ajout (dossier déjà avancé) : pas d'e-mail « en retard » à l'équipe.
+                    if ($d && $d < cdn_auj()) $pdo->prepare("INSERT IGNORE INTO crm_cdn_notifs (projet_id, point_id, kind, jour, texte) VALUES (?,?,'retard',?,?)")
+                        ->execute([$pid, (int) $pdo->lastInsertId(), $d, 'Ajouté après coup · ' . mb_substr((string) $m['titre'], 0, 200)]);
+                }
+                cdn_evt($pid, null, 'Création de la société', 'Points « Création de la société » (annexe 19 du DIP) ajoutés depuis le modèle');
+                $bilan['projets']++;
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('cdn_societe_2026_12: ' . $e->getMessage());
+        return;   // retenté au passage suivant
+    }
+    if (function_exists('tr_lookup')) {
+        foreach ($L as [, $titre, , , , , $note, $desc, $sous]) {
+            $textes = [$titre, $note];
+            if ($desc[0] !== null) $textes[] = $desc;
+            foreach ($sous as $s) { $textes[] = $s[0]; if ($s[1]) $textes[] = $s[1]; }
+            foreach ($textes as [$fr, $nl, $en]) {
+                foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                    if (tr_lookup($pdo, $fr, $l)) continue;
+                    tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (déc. 2026)');
+                    $bilan['traductions']++;
+                }
+            }
+        }
+    }
+    setting_put('cdn_societe_2026_12', date('c'));
+    setting_put('cdn_societe_2026_12_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
 }
 
 function cdn_json(?string $s): array { $d = $s ? json_decode($s, true) : null; return is_array($d) ? $d : []; }

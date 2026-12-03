@@ -3770,7 +3770,7 @@
   du DIP), 14 = étude de marché certifiée, **15 = Déclaration d'apport personnel** (texte du
   contrat, art. 22 ; contrat d'associé : « l'annexe 15 »), **16 = Modèle de pratique comptable**
   (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 et
-  18 = annexes du DIP v29 (voir « Version 29 »), 19 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
+  18 = annexes du DIP v29 (voir « Version 29 »), 19 = créer sa société (v66), 20 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
   16 « jointe / remis à la signature du contrat ») et l'accusé (annexe 13) a leurs cases « à cocher
   à la signature » ; titre de l'annexe 1 du DIP « (ZONE DE CHALANDISE) ». Un numéro = la MÊME
   annexe partout : dans le registre, « Annexe du contrat » propose la série (`LEGAL_SERIE`,
@@ -3847,7 +3847,7 @@
   l'assistance couvre la formation permanente. Un DIP déjà généré garde ses valeurs.
   · DIP : liste des annexes, renvois (II.A.6, II.A.9, II.E, III.5), accusé (annexe 13) avec 17-18.
   **L'accusé reste la DERNIÈRE feuille** : `rangAnnexe` (`api.ts`) le range après 17-18 (Générer, lecture
-  du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres ;
+  du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres (19 repris par la v66) ;
   un document du registre qui portait 17-20 est passé à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
   Conditions du contrat : `bfr_conseille`, `ligne_credit_conseillee` (Montants), groupe « Ouverture et
   accompagnement » (`delai_signature_ouverture` ; `coach_tarif` retiré en v35).
@@ -4286,7 +4286,39 @@
   objet et e-mail de l'étape DIP, « franchiseovereenkomst », points du bail, FAVV « toelating » / favv-afsca.be,
   « Persmoment ») ne sont remplacées que là où elles valent encore l'ancien texte fourni (origine « ia ») ; bilan
   `trad_be_2026_11_bilan`. Toujours à faire relire par un juriste néerlandophone.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (65) + `DIP_ANCIENS`
+- **Version 66 : annexe 19 « Créer sa société, les intervenants et leurs lettres de mission »** (client, 3 déc. 2026 :
+  son document Word « Étapes création société L’Atelier By » — « rajouter dans le DIP lettre de mission des différents
+  intervenants (comptable, expert-comptable…) » ; choix : annexe du DIP + countdown + cases requises, « points à exiger »
+  plutôt que des lettres types, apport aligné sur le DIP) — modèle `dip-annexe-19` (FR + NL « PID · Bijlage 19 — De
+  vennootschap oprichten, de betrokken dienstverleners en hun opdrachtbrieven ») : 1. calendrier (Quand · Étape ·
+  Intervenant · Document obtenu, de la remise du DIP à l'ouverture, conditions suspensives art. 2.1, assurances art.
+  5.2.5) · 2. les six documents à remettre AVANT la formation initiale (lettre de mission de l'expert-comptable, plan
+  financier présenté à la banque, offre de crédit, projet de statuts puis acte, attestation de dépôt des capitaux propres
+  de départ, extrait BCE) · 3. constitution : SRL conseillée (pas de capital minimum depuis le CSA 2019, capitaux propres
+  suffisants, art. 5:16), objet social, codes NACE-BEL 2025 10.712 et 56.112 (à confirmer au guichet), plus de
+  connaissances de gestion de base (Flandre 2018, Bruxelles 15/01/2024, Wallonie 01/10/2025 ; compétences du métier
+  selon la Région), apport ≈ 20 % du crédit (chapitre II A.2) + liquidités ≥ 10.000 € + formation + acompte
+  `{{ acompte_droit_entree }}` du droit d'entrée `{{ droit_entree }}` · 4. intervenants et CE QUE LEUR LETTRE DE MISSION
+  DOIT COUVRIR (l'intervenant rédige la sienne) : expert-comptable ITAA (plan financier art. 5:4, comptabilité selon
+  l'annexe 16, transmission art. 5.2.7, honoraires…), notaire (projet de statuts, état de frais, pièces), banque (offre
+  de crédit, garanties — le franchiseur n'en exige aucune —, délai compatible art. 2.1), guichet d'entreprises, caisse
+  d'assurances sociales, secrétariat social, assureur (art. 5.2.5), avocat facultatif (délai X.27) · 5. financements
+  complémentaires (renvoi annexe 12 ; prêt « Coup de pouce » : 75.000 € par prêteur, 300.000 € par emprunteur depuis le
+  1/06/2026, enregistré chez Wallonie Entreprendre ; finance&invest.brussels ; microStart, Crédal). Textes du document
+  client NON repris (périmés) : « connaissances de gestion », « capital », « K bis », liste nominative des guichets, taux
+  du coup de pouce 2022, « apport 20-30 % sur 50 k€ ». Le DIP la liste (IV) et l'accusé (annexe 13, toujours la
+  DERNIÈRE feuille, `rangAnnexe`) a sa case. Série unique : 19 produite par le CRM (`LEGAL_SERIE`), un document du
+  registre qui portait 19 passe à 20+ une fois (`legal_serie_19_2026_12`, bilan). **L'ancien code `dip-annexe-19`**
+  (rétro-planning, devenu l'annexe 1 du Guide pré-ouverture en v30) n'est plus renommé / éteint que s'il porte encore
+  son ancien nom (`DIP_ANCIENS_NOMS`) ; resté éteint, il prend le code `dip-annexe-19-v30`. **Countdown** : huit points
+  « Création de la société » de l'Administration (`CDN_POINTS_SOCIETE_2026_12`, J-150 → J-65 : expert-comptable,
+  plan financier, offre de crédit, notaire, BCE + TVA, caisse d'assurances sociales, compte et capitaux propres,
+  documents remis au franchiseur), posés UNE fois au modèle et aux countdowns ouverts (`cdn_societe_2026_12`, NL / EN
+  fournis « ia », pas d'e-mail « en retard » pour un point déjà passé). **Parcours** : six cases « remis » REQUISES
+  (`JALONS_SOCIETE_2026_12`, clés soc1-soc6) posées UNE fois sur l'étape qui MÈNE à la première étape « Formation »
+  (production : Montage financier) — on n'entre pas en formation sans elles (`crm_jalons_societe_2026_12`, bilan).
+  Diagnostic PDF : l'exemple porte l'annexe 19 FR et NL. FR + NL (NL à relire), à faire relire (avocat, expert-comptable).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (66) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

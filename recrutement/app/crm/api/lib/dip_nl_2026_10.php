@@ -735,6 +735,7 @@ return [
 <p><strong>BIJLAGE 16</strong>: MODEL VAN BOEKHOUDPRAKTIJK (BIJ DE ONDERTEKENING VAN DE FRANCHISEOVEREENKOMST OVERHANDIGD)</p>
 <p><strong>BIJLAGE 17</strong>: WAT DE INSTAPVERGOEDING EN DE VERGOEDINGEN OMVATTEN</p>
 <p><strong>BIJLAGE 18</strong>: CONTROLEROOSTER VAN HET VERKOOPPUNT</p>
+<p><strong>BIJLAGE 19</strong>: DE VENNOOTSCHAP OPRICHTEN, DE BETROKKEN DIENSTVERLENERS EN HUN OPDRACHTBRIEVEN</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -1996,6 +1997,7 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 16</td><td>Model van boekhoudpraktijk, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 17</td><td>Wat de instapvergoeding en de vergoedingen omvatten</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 18</td><td>Controlerooster van het Verkooppunt</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 19</td><td>De vennootschap oprichten, de betrokken dienstverleners en hun opdrachtbrieven</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“PID nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2114,6 +2116,104 @@ NLHTML,
 <li>De vastgestelde afwijkingen worden opgenomen in het actieplan dat bij de bezoeken van de consultant wordt opgevolgd.</li>
 <li>De Franchisegever kan andere bezoeken uitvoeren onder de voorwaarden van artikel 4.4.3 van de Overeenkomst.</li>
 <li>De controles van de overheid (FAVV, brandweer, sociale inspectie…) komen bovenop dit rooster en blijven de verantwoordelijkheid van de Franchisenemer.</li>
+</ul>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-19' => [
+        'nom' => 'PID · Bijlage 19 — De vennootschap oprichten, de betrokken dienstverleners en hun opdrachtbrieven',
+        'defauts' => ['acompte_droit_entree' => '50 % (vijftig procent)', 'droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)'],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 19: DE VENNOOTSCHAP OPRICHTEN, DE BETROKKEN DIENSTVERLENERS EN HUN OPDRACHTBRIEVEN</h1>
+<p>Het Verkooppunt wordt uitgebaat door een vennootschap die de Kandidaat vóór zijn initiële opleiding opricht (artikel 4.1.1 van de Overeenkomst): het ondernemingsnummer is nodig om de professionele rekening te openen, het aanvangsvermogen vrij te maken en de kredieten te verkrijgen. Deze bijlage beschrijft de stappen, de dienstverleners die de Kandidaat begeleiden en wat elk van hen schriftelijk op zich neemt. Ze is indicatief: regels, bedragen en termijnen veranderen, en de Kandidaat gaat ze bij elke dienstverlener na op het ogenblik van zijn stap. De Kandidaat kiest zijn dienstverleners vrij; op zijn verzoek kan de Franchisegever hem een accountant aanbevelen die franchise kent en een bank die het Uithangbord kent. De Franchisegever vervangt het advies van deze professionals niet.</p>
+<h2>1. De planning</h2>
+<table><thead><tr><td style="width:30mm"><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td style="width:32mm"><strong>Dienstverlener</strong></td><td style="width:36mm"><strong>Verkregen document</strong></td></tr></thead>
+<tr><td>Vanaf de overhandiging van het PID</td><td>De accountant kiezen en zijn opdrachtbrief ondertekenen</td><td>Accountant</td><td>Ondertekende opdrachtbrief</td></tr>
+<tr><td>Vóór de ondertekening van de Overeenkomst</td><td>Het financieel plan opstellen, over minstens twee jaar: het is verplicht om een BV op te richten (artikel 5:4 van het Wetboek van vennootschappen en verenigingen)</td><td>Accountant</td><td>Financieel plan</td></tr>
+<tr><td>Vóór de ondertekening van de Overeenkomst of tijdens de termijn van de opschortende voorwaarden (artikel 2.1 van de Overeenkomst)</td><td>Het financieel plan aan de bank voorleggen: principieel akkoord, daarna een schriftelijk kredietaanbod</td><td>Bank</td><td>Kredietaanbod</td></tr>
+<tr><td>Tussen de ondertekening van de Overeenkomst en D-120</td><td>Statuten en oprichtingsakte; aanvangsvermogen gestort op een bijzondere rekening op naam van de vennootschap in oprichting</td><td>Notaris, bank</td><td>Ontwerp van statuten, bankattest van de storting, akte</td></tr>
+<tr><td>Na de akte</td><td>Neerlegging van de akte ter griffie (ondernemingsnummer), inschrijving van de vennootschap als handelsonderneming met het adres van het Verkooppunt, activering van de btw</td><td>Notaris, ondernemingsloket, accountant</td><td>Uittreksel uit de Kruispuntbank van Ondernemingen (KBO)</td></tr>
+<tr><td>Uiterlijk bij de start van de activiteit</td><td>Aansluiting van de zaakvoerder en van de vennootschap bij een sociaal verzekeringsfonds</td><td>Sociaal verzekeringsfonds</td><td>Aansluitingsattesten</td></tr>
+<tr><td>Vóór de initiële opleiding</td><td>Documenten aan de Franchisegever bezorgen (punt 2)</td><td>De Kandidaat</td><td>Kopieën van de documenten</td></tr>
+<tr><td>Vóór de eerste werknemer</td><td>Inschrijving als werkgever, arbeidsovereenkomsten en arbeidsreglement, arbeidsongevallenverzekering (zie de Gids vóór de opening)</td><td>Sociaal secretariaat, verzekeraar</td><td>Werkgeversnummer, polissen</td></tr>
+<tr><td>Vóór de opening</td><td>Verzekeringen van het Verkooppunt (artikel 5.2.5 van de Overeenkomst), kopieën aan de Franchisegever bezorgd</td><td>Verzekeraar of makelaar</td><td>Verzekeringspolissen</td></tr>
+</table>
+<h2>2. De documenten die vóór de initiële opleiding aan de Franchisegever worden bezorgd</h2>
+<p class="dip-intro">Vóór de start van zijn initiële opleiding bezorgt de Kandidaat de Franchisegever een kopie van:</p>
+<ul>
+<li>de ondertekende opdrachtbrief van de accountant;</li>
+<li>het financieel plan dat aan de bank werd voorgelegd;</li>
+<li>het kredietaanbod van de bank;</li>
+<li>het ontwerp van statuten van de vennootschap, daarna de oprichtingsakte;</li>
+<li>het bankattest van de storting van het aanvangsvermogen;</li>
+<li>het uittreksel uit de Kruispuntbank van Ondernemingen van de opgerichte vennootschap.</li>
+</ul>
+<p>De Franchisegever ontvangt ze om na te gaan dat het project gefinancierd is en dat de vennootschap bestaat; hij treedt niet in de plaats van de bank of van de accountant.</p>
+<h2>3. De oprichting van de vennootschap</h2>
+<p><strong>Vorm.</strong> De besloten vennootschap (BV) is de aanbevolen vorm. Sinds het Wetboek van vennootschappen en verenigingen (2019) heeft ze geen minimumkapitaal meer, maar de oprichters geven haar een aanvangsvermogen dat volstaat in het licht van het financieel plan: gaat de vennootschap binnen drie jaar na haar oprichting failliet en was dat aanvangsvermogen kennelijk ontoereikend, dan kunnen de oprichters aansprakelijk worden gesteld (artikel 5:16 van het Wetboek van vennootschappen en verenigingen).</p>
+<p class="dip-intro"><strong>Maatschappelijk doel</strong> (voorstel, aan te passen met de notaris):</p>
+<ul>
+<li>bakkerij: vervaardiging en verkoop van brood, koffiekoeken, gebak en koekjes;</li>
+<li>vervaardiging en verkoop van broodjes, snacks en traiteurgerechten, ter plaatse en om mee te nemen;</li>
+<li>levering en verkoop aan winkels, restaurants, bedrijven en collectiviteiten;</li>
+<li>verkoop van fijne voedingswaren en van artikelen die met de activiteit verband houden.</li>
+</ul>
+<p><strong>Activiteitscodes</strong> (nomenclatuur NACE-BEL 2025, ingeschreven in de KBO): 10.712, ambachtelijke vervaardiging van brood en van vers banketbakkerswerk; 56.112, eetgelegenheden met beperkte bediening, voor het verbruik ter plaatse. Naargelang van de werkelijk uitgeoefende activiteiten kunnen andere codes worden toegevoegd (levering aan professionals, fijne voedingswaren): het ondernemingsloket bevestigt ze.</p>
+<p><strong>Toegang tot het beroep.</strong> De basiskennis bedrijfsbeheer wordt niet meer gevraagd: in Vlaanderen sinds 2018, in Brussel sinds 15 januari 2024, in Wallonië sinds 1 oktober 2025. Naargelang van het Gewest kan nog beroepsbekwaamheid voor het beroep van bakker-banketbakker worden gevraagd: het ondernemingsloket gaat na wat voor het Verkooppunt geldt.</p>
+<p><strong>Inbreng en liquide middelen.</strong> De bank vraagt doorgaans een eigen inbreng van ongeveer 20 % van het gevraagde krediet (hoofdstuk II, A.2, van het PID), naargelang van de waarborgen van elkeen en de beslissing van haar kredietcomité. Naast die inbreng houdt de Kandidaat persoonlijke liquide middelen van minstens 10.000 € aan, genoeg voor de kosten van zijn opleiding (verplaatsingen naar het pilootverkooppunt, eventueel verblijf) en het voorschot van {{ acompte_droit_entree }} op de instapvergoeding van {{ droit_entree }}, te betalen bij de ondertekening van de Overeenkomst (artikel 26.1.1).</p>
+<h2>4. De dienstverleners en hun opdrachtbrieven</h2>
+<p>Een opdrachtbrief (naargelang van het geval: een offerte, een kostenstaat, een overeenkomst) zegt schriftelijk wat de dienstverlener doet, tegen welke prijs en voor hoelang. De Kandidaat vraagt hem vóór de start van de opdracht en bewaart hem in zijn dossier. De onderstaande punten zijn die welke de Franchisegever aanbeveelt erin terug te vinden; de dienstverlener stelt de zijne zelf op en ondertekent ze.</p>
+<h3>4.1 De accountant</h3>
+<p>Als lid van het Instituut van de Belastingadviseurs en de Accountants (ITAA) begeleidt hij de Kandidaat van de oprichting van de vennootschap tot de afsluiting van haar rekeningen en legt hij zijn opdracht vast in een schriftelijke opdrachtbrief.</p>
+<p class="dip-intro">Zijn opdrachtbrief vermeldt minstens:</p>
+<ul>
+<li>de hulp bij de oprichting: financieel plan (artikel 5:4 van het Wetboek van vennootschappen en verenigingen), nalezing van de statuten met de notaris, formaliteiten bij de KBO, de btw en het sociaal verzekeringsfonds;</li>
+<li>het voeren van de boekhouding volgens het minimumrekeningenstelsel (MAR) en het model van boekhoudpraktijk van het Netwerk (bijlage 16), met de posten van de resultatenrekening van het Netwerk;</li>
+<li>de periodieke situaties voor de Franchisenemer en de overdracht van informatie aan de Franchisegever bepaald in artikel 5.2.7 van de Overeenkomst;</li>
+<li>de btw-aangiften, de vennootschapsbelasting, de bezoldiging van de bedrijfsleider en de jaarrekening die bij de Nationale Bank wordt neergelegd;</li>
+<li>het ereloon (forfait of uurtarief, wat inbegrepen is en wat niet), de duur en de opzegtermijn;</li>
+<li>de persoon die het dossier opvolgt, zijn contactgegevens en zijn beroepsaansprakelijkheidsverzekering.</li>
+</ul>
+<h3>4.2 De notaris</h3>
+<p>Hij stelt de oprichtingsakte van de BV op en verlijdt ze, legt ze neer ter griffie van de ondernemingsrechtbank en laat de statuten in het Belgisch Staatsblad bekendmaken; de neerlegging geeft de vennootschap haar ondernemingsnummer.</p>
+<p class="dip-intro">Vóór de ondertekening van de akte krijgt de Kandidaat van de notaris:</p>
+<ul>
+<li>het ontwerp van statuten (maatschappelijk doel, bestuur, zetel, boekjaar), tijdig genoeg om het met de accountant na te lezen;</li>
+<li>de gedetailleerde kostenstaat (ereloon, rechten, publicatiekosten) en de gevraagde provisie;</li>
+<li>de lijst van mee te brengen stukken: financieel plan, bankattest van de storting van het aanvangsvermogen, identiteitsstukken.</li>
+</ul>
+<h3>4.3 De bank</h3>
+<p class="dip-intro">De bank financiert de investering, samen met de leasings van het materiaal; ze ondertekent geen opdrachtbrief maar een kredietaanbod. De Kandidaat gaat daarin na:</p>
+<ul>
+<li>het bedrag, de looptijd, de rentevoet, de vervaldagen en de dossierkosten;</li>
+<li>de gevraagde waarborgen (de Franchisegever eist er geen) en de voorwaarden voor de vrijmaking van de middelen;</li>
+<li>de bijzondere rekening voor het aanvangsvermogen, daarna de professionele rekening, de betaalterminal en de storting van contanten;</li>
+<li>de antwoordtermijn, die verenigbaar moet zijn met de opschortende voorwaarden van de Overeenkomst (artikel 2.1).</li>
+</ul>
+<h3>4.4 Het ondernemingsloket</h3>
+<p>Als door de overheid erkende vereniging schrijft het de vennootschap in de Kruispuntbank van Ondernemingen in als handelsonderneming, met haar vestigingseenheid (het adres van het Verkooppunt) en haar activiteitscodes, gaat het de vereiste beroepsbekwaamheid na en kan het het btw-nummer activeren. Het inschrijvingsrecht is wettelijk vastgelegd. Het loket bezorgt het bewijs van inschrijving; het uittreksel uit de KBO is daarna te raadplegen op de publieke website van de KBO.</p>
+<h3>4.5 Het sociaal verzekeringsfonds</h3>
+<p class="dip-intro">De zaakvoerder die zijn mandaat in de vennootschap uitoefent, sluit zich in principe als zelfstandige aan bij een sociaal verzekeringsfonds, uiterlijk op de dag waarop zijn activiteit begint; de vennootschap sluit zich er ook bij aan en betaalt jaarlijks de vennootschapsbijdrage. De Kandidaat vraagt het fonds:</p>
+<ul>
+<li>het bedrag van de voorlopige bijdragen van de zaakvoerder en van de vennootschap, en hun vervaldagen;</li>
+<li>de mogelijke verminderingen bij de start van de activiteit;</li>
+<li>de geopende rechten: geneeskundige verzorging, pensioen, arbeidsongeschiktheid, overbruggingsrecht.</li>
+</ul>
+<h3>4.6 Het sociaal secretariaat</h3>
+<p>Vanaf de eerste werknemer: inschrijving van de vennootschap als werkgever bij de RSZ, arbeidsovereenkomsten, arbeidsreglement, lonen (zie de Gids vóór de opening). Zijn dienstverleningsovereenkomst vermeldt minstens de toevertrouwde taken, de tarieven (per werknemer en per document), de termijnen voor het doorgeven van de prestaties en de contactpersoon.</p>
+<h3>4.7 De verzekeraar of de makelaar</h3>
+<p>Vóór de opening: burgerlijke aansprakelijkheid uitbating, brand en aanverwante risico’s, machinebreuk, bedrijfsschade en, vanaf de eerste werknemer, de verplichte arbeidsongevallenverzekering. Het aanbod vermeldt de waarborgen, de vrijstellingen, de uitsluitingen en de premie; de Kandidaat vergelijkt het met de verzekeringen die artikel 5.2.5 van de Overeenkomst en de huurovereenkomst eisen, en bezorgt de polissen vóór de opening aan de Franchisegever.</p>
+<h3>4.8 De advocaat (facultatief)</h3>
+<p>De Kandidaat kan het PID, de Overeenkomst en de huurovereenkomst laten nalezen door een advocaat van zijn keuze tijdens de termijn van een maand bepaald in artikel X.27 van het Wetboek van economisch recht. Zijn erelonenovereenkomst vermeldt de opdracht, het tarief en de kosten.</p>
+<h2>5. Aanvullende financieringen</h2>
+<p class="dip-intro">De overheidssteun en de financieringen die het bankkrediet aanvullen, worden beschreven in bijlage 12. Bij wijze van voorbeeld, op de datum van dit document:</p>
+<ul>
+<li><strong>Wallonië, lening “Coup de pouce”</strong>: een naaste (geen echtgenoot, werknemer of vennoot van de vennootschap) leent aan de vennootschap voor 4, 6, 8 of 10 jaar en geniet een belastingkrediet; de lening wordt binnen drie maanden na de terbeschikkingstelling van de middelen bij Wallonie Entreprendre geregistreerd. Sinds 1 juni 2026: maximaal 75.000 € per lener en 300.000 € per ontlener. Voorwaarden en tarieven: 1890.be;</li>
+<li><strong>Brussel</strong>: de leningen van finance&amp;invest.brussels;</li>
+<li><strong>Microkrediet</strong>, in alle Gewesten: microStart, Crédal.</li>
 </ul>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>

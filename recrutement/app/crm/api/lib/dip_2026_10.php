@@ -725,6 +725,7 @@ return [
 <p><strong>ANNEXE 16</strong> : MODÈLE DE PRATIQUE COMPTABLE (REMIS À LA SIGNATURE DU CONTRAT DE FRANCHISE)</p>
 <p><strong>ANNEXE 17</strong> : CE QUE COMPRENNENT LE DROIT D’ENTRÉE ET LES REDEVANCES</p>
 <p><strong>ANNEXE 18</strong> : GRILLE DES CONTRÔLES DU POINT DE VENTE</p>
+<p><strong>ANNEXE 19</strong> : CRÉER SA SOCIÉTÉ, LES INTERVENANTS ET LEURS LETTRES DE MISSION</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -2028,6 +2029,7 @@ DIPHTML,
 <tr><td style="width:8mm">☐</td><td>Annexe 16</td><td>Modèle de pratique comptable, à cocher à la signature du contrat de franchise</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 17</td><td>Ce que comprennent le droit d’entrée et les redevances</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 18</td><td>Grille des contrôles du Point de Vente</td></tr>
+<tr><td style="width:8mm">☐</td><td>Annexe 19</td><td>Créer sa société, les intervenants et leurs lettres de mission</td></tr>
 </table>
 <p>Fait à {{ lieu_remise }}, le {{ date_signature_dip }}, en autant d’exemplaires originaux que de parties, chaque partie reconnaissant avoir reçu le sien.</p>
 <table><thead><tr><td><strong>Le Candidat</strong><br>« Reçu le DIP n° {{ dip_numero }} et ses annexes »</td><td><strong>Pour le Franchiseur</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2152,6 +2154,107 @@ DIPHTML,
 <li>Les écarts constatés sont repris dans le plan d’action suivi lors des visites du consultant.</li>
 <li>Le Franchiseur peut réaliser d’autres visites dans les conditions de l’article 4.4.3 du Contrat.</li>
 <li>Les contrôles des autorités (AFSCA, service d’incendie, inspection sociale…) s’ajoutent à cette grille et restent de la responsabilité du Franchisé.</li>
+</ul>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
+        'code' => 'dip-annexe-19',
+        'n' => 19,
+        'nom' => 'DIP · Annexe 19 — Créer sa société, les intervenants et leurs lettres de mission',
+        'desc' => 'Calendrier de la création de la société, documents à remettre avant la formation initiale, conseils de constitution (SRL, objet social, codes NACE), intervenants (expert-comptable, notaire, banque, guichet d’entreprises, caisse d’assurances sociales, secrétariat social, assureur, avocat) et ce que leur lettre de mission doit couvrir.',
+        'vars' => [['key' => 'acompte_droit_entree', 'label' => 'Acompte sur le droit d’entrée, payé à la signature du contrat', 'source' => 'manual', 'required' => true, 'defaultValue' => '50 % (cinquante pour cent)'], ['key' => 'droit_entree', 'label' => 'Droit d\'entrée (redevance initiale, en toutes lettres)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>ANNEXE 19 : CRÉER SA SOCIÉTÉ, LES INTERVENANTS ET LEURS LETTRES DE MISSION</h1>
+<p>Le Point de Vente est exploité par une société que le Candidat constitue avant sa formation initiale (article 4.1.1 du Contrat) : son numéro d’entreprise est nécessaire pour ouvrir le compte professionnel, débloquer les capitaux propres de départ et obtenir les crédits. La présente annexe décrit les étapes, les intervenants qui accompagnent le Candidat et ce que chacun s’engage à faire par écrit. Elle est indicative : les règles, les montants et les délais changent, et le Candidat les vérifie auprès de chaque intervenant au moment de sa démarche. Le Candidat choisit librement ses intervenants ; à sa demande, le Franchiseur peut lui indiquer un expert-comptable qui connaît la franchise et une banque qui connaît l’Enseigne. Le Franchiseur ne remplace pas les conseils de ces professionnels.</p>
+<h2>1. Le calendrier</h2>
+<table><thead><tr><td style="width:30mm"><strong>Quand</strong></td><td><strong>Étape</strong></td><td style="width:32mm"><strong>Intervenant</strong></td><td style="width:36mm"><strong>Document obtenu</strong></td></tr></thead>
+<tr><td>Dès la remise du DIP</td><td>Choisir l’expert-comptable et signer sa lettre de mission</td><td>Expert-comptable</td><td>Lettre de mission signée</td></tr>
+<tr><td>Avant la signature du Contrat</td><td>Établir le plan financier, sur deux ans au moins : il est obligatoire pour constituer une SRL (article 5:4 du Code des sociétés et des associations)</td><td>Expert-comptable</td><td>Plan financier</td></tr>
+<tr><td>Avant la signature du Contrat ou pendant le délai des conditions suspensives (article 2.1 du Contrat)</td><td>Présenter le plan financier à la banque : accord de principe, puis offre de crédit écrite</td><td>Banque</td><td>Offre de crédit</td></tr>
+<tr><td>Entre la signature du Contrat et J-120</td><td>Statuts et acte de constitution ; capitaux propres de départ versés sur un compte spécial ouvert au nom de la société en formation</td><td>Notaire, banque</td><td>Projet de statuts, attestation de dépôt, acte</td></tr>
+<tr><td>Après l’acte</td><td>Dépôt de l’acte au greffe (numéro d’entreprise), inscription de la société comme entreprise commerciale avec l’adresse du Point de Vente, activation de la TVA</td><td>Notaire, guichet d’entreprises, expert-comptable</td><td>Extrait de la Banque-Carrefour des Entreprises (BCE)</td></tr>
+<tr><td>Au plus tard au début de l’activité</td><td>Affiliation du gérant et de la société à une caisse d’assurances sociales</td><td>Caisse d’assurances sociales</td><td>Attestations d’affiliation</td></tr>
+<tr><td>Avant la formation initiale</td><td>Remise des documents au Franchiseur (point 2)</td><td>Le Candidat</td><td>Copies des documents</td></tr>
+<tr><td>Avant le premier travailleur</td><td>Immatriculation comme employeur, contrats et règlement de travail, assurance accidents du travail (voir le Guide pré-ouverture)</td><td>Secrétariat social, assureur</td><td>Numéro d’employeur, polices</td></tr>
+<tr><td>Avant l’ouverture</td><td>Assurances du Point de Vente (article 5.2.5 du Contrat), copies remises au Franchiseur</td><td>Assureur ou courtier</td><td>Polices d’assurance</td></tr>
+</table>
+<h2>2. Les documents à remettre au Franchiseur avant la formation initiale</h2>
+<p class="dip-intro">Avant de commencer sa formation initiale, le Candidat remet au Franchiseur une copie de :</p>
+<ul>
+<li>la lettre de mission de l’expert-comptable, signée ;</li>
+<li>le plan financier présenté à la banque ;</li>
+<li>l’offre de crédit de la banque ;</li>
+<li>le projet de statuts de la société, puis l’acte de constitution ;</li>
+<li>l’attestation bancaire du dépôt des capitaux propres de départ ;</li>
+<li>l’extrait de la Banque-Carrefour des Entreprises de la société constituée.</li>
+</ul>
+<p>Le Franchiseur les reçoit pour s’assurer que le projet est financé et que la société existe ; il ne se substitue ni à la banque ni à l’expert-comptable.</p>
+<h2>3. La constitution de la société</h2>
+<p><strong>Forme.</strong> La société à responsabilité limitée (SRL) est la forme conseillée. Elle n’a plus de capital minimum depuis le Code des sociétés et des associations (2019), mais ses fondateurs la dotent de capitaux propres de départ suffisants au regard du plan financier : si la société fait faillite dans les trois ans de sa constitution et que ces capitaux propres étaient manifestement insuffisants, les fondateurs peuvent en être tenus responsables (article 5:16 du Code des sociétés et des associations).</p>
+<p class="dip-intro"><strong>Objet social</strong> (proposé, à adapter avec le notaire) :</p>
+<ul>
+<li>boulangerie : fabrication et vente de pains, viennoiseries, pâtisseries et biscuits ;</li>
+<li>fabrication et vente de sandwiches, snacks et plats traiteur, consommation sur place et à emporter ;</li>
+<li>livraison et vente aux commerces, restaurants, entreprises et collectivités ;</li>
+<li>vente de produits d’épicerie fine et d’articles liés à l’activité.</li>
+</ul>
+<p><strong>Codes d’activité</strong> (nomenclature NACE-BEL 2025, inscrits à la BCE) : 10.712, fabrication artisanale de pain et de pâtisserie fraîche ; 56.112, restauration à service restreint, pour la consommation sur place. D’autres codes peuvent s’ajouter selon les activités réellement exercées (livraison aux professionnels, épicerie fine) : le guichet d’entreprises les confirme.</p>
+<p><strong>Accès à la profession.</strong> Les connaissances de gestion de base ne sont plus exigées : en Flandre depuis 2018, à Bruxelles depuis le 15 janvier 2024, en Wallonie depuis le 1er octobre 2025. Des compétences professionnelles propres au métier de boulanger-pâtissier peuvent encore être demandées selon la Région : le guichet d’entreprises vérifie ce qui s’applique au Point de Vente.</p>
+<p><strong>Apport et liquidités.</strong> La banque demande en général un apport personnel d’environ 20 % du crédit sollicité (chapitre II, A.2, du DIP), selon les garanties de chacun et la décision de son comité de crédit. En plus de cet apport, le Candidat garde des liquidités personnelles d’au moins 10.000 €, de quoi couvrir les frais de sa formation (trajets vers le point de vente pilote, logement éventuel) et l’acompte de {{ acompte_droit_entree }} du droit d’entrée de {{ droit_entree }}, payable à la signature du Contrat (article 26.1.1).</p>
+<h2>4. Les intervenants et leurs lettres de mission</h2>
+<p>Une lettre de mission (selon le cas : une offre, un état de frais, une convention) dit par écrit ce que l’intervenant fait, pour quel prix et pendant combien de temps. Le Candidat la demande avant le début de la mission et la garde dans son dossier. Les points ci-dessous sont ceux que le Franchiseur recommande d’y trouver ; c’est l’intervenant qui rédige et signe la sienne.</p>
+<h3>4.1 L’expert-comptable</h3>
+<p>Membre de l’Institut des Conseillers fiscaux et des Experts-comptables (ITAA), il accompagne le Candidat de la création de la société à la clôture de ses comptes et formalise sa mission par une lettre de mission écrite.</p>
+<p class="dip-intro">Sa lettre de mission précise au moins :</p>
+<ul>
+<li>l’aide à la constitution : plan financier (article 5:4 du Code des sociétés et des associations), relecture des statuts avec le notaire, formalités à la BCE, à la TVA et auprès de la caisse d’assurances sociales ;</li>
+<li>la tenue de la comptabilité selon le plan comptable minimum normalisé et le modèle de pratique comptable du Réseau (annexe 16), avec les postes du compte de résultat du Réseau ;</li>
+<li>les situations périodiques remises au Franchisé et la transmission des informations au Franchiseur prévue par l’article 5.2.7 du Contrat ;</li>
+<li>les déclarations TVA, l’impôt des sociétés, la rémunération du dirigeant et les comptes annuels déposés à la Banque nationale ;</li>
+<li>les honoraires (forfait ou tarif horaire, ce qui est compris et ce qui ne l’est pas), la durée et le préavis de résiliation ;</li>
+<li>la personne qui suit le dossier, ses coordonnées et son assurance de responsabilité professionnelle.</li>
+</ul>
+<h3>4.2 Le notaire</h3>
+<p>Il rédige et reçoit l’acte de constitution de la SRL, le dépose au greffe du tribunal de l’entreprise et fait publier les statuts au Moniteur belge ; le dépôt donne à la société son numéro d’entreprise.</p>
+<p class="dip-intro">Avant la signature de l’acte, le Candidat obtient du notaire :</p>
+<ul>
+<li>le projet de statuts (objet social, gérance, siège, exercice comptable), assez tôt pour le relire avec l’expert-comptable ;</li>
+<li>l’état de frais détaillé (honoraires, droits, frais de publication) et la provision demandée ;</li>
+<li>la liste des pièces à apporter : plan financier, attestation bancaire du dépôt des capitaux propres de départ, pièces d’identité.</li>
+</ul>
+<h3>4.3 La banque</h3>
+<p class="dip-intro">La banque finance l’investissement, avec les leasings du matériel ; elle ne signe pas de lettre de mission mais une offre de crédit. Le Candidat y vérifie :</p>
+<ul>
+<li>le montant, la durée, le taux, les échéances et les frais de dossier ;</li>
+<li>les garanties demandées (le Franchiseur n’en exige aucune) et les conditions de déblocage des fonds ;</li>
+<li>le compte spécial des capitaux propres de départ, puis le compte professionnel, le terminal de paiement et le dépôt d’espèces ;</li>
+<li>le délai de réponse, compatible avec les conditions suspensives du Contrat (article 2.1).</li>
+</ul>
+<h3>4.4 Le guichet d’entreprises</h3>
+<p>Association agréée par les pouvoirs publics, il inscrit la société à la Banque-Carrefour des Entreprises comme entreprise commerciale, avec son unité d’établissement (l’adresse du Point de Vente) et ses codes d’activité, vérifie les compétences professionnelles exigées et peut activer le numéro de TVA. Ses droits d’inscription sont fixés par la loi. Il remet la preuve de l’inscription ; l’extrait de la BCE se consulte ensuite sur le site public de la BCE.</p>
+<h3>4.5 La caisse d’assurances sociales</h3>
+<p class="dip-intro">Le gérant qui exerce son mandat dans la société s’affilie, en principe comme indépendant, à une caisse d’assurances sociales au plus tard le jour où son activité commence ; la société s’y affilie aussi et paie chaque année la cotisation annuelle des sociétés. Le Candidat demande à la caisse :</p>
+<ul>
+<li>le montant des cotisations provisoires du gérant et de la société, et leurs échéances ;</li>
+<li>les possibilités de réduction en début d’activité ;</li>
+<li>les droits ouverts : soins de santé, pension, incapacité de travail, droit passerelle.</li>
+</ul>
+<h3>4.6 Le secrétariat social</h3>
+<p>Dès le premier travailleur : immatriculation de la société comme employeur à l’ONSS, contrats de travail, règlement de travail, salaires (voir le Guide pré-ouverture). Sa convention de services précise au moins les tâches confiées, les tarifs (par travailleur et par document), les délais de transmission des prestations et la personne de contact.</p>
+<h3>4.7 L’assureur ou le courtier</h3>
+<p>Avant l’ouverture : responsabilité civile d’exploitation, incendie et risques annexes, bris de machine, pertes d’exploitation et, dès le premier travailleur, l’assurance accidents du travail, obligatoire. L’offre précise les garanties, les franchises, les exclusions et la prime ; le Candidat la compare aux assurances exigées par l’article 5.2.5 du Contrat et par le bail, et remet les polices au Franchiseur avant l’ouverture.</p>
+<h3>4.8 L’avocat (facultatif)</h3>
+<p>Le Candidat peut faire relire le DIP, le Contrat et le bail par un avocat de son choix pendant le délai d’un mois prévu par l’article X.27 du Code de droit économique. Sa convention d’honoraires précise la mission, le tarif et les frais.</p>
+<h2>5. Les financements complémentaires</h2>
+<p class="dip-intro">Les aides publiques et les financements qui complètent le crédit bancaire sont décrits à l’annexe 12. À titre d’exemple, à la date du présent document :</p>
+<ul>
+<li><strong>Wallonie, prêt « Coup de pouce »</strong> : un proche (ni conjoint, ni travailleur, ni associé de la société) prête à la société pour 4, 6, 8 ou 10 ans et bénéficie d’un crédit d’impôt ; le prêt est enregistré auprès de Wallonie Entreprendre dans les trois mois de la remise des fonds. Depuis le 1er juin 2026 : 75.000 € au plus par prêteur et 300.000 € au plus par emprunteur. Conditions et taux : 1890.be ;</li>
+<li><strong>Bruxelles</strong> : les prêts de finance&amp;invest.brussels ;</li>
+<li><strong>Microcrédit</strong>, dans toutes les Régions : microStart, Crédal.</li>
 </ul>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>

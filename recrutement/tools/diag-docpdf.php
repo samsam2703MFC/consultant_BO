@@ -3,7 +3,7 @@
  * PDF des documents générés avec le moteur de PRODUCTION — LECTURE SEULE.
  *
  * Le workflow envoie : $FIX (un DIP d'exemple, données fictives : DIP, annexe 1 avec sa
- * carte, annexe 11, annexe 13) puis lib/docpdf.php du dépôt, puis ce script. Rendu par
+ * carte, annexe 11, annexe 13, annexe 19 FR et NL) puis lib/docpdf.php du dépôt, puis ce script. Rendu par
  * docpdf_rendre (le chemin de l'API), vérification, contrôle page par page (paraphe,
  * « n / N », texte hors de la feuille) et vignettes PNG en base64 (lignes « PNG … »).
  * Rien n'est écrit en base ; les fichiers temporaires sont effacés.
@@ -12,8 +12,8 @@ putenv('CRM_PUBLIC_DIR=/var/www/crm/public');
 if (!isset($FIX) || !is_array($FIX)) { echo "  exemple absent\n"; return; }
 $m = docpdf_moteur();
 echo '  Moteur : ' . ($m ? $m['type'] . ' · ' . $m['bin'] : 'aucun') . "\n";
-$noms = ['Page de garde', 'DIP', 'Annexe 1 (carte)', 'Annexe 11 (budget)', 'Annexe 13 (accusé)'];
-$vignettes = ['Page de garde' => [1], 'DIP' => [1], 'Annexe 1 (carte)' => [1]];
+$noms = ['Page de garde', 'DIP', 'Annexe 1 (carte)', 'Annexe 11 (budget)', 'Annexe 13 (accusé)', 'Annexe 19 (FR)', 'Annexe 19 (NL)'];
+$vignettes = ['Page de garde' => [1], 'DIP' => [1], 'Annexe 1 (carte)' => [1], 'Annexe 19 (FR)' => [1, 2, 3, 4, 5], 'Annexe 19 (NL)' => [1, 2, 3, 4, 5]];
 $tmp = sys_get_temp_dir();
 foreach ($FIX as $i => $html) {
     $nom = $noms[$i] ?? "doc $i";
