@@ -325,4 +325,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
   bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
   ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
+- **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
+  `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
+  `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP
+  (`src/tfb_appel.php` : le magasin d'abord puis le cockpit, « incertain » jamais rejoué, le refus sans magasin, `tfaEchec`,
+  `tfaJournal`) ; les anciens noms (`achTf`, `btqMagasin`…) en sont des enveloppes. Les sept `…/document` du routeur sont
+  une table, les CSV sortent par `dmCsvSortie`, les `.hd-*` morts sont retirés. Ce qui n'est pas mis en commun (le
+  comportement changerait) est dit dans le `LISEZMOI.md` de la maquette. Contrôle : `verifier.cjs` (106 écrans, même HTML).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
