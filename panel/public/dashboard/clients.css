@@ -425,6 +425,19 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-t-bt { margin-top: -4px; }
 .pcl-t-bt .btn svg, .pcl-t-plus svg, .pcl-t-ferm .btn svg { width: 14px; height: 14px; }
 .pcl-fen .pcl-stepper.pcl-st4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2px 0 14px; padding: 0; border: 0; }
+/* « Nouvelle tournée » en tiroir (03/12/2026, maquette panel/docs/maquettes/livraison-assistants/) : au-dessus de tout
+ * autre tiroir (« Ajouter un bureau », « Nouveau site » de Livraison), un peu plus étroit quand il s'ouvre sur l'un d'eux. */
+.pcl-tir-voile.pcl-tir-voile-t { z-index: 32; }
+.pcl-tir.pcl-tir-t { z-index: 33; width: min(760px, 94vw); }
+.pcl-tir.pcl-tir-t.pcl-tir-dessus { width: min(720px, 90vw); }
+.pcl-tir-t .pcl-stepper.pcl-st4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pcl-tir-t .pcl-tir-corps { display: block; }   /* les étapes gardent leurs marges, comme dans la fenêtre d'avant */
+.pcl-tir-t .pcl-form2 { padding: 0 0 8px; }
+/* Au téléphone, le pied d'un assistant garde ses deux boutons ; sa phrase d'aide s'écraserait entre eux. */
+@media (max-width: 720px) {
+  .pcl-tir-pied > .pcl-aide { display: none; }
+  .pcl-tir-pied > .btn--primary { margin-left: auto; }
+}
 .pcl-coul { display: flex; gap: 8px; align-items: center; height: 36px; }
 .pcl-coul button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
 .pcl-coul button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }

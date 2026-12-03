@@ -562,6 +562,11 @@ table.db-t{width:100%;border-collapse:collapse;font-size:12px}
 
 .mb-tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--color-border-tertiary);
   background:var(--color-surface);padding:6px max(4px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px))}
+/* Un tiroir ouvert (assistant, fiche, tournée : .pcl-tir, .ml-tir) prend l'écran : les onglets du bas (z-index 60) en
+   cacheraient le pied (Retour, Suivant), l'en-tête collant (z-index 40) le titre d'un .pcl-tir (z-index 31). Ils reviennent
+   quand il se ferme. */
+body:has(.pcl-tir, .ml-tir) .mb-tabs{display:none}
+body:has(.pcl-tir) .mb-hd{visibility:hidden}
 .mb-tabs button{border:none;background:none;text-align:center;font:400 10.5px var(--font-ui);color:var(--color-text-muted);
   letter-spacing:.03em;cursor:pointer;padding:2px 0}
 .mb-tabs button i{display:block;font-style:normal;font-size:16px;margin-bottom:2px;opacity:.55}

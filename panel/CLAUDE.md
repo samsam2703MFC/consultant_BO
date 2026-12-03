@@ -89,7 +89,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   bureaux** (chaque personne : bureaux, département, livrée au bureau, B2B, bloquée). Tout est lu et écrit dans TF Buddy
   (`delivery-routes?date=`, `delivery-hub`, leurs écritures), rien n'est gardé ; les champs des lignes sont ceux du panel
   TF Buddy (dépôt ThaiZu/tfb-panel). Le rail compte ce qui est à corriger (un site sans tournée active, un bureau sans
-  site). Sobre : pas de badge, la couleur du texte dit l'état. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
+  site). Sobre : pas de badge, la couleur du texte dit l'état. **Les créations sont des assistants en tiroir** (03/12/2026,
+  maquette `docs/maquettes/livraison-assistants` validée : « 1 cacher les inactives, 2 dernier arrêt ») : à droite, ils
+  glissent vers la gauche. « Nouveau site » en trois étapes (le site, la tournée et le bureau, le récapitulatif) : seules
+  les tournées actives sont proposées, et le site en devient le dernier arrêt, en un seul `wizard` (un arrêt sans `id` est
+  un site créé ; sans tournée, `delivery-sites/save`). « Nouvelle tournée » et « Créer une tournée » (depuis un bureau ou
+  un site) : un tiroir, par-dessus le premier s'il y en a un. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
   (TF Buddy simulé, avec ses écritures) ; captures `docs/maquettes/rail-livraison/code-*.png`. Tests : `php panel/bin/tests_livraison.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from

@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T11:13:02Z",
+ "genere": "2026-12-03T11:52:57Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1060,7 +1060,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1387"
+    "clients.js:1399"
    ],
    "magasin": true,
    "routes": [
@@ -1081,7 +1081,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1406"
+    "clients.js:1418"
    ],
    "magasin": true,
    "routes": [
@@ -1102,7 +1102,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1401"
+    "clients.js:1413"
    ],
    "magasin": true,
    "routes": [
@@ -1123,7 +1123,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1390"
+    "clients.js:1402"
    ],
    "magasin": true,
    "routes": [
@@ -1186,7 +1186,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1397"
+    "clients.js:1409"
    ],
    "magasin": true,
    "routes": [
@@ -1272,15 +1272,15 @@
    ],
    "fichiers": [
     "clients.js:122",
-    "clients.js:1259",
+    "clients.js:1271",
     "clients.js:138",
     "clients.js:158",
     "clients.js:585",
     "clients.js:596",
     "clients.js:607",
     "clients.js:959",
-    "livraison.js:365",
-    "livraison.js:374"
+    "livraison.js:436",
+    "livraison.js:445"
    ],
    "magasin": true,
    "routes": [
@@ -1301,7 +1301,7 @@
     "POST"
    ],
    "fichiers": [
-    "clients.js:1253"
+    "clients.js:1265"
    ],
    "magasin": true,
    "routes": [
@@ -1322,7 +1322,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1237"
+    "clients.js:1249"
    ],
    "magasin": true,
    "routes": [
@@ -1429,7 +1429,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1113"
+    "clients.js:1125"
    ],
    "magasin": true,
    "routes": [
@@ -1450,7 +1450,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1038"
+    "clients.js:1039"
    ],
    "magasin": true,
    "routes": [
@@ -1471,7 +1471,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1047"
+    "clients.js:1048"
    ],
    "magasin": true,
    "routes": [
@@ -1492,7 +1492,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:992"
+    "clients.js:993"
    ],
    "magasin": true,
    "routes": [
@@ -1513,7 +1513,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1243"
+    "clients.js:1255"
    ],
    "magasin": true,
    "routes": [
@@ -2046,7 +2046,7 @@
     "GET"
    ],
    "fichiers": [
-    "livraison.js:466",
+    "livraison.js:537",
     "livraison.js:72",
     "livraison.js:85",
     "livraison.js:94"
@@ -2059,7 +2059,7 @@
      ],
      "chemin": "/dashboard/livraison…",
      "handler": "livRoute",
-     "source": "panel/src/livraison.php:692",
+     "source": "panel/src/livraison.php:752",
      "resume": ""
     }
    ]
@@ -2080,7 +2080,7 @@
      ],
      "chemin": "/dashboard/livraison…",
      "handler": "livRoute",
-     "source": "panel/src/livraison.php:692",
+     "source": "panel/src/livraison.php:752",
      "resume": ""
     }
    ]

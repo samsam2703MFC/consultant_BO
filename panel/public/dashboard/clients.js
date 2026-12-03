@@ -973,6 +973,7 @@
    * Seul (03/12/2026, Livraison › Tournées › « Nouvelle tournée ») : `m.assistant` est null, `m.seul` = {points, apres} —
    * les arrêts se choisissent parmi les sites sans tournée active, et `apres(d)` reçoit la tournée créée. */
   const T_ETAPES = ['La tournée', 'Jours et horaires', 'Zone et coûts', 'Itinéraire'];
+  const T_AIDES = ['Le nom et l’heure de départ', 'Au moins un jour où la tournée roule', 'Facultatif', 'Rien n’est envoyé avant « Créer la tournée »'];
   const T_COULEURS = ['#8d1d2c', '#c8692b', '#e0a526', '#3f7d4e', '#2f6690', '#6b4c9a'];
   const T_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
   const T_AVANT = [['0', '0 (le jour même)'], ['1', '1 (la veille)'], ['2', '2'], ['3', '3']];
@@ -986,7 +987,7 @@
     const s = w ? w.sites[i] || {} : {};
     ouvrir('t-tournee', { name: '', short_name: '', start_time: '', color: T_COULEURS[4], vehicle: '', driver: '', depot_address: seul && seul.depot || '', return_to_depot: true, active: true,
       postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: true, point: '' },
-      { assistant: w, seul: seul || null, site: i, etape: 1, jours: H, fermetures: [], arrets: [], apercu: null, cp: null });
+      { assistant: w, seul: seul || null, site: i, etape: 1, jours: H, fermetures: [], arrets: [], apercu: null, cp: null, entre: true });
     // L'adresse de départ des tournées du magasin (le dépôt de TF Buddy), pour pré-remplir.
     const m = st.mo;
     if (!m.f.depot_address) { lire('/dashboard/clients/tournees/depart').then(d => { if (st.mo === m && d.ok && d.depot && !m.f.depot_address) { m.f.depot_address = d.depot; rendre(); } }).catch(() => null); }
@@ -1099,12 +1100,23 @@
         ${libre.length ? `<div class="pcl-ligne-in" style="margin-top:10px">${champ('point', w ? 'Ajouter un point de livraison sans tournée' : 'Ajouter un site de livraison sans tournée active', { choix: [['', 'Choisir…'], ...libre.map(p => [p.id, [p.name, p.address].filter(Boolean).join(' · ')])] })}<button type="button" class="btn btn--sm" data-act="t-point">Ajouter</button></div>` : ''}
         <div style="margin:10px 0 14px">${champ('optimiser', 'Optimiser l’ordre des arrêts', { type: 'case' })}</div>
         <div class="pcl-h">Aperçu de l’itinéraire</div>${ap}
-        <p class="pcl-aide" style="margin-top:10px">${w ? 'Le site du bureau rejoint la tournée quand le bureau est créé.' : 'Un site déjà livré par une autre tournée y passe depuis Livraison › Sites de livraison (changer sa tournée l’y déplace).'}</p>`;
+        <p class="pcl-aide" style="margin-top:10px">${w ? 'Le site du bureau rejoint la tournée quand le bureau est créé.' : m.seul && m.seul.pour ? 'Le nouveau site rejoint la tournée, en dernier arrêt, quand il est créé.' : 'Un site déjà livré par une autre tournée y passe depuis Livraison › Sites de livraison (changer sa tournée l’y déplace).'}</p>`;
     }
-    const pied = `<button type="button" class="btn btn--ghost" data-act="${E === 1 ? 'fermer' : 't-retour'}">${E === 1 ? 'Annuler' : 'Retour'}</button>
+    const pied = `<button type="button" class="btn btn--ghost" data-act="${E === 1 ? 'fermer' : 't-retour'}">${E === 1 ? 'Annuler' : 'Retour'}</button><span class="pcl-aide" style="flex:1;text-align:center">${esc(T_AIDES[E - 1])}</span>
       <button type="button" class="btn btn--primary${m.busy ? ' is-busy' : ''}" data-act="${E === 4 ? 't-creer' : 't-suivant'}"${m.busy ? ' disabled' : ''}>${E === 4 ? 'Créer la tournée' : 'Suivant · ' + T_ETAPES[E]}</button>`;
-    const sous = w ? `créée dans TF Buddy, puis choisie pour « ${esc(s.name || s.address || 'Site ' + (m.site + 1))} »` : 'créée dans TF Buddy, avec ses horaires et ses arrêts';
-    return fenetre('Nouvelle tournée', `<p class="pcl-aide" style="margin:-6px 0 10px">Étape ${E} sur 4 · ${sous}</p>${pas}${corps}`, pied, true);
+    const pour = w ? s.name || s.address || 'Site ' + (m.site + 1) : m.seul && m.seul.pour;
+    const sous = pour ? `créée dans TF Buddy, puis choisie pour « ${esc(pour)} »` : 'créée dans TF Buddy, avec ses horaires et ses arrêts';
+    // Un tiroir à droite, qui glisse vers la gauche (validé le 03/12/2026, panel/docs/maquettes/livraison-assistants/) ; sur
+    // un autre tiroir (« Ajouter un bureau », « Nouveau site » de Livraison), il s'ouvre par-dessus, un peu plus étroit.
+    const dessus = !!(w || (m.seul && m.seul.dessus)), entre = m.entre ? ' pcl-tir-entre' : '';
+    m.entre = false;
+    return `<div class="pcl-tir-voile pcl-tir-voile-t"></div>
+      <aside class="pcl-tir pcl-tir-ass pcl-tir-t${dessus ? ' pcl-tir-dessus' : ''}${entre}" role="dialog" aria-modal="true" aria-label="Nouvelle tournée">
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">Nouvelle tournée${f.name ? ' · ' + esc(f.name) : ''}</div><div class="pcl-fmeta">Étape ${E} sur 4 · ${sous}</div></div>
+          <button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
+        ${pas}
+        <div class="pcl-tir-corps">${corps}${m.err ? `<p class="error">${esc(m.err)}</p>` : ''}</div>
+        <div class="pcl-tir-pied">${pied}</div></aside>`;
   }
   function tCreer() {
     const m = st.mo, w = m.assistant;
@@ -1511,11 +1523,12 @@
       if (!B.d && !B.lecture) { lireBureaux(); }
     },
     /** Livraison › Tournées › « Nouvelle tournée » : l'assistant en quatre étapes, sans bureau en cours. `points` : les sites
-     *  qu'on peut y mettre ({id, name, address, route_id}) ; `apres(d)` : la tournée créée ({id, nom, depart, avertissement}). */
+     *  qu'on peut y mettre ({id, name, address, route_id}) ; `apres(d)` : la tournée créée ({id, nom, depart, avertissement}).
+     *  Depuis « Nouveau site » : `dessus` (le tiroir s'ouvre sur celui du site), `pour` (le nom du site, qui la prendra). */
     nouvelleTournee(o) {
       if (!st.el) { return; }
       o = o || {};
-      ouvrirTournee(0, { points: o.points || [], depot: o.depot || '', apres: o.apres || null });
+      ouvrirTournee(0, { points: o.points || [], depot: o.depot || '', apres: o.apres || null, dessus: !!o.dessus, pour: o.pour || '' });
     },
   };
 })();

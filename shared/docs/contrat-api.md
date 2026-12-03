@@ -3407,7 +3407,8 @@ ceux du panel TF Buddy (dépôt ThaiZu/tfb-panel : `delivery-hub.js`, `delivery-
     POST /dashboard/livraison/itineraire               {shop, date, tournee}                          → `delivery-routes/preview` (avec ses horaires)
     POST /dashboard/livraison/fermeture                {shop, id?, date, tournee?, type, raison}      → `delivery-hub/closure-save`
     POST /dashboard/livraison/fermeture-effacer        {shop, id}                                     → `delivery-hub/closure-delete`
-    POST /dashboard/livraison/site                     {shop, date, id?, nom, adresse, cp, ville, acces, placeId, lat, lng, bureau?} → `delivery-sites/save`
+    POST /dashboard/livraison/site                     {shop, date, id?, nom, adresse, cp, ville, acces, placeId, lat, lng, bureau?, tournee?}
+                                                       → `delivery-sites/save` ; un nouveau site avec `tournee` : `delivery-routes/wizard` seul
     POST /dashboard/livraison/site-effacer             {shop, date, id}                               → `delivery-sites/delete`
     POST /dashboard/livraison/membre                   {shop, client, champs: {name, surname, email, phone, …}} → `delivery-hub/member-save`
     POST /dashboard/livraison/membre-statut            {shop, client, bloque?, b2b?}                  → `delivery-hub/member-status`
@@ -3433,7 +3434,14 @@ Sans le hub (`hub.ok` faux : TF Buddy ne l'a pas ouvert, `DELIVERY_HUB_MIGRATION
 restent, sans horaires, fermetures ni personnes ; « Modifier » n'envoie alors pas d'horaires (rien ne s'efface). Chaque
 écriture relit d'abord ce qu'elle change (la version que TF Buddy exige, l'ordre des arrêts) : l'écran n'envoie que des
 numéros. Une version dépassée ou une limite franchie : 409, `{error, relire: true}`, la page se relit. Un refus de droit :
-celui de Clients (`pclRefusDit`). « Nouvelle tournée » est l'assistant de « Créer une tournée »
+celui de Clients (`pclRefusDit`). **Un nouveau site dans sa tournée** (03/12/2026, maquette
+`panel/docs/maquettes/livraison-assistants/` validée : « 1 cacher les inactives, 2 dernier arrêt ») : `site` sans `id`,
+avec `tournee` (une tournée active), part en un seul `delivery-routes/wizard` : la tournée (son `id`, sa `version`), ses
+arrêts relus dans l'ordre, et le nouveau site en dernier, sans `id` (le swagger décrit les arrêts avec les champs de
+`delivery-sites/save` ; un arrêt sans `id` est un site créé). Si TF Buddy refuse, rien n'est créé. Une tournée absente
+ou inactive, ou un arrêt qu'on ne relit pas (le `wizard` remplace tous les arrêts) : 409, `{error, relire: true}`, rien
+n'est envoyé. Réponse : `{ok, tournee (son nom), rang (la place du site)}`. Sans `tournee`, `delivery-sites/save` comme
+avant (ce point de TF Buddy n'a pas de champ tournée). « Nouvelle tournée » est l'assistant de « Créer une tournée »
 (`POST /dashboard/clients/tournees`), ouvert sans bureau en cours ; « Ajouter un bureau » et la fiche d'un bureau, ceux de
 Clients (`/dashboard/clients/bureaux*`). Tests : `php panel/bin/tests_livraison.php`.
 
