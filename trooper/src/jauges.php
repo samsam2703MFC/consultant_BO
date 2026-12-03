@@ -825,7 +825,6 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
     if (!$qs) return 'Pas de question pour me mesurer : règle mes questions au back office.';
     if (!$m || ($m['humeur'] ?? null) === null) return 'Pas encore mesuré aujourd\'hui : l\'horloge me mesure dans l\'heure.';
     $h = (int) $m['humeur'];
-    $etat = [1 => 'Tout va très bien', 2 => 'Tout va bien', 3 => 'Ça tient', 4 => 'Ça coince', 5 => 'Ça ne va pas du tout'][$h] ?? 'Ça tient';
     $items = [];
     foreach ($qs as $q) $items[$q['cle']] = $q;
     $rep = array_values(array_filter((array) ($m['questions'] ?? []), static fn($x) => ($x['pct'] ?? null) !== null && ($x['poids'] ?? 0) > 0 && isset($items[$x['cle'] ?? ''])));
@@ -867,7 +866,10 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
             $temps = 'encore ' . ($r >= 90 ? round($r / 60) . ' h' : $r . ' min') . " d'ouverture";
         } else $temps = 'magasins fermés';
     }
-    return $etat . ($raison !== '' ? ', ' . $raison : '') . ($temps !== '' ? ', ' . $temps : '') . '.';
+    // le FAIT seul, sans « Ça coince » ni « Tout va bien » (03/12/2026, Sam : « arrête avec les ça coince ou autre » — l'humeur est
+    // déjà sur la carte, H4 · pas content)
+    $p = implode(', ', array_filter([$raison, $temps], static fn($x) => $x !== ''));
+    return $p === '' ? '' : mb_strtoupper(mb_substr($p, 0, 1)) . mb_substr($p, 1) . '.';
 }
 
 /**
@@ -878,15 +880,21 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
 function tr_humeur_libelle(string $q, string $reponse): string {
     $q = trim(preg_replace('/\s*,?\s*(magasin par magasin|par magasin|dans le réseau)\s*/iu', ' ', $q));
     $q = rtrim(trim(preg_replace('/\s*\([^)]*\)/u', '', $q)), " ?");
-    if (preg_match('/^combien\s+(?:de\s+|d\')(.+)$/iu', $q, $c) && preg_match('/^\S+\s+\p{L}/u', $reponse)) {
-        // « 179 références sous le stock minimum » : le nombre seul, sans l'unité qui répète le nom
-        $nb = preg_replace('/\s+\D.*$/u', '', $reponse);
-        return $nb . ' ' . $c[1];
+    if (preg_match('/^combien\s+(?:de\s+|d\')(.+)$/iu', $q, $c)) {
+        // le nom sans verbe : « campagnes sont en cours » → « campagnes en cours », « commandes … attendent » → « commandes … en
+        // attente », « compétences n'ont pas encore de procédure » → « compétences sans procédure »
+        $nom = preg_replace(["/\s+n'ont pas (?:encore )?d(?:e\s+|')/u", '/\s+attendent leur avis\b/u', '/\s+attendent\b/u', '/\s+(?:sont|est)\s+/u'],
+            [' sans ', " en attente d'avis", ' en attente', ' '], $c[1]);
+        $nb = preg_match('/^(-?[\d\s\x{202f},.]+)(?:\s+(\p{L}.*))?$/u', $reponse, $r) ? trim($r[1]) : null;
+        // « 179 références sous le stock minimum » ; 0 ou 1 (« 0 campagnes » ne se dit pas) : « Campagnes en cours : 0 »
+        if ($nb !== null && isset($r[2]) && (float) str_replace([' ', "\u{202f}", ','], ['', '', '.'], $nb) >= 2) return $nb . ' ' . $nom;
+        if ($nb !== null && isset($r[2])) return $nom . ' : ' . $nb;
+        $q = $nom;
     }
-    if (preg_match('/^combien\s+(?:de\s+|d\')(.+)$/iu', $q, $c)) $q = $c[1];
     elseif (preg_match('/^(.+?)\s+\S+-(?:t-)?(?:il|elle|ils|elles)\b/iu', $q, $c)) $q = $c[1];
     $q = preg_replace('/^(le|la|les)\s+|^l\'/iu', '', $q);
-    return mb_substr($q, 0, 50) . ' : ' . $reponse;
+    if (mb_strlen($q) > 70) $q = preg_replace('/\s+\S*$/u', '', mb_substr($q, 0, 70)) . '…';
+    return $q . ' : ' . $reponse;
 }
 
 /**

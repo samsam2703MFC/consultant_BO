@@ -565,8 +565,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   ajoutés ce jour-là : les heures qui font au moins 1 % de ce jour de semaine, profil horaire des six mêmes jours ; la médiane
   des magasins, pas le plus tardif), réglage interne
   `ouverture.jour`. **Une phrase courte, une seule raison** (03/12/2026, Sam : « toujours 1 phrase par topic — ceci est trop trop
-  long ») : « Ça coince, 179 références sous le stock minimum. », « Tout va bien, on finirait à 98 % de l'objectif, encore 5 h
-  d'ouverture. » — ni seconde question ni magasin en retard ; quand ça coince (H4, H5), la VRAIE cause, la question la plus
+  long ») : « 179 références sous le stock minimum. », « On finirait à 98 % de l'objectif, encore 5 h d'ouverture. » — le FAIT
+  seul, sans « Ça coince » ni « Tout va bien » (Sam : « arrête avec les ça coince », « je vois à l'humeur de l'agent ») ; ni
+  seconde question ni magasin en retard ; « Combien de… » sans verbe ni faute (« campagnes en cours : 0 », « 115 commandes des
+  franchisés en attente », « 113 compétences sans procédure ») ; quand ça coince (H4, H5), la VRAIE cause, la question la plus
   basse, même si l'objectif tient (les heures d'ouverture ne viennent qu'avec l'objectif) ; la question dite en quelques mots (`tr_humeur_libelle` : « Combien
   de X » → « 179 X », sinon le sujet de la question sans article, « CA de la semaine : -13 % vs N-1 »).
   `ouverture.jour`. La carte montre « H2 · content », la phrase, l'heure de la mesure ; Troop la DIT si l'agent reste montré
