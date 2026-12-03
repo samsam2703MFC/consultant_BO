@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/doc_magasin.php';
+
 /**
  * Dashboard magasin › Vendre › PRODUITS, les onglets repris de TF Buddy (03/12/2026, module 4 du transfert ; Sam :
  * « fais tout »). L'onglet Développement reste celui du dashboard ; ce module ajoute les cinq écrans du menu Produits du
@@ -413,8 +415,10 @@ function ep_produits_pertes(int $shop): array
 }
 
 /**
- * GET /dashboard/produits/document?type=tarifs|periode|pertes|pertes-detail|mouvements — le PDF (ou le CSV des
- * mouvements) de TF Buddy, tel quel. Sort le document, puis exit.
+ * GET /dashboard/produits/document?type=tarifs|periode|pertes|pertes-detail|mouvements — le document, composé ici au
+ * design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ;
+ * TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des pertes ;
+ * les mouvements en CSV pour Excel. `original=1` : le PDF (ou le CSV) de TF Buddy, tel quel. Sort le document, puis exit.
  */
 function ep_produits_document(): void
 {
@@ -424,45 +428,179 @@ function ep_produits_document(): void
     $shop = achShop(); $type = (string) ($_GET['type'] ?? '');
     if ($shop <= 0 || !in_array($type, ['tarifs', 'periode', 'pertes', 'pertes-detail', 'mouvements'], true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
-    $auj = date('Y-m-d'); $csv = false;
+    @set_time_limit(90);
+    $auj = date('Y-m-d');
+    $lang = in_array($_GET['lang'] ?? '', PDT_LANGUES, true) ? $_GET['lang'] : 'fr';
+    if (!empty($_GET['original'])) { pdtDocumentOriginal($shop, $type, $lang, $auj, $json); }
+    $m = dmMagasin($shop);
+    switch ($type) {
+        case 'tarifs': {
+            $date = achDate($_GET['date'] ?? '') ?? $auj;
+            $b2b = ($_GET['public'] ?? '') === 'b2b';
+            $cats = array_filter(array_map('intval', explode(',', (string) ($_GET['categories'] ?? ''))), static fn ($x) => $x > 0);
+            [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions,availability_periods&date=' . $date, 40);
+            if ($d === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les produits du magasin.'); }
+            $html = pdtDocTarifs(achListe($d), $m, $lang, $date, $b2b, $cats);
+            $T = dmT($lang);
+            dmSortie($html, dmFichier($T[$b2b ? 'b2b' : 'listePrix'], dmCourt($m), $date, strtoupper($lang)), dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), $lang);
+        }
+        case 'periode': {
+            $id = (int) ($_GET['id'] ?? 0);
+            if ($id <= 0) { $json(400, 'période manquante'); }
+            $D = achParallele(['p' => '/product-availability-periods', 'a' => '/shops/' . $shop . '/products/available?include=portions,availability_periods'], 40);
+            $brut = null;
+            foreach (achListe($D['p']) as $x) { if ((int) ($x['id'] ?? 0) === $id) { $brut = $x; } }
+            if ($brut === null) { $json(404, 'cette période n’existe pas'); }
+            $P = pdtPeriode($brut, $auj);
+            $html = pdtDocPeriode($P, array_values(array_filter(achListe($D['a']), static function ($p) use ($id) {
+                foreach ((array) ($p['availability_periods'] ?? []) as $x) { if (is_array($x) && (int) ($x['id'] ?? 0) === $id) { return true; } }
+                return false;
+            })), $m);
+            dmSortie($html, dmFichier('Periode', $P['nom'], dmCourt($m)), dmPied($m, 'Période ' . $P['nom'], 'fr'), 'fr');
+        }
+        case 'mouvements': {
+            [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
+            $L = []; $curseur = null;
+            for ($i = 0; $i < 25; $i++) {
+                $q = ['from' => $du, 'to' => $au, 'direction' => 'all', 'limit' => 200] + ($curseur ? ['cursor' => $curseur] : []);
+                [$d, $r] = achLire('/panel/shops/' . $shop . '/inventory/movements?' . http_build_query($q), 30);
+                $o = achObjet($d);
+                if ($o === null && $d === null) { if ($i === 0) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les mouvements de stock.'); } break; }
+                foreach (array_filter((array) (($o ?? [])['items'] ?? achListe($d)), 'is_array') as $x) { $L[] = pdtMouvement($x); }
+                $curseur = pclTexte((string) (($o ?? [])['next_cursor'] ?? '')) ?: null;
+                if ($curseur === null) { break; }
+            }
+            dmCsv(dmFichier('Mouvements-de-stock', dmCourt($m), $du, $au), ['Date', 'Heure', 'Produit', 'Mouvement', 'Quantité', 'Stock avant', 'Stock après', 'Raison', 'Qui', 'Commentaire'],
+                array_map(static fn ($x) => [dmDate(substr($x['quand'], 0, 10)), substr($x['quand'], 11, 5), $x['produit'], $x['type'], $x['q'], $x['avant'], $x['apres'], $x['raison'], $x['qui'], $x['commentaire']], $L));
+        }
+        default: {
+            [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
+            [$d, $r] = achLire('/shops/' . $shop . '/products/waste?date_from=' . $du . '&date_to=' . $au, 40);
+            if (!is_array($d)) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les pertes.'); }
+            $W = pdtPertes($d);   // les chiffres seuls : la fiche du magasin que TF Buddy joint ne sort pas
+            $detail = $type === 'pertes-detail';
+            $html = pdtDocPertes($W, $m, $du, $au, $detail);
+            dmSortie($html, dmFichier($detail ? 'Pertes-detail' : 'Pertes', dmCourt($m), $du, $au), dmPied($m, 'Pertes du ' . dmDate($du) . ' au ' . dmDate($au), 'fr'), 'fr');
+        }
+    }
+}
+
+/** L'original de TF Buddy (PDF ou CSV), tel quel. Puis exit. */
+function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj, callable $json): void
+{
     switch ($type) {
         case 'tarifs':
-            $lang = in_array($_GET['lang'] ?? '', PDT_LANGUES, true) ? $_GET['lang'] : 'fr';
             $date = achDate($_GET['date'] ?? '') ?? $auj;
             $cats = implode(',', array_filter(array_map('intval', explode(',', (string) ($_GET['categories'] ?? ''))), static fn ($x) => $x > 0));
             $q = ['lang_code' => $lang, 'date' => $date, 'type' => ($_GET['public'] ?? '') === 'b2b' ? 'b2b' : 'shop'] + ($cats !== '' ? ['category_ids' => $cats] : []);
-            $chemin = '/shops/' . $shop . '/products/price-list/document?' . http_build_query($q);
-            $nom = 'Tarifs_' . $date . '.pdf';
-            break;
+            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . http_build_query($q), 'Tarifs_' . $date);
         case 'periode':
             $id = (int) ($_GET['id'] ?? 0);
             if ($id <= 0) { $json(400, 'période manquante'); }
-            $chemin = '/shops/' . $shop . '/product-availability-periods/' . $id . '/products/document';
-            $nom = 'Periode_' . $id . '.pdf';
-            break;
+            dmOriginal('/shops/' . $shop . '/product-availability-periods/' . $id . '/products/document', 'Periode_' . $id);
         case 'mouvements':
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
-            $chemin = '/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']);
-            $nom = 'Mouvements_' . $du . '_' . $au . '.csv'; $csv = true;
-            break;
+            [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']));
+            if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
+            header('Content-Type: text/csv; charset=utf-8'); header('Content-Length: ' . strlen($raw)); header('X-Content-Type-Options: nosniff');
+            header('Content-Disposition: attachment; filename="Mouvements_' . $du . '_' . $au . '.csv"');
+            echo $raw; exit;
         default:
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
-            $chemin = '/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au;
-            $nom = 'Pertes_' . $du . '_' . $au . '.pdf';
+            dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
     }
-    [$code, $raw] = achBinaire($chemin);
-    if (!$csv && $code === 200 && is_string($raw) && !str_starts_with($raw, '%PDF')) {
-        $j = json_decode($raw, true);
-        $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
-        if (is_string($b) && str_starts_with($b, '%PDF')) { $raw = $b; }
+}
+
+/**
+ * La liste des prix : les produits en vente à la date, par catégorie, avec leurs portions. Le magasin : le prix TTC ; les
+ * entreprises : HT, la TVA, TTC. Un produit sans prix n'y est pas. Les libellés suivent la langue, les noms restent ceux
+ * de TF Buddy.
+ */
+function pdtDocTarifs(array $brut, array $m, string $lang, string $date, bool $b2b, array $cats = []): string
+{
+    $T = dmT($lang);
+    $G = [];
+    foreach ($brut as $p) {
+        if (!is_array($p) || (isset($p['is_active']) && !(int) $p['is_active'])) { continue; }
+        if ($cats !== [] && !in_array((int) ($p['id_category'] ?? 0), $cats, true)) { continue; }
+        $tva = (float) ($p['tax_val_perc'] ?? $p['tax_value_percent'] ?? 6);
+        $lignes = [];
+        $prix = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
+        $portions = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (!isset($o['is_active']) || (int) $o['is_active']) && (pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null) ?? 0) > 0));
+        if ($portions === [] && ($prix ?? 0) > 0) { $lignes[] = ['', $prix]; }
+        foreach ($portions as $o) { $lignes[] = [pclTexte($o['label'] ?? $o['portion_type'] ?? ''), (float) pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null)]; }
+        if ($lignes === []) { continue; }
+        $cat = pclTexte($p['category_name'] ?? '') ?: '—';
+        foreach ($lignes as $i => [$portion, $ttc]) {
+            $nom = $i === 0 ? pclTexte($p['name'] ?? '') : '';
+            $G[$cat][] = $b2b ? [['t' => $nom, 'b' => $nom !== ''], $portion, dmEur($ttc / (1 + $tva / 100)), dmPct($tva, 0), dmEur($ttc)] : [['t' => $nom, 'b' => $nom !== ''], $portion, dmEur($ttc)];
+        }
     }
-    if ($code !== 200 || !is_string($raw) || $raw === '' || (!$csv && !str_starts_with($raw, '%PDF'))) { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
-    header('Content-Type: ' . ($csv ? 'text/csv; charset=utf-8' : 'application/pdf'));
-    header('Content-Length: ' . strlen($raw));
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: ' . ($csv || !empty($_GET['telecharger']) ? 'attachment' : 'inline') . '; filename="' . $nom . '"');
-    echo $raw;
-    exit;
+    ksort($G, SORT_LOCALE_STRING);
+    $L = []; $n = 0;
+    foreach ($G as $cat => $lignes) { $L[] = ['groupe' => $cat]; foreach ($lignes as $l) { $L[] = $l; if ($l[0]['t'] !== '') { $n++; } } }
+    $cols = $b2b ? [[$T['produit'], ''], [$T['portion'], '', 32], [$T['puHt'], 'num', 24], [$T['tva'], 'num', 14], [$T['pu'], 'num', 24]]
+        : [[$T['produit'], ''], [$T['portion'], '', 40], [$T['prix'], 'num', 28]];
+    $corps = dmParties(dmEmetteur($m, $lang), '')
+        . dmRefs([[$T['valable'], dmDate($date)], [$T['magasin'], dmCourt($m)], [$T['nProduits'], (string) $n]])
+        . dmTable($cols, $L, $T['aucun'])
+        . dmNote($b2b ? $T['tvaComprise'] . ' ' . $T['puHt'] . ' = ' . $T['pu'] . ' / (1 + ' . $T['tva'] . ').' : $T['tvaComprise']);
+    return dmDoc(['lang' => $lang, 'type' => $T[$b2b ? 'b2b' : 'listePrix'], 'refs' => dmCourt($m) . ' · ' . dmDate($date), 'corps' => $corps,
+        'pied' => dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), 'titre' => $T['listePrix'] . ' ' . dmCourt($m)]);
+}
+
+/** Une période : quand elle vend, et les produits du magasin qu'elle ouvre, avec leur prix. */
+function pdtDocPeriode(array $P, array $brut, array $m): string
+{
+    $quand = $P['toujours'] ? 'toute l’année' : ($P['recurrente'] ? 'chaque année, du ' . substr((string) $P['du'], 3, 2) . '/' . substr((string) $P['du'], 0, 2) . ' au ' . substr((string) $P['au'], 3, 2) . '/' . substr((string) $P['au'], 0, 2)
+        : 'du ' . dmDate($P['du']) . ' au ' . dmDate($P['au']));
+    $G = [];
+    foreach ($brut as $p) {
+        $prix = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
+        $por = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (pdtNb($o['shop_price_gross'] ?? null) ?? 0) > 0));
+        $txt = $por !== [] ? implode(' · ', array_map(static fn ($o) => (pclTexte($o['label'] ?? '') ?: 'portion') . ' ' . dmEur((float) $o['shop_price_gross']), $por))
+            : (($prix ?? 0) > 0 ? dmEur($prix) : '');
+        $G[pclTexte($p['category_name'] ?? '') ?: '—'][] = [['t' => pclTexte($p['name'] ?? ''), 'b' => true], $txt !== '' ? $txt : ['t' => 'sans prix', 'c' => 'ko']];
+    }
+    ksort($G, SORT_LOCALE_STRING);
+    $L = [];
+    foreach ($G as $c => $l) { usort($l, static fn ($a, $b) => strcoll($a[0]['t'], $b[0]['t'])); $L[] = ['groupe' => $c]; array_push($L, ...$l); }
+    $corps = ($P['description'] ? '<p style="margin:0 0 14px">' . dmE($P['description']) . '</p>' : '')
+        . dmRefs([['Quand', $quand], ['Aujourd’hui', !$P['active'] ? 'inactive' : ($P['enCours'] ? 'en cours' : 'pas en cours')], ['Webshop', $P['webshop'] ? 'oui' : 'non'], ['Produits du magasin', (string) count($brut)]])
+        . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin dans cette période.')
+        . dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.');
+    return dmDoc(['type' => 'Période de vente', 'refs' => $P['nom'] . ' · ' . dmCourt($m), 'corps' => $corps, 'pied' => dmPied($m, 'Période ' . $P['nom'], 'fr'), 'titre' => 'Période ' . $P['nom']]);
+}
+
+/** Les pertes : la synthèse (le résumé, les catégories, les produits qui coûtent le plus) ou le détail (tous les produits). */
+function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail): string
+{
+    $S = $W['resume'];
+    $tu = dmTuiles([['Produits jetés', dmQ($S['jetes'])], ['Ventes perdues HT', dmEur($S['valeur']), 'ko'], ['Part du chiffre d’affaires', $S['pctCa'] !== null ? dmPct($S['pctCa']) : '', $S['pctCa'] > 5 ? 'ko' : null],
+        ['Coût des recettes', dmEur($S['cout'])], ['Raison la plus fréquente', (string) ($S['raison'] ?? '')]]);
+    $pct = static fn ($p) => ['t' => dmPct($p['pct']), 'c' => $p['pct'] > 5 ? 'ko' : ($p['pct'] > 2 ? 'att' : null)];
+    if ($detail) {
+        $L = [];
+        foreach ($W['categories'] as $c) {
+            $L[] = ['groupe' => $c['nom'], 'droite' => [dmQ($c['jetes']), '', '', dmEur($c['valeur']), $c['cout'] > 0 ? dmEur($c['cout']) : '—', '']];
+            foreach ($c['produits'] as $p) { $L[] = [$p['nom'], dmQ($p['jetes']), dmQ($p['vendus']), $pct($p), dmEur($p['valeur']), $p['cout'] ? dmEur($p['cout']) : '—', (string) ($p['raison'] ?? '—')]; }
+        }
+        $L[] = ['total' => ['Total', dmQ($S['jetes']), '', '', dmEur($S['valeur']), dmEur($S['cout']), '']];
+        $corps = $tu . dmTable([['Produit', ''], ['Jetés', 'num', 14], ['Vendus', 'num', 16], ['Jetés / vendus', 'num', 22], ['Ventes perdues HT', 'num', 28], ['Coût recette', 'num', 22], ['Raison', '', 28]], $L, 'Aucune perte sur cette période.');
+    } else {
+        $part = static fn ($v) => $S['valeur'] > 0 ? ($v / $S['valeur'] * 100 < 1 ? '< 1 %' : dmPct($v / $S['valeur'] * 100, 0)) : '—';
+        $C = array_map(static fn ($c) => [['t' => $c['nom'], 'b' => true], dmQ($c['jetes']), dmEur($c['valeur']), $c['cout'] > 0 ? dmEur($c['cout']) : '—', $part($c['valeur'])], $W['categories']);
+        $C[] = ['total' => ['Total', dmQ($S['jetes']), dmEur($S['valeur']), dmEur($S['cout']), dmPct($S['valeur'] > 0 ? 100.0 : null, 0)]];
+        $P = [];
+        foreach ($W['categories'] as $c) { foreach ($c['produits'] as $p) { $P[] = $p + ['cat' => $c['nom']]; } }
+        usort($P, static fn ($a, $b) => $b['valeur'] <=> $a['valeur']);
+        $corps = $tu . dmTitre('Par catégorie') . dmTable([['Catégorie', ''], ['Jetés', 'num', 18], ['Ventes perdues HT', 'num', 32], ['Coût recette', 'num', 26], ['Part', 'num', 16]], $C, 'Aucune perte sur cette période.')
+            . ($P !== [] ? dmTitre('Les quinze produits qui coûtent le plus') . dmTable([['Produit', ''], ['Jetés', 'num', 14], ['Vendus', 'num', 16], ['Jetés / vendus', 'num', 22], ['Ventes perdues HT', 'num', 28], ['Raison', '', 28]],
+                array_map(static fn ($p) => [['t' => $p['nom'], 's' => $p['cat']], dmQ($p['jetes']), dmQ($p['vendus']), $pct($p), dmEur($p['valeur']), (string) ($p['raison'] ?? '—')], array_slice($P, 0, 15))) : '');
+    }
+    $corps .= dmNote('Ventes perdues : le prix de vente HT des produits jetés. Jetés / vendus : en ocre au-dessus de 2 %, en bordeaux au-dessus de 5 %. Chiffres de TF Buddy.');
+    return dmDoc(['type' => $detail ? 'Pertes · détail' : 'Pertes', 'refs' => dmCourt($m) . ' · du ' . dmDate($du) . ' au ' . dmDate($au), 'corps' => $corps,
+        'pied' => dmPied($m, 'Pertes du ' . dmDate($du) . ' au ' . dmDate($au), 'fr'), 'titre' => 'Pertes ' . dmCourt($m)]);
 }
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */

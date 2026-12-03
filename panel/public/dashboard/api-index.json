@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T14:54:23Z",
+ "genere": "2026-12-03T15:14:26Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -567,8 +567,8 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:838",
-     "resume": "le PDF que TF Buddy rend (commande, demande d'achat, inventaire, tarif d'un fournisseur), tel quel."
+     "source": "panel/src/achats.php:841",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     },
     {
      "methodes": [
@@ -576,8 +576,8 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:505",
-     "resume": "le PDF de TF Buddy, tel quel : le reçu d'un ticket (sa facture s'il est facturé), une correction, le rapport du Contrôle d'une période."
+     "source": "panel/src/caisse.php:509",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     },
     {
      "methodes": [
@@ -585,8 +585,8 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:384",
-     "resume": "le PDF de TF Buddy, tel quel : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
+     "source": "panel/src/factures.php:388",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     },
     {
      "methodes": [
@@ -594,8 +594,8 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:419",
-     "resume": "le PDF (ou le CSV des mouvements) de TF Buddy, tel quel."
+     "source": "panel/src/produits_tfb.php:423",
+     "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     }
    ]
   },
@@ -615,8 +615,8 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:838",
-     "resume": "le PDF que TF Buddy rend (commande, demande d'achat, inventaire, tarif d'un fournisseur), tel quel."
+     "source": "panel/src/achats.php:841",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
   },
@@ -626,7 +626,7 @@
     "GET"
    ],
    "fichiers": [
-    "achats.js:124"
+    "achats.js:125"
    ],
    "magasin": true,
    "routes": [
@@ -636,8 +636,8 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:838",
-     "resume": "le PDF que TF Buddy rend (commande, demande d'achat, inventaire, tarif d'un fournisseur), tel quel."
+     "source": "panel/src/achats.php:841",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
   },
@@ -1295,8 +1295,8 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:505",
-     "resume": "le PDF de TF Buddy, tel quel : le reçu d'un ticket (sa facture s'il est facturé), une correction, le rapport du Contrôle d'une période."
+     "source": "panel/src/caisse.php:509",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     }
    ]
   },
@@ -1306,7 +1306,7 @@
     "GET"
    ],
    "fichiers": [
-    "caisse.js:107"
+    "caisse.js:108"
    ],
    "magasin": true,
    "routes": [
@@ -1316,8 +1316,8 @@
      ],
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
-     "source": "panel/src/caisse.php:505",
-     "resume": "le PDF de TF Buddy, tel quel : le reçu d'un ticket (sa facture s'il est facturé), une correction, le rapport du Contrôle d'une période."
+     "source": "panel/src/caisse.php:509",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
     }
    ]
   },
@@ -2176,8 +2176,8 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:384",
-     "resume": "le PDF de TF Buddy, tel quel : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
+     "source": "panel/src/factures.php:388",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
   },
@@ -2187,7 +2187,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:116"
+    "factures.js:117"
    ],
    "magasin": true,
    "routes": [
@@ -2197,8 +2197,8 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:384",
-     "resume": "le PDF de TF Buddy, tel quel : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
+     "source": "panel/src/factures.php:388",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
   },
@@ -2347,8 +2347,8 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:419",
-     "resume": "le PDF (ou le CSV des mouvements) de TF Buddy, tel quel."
+     "source": "panel/src/produits_tfb.php:423",
+     "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     }
    ]
   },
@@ -2358,7 +2358,7 @@
     "GET"
    ],
    "fichiers": [
-    "produits.js:85"
+    "produits.js:87"
    ],
    "magasin": true,
    "routes": [
@@ -2368,8 +2368,8 @@
      ],
      "chemin": "/dashboard/produits/document",
      "handler": "ep_produits_document",
-     "source": "panel/src/produits_tfb.php:419",
-     "resume": "le PDF (ou le CSV des mouvements) de TF Buddy, tel quel."
+     "source": "panel/src/produits_tfb.php:423",
+     "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
     }
    ]
   },

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/doc_magasin.php';
+
 /**
  * Dashboard magasin › CAISSE (03/12/2026 ; maquette panel/docs/maquettes/caisse/, validée par Sam : « ok fait tout ») :
  * une entrée du groupe Les chiffres, après Année, en trois onglets repris du menu Ventes du panel TF Buddy —
@@ -28,7 +30,7 @@ declare(strict_types=1);
  *   GET  /dashboard/caisse/correction?shop=&id=         une correction, ses lignes, son historique
  *   GET  /dashboard/caisse/controle?shop=&du=&au=       les paires de tickets semblables d'une période
  *   GET  /dashboard/caisse/compte?shop=                 le nombre de paires à vérifier (30 jours), pour le rail
- *   GET  /dashboard/caisse/document?shop=&type=recu|correction|controle&id=  (&du=&au= pour controle)   le PDF de TF Buddy
+ *   GET  /dashboard/caisse/document?shop=&type=recu|correction|controle&id=  (&du=&au= pour controle)   la pièce, au gabarit des documents
  *   POST /dashboard/caisse/{rattacher|facture|remarque|corriger|annuler|analyser|statut}
  */
 
@@ -499,8 +501,10 @@ function ep_caisse_compte(int $shop): array
 }
 
 /**
- * GET /dashboard/caisse/document?type=recu|correction|controle&id= — le PDF de TF Buddy, tel quel : le reçu d'un ticket
- * (sa facture s'il est facturé), une correction, le rapport du Contrôle d'une période. Sort le PDF, puis exit.
+ * GET /dashboard/caisse/document?type=recu|correction|controle&id= — la pièce au gabarit des documents (version A,
+ * panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa
+ * facture, recomposée comme aux Factures. Le ticket de caisse lui-même reste celui de TF Buddy : c'est la pièce du
+ * système de caisse enregistreur, elle ne se recompose pas. `original=1` sert toujours l'original TF Buddy.
  */
 function ep_caisse_document(): void
 {
@@ -508,40 +512,101 @@ function ep_caisse_document(): void
         http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); exit;
     };
     $shop = achShop(); $id = (int) ($_GET['id'] ?? 0); $type = (string) ($_GET['type'] ?? '');
+    $original = !empty($_GET['original']);
     if ($shop <= 0 || !in_array($type, ['recu', 'correction', 'controle'], true) || ($type !== 'controle' && $id <= 0)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
+    @set_time_limit(90);
     if ($type === 'recu') {
         [$o, $r] = caiTicketBrut($shop, $id, false);
         if ($o === null) { $json(!empty($r['refus']) ? 403 : 404, 'ce ticket n’est pas celui du magasin'); }
         $fac = (int) ($o['id_invoice'] ?? 0);
-        $chemin = $fac > 0 ? '/invoices/' . $fac . '/document?lang=fr' : '/transactions/' . $id . '/receipt';
-        $nom = ($fac > 0 ? 'Facture_' . $fac : 'Ticket_' . ((string) ($o['ticket_key'] ?? '') ?: $id)) . '.pdf';
-    } elseif ($type === 'correction') {
+        if ($fac <= 0) { dmOriginal('/transactions/' . $id . '/receipt', dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id)); }
+        [$f] = function_exists('facFactureBrute') ? facFactureBrute($shop, $fac, '?include=products&with_corrections=1') : [null];
+        $nom = dmFichier('Facture', is_array($f) ? pclTexte($f['invoice_number'] ?? '') ?: (string) $fac : (string) $fac);
+        if ($original || !is_array($f)) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
+        $doc = facDocFacture($f, dmMagasin($shop), 'fr');
+        if ($doc === null) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
+        dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
+    }
+    if ($type === 'correction') {
         [$c, $r] = caiCorrectionLue($shop, $id);
         if ($c === null) { $json(!empty($r['refus']) ? 403 : 404, 'cette correction n’est pas celle du magasin'); }
-        $chemin = '/sales-corrections/' . $id . '/document';
-        $nom = 'Correction_' . preg_replace('/[^A-Za-z0-9_-]+/', '-', $c['numero'] ?: (string) $id) . '.pdf';
-    } else {
-        $p = caiPeriode($_GET['du'] ?? '', $_GET['au'] ?? '', date('Y-m-d'));
-        if ($p === null) { $json(400, 'une période de ' . CAI_JOURS_MAX . ' jours au plus'); }
-        if (!caiMagasin()) { $json(403, 'le rapport du Contrôle ne répond qu’au compte TF Buddy du magasin'); }
-        $chemin = '/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]]);
-        $nom = 'Controle_' . $p[0] . '_' . $p[1] . '.pdf';
+        $nom = dmFichier('Correction', $c['numero'] ?: (string) $id);
+        if ($original) { dmOriginal('/sales-corrections/' . $id . '/document', $nom); }
+        $m = dmMagasin($shop);
+        $doc = caiDocCorrection($c, $m);
+        dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
     }
-    [$code, $raw] = achBinaire($chemin);
-    // Une enveloppe JSON avec le PDF en base64 (`data`), comme le panel le reçoit parfois.
-    if ($code === 200 && is_string($raw) && !str_starts_with($raw, '%PDF')) {
-        $j = json_decode($raw, true);
-        $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
-        if (is_string($b) && str_starts_with($b, '%PDF')) { $raw = $b; }
+    $p = caiPeriode($_GET['du'] ?? '', $_GET['au'] ?? '', date('Y-m-d'));
+    if ($p === null) { $json(400, 'une période de ' . CAI_JOURS_MAX . ' jours au plus'); }
+    if (!caiMagasin()) { $json(403, 'le rapport du Contrôle ne répond qu’au compte TF Buddy du magasin'); }
+    $nom = dmFichier('Controle', $p[0], $p[1]);
+    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]]), $nom); }
+    $_GET['du'] = $p[0]; $_GET['au'] = $p[1];
+    $R = ep_caisse_controle($shop);
+    if (empty($R['ok'])) { $json(502, 'TF Buddy ne rend pas le Contrôle de cette période.'); }
+    $m = dmMagasin($shop);
+    $doc = caiDocControle($R, $m);
+    dmSortie($doc['html'], $nom, $doc['pied'], 'fr', true);
+}
+
+/** « 03/12/2026 à 14:05 » pour « 2026-12-03 14:05 ». */
+function caiDocLe(string $s): string
+{
+    $j = dmDate(substr($s, 0, 10)); $h = caiHeure($s);
+    return trim($j . ($h !== '' ? ' à ' . $h : ''));
+}
+
+/** Une correction de vente (A4, version A) : ce qui a été rendu, sur quel ticket, comment, pourquoi, et son historique. */
+function caiDocCorrection(array $c, array $m): array
+{
+    $statut = ['reglee' => ['réglée', 'ok'], 'annulee' => ['annulée', 'ko']][$c['statut']] ?? [$c['statut'], 'att'];
+    $R = [];
+    foreach ($c['lignes'] as $l) {
+        $R[] = [$l['nom'], dmQ($l['vendu']), dmQ($l['rendu']), $l['offert'] > 0 ? dmQ($l['offert']) : '', dmEur($l['pu']), dmEur($l['montant'])];
     }
-    if ($code !== 200 || !is_string($raw) || !str_starts_with($raw, '%PDF')) { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'); }
-    header('Content-Type: application/pdf');
-    header('Content-Length: ' . strlen($raw));
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: ' . (empty($_GET['telecharger']) ? 'inline' : 'attachment') . '; filename="' . $nom . '"');
-    echo $raw;
-    exit;
+    $ht = round($c['montant'] - $c['tva'], 2);
+    $corps = dmParties(dmEmetteur($m, 'fr'), dmPartie('Vente d’origine', 'Ticket ' . ($c['ticket'] !== '' ? $c['ticket'] : 'n° ' . $c['transaction']),
+            [$c['venteLe'] !== '' ? 'du ' . caiDocLe($c['venteLe']) : '', $c['payeEn'] !== '' ? 'payée en ' . mb_strtolower($c['payeEn']) : '']))
+        . dmRefs([['Correction', $c['numero']], ['Date', caiDocLe($c['le'])], ['Rendu en', $c['rendu'] !== '' ? mb_strtolower($c['rendu']) : ''], ['État', $statut[0]]])
+        . dmTable([['Produit', '', null], ['Vendu', 'num', 16], ['Rendu', 'num', 16], ['Offert', 'num', 16], ['PU TTC', 'num', 22], ['Montant', 'num', 24]], $R, 'Aucune ligne.')
+        . dmTotaux([['Total HT', dmEur($ht)], ['TVA', dmEur($c['tva'])], [$c['statut'] === 'annulee' ? 'Montant (annulé)' : 'Total rendu', dmEur($c['montant']), true]]);
+    $H = [];
+    $types = ['CREATED' => 'créée', 'SETTLED' => 'réglée', 'CANCELLED' => 'annulée', 'REFUNDED' => 'remboursée'];
+    foreach ($c['historique'] as $e) {
+        $H[] = [caiDocLe($e['le']), $types[$e['type']] ?? mb_strtolower($e['type']), $e['motif'], $e['effet'] != 0 ? dmEur(abs($e['effet'])) : ''];
+    }
+    if ($H !== []) { $corps .= dmTitre('Historique') . dmTable([['Quand', '', 36], ['Quoi', '', 26], ['Motif', '', null], ['Montant', 'num', 24]], $H); }
+    $pied = dmPied($m, 'Correction ' . $c['numero'], 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Correction de vente', 'refs' => $c['numero'] . ($c['ticket'] !== '' ? ' · ticket ' . $c['ticket'] : ''), 'corps' => $corps,
+        'pied' => $pied, 'titre' => 'Correction ' . $c['numero']]), 'pied' => $pied];
+}
+
+/** Le rapport du Contrôle d'une période (A4 paysage) : les paires de tickets semblables, leurs tickets, leur état. */
+function caiDocControle(array $R, array $m): array
+{
+    $types = ['exact' => 'mêmes produits, mêmes quantités', 'qte' => 'mêmes produits, autres quantités', 'un' => 'un produit d’écart', 'autre' => 'semblables'];
+    $etats = ['NEW' => ['à vérifier', 'ko'], 'REVIEWED' => ['vérifiée', 'ok'], 'CONFIRMED' => ['confirmée', 'ko'], 'FALSE_POSITIVE' => ['fausse alerte', 'mut'], 'IGNORED' => ['ignorée', 'mut']];
+    $tk = static function (array $t): array {
+        $l = trim((isset($t['n']) ? 'n° ' . $t['n'] : 'ticket ' . $t['id']) . (isset($t['h']) && $t['h'] !== '' ? ' · ' . $t['h'] : ''));
+        return ['t' => $l, 's' => trim((isset($t['total']) ? dmEur((float) $t['total']) : '') . ' · ' . $t['paiement'], ' ·')];
+    };
+    $L = [];
+    foreach ($R['paires'] as $a) {
+        $e = $etats[$a['statut']] ?? [$a['statut'], 'mut'];
+        $ecart = $a['ecart'] !== null ? ($a['ecart'] >= 60 ? intdiv($a['ecart'], 60) . ' min' : $a['ecart'] . ' s') : '';
+        $L[] = [dmDate($a['jour']), $tk($a['t1']), $tk($a['t2']), $ecart, ['t' => $types[$a['type']] ?? $a['type'], 's' => $a['resume']],
+            $a['paiementDifferent'] ? ['t' => 'différent', 'c' => 'ko'] : 'pareil', $a['par'], $a['score'] !== null ? (string) $a['score'] : '', ['t' => $e[0], 'c' => $e[1]]];
+    }
+    $corps = dmTuiles([['Paires', (string) count($R['paires'])], ['À vérifier', (string) $R['nouvelles'], $R['nouvelles'] > 0 ? 'ko' : null],
+            ['Paiement différent', (string) $R['paiementDifferent'], $R['paiementDifferent'] > 0 ? 'ko' : null]])
+        . dmTable([['Jour', '', 22], ['Premier ticket', '', 34], ['Second ticket', '', 34], ['Écart', 'num', 16], ['Ressemblance', '', null], ['Paiement', '', 20],
+            ['Vendeur', '', 30], ['Score', 'num', 14], ['État', '', 24]], $L, 'Aucune paire de tickets semblables sur la période.')
+        . dmNote('Le Contrôle de TF Buddy rapproche les tickets d’un même jour qui se ressemblent (produits, quantités, minutes d’écart). Une paire n’est pas une faute : elle se vérifie.');
+    $per = dmDate($R['du']) . ($R['au'] !== $R['du'] ? ' → ' . dmDate($R['au']) : '');
+    $pied = dmPied($m, 'Contrôle du ' . $per, 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Contrôle de la caisse', 'refs' => $per . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Contrôle ' . $per, 'paysage' => true]), 'pied' => $pied];
 }
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */

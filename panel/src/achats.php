@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/doc_magasin.php';
+
 /**
  * Dashboard magasin › ACHATS (03/12/2026 ; maquette panel/docs/maquettes/achats/, validée par Sam : « 1 oui 2 oui 3 oui
  * 4 oui, code-le ») : le menu « Matières premières » du panel TF Buddy devient le groupe Achats du rail, en trois entrées
@@ -26,7 +28,7 @@ declare(strict_types=1);
  *   GET  /dashboard/achats/stock?shop=               le stock, les minimums, le dernier inventaire
  *   GET  /dashboard/achats/inventaires?shop=         l'historique des inventaires ; &id= : le détail d'un inventaire
  *   GET  /dashboard/achats/hors-produit?shop=        les motifs hors produit, les fournisseurs, les commandes récentes
- *   GET  /dashboard/achats/document?shop=&type=commande|demande|inventaire|tarif&id=   le PDF de TF Buddy, tel quel
+ *   GET  /dashboard/achats/document?shop=&type=commande|demande|inventaire|tarif&id=   la pièce, au gabarit des documents
  *   POST /dashboard/achats/{commander|demande|demande-cloturer|demandes-cloturer|receptionner|email|archiver|
  *                           livraison-libre|minimum|codes|inventaire|inventaire-annuler|hors-produit}
  *        (`codes` : les codes-barres scannés à l'inventaire, reconnus par TF Buddy — `stocktakings/verify-codes`)
@@ -832,8 +834,9 @@ function ep_achats_hors_produit(int $shop): array
 }
 
 /**
- * GET /dashboard/achats/document?type=&id= — le PDF que TF Buddy rend (commande, demande d'achat, inventaire, tarif d'un
- * fournisseur), tel quel. Ce qui n'est pas au magasin n'est pas rendu. Sort le PDF, puis exit.
+ * GET /dashboard/achats/document?type=commande|demande|inventaire|tarif&id= — la pièce au gabarit des documents (version A,
+ * panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande
+ * d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur). `original=1` sert l'original TF Buddy.
  */
 function ep_achats_document(): void
 {
@@ -843,28 +846,166 @@ function ep_achats_document(): void
     $shop = achShop(); $id = (int) ($_GET['id'] ?? 0); $type = (string) ($_GET['type'] ?? '');
     if ($shop <= 0 || $id <= 0 || !in_array($type, ACH_TYPES_PDF, true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
-    $verif = ['commande' => '/orders/' . $id, 'demande' => '/material-requisitions/' . $id, 'inventaire' => '/stocktakings/' . $id][$type] ?? null;
+    @set_time_limit(90);
+    $verif = ['commande' => '/orders/' . $id . '?include=products', 'demande' => '/material-requisitions/' . $id, 'inventaire' => '/stocktakings/' . $id . '?include=items,summary'][$type] ?? null;
+    $o = null;
     if ($verif !== null) {
-        [$d, $r] = achLire($verif, 15);
-        if (!achAMoi(achObjet($d), $shop)) { $json($d === null && !empty($r['refus']) ? 403 : 404, $d === null ? pclMotif($r) : 'ce document n’est pas celui du magasin'); }
+        [$d, $r] = achLire($verif, 20);
+        $o = achObjet($d);
+        if (!achAMoi($o, $shop)) { $json($d === null && !empty($r['refus']) ? 403 : 404, $d === null ? pclMotif($r) : 'ce document n’est pas celui du magasin'); }
     }
     $chemin = ['commande' => '/orders/' . $id . '/document', 'demande' => '/material-requisitions/' . $id . '/document',
         'inventaire' => '/materials/stocktakings/' . $id . '/document', 'tarif' => '/shops/' . $shop . '/material-suppliers/' . $id . '/price-lists/pdf'][$type];
-    [$code, $raw] = achBinaire($chemin);
-    // Une enveloppe JSON avec le PDF en base64 (`data`), comme le panel le reçoit parfois.
-    if ($code === 200 && is_string($raw) && !str_starts_with($raw, '%PDF')) {
-        $j = json_decode($raw, true);
-        $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
-        if (is_string($b) && str_starts_with($b, '%PDF')) { $raw = $b; }
+    $m = dmMagasin($shop);
+    $four = $type === 'tarif' ? achDocFournisseur($shop, $id) : ($type === 'commande' ? achDocFournisseur($shop, (int) ($o['id_supplier'] ?? 0)) : null);
+    $nom = match ($type) {
+        'commande' => dmFichier('Bon-de-commande', (string) ($o['order_key'] ?? '') ?: (string) $id),
+        'demande' => dmFichier('Demande-d-achat', (string) $id),
+        'inventaire' => dmFichier('Inventaire', dmCourt($m), substr((string) ($o['created_at'] ?? ''), 0, 10) ?: (string) $id),
+        default => dmFichier('Tarif', $four['nom'] ?? (string) $id, date('Y-m-d')),
+    };
+    if (!empty($_GET['original'])) { dmOriginal($chemin, $nom); }
+    $doc = match ($type) {
+        'commande' => achDocCommande($o, $four, $m),
+        'demande' => achDocDemande($o, achInventaireBrut($shop)[0] ?? [], $m),
+        'inventaire' => achDocInventaire($shop, $id, $m),
+        default => achDocTarif($shop, $id, $four, $m),
+    };
+    if ($doc === null) { dmOriginal($chemin, $nom); }
+    dmSortie($doc['html'], $nom, $doc['pied'], 'fr', !empty($doc['paysage']));
+}
+
+/** Un fournisseur du magasin (`/shops/{s}/material-suppliers`) : achFournisseur, ou null. */
+function achDocFournisseur(int $shop, int $id): ?array
+{
+    if ($id <= 0) { return null; }
+    [$d] = achLire('/shops/' . $shop . '/material-suppliers', 15);
+    foreach ($d === null ? [] : achListe($d) as $f) { if ((int) ($f['id'] ?? 0) === $id) { return achFournisseur($f); } }
+    return null;
+}
+
+/** Le bloc d'un fournisseur (partie de droite d'un bon de commande, d'un tarif). */
+function achDocPartieFournisseur(?array $f, string $nomRepli): string
+{
+    return dmPartie('Fournisseur', $f['nom'] ?? $nomRepli, $f === null ? [] : [$f['adresse'], $f['email'], $f['tel'] !== '' ? 'Tél. ' . $f['tel'] : '']);
+}
+
+/** Le bon de commande au fournisseur (A4, version A) : ses lignes en colis, au prix HT du colis. */
+function achDocCommande(array $o, ?array $f, array $m): ?array
+{
+    $c = achCommande($o);
+    $L = array_values(array_filter(array_map('achLigneEnRoute', achListe($o['products'] ?? [])), static fn ($l) => $l['id'] > 0));
+    if ($L === []) { return null; }
+    $R = []; $tot = 0.0;
+    foreach ($L as $l) {
+        $t = round($l['commande'] * $l['prixColis'], 2); $tot += $t;
+        $R[] = [$l['sku'], $l['nom'], dmQ($l['colis']) . "\u{00A0}" . $l['unite'], dmQ($l['commande']), $l['prixColis'] > 0 ? dmEur($l['prixColis']) : '—', $t > 0 ? dmEur($t) : '—'];
     }
-    if ($code !== 200 || !is_string($raw) || !str_starts_with($raw, '%PDF')) { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'); }
-    $nom = ['commande' => 'Commande', 'demande' => 'Demande_d_achat', 'inventaire' => 'Inventaire', 'tarif' => 'Tarif'][$type] . '_' . $id . '.pdf';
-    header('Content-Type: application/pdf');
-    header('Content-Length: ' . strlen($raw));
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: ' . (empty($_GET['telecharger']) ? 'inline' : 'attachment') . '; filename="' . $nom . '"');
-    echo $raw;
-    exit;
+    $statuts = ['NEW' => 'envoyée', 'IN_TRANSIT' => 'en route', 'DELIVERED' => 'reçue', 'CANCELLED' => 'annulée'];
+    $livrer = dmPartie('Livrer à', $m['nom'] ?? '', [$m['adresse'] ?? '', $m['cpVille'] ?? '', isset($m['tel']) ? 'Tél. ' . $m['tel'] : '']);
+    $corps = dmParties($livrer, achDocPartieFournisseur($f, $c['fournisseur']))
+        . dmRefs([['Commande', $c['cle'] !== '' ? $c['cle'] : 'n° ' . $c['id']], ['Date', dmDate($c['le'])], ['Livraison attendue', dmDate($c['attendue'])],
+            ['État', $statuts[$c['statut']] ?? mb_strtolower($c['statut'])], ['Reçue le', dmDate($c['livree'])]])
+        . dmTable([['Réf. fournisseur', '', 30], ['Article', '', null], ['Colis', 'num', 22], ['Colis cdés', 'num', 20], ['Prix colis HT', 'num', 26], ['Total HT', 'num', 26]], $R)
+        . dmTotaux([['Total HT estimé', dmEur(round($tot, 2)), true]])
+        . dmEncadre('Facturation', [['Société', $m['raison'] ?? ''], ['TVA', $m['tva'] ?? ''], ['Peppol', $m['peppol'] ?? '']])
+        . dmNote('Prix HT au tarif connu de TF Buddy à la commande ; la facture du fournisseur fait foi.');
+    $ref = $c['cle'] !== '' ? $c['cle'] : 'n° ' . $c['id'];
+    $pied = dmPied($m, 'Bon de commande ' . $ref, 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Bon de commande', 'refs' => $ref . ' · ' . ($f['nom'] ?? $c['fournisseur']), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Bon de commande ' . $ref]), 'pied' => $pied];
+}
+
+/** La demande d'achat (A4, version A) : les matières demandées, par catégorie, avec le stock du moment. */
+function achDocDemande(array $o, array $inventaire, array $m): ?array
+{
+    $dm = achDemande($o);
+    $S = [];
+    foreach ($inventaire as $i) { $l = achStockLigne($i); if ($l['id'] > 0) { $S[$l['id']] = $l; } }
+    $P = [];
+    foreach (achListe($o['materials'] ?? []) as $x) {
+        $mid = (int) ($x['id_material'] ?? 0); $q = achNombre($x['qty_to_order'] ?? $x['quantity'] ?? null);
+        if ($mid <= 0 || $q === null) { continue; }
+        $s = $S[$mid] ?? null;
+        $P[$s['cat'] ?? 'Sans catégorie'][] = [trim((string) ($x['material_name'] ?? '')) ?: ($s['nom'] ?? 'matière n° ' . $mid), $s !== null ? dmQ($s['stock']) : '—', dmQ($q), $s['unite'] ?? (string) ($x['unit_name'] ?? '')];
+    }
+    if ($P === []) { return null; }
+    ksort($P);
+    $R = [];
+    foreach ($P as $cat => $L) { $R[] = ['groupe' => $cat]; usort($L, static fn ($a, $b) => strcasecmp($a[0], $b[0])); foreach ($L as $l) { $R[] = $l; } }
+    $statuts = ['PENDING' => 'en attente', 'REALISED' => 'commandée', 'REJECTED' => 'refusée', 'CANCELLED' => 'annulée'];
+    $fin = $dm['debut'] !== '' && $dm['jours'] > 0 ? date('Y-m-d', strtotime($dm['debut'] . ' +' . ($dm['jours'] - 1) . ' days')) : '';
+    $corps = dmRefs([['Demande', 'n° ' . $dm['id']], ['Faite le', dmDate(substr($dm['le'], 0, 10))], ['Par', $dm['par']],
+            ['Période', $dm['debut'] !== '' ? dmDate($dm['debut']) . ($fin !== '' ? ' → ' . dmDate($fin) : '') : ''], ['État', $statuts[$dm['statut']] ?? mb_strtolower($dm['statut'])]])
+        . dmTuiles([['Matières', (string) array_sum(array_map('count', $P))], ['Ventes prévues', $dm['ventes'] > 0 ? (string) $dm['ventes'] : ''],
+            ['Valeur estimée', $dm['valeur'] !== null ? dmEur($dm['valeur']) : '', null, 'HT']])
+        . dmTable([['Matière', '', null], ['En stock', 'num', 24], ['À commander', 'num', 26], ['Unité', '', 18]], $R)
+        . dmNote('Stock tel que TF Buddy le tient à l’édition. Une demande d’achat devient une commande au fournisseur au dashboard, Achats › Commandes.');
+    $pied = dmPied($m, 'Demande d’achat n° ' . $dm['id'], 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Demande d’achat', 'refs' => 'n° ' . $dm['id'] . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Demande d’achat ' . $dm['id']]), 'pied' => $pied];
+}
+
+/** L'inventaire compté (A4, version A) : par catégorie, attendu, compté, écart (en couleur), valeur. */
+function achDocInventaire(int $shop, int $id, array $m): ?array
+{
+    $_GET['id'] = (string) $id;
+    $X = ep_achats_inventaires($shop);
+    if (empty($X['ok']) || empty($X['lignes'])) { return null; }
+    $inv = $X['inventaire'];
+    $P = [];
+    foreach ($X['lignes'] as $l) { $P[$l['cat']][] = $l; }
+    ksort($P);
+    $R = []; $nEcarts = 0; $val = 0.0; $aVal = false;
+    foreach ($P as $cat => $L) {
+        $R[] = ['groupe' => $cat];
+        usort($L, static fn ($a, $b) => strcasecmp($a['nom'], $b['nom']));
+        foreach ($L as $l) {
+            $e = $l['ecart'];
+            if ($e !== null && abs($e) > 1e-9) { $nEcarts++; }
+            if ($l['valeur'] !== null) { $val += $l['valeur']; $aVal = true; }
+            $R[] = [$l['nom'], $l['unite'], dmQ($l['avant']), dmQ($l['compte']),
+                $e === null ? '—' : (abs($e) < 1e-9 ? ['t' => '0', 'c' => 'mut'] : ['t' => ($e > 0 ? '+' : '−') . dmQ(abs($e)), 'c' => $e < 0 ? 'ko' : 'ok']),
+                $l['valeur'] !== null ? dmEur($l['valeur']) : ''];
+        }
+    }
+    $types = ['MANUAL' => 'compté à la main', 'SCANNER' => 'au scanner'];
+    $le = substr($inv['le'], 0, 10);
+    $corps = dmRefs([['Inventaire', 'n° ' . $inv['id']], ['Le', dmDate($le) . (strlen($inv['le']) > 10 ? ' à ' . substr($inv['le'], 11, 5) : '')], ['Par', $inv['par']],
+            ['Comment', $types[$inv['type']] ?? mb_strtolower($inv['type'])]])
+        . dmTuiles([['Matières comptées', (string) count($X['lignes'])], ['Écarts', (string) $nEcarts, $nEcarts > 0 ? 'ko' : null],
+            ['Valeur du stock', $inv['valeur'] !== null ? dmEur($inv['valeur']) : ($aVal ? dmEur($val) : ''), null, 'HT'],
+            ['Valeur TTC', $inv['valeurTtc'] !== null ? dmEur($inv['valeurTtc']) : '']])
+        . dmTable(array_merge([['Matière', '', null], ['Unité', '', 16], ['Attendu', 'num', 22], ['Compté', 'num', 22], ['Écart', 'num', 20]], $aVal ? [['Valeur HT', 'num', 24]] : []),
+            $aVal ? $R : array_map(static fn ($r) => isset($r['groupe']) ? $r : array_slice($r, 0, 5), $R))
+        . dmNote('Attendu : le stock que TF Buddy tenait avant le comptage. Un écart négatif est une matière qui manque.');
+    $pied = dmPied($m, 'Inventaire du ' . dmDate($le), 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Inventaire', 'refs' => dmDate($le) . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Inventaire ' . $le]), 'pied' => $pied];
+}
+
+/** Le tarif d'un fournisseur (A4, version A) : le prix HT en vigueur de chaque produit, depuis quand, le prochain changement. */
+function achDocTarif(int $shop, int $id, ?array $f, array $m): ?array
+{
+    if ($f === null) { return null; }
+    $_GET['fournisseur'] = (string) $id;
+    $X = ep_achats_tarifs($shop);
+    if (empty($X['ok']) || empty($X['produits'])) { return null; }
+    $R = [];
+    foreach ($X['produits'] as $p) {
+        $a = $p['actuel']; $v = $p['avenir'][0] ?? null; $prec = $p['precedent'];
+        $var = $a !== null && $prec !== null && $prec['prix'] > 0 ? ($a['prix'] - $prec['prix']) / $prec['prix'] * 100 : null;
+        $R[] = [$p['sku'], $p['nom'], $p['colis'] !== null ? dmQ($p['colis']) . "\u{00A0}" . $p['unite'] : '', $p['tva'] !== null ? dmPct($p['tva'], 0) : '',
+            $a !== null ? ['t' => dmEur($a['prix']), 's' => $var !== null && abs($var) >= 0.05 ? ($var > 0 ? '+' : '−') . dmPct(abs($var)) : ''] : '—',
+            $a !== null ? dmDate($a['le']) : '', $v !== null ? ['t' => dmEur($v['prix']), 's' => 'au ' . dmDate($v['le']), 'c' => 'att'] : ''];
+    }
+    $corps = dmParties(dmPartie('Magasin', $m['nom'] ?? '', [$m['adresse'] ?? '', $m['cpVille'] ?? '']), achDocPartieFournisseur($f, ''))
+        . dmTuiles([['Produits', (string) count($X['produits'])], ['Changements annoncés', (string) $X['avenir'], $X['avenir'] > 0 ? 'att' : null]])
+        . dmTable([['Réf.', '', 18], ['Produit', '', null], ['Colis', 'num', 18], ['TVA', 'num', 10], ['Prix HT', 'num', 20], ['Depuis le', '', 20], ['Prochain prix', 'num', 24]], $R)
+        . dmNote('Prix HT par colis, tels que TF Buddy les tient au ' . date('d/m/Y') . ' ; sous le prix, sa variation depuis le prix précédent.');
+    $pied = dmPied($m, 'Tarif ' . $f['nom'], 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Tarif fournisseur', 'refs' => $f['nom'] . ' · au ' . date('d/m/Y'), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Tarif ' . $f['nom']]), 'pied' => $pied];
 }
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */

@@ -177,6 +177,11 @@ function bancRep(string $m, string $p, ?array $b): array
     if ($m === 'POST' && $chem === '/vies/lookup') { return [200, ['valid' => true, 'data' => ['name' => 'Techni-Sol SRL', 'street' => 'Rue de l’Industrie', 'street_number' => '22', 'zip' => '6041', 'city' => 'Gosselies']]]; }
     $magasin = PanelApi::$jetonImpose !== null && str_ends_with(PanelApi::$jetonImpose, '.banc-magasin');
     if (PanelApi::$jetonImpose !== null && !$magasin) { return [401, ['status' => 401, 'error' => 'PANEL_SESSION_EXPIRED']]; }
+    // La fiche du magasin (03/12/2026, l'émetteur des documents, doc_magasin.php) : société et banque FICTIVES ; le leurre
+    // `email_password` vérifie que le cockpit ne lit que sa liste blanche.
+    if ($m === 'GET' && $chem === '/shops/3') { return [200, ['data' => ['id' => 3, 'name' => 'Atelier By Max & Sandra - Gosselies', 'billing_name' => 'SRL Boulangerie Exemple',
+        'street' => 'rue de l’Exemple', 'street_num' => '12', 'zip' => '6041', 'city' => 'Gosselies', 'country_code' => 'BE', 'full_tax_number' => 'BE0000000097', 'tax_number' => '0000000097',
+        'tax_number_prefixe' => 'BE', 'bank_iban' => 'BE00000000000000', 'bank_swift' => 'GEBABEBB', 'phone' => '+32 71 00 00 00', 'email' => 'magasin@exemple.be', 'email_password' => 'LEURRE-NE-DOIT-PAS-SORTIR']]]; }
     // Le menu Finances › Factures de TF Buddy (Factures, 03/12/2026) : factures_sim.php, avant les clients (ses routes /shops/3/clients/…).
     if (($x = bancFactures($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Le menu Produits de TF Buddy (Produits, 03/12/2026) : produits_sim.php, avant le refus des routes /panel/ (son stock).
@@ -304,6 +309,8 @@ function rcAnnexer(int $id, array $chemins, int $shop): array
     bancAchNote('POST', '/material-complaints/' . $id . '/attachments', ['photos' => count($chemins)]);
     return ['ok' => true, 'envoyees' => count($chemins), 'gardees' => 0];
 }
+// Le moteur PDF du cockpit (rapPdfRendu : wkhtmltopdf, sinon Chromium), pour les documents au design system.
+require_once RACINE . '/consultant/src/rapports.php';
 require RACINE . '/panel/src/tfb_magasin.php';
 require RACINE . '/panel/src/clients_panel.php';
 require RACINE . '/panel/src/clients_nettoyage.php';

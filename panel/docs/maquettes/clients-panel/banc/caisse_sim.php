@@ -41,7 +41,7 @@ function bancCaiTransaction(array $t, string $jour, array $E): array
         'total_gross_amount_after_discount' => $t['total'], 'insert_time' => $jour . ' ' . $t['h'] . ':' . str_pad((string) ($id % 60), 2, '0', STR_PAD_LEFT),
         'id_payment_type' => !empty($t['differe']) ? 0 : ($id % 3 === 0 ? 1 : 2), 'deferral_payment' => !empty($t['differe']) ? 1 : 0,
         'id_client' => $client, 'client_name' => $nomCl, 'is_client_b2b' => $client && isset(bancDonnees()['b2b'][$client]) ? 1 : 0,
-        'will_be_invoiced' => (int) ($x['will_be_invoiced'] ?? (!empty($t['facture']) ? 1 : 0)), 'id_invoice' => null, 'remark' => $x['remark'] ?? null,
+        'will_be_invoiced' => (int) ($x['will_be_invoiced'] ?? (!empty($t['facture']) ? 1 : 0)), 'id_invoice' => !empty($t['facture']) && $client === 800 ? 6010 : null, 'remark' => $x['remark'] ?? null,
         'correction_flags' => ['is_fully_corrected' => $rendu > 0 && $rendu >= $vendu], 'corrections_count' => count($C), 'active_corrections_count' => count($C),
         'id_serving_method' => (int) $t['svc'], 'discount_total_value' => $t['remise'], 'id_employee' => bancCaiPersonne($t['h'])[0], 'id_device' => $id % 2 ? 1 : 2];
 }

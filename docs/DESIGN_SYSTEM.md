@@ -995,6 +995,14 @@ Les mentions légales (raison sociale, siège, numéro d'entreprise, TVA, RPM, I
 de la configuration de l'émetteur : **liste-les dans ton compte rendu avec leur source** ; s'il en manque, dis-le,
 n'écris rien à la place.
 
+**Dashboard magasin (03/12/2026)** : les pièces que le dashboard tendait telles que TF Buddy les rend sont composées sur
+ce gabarit par `panel/src/doc_magasin.php` (préfixe `dm`) — facture et note de crédit FR/NL/EN, factures du mois,
+correction de vente, Contrôle de la caisse, bon de commande, demande d'achat, inventaire, tarif fournisseur, liste des
+prix, période, pertes. Gotham Light pour le texte, Medium pour les seuls accents (comme les PDF de la Formation) ; pied
+« raison sociale · pièce · édité le » à gauche, « Page n / N » à droite ; un tableau large passe en paysage. L'émetteur
+est la fiche du magasin dans TF Buddy, lue par liste blanche ; une pièce légale dont une mention manque garde son
+original. Au dashboard, l'aperçu commun `doc.js`. Images : `panel/docs/maquettes/documents/`.
+
 ### 13.5 Documents de campagne (relevés)
 
 **Kit franchisé — PDF A4** (impression de la page du kit) :

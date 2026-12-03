@@ -1,0 +1,16 @@
+/* Dashboard magasin › l'aperçu des documents (03/12/2026) : la pièce dans la page, son nom, Télécharger, Imprimer,
+   l'original TF Buddy. Le voile et la modale des autres fenêtres du dashboard ; le gris de la table lumineuse autour
+   de la page A4, rien d'autre. */
+#db-doc .doc-voile{position:fixed;inset:0;background:rgba(34,30,26,.48);z-index:900}
+#db-doc .doc-modale{position:fixed;z-index:901;left:50%;top:24px;bottom:24px;transform:translateX(-50%);width:980px;max-width:calc(100% - 32px);display:flex;flex-direction:column;background:#fff;border-radius:12px;overflow:hidden;font-family:var(--font-ui);color:var(--ink)}
+#db-doc .doc-hd{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border-bottom:1px solid var(--line)}
+#db-doc .doc-t{min-width:0}
+#db-doc .doc-t b{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#db-doc .doc-t span{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#db-doc .doc-act{display:flex;align-items:center;gap:8px;flex:none}
+#db-doc .doc-x{border:0;background:none;font-size:22px;line-height:1;color:var(--color-text-muted);cursor:pointer;padding:2px 4px 4px;margin-left:4px}
+#db-doc .doc-x:hover{color:var(--ink)}
+#db-doc .doc-bd{flex:1;min-height:0;background:#f2efea}
+#db-doc .doc-cadre{display:block;width:100%;height:100%;border:0;background:#f2efea}
+#db-doc .doc-vide{padding:48px 24px;text-align:center;font-size:13px;color:var(--color-text-muted)}
+#db-doc .doc-ko{color:var(--color-primary)}

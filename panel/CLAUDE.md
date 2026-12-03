@@ -144,6 +144,19 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
   `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
   `php panel/bin/tests_produits.php`.
+- **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
+  retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
+  Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
+  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes)
+  sont composées au gabarit A4 version A (`docs/DESIGN_SYSTEM.md` §13.4) depuis les données de TF Buddy, puis imprimées
+  par le moteur du cockpit (`rapPdfRendu`, pied « Page n / N »). L'émetteur est la fiche du magasin dans TF Buddy, lue par
+  liste blanche (`dmMagasinDe` : jamais le mot de passe de la boîte mail que la fiche porte). Une facture ou une note de
+  crédit dont une mention obligatoire manque, ou dont les lignes ne retombent pas sur le total de TF Buddy (2 cents),
+  n'est pas recomposée : l'original TF Buddy est servi ; une note de crédit n'est recomposée que seule sur sa facture.
+  Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
+  `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
+  sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
+  Tests : `php panel/bin/tests_documents.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

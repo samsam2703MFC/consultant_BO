@@ -2491,7 +2491,8 @@ function rapPdfHtml(string $html): string
         // deux graisses, chargée dans le document, repli Helvetica / Arial ;
         // aucune autre police (ni Georgia ni Vank) sur un document de gestion.
         . docFontFaces()
-        . '@page{size:A4;margin:14mm 14mm 16mm}'
+        // Un document qui se déclare en paysage le reste (Chromium lit @page ; wkhtmltopdf, --orientation).
+        . '@page{size:A4' . (str_contains($html, 'size:A4 landscape') ? ' landscape' : '') . ';margin:14mm 14mm 16mm}'
         . 'html,body{background:#ffffff !important;margin:0 !important;padding:0 !important;'
         . 'color:' . DOC_INK . ';-webkit-print-color-adjust:exact;print-color-adjust:exact}'
         . "body,body *:not(code):not(pre){font-family:'Gotham',Helvetica,Arial,sans-serif !important}"

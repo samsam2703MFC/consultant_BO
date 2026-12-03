@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/doc_magasin.php';
+
 /**
  * Dashboard magasin › FACTURES (03/12/2026, module 3 du transfert de TF Buddy ; Sam : « fais tout ») : une entrée du
  * groupe Les chiffres, après Caisse, en cinq onglets repris du menu Finances du panel TF Buddy — À facturer (les tickets
@@ -29,7 +31,7 @@ declare(strict_types=1);
  *   GET  /dashboard/factures/avoir?shop=&id=                          les lignes d'une facture, pour une note de crédit
  *   GET  /dashboard/factures/impayees?shop=&client=                   les factures non payées d'un client (relance)
  *   GET  /dashboard/factures/compte?shop=                             le nombre de clients à facturer, pour le rail
- *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   le PDF de TF Buddy
+ *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   la pièce, au gabarit des documents
  *   POST /dashboard/factures/{etablir|payee|email|peppol|avoir|relance}
  */
 
@@ -378,8 +380,10 @@ function ep_factures_compte(int $shop): array
 }
 
 /**
- * GET /dashboard/factures/document?type=facture|correction|recap&id=&lang=&periode= — le PDF de TF Buddy, tel quel : une
- * facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois. Sort le PDF, puis exit.
+ * GET /dashboard/factures/document?type=facture|correction|recap&id=&lang=&periode= — la pièce au gabarit des documents
+ * (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un
+ * mois. Une pièce légale dont une mention obligatoire manque, ou dont les lignes ne retombent pas sur le total de TF Buddy
+ * (à 2 cents près), n'est pas recomposée : son original TF Buddy est servi. `original=1` sert toujours l'original.
  */
 function ep_factures_document(): void
 {
@@ -388,36 +392,213 @@ function ep_factures_document(): void
     };
     $shop = achShop(); $id = (int) ($_GET['id'] ?? 0); $type = (string) ($_GET['type'] ?? '');
     $lang = in_array($_GET['lang'] ?? '', FAC_LANGUES, true) ? $_GET['lang'] : 'fr';
+    $original = !empty($_GET['original']);
     if ($shop <= 0 || !in_array($type, ['facture', 'correction', 'recap'], true) || ($type !== 'recap' && $id <= 0)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
+    @set_time_limit(90);
     if ($type === 'recap') {
         [$mois] = caiMois($_GET['periode'] ?? '', date('Y-m-d'));
-        $chemin = '/shops/' . $shop . '/invoices/summary?period=' . $mois;
-        $nom = 'Factures_' . $mois . '.pdf';
-    } else {
-        // Une note de crédit se vérifie par sa facture (`f`) : elle doit être de cette facture, et la facture du magasin.
-        $idf = $type === 'facture' ? $id : (int) ($_GET['facture'] ?? 0);
-        [$o, $r] = $idf > 0 ? facFactureBrute($shop, $idf, $type === 'correction' ? '?with_corrections=1' : '') : [null, ['refus' => false]];
-        if ($o === null) { $json(!empty($r['refus']) ? 403 : 404, 'ce document n’est pas celui du magasin'); }
-        $f = facFacture($o);
-        if ($type === 'correction' && !in_array($id, array_column($f['corrections'], 'id'), true)) { $json(404, 'cette note de crédit n’est pas de cette facture'); }
-        $num = $type === 'facture' ? $f['numero'] : (string) (array_values(array_filter($f['corrections'], static fn ($c) => $c['id'] === $id))[0]['numero'] ?? $id);
-        $chemin = ($type === 'facture' ? '/invoices/' : '/corrections/') . $id . '/document?lang=' . $lang;
-        $nom = ($type === 'facture' ? 'Facture_' : 'Note-de-credit_') . preg_replace('/[^A-Za-z0-9_-]+/', '-', $num) . '.pdf';
+        if ($original) { dmOriginal('/shops/' . $shop . '/invoices/summary?period=' . $mois, 'Factures_' . $mois); }
+        [$F, $r] = facFacturesDe($shop, $mois);
+        if ($F === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les factures de ce mois.'); }
+        $m = dmMagasin($shop);
+        $doc = facDocRecap($F, $m, $mois);
+        dmSortie($doc['html'], dmFichier('Factures', dmCourt($m), $mois), $doc['pied'], 'fr', true);
     }
-    [$code, $raw] = achBinaire($chemin);
-    if ($code === 200 && is_string($raw) && !str_starts_with($raw, '%PDF')) {
-        $j = json_decode($raw, true);
-        $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
-        if (is_string($b) && str_starts_with($b, '%PDF')) { $raw = $b; }
+    // Une note de crédit se vérifie par sa facture (`facture`) : elle doit être de cette facture, et la facture du magasin.
+    $idf = $type === 'facture' ? $id : (int) ($_GET['facture'] ?? 0);
+    [$o, $r] = $idf > 0 ? facFactureBrute($shop, $idf, '?include=products&with_corrections=1') : [null, ['refus' => false]];
+    if ($o === null) { $json(!empty($r['refus']) || !empty($r['autre']) ? 403 : 404, 'ce document n’est pas celui du magasin'); }
+    $f = facFacture($o);
+    if ($type === 'correction' && !in_array($id, array_column($f['corrections'], 'id'), true)) { $json(404, 'cette note de crédit n’est pas de cette facture'); }
+    $num = $type === 'facture' ? $f['numero'] : (string) (array_values(array_filter($f['corrections'], static fn ($c) => $c['id'] === $id))[0]['numero'] ?? $id);
+    $chemin = ($type === 'facture' ? '/invoices/' : '/corrections/') . $id . '/document?lang=' . $lang;
+    $nom = dmFichier($type === 'facture' ? 'Facture' : 'Note-de-credit', $num);
+    if ($original) { dmOriginal($chemin, $nom); }
+    $m = dmMagasin($shop);
+    $doc = $type === 'facture' ? facDocFacture($o, $m, $lang) : facDocAvoir($o, $id, $m, $lang);
+    if ($doc === null) { dmOriginal($chemin, $nom); }
+    dmSortie($doc['html'], $nom, $doc['pied'], $lang);
+}
+
+/** Les lignes groupées d'une facture brute : celles d'après corrections si TF Buddy les donne, sinon celles de la facture. */
+function facDocGroupes(array $o): array
+{
+    $G = is_array($o['after_corrections']['grouped_products'] ?? null) ? $o['after_corrections']['grouped_products'] : (array) ($o['grouped_products'] ?? $o['products'] ?? []);
+    return array_values(array_filter($G, 'is_array'));
+}
+
+/**
+ * Les lignes de la facture telle qu'elle a été émise (avant ses notes de crédit) : [[nom, q, pu, tva, total], …]. Une ligne
+ * corrigée reprend sa quantité d'origine ; son total suit (la remise est proportionnelle à la quantité).
+ */
+function facDocLignesEmises(array $o): array
+{
+    $L = [];
+    foreach (facDocGroupes($o) as $p) {
+        $qa = (float) ($p['quantity_after_corrections'] ?? $p['quantity'] ?? 0);
+        $qo = isset($p['quantity_original']) ? (float) $p['quantity_original'] : (float) ($p['quantity'] ?? $qa);
+        $pu = round((float) ($p['unit_gross_price'] ?? 0), 2);
+        $ta = (float) ($p['total_gross_value_after_discount'] ?? $pu * $qa);
+        if (abs($qo - $qa) < 1e-9) { $t = $ta; }
+        elseif ($qa > 1e-9) { $t = $ta * $qo / $qa; }
+        else { $t = $pu * $qo - (float) ($p['item_discount_value'] ?? 0); }
+        $por = pclTexte($p['product_portion_label'] ?? '');
+        $L[] = ['nom' => pclTexte($p['product_name'] ?? ''), 'portion' => $por, 'q' => round($qo, 3), 'qa' => round($qa, 3), 'pu' => $pu,
+            'tva' => round((float) ($p['item_tax_perc'] ?? 0), 2), 'total' => round($t, 2), 'totalApres' => round($ta, 2)];
     }
-    if ($code !== 200 || !is_string($raw) || !str_starts_with($raw, '%PDF')) { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'); }
-    header('Content-Type: application/pdf');
-    header('Content-Length: ' . strlen($raw));
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: ' . (empty($_GET['telecharger']) ? 'inline' : 'attachment') . '; filename="' . $nom . '"');
-    echo $raw;
-    exit;
+    return $L;
+}
+
+/** La TVA par taux, depuis des montants TTC : [taux => [base HT, TVA]], en ordre croissant. */
+function facDocTvaParTaux(array $L, string $cle = 'total'): array
+{
+    $V = [];
+    foreach ($L as $l) {
+        $k = (string) $l['tva'];
+        $V[$k] = ($V[$k] ?? 0.0) + $l[$cle];
+    }
+    ksort($V, SORT_NUMERIC);
+    $out = [];
+    foreach ($V as $taux => $ttc) { $ht = round($ttc / (1 + (float) $taux / 100), 2); $out[$taux] = [$ht, round($ttc - $ht, 2)]; }
+    return $out;
+}
+
+/** Le client d'une facture : nom, adresse (deux lignes), TVA. */
+function facDocClient(array $o, string $lang): string
+{
+    $T = dmT($lang);
+    $tva = pclTexte($o['consignee_tax_number'] ?? '');
+    return dmPartie($T['client'], pclTexte($o['consignee_name'] ?? ''), [pclTexte($o['consignee_address_1'] ?? ''), pclTexte($o['consignee_address_2'] ?? ''),
+        $tva !== '' ? $T['tvaNo'] . ' ' . $tva : '']);
+}
+
+/** Les mentions sans lesquelles une pièce n'est pas recomposée : l'émetteur (nom, adresse, TVA), le client, le numéro. */
+function facDocComplet(array $m, array $o): bool
+{
+    return ($m['raison'] ?? '') !== '' && (($m['adresse'] ?? '') !== '' || ($m['cpVille'] ?? '') !== '') && ($m['tva'] ?? '') !== ''
+        && pclTexte($o['consignee_name'] ?? '') !== '' && pclTexte($o['invoice_number'] ?? $o['document_number'] ?? '') !== '';
+}
+
+/** Le tableau des lignes d'une pièce : désignation, qté, PU TTC, TVA, total TTC. */
+function facDocTable(array $L, string $lang, string $cleQ = 'q', string $cleT = 'total'): string
+{
+    $T = dmT($lang);
+    $R = [];
+    foreach ($L as $l) {
+        $R[] = [['t' => $l['nom'], 's' => $l['portion'] ?? ''], dmQ($l[$cleQ]), dmEur($l['pu']), dmPct($l['tva'], abs($l['tva'] - round($l['tva'])) < 1e-9 ? 0 : 1), dmEur($l[$cleT])];
+    }
+    return dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 16], [$T['pu'], 'num', 24], [$T['tva'], 'num', 14], [$T['total'], 'num', 26]], $R, $T['aucun']);
+}
+
+/** Les lignes de totaux : HT, TVA par taux, puis la ligne due. */
+function facDocTotaux(array $parTaux, float $ttc, string $libDu, string $lang): array
+{
+    $T = dmT($lang);
+    $ht = array_sum(array_column($parTaux, 0));
+    $X = [[$T['totalHt'], dmEur($ht)]];
+    foreach ($parTaux as $taux => [, $tva]) { $X[] = [$T['tva'] . ' ' . dmPct((float) $taux, abs((float) $taux - round((float) $taux)) < 1e-9 ? 0 : 1), dmEur($tva)]; }
+    $X[] = [$libDu, dmEur($ttc), true];
+    return $X;
+}
+
+/**
+ * Une facture (A4, version A) : [html, pied] ; null si une mention obligatoire manque ou si les lignes ne retombent pas
+ * sur la valeur de la facture (à 2 cents près) — l'original TF Buddy est alors servi.
+ */
+function facDocFacture(array $o, array $m, string $lang): ?array
+{
+    $T = dmT($lang);
+    $L = facDocLignesEmises($o);
+    $valeur = round((float) ($o['invoice_value'] ?? $o['total_gross'] ?? 0), 2);
+    if (!facDocComplet($m, $o) || $L === [] || abs(array_sum(array_column($L, 'total')) - $valeur) > 0.02) { return null; }
+    $num = pclTexte($o['invoice_number'] ?? $o['document_number'] ?? '');
+    $date = dmDate($o['invoiced_date'] ?? null); $ech = dmDate($o['due_date'] ?? null);
+    $payee = (int) ($o['was_paid'] ?? 0) === 1;
+    $ref = pclTexte($o['reference_comment'] ?? '');
+    $parTaux = facDocTvaParTaux($L);
+    $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
+        . dmRefs([[$T['facture'], $num], [$T['date'], $date], [$T['echeance'], $ech], [$T['reference'], $ref]])
+        . facDocTable($L, $lang)
+        . dmTotaux(facDocTotaux($parTaux, $valeur, $payee ? $T['totalTtc'] : $T['aPayer'], $lang));
+    $comm = pclTexte($o['payment_reference'] ?? $o['structured_communication'] ?? '') ?: $num;
+    $corps .= $payee
+        ? dmEncadre($T['paiement'], [[$T['payee'], dmDate($o['date_of_payment'] ?? null) ?: '✓']])
+        : dmEncadre($T['paiement'], [[$T['iban'], $m['iban'] ?? ''], [$T['bic'], $m['bic'] ?? ''], [$T['communication'], $comm], [$T['echeance'], $ech]]);
+    $C = array_filter((array) ($o['corrections'] ?? []), 'is_array');
+    if ($C !== []) {
+        $n = array_map(static fn ($c) => pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? ''), $C);
+        $corps .= dmNote($T['note'] . ' : ' . implode(', ', array_filter($n)) . '.');
+    }
+    $pied = dmPied($m, $T['facture'] . ' ' . $num, $lang);
+    return ['html' => dmDoc(['lang' => $lang, 'type' => $T['facture'], 'refs' => $num, 'corps' => $corps, 'pied' => $pied, 'titre' => $T['facture'] . ' ' . $num]), 'pied' => $pied];
+}
+
+/**
+ * Une note de crédit (A4, version A) : ses lignes sont les quantités retirées de la facture. Composée seulement quand la
+ * facture n'en porte qu'une (les lignes d'après corrections ne disent pas quelle note a retiré quoi) et que les lignes
+ * retirées retombent sur son montant (à 2 cents près) ; sinon null, l'original TF Buddy est servi.
+ */
+function facDocAvoir(array $o, int $idc, array $m, string $lang): ?array
+{
+    $T = dmT($lang);
+    $C = array_values(array_filter((array) ($o['corrections'] ?? []), 'is_array'));
+    if (count($C) !== 1 || (int) ($C[0]['id'] ?? 0) !== $idc || !facDocComplet($m, $o)) { return null; }
+    $c = $C[0];
+    $montant = round(abs((float) ($c['total_gross'] ?? $c['invoice_value'] ?? 0)), 2);
+    $L = [];
+    foreach (facDocLignesEmises($o) as $l) {
+        $dq = round($l['q'] - $l['qa'], 3);
+        if ($dq <= 0) { continue; }
+        $L[] = $l + ['dq' => $dq, 'dt' => round($l['total'] - $l['totalApres'], 2)];
+    }
+    if ($L === [] || $montant <= 0 || abs(array_sum(array_column($L, 'dt')) - $montant) > 0.02) { return null; }
+    $num = pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? '');
+    if ($num === '') { return null; }
+    $numF = pclTexte($o['invoice_number'] ?? '');
+    $motif = pclTexte($c['reason'] ?? $c['correction_reason'] ?? $c['comment'] ?? '');
+    $parTaux = facDocTvaParTaux($L, 'dt');
+    $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
+        . dmRefs([[$T['note'], $num], [$T['date'], dmDate($c['invoiced_date'] ?? null)], [$T['facture'], $numF], [$T['date'] . ' ' . mb_strtolower($T['facture']), dmDate($o['invoiced_date'] ?? null)]])
+        . facDocTable($L, $lang, 'dq', 'dt')
+        . dmTotaux(facDocTotaux($parTaux, $montant, $T['total'] . ' ' . $T['aDeduire'], $lang));
+    if ($motif !== '') { $corps .= dmEncadre($T['note'], [[$T['reference'], $motif]]); }
+    $corps .= dmNote($T['note'] . ' ' . $T['surFacture'] . ' ' . $numF . ' : ' . $T['aDeduire'] . ', ' . dmEur($montant) . '.');
+    $pied = dmPied($m, $T['note'] . ' ' . $num, $lang);
+    return ['html' => dmDoc(['lang' => $lang, 'type' => $T['note'], 'refs' => $num . ' · ' . $T['surFacture'] . ' ' . $numF, 'corps' => $corps, 'pied' => $pied,
+        'titre' => $T['note'] . ' ' . $num]), 'pied' => $pied];
+}
+
+/** Le récapitulatif d'un mois (A4 paysage) : chaque facture, ses montants, son état ; les notes de crédit dessous. */
+function facDocRecap(array $F, array $m, string $mois): array
+{
+    usort($F, static fn ($a, $b) => [$a['date'], $a['numero']] <=> [$b['date'], $b['numero']]);
+    $R = []; $ht = 0.0; $tva = 0.0; $ttc = 0.0; $apres = 0.0; $NC = [];
+    foreach ($F as $f) {
+        $etat = $f['payee'] ? ['t' => 'payée', 's' => $f['payeeLe'] ? dmDate($f['payeeLe']) : '', 'c' => 'ok']
+            : ($f['retard'] ? ['t' => 'en retard', 's' => $f['echeance'] ? 'échue le ' . dmDate($f['echeance']) : '', 'c' => 'ko']
+            : ['t' => 'à payer', 's' => $f['echeance'] ? 'le ' . dmDate($f['echeance']) : '', 'c' => 'att']);
+        $R[] = [$f['numero'], dmDate($f['date']), ['t' => $f['client']['nom'], 's' => $f['client']['tva'] ?? ''], $f['differee'] ? 'différé' : '',
+            $f['ht'] !== null ? dmEur($f['ht']) : '—', $f['tva'] !== null ? dmEur($f['tva']) : '—', dmEur($f['avant']),
+            $f['montant'] !== $f['avant'] ? dmEur($f['montant']) : '', $etat];
+        $ht += (float) $f['ht']; $tva += (float) $f['tva']; $ttc += $f['avant']; $apres += $f['montant'];
+        foreach ($f['corrections'] as $c) { $NC[] = [$c['numero'], $c['date'] ? dmDate($c['date']) : '', $f['numero'], $f['client']['nom'], dmEur(abs($c['montant']))]; }
+    }
+    if ($R !== []) { $R[] = ['total' => [count($F) . ' facture' . (count($F) > 1 ? 's' : ''), '', '', '', dmEur($ht), dmEur($tva), dmEur($ttc), $apres !== $ttc ? dmEur($apres) : '', '']]; }
+    $r = facResume($F);
+    $libMois = dmMois($mois);
+    $corps = dmTuiles([['Factures', (string) $r['n']], ['Total TTC', dmEur($ttc), null, abs($apres - $ttc) > 0.004 ? dmEur($apres) . ' après NC' : ''], ['Payées', (string) $r['payees'], 'ok'],
+            ['À payer', dmEur($r['montantAPayer']), null, $r['aPayer'] . ' facture' . ($r['aPayer'] > 1 ? 's' : '')],
+            ['En retard', $r['enRetard'] > 0 ? dmEur($r['montantEnRetard']) : '0', $r['enRetard'] > 0 ? 'ko' : null]])
+        . dmTable([['N°', '', 30], ['Date', '', 22], ['Client', '', null], ['', '', 16], ['HT', 'num', 24], ['TVA', 'num', 20], ['TTC', 'num', 24], ['Après NC', 'num', 24], ['État', '', 30]],
+            $R, 'Aucune facture en ' . $libMois . '.');
+    if ($NC !== []) {
+        $corps .= dmTitre('Notes de crédit') . dmTable([['N°', '', 34], ['Date', '', 22], ['Facture', '', 34], ['Client', '', null], ['Montant', 'num', 28]], $NC);
+    }
+    $corps .= dmNote('Montants de TF Buddy, TVA comprise. « Après NC » : le montant de la facture après ses notes de crédit. État au ' . date('d/m/Y') . '.');
+    $pied = dmPied($m, 'Factures de ' . $libMois, 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Factures du mois', 'refs' => ucfirst($libMois) . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
+        'titre' => 'Factures ' . $mois, 'paysage' => true]), 'pied' => $pied];
 }
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */

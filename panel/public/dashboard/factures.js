@@ -113,10 +113,9 @@
       return Promise.reject(e);
     }).catch(() => null).finally(() => { st.busy = false; rendre(); });
   }
-  const pdf = prm => tfb().then(h => fetch(st.api + '/dashboard/factures/document?' + new URLSearchParams(Object.assign({ shop: st.shop, lang: st.lang }, prm)).toString(), { headers: h, credentials: 'same-origin' }))
-    .then(r => r.ok ? r.blob() : r.json().catch(() => ({})).then(j => { throw new Error(j.error || 'PDF indisponible'); }))
-    .then(b => { const u = URL.createObjectURL(b); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); })
-    .catch(e => { st.msg = { err: e.message }; rendre(); });
+  // Les documents s'ouvrent dans l'aperçu commun (doc.js) : composés au gabarit des documents, l'original TF Buddy à côté.
+  const pdf = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/factures/document?' + new URLSearchParams(Object.assign({ shop: st.shop, lang: st.lang }, prm)).toString(), entetes: tfb,
+    titre: { facture: 'Facture', correction: 'Note de crédit', recap: 'Factures du mois' }[prm.type] || 'Document', original: true, err: m => { st.msg = { err: m }; rendre(); } });
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = (h, cls) => `<section class="card table-card cai-carte${cls ? ' ' + cls : ''}"><div class="table-scroll">${h}</div></section>`;

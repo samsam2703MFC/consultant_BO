@@ -82,15 +82,11 @@
       .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.relire) { st.D = {}; charger(true); } })
       .finally(() => { st.busy = false; rendre(); });
   }
-  const doc = prm => tfb().then(h => fetch(st.api + '/dashboard/produits/document?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm)).toString(), { headers: h, credentials: 'same-origin' }))
-    .then(r => r.ok ? r.blob() : r.json().catch(() => ({})).then(j => { throw new Error(j.error || 'document indisponible'); }))
-    .then(b => {
-      const u = URL.createObjectURL(b);
-      if (prm.type === 'mouvements') { const a = document.createElement('a'); a.href = u; a.download = 'Mouvements_' + st.s.du + '_' + st.s.au + '.csv'; document.body.appendChild(a); a.click(); a.remove(); }
-      else { window.open(u, '_blank', 'noopener'); }
-      setTimeout(() => URL.revokeObjectURL(u), 60000);
-    })
-    .catch(e => { st.msg = { err: e.message }; rendre(); });
+  // Les documents s'ouvrent dans l'aperçu commun (doc.js) : composés au gabarit des documents, l'original TF Buddy à côté ;
+  // les mouvements de stock se téléchargent en CSV.
+  const doc = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/produits/document?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm)).toString(), entetes: tfb,
+    titre: { tarifs: 'Liste des prix', periode: 'Période de vente', mouvements: 'Mouvements de stock', pertes: 'Pertes', 'pertes-detail': 'Pertes, le détail' }[prm.type] || 'Document',
+    original: true, err: m => { st.msg = { err: m }; rendre(); } });
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
