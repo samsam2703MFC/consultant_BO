@@ -235,21 +235,32 @@ tr_reglage_ecrire('ouverture.jour', json_encode(['date' => date('Y-m-d'), 'quand
 $quatorze = strtotime(date('Y-m-d 14:00:00'));
 $bien = ['v' => 2, 'humeur' => 2, 'score' => 103, 'questions' => $mq(['j:objectif' => 98.0], ['j:objectif' => 98.0]), 'magasins' => []];
 $p1 = tr_humeur_phrase('directeur-financier', $bien, $quatorze);
-ok('ça va : « Tout va bien, la journée finirait à 98 % de l\'objectif et il reste 5 h d\'ouverture. » (la projection de fin de journée)', str_starts_with($p1, 'Tout va bien, ') && str_contains($p1, 'la journée finirait à 98 % de l\'objectif')
-    && str_ends_with($p1, 'et il reste 5 h d\'ouverture.'), $p1);
+ok('UNE phrase courte, le fait seul (l\'humeur est sur la carte) : « On finirait à 98 % de l\'objectif, encore 5 h d\'ouverture. »', $p1 === 'On finirait à 98 % de l\'objectif, encore 5 h d\'ouverture.', $p1);
 ok('avant l\'ouverture, après la fermeture', str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 06:10:00'))), 'ouverture à 7 h')
-    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 19:30:00'))), 'les magasins sont fermés')
-    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 18:20:00'))), 'il reste 40 min d\'ouverture'));
+    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 19:30:00'))), 'magasins fermés')
+    && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 18:20:00'))), 'encore 40 min d\'ouverture'));
 $mal = ['v' => 2, 'humeur' => 5, 'score' => 70, 'questions' => $mq([$cles[1] => 40.0, 'j:objectif' => 70.0], [$cles[1] => -18.0, 'j:objectif' => 82.0]), 'magasins' => [['magasin' => 'Halle', 'score' => 52.0, 'humeur' => 5], ['magasin' => 'Waterloo', 'score' => 99.0, 'humeur' => 3]]];
 $p2 = tr_humeur_phrase('directeur-financier', $mal, $quatorze);
-ok('ça ne va pas : l\'objectif d\'abord, puis la question la plus basse, le magasin le plus en retard', str_starts_with($p2, 'Ça ne va pas du tout, la journée finirait à 82 % de l\'objectif, et « ') && str_contains($p2, ' : -18') && str_contains($p2, 'le plus en retard : Halle (52 %)')
-    && !str_contains($p2, '?') && !str_contains($p2, 'magasin par magasin'), $p2);
+ok('ça ne va pas : la vraie cause (la plus basse) même si l\'objectif tient mieux ; ni seconde question, ni magasin, ni heures', $p2 === 'CA de la semaine : -18 % vs N-1.', $p2);
+$sansObj = $mal; $sansObj['questions'] = array_values(array_filter($mal['questions'], fn($x) => $x['cle'] !== 'j:objectif'));
+$p3 = tr_humeur_phrase('directeur-financier', $sansObj, $quatorze);
+ok('sans l\'objectif : la question la plus basse, en quelques mots (le sujet, sans article ni « magasin par magasin »)', $p3 === 'CA de la semaine : -18 % vs N-1.', $p3);
+ok('« Combien de… » : le nombre devant le nom', tr_humeur_libelle('Combien de références sous le stock minimum, par magasin ?', '179 références') === '179 références sous le stock minimum'
+    && tr_humeur_libelle('Combien de réponses en retard (plus de 24 h), par magasin ?', '19 en retard') === '19 réponses en retard'
+    && tr_humeur_libelle('Combien de CA par heure planifiée hier ?', '23 €/h') === 'CA par heure planifiée hier : 23 €/h');
+ok('« Combien de… » sans verbe ni faute : 0 et 1 après le nom, « en attente », « sans procédure »',
+    tr_humeur_libelle('Combien de campagnes sont en cours dans le réseau ?', '0 campagnes') === 'campagnes en cours : 0'
+    && tr_humeur_libelle('Combien de campagnes sont en cours dans le réseau ?', '3 campagnes') === '3 campagnes en cours'
+    && tr_humeur_libelle('Combien de commandes des franchisés attendent, par magasin ?', '115 commandes') === '115 commandes des franchisés en attente'
+    && tr_humeur_libelle('Combien de compétences n\'ont pas encore de procédure ?', '113 compétences') === '113 compétences sans procédure'
+    && tr_humeur_libelle('Combien de photos attendent leur avis, par magasin ?', '1 photo') === 'photos en attente d\'avis : 1'
+    && tr_humeur_libelle('Combien de réclamations aux fournisseurs ouvertes depuis plus de 7 jours ?', '0') === 'réclamations aux fournisseurs ouvertes depuis plus de 7 jours : 0');
 ok('pas de question sur l\'objectif du jour : pas d\'heures d\'ouverture', !str_contains(tr_humeur_phrase('controle-qualite', ['humeur' => 1, 'score' => 120, 'questions' => [], 'magasins' => []], $quatorze), 'ouverture'));
-ok('une mesure d\'avant la projection : « on était à 13 % de l\'objectif du jour » (le réalisé), pas « finirait »',
-    str_contains(tr_humeur_phrase('directeur-financier', ['questions' => $mq(['j:objectif' => 60.0], ['j:objectif' => 13.0]), 'v' => 0] + $mal, $quatorze), 'on était à 13 % de l\'objectif du jour'));
+ok('une mesure d\'avant la projection : « on était à 13 % de l\'objectif » (le réalisé), pas « finirait »',
+    str_contains(tr_humeur_phrase('directeur-financier', ['questions' => $mq(['j:objectif' => 60.0], ['j:objectif' => 13.0]), 'v' => 0] + $mal, $quatorze), 'On était à 13 % de l\'objectif'));
 ok('pas mesuré : il le dit', str_contains(tr_humeur_phrase('directeur-financier', null), 'Pas encore mesuré'));
 tr_reglage_ecrire('humeurs.mesure.directeur-financier', json_encode($bien + ['ton' => 'serein', 'le' => tr_maintenant(), 't' => time()]));
-ok('l\'écran principal reçoit la phrase avec l\'agent', str_starts_with(array_column(tr_humeurs_du_jour(), null, 'id')['directeur-financier']['phrase'] ?? '', 'Tout va bien'));
+ok('l\'écran principal reçoit la phrase avec l\'agent', str_starts_with(array_column(tr_humeurs_du_jour(), null, 'id')['directeur-financier']['phrase'] ?? '', 'On finirait à 98 %'));
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

@@ -816,15 +816,15 @@ function tr_humeurs_du_jour(): array {
  * La phrase qui dit l'humeur d'un agent et POURQUOI (03/12/2026, Sam : « à chaque fois que je sélectionne un poste, il me
  * donne son humeur et une phrase qui explique son humeur et pourquoi : tout va bien, on est à 98 % et il reste 5 h
  * d'ouverture »). Sans Claude : la dernière mesure du poste (ses questions, son score, ses magasins) et les heures
- * d'ouverture du jour (`tr_ouverture_jour`). La question citée : la plus lourde quand ça va, la plus basse quand ça coince ;
- * le magasin le plus en retard quand le poste n'est pas content.
+ * d'ouverture du jour (`tr_ouverture_jour`). UNE raison courte : quand ça coince (H4, H5), la question la plus basse ; sinon
+ * l'objectif du jour s'il le suit, ou la plus lourde (« Ça coince, 179 références sous le stock minimum. ») ; les heures
+ * d'ouverture seulement avec l'objectif du jour.
  */
 function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): string {
     $qs = tr_questions_ponderees($role);
     if (!$qs) return 'Pas de question pour me mesurer : règle mes questions au back office.';
     if (!$m || ($m['humeur'] ?? null) === null) return 'Pas encore mesuré aujourd\'hui : l\'horloge me mesure dans l\'heure.';
     $h = (int) $m['humeur'];
-    $etat = [1 => 'Tout va très bien', 2 => 'Tout va bien', 3 => 'Ça tient', 4 => 'Ça coince', 5 => 'Ça ne va pas du tout'][$h] ?? 'Ça tient';
     $items = [];
     foreach ($qs as $q) $items[$q['cle']] = $q;
     $rep = array_values(array_filter((array) ($m['questions'] ?? []), static fn($x) => ($x['pct'] ?? null) !== null && ($x['poids'] ?? 0) > 0 && isset($items[$x['cle'] ?? ''])));
@@ -833,53 +833,68 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
         $it = $items[$x['cle']]['item'];
         if ($x['sorte'] === 'ouinon') {
             $n = (int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0);
-            return '« ' . tr_humeur_libelle((string) ($it['question'] ?? '')) . ' » : oui pour ' . (int) ($x['oui'] ?? 0) . ' magasin' . ((int) ($x['oui'] ?? 0) > 1 ? 's' : '') . ' sur ' . $n;
+            return tr_humeur_libelle((string) ($it['question'] ?? ''), (int) ($x['oui'] ?? 0) . ' magasins sur ' . $n);
         }
         $v = $x['valeur'];
-        $val = $v === null ? '—' : number_format((float) $v, abs((float) $v) < 10 && round((float) $v, 1) != round((float) $v) ? 1 : 0, ',', ' ');
-        if (($it['source'] ?? '') === 'objectif') {
-            if ($ancienne) return "on était à $val % de l'objectif du jour";   // mesurée avant la projection : le réalisé
-            $fait = tr_objectif_jour();
-            return "la journée finirait à $val % de l'objectif" . ($fait !== null ? " ({$fait['pct']} % fait)" : '');
-        }
+        $val = $v === null ? '—' : number_format((float) $v, abs((float) $v) < 10 && round((float) $v, 1) != round((float) $v) ? 1 : 0, ',', ' ');
+        if (($it['source'] ?? '') === 'objectif') return $ancienne ? "on était à $val % de l'objectif" : "on finirait à $val % de l'objectif";
         $u = trim((string) ($it['unite'] ?? ''));
-        return '« ' . tr_humeur_libelle((string) ($it['indicateur'] ?? '')) . ' » : ' . $val . ($u === '' ? '' : ' ' . $u);
+        return tr_humeur_libelle((string) ($it['indicateur'] ?? ''), $val . ($u === '' ? '' : ' ' . $u));
     };
+    // UNE raison, courte (03/12/2026, Sam : « toujours 1 phrase par topic — ceci est trop trop long ») : l'objectif du jour quand
+    // le poste le suit, sinon la question la plus basse quand ça coince, la plus lourde quand ça va
     $raison = '';
     if ($rep) {
         $cite = $rep[0];
         foreach ($rep as $x) {
             if ($h >= 4 ? (float) $x['pct'] < (float) $cite['pct'] : (float) $x['poids'] > (float) $cite['poids']) $cite = $x;
         }
-        // l'objectif du jour d'abord, quand le poste le suit (« on finirait à 98 % ») ; puis la question qui tire vers le bas
-        foreach ($rep as $x) if (($items[$x['cle']]['item']['source'] ?? '') === 'objectif') { $cite = $x; break; }
+        // l'objectif du jour d'abord quand ça va ou que ça tient ; quand ça coince, la VRAIE cause (la plus basse), même si
+        // l'objectif tient (l'assistant en H5 par ses tâches d'hier ne dit pas « on finirait à 96 % »)
+        if ($h <= 3) foreach ($rep as $x) if (($items[$x['cle']]['item']['source'] ?? '') === 'objectif') { $cite = $x; break; }
         $raison = $dit($cite);
-        $autres = array_values(array_filter($rep, static fn($x) => $x !== $cite && (float) $x['pct'] < 95));
-        usort($autres, static fn($a, $b) => (float) $a['pct'] <=> (float) $b['pct']);
-        if ($autres) $raison .= ($h <= 3 ? ', mais ' : ', et ') . $dit($autres[0]);
+        $citeObjectif = ($items[$cite['cle']]['item']['source'] ?? '') === 'objectif';
     }
-    if ($h >= 3 && !empty($m['magasins'][0]['magasin']) && (float) ($m['magasins'][0]['score'] ?? 100) < 95 && count($m['magasins']) > 1)
-        $raison .= ($raison !== '' ? ' ; ' : '') . 'le plus en retard : ' . $m['magasins'][0]['magasin'] . ' (' . round((float) $m['magasins'][0]['score']) . ' %)';
     // les heures d'ouverture : pour un poste qui suit l'objectif du jour (le chiffre se fait encore)
     $temps = '';
-    $objectif = (bool) array_filter($qs, static fn($q) => $q['sorte'] === 'chiffre' && ($q['item']['source'] ?? '') === 'objectif');
-    if ($objectif && ($o = tr_ouverture_jour()) !== null) {
+    if (!empty($citeObjectif) && ($o = tr_ouverture_jour()) !== null) {
         $t = $maintenant ?? time();
         $min = (int) date('G', $t) * 60 + (int) date('i', $t);
         if ($min < $o['ouverture'] * 60) $temps = 'ouverture à ' . $o['ouverture'] . ' h';
         elseif ($min < $o['fermeture'] * 60) {
             $r = $o['fermeture'] * 60 - $min;
-            $temps = 'il reste ' . ($r >= 90 ? round($r / 60) . ' h' : $r . ' min') . " d'ouverture";
-        } else $temps = 'les magasins sont fermés';
+            $temps = 'encore ' . ($r >= 90 ? round($r / 60) . ' h' : $r . ' min') . " d'ouverture";
+        } else $temps = 'magasins fermés';
     }
-    $p = $etat . ($raison !== '' ? ', ' . $raison : '') . ($temps !== '' ? ($raison !== '' ? ' et ' : ', ') . $temps : '');
-    return $p . '.';
+    // le FAIT seul, sans « Ça coince » ni « Tout va bien » (03/12/2026, Sam : « arrête avec les ça coince ou autre » — l'humeur est
+    // déjà sur la carte, H4 · pas content)
+    $p = implode(', ', array_filter([$raison, $temps], static fn($x) => $x !== ''));
+    return $p === '' ? '' : mb_strtoupper(mb_substr($p, 0, 1)) . mb_substr($p, 1) . '.';
 }
 
-/** Une question du tableau dite dans une phrase : sans « magasin par magasin », sans point d'interrogation. */
-function tr_humeur_libelle(string $q): string {
-    $q = trim(preg_replace('/\s*,?\s*magasin par magasin\s*/iu', ' ', $q));
-    return rtrim(trim($q), " ?");
+/**
+ * Une question du tableau dite en quelques mots, avec sa réponse : « Combien de références sous le stock minimum, par
+ * magasin ? » → « 179 références sous le stock minimum » ; « Le CA de la semaine tient-il face à l'an passé ? » → « CA de la
+ * semaine : -13 % vs N-1 » (le sujet de la question, sans son article).
+ */
+function tr_humeur_libelle(string $q, string $reponse): string {
+    $q = trim(preg_replace('/\s*,?\s*(magasin par magasin|par magasin|dans le réseau)\s*/iu', ' ', $q));
+    $q = rtrim(trim(preg_replace('/\s*\([^)]*\)/u', '', $q)), " ?");
+    if (preg_match('/^combien\s+(?:de\s+|d\')(.+)$/iu', $q, $c)) {
+        // le nom sans verbe : « campagnes sont en cours » → « campagnes en cours », « commandes … attendent » → « commandes … en
+        // attente », « compétences n'ont pas encore de procédure » → « compétences sans procédure »
+        $nom = preg_replace(["/\s+n'ont pas (?:encore )?d(?:e\s+|')/u", '/\s+attendent leur avis\b/u', '/\s+attendent\b/u', '/\s+(?:sont|est)\s+/u'],
+            [' sans ', " en attente d'avis", ' en attente', ' '], $c[1]);
+        $nb = preg_match('/^(-?[\d\s\x{202f},.]+)(?:\s+(\p{L}.*))?$/u', $reponse, $r) ? trim($r[1]) : null;
+        // « 179 références sous le stock minimum » ; 0 ou 1 (« 0 campagnes » ne se dit pas) : « Campagnes en cours : 0 »
+        if ($nb !== null && isset($r[2]) && (float) str_replace([' ', "\u{202f}", ','], ['', '', '.'], $nb) >= 2) return $nb . ' ' . $nom;
+        if ($nb !== null && isset($r[2])) return $nom . ' : ' . $nb;
+        $q = $nom;
+    }
+    elseif (preg_match('/^(.+?)\s+\S+-(?:t-)?(?:il|elle|ils|elles)\b/iu', $q, $c)) $q = $c[1];
+    $q = preg_replace('/^(le|la|les)\s+|^l\'/iu', '', $q);
+    if (mb_strlen($q) > 70) $q = preg_replace('/\s+\S*$/u', '', mb_substr($q, 0, 70)) . '…';
+    return $q . ' : ' . $reponse;
 }
 
 /**

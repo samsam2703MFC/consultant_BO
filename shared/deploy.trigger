@@ -495,3 +495,6 @@
 2026-12-03T07:11:26Z Trooper : l'objectif du jour des agents jugé sur la projection de fin de journée
 2026-12-03T07:20:21Z Trooper : les mesures d'avant la projection sont refaites d'abord
 2026-12-03T07:51:18Z Réclamation fournisseur : pièces jointes annoncées à la création (contains_attachments), export toujours finalisé, nombre gardé relu au panel
+2026-12-03T09:17:24Z Trooper : la phrase d'humeur des agents, courte, une seule raison
+2026-12-03T09:26:42Z Trooper : quand un agent n'est pas content, sa phrase dit la vraie cause
+2026-12-03T09:39:18Z Trooper : la phrase des agents, le fait seul, sans faute
