@@ -27,6 +27,9 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    `franchise/dashboard`), deux états, « à produire » calculé deux fois ; le nombre au rail vient de la Liste.
 6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
    coachs.
+   → fait (03/12/2026) : l'objectif de chiffre d'affaires du mois de TF Buddy (seuil « atteint ») fait foi quand il existe ;
+   l'Objectif du jour et chaque objectif de jour en sont la part du jour (profil du budget), sinon le budget du cockpit ; la
+   source est dite ; les coachs inchangés (aucune cible sur le CA). `maquettes/objectif-un-chiffre/`.
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
