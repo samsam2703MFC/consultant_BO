@@ -499,3 +499,4 @@
 2026-12-03T09:26:42Z Trooper : quand un agent n'est pas content, sa phrase dit la vraie cause
 2026-12-03T09:39:18Z Trooper : la phrase des agents, le fait seul, sans faute
 2026-12-03T09:43:01Z Clients › Bureaux : « Créer une tournée » depuis « Livré par » (assistant en quatre étapes, la tournée créée dans TF Buddy puis choisie)
+2026-12-03T11:16:05Z Livraison dans le rail : Tournées, Sites de livraison, Bureaux (venu de Clients), Clients des bureaux, tout par TF Buddy ; Commandes lit les tournées et affectations de TF Buddy
