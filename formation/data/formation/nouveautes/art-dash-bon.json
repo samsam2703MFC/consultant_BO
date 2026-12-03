@@ -1,0 +1,356 @@
+{
+ "aConfirmer": [
+  "L’aperçu de droite (la page d’impression du Marketing, avec le logo et le QR) n’est pas capturé : il se compose par un appel d’écriture (POST …/bon/apercu et …/bon/impression) que les captures en lecture seule bloquent. Les photos montrent la colonne de gauche ; l’aperçu est masqué.",
+  "Halle (03/12/2026) n’a pas encore de bon enregistré : les photos montrent le bon vide (« 0 sur 248 »). Les coches, le jour de retrait, la date limite et la livraison des photos sont des gestes faits à l’écran pour la capture, rien n’a été enregistré.",
+  "Sur la photo des produits, « Bûche Praliné & Noisettes – 4/6 personnes » s’affiche à « 0,00 € » (prix lu au webshop de Halle) : un prix à corriger dans TF Buddy ?",
+  "Les conditions de cette page (délai, dates limites, acompte, retrait, livraison, mention) sont enregistrées au même endroit que « Mes conditions » de Mon catalogue (même route …/conditions) : l’article le dit ; à confirmer que c’est voulu (un changement ici change le bon des catalogues).",
+  "Voisins : 0.0.52 « Le dashboard : l’onglet Mon catalogue » (le bouton « Bon de commande à mes prix · PDF » d’un catalogue de la marque) et 0.2.17 « Commande traiteur : de la demande du client au bon de commande, en caisse ». Un renvoi entre eux ?",
+  "Classement : sous-catégorie D3.3 (Communication Locale) ; formations FO-43 et FO-45 ; compétences C-WEB.Catalogue et C-PILOTAGE.Vente (la compétence de la sous-catégorie, C-MKT.Local, n’est pas dans la liste des compétences du référentiel). Durée (« 15 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-bon",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "vente",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "15 min de lecture, avec Bon de commande ouvert sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : le Bon de commande de la boutique",
+  "nl": "Het dashboard: de bestelbon van de winkel"
+ },
+ "objectif": {
+  "fr": "Composer le bon de commande imprimé de la boutique : choisir ses produits du webshop, une ou deux langues, les jours de retrait et les conditions, puis le télécharger en PDF ou l’imprimer.",
+  "nl": "De gedrukte bestelbon van de winkel samenstellen: de producten uit de webshop kiezen, één of twee talen, de afhaaldagen en de voorwaarden, en hem daarna als pdf downloaden of afdrukken."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15), avec la page Bon de commande ouverte.",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15), met de pagina Bon de commande open."
+ },
+ "classement": {
+  "souscat": "D3.3",
+  "phases": [
+   "ouverture",
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-WEB.Catalogue",
+   "C-PILOTAGE.Vente"
+  ],
+  "formations": [
+   "FO-43",
+   "FO-45"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « Marketing » › « Bon de commande », sous « Mon catalogue ».\nPour le franchisé et le responsable : le bon de la boutique, hors de tout catalogue.\nUn seul bon par boutique : la page relit le bon enregistré.\nLes produits et leurs prix viennent du webshop de la boutique (TF Buddy).\nLe bon est composé et imprimé par le Marketing, avec le logo de la boutique (sa charte) et un QR vers son webshop.",
+      "nl": "In het dashboard, in de rail: « Marketing » › « Bon de commande », onder « Mon catalogue ».\nVoor de franchisenemer en de verantwoordelijke: de bon van de winkel, los van elke catalogus.\nEén bon per winkel: de pagina leest de opgeslagen bon.\nDe producten en hun prijzen komen uit de webshop van de winkel (TF Buddy).\nDe bon wordt samengesteld en gedrukt door Marketing, met het logo van de winkel (haar huisstijl) en een QR-code naar haar webshop."
+     },
+     "critique": false,
+     "photo": "art-dash-bon-page.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "La page en deux colonnes",
+      "nl": "De pagina in twee kolommen"
+     },
+     "texte": {
+      "fr": "À gauche : « Produits sur le bon », puis « Retrait et commande », puis les boutons.\nÀ droite : « Aperçu · FR » (ou NL), le bon tel qu’il sortira, sur une feuille A4.\nL’aperçu se met à jour à chaque geste, sans rien enregistrer : « mise à jour… » s’affiche pendant ce temps.\nSous l’aperçu : « QR : … · logo de la boutique (charte) », et les remarques du Marketing s’il y en a.\nLe bon ne se lit pas : « Le bon de commande n’a pas pu être lu — … » et « ↻ Relire ».",
+      "nl": "Links: « Produits sur le bon », dan « Retrait et commande », dan de knoppen.\nRechts: « Aperçu · FR » (of NL), de bon zoals hij gedrukt wordt, op een A4-blad.\nHet voorbeeld wordt bij elke handeling bijgewerkt, zonder iets op te slaan: intussen staat er « mise à jour… ».\nOnder het voorbeeld: « QR : … · logo de la boutique (charte) », en de opmerkingen van Marketing als die er zijn.\nDe bon kan niet gelezen worden: « Le bon de commande n’a pas pu être lu — … » en « ↻ Relire »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Les produits sur le bon",
+    "nl": "De producten op de bon"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Choisir les produits",
+      "nl": "De producten kiezen"
+     },
+     "texte": {
+      "fr": "Tout le webshop de la boutique, rangé par catégorie : « ▸ BÛCHES 0 / 3 » = 0 produit coché sur 3.\nUn clic sur le nom de la catégorie l’ouvre ou la ferme.\nLa case devant la catégorie coche ou décoche tous ses produits.\nLa case devant un produit le met sur le bon ou l’en retire.\n« Chercher un produit » : filtre les produits par leur nom.\nEn bas : « 1 sur 248 » (produits cochés sur le total), « Tout décocher ».",
+      "nl": "De hele webshop van de winkel, per categorie: « ▸ BÛCHES 0 / 3 » = 0 van de 3 producten aangevinkt.\nEen klik op de naam van de categorie opent of sluit ze.\nHet vakje voor de categorie vinkt al haar producten aan of uit.\nHet vakje voor een product zet het op de bon of haalt het eraf.\n« Chercher un produit »: filtert de producten op hun naam.\nOnderaan: « 1 sur 248 » (aangevinkte producten op het totaal), « Tout décocher »."
+     },
+     "critique": false,
+     "photo": "art-dash-bon-produits.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Prix et promotions",
+      "nl": "Prijzen en promoties"
+     },
+     "texte": {
+      "fr": "« Mon prix » : le prix du produit au webshop de la boutique.\n« Promotion (TF Buddy) » : la promotion de TF Buddy qui touche le produit ou sa catégorie, avec sa période.\nPrix et promotions sont relus dans TF Buddy à chaque PDF : un prix changé dans TF Buddy passe sur le bon suivant.\nUn prix faux sur la page se corrige dans TF Buddy, pas ici.",
+      "nl": "« Mon prix »: de prijs van het product in de webshop van de winkel.\n« Promotion (TF Buddy) »: de promotie van TF Buddy die het product of zijn categorie raakt, met haar periode.\nPrijzen en promoties worden bij elke pdf opnieuw gelezen in TF Buddy: een prijs die in TF Buddy verandert, staat op de volgende bon.\nEen foute prijs op de pagina wordt in TF Buddy verbeterd, niet hier."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Langues et titre",
+      "nl": "Talen en titel"
+     },
+     "texte": {
+      "fr": "« FR », « NL » ou « FR + NL » : une feuille A4 par langue (« FR + NL · 2 feuilles A4 »).\nAvec deux langues, l’aperçu passe de l’une à l’autre (FR · NL en haut de l’aperçu).\n« Titre » : le titre du bon, 120 signes au plus (exemple de l’écran : « Fêtes de fin d’année »).",
+      "nl": "« FR », « NL » of « FR + NL »: één A4-blad per taal (« FR + NL · 2 feuilles A4 »).\nMet twee talen schakelt het voorbeeld tussen beide (FR · NL bovenaan het voorbeeld).\n« Titre »: de titel van de bon, maximaal 120 tekens (voorbeeld op het scherm: « Fêtes de fin d’année »)."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Retrait et commande",
+    "nl": "Afhalen en bestellen"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Les jours de retrait",
+      "nl": "De afhaaldagen"
+     },
+     "texte": {
+      "fr": "« Jours de retrait » › « ＋ un jour » : une date et ses heures (de – à).\nLe premier jour propose 07:00 – 16:00 ; les suivants reprennent les heures du jour d’avant.\nDix jours au plus ; « × » retire un jour.",
+      "nl": "« Jours de retrait » › « ＋ un jour »: een datum en de uren (van – tot).\nDe eerste dag stelt 07:00 – 16:00 voor; de volgende nemen de uren van de dag ervoor over.\nMaximaal tien dagen; « × » verwijdert een dag."
+     },
+     "critique": false,
+     "photo": "art-dash-bon-retrait.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le délai et les dates limites",
+      "nl": "De termijn en de uiterste data"
+     },
+     "texte": {
+      "fr": "« Commander au plus tard » : un nombre entier, en « heures » ou en « jours », « avant » le retrait.\n« ＋ une date limite » : « pour le » (le jour du retrait) « jusqu’au » (le dernier jour pour commander) ; dix au plus.\nChaque ligne a ses deux dates, sinon le bon ne s’enregistre pas.",
+      "nl": "« Commander au plus tard »: een geheel getal, in « heures » of « jours », « avant » het afhalen.\n« ＋ une date limite »: « pour le » (de afhaaldag) « jusqu’au » (de laatste besteldag); maximaal tien.\nElke regel heeft zijn twee data, anders wordt de bon niet opgeslagen."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Acompte, retrait, livraison, contact",
+      "nl": "Voorschot, afhalen, levering, contact"
+     },
+     "texte": {
+      "fr": "« Acompte » : un pourcentage entier (0 = pas d’acompte).\n« Retrait · livraison » : deux interrupteurs, « Retrait » / « Pas de retrait » et « Livraison » / « Pas de livraison ».\nLivraison allumée : le rayon en km et les frais en €.\n« Pour commander » : le téléphone et l’e-mail imprimés sur le bon.\n« Mention FR · NL » : une phrase sur le bon, 160 signes au plus ; vide en NL = le français.",
+      "nl": "« Acompte »: een geheel percentage (0 = geen voorschot).\n« Retrait · livraison »: twee schakelaars, « Retrait » / « Pas de retrait » en « Livraison » / « Pas de livraison ».\nLevering aan: de straal in km en de kosten in €.\n« Pour commander »: het telefoonnummer en het e-mailadres die op de bon gedrukt worden.\n« Mention FR · NL »: een zin op de bon, maximaal 160 tekens; leeg in het NL = het Frans."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Le webshop du QR : obligatoire",
+      "nl": "De webshop van de QR-code: verplicht"
+     },
+     "texte": {
+      "fr": "« Webshop (QR) » : l’adresse du webshop de la boutique ; le QR du bon y mène.\nVide : la ligne est en rouge, « Obligatoire : le QR du bon mène à ce webshop. »\nQuand la charte de la boutique a déjà un webshop, l’aperçu remplit le champ tout seul.\nSans webshop, pas de PDF.",
+      "nl": "« Webshop (QR) »: het adres van de webshop van de winkel; de QR-code van de bon leidt ernaartoe.\nLeeg: de regel is rood, « Obligatoire : le QR du bon mène à ce webshop. »\nAls de huisstijl van de winkel al een webshop heeft, vult het voorbeeld het veld zelf in.\nZonder webshop geen pdf."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "5",
+     "titre": {
+      "fr": "Les mêmes conditions que Mon catalogue",
+      "nl": "Dezelfde voorwaarden als Mon catalogue"
+     },
+     "texte": {
+      "fr": "Délai, dates limites, acompte, retrait, livraison et mention sont les conditions de la boutique.\nCe sont aussi « Mes conditions » de Mon catalogue : les changer ici les change sur le bon des catalogues.\nLe bon d’un catalogue de la marque se tire dans Mon catalogue : « Bon de commande à mes prix · PDF » (0.0.52).",
+      "nl": "Termijn, uiterste data, voorschot, afhalen, levering en vermelding zijn de voorwaarden van de winkel.\nHet zijn ook « Mes conditions » van Mon catalogue: ze hier wijzigen, wijzigt ze op de bon van de catalogi.\nDe bon van een catalogus van het merk komt uit Mon catalogue: « Bon de commande à mes prix · PDF » (0.0.52)."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Enregistrer, télécharger, imprimer",
+    "nl": "Opslaan, downloaden, afdrukken"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Enregistrer",
+      "nl": "Opslaan"
+     },
+     "texte": {
+      "fr": "Un changement pas encore gardé : « modifications pas encore enregistrées » sous les boutons.\n« Enregistrer » garde le bon et ses conditions : « Enregistré. »\nCe qui manque est dit en liste, rien n’est enregistré : par exemple « Produits : cochez au moins un produit. » ou « Webshop (QR) : obligatoire — … ».\nFermer ou recharger le dashboard sans enregistrer : les changements sont perdus.",
+      "nl": "Een wijziging die nog niet bewaard is: « modifications pas encore enregistrées » onder de knoppen.\n« Enregistrer » bewaart de bon en zijn voorwaarden: « Enregistré. »\nWat ontbreekt, staat in een lijst en er wordt niets opgeslagen: bijvoorbeeld « Produits : cochez au moins un produit. » of « Webshop (QR) : obligatoire — … ».\nHet dashboard sluiten of herladen zonder op te slaan: de wijzigingen gaan verloren."
+     },
+     "critique": false,
+     "photo": "art-dash-bon-enregistrer.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le PDF et l’impression",
+      "nl": "De pdf en het afdrukken"
+     },
+     "texte": {
+      "fr": "« Télécharger le PDF » ou « Imprimer » : le bon s’enregistre d’abord s’il a changé, puis s’ouvre dans un nouvel onglet.\nLe message dit la suite : choisir « Enregistrer au format PDF », ou imprimer.\nAvec « FR + NL », les deux feuilles sortent ensemble.\nLe client commande par le QR (le webshop), ou par le téléphone et l’e-mail imprimés sur le bon.",
+      "nl": "« Télécharger le PDF » of « Imprimer »: de bon wordt eerst opgeslagen als hij veranderd is, en opent dan in een nieuw tabblad.\nHet bericht zegt wat volgt: « Enregistrer au format PDF » kiezen, of afdrukken.\nMet « FR + NL » komen de twee bladen samen uit.\nDe klant bestelt via de QR-code (de webshop), of via het telefoonnummer en het e-mailadres die op de bon gedrukt staan."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Le webshop du QR est obligatoire : sans lui, le bon ne s’enregistre pas et aucun PDF ne sort.",
+   "nl": "De webshop van de QR-code is verplicht: zonder hem wordt de bon niet opgeslagen en komt er geen pdf."
+  },
+  {
+   "fr": "Prix et promotions viennent de TF Buddy et sont relus à chaque PDF : on les corrige dans TF Buddy, jamais sur le bon.",
+   "nl": "Prijzen en promoties komen uit TF Buddy en worden bij elke pdf opnieuw gelezen: ze worden in TF Buddy verbeterd, nooit op de bon."
+  },
+  {
+   "fr": "Les conditions (délai, acompte, retrait, livraison, mention) sont celles de « Mes conditions » de Mon catalogue : un changement ici vaut pour tous les bons de la boutique.",
+   "nl": "De voorwaarden (termijn, voorschot, afhalen, levering, vermelding) zijn die van « Mes conditions » in Mon catalogue: een wijziging hier geldt voor alle bonnen van de winkel."
+  },
+  {
+   "fr": "Un changement pas enregistré est perdu si le dashboard se ferme ou se recharge : « Enregistrer » avant de partir.",
+   "nl": "Een wijziging die niet opgeslagen is, gaat verloren als het dashboard sluit of herlaadt: « Enregistrer » voor je weggaat."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Où se trouve la page du bon de commande de la boutique ?",
+    "nl": "Waar staat de pagina van de bestelbon van de winkel?"
+   },
+   "choix": {
+    "fr": [
+     "Rail › Marketing › « Bon de commande »",
+     "Rail › La journée › « Commandes »",
+     "Paramètres (la roue)"
+    ],
+    "nl": [
+     "Rail › Marketing › « Bon de commande »",
+     "Rail › La journée › « Commandes »",
+     "Instellingen (het tandwiel)"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Le champ « Webshop (QR) » est vide : que se passe-t-il au clic sur « Télécharger le PDF » ?",
+    "nl": "Het veld « Webshop (QR) » is leeg: wat gebeurt er bij een klik op « Télécharger le PDF »?"
+   },
+   "choix": {
+    "fr": [
+     "Le PDF sort sans QR",
+     "Le PDF sort avec le QR du réseau",
+     "Rien n’est enregistré ni imprimé : la page dit que le webshop est obligatoire"
+    ],
+    "nl": [
+     "De pdf komt eruit zonder QR-code",
+     "De pdf komt eruit met de QR-code van het netwerk",
+     "Er wordt niets opgeslagen of gedrukt: de pagina zegt dat de webshop verplicht is"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Un prix est faux sur la page : où le corriger ?",
+    "nl": "Een prijs klopt niet op de pagina: waar wordt hij verbeterd?"
+   },
+   "choix": {
+    "fr": [
+     "Dans la colonne « Mon prix » de la page",
+     "Dans TF Buddy (le webshop de la boutique)",
+     "Dans la mention FR · NL"
+    ],
+    "nl": [
+     "In de kolom « Mon prix » van de pagina",
+     "In TF Buddy (de webshop van de winkel)",
+     "In de vermelding FR · NL"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Le bon est en « FR + NL » : combien de feuilles A4 ?",
+    "nl": "De bon staat op « FR + NL »: hoeveel A4-bladen?"
+   },
+   "choix": {
+    "fr": [
+     "Deux, une par langue",
+     "Une, bilingue",
+     "Autant que de produits cochés"
+    ],
+    "nl": [
+     "Twee, één per taal",
+     "Eén, tweetalig",
+     "Zoveel als er aangevinkte producten zijn"
+    ]
+   },
+   "bonne": 0
+  }
+ ]
+}
