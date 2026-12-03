@@ -1,25 +1,32 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /*
- * ADAPTER MON PRIX DE VENTE — le bouton de l'onglet « Recette & marge » de la fiche produit du dashboard magasin
- * (demande du 21/11/2026 : « rajouter un bouton (adapter mon prix de vente) », « post dans erp »).
+ * LE PRIX DE VENTE D'UN MAGASIN — un seul écrivain (03/12/2026, audit des doublons, doublon 4 ;
+ * panel/docs/maquettes/prix-un-ecrivain). Deux entrées, deux angles, une seule fonction qui écrit (pxpEcrire) :
  *
- *   POST /analyse/produits/prix {shop, pid, prixHt[, apercu]}
+ *   POST /dashboard/produits/{prix|portion} {shop, id[, produit], prix[, apercu]}   Produits › Tarifs : le prix TTC tapé,
+ *        d'un produit ou d'une portion (panel/src/produits_tfb.php, wr_produits) ;
+ *   POST /analyse/produits/prix {shop, pid, prixHt[, apercu]}                        la fiche produit › Recette & marge,
+ *        « Adapter mon prix de vente » (demande du 21/11/2026) : le prix testé HORS TVA de la pièce entière, passé en TTC
+ *        (× (1 + TVA du produit), × portion_size pour un produit divisible vendu à la portion).
  *
- * L'onglet teste un prix HORS TVA (le prix encaissé de la pièce, celui du coefficient). Le panel, lui, porte le prix
- * de vente TTC du magasin (`portion_price` de /shops/{id}/products/available). La route fait le passage :
- *   prix testé HT × (1 + TVA du produit) → prix TTC, arrondi aux 5 centimes les plus proches ;
- *   un produit divisible vendu à la portion : le prix écrit est celui de la portion (prix de la pièce × portion_size) ;
- *   au-dessus du prix maximum du réseau (`max_portion_price`), rien n'est écrit (`bloque: max`) : l'écran propose
- *   « Demander au réseau de relever le maximum », une demande au bureau par le helpdesk (POST /helpdesk/magasin,
- *   domaine Ventes : le dossier au panel, le SMS au bureau, la liste du cockpit des consultants).
- * `apercu: true` rend ce plan sans rien écrire : l'écran le montre avant de confirmer.
- *
- * L'écriture : PATCH /shops/{s}/products/{p}/price {portion_price} — le contrat du panel
- * (consultant/docs/contrat-panel-produits.md), dans le format réglé du cockpit s'il y en a un (`ppmFormat('prix')`).
- * Le prix est relu ensuite (/shops/{s}/products/{p}) : accepté mais inchangé à la relecture = « sans_effet ».
- * Chaque envoi est gardé dans `panel_prix_modif` (qui, quand, avant, après, la réponse du panel).
+ * Les mêmes règles pour les deux :
+ *   - le prix écrit est TTC, arrondi aux 5 centimes les plus proches ; l'aperçu (`apercu: true`, rien n'est écrit) le dit
+ *     avant d'enregistrer, avec le prix demandé s'il diffère : `texte`, la même phrase dans les deux écrans ;
+ *   - positif ; pas au-dessus du maximum du réseau (`max_portion_price`, `max_shop_price_gross` d'une portion) : rien n'est
+ *     écrit (`bloque: max`), la fiche propose « Demander au réseau de relever le maximum » (POST /helpdesk/magasin) ; le
+ *     même prix : rien n'est écrit (`bloque: inchange`) ;
+ *   - un prix que TF Buddy porte déjà au-dessus du maximum (12,90 € pour 9,90 €, Spaghetti Bolognaise à Gosselies, lu le
+ *     03/12/2026) se signale de la même façon partout (pxpHorsMax, pxpHorsMaxTexte) : la liste des Tarifs, l'aperçu ;
+ *   - la ligne du produit est lue dans TF Buddy (products/available?include=portions, compte du magasin d'abord : achLire) ;
+ *   - l'écriture exige le compte TF Buddy du magasin, et le bon (btqBonMagasin) : PATCH /shops/{s}/products/{p}/price
+ *     {id_product, portion_price} (le format réglé du cockpit s'il y en a un, `ppmFormat('prix')`), ou
+ *     PATCH /shops/{s}/product-portions/{id}/price {price} ; le prix est relu ensuite : accepté mais inchangé à la
+ *     relecture = « sans_effet » ;
+ *   - chaque envoi est gardé dans `panel_prix_modif` (qui, quand, avant, après, la réponse de TF Buddy) et au journal.
  */
 
 const PXP_PRIX_MAX = 10000.0;
@@ -33,9 +40,9 @@ function ensurePrixModif(): void
         . 'shop_id VARCHAR(16) NOT NULL,'
         . 'produit_id INT UNSIGNED NOT NULL,'
         . 'produit VARCHAR(190) NOT NULL,'
-        . 'avant_ttc DECIMAL(10,2) NULL,'          // le prix du panel avant l'envoi (celui de la portion écrite)
+        . 'avant_ttc DECIMAL(10,2) NULL,'          // le prix avant l'envoi (celui de la portion écrite)
         . 'apres_ttc DECIMAL(10,2) NOT NULL,'      // le prix envoyé
-        . 'prix_ht DECIMAL(10,4) NOT NULL,'        // le prix testé à l'écran, hors TVA, la pièce entière
+        . 'prix_ht DECIMAL(10,4) NOT NULL,'        // le prix hors TVA de la pièce entière (testé à la fiche, ou déduit)
         . 'tva DECIMAL(5,2) NOT NULL,'
         . 'http SMALLINT NOT NULL,'
         . 'resultat VARCHAR(16) NOT NULL,'         // ok · sans_effet · refuse
@@ -60,40 +67,117 @@ function pxpArrondi5(float $p): float
     return round(round($p * 20) / 20, 2);
 }
 
-/**
- * Le plan d'un changement de prix, depuis la ligne du produit (products/available) et le prix testé hors TVA de la
- * pièce entière. Fonction pure. Rend {tva, part, avant, avantPiece, ecrit, pieceTtc, pieceHt, max, change, erreur,
- * bloque: max | inchange | tva | bas | null}.
- */
-function pxpPlan(array $l, float $prixHt): array
+function pxpEur(float $v): string { return number_format($v, 2, ',', ' ') . ' €'; }
+
+/** Un prix tapé (« 1,93 », « 4.9 ») : [prix | null, erreur | null]. Le format seulement ; les règles sont celles du plan. */
+function pxpPrixTape($v): array
 {
+    $t = str_replace(',', '.', trim(is_scalar($v) ? (string) $v : ''));
+    if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $t)) { return [null, 'un prix en euros, deux décimales au plus (ex. 4.90)']; }
+    return [round((float) $t, 2), null];
+}
+
+/** Un prix porté au-dessus du maximum du réseau (la même règle partout). */
+function pxpHorsMax(?float $prix, ?float $max): bool
+{
+    return $prix !== null && $prix > 0 && $max !== null && $max > 0 && $prix > $max + 0.005;
+}
+
+/** Ce qui se dit d'un prix au-dessus du maximum du réseau (la liste des Tarifs, l'aperçu des deux écrans). */
+function pxpHorsMaxTexte(float $prix, float $max): string
+{
+    return 'Le prix en caisse (' . pxpEur($prix) . ') est au-dessus du maximum du réseau (' . pxpEur($max) . ').';
+}
+
+/**
+ * Ce que l'on change : le produit (son `portion_price`) ou une de ses portions (son prix au magasin), depuis la ligne de
+ * products/available. Fonction pure. → {type, pid, portion, nom, tva, part, avant, max} ; null si la portion n'est pas de
+ * ce produit.
+ */
+function pxpCible(array $l, ?int $portion = null): ?array
+{
+    $nom = '';
+    foreach (['base_name', 'name', 'product_name'] as $k) { if (!empty($l[$k]) && is_string($l[$k])) { $nom = trim($l[$k]); break; } }
+    $pid = (int) ($l['id'] ?? $l['id_product'] ?? $l['product_id'] ?? 0);
     $tva = pxpNum($l, ['tax_value_percent', 'tax_val_perc']);
+    $pos = static fn (?float $v) => $v !== null && $v > 0 ? round($v, 2) : null;
+    if ($portion !== null) {
+        foreach ((array) ($l['portions'] ?? []) as $o) {
+            if (!is_array($o) || (int) ($o['id'] ?? $o['product_portion_id'] ?? 0) !== $portion) { continue; }
+            $lib = '';
+            foreach (['label', 'portion_type'] as $k) { if (!empty($o[$k]) && is_scalar($o[$k])) { $lib = trim((string) $o[$k]); break; } }
+            return ['type' => 'portion', 'pid' => $pid, 'portion' => $portion, 'nom' => $nom . ' · ' . ($lib !== '' ? $lib : 'portion'), 'tva' => $tva, 'part' => 1.0,
+                'avant' => $pos(pxpNum($o, ['shop_price_gross', 'shop_price'])), 'max' => $pos(pxpNum($o, ['max_shop_price_gross', 'max_shop_price']))];
+        }
+        return null;
+    }
     $divisible = (int) ($l['is_divisible'] ?? 0) === 1;
     $taille = pxpNum($l, ['portion_size']);
-    $part = $divisible && $taille !== null && $taille > 0 && $taille <= 1 ? $taille : 1.0;
-    $avant = pxpNum($l, ['portion_price_gross', 'portion_price']);
-    if ($avant !== null && $avant <= 0) { $avant = null; }
-    $max = pxpNum($l, ['max_portion_price']);
-    if ($max !== null && $max <= 0) { $max = null; }
-    $p = ['tva' => $tva, 'part' => $part, 'avant' => $avant !== null ? round($avant, 2) : null,
-        'avantPiece' => $avant !== null ? round($avant / $part, 2) : null,
-        'ecrit' => null, 'pieceTtc' => null, 'pieceHt' => null, 'max' => $max !== null ? round($max, 2) : null, 'change' => false, 'erreur' => null, 'bloque' => null];
-    if ($tva === null || $tva < 0 || $tva > 30) { $p['erreur'] = 'Le panel ne donne pas la TVA de ce produit : le prix TTC ne se calcule pas.'; $p['bloque'] = 'tva'; return $p; }
-    $ecrit = pxpArrondi5($prixHt * (1 + $tva / 100) * $part);
-    if ($ecrit <= 0) { $p['erreur'] = 'Ce prix est trop bas pour être écrit.'; $p['bloque'] = 'bas'; return $p; }
+    return ['type' => 'produit', 'pid' => $pid, 'portion' => null, 'nom' => $nom, 'tva' => $tva,
+        'part' => $divisible && $taille !== null && $taille > 0 && $taille <= 1 ? $taille : 1.0,
+        'avant' => $pos(pxpNum($l, ['portion_price_gross', 'portion_price'])), 'max' => $pos(pxpNum($l, ['max_portion_price']))];
+}
+
+/**
+ * Le plan d'un prix TTC demandé pour ce que l'on change (la portion écrite). Fonction pure. Rend {tva, part, avant,
+ * avantPiece, demande, ecrit, arrondi, pieceTtc, pieceHt, max, horsMax, change, erreur, bloque: max | inchange | tva | bas
+ * | null, texte}.
+ */
+function pxpPlanTtc(array $c, float $demande): array
+{
+    $part = (float) ($c['part'] ?? 1.0) ?: 1.0;
+    $avant = $c['avant'] ?? null; $max = $c['max'] ?? null; $tva = $c['tva'] ?? null;
+    $p = ['tva' => $tva, 'part' => $part, 'avant' => $avant, 'avantPiece' => $avant !== null ? round($avant / $part, 2) : null, 'demande' => round($demande, 2),
+        'ecrit' => null, 'arrondi' => false, 'pieceTtc' => null, 'pieceHt' => null, 'max' => $max, 'horsMax' => pxpHorsMax($avant, $max),
+        'change' => false, 'erreur' => null, 'bloque' => null, 'texte' => ''];
+    $ecrit = pxpArrondi5($demande);
+    if ($ecrit <= 0) { $p['erreur'] = 'Ce prix est trop bas pour être écrit.'; $p['bloque'] = 'bas'; $p['texte'] = $p['erreur']; return $p; }
     $p['ecrit'] = $ecrit;
+    $p['arrondi'] = abs($ecrit - $demande) >= 0.005;
     $p['pieceTtc'] = round($ecrit / $part, 2);
-    $p['pieceHt'] = round($ecrit / $part / (1 + $tva / 100), 2);
+    $p['pieceHt'] = $tva !== null ? round($ecrit / $part / (1 + $tva / 100), 2) : null;
     $p['change'] = $avant === null || abs($ecrit - $avant) >= 0.005;
-    $eur = static fn (float $v): string => number_format($v, 2, ',', ' ') . ' €';
     if ($max !== null && $ecrit > $max + 0.005) {
-        $p['erreur'] = 'Au-dessus du prix maximum du réseau : ' . $eur($ecrit) . ' TTC demandé, ' . $eur($max) . ' TTC au plus.';
-        $p['bloque'] = 'max';   // l'écran propose alors d'en faire la demande au réseau (helpdesk)
+        $p['erreur'] = 'Au-dessus du prix maximum du réseau : ' . pxpEur($ecrit) . ' TTC demandé, ' . pxpEur($max) . ' TTC au plus.';
+        $p['bloque'] = 'max';   // la fiche propose alors d'en faire la demande au réseau (helpdesk)
     } elseif (!$p['change']) {
         $p['bloque'] = 'inchange';
-        $p['erreur'] = 'Le panel porte déjà ce prix : ' . $eur($ecrit) . ' TTC.';
+        $p['erreur'] = 'TF Buddy porte déjà ce prix : ' . pxpEur($ecrit) . ' TTC.';
     }
+    $p['texte'] = pxpTexte($p);
     return $p;
+}
+
+/** Le plan d'un prix testé hors TVA, la pièce entière (la fiche produit). Fonction pure. */
+function pxpPlanHt(array $c, float $prixHt): array
+{
+    $tva = $c['tva'] ?? null;
+    if ($tva === null || $tva < 0 || $tva > 30) {
+        $e = 'TF Buddy ne donne pas la TVA de ce produit : le prix TTC ne se calcule pas.';
+        return ['tva' => $tva, 'part' => $c['part'] ?? 1.0, 'avant' => $c['avant'] ?? null, 'avantPiece' => null, 'demande' => null, 'ecrit' => null, 'arrondi' => false,
+            'pieceTtc' => null, 'pieceHt' => null, 'max' => $c['max'] ?? null, 'horsMax' => pxpHorsMax($c['avant'] ?? null, $c['max'] ?? null), 'change' => false,
+            'erreur' => $e, 'bloque' => 'tva', 'texte' => $e];
+    }
+    return pxpPlanTtc($c, $prixHt * (1 + $tva / 100) * (float) ($c['part'] ?? 1.0));
+}
+
+/** Le plan depuis la ligne du produit et le prix testé hors TVA (la fiche). Fonction pure. */
+function pxpPlan(array $l, float $prixHt): array
+{
+    return pxpPlanHt(pxpCible($l), $prixHt);
+}
+
+/** La phrase de l'aperçu, la même dans les Tarifs et dans la fiche : ce qui sera écrit, l'arrondi, le maximum. */
+function pxpTexte(array $p): string
+{
+    $hors = $p['horsMax'] && $p['avant'] !== null && $p['max'] !== null ? ' ' . pxpHorsMaxTexte((float) $p['avant'], (float) $p['max']) : '';
+    if ($p['erreur'] !== null) { return $p['erreur'] . ($p['bloque'] === 'max' ? '' : $hors); }
+    $t = 'En caisse : ' . ($p['avant'] !== null ? pxpEur((float) $p['avant']) . ' → ' : '') . pxpEur((float) $p['ecrit']) . ' TTC'
+        . ($p['part'] < 1 ? ' la portion (' . pxpEur((float) $p['pieceTtc']) . ' la pièce entière)' : '')
+        . ($p['arrondi'] ? ' (' . pxpEur((float) $p['demande']) . ' arrondi aux 5 centimes)' : '')
+        . ($p['pieceHt'] !== null ? ', soit ' . pxpEur((float) $p['pieceHt']) . ' hors TVA' . ($p['part'] < 1 ? ' la pièce' : '') : '')
+        . ($p['max'] !== null ? ' · maximum du réseau ' . pxpEur((float) $p['max']) : '') . '.';
+    return $t . $hors;
 }
 
 /** La ligne d'un produit dans une liste products/available, null s'il n'y est pas. Fonction pure. */
@@ -105,66 +189,108 @@ function pxpLigne(array $lignes, int $pid): ?array
     return null;
 }
 
-/** L'envoi au panel : le format réglé du cockpit (ppmFormat) s'il est chargé, sinon celui du contrat. Fonction pure hors réglage. */
-function pxpEnvoi(int $shop, int $pid, float $prix): array
+/** La ligne d'un produit en vente du magasin, lue dans TF Buddy : [ligne | null, réponse (+ absent)]. */
+function pxpLigneLue(int $shop, int $pid): array
 {
+    [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions', 40);
+    if ($d === null) { return [null, $r]; }
+    $l = pxpLigne(achListe($d), $pid);
+    return $l !== null ? [$l, $r] : [null, $r + ['absent' => true]];
+}
+
+/** L'envoi à TF Buddy : un produit (le format réglé du cockpit s'il y en a un, sinon celui du panel), une portion. */
+function pxpEnvoi(int $shop, array $c, float $prix): array
+{
+    $txt = number_format($prix, 2, '.', '');
+    if ($c['type'] === 'portion') {
+        return ['methode' => 'PATCH', 'route' => '/shops/' . $shop . '/product-portions/' . $c['portion'] . '/price', 'corps' => ['price' => $txt]];
+    }
+    $pid = (int) $c['pid'];
     $f = function_exists('ppmFormat') ? ppmFormat('prix') : null;
     if (!is_array($f) || !function_exists('ppmCorps')) {
-        return ['methode' => 'PATCH', 'route' => '/shops/' . $shop . '/products/' . $pid . '/price', 'corps' => ['portion_price' => $prix]];
+        return ['methode' => 'PATCH', 'route' => '/shops/' . $shop . '/products/' . $pid . '/price', 'corps' => ['id_product' => $pid, 'portion_price' => $txt]];
     }
     return ['methode' => $f['methode'], 'route' => str_replace(['{sid}', '{pid}'], [(string) $shop, (string) $pid], $f['route']),
         'corps' => ppmCorps($f, ['{prix}' => $prix, '{pid}' => $pid, '{sid}' => $shop])];
 }
 
-/** Le prix d'un produit relu au panel après l'écriture (/shops/{s}/products/{p}), null s'il ne se lit pas. */
-function pxpRelire(int $shop, int $pid): ?float
+/** Le prix relu après l'écriture, et la marge d'un produit : [prix | null, marge | null]. */
+function pxpRelire(int $shop, array $c, array $reponse): array
 {
-    $d = PanelApi::get('/shops/' . $shop . '/products/' . $pid);
-    if (!is_array($d)) { return null; }
-    foreach (['data', 'product'] as $k) { if (isset($d[$k]) && is_array($d[$k]) && !array_is_list($d[$k])) { $d = $d[$k]; } }
-    $v = pxpNum($d, ['portion_price_gross', 'portion_price', 'price', 'sale_price']);
-    return $v !== null && $v > 0 ? $v : null;
+    if ($c['type'] === 'portion') {
+        $o = is_array($reponse['corps'] ?? null) ? (achObjet($reponse['corps']) ?? []) : [];
+        $v = pxpNum($o, ['shop_price_gross', 'shop_price', 'price']);
+        return [$v !== null && $v > 0 ? $v : null, null];
+    }
+    [$d] = achLire('/shops/' . $shop . '/products/' . $c['pid'] . '?include=economics', 20);
+    $o = is_array($d) ? (achObjet($d) ?? []) : [];
+    if (isset($o['product']) && is_array($o['product'])) { $o = $o['product'] + $o; }
+    $v = pxpNum($o, ['portion_price_gross', 'portion_price', 'price', 'sale_price']);
+    $m = is_array($o['economics'] ?? null) ? pxpNum($o['economics'], ['margin_percent']) : null;
+    return [$v !== null && $v > 0 ? $v : null, $m];
 }
 
-/** POST /analyse/produits/prix — le prix testé devient le prix de vente du magasin au panel (voir plus haut). */
+/**
+ * L'UNIQUE écrivain du prix de vente d'un magasin. $ttc (les Tarifs) ou $ht (la fiche) ; $portion pour une portion ;
+ * $depuis : « tarifs » ou « fiche », pour le journal. L'aperçu lit et calcule sans rien écrire, et dit si le compte du
+ * magasin est là (`magasin`). Voir l'en-tête.
+ */
+function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, bool $apercu, string $depuis): array
+{
+    if ($shop <= 0 || $pid <= 0) { http_response_code(400); return ['error' => 'magasin et produit attendus']; }
+    [$l, $r] = pxpLigneLue($shop, $pid);
+    if ($l === null) {
+        if (empty($r['absent'])) { return achEchec($r, 'la lecture du produit'); }
+        http_response_code(404); return ['error' => 'Ce produit n’est pas en vente dans ce magasin : son prix ne se règle pas d’ici.'];
+    }
+    $c = pxpCible($l, $portion);
+    if ($c === null) { http_response_code(404); return ['error' => 'Cette portion n’est pas de ce produit.']; }
+    $p = $ht !== null ? pxpPlanHt($c, $ht) : pxpPlanTtc($c, (float) $ttc);
+    $refus = function_exists('btqBonMagasin') ? btqBonMagasin($shop, 'le changement d’un prix')
+        : ['ok' => false, 'refus' => true, 'magasin' => false, 'error' => 'Le compte TF Buddy du magasin n’est pas lisible ici : rien n’est écrit.'];
+    $base = ['shop' => $shop, 'pid' => $pid, 'portion' => $portion, 'nom' => $c['nom'], 'prixHt' => $ht] + $p
+        + ['magasin' => $refus === null, 'compte' => $refus !== null ? (string) ($refus['texte'] ?? $refus['error']) : null];
+    if ($apercu) { http_response_code(200); return ['ok' => $p['erreur'] === null, 'apercu' => true] + $base; }
+    if ($p['erreur'] !== null) { http_response_code(422); return ['error' => $p['erreur']] + $base; }
+    if ($refus !== null) { http_response_code(403); return $refus + $base; }
+
+    $ecrit = (float) $p['ecrit'];
+    $e = pxpEnvoi($shop, $c, $ecrit);
+    [$ok, $rep] = achEcrire($e['methode'], $e['route'], $e['corps']);
+    [$relu, $marge] = $ok ? pxpRelire($shop, $c, $rep) : [null, null];
+    $resultat = !$ok ? 'refuse' : ($relu === null || abs($relu - $ecrit) < 0.005 ? 'ok' : 'sans_effet');
+    $echec = $ok ? null : pdtEchec($rep, 'ce prix');
+    $message = match ($resultat) {
+        'refuse' => (string) $echec['error'] . ' Rien n’a changé.',
+        'sans_effet' => 'TF Buddy a accepté, mais le prix relu vaut ' . pxpEur((float) $relu) . ' : rien n’a changé.',
+        default => 'Prix de ' . $c['nom'] . ' enregistré dans TF Buddy : ' . pxpEur($ecrit) . ' TTC' . ($p['avant'] !== null ? ' au lieu de ' . pxpEur((float) $p['avant']) : '')
+            . ($p['part'] < 1 ? ' la portion' : '') . ($marge !== null ? ', marge ' . number_format($marge, 1, ',', ' ') . ' %' : '') . '.'
+            . ($relu === null ? ' Le prix n’a pas pu être relu.' : ''),
+    };
+    try {
+        ensurePrixModif();
+        $qui = function_exists('accesIdentite') ? accesIdentite() : null;
+        $tva = (float) ($p['tva'] ?? 0);
+        Db::exec('INSERT INTO panel_prix_modif (shop_id, produit_id, produit, avant_ttc, apres_ttc, prix_ht, tva, http, resultat, message, cree_le, cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [(string) $shop, $pid, mb_substr($c['nom'] !== '' ? $c['nom'] : 'produit ' . $pid, 0, 190), $p['avant'], $ecrit, $ht ?? round($ecrit / $p['part'] / (1 + $tva / 100), 4), $tva,
+                (int) ($rep['code'] ?? 0), $resultat, mb_substr($message, 0, 400), date('Y-m-d H:i:s'), is_array($qui) && isset($qui['nom']) ? mb_substr((string) $qui['nom'], 0, 120) : null]);
+    } catch (Throwable $ex) { /* la trace ne bloque pas l'écriture */ }
+    tfaJournal('produits', $shop, 'prix de ' . $c['nom'] . ' (' . $depuis . ') : ' . ($p['avant'] === null ? '—' : number_format((float) $p['avant'], 2, ',', ' ')) . ' → '
+        . number_format($ecrit, 2, ',', ' ') . ' € · ' . $resultat);
+    if ($resultat === 'ok' && class_exists('PanelApi') && method_exists('PanelApi', 'oublierDispo')) { PanelApi::oublierDispo(); }
+    if ($echec !== null) { return ['error' => $message, 'resultat' => $resultat] + $echec + $base; }
+    return ['ok' => $resultat === 'ok', 'resultat' => $resultat, 'message' => $message, 'relu' => $relu !== null ? round($relu, 2) : null, 'marge' => $marge,
+        'prix' => $relu !== null ? round($relu, 2) : $ecrit] + $base;
+}
+
+/** POST /analyse/produits/prix — le prix testé hors TVA de la fiche produit (voir l'en-tête). */
 function wr_analyse_produit_prix(): array
 {
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $pid = isset($b['pid']) && is_scalar($b['pid']) && preg_match('/^\d{1,10}$/', (string) $b['pid']) ? (int) $b['pid'] : 0;
     $prixHt = $b['prixHt'] ?? null;
-    $apercu = !empty($b['apercu']);
     if ($shop <= 0 || $pid <= 0) { http_response_code(400); return ['error' => 'magasin et produit attendus']; }
     if (!is_numeric($prixHt) || (float) $prixHt <= 0 || (float) $prixHt > PXP_PRIX_MAX) { http_response_code(422); return ['error' => 'prixHt : un prix positif, hors TVA']; }
-    if (!class_exists('PanelApi') || !PanelApi::configured()) { http_response_code(503); return ['error' => 'compte du panel non configuré']; }
-    $prixHt = round((float) $prixHt, 4);
-    $l = pxpLigne(PanelApi::produitsDisponibles($shop), $pid);
-    if ($l === null) { http_response_code(404); return ['error' => 'Ce produit n’est pas dans la liste du magasin au panel : son prix ne se règle pas d’ici.']; }
-    $nom = '';
-    foreach (['base_name', 'name', 'product_name'] as $k) { if (!empty($l[$k]) && is_string($l[$k])) { $nom = trim($l[$k]); break; } }
-    $p = pxpPlan($l, $prixHt);
-    $base = ['shop' => $shop, 'pid' => $pid, 'nom' => $nom, 'prixHt' => $prixHt] + $p;
-    if ($p['erreur'] !== null) { if (!$apercu) { http_response_code(422); return ['error' => $p['erreur']] + $base; } return ['ok' => false, 'apercu' => true] + $base; }
-    if ($apercu) { return ['ok' => true, 'apercu' => true] + $base; }
-
-    $e = pxpEnvoi($shop, $pid, (float) $p['ecrit']);
-    $r = PanelApi::requete($e['methode'], $e['route'], $e['corps']);
-    $accepte = $r['code'] >= 200 && $r['code'] < 300;
-    $relu = $accepte ? pxpRelire($shop, $pid) : null;
-    $resultat = !$accepte ? 'refuse' : ($relu === null || abs($relu - (float) $p['ecrit']) < 0.005 ? 'ok' : 'sans_effet');
-    $message = match ($resultat) {
-        'refuse' => 'Le panel a refusé ce prix (' . ($r['erreur'] ?? 'pas de réponse') . ') : rien n’a changé.',
-        'sans_effet' => 'Le panel a accepté, mais le prix relu vaut ' . number_format((float) $relu, 2, ',', ' ') . ' € : rien n’a changé.',
-        default => $relu === null ? 'Accepté par le panel ; le prix n’a pas pu être relu.' : '',
-    };
-    try {
-        ensurePrixModif();
-        $qui = function_exists('accesIdentite') ? accesIdentite() : null;
-        Db::exec('INSERT INTO panel_prix_modif (shop_id, produit_id, produit, avant_ttc, apres_ttc, prix_ht, tva, http, resultat, message, cree_le, cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [(string) $shop, $pid, mb_substr($nom !== '' ? $nom : 'produit ' . $pid, 0, 190), $p['avant'], $p['ecrit'], $prixHt, $p['tva'], (int) $r['code'], $resultat,
-                $message !== '' ? mb_substr($message, 0, 400) : null, date('Y-m-d H:i:s'), is_array($qui) && isset($qui['nom']) ? mb_substr((string) $qui['nom'], 0, 120) : null]);
-    } catch (Throwable $ex) { /* le journal ne bloque pas l'écriture */ }
-    if ($resultat === 'ok' && method_exists(PanelApi::class, 'oublierDispo')) { PanelApi::oublierDispo(); }
-    if ($resultat === 'refuse') { http_response_code(502); return ['error' => $message, 'resultat' => $resultat] + $base; }
-    return ['ok' => $resultat === 'ok', 'resultat' => $resultat, 'message' => $message, 'relu' => $relu !== null ? round($relu, 2) : null] + $base;
+    return pxpEcrire($shop, $pid, null, null, round((float) $prixHt, 4), !empty($b['apercu']), 'fiche');
 }

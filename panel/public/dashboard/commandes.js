@@ -19,7 +19,14 @@
  *
  * `window.DashCommandes.racine(shop, {apiBase, date, onCompte, aller})` rend l'élément du module, gardé d'un rendu à l'autre
  * (`date` : le jour du dashboard, à la première ouverture ; `aller(vue, id)` : ouvrir une page du rail) ;
- * `relire()` relit la journée. `onCompte(n)` reçoit les commandes à préparer aujourd'hui (le compteur du rail).
+ * `relire()` relit la journée. `onCompte(n)` reçoit les commandes à préparer aujourd'hui (le compteur du rail) : celles
+ * de la vue ouverte, Liste ou Préparation, comptées par la même règle.
+ *
+ * Un état, un calcul (03/12/2026, audit des doublons, point 5 ; panel/docs/maquettes/commandes-un-etat/) : la Liste lit
+ * `client-orders`, la Préparation `franchise/dashboard` ; les deux reçoivent du serveur le même état, avec les mêmes mots
+ * et la même couleur (`statut`, `etatTexte`, `ton`, `retard`, `aPreparer` : panel/src/commandes_etat.php). Pas de badge :
+ * la couleur du texte dit l'état ; l'heure en rouge, l'heure du retrait passée. L'état ne se change que dans la
+ * Préparation : la fenêtre d'une commande y mène (« Changer l'état dans la Préparation »).
  *
  * Refonte du 26/11/2026 (les quatre règles de Sam, style de panel/docs/maquettes/equipe-gestion/semaine-avant-apres/) :
  *   - en tête de chaque vue, un résumé en deux lignes : le chiffre clé, le montant, la répartition par canal (le seul
@@ -112,14 +119,12 @@
 
   /* ── Petits morceaux ────────────────────────────────────────────────────────────────────────────────────── */
   const canal = k => `<span class="pco-canal"><i class="pco-pt" style="background:${CANAUX[k][1]}"></i>${CANAUX[k][0]}</span>`;
-  function statut(c) {
-    const now = maintenant(), passe = st.D.date < AUJ() || (now && c.heure < now);
-    if (c.statut === 'fait') { return `<span class="chip pco-st-ok">${c.tournee || c.livraison ? 'Livrée' : 'Remise'}${c.fait ? ' ' + c.fait : ''}</span>`; }
-    if (c.statut === 'prete') { return '<span class="chip pco-st-pret">Prête</span>'; }
-    if (c.statut === 'prep') { return '<span class="chip pco-st-prep">En préparation</span>'; }
-    if (c.statut === 'nonretiree') { return '<span class="tag-warn">Pas retirée</span>'; }
-    return passe ? '<span class="tag-warn">Pas encore remise</span>' : '<span class="chip pco-st-neutre">À préparer</span>';
-  }
+  /** L'état, en texte coloré : les mots et la couleur de la Préparation (la règle commune du serveur). */
+  const statut = c => `<span class="pco-etat${c.ton ? ' cai-' + esc(c.ton) : ''}">${esc(c.etatTexte || c.statut)}${c.statut === 'remise' && c.fait ? ' ' + c.fait : ''}</span>`;
+  /** L'heure : en rouge quand l'heure du retrait est passée et la commande pas encore prête (comme dans la Préparation). */
+  const heure = c => c.retard ? `<span class="cai-ko" title="l’heure du retrait est passée">${c.heure}</span>` : c.heure;
+  /** La Préparation existe ici (pas au téléphone) : l'état s'y change. */
+  const prepaOuverte = () => !!window.DashPrepa && !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
   function livraison(c) {
     if (c.sansTournee) { return `<span class="tag-warn">${c.mode === 'hors' ? 'Hors de ses tournées' : 'Livraison sans tournée'}</span> <button type="button" class="linklike pco-acc" data-act="cmd" data-id="${c.id}">Placer</button>`; }
     if (!c.tournee) { return `<span class="pco-canal">${SVG(ICO.magasin)}Retrait au magasin</span>`; }
@@ -135,7 +140,8 @@
     const lib = dans != null && dans >= 0 ? 'Départ dans ' + duree(dans) : 'Départ ' + t.depart;
     return `<span class="chip ${t.etat === 'prep' ? 'pco-st-prep' : 'pco-st-neutre'}">${lib}</span>`;
   }
-  const rond = c => `<span class="pco-rond${c.statut === 'fait' ? ' is-fait' : c.statut === 'prete' ? ' is-pret' : c.statut === 'prep' ? ' is-prep' : ''}">${c.arret}</span>`;
+  const PAS = { remise: 'fait', prete: 'pret', production: 'prep' };
+  const rond = c => `<span class="pco-rond${PAS[c.statut] ? ' is-' + PAS[c.statut] : ''}">${c.arret}</span>`;
   const somme = L => L.reduce((a, c) => a + c.montant, 0);
 
   // « Liste » ne porte plus de compteur : le nombre de commandes est le chiffre clé du résumé, juste dessous.
@@ -183,11 +189,10 @@
   /** Ce que la journée affiche déjà comme souci : rien de calculé en plus. */
   function aCorrigerJour() {
     const D = st.D, now = maintenant(), L = [];
-    // « Pas encore remise » (l'heure est passée) et « Pas retirée » : les mêmes mots que la colonne Statut.
-    const retard = c => c.sansTournee ? '' : c.statut === 'nonretiree' ? 'pas retirée'
-      : (['fait', 'prete', 'prep'].includes(c.statut) ? '' : (D.date < AUJ() || (now && c.heure < now)) ? 'pas encore remise' : '');
+    // L'heure passée d'une commande pas encore prête (`retard`, la règle commune) et « pas retirée » : les mots de l'état.
+    const retard = c => c.sansTournee ? '' : c.statut === 'nonretiree' ? 'pas retirée' : c.retard ? 'en retard, pas encore prête' : '';
     const R = D.commandes.filter(retard);
-    if (R.length > 2) { const m = retard(R[0]); L.push({ attrs: `data-act="corr-cmd" data-id="${R[0].id}"`, titre: 'Voir la première dans la liste', lead: `${R.length} commandes`, segs: [{ ic: 'pt', txt: R.every(c => retard(c) === m) ? m + 's' : 'pas encore remises ou pas retirées' }] }); }
+    if (R.length > 2) { const m = retard(R[0]); L.push({ attrs: `data-act="corr-cmd" data-id="${R[0].id}"`, titre: 'Voir la première dans la liste', lead: `${R.length} commandes`, segs: [{ ic: 'pt', txt: R.every(c => retard(c) === m) ? (m === 'pas retirée' ? 'pas retirées' : 'en retard, pas encore prêtes') : 'en retard ou pas retirées' }] }); }
     else { R.forEach(c => L.push({ attrs: `data-act="corr-cmd" data-id="${c.id}"`, titre: 'Voir la commande dans la liste', lead: `${c.heure} · ${esc(c.client.nom)}`, segs: [{ ic: 'pt', txt: retard(c) }] })); }
     // Une livraison dans aucune tournée : le bouton fait ce que fait « Placer ».
     const S = D.commandes.filter(c => c.sansTournee);
@@ -198,7 +203,7 @@
       D.tournees.filter(t => !['terminee', 'route', 'vide'].includes(t.etat) && mn(t.depart) >= mn(now))
         .sort((a, b) => mn(a.depart) - mn(b.depart)).slice(0, 1).forEach(t => {
         const dans = mn(t.depart) - mn(now), C = t.commandes.map(cmdDe).filter(Boolean), pretes = C.filter(c => c.statut === 'prete').length;
-        if (!C.some(c => c.statut !== 'prete' && c.statut !== 'fait')) { return; }
+        if (!C.some(c => c.statut !== 'prete' && c.statut !== 'remise')) { return; }
         L.push({ attrs: `data-act="corr-tournee" data-id="${t.id}"`, titre: 'Ouvrir la tournée', lead: esc(t.nom), segs: [{ txt: 'départ dans ' + duree(dans) }, { ic: 'pt', txt: `${pretes} ${pl(pretes, 'prête')} sur ${C.length}` }] });
       });
     }
@@ -232,8 +237,8 @@
     let lignes = '', avant = true;
     for (const c of L) {
       if (now && avant && c.heure > now) { lignes += `<tr class="pco-now"><td colspan="6"><div>Maintenant · ${now}</div></td></tr>`; avant = false; }
-      lignes += `<tr class="pco-ligne${c.statut === 'fait' ? ' is-passe' : ''}${c.sansTournee ? ' is-alerte' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}">
-        <td>${c.heure}</td><td>${canal(c.canal)}<span class="sub">n° ${c.id}</span></td>
+      lignes += `<tr class="pco-ligne${c.statut === 'remise' ? ' is-passe' : ''}${c.sansTournee ? ' is-alerte' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}">
+        <td>${heure(c)}</td><td>${canal(c.canal)}<span class="sub">n° ${c.id}</span></td>
         <td><span class="pco-nom">${esc(c.client.nom)}</span>${c.note ? `<span class="sub pco-note" title="${esc(c.note)}">${esc(c.note)}</span>` : ''}</td>
         <td>${livraison(c)}</td><td class="num">${fE(c.montant)}<span class="sub">${esc(c.paiement.lib)}</span></td><td>${statut(c)}</td></tr>`;
     }
@@ -287,7 +292,7 @@
     D.tournees.forEach(t => { const k = t.vehicule || t.livreur || t.nom; (pistes[k] = pistes[k] || []).push(t); });
     const bloc = t => `<button type="button" class="pco-fbloc is-${t.etat}" style="left:${x(mn(t.depart))};width:calc(${x(mn(t.retour))} - ${x(mn(t.depart))})" data-act="col" data-id="${t.id}" title="${esc(t.nom)} · ${t.depart} → ${t.retour}">${esc(t.nom)}</button>`;
     const piste = (lib, inner) => `<div class="pco-fl"><div class="pco-flib">${esc(lib)}</div><div class="pco-fp">${inner}</div></div>`;
-    const pt = c => `<button type="button" class="pco-fpt${c.statut === 'fait' ? ' is-passe' : ''}${c.sansTournee ? ' is-sans' : ''}" style="left:${x(mn(c.heure))};background:${CANAUX[c.canal][1]}" data-act="cmd" data-id="${c.id}" title="${c.heure} · ${esc(c.client.nom)} · ${fE(c.montant)}"></button>`;
+    const pt = c => `<button type="button" class="pco-fpt${c.statut === 'remise' ? ' is-passe' : ''}${c.sansTournee ? ' is-sans' : ''}" style="left:${x(mn(c.heure))};background:${CANAUX[c.canal][1]}" data-act="cmd" data-id="${c.id}" title="${c.heure} · ${esc(c.client.nom)} · ${fE(c.montant)}"></button>`;
     const now = maintenant();
     const frise = `<div class="card pco-frise"><h2 class="pco-h2">La journée<small>${String(H0).padStart(2, '0')}:00 – ${H1}:00</small></h2>
       <div class="pco-faxe">${Array.from({ length: H1 - H0 + 1 }, (_, i) => `<span style="left:${(100 * i / (H1 - H0)).toFixed(2)}%">${String(H0 + i).padStart(2, '0')}:00</span>`).join('')}</div>
@@ -298,13 +303,13 @@
     // L'ancienne alerte « Une livraison n’est dans aucune tournée » est un bouton d'« À corriger », dans le résumé.
 
     const carte = c => { const t = tourneeDe(c.tournee), b = t && (t.bureaux.find(x => x.commande === c.id) || t.bureaux.find(x => x.client && x.client === c.client.id));
-      return `<div class="pco-arret${c.statut === 'fait' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
-        <div class="pco-a1">${rond(c)}<span class="pco-anom">${esc(c.client.nom)}</span><span class="pco-ah">${c.heure}</span></div>
+      return `<div class="pco-arret${c.statut === 'remise' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
+        <div class="pco-a1">${rond(c)}<span class="pco-anom">${esc(c.client.nom)}</span><span class="pco-ah">${heure(c)}</span></div>
         ${b && b.consigne ? `<div class="pco-alieu">${esc(b.consigne)}</div>` : ''}
         <div class="pco-a2">${canal(c.canal)}<span class="pco-am">${fE(c.montant)}</span></div>
         ${c.note ? `<div class="pco-anote">${esc(c.note)}</div>` : ''}
         <div class="pco-a3">${statut(c)}<span class="pco-compte">${esc(c.paiement.lib)}</span></div></div>`; };
-    const progres = C => `<div class="pco-prog">${C.map(c => `<i class="is-${c.statut === 'fait' ? 'fait' : c.statut === 'prete' ? 'pret' : c.statut === 'prep' ? 'prep' : 'afaire'}"></i>`).join('')}</div>`;
+    const progres = C => `<div class="pco-prog">${C.map(c => `<i class="is-${PAS[c.statut] || 'afaire'}"></i>`).join('')}</div>`;
     const colonne = t => {
       const C = t.commandes.map(cmdDe).filter(Boolean), vides = t.bureaux.filter(b => b.commande == null && !(b.client && C.some(c => c.client.id === b.client)));
       return `<div class="card pco-col" id="pco-col-${t.id}"><div class="pco-coltete"><div class="pco-colnom"><span>${t.couleur ? `<i class="pco-tcoul" style="background:${esc(t.couleur)}"></i>` : ''}${esc(t.nom)}</span>${etatTournee(t)}</div>
@@ -313,10 +318,10 @@
           ${!C.length && !vides.length ? '<div class="pco-aide">Aucun bureau sur cette tournée.</div>' : ''}</div>
         <div class="pco-colpied"><span>${C.length} arrêt${C.length > 1 ? 's' : ''} · ${fE(t.total.ca)}</span>${st.aller ? `<button type="button" class="linklike" data-act="t-modifier" data-id="${t.id}">Voir la tournée</button>` : ''}</div></div>`;
     };
-    const colRetrait = `<div class="card pco-col"><div class="pco-coltete"><div class="pco-colnom"><span>Retrait au magasin</span><span class="chip pco-st-neutre">${retraits.filter(c => c.statut !== 'fait').length} à venir</span></div>
+    const colRetrait = `<div class="card pco-col"><div class="pco-coltete"><div class="pco-colnom"><span>Retrait au magasin</span><span class="chip pco-st-neutre">${retraits.filter(c => c.statut !== 'remise').length} à venir</span></div>
       <div class="pco-colmeta">${SVG(ICO.magasin)}<span>${['comptoir', 'webshop', 'bureau'].map(k => CANAUX[k][0] + ' ' + retraits.filter(c => c.canal === k).length).join(' · ')}</span></div>${retraits.length ? progres(retraits) : ''}</div>
-      <div class="pco-colcorps">${retraits.map(c => `<div class="pco-arret${c.statut === 'fait' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
-        <div class="pco-a1">${canal(c.canal)}<span class="pco-ah">${c.heure}</span></div><div class="pco-anom pco-anom-r">${esc(c.client.nom)}</div>
+      <div class="pco-colcorps">${retraits.map(c => `<div class="pco-arret${c.statut === 'remise' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
+        <div class="pco-a1">${canal(c.canal)}<span class="pco-ah">${heure(c)}</span></div><div class="pco-anom pco-anom-r">${esc(c.client.nom)}</div>
         ${c.note ? `<div class="pco-anote">${esc(c.note)}</div>` : ''}<div class="pco-a2 pco-a2-r"><span class="pco-compte">${esc(c.paiement.lib)}</span><span class="pco-am">${fE(c.montant)}</span></div>
         <div class="pco-a3 pco-a2-r">${statut(c)}</div></div>`).join('') || '<div class="pco-aide">Aucun retrait au magasin ce jour.</div>'}</div>
       <div class="pco-colpied"><span>${retraits.length} commande${retraits.length > 1 ? 's' : ''} · ${fE(somme(retraits))}</span></div></div>`;
@@ -435,9 +440,10 @@
       ${st.D.tournees.map(t => `<option value="${t.id}"${val === String(t.id) ? ' selected' : ''}>${esc(t.nom)} · ${t.depart}</option>`).join('')}
       <option value="0"${val === '0' ? ' selected' : ''}>Aucune tournée</option></select></label>`;
     const corps = `${ligne('Client', esc(c.client.nom) + (c.client.pro ? ' <span class="pco-compte">· client pro</span>' : ''))}${ligne('Canal', canal(c.canal))}
-      ${ligne('Montant', fE(c.montant) + ' <span class="pco-compte">· ' + esc(c.paiement.lib) + '</span>')}${ligne('Statut', statut(c))}${c.note ? ligne('Note', esc(c.note)) : ''}
+      ${ligne('Montant', fE(c.montant) + ' <span class="pco-compte">· ' + esc(c.paiement.lib) + '</span>')}${ligne('État', statut(c) + (c.retard ? ' <span class="cai-ko">· l’heure du retrait est passée</span>' : ''))}${c.note ? ligne('Note', esc(c.note)) : ''}
       ${ligne('Livraison', c.sansTournee ? `<span class="tag-warn">${c.mode === 'hors' ? 'Hors de ses tournées : à placer' : 'Livraison sans tournée : à placer'}</span>` : livraison(c))}
       ${st.D.tournees.length ? choix : `<p class="pco-aide">Aucune tournée de TF Buddy ne roule ce jour${st.aller ? ' : elles se règlent dans Livraison › Tournées' : ''}.</p>`}
+      ${prepaOuverte() ? `<p class="pco-aide">L’état se change dans la Préparation, avec l’état lu dans TF Buddy. <button type="button" class="linklike" data-act="vers-prepa" data-id="${c.id}">${['nouvelle', 'production', 'prete'].includes(c.statut) ? 'Changer l’état dans la Préparation' : 'Voir la commande dans la Préparation'}</button></p>` : ''}
       ${st.mo.err ? `<p class="error">${esc(st.mo.err)}</p>` : ''}`;
     return fenetre(`Commande n° ${c.id} · ${c.heure}`, corps, `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button>${st.D.tournees.length ? `<button type="button" class="btn btn--primary${st.mo.busy ? ' is-busy' : ''}" data-act="aff-ok">Enregistrer</button>` : ''}`);
   }
@@ -464,7 +470,7 @@
     if (prepa()) {
       // La préparation : la barre de Commandes, puis l'élément de preparation.js, gardé d'un rendu à l'autre.
       st.el.innerHTML = barre();
-      st.el.appendChild(window.DashPrepa.racine(st.shop, { apiBase: st.api, date: st.date }));
+      st.el.appendChild(window.DashPrepa.racine(st.shop, { apiBase: st.api, date: st.date, onCompte: st.onCompte }));
       return;
     }
     const mo = !st.mo || !(J ? st.D : st.P) ? '' : st.mo.type === 'cmd' ? fenCommande() : '';
@@ -486,6 +492,10 @@
     else if (act === 'per') { st.periode = a.dataset.v; try { localStorage.setItem('pco-per:' + st.shop, st.periode); } catch (e) { /* sans mémoire */ } charger(); }
     else if (act === 'aller-jour') { st.date = a.dataset.d; st.periode = 'jour'; st.D = null; try { localStorage.setItem('pco-per:' + st.shop, 'jour'); } catch (e) { /* sans mémoire */ } charger(); window.scrollTo(0, 0); }
     else if (act === 'vue') { const avant = st.vue; vue(a.dataset.v); if (prepa()) { st.periode = 'jour'; } if (avant === 'preparation' && st.vue !== 'preparation') { st.D = null; charger(); } else { rendre(); } if (a.closest('.pco-tcarte')) { window.scrollTo(0, 0); } }
+    else if (act === 'vers-prepa') {
+      // L'état ne se change que dans la Préparation : la commande s'y ouvre, avec ses pas d'état.
+      st.mo = null; vue('preparation'); st.periode = 'jour'; rendre(); window.DashPrepa.ouvrirCommande(id); window.scrollTo(0, 0);
+    }
     else if (act === 'nouvelle') { vue('preparation'); st.periode = 'jour'; rendre(); window.DashPrepa.nouvelle(); }
     else if (act === 'canal') { st.canal = a.dataset.v; rendre(); }
     else if (act === 'mode') { st.mode = a.dataset.v; rendre(); }

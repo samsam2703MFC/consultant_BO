@@ -18,6 +18,8 @@ declare(strict_types=1);
  *   POST /dashboard/tfb/sms         {shop, challenge}          → renvoyer le code
  *   POST /dashboard/tfb/renouveler  {shop, renouvellement}     → {jetons}
  *   POST /dashboard/tfb/deconnexion {shop, renouvellement}     → {ok}
+ *   POST /dashboard/tfb/pin {shop, renouvellement, actuel, nouveau, confirmation} → {jetons} (03/12/2026, Mon profil :
+ *        le PIN ne fait que passer vers TF Buddy, jamais gardé ni journalisé ; la session continue avec ses nouveaux jetons)
  */
 
 const TFBM_ENTETE = 'HTTP_X_TFB_JETON';
@@ -202,6 +204,43 @@ function wr_tfb_renouveler(): array
     return ['error' => tfbmMotif($code, $c), 'expire' => $code !== 0];
 }
 
+/**
+ * POST /dashboard/tfb/pin — changer le PIN de la personne connectée (`/panel/auth/change-pin`, le jeton de renouvellement
+ * et le PIN actuel, comme le panel). Les PIN ne font que passer : ni gardés, ni journalisés, ni rendus. TF Buddy invalide
+ * les autres sessions de la personne et rend une nouvelle paire de jetons pour celle-ci.
+ */
+function wr_tfb_pin(): array
+{
+    $b = body();
+    $r = trim((string) ($b['renouvellement'] ?? ''));
+    $pin = static fn ($k) => is_string($b[$k] ?? null) ? $b[$k] : '';
+    [$actuel, $nouveau, $conf] = [$pin('actuel'), $pin('nouveau'), $pin('confirmation')];
+    if ($r === '') { http_response_code(401); return ['error' => 'la session TF Buddy a expiré : reconnectez-vous', 'expire' => true]; }
+    foreach ([$actuel, $nouveau, $conf] as $x) { if (preg_match('/^[0-9]{4}$/', $x) !== 1) { http_response_code(422); return ['error' => 'Un PIN a exactement 4 chiffres.']; } }
+    if ($nouveau !== $conf) { http_response_code(422); return ['error' => 'La confirmation ne correspond pas au nouveau PIN.']; }
+    if ($nouveau === $actuel) { http_response_code(422); return ['error' => 'Le nouveau PIN est celui d’aujourd’hui.']; }
+    if (tfbmPinSimple($nouveau)) { http_response_code(422); return ['error' => 'PIN trop simple : ni quatre chiffres identiques, ni une suite (1234, 4321).']; }
+    [$code, $c] = tfbmPost('/panel/auth/change-pin', ['refresh_token' => $r, 'current_pin' => $actuel, 'new_pin' => $nouveau, 'pin_confirm' => $conf]);
+    if ($code >= 200 && $code < 300 && ($j = tfbmJetons($c)) !== null) {
+        if ($j['renouvellement'] === null) { $j['renouvellement'] = $r; }
+        return ['ok' => true, 'jetons' => $j, 'texte' => 'PIN changé. Vos autres sessions TF Buddy sont fermées ; celle-ci continue.'];
+    }
+    $e = tfbmCodeErreur($c);
+    $lib = ['PANEL_PIN_CURRENT_INVALID' => 'Le PIN actuel est incorrect.', 'PANEL_PIN_INVALID' => 'TF Buddy refuse ce nouveau PIN (trop simple).',
+        'PANEL_AUTH_LIMIT' => 'Trop d’essais : TF Buddy bloque le changement de PIN quelques minutes.'][$e] ?? null;
+    http_response_code($code === 0 ? 502 : ($code === 401 && $lib === null ? 401 : 422));
+    return ['error' => $lib ?? tfbmMotif($code, $c), 'expire' => $code === 401 && $lib === null];
+}
+/** Quatre chiffres identiques ou une suite montante ou descendante. */
+function tfbmPinSimple(string $p): bool
+{
+    if (count(array_unique(str_split($p))) === 1) { return true; }
+    $d = array_map('intval', str_split($p));
+    $mont = $desc = true;
+    for ($i = 1; $i < 4; $i++) { $mont = $mont && $d[$i] === $d[$i - 1] + 1; $desc = $desc && $d[$i] === $d[$i - 1] - 1; }
+    return $mont || $desc;
+}
+
 function wr_tfb_deconnexion(): array
 {
     $r = trim((string) (body()['renouvellement'] ?? ''));
@@ -239,6 +278,7 @@ function tfbmRoute(string $method, string $path): ?array
             case '/dashboard/tfb/sms': return wr_tfb_sms();
             case '/dashboard/tfb/renouveler': return wr_tfb_renouveler();
             case '/dashboard/tfb/deconnexion': return wr_tfb_deconnexion();
+            case '/dashboard/tfb/pin': return wr_tfb_pin();
         }
     }
     http_response_code(404);

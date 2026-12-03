@@ -46,6 +46,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard (`src/tfb_magasin.php`, `tfb-magasin.js` : téléphone, PIN, SMS ; la session reste dans le navigateur, en-tête
   `X-TFB-Jeton`), le consultant, l'admin. Les routes `/panel/shops/{s}/…` n'ouvrent qu'au compte du magasin ; sans lui, le
   module se rabat sur `/shops/{s}/clients…` et le relevé des tickets pro. Commandes lit aussi ses livraisons avec lui.
+  **Les impayés d'une entreprise** (03/12/2026, audit des doublons, 8 ; `docs/maquettes/impayes-une-lecture`) : la fiche
+  les lit et les compte comme Factures (`facImpayees`, `facImpayesResume` : l'échu en bordeaux, l'à échoir à part ; le
+  crédit utilisé est ce total) ; « Relancer… » ouvre la relance de Factures, « Ouvrir dans Factures » les impayés du client
+  dans Factures › Émises. `/clients/{id}/invoices` n'est plus lu.
   Les offres restent la page Offres. **Le compte en ligne** (28/11/2026) : la colonne et le filtre des particuliers
   (`compte=en_ligne|sans_compte`) et la fiche lisent `last_login_at` de TF Buddy (rempli seulement si le client a un mot de passe).
   La jauge « Compte en ligne » (la part des particuliers qui en ont un) est dans le résumé. **La fidélité** (28/11/2026,
@@ -76,7 +80,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   assistant, ouvert seul, est « Nouvelle tournée » de Livraison › Tournées (`DashClients.nouvelleTournee`).
   Sur chaque demande : « Créer le bureau » (l'assistant « Ajouter un bureau » pré-rempli, « Ajouter la société » à l'étape 1 ;
   le bureau créé, `…/reprendre` passe la demande `reprise`) et la poubelle (`…/effacer` : la copie seule, l'original reste dans
-  TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026).
+  TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026). **Un seul endroit** (03/12/2026, audit
+  des doublons, doublon 2 ; `docs/maquettes/hors-zone-un-endroit`) : la liste est celle de TF Buddy
+  (`webshop-delivery-interests`, compte du magasin seul, et le bon), la copie réunie à son original (même e-mail et code
+  postal, `bdvHorsZoneFusion`, `GET /dashboard/bureaux-dev/hors-zone`) ; le statut de TF Buddy se change sur la ligne
+  (`…/hors-zone/statut`) ; « Créer le bureau » clôture l'original ; la poubelle n'efface qu'une copie sans original.
+  L'onglet Demandes de livraison de la Boutique en ligne est retiré.
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
@@ -136,7 +145,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   raison, envoyées). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du
   magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
-  `php panel/bin/tests_factures.php`.
+  `php panel/bin/tests_factures.php`. **Les impayés d'un client** (03/12/2026, audit des doublons, 8 ;
+  `docs/maquettes/impayes-une-lecture`) : une seule lecture (`GET /dashboard/factures/impayees`, son `resume` : échu et à
+  échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
+  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
@@ -148,7 +160,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   exige le compte du magasin. Pas de nombre au rail. La réponse des pertes de TF Buddy porte la fiche du magasin (mot de
   passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
   `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
-  `php panel/bin/tests_produits.php`.
+  `php panel/bin/tests_produits.php`. **Un seul écrivain du prix** (03/12/2026, audit des doublons, 4 ;
+  `docs/maquettes/prix-un-ecrivain`) : Tarifs et « Adapter mon prix de vente » de la fiche produit passent par
+  `pxpEcrire` (`src/prix_produit.php`) — l'arrondi aux 5 centimes montré dans un aperçu avant d'enregistrer, la même
+  phrase et le même message dans les deux écrans, refusé au-dessus du maximum du réseau (422), la trace `panel_prix_modif`
+  et le journal, le compte TF Buddy du magasin seul et le bon (la fiche n'écrit plus avec le compte du cockpit) ; un
+  prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
@@ -159,7 +176,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ventes, revendable ou jeté, avec une raison). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une
   écriture exige le compte du magasin. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/production_sim.php` ; captures `docs/maquettes/production-tfb/code-*.png`. Tests :
-  `php panel/bin/tests_production.php`.
+  `php panel/bin/tests_production.php`. **Le Modèle alimente le Plan** (03/12/2026, audit des doublons, doublon 3 ;
+  `docs/maquettes/modele-alimente-plan`) : avec le compte du magasin (l'application `/production` prend le jeton au
+  dashboard, `DashTfb.entetes`), le Plan de production part du Modèle de la semaine (`pfModele`, `pfAvecModele` : la
+  quantité du jour d'un produit, répartie heure par heure comme il se vend, sans sécurité ni ajustement J−7 ; 0 le
+  retire du jour ; « modèle N » sous son nom) ; les autres produits gardent la moyenne des derniers mêmes jours. La
+  Clôture valide aussi le rapprochement du jour de TF Buddy (`pfVersRetours` : ses comptages font foi, version lue, clé
+  d'opération ; un produit à recompter, sans comptage ou qui laisserait un stock négatif : rien n'est validé, c'est dit,
+  Retours). Une règle pour les obligatoires : 1 pièce (`PF_MIN_OBLIG`, 2 jusque-là).
 - **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
   03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
   (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
@@ -172,7 +196,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   et fiches du jour composées (`doc_magasin.php`). Tout est lu et écrit dans TF Buddy, rien n'est gardé ; une écriture
   exige le compte du magasin. Le rail garde son nombre ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/preparation_sim.php` ; captures `docs/maquettes/preparation-tfb/code-*.png`. Tests :
-  `php panel/bin/tests_preparation.php`.
+  `php panel/bin/tests_preparation.php`. **Un état, un calcul** (03/12/2026, audit des doublons, 5 ;
+  `docs/maquettes/commandes-un-etat`) : la Liste (`client-orders`) et la Préparation (`franchise/dashboard`) gardent leur
+  lecture, aucune ne remplace l'autre sans perte, mais une seule règle les sert (`src/commandes_etat.php`, `cmdEtat`) :
+  même état, mêmes mots, même couleur du texte (« à préparer », « en production », « prête », « remise » ou « livrée »,
+  « pas retirée », « paiement en attente » ; plus de badge dans la Liste), même retard (l'heure en rouge), le même « à
+  préparer » (nouvelle ou en production) ; encaissée en caisse et l'heure passée : remise, dans les deux. « À produire »
+  se compte sur ces commandes (`prpAProduireDe`, plus la production de TF Buddy). Le même « maintenant » (Bruxelles). L'état
+  ne se change que dans la Préparation : la fenêtre d'une commande de la Liste y mène (`DashPrepa.ouvrirCommande`). Le
+  nombre du rail est celui de la vue ouverte, par la même règle, et l'infobulle le dit.
 - **Rapports** (`src/rapports_tfb.php`, `public/dashboard/rapports.js` + `.css`, 03/12/2026, module 7 du transfert, « fais
   tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
   « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
@@ -181,11 +213,91 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
   niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
-  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
-  du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
+  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). **Un seul chiffre d'objectif du mois**
+  (03/12/2026, audit des doublons, 6 ; `docs/maquettes/objectif-un-chiffre`) : le chiffre d'affaires « atteint » du mois
+  dans TF Buddy (`ca` de `/dashboard/rapports/objectifs`) fait foi quand il existe ; l'« Objectif du jour » et chaque
+  objectif de jour du Résultat (semaine, mois, frise) en sont la part du jour (le profil de jour du budget : `objectifPartJour`,
+  `part`), refaits au dashboard (`magasin()`, `otfLigne`) avec le compte du magasin ; un mois sans objectif dans TF Buddy, un
+  mois à venir ou sans compte : le budget du cockpit. La source est dite en texte (rail, résumé du jour, Mois). Les cibles
+  des coachs ne portent pas sur le CA : inchangées. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+- **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
+  `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
+  le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
+  « Désactiver cette personne » dans la fiche (la personne relue : autre magasin, connectée, franchisée → refus) et la
+  liste des désactivées avec « Réactiver » ; le rappel des tâches en retard de TF Buddy (`/shops/{s}/task-reminders`,
+  contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
+  celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
+  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Une liste**
+  (03/12/2026, audit des doublons, 7 ; `docs/maquettes/taches-une-liste`) : une tâche du rappel pas encore faite qui est
+  dans une checklist du jour (même n° de tâche, sinon le même nom s'il est seul) est montrée sur sa ligne (« en retard de
+  … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde
+  que les autres, et disparaît s'il n'en reste pas : aucune tâche deux fois, le nombre du rail est celui de la page. Le
+  jeton d'un autre magasin est refusé avant l'appel (`btqBonMagasin` : TF Buddy ne compare pas le magasin au jeton).
+- **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
+  du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en deux onglets —
+  Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
+  SMTP et e-mail de test) et Paiements (Stripe : statut, actualiser, connecter après confirmation du vendeur, retour au
+  dashboard). Les Demandes de livraison, troisième onglet jusqu'au doublon 2 (03/12/2026), sont dans Livraison › Bureaux. Les routes `/panel/shops/{s}/webshop-*`, avec le compte
+  TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
+  n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
+- **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,
+  `public/dashboard/campagnes.js` + `.css`, 03/12/2026, module 10 du transfert, « fais tout » ; `docs/maquettes/campagnes-tfb`) :
+  les campagnes de la franchise du panel TF Buddy en onglet de Mon marketing (`?mk=campagnes`) — liste, fiche (cadrage,
+  suivi, brief), assistant à étapes qui suit la définition `builder` de TF Buddy (analyse, objectifs, photo, aperçu) — et
+  les supports du siège en onglet de Mon catalogue (`?ct=supports`). Les campagnes avec le compte TF Buddy du magasin
+  seul ; une campagne du réseau ne s'écrit jamais (relue avant l'écriture), la version lue part avec elle. Références et
+  supports en liste blanche (ni e-mail ni téléphone). Le CRM des campagnes n'est pas repris. Routes
+  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`. **Un seul endroit pour les
+  campagnes** (03/12/2026, audit des doublons, 9 ; `docs/maquettes/campagnes-un-endroit`) : l'onglet « Campagnes locales »
+  est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
+  TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
+  `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
+- **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
+  du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
+  repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et
+  les pièces, nouvelle demande par sujet avec une réunion à venir), **Demandes au réseau** (`/demands` : réseaux sociaux,
+  nouveau produit, développement de l'application ; le fil de commentaires publics), **Consultants** (l'équipe, ses
+  domaines et missions, « Soumettre une demande ») et **Réunions** (à venir, passées, Google Agenda). Les demandes avec le
+  compte TF Buddy du magasin seul, et le bon : un jeton dont le magasin diffère est refusé (TF Buddy ne compare pas le
+  magasin au jeton) ; ni e-mail du demandeur ni des participants, ni commentaire interne, ni point d'ordre du jour d'un
+  autre magasin. Une pièce ne s'ouvre que si elle est de la demande relue du magasin, en https ; un fichier joint est
+  contrôlé au cockpit (type lu dans les octets, 6 Mo, dix par demande). Le statut d'une demande reste au réseau. Pas de
+  nombre au rail. Routes `/dashboard/assistance/*`. Tests : `php bin/tests_assistance.php`. **Une seule voie vers le
+  bureau** (03/12/2026, audit des doublons ; `docs/maquettes/assistance-une-voie`) : une demande de Mes demandes part par
+  le helpdesk du cockpit (`hdkPreparer`, `hdkSuivre` de `consultant/src/helpdesk.php` : urgent, passage du consultant,
+  4 photos, `con_hdk_demande`, SMS au bureau) ; la liste dit le suivi (urgente, réponse prévue, visite). Sans compte du
+  magasin, Mes demandes se lit (`GET /shops/{s}/cases`) et s'écrit avec le compte du cockpit ; un jeton d'un autre
+  magasin reste refusé. « ✉ Demande au bureau » (Opérationnel, Contrôle au téléphone, Mon équipe, l'Assistant IA) ouvre
+  cet onglet, au téléphone aussi ; la fenêtre de l'assistant n'a plus de formulaire.
+- **Trésorerie › Redevances** (`src/redevances_tfb.php`, `public/dashboard/redevances.js` + `.css`, 03/12/2026, module 12 du
+  transfert, « fais tout » ; `docs/maquettes/redevances-tfb`) : un onglet de la Trésorerie (prêté comme les Frais,
+  `?vue=redevances`), repris de « Factures de royalties » du panel TF Buddy — l'état du compte (à jour, échéance proche, en
+  retard), les factures, la fiche (règlement, lignes, paiements, vendeur et destinataire), le PDF de TF Buddy tel quel,
+  « Payer par carte » (Stripe Checkout, nouvel onglet) et « Vérifier le paiement ». Le compte TF Buddy du magasin seul, et
+  le bon (`btqBonMagasin`). Pas de nombre au rail ; pas au téléphone. Routes `/dashboard/redevances/*`. Tests :
+  `php bin/tests_redevances.php`.
+- **La roue › Réglages TF Buddy** (`src/reglages_tfb.php`, `public/dashboard/reglages.js` + `.css`, 03/12/2026, module 13 du
+  transfert, « fais tout » ; `docs/maquettes/reglages-tfb`) : une page sans date (`?vue=reglages&rg=`) ouverte depuis la
+  roue (groupes Magasin, Messages de TF Buddy, Compte) — **Appareils** (la caisse qui imprime les commandes en ligne),
+  **Imprimante d'étiquettes**, **Paramètres de vente** (jours des menus, prix L/XL/XXL des composés, si TF Buddy le permet),
+  **Modèles** (facture, offre, commande de matières, relances ; FR/NL/EN : le texte de TF Buddy en texte, le magasin
+  n'écrit que CC, CCi et son complément ; le modèle relu, patché par son id), **Mon profil** (liste blanche : ni PIN ni
+  taux ; la langue ; le PIN changé avec l'actuel, qui ne fait que passer : `/dashboard/tfb/pin`) et **Abonnement** (la
+  licence, les factures du magasin seul, le portail ou le paiement de Stripe, « Vérifier » au retour). Le compte TF Buddy
+  du magasin seul, et le bon. Appareils lus par liste blanche (ni identifiant, ni clé, ni PIN d'administration). Pas de
+  nombre au rail ; pas au téléphone. Routes `/dashboard/reglages/*`. Tests : `php bin/tests_reglages.php`.
+- **La barre du haut : Rechercher et Notifications** (`src/barre_tfb.php`, `public/dashboard/barre.js` + `.css`, 03/12/2026,
+  module 14 du transfert, « fais tout » ; `docs/maquettes/barre-tfb`) : deux boutons en haut à droite (pas au téléphone).
+  **Rechercher** (« / ») : clients, offres, tickets de TF Buddy (`/search`), chaque résultat mène à sa page du dashboard
+  (fiche client, Vendre › Offres, Caisse › Tickets au jour du ticket) ; liste blanche, ni adresse du panel ni e-mail, un
+  autre magasin écarté. **Notifications** : à lire (le nombre), colorées par priorité, en texte seulement (jamais le HTML
+  de TF Buddy) ; « Ouvrir … » mène à une page connue du dashboard, jamais au-dehors ; « Marquer lue » seulement une
+  notification relue du magasin, pour l'employé du jeton ; les déjà lues par pages. Le compte TF Buddy du magasin seul,
+  et le bon. Routes `/dashboard/barre/*`. Tests : `php bin/tests_barre.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
@@ -221,4 +333,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
   bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
   ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
+- **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
+  `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
+  `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP
+  (`src/tfb_appel.php` : le magasin d'abord puis le cockpit, « incertain » jamais rejoué, le refus sans magasin, `tfaEchec`,
+  `tfaJournal`) ; les anciens noms (`achTf`, `btqMagasin`…) en sont des enveloppes. Les sept `…/document` du routeur sont
+  une table, les CSV sortent par `dmCsvSortie`, les `.hd-*` morts sont retirés. Ce qui n'est pas mis en commun (le
+  comportement changerait) est dit dans le `LISEZMOI.md` de la maquette. Contrôle : `verifier.cjs` (106 écrans, même HTML).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

@@ -9,6 +9,8 @@
  *   window.DashTfb.etat(shop)         → { connecte, expireSession }
  *   window.DashTfb.ouvrir(shop, api, apres)   la fenêtre de connexion ; `apres()` une fois connecté
  *   window.DashTfb.deconnecter(shop, api)
+ *   window.DashTfb.changerPin(shop, api, {actuel, nouveau, confirmation}) → Promise<{texte}> (03/12/2026, Mon profil : les
+ *     PIN ne font que passer vers TF Buddy ; la session continue avec les jetons qu'il rend)
  */
 (function () {
   'use strict';
@@ -170,7 +172,50 @@
     rendre();
   }
 
+  /* ── Le client commun des écrans repris de TF Buddy (03/12/2026, audit des doublons, partie B) ──────────────────
+   * Achats, Caisse, Factures, Produits, Production, Préparation, Rapports, Boutique, Campagnes, Assistance, Redevances,
+   * Réglages et la barre avaient chacun leur copie de l'ossature : l'appel avec l'en-tête du jeton, la lecture de la
+   * réponse, la session périmée oubliée, « Connecter le compte », les cartes d'attente et de refus. La voici, une fois.
+   *   DashTfb.client(st, o) : `st` porte `shop` et `api` (relus à chaque appel : le module les change) ; options :
+   *     prefixeGet, prefixePost  le début du chemin de get(p) et de post(p)
+   *     shopNombre               le magasin part en nombre dans le corps d'un post
+   *     okFaux                   une réponse `{ok: false}` est une erreur, même en 200
+   *     expire                   'post' ou 'tout' : une erreur qui dit la session périmée l'oublie aussi
+   *   → { esc, maj, json, entetes, vuExpire, get(p, prm), post(p, corps), connecte(), connecter(apres), attente(t, cls),
+   *       refus(texte, avecBouton, suite, prefixe), BOUTON, LIEN } */
+  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const BOUTON = '<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>';
+  const LIEN = ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>';
+  function client(st, o) {
+    o = o || {};
+    const json = r => r.json().catch(() => ({})).then(j => {
+      if (!r.ok || (o.okFaux && j.ok === false)) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; }
+      return j;
+    });
+    const entetes = () => window.DashTfb.entetes(st.shop, st.api);
+    /** Une réponse qui dit la session du magasin périmée (`magasinExpire`) : on l'oublie. */
+    const vuExpire = d => { if (d && d.magasinExpire) { window.DashTfb.oublier(st.shop); } return d; };
+    const apres = (p, quand) => (o.expire === 'tout' || o.expire === quand ? p.catch(e => { vuExpire(e && e.corps); throw e; }) : p);
+    const get = (p, prm) => apres(entetes().then(h => fetch(st.api + (o.prefixeGet || '') + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(),
+      { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire), 'get');
+    const post = (p, corps) => apres(entetes().then(h => fetch(st.api + (o.prefixePost || '') + p, { method: 'POST', credentials: 'same-origin',
+      headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: o.shopNombre ? +st.shop : st.shop }, corps || {})) })).then(json).then(vuExpire), 'post');
+    return {
+      esc, maj, json, entetes, vuExpire, get, post, BOUTON, LIEN,
+      connecte: () => !!window.DashTfb.etat(st.shop).connecte,
+      /** La fenêtre de connexion du compte du magasin ; `suite()` une fois connecté. */
+      connecter: suite => window.DashTfb.ouvrir(st.shop, st.api, suite),
+      /** La carte « en lecture » (classe `cai-vide` par défaut). */
+      attente: (t, cls) => `<div class="${cls || 'cai-vide'} card">${esc(t)}</div>`,
+      /** La carte d'un refus : le texte, « Connecter le compte » si `avecBouton`, « Relire », puis `suite` (HTML). */
+      refus: (texte, avecBouton, suite, pre) => `<section class="card ${pre || 'cai'}-refus"><p>${esc(texte)}</p><div class="${pre || 'cai'}-acts">${avecBouton ? BOUTON : ''}<button type="button" class="btn" data-act="relire">Relire</button></div>${suite || ''}</section>`,
+    };
+  }
+
   window.DashTfb = {
+    client,
+    esc,
+    maj,
     /** L'en-tête du jeton, et le même jeton dans un cookie court (5 min) : il passe même si l'en-tête se perd en route. */
     entetes(shop, api) { return jeton(String(shop), api).then(j => { cuire(String(shop), j); return j ? { 'X-TFB-Jeton': j } : {}; }); },
     /** Le contrôle d'après connexion (GET /dashboard/tfb/etat) : le serveur reçoit-il le jeton, que répond TF Buddy avec lui ? */
@@ -183,6 +228,17 @@
     deconnecter(shop, api) {
       const s = lire(String(shop)); ecrire(String(shop), null); cuire(String(shop), null);
       return s && s.renouvellement ? poster(api, '/dashboard/tfb/deconnexion', { shop: String(shop), renouvellement: s.renouvellement }).catch(() => null) : Promise.resolve(null);
+    },
+    /** Changer le PIN de la personne connectée : après un renouvellement en cours (TF Buddy fait tourner son jeton). */
+    changerPin(shop, api, pins) {
+      shop = String(shop);
+      return Promise.resolve(enCours[shop]).catch(() => null).then(() => {
+        const s = lire(shop);
+        if (!s || !s.renouvellement) { const e = new Error('La session TF Buddy a expiré : reconnectez le compte du magasin.'); e.expire = true; throw e; }
+        return poster(api, '/dashboard/tfb/pin', { shop, renouvellement: s.renouvellement, actuel: pins.actuel, nouveau: pins.nouveau, confirmation: pins.confirmation })
+          .then(d => { const j = Object.assign({}, s, d.jetons); if (!j.expireSession) { j.expireSession = s.expireSession; } ecrire(shop, j); cuire(shop, j.acces); return { texte: d.texte }; })
+          .catch(e => { if (e.expire) { ecrire(shop, null); cuire(shop, null); } throw e; });
+      });
     },
     /** Une réponse du serveur dit la session du magasin périmée : on l'oublie. */
     oublier(shop) { ecrire(String(shop), null); cuire(String(shop), null); },

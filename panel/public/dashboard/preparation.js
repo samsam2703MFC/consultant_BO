@@ -14,12 +14,18 @@
  * reglages}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js). Rien n'est gardé au cockpit.
  * Mise en page de la Caisse (caisse.css, .cai-*), plus preparation.css (.prp-*). Sobre : la couleur du texte dit l'état.
  *
- * `window.DashPrepa.racine(shop, {apiBase, date})` rend l'élément du module, gardé d'un rendu à l'autre (la date est
- * celle de la barre de Commandes) ; `nouvelle()` ouvre la saisie d'une commande ; `relire()` relit.
+ * `window.DashPrepa.racine(shop, {apiBase, date, onCompte})` rend l'élément du module, gardé d'un rendu à l'autre (la date
+ * est celle de la barre de Commandes ; `onCompte(n)` reçoit les commandes à préparer aujourd'hui, le nombre du rail) ;
+ * `nouvelle()` ouvre la saisie d'une commande ; `relire()` relit ; `ouvrirCommande(id)` ouvre une commande (la Liste y
+ * renvoie : « Changer l'état dans la Préparation »).
+ *
+ * Un état, un calcul (03/12/2026, audit des doublons, point 5 ; docs/maquettes/commandes-un-etat) : l'état, ses mots, sa
+ * couleur (`etatTexte`, `ton`), le retard et « à préparer » viennent du serveur (panel/src/commandes_etat.php), la même
+ * règle que la Liste ; « À produire » se compte sur les commandes à préparer. Les changements d'état ne se font qu'ici.
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 3 : d }).replace(/\s/g, ' ');
   const fE = n => nf(n, 2) + ' €';
   const fD = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '—';
@@ -32,7 +38,8 @@
   const nombre = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); return t === '' ? null : (/^\d{1,5}(\.\d{1,3})?$/.test(t) ? +t : NaN); };
 
   /* Les états de TF Buddy (1 nouvelle, 5 en production, 2 prête, 3 remise, 4 pas retirée) ; « attente » : un paiement en
-   * ligne pas encore confirmé. La couleur du texte dit l'état ; pas de badge. */
+   * ligne pas encore confirmé. La couleur du texte dit l'état ; pas de badge. Le serveur donne `etatTexte` et `ton` (la
+   * règle commune) ; cette table n'est qu'un repli. */
   const ETATS = { nouvelle: ['à préparer', ''], production: ['en production', 'cai-bleu'], prete: ['prête', 'cai-ok'], remise: ['remise', 'cai-faible'],
     nonretiree: ['pas retirée', 'cai-ko'], attente: ['paiement en attente', 'cai-att'], inconnu: ['état inconnu', 'cai-att'] };
   const FILTRES = [['afaire', 'À préparer'], ['pretes', 'Prêtes'], ['remises', 'Remises'], ['toutes', 'Toutes']];
@@ -40,22 +47,24 @@
     : f === 'remises' ? (c.etat === 'remise' || c.etat === 'nonretiree') : true;
 
   const st = { shop: null, api: '../api/cockpit', el: null, date: null, D: null, err: null, lit: 0, msg: null, busy: false,
-    filtre: 'afaire', source: '', q: '', ouvert: null, geste: null, coupure: null, saisie: null };
+    filtre: 'afaire', source: '', q: '', ouvert: null, geste: null, coupure: null, saisie: null, onCompte: null, viser: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok || j.ok === false) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const get = (p, prm) => tfb().then(h => fetch(st.api + '/dashboard/preparation/' + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(),
-    { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const post = (action, corps) => tfb().then(h => fetch(st.api + '/dashboard/preparation/' + action, { method: 'POST', credentials: 'same-origin',
-    headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
+  const C = window.DashTfb.client(st, { prefixeGet: '/dashboard/preparation/', prefixePost: '/dashboard/preparation/', okFaux: true });
+  const { get, post } = C;
+  const tfb = C.entetes;
 
   function charger() {
     const date = st.date; st.lit++; st.err = null; rendre();
-    return get('jour', { date }).then(D => { if (date === st.date) { st.D = D; } })
+    return get('jour', { date }).then(D => {
+      if (date !== st.date) { return; }
+      st.D = D;
+      // Le nombre du rail : ce que montre « à préparer » ici, le même calcul que la Liste (commandes_etat.php).
+      if (st.onCompte && D && D.ok && D.date === AUJ() && D.resume) { st.onCompte(D.resume.aPreparer); }
+    })
       .catch(e => { if (date === st.date) { st.err = e.message; st.D = e.corps && e.corps.refus ? e.corps : null; } })
-      .finally(() => { st.lit--; rendre(); });
+      .finally(() => { st.lit--; rendre(); viser(); });
   }
   /** Une écriture : le message, puis la relecture du jour ; un conflit (relire) relit aussi. */
   function ecrire(action, corps, texte, apres) {
@@ -69,22 +78,29 @@
 
   /* ── Les morceaux ───────────────────────────────────────────────────────────────────────────────────────────── */
   const seg = (act, L, on) => `<div class="seg cai-seg" role="group">${L.map(([k, l]) => `<button type="button" class="${String(k) === String(on) ? 'is-on' : ''}" data-act="${act}" data-v="${esc(k)}">${l}</button>`).join('')}</div>`;
-  const magasinConnecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
-  const sansMagasin = quoi => magasinConnecte() || !window.DashTfb ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
+  const magasinConnecte = C.connecte;
+  const sansMagasin = quoi => magasinConnecte() ? '' : `<p class="cai-aide cai-att">Pour ${quoi}, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button></p>`;
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
     const t = String(m.err || m.texte || '');
-    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(t.charAt(0).toUpperCase() + t.slice(1))}${m.corps && m.corps.refus && window.DashTfb ? ' <button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(t.charAt(0).toUpperCase() + t.slice(1))}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus() {
     const texte = st.err || (st.D && (st.D.texte || st.D.motif)) || 'TF Buddy ne donne pas les commandes du jour.';
-    const connecter = window.DashTfb && !magasinConnecte() ? '<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : '';
-    return `<section class="card cai-refus"><p>${esc(texte)}</p><div class="cai-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="cai-aide">La préparation ne s’ouvre qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et les Produits.</p></section>`;
+    return C.refus(texte, !magasinConnecte(), `
+      <p class="cai-aide">La préparation ne s’ouvre qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et les Produits.</p>`);
   }
-  const etat = c => { const [t, k] = ETATS[c.etat] || ETATS.inconnu; return `<span class="${k}">${t}</span>`; };
-  const enRetard = c => st.D.date === AUJ() && (c.etat === 'nouvelle' || c.etat === 'production') && c.heure && c.heure < HEURE();
+  const etat = c => { const [t, k] = ETATS[c.etat] || ETATS.inconnu; return c.etatTexte ? `<span class="${c.ton ? 'cai-' + esc(c.ton) : ''}">${esc(c.etatTexte)}</span>` : `<span class="${k}">${t}</span>`; };
+  const enRetard = c => c.retard != null ? !!c.retard : st.D.date === AUJ() && (c.etat === 'nouvelle' || c.etat === 'production') && c.heure && c.heure < HEURE();
+  /** Une commande demandée par la Liste : ouverte, sous les yeux (une fois la journée lue). */
+  function viser() {
+    if (st.viser == null || !st.D || !st.el) { return; }
+    if (!st.D.ok || !Array.isArray(st.D.commandes)) { st.viser = null; return; }
+    if (!commande(st.viser)) { st.msg = { err: `la commande n° ${st.viser} n’est pas dans la préparation de ce jour` }; st.viser = null; rendre(); return; }
+    st.ouvert = st.viser; st.viser = null; st.filtre = 'toutes'; st.source = ''; st.q = ''; rendre();
+    const l = st.el.querySelector('.cai-ouv'); if (l) { l.scrollIntoView({ block: 'center' }); }
+  }
   const quantite = l => l.piece ? nf(l.quantite, 0) : nf(l.quantite, 3) + ' kg';
   const nomLigne = l => esc(l.nom) + (l.portion ? ` <span class="cai-faible">${esc(l.portion)}</span>` : '');
 
@@ -307,7 +323,7 @@
     const S = st.saisie;
     switch (act) {
       case 'relire': st.msg = null; charger(); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { st.msg = null; charger(); }); } break;
+      case 'tfb-connecter': C.connecter(() => { st.msg = null; charger(); }); break;
       case 'filtre': st.filtre = v; rendre(); break;
       case 'source': st.source = v; rendre(); break;
       case 'ouvrir': st.ouvert = st.ouvert === id ? null : id; st.geste = null; rendre(); break;
@@ -390,7 +406,7 @@
   window.DashPrepa = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api;
+      st.api = o.apiBase || st.api; st.onCompte = o.onCompte || st.onCompte;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: null, err: null, msg: null, ouvert: null, geste: null, coupure: null, saisie: null, date: null, filtre: 'afaire', source: '', q: '' });
         st.el = document.createElement('div'); st.el.className = 'cai-module prp-module';
@@ -402,6 +418,8 @@
     },
     nouvelle() { if (st.el) { nouvelleSaisie(); } },
     relire() { if (st.el && !st.saisie) { charger(); } },
+    /** Ouvrir une commande du jour regardé (depuis la Liste) : tous les filtres levés, son détail et ses pas d'état. */
+    ouvrirCommande(id) { if (st.el) { st.saisie = null; st.geste = null; st.viser = +id; if (!st.lit) { viser(); } } },
     occupe: () => !!(st.saisie || st.geste || st.coupure || st.busy),
   };
 })();

@@ -1,0 +1,48 @@
+/* Dashboard magasin › la roue › Réglages TF Buddy (03/12/2026, reglages.js). La mise en page est celle de la Caisse
+ * (caisse.css, .cai-*) ; ici, ce qui est propre aux réglages (.rgl-*). Sobre : pas de badge, la couleur du texte dit l'état
+ * (vert actif, bleu essai, ocre à faire, bordeaux en retard ou suspendu). */
+.rgl-module { display: block; }
+.rgl .cai-tete { margin-bottom: 14px; }
+.rgl-carte { padding: 16px 18px; margin: 0 0 14px; }
+.rgl-h { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.rgl-h + .rgl-t, .rgl-carte .rgl-h:not(:first-child) { margin-top: 16px; }
+.rgl-intro { margin: 0 0 12px; }
+.rgl-p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.rgl-ligne { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.rgl-entre { justify-content: space-between; margin-bottom: 6px; }
+.rgl-entre .rgl-h { margin: 0; }
+.rgl-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rgl-t th { text-align: left; font-weight: 400; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+.rgl-t td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rgl-t tr:last-child td { border-bottom: 0; }
+.rgl-t .num { text-align: right; white-space: nowrap; }
+.rgl-fiche th { width: 38%; text-transform: none; letter-spacing: 0; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+.rgl-liens a { margin-left: 10px; white-space: nowrap; color: var(--ink); }
+.rgl-case { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; margin: 0 0 12px; cursor: pointer; }
+.rgl-case small { display: block; margin-top: 2px; }
+.rgl-jours { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; }
+.rgl-jour { margin: 0 0 6px; }
+.rgl-prix { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.rgl-champ { display: grid; gap: 4px; margin: 0 0 12px; }
+.rgl-champ input, .rgl-champ textarea { font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.rgl-champ textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
+.rgl-prix .rgl-champ input { width: 96px; text-align: right; }
+.rgl-eur { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.rgl-large input, .rgl-large textarea { width: 100%; box-sizing: border-box; }
+.rgl-pin input { width: 120px; letter-spacing: .3em; }
+.rgl-deux { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: start; }
+@media (max-width: 1100px) { .rgl-deux { grid-template-columns: 1fr; } }
+.rgl-barre { margin-bottom: 14px; }
+.rgl-vars { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 14px; }
+.rgl-var { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #1f5f8b; }
+.rgl-msg { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+.rgl-obj { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.rgl-obj .cai-lab { margin-right: 8px; }
+.rgl-copies { font-size: 12px; margin-bottom: 8px; }
+.rgl-corps { white-space: pre-wrap; margin-bottom: 10px; }
+.rgl-corps:last-child { margin-bottom: 0; }
+.rgl-mien { border-left: 2px solid var(--prize-ink); padding-left: 10px; }
+.rgl-moi .rgl-nom { font-size: 18px; color: var(--ink); margin-bottom: 2px; }
+.rgl-licence b { font-weight: 600; }
+.rgl .cai-ok { color: var(--green); }
+.rgl .cai-bleu { color: #1f5f8b; }

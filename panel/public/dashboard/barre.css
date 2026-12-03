@@ -1,0 +1,52 @@
+/* Dashboard magasin › la barre du haut : Rechercher et Notifications (03/12/2026, barre.js, module 14 du transfert).
+ * Deux boutons à droite du titre de la page ; le panneau ouvert sous eux, hors de #dash. Sobre : pas de badge, la couleur
+ * du texte dit l'état (bordeaux : à lire, urgent ; ocre : important ; vert : bonne nouvelle). */
+.bar-place, .bar { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
+.db-nav--rail .bar { order: 5; }
+.bar-b { box-sizing: border-box; height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.bar-b svg { width: 16px; height: 16px; color: #5c5852; }
+.bar-b:hover, .bar-b.on { border-color: #cfc6ba; background: var(--paper, #f7f3ed); }
+.bar-b:focus-visible { outline: 2px solid var(--prize-ink); outline-offset: 1px; }
+.bar-n { font-weight: 600; color: var(--stop); }
+.bar-pan { position: fixed; z-index: 60; width: min(540px, calc(100vw - 24px)); max-height: min(72vh, 680px); overflow: auto; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 48px rgba(40, 30, 20, .16); font-size: 13px; color: var(--ink); }
+.bar-pan[data-quoi="n"] { width: min(460px, calc(100vw - 24px)); }
+.bar-champ { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: #fff; border-bottom: 1px solid var(--line); }
+.bar-champ svg { width: 17px; height: 17px; color: var(--muted); flex: 0 0 17px; }
+.bar-champ input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 14px; background: transparent; color: var(--ink); min-width: 0; }
+.bar-corps { padding: 10px 14px 12px; }
+.bar-aide { margin: 6px 0; color: var(--muted); line-height: 1.5; }
+.bar-faible { color: var(--faint, #9a948c); font-weight: 400; }
+.bar-ko { color: var(--stop); }
+.bar-att { color: var(--prize-ink); }
+.bar-ok { color: var(--green); }
+.bar-seg { margin: 2px 0 10px; }
+.bar-seg button[disabled] { opacity: .45; cursor: default; }
+.bar-liste, .bar-nots { list-style: none; margin: 0; padding: 0; }
+.bar-res { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 9px 10px; margin: 0; border: 0; border-radius: 8px;
+  background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.bar-res:hover, .bar-res.on { background: var(--paper, #f7f3ed); }
+.bar-res-t { display: grid; gap: 2px; min-width: 0; }
+.bar-res-t b { font-weight: 500; overflow-wrap: anywhere; }
+.bar-res-t small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.bar-res-k { flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 1px; }
+.bar-tete { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.bar-tete b { font-weight: 600; font-size: 14px; }
+.bar-msg { margin: 8px 0; }
+.bar-not { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bar-not:last-child { border-bottom: 0; }
+.bar-not-t { font-weight: 600; line-height: 1.35; }
+.bar-mot { font-weight: 600; }
+.bar-not p { margin: 4px 0 6px; line-height: 1.5; color: #3b3631; white-space: pre-line; }
+.bar-not--lue .bar-not-t { font-weight: 500; }
+.bar-not--lue p { color: var(--muted); }
+.bar-not-p { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.bar-acts { display: inline-flex; gap: 12px; align-items: center; }
+.bar-lien { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.bar-lien[disabled] { color: var(--muted); text-decoration: none; cursor: default; }
+.bar-hist { padding: 10px 0 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.bar-vide { padding: 8px 0; display: grid; gap: 10px; justify-items: start; line-height: 1.5; }
+.bar-vide p { margin: 0; }
+@media (max-width: 1300px) { .bar-b span { display: none; } .bar-b { padding: 0 10px; } }
+@media print { .bar, .bar-pan { display: none; } }

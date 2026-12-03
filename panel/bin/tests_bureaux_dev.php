@@ -218,5 +218,32 @@ verifie('la tournée de Corbais telle que le webshop la publie', $t === ['id' =>
 $t = bdvTourneeLigne(['id' => 4, 'tour' => 'Halle'], null);
 verifie('sans détail : le nom seulement, rien d’inventé', $t['detail'] === false && $t['jours'] === [] && $t['limite'] === '' && $t['de'] === '' && $t['creneaux'] === []);
 
+echo "Les demandes hors zone, un seul endroit (doublon 2)\n";
+$copie = static fn (int $id, string $le, string $email, string $cp, array $d = [], string $statut = 'hors_zone', ?int $office = null, array $err = []) => ['id' => $id, 'source' => 'hors_zone', 'statut' => $statut, 'le' => $le,
+    'email' => $email, 'cp' => $cp, 'ville' => 'Jumet', 'societe' => 'Copie SRL', 'personnes' => 20, 'd' => $d + ['request_key' => 'SECRETCLE123', 'origine' => 'landing', '_tfbuddy' => 'ok', 'distance' => 3.8],
+    'erreurs' => $err, 'officeId' => $office];
+$orig = [
+    ['id' => 31, 'cp' => '6040', 'ville' => 'Jumet', 'societe' => 'Atelier Exemple', 'personnes' => 45, 'email' => 'accueil@exemple.be', 'mail' => 'sent', 'statut' => 'new', 'recue' => '2026-12-02 10:14'],
+    ['id' => 28, 'cp' => '6040', 'ville' => 'Jumet', 'societe' => 'Atelier Exemple', 'personnes' => 45, 'email' => 'accueil@exemple.be', 'mail' => 'sent', 'statut' => 'reviewing', 'recue' => '2026-11-20 09:00'],
+    ['id' => 24, 'cp' => '6001', 'ville' => '', 'societe' => '', 'personnes' => null, 'email' => 'direction@exemple.be', 'mail' => null, 'statut' => 'contacted', 'recue' => '2026-11-19 11:05'],
+    ['id' => 19, 'cp' => '5060', 'ville' => 'Sambreville', 'societe' => 'Logistique', 'personnes' => 60, 'email' => 'rh@exemple.be', 'mail' => 'sent', 'statut' => 'closed', 'recue' => '2026-11-08 14:40'],
+];
+$C = [$copie(501, '2026-12-02 10:14', 'Accueil@Exemple.be', '6040'), $copie(504, '2026-11-19 11:05', 'direction@exemple.be', '6001', ['origine' => 'webshop'], 'reprise', 41),
+    $copie(503, '2026-12-03 08:20', 'contact@gilly.be', '6060', ['_tfbuddy' => 'refus'], 'hors_zone', null, ['TF Buddy ne répond pas'])];
+$L = bdvHorsZoneFusion($orig, $C);
+$parTfb = []; foreach ($L as $l) { if ($l['tfb']) { $parTfb[$l['tfb']['id']] = $l; } }
+verifie('une ligne par demande : 4 originaux, 1 copie seule', count($L) === 5 && count(array_filter($L, static fn ($l) => $l['tfb'] === null)) === 1);
+verifie('la copie va à l’original de même e-mail (casse ignorée) et code postal, le plus proche dans le temps', ($parTfb[31]['copie']['id'] ?? 0) === 501 && $parTfb[28]['copie'] === null);
+verifie('l’original garde son statut ; la copie apporte l’origine et la distance', $parTfb[31]['tfb']['statut'] === 'new' && $parTfb[31]['copie']['origine'] === 'landing' && $parTfb[31]['copie']['distance'] === 3.8 && $parTfb[31]['ouverte']);
+verifie('ville et société manquantes à l’original : prises à la copie', $parTfb[24]['ville'] === 'Jumet' && $parTfb[24]['societe'] === 'Copie SRL' && $parTfb[24]['personnes'] === 20);
+verifie('copie reprise ou original clôturé : fermée ; ouvertes sinon', !$parTfb[24]['ouverte'] && !$parTfb[19]['ouverte'] && $parTfb[28]['ouverte']);
+$seule = array_values(array_filter($L, static fn ($l) => $l['tfb'] === null))[0];
+verifie('la copie que TF Buddy n’a pas : pas reçue, avec la raison, ouverte', $seule['copie']['id'] === 503 && $seule['copie']['recue'] === false && $seule['copie']['erreurs'] === ['TF Buddy ne répond pas'] && $seule['ouverte']);
+verifie('jamais la clé d’envoi ni les données brutes de la copie', !str_contains(json_encode($L), 'SECRETCLE') && !isset($L[0]['copie']['d']));
+verifie('les plus récentes d’abord', array_column($L, 'le') === ['2026-12-03 08:20', '2026-12-02 10:14', '2026-11-20 09:00', '2026-11-19 11:05', '2026-11-08 14:40'], json_encode(array_column($L, 'le')));
+$L2 = bdvHorsZoneFusion(null, $C);
+verifie('sans les originaux (pas de compte du magasin) : les copies seules', count($L2) === 3 && !array_filter($L2, static fn ($l) => $l['tfb'] !== null));
+verifie('sans le relais de la Boutique : les originaux ne se lisent pas, rien ne part', bdvInteretsTfb(3)['etat'] === 'sans');
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

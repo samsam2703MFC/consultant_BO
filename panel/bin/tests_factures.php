@@ -11,7 +11,7 @@ ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
  * Les clients et les tickets à facturer, les factures (payée, en retard, différée, Peppol, notes de crédit) et leur résumé,
  * la période, le mois de la facture et la date proposée, le bon de commande commun, les lignes d'une note de crédit (de 0
  * à la quantité facturée, la remise qui suit) ; puis les écritures (établir, payée, e-mail, Peppol, note de crédit,
- * relance), avec un TF Buddy en doublure (le compte du magasin : ce qui est envoyé, et à quel chemin) et sans ce compte
+ * relance ; les impayés d'un client, lus et comptés une fois pour Factures et pour sa fiche dans Clients), avec un TF Buddy en doublure (le compte du magasin : ce qui est envoyé, et à quel chemin) et sans ce compte
  * (refus, rien n'est envoyé).
  */
 
@@ -36,7 +36,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -214,6 +214,27 @@ verifie('relance d’une facture plus à payer : relire', $code === 409 && $E ==
 [$r, $code] = ecrit('relance', ['client' => 805, 'factures' => []]);
 verifie('relance sans facture : refusée', $code === 400);
 
+echo "Les impayés d’un client : Factures et sa fiche (doublon 8)\n";
+$fi = fn (int $id, string $ech, float $m, bool $payee = false) => facFacture(['id' => $id, 'id_shop' => 3, 'id_client' => 805, 'due_date' => $ech, 'invoice_value' => $m, 'was_paid' => $payee ? 1 : 0], [], '2026-12-03');
+$Rs = facImpayesResume([$fi(1, '2026-11-13', 94.4), $fi(2, '2026-12-03', 204.8), $fi(3, '2026-12-25', 110.0), $fi(4, '2026-10-01', 50.0, true), $fi(5, '', 12.5)]);
+verifie('résumé : l’échu et l’à échoir à part, le jour de l’échéance à échoir, une payée ignorée, sans échéance à échoir',
+    $Rs === ['n' => 4, 'montant' => 421.7, 'echu' => ['n' => 1, 'montant' => 94.4], 'aEchoir' => ['n' => 3, 'montant' => 327.3]], json_encode($Rs));
+verifie('résumé vide : zéro partout', facImpayesResume([]) === ['n' => 0, 'montant' => 0.0, 'echu' => ['n' => 0, 'montant' => 0.0], 'aEchoir' => ['n' => 0, 'montant' => 0.0]]);
+$_GET = ['shop' => '3', 'client' => '805']; http_response_code(200);
+$ri = facRoute('GET', '/dashboard/factures/impayees');
+verifie('GET /dashboard/factures/impayees : les factures et leur résumé', ($ri['ok'] ?? false) && count($ri['factures']) === 1 && $ri['resume']['echu'] === ['n' => 1, 'montant' => 152.4] && !isset($ri['montant']), json_encode($ri));
+$GLOBALS['rep']['GET /shops/3/clients/805'] = [200, ['client' => ['id' => 805, 'is_b2b' => 1, 'company_name' => 'Centre de formation Horizon', 'tax_number' => 'BE0789114256'],
+    'profile' => ['credit_enabled' => 1, 'credit_limit' => '1000']]];
+$_GET = ['shop' => '3', 'id' => '805']; http_response_code(200);
+$fc = ep_clients_fiche();
+verifie('la fiche : les impayés de Factures, même lecture, même calcul', ($fc['impayes']['resume'] ?? null) === $ri['resume'] && ($fc['impayes']['factures'] ?? null) === $ri['factures'], json_encode($fc['impayes'] ?? $fc));
+verifie('la fiche : le crédit utilisé = le total des impayés', ($fc['credit']['utilise'] ?? null) === 152.4 && ($fc['credit']['pct'] ?? null) === 15.2, json_encode($fc['credit'] ?? null));
+verifie('la fiche ne lit plus /clients/{id}/invoices', !array_key_exists('factures', $fc) && !isset($GLOBALS['rep']['GET /shops/3/clients/805/invoices']));
+$GLOBALS['rep']['GET /shops/3/clients/805/unpaid-invoices'] = [500, ['description' => 'BOOM']];
+$fc = ep_clients_fiche();
+verifie('impayés illisibles : la fiche le dit, sans crédit inventé', $fc['impayes'] === null && str_contains((string) $fc['impayesMotif'], 'ne rend pas') && !isset($fc['credit']), json_encode([$fc['impayesMotif'] ?? null, $fc['credit'] ?? 'absent']));
+$GLOBALS['rep']['GET /shops/3/clients/805/unpaid-invoices'] = [200, ['data' => [$brut]]];
+
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;
 foreach ([['etablir', ['type' => 'facture', 'client' => 802, 'tickets' => [2], 'date' => $auj]], ['payee', ['id' => 6008, 'date' => $auj]], ['email', ['id' => 6008]],
@@ -223,6 +244,12 @@ foreach ([['etablir', ['type' => 'facture', 'client' => 802, 'tickets' => [2], '
 }
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 9;
+[$r, $code, $env] = ecrit('peppol', ['id' => 501]);
+verifie('le compte d’un autre magasin : Peppol refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('relance', ['client' => 4, 'factures' => [501], 'ton' => 'aimable']);
+verifie('le compte d’un autre magasin : relance refusée', $code === 403 && $env === []);
+unset($GLOBALS['shopJeton']);
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
