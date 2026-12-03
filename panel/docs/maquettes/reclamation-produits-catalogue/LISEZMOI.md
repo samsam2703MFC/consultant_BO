@@ -10,11 +10,11 @@ Il en manque au moins 67 parmi les matières des produits vendus ces 30 derniers
 `/verification/recettes/matieres?shop=2`, 03/12/2026) : les tartes 28 Ø, Brownies, Brookie, Cougnou Nature, les sauces en
 poche de Berdiff, les Melocake de la centrale, les crèmes glacées Rawette, les chocolats CDT…
 
-| Planche | Avant | Après (proposé) |
+| Planche | Avant | Après (validé le 03/12/2026) |
 |---|---|---|
 | `planche.png` (`avant.png`, `apres.png`) | « cinna » : « Aucun produit ne contient « cinna » » | « cinna » : Cinnamon rolls · SLFood · SKU 2580156 · pcs |
 
-## La correction proposée
+## La correction (faite le 03/12/2026, test : `php panel/bin/tests_reclamation_refs.php`)
 
 Côté serveur seulement, dans `rcRefsMagasin` : pour chaque fournisseur, lire aussi `catalog-mappings` et ajouter les
 matières qui n'y sont pas déjà, avec le SKU du catalogue (`catalog_product_sku`), le nom de la matière du magasin
