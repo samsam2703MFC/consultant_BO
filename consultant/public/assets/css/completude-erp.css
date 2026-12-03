@@ -1,0 +1,80 @@
+/* Complétude ERP › les jauges (29/11/2026, maquette consultant/docs/maquettes/completude-erp). Préfixe cj-. */
+.cj-etat{padding:18px 20px;color:var(--muted-2)}
+.cj-etat.ko{color:var(--danger)}
+.cj-intro{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--muted-2)}
+.cj-intro b{color:var(--ink)}
+.cj-t{margin:18px 0 8px;font-size:12px;font-weight:400;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cj-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cj{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
+.cj-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cj-h span{font-size:14px}
+.cj-h b{font-size:22px;font-weight:700}
+.cj-h b.ok{color:var(--green)}
+.cj-h b.or{color:var(--prize-ink)}
+.cj-h b.ko{color:var(--stop)}
+.cj-bar{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.cj-bar span{display:block;height:100%}
+.cj-bar .ok{background:var(--green)}
+.cj-bar .or{background:var(--prize)}
+.cj-bar .ko{background:var(--stop)}
+.cj-m{margin:0;font-size:12px;color:var(--muted-2)}
+.cj-m b{color:var(--ink);font-weight:400}
+.cj ol{margin:0;padding:0;list-style:none;font-size:12px}
+.cj li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.cj li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.cj li em{font-style:normal;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cj-go{align-self:flex-start;margin-top:auto}
+
+/* Les marges brutes par catégorie (29/11/2026, maquette marges-categories.png). Préfixe mg-. */
+.mg-band{display:flex;flex-wrap:wrap;gap:10px 32px;align-items:flex-end;padding:14px 18px;margin-bottom:10px}
+.mg-band span{display:block;font-size:12px;color:var(--muted)}
+.mg-band b{font-size:20px;font-weight:700}
+.mg-band b.ok,.mg-mag b.ok{color:var(--green)}
+.mg-band b.or,.mg-mag b.or{color:var(--prize-ink)}
+.mg-band b.ko,.mg-mag b.ko{color:var(--stop)}
+.mg-band em{display:block;font-style:normal;font-size:11px;color:var(--muted)}
+.mg-mag{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 16px}
+.mg-mag span{display:inline;font-size:12px;color:var(--muted-2)}
+.mg-mag b{font-size:13px}
+.mg-tab{padding:0;overflow-x:auto}
+.mg-tab table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.mg-tab th{text-align:left;font-weight:400;font-size:12px;color:var(--muted);padding:9px 12px;background:var(--table-head);border-bottom:1px solid var(--line);white-space:nowrap}
+.mg-tab td{padding:7px 12px;border-bottom:1px solid var(--line)}
+.mg-tab td b{font-weight:400}
+.mg-tab td small{display:block;font-size:11px;color:var(--muted)}
+.mg-tab .num{text-align:right;white-space:nowrap}
+.mg-tab .mu{color:var(--muted)}
+.mg-tab .ok{color:var(--green)}
+.mg-tab .or{color:var(--prize-ink)}
+.mg-tab .ko{color:var(--stop)}
+.mg-tab .g{color:var(--prize-ink)}
+.mg-tab td.barre{width:26%;min-width:140px}
+.mg-tab tbody td:first-child{min-width:190px}
+.mg-tab thead th:nth-child(2),.mg-tab th.px{white-space:normal;line-height:1.25}
+.mg-tab td.px b{display:block}
+.mg-tab td.px small{text-align:right;white-space:nowrap}
+.mg-tab .piste{position:relative;display:block;height:14px}
+.mg-tab .piste .b{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}
+.mg-tab .piste .t{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.mg-tab th .mg-leg{display:inline;margin-left:6px;font-size:11px}
+.mg-tab th .mg-leg i.c{display:inline-block;width:9px;height:9px;border-radius:2px}
+.mg-tab th .mg-leg i.trait{display:inline-block;width:2px;height:11px;background:var(--ink);margin-left:6px}
+.mg-tab tr.reste td{color:var(--muted-2)}
+.mg-tab tr.tot td{font-weight:700;background:var(--total-line)}
+.mg-tab tr.tot td b{font-weight:700}
+
+/* Les produits, marge technique 2,85 (29/11/2026, maquette produits-coef-apres.png). Préfixe mp-. */
+.mp-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.mp-f{font-size:12px;color:var(--muted-2)}
+.mp-f select{font:inherit;font-size:12px;margin:0 4px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.mp-tab th{white-space:normal;line-height:1.25}
+.mp-lien{padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--accent);cursor:pointer}
+.mp-tab td small .mp-lien{font-size:11px}
+.mp-v{margin-top:10px;padding:12px 16px;font-size:12px;color:var(--muted-2)}
+.mp-v p{margin:0 0 6px}
+.mp-v b{color:var(--ink);font-weight:400}
+.card.mp-v ul{margin:0 0 8px;padding:0;list-style:none}
+.card.mp-v li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:3px 0;border-top:1px solid var(--line);font-size:12px;line-height:1.5}
+.mp-v li span{color:var(--ink)}
+.mp-v li em{font-style:normal;color:var(--stop);font-variant-numeric:tabular-nums}
+

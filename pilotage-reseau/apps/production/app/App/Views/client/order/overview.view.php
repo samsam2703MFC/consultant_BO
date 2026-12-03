@@ -406,27 +406,37 @@
                 })
                 .then(data => {
                     Swal.close(); // Zamknięcie loadera
-                    if (data.ok) {
-                        Swal.fire(
-                            'Sukces',
-                            data.message || 'Zamówienia zostały pomyślnie pobrane.',
-                            'success'
-                        ).then(() => {
-                            location.reload(); // Odświeżenie strony
-                        });
-                    } else {
-                        Swal.fire(
-                            'Błąd',
-                            data.message || 'Wystąpił błąd podczas pobierania zamówień.',
-                            'error'
-                        );
+                    // [445] Bilan ligne par ligne (commandes refusées et boutiques en erreur, avec la raison) ;
+                    // avertissement s'il y a un échec, information si un passage est déjà en cours.
+                    // [448] Réponse sans bilan (page HTML, proxy, session expirée, serveur en mise à jour) : une erreur avec sa
+                    // cause probable, jamais « Sukces » ni un message vide.
+                    if (!data.message && (!data.ok || !data.report)) {
+                        const st = data.status || 0;
+                        data.ok = false;
+                        data.message = (st === 401 || st === 403 || (st >= 200 && st < 300))
+                            ? 'Sesja wygasła albo brak uprawnień — odśwież stronę i zaloguj się ponownie (HTTP ' + st + ').'
+                            : (st === 502 || st === 503 || st === 504)
+                                ? 'Serwer nie odpowiedział na czas (HTTP ' + st + ') : sklepy odpowiadają zbyt wolno albo serwer jest właśnie aktualizowany. Spróbuj ponownie za kilka minut ; szczegóły : Stan wysyłek › Sklepy.'
+                                : 'Błąd serwera (HTTP ' + st + ') — pobieranie nie zostało wykonane. Szczegóły : Stan wysyłek › Sklepy.';
                     }
+                    const r = data.report || {};
+                    const warn = data.ok && ((r.failed || 0) > 0 || (r.errors || []).length > 0);
+                    const html = String(data.message || (data.ok ? 'Zamówienia zostały pobrane.' : 'Wystąpił błąd podczas pobierania zamówień.'))
+                        .replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])).replace(/\n/g, '<br>');
+                    Swal.fire({
+                        title: data.busy ? 'Pobieranie trwa' : (data.ok ? (warn ? 'Pobrano — z błędami' : 'Sukces') : 'Błąd'),
+                        html: '<div style="text-align:left">' + html + '</div>',
+                        icon: data.busy ? 'info' : (data.ok ? (warn ? 'warning' : 'success') : 'error'),
+                    }).then(() => {
+                        if (data.ok) location.reload(); // Odświeżenie strony
+                    });
                 })
                 .catch(error => {
                     Swal.close(); // Zamknięcie loadera
+                    // [448] Pas de réponse du tout (réseau coupé, serveur injoignable) : dit tel quel.
                     Swal.fire(
                         'Błąd',
-                        'Wystąpił błąd podczas pobierania zamówień.',
+                        'Brak połączenia z serwerem — sprawdź internet i spróbuj ponownie. (' + (error && error.message ? error.message : 'sieć') + ')',
                         'error'
                     );
                     console.error('Error:', error);

@@ -121,6 +121,15 @@ function vfHorsRecette(): array
     return is_array($h) ? array_fill_keys(array_map('strval', array_keys($h)), true) : [];
 }
 
+/** Un nom de matière ramené à l'essentiel, pour reconnaître la même matière sous deux fiches : minuscules, sans accents ni ponctuation. */
+function vfNomNormal(string $nom): string
+{
+    $n = mb_strtolower(trim($nom));
+    $n = strtr($n, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'í' => 'i',
+        'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u', 'ÿ' => 'y', 'ñ' => 'n', 'œ' => 'oe', 'æ' => 'ae', 'ø' => 'o']);
+    return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $n));
+}
+
 function vfMediane(array $v): ?float
 {
     $v = array_values(array_filter($v, static fn ($x) => $x !== null));
@@ -605,6 +614,9 @@ function vfRegles(array $mags, array $V, array $D, array $R, array $M, array $S,
     // Les matières en stock que n'emploie aucune recette vendue — seulement quand presque toutes les recettes sont lues.
     $nRid = count($aLire); $nLues = count(array_intersect_key($R, $aLire));
     $orphJuge = $nRid > 0 && $nLues / $nRid >= VF_RELUES_ORPH;
+    // Le résumé des matières (29/11/2026, Complétude ERP › « Matières reliées aux recettes ») : les mêmes données que la
+    // règle des orphelines, rien de relu. Jugé seulement quand presque toutes les recettes sont lues.
+    $resumeM = ['juge' => $orphJuge, 'enStock' => null, 'enRecette' => null, 'jamais' => null, 'top' => [], 'doublons' => []];
     if ($orphJuge) {
         $emploiId = []; $emploiNom = [];
         foreach (array_intersect_key($R, $aLire) as $r) {
@@ -631,6 +643,31 @@ function vfRegles(array $mags, array $V, array $D, array $R, array $M, array $S,
                 unset($f);
             }
         }
+        // Les matières en stock (hors emballage, hygiène… et hors celles marquées « hors recette ») : employées ou non.
+        $vusM = []; $noms = [];
+        foreach ($S as $ms) {
+            foreach ($ms as $m) {
+                $mid = (int) ($m['mid'] ?? 0); $nomM = (string) ($m['nom'] ?? '');
+                if (preg_match(VF_HORS_RECETTE, $nomM . ' ' . ($m['cat'] ?? '')) === 1) { continue; }
+                $cleM = $mid > 0 ? 'm' . $mid : mb_strtolower($nomM);
+                if (isset($hors['orph:' . $cleM])) { continue; }
+                $vusM[$cleM] = ($mid > 0 && isset($emploiId[$mid])) || isset($emploiNom[mb_strtolower($nomM)]);
+                if ($mid > 0) { $noms[vfNomNormal($nomM)][$mid] = $nomM; }
+            }
+        }
+        foreach (array_intersect_key($R, $aLire) as $r) {
+            foreach ((array) ($r['lignes'] ?? []) as $l) { $mid = (int) ($l['mid'] ?? 0); if ($mid > 0 && ($l['nom'] ?? '') !== '') { $noms[vfNomNormal((string) $l['nom'])][$mid] ??= (string) $l['nom']; } }
+        }
+        $orphs = array_values(array_filter($flags, static fn ($f) => $f['regle'] === 'orph'));
+        usort($orphs, static fn ($x, $y) => ($y['valeur'] ?? 0) <=> ($x['valeur'] ?? 0));
+        // Un doublon possible : la même matière sous deux fiches (deux identifiants, le même nom une fois les accents, la
+        // casse et la ponctuation retirés) — elle compterait deux fois dans le food cost.
+        $doublons = [];
+        foreach ($noms as $n => $parMid) { if ($n !== '' && count($parMid) > 1) { ksort($parMid); $doublons[] = ['noms' => array_values(array_unique(array_values($parMid))), 'mids' => array_keys($parMid)]; } }
+        usort($doublons, static fn ($x, $y) => strcmp(mb_strtolower($x['noms'][0]), mb_strtolower($y['noms'][0])));
+        $resumeM = ['juge' => true, 'enStock' => count($vusM), 'enRecette' => count(array_filter($vusM)), 'jamais' => count($vusM) - count(array_filter($vusM)),
+            'top' => array_map(static fn ($f) => ['nom' => (string) $f['nom'], 'valeur' => round((float) ($f['valeur'] ?? 0), 2)], array_slice($orphs, 0, 3)),
+            'doublons' => $doublons];
     }
 
     // La ligne finale : magasins, CA arrondi, rang.
@@ -682,6 +719,7 @@ function vfRegles(array $mags, array $V, array $D, array $R, array $M, array $S,
             })()],
         'parRegle' => $parRegle,
         'recettes' => ['vendues' => $nRid, 'lues' => $nLues, 'orphJugees' => $orphJuge],
+        'matieres' => $resumeM,
         'aLire' => array_diff_key($aLire, $R),
     ];
 }
@@ -716,6 +754,7 @@ function vfAnalyse(int $budget): array
     unset($l);
     $out = [
         'lignes' => $a['lignes'], 'total' => count($a['lignes']), 'couverture' => $a['couverture'], 'parRegle' => $a['parRegle'],
+        'matieres' => $a['matieres'] ?? null,
         'regles' => array_map(static fn ($c, $r) => ['code' => $c, 'nom' => $r[0], 'explication' => $r[1]], array_keys(VF_REGLES), array_values(VF_REGLES)),
         'recettes' => $a['recettes'] + ['aLire' => count($a['aLire']), 'luesCePassage' => $lues, 'complet' => $complet],
         'corrigees' => $a['depuis']['corrigees'],

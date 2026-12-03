@@ -410,3 +410,76 @@
 2026-11-28T21:11:47Z Mon catalogue : « 1 image » et « 2 images » (produits en grand, photo d'ambiance si un seul) dessinées et proposées ; la liste vide dit d'où viennent les catalogues de la marque
 2026-11-29T04:01:19Z Manuels du 29/11 : Trooper (README) et dashboard magasin (Mon catalogue, Clients › Particuliers, Fidélité › Cartes) (documentation seulement)
 2026-11-29T04:19:40Z SOP du dashboard magasin : article v1.13, SOP v1.10 (vitrine repliée par défaut, résumé du jour face à l'attendu, barre J−7 rose pâle, écart du duel en mots)
+2026-11-29T06:20:26Z Mon catalogue : les dessins du Marketing (couverture, illustrations de gamme, pictogrammes) et ses photos à une adresse que le navigateur du dashboard joint
+2026-11-29T06:23:42Z Réclamations fournisseur : une acceptée sans message est réglée, pas ouverte (seules NEW / IN_REVIEW restent ouvertes) ; « en vérification » nommé ; plus de « quantité acceptée 0 » avant la décision
+2026-11-29T06:51:38Z ERP Reklamacje : la décision envoyée au panel dit si elle est passée (badge « sklep nie przyjął decyzji », message du panel, n_complaint_shop_sync, migration 259) ; « Wyślij ponownie do sklepu », quantité dans l'unité du panel
+2026-11-29T07:04:15Z Trooper : économe (Sonnet 5.5, effort Élevé, contexte 100 000 jetons, budget du jour 3 $, dépenses dans le diagnostic)
+2026-11-29T07:14:41Z ERP Reklamacje : « Pobierz nowe » dit ce que les boutiques ont rendu (nouvelles, déjà là, échecs et leur raison, erreurs de récupération) au lieu de « Reklamacje zaktualizowane »
+2026-11-29T07:19:05Z Trooper : plafond de 3 € par jour, vérifié avant chaque appel à Claude
+2026-11-29T07:38:05Z ERP Reklamacje : « Decyzja spoza ERP » — décision envoyée au panel par la clé CMP-… d'une réclamation jamais reçue par l'ERP (migration 260, journal sur la page)
+2026-11-29T07:40:25Z Mon équipe : l'assistant de la semaine prend le CA N-1 × coefficient (tableau heures · budget 17–20 % · CA · commandes N-1), coupe d'abord dans les temps morts, et les horaires coupés (option, seuils par magasin)
+2026-11-29T07:58:35Z Audit du dashboard magasin : « Retirer de l'horaire de la semaine » renvoie vers « Absente ou en congé » ; l'assistant lit le vrai nombre d'inscrits à la carte de fidélité ; 629 lignes de code mort retirées (écran inchangé) ; la note du jour revient dans l'Opérationnel ; le plan d'action rebranché (notification, rail)
+2026-11-29T07:59:58Z Trooper : bouton Analyse complète et audit (demande expresse du PDG, plafond à part)
+2026-11-29T08:07:38Z Produits › Catégories et sections : la zone de production de chaque catégorie, écrite dans TF Buddy et relue (phase 2 du planning par section)
+2026-11-29T08:29:24Z Complétude ERP : les jauges et la section du rail ; l'assistant de la semaine tout par l'API de TF Buddy (plus de lecture de la copie de caisse)
+2026-11-29T08:58:07Z Dashboard magasin : le personnel en % du CA suit partout la règle de Mon équipe (17 / 20 / 22 %) et s'appelle « Personnel » ; dans les vues par heure, « marge après personnel » (la marge nette reste le résultat) ; Année en français ; 147 lignes de code mort retirées
+2026-11-29T09:07:14Z Complétude ERP v2 : « Matières reliées aux recettes » (matières en stock dans une recette vendue, doublons possibles) remplace Coût plausible et Coût sur achats réels
+2026-11-29T09:33:43Z Mon catalogue : « Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque (maquette catalogue-bon-commande validée)
+2026-11-29T10:20:01Z Trooper : il annonce combien de temps il va chercher et ce qu'il y a à faire pendant ce temps
+2026-11-29T10:28:17Z Trooper : les posts Facebook (brouillon, aperçu à l'écran, publication à la demande du PDG) par le module Social
+2026-11-29T10:35:58Z Trooper : les visuels des posts composés au design system seul, rendus en PNG (librsvg2-bin)
+2026-11-29T10:34:34Z Dashboard : « Bon de commande » dans le rail (Marketing) — le bon de la boutique, ses produits du webshop, une ou deux langues, retrait, contact, logo et QR obligatoire (maquette bon-de-commande validée ; Marketing v1.26)
+2026-11-29T10:45:55Z Trooper : il lit tout le module Social (social_lire)
+2026-11-29T10:51:19Z Trooper : les rôles (6 postes × 5 humeurs) selon la question, la matrice de qui fait quoi et rend compte de quoi
+2026-11-29T10:57:46Z Trooper : les personnages des postes (second jeu du design) à la place du robot
+2026-11-29T11:02:56Z Trooper : « Salut chef ! Moteurs chauds… », ton cynique façon Iago, plus de sapeur
+2026-11-29T11:07:49Z Trooper : « Hello, on est à N % de l'objectif aujourd'hui. Comment puis-je t'aider ? », ton Iago, plus de sapeur
+2026-11-29T11:08:40Z Bon de commande : l'aperçu quasi instantané — composé à chaque geste sans enregistrer (Marketing v1.27), le cadre ne se recharge plus
+2026-11-29T11:23:20Z Trooper : le poste deviné dès la question, erreurs de l'API en français
+2026-11-29T11:27:21Z Trooper : « présente tes postes » montre la fiche de l'équipe
+2026-11-29T12:09:44Z Trooper : au-delà de 100 % de l'objectif du jour, Troop danse
+2026-11-29T12:13:48Z Trooper : la danse passe 5 s en plein écran, puis Troop revient
+2026-11-29T12:24:59Z Trooper : la danse montre le pourcentage de l'objectif du jour
+2026-11-29T14:03:29Z Trooper : rangement — tables troop_ → ai_tro_ (migration 007), vérifications de livraison dans trooper/
+2026-11-29T14:15:00Z Trooper : migration 007 tolère le renommage fait par Troop pendant la livraison
+2026-11-29T14:23:04Z Trooper : back office, accès par l'ERP (PDG, consultants, franchisés), graphiques
+2026-11-29T14:24:56Z Trooper : la connexion trouve le type de compte d'après le téléphone
+2026-11-29T15:34:13Z Trooper : fiche des postes, 5 humeurs, formation continue ; graphiques au design system, fins
+2026-11-29T15:41:19Z Trooper : rapports des postes (chaque jour, chaque semaine, à la demande)
+2026-11-29T15:44:47Z Trooper : le rapport propre à chaque poste, tous les rapports d'un coup
+2026-11-29T15:49:06Z Trooper : rapports en tableaux, points de contrôle, reporting du cockpit repris
+2026-11-29T16:08:07Z Trooper : contrôles automatiques (tâches faites, notées), back office au bureau, danse
+2026-11-29T16:29:07Z Complétude ERP : les marges brutes par catégorie (poids CA et volume, marge pondérée, à gagner pour 37 % de food cost)
+2026-11-29T16:32:16Z Production : récupération des commandes des boutiques — un passage à la fois, plus de doublon, dates, raisons des refus
+2026-11-29 trooper : back office, une page par poste et ses onglets ; points de contrôle, modèle du rapport, blocs du cockpit (KPI) et appels à l'API en tableaux
+2026-11-29T16:36:48Z Trooper : les 5 humeurs de chaque poste par seuils (bas, haut, divisé par 5)
+2026-11-29T16:39:22Z Trooper : la jauge et les 5 humeurs d'un poste en tableaux
+2026-11-29T16:56:29Z Trooper : le tableau des indicateurs de chaque poste (demandes à l'API, seuils, magasin par magasin) et son assistant
+2026-11-29T17:18:59Z Complétude ERP : par pièce, le prix de vente à monter ou le prix d'achat à baisser pour 37 % de food cost
+2026-11-29T17:32:52Z Trooper : contrôles et rapport en un tableau de questions pondérées (points haut et bas, échelle et ton), bibliothèque d'API, assistant, ordres à Troop
+2026-11-29T17:24:49Z Production : envoi des proformas et réponses aux réclamations vers les boutiques (cron) ; API interne contrôlée par appareil, journal d'abord
+2026-11-29T17:43:48Z Trooper : la fiche d'un poste en tableau, et « Tester la réponse » sur chaque question
+2026-11-29T17:46:48Z Trooper : l'ordre des choses — 1. questions et contrôles, 2. le scoring (en tableau), 3. l'humeur et le ton
+2026-11-29T17:49:18Z Complétude ERP : les produits, marge technique 2,85 (prix d'achat théorique et actuel) ; tout en HT
+2026-11-29T17:52:05Z Trooper : la vue côte à côte d'un poste (maquette B) — questions → scoring → humeur et ton
+2026-11-29T17:53:52Z Trooper : l'assistant « Nouvelle question » en modale
+2026-11-29T18:16:14Z Trooper : les tableaux de questions de tous les postes, remplis
+2026-11-29T18:25:14Z Complétude ERP : 2,85 partout (la marge technique HT vise aussi le tableau par catégorie)
+2026-11-29T18:40:48Z Trooper : le recruteur devient « Spécialiste R.H. »
+2026-11-29T18:48:07Z Trooper : le poids d'une question devient sa part du score, en %
+2026-11-29T18:52:54Z Trooper : le tableau « Ce qu'il sait faire » de chaque poste
+2026-11-29T19:08:51Z Production : « Pobierz zamówienia » — message d'erreur clair dans tous les cas
+2026-11-29T19:20:40Z Trooper : le food cost du mois lit les leviers du cockpit
+2026-11-29T19:23:37Z Trooper : la main-d'œuvre du mois lit aussi les leviers du cockpit
+2026-11-29T19:47:39Z Trooper : plus de roue sur l'écran, les réglages s'ouvrent depuis le back office
+2026-11-29T20:11:24Z Trooper : deux métiers de plus (vente et planogramme, assistant technique) et la photo
+2026-11-29T20:21:16Z Trooper : l'assistant technique, c'est l'analyse des photos (il regarde celles des magasins)
+2026-11-29T20:43:00Z Trooper : quatre postes de plus (animateur réseau, acheteur, responsable production, formateur)
+2026-11-29T21:05:55Z Trooper : les postes en bande horizontale au back office, à leur humeur
+2026-11-29T21:20:51Z Trooper : la bande des postes, en tuiles verticales et pastilles douces
+2026-11-29T21:23:04Z Trooper : la bande des postes, horizontale, la couleur de l'humeur en ombre
+2026-11-29T21:33:14Z Trooper : la pastille des postes centrée sous l'avatar
+2026-12-02T19:35:09Z Trooper : les agents à faire défiler sur l'écran principal, et les positions de Troop au repos
+2026-12-02T19:39:22Z Trooper : l'anneau des agents et la vignette de leur humeur du jour
+2026-12-03T03:57:05Z Manuels du 03/12 : Trooper, les agents à faire défiler et les positions de Troop (documentation seulement)
+2026-12-03T04:18:38Z SOP du dashboard magasin : article v1.14, SOP v1.11 (le personnel une règle partout, « marge après personnel », Plan d'action et Bon de commande dans le rail, la note du jour)

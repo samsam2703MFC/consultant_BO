@@ -4,7 +4,7 @@
 //  d'envoyer des SMS via SMSAPI », jeton à ranger dans la table des clés de Troop).
 //
 //  Troop PRÉPARE un SMS (outil envoyer_sms) ; il ne part qu'après la confirmation
-//  du PDG à l'écran (troop_actions, genre « sms »), comme une pull request.
+//  du PDG à l'écran (ai_tro_actions, genre « sms »), comme une pull request.
 //  Jeton : la roue de Troop (Clé API → SMSAPI, réglage secret sms.smsapi_cle),
 //  sinon erp_cles « smsapi_token » (la clé SMSAPI commune du cockpit), sinon
 //  SMSAPI_TOKEN. Jamais renvoyé à la page ni à Claude. Mêmes plateformes et mêmes
@@ -64,7 +64,7 @@ function tr_sms_erreur(int $code, $res, string $base): string {
  */
 function tr_sms_envoyer(string $numero, string $message): array {
     [$jeton] = tr_cle_sms();
-    if ($jeton === '') throw new TrRefusApi('aucun jeton SMSAPI : roue → Clé API → SMSAPI', 401, 'cle');
+    if ($jeton === '') throw new TrRefusApi('aucun jeton SMSAPI : Réglages de Troop → Clé API → SMSAPI', 401, 'cle');
     $to = tr_sms_numero($numero);
     if ($to === null) throw new TrRefusApi('numéro illisible : ' . $numero, 400, 'sms');
     $message = trim($message);

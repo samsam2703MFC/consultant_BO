@@ -1,0 +1,52 @@
+/* Dashboard › Bon de commande (bon.js, 29/11/2026) — maquette panel/docs/maquettes/bon-de-commande/apres.html.
+   Sobre : deux cartes à gauche (les produits, retrait et commande), l'aperçu A4 à droite. Boutons, bascules, messages :
+   ceux de Mon catalogue (catalogue.css, classes cm-*). */
+.bdcp-grid{display:grid;grid-template-columns:minmax(0,1fr) 412px;gap:20px;align-items:start}
+@media (max-width:1100px){.bdcp-grid{grid-template-columns:1fr}}
+.bdcp-card{background:var(--color-surface,#fff);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:16px 18px}
+.bdcp-card + .bdcp-card{margin-top:12px}
+.bdcp-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.bdcp-h .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted);font-weight:600}
+.bdcp-h .sp,.bdcp-foot .sp,.bdcp-pied .sp{flex:1}
+.bdcp-in{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--color-border-secondary);border-radius:7px;background:var(--color-surface,#fff);color:var(--color-text)}
+.bdcp-in.w{width:100%;box-sizing:border-box}
+.bdcp-in:focus-visible{outline:2px solid var(--color-primary);outline-offset:1px}
+.bdcp-rech{width:180px}
+.bdcp-titre{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:12px;color:var(--color-text-muted)}
+.bdcp-titre .bdcp-in{flex:1}
+/* La liste du webshop (30 catégories et plus) défile dans sa carte, ses titres de colonnes restent en haut. */
+.bdcp-defile{max-height:470px;overflow:auto;border-bottom:1px solid var(--color-border-tertiary)}
+.bdcp-defile thead th{position:sticky;top:0;z-index:1;background:var(--color-surface,#fff)}
+table.bdcp-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.bdcp-t th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--color-border-tertiary)}
+.bdcp-t th.n,.bdcp-t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bdcp-t td{padding:6px 8px;border-bottom:1px solid var(--color-border-tertiary);vertical-align:middle}
+.bdcp-prod tr.cat td{background:var(--color-background-secondary)}
+.bdcp-prod tr.off td{color:var(--muted-2)}
+.bdcp-prod .promo{color:var(--color-primary)}
+.bdcp-cat{border:0;background:none;padding:0;cursor:pointer;font:600 10.5px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
+.bdcp-cat span{font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px;color:var(--muted-2)}
+.bdcp .cb{display:inline-block;width:15px;height:15px;padding:0;border-radius:3px;border:1.5px solid var(--faint,#c9bfb2);background:#fff;vertical-align:-2px;cursor:pointer}
+.bdcp .cb.on{background:var(--color-primary);border-color:var(--color-primary);box-shadow:inset 0 0 0 2px #fff}
+.bdcp .cb.mi{background:linear-gradient(var(--color-primary),var(--color-primary)) center/7px 2px no-repeat #fff;border-color:var(--color-primary)}
+.bdcp .cb:focus-visible,.bdcp-cat:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.bdcp-vide{padding:14px 8px;color:var(--color-text-muted);font-size:12.5px}
+.bdcp-foot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:12px;color:var(--color-text-muted)}
+.bdcp-d td:first-child{width:180px;color:var(--color-text-muted);white-space:nowrap;vertical-align:top;padding-top:11px}
+.bdcp-d tr.manque td:first-child{color:var(--danger)}
+.bdcp-d tr.manque .bdcp-in{border-color:var(--danger)}
+.bdcp-oblig{font-size:11.5px;color:var(--danger);margin-top:4px}
+.bdcp-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bdcp-l + .bdcp-l,.bdcp-l + .cm-lien,.bdcp-d td > .cm-lien{margin-top:6px}
+.bdcp-d td > .cm-lien{display:inline-block}
+.bdcp-l span{font-size:12px;color:var(--color-text-muted)}
+.bdcp-pied{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.bdcp-card .cm-msg{margin:12px 0 0}
+.bdcp-ap{position:sticky;top:12px}
+.bdcp-ap .bdcp-h{margin-bottom:8px}
+.bdcp-maj{font-size:11px;color:var(--color-text-muted)}
+/* La feuille A4 de la page d'impression, à moitié de sa taille (comme l'aperçu de l'étape 5 de Mon catalogue). */
+.bdcp-frame{width:410px;max-width:100%;height:580px;overflow:auto;border:1px solid var(--color-border-tertiary);border-radius:8px;background:var(--chip,#EDE7DE);box-shadow:0 8px 24px rgba(36,28,26,.08)}
+.bdcp-frame iframe{width:820px;height:2400px;border:0;transform:scale(.5);transform-origin:0 0;display:block;margin-bottom:-1200px;background:#fff}
+.bdcp-ap .note{font-size:11.5px;color:var(--color-text-muted);margin:8px 2px 0}
+.bdcp-ap .note.warn{color:var(--prize-ink)}

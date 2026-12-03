@@ -72,6 +72,8 @@
     ['Validation', 'ce qui s’imprimera'],
     ['Export PDF', 'imprimer, QR, affiche, bon'],
   ];
+  /** La flèche de téléchargement d'un bouton (le bon de commande en PDF). */
+  const TELECHARGER = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M8 2v8m0 0-3-3m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CADENAS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.8" rx="1.2" fill="currentColor"/><path d="M4 5.4V3.8a2 2 0 0 1 4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -610,6 +612,7 @@
     else if (a === 'apercu') { ouvrir(S, v, 4); }
     else if (a === 'ouvrirM') { ev.stopPropagation(); ouvrir(S, v, +(b.dataset.e || 4), true); }
     else if (a === 'prendre') { ev.stopPropagation(); prendre(S, v); }
+    else if (a === 'bonRecu') { ev.stopPropagation(); bonRecu(S, v); }
     else if (a === 'adapter') { ev.stopPropagation(); adapter(S, v || S.cat.id); }
     else if (a === 'valider') { valider(S); }
     else if (a === 'vu') { vu(S, v); }
@@ -1523,7 +1526,8 @@
       + '<button class="cm-pas" data-cm="ouvrirM" data-v="' + c.id + '" data-e="4"><span class="no">1</span><span><b>Le feuilleter</b><i>' + n + ' pages · ' + esc(c.format) + ' · ' + esc((c.langs || ['fr']).join(' + ').toUpperCase()) + '</i></span></button>'
       + '<div class="cm-pas"><span class="no">2</span><span><b>Retirer ce que je ne fais pas</b><i>produits pas à mon webshop : déjà retirés</i></span></div>'
       + '<div class="cm-pas"><span class="no">3</span><span><b>Vérifier, imprimer, diffuser</b><i>les mêmes étapes que mes catalogues</i></span></div>'
-      + '</div></div><div class="cm-recu__act"><button class="cm-btn pri" data-cm="prendre" data-v="' + c.id + '"' + (S.occupe ? ' disabled' : '') + '>Le prendre tel quel ›</button>'
+      + '</div></div><div class="cm-recu__act"><button class="cm-btn cm-recu__bon" data-cm="bonRecu" data-v="' + c.id + '"' + (S.occupe ? ' disabled' : '') + ' title="Le bon de commande de ce catalogue, aux prix de ma boutique, en PDF (' + esc(langsRecu(c).map(l => l.toUpperCase()).join(' + ')) + ')">' + TELECHARGER + 'Bon de commande à mes prix · PDF</button>'
+      + '<button class="cm-btn pri" data-cm="prendre" data-v="' + c.id + '"' + (S.occupe ? ' disabled' : '') + '>Le prendre tel quel ›</button>'
       + '<button class="cm-btn" data-cm="adapter" data-v="' + c.id + '"' + (S.occupe ? ' disabled' : '') + '>L’adapter à ma boutique</button>'
       + '<p>« L’adapter » en fait une copie à moi : la marque ne la change plus.</p></div></section>';
   }
@@ -1681,7 +1685,9 @@
     const dl = f.dl.filter(d => d.for || d.until);
     if (dl.some(d => !d.for || !d.until)) { err.push('Dates des fêtes : chaque ligne a sa date et son dernier jour de commande.'); }
     return [err, { minDelay: lv === null ? null : { value: lv, unit: f.lu }, depositPct: dp, holidayDeadlines: dl, pickup: f.pk,
-      delivery: { enabled: f.dv, radiusKm: f.dv ? rk : null, feeCents: f.dv ? fee : null }, note: { fr: f.nfr.trim(), nl: f.nnl.trim() } }];
+      delivery: { enabled: f.dv, radiusKm: f.dv ? rk : null, feeCents: f.dv ? fee : null }, note: { fr: f.nfr.trim(), nl: f.nnl.trim() },
+      // Réglés dans « Bon de commande » (rail, Marketing v1.26) : renvoyés tels quels, pour ne pas les effacer d'ici.
+      ...(B.cond && Array.isArray(B.cond.pickupSlots) ? { pickupSlots: B.cond.pickupSlots, contact: B.cond.contact || { phone: '', email: '' }, webshopUrl: B.cond.webshopUrl || '' } : {}) }];
   }
   function enregistrerConditions(S) {
     const B = bonEtat(S), [err, corps] = bonCorps(B);
@@ -1690,6 +1696,26 @@
     occupe(S, appel('PUT', '/conditions' + qs(S), corps).then(j => {
       B.cond = j.data; B.f = bonForm(j.data); B.sauve = true; B.data = {}; B.v++; chargerBon(S);
     }).catch(e => { B.erreurs = (e.details || []).map(d => (d.field ? d.field + ' : ' : '') + d.message); throw e; }), 'Enregistrement de mes conditions');
+  }
+  /** Les langues d'un catalogue reçu (fr, nl), dans l'ordre ; le français à défaut. */
+  const langsRecu = c => { const l = ((c && c.langs) || []).filter(x => x === 'fr' || x === 'nl'); return l.length ? l : ['fr']; };
+  /** « Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque (29/11/2026, Sam : « rajouter le bon de
+   * commande en pdf (aux prix du magasin) », maquette `panel/docs/maquettes/catalogue-bon-commande`) : le bon que le Marketing
+   * compose pour l'étape 5 — les produits du catalogue aux prix de MA boutique, dans ses langues — par le lien
+   * d'impression signé du catalogue reçu, sans avoir à le prendre tel quel. */
+  function bonRecu(S, id) {
+    const c = (S.recus || []).find(x => +x.id === +id);
+    if (!c) { return; }
+    const langs = langsRecu(c), w = window.open('', '_blank');
+    if (w) { try { w.document.write('<p style="font:15px system-ui;padding:24px;color:#5c5852">Préparation du bon de commande…</p>'); } catch (e) { /* rien */ } }
+    const p = appel('POST', '/marque/' + c.id + '/impression' + qs(S), { lang: langs[0] }).then(j => {
+      const url = j.data && j.data.url;
+      if (!url) { throw new ErreurApi(502, { error: { message: 'Le Marketing n’a pas rendu d’adresse d’impression.' } }); }
+      const cible = url + '&bon=' + langs.join(',');
+      if (w) { w.location.href = cible; } else { window.open(cible, '_blank'); }
+      S.msg = { type: 'ok', titre: 'Le bon de commande de « ' + c.title + ' » s’ouvre dans un nouvel onglet, à mes prix (' + langs.map(l => l.toUpperCase()).join(' + ') + ') : choisissez « Enregistrer au format PDF ». Le lien vaut 48 heures.' };
+    }).catch(e => { if (w) { w.close(); } throw e; });
+    occupe(S, p, 'Le bon de commande');
   }
   function telechargerBon(S, quoi) {
     const B = bonEtat(S), w = window.open('', '_blank');

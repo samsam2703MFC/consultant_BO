@@ -127,7 +127,7 @@ function tplReclamations(R, x){
     ${tplRcPhotos(F.photos, x)}
     <div class="hd-rc-kv">${F.champs.map(([k, val]) => `<span>${esc(k)}</span><b>${esc(val)}</b>`).join('')}</div>
     ${tplRcPart(F.part, x)}
-    ${F.reponse ? `<div class="hd-dejarep"><b>Réponse du fournisseur${F.reponseLe ? ' · ' + esc(F.reponseLe) : ''}</b>${esc(F.reponse)}</div>` : '<div class="vr-mu" style="margin-top:10px">Pas encore de réponse du fournisseur.</div>'}</aside>`
+    ${F.reponse ? `<div class="hd-dejarep"><b>Réponse du fournisseur${F.reponseLe ? ' · ' + esc(F.reponseLe) : ''}</b>${esc(F.reponse)}</div>` : `<div class="vr-mu" style="margin-top:10px">${F.ouverte ? 'Pas encore de décision du fournisseur.' : 'Décidée par le fournisseur, sans message.'}</div>`}</aside>`
     : '<aside class="vr-card hd-fiche"><div class="vr-mu">Choisissez une réclamation.</div></aside>';
   const pied = `<div class="vr-pied"><b>Les réclamations fournisseur de tous les magasins</b>, déposées depuis le dashboard des franchisés (contrôle, invendus) ou au panel. Une réclamation est <b>ouverte</b> tant que le fournisseur n’a pas répondu (et ne l’a pas refusée). ${esc(R.lecture || '')}${R.ecartees ? ' ' + R.ecartees + ' plus ancienne' + (R.ecartees > 1 ? 's' : '') + ' hors période.' : ''} <span class="vr-mu">${esc(R.source || '')}</span></div>`;
   return `<div class="vr-card">${kpis}${fil}<div class="hd-cols">${table}${fiche}</div>${pied}</div>`;

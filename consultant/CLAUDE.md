@@ -28,6 +28,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   helpdesk). L'IA propose seulement : rien ne part au panel sans le consultant. Réglage dans la bande de l'assistant
   (Contrôle des tâches, mode assisté) ; routes `GET|PUT /ia/controles/auto`, `POST /ia/controles/auto/lancer`,
   `GET /ia/controles/cron?jeton=`. Tests : `php consultant/bin/tests_ia_controles_auto.php`.
+- **Catégories et sections** (29/11/2026, `src/categories_sections.php`, écran `assets/js/categories-sections-*.js`, Produits ›
+  Catégories et sections, siège seul) : la zone de production (`id_production_area`) de chaque catégorie de la marque,
+  écrite dans TF Buddy (`PATCH /product-categories/{id}`) puis relue ; les catégories sans zone d'abord, par leurs ventes
+  des 8 dernières semaines du réseau. Sert le planning par section de Mon équipe (phase 2). Tests :
+  `php consultant/bin/tests_categories_sections.php`.
+- **Complétude ERP** (29/11/2026, section du rail : Jauges de complétude, Catégories et sections, Recettes à corriger,
+  Paramétrage produits ; `src/completude_erp.php`, écran `assets/js/completude-erp-*.js`) : huit jauges pondérées par les
+  ventes des 8 dernières semaines (catégorie → section, produit → secteur, recette, coût complet, allergènes, marge attendue)
+  et « Matières reliées aux recettes » (v2 du 29/11 : comptée en matières, les doublons possibles ; elle lit le résumé que
+  l'analyse de Recettes à corriger garde, `vfRegles` › `matieres`, rien de relu), les formules (groupe « Bundle & Promotion »)
+  écartées, **tout par l'API de TF Buddy** (Sam : « tout est api tf buddy »). Sous les jauges, **les marges brutes par catégorie**
+  (`cplMarges`, 29/11/2026) : le poids de chaque catégorie (part du CA HT, part du volume), sa marge pondérée par le CA et par le
+  volume, ce qu'il faut gagner pour la marge technique 2,85 HT (`CPL_COEF` ; `CPL_FC_CIBLE` = 100 ÷ 2,85 = 35,1 % de food cost,
+  d'abord 37 %, aligné sur 2,85 le 29/11/2026 ; cette page seule, la cible du réseau reste 40 %), et par pièce le prix de vente TTC à monter ou le prix d'achat HT à baisser (`cplParPiece`,
+  sur les produits sous l'objectif), le food cost de chaque magasin ; les seuls produits au coût complet. Puis **les produits,
+  marge technique 2,85** (`cplProduits`, `CPL_COEF`) : prix de vente, marge technique actuelle, prix d'achat théorique (vente ÷
+  2,85), actuel, différence par pièce et sur 8 semaines, filtre par catégorie ; un coût au-dessus du prix de vente sort du
+  classement (« recette à vérifier »). **Tout en HT** (Sam, 29/11/2026). Tests : `php consultant/bin/tests_completude_erp.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

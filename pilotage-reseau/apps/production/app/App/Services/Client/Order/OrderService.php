@@ -118,9 +118,15 @@ class OrderService
                 throw new CustomException("CLIENT_NOT_FOUND", 'errors', 500);
             }
 
-            $existedOrder = $this->orderRepository->first(['id_customer'=>$client['id'], 'reference' => $data['order_key']]);
-            if (isset($existedOrder) && !empty($existedOrder)) {
-                return $existedOrder['id'];
+            // [445] Idempotent même si deux passages se croisent : la fiche client est verrouillée, puis la commande est
+            // cherchée par une lecture verrouillante (dernière version validée) — plus de commande importée deux fois.
+            $this->clientRepository->lockForImport((int) $client['id']);
+            $existedId = $this->orderRepository->idByCustomerReference((int) $client['id'], (string) $data['order_key']);
+            if ($existedId !== null) {
+                return $existedId;
+            }
+            if (empty($data['products']) || !is_array($data['products'])) {
+                throw new CustomException("INSERT_ORDER_PRODUCT_ERROR: zamówienie bez pozycji", 'errors', 422);
             }
 
             $clientCredentials = json_decode($client['credentials'] ?? '', true);
@@ -178,7 +184,8 @@ class OrderService
             try{
                 $idProforma = $this->proformaService->insertFromOrder($idOrder);
             } catch (CustomException $e) {
-                throw new CustomException("INSERT_PROFORMA_ERROR", 'errors', 500);
+                // [445] La raison réelle est gardée (avant : « INSERT_PROFORMA_ERROR » seul, impossible à diagnostiquer).
+                throw new CustomException("INSERT_PROFORMA_ERROR: " . $e->getMessage(), 'errors', 500);
             }
 
 

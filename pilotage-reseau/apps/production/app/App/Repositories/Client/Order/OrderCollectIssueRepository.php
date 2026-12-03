@@ -16,6 +16,21 @@ final class OrderCollectIssueRepository extends WorkshopRepository
 
     public const KINDS = ['config', 'pull', 'import', 'unknown_product'];
 
+    /**
+     * [445] Un seul passage du collecteur à la fois, sur tout le serveur (cron toutes les 5 min et bouton « Pobierz
+     * zamówienia ») : verrou MySQL nommé, libéré à la fin ou à la coupure de la connexion. Le verrou fichier du cron
+     * (/tmp) ne protège pas du bouton (Apache a son propre /tmp).
+     */
+    public function tryCollectorLock(): bool
+    {
+        return (int) $this->db->query("SELECT GET_LOCK('erp_order_collector', 0)")->fetchColumn() === 1;
+    }
+
+    public function releaseCollectorLock(): void
+    {
+        $this->db->query("SELECT RELEASE_LOCK('erp_order_collector')");
+    }
+
     /** Enregistre (ou rouvre) un cas ; $detail distingue deux cas de même nature sur la même commande (SKU). */
     public function record(string $kind, string $shopUid, ?int $customerId, ?string $orderKey, string $message, ?int $orderId = null, string $detail = ''): void
     {

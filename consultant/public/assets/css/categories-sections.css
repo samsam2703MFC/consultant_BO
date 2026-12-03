@@ -1,0 +1,37 @@
+/* Produits › Catégories et sections (29/11/2026, maquette consultant/docs/maquettes/categories-sections). Préfixe cs-. */
+.cs-etat{padding:18px 20px;color:var(--muted-2)}
+.cs-etat.ko{color:var(--danger)}
+.cs-band{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:16px 20px;margin-bottom:14px}
+.cs-band .k{display:block;font-size:12px;color:var(--muted)}
+.cs-band b{font-size:24px;font-weight:700}
+.cs-band em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.cs-band .r{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted-2)}
+.cs-band .r b{font-size:13px}
+.cs-jauge{display:flex;height:10px;border-radius:5px;background:var(--chip);overflow:hidden}
+.cs-jauge .a{display:block;height:100%;background:var(--green)}
+.cs-jauge .b{display:block;height:100%;background:rgba(63,122,82,.35)}
+.cs-filtres{display:flex;gap:12px;align-items:center;margin:0 0 10px}
+.cs-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cs-seg button{border:0;background:#fff;padding:6px 12px;font:inherit;font-size:13px;color:var(--muted-2);cursor:pointer}
+.cs-seg button.on{background:var(--ink);color:#fff}
+.cs-q{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;width:280px}
+.cs-tab{padding:0;overflow:hidden}
+.cs-tab table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.cs-tab th{text-align:left;font-weight:400;font-size:12px;color:var(--muted);padding:10px 14px;background:var(--table-head);border-bottom:1px solid var(--line)}
+.cs-tab td{padding:8px 14px;border-bottom:1px solid var(--line)}
+.cs-tab td b{font-weight:400}
+.cs-tab td small{margin-left:6px;font-size:11px;color:var(--prize-ink)}
+.cs-tab .num{text-align:right}
+.cs-tab .mu{color:var(--muted)}
+.cs-tab tr.mod td{background:rgba(141,29,44,.035)}
+.cs-tab tr.inactif td{color:var(--muted)}
+.cs-z{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:200px}
+.cs-z.on{border-color:var(--accent)}
+.cs-et{width:80px;font-size:12px;white-space:nowrap}
+.cs-et.mod{color:var(--accent)}
+.cs-et.ok{color:var(--green)}
+.cs-et.ko{color:var(--danger);cursor:help}
+.cs-pied{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px 16px}
+.cs-pied span{margin-right:auto;font-size:13px;color:var(--muted-2)}
+.cs-pied b{color:var(--ink);font-weight:700}
+.cs-pied b.ko{color:var(--danger)}

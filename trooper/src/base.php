@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 3;
+const TR_SCHEMA_VERSION = 8;   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -105,12 +105,16 @@ function tr_maj(string $table, int $id, array $ligne): void {
 //  (tr_reglages_publics les masque), ni vers Claude.
 // ---------------------------------------------------------------------------
 const TR_REGLAGES_DEFAUT = [
-    'modele.auto'      => '1',                 // toujours le plus puissant
-    'modele.choisi'    => 'claude-fable-5-2',  // quand modele.auto = 0
+    // Économe depuis le 29/11/2026 (Sam, Console : 24 $ en un mois, 15 $ en un jour : « une utilisation pareille est
+    // beaucoup de trop ») : Sonnet 5.5 (4 fois moins cher que Fable 5.2), effort Élevé, 3 sous-agents, 3 $ par jour.
+    'modele.auto'      => '0',                 // 1 : toujours le plus puissant (Fable 5.2)
+    'modele.choisi'    => 'claude-sonnet-5-5', // quand modele.auto = 0
     'modele.secours'   => 'claude-opus-5-5',
-    'effort'           => 'xhigh',             // « Extra »
-    'effort.auto'      => '1',                 // rapide pour un simple échange, Extra pour le travail (28/11/2026)
-    'sousagents.max'   => '6',
+    'effort'           => 'high',              // « Élevé » (Extra = xhigh, à choisir dans la roue)
+    'effort.auto'      => '1',                 // rapide pour un simple échange, l'effort réglé pour le travail (28/11/2026)
+    'sousagents.max'   => '3',
+    'budget.audit'     => '15',                // EUROS, plafond À PART de l'analyse complète et de l'audit, lancés par le PDG seul
+    'budget.jour'      => '3',                 // EUROS par jour, plafond (29/11/2026, Sam : « ça doit me coûter max 3 € par jour ») ; 0 = sans limite
     'web'              => '1',                 // recherche web côté Claude
     'voix.nom'         => '',
     'voix.hauteur'     => '1',                 // « tonalité robot » : multiplie la hauteur du design
@@ -126,25 +130,25 @@ const TR_REGLAGES_DEFAUT = [
 ];
 
 function tr_reglage(string $cle, ?string $defaut = null): ?string {
-    $v = tr_val('SELECT val FROM troop_reglages WHERE cle = ?', [$cle]);
+    $v = tr_val('SELECT val FROM ai_tro_reglages WHERE cle = ?', [$cle]);
     if ($v === null) $v = $defaut ?? (TR_REGLAGES_DEFAUT[$cle] ?? null);
     return $v === null ? null : (string) $v;
 }
 
 function tr_reglage_ecrire(string $cle, ?string $val, bool $secret = false): void {
-    if ($val === null) { tr_q('DELETE FROM troop_reglages WHERE cle = ?', [$cle]); return; }
-    $n = (int) tr_val('SELECT COUNT(*) FROM troop_reglages WHERE cle = ?', [$cle]);
-    if ($n) tr_q('UPDATE troop_reglages SET val = ?, secret = ?, maj = ? WHERE cle = ?', [$val, $secret ? 1 : 0, tr_maintenant(), $cle]);
-    else tr_q('INSERT INTO troop_reglages (cle, val, secret, maj) VALUES (?,?,?,?)', [$cle, $val, $secret ? 1 : 0, tr_maintenant()]);
+    if ($val === null) { tr_q('DELETE FROM ai_tro_reglages WHERE cle = ?', [$cle]); return; }
+    $n = (int) tr_val('SELECT COUNT(*) FROM ai_tro_reglages WHERE cle = ?', [$cle]);
+    if ($n) tr_q('UPDATE ai_tro_reglages SET val = ?, secret = ?, maj = ? WHERE cle = ?', [$val, $secret ? 1 : 0, tr_maintenant(), $cle]);
+    else tr_q('INSERT INTO ai_tro_reglages (cle, val, secret, maj) VALUES (?,?,?,?)', [$cle, $val, $secret ? 1 : 0, tr_maintenant()]);
 }
 
 /** Les réglages tels que la page les voit : un secret devient « réglé » ou rien. */
 /** Les réglages internes (caches, listes) que la page n'affiche pas : l'état passait à 52 Ko avec les mots de Scribe. */
-const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste'];
+const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste', 'ds.cache', 'logos.franchise', 'objectif.jour'];
 
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;
-    foreach (tr_tous('SELECT cle, val, secret FROM troop_reglages') as $r) {
+    foreach (tr_tous('SELECT cle, val, secret FROM ai_tro_reglages') as $r) {
         if (in_array($r['cle'], TR_REGLAGES_INTERNES, true)) continue;
         $out[$r['cle']] = (int) $r['secret'] ? ($r['val'] !== '' ? '••••' . substr((string) $r['val'], -4) : '') : (string) $r['val'];
     }
@@ -200,6 +204,11 @@ function tr_connexion_exigee(): bool {
 
 function tr_connecte(): bool {
     if (!tr_cockpit() || !tr_connexion_exigee()) return true;
+    return tr_siege_valide();
+}
+/** Le cookie du siège du cockpit (cockpit_s) est-il là et valide ? (Le PDG, quel que soit le réglage de connexion.) */
+function tr_siege_valide(): bool {
+    if (!tr_cockpit()) return false;
     $secret = (string) tr_reglage_cockpit('authSecret');
     $c = (string) ($_COOKIE[TR_COOKIE_SIEGE] ?? '');
     if ($secret === '' || $c === '' || !str_contains($c, '.')) return false;

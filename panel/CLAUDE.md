@@ -21,6 +21,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   d'heures (17 %, orange, rouge au-dessus de 20 %, noir au-dessus de 22 %) servent à construire et corriger le planning,
   pas à le commenter. Ce qui n'aide pas à faire les horaires passe après. La fiche d'une personne (`src/equipe_fiche.php`, 24/11/2026) :
   identité, contrat et taux modifiables, évaluations par service, ventes des 12 semaines, compétences, primes. Les modules ajoutés (assistant, tâches des creux, matrice et shift maker, recopie) sont des options, éteintes par défaut (Mon équipe › Options).
+  **Le chiffre de l'assistant** (`src/equipe_chiffre.php`, 29/11/2026) : dans l'assistant de la semaine, le CA d'un jour à venir est le même jour N-1
+  (364 jours plus tôt) × le coefficient des 8 dernières semaines (« N-1 +6 % »), d'où la fourchette de budget (cible → palier rouge) ; l'étape 1 le montre en
+  tableau, sans badge (variante A) ; les grosses commandes N-1 (250 € et plus) pour info ; les propositions coupent d'abord dans les temps morts. Sans N-1, le budget du mois.
+  **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
   **Les absences** (`src/equipe_absences.php`, 27/11/2026, module principal) : sous contrat de travail, une absence payée (maladie, congé payé,
   circonstance) **garde son service au panel** (son coût reste partout, Résultat compris) et sort de la présence ; le remplaçant aux mêmes heures
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
@@ -69,6 +73,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+- **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
+  le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
+  webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
+  la boutique et **QR vers son webshop obligatoire** (sans adresse, pas de PDF). Rien n'est gardé au panel : le Marketing
+  le garde et le compose (v1.26), relayé par `src/catalogues_magasin.php` (`/dashboard/catalogues/bon…`, `/conditions`).
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. Détail : `src/LISEZMOI.md`.

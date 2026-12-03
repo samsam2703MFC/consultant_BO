@@ -19,6 +19,17 @@ L'humeur de Troop colore le halo derrière lui.
   gauche ; l'échange qui se termine passe dans le fil, pâli (deux échanges gardés).
 - **Le repos** : à l'ouverture, après « Nouvelle » et une minute sans geste après la dernière réponse, plus de bulles
   ni de fil : le robot en grand au centre, sa phrase dessous. La question suivante remet la scène.
+- **Les agents, à faire défiler** (au siège seulement) : au repos, un glissement à gauche ou à droite (ou les flèches du
+  clavier) passe de Troop à chaque agent : son portrait à son humeur du jour, son nom, une petite jauge ronde de son score
+  (sur 150 %, à la couleur de l'humeur, le score au centre), l'humeur et le ton à côté, et l'heure de la mesure. Un agent
+  pas encore mesuré aujourd'hui affiche « pas encore mesuré ». Sous le robot, **l'anneau** : Troop et les agents en mini,
+  chacun à son humeur, sur un cercle en perspective ; il tourne au glissement, et toucher un mini le montre au centre.
+  Retour à Troop après 2 minutes sans geste, et à chaque question. Les humeurs sont remesurées par le serveur toutes les
+  5 minutes pour les postes dont la mesure a plus d'une heure (3 à la fois, sans Claude) : l'écran ne calcule rien à
+  l'ouverture.
+- **Les positions de Troop** : au repos, après 30 secondes sans geste, il change de position toutes les 40 à 60 secondes
+  (assis sur un tabouret, au téléphone, couché, zen, rêveur, il chante, lit, bâille…) ; la nuit (22 h – 6 h), il est couché
+  ou dort. Après un quart d'heure sans geste, il se couche et dort. Un toucher le réveille.
 - **L'ouverture** : une salutation de sapeur, toujours nouvelle (préparée d'avance) ; une ancienne erreur n'est plus
   réaffichée, la dernière réponse est dans Questions.
 - **Questions** : les missions en cours et terminées, et ce qui attend la confirmation du PDG (« Confirmer » /

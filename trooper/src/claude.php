@@ -123,6 +123,7 @@ function tr_modeles_disponibles(): array {
 /** Le modèle de Troop maintenant. « Toujours le plus puissant » : la liste
  *  est relue une fois par jour ; sans réponse, Fable 5.2. */
 function tr_modele(): string {
+    tr_economie_poser();
     if (tr_reglage('modele.auto') !== '1') return (string) tr_reglage('modele.choisi');
     $d = (string) tr_reglage('modele.decouvert', '');
     $quand = (string) tr_reglage('modele.decouvert_le', '');
@@ -145,7 +146,7 @@ function tr_modele(): string {
 
 function tr_effort(): string {
     $e = (string) tr_reglage('effort');
-    return in_array($e, TR_EFFORTS, true) ? $e : 'xhigh';
+    return in_array($e, TR_EFFORTS, true) ? $e : 'high';
 }
 
 /**
@@ -377,9 +378,15 @@ function tr_decouper(string $t): array {
         $choix = array_values(array_filter(array_map('trim', explode('|', $m[1])), fn($x) => $x !== ''));
         $t = str_replace($m[0], '', $t);
     }
+    $role = null; $bilan = null;   // le rôle qui répond (TR_ROLES) et son bilan, 1 très content … 5 pas content du tout
+    $roles = tr_roles(true);   // les noms réglés au back office
+    if (preg_match('/\[\[role\s*:\s*([a-z\-]+)\]\]/u', $t, $m) && isset($roles[$m[1]])) $role = $m[1];
+    if ($role !== null) $bilan = preg_match('/\[\[bilan\s*:\s*h?([1-5])\]\]/u', $t, $m) ? (int) $m[1] : 3;
     $parts = preg_split('/\[\[ecran\]\]/u', $t, 2);
-    $marques = '/\[\[[a-z\-]+(\s*:\s*[a-z\-]+)?\]\]/u';
+    $marques = '/\[\[[a-z\-]+(\s*:\s*[a-z0-9\-]+)?\]\]/u';
     $parole = trim((string) preg_replace($marques, '', $parts[0]));
     $detail = isset($parts[1]) ? trim((string) preg_replace($marques, '', $parts[1])) : '';
-    return ['humeur' => $humeur, 'voix' => $voix, 'parole' => preg_replace('/\s+/u', ' ', $parole), 'detail' => $detail, 'choix' => array_slice($choix, 0, 3)];
+    return ['humeur' => $humeur, 'voix' => $voix, 'parole' => preg_replace('/\s+/u', ' ', $parole), 'detail' => $detail, 'choix' => array_slice($choix, 0, 3),
+        'role' => $role, 'role_nom' => $role !== null ? $roles[$role][0] : null, 'bilan' => $bilan,
+        'portrait' => $role !== null ? sprintf('metiers/trooper_M04-direction_%s_%s_H%d-%s.svg', $roles[$role][1], $role, $bilan, TR_BILANS[$bilan]) : null];
 }

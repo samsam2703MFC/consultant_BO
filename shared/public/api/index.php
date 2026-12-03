@@ -63,6 +63,8 @@ require __DIR__ . '/../../../consultant/src/verification_matieres_prix.php';   /
 require __DIR__ . '/../../../consultant/src/verification_matiere_edition.php';   // … › la fiche d'une matière, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_references.php';   // … › références et pertes, par lot (26/11/2026)
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
+require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
+require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
 require __DIR__ . '/../../../consultant/src/fil_franchise.php';             // Le fil du franchisé : notes, photos, captures, étiquettes, fils (19/11/2026)
@@ -184,6 +186,7 @@ require __DIR__ . '/../../../panel/src/offres_newsletter.php';  // Vendre › Of
 require __DIR__ . '/../../../panel/src/boite_mail.php';         // Boîte mail du magasin : IMAP/SMTP de sa boîte OVH, modèles, messages automatiques (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_analyse.php';  // Vendre › Analyse : le magasin face au réseau sans nom, mois par mois, jour par jour (15/11/2026)
 require __DIR__ . '/../../../panel/src/equipe.php';             // Mon équipe : la carte des responsabilités, le planning et son budget d'heures (23/11/2026)
+require __DIR__ . '/../../../panel/src/equipe_chiffre.php';     // Mon équipe : le chiffre N-1 de l'assistant de la semaine (29/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_fiche.php';       // Mon équipe › la fiche d'une personne : identité, contrat, taux, évaluations, ventes (24/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_absences.php';    // Mon équipe › absences, congés et remplacements : le coût reste, le remplaçant s'ajoute (27/11/2026)
 require __DIR__ . '/../../../panel/src/commandes_tournees.php';        // Commandes : webshop, comptoir, bureau, liées aux tournées et aux bureaux à livrer (24/11/2026)
@@ -755,6 +758,10 @@ function route(string $method, string $path): mixed
             // Produits › Paramétrage (14/11/2026, src/produit_parametrage.php) : la liste, la fiche d'un produit.
             $path === '/produits/parametrage/liste'   => ep_produits_parametrage_liste(),
             $path === '/produits/parametrage'         => ep_produits_parametrage(),
+            // Produits › Catégories et sections (29/11/2026, consultant/src/categories_sections.php).
+            $path === '/produits/categories-sections' => ep_produits_categories_sections(),
+            // Complétude ERP › les jauges (29/11/2026, consultant/src/completude_erp.php).
+            $path === '/produits/completude'          => ep_produits_completude(),
             // Le helpdesk des franchisés (15/11/2026, src/helpdesk.php).
             $path === '/helpdesk/demandes'            => ep_helpdesk_demandes(),
             $path === '/helpdesk/magasin'             => ep_helpdesk_magasin(),
@@ -1103,7 +1110,7 @@ function route(string $method, string $path): mixed
     // Recettes à corriger : corriger d'ici, annuler, les adresses du panel (13/11/2026, src/verification_correction.php).
     // Un compte ADMINISTRATEUR du panel (14/11/2026) : connecté par la personne dans le formulaire du prix ou dans le cadre
     // des tâches (POST /task/connexion), son jeton voyage dans l'en-tête X-Panel-Jeton, le temps de la requête — jamais gardé.
-    if ($method === 'POST' && in_array($path, ['/verification/recettes/corriger', '/verification/recettes/matiere', '/verification/recettes/references', '/verification/recettes/pertes-lignes', '/produits/parametrage', '/verification/recettes/reception'], true)) {
+    if ($method === 'POST' && in_array($path, ['/verification/recettes/corriger', '/verification/recettes/matiere', '/verification/recettes/references', '/verification/recettes/pertes-lignes', '/produits/parametrage', '/verification/recettes/reception', '/produits/categories-sections'], true)) {
         $jAdmin = trim((string) ($_SERVER['HTTP_X_PANEL_JETON'] ?? ''));
         if ($jAdmin !== '' && preg_match('/^[\w.\-]{20,4000}$/', $jAdmin)) { PanelApi::$jetonImpose = $jAdmin; }
         // Ou le compte administrateur du cockpit lui-même (Paramètres › ERP, src/erp_api.php) : {compte: "admin"}.
@@ -1120,6 +1127,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/verification/recettes/references') { return wr_verification_references(); }
     if ($method === 'POST' && $path === '/verification/recettes/pertes-lignes') { return wr_verification_pertes_lignes(); }
     if ($method === 'POST' && $path === '/produits/parametrage') { return wr_produits_parametrage(); }
+    if ($method === 'POST' && $path === '/produits/categories-sections') { return wr_produits_categories_sections(); }
     if ($method === 'POST' && $path === '/helpdesk/magasin') { return wr_helpdesk_magasin(); }
     if ($method === 'PUT' && $path === '/helpdesk/sms') { return wr_helpdesk_sms(); }
     if ($method === 'POST' && $path === '/helpdesk/sms/essai') { return wr_helpdesk_sms_essai(); }

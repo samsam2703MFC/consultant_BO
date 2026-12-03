@@ -130,7 +130,7 @@ function valsSms(app, Dd){
 /* Les réclamations fournisseur de tous les magasins (20/11/2026, demande de Sam : « dans le cockpit, mettre la vue sur
  * toutes les réclamations de tous les magasins », ici). Lecture seule : GET /fournisseurs/reclamations?mois= (le panel,
  * /consultant/shops/material-complaints, panel/src/reclamations_magasin.php) ; répondre passe par le fournisseur, pas par le cockpit. */
-const RC_STATUTS = { ACCEPTED: 'Acceptée', REJECTED: 'Refusée', PENDING: 'En attente', NEW: 'Nouvelle', OPEN: 'Ouverte', IN_PROGRESS: 'En cours', RESOLVED: 'Réglée', CLOSED: 'Close' };
+const RC_STATUTS = { ACCEPTED: 'Acceptée', REJECTED: 'Refusée', PENDING: 'En attente', NEW: 'Nouvelle', IN_REVIEW: 'En vérification', OPEN: 'Ouverte', IN_PROGRESS: 'En cours', RESOLVED: 'Réglée', CLOSED: 'Close' };
 const eur = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const nb = n => n == null ? '' : Number(n).toLocaleString('fr-BE', { maximumFractionDigits: 2 });
 function chargerRc(app, frais, mois){
@@ -158,10 +158,10 @@ function valsReclamations(app){
   const ouvertes = tous.filter(l => l.ouverte && l.statut !== 'REJECTED');
   const vieille = ouvertes.filter(l => l.age != null).sort((a, b) => b.age - a.age)[0];
   const sansPhoto = tous.filter(l => !l.nbPhotos).length;
-  v.kpis = [['Ouvertes', ouvertes.length, 'sans réponse du fournisseur', ouvertes.length ? 'att' : 'ok'],
+  v.kpis = [['Ouvertes', ouvertes.length, 'pas encore décidées par le fournisseur', ouvertes.length ? 'att' : 'ok'],
     ['Montant ouvert', eur(D.montantOuvert), 'au prix d’achat' + (D.montantComplet === false ? ' (prix incomplets)' : ''), 'ko'],
     ['Plus ancienne', vieille ? vieille.age + ' j' : '—', vieille ? court(vieille.magasin) + ', le ' + dm(vieille.le) : 'aucune ouverte', 'ko'],
-    ['Réglées', tous.filter(l => rcEtat(l) === 'reglee').length, 'réponse du fournisseur', 'ok'], ['Refusées', tous.filter(l => rcEtat(l) === 'refusee').length, 'par le fournisseur', 'mu'],
+    ['Réglées', tous.filter(l => rcEtat(l) === 'reglee').length, 'acceptées par le fournisseur', 'ok'], ['Refusées', tous.filter(l => rcEtat(l) === 'refusee').length, 'par le fournisseur', 'mu'],
     // Les photos (21/11/2026) : sans photo, le fournisseur refuse — la part des réclamations qui en ont une.
     ['Avec photo', tous.filter(l => l.nbPhotos).length + ' / ' + tous.length, sansPhoto + ' sans photo · ' + new Set(tous.map(l => l.shopId)).size + ' magasin' + (new Set(tous.map(l => l.shopId)).size > 1 ? 's' : ''), sansPhoto ? 'att' : 'ok']];
   v.chips = [['toutes', 'Toutes', tous.length], ['ouverte', 'Ouvertes', ouvertes.length], ['reglee', 'Réglées', tous.filter(l => rcEtat(l) === 'reglee').length], ['refusee', 'Refusées', tous.filter(l => rcEtat(l) === 'refusee').length], ['sansphoto', 'Sans photo', sansPhoto]]
@@ -183,7 +183,7 @@ function valsReclamations(app){
   v.n = L.length; v.total = tous.length; v.source = D.source; v.lecture = D.lecture; v.ecartees = D.ecartees || 0;
   const X = tous.find(l => l.id === sel);
   v.fiche = X ? { ref: X.cle || ('#' + X.id), titre: (X.reference || 'Réclamation') + (X.fournisseur ? ' · ' + X.fournisseur : ''), sous: court(X.magasin) + ' · le ' + dm(X.le) + (X.age != null ? ' (' + X.age + ' j)' : ''),
-    statut: v.lignes.find(l => l.on).statut, ton: ton(X), texte: X.texte, reponse: X.reponse, reponseLe: dm(X.reponseLe),
+    statut: v.lignes.find(l => l.on).statut, ton: ton(X), ouverte: rcEtat(X) === 'ouverte', texte: X.texte, reponse: X.reponse, reponseLe: dm(X.reponseLe),
     champs: [['Référence', X.reference + (X.sku ? ' · SKU ' + X.sku : '')], ['Quantité', X.qte != null ? nb(X.qte) + (X.unite ? ' ' + X.unite : '') : ''], ['Motif', X.motif],
       ['Ce qui est demandé', X.action], ['Commande', X.commande], ['Montant', X.montant != null ? eur(X.montant) + (X.prixUnitaire != null ? ' (' + eur(X.prixUnitaire) + ' / unité)' : '') : ''],
       ['Quantité acceptée', X.qteAcceptee != null ? nb(X.qteAcceptee) : ''], ['Compensation', X.compensation]].filter(([, val]) => val) } : null;

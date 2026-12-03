@@ -3,7 +3,10 @@
 Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 
 ## Ce dossier (ajouté le 28/11/2026, demande de Sam : « push it on consultant bo, and online »)
-- `public/trooper/` : la page mobile (onglets Trooper · Questions · Mémoire, roue des réglages) et son API à côté
+- `public/trooper/` : la page mobile (onglets Trooper · Questions · Mémoire) et son API à côté. Plus de roue sur
+  l'écran (29/11/2026, Sam : « take off paramètre dans l'application ») : les RÉGLAGES DE TROOP (la « roue » de ce
+  document : moteur, effort, voix, clés, dépôts et API, crédit, budget…) s'ouvrent à l'adresse `/trooper/#reglages`, par
+  le lien « Réglages de Troop » du rail du back office ; un consultant ou un franchisé y trouve sa déconnexion
   d'elle (`public/trooper/api/*.php`), servie à `/trooper/` (alias Apache de `shared/bin/deploy.sh`).
 - `src/` : le code serveur (base, schéma, caractère, Claude, dépôts, outils, boucle, missions). Il ne se charge PAS
   dans l'API du cockpit (`trooper` n'est pas dans `DEPOT_DOMAINES`) : chaque fichier commence par
@@ -14,16 +17,26 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   test (connexion du siège, clé d'erp_cles, sous-agents, Formation sur `tests/faux_cockpit.php`).
 
 ## Règles propres
-- **Tables** : préfixe `troop_` (troop_reglages, troop_regles, troop_regles_hist, troop_conversations, troop_messages,
-  troop_questions, troop_missions, troop_actions, troop_memoire, troop_depots, troop_classes, troop_api,
-  troop_dossier), créées au premier appel (`src/schema.php`). Aucune autre table n'est écrite.
+- **Tables** : préfixe `ai_tro_` (29/11/2026, Sam : « toutes les tables de la suite sont ai_tro_ » ; `troop_` avant) :
+  ai_tro_reglages, ai_tro_regles, ai_tro_regles_hist, ai_tro_conversations, ai_tro_messages, ai_tro_questions,
+  ai_tro_missions, ai_tro_actions, ai_tro_memoire, ai_tro_depots, ai_tro_classes, ai_tro_api, ai_tro_dossier, créées
+  au premier appel (`src/schema.php`). Aucune autre table n'est écrite. Le renommage : migration
+  `shared/db/migrations/007_trooper_tables.php` (registre `shared/src/reorg_tables.php`, groupe TRO), et
+  `tr_schema_renommer` fait la même chose si Troop passe avant elle (jamais de tables vides à côté des anciennes ; index
+  renommés). Test : `php trooper/tests/renommage_tables.php`.
+- **Tout Trooper est dans ce dossier** (29/11/2026, Sam : « recentrer tout ce qui est Trooper dans un dossier ») : code,
+  page, API, tests, polices, et les vérifications de fin de livraison (`bin/deploy_verifier.sh`, lu par
+  `shared/bin/deploy.sh`). Restent dehors, parce qu'ils appartiennent à d'autres : l'alias Apache `/trooper/` et le
+  paquet `librsvg2-bin` (`shared/bin/deploy.sh`, qui configure tout le serveur), et le point d'entrée de Troop dans le
+  module Social (`api/social/src/troop.php`, dépôt marketing).
 - **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
-  clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles`.
+  clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles` (avec, depuis, les jetons
+  GitHub, SMSAPI, la clé admin Anthropic et le jeton de service `erp_jeton_service`, tous par `erpCle()`).
 - **La Formation, en lecture et en écriture** (28/11/2026, Sam : « Troop est relié aussi à la formation, lecture et
   écriture ») : par l'API du cockpit, jamais dans les tables `for_` — outils `formation_lire` (GET) et
   `formation_ecrire` (POST, PUT, PATCH ; DELETE seulement après confirmation du PDG à l'écran), `src/outils.php`.
   Appel à `TROOPER_COCKPIT_URL` (défaut `http://127.0.0.1`) + `/formation/api/cockpit/formation/…`, en siège (cookie
-  `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `troop_actions` (genre `formation`). Les routes des
+  `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `ai_tro_actions` (genre `formation`). Les routes des
   tablettes (`/formation/sop/tablette/…`) sont refusées.
 - **Les données du cockpit, en lecture** (28/11/2026, Sam : « relie aussi Troop au marketing en lecture », puis « il
   doit avoir accès aux mêmes données que les dashboards et le back office ») : outil `cockpit_lire`, GET sur toute l'API
@@ -53,19 +66,25 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
 - **Règles dictées après la version 1** (`TR_CARACTERE_AJOUTS`, `src/caractere.php`) : écrites une fois dans
-  `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres. La première :
-  la **salutation de sapeur** (28/11/2026, Sam : « quand il me dit bonjour… une phrase africaine de type Bonjour Ô
-  grandeur des cieux si bas, toujours une différente, comme un sapeur »). Quand le PDG salue (`tr_est_salutation`),
-  le contexte rappelle à Troop ses 15 dernières salutations (`tr_salutations_passees`) pour qu'il ne se répète pas.
+  `ai_tro_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres ; une entrée
+  « retirer » (7e champ) passe une règle existante en « retirée », une fois (marque `….retrait`).
+- **Le salut de l'assistant, ton Iago** (29/11/2026, Sam : « on retire tous les sapeurs et compagnie. On garde un ton
+  cynique type Iago (dans Aladdin) », puis « il est l'assistant, donc il devrait lui dire : Hello, on est à xxx % de
+  l'objectif aujourd'hui. Comment puis-je t'aider ? ») : règles `salut_assistant` et `ton_iago` ; retirées : les
+  règles de sapeur (`salutation`, `salutation_toujours`) et `salut_chef`. Le chiffre : `tr_objectif_jour` (la journée
+  du jour de `/exploitation/periode` du cockpit : CA réalisé ÷ objectif du jour, gardé 5 min dans `objectif.jour` ;
+  null sans objectif ou hors cockpit — jamais inventé) ; `tr_phrase_accueil` ; `api/accueil.php` pour l'ouverture de
+  la page ; le contexte le donne quand le PDG salue. `api/salut.php` et `worker.php salut` n'existent plus.
 - **Les SMS par SMSAPI** (28/11/2026, Sam : « rajoute la possibilité d'envoyer des SMS via SMSAPI ») : `src/sms.php`.
-  L'outil `envoyer_sms` PRÉPARE un SMS (`troop_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
+  L'outil `envoyer_sms` PRÉPARE un SMS (`ai_tro_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
   l'écran (`questions.php`, op confirmer). Jeton : roue → Clé API → SMSAPI (réglage secret `sms.smsapi_cle`), sinon
   `erp_cles` « smsapi_token », sinon `SMSAPI_TOKEN`. Plateformes .com puis .pl (celle qui marche est retenue,
   `sms.plateforme`), expéditeur `sms.expediteur` (refusé → reparti sans), indicatif par défaut `sms.pays` (32).
   Test : faux SMSAPI `tests/faux_smsapi.php`.
 - **Plus rapide** (28/11/2026, Sam : « comment accélérer les réponses ? », puis « fais les trois ») :
   - effort automatique (`tr_effort_pour`, réglage `effort.auto`, 1 par défaut) : `low` pour un bonjour, `medium` pour
-    une phrase courte sans travail, Extra (`xhigh`) dès qu'il y a chiffres, code, analyse, SMS… ; sous-agents en Extra ;
+    une phrase courte sans travail, l'effort du travail (Élevé depuis le 29/11/2026, Extra au choix) dès qu'il y a
+    chiffres, code, analyse, SMS… ;
   - voix ElevenLabs **Flash** (`eleven_flash_v2_5`) par défaut, mesurée deux fois plus rapide que Multilingual
     (0,3 s contre 0,6 s) ; « Qualité » dans la roue ;
   - dictée **ElevenLabs Scribe v2** (`api/ecoute.php`, `tr_el_transcrire`) : le téléphone enregistre, Scribe
@@ -95,7 +114,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   API, `anthropic.solde`, daté `anthropic.solde_le`), Troop soustrait les dépenses depuis — toute l'organisation avec
   une clé admin (`anthropic.cle_admin` secret, sinon `erp_cles` « anthropic_admin_key », `GET
   /v1/organizations/analytics/cost`, beta `analytics-usage-cost-2026-08-24`, 31 jours par requête, retard 4 à 24 h),
-  sinon les seules dépenses de Troop (jetons de `troop_messages.conso` × `TR_PRIX_MODELES`). Cache 15 min.
+  sinon les seules dépenses de Troop (jetons de `ai_tro_messages.conso` × `TR_PRIX_MODELES`). Cache 15 min.
 - **Écrit concis** (28/11/2026, Sam : « faire en sorte que l'output qu'il écrit soit concis ») : règle dictée « À l'écrit »
   (`TR_CARACTERE_AJOUTS`, réponse d'abord, 3 à 8 lignes, pas d'introduction ni de conclusion) et curseur Concision
   posé à 90 une fois (un ajout « force » ; chaque ajout a sa marque `caractere.ajout.<type>.<clé>`, un déplacement
@@ -116,16 +135,407 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   cynique, de temps en temps il doit crier si tout ne va pas bien ») : ajouts `accent` standard et `franchise` 95
   (« force »), règles `cynique` et `crier` (`[[voix:crie]]` avec [[fache]]/[[alerte]] quand quelque chose ne va pas,
   pas à chaque réponse ; `hurle` pour le grave) ; le protocole dit « crie quand quelque chose ne va pas ».
+- **Économe** (29/11/2026, Sam devant la Console — 24 $ ce mois, 15 $ et 5 millions de jetons d'entrée en un jour, solde
+  négatif : « une utilisation pareille est beaucoup de trop ») :
+  - Sonnet 5.5 par défaut (4 fois moins cher que Fable 5.2, qui reste au choix dans la roue : « toujours le plus
+    puissant ») ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
+    Haiku 5.5. Posé UNE fois sur l'installation existante (`tr_economie_poser`, marque `economie.posee`) ;
+  - conversation neuve à 100 000 jetons de contexte (600 000 avant : chaque question renvoyait tout), après 2 h sans
+    question, et quand le modèle change (la réflexion d'un modèle ne se relit pas avec un autre) ;
+  - retours d'outils à 15 000 caractères (`TR_SORTIE_MAX`, 40 000 avant) ;
+  - **plafond du jour en euros** (29/11/2026, Sam : « ça doit me coûter max 3 euros par jour » ; `budget.jour`, 3 € ;
+    roue → Clé API ; 0 = sans limite), sur les dépenses estimées de Troop depuis minuit (`tr_cout_conso` : jetons et
+    recherches web ; comptées 1 € = 1 $ par prudence, `TR_DOLLARS_PAR_EURO`) : à 70 % → effort rapide, pas de mission
+    ni d'audit, pas de nouvelle salutation ; au plafond moins une marge (0,50 € pour 3 €) → plus AUCUN appel à Claude
+    jusqu'à minuit, vérifié avant chaque appel (`tr_boucle` : tours longs et sous-agents compris). Sortie plafonnée à
+    16 000 jetons par appel. Les voix et la dictée ElevenLabs (abonnement à part) n'y sont pas comptées ;
+  - autonomie des sous-agents posée à 50 (ajout « force ») : il demande avant de lancer une mission ;
+  - `worker.php diag` (journal du déploiement) commence par les dépenses des 7 derniers jours par jour, modèle et genre
+    de conversation (`tr_depenses_resume`).
+- **Analyse complète et audit, seulement à la demande expresse du PDG** (29/11/2026, Sam : « mets un bouton analyse
+  complète et audit, seulement sur demande expresse de ma part » ; il choisit : code ET entreprise, plafond à part) :
+  bouton de la roue (`api/analyse.php`, confirmation) et bouton « Analyse complète et audit » de la page Dépôts
+  (`depots.php` op `audit`). `tr_analyse_complete_lancer` : synchro des dépôts + 5 analystes du cockpit (`TR_ANALYSES` :
+  ventes, exploitation et qualité, réseau, marketing, formation), puis un auditeur par dépôt, puis la synthèse ; une à la
+  fois. Troop ne la lance JAMAIS : son outil `lancer_audit` la PROPOSE (action `audit` à confirmer à l'écran). Plafond
+  à part, en euros (`budget.audit`, 15 €, pris au lancement, dans les paramètres de la mission) : ses conversations
+  sont du type `expres`, hors du plafond du jour (`tr_depense_troop(…, true)`), comptées par `tr_expres_depense`,
+  arrêt avant chaque appel à 90 % (`tr_expres_arret`), plus d'auditeurs lancés une fois le plafond atteint.
+- **Il annonce la durée** (29/11/2026, Sam : « quand tu cherches, annonce-moi combien de temps et donne-moi quelque chose à
+  faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, de 5 s (attends, je suis prêt) à va dormir
+  (6 h) ») : règle dictée `duree` (barème de 9 durées × 3 variantes), recalée sur ses durées réelles que le contexte
+  lui donne (`tr_durees_reelles` : médiane et plus long des 30 dernières réponses, médiane des 10 dernières missions).
+- **Les posts Facebook** (29/11/2026, Sam : « tu dois pouvoir me créer des posts Facebook, me montrer ce que ça donne, et
+  quand je te demande de les poster, tu me les postes » ; il choisit : la page de marque par défaut, un magasin quand il
+  le nomme ; des photos existantes) : `src/facebook.php`, par le module Social du Marketing (dépôt marketing,
+  `api/social/src/troop.php`, `TROOPER_SOCIAL_URL`, défaut `http://127.0.0.1/marketing/social/api/v1/social`), au
+  jeton de service `erp_jeton_service` d'`erp_cles` (en-tête `X-Service-Token`, jamais montré). Jamais Meta en direct.
+  `preparer_post_facebook` crée un BROUILLON dans le calendrier Social (rien ne part) et une action `facebook` en
+  attente : l'écran montre le post comme la Page le montrera (`carteFacebook`). Il part par le bouton « Publier sur
+  Facebook » (`questions.php`, op confirmer) ou par `publier_post_facebook`, que le serveur refuse si la dernière
+  question du PDG ne le demande pas en toutes lettres (`tr_fb_demande_explicite` : poste-le, publie-le…). Test : faux
+  module `tests/faux_social.php`.
+- **Les visuels des posts, au design system SEULEMENT** (29/11/2026, Sam : « tu devrais pouvoir faire avec le design
+  system comme dans Claude », puis « attention, n'utiliser que les typos et le reste du design system — voir le
+  Marketing et la médiathèque ») : `src/visuel.php`. Le design system vient de SA source, `ds-catalogue.js` du module
+  Social (dépôt marketing, servi à `/marketing/social/`, `TROOPER_DS_URL`, lu une heure en cache `ds.cache`) : palette
+  (DS_FONDS, DS_TRAITS), étiquettes, logos, illustrations (`ds-…`). Outil `design_system_visuels` ; Troop compose le
+  visuel en SVG (`preparer_post_facebook`, paramètre `visuel`), le serveur le VÉRIFIE (`tr_visuel_verifier` : polices
+  `TR_DS_POLICES` — Vank, Gotham Medium, Gotham Light, Playwrite —, couleurs de la palette, images = logos et
+  illustrations par leur id, photos de la médiathèque du Marketing et du catalogue R2 ; ni script, ni lien, ni DOCTYPE ;
+  formats 1080×1350, 1080×1080, 1080×1920, 1200×630) et le rend en PNG ×2 (`rsvg-convert`, paquet `librsvg2-bin`
+  installé par `deploy.sh`, polices de la marque dans `trooper/visuel/polices` par un `fonts.conf` à part). Le PNG part
+  au module Social en `data:` (écrit sous ses uploads/). Essai à chaque déploiement : `worker.php visuel`.
+  **Le logo** (Sam : « le logo de la marque doit être l'officiel, et en fallback s'il n'y a pas le logo du
+  franchisé ») : le visuel pose le logo officiel (`logo-clair` / `logo-fonce`, DS_LOGOS) ; sur la Page d'UN magasin qui a
+  son logo dans le Marketing (catalogue → boutique, `GET /catalogue-charter/checks`, `logoUrl`, relu chaque jour,
+  `tr_logo_franchise`), le serveur met le logo du franchisé dans la même case.
+- **Tout le module Social, en lecture** (29/11/2026, Sam : « Troop doit avoir accès à tout », quand le module Social est
+  fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
+  `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
+  ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
+  content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
+  quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
+  direction, spécialiste marketing, contrôle qualité, recruteur, directeur financier, community manager ; pour chacun
+  les questions qu'il prend, ce qu'il lit, ce dont il rend compte, son échelle H1 → H5) est dans le protocole ; Troop
+  écrit `[[role:<id>]]` et `[[bilan:hN]]`, `tr_decouper` rend `role`, `bilan`, `portrait`. Le personnage du poste
+  (pack M04 « Direction & bureau », second jeu du design, « je refais les visuels pour les utiliser comme Troop » :
+  `public/trooper/metiers/`, 6 rôles × 5 humeurs, fond beige retiré à la copie, halo de l'humeur gardé) prend la place
+  du robot, et son nom va dans la bulle ; une question générale garde le robot.
+  Le poste est DEVINÉ dès la question (`tr_role_devine`, mots de `TR_ROLES_MOTS` : post → community manager, CA →
+  directeur financier…), envoyé à la page (événement SSE `role`) avant la réponse de Claude, qui le confirme ou le
+  change ; une erreur le laisse en « pas content du tout ». Les erreurs de l'API sont dites en français
+  (`tr_erreur_lisible` : crédit épuisé, saturation, trop de demandes, clé refusée).
+  « Présente tes postes » (`tr_presentation_demandee` : présente/liste/quels sont… postes, rôles, métiers, équipe ;
+  « présente-toi ») : aucun poste seul ; la fiche de l'équipe (`tr_equipe` : les six, portrait content, ce qu'ils
+  prennent, ce dont ils rendent compte) arrive tout de suite (événement SSE `equipe`, et `equipe` dans la réponse),
+  la bulle prend toute la largeur ; Troop les nomme à l'oral. Les packs M01–M03 (métiers d'usine) ne sont
+  pas pour Troop.
+- **La danse** (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant ») : quand le réseau dépasse 100 % de
+  l'objectif du jour (`tr_objectif_jour`), Troop danse à l'ouverture (`accueil.php` renvoie `danse`) et quand le PDG le
+  salue (événement SSE `danse`). Les clips sont ceux du design (`danses/`, 10 danses × 6 moments, SVG animés) : le pack
+  suit l'heure (D01 5–7 h, D02 7–11 h, D03 11–14 h, D04 14–18 h, D05 18–22 h, D06 22–5 h), la danse est tirée au
+  hasard. Elle passe **5 s en plein écran** (Sam : « 5 s en plein écran en fond, puis revenir à Troop ») : le clip
+  entier à la largeur de l'écran, son ciel prolongé au-dessus et son sol en dessous (`DANSE_FONDS`), puis il s'efface
+  et Troop revient ; un toucher l'arrête. Dans le ciel, le chiffre (Sam : « rajouter 100 % objectif ») : « 112 % » en
+  GC Vank, « de l'objectif du jour » en Gotham dessous (blanc la nuit) ; sans chiffre, « 100 % objectif »
+  (`danser(pct)` / `finDanse()` dans `app.js`, `window.Troop.danser(112)` pour l'essayer). Hors cockpit, pas d'objectif, pas de danse.
+- **L'ouverture : qui a accès à quoi** (29/11/2026, Sam : « je l'ouvre à moi, accès complet, mais aussi aux franchisés
+  (commandes, consulter les KPI…) et aux consultants comme moi, mais plus fin » ; il choisit : connexion par les
+  identifiants de l'ERP, budget réglé au back office, périmètre des consultants réglé par personne) :
+  - `src/acces.php` : les FONCTIONS (`TR_FONCTIONS`, chacune ouvre des outils ; « sensibles » = affaires du siège), les
+    PROFILS (PDG : tout, toujours ; consultant ; franchisé — `TR_PROFILS_DEFAUT`, réglage `acces.profils`), les PERSONNES
+    (`ai_tro_personnes` : profil, magasins, fonctions en plus/en moins, budget, actif). `tr_moi()` : qui parle (le PDG,
+    personne 0, sans session). `tr_outils_permis` filtre les outils envoyés à Claude, et `tr_outil_executer` refuse un
+    outil hors droits même appelé. Budget : `budget.jour` reste celui du PDG (ses seules conversations) ; les autres ont
+    celui de leur profil ou le leur (0 € = Troop ne leur répond pas, c'est le défaut) ET celui de tout le réseau
+    (`budget.reseau`, 0 = fermé) — `tr_budget_refus`, vérifié avant chaque appel.
+  - `src/session.php` : connexion par l'ERP (TFBuddy, `tr_erp_base` : `TROOPER_ERP_URL`, sinon le réglage `erpAdmin` du
+    cockpit) : `POST /{realm}/auth/login` avec realm admin (siège), consultant, owner (franchisé). **Le réalm se trouve
+    d'après le téléphone** (Sam : « en fonction du téléphone, on dit quelle session il a ») : celui de son profil s'il est
+    au back office, sinon siège, consultant, franchisé — le premier où l'ERP dit oui ; l'écran ne demande que le téléphone
+    et le mot de passe (le back office impose `admin`). Aucun mot de passe
+    gardé ; les jetons de l'ERP chiffrés (sodium, clé `prive/trooper/cles/session.key`, hors base et hors web), renouvelés
+    par `/auth/refresh` ; cookie `troop_s` (numéro + secret, empreinte seule en base, `ai_tro_sessions`, 30 jours). Les
+    magasins d'un consultant ou d'un franchisé : `GET /consultant/shops` ou `/owner/shops` avec SON jeton. Les PDG :
+    téléphones du réglage `acces.pdg` ; **mise en route : le premier compte du siège qui se connecte devient le PDG**
+    (le back office le montre et le change). Un autre compte du siège : consultant par défaut.
+  - Cloisonnement : conversations, questions, actions, missions, mémoire ont `personne_id` (0 = le PDG). Un consultant ou
+    un franchisé : son propre prompt (`tr_systeme_personne` : « tu ne parles PAS au PDG », rien du siège), son contexte
+    (ni missions, ni actions, ni budget du siège ; il ne « consomme » pas les nouvelles du PDG), ses questions seulement
+    (`questions.php`), un état sans réglages ni bout de clé (`etat.php`), pas de chiffre du réseau ni de danse (accueil).
+    Pages au siège seul (`TR_PDG_SEUL`) : mémoire, dépôts, réglages, caractère, crédit, dossier, analyse, back office.
+    Son outil : `erp_mes_magasins` (GET sur les routes de son réalm, `TR_ERP_ROUTES`, avec son jeton ; un magasin qui
+    n'est pas dans ses magasins du back office est refusé).
+  - `acces.ouvert` (0 par défaut) : fermé, Troop répond comme avant (le PDG, sans connexion) ; ouvert, une connexion est
+    exigée pour tout le monde (ERP, ou cookie du siège du cockpit pour le PDG).
+  - Test : `php trooper/tests/acces.php` (faux ERP `tests/faux_erp.php`, faux Claude, vraies pages : 56 vérifications).
+- **Le back office** (29/11/2026, Sam : « un vrai back office complet et super paramétrable, avec les humeurs, les
+  danses… ») : `/trooper/admin/` (`public/trooper/admin/`, API `api/admin.php`), au PDG seul et TOUJOURS avec une vraie
+  connexion (ERP ou siège), même avant l'ouverture. Sections : Accès (ouverture, téléphones des PDG, matrice fonctions ×
+  profils, budget par profil), Personnes (tiroir : profil, magasins, fonctions Profil/Oui/Non, budget, actif, note),
+  Budget (PDG, audit, réseau, dépenses du jour), Postes (les six métiers : nom, ce qu'ils prennent, lisent, rendent
+  compte, échelle, mots-clés en plus, actif — `src/personnalisation.php`, `tr_roles()`, réglage `postes`), Humeurs (les
+  noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
+  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
+  depuis la roue du PDG.
+- **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
+  (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
+  séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la
+  question, dessiné par `public/trooper/graphique.js` en SVG sous la réponse : au design system (voir plus bas), une seule échelle (0
+  inclus pour barres et aires, la courbe suit ses valeurs), bulle au survol, « Voir le tableau ».
+- **La fiche des postes, leurs 5 humeurs, leur formation continue** (29/11/2026, Sam : « pour chaque poste, les specs de
+  ce poste et comment, en formation continue, améliorer le prompt, sa vision et sa connaissance du sujet », puis « chaque
+  poste a ses 5 humeurs ») : `src/formation_postes.php`, table `ai_tro_savoir`.
+  - La FICHE (`TR_FICHE_CHAMPS`) : mission, responsabilités, KPI et seuils, sources, méthode, règles, vision, limites, ton,
+    et ses 5 HUMEURS (`humeur_1` … `humeur_5` : ce qui le met dans chacune ; son bilan [[bilan:hN]] et son portrait
+    suivent). Version 0 dans le code (`TR_FICHES`, `TR_FICHE_HUMEURS`) ; chaque changement validé est une ligne de
+    `ai_tro_savoir` (genre `fiche`), l'ancienne passe « remplacée » : historique, retour à une version, version d'origine.
+  - HUIT POSTES depuis le 29/11/2026 (Sam : « rajouter 2 métiers : Spécialiste Vente et Planogramme et Assistant Technique
+    (possibilité de mettre une photo) : est-ce que c'est poussé, est-ce bien cuit ? ») : `specialiste-vente` (MET-27) et
+    `assistant-technique` (MET-28), avec rôle, mots-clés, fiche, 5 humeurs, rapport, points de contrôle, savoir-faire, blocs du
+    cockpit et questions chiffrées VÉRIFIÉES sur le cockpit (panier et articles par ticket de la semaine, aux seuils du KPI du
+    cockpit ; photos types des rayons ; invendus d'hier en % du CA ; recettes et allergènes de /produits/completude). Portraits :
+    le générateur du design (`docs/maquettes/nouveaux-metiers/` : les deux scènes ajoutées à `trooper-metiers.js`, puis le
+    format du pack livré : halo, sans décor). La PHOTO : bouton appareil de l'écran (à droite), réduite à 1 600 px en JPEG,
+    envoyée avec la question (`parler.php` `photo`, par défaut « Est-ce bien poussé ? Est-ce bien cuit ? ») ;
+    `tr_photo_ranger` la vérifie (JPEG, PNG, WebP, 6 Mo) et la range dans `donnees/photos/` ; le message garde son chemin
+    (`{type: image, tr_photo}`), `tr_messages_photos` la remet en base64 pour le tour de sa question seulement (un rappel
+    ensuite) ; une photo sans autre indice va à l'assistant technique, avec sa consigne (`TR_PHOTO_CONSIGNE`) ;
+    l'ASSISTANT TECHNIQUE, c'est surtout l'ANALYSE DE PHOTOS (29/11/2026, Sam) : outil `photos_taches` (fonction `reseau_kpi`)
+    → `/pwa/tasks/photos?shop=&date=` : les photos des tâches d'un magasin un jour (filtres : mot de la checklist, à noter,
+    sous conforme ; 8 au plus), rendues en IMAGES à Claude par leur adresse signée (20 min) ; `tr_messages_photos` les
+    remplace par un rappel hors du tour en cours. Ses questions : photos conformes (note 4–5 parmi les notées) et photos
+    en attente d'avis, sur `/controles/qualite` ; un compte (#) ne double plus un magasin nommé en court (reconnu par son
+    numéro). Il propose les avis, le consultant les pose au cockpit ;
+  - DOUZE POSTES (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 -
+    3 - 6 ») : `animateur-reseau` (MET-29, âgé, lunettes rondes, une canne : Sam), `acheteur` (MET-30), `responsable-production`
+    (MET-31), `formateur` (MET-32), chacun complet (portrait, fiche, savoir-faire, rapport, contrôles, humeurs, blocs) et des
+    questions lues sur le cockpit : /visites/synthese (CA 7 jours vs objectif, signaux d'alerte `motifs.#`), /helpdesk/a-traiter,
+    /centrale/commandes (PENDING), /centrale/stock (alerte), /exploitation/invendus, /produits/completude, /formation/carte
+    (manques). Portraits : `docs/maquettes/nouveaux-metiers/quatre.js`. Les mots : l'acheteur APRÈS le contrôle qualité
+    (« réclamations aux fournisseurs » reste au contrôle qualité) ;
+  - CE QU'IL SAIT FAIRE (champ `competences`, 29/11/2026, Sam : « un tableau avec ce qu'il doit savoir faire : créer des
+    posts suivant le design system (= community manager), vérifier et adapter les posts, proposer des posts Facebook en
+    fonction des campagnes commerciales… ») : une ligne par savoir-faire, « - ce qu'il sait faire → avec quoi (outils de
+    Troop, routes, règles) → bien fait quand ». Version 0 : `TR_FICHE_COMPETENCES` (les six postes) ; lu par
+    `tr_competences`, écrit par `tr_competences_ecrire` (une version de la fiche, validée). Partagé (consultants et
+    franchisés aussi), il part dans le prompt du poste — la fiche est coupée à 6 000 caractères (4 000 coupait ses leçons).
+    Back office : onglet « Ce qu'il sait faire » de chaque poste (tableau éditable) et, sur « Tous les postes », un tableau
+    de tous les postes. Troop : outil `poste_savoir_faire` (fonction `former_postes`) : lire, ajouter, modifier, retirer.
+  - Les LEÇONS (genre `lecon`) : une idée chacune ; elles priment sur la fiche. « Partagée » : aussi pour les consultants
+    et franchisés (sinon au siège).
+  - La FORMATION CONTINUE, tout PROPOSÉ puis validé par le PDG (back office → Postes → « Fiche et formation ») : Troop
+    propose une leçon quand le PDG le corrige (outil `proposer_lecon`, fonction `former_postes`, au siège) ; le PDG écrit
+    lui-même (validé d'office) ; « Former maintenant » (`tr_poste_reviser`) : Claude relit fiche, leçons et 25 dernières
+    réponses du poste (`ai_tro_questions.role`) et propose 3 champs et 5 leçons au plus (conversation `formation`, sur
+    le budget du PDG, refusée à 70 % du plafond). Réglage `formation.auto_valider` : les leçons de Troop s'appliquent
+    sans attendre.
+  - Dans le PROMPT : une question pour un poste (deviné, `tr_role_devine`) emporte sa fiche et ses leçons dans le contexte
+    (`tr_fiche_texte`, 4 000 caractères au plus) ; l'outil commun `fiche_poste` la donne sinon (`TR_OUTILS_COMMUNS`).
+    Un consultant ou un franchisé n'en reçoit que `TR_FICHE_PARTAGEE` (ni vision, ni sources du siège) et les leçons
+    partagées. Test : `php trooper/tests/postes_formation.php`.
+- **Les rapports des postes** (29/11/2026, Sam : « un système de reporting : une fois par semaine le community manager,
+  etc., l'assistant tous les jours, ou à la demande ») : `src/rapports.php`. Rythme par poste (`TR_RAPPORTS_DEFAUT` :
+  l'assistant chaque jour 07:30 ; financier, community manager, marketing, qualité le lundi 07:40–08:10 ; recruteur le
+  vendredi 16:00 ; réglage `rapports`, back office → Rapports : jamais, jour, semaine + jour, mois + jour, heure). Un
+  rapport = une mission (genre `rapport`) : un sous-agent (rôle `rapport` : outils de lecture + `graphique`) suit la
+  fiche du poste et rend rapport, résumé et bilan (`rendre_rapport`, champ `bilan`) ; il arrive dans Questions (genre
+  `rapport`, `role`, `bilan` → portrait du poste à son humeur, `tr_question` : `portrait`, `role_nom`) avec ses
+  graphiques. L'horloge : `/etc/cron.d/trooper-rapports` (toutes les 5 min, www-data, `worker.php rapports`, posé par
+  `bin/deploy_verifier.sh`) et l'ouverture de Troop par le PDG ; un créneau en retard de plus de 6 h est sauté, au-delà
+  de 70 % du budget du jour il attend ; à la demande : bouton « Faire le rapport maintenant » ou outil `lancer_rapport`
+  (« fais le rapport du community manager »). Marque `rapports.dernier.<poste>`. Test : `php trooper/tests/rapports.php`.
+  **Le rapport de chaque poste** (Sam : « faire les rapports pour chaque poste ») : un champ de sa fiche, `rapport`
+  (`TR_FICHE_RAPPORTS` : ses sections dans l'ordre, la route où il lit chaque chiffre, son graphique — assistant : à
+  confirmer, missions, noté hier, objectif d'hier, la priorité ; financier : CA réseau S-1 et N-1, clients et panier,
+  3 hauts et 3 bas, marge, décisions ; community manager : publié, en souffrance, avis Google, abonnés, idées ;
+  marketing : campagnes et ROI, fidélité, newsletter, fonds ; qualité : conformité, magasins sous 85 / 70 %,
+  réclamations, contrôle IA, actions, risque sanitaire d'abord ; recruteur : heures / CA, trous de planning,
+  formations, absences). Le sous-agent le suit EXACTEMENT ; il ne part que dans un rapport (`tr_fiche_texte(…, true,
+  true)`), pas dans chaque question ; il est au siège. Modifiable dans Rapports (« Son rapport ») ou dans la fiche, et
+  amélioré par la formation. « Faire tous les rapports maintenant » (`tr_rapports_tous`, op `rapports_tous`) et
+  `lancer_rapport` poste « tous ».
+  **Ses points de contrôle** (Sam : « structurer aussi : est-ce que leurs tâches et contrôles sont faits, est-ce qu'il y
+  a des posts… ») : champ `controles` de la fiche (`TR_FICHE_CONTROLES`, 5 questions oui / non par poste avec leur
+  source : tâches faites et contrôlées, ventes remontées, posts de chaque magasin, réponses aux commentaires et avis,
+  autocontrôles, températures, plannings…). Le rapport commence par « ## Les contrôles » : un tableau | Point | Réponse
+  | Magasins en défaut |, ✅ / ❌ / ❓. **Tout en tableaux** (Sam : « des tableaux pour toutes ces données, c'est plus
+  compréhensible ») : chaque chiffre dans un tableau (une ligne par magasin, S-1 / N-1 / Écart, ligne Réseau) ; la page
+  (`md()` d'`app.js`) rend la première ligne en en-tête, les chiffres à droite, ✅ / ❌ / ❓ en couleur, défilement de côté.
+  **Les rapports du Cockpit CEO repris** (Sam : « récupérer les rapports de consultant_BO CEO, et les adapter pour
+  Troop ») : `src/rapports_cockpit.php`. Chaque poste a ses blocs du reporting du cockpit (`TR_RAPPORT_BLOCS`, réglage
+  `rapports.blocs`, back office → Rapports) ; le worker du rapport demande au cockpit un APERÇU (`POST
+  /rapports/apercu`, sans `envoyer` ni destinataires : jamais d'e-mail ; la seule écriture permise au cockpit hors
+  Formation, `tr_cockpit_rapport_apercu`), lit son HTML (`GET /rapports/run/<id>`), le remet en markdown
+  (`tr_html_vers_md`, tableaux gardés) et le donne au sous-agent comme base (« ses chiffres sont sûrs »). L'outil
+  `rapport_cockpit` (fonction `reseau_kpi`) le fait à la demande. Test : `e2e_cockpit.php` (faux cockpit).
+- **Les contrôles automatiques** (29/11/2026, Sam : « certaines questions ont une API spécifique, avec un si oui et un
+  si non ; la réponse peut être une notification ou un SMS », puis « est-ce que les tâches ont été faites ? GET… est-ce
+  qu'elles ont été notées ? GET… ») : `src/controles_auto.php`, table `ai_tro_controles`. Une question oui / non d'un
+  poste, sa route GET (cockpit ou Social ; `{shop}` = magasin par magasin ; `{hier}`, `{aujourdhui}`, `{mois}`,
+  `{mois_hier}`), ou une LISTE qui rend tous les magasins (liste, filtre `champ=valeur`, groupe = le champ du magasin),
+  le chiffre lu (`a.b`, `dernier`, `#` combien, `#etat=a_noter` combien de lignes), la règle (= ≠ > ≥ < ≤ vide non_vide
+  contient), et SI OUI / SI NON : rien, notification (une alerte `genre = 'alerte'` dans Questions, au PDG ou au
+  franchisé du magasin ; la page la notifie), SMS (PDG, franchisé du magasin, ou un numéro ; sans confirmation à l'écran :
+  le PDG les a réglés à l'avance). Une même alerte une fois par jour et par magasin (`ctrl.fait.…`). Sans Claude, sans
+  coût. Vérifiés à leur heure (horloge des rapports, `tr_controles_echus`) et avec le rapport du poste (tableau donné
+  au sous-agent, `tr_controles_tableau`). Contrôles de départ (`TR_CONTROLES_GRAINE`, une fois, contrôle qualité,
+  notification au PDG) : tâches obligatoires d'hier faites (`/taches/classement?date={hier}`, `obligatoiresManquees`
+  = 0), photos d'hier notées et rendues (`/controles/qualite?m={mois_hier}`, `#etat=a_noter` / `#etat=non_rendue` = 0).
+  Back office → Rapports (liste, Tester, Modifier, Ajouter) ; Troop : `creer_controle` (créé INACTIF, testé, au siège).
+  Test : `php trooper/tests/controles_auto.php`.
+- **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : un rail fixe à
+  gauche (Qui, Les postes, Troop, Suivi), le contenu sur toute la largeur, grilles larges ; sur un téléphone, une bande.
+- **Une page par poste, des onglets pour chaque partie du poste** (29/11/2026, Sam : « pour les postes, une page par
+  fonction et les onglets pour chaque fonction du poste ») : chaque poste a son entrée (portrait, nom, pastille des
+  propositions à valider) — depuis le 29/11/2026 (Sam : « mettre les postes en horizontal et dynamique ») dans une BANDE
+  horizontale fixée sous l'en-tête (`#bande-postes`, `rendre()` d'`admin.js`), plus dans le rail : « Tous les postes », puis
+  chaque poste en tuile HORIZONTALE (Sam : « avatar, poste à la ligne, pastille », puis « horizontal ; ok avec la couleur de la
+  pastille en shadow », « à mesurer doit être centré par rapport à l'avatar ») : à gauche le portrait à son humeur mesurée et,
+  centrée sous lui, la pastille (`.doux.hN` : le score ou « à mesurer », fond blanc, texte et OMBRE de la couleur de l'humeur ;
+  l'humeur Hn dans l'infobulle) ; à droite le nom (3 lignes au plus, coupure des mots longs) ; le poste ouvert surligné ; les tuiles se
+  partagent la largeur (12 postes sur une ligne au bureau), la bande défile sur un petit écran ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
+  Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
+  maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues
+  d'ensemble ; le tiroir « Fiche et formation » n'existe plus. Les morceaux communs : `M` d'`admin.js`.
+- **Tout en tableaux au back office** (Sam : « points de contrôle et rapport doivent être en tableaux », puis « les rapports
+  du cockpit dans un tableau, les KPI qu'il prend et les demandes à l'API qu'il génère, pour tous les postes ») :
+  - les points de contrôle (# | le point | où le vérifier) et le modèle du rapport (en-tête, # | section | ce qu'il y
+    met et où il le lit, graphique) sont des tableaux qu'on modifie ligne par ligne (+ / ✕) ; ils sont relus et
+    réécrits dans le MÊME texte de la fiche (`T` d'`admin.js` : « - question → source », « 1. Section : contenu ») —
+    rien ne change pour le serveur ni pour le sous-agent ; l'aller-retour des six fiches d'origine est exact ;
+  - le rapport du cockpit d'un poste : un tableau des 22 blocs (pris, levier, les KPI qu'il prend, seuil, source lue
+    par le cockpit — `TR_BLOCS_KPI`, `src/rapports_cockpit.php`) ; pour tous les postes, la matrice blocs × postes de
+    « Tous les rapports » (cocher, Enregistrer) ;
+  - les appels à l'API que génère le rapport d'un poste (`tr_rapport_appels`, dans `tr_rapports_bo` → `appels`) :
+    l'aperçu `POST /api/cockpit/rapports/apercu` (son corps : blocs, période, A-1 ; jamais d'e-mail), `GET
+    /rapports/run/{id}`, les routes de ses contrôles automatiques, celles que citent ses points de contrôle et son modèle
+    (cockpit, ou `/social` pour le community manager) ; un tableau par poste et celui de tous les postes ;
+  - les contrôles automatiques et les derniers rapports sont aussi en tableaux.
+- **Les 5 humeurs par seuils** (29/11/2026, Sam : « seuil haut, bas, et on divise par 5, pour avoir les 5 shades of humor
+  of the agent ») : `src/jauges.php`. Chaque poste peut avoir sa JAUGE (réglage `humeurs.jauges`) : un indicateur — l'objectif
+  du jour du réseau (`tr_objectif_jour`), ou un chiffre lu en GET sur le cockpit ou le module Social, comme un contrôle
+  automatique (route, liste + groupe + filtre, champ ou `#etat=…`, réseau = somme ou moyenne des magasins ; pas de
+  `{shop}`, routes fermées refusées) —, un sens (plus haut = mieux, ou plus bas = mieux), un seuil bas et un seuil haut.
+  L'écart se divise en 5 tranches égales (`tr_jauge_humeur`, `tr_jauge_tranches`) : H1 au bon bout, H5 au mauvais,
+  au-delà des seuils H1 ou H5 ; la borne commune va à la meilleure tranche (« ≥ 100 », « 95 – 100 »… « < 85 » ; plus
+  bas = mieux : « ≤ 4 »… « > 16 »). Mesure gardée 10 min (`humeurs.mesure.<poste>`), sans Claude. Quand elle mesure,
+  c'est ELLE qui donne le bilan : dans le prompt du poste (`tr_jauge_texte` : seuils, tranches, « C'EST ton bilan »),
+  à la fin d'un rapport (`tr_rapport_finir`) et d'une réponse de poste au PDG (`tr_question`, portrait compris) ; sans
+  jauge ou sans mesure, il juge sur sa fiche, comme avant. D'origine (`TR_JAUGES_DEFAUT`) : l'assistant (objectif du
+  jour, 80 → 105 %), le financier (85 → 110 %), le contrôle qualité (photos d'hier à noter, plus bas = mieux, 0 → 20) ;
+  les autres à régler. Back office : page du poste → Ses 5 humeurs (la jauge, Mesurer maintenant, la tranche sous
+  chaque portrait, recalculée en direct, celle de maintenant encadrée), Résumé (l'humeur du moment), Troop → Humeurs
+  (les seuils de tous les postes, Mesurer tous les postes). Test : `php trooper/tests/jauges.php` (et `e2e_cockpit.php` :
+  87 % → H4).
+  En tableaux (Sam : « faire des tableaux, c'est plus compréhensible ») : la jauge (indicateur | lu où | sens | seuil bas |
+  seuil haut | unité | une tranche, puis la route) et les 5 humeurs (portrait | humeur | sa tranche | ce qui le met dans
+  cette humeur | Enregistrer), celle de maintenant marquée.
+- **Le tableau des indicateurs de chaque poste** (29/11/2026, Sam : « chaque poste a aussi un tableau, avec chaque fois les
+  demandes (API) pour le poste, le type de réponse qu'on veut, seuil haut et bas », « fais un tableau intelligible », « le
+  contrôle qualité doit checker les contrôles qualité des magasins et les réclamations aux fournisseurs ») : la jauge unique
+  devient une LISTE d'indicateurs par poste (`humeurs.jauges`, poste → liste ; l'ancien format se relit). Chacun : une
+  demande GET (objectif du jour, cockpit ou Social ; liste de magasins, champ du magasin, filtre, chiffre), la réponse
+  attendue (`TR_JAUGE_TYPES`), le sens, le seuil bas et haut. Une LISTE : les seuils jugent CHAQUE magasin (un compte `#…` :
+  un magasin ouvert absent compte zéro). L'humeur d'une ligne = celle de ses magasins, celle du poste = celle de ses lignes,
+  combinées par la moyenne arrondie ou la pire (`humeurs.combinaison` ; le contrôle qualité : la pire). D'origine, le
+  contrôle qualité a 4 lignes : photos d'hier à noter, jamais rendues (`/controles/qualite`), réclamations aux fournisseurs
+  ouvertes et ouvertes depuis plus de 7 jours (`/fournisseurs/reclamations?mois=3`, filtre `ouverte=1&age>7`). Les filtres
+  de liste (contrôles automatiques compris) acceptent `= != > >= < <=` (`tr_ctrl_filtres`, `TR_CTRL_FILTRE_RE`) et
+  `true`/`false` pour les booléens. Le prompt du poste reçoit les deux tableaux (demandes et seuils ; magasin par magasin).
+  Back office, page du poste → **Indicateurs** (le tableau : demande, réponse attendue, seuils, H1 → H5, maintenant,
+  humeur ; puis Magasin par magasin, le pire en haut) ; Ses 5 humeurs : une colonne de tranches par indicateur ;
+  Troop → Humeurs : les indicateurs de tous les postes.
+- **L'assistant d'un indicateur** (Sam : « via un wizard, je dois pouvoir ajouter un rapport : sélectionner dans la
+  bibliothèque d'API, + − une seconde API, mettre les variables, faire un test, la donnée basse et haute, si H1 est en haut
+  ou en bas ») : `W` d'`admin.js`, 5 étapes — 1. la demande (`TR_JAUGE_BIBLIOTHEQUE`, ou une autre route) ; 2. les
+  variables ({hier}, {aujourdhui}, {mois}, {mois_hier}) et le TEST (op `jauge_essai`, `tr_jauge_essai` : rien n'est
+  enregistré ; la forme de la réponse, `tr_jauge_structure` : ses listes et leurs champs, ses nombres — on clique
+  « magasin », « chiffre », « #= ») ; 3. la seconde API (`TR_JAUGE_OPS` : A + B, A − B, A × B, A ÷ B, A ÷ B en % ;
+  magasin par magasin quand les deux sont des listes, le réseau = A du réseau op B du réseau, une division par zéro
+  écarte le magasin) ; 4. la donnée basse et haute, H1 en haut ou en bas, l'unité, la réponse attendue (les 5 tranches en
+  direct, où tombe le réseau, combien de magasins par tranche) ; 5. le nom, Enregistrer et mesurer. L'indicateur voyage
+  dans `jauge` (op `jauge`) : son champ `op` n'est pas l'opération du back office. Test : `php trooper/tests/jauges.php`.
+- **Les questions de chaque poste : contrôles et rapport dans un seul tableau, pondérés** (29/11/2026, Sam : « l'humeur de
+  chaque poste dépend du % de l'objectif : normal est H3 ; chaque demande est pondérée pour avoir en dessous un chiffre qui
+  détermine l'humeur du poste ; chaque rapport doit être créé avec une bibliothèque d'API disponible », « contrôles et
+  rapport sont à fusionner dans un tableau, avec un très bien construit wizard pour créer les questions et pondérer les
+  réponses », « H1 de 90 à 95 : dans un tableau, c'est 2 variables, avec le ton qui va avec », « les tableaux seront mis à
+  jour avec les ordres que je donne à chaque Trooper », « le Trooper doit toujours me demander, à chaque nouveau contrôle,
+  quel est le point haut et bas ») — `src/jauges.php` :
+  - trois SORTES de questions, un tableau (back office, page du poste → **Questions et contrôles**) : UN CHIFFRE (réglage
+    `humeurs.jauges`), OUI / NON magasin par magasin (les contrôles automatiques, `ai_tro_controles`, avec leurs alertes ;
+    poids et points dans `humeurs.ctrl`), DANS SON RAPPORT (les points de contrôle de sa fiche, sans poids) ;
+  - chaque question chiffrée ou oui / non a un POINT HAUT (H1) et un POINT BAS (H5) ; sa réponse devient un % de l'objectif
+    en ligne droite (`tr_jauge_pct` : le milieu des points = le normal = 100 %, le point haut = 115 %, le point bas = 85 % ;
+    0 à 150 %) ; le sens se lit dans les points (point haut 0, point bas 4 : moins, c'est mieux). Un oui / non : la part des
+    magasins qui répondent oui (points 100 % / 80 % par défaut). Les anciens formats (jauge seule, seuils et sens, objectif)
+    se relisent (`tr_jauge_normale`) ;
+  - le SCORE du poste = Σ (poids × %) ÷ Σ poids ; magasin par magasin aussi. Le POIDS est une PART du score, en % (29/11/2026,
+    Sam : « mettre plutôt en % de la somme totale ») : `tr_poids_part($role, $cle, $part)` fixe la part d'une question
+    (0 à 100) et les autres questions pondérées se partagent le reste dans leurs proportions (somme 100) ; admin op `part`
+    (et `part` avec `jauge` / `controle`), outil `poste_question` paramètre `part`. Les poids d'avant (1, 2, 3…) se lisent
+    toujours en proportion, jusqu'au premier réglage d'une part ; il tombe dans l'ÉCHELLE du poste
+    (`humeurs.echelle`, `tr_echelle` : H1 → H5, de … à … % et le TON qui va avec ; d'origine H1 ≥ 115, H3 95–105, H5 < 85 ;
+    onglet **Ses 5 humeurs**) : humeur, portrait et ton du poste (prompt `tr_jauge_texte` : « TON TON : … », rapports,
+    réponses). Une échelle où 100 % n'est pas en H3 est signalée, pas refusée ;
+  - le FOOD COST du mois (directeur financier) lit `/leviers/magasins` (`mois.food.v`, le chiffre des leviers du cockpit),
+    points 36 / 44 (normal = 40 %, la cible du réseau). Il lisait `/analyse/pnl/mois` (`cumul.matierePct`) : le P&L
+    quotidien du panel y rend un coût matière à 0, donc 0 % partout (29/11/2026, Sam : « ne fonctionne pas »). La question
+    déjà rangée est réparée à la lecture (`TR_JAUGES_REPAREES`, `tr_jauge_reparee` : demande remplacée, poids gardé, points
+    gardés s'ils ont été changés). Une liste sans aucun magasin lisible est une ERREUR, plus un zéro ;
+    la MAIN-D'ŒUVRE du mois (Spécialiste R.H.) aussi : `/leviers/magasins` (`mois.labour.v`), points 14 / 20 (normal =
+    17 %, `PERSONNEL_CIBLE` ; 20 % = seuil critique du cockpit), réparée de même ;
+  - la BIBLIOTHÈQUE d'API (`tr_api_bibliotheque`) : les lectures du cockpit lues dans son routeur
+    (`shared/public/api/index.php`, bloc des GET, ~350 routes, sans les routes fermées) + `TR_SOCIAL_BIBLIOTHEQUE` ; une
+    question (chiffre comme oui / non, `tr_controle_ecrire` compris) hors bibliothèque est refusée ;
+  - l'ASSISTANT (`W` d'`admin.js`) suit la sorte : la question et sa sorte ; la demande (recherche dans la bibliothèque,
+    les recommandées d'abord) ; variables et test (rien n'est enregistré ; on clique dans la réponse) ; seconde API (chiffre) ou
+    règle du oui (oui / non) ; points haut et bas, sa part du score en % (une jauge et un champ synchronisés ; aperçu : la réponse testée en % et son humeur, les réponses qui
+    donnent chaque humeur, les magasins par humeur, la part du score) ; alertes (oui / non) ; récapitulatif ;
+  - les ORDRES du PDG à Troop (fonction `former_postes`) : `poste_questions` (lire le tableau), `poste_question` (ajouter,
+    changer, retirer ; un oui / non avec SMS est créé INACTIF), `poste_echelle` ; `creer_controle` exige aussi ses points.
+    Les points d'une question nouvelle (ou changés) doivent être dans la question du PDG (`tr_points_dits`) : sinon refus,
+    Troop doit les lui demander. Test : `php trooper/tests/jauges.php`.
+- **Les tableaux de tous les postes, remplis** (29/11/2026, Sam : « remplis tous les tableaux de tous les postes ») : chaque
+  poste a ses questions d'origine (`TR_JAUGES_DEFAUT`), toutes dans la bibliothèque, sur des champs relevés dans le code des
+  routes (pas de champ deviné) — assistant : objectif du jour, tâches d'hier (`/taches/classement`, `taux`) ; financier :
+  objectif du jour, CA de la semaine face à N-1 (`/exploitation/reseau?periode=semaine`, `ecart`, +10 / −10), food cost du
+  mois (`/analyse/pnl/mois?tous=1`, `cumul.matierePct`, 30 / 38) ; recruteur : main-d'œuvre du mois (`cumul.labourPct`,
+  25 / 35), CA par heure planifiée hier (`/exploitation/jour`, `ca` ÷ `planningHeures`, 95 / 60 €/h), et le oui / non
+  « chaque magasin ouvert hier avait-il un planning ? » ; marketing : note Google (`/marketing/avis`, 4,7 / 4,2), campagnes en
+  cours (`/marketing/hub`) ; community manager (Social, `/bilan?periode=semaine`) : posts ÷ quota, à traiter, en retard,
+  note ; contrôle qualité : ses réclamations et ses trois oui / non. Les points sont des propositions, réglables au tableau.
+  Les questions d'origine rejoignent un tableau déjà réglé ; une question d'origine retirée par le PDG ne revient pas
+  (`humeurs.jauges.retirees`) ; les contrôles de départ sont posés un à un (`controles.graine.faites`), un contrôle supprimé
+  n'est pas reposé. Non retenus : `/fidelite/programme` (la fonction n'est pas chargée par le routeur), `/autocontrole/…`
+  (hors du bloc des GET du routeur), le CA par ETP (aucune route ne le rend). Test : `jauges.php` ; `e2e_cockpit.php` lit le
+  journal du faux cockpit sans les lectures des questions (elles s'y intercalaient quand la mesure gardée avait expiré : les
+  « 3 échecs intermittents »), et passe sans plafond du jour (la base de test garde les dépenses des passages d'avant).
+- **Le recruteur devient « Spécialiste R.H. »** (29/11/2026, Sam : « changer le recruteur en Spécialiste R.H. ») : le nom
+  d'origine (`TR_ROLES`, et la page `app.js`) ; l'identifiant `recruteur` reste (tableaux, fiche, rapports, portraits
+  `MET-24_recruteur_…` — leur titre SVG garde « Recruteur », fichiers signés C2PA, non retouchés). Un nom d'avant enregistré
+  tel quel au back office suit le nouveau (`TR_NOMS_ANCIENS`) ; un nom choisi par le PDG est gardé. Mots-clés en plus :
+  « ressources humaines », « spécialiste RH ».
+- **Les agents à faire défiler sur l'écran principal** (01/12/2026, Sam : « je dois pouvoir swiper sur l'écran principal tous
+  les agents un par un, en voyant directement quelle est leur humeur du jour ») : au repos, un glissement à gauche ou à droite
+  (ou les flèches) passe de Troop à chaque agent : son portrait à son humeur du jour, son nom, et la VIGNETTE (`vignette` :
+  une petite jauge ronde du score sur 150 %, à la couleur de l'humeur, le score au centre ; l'humeur et le ton à côté), l'heure
+  de la mesure (`montrerAgent` d'`app.js`). L'ANNEAU (Sam : « retravailler le swipe, avec des mini Troopers de plus en plus
+  petits qui vont en cercle ») : Troop et les agents en mini, chacun à son humeur, sur un cercle vu en perspective autour des
+  pieds du poste montré (plus petits et pâles derrière) ; il tourne au glissement, un mini touché vient au centre
+  (`pointsAgents`, `#anneau`). Les données :
+  `accueil.php` → `agents` (au siège seulement), `tr_humeurs_du_jour` (src/jauges.php : la dernière mesure si elle est
+  d'aujourd'hui, jamais de calcul à l'ouverture). Elles restent fraîches : l'horloge (worker `rapports`, toutes les 5 min)
+  remesure les postes dont la mesure a plus d'une heure, 3 à la fois, les plus anciennes d'abord (`tr_humeurs_rafraichir` ;
+  lectures du cockpit, sans Claude). Retour à Troop après 2 min sans geste, et à chaque question.
+- **Les positions de Troop** (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis,
+  au téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, il change de position toutes les 40 à 60 s
+  (`CYCLE_JOUR` : assis sur un tabouret avec sa tasse, au téléphone, couché, zen, rêveur, chante, lit, bâille… ; la nuit,
+  22 h – 6 h, `CYCLE_NUIT` : couché ou dort) ; après un quart d'heure, il se couche et dort ; un toucher le réveille.
+  `POSES` / `poseSVG` d'`app.js` : le robot du design (`trooper-robot.js`, jamais redessiné ni modifié) posé dans une scène
+  (tabouret, matelas et coussin, téléphone), tourné pour « couché » (son ombre retirée, « Zzz » droits) ; le bras du téléphone
+  (`BRAS_TEL`) s'ajoute aux bras du design au chargement. `window.Troop.pose('assis')` pour l'essayer.
+- **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
+  l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
+  5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).
+- **Les graphiques au design system, fins** (29/11/2026, Sam : « les graphiques gardés via le design system », « le plus
+  fin possible », « par exemple le trafic du magasin de Halle sur les 5 dernières semaines ») : les couleurs de
+  `docs/DESIGN_SYSTEM.md` — chaque série peut avoir un rôle (`realise` --chart-real #B03048, `precedent` --chart-prev
+  #EBD3D8 en barres / --muted en courbe pointillée, `objectif` --chart-goal #1B6FA8 pointillé, `reseau` --muted) ; sinon
+  les couleurs d'identification dans l'ordre #B03048, #1B6FA8, #1E8E3E, #6B4FBB, #D6286F (validé ; jamais les couleurs
+  d'état) ; 5 séries au plus ; encres --ink / --muted, filets --line. Traits de 1,5 px, points de 2,5 px, barres de
+  12 px au plus aux bouts de 2 px, texte de 9,5 px ; un nombre par barre seulement pour une série seule. Le trafic d'un
+  magasin : `/ventes/semaines?shop=<id>&vue=semaine&n=5` (tickets, et `n1` l'an passé), dit dans `TR_COCKPIT_ROUTES`.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web
   filtrée continue d'un tour à l'autre (appel dans une réponse ; recherches avec `caller` et résultat dans la suivante,
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
-- **La salutation de sapeur à l'ouverture** (Sam : « il ne doit pas oublier la phrase de sapeur, toujours une
-  nouvelle ») : `api/salut.php` donne une salutation préparée d'avance (`salut.prochain`, `worker.php salut`,
-  `tr_salut_preparer`) et lance la suivante ; les salutations dites (`salut.passes`) comptent parmi celles à ne pas
-  reprendre. Règle dictée « La salutation avant tout » : jamais sacrifiée à la concision.
+
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

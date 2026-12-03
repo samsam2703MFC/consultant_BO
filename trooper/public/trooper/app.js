@@ -25,22 +25,30 @@
     if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
     return j;
   }
-  /* Le cockpit : le mot de passe du siège (le même que celui du cockpit). */
+  /* La connexion (29/11/2026) : le téléphone et le mot de passe de l'ERP ; le serveur trouve d'après le téléphone si c'est
+     un compte du siège, de consultant ou de franchisé (Sam : « en fonction du téléphone, on dit quelle session il a »).
+     Le mot de passe du siège du cockpit reste possible pour le PDG. */
   function connexion() {
-    if ($('#c-mdp')) return;
+    if ($('#c-tel') || $('#c-mdp')) return;
     humeur('vigilant');
-    page(`<h1>Bonjour chef</h1><p style="color:var(--color-text-muted)">Troop ouvre la mémoire de l'entreprise : le mot de passe du siège du cockpit, s'il te plaît.</p>
-      <form id="c-form"><div class="champ"><input type="password" id="c-mdp" autocomplete="current-password" placeholder="Mot de passe du siège" aria-label="Mot de passe du siège"></div>
-      <div class="btns"><button class="btn fonce" type="submit">Se connecter</button></div><p id="c-err" style="color:var(--alerte);font-size:13px"></p></form>`);
+    page(`<h1>Bonjour</h1><p style="color:var(--color-text-muted)">Connecte-toi avec ton compte de l'ERP.</p>
+      <form id="c-form"><div class="champ"><input type="tel" id="c-tel" autocomplete="username" placeholder="Téléphone (+32…)" aria-label="Téléphone"></div>
+      <div class="champ"><input type="password" id="c-mdp" autocomplete="current-password" placeholder="Mot de passe de l'ERP" aria-label="Mot de passe"></div>
+      <div class="btns"><button class="btn fonce" type="submit">Se connecter</button></div><p id="c-err" style="color:var(--alerte);font-size:13px"></p>
+      <p style="font-size:12.5px;color:var(--color-text-muted)"><a href="#" id="c-siege">Mot de passe du siège du cockpit</a></p></form>`);
     $('#voile').onclick = null;
+    let siege = false;
+    $('#c-siege').onclick = e => { e.preventDefault(); siege = !siege; $('#c-tel').closest('.champ').hidden = siege;
+      $('#c-mdp').placeholder = siege ? 'Mot de passe du siège' : 'Mot de passe de l\'ERP'; e.target.textContent = siege ? 'Compte de l\'ERP' : 'Mot de passe du siège du cockpit'; };
     $('#c-form').onsubmit = async (e) => {
       e.preventDefault();
-      const r = await fetch('api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify({ mot_de_passe: $('#c-mdp').value }) });
+      const corps = siege ? { mot_de_passe: $('#c-mdp').value } : { realm: 'auto', telephone: $('#c-tel').value, mot_de_passe: $('#c-mdp').value };
+      const r = await fetch('api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(corps) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.connecte) { $('#c-err').textContent = j.erreur || 'Connexion refusée.'; humeur('non'); return; }
       $('#voile').onclick = fermer; fermer(); humeur('salut'); demarrer();
     };
-    setTimeout(() => $('#c-mdp') && $('#c-mdp').focus(), 300);
+    setTimeout(() => $('#c-tel') && $('#c-tel').focus(), 300);
   }
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
 
@@ -55,6 +63,7 @@
       svg = typeof S.vis === 'object' && R().speakParams ? R().speakParams(S.visMode, S.vis, { blink: S.cligne, headDy: S.visTete || 0 }) : R().speak(S.visMode, S.vis, { blink: S.cligne });
       motion = (R().SPEECH[S.visMode] || {}).motion || 'float';
     }
+    else if (S.pose && POSES[S.pose]) { svg = poseSVG(S.pose, S.cligne); motion = POSES[S.pose].motion; }
     else {
       const e = R().byId[humeurConnue(S.humeur)];
       svg = S.cligne && !['dort', 'veille', 'baille'].includes(e.id) ? R().draw(Object.assign({}, e, { eyes: 'line' })) : R().svg(e.id);
@@ -80,14 +89,130 @@
     const inactif = (Date.now() - S.dernierGeste) / 1000;
     // Une minute sans rien : les bulles s'en vont, Troop revient au milieu (la réponse reste dans l'onglet Questions).
     if (inactif > 60 && !auRepos()) { repos(true); $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = ''; }
-    if (inactif > 900 && S.humeur !== 'dort') humeur('dort');
-    else if (inactif > 120 && inactif <= 900 && !['veille', 'dort'].includes(S.humeur)) humeur('veille');
+    if (S.agentI) { if (inactif > 120) montrerAgent(0); return; }   // un agent montré : retour à Troop après 2 min
+    if (inactif > 900 && auRepos()) { if (S.pose !== 'couche') prendrePose('couche'); }   // un quart d'heure : il se couche et dort
+    else if (inactif > 900 && S.humeur !== 'dort') humeur('dort');
+    else if (inactif > 120 && inactif <= 900 && !S.pose && !['veille', 'dort'].includes(S.humeur)) humeur('veille');
   }, 10000);
+  // Les positions (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis, contre le
+  // téléphone — de façon régulière ») : au repos, sans geste depuis 30 s, Troop change de position toutes les 40 à 60 s ; la
+  // nuit (22 h – 6 h), il est couché ou dort. Composées avec le robot du design (trooper-robot.js), jamais redessiné : un
+  // tabouret, un coussin, un téléphone, et sa pose tournée.
+  function prendrePose(nom) {
+    const p = POSES[nom]; if (!p) return;
+    S.pose = nom; humeur(p.humeur);
+  }
+  function quitterPose() { if (S.pose) { S.pose = null; dessiner(); } }
+  setInterval(() => {
+    if (!auRepos() || S.occupe || S.parle || S.ecoute || S.agentI || !R() || document.hidden) return;
+    const inactif = (Date.now() - S.dernierGeste) / 1000;
+    if (inactif < 30 || inactif > 900) return;
+    const h = new Date().getHours(), nuit = h >= 22 || h < 6;
+    const choix = (nuit ? CYCLE_NUIT : CYCLE_JOUR).filter(x => x !== (S.pose || S.humeur));
+    const x = choix[Math.floor(Math.random() * choix.length)];
+    if (POSES[x]) prendrePose(x); else { S.pose = null; humeur(x); }
+  }, 40000 + Math.floor(Math.random() * 20000));
   ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => {
     const etaitEndormi = ['veille', 'dort'].includes(S.humeur);
     S.dernierGeste = Date.now();
+    if (S.pose) { S.pose = null; if (!S.occupe) humeur(etaitEndormi ? 'reveil' : 'content'); return; }
     if (etaitEndormi && !S.occupe) humeur('reveil');
   }, true));
+
+  /* ---------------------------------------------------------------- Les positions de Troop */
+  // Un bras qui monte à l'oreille droite (le téléphone), ajouté aux bras du design sans toucher son fichier.
+  const BRAS_TEL = { L: 'M62 162 Q44 174 48 192', R: 'M138 158 Q182 140 170 100', front: 'R' };
+  const CYCLE_JOUR = ['assis', 'telephone', 'assis', 'telephone', 'couche', 'zen', 'reveur', 'chante', 'lit-code', 'baille', 'content'];
+  const CYCLE_NUIT = ['couche', 'couche', 'dort', 'baille'];
+  const POSES = {
+    // assis sur un tabouret, une tasse à côté
+    assis: { humeur: 'content', motion: 'breathe', vb: '-50 -6 300 266', avant: (I) =>
+      `<ellipse cx="100" cy="252" rx="84" ry="7" fill="${I}" opacity=".12"/><rect x="58" y="194" width="84" height="14" rx="7" fill="#E9B98A" stroke="${I}" stroke-width="4"/>`
+      + `<path d="M70 208 L62 250 M130 208 L138 250 M76 232 H124" stroke="${I}" stroke-width="5" stroke-linecap="round"/>`
+      + `<rect x="170" y="206" width="34" height="8" rx="3" fill="#C98B5A" stroke="${I}" stroke-width="3.5"/><path d="M176 214 V250 M198 214 V250" stroke="${I}" stroke-width="4" stroke-linecap="round"/>`,
+      apres: (I) => `<rect x="176" y="186" width="20" height="20" rx="4" fill="#fff" stroke="${I}" stroke-width="3.5"/><path d="M196 190 q8 0 8 6 q0 6 -8 6" fill="none" stroke="${I}" stroke-width="3.5"/>`
+        + `<path d="M182 180 q-4 -6 0 -12 M190 180 q-4 -6 0 -12" fill="none" stroke="${I}" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>`,
+      robot: { y: -18 } },
+    // au téléphone, la main à l'oreille
+    telephone: { humeur: 'parle-a', bras: 'tel', motion: 'sway', vb: '-30 -10 260 244',
+      apres: (I) => `<g transform="rotate(14 172 84)"><rect x="162" y="58" width="22" height="42" rx="6" fill="${I}"/><rect x="166" y="64" width="14" height="28" rx="2" fill="#9FE7F5"/></g>`
+        + `<path d="M196 64 q8 8 0 16 M204 58 q14 14 0 28" fill="none" stroke="${I}" stroke-width="3" stroke-linecap="round" opacity=".5"/>` },
+    // couché sur un coussin (le soir, et après un quart d'heure sans geste) : il dort
+    couche: { humeur: 'dort', motion: 'breathe', vb: '-40 -20 290 260', sansOmbre: true, extras: [], avant: (I) =>
+      `<ellipse cx="100" cy="232" rx="128" ry="7" fill="${I}" opacity=".12"/><rect x="-30" y="196" width="260" height="30" rx="14" fill="#CAD4FF" stroke="${I}" stroke-width="4"/>`
+      + `<ellipse cx="66" cy="190" rx="50" ry="15" fill="#fff" stroke="${I}" stroke-width="4"/>`,
+      apres: (I) => `<text x="150" y="40" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px">z</text><text x="166" y="22" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:30px">Z</text>`
+        + `<text x="190" y="0" fill="${I}" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:38px">Z</text>`,
+      robot: { tourne: -90, x: 0, y: 12 } },
+  };
+  function poseSVG(nom, cligne) {
+    const T = R(), p = POSES[nom], I = '#1B1F4B';
+    if (!T.ARMS.tel) T.ARMS.tel = BRAS_TEL;
+    const e = Object.assign({}, T.byId[humeurConnue(p.humeur)], p.bras ? { arms: p.bras } : {}, p.extras ? { extras: p.extras } : {},
+      cligne && !['dort', 'veille', 'baille'].includes(p.humeur) ? { eyes: 'line' } : {});
+    const r = p.robot || {};
+    let rob = T.draw(e, { size: 200 }).replace('<svg ', `<svg x="0" y="0" `);
+    if (p.sansOmbre) rob = rob.replace(/<ellipse cx="100" cy="216"[^>]*\/>/, '');   // couché : son ombre de robot debout n'a plus de sens
+    rob = `<g transform="translate(${r.x || 0} ${r.y || 0})${r.tourne ? ` rotate(${r.tourne} 100 112)` : ''}">${rob}</g>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${p.vb}" width="100%" height="100%" style="overflow:visible;display:block" role="img" aria-label="Troop ${nom}">`
+      + (p.avant ? p.avant(I) : '') + rob + (p.apres ? p.apres(I) : '') + '</svg>';
+  }
+
+  /* ---------------------------------------------------------------- Les agents, à faire défiler */
+  // Au repos, un glissement à gauche ou à droite montre chaque agent à son humeur du jour (accueil.php → agents) ; Troop est
+  // le premier ; les flèches du clavier aussi. Rien n'est demandé au serveur pendant le défilement.
+  // L'anneau : Troop et les agents sur un cercle vu en perspective, autour des pieds du poste montré ; le poste montré est au
+  // centre (en grand), ses voisins sur les côtés, les plus loin derrière, de plus en plus petits et pâles.
+  const COULEURS_H = ['', '#1E8E3E', '#5FAF74', '#A0968A', '#E3962F', '#C0392B'];
+  function pointsAgents() {
+    const z = $('#anneau'); if (!z) return;
+    const ag = S.agents || [], n = ag.length + 1;
+    z.hidden = n < 2;
+    if (n < 2) return;
+    if (z.children.length !== n) {
+      z.innerHTML = [null, ...ag].map((a, k) => `<button class="mini" data-agent="${k}" aria-label="${a ? esc(a.nom) : 'Troop'}">${a ? `<img src="${esc(a.portrait)}" alt="">` : R() ? R().svg('content', { size: 58 }) : ''}</button>`).join('');
+    }
+    const i = S.agentI || 0, Rx = 168, Ry = 40;
+    [...z.children].forEach((b, k) => {
+      let d = ((k - i) % n + n) % n; if (d > n / 2) d -= n;             // la place sur l'anneau, de −n/2 à n/2
+      const th = d * 2 * Math.PI / n, c = Math.cos(th);
+      const x = Rx * Math.sin(th), y = Ry * c, s = 0.38 + 0.5 * (1 + c) / 2;   // devant : grand et bas ; derrière : petit et haut
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(3)})`;
+      b.style.opacity = d === 0 ? '0' : (0.35 + 0.65 * (1 + c) / 2).toFixed(2);   // le poste montré est le grand, au centre
+      b.style.pointerEvents = d === 0 ? 'none' : '';
+      b.classList.toggle('devant', c > 0.2);
+    });
+  }
+  // la vignette de l'humeur du jour : une petite jauge ronde (le score sur 150 %, à la couleur de l'humeur), le score au centre
+  function vignette(a) {
+    if (!a.humeur) return `<span class="jour vide"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#ECE6DE" stroke-width="5"/><text x="25" y="29.5" text-anchor="middle" font-size="12" fill="#A0968A">—</text></svg><span><span class="hum">pas encore mesuré</span><small>aujourd'hui</small></span></span>`;
+    const p = Math.max(0, Math.min(1, (+a.score || 0) / 150)), L = 2 * Math.PI * 20, col = COULEURS_H[a.humeur];
+    return `<span class="jour h${a.humeur}"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#F1ECE6" stroke-width="5"/>`
+      + `<circle cx="25" cy="25" r="20" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(p * L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 25 25)"/>`
+      + `<text x="25" y="28.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3b3732">${Math.round(+a.score)}%</text></svg>`
+      + `<span><span class="hum">${esc(a.humeur_nom)}</span><small>${esc(a.ton)}</small></span></span>`;
+  }
+  function montrerAgent(i) {
+    const n = (S.agents || []).length; if (!n) return;
+    i = ((i % (n + 1)) + n + 1) % (n + 1);
+    S.agentI = i;
+    if (!i) { poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
+    const a = S.agents[i - 1];
+    poste(a.id, a.humeur || 2);
+    $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${vignette(a)}${a.humeur ? `<span class="quand">son humeur du jour · mesurée à ${esc(a.le)}</span>` : ''}</span>`;
+    pointsAgents();
+  }
+  (function glisser() {
+    const v = $('#vue-troop'); let x0 = null, y0 = 0;
+    v.addEventListener('pointerdown', e => { if (!auRepos() || S.occupe || !(S.agents || []).length) return; x0 = e.clientX; y0 = e.clientY; });
+    v.addEventListener('pointerup', e => {
+      if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) montrerAgent((S.agentI || 0) + (dx < 0 ? 1 : -1));
+    });
+    $('#anneau').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) montrerAgent(+b.dataset.agent); });
+    addEventListener('keydown', e => { if (!auRepos() || S.occupe || e.target.closest('input, textarea')) return;
+      if (e.key === 'ArrowRight') montrerAgent((S.agentI || 0) + 1); else if (e.key === 'ArrowLeft') montrerAgent((S.agentI || 0) - 1); });
+  })();
 
   /* ---------------------------------------------------------------- Markdown (sûr) */
   function md(src) {
@@ -95,7 +220,12 @@
     const out = []; let liste = null, code = null, table = null;
     const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    const fermer = () => { if (liste) { out.push(`</${liste}>`); liste = null; } if (table) { out.push('</table>'); table = null; } };
+    const fermer = () => { if (liste) { out.push(`</${liste}>`); liste = null; } if (table) { out.push('</table></div>'); table = null; } };
+    // Les tableaux des rapports (29/11/2026, Sam : « des tableaux pour toutes ces données, c'est plus compréhensible ») : la
+    // première ligne en en-tête, les chiffres à droite, ✅ / ❌ / ❓ en couleur, défilement de côté sur un téléphone.
+    const cellule = (c, th) => { const t = c.trim(), num = /^[−+-]?[\d\s.,]+\s*(%|€|k€|h|pts?)?$/.test(t) && /\d/.test(t);
+      const etat = /^✅/.test(t) ? ' class="ok"' : /^❌/.test(t) ? ' class="ko"' : /^❓/.test(t) ? ' class="nsp"' : num ? ' class="num"' : '';
+      return `<${th ? 'th' : 'td'}${etat}>${inl(t)}</${th ? 'th' : 'td'}>`; };
     for (const l of lignes) {
       if (code !== null) { if (/^```/.test(l)) { out.push('<pre><code>' + esc(code) + '</code></pre>'); code = null; } else code += l + '\n'; continue; }
       if (/^```/.test(l)) { fermer(); code = ''; continue; }
@@ -103,8 +233,9 @@
       if ((m = l.match(/^(#{1,4})\s+(.*)/))) { fermer(); const n = Math.min(3, m[1].length); out.push(`<h${n}>${inl(m[2])}</h${n}>`); continue; }
       if (/^\s*\|.*\|\s*$/.test(l)) {
         if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;
-        if (!table) { fermer(); out.push('<table>'); table = true; }
-        out.push('<tr>' + l.trim().slice(1, -1).split('|').map(c => '<td>' + inl(c.trim()) + '</td>').join('') + '</tr>'); continue;
+        const premiere = !table;
+        if (!table) { fermer(); out.push('<div class="tab"><table>'); table = true; }
+        out.push('<tr>' + l.trim().slice(1, -1).split('|').map(c => cellule(c, premiere)).join('') + '</tr>'); continue;
       }
       if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (liste !== 'ul') { fermer(); out.push('<ul>'); liste = 'ul'; } out.push('<li>' + inl(m[1]) + '</li>'); continue; }
       if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (liste !== 'ol') { fermer(); out.push('<ol>'); liste = 'ol'; } out.push('<li>' + inl(m[1]) + '</li>'); continue; }
@@ -124,7 +255,7 @@
     $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vue === v)));
     $$('.vue').forEach(e => e.classList.toggle('on', e.id === 'vue-' + v));
     $('#mini').hidden = v === 'troop'; $('#etat').hidden = v !== 'troop';
-    $('#micro').style.display = v === 'troop' ? '' : 'none'; $('#micro-txt').style.display = v === 'troop' ? '' : 'none'; $('#clavier').style.display = v === 'troop' ? '' : 'none';
+    $('#micro').style.display = v === 'troop' ? '' : 'none'; $('#micro-txt').style.display = v === 'troop' ? '' : 'none'; $('#clavier').style.display = v === 'troop' ? '' : 'none'; $('#photo').style.display = v === 'troop' ? '' : 'none';
     if (v !== 'troop') $('#saisie').classList.remove('on');
     if (v === 'questions') chargerQuestions();
     if (v === 'memoire') chargerMemoire();
@@ -145,6 +276,11 @@
                     elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
                     ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
       pastille(c.en_cours + c.attente);
+      // Qui parle (29/11/2026) : un consultant ou un franchisé n'a ni la Mémoire du PDG ni ses réglages.
+      const moi = e.moi || {}, pdg = !moi.profil || moi.profil === 'pdg';
+      document.body.classList.toggle('pas-pdg', !pdg);
+      $('#tab-memoire').hidden = !pdg;
+      if (!pdg) $('#etat span').textContent = moi.nom + (moi.magasins && moi.magasins.length ? ' · ' + moi.magasins.map(m => m.nom).slice(0, 2).join(', ') : '');
     } catch (x) {
       if (x.message === 'connexion') return;
       $('#etat span').textContent = navigator.onLine === false ? 'hors ligne' : 'serveur en panne'; $('#etat').classList.add('ko'); humeur('hors-ligne');
@@ -155,18 +291,36 @@
   }
   function pastille(n) { const p = $('#pastille'); p.hidden = !n; p.textContent = n; }
 
+  /* ---------------------------------------------------------------- La photo */
+  function photoRetirer() { S.photo = ''; $('#saisie-photo').hidden = true; $('#saisie-photo img').removeAttribute('src'); }
+  function photoReduite(f, max = 1600) {
+    return new Promise((ok, ko) => {
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('illisible')); };
+      img.src = url;
+    });
+  }
+
   /* ---------------------------------------------------------------- Parler */
   function nettoyer(t) { return t.replace(/\[\[[a-z\-]+(\s*:\s*[^\]]*)?\]\]/g, '').replace(/\[\[[^\]]*$/, '').replace(/\s+/g, ' ').trim(); }
-  async function envoyer(texte) {
-    texte = (texte || '').trim();
+  async function envoyer(texte, photo) {
+    texte = (texte || '').trim(); photo = photo || '';
+    if (photo && !texte) texte = 'Est-ce bien poussé ? Est-ce bien cuit ?';
     if (!texte || S.occupe) return;
     Voix.stop(); S.vis = null;
     S.occupe = true; S.dernierGeste = Date.now();
     if (auRepos()) { $('#bulle').textContent = ''; repos(false); }   // la salutation du repos ne passe pas dans le fil
     else archiver();
-    S.qCourante = texte;
-    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = texte;
+    S.qCourante = texte; S.agentI = 0; S.pose = null; pointsAgents();
+    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = (photo ? '📷 ' : '') + texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
+    poste(null);
     defiler();
     statut('Je réfléchis…'); humeur('reflechit');
     micro('stop');
@@ -192,7 +346,7 @@
     };
     S.mode = 'parle';
     try {
-      const r = await fetch('api/parler.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify({ texte, nouvelle: !!S.nouvelle }) });
+      const r = await fetch('api/parler.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(photo ? { texte, nouvelle: !!S.nouvelle, photo } : { texte, nouvelle: !!S.nouvelle }) });
       S.nouvelle = false;
       if (r.status === 401) { connexion(); throw new Error('connexion'); }
       if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
@@ -212,6 +366,8 @@
           if (ev === 'texte') {
             brut += d.t;
             const h = dernierMarqueur(); if (h && h !== S.humeur && !S.parle) humeur(h); else if (h) S.humeur = humeurConnue(h);
+            const ro = brut.match(/\[\[role\s*:\s*([a-z-]+)\]\]/), bi = brut.match(/\[\[bilan\s*:\s*h?([1-5])\]\]/);
+            if (ro && ROLES[ro[1]]) poste(ro[1], bi ? bi[1] : 3);
             $('#bulle').textContent = parole(); statut('');
             direLaSuite(false);
           } else if (ev === 'statut') { statut(d.texte); if (!S.parle) humeur(d.humeur); }
@@ -219,6 +375,9 @@
           else if (ev === 'modele') { if (d.relais) toast('Relais : ' + d.modele); }
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
+          else if (ev === 'role') poste(d.role, d.bilan);
+          else if (ev === 'danse') danser(d.pct, d.cfg);
+          else if (ev === 'equipe') { S.equipe = d.roles; $('#sous-bulle').innerHTML = carteEquipe(d.roles); }
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
       }
@@ -235,6 +394,7 @@
       if (!brut.trim() && fin.parole) brut = fin.parole;
       $('#bulle').textContent = fin.parole || parole();
       humeur(fin.humeur);
+      poste(fin.role, fin.bilan);
       direLaSuite(true);
       S.derniere = fin;
       afficherSuite(fin);
@@ -243,7 +403,8 @@
     } catch (x) {
       clearTimeout(longue);
       humeur(/clé|401/.test(x.message) ? 'fache' : /429|quota|rate/i.test(x.message) ? 'etourdi' : 'erreur');
-      $('#bulle').textContent = /clé/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre la roue, chef.' : 'Ça a coincé : ' + x.message;
+      $('#bulle').textContent = /clé/.test(x.message) && !/refusée/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.' : (x.serveur ? x.message : 'Ça a coincé : ' + x.message);
+      if ($('#vue-troop').classList.contains('poste-on')) { const src = ($('#poste').getAttribute('src') || '').match(/_(MET-\d+)_([a-z-]+)_H/); if (src) poste(src[2], 5); }   // le poste, pas content du tout
       statut(''); S.parle = false; $('#onde').classList.remove('on');
     } finally {
       S.occupe = false; S.dernierGeste = Date.now(); micro('repos'); chargerEtat();
@@ -277,12 +438,38 @@
     $('#puces').innerHTML = p.join('');
     let h = '';
     (q.actions || []).filter(a => a.statut === 'attente').forEach(a => { h += carteAction(a); });
+    h += graphiques(q);
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
+    if (f.equipe) h = carteEquipe(f.equipe) + h;
     $('#sous-bulle').innerHTML = h;
+    if (window.TroopGraphique) TroopGraphique.brancher($('#sous-bulle'), q.actions);
   }
+  // Le post Facebook tel que la Page le montrera (29/11/2026, Sam : « montre-moi ce que ça donne ») : en-tête de la
+  // Page, texte, photo, barre J'aime · Commenter · Partager ; puis Publier / Refuser tant qu'il attend.
+  // L'équipe de Troop (29/11/2026, « si je lui demande de présenter tous ces postes ») : la matrice, poste par poste.
+  function carteEquipe(roles) {
+    return `<div class="carte detail equipe"><b>L'équipe de Troop</b>` + (roles || []).map(r => `<div class="eq-ligne"><img src="${esc(r.portrait)}" alt="" loading="lazy">
+      <div><b>${esc(r.nom)}</b><small><span>Prend :</span> ${esc(r.prend)}</small><small><span>Rend compte de :</span> ${esc(r.compte)}</small></div></div>`).join('') + '</div>';
+  }
+  function carteFacebook(a) {
+    const ap = a.apercu || {}, pages = ap.pages || [], p = pages[0] || { nom: 'L\'Atelier By', message: '' }, img = (ap.images || [])[0];
+    const autres = pages.slice(1).map(x => esc(x.nom)).join(', ');
+    const etat = a.statut === 'attente' ? '' : `<p style="margin:8px 0 0"><b>${a.statut === 'fait' ? '✓ ' : ''}${esc(a.resultat || a.statut)}</b></p>`;
+    return `<div class="carte detail" data-action="${a.id}"><b>Post Facebook${a.statut === 'attente' ? ' à publier' : ''}</b>
+      <div class="fb"><div class="fb-tete"><span class="fb-av">${esc((p.nom || 'A').replace(/^L'Atelier By\s*/i, '').charAt(0) || 'A')}</span><span><b>${esc(p.nom)}</b><small>Maintenant · 🌐</small></span></div>
+      <p class="fb-txt">${esc(p.message)}</p>${img ? `<img class="fb-img" src="${esc(img)}" alt="" loading="lazy">` : ''}
+      <div class="fb-barre"><span>👍 J'aime</span><span>💬 Commenter</span><span>↗ Partager</span></div></div>
+      ${autres ? `<small>Aussi sur : ${autres}</small>` : ''}${etat}`
+      + (a.statut === 'attente' ? `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Publier sur Facebook</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div>` : '') + '</div>';
+  }
+  // Les graphiques de la réponse (outil graphique, graphique.js).
+  function graphiques(q) { return window.TroopGraphique ? (q.actions || []).filter(a => a.genre === 'graphique').map(a => TroopGraphique.carte(a)).join('') : ''; }
   function carteAction(a) {
     if (a.genre === 'sms') return `<div class="carte detail" data-action="${a.id}"><b>SMS à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><p style="margin:6px 0;white-space:pre-wrap;background:var(--color-surface-muted, #f4efe7);padding:10px;border-radius:10px">${esc(a.message)}</p><small>${esc(a.numero)} · ${a.message.length} caractères</small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer et envoyer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
+    if (a.genre === 'facebook') return carteFacebook(a);
+    if (a.genre === 'audit') return `<div class="carte detail" data-action="${a.id}"><b>Analyse complète et audit à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small>L'activité dans le cockpit et le code de tous les dépôts, puis une synthèse ; en plus de ton plafond du jour.</small>`
+      + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Lancer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     if (a.genre === 'formation') return `<div class="carte detail" data-action="${a.id}"><b>Suppression dans la Formation à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small><code>${esc(a.requete)}</code></small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     return `<div class="carte detail" data-action="${a.id}"><b>Pull request à confirmer</b><p style="margin:6px 0">${esc(a.titre)} — <code>${esc(a.depot)}</code></p>`
@@ -347,7 +534,19 @@
     m.addEventListener('pointerup', relache); m.addEventListener('pointercancel', relache); m.addEventListener('pointerleave', relache);
     m.addEventListener('contextmenu', e => e.preventDefault());
     $('#clavier').addEventListener('click', () => { Voix.debloquer(); const s = $('#saisie'); s.classList.toggle('on'); if (s.classList.contains('on')) $('#saisie-txt').focus(); });
-    $('#saisie').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#saisie-txt').value; $('#saisie-txt').value = ''; $('#saisie').classList.remove('on'); envoyer(t); });
+    $('#saisie').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#saisie-txt').value, ph = S.photo || ''; $('#saisie-txt').value = ''; $('#saisie').classList.remove('on'); photoRetirer(); envoyer(t, ph); });
+    // Une photo (29/11/2026, Sam : « Assistant technique (possibilité de mettre une photo) : est-ce que c'est poussé, est-ce
+    // bien cuit ? ») : l'appareil du téléphone (ou un fichier), réduite à 1 600 px en JPEG, puis la question dans la saisie.
+    $('#photo').addEventListener('click', () => { Voix.debloquer(); $('#photo-fichier').value = ''; $('#photo-fichier').click(); });
+    $('#photo-fichier').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try { S.photo = await photoReduite(f); } catch (x) { toast('Cette photo ne se lit pas : essaie en JPEG.'); return; }
+      $('#saisie-photo img').src = S.photo; $('#saisie-photo').hidden = false;
+      const s = $('#saisie'); s.classList.add('on');
+      if (!$('#saisie-txt').value.trim()) $('#saisie-txt').value = 'Est-ce bien poussé ? Est-ce bien cuit ?';
+      $('#saisie-txt').focus(); $('#saisie-txt').select();
+    });
+    $('#saisie-photo-x').addEventListener('click', () => photoRetirer());
   })();
   Voix.surVisemes((v, mode, tete) => { S.vis = v; S.visMode = mode || 'parle'; S.visTete = tete || 0; dessiner(); });
 
@@ -365,7 +564,7 @@
     h += enCours.length ? '<div class="liste">' + enCours.map((m, i) => carteMission(m, i === 0)).join('') + '</div>' : '<p class="vide">Aucun sous-agent ne travaille. Demande un audit à Troop.</p>';
     const finies = j.questions.filter(q => !['en_cours', 'mission'].includes(q.statut));
     h += `<h2 class="sec">Terminées</h2>`;
-    h += finies.length ? '<div class="carte lst">' + finies.map(q => `<button class="ligne" data-q="${q.id}"><span class="mini-r" aria-hidden="true">${R() ? R().svg(humeurConnue(q.humeur), { size: 34 }) : ''}</span><span class="t"><b>${esc(q.texte)}</b><small>${esc((q.parole || '').slice(0, 120))}</small></span><small>${quand(q.cree)}</small></button>`).join('') + '</div>' : '<p class="vide">Pas encore de question. Parle à Troop.</p>';
+    h += finies.length ? '<div class="carte lst">' + finies.map(q => `<button class="ligne" data-q="${q.id}"><span class="mini-r" aria-hidden="true">${q.portrait ? `<img src="${esc(q.portrait)}" alt="" style="width:34px;height:auto">` : R() ? R().svg(humeurConnue(q.humeur), { size: 34 }) : ''}</span><span class="t"><b>${q.genre === 'rapport' ? '📋 ' : ''}${esc(q.texte)}</b><small>${esc((q.parole || '').slice(0, 120))}</small></span><small>${quand(q.cree)}</small></button>`).join('') + '</div>' : '<p class="vide">Pas encore de question. Parle à Troop.</p>';
     $('#questions').innerHTML = h;
     planifierQuestions(enCours.length > 0);
   }
@@ -383,6 +582,13 @@
   }
   // Quand une mission se termine, Troop l'annonce (s'il n'est pas occupé).
   function surveillerMissions(j) {
+    // Les alertes des contrôles automatiques (29/11/2026) : une notification sur le téléphone, et un mot à l'écran.
+    const alertes = (j.questions || []).filter(q => q.genre === 'alerte');
+    if (S.alertesVues) alertes.filter(q => !S.alertesVues.has(q.id)).forEach(q => {
+      const phrase = (q.texte || '').replace(/^🔔\s*/, '') + (q.parole ? ' — ' + q.parole : '');
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) notifier(phrase); else toast('🔔 ' + phrase);
+    });
+    S.alertesVues = new Set(alertes.map(q => q.id));
     const finies = new Set(j.missions.filter(m => m.statut !== 'en_cours').map(m => m.id));
     S.missionsActives = j.missions.some(m => m.statut === 'en_cours');
     if (S.finies) {
@@ -406,13 +612,15 @@
   });
   function pageQuestion(q) {
     page(`<div class="hd"><button class="retour" data-fermer>‹ Retour</button><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
-      <div style="display:flex;gap:12px;align-items:center"><div style="width:64px;flex:0 0 64px">${R().svg(humeurConnue(q.humeur), { size: 64 })}</div><div><small style="color:var(--color-text-muted)">${quand(q.cree)} · ${esc(q.modele || '')}</small><h1 style="font-size:21px">${esc(q.texte)}</h1></div></div>
+      <div style="display:flex;gap:12px;align-items:center"><div style="width:64px;flex:0 0 64px">${q.portrait ? `<img src="${esc(q.portrait)}" alt="" style="width:64px;height:auto">` : R().svg(humeurConnue(q.humeur), { size: 64 })}</div><div><small style="color:var(--color-text-muted)">${quand(q.cree)}${q.role_nom ? ' · ' + esc(q.role_nom) + (q.bilan ? ' · ' + esc(BILANS_NOMS[q.bilan] || '') : '') : ''} · ${esc(q.modele || '')}</small><h1 style="font-size:21px">${esc(q.texte)}</h1></div></div>
       <p style="font:500 16px/1.5 var(--font-ui)">${esc(q.parole || '')}</p>
       <div class="btns"><button class="btn" data-redire="${q.id}">▶ Réécouter</button></div>
       ${(q.actions || []).filter(a => a.statut === 'attente').map(carteAction).join('')}
+      ${graphiques(q)}
       ${q.detail ? md(q.detail) : ''}
       ${(q.sources || []).length ? '<h2 class="sec">Sources</h2><div class="puces" style="justify-content:flex-start">' + q.sources.map(s => `<span class="puce src">${esc(s)}</span>`).join('') + '</div>' : ''}`);
     $('[data-redire]').onclick = () => { Voix.stop(); Voix.dire(q.parole || '', 'parle'); };
+    if (window.TroopGraphique) TroopGraphique.brancher(document.body, q.actions);
   }
 
   /* ---------------------------------------------------------------- Mémoire */
@@ -427,7 +635,7 @@
     if (S.memGenre) {
       const nom = (CATS.find(x => x[0] === S.memGenre) || [0, ''])[1];
       h += `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><button class="retour" id="mem-retour">‹ Toute la mémoire</button><b>${esc(nom)}</b></div>`;
-      if (S.memGenre === 'classes') h += j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<div class="ligne"><span class="t"><b>${esc(x.nom)} <small style="display:inline">${esc(x.genre)}</small></b><small>${esc(x.depot)}/${esc(x.fichier)}${x.ligne ? ':' + x.ligne : ''}</small>${x.resume ? `<small>${esc(x.resume)}</small>` : ''}</span></div>`).join('') + '</div>' : '<p class="vide">Aucune classe : synchronise les dépôts (roue → Dépôts et API).</p>';
+      if (S.memGenre === 'classes') h += j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<div class="ligne"><span class="t"><b>${esc(x.nom)} <small style="display:inline">${esc(x.genre)}</small></b><small>${esc(x.depot)}/${esc(x.fichier)}${x.ligne ? ':' + x.ligne : ''}</small>${x.resume ? `<small>${esc(x.resume)}</small>` : ''}</span></div>`).join('') + '</div>' : '<p class="vide">Aucune classe : synchronise les dépôts (Réglages de Troop → Dépôts et API).</p>';
       else if (S.memGenre === 'depots' || S.memGenre === 'api') { pageDepots(S.memGenre); S.memGenre = ''; return chargerMemoire(); }
       else h += (j.items.length ? '<div class="carte lst" style="margin-top:10px">' + j.items.map(x => `<details class="ligne" style="display:block"><summary><b style="display:inline">${esc(x.titre)}</b> <small style="display:inline">${quand(x.cree)} · ${esc(x.source)}</small></summary>${md(x.contenu)}<div class="btns"><button class="btn" data-archiver="${x.id}">Archiver</button></div></details>`).join('') + '</div>' : '<p class="vide">Rien ici. Dicte-le à Troop : « Troop, note que… »</p>')
         + `<div class="carte" style="margin-top:14px"><b>Ajouter à la main</b><input class="recherche" id="mem-titre" placeholder="Titre" style="margin-top:8px;box-shadow:none"><textarea class="zone" id="mem-contenu" placeholder="Le détail, compréhensible par un inconnu"></textarea><div class="btns"><button class="btn fonce" id="mem-ajout">Ajouter</button></div></div>`;
@@ -452,17 +660,31 @@
 
   /* ---------------------------------------------------------------- Feuilles */
   function ouvrir(id) { $('#voile').classList.add('on'); $('#' + id).classList.add('on'); }
-  function fermer() { $$('.feuille').forEach(f => f.classList.remove('on')); $('#voile').classList.remove('on'); }
+  function fermer() { $$('.feuille').forEach(f => f.classList.remove('on')); $('#voile').classList.remove('on'); if (location.hash === '#reglages') history.replaceState(null, '', location.pathname + location.search); }
   function page(html) { $('#page').innerHTML = html; $('#feuille-reglages').classList.remove('on'); ouvrir('feuille-page'); $('#feuille-page').scrollTop = 0; }
   $('#voile').onclick = fermer;
   document.addEventListener('click', e => { if (e.target.closest('[data-fermer]')) fermer(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
 
   /* ---------------------------------------------------------------- La roue */
-  $('#roue').onclick = () => { reglages(); ouvrir('feuille-reglages'); };
+  // Plus de roue sur l'écran (29/11/2026, Sam : « take off paramètre dans l'application ») : les réglages s'ouvrent à
+  // l'adresse #reglages (lien « Réglages de Troop » du back office) ; fermés, l'adresse redevient celle de la page.
+  function reglagesParAdresse() { if (location.hash === '#reglages') { reglages(); ouvrir('feuille-reglages'); } }
+  window.addEventListener('hashchange', reglagesParAdresse);
+  setTimeout(reglagesParAdresse, 0);
+  // La roue d'un consultant ou d'un franchisé : qui il est, ses magasins, ce qu'il peut demander, se déconnecter.
+  function reglagesPersonne(e) {
+    const m = e.moi;
+    $('#reglages').innerHTML = `<div class="hd"><h1 id="reg-titre">${esc(m.nom)}</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="reg"><div class="t"><b>${esc(m.profil_nom)}</b><small>${(m.magasins || []).map(x => esc(x.nom)).join(', ') || 'aucun magasin'}</small></div></div>
+      <h2 class="sec">Ce que tu peux me demander</h2><div class="reg col"><small>${(m.fonctions || []).length ? esc(m.fonctions.join(', ').replace(/_/g, ' ')) : 'Rien pour le moment : demande au siège.'}</small></div>
+      <div class="btns"><button class="btn" id="r-sortir">Se déconnecter</button></div>`;
+    $('#r-sortir').onclick = async () => { await api('connexion.php', { op: 'deconnexion' }).catch(() => {}); location.reload(); };
+  }
   async function reglages() {
     S.etat = null; await chargerEtat();
     const e = S.etat;
+    if (e && e.moi && e.moi.profil && e.moi.profil !== 'pdg') return reglagesPersonne(e);
     if (!e) { $('#reglages').innerHTML = `<div class="hd"><h1 id="reg-titre">Réglages de Troop</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div><p class="vide">Troop n'arrive pas à lire son état : ${esc($('#etat').title || 'serveur injoignable')}.</p><p class="vide">Recharge la page dans un instant ; si ça dure, envoie une capture de cet écran.</p>`; return; }
     const r = e.reglages, auto = r['modele.auto'] === '1';
     const modeles = e.modeles.length ? e.modeles.slice(0, 4) : ['claude-fable-5-2', 'claude-opus-5-5'];
@@ -470,13 +692,16 @@
     const voix = Voix.voixFr();
     $('#reglages').innerHTML = `
       <div class="hd"><h1 id="reg-titre">Réglages de Troop</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="reg"><div class="t"><b>Back office</b><small>Qui a accès à quoi, personnes, budgets, postes, humeurs, danses</small></div><a class="btn" href="admin/">Ouvrir</a></div>
+      ${e.moi && e.moi.session ? `<div class="reg"><div class="t"><b>${esc(e.moi.nom)}</b><small>connecté par l'ERP</small></div><button class="btn" id="r-sortir">Se déconnecter</button></div>` : ''}
       <h2 class="sec">Moteur</h2>
       <div class="reg"><div class="t"><b>Toujours le plus puissant</b><small>Bascule seul sur le meilleur modèle (liste relue chaque jour)</small></div><button class="bascule" role="switch" aria-checked="${auto}" id="r-auto" aria-label="Toujours le plus puissant"></button></div>
       ${modeles.map((m, i) => `<div class="reg"><div class="t"><b>${esc(nom(m))}</b><small>${esc(m)}</small></div>${m === e.modele ? '<span class="ok-vert">● Actif</span>' : i < 2 ? `<small>${auto ? 'Relais' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</small>` : auto ? '' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</div>`).join('')}
       <div class="reg"><div class="t"><small><button class="retour" id="r-modeles" style="font-size:12.5px;text-decoration:underline">Relire la liste des modèles</button></small></div></div>
       <h2 class="sec">Effort</h2>
-      <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; Extra dès qu'il y a du travail (chiffres, code, analyses, SMS…)</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
-      <div class="reg col"><small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour le travail : Extra (' + esc(e.effort) + '). Pour un simple échange : rapide.' : 'Extra pour tout (' + esc(e.effort) + ') : plus lent, même pour un bonjour.'}</small></div>
+      <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; l'effort du travail dès qu'il y a chiffres, code, analyses, SMS…</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
+      <div class="reg col"><b>Effort du travail</b><div class="seg"><button aria-pressed="${e.effort !== 'xhigh'}" data-effort="high">Élevé (économe)</button><button aria-pressed="${e.effort === 'xhigh'}" data-effort="xhigh">Extra (cher)</button></div>
+        <small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour un simple échange : rapide.' : 'Le même effort pour tout, même pour un bonjour.'}</small></div>
       <h2 class="sec">Voix</h2>
       <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'standard')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
       <div class="reg col"><b>Moteur de voix</b><div class="seg"><button aria-pressed="${(r['voix.moteur'] || 'elevenlabs') === 'elevenlabs'}" data-moteur="elevenlabs">ElevenLabs</button><button aria-pressed="${r['voix.moteur'] === 'navigateur'}" data-moteur="navigateur">Navigateur</button></div>
@@ -500,6 +725,12 @@
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
       <div class="reg"><div class="t"><b>Crédit Anthropic</b><small id="r-credit-detail">Calcul…</small></div><b id="r-credit" style="font-size:20px">…</b></div>
+      <h2 class="sec">Analyse complète et audit</h2>
+      <div class="reg col"><div class="t"><b>Analyse complète et audit</b><small id="r-analyse-detail">L'activité de l'entreprise dans le cockpit (ventes, qualité, réseau, marketing, formation) et le code de tous les dépôts, puis une synthèse. Seulement quand tu le demandes, sous son propre plafond, en plus du plafond du jour.</small></div>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-analyse-plafond" value="${esc(r['budget.audit'] || '15')}" placeholder="plafond en euros"><button class="btn" id="r-analyse-plafond-ok">Plafond</button></div>
+        <button class="btn fonce" id="r-analyse" style="margin-top:8px">Lancer l'analyse complète</button></div>
+      <div class="reg col"><div class="t"><b>Plafond du jour (€)</b><small id="r-budget-detail">Calcul…</small></div>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-budget" value="${esc(r['budget.jour'] || '3')}" placeholder="euros par jour (0 = sans limite)"><button class="btn" id="r-budget-ok">Enregistrer</button></div></div>
       <details class="reg col"><summary><small>Relever le solde de la Console, clé admin</small></summary>
         <small style="display:block;margin-top:6px">Anthropic ne donne pas le solde par API : relève-le dans la Console (Facturation) et note-le ici ; Troop soustrait ensuite ce qui est dépensé.</small>
         <div class="champ"><input type="text" inputmode="decimal" id="r-solde" placeholder="solde en $, ex. 250.00"><button class="btn" id="r-solde-ok">Enregistrer</button></div>
@@ -521,11 +752,13 @@
       <h2 class="sec">Application</h2>
       ${ligneInstaller()}`;
     const ecr = async (cle, val, msg) => { try { await api('reglages.php', { cle, val }); if (msg) toast(msg); await chargerEtat(); } catch (x) { toast(x.message); } };
+    const sortir = $('#r-sortir'); if (sortir) sortir.onclick = async () => { await api('connexion.php', { op: 'deconnexion' }).catch(() => {}); location.reload(); };
     $('#r-auto').onclick = async () => { await ecr('modele.auto', auto ? '0' : '1'); reglages(); };
     $$('[data-modele]').forEach(b => b.onclick = async () => { await ecr('modele.choisi', b.dataset.modele, 'Modèle choisi'); reglages(); });
     $('#r-modeles').onclick = async () => { try { await api('reglages.php?op=modeles'); toast('Liste relue'); reglages(); } catch (x) { toast(x.message); } };
+    $$('[data-effort]').forEach(b => b.onclick = async () => { await ecr('effort', b.dataset.effort, 'Effort du travail : ' + b.textContent); reglages(); });
     $('#r-effort-auto').onclick = async () => { await ecr('effort.auto', e.effort_auto ? '0' : '1', e.effort_auto ? 'Extra pour tout' : 'Effort automatique'); reglages(); };
-    $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?', 'parle').then(() => { S.parle = false; }); };
+    $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Hello ! Comment puis-je t\'aider ?', 'parle').then(() => { S.parle = false; }); };
     $('#r-voix').onchange = (ev) => ecr('voix.nom', ev.target.value, 'Voix changée');
     $$('[data-elmod]').forEach(b => b.onclick = async () => { await ecr('voix.elevenlabs_modele', b.dataset.elmod, 'Voix ElevenLabs : ' + b.textContent); reglages(); });
     $$('[data-ecoute]').forEach(b => b.onclick = async () => { S.scribeEnPanne = false; await ecr('ecoute.moteur', b.dataset.ecoute, 'Dictée : ' + b.textContent); reglages(); });
@@ -544,6 +777,9 @@
     const dollars = (n) => (Math.round(n * 100) / 100).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
     const credit = (frais) => api('credit.php' + (frais ? '?frais=1' : '')).then(c => {
       const b = $('#r-credit'), d = $('#r-credit-detail'); if (!b) return;
+      const bj = $('#r-budget-detail');
+      const eur = v => (+v).toFixed(2).replace('.', ',') + ' €';
+      if (bj && c.jour) bj.textContent = `Aujourd'hui : ≈ ${eur(c.jour.depense)}` + (c.jour.budget > 0 ? ` sur ${eur(c.jour.budget)}. Dès ${eur(c.jour.souple)} : réponses courtes, sans mission ; à ${eur(c.jour.arret)}, Troop s'arrête jusqu'à minuit. Compté 1 € = 1 $, par prudence.` : ' (sans limite)');
       if (c.saisi == null) { b.textContent = '—'; d.textContent = 'Relève le solde dans la Console (ci-dessous) : Troop le tiendra à jour.'; return; }
       b.textContent = '≈ ' + dollars(c.estime); b.style.color = c.estime < 10 ? 'var(--alerte)' : '';
       const le = (c.saisi_le || '').slice(0, 16).replace('T', ' ');
@@ -552,6 +788,23 @@
         + (c.erreur ? ' — clé admin refusée : ' + c.erreur : '');
     }).catch(x => { const d = $('#r-credit-detail'); if (d) d.textContent = x.message; });
     credit(false);
+    const eur2 = v => (+v).toFixed(2).replace('.', ',') + ' €';
+    api('analyse.php').then(a => {
+      const d = $('#r-analyse-detail'), m = a.derniere; if (!d || !m) return;
+      d.textContent = `Dernière : #${m.id}, ${m.statut === 'en_cours' ? 'en cours (' + m.progression + ' %)' : m.statut}, ${eur2(m.depense)} sur ${eur2(m.plafond)}.`;
+      if (m.statut === 'en_cours') { $('#r-analyse').disabled = true; $('#r-analyse').textContent = 'Analyse en cours…'; }
+    }).catch(() => {});
+    $('#r-analyse-plafond-ok').onclick = async () => { const v = $('#r-analyse-plafond').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.audit', v, 'Plafond de l\'analyse : ' + v + ' €'); };
+    $('#r-analyse').onclick = async () => {
+      const p = $('#r-analyse-plafond').value.trim().replace(',', '.') || r['budget.audit'] || '15';
+      if (!confirm(`Lancer l'analyse complète et l'audit ?\n\nL'activité dans le cockpit et le code de tous les dépôts. Jusqu'à ${p} €, en plus de ton plafond du jour.`)) return;
+      try {
+        if (p !== (r['budget.audit'] || '15')) await ecr('budget.audit', p);
+        const j = await api('analyse.php', { op: 'lancer' });
+        fermer(); toast(`Analyse complète #${j.mission_id} lancée`); vue('questions');
+      } catch (x) { toast(x.message); }
+    };
+    $('#r-budget-ok').onclick = async () => { const v = $('#r-budget').value.trim().replace(',', '.'); if (!v) return; await ecr('budget.jour', v, 'Plafond du jour : ' + v + ' €'); credit(true); };
     $('#r-solde-ok').onclick = async () => { const v = $('#r-solde').value.trim(); if (!v) return; await ecr('anthropic.solde', v, 'Solde relevé'); credit(true); };
     $('#r-cle-admin-ok').onclick = async () => { const v = $('#r-cle-admin').value.trim(); if (!v) return; await ecr('anthropic.cle_admin', v, 'Clé admin enregistrée'); credit(true); };
     $('#r-sms-ok').onclick = async () => { const v = $('#r-sms-cle').value.trim(); if (!v) return; await ecr('sms.smsapi_cle', v, 'Jeton SMSAPI enregistré'); reglages(); };
@@ -601,7 +854,7 @@
       <h2 class="sec">GitHub</h2>
       <div class="carte"><div class="reg" style="border:0"><div class="t"><b>${j.jetons} jeton(s)</b><small>Un par compte (samsam2703MFC, ThaiZu…). GitHub → Settings → Developer settings → Personal access tokens. Lecture des dépôts ; écriture seulement pour les pull requests que tu confirmes.</small></div></div>
         <div class="champ"><input type="password" id="d-jeton" placeholder="ghp_… ou github_pat_…" autocomplete="off"><button class="btn" id="d-jeton-ok">Ajouter</button></div>
-        <div class="btns"><button class="btn fonce" id="d-synchro">Synchroniser</button><button class="btn fonce" id="d-audit">Audit général</button>${j.jetons ? '<button class="btn" id="d-vider">Oublier les jetons</button>' : ''}</div></div>
+        <div class="btns"><button class="btn fonce" id="d-synchro">Synchroniser</button><button class="btn fonce" id="d-audit">Analyse complète et audit</button>${j.jetons ? '<button class="btn" id="d-vider">Oublier les jetons</button>' : ''}</div></div>
       <h2 class="sec" id="sec-depots">Repos · ${j.depots.length}</h2>
       ${j.depots.length ? '<div class="carte lst">' + j.depots.map(d => `<details class="ligne" style="display:block"><summary><b style="display:inline">${esc(d.nom_complet)}</b> <small style="display:inline">${esc(d.langage || '?')}${+d.prive ? ' · privé' : ''} · push ${quand(d.pousse)}${d.instantane ? ' · ' + d.fichiers + ' fichiers' : ' · pas copié'}${d.audit_maj ? ' · audité' : ''}</small></summary>${md(d.resume || d.description || '_Pas encore audité._')}</details>`).join('') + '</div>' : '<p class="vide">Aucun dépôt : ajoute un jeton GitHub puis Synchroniser.</p>'}
       <h2 class="sec" id="sec-api">API · ${j.api.length}</h2>
@@ -614,7 +867,7 @@
     if (focus === 'api') $('#sec-api').scrollIntoView();
     const lancer = async (op, msg, h) => { try { await api('depots.php', { op }); humeur(h); toast(msg); fermer(); vue('questions'); } catch (x) { toast(x.message); } };
     $('#d-synchro').onclick = () => lancer('synchro', 'Synchronisation lancée', 'synchro');
-    $('#d-audit').onclick = () => lancer('audit', 'Audit général lancé : un auditeur par dépôt', 'audit');
+    $('#d-audit').onclick = () => { if (confirm(`Lancer l'analyse complète et l'audit ?\n\nL'activité dans le cockpit et le code de tous les dépôts. Jusqu'à ${(S.etat && S.etat.reglages['budget.audit']) || '15'} €, en plus de ton plafond du jour.`)) lancer('audit', 'Analyse complète et audit lancés', 'audit'); };
     $('#d-jeton-ok').onclick = async () => { try { await api('reglages.php', { cle: 'github.jeton', val: $('#d-jeton').value.trim() }); toast('Jeton ajouté'); pageDepots(); } catch (x) { toast(x.message); } };
     const v = $('#d-vider'); if (v) v.onclick = async () => { if (confirm('Oublier tous les jetons GitHub ?')) { await api('reglages.php', { cle: 'github.vider', val: '' }); pageDepots(); } };
     $$('[data-lecture]').forEach(b => b.onclick = () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')));
@@ -674,14 +927,73 @@
     const r = ($('#bulle').textContent || '').trim(), fil = $('#fil');
     if (!r || !fil) return;
     if (S.qCourante) fil.insertAdjacentHTML('beforeend', `<p class="b toi vieux">${esc(S.qCourante)}</p>`);
-    fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">Troop</span>${esc(r)}</div>`);
+    fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">${esc(($('#qui') || {}).textContent || 'Troop')}</span>${esc(r)}</div>`);
     while (fil.children.length > 4) fil.firstElementChild.remove();
   }
   // Le repos : plus de bulles, le robot au milieu (à l'ouverture, après « Nouvelle », une minute sans réponse).
   function auRepos() { return $('#vue-troop').classList.contains('repos'); }
   function repos(on) {
-    if (on) { $('#fil').innerHTML = ''; S.qCourante = ''; $('#dit-pdg').hidden = true; }
+    if (on) { $('#fil').innerHTML = ''; S.qCourante = ''; $('#dit-pdg').hidden = true; poste(null); }
     $('#vue-troop').classList.toggle('repos', on);
+  }
+  // Le rôle qui répond (29/11/2026, Sam : « quand la question est pour un des rôles spécifiques, c'est le poste spécifique
+  // qui revient ») : son portrait (pack M04 du design, 5 humeurs, de très content à pas content du tout) à la place du
+  // robot, et son nom dans la bulle. La matrice des rôles est côté serveur (TR_ROLES, src/caractere.php).
+  const ROLES = { 'assistant-direction': ['Assistant de direction', 'MET-21'], 'specialiste-marketing': ['Spécialiste marketing', 'MET-22'],
+    'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Spécialiste R.H.', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
+    'community-manager': ['Community manager', 'MET-26'], 'specialiste-vente': ['Spécialiste vente et planogramme', 'MET-27'],
+    'assistant-technique': ['Assistant technique', 'MET-28'], 'animateur-reseau': ['Animateur réseau', 'MET-29'], 'acheteur': ["Acheteur (centrale d'achat)", 'MET-30'],
+    'responsable-production': ['Responsable production', 'MET-31'], 'formateur': ['Formateur', 'MET-32'] };
+  const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
+  let BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];   // le back office peut les renommer
+  // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant », puis « 5 s en plein écran, puis
+  // revenir à Troop ») : un clip du design (10 danses × 6 moments, SVG animés) en fond plein écran, 5 s, puis il
+  // s'efface et Troop revient ; un toucher l'arrête. Le clip entier à la largeur de l'écran, son ciel prolongé au-dessus
+  // et son sol en dessous (un recadrage « cover » coupait le robot). Le pack suit l'heure (très tôt 5–7 h, tôt 7–11 h, midi 11–14 h,
+  // après-midi 14–18 h, soir 18–22 h, nuit 22–5 h), la danse est tirée au hasard.
+  const DANSES = ['01_twist', '02_moonwalk', '03_disco', '04_robot', '05_vague', '06_floss', '07_dab', '08_electro', '09_toupie', '10_slow'];
+  const DANSE_MS = 5000;
+  const DANSE_FONDS = { 'D01-tres-tot': ['#E6DCF7', '#D2C4F0'], 'D02-tot': ['#FFEBB0', '#FFD98A'], 'D03-midi': ['#BEEAF0', '#9ADBE4'],
+    'D04-apres-midi': ['#C8F0DA', '#A3E3BF'], 'D05-soir': ['#FFD6E8', '#FFB6D3'], 'D06-nuit': ['#2A2F6B', '#20255A'] };   // ciel, sol de chaque pack
+  // Le back office règle la durée, les danses permises et le texte (danse_cfg, src/personnalisation.php).
+  function danser(pct, cfg) {
+    cfg = cfg || S.danseCfg || {};
+    const permises = (cfg.danses || []).filter(x => DANSES.includes(x));
+    const h = new Date().getHours();
+    const p = h >= 5 && h < 7 ? 'D01-tres-tot' : h >= 7 && h < 11 ? 'D02-tot' : h >= 11 && h < 14 ? 'D03-midi' : h >= 14 && h < 18 ? 'D04-apres-midi' : h >= 18 && h < 22 ? 'D05-soir' : 'D06-nuit';
+    const liste = permises.length ? permises : DANSES, d = liste[Math.floor(Math.random() * liste.length)].split('_');
+    let el = $('#danse');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'danse'; el.setAttribute('role', 'img');
+      el.innerHTML = '<i class="ciel"><b class="danse-pct"></b><span class="danse-obj"></span></i><img alt=""><i class="sol"></i>'; el.addEventListener('click', finDanse); document.body.appendChild(el);
+    }
+    // Le chiffre (Sam : « rajouter 100 % objectif ») : « 112 % » / « de l'objectif du jour » ; sans chiffre, « 100 % » / « objectif ».
+    const n = Number.isFinite(+pct) && +pct > 0 ? Math.round(+pct) : null;
+    el.querySelector('.danse-pct').textContent = `${n ?? 100} %`;
+    el.querySelector('.danse-obj').textContent = n ? (cfg.texte || "de l'objectif du jour") : 'objectif';
+    el.setAttribute('aria-label', `Troop danse : ${n ?? 100} % de l'objectif du jour`);
+    el.classList.toggle('nuit', p === 'D06-nuit');
+    el.style.setProperty('--ciel', DANSE_FONDS[p][0]); el.style.setProperty('--sol', DANSE_FONDS[p][1]);
+    el.querySelector('img').src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`;
+    el.classList.remove('fin'); el.hidden = false;
+    clearTimeout(S.danseFin); S.danseFin = setTimeout(finDanse, cfg.duree ? cfg.duree * 1000 : DANSE_MS);
+  }
+  function finDanse() {
+    const el = $('#danse'); clearTimeout(S.danseFin);
+    if (!el || el.hidden) return;
+    el.classList.add('fin');
+    setTimeout(() => { if (el.classList.contains('fin')) { el.hidden = true; el.querySelector('img').removeAttribute('src'); } }, 400);
+  }
+  function poste(role, bilan) {
+    const r = ROLES[role], img = $('#poste'), qui = $('#qui');
+    if (!img) return;
+    if (!r) { img.hidden = true; img.removeAttribute('src'); $('#vue-troop').classList.remove('poste-on'); if (qui) qui.textContent = 'Troop'; return; }
+    const n = Math.min(5, Math.max(1, +bilan || 3));
+    const src = `metiers/trooper_M04-direction_${r[1]}_${role}_H${n}-${BILANS[n]}.svg`;
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = `Troop, ${r[0]}, ${BILANS_NOMS[n]}`;
+    img.hidden = false; $('#vue-troop').classList.add('poste-on');
+    if (qui) qui.textContent = 'Troop · ' + r[0];
   }
   function defiler() { requestAnimationFrame(() => { const e = document.scrollingElement || document.documentElement; e.scrollTop = e.scrollHeight; }); }
 
@@ -692,19 +1004,33 @@
     humeur(h >= 22 || h < 6 ? 'mode-nuit' : 'salut');
     await chargerEtat();
     const e = S.etat;
-    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre la roue en bas à droite, chef.'; }
+    if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre les Réglages de Troop (back office), chef.';
+      // les agents et leur humeur du jour ne demandent pas Claude : ils se font défiler même sans clé
+      api('accueil.php').then(j => { if (Array.isArray(j.agents)) { S.agents = j.agents; pointsAgents(); } }).catch(() => {}); }
     else {
-      // L'ouverture : une salutation de sapeur toujours nouvelle, préparée d'avance (28/11/2026, « il ne doit pas oublier la
-      // phrase de sapeur »). La première fois, ou sans réseau, la phrase de toujours ; la dernière réponse est dans Questions.
-      $('#bulle').textContent = 'Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?';
-      api('salut.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; humeur('salut'); } }).catch(() => {});
+      // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
+      // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
+      $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
+      api('accueil.php').then(j => { if (j.texte) S.accueilTexte = j.texte; if (j.texte && !S.occupe && !S.qCourante && !S.agentI) $('#bulle').textContent = j.texte;
+        if (Array.isArray(j.agents)) { S.agents = j.agents; pointsAgents(); }
+        // La danse ne dépend plus de la bulle (29/11/2026, Sam : « j'ai 100 % et il ne danse pas ») : à l'ouverture, toujours.
+        if (j.danse) { danser(j.objectif && j.objectif.pct, j.danse_cfg); localStorage.setItem('troop.danse', new Date().toDateString()); }
+        if (j.danse_cfg) S.danseCfg = j.danse_cfg;
+        if (j.humeurs) BILANS_NOMS = ['', ...[1, 2, 3, 4, 5].map(n => j.humeurs[n] || BILANS_NOMS[n])]; }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
+    // L'objectif atteint pendant que Troop est ouvert : il le voit (toutes les 5 minutes) et danse, une fois par jour.
+    clearInterval(S.guetDanse);
+    S.guetDanse = setInterval(() => {
+      if (localStorage.getItem('troop.danse') === new Date().toDateString()) return;
+      api('accueil.php').then(j => { if (j.danse_cfg) S.danseCfg = j.danse_cfg;
+        if (j.danse) { danser(j.objectif && j.objectif.pct, j.danse_cfg); localStorage.setItem('troop.danse', new Date().toDateString()); } }).catch(() => {});
+    }, 300000);
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
     planifierQuestions(S.missionsActives);
     const v = new URLSearchParams(location.search).get('vue');   // raccourcis de l'icône (appui long)
     if (v === 'questions' || v === 'memoire') vue(v);
   }
   window.addEventListener('load', demarrer);
-  window.Troop = { envoyer, humeur, vue };
+  window.Troop = { envoyer, humeur, vue, danser, pose: prendrePose, agent: montrerAgent };
 })();

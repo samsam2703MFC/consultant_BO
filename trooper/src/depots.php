@@ -33,7 +33,7 @@ const TR_DEPOTS_CONNUS = [
 function tr_depots_connus(array $vus): int {
     $n = 0;
     foreach (TR_DEPOTS_CONNUS as [$nom, $prive]) {
-        if (isset($vus[$nom]) || tr_val('SELECT id FROM troop_depots WHERE LOWER(nom_complet) = LOWER(?) AND jeton >= 0', [$nom])) continue;
+        if (isset($vus[$nom]) || tr_val('SELECT id FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?) AND jeton >= 0', [$nom])) continue;
         [$compte, $court] = explode('/', $nom, 2);
         $l = ['compte' => $compte, 'nom' => $court, 'prive' => $prive, 'jeton' => -1, 'maj' => tr_maintenant()];
         if (!$prive) {
@@ -42,9 +42,9 @@ function tr_depots_connus(array $vus): int {
                 if ($code === 200 && is_array($d)) $l += ['description' => (string) ($d['description'] ?? ''), 'langage' => (string) ($d['language'] ?? ''),
                     'branche' => (string) ($d['default_branch'] ?? 'main'), 'pousse' => !empty($d['pushed_at']) ? date('Y-m-d H:i:s', strtotime((string) $d['pushed_at'])) : null];
             } catch (Throwable $e) { /* hors ligne : on garde le nom */ }
-        } else $l['description'] = 'Dépôt privé : un jeton GitHub est nécessaire pour le lire (roue → Dépôts et API).';
-        $id = tr_val('SELECT id FROM troop_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
-        if ($id) tr_maj('troop_depots', (int) $id, $l); else tr_inserer('troop_depots', $l + ['nom_complet' => $nom, 'branche' => $l['branche'] ?? 'main']);
+        } else $l['description'] = 'Dépôt privé : un jeton GitHub est nécessaire pour le lire (Réglages de Troop → Dépôts et API).';
+        $id = tr_val('SELECT id FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
+        if ($id) tr_maj('ai_tro_depots', (int) $id, $l); else tr_inserer('ai_tro_depots', $l + ['nom_complet' => $nom, 'branche' => $l['branche'] ?? 'main']);
         $n++;
     }
     return $n;
@@ -96,8 +96,8 @@ function tr_depots_rafraichir(): int {
                 $ligne = ['compte' => (string) $d['owner']['login'], 'nom' => (string) $d['name'], 'description' => (string) ($d['description'] ?? ''),
                     'langage' => (string) ($d['language'] ?? ''), 'prive' => !empty($d['private']) ? 1 : 0, 'branche' => (string) ($d['default_branch'] ?? 'main'),
                     'pousse' => $d['pushed_at'] ? date('Y-m-d H:i:s', strtotime((string) $d['pushed_at'])) : null, 'jeton' => $i, 'maj' => tr_maintenant()];
-                $id = tr_val('SELECT id FROM troop_depots WHERE nom_complet = ?', [$nom]);
-                if ($id) tr_maj('troop_depots', (int) $id, $ligne); else tr_inserer('troop_depots', $ligne + ['nom_complet' => $nom]);
+                $id = tr_val('SELECT id FROM ai_tro_depots WHERE nom_complet = ?', [$nom]);
+                if ($id) tr_maj('ai_tro_depots', (int) $id, $ligne); else tr_inserer('ai_tro_depots', $ligne + ['nom_complet' => $nom]);
             }
             if (count($l) < 100) break;
         }
@@ -107,9 +107,9 @@ function tr_depots_rafraichir(): int {
 
 function tr_depot(string $nom): array {
     $nom = trim($nom);
-    $d = tr_un('SELECT * FROM troop_depots WHERE nom_complet = ?', [$nom])
-      ?? tr_un('SELECT * FROM troop_depots WHERE LOWER(nom) = LOWER(?) ORDER BY pousse DESC', [$nom])
-      ?? tr_un('SELECT * FROM troop_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
+    $d = tr_un('SELECT * FROM ai_tro_depots WHERE nom_complet = ?', [$nom])
+      ?? tr_un('SELECT * FROM ai_tro_depots WHERE LOWER(nom) = LOWER(?) ORDER BY pousse DESC', [$nom])
+      ?? tr_un('SELECT * FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
     if (!$d) throw new InvalidArgumentException("dépôt inconnu : $nom (lister_depots donne les noms)");
     return $d;
 }
@@ -118,7 +118,7 @@ function tr_depot_dossier(array $d): string { return tr_donnees('depots') . '/' 
 
 /** Télécharge l'archive du dépôt et remplace la copie locale. */
 function tr_instantane(array $d): array {
-    if ((int) $d['prive'] && !isset(tr_jetons_github()[(int) $d['jeton']])) throw new RuntimeException('dépôt privé : il faut un jeton GitHub (roue → Dépôts et API)');
+    if ((int) $d['prive'] && !isset(tr_jetons_github()[(int) $d['jeton']])) throw new RuntimeException('dépôt privé : il faut un jeton GitHub (Réglages de Troop → Dépôts et API)');
     $zip = tempnam(sys_get_temp_dir(), 'trz');
     $fh = fopen($zip, 'wb');
     $jetons = tr_jetons_github();
@@ -168,9 +168,9 @@ function tr_instantane_depuis_zip(array $d, string $zip): array {
     if (is_dir($cible)) rename($cible, $cible . '.ancien');
     rename($tmp, $cible);
     tr_rm($cible . '.ancien');
-    tr_maj('troop_depots', (int) $d['id'], ['instantane' => tr_maintenant(), 'instantane_sha' => $sha, 'fichiers' => $n, 'octets' => $octets]);
-    tr_classes_indexer(tr_un('SELECT * FROM troop_depots WHERE id = ?', [(int) $d['id']]));
-    tr_api_detecter(tr_un('SELECT * FROM troop_depots WHERE id = ?', [(int) $d['id']]));
+    tr_maj('ai_tro_depots', (int) $d['id'], ['instantane' => tr_maintenant(), 'instantane_sha' => $sha, 'fichiers' => $n, 'octets' => $octets]);
+    tr_classes_indexer(tr_un('SELECT * FROM ai_tro_depots WHERE id = ?', [(int) $d['id']]));
+    tr_api_detecter(tr_un('SELECT * FROM ai_tro_depots WHERE id = ?', [(int) $d['id']]));
     return ['fichiers' => $n, 'octets' => $octets, 'sha' => $sha];
 }
 
@@ -223,7 +223,7 @@ function tr_lire_fichier(array $d, string $chemin, int $de = 1, int $a = 0): str
 function tr_chercher_code(string $motif, array $depots = [], string $filtre = '', int $max = 60): array {
     $re = '~' . str_replace('~', '\~', $motif) . '~iu';
     if (@preg_match($re, '') === false) $re = '~' . preg_quote($motif, '~') . '~iu';
-    $liste = $depots ? array_map('tr_depot', $depots) : tr_tous('SELECT * FROM troop_depots WHERE actif = 1 AND instantane IS NOT NULL ORDER BY pousse DESC');
+    $liste = $depots ? array_map('tr_depot', $depots) : tr_tous('SELECT * FROM ai_tro_depots WHERE actif = 1 AND instantane IS NOT NULL ORDER BY pousse DESC');
     $out = []; $vus = 0;
     foreach ($liste as $d) {
         $base = tr_depot_dossier($d);
@@ -262,9 +262,9 @@ const TR_EXT_LANGAGE = ['php' => 'php', 'js' => 'js', 'jsx' => 'js', 'mjs' => 'j
 
 function tr_classes_indexer(array $d): int {
     $base = tr_depot_dossier($d);
-    tr_q('DELETE FROM troop_classes WHERE depot = ?', [$d['nom_complet']]);
+    tr_q('DELETE FROM ai_tro_classes WHERE depot = ?', [$d['nom_complet']]);
     $pdo = tr_pdo(); $pdo->beginTransaction();
-    $ins = $pdo->prepare('INSERT INTO troop_classes (depot, fichier, ligne, nom, genre, langage, signature) VALUES (?,?,?,?,?,?,?)');
+    $ins = $pdo->prepare('INSERT INTO ai_tro_classes (depot, fichier, ligne, nom, genre, langage, signature) VALUES (?,?,?,?,?,?,?)');
     $n = 0;
     foreach (tr_fichiers($d) as $rel) {
         $lang = TR_EXT_LANGAGE[strtolower(pathinfo($rel, PATHINFO_EXTENSION))] ?? null;
@@ -330,20 +330,20 @@ function tr_api_detecter(array $d): int {
     foreach ($hotes as $h => $fichiers) {
         $nom = TR_API_CONNUES[$h] ?? $h;
         $ou = array_slice(array_keys($fichiers), 0, 8);
-        $r = tr_un('SELECT * FROM troop_api WHERE nom = ?', [$nom]);
+        $r = tr_un('SELECT * FROM ai_tro_api WHERE nom = ?', [$nom]);
         $deps = $r ? array_filter(array_map('trim', explode("\n", (string) $r['depots']))) : [];
         foreach ($ou as $f) { $l = $d['nom_complet'] . '/' . $f; if (!in_array($l, $deps, true)) $deps[] = $l; }
         $deps = array_slice($deps, 0, 40);
         $hs = $r ? array_filter(array_map('trim', explode(',', (string) $r['hotes']))) : [];
         if (!in_array($h, $hs, true)) $hs[] = $h;
         $l = ['hotes' => implode(', ', $hs), 'depots' => implode("\n", $deps), 'maj' => tr_maintenant()];
-        if ($r) tr_maj('troop_api', (int) $r['id'], $l);
-        else tr_inserer('troop_api', $l + ['nom' => $nom, 'base_url' => "https://$h", 'source' => 'detecte', 'role' => '', 'cle_ou' => '', 'etat' => '', 'notes' => '']);
+        if ($r) tr_maj('ai_tro_api', (int) $r['id'], $l);
+        else tr_inserer('ai_tro_api', $l + ['nom' => $nom, 'base_url' => "https://$h", 'source' => 'detecte', 'role' => '', 'cle_ou' => '', 'etat' => '', 'notes' => '']);
         $n++;
     }
     // Les noms des variables de clés : où chercher la clé, jamais la clé.
     if ($cles) {
-        $ex = tr_un("SELECT * FROM troop_reglages WHERE cle = ?", ['cles.noms.' . $d['nom_complet']]);
+        $ex = tr_un("SELECT * FROM ai_tro_reglages WHERE cle = ?", ['cles.noms.' . $d['nom_complet']]);
         $liste = [];
         foreach ($cles as $k => $f) $liste[] = $k . ' (' . implode(', ', array_slice(array_keys($f), 0, 3)) . ')';
         tr_reglage_ecrire('cles.noms.' . $d['nom_complet'], implode("\n", array_slice($liste, 0, 60)));

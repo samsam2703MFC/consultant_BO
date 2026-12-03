@@ -2057,6 +2057,9 @@ function seuilsCharges(): array
                 ? (float) $k['seuil_haut'] : (float) $k['seuil_bas'];
         }
     } catch (PDOException $e) { /* seuils par défaut */ }
+    // Les paliers du personnel (29/11/2026, audit du dashboard : une seule règle, celle de Mon équipe) : la cible, puis
+    // orange, rouge au-dessus de `rouge`, noir au-dessus de `noir` (personnelPaliers, réglables au siège).
+    if (function_exists('personnelPaliers')) { $pp = personnelPaliers(); $seuils['personnel'] = ['cible' => $pp['cible'], 'rouge' => $pp['rouge'], 'noir' => $pp['noir']]; }
     return $seuils;
 }
 
