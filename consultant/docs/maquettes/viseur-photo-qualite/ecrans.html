@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Viseur photo des contrôles qualité — maquettes</title>
+<style>
+  @font-face { font-family: 'Gotham'; src: url('fonts/Gotham_Book.otf'); font-weight: 400; }
+  @font-face { font-family: 'Gotham'; src: url('fonts/Gotham_Medium.otf'); font-weight: 600; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #000; font-family: 'Gotham', system-ui, sans-serif; color: #fff; }
+  :root { --vert: #5fd47f; --rouge: #ff5a4a; }
+  .ecran { position: relative; width: 768px; height: 1024px; overflow: hidden; background: #111; }
+  .ecran::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--etat); pointer-events: none; }
+  .live, .calque { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .calque { opacity: .32; }
+  svg.guides { position: absolute; inset: 0; }
+  .haut { position: absolute; top: 0; left: 0; right: 0; height: 150px; padding: 24px 28px 0;
+    display: flex; align-items: flex-start; gap: 16px; background: linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); }
+  .fermer { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; flex: none; }
+  .titre { flex: 1; padding-top: 2px; }
+  .titre b { display: block; font-size: 22px; font-weight: 600; }
+  .titre span { font-size: 14px; opacity: .72; }
+  .modele { text-align: center; font-size: 12px; }
+  .modele img { display: block; width: 54px; height: 72px; object-fit: cover; border: 2px solid #fff; border-radius: 6px; margin-bottom: 4px; }
+  /* Le voyant : rond plein + un mot, en haut au centre, lisible à bout de bras. */
+  .voyant { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+    font-size: 22px; font-weight: 600; color: var(--etat); text-shadow: 0 1px 4px rgba(0,0,0,.7); white-space: nowrap; }
+  .voyant::before { content: ''; width: 30px; height: 30px; border-radius: 50%; background: var(--etat);
+    box-shadow: 0 0 0 5px rgba(0,0,0,.35), 0 0 22px var(--etat); }
+  .bas { position: absolute; left: 0; right: 0; bottom: 0; padding: 50px 28px 30px; text-align: center;
+    background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.82) 30%); }
+  .consignes { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 20px; font-size: 21px; font-weight: 600; color: var(--rouge); }
+  .consignes div { display: flex; align-items: center; gap: 12px; }
+  .consignes i { font-style: normal; font-weight: 400; color: #fff; opacity: .85; }
+  .conds { display: flex; justify-content: center; gap: 34px; font-size: 18px; font-weight: 600; color: var(--vert); margin-bottom: 20px; }
+  .conds span { display: inline-flex; align-items: center; gap: 8px; }
+  .rang { position: relative; height: 92px; display: flex; justify-content: center; align-items: center; }
+  .declencheur { width: 88px; height: 88px; border-radius: 50%; border: 5px solid rgba(255,255,255,.45); display: grid; place-items: center; }
+  .declencheur::after { content: ''; width: 66px; height: 66px; border-radius: 50%; background: rgba(255,255,255,.22); }
+  .declencheur.pret { border-color: var(--vert); }
+  .declencheur.pret::after { background: #fff; }
+  .auto { position: absolute; left: calc(50% + 66px); font-size: 17px; color: var(--vert); font-weight: 600; text-align: left; }
+  .gauche { position: absolute; left: 40px; top: 50%; transform: translateY(-50%); font-size: 13px; text-align: center; }
+  .gauche .rond { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; margin: 0 auto 5px; }
+  .gauche .rond img { width: 100%; height: 100%; object-fit: cover; }
+  .verdict { font-size: 26px; font-weight: 600; margin-bottom: 6px; color: var(--rouge); }
+  .sous { font-size: 16px; opacity: .78; margin-bottom: 20px; }
+  .boutons { display: flex; gap: 14px; justify-content: center; }
+  .btn { height: 60px; padding: 0 34px; border-radius: 12px; font-size: 18px; font-weight: 600; display: grid; place-items: center; }
+  .btn.p { background: #8D1D2C; min-width: 300px; }
+  .btn.s { border: 1.5px solid rgba(255,255,255,.55); }
+</style>
+</head>
+<body>
+<div class="ecran" id="ecran"></div>
+<script>
+// Une maquette par écran : ecrans.html?e=a-loin (ou b-presque, c-aligne, d-plat, e-refus).
+// images/reperes.json : le cadre du modèle (cible) et l'endroit où il tombe sur chaque vue (calculé par preparer_images.py).
+const VERT = '#5fd47f', ROUGE = '#ff5a4a';
+const I = (d, t = 26) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICO = {
+  droite: I('<path d="M4 12h15M13 6l6 6-6 6"/>'),
+  gauche: I('<path d="M20 12H5M11 6l-6 6 6 6"/>'),
+  reculer: I('<path d="M12 4v15M6 13l6 6 6-6"/>'),
+  incliner: I('<rect x="7" y="3" width="10" height="16" rx="2" transform="rotate(28 12 11)"/><path d="M4 21h16"/>'),
+  tourner: I('<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3v5h5"/>'),
+  centrer: I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>'),
+  angle: I('<path d="M4 20h16M4 20 16 6"/><path d="M10 20a7 7 0 0 0-2-5"/>', 20),
+  cadre: I('<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>', 20),
+  lumiere: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>', 20),
+  net: I('<circle cx="12" cy="12" r="3"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>', 20),
+  fermer: '<svg width="20" height="20" viewBox="0 0 20 20" stroke="#fff" stroke-width="2.4"><path d="M4 4l12 12M16 4 4 16"/></svg>',
+};
+const COMPTOIR = { titre: 'Viennoiseries', sous: 'Photo du comptoir · 1.1.02', modele: true };
+const E = {
+  'a-loin': { ...COMPTOIR, img: 'biais', ok: false, cadre: 'biais', niveau: 9, fleche: 'droite',
+    consignes: [['droite', 'Décalez-vous vers la droite'], ['incliner', 'Inclinez la tablette vers le bas', '22°']] },
+  'b-presque': { ...COMPTOIR, img: 'decale', calque: 'droit', ok: false, cadre: 'decale', niveau: 4, arc: true,
+    consignes: [['tourner', 'Redressez la tablette', '4°'], ['gauche', 'Un peu à gauche']] },
+  'c-aligne': { ...COMPTOIR, img: 'droit', ok: true, cadre: 'cible', niveau: 0 },
+  'd-plat': { titre: 'Pâtisserie du jour', sous: 'Contrôle qualité pâtisserie · 2.2.02', img: 'tarte', ok: false, cercle: true,
+    bulle: { dx: 30, dy: -44, angle: 34 }, consignes: [['incliner', 'Tenez la tablette à plat', '34°'], ['centrer', 'Le produit dans le cercle']] },
+  'e-refus': { ...COMPTOIR, modele: false, img: 'floue', ok: false, apres: true },
+};
+
+function svg(e, R) {
+  const etat = e.ok ? VERT : ROUGE;
+  let s = '';
+  const poly = (pts, c, w, dash) => `<polygon points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  if (e.cadre) {
+    // La cible : où le comptoir doit tomber (le cadre de la photo modèle), en coins blancs — verts une fois aligné.
+    const [[x1, y1], , [x2, y2]] = R.cible, l = 56, c = e.ok ? VERT : '#fff';
+    s += `<path d="M${x1} ${y1 + l}V${y1}H${x1 + l} M${x2 - l} ${y1}H${x2}V${y1 + l} M${x2} ${y2 - l}V${y2}H${x2 - l} M${x1 + l} ${y2}H${x1}V${y2 - l}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`;
+    // Où il est maintenant (le cadre du modèle retrouvé dans l'image) : en rouge tant qu'il ne coïncide pas.
+    if (!e.ok) s += poly(R[e.cadre], ROUGE, 4, '14 9');
+  }
+  if (e.fleche === 'droite') {
+    s += `<g transform="translate(690 470)"><circle r="44" fill="rgba(0,0,0,.45)"/><path d="M-20 0H18M4-16 20 0 4 16" stroke="${ROUGE}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  }
+  if (e.arc) {
+    s += `<path d="M300 380 A120 120 0 0 0 300 580" fill="none" stroke="${ROUGE}" stroke-width="7" stroke-linecap="round"/><path d="M286 562 300 584 322 570" fill="none" stroke="${ROUGE}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  if (e.niveau !== undefined) {
+    const y = 484;
+    if (e.niveau === 0) s += `<path d="M284 ${y}H484" stroke="${VERT}" stroke-width="5" stroke-linecap="round"/>`;
+    else {
+      s += `<path d="M284 ${y}H334 M434 ${y}H484" stroke="rgba(255,255,255,.95)" stroke-width="5" stroke-linecap="round"/>`;
+      s += `<g transform="rotate(${-e.niveau} 384 ${y})"><path d="M342 ${y}H426" stroke="${ROUGE}" stroke-width="5" stroke-linecap="round"/></g>`;
+    }
+  }
+  if (e.cercle) {
+    s += `<circle cx="384" cy="484" r="236" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="16 11"/>`;
+    s += `<circle cx="384" cy="484" r="36" fill="rgba(0,0,0,.3)" stroke="#fff" stroke-width="3"/>`;
+    s += `<circle cx="${384 + e.bulle.dx}" cy="${484 + e.bulle.dy}" r="14" fill="${ROUGE}"/>`;
+  }
+  return `<svg class="guides" width="768" height="1024" viewBox="0 0 768 1024">${s}</svg>`;
+}
+
+async function rendre(id) {
+  const e = E[id] || E['a-loin'];
+  const R = await (await fetch('images/reperes.json')).json();
+  const ecran = document.getElementById('ecran');
+  ecran.style.setProperty('--etat', e.ok ? VERT : ROUGE);
+  let h = `<img class="live" src="images/${e.img}.jpg" alt="">`;
+  if (e.calque) h += `<img class="calque" src="images/${e.calque}.jpg" alt="">`;
+  if (!e.apres) h += svg(e, R);
+  h += `<div class="haut"><div class="fermer">${ICO.fermer}</div><div class="titre"><b>${e.titre}</b><span>${e.sous}</span></div>`
+    + (e.modele ? `<div class="modele"><img src="images/droit.jpg" alt="">Modèle</div>` : '') + '</div>';
+  if (!e.apres) h += `<div class="voyant">${e.ok ? 'Aligné' : 'Pas aligné'}</div>`;
+  if (e.apres) {
+    h += `<div class="voyant">Photo floue</div><div class="bas"><div class="sous">Reprenez-la, tablette immobile</div>
+      <div class="boutons"><div class="btn p">Reprendre la photo</div><div class="btn s">Garder</div></div></div>`;
+  } else if (e.ok) {
+    h += `<div class="bas"><div class="conds">${[['angle', 'Angle'], ['cadre', 'Cadre'], ['lumiere', 'Lumière'], ['net', 'Net']].map(([i, n]) => `<span>${ICO[i]}${n}</span>`).join('')}</div>
+      <div class="rang"><div class="declencheur pret"></div><div class="auto">Photo<br>dans 1 s</div></div></div>`;
+  } else {
+    h += `<div class="bas"><div class="consignes">${e.consignes.map(([i, t, v]) => `<div>${ICO[i]}${t}${v ? ` <i>${v}</i>` : ''}</div>`).join('')}</div>
+      <div class="rang">${e.calque ? `<div class="gauche"><div class="rond"><img src="images/${e.calque}.jpg" alt=""></div>Calque</div>` : ''}<div class="declencheur"></div></div></div>`;
+  }
+  ecran.innerHTML = h;
+  document.body.dataset.pret = '1';
+}
+rendre(new URLSearchParams(location.search).get('e') || location.hash.slice(1));
+</script>
+</body>
+</html>

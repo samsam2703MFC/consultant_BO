@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Viseur photo des contrôles qualité — planche avant / après</title>
+<style>
+  @font-face { font-family: 'Gotham'; src: url('fonts/Gotham_Book.otf'); font-weight: 400; }
+  @font-face { font-family: 'Gotham'; src: url('fonts/Gotham_Medium.otf'); font-weight: 600; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #faf7f2; font-family: 'Gotham', system-ui, sans-serif; color: #1c1a17; padding: 34px 40px 40px; width: 1680px; }
+  h1 { font-size: 26px; font-weight: 600; }
+  .s { color: #7a736a; font-size: 15px; margin: 6px 0 24px; }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 30px; }
+  figure { margin: 0; }
+  figcaption { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  figcaption span { display: block; font-weight: 400; font-size: 14px; color: #7a736a; margin-top: 3px; min-height: 20px; }
+  figure img { width: 100%; border-radius: 14px; border: 1px solid #e6e0d8; display: block; margin-top: 8px; }
+  .avant figcaption { color: #8D1D2C; }
+</style>
+</head>
+<body>
+  <h1>Viseur photo des contrôles qualité — avant / après</h1>
+  <p class="s">App Cuisine, tablette, checklist 1.1.02 · Photos des comptoirs (Gosselies). Le but : la photo prise chaque jour de face, sous le même angle que la photo modèle. Photos réelles ; la vue « aligné » est la même photo redressée.</p>
+  <div class="grille">
+    <figure class="avant"><figcaption>Aujourd'hui<span>Aperçu coupé à 220 px, aucun repère</span></figcaption><img src="avant-camera.jpg" alt=""></figure>
+    <figure><figcaption>1 · Loin du modèle<span>Voyant rouge, cadre rouge, flèche et consignes</span></figcaption><img src="a-loin.jpg" alt=""></figure>
+    <figure><figcaption>2 · Presque<span>Calque du modèle, redresser de 4°</span></figcaption><img src="b-presque.jpg" alt=""></figure>
+    <figure><figcaption>3 · Aligné<span>Tout passe au vert, la photo part seule</span></figcaption><img src="c-aligne.jpg" alt=""></figure>
+    <figure><figcaption>4 · Produit à plat<span>Cercle et bulle de niveau (2.2.02, 3.2.01)</span></figcaption><img src="d-plat.jpg" alt=""></figure>
+    <figure><figcaption>5 · Juste après la photo<span>Floue ou sombre : reprise immédiate</span></figcaption><img src="e-refus.jpg" alt=""></figure>
+  </div>
+</body>
+</html>
