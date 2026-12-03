@@ -222,7 +222,8 @@ function ep_reclamation_refs(): array
     return rcRefsMagasin((int) ($_GET['shop'] ?? 0));
 }
 
-/** Les références réclamables d'un magasin : motifs, matières par fournisseur avec leur SKU, livraisons. */
+/** Les références réclamables d'un magasin : motifs, matières par fournisseur avec leur SKU (connectées, puis reliées par le
+ * catalogue du fournisseur, 03/12/2026), livraisons. */
 function rcRefsMagasin(int $shop): array
 {
     if (!PanelApi::configured()) { return ['indispo' => true, 'motif' => 'compte consultant non configuré']; }
@@ -237,20 +238,42 @@ function rcRefsMagasin(int $shop): array
     foreach ((array) PanelApi::get('/shops/' . ($shop ?: 3) . '/materials') as $m) {
         if (is_array($m) && isset($m['id'])) {
             $unites[(int) $m['id']] = ['idUnite' => (int) ($m['id_unit'] ?? 0), 'unite' => (string) ($m['unit_name'] ?? ''),
-                'prix' => isset($m['base_unit_price_net']) && is_numeric($m['base_unit_price_net']) ? (float) $m['base_unit_price_net'] : null];
+                'prix' => isset($m['base_unit_price_net']) && is_numeric($m['base_unit_price_net']) ? (float) $m['base_unit_price_net'] : null,
+                'nom' => trim((string) ($m['name'] ?? ''))];
         }
     }
-    foreach ((array) PanelApi::get('/material-suppliers') as $f) {
-        if (!is_array($f) || !isset($f['id'])) { continue; }
+    $fournisseurs = array_values(array_filter((array) PanelApi::get('/material-suppliers'), fn ($f) => is_array($f) && isset($f['id'])));
+    // Les matières reliées par le CATALOGUE du fournisseur (03/12/2026) : connected-materials ne les rend pas (les
+    // Cinnamon rolls de SLFood, SKU 2580156, les tartes 28 Ø…), et le panel accepte une réclamation sur elles (n° 62).
+    // Lues d'un coup, en parallèle.
+    $catalogues = [];
+    foreach ($fournisseurs as $f) { $catalogues['k' . (int) $f['id']] = '/material-suppliers/' . (int) $f['id'] . '/catalog-mappings'; }
+    $catalogues = $catalogues !== [] ? PanelApi::getParallele($catalogues) : [];
+    foreach ($fournisseurs as $f) {
         $fid = (int) $f['id'];
         $out['fournisseurs'][] = ['id' => (string) $fid, 'nom' => (string) ($f['name'] ?? ('Fournisseur ' . $fid))];
+        $vus = [];
         foreach ((array) PanelApi::get('/material-suppliers/' . $fid . '/connected-materials') as $m) {
             if (!is_array($m) || !isset($m['id'])) { continue; }
             $mid = (int) $m['id'];
+            $vus[$mid] = true;
             $u = $unites[$mid] ?? ['idUnite' => 0, 'unite' => '', 'prix' => null];
             $out['matieres'][] = ['id' => (string) $mid, 'nom' => (string) ($m['name'] ?? ''),
                 'sku' => (string) ($m['supplier_sku'] ?? ''), 'fournisseur' => (string) $fid,
                 'idUnite' => $u['idUnite'], 'unite' => $u['unite'], 'prix' => $u['prix']];
+        }
+        // Celles du catalogue que connected-materials n'a pas rendues : seulement les matières du magasin (son nom, son
+        // unité, son prix) ; une matière reliée par deux références du catalogue garde la première.
+        $cat = $catalogues['k' . $fid] ?? null;
+        if (is_array($cat) && !array_is_list($cat)) { $cat = $cat['data'] ?? $cat['items'] ?? []; }
+        foreach ((array) $cat as $x) {
+            $mid = is_array($x) ? (int) ($x['material_id'] ?? 0) : 0;
+            $sku = is_array($x) ? trim((string) ($x['catalog_product_sku'] ?? '')) : '';
+            if ($mid <= 0 || $sku === '' || isset($vus[$mid]) || !isset($unites[$mid])) { continue; }
+            $vus[$mid] = true;
+            $u = $unites[$mid];
+            $out['matieres'][] = ['id' => (string) $mid, 'nom' => $u['nom'] !== '' ? $u['nom'] : trim((string) ($x['catalog_product_name'] ?? '')),
+                'sku' => $sku, 'fournisseur' => (string) $fid, 'idUnite' => $u['idUnite'], 'unite' => $u['unite'], 'prix' => $u['prix']];
         }
         // Les livraisons en cours de ce fournisseur, pour ce magasin.
         foreach ((array) PanelApi::get('/material-suppliers/' . $fid . '/upcoming-deliveries') as $d) {
