@@ -207,6 +207,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
   produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
   chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
+- **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
+  `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
+  cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
+  de la fiche) —, chacune en **PNG avec légende** (1200 × 1500 : logo, QR, ce qu'il fait, nom du magasin ; en français) ou
+  **PNG QR seul** (1024 × 1024), dessinés dans le navigateur, et « Copier le lien ». `GET /dashboard/marketing/qr-codes` : la
+  fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
+  webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
+  Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
