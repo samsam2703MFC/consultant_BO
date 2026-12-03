@@ -2587,7 +2587,7 @@ function exJourCalcul(): array
         // magasin, pas à chaque affichage. Et au plus deux magasins rafraîchis
         // par requête — un écran ne doit pas payer le rattrapage de tous.
         $proj = null; $projPart = null; $projHeure = null; $projJours = 0; $projMotif = null;
-        $projReste = null; $projRythme = null;
+        $projReste = null; $projRythme = null; $heuresOuvertes = null;
         if ($estAuj) {
             $ph = profilHeureLire((string) $id, $wdJour);
             $vieux = $ph['maj'] === null || strtotime((string) $ph['maj']) < strtotime('-7 days');
@@ -2595,6 +2595,10 @@ function exJourCalcul(): array
                 $GLOBALS['_profilHRefaits']++;
                 if (profilHeureBatir($id, $date) > 0) { $ph = profilHeureLire((string) $id, $wdJour); }
             }
+            // Les heures où ce jour de semaine vend d'habitude (le même profil horaire) : l'ouverture et la fermeture
+            // habituelles, à l'heure de Bruxelles (03/12/2026, Trooper : « il reste 5 h d'ouverture »).
+            $hv = array_keys(array_filter($ph['montants'], static fn ($m) => (float) $m > 0));
+            if ($hv) { $heuresOuvertes = [(int) min($hv), (int) max($hv) + 1]; }
             $hj = $res['hj' . $id] ?? null;
             $heuresJour = is_array($hj) ? ($hj['hours'] ?? null) : null;
             $derniere = -1;
@@ -2815,6 +2819,7 @@ function exJourCalcul(): array
             'projectionPart' => $projPart, 'projectionHeure' => $projHeure,
             'projectionJours' => $projJours, 'projectionMotif' => $projMotif,
             'projectionReste' => $projReste, 'projectionRythme' => $projRythme,
+            'ouvertureHabituelle' => $heuresOuvertes[0] ?? null, 'fermetureHabituelle' => $heuresOuvertes[1] ?? null,
             'projectionAtteinte' => ($proj !== null && $objJour !== null && $objJour > 0)
                 ? round($proj / $objJour, 4) : null,
             'objectifJourNom' => jourNomSemaine($date),

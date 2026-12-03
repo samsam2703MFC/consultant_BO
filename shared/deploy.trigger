@@ -487,3 +487,4 @@
 2026-12-03T05:31:14Z Trooper : l'annonce d'un magasin de bout en bout (posts programmés, langue de la Page, affiche A4 en PDF, Médiathèque de l'ERP en lecture)
 2026-12-03T06:08:04Z Trooper : des visuels aussi bons qu'à la main (il voit son rendu, part de modèles éprouvés, détoure les photos)
 2026-12-03T06:25:13Z Trooper : Fable 5.2 devient le modèle choisi (posé une fois, la roue garde la main)
+2026-12-03T06:44:00Z Trooper : chaque agent dit son humeur et pourquoi (score, question qui pèse, magasin en retard, heures d'ouverture restantes)
