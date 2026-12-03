@@ -2597,7 +2597,9 @@ function exJourCalcul(): array
             }
             // Les heures où ce jour de semaine vend d'habitude (le même profil horaire) : l'ouverture et la fermeture
             // habituelles, à l'heure de Bruxelles (03/12/2026, Trooper : « il reste 5 h d'ouverture »).
-            $hv = array_keys(array_filter($ph['montants'], static fn ($m) => (float) $m > 0));
+            // Une heure compte quand elle fait au moins 1 % de la journée : une vente tardive de temps en temps ne recule pas
+            // la fermeture.
+            $hv = array_keys(array_filter($ph['parts'], static fn ($p) => (float) $p >= 1));
             if ($hv) { $heuresOuvertes = [(int) min($hv), (int) max($hv) + 1]; }
             $hj = $res['hj' . $id] ?? null;
             $heuresJour = is_array($hj) ? ($hj['hours'] ?? null) : null;

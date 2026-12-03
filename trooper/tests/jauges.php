@@ -231,7 +231,7 @@ ok('l\'horloge remesure 2 postes à la fois (les jamais mesurés d\'abord), puis
 echo "Son humeur et pourquoi, en une phrase (03/12/2026)\n";
 $cles = array_column(tr_questions_ponderees('directeur-financier'), 'cle');
 $mq = fn(array $pcts, array $vals) => array_map(fn($k) => ['cle' => $k, 'sorte' => 'chiffre', 'poids' => 1, 'pct' => $pcts[$k] ?? 100.0, 'valeur' => $vals[$k] ?? 1.0, 'erreur' => '', 'magasins' => []], $cles);
-tr_reglage_ecrire('ouverture.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'ouverture' => 7, 'fermeture' => 19, 'magasins' => 12]));
+tr_reglage_ecrire('ouverture.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'v' => 2, 'ouverture' => 7, 'fermeture' => 19, 'magasins' => 12]));
 $quatorze = strtotime(date('Y-m-d 14:00:00'));
 $bien = ['humeur' => 2, 'score' => 103, 'questions' => $mq(['j:objectif' => 98.0], ['j:objectif' => 98.0]), 'magasins' => []];
 $p1 = tr_humeur_phrase('directeur-financier', $bien, $quatorze);
