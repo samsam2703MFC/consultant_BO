@@ -46,7 +46,7 @@
     stockOuvert: false, stockVues: null, cmdOuvert: false, invOuvert: false, cmdListeOuvert: false,
     ppOnglet: ['plan', 'suivi', 'params'].includes(q.get('onglet')) ? q.get('onglet') : 'plan', ppEdit: null,
     // Production dans le rail (03/12/2026) : la page de l'application /production ouverte, et le jour qu'elle a choisi.
-    pfPage: ['params', 'plan', 'cloture', 'fours'].includes(q.get('pf')) ? q.get('pf') : 'plan', pfDate: null, ppOuvert: {}, ppMsg: null, ppEnvoi: false,
+    pfPage: ['params', 'modele', 'plan', 'cloture', 'retours', 'fours'].includes(q.get('pf')) ? q.get('pf') : 'plan', pfDate: null, ppOuvert: {}, ppMsg: null, ppEnvoi: false,
     noteOuvert: false, noteBrouillon: null, noteEtat: null, objOuvert: false, promoOuvert: false, proOuvert: false, coCanal: null,
     a4: null, a4Vise: false,
     anQ: null, anPli: {},
@@ -197,7 +197,7 @@
     if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); lireAux(cleRCR(), cheminRCR(), force); rendre(); return; }
     // Production (03/12/2026) : au bureau, l'application /production lit elle-même ; « ↻ Relire » la recharge. Le plan
     // d'avant (production/plan) ne se lit plus que pour l'écran intégré au cockpit (?embed=1).
-    if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (force) { pfRelire(); } rendre(); return; }
+    if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }
     // Les temps morts : une lecture, le jour et sa semaine (07/11/2026).
     // Les tâches et les checklists du magasin (08/11/2026) : la semaine jour par jour, les photos et les retours du contrôle.
     if (S.vue === 'taches') { tjCharger(force); rendre(); return; }
@@ -8462,14 +8462,24 @@
    * onglets), vit dans un cadre HORS de #dash, comme les réseaux sociaux : un rendu du dashboard ne la recharge pas et ne
    * perd rien de ce qui s'y saisit. Le jour se choisit dans sa barre des jours ; elle le renvoie (postMessage pfDate) et
    * l'onglet suivant s'ouvre sur ce jour. Lectures et écritures : celles de l'application (production/flux/…). */
-  const PF_PAGES = [['params', 'Paramètres'], ['plan', 'Plan de production'], ['cloture', 'Clôture'], ['fours', 'Fours']];
+  const PF_PAGES = [['params', 'Paramètres'], ['modele', 'Modèle de la semaine'], ['plan', 'Plan de production'], ['cloture', 'Clôture'], ['retours', 'Retours'], ['fours', 'Fours']];
+  /* Modèle de la semaine et Retours (03/12/2026, module 5 du transfert de TF Buddy) : le modèle de la semaine, le
+   * rapprochement du jour et les retours physiques de TF Buddy, rendus par production-tfb.js DANS #dash (pas de cadre).
+   * Pas au téléphone : l'onglet n'y paraît pas, la page retombe sur le plan. */
+  const PF_TFB = ['modele', 'retours'];
+  const pfTfb = () => PF_TFB.includes(S.pfPage) && !!window.DashProdTfb && !estMobile();
+  function pfTfbMonter() {
+    const p = document.getElementById('db-prodtfb');
+    if (!p) { return; }
+    p.replaceWith(window.DashProdTfb.racine(S.shop, { apiBase: API, onglet: S.pfPage, date: S.pfDate }));
+  }
   function pfUrl() {
     const u = new URLSearchParams({ shop: S.shop, page: S.pfPage, embed: '1' });
     if (S.pfDate) { u.set('date', S.pfDate); }
     return '../production/?' + u.toString();
   }
   function pfOnglets() {
-    return `<nav class="page-tabs db-pf-tabs" aria-label="Production">${PF_PAGES.map(([k, l]) => `<button type="button" class="page-tabs__tab${S.pfPage === k ? ' is-on' : ''}" data-pfpage="${k}"${S.pfPage === k ? ' aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+    return `<nav class="page-tabs db-pf-tabs" aria-label="Production">${PF_PAGES.filter(([k]) => !PF_TFB.includes(k) || (window.DashProdTfb && !estMobile())).map(([k, l]) => `<button type="button" class="page-tabs__tab${S.pfPage === k ? ' is-on' : ''}" data-pfpage="${k}"${S.pfPage === k ? ' aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
   }
   function pfBrancher() {
     $.querySelectorAll('[data-pfpage]').forEach(b => b.addEventListener('click', () => { if (S.pfPage !== b.dataset.pfpage) { S.pfPage = b.dataset.pfpage; urlMaj(); rendre(); } }));
@@ -8483,7 +8493,7 @@
     const cle = S.shop + '|' + S.pfPage;
     if (!n.firstChild || n.dataset.cle !== cle) {
       n.dataset.cle = cle;
-      n.innerHTML = `<iframe class="db-pf-cadre" src="${esc(pfUrl())}" title="Production — ${esc((PF_PAGES.find(p => p[0] === S.pfPage) || PF_PAGES[1])[1])}"></iframe>`;
+      n.innerHTML = `<iframe class="db-pf-cadre" src="${esc(pfUrl())}" title="Production — ${esc((PF_PAGES.find(p => p[0] === S.pfPage) || PF_PAGES[2])[1])}"></iframe>`;
     }
     requestAnimationFrame(pfAjuster);
   }
@@ -8506,7 +8516,7 @@
     if (S.vue !== 'social' || estMobile()) { reseauxMaj(false); }
     document.body.classList.toggle('db-vue-social', S.vue === 'social' && !estMobile());
     // Le cadre de la production aussi (il garde sa page, son jour et ce qui s'y saisit).
-    const pfOn = S.vue === 'production' && !EMBED && !EMBED_PM && !estMobile();
+    const pfOn = S.vue === 'production' && !EMBED && !EMBED_PM && !estMobile() && !pfTfb();
     if (!pfOn) { pfMaj(false); }
     document.body.classList.toggle('db-vue-production', pfOn);
     document.body.classList.toggle('db-rail-on', surRail);
@@ -8579,7 +8589,8 @@
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
     if (S.vue === 'assistant') { h += '<div id="db-ia-page" class="ia-page"></div>'; $.innerHTML = h; brancher(); iaRendre(); return; }
     // Production (03/12/2026) : ses quatre pages en onglets ; l'application, dans son cadre, sous #dash (pfMaj).
-    if (S.vue === 'production') { h += pfOnglets(); $.innerHTML = h; brancher(); pfBrancher(); pfMaj(true); return; }
+    if (S.vue === 'production' && pfTfb()) { h += pfOnglets() + '<div id="db-prodtfb"></div>'; $.innerHTML = h; brancher(); pfBrancher(); pfTfbMonter(); return; }
+    if (S.vue === 'production') { if (PF_TFB.includes(S.pfPage)) { S.pfPage = 'plan'; } h += pfOnglets(); $.innerHTML = h; brancher(); pfBrancher(); pfMaj(true); return; }
     // Réclamations (03/12/2026) : le formulaire du téléphone et la liste du magasin, côte à côte au bureau.
     if (S.vue === 'reclamation') {
       const champ = rcGarder();

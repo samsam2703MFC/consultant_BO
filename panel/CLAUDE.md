@@ -144,10 +144,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
   `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
   `php panel/bin/tests_produits.php`.
+- **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
+  03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
+  (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
+  panel TF Buddy — **Modèle de la semaine** (les pièces de chaque produit du lundi au dimanche et les jours d'événement ;
+  un produit se change sur sa ligne avec la révision lue, ses six semaines dessous, « Compléter les cases vides » par la
+  proposition de TF Buddy ; un obligatoire garde 1 pièce chaque jour ; la liste de production PDF) et **Retours** (le
+  rapprochement d'un jour, validé en entier avec la version lue, un recomptage dit sa raison ; les retours physiques des
+  ventes, revendable ou jeté, avec une raison). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une
+  écriture exige le compte du magasin. Pas de nombre au rail ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/production_sim.php` ; captures `docs/maquettes/production-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_production.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
-  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes)
+  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) et de la Production (liste de production)
   sont composées au gabarit A4 version A (`docs/DESIGN_SYSTEM.md` §13.4) depuis les données de TF Buddy, puis imprimées
   par le moteur du cockpit (`rapPdfRendu`, pied « Page n / N »). L'émetteur est la fiche du magasin dans TF Buddy, lue par
   liste blanche (`dmMagasinDe` : jamais le mot de passe de la boîte mail que la fiche porte). Une facture ou une note de

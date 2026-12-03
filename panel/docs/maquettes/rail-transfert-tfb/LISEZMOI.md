@@ -46,7 +46,7 @@ Pour refaire les captures : `capturer-code.cjs`.
 Deux écarts avec la maquette :
 - Les onglets de Production sont les **pages de l'application** `/production` (Paramètres, Plan de production, Clôture,
   Fours), et non ceux de l'ancienne vue du dashboard (Plan du jour, Suivi et recuissons, Paramètres) : c'est l'application
-  que le rail ouvre. Modèle de la semaine et Retours viendront avec le module 5.
+  que le rail ouvre. Modèle de la semaine et Retours sont venus avec le module 5 (03/12/2026, `../production-tfb/`).
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 
