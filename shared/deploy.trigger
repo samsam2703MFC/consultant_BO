@@ -483,3 +483,4 @@
 2026-12-02T19:39:22Z Trooper : l'anneau des agents et la vignette de leur humeur du jour
 2026-12-03T03:57:05Z Manuels du 03/12 : Trooper, les agents à faire défiler et les positions de Troop (documentation seulement)
 2026-12-03T04:18:38Z SOP du dashboard magasin : article v1.14, SOP v1.11 (le personnel une règle partout, « marge après personnel », Plan d'action et Bon de commande dans le rail, la note du jour)
+2026-12-03T04:35:43Z Manuel opératoire : thème 12 publié (code 0.0.72, Le dashboard : le Bon de commande de la boutique)
