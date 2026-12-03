@@ -213,6 +213,24 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     (dépôt, archive, tags, studio). Jeton : celui de la personne connectée par l'ERP, sinon, au siège, le jeton admin que le
     cockpit garde (`erpAdminToken`, lu seulement) ; jamais montré à Claude. Dans un visuel ou une affiche :
     `<image href="erp-media:<id>"/>`, récupérée par son lien signé. Tests : `e2e_trooper.php` (faux ERP, faux Social).
+- **Des visuels aussi bons qu'à la main** (03/12/2026, Sam : « le résultat via Troop est moins bon que via le prompt », puis « Troop
+  doit être meilleur » — son post du croissant : la photo du webshop sur son fond gris posée au milieu ; l'annonce de Halle faite à
+  la main : cadre, hiérarchie, façade dessinée, ajustée en regardant chaque rendu). Ce qui manquait à Troop, rendu :
+  - **il voit son rendu** : outil `essayer_visuel` (post ou affiche) — vérifié et rendu comme pour de vrai, rien n'est créé, l'IMAGE
+    (JPEG réduit, 540×675 / 558×789) revient à Claude dans le résultat de l'outil ; il corrige (3 essais au plus) avant
+    `preparer_post_facebook` / `preparer_affiche`. Hors du tour en cours, l'image devient « (rendu regardé plus tôt) »
+    (`tr_messages_photos`) ;
+  - **il part d'un modèle éprouvé** : `visuel/modeles/` (`TR_VISUEL_MODELES`, outil `modele_visuel`) — `annonce-4x5` et
+    `annonce-a4` (l'annonce de Halle, au design system : Crème, cadre Ruby, logo, magasin, Vank, date en Gotham Medium, raison,
+    encadré Abricot, mot manuscrit Playwrite, façade du magasin, adresse) et `produit-4x5` (la photo du webshop détourée, le prix
+    dans la pastille Ruby) ; la méthode « directeur artistique » est dans `design_system_visuels` et la compétence du community
+    manager ;
+  - **#detourer** : une image dont l'adresse finit par `#detourer` perd son fond uni (couleur médiane des coins → transparent, en
+    fondu ; `tr_visuel_detourer`, GD) : les photos du webshop (fond gris), les façades du site (`shops[].illus`), la Médiathèque ;
+  - les photos des produits et des façades se trouvent dans `landing_lire r=all` (`catalog` → `products[].image`, prix, `hook_fr` /
+    `hook_nl` ; `shops[]` : `illus`, adresse, téléphone) ;
+  - l'essai du déploiement (`worker.php visuel`) rend aussi les trois modèles avec leurs vraies images.
+  Le modèle reste celui des Réglages (Sonnet par défaut, plafond du jour) : Fable y est au choix, pour plus de finesse.
 - **Tout le module Social, en lecture** (29/11/2026, Sam : « Troop doit avoir accès à tout », quand le module Social est
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),

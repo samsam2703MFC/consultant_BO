@@ -24,6 +24,14 @@ const TR_DS_FORMATS = ['carre' => [1080, 1080], 'portrait' => [1080, 1350], 'sto
 // L'affiche A4 (03/12/2026, Sam : « ça doit être le Trooper », devant l'affiche de fermeture de Halle faite à la main) :
 // 1240 × 1754 (A4 à 150 dpi), rendue en PDF à 210 × 297 mm et en aperçu PNG.
 const TR_DS_A4 = ['a4' => [1240, 1754]];
+// Les MODÈLES éprouvés (03/12/2026, Sam : « le résultat via Troop est moins bon que via le prompt », puis « Troop doit être
+// meilleur ») : l'annonce de Halle (post 4:5 et affiche A4, validés par le PDG) et sa déclinaison produit, en SVG au design
+// system (visuel/modeles/). Troop part d'un modèle, l'ESSAIE (essayer_visuel : il voit son rendu), corrige, puis prépare.
+const TR_VISUEL_MODELES = [
+    'annonce-4x5' => 'une annonce d\'un magasin (fermeture, horaires, travaux, événement) — post Facebook 4:5, la façade du magasin en bas',
+    'annonce-a4' => 'la même annonce en affiche A4 (vitrine, comptoir)',
+    'produit-4x5' => 'un produit ou une offre — post Facebook 4:5, la photo du webshop détourée, le prix en pastille',
+];
 // Les sites de la marque : leurs photos et dessins (façades des magasins, produits) peuvent entrer dans un visuel.
 const TR_VISUEL_SITES = ['atelierby.be', 'www.atelierby.be', 'latelierby.be', 'www.latelierby.be'];
 const TR_DS_GENERIQUES = ['sans-serif', 'serif', 'cursive', 'inherit'];
@@ -86,6 +94,9 @@ function tr_ds_texte(): string {
     foreach ($par as $cat => $ids) $l[] = "- $cat : " . implode(', ', $ids);
     $l[] = "Les illustrations au trait sont foncées : pose-les sur un fond clair (Crème, Beige, Blanc, Abricot) ; sur un fond foncé, une photo ou rien.";
     $l[] = "## Photos : celles de la médiathèque du Marketing (marketing_module_lire /media-assets : leur url) ou du catalogue du webshop (photos produits en https, *.r2.dev), par leur adresse dans <image href=\"https://…\"/>.";
+    $l[] = "## Modèles éprouvés (PARS D'UN MODÈLE, jamais d'une page blanche : modele_visuel) — " . implode(' ; ', array_map(fn($k, $v) => "$k : $v", array_keys(TR_VISUEL_MODELES), TR_VISUEL_MODELES));
+    $l[] = "## Méthode (comme un directeur artistique) : 1. le modèle qui va ; 2. ses textes changés (courts : raccourcis plutôt que de rapetisser) ; 3. essayer_visuel : REGARDE le rendu — textes qui débordent du cadre ou se chevauchent, vide mal placé, hiérarchie (une chose en grand), photo à fond gris non détourée, langue de la Page ; 4. corrige et réessaie (3 essais au plus) ; 5. alors seulement preparer_post_facebook / preparer_affiche.";
+    $l[] = "## Photos à fond uni (webshop, Médiathèque, dessins du site) : ajoute #detourer à la fin de l'adresse (<image href=\"https://…webp#detourer\"/>, erp-media:12#detourer) : leur fond disparaît. Les photos des produits : landing_lire r=all → catalog → products[].image (avec prix, hook_fr, hook_nl) ; la façade d'un magasin : shops[].illus (sur https://atelierby.be/landing/), son adresse et son téléphone : shops[].";
     $l[] = "## Règles : un seul message ; un titre court et grand ; 3 blocs de texte au plus ; marges de 64 px ; contraste fort (texte clair sur fond foncé et l'inverse) ; pas d'emoji dans le visuel ; le texte en néerlandais ET en français seulement si la Page est bilingue.";
     return implode("\n", $l);
 }
@@ -104,6 +115,10 @@ function tr_visuel_hote_admis(string $hote): bool {
 
 /** Une image admise → data URI (PNG ou JPEG ; un WebP devient PNG). */
 function tr_visuel_image(string $href, array $ds, ?string $logoFranchise = null): string {
+    // « …#detourer » : le fond uni du dessin (celui de ses coins) devient transparent — une façade du site posée sur le fond
+    // du visuel sans rectangle autour (03/12/2026, l'annonce de Halle).
+    $detourer = str_ends_with($href, '#detourer');
+    if ($detourer) $href = substr($href, 0, -strlen('#detourer'));
     if (isset($ds['logos'][$href]) && $logoFranchise !== null) $url = $logoFranchise;   // la Page d'un magasin qui a son logo
     elseif (isset($ds['logos'][$href])) $url = tr_ds_base() . $ds['logos'][$href]['src'];
     elseif (isset($ds['illus'][$href])) $url = tr_ds_base() . $ds['illus'][$href]['src'];
@@ -124,7 +139,29 @@ function tr_visuel_image(string $href, array $ds, ?string $logoFranchise = null)
         if ($im) { ob_start(); imagepng($im); $b = (string) ob_get_clean(); $mime = 'image/png'; }
     }
     if (!in_array($mime, ['image/png', 'image/jpeg'], true)) throw new InvalidArgumentException("image refusée : $href n'est ni PNG ni JPEG");
+    if ($detourer && ($im = @imagecreatefromstring((string) $b))) { $b = tr_visuel_detourer($im); $mime = 'image/png'; }
     return 'data:' . $mime . ';base64,' . base64_encode((string) $b);
+}
+
+/** Le fond uni d'un dessin (la couleur médiane de ses quatre coins) rendu transparent, en fondu sur les bords du trait. PNG. */
+function tr_visuel_detourer(GdImage $im): string {
+    $w = imagesx($im); $h = imagesy($im);
+    if ($w > 1600) { $im = imagescale($im, 1600); $w = imagesx($im); $h = imagesy($im); }
+    $c = [];
+    foreach ([[2, 2], [$w - 3, 2], [2, $h - 3], [$w - 3, $h - 3]] as [$x, $y]) $c[] = imagecolorat($im, $x, $y);
+    $rgb = fn(int $v) => [($v >> 16) & 255, ($v >> 8) & 255, $v & 255];
+    $cs = array_map($rgb, $c);
+    $fond = [];
+    for ($k = 0; $k < 3; $k++) { $v = array_column($cs, $k); sort($v); $fond[$k] = ($v[1] + $v[2]) / 2; }
+    $out = imagecreatetruecolor($w, $h);
+    imagealphablending($out, false); imagesavealpha($out, true);
+    for ($y = 0; $y < $h; $y++) for ($x = 0; $x < $w; $x++) {
+        [$r, $g, $bl] = $rgb(imagecolorat($im, $x, $y));
+        $d = max(abs($r - $fond[0]), abs($g - $fond[1]), abs($bl - $fond[2]));
+        $a = $d <= 10 ? 127 : ($d >= 42 ? 0 : (int) round(127 * (42 - $d) / 32));
+        imagesetpixel($out, $x, $y, ($a << 24) | ($r << 16) | ($g << 8) | $bl);
+    }
+    ob_start(); imagepng($out, null, 6); return (string) ob_get_clean();
 }
 
 /** Les familles d'une déclaration font-family. */
@@ -248,6 +285,35 @@ function tr_affiche_preparer(array $in, array $ctx): array {
     return ["Affiche #$id prête : A4 (210 × 297 mm) en PDF, " . intdiv(strlen($pdf), 1024) . " Ko, et son aperçu. Le PDG la voit sous ta réponse et la télécharge ; rien n'est envoyé ni imprimé.", false];
 }
 
+/** Un modèle éprouvé (son SVG), ou la liste des modèles. */
+function tr_visuel_modele(string $nom): array {
+    if (!isset(TR_VISUEL_MODELES[$nom])) return ['Modèles : ' . implode(' ; ', array_map(fn($k, $v) => "$k ($v)", array_keys(TR_VISUEL_MODELES), TR_VISUEL_MODELES)), $nom !== ''];
+    $svg = (string) @file_get_contents(dirname(__DIR__) . "/visuel/modeles/$nom.svg");
+    if ($svg === '') return ["modèle $nom absent du serveur", true];
+    return ["Le modèle $nom (" . TR_VISUEL_MODELES[$nom] . ") — copie-le, change ses textes et ses images, puis essayer_visuel :\n$svg", false];
+}
+
+/**
+ * L'essai d'un visuel : vérifié et rendu comme pour de vrai, RIEN n'est créé ; Troop reçoit l'IMAGE du rendu (JPEG réduit)
+ * pour la regarder et la corriger avant de la montrer au PDG. Rend [blocs (texte + image), erreur ?].
+ */
+function tr_visuel_essayer(array $in): array {
+    $svg = trim((string) ($in['visuel'] ?? ''));
+    if ($svg === '') return ['visuel vide', true];
+    $a4 = (string) ($in['format'] ?? '') === 'affiche';
+    try { [$png, $l, $h] = tr_visuel_rendre($svg, null, $a4 ? TR_DS_A4 : TR_DS_FORMATS, 'png', null, $a4 ? 0.45 : 0.5); }
+    catch (InvalidArgumentException $e) { return [$e->getMessage(), true]; }
+    catch (Throwable $e) { return ['essai : ' . tr_sans_secret($e->getMessage()), true]; }
+    $im = @imagecreatefromstring($png);
+    $jpg = '';
+    if ($im) { $fond = imagecreatetruecolor($l, $h); imagefill($fond, 0, 0, imagecolorallocate($fond, 255, 255, 255)); imagecopy($fond, $im, 0, 0, 0, 0, $l, $h);
+        ob_start(); imagejpeg($fond, null, 84); $jpg = (string) ob_get_clean(); }
+    $txt = "Voici le rendu (" . ($a4 ? 'affiche A4' : 'post') . ", réduit). Regarde-le comme le PDG le verra : textes coupés ou qui débordent, chevauchements, vide mal placé, "
+        . "hiérarchie, photo à fond gris (#detourer), contraste, langue. Si quelque chose cloche, corrige et réessaie ; sinon prépare-le tel quel.";
+    return [[['type' => 'text', 'text' => $txt], ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $jpg !== '' ? 'image/jpeg' : 'image/png',
+        'data' => base64_encode($jpg !== '' ? $jpg : $png)]]], false];
+}
+
 /** L'essai du déploiement : le design system lu, les polices de la marque trouvées, un visuel rendu. */
 function tr_visuel_essai(): string {
     $ds = tr_ds(true);
@@ -257,8 +323,13 @@ function tr_visuel_essai(): string {
         . '<image href="logo-clair" x="390" y="1210" width="300" height="51"/></svg>';
     $t = microtime(true);
     [$png, $l, $h] = tr_visuel_rendre($svg);
-    return sprintf('visuels : design system lu (%d illustrations, %d couleurs, %d logos), rendu %d×%d en %.1f s (%d Ko)',
-        count($ds['illus']), count($ds['palette']), count($ds['logos']), $l, $h, microtime(true) - $t, intdiv(strlen($png), 1024));
+    $modeles = [];
+    foreach (array_keys(TR_VISUEL_MODELES) as $nom) {   // les modèles éprouvés, rendus pour de vrai (leurs images comprises)
+        try { tr_visuel_rendre((string) file_get_contents(dirname(__DIR__) . "/visuel/modeles/$nom.svg"), null, $nom === 'annonce-a4' ? TR_DS_A4 : TR_DS_FORMATS, 'png', null, 0.25); $modeles[] = "$nom ✓"; }
+        catch (Throwable $e) { $modeles[] = "$nom ✗ " . mb_substr(tr_sans_secret($e->getMessage()), 0, 160); }
+    }
+    return sprintf('visuels : design system lu (%d illustrations, %d couleurs, %d logos), rendu %d×%d en %.1f s (%d Ko) ; modèles : %s',
+        count($ds['illus']), count($ds['palette']), count($ds['logos']), $l, $h, microtime(true) - $t, intdiv(strlen($png), 1024), implode(', ', $modeles));
 }
 
 /**

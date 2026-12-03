@@ -51,7 +51,7 @@ const TR_FICHE_PARTAGEE = ['mission', 'responsabilites', 'competences', 'kpis', 
 
 /** Ce que chaque poste sait faire, version 0 : « - le savoir-faire → avec quoi (outils de Troop, routes, règles) → bien fait quand ». */
 const TR_FICHE_COMPETENCES = [
-    'community-manager' => "- Créer un post suivant le design system de L'Atelier By → design_system_visuels (couleurs, typographie, gabarits, logo), preparer_post_facebook → couleurs et gabarit du design system, photo réelle du produit, le nom du magasin, une seule idée, pas de texte en gras inutile\n"
+    'community-manager' => "- Créer un post suivant le design system de L'Atelier By → design_system_visuels (couleurs, typographie, logo), modele_visuel (part d'un modèle éprouvé), essayer_visuel (regarde le rendu et corrige, 3 essais au plus), preparer_post_facebook → couleurs et gabarit du design system, photo réelle du produit, le nom du magasin, une seule idée, pas de texte en gras inutile\n"
         . "- Vérifier et adapter les posts des magasins → social_lire (/meta/calendriers, /state) → chaque post programmé relu avant sa sortie : design system, prix et dates justes, ton de la marque, sans faute ; sinon, la version corrigée proposée\n"
         . "- Proposer des posts Facebook en fonction des campagnes commerciales → marketing_module_lire (les campagnes, leurs dates et leurs produits), preparer_post_facebook → au moins un post proposé par campagne en cours, publié avant son début, avec l'offre exacte de la campagne\n"
         . "- Tenir le calendrier de publication du réseau → social_lire (/meta/calendriers) → chaque magasin a au moins un post par semaine ; les trous signalés au PDG\n"

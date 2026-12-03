@@ -577,6 +577,42 @@ ok('l\'écran la reçoit avec la réponse (titre, aperçu)', $c === 200 && ($ja[
 ok('une affiche hors format A4 : refusée', $ea && str_contains($ta, '0 0 1240 1754'), $ta);
 [$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => str_replace('GC VANK', 'Comic Sans MS', $svgA4)], []);
 ok('une affiche hors design system : refusée', $ea && str_contains($ta, 'police hors design system'), $ta);
+// Mieux que la page blanche (03/12/2026, Sam : « le résultat via Troop est moins bon que via le prompt ») : les modèles
+// éprouvés, et l'essai qui rend l'IMAGE du rendu à Claude.
+$noms = array_column(tr_outils('troop'), 'name');
+ok('Troop a les modèles et l\'essai', in_array('modele_visuel', $noms, true) && in_array('essayer_visuel', $noms, true));
+[$tm, $em] = tr_outil_executer('modele_visuel', (object) [], []);
+ok('la liste des modèles', !$em && str_contains($tm, 'annonce-4x5') && str_contains($tm, 'annonce-a4') && str_contains($tm, 'produit-4x5'), $tm);
+foreach (['annonce-4x5' => TR_DS_FORMATS, 'annonce-a4' => TR_DS_A4, 'produit-4x5' => TR_DS_FORMATS] as $mn => $fm) {
+    [$tm, $em] = tr_outil_executer('modele_visuel', (object) ['nom' => $mn], []);
+    $svgM = (string) preg_replace('#href="https://[^"]+"#', 'href="logo-fonce"', substr($tm, (int) strpos($tm, '<svg')));
+    $okM = !$em; try { tr_visuel_verifier($svgM, null, $fm); } catch (Throwable $e) { $okM = false; $tm = $e->getMessage(); }
+    ok("le modèle $mn est au design system (polices, couleurs, format)", $okM, $tm);
+}
+$avantA = (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions");
+[$te, $ee] = tr_outil_executer('essayer_visuel', (object) ['visuel' => $svgOk], []);
+$imgE = is_array($te) ? array_values(array_filter($te, fn($b) => ($b['type'] ?? '') === 'image')) : [];
+$dimE = $imgE ? getimagesizefromstring(base64_decode($imgE[0]['source']['data'])) : false;
+ok('l\'essai rend l\'IMAGE du rendu (JPEG 540×675) à Claude, et rien n\'est créé', !$ee && $dimE && $dimE[0] === 540 && $dimE[1] === 675 && $dimE['mime'] === 'image/jpeg'
+    && (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions") === $avantA, is_string($te) ? $te : '');
+[$te, $ee] = tr_outil_executer('essayer_visuel', (object) ['visuel' => $svgA4, 'format' => 'affiche'], []);
+$imgE = is_array($te) ? array_values(array_filter($te, fn($b) => ($b['type'] ?? '') === 'image')) : [];
+$dimE = $imgE ? getimagesizefromstring(base64_decode($imgE[0]['source']['data'])) : false;
+ok('l\'essai d\'une affiche A4', !$ee && $dimE && $dimE[0] === 558 && $dimE[1] === 789, is_string($te) ? $te : '');
+[$te, $ee] = tr_outil_executer('essayer_visuel', (object) ['visuel' => str_replace('GC VANK', 'Arial', $svgOk)], []);
+ok('l\'essai refuse ce qui sort du design system, comme pour de vrai', $ee && str_contains((string) $te, 'police hors design system'));
+// le détourage : le fond uni d'un dessin devient transparent
+$imD = imagecreatetruecolor(60, 40); imagefill($imD, 0, 0, imagecolorallocate($imD, 253, 245, 239)); imagefilledrectangle($imD, 20, 10, 40, 30, imagecolorallocate($imD, 141, 29, 44));
+$pD = imagecreatefromstring(tr_visuel_detourer($imD));
+ok('#detourer : le fond devient transparent, le trait reste', (imagecolorat($pD, 2, 2) >> 24) === 127 && (imagecolorat($pD, 30, 20) >> 24) === 0);
+// l'image d'un essai ne repart pas aux tours suivants
+$msgsE = [(object) ['role' => 'user', 'content' => [(object) ['type' => 'text', 'text' => 'fais un post']]],
+    (object) ['role' => 'assistant', 'content' => [(object) ['type' => 'tool_use', 'id' => 't1', 'name' => 'essayer_visuel', 'input' => new stdClass()]]],
+    (object) ['role' => 'user', 'content' => [(object) ['type' => 'tool_result', 'tool_use_id' => 't1', 'content' => [(object) ['type' => 'image', 'source' => (object) ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => 'AAAA']]]]]],
+    (object) ['role' => 'assistant', 'content' => [(object) ['type' => 'text', 'text' => 'voilà']]],
+    (object) ['role' => 'user', 'content' => [(object) ['type' => 'text', 'text' => 'et maintenant ?']]]];
+$msgsE = tr_messages_photos($msgsE);
+ok('le rendu regardé ne repart pas aux tours suivants (un rappel à sa place)', ($msgsE[2]->content[0]->content[0]->type ?? '') === 'text');
 // La Médiathèque de l'ERP (03/12/2026), en lecture
 ok('Troop a la Médiathèque de l\'ERP', in_array('mediatheque_erp', array_column(tr_outils('troop'), 'name'), true));
 [$tm, $em] = tr_outil_executer('mediatheque_erp', (object) [], []);

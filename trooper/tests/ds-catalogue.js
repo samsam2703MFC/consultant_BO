@@ -10,6 +10,8 @@ window.DS_FONDS = [
   { id: 'abricot', nom: 'Abricot', hex: '#F2C9A0', ton: 'clair' },
   { id: 'ruby', nom: 'Ruby', hex: '#8D1D2C', ton: 'fonce' },
   { id: 'noir', nom: 'Noir', hex: '#232220', ton: 'fonce' },
+  { id: 'popup', nom: 'Pop-Up', hex: '#78554B', ton: 'fonce' },
+  { id: 'ambre', nom: 'Ambre foncé', hex: '#6B4420', ton: 'fonce' },
 ];
 window.DS_TRAITS = [
   { id: 'blanc', nom: 'Blanc', hex: '#FFFFFF' },
