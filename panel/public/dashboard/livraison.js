@@ -21,7 +21,7 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => nf(n, 2) + ' €';
   const pl = (n, un, plusieurs) => n > 1 ? plusieurs : un;
@@ -56,13 +56,10 @@
     sel: null, iti: {}, mo: null, msg: null, busy: false, q: '', fb: '', lim: PAS, geo: {} };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  // Le jeton TF Buddy du magasin (tfb-magasin.js) : les routes /panel/… de TF Buddy n'ouvrent qu'à lui.
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const lire = (p, prm) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json).then(vuExpire);
-  const envoyer = (p, corps) => tfb().then(h => fetch(st.api + p, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h),
-    body: JSON.stringify(Object.assign({ shop: st.shop }, corps || {})) })).then(json).then(vuExpire);
+  // Le jeton TF Buddy du magasin (tfb-magasin.js) : les routes /panel/… de TF Buddy n'ouvrent qu'à lui. Le client commun
+  // (DashTfb.client ; 03/12/2026, audit des doublons, partie B).
+  const C = window.DashTfb.client(st);
+  const lire = C.get, envoyer = C.post;
 
   /** Relit le jour choisi ; `frais` : après une écriture (les itinéraires calculés ne valent plus). */
   function charger(frais) {
@@ -120,9 +117,8 @@
   function refus() {
     const D = st.D || {};
     const texte = st.err ? st.err : D.texte || ('TF Buddy ne donne pas les tournées du magasin' + (D.motif ? ' (' + D.motif + ')' : '') + '.');
-    const connecter = (D.refus || st.err) && window.DashTfb ? `<button type="button" class="btn btn--primary" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>` : '';
-    return `<section class="card lv-refus"><p>${esc(texte)}</p><div class="lv-acts">${connecter}<button type="button" class="btn" data-act="relire">Relire</button></div>
-      <p class="lv-aide">Les tournées, les sites de livraison, les bureaux et leurs personnes se lisent et s’écrivent dans TF Buddy avec le compte du magasin (téléphone, PIN, code SMS), comme Vendre › Clients.</p></section>`;
+    return C.refus(texte, D.refus || st.err, `
+      <p class="lv-aide">Les tournées, les sites de livraison, les bureaux et leurs personnes se lisent et s’écrivent dans TF Buddy avec le compte du magasin (téléphone, PIN, code SMS), comme Vendre › Clients.</p>`, 'lv');
   }
   const noteHub = () => st.D.hub && !st.D.hub.ok ? `<div class="lv-msg ml-ko">${esc(st.D.hub.motif || 'Les horaires, les fermetures et les personnes ne se lisent pas.')}</div>` : '';
 
@@ -615,7 +611,7 @@
     switch (act) {
       case 'fermer': if (!(m && m.busy)) { st.mo = null; rendre(); } break;
       case 'relire': charger(true); break;
-      case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => charger(true)); } break;
+      case 'tfb-connecter': C.connecter(() => charger(true)); break;
       case 'aller-commandes': if (st.aller) { st.aller('commandes'); } break;
       case 'jour': st.date = +v === 0 ? AUJ() : plus(st.date, +v); st.sel = null; charger(); break;
       case 'plan': {

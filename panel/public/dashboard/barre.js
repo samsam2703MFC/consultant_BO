@@ -16,8 +16,8 @@
  */
 (function () {
   'use strict';
-  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const esc = window.DashTfb.esc;
+  const maj = window.DashTfb.maj;
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ICO = {
     loupe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -33,15 +33,10 @@
     nombre: null, releve: 0 };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────── */
-  const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
-  const tfb = () => window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({});
-  function vuExpire(d) { if (d && d.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } return d; }
-  const echec = e => { if (e.corps && e.corps.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; };
-  const get = (p, q) => tfb().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, q || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
-    .then(json).then(vuExpire).catch(echec);
-  const post = (p, b) => tfb().then(h => fetch(st.api + p, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), credentials: 'same-origin',
-    body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(vuExpire).catch(echec);
-  const connecte = () => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(st.shop).connecte);
+  // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026) ; une
+  // erreur qui dit la session périmée l'oublie aussi.
+  const C = window.DashTfb.client(st, { shopNombre: true, expire: 'tout' });
+  const { get, post, connecte } = C;
 
   /* ── Les formes ─────────────────────────────────────────────────────────────────────────── */
   function quand(d) {
@@ -53,7 +48,7 @@
   function refus(D, err, quoi) {
     if (D && D.refus) {
       const t = D.texte || ('TF Buddy n’ouvre ' + quoi + ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).');
-      return `<div class="bar-vide"><p>${esc(maj(t))}</p>${window.DashTfb ? '<button type="button" class="btn btn--primary btn--sm" data-bar="connecter">Connecter le compte TF Buddy du magasin</button>' : ''}</div>`;
+      return `<div class="bar-vide"><p>${esc(maj(t))}</p><button type="button" class="btn btn--primary btn--sm" data-bar="connecter">Connecter le compte TF Buddy du magasin</button></div>`;
     }
     return `<div class="bar-vide bar-ko">${esc(maj((D && (D.texte || D.error)) || err || 'TF Buddy ne répond pas.'))} <button type="button" class="btn btn--sm" data-bar="relire">Relire</button></div>`;
   }
@@ -217,7 +212,7 @@
       case 'lues': st.n.voirLues = !st.n.voirLues; rendreN(); if (st.n.voirLues && !st.n.lues) { lireLues(0); } break;
       case 'plus': lireLues(st.n.page + 1); break;
       case 'relire': if (st.ouvert === 'r') { chercher(); } else { lireN(true); } break;
-      case 'connecter': if (window.DashTfb) { const q = st.ouvert; window.DashTfb.ouvrir(st.shop, st.api, () => { st.r.D = null; st.n.D = null; st.n.lues = null; if (q === 'r') { chercher(); } else { lireN(true); } if (!st.ouvert && q) { ouvrir(q); } }); } break;
+      case 'connecter': { const q = st.ouvert; C.connecter(() => { st.r.D = null; st.n.D = null; st.n.lues = null; if (q === 'r') { chercher(); } else { lireN(true); } if (!st.ouvert && q) { ouvrir(q); } }); } break;
     }
   }
   function saisie(ev) {
