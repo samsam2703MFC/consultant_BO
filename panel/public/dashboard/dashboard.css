@@ -3249,18 +3249,12 @@ tr.moi td{background:rgba(141,29,44,.05)}
    (majuscules, 10 px, sans retour à la ligne : Écart et Verdict sortaient du cadre à 1440 px). */
 .bm-rang{font-size:10px;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:2px 7px;white-space:nowrap}
 .bm-rang.ok{background:rgba(63,122,82,.12);color:var(--green)}.bm-rang.wa{background:var(--prize-soft);color:var(--prize-ink)}.bm-rang.ko{background:var(--chip);color:var(--ink)}.bm-rang.mu{background:var(--chip);color:var(--muted-2)}
-/* Le helpdesk dans l'assistant (15/11/2026, maquette C de docs/maquettes/helpdesk-franchises) */
-.hd-qui{display:flex;align-items:center;gap:12px;margin:0 0 12px}.hd-qui p{margin:0;font-size:13px;line-height:1.5;color:var(--color-text-muted)}.hd-qui b{font-weight:400;color:var(--color-text)}
-.hd-av{width:56px;height:56px;border-radius:12px;overflow:hidden}.hd-av img{width:56px;height:56px;object-fit:cover}
-.hd-cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.hd-form{border:1px solid var(--color-border-tertiary);margin-bottom:0}
-.hd-hist{max-height:62vh;overflow:auto}
-.hd-envoi{height:52px!important}
-.hd-ok{font-size:12.5px;line-height:1.45;padding:9px 11px;border-radius:9px;background:rgba(63,122,82,.1);color:var(--green);margin:0 0 10px}
+/* Le helpdesk dans l'assistant (15/11/2026, maquette C de docs/maquettes/helpdesk-franchises) : ce qui en reste, le
+   bouton « Demande au bureau » et son nombre ; le formulaire est parti dans Assistance (audit des doublons, 03/12/2026). */
 .ma-rc.hd-rc{border-color:var(--color-primary);color:var(--color-primary)}
 .hd-b{margin-left:6px;font-size:10.5px;background:var(--color-primary);color:#fff;border-radius:9px;padding:1px 7px}
 .rc-carte .rep.att{background:#e3eef8;color:#0b4a7a}.rc-carte .rep.sans{background:#fbe6d4;color:#8a3d0b}
-@media (max-width:760px){.hd-cols2{grid-template-columns:1fr}.hd-hist{max-height:none}.ia-modale .ia-b{max-height:calc(100vh - 140px)}}
+@media (max-width:760px){.ia-modale .ia-b{max-height:calc(100vh - 140px)}}
 .ma-rc+.ma-rc{margin-top:8px}
 /* La fenêtre de l'assistant au téléphone (15/11/2026) : plein écran, les modes sous le titre. */
 @media (max-width:760px){
@@ -3268,7 +3262,6 @@ tr.moi td{background:rgba(141,29,44,.05)}
   .ia-h{flex-wrap:wrap;gap:8px 10px;padding:10px 14px}.ia-h>div>span{display:none}
   .ia-modes{order:3;width:100%;margin-left:0;display:flex}.ia-modes button{flex:1;padding:7px 4px}
   .ia-b{flex:1;min-height:0;overflow:auto;padding:12px 14px 18px}
-  .hd-qui{gap:10px}.hd-av,.hd-av img{width:44px;height:44px}
 }
 
 /* --- Le rail (15/11/2026, docs/maquettes/rail-franchise) : au bureau, 1 024 px et plus. Le rail est le §8 du design
@@ -3644,9 +3637,6 @@ body.db-vue-social{overflow:hidden}
 #db-eqm .eqm-av{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--chip);color:var(--muted-2);font:400 12px var(--font-ui)}
 .op-mob .op-eqm{margin:4px 14px 0;padding-bottom:12px;cursor:pointer}
 .op-mob .jm-l i[data-eqm]{cursor:pointer}
-/* La demande urgente (21/11/2026) : le choix du formulaire et l'étiquette de la carte. */
-.rc-puces button.on.hd-urg{background:#C0182B;border-color:#C0182B;color:#fff}
-.hd-urg-tag{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;background:#C0182B;color:#fff;border-radius:4px;padding:1px 6px;vertical-align:1px}
 /* La photo obligatoire de la réclamation depuis les invendus (21/11/2026) */
 .im-actf .im-lab small{text-transform:none;letter-spacing:0;font-size:10.5px}
 .im-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
