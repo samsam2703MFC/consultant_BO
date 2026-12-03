@@ -39,7 +39,7 @@
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
-    mkOng: q.get('mk') === 'campagnes' ? 'campagnes' : 'note', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
+    mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
@@ -171,7 +171,7 @@
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
     // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js).
-    if (S.vue === 'marketing') { rendre(); if (force && S.mkOng === 'campagnes') { if (window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } } else if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
+    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } if (force && window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } return; }
     if (S.vue === 'social') { rendre(); if (force && window.DashReseaux) { window.DashReseaux.relire(); } return; }
     // Boîte mail (15/11/2026) : le module lit et écrit lui-même (boite.js) ; « ↻ Relire » relit la boîte.
     if (S.vue === 'boite') { rendre(); if (force && window.DashBoite) { window.DashBoite.relire(); } return; }
@@ -330,7 +330,7 @@
     if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
-    if (vue === 'marketing') { S.mkOng = intention && intention.onglet === 'campagnes' ? 'campagnes' : 'note'; }
+    if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
     if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
@@ -352,7 +352,7 @@
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
     u.searchParams.delete('abo'); u.searchParams.delete('session_id');
     u.searchParams.delete('stripe');
-    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { u.searchParams.set('mk', 'campagnes'); } else { u.searchParams.delete('mk'); }
+    u.searchParams.delete('mk');
     if (S.vue === 'catalogue' && S.ctOng === 'supports') { u.searchParams.set('ct', 'supports'); } else { u.searchParams.delete('ct'); }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
     if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
@@ -8119,11 +8119,11 @@
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
    *  Le retour de Stripe (?stripe=retour) ouvre l'onglet Paiements et relit le statut. Rien au rail, rien au téléphone. */
-  /** Les onglets de Mon marketing (la note des campagnes en cours · Campagnes locales) et de Mon catalogue (Mon catalogue ·
-   *  Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. */
+  /** Les onglets de Mon catalogue (Mon catalogue · Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. Mon
+   *  marketing n'en a plus (03/12/2026, audit des doublons, 9) : une page, les campagnes du réseau puis les campagnes locales. */
   function ongletsMkt(quoi) {
-    const L = quoi === 'mk' ? [['note', 'Mon marketing'], ['campagnes', 'Campagnes locales']] : [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
-    const on = quoi === 'mk' ? S.mkOng : S.ctOng;
+    const L = [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
+    const on = S.ctOng;
     return `<nav class="page-tabs mk-ong" aria-label="${quoi === 'mk' ? 'Mon marketing' : 'Mon catalogue'}">${L.map(([k, l]) => `<button type="button" class="page-tabs__tab${on === k ? ' is-on' : ''}" data-${quoi}ong="${k}">${l}</button>`).join('')}</nav>`;
   }
   /** Les campagnes et les supports de TF Buddy (03/12/2026) : l'élément du module campagnes.js, gardé d'un rendu à l'autre. */
@@ -8793,8 +8793,20 @@
     // Réseaux sociaux : la barre seule dans #dash ; le cadre de l'espace boutique vit à côté (reseauxMaj).
     if (S.vue === 'social') { h += window.DashReseaux ? '' : '<div class="db-err">Le module des réseaux sociaux n’a pas été chargé.</div>'; $.innerHTML = h; brancher(); reseauxMaj(true); return; }
     if (S.vue === 'analyse') { h += '<div id="db-analyse-p"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-analyse-p'); if (p && window.DashAnalyse) { p.replaceWith(window.DashAnalyse.racine(S.shop, { apiBase: API })); if (S.intention) { const i = S.intention; S.intention = null; window.DashAnalyse.ouvrir(i); } } else if (p) { p.innerHTML = '<div class="db-err">Le module d’analyse n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { h += ongletsMkt('mk') + '<div id="db-campagnes"></div>'; $.innerHTML = h; brancher(); cpgMonter('db-campagnes', 'campagnes'); return; }
-    if (S.vue === 'marketing') { h += ongletsMkt('mk') + '<div id="db-marketing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-marketing'); if (p && window.DashMarketing) { p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); } })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; } return; }
+    // Mon marketing (03/12/2026, audit des doublons, 9 ; docs/maquettes/campagnes-un-endroit) : un seul endroit pour les
+    // campagnes — celles du réseau et leur note (l'application Marketing), puis, dessous, les campagnes locales de TF Buddy
+    // (campagnes.js, monté dans la page de marketing.js) ; une campagne du réseau déjà décrite n'y est pas répétée.
+    if (S.vue === 'marketing') {
+      h += '<div id="db-marketing"></div>'; $.innerHTML = h; brancher();
+      const p = document.getElementById('db-marketing');
+      if (p && window.DashMarketing) {
+        const loc = window.DashCampagnes ? window.DashCampagnes.racine(S.shop, { apiBase: API, mode: 'campagnes', reseauConnu: nom => window.DashMarketing.connue(nom) }) : null;
+        p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); }, locales: loc,
+          apresRendu: () => { if (window.DashCampagnes) { window.DashCampagnes.rafraichir('campagnes'); } } }));
+        if (S.mkLocales) { S.mkLocales = false; window.DashMarketing.montrerLocales(); }
+      } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; }
+      return;
+    }
     // Mails et automatisations : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'mails') { h += '<div id="db-mails"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-mails'); if (p && window.DashAuto) { p.replaceWith(window.DashAuto.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des automatisations n’a pas été chargé.</div>'; } return; }
     // Formations et suivi (22/11/2026) : l'élément du module ; le Professeur s'ouvre sur la page (modale).
@@ -11451,7 +11463,7 @@
   /* Les onglets de Mon marketing et de Mon catalogue (03/12/2026) : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {
     const b = e.target.closest('[data-mkong], [data-ctong]'); if (!b || !$.contains(b)) { return; }
-    if (b.dataset.mkong && S.vue === 'marketing' && S.mkOng !== b.dataset.mkong) { S.mkOng = b.dataset.mkong; urlMaj(); charger(false); }
+    if (b.dataset.mkong) { return; }
     if (b.dataset.ctong && S.vue === 'catalogue' && S.ctOng !== b.dataset.ctong) { S.ctOng = b.dataset.ctong; urlMaj(); charger(false); }
   });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */

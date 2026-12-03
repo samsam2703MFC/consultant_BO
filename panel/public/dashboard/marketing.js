@@ -17,7 +17,13 @@
  * Les posts, les avis et la newsletter ont leur page : Réseaux sociaux, Fidélité, Vendre › Offres › Newsletter.
  * Rien n'est inventé : une partie sans donnée ne s'affiche pas, ou dit pourquoi.
  *
- * `window.DashMarketing.racine(shop, {apiBase})` rend l'élément du module, gardé d'un rendu à l'autre.
+ * Les campagnes locales (03/12/2026, audit des doublons, 9 ; docs/maquettes/campagnes-un-endroit) : sous les campagnes en
+ * cours, la liste des campagnes de TF Buddy (campagnes.js, l'élément `locales` donné par le dashboard, remis à sa place à
+ * chaque rendu), la source dite en gris ; une campagne du réseau que l'application Marketing connaît déjà (même nom) n'y
+ * est pas répétée (`connue`). L'onglet « Campagnes locales » de Mon marketing est retiré.
+ *
+ * `window.DashMarketing.racine(shop, {apiBase, locales, apresRendu})` rend l'élément du module, gardé d'un rendu à l'autre ;
+ * `connue(nom)` : une campagne du Marketing porte ce nom ; `montrerLocales()` : les campagnes locales à l'écran.
  */
 (function () {
   'use strict';
@@ -36,7 +42,7 @@
   const I = { doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6', ok: 'M20 6L9 17l-5-5' };
   const ETATS_OBJ = { atteint: ['ok', 'atteint'], avance: ['ok', 'en avance'], clous: ['att', 'dans les clous'], retard: ['ko', 'en retard'], sans: ['mu', 'sans vente'] };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, d: null, err: null, obj: null, objErr: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, d: null, err: null, obj: null, objErr: null, locales: null, apresRendu: null, versLocales: false,
     an: new Date().getFullYear(), cal: {}, calErr: null, saisons: null, catalogue: null, saisonOuverte: null, ventes: {} };
 
   function lire(p) {
@@ -327,18 +333,33 @@
     clearTimeout(el._mmT); el._mmT = setTimeout(() => el.classList.remove('mmr-vu'), 1800);
   }
 
+  /** Les campagnes locales de TF Buddy : un titre, la source en gris, la liste (l'élément de campagnes.js, posé au rendu). */
+  function locales() {
+    if (!st.locales) { return ''; }
+    return `<section class="mm-locales" id="mm-locales" aria-label="Les campagnes locales"><h3 class="mc-titre">Les campagnes locales</h3>
+      <p class="mc-mu mm-src">lues dans TF Buddy · une campagne du réseau décrite plus haut n’y est pas répétée</p><div class="mm-locales-ici"></div></section>`;
+  }
+  /** Un nom ramené à ses lettres et chiffres, sans accent ni casse. */
+  const nomNet = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   function html() {
-    if (st.err && !st.d) { return `<div class="db-err">Les campagnes ne se lisent pas : ${esc(st.err)} <button type="button" class="db-btn" data-mmrelire="1">Relire</button></div>`; }
-    if (!st.d) { return '<div class="db-sk" style="height:120px;margin-bottom:12px"></div><div class="db-sk" style="height:360px"></div>'; }
+    if (st.err && !st.d) { return `<div class="db-err">Les campagnes ne se lisent pas : ${esc(st.err)} <button type="button" class="db-btn" data-mmrelire="1">Relire</button></div>${locales()}`; }
+    if (!st.d) { return '<div class="db-sk" style="height:120px;margin-bottom:12px"></div><div class="db-sk" style="height:360px"></div>' + locales(); }
     const L = st.d.campagnes || [];
     return `${resume(L)}${calAnnee()}<h3 class="mc-titre">Les campagnes en cours</h3>${L.length ? L.map(campagne).join('') : '<div class="mc-vide">Aucune campagne en cours pour le magasin aujourd’hui.</div>'}
       ${st.objErr ? `<p class="mc-mu">Les objectifs produits ne se lisent pas : ${esc(st.objErr)}.</p>` : ''}
+      ${locales()}
       <p class="mm-pied">lu à ${esc(String(st.d.genere || '').slice(11, 16) || '—')} · <button type="button" class="mm-lienb" data-mmrelire="1">relire</button></p>`;
   }
 
   function rendre() {
     if (!st.el) { return; }
     st.el.innerHTML = html();
+    const ici = st.el.querySelector('.mm-locales-ici');
+    if (ici && st.locales) { ici.replaceWith(st.locales); }
+    if (st.apresRendu) { st.apresRendu(); }
+    // L'ancienne adresse (?mk=campagnes) : les campagnes locales à l'écran, et encore après chaque rendu des secondes qui
+    // suivent (le calendrier, lu ensuite, pousse la liste vers le bas).
+    if (st.d && st.versLocales && Date.now() < st.versLocales) { const el = st.el.querySelector('#mm-locales'); if (el) { el.style.scrollMarginTop = '16px'; el.scrollIntoView({ block: 'start' }); } }
     st.el.querySelectorAll('[data-mmrelire]').forEach(b => b.addEventListener('click', () => charger(true)));
     st.el.querySelectorAll('[data-mmac]').forEach(b => b.addEventListener('click', () => montrer(b.dataset.mmac)));
     st.el.querySelectorAll('[data-calan]').forEach(b => b.addEventListener('click', () => { st.an += +b.dataset.calan; st.saisonOuverte = null; chargerAnnee(false); rendre(); }));
@@ -353,6 +374,7 @@
     racine(shop, o) {
       o = o || {};
       if (o.apiBase) { st.api = o.apiBase; }
+      st.locales = o.locales || null; st.apresRendu = o.apresRendu || null;
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'mm-racine';
         Object.assign(st, { d: null, err: null, obj: null, objErr: null });
@@ -361,5 +383,14 @@
       return st.el;
     },
     relire() { if (st.el) { charger(true); } },
+    /** Une campagne de l'application Marketing (en cours, ou de l'année regardée) porte-t-elle ce nom ? */
+    connue(nom) {
+      const n = nomNet(nom);
+      if (!n) { return false; }
+      const L = [].concat((st.d && st.d.campagnes) || [], ...Object.values(st.cal || {}));
+      return L.some(c => nomNet(c && c.nom) === n);
+    },
+    /** Les campagnes locales à l'écran (l'ancienne adresse ?mk=campagnes) : dès que la page est lue. */
+    montrerLocales() { st.versLocales = Date.now() + 4000; if (st.d) { montrer('mm-locales'); } },
   };
 })();

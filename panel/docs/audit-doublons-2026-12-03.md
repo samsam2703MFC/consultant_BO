@@ -33,6 +33,10 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
+   → fait (03/12/2026) : un seul endroit — Mon marketing montre les campagnes du réseau et leur note, puis les campagnes
+   locales de TF Buddy (source en gris ; une campagne du réseau déjà décrite n'est pas répétée) ; l'onglet « Campagnes
+   locales » est retiré (`?mk=campagnes` mène à la liste) ; le serveur écarte les campagnes d'une autre boutique et les
+   supports destinés à d'autres boutiques seulement. `maquettes/campagnes-un-endroit/`.
 
 ### Acceptables (deux angles différents)
 

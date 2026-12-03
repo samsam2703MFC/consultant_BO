@@ -225,7 +225,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les supports du siège en onglet de Mon catalogue (`?ct=supports`). Les campagnes avec le compte TF Buddy du magasin
   seul ; une campagne du réseau ne s'écrit jamais (relue avant l'écriture), la version lue part avec elle. Références et
   supports en liste blanche (ni e-mail ni téléphone). Le CRM des campagnes n'est pas repris. Routes
-  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`.
+  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`. **Un seul endroit pour les
+  campagnes** (03/12/2026, audit des doublons, 9 ; `docs/maquettes/campagnes-un-endroit`) : l'onglet « Campagnes locales »
+  est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
+  TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
+  `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
 - **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
   du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
   repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et

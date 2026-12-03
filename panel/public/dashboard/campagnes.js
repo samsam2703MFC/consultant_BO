@@ -1,5 +1,7 @@
 /* Dashboard magasin › Marketing › Mon marketing · Campagnes locales, et Mon catalogue · Supports marketing (03/12/2026,
- * module 10 du transfert de TF Buddy ; Sam : « fais tout »).
+ * module 10 du transfert de TF Buddy ; Sam : « fais tout »). Depuis le 03/12/2026 (audit des doublons, 9 ;
+ * docs/maquettes/campagnes-un-endroit), les campagnes sont dans la page Mon marketing, sous celles du réseau : l'option
+ * `reseauConnu(nom)` écarte de la liste une campagne du réseau que l'application Marketing décrit déjà.
  *   - CAMPAGNES (mode `campagnes`) : la page « Campagnes marketing » du panel TF Buddy — la liste (celles du réseau, en
  *     lecture, et celles du magasin), filtrée par statut, public, périmètre et nom ; la fiche (cadrage, suivi : budget,
  *     alloué, dépenses, résultats des boutiques, leads ; le brief étape par étape) ; l'assistant qui crée ou modifie une
@@ -85,8 +87,10 @@
     const D = st.D;
     if (!D && !st.err) { return attente('Lecture des campagnes dans TF Buddy…'); }
     if (!D || !D.ok) { return refus(D, st.err, 'les campagnes'); }
-    const L0 = D.campagnes;
-    const seg = `<div class="seg cai-seg" role="group" aria-label="Statut">${[['tous', 'Toutes', L0.length]].concat(D.statuts.map(s => [s.cle, FILTRES[s.cle] || s.nom, D.parStatut[s.cle] || 0])).map(([k, l, n]) => `<button type="button" class="${st.f.statut === k ? 'is-on' : ''}" data-act="filtre" data-v="${k}">${l} <span class="cai-faible">${n}</span></button>`).join('')}</div>`;
+    // Une campagne du réseau déjà décrite plus haut dans Mon marketing (même nom) n'est pas répétée ; les nombres suivent.
+    const L0 = D.campagnes.filter(c => !(c.reseau && st.reseauConnu && st.reseauConnu(c.nom)));
+    const parStatut = {}; L0.forEach(c => { parStatut[c.statut] = (parStatut[c.statut] || 0) + 1; });
+    const seg = `<div class="seg cai-seg" role="group" aria-label="Statut">${[['tous', 'Toutes', L0.length]].concat(D.statuts.map(s => [s.cle, FILTRES[s.cle] || s.nom, parStatut[s.cle] || 0])).map(([k, l, n]) => `<button type="button" class="${st.f.statut === k ? 'is-on' : ''}" data-act="filtre" data-v="${k}">${l} <span class="cai-faible">${n}</span></button>`).join('')}</div>`;
     const sel = (champ, tous, opts) => `<select class="cai-date cpg-sel" data-champ="${champ}" aria-label="${esc(tous)}"><option value="">${esc(tous)}</option>${opts.map(([k, l]) => `<option value="${k}"${st.f[champ] === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const outils = `${seg}<input type="search" class="field cai-q" data-champ="q" value="${esc(st.f.q)}" placeholder="Nom de campagne" aria-label="Rechercher une campagne par son nom">
       ${sel('cible', 'Tous les publics', D.cibles.map(c => [c.cle, c.nom]))}${sel('portee', 'Tous les périmètres', [['local', 'Locales'], ['reseau', 'Réseau']])}
@@ -569,6 +573,7 @@
       const mode = o.mode === 'supports' ? 'supports' : 'campagnes';
       const st = etat(mode);
       st.api = o.apiBase || st.api;
+      st.reseauConnu = typeof o.reseauConnu === 'function' ? o.reseauConnu : null;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: null, err: null, lit: false, msg: null, vue: 'liste', fiche: null, ficheErr: null, ed: null, f: { statut: 'tous', q: '', cible: '', portee: '', type: '' } });
         st.el = document.createElement('div'); st.el.className = 'cpg-module';
@@ -578,6 +583,11 @@
       }
       rendre(st); charger(st, false);
       return st.el;
+    },
+    /** Redessine la liste (les campagnes du réseau connues ont pu changer), sans rien relire ; pas pendant une saisie. */
+    rafraichir(mode) {
+      const st = S[mode === 'supports' ? 'supports' : 'campagnes'];
+      if (st && st.el && st.vue === 'liste' && !st.el.contains(document.activeElement)) { rendre(st); }
     },
     relire(mode) {
       const st = S[mode === 'supports' ? 'supports' : 'campagnes'];
