@@ -67,7 +67,11 @@ declare(strict_types=1);
  *   GET    /dashboard/catalogues/bon/document?lang=  → …/order-form/document (le bon composé : aperçu, avertissements)
  *   POST   /dashboard/catalogues/bon/impression {lang} → …/order-form/print-links (le lien de la page d'impression)
  *   POST   /dashboard/catalogues/bon/apercu?lang=   → …/order-form/previews (v1.27 : le brouillon composé, rien d'écrit)
+ *   GET    /dashboard/catalogues/bon/produits        → …/catalogue-products?direct=1 (les produits à cocher, v1.28)
  * Ses jours de retrait, son contact et son webshop (le QR) passent par …/conditions (pickupSlots, contact, webshopUrl).
+ * Lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache » ; Marketing v1.28) :
+ * le Marketing lit TF Buddy à chaque appel du bon (produits, aperçu, bon composé, PDF), sans sa lecture gardée ni repli.
+ * Le cockpit ne garde rien non plus : il relaie.
  *
  * Réglages (aucun écrit en dur) :
  *   - l'adresse de l'API du Marketing : `mar_api_url` d'erp_cles (portail commun, comme rec_api_url / pil_api_url ;
@@ -203,6 +207,10 @@ function cmRoute(string $method, string $path): ?array
         $cible = '/catalogue-media';
         $b = body();
         $corps = ['name' => mb_substr(trim((string) ($b['name'] ?? '')), 0, 120), 'contentBase64' => (string) ($b['contentBase64'] ?? '')];
+    } elseif ($suite === '/bon/produits' && $method === 'GET') {
+        // Les produits à cocher du bon : lus dans TF Buddy à l'instant (Marketing v1.28), pas la lecture gardée de Mon catalogue.
+        $cible = '/catalogue-products';
+        $requete = ['direct' => 1];
     } elseif ($suite === '/bon' && in_array($method, ['GET', 'PUT'], true)) {
         $cible = '/order-form';
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_BON); }
@@ -210,7 +218,7 @@ function cmRoute(string $method, string $path): ?array
         $cible = '/order-form/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
     } elseif ($suite === '/bon/apercu' && $method === 'POST') {
-        // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, sur les lectures en cache.
+        // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, lu dans TF Buddy à chaque appel (v1.28).
         $cible = '/order-form/previews';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
         $corps = cmCorps(array_merge(CM_CHAMPS_BON, ['conditions']));

@@ -6,7 +6,7 @@
  * Le bon de la boutique, hors de tout catalogue : les produits de son webshop qu'elle coche, à ses prix, avec leurs
  * promotions ; une ou deux langues ; ses jours et heures de retrait, son délai, ses dates limites, son acompte, retrait et
  * livraison, son contact, son webshop (le QR, obligatoire), sa mention. Le Marketing le compose et l'imprime (v1.26) :
- * ce module parle à l'API du cockpit (../api/cockpit/dashboard/catalogues/bon…, /conditions, /produits), qui ajoute le
+ * ce module parle à l'API du cockpit (../api/cockpit/dashboard/catalogues/bon…, /bon/produits, /conditions), qui ajoute le
  * jeton de service et relaie (src/catalogues_magasin.php). L'aperçu est la page d'impression du Marketing.
  *
  * Utilisation (dashboard.js) : DbBon.racine(shop, nomMagasin) rend l'élément du module, gardé d'un rendu à l'autre.
@@ -43,7 +43,7 @@
       el.className = 'bdcp';
       etats[shop] = { shop, el, nom: '', form: null, cond: null, prod: null, err: null, f: null, rech: '', ouverts: new Set(),
         doc: null, apErr: null, lien: null, lienErr: null, ap: 'fr', modifie: false, occupe: false, msg: null,
-        ifr: null, pret: false, seq: 0, minuteur: null, compose: false };
+        ifr: null, pret: false, seq: 0, minuteur: null, compose: false, encore: false };
       el.addEventListener('click', ev => clic(etats[shop], ev));
       el.addEventListener('input', ev => saisie(etats[shop], ev));
       el.addEventListener('change', ev => saisie(etats[shop], ev, true));
@@ -70,7 +70,8 @@
 
   function charger(S) {
     S.err = null;
-    return Promise.all([appel('GET', '/bon' + qs(S)), appel('GET', '/conditions' + qs(S)), appel('GET', '/produits' + qs(S))])
+    // Les produits à cocher : lus dans TF Buddy à l'instant (…/bon/produits, 03/12/2026), pas la lecture gardée de Mon catalogue.
+    return Promise.all([appel('GET', '/bon' + qs(S)), appel('GET', '/conditions' + qs(S)), appel('GET', '/bon/produits' + qs(S))])
       .then(([b, c, p]) => {
         S.form = b.data; S.cond = c.data; S.prod = p.data || {}; S.f = brouillon(S.form, S.cond); S.modifie = false;
         if (!S.f.langs.includes(S.ap)) { S.ap = S.f.langs[0]; }
@@ -84,9 +85,11 @@
   }
   /* --- l'aperçu (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») -----------------------------
    * Le cadre charge UNE fois la page d'impression du Marketing, en écoute (`&ecoute=1`) : il ne relit rien. À chaque
-   * geste (300 ms après le dernier), le bon tel qu'il est à l'écran est composé par le Marketing sans rien enregistrer,
-   * sur les lectures de TF Buddy gardées en cache (…/bon/apercu → …/order-form/previews, v1.27), puis envoyé au cadre
-   * (`postMessage`, même origine). Le PDF, lui, relit tout dans TF Buddy. */
+   * geste (300 ms après le dernier), le bon tel qu'il est à l'écran est composé par le Marketing sans rien enregistrer
+   * (…/bon/apercu → …/order-form/previews), puis envoyé au cadre (`postMessage`, même origine).
+   * Lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache » ; Marketing v1.28) :
+   * chaque aperçu, comme les produits à cocher (…/bon/produits) et le PDF, lit TF Buddy à l'instant. Un aperçu à la fois :
+   * un geste pendant qu'il compose en relance un seul, quand il a fini (pas une lecture complète de TF Buddy par geste). */
   function lien(S) {
     if (S.lien) { return; }
     S.lienErr = null;
@@ -99,6 +102,8 @@
   }
   function apercu(S) {
     if (!S.f) { return; }
+    if (S.compose) { S.encore = true; return; }
+    S.encore = false;
     const n = ++S.seq;
     S.compose = true; rendreApercu(S);
     appel('POST', '/bon/apercu' + qs(S) + '&lang=' + S.ap, corpsApercu(S)).then(j => {
@@ -112,7 +117,11 @@
         if (tr) { tr.classList.remove('manque'); const o = tr.querySelector('.bdcp-oblig'); if (o) { o.remove(); } }
       }
       envoyer(S);
-    }).catch(e => { if (n === S.seq) { S.apErr = e; } }).finally(() => { if (n === S.seq) { S.compose = false; rendreApercu(S); } });
+    }).catch(e => { if (n === S.seq) { S.apErr = e; } }).finally(() => {
+      if (n !== S.seq) { return; }
+      S.compose = false;
+      if (S.encore) { apercu(S); } else { rendreApercu(S); }
+    });
   }
   const origine = S => { try { return new URL(S.lien, location.href).origin; } catch (e) { return location.origin; } };
   /** Le bon composé, au cadre (s'il écoute déjà ; sinon à son signal « prêt »). */
