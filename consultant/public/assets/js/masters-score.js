@@ -32,8 +32,16 @@ export function mesureTxt(m, k){
  *  mu : sans mesure, le critère ne compte pas. */
 export function caseCrit(m, k){
   const c = m.criteres[k];
-  if (!c.compte) { return { txt: mesureTxt(m, k), sous: 'ne compte pas', cls: 'mu' }; }
-  return { txt: mesureTxt(m, k), sous: virg(c.points) + ' / ' + c.poids, cls: c.obtenu === 100 ? 'ok' : (c.obtenu > 0 ? 'part' : 'ko') };
+  if (!c.compte) { return { txt: mesureTxt(m, k), sous: 'ne compte pas', cls: 'mu', pct: null }; }
+  return { txt: mesureTxt(m, k), sous: virg(c.points) + ' / ' + c.poids + ' points', cls: c.obtenu === 100 ? 'ok' : (c.obtenu > 0 ? 'part' : 'ko'), pct: c.obtenu };
+}
+
+/** Une jauge : une barre fine de 0 à 100 % à la couleur de l'état, et un trait au seuil s'il y en a un. HTML sûr (des
+ *  nombres seulement). */
+export function jauge(pct, cls, seuil){
+  if (pct == null || isNaN(pct)) { return ''; }
+  const w = Math.max(0, Math.min(100, +pct));
+  return `<span class="mz-j ${cls || ''}"><i style="width:${w}%"></i>${seuil != null && seuil > 0 ? `<b style="left:${Math.min(100, +seuil)}%"></b>` : ''}</span>`;
 }
 
 /** Un score sur 100 : son texte et sa couleur face au seuil du 0,5 %. */

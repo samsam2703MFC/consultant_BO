@@ -101,10 +101,12 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   const prevusDe = id => (D.prevus || []).filter(m => m.master === id);
   for (const x of D.masters) {
     const mags = x.magasins.map(id => MG[id]);
-    const moisM = x.caMoyen * x.taux / 100;
-    tMoy += x.caMoyen; tMois += moisM;
+    // Les magasins à ouvrir comptés (le toggle) entrent dans la rémunération prévue, à leur CA prévu.
+    const moyP = x.caMoyen + (x.prevuCa || 0), moisM = moyP * x.taux / 100;
+    tMoy += moyP; tMois += moisM;
     lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %',
-      caMoyen: eur(x.caMoyen), mois: eur(moisM), an: eur(parAn(x.caMoyen, x.taux, D.reglages)),
+      caMoyen: eur(moyP), mois: eur(moisM), an: eur(parAn(moyP, x.taux, D.reglages)),
+      dontPrevu: x.prevuCa ? 'dont ' + eur(x.prevuCa) + ' prévus (magasins à ouvrir comptés)' : '',
       fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null, mzMag: null }),
       zone: () => app.setState({ mzEd: { type: 'master', id: x.id, nom: x.nom, couleur: x.couleur, cps: Object.fromEntries(x.cps.map(y => [y.cp, y.origine])), outil: 'cercle', km: 10, marge: 0.1 }, mzMsg: null }),
       lien: () => {
@@ -119,7 +121,7 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     const pv = prevusDe(x.id);
     if (!mags.length && !pv.length) { lignes.push({ vide: true, txt: x.cps.length ? 'Aucun magasin dans cette zone pour l’instant.' : 'Pas encore de zone : « Zone » pour la dessiner.' }); }
     for (const m of mags) { lignes.push(ligneMag(app, m, x, cpTxt, D.reglages)); }
-    for (const m of pv) { lignes.push(lignePrevu(app, m, cpTxt)); }
+    for (const m of pv) { lignes.push(lignePrevu(app, m, cpTxt, x, D)); }
   }
   const hors = D.magasins.filter(m => !m.master), horsP = prevusDe(null);
   if (hors.length || horsP.length) {
@@ -128,10 +130,10 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     lignes.push({ groupe: true, hors: true, nom: 'Hors zone Master', couleur: '#7a736a', n: hors.length, caMoyen: eur(moyH),
       taux: virg(tR) + ' %', mois: eur(moyH * tR / 100), an: eur(parAn(moyH, tR, D.reglages)) });
     for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt, D.reglages)); }
-    for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt)); }
+    for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt, null, D)); }
   }
   Z.lignes = lignes;
-  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(D.masters.reduce((a, x) => a + parAn(x.caMoyen, x.taux, D.reglages), 0)) };
+  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(D.masters.reduce((a, x) => a + parAn(x.caMoyen + (x.prevuCa || 0), x.taux, D.reglages), 0)) };
   Z.regle = 'Rémunération : ' + regleRemu(D.reglages) + ' Par an : 12 mois du ' + virg(D.reglages.tauxMensuel) + ' % et le bonus annuel de ' + virg(D.reglages.tauxAnnuel) + ' %, s’il est acquis.';
   Z.cible = hors.length > 0;
   Z.form = formMaster(app);
@@ -153,9 +155,19 @@ function ligneMag(app, m, x, cpTxt, R){
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.court, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }) };
 }
 
-/** Un magasin à ouvrir dans le tableau : sans chiffre, sa date d'ouverture prévue. */
-function lignePrevu(app, m, cpTxt){
+/** Un magasin à ouvrir : sa date d'ouverture prévue et le toggle. Compté, il entre dans la rémunération prévue
+ *  du Master, à son CA prévu (vide : la moyenne du réseau) ; la rémunération réelle reste celle des ventes. */
+function lignePrevu(app, m, cpTxt, x, D){
+  const R = D.reglages, t = x ? x.taux : R.tauxMensuel, ca = m.caPrevuEff || 0;
+  const maj = corps => envoyer(app, 'PUT', '/masters/magasins/' + m.id, corps).then(r => {
+    if (!r.ok) { app.setState({ mzMsg: { ok: false, txt: r.error || 'refusé' } }); return; }
+    charger(app, true);
+  });
   return { prevu: true, nom: m.nom, cp: cpTxt(m.cp), ouverture: m.ouverture ? 'ouverture prévue ' + moisFr(m.ouverture) : 'à ouvrir',
+    compte: !!m.compte, caPrevu: m.caPrevu == null ? '' : String(Math.round(m.caPrevu)), moyenne: String(Math.round(D.caMoyenReseau || 0)),
+    taux: virg(t) + ' %', mois: m.compte ? eur(ca * t / 100) : '', an: m.compte ? eur(parAn(ca, t, R)) : '',
+    basculer: e => maj({ compte: !!e.target.checked }),
+    poserCa: e => { const v = String(e.target.value || '').replace(/\s/g, '').replace(',', '.'); maj({ caPrevu: v === '' ? null : Number(v) }); },
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.nom, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }),
     modifier: () => app.setState({ mzMag: { id: m.id, nom: m.nom, cp: m.cp, adresse: m.adresse || '', ouverture: m.ouverture ? m.ouverture.slice(0, 7) : '' }, mzMsg: null, mzForm: null }),
@@ -412,7 +424,7 @@ function valsRemu(app, v, D, MS, MG, R){
   const score = [], remu = [];
   const t = { ca: 0, mens: 0, max: 0, caAn: 0, enJeu: 0, acquis: 0 };
   for (const x of D.masters) {
-    score.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, score: scoreTxt(x.score), cls: scoreCls(x.score, R) });
+    score.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, score: scoreTxt(x.score), cls: scoreCls(x.score, R), pct: x.score });
     remu.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, taux: virg(x.taux) + ' %' + (x.tauxPropre ? ' (taux propre)' : ''),
       mensuel: eur(x.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(x.mensuelMax) : '', acquis: eur(x.annuelAcquis), enJeu: eur(x.annuelEnJeu),
       acquisCls: x.annuelAcquis > 0 ? 'ok' : 'mu' });
@@ -421,9 +433,9 @@ function valsRemu(app, v, D, MS, MG, R){
       const m = MG[id], A = m.annuel, an = annuelTxt(m, R);
       t.ca += m.caHt || 0; t.caAn += A.caHt || 0;
       score.push({ nom: m.court, crit: CLES.map(k => caseCrit(m, k)), score: scoreTxt(m.score), cls: scoreCls(m.score, R),
-        scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R) });
+        scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R), pct: m.score, pctAn: A.scoring });
       remu.push({ nom: m.court, ca: eur(m.caHt), mensuel: eur(m.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(m.mensuelMax) : '',
-        score: scoreTxt(m.score), scoreCls: scoreCls(m.score, R),
+        score: scoreTxt(m.score), scoreCls: scoreCls(m.score, R), scorePct: m.score, scoringPct: A.scoring, objectifN: A.objectifPct,
         caAn: eur(A.caHt), scoring: scoreTxt(A.scoring), scoringCls: A.scoring == null ? 'mu' : (A.scoringOk ? 'ok' : 'ko'),
         objectif: A.objectifPct == null ? 'pas de budget' : A.objectifPct + ' %', objectifCls: A.objectifPct == null ? 'mu' : (A.objectifOk ? 'ok' : 'ko'),
         annuel: eur(an.montant), etat: an.etat, annuelCls: an.cls });
@@ -432,6 +444,9 @@ function valsRemu(app, v, D, MS, MG, R){
   Rm.score = score; Rm.remu = remu;
   Rm.total = { ca: eur(t.ca), mensuel: eur(t.mens), max: R.mensuelSelonScoring ? 'sur ' + eur(t.max) : '', caAn: eur(t.caAn), acquis: eur(t.acquis), enJeu: eur(t.enJeu) };
   Rm.vide = !D.masters.length;
+  Rm.seuilObjectif = R.seuilObjectif;
+  Rm.aide = { score: reglesTxt(R) + '. ' + (R.sansMesure === 'zero' ? 'Sans mesure : 0 point.' : 'Sans mesure : le critère ne compte pas.'),
+    bonus: 'Acquis si ' + conditionsBonus(R) + (Rm.bonus.definitif ? '.' : ' ; le montant versé est celui de décembre.') };
   Rm.horsZone = D.magasins.filter(m => !m.master).map(m => m.court).join(', ');
   Rm.sansMesure = R.sansMesure === 'zero' ? 'Sans mesure, un critère vaut 0 point.' : 'Sans mesure (pas de budget, pas de visite depuis 3 mois…), le critère ne compte pas : le score se calcule sur les autres.';
   Rm.couverture = D.tachesJours && D.tachesJours.total ? (D.tachesJours.releves < D.tachesJours.total ? 'Tâches relevées sur ' + D.tachesJours.releves + ' jours du mois sur ' + D.tachesJours.total + '.' : '') : '';
@@ -440,7 +455,7 @@ function valsRemu(app, v, D, MS, MG, R){
     const c = caseCrit(m, 'taches');
     return { nom: m.court, master: m.master ? MS[m.master].nom : 'hors zone', couleur: m.master ? MS[m.master].couleur : '#7a736a',
       attendues: m.taches.attendues || '—', faites: m.taches.attendues ? m.taches.faites : '—', pasFaites: m.taches.pasFaites || 0,
-      note: c.txt === 'pas de note' ? 'pas de note' : c.txt + ' / 5', cls: m.taches.note == null ? 'mu' : c.cls,
+      note: c.txt === 'pas de note' ? 'pas de note' : c.txt + ' / 5', cls: m.taches.note == null ? 'mu' : c.cls, notePct: m.taches.note == null ? null : m.taches.note * 20,
       manquees: m.taches.manquees.slice(0, 3).map(([n, k]) => n + ' × ' + k).join(' · ') || (m.taches.attendues && !m.taches.pasFaites ? 'tout est fait' : '') };
   });
   // Les actions fantômes.

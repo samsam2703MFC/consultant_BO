@@ -1,10 +1,11 @@
 /* Cockpit CEO — Franchisés Master (03/12/2026) : le gabarit des deux écrans. Valeurs : masters-vals.js ; style :
  * masters.css (mz-). Maquette : consultant/docs/maquettes/franchises-master. Sobre : un tableau, la couleur du texte dit
- * l'état (vert : atteint ; ambre : un palier ; rouge : rien ; gris : ne compte pas). */
+ * l'état (vert : atteint ; ambre : un palier ; rouge : rien ; gris : ne compte pas), une jauge sous les scores. */
+import { jauge } from './masters-score.js';
 
 function entete(V, x, titre, sous){
   const { esc } = x;
-  return `<div class="mz-tete"><div><h2>${esc(titre)}</h2><span class="mu">${esc(sous)}</span></div>
+  return `<div class="mz-tete"><div><h2>${esc(titre)}</h2>${sous ? `<span class="mu">${esc(sous)}</span>` : ''}</div>
     <div class="mz-outils"><label class="mu">Mois <select ${x.C(V.mois.choisir)}>${V.mois.options.map(o => `<option value="${o.val}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></label>
     <button class="vx-lien" ${x.A(V.relire)}>${V.relecture ? 'Lecture…' : 'Relire'}</button></div></div>
     ${V.msg ? `<div class="card mz-msg ${V.msg.ok ? 'ok' : 'ko'}"><span>${esc(V.msg.txt)}${V.msg.lien ? `<input class="mz-lien" readonly value="${esc(V.msg.lien)}" onclick="this.select()">` : ''}</span><button class="vx-lien" ${x.A(V.fermerMsg)}>Fermer</button></div>` : ''}`;
@@ -27,7 +28,7 @@ const ENTETE_CHAL = 'La zone d’où viennent les clients du magasin : elle se v
 
 function tplZones(V, x){
   const { esc } = x;
-  if (V.assistant) { return `<div data-screen="masters" class="mz">${entete(V, x, 'Ajouter un Master', 'Le Master, sa zone et les magasins qu’elle prend, leurs zones de chalandise : rien n’est enregistré avant la dernière étape.')}${tplAssistant(V.assistant, x)}</div>`; }
+  if (V.assistant) { return `<div data-screen="masters" class="mz">${entete(V, x, 'Ajouter un Master', 'Rien n’est enregistré avant la dernière étape.')}${tplAssistant(V.assistant, x)}</div>`; }
   const E = V.edition;
   if (E) {
     const cote = E.cheptel ? `<div class="mz-chep"><div><span class="mu">Cheptel</span><b>${esc(E.cheptel.noms)}</b></div><div><span class="mu">CA HT moyen / mois</span><b>${esc(E.cheptel.caMoyen)}</b></div><div><span class="mu">Chaque mois (${esc(E.cheptel.taux)} du CA HT)</span><b>${esc(E.cheptel.mois)}</b></div></div>` : '';
@@ -37,7 +38,7 @@ function tplZones(V, x){
   const Z = V.zones;
   const carte = Z.carte ? Z.carte : `<div class="mz-etat mu">${V.carteErr ? 'La carte n’a pas pu être lue.' : 'Lecture de la carte…'}</div>`;
   const F = Z.form, FM = Z.formMag;
-  return `<div data-screen="masters" class="mz">${entete(V, x, 'Zones & cheptels', 'Chaque Master a sa zone de codes postaux : les magasins qui s’y trouvent forment son cheptel.')}
+  return `<div data-screen="masters" class="mz">${entete(V, x, 'Zones & cheptels', '')}
     <section class="card mz-carte">${carte}
       <div class="mz-leg">${Z.legende.map(l => `<span><i style="background:${esc(l.couleur)}"></i>${esc(l.nom)}</span>`).join('')}<span><i class="tir"></i>zone de chalandise</span>${Z.aOuvrir ? '<span><i class="creux"></i>magasin à ouvrir</span>' : ''}${Z.horsZone ? '<span><i style="background:#7a736a"></i>hors zone Master</span>' : ''}</div></section>
     ${F ? `<section class="card mz-form"><h3>${esc(F.titre)}</h3>
@@ -55,18 +56,18 @@ function tplZones(V, x){
       <div class="mz-boutons"><button class="btn btn--ghost" ${x.A(FM.annuler)}>Annuler</button><button class="btn btn--primary" ${x.A(FM.enregistrer)}>${FM.envoi ? 'Enregistrement…' : 'Enregistrer'}</button></div></section>` : ''}
     <section class="card mz-tab"><div class="mz-tab-tete"><h3>Les Masters et leurs magasins</h3><span><button class="btn btn--ghost" ${x.A(Z.ajouterMag)}>Ajouter un magasin à ouvrir</button><button class="btn btn--primary" ${x.A(Z.ajouter)}>Ajouter un Master</button></span></div>
       <table><thead><tr><th>Master · magasin</th><th>Code postal</th><th>Zone de chalandise</th><th class="num">CA HT moyen / mois</th><th class="num">Taux</th><th class="num">Chaque mois</th><th class="num">Par an</th><th></th></tr></thead>
-      <tbody>${Z.lignes.map(l => l.groupe ? `<tr class="mz-g"><td colspan="3"><i class="pt" style="background:${esc(l.couleur)}"></i><b>${esc(l.nom)}</b>${l.region ? ` <span class="mu">· ${esc(l.region)}</span>` : ''}${l.hors ? ` <span class="mu">· ${l.n} magasin${l.n > 1 ? 's' : ''} · la cible, au taux du réseau</span>` : ` <span class="mu">· ${l.codes} codes postaux</span>`}</td>
-          <td class="num">${esc(l.caMoyen)}</td><td class="num${l.hors ? ' mu' : ''}">${esc(l.taux)}</td><td class="num${l.hors ? ' mu' : ''}"><b>${esc(l.mois)}</b></td><td class="num${l.hors ? ' mu' : ''}">${esc(l.an)}</td>
+      <tbody>${Z.lignes.map(l => l.groupe ? `<tr class="mz-g"><td colspan="3"><i class="pt" style="background:${esc(l.couleur)}"></i><b>${esc(l.nom)}</b>${l.region ? ` <span class="mu">· ${esc(l.region)}</span>` : ''}${l.hors ? ` <span class="mu" title="Ce qu’un Master toucherait au taux du réseau s’il prenait ces magasins (hors du total).">· cible</span>` : ` <span class="mu">· ${l.codes} codes postaux</span>`}</td>
+          <td class="num"${l.dontPrevu ? ` title="${esc(l.dontPrevu)}"` : ''}>${esc(l.caMoyen)}${l.dontPrevu ? '<small class="mu"> *</small>' : ''}</td><td class="num${l.hors ? ' mu' : ''}">${esc(l.taux)}</td><td class="num${l.hors ? ' mu' : ''}"><b>${esc(l.mois)}</b></td><td class="num${l.hors ? ' mu' : ''}">${esc(l.an)}</td>
           <td class="mz-act">${l.hors ? '' : `<button class="vx-lien" ${x.A(l.zone)}>Zone</button><button class="vx-lien" ${x.A(l.fiche)}>Fiche</button><button class="vx-lien" ${x.A(l.lien)}>Lien</button><button class="vx-lien ko" ${x.A(l.retirer)}>Retirer</button>`}</td></tr>`
         : l.vide ? `<tr><td colspan="8" class="mu mz-in">${esc(l.txt)}</td></tr>`
           : l.prevu ? `<tr class="mz-prevu"><td class="mz-in">${esc(l.nom)} <small class="mu">${esc(l.ouverture)}</small></td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
-            <td colspan="4" class="mu">pas encore dans TF Buddy</td>
+            <td class="num"><span class="mz-prev"><label class="mz-sw" title="Compter dans la rémunération prévue du Master"><input type="checkbox"${l.compte ? ' checked' : ''} ${x.C(l.basculer)}><span></span></label>${l.compte ? `<input class="mz-n mz-ca" value="${esc(l.caPrevu)}" placeholder="${esc(l.moyenne)}" inputmode="decimal" title="CA HT prévu par mois ; vide : la moyenne du réseau" ${x.C(l.poserCa)}> €` : '<span class="mu">non compté</span>'}</span></td><td class="num mu">${l.compte ? esc(l.taux) : ''}</td><td class="num mu">${esc(l.mois)}</td><td class="num mu">${esc(l.an)}</td>
             <td class="mz-act"><button class="vx-lien" ${x.A(l.dessiner)}>Chalandise</button><button class="vx-lien" ${x.A(l.modifier)}>Fiche</button><button class="vx-lien ko" ${x.A(l.retirer)}>Retirer</button></td></tr>`
           : `<tr><td class="mz-in">${esc(l.nom)}${l.tfb ? ` <small class="mu">${esc(l.tfb)}</small>` : ''}</td><td class="mu">${esc(l.cp)}</td><td class="${l.chalVide ? 'mu' : ''}">${esc(l.chalandise)}</td>
             <td class="num">${esc(l.caMoyen)}${l.sur ? ` <small class="mu">${esc(l.sur)}</small>` : ''}</td><td class="num mu">${esc(l.taux)}</td><td class="num${l.cible ? ' mu' : ''}">${esc(l.mois)}</td><td class="num mu">${esc(l.an)}</td>
             <td class="mz-act"><button class="vx-lien" ${x.A(l.dessiner)}>Chalandise</button></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="3">Total des Masters</td><td class="num">${esc(Z.total.caMoyen)}</td><td></td><td class="num"><b>${esc(Z.total.mois)}</b></td><td class="num">${esc(Z.total.an)}</td><td></td></tr></tfoot></table>
-      <p class="mz-pied mu">CA HT moyen : la moyenne des 12 derniers mois clos (TF Buddy), sans les mois incomplets. ${esc(Z.regle)}${Z.cible ? ' Hors zone Master, en gris : la cible, ce qu’un Master toucherait s’il prenait ces magasins (non compté dans le total).' : ''} Le montant réel, mois par mois, est dans Rémunération.</p></section>
+      </section>
   </div>`;
 }
 
@@ -136,7 +137,7 @@ function tplAssistant(A, x){
   } else if (A.etape === 2) {
     const F = A.form;
     corps = `<section class="card mz-tab"><div class="mz-tab-tete"><h3>Les magasins de la zone et leurs zones de chalandise</h3>${A.ouvrirForm ? `<button class="btn btn--ghost" ${x.A(A.ouvrirForm)}>Ajouter un magasin à ouvrir</button>` : ''}</div>
-      <p class="mu mz-regles">Les magasins de TF Buddy dont le code postal est dans la zone entrent d’eux-mêmes. Ajoutez ceux qui vont ouvrir ; dessinez la zone de chalandise de chacun (le CRM la lit), ou plus tard.</p>
+      <p class="mu mz-regles">Ajoutez les magasins à ouvrir ; dessinez la zone de chalandise de chacun.</p>
       <table><thead><tr><th>Magasin</th><th>Code postal</th><th>Statut</th><th>Zone de chalandise</th><th></th></tr></thead>
       <tbody>${A.magasins.map(m => `<tr><td>${esc(m.nom)}</td><td class="mu">${esc(m.cp)}</td><td class="${m.aOuvrir ? 'mu' : ''}">${esc(m.statut)}</td>
         <td class="${m.chalVide ? 'mu' : (m.modifie ? 'ok' : '')}">${esc(m.chalandise)}${m.modifie ? ' · redessinée' : ''}</td>
@@ -165,7 +166,7 @@ function tplAssistant(A, x){
 function tplVue(V, x){
   const { esc } = x;
   const W = V.vue;
-  const tete = entete(V, x, 'Vue du Master', 'Sa page, telle qu’il la voit sur /masterzone/ par son lien personnel.');
+  const tete = entete(V, x, 'Vue du Master', '');
   if (W.vide) { return `<div data-screen="masters" class="mz">${tete}<div class="card mz-etat">Aucun Master : ajoutez-en un dans Zones &amp; cheptels.</div></div>`; }
   return `<div data-screen="masters" class="mz">${tete}
     <div class="card mz-choix"><label class="mu">Master <i class="pt" style="background:${esc(W.couleur)}"></i><select ${x.C(W.choisir)}>${W.options.map(o => `<option value="${esc(o.val)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></label>
@@ -177,46 +178,42 @@ function tplRemu(V, x){
   const { esc } = x;
   const R = V.remu, F = R.fantomes;
   const reg = R.reglages;
-  const sc = R.vide ? '<p class="mu mz-regles">Aucun Master : ajoutez-en un dans Zones &amp; cheptels.</p>' : `<table><thead><tr><th>Master · magasin</th>${R.criteres.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">Score du mois</th><th class="num">Score de l’année</th></tr></thead>
-      <tbody>${R.score.map(l => l.groupe ? `<tr class="mz-g"><td colspan="5"><i class="pt" style="background:${esc(l.couleur)}"></i><b>${esc(l.nom)}</b>${l.region ? ` <span class="mu">· ${esc(l.region)}</span>` : ''}</td><td class="num ${l.cls}"><b>${esc(l.score)}</b></td><td></td></tr>`
-        : `<tr><td class="mz-in">${esc(l.nom)}</td>${l.crit.map(k => `<td class="num mz-crit ${k.cls}">${esc(k.txt)}<small>${esc(k.sous)}</small></td>`).join('')}
-          <td class="num ${l.cls}"><b>${esc(l.score)}</b></td><td class="num ${l.clsAn}">${esc(l.scoreAn)}</td></tr>`).join('')}</tbody></table>`;
-  const groupe = (l, n, taux) => `<td colspan="${n}"><i class="pt" style="background:${esc(l.couleur)}"></i><b>${esc(l.nom)}</b> <span class="mu">${taux ? '· ' + esc(l.taux) : ''}${l.region ? ' · ' + esc(l.region) : ''}</span></td>`;
+  const S = R.seuil;
+  const point = c => `<i class="pt" style="background:${esc(c)}"></i>`;
+  const groupe = (l, n, taux) => `<td colspan="${n}">${point(l.couleur)}<b>${esc(l.nom)}</b>${taux ? ` <span class="mu">· ${esc(l.taux)}</span>` : ''}</td>`;
+  const sc = R.vide ? '<p class="mu mz-regles">Aucun Master.</p>' : `<table><thead><tr><th>Master · magasin</th>${R.criteres.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">Score du mois</th><th class="num">Score de l’année</th></tr></thead>
+      <tbody>${R.score.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 5)}<td class="num ${l.cls}"><b>${esc(l.score)}</b>${jauge(l.pct, l.cls, S)}</td><td></td></tr>`
+        : `<tr><td class="mz-in">${esc(l.nom)}</td>${l.crit.map(k => `<td class="num ${k.cls}" title="${esc(k.sous)}">${esc(k.txt)}${jauge(k.pct, k.cls)}</td>`).join('')}
+          <td class="num ${l.cls}"><b>${esc(l.score)}</b>${jauge(l.pct, l.cls, S)}</td><td class="num ${l.clsAn}">${esc(l.scoreAn)}${jauge(l.pctAn, l.clsAn, S)}</td></tr>`).join('')}</tbody></table>`;
   const re = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT du mois</th><th class="num">Score du mois</th><th class="num">${esc(R.selonScoring ? 'Le mois (× score)' : 'Le mois')}</th></tr></thead>
       <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 3, true)}<td class="num"><b>${esc(l.mensuel)}</b>${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`
-        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.ca)}</td><td class="num ${l.scoreCls}">${esc(l.score)}</td><td class="num">${esc(l.mensuel)}${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`).join('')}</tbody>
+        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.ca)}</td><td class="num ${l.scoreCls}">${esc(l.score)}${jauge(l.scorePct, l.scoreCls, S)}</td><td class="num">${esc(l.mensuel)}${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="num">${esc(R.total.ca)}</td><td></td><td class="num"><b>${esc(R.total.mensuel)}</b>${R.total.max ? `<small> ${esc(R.total.max)}</small>` : ''}</td></tr></tfoot></table>`;
-  const bo = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT de l’année</th><th class="num">Scoring de l’année</th><th class="num">Objectif de l’année</th><th class="num">Bonus annuel ${esc(R.annuelTaux)}</th></tr></thead>
-      <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 4)}<td class="num"><b class="${l.acquisCls}">${esc(l.acquis)}</b> <small class="mu">acquis sur ${esc(l.enJeu)}</small></td></tr>`
-        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.caAn)}</td><td class="num ${l.scoringCls}">${esc(l.scoring)}</td><td class="num ${l.objectifCls}">${esc(l.objectif)}</td><td class="num mz-crit ${l.annuelCls}">${esc(l.annuel)}<small>${esc(l.etat)}</small></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="num">${esc(R.total.caAn)}</td><td colspan="2"></td><td class="num"><b>${esc(R.total.acquis)}</b> <small>acquis sur ${esc(R.total.enJeu)}</small></td></tr></tfoot></table>`;
-  return `<div data-screen="masters" class="mz">${entete(V, x, 'Rémunération des Franchisés Master', R.regle)}
-    <section class="card mz-tab"><div class="mz-tab-tete"><h3>Le scoring de ${esc(R.mois)}</h3>${R.ouvrirReglages ? `<button class="btn btn--ghost" ${x.A(R.ouvrirReglages)}>Réglages</button>` : ''}</div>
-      <p class="mu mz-regles">${esc(R.regles)}. ${esc(R.sansMesure)}</p>
-      ${sc}
-      <p class="mz-pied mu">Sous chaque mesure : les points gagnés sur le poids du critère. Vert : le palier haut ; ambre : un palier plus bas ; rouge : rien ; gris : ne compte pas. Le score est vert à partir de ${R.seuil}, le seuil du bonus annuel. Score de l’année : la moyenne des scores des mois de ${esc(R.an)}.</p></section>
+  const bo = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT de l’année</th><th class="num">Scoring de l’année</th><th class="num">Objectif de l’année</th><th class="num">Bonus</th></tr></thead>
+      <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 4)}<td class="num"><b class="${l.acquisCls}">${esc(l.acquis)}</b> <small class="mu">/ ${esc(l.enJeu)}</small></td></tr>`
+        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.caAn)}</td><td class="num ${l.scoringCls}">${esc(l.scoring)}${jauge(l.scoringPct, l.scoringCls, S)}</td>
+          <td class="num ${l.objectifCls}">${esc(l.objectif)}${jauge(l.objectifN, l.objectifCls, R.seuilObjectif)}</td><td class="num ${l.annuelCls}" title="${esc(l.etat)}"><b>${esc(l.annuel)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${esc(R.total.caAn)}</td><td colspan="2"></td><td class="num"><b>${esc(R.total.acquis)}</b> <small>/ ${esc(R.total.enJeu)}</small></td></tr></tfoot></table>`;
+  return `<div data-screen="masters" class="mz">${entete(V, x, 'Rémunération des Franchisés Master', '')}
+    <section class="card mz-tab"><div class="mz-tab-tete"><h3 title="${esc(R.aide.score)}">Scoring · ${esc(R.mois)}</h3>${R.ouvrirReglages ? `<button class="btn btn--ghost" ${x.A(R.ouvrirReglages)}>Réglages</button>` : ''}</div>
+      ${sc}</section>
     ${reg ? tplReglages(reg, x) : ''}
-    <section class="card mz-tab"><h3>La rémunération de ${esc(R.mois)} <small class="mu">${esc(R.taux)} du CA HT de chaque magasin, versé chaque mois</small></h3>
-      ${re}
-      ${R.horsZone ? `<p class="mz-pied mu">Hors zone Master, sans rémunération : ${esc(R.horsZone)}.</p>` : ''}</section>
-    <section class="card mz-tab"><h3>Le bonus annuel ${R.bonus.an} <small class="mu">${esc(R.annuelTaux)} du CA HT de l’année, versé en une fois en ${esc(R.bonus.verse)}</small></h3>
-      <p class="mu mz-regles">Magasin par magasin, le bonus est acquis si ${esc(R.conditions)}. ${R.bonus.definitif ? 'L’année est close : le montant acquis est celui versé en ' + esc(R.bonus.verse) + '.' : 'À ce jour (' + esc(R.an) + ') : il se décide sur l’année entière, le montant versé est celui de décembre.'}</p>
-      ${bo}
-      <p class="mz-pied mu">Vert : acquis ; rouge : en jeu, avec ce qui manque. Scoring de l’année : la moyenne des scores des mois ; objectif de l’année : le CA TTC sur le budget, de janvier au mois choisi.</p></section>
-    <section class="card mz-tab"><h3>Ce que la marque demande <small class="mu">les tâches de ${esc(R.mois)}, magasin par magasin</small></h3>
-      <p class="mu mz-regles">La note des tâches : la moyenne des notes du contrôle (sur 5) ; une tâche pas faite vaut 0. ${esc(R.couverture)}</p>
+    <section class="card mz-tab"><h3>Rémunération · ${esc(R.mois)} <small class="mu">${esc(R.taux)} par mois</small></h3>
+      ${re}</section>
+    <section class="card mz-tab"><h3 title="${esc(R.aide.bonus)}">Bonus annuel ${R.bonus.an} <small class="mu">${esc(R.annuelTaux)} · versé en ${esc(R.bonus.verse)}${R.bonus.definitif ? '' : ' · à ce jour'}</small></h3>
+      ${bo}</section>
+    <section class="card mz-tab"><h3>Ce que la marque demande <small class="mu">${esc(R.mois)}</small></h3>
       <table><thead><tr><th>Magasin</th><th>Master</th><th class="num">Demandées</th><th class="num">Faites</th><th class="num">Pas faites</th><th class="num">Note</th><th>Les plus manquées</th></tr></thead>
-      <tbody>${R.demandes.map(d => `<tr><td>${esc(d.nom)}</td><td><i class="pt" style="background:${esc(d.couleur)}"></i>${esc(d.master)}</td><td class="num">${esc(String(d.attendues))}</td><td class="num">${esc(String(d.faites))}</td>
-        <td class="num ${d.pasFaites ? 'ko' : 'mu'}">${d.pasFaites || '—'}</td><td class="num ${d.cls}"><b>${esc(d.note)}</b></td><td class="mu">${esc(d.manquees)}</td></tr>`).join('')}</tbody></table></section>
-    <section class="card mz-tab"><h3>Les actions fantômes</h3>
-      <div class="mz-kpis"><div><span class="mu">Valeur du réseau</span><b>${esc(F.reseau)}</b><small class="mu">${F.multiple} × CA HT annuel de ${F.n} magasins (${esc(F.ca12)})</small></div>
-        <div><span class="mu">Prime de chaque Master</span><b>${esc(F.prime)}</b><small class="mu">${F.pourMille} ‰ de la valeur du réseau, versée ${esc(F.versee)}</small></div>
-        <div><span class="mu">Pour tous les Masters</span><b>${esc(F.total)}</b><small class="mu">${F.masters.length} Master${F.masters.length > 1 ? 's' : ''}</small></div></div>
-      <div class="mz-deux"><table><thead><tr><th>Master</th><th>Cheptel</th><th class="num">Valeur</th><th class="num">Part du réseau</th><th class="num">Prime</th></tr></thead>
-        <tbody>${F.masters.map(m => `<tr><td><i class="pt" style="background:${esc(m.couleur)}"></i>${esc(m.nom)}</td><td class="mu">${esc(m.mags)}</td><td class="num">${esc(m.valeur)}</td><td class="num">${esc(m.part)}</td><td class="num"><b>${esc(m.prime)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="mu">Aucun Master.</td></tr>'}</tbody></table>
+      <tbody>${R.demandes.map(d => `<tr><td>${esc(d.nom)}</td><td>${point(d.couleur)}${esc(d.master)}</td><td class="num">${esc(String(d.attendues))}</td><td class="num">${esc(String(d.faites))}</td>
+        <td class="num ${d.pasFaites ? 'ko' : 'mu'}">${d.pasFaites || '—'}</td><td class="num ${d.cls}"><b>${esc(d.note)}</b>${jauge(d.notePct, d.cls)}</td><td class="mu">${esc(d.manquees)}</td></tr>`).join('')}</tbody></table></section>
+    <section class="card mz-tab"><h3>Actions fantômes</h3>
+      <div class="mz-kpis"><div><span class="mu">Valeur du réseau</span><b>${esc(F.reseau)}</b><small class="mu">${F.multiple} × CA HT annuel</small></div>
+        <div><span class="mu">Prime par Master</span><b>${esc(F.prime)}</b><small class="mu">${F.pourMille} ‰ · ${esc(F.versee)}</small></div>
+        <div><span class="mu">Tous les Masters</span><b>${esc(F.total)}</b></div></div>
+      <div class="mz-deux"><table><thead><tr><th>Master</th><th>Cheptel</th><th class="num">Valeur</th><th class="num">Part</th><th class="num">Prime</th></tr></thead>
+        <tbody>${F.masters.map(m => `<tr><td>${point(m.couleur)}${esc(m.nom)}</td><td class="mu">${esc(m.mags)}</td><td class="num">${esc(m.valeur)}</td><td class="num">${esc(m.part)}</td><td class="num"><b>${esc(m.prime)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="mu">Aucun Master.</td></tr>'}</tbody></table>
       <table><thead><tr><th>Magasin</th><th>Master</th><th class="num">CA HT annuel</th><th class="num">Valeur</th><th class="num">Part</th></tr></thead>
-        <tbody>${F.magasins.map(m => `<tr><td>${esc(m.nom)}</td><td class="mu"><i class="pt" style="background:${esc(m.couleur)}"></i>${esc(m.master)}</td><td class="num">${esc(m.ca12)} <small class="mu">${esc(m.sur)}</small></td><td class="num">${esc(m.valeur)}</td><td class="num mu">${esc(m.part)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="mz-pied mu">La prime ne dépend pas du cheptel : chaque Master touche la même part de la valeur de tout le réseau, pour qu’il pousse le réseau entier.</p></section>
+        <tbody>${F.magasins.map(m => `<tr><td>${esc(m.nom)}</td><td class="mu">${point(m.couleur)}${esc(m.master)}</td><td class="num" title="${esc(m.sur)}">${esc(m.ca12)}</td><td class="num">${esc(m.valeur)}</td><td class="num mu">${esc(m.part)}</td></tr>`).join('')}</tbody></table></div></section>
   </div>`;
 }
 
@@ -230,7 +227,6 @@ function tplReglages(G, x){
         <td><div class="mz-pls">${c.paliers.map(p => `<span class="mz-pl">≥ <input class="mz-n" value="${esc(p.seuil)}" inputmode="decimal" ${x.I(p.poserSeuil)}>${esc(c.unite)} → <input class="mz-n" value="${esc(String(p.part))}" inputmode="decimal" ${x.I(p.poserPart)}> %${p.retirer ? `<button class="vx-lien ko" ${x.A(p.retirer)} aria-label="Retirer le palier">×</button>` : ''}</span>`).join('')}
           <span class="mu">sous ${esc(c.dernier)}${esc(c.unite)} → 0 %</span>${c.ajouter ? `<button class="vx-lien" ${x.A(c.ajouter)}>+ palier</button>` : ''}</div></td></tr>`).join('')}
       <tr class="mz-somme"><td>Total des poids</td><td class="${G.sommeOk ? 'ok' : 'ko'}"><b>${G.somme} %</b></td><td class="mu">${G.sommeOk ? '' : 'Les poids doivent faire 100 %.'}</td></tr></tbody></table>
-      <p class="mu mz-pied">Le premier palier atteint donne sa part ; sous le dernier, rien. Note Google et notes des tâches sur 5 ; objectif CA en % du budget ; visite de marque : le score du protocole, sur 100.</p>
       <div class="mz-champs mz-champs-l">
         <label>Sans mesure<select ${x.C(G.poserSansMesure)}>${opt('neutre', G.sansMesure, 'le critère ne compte pas')}${opt('zero', G.sansMesure, 'le critère vaut 0 point')}</select></label>
       </div>

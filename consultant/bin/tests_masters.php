@@ -163,6 +163,20 @@ ok($D2['masters'][0]['prevus'] === ['p7'] && $D2['masters'][1]['prevus'] === [],
 ok($pv['p7']['chalandise'] === [['cp' => '6040', 'origine' => 'cercle']], 'sa zone de chalandise suit (clé p7)');
 ok($D2['reseau'] == $D['reseau'] && $D2['masters'][0]['mensuel'] == $msA['mensuel'], 'un magasin à ouvrir ne compte ni dans la rémunération ni dans la valeur du réseau');
 ok(array_column(mstVueMaster($D2, 1)['prevus'], 'id') === ['p7'], 'la page du Master montre ses magasins à ouvrir, pas les autres');
+ok($pv['p7']['compte'] === false && $D2['masters'][0]['prevuMensuel'] == 0.0, 'un magasin à ouvrir ne compte pas dans la rémunération prévue par défaut');
+$p3 = $p2; $p3['prevus'][0]['compte'] = 1;
+$D3 = mstCalcul($p3); $pv3 = array_column($D3['prevus'], null, 'id');
+ok($D3['caMoyenReseau'] > 0 && $pv3['p7']['caPrevuEff'] == $D3['caMoyenReseau'] && $D3['masters'][0]['prevuMensuel'] == round($D3['caMoyenReseau'] / 100, 2),
+    'compté sans CA prévu : la moyenne des magasins ouverts × 1 %');
+ok($D3['masters'][0]['mensuel'] == $msA['mensuel'] && $D3['reseau'] == $D['reseau'], 'compté : dans la rémunération prévue seulement, jamais dans la réelle ni la valeur du réseau');
+$p3['prevus'][0]['ca_prevu'] = '45000';
+ok(mstCalcul($p3)['masters'][0]['prevuMensuel'] == 450.0, 'compté avec un CA prévu de 45 000 € : 450 € par mois');
+[$v] = mstChampsMagasin(['compte' => true, 'caPrevu' => '45000'], false);
+ok($v === ['compte' => 1, 'ca_prevu' => 45000.0], 'le toggle et le CA prévu s’enregistrent');
+[$v] = mstChampsMagasin(['caPrevu' => ''], false);
+ok($v === ['ca_prevu' => null], 'CA prévu vide : la moyenne du réseau');
+[$v, $e] = mstChampsMagasin(['caPrevu' => -5], false);
+ok($v === null, 'un CA prévu négatif est refusé');
 [$v, $e] = mstChampsMagasin(['nom' => 'Fleurus', 'cp' => '6220', 'ouverture' => '2027-03'], true);
 ok($v !== null && $v['ouverture'] === '2027-03-01', 'ouverture prévue : un mois suffit');
 [$v, $e] = mstChampsMagasin(['nom' => 'Fleurus', 'cp' => '62'], true);
