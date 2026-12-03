@@ -1,0 +1,68 @@
+/* Maquette « Achats » (03/12/2026) : posée sur le vrai dashboard par capturer.cjs. Le design system (global.css) d'abord :
+   onglets de page, cartes, tableaux, boutons, champs ; la couleur du texte dit l'état, sans pastille. */
+.tu-annonce { display: none !important; }
+#db-rail .sidebar__item-label.ma-neuf { color: var(--accent); }
+.ma { display: grid; gap: 12px; }
+.ma-tete { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--line); }
+.ma-tabs { margin: 0; border-bottom: 0; flex: 1; }
+.ma-tabs-seuls { margin: 0 0 14px; }
+.ma-outils { display: flex; align-items: center; gap: 8px; padding-bottom: 7px; }
+.ma-q { width: 260px; padding: 6px 10px !important; font-size: 12.5px; }
+.ma-sel { padding: 6px 10px !important; font-size: 12.5px; }
+.ma-res { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted-2); max-width: 1100px; }
+.ma-res b { font-weight: 400; color: var(--ink); }
+.ma-carte { margin-top: 0; padding: 0; overflow: hidden; }
+.ma-carte table { min-width: 0; }
+.ma-carte tbody td { padding: 10px 14px; }
+.ma tr.ma-gr td { background: var(--table-head); color: var(--ink); font-size: 12.5px; padding: 8px 14px; }
+.ma tr.ma-gr td span { margin-left: 6px; color: var(--faint); font-size: 11.5px; }
+.ma tr.ma-gr.ferme td { color: var(--muted-2); background: #fff; }
+.ma td.ma-plus { color: var(--muted); font-size: 12px; padding: 7px 14px 9px 28px; }
+.ma-u { color: var(--faint); font-size: 11px; }
+.ma-ok { color: var(--green); }
+.ma-att { color: var(--prize-ink); }
+.ma-ko { color: var(--stop); }
+.ma-bleu { color: #1f5f8b; }
+.ma-faible { color: var(--faint); }
+.ma td.ma-act { white-space: nowrap; text-align: right; }
+.ma td.ma-act .linklike { margin-left: 4px; }
+.ma td.ma-act .btn { margin-left: 8px; }
+.ma-pied { margin: 0; font-size: 12.5px; color: var(--muted); }
+.ma tr.ma-tot td { background: var(--total-line); color: var(--ink); }
+.ma-barre { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 10px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.ma-champ { gap: 8px; }
+.ma-in { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; white-space: nowrap; }
+.ma-aide { font-size: 12px; color: var(--muted); }
+.ma-retour { font-size: 12.5px; color: var(--muted-2); }
+.ma-titre2 { font-weight: 400; font-size: 15px; color: var(--ink); }
+.ma-qte { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.ma-qte button { width: 26px; height: 26px; border: 0; background: var(--table-head); color: var(--accent); font: inherit; cursor: pointer; }
+.ma-qte b { min-width: 30px; text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ma-fin { display: flex; align-items: center; gap: 10px; }
+.ma-saisie { display: inline-block; min-width: 70px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: right; }
+.ma-saisie.vide { background: var(--table-head); color: var(--faint); min-height: 18px; }
+.ma tr.ma-ouv td { background: var(--table-head); }
+.ma tr.ma-det > td { padding: 4px 14px 14px 28px; background: var(--table-head); }
+.ma table.ma-mini { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.ma table.ma-mini thead th { background: #fff; padding: 7px 12px; }
+.ma table.ma-mini tbody td { padding: 7px 12px; font-size: 12.5px; }
+.ma-seg button { font-size: 12px; }
+/* Réclamations › Hors produit : le formulaire à gauche, la liste à droite (comme Produits). */
+.ma-2col { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ma-form { padding: 16px 18px; }
+.ma-h3 { margin: 0 0 12px; font-size: 15px; font-weight: 400; color: var(--ink); }
+.ma-f { margin-bottom: 14px; }
+.ma-f em { font-style: normal; color: var(--faint); }
+.ma-faux { padding: 9px 11px; font-size: 13px; color: var(--ink); background: #fff; }
+.ma-txt { min-height: 64px; color: var(--muted-2); }
+.ma-motifs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ma-motifs .btn.ma-on { border-color: var(--accent); color: var(--accent); }
+.ma-photos { display: flex; gap: 10px; }
+.ma-photos span { display: flex; align-items: center; justify-content: center; width: 96px; height: 72px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 12px; background: #fff; }
+.ma-lab { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 4px 0 6px; }
+.ma-liste { display: grid; gap: 10px; }
+.ma-rc { padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.ma-rc-t { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink); }
+.ma-rc-m { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.ma-rc-x { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.ma-rc-r { margin: 8px 0 0; font-size: 12.5px; color: var(--muted-2); }
