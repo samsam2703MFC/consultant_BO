@@ -1,16 +1,19 @@
 /* Cockpit CEO — Franchisés Master (03/12/2026 ; maquette consultant/docs/maquettes/franchises-master, validée par Sam :
  * « fais-moi les vraies pages »). Deux écrans, une section du rail :
  *   Zones & cheptels (masterZones) : la carte des zones et des zones de chalandise, les Masters et leurs magasins (CA moyen,
- *     montant de la redevance au taux plein), la fiche d'un Master, l'éditeur de zone (les outils du CRM : cercle, commune,
+ *     1 % du mois et ce que cela fait sur l'année), la fiche d'un Master, l'éditeur de zone (les outils du CRM : cercle, commune,
  *     province, à la main), le lien personnel de sa page /masterzone/ ; l'assistant « Ajouter un Master » (le Master, sa
  *     zone et les magasins qu'elle prend, leurs zones de chalandise et les magasins à ouvrir, le récapitulatif) ; les
  *     magasins à ouvrir (pas encore dans TF Buddy : sur la carte et pour le CRM, sans chiffre) ;
- *   Rémunération (masterRemu) : la redevance du mois critère par critère (paliers), ce que la marque demande (tâches faites
- *     et pas faites), les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages.
+ *   Rémunération (masterRemu) : le scoring du mois (note Google, % de l'objectif de CA, notes des tâches, visite de marque,
+ *     par paliers ; masters-score.js), la rémunération (1 % du CA HT du mois ; 0,5 % du CA HT cumulé de l'année si le
+ *     scoring et l'objectif de CA de l'année sont atteints), ce que la marque demande (tâches faites, pas faites, notes),
+ *     les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages (v2 du 03/12/2026).
  * Serveur : consultant/src/masters.php. Gabarit : masters-tpl.js. Carte : masters-carte.js. */
 import { readOne, write } from './api.js';
 import { geoCharger, geoPret, carteSvg, commune } from './masters-carte.js';
 import { editeur, communesTxt } from './masters-editeur.js';
+import { CRIT, CLES, caseCrit, reglesTxt, scoreTxt, scoreCls, annuelTxt, regleRemu } from './masters-score.js';
 
 const MST_COULEURS = ['#8D1D2C', '#4B3C8C', '#2F6B5E', '#B0792A', '#3A5A8C', '#7A3E6C'];   // celles de masters.php
 
@@ -19,16 +22,7 @@ const eur = v => v == null ? '—' : nf(v, 0) + ' €';
 const virg = v => String(v).replace('.', ',');
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const moisNom = m => m ? MOIS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '';
-const CRIT = { google: 'Google', taches: 'Tâches', objectif: 'Objectif', visites: 'Visites' };
-const UNITE = { google: '', taches: ' %', objectif: ' %', visites: ' %' };
 const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
-
-/** « note ≥ 4,5 » quand un critère est en tout ou rien ; sinon « ≥ 100 % → 100 % · ≥ 90 % → 90 % … ». */
-export function paliersTxt(c){
-  if (c.paliers.length === 1 && c.paliers[0][1] === 100) { return (c.k === 'google' ? 'note ' : '') + '≥ ' + virg(c.paliers[0][0]) + UNITE[c.k]; }
-  return c.paliers.map(([s, p]) => '≥ ' + virg(s) + UNITE[c.k] + ' → ' + p + ' %').join(' · ');
-}
-export const reglesTxt = R => R.criteres.map(c => CRIT[c.k] + ' ' + c.poids + ' % (' + paliersTxt(c) + ')').join(' · ');
 
 function charger(app, frais){
   const S = app.state, mois = S.mzMois || '';
@@ -43,16 +37,6 @@ function chargerGeo(app){
   geoCharger('assets/geo/').then(() => app.setState({ mzGeoOk: true })).catch(() => { app._mzGeo = false; app.setState({ mzGeoErr: true }); });
 }
 const envoyer = (app, m, p, corps) => write(app.source || 'api', m, p, corps);
-
-/** La case d'un critère : la mesure, et dessous les points gagnés sur le poids. ok : toute la part ; part : une partie ; ko : rien. */
-function caseCrit(m, k){
-  const c = m.criteres[k];
-  const txt = k === 'google' ? (m.google.note == null ? 'pas de note' : virg(m.google.note))
-    : k === 'taches' ? (m.taches.taux == null ? 'pas de relevé' : m.taches.taux + ' %')
-      : k === 'objectif' ? (m.objectifPct == null ? 'pas de budget' : m.objectifPct + ' %')
-        : (m.visites.attendu ? m.visites.faites + ' / ' + m.visites.attendu : 'aucune attendue');
-  return { txt, sous: virg(c.points) + ' / ' + c.poids, cls: c.obtenu === 100 ? 'ok' : (c.obtenu > 0 ? 'part' : 'ko') };
-}
 
 export function valsMasters(app, c, ecran){
   const S = app.state;
@@ -116,7 +100,7 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
     const moisM = x.caMoyen * x.taux / 100;
     tMoy += x.caMoyen; tMois += moisM;
     lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, codes: x.cps.length, taux: virg(x.taux) + ' %',
-      caMoyen: eur(x.caMoyen), mois: eur(moisM), an: eur(moisM * 12),
+      caMoyen: eur(x.caMoyen), mois: eur(moisM), an: eur(parAn(x.caMoyen, x.taux, D.reglages)),
       fiche: () => app.setState({ mzForm: { id: x.id, nom: x.nom, email: x.email || '', region: x.region || '', couleur: x.couleur || '', taux: x.tauxPropre ? virg(x.taux) : '' }, mzMsg: null, mzMag: null }),
       zone: () => app.setState({ mzEd: { type: 'master', id: x.id, nom: x.nom, couleur: x.couleur, cps: Object.fromEntries(x.cps.map(y => [y.cp, y.origine])), outil: 'cercle', km: 10, marge: 0.1 }, mzMsg: null }),
       lien: () => {
@@ -130,27 +114,31 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
       } });
     const pv = prevusDe(x.id);
     if (!mags.length && !pv.length) { lignes.push({ vide: true, txt: x.cps.length ? 'Aucun magasin dans cette zone pour l’instant.' : 'Pas encore de zone : « Zone » pour la dessiner.' }); }
-    for (const m of mags) { lignes.push(ligneMag(app, m, x, cpTxt)); }
+    for (const m of mags) { lignes.push(ligneMag(app, m, x, cpTxt, D.reglages)); }
     for (const m of pv) { lignes.push(lignePrevu(app, m, cpTxt)); }
   }
   const hors = D.magasins.filter(m => !m.master), horsP = prevusDe(null);
   if (hors.length || horsP.length) {
     lignes.push({ groupe: true, hors: true, nom: 'Hors zone Master', couleur: '#7a736a' });
-    for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt)); }
+    for (const m of hors) { lignes.push(ligneMag(app, m, null, cpTxt, D.reglages)); }
     for (const m of horsP) { lignes.push(lignePrevu(app, m, cpTxt)); }
   }
   Z.lignes = lignes;
-  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(tMois * 12) };
+  Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(D.masters.reduce((a, x) => a + parAn(x.caMoyen, x.taux, D.reglages), 0)) };
+  Z.regle = 'Rémunération : ' + regleRemu(D.reglages) + ' Par an : 12 mois du ' + virg(D.reglages.tauxMensuel) + ' % et le ' + virg(D.reglages.tauxAnnuel) + ' % de l’année, s’il est acquis.';
   Z.form = formMaster(app);
   Z.formMag = formMagasin(app, G, D);
 }
 
+/** Ce qu'un CA HT moyen rapporte au Master sur un an : 12 mois du 1 % et le 0,5 % de l'année (s'il est acquis). */
+const parAn = (caMoyen, taux, R) => caMoyen * 12 * (taux + R.tauxAnnuel) / 100;
+
 const chalTxt = n => n ? n + (n > 1 ? ' codes' : ' code') : 'à dessiner';
 
-function ligneMag(app, m, x, cpTxt){
+function ligneMag(app, m, x, cpTxt, R){
   const moisM = x ? m.caMoyen * x.taux / 100 : null;
   return { nom: m.court, cp: cpTxt(m.cp), caMoyen: eur(m.caMoyen), sur: m.moisMoyenne && m.moisMoyenne < 12 ? 'sur ' + m.moisMoyenne + ' mois' : '',
-    taux: x ? virg(x.taux) + ' %' : '—', mois: x ? eur(moisM) : '—', an: x ? eur(moisM * 12) : '—',
+    taux: x ? virg(x.taux) + ' %' : '—', mois: x ? eur(moisM) : '—', an: x ? eur(parAn(m.caMoyen, x.taux, R)) : '—',
     tfb: m.tauxTfb != null ? 'TF Buddy : ' + virg(m.tauxTfb) + ' %' : '',
     chalandise: chalTxt(m.chalandise.length), chalVide: !m.chalandise.length,
     dessiner: () => app.setState({ mzEd: { type: 'chalandise', id: m.id, nom: m.court, couleur: '#3A3530', cps: Object.fromEntries(m.chalandise.map(y => [y.cp, y.origine])), outil: 'cercle', km: 8, marge: 0.08, cpMag: m.cp }, mzMsg: null }) };
@@ -226,7 +214,7 @@ function valsEdition(app, v, D, G, MS, points, ed){
   if (master) {
     const mags = D.magasins.filter(m => m.cp && ed.cps[m.cp]);
     const x = MS[ed.id];
-    const taux = x ? x.taux : D.reglages.taux, moy = mags.reduce((a, m) => a + m.caMoyen, 0);
+    const taux = x ? x.taux : D.reglages.tauxMensuel, moy = mags.reduce((a, m) => a + m.caMoyen, 0);
     E.cheptel = { noms: mags.map(m => m.court).concat((D.prevus || []).filter(m => ed.cps[m.cp]).map(m => m.nom + ' (à ouvrir)')).join(', ') || 'aucun magasin',
       caMoyen: eur(moy), mois: eur(moy * taux / 100), taux: virg(taux) + ' %' };
   }
@@ -264,7 +252,7 @@ function valsAssistant(app, D, G, MS, MG, cpTxt){
   const R = D.reglages;
   const M = A.master;
   const couleur = M.couleur || MST_COULEURS[D.masters.length % MST_COULEURS.length];
-  const tauxN = String(M.taux || '').trim() === '' ? R.taux : (num(M.taux) == null ? R.taux : num(M.taux));
+  const tauxN = String(M.taux || '').trim() === '' ? R.tauxMensuel : (num(M.taux) == null ? R.tauxMensuel : num(M.taux));
   // Les magasins que la zone prend : les ouverts (TF Buddy), ceux à ouvrir déjà connus, ceux ajoutés ici.
   const dansZone = cp => !!(cp && A.cps[cp]);
   const ouverts = D.magasins.filter(m => dansZone(m.cp));
@@ -282,12 +270,12 @@ function valsAssistant(app, D, G, MS, MG, cpTxt){
   const cheptel = { ouverts: ouverts.map(m => ({ nom: m.court, cp: cpTxt(m.cp), statut: 'ouvert', caMoyen: eur(m.caMoyen), mois: eur(m.caMoyen * tauxN / 100) })),
     aOuvrir: connus.map(m => ({ nom: m.nom, cp: cpTxt(m.cp), statut: m.ouverture ? 'à ouvrir · ' + moisFr(m.ouverture) : 'à ouvrir' }))
       .concat(nouveaux.map(n => ({ nom: n.nom, cp: cpTxt(n.cp), statut: n.ouverture ? 'à ouvrir · ' + moisFr(n.ouverture) : 'à ouvrir', nouveau: true }))),
-    caMoyen: eur(moy), mois: eur(moy * tauxN / 100), an: eur(moy * tauxN / 100 * 12), taux: virg(tauxN) + ' %' };
+    caMoyen: eur(moy), mois: eur(moy * tauxN / 100), an: eur(parAn(moy, tauxN, R)), taux: virg(tauxN) + ' %', annuel: virg(R.tauxAnnuel) + ' %' };
   V.cheptel = cheptel;
 
   if (A.etape === 0) {
     const poser = k => e => maj({ master: Object.assign({}, app.state.mzAs.master, { [k]: e.target.value }), erreur: null });
-    V.master = { nom: M.nom, email: M.email, region: M.region, couleur, taux: M.taux, tauxReseau: virg(R.taux),
+    V.master = { nom: M.nom, email: M.email, region: M.region, couleur, taux: M.taux, tauxReseau: virg(R.tauxMensuel),
       poserNom: poser('nom'), poserEmail: poser('email'), poserRegion: poser('region'), poserCouleur: poser('couleur'), poserTaux: poser('taux') };
     const t = String(M.taux || '').trim();
     V.suivant = suivant(!String(M.nom || '').trim() ? 'Donnez un nom au Master.'
@@ -388,32 +376,42 @@ function valsAssistant(app, D, G, MS, MG, cpTxt){
 
 function valsRemu(app, v, D, MS, MG, R){
   const S = app.state;
-  const Rm = v.remu = { regles: reglesTxt(R), taux: virg(R.taux) + ' %' };
-  const lignes = [];
-  let tCa = 0, tRed = 0, tMax = 0;
+  const Rm = v.remu = { regles: reglesTxt(R), regle: regleRemu(R), mois: moisNom(D.mois), seuil: R.seuilScoring,
+    an: (D.moisAn || []).length ? moisNom(D.moisAn[0]).split(' ')[0] + ' – ' + moisNom(D.mois) : moisNom(D.mois),
+    annuelTaux: virg(R.tauxAnnuel) + ' %', criteres: CLES.map(k => CRIT[k]), selonScoring: !!R.mensuelSelonScoring };
+  const score = [], remu = [];
+  const t = { ca: 0, mens: 0, max: 0, caAn: 0, enJeu: 0, acquis: 0 };
   for (const x of D.masters) {
-    lignes.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, taux: virg(x.taux) + ' %', redevance: eur(x.redevance), max: eur(x.redevanceMax) });
-    tRed += x.redevance; tMax += x.redevanceMax;
+    score.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, score: scoreTxt(x.score), cls: scoreCls(x.score, R) });
+    remu.push({ groupe: true, couleur: x.couleur, nom: x.nom, region: x.region, taux: virg(x.taux) + ' %' + (x.tauxPropre ? ' (taux propre)' : ''),
+      mensuel: eur(x.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(x.mensuelMax) : '', acquis: eur(x.annuelAcquis), enJeu: eur(x.annuelEnJeu),
+      acquisCls: x.annuelAcquis > 0 ? 'ok' : 'mu' });
+    t.mens += x.mensuel; t.max += x.mensuelMax; t.enJeu += x.annuelEnJeu; t.acquis += x.annuelAcquis;
     for (const id of x.magasins) {
-      const m = MG[id];
-      tCa += m.caHt || 0;
-      lignes.push({ nom: m.court, ca: eur(m.caHt), crit: ['google', 'taches', 'objectif', 'visites'].map(k => caseCrit(m, k)),
-        part: virg(m.part) + ' %', partCls: m.part >= 100 ? 'ok' : 'part', redevance: eur(m.redevance), max: eur(m.redevanceMax) });
+      const m = MG[id], A = m.annuel, an = annuelTxt(m, R);
+      t.ca += m.caHt || 0; t.caAn += A.caHt || 0;
+      score.push({ nom: m.court, crit: CLES.map(k => caseCrit(m, k)), score: scoreTxt(m.score), cls: scoreCls(m.score, R),
+        scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R) });
+      remu.push({ nom: m.court, ca: eur(m.caHt), mensuel: eur(m.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(m.mensuelMax) : '',
+        caAn: eur(A.caHt), scoring: scoreTxt(A.scoring), scoringCls: A.scoring == null ? 'mu' : (A.scoringOk ? 'ok' : 'ko'),
+        objectif: A.objectifPct == null ? 'pas de budget' : A.objectifPct + ' %', objectifCls: A.objectifPct == null ? 'mu' : (A.objectifOk ? 'ok' : 'ko'),
+        annuel: eur(an.montant), etat: an.etat, annuelCls: an.cls });
     }
   }
-  Rm.lignes = lignes;
-  Rm.total = { ca: eur(tCa), redevance: eur(tRed), max: eur(tMax) };
+  Rm.score = score; Rm.remu = remu;
+  Rm.total = { ca: eur(t.ca), mensuel: eur(t.mens), max: R.mensuelSelonScoring ? 'sur ' + eur(t.max) : '', caAn: eur(t.caAn), acquis: eur(t.acquis), enJeu: eur(t.enJeu) };
   Rm.vide = !D.masters.length;
   Rm.horsZone = D.magasins.filter(m => !m.master).map(m => m.court).join(', ');
-  Rm.mois = moisNom(D.mois);
+  Rm.sansMesure = R.sansMesure === 'zero' ? 'Sans mesure, un critère vaut 0 point.' : 'Sans mesure (pas de budget, pas de visite depuis 3 mois…), le critère ne compte pas : le score se calcule sur les autres.';
   Rm.couverture = D.tachesJours && D.tachesJours.total ? (D.tachesJours.releves < D.tachesJours.total ? 'Tâches relevées sur ' + D.tachesJours.releves + ' jours du mois sur ' + D.tachesJours.total + '.' : '') : '';
-  // Ce que la marque demande : toutes les tâches du mois, magasin par magasin.
-  Rm.demandes = D.magasins.slice().sort((a, b) => (a.taches.taux == null) - (b.taches.taux == null) || (a.taches.taux || 0) - (b.taches.taux || 0)).map(m => ({
-    nom: m.court, master: m.master ? MS[m.master].nom : 'hors zone', couleur: m.master ? MS[m.master].couleur : '#7a736a',
-    attendues: m.taches.attendues || '—', faites: m.taches.attendues ? m.taches.faites : '—', pasFaites: m.taches.pasFaites || 0,
-    taux: m.taches.taux == null ? 'pas de relevé' : m.taches.taux + ' %', cls: m.taches.taux == null ? 'mu' : (m.criteres.taches.obtenu === 100 ? 'ok' : (m.criteres.taches.obtenu > 0 ? 'part' : 'ko')),
-    manquees: m.taches.manquees.slice(0, 3).map(([n, k]) => n + ' × ' + k).join(' · ') || (m.taches.attendues ? 'tout est fait' : '') }));
-  Rm.tacheFaite = R.tacheFaite === 'controlee' ? 'rendue et notée 3/5 ou plus au contrôle' : 'rendue dans le panel (photo, note ou statut fait)';
+  // Ce que la marque demande : toutes les tâches du mois, magasin par magasin, et leur note.
+  Rm.demandes = D.magasins.slice().sort((a, b) => (a.taches.note == null) - (b.taches.note == null) || (a.taches.note || 0) - (b.taches.note || 0)).map(m => {
+    const c = caseCrit(m, 'taches');
+    return { nom: m.court, master: m.master ? MS[m.master].nom : 'hors zone', couleur: m.master ? MS[m.master].couleur : '#7a736a',
+      attendues: m.taches.attendues || '—', faites: m.taches.attendues ? m.taches.faites : '—', pasFaites: m.taches.pasFaites || 0,
+      note: c.txt === 'pas de note' ? 'pas de note' : c.txt + ' / 5', cls: m.taches.note == null ? 'mu' : c.cls,
+      manquees: m.taches.manquees.slice(0, 3).map(([n, k]) => n + ' × ' + k).join(' · ') || (m.taches.attendues && !m.taches.pasFaites ? 'tout est fait' : '') };
+  });
   // Les actions fantômes.
   const V = D.reseau;
   Rm.fantomes = { multiple: virg(R.multiple), pourMille: virg(R.primePourMille), reseau: eur(V.valeur), ca12: eur(V.ca12), prime: eur(V.prime), n: V.magasins,
@@ -431,12 +429,15 @@ function valsReglages(app, D){
   const r = Rg.r;
   const maj = f => { const n = JSON.parse(JSON.stringify(app.state.mzReg.r)); f(n); app.setState({ mzReg: Object.assign({}, app.state.mzReg, { r: n, erreur: null, ok: false }) }); };
   const somme = r.criteres.reduce((a, c) => a + (num(c.poids) || 0), 0);
+  const champ = k => e => maj(n => { n[k] = e.target.value; });
   return {
-    taux: virg(r.taux), multiple: virg(r.multiple), prime: virg(r.primePourMille), tacheFaite: r.tacheFaite, versee: r.primeVersee,
-    poserTaux: e => maj(n => { n.taux = e.target.value; }), poserMultiple: e => maj(n => { n.multiple = e.target.value; }), poserPrime: e => maj(n => { n.primePourMille = e.target.value; }),
-    poserFaite: e => maj(n => { n.tacheFaite = e.target.value; }), poserVersee: e => maj(n => { n.primeVersee = e.target.value; }),
+    tauxMensuel: virg(r.tauxMensuel), tauxAnnuel: virg(r.tauxAnnuel), seuilScoring: virg(r.seuilScoring), seuilObjectif: virg(r.seuilObjectif),
+    selonScoring: r.mensuelSelonScoring ? '1' : '0', sansMesure: r.sansMesure, multiple: virg(r.multiple), prime: virg(r.primePourMille), versee: r.primeVersee,
+    poserTauxMensuel: champ('tauxMensuel'), poserTauxAnnuel: champ('tauxAnnuel'), poserSeuilScoring: champ('seuilScoring'), poserSeuilObjectif: champ('seuilObjectif'),
+    poserSelon: e => maj(n => { n.mensuelSelonScoring = e.target.value === '1'; }), poserSansMesure: champ('sansMesure'),
+    poserMultiple: champ('multiple'), poserPrime: champ('primePourMille'), poserVersee: champ('primeVersee'),
     somme, sommeOk: somme === 100,
-    criteres: r.criteres.map((c, i) => ({ k: c.k, nom: CRIT[c.k], poids: c.poids, unite: UNITE[c.k], dernier: c.paliers.length ? virg(c.paliers[c.paliers.length - 1][0]) : '',
+    criteres: r.criteres.map((c, i) => ({ k: c.k, nom: CRIT[c.k], poids: c.poids, unite: c.k === 'objectif' ? ' %' : (c.k === 'visites' ? ' / 100' : ' / 5'), dernier: c.paliers.length ? virg(c.paliers[c.paliers.length - 1][0]) : '',
       poserPoids: e => maj(n => { n.criteres[i].poids = e.target.value; }),
       paliers: c.paliers.map((p, j) => ({ seuil: virg(p[0]), part: p[1], id: c.k + '-' + j,
         poserSeuil: e => maj(n => { n.criteres[i].paliers[j][0] = e.target.value; }),
@@ -444,7 +445,7 @@ function valsReglages(app, D){
         retirer: c.paliers.length > 1 ? () => maj(n => { n.criteres[i].paliers.splice(j, 1); }) : null })),
       ajouter: c.paliers.length < 6 ? () => maj(n => {
         const P = n.criteres[i].paliers, d = P[P.length - 1] || [100, 100];
-        const pas = c.k === 'google' ? 0.2 : 10;
+        const pas = c.k === 'google' || c.k === 'taches' ? 0.2 : (c.k === 'visites' ? 10 : 5);
         P.push([Math.max(0, Math.round(((num(d[0]) || 0) - pas) * 10) / 10), Math.max(0, (num(d[1]) || 0) - 10)]);
       }) : null })),
     erreur: Rg.erreur || null, envoi: !!Rg.envoi,
@@ -454,7 +455,7 @@ function valsReglages(app, D){
       const g = app.state.mzReg;
       if (g.envoi) { return; }
       const n = JSON.parse(JSON.stringify(g.r));
-      n.taux = num(n.taux); n.multiple = num(n.multiple); n.primePourMille = num(n.primePourMille);
+      ['tauxMensuel', 'tauxAnnuel', 'seuilScoring', 'seuilObjectif', 'multiple', 'primePourMille'].forEach(k => { n[k] = num(n[k]); });
       n.criteres.forEach(c => { c.poids = num(c.poids); c.paliers = c.paliers.map(p => [num(p[0]), num(p[1])]); });
       app.setState({ mzReg: Object.assign({}, g, { envoi: true, erreur: null }) });
       envoyer(app, 'PUT', '/masters/reglages', { reglages: n }).then(res => {

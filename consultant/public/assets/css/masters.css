@@ -122,3 +122,4 @@
 .mz-champs input[type=month]{padding:5px 8px}
 @media (max-width:900px){.mz-ed,.mz-reg-g,.mz-deux,.mz-recap{grid-template-columns:1fr}.mz-kpis{grid-template-columns:1fr}}
 .mz-cote .mz-boutons{flex-wrap:wrap;gap:8px}
+.mz-reg .mz-champs-l{margin-top:12px;max-width:320px}

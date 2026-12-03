@@ -1,0 +1,60 @@
+/* Franchisés Master — le scoring (03/12/2026, v2), partagé par le cockpit (Rémunération) et la page du Master (/masterzone/).
+ * Quatre critères, chacun par paliers : la note Google (sur 5), le % de l'objectif de CA (CA TTC du mois sur son budget),
+ * la note des tâches de la marque (moyenne sur 5 des notes du contrôle, une tâche pas faite vaut 0), le résultat de la
+ * dernière visite de marque (score du protocole sur 100, valable 3 mois). Serveur : consultant/src/masters.php. */
+
+export const CRIT = { google: 'Note Google', objectif: 'Objectif CA', taches: 'Notes des tâches', visites: 'Visite de marque' };
+export const CLES = ['google', 'objectif', 'taches', 'visites'];
+export const UNITE = { google: ' / 5', objectif: ' %', taches: ' / 5', visites: ' / 100' };
+export const MESURE = { google: 'la note de la fiche Google', objectif: 'le CA du mois sur son budget',
+  taches: 'la note moyenne des tâches de la marque (une tâche pas faite vaut 0)', visites: 'le score de la dernière visite de marque (protocole), sur les 3 derniers mois' };
+const virg = v => String(v).replace('.', ',');
+const MOIS3 = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+export const moisCourt = m => m ? MOIS3[+m.slice(5, 7) - 1] : '';
+
+/** « ≥ 4,5 → 100 % · ≥ 4,3 → 80 % … » ; un seul palier à 100 % : « ≥ 4,5 ». */
+export function paliersTxt(c){
+  const u = c.k === 'objectif' ? ' %' : '';
+  if (c.paliers.length === 1 && c.paliers[0][1] === 100) { return '≥ ' + virg(c.paliers[0][0]) + u; }
+  return c.paliers.map(([s, p]) => '≥ ' + virg(s) + u + ' → ' + p + ' %').join(' · ');
+}
+export const reglesTxt = R => R.criteres.map(c => CRIT[c.k] + ' ' + c.poids + ' % (' + paliersTxt(c) + ')').join(' · ');
+
+/** La mesure d'un critère pour un magasin, en texte. */
+export function mesureTxt(m, k){
+  if (k === 'google') { return m.google.note == null ? 'pas de note' : virg(m.google.note); }
+  if (k === 'objectif') { return m.objectifPct == null ? 'pas de budget' : m.objectifPct + ' %'; }
+  if (k === 'taches') { return m.taches.note == null ? 'pas de note' : virg(m.taches.note); }
+  return m.visite ? m.visite.score + ' / 100' : 'pas de visite';
+}
+
+/** La case d'un critère : la mesure, et dessous les points gagnés sur le poids. ok : tout ; part : un palier ; ko : rien ;
+ *  mu : sans mesure, le critère ne compte pas. */
+export function caseCrit(m, k){
+  const c = m.criteres[k];
+  if (!c.compte) { return { txt: mesureTxt(m, k), sous: 'ne compte pas', cls: 'mu' }; }
+  return { txt: mesureTxt(m, k), sous: virg(c.points) + ' / ' + c.poids, cls: c.obtenu === 100 ? 'ok' : (c.obtenu > 0 ? 'part' : 'ko') };
+}
+
+/** Un score sur 100 : son texte et sa couleur face au seuil du 0,5 %. */
+export const scoreTxt = s => s == null ? '—' : virg(s);
+export const scoreCls = (s, R) => s == null ? 'mu' : (s >= R.seuilScoring ? 'ok' : 'ko');
+
+/** Le 0,5 % de l'année d'un magasin : le montant, son état et pourquoi. */
+export function annuelTxt(m, R){
+  const A = m.annuel;
+  if (A.enJeu == null) { return { montant: '—', etat: '', cls: 'mu' }; }
+  if (A.scoringOk && A.objectifOk) { return { montant: A.acquis, etat: 'acquis', cls: 'ok' }; }
+  const manque = [];
+  if (!A.scoringOk) { manque.push(A.scoring == null ? 'pas de scoring' : 'scoring sous ' + R.seuilScoring); }
+  if (!A.objectifOk) { manque.push(A.objectifPct == null ? 'pas de budget' : 'objectif sous ' + R.seuilObjectif + ' %'); }
+  return { montant: A.enJeu, etat: 'en jeu · ' + manque.join(', '), cls: 'ko' };
+}
+
+/** La règle de la rémunération, en une phrase. */
+export function regleRemu(R, taux){
+  const t = virg(taux == null ? R.tauxMensuel : taux);
+  return t + ' % du CA HT de chaque magasin chaque mois' + (R.mensuelSelonScoring ? ', multiplié par son score du mois' : '') +
+    ' ; en plus, ' + virg(R.tauxAnnuel) + ' % du CA HT cumulé de l’année si son scoring de l’année atteint ' + R.seuilScoring +
+    ' et son objectif de CA de l’année ' + R.seuilObjectif + ' %.';
+}

@@ -95,3 +95,20 @@ Relancer : `node generer.cjs <codes_postaux.geojson> <cpBelgique.data.ts>` (deux
 7. **Les zones de chalandise des magasins** sont rangées par emplacement dans le CRM (`crm_opp_zone_cp`), sans lien
    avec un magasin TF Buddy. Il faut une route de lecture dans l'API d'intégration du CRM, comme `scouting-reseau`.
    Le lien se fait par le code postal du magasin.
+
+## v2 de la rémunération (03/12/2026)
+
+Sam : « rémunération sont 1 % par mois et 0.5 % cumulé sur l'année si le scoring et les objectifs de CA sont faits »,
+« mettre les scoring dans leur page master », « note Google - % des objectifs CA - notes des tâches - résultat des
+visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessus est remplacée :
+
+- **Chaque mois** : 1 % du CA HT de chaque magasin du cheptel, versé en entier (réglable : multiplié par le score).
+- **Sur l'année** : 0,5 % du CA HT cumulé de janvier au mois choisi, acquis magasin par magasin quand son scoring de
+  l'année (moyenne des scores des mois) atteint 80 et son objectif de CA de l'année (CA TTC sur budget) 100 %.
+- **Le scoring** (sur 100) : note Google (4,5 / 4,3 / 4 → 100 / 80 / 50 %), % de l'objectif de CA (100 / 95 / 90 →
+  100 / 80 / 50 %), notes des tâches (moyenne sur 5 des notes du contrôle, une tâche pas faite vaut 0 ; 4,5 / 4 / 3,5 →
+  100 / 90 / 80 %), visite de marque (score du protocole sur 100, la dernière des 3 derniers mois ; 80 / 70 / 60 →
+  100 / 80 / 50 %), 25 points chacun. Un critère sans mesure ne compte pas (réglable : 0 point). La note Google est celle
+  du jour, la même pour tous les mois.
+- **La page du Master** montre son scoring (le mois critère par critère, puis mois par mois) et sa rémunération.
+- Tout reste réglable (Rémunération › Réglages) ; des réglages enregistrés avant la v2 sont ignorés.
