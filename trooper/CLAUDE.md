@@ -562,7 +562,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   coince), le magasin le plus en retard (H3 et plus), et pour un poste qui suit l'objectif du jour les heures d'ouverture
   (« il reste 5 h d'ouverture », « ouverture à 7 h », « les magasins sont fermés »). Les heures : `tr_ouverture_jour`, lues une
   fois par jour dans `/exploitation/jour` du cockpit (`ouvertureHabituelle` / `fermetureHabituelle` de chaque magasin ouvert,
-  ajoutés ce jour-là : les heures où ce jour de semaine vend d'habitude, profil horaire des six mêmes jours), réglage interne
+  ajoutés ce jour-là : les heures qui font au moins 1 % de ce jour de semaine, profil horaire des six mêmes jours ; la médiane
+  des magasins, pas le plus tardif), réglage interne
   `ouverture.jour`. La carte montre « H2 · content », la phrase, l'heure de la mesure ; Troop la DIT si l'agent reste montré
   0,7 s (`direAgent` d'`app.js` ; un autre glissement coupe la voix).
 - **Les positions de Troop** (01/12/2026, Sam : « auto-créer de nouvelles positions de Troop — quand il dort, couché, assis,

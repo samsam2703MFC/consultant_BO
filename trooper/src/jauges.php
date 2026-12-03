@@ -870,17 +870,17 @@ function tr_humeur_libelle(string $q): string {
 }
 
 /**
- * Les heures d'ouverture du réseau aujourd'hui (la plus tôt, la plus tard des magasins ouverts) : celles où ce jour de
+ * Les heures d'ouverture du réseau aujourd'hui (celles de la plupart des magasins ouverts, la médiane) : celles où ce jour de
  * semaine vend d'habitude, lues dans `/exploitation/jour` du cockpit (`ouvertureHabituelle`, `fermetureHabituelle`, le
  * profil horaire des six mêmes jours). Gardées pour la journée (`ouverture.jour`) ; sans réponse, retentées après 30 min.
  * null : hors cockpit, ou pas d'heures connues.
  */
 function tr_ouverture_jour(): ?array {
     $c = json_decode((string) tr_reglage('ouverture.jour', ''), true);
-    if (is_array($c) && ($c['date'] ?? '') === date('Y-m-d') && (isset($c['fermeture']) || (int) ($c['quand'] ?? 0) > time() - 1800))
+    if (is_array($c) && ($c['date'] ?? '') === date('Y-m-d') && ($c['v'] ?? 0) === 2 && (isset($c['fermeture']) || (int) ($c['quand'] ?? 0) > time() - 1800))
         return isset($c['fermeture']) ? $c : null;
     if (!tr_cockpit()) return null;
-    $o = ['date' => date('Y-m-d'), 'quand' => time()];
+    $o = ['date' => date('Y-m-d'), 'quand' => time(), 'v' => 2];
     try {
         [$code, $rep] = tr_cockpit_api('GET', '/exploitation/jour', [], null, 'cockpit', 40);
         $d = $code === 200 ? json_decode($rep, true) : null;
@@ -889,7 +889,9 @@ function tr_ouverture_jour(): ?array {
             if (empty($l['ouvert']) || !is_numeric($l['fermetureHabituelle'] ?? null) || !is_numeric($l['ouvertureHabituelle'] ?? null)) continue;
             $ouv[] = (int) $l['ouvertureHabituelle']; $fer[] = (int) $l['fermetureHabituelle'];
         }
-        if ($fer) $o += ['ouverture' => min($ouv), 'fermeture' => max($fer), 'magasins' => count($fer)];
+        // les heures de la plupart des magasins (la médiane) : un magasin qui ferme tard ne fait pas l'heure du réseau
+        $med = static function (array $v): int { sort($v); return $v[intdiv(count($v), 2)]; };
+        if ($fer) $o += ['ouverture' => $med($ouv), 'fermeture' => $med($fer), 'magasins' => count($fer)];
     } catch (Throwable $e) { error_log('trooper : heures d\'ouverture : ' . $e->getMessage()); }
     tr_reglage_ecrire('ouverture.jour', json_encode($o));
     return isset($o['fermeture']) ? $o : null;

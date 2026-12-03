@@ -490,3 +490,4 @@
 2026-12-03T06:44:00Z Trooper : chaque agent dit son humeur et pourquoi (score, question qui pèse, magasin en retard, heures d'ouverture restantes)
 2026-12-03T06:47:15Z Réclamation fournisseur : le formulaire trouve aussi les produits reliés par le catalogue du fournisseur (Cinnamon rolls, tartes 28 Ø…)
 2026-12-03T07:06:03Z Réclamation fournisseur : les photos partent en pièces jointes du panel (et la route qui les joint à une réclamation déjà déposée)
+2026-12-03T06:56:49Z Trooper : heures d'ouverture du réseau plus justes (médiane des magasins, heures qui comptent)

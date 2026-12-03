@@ -13,7 +13,7 @@ liens dans la description : au panel, la réclamation a 0 pièce jointe, et l'ER
 - Après `POST /material-complaints`, les photos partent en pièces jointes : `POST /material-complaints/{id}/attachments`,
   multipart, champ `attachments[]` — la route et le champ que l'app cuisine de TF Buddy emploie
   (`ThaiZu/TFB-Kitchen`, `src/app/Repositories/Complaint/ComplaintRepository.php`) ; refusé (4xx), une photo par envoi
-  sous `attachments`. Puis `POST /material-complaints/{id}/finalize-export`, sa réponse gardée au journal.
+  sous `attachments`. Puis `POST /material-complaints/{id}/finalize-export`, sa réponse rendue avec le résultat (`annexes.export`).
   Écart à la maquette : les liens RESTENT dans la description. Les pièces jointes ne s'envoient qu'une fois la réclamation
   créée, et le panel n'a pas de route pour réécrire son texte : sans les liens, un envoi raté laisserait le fournisseur
   sans aucune photo.
