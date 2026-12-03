@@ -208,5 +208,15 @@ ok(mstDestination(['master' => null]) === [null, null], 'déposé hors zone');
 ok(mstDestination([])[1] !== null, 'sans master : refusé');
 ok(mstDestination(['master' => 0])[1] !== null && mstDestination(['master' => 'x'])[1] !== null && mstDestination(['master' => 2.5])[1] !== null, 'identifiant illisible : refusé');
 
+$z = ['6000' => 1, '6040' => 1, '6220' => 1, '1300' => 2, '5000' => 3];
+$d = mstDeplacement(['6220', '6000', '6040', '5000', '5030'], $z, 2, 1);
+ok($d['poser'] === ['6220', '6000', '6040', '5000', '5030'], 'vers B : le magasin et toute sa chalandise');
+ok($d['retirer'] === ['6220', '6000', '6040', '5000'] && $d['pris'] === ['5000' => 3], 'vers B : retirés de A, 5000 pris à C');
+$d = mstDeplacement(['6220', '1300', '5030'], $z, 2, 1);
+ok($d['poser'] === ['6220', '5030'] && $d['retirer'] === ['6220'], 'déjà chez B : laissé');
+$d = mstDeplacement(['6220', '6000', '1300', '5030'], $z, null, 1);
+ok($d['retirer'] === ['6220', '6000'] && $d['poser'] === [], 'hors zone : seuls les codes de son Master sortent');
+ok(mstDeplacement(['5030'], $z, null, null) === ['retirer' => [], 'poser' => [], 'pris' => []], 'hors zone déjà : rien');
+
 echo "\n" . ($n - $ko) . " / $n\n";
 exit($ko ? 1 : 0);

@@ -513,3 +513,4 @@
 2026-12-03T18:18:36Z Franchisés Master : jauges sur le scoring, le bonus et les notes des tâches ; textes réduits au nécessaire
 2026-12-03T18:34:24Z Franchisés Master : toggle des magasins à ouvrir, comptés dans la rémunération prévue du Master au CA prévu
 2026-12-03T18:43:15Z Franchisés Master : glisser-déposer d'un magasin sur un Master (son code postal change de zone)
+2026-12-03T18:58:30Z Franchisés Master : le glisser-déposer emporte la zone de chalandise du magasin dans la zone du Master (à sa couleur)

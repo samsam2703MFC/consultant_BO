@@ -123,5 +123,8 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   cheptels, chaque mois et par an), au CA HT prévu par mois saisi (vide : la moyenne du réseau) ; éteint, il est montré
   sans être compté. La rémunération réelle reste celle des ventes.
 - **Glisser-déposer** (Sam, 03/12/2026 : « faire un drag and drop pour déplacer les magasins dans les Masters ») : dans
-  Zones & cheptels, une ligne de magasin (ouvert ou à ouvrir) se lâche sur un Master ou sur Hors zone Master ; son code
-  postal change de zone (la carte suit), avec tous les magasins de ce code (confirmation demandée s'il y en a plusieurs).
+  Zones & cheptels, une ligne de magasin (ouvert ou à ouvrir) se lâche sur un Master ou sur Hors zone Master. Puis
+  (« déplacer un magasin et sa zone de chalandise dans un Master, et donc sa zone de chalandise change de couleur ») :
+  le code postal du magasin et ceux de sa zone de chalandise passent dans la zone du Master, peints à sa couleur sur la
+  carte, avec les magasins de ces codes ; une confirmation les liste, et les codes pris à un troisième Master. Lâché
+  sur Hors zone Master, ceux de son Master sortent des zones.
