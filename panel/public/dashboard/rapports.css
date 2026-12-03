@@ -1,0 +1,27 @@
+/* Dashboard magasin › Les chiffres › Rapports (03/12/2026, rapports.js). La mise en page est celle de la Caisse
+ * (caisse.css, .cai-*) ; ici, ce qui est propre aux rapports (.rpt-*). Sobre : pas de badge, la couleur du texte dit
+ * l'état (vert atteint ou annulation, ocre moyen ou faible, bordeaux manqué ou correction, gris sans objectif). */
+.rpt-module { display: block; }
+/* Le résumé des corrections à gauche, le détail par mode de remboursement à droite. */
+.rpt-2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.rpt-2.rpt-2-egal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rpt-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 -2px; }
+.rpt-t h3 { margin: 0; }
+.rpt-fichiers .cai-btns { gap: 8px; }
+.rpt td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Les factures reportées : une carte par sens. */
+.rpt-sens { padding: 12px 14px; margin: 0; display: grid; gap: 8px; }
+.rpt-sens-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink); }
+/* Période, Ventes et marge. */
+.rpt-form { max-width: 760px; display: grid; gap: 10px; }
+.rpt-form .cai-rem { margin: 0; font-size: 14px; }
+.rpt-acts { min-height: 0; }
+.rpt-racc { font-size: 12px; color: var(--faint); }
+.rpt-racc .linklike { font-size: 12px; color: var(--muted); }
+.rpt-racc .linklike.rpt-on { color: var(--accent); text-decoration: underline; }
+/* Objectifs. */
+.rpt td.rpt-real { font-size: 14px; }
+.rpt-seuils { white-space: nowrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rpt-note { max-width: 1100px; margin-top: 2px; }
+@media (max-width: 1100px) { .rpt-2, .rpt-2.rpt-2-egal { grid-template-columns: 1fr; } }
+.rpt-ligne { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }

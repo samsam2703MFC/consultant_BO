@@ -91,6 +91,15 @@ function rptCorrections(array $s): array
         'nCreees' => (int) ($s['corrections_count_created'] ?? 0), 'nAnnulees' => (int) ($s['corrections_count_cancelled'] ?? 0), 'modes' => $modes];
 }
 
+/** Le résumé d'un jour ou d'un mois tel que TF Buddy le rend ; null s'il n'y en a pas (`data` vide, ou sans ventes). */
+function rptResumeDe($d): ?array
+{
+    $s = achObjet($d);
+    if ($s === null) { return null; }
+    foreach (['sales_before_corrections', 'sales_after_corrections', 'correction_financials', 'corrections_created'] as $k) { if (array_key_exists($k, $s)) { return $s; } }
+    return null;
+}
+
 /** Une mesure des objectifs (`targets/evaluation`) : réalisé, seuils, niveau, tendance, source. */
 function rptMesure(array $m): ?array
 {
@@ -125,7 +134,7 @@ function ep_rapports_jour(int $shop): array
     $date = rptJour($_GET['date'] ?? '') ?? (isset($_GET['date']) ? null : rptAujourdhui());
     if ($date === null) { http_response_code(400); return ['error' => 'un jour passé ou aujourd’hui']; }
     [$d, $r] = achLire('/shops/' . $shop . '/statistics/daily-summary?date=' . $date, 30);
-    $s = achObjet($d);
+    $s = rptResumeDe($d);
     if ($s === null) {
         if ($d !== null) { return ['ok' => true, 'date' => $date, 'corrections' => null]; }
         return rptRefus($r, 'le résumé du jour');
@@ -149,7 +158,7 @@ function ep_rapports_mois(int $shop): array
         return rptRefus($r, 'le résumé du mois');
     }
     $L = achListe($R['resume']);
-    $s = $L[0] ?? achObjet($R['resume']);
+    $s = rptResumeDe($L[0] ?? $R['resume']);
     // Les corrections faites plus tard sur les ventes de ce mois.
     $T = achObjet($R['tard']);
     $tard = null;
@@ -207,8 +216,9 @@ function ep_rapports_objectifs(int $shop): array
 /** Les fichiers de TF Buddy : type → [chemin, nom, format]. Null : type inconnu ou dates refusées (l'erreur dans $err). */
 function rptFichierDe(int $shop, string $type, array $Q, ?string &$err = null): ?array
 {
+    $err = 'document inconnu';
     $base = '/shops/' . $shop . '/reports/sales/';
-    if (str_starts_with($type, 'jour')) {
+    if (str_starts_with($type, 'jour-')) {
         $d = rptJour($Q['date'] ?? '');
         if ($d === null) { $err = 'un jour passé ou aujourd’hui'; return null; }
         return match ($type) {
@@ -219,7 +229,7 @@ function rptFichierDe(int $shop, string $type, array $Q, ?string &$err = null): 
             default => null,
         };
     }
-    if (str_starts_with($type, 'mois') || str_starts_with($type, 'reports')) {
+    if (str_starts_with($type, 'mois-') || str_starts_with($type, 'reports-')) {
         $m = rptMois($Q['mois'] ?? '');
         if ($m === null) { $err = 'un mois passé ou ce mois-ci, AAAA-MM'; return null; }
         return match ($type) {

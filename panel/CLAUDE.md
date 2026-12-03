@@ -168,10 +168,23 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   exige le compte du magasin. Le rail garde son nombre ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/preparation_sim.php` ; captures `docs/maquettes/preparation-tfb/code-*.png`. Tests :
   `php panel/bin/tests_preparation.php`.
+- **Rapports** (`src/rapports_tfb.php`, `public/dashboard/rapports.js` + `.css`, 03/12/2026, module 7 du transfert, « fais
+  tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
+  « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
+  effet net, après, en brut, TVA et net, et par mode de remboursement ; au mois, les corrections faites plus tard et les
+  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
+  de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
+  et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
+  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
+  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
+  du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
+  du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
+  `php panel/bin/tests_rapports.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
-  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) de la Production (liste de production) et des Commandes (fiche de production, fiches de préparation)
+  des Factures (facture et note de crédit FR/NL/EN, factures du mois) et des Produits (liste des prix, période, pertes) de la Production (liste de production) et des Commandes (fiche de production, fiches de préparation) et des Rapports (objectifs du mois)
   sont composées au gabarit A4 version A (`docs/DESIGN_SYSTEM.md` §13.4) depuis les données de TF Buddy, puis imprimées
   par le moteur du cockpit (`rapPdfRendu`, pied « Page n / N »). L'émetteur est la fiche du magasin dans TF Buddy, lue par
   liste blanche (`dmMagasinDe` : jamais le mot de passe de la boîte mail que la fiche porte). Une facture ou une note de
