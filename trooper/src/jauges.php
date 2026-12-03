@@ -602,7 +602,8 @@ function tr_jauge_mesurer(string $role, bool $frais = false): ?array {
     foreach ($mags as $nom => $x) { $s = round($x['s'] / $x['p'], 1); $parMag[] = ['magasin' => (string) $nom, 'score' => $s, 'humeur' => tr_echelle_humeur_de($e, $s)]; }
     usort($parMag, static fn($a, $b) => $a['score'] <=> $b['score']);
     $h = $score !== null ? tr_echelle_humeur_de($e, $score) : null;
-    $out = ['questions' => $res, 'score' => $score, 'humeur' => $h, 'ton' => $h ? $e[$h]['ton'] : '', 'magasins' => $parMag, 'le' => tr_maintenant(), 't' => time()];
+    // v 2 : l'objectif du jour en projection de fin de journée (03/12/2026) ; une mesure sans v le lisait en réalisé
+    $out = ['questions' => $res, 'score' => $score, 'humeur' => $h, 'ton' => $h ? $e[$h]['ton'] : '', 'magasins' => $parMag, 'le' => tr_maintenant(), 't' => time(), 'v' => 2];
     tr_reglage_ecrire("humeurs.mesure.$role", json_encode($out, JSON_UNESCAPED_UNICODE));
     return $out;
 }
@@ -827,7 +828,8 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
     $items = [];
     foreach ($qs as $q) $items[$q['cle']] = $q;
     $rep = array_values(array_filter((array) ($m['questions'] ?? []), static fn($x) => ($x['pct'] ?? null) !== null && ($x['poids'] ?? 0) > 0 && isset($items[$x['cle'] ?? ''])));
-    $dit = static function (array $x) use ($items): string {
+    $ancienne = (int) ($m['v'] ?? 0) < 2;
+    $dit = static function (array $x) use ($items, $ancienne): string {
         $it = $items[$x['cle']]['item'];
         if ($x['sorte'] === 'ouinon') {
             $n = (int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0);
@@ -836,6 +838,7 @@ function tr_humeur_phrase(string $role, ?array $m, ?int $maintenant = null): str
         $v = $x['valeur'];
         $val = $v === null ? '—' : number_format((float) $v, abs((float) $v) < 10 && round((float) $v, 1) != round((float) $v) ? 1 : 0, ',', ' ');
         if (($it['source'] ?? '') === 'objectif') {
+            if ($ancienne) return "on était à $val % de l'objectif du jour";   // mesurée avant la projection : le réalisé
             $fait = tr_objectif_jour();
             return "la journée finirait à $val % de l'objectif" . ($fait !== null ? " ({$fait['pct']} % fait)" : '');
         }
@@ -945,6 +948,8 @@ function tr_humeurs_rafraichir(int $max = 3, int $age = 3600): array {
         if (!tr_questions_ponderees($id)) continue;
         $m = json_decode((string) tr_reglage("humeurs.mesure.$id", ''), true);
         $t = is_array($m) ? (int) ($m['t'] ?? 0) : 0;
+        // une mesure d'avant la projection (sans v 2) d'un poste qui suit l'objectif du jour : refaite d'abord
+        if ($t && (int) ($m['v'] ?? 0) < 2 && array_filter(tr_questions_ponderees($id), static fn($q) => ($q['item']['source'] ?? '') === 'objectif')) $t = 1;
         if ($t < time() - $age) $vieux[$id] = $t;
     }
     asort($vieux);
