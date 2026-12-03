@@ -1,0 +1,60 @@
+# Audit des doublons du dashboard magasin — 03/12/2026
+
+Demande de Sam (03/12/2026) : « vérifie qu'il n'y a pas de double emploi dans tous ces modules et fonctions ».
+Portée : les modules 1 à 12 du transfert de TF Buddy (`panel/src/*_tfb.php`, `achats`, `caisse`, `factures`, et leurs
+écrans) face à ce que le dashboard avait déjà. Les trois cas graves ont été vérifiés dans le code.
+
+## A. Double emploi fonctionnel
+
+### Graves (vérifiés)
+
+| # | Doublon | Où | Le problème |
+|---|---|---|---|
+| 1 | **Demandes aux consultants** : Assistance › Mes demandes (module 11) et « ✉ Demande au bureau » de l'Assistant IA (15/11/2026) | `panel/src/assistance_tfb.php` (`/cases`) ; `consultant/src/helpdesk.php` (`ep_helpdesk_magasin`, `wr_helpdesk_magasin`), `dashboard.js` (helpdesk) | Les deux lisent et créent les mêmes demandes TF Buddy (`/cases`). Seule la Demande au bureau garde la ligne `con_hdk_demande` (passage du consultant, photos, urgence) : une demande faite depuis l'Assistance échappe au suivi du cockpit consultant. Comptes différents (cockpit pour l'une, magasin pour l'autre). |
+| 2 | **Demandes de livraison hors zone** : Boutique en ligne › Demandes de livraison (module 9) et les demandes « hors zone » de Livraison › Bureaux | `boutique_tfb.php` (`webshop-delivery-interests`, statut `management_status`) ; `bureaux_dev.php` (copie `panel_bureau_dev`, source `hors_zone`) | La même demande, l'original dans TF Buddy et une copie au cockpit, chacune avec son statut, sans synchronisation. |
+| 3 | **Production** : Modèle de la semaine et Retours (module 5, TF Buddy) à côté du Plan de production et de la Clôture du cockpit, dans la même page | `production_tfb.php` ; `production_flux.php` (`ceo_app_setting`) | Deux moteurs de « ce qu'il faut produire » (obligatoire à 1 pièce d'un côté, 2 de l'autre) et deux saisies de fin de journée (Clôture : reste et jeté ; Retours : rapprochement). |
+
+### À corriger
+
+4. **Le prix de vente s'écrit à deux endroits** : Produits › Tarifs (`produits_tfb.php`, compte du magasin, sans arrondi
+   ni trace) et « Adapter mon prix de vente » (`prix_produit.php`, arrondi à 5 cents, trace `panel_prix_modif`). Même
+   route TF Buddy (`PATCH /shops/{s}/products/{p}/price`).
+5. **Commandes, Liste et Préparation** : deux sources TF Buddy pour les mêmes commandes (`client-orders` ;
+   `franchise/dashboard`), deux états, « à produire » calculé deux fois ; le nombre au rail vient de la Liste.
+6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
+   coachs.
+7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
+8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
+9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
+
+### Acceptables (deux angles différents)
+
+Caisse › Corrections et Rapports Jour/Mois ; Stock (matières, Achats) et Stock (produits finis, Produits) ; Supports et
+Mon catalogue ; Rapports et Semaine/Mois/Année ; Factures et Trésorerie ; Caisse et ticket de fidélité ; Personnel
+(intégré à Mon équipe) ; **Redevances** (module 12 : la Trésorerie n'avait rien sur les redevances).
+
+## B. Doublons de code
+
+| Gain | Doublon | Proposition |
+|---|---|---|
+| Fort | L'ossature JS recopiée dans les 11 écrans (`esc`, `tfb`, `json`, `vuExpire`, `get`/`post`, `refus`/`attente`, « Connecter le compte ») | un client commun dans `tfb-magasin.js` (`DashTfb.client(shop, api)`) |
+| Fort | Deux familles d'appel à TF Buddy en PHP (`achTf`/`achLire`/`achEcrire` ; `btqMagasin`, `pstMagasin`) | un `panel/src/tfb_appel.php` : lire, écrire, sans magasin, échec, journal, document |
+| Moyen | Refus « sans magasin » écrit quatre fois ; `caiEchec`/`facEchec`/`pdtEchec`/`ptfEchec`/`prpEchec` ; `cpgErreur`/`astErreur` ; six `*Journal` | une fonction chacun, dans `tfb_appel.php` |
+| Moyen | Sept blocs « document » dans `shared/public/api/index.php` ; trois sorties CSV | une table de routes ; `dmCsv` seul ; `DashDoc.telecharger` exposé |
+| Faible | `cpgHttps`/`astHttps`, `cpgDonnees`/`btqDonnees`/`achObjet`, `cpgDate`/`achDate`, six décodeurs de data-URL | garder un seul de chaque |
+| Faible | `caisse.css` reprend 27 règles d'`achats.css` ; huit modules utilisent `.cai-*` | une feuille commune au préfixe neutre |
+
+**Déjà fait (03/12/2026, module 12)** : la vérification « le jeton est celui de ce magasin » est une seule fonction
+(`btqBonMagasin`, `btqShopDuJeton`), partagée par l'Assistance et les Redevances ; le contrôle de l'adresse Stripe
+(`btqStripeUrl`) est partagé par la Boutique en ligne et les Redevances.
+
+Aucune route n'est servie deux fois.
+
+## C. Décisions de Sam (03/12/2026)
+
+| # | Décision | Ce qui change |
+|---|---|---|
+| 1 | « Une seule voie » | Assistance › Mes demandes envoie par le helpdesk du cockpit (`wr_helpdesk_magasin` : la demande dans TF Buddy et sa ligne `con_hdk_demande`, passage, photos, urgence) ; « ✉ Demande au bureau » de l'Assistant IA ouvre l'onglet Assistance au lieu de son propre formulaire. |
+| 2 | « Un seul endroit : Livraison » | L'onglet Demandes de livraison quitte la Boutique en ligne ; Livraison › Bureaux lit l'original de TF Buddy (`webshop-delivery-interests`) et y écrit le statut (`management_status`). |
+| 3 | « Le Modèle alimente le Plan » | Le Plan de production part du Modèle de la semaine de TF Buddy ; la Clôture écrit aussi les Retours dans TF Buddy : une saisie, une règle (le nombre de pièces d'un obligatoire). |
+| 4–9 | « Maquettes puis code » | Modules 13 et 14 d'abord ; puis une maquette avant/après pour chaque correction 4 à 9, et la mise en commun du code (partie B, sans effet visible) avant la mise en ligne. |
