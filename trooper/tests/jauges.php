@@ -235,14 +235,14 @@ tr_reglage_ecrire('ouverture.jour', json_encode(['date' => date('Y-m-d'), 'quand
 $quatorze = strtotime(date('Y-m-d 14:00:00'));
 $bien = ['humeur' => 2, 'score' => 103, 'questions' => $mq(['j:objectif' => 98.0], ['j:objectif' => 98.0]), 'magasins' => []];
 $p1 = tr_humeur_phrase('directeur-financier', $bien, $quatorze);
-ok('ça va : « Tout va bien, on est à 98 % de l\'objectif du jour et il reste 5 h d\'ouverture. »', str_starts_with($p1, 'Tout va bien, ') && str_contains($p1, 'on est à 98 % de l\'objectif du jour')
+ok('ça va : « Tout va bien, la journée finirait à 98 % de l\'objectif et il reste 5 h d\'ouverture. » (la projection de fin de journée)', str_starts_with($p1, 'Tout va bien, ') && str_contains($p1, 'la journée finirait à 98 % de l\'objectif')
     && str_ends_with($p1, 'et il reste 5 h d\'ouverture.'), $p1);
 ok('avant l\'ouverture, après la fermeture', str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 06:10:00'))), 'ouverture à 7 h')
     && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 19:30:00'))), 'les magasins sont fermés')
     && str_contains(tr_humeur_phrase('directeur-financier', $bien, strtotime(date('Y-m-d 18:20:00'))), 'il reste 40 min d\'ouverture'));
-$mal = ['humeur' => 5, 'score' => 70, 'questions' => $mq([$cles[1] => 40.0, 'j:objectif' => 95.0], [$cles[1] => -18.0]), 'magasins' => [['magasin' => 'Halle', 'score' => 52.0, 'humeur' => 5], ['magasin' => 'Waterloo', 'score' => 99.0, 'humeur' => 3]]];
+$mal = ['humeur' => 5, 'score' => 70, 'questions' => $mq([$cles[1] => 40.0, 'j:objectif' => 70.0], [$cles[1] => -18.0, 'j:objectif' => 82.0]), 'magasins' => [['magasin' => 'Halle', 'score' => 52.0, 'humeur' => 5], ['magasin' => 'Waterloo', 'score' => 99.0, 'humeur' => 3]]];
 $p2 = tr_humeur_phrase('directeur-financier', $mal, $quatorze);
-ok('ça ne va pas : la question la plus basse, le magasin le plus en retard', str_starts_with($p2, 'Ça ne va pas du tout, « ') && str_contains($p2, ' : -18') && str_contains($p2, 'le plus en retard : Halle (52 %)')
+ok('ça ne va pas : l\'objectif d\'abord, puis la question la plus basse, le magasin le plus en retard', str_starts_with($p2, 'Ça ne va pas du tout, la journée finirait à 82 % de l\'objectif, et « ') && str_contains($p2, ' : -18') && str_contains($p2, 'le plus en retard : Halle (52 %)')
     && !str_contains($p2, '?') && !str_contains($p2, 'magasin par magasin'), $p2);
 ok('pas de question sur l\'objectif du jour : pas d\'heures d\'ouverture', !str_contains(tr_humeur_phrase('controle-qualite', ['humeur' => 1, 'score' => 120, 'questions' => [], 'magasins' => []], $quatorze), 'ouverture'));
 ok('pas mesuré : il le dit', str_contains(tr_humeur_phrase('directeur-financier', null), 'Pas encore mesuré'));
