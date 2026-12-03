@@ -509,3 +509,4 @@
 2026-12-03T16:49:27Z Franchisés Master v2 : 1 % par mois, 0,5 % sur l'année si scoring et objectif atteints ; scoring sur la page du Master
 2026-12-03T17:07:47Z Franchisés Master : Vue du Master dans le cockpit (le Master choisi dans une liste, sa page /masterzone/)
 2026-12-03T18:05:42Z Franchisés Master : bonus annuel de 0,5 % versé en une fois l'année suivante ; hors zone Master, CA moyen et cible
+2026-12-03T18:18:14Z Dashboard magasin › Marketing › QR codes : le webshop, Google Maps et l'avis Google du magasin, en PNG avec légende ou QR seul
