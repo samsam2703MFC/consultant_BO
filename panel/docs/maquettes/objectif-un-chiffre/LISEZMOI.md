@@ -56,3 +56,10 @@ pour « atteint »). Le budget du cockpit de décembre est de 80 000 € : l'Obj
 
 Tests : `php panel/bin/tests_rapports.php` (l'objectif du mois : seuil « atteint », sans mesure, sans seuil, à zéro, autre
 mesure, arrondi ; un mois illisible sans appel).
+
+
+## Annulé (03/12/2026)
+
+Sam : « le budget du cockpit reste ». Le code de cette maquette est retiré (revert de e12e8b8) : l'Objectif du jour,
+la semaine et le mois restent sur le budget du cockpit. Les captures « après » ne sont plus l'état du dashboard ; les
+« avant » le sont de nouveau.

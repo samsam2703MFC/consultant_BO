@@ -11,7 +11,7 @@ Portée : les modules 1 à 12 du transfert de TF Buddy (`panel/src/*_tfb.php`, `
 Décisions de Sam (03/12/2026) : 1 « Une seule voie », 2 « Un seul endroit : Livraison », 3 « Le Modèle alimente le
 Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquettes/hors-zone-un-endroit/`).
 **3 : fait** (`maquettes/modele-alimente-plan/`).
-**4 à 9 : faits** (`maquettes/prix-un-ecrivain/`, `commandes-un-etat/`, `objectif-un-chiffre/`, `taches-une-liste/`,
+**4, 5, 7, 8, 9 : faits** (`maquettes/prix-un-ecrivain/`, `commandes-un-etat/`, `taches-une-liste/`,
 `impayes-une-lecture/`, `campagnes-un-endroit/`).
 
 | # | Doublon | Où | Le problème |
@@ -37,9 +37,9 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    la vue ouverte, avec la même règle (`maquettes/commandes-un-etat/`).
 6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
    coachs.
-   → fait (03/12/2026) : l'objectif de chiffre d'affaires du mois de TF Buddy (seuil « atteint ») fait foi quand il existe ;
-   l'Objectif du jour et chaque objectif de jour en sont la part du jour (profil du budget), sinon le budget du cockpit ; la
-   source est dite ; les coachs inchangés (aucune cible sur le CA). `maquettes/objectif-un-chiffre/`.
+   → **annulé (03/12/2026, Sam : « le budget du cockpit reste »)** : l'Objectif du jour, la semaine et le mois
+   restent sur le budget du cockpit ; Rapports › Objectifs montre ceux de TF Buddy, en lecture, et le dit. Le code
+   du 03/12 (e12e8b8) est retiré ; ses captures restent dans `maquettes/objectif-un-chiffre/`.
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
    → fait (03/12/2026) : une liste ; une tâche du rappel qui est dans une checklist du jour est montrée sur sa ligne
    (« en retard de … », la source en gris), le bloc ne garde que les autres ; aucune tâche deux fois ; un jeton d'un autre

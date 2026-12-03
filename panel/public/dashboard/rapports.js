@@ -275,7 +275,7 @@
     const enCours = m === AUJ().slice(0, 7);
     const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))} : ${parts.map(p => `<span class="${p[3]}">${p[0]} ${pl(p[0], p[1], p[2])}</span>`).join(', ')}${enCours ? ' — le mois n’est pas fini : le réalisé est celui d’aujourd’hui.' : '.'}`);
     const mag = M.filter(x => x.groupe === 'magasin'), res2 = M.filter(x => x.groupe !== 'magasin');
-    const note = `<p class="cai-aide rpt-note">Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau (« Fixé par ») ; le magasin ne les change pas. Le chiffre d’affaires « atteint » est l’objectif du mois de tout le dashboard : l’« Objectif du jour » en est la part du jour (le profil des jours) ; sans objectif ici, c’est le budget du cockpit. Les coachs suivent leurs propres cibles (food cost, personnel, clients scannés…), pas ce chiffre. Le mois d’avant et la tendance sont ceux que TF Buddy calcule.</p>`;
+    const note = `<p class="cai-aide rpt-note">Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau (« Fixé par ») ; le magasin ne les change pas. L’« Objectif du jour » de l’Opérationnel est le budget du cockpit, pas la cible de chiffre d’affaires de TF Buddy. Le mois d’avant et la tendance sont ceux que TF Buddy calcule.</p>`;
     return tete(outils) + res
       + (mag.length ? titre('Ce qui dépend du magasin') + tableMesures(mag) : '')
       + (res2.length ? titre('Ce que le réseau fixe') + tableMesures(res2) : '') + note;

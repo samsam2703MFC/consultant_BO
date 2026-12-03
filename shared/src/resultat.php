@@ -509,9 +509,6 @@ function exPeriodeCalcul(): array
             $partTvaD = (float) ($tvaJ[$d]['part'] ?? 0.0);
             $ligne = ['date' => $d, 'jour' => $wd, 'court' => PJ_COURTS[$wd] . ' ' . (int) substr($d, 8, 2),
                 'objectif' => $obj !== null ? round($obj, 2) : null, 'ferme' => $ferme, 'passe' => $passe,
-                // La part du jour dans son mois (le poids du jour ÷ ceux des jours ouverts), même sans budget : le dashboard
-                // y répartit l'objectif du mois de TF Buddy (03/12/2026, audit des doublons, 6).
-                'part' => ($pj !== null && !$ferme && ($denom[$ym] ?? 0) > 0) ? round($pj['poids'][$wd] / $denom[$ym], 6) : null,
                 'ca' => $ouvert ? round($x['ca'], 2) : null, 'caHt' => $ouvert ? round($x['ca'] * (1 - $partTvaD), 2) : null,
                 'tickets' => $ouvert ? $x['tickets'] : null,
                 'aujourdhui' => $d === $auj];

@@ -167,8 +167,6 @@
     // Le dossier de formation (22/11/2026) : ce qu'il reste à faire, sur le bouton abricot ; ses nouveautés, sur le rail.
     if (!EMBED && !EMBED_PM) { lireAux('fc|' + S.shop, '/formation/continue/magasin?shop=' + encodeURIComponent(S.shop), force); }
     // Le rail du bureau (15/11/2026) : l'objectif du jour et la note Google, en haut du rail, sur tous les onglets.
-    // L'objectif du mois de TF Buddy (03/12/2026, audit des doublons, 6) : il fait foi quand il existe.
-    if (!EMBED && !EMBED_PM) { otfCharger(force); }
     if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux('avis', '/marketing/avis', force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
@@ -304,7 +302,7 @@
     if (S.vue === 'semaine' || S.vue === 'mois') { lireAux(cleS12(), cheminS12(), force); }
     // La frise des périodes (10/10/2026), au bureau : les jours, les semaines ou les mois autour de la période regardée.
     if (!EMBED && !estMobile()) {
-      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => { lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force); otfLire(ym, force); }); }
+      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force)); }
       if (S.vue === 'mois') { lireAux(clePerf(), cheminPerf(), force); }
     }
     // Le stock est vivant : il se relit avec la page, et la page se relit
@@ -384,110 +382,8 @@
   /* --- le magasin dans la réponse Résultat --------------------------------- */
   function magasin(d) {
     if (!d || !Array.isArray(d.magasins)) { return null; }
-    const m = d.magasins.find(x => String(x.shopId) === String(S.shop)) || null;
-    return m ? otfLigne(m, d) : null;
+    return d.magasins.find(m => String(m.shopId) === String(S.shop)) || null;
   }
-
-  /* --- Un seul chiffre d'objectif du mois (03/12/2026, audit des doublons, 6 ; docs/maquettes/objectif-un-chiffre) -------
-   * L'objectif du mois saisi dans TF Buddy (Rapports › Objectifs : le chiffre d'affaires, seuil « atteint ») fait foi quand
-   * il existe : chaque objectif de jour du Résultat (le budget du cockpit × la part du jour, son profil de jour) est refait
-   * avec lui, mois par mois, là où le magasin est lu (magasin()) ; les totaux de la période suivent. Un mois sans objectif
-   * dans TF Buddy, un mois à venir (TF Buddy ne l'évalue pas) ou le compte du magasin absent : le budget du cockpit. La
-   * source est dite en texte (otfSource). La part du jour vient du serveur (`objectifPartJour`, `part` de chaque jour) ;
-   * une réponse qui ne la porte pas encore se règle au prorata du budget du mois. */
-  const OTF = {}, OTF_LIT = {}, OTF_MEMO = new WeakMap();
-  const otfCle = ym => S.shop + '|' + ym;
-  const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 10000;
-  function otfConnecte() { return !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte); }
-  /** L'objectif du mois de TF Buddy (Rapports › Objectifs), lu une fois par mois et par magasin. */
-  function otfLire(ym, force) {
-    if (!/^\d{4}-\d{2}$/.test(ym) || ym > AUJ.slice(0, 7) || !otfConnecte()) { return; }
-    const k = otfCle(ym), shop = S.shop;
-    if (OTF_LIT[k] || (k in OTF && !force)) { return; }
-    OTF_LIT[k] = true;
-    window.DashTfb.entetes(shop, API)
-      .then(h => fetch(API + '/dashboard/rapports/objectifs?shop=' + encodeURIComponent(shop) + '&mois=' + ym, { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
-      .then(r => r.json().catch(() => ({})))
-      .then(d => {
-        if (d && d.magasinExpire && window.DashTfb.oublier) { window.DashTfb.oublier(shop); }
-        OTF[k] = d && d.ok && d.ca && +d.ca.montant > 0 ? { montant: +d.ca.montant, fixePar: d.ca.fixePar || null } : null;
-      })
-      .catch(() => { OTF[k] = null; })
-      .finally(() => { delete OTF_LIT[k]; rendre(); railMaj(avecRail()); });
-  }
-  function otfMontant(ym) { const x = otfConnecte() ? OTF[otfCle(ym)] : null; return x ? x.montant : null; }
-  /** Le budget du cockpit d'un mois, tel que le Résultat du jour le porte (la ligne brute) ; null sinon. */
-  function otfBudget(ym) {
-    const D = S.aux['jourM|' + S.date] || S.res['jour|' + S.date];
-    const m = D && Array.isArray(D.magasins) ? D.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
-    return m && String(D.date || S.date).slice(0, 7) === ym && m.objectifMois > 0 ? +m.objectifMois : null;
-  }
-  /** La part d'un jour dans son mois : celle du serveur, sinon son objectif au prorata du budget du mois. */
-  function otfPart(j, budget) {
-    if (j.part != null) { return +j.part; }
-    return j.objectif != null && budget > 0 ? j.objectif / budget : null;
-  }
-  /** Les jours d'une semaine ou d'une période, refaits avec l'objectif du mois de TF Buddy : [jours, changé]. */
-  function otfJours(J, budgetDe) {
-    let chg = false;
-    const L = J.map(j => {
-      if (!j || !j.date || j.ferme) { return j; }
-      const ym = j.date.slice(0, 7), t = otfMontant(ym), p = t != null ? otfPart(j, budgetDe(ym)) : null;
-      if (p == null) { return j; }
-      chg = true;
-      return Object.assign({}, j, { objectif: r2(t * p), objectifSource: 'tfbuddy' });
-    });
-    return [L, chg];
-  }
-  function otfJour(m, date) {
-    const ym = date.slice(0, 7), T = otfMontant(ym);
-    const budgetDe = y => y === ym && m.objectifMois > 0 ? +m.objectifMois : otfBudget(y);
-    let x = m;
-    if (T != null) {
-      const part = m.objectifPartJour != null ? +m.objectifPartJour
-        : (m.objectifMois > 0 && m.objectifJour != null ? m.objectifJour / m.objectifMois : (m.objectifPart != null ? m.objectifPart / 100 : (m.joursOuverts > 0 ? 1 / m.joursOuverts : null)));
-      if (part != null) {
-        const oj = r2(T * part);
-        x = Object.assign({}, m, { objectifJour: oj, objectifMois: T, objectifSource: 'tfbuddy', objectifBudget: m.objectifMois,
-          objectifAtteinte: oj > 0 ? r4((m.ca || 0) / oj) : null, projectionAtteinte: m.projection != null && oj > 0 ? r4(m.projection / oj) : null });
-        if (m.clientsBase === 'comptoir' && m.caComptoir != null && m.panierComptoir) { const e = m.caComptoir - oj; x.ecartComptoir = r2(e); x.clientsManquants = Math.round(-e / m.panierComptoir); }
-      }
-    }
-    if (Array.isArray(m.semaine)) {
-      const [sem, chg] = otfJours(m.semaine, budgetDe);
-      if (chg) { x = Object.assign(x === m ? Object.assign({}, m) : x, { semaine: sem }); }
-    }
-    return x;
-  }
-  function otfPeriode(m) {
-    const [J, chg] = otfJours(m.jours, otfBudget);
-    if (!chg) { return m; }
-    let o = 0, a = 0, pr = 0, n = 0, tout = true;
-    J.forEach(j => { if (!j || j.objectif == null) { return; } n++; o += j.objectif; if (j.passe) { a += j.objectif; } else { pr += j.objectif; } if (j.objectifSource !== 'tfbuddy') { tout = false; } });
-    const x = Object.assign({}, m, { jours: J, objectif: n ? r2(o) : null, objectifSource: tout ? 'tfbuddy' : 'tfbuddy-budget' });
-    if ('attendu' in m) {
-      const re = m.realise || 0;
-      Object.assign(x, { attendu: n ? r2(a) : null, prevu: n ? r2(pr) : null, reste: n ? r2(o - re) : null, ecart: n ? r2(re - a) : null, atteinte: n && a > 0 ? r4(re / a) : null });
-      if ('clientsManquants' in m) { x.clientsManquants = x.ecart != null && m.panier > 0 ? Math.round(-x.ecart / m.panier) : null; }
-    }
-    return x;
-  }
-  /** La ligne du magasin, ses objectifs refaits avec TF Buddy quand il en a (gardée tant que rien ne change). */
-  function otfLigne(m, d) {
-    if (!otfConnecte() || !Object.keys(OTF).some(k => k.startsWith(S.shop + '|') && OTF[k])) { return m; }
-    const sig = JSON.stringify(OTF) + '|' + otfBudget((S.date || '').slice(0, 7));
-    const memo = OTF_MEMO.get(m);
-    if (memo && memo.sig === sig) { return memo.x; }
-    const x = Array.isArray(m.jours) ? otfPeriode(m) : ('objectifJour' in m || Array.isArray(m.semaine) ? otfJour(m, String(d.date || S.date)) : m);
-    OTF_MEMO.set(m, { sig, x });
-    return x;
-  }
-  /** D'où vient l'objectif, en mots. */
-  function otfSource(src) {
-    return { tfbuddy: 'objectif du mois de TF Buddy', 'tfbuddy-budget': 'objectif du mois de TF Buddy et budget du cockpit', budget: 'budget du cockpit', theorique: 'CA théorique de l’étude' }[src] || '';
-  }
-  /** Les mois dont le dashboard regarde l'objectif : celui de la date et celui du lundi de sa semaine. */
-  function otfCharger(force) { [S.date.slice(0, 7), bornesSemaine()[0].slice(0, 7)].forEach(ym => otfLire(ym, force)); }
   function nomShop() {
     const s = S.stores.find(x => String(x.id) === String(S.shop));
     return s ? s.nom : ('Magasin ' + S.shop);
@@ -1174,7 +1070,7 @@
   /** La semaine vue depuis le jour : le retard, et les sept barres. */
   function murSemaineResume() {
     const d = S.aux['sem|' + bornesSemaine()[0]];
-    const m = magasin(d);
+    const m = d && Array.isArray(d.magasins) ? d.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
     if (!m) { return murC('La semaine', '…', 'lecture de la semaine…'); }
     const av = m.ecart != null && m.ecart >= 0;
     const J = Array.isArray(m.jours) ? m.jours : null;
@@ -4023,7 +3919,7 @@
       aria: 'Résumé du jour', v: fE(ca),
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
       q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
-      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}${otfSource(m.objectifSource) ? ' (' + esc(otfSource(m.objectifSource)) + ')' : ''}` : 'pas d’objectif du jour',
+      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
       lev, L, titre: 'À corriger', ok: pret ? 'Rien à corriger pour l’instant.' : ''
@@ -8281,7 +8177,7 @@
     const proj = auj && m.projection != null ? 100 * m.projection / m.objectifJour : null;
     return `<button type="button" class="db-rcarte" data-vue="ops">${tete(auj ? 'en direct' : esc(fD(S.date)))}<div class="v">${fP0(pct)}<small>de ${fE(m.objectifJour)}</small></div>
       <div class="db-rech"><i class="${pct >= 100 ? 'ok' : 'att'}" style="width:${Math.min(100, pct).toFixed(1)}%"></i>${proj != null ? `<b style="left:${Math.min(100, proj).toFixed(1)}%${proj >= 100 ? ';margin-left:-2px' : ''}"></b>` : ''}</div>
-      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div>${otfSource(m.objectifSource) ? `<div class="s">${esc(otfSource(m.objectifSource))}</div>` : ''}</button>`;
+      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div></button>`;
   }
   /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. */
   function railGoogle() {
@@ -9880,7 +9776,7 @@
     const att = sansO || !m.attendu ? null : 100 * m.realise / m.attendu;
     const proj = sansO || !m.attendu ? null : m.realise / m.attendu * m.objectif;
     const repere = enCours ? m.attendu : m.objectif, A = att == null ? null : atteinte(att);
-    const srcO = esc(otfSource(m.objectifSource) || m.objectifSource || '');
+    const srcO = m.objectifSource === 'budget' ? 'budget validé' : (m.objectifSource === 'theorique' ? 'CA théorique de l’étude' : esc(m.objectifSource || ''));
     const per = sem ? 'semaine' : 'mois';
     const L = [], va = id => `data-ac="${id}"`;
     if (enCours && A && A.sig !== 'green') { L.push({ sig: A.sig, txt: `En retard de ${fE(m.attendu - m.realise)} sur l’attendu`, attr: va('qb-jours') + ' title="les jours face à leur objectif"' }); }
@@ -10270,7 +10166,7 @@
       let attente = false;
       [...new Set(W.flat().map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = magasin(P);
+        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le CA de la semaine n'est plus répété ici (26/11/2026) : il est dans sa case et dans le résumé.
@@ -10289,7 +10185,7 @@
       let attente = false;
       [...new Set(J.map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = magasin(P);
+        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le jour regardé prend le chiffre en direct de la page (/exploitation/jour, relu toutes les 2 min) :

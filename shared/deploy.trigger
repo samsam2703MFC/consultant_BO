@@ -520,3 +520,4 @@
 2026-12-03T19:38:51Z Franchisés Master : les provinces à cocher au-dessus de la carte de Zones & cheptels
 2026-12-03T19:51:04Z Franchisés Master : le bonus annuel devient trimestriel (0,5 % du CA HT du trimestre, versé le mois suivant)
 2026-12-03T20:13:32Z Dashboard magasin : le transfert de TF Buddy, modules 8 à 14 (Mon équipe, Tâches en retard, Boutique en ligne, Campagnes et Supports, Assistance, Redevances, Réglages, Rechercher et Notifications), l'audit des doublons 1 à 9 et la mise en commun du code, l'audit des envois (plus de rejeu d'une écriture)
+2026-12-03T20:30:57Z Dashboard magasin : l'Objectif du jour, la semaine et le mois restent sur le budget du cockpit (Sam : « le budget du cockpit reste ») ; l'objectif de TF Buddy reste lu dans Rapports › Objectifs

@@ -207,18 +207,6 @@ $r = lit('objectifs', ['mois' => '2026-11']);
 verifie('objectifs : toujours avec l’année et le mois', $GLOBALS['lus'] === ['/panel/shops/3/targets/evaluation?year=2026&month=11'], json_encode($GLOBALS['lus']));
 verifie('objectifs : dans l’ordre des mesures', ($r['ok'] ?? false) && array_column($r['mesures'], 'cle') === ['b2b_clients_count', 'avg_ticket', 'shop_cost_pct']);
 verifie('objectifs : le résumé par niveau', $r['resume']['bad'] === 1 && $r['resume']['medium'] === 1 && $r['resume']['no_target'] === 1 && $r['resume']['good'] === 0);
-verifie('objectifs : sans mesure de chiffre d’affaires, pas d’objectif du mois (le budget du cockpit)', array_key_exists('ca', $r) && $r['ca'] === null);
-// Un seul chiffre d'objectif du mois (03/12/2026, audit des doublons, 6) : le seuil « atteint » du chiffre d'affaires.
-$GLOBALS['rep']['GET /panel/shops/3/targets/evaluation?year=2026&month=10'] = [200, ['success' => true, 'data' => array_merge($ev, [
-    ['metric' => 'revenue', 'unit' => 'amount', 'realized' => 61213, 'target' => ['t1' => 66000, 't2' => 60000, 't3' => 54000], 'level' => 'medium', 'source' => 'consultant']])]];
-$r = lit('objectifs', ['mois' => '2026-10']);
-verifie('objectifs : l’objectif du mois est le seuil « atteint » du chiffre d’affaires, et qui l’a fixé', ($r['ca'] ?? null) === ['montant' => 66000.0, 'fixePar' => 'le consultant'], json_encode($r['ca'] ?? null));
-verifie('objectif du mois : une mesure sans seuil → aucun', rptObjectifCa([rptMesure(['metric' => 'revenue', 'target' => null])]) === null);
-verifie('objectif du mois : un seuil nul → aucun', rptObjectifCa([rptMesure(['metric' => 'revenue', 'target' => ['t1' => 0, 't2' => 0, 't3' => 0]])]) === null);
-verifie('objectif du mois : une autre mesure n’en tient pas lieu', rptObjectifCa([rptMesure(['metric' => 'avg_ticket', 'target' => ['t1' => 13, 't2' => 12, 't3' => 11]])]) === null);
-verifie('objectif du mois : arrondi au cent', rptObjectifCa([rptMesure(['metric' => 'revenue', 'target' => ['t1' => '70000.456', 't2' => 1, 't3' => 1], 'source' => 'admin'])]) === ['montant' => 70000.46, 'fixePar' => 'le réseau']);
-$r = lit('objectifs', ['mois' => '2026-1']);
-verifie('objectifs : un mois illisible → 400, rien n’est demandé à TF Buddy (sans mois, il rend 500)', http_response_code() === 400 && $GLOBALS['lus'] === []);
 $GLOBALS['jeton'] = null;
 $r = lit('objectifs', ['mois' => '2026-11']);
 verifie('objectifs sans le compte du magasin : refus, à connecter', !($r['ok'] ?? false) && !empty($r['refus']) && http_response_code() === 403, json_encode([http_response_code(), $r]));
