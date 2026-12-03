@@ -137,7 +137,15 @@ ok('… lu en markdown : le titre, le tableau (en-tête et magasins), le texte, 
     && str_contains($rc, '| Waterloo | 61 % | 40 % |') && str_contains($rc, 'Waterloo & ses photos') && !str_contains($rc, 'color:red'), $rc);
 // Les 5 humeurs par seuils (29/11/2026, « seuil haut, bas, et on divise par 5 ») : l'assistant, sur l'objectif du jour.
 $m = tr_jauge_mesurer('assistant-direction', true);
-ok('l\'assistant : 87 % de l\'objectif du jour (points 110 / 90) → 80,5 % ; les tâches d\'hier (Halle 100, Waterloo 71 ; points 100 / 80, poids 2) → 93,3 % ; score (80,5 + 93,3 × 2) ÷ 3 = 89 % → H4',
-    ($m['questions'][0]['valeur'] ?? null) === 87.0 && ($m['questions'][0]['pct'] ?? null) === 80.5 && ($m['questions'][1]['pct'] ?? null) === 93.3 && ($m['score'] ?? null) === 89.0 && ($m['humeur'] ?? null) === 4
-    && str_contains(tr_jauge_texte('assistant-direction'), '[[bilan:h4]]'), json_encode($m, JSON_UNESCAPED_UNICODE));
+// Jugé sur la PROJECTION de fin de journée (03/12/2026, Sam : « oui, juge sur la projection de fin de journée ») : 87 % fait, mais
+// Halle finirait à 660 / 600 et Waterloo à 400 / 400 ; Braine, sans vente encore, est laissé de côté.
+$pj = tr_projection_jour();
+ok('la projection du réseau : 1 060 € projetés sur 1 000 € d\'objectif (106 %), magasin par magasin, sans le magasin qui n\'a pas encore vendu',
+    ($pj['pct'] ?? null) === 106 && ($pj['magasins'] ?? null) == ['Halle' => 110, 'Waterloo' => 100] && ($pj['objectif'] ?? null) == 1000, json_encode($pj, JSON_UNESCAPED_UNICODE));
+ok('l\'assistant : la journée finirait à 106 % de l\'objectif (points 110 / 90) → 109 % ; les tâches d\'hier (Halle 100, Waterloo 71 ; points 100 / 80, poids 2) → 93,3 % ; score (109 + 93,3 × 2) ÷ 3 = 98,5 % → H3',
+    ($m['questions'][0]['valeur'] ?? null) === 106.0 && ($m['questions'][0]['pct'] ?? null) === 109.0 && ($m['questions'][1]['pct'] ?? null) === 93.3 && ($m['score'] ?? null) === 98.5 && ($m['humeur'] ?? null) === 3
+    && str_contains(tr_jauge_texte('assistant-direction'), '[[bilan:h3]]'), json_encode($m, JSON_UNESCAPED_UNICODE));
+$ph = tr_humeur_phrase('assistant-direction', $m, strtotime(date('Y-m-d 14:00:00')));
+ok('sa phrase : « Ça tient, la journée finirait à 106 % de l\'objectif (87 % fait)… et il reste 5 h d\'ouverture »', str_starts_with($ph, 'Ça tient, la journée finirait à 106 % de l\'objectif (87 % fait)')
+    && str_ends_with($ph, 'il reste 5 h d\'ouverture.'), $ph);
 echo "\n$ok réussis, $ko échoués\n";

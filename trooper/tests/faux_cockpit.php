@@ -18,6 +18,17 @@ if ($chemin === '/consulant_bo/api/cockpit/exploitation/periode') {
         ['date' => date('Y-m-d'), 'objectif' => 1000, 'ca' => 870, 'passe' => true, 'aujourdhui' => true]]]]);
     exit;
 }
+// Le jour magasin par magasin (/exploitation/jour) : la projection de fin de journée (réalisé + ce que les heures restantes
+// rapportent d'habitude) et les heures habituelles. Halle 500 + 160 = 660 € sur 600 (110 %), Waterloo 370 + 30 = 400 € sur
+// 400 (100 %), Braine sans vente encore (pas de projection, laissé de côté) : le réseau finirait à 1 060 / 1 000 = 106 %.
+if ($chemin === '/consulant_bo/api/cockpit/exploitation/jour') {
+    echo json_encode(['magasins' => [
+        ['shopId' => '12', 'magasin' => 'Halle', 'ouvert' => true, 'ca' => 500, 'objectifJour' => 600, 'projectionReste' => 160, 'ouvertureHabituelle' => 7, 'fermetureHabituelle' => 19],
+        ['shopId' => '14', 'magasin' => 'Waterloo', 'ouvert' => true, 'ca' => 370, 'objectifJour' => 400, 'projectionReste' => 30, 'ouvertureHabituelle' => 7, 'fermetureHabituelle' => 18],
+        ['shopId' => '15', 'magasin' => 'Braine', 'ouvert' => true, 'ca' => 0, 'objectifJour' => 500, 'projectionReste' => null, 'ouvertureHabituelle' => 8, 'fermetureHabituelle' => 19],
+        ['shopId' => '16', 'magasin' => 'Wavre', 'ouvert' => false]]]);
+    exit;
+}
 // Le trafic par semaine d'un magasin (/ventes/semaines?shop=) : Halle 1 200 clients, Waterloo 800 (contrôles automatiques).
 if ($chemin === '/consulant_bo/api/cockpit/ventes/semaines') {
     $t = ['12' => 1200, '14' => 800][(string) ($_GET['shop'] ?? '')] ?? null;
