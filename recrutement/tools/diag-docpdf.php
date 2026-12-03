@@ -38,7 +38,7 @@ foreach ($FIX as $i => $html) {
         preg_match('/width="([\d.]+)" height="([\d.]+)"/', $p, $wh);
         $W = (float) ($wh[1] ?? 595); $H = (float) ($wh[2] ?? 842);
         $texte = strip_tags($p);
-        if (stripos($texte, 'Paraphe') === false) $sans[] = $k + 1;
+        if (stripos($texte, 'Paraphe') === false && stripos($texte, 'Paraaf') === false) $sans[] = $k + 1;
         if (!preg_match('#\b' . ($k + 1) . '\s*/\s*' . $n . '\b#', $texte)) $num[] = $k + 1;
         if (preg_match_all('/xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)"/', $p, $ws, PREG_SET_ORDER)) {
             foreach ($ws as $w) if ((float) $w[3] > $W - 2 || (float) $w[1] < 2 || (float) $w[4] > $H - 2) $hors++;
@@ -74,7 +74,7 @@ if ($pdf !== null) {
     $pp = preg_split('#<page #', (string) @shell_exec('pdftotext -bbox ' . escapeshellarg($f) . ' - 2>/dev/null'));
     array_shift($pp);
     $sans = [];
-    foreach ($pp as $k => $p) if (stripos(strip_tags($p), 'Paraphe') === false) $sans[] = $k + 1;
+    foreach ($pp as $k => $p) if (stripos(strip_tags($p), 'Paraphe') === false && stripos(strip_tags($p), 'Paraaf') === false) $sans[] = $k + 1;
     echo '    dossier — sans paraphe : ' . ($sans ? implode(',', array_slice($sans, 0, 12)) : 'aucune') . "\n";
     foreach ([1, 2] as $pnum) {
         $base = $tmp . '/diagpdf-' . getmypid() . "-d-$pnum";
