@@ -111,6 +111,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+- **Caisse** (`src/caisse.php`, `public/dashboard/caisse.js`, 03/12/2026, module 2 du transfert, maquette
+  `docs/maquettes/caisse` validée : « ok fait tout ») : une entrée de Les chiffres, après Année, avec trois onglets repris
+  du panel TF Buddy — **Tickets** (les tickets d'un jour, le détail, le reçu ou la facture PDF, la remarque, rattacher un
+  client et « facture requise », Corriger), **Corrections** (rendre une partie d'un ticket, en espèces, carte ou webshop,
+  avec un motif ; la liste du mois, le PDF, l'annulation avec un motif) et **Contrôle** (les paires de tickets semblables,
+  ouvert sur « Paiement différent » ; « Analyser » à la main ; À vérifier, Fausse alerte, Vérifiée, Confirmer). Tout est
+  lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du magasin. Un ticket facturé,
+  à facturer ou différé ne se corrige pas ici. Le rail compte en bordeaux les paires à vérifier (30 jours). Pas au
+  téléphone. Banc : `docs/maquettes/clients-panel/banc/caisse_sim.php` ; captures `docs/maquettes/caisse/code-*.png`.
+  Tests : `php panel/bin/tests_caisse.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

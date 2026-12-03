@@ -213,12 +213,13 @@
      résumé. « / » met le curseur dans la recherche, Entrée ouvre le premier résultat, Échap l'efface. */
   var VNIV = { page: { fr: 'Page', nl: 'Pagina' }, onglet: { fr: 'Onglet', nl: 'Tabblad' }, fonction: { fr: 'Fonction', nl: 'Functie' } };
   // Les sections et les pages du rail du dashboard, dans son ordre (panel/public/dashboard/dashboard.js, RAIL). Le
-  // 03/12/2026 (étape 1 du transfert de TF Buddy) : Production, Livraison, Achats › Réclamations, « Se former et aide ».
+  // 03/12/2026 (étape 1 du transfert de TF Buddy) : Production, Livraison, Achats › Réclamations, « Se former et aide » ;
+  // module 2 (03/12/2026) : Les chiffres › Caisse.
   var VSECTIONS = [
     { s: { fr: 'En haut du rail', nl: 'Bovenaan' }, p: [['boite', 'Boîte mail'], ['assistant', 'Assistant IA']] },
     { s: { fr: 'La journée', nl: 'De dag' }, p: [['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['primes', 'Primes']] },
     { s: { fr: 'Livraison', nl: 'Levering' }, p: [['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux']] },
-    { s: { fr: 'Les chiffres', nl: 'De cijfers' }, p: [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['tresorerie', 'Trésorerie']] },
+    { s: { fr: 'Les chiffres', nl: 'De cijfers' }, p: [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['caisse', 'Caisse'], ['tresorerie', 'Trésorerie']] },
     { s: { fr: 'Vendre', nl: 'Verkopen' }, p: [['analyse', 'Analyse'], ['produits', 'Produits'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence']] },
     { s: { fr: 'Achats', nl: 'Aankopen' }, p: [['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations']] },
     { s: { fr: 'Marketing', nl: 'Marketing' }, p: [['marketing', 'Mon marketing'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande']] },

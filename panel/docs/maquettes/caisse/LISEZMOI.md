@@ -1,6 +1,7 @@
 # Caisse : module 2 du transfert de TF Buddy
 
-**Statut : à valider** (maquette du 03/12/2026). Rien n'est codé : la maquette attend la réponse aux questions en bas.
+**Statut : validée et codée** (maquette du 03/12/2026 ; « ok fait tout » le même jour). Le code et ses captures : la
+section « Le code » en bas. Les décisions : « Tranché », juste au-dessus.
 
 Le plan validé le 03/12/2026 (`../rail-transfert-tfb/LISEZMOI.md`) donne au groupe **Les chiffres** une entrée nouvelle,
 **Caisse**, rangée après Année, avant Trésorerie. Ses trois onglets reprennent trois écrans du panel TF Buddy (dépôt
@@ -90,3 +91,45 @@ connecté au dashboard (son employé signe la correction), et le code se fera su
    main, ou la lancer à chaque ouverture de Contrôle sur les jours pas encore analysés ?
 5. **Le rail** : compter les paires à vérifier en bordeaux sur Caisse ?
 6. **Au téléphone** : Caisse reste au bureau (rien au téléphone) ?
+
+## Tranché (03/12/2026)
+
+« ok fait tout » : les six propositions sont retenues.
+
+1. **Rattacher un client et « facture requise »** se font dans Caisse › Tickets, comme dans TF Buddy. Factures (module 3)
+   reprendra les tickets à facturer.
+2. **Corriger un ticket et annuler une correction** se font au dashboard, avec un motif obligatoire. Le ticket ne change
+   pas : la correction s'ajoute, avec son numéro et son PDF. Un ticket facturé, à facturer ou en paiement différé ne se
+   corrige pas ici (une note de crédit, dans Factures).
+3. **Le Contrôle s'ouvre sur « Paiement différent »** : les mêmes produits payés autrement.
+4. **L'analyse se lance à la main** (« Analyser », une période de 31 jours au plus, une fenêtre de 1 à 15 minutes).
+5. **Le rail compte en bordeaux** les paires à vérifier (celles des 30 derniers jours), avec le compte du magasin
+   connecté.
+6. **Caisse n'est pas au téléphone** : sur un téléphone, `?vue=caisse` ouvre la journée.
+
+## Le code (03/12/2026)
+
+- **Serveur** : `panel/src/caisse.php` (routes `/dashboard/caisse/*`, relayées par `shared/public/api/index.php`). Tout
+  est lu et écrit dans TF Buddy, avec le compte du magasin d'abord ; rien n'est gardé au cockpit. Les lectures :
+  `GET /dashboard/caisse/{tickets, ticket, a-corriger, clients, corrections, correction, controle, compte}` et
+  `GET …/document` (le reçu ou la facture, la correction, le rapport du Contrôle : le PDF de TF Buddy, tel quel). Les
+  écritures : `POST /dashboard/caisse/{rattacher, facture, remarque, corriger, annuler, analyser, statut}`. Chaque
+  écriture exige le compte du magasin (son employé signe la correction) ; sans lui, elle n'est pas envoyée et l'écran dit
+  de le connecter. Le serveur vérifie que le ticket ou la correction est bien du magasin (sinon 404), que le client
+  rattaché est un de ses clients, et relit ce qui reste à rendre avant d'envoyer une correction (quantités entières, pas
+  plus que le reste, les unités payées d'abord, une clé d'idempotence par correction). Le Contrôle et les routes
+  `/panel/…` ne répondent qu'au compte du magasin.
+- **Écran** : `panel/public/dashboard/caisse.js` et `caisse.css` (`window.DashCaisse`), monté par `dashboard.js` pour
+  l'entrée Caisse de Les chiffres (`?vue=caisse`, onglet `&ca=tickets|corrections|controle`). Pas de badge : la couleur
+  du texte dit l'état (vert : réglée, vérifiée ; ocre : à vérifier, différé ; bordeaux : payé autrement, à traiter ;
+  bleu : corrigé).
+- **Pas encore codé** : la facture elle-même (module 3, Factures) ; les filtres du Contrôle par personne et par sévérité.
+- **Banc** : `panel/docs/maquettes/clients-panel/banc/caisse_sim.php` (TF Buddy simulé : les vrais tickets de
+  `tickets-gosselies.json`, décalés pour finir aujourd'hui ; le paiement, la caisse, la personne, les clients, les
+  corrections et le statut des paires sont fictifs ; les écritures sont notées dans `banc-caisse-ecrit.json` du dossier
+  temporaire ; `GET /banc/caisse-raz` remet à zéro).
+- **Captures** : `capturer-code.cjs` → `code-1-tickets.png` … `code-10-apres-analyser.png` (le vrai dashboard, Caisse
+  branchée sur le banc avec le compte du magasin, le reste lu en production, en lecture seule) : les tickets du jour, un
+  ticket ouvert, rattaché à une entreprise avec « facture requise », une correction et son enregistrement, les
+  corrections du mois, le Contrôle sur « Paiement différent », une paire comparée, puis Analyser et le rail à 7.
+- **Tests** : `php panel/bin/tests_caisse.php`.
