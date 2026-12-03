@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T18:44:13Z",
+ "genere": "2026-12-03T18:53:25Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -558,7 +558,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:943",
+     "source": "panel/src/clients_panel.php:947",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     },
     {
@@ -567,7 +567,7 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:841",
+     "source": "panel/src/achats.php:845",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     },
     {
@@ -585,7 +585,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:388",
+     "source": "panel/src/factures.php:391",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     },
     {
@@ -642,7 +642,7 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:841",
+     "source": "panel/src/achats.php:845",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
@@ -663,7 +663,7 @@
      ],
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
-     "source": "panel/src/achats.php:841",
+     "source": "panel/src/achats.php:845",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur)."
     }
    ]
@@ -1451,7 +1451,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1481,7 +1481,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:943",
+     "source": "panel/src/clients_panel.php:947",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
@@ -1502,7 +1502,7 @@
      ],
      "chemin": "/dashboard/clients/bureaux/pdf",
      "handler": "ep_clients_bureaux_pdf",
-     "source": "panel/src/clients_panel.php:943",
+     "source": "panel/src/clients_panel.php:947",
      "resume": "shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure {catalog, offer_ids}), tel quel."
     }
    ]
@@ -1523,7 +1523,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1544,7 +1544,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1565,7 +1565,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1588,7 +1588,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1609,7 +1609,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1630,7 +1630,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1651,7 +1651,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1672,7 +1672,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1693,7 +1693,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -1714,7 +1714,7 @@
      ],
      "chemin": "/dashboard/clients…",
      "handler": "pclRoute",
-     "source": "panel/src/clients_panel.php:1218",
+     "source": "panel/src/clients_panel.php:1222",
      "resume": ""
     }
    ]
@@ -2247,7 +2247,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:388",
+     "source": "panel/src/factures.php:391",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -2268,7 +2268,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:388",
+     "source": "panel/src/factures.php:391",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -3830,7 +3830,7 @@
      ],
      "chemin": "/production/flux/suivi",
      "handler": "ep_production_flux_suivi",
-     "source": "panel/src/production_flux.php:774",
+     "source": "panel/src/production_flux.php:889",
      "resume": "la validation des cuissons et la surveillance heure par heure : pour chaque produit, le stock à la fin de chaque heure passée (report + sorti − vendu) et projeté pour les heures à venir (6 derniers mêmes jours), l'heure du premier manque et le conseil."
     }
    ]

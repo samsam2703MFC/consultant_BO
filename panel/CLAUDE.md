@@ -164,7 +164,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ventes, revendable ou jeté, avec une raison). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une
   écriture exige le compte du magasin. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/production_sim.php` ; captures `docs/maquettes/production-tfb/code-*.png`. Tests :
-  `php panel/bin/tests_production.php`.
+  `php panel/bin/tests_production.php`. **Le Modèle alimente le Plan** (03/12/2026, audit des doublons, doublon 3 ;
+  `docs/maquettes/modele-alimente-plan`) : avec le compte du magasin (l'application `/production` prend le jeton au
+  dashboard, `DashTfb.entetes`), le Plan de production part du Modèle de la semaine (`pfModele`, `pfAvecModele` : la
+  quantité du jour d'un produit, répartie heure par heure comme il se vend, sans sécurité ni ajustement J−7 ; 0 le
+  retire du jour ; « modèle N » sous son nom) ; les autres produits gardent la moyenne des derniers mêmes jours. La
+  Clôture valide aussi le rapprochement du jour de TF Buddy (`pfVersRetours` : ses comptages font foi, version lue, clé
+  d'opération ; un produit à recompter, sans comptage ou qui laisserait un stock négatif : rien n'est validé, c'est dit,
+  Retours). Une règle pour les obligatoires : 1 pièce (`PF_MIN_OBLIG`, 2 jusque-là).
 - **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
   03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
   (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de

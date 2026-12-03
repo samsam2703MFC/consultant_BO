@@ -37,7 +37,9 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
+/** Le magasin du jeton (boutique_tfb.php) : celui que porte la charge. */
+function btqShopDuJeton(): ?int { return $GLOBALS['jeton'] === null ? null : (int) ($GLOBALS['shopJeton'] ?? 3); }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -53,6 +55,7 @@ require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
 require __DIR__ . '/../src/caisse.php';
 require __DIR__ . '/../src/production_tfb.php';
+require __DIR__ . '/../src/production_flux.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -276,6 +279,66 @@ $GLOBALS['jeton'] = 'j';
 [$r, $code] = ecrit('inconnue', ['date' => '2026-12-03']);
 verifie('action inconnue : 404', $code === 404);
 verifie('hors de la production : rien', ptfRoute('GET', '/dashboard/produits/tarifs') === null);
+
+echo "Le Modèle alimente le Plan (doublon 3)\n";
+$base = ['produits' => [
+    11 => ['nom' => 'Croissant', 'catId' => 1, 'cat' => 'Viennoiserie', 'catCle' => 'c1', 'groupe' => '', 'h' => [7 => 6.0, 8 => 3.0, 9 => 1.0], 'moy' => []],
+    12 => ['nom' => 'Pain gris', 'catId' => 2, 'cat' => 'Boulangerie', 'catCle' => 'c2', 'groupe' => '', 'h' => [8 => 2.0, 17 => 2.0], 'moy' => []],
+    13 => ['nom' => 'Éclair', 'catId' => 3, 'cat' => 'Pâtisserie', 'catCle' => 'c3', 'groupe' => '', 'h' => [14 => 4.0], 'moy' => []],
+    14 => ['nom' => 'Chausson', 'catId' => 1, 'cat' => 'Viennoiserie', 'catCle' => 'c1', 'groupe' => '', 'h' => [], 'moy' => []]]];
+$cat = static fn (int $pid) => $pid === 15 ? ['nom' => 'Bûche', 'catId' => 3, 'cat' => 'Pâtisserie', 'catCle' => 'c3', 'groupe' => ''] : null;
+$B = pfAvecModele($base, [11 => 20, 12 => 0, 14 => 10, 15 => 8, 16 => 5], 1.25, $cat);
+verifie('modèle : sa quantité répartie comme le produit se vend, sécurité retirée', $B['produits'][11]['h'] === [7 => 9.6, 8 => 4.8, 9 => 1.6] && $B['produits'][11]['modele'] === 20, json_encode($B['produits'][11]['h']));
+verifie('modèle à 0 : le produit n’est plus prévu ce jour', array_sum($B['produits'][12]['h']) == 0 && $B['produits'][12]['modele'] === 0);
+verifie('sans vente propre : comme sa catégorie', abs(array_sum($B['produits'][14]['h']) - 8.0) < 0.01 && array_keys($B['produits'][14]['h']) === [7, 8, 9]);
+verifie('absent de la base : ajouté du catalogue, comme sa catégorie', ($B['produits'][15]['nom'] ?? '') === 'Bûche' && array_keys($B['produits'][15]['h']) === [14] && $B['produits'][15]['modele'] === 8);
+verifie('inconnu du catalogue : écarté', !isset($B['produits'][16]));
+verifie('hors modèle : la moyenne reste', $B['produits'][13]['h'] === [14 => 4.0] && !isset($B['produits'][13]['modele']));
+verifie('le nombre de produits du modèle', $B['modele'] === ['produits' => 4]);
+verifie('unité : la pièce, pas le kilo', pfUnitePiece(null) && pfUnitePiece('pcs') && pfUnitePiece('Pièces') && !pfUnitePiece('kg'));
+
+echo "La Clôture vers les Retours de TF Buddy (doublon 3)\n";
+unset($GLOBALS['rep']['POST /shops/3/production-reconciliation/approve']);
+$GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $brut];
+$clo = ['21' => ['compte' => 5], '22' => ['compte' => 6], '25' => ['compte' => 2]];
+$GLOBALS['envois'] = [];
+$t = pfVersRetours(3, '2026-12-03', $clo);
+verifie('à recompter : rien n’est validé, c’est dit', $t['etat'] === 'incomplet' && $t['manque'] === ['Ballon'] && $GLOBALS['envois'] === [] && str_contains($t['texte'], 'Retours'), json_encode($t));
+$sansRe = $brut; $sansRe['data']['data']['lines'][2]['requires_recount'] = false;
+$GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $sansRe];
+$GLOBALS['envois'] = [];
+$t = pfVersRetours(3, '2026-12-03', $clo);
+$e = $GLOBALS['envois'][0] ?? null;
+verifie('complet : validé une fois, avec la version lue', $t['etat'] === 'valide' && $t['n'] === 3 && count($GLOBALS['envois']) === 1 && $e[0] === 'POST /shops/3/production-reconciliation/approve' && $e[1]['version'] === 'v-41' && $e[1]['date'] === '2026-12-03', json_encode([$t, $GLOBALS['envois']]));
+$q = array_column($e[1]['lines'] ?? [], 'confirmed_quantity', 'product_id');
+verifie('le comptage de la clôture fait foi (Croissant 5, pas 4)', $q === [25 => '2', 21 => '5', 22 => '6'], json_encode($q));
+verifie('clé d’opération stable pour une version', $e[1]['request_id'] === 'clot-3-20261203-' . substr(sha1('v-41'), 0, 12));
+$GLOBALS['envois'] = [];
+$t = pfVersRetours(3, '2026-12-03', ['21' => ['compte' => 0], '22' => ['compte' => 6], '25' => ['compte' => 2]]);
+verifie('un stock qui deviendrait négatif : rien n’est validé', $t['etat'] === 'incomplet' && $t['manque'] === ['Croissant'] && $GLOBALS['envois'] === [], json_encode($t));
+$GLOBALS['envois'] = [];
+$t = pfVersRetours(3, '2026-12-03', []);
+verifie('sans comptage de la clôture : ceux de TF Buddy', $t['etat'] === 'valide' && array_column($GLOBALS['envois'][0][1]['lines'], 'confirmed_quantity', 'product_id')[21] === '4');
+$GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [409, ['description' => 'VERSION_CONFLICT']];
+$t = pfVersRetours(3, '2026-12-03', $clo);
+verifie('TF Buddy refuse : erreur dite, Retours', $t['etat'] === 'erreur' && str_contains($t['texte'], '409'));
+unset($GLOBALS['rep']['POST /shops/3/production-reconciliation/approve']);
+$GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $ap];
+$GLOBALS['envois'] = [];
+verifie('déjà validé : rien n’est renvoyé', pfVersRetours(3, '2026-12-03', $clo)['etat'] === 'deja' && $GLOBALS['envois'] === []);
+$GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $hp];
+verifie('hors pilote : rien', pfVersRetours(3, '2026-12-03', $clo)['etat'] === 'hors' && $GLOBALS['envois'] === []);
+$GLOBALS['shopJeton'] = 9;
+$GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $sansRe];
+verifie('le compte d’un autre magasin : refusé, rien n’est lu ni envoyé', pfVersRetours(3, '2026-12-03', $clo)['etat'] === 'refus' && $GLOBALS['envois'] === []);
+verifie('le compte d’un autre magasin : pas de Modèle', pfModele(3, '2026-12-02') === null);
+unset($GLOBALS['shopJeton']);
+$GLOBALS['jeton'] = null;
+verifie('sans le compte du magasin : rien, c’est dit', pfVersRetours(3, '2026-12-03', $clo)['etat'] === 'sans' && $GLOBALS['envois'] === []);
+verifie('sans le compte du magasin : pas de Modèle', pfModele(3, '2026-12-04') === null);
+$GLOBALS['jeton'] = 'j';
+$Mo = pfModele(3, '2026-12-03');
+verifie('le Modèle du jour : les quantités du jeudi', $Mo !== null && $Mo['q'] == [11 => 12, 12 => 5] && $Mo['produits'] === 2, json_encode($Mo));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

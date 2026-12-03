@@ -460,7 +460,11 @@ function achTf(string $methode, string $chemin, ?array $corps = null, int $timeo
 {
     $m = function_exists('tfbmAppel') ? tfbmAppel($methode, $chemin, $corps, $timeout) : null;
     if ($m !== null && (($m['code'] >= 200 && $m['code'] < 300) || ($m['code'] !== 0 && !pclRefus($m['code'], $m['corps'])))) { return $m + ['refus' => false]; }
-    return pclTf($methode, $chemin, $corps, $timeout);
+    // Une écriture du magasin restée sans réponse (délai) a pu passer : la rejouer avec un autre compte enverrait deux
+    // fois (un Peppol, un e-mail, une relance ; audit des envois du 03/12/2026). L'issue est dite incertaine, rien n'est rejoué.
+    if ($m !== null && $m['code'] === 0 && $methode !== 'GET') { return $m + ['refus' => false, 'incertain' => true]; }
+    // Refusé (un droit) : les comptes du cockpit, sans repasser par celui du magasin.
+    return pclTf($methode, $chemin, $corps, $timeout, $m !== null);
 }
 
 /** Une lecture : [données, réponse] ; données null si TF Buddy ne répond pas 2xx. */
@@ -1121,7 +1125,8 @@ function wr_achats(string $action): array
             if ($action === 'email') {
                 $c = (int) ($b['contact'] ?? 0);
                 if ($c <= 0) { return $mal('contact du fournisseur manquant'); }
-                [$ok, $r] = achEcrire('POST', '/orders/' . $id . '/email', ['id_contact' => $c]);
+                // Le corps du panel TF Buddy (Material/OrderController) : la commande, le magasin et qui l'envoie (audit des envois, 03/12/2026).
+                [$ok, $r] = achEcrire('POST', '/orders/' . $id . '/email', array_filter(['id_contact' => $c, 'id_order' => $id, 'id_shop' => $shop, 'id_employee' => achEmploye()], static fn ($v) => $v !== null));
                 if (!$ok) { return achEchec($r, 'l’envoi de l’e-mail'); }
                 achJournal($shop, 'commande ' . ((string) ($o['order_key'] ?? '') ?: 'n° ' . $id) . ' envoyée par e-mail au fournisseur');
                 return ['ok' => true];

@@ -36,7 +36,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -223,6 +223,12 @@ foreach ([['etablir', ['type' => 'facture', 'client' => 802, 'tickets' => [2], '
 }
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 9;
+[$r, $code, $env] = ecrit('peppol', ['id' => 501]);
+verifie('le compte d’un autre magasin : Peppol refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('relance', ['client' => 4, 'factures' => [501], 'ton' => 'aimable']);
+verifie('le compte d’un autre magasin : relance refusée', $code === 403 && $env === []);
+unset($GLOBALS['shopJeton']);
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

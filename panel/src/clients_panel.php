@@ -433,7 +433,7 @@ function pclMotif(array $r): string
  * est refusé (401, 403, le 404 d'un magasin non couvert) ou injoignable. Une écriture refusée n'a rien changé : la
  * reprendre avec l'autre compte ne fait rien deux fois. → {code, corps, compte, erreur, refus}.
  */
-function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeout = 25): array
+function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeout = 25, bool $sansMagasin = false): array
 {
     // Trois comptes (25/11/2026, « all should work either with admin, consultant or shop token ») : le jeton du magasin
     // (tfb_magasin.php, une session du panel ouverte depuis le dashboard), le consultant (PanelApi), l'admin (ErpApi).
@@ -451,11 +451,15 @@ function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeo
         return ['code' => (int) ($r['code'] ?? 0), 'corps' => $r['corps'] ?? null, 'erreur' => $r['erreur'] ?? null, 'compte' => 'admin'];
     };
     $ordre = str_starts_with($chemin, '/panel/') ? [$magasin, $consultant, $admin] : [$consultant, $admin, $magasin];
+    if ($sansMagasin) { $ordre = array_values(array_filter($ordre, static fn ($f) => $f !== $magasin)); }   // déjà essayé (achTf)
     $essais = [];
     foreach ($ordre as $f) {
         $r = $f();
         if ($r === null) { continue; }
         if ($r['code'] >= 200 && $r['code'] < 300) { return $r + ['refus' => false]; }
+        // Une écriture restée sans réponse (délai) a pu passer : la reprendre avec un autre compte la ferait deux fois
+        // (audit des envois du 03/12/2026). Un refus, lui, n'a rien changé : le compte suivant peut essayer.
+        if ($r['code'] === 0 && $methode !== 'GET') { return $r + ['refus' => false, 'incertain' => true]; }
         $essais[] = $r;
         // Une écriture refusée pour une autre raison qu'un droit (422, 409, 404 d'une chose absente) : on s'arrête là.
         if ($r['code'] !== 0 && !pclRefus($r['code'], $r['corps'])) { return $r + ['refus' => false]; }

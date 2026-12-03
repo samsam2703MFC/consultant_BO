@@ -90,9 +90,12 @@ function facFacture(array $f, array $noms = [], ?string $aujourdhui = null): arr
     $C = [];
     foreach ((array) ($f['corrections'] ?? []) as $c) {
         if (!is_array($c)) { continue; }
+        // L'état Peppol d'une note de crédit se lit comme celui d'une facture : un refus se dit, avec sa raison (audit des envois, 03/12/2026).
+        $eC = pclTexte($c['peppol_error'] ?? '') ?: null; $sC = strtoupper(pclTexte($c['peppol_status'] ?? ''));
         $C[] = ['id' => (int) ($c['id'] ?? 0), 'numero' => pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? ''),
             'date' => caiJour($c['invoiced_date'] ?? '') ?: null, 'montant' => round((float) ($c['total_gross'] ?? $c['invoice_value'] ?? 0), 2),
-            'peppol' => (int) ($c['was_sent_peppol'] ?? 0) === 1 ? 'envoyee' : ($b2b ? 'non' : null)];
+            'peppol' => (int) ($c['was_sent_peppol'] ?? 0) === 1 && $eC === null ? 'envoyee' : ($eC !== null || in_array($sC, ['ERROR', 'FAILED', 'REJECTED'], true) ? 'erreur' : ($b2b ? 'non' : null)),
+            'peppolErreur' => $eC];
     }
     return ['id' => (int) ($f['id'] ?? 0), 'numero' => pclTexte($f['invoice_number'] ?? $f['document_number'] ?? '') ?: ('n° ' . (int) ($f['id'] ?? 0)),
         'client' => ['id' => $idc, 'nom' => $nom, 'tva' => pclTexte($f['consignee_tax_number'] ?? '') ?: null], 'b2b' => $b2b,
@@ -625,6 +628,15 @@ function wr_factures(string $action): array
     $b = body();
     $shop = achShop($b);
     if ($shop <= 0) { return achMauvaisShop(); }
+    // Le compte TF Buddy connecté doit être celui de ce magasin : TF Buddy ne compare pas toujours le magasin au jeton, et
+    // un Peppol, un e-mail, une relance partiraient au nom d'un autre (audit des envois du 03/12/2026).
+    $j = function_exists('tfbmJeton') ? tfbmJeton() : null;
+    $c = $j !== null && function_exists('tfbmCharge') ? tfbmCharge($j) : null;
+    $sj = null; foreach (['shop', 'id_shop', 'shop_id'] as $k) { if ($sj === null && is_array($c) && is_numeric($c[$k] ?? null)) { $sj = (int) $c[$k]; } }
+    if ($sj !== null && $sj !== $shop) {
+        http_response_code(403);
+        return ['ok' => false, 'refus' => true, 'error' => 'Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'];
+    }
     $mal = static function (string $m): array { http_response_code(400); return ['error' => $m]; };
     $emp = achEmploye();
     @set_time_limit(90);

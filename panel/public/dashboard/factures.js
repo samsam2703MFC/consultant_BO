@@ -300,7 +300,7 @@
     const L = [];
     D.factures.filter(f => f.b2b).forEach(f => {
       L.push({ id: f.id, f: f.id, cor: 0, t: 'facture', numero: f.numero, client: f.client.nom, tva: f.client.tva, date: f.date, montant: f.montant, etat: f.peppol, err: f.peppolErreur });
-      f.corrections.forEach(c => L.push({ id: c.id, f: f.id, cor: c.id, t: 'note de crédit', numero: c.numero, client: f.client.nom, tva: f.client.tva, date: c.date, montant: c.montant, etat: c.peppol, err: null }));
+      f.corrections.forEach(c => L.push({ id: c.id, f: f.id, cor: c.id, t: 'note de crédit', numero: c.numero, client: f.client.nom, tva: f.client.tva, date: c.date, montant: c.montant, etat: c.peppol, err: c.peppolErreur || null }));
     });
     return L.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
   }

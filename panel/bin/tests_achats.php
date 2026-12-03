@@ -204,6 +204,19 @@ verifie('hors produit trop court : refusé', $code === 400);
 [$r, $code] = ecrit('n-importe', []);
 verifie('route inconnue', $code === 404);
 
+echo "Une écriture n'est jamais rejouée (audit des envois, 03/12/2026)\n";
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep']['POST /invoices/77/send/peppol'] = [0, null]; $GLOBALS['envois'] = [];
+$r = achTf('POST', '/invoices/77/send/peppol', []);
+verifie('délai du compte du magasin : envoyé une fois, issue incertaine', count($GLOBALS['envois']) === 1 && ($r['incertain'] ?? false) && $r['code'] === 0, json_encode([$r, $GLOBALS['envois']]));
+$GLOBALS['rep']['POST /invoices/77/send/peppol'] = [403, ['description' => 'FORBIDDEN']]; $GLOBALS['envois'] = [];
+$r = achTf('POST', '/invoices/77/send/peppol', []);
+verifie('refus du magasin : les comptes du cockpit, sans repasser par le magasin', count($GLOBALS['envois']) === 1 && $r['code'] === 403 && empty($r['incertain']), json_encode([$r, $GLOBALS['envois']]));
+$GLOBALS['rep']['GET /invoices/77'] = [0, null]; $GLOBALS['envois'] = [];
+$r = achTf('GET', '/invoices/77');
+verifie('une lecture sans réponse : reprise ailleurs (rien d’envoyé)', $GLOBALS['envois'] === [] && empty($r['incertain']));
+unset($GLOBALS['rep']['POST /invoices/77/send/peppol'], $GLOBALS['rep']['GET /invoices/77']);
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
