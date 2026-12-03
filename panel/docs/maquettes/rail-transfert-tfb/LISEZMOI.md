@@ -1,6 +1,8 @@
 # Le rail et ses onglets pour reprendre TF Buddy (étape 1)
 
-**Statut : maquette, à valider (03/12/2026).** Rien n'est codé.
+**Statut : validée le 03/12/2026** (« B, reprendre, 3 ok 4 ok ») : le rail B, tout le plan (Abonnement et le paiement des
+redevances compris), la réorganisation codée tout de suite, l'ordre des modules. **L'étape 1 est codée** (03/12/2026) ;
+les modules suivent, une maquette et une validation chacun.
 
 Demande du 03/12/2026, après l'inventaire des écrans du panel TF Buddy qui manquent au dashboard magasin : « fais module
 par module : 1. réorganise le rail et les onglets ; ensuite, module par module, une capture et une maquette, on valide, et
@@ -29,6 +31,24 @@ Ce qui en résulte :
 Les captures sont le vrai dashboard : le site assemblé, servi en local, avec les lectures relayées vers la production et
 aucune écriture. Magasin 3, l'Opérationnel. Le rail proposé est dessiné par-dessus (`maquette.js`, `maquette.css`).
 Pour refaire les captures : `capturer.cjs`.
+
+## L'étape 1, codée (03/12/2026)
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `code-1-ops.png` | le rail la première fois : La journée ouverte (Production après Commandes), les autres groupes fermés, leur nombre d'entrées |
+| `code-2-production.png` | Production : les quatre pages de l'application `/production` en onglets (Paramètres · Plan de production · Clôture · Fours), l'application dans son cadre, sa barre des jours |
+| `code-3-reclamations.png` | Achats › Réclamations au bureau : le formulaire du téléphone à gauche, la liste du magasin à droite ; le groupe Achats ouvert, car c'est la page regardée |
+| `code-4-livraison-ouverte.png` | un groupe ouvert à la main (Livraison) reste ouvert ; Achats se referme quand on quitte Réclamations |
+
+Pour refaire les captures : `capturer-code.cjs`.
+
+Deux écarts avec la maquette :
+- Les onglets de Production sont les **pages de l'application** `/production` (Paramètres, Plan de production, Clôture,
+  Fours), et non ceux de l'ancienne vue du dashboard (Plan du jour, Suivi et recuissons, Paramètres) : c'est l'application
+  que le rail ouvre. Modèle de la semaine et Retours viendront avec le module 5.
+- Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
+  ce compte en bordeaux, à la place de son nombre d'entrées.
 
 ## Le plan, groupe par groupe
 
@@ -79,15 +99,14 @@ Clients, Offres, Concurrence, Réseaux sociaux, Fidélité, Bon de commande, For
 13. La roue : Appareils, Imprimante d'étiquettes, Paramètres de vente, Modèles, Mon profil, Abonnement.
 14. La barre du haut : Rechercher, Notifications.
 
-## À trancher
+## Tranché le 03/12/2026 (« B, reprendre, 3 ok 4 ok »)
 
-1. **Le rail** : A, à plat (36 entrées, il défile au bureau), ou B, avec des groupes repliables ?
-2. **Le plan** : une entrée à déplacer, à renommer, ou à ne pas reprendre ? Par exemple Abonnement, ou le paiement des
-   redevances par carte.
-3. **Ce qui se code tout de suite** : la réorganisation de ce qui existe déjà. Production entre dans le rail, Réclamations
-   passe dans Achats, et le groupe devient « Se former et aide ». Les autres entrées arrivent avec leur module, sans page
-   vide entre-temps. D'accord ?
-4. **L'ordre** des modules ci-dessus.
+1. **Le rail** : B, les groupes repliables (A, à plat, 36 entrées, défilait au bureau).
+2. **Le plan** : tout est repris, Abonnement et le paiement des redevances par carte compris.
+3. **Ce qui se code tout de suite** : la réorganisation de ce qui existe déjà. Production entre dans le rail,
+   Réclamations passe dans Achats, le groupe devient « Se former et aide ». Les autres entrées arrivent avec leur module,
+   sans page vide entre-temps.
+4. **L'ordre** des modules : celui ci-dessus.
 
 Toutes les données passent par l'API de TF Buddy, jamais par la base (voir le `CLAUDE.md` de `panel/`). Les routes
 `/panel/shops/{s}/…` ne répondent qu'au compte du magasin : les maquettes des modules seront faites sur le banc (TF Buddy

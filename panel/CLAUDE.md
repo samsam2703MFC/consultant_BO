@@ -91,6 +91,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   TF Buddy (dépôt ThaiZu/tfb-panel). Le rail compte ce qui est à corriger (un site sans tournée active, un bureau sans
   site). Sobre : pas de badge, la couleur du texte dit l'état. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
   (TF Buddy simulé, avec ses écritures) ; captures `docs/maquettes/rail-livraison/code-*.png`. Tests : `php panel/bin/tests_livraison.php`.
+- **Le transfert de TF Buddy, étape 1** (03/12/2026, maquette `docs/maquettes/rail-transfert-tfb` validée : « B, reprendre,
+  3 ok 4 ok ») : le plan reprend, module par module, les écrans du panel TF Buddy qui manquent au dashboard (une maquette,
+  une validation, puis le code, chaque fois ; l'ordre et le plan entrée par entrée : le `LISEZMOI.md` de la maquette).
+  L'étape 1 réorganise ce qui existe : les **groupes du rail se replient** (ouverts : La journée et le groupe de la page
+  regardée ; les autres comme le magasin les a laissés, `localStorage db.railOuv` ; fermé, un groupe montre son nombre
+  d'entrées, ou en bordeaux ce qu'il cache à traiter) ; **Production** entre dans La journée (l'application `/production`
+  en `?embed=1` dans un cadre hors de `#dash`, ses quatre pages en onglets, `?pf=` ; le jour revient par `postMessage`
+  `pfDate`) ; le groupe **Achats** naît avec **Réclamations** (la réclamation fournisseur, qui n'existait qu'au téléphone,
+  a sa page au bureau) ; « Se former » devient **Se former et aide**. Les autres entrées arrivent avec leur module, sans page
+  vide. La médiathèque suit le rail (`VSECTIONS` du catalogue de formation). Captures : `docs/maquettes/rail-transfert-tfb/code-*.png`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
