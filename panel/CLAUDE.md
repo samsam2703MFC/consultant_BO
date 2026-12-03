@@ -227,6 +227,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   « Payer par carte » (Stripe Checkout, nouvel onglet) et « Vérifier le paiement ». Le compte TF Buddy du magasin seul, et
   le bon (`btqBonMagasin`). Pas de nombre au rail ; pas au téléphone. Routes `/dashboard/redevances/*`. Tests :
   `php bin/tests_redevances.php`.
+- **La roue › Réglages TF Buddy** (`src/reglages_tfb.php`, `public/dashboard/reglages.js` + `.css`, 03/12/2026, module 13 du
+  transfert, « fais tout » ; `docs/maquettes/reglages-tfb`) : une page sans date (`?vue=reglages&rg=`) ouverte depuis la
+  roue (groupes Magasin, Messages de TF Buddy, Compte) — **Appareils** (la caisse qui imprime les commandes en ligne),
+  **Imprimante d'étiquettes**, **Paramètres de vente** (jours des menus, prix L/XL/XXL des composés, si TF Buddy le permet),
+  **Modèles** (facture, offre, commande de matières, relances ; FR/NL/EN : le texte de TF Buddy en texte, le magasin
+  n'écrit que CC, CCi et son complément ; le modèle relu, patché par son id), **Mon profil** (liste blanche : ni PIN ni
+  taux ; la langue ; le PIN changé avec l'actuel, qui ne fait que passer : `/dashboard/tfb/pin`) et **Abonnement** (la
+  licence, les factures du magasin seul, le portail ou le paiement de Stripe, « Vérifier » au retour). Le compte TF Buddy
+  du magasin seul, et le bon. Appareils lus par liste blanche (ni identifiant, ni clé, ni PIN d'administration). Pas de
+  nombre au rail ; pas au téléphone. Routes `/dashboard/reglages/*`. Tests : `php bin/tests_reglages.php`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),

@@ -55,7 +55,9 @@ Deux écarts avec la maquette :
   de Mon marketing) et Supports marketing (onglet de Mon catalogue) sont venus avec le module 10 (03/12/2026,
   `../campagnes-tfb/`), sans entrée nouvelle au rail. Assistance (Mes demandes · Demandes au réseau · Consultants ·
   Réunions) est venue avec le module 11 (03/12/2026, `../assistance-tfb/`), dans Se former et aide. Redevances est
-  venue avec le module 12 (03/12/2026, `../redevances-tfb/`), en onglet de la Trésorerie.
+  venue avec le module 12 (03/12/2026, `../redevances-tfb/`), en onglet de la Trésorerie. Les réglages de la roue (Appareils · Imprimante d'étiquettes · Paramètres de vente ·
+  Modèles · Mon profil · Abonnement) sont venus avec le module 13 (03/12/2026, `../reglages-tfb/`), une page ouverte
+  depuis la roue.
 - Un groupe fermé qui cache quelque chose à traiter (des commandes à préparer, des offres, un site sans tournée…) montre
   ce compte en bordeaux, à la place de son nombre d'entrées.
 

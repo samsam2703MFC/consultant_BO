@@ -28,7 +28,7 @@
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -37,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements', 'demandes'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements', 'demandes'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkOng: q.get('mk') === 'campagnes' ? 'campagnes' : 'note', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -198,6 +198,8 @@
     if (S.vue === 'boutique') { rendre(); if (force && window.DashBoutique) { window.DashBoutique.relire(); } return; }
     // Assistance (03/12/2026) : le module lit et écrit lui-même dans TF Buddy (assistance.js).
     if (S.vue === 'assistance') { rendre(); if (force && window.DashAssistance) { window.DashAssistance.relire(); } return; }
+    // Réglages TF Buddy (03/12/2026, la roue) : le module lit et écrit lui-même dans TF Buddy (reglages.js).
+    if (S.vue === 'reglages') { rendre(); if (force && window.DashReglages) { window.DashReglages.relire(); } return; }
     // L'assistant en pleine page (17/11/2026) : il lit ses questions et ses modèles ; les chiffres, il les lit à la question.
     if (S.vue === 'assistant') { if (!IA.modeles) { iaModelesLire(); } rendre(); return; }
     // La réclamation fournisseur (téléphone) : la liste du magasin, et ce
@@ -325,6 +327,7 @@
     if (vue === 'rapports') { S.rptOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
+    if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'marketing') { S.mkOng = intention && intention.onglet === 'campagnes' ? 'campagnes' : 'note'; }
     if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
@@ -344,6 +347,8 @@
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
+    if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
+    u.searchParams.delete('abo'); u.searchParams.delete('session_id');
     u.searchParams.delete('stripe');
     if (S.vue === 'marketing' && S.mkOng === 'campagnes') { u.searchParams.set('mk', 'campagnes'); } else { u.searchParams.delete('mk'); }
     if (S.vue === 'catalogue' && S.ctOng === 'supports') { u.searchParams.set('ct', 'supports'); } else { u.searchParams.delete('ct'); }
@@ -7987,7 +7992,7 @@
     const nb = o ? '' : (n ? `<span class="db-rg-n vif" title="À traiter ou à voir">${n}</span>` : `<span class="db-rg-n" title="${L.length} entrée${L.length > 1 ? 's' : ''}">${L.length}</span>`);
     return `<div class="sidebar__group${o ? '' : ' db-rg-ferme'}"><button type="button" class="sidebar__group-label db-rg" data-rg="${i}" aria-expanded="${o}"><span class="db-rg-l">${g}</span>${nb}<span class="db-rg-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg></span></button>${o ? L.map(railEntree).join('') : ''}</div>`;
   }
-  const railLib = v => { if (v === 'primes') { return 'Mon équipe'; } for (const g of RAIL) { const e = g[1].find(x => x[0] === v); if (e) { return e[1]; } } return v === 'trimestre' ? 'Trimestre' : v === 'boite' ? 'Boîte mail' : v === 'assistant' ? 'Assistant IA' : v === 'coffre' ? 'Mon coffre-fort' : v === 'mails' ? 'Mails et automatisations' : 'Dashboard'; };
+  const railLib = v => { if (v === 'primes') { return 'Mon équipe'; } for (const g of RAIL) { const e = g[1].find(x => x[0] === v); if (e) { return e[1]; } } return v === 'trimestre' ? 'Trimestre' : v === 'boite' ? 'Boîte mail' : v === 'assistant' ? 'Assistant IA' : v === 'coffre' ? 'Mon coffre-fort' : v === 'mails' ? 'Mails et automatisations' : v === 'reglages' ? 'Réglages TF Buddy' : 'Dashboard'; };
   /** Le dossier de formation (22/11/2026) : ce qu'il reste à faire (en retard, en cours) et les nouveautés pas encore ouvertes. */
   function fcAFaire() { const F = S.aux['fc|' + S.shop]; return F && F.reperes ? (F.reperes.enRetard || 0) + (F.reperes.enCours || 0) : 0; }
   function fcNouveaux() { const F = S.aux['fc|' + S.shop]; return F && F.nouveautes ? F.nouveautes.filter(n => n.nouveau).length : 0; }
@@ -8118,6 +8123,18 @@
     const i = S.intention; S.intention = null;
     const el = window.DashAssistance.racine(S.shop, { apiBase: API, onglet: S.asOng, intention: i,
       onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); } } });
+    p.replaceWith(el);
+    urlMaj();
+  }
+  /** Réglages TF Buddy (03/12/2026, module 13 du transfert ; la roue) : l'élément du module (reglages.js), gardé d'un rendu à l'autre. */
+  function rgMonter(id) {
+    const p = document.getElementById(id);
+    if (!p) { return; }
+    if (!window.DashReglages) { p.innerHTML = '<div class="db-err">Le module Réglages n’a pas été chargé.</div>'; return; }
+    const i = S.intention; S.intention = null;
+    const retour = S.rgRetour; S.rgRetour = null;
+    const el = window.DashReglages.racine(S.shop, { apiBase: API, onglet: S.rgOng, modele: i && i.modele ? i.modele : null, retour,
+      onOnglet: o => { if (S.vue === 'reglages' && S.rgOng !== o) { S.rgOng = o; urlMaj(); } } });
     p.replaceWith(el);
     urlMaj();
   }
@@ -8268,6 +8285,11 @@
     bulle: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     loupe: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5.2-5.2"/>',
     sms: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4M9 7h6M9 10.5h4"/>',
+    imprimante: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
+    etiquette: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',
+    vente: '<path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.8h8.2a2 2 0 0 0 2-1.6L21 8H6M9 21h.01M18 21h.01"/>',
+    personne: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 16 0v1"/>',
+    carte: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
     roue: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
   };
   const parSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k] || ''}</svg>`;
@@ -8305,6 +8327,19 @@
       ['Alertes SMS', [
         { k: 'smsf', ic: 'sms', nom: 'SMS des formulaires bureaux', desc: 'un SMS à chaque inscription ou demande hors zone',
           et: PAR.sms ? (PAR.sms.magasin.actif ? ['ok', 'allumés'] : ['off', 'éteints']) : (PAR.smsLecture ? ['off', 'lecture…'] : null), detail: 'smsf' }]],
+      // Les réglages du panel TF Buddy (03/12/2026, module 13 du transfert) : la page Réglages TF Buddy, à l'onglet voulu.
+      ['Magasin', [
+        { k: 'rg-appareils', ic: 'imprimante', nom: 'Appareils', desc: 'la caisse qui imprime les commandes en ligne', aller: ['reglages', { onglet: 'appareils' }] },
+        { k: 'rg-etiquettes', ic: 'etiquette', nom: 'Imprimante d’étiquettes', desc: 'les étiquettes des produits, à la réception de la cuisine', aller: ['reglages', { onglet: 'etiquettes' }] },
+        { k: 'rg-vente', ic: 'vente', nom: 'Paramètres de vente', desc: 'les jours des menus, les prix des produits composés', aller: ['reglages', { onglet: 'vente' }] }]],
+      ['Messages de TF Buddy', [
+        { k: 'rg-facture', ic: 'modele', nom: 'Facture', desc: 'l’e-mail qui accompagne une facture', aller: ['reglages', { onglet: 'modeles', modele: 'invoice' }] },
+        { k: 'rg-offre', ic: 'modele', nom: 'Offre', desc: 'l’e-mail qui accompagne une offre', aller: ['reglages', { onglet: 'modeles', modele: 'offer' }] },
+        { k: 'rg-matieres', ic: 'modele', nom: 'Commande de matières', desc: 'l’e-mail d’une commande au fournisseur', aller: ['reglages', { onglet: 'modeles', modele: 'material_order' }] },
+        { k: 'rg-relances', ic: 'modele', nom: 'Relances', desc: 'les rappels de paiement, aimable et ferme', aller: ['reglages', { onglet: 'modeles', modele: 'soft_payment_reminder' }] }]],
+      ['Compte', [
+        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
+        { k: 'rg-abonnement', ic: 'carte', nom: 'Abonnement', desc: 'la licence TF Buddy du magasin, ses factures', aller: ['reglages', { onglet: 'abonnement' }] }]],
       ['Cet appareil', [
         { k: 'alertes', ic: 'cloche', nom: 'Alertes de stock', desc: alerteKo ? (S.pushMotif || 'indisponibles sur cet appareil') : 'une notification quand une référence passe sous son minimum',
           sw: S.pushEtat === 'abonne', swKo: alerteKo || S.pushOccupe }]]
@@ -8493,7 +8528,7 @@
   /** Mon coffre-fort (22/11/2026, Sam : « dans son dashboard, un lien direct, tout en dessous ») : épinglé au bas du rail. */
   function railCoffre() {
     const on = S.vue === 'coffre', n = coffreNouveaux();
-    return `<div class="db-rail-coffre db-rail-bas"><button type="button" class="db-roue${PAR.ouvert || S.vue === 'mails' ? ' on' : ''}" data-par="1" title="Paramètres" aria-label="Paramètres" aria-haspopup="dialog" aria-expanded="${PAR.ouvert ? 'true' : 'false'}">${parSvg('roue')}</button><button type="button" class="sidebar__item${on ? ' is-active' : ''}" data-vue="coffre"${on ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.coffre)}<span class="sidebar__item-label">Mon coffre-fort</span>${n ? `<span class="sidebar__count">${n}</span>` : ''}</button></div>`;
+    return `<div class="db-rail-coffre db-rail-bas"><button type="button" class="db-roue${PAR.ouvert || S.vue === 'mails' || S.vue === 'reglages' ? ' on' : ''}" data-par="1" title="Paramètres" aria-label="Paramètres" aria-haspopup="dialog" aria-expanded="${PAR.ouvert ? 'true' : 'false'}">${parSvg('roue')}</button><button type="button" class="sidebar__item${on ? ' is-active' : ''}" data-vue="coffre"${on ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.coffre)}<span class="sidebar__item-label">Mon coffre-fort</span>${n ? `<span class="sidebar__count">${n}</span>` : ''}</button></div>`;
   }
   /** Sans rail (téléphone, petit écran) : le même lien, tout en bas de chaque onglet, hors de #dash (il survit aux rendus). */
   function coffreBasMaj(on) {
@@ -8510,10 +8545,10 @@
   }
   /** La date et ses boutons, comme dans la rangée d'onglets (les mêmes règles, par onglet). */
   function navPeriode() {
-    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance'];
+    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
     return `${sans.includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
       ${sans.includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
+      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
   }
   /** La barre du haut du rail : le magasin et l'onglet, la date, Relire, la valeur en vignette, le coach et la revue du soir. */
   /** L'icône de « Relire » (15/11/2026, « soigner l'icône ») : un cercle ouvert et sa flèche, au trait des autres vignettes. */
@@ -8688,9 +8723,9 @@
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
       <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
@@ -8739,6 +8774,7 @@
     if (S.vue === 'rapports') { h += '<div id="db-rapports"></div>'; $.innerHTML = h; brancher(); rptMonter('db-rapports'); return; }
     if (S.vue === 'boutique') { h += '<div id="db-boutique"></div>'; $.innerHTML = h; brancher(); btqMonter('db-boutique'); return; }
     if (S.vue === 'assistance') { h += '<div id="db-assistance"></div>'; $.innerHTML = h; brancher(); asMonter('db-assistance'); return; }
+    if (S.vue === 'reglages') { h += '<div id="db-reglages"></div>'; $.innerHTML = h; brancher(); rgMonter('db-reglages'); return; }
     // Mon coffre-fort (22/11/2026) : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'coffre') { h += '<div id="db-coffre"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-coffre'); if (p && window.DashCoffre) { p.replaceWith(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du coffre-fort n’a pas été chargé.</div>'; } return; }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { h += '<div id="db-produits"></div>'; $.innerHTML = h; brancher(); pdMonter('db-produits'); return; }

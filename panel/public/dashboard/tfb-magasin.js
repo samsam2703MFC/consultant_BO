@@ -9,6 +9,8 @@
  *   window.DashTfb.etat(shop)         → { connecte, expireSession }
  *   window.DashTfb.ouvrir(shop, api, apres)   la fenêtre de connexion ; `apres()` une fois connecté
  *   window.DashTfb.deconnecter(shop, api)
+ *   window.DashTfb.changerPin(shop, api, {actuel, nouveau, confirmation}) → Promise<{texte}> (03/12/2026, Mon profil : les
+ *     PIN ne font que passer vers TF Buddy ; la session continue avec les jetons qu'il rend)
  */
 (function () {
   'use strict';
@@ -183,6 +185,17 @@
     deconnecter(shop, api) {
       const s = lire(String(shop)); ecrire(String(shop), null); cuire(String(shop), null);
       return s && s.renouvellement ? poster(api, '/dashboard/tfb/deconnexion', { shop: String(shop), renouvellement: s.renouvellement }).catch(() => null) : Promise.resolve(null);
+    },
+    /** Changer le PIN de la personne connectée : après un renouvellement en cours (TF Buddy fait tourner son jeton). */
+    changerPin(shop, api, pins) {
+      shop = String(shop);
+      return Promise.resolve(enCours[shop]).catch(() => null).then(() => {
+        const s = lire(shop);
+        if (!s || !s.renouvellement) { const e = new Error('La session TF Buddy a expiré : reconnectez le compte du magasin.'); e.expire = true; throw e; }
+        return poster(api, '/dashboard/tfb/pin', { shop, renouvellement: s.renouvellement, actuel: pins.actuel, nouveau: pins.nouveau, confirmation: pins.confirmation })
+          .then(d => { const j = Object.assign({}, s, d.jetons); if (!j.expireSession) { j.expireSession = s.expireSession; } ecrire(shop, j); cuire(shop, j.acces); return { texte: d.texte }; })
+          .catch(e => { if (e.expire) { ecrire(shop, null); cuire(shop, null); } throw e; });
+      });
     },
     /** Une réponse du serveur dit la session du magasin périmée : on l'oublie. */
     oublier(shop) { ecrire(String(shop), null); cuire(String(shop), null); },
