@@ -132,3 +132,5 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   comme s'il était acquis ; « Par an » n'est plus que les 12 mois du 1 % (le bonus n'est pas compté deux fois).
 - **Le % du bonus annuel en variable** (Sam, 03/12/2026) : il se change sur place dans le titre « Bonus annuel {année} »
   de Rémunération (le même réglage que Réglages › Bonus annuel), et la rémunération est recalculée.
+- **La Belgique entière** (Sam, 03/12/2026 : « avoir un dézoom et la Belgique entière ») : au-dessus de la carte de
+  Zones & cheptels, « Les zones » (le cadre serré) ou « Belgique entière ».

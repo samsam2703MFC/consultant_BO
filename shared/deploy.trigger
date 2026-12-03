@@ -516,3 +516,4 @@
 2026-12-03T18:58:30Z Franchisés Master : le glisser-déposer emporte la zone de chalandise du magasin dans la zone du Master (à sa couleur)
 2026-12-03T19:13:37Z Franchisés Master : colonne bonus annuel théorique dans Zones & cheptels ; Par an = 12 mois du 1 %
 2026-12-03T19:14:20Z Franchisés Master : le % du bonus annuel se change dans le titre de son bloc (Rémunération)
+2026-12-03T19:35:45Z Franchisés Master : la carte de Zones & cheptels en Belgique entière (au choix avec les zones)

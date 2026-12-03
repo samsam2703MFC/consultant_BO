@@ -124,8 +124,11 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   if (S.mzAs) { v.assistant = valsAssistant(app, D, G, MS, MG, cpTxt); return; }
   if (S.mzEd) { valsEdition(app, v, D, G, MS, points, S.mzEd); return; }
   const Z = v.zones = {};
+  // Le cadre : les zones (serré) ou la Belgique entière, au choix au-dessus de la carte.
+  const be = app.state.mzCadre === 'be';
   Z.carte = G ? carteSvg(G, { zones: zonesDe(D, null), chalandises: D.magasins.concat(D.prevus || []).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
-    points, cadre: [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: 0.06 }) : null;
+    points, cadre: be ? G.feats.map(f => f.cp) : [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: be ? 0.02 : 0.06 }) : null;
+  Z.cadres = [['', 'Les zones'], ['be', 'Belgique entière']].map(([k, nom]) => ({ nom, on: (app.state.mzCadre || '') === k, choisir: () => app.setState({ mzCadre: k }) }));
   Z.legende = D.masters.map(x => ({ couleur: x.couleur, nom: x.nom }));
   Z.horsZone = D.magasins.some(m => !m.master);
   Z.aOuvrir = (D.prevus || []).length > 0;

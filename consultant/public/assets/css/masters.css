@@ -155,3 +155,5 @@
 .mz-tab tr.mz-g.depot td{background:#efe6d6;box-shadow:inset 0 2px 0 var(--ink),inset 0 -2px 0 var(--ink)}
 /* Le % du bonus annuel, modifiable dans le titre de son bloc (Rémunération). */
 .mz-tab h3 .mz-pct{width:46px;font-size:13px;padding:2px 5px;margin-right:2px;font-weight:600}
+/* Le cadre de la carte de Zones & cheptels : les zones ou la Belgique entière. */
+.mz-cadre{display:flex;justify-content:flex-end;margin-bottom:6px}
