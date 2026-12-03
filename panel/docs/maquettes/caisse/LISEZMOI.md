@@ -123,7 +123,7 @@ connecté au dashboard (son employé signe la correction), et le code se fera su
   l'entrée Caisse de Les chiffres (`?vue=caisse`, onglet `&ca=tickets|corrections|controle`). Pas de badge : la couleur
   du texte dit l'état (vert : réglée, vérifiée ; ocre : à vérifier, différé ; bordeaux : payé autrement, à traiter ;
   bleu : corrigé).
-- **Pas encore codé** : la facture elle-même (module 3, Factures) ; les filtres du Contrôle par personne et par sévérité.
+- **Pas encore codé** : les filtres du Contrôle par personne et par sévérité.
 - **Banc** : `panel/docs/maquettes/clients-panel/banc/caisse_sim.php` (TF Buddy simulé : les vrais tickets de
   `tickets-gosselies.json`, décalés pour finir aujourd'hui ; le paiement, la caisse, la personne, les clients, les
   corrections et le statut des paires sont fictifs ; les écritures sont notées dans `banc-caisse-ecrit.json` du dossier
@@ -133,3 +133,4 @@ connecté au dashboard (son employé signe la correction), et le code se fera su
   ticket ouvert, rattaché à une entreprise avec « facture requise », une correction et son enregistrement, les
   corrections du mois, le Contrôle sur « Paiement différent », une paire comparée, puis Analyser et le rail à 7.
 - **Tests** : `php panel/bin/tests_caisse.php`.
+- **La facture elle-même** : module 3, Factures (`../factures/`), codé le 03/12/2026.

@@ -121,6 +121,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   à facturer ou différé ne se corrige pas ici. Le rail compte en bordeaux les paires à vérifier (30 jours). Pas au
   téléphone. Banc : `docs/maquettes/clients-panel/banc/caisse_sim.php` ; captures `docs/maquettes/caisse/code-*.png`.
   Tests : `php panel/bin/tests_caisse.php`.
+- **Factures** (`src/factures.php`, `public/dashboard/factures.js`, 03/12/2026, module 3 du transfert, « fais tout » ;
+  `docs/maquettes/factures`) : une entrée de Les chiffres, après Caisse, avec cinq onglets repris du menu Finances du panel
+  TF Buddy — **À facturer** (les clients aux tickets « facture requise », les tickets cochés, la date ; un ticket d'un
+  autre mois demande une confirmation ; une demande du webshop se facture seule), **Émises** (un mois ou une année ; le
+  détail, le PDF FR/NL/EN, Marquer payée, l'e-mail, Peppol, la note de crédit qui ne fait que réduire, motif obligatoire,
+  la relance aimable ou ferme), **Paiements différés** (le délai du client, sinon 14 jours ; la remise personnelle ; un
+  bon de commande par facture), **Documents** (le récapitulatif PDF d'un mois) et **Peppol** (à envoyer, refusées avec la
+  raison, envoyées). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du
+  magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
+  `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
+  `php panel/bin/tests_factures.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

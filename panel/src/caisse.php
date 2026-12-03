@@ -514,7 +514,7 @@ function ep_caisse_document(): void
         [$o, $r] = caiTicketBrut($shop, $id, false);
         if ($o === null) { $json(!empty($r['refus']) ? 403 : 404, 'ce ticket n’est pas celui du magasin'); }
         $fac = (int) ($o['id_invoice'] ?? 0);
-        $chemin = $fac > 0 ? '/invoices/' . $fac . '/pdf' : '/transactions/' . $id . '/receipt';
+        $chemin = $fac > 0 ? '/invoices/' . $fac . '/document?lang=fr' : '/transactions/' . $id . '/receipt';
         $nom = ($fac > 0 ? 'Facture_' . $fac : 'Ticket_' . ((string) ($o['ticket_key'] ?? '') ?: $id)) . '.pdf';
     } elseif ($type === 'correction') {
         [$c, $r] = caiCorrectionLue($shop, $id);

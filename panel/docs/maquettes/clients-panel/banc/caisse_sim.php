@@ -180,7 +180,7 @@ function bancCaiCorrection(array $c, bool $detail)
 /** Les PDF de la Caisse : le compte du magasin d'abord ; le reçu, aussi au consultant. → [code, octets, type] ou null. */
 function bancCaiBinaire(string $chem, bool $magasin): ?array
 {
-    if (!preg_match('#^/(transactions/\d+/receipt|invoices/\d+/pdf|sales-corrections/\d+/document|panel/sales-anomalies/report\.pdf)$#', $chem)) { return null; }
+    if (!preg_match('#^/(transactions/\d+/receipt|sales-corrections/\d+/document|panel/sales-anomalies/report\.pdf)$#', $chem)) { return null; }
     if (!$magasin && !str_starts_with($chem, '/transactions/')) { return [403, '{"error":"FORBIDDEN"}', 'application/json']; }
     return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
 }
