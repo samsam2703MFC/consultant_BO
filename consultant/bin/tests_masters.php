@@ -66,15 +66,11 @@ ok($v === null, 'deux paliers au même seuil sont refusés');
 $x = $R; array_pop($x['criteres']);
 [$v] = mstValiderReglages($x);
 ok($v === null, 'un critère manquant est refusé');
-$x = $R; unset($x['bonusMois']);
+$x = $R; $x['bonusMois'] = 3;
 [$v] = mstValiderReglages($x);
-ok($v !== null && $v['bonusMois'] === 1, 'le bonus annuel : versé en janvier de l’année suivante si rien n’est réglé');
-$x = $R; $x['bonusMois'] = '3';
-[$v] = mstValiderReglages($x);
-ok($v !== null && $v['bonusMois'] === 3, 'le bonus annuel versé en mars');
-$x = $R; $x['bonusMois'] = 13;
-[$v] = mstValiderReglages($x);
-ok($v === null, 'un mois de versement du bonus hors de 1 à 12 est refusé');
+ok($v !== null && !isset($v['bonusMois']), 'l’ancien mois de versement du bonus annuel est ignoré (le trimestriel est versé le mois suivant)');
+ok(mstMoisTrimestre('2026-11', mstFenetre('2026-11')) === ['2026-10', '2026-11'] && mstMoisTrimestre('2026-03', mstFenetre('2026-03')) === ['2026-01', '2026-02', '2026-03'],
+    'le trimestre : de son premier mois au mois demandé');
 $x = $R; $x['tauxMensuel'] = 12;
 [$v] = mstValiderReglages($x);
 ok($v === null, 'un taux du mois au-dessus de 10 % est refusé');
@@ -129,20 +125,21 @@ ok($parId['5']['objectifPct'] === 115 && $parId['5']['taches']['note'] == 4.2 &&
 ok($parId['5']['mensuel'] == 660.0 && $parId['5']['mensuelMax'] == 660.0, 'Sombreffe : 1 % de 66 000 € = 660 €, versé quel que soit le scoring');
 ok($parId['3']['mensuel'] == 500.0 && $msA['mensuel'] == 1160.0, 'le 1 % du Master : la somme de ses magasins');
 ok($msB['taux'] == 2.0 && $msB['tauxPropre'] === true && $parId['2']['mensuel'] == 3000.0, 'un taux propre au Master (2 %) remplace le 1 %');
-ok($parId['5']['annuel']['caHt'] == 566000.0 && $parId['5']['annuel']['enJeu'] == 2830.0, 'le 0,5 % : sur le CA HT cumulé de l’année (566 000 € → 2 830 €)');
-ok($parId['5']['annuel']['scoring'] == 87.5 && $parId['5']['annuel']['scoringOk'] && $parId['5']['annuel']['objectifPct'] === 107 && $parId['5']['annuel']['acquis'] == 2830.0,
-    'Sombreffe : scoring 87,5 ≥ 80 et objectif de l’année 107 % → le 0,5 % est acquis');
-ok($parId['2']['annuel']['scoringOk'] === false && $parId['2']['annuel']['acquis'] == 0.0 && $parId['2']['annuel']['enJeu'] == 8250.0, 'Corbais : scoring 66,7 sous 80 → le 0,5 % n’est pas acquis');
-ok($msA['annuelEnJeu'] == 5580.0 && $msA['annuelAcquis'] == 5580.0 && $msB['annuelAcquis'] == 0.0, 'le 0,5 % du Master : en jeu et acquis');
+ok($D['moisTri'] === ['2026-10', '2026-11'] && $parId['5']['annuel']['mois'] === 2, 'le bonus trimestriel : octobre et novembre (T4)');
+ok($parId['5']['annuel']['caHt'] == 116000.0 && $parId['5']['annuel']['enJeu'] == 580.0, 'le 0,5 % : sur le CA HT du trimestre (116 000 € → 580 €)');
+ok($parId['5']['annuel']['scoring'] == 87.5 && $parId['5']['annuel']['scoringOk'] && $parId['5']['annuel']['objectifPct'] === 111 && $parId['5']['annuel']['acquis'] == 580.0,
+    'Sombreffe : scoring 87,5 ≥ 80 et objectif du trimestre 111 % → le 0,5 % est acquis');
+ok($parId['2']['annuel']['scoringOk'] === false && $parId['2']['annuel']['acquis'] == 0.0 && $parId['2']['annuel']['enJeu'] == 1500.0, 'Corbais : scoring 66,7 sous 80 → le 0,5 % n’est pas acquis');
+ok($msA['annuelEnJeu'] == 1080.0 && $msA['annuelAcquis'] == 1080.0 && $msB['annuelAcquis'] == 0.0, 'le 0,5 % du Master : en jeu et acquis');
 ok($parId['4']['mensuel'] === null && $parId['4']['annuel']['enJeu'] === null, 'hors zone : rien');
 ok($parId['4']['moisMoyenne'] === 10 && $parId['4']['caMoyen'] == 50000.0, 'Halle : CA moyen sur ses 10 mois vendus');
 $p3 = $p; $p3['reglages']['mensuelSelonScoring'] = true;
 $D3 = mstCalcul($p3);
 ok(array_column($D3['magasins'], null, 'id')['5']['mensuel'] == 577.5, 'réglage « 1 % selon le scoring » : 660 € × 87,5 % = 577,50 €');
 $p4 = $p; $p4['budgets']['5'] = ['2026-11' => 80000.0];
-ok(array_column(mstCalcul($p4)['magasins'], null, 'id')['5']['annuel']['objectifOk'] === false, 'objectif de l’année manqué → le 0,5 % n’est pas acquis');
+ok(array_column(mstCalcul($p4)['magasins'], null, 'id')['5']['annuel']['objectifOk'] === false, 'objectif du trimestre manqué → le 0,5 % n’est pas acquis');
 $p5 = $p; $p5['reglages']['seuilObjectif'] = 0; $p5['reglages']['seuilScoring'] = 50; unset($p5['budgets']['2']);
-ok(array_column(mstCalcul($p5)['magasins'], null, 'id')['2']['annuel']['acquis'] == 8250.0, 'objectif à 0 : pas de condition de CA, même sans budget (Corbais : sans budget, scoring 50 sur Google et tâches, seuil 50)');
+ok(array_column(mstCalcul($p5)['magasins'], null, 'id')['2']['annuel']['acquis'] == 1500.0, 'objectif à 0 : pas de condition de CA, même sans budget (Corbais : sans budget, scoring 50 sur Google et tâches, seuil 50)');
 // Valeur : CA moyen × 12 × 0,7.
 $v5 = round(round((50000 * 11 + 66000) / 12, 2) * 12, 2) * 0.7;
 ok(abs($D['reseau']['valeur'] - (420000 + round($v5, 2) + 1260000 + 420000)) < 0.02, 'la valeur du réseau : 0,7 × le CA HT annuel de tous les magasins');

@@ -6,8 +6,8 @@
  *     zone et les magasins qu'elle prend, leurs zones de chalandise et les magasins à ouvrir, le récapitulatif) ; les
  *     magasins à ouvrir (pas encore dans TF Buddy : sur la carte et pour le CRM, sans chiffre) ;
  *   Rémunération (masterRemu) : le scoring du mois (note Google, % de l'objectif de CA, notes des tâches, visite de marque,
- *     par paliers ; masters-score.js), la rémunération (1 % du CA HT du mois ; 0,5 % du CA HT cumulé de l'année si le
- *     scoring et l'objectif de CA de l'année sont atteints), ce que la marque demande (tâches faites, pas faites, notes),
+ *     par paliers ; masters-score.js), la rémunération (1 % du CA HT du mois ; 0,5 % du CA HT du trimestre si le
+ *     scoring et l'objectif de CA du trimestre sont atteints), ce que la marque demande (tâches faites, pas faites, notes),
  *     les actions fantômes (valeur du réseau, prime de 1 ‰) et les réglages (v2 du 03/12/2026) ;
  *   Vue du Master (masterVue) : la page d'un Master choisi dans une liste, celle qu'il voit sur /masterzone/
  *     (masters-page.js, la même), avec son lien personnel.
@@ -124,8 +124,17 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   if (S.mzAs) { v.assistant = valsAssistant(app, D, G, MS, MG, cpTxt); return; }
   if (S.mzEd) { valsEdition(app, v, D, G, MS, points, S.mzEd); return; }
   const Z = v.zones = {};
+  // Le cadre : les zones (serré), ou les provinces cochées au-dessus de la carte (toutes : la Belgique entière).
+  const provs = app.state.mzProv || [], nP = G ? G.provinces.length : 0;
+  const cadre = provs.length ? G.feats.filter(f => provs.includes((G.communes[f.cp] || [])[0])).map(f => f.cp)
+    : [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp));
   Z.carte = G ? carteSvg(G, { zones: zonesDe(D, null), chalandises: D.magasins.concat(D.prevus || []).map(m => ({ cps: m.chalandise.map(y => y.cp) })),
-    points, cadre: [].concat(...D.masters.map(x => x.cps.map(y => y.cp)), points.map(p => p.cp)), marge: 0.06 }) : null;
+    points, cadre, marge: provs.length ? 0.03 : 0.06 }) : null;
+  Z.cadres = G ? [
+    { nom: 'Les zones', on: !provs.length, choisir: () => app.setState({ mzProv: [] }) },
+    { nom: 'Belgique entière', on: provs.length === nP, choisir: () => app.setState({ mzProv: G.provinces.map((_, i) => i) }) }] : [];
+  Z.provinces = G ? G.provinces.map((nom, i) => ({ nom, on: provs.includes(i),
+    cocher: e => app.setState({ mzProv: e.target.checked ? provs.concat(i) : provs.filter(k => k !== i) }) })) : [];
   Z.legende = D.masters.map(x => ({ couleur: x.couleur, nom: x.nom }));
   Z.horsZone = D.magasins.some(m => !m.master);
   Z.aOuvrir = (D.prevus || []).length > 0;
@@ -170,19 +179,19 @@ function valsZones(app, v, D, G, MS, MG, cpTxt){
   }
   Z.lignes = lignes;
   Z.total = { caMoyen: eur(tMoy), mois: eur(tMois), an: eur(tMois * 12), bonus: eur(bonusTh(tMoy, D.reglages)) };
-  Z.regle = 'Rémunération : ' + regleRemu(D.reglages) + ' Par an : 12 mois du ' + virg(D.reglages.tauxMensuel) + ' % et le bonus annuel de ' + virg(D.reglages.tauxAnnuel) + ' %, s’il est acquis.';
+  Z.regle = 'Rémunération : ' + regleRemu(D.reglages);
   Z.cible = hors.length > 0;
-  Z.bonusAide = virg(D.reglages.tauxAnnuel) + ' % du CA HT d’une année à ce CA moyen, versé en une fois l’année suivante s’il est acquis (scoring et objectif atteints)';
+  Z.bonusAide = virg(D.reglages.tauxAnnuel) + ' % du CA HT d’un trimestre (3 mois) à ce CA moyen, versé le mois suivant s’il est acquis (scoring et objectif atteints) ; quatre par an';
   Z.form = formMaster(app);
   Z.formMag = formMagasin(app, G, D);
 }
 
-/** Ce qu'un CA HT moyen rapporte au Master sur un an : 12 mois du 1 % et le 0,5 % de l'année (s'il est acquis). */
+/** Ce qu'un CA HT moyen rapporte au Master sur un an : 12 mois du 1 % et les quatre bonus trimestriels (s'ils sont acquis). */
 const parAn = (caMoyen, taux, R) => caMoyen * 12 * (taux + R.tauxAnnuel) / 100;
-/** Zones & cheptels : « Par an », les 12 mois du 1 % ; « Bonus annuel théorique », le 0,5 % d'une année à ce CA moyen,
- *  comme s'il était acquis (scoring et objectif atteints). */
+/** Zones & cheptels : « Par an », les 12 mois du 1 % ; « Bonus trimestriel théorique », le 0,5 % d'un trimestre (3 mois)
+ *  à ce CA moyen, comme s'il était acquis (scoring et objectif atteints). */
 const douze = (caMoyen, taux) => caMoyen * 12 * taux / 100;
-const bonusTh = (caMoyen, R) => caMoyen * 12 * R.tauxAnnuel / 100;
+const bonusTh = (caMoyen, R) => caMoyen * 3 * R.tauxAnnuel / 100;
 
 const chalTxt = n => n ? n + (n > 1 ? ' codes' : ' code') : 'à dessiner';
 
@@ -462,7 +471,7 @@ function valsRemu(app, v, D, MS, MG, R){
     an: (D.moisAn || []).length ? moisNom(D.moisAn[0]).split(' ')[0] + ' – ' + moisNom(D.mois) : moisNom(D.mois),
     annuelTaux: virg(R.tauxAnnuel) + ' %', criteres: CLES.map(k => CRIT[k]), selonScoring: !!R.mensuelSelonScoring,
     taux: virg(R.tauxMensuel) + ' %', bonus: bonusInfo(R, D.mois), conditions: conditionsBonus(R),
-    // Le % du bonus annuel se change sur place, dans le titre du bloc (le même réglage que Réglages › Bonus annuel).
+    // Le % du bonus trimestriel se change sur place, dans le titre du bloc (le même réglage que Réglages › Bonus trimestriel).
     annuelValeur: virg(R.tauxAnnuel),
     poserAnnuel: e => {
       const v = Number(String(e.target.value || '').replace(/\s/g, '').replace(',', '.'));
@@ -470,7 +479,7 @@ function valsRemu(app, v, D, MS, MG, R){
       if (v === R.tauxAnnuel) { return; }
       const n = JSON.parse(JSON.stringify(D.reglages)); n.tauxAnnuel = v;
       envoyer(app, 'PUT', '/masters/reglages', { reglages: n }).then(res => {
-        app.setState({ mzMsg: res.ok ? { ok: true, txt: 'Bonus annuel : ' + virg(v) + ' % du CA HT de l’année. La rémunération est recalculée.' } : { ok: false, txt: res.error || 'refusé' } });
+        app.setState({ mzMsg: res.ok ? { ok: true, txt: 'Bonus trimestriel : ' + virg(v) + ' % du CA HT du trimestre. La rémunération est recalculée.' } : { ok: false, txt: res.error || 'refusé' } });
         if (res.ok) { charger(app, true); }
       });
     } };
@@ -499,7 +508,7 @@ function valsRemu(app, v, D, MS, MG, R){
   Rm.vide = !D.masters.length;
   Rm.seuilObjectif = R.seuilObjectif;
   Rm.aide = { score: reglesTxt(R) + '. ' + (R.sansMesure === 'zero' ? 'Sans mesure : 0 point.' : 'Sans mesure : le critère ne compte pas.'),
-    bonus: 'Acquis si ' + conditionsBonus(R) + (Rm.bonus.definitif ? '.' : ' ; le montant versé est celui de décembre.') };
+    bonus: 'Acquis si ' + conditionsBonus(R) + (Rm.bonus.definitif ? '.' : ' ; le montant versé est celui du dernier mois du trimestre.') };
   Rm.horsZone = D.magasins.filter(m => !m.master).map(m => m.court).join(', ');
   Rm.sansMesure = R.sansMesure === 'zero' ? 'Sans mesure, un critère vaut 0 point.' : 'Sans mesure (pas de budget, pas de visite depuis 3 mois…), le critère ne compte pas : le score se calcule sur les autres.';
   Rm.couverture = D.tachesJours && D.tachesJours.total ? (D.tachesJours.releves < D.tachesJours.total ? 'Tâches relevées sur ' + D.tachesJours.releves + ' jours du mois sur ' + D.tachesJours.total + '.' : '') : '';
@@ -531,9 +540,8 @@ function valsReglages(app, D){
   const champ = k => e => maj(n => { n[k] = e.target.value; });
   return {
     tauxMensuel: virg(r.tauxMensuel), tauxAnnuel: virg(r.tauxAnnuel), seuilScoring: virg(r.seuilScoring), seuilObjectif: virg(r.seuilObjectif),
-    selonScoring: r.mensuelSelonScoring ? '1' : '0', bonusMois: String(r.bonusMois || 1),
-    moisNoms: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-    poserBonusMois: e => maj(n => { n.bonusMois = +e.target.value; }), sansMesure: r.sansMesure, multiple: virg(r.multiple), prime: virg(r.primePourMille), versee: r.primeVersee,
+    selonScoring: r.mensuelSelonScoring ? '1' : '0',
+    sansMesure: r.sansMesure, multiple: virg(r.multiple), prime: virg(r.primePourMille), versee: r.primeVersee,
     poserTauxMensuel: champ('tauxMensuel'), poserTauxAnnuel: champ('tauxAnnuel'), poserSeuilScoring: champ('seuilScoring'), poserSeuilObjectif: champ('seuilObjectif'),
     poserSelon: e => maj(n => { n.mensuelSelonScoring = e.target.value === '1'; }), poserSansMesure: champ('sansMesure'),
     poserMultiple: champ('multiple'), poserPrime: champ('primePourMille'), poserVersee: champ('primeVersee'),

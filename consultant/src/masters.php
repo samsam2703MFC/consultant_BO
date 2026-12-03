@@ -9,9 +9,11 @@ declare(strict_types=1);
  * technique des zones de chalandise du CRM (un code postal n'appartient qu'à une zone). Tout magasin dont le code postal
  * est dans sa zone entre dans son CHEPTEL : rien n'est à refaire quand un magasin ouvre.
  *
- * Sa rémunération (Sam, 03/12/2026, réglable) : 1 % du CA HT de chaque magasin, chaque mois ; et un BONUS ANNUEL de
- * 0,5 % du CA HT cumulé de l'année, versé en une fois l'année suivante (janvier par défaut, `bonusMois`), acquis pour un magasin si son SCORING moyen de l'année et son objectif de CA de l'année sont atteints
- * (80/100 et 100 % par défaut). Le scoring, une note sur 100 par magasin et par mois, montrée au Master sur sa page :
+ * Sa rémunération (Sam, 03/12/2026, réglable) : 1 % du CA HT de chaque magasin, chaque mois ; et un BONUS TRIMESTRIEL
+ * (d'abord annuel ; trimestriel le 03/12/2026, Sam) de 0,5 % du CA HT du trimestre, versé en une fois le mois qui suit
+ * (avril, juillet, octobre, janvier), acquis pour un magasin si son SCORING moyen du trimestre et son objectif de CA du
+ * trimestre sont atteints (80/100 et 100 % par défaut). Les champs gardent leur nom d'avant (`tauxAnnuel`, `annuel`,
+ * `annuelAcquis`…) : les réglages enregistrés restent lisibles ; ils portent le trimestre. Le scoring, une note sur 100 par magasin et par mois, montrée au Master sur sa page :
  * note Google, % de l'objectif de CA, notes des tâches, résultat des visites de marque ; chaque critère a un poids et une
  * grille de paliers (le premier palier atteint donne son pourcentage du poids, sous le dernier rien). Le franchiseur doit
  * être sûr que ce qu'il demande est fait, et les Masters sont payés pour le suivre. Ils sont aussi intéressés à la valeur
@@ -82,7 +84,6 @@ function mstReglagesDefaut(): array
         'tauxAnnuel' => 0.5,
         'seuilScoring' => 80,
         'seuilObjectif' => 100,
-        'bonusMois' => 1,
         'sansMesure' => 'neutre',
         'criteres' => [
             ['k' => 'google', 'poids' => 25, 'paliers' => [[4.5, 100], [4.3, 80], [4, 50]]],
@@ -113,13 +114,11 @@ function mstValiderReglages(mixed $r): array
     $tm = $num($r['tauxMensuel'] ?? null);
     if ($tm === null || $tm < 0 || $tm > 10) { return [null, 'taux du mois : de 0 à 10 %']; }
     $ta = $num($r['tauxAnnuel'] ?? null);
-    if ($ta === null || $ta < 0 || $ta > 10) { return [null, 'taux de l’année : de 0 à 10 %']; }
+    if ($ta === null || $ta < 0 || $ta > 10) { return [null, 'taux du bonus trimestriel : de 0 à 10 %']; }
     $ss = $num($r['seuilScoring'] ?? null);
     if ($ss === null || $ss < 0 || $ss > 100) { return [null, 'scoring à atteindre : de 0 à 100']; }
     $so = $num($r['seuilObjectif'] ?? null);
     if ($so === null || $so < 0 || $so > 200) { return [null, 'objectif de CA à atteindre : de 0 à 200 %']; }
-    $bm = $num($r['bonusMois'] ?? 1);
-    if ($bm === null || $bm < 1 || $bm > 12 || floor($bm) !== $bm) { return [null, 'mois du versement du bonus : de 1 à 12']; }
     $mult = $num($r['multiple'] ?? null);
     if ($mult === null || $mult < 0 || $mult > 20) { return [null, 'multiple de la valeur : de 0 à 20']; }
     $prime = $num($r['primePourMille'] ?? null);
@@ -157,7 +156,7 @@ function mstValiderReglages(mixed $r): array
     if ($somme !== 100) { return [null, 'les poids font ' . $somme . ' %, pas 100 %']; }
     $ent = static fn (float $x) => floor($x) === $x ? (int) $x : round($x, 2);
     return [['v' => 2, 'tauxMensuel' => round($tm, 2), 'mensuelSelonScoring' => !empty($r['mensuelSelonScoring']), 'tauxAnnuel' => round($ta, 2),
-        'seuilScoring' => $ent($ss), 'seuilObjectif' => $ent($so), 'bonusMois' => (int) $bm, 'sansMesure' => $sans, 'criteres' => $out, 'multiple' => round($mult, 3),
+        'seuilScoring' => $ent($ss), 'seuilObjectif' => $ent($so), 'sansMesure' => $sans, 'criteres' => $out, 'multiple' => round($mult, 3),
         'primePourMille' => round($prime, 3), 'primeVersee' => $versee], null];
 }
 
@@ -240,11 +239,19 @@ function mstMoisDemande(): string
  *      {score, le} (le résultat de la visite de marque qui vaut pour ce mois), budgets [sid][mois] => montant,
  *      masters (lignes de con_master), cps (lignes de con_master_cp), chalandise [sid => [{cp, origine}]], prevus.
  */
+/** Les mois du trimestre de $mois, du premier à $mois, pris dans la fenêtre $F. */
+function mstMoisTrimestre(string $mois, array $F): array
+{
+    $an = substr($mois, 0, 4); $q = intdiv((int) substr($mois, 5, 2) - 1, 3);
+    return array_values(array_filter($F, static fn ($f) => substr($f, 0, 4) === $an && intdiv((int) substr($f, 5, 2) - 1, 3) === $q && $f <= $mois));
+}
+
 function mstCalcul(array $p): array
 {
     $R = $p['reglages']; $M = $p['mois']; $F = $p['fenetre'];
     $an = substr($M, 0, 4);
     $moisAn = array_values(array_filter($F, static fn ($f) => substr($f, 0, 4) === $an));   // janvier → le mois demandé
+    $moisTri = mstMoisTrimestre($M, $F);                                                    // le trimestre → le mois demandé
     $zone = [];
     foreach ($p['cps'] as $l) { $zone[(string) $l['cp']] = (int) $l['master_id']; }
     $mags = []; $reseau = 0.0; $ca12Reseau = 0.0;
@@ -272,11 +279,11 @@ function mstCalcul(array $p): array
             $parMois[$f] = mstCriteres($R, ['google' => $note, 'objectif' => $objF, 'taches' => $tF, 'visites' => $vF]);
         }
         $cr = $parMois[$M] ?? mstCriteres($R, ['google' => $note, 'objectif' => null, 'taches' => null, 'visites' => null]);
-        $scores = array_values(array_filter(array_map(static fn ($x) => $x['score'], $parMois), static fn ($x) => $x !== null));
+        // Le bonus trimestriel : le scoring moyen des mois du trimestre, son CA HT, son objectif (CA TTC face aux budgets).
+        $scores = array_values(array_filter(array_map(static fn ($f) => $parMois[$f]['score'] ?? null, $moisTri), static fn ($x) => $x !== null));
         $scoreAn = $scores ? round(array_sum($scores) / count($scores), 1) : null;
-        // L'objectif de CA de l'année : le CA TTC de janvier au mois demandé face aux budgets de ces mois.
         $bAn = 0.0; $caAn = 0.0; $caAnHt = 0.0;
-        foreach ($moisAn as $f) {
+        foreach ($moisTri as $f) {
             $caAnHt += (float) ($V[$f]['ht'] ?? 0);
             if (!isset($B[$f]) || (float) $B[$f] <= 0) { continue; }
             $bAn += (float) $B[$f]; $caAn += (float) ($V[$f]['ttc'] ?? 0);
@@ -297,7 +304,7 @@ function mstCalcul(array $p): array
             'criteres' => $cr['criteres'], 'score' => $cr['score'],
             'scoresMois' => array_map(static fn ($x) => $x['score'], $parMois),
             'mensuel' => null, 'mensuelMax' => null,
-            'annuel' => ['caHt' => round($caAnHt, 2), 'mois' => count($moisAn), 'scoring' => $scoreAn, 'scoringOk' => $scoreAn !== null && $scoreAn >= $R['seuilScoring'] - 1e-9,
+            'annuel' => ['caHt' => round($caAnHt, 2), 'mois' => count($moisTri), 'scoring' => $scoreAn, 'scoringOk' => $scoreAn !== null && $scoreAn >= $R['seuilScoring'] - 1e-9,
                 'objectifPct' => $budgetPct, 'objectifOk' => $R['seuilObjectif'] <= 0 || ($budgetPct !== null && $budgetPct >= $R['seuilObjectif']), 'enJeu' => null, 'acquis' => null],
             'chalandise' => $p['chalandise'][$sid] ?? []];
     }
@@ -330,7 +337,7 @@ function mstCalcul(array $p): array
                     ? round($m['caHt'] * $taux / 100 * $m['score'] / 100, 2) : $mags[$sid]['mensuelMax'];
                 $mens += $mags[$sid]['mensuel']; $max += $mags[$sid]['mensuelMax']; $ca += $m['caHt'];
             }
-            // Le 0,5 % de l'année : sur le CA HT cumulé, acquis si le scoring et l'objectif de l'année sont atteints.
+            // Le 0,5 % du trimestre : sur son CA HT, acquis si le scoring et l'objectif du trimestre sont atteints.
             $e = round($m['annuel']['caHt'] * $R['tauxAnnuel'] / 100, 2);
             $mags[$sid]['annuel']['enJeu'] = $e;
             $mags[$sid]['annuel']['acquis'] = $m['annuel']['scoringOk'] && $m['annuel']['objectifOk'] ? $e : 0.0;
@@ -355,7 +362,7 @@ function mstCalcul(array $p): array
             'prevuCa' => round($pCa, 2), 'prevuMensuel' => round($pMens, 2),
             'valeurCheptel' => round($val, 2), 'partReseau' => $reseau > 0 ? (int) round($val / $reseau * 100) : 0, 'prime' => $prime];
     }
-    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'reglages' => $R, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
+    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'moisTri' => $moisTri, 'reglages' => $R, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
         'reseau' => ['valeur' => round($reseau, 2), 'ca12' => round($ca12Reseau, 2), 'prime' => $prime, 'magasins' => count($mags)],
         'tachesJours' => $p['tachesJours'] ?? null];
 }
@@ -369,7 +376,7 @@ function mstVueMaster(array $D, int $id): ?array
     unset($ms['jeton'], $ms['email']);
     $mags = array_values(array_filter($D['magasins'], static fn ($m) => $m['master'] === $id));
     $prevus = array_values(array_filter($D['prevus'] ?? [], static fn ($m) => $m['master'] === $id));
-    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'moisAn' => $D['moisAn'], 'reglages' => $D['reglages'], 'master' => $ms, 'magasins' => $mags, 'prevus' => $prevus,
+    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'moisAn' => $D['moisAn'], 'moisTri' => $D['moisTri'] ?? [], 'reglages' => $D['reglages'], 'master' => $ms, 'magasins' => $mags, 'prevus' => $prevus,
         'reseau' => $D['reseau'], 'tachesJours' => $D['tachesJours']];
 }
 
@@ -848,7 +855,7 @@ function mstRoute(string $method, string $path): ?array
         if ($r === null) { return mstErreur(422, $e); }
         Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersReglages', json_encode($r)]);
         journalAdd('Siège', 'Franchisés Master', null, 'Réglages de la rémunération : ' . str_replace('.', ',', (string) $r['tauxMensuel']) . ' % par mois, '
-            . str_replace('.', ',', (string) $r['tauxAnnuel']) . ' % de bonus annuel versé au mois ' . $r['bonusMois'] . ' de l’année suivante (scoring ' . $r['seuilScoring'] . ', objectif ' . $r['seuilObjectif'] . ' %), '
+            . str_replace('.', ',', (string) $r['tauxAnnuel']) . ' % de bonus trimestriel versé le mois suivant (scoring ' . $r['seuilScoring'] . ', objectif ' . $r['seuilObjectif'] . ' %), '
             . implode(', ', array_map(static fn ($c) => MST_CRITERES[$c['k']] . ' ' . $c['poids'] . ' %', $r['criteres'])));
         return ['ok' => true, 'reglages' => $r];
     }

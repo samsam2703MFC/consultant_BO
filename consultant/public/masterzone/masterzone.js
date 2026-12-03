@@ -1,5 +1,5 @@
 /* La page du Franchisé Master (/masterzone/, 03/12/2026) : ce que le Master regarde lui-même. Sa rémunération (1 % du CA
- * HT du mois ; 0,5 % du CA HT cumulé de l'année si le scoring et l'objectif de CA de l'année sont atteints), le scoring
+ * HT du mois ; 0,5 % du CA HT du trimestre si le scoring et l'objectif de CA du trimestre sont atteints), le scoring
  * de ses magasins (note Google, % de l'objectif de CA, notes des tâches, visite de marque ; le mois, puis mois par mois),
  * sa zone, ce que la marque demande, ses actions fantômes. Lecture seule, par son lien personnel :
  * GET api/cockpit/masterzone/public?m=&jeton=&mois= (consultant/src/masters.php, mstRoutePublique). La page elle-même :

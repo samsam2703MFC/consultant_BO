@@ -48,7 +48,7 @@ export function jauge(pct, cls, seuil){
 export const scoreTxt = s => s == null ? '—' : virg(s);
 export const scoreCls = (s, R) => s == null ? 'mu' : (s >= R.seuilScoring ? 'ok' : 'ko');
 
-/** Le 0,5 % de l'année d'un magasin : le montant, son état et pourquoi. */
+/** Le 0,5 % du trimestre d'un magasin (champ `annuel`, nom d'avant) : le montant, son état et pourquoi. */
 export function annuelTxt(m, R){
   const A = m.annuel;
   if (A.enJeu == null) { return { montant: '—', etat: '', cls: 'mu' }; }
@@ -61,21 +61,22 @@ export function annuelTxt(m, R){
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
-/** Le bonus annuel d'une année : quand il est versé (en une fois, l'année suivante) et s'il est définitif (décembre). */
+/** Le bonus trimestriel (03/12/2026) : son trimestre (T1…T4), son versement (en une fois, le mois qui suit le
+ *  trimestre) et s'il est définitif (au dernier mois du trimestre). */
 export function bonusInfo(R, mois){
-  const an = +String(mois || '').slice(0, 4) || new Date().getFullYear();
-  return { an, verse: MOIS[(R.bonusMois || 1) - 1] + ' ' + (an + 1), definitif: String(mois || '').slice(5, 7) === '12' };
+  const an = +String(mois || '').slice(0, 4) || new Date().getFullYear(), m = +String(mois || '').slice(5, 7) || 1, q = Math.ceil(m / 3);
+  return { an, q, tri: 'T' + q + ' ' + an, verse: MOIS[(q * 3) % 12] + ' ' + (q === 4 ? an + 1 : an), definitif: m % 3 === 0 };
 }
 
-/** Les conditions du bonus annuel, en une phrase courte. */
+/** Les conditions du bonus trimestriel, en une phrase courte. */
 export function conditionsBonus(R){
-  return 'scoring de l’année ≥ ' + R.seuilScoring + (R.seuilObjectif > 0 ? ' et objectif de CA de l’année ≥ ' + R.seuilObjectif + ' %' : '');
+  return 'scoring du trimestre ≥ ' + R.seuilScoring + (R.seuilObjectif > 0 ? ' et objectif de CA du trimestre ≥ ' + R.seuilObjectif + ' %' : '');
 }
 
 /** La règle de la rémunération, en une phrase. */
 export function regleRemu(R, taux){
   const t = virg(taux == null ? R.tauxMensuel : taux);
   return t + ' % du CA HT de chaque magasin chaque mois' + (R.mensuelSelonScoring ? ', multiplié par son score du mois' : '') +
-    ' ; en plus, un bonus annuel de ' + virg(R.tauxAnnuel) + ' % du CA HT de l’année, versé en une fois en ' + MOIS[(R.bonusMois || 1) - 1] +
-    ' de l’année suivante, magasin par magasin, si ' + conditionsBonus(R) + '.';
+    ' ; en plus, un bonus trimestriel de ' + virg(R.tauxAnnuel) + ' % du CA HT du trimestre, versé en une fois le mois suivant'
+    + ', magasin par magasin, si ' + conditionsBonus(R) + '.';
 }
