@@ -1,14 +1,15 @@
 /* Dashboard magasin › Marketing › Boutique en ligne (03/12/2026, module 9 du transfert de TF Buddy ; Sam : « fais tout »).
- * Les pages webshop du panel TF Buddy, en trois onglets :
+ * Les pages webshop du panel TF Buddy, en deux onglets :
  *   - RÉGLAGES : le retrait sur place et la livraison (jours, horaires, heure limite, délai, commandes par créneau, durée,
  *     créneaux, « Créer selon les horaires »), le fuseau horaire, les exceptions par date, les réductions par jour de
  *     retrait, les restrictions de retrait par produit, catégorie ou groupe, la boîte e-mail du magasin (SMTP, e-mail de
  *     test). Chaque bloc s'enregistre seul, comme au panel ;
  *   - PAIEMENTS : le compte Stripe du magasin (vendeur, environnement, statut, encaissement, virements), « Actualiser le
  *     statut », « Connecter Stripe » ou « Poursuivre la configuration » après la confirmation du vendeur ;
- *   - DEMANDES DE LIVRAISON : les demandes de clients hors zone, filtrées par statut, le statut changé sur la ligne.
+ * Les demandes de livraison (le troisième onglet jusqu'au 03/12/2026) sont dans Livraison › Bureaux, avec la copie du
+ * cockpit : un seul endroit (audit des doublons, doublon 2 ; clients.js, blocHorsZone).
  * Tout se lit et s'écrit dans TF Buddy avec le compte du magasin (panel/src/boutique_tfb.php, GET /dashboard/boutique/
- * {reglages, paiements, demandes}, POST /dashboard/boutique/…). Le mot de passe SMTP n'est lu dans son champ qu'à l'envoi,
+ * {reglages, paiements}, POST /dashboard/boutique/…). Le mot de passe SMTP n'est lu dans son champ qu'à l'envoi,
  * jamais gardé. Les classes de mise en page sont celles de la Caisse (caisse.css, .cai-*), plus boutique.css (.btq-*).
  * Sobre : pas de badge, la couleur du texte dit l'état.
  *
@@ -19,19 +20,16 @@
   'use strict';
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const maj = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
-  const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements'], ['demandes', 'Demandes de livraison']];
+  const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements']];
   const JOURS = [[1, 'lun'], [2, 'mar'], [3, 'mer'], [4, 'jeu'], [5, 'ven'], [6, 'sam'], [7, 'dim']];
   const JOURS_L = { 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi', 7: 'dimanche' };
   const MODES = { collect: ['retrait', 'Retrait sur place', 'le retrait'], delivery: ['livraison', 'Livraison', 'la livraison'] };
   const CIBLES = [['product', 'Produit', 'produits'], ['category', 'Catégorie', 'categories'], ['category_group', 'Groupe de catégories', 'groupes']];
-  const STATUTS = [['new', 'Nouvelle'], ['reviewing', 'En analyse'], ['contacted', 'Contacté'], ['closed', 'Clôturée']];
-  const FILTRES = { new: 'Nouvelles', reviewing: 'En analyse', contacted: 'Contactées', closed: 'Clôturées' };
   const STRIPE = { not_started: ['Non connecté', 'cai-faible'], pending: ['Configuration ou vérification en cours', 'cai-att'], ready: ['Compte prêt', 'cai-ok'],
     restricted: ['Compte limité', 'cai-ko'], unavailable: ['Indisponible', 'cai-faible'] };
-  const MAIL = { sent: ['Envoyée', 'cai-ok'], failed: ['Non envoyée', 'cai-ko'], pending: ['En attente', 'cai-att'] };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null,
-    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, filtre: 'tous', q: '', confirme: false, relance: false, stripe: null };
+    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, confirme: false, relance: false, stripe: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   const json = r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || j.texte || ('erreur ' + r.status)); e.code = r.status; e.corps = j; throw e; } return j; });
@@ -42,7 +40,7 @@
     body: JSON.stringify(Object.assign({ shop: +st.shop }, b)) })).then(json).then(vuExpire)
     .catch(e => { if (e.corps && e.corps.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
 
-  const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements', demandes: '/dashboard/boutique/demandes' };
+  const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements' };
   function lire(cle, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -238,28 +236,6 @@
       <p class="cai-aide">Le compte Stripe est celui de l’entreprise qui exploite le magasin ; Stripe vérifie ses informations et son compte bancaire.</p>`;
   }
 
-  /* ── Demandes de livraison ──────────────────────────────────────────────────────────────────── */
-  function pageDemandes() {
-    const [D, x] = pret('demandes', 'les demandes de livraison');
-    if (!D) { return tete('') + x; }
-    const tous = D.demandes.length;
-    const seg = `<div class="seg cai-seg" role="group" aria-label="Statut">${[['tous', 'Toutes', tous]].concat(STATUTS.map(([k]) => [k, FILTRES[k], D.parStatut[k] || 0])).map(([k, l, n]) => `<button type="button" class="${st.filtre === k ? 'is-on' : ''}" data-act="filtre" data-v="${k}">${l} <span class="cai-faible">${n}</span></button>`).join('')}</div>`;
-    const outils = `${seg}<input type="search" class="field cai-q" data-champ="q" value="${esc(st.q)}" placeholder="Rechercher" aria-label="Rechercher par code postal, ville, société ou e-mail">`;
-    const q = st.q.trim().toLowerCase();
-    const L = D.demandes.filter(d => (st.filtre === 'tous' || d.statut === st.filtre) && (!q || [d.cp, d.ville, d.societe, d.email].join(' ').toLowerCase().includes(q)));
-    const date = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}<span class="sub">${s.slice(11, 16)}</span>` : '—';
-    const lignes = L.map(d => {
-      const [ml, mc] = MAIL[d.mail] || ['—', 'cai-faible'];
-      const fin = d.statut === 'closed', occ = st.occ['d' + d.id];
-      return `<tr${fin ? ' class="btq-close"' : ''}><td class="num">${date(d.recue)}</td><td>${esc(d.cp)}<span class="sub">${esc(d.ville)}</span></td><td>${esc(d.societe || '—')}</td>
-        <td>${d.email ? `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : '—'}</td><td class="num">${d.personnes == null ? '—' : d.personnes}</td><td class="${mc}">${ml}</td>
-        <td><select class="cai-date btq-st-sel${d.statut === 'new' ? ' cai-att' : ''}" data-champ="statut" data-id="${d.id}"${occ ? ' disabled' : ''} aria-label="Statut de la demande">${STATUTS.map(([k, l]) => `<option value="${k}"${k === d.statut ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`;
-    }).join('');
-    const intro = '<p class="cai-res">Des clients dont la zone n’est pas encore desservie. La notification e-mail ne dit que l’envoi technique du message ; le statut de traitement est le vôtre.</p>';
-    return tete(outils) + intro + (tous ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th class="num">Reçue le</th><th>Zone</th><th>Société</th><th>Contact</th><th class="num">Personnes</th><th>Notification e-mail</th><th>Statut</th></tr></thead>
-      <tbody>${lignes || '<tr><td colspan="7" class="cai-faible">Aucune demande pour ce filtre.</td></tr>'}</tbody></table></div></section>` : attente('Aucune demande de zone de livraison.'));
-  }
-
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────── */
   let rend = false;
   /** Le rendu. `garde` : les champs des réglages reportés d'abord dans le brouillon (un rendu venu d'ailleurs que d'un geste
@@ -271,7 +247,7 @@
     try {
       const actif = document.activeElement;
       const champ = actif && st.el.contains(actif) && actif.dataset ? (actif.dataset.champ || actif.dataset.b || null) : null;
-      const corps = st.onglet === 'paiements' ? pagePaiements() : st.onglet === 'demandes' ? pageDemandes() : pageReglages();
+      const corps = st.onglet === 'paiements' ? pagePaiements() : pageReglages();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai btq">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"], [data-b="${champ}"]`) : null;
@@ -368,17 +344,6 @@
     }).catch(e => { st.msg = { err: e.message }; if (e.corps && e.corps.refus) { st.D.paiements = e.corps; } })
       .finally(() => { delete st.occ.stripe; rendre(); });
   }
-  function statutDemande(id, v, sel) {
-    const D = st.D.demandes;
-    const d = D && D.demandes.find(x => x.id === id);
-    if (!d || d.statut === v) { return; }
-    const avant = d.statut;
-    st.occ['d' + id] = true; st.msg = null; rendre();
-    post('/dashboard/boutique/demande', { id, statut: v }).then(r => {
-      d.statut = v; D.parStatut[avant]--; D.parStatut[v] = (D.parStatut[v] || 0) + 1;
-      st.msg = { texte: r.texte };
-    }).catch(e => { st.msg = { err: e.message }; }).finally(() => { delete st.occ['d' + id]; rendre(); });
-  }
 
   /* ── Les gestes ─────────────────────────────────────────────────────────────────────────────── */
   const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -414,7 +379,6 @@
       case 'rs-suppr-oui': supprimerRestriction(+a.dataset.id); break;
       case 'mail-test': mailTest(); break;
       case 'stripe': stripe(v); break;
-      case 'filtre': st.filtre = v; rendre(); break;
     }
   }
   function saisie(ev) {
@@ -427,11 +391,10 @@
     if (t.dataset && t.dataset.rs) { if (ev.type === 'change' && t.dataset.rs === 'type') { garder(); st.rs.cible = ''; rendre(); } return; }
     const c = t.dataset && t.dataset.champ;
     if (!c) { return; }
-    if (c === 'q' && ev.type === 'input') { st.q = t.value; rendre(); return; }
     if (ev.type !== 'change') { return; }
     if (c === 'confirme') { st.confirme = t.checked; rendre(); return; }
     if (c === 'relance') { st.relance = t.checked; rendre(); return; }
-    if (c === 'statut') { statutDemande(+t.dataset.id, t.value, t); }
+
   }
 
   window.DashBoutique = {
@@ -440,7 +403,7 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, filtre: 'tous', q: '', confirme: false, relance: false });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, confirme: false, relance: false });
         st.el = document.createElement('div'); st.el.className = 'btq-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', saisie);
       }

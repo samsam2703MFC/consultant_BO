@@ -11,8 +11,8 @@ declare(strict_types=1);
  * cockpit.
  *
  * Tranché (03/12/2026, « fais tout » : les réponses recommandées) :
- *   1. Une entrée « Boutique en ligne » au rail, groupe Marketing, en trois onglets : Réglages, Paiements, Demandes de
- *      livraison. Chaque bloc des réglages s'enregistre seul, comme au panel (retrait, livraison, fuseau, exceptions,
+ *   1. Une entrée « Boutique en ligne » au rail, groupe Marketing, en deux onglets : Réglages, Paiements (Demandes de
+ *      livraison en était le troisième jusqu'au doublon 2, ci-dessous). Chaque bloc des réglages s'enregistre seul, comme au panel (retrait, livraison, fuseau, exceptions,
  *      réductions par jour, restrictions de retrait, boîte e-mail).
  *   2. TF Buddy n'ouvre ces routes qu'au compte du magasin (le jeton d'un autre magasin répond 404) : lectures et écritures
  *      se font avec lui seul ; sans lui, l'écran demande de le connecter. Le compte du cockpit n'est jamais essayé.
@@ -21,12 +21,14 @@ declare(strict_types=1);
  *   4. Stripe : l'état du compte, « Actualiser le statut », et « Connecter Stripe » / « Poursuivre la configuration » après
  *      la confirmation du vendeur. L'adresse de retour est le dashboard lui-même (onglet Paiements) ; l'adresse rendue par
  *      TF Buddy n'est ouverte que si elle est chez Stripe (connect.stripe.com, accounts.stripe.com), en https.
- *   5. Les demandes de livraison : la liste, filtrée par statut, et le statut de traitement qui se change sur la ligne.
+ *   5. Les demandes de livraison : plus d'onglet ici (03/12/2026, audit des doublons, doublon 2, Sam : « Un seul endroit :
+ *      Livraison »). Livraison › Bureaux les montre avec la copie du cockpit et en change le statut (bureaux_dev.php,
+ *      `/dashboard/bureaux-dev/hors-zone`), par btqDemandesDe et wr_boutique_demande d'ici.
  *   6. Rien au téléphone ; rien au rail (pas de nombre).
  *
- * Routes (relayées par shared/public/api/index.php) : GET /dashboard/boutique/{reglages, paiements, demandes},
+ * Routes (relayées par shared/public/api/index.php) : GET /dashboard/boutique/{reglages, paiements},
  * POST /dashboard/boutique/{mode, fuseau, exceptions, remises, restriction, restriction/supprimer, mail, mail/test,
- * stripe, demande}.
+ * stripe}.
  */
 
 const BTQ_MODES = ['collect' => 'le retrait', 'delivery' => 'la livraison'];
@@ -463,18 +465,6 @@ function ep_boutique_paiements(int $shop): array
     return ['ok' => true, 'magasin' => true] + btqStripeDe($r['corps']);
 }
 
-/** GET /dashboard/boutique/demandes : les demandes de zone de livraison. */
-function ep_boutique_demandes(int $shop): array
-{
-    $r = btqMagasin('GET', btqChemin($shop, 'webshop-delivery-interests'));
-    if ($r === null) { return btqSansMagasin('les demandes de livraison'); }
-    if (!btqOk($r)) { return btqEchec($r, 'les demandes de livraison', 'les demandes de livraison'); }
-    $L = btqDemandesDe($r['corps']);
-    $n = array_fill_keys(array_keys(BTQ_STATUTS), 0);
-    foreach ($L as $d) { $n[$d['statut']]++; }
-    return ['ok' => true, 'magasin' => true, 'demandes' => $L, 'parStatut' => $n, 'statuts' => array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v], array_keys(BTQ_STATUTS), BTQ_STATUTS)];
-}
-
 /* ── Les écritures ─────────────────────────────────────────────────────────────────────────────── */
 
 /** Un PUT des réglages (un bloc à la fois), puis le réglage relu par l'écran. */
@@ -604,7 +594,7 @@ function wr_boutique_stripe(array $b, int $shop): array
     return ['ok' => true, 'url' => $u, 'texte' => 'Ouverture du site sécurisé de Stripe…'];
 }
 
-/** POST /dashboard/boutique/demande {id, statut}. */
+/** Le statut d'une demande de livraison {id, statut}, dans TF Buddy : appelé par POST /dashboard/bureaux-dev/hors-zone/statut (bureaux_dev.php). */
 function wr_boutique_demande(array $b, int $shop): array
 {
     $id = btqEntier($b['id'] ?? null, 1, PHP_INT_MAX >> 1);
@@ -629,7 +619,6 @@ function btqRoute(string $method, string $path): ?array
         return match ($path) {
             '/dashboard/boutique/reglages' => ep_boutique_reglages($shop),
             '/dashboard/boutique/paiements' => ep_boutique_paiements($shop),
-            '/dashboard/boutique/demandes' => ep_boutique_demandes($shop),
             default => $inconnue(),
         };
     }
@@ -647,7 +636,6 @@ function btqRoute(string $method, string $path): ?array
             '/dashboard/boutique/mail' => wr_boutique_mail($b, $shop),
             '/dashboard/boutique/mail/test' => wr_boutique_mail_test($shop),
             '/dashboard/boutique/stripe' => wr_boutique_stripe($b, $shop),
-            '/dashboard/boutique/demande' => wr_boutique_demande($b, $shop),
             default => $inconnue(),
         };
     }

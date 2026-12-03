@@ -9,7 +9,7 @@ Portée : les modules 1 à 12 du transfert de TF Buddy (`panel/src/*_tfb.php`, `
 ### Graves (vérifiés)
 
 Décisions de Sam (03/12/2026) : 1 « Une seule voie », 2 « Un seul endroit : Livraison », 3 « Le Modèle alimente le
-Plan ». **1 : fait** (`maquettes/assistance-une-voie/`).
+Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquettes/hors-zone-un-endroit/`).
 
 | # | Doublon | Où | Le problème |
 |---|---|---|---|

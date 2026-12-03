@@ -131,7 +131,14 @@
       lire('/dashboard/bureaux-dev/tournees').then(d => { B.tour = Object.assign({ shop }, d); })
         .catch(e => { B.tour = { shop, ok: false, motif: e.message, tournees: [] }; }).finally(rendre);
     }
+    lireHz();
     return lire('/dashboard/bureaux-dev').then(d => { B.dev = d; B.devErr = null; }).catch(e => { B.devErr = e.message; }).finally(rendre);
+  }
+  /** Les demandes hors zone, un seul endroit (03/12/2026, doublon 2) : l'original de TF Buddy et la copie du cockpit réunis
+   *  (bureaux_dev.php, `/dashboard/bureaux-dev/hors-zone`). */
+  function lireHz() {
+    const B = st.b;
+    return lire('/dashboard/bureaux-dev/hors-zone').then(d => { B.hz = d; B.hzErr = null; }).catch(e => { B.hzErr = e.message; }).finally(rendre);
   }
   function lireOptions() {
     if (st.b.options) { return Promise.resolve(st.b.options); }
@@ -662,7 +669,7 @@
   function blocDev() {
     const B = st.b, D = B.dev;
     if (!D) { return B.devErr ? note('Les bureaux en développement ne se lisent pas : ' + esc(B.devErr), 'pcl-note-doux') : ''; }
-    const H = D.demandes.filter(x => x.source === 'hors_zone'), R = D.demandes.filter(x => x.source !== 'hors_zone');
+    const R = D.demandes.filter(x => x.source !== 'hors_zone');
     const A = R.filter(x => x.statut === 'a_valider'), T = R.filter(x => x.statut !== 'a_valider'), q = D.questionnaire;
     const promo = q.promo ? (D.promos.find(p => p.id === q.promo) || null) : null;
     const tab = L => `<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Bureau</th><th>Personne</th><th>Reçu</th><th>Bon</th><th>Statut</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="pcl-ligne${B.devSel === x.id ? ' is-sel' : ''}" data-act="dev-sel" data-id="${x.id}">
@@ -672,7 +679,7 @@
       <td>${etiquetteDev(x.statut)}</td><td class="num">${x.statut === 'a_valider' ? '<span class="btn btn--sm">Valider</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     return `<section class="card pcl-carte pcl-dev" id="pcl-dev"><div class="pcl-dev-tete"><div><div class="pcl-dev-titre">Bureaux en développement</div>
         <div class="pcl-aide">Chaque inscription crée le compte webshop de la personne${promo ? ', son bon' : ''} et la société dans TF Buddy ; si le bureau de sa société existe déjà, elle le rejoint aussitôt. Sinon, le bureau attend ici votre validation.</div></div></div>
-      ${blocLien()}${blocTournees()}${A.length ? tab(A) : ''}${T.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="dev-traitees">${B.devTraitees ? 'masquer' : 'voir'} les ${T.length} demande${T.length > 1 ? 's' : ''} traitée${T.length > 1 ? 's' : ''}</button></div>${B.devTraitees ? tab(T) : ''}` : ''}${blocHorsZone(H)}</section>`;
+      ${blocLien()}${blocTournees()}${A.length ? tab(A) : ''}${T.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="dev-traitees">${B.devTraitees ? 'masquer' : 'voir'} les ${T.length} demande${T.length > 1 ? 's' : ''} traitée${T.length > 1 ? 's' : ''}</button></div>${B.devTraitees ? tab(T) : ''}` : ''}${blocHorsZone()}</section>`;
   }
   /** Ce que voient vos clients (27/11/2026, Sam : « la base sont les tournées webshop ») : les tournées que le webshop
    *  publie pour ce magasin. Les deux pages Livraison au bureau (celle d'atelierby.be, celle du webshop) n'affichent
@@ -691,40 +698,71 @@
     return `<div class="pcl-tz">${titre}<div class="pcl-aide">Les tournées que le webshop publie pour ce magasin. La page Livraison au bureau d’atelierby.be et celle du webshop n’affichent que celles-ci.</div>${corps}</div>`;
   }
   const ORI_HZ = { landing: 'page atelierby.be', webshop: 'page du webshop' };
-  /** Les demandes hors zone (27/11/2026, Sam : « une copie de toutes les demandes sur le cockpit ») : chaque « Ma zone
-   *  n'est pas dans la liste » des deux pages, rangée à la boutique la plus proche choisie par le visiteur. TF Buddy reçoit
-   *  l'original ; une copie qu'il n'a pas prise se renvoie d'ici. Deux actions par demande (Sam : « deux actions, Créer
-   *  le bureau et la poubelle », puis « la création du bureau doit être cet assistant : Ajouter un bureau ») : « Créer le
-   *  bureau » (l'assistant en sept étapes, pré-rempli ; le bureau créé, la demande passe « reprise » et quitte la liste) et
-   *  la poubelle (la copie effacée du cockpit). */
-  function blocHorsZone(Htout) {
-    const B = st.b, R = Htout.filter(x => x.statut === 'reprise'), H = Htout.filter(x => x.statut !== 'reprise');
-    const msg = B.hzMsg ? `<p class="${B.hzMsg.err ? 'error' : 'pcl-ok'}" style="margin:6px 0">${esc(B.hzMsg.err || B.hzMsg.texte)}</p>` : '';
-    const tete = `<div class="pcl-lien-titre">Demandes hors zone${H.length ? ` <span class="page-tabs__count">${nf(H.length)}</span>` : ''}</div>
-      <div class="pcl-aide">Les bureaux qui ne trouvent pas leur zone sur une page Livraison au bureau et choisissent ce magasin comme le plus proche. L’original part dans TF Buddy ; la copie reste ici 90 jours.</div>`;
-    const voirR = R.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="hz-reprises">${B.hzReprises ? 'masquer' : 'voir'} ${R.length > 1 ? 'les ' + nf(R.length) + ' demandes reprises' : 'la demande reprise'}</button></div>` : '';
-    if (!H.length && !(B.hzReprises && R.length)) { return `<div class="pcl-tz">${tete}${msg}${voirR}</div>`; }
+  const HZ_STATUTS = [['new', 'Nouvelle'], ['reviewing', 'En analyse'], ['contacted', 'Contacté'], ['closed', 'Clôturée']];
+  const HZ_MAIL = { sent: ['notification envoyée', 'pcl-hz-faible'], failed: ['notification non envoyée', 'pcl-hz-ko'], pending: ['notification en attente', 'pcl-hz-att'] };
+  const hzCle = l => l.tfb ? 't' + l.tfb.id : 'c' + l.copie.id;
+  /** Les demandes hors zone, UN SEUL ENDROIT (03/12/2026, audit des doublons, doublon 2 ; Sam : « Un seul endroit :
+   *  Livraison »). Chaque « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (atelierby.be, webshop),
+   *  rangée à la boutique la plus proche choisie par le visiteur. La liste est celle de TF Buddy (l'original, lu avec le
+   *  compte du magasin) ; la copie du cockpit y ajoute la page d'origine, la distance, « pas reçue » (Renvoyer) et la
+   *  reprise en bureau. Le statut est celui de TF Buddy, un seul, changé sur la ligne ; « Créer le bureau » (l'assistant
+   *  « Ajouter un bureau », pré-rempli) clôture l'original et reprend la copie. La poubelle n'efface qu'une copie que TF
+   *  Buddy n'a pas (il n'a pas de route pour effacer l'original : on le clôture). L'onglet « Demandes de livraison » de la
+   *  Boutique en ligne est retiré. Sobre : pas de badge, la couleur du texte dit l'état. */
+  function blocHorsZone() {
+    const B = st.b, Z = B.hz;
+    const titre = n => `<div class="pcl-lien-titre">Demandes hors zone${n ? ` <span class="page-tabs__count">${nf(n)}</span>` : ''}</div>`;
+    if (!Z) { return `<div class="pcl-tz">${titre(0)}<div class="pcl-aide">${B.hzErr ? 'Les demandes hors zone ne se lisent pas : ' + esc(B.hzErr) : 'Lecture des demandes hors zone…'}</div></div>`; }
+    const L = Z.lignes || [], O = L.filter(l => l.ouverte), F = L.filter(l => !l.ouverte), lu = Z.tfbuddy === 'ok';
+    const msg = B.hzMsg ? `<p class="pcl-hz-msg ${B.hzMsg.err ? 'error' : 'pcl-ok'}" style="margin:6px 0">${esc(B.hzMsg.err || B.hzMsg.texte)}</p>` : '';
+    const etat = lu ? 'Le statut est celui de TF Buddy : il se change ici, sur la ligne, et s’y écrit.'
+      : Z.tfbuddy === 'sans' ? `Le statut de traitement est dans TF Buddy, lu et changé avec le compte du magasin : <button type="button" class="linklike" data-act="tfb-connecter">le connecter</button>. En attendant, les copies du cockpit.`
+      : esc(Z.texte || 'TF Buddy ne donne pas les demandes.') + ' En attendant, les copies du cockpit.';
+    const tete = `${titre(O.length)}<div class="pcl-aide">Les bureaux qui ne trouvent pas leur zone sur une page Livraison au bureau et choisissent ce magasin comme le plus proche. ${etat}</div>`;
+    const voirF = F.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="hz-fermees">${B.hzFermees ? 'masquer' : 'voir'} ${F.length > 1 ? 'les ' + nf(F.length) + ' demandes clôturées ou reprises' : 'la demande clôturée ou reprise'}</button></div>` : '';
+    if (!O.length && !(B.hzFermees && F.length)) { return `<div class="pcl-tz">${tete}${msg}${O.length || F.length ? '' : '<div class="pcl-aide">Aucune demande.</div>'}${voirF}</div>`; }
     const km = v => v != null ? String(v).replace('.', ',') + ' km du magasin' : '';
-    const occupe = x => B.hzBusy === x.id ? ' disabled' : '';
+    const occupe = l => B.hzBusy === hzCle(l) ? ' disabled' : '';
     // L'assistant crée le bureau avec le compte TF Buddy du magasin : comme « Ajouter un bureau », grisé sans lui.
-    const peut = !!(B.d && B.d.ok), creer = x => peut ? occupe(x) : ' disabled title="Le bureau se crée avec le compte TF Buddy du magasin : connectez-le (en haut à droite)."';
-    const poubelle = x => `<button type="button" class="btn btn--sm btn--icon btn--ghost" data-act="hz-effacer" data-id="${x.id}" aria-label="Effacer la demande" title="Effacer la demande"${occupe(x)}>${SVG(ICO.corbeille)}</button>`;
-    const actions = x => {
-      const d = x.d || {};
-      if (x.statut === 'reprise') { return `<span class="pcl-hz-acts"><span class="chip chip--ok">reprise</span>${x.officeId ? `<button type="button" class="btn btn--sm" data-act="dev-bureau" data-id="${x.officeId}">Ouvrir le bureau</button>` : ''}${poubelle(x)}</span>`; }
-      return `<span class="pcl-hz-acts">${d._tfbuddy === 'ok' ? '' : `<button type="button" class="btn btn--sm" data-act="hz-renvoyer" data-id="${x.id}"${occupe(x)}>Renvoyer</button>`}<button type="button" class="btn btn--sm" data-act="hz-creer" data-id="${x.id}"${creer(x)}>Créer le bureau</button>${poubelle(x)}</span>`;
+    const peut = !!(B.d && B.d.ok), creer = l => peut ? occupe(l) : ' disabled title="Le bureau se crée avec le compte TF Buddy du magasin : connectez-le (en haut à droite)."';
+    const choix = l => `<select class="cai-date pcl-hz-st${l.tfb.statut === 'new' ? ' pcl-hz-att' : l.tfb.statut === 'closed' ? ' pcl-hz-faible' : ''}" data-hz-statut data-id="${l.tfb.id}"${occupe(l)} aria-label="Statut de la demande dans TF Buddy">${HZ_STATUTS.map(([k, n]) => `<option value="${k}"${k === l.tfb.statut ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    const statut = l => {
+      const c = l.copie;
+      // Reprise en bureau : l'original encore ouvert dans TF Buddy garde son menu, pour le clôturer (un seul statut).
+      if (c && c.statut === 'reprise') { const r = `reprise en bureau${c.officeId ? ' n° ' + nf(c.officeId) : ''}`; return l.tfb && lu && l.tfb.statut !== 'closed' ? `${choix(l)}<span class="sub">${r}</span>` : `<span class="pcl-hz-faible">${r}</span>`; }
+      if (l.tfb && lu) { return choix(l); }
+      if (c && !c.recue) { return `<span class="pcl-hz-ko" title="${esc(c.erreurs.join(' · '))}">pas reçue par TF Buddy</span>${c.erreurs.length ? `<span class="sub">${esc(c.erreurs[0])}</span>` : ''}`; }
+      return lu ? '<span class="pcl-hz-faible">reçue</span><span class="sub">absente de la liste de TF Buddy</span>' : '<span class="pcl-hz-faible">reçue par TF Buddy</span>';
     };
-    const ligne = x => {
-      const d = x.d || {}, ok = d._tfbuddy === 'ok';
-      return `<tr${x.statut === 'reprise' ? ' class="pcl-hz-reprise"' : ''}><td>${fD(x.le.slice(0, 10))} ${esc(x.le.slice(11, 16))}<span class="sub">${esc(ORI_HZ[d.origine] || '')}</span></td>
-        <td>${esc([x.cp, x.ville].filter(Boolean).join(' '))}${d.distance != null ? `<span class="sub">${esc(km(d.distance))}</span>` : ''}</td>
-        <td>${esc(x.societe || '—')}${x.personnes ? `<span class="sub">${nf(x.personnes)} personnes</span>` : ''}</td>
-        <td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</td>
-        <td>${ok ? '<span class="chip chip--ok">reçue</span>' : `<span class="tag-warn" title="${esc(x.erreurs.join(' · '))}">pas reçue</span>`}</td>
-        <td class="num">${actions(x)}</td></tr>`;
+    const actions = l => {
+      const c = l.copie, k = hzCle(l), b = [];
+      if (c && c.statut === 'reprise') { if (c.officeId) { b.push(`<button type="button" class="btn btn--sm" data-act="dev-bureau" data-id="${c.officeId}">Ouvrir le bureau</button>`); } }
+      else {
+        if (c && !c.recue) { b.push(`<button type="button" class="btn btn--sm" data-act="hz-renvoyer" data-id="${c.id}" data-cle="${k}"${occupe(l)}>Renvoyer</button>`); }
+        if (l.ouverte) { b.push(`<button type="button" class="btn btn--sm" data-act="hz-creer" data-cle="${k}"${creer(l)}>Créer le bureau</button>`); }
+      }
+      // La poubelle : une copie sans original connu (TF Buddy n'efface pas l'original : il se clôture).
+      if (c && !l.tfb) { b.push(`<button type="button" class="btn btn--sm btn--icon btn--ghost" data-act="hz-effacer" data-id="${c.id}" data-cle="${k}" aria-label="Effacer la copie" title="Effacer la copie du cockpit"${occupe(l)}>${SVG(ICO.corbeille)}</button>`); }
+      return `<span class="pcl-hz-acts">${b.join('')}</span>`;
     };
-    const L = H.concat(B.hzReprises ? R : []);
-    return `<div class="pcl-tz">${tete}${msg}<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Reçue</th><th>Code postal · commune</th><th>Société</th><th>E-mail</th><th>TF Buddy</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table></div>${voirR}</div>`;
+    const ligne = l => {
+      const c = l.copie, m = l.tfb && HZ_MAIL[l.tfb.mail];
+      return `<tr${l.ouverte ? '' : ' class="pcl-hz-reprise"'}><td>${l.le ? fD(l.le.slice(0, 10)) + ' ' + esc(l.le.slice(11, 16)) : '—'}<span class="sub">${esc(c && c.origine ? ORI_HZ[c.origine] : (l.tfb ? 'TF Buddy' : ''))}</span></td>
+        <td>${esc([l.cp, l.ville].filter(Boolean).join(' '))}${c && c.distance != null ? `<span class="sub">${esc(km(c.distance))}</span>` : ''}</td>
+        <td>${esc(l.societe || '—')}${l.personnes ? `<span class="sub">${nf(l.personnes)} personne${l.personnes > 1 ? 's' : ''}</span>` : ''}</td>
+        <td>${l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : '—'}${m ? `<span class="sub ${m[1]}">${m[0]}</span>` : ''}</td>
+        <td>${statut(l)}</td><td class="num">${actions(l)}</td></tr>`;
+    };
+    const V = O.concat(B.hzFermees ? F : []);
+    return `<div class="pcl-tz">${tete}${msg}<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Reçue</th><th>Code postal · commune</th><th>Société</th><th>E-mail</th><th>Statut</th><th></th></tr></thead><tbody>${V.map(ligne).join('')}</tbody></table></div>${voirF}</div>`;
+  }
+  /** Le statut de l'original, changé sur sa ligne : écrit dans TF Buddy, puis relu. */
+  function hzStatut(id, v, sel) {
+    const B = st.b, l = B.hz && B.hz.lignes.find(x => x.tfb && x.tfb.id === id);
+    if (!l || l.tfb.statut === v) { return; }
+    B.hzBusy = hzCle(l); B.hzMsg = null; if (sel) { sel.disabled = true; }
+    envoyer('/dashboard/bureaux-dev/hors-zone/statut', { id, statut: v }).then(r => { B.hzMsg = { texte: r.texte || 'Statut enregistré dans TF Buddy.' }; return lireHz(); })
+      .catch(e => { B.hzMsg = { err: e.message }; }).finally(() => { B.hzBusy = null; rendre(); });
   }
   /** Le tiroir d'une demande : ce qu'elle a créé dans TF Buddy, et la validation (le bureau créé, la personne reliée). */
   function tiroirDemande() {
@@ -955,13 +993,15 @@
     const corps = { office, contact: { name: f.contact_name.trim(), email: f.contact_email.trim(), phone: f.contact_phone.trim(), function: f.contact_function.trim(), role: 'contact' },
       sites, departments: w.deps, staff: w.staff, voucher_ids: w.vouchers, request_key: w.cle, send_summary: !!f.send_summary, send_membership: !!f.send_membership, locale: 'fr' };
     w.busy = true; w.err = null; rendre();
-    const hz = w.horsZone;
+    const hz = w.horsZone, hzT = w.horsZoneTfb;
     envoyer('/dashboard/clients/bureaux', { methode: 'POST', chemin: '/onboard', corps }).then(d => {
       const id = Number((d.data && (d.data.office && d.data.office.id || d.data.id)) || 0);
       st.b.w = null; st.b.d = null; st.b.sel = id || null; st.b.ong = 'livraison'; st.b.det = {};
       // Créé depuis une demande hors zone : elle passe « reprise », avec le bureau (bureaux_dev.php, …/reprendre).
-      const reprise = hz && id ? envoyer('/dashboard/bureaux-dev/reprendre', { id: hz, office_id: id }).then(() => { st.b.hzMsg = { texte: 'Bureau créé : la demande hors zone est reprise.' }; return lireDev(); })
-        .catch(e => { st.b.hzMsg = { err: 'Le bureau est créé, mais la demande hors zone reste ouverte : ' + e.message }; }) : null;
+      // Et l'original de TF Buddy clôturé (doublon 2 : un seul statut, celui de TF Buddy).
+      const reprise = (hz || hzT) && id ? Promise.all([hz ? envoyer('/dashboard/bureaux-dev/reprendre', { id: hz, office_id: id }) : null, hzT ? envoyer('/dashboard/bureaux-dev/hors-zone/statut', { id: hzT, statut: 'closed' }) : null])
+        .then(() => { st.b.hzMsg = { texte: 'Bureau créé : la demande hors zone est reprise' + (hzT ? ' et clôturée dans TF Buddy.' : '.') }; return lireDev(); })
+        .catch(e => { st.b.hzMsg = { err: 'Le bureau est créé, mais la demande hors zone reste ouverte : ' + e.message }; return lireDev(); }) : null;
       change();
       return Promise.all([lireBureaux(), reprise]);
     }).catch(e => { w.busy = false; w.err = e.message; rendre(); });
@@ -1383,22 +1423,22 @@
       case 'w-logo-retirer': B.w.logo = null; B.w.logoErr = null; rendre(); break;
       case 'geo-place': geoChoisir(a.dataset.cle, a.dataset.id); break;
       case 'dev-traitees': B.devTraitees = !B.devTraitees; rendre(); break;
-      case 'hz-reprises': B.hzReprises = !B.hzReprises; rendre(); break;
-      case 'hz-creer': { const x = B.dev && B.dev.demandes.find(y => y.id === id); if (!x) { break; }
+      case 'hz-fermees': B.hzFermees = !B.hzFermees; rendre(); break;
+      case 'hz-creer': { const x = B.hz && B.hz.lignes.find(l => hzCle(l) === a.dataset.cle); if (!x) { break; }
         // L'assistant « Ajouter un bureau », pré-rempli de la demande ; la société se choisit seule si elle est déjà cliente.
         const w = nouvelAssistant({});
         Object.assign(w.f, { name: x.societe || '', segment: 'corporate', contact_email: x.email || '' });
         Object.assign(w.sites[0], { postal_code: x.cp || '', city: x.ville || '' });
-        w.horsZone = x.id; w.societe = x.societe || '';
+        w.horsZone = x.copie && x.copie.statut !== 'reprise' ? x.copie.id : null; w.horsZoneTfb = x.tfb && x.tfb.statut !== 'closed' ? x.tfb.id : null; w.societe = x.societe || '';
         B.w = w; B.devSel = null; B.sel = null; B.entre = true; rendre();
         lireOptions().then(o => { if (B.w === w) { w.opt = o; choisirSociete(w); rendre(); } }); break; }
       case 'w-societe': { const w = B.w, f = w.f, s0 = w.sites[0] || {};
         ouvrir('e-ajouter', { tax_number: f.tax_number || '', company_name: w.societe || f.name || '', street: '', street_number: '', zip: s0.postal_code || '', city: s0.city || '', phone: f.contact_phone || '', email: f.contact_email || '' }, { assistant: w }); break; }
-      case 'hz-effacer': if (window.confirm('Effacer cette demande hors zone ? La copie du cockpit disparaît ; l’original reste dans TF Buddy.')) {
-        B.hzBusy = id; B.hzMsg = null; rendre();
-        envoyer('/dashboard/bureaux-dev/effacer', { id }).then(() => { B.hzMsg = { texte: 'Demande effacée du cockpit.' }; return lireDev(); })
+      case 'hz-effacer': if (window.confirm('Effacer cette copie du cockpit ? Si TF Buddy a reçu l’original, il y reste.')) {
+        B.hzBusy = a.dataset.cle; B.hzMsg = null; rendre();
+        envoyer('/dashboard/bureaux-dev/effacer', { id }).then(() => { B.hzMsg = { texte: 'Copie effacée du cockpit.' }; return lireDev(); })
           .catch(e => { B.hzMsg = { err: e.message }; }).finally(() => { B.hzBusy = null; rendre(); }); } break;
-      case 'hz-renvoyer': B.hzBusy = id; B.hzMsg = null; rendre();
+      case 'hz-renvoyer': B.hzBusy = a.dataset.cle; B.hzMsg = null; rendre();
         envoyer('/dashboard/bureaux-dev/renvoyer', { id }).then(() => { B.hzMsg = { texte: 'Demande remise à TF Buddy.' }; return lireDev(); })
           .catch(e => { B.hzMsg = { err: e.message }; }).finally(() => { B.hzBusy = null; rendre(); }); break;
       case 'dev-sel': B.devSel = id; B.entre = true; B.devMsg = null; B.sel = null; rendre(); if (B.d && B.d.ok) { lireOptions().then(rendre); } break;
@@ -1445,6 +1485,7 @@
     if (t.id === 'pcl-pq') { st.p.q = t.value; clearTimeout(tRech); tRech = setTimeout(() => lireParticuliers(), 300); return; }
     if (t.id === 'pcl-eq') { st.e.q = t.value; rendre(); return; }
     if (t.id === 'pcl-bq') { st.b.q = t.value; rendre(); return; }
+    if (t.dataset && t.dataset.hzStatut !== undefined) { if (ev.type === 'change') { hzStatut(+t.dataset.id, t.value, t); } return; }
     if (t.dataset && t.dataset.lienShop !== undefined && ev.type === 'change') { st.b.lienShop = t.value; st.b.lienCopie = null; rendre(); return; }
     if (t.dataset && t.dataset.logo && ev.type === 'change') { logoLire(t.files && t.files[0]); return; }
     if (st.mo && st.mo.type === 't-tournee' && t.dataset) {

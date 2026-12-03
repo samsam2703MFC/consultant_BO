@@ -102,6 +102,7 @@ if ($chemin === '/banc/barre-raz') { bancBarEtat(bancBarDepart()); header('Conte
 if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(sys_get_temp_dir() . '/banc-hdk.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/hors-zone-raz') { bancHzEtat(bancHzDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/boutique-raz') { bancBtqEtat(bancBtqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
@@ -123,7 +124,46 @@ if (!str_contains($chemin, '/api/cockpit')) {
 
 // Une vraie base si COCKPIT_DB_NAME est donnée (les bureaux en développement gardent leurs demandes), sinon une doublure.
 if (getenv('COCKPIT_DB_NAME')) { require RACINE . '/shared/src/Db.php'; }
-else { eval('final class Db { public static function exec(string $s, array $a = []): int { bancHdkEcrit($s, $a); return 1; } public static function row(string $s, array $a = []): ?array { return null; } public static function rows(string $s, array $a = []): array { return bancHdkLit($s); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+else { eval('final class Db { public static function exec(string $s, array $a = []): int { bancHdkEcrit($s, $a); return bancHzEcrit($s, $a); } public static function row(string $s, array $a = []): ?array { return bancHzLigne($s, $a); } public static function rows(string $s, array $a = []): array { return str_contains($s, "FROM panel_bureau_dev") ? bancHzCopies($s) : bancHdkLit($s); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+/* Les copies du cockpit des demandes hors zone (bureaux_dev.php ; 03/12/2026, doublon 2 : Livraison › Bureaux les réunit à
+ * l'original de TF Buddy, boutique_sim.php) sans base, FICTIVES : 501 et 502 vont aux originaux 31 et 30, 504 à l'original
+ * 24 (reprise en bureau n° 41), 503 n'est pas arrivée dans TF Buddy. Gardées dans banc-hz.json ; GET /banc/hors-zone-raz. */
+function bancHzFichier(): string { return sys_get_temp_dir() . '/banc-hz.json'; }
+function bancHzDepart(): array
+{
+    $c = static fn (int $id, string $le, array $d, string $statut = 'hors_zone', ?int $office = null, ?string $err = null) => ['id' => $id, 'shop_id' => '3', 'source' => 'hors_zone', 'statut' => $statut,
+        'donnees' => json_encode($d + ['request_key' => 'banc' . $id . 'cle0000', 'langue' => 'fr'], JSON_UNESCAPED_UNICODE), 'erreurs' => $err, 'client_id' => null, 'societe_id' => null,
+        'bon_code' => null, 'bon_texte' => null, 'office_id' => $office, 'cree_le' => $le . ':00', 'traite_le' => $le . ':00', 'ip_hash' => ''];
+    return [
+        $c(503, '2026-12-03 08:20', ['cp' => '6060', 'ville' => 'Gilly', 'societe' => 'Imprimerie Exemple', 'personnes' => 14, 'email' => 'contact@imprimerie-exemple.be', 'origine' => 'landing', 'distance' => 6.1, '_tfbuddy' => 'refus'], 'hors_zone', null, 'TF Buddy ne répond pas'),
+        $c(501, '2026-12-02 10:14', ['cp' => '6040', 'ville' => 'Jumet', 'societe' => 'Atelier Mécanique Exemple', 'personnes' => 45, 'email' => 'accueil@exemple.be', 'origine' => 'landing', 'distance' => 3.8, '_tfbuddy' => 'ok']),
+        $c(502, '2026-12-01 16:02', ['cp' => '6220', 'ville' => 'Fleurus', 'societe' => 'Cabinet Exemple & Associés', 'personnes' => 12, 'email' => 'secretariat@exemple.be', 'origine' => 'webshop', 'distance' => 9.4, '_tfbuddy' => 'ok']),
+        $c(504, '2026-11-19 11:05', ['cp' => '6001', 'ville' => 'Marcinelle', 'societe' => 'École Exemple', 'personnes' => 30, 'email' => 'direction@exemple.be', 'origine' => 'webshop', 'distance' => 7.2, '_tfbuddy' => 'ok'], 'reprise', 41),
+    ];
+}
+function bancHzEtat(?array $E = null): array
+{
+    if ($E !== null) { file_put_contents(bancHzFichier(), json_encode($E)); return $E; }
+    $x = is_file(bancHzFichier()) ? json_decode((string) file_get_contents(bancHzFichier()), true) : null;
+    return is_array($x) ? $x : bancHzDepart();
+}
+function bancHzCopies(string $s): array { return array_values(array_filter(bancHzEtat(), static fn ($r) => !str_contains($s, 'source = "hors_zone"') || $r['source'] === 'hors_zone')); }
+function bancHzLigne(string $s, array $a): ?array
+{
+    if (!str_contains($s, 'FROM panel_bureau_dev WHERE id = ?')) { return null; }
+    foreach (bancHzEtat() as $r) { if ((int) $r['id'] === (int) $a[0]) { return $r; } }
+    return null;
+}
+function bancHzEcrit(string $s, array $a): int
+{
+    if (!str_contains($s, 'panel_bureau_dev') || str_starts_with($s, 'CREATE')) { return 1; }
+    $E = bancHzEtat();
+    if (str_starts_with($s, 'DELETE FROM panel_bureau_dev WHERE id = ?')) { $E = array_values(array_filter($E, static fn ($r) => (int) $r['id'] !== (int) $a[0])); }
+    elseif (str_starts_with($s, 'UPDATE panel_bureau_dev SET statut = "reprise"')) { foreach ($E as &$r) { if ((int) $r['id'] === (int) $a[1]) { $r['statut'] = 'reprise'; $r['office_id'] = (int) $a[0]; } } unset($r); }
+    elseif (str_starts_with($s, 'UPDATE panel_bureau_dev SET donnees = ?, erreurs = ?')) { foreach ($E as &$r) { if ((int) $r['id'] === (int) $a[2]) { $r['donnees'] = $a[0]; $r['erreurs'] = $a[1]; } } unset($r); }
+    bancHzEtat($E);
+    return 1;
+}
 /* Le suivi du consultant du helpdesk (03/12/2026, une seule voie vers le bureau) sans base : les demandes envoyées
  * (urgente) gardées dans banc-hdk.json ; une date de réponse prévue (demande 41) et une visite qui reprend la demande 38,
  * FICTIVES. GET /banc/assistance-raz les remet à zéro. */

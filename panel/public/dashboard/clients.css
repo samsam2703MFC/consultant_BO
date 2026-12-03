@@ -321,6 +321,13 @@
 /* Les actions d'une demande hors zone (27/11/2026) : Renvoyer, Créer le bureau, la poubelle ; une demande reprise, en retrait. */
 .pcl-hz-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .pcl-hz-reprise td { color: var(--muted); }
+/* Les demandes hors zone, un seul endroit (03/12/2026, doublon 2) : la couleur du texte dit l'état, sans badge. */
+.pcl-hz-st { padding: 3px 6px; font-size: 12.5px; }
+.pcl-hz-att { color: var(--prize-ink); }
+.pcl-hz-ko { color: var(--stop); }
+.pcl-hz-faible, .pcl-tz .sub.pcl-hz-faible { color: var(--muted); }
+.pcl-tz .sub.pcl-hz-att { color: var(--prize-ink); }
+.pcl-tz .sub.pcl-hz-ko { color: var(--stop); }
 /* L'étape 1 de l'assistant : « Ajouter la société », sous la liste des sociétés (27/11/2026). */
 .pcl-w-societe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 

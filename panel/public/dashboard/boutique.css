@@ -43,10 +43,6 @@ table.btq-fiche tr:first-child th, table.btq-fiche tr:first-child td { border-to
 .btq-stripe-go { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--row-line); }
 .btq-stripe-go .cai-case { align-items: flex-start; line-height: 1.4; }
 .btq-stripe-go .cai-case input { margin-top: 2px; flex: 0 0 auto; }
-/* Demandes de livraison. */
-.btq tr.btq-close td { color: var(--muted); }
-.btq-st-sel { padding: 3px 6px; font-size: 12.5px; }
-.btq-st-sel.cai-att { color: var(--prize-ink); }
 @media (max-width: 1100px) {
   .btq-cols { grid-template-columns: 1fr; }
   .btq-rs-form { grid-template-columns: 1fr 1fr; }

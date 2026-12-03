@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-03T18:31:17Z",
+ "genere": "2026-12-03T18:44:13Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1144,7 +1144,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:134"
+    "clients.js:135"
    ],
    "magasin": true,
    "routes": [
@@ -1154,7 +1154,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1165,7 +1165,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1399"
+    "clients.js:1439"
    ],
    "magasin": true,
    "routes": [
@@ -1175,7 +1175,51 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/bureaux-dev/hors-zone",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:138",
+    "clients.js:141"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/bureaux-dev…",
+     "handler": "bdvRoute",
+     "source": "panel/src/bureaux_dev.php:946",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/bureaux-dev/hors-zone/statut",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:1002",
+    "clients.js:764"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/bureaux-dev…",
+     "handler": "bdvRoute",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1186,7 +1230,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1418"
+    "clients.js:1458"
    ],
    "magasin": true,
    "routes": [
@@ -1196,7 +1240,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1207,7 +1251,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1413"
+    "clients.js:1453"
    ],
    "magasin": true,
    "routes": [
@@ -1217,7 +1261,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1228,7 +1272,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1402"
+    "clients.js:1442"
    ],
    "magasin": true,
    "routes": [
@@ -1238,7 +1282,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1249,7 +1293,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:963"
+    "clients.js:1002"
    ],
    "magasin": true,
    "routes": [
@@ -1259,7 +1303,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1280,7 +1324,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1291,7 +1335,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1409"
+    "clients.js:1449"
    ],
    "magasin": true,
    "routes": [
@@ -1301,7 +1345,7 @@
      ],
      "chemin": "/dashboard/bureaux-dev…",
      "handler": "bdvRoute",
-     "source": "panel/src/bureaux_dev.php:838",
+     "source": "panel/src/bureaux_dev.php:946",
      "resume": ""
     }
    ]
@@ -1397,7 +1441,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:142"
+    "clients.js:149"
    ],
    "magasin": true,
    "routes": [
@@ -1419,13 +1463,13 @@
    ],
    "fichiers": [
     "clients.js:122",
-    "clients.js:1271",
-    "clients.js:138",
-    "clients.js:158",
-    "clients.js:585",
-    "clients.js:596",
-    "clients.js:607",
-    "clients.js:959",
+    "clients.js:1311",
+    "clients.js:145",
+    "clients.js:165",
+    "clients.js:592",
+    "clients.js:603",
+    "clients.js:614",
+    "clients.js:997",
     "livraison.js:436",
     "livraison.js:445"
    ],
@@ -1448,7 +1492,7 @@
     "POST"
    ],
    "fichiers": [
-    "clients.js:1265"
+    "clients.js:1305"
    ],
    "magasin": true,
    "routes": [
@@ -1469,7 +1513,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1249"
+    "clients.js:1289"
    ],
    "magasin": true,
    "routes": [
@@ -1511,7 +1555,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:150"
+    "clients.js:157"
    ],
    "magasin": true,
    "routes": [
@@ -1532,9 +1576,9 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:359",
-    "clients.js:392",
-    "clients.js:405"
+    "clients.js:366",
+    "clients.js:399",
+    "clients.js:412"
    ],
    "magasin": true,
    "routes": [
@@ -1576,7 +1620,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1125"
+    "clients.js:1165"
    ],
    "magasin": true,
    "routes": [
@@ -1597,7 +1641,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1039"
+    "clients.js:1079"
    ],
    "magasin": true,
    "routes": [
@@ -1618,7 +1662,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1048"
+    "clients.js:1088"
    ],
    "magasin": true,
    "routes": [
@@ -1639,7 +1683,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:993"
+    "clients.js:1033"
    ],
    "magasin": true,
    "routes": [
@@ -1660,7 +1704,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1255"
+    "clients.js:1295"
    ],
    "magasin": true,
    "routes": [

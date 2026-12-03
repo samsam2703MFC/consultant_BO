@@ -76,7 +76,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   assistant, ouvert seul, est « Nouvelle tournée » de Livraison › Tournées (`DashClients.nouvelleTournee`).
   Sur chaque demande : « Créer le bureau » (l'assistant « Ajouter un bureau » pré-rempli, « Ajouter la société » à l'étape 1 ;
   le bureau créé, `…/reprendre` passe la demande `reprise`) et la poubelle (`…/effacer` : la copie seule, l'original reste dans
-  TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026).
+  TF Buddy). Le bouton « Nouveau bureau en développement » est retiré (27/11/2026). **Un seul endroit** (03/12/2026, audit
+  des doublons, doublon 2 ; `docs/maquettes/hors-zone-un-endroit`) : la liste est celle de TF Buddy
+  (`webshop-delivery-interests`, compte du magasin seul, et le bon), la copie réunie à son original (même e-mail et code
+  postal, `bdvHorsZoneFusion`, `GET /dashboard/bureaux-dev/hors-zone`) ; le statut de TF Buddy se change sur la ligne
+  (`…/hors-zone/statut`) ; « Créer le bureau » clôture l'original ; la poubelle n'efface qu'une copie sans original.
+  L'onglet Demandes de livraison de la Boutique en ligne est retiré.
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
@@ -195,10 +200,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
   (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`.
 - **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
-  du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en trois onglets —
+  du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en deux onglets —
   Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
-  SMTP et e-mail de test), Paiements (Stripe : statut, actualiser, connecter après confirmation du vendeur, retour au
-  dashboard) et Demandes de livraison (statut de traitement). Les routes `/panel/shops/{s}/webshop-*`, avec le compte
+  SMTP et e-mail de test) et Paiements (Stripe : statut, actualiser, connecter après confirmation du vendeur, retour au
+  dashboard). Les Demandes de livraison, troisième onglet jusqu'au doublon 2 (03/12/2026), sont dans Livraison › Bureaux. Les routes `/panel/shops/{s}/webshop-*`, avec le compte
   TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
   n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
 - **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,

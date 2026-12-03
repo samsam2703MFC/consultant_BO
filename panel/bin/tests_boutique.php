@@ -25,7 +25,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['jetonShop'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -40,6 +40,15 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBAL
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
 require __DIR__ . '/../src/boutique_tfb.php';
+/** Les copies du cockpit des demandes hors zone (bureaux_dev.php, doublon 2) : une base simulée, lecture seule. */
+final class Db
+{
+    public static array $copies = [];
+    public static function exec(string $s, array $a = []): int { return 0; }
+    public static function row(string $s, array $a = []): ?array { return null; }
+    public static function rows(string $s, array $a = []): array { return str_contains($s, 'FROM panel_bureau_dev') && ($a[0] ?? '') === '3' ? self::$copies : []; }
+}
+require __DIR__ . '/../src/bureaux_dev.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -166,7 +175,9 @@ $r = get('/dashboard/boutique/paiements');
 verifie('paiements : prêt, encaissement', ($r['statut'] ?? '') === 'ready' && $r['encaissement'] === true && $r['caisseEnLigne']);
 $GLOBALS['rep']['GET ' . P . 'webshop-delivery-interests'] = $ok200(['data' => ['items' => [['id' => 9, 'management_status' => 'contacted', 'created_at' => '2026-12-01 09:00:00']]]]);
 $r = get('/dashboard/boutique/demandes');
-verifie('demandes : la liste et le compte par statut', ($r['demandes'][0]['id'] ?? 0) === 9 && $r['parStatut']['contacted'] === 1 && $r['parStatut']['new'] === 0);
+verifie('demandes : plus d’onglet à la Boutique (doublon 2 : Livraison › Bureaux) → 404', isset($r['error']) && http_response_code() === 404);
+$L = btqDemandesDe(['data' => ['items' => [['id' => 9, 'management_status' => 'contacted', 'created_at' => '2026-12-01 09:00:00']]]]);
+verifie('demandes : la liste lue (btqDemandesDe, pour Livraison › Bureaux)', ($L[0]['id'] ?? 0) === 9 && $L[0]['statut'] === 'contacted');
 
 echo "Les écritures\n";
 $GLOBALS['rep']['PUT ' . P . 'webshop-settings'] = $ok200(['settings' => []]);
@@ -230,14 +241,44 @@ $GLOBALS['rep']['POST ' . P . 'webshop-stripe/refresh'] = $ok200(['status' => 'r
 verifie('Stripe : actualiser', (post('/dashboard/boutique/stripe', ['action' => 'actualiser'])['statut'] ?? '') === 'restricted');
 
 $GLOBALS['rep']['PATCH ' . P . 'webshop-delivery-interests/9'] = $ok200(['id' => 9, 'management_status' => 'closed']);
-$r = post('/dashboard/boutique/demande', ['id' => 9, 'statut' => 'closed']);
+verifie('demande : plus de route à la Boutique → 404', isset(post('/dashboard/boutique/demande', ['id' => 9, 'statut' => 'closed'])['error']) && http_response_code() === 404 && $GLOBALS['envois'] === []);
+$r = wr_boutique_demande(['id' => 9, 'statut' => 'closed'], 3);
 verifie('demande : PATCH management_status', ($r['ok'] ?? false) && $GLOBALS['envois'][0][3] === ['management_status' => 'closed']);
-verifie('demande : statut inconnu → 400', isset(post('/dashboard/boutique/demande', ['id' => 9, 'statut' => 'perdu'])['error']) && http_response_code() === 400);
+verifie('demande : statut inconnu → 400', isset(wr_boutique_demande(['id' => 9, 'statut' => 'perdu'], 3)['error']) && http_response_code() === 400);
 $GLOBALS['rep']['PATCH ' . P . 'webshop-delivery-interests/8'] = [503, null];
-verifie('demande inconnue (le 503 de TF Buddy) → 404 dit en clair', isset(post('/dashboard/boutique/demande', ['id' => 8, 'statut' => 'closed'])['error']) && http_response_code() === 404);
-$GLOBALS['jeton'] = null;
-verifie('écrire sans compte du magasin : refus, rien n’est parti', !empty(post('/dashboard/boutique/demande', ['id' => 9, 'statut' => 'closed'])['refus']) && $GLOBALS['envois'] === []);
+verifie('demande inconnue (le 503 de TF Buddy) → 404 dit en clair', isset(wr_boutique_demande(['id' => 8, 'statut' => 'closed'], 3)['error']) && http_response_code() === 404);
+$GLOBALS['jeton'] = null; $GLOBALS['envois'] = [];
+verifie('écrire sans compte du magasin : refus, rien n’est parti', !empty(wr_boutique_demande(['id' => 9, 'statut' => 'closed'], 3)['refus']) && $GLOBALS['envois'] === []);
 $GLOBALS['jeton'] = 'j';
+
+echo "Les demandes hors zone, un seul endroit (doublon 2 : Livraison › Bureaux)\n";
+Db::$copies = [['id' => 501, 'shop_id' => '3', 'source' => 'hors_zone', 'statut' => 'hors_zone', 'cree_le' => '2026-12-01 09:00:00', 'traite_le' => null, 'client_id' => null, 'societe_id' => null,
+    'bon_code' => null, 'bon_texte' => null, 'office_id' => null, 'erreurs' => null,
+    'donnees' => json_encode(['cp' => '6040', 'ville' => 'Jumet', 'email' => 'a@exemple.be', 'societe' => 'Exemple', 'personnes' => 9, 'origine' => 'webshop', 'distance' => 4.2, '_tfbuddy' => 'ok', 'request_key' => 'CLEPRIVEE999'])]];
+$GLOBALS['rep']['GET ' . P . 'webshop-delivery-interests'] = $ok200(['items' => [['id' => 9, 'postal_code' => '6040', 'city' => 'Jumet', 'email' => 'a@exemple.be', 'management_status' => 'contacted', 'created_at' => '2026-12-01 09:00:00'],
+    ['id' => 7, 'postal_code' => '6000', 'email' => 'b@exemple.be', 'management_status' => 'closed', 'created_at' => '2026-11-01 09:00:00']]]);
+$hz = static function (string $m, array $b = []) { $_GET = ['shop' => '3']; $GLOBALS['corps'] = $b + ['shop' => '3']; http_response_code(200); $GLOBALS['envois'] = []; return bdvRoute($m, $m === 'GET' ? '/dashboard/bureaux-dev/hors-zone' : '/dashboard/bureaux-dev/hors-zone/statut'); };
+$r = $hz('GET');
+verifie('l’original et la copie réunis, avec le compte du magasin', ($r['tfbuddy'] ?? '') === 'ok' && count($r['lignes']) === 2 && $r['lignes'][0]['tfb']['id'] === 9 && $r['lignes'][0]['copie']['id'] === 501 && $r['nombre']['ouvertes'] === 1, json_encode($r));
+verifie('lu avec le compte du magasin, jamais celui du cockpit', $GLOBALS['envois'] === [['magasin', 'GET', P . 'webshop-delivery-interests', null]]);
+verifie('ni la clé d’envoi ni les données brutes', !str_contains(json_encode($r), 'CLEPRIVEE'));
+$GLOBALS['jetonShop'] = 5;
+$r = $hz('GET');
+verifie('le compte d’un autre magasin : rien lu de TF Buddy, la copie seule, dit en clair, réponse 200', $r['tfbuddy'] === 'refus' && $GLOBALS['envois'] === [] && count($r['lignes']) === 1 && $r['lignes'][0]['tfb'] === null && str_contains($r['texte'], 'autre magasin') && http_response_code() === 200);
+$r = $hz('POST', ['id' => 9, 'statut' => 'closed']);
+verifie('le statut avec le compte d’un autre magasin : refusé, rien n’est parti', !empty($r['refus']) && $GLOBALS['envois'] === [] && http_response_code() === 403);
+$GLOBALS['jetonShop'] = 3; $GLOBALS['jeton'] = null;
+$r = $hz('GET');
+verifie('sans compte du magasin : la copie seule, « sans »', $r['tfbuddy'] === 'sans' && $GLOBALS['envois'] === [] && count($r['lignes']) === 1);
+$r = $hz('POST', ['id' => 9, 'statut' => 'closed']);
+verifie('le statut sans compte du magasin : refusé, rien n’est parti', !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = 'j';
+$r = $hz('POST', ['id' => 9, 'statut' => 'closed']);
+verifie('le statut : PATCH management_status de l’original, avec le compte du magasin', ($r['ok'] ?? false) && $GLOBALS['envois'] === [['magasin', 'PATCH', P . 'webshop-delivery-interests/9', ['management_status' => 'closed']]]);
+verifie('un statut inconnu : 400, rien n’est parti', isset($hz('POST', ['id' => 9, 'statut' => 'perdu'])['error']) && http_response_code() === 400 && $GLOBALS['envois'] === []);
+$GLOBALS['rep']['GET ' . P . 'webshop-delivery-interests'] = [500, null];
+$r = $hz('GET');
+verifie('TF Buddy en panne : la copie seule, dit', $r['tfbuddy'] === 'erreur' && str_contains($r['texte'], 'HTTP 500') && count($r['lignes']) === 1);
 
 echo "Le routeur\n";
 verifie('hors du module : rien', btqRoute('GET', '/dashboard/marketing') === null);
