@@ -461,7 +461,19 @@ function valsRemu(app, v, D, MS, MG, R){
   const Rm = v.remu = { regles: reglesTxt(R), regle: regleRemu(R), mois: moisNom(D.mois), seuil: R.seuilScoring,
     an: (D.moisAn || []).length ? moisNom(D.moisAn[0]).split(' ')[0] + ' – ' + moisNom(D.mois) : moisNom(D.mois),
     annuelTaux: virg(R.tauxAnnuel) + ' %', criteres: CLES.map(k => CRIT[k]), selonScoring: !!R.mensuelSelonScoring,
-    taux: virg(R.tauxMensuel) + ' %', bonus: bonusInfo(R, D.mois), conditions: conditionsBonus(R) };
+    taux: virg(R.tauxMensuel) + ' %', bonus: bonusInfo(R, D.mois), conditions: conditionsBonus(R),
+    // Le % du bonus annuel se change sur place, dans le titre du bloc (le même réglage que Réglages › Bonus annuel).
+    annuelValeur: virg(R.tauxAnnuel),
+    poserAnnuel: e => {
+      const v = Number(String(e.target.value || '').replace(/\s/g, '').replace(',', '.'));
+      if (String(e.target.value).trim() === '' || !isFinite(v)) { e.target.value = virg(R.tauxAnnuel); return; }
+      if (v === R.tauxAnnuel) { return; }
+      const n = JSON.parse(JSON.stringify(D.reglages)); n.tauxAnnuel = v;
+      envoyer(app, 'PUT', '/masters/reglages', { reglages: n }).then(res => {
+        app.setState({ mzMsg: res.ok ? { ok: true, txt: 'Bonus annuel : ' + virg(v) + ' % du CA HT de l’année. La rémunération est recalculée.' } : { ok: false, txt: res.error || 'refusé' } });
+        if (res.ok) { charger(app, true); }
+      });
+    } };
   const score = [], remu = [];
   const t = { ca: 0, mens: 0, max: 0, caAn: 0, enJeu: 0, acquis: 0 };
   for (const x of D.masters) {

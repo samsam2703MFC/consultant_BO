@@ -202,7 +202,7 @@ function tplRemu(V, x){
     ${reg ? tplReglages(reg, x) : ''}
     <section class="card mz-tab"><h3>Rémunération · ${esc(R.mois)} <small class="mu">${esc(R.taux)} par mois</small></h3>
       ${re}</section>
-    <section class="card mz-tab"><h3 title="${esc(R.aide.bonus)}">Bonus annuel ${R.bonus.an} <small class="mu">${esc(R.annuelTaux)} · versé en ${esc(R.bonus.verse)}${R.bonus.definitif ? '' : ' · à ce jour'}</small></h3>
+    <section class="card mz-tab"><h3 title="${esc(R.aide.bonus)}">Bonus annuel ${R.bonus.an} <small class="mu"><input class="mz-n mz-pct" value="${esc(R.annuelValeur)}" inputmode="decimal" title="% du CA HT de l’année : se change ici" ${x.C(R.poserAnnuel)}> % · versé en ${esc(R.bonus.verse)}${R.bonus.definitif ? '' : ' · à ce jour'}</small></h3>
       ${bo}</section>
     <section class="card mz-tab"><h3>Ce que la marque demande <small class="mu">${esc(R.mois)}</small></h3>
       <table><thead><tr><th>Magasin</th><th>Master</th><th class="num">Demandées</th><th class="num">Faites</th><th class="num">Pas faites</th><th class="num">Note</th><th>Les plus manquées</th></tr></thead>

@@ -515,3 +515,4 @@
 2026-12-03T18:43:15Z Franchisés Master : glisser-déposer d'un magasin sur un Master (son code postal change de zone)
 2026-12-03T18:58:30Z Franchisés Master : le glisser-déposer emporte la zone de chalandise du magasin dans la zone du Master (à sa couleur)
 2026-12-03T19:13:37Z Franchisés Master : colonne bonus annuel théorique dans Zones & cheptels ; Par an = 12 mois du 1 %
+2026-12-03T19:14:20Z Franchisés Master : le % du bonus annuel se change dans le titre de son bloc (Rémunération)
