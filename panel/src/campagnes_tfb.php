@@ -11,8 +11,10 @@ declare(strict_types=1);
  * rien n'est gardé au cockpit.
  *
  * Tranché (03/12/2026, « fais tout » : les réponses recommandées) :
- *   1. « Campagnes locales » est un onglet de Mon marketing (qui reste la note des campagnes en cours) ; « Supports
- *      marketing » un onglet de Mon catalogue. Pas de nouvelle entrée au rail, pas de nombre.
+ *   1. Les campagnes locales sont dans Mon marketing, sous les campagnes du réseau et leur note (03/12/2026, audit des
+ *      doublons, 9 ; `docs/maquettes/campagnes-un-endroit` : l'onglet « Campagnes locales » est retiré, une campagne du
+ *      réseau que l'application Marketing décrit déjà n'y est pas répétée) ; « Supports marketing » un onglet de Mon
+ *      catalogue. Pas de nouvelle entrée au rail, pas de nombre.
  *   2. Les campagnes : la liste (celles du réseau, en lecture, et celles du magasin), filtrée par statut, public,
  *      périmètre et nom ; la fiche (cadrage, suivi : budget, alloué, dépenses, résultats des boutiques, leads ; le brief) ;
  *      l'assistant pour créer ou modifier une campagne du magasin, étape par étape, construit sur la définition que
@@ -27,7 +29,10 @@ declare(strict_types=1);
  *   5. Les supports marketing : la liste du magasin (`/shops/{s}/marketing-materials`) et les types, en lecture ; le lien
  *      s'ouvre s'il est en https. La réponse de TF Buddy porte la fiche des boutiques (e-mail, téléphone, responsable) :
  *      seule une liste blanche sort. Cette route n'exige qu'un jeton valable (OpenAPI : `checkAuth`, aucun contrôle de
- *      boutique) : le compte du magasin s'il est connecté, sinon celui du cockpit.
+ *      boutique) : le compte du magasin s'il est connecté, sinon celui du cockpit ; un support destiné à d'autres
+ *      boutiques seulement est donc écarté ici (`cpgSupportDuMagasin`, 03/12/2026, audit des doublons, 9).
+ *   6. La liste des campagnes ne garde que celles du réseau et celles du magasin : une campagne d'une autre boutique
+ *      que TF Buddy rendrait n'en sort pas (03/12/2026, audit des doublons, 9).
  *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/campagnes/{liste, fiche}, /dashboard/supports ;
  * POST /dashboard/campagnes/{enregistrer, analyse, image}.
@@ -402,6 +407,23 @@ function cpgSupportDe(array $m, array $types): array
         'lien' => cpgHttps($m['url'] ?? ''), 'vignette' => cpgHttps($m['thumbnail_url'] ?? '')];
 }
 
+/**
+ * Le support est-il pour ce magasin ? Un support sans boutique désignée est celui du réseau (oui) ; un support qui désigne
+ * ses boutiques (`id_shop`, ou `shops` avec leur id) et pas celle-ci n'en est pas. Rien d'autre de la fiche des boutiques
+ * n'est lu.
+ */
+function cpgSupportDuMagasin(array $m, int $shop): bool
+{
+    $id = static function ($v): ?int { return is_int($v) || (is_string($v) && ctype_digit($v)) ? (int) $v : null; };
+    $ids = [];
+    if (($s = $id($m['id_shop'] ?? null)) !== null) { $ids[] = $s; }
+    foreach ((is_array($m['shops'] ?? null) ? $m['shops'] : []) as $b) {
+        $s = is_array($b) ? ($id($b['id'] ?? null) ?? $id($b['id_shop'] ?? null) ?? $id($b['shop_id'] ?? null)) : $id($b);
+        if ($s !== null) { $ids[] = $s; }
+    }
+    return $ids === [] || in_array($shop, $ids, true);
+}
+
 /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
 
 function cpgChemin(int $shop, string $s = ''): string { return '/panel/shops/' . $shop . '/franchise/campaigns' . $s; }
@@ -433,6 +455,8 @@ function ep_campagnes_liste(int $shop): array
 {
     [$L, $e] = cpgCampagnes($shop);
     if ($L === null) { return $e; }
+    // Celles du réseau et celles du magasin, rien d'une autre boutique (03/12/2026, audit des doublons, 9).
+    $L = array_values(array_filter($L, static fn ($c) => $c['reseau'] || $c['local']));
     usort($L, static fn ($a, $b) => [$b['local'], $b['debut'] ?? '', $b['id']] <=> [$a['local'], $a['debut'] ?? '', $a['id']]);
     $n = array_fill_keys(array_keys(CPG_STATUTS), 0);
     foreach ($L as &$c) { $n[$c['statut']]++; unset($c['brief']); }
@@ -489,7 +513,7 @@ function ep_supports(int $shop): array
     foreach ((btqOk($t) ? (cpgDonnees($t['corps']) ?? []) : []) as $x) {
         if (is_array($x) && is_string($x['code'] ?? null)) { $types[$x['code']] = pclTexte($x['name'] ?? $x['code']); }
     }
-    $S = array_map(static fn ($m) => cpgSupportDe($m, $types), array_values(array_filter($L, 'is_array')));
+    $S = array_map(static fn ($m) => cpgSupportDe($m, $types), array_values(array_filter($L, static fn ($m) => is_array($m) && cpgSupportDuMagasin($m, $shop))));
     usort($S, static fn ($a, $b) => strcmp((string) ($b['du'] ?? $b['cree'] ?? ''), (string) ($a['du'] ?? $a['cree'] ?? '')));
     return ['ok' => true, 'compte' => $magasin ? 'magasin' : 'cockpit', 'supports' => $S,
         'types' => array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v], array_keys($types), $types)];

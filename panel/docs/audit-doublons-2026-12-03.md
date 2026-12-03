@@ -31,12 +31,19 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    la vue ouverte, avec la même règle (`maquettes/commandes-un-etat/`).
 6. **Objectifs** : Rapports › Objectifs (TF Buddy) à côté de l'« Objectif du jour » (budget du cockpit) et des cibles des
    coachs.
+   → fait (03/12/2026) : l'objectif de chiffre d'affaires du mois de TF Buddy (seuil « atteint ») fait foi quand il existe ;
+   l'Objectif du jour et chaque objectif de jour en sont la part du jour (profil du budget), sinon le budget du cockpit ; la
+   source est dite ; les coachs inchangés (aucune cible sur le CA). `maquettes/objectif-un-chiffre/`.
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
    → fait (03/12/2026) : une liste ; une tâche du rappel qui est dans une checklist du jour est montrée sur sa ligne
    (« en retard de … », la source en gris), le bloc ne garde que les autres ; aucune tâche deux fois ; un jeton d'un autre
    magasin est refusé (`btqBonMagasin`) avant l'appel à TF Buddy (`maquettes/taches-une-liste/`).
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
+   → fait (03/12/2026) : un seul endroit — Mon marketing montre les campagnes du réseau et leur note, puis les campagnes
+   locales de TF Buddy (source en gris ; une campagne du réseau déjà décrite n'est pas répétée) ; l'onglet « Campagnes
+   locales » est retiré (`?mk=campagnes` mène à la liste) ; le serveur écarte les campagnes d'une autre boutique et les
+   supports destinés à d'autres boutiques seulement. `maquettes/campagnes-un-endroit/`.
 
 ### Acceptables (deux angles différents)
 

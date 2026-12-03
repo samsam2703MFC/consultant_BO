@@ -179,6 +179,18 @@ $GLOBALS['rep']['COCKPIT /shops/3/marketing-materials'] = [500, null];
 verifie('supports : panne dite', !(get('/dashboard/supports')['ok']) && http_response_code() === 502);
 $GLOBALS['jeton'] = 'j';
 
+echo "\nUn seul endroit (audit des doublons, 9)\n";
+verifie('support sans boutique désignée : celui du réseau', cpgSupportDuMagasin(['id' => 1, 'shops' => [['email' => 'leurre@exemple.be']]], 3) && cpgSupportDuMagasin(['id' => 2], 3));
+verifie('support pour ce magasin', cpgSupportDuMagasin(['shops' => [['id' => 5], ['id' => '3']]], 3) && cpgSupportDuMagasin(['id_shop' => 3], 3) && cpgSupportDuMagasin(['shops' => [5, 3]], 3));
+verifie('support d’autres boutiques : écarté', !cpgSupportDuMagasin(['shops' => [['id' => 5, 'email' => 'leurre@exemple.be']]], 3) && !cpgSupportDuMagasin(['id_shop' => 5], 3) && !cpgSupportDuMagasin(['shops' => [['shop_id' => 7]]], 3));
+$GLOBALS['rep']['GET /shops/3/marketing-materials'] = [200, ['data' => [['id' => 1, 'title' => 'A', 'shops' => [['id' => 5]]], ['id' => 2, 'title' => 'B', 'shops' => [['id' => 3]]], ['id' => 4, 'title' => 'C']]]];
+$s = get('/dashboard/supports');
+verifie('supports : ceux d’autres boutiques ne sortent pas', $s['ok'] && array_column($s['supports'], 'id') === [2, 4]);
+$GLOBALS['rep']['GET ' . $C] = $ok200(['campaigns' => [$camp(11, null), $camp(12, 3), $camp(13, 5), $camp(14, 3, 'draft')]]);
+$l = get('/dashboard/campagnes/liste');
+$ids = array_column($l['campagnes'] ?? [], 'id');
+verifie('liste : réseau et magasin, pas l’autre boutique', $l['ok'] && !in_array(13, $ids, true) && count($ids) === 3 && array_sum($l['parStatut']) === 3);
+
 echo "\nLes routes\n";
 verifie('hors du module : null', cpgRoute('GET', '/dashboard/boutique/reglages') === null);
 verifie('route inconnue : 404', isset(get('/dashboard/campagnes/tout')['error']) && http_response_code() === 404);

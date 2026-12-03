@@ -201,8 +201,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
   niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
-  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
-  du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
+  Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). **Un seul chiffre d'objectif du mois**
+  (03/12/2026, audit des doublons, 6 ; `docs/maquettes/objectif-un-chiffre`) : le chiffre d'affaires « atteint » du mois
+  dans TF Buddy (`ca` de `/dashboard/rapports/objectifs`) fait foi quand il existe ; l'« Objectif du jour » et chaque
+  objectif de jour du Résultat (semaine, mois, frise) en sont la part du jour (le profil de jour du budget : `objectifPartJour`,
+  `part`), refaits au dashboard (`magasin()`, `otfLigne`) avec le compte du magasin ; un mois sans objectif dans TF Buddy, un
+  mois à venir ou sans compte : le budget du cockpit. La source est dite en texte (rail, résumé du jour, Mois). Les cibles
+  des coachs ne portent pas sur le CA : inchangées. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
@@ -233,7 +238,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les supports du siège en onglet de Mon catalogue (`?ct=supports`). Les campagnes avec le compte TF Buddy du magasin
   seul ; une campagne du réseau ne s'écrit jamais (relue avant l'écriture), la version lue part avec elle. Références et
   supports en liste blanche (ni e-mail ni téléphone). Le CRM des campagnes n'est pas repris. Routes
-  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`.
+  `/dashboard/campagnes/*`, `/dashboard/supports`. Tests : `php bin/tests_campagnes.php`. **Un seul endroit pour les
+  campagnes** (03/12/2026, audit des doublons, 9 ; `docs/maquettes/campagnes-un-endroit`) : l'onglet « Campagnes locales »
+  est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
+  TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
+  `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
 - **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
   du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
   repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et

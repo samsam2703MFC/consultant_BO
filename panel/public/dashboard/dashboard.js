@@ -39,7 +39,7 @@
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
-    mkOng: q.get('mk') === 'campagnes' ? 'campagnes' : 'note', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
+    mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
@@ -157,6 +157,8 @@
     // Le dossier de formation (22/11/2026) : ce qu'il reste à faire, sur le bouton abricot ; ses nouveautés, sur le rail.
     if (!EMBED && !EMBED_PM) { lireAux('fc|' + S.shop, '/formation/continue/magasin?shop=' + encodeURIComponent(S.shop), force); }
     // Le rail du bureau (15/11/2026) : l'objectif du jour et la note Google, en haut du rail, sur tous les onglets.
+    // L'objectif du mois de TF Buddy (03/12/2026, audit des doublons, 6) : il fait foi quand il existe.
+    if (!EMBED && !EMBED_PM) { otfCharger(force); }
     if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux('avis', '/marketing/avis', force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
@@ -169,7 +171,7 @@
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
     // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js).
-    if (S.vue === 'marketing') { rendre(); if (force && S.mkOng === 'campagnes') { if (window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } } else if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
+    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } if (force && window.DashCampagnes) { window.DashCampagnes.relire('campagnes'); } return; }
     if (S.vue === 'social') { rendre(); if (force && window.DashReseaux) { window.DashReseaux.relire(); } return; }
     // Boîte mail (15/11/2026) : le module lit et écrit lui-même (boite.js) ; « ↻ Relire » relit la boîte.
     if (S.vue === 'boite') { rendre(); if (force && window.DashBoite) { window.DashBoite.relire(); } return; }
@@ -290,7 +292,7 @@
     if (S.vue === 'semaine' || S.vue === 'mois') { lireAux(cleS12(), cheminS12(), force); }
     // La frise des périodes (10/10/2026), au bureau : les jours, les semaines ou les mois autour de la période regardée.
     if (!EMBED && !estMobile()) {
-      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force)); }
+      if (S.vue === 'ops' || S.vue === 'semaine') { [...new Set((S.vue === 'semaine' ? friseSemaines().flat() : friseJours()).map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => { lireAux('frJ|' + ym, '/exploitation/periode?vue=mois&date=' + finMois(ym), force); otfLire(ym, force); }); }
       if (S.vue === 'mois') { lireAux(clePerf(), cheminPerf(), force); }
     }
     // Le stock est vivant : il se relit avec la page, et la page se relit
@@ -328,7 +330,7 @@
     if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
-    if (vue === 'marketing') { S.mkOng = intention && intention.onglet === 'campagnes' ? 'campagnes' : 'note'; }
+    if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
     if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
@@ -350,7 +352,7 @@
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
     u.searchParams.delete('abo'); u.searchParams.delete('session_id');
     u.searchParams.delete('stripe');
-    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { u.searchParams.set('mk', 'campagnes'); } else { u.searchParams.delete('mk'); }
+    u.searchParams.delete('mk');
     if (S.vue === 'catalogue' && S.ctOng === 'supports') { u.searchParams.set('ct', 'supports'); } else { u.searchParams.delete('ct'); }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { u.searchParams.set('pr', S.pdOng); } else { u.searchParams.delete('pr'); }
     if (S.vue === 'reclamation' && S.rcOng === 'hors') { u.searchParams.set('rc', 'hors'); } else { u.searchParams.delete('rc'); }
@@ -370,8 +372,110 @@
   /* --- le magasin dans la réponse Résultat --------------------------------- */
   function magasin(d) {
     if (!d || !Array.isArray(d.magasins)) { return null; }
-    return d.magasins.find(m => String(m.shopId) === String(S.shop)) || null;
+    const m = d.magasins.find(x => String(x.shopId) === String(S.shop)) || null;
+    return m ? otfLigne(m, d) : null;
   }
+
+  /* --- Un seul chiffre d'objectif du mois (03/12/2026, audit des doublons, 6 ; docs/maquettes/objectif-un-chiffre) -------
+   * L'objectif du mois saisi dans TF Buddy (Rapports › Objectifs : le chiffre d'affaires, seuil « atteint ») fait foi quand
+   * il existe : chaque objectif de jour du Résultat (le budget du cockpit × la part du jour, son profil de jour) est refait
+   * avec lui, mois par mois, là où le magasin est lu (magasin()) ; les totaux de la période suivent. Un mois sans objectif
+   * dans TF Buddy, un mois à venir (TF Buddy ne l'évalue pas) ou le compte du magasin absent : le budget du cockpit. La
+   * source est dite en texte (otfSource). La part du jour vient du serveur (`objectifPartJour`, `part` de chaque jour) ;
+   * une réponse qui ne la porte pas encore se règle au prorata du budget du mois. */
+  const OTF = {}, OTF_LIT = {}, OTF_MEMO = new WeakMap();
+  const otfCle = ym => S.shop + '|' + ym;
+  const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 10000;
+  function otfConnecte() { return !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(S.shop).connecte); }
+  /** L'objectif du mois de TF Buddy (Rapports › Objectifs), lu une fois par mois et par magasin. */
+  function otfLire(ym, force) {
+    if (!/^\d{4}-\d{2}$/.test(ym) || ym > AUJ.slice(0, 7) || !otfConnecte()) { return; }
+    const k = otfCle(ym), shop = S.shop;
+    if (OTF_LIT[k] || (k in OTF && !force)) { return; }
+    OTF_LIT[k] = true;
+    window.DashTfb.entetes(shop, API)
+      .then(h => fetch(API + '/dashboard/rapports/objectifs?shop=' + encodeURIComponent(shop) + '&mois=' + ym, { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' }))
+      .then(r => r.json().catch(() => ({})))
+      .then(d => {
+        if (d && d.magasinExpire && window.DashTfb.oublier) { window.DashTfb.oublier(shop); }
+        OTF[k] = d && d.ok && d.ca && +d.ca.montant > 0 ? { montant: +d.ca.montant, fixePar: d.ca.fixePar || null } : null;
+      })
+      .catch(() => { OTF[k] = null; })
+      .finally(() => { delete OTF_LIT[k]; rendre(); railMaj(avecRail()); });
+  }
+  function otfMontant(ym) { const x = otfConnecte() ? OTF[otfCle(ym)] : null; return x ? x.montant : null; }
+  /** Le budget du cockpit d'un mois, tel que le Résultat du jour le porte (la ligne brute) ; null sinon. */
+  function otfBudget(ym) {
+    const D = S.aux['jourM|' + S.date] || S.res['jour|' + S.date];
+    const m = D && Array.isArray(D.magasins) ? D.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
+    return m && String(D.date || S.date).slice(0, 7) === ym && m.objectifMois > 0 ? +m.objectifMois : null;
+  }
+  /** La part d'un jour dans son mois : celle du serveur, sinon son objectif au prorata du budget du mois. */
+  function otfPart(j, budget) {
+    if (j.part != null) { return +j.part; }
+    return j.objectif != null && budget > 0 ? j.objectif / budget : null;
+  }
+  /** Les jours d'une semaine ou d'une période, refaits avec l'objectif du mois de TF Buddy : [jours, changé]. */
+  function otfJours(J, budgetDe) {
+    let chg = false;
+    const L = J.map(j => {
+      if (!j || !j.date || j.ferme) { return j; }
+      const ym = j.date.slice(0, 7), t = otfMontant(ym), p = t != null ? otfPart(j, budgetDe(ym)) : null;
+      if (p == null) { return j; }
+      chg = true;
+      return Object.assign({}, j, { objectif: r2(t * p), objectifSource: 'tfbuddy' });
+    });
+    return [L, chg];
+  }
+  function otfJour(m, date) {
+    const ym = date.slice(0, 7), T = otfMontant(ym);
+    const budgetDe = y => y === ym && m.objectifMois > 0 ? +m.objectifMois : otfBudget(y);
+    let x = m;
+    if (T != null) {
+      const part = m.objectifPartJour != null ? +m.objectifPartJour
+        : (m.objectifMois > 0 && m.objectifJour != null ? m.objectifJour / m.objectifMois : (m.objectifPart != null ? m.objectifPart / 100 : (m.joursOuverts > 0 ? 1 / m.joursOuverts : null)));
+      if (part != null) {
+        const oj = r2(T * part);
+        x = Object.assign({}, m, { objectifJour: oj, objectifMois: T, objectifSource: 'tfbuddy', objectifBudget: m.objectifMois,
+          objectifAtteinte: oj > 0 ? r4((m.ca || 0) / oj) : null, projectionAtteinte: m.projection != null && oj > 0 ? r4(m.projection / oj) : null });
+        if (m.clientsBase === 'comptoir' && m.caComptoir != null && m.panierComptoir) { const e = m.caComptoir - oj; x.ecartComptoir = r2(e); x.clientsManquants = Math.round(-e / m.panierComptoir); }
+      }
+    }
+    if (Array.isArray(m.semaine)) {
+      const [sem, chg] = otfJours(m.semaine, budgetDe);
+      if (chg) { x = Object.assign(x === m ? Object.assign({}, m) : x, { semaine: sem }); }
+    }
+    return x;
+  }
+  function otfPeriode(m) {
+    const [J, chg] = otfJours(m.jours, otfBudget);
+    if (!chg) { return m; }
+    let o = 0, a = 0, pr = 0, n = 0, tout = true;
+    J.forEach(j => { if (!j || j.objectif == null) { return; } n++; o += j.objectif; if (j.passe) { a += j.objectif; } else { pr += j.objectif; } if (j.objectifSource !== 'tfbuddy') { tout = false; } });
+    const x = Object.assign({}, m, { jours: J, objectif: n ? r2(o) : null, objectifSource: tout ? 'tfbuddy' : 'tfbuddy-budget' });
+    if ('attendu' in m) {
+      const re = m.realise || 0;
+      Object.assign(x, { attendu: n ? r2(a) : null, prevu: n ? r2(pr) : null, reste: n ? r2(o - re) : null, ecart: n ? r2(re - a) : null, atteinte: n && a > 0 ? r4(re / a) : null });
+      if ('clientsManquants' in m) { x.clientsManquants = x.ecart != null && m.panier > 0 ? Math.round(-x.ecart / m.panier) : null; }
+    }
+    return x;
+  }
+  /** La ligne du magasin, ses objectifs refaits avec TF Buddy quand il en a (gardée tant que rien ne change). */
+  function otfLigne(m, d) {
+    if (!otfConnecte() || !Object.keys(OTF).some(k => k.startsWith(S.shop + '|') && OTF[k])) { return m; }
+    const sig = JSON.stringify(OTF) + '|' + otfBudget((S.date || '').slice(0, 7));
+    const memo = OTF_MEMO.get(m);
+    if (memo && memo.sig === sig) { return memo.x; }
+    const x = Array.isArray(m.jours) ? otfPeriode(m) : ('objectifJour' in m || Array.isArray(m.semaine) ? otfJour(m, String(d.date || S.date)) : m);
+    OTF_MEMO.set(m, { sig, x });
+    return x;
+  }
+  /** D'où vient l'objectif, en mots. */
+  function otfSource(src) {
+    return { tfbuddy: 'objectif du mois de TF Buddy', 'tfbuddy-budget': 'objectif du mois de TF Buddy et budget du cockpit', budget: 'budget du cockpit', theorique: 'CA théorique de l’étude' }[src] || '';
+  }
+  /** Les mois dont le dashboard regarde l'objectif : celui de la date et celui du lundi de sa semaine. */
+  function otfCharger(force) { [S.date.slice(0, 7), bornesSemaine()[0].slice(0, 7)].forEach(ym => otfLire(ym, force)); }
   function nomShop() {
     const s = S.stores.find(x => String(x.id) === String(S.shop));
     return s ? s.nom : ('Magasin ' + S.shop);
@@ -1058,7 +1162,7 @@
   /** La semaine vue depuis le jour : le retard, et les sept barres. */
   function murSemaineResume() {
     const d = S.aux['sem|' + bornesSemaine()[0]];
-    const m = d && Array.isArray(d.magasins) ? d.magasins.find(x => String(x.shopId) === String(S.shop)) : null;
+    const m = magasin(d);
     if (!m) { return murC('La semaine', '…', 'lecture de la semaine…'); }
     const av = m.ecart != null && m.ecart >= 0;
     const J = Array.isArray(m.jours) ? m.jours : null;
@@ -3907,7 +4011,7 @@
       aria: 'Résumé du jour', v: fE(ca),
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
       q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
-      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
+      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}${otfSource(m.objectifSource) ? ' (' + esc(otfSource(m.objectifSource)) + ')' : ''}` : 'pas d’objectif du jour',
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
       lev, L, titre: 'À corriger', ok: pret ? 'Rien à corriger pour l’instant.' : ''
@@ -8036,11 +8140,11 @@
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
    *  Le retour de Stripe (?stripe=retour) ouvre l'onglet Paiements et relit le statut. Rien au rail, rien au téléphone. */
-  /** Les onglets de Mon marketing (la note des campagnes en cours · Campagnes locales) et de Mon catalogue (Mon catalogue ·
-   *  Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. */
+  /** Les onglets de Mon catalogue (Mon catalogue · Supports marketing), 03/12/2026, module 10 du transfert de TF Buddy. Mon
+   *  marketing n'en a plus (03/12/2026, audit des doublons, 9) : une page, les campagnes du réseau puis les campagnes locales. */
   function ongletsMkt(quoi) {
-    const L = quoi === 'mk' ? [['note', 'Mon marketing'], ['campagnes', 'Campagnes locales']] : [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
-    const on = quoi === 'mk' ? S.mkOng : S.ctOng;
+    const L = [['catalogue', 'Mon catalogue'], ['supports', 'Supports marketing']];
+    const on = S.ctOng;
     return `<nav class="page-tabs mk-ong" aria-label="${quoi === 'mk' ? 'Mon marketing' : 'Mon catalogue'}">${L.map(([k, l]) => `<button type="button" class="page-tabs__tab${on === k ? ' is-on' : ''}" data-${quoi}ong="${k}">${l}</button>`).join('')}</nav>`;
   }
   /** Les campagnes et les supports de TF Buddy (03/12/2026) : l'élément du module campagnes.js, gardé d'un rendu à l'autre. */
@@ -8161,7 +8265,7 @@
     const proj = auj && m.projection != null ? 100 * m.projection / m.objectifJour : null;
     return `<button type="button" class="db-rcarte" data-vue="ops">${tete(auj ? 'en direct' : esc(fD(S.date)))}<div class="v">${fP0(pct)}<small>de ${fE(m.objectifJour)}</small></div>
       <div class="db-rech"><i class="${pct >= 100 ? 'ok' : 'att'}" style="width:${Math.min(100, pct).toFixed(1)}%"></i>${proj != null ? `<b style="left:${Math.min(100, proj).toFixed(1)}%${proj >= 100 ? ';margin-left:-2px' : ''}"></b>` : ''}</div>
-      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div></button>`;
+      <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div>${otfSource(m.objectifSource) ? `<div class="s">${esc(otfSource(m.objectifSource))}</div>` : ''}</button>`;
   }
   /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. */
   function railGoogle() {
@@ -8713,8 +8817,20 @@
     // Réseaux sociaux : la barre seule dans #dash ; le cadre de l'espace boutique vit à côté (reseauxMaj).
     if (S.vue === 'social') { h += window.DashReseaux ? '' : '<div class="db-err">Le module des réseaux sociaux n’a pas été chargé.</div>'; $.innerHTML = h; brancher(); reseauxMaj(true); return; }
     if (S.vue === 'analyse') { h += '<div id="db-analyse-p"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-analyse-p'); if (p && window.DashAnalyse) { p.replaceWith(window.DashAnalyse.racine(S.shop, { apiBase: API })); if (S.intention) { const i = S.intention; S.intention = null; window.DashAnalyse.ouvrir(i); } } else if (p) { p.innerHTML = '<div class="db-err">Le module d’analyse n’a pas été chargé.</div>'; } return; }
-    if (S.vue === 'marketing' && S.mkOng === 'campagnes') { h += ongletsMkt('mk') + '<div id="db-campagnes"></div>'; $.innerHTML = h; brancher(); cpgMonter('db-campagnes', 'campagnes'); return; }
-    if (S.vue === 'marketing') { h += ongletsMkt('mk') + '<div id="db-marketing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-marketing'); if (p && window.DashMarketing) { p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); } })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; } return; }
+    // Mon marketing (03/12/2026, audit des doublons, 9 ; docs/maquettes/campagnes-un-endroit) : un seul endroit pour les
+    // campagnes — celles du réseau et leur note (l'application Marketing), puis, dessous, les campagnes locales de TF Buddy
+    // (campagnes.js, monté dans la page de marketing.js) ; une campagne du réseau déjà décrite n'y est pas répétée.
+    if (S.vue === 'marketing') {
+      h += '<div id="db-marketing"></div>'; $.innerHTML = h; brancher();
+      const p = document.getElementById('db-marketing');
+      if (p && window.DashMarketing) {
+        const loc = window.DashCampagnes ? window.DashCampagnes.racine(S.shop, { apiBase: API, mode: 'campagnes', reseauConnu: nom => window.DashMarketing.connue(nom) }) : null;
+        p.replaceWith(window.DashMarketing.racine(S.shop, { apiBase: API, aller: v => { S.vue = v; urlMaj(); charger(false); }, locales: loc,
+          apresRendu: () => { if (window.DashCampagnes) { window.DashCampagnes.rafraichir('campagnes'); } } }));
+        if (S.mkLocales) { S.mkLocales = false; window.DashMarketing.montrerLocales(); }
+      } else if (p) { p.innerHTML = '<div class="db-err">Le module du marketing n’a pas été chargé.</div>'; }
+      return;
+    }
     // Mails et automatisations : l'élément du module, gardé d'un rendu à l'autre.
     if (S.vue === 'mails') { h += '<div id="db-mails"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-mails'); if (p && window.DashAuto) { p.replaceWith(window.DashAuto.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des automatisations n’a pas été chargé.</div>'; } return; }
     // Formations et suivi (22/11/2026) : l'élément du module ; le Professeur s'ouvre sur la page (modale).
@@ -9737,7 +9853,7 @@
     const att = sansO || !m.attendu ? null : 100 * m.realise / m.attendu;
     const proj = sansO || !m.attendu ? null : m.realise / m.attendu * m.objectif;
     const repere = enCours ? m.attendu : m.objectif, A = att == null ? null : atteinte(att);
-    const srcO = m.objectifSource === 'budget' ? 'budget validé' : (m.objectifSource === 'theorique' ? 'CA théorique de l’étude' : esc(m.objectifSource || ''));
+    const srcO = esc(otfSource(m.objectifSource) || m.objectifSource || '');
     const per = sem ? 'semaine' : 'mois';
     const L = [], va = id => `data-ac="${id}"`;
     if (enCours && A && A.sig !== 'green') { L.push({ sig: A.sig, txt: `En retard de ${fE(m.attendu - m.realise)} sur l’attendu`, attr: va('qb-jours') + ' title="les jours face à leur objectif"' }); }
@@ -10127,7 +10243,7 @@
       let attente = false;
       [...new Set(W.flat().map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
+        const mg = magasin(P);
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le CA de la semaine n'est plus répété ici (26/11/2026) : il est dans sa case et dans le résumé.
@@ -10146,7 +10262,7 @@
       let attente = false;
       [...new Set(J.map(d => d.slice(0, 7)))].filter(ym => ym <= AUJ.slice(0, 7)).forEach(ym => {
         const P = S.aux['frJ|' + ym]; if (!P) { attente = true; return; }
-        const mg = (P.magasins || []).find(x => String(x.shopId) === String(S.shop));
+        const mg = magasin(P);
         ((mg && mg.jours) || []).forEach(j => { lus[j.date] = j; });
       });
       // Le jour regardé prend le chiffre en direct de la page (/exploitation/jour, relu toutes les 2 min) :
@@ -11371,7 +11487,7 @@
   /* Les onglets de Mon marketing et de Mon catalogue (03/12/2026) : une délégation sur la page, posée une fois. */
   $.addEventListener('click', e => {
     const b = e.target.closest('[data-mkong], [data-ctong]'); if (!b || !$.contains(b)) { return; }
-    if (b.dataset.mkong && S.vue === 'marketing' && S.mkOng !== b.dataset.mkong) { S.mkOng = b.dataset.mkong; urlMaj(); charger(false); }
+    if (b.dataset.mkong) { return; }
     if (b.dataset.ctong && S.vue === 'catalogue' && S.ctOng !== b.dataset.ctong) { S.ctOng = b.dataset.ctong; urlMaj(); charger(false); }
   });
   /* Les gestes du formulaire : une délégation sur la page, posée une fois. */

@@ -28,8 +28,10 @@ require_once __DIR__ . '/doc_magasin.php';
  *      documents, `doc_magasin.php`) et le CSV.
  *   6. Le magasin n'écrit pas ses objectifs : TF Buddy ne le permet qu'au consultant et à l'administrateur
  *      (`PUT /consultant/shops/{s}/targets`, sans version : la dernière écriture gagne). L'écran le dit.
- *   7. L'« Objectif du jour » du dashboard reste le budget du cockpit ; l'onglet Objectifs montre la cible de CA de TF
- *      Buddy, et dit d'où vient chacun.
+ *   7. Un seul chiffre d'objectif du mois (03/12/2026, audit des doublons, 6 ; `docs/maquettes/objectif-un-chiffre`) :
+ *      le chiffre d'affaires du mois de TF Buddy (son seuil « atteint », `ca` de la réponse, rptObjectifCa) fait foi quand
+ *      il existe ; l'« Objectif du jour » du dashboard en est la part du jour (le profil de jour du budget) ; sans lui, le
+ *      budget du cockpit. L'onglet Objectifs le dit en une phrase.
  *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/rapports/{jour, mois, objectifs} et
  * GET /dashboard/rapports/document?type=… (fichier, puis exit).
@@ -199,6 +201,21 @@ function rptObjectifsLus(int $shop, string $mois): array
     return [$out, $r];
 }
 
+/**
+ * L'objectif de chiffre d'affaires du mois dans TF Buddy : le seuil « atteint » (t1) de la mesure `revenue`, et qui l'a
+ * fixé ; null quand TF Buddy n'en a pas (pas de mesure, pas de seuil, un montant nul). Le dashboard le prend comme objectif
+ * du mois (l'Objectif du jour en est la part du jour) ; sans lui, le budget du cockpit.
+ */
+function rptObjectifCa(array $M): ?array
+{
+    foreach ($M as $m) {
+        if (($m['cle'] ?? '') !== 'revenue' || !is_array($m['seuils'] ?? null)) { continue; }
+        $v = $m['seuils'][0] ?? null;
+        return $v !== null && $v > 0 ? ['montant' => round((float) $v, 2), 'fixePar' => $m['source'] ?? null] : null;
+    }
+    return null;
+}
+
 /** GET /dashboard/rapports/objectifs?mois=YYYY-MM. */
 function ep_rapports_objectifs(int $shop): array
 {
@@ -208,7 +225,7 @@ function ep_rapports_objectifs(int $shop): array
     if ($M === null) { return rptRefus($r, 'les objectifs du mois'); }
     $n = ['good' => 0, 'medium' => 0, 'medium_bad' => 0, 'bad' => 0, 'no_target' => 0, 'no_data' => 0];
     foreach ($M as $m) { $n[$m['niveau']]++; }
-    return ['ok' => true, 'mois' => $mois, 'mesures' => $M, 'resume' => $n];
+    return ['ok' => true, 'mois' => $mois, 'mesures' => $M, 'resume' => $n, 'ca' => rptObjectifCa($M)];
 }
 
 /* ── Les fichiers ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -356,7 +373,7 @@ function rptDocObjectifs(array $M, array $m, string $mois): string
     }
     $tuiles = dmTuiles([['Mois', $libMois], ['Atteints', (string) $n['good']], ['Moyens ou faibles', (string) $n['mid']], ['Manqués', (string) $n['bad']]]);
     $corps = $tuiles . ($corps !== '' ? $corps : dmNote('TF Buddy n’a pas d’objectif pour ce mois.'))
-        . dmNote('Les objectifs de TF Buddy, fixés par le réseau ou le consultant ; les seuils vont du meilleur au moins bon. L’« Objectif du jour » du dashboard est le budget du cockpit, pas cette cible. Lus le ' . date('d/m/Y à H:i') . '.');
+        . dmNote('Les objectifs de TF Buddy, fixés par le réseau ou le consultant ; les seuils vont du meilleur au moins bon. Le chiffre d’affaires « atteint » est l’objectif du mois du dashboard : l’Objectif du jour en est la part du jour ; sans lui, le budget du cockpit. Lus le ' . date('d/m/Y à H:i') . '.');
     return dmDoc(['type' => 'Objectifs du mois', 'refs' => dmCourt($m) . ' · ' . $libMois, 'corps' => $corps,
         'pied' => dmPied($m, 'Objectifs · ' . $libMois, 'fr'), 'titre' => 'Objectifs ' . dmCourt($m) . ' ' . $mois]);
 }

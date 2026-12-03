@@ -304,3 +304,6 @@
 .mmr-vu { outline: 2px solid var(--accent); outline-offset: 3px; animation: mmr-vu 1.8s ease-out forwards; }
 @keyframes mmr-vu { 0%, 55% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .mmr-vu { animation: none; } }
+/* Les campagnes locales de TF Buddy, sous celles du réseau (03/12/2026, audit des doublons, 9). */
+.mm-locales { margin: 24px 0 14px; }
+.mm-locales .mm-src { margin: -6px 0 10px; }
