@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "5a4a30b83192cbbb4573546ee642cdc5699a03f6",
-  "dernierCommitLuLe": "2026-11-28T04:59:58+01:00",
-  "passeLe": "2026-11-28",
-  "prochainNumero": 12,
+  "dernierCommitLu": "1b2ef5e7c7520639b1424843af6b27c9a4e2c9b2",
+  "dernierCommitLuLe": "2026-12-03T05:19:00+01:00",
+  "passeLe": "2026-12-03",
+  "prochainNumero": 13,
   "themes": [
     {
       "n": 1,
@@ -226,6 +226,25 @@
       "encodeLe": "2026-11-28",
       "publieLe": "2026-11-28",
       "code": "0.0.71",
+      "version": "1.0",
+      "statut": "publiee"
+    },
+    {
+      "n": 12,
+      "theme": "Le dashboard : le Bon de commande de la boutique",
+      "id": "art-dash-bon",
+      "fichier": "art-dash-bon.json",
+      "sources": [
+        "aa103dd6",
+        "e9ea6e5d",
+        "faff8795",
+        "2026-11-29T10:34:34Z Dashboard : « Bon de commande » dans le rail (Marketing)",
+        "2026-11-29T11:08:40Z Bon de commande : l'aperçu quasi instantané"
+      ],
+      "etat": "publie",
+      "redigeLe": "2026-12-03",
+      "publieLe": "2026-12-03",
+      "code": "0.0.72",
       "version": "1.0",
       "statut": "publiee"
     }
@@ -675,6 +694,147 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-11-28"
+    },
+    {
+      "sujet": "Trooper (« Troop »), l'assistant vocal du PDG : page /trooper/, voix, dictée, SMS, outils, PWA et correctifs",
+      "sources": [
+        "f794326e",
+        "d3208fdb",
+        "552abf65",
+        "7f42b26f",
+        "e6cb54c9",
+        "30bda41a",
+        "bb167b08",
+        "dc5e910f",
+        "9dfd14fe",
+        "25f3729e",
+        "335158fc",
+        "19c7f985",
+        "…"
+      ],
+      "raison": "écran du siège (PDG)",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Contrôles des tâches : le contrôle IA automatique des photos toutes les 30 min, SMS à Sam, ligne « Contrôle automatique » dans la bande de l'assistant IA",
+      "sources": [
+        "6ad9fb39",
+        "ce2136f8",
+        "5329b81e"
+      ],
+      "raison": "écran du siège (cockpit) ; l'IA propose seulement, rien ne change en magasin",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Dashboard magasin au design system, toutes les pages",
+      "sources": [
+        "1d59128a",
+        "2b7de118",
+        "…"
+      ],
+      "raison": "changement d'apparence sans nouveau geste ; suivi par la routine SOP du dashboard magasin (ART-PIL-01, SOP-PIL-01)",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Paramétrage et Analyse des produits : toutes les pages du catalogue du panel (500 au plus avant)",
+      "sources": [
+        "329263c9",
+        "1ab599c8"
+      ],
+      "raison": "changement interne",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Commercial : l'ancienne adresse /consulant_bo/commercial/ renvoie au portail ; réponse HTML de l'API",
+      "sources": [
+        "9159a81f"
+      ],
+      "raison": "changement interne",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Vidéos Bureaux (26-03) et Paramètres (24-01) retournées",
+      "sources": [
+        "d449b5a4",
+        "cc705f74"
+      ],
+      "raison": "contenu des vidéos remis à l'écran du jour, sans nouveau geste",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "SOP du dashboard magasin (article v1.12 et v1.13, SOP v1.9 et v1.10) ; Manuel opératoire, thème 11 publié ; Manuels du 29/11",
+      "sources": [
+        "3c9c044a",
+        "78722d11",
+        "6339e1f2",
+        "e1466963"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-11-29"
+    },
+    {
+      "sujet": "Trooper : économie, plafond du jour, back office, postes, humeurs, rapports, contrôles, danse, agents à faire défiler (29/11–02/12)",
+      "sources": [
+        "shared/deploy.trigger 29/11 07:04 → 02/12 19:39"
+      ],
+      "raison": "assistant du PDG (déjà écarté le 29/11)",
+      "le": "2026-12-03"
+    },
+    {
+      "sujet": "Production : ERP Reklamacje (décision au panel, « Pobierz nowe », « Decyzja spoza ERP »), [445]–[448] récupération des commandes, proformas, « Pobierz zamówienia »",
+      "sources": [
+        "d7bcdcb8",
+        "34282890",
+        "dda3fd7e",
+        "5c1cc02b",
+        "ffb1b308",
+        "bc6e92ae"
+      ],
+      "raison": "atelier de production (écrans en polonais)",
+      "le": "2026-12-03"
+    },
+    {
+      "sujet": "Complétude ERP : jauges, section du rail, marges brutes par catégorie, prix par pièce pour 37 % de food cost, marge technique 2,85, v2",
+      "sources": [
+        "c637f76a",
+        "b4b95cdb",
+        "62e37b55",
+        "217086b6",
+        "8290d0e9",
+        "8ec99a2c"
+      ],
+      "raison": "écran du siège (cockpit)",
+      "le": "2026-12-03"
+    },
+    {
+      "sujet": "Produits › Catégories et sections : la zone de production de chaque catégorie, écrite dans TF Buddy",
+      "sources": [
+        "0447af9b",
+        "db2a5a5e"
+      ],
+      "raison": "écran du siège (« Siège seul »)",
+      "le": "2026-12-03"
+    },
+    {
+      "sujet": "Audit du dashboard : code mort retiré, deux défauts de Mon équipe et de l'assistant, inscrits à la carte de fidélité ; Mon catalogue : les dessins du Marketing à une adresse jointe",
+      "sources": [
+        "37b426f7",
+        "71c1ff58",
+        "df3fac1b",
+        "cba2708d"
+      ],
+      "raison": "changements internes et correctifs sans nouveau geste",
+      "le": "2026-12-03"
+    },
+    {
+      "sujet": "Manuels du 03/12 ; SOP du dashboard magasin (article v1.14, SOP v1.11)",
+      "sources": [
+        "4ceb10d1",
+        "6a4a7198",
+        "7dcd7ca6"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-03"
     }
   ],
   "misesAJourSignalees": [
@@ -862,6 +1022,100 @@
         "40be275a"
       ],
       "le": "2026-11-28"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l'onglet Mon catalogue",
+      "change": "pages de la marque rendues comme le Marketing (couverture B Papier, pages 2 et avant-dernière A Papier avec lettrine, dernière page C Rubis) ; présentation de gamme : images en haut, en bas, à gauche, à droite ou en pleine page, l'illustration de la gamme comme image ; mises en page « 1 image » et « 2 images » ; la liste vide dit d'où viennent les catalogues de la marque (28/11)",
+      "sources": [
+        "1fe31bfb",
+        "a12130181",
+        "f908c0cd",
+        "8de5a10a",
+        "660bf914"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.68",
+      "titre": "Le dashboard : Vendre › Clients (particuliers, entreprises B2B, bureaux)",
+      "change": "Particuliers : colonne et jauge « Compte en ligne » (filtre Tous · En ligne · Pas de compte), « Nettoyer la base » (aperçu avant → après, annulable), filtre « Nom incomplet », colonne « Fidélité » (Découverte … Fanbase) et radar dans la fiche, fiche serrée, frise des 90 jours (« Ses passages ») et ticket du passage au clic ; Bureaux › demandes hors zone : « Créer le bureau » ouvre l'assistant « Ajouter un bureau » pré-rempli, la poubelle, bouton « Nouveau bureau en développement » retiré ; un formulaire bureau envoie un SMS au GSM du franchisé (Paramètres › Alertes SMS) (28/11)",
+      "sources": [
+        "75c06770",
+        "d6a8246e",
+        "c8051a41",
+        "3d7aaba6",
+        "13870b57",
+        "1bbda5c8",
+        "ba3171dd",
+        "5e9f3732",
+        "58d67fb6"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.48",
+      "titre": "Le dashboard : l'onglet Fidélité",
+      "change": "Fidélité › Cartes de fidélité : interrupteur Particuliers · Entreprises, résumé, « À corriger », cartes dessinées (timbres, points) et bingo de la saison par public, sociétés en tuiles (28/11)",
+      "sources": [
+        "138f21cd",
+        "74b83375",
+        "c70d9c21"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.37",
+      "titre": "Le dashboard : l'onglet Opérationnel",
+      "change": "La vitrine repliée par défaut, son bilan sur une ligne (« N produits vont manquer · X € à sauver ») ; un clic la déplie, « À corriger » l'ouvre sur la durée de vie concernée (28/11)",
+      "sources": [
+        "7f6d5e3d"
+      ],
+      "le": "2026-11-29"
+    },
+    {
+      "code": "0.0.66",
+      "titre": "Le dashboard : Mon équipe (responsabilités, planning, fiches, primes)",
+      "change": "l'assistant de la semaine prend le CA N-1 × coefficient (repli : le budget du mois) ; étape 1 en tableau heures · budget · CA N-1 · commandes, fourchette de budget ; ses propositions coupent d'abord dans les temps morts habituels ; option « Horaires coupés » (Mon équipe › Options, seuils par magasin) (29/11)",
+      "sources": [
+        "5c549ee2",
+        "1a6f5634",
+        "0a5eff19",
+        "2277d8a5",
+        "9bc2ec93",
+        "418c1bcc"
+      ],
+      "le": "2026-12-03"
+    },
+    {
+      "code": "0.0.37",
+      "titre": "Le dashboard : l’onglet Opérationnel",
+      "change": "la note du jour revient sous « La journée » (ligne repliée) ; « Plan d'action » entre dans le rail (La journée, après Tâches) ; le personnel en % du CA suit la règle de Mon équipe et s'appelle « Personnel » ; réclamations fournisseur : une acceptée sans message est réglée, « en vérification » nommé (29/11)",
+      "sources": [
+        "0fed83ae",
+        "167eda24",
+        "9f9e1ec5"
+      ],
+      "le": "2026-12-03"
+    },
+    {
+      "code": "0.0.39 · 0.0.40 · 0.0.42 · 0.0.49",
+      "titre": "Le dashboard : Semaine, Mois, Année, au téléphone",
+      "change": "le personnel en % du CA : une règle partout (dans la cible, orange, rouge > 20 %, noir > 22 %) et le nom « Personnel » ; dans les vues par heure, « marge après personnel » ; en-têtes d'Année en français (29/11)",
+      "sources": [
+        "167eda24"
+      ],
+      "le": "2026-12-03"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l’onglet Mon catalogue",
+      "change": "« Bon de commande à mes prix · PDF » sur la carte d'un catalogue de la marque, sans le prendre tel quel ; « Mes conditions » partagées avec la nouvelle page Bon de commande (thème 12) (29/11)",
+      "sources": [
+        "d0fd828e",
+        "aa103dd6"
+      ],
+      "le": "2026-12-03"
     }
   ],
   "regles": [
