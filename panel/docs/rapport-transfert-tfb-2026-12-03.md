@@ -65,7 +65,7 @@ l'API. Le fournisseur Peppol, la bibliothèque SMTP et le service SMS ne sont pa
 | 7 | Tâches en retard : une seule liste | d0c0e98 |
 | 8 | Impayés d'un client : une lecture (Factures), échu / à échoir, la relance de Factures | ae11fd4 |
 | 9 | Campagnes : un seul endroit, Mon marketing | 8b72e62 |
-| B | Mise en commun du code, sans effet visible | (voir § 7) |
+| B | Mise en commun du code, sans effet visible | 3b11661 … 53b35e0 |
 
 Chaque correction a ses captures avant / après dans `panel/docs/maquettes/<sujet>/`.
 
@@ -85,7 +85,12 @@ zone envoie deux notifications (SMS du cockpit, e-mail de TF Buddy).
 
 ## 7. Mise en commun du code
 
-(à compléter)
+Sans effet visible : même HTML sur les 106 écrans vérifiés (`panel/docs/maquettes/mise-en-commun/verifier.cjs`), tous
+les tests verts. Un client JS commun (`DashTfb.client`, 14 écrans) ; une famille d'appel PHP (`panel/src/tfb_appel.php`,
+qui garde la règle « une écriture sans réponse n'est jamais rejouée ») ; les sept routes de document en une table ; une
+sortie CSV ; le CSS mort `.hd-*` retiré. Environ 520 lignes recopiées remplacées par une seule version. Laissés tels
+quels, parce que leur comportement diffère : les contrôles d'adresse https, les déballages de réponse, les dates, les
+décodeurs de data-URL, la feuille commune Caisse/Achats (détail : `maquettes/mise-en-commun/LISEZMOI.md`).
 
 ## 8. Mise en ligne
 
