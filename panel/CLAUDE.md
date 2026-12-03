@@ -46,6 +46,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard (`src/tfb_magasin.php`, `tfb-magasin.js` : téléphone, PIN, SMS ; la session reste dans le navigateur, en-tête
   `X-TFB-Jeton`), le consultant, l'admin. Les routes `/panel/shops/{s}/…` n'ouvrent qu'au compte du magasin ; sans lui, le
   module se rabat sur `/shops/{s}/clients…` et le relevé des tickets pro. Commandes lit aussi ses livraisons avec lui.
+  **Les impayés d'une entreprise** (03/12/2026, audit des doublons, 8 ; `docs/maquettes/impayes-une-lecture`) : la fiche
+  les lit et les compte comme Factures (`facImpayees`, `facImpayesResume` : l'échu en bordeaux, l'à échoir à part ; le
+  crédit utilisé est ce total) ; « Relancer… » ouvre la relance de Factures, « Ouvrir dans Factures » les impayés du client
+  dans Factures › Émises. `/clients/{id}/invoices` n'est plus lu.
   Les offres restent la page Offres. **Le compte en ligne** (28/11/2026) : la colonne et le filtre des particuliers
   (`compte=en_ligne|sans_compte`) et la fiche lisent `last_login_at` de TF Buddy (rempli seulement si le client a un mot de passe).
   La jauge « Compte en ligne » (la part des particuliers qui en ont un) est dans le résumé. **La fidélité** (28/11/2026,
@@ -141,7 +145,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   raison, envoyées). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du
   magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
-  `php panel/bin/tests_factures.php`.
+  `php panel/bin/tests_factures.php`. **Les impayés d'un client** (03/12/2026, audit des doublons, 8 ;
+  `docs/maquettes/impayes-une-lecture`) : une seule lecture (`GET /dashboard/factures/impayees`, son `resume` : échu et à
+  échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
+  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et

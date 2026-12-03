@@ -465,3 +465,6 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-t-ap th { padding-bottom: 6px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; }
 .pcl-t-ap td { font-size: 15px; }
 @media (max-width: 720px) { .pcl-t-ferm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .pcl-t-ferm input[type="text"] { grid-column: 1 / -2; } }
+/* Les impayés de la fiche d'une entreprise (03/12/2026, doublon 8) : le résumé échu / à échoir, Relancer, Ouvrir dans Factures. */
+.pcl-imp-res { font-size: 12.5px; margin: 0 0 6px; }
+.pcl-imp-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }

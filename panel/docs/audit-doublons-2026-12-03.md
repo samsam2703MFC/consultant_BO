@@ -33,6 +33,10 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    coachs.
 7. **Tâches en retard** : le rappel de TF Buddy (module 8) répète en partie « À corriger » / « pas encore faite » de la page.
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
+   → fait (03/12/2026) : la fiche lit et compte comme Factures (`facImpayees`, `facImpayesResume` : échu et à échoir à
+   part ; le crédit utilisé en est le total) ; « Relancer… » ouvre la relance de Factures (`/dashboard/factures/relance`),
+   « Ouvrir dans Factures » les impayés du client dans Émises ; `/clients/{id}/invoices` n'est plus lu.
+   `docs/maquettes/impayes-une-lecture`.
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
 
 ### Acceptables (deux angles différents)

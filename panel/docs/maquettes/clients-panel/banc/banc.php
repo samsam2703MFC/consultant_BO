@@ -319,10 +319,6 @@ function bancRep(string $m, string $p, ?array $b): array
         if (!$c) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
         return $m === 'GET' ? [200, ['client' => $c, 'profile' => $D['profil'][$c['id']] ?? null]] : [200, ['ok' => true]];
     }
-    if (preg_match('#^/shops/3/clients/(\d+)/invoices$#', $chem, $mm)) {
-        $L = []; for ($i = 0; $i < 8; $i++) { $L[] = ['id' => 5000 + $i, 'invoiced_date' => date('Y-m-d', strtotime('2026-11-20 -' . (14 * $i) . ' day')), 'due_date' => date('Y-m-d', strtotime('2026-12-04 -' . (14 * $i) . ' day')), 'invoice_value' => 180 + 20 * $i, 'invoice_value_after_corrections' => 180 + 20 * $i, 'was_paid' => $i > 1 ? 1 : 0, 'deferral_invoice' => 1]; }
-        return [200, $L];
-    }
     if (preg_match('#^/clients/(\d+)$#', $chem)) { return [200, ['ok' => true]]; }
     if ($chem === '/shops/3/clients/vat-lookup') { return [200, ['found' => true, 'source' => 'vies', 'client_exists' => false, 'assigned_to_shop' => false, 'data' => ['company_name' => 'Imprimerie Lefèvre SRL', 'tax_number' => $b['vat_number'] ?? '', 'street' => 'rue de Gosselies', 'street_number' => '12', 'zip' => '6040', 'city' => 'Jumet']]]; }
     if ($chem === '/panel/shops/3/b2b/clients') { return [200, $D['riche']]; }
