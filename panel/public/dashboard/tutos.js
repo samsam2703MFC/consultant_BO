@@ -23,8 +23,9 @@
  *   vidéo elle se range. Les onglets et leurs fonctions partagent un fichier (un MP4 par onglet, les fonctions en
  *   chapitres) : `debut` et `fin` (secondes) bornent le passage, que le lecteur joue seul.
  * - L'ICÔNE DU TITRE (03/12/2026, Sam : « à côté de la marque jaune, mettre le lien de la vidéo directe d'explication »,
- *   puis « mettre une icône avec le commentaire au survol » ; maquette panel/docs/maquettes/video-titre/, variante B) :
- *   à côté du titre de la page, un petit carré neutre, l'icône seule ; au survol, « Vidéo d'explication · durée ». Un
+ *   puis « mettre une icône avec le commentaire au survol », puis « en rouge, comme YouTube » ; maquette
+ *   panel/docs/maquettes/video-titre/, variante B puis R2) : à côté du titre de la page, le bouton de lecture en Ruby
+ *   (rectangle arrondi, triangle blanc), l'icône seule ; au survol, « Vidéo d'explication · durée ». Un
  *   clic ouvre le lecteur directement sur la vidéo de la page. dashboard.js (et Trésorerie, qui a son propre titre) pose
  *   la place (`.db-tu-vid`, `data-vue`), remplie par `DashTutos.lien(vue)` ; rien quand la page n'a pas de vidéo.
  * « Vu » et « plus tard » sont gardés par appareil (localStorage) : rien n'est écrit au serveur.
@@ -42,6 +43,8 @@
   const CLE_VUS = 'db.videos.vues', CLE_TARD = 'db.videos.plusTard';
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const ICO_VIDEO = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.2 9.3 4.6 2.7-4.6 2.7z"/></svg>';
+  // L'icône du titre (03/12/2026, « en rouge, comme YouTube », Ruby retenu) : le triangle de lecture, plein, blanc sur le Ruby.
+  const ICO_LECTURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.8v12.4L19 12z" fill="currentColor"/></svg>';
   const ICO_X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   const GENRES = { nouveau: 'Nouvelle fonction', tuto: 'Mode d’emploi', formation: 'Formation' };
   const NIVEAUX = { onglet: 'Onglet', fonction: 'Fonction' };
@@ -125,7 +128,7 @@
     const v = deLaVue(page || T.vue);
     if (!v) { return ''; }
     const t = 'Vidéo d’explication' + (v.duree ? ' · ' + v.duree : '');
-    return `<button type="button" class="tu-titre" data-tu="voir" data-id="${esc(v.id)}" data-tip="${esc(t)}" aria-label="${esc(t + ' : ' + v.titre)}">${ICO_VIDEO}</button>`;
+    return `<button type="button" class="tu-titre" data-tu="voir" data-id="${esc(v.id)}" data-tip="${esc(t)}" aria-label="${esc(t + ' : ' + v.titre)}">${ICO_LECTURE}</button>`;
   }
 
   function remplir() {

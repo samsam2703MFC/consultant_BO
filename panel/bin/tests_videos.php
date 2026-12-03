@@ -107,6 +107,7 @@ $v('Trésorerie, qui a son propre titre, la pose aussi', substr_count($tr, '${ti
 $v('tutos.js remplit l’icône (DashTutos.lien, le texte au survol, le lecteur au clic)', str_contains($tu, 'lien,') && str_contains($tu, "querySelectorAll('.db-tu-vid')") && str_contains($tu, 'data-tip=') && str_contains($tu, 'class="tu-titre" data-tu="voir"'));
 $tcss = (string) file_get_contents("$dash/tutos.css");
 $v('l’icône : vide sans vidéo, son texte au survol, rien au téléphone', str_contains($tcss, '.db-tu-vid:empty') && str_contains($tcss, 'content: attr(data-tip)') && str_contains($tcss, '#dash.mob .db-tu-vid'));
+$v('l’icône : le bouton de lecture en Ruby, triangle blanc (« en rouge, comme YouTube », R2)', (bool) preg_match('/\.tu-titre \{[^}]*background: var\(--accent\); color: #fff/', $tcss) && str_contains($tu, 'ICO_LECTURE}</button>'));
 // Chaque page de la barre de titre a-t-elle une vidéo ? Pour info : celles qui n'en ont pas n'ont pas d'icône.
 $avecVideo = [];
 foreach ($videos as $x) { if (($x['niveau'] ?? 'page') === 'page') { foreach ((array) ($x['vues'] ?? []) as $p) { $avecVideo[$p] = true; } } }

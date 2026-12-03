@@ -1,6 +1,7 @@
 # Le lien de la vidéo d'explication, à côté du titre de la page
 
-**Statut : validée et codée le 03/12/2026, variante B** (« mettre une icône avec le commentaire au survol »). Les
+**Statut : validée et codée le 03/12/2026, variante B** (« mettre une icône avec le commentaire au survol »), **puis
+en rouge, R2** (« en rouge (comme YouTube) », puis « 2 » : le bouton de lecture dans le Ruby de la marque). Les
 captures `code-*.png` montrent le code ; les captures numérotées sont la maquette.
 
 Le 03/12/2026, sur une capture de Réseaux sociaux où il a posé un carré jaune juste après le titre, Sam a demandé :
@@ -30,6 +31,9 @@ la capture. `node panel/docs/maquettes/video-titre/capturer.js`, le site assembl
 2. **Toutes les pages qui ont une vidéo** (la proposition, sans objection) : la barre de titre commune et Trésorerie, qui a
    son propre titre. Sans vidéo (Livraison, Plan d'action, Bon de commande, Réclamations) : pas d'icône.
 3. **Rien au téléphone**, comme le carré du rail.
+4. **En rouge, R2** (même jour) : la forme du bouton de lecture de YouTube (rectangle arrondi, triangle blanc plein),
+   dans le Ruby de la marque plutôt que le rouge vif de YouTube (R1). `0-rouge-avant-apres.png`, `6-*` à `8-*`,
+   `capturer-rouge.js`.
 
 ## Le code
 
@@ -37,7 +41,7 @@ la capture. `node panel/docs/maquettes/video-titre/capturer.js`, le site assembl
   (`.db-vt-l`) ; `public/dashboard/tresorerie.js` fait de même à côté de « Plan de trésorerie ».
 - `public/dashboard/tutos.js` : `DashTutos.lien(vue)` rend l'icône (la vidéo de page de la vue, un mode d'emploi avant un
   module de formation) ; `remplir()` la pose dès que le registre est lu ; le clic ouvre le lecteur sur elle.
-- `public/dashboard/tutos.css` : l'icône et son texte au survol (`data-tip`), rien au téléphone (`#dash.mob`).
+- `public/dashboard/tutos.css` : l'icône (Ruby, triangle blanc) et son texte au survol (`data-tip`), rien au téléphone (`#dash.mob`).
 - Test : `php panel/bin/tests_videos.php`. Captures : `node panel/docs/maquettes/video-titre/capturer-code.js`.
 
 | Capture du code | Ce qu'elle montre |

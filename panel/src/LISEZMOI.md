@@ -76,8 +76,8 @@ autre) », « une vidéo type formative, à utiliser en formation », les pages 
   (`urlMaj`). Rien en mode incorporé (`?embed=`). `window.DashTutos.ouvrir(id)` ouvre une vidéo.
 - **L'icône du titre** (03/12/2026, Sam : « à côté de la marque jaune, mettre le lien de la vidéo directe
   d'explication », puis « mettre une icône avec le commentaire au survol » ; maquette `panel/docs/maquettes/video-titre/`,
-  variante B) : à côté du titre de la page, le petit carré neutre du rail, l'icône seule ; au survol, « Vidéo
-  d'explication · durée ». Un clic ouvre le lecteur sur la vidéo de la page (la vidéo de niveau page dont `vues` contient
+  variante B, puis « en rouge (comme YouTube) », R2) : à côté du titre de la page, le bouton de lecture de YouTube dans
+  le Ruby de la marque (rectangle arrondi, triangle blanc plein) ; au survol, « Vidéo d'explication · durée ». Un clic ouvre le lecteur sur la vidéo de la page (la vidéo de niveau page dont `vues` contient
   la page ; un mode d'emploi passe avant un module de formation). `dashboard.js` (`titreTuto(vue)`, la barre de titre)
   et `tresorerie.js` (son propre titre) posent la place `.db-tu-vid` ; `DashTutos.lien(vue)` la remplit, vide quand la
   page n'a pas de vidéo. Rien au téléphone.
