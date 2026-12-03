@@ -486,3 +486,4 @@
 2026-12-03T04:35:43Z Manuel opératoire : thème 12 publié (code 0.0.72, Le dashboard : le Bon de commande de la boutique)
 2026-12-03T05:31:14Z Trooper : l'annonce d'un magasin de bout en bout (posts programmés, langue de la Page, affiche A4 en PDF, Médiathèque de l'ERP en lecture)
 2026-12-03T06:08:04Z Trooper : des visuels aussi bons qu'à la main (il voit son rendu, part de modèles éprouvés, détoure les photos)
+2026-12-03T06:25:13Z Trooper : Fable 5.2 devient le modèle choisi (posé une fois, la roue garde la main)

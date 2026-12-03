@@ -108,7 +108,7 @@ const TR_REGLAGES_DEFAUT = [
     // Économe depuis le 29/11/2026 (Sam, Console : 24 $ en un mois, 15 $ en un jour : « une utilisation pareille est
     // beaucoup de trop ») : Sonnet 5.5 (4 fois moins cher que Fable 5.2), effort Élevé, 3 sous-agents, 3 $ par jour.
     'modele.auto'      => '0',                 // 1 : toujours le plus puissant (Fable 5.2)
-    'modele.choisi'    => 'claude-sonnet-5-5', // quand modele.auto = 0
+    'modele.choisi'    => 'claude-fable-5-2',  // quand modele.auto = 0 (Fable 5.2 depuis le 03/12/2026)
     'modele.secours'   => 'claude-opus-5-5',
     'effort'           => 'high',              // « Élevé » (Extra = xhigh, à choisir dans la roue)
     'effort.auto'      => '1',                 // rapide pour un simple échange, l'effort réglé pour le travail (28/11/2026)

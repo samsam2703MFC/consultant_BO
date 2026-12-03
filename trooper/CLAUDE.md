@@ -138,7 +138,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Économe** (29/11/2026, Sam devant la Console — 24 $ ce mois, 15 $ et 5 millions de jetons d'entrée en un jour, solde
   négatif : « une utilisation pareille est beaucoup de trop ») :
   - Sonnet 5.5 par défaut (4 fois moins cher que Fable 5.2, qui reste au choix dans la roue : « toujours le plus
-    puissant ») ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
+    puissant ») — **remplacé le 03/12/2026** (Sam : « passe sur Fable ») : Fable 5.2 est le modèle choisi, posé UNE fois
+    (`tr_economie_poser`, marque `fable.pose`), un autre choix fait ensuite dans la roue est gardé. Le plafond du jour
+    reste à 3 € : il est atteint environ 4 fois plus vite ; effort du travail Élevé (`high`, Extra au choix) ; 3 sous-agents à la fois ; salutation de sapeur sur
     Haiku 5.5. Posé UNE fois sur l'installation existante (`tr_economie_poser`, marque `economie.posee`) ;
   - conversation neuve à 100 000 jetons de contexte (600 000 avant : chaque question renvoyait tout), après 2 h sans
     question, et quand le modèle change (la réflexion d'un modèle ne se relit pas avec un autre) ;
