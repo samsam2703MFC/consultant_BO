@@ -22,10 +22,16 @@
  *   vidéo spécifique à chaque fonction ») : `niveau` page (par défaut), onglet ou fonction ; `parent` dit sous quelle
  *   vidéo elle se range. Les onglets et leurs fonctions partagent un fichier (un MP4 par onglet, les fonctions en
  *   chapitres) : `debut` et `fin` (secondes) bornent le passage, que le lecteur joue seul.
+ * - L'ICÔNE DU TITRE (03/12/2026, Sam : « à côté de la marque jaune, mettre le lien de la vidéo directe d'explication »,
+ *   puis « mettre une icône avec le commentaire au survol » ; maquette panel/docs/maquettes/video-titre/, variante B) :
+ *   à côté du titre de la page, un petit carré neutre, l'icône seule ; au survol, « Vidéo d'explication · durée ». Un
+ *   clic ouvre le lecteur directement sur la vidéo de la page. dashboard.js (et Trésorerie, qui a son propre titre) pose
+ *   la place (`.db-tu-vid`, `data-vue`), remplie par `DashTutos.lien(vue)` ; rien quand la page n'a pas de vidéo.
  * « Vu » et « plus tard » sont gardés par appareil (localStorage) : rien n'est écrit au serveur.
  * Au téléphone, le rail n'est pas affiché : ni carré ni annonce. Rien dans le mode incorporé (?embed=).
  * La page ouverte : ?vue= à l'ouverture, puis l'évènement `dashboard:vue` (urlMaj de dashboard.js).
- * `window.DashTutos.ouvrir(id?)` ouvre le lecteur ; `window.DashTutos.carre()` rend le carré (HTML).
+ * `window.DashTutos.ouvrir(id?)` ouvre le lecteur ; `window.DashTutos.carre()` rend le carré (HTML) ;
+ * `window.DashTutos.lien(vue)` rend l'icône du titre (HTML, vide sans vidéo).
  */
 (function () {
   'use strict';
@@ -109,8 +115,22 @@
     const titre = n ? n + ' nouvelle' + (n > 1 ? 's' : '') + ' vidéo' + (n > 1 ? 's' : '') + ' à voir' : 'Vidéo : ' + (v ? v.titre : 'les vidéos');
     return `<button type="button" class="tu-carre${n ? ' nv' : ''}" data-tu="ouvrir" title="${esc(titre)}" aria-label="${esc(titre)}">${ICO_VIDEO}${n ? `<i class="tu-n">${n}</i>` : ''}</button>`;
   }
+  /* --- l'icône du titre ----------------------------------------------------------------------------------------- */
+  /** La vidéo d'explication d'une page : sa vidéo de page (un mode d'emploi ou une nouveauté avant un module de formation). */
+  function deLaVue(page) {
+    const L = T.videos.filter(v => estPage(v) && (v.vues || []).includes(page));
+    return L.find(v => v.genre !== 'formation') || L[0] || null;
+  }
+  function lien(page) {
+    const v = deLaVue(page || T.vue);
+    if (!v) { return ''; }
+    const t = 'Vidéo d’explication' + (v.duree ? ' · ' + v.duree : '');
+    return `<button type="button" class="tu-titre" data-tu="voir" data-id="${esc(v.id)}" data-tip="${esc(t)}" aria-label="${esc(t + ' : ' + v.titre)}">${ICO_VIDEO}</button>`;
+  }
+
   function remplir() {
     document.querySelectorAll('.db-tu-slot').forEach(s => { const h = carre(); if (s.innerHTML !== h) { s.innerHTML = h; } });
+    document.querySelectorAll('.db-tu-vid').forEach(s => { const h = lien(s.dataset.vue); if (s.innerHTML !== h) { s.innerHTML = h; } });
     annoncer();
   }
 
@@ -219,6 +239,6 @@
       .then(j => { T.videos = (j && Array.isArray(j.videos) ? j.videos : []).filter(v => v && v.id && v.fichier); remplir(); })
       .catch(() => { /* pas de registre : pas de carré */ });
   }
-  window.DashTutos = { ouvrir, carre, n: () => T.videos.length };
+  window.DashTutos = { ouvrir, carre, lien, n: () => T.videos.length };
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', demarrer); } else { demarrer(); }
 })();

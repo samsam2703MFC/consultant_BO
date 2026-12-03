@@ -100,6 +100,17 @@ $v('dashboard.js dit la page ouverte (dashboard:vue)', str_contains($js, "new Cu
 $v('le rail pose la place du carré, à côté d’Assistant IA ou de la Boîte mail', substr_count($js, 'railTuto()') >= 2 && str_contains($js, 'db-tu-slot') && str_contains($js, 'db-rail-ia db-rail-tu'));
 $tu = (string) file_get_contents("$dash/tutos.js");
 $v('tutos.js rend le carré et son annonce (plus de bulle en bas à droite)', str_contains($tu, 'carre()') && str_contains($tu, 'tu-annonce') && !str_contains($tu, 'tu-bulle'));
+// L'icône de la vidéo d'explication à côté du titre (03/12/2026, maquette panel/docs/maquettes/video-titre/, variante B).
+$tr = (string) file_get_contents("$dash/tresorerie.js");
+$v('la barre de titre pose la place de l’icône de la vidéo, à côté du titre', str_contains($js, '<h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}') && str_contains($js, 'class="db-tu-vid" data-vue='));
+$v('Trésorerie, qui a son propre titre, la pose aussi', substr_count($tr, '${titreTuto()}') >= 2 && str_contains($tr, 'data-vue="tresorerie"'));
+$v('tutos.js remplit l’icône (DashTutos.lien, le texte au survol, le lecteur au clic)', str_contains($tu, 'lien,') && str_contains($tu, "querySelectorAll('.db-tu-vid')") && str_contains($tu, 'data-tip=') && str_contains($tu, 'class="tu-titre" data-tu="voir"'));
+$tcss = (string) file_get_contents("$dash/tutos.css");
+$v('l’icône : vide sans vidéo, son texte au survol, rien au téléphone', str_contains($tcss, '.db-tu-vid:empty') && str_contains($tcss, 'content: attr(data-tip)') && str_contains($tcss, '#dash.mob .db-tu-vid'));
+// Chaque page de la barre de titre a-t-elle une vidéo ? Pour info : celles qui n'en ont pas n'ont pas d'icône.
+$avecVideo = [];
+foreach ($videos as $x) { if (($x['niveau'] ?? 'page') === 'page') { foreach ((array) ($x['vues'] ?? []) as $p) { $avecVideo[$p] = true; } } }
+echo '  ..  pages sans vidéo (pas d’icône) : ' . implode(', ', array_values(array_filter($pages, static fn ($p) => $p !== '*' && !isset($avecVideo[$p])))) . "\n";
 $cat = (string) @file_get_contents(dirname(__DIR__, 2) . '/formation/public/formation/catalogue/catalogue.js');
 $v('la médiathèque du catalogue de formation lit le même registre (#/videos)', str_contains($cat, "r.ecran === 'videos'") && str_contains($cat, 'dashboard/videos/') && str_contains($cat, 'carteVideotheque()'));
 $v('le lecteur du dashboard mène à la médiathèque', str_contains($tu, '../formation/catalogue/#/videos'));

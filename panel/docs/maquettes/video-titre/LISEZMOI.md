@@ -1,6 +1,7 @@
 # Le lien de la vidéo d'explication, à côté du titre de la page
 
-**Statut : maquette, en attente de validation (03/12/2026).**
+**Statut : validée et codée le 03/12/2026, variante B** (« mettre une icône avec le commentaire au survol »). Les
+captures `code-*.png` montrent le code ; les captures numérotées sont la maquette.
 
 Le 03/12/2026, sur une capture de Réseaux sociaux où il a posé un carré jaune juste après le titre, Sam a demandé :
 « à côté de la marque jaune, mettre le lien de la vidéo directe d'explication ».
@@ -23,10 +24,27 @@ Captures : le vrai dashboard avec la fausse API des vidéos (`panel/tools/videos
 L'espace boutique du Marketing n'est pas dans ce dépôt : son cadre reste vide ici. Le lien est posé dans la page pour
 la capture. `node panel/docs/maquettes/video-titre/capturer.js`, le site assemblé servi sur 127.0.0.1:8099.
 
-## À trancher
+## Tranché le 03/12/2026
 
-1. **A ou B ?** A est proposée : on voit tout de suite qu'il y a une vidéo et combien de temps elle dure.
-2. **Toutes les pages qui ont une vidéo, ou Réseaux sociaux seulement ?** Proposé : toutes les pages qui ont la barre de
-   titre commune et une vidéo. Trésorerie et Plan d'action ont leur propre titre ; seule Trésorerie a une vidéo.
-   Proposé : le même lien à côté de son titre.
-3. Au téléphone : rien, comme le carré du rail (décision du 23/11/2026).
+1. **B** : l'icône seule, dans le petit carré neutre du rail ; au survol (ou au clavier), « Vidéo d'explication · durée ».
+2. **Toutes les pages qui ont une vidéo** (la proposition, sans objection) : la barre de titre commune et Trésorerie, qui a
+   son propre titre. Sans vidéo (Livraison, Plan d'action, Bon de commande, Réclamations) : pas d'icône.
+3. **Rien au téléphone**, comme le carré du rail.
+
+## Le code
+
+- `public/dashboard/dashboard.js` : `titreTuto(vue)` pose la place (`.db-tu-vid`, `data-vue`) à côté du titre
+  (`.db-vt-l`) ; `public/dashboard/tresorerie.js` fait de même à côté de « Plan de trésorerie ».
+- `public/dashboard/tutos.js` : `DashTutos.lien(vue)` rend l'icône (la vidéo de page de la vue, un mode d'emploi avant un
+  module de formation) ; `remplir()` la pose dès que le registre est lu ; le clic ouvre le lecteur sur elle.
+- `public/dashboard/tutos.css` : l'icône et son texte au survol (`data-tip`), rien au téléphone (`#dash.mob`).
+- Test : `php panel/bin/tests_videos.php`. Captures : `node panel/docs/maquettes/video-titre/capturer-code.js`.
+
+| Capture du code | Ce qu'elle montre |
+|---|---|
+| `code-1-reseaux-survol.png` | Réseaux sociaux : l'icône, « Vidéo d'explication · 1 min » au survol |
+| `code-2-semaine-survol.png` | Semaine : la même icône, la durée de sa vidéo |
+| `code-3-tresorerie-survol.png` | Trésorerie : à côté de « Plan de trésorerie » |
+| `code-4-tournees-sans-video.png` | Tournées : pas de vidéo, pas d'icône |
+| `code-5-clic-lecteur.png` | Le clic : le lecteur ouvert sur la vidéo de la page |
+| `code-6-telephone.png` | Le téléphone : rien |

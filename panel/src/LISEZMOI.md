@@ -74,6 +74,13 @@ autre) », « une vidéo type formative, à utiliser en formation », les pages 
   bulle) : aucune route, aucune table. Au téléphone, pas de rail : ni
   carré ni annonce (décision du 23/11/2026). La page ouverte vient de `?vue=` puis de l'évènement `dashboard:vue`
   (`urlMaj`). Rien en mode incorporé (`?embed=`). `window.DashTutos.ouvrir(id)` ouvre une vidéo.
+- **L'icône du titre** (03/12/2026, Sam : « à côté de la marque jaune, mettre le lien de la vidéo directe
+  d'explication », puis « mettre une icône avec le commentaire au survol » ; maquette `panel/docs/maquettes/video-titre/`,
+  variante B) : à côté du titre de la page, le petit carré neutre du rail, l'icône seule ; au survol, « Vidéo
+  d'explication · durée ». Un clic ouvre le lecteur sur la vidéo de la page (la vidéo de niveau page dont `vues` contient
+  la page ; un mode d'emploi passe avant un module de formation). `dashboard.js` (`titreTuto(vue)`, la barre de titre)
+  et `tresorerie.js` (son propre titre) posent la place `.db-tu-vid` ; `DashTutos.lien(vue)` la remplit, vide quand la
+  page n'a pas de vidéo. Rien au téléphone.
 - **La vidéothèque** (« la liste des vidéos doit aussi être dans la vidéothèque, dans le catalogue de formation ») : le
   catalogue des manuels du module Formation (`formation/public/formation/catalogue/`, carte « Vidéothèque », page
   `#/videos`) lit le même registre, à l'adresse du dashboard du cockpit : toutes les vidéos par genre (modules de
