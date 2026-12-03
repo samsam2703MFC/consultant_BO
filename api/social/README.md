@@ -64,7 +64,9 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   marque et les boutiques du réseau), `POST /integration/posts` (un **brouillon**, rien ne part : texte, `texteNl`,
   image https ou le visuel que Troop compose au design system, rendu en PNG `data:`, lien, `pages` ; rend l'aperçu Page par Page, `socMessage`), `GET /integration/posts/{id}`,
   `POST /integration/posts/{id}/publier` (« Publier maintenant », seulement un brouillon `troop-…`, Facebook seul ;
-  Troop ne l'appelle qu'après la confirmation du PDG sur son écran). Les posts vivent dans le calendrier comme les
+  Troop ne l'appelle qu'après la confirmation du PDG sur son écran), `POST /integration/posts/{id}/programmer`
+  (03/12/2026, Sam : « ça doit être le Trooper » : `date`, `heure`, à venir ; passe le brouillon en « Programmé », la file le
+  publie à l'heure dite ; les Pages disent leurs `langues`, Halle en néerlandais). Les posts vivent dans le calendrier comme les
   autres ; la page de marque garde son repost automatique.
 - **Une seule application Meta pour l'ERP : la nôtre** (client, 7 nov. 2026 : « garde une seule application
   Meta, celle de Social »). `socMetaPartager` publie l'application du module (identifiant — le nôtre, sinon
