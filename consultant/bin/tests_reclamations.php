@@ -85,6 +85,18 @@ final class PanelApi
         return $out;
     }
     public static function post(string $path, array $body): array { self::$posts[] = [$path, $body]; return [true, ['inserted_id' => 777]]; }
+    // Les pièces jointes (03/12/2026) : chaque envoi multipart est noté ; les codes rendus se prennent dans l'ordre (vide : 201).
+    public static array $fichiers = [];
+    public static array $codesFichiers = [];
+    public static array $requetes = [];
+    public static function fichiers(string $path, array $f, string $champ = 'attachments', bool $liste = true): array
+    {
+        self::$fichiers[] = ['path' => $path, 'noms' => array_map(fn ($x) => $x['nom'], $f), 'champ' => $champ, 'liste' => $liste,
+            'lisibles' => array_map(fn ($x) => is_file($x['chemin']) && $x['type'] === 'image/png', $f)];
+        $code = array_shift(self::$codesFichiers) ?? 201;
+        return ['code' => $code, 'data' => null, 'erreur' => $code >= 300 ? 'HTTP ' . $code : null];
+    }
+    public static function requete(string $m, string $path, ?array $body = null): array { self::$requetes[] = $m . ' ' . $path; return ['code' => 200, 'data' => ['message' => 'ok'], 'erreur' => null]; }
     public static function shopChecklists(int $s, string $d): array { return [['id' => 5]]; }
     public static function checklistProgress(int $s, int $c, string $d): array { return [['task_id' => 42, 'attachment_id' => 900]]; }
     public static function attachmentUrl(int $id): ?string { return 'https://s3.exemple/tache-' . $id . '.jpg'; }
@@ -259,6 +271,36 @@ $r = wr_reclamation_creer();
 verifie('avec une photo : déposée', ($r['ok'] ?? false) === true && count($r['photos']) === 1, json_encode($r));
 verifie('le lien de la photo part dans la description', str_contains((string) (PanelApi::$posts[0][1]['description'] ?? ''), 'https://cockpit.exemple/consulant_bo/uploads/reclamations/'));
 $poses = $r['photos'] ?? [];
+verifie('la photo part aussi en pièce jointe du panel, puis l’export est relancé', count(PanelApi::$fichiers) === 1
+    && PanelApi::$fichiers[0]['path'] === '/material-complaints/777/attachments' && PanelApi::$fichiers[0]['liste'] === true
+    && PanelApi::$fichiers[0]['lisibles'] === [true] && PanelApi::$requetes === ['POST /material-complaints/777/finalize-export']
+    && ($r['annexes']['ok'] ?? false) === true && ($r['annexes']['envoyees'] ?? 0) === 1, json_encode([PanelApi::$fichiers, PanelApi::$requetes, $r['annexes'] ?? null]));
+
+// La liste refusée (422) : une photo par envoi, sous « attachments ».
+PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [422, 201];
+$a = rcAnnexer(777, $poses);
+verifie('liste refusée : un envoi par photo, sous attachments', $a['ok'] && $a['envoyees'] === 1 && count(PanelApi::$fichiers) === 2
+    && PanelApi::$fichiers[1]['liste'] === false && PanelApi::$fichiers[1]['champ'] === 'attachments', json_encode([$a, PanelApi::$fichiers]));
+PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [500];
+$a = rcAnnexer(777, $poses);
+verifie('panel en panne (500) : pas de nouvel essai, pas d’export relancé, l’erreur est rendue', !$a['ok'] && count(PanelApi::$fichiers) === 1
+    && PanelApi::$requetes === [] && $a['erreur'] === 'HTTP 500', json_encode($a));
+verifie('un chemin hors des photos de réclamation n’est jamais envoyé', !rcAnnexer(777, ['../../shared/config/config.php', 'uploads/documents/x.png'])['ok']);
+
+// Une réclamation déjà déposée, ses photos parties en liens seulement (la n° 62 du 03/12/2026) : on les joint, une fois.
+PanelApi::$complaints[0]['complaints'][] = ['id' => 777, 'id_material' => 10, 'qty' => 5, 'reported_at' => '2026-12-03 07:32:02', 'attachments' => []];
+PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [];
+$GLOBALS['corps'] = ['id' => 777, 'shopId' => 3];
+$a = wr_reclamation_annexes();
+verifie('déjà déposée : ses photos gardées partent en pièces jointes', ($a['ok'] ?? false) === true && count(PanelApi::$fichiers) === 1
+    && PanelApi::$fichiers[0]['noms'] === array_map('basename', $poses), json_encode([$a, PanelApi::$fichiers]));
+PanelApi::$complaints[0]['complaints'][count(PanelApi::$complaints[0]['complaints']) - 1]['attachments'] = [['id' => 5001]];
+PanelApi::$fichiers = [];
+$a = wr_reclamation_annexes();
+verifie('déjà jointes au panel : refusé, rien n’est renvoyé', isset($a['error']) && ($a['deja'] ?? 0) === 1 && PanelApi::$fichiers === [], json_encode($a));
+$GLOBALS['corps'] = ['id' => 4, 'shopId' => 3];
+$a = wr_reclamation_annexes();
+verifie('sans photo gardée au cockpit : refusé', isset($a['error']) && str_contains($a['error'], 'aucune photo'), json_encode($a));
 
 // Depuis le contrôle : la photo de la tâche, relue au panel — jamais une adresse venue du navigateur.
 $vu = null;

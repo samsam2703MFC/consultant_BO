@@ -4,16 +4,20 @@ Sam, le 03/12/2026, sur la réclamation n° 62 (CMP-2-4062EA93D18B702C, Corbais,
 annexe ». `wr_reclamation_creer` (`panel/src/reclamations_magasin.php`) garde les photos au cockpit et n'en met que les
 liens dans la description : au panel, la réclamation a 0 pièce jointe, et l'ERP de SLFood n'en reçoit aucune.
 
-| Planche | Avant | Après (proposé) |
+| Planche | Avant | Après (validé le 03/12/2026) |
 |---|---|---|
 | `planche.png` | Pièces jointes : 0 ; deux liens http au bas du texte | Pièces jointes : 2 (l'étiquette du carton, la boîte de 12) |
 
-## La correction proposée
+## La correction (faite le 03/12/2026, tests : `php consultant/bin/tests_reclamations.php`)
 
 - Après `POST /material-complaints`, les photos partent en pièces jointes : `POST /material-complaints/{id}/attachments`,
   multipart, champ `attachments[]` — la route et le champ que l'app cuisine de TF Buddy emploie
-  (`ThaiZu/TFB-Kitchen`, `src/app/Repositories/Complaint/ComplaintRepository.php`). Les liens ne restent dans la
-  description que si cet envoi échoue.
-- La n° 62 : ses deux photos, déjà gardées au cockpit (`panel_reclamation_photo`), envoyées une fois de la même façon.
+  (`ThaiZu/TFB-Kitchen`, `src/app/Repositories/Complaint/ComplaintRepository.php`) ; refusé (4xx), une photo par envoi
+  sous `attachments`. Puis `POST /material-complaints/{id}/finalize-export`, sa réponse gardée au journal.
+  Écart à la maquette : les liens RESTENT dans la description. Les pièces jointes ne s'envoient qu'une fois la réclamation
+  créée, et le panel n'a pas de route pour réécrire son texte : sans les liens, un envoi raté laisserait le fournisseur
+  sans aucune photo.
+- La n° 62 : ses deux photos, déjà gardées au cockpit (`panel_reclamation_photo`), envoyées une fois de la même façon par
+  `POST /fournisseurs/reclamation/annexes {id, shopId}` (refusé si le panel a déjà autant de pièces jointes que de photos).
 - À vérifier sur la n° 62 juste après la mise en ligne : le nombre de pièces jointes relu au panel, et ce que l'ERP de
   SLFood en reçoit (le panel a aussi une route `finalize-export`, dont le contrat n'est pas publié).

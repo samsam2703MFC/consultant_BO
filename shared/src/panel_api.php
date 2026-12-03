@@ -327,6 +327,49 @@ final class PanelApi
     }
 
     /**
+     * POST multipart authentifié (03/12/2026) : des fichiers pour les routes du panel qui reçoivent des pièces jointes
+     * (`/material-complaints/{id}/attachments`, comme l'app cuisine de TF Buddy). `$fichiers` :
+     * `[['chemin' => absolu, 'type' => mime, 'nom' => nom du fichier], …]`, envoyés sous `{$champ}[0]`, `{$champ}[1]`…
+     * (`$liste`), ou sous `$champ` seul pour un fichier unique. Rend `['code', 'data', 'erreur']` comme `requete()`.
+     * Un 401 déclenche une reconnexion, une seule.
+     */
+    public static function fichiers(string $path, array $fichiers, string $champ = 'attachments', bool $liste = true, int $timeout = 60): array
+    {
+        $tok = self::token();
+        if ($tok === null) { return ['code' => 0, 'data' => null, 'erreur' => self::$lastError ?? 'jeton indisponible']; }
+        $champs = [];
+        foreach (array_values($fichiers) as $i => $f) {
+            $champs[$liste ? $champ . '[' . $i . ']' : $champ] = new CURLFile((string) $f['chemin'], (string) ($f['type'] ?? 'application/octet-stream'), (string) ($f['nom'] ?? basename((string) $f['chemin'])));
+        }
+        $envoyer = static function (string $tok) use ($path, $champs, $timeout): array {
+            $ch = curl_init(self::config()['base'] . $path);
+            // Pas de Content-Type à la main : cURL pose le multipart et sa frontière.
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $champs, CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 6,
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $tok]]);
+            $raw = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+            if ($raw === false) { self::$lastError = 'API injoignable : ' . $err; return [0, null]; }
+            return [$code, json_decode((string) $raw, true) ?? (trim((string) $raw) !== '' ? mb_substr((string) $raw, 0, 300) : null)];
+        };
+        [$code, $res] = $envoyer($tok);
+        if ($code === 401 && ($tok = self::token(true)) !== null) { [$code, $res] = $envoyer($tok); }
+        $det = null;
+        if ($code < 200 || $code >= 300) {
+            $det = $code === 0 ? (self::$lastError ?? 'API injoignable') : 'HTTP ' . $code;
+            if (is_array($res)) {
+                foreach (['description', 'message', 'detail', 'error'] as $k) {
+                    if (!empty($res[$k]) && is_string($res[$k])) { $det .= ' : ' . mb_substr($res[$k], 0, 300); break; }
+                }
+            } elseif (is_string($res)) { $det .= ' : ' . $res; }
+            self::$lastError = 'POST ' . $path . ' → ' . $det;
+        }
+        return ['code' => $code, 'data' => $res, 'erreur' => $det];
+    }
+
+    /**
      * Lecture BINAIRE authentifiée (un PDF du panel) : `[code, octets, type]`.
      * Le corps n'est jamais décodé ; un 401 déclenche une reconnexion.
      */

@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T18:25:13Z",
+ "genere": "2026-12-03T07:05:48Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -3157,7 +3157,7 @@
      ],
      "chemin": "/fournisseurs/matiere-code",
      "handler": "wr_matiere_code",
-     "source": "panel/src/reclamations_magasin.php:343",
+     "source": "panel/src/reclamations_magasin.php:366",
      "resume": "retenir qu'un code-barres désigne une matière."
     }
    ]
@@ -3179,7 +3179,7 @@
      ],
      "chemin": "/fournisseurs/reclamation",
      "handler": "wr_reclamation_creer",
-     "source": "panel/src/reclamations_magasin.php:428",
+     "source": "panel/src/reclamations_magasin.php:451",
      "resume": "déposer une réclamation dans le panel."
     }
    ]
@@ -3296,7 +3296,7 @@
      ],
      "chemin": "/marketing/avis",
      "handler": "ep_reputation",
-     "source": "shared/src/endpoints.php:8130",
+     "source": "shared/src/endpoints.php:8135",
      "resume": "la réputation digitale du réseau, magasin par magasin."
     }
    ]
@@ -3487,7 +3487,7 @@
      ],
      "chemin": "/produits/analyse",
      "handler": "ep_produits_analyse",
-     "source": "shared/src/endpoints.php:3036",
+     "source": "shared/src/endpoints.php:3041",
      "resume": "Analyse d'une catégorie ou d'une référence dans le temps."
     },
     {
@@ -3496,7 +3496,7 @@
      ],
      "chemin": "/produits/analyse/options",
      "handler": "ep_produits_analyse_options",
-     "source": "shared/src/endpoints.php:3378",
+     "source": "shared/src/endpoints.php:3383",
      "resume": "Vocabulaire analysable — alimenté par les routes qui portent les DONNÉES. C'est le cœur du correctif : le sélecteur était rempli avec les catégories du catalogue (81), alors que les ventes sont ventilées par groupe (12)."
     },
     {
@@ -3505,7 +3505,7 @@
      ],
      "chemin": "/produits/analyse/sonde",
      "handler": "ep_produits_analyse_sonde",
-     "source": "shared/src/endpoints.php:6637",
+     "source": "shared/src/endpoints.php:6642",
      "resume": "Sonde : existe-t-il une source de ventes PAR MAGASIN sous le niveau groupe ? Diagnostic en lecture seule."
     },
     {
@@ -3733,7 +3733,7 @@
      ],
      "chemin": "/pwa/tasks/detail",
      "handler": "ep_pwa_task_detail",
-     "source": "shared/src/endpoints.php:4691",
+     "source": "shared/src/endpoints.php:4696",
      "resume": ""
     }
    ]
@@ -3777,7 +3777,7 @@
      ],
      "chemin": "/pwa/tasks/nc",
      "handler": "ep_pwa_tasks_nc",
-     "source": "shared/src/endpoints.php:4411",
+     "source": "shared/src/endpoints.php:4416",
      "resume": "les non-conformités d'une boutique, sur un jour ou une période."
     }
    ]
@@ -3800,7 +3800,7 @@
      ],
      "chemin": "/pwa/tasks/photos",
      "handler": "ep_pwa_tasks_photos",
-     "source": "shared/src/endpoints.php:4595",
+     "source": "shared/src/endpoints.php:4600",
      "resume": "toutes les photos rendues d'un magasin sur une journée, en UNE lecture."
     }
    ]
@@ -3867,7 +3867,7 @@
      ],
      "chemin": "/stores/perf",
      "handler": "ep_perf",
-     "source": "shared/src/endpoints.php:5480",
+     "source": "shared/src/endpoints.php:5485",
      "resume": ""
     }
    ]
