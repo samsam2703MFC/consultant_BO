@@ -9,7 +9,8 @@ ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
  *   php panel/bin/tests_produits.php
  *
  * Le coût (complet, partiel, manquant, arrondi à zéro), le coefficient face à la catégorie, un produit des tarifs et ses
- * portions, le résumé, le nouveau prix (format, maximum du réseau), les contrôles de la caisse, les périodes (une fois,
+ * portions, le résumé, le nouveau prix (format, arrondi aux 5 centimes, maximum du réseau, un prix déjà au-dessus : le
+ * seul écrivain du prix, panel/src/prix_produit.php, 03/12/2026), les contrôles de la caisse, les périodes (une fois,
  * chaque année, par-dessus le Nouvel An, toute l'année), le stock, les mouvements, les pertes (la fiche du magasin ne
  * sort jamais), la période de dates ; puis les écritures (prix, portion, comptage), avec un TF Buddy en doublure (le
  * compte du magasin : ce qui est envoyé, et à quel chemin) et sans ce compte (refus, rien n'est envoyé).
@@ -36,7 +37,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -52,6 +53,8 @@ require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
 require __DIR__ . '/../src/caisse.php';
 require __DIR__ . '/../src/produits_tfb.php';
+require __DIR__ . '/../src/prix_produit.php';
+require __DIR__ . '/../src/boutique_tfb.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -103,15 +106,23 @@ verifie('sans prix : pas de marge ni de coefficient, le coefficient du réseau',
 verifie('caisse inconnue : null', $p2['caisse'] === null);
 $p3 = pdtProduit(['id' => 13, 'name' => 'Soupe', 'portion_price_gross' => '2', 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 2.5]], 'economics' => ['margin_percent' => -25]], [], [13 => false]);
 $R = pdtResumeTarifs([$p, $p2, $p3]);
-verifie('résumé : sans prix, sous le coefficient, marge négative, pas en caisse', $R === ['n' => 3, 'sansPrix' => 1, 'sousCoef' => 1, 'coutManquant' => 0, 'pasEnCaisse' => 1, 'margeNegative' => 1], json_encode($R));
+verifie('résumé : sans prix, sous le coefficient, marge négative, pas en caisse', $R === ['n' => 3, 'sansPrix' => 1, 'sousCoef' => 1, 'coutManquant' => 0, 'pasEnCaisse' => 1, 'margeNegative' => 1, 'horsMax' => 0], json_encode($R));
+verifie('un prix dans le maximum : rien à signaler', $p['horsMax'] === null && $p['portions'][0]['horsMax'] === null);
+$sp = pdtProduit(['id' => 15, 'name' => 'Spaghetti Bolognaise', 'portion_price_gross' => '12.90', 'max_portion_price' => '9.90',
+    'portions' => [['id' => 8, 'label' => 'enfant', 'shop_price_gross' => '7.5', 'max_shop_price_gross' => '6.9', 'has_shop_price' => 1, 'is_ready_for_sale' => 1]]], [], []);
+verifie('un prix porté au-dessus du maximum : la phrase du serveur', $sp['horsMax'] === 'Le prix en caisse (12,90 €) est au-dessus du maximum du réseau (9,90 €).', (string) $sp['horsMax']);
+verifie('une portion au-dessus de son maximum : signalée aussi', str_contains((string) $sp['portions'][0]['horsMax'], '6,90 €'));
+verifie('résumé : au-dessus du maximum compté une fois par produit', pdtResumeTarifs([$p, $sp])['horsMax'] === 1);
 
 echo "Nouveau prix\n";
-verifie('virgule acceptée', pdtPrixValide('1,90', 2.2) === [1.9, null]);
-verifie('zéro accepté', pdtPrixValide('0', null) === [0.0, null]);
-verifie('trois décimales refusées', pdtPrixValide('1.999', null)[0] === null);
-verifie('texte refusé', pdtPrixValide('gratuit', null)[0] === null && pdtPrixValide('-1', null)[0] === null);
-verifie('au-dessus du maximum : refusé, le maximum dit', pdtPrixValide('2.50', 2.2)[1] === 'le réseau fixe le prix maximum à 2,20 €');
-verifie('au maximum : accepté', pdtPrixValide('2.20', 2.2) === [2.2, null]);
+verifie('virgule acceptée', pxpPrixTape('1,90') === [1.9, null]);
+verifie('trois décimales refusées', pxpPrixTape('1.999')[0] === null);
+verifie('texte refusé', pxpPrixTape('gratuit')[0] === null && pxpPrixTape('-1')[0] === null);
+$cr = pxpCible(['id' => 11, 'name' => 'Croissant', 'tax_val_perc' => '6.00', 'portion_price_gross' => '1.70', 'max_portion_price' => '2.20']);
+verifie('zéro : trop bas, rien ne s’écrit', pxpPlanTtc($cr, 0.0)['bloque'] === 'bas');
+verifie('au-dessus du maximum : refusé, le maximum dit', pxpPlanTtc($cr, 2.5)['bloque'] === 'max' && str_contains((string) pxpPlanTtc($cr, 2.5)['erreur'], '2,20 € TTC au plus'));
+verifie('au maximum : accepté', pxpPlanTtc($cr, 2.2)['erreur'] === null);
+verifie('arrondi aux 5 centimes, dit avant d’écrire', pxpPlanTtc($cr, 1.93)['ecrit'] === 1.95 && pxpPlanTtc($cr, 1.93)['arrondi'] === true && str_contains(pxpPlanTtc($cr, 1.93)['texte'], '(1,93 € arrondi aux 5 centimes)'));
 
 echo "En caisse\n";
 $d = pdtDiag(['id' => 5, 'name' => 'Frais', 'available' => 0, 'reasons' => [['code' => 'PRICE_CONFIGURED'], 'INCONNU_X']]);
@@ -166,8 +177,13 @@ $GLOBALS['rep']['GET /shops/3/products/11?include=economics'] = [200, ['data' =>
 [$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1,90']);
 verifie('prix : envoyé à TF Buddy', ($r['ok'] ?? false) && $env === [['PATCH /shops/3/products/11/price', ['id_product' => 11, 'portion_price' => '1.90']]], json_encode([$r, $env]));
 verifie('prix : avant, après, marge', $r['avant'] === 1.7 && $r['prix'] === 1.9 && $r['marge'] === 61.0);
+verifie('prix : le message du seul écrivain', str_starts_with($r['message'], 'Prix de Croissant enregistré dans TF Buddy : 1,90 € TTC au lieu de 1,70 €, marge 61,0 %.'), (string) $r['message']);
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1,93', 'apercu' => 1]);
+verifie('aperçu : l’arrondi dit, rien n’est envoyé', $code === 200 && $r['apercu'] === true && $r['ecrit'] === 1.95 && $env === [] && $r['magasin'] === true, json_encode($r));
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1,93']);
+verifie('prix tapé 1,93 : 1,95 écrit', $env === [['PATCH /shops/3/products/11/price', ['id_product' => 11, 'portion_price' => '1.95']]], json_encode($env));
 [$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '2.50']);
-verifie('prix au-dessus du maximum : 400, rien n’est envoyé', $code === 400 && $env === [] && str_contains($r['error'], '2,20'));
+verifie('prix au-dessus du maximum : 422, rien n’est envoyé', $code === 422 && $env === [] && str_contains($r['error'], '2,20'));
 [$r, $code, $env] = ecrit('prix', ['id' => 99, 'prix' => '1']);
 verifie('produit hors du magasin : refusé, rien n’est envoyé', $code >= 400 && $env === []);
 $GLOBALS['rep']['PATCH /shops/3/products/14/price'] = [422, ['description' => 'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION']];
@@ -176,7 +192,7 @@ verifie('promotion en cours : 409, à relire', $code === 409 && !empty($r['relir
 [$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 11, 'prix' => '1.10']);
 verifie('portion : envoyée', ($r['ok'] ?? false) && $env === [['PATCH /shops/3/product-portions/7/price', ['price' => '1.10']]], json_encode([$r, $env]));
 [$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 11, 'prix' => '1.50']);
-verifie('portion au-dessus de son maximum : refusée', $code === 400 && $env === []);
+verifie('portion au-dessus de son maximum : refusée', $code === 422 && $env === []);
 [$r, $code, $env] = ecrit('portion', ['id' => 7, 'produit' => 14, 'prix' => '1']);
 verifie('portion d’un autre produit : refusée', $code >= 400 && $env === []);
 $cle = str_repeat('a', 20);
@@ -193,6 +209,12 @@ verifie('produit au poids : ne se compte pas ici', $code === 400 && $env === [] 
 $GLOBALS['rep']['POST /panel/shops/3/inventory/11'] = [409, ['description' => 'INVENTORY_CONFLICT']];
 [$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '18', 'confirme' => 1, 'cle' => $cle, 'attendu' => 9]);
 verifie('le stock a bougé : 409, à relire', $code === 409 && !empty($r['relire']) && count($env) === 1, json_encode([$code, $r]));
+$GLOBALS['shopJeton'] = 4;
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1.80']);
+verifie('le compte d’un autre magasin : refusé, rien n’est envoyé', $code === 403 && $env === [] && !empty($r['refus']), json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1.80', 'apercu' => 1]);
+verifie('aperçu avec le compte d’un autre magasin : lu, « magasin » faux, le compte dit', $code === 200 && $r['magasin'] === false && str_contains((string) $r['compte'], 'autre magasin') && $env === []);
+unset($GLOBALS['shopJeton']);
 $GLOBALS['jeton'] = null;
 [$r, $code, $env] = ecrit('prix', ['id' => 11, 'prix' => '1.80']);
 verifie('sans le compte du magasin : refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));

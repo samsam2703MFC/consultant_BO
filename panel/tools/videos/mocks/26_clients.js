@@ -68,7 +68,7 @@ function particuliers(q, filtre) {
     clients: t.slice(0, 50).map(c => ({ id: c.id, nom: nomP(c), tel: masque(c.phone), email: !!c.email, ville: c.city, cp: c.zip, remise: c.personal_discount_percent, cree: c.create_timestamp.slice(0, 10) })) };
 }
 
-/* ── Les entreprises (clients B2B) : base, profil commercial, 12 mois, factures ── */
+/* ── Les entreprises (clients B2B) : base, profil commercial, 12 mois, impayés ── */
 const ENT = [
   // id, société, TVA, rue, n°, cp, ville, tel, e-mail, score, type, mode, n12, ca12, dernier, cycle, différé, délai, crédit [actif, limite, utilisé], depuis
   [7201, 'Bureau Horizon SRL', 'BE0000.111.222', 'Parc d’activités', '8', '5004', 'Bois-Joli', '', 'accueil@horizon.exemple.be', 'A', 'standard', 'delivery', 214, 15840, '2026-11-19', 1, true, 30, [true, 3000, 1960], '2024-07-01'],
@@ -139,10 +139,15 @@ function fiche(id) {
   }
   // Les impayées font le crédit utilisé (pclCredit : ce qui reste impayé) : la fiche et la liste disent le même chiffre.
   if (e.profil.utilise != null && e.can_deferral) { const a = r2(e.profil.utilise * 0.55); fac[0].montant = a; fac[1].montant = r2(e.profil.utilise - a); }
-  const imp = fac.filter(x => !x.payee);
+  // Les impayés : la forme de Factures (facImpayees, facImpayesResume, doublon 8 du 03/12/2026), l'échu et l'à échoir à part.
+  const AUJ = '2026-11-19';
+  const imp = fac.filter(x => !x.payee).map(x => ({ id: x.id, numero: 'F-' + SHOP + '-2026-' + String(x.id % 1000).padStart(4, '0'), client: { id, nom: client.nom, tva: e.tax_number || null }, b2b: true,
+    date: x.date, echeance: x.echeance, differee: x.differee, montant: x.montant, avant: x.montant, ht: null, tva: null, payee: false, payeeLe: null, retard: !!x.echeance && x.echeance < AUJ,
+    peppol: 'envoyee', peppolErreur: null, emailLe: null, reference: null, corrections: [] }));
+  const somme = L => r2(L.reduce((a, x) => a + x.montant, 0)), echu = imp.filter(x => x.retard), aEchoir = imp.filter(x => !x.retard);
   const out = { shop: SHOP, id, b2b: true, client, manques: manques(e),
     profil: { score: e.profil.score, type: e.profil.type, mode: e.profil.mode, creditActif: e.profil.creditActif, creditLimite: e.profil.creditLimite, statut: 'active', depuis: e.profil.depuis },
-    factures: { n: fac.length, impayees: imp.length, impaye: r2(imp.reduce((a, x) => a + x.montant, 0)), liste: fac }, credit: credit(e),
+    impayes: { resume: { n: imp.length, montant: somme(imp), echu: { n: echu.length, montant: somme(echu) }, aEchoir: { n: aEchoir.length, montant: somme(aEchoir) } }, factures: imp }, credit: credit(e),
     releve: { ca: e.ca12, n: e.n12, premier: e.profil.depuis, dernier: e.dernier, cycle: e.cycle } };
   if (TFB.connecte && e.dernier) {
     out.commandes = [0, 1, 2, 3, 4, 5].map(i => ({ id: 52000 + id % 100 * 10 + i, date: D.plus(e.dernier, -i * Math.max(1, e.cycle || 7)), montant: r2(e.ca12 / Math.max(1, e.n12) * (0.85 + r() * 0.3)), statut: 'picked_up', texte: '' }));

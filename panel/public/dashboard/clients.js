@@ -513,6 +513,22 @@
   }
   /** Les bureaux d'une société (la liste des bureaux, si TF Buddy la donne). */
   const bureauxDe = id => st.b.d && st.b.d.ok ? st.b.d.data.bureaux.filter(b => b.idSociete === id) : null;
+  /**
+   * Les impayés d'une entreprise (03/12/2026, audit des doublons, doublon 8 ; docs/maquettes/impayes-une-lecture) : la
+   * lecture et le calcul de Factures (facImpayees, facImpayesResume, côté serveur), l'échu en bordeaux et l'à échoir à
+   * part ; « Relancer… » ouvre la relance de Factures (POST /dashboard/factures/relance), « Ouvrir dans Factures » les
+   * impayés de ce client dans Factures. Sobre : la couleur du texte dit l'état.
+   */
+  const pl = (n, un, plusieurs) => n > 1 ? plusieurs : un;
+  function impayesBloc(F) {
+    const I = F.impayes, S = I && I.resume;
+    const liens = st.aller ? `<div class="pcl-imp-acts">${S && S.n ? '<button type="button" class="btn btn--sm" data-act="e-relancer">Relancer…</button>' : ''}<button type="button" class="linklike" data-act="e-factures">Ouvrir dans Factures</button></div>` : '';
+    if (!I) { return `<div class="pcl-bloc"><h4>Impayés</h4><div class="pcl-aide">${esc(F.impayesMotif || 'non lus')}</div>${liens}</div>`; }
+    if (!S.n) { return `<div class="pcl-bloc"><h4>Impayés<span>aucun</span></h4><div class="pcl-aide">Aucune facture à payer.</div>${liens}</div>`; }
+    const res = `<div class="pcl-imp-res">${S.echu.n ? `<span class="cai-ko">${S.echu.n} ${pl(S.echu.n, 'échue', 'échues')} · ${fE(S.echu.montant)}</span>` : '<span>rien d’échu</span>'} · <span>${S.aEchoir.n} à échoir · ${fE(S.aEchoir.montant)}</span></div>`;
+    const lignes = I.factures.slice(0, 6).map(x => `<tr><td>${esc(x.numero)}</td><td class="num">${fE(x.montant)}</td><td class="num${x.retard ? ' cai-ko' : ''}">${x.echeance ? (x.retard ? 'échue le ' : 'à payer le ') + fD(x.echeance) : '—'}</td></tr>`).join('');
+    return `<div class="pcl-bloc"><h4>Impayés<span>${S.n} ${pl(S.n, 'facture', 'factures')} · ${fE(S.montant)}</span></h4>${res}<table class="pcl-mini"><tbody>${lignes}</tbody></table>${I.factures.length > 6 ? `<div class="pcl-aide">et ${I.factures.length - 6} de plus, dans Factures</div>` : ''}${liens}</div>`;
+  }
   function ficheEntreprise() {
     const E = st.e;
     if (!E.sel) { return `<aside class="card pcl-fiche pcl-fiche-vide">Choisissez une entreprise : sa fiche s’ouvre ici (le crédit, ses bureaux, ses factures).</aside>`; }
@@ -523,7 +539,6 @@
     const n12 = L && L.n12 != null ? L.n12 : r.n, ca12 = L && L.ca12 != null ? L.ca12 : r.ca, cy = L && L.cycle != null ? L.cycle : r.cycle;
     const B = bureauxDe(c.id);
     const meta = [c.tax_number || 'pas de TVA', p.depuis ? 'client depuis ' + fD(p.depuis) : '', c.can_deferral ? 'paiement différé' + (c.payment_terms ? ' à ' + nf(c.payment_terms) + ' jours' : '') : 'comptant', c.personal_discount_percent ? 'remise ' + nf(c.personal_discount_percent, 1).replace(',0', '') + ' %' : ''].filter(Boolean);
-    const fac = F.factures;
     return `<aside class="card pcl-fiche"><div class="pcl-ft"><div class="pcl-fnom">${esc(c.nom)} ${p.score ? score(p.score) : ''}</div><div class="pcl-fmeta">${meta.map(esc).join(' · ')}</div>
         ${F.manques && F.manques.length ? `<div class="pcl-fmeta"><span class="tag-warn">à compléter</span> manque ${esc(F.manques.map(m => MANQUE[m]).join(', '))}</div>` : ''}</div>
       <div class="pcl-kpis"><div><div class="v">${nf(n12 || 0)}</div><div class="k">${E.d && E.d.source === 'panel' ? 'Commandes' : 'Tickets'} 12M</div></div><div><div class="v">${fE0(ca12 || 0)}</div><div class="k">CA 12M</div></div><div><div class="v">${cy != null ? '~ ' + nf(cy) + ' j' : '—'}</div><div class="k">Cycle d’achat</div></div>
@@ -531,7 +546,7 @@
       ${k ? `<div class="pcl-bloc"><h4>Crédit<span>${k.utilise != null ? fE0(k.utilise) + ' impayés sur ' : 'limite '}${fE0(k.limite || 0)}</span></h4>${credit(k)}</div>` : ''}
       <div class="pcl-bloc"><h4>Ses bureaux<span>livrés par une tournée</span></h4>${B === null ? '<div class="pcl-aide">TF Buddy ne donne pas les bureaux au cockpit.</div>' : B.length ? B.map(b => `<div class="pcl-chaine"><span>${esc(c.nom)}</span><i>›</i><span>${esc(b.nom)}</span>${b.ville ? `<i>›</i><span>${esc(b.ville)}</span>` : ''}</div>`).join('') : '<div class="pcl-aide">Aucun bureau pour cette société.</div>'}</div>
       ${F.commandes ? `<div class="pcl-bloc"><h4>Dernières commandes<span>${F.commandes.length}</span></h4><table class="pcl-mini"><tbody>${F.commandes.slice(0, 6).map(o => `<tr><td>${fD(o.date)}</td><td>${esc(o.texte || 'commande n° ' + o.id)}</td><td class="num">${o.montant != null ? fE(o.montant) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="pcl-bloc"><h4>Factures<span>${fac ? nf(fac.n) + (fac.impayees ? ' · ' + fac.impayees + ' impayée' + (fac.impayees > 1 ? 's' : '') : '') : ''}</span></h4>${!fac ? `<div class="pcl-aide">${esc(F.facturesMotif || 'non lues')}</div>` : fac.liste.length ? `<table class="pcl-mini"><tbody>${fac.liste.slice(0, 6).map(x => `<tr><td>${fD(x.date)}</td><td class="num">${fE(x.montant)}</td><td class="num">${x.payee ? '<span class="chip chip--ok">payée</span>' : '<span class="tag-warn">due ' + fD(x.echeance) + '</span>'}</td></tr>`).join('')}</tbody></table>` : '<div class="pcl-aide">Aucune facture.</div>'}</div>
+      ${impayesBloc(F)}
       <div class="pcl-bloc pcl-acts"><button type="button" class="btn btn--primary btn--sm" data-act="e-offre" data-id="${c.id}">Préparer une offre</button><button type="button" class="btn btn--sm" data-act="e-base">Données de base</button><button type="button" class="btn btn--sm" data-act="e-profil">Profil commercial</button></div></aside>`;
   }
 
@@ -1365,6 +1380,8 @@
       case 'e-freq': E.freq = v; rendre(); break;
       case 'e-sel': lireFiche(E, id); break;
       case 'ac-e': lireFiche(E, id); montrer('.pcl-fiche'); break;   // « À corriger » : la fiche, encadrée un instant
+      // Les impayés de la fiche : Factures, la même lecture ; la relance y est celle de Factures (doublon 8, 03/12/2026).
+      case 'e-relancer': case 'e-factures': if (st.aller && E.fiche) { st.aller('factures', { onglet: 'emises', client: { id: E.fiche.client.id, nom: E.fiche.client.nom }, relancer: act === 'e-relancer' }); } break;
       case 'e-offre': { const c = E.d.entreprises.find(x => x.id === id) || {}; offre({ id, nom: c.nom || (E.fiche && E.fiche.client.nom), b2b: true, ville: c.ville }); break; }
       case 'e-ajouter': ouvrir('e-ajouter', { tax_number: '', company_name: '', street: '', street_number: '', zip: '', city: '', phone: '', email: '' }); break;
       case 'e-ajouter-ok': { const w = m.assistant;

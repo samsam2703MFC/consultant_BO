@@ -11,6 +11,7 @@ declare(strict_types=1);
  *   Hors produit ; achRoute) : achats_sim.php, même principe ; GET /banc/achats-raz le remet à zéro.
  *   Les factures (03/12/2026, Les chiffres › Factures ; facRoute) : factures_sim.php, même principe ; GET /banc/factures-raz.
  *   Les produits (03/12/2026, Vendre › Produits ; pdtRoute) : produits_sim.php, même principe ; GET /banc/produits-raz.
+ *   Le prix de vente, un seul écrivain (03/12/2026, doublon 4) : Tarifs et « Adapter mon prix de vente » (POST /analyse/produits/prix).
  *   La production (03/12/2026, Production › Modèle de la semaine, Retours ; ptfRoute) : production_sim.php ; GET /banc/production-raz.
  *   La préparation (03/12/2026, Commandes › Préparation, Nouvelle commande ; prpRoute) : preparation_sim.php ; GET /banc/preparation-raz.
  *   La Liste de Commandes (03/12/2026, pcoRoute ; les mêmes commandes par `/shops/3/client-orders`) : preparation_sim.php.
@@ -319,10 +320,6 @@ function bancRep(string $m, string $p, ?array $b): array
         if (!$c) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
         return $m === 'GET' ? [200, ['client' => $c, 'profile' => $D['profil'][$c['id']] ?? null]] : [200, ['ok' => true]];
     }
-    if (preg_match('#^/shops/3/clients/(\d+)/invoices$#', $chem, $mm)) {
-        $L = []; for ($i = 0; $i < 8; $i++) { $L[] = ['id' => 5000 + $i, 'invoiced_date' => date('Y-m-d', strtotime('2026-11-20 -' . (14 * $i) . ' day')), 'due_date' => date('Y-m-d', strtotime('2026-12-04 -' . (14 * $i) . ' day')), 'invoice_value' => 180 + 20 * $i, 'invoice_value_after_corrections' => 180 + 20 * $i, 'was_paid' => $i > 1 ? 1 : 0, 'deferral_invoice' => 1]; }
-        return [200, $L];
-    }
     if (preg_match('#^/clients/(\d+)$#', $chem)) { return [200, ['ok' => true]]; }
     if ($chem === '/shops/3/clients/vat-lookup') { return [200, ['found' => true, 'source' => 'vies', 'client_exists' => false, 'assigned_to_shop' => false, 'data' => ['company_name' => 'Imprimerie Lefèvre SRL', 'tax_number' => $b['vat_number'] ?? '', 'street' => 'rue de Gosselies', 'street_number' => '12', 'zip' => '6040', 'city' => 'Jumet']]]; }
     if ($chem === '/panel/shops/3/b2b/clients') { return [200, $D['riche']]; }
@@ -452,6 +449,7 @@ require RACINE . '/panel/src/achats.php';
 require RACINE . '/panel/src/caisse.php';
 require RACINE . '/panel/src/factures.php';
 require RACINE . '/panel/src/produits_tfb.php';
+require RACINE . '/panel/src/prix_produit.php';   // l'unique écrivain du prix de vente (03/12/2026, doublon 4) : Tarifs et fiche produit
 require RACINE . '/panel/src/production_tfb.php';
 require RACINE . '/panel/src/preparation_tfb.php';
 require RACINE . '/panel/src/commandes_tournees.php';   // la Liste de Commandes (03/12/2026, audit des doublons, point 5)
@@ -479,6 +477,7 @@ if ($path === '/dashboard/production/document') { ep_production_document(); }
 if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
+if ($path === '/analyse/produits/prix' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_analyse_produit_prix(), JSON_UNESCAPED_UNICODE); return true; }   // « Adapter mon prix de vente »
 if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }

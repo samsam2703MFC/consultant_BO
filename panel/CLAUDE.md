@@ -46,6 +46,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard (`src/tfb_magasin.php`, `tfb-magasin.js` : téléphone, PIN, SMS ; la session reste dans le navigateur, en-tête
   `X-TFB-Jeton`), le consultant, l'admin. Les routes `/panel/shops/{s}/…` n'ouvrent qu'au compte du magasin ; sans lui, le
   module se rabat sur `/shops/{s}/clients…` et le relevé des tickets pro. Commandes lit aussi ses livraisons avec lui.
+  **Les impayés d'une entreprise** (03/12/2026, audit des doublons, 8 ; `docs/maquettes/impayes-une-lecture`) : la fiche
+  les lit et les compte comme Factures (`facImpayees`, `facImpayesResume` : l'échu en bordeaux, l'à échoir à part ; le
+  crédit utilisé est ce total) ; « Relancer… » ouvre la relance de Factures, « Ouvrir dans Factures » les impayés du client
+  dans Factures › Émises. `/clients/{id}/invoices` n'est plus lu.
   Les offres restent la page Offres. **Le compte en ligne** (28/11/2026) : la colonne et le filtre des particuliers
   (`compte=en_ligne|sans_compte`) et la fiche lisent `last_login_at` de TF Buddy (rempli seulement si le client a un mot de passe).
   La jauge « Compte en ligne » (la part des particuliers qui en ont un) est dans le résumé. **La fidélité** (28/11/2026,
@@ -141,7 +145,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   raison, envoyées). Tout est lu et écrit dans TF Buddy, jamais en SQL, rien n'est gardé ; une écriture exige le compte du
   magasin. Le rail compte en bordeaux les clients à facturer. Pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/factures_sim.php` ; captures `docs/maquettes/factures/code-*.png`. Tests :
-  `php panel/bin/tests_factures.php`.
+  `php panel/bin/tests_factures.php`. **Les impayés d'un client** (03/12/2026, audit des doublons, 8 ;
+  `docs/maquettes/impayes-une-lecture`) : une seule lecture (`GET /dashboard/factures/impayees`, son `resume` : échu et à
+  échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
+  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
@@ -153,7 +160,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   exige le compte du magasin. Pas de nombre au rail. La réponse des pertes de TF Buddy porte la fiche du magasin (mot de
   passe de la boîte mail, banque) : seuls les chiffres sortent (`pdtPertes`). Banc :
   `docs/maquettes/clients-panel/banc/produits_sim.php` ; captures `docs/maquettes/produits/code-*.png`. Tests :
-  `php panel/bin/tests_produits.php`.
+  `php panel/bin/tests_produits.php`. **Un seul écrivain du prix** (03/12/2026, audit des doublons, 4 ;
+  `docs/maquettes/prix-un-ecrivain`) : Tarifs et « Adapter mon prix de vente » de la fiche produit passent par
+  `pxpEcrire` (`src/prix_produit.php`) — l'arrondi aux 5 centimes montré dans un aperçu avant d'enregistrer, la même
+  phrase et le même message dans les deux écrans, refusé au-dessus du maximum du réseau (422), la trace `panel_prix_modif`
+  et le journal, le compte TF Buddy du magasin seul et le bon (la fiche n'écrit plus avec le compte du cockpit) ; un
+  prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du

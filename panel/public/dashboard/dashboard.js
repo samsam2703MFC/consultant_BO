@@ -98,6 +98,16 @@
     return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
   }
+  /** Une écriture dans TF Buddy avec le compte du magasin (en-tête X-TFB-Jeton de tfb-magasin.js) : le corps d'un refus
+   *  reste sur l'erreur (e.corps), pour dire ce que le serveur dit (« Adapter mon prix de vente », 03/12/2026). */
+  function ecrireTfb(path, corps) {
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    return h.then(t => fetch(API + path, { method: 'POST', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, t || {}), credentials: 'same-origin', body: JSON.stringify(corps) }))
+      .then(r => r.json().catch(() => null).then(j => {
+        if (r.ok && j) { return j; }
+        const e = new Error((j && (j.texte || j.error)) || ('HTTP ' + r.status)); e.corps = j; throw e;
+      }));
+  }
   function cleRes() { return S.vue + '|' + S.date; }
   /** Le jour dont on lit les heures : en vue Jour, un jour cliqué dans « le jour dans le mois », sinon la date. */
   function dateH() { return S.vue === 'jour' && S.jourH ? S.jourH : S.date; }
@@ -9298,38 +9308,47 @@
    * La pièce : prix encaissé, coût de recette et marge viennent de la ligne cliquée (ce que les tickets ont
    * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (copie locale du panel) ; la
    * catégorie et le magasin du jour des stats déjà lues ; le prix réseau de la fiche ; les seuils du P&L. */
-  /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin au panel.
-   * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, le panel porte le prix TTC ;
-   * la ligne de confirmation montre ce qui sera écrit, puis « Confirmer » l'écrit. F.adapt = {etat, plan, r, err, pour, demande}.
+  /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin dans TF Buddy.
+   * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, TF Buddy porte le prix TTC ;
+   * la ligne de confirmation montre ce qui sera écrit, puis « Confirmer » l'écrit. F.adapt = {etat, plan, r, err, corps, pour, demande}.
+   * Un seul écrivain du prix (03/12/2026, audit des doublons, doublon 4) : le serveur (pxpEcrire, le même que Produits ›
+   * Tarifs) arrondit aux 5 centimes, borne au maximum du réseau, écrit avec le compte TF Buddy du magasin (le bon) et
+   * rédige les phrases (texte de l'aperçu, message du résultat) : la fiche les montre telles quelles.
    * Au-dessus du prix maximum du réseau, rien ne s'écrit : « Demander au réseau de relever le maximum » envoie la demande
    * au bureau par le helpdesk (POST /helpdesk/magasin, domaine Ventes) — F.adapt.demande = {etat, ref, err}. */
   function ficheAdapter(F, sim) {
     if (!/^\d+$/.test(String(F.pid || ''))) { return ''; }   // une portion (« produit:portion ») ne se règle pas d'ici
     const A = F.adapt && F.adapt.pour === sim ? F.adapt : null, fPt = n => n == null ? '—' : nf(n, 2) + ' €';
     const bouton = (lib, off) => `<button type="button" class="db-btn prim" data-fadapt="lire"${off ? ' disabled' : ''}>${lib}</button>`;
-    if (!A) { return `<div class="fi-radapt">${bouton('Adapter mon prix de vente')}<small>enregistre ${fPt(sim)} hors TVA comme prix de vente du magasin dans l’ERP</small></div>`; }
-    if (A.etat === 'lecture') { return `<div class="fi-radapt">${bouton('Lecture du prix dans l’ERP…', true)}</div>`; }
-    if (A.etat === 'envoi') { return `<div class="fi-radapt">${bouton('Envoi à l’ERP…', true)}</div>`; }
+    const connecter = window.DashTfb ? '<button type="button" class="db-btn" data-fadapt="connecter">Connecter le compte TF Buddy du magasin</button>' : '';
+    if (!A) { return `<div class="fi-radapt">${bouton('Adapter mon prix de vente')}<small>enregistre ${fPt(sim)} hors TVA comme prix de vente du magasin dans TF Buddy, arrondi aux 5 centimes</small></div>`; }
+    if (A.etat === 'lecture') { return `<div class="fi-radapt">${bouton('Lecture du prix dans TF Buddy…', true)}</div>`; }
+    if (A.etat === 'envoi') { return `<div class="fi-radapt">${bouton('Envoi à TF Buddy…', true)}</div>`; }
     if (A.etat === 'fait') {
       const r = A.r || {};
-      return `<div class="fi-radapt fait ${r.ok ? 'ok' : 'ko'}"><span>${r.ok ? `<b>Prix enregistré dans l’ERP : ${fPt(r.ecrit)} TTC</b>${r.avant != null ? ' au lieu de ' + fPt(r.avant) : ''}${r.part < 1 ? ' la portion' : ''}.${r.message ? ' ' + esc(r.message) : ''} Le prix encaissé de cette fiche suivra avec les prochains tickets.` : esc(r.message || 'Le prix n’a pas changé.')}</span></div>`;
+      return `<div class="fi-radapt fait ${r.ok ? 'ok' : 'ko'}"><span>${r.ok ? `<b>${esc(r.message || '')}</b> Le prix encaissé de cette fiche suivra avec les prochains tickets.` : esc(r.message || 'Le prix n’a pas changé.')}</span></div>`;
     }
-    if (A.etat === 'erreur') { return `<div class="fi-radapt fait ko"><span>${esc(A.err || 'Le prix n’a pas pu être enregistré.')}</span>${bouton('Réessayer')}</div>`; }
-    // L'aperçu : ce que le panel porte, ce qui sera écrit.
+    if (A.etat === 'erreur') { const C = A.corps || {}; return `<div class="fi-radapt fait ko"><span>${esc(A.err || 'Le prix n’a pas pu être enregistré.')}</span>${C.refus || C.magasin === false ? connecter : bouton('Réessayer')}</div>`; }
+    // L'aperçu : ce que TF Buddy porte, ce qui sera écrit — la phrase du serveur, la même que dans Produits › Tarifs.
     const p = A.plan || {};
     if (p.erreur) {
       // Au-dessus du maximum du réseau : la demande de le relever part au bureau (le helpdesk), d'un clic.
       const D = A.demande, dem = p.bloque !== 'max' ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
       if (D && D.etat === 'fait') { return `<div class="fi-radapt fait ok"><span><b>Demande envoyée au réseau${D.ref ? ' (réf. ' + esc(D.ref) + ')' : ''}.</b> Votre consultant la reçoit ; la réponse arrive dans vos demandes. En attendant, le prix en caisse ne change pas.</span></div>`; }
-      return `<div class="fi-radapt fait ko"><span>${esc(p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
+      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
     }
-    return `<div class="fi-radapt conf"><span>En caisse, TVA ${nf(p.tva, p.tva % 1 ? 1 : 0)} % comprise : <b>${p.avant != null ? fPt(p.avant) + ' → ' : ''}${fPt(p.ecrit)} TTC</b>${p.part < 1 ? ' la portion (' + fPt(p.pieceTtc) + ' la pièce entière)' : ''}, soit ${fPt(p.pieceHt)} hors TVA${p.max != null ? ' · maximum du réseau ' + fPt(p.max) : ''}.</span>
-      <span class="b"><button type="button" class="db-btn prim" data-fadapt="confirmer">Confirmer ce prix</button><button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
+    // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
+    return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
+      <span class="b">${p.magasin === false ? connecter : '<button type="button" class="db-btn prim" data-fadapt="confirmer">Confirmer ce prix</button>'}<button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
   }
   function ficheAdapterAgir(quoi) {
     const F = S.fiche; if (!F || F.simPrix == null) { return; }
     const sim = F.simPrix, pid = F.pid, encore = () => S.fiche === F && F.simPrix === sim;
     if (quoi === 'annuler') { delete F.adapt; ficheRendre(); return; }
+    if (quoi === 'connecter') {
+      if (window.DashTfb) { window.DashTfb.ouvrir(S.shop, API, () => { if (S.fiche === F) { delete F.adapt; ficheAdapterAgir('lire'); } }); }
+      return;
+    }
     if (quoi === 'demander') {
       const A = F.adapt, p = A && A.plan;
       if (!A || A.pour !== sim || !p || p.bloque !== 'max' || (A.demande && (A.demande.etat === 'envoi' || A.demande.etat === 'fait'))) { return; }
@@ -9350,9 +9369,9 @@
     const confirmer = quoi === 'confirmer';
     if (F.adapt && (F.adapt.etat === 'lecture' || F.adapt.etat === 'envoi')) { return; }
     F.adapt = { pour: sim, etat: confirmer ? 'envoi' : 'lecture', plan: F.adapt && F.adapt.plan }; ficheRendre();
-    ecrire('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? {} : { apercu: true }))
+    ecrireTfb('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? {} : { apercu: true }))
       .then(r => { if (!encore()) { return; } F.adapt = confirmer ? { pour: sim, etat: 'fait', r: r } : { pour: sim, etat: 'apercu', plan: r }; })
-      .catch(e => { if (encore()) { F.adapt = { pour: sim, etat: 'erreur', err: e.message }; } })
+      .catch(e => { if (encore()) { F.adapt = { pour: sim, etat: 'erreur', err: e.message, corps: e.corps || null }; } })
       .finally(() => { if (S.fiche === F) { ficheRendre(); } });
   }
   const FI_ZONES = { ko: 100 / 60, att: 2.5 };   // marge < 40 % ⇔ coef < 1,67 ; < 60 % ⇔ < 2,5 (échelle MARGES)

@@ -29,7 +29,9 @@ require_once __DIR__ . '/doc_magasin.php';
  *   GET  /dashboard/factures/emises?shop=&periode=AAAA-MM|AAAA        les factures d'un mois ou d'une année
  *   GET  /dashboard/factures/facture?shop=&id=                        une facture : ses lignes, ses tickets, ses corrections
  *   GET  /dashboard/factures/avoir?shop=&id=                          les lignes d'une facture, pour une note de crédit
- *   GET  /dashboard/factures/impayees?shop=&client=                   les factures non payées d'un client (relance)
+ *   GET  /dashboard/factures/impayees?shop=&client=                   les factures non payées d'un client (relance) ;
+ *        `resume` : échues et à échoir, à part (facImpayesResume). La fiche d'une entreprise (Clients, clients_panel.php)
+ *        lit les mêmes, par les mêmes fonctions (audit des doublons du 03/12/2026, doublon 8)
  *   GET  /dashboard/factures/compte?shop=                             le nombre de clients à facturer, pour le rail
  *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   la pièce, au gabarit des documents
  *   POST /dashboard/factures/{etablir|payee|email|peppol|avoir|relance}
@@ -362,14 +364,33 @@ function facImpayees(int $shop, int $client): array
     return [$F, $r];
 }
 
-/** GET /dashboard/factures/impayees?client= — pour la relance. */
+/**
+ * Les impayés d'un client, comptés une seule fois pour Factures et pour la fiche Client (doublon 8, 03/12/2026) : le total,
+ * l'échu (l'échéance est passée : `retard` de facFacture) et l'à échoir (échéance à venir ou sans échéance), à part.
+ * Fonction pure.
+ */
+function facImpayesResume(array $F): array
+{
+    $r = ['n' => 0, 'montant' => 0.0, 'echu' => ['n' => 0, 'montant' => 0.0], 'aEchoir' => ['n' => 0, 'montant' => 0.0]];
+    foreach ($F as $f) {
+        if (!is_array($f) || !empty($f['payee'])) { continue; }
+        $k = !empty($f['retard']) ? 'echu' : 'aEchoir';
+        $m = (float) ($f['montant'] ?? 0);
+        $r['n']++; $r['montant'] += $m; $r[$k]['n']++; $r[$k]['montant'] += $m;
+    }
+    $r['montant'] = round($r['montant'], 2);
+    foreach (['echu', 'aEchoir'] as $k) { $r[$k]['montant'] = round($r[$k]['montant'], 2); }
+    return $r;
+}
+
+/** GET /dashboard/factures/impayees?client= — les impayés d'un client : la relance, la vue d'un client, sa fiche. */
 function ep_factures_impayees(int $shop): array
 {
     $cl = (int) ($_GET['client'] ?? 0);
     if ($cl <= 0) { http_response_code(400); return ['error' => 'client manquant']; }
     [$F, $r] = facImpayees($shop, $cl);
     if ($F === null) { return achIllisible($r, 'les factures non payées de ce client'); }
-    return ['ok' => true, 'client' => $cl, 'factures' => $F, 'montant' => round(array_sum(array_column($F, 'montant')), 2), 'magasin' => caiMagasin()];
+    return ['ok' => true, 'client' => $cl, 'factures' => $F, 'resume' => facImpayesResume($F), 'magasin' => caiMagasin()];
 }
 
 /** GET /dashboard/factures/compte — le nombre de clients à facturer (factures et paiements différés), pour le rail. */

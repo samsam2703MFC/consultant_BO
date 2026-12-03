@@ -2,7 +2,9 @@
  * magasin, chaque catégorie, chaque produit se développe ? Les 6 dernières semaines closes face aux 6 d'avant (Pâtisserie
  * y a cinq références de plus que le catalogue de démo : SUPPL, plus bas). Et
  * l'aperçu du nouveau prix de vente de la fiche produit (POST /analyse/produits/prix, panel/src/prix_produit.php :
- * pxpPlan) — l'aperçu seulement ; la confirmation répond comme le panel, mais les vidéos s'arrêtent à l'aperçu.
+ * pxpEcrire, le seul écrivain du prix depuis le 03/12/2026 : l'arrondi aux 5 centimes, le maximum du réseau, la phrase
+ * `texte` et le `message` du résultat) — l'aperçu seulement ; la confirmation répond comme le serveur, mais les vidéos
+ * s'arrêtent à l'aperçu.
  * La fiche elle-même (ventes, prix face au réseau, recette) vient de lib/fiche.js, par 10_ops.js. Données fictives.
  */
 const D = require('./lib/demo');
@@ -82,18 +84,22 @@ function developpement() {
 /** L'aperçu (ou l'envoi) d'un nouveau prix de vente : le plan de pxpPlan, avec le maximum du réseau du produit. */
 function prix(c) {
   const p = V.produit(c && c.pid);
-  if (!p) { return { __status: 404, json: { error: 'Ce produit n’est pas dans la liste du magasin au panel : son prix ne se règle pas d’ici.' } }; }
+  if (!p) { return { __status: 404, json: { error: 'Ce produit n’est pas en vente dans ce magasin : son prix ne se règle pas d’ici.' } }; }
   const prixHt = Math.round(+c.prixHt * 10000) / 10000, tva = V.TVA, part = 1, avant = p.prix;
   const max = Math.round(p.prix * 1.22 * 20) / 20;                     // le prix maximum du réseau : 22 % au-dessus du prix du magasin
-  const ecrit = Math.round(Math.round(prixHt * (1 + tva / 100) * part * 20) / 20 * 100) / 100;
-  const plan = { shop: +D.SHOP, pid: p.pid, nom: p.nom, prixHt, tva, part, avant, avantPiece: avant, ecrit, pieceTtc: ecrit, pieceHt: r2(ecrit / (1 + tva / 100)), max,
-    change: Math.abs(ecrit - avant) >= 0.005, erreur: null, bloque: null };
+  const demande = r2(prixHt * (1 + tva / 100) * part);
+  const ecrit = Math.round(Math.round(demande * 20) / 20 * 100) / 100;
+  const plan = { shop: +D.SHOP, pid: p.pid, portion: null, nom: p.nom, prixHt, tva, part, avant, avantPiece: avant, demande, ecrit, arrondi: Math.abs(ecrit - demande) >= 0.005,
+    pieceTtc: ecrit, pieceHt: r2(ecrit / (1 + tva / 100)), max, horsMax: avant > max + 0.005, change: Math.abs(ecrit - avant) >= 0.005, erreur: null, bloque: null,
+    magasin: true, compte: null };
   const eur = v => v.toFixed(2).replace('.', ',') + ' €';
   if (ecrit > max + 0.005) { plan.erreur = 'Au-dessus du prix maximum du réseau : ' + eur(ecrit) + ' TTC demandé, ' + eur(max) + ' TTC au plus.'; plan.bloque = 'max'; }
-  else if (!plan.change) { plan.erreur = 'Le panel porte déjà ce prix : ' + eur(ecrit) + ' TTC.'; plan.bloque = 'inchange'; }
+  else if (!plan.change) { plan.erreur = 'TF Buddy porte déjà ce prix : ' + eur(ecrit) + ' TTC.'; plan.bloque = 'inchange'; }
+  plan.texte = plan.erreur || ('En caisse : ' + eur(avant) + ' → ' + eur(ecrit) + ' TTC' + (plan.arrondi ? ' (' + eur(demande) + ' arrondi aux 5 centimes)' : '')
+    + ', soit ' + eur(plan.pieceHt) + ' hors TVA · maximum du réseau ' + eur(max) + '.');
   if (c.apercu) { return Object.assign({ ok: !plan.erreur, apercu: true }, plan); }
   if (plan.erreur) { return { __status: 422, json: Object.assign({ error: plan.erreur }, plan) }; }
-  return Object.assign({ ok: true, resultat: 'ok', message: '', relu: ecrit }, plan);
+  return Object.assign({ ok: true, resultat: 'ok', message: 'Prix de ' + p.nom + ' enregistré dans TF Buddy : ' + eur(ecrit) + ' TTC au lieu de ' + eur(avant) + '.', relu: ecrit, prix: ecrit }, plan);
 }
 
 module.exports = function (m, p, q, c) {

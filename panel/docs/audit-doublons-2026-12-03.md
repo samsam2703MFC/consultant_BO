@@ -23,6 +23,10 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
 4. **Le prix de vente s'écrit à deux endroits** : Produits › Tarifs (`produits_tfb.php`, compte du magasin, sans arrondi
    ni trace) et « Adapter mon prix de vente » (`prix_produit.php`, arrondi à 5 cents, trace `panel_prix_modif`). Même
    route TF Buddy (`PATCH /shops/{s}/products/{p}/price`).
+   → fait (03/12/2026) : un seul écrivain, `pxpEcrire` (`prix_produit.php`), appelé par les deux écrans : arrondi aux
+   5 centimes dit dans un aperçu, maximum du réseau (422), trace `panel_prix_modif` et journal, compte TF Buddy du
+   magasin seul et le bon ; la même phrase et le même message ; un prix déjà au-dessus du maximum signalé dans Tarifs.
+   `docs/maquettes/prix-un-ecrivain`.
 5. **Commandes, Liste et Préparation** : deux sources TF Buddy pour les mêmes commandes (`client-orders` ;
    `franchise/dashboard`), deux états, « à produire » calculé deux fois ; le nombre au rail vient de la Liste.
    → fait (03/12/2026) : les deux lectures restent (aucune ne remplace l'autre sans perte), une règle les sert
@@ -39,6 +43,10 @@ Plan ». **1 : fait** (`maquettes/assistance-une-voie/`). **2 : fait** (`maquett
    (« en retard de … », la source en gris), le bloc ne garde que les autres ; aucune tâche deux fois ; un jeton d'un autre
    magasin est refusé (`btqBonMagasin`) avant l'appel à TF Buddy (`maquettes/taches-une-liste/`).
 8. **Impayés d'un client** : Factures (`/unpaid-invoices`) et la fiche Client (`/clients/{id}/invoices`).
+   → fait (03/12/2026) : la fiche lit et compte comme Factures (`facImpayees`, `facImpayesResume` : échu et à échoir à
+   part ; le crédit utilisé en est le total) ; « Relancer… » ouvre la relance de Factures (`/dashboard/factures/relance`),
+   « Ouvrir dans Factures » les impayés du client dans Émises ; `/clients/{id}/invoices` n'est plus lu.
+   `docs/maquettes/impayes-une-lecture`.
 9. **Campagnes du réseau** : la note de Mon marketing (application Marketing) et Campagnes locales (TF Buddy, en lecture).
    → fait (03/12/2026) : un seul endroit — Mon marketing montre les campagnes du réseau et leur note, puis les campagnes
    locales de TF Buddy (source en gris ; une campagne du réseau déjà décrite n'est pas répétée) ; l'onglet « Campagnes

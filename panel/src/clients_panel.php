@@ -29,7 +29,9 @@ declare(strict_types=1);
  * Les routes de TF Buddy :
  *   - hors panel, lues et écrites par les deux comptes : `/shops/{s}/clients` (liste, création), `/shops/{s}/clients/{id}`
  *     (fiche + profil commercial : score, type, mode, crédit ; PATCH du profil), `/clients/{id}` (PATCH des coordonnées,
- *     DELETE), `/shops/{s}/clients/vat-lookup`, `/vies/lookup`, `/shops/{s}/clients/{id}/invoices` ;
+ *     DELETE), `/shops/{s}/clients/vat-lookup`, `/vies/lookup` ; les impayés d'une entreprise sont ceux de Factures
+ *     (`facImpayees`, `/shops/{s}/clients/{id}/unpaid-invoices`, et `facImpayesResume` : échu et à échoir à part ; audit
+ *     des doublons du 03/12/2026, doublon 8 — `/clients/{id}/invoices` n'est plus lu) ;
  *   - sous `/panel/shops/{s}/…` (`b2b/clients`, `b2b/dashboard`, `offices…`) : mesuré le 24/11/2026, les deux comptes y
  *     sont refusés (404 ORDER_NOT_FOUND : le jeton n'a pas le magasin). Chaque lecture y est TENTÉE ; refusée, l'écran le
  *     dit (« TF Buddy ne donne pas … au compte du cockpit ») et, quand c'est possible, se rabat sur ce qui se lit :
@@ -681,21 +683,17 @@ function ep_clients_fiche(): array
         'profil' => $p ? ['score' => pclTexte($p['score'] ?? '') ?: null, 'type' => pclTexte($p['client_type'] ?? '') ?: null, 'mode' => pclTexte($p['service_mode'] ?? '') ?: null,
             'creditActif' => !empty($p['credit_enabled']), 'creditLimite' => pclNombre($p['credit_limit'] ?? null), 'statut' => pclTexte($p['status'] ?? '') ?: null,
             'depuis' => substr(pclTexte($p['joined_at'] ?? ''), 0, 10) ?: null] : null];
-    // Les factures (le crédit utilisé = ce qui reste impayé), pour une entreprise.
+    // Les impayés (le crédit utilisé = ce qui reste impayé), pour une entreprise : la lecture et le calcul de Factures
+    // (facImpayees, facImpayesResume ; doublon 8, 03/12/2026), l'échu et l'à échoir à part.
     if ($b2b) {
-        $f = pclTf('GET', '/shops/' . $shop . '/clients/' . $id . '/invoices');
-        if ($f['code'] >= 200 && $f['code'] < 300) {
-            $L = array_values(array_filter(pclItems($f['corps']), 'is_array'));
-            usort($L, static fn ($a, $b) => strcmp(pclTexte($b['invoiced_date'] ?? ''), pclTexte($a['invoiced_date'] ?? '')));
-            $imp = 0.0; $nImp = 0;
-            foreach ($L as $x) { if (empty($x['was_paid'])) { $imp += (float) ($x['invoice_value_after_corrections'] ?? $x['invoice_value'] ?? 0); $nImp++; } }
-            $out['factures'] = ['n' => count($L), 'impayees' => $nImp, 'impaye' => round($imp, 2), 'liste' => array_map(static fn ($x) => [
-                'id' => (int) ($x['id'] ?? 0), 'date' => substr(pclTexte($x['invoiced_date'] ?? ''), 0, 10), 'echeance' => substr(pclTexte($x['due_date'] ?? ''), 0, 10),
-                'montant' => round((float) ($x['invoice_value_after_corrections'] ?? $x['invoice_value'] ?? 0), 2), 'payee' => !empty($x['was_paid']),
-                'differee' => !empty($x['deferral_invoice']), 'peppol' => pclTexte($x['peppol_status'] ?? '') ?: null], array_slice($L, 0, 12))];
-            $out['credit'] = $p ? pclCredit(!empty($p['credit_enabled']), pclNombre($p['credit_limit'] ?? null), round($imp, 2)) : null;
+        [$F, $rf] = function_exists('facImpayees') ? facImpayees($shop, $id) : [null, ['code' => 0, 'corps' => null]];
+        if ($F !== null) {
+            $res = facImpayesResume($F);
+            $out['impayes'] = ['resume' => $res, 'factures' => $F];
+            $out['credit'] = $p ? pclCredit(!empty($p['credit_enabled']), pclNombre($p['credit_limit'] ?? null), $res['montant']) : null;
         } else {
-            $out['factures'] = null; $out['facturesMotif'] = pclMotif($f);
+            $out['impayes'] = null;
+            $out['impayesMotif'] = !empty($rf['refus']) ? 'TF Buddy ne donne pas les factures non payées de ce client à ce compte : connectez le compte du magasin.' : 'TF Buddy ne rend pas les factures non payées de ce client (' . pclMotif($rf) . ').';
         }
         // Les commandes de l'entreprise : la route du panel, tentée (refusée tant que l'accès de service manque).
         $o = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/orders?limit=20');
