@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
 
 /**
  * Dashboard magasin › La journée › PRODUCTION, les onglets repris de TF Buddy (03/12/2026, module 5 du transfert ; Sam :
@@ -378,10 +379,8 @@ function ptfDocListe(array $M, array $m, array $jours, array $durees, string $ob
 
 /* ── Les écritures ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function ptfJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'production', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
+/** Le journal de la Production (tfaJournal) ; production_flux.php l'appelle aussi. */
+function ptfJournal(int $shop, string $msg): void { tfaJournal('production', $shop, $msg); }
 
 /** Un refus de TF Buddy sur ces écritures, dit au magasin. */
 function ptfEchec(array $r, string $quoi, string $conflit): array
@@ -389,8 +388,7 @@ function ptfEchec(array $r, string $quoi, string $conflit): array
     $c = $r['corps'] ?? null;
     $nom = is_array($c) ? strtoupper(pclTexte($c['description'] ?? $c['message'] ?? $c['code'] ?? ($c['data']['description'] ?? ''))) : '';
     if (empty($r['refus']) && $nom === 'PRODUCTION_MANDATORY_MINIMUM') { http_response_code(422); return ['error' => 'TF Buddy refuse ' . $quoi . ' : un produit obligatoire garde au moins 1 pièce chaque jour.']; }
-    if (empty($r['refus']) && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . $conflit, 'relire' => true]; }
-    return achEchec($r, $quoi);
+    return tfaEchec($r, $quoi, [], $conflit);
 }
 
 /** POST /dashboard/production/{action}. */
@@ -442,7 +440,7 @@ function wr_production(string $action): array
             [$ok, $r] = achEcrire('PUT', '/panel/shops/' . $shop . '/production/weekly-template/products/' . $id, ['expected_revision' => (int) $b['revision'], 'weekdays' => $jours, 'overrides' => $ex]);
             if (!$ok) { return ptfEchec($r, 'ce modèle', 'quelqu’un l’a changé depuis la lecture (ou il est déjà enregistré) : relisez et comparez.'); }
             $o = ptfObjet($r['corps'] ?? null, 'revision') ?? [];
-            ptfJournal($shop, 'modèle de la semaine de ' . $p['nom'] . ' : ' . implode(' · ', array_map(static fn ($q, $i) => PTF_JOURS_COURTS[$i] . ' ' . ($q ?? '—'), $jours, array_keys($jours))));
+            tfaJournal('production', $shop, 'modèle de la semaine de ' . $p['nom'] . ' : ' . implode(' · ', array_map(static fn ($q, $i) => PTF_JOURS_COURTS[$i] . ' ' . ($q ?? '—'), $jours, array_keys($jours))));
             return ['ok' => true, 'id' => $id, 'nom' => $p['nom'], 'revision' => (int) ($o['revision'] ?? ((int) $b['revision'] + 1)), 'jours' => $jours, 'exceptions' => $ex];
         }
         case 'approuver': {
@@ -478,7 +476,7 @@ function wr_production(string $action): array
             [$ok, $r] = achEcrire('POST', '/shops/' . $shop . '/production-reconciliation/approve', ['date' => $date, 'version' => $version, 'request_id' => $cle, 'lines' => $lignes], 45);
             if (!$ok) { return ptfEchec($r, 'cette validation', 'le rapprochement a changé depuis la lecture : relisez puis validez.'); }
             $n = count(array_filter($R['lignes'], static fn ($l) => $l['etat'] === 'ecart'));
-            ptfJournal($shop, 'rapprochement du ' . dmDate($date) . ' validé (' . count($lignes) . ' produits, ' . $n . ' écart' . ($n > 1 ? 's' : '') . ')');
+            tfaJournal('production', $shop, 'rapprochement du ' . dmDate($date) . ' validé (' . count($lignes) . ' produits, ' . $n . ' écart' . ($n > 1 ? 's' : '') . ')');
             return ['ok' => true, 'date' => $date, 'n' => count($lignes)];
         }
         case 'retour': {
@@ -515,7 +513,7 @@ function wr_production(string $action): array
             if (!$ok) { return ptfEchec($r, 'ce retour', 'le stock ou la journée ont bougé depuis la lecture : relisez puis recommencez.'); }
             $o = ptfObjet($r['corps'] ?? null, 'inventory') ?? [];
             $nom = pclTexte($live['name'] ?? '') ?: 'produit n° ' . $pid;
-            ptfJournal($shop, 'retour de ' . ptfEnvoi($q) . ' × ' . $nom . ' (' . ($sort === 'resalable' ? 'remis en stock' : 'jeté') . ') : ' . $raison);
+            tfaJournal('production', $shop, 'retour de ' . ptfEnvoi($q) . ' × ' . $nom . ' (' . ($sort === 'resalable' ? 'remis en stock' : 'jeté') . ') : ' . $raison);
             return ['ok' => true, 'vente' => $vente, 'nom' => $nom, 'quantite' => $q, 'sort' => $b['sort'], 'stock' => ptfQ($o['inventory']['stock_after'] ?? null)];
         }
     }

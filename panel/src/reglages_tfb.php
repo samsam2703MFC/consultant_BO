@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › Paramètres (la roue) › Réglages TF Buddy (03/12/2026, module 13 du transfert de TF Buddy, « fais
  * tout » ; panel/docs/maquettes/reglages-tfb/).
@@ -212,13 +214,7 @@ function rglRetour(int $shop, string $etape): ?string
     return $b === null ? null : preg_replace('#\?.*$#', '', $b) . '?' . http_build_query(['shop' => $shop, 'vue' => 'reglages', 'rg' => 'abonnement', 'abo' => $etape]);
 }
 /** L'employé connecté (le `sub` du jeton du panel). */
-function rglEmploye(): ?int
-{
-    $j = function_exists('tfbmJeton') ? tfbmJeton() : null;
-    $c = $j !== null ? tfbmCharge($j) : null;
-    foreach (['sub', 'id_owner', 'id_employee', 'employee_id'] as $k) { if (is_array($c) && isset($c[$k]) && is_numeric($c[$k]) && (int) $c[$k] > 0) { return (int) $c[$k]; } }
-    return null;
-}
+function rglEmploye(): ?int { return tfaDuJeton(['sub', 'id_owner', 'id_employee', 'employee_id']); }
 /** La personne connectée relue, si elle est de ce magasin : [données brutes, null] ou [null, échec]. */
 function rglMoi(int $shop): array
 {

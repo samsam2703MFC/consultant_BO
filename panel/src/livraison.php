@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › LIVRAISON (03/12/2026 ; maquette panel/docs/maquettes/rail-livraison/, validée par Sam : « ok valide,
  * 1 oui, 2 lire TF Buddy, code-le ») : les quatre onglets de la page Tournées du panel TF Buddy
@@ -416,11 +418,6 @@ function livEcrire(int $shop, string $chemin, array $corps, int $timeout = 25): 
     return [$r['code'] >= 200 && $r['code'] < 300, $r];
 }
 
-function livJournal(int $shop, string $msg): void
-{
-    if (function_exists('journalAdd')) { try { journalAdd('dashboard', 'livraison', null, 'Magasin ' . $shop . ' : ' . $msg); } catch (Throwable $e) { /* le journal ne bloque pas */ } }
-}
-
 /* ── Les routes ─────────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** GET /dashboard/livraison?shop=&date= — les quatre pages. */
@@ -473,7 +470,7 @@ function wr_livraison(string $action): array
                 if (!$ok) { return livEchec($x, 'le changement de tournée'); }
             }
             $s = livTrouver($ov['sites'] ?? [], $num('site'));
-            livJournal($shop, 'site « ' . pclTexte($s['name'] ?? '') . ' » ' . ($num('tournee') > 0 ? 'passé dans la tournée « ' . ($plans[0]['nom'] ?? '') . ' »' : 'retiré de ses tournées') . ' (TF Buddy)');
+            tfaJournal('livraison', $shop, 'site « ' . pclTexte($s['name'] ?? '') . ' » ' . ($num('tournee') > 0 ? 'passé dans la tournée « ' . ($plans[0]['nom'] ?? '') . ' »' : 'retiré de ses tournées') . ' (TF Buddy)');
             return ['ok' => true, 'changements' => count($plans)];
         }
         case 'bureau-site': {
@@ -487,7 +484,7 @@ function wr_livraison(string $action): array
             $corps = ['office_id' => $bureau, 'site_id' => $site > 0 ? $site : null] + ($lien !== null ? ['office_site_id' => (int) $lien['id']] : []);
             [$ok, $x] = livEcrire($shop, 'delivery-hub/office-site', $corps);
             if (!$ok) { return livEchec($x, 'le site de ce bureau'); }
-            livJournal($shop, 'bureau ' . $bureau . ($site > 0 ? ' livré au site ' . $site : ' détaché de son site') . ' (TF Buddy)');
+            tfaJournal('livraison', $shop, 'bureau ' . $bureau . ($site > 0 ? ' livré au site ' . $site : ' détaché de son site') . ' (TF Buddy)');
             return ['ok' => true, 'changements' => 1];
         }
         case 'tournee': {
@@ -516,7 +513,7 @@ function wr_livraison(string $action): array
                     foreach ($del as $h) { [$okH, $xh] = livEcrire($shop, 'delivery-hub/schedule-delete', $h); if (!$okH) { $notes[] = 'l’effacement d’un horaire (' . pclMotif($xh) . ')'; } }
                 }
             }
-            livJournal($shop, 'tournée « ' . $route['name'] . ' » modifiée (TF Buddy)');
+            tfaJournal('livraison', $shop, 'tournée « ' . $route['name'] . ' » modifiée (TF Buddy)');
             return ['ok' => true, 'avertissement' => $notes ? 'La tournée est enregistrée, mais TF Buddy n’a pas pris ' . implode(' ; ', $notes) . '.' : null];
         }
         case 'tournee-effacer': {
@@ -526,7 +523,7 @@ function wr_livraison(string $action): array
             if ($R === null) { return ['ok' => true]; }
             [$ok, $x] = livEcrire($shop, 'delivery-routes/delete', ['id' => (int) $R['id'], 'version' => (int) ($R['version'] ?? 0)]);
             if (!$ok) { return livEchec($x, 'le retrait de la tournée'); }
-            livJournal($shop, 'tournée « ' . pclTexte($R['name'] ?? '') . ' » retirée (TF Buddy)');
+            tfaJournal('livraison', $shop, 'tournée « ' . pclTexte($R['name'] ?? '') . ' » retirée (TF Buddy)');
             return ['ok' => true];
         }
         case 'itineraire': {
@@ -557,7 +554,7 @@ function wr_livraison(string $action): array
             }
             [$ok, $x] = livEcrire($shop, 'delivery-hub/closure-save', $corps);
             if (!$ok) { return livEchec($x, 'la fermeture'); }
-            livJournal($shop, 'fermeture du ' . $d . ' enregistrée (TF Buddy)');
+            tfaJournal('livraison', $shop, 'fermeture du ' . $d . ' enregistrée (TF Buddy)');
             return ['ok' => true];
         }
         case 'fermeture-effacer': {
@@ -567,7 +564,7 @@ function wr_livraison(string $action): array
             if ($F === null) { return ['ok' => true]; }
             [$ok, $x] = livEcrire($shop, 'delivery-hub/closure-delete', ['id' => (int) $F['id'], 'version' => (int) ($F['version'] ?? 0), 'route_id' => livEntier($F['route_id'] ?? null, 1)]);
             if (!$ok) { return livEchec($x, 'le retrait de la fermeture'); }
-            livJournal($shop, 'fermeture du ' . pclTexte($F['date'] ?? '') . ' retirée (TF Buddy)');
+            tfaJournal('livraison', $shop, 'fermeture du ' . pclTexte($F['date'] ?? '') . ' retirée (TF Buddy)');
             return ['ok' => true];
         }
         case 'site': {
@@ -592,12 +589,12 @@ function wr_livraison(string $action): array
                 if ($err !== null) { http_response_code(409); return ['error' => $err, 'relire' => true]; }
                 [$ok, $x] = livEcrire($shop, 'delivery-routes/wizard', ['route' => $plan['route'], 'sites' => $plan['sites']]);
                 if (!$ok) { return livEchec($x, 'le site et sa tournée'); }
-                livJournal($shop, 'site « ' . $nom . ' » créé dans la tournée « ' . $plan['nom'] . ' » (TF Buddy)');
+                tfaJournal('livraison', $shop, 'site « ' . $nom . ' » créé dans la tournée « ' . $plan['nom'] . ' » (TF Buddy)');
                 return ['ok' => true, 'tournee' => $plan['nom'], 'rang' => $plan['rang']];
             }
             [$ok, $x] = livEcrire($shop, 'delivery-sites/save', $corps);
             if (!$ok) { return livEchec($x, 'le site'); }
-            livJournal($shop, 'site « ' . $nom . ' » enregistré (TF Buddy)');
+            tfaJournal('livraison', $shop, 'site « ' . $nom . ' » enregistré (TF Buddy)');
             return ['ok' => true, 'id' => (int) (pclDonnee($x['corps'])['id'] ?? $num('id'))];
         }
         case 'site-effacer': {
@@ -607,7 +604,7 @@ function wr_livraison(string $action): array
             if ($S === null) { return ['ok' => true]; }
             [$ok, $x] = livEcrire($shop, 'delivery-sites/delete', ['id' => (int) $S['id'], 'version' => (int) ($S['version'] ?? 0)]);
             if (!$ok) { return livEchec($x, 'le retrait du site'); }
-            livJournal($shop, 'site « ' . pclTexte($S['name'] ?? '') . ' » retiré (TF Buddy)');
+            tfaJournal('livraison', $shop, 'site « ' . pclTexte($S['name'] ?? '') . ' » retiré (TF Buddy)');
             return ['ok' => true];
         }
         case 'membre': {
@@ -623,7 +620,7 @@ function wr_livraison(string $action): array
             if (array_key_exists('name', $corps) && $corps['name'] === '') { return $mal('Le prénom est attendu.'); }
             [$ok, $x] = livEcrire($shop, 'delivery-hub/member-save', $corps);
             if (!$ok) { return livEchec($x, 'la fiche de cette personne'); }
-            livJournal($shop, 'personne ' . $num('client') . ' modifiée (TF Buddy)');
+            tfaJournal('livraison', $shop, 'personne ' . $num('client') . ' modifiée (TF Buddy)');
             return ['ok' => true];
         }
         case 'membre-statut': {
@@ -632,7 +629,7 @@ function wr_livraison(string $action): array
             if (count($corps) === 1) { return $mal('rien à changer'); }
             [$ok, $x] = livEcrire($shop, 'delivery-hub/member-status', $corps);
             if (!$ok) { return livEchec($x, 'le compte de cette personne'); }
-            livJournal($shop, 'personne ' . $num('client') . ($corps['blocked'] ?? null ? ' bloquée' : (isset($corps['blocked']) ? ' débloquée' : '')) . (isset($corps['is_b2b']) ? ($corps['is_b2b'] ? ' en compte B2B' : ' en compte particulier') : '') . ' (TF Buddy)');
+            tfaJournal('livraison', $shop, 'personne ' . $num('client') . ($corps['blocked'] ?? null ? ' bloquée' : (isset($corps['blocked']) ? ' débloquée' : '')) . (isset($corps['is_b2b']) ? ($corps['is_b2b'] ? ' en compte B2B' : ' en compte particulier') : '') . ' (TF Buddy)');
             return ['ok' => true];
         }
         case 'membre-bureau': {
@@ -641,7 +638,7 @@ function wr_livraison(string $action): array
             [$ok, $x] = livEcrire($shop, 'delivery-hub/membership', ['office_id' => $num('bureau'), 'client_id' => $num('client'),
                 'department_id' => $num('departement') > 0 ? $num('departement') : null, 'action' => $retirer ? 'remove' : 'add']);
             if (!$ok) { return livEchec($x, $retirer ? 'le retrait de ce bureau' : 'l’ajout à ce bureau'); }
-            livJournal($shop, 'personne ' . $num('client') . ($retirer ? ' retirée du' : ' ajoutée au') . ' bureau ' . $num('bureau') . ' (TF Buddy)');
+            tfaJournal('livraison', $shop, 'personne ' . $num('client') . ($retirer ? ' retirée du' : ' ajoutée au') . ' bureau ' . $num('bureau') . ' (TF Buddy)');
             return ['ok' => true];
         }
         case 'membre-livraison': {
@@ -650,7 +647,7 @@ function wr_livraison(string $action): array
             if ($actif && $num('lien') <= 0) { return $mal('Choisissez le site du bureau où la livrer.'); }
             [$ok, $x] = livEcrire($shop, 'delivery-hub/office-delivery', ['client_id' => $num('client'), 'enabled' => $actif ? 1 : 0] + ($actif ? ['office_site_id' => $num('lien')] : []));
             if (!$ok) { return livEchec($x, 'la livraison au bureau'); }
-            livJournal($shop, 'personne ' . $num('client') . ($actif ? ' livrée au bureau' : ' plus livrée au bureau') . ' (TF Buddy)');
+            tfaJournal('livraison', $shop, 'personne ' . $num('client') . ($actif ? ' livrée au bureau' : ' plus livrée au bureau') . ' (TF Buddy)');
             return ['ok' => true];
         }
         case 'affecter':
@@ -678,7 +675,7 @@ function livAffecter(int $shop, int $commande, int $tournee, ?string $date, int 
     }
     [$ok, $x] = livEcrire($shop, 'delivery-assignments', ['id_order' => $commande, 'route_id' => max(0, $tournee), 'site_id' => $s, 'date' => $date]);
     if (!$ok) { return livEchec($x, 'l’affectation de cette commande'); }
-    livJournal($shop, 'commande ' . $commande . ($tournee > 0 ? ' dans la tournée ' . $tournee : ' retirée de sa tournée') . ' (TF Buddy)');
+    tfaJournal('livraison', $shop, 'commande ' . $commande . ($tournee > 0 ? ' dans la tournée ' . $tournee : ' retirée de sa tournée') . ' (TF Buddy)');
     return ['ok' => true, 'tournee' => max(0, $tournee), 'site' => $s];
 }
 

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+
 /**
  * Dashboard magasin › Mon équipe : Nouvelle personne, désactiver et réactiver ; Tâches : le rappel des tâches en retard
  * (03/12/2026, module 8 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -156,16 +158,10 @@ function pstLire(string $chemin): array
 }
 
 /** Un appel avec le compte du magasin, lui seul : null sans lui. */
-function pstMagasin(string $m, string $chemin, ?array $corps = null): ?array
-{
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return null; }
-    return tfbmAppel($m, $chemin, $corps, 30);
-}
+function pstMagasin(string $m, string $chemin, ?array $corps = null): ?array { return tfaMagasin($m, $chemin, $corps, 30); }
 function pstSansMagasin(string $quoi): array
 {
-    http_response_code(403);
-    $t = 'Pour ' . $quoi . ', connectez le compte TF Buddy du magasin (téléphone, PIN, code SMS) : ce sont les accès de l’équipe à la caisse et à Kitchen.';
-    return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => $t, 'error' => $t];
+    return tfaRefusMagasin('Pour ' . $quoi . ', connectez le compte TF Buddy du magasin (téléphone, PIN, code SMS) : ce sont les accès de l’équipe à la caisse et à Kitchen.');
 }
 /** Le refus de TF Buddy, dit en clair (le corps envoyé, avec le PIN, n'y figure jamais). */
 function pstEchec(array $r, string $quoi): array
@@ -189,7 +185,7 @@ function ep_personnel_postes(int $shop): array
     $P = pstPostesDe($d);
     $l = static fn (array $a) => array_map(static fn ($k, $v) => ['cle' => $k, 'nom' => $v], array_keys($a), $a);
     return ['ok' => true, 'postes' => array_map(static fn ($id, $n) => ['id' => $id, 'nom' => $n], array_keys($P), $P), 'contrats' => $l(PST_CONTRATS),
-        'langues' => $l(PST_LANGUES), 'pays' => $l(PST_PAYS), 'magasin' => function_exists('tfbmJeton') && tfbmJeton() !== null];
+        'langues' => $l(PST_LANGUES), 'pays' => $l(PST_PAYS), 'magasin' => tfaAvecMagasin()];
 }
 
 /** GET /dashboard/personnel/desactives : les personnes désactivées du magasin. */
@@ -209,7 +205,7 @@ function ep_personnel_desactives(int $shop): array
 /** POST /dashboard/personnel/creer {shop, prenom, nom, affiche, telephone, pays, langue, contrat, pin, postes[]}. */
 function wr_personnel_creer(array $b, int $shop): array
 {
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return pstSansMagasin('créer une personne'); }
+    if (!tfaAvecMagasin()) { return pstSansMagasin('créer une personne'); }
     [$d, $r] = pstLire('/operational-framework/workstations');
     if ($d === null) { return achEchec($r, 'les postes de travail'); }
     [$corps, $err] = pstCorpsCreation($b, $shop, pstPostesDe($d));
@@ -231,7 +227,7 @@ function wr_personnel_activer(array $b, int $shop): array
     if ($id < 1 || !array_key_exists('actif', $b)) { http_response_code(400); return ['ok' => false, 'error' => 'la personne et ce qu’on en fait']; }
     $actif = filter_var($b['actif'], FILTER_VALIDATE_BOOLEAN);
     $quoi = $actif ? 'réactiver une personne' : 'désactiver une personne';
-    if (!function_exists('tfbmJeton') || tfbmJeton() === null) { return pstSansMagasin($quoi); }
+    if (!tfaAvecMagasin()) { return pstSansMagasin($quoi); }
     $lu = pstMagasin('GET', '/employees/' . $id);
     if ($lu === null) { return pstSansMagasin($quoi); }
     $e = $lu['code'] >= 200 && $lu['code'] < 300 ? achObjet($lu['corps'] ?? null) : null;
@@ -258,7 +254,7 @@ function ep_taches_retard(int $shop): array
     // Le compte du magasin, et le bon (03/12/2026, audit des doublons, point 7) : TF Buddy ne compare pas le magasin au
     // jeton sur ses routes de tâches ; un jeton d'un autre magasin est refusé ici, avant tout appel. Sans le contrôle
     // (boutique_tfb.php pas chargé), rien ne part.
-    if (function_exists('tfbmJeton') && tfbmJeton() !== null) {
+    if (tfaAvecMagasin()) {
         if (!function_exists('btqBonMagasin')) { http_response_code(503); return ['ok' => false, 'error' => 'Le contrôle du compte du magasin n’est pas chargé.']; }
         if (($x = btqBonMagasin($shop, 'les tâches en retard')) !== null) { return $x + ['n' => null, 'taches' => []]; }
     }
