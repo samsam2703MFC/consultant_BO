@@ -8151,6 +8151,11 @@
    * IA », proposition 3) : sa place, à côté d'Assistant IA, ou de la Boîte mail quand l'assistant n'est pas ouvert au
    * magasin. tutos.js la remplit (DashTutos.carre()) et y accroche l'annonce d'une nouvelle fonction. */
   function railTuto() { return `<span class="db-tu-slot">${window.DashTutos ? window.DashTutos.carre() : ''}</span>`; }
+  /** La place de l'icône de la vidéo d'explication, à côté du titre de la page (03/12/2026, Sam : « à côté de la marque
+   * jaune, mettre le lien de la vidéo directe d'explication », puis « mettre une icône avec le commentaire au survol » ;
+   * maquette panel/docs/maquettes/video-titre/, variante B). tutos.js la remplit (DashTutos.lien(vue)) : vide quand la
+   * page n'a pas de vidéo. */
+  function titreTuto(vue) { return `<span class="db-tu-vid" data-vue="${esc(vue)}">${window.DashTutos && window.DashTutos.lien ? window.DashTutos.lien(vue) : ''}</span>`; }
   function railHtml() {
     // La page change : le groupe qu'on avait fermé sur la page d'avant se rouvre quand on y revient.
     if (RAIL_PLI.vu !== S.vue) { RAIL_PLI.vu = S.vue; RAIL_PLI.ferme = null; }
@@ -8449,7 +8454,8 @@
     const propre = ['tresorerie', 'actions', 'campagne'].includes(S.vue);
     // Les vignettes (15/11/2026, « identiques en taille et en hauteur », variante « rangée ») : une rangée à elles, sous le
     // titre, six vignettes égales sur toute la largeur ; le titre et la date au-dessus, s'il y en a.
-    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><h1>${esc(railLib(S.vue))}</h1></div>`) + navPeriode();
+    // La vidéo d'explication de la page (03/12/2026) : une icône à côté du titre, son texte au survol (titreTuto()).
+    const haut = (propre ? '' : `<div class="db-vt"><div class="kk">${esc(nomShop())}</div><div class="db-vt-l"><h1>${esc(railLib(S.vue))}</h1>${titreTuto(S.vue)}</div></div>`) + navPeriode();
     // La boîte mail (21/11/2026, « dans la boîte mail, et uniquement là, pas les en-têtes du dashboard ») : le titre seul,
     // sans les vignettes (Relire, valeur du magasin, demande au bureau, revue du soir, API) ; la boîte a sa propre barre.
     // Puis (22/11/2026, Sam : « Dossier de formation, Relire, Valeur du magasin, Demande au bureau, Revue du soir, API :

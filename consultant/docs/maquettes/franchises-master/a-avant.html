@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>A — avant : le cockpit aujourd'hui</title></head><body><script>
+const lignes = FM.magasins.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((m) => `<tr><td>${m.nom}<small>${m.cp} ${m.commune} · ${m.societe}</small></td>
+  <td>${eur(m.caMoyen)}<small>${m.moisMoyenne} mois</small></td><td>${m.tauxTfb ? pct(virg(m.tauxTfb)) : '<span class="mu">0 %</span>'}</td><td class="mu">—</td><td class="mu">—</td></tr>`).join('');
+coque('', false, `<div class="titre"><h1>Franchisés Master</h1><span class="ss">aucun écran : rien dans le rail, ni zone, ni cheptel, ni redevance</span></div>
+<div class="carte" style="max-width:860px"><h3>Ce que le cockpit sait aujourd’hui des magasins<small>chiffres réels, API TF Buddy, lus le 03/12/2026</small></h3>
+<table class="t"><thead><tr><th>Magasin</th><th>CA moyen / mois HT</th><th>Taux « assistance » TF Buddy</th><th>Master</th><th>Zone</th></tr></thead><tbody>${lignes}</tbody></table>
+<div class="pied">Les consultants n’ont qu’un profil (Stratégie et Développement, Opérations et qualité, Produit et production) : ni type « accompagnement », ni zone.
+La fiche TF Buddy de chaque magasin a déjà un taux « assistance » (<code>royalty_assistance_percentage</code>) : 1,5 % à Halle et Sombreffe, 0 à Corbais et Gosselies. Rien ne le calcule.</div></div>`);
+</script></body></html>

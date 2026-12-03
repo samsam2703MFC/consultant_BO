@@ -386,6 +386,15 @@ AliasMatch ^/commercial/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 # Avant « Alias /commercial/ ».
 Alias /commercial/assets/ ${TARGET_DIR}/public/assets/
 Alias /commercial/ ${TARGET_DIR}/public/commercial/
+# La page du Franchisé Master (03/12/2026, consultant/src/masters.php) : /masterzone/, ouverte par le lien personnel
+# que le siège lui donne (sans mot de passe, comme audit/). Son API juste à côté (le même contrôleur), les fichiers
+# communs du cockpit (assets/ : la carte, le style, le design system) à côté d'elle, avant « Alias /masterzone/ ».
+# Ouverte sous le site du cockpit (${ALIAS_PATH}/masterzone/), elle n'y trouverait pas son API : retour à /masterzone/.
+RedirectMatch 301 ^/masterzone\$ /masterzone/
+RedirectMatch 301 ^${ALIAS_PATH}/masterzone(/.*)?\$ /masterzone\$1
+AliasMatch ^/masterzone/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /masterzone/assets/ ${TARGET_DIR}/public/assets/
+Alias /masterzone/ ${TARGET_DIR}/public/masterzone/
 # Trooper (« Troop »), l'assistant vocal du PDG (28/11/2026) : la page (public/trooper) et son API juste à côté
 # (public/trooper/api/*.php), derrière le mot de passe du siège (cookie du cockpit). Le site du cockpit sert aussi ses
 # fichiers (${ALIAS_PATH}/trooper/, site assemblé) : retour à /trooper/, comme le portail Commercial.

@@ -12,6 +12,7 @@ import { tplAssistantCoachs } from './assistant-coachs-tpl.js';
 import { tplVerification } from './verification-tpl.js';
 import { tplParamProduits } from './produit-parametrage-tpl.js';
 import { tplCatSections } from './categories-sections-tpl.js';
+import { tplMasters } from './masters-tpl.js';
 import { tplCompletude } from './completude-erp-tpl.js';
 import { tplHelpdesk, tplATraiter } from './helpdesk-tpl.js';
 import { tplFil } from './fil-tpl.js';
@@ -65,6 +66,8 @@ const ICO_ECRAN = {
   resultatJour: 'bilan', demandesFranchises: 'messages', controle: 'controle',
   // Franchisés
   ficheFranchise: 'crm', suiviTableau: 'adresse', budget: 'fonds', ventes: 'analyse', audits: 'form',
+  // Franchisés Master
+  masterZones: 'adresse', masterRemu: 'fonds',
   // Vérification
   verifFlux: 'liens', verifMatieres: 'modeles', verifRecettes: 'creer',
   // Produits
@@ -228,7 +231,7 @@ export function render(c, x){
       ${c.isInvendus ? tplInvendus(c, x) : ''}
       ${c.isSvTableau ? tplSvTableau(c, x) : ''}${c.isSvTablette ? tplSvTablette(c, x) : ''}${c.isSvMsp ? tplSvMsp(c, x) : ''}${c.isSvFranchise ? tplSvFranchise(c, x) : ''}${c.isSvAdmin ? tplSvAdmin(c, x) : ''}${c.isSvSources ? tplSvSources(c, x) : ''}
       ${c.isInventaires ? tplInventaires(c, x) : ''}
-      ${c.isVerifR ? tplVerification(c, x) : ''}${c.isParamProd ? tplParamProduits(c, x) : ''}${c.isCatSect ? tplCatSections(c, x) : ''}${c.isCompl ? tplCompletude(c, x) : ''}${c.isHelpdesk ? tplHelpdesk(c, x) : ''}${c.isFil ? tplFil(c, x) : ''}${c.isBench ? tplBenchmark(c, x) : ''}
+      ${c.isVerifR ? tplVerification(c, x) : ''}${c.isParamProd ? tplParamProduits(c, x) : ''}${c.isCatSect ? tplCatSections(c, x) : ''}${c.isMstZ || c.isMstR ? tplMasters(c, x) : ''}${c.isCompl ? tplCompletude(c, x) : ''}${c.isHelpdesk ? tplHelpdesk(c, x) : ''}${c.isFil ? tplFil(c, x) : ''}${c.isBench ? tplBenchmark(c, x) : ''}
       ${c.isVerifFlux ? tplVerifFlux(c, x) : ''}${c.isVerifFuites ? tplVerifFuites(c, x) : ''}${c.isVerifEvol ? tplVerifEvol(c, x) : ''}${c.isVerifMat ? tplVerifMatieres(c, x) : ''}${c.isVerifMouv ? tplVerifMouvements(c, x) : ''}
       ${c.isFF ? tplFF(c, Object.assign({}, x, { sqSt, sqCartes: tplSqCartes })) : ''}${c.isCQM ? tplCQM(c, x) : ''}${c.isFCC ? tplFCC(c, x) : ''}
       ${c.isReporting ? tplReporting(c, x) : ''}

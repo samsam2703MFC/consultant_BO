@@ -339,15 +339,86 @@
       <section class="card">${S.length ? `<div class="table-scroll"><table class="ds-table"><thead><tr><th>Site</th><th>Adresse</th><th>Tournée</th><th>Bureaux</th><th class="num">Sur place</th></tr></thead><tbody>${S.map(ligne).join('')}</tbody></table></div>` : '<div class="lv-vide">Aucun site de livraison. Un site est un point d’arrêt : l’accueil d’un bureau, une lunchroom, une salle.</div>'}
         <div class="pied">Changer la tournée d’un site le déplace d’une tournée à l’autre, dans TF Buddy. Un clic sur un site : son nom, son adresse, son temps sur place.</div></section>`;
   }
+  /** Le nom, l'adresse (TF Buddy propose les adresses), le code postal, la ville, le temps sur place. */
+  const champsSite = () => `<div class="lv-form2">${champ('nom', 'Nom du site', { requis: true, aide: 'Accueil, lunchroom, salle 2…', max: 160 })}${champ('acces', 'Temps sur place (min)', { type: 'number' })}
+      ${champ('adresse', 'Adresse', { requis: true, plein: true, aide: 'Commencez à taper : TF Buddy propose les adresses', max: 500 })}
+      <div class="lv-geo plein" id="lv-geo">${geoBloc()}</div>
+      ${champ('cp', 'Code postal', { max: 20 })}${champ('ville', 'Ville', { max: 200 })}</div>`;
+  /** Un site existant : sa fenêtre (sa tournée se change dans la liste). */
   function fenSite(m) {
-    const B = [['', 'Aucun pour l’instant']].concat(st.D.bureaux.map(b => [b.id, b.nom]));
-    const corps = `<div class="lv-form2">${champ('nom', 'Nom du site', { requis: true, aide: 'Accueil, lunchroom, salle 2…', max: 160 })}${champ('acces', 'Temps sur place (min)', { type: 'number' })}
-        ${champ('adresse', 'Adresse', { requis: true, plein: true, aide: 'Commencez à taper : TF Buddy propose les adresses', max: 500 })}
-        <div class="lv-geo plein" id="lv-geo">${geoBloc()}</div>
-        ${champ('cp', 'Code postal', { max: 20 })}${champ('ville', 'Ville', { max: 200 })}${m.id ? '' : champ('bureau', 'Bureau livré à ce site', { choix: B, plein: true })}</div>
-      <p class="lv-aide">${m.id ? 'Sa tournée se change dans la liste ; ses bureaux, dans Livraison › Bureaux.' : 'Le site se crée sans tournée : choisissez-la ensuite dans la liste.'}</p>`;
-    const retirer = m.id ? `<button type="button" class="btn btn--ghost lv-danger" data-act="s-effacer"${m.busy ? ' disabled' : ''}>Retirer le site</button>` : '';
-    return fenetre(m.id ? 'Le site de livraison' : 'Nouveau site de livraison', corps, pied(m.id ? 'Enregistrer' : 'Créer le site', 's-ok', retirer));
+    const corps = `${champsSite()}<p class="lv-aide">Sa tournée se change dans la liste ; ses bureaux, dans Livraison › Bureaux.</p>`;
+    const retirer = `<button type="button" class="btn btn--ghost lv-danger" data-act="s-effacer"${m.busy ? ' disabled' : ''}>Retirer le site</button>`;
+    return fenetre('Le site de livraison', corps, pied('Enregistrer', 's-ok', retirer));
+  }
+
+  /* « Nouveau site » : un assistant en trois étapes, dans un tiroir à droite qui glisse vers la gauche (validé le 03/12/2026,
+   * panel/docs/maquettes/livraison-assistants/). Le gabarit est celui de « Ajouter un bureau » (.pcl-tir… de clients.css).
+   * Avec une tournée (active seulement), le site en devient le dernier arrêt : un seul envoi à TF Buddy
+   * (delivery-routes/wizard) ; sans tournée, delivery-sites/save. « Créer une tournée » ouvre son assistant par-dessus,
+   * et la tournée créée y est choisie. */
+  const SA_ETAPES = ['Le site', 'Tournée et bureau', 'Récapitulatif'];
+  const SA_AIDES = ['Le nom et l’adresse', 'Le site devient le dernier arrêt de la tournée choisie', 'Le site et sa place dans la tournée, en un seul envoi'];
+  const tourneesActives = () => st.D.tournees.filter(t => t.actif).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const joursTexte = t => t.jours.map(j => JC[j % 7]).join(' ');   // jours ISO (1 lundi … 7 dimanche)
+  function saValide(m) {
+    const f = m.f;
+    if (m.etape === 0) {
+      if (!String(f.nom || '').trim()) { return 'Le nom du site est attendu.'; }
+      if (!String(f.adresse || '').trim()) { return 'L’adresse du site est attendue.'; }
+      if (String(f.acces || '').trim() && !/^\d+$/.test(String(f.acces).trim())) { return 'Le temps sur place : un nombre de minutes.'; }
+    }
+    if (m.etape === 1 && f.tournee && !tourneesActives().some(t => t.id === +f.tournee)) { return 'Cette tournée n’est plus active : choisissez-en une autre.'; }
+    return null;
+  }
+  function tirSite(m) {
+    const f = m.f, E = m.etape, t = f.tournee ? tDe(f.tournee) : null, b = f.bureau ? bDe(f.bureau) : null, nom = String(f.nom || '').trim();
+    let corps;
+    if (E === 0) { corps = champsSite(); }
+    else if (E === 1) {
+      const ligne = (v, on, cases) => `<tr class="row-link${on ? ' is-on' : ''}" data-act="sa-tournee" data-v="${esc(v)}"><td class="lv-radio"><input type="radio" name="lv-sa-t" data-f="tournee" value="${esc(v)}"${on ? ' checked' : ''} aria-label="Tournée"></td>${cases}</tr>`;
+      const T = tourneesActives().map(x => { const h = x.horaires[0];
+        return ligne(x.id, +f.tournee === x.id, `<td><span class="nom"><i style="background:${esc(x.couleur)}"></i>${esc(x.nom)}</span></td><td>${esc(joursTexte(x))}</td>
+          <td>${h ? esc(h.de + ' – ' + h.a) : '<span class="ml-faible">—</span>'}</td><td class="num">${nf(x.sites.length)} ${pl(x.sites.length, 'arrêt', 'arrêts')}</td>`); }).join('');
+      const B = [['', 'Aucun pour l’instant']].concat(st.D.bureaux.map(x => [x.id, x.nom]));
+      corps = `<div><div class="lv-sa-h">La tournée</div><table class="lv-choix"><tbody>
+          ${ligne('', !f.tournee, '<td colspan="4">Aucune pour l’instant<span class="sub">le site se range ensuite dans une tournée, depuis la liste</span></td>')}${T}</tbody></table>
+          <div class="lv-sa-plus"><button type="button" class="btn btn--sm" data-act="sa-tournee-nouvelle"${window.DashClients && window.DashClients.nouvelleTournee ? '' : ' disabled'}>${SVG(ICO.plus)}Créer une tournée</button></div></div>
+        <div><div class="lv-sa-h">Le bureau</div><div class="lv-form2">${champ('bureau', 'Bureau livré à ce site', { choix: B, plein: true })}</div></div>`;
+    } else {
+      const lf = (k, v) => `<div class="lf"><span>${esc(k)}</span><span>${v}</span></div>`;
+      corps = `<div class="lv-recap"><div class="bloc"><h4>Le site</h4>${lf('Nom', esc(nom))}${lf('Adresse', esc(adresse({ adresse: f.adresse, cp: f.cp, ville: f.ville })))}${lf('Sur place', String(f.acces || '').trim() ? esc(String(f.acces).trim()) + ' min' : '<span class="ml-faible">—</span>')}</div>
+        <div class="bloc"><h4>La tournée</h4>${t ? lf('Tournée', esc(t.nom)) + lf('Arrêt', 'le ' + (t.sites.length + 1) + '<sup>e</sup>, le dernier') + lf('Jours', esc(joursTexte(t))) : lf('Tournée', '<span class="ml-faible">aucune pour l’instant</span>')}</div>
+        <div class="bloc"><h4>Le bureau</h4>${lf('Bureau', b ? esc(b.nom) : '<span class="ml-faible">aucun pour l’instant</span>')}</div></div>`;
+    }
+    const sous = E === 0 ? 'un point d’arrêt : l’accueil d’un bureau, une lunchroom, une salle' : E === 1 ? adresse({ adresse: f.adresse, cp: f.cp, ville: f.ville }) : 'rien n’est encore envoyé à TF Buddy';
+    const entre = m.entre ? ' pcl-tir-entre' : '';
+    m.entre = false;
+    return `<div class="pcl-tir-voile"></div>
+      <aside class="pcl-tir pcl-tir-ass lv-tir-ass${entre}" role="dialog" aria-modal="true" aria-label="Nouveau site de livraison">
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">Nouveau site de livraison${E && nom ? ' · ' + esc(nom) : ''}</div><div class="pcl-fmeta">Étape ${E + 1} sur 3 · ${esc(sous)}</div></div>
+          <button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
+        <div class="pcl-stepper">${SA_ETAPES.map((x, i) => `<button type="button" class="${i < E ? 'fait' : i === E ? 'on' : ''}" data-act="sa-aller" data-v="${i}"${i > E ? ' disabled' : ''}><i></i>${i + 1} · ${x}</button>`).join('')}</div>
+        <div class="pcl-tir-corps">${corps}${m.ok ? `<p class="lv-msg ml-ok">${esc(m.ok)}</p>` : ''}${m.err ? `<p class="error">${esc(m.err)}</p>` : ''}</div>
+        <div class="pcl-tir-pied"><button type="button" class="btn btn--ghost" data-act="${E ? 'sa-retour' : 'fermer'}">${E ? 'Retour' : 'Annuler'}</button><span class="pcl-aide" style="flex:1;text-align:center">${esc(SA_AIDES[E])}</span>
+          <button type="button" class="btn btn--primary${m.busy ? ' is-busy' : ''}" data-act="${E === 2 ? 'sa-creer' : 'sa-suivant'}"${m.busy ? ' disabled' : ''}>${E === 2 ? 'Créer le site' : 'Suivant · ' + SA_ETAPES[E + 1]}</button></div></aside>`;
+  }
+  function saCreer() {
+    const m = st.mo, f = m.f, nom = String(f.nom).trim(), t = f.tournee ? tDe(f.tournee) : null;
+    ecrireMo('site', { id: 0, nom, adresse: String(f.adresse).trim(), cp: f.cp, ville: f.ville, acces: String(f.acces || '').trim(), placeId: f.placeId, lat: f.lat, lng: f.lng, bureau: +f.bureau || 0, tournee: t ? t.id : 0 },
+      t ? '« ' + nom + ' » créé : dernier arrêt de la tournée « ' + t.nom + ' ».' : '« ' + nom + ' » créé, sans tournée : choisissez-la dans la liste.');
+  }
+  /** « Créer une tournée » depuis l'étape 2 : l'assistant de Clients, par-dessus ; créée et active, elle est choisie. */
+  function saNouvelleTournee() {
+    const m = st.mo;
+    if (!window.DashClients || !window.DashClients.nouvelleTournee) { return; }
+    const libres = sitesSansTournee().map(s => ({ id: s.id, name: s.nom, address: adresse(s), route_id: null }));
+    window.DashClients.nouvelleTournee({ points: libres, depot: st.D.depot || '', dessus: true, pour: String(m.f.nom || '').trim() || 'le nouveau site', apres: d => {
+      if (st.mo !== m) { charger(true); return; }
+      m.f.tournee = String(d.id); m.err = d.avertissement || null; m.ok = 'Tournée « ' + (d.nom || '') + ' » créée dans TF Buddy et choisie.';
+      charger(true).then(() => {
+        if (st.mo === m && !tourneesActives().some(x => x.id === +d.id)) { m.f.tournee = ''; m.ok = null; m.err = 'La tournée « ' + (d.nom || '') + ' » est créée, mais inactive : elle n’est pas proposée.'; rendre(); }
+      });
+    } });
   }
   function geoBloc() {
     const g = st.geo, etat = g.lecture ? 'recherche des adresses…' : g.statut === 'verifie' ? '✓ adresse vérifiée par TF Buddy' : g.statut === 'manuel' ? 'suggestions indisponibles : saisissez l’adresse à la main' : '';
@@ -502,6 +573,7 @@
     if (m.type === 'tournee') { return fenTournee(m); }
     if (m.type === 'fermeture') { return fenFermeture(m); }
     if (m.type === 'site') { return fenSite(m); }
+    if (m.type === 'site-ass') { return tirSite(m); }
     if (m.type === 'membre') { return fenMembre(m); }
     if (m.type === 'membre-ajout') { return fenAjoutMembre(m); }
     return '';
@@ -512,14 +584,14 @@
     if (!st.el) { return; }
     const zone = st.el.querySelector('.lv-page');
     const actif = document.activeElement, id = actif && zone.contains(actif) && actif.id ? actif.id : null, pos = id && actif.selectionStart != null ? actif.selectionStart : null;
-    const tir = zone.querySelector('.ml-tir'), haut = tir ? tir.scrollTop : null;
+    const TIR = '.ml-tir, .lv-tir-ass .pcl-tir-corps', tir = zone.querySelector(TIR), haut = tir ? tir.scrollTop : null;
     const D = st.D;
     let corps;
     if (!D && !st.err) { corps = '<div class="lv-vide card">Lecture des tournées dans TF Buddy…</div>'; }
     else if (!D || !D.ok) { corps = refus(); }
     else { corps = st.page === 'sites' ? pageSites() : st.page === 'bureaux' ? pageBureaux() : st.page === 'membres' ? pageMembres() : pageTournees(); }
     zone.innerHTML = `<div class="ml">${st.lecture ? '<div class="lv-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
-    const tir2 = zone.querySelector('.ml-tir'); if (tir2 && haut != null) { tir2.scrollTop = haut; }
+    const tir2 = zone.querySelector(TIR); if (tir2 && haut != null) { tir2.scrollTop = haut; }
     if (id) { const i = zone.querySelector('#' + id); if (i) { i.focus(); if (pos != null && i.setSelectionRange) { try { i.setSelectionRange(pos, pos); } catch (e) { /* champ sans curseur */ } } } }
   }
   /** Le module Clients sous la page : sur Bureaux, ce qu'il garde des bureaux ; ailleurs, seulement ses fenêtres
@@ -565,7 +637,13 @@
       case 'f-ok': { const f = m.f; if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) { m.err = 'La date de la fermeture est attendue.'; rendre(); break; }
         ecrireMo('fermeture', { id: m.id || 0, date: f.date, tournee: +f.tournee || 0, type: f.type, raison: f.raison }, 'Fermeture du ' + court(f.date, true) + ' enregistrée dans TF Buddy.'); break; }
       case 'f-effacer': if (window.confirm('Retirer cette fermeture ? La tournée roulera ce jour-là.')) { ecrireMo('fermeture-effacer', { id: m.id }, 'Fermeture retirée de TF Buddy.'); } break;
-      case 's-nouveau': ouvrir('site', { nom: '', adresse: '', cp: '', ville: '', acces: '', bureau: '', placeId: '', lat: null, lng: null }); break;
+      case 's-nouveau': ouvrir('site-ass', { nom: '', adresse: '', cp: '', ville: '', acces: '', bureau: '', tournee: '', placeId: '', lat: null, lng: null }, { etape: 0, entre: true }); break;
+      case 'sa-suivant': { const e = saValide(m); m.err = e; m.ok = null; if (!e) { m.etape += 1; } rendre(); break; }
+      case 'sa-retour': m.err = null; m.ok = null; m.etape = Math.max(0, m.etape - 1); rendre(); break;
+      case 'sa-aller': if (+v <= m.etape) { m.err = null; m.ok = null; m.etape = +v; rendre(); } break;
+      case 'sa-tournee': m.f.tournee = v || ''; m.ok = null; m.err = null; rendre(); break;
+      case 'sa-tournee-nouvelle': saNouvelleTournee(); break;
+      case 'sa-creer': { m.etape = 1; const e = saValide(m); m.etape = 2; if (e) { m.err = e; rendre(); break; } saCreer(); break; }
       case 's-ouvrir': { const s = sDe(id); if (s) { ouvrir('site', { nom: s.nom, adresse: s.adresse, cp: s.cp, ville: s.ville, acces: s.acces == null ? '' : String(s.acces), placeId: '', lat: s.lat, lng: s.lng }, { id: s.id }); } break; }
       case 'geo': geoChoisir(v); break;
       case 's-ok': { const f = m.f;
@@ -612,13 +690,16 @@
     if (!t.dataset.f) { return; }
     const k = t.dataset.f, val = t.type === 'checkbox' ? t.checked : t.value;
     m.f[k] = val;
-    if (m.type === 'site' && k === 'adresse' && ev.type === 'input') { geoChercher(val); }
+    if ((m.type === 'site' || m.type === 'site-ass') && k === 'adresse' && ev.type === 'input') { geoChercher(val); }
+    if (m.type === 'site-ass' && k === 'tournee' && ev.type === 'change') { m.ok = null; m.err = null; rendre(); }
     if ((m.type === 'membre' && k === 'ajBureau') || (m.type === 'membre-ajout' && k === 'bureau')) { if (ev.type === 'change') { if (k === 'ajBureau') { m.f.ajDep = ''; } else { m.f.dep = ''; } rendre(); } }
     if (m.type === 'membre-ajout' && k === 'q' && ev.type === 'input') { rendre(); }
   }
-  // Échap ferme la fenêtre, puis le tiroir (pas quand une fenêtre du module Clients est ouverte : elle a son Échap).
+  // Échap ferme la fenêtre, puis le tiroir (pas quand une fenêtre ou l'assistant de tournée du module Clients est ouvert :
+  // ils ont leur Échap ; ni l'assistant « Nouveau site » passé sa première étape : la croix le ferme).
   document.addEventListener('keydown', ev => {
-    if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el) || document.querySelector('.pcl .confirm')) { return; }
+    if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el) || document.querySelector('.pcl .confirm, .pcl .pcl-tir-t')) { return; }
+    if (st.mo && st.mo.type === 'site-ass' && st.mo.etape > 0) { return; }
     if (st.mo) { if (!st.mo.busy) { st.mo = null; rendre(); } } else if (st.sel) { st.sel = null; rendre(); }
   }, true);
 

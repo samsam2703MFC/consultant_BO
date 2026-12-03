@@ -178,6 +178,19 @@ verifie('« aucune tournée » : chaque tournée du magasin qui l’a le perd (p
 [$p, $e] = livDeplacer($R, $SS, 5, 1);
 verifie('déjà dans la tournée : rien à envoyer', $e === null && $p === []);
 verifie('un site ou une tournée qui n’existe plus : la page se relit', livDeplacer($R, $SS, 77, 1)[1] !== null && livDeplacer($R, $SS, 9, 77)[1] !== null);
+$SS6 = array_values(array_filter($SS, static fn ($x) => $x['id'] !== 6));   // l'arrêt 6 de la tournée du midi ne se lit pas
+verifie('un arrêt de la tournée qui ne se lit pas : rien n’est envoyé (wizard remplacerait tous ses arrêts)', livDeplacer($R, $SS6, 9, 1)[0] === null && livDeplacer($R, $SS6, 5, 0)[0] === null
+    && str_contains((string) livDeplacer($R, $SS6, 9, 1)[1], '« Midi »'));
+
+echo "Un nouveau site, dans sa tournée\n";
+$neuf = ['name' => 'Lunchroom Biopark', 'address' => 'Rue Adrienne Bolland 8', 'postal_code' => '6041', 'city' => 'Gosselies', 'access_minutes' => 5, 'office_id' => 45];
+[$p, $e] = livNouveauSite($R, $SS, 1, $neuf + ['id' => 99, 'version' => 2]);
+verifie('la tournée garde ses arrêts dans l’ordre, le nouveau site en dernier', $e === null && array_column($p['sites'], 'id') === [5, 6] && count($p['sites']) === 3 && $p['rang'] === 3, json_encode($p));
+verifie('le nouveau site part sans id ni version : TF Buddy le crée', $p['sites'][2] === $neuf, json_encode($p['sites'][2]));
+verifie('la tournée envoyée garde sa version et ses réglages', $p['route']['id'] === 1 && $p['route']['version'] === 3 && $p['route']['weekdays'] === [1, 2, 3, 4, 5] && $p['nom'] === 'Midi');
+[$p, $e] = livNouveauSite($R, $SS, 3, $neuf);
+verifie('une tournée inactive : refusée (l’assistant ne la propose pas)', $p === null && str_contains($e, 'plus active'));
+verifie('une tournée qui n’existe plus, ou un arrêt illisible : refusé', livNouveauSite($R, $SS, 77, $neuf)[0] === null && livNouveauSite($R, $SS6, 1, $neuf)[0] === null);
 
 echo "Les horaires d'une tournée\n";
 [$save, $del] = livHorairesPlan(hub()['schedules'], [
@@ -303,6 +316,21 @@ tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 9, 'nom' => 
 wr_livraison('site');
 $sv = ecrit('delivery-sites/save')[0][1] ?? [];
 verifie('un site modifié : son numéro, sa version, son client', $sv['id'] === 9 && $sv['version'] === 4 && $sv['id_client'] === 803 && $sv['address'] === 'rue de l’Industrie 24' && !isset($sv['access_minutes']), json_encode($sv));
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'nom' => 'Lunchroom Biopark', 'adresse' => 'Rue Adrienne Bolland 8', 'cp' => '6041', 'ville' => 'Gosselies', 'acces' => '5', 'bureau' => 45, 'tournee' => 1];
+$r = wr_livraison('site');
+$wz = ecrit('delivery-routes/wizard')[0][1] ?? [];
+verifie('un nouveau site avec sa tournée : un seul envoi, à wizard (pas delivery-sites/save)', ($r['ok'] ?? false) && ($r['tournee'] ?? '') === 'Midi' && ($r['rang'] ?? 0) === 3
+    && count(ecrit('delivery-routes/wizard')) === 1 && ecrit('delivery-sites/save') === [], json_encode([$r, PanelApi::$envois]));
+$dernier = end($wz['sites']);
+verifie('wizard reçoit la tournée et ses arrêts, puis le site avec son bureau, sans id', $wz['route']['id'] === 1 && array_column(array_slice($wz['sites'], 0, 2), 'id') === [5, 6]
+    && !isset($dernier['id']) && $dernier['name'] === 'Lunchroom Biopark' && $dernier['office_id'] === 45 && $dernier['access_minutes'] === 5, json_encode($wz));
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'nom' => 'X', 'adresse' => 'Y', 'tournee' => 3];
+$r = wr_livraison('site');
+verifie('un nouveau site dans une tournée inactive : refusé, la page se relit, rien n’est envoyé', ($r['relire'] ?? false) && ecrit('delivery-routes/wizard') === [] && ecrit('delivery-sites/save') === []);
+tf(); PanelApi::$rep['POST /panel/shops/3/franchise/delivery-routes/wizard'] = [409, ['status' => 'error', 'description' => 'VERSION_CONFLICT']];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'nom' => 'X', 'adresse' => 'Y', 'tournee' => 1];
+$r = wr_livraison('site');
+verifie('TF Buddy refuse (la tournée a changé) : le refus est dit, aucun site créé à part', isset($r['error']) && ecrit('delivery-sites/save') === [], json_encode($r));
 tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'nom' => 'X', 'adresse' => 'Y', 'acces' => '2 h'];
 verifie('un temps sur place illisible : refusé', isset(wr_livraison('site')['error']) && PanelApi::$envois === []);
 tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 10];

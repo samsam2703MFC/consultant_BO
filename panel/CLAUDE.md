@@ -89,7 +89,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   bureaux** (chaque personne : bureaux, département, livrée au bureau, B2B, bloquée). Tout est lu et écrit dans TF Buddy
   (`delivery-routes?date=`, `delivery-hub`, leurs écritures), rien n'est gardé ; les champs des lignes sont ceux du panel
   TF Buddy (dépôt ThaiZu/tfb-panel). Le rail compte ce qui est à corriger (un site sans tournée active, un bureau sans
-  site). Sobre : pas de badge, la couleur du texte dit l'état. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
+  site). Sobre : pas de badge, la couleur du texte dit l'état. **Les créations sont des assistants en tiroir** (03/12/2026,
+  maquette `docs/maquettes/livraison-assistants` validée : « 1 cacher les inactives, 2 dernier arrêt ») : à droite, ils
+  glissent vers la gauche. « Nouveau site » en trois étapes (le site, la tournée et le bureau, le récapitulatif) : seules
+  les tournées actives sont proposées, et le site en devient le dernier arrêt, en un seul `wizard` (un arrêt sans `id` est
+  un site créé ; sans tournée, `delivery-sites/save`). « Nouvelle tournée » et « Créer une tournée » (depuis un bureau ou
+  un site) : un tiroir, par-dessus le premier s'il y en a un. Banc : `docs/maquettes/clients-panel/banc/livraison_sim.php`
   (TF Buddy simulé, avec ses écritures) ; captures `docs/maquettes/rail-livraison/code-*.png`. Tests : `php panel/bin/tests_livraison.php`.
 - **Le transfert de TF Buddy, étape 1** (03/12/2026, maquette `docs/maquettes/rail-transfert-tfb` validée : « B, reprendre,
   3 ok 4 ok ») : le plan reprend, module par module, les écrans du panel TF Buddy qui manquent au dashboard (une maquette,
@@ -199,7 +204,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
   la boutique et **QR vers son webshop obligatoire** (sans adresse, pas de PDF). Rien n'est gardé au panel : le Marketing
   le garde et le compose (v1.26), relayé par `src/catalogues_magasin.php` (`/dashboard/catalogues/bon…`, `/conditions`).
+  **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
+  produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
+  chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
-  dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. Détail : `src/LISEZMOI.md`.
+  dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
+  (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
+  bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
+  ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

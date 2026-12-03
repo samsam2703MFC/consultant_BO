@@ -500,3 +500,7 @@
 2026-12-03T09:39:18Z Trooper : la phrase des agents, le fait seul, sans faute
 2026-12-03T09:43:01Z Clients › Bureaux : « Créer une tournée » depuis « Livré par » (assistant en quatre étapes, la tournée créée dans TF Buddy puis choisie)
 2026-12-03T11:16:05Z Livraison dans le rail : Tournées, Sites de livraison, Bureaux (venu de Clients), Clients des bureaux, tout par TF Buddy ; Commandes lit les tournées et affectations de TF Buddy
+2026-12-03T11:54:31Z Livraison : Nouveau site et Nouvelle tournée en assistants à tiroir ; le site créé en dernier arrêt de sa tournée active (un seul wizard)
+2026-12-03T13:30:05Z Dashboard : l'icône de la vidéo d'explication à côté du titre de chaque page (bouton de lecture Ruby, « Vidéo d'explication · durée » au survol, le clic ouvre la vidéo de la page)
+2026-12-03T13:30:16Z Bon de commande : produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois
+2026-12-03T16:06:16Z Franchisés Master : Zones & cheptels (carte des zones, outils du CRM), Rémunération (critères à paliers, réglages, actions fantômes) et la page du Master /masterzone/ par lien personnel

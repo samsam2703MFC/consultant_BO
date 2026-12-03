@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="fm.css">
+<script src="donnees.js"></script><script src="coque.js"></script>
+<title>F — Rémunération › Réglages (vue marque)</title></head><body><script>
+// Tout ce qui fait la rémunération d'un Master se règle ici : le taux, le poids et les paliers de chaque critère,
+// la valeur d'un magasin et la prime des actions fantômes. Les champs encadrés sont modifiables.
+const sai = (v, suite) => `<span class="saisie">${v}</span>${suite ? ' ' + suite : ''}`;
+const plTxt = (c, s) => (c.k === 'visites' ? `${s} % du cadre` : `≥ ${virg(s)}${c.unite}`);
+const crits = FM.criteres.map((c) => {
+  const der = c.paliers[c.paliers.length - 1][0];
+  const pls = c.paliers.map(([s, p]) => `<span class="pl">${plTxt(c, s)} → <b>${p} %</b></span>`).join('')
+    + `<span class="pl zero">sous ${virg(der)}${c.unite} → 0 %</span><span class="ajout">+ palier</span>`;
+  return `<tr><td><b>${c.nom}</b><small>${c.mesure}</small></td><td>${sai(c.poids, '%')}</td><td style="padding-left:24px"><div class="paliers">${pls}</div></td></tr>`;
+}).join('') + `<tr class="total"><td>Total des poids</td><td class="ok">${FM.criteres.reduce((s, c) => s + c.poids, 0)} %</td><td></td></tr>`;
+const so = M('Sombreffe'), co = M('Corbais'), V = FM.valeur;
+const red = FM.masters.reduce((s, ms) => s + ms.redevance, 0), max = FM.masters.reduce((s, ms) => s + ms.redevanceMax, 0);
+coque('masterRedevances', true, `<div class="titre"><h1>Réglages de la rémunération</h1><span class="ss">pour tous les Masters · chaque changement vaut à partir du mois suivant</span></div>
+<div class="reg"><div>
+<div class="carte"><h3>Les critères et leurs paliers<small>la part de chaque critère dans la redevance</small></h3>
+<table class="t"><thead><tr><th>Critère</th><th>Poids</th><th style="text-align:left;padding-left:24px">Paliers : mesure atteinte → part du poids</th></tr></thead><tbody>${crits}</tbody></table>
+<div class="pied">Le premier palier atteint donne sa part ; sous le dernier, rien. Un critère à un seul palier est en tout ou rien.
+Exemples de novembre : Sombreffe, ${so.taches} % des tâches faites → palier 90 % → ${virg(so.points.taches)} points sur 30 ;
+Corbais, ${co.taches} % → palier 80 % → ${virg(co.points.taches)} sur 30.</div></div>
+<div class="carte" style="margin-top:16px"><h3>Ce qui compte comme une tâche faite</h3>
+<div class="champ"><span>Les tâches comptées</span><b>celles que la marque demande aux magasins (Tâches &amp; contrôles)</b></div>
+<div class="champ"><span>Une tâche est faite quand elle est</span><b><span class="saisie">rendue (photo, note ou statut fait) ▾</span></b></div>
+<div class="champ" style="border-bottom:none"><span>Sur la période</span><b>le mois de la redevance</b></div></div>
+</div><div>
+<div class="carte"><h3>La redevance</h3>
+<div class="champ"><span>Taux</span><b>${sai('1,5', '% du CA HT du mois')}</b></div>
+<div class="champ"><span>Calculée</span><b>${sai('par magasin ▾')}</b></div>
+<div class="champ" style="border-bottom:none"><span>Versée</span><b>chaque mois</b></div></div>
+<div class="carte" style="margin-top:16px"><h3>Les actions fantômes</h3>
+<div class="champ"><span>Valeur d'un magasin</span><b>${sai(virg(V.multiple), '× CA HT annuel')}</b></div>
+<div class="champ"><span>Prime de chaque Master</span><b>${sai(V.primePourMille, '‰ du réseau')}</b></div>
+<div class="champ" style="border-bottom:none"><span>Versée</span><b>${sai('chaque année ▾')}</b></div></div>
+<div class="carte" style="margin-top:16px"><h3>Avec ces réglages<small>novembre 2026</small></h3>
+<div class="champ"><span>Redevances des Masters</span><b>${eur(red)}</b></div>
+<div class="champ"><span>Au taux plein</span><b class="mu">${eur(max)}</b></div>
+<div class="champ" style="border-bottom:none"><span>Prime des actions fantômes</span><b>${eur(V.prime)} × ${FM.masters.length}</b></div></div>
+</div></div>`,
+{ kicker: 'Vue marque · Rémunération', boutons: '<span class="b">Annuler</span><span class="b p">Enregistrer</span>' });
+</script></body></html>
