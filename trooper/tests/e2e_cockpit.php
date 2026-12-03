@@ -146,5 +146,5 @@ ok('l\'assistant : la journée finirait à 106 % de l\'objectif (points 110 / 90
     ($m['questions'][0]['valeur'] ?? null) === 106.0 && ($m['questions'][0]['pct'] ?? null) === 109.0 && ($m['questions'][1]['pct'] ?? null) === 93.3 && ($m['score'] ?? null) === 98.5 && ($m['humeur'] ?? null) === 3
     && str_contains(tr_jauge_texte('assistant-direction'), '[[bilan:h3]]'), json_encode($m, JSON_UNESCAPED_UNICODE));
 $ph = tr_humeur_phrase('assistant-direction', $m, strtotime(date('Y-m-d 14:00:00')));
-ok('sa phrase : « Ça tient, on finirait à 106 % de l\'objectif, encore 5 h d\'ouverture. »', $ph === 'Ça tient, on finirait à 106 % de l\'objectif, encore 5 h d\'ouverture.', $ph);
+ok('sa phrase : « On finirait à 106 % de l\'objectif, encore 5 h d\'ouverture. »', $ph === 'On finirait à 106 % de l\'objectif, encore 5 h d\'ouverture.', $ph);
 echo "\n$ok réussis, $ko échoués\n";
