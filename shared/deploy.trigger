@@ -510,3 +510,4 @@
 2026-12-03T17:07:47Z Franchisés Master : Vue du Master dans le cockpit (le Master choisi dans une liste, sa page /masterzone/)
 2026-12-03T18:05:42Z Franchisés Master : bonus annuel de 0,5 % versé en une fois l'année suivante ; hors zone Master, CA moyen et cible
 2026-12-03T18:18:36Z Franchisés Master : jauges sur le scoring, le bonus et les notes des tâches ; textes réduits au nécessaire
+2026-12-03T18:34:24Z Franchisés Master : toggle des magasins à ouvrir, comptés dans la rémunération prévue du Master au CA prévu

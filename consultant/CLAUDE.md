@@ -55,7 +55,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sur budget, 100 %) sont atteints, magasin par magasin. Le scoring : note Google, % de l'objectif de CA, notes des
   tâches (moyenne sur 5 de `con_tache_jour.note`, une tâche pas faite vaut 0), résultat de la visite de marque
   (`con_visite.score` du protocole, la dernière des 3 mois), 25 chacun, par paliers ; sans mesure, le critère ne compte
-  pas. Hors zone Master (Zones & cheptels) : leur CA moyen par mois et, en gris, la cible (ce qu'un Master toucherait). Scoring partagé cockpit / page du Master : `assets/js/masters-score.js`. Réglages v1 (redevance 1,5 %) ignorés ;
+  pas. Hors zone Master (Zones & cheptels) : leur CA moyen par mois et, en gris, la cible (ce qu'un Master toucherait). Magasins à ouvrir : un toggle (`con_master_magasin.compte`, CA prévu `ca_prevu`, vide : la moyenne du réseau) les compte dans la rémunération prévue du Master (Zones & cheptels), jamais dans la réelle. Scoring partagé cockpit / page du Master : `assets/js/masters-score.js`. Réglages v1 (redevance 1,5 %) ignorés ;
   actions fantômes : un magasin vaut 0,7 × son CA HT
   annuel, chaque Master touche 1 ‰ de la valeur du réseau. Tout se règle (`mastersReglages`). Zones de chalandise des
   magasins : `con_master_chalandise` (le CRM n'a pas de route pour les lire). Page du Master : `public/masterzone/`

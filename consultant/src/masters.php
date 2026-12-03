@@ -57,7 +57,7 @@ declare(strict_types=1);
  *   GET  /masterzone/public?m=&jeton=[&mois=]     son cheptel seul, et le total du réseau
  */
 
-const MST_SCHEMA = 2;
+const MST_SCHEMA = 3;
 const MST_MOIS = 12;                        // la fenêtre du CA moyen et de la valeur : les 12 mois jusqu'au mois demandé
 const MST_GARDE_COURANT = 3600;             // le mois en cours se relit après une heure
 const MST_ORIGINES = ['cercle', 'forme', 'commune', 'province', 'manuel'];
@@ -301,12 +301,17 @@ function mstCalcul(array $p): array
                 'objectifPct' => $budgetPct, 'objectifOk' => $R['seuilObjectif'] <= 0 || ($budgetPct !== null && $budgetPct >= $R['seuilObjectif']), 'enJeu' => null, 'acquis' => null],
             'chalandise' => $p['chalandise'][$sid] ?? []];
     }
-    // Les magasins à ouvrir : sur la carte et dans le cheptel, sans chiffre.
+    // Les magasins à ouvrir : sur la carte et dans le cheptel. Compté (le toggle) : dans la rémunération PRÉVUE du Master,
+    // avec son CA HT prévu par mois, ou la moyenne des magasins ouverts ; jamais dans la rémunération réelle.
+    $ouverts = array_values(array_filter(array_map(static fn ($m) => $m['caMoyen'], $mags), static fn ($v) => $v > 0));
+    $caReseau = $ouverts ? round(array_sum($ouverts) / count($ouverts), 2) : 0.0;
     $prevus = [];
     foreach ($p['prevus'] ?? [] as $x) {
         $pid = 'p' . (int) $x['id'];
+        $saisi = isset($x['ca_prevu']) && $x['ca_prevu'] !== null && $x['ca_prevu'] !== '' ? round((float) $x['ca_prevu'], 2) : null;
         $prevus[] = ['id' => $pid, 'nom' => (string) $x['nom'], 'cp' => (string) $x['cp'], 'adresse' => (string) ($x['adresse'] ?? ''),
-            'ouverture' => $x['ouverture'] ?? null, 'master' => $zone[(string) $x['cp']] ?? null, 'chalandise' => $p['chalandise'][$pid] ?? []];
+            'ouverture' => $x['ouverture'] ?? null, 'master' => $zone[(string) $x['cp']] ?? null, 'chalandise' => $p['chalandise'][$pid] ?? [],
+            'compte' => !empty($x['compte']), 'caPrevu' => $saisi, 'caPrevuEff' => $saisi ?? $caReseau, 'prevuMensuel' => null];
     }
     $prime = round($reseau * $R['primePourMille'] / 1000, 2);
     $masters = [];
@@ -333,6 +338,12 @@ function mstCalcul(array $p): array
             if ($m['score'] !== null) { $scs[] = $m['score']; }
             $moy += $m['caMoyen']; $val += $m['valeur'];
         }
+        $pCa = 0.0; $pMens = 0.0;
+        foreach ($prevus as $i => $q) {
+            if ($q['master'] !== $id || !$q['compte']) { continue; }
+            $prevus[$i]['prevuMensuel'] = round($q['caPrevuEff'] * $taux / 100, 2);
+            $pCa += $q['caPrevuEff']; $pMens += $prevus[$i]['prevuMensuel'];
+        }
         $masters[] = ['id' => $id, 'nom' => (string) $x['nom'], 'email' => $x['email'] ?? null, 'region' => (string) ($x['region'] ?? ''),
             'couleur' => (string) (($x['couleur'] ?? '') ?: MST_COULEURS[max(0, $id - 1) % count(MST_COULEURS)]), 'taux' => $taux, 'tauxPropre' => $propre,
             'depuis' => $x['depuis'] ?? null, 'jeton' => $x['jeton'] ?? null,
@@ -341,9 +352,10 @@ function mstCalcul(array $p): array
             'magasins' => $ids, 'prevus' => array_values(array_map(static fn ($q) => $q['id'], array_filter($prevus, static fn ($q) => $q['master'] === $id))),
             'caHt' => round($ca, 2), 'caMoyen' => round($moy, 2), 'mensuel' => round($mens, 2), 'mensuelMax' => round($max, 2),
             'annuelEnJeu' => round($enJeu, 2), 'annuelAcquis' => round($acquis, 2), 'score' => $scs ? round(array_sum($scs) / count($scs), 1) : null,
+            'prevuCa' => round($pCa, 2), 'prevuMensuel' => round($pMens, 2),
             'valeurCheptel' => round($val, 2), 'partReseau' => $reseau > 0 ? (int) round($val / $reseau * 100) : 0, 'prime' => $prime];
     }
-    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'reglages' => $R, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
+    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'reglages' => $R, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
         'reseau' => ['valeur' => round($reseau, 2), 'ca12' => round($ca12Reseau, 2), 'prime' => $prime, 'magasins' => count($mags)],
         'tachesJours' => $p['tachesJours'] ?? null];
 }
@@ -408,6 +420,11 @@ function mstTables(): void
         maj_le DATETIME NULL,
         KEY idx_mm_cp (cp)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // Schéma 3 (03/12/2026) : un magasin à ouvrir peut compter dans la rémunération prévue du Master (Sam : « un toggle on
+    // off pour le compter dans la rémunération du Master »), avec son CA HT prévu par mois (vide : la moyenne du réseau).
+    $cols = array_column(Db::rows('SHOW COLUMNS FROM con_master_magasin'), 'Field');
+    if (!in_array('compte', $cols, true)) { Db::exec('ALTER TABLE con_master_magasin ADD COLUMN compte TINYINT NOT NULL DEFAULT 0'); }
+    if (!in_array('ca_prevu', $cols, true)) { Db::exec('ALTER TABLE con_master_magasin ADD COLUMN ca_prevu DECIMAL(12,2) NULL'); }
     // Le secret des liens personnels : un par installation, jamais montré.
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = value', ['mastersJeton', json_encode(bin2hex(random_bytes(24)))]);
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersSchema', json_encode(MST_SCHEMA)]);
@@ -595,7 +612,7 @@ function mstDonnees(string $mois): array
 /** Les magasins à ouvrir (con_master_magasin), actifs. */
 function mstPrevus(): array
 {
-    return Db::rows('SELECT id, nom, cp, adresse, ouverture FROM con_master_magasin WHERE actif = 1 ORDER BY nom');
+    return Db::rows('SELECT id, nom, cp, adresse, ouverture, compte, ca_prevu FROM con_master_magasin WHERE actif = 1 ORDER BY nom');
 }
 
 /**
@@ -654,14 +671,21 @@ function mstChampsMagasin(array $b, bool $creation): array
         if ($d !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || strtotime($d) === false)) { return [null, 'ouverture prévue : AAAA-MM ou AAAA-MM-JJ']; }
         $v['ouverture'] = $d === '' ? null : $d;
     }
+    if (array_key_exists('compte', $b)) { $v['compte'] = !empty($b['compte']) ? 1 : 0; }
+    if (array_key_exists('caPrevu', $b)) {
+        $c = $b['caPrevu'];
+        if ($c === null || $c === '') { $v['ca_prevu'] = null; }
+        elseif ((is_int($c) || is_float($c) || (is_string($c) && is_numeric($c))) && (float) $c >= 0 && (float) $c <= 10000000) { $v['ca_prevu'] = round((float) $c, 2); }
+        else { return [null, 'CA HT prévu par mois : un montant de 0 à 10 000 000 €, ou vide']; }
+    }
     return [$v, null];
 }
 
 /** Un magasin à ouvrir, ajouté. */
 function mstAjouterPrevu(array $v): int
 {
-    Db::exec('INSERT INTO con_master_magasin (nom, cp, adresse, ouverture, actif, cree_le) VALUES (?,?,?,?,1,?)',
-        [$v['nom'], $v['cp'], $v['adresse'] ?? '', $v['ouverture'] ?? null, date('Y-m-d H:i:s')]);
+    Db::exec('INSERT INTO con_master_magasin (nom, cp, adresse, ouverture, compte, ca_prevu, actif, cree_le) VALUES (?,?,?,?,?,?,1,?)',
+        [$v['nom'], $v['cp'], $v['adresse'] ?? '', $v['ouverture'] ?? null, $v['compte'] ?? 0, $v['ca_prevu'] ?? null, date('Y-m-d H:i:s')]);
     return (int) Db::pdo()->lastInsertId();
 }
 

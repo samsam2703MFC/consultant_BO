@@ -118,3 +118,7 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   gardée ; seuil à 0 : pas de condition). Le montant versé est celui de décembre ; avant, il est « à ce jour ».
 - **Hors zone Master** (Zones & cheptels) : leur CA moyen par mois, et en gris la cible : ce qu'un Master toucherait au
   taux du réseau s'il prenait ces magasins (hors du total des Masters).
+- **Magasins à ouvrir comptés** (Sam, 03/12/2026 : « mettre un toggle dans les magasins à ouvrir (on/off) pour le
+  compter dans la rémunération du Master ») : allumé, le magasin entre dans la rémunération prévue du Master (Zones &
+  cheptels, chaque mois et par an), au CA HT prévu par mois saisi (vide : la moyenne du réseau) ; éteint, il est montré
+  sans être compté. La rémunération réelle reste celle des ventes.
