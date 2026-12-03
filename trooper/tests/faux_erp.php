@@ -23,4 +23,13 @@ if ($m === 'GET' && $u === '/api/v1/owner/shops') { if ($realm !== 'owner') $rep
 if ($m === 'GET' && $u === '/api/v1/consultant/shops') { if ($realm !== 'consultant') $rep(401, []); $rep(200, ['data' => [['id' => 4, 'name' => 'Halle'], ['id' => 9, 'name' => 'Gosselies']]]); }
 if ($m === 'GET' && $u === '/api/v1/owner/network/dashboard/today') { if ($realm !== 'owner') $rep(401, []); $rep(200, ['data' => ['revenue' => 1234.5, 'target' => 1100]]); }
 if ($m === 'GET' && preg_match('#^/api/v1/consultant/shops/(\d+)/pnl$#', $u, $r)) { if ($realm !== 'consultant') $rep(401, []); $rep(200, ['data' => ['shop' => (int) $r[1], 'margin' => 0.31]]); }
+// La Médiathèque (03/12/2026) : la liste et l'aperçu signé des matériaux actifs, pour tout jeton ; l'image signée.
+if ($m === 'GET' && $u === '/api/v1/media-library') { if ($realm === '') $rep(401, ['code' => 'INVALID_TOKEN']);
+    $rep(200, ['data' => ['items' => [['id' => 12, 'name' => 'Façade Halle', 'type' => 'image', 'tags' => ['halle']], ['id' => 13, 'name' => 'Croissants', 'type' => 'image', 'tags' => []]],
+        'tags' => [['id' => 1, 'name' => 'halle']], 'filtre' => $_GET]]); }
+if ($m === 'GET' && preg_match('#^/api/v1/media-library/(\d+)/preview$#', $u, $r)) { if ($realm === '') $rep(401, ['code' => 'INVALID_TOKEN']);
+    if ($r[1] !== '12') $rep(404, ['error' => 'not found']);
+    $rep(200, ['data' => ['signedUrl' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/signe/12.png?sig=abc', 'expiresIn' => 300]]); }
+if ($m === 'GET' && $u === '/signe/12.png') { $im = imagecreatetruecolor(400, 300); imagefill($im, 0, 0, imagecolorallocate($im, 200, 160, 120));
+    header('Content-Type: image/png'); imagepng($im); exit; }
 $rep(404, ['error' => 'not found']);

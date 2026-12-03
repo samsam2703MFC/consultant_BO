@@ -438,7 +438,7 @@
     $('#puces').innerHTML = p.join('');
     let h = '';
     (q.actions || []).filter(a => a.statut === 'attente').forEach(a => { h += carteAction(a); });
-    h += graphiques(q);
+    h += graphiques(q) + affiches(q);
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
     if (f.equipe) h = carteEquipe(f.equipe) + h;
     $('#sous-bulle').innerHTML = h;
@@ -455,12 +455,19 @@
     const ap = a.apercu || {}, pages = ap.pages || [], p = pages[0] || { nom: 'L\'Atelier By', message: '' }, img = (ap.images || [])[0];
     const autres = pages.slice(1).map(x => esc(x.nom)).join(', ');
     const etat = a.statut === 'attente' ? '' : `<p style="margin:8px 0 0"><b>${a.statut === 'fait' ? '✓ ' : ''}${esc(a.resultat || a.statut)}</b></p>`;
-    return `<div class="carte detail" data-action="${a.id}"><b>Post Facebook${a.statut === 'attente' ? ' à publier' : ''}</b>
-      <div class="fb"><div class="fb-tete"><span class="fb-av">${esc((p.nom || 'A').replace(/^L'Atelier By\s*/i, '').charAt(0) || 'A')}</span><span><b>${esc(p.nom)}</b><small>Maintenant · 🌐</small></span></div>
+    const prog = ap.programme;   // programmé (03/12/2026) : « Programmer le lundi 30/11 à 19:00 »
+    return `<div class="carte detail" data-action="${a.id}"><b>Post Facebook${a.statut === 'attente' ? (prog ? ' à programmer' : ' à publier') : ''}</b>
+      <div class="fb"><div class="fb-tete"><span class="fb-av">${esc((p.nom || 'A').replace(/^L'Atelier By\s*/i, '').charAt(0) || 'A')}</span><span><b>${esc(p.nom)}</b><small>${prog ? esc(prog.texte.replace(/^le /, '')) : 'Maintenant'} · 🌐</small></span></div>
       <p class="fb-txt">${esc(p.message)}</p>${img ? `<img class="fb-img" src="${esc(img)}" alt="" loading="lazy">` : ''}
       <div class="fb-barre"><span>👍 J'aime</span><span>💬 Commenter</span><span>↗ Partager</span></div></div>
       ${autres ? `<small>Aussi sur : ${autres}</small>` : ''}${etat}`
-      + (a.statut === 'attente' ? `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Publier sur Facebook</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div>` : '') + '</div>';
+      + (a.statut === 'attente' ? `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">${prog ? 'Programmer ' + esc(prog.texte) : 'Publier sur Facebook'}</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div>` : '') + '</div>';
+  }
+  // Les affiches A4 de la réponse (outil preparer_affiche, 03/12/2026) : l'aperçu, et le PDF à télécharger.
+  function affiches(q) {
+    return (q.actions || []).filter(a => a.genre === 'affiche').map(a => `<div class="carte detail affiche"><b>${esc((a.affiche && a.affiche.titre) || a.titre)}</b>
+      <a href="api/affiche.php?id=${a.id}&f=pdf" target="_blank" rel="noopener"><img src="api/affiche.php?id=${a.id}&f=png" alt="Aperçu de l'affiche" loading="lazy"></a>
+      <div class="btns"><a class="btn fonce" href="api/affiche.php?id=${a.id}&f=pdf&telecharger=1">Télécharger le PDF (A4)</a></div></div>`).join('');
   }
   // Les graphiques de la réponse (outil graphique, graphique.js).
   function graphiques(q) { return window.TroopGraphique ? (q.actions || []).filter(a => a.genre === 'graphique').map(a => TroopGraphique.carte(a)).join('') : ''; }
@@ -616,7 +623,7 @@
       <p style="font:500 16px/1.5 var(--font-ui)">${esc(q.parole || '')}</p>
       <div class="btns"><button class="btn" data-redire="${q.id}">▶ Réécouter</button></div>
       ${(q.actions || []).filter(a => a.statut === 'attente').map(carteAction).join('')}
-      ${graphiques(q)}
+      ${graphiques(q)}${affiches(q)}
       ${q.detail ? md(q.detail) : ''}
       ${(q.sources || []).length ? '<h2 class="sec">Sources</h2><div class="puces" style="justify-content:flex-start">' + q.sources.map(s => `<span class="puce src">${esc(s)}</span>`).join('') + '</div>' : ''}`);
     $('[data-redire]').onclick = () => { Voix.stop(); Voix.dire(q.parole || '', 'parle'); };

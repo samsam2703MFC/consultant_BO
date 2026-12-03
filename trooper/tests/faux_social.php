@@ -21,14 +21,17 @@ if (($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '') !== 'jeton-social-test') { http_res
 $f = (string) getenv('FAUX_SOCIAL_ETAT');
 $etat = is_file($f) ? (json_decode((string) file_get_contents($f), true) ?: []) : [];
 $etat += ['posts' => [], 'publications' => 0];
-$pages = [['id' => 'marque', 'nom' => "L'Atelier By", 'marque' => true, 'facebook' => true], ['id' => '4', 'nom' => 'Halle', 'marque' => false, 'facebook' => true],
-    ['id' => '5', 'nom' => 'Wavre', 'marque' => false, 'facebook' => false]];
+$pages = [['id' => 'marque', 'nom' => "L'Atelier By", 'marque' => true, 'facebook' => true, 'langues' => ['fr', 'nl']],
+    ['id' => '4', 'nom' => 'Halle', 'marque' => false, 'facebook' => true, 'langues' => ['fr', 'nl']],
+    ['id' => '5', 'nom' => 'Wavre', 'marque' => false, 'facebook' => false, 'langues' => ['fr']],
+    ['id' => '7', 'nom' => 'Ninove', 'marque' => false, 'facebook' => true, 'langues' => ['nl']]];
 $noms = array_column($pages, 'nom', 'id');
 $chemin = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $corps = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $rendre = function (array $p) use ($noms): array {
-    return ['post' => ['id' => $p['id'], 'titre' => $p['titre'], 'statut' => $p['statut'], 'publieLe' => $p['publieLe'] ?? null, 'erreur' => null, 'echecs' => []],
-        'apercu' => ['pages' => array_map(fn($id) => ['id' => $id, 'nom' => $noms[$id], 'message' => str_replace('{ville}', $noms[$id], $p['texte'])], $p['pages']),
+    return ['post' => ['id' => $p['id'], 'titre' => $p['titre'], 'statut' => $p['statut'], 'publieLe' => $p['publieLe'] ?? null,
+            'programmeLe' => $p['programmeLe'] ?? null, 'erreur' => null, 'echecs' => []],
+        'apercu' => ['pages' => array_map(fn($id) => ['id' => $id, 'nom' => $noms[$id], 'message' => str_replace('{ville}', $noms[$id], $id === '7' ? $p['texteNl'] : $p['texte'])], $p['pages']),
             'images' => $p['image'] ? [$p['image']] : []],
         'publiees' => $p['statut'] === 'Publié' ? $p['pages'] : []];
 };
@@ -36,7 +39,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') { echo json_en
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/pages') { echo json_encode(['pages' => $pages]); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts') {
     $id = 'troop-' . (count($etat['posts']) + 1);
-    $p = ['id' => $id, 'titre' => mb_substr((string) $corps['texte'], 0, 60), 'statut' => 'Brouillon', 'texte' => (string) $corps['texte'],
+    $p = ['id' => $id, 'titre' => mb_substr((string) ($corps['texte'] ?? $corps['texteNl']), 0, 60), 'statut' => 'Brouillon', 'texte' => (string) ($corps['texte'] ?? ''),
+        'texteNl' => (string) ($corps['texteNl'] ?? ''),
         'image' => (string) ($corps['image'] ?? ''), 'pages' => (array) ($corps['pages'] ?? ['marque'])];
     // Comme le vrai module : un visuel en data: est écrit en fichier ; l'aperçu donne son adresse publique.
     if (str_starts_with($p['image'], 'data:')) { $etat['visuels'][] = $p['image']; $p['image'] = 'https://social.test/uploads/202611/' . count($etat['visuels']) . '.png'; }
@@ -47,6 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && preg_match('#^/integration/posts/(troop-\d+)/publier$#', $chemin, $m) && isset($etat['posts'][$m[1]])) {
     $p = &$etat['posts'][$m[1]];
     if ($p['statut'] !== 'Publié') { $p['statut'] = 'Publié'; $p['publieLe'] = date('c'); $etat['publications']++; }
+    file_put_contents($f, json_encode($etat));
+    echo json_encode($rendre($p)); exit;
+}
+// Programmer (comme le vrai module : un brouillon, une date et une heure à venir) ; compté à part, rien n'est publié.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && preg_match('#^/integration/posts/(troop-\d+)/programmer$#', $chemin, $m) && isset($etat['posts'][$m[1]])) {
+    $p = &$etat['posts'][$m[1]];
+    $t = strtotime(($corps['date'] ?? '') . ' ' . ($corps['heure'] ?? ''));
+    if (!$t || $t < time() + 300) { http_response_code(422); echo json_encode(['error' => 'l’heure doit être à venir']); exit; }
+    $p['statut'] = 'Programmé'; $p['programmeLe'] = $corps['date'] . ' ' . $corps['heure'];
+    $etat['programmations'] = ($etat['programmations'] ?? 0) + 1;
     file_put_contents($f, json_encode($etat));
     echo json_encode($rendre($p)); exit;
 }

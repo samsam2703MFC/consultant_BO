@@ -31,6 +31,8 @@ putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
 putenv('TROOPER_SOCIAL_URL=http://127.0.0.1:18935');
 putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
 putenv('TROOPER_DS_URL=http://127.0.0.1:18935/');
+putenv('TROOPER_ERP_URL=http://127.0.0.1:18936/api/v1');
+putenv("FAUX_ERP_JOURNAL=$tmp/erp.jsonl");
 putenv('TROOPER_MARKETING_URL=http://127.0.0.1:18935');
 putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
@@ -38,6 +40,8 @@ $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", __DIR__ . '/faux_claude.ph
 $serv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], [1 => ['file', "$tmp/site.log", 'a'], 2 => ['file', "$tmp/site.log", 'a']], $p2, $site, null);
 usleep(600000);
 $social = proc_open([PHP_BINARY, '-S', '127.0.0.1:18935', __DIR__ . '/faux_social.php'], [1 => ['file', "$tmp/social.log", 'a'], 2 => ['file', "$tmp/social.log", 'a']], $p5, null, null);
+$ferp = proc_open([PHP_BINARY, '-S', '127.0.0.1:18936', __DIR__ . '/faux_erp.php'], [1 => ['file', "$tmp/erp.log", 'a'], 2 => ['file', "$tmp/erp.log", 'a']], $p6, null, null);
+register_shutdown_function(fn() => proc_terminate($ferp));
 register_shutdown_function(function () use ($faux, $serv, $social, $tmp) { proc_terminate($faux); proc_terminate($serv); proc_terminate($social); exec('rm -rf ' . escapeshellarg($tmp)); });
 $requetes = function () use ($journal): array { return is_file($journal) ? array_map(fn($l) => json_decode($l, true), file($journal, FILE_IGNORE_NEW_LINES)) : []; };
 
@@ -410,6 +414,35 @@ $af2 = (int) tr_val("SELECT id FROM ai_tro_actions WHERE genre = 'facebook' ORDE
 ok('le bouton « Publier sur Facebook » : publié sur la page de la marque', $c === 200 && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [$af2]) === 'fait'
     && str_contains((string) tr_val('SELECT resultat FROM ai_tro_actions WHERE id = ?', [$af2]), "L'Atelier By") && ($fbEtat()['publications'] ?? 0) === 2);
 
+// 03/12/2026 (Sam : « ça doit être le Trooper », devant la fermeture de Halle annoncée à la main) : la langue de la Page,
+// la programmation, l'affiche A4.
+[$tn, $en] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Fermé lundi', 'pages' => ['Ninove']], []);
+ok('une Page flamande (néerlandais seul) sans texte en néerlandais : refusé, il dit pourquoi', $en && str_contains($tn, 'publie en néerlandais'), $tn);
+$demain = date('Y-m-d', time() + 86400);
+[$tn, $en] = tr_outil_executer('preparer_post_facebook', (object) ['texte_nl' => 'Gesloten op maandag', 'pages' => ['Ninove'], 'date' => date('Y-m-d', time() - 86400), 'heure' => '19:00'], []);
+ok('programmer dans le passé : refusé', $en && str_contains($tn, 'passé'), $tn);
+[$tn, $en] = tr_outil_executer('preparer_post_facebook', (object) ['texte_nl' => 'Gesloten op maandag', 'pages' => ['Ninove'], 'date' => $demain], []);
+ok('programmer sans l\'heure : refusé', $en && str_contains($tn, 'HH:MM'), $tn);
+$qn = tr_inserer('ai_tro_questions', ['texte' => 'annonce la fermeture de Ninove, programme le post demain à 19 h', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tn, $en] = tr_outil_executer('preparer_post_facebook', (object) ['texte_nl' => 'Gesloten op maandag', 'pages' => ['Ninove'], 'date' => $demain, 'heure' => '19:00'], ['question_id' => $qn]);
+$an = tr_un("SELECT * FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+ok('préparé avec une date : un brouillon, RIEN de programmé ni de publié, la langue de la Page dite', !$en && str_contains($tn, 'RIEN n\'est programmé') && str_contains($tn, 'Ninove : nl')
+    && $an['statut'] === 'attente' && ($fbEtat()['programmations'] ?? 0) === 0 && str_contains($an['titre'], 'programmé le'), $tn);
+[$c, , $jn] = $http('GET', "questions.php?id=$qn");
+$apn = $jn['question']['actions'][0]['apercu'] ?? [];
+ok('l\'écran reçoit l\'aperçu en néerlandais et la date (« Programmer le … à 19:00 »)', $c === 200 && ($apn['pages'][0]['message'] ?? '') === 'Gesloten op maandag'
+    && ($apn['programme']['date'] ?? '') === $demain && str_ends_with((string) ($apn['programme']['texte'] ?? ''), 'à 19:00'), json_encode($apn));
+[$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => (int) $an['id']]);
+ok('le bouton « Programmer » : programmé au module Social, rien publié maintenant', $c === 200 && tr_val('SELECT statut FROM ai_tro_actions WHERE id = ?', [(int) $an['id']]) === 'fait'
+    && str_contains((string) tr_val('SELECT resultat FROM ai_tro_actions WHERE id = ?', [(int) $an['id']]), 'Programmé sur Facebook : Ninove')
+    && ($fbEtat()['programmations'] ?? 0) === 1 && ($fbEtat()['publications'] ?? 0) === 2);
+$qp = tr_inserer('ai_tro_questions', ['texte' => 'ok programme-le', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Fermé lundi', 'texte_nl' => 'Gesloten maandag', 'pages' => ['Halle'], 'date' => $demain, 'heure' => '18:30'], ['question_id' => $qn]);
+$ap2 = (int) tr_val("SELECT id FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+[$tp, $ep] = tr_outil_executer('publier_post_facebook', (object) ['action' => $ap2], ['question_id' => $qp]);
+ok('« programme-le » en toutes lettres : programmé (pas publié)', !$ep && str_contains($tp, 'Programmé sur Facebook : Halle') && str_contains($tp, 'à 18:30')
+    && ($fbEtat()['programmations'] ?? 0) === 2 && ($fbEtat()['publications'] ?? 0) === 2, $tp);
+
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/bilan', 'parametres' => ['periode' => 'mois', 'forcer' => '1']], []);
 ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/integration/posts'], []);
@@ -515,6 +548,54 @@ ok('une image venue d\'ailleurs que le design system, la médiathèque ou le cat
 ok('rien d\'actif dans un visuel (script) : refusé', $ev && str_contains($tv, 'élément refusé'), $tv);
 [$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace('0 0 1080 1350', '0 0 800 800', $svgOk)], []);
 ok('un format hors design system : refusé', $ev && str_contains($tv, 'format refusé'), $tv);
+// L'affiche A4 (03/12/2026)
+$svgA4 = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1754"><rect width="1240" height="1754" fill="#F5EFE4"/>'
+    . '<text x="620" y="700" text-anchor="middle" font-family="GC VANK" font-size="110" fill="#8D1D2C">GESLOTEN</text>'
+    . '<text x="620" y="820" text-anchor="middle" font-family="Gotham Light" font-size="60" fill="#8D1D2C">Fermé · maandag 30.11</text>'
+    . '<image href="logo-fonce" x="470" y="1560" width="300" height="51"/></svg>';
+ok('Troop a l\'outil d\'affiche', in_array('preparer_affiche', array_column(tr_outils('troop'), 'name'), true));
+$qa = tr_inserer('ai_tro_questions', ['texte' => 'fais l\'affiche A4 de la fermeture', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => $svgA4, 'titre' => 'Halle — fermé le 30/11'], ['question_id' => $qa]);
+$aa = tr_un("SELECT * FROM ai_tro_actions WHERE genre = 'affiche' ORDER BY id DESC LIMIT 1");
+$pa = json_decode((string) ($aa['params'] ?? '{}'), true) ?: [];
+$pdfA = (string) @file_get_contents(tr_donnees() . '/' . ($pa['fichier'] ?? 'x') . '.pdf');
+$pngA = (string) @file_get_contents(tr_donnees() . '/' . ($pa['fichier'] ?? 'x') . '.png');
+$dimA = $pngA !== '' ? getimagesizefromstring($pngA) : false;
+// la taille de la page : dans un flux compressé du PDF (rsvg-convert)
+$mediaBox = function (string $pdf): string {
+    preg_match_all('#stream\r?\n(.*?)endstream#s', $pdf, $mm);
+    foreach (array_merge([$pdf], array_map(fn($x) => (string) @gzuncompress($x), $mm[1])) as $t) if (preg_match('#/MediaBox\s*\[\s*([^\]]+?)\s*\]#', $t, $m)) return $m[1];
+    return '';
+};
+ok('l\'affiche : vérifiée au design system, rendue en PDF A4 (595 × 842 pt) et en aperçu 1240 × 1754, rien envoyé', !$ea && $aa && $aa['statut'] === 'fait'
+    && str_starts_with($pdfA, '%PDF') && $mediaBox($pdfA) === '0 0 595.275591 841.889764' && $dimA && $dimA[0] === 1240 && $dimA[1] === 1754, $ta);
+[$c, $corpsA] = $http('GET', 'affiche.php?id=' . (int) $aa['id'] . '&f=pdf');
+ok('elle se télécharge (PDF)', $c === 200 && str_starts_with((string) $corpsA, '%PDF'), (string) $c);
+[$c, , $ja] = $http('GET', "questions.php?id=$qa");
+ok('l\'écran la reçoit avec la réponse (titre, aperçu)', $c === 200 && ($ja['question']['actions'][0]['affiche']['titre'] ?? '') === 'Halle — fermé le 30/11', json_encode($ja['question']['actions'] ?? null));
+[$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => $svgOk], []);
+ok('une affiche hors format A4 : refusée', $ea && str_contains($ta, '0 0 1240 1754'), $ta);
+[$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => str_replace('GC VANK', 'Comic Sans MS', $svgA4)], []);
+ok('une affiche hors design system : refusée', $ea && str_contains($ta, 'police hors design system'), $ta);
+// La Médiathèque de l'ERP (03/12/2026), en lecture
+ok('Troop a la Médiathèque de l\'ERP', in_array('mediatheque_erp', array_column(tr_outils('troop'), 'name'), true));
+[$tm, $em] = tr_outil_executer('mediatheque_erp', (object) [], []);
+ok('sans jeton de l\'ERP : il le dit, rien n\'est appelé', $em && str_contains($tm, 'pas de jeton'), $tm);
+$GLOBALS['TR_SESSION'] = ['id' => 0, 'realm' => 'admin', 'jeton' => tr_chiffrer('tok-admin-1'), 'renouvellement' => tr_chiffrer('ref-admin'), 'jeton_expire' => time() + 600];
+[$tm, $em] = tr_outil_executer('mediatheque_erp', (object) ['parametres' => ['search' => 'halle']], []);
+$je = array_map(fn($l) => json_decode($l, true), file("$tmp/erp.jsonl", FILE_IGNORE_NEW_LINES));
+ok('la liste, avec le jeton de l\'ERP de la personne (jamais rendu à Claude), filtres passés', !$em && str_contains($tm, 'Façade Halle') && str_contains($tm, '"search":"halle"')
+    && !str_contains($tm, 'tok-admin') && end($je)['auth'] === 'Bearer tok-admin-1' && str_starts_with(end($je)['u'], '/api/v1/media-library?'), $tm);
+[$tm, $em] = tr_outil_executer('mediatheque_erp', (object) ['id' => '12'], []);
+ok('le lien signé d\'aperçu d\'un matériau', !$em && str_contains($tm, '/signe/12.png?sig=abc') && str_contains($tm, 'erp-media:12'), $tm);
+[$tm, $em] = tr_outil_executer('mediatheque_erp', (object) ['id' => '../admin/media-library'], []);
+ok('rien d\'autre que les deux routes de lecture (jamais /admin/media-library)', $em && !str_contains(implode('', array_column(array_map(fn($l) => json_decode($l, true), file("$tmp/erp.jsonl", FILE_IGNORE_NEW_LINES)), 'u')), 'admin/media'), $tm);
+[$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => str_replace('<image href="logo-fonce"', '<image href="erp-media:12" x="320" y="900" width="600" height="450"/><image href="logo-fonce"', $svgA4), 'titre' => 'Avec la façade'], []);
+ok('une photo de la Médiathèque dans l\'affiche (erp-media:<id>) : récupérée par son lien signé et rendue', !$ea, $ta);
+[$ta, $ea] = tr_outil_executer('preparer_affiche', (object) ['visuel' => str_replace('<image href="logo-fonce"', '<image href="erp-media:99" x="0" y="0" width="10" height="10"/><image href="logo-fonce"', $svgA4)], []);
+ok('un matériau inconnu : refusé', $ea && str_contains($ta, 'matériau 99'), $ta);
+unset($GLOBALS['TR_SESSION']);
+ok('les photos du site de la marque sont admises, pas les autres', tr_visuel_hote_admis('atelierby.be') && tr_visuel_hote_admis('www.latelierby.be') && !tr_visuel_hote_admis('atelierby.be.example.com'));
 
 echo "Une mission en vrais processus\n";
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission en vrai']);

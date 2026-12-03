@@ -162,13 +162,18 @@ function tr_outils(string $role): array {
             tr_o('social_lire', "Lit le module Social & Ads du Marketing, en lecture (GET, jeton de service) : /state (posts, publicités, campagnes, formulaires, boutiques, réglages), /shops, /meta/calendriers?du=&au= (publications des Pages, 100 jours au plus), /meta/post-stats?id=&compte=, /commentaires, /messages, /google (avis), /pub/meilleurs, /pub/demandes, /repost, /bilan?periode=semaine|mois, /operations, /suivi/abonnes, /instagram/grille, /instagram/abonnes, /darkposts/commentaires, /meta/campagnes, /meta/portefeuille, /catalogue/offres, /kit, /mediatheque, /audit/api, /shops/api.",
                 ['chemin' => $s('chemin après /api/v1/social, ex. /bilan'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
             tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles), lu à sa source (le module Social). À lire AVANT de composer un visuel : seul ce qu'il contient est admis.", []),
-            tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Le visuel : compose-le en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme.",
-                ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais, si la Page est bilingue (facultatif)'),
+            tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Le visuel : compose-le en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme. LANGUE : chaque Page publie dans ses langues (les magasins flamands — Halle… — en néerlandais) : texte_nl pour eux, en bon néerlandais. PROGRAMMER : date et heure (« publie lundi à 19 h ») ; il part à l'heure dite une fois que le PDG a confirmé. Photos et dessins du site de la marque (atelierby.be : façades des magasins, produits — landing_lire r=all) admis dans le visuel ; adresse et téléphone du magasin : landing_lire.",
+                ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais : obligatoire pour une Page flamande (Halle…), en plus du français pour une Page bilingue'),
+                 'date' => $s('pour PROGRAMMER : la date, AAAA-MM-JJ (facultatif ; sans date, publié quand le PDG confirme)'), 'heure' => $s('pour programmer : l\'heure, HH:MM'),
                  'visuel' => $s('le visuel en SVG complet, au design system (viewBox 0 0 1080 1350 de préférence) ; facultatif'),
                  'image' => $s('ou : adresse https d\'une photo existante (facultatif)'), 'lien' => $s('lien à mettre sous le post (facultatif)'),
                  'pages' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'noms des magasins (« Halle ») ; vide = la page de la marque'],
-                 'titre' => $s('titre court, pour le calendrier')], ['texte']),
-            tr_o('publier_post_facebook', "Publie MAINTENANT un post Facebook préparé (action en attente). SEULEMENT quand le PDG le demande en toutes lettres dans son dernier message (« poste-le », « publie-le ») : jamais de toi-même, jamais sur un « ok » vague. Sinon, il le publie lui-même avec le bouton de l'écran.",
+                 'titre' => $s('titre court, pour le calendrier')], []),
+            tr_o('mediatheque_erp', "La Médiathèque de l'ERP (TFBuddy) : les photos et vidéos ACTIVES du réseau, en lecture. Sans id : la liste et ses tags (filtres de l'ERP en paramètres : recherche, tag, type, page…) ; avec id : un lien signé d'aperçu, temporaire. Pour en mettre une dans un visuel ou une affiche : <image href=\"erp-media:<id>\" …/> (le serveur la récupère). Rien ne s'y dépose, rien ne s'y archive.",
+                ['id' => $s('l\'id d\'un matériau (facultatif) : son lien d\'aperçu'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], []),
+            tr_o('preparer_affiche', "Compose une AFFICHE A4 à imprimer (vitrine, comptoir : fermeture, événement, nouveauté) : SVG au design system SEULEMENT (lis design_system_visuels d'abord), viewBox 0 0 1240 1754 (A4) ; le serveur la vérifie comme un visuel, la rend en PDF A4 et en aperçu, le PDG la voit sous ta réponse et la télécharge. Rien n'est imprimé ni envoyé. Photos de la Médiathèque de l'ERP (mediatheque_erp, <image href=\"erp-media:<id>\"/>) et du site de la marque (atelierby.be, landing_lire r=all) admises ; l'adresse et le téléphone du magasin : landing_lire. Bilingue pour un magasin flamand (néerlandais d'abord). Marges de 60 au moins, textes lisibles de loin.",
+                ['visuel' => $s('l\'affiche en SVG complet, viewBox 0 0 1240 1754'), 'titre' => $s('titre court (« Halle — fermé le 30/11 »)')], ['visuel']),
+            tr_o('publier_post_facebook', "Publie MAINTENANT un post Facebook préparé (action en attente) — ou le PROGRAMME, s'il a été préparé avec une date. SEULEMENT quand le PDG le demande en toutes lettres dans son dernier message (« poste-le », « publie-le », « programme-le ») : jamais de toi-même, jamais sur un « ok » vague. Sinon, il le fait lui-même avec le bouton de l'écran.",
                 ['action' => ['type' => 'integer', 'description' => 'le numéro du post (#) donné par preparer_post_facebook']], ['action']),
         ]);
     }
@@ -445,6 +450,8 @@ function tr_outil_statut(string $nom, $in): array {
         'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
         'graphique' => ['idee', 'Je dessine le graphique : ' . ($d['titre'] ?? '')],
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
+        'preparer_affiche' => ['idee', 'Je compose l\'affiche'],
+        'mediatheque_erp' => ['cherche', 'Je fouille la Médiathèque de l\'ERP'],
         'design_system_visuels' => ['lit-code', 'Je relis le design system'],
         'social_lire' => ['lit-code', 'Je lis le module Social'],
         'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
@@ -646,6 +653,10 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return [tr_ds_texte(), false];
             case 'preparer_post_facebook':
                 return tr_fb_preparer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true), $ctx);
+            case 'mediatheque_erp':
+                return tr_mediatheque_lire(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
+            case 'preparer_affiche':
+                return tr_affiche_preparer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true), $ctx);
             case 'publier_post_facebook': {
                 // La garde du serveur : le PDG l'a demandé en toutes lettres dans SA dernière question.
                 if (!tr_fb_demande_explicite(isset($ctx['question_id']) ? (int) $ctx['question_id'] : null))

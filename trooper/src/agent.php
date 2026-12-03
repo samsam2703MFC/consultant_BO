@@ -506,7 +506,9 @@ function tr_question(int $id): ?array {
         $a['requete'] = isset($p['methode']) ? $p['methode'] . ' ' . $p['chemin'] : '';
         $a['numero'] = (string) ($p['numero'] ?? '');
         $a['message'] = (string) ($p['message'] ?? '');
-        if ($a['genre'] === 'facebook') $a['apercu'] = ['pages' => (array) ($p['pages'] ?? []), 'images' => (array) ($p['images'] ?? [])];
+        if ($a['genre'] === 'facebook') $a['apercu'] = ['pages' => (array) ($p['pages'] ?? []), 'images' => (array) ($p['images'] ?? []),
+            'programme' => !empty($p['programme']) ? ['date' => $p['programme']['date'], 'heure' => $p['programme']['heure'], 'texte' => tr_fb_quand($p['programme'])] : null];
+        if ($a['genre'] === 'affiche') $a['affiche'] = ['titre' => (string) ($p['titre'] ?? ''), 'ko' => (int) ($p['ko'] ?? 0)];
         if ($a['genre'] === 'graphique') $a['graphique'] = $p;
         unset($a['params']);
     }
