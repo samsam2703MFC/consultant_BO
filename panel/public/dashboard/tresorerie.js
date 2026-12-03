@@ -363,13 +363,17 @@
     return `<nav class="tr-ong">${L.map(([k, l]) => `<button type="button" data-tra="onglet:${esc(k)}" class="${E.onglet === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</nav>`;
   }
 
+  /** La vidéo d'explication de la page, à côté du titre (03/12/2026, comme la barre de titre du dashboard) : la place
+   * que tutos.js remplit (DashTutos.lien). */
+  function titreTuto() { return `<span class="db-tu-vid" data-vue="tresorerie">${window.DashTutos && window.DashTutos.lien ? window.DashTutos.lien('tresorerie') : ''}</span>`; }
+
   function corps() {
     const S = E;
     const X = extraActif();
     if (X) {
       if (!S.libPlan && S.R && S.data) { const C0 = calcul(S.data, S.R, jourUTC()), a0 = C0.W[0].annee; S.libPlan = 'Plan ' + (a0 === C0.anT ? a0 : a0 + '-' + C0.anT); }
       return `<div class="tr"><header class="tr-hd"><div class="tr-hd-g"><div class="tr-sur">Trésorerie · ${esc(ctx.nomShop || '')}</div>
-        <h2 class="tr-h1">${esc(X.titre || X.nom || '')}</h2>${X.sous ? `<div class="tr-sous">${esc(X.sous)}</div>` : ''}</div></header>
+        <div class="db-vt-l"><h2 class="tr-h1">${esc(X.titre || X.nom || '')}</h2>${titreTuto()}</div>${X.sous ? `<div class="tr-sous">${esc(X.sous)}</div>` : ''}</div></header>
         ${navOnglets(S.libPlan)}<div data-tretat>${bandeauEtat()}</div><div data-trext="${esc(X.cle)}"></div></div>`;
     }
     if (!S.R || !S.data) {
@@ -381,7 +385,7 @@
     S.libPlan = 'Plan ' + (an0 === an1 ? an0 : an0 + '-' + an1);
     let h = `<div class="tr">`;
     h += `<header class="tr-hd"><div class="tr-hd-g"><div class="tr-sur">Trésorerie · ${esc(ctx.nomShop || '')}</div>
-      <h2 class="tr-h1">Plan de trésorerie</h2>
+      <div class="db-vt-l"><h2 class="tr-h1">Plan de trésorerie</h2>${titreTuto()}</div>
       <div class="tr-sous">Semaine par semaine, du lundi ${esc(dLong(W[0].ms))} au dimanche ${esc(dLong(W[N - 1].dimanche))} · Montants en € TTC</div></div></header>`;
     h += navOnglets(S.libPlan);
     h += `<div data-tretat>${bandeauEtat()}</div>`;
