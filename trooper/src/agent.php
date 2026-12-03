@@ -95,8 +95,8 @@ function tr_messages_photos(array $msgs): array {
         // les photos des magasins (outil photos_taches) : leur adresse signée expire ; hors du tour en cours, un rappel
         if ($derniere !== null && $k < $derniere) foreach ($m->content as $b) {
             if (!is_object($b) || ($b->type ?? '') !== 'tool_result' || !is_array($b->content ?? null)) continue;
-            foreach ($b->content as $j => $c) if (is_object($c) && ($c->type ?? '') === 'image' && (($c->source->type ?? '') === 'url'))
-                $b->content[$j] = (object) ['type' => 'text', 'text' => '(photo regardée plus tôt)'];
+            foreach ($b->content as $j => $c) if (is_object($c) && ($c->type ?? '') === 'image' && in_array(($c->source->type ?? ''), ['url', 'base64'], true))
+                $b->content[$j] = (object) ['type' => 'text', 'text' => ($c->source->type ?? '') === 'base64' ? '(rendu regardé plus tôt)' : '(photo regardée plus tôt)'];
         }
     }
     return $msgs;
