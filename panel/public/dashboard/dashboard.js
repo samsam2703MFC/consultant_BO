@@ -10856,7 +10856,8 @@
     return { c: 'att', lib: 'Envoyée · en attente' };
   }
   /** Les réclamations de produits : celles sans matière ou au motif brut « delivery_issue » sont dans Hors produit (03/12/2026). */
-  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes.filter(l => l.idMatiere && l.motifCode !== 'delivery_issue') : []; }
+  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes.filter(l => l.type ? l.type === 'produit' : l.idMatiere && l.motifCode !== 'delivery_issue') : []; }
+  const RC_COMP = { CREDIT_NOTE: 'note de crédit', REPLACEMENT: 'remplacement', REFUND: 'remboursement', DISCOUNT: 'remise', NONE: 'aucune' };
 
   function rcCarte(l) {
     const e = rcEtat(l), j = rcJours(l.le);
@@ -10876,9 +10877,16 @@
     if (l.montant) { bouts.push(fE(l.montant)); }
     bouts.push(nPh ? '' + rcPl(nPh, 'photo') : 'sans photo');
     const tx = rcPremiere(l.texte);
-    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e.c}">${esc(e.lib)}</span><span class="d">${esc(fD(l.le))}${l.id ? ' · n° ' + l.id : ''}</span></div>
+    // Le détail du panel (§16 de l'audit D) : la clé, la commande, le SKU, la suite donnée, les pièces jointes du panel.
+    const suite = [l.qteAcceptee != null ? nf(l.qteAcceptee, l.qteAcceptee % 1 ? 1 : 0) + ' accepté' + (l.qteAcceptee > 1 ? 's' : '') : '',
+      l.compensation ? 'compensation : ' + esc(RC_COMP[String(l.compensation).toUpperCase()] || String(l.compensation).toLowerCase().replace(/_/g, ' ')) : '',
+      l.action ? 'demandé : ' + esc(RC_COMP[String(l.action).toUpperCase()] || String(l.action).toLowerCase().replace(/_/g, ' ')) : ''].filter(Boolean);
+    const pieces = Array.isArray(l.pieces) ? l.pieces : [];
+    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e.c}">${esc(e.lib)}</span><span class="d">${esc(fD(l.le))}${l.cle ? ' · ' + esc(l.cle) : l.id ? ' · n° ' + l.id : ''}</span></div>
       <b class="ref">${esc(l.reference || 'Réclamation')}</b><div class="l2">${bouts.join(' · ')}</div>
-      ${tx ? `<div class="tx">${esc(tx)}</div>` : ''}
+      <div class="l2">${[l.fournisseur ? esc(l.fournisseur) : '', l.commande ? 'commande ' + esc(l.commande) : '', l.sku ? 'SKU ' + esc(l.sku) : ''].filter(Boolean).join(' · ')}</div>
+      ${suite.length ? `<div class="l2">${suite.join(' · ')}</div>` : ''}${l.resolution ? `<div class="tx">${esc(l.resolution)}</div>` : ''}
+      ${tx ? `<div class="tx">${esc(tx)}</div>` : ''}${pieces.length ? `<div class="l2">${pieces.map(x => `<button class="rc-lien" data-rcpiece="${esc(x.uuid)}">${esc(x.nom || 'pièce jointe')}</button>`).join(' · ')}</div>` : ''}
       ${P.length ? `<div class="rc-vign">${P.map(c => `<a href="../${esc(c)}" target="_blank" rel="noopener"><img src="../${esc(c)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}${rep}</div>`;
   }
 
@@ -10904,10 +10912,12 @@
   }
   function rcLivraison(F, R) {
     const L = rcLivraisons(F, rcMatiere(F, R));
-    return L.find(l => String(l.id) === String(R.livraison)) || L[0] || null;
+    // Une livraison demandée (« réclamer » depuis Reçues, ou choisie) : elle, ou aucune. Sans demande : la plus récente reçue.
+    if (R.livraison != null && R.livraison !== '') { return L.find(l => String(l.id) === String(R.livraison)) || null; }
+    return L[0] || null;
   }
   function rcLivLib(l) {
-    const quand = l.source !== 'en cours' ? 'réclamée le ' + fD(l.le)
+    const quand = l.source === 'livrée' ? 'livrée le ' + fD(l.le) : l.source !== 'en cours' ? 'réclamée le ' + fD(l.le)
       : (l.attendue ? (l.attendue <= AUJ ? 'attendue le ' : 'à venir le ') + fD(l.attendue) : 'commandée le ' + fD(l.le));
     return quand + ' · …' + String(l.cle || l.id).slice(-6);
   }
@@ -10936,7 +10946,7 @@
     if (!R.photos.length) { return R.traite ? 'Photo en cours…' : 'Prendre la photo d’abord'; }
     const m = rcMatiere(F, R);
     if (!m) { return 'Choisir le produit'; }
-    if (!rcLivraison(F, R)) { return 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
+    if (!rcLivraison(F, R)) { return rcLivraisons(F, m).length ? 'Choisir la livraison' : 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
     if (!rcQte(R)) { return 'Indiquer combien'; }
     if (!R.motif) { return 'Choisir le problème'; }
     return '';
@@ -11009,7 +11019,8 @@
           h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${sc.etat === 'appris' ? 'Code retenu : reconnu au prochain scan' : 'Reconnu par le code-barres'}${et ? ' · ' + esc(et) : ''}</span></div>`;
         } else if (et) { h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${esc(et)}</span></div>`; }
         h += L.length
-          ? `<label class="rc-liv">Livraison <select id="rc-liv" data-rcliv="1">${L.map(l => `<option value="${esc(l.id)}"${liv && String(l.id) === String(liv.id) ? ' selected' : ''}>${esc(rcLivLib(l))}</option>`).join('')}</select></label>`
+          ? `<label class="rc-liv">Livraison <select id="rc-liv" data-rcliv="1">${liv ? '' : '<option value="" selected>Choisir la livraison</option>'}${L.map(l => `<option value="${esc(l.id)}"${liv && String(l.id) === String(liv.id) ? ' selected' : ''}>${esc(rcLivLib(l))}</option>`).join('')}</select></label>`
+            + (!liv && R.livraison ? `<div class="rc-err">La livraison demandée n’est pas parmi celles de ${esc(rcFournNom(F, m.fournisseur))} pour ce magasin : choisissez la bonne.</div>` : '')
           : `<div class="rc-err">Aucune livraison de ${esc(rcFournNom(F, m.fournisseur))} connue pour ce magasin : la réclamation ne peut pas partir d’ici.</div>`;
       } else if (saisie) {
         const H = rcHabituels(F);
@@ -11042,9 +11053,12 @@
     const n = c => L.filter(l => rcEtat(l).c === c).length;
     const F = [['tout', 'Toutes', L.length], ['att', 'En attente', n('att')], ['sans', 'Sans suite', n('sans')], ['ok', 'Réglées', n('ok')], ['ko', 'Refusées', n('ko')]];
     if (S.rcFiltre !== 'tout' && !n(S.rcFiltre)) { S.rcFiltre = 'tout'; }
-    const vis = S.rcFiltre === 'tout' ? L : L.filter(l => rcEtat(l).c === S.rcFiltre);
+    const fours = [...new Set(L.map(l => l.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (S.rcFour && !fours.includes(S.rcFour)) { S.rcFour = ''; }
+    const vis = L.filter(l => (S.rcFiltre === 'tout' || rcEtat(l).c === S.rcFiltre) && (!S.rcFour || l.fournisseur === S.rcFour));
     h += `<div class="rc-resume">${D.ouvertes ? `<b>${D.ouvertes}</b> ouverte${D.ouvertes > 1 ? 's' : ''}` : 'Tout est réglé'}${D.montantOuvert ? ' · ' + fE(D.montantOuvert) + ' au prix d’achat' : ''}</div>`;
     h += `<div class="rc-filtres">${F.filter(f => f[0] === 'tout' || f[2]).map(f => `<button data-rcfiltre="${f[0]}" class="${S.rcFiltre === f[0] ? 'on' : ''}">${f[1]}<b>${f[2]}</b></button>`).join('')}</div>`;
+    if (fours.length > 1) { h += `<select class="rc-in" style="margin:0 0 10px" data-rcfour="1" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>${fours.map(f => `<option${f === S.rcFour ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select>`; }
     return h + vis.map(rcCarte).join('') + '</div>';
   }
   function rendReclamation() {
@@ -11418,7 +11432,7 @@
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
     R.envoi = true; R.err = null; rendre();
     Promise.all(R.photos.map(p => rcDataUrl(p.blob)))
-      .then(photos => ecrire('/fournisseurs/reclamation', {
+      .then(photos => ecrireTfb('/fournisseurs/reclamation', {
         shopId: S.shop, idMatiere: m.id, sku: m.sku, nomMatiere: m.nom, idFournisseur: m.fournisseur, idUnite: m.idUnite,
         quantite: q, idLivraison: liv.id, motif: R.motif, action: 'REPLACEMENT',
         texte: [R.note.trim(), rcEtiquette(R.scan) ? 'Étiquette : ' + rcEtiquette(R.scan) : ''].filter(Boolean).join('\n\n'),
@@ -11432,7 +11446,24 @@
         lireAux(cleRC(), cheminRC(), true); lireAux(cleRCR(), cheminRCR(), true);
         rendre();
       })
-      .catch(e => { R.envoi = false; R.err = e.message; rendre(); });
+      .catch(e => {
+        // Sans réponse de TF Buddy, la réclamation a pu partir : le formulaire se vide, la liste se relit, rien ne se renvoie.
+        if (!e.corps || e.corps.incertain) {
+          R.photos.forEach(p => URL.revokeObjectURL(p.url));
+          S.rc = rcNeuf(); S.rc.err = (e.corps && e.corps.error) || 'Pas de réponse : issue incertaine, relisez la liste avant de recommencer.';
+          lireAux(cleRC(), cheminRC(), true); lireAux(cleRCR(), cheminRCR(), true); rendre(); return;
+        }
+        R.envoi = false; R.err = e.message; rendre();
+      });
+  }
+  /** Une pièce jointe du panel : son adresse signée, relue au clic (compte du magasin), ouverte dans un nouvel onglet. */
+  function rcPiece(uuid) {
+    const w = window.open('about:blank', '_blank');
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    h.then(t => fetch(API + '/dashboard/achats/piece?' + new URLSearchParams({ shop: S.shop, uuid }).toString(), { headers: Object.assign({ Accept: 'application/json' }, t || {}), credentials: 'same-origin' }))
+      .then(r => r.json().then(j => { if (!r.ok || !j.url) { throw new Error((j && j.error) || ('HTTP ' + r.status)); } return j.url; }))
+      .then(u => { if (w) { w.opener = null; w.location.href = u; } else { window.open(u, '_blank', 'noopener'); } })
+      .catch(e => { if (w) { w.close(); } rcForm().err = 'Pièce jointe : ' + e.message; rendre(); });
   }
 
   /* Les onglets de Produits sur la page Développement (03/12/2026) ; les autres onglets sont ceux de produits.js. */
@@ -11477,6 +11508,7 @@
     if (d.rcenvoyer) { rcEnvoyer(); return; }
     if (d.rcfaitx) { S.rcFait = null; rendre(); return; }
     if (d.rcfiltre) { S.rcFiltre = d.rcfiltre; rendre(); }
+    if (d.rcpiece) { rcPiece(d.rcpiece); }
   });
   $.addEventListener('input', e => {
     if (S.vue !== 'reclamation' || !e.target.dataset) { return; }
@@ -11486,7 +11518,9 @@
     if (t.dataset.rcqte) { R.qte = t.value; rcMajEnvoi(); }
   });
   $.addEventListener('change', e => {
-    if (S.vue !== 'reclamation' || !e.target.dataset || !e.target.dataset.rcliv) { return; }
+    if (S.vue !== 'reclamation' || !e.target.dataset) { return; }
+    if (e.target.dataset.rcfour) { S.rcFour = e.target.value; rendre(); return; }
+    if (!e.target.dataset.rcliv) { return; }
     rcForm().livraison = e.target.value; rendre();
   });
 

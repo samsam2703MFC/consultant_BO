@@ -118,3 +118,24 @@ table.ach-mini .sub { display: block; font-size: 10.5px; color: var(--muted); }
   .ach-q { width: 100%; }
   .ach-outils { width: 100%; }
 }
+
+/* Reprise de l'audit D (04/12/2026) : le suivi chez le fournisseur, les codes scannés, la livraison libre ligne par ligne. */
+.ach-suivi p { margin: 0 0 6px; font-size: 12.5px; }
+.ach-suivi table.ach-mini { margin: 6px 0 8px; }
+.ach-codes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.ach-code { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ach-code button { display: inline-flex; width: 18px; height: 18px; padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ach-code button:hover { color: var(--ink); }
+.ach-code button svg { width: 14px; height: 14px; }
+table.ach-mini tr.ach-sous td { border-top: 0; padding-top: 0; }
+table.ach-mini tr.ach-sous input { width: 100%; font-size: 12px; }
+table.ach-mini .ach-u-sel { width: auto; margin-left: 6px; }
+.ach-nf { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.ach-nf .ach-ligne { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
+/* La livraison libre, ligne par ligne : la fenêtre s'élargit, les champs se serrent. */
+.ach-fen .confirm__box.ach-fen-l:has(.ach-libre) { width: min(1120px, 100%); }
+table.ach-libre td { padding: 6px; vertical-align: top; }
+table.ach-libre .ach-sel { max-width: 200px; width: 100%; }
+table.ach-libre input[type="date"] { width: 140px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 12.5px; }
+table.ach-libre .ach-court { width: 64px; }
+table.ach-libre .ach-u-sel { display: block; width: 64px; max-width: 64px; margin: 4px 0 0 auto; }
