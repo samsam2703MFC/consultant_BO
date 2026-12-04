@@ -569,3 +569,4 @@
 2026-12-04T19:47:14Z Recettes : adapter une sous-recette dans TF Buddy d'après un plan (consultant/bin/adapter_sous_recette.php, action « Recettes — adapter une sous-recette ») ; matières absentes créées avec leur prix (champ « prix », masqué) ; premier plan : la Ganache Noisette n° 632 devient l'Enrobage Rocher-Noisette
 2026-12-04T20:05:53Z [465] instructions de recette (bureau) + Popraw pisownię + coins arrondis
 2026-12-04T20:07:26Z [465] tablettes : instructions pas à pas, enregistrement, références qualité, coins arrondis
+2026-12-04T20:13:29Z Dashboard magasin, Assistant IA : face à un magasin, un agent ne dit plus « chaque magasin » ni « par magasin » (« Posts de la semaine : 0 % du quota », « Planning d'hier : oui », « Note Google : 4,1 ★ ») ; consigne au modèle « votre magasin » (trooper/src/equipe_boutique.php, panel/src/assistant_agents.php)
