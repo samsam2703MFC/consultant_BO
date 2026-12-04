@@ -3,8 +3,19 @@
 Sam, sur une capture de la page 5 / 5 du rapport du mois : « cette page dans le rapport mensuel doit être retravaillée
 comme les autres au design system ».
 
-**Statut : maquette, à valider.** Rien n'est codé. Données fictives. Planche : `planche.png`. Images :
-`avant.png`, `apres-A.png`, `apres-B.png`, refaites par `node capturer.cjs`.
+**Statut : codé le 04/12/2026, variante B** (Sam : « B, code le et met en ligne »). Code : `panel/src/rapport_transferts.php`
+(relecture `rtrLire`, regroupement `rtrGrouper`, page `rtrHtml`, PDF `rtrRefaire`), branché dans `ep_rapports_document`
+(`panel/src/rapports_tfb.php`) pour `mois-pdf`, `reports-entrantes` et `reports-sortantes` (`dmOriginal`, 3e argument).
+`poppler-utils` est installé par `shared/bin/deploy.sh`. Tests : `php panel/bin/tests_rapport_transferts.php`.
+
+`code.png` : la page refaite, par `php code.php` (un rapport fictif de deux pages passé dans `rtrRefaire`). Le rendu est
+fait par Chromium ici ; au serveur, c'est wkhtmltopdf.
+
+La maquette : données fictives, planche `planche.png`, images `avant.png`, `apres-A.png`, `apres-B.png`, refaites par
+`node capturer.cjs`.
+
+Vérifié le 04/12/2026 sur le vrai rapport de novembre d'un magasin, en lecture seule et sans rien garder. Les 13 lignes
+relues retombent au centime sur les totaux de la page, et sont regroupées en 3 lignes.
 
 ## Ce qui se passe aujourd'hui
 - **Qui fait le PDF.** L'onglet Rapports › Mois sert tel quel le PDF de TF Buddy (`reports/sales/monthly/new`, TCPDF).
