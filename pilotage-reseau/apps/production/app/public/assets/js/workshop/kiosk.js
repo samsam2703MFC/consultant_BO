@@ -632,7 +632,7 @@
             api('GET', '/kiosk/complaints/summary').catch(() => null)]);
         if (session !== s || !s) return;
         s.machines = machines ? machines.machines.length : 0;
-        s.dev = dev ? dev.products.length : 0;
+        s.dev = devCount(dev);
         // Zakładka Reklamacje : gdy grupa miała reklamacje przyjęte przez biuro w ostatnich 12 miesiącach.
         s.complaints = complaints ? complaints.year : 0;
         const bar = el.querySelector('.kiosk-tabs:not(.is-home)');
@@ -799,7 +799,7 @@
             let machines, dev;
             [me, machines, dev] = await Promise.all([api('GET', '/kiosk/me', undefined, true), api('GET', '/kiosk/machines', undefined, true).catch(() => null),
                 api('GET', '/kiosk/development', undefined, true).catch(() => null)]);
-            if (session) { session.machines = machines ? machines.machines.length : 0; session.dev = dev ? dev.products.length : 0; }
+            if (session) { session.machines = machines ? machines.machines.length : 0; session.dev = devCount(dev); }
         } catch (err) { if (!err.code) toast(err.message, true); return; }
         idleSeconds = me.idle_logout_s || 45;
         resetIdle();
@@ -2314,13 +2314,17 @@
     const devProgress = (dev) => dev.step ? `<span class="kiosk-dev-progress" aria-hidden="true"><span style="width:${Math.round(dev.step / dev.steps * 100)}%"></span></span>` : '';
     const devNext = (dev) => dev.next ? `<span class="kiosk-dev-next ${dev.next.kind === 'office' ? '' : 'is-action'}">${icon(NEXT_ICON[dev.next.kind], 'is-sm')} ${esc(dev.next.label)}</span>` : '';
 
+    // [465] B2 : « Nowy produkt » (kiosk-newproduct.js) pour qui a le droit « recipe_instructions » — l'onglet compte alors.
+    const devCount = (d) => d ? d.products.length + (d.new_product && d.new_product.allowed ? 1 : 0) : 0;
+    const npCore = () => Object.assign({}, hala, {header, tabs, zoom, renderDev});
     async function renderDev(message) {
         longIdle = true;
         resetIdle();
         let d;
         try { d = await api('GET', '/kiosk/development', undefined, true); } catch (err) { if (!err.code || err.code === 'DEVICE_WITHOUT_GROUP') toast(err.message, true); return; }
-        if (session) session.dev = d.products.length;
-        el.innerHTML = personHeader() + tabs('dev') + `
+        if (session) session.dev = devCount(d);
+        const np = window.tfbNewProduct && d.new_product && d.new_product.allowed;
+        el.innerHTML = personHeader() + tabs('dev') + `${np ? '<div data-np-home></div>' : ''}
             <section class="kiosk-card"><h2>${esc(t('dev_title'))}</h2><p class="kiosk-muted">${esc(t('dev_help'))}</p></section>
             ${d.products.length ? `<div class="kiosk-recipe-grid">${d.products.map(p => `<button type="button" class="kiosk-card kiosk-recipe-tile kiosk-dev-tile" data-dev="${p.id}">
                 <span class="kiosk-dev-stage">${esc(p.dev.stage_label)}</span>
@@ -2331,6 +2335,7 @@
                 : `<section class="kiosk-card"><p class="kiosk-muted">${esc(t('dev_none'))}</p></section>`}`;
         if (message) toast(message);
         el.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => renderDevProduct(Number(b.dataset.dev))));
+        if (np) window.tfbNewProduct.mount(npCore(), el.querySelector('[data-np-home]'), d.new_product);
     }
 
     async function renderDevProduct(id, message) {

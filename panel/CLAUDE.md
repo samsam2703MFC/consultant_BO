@@ -520,7 +520,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
   (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
   `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
-  sur la production en lecture seule) ; captures `code-*.png`. Tests : `php panel/bin/tests_assistant_agents.php`,
+  sur la production en lecture seule) ; captures `code-*.png`. **L'agent parle à UN magasin** (04/12/2026, Sam) : il ne dit
+  jamais « chaque magasin » ni « par magasin » — Troop relit tout texte avant de le rendre (`trooper/CLAUDE.md`, « L'équipe
+  d'une boutique »), `agtPersona` le dit au modèle (« votre magasin »), et les tests le vérifient sur les textes du module.
+  Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
 - **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,

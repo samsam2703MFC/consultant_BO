@@ -24,6 +24,11 @@ defined('TROOPER') || exit;
 
 const TR_EQB_AUTRES_MAX = 6;         // les autres noms d'une boutique (« Corbais » pour « Atelier by Berlo - Corbais »)
 const TR_EQB_HUMEUR_NEUTRE = 3;      // le portrait d'un poste pas encore mesuré
+/**
+ * Le libellé d'une question de départ dans l'équipe d'une boutique (par l'identifiant de la jauge, ou par la question d'un
+ * contrôle oui / non, qui n'a pas d'identifiant) : plus juste que la règle.
+ */
+const TR_EQB_LIBELLES = ['posts-quota' => 'Posts de la semaine', 'Chaque magasin ouvert hier avait-il un planning ?' => "Planning d'hier"];
 
 /** Un nom de magasin, pour le comparer : minuscules, espaces serrés. */
 function tr_eqb_cle(string $s): string { return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s))); }
@@ -60,25 +65,70 @@ function tr_eqb_pluriel(string $t, $n): string {
 function tr_eqb_dit(array $q, array $x, ?array $ligne): string {
     $it = $q['item'];
     if ($q['sorte'] === 'ouinon') {
-        if ($ligne === null) return tr_humeur_libelle((string) ($it['question'] ?? ''), (int) ($x['oui'] ?? 0) . ' magasins sur ' . ((int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0)));
+        $sujet = tr_eqb_libelle($it, (string) ($it['question'] ?? ''));
+        if ($ligne === null) return tr_eqb_une_boutique(tr_humeur_libelle($sujet, (int) ($x['oui'] ?? 0) . ' magasins sur ' . ((int) ($x['oui'] ?? 0) + (int) ($x['non'] ?? 0))), false);
         $oui = (float) ($ligne['valeur'] ?? 0) >= 1;
         $msg = trim((string) ($it['si_non_message'] ?? ''));
         if (!$oui && $msg !== '' && is_scalar($ligne['lu'] ?? null)) {
             $msg = trim((string) preg_replace('/^\s*\{magasin\}\s*:\s*/u', '', $msg));
             if (!str_contains($msg, '{magasin}')) {
                 $msg = rtrim(tr_eqb_pluriel(strtr($msg, ['{valeur}' => tr_eqb_nombre($ligne['lu']), '{question}' => (string) ($it['question'] ?? '')]), $ligne['lu']), '. ');
-                if ($msg !== '') return $msg;
+                if ($msg !== '') return tr_eqb_une_boutique($msg);
             }
         }
-        return tr_humeur_libelle((string) ($it['question'] ?? ''), $oui ? 'oui' : 'non');
+        return tr_eqb_une_boutique(tr_humeur_libelle($sujet, $oui ? 'oui' : 'non'));
     }
     $val = tr_eqb_nombre($ligne !== null ? ($ligne['valeur'] ?? null) : ($x['valeur'] ?? null));
     if (($it['source'] ?? '') === 'objectif') return "on finirait à $val % de l'objectif";
     $u = trim((string) ($it['unite'] ?? ''));
-    // lu pour UNE boutique, l'indicateur ne dit plus « de chaque magasin »
-    $ind = (string) ($it['indicateur'] ?? '');
-    if ($ligne !== null) $ind = trim((string) preg_replace('/\s+(?:de|par|dans|pour) chaque (?:magasin|boutique)\b/iu', '', $ind));
-    return tr_humeur_libelle($ind, $val . ($u === '' ? '' : ' ' . $u));
+    return tr_eqb_une_boutique(tr_humeur_libelle(tr_eqb_libelle($it, (string) ($it['indicateur'] ?? '')), $val . ($u === '' ? '' : ' ' . $u)), $ligne !== null);
+}
+
+/** Le libellé d'une question dans l'équipe d'une boutique : celui de TR_EQB_LIBELLES, sinon la règle (tr_eqb_indicateur_boutique). */
+function tr_eqb_libelle(array $it, string $question): string {
+    return TR_EQB_LIBELLES[(string) ($it['id'] ?? '')] ?? TR_EQB_LIBELLES[trim($question)] ?? tr_eqb_indicateur_boutique($question);
+}
+
+/**
+ * L'indicateur d'une question, dit à UNE boutique : il ne parle plus de « chaque magasin » (04/12/2026, Sam : « il ne peut
+ * pas dire chaque magasin, il est agent pour un magasin dans cette situation »). Une question dont le sujet est « chaque
+ * magasin » donnait ce sujet seul (« Chaque magasin : 0 % du quota », « Chaque magasin ouvert hier : oui ») : on en garde
+ * l'objet (« a-t-il publié son quota de la semaine ? » → « Quota de la semaine », sans le participe, qui ne s'accorderait
+ * pas ; « avait-il un planning ? » → « Planning ») ou l'attribut (« est-il ouvert le dimanche ? » → « Ouvert le dimanche »).
+ * Ailleurs dans la phrase, voir tr_eqb_une_boutique (« La note Google de chaque magasin » → « La note Google »).
+ */
+function tr_eqb_indicateur_boutique(string $ind): string {
+    $ind = trim($ind);
+    $maj = static fn(string $t): string => mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+    if (preg_match('/^chaque (?:magasin|boutique)\s+(?:est|était|reste|restait)-(?:il|elle)\s+(.+?)\s*\??$/iu', $ind, $m)
+        || preg_match('/^chaque (?:magasin|boutique)\b.*?\s\S+-(?:t-)?(?:il|elle)\s+(?:\p{L}+\s+)?(?:son|sa|ses|leur|leurs|un|une|des|du|de la|le|la|les)\s+(.+?)\s*\??$/iu', $ind, $m)
+        || preg_match('/^chaque (?:magasin|boutique)\b.*?\s\S+-(?:t-)?(?:il|elle)\s+(?:\p{L}+\s+)?(?:l\'|d\')(.+?)\s*\??$/iu', $ind, $m))
+        return $maj($m[1]);
+    return tr_eqb_une_boutique($ind, false);
+}
+
+/**
+ * Un texte de l'équipe d'une boutique, quel qu'il soit (phrase, question, constat d'un contrôle), relu avant de partir : il
+ * est dit à UN magasin, il ne dit donc ni « chaque magasin », ni « magasin par magasin », ni « par magasin ». Le filet de
+ * tout ce qui précède : une question écrite demain au back office y passe aussi. $sienne : le chiffre est celui de la
+ * boutique (pas celui du réseau, montré faute de mieux) — alors « le réseau » devient « le magasin », « dans le réseau »
+ * et « des franchisés » tombent.
+ */
+function tr_eqb_une_boutique(string $t, bool $sienne = true): string {
+    $t = (string) preg_replace('/\s*,?\s*(?:(?:magasin|boutique) par (?:magasin|boutique)|par (?:magasin|boutique))\b/iu', '', $t);
+    $t = (string) preg_replace('/\s+(?:de|par|dans|pour|sur) chaque (?:magasin|boutique)\b/iu', '', $t);
+    $t = (string) preg_replace_callback('/\b(à\s+)?chaque (magasin|boutique)\b/iu', static function (array $m): string {
+        $f = mb_strtolower($m[2]) === 'boutique';
+        $r = $m[1] !== '' ? ($f ? 'à la boutique' : 'au magasin') : ($f ? 'la boutique' : 'le magasin');
+        $p = mb_substr($m[0], 0, 1);
+        return $p === mb_strtoupper($p) && $p !== mb_strtolower($p) ? mb_strtoupper(mb_substr($r, 0, 1)) . mb_substr($r, 1) : $r;
+    }, $t);
+    if ($sienne) {
+        $t = (string) preg_replace('/\s*,?\s*dans (?:tout )?le réseau\b/iu', '', $t);
+        $t = (string) preg_replace('/\s+des franchisés\b/iu', '', $t);   // « 35 commandes des franchisés en attente » → les siennes
+        $t = (string) preg_replace_callback('/\b(l)e réseau\b(?!\s+socia)/iu', static fn(array $m): string => $m[1] . 'e magasin', $t);
+    }
+    return trim((string) preg_replace('/\s{2,}/u', ' ', $t));
 }
 
 /** Ce qu'un contrôle oui / non a lu pour la boutique à son dernier passage (le chiffre brut : « 13 » tâches manquées). */
@@ -104,7 +154,7 @@ function tr_eqb_questions(string $role, array $m, array $noms): array {
         $chiffre = $q['sorte'] === 'chiffre';
         $dit = tr_eqb_dit($q, $x, $ligne);
         $out[] = ['cle' => (string) $x['cle'], 'sorte' => $q['sorte'], 'portee' => $ligne !== null ? 'boutique' : 'reseau',
-            'question' => (string) ($chiffre ? ($it['indicateur'] ?? '') : ($it['question'] ?? '')),
+            'question' => tr_eqb_une_boutique((string) ($chiffre ? ($it['indicateur'] ?? '') : ($it['question'] ?? '')), $ligne !== null),
             'texte' => mb_strtoupper(mb_substr($dit, 0, 1)) . mb_substr($dit, 1),
             'valeur' => $ligne !== null ? ($ligne['valeur'] ?? null) : ($x['valeur'] ?? null),
             'lu' => $ligne['lu'] ?? null,
