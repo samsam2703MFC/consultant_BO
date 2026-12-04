@@ -161,5 +161,24 @@ $tpl = $src('App/Views/communication/templates.view.php');
 $check(strpos($tpl, 'card-title mb-0">Szablony') < strpos($tpl, 'id="template-form"') && str_contains($tpl, "'nieaktywny'") && str_contains($tpl, '<details') && !str_contains($tpl, '#86b7fe'),
     'A-42 : liste avant le formulaire, statut « nieaktywny », explication repliable, couleurs DS');
 
+// --- Formulaires clients et sieci : action principale, titres, suppression confirmée, grilles souples.
+$ce = $src('App/Views/client/client/edit.view.php');
+$check(!str_contains($ce, 'color:#8D1D2C') && str_contains($ce, 'class="btn btn-secondary">Anuluj</a>') && !preg_match('/class="col-[248]"/', $ce) && str_contains($ce, "— edycja</h3>"),
+    'A-31 / A-34 / A-49 : fiche client — « Anuluj » à côté de « Zapisz », titres de bloc neutres, titre avec la firma, grille souple');
+$co = $src('App/Views/client/client/overview.view.php');
+$no = $src('App/Views/client/franchise_network/overview.view.php');
+$check(!str_contains($co, '/delete"><i') && str_contains($co, 'data-at-confirm="Usunąć klienta') && str_contains($co, 'method="POST" action="<?= ROOT ?>/clients/<?= (int) $row[\'id\'] ?>/delete" hidden')
+    && str_contains($no, 'data-at-confirm="Usunąć sieć') && !str_contains($no, 'btn btn-danger">Usuń</a>'), 'A-33 : suppression d\'un client ou d\'un réseau confirmée dans une fenêtre depuis la liste');
+$check(str_contains($no, 'Dodaj nową sieć') && str_contains($no, '<th>Telefon</th>') && str_contains($no, 'Brak sieci.') && str_contains($no, 'at-more-toggle') && str_contains($no, '<h3>Sieci franczyzowe</h3>'),
+    'A-36 / A-34 : liste des réseaux — coquille corrigée, en-têtes nommés, état vide, « Edytuj + ⋯ », titre = onglet');
+$fr = $src('App/Views/client/franchise_network/franchises.view.php');
+$check(str_contains($fr, 'Odłącz od sieci') && str_contains($fr, 'data-at-confirm="Odłączyć') && str_contains($fr, 'at-pill-ok">Zintegrowany') && str_contains($fr, 'colspan="6"'),
+    'A-37 : « Odłącz od sieci » confirmé, « Zintegrowany » en pastille, colspan juste');
+$ne = $src('App/Views/client/franchise_network/edit.view.php') . $src('App/Views/client/franchise_network/new.view.php');
+$check(str_contains($ne, 'Kod zmieni się z') && !str_contains($ne, 'można edytować ręcznie') && !str_contains($ne, 'col-sm-2') && !preg_match('/class="col-[248]"/', $ne),
+    'A-38 : changement de code annoncé, même gabarit en création et en édition');
+$check(str_contains($src('App/Views/client/complaint/document/shipping_documents_overview.view.php'), '<h3>Dokumenty zwrotów</h3>') && str_contains($src('App/Views/client/client/new.view.php'), 'nowy klient</h3>'),
+    'A-34 : titres propres (Dokumenty zwrotów, nouveau client)');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

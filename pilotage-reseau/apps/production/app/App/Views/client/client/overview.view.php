@@ -141,10 +141,13 @@
                                                     <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/franchise-product-snapshot"><i class="bi bi-clipboard-data"></i>Diagnostyka produktów franczyzowych</a>
                                                 <?php endif; ?>
                                                 <hr>
-                                                <a role="menuitem" class="at-more-danger" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/delete"><i class="bi bi-trash"></i>Usuń…</a>
+                                                <?php /* [454] A-33 : confirmation dans une fenêtre, plus de page « Usuń » à part. */ ?>
+                                                <button type="submit" role="menuitem" class="at-more-danger" form="del-client-<?= (int) $row['id'] ?>"
+                                                        data-at-confirm="Usunąć klienta <?= htmlspecialchars((string) $row['company']) ?> ?" data-at-confirm-ok="Usuń"><i class="bi bi-trash"></i>Usuń…</button>
                                             </div>
                                         </div>
                                     </div>
+                                    <form id="del-client-<?= (int) $row['id'] ?>" method="POST" action="<?= ROOT ?>/clients/<?= (int) $row['id'] ?>/delete" hidden></form>
                                 </td>
 
                             </tr>
