@@ -172,5 +172,6 @@
 .mz-role li { margin: 7px 0; line-height: 1.6; }
 .mz-role .mz-var { width: 3.2em; text-align: center; margin: 0 2px; }
 .mz-role .mz-var-l { width: 5em; }
+.mz-role .mz-var-xl { width: 6.5em; }
 .mz-role-g { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 900px) { .mz-role-g { grid-template-columns: 1fr; } }

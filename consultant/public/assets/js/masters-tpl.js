@@ -192,7 +192,7 @@ function tplRemu(V, x){
           <td class="num ${l.cls}"><b>${esc(l.score)}</b>${jauge(l.pct, l.cls, S)}</td><td class="num ${l.clsAn}">${esc(l.scoreAn)}${jauge(l.pctAn, l.clsAn, S)}</td></tr>`).join('')}</tbody></table>`;
   const re = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT du mois</th><th class="num">Score du mois</th><th class="num">${esc(R.selonScoring ? 'Le mois (× score)' : 'Le mois')}</th></tr></thead>
       <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 3, true)}<td class="num"><b>${esc(l.mensuel)}</b>${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`
-        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.ca)}</td><td class="num ${l.scoreCls}">${esc(l.score)}${jauge(l.scorePct, l.scoreCls, S)}</td><td class="num">${esc(l.mensuel)}${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`).join('')}</tbody>
+        : `<tr><td class="mz-in">${esc(l.nom)}</td><td class="num">${esc(l.ca)}</td><td class="num ${l.scoreCls}">${esc(l.score)}${jauge(l.scorePct, l.scoreCls, S)}</td><td class="num ${l.mensCls}" title="${esc(l.mensAide)}">${esc(l.mensuel)}${l.max ? `<small class="mu"> ${esc(l.max)}</small>` : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="num">${esc(R.total.ca)}</td><td></td><td class="num"><b>${esc(R.total.mensuel)}</b>${R.total.max ? `<small> ${esc(R.total.max)}</small>` : ''}</td></tr></tfoot></table>`;
   const bo = R.vide ? '' : `<table><thead><tr><th>Master · magasin</th><th class="num">CA HT du trimestre</th><th class="num">Scoring du trimestre</th><th class="num">Objectif du trimestre</th><th class="num">Bonus</th></tr></thead>
       <tbody>${R.remu.map(l => l.groupe ? `<tr class="mz-g">${groupe(l, 4)}<td class="num"><b class="${l.acquisCls}">${esc(l.acquis)}</b> <small class="mu">/ ${esc(l.enJeu)}</small></td></tr>`
@@ -255,7 +255,7 @@ function tplRole(V, x){
   const { esc } = x;
   const W = V.role;
   const champ = p => p.txt != null ? esc(p.txt)
-    : `<input class="mz-n mz-var${p.v === 'primeFormation' ? ' mz-var-l' : ''}" value="${esc(p.val)}" inputmode="numeric" title="Se change ici" ${x.C(p.poser)}>${esc(p.unite)}`;
+    : `<input class="mz-n mz-var${p.v === 'caMin' ? ' mz-var-xl' : (p.v === 'primeFormation' ? ' mz-var-l' : '')}" value="${esc(p.val)}" inputmode="numeric" title="Se change ici" ${x.C(p.poser)}>${esc(p.unite)}`;
   const bloc = b => `<section class="card mz-tab mz-role"><h3>${esc(b.titre)}</h3><ol>${b.items.map(i => `<li>${i.map(champ).join('')}</li>`).join('')}</ol>${b.pied ? `<p class="mu mz-regles">${esc(b.pied)}</p>` : ''}</section>`;
   return `<div data-screen="masters" class="mz"><div class="mz-tete"><div><h2>Le rôle du Master</h2><span class="mu">Les chiffres encadrés se changent ici.</span></div>
     <div class="mz-outils"><button class="btn btn--primary" ${x.A(W.pdf)}>Exporter en PDF</button></div></div>
