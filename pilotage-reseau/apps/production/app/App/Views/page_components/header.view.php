@@ -19,6 +19,7 @@
     <link rel="stylesheet" type="text/css" href="<?=ROOT?>/assets/css/tree_graph/ECOTree.css">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/atelier.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/ds.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
+    <link rel="stylesheet" href="<?=ROOT?>/assets/css/webshop-ds.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
     <script src="<?=ROOT?>/assets/js/atelier.js" defer></script>
     <script src="<?=ROOT?>/assets/js/atelier-table.js" defer></script>
     <script src="<?=ROOT?>/assets/js/activity.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>" data-root="<?=ROOT?>" defer></script>
