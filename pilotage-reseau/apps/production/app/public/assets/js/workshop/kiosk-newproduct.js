@@ -289,7 +289,7 @@
         return parts.length ? `<span class="np-clim">${ico(s.temp_c !== null ? 'thermo' : 'clock')} ${esc(parts.join(' · '))}</span>` : '';
     };
     const stepCard = (s, i) => `<article class="np-stepcard"><span class="np-no">${i + 1}</span>${thumb(s.photo_id, 'np-stepph')}
-        <div class="np-stepcard-txt"><strong>${esc(s.title)}</strong>${s.body ? `<small class="kiosk-muted">${esc(s.body)}</small>` : ''}</div>${clim(s)}
+        <div class="np-stepcard-txt"><strong>${esc(s.title)}</strong>${clim(s)}${s.body ? `<small class="kiosk-muted">${esc(s.body)}</small>` : ''}</div>
         <button type="button" class="np-del" data-np-del-step="${s.id}" aria-label="${esc(L('np_delete'))}">${ico('x')}</button></article>`;
 
     // --- 1. Receptura -------------------------------------------------------------------------------------------------------
