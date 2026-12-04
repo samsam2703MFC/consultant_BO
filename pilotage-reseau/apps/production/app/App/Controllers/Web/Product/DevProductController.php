@@ -157,6 +157,12 @@ class DevProductController extends BaseController
         }
     }
 
+    /** [465] B2 : photo de « Nowy produkt » (étape, finition, qualité, produit, coupe), seulement celles de ce produit. */
+    public function newProductPhoto($id, $photoId)
+    {
+        return $this->image($this->dev->newProductPhoto((int) $id, (int) $photoId));
+    }
+
     public function photo($photoId)
     {
         return $this->image($this->dev->photo((int) $photoId));
