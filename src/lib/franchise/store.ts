@@ -205,7 +205,12 @@ export interface SaisiePost {
   /** Avec Trooper : les textes écrits pour ce post (un par date d'une série dans `textes`), son titre et son type. */
   texte?: string
   texteNl?: string
-  textes?: { texte: string; texteNl: string }[]
+  /** Trooper, une série : un post par date (son texte, son titre au calendrier). */
+  textes?: { texte: string; texteNl: string; titre?: string }[]
+  /** … son visuel, sa story (post et story) et le produit qu'il met en avant ('' : aucun). */
+  visuels?: string[]
+  visuelsStory?: string[]
+  produitsSerie?: string[]
   titre?: string
   postType?: string
   trooper?: { proposition: string; type: string; gabarit: string }

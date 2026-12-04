@@ -121,6 +121,9 @@ export interface TextesTr {
   textes: Record<string, string[]>
   serie: Record<string, string[]> | null
   visuel: Record<string, TextesVisuel>
+  /** Une série : les textes du visuel de chaque date, et ses produits (celui qu'elle met en avant d'abord). */
+  serieVisuel?: Record<string, TextesVisuel[]> | null
+  serieProduits?: string[][] | null
   ia: boolean
   motif: string | null
 }

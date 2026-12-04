@@ -844,14 +844,15 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     if ($photoMode === 'upload' && !preg_match('#^data:image/#', $photo)) { $err[] = 'Ajoutez votre photo.'; }
 
     // Lien : celui du modèle, ou le webshop de la boutique (sa page, celle du produit, sa catégorie). Jamais un lien libre.
-    $lien = trim((string) ($tpl['link'] ?? ''));
-    $choix = (string) ($b['link'] ?? ($lien !== '' ? 'modele' : 'aucun'));
-    $lien = match ($choix) {
-        'modele' => $lien, 'webshop' => '{webshop}',
-        'produit' => !empty($prod['apiId']) && ($prod['webshop'] ?? true) ? '{webshop_produit}' : '{webshop}',
-        'categorie' => !empty($prod['categoryId']) ? '{webshop_categorie}' : '{webshop}',
+    $lienModele = trim((string) ($tpl['link'] ?? ''));
+    $choix = (string) ($b['link'] ?? ($lienModele !== '' ? 'modele' : 'aucun'));
+    $lienPour = static fn (?array $pr): string => match ($choix) {
+        'modele' => $lienModele, 'webshop' => '{webshop}',
+        'produit' => !empty($pr['apiId']) && ($pr['webshop'] ?? true) ? '{webshop_produit}' : '{webshop}',
+        'categorie' => !empty($pr['categoryId']) ? '{webshop_categorie}' : '{webshop}',
         default => '',
     };
+    $lien = $lienPour($prod);
 
     // Répétition : chaque date suit les règles du réseau (horizon, jours, heures, quota de sa semaine),
     // et une promotion du réseau doit valoir à chaque date.
@@ -884,7 +885,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
 
     // Trooper : un texte par langue de la Page (le même pour toute la série, ou un par date : `textes`), sans lien libre.
-    $trTextes = []; $titreTr = ''; $typeTr = ''; $infoTr = null;
+    $trTextes = []; $titreTr = ''; $typeTr = ''; $infoTr = null; $trVisuels = []; $trStories = []; $trProduits = []; $trTitres = [];
     if ($troop) {
         $langs = array_values(array_intersect($s['langs'] ?: ['fr'], ['fr', 'nl'])) ?: ['fr'];
         $liste = is_array($b['textes'] ?? null) && $b['textes'] && array_is_list($b['textes']) ? array_slice($b['textes'], 0, 12)
@@ -901,6 +902,40 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
                 $paire[$champ] = in_array($L, $langs, true) ? $t : '';
             }
             $trTextes[] = $paire;
+            $trTitres[] = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($x['titre'] ?? ''))), 0, 120);
+        }
+        // Un post différent à chaque date : son visuel (et celui de sa story), et le produit qu'il met en avant.
+        $nD = count($dates);
+        if (array_key_exists('visuels', $b) && !$fixe) {
+            $vs = is_array($b['visuels']) && array_is_list($b['visuels']) ? array_values($b['visuels']) : [];
+            if ($nD < 2 || count($vs) !== $nD) { $err[] = 'Un visuel par date de la série : ' . $nD . ' attendus.'; }
+            foreach ($vs as $v) {
+                $v = (string) $v;
+                if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $v) || strlen($v) > 6_000_000 || ($format === 'story' && !sfFormatStory($v))) { $err[] = 'Un visuel de la série n’a pas pu être préparé : rechargez la page.'; break; }
+                $trVisuels[] = $v;
+            }
+        }
+        if ($format === 'post_story' && array_key_exists('visuelsStory', $b) && !$fixe) {
+            $vs = is_array($b['visuelsStory']) && array_is_list($b['visuelsStory']) ? array_values($b['visuelsStory']) : [];
+            if ($nD < 2 || count($vs) !== $nD) { $err[] = 'Une story par date de la série : ' . $nD . ' attendues.'; }
+            foreach ($vs as $v) {
+                $v = (string) $v;
+                if (!sfFormatStory($v) || strlen($v) > 6_000_000) { $err[] = 'Une story de la série n’a pas pu être préparée : rechargez la page.'; break; }
+                $trStories[] = $v;
+            }
+        }
+        if (array_key_exists('produitsSerie', $b)) {
+            $ids = is_array($b['produitsSerie']) && array_is_list($b['produitsSerie']) ? array_map(static fn ($x) => (string) $x, $b['produitsSerie']) : [];
+            if ($nD < 2 || count($ids) !== $nD) { $err[] = 'Un produit (ou aucun) par date de la série : ' . $nD . ' attendus.'; }
+            elseif ($api && array_filter($ids, static fn ($id) => $id !== (string) ($prod['id'] ?? ''))) { $err[] = 'Une promotion porte sur son produit : il reste le même à chaque date.'; }
+            else {
+                $cat = [];
+                foreach (sfCatalogueBrut($shop) as $p) { $cat[(string) $p['id']] = $p; }
+                foreach ($ids as $id) {
+                    if ($id !== '' && !isset($cat[$id])) { $err[] = 'Un produit de la série n’est plus dans votre catalogue : rechargez la page.'; break; }
+                    $trProduits[] = $id === '' ? null : $cat[$id];
+                }
+            }
         }
         $titreTr = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($b['titre'] ?? ''))), 0, 120);
         $typeTr = in_array((string) ($b['postType'] ?? ''), ['Produit', 'Événement local'], true) ? (string) $b['postType'] : (string) ($tpl['type'] ?? 'Produit');
@@ -952,7 +987,17 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         $x = array_replace($post, ['id' => $k === 0 ? $post['id'] : $post['id'] . '-' . ($k + 1), 'date' => $d,
             'serie' => $serie ? $serie + ['rang' => $k + 1] : null]);
         // Trooper : un texte différent par date quand l'écran en a envoyé un par date.
-        if ($troop && count($trTextes) > 1) { [$x['text'], $x['textNl']] = $trTexte($trTextes[$k]); }
+        if ($troop && count($trTextes) > 1) {
+            [$x['text'], $x['textNl']] = $trTexte($trTextes[$k]);
+            if (($trTitres[$k] ?? '') !== '') { $x['title'] = $trTitres[$k]; }
+        }
+        // … et son visuel, sa story, son produit (le lien du produit suit) quand l'écran en a envoyé un par date.
+        if (isset($trVisuels[$k])) { $x['img'] = $trVisuels[$k]; $x['media'] = [['src' => $trVisuels[$k], 'kind' => 'img', 'name' => 'Visuel de Trooper']]; }
+        if (isset($trStories[$k])) { $x['storyImg'] = $trStories[$k]; }
+        if (array_key_exists($k, $trProduits)) {
+            $pr = $trProduits[$k];
+            $x['product'] = $pr['id'] ?? null; $x['fields']['product'] = $pr['id'] ?? null; $x['link'] = $lienPour($pr);
+        }
         $posts[] = $x;
     }
     $out = socStateSave(['changes' => ['posts' => ['upsert' => $posts]]]);

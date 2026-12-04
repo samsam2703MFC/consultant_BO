@@ -144,6 +144,16 @@ function Vignette({ p }: { p: Proposition }) {
 }
 
 const vide: TextesVisuel = { surtitre: '', titre: '', quand: '', grand: '', phrase: '', encadre: '', fin: '' }
+/** Un post d'une série : son texte (par langue de la Page), les textes de son visuel, ses produits (le mis en avant d'abord), son gabarit. */
+interface PostSerie {
+  textes: Record<string, string>
+  visuel: Record<string, TextesVisuel>
+  produits: string[]
+  /** Vide : celui que Trooper propose pour cette date (le gabarit choisi, puis les autres, à tour de rôle). */
+  gabarit: string
+}
+/** Une liste tournée de i crans : l'élément i d'abord. */
+const tourner = <T,>(l: T[], i: number): T[] => (l.length ? l.slice(i % l.length).concat(l.slice(0, i % l.length)) : [])
 const CHAMPS_VISUEL: [keyof TextesVisuel, string, number][] = [
   ['titre', 'Titre', 28],
   ['surtitre', 'Accroche', 40],
@@ -196,7 +206,10 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   /** La fin de la période d'une série (« entre le … et le … ») ; vide : la fin du mois en cours. */
   const [au, setAu] = useState('')
   const [differents, setDifferents] = useState(true)
-  const [serie, setSerie] = useState<Record<string, string[]> | null>(null)
+  /** La série : un post différent à chaque date, préparé par Trooper. */
+  const [serie, setSerie] = useState<PostSerie[] | null>(null)
+  const [apercusSerie, setApercusSerie] = useState<string[]>([])
+  const [ouvert, setOuvert] = useState(-1)
 
   const lire = (relire = false) => {
     setErrProps('')
@@ -221,11 +234,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       })),
     [etat.catalogue],
   )
-  const produits: ProduitTr[] = useMemo(() => {
-    const tous = new Map<string, ProduitTr>()
-    for (const x of (prop?.produits ?? []).concat(catalogue)) if (!tous.has(x.id)) tous.set(x.id, x)
-    return choisis.map((id) => tous.get(id)).filter((x): x is ProduitTr => !!x)
-  }, [choisis, prop, catalogue])
+  const tous = useMemo(() => {
+    const m = new Map<string, ProduitTr>()
+    for (const x of (prop?.produits ?? []).concat(catalogue)) if (!m.has(x.id)) m.set(x.id, x)
+    return m
+  }, [prop, catalogue])
+  const produits: ProduitTr[] = useMemo(() => choisis.map((id) => tous.get(id)).filter((x): x is ProduitTr => !!x), [choisis, tous])
 
   // Les photos du webshop des produits choisis, rapatriées par le module (sinon le visuel ne s'exporte pas).
   useEffect(() => {
@@ -342,15 +356,27 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
     const x = d2(j)
     return iso(new Date(x.getFullYear(), x.getMonth() + 1, 0))
   }
+  // Une gamme ou une promotion qui finit avant : la série s'arrête avec elle.
+  const finProp = prop?.au && prop.type !== 'chiffre' && prop.au >= date ? prop.au : ''
   const auDefaut = () => {
     let fin = finDuMois(etat.today)
     if (fin <= date) fin = finDuMois(date)
+    if (finProp && finProp < fin) fin = finProp
     return fin > maxDate ? (maxDate > date ? maxDate : date) : fin
   }
   const jusqua = au && au >= date ? au : auDefaut()
   const dates = rec !== 'une' ? datesSerie(date, rec, 120).filter((d) => d <= jusqua) : [date]
   const cleDates = dates.join(',')
-  useEffect(() => setSerie(null), [cleDates])
+  const cleSerie = [prop?.id ?? '', cleDates, choisis.join(','), photoBoutique ? 'photo' : ''].join('|')
+  const demande = useRef(0)
+  useEffect(() => {
+    // Une préparation en cours pour l'ancienne période est oubliée.
+    demande.current++
+    setOccupe((o) => (o.startsWith('Trooper prépare') ? '' : o))
+    setSerie(null)
+    setApercusSerie([])
+    setOuvert(-1)
+  }, [cleSerie])
   const recMax = Number(r.recurrenceMax) || 0
   const avisSerie =
     rec === 'une'
@@ -360,27 +386,96 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
         : dates.length > recMax
           ? `Le réseau permet ${recMax} posts au plus dans une série : raccourcissez la période (${dates.length} dates).`
           : ''
-  async function ecrireSerie() {
+  // Trooper prépare la série dès que la période tient dans les règles : un post différent à chaque date
+  // (son texte, le visuel de son produit). Une réponse arrivée après un changement de période est ignorée.
+  const enSerie = rec !== 'une' && differents && !avisSerie && dates.length >= 2
+  async function preparerSerie() {
     if (!prop) return
+    const n = ++demande.current
     setErreurs([])
-    setOccupe(`Trooper écrit ${dates.length} textes…`)
+    setOccupe(`Trooper prépare les ${dates.length} posts…`)
     try {
       const t = await trooperTextes<TextesTr>({ id: prop.id, n: dates.length, dates, produits: choisis, phrase: prop.phrase ?? '', gabarit: gabaritServeur(gabarit) })
-      setSerie(t.serie)
+      if (n !== demande.current) return
+      setSerie(
+        dates.map((_, i) => ({
+          textes: Object.fromEntries(langs.map((L) => [L, t.serie?.[L]?.[i] ?? textes[L] ?? ''])),
+          visuel: Object.fromEntries(vlangs.map((L) => [L, { ...vide, ...(t.serieVisuel?.[L]?.[i] ?? vis[L] ?? {}) }])),
+          produits: (t.serieProduits?.[i] ?? tourner(choisis, i)).filter((id) => tous.has(id)),
+          gabarit: '',
+        })),
+      )
+      setApercusSerie([])
     } catch (e) {
-      setErreurs([message(e)])
+      if (n === demande.current) setErreurs([message(e)])
     } finally {
-      setOccupe('')
+      if (n === demande.current) setOccupe('')
     }
   }
+  useEffect(() => {
+    if (etape !== 'quand' || !enSerie || serie) return
+    const t = setTimeout(preparerSerie, 700)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etape, enSerie, serie, cleSerie])
+
+  // Le gabarit de chaque date : celui choisi d'abord, puis les autres de sa famille, puis les autres, à tour de rôle.
+  const ordreGabarits = useMemo(() => {
+    const g0 = gabarits.find((x) => x.id === gabarit) ?? gabarits[0]
+    if (!g0) return []
+    return [g0, ...gabarits.filter((x) => x.famille === g0.famille && x.id !== g0.id), ...gabarits.filter((x) => x.famille !== g0.famille)].map((x) => x.id)
+  }, [gabarits, gabarit])
+  const gabaritDe = (i: number) => serie?.[i]?.gabarit || ordreGabarits[i % Math.max(1, ordreGabarits.length)] || gabarit
+  const donneesDe = (i: number, ph: Record<string, string> = photos): DonneesVisuel | null => {
+    const x = serie?.[i]
+    if (!donnees || !x) return donnees
+    return {
+      ...donnees,
+      photos: ph,
+      textes: x.visuel,
+      produits: x.produits.map((id) => tous.get(id)).filter((y): y is ProduitTr => !!y),
+      chiffre: prop?.chiffre ? { ...prop.chiffre, lignes: tourner(prop.chiffre.lignes, i) } : undefined,
+    }
+  }
+  // Les visuels de la série, redessinés (un court délai) quand un post change.
+  const cleApercus = JSON.stringify([serie, ordreGabarits, formatReseau, Object.keys(photos).length, !!photoBoutique])
+  const dernierSerie = useRef(0)
+  useEffect(() => {
+    if (!serie || etape !== 'quand' || !enSerie) return
+    const n = ++dernierSerie.current
+    const t = setTimeout(async () => {
+      for (let i = 0; i < serie.length; i++) {
+        const d = donneesDe(i)
+        if (!d || n !== dernierSerie.current) return
+        try {
+          const src = await rendre(gabaritDe(i), d, 'post', formatReseau)
+          if (n === dernierSerie.current) setApercusSerie((x) => Object.assign([...x], { [i]: src }))
+        } catch {
+          /* aperçu manquant */
+        }
+      }
+    }, 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleApercus, etape, enSerie])
+  const changerPost = (i: number, f: (x: PostSerie) => PostSerie) => setSerie((s) => (s ? s.map((x, j) => (j === i ? f(x) : x)) : s))
 
   // ----- Le corps envoyé au serveur -----
   const p0 = produits[0] ?? null
   const corps = (): SaisiePost => {
-    const textesSerie =
-      rec !== 'une' && differents && serie
-        ? dates.map((_, i) => ({ texte: langs.includes('fr') ? (serie.fr?.[i] ?? textes.fr ?? '') : '', texteNl: langs.includes('nl') ? (serie.nl?.[i] ?? textes.nl ?? '') : '' }))
-        : undefined
+    const s = enSerie && serie && serie.length === dates.length ? serie : null
+    const base = titre.trim() || prop?.titre || ''
+    // Le nom du produit, sans sa précision (« Bûche Chocolat », pas « … - 4/6 personnes »).
+    const nomDe = (x: PostSerie) => ((x.produits[0] ? tous.get(x.produits[0])?.nom : '') || '').replace(/\s+[-–].*$/, '')
+    const textesSerie = s
+      ? s.map((x) => ({
+          texte: langs.includes('fr') ? x.textes.fr || '' : '',
+          texteNl: langs.includes('nl') ? x.textes.nl || '' : '',
+          titre: choisis.length > 1 && nomDe(x) ? `${base} · ${nomDe(x)}`.slice(0, 120) : '',
+        }))
+      : undefined
+    // Le produit mis en avant à chaque date (une promotion garde le sien : le serveur le refuse autrement).
+    const produitsSerie = s && choisis.length > 1 && !prop?.offre ? s.map((x) => x.produits[0] ?? '') : undefined
     return {
       template: modele.id,
       product: p0?.id ?? null,
@@ -395,6 +490,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       texte: langs.includes('fr') ? textes.fr || '' : '',
       texteNl: langs.includes('nl') ? textes.nl || '' : '',
       textes: textesSerie,
+      produitsSerie,
       titre: titre.trim(),
       postType: prop?.postType,
       trooper: { proposition: prop?.id ?? '', type: prop?.type ?? '', gabarit },
@@ -402,8 +498,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   }
   const verifier = (b: SaisiePost): string[] => {
     const err = avisSerie ? [avisSerie, ...check(etat, b).filter((e) => !e.startsWith('Répétez le post'))] : check(etat, b)
+    if (enSerie && !b.textes) err.push('Trooper prépare encore les posts de la série : un instant.')
     const tous = [b.texte, b.texteNl].concat((b.textes ?? []).flatMap((x) => [x.texte, x.texteNl]))
-    for (const L of langs) if (!String(L === 'nl' ? b.texteNl : b.texte).trim()) err.push(`Écrivez le texte en ${L === 'nl' ? 'néerlandais' : 'français'}, la langue de votre Page.`)
+    for (const L of langs) {
+      const champ = L === 'nl' ? 'texteNl' : 'texte'
+      if (!String(b[champ] ?? '').trim() || (b.textes ?? []).some((x) => !String(x[champ] ?? '').trim())) err.push(`Écrivez le texte en ${L === 'nl' ? 'néerlandais' : 'français'}, la langue de votre Page.`)
+    }
     if (tous.some((t) => INTERDIT.test(String(t || '')))) err.push('Pas de lien, de compte (@) ni de hashtag dans le texte : le réseau ajoute le lien choisi.')
     if (tous.some((t) => String(t || '').length > 700)) err.push('Un texte fait au plus 700 caractères.')
     return Array.from(new Set(err))
@@ -425,7 +525,20 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       const ph = { ...photos }
       for (const p of manquent) ph[String(p.photo)] = await photoLocale(String(p.photo)).catch(() => '')
       const d = { ...donnees, photos: ph }
-      if (format === 'story') b.visual = await rendre(gabarit, d, 'story', formatReseau)
+      if (b.textes && serie) {
+        // Une série : le visuel de chaque date (et sa story), chacun avec son gabarit, ses textes et son produit.
+        b.visuels = []
+        b.visuelsStory = format === 'post_story' ? [] : undefined
+        for (let i = 0; i < serie.length; i++) {
+          setOccupe(`Trooper dessine le visuel ${i + 1} sur ${serie.length}…`)
+          const di = donneesDe(i, ph) ?? d
+          b.visuels.push(await rendre(gabaritDe(i), di, format === 'story' ? 'story' : 'post', formatReseau))
+          if (b.visuelsStory) b.visuelsStory.push(await rendre(gabaritDe(i), di, 'story', formatReseau))
+        }
+        b.visual = b.visuels[0]
+        if (b.visuelsStory) b.visualStory = b.visuelsStory[0]
+        setOccupe('Programmation…')
+      } else if (format === 'story') b.visual = await rendre(gabarit, d, 'story', formatReseau)
       else {
         b.visual = await rendre(gabarit, d, 'post', formatReseau)
         if (format === 'post_story') b.visualStory = await rendre(gabarit, d, 'story', formatReseau)
@@ -708,8 +821,10 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
 
   if (!prop || !donnees) return null
   const g = gabarits.find((x) => x.id === gabarit) ?? gabarits[0]
-  const apercu = apercus[g?.id ?? ''] || ''
-  const texteApercu = langs.map((L) => textes[L] || '').filter(Boolean).join('\n\n')
+  // À l'étape « Quand », une série montre son premier post.
+  const premier = etape === 'quand' && enSerie && serie ? serie[0] : null
+  const apercu = (premier ? apercusSerie[0] : apercus[g?.id ?? '']) || ''
+  const texteApercu = langs.map((L) => (premier ? premier.textes[L] : textes[L]) || '').filter(Boolean).join('\n\n')
   const familles = (['agent', 'reseau', 'chiffre'] as Famille[]).filter((f) => gabarits.some((x) => x.famille === f))
   const droite = (
     <aside className="ftr__droite">
@@ -928,7 +1043,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
         <div className="fpub__gauche">
           <Bulle>
             Je propose le <b>{dLabel(slot.date)}</b> à <b>{slot.time}</b>, le premier moment permis par le réseau. Une répétition court jusqu’à la fin du mois, ou entre les dates
-            que vous choisissez, avec un texte différent à chaque date si vous voulez.
+            que vous choisissez. Je prépare alors un post différent pour chaque date : son texte et son visuel{choisis.length > 1 && !prop.offre ? ', avec un autre produit mis en avant' : ''}.
           </Bulle>
           <Bloc titre="Date et heure" aide={`Jours ouverts : ${(r.jours || []).map((j) => DAYS[j]).join(', ')} · entre ${r.heureMin} et ${r.heureMax}`}>
             <div className="fpub__inline">
@@ -968,43 +1083,127 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                     </span>
                   </div>
                   {avisSerie ? <span className="fpub__petit is-ko">{avisSerie}</span> : null}
-                  {!au && finDuMois(etat.today) > maxDate ? (
+                  {!au && finProp && finProp < finDuMois(etat.today) && finProp <= maxDate ? (
+                    <span className="muted fpub__petit">
+                      Jusqu’au {dShort(finProp)}, la fin de « {prop.titre} » : changez la dernière date si vous voulez.
+                    </span>
+                  ) : null}
+                  {!au && finDuMois(etat.today) > maxDate && !(finProp && finProp <= maxDate) ? (
                     <span className="muted fpub__petit">Jusqu’à la fin du mois, sauf ce que le réseau ne permet pas : il programme jusqu’au {dShort(maxDate)}.</span>
                   ) : null}
                   <label className="fpub__inline">
-                    <input type="checkbox" checked={differents} onChange={() => setDifferents(!differents)} /> Un texte différent à chaque date
+                    <input type="checkbox" checked={differents} onChange={() => setDifferents(!differents)} /> Un post différent à chaque date : son texte, son visuel
+                    {choisis.length > 1 && !prop.offre ? ', son produit' : ''}
                   </label>
-                  {differents ? (
-                    serie ? (
-                      <div className="ftr__serie">
-                        {dates.map((d, i) => (
+                  {!differents ? (
+                    <span className="muted fpub__petit">Le même post à chaque date : {dates.map((d) => dShort(d)).join(', ')}.</span>
+                  ) : enSerie && serie ? (
+                    <div className="ftr__serie">
+                      {dates.map((d, i) => {
+                        const x = serie[i]
+                        if (!x) return null
+                        const gi = gabaritDe(i)
+                        return (
                           <div key={d} className="ftr__serie-ligne">
-                            <span className={`ftr__serie-date${horsRegle(d) ? ' is-ko' : ''}`} title={horsRegle(d) || undefined}>
-                              {dLabel(d)}
-                            </span>
-                            <div className="ftr__serie-textes">
+                            <div className="ftr__serie-vis">
+                              {apercusSerie[i] ? <img src={apercusSerie[i]} alt={`Visuel du ${dLabel(d)}`} /> : <span className="ftr__gab-vide" />}
+                            </div>
+                            <div className="ftr__serie-corps">
+                              <span className={`ftr__serie-date${horsRegle(d) ? ' is-ko' : ''}`} title={horsRegle(d) || undefined}>
+                                {dLabel(d)} · {time}
+                                {horsRegle(d) ? ` · ${horsRegle(d)}` : ''}
+                              </span>
+                              <div className="ftr__serie-choix">
+                                <label className="ftr__champ">
+                                  <span>Visuel</span>
+                                  <select className="fpub__champ" value={gi} onChange={(e) => changerPost(i, (y) => ({ ...y, gabarit: e.target.value }))}>
+                                    {familles.map((f) => (
+                                      <optgroup key={f} label={FAMILLES[f]}>
+                                        {gabarits
+                                          .filter((y) => y.famille === f)
+                                          .map((y) => (
+                                            <option key={y.id} value={y.id}>
+                                              {y.nom}
+                                            </option>
+                                          ))}
+                                      </optgroup>
+                                    ))}
+                                  </select>
+                                </label>
+                                {choisis.length > 1 && !prop.offre ? (
+                                  <label className="ftr__champ">
+                                    <span>Produit mis en avant</span>
+                                    <select
+                                      className="fpub__champ"
+                                      value={x.produits[0] ?? ''}
+                                      onChange={(e) => {
+                                        const id = e.target.value
+                                        changerPost(i, (y) => ({ ...y, produits: [id, ...choisis.filter((c) => c !== id)] }))
+                                      }}
+                                    >
+                                      {choisis.map((id) => (
+                                        <option key={id} value={id}>
+                                          {tous.get(id)?.nom ?? id}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                ) : null}
+                              </div>
                               {langs.map((L) => (
                                 <textarea
                                   key={L}
                                   className="fpub__champ"
-                                  rows={2}
+                                  rows={3}
                                   maxLength={700}
-                                  value={serie[L]?.[i] ?? ''}
-                                  onChange={(e) => setSerie((x) => (x ? { ...x, [L]: (x[L] ?? []).map((t, j) => (j === i ? e.target.value : t)) } : x))}
+                                  aria-label={`Texte du ${dLabel(d)}${langs.length > 1 ? ` (${L.toUpperCase()})` : ''}`}
+                                  value={x.textes[L] ?? ''}
+                                  onChange={(e) => changerPost(i, (y) => ({ ...y, textes: { ...y.textes, [L]: e.target.value } }))}
                                 />
                               ))}
+                              <button type="button" className="ftr__lien-txt" onClick={() => setOuvert(ouvert === i ? -1 : i)}>
+                                {ouvert === i ? 'Fermer les textes du visuel' : 'Les textes posés sur le visuel'}
+                              </button>
+                              {ouvert === i
+                                ? vlangs.map((L) => (
+                                    <div key={L} className="ftr__champs">
+                                      {vlangs.length > 1 ? <span className="fpub__tag">{L.toUpperCase()}</span> : null}
+                                      {CHAMPS_VISUEL.map(([k, label, max]) => (
+                                        <label key={k} className="ftr__champ">
+                                          <span>{label}</span>
+                                          <input
+                                            type="text"
+                                            className="fpub__champ"
+                                            maxLength={max}
+                                            value={x.visuel[L]?.[k] ?? ''}
+                                            onChange={(e) => changerPost(i, (y) => ({ ...y, visuel: { ...y.visuel, [L]: { ...vide, ...(y.visuel[L] ?? {}), [k]: e.target.value } } }))}
+                                          />
+                                        </label>
+                                      ))}
+                                    </div>
+                                  ))
+                                : null}
                             </div>
                           </div>
-                        ))}
+                        )
+                      })}
+                      <div className="fpub__inline">
+                        <button type="button" className="btn" disabled={!!occupe} onClick={preparerSerie}>
+                          Trooper réécrit les {dates.length} posts
+                        </button>
+                        <span className="muted fpub__petit">Vos changements sur cette série seront remplacés.</span>
                       </div>
-                    ) : (
-                      <button type="button" className="btn" disabled={!!occupe} onClick={ecrireSerie}>
-                        Trooper écrit les {dates.length} textes
-                      </button>
-                    )
-                  ) : (
-                    <span className="muted fpub__petit">Le même texte à chaque date : {dates.map((d) => dShort(d)).join(', ')}.</span>
-                  )}
+                    </div>
+                  ) : enSerie ? (
+                    <span className="muted fpub__petit">
+                      {occupe || `Trooper prépare les ${dates.length} posts…`}{' '}
+                      {!occupe ? (
+                        <button type="button" className="ftr__lien-txt" onClick={preparerSerie}>
+                          Relancer
+                        </button>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </>
               ) : null}
             </Bloc>
@@ -1019,7 +1218,10 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                 <tr>
                   <td>Visuel</td>
                   <td>
-                    {g?.nom} · {format === 'post' ? 'post' : format === 'story' ? 'story seule' : 'post et story'}
+                    {enSerie && serie
+                      ? `un visuel par date (${Array.from(new Set(dates.map((_, i) => gabarits.find((y) => y.id === gabaritDe(i))?.nom).filter(Boolean))).join(', ')})`
+                      : g?.nom}{' '}
+                    · {format === 'post' ? 'post' : format === 'story' ? 'story seule' : 'post et story'}
                   </td>
                 </tr>
                 <tr>

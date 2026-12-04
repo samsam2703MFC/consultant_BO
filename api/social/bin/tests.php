@@ -2957,6 +2957,12 @@ check('textes sans IA : trois par langue de la Page, ceux du visuel (nl puis fr)
 check('chiffre : le nombre écrit à la belge (1 793 / 1.793), en grand sur le visuel ; série : un texte par date', $code === 200
     && str_contains($tx['textes']['fr'][0], '1 793') && str_contains($tx['textes']['nl'][0], '1.793') && ($tx['visuel']['fr']['grand'] ?? '') === '1 793'
     && count($tx['serie']['nl'] ?? []) === 3 && count(array_unique($tx['serie']['fr'])) === 3, json_encode($tx));
+// 04/12/2026, Sam : « il peut y avoir un visuel par post » ; « s'il demande 3 posts, l'assistant doit créer 3 posts différents ».
+$lignesCh = array_column($ch['chiffre']['lignes'] ?? [], 'nom');
+check('série : un post différent à chaque date, le visuel de chacun (la ligne de la caisse mise en avant tourne), ses produits', count($tx['serieVisuel']['fr'] ?? []) === 3
+    && count($tx['serieVisuel']['nl'] ?? []) === 3 && count($tx['serieProduits'] ?? []) === 3 && ($tx['serieVisuel']['fr'][0]['grand'] ?? '') === '1 793'
+    && count($lignesCh) >= 2 && count(array_unique(array_column($tx['serieVisuel']['fr'], 'titre'))) === min(3, count($lignesCh))
+    && str_contains($tx['serie']['fr'][1], $lignesCh[1]), json_encode([$tx['serieVisuel'] ?? null, $tx['serie'] ?? null, $lignesCh]));
 [$c1, $e1] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-999']);
 [$c2, $e2] = $fr('POST', '/franchise/trooper/textes', ['id' => 'autre-annonce']);
 [$c3, $e3] = $fr('POST', '/franchise/trooper/textes', ['id' => 'autre-annonce', 'phrase' => 'Dégustation samedi, voir www.exemple.be']);
@@ -2976,7 +2982,8 @@ SocIa::$transport = static function (string $m, string $url, array $h, ?string $
     } else {
         $v = ['surtitre' => 'Fait maison', 'titre' => 'BRIOCHE', 'quand' => 'Ce week-end', 'grand' => '4,20 €', 'phrase' => 'Dorée au beurre', 'encadre' => 'En boutique', 'fin' => 'À bientôt'];
         $j = ['variantes' => ['nl' => ['Onze brioche wacht op u in Halle.', 'Krokant en zacht.', 'Tot zondag!'], 'fr' => ['Notre brioche vous attend à Halle, infos sur www.exemple.be', 'Croustillante et tendre.', 'À dimanche !']],
-            'serie' => ['nl' => ['Week 1 in Halle.'], 'fr' => ['Semaine 1 à Halle.']], 'visuel' => ['nl' => $v, 'fr' => $v]];
+            'serie' => ['nl' => ['Week 1 in Halle.'], 'fr' => ['Semaine 1 à Halle.']], 'visuel' => ['nl' => $v, 'fr' => $v],
+            'serieVisuel' => ['nl' => [['titre' => 'WEEK 1'] + $v], 'fr' => [['titre' => 'SEMAINE 1'] + $v]]];
     }
     return [200, json_encode(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode($j)]]])];
 };
@@ -2985,6 +2992,10 @@ $demande = (string) ($iaTr[0]['messages'][0]['content'] ?? '');
 check('avec l’IA : ses trois textes par langue (le lien glissé retiré), la série complétée, les faits transmis viennent de TF Buddy', $code === 200 && $tx['ia'] === true
     && $tx['textes']['fr'][0] === 'Notre brioche vous attend à Halle, infos sur' && count($tx['serie']['fr']) === 2 && $tx['serie']['fr'][0] === 'Semaine 1 à Halle.'
     && ($tx['visuel']['nl']['grand'] ?? '') === '4,20 €' && str_contains($demande, 'Brioche croustillante') && str_contains($demande, '4,20'), json_encode([$tx, $demande]));
+check('avec l’IA : le visuel de chaque date demandé (le produit mis en avant à chaque date), complété par les textes simples s’il en manque',
+    in_array('serieVisuel', $iaTr[0]['output_config']['format']['schema']['required'] ?? [], true) && str_contains($demande, 'Un post différent à chaque date')
+    && ($tx['serieVisuel']['fr'][0]['titre'] ?? '') === 'SEMAINE 1' && ($tx['serieVisuel']['nl'][0]['titre'] ?? '') === 'WEEK 1' && count($tx['serieVisuel']['fr']) === 2
+    && ($tx['serieVisuel']['fr'][1]['titre'] ?? '') !== '' && ($tx['serieProduits'][1][0] ?? '') === 'p1', json_encode([$tx['serieVisuel'] ?? null, $tx['serieProduits'] ?? null]));
 
 // Un lien Instagram ou Facebook partagé : lu (oEmbed de Meta, sinon balises og:), analysé, une proposition « à sa manière ».
 socSettingPut('meta_app_id', '4242', false); socSettingPut('meta_app_secret', 'secret-app', true);
@@ -3061,6 +3072,27 @@ usort($serieT, static fn ($a, $c) => strcmp($a['date'], $c['date']));
 check('Trooper : une série où chaque date a son texte (fr et nl)', $code === 200 && count($serieT) === 3 && array_column($serieT, 'date') === [$jT(3), $jT(10), $jT(17)]
     && array_column($serieT, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'] && array_column($serieT, 'textNl') === ['Week 1 in Halle.', 'Week 2 in Halle.', 'Week 3 in Halle.'],
     json_encode([$code, $b, array_column($serieT, 'text')]));
+$visT = [$png(108, 108), $png(110, 110), $png(112, 112)]; $stoT = [$png(108, 192), $png(110, 196), $png(112, 200)];
+$serieAvec = static fn (array $patch) => array_merge($baseT, ['time' => '13:00', 'recurrence' => ['freq' => 'semaine', 'n' => 3], 'textes' => $textesSerie], $patch);
+check('Trooper : une série attend un visuel, une story, un produit (ou aucun) par date ; un produit hors catalogue, ou un autre que celui de la promotion, refusé',
+    $refusT($serieAvec(['visuels' => array_slice($visT, 0, 2)]), 'Un visuel par date de la série : 3 attendus')
+    && $refusT($serieAvec(['visuels' => [$visT[0], 'data:text/html;base64,PGI+', $visT[2]]]), 'Un visuel de la série n’a pas pu')
+    && $refusT($serieAvec(['format' => 'post_story', 'visualStory' => $stoT[0], 'visuels' => $visT, 'visuelsStory' => [$stoT[0], $visT[1], $stoT[2]]]), 'Une story de la série n’a pas pu')
+    && $refusT($serieAvec(['produitsSerie' => ['p1', 'p999', '']]), 'Un produit de la série n’est plus dans votre catalogue')
+    && $refusT($serieAvec(['produitsSerie' => ['p1', '']]), 'Un produit (ou aucun) par date de la série : 3 attendus')
+    && $refusT($serieAvec(['offre' => ['genre' => 'promotion', 'id' => 901], 'produitsSerie' => ['p1', '', 'p1']]), 'Une promotion porte sur son produit')
+    && $refusT(['visuels' => [$visT[0]]], 'Un visuel par date de la série : 1 attendus'));
+$textesTitres = array_map(static fn ($x, $i) => $x + ['titre' => $i === 1 ? 'Brioche · sans produit' : ''], $textesSerie, array_keys($textesSerie));
+[$code, $b] = $fr('POST', '/franchise/posts', $serieAvec(['format' => 'post_story', 'visualStory' => $stoT[0], 'textes' => $textesTitres,
+    'visuels' => $visT, 'visuelsStory' => $stoT, 'produitsSerie' => ['p1', '', 'p1'], 'link' => 'produit']));
+$serieV = array_values(array_filter(socItems('posts'), static fn ($x) => ($x['serie']['id'] ?? '') !== '' && ($x['serie']['id'] ?? '') === ($b['post']['serie']['id'] ?? '-')));
+usort($serieV, static fn ($a, $c) => strcmp($a['date'], $c['date']));
+check('Trooper : trois posts différents (texte, titre, visuel, story, produit et son lien), chacun le sien', $code === 200 && count($serieV) === 3
+    && count(array_unique(array_column($serieV, 'img'))) === 3 && count(array_unique(array_column($serieV, 'storyImg'))) === 3
+    && array_map(static fn ($x) => $x['media'][0]['src'] ?? '', $serieV) === array_column($serieV, 'img') && ($serieV[1]['media'][0]['name'] ?? '') === 'Visuel de Trooper'
+    && array_column($serieV, 'product') === ['p1', null, 'p1'] && array_key_exists('product', $serieV[1]['fields'] ?? []) && $serieV[1]['fields']['product'] === null && ($serieV[1]['link'] ?? 'x') === '{webshop}'
+    && array_column($serieV, 'title') === ['Brioche', 'Brioche · sans produit', 'Brioche'] && array_column($serieV, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'],
+    json_encode([$code, $b, array_map(static fn ($x) => array_intersect_key($x, array_flip(['img', 'storyImg', 'product', 'link', 'title'])), $serieV)]));
 [, $kitT] = socRoute('GET', '/kit');
 check('le kit du mois ne propose pas le modèle de Trooper', !in_array('fp-trooper', array_column($kitT['modeles'] ?? [], 'id'), true) && count($kitT['modeles'] ?? []) >= 1);
 $tplT = socItem('ftemplates', 'fp-trooper');
@@ -3068,7 +3100,7 @@ socItemPut('ftemplates', array_merge($tplT, ['active' => false]));
 [$c9] = $fr('GET', '/franchise/trooper');
 check('Trooper fermé par le réseau : ses routes répondent 403, son modèle n’est plus ouvert', $c9 === 403 && $refusT(['time' => '15:00'], 'pas (ou plus) ouvert'));
 socItemPut('ftemplates', $tplT);
-foreach (array_merge([$pt], $serieT) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
+foreach (array_merge([$pt], $serieT, $serieV) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 Tfb::$transport = $tfbT; SocIa::$transport = $iaT; Meta::$transport = $metaT; SocTrWeb::$transport = null;
 sfReglesPut($regT); socSettingPut('instagram_unique', $igT, false); socShopPut('4', ['langs' => $langsT]);
 socSettingPut('anthropic_api_key', $cleT, true); socSettingPut('ia_modele', $iaModT, false); socSettingPut('tfb_cache_promos', $promosT, false);

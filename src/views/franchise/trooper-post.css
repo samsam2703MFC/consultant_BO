@@ -59,11 +59,15 @@
 .ftr__texte.is-on { border-color: var(--accent); }
 .ftr__texte.is-on i { border: 5px solid var(--accent); }
 
-/* la série */
-.ftr__serie { display: grid; gap: 8px; }
-.ftr__serie-ligne { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; align-items: start; }
-.ftr__serie-date { font-size: 13px; padding-top: 8px; white-space: nowrap; }
-.ftr__serie-textes { display: grid; gap: 6px; }
+/* la série : un post différent à chaque date (son visuel, ses textes, son produit) */
+.ftr__serie { display: grid; gap: 10px; }
+.ftr__serie-ligne { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: start; border-top: 1px solid #F0EBE4; padding-top: 10px; }
+.ftr__serie-ligne:first-child { border-top: 0; padding-top: 0; }
+.ftr__serie-vis img, .ftr__serie-vis .ftr__gab-vide { width: 132px; aspect-ratio: 4 / 5; object-fit: contain; background: #F5EFE4; border-radius: 6px; display: block; border: 1px solid #EFE9E0; }
+.ftr__serie-corps { display: grid; gap: 6px; min-width: 0; }
+.ftr__serie-date { font-size: 13px; }
+.ftr__serie-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.ftr__lien-txt { font: inherit; font-size: 12px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; justify-self: start; text-decoration: underline; text-underline-offset: 2px; }
 
 /* le récapitulatif */
 .ftr__recap { border-collapse: collapse; width: 100%; min-width: 0; font-size: 13px; }
@@ -84,5 +88,6 @@
   .ftr__droite { position: static; flex-basis: 100%; }
   .ftr__prop { grid-template-columns: 84px minmax(0, 1fr); }
   .ftr__vign { width: 84px; }
-  .ftr__serie-ligne { grid-template-columns: minmax(0, 1fr); }
+  .ftr__serie-ligne { grid-template-columns: 96px minmax(0, 1fr); }
+  .ftr__serie-vis img, .ftr__serie-vis .ftr__gab-vide { width: 96px; }
 }

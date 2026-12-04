@@ -370,7 +370,7 @@ function socTrLanguesVisuel(array $langs): array
 }
 
 /** Ce que Trooper sait, pour l'IA : tout vient du serveur (aucun fait inventé). */
-function socTrFaits(array $p, array $s, array $dates, string $gabarit): string
+function socTrFaits(array $p, array $s, array $dates, string $gabarit, array $parDate = []): string
 {
     $L = [];
     $L[] = 'Boutique : L’Atelier By ' . $s['name'] . ($s['address'] ? ' (' . $s['address'] . ')' : '') . '. Langue(s) de sa Page : ' . implode(', ', $s['langs'] ?: ['fr']) . '.';
@@ -397,6 +397,9 @@ function socTrFaits(array $p, array $s, array $dates, string $gabarit): string
     if ((string) ($p['note'] ?? '') !== '') { $L[] = 'Ce que la boutique en dit : « ' . $p['note'] . ' »'; }
     if ((string) ($p['phrase'] ?? '') !== '') { $L[] = 'La demande de la boutique : « ' . $p['phrase'] . ' »'; }
     if ($dates) { $L[] = 'Dates de publication : ' . implode(', ', array_map(static fn ($d) => SOC_TR_JOURS[(int) date('w', strtotime($d))] . ' ' . date('d/m', strtotime($d)), $dates)) . '.'; }
+    if (count($parDate) > 1) {
+        $L[] = 'Un post différent à chaque date ; produit mis en avant : ' . implode(' ; ', array_map(static fn ($i, $x) => ($dates[$i] ?? null ? date('d/m', strtotime($dates[$i])) : 'post ' . ($i + 1)) . ' : ' . ($x[0]['nom'] ?? 'aucun'), array_keys($parDate), $parDate)) . '.';
+    }
     if ($gabarit !== '') { $L[] = 'Visuel choisi : ' . $gabarit . '.'; }
     return implode("\n", $L);
 }
@@ -421,6 +424,7 @@ function socTrTextes(string $shop, array $b): array
     $dates = array_values(array_filter(array_slice(array_map('strval', (array) ($b['dates'] ?? [])), 0, 12), static fn ($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)));
     $n = max(1, min(12, (int) ($b['n'] ?? count($dates))));
     $gabarit = in_array((string) ($b['gabarit'] ?? ''), SOC_TR_GABARITS, true) ? (string) $b['gabarit'] : '';
+    $parDate = $n > 1 ? socTrRotation((array) ($p['produits'] ?? []), $n) : [];
     $repli = socTrTextesRepli($p, $s, $langs, $vlangs, $n);
     if (!SocIa::configured()) { return $repli + ['ia' => false, 'motif' => 'Rédaction IA non configurée par le réseau : textes simples.']; }
     $ch = socCharte();
@@ -428,10 +432,11 @@ function socTrTextes(string $shop, array $b): array
     $parLangue = static fn (array $item) => ['type' => 'object', 'additionalProperties' => false, 'required' => $langs, 'properties' => array_fill_keys($langs, $item)];
     $vis = ['type' => 'object', 'additionalProperties' => false, 'required' => ['surtitre', 'titre', 'quand', 'grand', 'phrase', 'encadre', 'fin'],
         'properties' => ['surtitre' => $str(40), 'titre' => $str(28), 'quand' => $str(40), 'grand' => $str(8), 'phrase' => $str(60), 'encadre' => $str(48), 'fin' => $str(40)]];
-    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['variantes', 'serie', 'visuel'], 'properties' => [
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['variantes', 'serie', 'visuel', 'serieVisuel'], 'properties' => [
         'variantes' => $parLangue(['type' => 'array', 'items' => $str(500)]),
         'serie' => $parLangue(['type' => 'array', 'items' => $str(500)]),
-        'visuel' => ['type' => 'object', 'additionalProperties' => false, 'required' => $vlangs, 'properties' => array_fill_keys($vlangs, $vis)]]];
+        'visuel' => ['type' => 'object', 'additionalProperties' => false, 'required' => $vlangs, 'properties' => array_fill_keys($vlangs, $vis)],
+        'serieVisuel' => ['type' => 'object', 'additionalProperties' => false, 'required' => $vlangs, 'properties' => array_fill_keys($vlangs, ['type' => 'array', 'items' => $vis])]]];
     $system = 'Tu es Trooper, le community manager du réseau de boulangeries-pâtisseries L’Atelier By (Belgique). Tu écris les posts Facebook et Instagram '
         . 'd’une boutique franchisée, dans la langue de sa Page (fr : français ; nl : néerlandais de Belgique, naturel, pas traduit mot à mot). '
         . 'Ton : ' . $ch['ton'] . ' ' . ($ch['vouvoiement'] ? 'Vouvoiement. ' : 'Tutoiement. ') . 'Au plus ' . (int) $ch['emojisMax'] . ' émoji(s) par texte. '
@@ -442,13 +447,14 @@ function socTrTextes(string $shop, array $b): array
         . 'serie : ' . ($n > 1 ? $n . ' textes par langue, un par date de publication, tous différents (angle, produit mis en avant, accroche), dans l’ordre des dates' : 'une liste vide') . '. '
         . 'visuel : les textes posés sur l’image, très courts, par langue : surtitre (accroche manuscrite), titre (1 à 3 mots, le sujet), quand (le jour ou la période), '
         . 'grand (un chiffre à afficher en très grand : une heure « 11:00 », une date « 15.01 », un prix « 19,90 € », ou vide), phrase (une ligne), encadre (l’invitation ou les dates), '
-        . 'fin (un mot de la fin manuscrit).';
+        . 'fin (un mot de la fin manuscrit). '
+        . 'serieVisuel : ' . ($n > 1 ? 'pour chaque date, dans l’ordre, les textes du visuel de son post (même forme que visuel), pour le produit mis en avant ce jour-là : ' . $n . ' par langue, tous différents' : 'des listes vides') . '.';
     try {
-        $j = SocIa::json($system, socTrFaits($p, $s, $dates, $gabarit), $schema, 6000, 'medium');
+        $j = SocIa::json($system, socTrFaits($p, $s, $dates, $gabarit, $parDate), $schema, $n > 1 ? 12000 : 6000, 'medium');
     } catch (Throwable $e) {
         return $repli + ['ia' => false, 'motif' => 'Rédaction IA indisponible (' . $e->getMessage() . ') : textes simples.'];
     }
-    $out = ['proposition' => $p, 'textes' => [], 'serie' => null, 'visuel' => [], 'ia' => true, 'motif' => null];
+    $out = ['proposition' => $p, 'textes' => [], 'serie' => null, 'visuel' => [], 'serieVisuel' => $repli['serieVisuel'], 'serieProduits' => $repli['serieProduits'], 'ia' => true, 'motif' => null];
     foreach ($langs as $L) {
         $v = array_values(array_filter(array_map(static fn ($t) => socTrNettoyer($t, 600), (array) ($j['variantes'][$L] ?? [])), 'strlen'));
         $out['textes'][$L] = array_slice($v ?: $repli['textes'][$L], 0, 3);
@@ -458,24 +464,63 @@ function socTrTextes(string $shop, array $b): array
             $out['serie'][$L] = array_slice($sr, 0, $n);
         }
     }
-    foreach ($vlangs as $L) {
-        $v = (array) ($j['visuel'][$L] ?? []);
-        $r = $repli['visuel'][$L];
+    $poser = static function (array $v, array $r): array {
+        $o = [];
         foreach ($r as $k => $def) {
             $x = socTrNettoyer($v[$k] ?? '', ['surtitre' => 40, 'titre' => 28, 'quand' => 40, 'grand' => 8, 'phrase' => 60, 'encadre' => 48, 'fin' => 40][$k]);
-            $out['visuel'][$L][$k] = $x !== '' || $k === 'grand' ? $x : $def;
+            $o[$k] = $x !== '' || $k === 'grand' ? $x : $def;
+        }
+        return $o;
+    };
+    foreach ($vlangs as $L) {
+        $out['visuel'][$L] = $poser((array) ($j['visuel'][$L] ?? []), $repli['visuel'][$L]);
+        // Une série : le visuel de chaque date (celui de l'IA, complété par le texte simple du produit de ce jour-là).
+        if ($n > 1) {
+            $sv = array_values((array) ($j['serieVisuel'][$L] ?? []));
+            $out['serieVisuel'][$L] = array_map(static fn (int $i) => $poser((array) ($sv[$i] ?? []), $repli['serieVisuel'][$L][$i]), range(0, $n - 1));
         }
     }
     return $out;
 }
 
-/** Des textes simples, sans IA : écrits depuis les faits de la proposition. */
+/** Un texte du visuel raccourci entre deux mots (« KERSTSTRONK CHEESECAKE », pas « … & FRA »). */
+function socTrCouper(string $t, int $max): string
+{
+    if (mb_strlen($t) <= $max) { return $t; }
+    $c = rtrim((string) preg_replace('/\s+\S*$/u', '', mb_substr($t, 0, $max + 1)), " &-–,");
+    return mb_substr($c !== '' ? $c : $t, 0, $max);
+}
+
+/** Les produits d'une série, un ordre par date : celui du jour d'abord (le premier, puis le suivant…). */
+function socTrRotation(array $ps, int $n): array
+{
+    $k = count($ps);
+    return array_map(static fn (int $i) => $k ? array_merge(array_slice($ps, $i % $k), array_slice($ps, 0, $i % $k)) : [], range(0, max(0, $n - 1)));
+}
+
+/** Des textes simples, sans IA : écrits depuis les faits de la proposition. Une série : un post différent par date. */
 function socTrTextesRepli(array $p, array $s, array $langs, array $vlangs, int $n): array
 {
+    if ($n > 1) {
+        $base = socTrTextesRepli($p, $s, $langs, $vlangs, 1);
+        $base['serie'] = []; $base['serieVisuel'] = []; $base['serieProduits'] = [];
+        $lignes = socTrRotation((array) ($p['chiffre']['lignes'] ?? []), $n);
+        // Le texte : le même tour pour chaque produit, puis le suivant (3 produits : posts 1 à 3, puis 4 à 6 autrement écrits).
+        $k = max(1, count((array) ($p['produits'] ?? [])), count((array) ($p['chiffre']['lignes'] ?? [])));
+        foreach (socTrRotation((array) ($p['produits'] ?? []), $n) as $i => $ps) {
+            $q = ['produits' => $ps] + $p;
+            if (!empty($lignes[$i])) { $q['chiffre']['lignes'] = $lignes[$i]; } // un chiffre : une ligne mise en avant par date
+            $r = socTrTextesRepli($q, $s, $langs, $vlangs, 1);
+            foreach ($langs as $L) { $base['serie'][$L][$i] = $r['textes'][$L][intdiv($i, $k) % 3]; }
+            foreach ($vlangs as $L) { $base['serieVisuel'][$L][$i] = $r['visuel'][$L]; }
+            $base['serieProduits'][$i] = array_column($ps, 'id');
+        }
+        return $base;
+    }
     $ville = (string) $s['name'];
     $ps = (array) ($p['produits'] ?? []);
     $fmtD = static fn (?string $d, string $L): string => $d ? (int) date('j', strtotime($d)) . ' ' . ($L === 'nl' ? SOC_TR_MOIS_NL : SOC_TR_MOIS)[(int) date('n', strtotime($d)) - 1] : '';
-    $out = ['proposition' => $p, 'textes' => [], 'serie' => null, 'visuel' => []];
+    $out = ['proposition' => $p, 'textes' => [], 'serie' => null, 'visuel' => [], 'serieVisuel' => null, 'serieProduits' => null];
     foreach (array_unique(array_merge($langs, $vlangs)) as $L) {
         $nl = $L === 'nl';
         $nom = static fn (array $x): string => $nl ? $x['nomNl'] : $x['nom'];
@@ -493,7 +538,7 @@ function socTrTextesRepli(array $p, array $s, array $langs, array $vlangs, int $
                 $v0 = number_format((int) $l0['valeur'], 0, ',', $nl ? '.' : ' ');
                 $t = $nl ? [$v0 . ' × ' . $n0 . ' in ' . $m . ' ' . $chez . '. Bedankt!', 'Gemiddeld ' . $l0['parJour'] . ' × ' . $n0 . ' per dag in ' . $m . '. Dank u wel!', 'Uw favoriet in ' . $m . ': ' . $n0 . ' (' . $v0 . ' stuks). Tot snel ' . $chez . '!']
                     : [$v0 . ' × ' . $n0 . ' en ' . $m . ' ' . $chez . '. Merci !', $l0['parJour'] . ' × ' . $n0 . ' par jour en moyenne en ' . $m . '. Merci à vous !', 'Votre préféré en ' . $m . ' : ' . $n0 . ' (' . $v0 . ' pièces). À très vite ' . $chez . ' !'];
-                $vis = ['surtitre' => $nl ? 'Dank u wel' : 'Merci à vous', 'titre' => mb_substr(mb_strtoupper($n0), 0, 28), 'quand' => mb_strtoupper($m), 'grand' => $v0,
+                $vis = ['surtitre' => $nl ? 'Dank u wel' : 'Merci à vous', 'titre' => socTrCouper(mb_strtoupper($n0), 28), 'quand' => mb_strtoupper($m), 'grand' => $v0,
                     'phrase' => $nl ? 'verkocht in ' . $m : 'vendus en ' . $m, 'encadre' => ($nl ? 'Gemiddeld ' : 'En moyenne ') . $l0['parJour'] . ($nl ? ' per dag' : ' par jour'), 'fin' => $nl ? 'Tot snel' : 'À très vite'];
                 break;
             case 'promotion':
@@ -515,11 +560,10 @@ function socTrTextesRepli(array $p, array $s, array $langs, array $vlangs, int $
                         $n0 . ($p1 ? ', ' . $nom($p1) : '') . '… ' . 'Te ontdekken ' . $chez . '.', 'Zin in ' . $n0 . '? Hij wacht op u ' . $chez . '.']
                     : [$n0 . ($prix ? ' à ' . $prix : '') . ' ' . $chez . ($jusqua ? ', ' . $jusqua : '') . '.',
                         $n0 . ($p1 ? ', ' . $nom($p1) : '') . '… À découvrir ' . $chez . '.', 'Envie de ' . $n0 . ' ? Il vous attend ' . $chez . '.'];
-                if ($p0) { $vis['titre'] = mb_substr(mb_strtoupper((string) preg_replace('/\s+[-–].*$/u', '', $n0)), 0, 28); $vis['grand'] = mb_substr($prix, 0, 8); }
+                if ($p0) { $vis['titre'] = socTrCouper(mb_strtoupper((string) preg_replace('/\s+[-–].*$/u', '', $n0)), 28); $vis['grand'] = mb_substr($prix, 0, 8); }
         }
         if (in_array($L, $langs, true)) {
             $out['textes'][$L] = array_map(static fn ($x) => socTrNettoyer($x, 600), $t);
-            if ($n > 1) { $out['serie'][$L] = array_map(static fn ($i) => socTrNettoyer($t[$i % 3], 600), range(0, $n - 1)); }
         }
         if (in_array($L, $vlangs, true)) { $out['visuel'][$L] = array_map(static fn ($x) => (string) $x, $vis); }
     }

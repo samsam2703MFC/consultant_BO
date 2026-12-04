@@ -58,7 +58,14 @@ Facebook ».
   « Espace franchisé » (éditeur propre à Trooper). Le kit du mois ne le propose pas.
 - **Répétition** (demande de Sam, 04/12/2026 : « rajouter période entre le et le, par défaut le mois en cours ») : chaque
   jour, semaine, deux semaines ou mois, **entre le … et le …**, par défaut jusqu'à la fin du mois en cours (borné à
-  l'horizon du réseau) ; le nombre de posts se lit à côté, et le serveur reçoit la série comme avant (`{freq, n}`).
+  l'horizon du réseau, et à la fin de la gamme ou de la promotion proposée quand elle finit avant) ; le nombre de posts
+  se lit à côté, et le serveur reçoit la série comme avant (`{freq, n}`).
+- **Un post différent à chaque date** (demande de Sam, 04/12/2026 : « il peut y avoir un visuel par post, ça serait
+  mieux même » ; « s'il demande 3 posts, l'assistant doit créer 3 posts différents ») : dès que la période tient dans
+  les règles, Trooper prépare seul les N posts, chacun avec son texte, son visuel (le gabarit choisi, puis les autres à
+  tour de rôle, changeable par date) et son produit mis en avant (les produits choisis à tour de rôle ; une ligne de la
+  caisse pour un chiffre ; une promotion garde son produit). Le serveur reçoit `textes`, `visuels`, `visuelsStory`,
+  `produitsSerie` et les revérifie ; chaque occurrence de la série est un post à part au calendrier.
 - **Troop** (consultant_BO `trooper/`) lit les mêmes liens par `GET /integration/liens`.
 - Restent hors du code : les tâches du panel (la dégustation) comme source, qui demandent le jeton du panel ; le
   budget de Troop des franchisés.
