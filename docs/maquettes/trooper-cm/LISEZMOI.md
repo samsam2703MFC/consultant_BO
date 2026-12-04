@@ -39,7 +39,31 @@ leurs gammes : `fetes.json`, lus le 04/12/2026 dans l'API TF Buddy par des GET e
 11:00, jusqu'au 31/01/2027) est la checklist du panel « 1.2.03 · Période de Fêtes » créée le 04/12/2026. Les textes
 néerlandais des posts sont des propositions de la maquette, comme l'agent en écrirait.
 
-## Ce qui existe, ce qui serait à faire (rien n'est codé)
+## Codé le 04/12/2026
+
+Décisions de Sam : « Trooper par défaut, sources gammes, périodes, promotions… ; tous les visuels des gabarits acceptés ;
+affiche A4 en output possible ; les posts peuvent être différents », puis « pouvoir lui partager des liens Instagram ou
+Facebook ».
+
+- **Écran** : `src/views/franchise/TrooperPost.tsx` (et `trooper-post.css`), ouvert par défaut dans « Créer un post »
+  (`PublierView.tsx`) quand le réseau a ouvert le modèle « Avec Trooper » ; « Moi-même » ouvre l'éditeur, sans ce
+  modèle. Une adresse qui demande un modèle (`template=`), une promotion (`promo=`) ou `mode=moi` ouvre l'éditeur.
+- **Visuels** : `src/lib/franchise/trooper.ts` redessine sur canvas les modèles de l'agent (`annonce-4x5`, `annonce-a4`,
+  `produit-4x5`, mêmes places, polices, couleurs et détourage que `trooper/visuel/modeles/`), le visuel des posts du
+  réseau (`VisuelPost`, tous ses styles) et les gabarits chiffre (`Montages.bilan`) ; post 4:5, story 9:16, affiche A4
+  (PDF d'une page fait dans le navigateur).
+- **Serveur** : `api/social/src/trooper.php` (propositions, textes, liens ; routes au registre `docs/API_REGISTRY.md`
+  §16) ; le post passe par `POST /franchise/posts` avec le modèle `fp-trooper`, donc par les règles de l'espace
+  (délai, horizon, jours, heures, quota, validation, promotion relue). Le franchiseur règle ou ferme ce modèle dans
+  « Espace franchisé » (éditeur propre à Trooper). Le kit du mois ne le propose pas.
+- **Répétition** (demande de Sam, 04/12/2026 : « rajouter période entre le et le, par défaut le mois en cours ») : chaque
+  jour, semaine, deux semaines ou mois, **entre le … et le …**, par défaut jusqu'à la fin du mois en cours (borné à
+  l'horizon du réseau) ; le nombre de posts se lit à côté, et le serveur reçoit la série comme avant (`{freq, n}`).
+- **Troop** (consultant_BO `trooper/`) lit les mêmes liens par `GET /integration/liens`.
+- Restent hors du code : les tâches du panel (la dégustation) comme source, qui demandent le jeton du panel ; le
+  budget de Troop des franchisés.
+
+## Ce qui existait, ce qui était à faire (maquette du 04/12/2026, avant le code)
 
 - **Existe** : l'agent, ses modèles, l'essai du rendu, la préparation et la programmation d'un post, l'accès franchisé à
   Troop, l'éditeur « Créer un post » (`src/views/franchise/PublierView.tsx`) et ses règles du réseau.

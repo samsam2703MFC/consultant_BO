@@ -73,6 +73,8 @@ export interface Modele extends ModeleVisuel {
   textNl?: string
   link?: string
   campaign?: string | null
+  /** Le modèle « Avec Trooper » : le community manager prépare le post (04/12/2026). */
+  trooper?: boolean
   [cle: string]: unknown
 }
 
@@ -200,6 +202,13 @@ export interface SaisiePost {
   recurrence?: { freq: string; n: number } | null
   visual?: string
   visualStory?: string
+  /** Avec Trooper : les textes écrits pour ce post (un par date d'une série dans `textes`), son titre et son type. */
+  texte?: string
+  texteNl?: string
+  textes?: { texte: string; texteNl: string }[]
+  titre?: string
+  postType?: string
+  trooper?: { proposition: string; type: string; gabarit: string }
 }
 
 // ---------------------------------------------------------------------------

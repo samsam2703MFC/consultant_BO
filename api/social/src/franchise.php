@@ -156,12 +156,20 @@ function sfModelesDefaut(): array
     ];
 }
 
-/** Premier lancement : les modèles livrés. */
+/**
+ * Premier lancement : les modèles livrés. Trooper (`fp-trooper`, src/trooper.php, 04/12/2026) est ajouté une fois, aussi
+ * aux installations qui ont déjà leurs modèles ; le franchiseur peut ensuite le fermer ou le mettre à valider.
+ */
 function sfSeed(): void
 {
-    if (socSetting('franchise_initial') !== null) { return; }
-    foreach (sfModelesDefaut() as $m) { socItemPut('ftemplates', $m); }
-    socSettingPut('franchise_initial', date('Y-m-d H:i:s'), false);
+    if (socSetting('franchise_initial') === null) {
+        foreach (sfModelesDefaut() as $m) { socItemPut('ftemplates', $m); }
+        socSettingPut('franchise_initial', date('Y-m-d H:i:s'), false);
+    }
+    if (socSetting('franchise_trooper') === null) {
+        if (socItem('ftemplates', 'fp-trooper') === null) { socItemPut('ftemplates', sfModeleTrooper()); }
+        socSettingPut('franchise_trooper', date('Y-m-d H:i:s'), false);
+    }
 }
 
 function sfModeles(bool $actifs = false): array
@@ -703,6 +711,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $tpl = null;
     foreach (sfModeles(true) as $m) { if ((string) $m['id'] === (string) ($b['template'] ?? '')) { $tpl = $m; } }
     if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le franchiseur.'); }
+    // Le modèle de Trooper (src/trooper.php) : textes et produit viennent de l'écran de Trooper, vérifiés ici comme le reste.
+    $troop = !empty($tpl['trooper']);
     $err = [];
 
     // Canaux
@@ -733,6 +743,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     if (($tpl['product'] ?? 'aucun') === 'choix') {
         foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === (string) ($b['product'] ?? '')) { $prod = $p; } }
         if ($prod === null) { $err[] = 'Choisissez un produit de votre catalogue.'; }
+    } elseif ($troop && (string) ($b['product'] ?? '') !== '') {
+        foreach (sfCatalogueBrut($shop) as $p) { if ((string) $p['id'] === (string) $b['product']) { $prod = $p; } }
+        if ($prod === null) { $err[] = 'Ce produit n’est plus dans votre catalogue : rechargez la page.'; }
     }
     $prixNum = $prod && $prod['price'] !== '' ? (float) str_replace(',', '.', (string) $prod['price']) : null;
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
@@ -870,6 +883,33 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         }
     }
 
+    // Trooper : un texte par langue de la Page (le même pour toute la série, ou un par date : `textes`), sans lien libre.
+    $trTextes = []; $titreTr = ''; $typeTr = ''; $infoTr = null;
+    if ($troop) {
+        $langs = array_values(array_intersect($s['langs'] ?: ['fr'], ['fr', 'nl'])) ?: ['fr'];
+        $liste = is_array($b['textes'] ?? null) && $b['textes'] && array_is_list($b['textes']) ? array_slice($b['textes'], 0, 12)
+            : [['texte' => $b['texte'] ?? '', 'texteNl' => $b['texteNl'] ?? '']];
+        if (count($liste) > 1 && count($liste) !== count($dates)) { $err[] = 'Un texte par date de la série : ' . count($dates) . ' attendus.'; }
+        foreach ($liste as $x) {
+            $x = is_array($x) ? $x : [];
+            $paire = [];
+            foreach (['fr' => 'texte', 'nl' => 'texteNl'] as $L => $champ) {
+                $t = trim((string) preg_replace(["/\r/u", "/[ \t]+/u", "/\n{3,}/u"], ['', ' ', "\n\n"], (string) ($x[$champ] ?? '')));
+                if (in_array($L, $langs, true) && $t === '') { $err[] = 'Écrivez le texte en ' . ($L === 'nl' ? 'néerlandais' : 'français') . ', la langue de votre Page.'; }
+                if (mb_strlen($t) > 700) { $err[] = 'Un texte fait au plus 700 caractères.'; }
+                if (preg_match('#https?://|www\.|@\w|\#\w#iu', $t)) { $err[] = 'Pas de lien, de compte (@) ni de hashtag dans le texte : le réseau ajoute le lien choisi.'; }
+                $paire[$champ] = in_array($L, $langs, true) ? $t : '';
+            }
+            $trTextes[] = $paire;
+        }
+        $titreTr = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($b['titre'] ?? ''))), 0, 120);
+        $typeTr = in_array((string) ($b['postType'] ?? ''), ['Produit', 'Événement local'], true) ? (string) $b['postType'] : (string) ($tpl['type'] ?? 'Produit');
+        $tr = is_array($b['trooper'] ?? null) ? $b['trooper'] : [];
+        $infoTr = ['proposition' => substr((string) preg_replace('/[^\w\-:.]/', '', (string) ($tr['proposition'] ?? '')), 0, 40),
+            'type' => substr((string) preg_replace('/[^\w\-]/', '', (string) ($tr['type'] ?? '')), 0, 30),
+            'gabarit' => substr((string) preg_replace('/[^\w\-:]/', '', (string) ($tr['gabarit'] ?? '')), 0, 40)];
+    }
+
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
@@ -881,13 +921,22 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         $texte = sfAjouter(sfAjouter($texte, (string) $api['libelle']), (string) ($api['mention'] ?? ''));
         if (trim($texteNl) !== '') { $texteNl = sfAjouter($texteNl, (string) ($api['mentionNl'] ?? '')); }
     }
+    // Trooper : ses textes, et la mention de la promotion du réseau (dates, boutiques) ajoutée comme pour un modèle.
+    $trTexte = static function (array $paire) use ($api): array {
+        $m = static fn (string $t, string $k): string => $api && $t !== '' ? sfAjouter($t, (string) ($api[$k] ?? '')) : $t;
+        $nl = $m($paire['texteNl'], 'mentionNl'); $fr = $m($paire['texte'], 'mention');
+        return [$fr !== '' ? $fr : $nl, $nl];
+    };
+    if ($troop) { [$texte, $texteNl] = $trTexte($trTextes[0]); }
     $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) ? 'À valider' : 'Programmé';
     $auteur = (($session['via'] ?? '') === 'apercu' ? 'Franchiseur (aperçu) · ' : 'Franchisé · ') . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
-        'type' => (string) ($tpl['type'] ?? 'Produit'), 'title' => mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120),
+        'type' => $troop ? $typeTr : (string) ($tpl['type'] ?? 'Produit'),
+        'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120),
         'shops' => [$shop], 'ch' => [$shop => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'status' => $statut, 'date' => $date, 'time' => $time,
         'text' => $texte, 'textNl' => $texteNl, 'langs' => $s['langs'],
-        'img' => $visuel, 'media' => $fixe ? $medias : [['src' => $visuel, 'kind' => 'img', 'name' => 'Visuel du modèle « ' . $tpl['name'] . ' »']],
+        'img' => $visuel, 'media' => $fixe ? $medias : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']],
+        'trooper' => $infoTr,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
         'promo' => $promo, 'product' => $prod['id'] ?? null,
@@ -900,8 +949,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $posts = [];
     $serie = count($dates) > 1 ? ['id' => 's' . substr((string) $post['id'], 1), 'freq' => $freq, 'n' => count($dates)] : null;
     foreach ($dates as $k => $d) {
-        $posts[] = array_replace($post, ['id' => $k === 0 ? $post['id'] : $post['id'] . '-' . ($k + 1), 'date' => $d,
+        $x = array_replace($post, ['id' => $k === 0 ? $post['id'] : $post['id'] . '-' . ($k + 1), 'date' => $d,
             'serie' => $serie ? $serie + ['rang' => $k + 1] : null]);
+        // Trooper : un texte différent par date quand l'écran en a envoyé un par date.
+        if ($troop && count($trTextes) > 1) { [$x['text'], $x['textNl']] = $trTexte($trTextes[$k]); }
+        $posts[] = $x;
     }
     $out = socStateSave(['changes' => ['posts' => ['upsert' => $posts]]]);
     $p = socItem('posts', (string) $post['id']) ?? $post;
@@ -1173,6 +1225,8 @@ function sfRoute(string $method, string $path): ?array
     $shop = (string) ($_GET['shop'] ?? (body()['shop'] ?? '')) ?: (string) sfExiger()['shops'][0];
     $session = sfExiger($shop);
     if ($method === 'GET' && $path === '/franchise/etat') { return [200, sfEtat($shop, $session)]; }
+    // Trooper, le community manager du réseau, dans « Créer un post » (04/12/2026, src/trooper.php).
+    if (($r = socTrFranchiseRoute($method, $path, $shop)) !== null) { return $r; }
     if ($method === 'POST' && $path === '/franchise/posts') { return [200, ['post' => sfPostCreer($shop, body(), $session), 'quota' => ['used' => sfQuotaUtilise($shop, date('Y-m-d')), 'max' => sfRegles()['quotaSemaine']]]]; }
     if ($method === 'POST' && preg_match('#^/franchise/posts/([\w.\-]{1,64})/annuler$#', $path, $m)) { return [200, ['ok' => true, 'retires' => sfPostAnnuler($shop, $m[1], !empty(body()['serie']))]]; }
     if ($method === 'GET' && $path === '/franchise/suivi') { return [200, sfSuivi($shop, (int) ($_GET['jours'] ?? 28))]; }

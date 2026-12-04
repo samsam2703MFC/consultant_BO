@@ -127,7 +127,8 @@ function photoDans(g: CanvasRenderingContext2D, img: HTMLImageElement, ph: Photo
   g.restore()
 }
 
-async function dessiner(c: HTMLCanvasElement, v: ReglagesVisuel) {
+/** Dessine un visuel sur un canevas (exporté pour Trooper, src/lib/franchise/trooper.ts). */
+export async function dessiner(c: HTMLCanvasElement, v: ReglagesVisuel) {
   await chargerPolices()
   const fmt = formatDe(v.format)
   const W = fmt.w

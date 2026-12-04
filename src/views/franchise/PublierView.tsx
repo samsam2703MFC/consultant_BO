@@ -27,6 +27,7 @@ import { FORMATS, STYLES, control, fill, vars } from '../../lib/franchise/visuel
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
 import VisuelPost from './VisuelPost'
 import type { VisuelHandle } from './VisuelPost'
+import TrooperPost from './TrooperPost'
 import Erreur from '../../components/Erreur'
 
 export interface PublierViewProps {
@@ -260,12 +261,19 @@ function lirePhoto(file: File | undefined): Promise<string | null> {
  */
 export default function PublierView(props: PublierViewProps = {}) {
   const { etat, erreur, chargement } = useFranchise()
+  // Trooper, le community manager, ouvre « Créer un post » quand le réseau a ouvert son modèle (04/12/2026), sauf si
+  // l'adresse demande un modèle, une promotion ou l'éditeur (`mode=moi`). « Moi-même » : l'éditeur, sans ce modèle.
+  const [mode, setMode] = useState<'trooper' | 'moi' | null>(null)
+  const classique = useMemo(() => (etat ? { ...etat, templates: etat.templates.filter((t) => !t.trooper) } : null), [etat])
   if (chargement === 'attente') return <p className="muted">Lecture de votre espace…</p>
-  if (!etat) return <Erreur>{erreur || 'Chargement impossible.'}</Erreur>
-  return <Publier etat={etat} props={props} />
+  if (!etat || !classique) return <Erreur>{erreur || 'Chargement impossible.'}</Erreur>
+  const tr = etat.templates.find((t) => t.trooper && t.active !== false) ?? null
+  const m = mode ?? (tr && !param('template') && !param('promo') && param('mode') !== 'moi' ? 'trooper' : 'moi')
+  if (m === 'trooper' && tr) return <TrooperPost etat={etat} modele={tr} onMoiMeme={() => setMode('moi')} onCalendrier={props.onCalendrier} />
+  return <Publier etat={classique} props={props} onTrooper={tr ? () => setMode('trooper') : undefined} />
 }
 
-function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps }) {
+function Publier({ etat, props, onTrooper }: { etat: EtatFranchise; props: PublierViewProps; onTrooper?: () => void }) {
   const r = etat.rules
   const [s, setS] = useState<Saisie>(() => initiale(etat))
   const [errors, setErrors] = useState<string[]>([])
@@ -490,7 +498,22 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
 
   const eyebrow = `Publier · L’Atelier By ${etat.shop.name}`
   const titre = s.filter === 'promo' ? 'Nouvelle promotion' : 'Créer un post'
-  const tete = (
+  const tete = onTrooper ? (
+    <header className="fpub__tete fpub__tete--choix">
+      <div className="fpub__tete-txt">
+        <span className="fpub__etiquette">{eyebrow}</span>
+        <h1>{titre}</h1>
+      </div>
+      <div className="seg" role="group" aria-label="Qui prépare le post">
+        <button type="button" onClick={onTrooper}>
+          Avec Trooper
+        </button>
+        <button type="button" className="is-on" aria-pressed>
+          Moi-même
+        </button>
+      </div>
+    </header>
+  ) : (
     <header className="fpub__tete">
       <span className="fpub__etiquette">{eyebrow}</span>
       <h1>{titre}</h1>

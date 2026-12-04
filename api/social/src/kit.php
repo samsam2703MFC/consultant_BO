@@ -25,7 +25,8 @@ function socKit(): array
 function socKitPut(array $items): array
 {
     $modeles = [];
-    foreach (sfModeles() as $m) { $modeles[(string) $m['id']] = (string) ($m['name'] ?? ''); }
+    // Le modèle de Trooper n'a rien à préremplir : il n'entre pas dans le kit.
+    foreach (sfModeles() as $m) { if (empty($m['trooper'])) { $modeles[(string) $m['id']] = (string) ($m['name'] ?? ''); } }
     $out = []; $err = [];
     foreach (array_slice($items, 0, SOC_KIT_MAX) as $i => $it) {
         if (!is_array($it)) { continue; }
@@ -70,7 +71,7 @@ function socKitVue(): array
     }
     unset($it);
     return ['items' => $items, 'tous' => socKit(), 'boutiques' => count($shops),
-        'modeles' => array_map(static fn ($m) => ['id' => (string) $m['id'], 'nom' => (string) ($m['name'] ?? ''), 'actif' => !empty($m['active'])], sfModeles())];
+        'modeles' => array_map(static fn ($m) => ['id' => (string) $m['id'], 'nom' => (string) ($m['name'] ?? ''), 'actif' => !empty($m['active'])], array_values(array_filter(sfModeles(), static fn ($m) => empty($m['trooper']))))];
 }
 
 /** « À publier ce mois-ci » pour une boutique : le kit du mois en cours et du suivant, fait ou à faire. */
