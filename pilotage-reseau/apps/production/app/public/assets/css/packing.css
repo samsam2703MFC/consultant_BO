@@ -37,11 +37,12 @@
     .pk-ctr { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
-/* Nagłówek w jednej linii (makieta 2, 28/10/2026) : logo | dni w segmentach | operator · tryb · ↻ · język. */
+/* Nagłówek w jednej linii (makieta 2, 28/10/2026) : logo | dni w segmentach | operator · tryb · ↻ · język.
+   [455] Audit UX (B-47) : dni i tryb jako cele dotykowe 48 px, tekst 16 px (praca w rękawicach). */
 .pk-head { gap: 10px; }
 .pk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pk-dayseg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--k-fill); gap: 2px; margin-right: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.pk-dayseg button { border: 0; background: transparent; color: var(--k-muted); font: inherit; font-size: 14px; font-weight: 600; min-height: 38px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pk-dayseg button { border: 0; background: transparent; color: var(--k-muted); font: inherit; font-size: 16px; font-weight: 600; min-height: 48px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pk-dayseg button.is-on { background: var(--k-surface); color: var(--k-text); box-shadow: 0 1px 3px rgba(34, 34, 34, .12); }
 .pk-avatar { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--k-primary); color: #fff; font: inherit; font-weight: 700; font-size: 14px; box-shadow: 0 0 0 3px var(--k-surface), 0 0 0 4px var(--k-line); }
 .pk-avatar.is-empty { background: var(--k-surface); color: var(--k-primary); box-shadow: 0 0 0 2px var(--k-primary); font-size: 18px; }
@@ -49,7 +50,7 @@
 
 /* Przełącznik trybu (dyskretny) : Pakowanie | Paletyzacja. */
 .pk-switch { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--k-fill); gap: 2px; }
-.pk-switch button { border: 0; background: transparent; color: var(--k-muted); font: inherit; font-size: 14px; font-weight: 600; min-height: 38px; padding: 6px 12px; border-radius: 8px; }
+.pk-switch button { border: 0; background: transparent; color: var(--k-muted); font: inherit; font-size: 16px; font-weight: 600; min-height: 48px; padding: 6px 12px; border-radius: 8px; }
 .pk-switch button.is-on { background: var(--k-surface); color: var(--k-text); box-shadow: 0 1px 3px rgba(34, 34, 34, .12); }
 
 /* Paletyzacja (makiety p1–p5) : transport + klienci, lista, szczegóły / klawiatura z boku ; operator w nagłówku. */
@@ -176,6 +177,8 @@
 .rc-in { min-height: 48px; width: 100%; border: 1px solid var(--k-line-2); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 15px; font-weight: 600; background: #fff; box-sizing: border-box; }
 label.rc-in { display: flex; align-items: center; gap: 4px; }
 label.rc-in input { border: 0; outline: 0; min-width: 0; width: 100%; font: inherit; background: transparent; }
+/* [455] Audit UX (B-54) : le champ n'a pas de contour propre, le libellé qui l'entoure montre le focus. */
+label.rc-in:focus-within { outline: 2px solid var(--k-primary); outline-offset: 2px; }
 label.rc-in.is-num input { text-align: right; font-variant-numeric: tabular-nums; }
 label.rc-in span { color: var(--k-muted); font-weight: 400; font-size: 13px; }
 .rc-ro { font-size: 14px; color: var(--k-muted); font-variant-numeric: tabular-nums; }

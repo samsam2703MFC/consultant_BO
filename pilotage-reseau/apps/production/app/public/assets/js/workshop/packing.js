@@ -140,7 +140,7 @@
         el.innerHTML = header() + `<section class="kiosk-card"><h2>${esc(t('pair_title'))}</h2><p class="kiosk-muted">${esc(t('pair_help'))}</p>
             <form class="kiosk-form" data-pair><label>${esc(t('pair_code'))}<input name="code" autocomplete="off" autocapitalize="characters" maxlength="12" required></label>
             <div class="kiosk-row"><button class="kiosk-btn is-primary">${esc(t('pair'))}</button></div></form>
-            <p class="kiosk-error" data-error>${esc(message || '')}</p></section>`;
+            <p class="kiosk-error" data-error role="alert">${esc(message || '')}</p></section>`;
         el.querySelector('[data-pair]').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {

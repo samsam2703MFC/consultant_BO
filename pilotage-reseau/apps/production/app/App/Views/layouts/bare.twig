@@ -16,7 +16,7 @@
 <body class="sop-bare" style="background:#fff">
     {% block page_heading %}{% endblock %}
     {% block content %}{% endblock %}
-    <div id="snackbar"></div>
+    <div id="snackbar" role="status" aria-live="polite"></div>
     <script>
     function showSnack(ok, error_message = 'Coś poszło nie tak', success_message = '') {
         const x = document.getElementById('snackbar');
