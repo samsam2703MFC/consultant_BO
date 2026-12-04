@@ -24,6 +24,11 @@ declare(strict_types=1);
  * Seulement les posts créés ici (identifiant « troop-… »), seulement Facebook. Ils vivent dans la même table et le
  * même calendrier que les autres (modifiables, supprimables à l'écran) ; la page de marque garde son repost
  * automatique vers les boutiques. Troop ne publie qu'après la confirmation du PDG sur son écran.
+ *
+ * 04/12/2026 : le socle Trooper vit sur son propre serveur, et le jeton de service des portails ne sort pas de celui du
+ * cockpit. Ces routes acceptent donc aussi le jeton réservé à Trooper (en-tête X-Trooper-Jeton, égal à
+ * `erp_cles.trooper_jeton_service`, socJetonTrooperValide). Présenté, il décide seul : faux, c'est 401, sans repli sur
+ * le jeton de service. Il ne vaut ici que pour ces routes ; les autres écritures du module lui restent fermées.
  */
 
 const SOC_TROOP_PREFIXE = 'troop-';
@@ -32,7 +37,11 @@ function socTroopRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/integration/pages') && !str_starts_with($path, '/integration/posts')) { return null; }
     socInstall();
-    sfJetonServiceExige();
+    if ((string) ($_SERVER['HTTP_X_TROOPER_JETON'] ?? '') !== '') {
+        if (!socJetonTrooperValide()) { throw new HttpError(401, 'jeton de Trooper'); }
+    } else {
+        sfJetonServiceExige();
+    }
     if ($method === 'GET' && $path === '/integration/pages') { return [200, ['pages' => socTroopPages()]]; }
     if ($method === 'POST' && $path === '/integration/posts') { return [201, socTroopCreer(body())]; }
     if ($method === 'GET' && preg_match('#^/integration/posts/(troop-[\w.\-]{1,58})$#', $path, $m)) { return [200, socTroopEtat(socTroopPost($m[1]))]; }

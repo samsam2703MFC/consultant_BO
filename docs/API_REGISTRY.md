@@ -217,7 +217,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
 | 3.1 | Identifiants numériques (`id: 42`), pas des chaînes. | toutes |
 | 8.1 | **Aucune collection paginée.** Les listes rendent tout. Les volumes actuels (dizaines de campagnes, quelques centaines de prospects) le supportent, mais la règle est absolue. | ~25 collections |
 | 8.2/8.3 | Pas de `sort` ni de `filter[champ][op]` normalisés ; quelques filtres ad hoc (`?status=`, `?month=`). | ~25 collections |
-| 9 | Pas de JWT propre : l'identité vient d'une connexion par les identifiants de l'ERP (cookie `HttpOnly` signé HMAC, 12 h, sans refresh), d'un jeton de service pour les autres modules du serveur (`X-Marketing-Service`), ou — en développement seulement — d'en-têtes derrière `MAR_DEV_AUTH`. Pas de `/auth/*`, pas de rotation de refresh, pas de vérification d'`aud`. | module entier |
+| 9 | Pas de JWT propre : l'identité vient d'une connexion par les identifiants de l'ERP (cookie `HttpOnly` signé HMAC, 12 h, sans refresh), d'un jeton de service pour les autres modules du serveur (`X-Marketing-Service`), d'un jeton réservé à Trooper en lecture seule (`X-Trooper-Jeton`), ou — en développement seulement — d'en-têtes derrière `MAR_DEV_AUTH`. Pas de `/auth/*`, pas de rotation de refresh, pas de vérification d'`aud`. | module entier |
 | 10.1 | Autorisation par **rôle** (`BRAND_ADMIN`, `FRANCHISEE`), pas par scope `{ressource}:{action}`. | module entier |
 | 15 | Pas de couche `services/` : la règle métier vit dans les dépôts, avec le SQL. Les contrôleurs restent minces et sans SQL, mais la séparation métier/persistance n'existe pas. | module entier |
 | 15 | Validation à la main dans les dépôts (exceptions métier), pas par schéma déclaratif strict. Un champ inconnu est ignoré, pas rejeté. | module entier |
@@ -236,7 +236,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
 - `GET`, `POST` et `DELETE …/session` sont les seules routes publiques, et
   c'est explicite dans la déclaration (dernier argument `true`). Aucune ne rend
   de donnée métier. `GET` dit si l'appelant est authentifié, sous quel rôle, et
-  par quelle voie : `via` = `erp` (connexion), `service` (autre module) ou `dev`
+  par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`
   (`MAR_DEV_AUTH`), plus `dev_auth` et `login_ready` (adresse de l'ERP et
   secret de session présents) — des états, aucune valeur ; champs ajoutés,
   rien de retiré ni renommé.
@@ -259,6 +259,12 @@ constant à `MAR_SERVICE_TOKEN` ; ils agissent au niveau du réseau. Un jeton
 faux ne retombe sur aucune autre identité. Le jeton est tiré sur le serveur au
 premier déploiement et posé dans `service-token`, à côté du `.env`, lisible par
 `www-data` ; il ne passe pas par GitHub.
+
+**Accès de Trooper** (04/12/2026). Le socle Trooper, l'assistant du PDG, vit sur son propre serveur : le jeton de
+service ne lui est pas confié. Il présente `X-Trooper-Jeton`, comparé en temps constant à `MAR_TROOPER_TOKEN`
+(`erp_cles`, 32 caractères au moins), et lit au niveau du réseau, **en GET seulement** (source `trooper`). Avec une
+autre méthode, ou faux, le jeton donne 401 sans retomber sur la session ni sur une autre identité. Comme le jeton de
+service, il ne se pose ni ne se retire depuis l'écran des clés.
 
 ---
 
@@ -360,7 +366,9 @@ disque du BO. Leur racine vient de la configuration (`VITE_COCKPIT_BASE`,
 publicités Meta rattachés, et l'adresse du webshop des liens suivis. Lecture seule.
 
 **Module Social : les posts Facebook de Troop** (l'assistant vocal du PDG, consultant_BO `trooper/` ; 29/11/2026).
-Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), sous `{social}/api/v1/social` :
+Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou, pour le socle Trooper sur son
+propre serveur (04/12/2026), son jeton à lui `trooper_jeton_service` (en-tête `X-Trooper-Jeton` ; faux : 401, sans repli
+sur le jeton de service), sous `{social}/api/v1/social` :
 
 | Route | Rôle |
 |---|---|
@@ -707,7 +715,7 @@ clé.
 | PUT | `…/variables/{name}` | marque | `{ value }` — enregistre en base ; accès à la base, identité de développement et secrets refusés (`422`) |
 | DELETE | `…/variables/{name}` | marque | retire de la base ; le fichier reprend |
 | GET | `…/keys` | marque | enveloppe — nom, 4 derniers caractères, source, lisibilité, date ; **jamais la valeur** ; `meta.masterKey.present` |
-| PUT | `…/keys/{name}` | marque | `{ value }` — chiffrée ; la réponse ne la contient pas. `MAR_SESSION_SECRET` et `MAR_SERVICE_TOKEN` refusés : entretenus par le déploiement |
+| PUT | `…/keys/{name}` | marque | `{ value }` — chiffrée ; la réponse ne la contient pas. `MAR_SESSION_SECRET`, `MAR_SERVICE_TOKEN` et `MAR_TROOPER_TOKEN` refusés : entretenus par le déploiement |
 | DELETE | `…/keys/{name}` | marque | retire de la base |
 
 Écran : Paramètres › Variables et clés. Tests (« Variables et clés ») :

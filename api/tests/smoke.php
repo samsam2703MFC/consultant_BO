@@ -4590,7 +4590,7 @@ check('connexion ERP : un compte refusé dit quoi vérifier', str_contains($mess
 // jeton de l'ERP.
 echo "\nConnexion par l'ERP\n";
 $envAvant = [];
-foreach (['MAR_SESSION_SECRET', 'MAR_SERVICE_TOKEN', 'MAR_ERP_AUTH_BASE', 'MAR_DEV_AUTH', 'MAR_DEV_USER_ID'] as $cle) {
+foreach (['MAR_SESSION_SECRET', 'MAR_SERVICE_TOKEN', 'MAR_TROOPER_TOKEN', 'MAR_ERP_AUTH_BASE', 'MAR_DEV_AUTH', 'MAR_DEV_USER_ID'] as $cle) {
     $valeur = getenv($cle);
     $envAvant[$cle] = $valeur === false ? null : $valeur;
 }
@@ -4672,6 +4672,35 @@ check('identité : le jeton de service d\'un autre module donne le réseau',
 \Marketing\Support\Env::set('MAR_DEV_USER_ID', '5');
 check('identité : un jeton de service faux ne retombe sur rien, même en développement',
     \Marketing\Support\Identity::resolve(['HTTP_X_MARKETING_SERVICE' => 'faux'], ['mar_session' => $cookieReseau]) === null && AuthContext::current() === null);
+
+// Trooper, l'assistant du PDG, sur son propre serveur (04/12/2026) : un jeton à lui (X-Trooper-Jeton, MAR_TROOPER_TOKEN),
+// en lecture seule ; le jeton de service du groupe ne sort pas du serveur du cockpit.
+\Marketing\Support\Env::set('MAR_TROOPER_TOKEN', str_repeat('r', 48));
+$trooperLit = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('r', 48), 'REQUEST_METHOD' => 'GET'], []);
+$trooperAuth = AuthContext::current();
+$trooperListe = call($router, 'GET', '/api/v1/marketing/campaigns');
+$trooperSession = call($router, 'GET', '/api/v1/marketing/session');
+check('identité : le jeton de Trooper, juste et en GET, donne le réseau en lecture (200)',
+    $trooperLit === 'trooper' && $trooperAuth?->isBrandAdmin() === true && $trooperAuth?->userId === 0
+        && $trooperListe['status'] === 200 && ($trooperSession['body']['via'] ?? null) === 'trooper',
+    json_encode([$trooperLit, $trooperListe['status'], $trooperSession['body']['via'] ?? null]));
+$trooperEcrit = [];
+// Une campagne qui n'existe pas : si la garde cédait, rien du jeu de données ne serait touché (404 au lieu de 401).
+foreach (['POST' => '/api/v1/marketing/campaigns', 'PATCH' => '/api/v1/marketing/campaigns/999999', 'PUT' => '/api/v1/marketing/campaign-types/order', 'DELETE' => '/api/v1/marketing/campaigns/999999'] as $methode => $chemin) {
+    $source = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('r', 48), 'REQUEST_METHOD' => $methode], ['mar_session' => $cookieReseau]);
+    $trooperEcrit[$methode] = [$source, AuthContext::current() === null, call($router, $methode, $chemin)['status']];
+}
+check('identité : le jeton de Trooper n\'écrit rien (POST, PATCH, PUT, DELETE → 401), même avec un cookie réseau et en développement',
+    array_values(array_unique(array_map('json_encode', $trooperEcrit))) === [json_encode([null, true, 401])], json_encode($trooperEcrit));
+$trooperFaux = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('x', 48), 'REQUEST_METHOD' => 'GET'], ['mar_session' => $cookieReseau]);
+check('identité : un jeton de Trooper faux → 401, sans repli sur la session ni sur l\'identité de développement',
+    $trooperFaux === null && AuthContext::current() === null && call($router, 'GET', '/api/v1/marketing/campaigns')['status'] === 401);
+\Marketing\Support\Env::set('MAR_TROOPER_TOKEN', 'court');
+check('identité : un jeton de Trooper de moins de 32 caractères ne vaut rien, même présenté tel quel',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => 'court', 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
+\Marketing\Support\Env::set('MAR_TROOPER_TOKEN', null);
+check('identité : sans MAR_TROOPER_TOKEN, le jeton de Trooper n\'ouvre rien',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('r', 48), 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
 check('identité : en développement, une session ERP prime sur l\'identité de développement',
     \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]) === 'erp' && AuthContext::current()?->userId === 321);
 check('identité : sans cookie, l\'identité de développement ne vaut que si MAR_DEV_AUTH=1',
@@ -4927,6 +4956,12 @@ $refusCle = [
 ];
 check('clés refusées (422) : secret de session et jeton de service (entretenus par le déploiement), une variable, une valeur vide, le retrait d\'une clé du déploiement',
     array_unique($refusCle) === [422], json_encode($refusCle));
+$refusTrooper = [
+    call($router, 'PUT', '/api/v1/marketing/keys/MAR_TROOPER_TOKEN', [], ['value' => str_repeat('z', 40)])['status'],
+    call($router, 'DELETE', '/api/v1/marketing/keys/MAR_TROOPER_TOKEN')['status'],
+];
+check('le jeton de Trooper ne se pose ni ne se retire depuis l\'écran (422) ; il est catalogué',
+    array_unique($refusTrooper) === [422] && (\Marketing\Support\Settings::KEYS['MAR_TROOPER_TOKEN']['deploy'] ?? null) === true, json_encode($refusTrooper));
 $retrait = call($router, 'DELETE', '/api/v1/marketing/keys/MAR_ERP_API_TOKEN');
 check('DELETE clé : retirée de la base, le fichier reprend', $retrait['status'] === 200 && \Marketing\Support\Keys::get('MAR_ERP_API_TOKEN') === \Marketing\Support\Env::get('MAR_ERP_API_TOKEN'));
 

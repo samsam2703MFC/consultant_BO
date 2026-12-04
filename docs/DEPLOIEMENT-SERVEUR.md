@@ -110,6 +110,8 @@ Le module sert au pilotage de la marque : on s'y connecte avec un compte réseau
 | `MAR_SESSION_SECRET` | signe les cookies de session | tiré sur le serveur au premier passage |
 | `MAR_SERVICE_TOKEN` | présenté par Social et le cockpit (`X-Marketing-Service`) | tiré au premier passage, recopié dans `service-token` (640, `www-data`) |
 
+`MAR_TROOPER_TOKEN` (le jeton du socle Trooper, `X-Trooper-Jeton`, lecture seule ; 04/12/2026) n'est ni tiré par cette étape ni saisi à l'écran des clés : à la mise en route de Trooper, l'opérateur l'ajoute une fois au `.env` (32 caractères au moins, tirés comme ci-dessous), `db/variables.php import` le verse chiffré dans `erp_cles` au déploiement suivant, et la même valeur est saisie dans la connexion `marketing` du socle.
+
 Si le compte de déploiement ne peut pas modifier le `.env`, l'étape le signale (avertissement « Connexion non configurée ») ; à faire alors une fois, à la main :
 
 ```bash

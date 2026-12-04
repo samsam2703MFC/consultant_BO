@@ -22,8 +22,9 @@ $router = new Router();
 
 /**
  * Résolution de l'identité : jeton de service (un autre module du serveur), puis
- * session ouverte par les identifiants de l'ERP, puis — si et seulement si
- * MAR_DEV_AUTH=1 — identité de développement. Voir `Identity`.
+ * jeton de Trooper (lecture seule, GET), puis session ouverte par les identifiants
+ * de l'ERP, puis — si et seulement si MAR_DEV_AUTH=1 — identité de développement.
+ * Voir `Identity`.
  */
 Identity::resolve($_SERVER, $_COOKIE);
 
