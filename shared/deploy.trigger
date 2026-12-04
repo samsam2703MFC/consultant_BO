@@ -557,3 +557,4 @@
 2026-12-04T18:29:33Z Checklist « Période de Fêtes » : niveaux « Master » et « Candidat Franchisé » écartés ; champ « niveaux » de l'action NIVEAUX
 2026-12-04T18:38:08Z Troop : le community manager des boutiques dans « Créer un post » (entrée de serveur à serveur, humeur, budget, voix) et posts Facebook depuis les modèles
 2026-12-04T18:50:16Z Dashboard magasin : rapport du mois, les pages « Document de transfert » de TF Buddy refaites au gabarit (factures reportées, une ligne par facture), poppler-utils
+2026-12-04T18:53:54Z Troop : le jeton de service lu sans session (le community manager des boutiques refusait le module Social)
