@@ -18,14 +18,20 @@
  *     classement des autres magasins ;
  *   - les corrections d'un jour (Jour) et chaque correction faite plus tard (Mois) mènent à Caisse › Corrections
  *     (`aller('caisse', {onglet: 'corrections', mois, jour | correction, numero})`).
+ * L'audit fonctionnel du 04/12/2026 (part 1, Différent et Confort ; numéros du rapport) : le Mois mène aussi aux
+ * corrections faites ce mois-là (4) ; Réseau : articles par ticket en français, à une décimale, un écart arrondi à zéro
+ * ni signé ni « moins bien » (5, 6, 13) ; factures reportées comptées comme TF Buddy (7) ; une lecture refusée au compte
+ * le dit (9) ; modes de remboursement en français (11) ; pertes inconnues en « — » (12) ; aujourd'hui est celui de
+ * Bruxelles, pas celui du navigateur (14).
  * Rien ne s'écrit ; rien au rail ; rien au téléphone. Tout se lit dans TF Buddy (panel/src/rapports_tfb.php :
  * GET /dashboard/rapports/{jour, mois, objectifs, reseau, efficacite}, GET /dashboard/rapports/document?type=…). Les rapports de ventes
  * s'ouvrent sans le compte du magasin ; les objectifs le demandent (tfb-magasin.js). Les classes de mise en page sont
  * celles de la Caisse (caisse.css, .cai-*), plus rapports.css (.rpt-*). Sobre : pas de badge, la couleur du texte dit
  * l'état (vert atteint, ocre moyen ou faible, bordeaux manqué, gris sans objectif).
  *
- * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet, aller, intention})` rend l'élément du module, gardé d'un rendu à l'autre ;
- * `relire()` relit l'onglet ouvert.
+ * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet, onChoix, aller, intention})` rend l'élément du module, gardé d'un
+ * rendu à l'autre ; `onChoix({rj, rm})` reçoit après chaque rendu le jour ou le mois choisi dans l'onglet ouvert (l'adresse,
+ * décision 04 de l'audit du 04/12/2026) ; `relire()` relit l'onglet ouvert.
  */
 (function () {
   'use strict';
@@ -39,7 +45,10 @@
   const fM = m => /^\d{4}-\d{2}$/.test(m || '') ? MOIS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '—';
   const fJ = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? JOURS[new Date(d + 'T12:00:00').getDay()] + ' ' + (+d.slice(8, 10)) + ' ' + MOIS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '—';
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const AUJ = () => ymd(new Date());
+  // Aujourd'hui à Bruxelles, comme le serveur (rptAujourdhui) : un navigateur réglé sur un autre fuseau ne propose ni ne
+  // refuse un jour de trop (audit du 04/12/2026, 14). 'en-CA' écrit AAAA-MM-JJ.
+  const BXL = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch (e) { return null; } })();
+  const AUJ = () => { const t = BXL ? BXL.format(new Date()) : ''; return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : ymd(new Date()); };
   const decaler = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
   const moisDecale = (m, n) => { const x = new Date(m + '-15T12:00:00'); x.setMonth(x.getMonth() + n); return ymd(x).slice(0, 7); };
   const jours = (du, au) => Math.round((new Date(au + 'T12:00:00') - new Date(du + 'T12:00:00')) / 86400000) + 1;
@@ -49,7 +58,7 @@
   const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
   const NIV = { good: 'cai-ok', medium: 'cai-att', medium_bad: 'cai-att', bad: 'cai-ko', no_target: 'cai-faible', no_data: 'cai-faible' };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null, onChoix: null,
     D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false,
     rmois: null, edu: null, eau: null };
 
@@ -212,12 +221,29 @@
     const [D, vide] = pret('m|' + m, 'le résumé du mois');
     if (!D) { return tete(choixMois('mois', m)) + fic + vide; }
     const C = D.corrections;
+    // Les corrections faites ce mois-là, dans Caisse › Corrections (audit du 04/12/2026, 4 ; le panel : `created_from` et
+    // `created_to` aux bornes du mois). Même règle que le Jour : seulement s'il y en a.
+    const voir = C && (C.nCreees || C.nAnnulees) && st.aller ? `<p class="cai-aide rpt-lien"><button type="button" class="linklike" data-act="corr-mois">Voir les corrections faites ce mois-là</button> dans Caisse › Corrections</p>` : '';
     const haut = C ? `<div class="rpt-2"><div>${tableCorrections(C)}</div><div class="cai-col">${titre('Par mode de remboursement')}${tableModes(C)}</div></div>` : '';
-    return tete(choixMois('mois', m)) + phrase(C, nom) + fic + haut + blocTard(D.tard, nom) + blocReports(D.reports, m);
+    const P2 = D.pourquoi || {};
+    return tete(choixMois('mois', m)) + phrase(C, nom) + voir + fic + haut + blocTard(D.tard, nom, P2.tard) + blocReports(D.reports, m, P2.reports);
+  }
+  /**
+   * Pourquoi une lecture du mois manque (rapports_tfb.php › rptPourquoi ; audit du 04/12/2026, 9) : l'accès refusé au
+   * compte (le compte du magasin à connecter, sa session à renouveler) ou TF Buddy muet, avec sa réponse.
+   */
+  function manque(W, quoi) {
+    if (W && W.refus) {
+      const t = W.expire ? `La session TF Buddy du magasin a expiré : reconnectez-la pour lire ${quoi}.`
+        : W.magasin ? `Le compte TF Buddy connecté n’a pas accès ${quoi.replace(/^les /, 'aux ')} de ce magasin.`
+          : `Les comptes du cockpit n’ont pas accès ${quoi.replace(/^les /, 'aux ')}.`;
+      return `<div class="cai-vide card">${esc(t)}${W.magasin && !W.expire ? '' : C.LIEN}</div>`;
+    }
+    return attente(`TF Buddy ne rend pas ${quoi} de ce mois${W && W.motif ? ' (' + W.motif + ')' : ''}.`);
   }
   /** Les corrections faites plus tard (après la fin du jour de la vente) sur les ventes de ce mois. */
-  function blocTard(T, nom) {
-    if (!T) { return titre('Corrections faites plus tard') + attente('TF Buddy ne rend pas les corrections faites plus tard sur ce mois.'); }
+  function blocTard(T, nom, W) {
+    if (!T) { return titre('Corrections faites plus tard') + manque(W, 'les corrections faites plus tard'); }
     const sous = T.n ? `${T.n} ${pl(T.n, 'correction', 'corrections')} : ${sg(T.creees, 'cai-ko')} créées, ${sg(T.annulees, 'cai-ok')} annulées, effet net ${sg(T.effet, T.effet > 0 ? 'cai-ok' : 'cai-ko')}` : '';
     if (!T.lignes.length) { return titre('Corrections faites plus tard', sous) + `<div class="cai-vide card">Aucune vente de ${esc(nom)} n’a été corrigée après coup.</div>`; }
     const voir = st.tard ? T.lignes : T.lignes.slice(0, 8);
@@ -225,17 +251,25 @@
     const lignes = voir.map(x => `<tr><td>${num(x)}${x.ticket ? `<span class="sub">ticket ${esc(x.ticket)}</span>` : ''}</td><td>${fDA(x.vente)}</td><td>${fDA(x.correction)}${x.annulation ? `<span class="sub cai-ok">annulée le ${fDA(x.annulation)}</span>` : ''}</td>
       <td class="num">${sg(x.creee, 'cai-ko')}</td><td class="num">${sg(x.annulee, 'cai-ok')}</td><td class="num">${sg(x.effet, x.effet > 0 ? 'cai-ok' : 'cai-ko')}</td></tr>`).join('');
     const plus = T.lignes.length > voir.length ? `<tr><td colspan="6" class="cai-plus"><button type="button" class="linklike" data-act="tard">Voir les ${T.lignes.length} corrections</button></td></tr>` : '';
-    return titre('Corrections faites plus tard', sous + ' · elles changent les chiffres du mois après sa clôture')
+    // Les ventes de ce mois corrigées plus tard, toutes dans Caisse › Corrections (décision 01 de l'audit du 04/12/2026,
+    // `docs/maquettes/decisions-audit/01-…`) : par date de vente, les seules corrections faites un autre jour (`tard`).
+    const tout = st.aller ? `<p class="cai-aide rpt-lien"><button type="button" class="linklike" data-act="corr-tard">Voir les ventes de ce mois corrigées plus tard</button> dans Caisse › Corrections</p>` : '';
+    return titre('Corrections faites plus tard', sous + ' · elles changent les chiffres du mois après sa clôture') + tout
       + carte(`<table><thead><tr><th>Correction</th><th>Vente du</th><th>Corrigée le</th><th class="num">Créée</th><th class="num">Annulée</th><th class="num">Effet net</th></tr></thead><tbody>${lignes}${plus}</tbody></table>`);
   }
-  /** Les factures reportées : établies sur un autre mois que celui de leurs ventes. */
-  function blocReports(P, m) {
-    if (!P) { return titre('Factures reportées') + attente('TF Buddy ne rend pas les factures reportées de ce mois.'); }
+  /**
+   * Les factures reportées : établies sur un autre mois que celui de leurs ventes. Comptées comme TF Buddy les compte
+   * (factures, tickets ; audit du 04/12/2026, 7) : une facture sur deux mois de ventes a deux lignes, une par mois.
+   */
+  function blocReports(P, m, W) {
+    if (!P) { return titre('Factures reportées') + manque(W, 'les factures reportées'); }
+    const K = P.compte || {};
     const sens = (L, lib, type, vide, dir) => {
-      const tot = L.reduce((s, x) => s + x.brut, 0);
+      const k = K[type === 'reports-sortantes' ? 'sortantes' : 'entrantes'] || { factures: new Set(L.map(x => x.facture)).size, tickets: null, brut: L.reduce((s, x) => s + x.brut, 0) };
       const corps = L.length ? `<table class="cai-mini"><thead><tr><th>Facture</th><th>Client</th><th>${dir}</th><th class="num">Brut</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.facture)}</td><td>${esc(x.client || '—')}</td><td>${esc(fM(type === 'reports-sortantes' ? x.vers : x.de))}</td><td class="num">${fE(x.brut)}</td></tr>`).join('')}</tbody></table>`
         : `<p class="cai-aide">${vide}</p>`;
-      return `<section class="card rpt-sens"><div class="rpt-sens-t"><span>${lib}${L.length ? ` <span class="cai-aide">${L.length} ${pl(L.length, 'facture', 'factures')} · ${fE(tot)}</span>` : ''}</span>${L.length ? lienF(type, { mois: m }, 'PDF', lib) : ''}</div>${corps}</section>`;
+      const n = L.length ? ` <span class="cai-aide">${k.factures} ${pl(k.factures, 'facture', 'factures')}${k.tickets != null ? ` · ${k.tickets} ${pl(k.tickets, 'ticket', 'tickets')}` : ''} · ${fE(k.brut)}</span>` : '';
+      return `<section class="card rpt-sens"><div class="rpt-sens-t"><span>${lib}${n}</span>${L.length ? lienF(type, { mois: m }, 'PDF', lib) : ''}</div>${corps}</section>`;
     };
     return titre('Factures reportées', 'une facture établie un autre mois que ses ventes compte dans le mois de la facture')
       + `<div class="rpt-2 rpt-2-egal">${sens(P.sortantes, 'Sorties de ce mois', 'reports-sortantes', 'Aucune vente de ce mois facturée un autre mois.', 'Facturée en')}${sens(P.entrantes, 'Entrées dans ce mois', 'reports-entrantes', 'Aucune vente d’un autre mois facturée ce mois-ci.', 'Ventes de')}</div>`;
@@ -280,8 +314,8 @@
   }
 
   /* ── Objectifs ──────────────────────────────────────────────────────────────────────────────────────────────── */
-  /** Une valeur dans son unité : %, € (2 décimales sous 1000 €), nombre. */
-  const val = (v, u) => v == null ? '—' : u === 'pct' ? nf(v, 1) + ' %' : u === 'pts' ? nf(v, 1) + ' pt' : u === 'amount' ? (Math.abs(v) < 1000 ? fE(v) : nf(v, 0) + ' €') : nf(v, 0);
+  /** Une valeur dans son unité : %, € (2 décimales sous 1000 €), nombre (à `d` décimales : les articles par ticket, une). */
+  const val = (v, u, d) => v == null ? '—' : u === 'pct' ? nf(v, 1) + ' %' : u === 'pts' ? nf(v, 1) + ' pt' : u === 'amount' ? (Math.abs(v) < 1000 ? fE(v) : nf(v, 0) + ' €') : nf(v, d || 0);
   function seuils(x) {
     if (!x.seuils) { return '<span class="cai-faible">aucun</span>'; }
     const s = x.bas ? '≤' : '≥';
@@ -381,10 +415,11 @@
     const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))}${D.magasins ? ` : ${D.magasins} magasins comparés par TF Buddy` : ''}. `
       + (moins.length ? `<span class="cai-ko">${moins.length} ${pl(moins.length, 'mesure', 'mesures')} moins bien que la moyenne</span> : ${moins.map(x => esc(x.nom.toLowerCase())).join(', ')}.` : 'Au moins aussi bien que la moyenne partout.')
       + (enCours ? ' Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous.' : ''));
+    // Un écart que l'écran arrondit à zéro (`ecartNul`, serveur) : sans signe, en gris, pas « moins bien » (audit, 13).
     const ec = x => x.ecart == null ? '<span class="cai-faible">—</span>'
-      : `<span class="${x.moinsBien ? 'cai-ko' : ''}">${x.ecart > 0 ? '+ ' : x.ecart < 0 ? '− ' : ''}${val(Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
+      : `<span class="${x.moinsBien ? 'cai-ko' : x.ecartNul ? 'cai-faible' : ''}">${x.ecartNul ? '' : x.ecart > 0 ? '+ ' : x.ecart < 0 ? '− ' : ''}${val(x.ecartNul ? 0 : Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite, x.dec)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
     const lignes = M.map(x => `<tr><td>${esc(x.nom)}<span class="sub">${x.bas ? 'plus bas, c’est mieux' : 'plus haut, c’est mieux'}</span></td>
-      <td class="num rpt-real">${val(x.moi, x.unite)}</td><td class="num">${val(x.moyenne, x.unite)}</td><td class="num">${val(x.leader, x.unite)}</td>
+      <td class="num rpt-real">${val(x.moi, x.unite, x.dec)}</td><td class="num">${val(x.moyenne, x.unite, x.dec)}</td><td class="num">${val(x.leader, x.unite, x.dec)}</td>
       <td class="num">${x.rang != null ? `${x.rang}<span class="cai-faible"> sur ${x.sur != null ? x.sur : '—'}</span>` : '<span class="cai-faible">—</span>'}</td><td class="num">${ec(x)}</td></tr>`).join('');
     return tete(outils) + res + carte(`<table><thead><tr><th>Mesure</th><th class="num">Mon magasin</th><th class="num">Moyenne du réseau</th><th class="num">Le meilleur</th><th class="num">Rang</th><th class="num">Écart à la moyenne</th></tr></thead><tbody>${lignes}</tbody></table>`)
       + `<p class="cai-aide rpt-note">Les chiffres du réseau sont ceux que TF Buddy calcule ; les autres magasins ne sont pas nommés ici, seuls la moyenne et le meilleur chiffre sont montrés. Le rang : 1, le meilleur.</p>`;
@@ -405,6 +440,14 @@
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"]`) : null;
       if (re) { re.focus(); }
     } finally { rend = false; }
+    if (st.onChoix) { st.onChoix(choix()); }
+  }
+  /** Le jour ou le mois choisi dans l'onglet ouvert, pour l'adresse (décision 04 de l'audit du 04/12/2026,
+   *  `docs/maquettes/decisions-audit/04-…`) : `rj` au Jour, `rm` au Mois, aux Objectifs et au Réseau ; rien s'il est celui
+   *  d'aujourd'hui (un favori pris aujourd'hui reste sur aujourd'hui) ni pour Période, Ventes et marge, Efficacité. */
+  function choix() {
+    const a = AUJ(), m = st.onglet === 'mois' ? st.mois : st.onglet === 'objectifs' ? st.omois : st.onglet === 'reseau' ? st.rmois : null;
+    return { rj: st.onglet === 'jour' && st.date && st.date !== a ? st.date : null, rm: m && m !== a.slice(0, 7) ? m : null };
   }
   function allerOnglet(o) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
@@ -431,6 +474,8 @@
       case 'eper': st.edu = a.dataset.du; st.eau = a.dataset.au; st.msg = null; rendre(); charger(false); break;
       // Vers Caisse › Corrections (lot 4, confort 15) : les corrections faites ce jour-là, ou une correction faite plus tard.
       case 'corr-jour': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.date.slice(0, 7), jour: st.date }); } break;
+      case 'corr-mois': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois }); } break;
+      case 'corr-tard': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois, selon: 'vente', tard: true }); } break;
       case 'corr': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: a.dataset.mois, correction: +a.dataset.id, numero: a.dataset.num || '' }); } break;
       case 'fichier': { let prm = {}; try { prm = JSON.parse(a.dataset.prm || '{}'); } catch (e) { prm = {}; } fichier(a.dataset.type, prm, a.dataset.titre || 'Rapport'); break; }
     }
@@ -448,7 +493,7 @@
   window.DashRapports = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller;
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller; st.onChoix = o.onChoix || st.onChoix;
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
         const a = AUJ();
@@ -462,8 +507,9 @@
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'jour');
       if (onglet !== st.onglet) { st.msg = null; }
       st.onglet = onglet;
-      if (o.intention && o.intention.date && /^\d{4}-\d{2}-\d{2}$/.test(o.intention.date)) { st.date = o.intention.date; }
-      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois)) { st.mois = o.intention.mois; st.omois = o.intention.mois; st.rmois = o.intention.mois; }
+      // Un jour ou un mois à venir est ignoré, comme dans le champ (une adresse `rj` / `rm` écrite à la main, décision 04).
+      if (o.intention && o.intention.date && /^\d{4}-\d{2}-\d{2}$/.test(o.intention.date) && o.intention.date <= AUJ()) { st.date = o.intention.date; }
+      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois) && o.intention.mois <= AUJ().slice(0, 7)) { st.mois = o.intention.mois; st.omois = o.intention.mois; st.rmois = o.intention.mois; }
       if (st.onOnglet) { st.onOnglet(onglet); }
       rendre(); charger(false);
       return st.el;

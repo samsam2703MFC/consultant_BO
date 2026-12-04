@@ -27,6 +27,10 @@
   // Les trois pages Achats du rail (03/12/2026, achats.js) ; Réclamations › Hors produit est aussi de ce module.
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
+  // Rapports : le jour (?rj=) et le mois (?rm=) choisis, gardés dans l'adresse (décision 04 de l'audit du 04/12/2026,
+  // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
+  const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
+  const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
@@ -38,6 +42,7 @@
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -361,6 +366,8 @@
     if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
     if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
+    if (S.vue === 'rapports' && S.rptJ) { u.searchParams.set('rj', S.rptJ); } else { u.searchParams.delete('rj'); }
+    if (S.vue === 'rapports' && S.rptM) { u.searchParams.set('rm', S.rptM); } else { u.searchParams.delete('rm'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
@@ -8138,9 +8145,11 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
-    const i = S.intention; S.intention = null;
+    // Le jour ou le mois de l'adresse (?rj=, ?rm=) au premier montage ; puis le module dit son choix (`onChoix`, décision 04).
+    const i = S.intention || S.rptDepart; S.intention = null; S.rptDepart = null;
     const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i, aller: allerVers,
-      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
+      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } },
+      onChoix: c => { if (S.vue === 'rapports' && (S.rptJ !== c.rj || S.rptM !== c.rm)) { S.rptJ = c.rj; S.rptM = c.rm; urlMaj(); } } });
     p.replaceWith(el);
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
@@ -8292,11 +8301,13 @@
     let n = document.getElementById('db-rail');
     if (!on) { if (n) { n.remove(); } return; }
     if (!n) { n = document.createElement('nav'); n.id = 'db-rail'; n.className = 'sidebar db-rail'; n.setAttribute('aria-label', 'Navigation du dashboard'); document.body.insertBefore(n, document.body.firstChild); }
+    // La recherche des pages (04/12/2026) : le rail se redessine souvent ; la case garde le texte, le curseur et la main.
+    const f = document.activeElement, rq = f && f.id === 'db-rq' ? [f.selectionStart, f.selectionEnd] : null;
     n.innerHTML = railHtml();
-    // Le même geste que les onglets d'avant (brancher : [data-vue]).
-    n.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
+    railBrancher(n);
     n.querySelectorAll('[data-par]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); parBasculer(); }));
-    n.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => railPlier(+b.dataset.rg)));
+    rqBrancher(n);
+    if (rq) { const i = n.querySelector('#db-rq'); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(rq[0], rq[1]); } catch (e) { /* curseur refusé */ } } }
     if (PAR.ouvert) { parPlacer(); }
     // L'entrée active reste visible quand l'onglet change (le rail défile seul).
     const a = n.querySelector('.sidebar__item.is-active');
@@ -8327,7 +8338,140 @@
     return `
       <div class="sidebar__head"><img class="sidebar__logo" src="../assets/img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Dashboard magasin</div></div>
       <div class="db-rail-rep">${railObjectif()}${railGoogle()}</div>
-      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map((x, i) => railGroupe(x, i, actif)).join('')}</div>${railCoffre()}`;
+      ${rqChamp()}<div class="sidebar__groups">${railGroupes(actif)}</div>${railCoffre()}`;
+  }
+  /** Le corps du rail : la Boîte mail, l'assistant et les groupes ; quand la recherche a du texte, les pages trouvées. */
+  function railGroupes(actif) {
+    if (RQ.q.trim()) { return rqListe(); }
+    return `<div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map((x, i) => railGroupe(x, i, actif)).join('')}`;
+  }
+  /** Le même geste que les onglets d'avant (brancher : [data-vue]) et l'ouverture des groupes, dans `racine`. */
+  function railBrancher(racine) {
+    racine.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
+    racine.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => railPlier(+b.dataset.rg)));
+  }
+  /* --- La recherche des pages (04/12/2026, Sam : « rajouter une search box », puis « ok code le et met en ligne » ;
+   * maquette panel/docs/maquettes/rail-recherche/). Une case au-dessus de la Boîte mail : quelques lettres trouvent les
+   * pages du rail et leurs onglets (au début d'un mot, accents ignorés), même dans un groupe fermé ; la page d'un onglet
+   * est écrite en gris à droite. Entrée ouvre la ligne choisie (la première), ↑ ↓ choisissent, Échap efface. La dernière
+   * ligne passe le texte à la recherche du haut (barre.js : clients, tickets et offres, dans TF Buddy). Rien n'est lu au
+   * serveur ; pas de rail, pas de case (téléphone, petit écran). --- */
+  const RQ = { q: '', i: 0, idx: null };
+  // Les onglets que allerVers sait ouvrir, libellés repris des modules (rapports.js, caisse.js, factures.js, produits.js,
+  // achats.js, boutique.js, assistance.js, reglages.js, le catalogue) : [vue, onglet, libellé]. L'onglet qui porte le nom
+  // de sa page (Matières, Stock) n'y est pas : la page suffit.
+  const RQ_ONGLETS = [
+    ['rapports', 'jour', 'Jour'], ['rapports', 'mois', 'Mois'], ['rapports', 'periode', 'Période'], ['rapports', 'marge', 'Ventes et marge'],
+    ['rapports', 'efficacite', 'Efficacité'], ['rapports', 'objectifs', 'Objectifs'], ['rapports', 'reseau', 'Réseau'],
+    ['caisse', 'tickets', 'Tickets'], ['caisse', 'corrections', 'Corrections'], ['caisse', 'controle', 'Contrôle'],
+    ['factures', 'afacturer', 'À facturer'], ['factures', 'emises', 'Émises'], ['factures', 'differes', 'Paiements différés'],
+    ['factures', 'documents', 'Documents'], ['factures', 'peppol', 'Peppol'],
+    ['produits', 'developpement', 'Développement'], ['produits', 'tarifs', 'Tarifs'], ['produits', 'caisse', 'En caisse'],
+    ['produits', 'periodes', 'Périodes'], ['produits', 'stock', 'Stock'], ['produits', 'pertes', 'Pertes'],
+    ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'],
+    ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
+    ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
+    ['reclamation', 'hors', 'Hors produit'],
+    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements'],
+    ['catalogue', 'supports', 'Supports marketing'],
+    ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
+    ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
+    ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
+    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement'],
+  ];
+  const rqSvg = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k]}</svg>`;
+  /** Les pages (celles du rail, puis la Boîte mail, le coffre et les paramètres) et les onglets, faits une fois. */
+  function rqIndex() {
+    if (RQ.idx) { return RQ.idx; }
+    const P = [], page = {};
+    const mettre = (vue, lib, ico) => { P.push({ vue, lib, ico }); page[vue] = { lib, ico }; };
+    RAIL.forEach(([, L]) => L.forEach(([v, l, i]) => mettre(v, l, railIco(RAIL_ICO[i]))));
+    mettre('boite', 'Boîte mail', railIco(RAIL_ICO.mail));
+    mettre('coffre', 'Mon coffre-fort', railIco(RAIL_ICO.coffre));
+    mettre('mails', 'Mails et automatisations', railIco(RAIL_ICO.auto));
+    mettre('reglages', 'Réglages TF Buddy', rqSvg('roue'));
+    RQ_ONGLETS.forEach(([v, o, l]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico }); } });
+    return (RQ.idx = P);
+  }
+  /** Où q commence un mot de t, accents et casse ignorés : [début, fin] en caractères de t, ou null. */
+  function rqMot(t, q) {
+    const c = [...t], n = c.map(x => parNorm(x)), s = n.join('');
+    let k = s.indexOf(q);
+    while (k > 0 && /[a-z0-9]/.test(s[k - 1])) { k = s.indexOf(q, k + 1); }
+    if (k < 0) { return null; }
+    let pos = 0, a = -1;
+    for (let j = 0; j < c.length; j++) {
+      if (a < 0 && pos >= k) { a = j; }
+      pos += n[j].length;
+      if (a >= 0 && pos >= k + q.length) { return [a, j + 1]; }
+    }
+    return null;
+  }
+  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail. */
+  function rqTrouver(q) {
+    const n = parNorm(q).trim().replace(/\s+/g, ' ');
+    if (!n) { return []; }
+    const L = railIaOuvert() ? [{ vue: 'assistant', lib: 'Assistant IA', ico: iaIcone(16, '') }].concat(rqIndex()) : rqIndex();
+    return L.map((r, k) => { const m = rqMot(r.lib, n); return m ? Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r) : null; })
+      .filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
+  }
+  const rqTfb = () => !!(window.DashBarre && window.DashBarre.rechercher);
+  function rqChamp() {
+    return `<div class="db-rq"><svg viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO.loupe}</svg><input type="search" id="db-rq" autocomplete="off" spellcheck="false" placeholder="Aller à une page…" aria-label="Chercher une page du dashboard" value="${esc(RQ.q)}"></div>`;
+  }
+  function rqListe() {
+    const q = RQ.q.trim(), L = rqTrouver(q), tfb = rqTfb(), nb = L.length + (tfb ? 1 : 0);
+    if (RQ.i >= nb) { RQ.i = 0; }
+    const fort = (l, m) => { const c = [...l]; return esc(c.slice(0, m[0]).join('')) + '<b>' + esc(c.slice(m[0], m[1]).join('')) + '</b>' + esc(c.slice(m[1]).join('')); };
+    return `<div class="db-rq-res">${L.length ? L.map((r, k) => `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`).join('')
+      : `<p class="db-rq-vide">Aucune page « ${esc(q)} ».</p>`}${tfb ? `<button type="button" class="sidebar__item db-rq-tfb${RQ.i === L.length ? ' rq-1' : ''}" data-rqtfb="1">${rqSvg('loupe')}<span class="sidebar__item-label">Chercher « ${esc(q)} » dans TF Buddy<small>clients, tickets, offres</small></span></button>` : ''}</div>`;
+  }
+  /** Redessine le corps du rail seul : la case n'est pas touchée pendant la frappe. */
+  function rqPeindre() {
+    const g = document.querySelector('#db-rail .sidebar__groups');
+    if (!g) { return; }
+    g.innerHTML = railGroupes(railActif());
+    railBrancher(g);
+    rqBrancherRes(g);
+  }
+  function rqBrancherRes(racine) {
+    racine.querySelectorAll('[data-rqi]').forEach(b => b.addEventListener('click', () => rqOuvrir(+b.dataset.rqi)));
+    racine.querySelectorAll('[data-rqtfb]').forEach(b => b.addEventListener('click', () => rqOuvrir(-1)));
+  }
+  function rqBrancher(n) {
+    rqBrancherRes(n);
+    const i = n.querySelector('#db-rq');
+    if (!i) { return; }
+    i.addEventListener('input', () => { RQ.q = i.value; RQ.i = 0; rqPeindre(); });
+    i.addEventListener('keydown', e => {
+      const q = RQ.q.trim();
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (!RQ.q) { i.blur(); return; }
+        RQ.q = ''; RQ.i = 0; i.value = ''; rqPeindre(); return;
+      }
+      if (!q || e.isComposing) { return; }
+      const L = rqTrouver(q), nb = L.length + (rqTfb() ? 1 : 0);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        if (nb) { RQ.i = (RQ.i + (e.key === 'ArrowDown' ? 1 : nb - 1)) % nb; rqPeindre(); }
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        if (nb) { rqOuvrir(RQ.i < L.length ? RQ.i : -1); }
+      }
+    });
+  }
+  /** Ouvre la ligne k (−1 : la recherche dans TF Buddy) ; la case se vide et le rail reprend ses groupes. */
+  function rqOuvrir(k) {
+    const q = RQ.q.trim(), r = k >= 0 ? rqTrouver(q)[k] : null;
+    RQ.q = ''; RQ.i = 0;
+    const i = document.getElementById('db-rq');
+    if (i) { i.value = ''; i.blur(); }
+    rqPeindre();
+    if (k < 0) { if (rqTfb()) { window.DashBarre.rechercher(q); } return; }
+    if (!r) { return; }
+    if (!r.onglet) { S.vue = r.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
+    allerVers(r.vue, r.vue === 'reclamation' ? { hors: true } : { onglet: r.onglet });
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
    * le rail, une roue dans une icône carrée à gauche du Coffre-fort ; au clic, tous les paramètres dans une fenêtre type
@@ -11017,8 +11161,31 @@
     if (!m) { return 'Choisir le produit'; }
     if (!rcLivraison(F, R)) { return rcLivraisons(F, m).length ? 'Choisir la livraison' : 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
     if (!rcQte(R)) { return 'Indiquer combien'; }
+    const P = rcPlafond(F, R);
+    if (P && rcQte(R) > P.plafond + 1e-9) { return 'Au plus ' + rcQ2(P.plafond) + (P.unite ? ' ' + esc(P.unite) : ''); }
     if (!R.motif) { return 'Choisir le problème'; }
     return '';
+  }
+  /** Ce qu'on peut réclamer de ce produit sur cette livraison, avant l'envoi (décision du 04/12/2026, audit part 6, D7 : le
+   * panel TF Buddy affiche « (max. X l) ») : GET /fournisseurs/reclamation/plafond, la lecture même du refus du serveur
+   * (rcLigneLivree), une fois par livraison et par produit. Rien tant que le produit et la livraison ne sont pas choisis. */
+  function rcPlafond(F, R) {
+    const m = F ? rcMatiere(F, R) : null, l = m ? rcLivraison(F, R) : null;
+    if (!m || !l) { return null; }
+    const cle = 'rcp|' + S.shop + '|' + l.id + '|' + m.id;
+    if (!S.aux[cle] && !S.err[cle]) { lireAux(cle, '/fournisseurs/reclamation/plafond?' + new URLSearchParams({ shop: S.shop, livraison: l.id, matiere: m.id }).toString()); }
+    const P = S.aux[cle];
+    return P && P.ok && P.plafond != null ? P : null;
+  }
+  const rcQ2 = n => nf(n, n % 1 ? 2 : 0);
+  /** « au plus 24 l, le livré (2 colis de 12 l) » en gris ; au-delà, en bordeaux. */
+  function rcMaxTexte(F, R) {
+    const P = rcPlafond(F, R); if (!P) { return ''; }
+    const m = rcMatiere(F, R), u = P.unite || (m && m.unite) || '', us = u ? ' ' + esc(u) : '', q = rcQte(R);
+    const colis = P.colis > 0 ? ` (${rcQ2(P.colis)} colis de ${rcQ2(P.taille)}${us})` : '';
+    return q != null && q > P.plafond + 1e-9
+      ? `<span class="ko">Au plus ${rcQ2(P.plafond)}${us} : la quantité ${P.livre ? 'livrée' : 'commandée'}${colis}.</span>`
+      : `au plus ${rcQ2(P.plafond)}${us}, ${P.livre ? 'le livré' : 'le commandé'}${colis}`;
   }
   function rcValeur(F, R) {
     const m = F ? rcMatiere(F, R) : null, q = rcQte(R);
@@ -11101,7 +11268,7 @@
     h += '</div>';
     // 3. Combien.
     const mu = F ? rcMatiere(F, R) : null;
-    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div></div>`;
+    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
     // 4. Le problème.
     const motifs = F && F.motifs && F.motifs.length ? F.motifs : Object.keys(RC_MOTIFS).map(k => ({ code: k, nom: RC_MOTIFS[k] }));
     h += `<div class="rc-champ"><label>Le problème</label><div class="rc-puces">${motifs.map(x => `<button data-rcmotif="${esc(x.code)}" class="${R.motif === x.code ? 'on' : ''}">${esc(RC_MOTIFS[x.code] || x.nom)}</button>`).join('')}</div></div>`;
@@ -11150,6 +11317,7 @@
   function rcMajEnvoi() {
     const R = rcForm(), F = rcRefs();
     const v = document.getElementById('rc-valeur'); if (v) { v.innerHTML = rcValeur(F, R); }
+    const x = document.getElementById('rc-max'); if (x) { x.innerHTML = F ? rcMaxTexte(F, R) : ''; }
     const b = document.getElementById('rc-envoyer'); if (b) { b.outerHTML = rcBoutonEnvoi(F, R); }
   }
 

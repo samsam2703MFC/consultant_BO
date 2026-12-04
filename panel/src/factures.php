@@ -54,7 +54,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/factures/peppol?shop=&clients=1,2                 l'inscription du magasin, les entreprises prêtes ou non
  *   GET  /dashboard/factures/compte?shop=                             le nombre de clients à facturer, pour le rail
  *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   la pièce, au gabarit des documents
- *        (fr, nl, en) ; en polonais ou en italien (pl, it), l'original de TF Buddy dans cette langue
+ *        (fr, en) ; en néerlandais, polonais ou italien (nl, pl, it), l'original de TF Buddy dans cette langue
  *   POST /dashboard/factures/zip {shop, ids, periode|client, lang}     le ZIP des factures cochées, celui de TF Buddy tel quel
  *   POST /dashboard/factures/{etablir|payee|email|peppol|avoir|relance|destinataire|reference|ticket|ticket-remise|peppol-inscrire}
  *        `peppol` renvoie un document déjà remis seulement avec `confirme: true` (sinon 409 `confirmer`) ; en cours : refusé
@@ -74,17 +74,39 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   - le récapitulatif du mois n'a plus de colonnes HT et TVA (la liste ne les porte pas ; l'original non plus) ;
  *   - le montant d'une note de crédit : ce qu'elle retire (facAvoirCredite), pas le `total_gross` de TF Buddy, qui est
  *     le total de la facture après elle.
+ *
+ * La même partie, « Différent du panel » et « Confort » (04/12/2026), vérifiée sur les vraies factures en lecture :
+ *   - les notes de crédit se lisent par facture (facNotesDe) : la liste du mois ne les porte jamais ;
+ *   - la pièce composée : l'émetteur figé sur la facture (`consignor_*`, facDocEmetteur), la base HT par taux, le bon de
+ *     commande (`po_hash`), les tickets et le type de paiement ; plus de « Communication » inventée ; en néerlandais,
+ *     l'original (TF Buddy n'y traduit les produits que dans son PDF) ;
+ *   - une facture entièrement créditée (0 €) n'est ni à payer ni en retard (`credite`) ; l'éditeur de note part du
+ *     montant d'après les notes précédentes ; la note établie rend son id (son PDF s'ouvre) ;
+ *   - le délai d'un différé va jusqu'à celui du client quand il dépasse FAC_DELAI_MAX.
  */
 
 /** Les langues d'un PDF de facture (`/invoices/{id}/document?lang=`, comme le panel) ; pl et it : l'original de TF Buddy. */
 const FAC_LANGUES = ['fr', 'nl', 'en', 'pl', 'it'];
-/** Les langues que la recomposition au gabarit parle (dmT) : les autres sont servies par TF Buddy, telles quelles. */
-const FAC_LANGUES_COMPOSEES = ['fr', 'nl', 'en'];
+/**
+ * Les langues que la recomposition sert : les autres sont servies par TF Buddy, telles quelles. Pas le néerlandais : son
+ * original traduit les noms des produits, que l'API ne rend qu'en français (vérifié en ligne le 04/12/2026, `Accept-Language:
+ * nl` compris) ; l'anglais, lui, garde les noms français dans l'original aussi.
+ */
+const FAC_LANGUES_COMPOSEES = ['fr', 'en'];
+/** Les notes de crédit d'une liste se lisent par facture : au plus 60 lectures (4 de front) par liste. */
+const FAC_NOTES_MAX = 60;
+/** Le type de paiement d'un ticket sur la pièce (`id_payment_type`, comme CAI_PAIEMENTS de la Caisse), dans sa langue. */
+const FAC_PAIEMENTS = [1 => ['fr' => 'espèces', 'nl' => 'contant', 'en' => 'cash'], 2 => ['fr' => 'carte', 'nl' => 'kaart', 'en' => 'card'],
+    7 => ['fr' => 'Payonic', 'nl' => 'Payonic', 'en' => 'Payonic'],   // le nom de TF Buddy (décision 20 de l'audit du 04/12/2026)
+    15 => ['fr' => 'webshop', 'nl' => 'webshop', 'en' => 'webshop']];
 /** Le ZIP des factures cochées : au plus 100 à la fois (TF Buddy compose chaque PDF). */
 const FAC_ZIP_MAX = 100;
 /** « Payée », l'échéance d'une facture payée à la caisse sur la pièce composée (l'original : « Échéance : Payée »). */
 const FAC_PAYEE = ['fr' => 'Payée', 'nl' => 'Betaald', 'en' => 'Paid'];
-/** Le délai d'un paiement différé, en jours : celui du client, sinon 14 (comme le panel). */
+/**
+ * Le délai d'un paiement différé, en jours : celui du client, sinon 14 (comme le panel). Saisi, 120 au plus ; un client
+ * dont les conditions sont plus longues va jusqu'à son délai (le panel n'a pas de plafond ; Confort 4 de l'audit).
+ */
 const FAC_DELAI = 14;
 const FAC_DELAI_MAX = 120;
 /** Le délai d'un envoi par Peppol (UBL, PDF, point d'accès) : 120 s (le panel n'en met pas ; 60 s coupaient un envoi lent). */
@@ -343,6 +365,12 @@ function facFacture(array $f, array $noms = [], ?string $aujourdhui = null): arr
     $aujourdhui = $aujourdhui ?? date('Y-m-d');
     $payee = facPayee($f);
     $ech = caiJour($f['due_date'] ?? '') ?: null;
+    // Le montant dû, après les notes de crédit : `invoice_value_after_corrections` (la liste), sinon `after_corrections`
+    // (`/invoices/{id}?with_corrections=1`, qui n'a pas le premier) ; l'éditeur de note montrait le total d'avant (Confort 3).
+    $apres = $f['invoice_value_after_corrections'] ?? (is_array($f['after_corrections'] ?? null) ? ($f['after_corrections']['total_gross'] ?? null) : null);
+    $montant = round((float) (is_numeric($apres) ? $apres : ($f['invoice_value'] ?? $f['total_gross'] ?? 0)), 2);
+    // Entièrement créditée (ou à 0 €) : ni à payer ni en retard (Confort 2 ; en ligne, 260407 « à payer, en retard » à 0 €).
+    $credite = !$payee && $montant <= 0.004;
     $b2b = !empty($f['is_b2b_client']) || pclTexte($f['consignee_tax_number'] ?? '') !== '';
     $peppol = facPeppolEtat($f, $b2b);
     $raison = $peppol === 'erreur' ? facRaisonDe($f) : null;
@@ -372,11 +400,10 @@ function facFacture(array $f, array $noms = [], ?string $aujourdhui = null): arr
         'destinataire' => ['nom' => pclTexte($f['consignee_name'] ?? ''), 'adresse1' => pclTexte($f['consignee_address_1'] ?? ''),
             'adresse2' => pclTexte($f['consignee_address_2'] ?? ''), 'tva' => pclTexte($f['consignee_tax_number'] ?? '')],
         'date' => caiJour($f['invoiced_date'] ?? '') ?: null, 'echeance' => $ech, 'differee' => (int) ($f['deferral_invoice'] ?? 0) === 1,
-        'montant' => round((float) ($f['invoice_value_after_corrections'] ?? $f['invoice_value'] ?? $f['total_gross'] ?? 0), 2),
-        'avant' => round((float) ($f['invoice_value'] ?? $f['total_gross'] ?? 0), 2),
+        'montant' => $montant, 'avant' => round((float) ($f['invoice_value'] ?? $f['total_gross'] ?? 0), 2), 'credite' => $credite,
         'ht' => isset($f['total_net']) ? round((float) $f['total_net'], 2) : null, 'tva' => isset($f['total_tax']) ? round((float) $f['total_tax'], 2) : null,
         'payee' => $payee, 'payeeLe' => caiJour($f['date_of_payment'] ?? '') ?: null,
-        'retard' => !$payee && $ech !== null && $ech < $aujourdhui, 'peppol' => $peppol, 'peppolErreur' => $raison['texte'] ?? null, 'peppolFiche' => !empty($raison['fiche']),
+        'retard' => !$payee && !$credite && $ech !== null && $ech < $aujourdhui, 'peppol' => $peppol, 'peppolErreur' => $raison['texte'] ?? null, 'peppolFiche' => !empty($raison['fiche']),
         'emailLe' => caiJour($f['date_last_emailed'] ?? '') ?: null, 'reference' => pclTexte($f['reference_comment'] ?? '') ?: null, 'corrections' => $C];
 }
 
@@ -386,7 +413,7 @@ function facResume(array $F): array
     $r = ['n' => count($F), 'total' => 0.0, 'payees' => 0, 'aPayer' => 0, 'montantAPayer' => 0.0, 'enRetard' => 0, 'montantEnRetard' => 0.0, 'differees' => 0, 'peppolNon' => 0, 'peppolErreur' => 0, 'peppolEncours' => 0];
     foreach ($F as $f) {
         $r['total'] += $f['montant'];
-        if ($f['payee']) { $r['payees']++; } else { $r['aPayer']++; $r['montantAPayer'] += $f['montant']; }
+        if ($f['payee']) { $r['payees']++; } elseif (empty($f['credite'])) { $r['aPayer']++; $r['montantAPayer'] += $f['montant']; }
         if ($f['retard']) { $r['enRetard']++; $r['montantEnRetard'] += $f['montant']; }
         if ($f['differee']) { $r['differees']++; }
         if ($f['peppol'] === 'non') { $r['peppolNon']++; }
@@ -395,6 +422,21 @@ function facResume(array $F): array
     }
     foreach (['total', 'montantAPayer', 'montantEnRetard'] as $k) { $r[$k] = round($r[$k], 2); }
     return $r;
+}
+
+/**
+ * Émises montre les factures des entreprises, comme la liste par date du panel (`client_type=b2b`,
+ * InvoiceRepository::getB2BInvoicesByDate) ; celles des particuliers restent dans Documents et le récapitulatif du mois,
+ * comptées à part (audit fonctionnel du 04/12/2026, part 2, D6). Le tri se fait ici, sur la liste entière : `client_type`
+ * n'est pas dans la spécification de TF Buddy, et Documents a besoin de tout.
+ * → [résumé des entreprises (facResume), particuliers {n, total, aPayer}]. Fonction pure.
+ */
+function facEmisesEntreprises(array $F): array
+{
+    $E = array_values(array_filter($F, static fn ($f) => !empty($f['b2b'])));
+    $P = array_values(array_filter($F, static fn ($f) => empty($f['b2b'])));
+    $aPayer = count(array_filter($P, static fn ($f) => empty($f['payee']) && empty($f['credite'])));
+    return [facResume($E), ['n' => count($P), 'total' => round(array_sum(array_column($P, 'montant')), 2), 'aPayer' => $aPayer]];
 }
 
 /** Une période : AAAA-MM (un mois) ou AAAA (une année) → [valeur, du, au] ; par défaut le mois en cours. */
@@ -603,26 +645,61 @@ function facNoms(int $shop): array
     return array_filter($N);
 }
 
-/** Les factures d'une période : [liste | null, réponse]. */
-function facFacturesDe(int $shop, string $periode): array
+/**
+ * Les factures d'une période : [liste | null, réponse, nombre de factures dont les notes de crédit n'ont pas été lues].
+ * $notes : lire leurs notes de crédit (facNotesDe) ; le contrôle du ZIP s'en passe.
+ */
+function facFacturesDe(int $shop, string $periode, bool $notes = true): array
 {
     [$d, $r] = achLire('/shops/' . $shop . '/invoices?date=' . $periode, 40);
-    if ($d === null) { return [null, $r]; }
+    if ($d === null) { return [null, $r, 0]; }
     $L = array_values(array_filter(achListe($d), static fn ($f) => achAMoi($f, $shop) && (int) ($f['id'] ?? 0) > 0));
+    [$L, $nonLues] = $notes ? facNotesDe($shop, $L) : [$L, 0];
     $sansNom = array_filter($L, static fn ($f) => pclTexte($f['consignee_name'] ?? '') === '');
     $noms = $sansNom !== [] ? facNoms($shop) : [];
     $F = array_map(static fn ($f) => facFacture($f, $noms), $L);
     usort($F, static fn ($a, $b) => [$b['date'], $b['id']] <=> [$a['date'], $a['id']]);
-    return [$F, $r];
+    return [$F, $r, $nonLues];
+}
+
+/**
+ * Les notes de crédit des factures d'une liste (audit fonctionnel du 04/12/2026, part 2, « Différent » 1) : la liste de
+ * TF Buddy ne les porte jamais (0 facture sur 1 239 en 2026), et Documents, Peppol et le récapitulatif les perdaient.
+ * Elles se lisent par facture (`/invoices/{id}?with_corrections=1`, comme « Documents émis » du panel), pour celles que
+ * leurs notes ont réduites (`invoice_value_after_corrections` ≠ `invoice_value`), FAC_NOTES_MAX au plus.
+ * → [liste complétée, nombre de factures réduites dont les notes n'ont pas été lues].
+ */
+function facNotesDe(int $shop, array $L): array
+{
+    $ids = [];
+    foreach ($L as $i => $f) {
+        if (!empty($f['corrections']) || !is_numeric($f['invoice_value_after_corrections'] ?? null) || !is_numeric($f['invoice_value'] ?? null)) { continue; }
+        if (abs((float) $f['invoice_value_after_corrections'] - (float) $f['invoice_value']) > 0.004) { $ids['f' . $i] = (int) $f['id']; }
+    }
+    if ($ids === []) { return [$L, 0]; }
+    $lus = array_slice($ids, 0, FAC_NOTES_MAX, true);
+    $D = achParallele(array_map(static fn ($id) => '/invoices/' . $id . '?with_corrections=1', $lus), 25);
+    $nonLues = count($ids) - count($lus);
+    foreach ($lus as $k => $id) {
+        $o = achObjet($D[$k] ?? null);
+        $C = $o === null ? null : ($o['corrections'] ?? ($o['invoice']['corrections'] ?? null));
+        if (!is_array($C) || (int) ($o['invoice']['id'] ?? $o['id'] ?? $id) !== $id) { $nonLues++; continue; }
+        $L[(int) substr($k, 1)]['corrections'] = array_values(array_filter($C, static fn ($c) => is_array($c) && achAMoi($c, $shop)));
+    }
+    return [$L, $nonLues];
 }
 
 /** GET /dashboard/factures/emises?periode= — les factures d'un mois ou d'une année. */
 function ep_factures_emises(int $shop): array
 {
     [$p] = facPeriode($_GET['periode'] ?? '', date('Y-m-d'));
-    [$F, $r] = facFacturesDe($shop, $p);
+    [$F, $r, $nonLues] = facFacturesDe($shop, $p);
     if ($F === null) { return achIllisible($r, 'les factures'); }
-    return ['ok' => true, 'periode' => $p, 'factures' => $F, 'resume' => facResume($F), 'magasin' => caiMagasin()];
+    // Toutes les factures (Documents, Peppol, le récapitulatif) ; le résumé des entreprises et le compte des particuliers
+    // pour Émises (facEmisesEntreprises).
+    [$resE, $part] = facEmisesEntreprises($F);
+    return ['ok' => true, 'periode' => $p, 'factures' => $F, 'resume' => facResume($F), 'resumeEntreprises' => $resE, 'particuliers' => $part,
+        'notesNonLues' => $nonLues, 'magasin' => caiMagasin()];
 }
 
 /** Une facture du magasin : [objet brut | null, réponse]. */
@@ -726,7 +803,7 @@ function ep_factures_impayes_clients(int $shop): array
     $D = achParallele($ch, 25);
     $out = []; $tot = ['n' => 0, 'montant' => 0.0, 'echu' => 0.0];
     foreach ($C as $id => $c) {
-        $F = $D[$id] === null ? null : array_values(array_filter(array_map(static fn ($f) => facFacture($f), array_filter(achListe($D[$id]), static fn ($f) => achAMoi($f, $shop))), static fn ($f) => !$f['payee'] && $f['id'] > 0));
+        $F = $D[$id] === null ? null : array_values(array_filter(array_map(static fn ($f) => facFacture($f), array_filter(achListe($D[$id]), static fn ($f) => achAMoi($f, $shop))), static fn ($f) => !$f['payee'] && !$f['credite'] && $f['id'] > 0));
         $res = $F === null ? null : facImpayesResume($F);
         if ($res !== null && $res['n'] === 0) { continue; }
         $out[] = ['id' => $id, 'nom' => $c['nom'], 'tva' => $c['tva'], 'resume' => $res];
@@ -753,7 +830,8 @@ function ep_factures_avoir(int $shop): array
 {
     $id = (int) ($_GET['id'] ?? 0);
     if ($id <= 0) { http_response_code(400); return ['error' => 'facture manquante']; }
-    [$o, $r] = facFactureBrute($shop, $id);
+    // Avec ses notes : le montant d'en-tête est celui d'après elles (`after_corrections`, Confort 3).
+    [$o, $r] = facFactureBrute($shop, $id, '?with_corrections=1');
     if ($o === null) { return !empty($r['autre']) ? caiPasAMoi('Cette facture n’est pas celle du magasin.') : achIllisible($r, 'cette facture'); }
     [$d, $r] = achLire('/invoices/' . $id . '?target=credit_note', 25);
     $b = achObjet($d);
@@ -766,7 +844,7 @@ function facImpayees(int $shop, int $client): array
 {
     [$d, $r] = achLire('/shops/' . $shop . '/clients/' . $client . '/unpaid-invoices', 25);
     if ($d === null) { return [null, $r]; }
-    $F = array_values(array_filter(array_map(static fn ($f) => facFacture($f), array_filter(achListe($d), static fn ($f) => achAMoi($f, $shop))), static fn ($f) => !$f['payee'] && $f['id'] > 0));
+    $F = array_values(array_filter(array_map(static fn ($f) => facFacture($f), array_filter(achListe($d), static fn ($f) => achAMoi($f, $shop))), static fn ($f) => !$f['payee'] && !$f['credite'] && $f['id'] > 0));
     usort($F, static fn ($a, $b) => [$a['echeance'] ?? $a['date'], $a['id']] <=> [$b['echeance'] ?? $b['date'], $b['id']]);
     return [$F, $r];
 }
@@ -780,7 +858,7 @@ function facImpayesResume(array $F): array
 {
     $r = ['n' => 0, 'montant' => 0.0, 'echu' => ['n' => 0, 'montant' => 0.0], 'aEchoir' => ['n' => 0, 'montant' => 0.0]];
     foreach ($F as $f) {
-        if (!is_array($f) || !empty($f['payee'])) { continue; }
+        if (!is_array($f) || !empty($f['payee']) || !empty($f['credite'])) { continue; }
         $k = !empty($f['retard']) ? 'echu' : 'aEchoir';
         $m = (float) ($f['montant'] ?? 0);
         $r['n']++; $r['montant'] += $m; $r[$k]['n']++; $r[$k]['montant'] += $m;
@@ -848,7 +926,10 @@ function ep_factures_document(): void
     $nom = dmFichier($type === 'facture' ? 'Facture' : 'Note-de-credit', $num);
     if ($original) { dmOriginal($chemin, $nom); }
     $m = dmMagasin($shop);
-    $doc = $type === 'facture' ? facDocFacture($o, $m, $lang) : facDocAvoir($o, $id, $m, $lang);
+    // Les tickets de la facture (numéro, heure, moyen de paiement) ; illisibles, ceux que portent ses lignes.
+    $T = [];
+    if ($type === 'facture') { [$dT] = achLire('/invoices/' . $id . '/transactions', 20); $T = achListe($dT); }
+    $doc = $type === 'facture' ? facDocFacture($o, $m, $lang, $T) : facDocAvoir($o, $id, $m, $lang);
     if ($doc === null) { dmOriginal($chemin, $nom); }
     dmSortie($doc['html'], $nom, $doc['pied'], $lang);
 }
@@ -878,7 +959,7 @@ function facZip(int $shop, array $b): array
         $etiquette = 'client-' . $cl;
     } else {
         [$p] = facPeriode($b['periode'] ?? '', date('Y-m-d'));
-        [$F, $r] = facFacturesDe($shop, $p);
+        [$F, $r] = facFacturesDe($shop, $p, false);
         $L = $F;
         $etiquette = $p;
     }
@@ -1010,10 +1091,66 @@ function facDocClient(array $o, string $lang): string
         $tva !== '' ? $T['tvaNo'] . ' ' . $tva : '']);
 }
 
+/**
+ * L'émetteur d'une pièce : ce que TF Buddy y a figé (`consignor_*` : le libellé du magasin, sa rue, « CP ville », sa TVA,
+ * son téléphone, son IBAN), comme l'original ; la fiche actuelle du magasin ($m, liste blanche) seulement si la pièce n'en
+ * porte pas. La fiche imprimait son `name` (des personnes) et une seconde commune (audit fonctionnel du 04/12/2026, part 2,
+ * « Différent » 3). Le BIC n'est pas sur la pièce : celui de la fiche. Fonction pure.
+ */
+function facDocEmetteur(array $o, array $m): array
+{
+    $t = static fn (string $k) => pclTexte($o[$k] ?? '');
+    if ($t('consignor_name') === '') { return $m; }
+    $e = ['nom' => $t('consignor_name')];
+    foreach (['adresse' => 'consignor_address_1', 'cpVille' => 'consignor_address_2', 'tel' => 'consignor_phone'] as $k => $c) { if ($t($c) !== '') { $e[$k] = $t($c); } }
+    if ($t('consignor_tax_number') !== '') { $e['tva'] = strtoupper((string) preg_replace('/\s+/', '', $t('consignor_tax_number'))); }
+    if ($t('consignor_bank') !== '') { $e['iban'] = strtoupper(trim(chunk_split((string) preg_replace('/\s+/', '', $t('consignor_bank')), 4, ' '))); }
+    if (isset($m['bic'])) { $e['bic'] = $m['bic']; }
+    return $e;
+}
+
+/**
+ * Les tickets d'une facture, que l'original imprime en tête (numéro, date et heure de la vente ; part 2, « Différent » 2) :
+ * ceux de `/invoices/{id}/transactions` ($T), sinon ceux que portent ses lignes (`products` : `id_transaction`,
+ * `sell_date`). [[numéro, « 12/11/2026 08:12 »], …] dans l'ordre des ventes. Fonction pure.
+ */
+function facDocTickets(array $o, array $T = []): array
+{
+    $V = [];
+    foreach (array_filter($T, 'is_array') as $t) {
+        $n = pclTexte($t['ticket_key'] ?? '') ?: ((int) ($t['id'] ?? 0) > 0 ? (string) (int) $t['id'] : '');
+        if ($n !== '') { $V[$n] = [$n, pclTexte($t['insert_timestamp'] ?? $t['insert_time'] ?? '')]; }
+    }
+    if ($V === []) {
+        foreach (array_filter((array) ($o['products'] ?? []), 'is_array') as $p) {
+            if ((int) ($p['id_transaction'] ?? 0) <= 0) { continue; }
+            $n = pclTexte($p['ticket_key'] ?? '') ?: (string) (int) $p['id_transaction'];
+            $le = pclTexte($p['sell_date'] ?? '');
+            if (!isset($V[$n]) || ($le !== '' && ($V[$n][1] === '' || $le < $V[$n][1]))) { $V[$n] = [$n, $le]; }
+        }
+    }
+    uasort($V, static fn ($a, $b) => [$a[1], $a[0]] <=> [$b[1], $b[0]]);
+    return array_values(array_map(static function ($x) {
+        $ts = $x[1] !== '' ? strtotime($x[1]) : false;
+        return [$x[0], $ts === false ? '' : date(strlen($x[1]) > 10 ? 'd/m/Y H:i' : 'd/m/Y', $ts)];
+    }, $V));
+}
+
+/** Le type de paiement des tickets (`id_payment_type`), dans la langue de la pièce ; vide s'il n'est pas connu. Fonction pure. */
+function facDocPaiement(array $T, string $lang): string
+{
+    $P = [];
+    foreach (array_filter($T, 'is_array') as $t) {
+        $x = FAC_PAIEMENTS[(int) ($t['id_payment_type'] ?? 0)] ?? null;
+        if ($x !== null) { $P[$x[$lang] ?? $x['fr']] = true; }
+    }
+    return implode(', ', array_keys($P));
+}
+
 /** Les mentions sans lesquelles une pièce n'est pas recomposée : l'émetteur (nom, adresse, TVA), le client, le numéro. */
 function facDocComplet(array $m, array $o): bool
 {
-    return ($m['raison'] ?? '') !== '' && (($m['adresse'] ?? '') !== '' || ($m['cpVille'] ?? '') !== '') && ($m['tva'] ?? '') !== ''
+    return ($m['raison'] ?? $m['nom'] ?? '') !== '' && (($m['adresse'] ?? '') !== '' || ($m['cpVille'] ?? '') !== '') && ($m['tva'] ?? '') !== ''
         && pclTexte($o['consignee_name'] ?? '') !== '' && pclTexte($o['invoice_number'] ?? $o['document_number'] ?? '') !== '';
 }
 
@@ -1028,24 +1165,31 @@ function facDocTable(array $L, string $lang, string $cleQ = 'q', string $cleT = 
     return dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 16], [$T['pu'], 'num', 24], [$T['tva'], 'num', 14], [$T['total'], 'num', 26]], $R, $T['aucun']);
 }
 
-/** Les lignes de totaux : HT ($ht : celui de TF Buddy, sinon la somme des bases), TVA par taux, puis la ligne due. */
+/**
+ * Les lignes de totaux : HT ($ht : celui de TF Buddy, sinon la somme des bases), la TVA de chaque taux avec sa base HT
+ * (« TVA 6 % sur 96,70 € » : la mention légale, absente jusqu'au 04/12/2026, part 2, « Différent » 2), puis la ligne due.
+ */
 function facDocTotaux(array $parTaux, float $ttc, string $libDu, string $lang, ?float $ht = null): array
 {
     $T = dmT($lang);
     $ht = $ht ?? array_sum(array_column($parTaux, 0));
     $X = [[$T['totalHt'], dmEur($ht)]];
-    foreach ($parTaux as $taux => [, $tva]) { $X[] = [$T['tva'] . ' ' . dmPct((float) $taux, abs((float) $taux - round((float) $taux)) < 1e-9 ? 0 : 1), dmEur($tva)]; }
+    foreach ($parTaux as $taux => [$base, $tva]) {
+        $X[] = [$T['tva'] . ' ' . dmPct((float) $taux, abs((float) $taux - round((float) $taux)) < 1e-9 ? 0 : 1) . ' ' . $T['sur'] . ' ' . dmEur($base), dmEur($tva)];
+    }
     $X[] = [$libDu, dmEur($ttc), true];
     return $X;
 }
 
 /**
  * Une facture (A4, version A) : [html, pied] ; null si une mention obligatoire manque ou si les lignes ne retombent pas
- * sur la valeur de la facture (à 2 cents près) — l'original TF Buddy est alors servi.
+ * sur la valeur de la facture (à 2 cents près) — l'original TF Buddy est alors servi. $m : la fiche du magasin (si la
+ * facture n'a pas d'émetteur figé) ; $tickets : ses tickets (`/invoices/{id}/transactions`), s'ils se lisent.
  */
-function facDocFacture(array $o, array $m, string $lang): ?array
+function facDocFacture(array $o, array $m, string $lang, array $tickets = []): ?array
 {
     $T = dmT($lang);
+    $m = facDocEmetteur($o, $m);
     $L = facDocLignesEmises($o);
     $valeur = round((float) ($o['invoice_value'] ?? $o['total_gross'] ?? 0), 2);
     if (!facDocComplet($m, $o) || $L === [] || abs(array_sum(array_column($L, 'total')) - $valeur) > 0.02) { return null; }
@@ -1059,14 +1203,19 @@ function facDocFacture(array $o, array $m, string $lang): ?array
     $tfb = facDocTvaTfb($o, $L);
     $parTaux = $tfb ?? facDocTvaParTaux($L);
     $ht = $tfb !== null && is_numeric($o['total_net'] ?? null) ? round((float) $o['total_net'], 2) : null;
+    // Les tickets de la facture, en tête comme l'original : numéro, date et heure de la vente.
+    $tk = implode(', ', array_map(static fn ($x) => $x[0] . ($x[1] !== '' ? ' (' . $x[1] . ')' : ''), facDocTickets($o, $tickets)));
     $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
-        . dmRefs([[$T['facture'], $num], [$T['date'], $date], [$T['echeance'], $ech], [$T['reference'], $ref]])
+        . dmRefs([[$T['facture'], $num], [$T['date'], $date], [$T['echeance'], $ech], [$T['reference'], $ref], [$T['po'], pclTexte($o['po_hash'] ?? '')]])
+        . ($tk !== '' ? dmNote($T['tickets'] . ' : ' . $tk . '.') : '')
         . facDocTable($L, $lang)
         . dmTotaux(facDocTotaux($parTaux, $valeur, $payee ? $T['totalTtc'] : $T['aPayer'], $lang, $ht));
-    $comm = pclTexte($o['payment_reference'] ?? $o['structured_communication'] ?? '') ?: $num;
-    // Payée sans date (à la caisse) : « Échéance : Payée », comme l'original de TF Buddy.
+    // La communication : celle que TF Buddy donne, sinon rien (le numéro de facture s'y imprimait, « Communication » ;
+    // l'original n'en a pas, ni `/invoices/{id}` de champ pour elle : part 2, « Différent » 4).
+    $comm = pclTexte($o['payment_reference'] ?? $o['structured_communication'] ?? '');
+    // Payée sans date (à la caisse) : « Échéance : Payée », comme l'original de TF Buddy, et le type de paiement des tickets.
     $corps .= $payee
-        ? dmEncadre($T['paiement'], [$payeeLe !== '' ? [$T['payee'], $payeeLe] : [$T['echeance'], FAC_PAYEE[$lang] ?? FAC_PAYEE['fr']]])
+        ? dmEncadre($T['paiement'], [$payeeLe !== '' ? [$T['payee'], $payeeLe] : [$T['echeance'], FAC_PAYEE[$lang] ?? FAC_PAYEE['fr']], [$T['typePaiement'], facDocPaiement($tickets, $lang)]])
         : dmEncadre($T['paiement'], [[$T['iban'], $m['iban'] ?? ''], [$T['bic'], $m['bic'] ?? ''], [$T['communication'], $comm], [$T['echeance'], $ech]]);
     $C = array_filter((array) ($o['corrections'] ?? []), 'is_array');
     if ($C !== []) {
@@ -1086,8 +1235,11 @@ function facDocAvoir(array $o, int $idc, array $m, string $lang): ?array
 {
     $T = dmT($lang);
     $C = array_values(array_filter((array) ($o['corrections'] ?? []), 'is_array'));
-    if (count($C) !== 1 || (int) ($C[0]['id'] ?? 0) !== $idc || !facDocComplet($m, $o)) { return null; }
+    if (count($C) !== 1 || (int) ($C[0]['id'] ?? 0) !== $idc) { return null; }
     $c = $C[0];
+    // L'émetteur figé sur la note (`consignor_*`), sinon sur la facture, sinon la fiche du magasin.
+    $m = facDocEmetteur(pclTexte($c['consignor_name'] ?? '') !== '' ? $c : $o, $m);
+    if (!facDocComplet($m, $o)) { return null; }
     // Ce que la note retire (04/12/2026) : son `total_gross` est le total de la facture après elle (facAvoirCredite).
     $montant = facAvoirCredite($c, round((float) ($o['invoice_value'] ?? $o['total_gross'] ?? 0), 2));
     $L = [];
@@ -1127,8 +1279,9 @@ function facDocRecap(array $F, array $m, string $mois): array
     $R = []; $ttc = 0.0; $apres = 0.0; $NC = [];
     foreach ($F as $f) {
         $etat = $f['payee'] ? ['t' => 'payée', 's' => $f['payeeLe'] ? dmDate($f['payeeLe']) : '', 'c' => 'ok']
+            : (!empty($f['credite']) ? ['t' => $f['avant'] > 0.004 ? 'créditée' : 'à 0 €', 'c' => 'mut']
             : ($f['retard'] ? ['t' => 'en retard', 's' => $f['echeance'] ? 'échue le ' . dmDate($f['echeance']) : '', 'c' => 'ko']
-            : ['t' => 'à payer', 's' => $f['echeance'] ? 'le ' . dmDate($f['echeance']) : '', 'c' => 'att']);
+            : ['t' => 'à payer', 's' => $f['echeance'] ? 'le ' . dmDate($f['echeance']) : '', 'c' => 'att']));
         $R[] = [$f['numero'], dmDate($f['date']), ['t' => $f['client']['nom'], 's' => $f['client']['tva'] ?? ''], $f['differee'] ? 'différé' : '',
             dmEur($f['avant']), abs($f['montant'] - $f['avant']) > 0.004 ? dmEur($f['montant']) : '', $etat];
         $ttc += $f['avant']; $apres += $f['montant'];
@@ -1279,7 +1432,9 @@ function wr_factures(string $action): array
             }
             if ($type === 'differe') {
                 $delai = (int) ($b['delai'] ?? ($client['delai'] ?? FAC_DELAI));
-                if ($delai < 1 || $delai > FAC_DELAI_MAX) { return $mal('un délai de paiement de 1 à ' . FAC_DELAI_MAX . ' jours'); }
+                // Jusqu'à 120 jours, ou jusqu'au délai du client s'il est plus long (ses conditions dans TF Buddy).
+                $max = max(FAC_DELAI_MAX, (int) ($client['delai'] ?? 0));
+                if ($delai < 1 || $delai > $max) { return $mal('un délai de paiement de 1 à ' . $max . ' jours'); }
                 [$po, $err] = facPo($pris);
                 if ($err !== null) { return $mal($err); }
                 $corps = ['id_client' => $cl, 'id_shop' => $shop, 'transactions' => $choix, 'invoiced_date' => $date, 'term_payment' => $delai,
@@ -1396,7 +1551,10 @@ function wr_factures(string $action): array
             [$ok, $r] = facEcrire('POST', '/invoices/' . $id . '/corrections', ['id_invoice' => $id, 'correction_reason' => $motif, 'desired_lines' => $lignes], 60);
             if (!$ok) { return facEchec($r, 'cette note de crédit', $quoi); }
             tfaJournal('factures', $shop, 'note de crédit sur la facture ' . $f['numero'] . ' (− ' . number_format($montant, 2, ',', ' ') . ' €) : ' . $motif);
-            return ['ok' => true, 'id' => $id, 'numero' => $f['numero'], 'montant' => $montant];
+            // La note établie (`inserted_id`, comme Établir) : son PDF s'ouvre ensuite (« Différent » 8) ; sans id, celui de la facture.
+            $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
+            $note = (int) ($c['inserted_id'] ?? $c['data']['inserted_id'] ?? 0);
+            return ['ok' => true, 'id' => $id, 'numero' => $f['numero'], 'montant' => $montant, 'note' => $note > 0 && $note !== $id ? $note : null];
         }
         case 'relance': {
             $cl = (int) ($b['client'] ?? 0);

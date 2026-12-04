@@ -148,6 +148,15 @@ verifie('colis à venir plus petit (12 → 6 l), 6 % plus cher au litre : +6 %, 
 verifie('sans taille de colis : le prix du colis (+10 %)', $P['Sucre']['variation'] === 10.0 && $P['Sucre']['colis'] === null && $P['Sucre']['actuel']['unitaire'] === null);
 verifie('variation : une taille d’un côté seulement → rien ; prix nul → rien', achVariation(['prix' => 10.0, 'colis' => 5.0], ['prix' => 12.0, 'colis' => null]) === null
     && achVariation(['prix' => 0.0, 'colis' => null], ['prix' => 12.0, 'colis' => null]) === null && achVariation(null, ['prix' => 1.0, 'colis' => null]) === null);
+// La matière de la franchise (audit fonctionnel du 04/12/2026, 6, « Différent » 2) : `franchisee_material_name` du tarif ; la
+// jointure de TF Buddy rend le même prix une fois par matière reliée, il n'entre qu'une fois.
+$T = achTarifs([
+    ['product_id' => 12, 'name' => 'SPAGHETTI', 'sku' => 'P1', 'valid_from' => '2026-07-29', 'price_net' => '44.13', 'package_size' => 16, 'franchisee_material_name' => 'Casarecce'],
+    ['product_id' => 12, 'name' => 'SPAGHETTI', 'sku' => 'P1', 'valid_from' => '2026-07-29', 'price_net' => '44.13', 'package_size' => 16, 'franchisee_material_name' => 'Spaghetti'],
+    ['product_id' => 12, 'name' => 'SPAGHETTI', 'sku' => 'P1', 'valid_from' => '2026-08-22', 'price_net' => '45', 'package_size' => 16, 'franchisee_material_name' => 'Casarecce'],
+], '2026-12-03');
+verifie('« Différent » 2 : les matières de la franchise du produit, chacune une fois', $T[0]['matieres'] === ['Casarecce', 'Spaghetti'], json_encode($T[0]['matieres']));
+verifie('« Différent » 2 : un prix rendu deux fois (deux matières reliées) n’entre qu’une fois', count($T[0]['histoire']) === 2 && $T[0]['precedent']['prix'] === 44.13 && abs($T[0]['variation'] - 1.97) < 0.01, json_encode($T[0]['histoire']));
 // Le PDF du tarif lit la même variation (achDocTarif).
 $GLOBALS['rep']['GET /material-suppliers/700/price-lists/global/schedule?include_history=1'] = [200, ['data' => [
     ['product_id' => 9, 'name' => 'Casarecce', 'sku' => 'C1', 'valid_from' => '2026-07-29', 'price_net' => '44.13', 'package_size' => 16, 'package_unit' => 'pcs', 'vat_rate' => 6],
@@ -229,6 +238,14 @@ verifie('commande : colis, prix, SKU, position, unité relus', $items[0] === ['i
 verifie('conversion : position du catalogue et TVA', $conv[0]['catalog_position_id'] === 77 && $conv[0]['vat_rate'] === 6.0);
 $D = achDemandeItems($B, [1 => 2, 99 => 4]);
 verifie('demande : quantité en unité de base, TTC', count($D) === 1 && $D[0]['qty_to_order'] === 10.0 && $D[0]['base_unit_price_gross'] === 8.48 && $D[0]['total_value_gross'] === 84.8, json_encode($D));
+// Les commandes des clients (décision du 04/12/2026, audit part 6, D11) : lues dans `stock-minimum-items`, rendues sous le
+// besoin, reprises dans la demande (comme le panel) ; `markup_qty` reste à 0 ; absentes ou négatives : 0.
+$Bc = achBesoin([['id_material' => 5, 'material_name' => 'Œufs', 'qty_to_order' => 90, 'order_by_client' => 60, 'pack' => ['pack_size' => 30]],
+    ['id_material' => 6, 'material_name' => 'Lait', 'qty_to_order' => 4, 'order_by_client' => -2], ['id_material' => 7, 'material_name' => 'Sel', 'qty_to_order' => 1]], [], 7);
+$pc = array_column($Bc, null, 'id');
+verifie('besoin : les commandes clients lues (60), absentes ou négatives : 0', $pc[5]['clients'] === 60.0 && $pc[6]['clients'] === 0.0 && $pc[7]['clients'] === 0.0 && $par[1]['clients'] === 0.0, json_encode($pc));
+$Dc = achDemandeItems($Bc, [5 => 3, 7 => 1]);
+verifie('demande : order_by_client de TF Buddy, markup_qty à 0', $Dc[0]['order_by_client'] === 60.0 && $Dc[0]['markup_qty'] === 0 && $Dc[1]['order_by_client'] === 0.0 && $D[0]['order_by_client'] === 0.0, json_encode($Dc));
 
 echo "Réception\n";
 $L = [achLigneEnRoute(['line_key' => 'L1', 'id_material' => 1, 'material_name' => 'Beurre', 'ordered_qty' => 4, 'in_transit_qty' => 4, 'pack_size_in_base_unit' => 5, 'pack_price_net' => 40]),
@@ -267,6 +284,13 @@ verifie('codes-barres réunis par matière (nom, colis × taille)', count($C) ==
 $SE = achScannerElements($VC);
 verifie('E3 : au scanner, une ligne par code, au format du panel', count($SE) === 2 && $SE[0] === ['code' => '541', 'id_package' => 8211, 'id_material' => 1, 'name' => 'Beurre', 'package_size_in_base_unit' => 5.0,
     'id_unit' => 2, 'quantity' => 2.0, 'total_quantity_in_base_unit' => 10.0], json_encode($SE));
+// « Différent » 5 : `total_quantity` de verify-codes, quand TF Buddy le rend (tfb-panel scanner.twig le reprend : un poids
+// variable n'est pas colis × taille) ; sinon colis × taille.
+$VP = [['id_package' => 8213, 'id_material' => 9, 'package_size_in_base_unit' => 5, 'id_unit' => 2, 'quantity' => 2, 'total_quantity' => 9.4, 'code' => '543', 'material_name' => 'Fromage à la coupe'],
+    ['id_package' => 8214, 'id_material' => 9, 'package_size_in_base_unit' => 5, 'id_unit' => 2, 'quantity' => 1, 'total_quantity' => null, 'code' => '544', 'material_name' => 'Fromage à la coupe']];
+$SP = achScannerElements($VP); $CP = achCodes($VP);
+verifie('« Différent » 5 : le total de verify-codes repris (9,4, pas 10) ; sans lui, colis × taille', $SP[0]['total_quantity_in_base_unit'] === 9.4 && $SP[1]['total_quantity_in_base_unit'] === 5.0
+    && $CP[0]['quantite'] === 14.4 && $CP[0]['colis'] === 3.0, json_encode([$SP, $CP]));
 
 echo "Livraison libre\n";
 $M = [['id' => 1, 'nom' => 'Beurre', 'source' => 'libre', 'idUnite' => 2, 'unite' => 'kg', 'prixConseille' => null], ['id' => 2, 'nom' => 'Farine', 'source' => 'centrale', 'idUnite' => 2, 'unite' => 'kg'],
@@ -543,6 +567,72 @@ verifie('un ancien jeton (id_owner) : reconnu aussi', achEmploye() === 58);
 $GLOBALS['charge'] = ['id_shop' => 3];
 verifie('un jeton sans employé : aucun', achEmploye() === null);
 $GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+
+echo "Audit fonctionnel du 04/12/2026, part 6 : « différent » et confort\n";
+$GLOBALS['jeton'] = 'j'; $GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+// Confort 2 : un seul compte « à zéro », celui du résumé (les matières du stock pas comptées dont le stock n'était pas 0).
+$GLOBALS['rep']['GET /shops/3/material-inventory'] = [200, ['data' => $inv]];
+$GLOBALS['rep']['GET /shops/3/materials'] = [200, ['data' => [['id' => 1, 'name' => 'Beurre', 'unit_name' => 'kg'], ['id' => 6, 'name' => 'Pistaches', 'unit_name' => 'kg', 'id_unit' => 2]]]];
+[$r, $code, $env] = ecrit('inventaire', ['comptes' => [1 => 4, 6 => 1.5]]);
+verifie('confort 2 : saisi, la Crème déjà à 0 ne compte pas (3 à zéro, pas 4)', $code === 200 && $r['aZero'] === 3 && $r['stock'] === true, json_encode($r));
+[$r, $code, $env] = ecrit('inventaire', ['type' => 'SCANNER', 'codes' => ['541', '542']]);
+verifie('confort 2 : au scanner, le même compte (3 ; c’était 0)', $code === 200 && $r['aZero'] === 3 && count(array_filter($env, static fn ($e) => $e[0] !== 'POST /shops/3/materials/stocktakings/verify-codes')) === 1, json_encode([$r, array_column($env, 0)]));
+// « Différent » 6 : modifier le dernier, « mettre aussi le stock à jour » (override_inventory), coché par défaut.
+[$r, $code, $env] = ecrit('inventaire-modifier', ['id' => 90, 'type' => 'SCANNER', 'codes' => ['541'], 'stock' => false]);
+verifie('« Différent » 6 : la case décochée : override_inventory false, rien ne passe à 0', $code === 200 && ($env[1][0] ?? '') === 'PATCH /stocktakings/90' && $env[1][1]['override_inventory'] === false
+    && $r['aZero'] === 0 && $r['stock'] === false, json_encode([$r, $env[1] ?? null]));
+[$r, $code, $env] = ecrit('inventaire-modifier', ['id' => 90, 'type' => 'SCANNER', 'codes' => ['541'], 'stock' => true]);
+verifie('« Différent » 6 : cochée : override_inventory true', $code === 200 && $env[1][1]['override_inventory'] === true && $r['aZero'] === 3, json_encode($r));
+[$r, $code, $env] = ecrit('inventaire', ['type' => 'SCANNER', 'codes' => ['541'], 'stock' => false]);
+verifie('« Différent » 6 : un nouvel inventaire n’a pas la case (pas d’override_inventory)', $code === 200 && !array_key_exists('override_inventory', $env[1][1]), json_encode($env[1][1] ?? null));
+// « Différent » 10 : le téléphone d'un contact, au motif du panel (5 à 20 caractères : chiffres, espaces, + - ( )).
+$GLOBALS['rep']['POST /shops/3/material-suppliers/14/contacts'] = [200, ['status' => 'success', 'inserted_id' => 77]];
+$ct = ['fournisseur' => 14, 'nom' => 'Livraisons', 'email' => 'livraisons@primeurs.example'];
+[$r, $code, $env] = ecrit('contact', $ct + ['tel' => '+32 71 00 12 34 / 071 00 12 35']);
+verifie('« Différent » 10 : deux numéros (29 caractères) : refusé avant TF Buddy', $code === 422 && $env === [] && str_contains($r['error'] ?? '', '5 à 20'), json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('contact', $ct + ['tel' => '071/00.11.22']);
+verifie('« Différent » 10 : la barre et les points du panel refusés', $code === 422 && $env === []);
+[$r, $code, $env] = ecrit('contact', $ct + ['tel' => '+32 (0)71 001234']);
+verifie('« Différent » 10 : +32 (0)71 001234 : accepté', $code === 200 && ($env[0][1]['phone'] ?? '') === '+32 (0)71 001234', json_encode([$code, $r]));
+// « Différent » 12 : le fournisseur libre, avec les champs facultatifs du panel ; l'IBAN part à TF Buddy, jamais au navigateur.
+$GLOBALS['rep']['POST /shops/3/manual-open-suppliers'] = [201, ['data' => ['id' => 16]]];
+[$r, $code, $env] = ecrit('fournisseur-libre', ['nom' => 'Primeurs', 'tva' => 'BE0123456789', 'iban' => 'be68 5390 0754 7034', 'site' => 'primeurs.example', 'moTemps' => '1.5', 'moTaux' => '42', 'note' => 'le matin']);
+verifie('« Différent » 12 : IBAN, site, main-d’œuvre et note envoyés', $code === 200 && ($env[0][1]['iban'] ?? '') === 'BE68539007547034' && $env[0][1]['website_url'] === 'https://primeurs.example'
+    && $env[0][1]['labor_time_default'] === 1.5 && $env[0][1]['labor_rate_default'] === 42.0 && $env[0][1]['notes'] === 'le matin', json_encode($env));
+verifie('« Différent 12 » : l’IBAN ne revient pas au navigateur', !str_contains(json_encode($r), '7034'), json_encode($r));
+[$r, $code, $env] = ecrit('fournisseur-libre', ['nom' => 'Primeurs', 'tva' => 'BE0123456789', 'iban' => 'BE68 5390 0754 7035']);
+verifie('« Différent » 12 : un IBAN à la clé fausse : refusé, rien n’est envoyé', $code === 422 && $env === [] && str_contains($r['error'] ?? '', 'IBAN'));
+[$r, $code, $env] = ecrit('fournisseur-libre', ['nom' => 'Primeurs', 'tva' => 'BE0123456789', 'moTaux' => '-3']);
+verifie('« Différent » 12 : une main-d’œuvre négative : refusée', $code === 422 && $env === []);
+[$r, $code, $env] = ecrit('fournisseur-libre', ['nom' => 'Primeurs', 'tva' => 'BE0123456789']);
+verifie('« Différent » 12 : sans les champs facultatifs, le corps d’avant', $code === 200 && array_keys($env[0][1]) === ['name', 'tax_number', 'country_code'], json_encode($env));
+// « Différent » 1 : le PDF de l'inventaire : les emballages (au scanner), la valeur par ligne si elle retombe sur le total.
+$st = static fn (int $id, string $type, float $valeur, array $items, array $somme) => [200, ['data' => ['id' => $id, 'id_shop' => 3, 'type' => $type, 'created_at' => '2026-12-01 06:30:00',
+    'employee' => ['display_name' => 'Test'], 'estimated_value_net' => $valeur, 'estimated_value_gross' => round($valeur * 1.06, 2), 'items' => $items, 'summary_items' => $somme]]];
+$GLOBALS['rep']['GET /shops/3/materials'] = [200, ['data' => [['id' => 1, 'name' => 'Beurre', 'base_unit_price_net' => 8.9], ['id' => 5, 'name' => 'Sel', 'base_unit_price_net' => 0.5]]]];
+$somme = [['id_material' => 1, 'material_name' => 'Beurre', 'counted_quantity_in_base_unit' => 20], ['id_material' => 5, 'material_name' => 'Sel', 'counted_quantity_in_base_unit' => 3]];
+$GLOBALS['rep']['GET /stocktakings/701?include=items,summary'] = $st(701, 'SCANNER', 186.0, [['id_material' => 1, 'raw_code' => '541', 'pack_quantity' => 2, 'total_quantity_in_base_unit' => 10],
+    ['id_material' => 1, 'raw_code' => '542', 'pack_quantity' => 2, 'total_quantity_in_base_unit' => 10], ['id_material' => 5, 'raw_code' => '545', 'pack_quantity' => 3, 'total_quantity_in_base_unit' => 3]], $somme);
+$GLOBALS['rep']['GET /stocktakings/702?include=items,summary'] = $st(702, 'MANUAL', 179.5, [], $somme);
+$h1 = achDocInventaire(3, 701, ['nom' => 'Magasin test'])['html'] ?? '';
+$h2 = achDocInventaire(3, 702, ['nom' => 'Magasin test'])['html'] ?? '';
+$txt = static fn (string $h) => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode((string) preg_replace('/<[^>]+>/', ' ', (string) preg_replace('#<style.*?</style>#s', '', $h)))));
+verifie('« Différent » 1 : au scanner, la colonne et la tuile « Emballages » (2 + 2 colis de beurre, 3 de sel : 7)', str_contains($h1, '>Emballages</th>') && str_contains($txt($h1), 'Emballages 7') && str_contains($txt($h1), 'Beurre kg 4 20'), $txt($h1));
+verifie('« Différent » 1 : la valeur au prix du jour retombe sur le total (20 × 8,90 + 3 × 0,50 = 179,50) : la colonne', !str_contains($h1, 'Valeur HT</th>') && str_contains($h2, 'Valeur HT</th>') && str_contains($txt($h2), '178,00'), $txt($h2));
+verifie('« Différent » 1 : elle ne retombe pas (186 ≠ 179,50) : pas de colonne, l’original le dit', str_contains($txt($h1), 'dans l’original TF Buddy') && !str_contains($h2, '>Emballages</th>'), $txt($h1));
+// « Différent » 2 : le PDF du tarif : la matière de la franchise, par les liaisons du catalogue (par produit ou par SKU).
+$GLOBALS['rep']['GET /material-suppliers/11/price-lists/global/schedule?include_history=1'] = [200, ['data' => [
+    ['product_id' => 9221, 'name' => 'Œufs M', 'sku' => 'S11-221', 'valid_from' => '2026-09-01', 'price_net' => 37.8, 'package_size' => 180],
+    ['product_id' => 9300, 'name' => 'Œufs L', 'sku' => 'S11-300', 'valid_from' => '2026-09-01', 'price_net' => 46.8, 'package_size' => 180],
+    ['product_id' => 9400, 'name' => 'Sans liaison', 'sku' => 'S11-400', 'valid_from' => '2026-09-01', 'price_net' => 5]]]];
+$GLOBALS['rep']['GET /material-suppliers/11/catalog-mappings'] = [200, ['data' => [['catalog_product_id' => 9221, 'material_id' => 221, 'material_name' => 'Œufs frais', 'catalog_product_sku' => 'S11-221'],
+    ['catalog_product_id' => 0, 'material_id' => 221, 'material_name' => 'Œufs frais', 'catalog_product_sku' => 'S11-300']]]];
+$h3 = achDocTarif(3, 11, ['nom' => 'SLFood', 'adresse' => '', 'email' => '', 'tel' => ''], ['nom' => 'Magasin test'])['html'] ?? '';
+verifie('« Différent » 2 : la colonne « Matière (franchise) », par produit et par SKU, « — » sans liaison', str_contains($h3, 'Matière (franchise)</th>') && str_contains($txt($h3), 'Œufs M Œufs frais')
+    && str_contains($txt($h3), 'Œufs L Œufs frais') && str_contains($txt($h3), 'Sans liaison —'), $txt($h3));
+$GLOBALS['rep']['GET /material-suppliers/11/catalog-mappings'] = [200, ['data' => []]];
+$h3 = achDocTarif(3, 11, ['nom' => 'SLFood', 'adresse' => '', 'email' => '', 'tel' => ''], ['nom' => 'Magasin test'])['html'] ?? '';
+verifie('« Différent » 2 : sans liaison du tout, pas de colonne', $h3 !== '' && !str_contains($h3, 'Matière (franchise)'));
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

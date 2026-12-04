@@ -110,6 +110,7 @@
 .pcl-champ em { font-style: normal; color: var(--accent); }
 .pcl-champ input, .pcl-champ select, .pcl-champ textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: 13px 'Gotham', system-ui, sans-serif; }
 .pcl-champ input[readonly] { background: var(--table-head); }
+.pcl-champ .pcl-lu { margin: 0; padding: 8px 0; font-size: 13px; color: var(--ink); }   /* une valeur lue, à la place d'un champ (le délai, décision 07) */
 .pcl-case { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
 .pcl-jours { display: flex; gap: 5px; }
 .pcl-jours button, .pcl-chips button { min-width: 32px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--muted-2); font: 12px 'Gotham', system-ui, sans-serif; cursor: pointer; }

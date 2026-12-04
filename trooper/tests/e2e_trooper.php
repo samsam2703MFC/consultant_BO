@@ -452,6 +452,80 @@ ok('« programme-le » en toutes lettres : programmé (pas publié)', !$ep && st
 ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/integration/posts'], []);
 ok('… mais pas ses routes d\'écriture', $el);
+
+// 04/12/2026 (Sam : « rajouter dans les attributs du community manager agent : Faudrait mettre une option de pouvoir lui
+// partager des liens Instagram ou fb ») : lire_lien_social, par le module Social (GET /integration/liens).
+echo "Les liens Instagram et Facebook partagés\n";
+$liensRecus = fn(): array => $fbEtat()['liens'] ?? [];
+ok('Troop a l\'outil des liens partagés, dans la fonction « Posts Facebook et affiches »', in_array('lire_lien_social', array_column(tr_outils('troop'), 'name'), true)
+    && in_array('lire_lien_social', TR_FONCTIONS['facebook'][2], true));
+$avantLiens = count($liensRecus());
+$refus = [];
+foreach (['https://www.tiktok.com/@concurrent/video/1', 'https://instagram.com.exemple.net/p/x', 'https://notfacebook.com/x', 'https://jean@www.instagram.com/p/x',
+    'https://www.instagram.com:8443/p/x', 'ftp://www.facebook.com/x', 'javascript:alert(1)', ''] as $u) $refus[$u] = tr_outil_executer('lire_lien_social', (object) ['url' => $u], []);
+ok('un lien qui n\'est ni Instagram ni Facebook (autre réseau, faux hôte, identifiant, port) : refusé AVANT tout appel au module Social, il dit lesquels il lit',
+    !array_filter($refus, fn($r) => !$r[1] || !str_contains($r[0], 'ni Instagram ni Facebook') || !str_contains($r[0], 'fb.watch')) && count($liensRecus()) === $avantLiens,
+    json_encode($refus, JSON_UNESCAPED_UNICODE));
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://www.instagram.com/reel/C1x2y3/?igsh=abc'], []);
+$recus = $liensRecus();
+ok('un reel Instagram : lu par le module Social (l\'adresse passée telle quelle), son analyse rendue : sujet, ton, mise en page, idée', !$el
+    && str_contains($tl, 'Lien Instagram : un reel de boulangerie.concurrente') && str_contains($tl, 'Sujet : un croissant en gros plan') && str_contains($tl, 'Ton : gourmand, familier')
+    && str_contains($tl, 'Mise en page : photo carrée') && str_contains($tl, 'Idée à reprendre : montrer le feuilletage') && end($recus) === 'https://www.instagram.com/reel/C1x2y3/?igsh=abc', $tl);
+ok('… jamais la photo de l\'autre compte (son adresse n\'est pas rendue à Claude), et la consigne : inspiration seulement, au design system', !str_contains($tl, 'cdninstagram')
+    && str_contains($tl, 'jamais reprise') && str_contains($tl, 'JAMAIS à recopier') && str_contains($tl, 'design system') && !str_contains($tl, '—'), $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'fb.watch/abc123/'], []);
+$recus = $liensRecus();
+ok('un lien fb.watch collé sans https : complété, puis lu (Facebook)', !$el && str_contains($tl, 'Lien Facebook : un post') && end($recus) === 'https://fb.watch/abc123/', $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://m.facebook.com/prive/posts/1'], []);
+ok('un lien illisible (502 du module) : une erreur claire, et quoi demander au PDG', $el && str_contains($tl, 'Lien illisible') && str_contains($tl, 'HTTP 502') && str_contains($tl, 'compte privé'), $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://www.facebook.com/refuse/posts/1'], []);
+ok('un lien que le module refuse (422) : son message est rendu', $el && str_contains($tl, 'Le module Social refuse ce lien') && str_contains($tl, 'pas un post, un reel'), $tl);
+ok('un lien Instagram ou Facebook collé : le community manager tout de suite (même une adresse en /photos/, fb.watch ou fb.com)',
+    tr_role_devine('fais-en un comme ça https://www.instagram.com/p/C1x/') === 'community-manager' && tr_role_devine('https://www.facebook.com/latelierby/photos/a.1/2/') === 'community-manager'
+    && tr_role_devine('regarde https://fb.watch/abc/') === 'community-manager' && tr_role_devine('https://fb.com/latelierby') === 'community-manager'
+    && tr_role_devine('https://exemple.com/photo.jpg') === 'assistant-technique' && tr_role_devine('notfacebook.com/x') === null);
+ok('le community manager sait le faire (son tableau « Ce qu\'il sait faire »), et son rôle le dit', (bool) array_filter(tr_competences('community-manager'), fn($x) => $x[1] !== '' && str_contains($x[1], 'lire_lien_social'))
+    && str_contains(TR_ROLES['community-manager'][2], 'liens Instagram ou Facebook'));
+// 04/12/2026 (Sam : « ajouter un champ modele à POST /integration/posts ») : les modèles de « Créer un post ».
+$noms = array_column(tr_outils('troop'), 'name');
+ok('Troop a l\'outil des modèles de « Créer un post »', in_array('modeles_post', $noms, true));
+[$tm, $em] = tr_outil_executer('modeles_post', (object) [], []);
+ok('les modèles : ceux ouverts sur Facebook, avec leurs champs et leurs règles', !$em && str_contains($tm, '"id":"fp-remise"') && str_contains($tm, '"max":30') && !str_contains($tm, 'ft-ig'), $tm);
+[$tm, $em] = tr_outil_executer('modeles_post', (object) ['magasin' => 'Halle', 'recherche' => 'brio'], []);
+ok('avec un magasin : son catalogue, à ses prix, filtré', !$em && str_contains($tm, 'Le catalogue de Halle') && str_contains($tm, '- p1 Brioche — 4.20 € — Viennoiserie') && !str_contains($tm, 'Pain gris'), $tm);
+[$tm, $em] = tr_outil_executer('modeles_post', (object) ['magasin' => 'marque'], []);
+ok('le catalogue de la marque : refusé (les modèles sont pour les magasins)', $em && str_contains($tm, 'Pages des magasins'), $tm);
+$avantM = count($fbEtat()['posts'] ?? []);
+$avantA = (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE genre = 'facebook'");
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'texte' => 'mon texte', 'pages' => ['Halle']], []);
+ok('modèle + texte libre : refusé (le serveur écrit le texte du modèle)', $em && str_contains($tm, 'retire texte'), $tm);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'produit' => 'Brioche', 'remise' => 20], []);
+ok('modèle sans magasin : refusé', $em && str_contains($tm, 'magasins (pages)'), $tm);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'pages' => ['marque'], 'produit' => 'Brioche', 'remise' => 20], []);
+ok('modèle sur la Page de la marque : refusé', $em && str_contains($tm, 'pas pour celle de la marque'), $tm);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'pages' => ['Halle'], 'produit' => 'Brioche', 'remise' => 50], []);
+ok('une règle du modèle (remise trop forte) : son refus est dit tel quel', $em && str_contains($tm, 'le modèle refuse : remise : entre 10 et 30 %'), $tm);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'pages' => ['Halle', 'Ninove'], 'produit' => 'Brioche', 'remise' => 20, 'du' => $demain, 'au' => $demain, 'essai' => true], []);
+$imgs = array_values(array_filter(is_array($tm) ? $tm : [], fn($b) => ($b['type'] ?? '') === 'image'));
+$textes = implode("\n", array_map(fn($b) => (string) ($b['text'] ?? ''), is_array($tm) ? $tm : []));
+$im0 = $imgs ? @imagecreatefromstring(base64_decode($imgs[0]['source']['data'])) : false;
+ok('essai : le texte de chaque Page (sa langue) et son visuel réduit à 540 px, RIEN de créé', !$em && count($imgs) === 2 && $im0 && imagesx($im0) === 540
+    && str_contains($textes, 'sur la brioche à Halle') && str_contains($textes, 'op brioche in Ninove') && count($fbEtat()['posts'] ?? []) === $avantM
+    && (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE genre = 'facebook'") === $avantA, $textes);
+$apresJour = date('Y-m-d', time() + 3 * 86400);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'pages' => ['Halle'], 'produit' => 'Brioche', 'remise' => 20, 'du' => $demain, 'au' => $demain, 'date' => $apresJour, 'heure' => '09:00'], []);
+ok('programmé après la fin de la promotion : refusé avant d\'aller au module', $em && str_contains($tm, 'après la fin de la promotion'), $tm);
+$qm = tr_inserer('ai_tro_questions', ['texte' => 'une promo -20 % sur la brioche à Halle demain', 'statut' => 'en_cours', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+[$tm, $em] = tr_outil_executer('preparer_post_facebook', (object) ['modele' => 'fp-remise', 'pages' => ['Halle'], 'produit' => 'Brioche', 'remise' => 20, 'prix_promo' => '3.36',
+    'du' => $demain, 'au' => $demain, 'photo' => 'webshop', 'lien' => 'produit'], ['question_id' => $qm]);
+$am = tr_un("SELECT * FROM ai_tro_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1");
+$corpsM = end($fbEtat()['corps_modele']);
+ok('préparé depuis le modèle : un brouillon à confirmer, les champs passés au module sous leurs noms (prixPromo)', !$em && str_contains($tm, 'modèle « fp-remise »') && str_contains($tm, 'RIEN n\'est publié')
+    && $am['statut'] === 'attente' && $corpsM['pages'] === ['4'] && $corpsM['produit'] === 'Brioche' && $corpsM['remise'] === 20 && $corpsM['prixPromo'] === 3.36
+    && $corpsM['photo'] === 'webshop' && $corpsM['lien'] === 'produit' && !isset($corpsM['essai']) && !isset($corpsM['texte']), json_encode([$tm, $corpsM]));
+[$c, , $jm] = $http('GET', "questions.php?id=$qm");
+$apm = $jm['question']['actions'][0]['apercu'] ?? [];
+ok('l\'écran reçoit l\'aperçu du post fait du modèle', $c === 200 && ($apm['pages'][0]['message'] ?? '') === '-20 % sur la brioche à Halle' && ($apm['images'][0] ?? '') === 'https://social.test/uploads/202612/modele.jpg', json_encode($apm));
 echo "Les rôles de Troop (la matrice)\n";
 $sysR = tr_systeme('troop');
 ok('la matrice des rôles est dans son prompt : qui prend quoi, ce qu\'il lit, ce dont il rend compte, son bilan', str_contains($sysR, '[[role:<id>]]') && str_contains($sysR, 'directeur-financier (Directeur financier)')

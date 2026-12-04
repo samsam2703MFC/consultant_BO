@@ -300,11 +300,16 @@ function wr_equipe_absence(): array
     $payee = eqaPayee($c['motif'], $contrats[$emp] ?? null);
     $P = eqaPlan($parJour, $emp, $payee, $existants, $c['remps'], $equipe, $c['motif'], $c['du']);
     if ($P['erreurs'] !== []) { return eqpErreur(422, $P['erreurs'][0], ['erreurs' => $P['erreurs']]); }
+    // Un service retiré du panel ou un remplaçant ajouté : le compte TF Buddy du magasin seul, et le bon, contrôlé avant
+    // toute écriture (04/12/2026, audit fonctionnel, 7, Différent 2). Une absence payée sans remplaçant n'écrit qu'au cockpit.
+    $auPanel = $P['creer'] !== [] || array_filter($P['retirer'], static fn ($id) => !(isset($existants[$id]) && !$existants[$id]['payee'])) !== [];
+    if ($auPanel && ($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
 
     @set_time_limit(180);
-    $nom = $equipe[$emp]['nom']; $qui = eqpQui(); $echecs = []; $arret = null;
-    $refus = static function (array $r) use (&$arret): bool {
-        if (in_array($r['code'], [401, 403], true)) { $arret = 'le panel refuse les écritures du planning à ce compte (HTTP ' . $r['code'] . ')'; }
+    $nom = $equipe[$emp]['nom']; $qui = eqpQui(); $echecs = []; $arret = null; $dernier = null;
+    // Un refus de droits vaut pour les suivants ; sans réponse, rien n'est rejoué ni poursuivi à l'aveugle.
+    $refus = static function (array $r) use (&$arret, &$dernier): bool {
+        if ($r['refus'] || $r['incertain']) { $arret = eqpArret($r); $dernier = $r; }
         return $arret !== null;
     };
     // 1. Une absence non payée : son service quitte le panel (son coût sort). Un refus : la ligne n'est pas gardée.
@@ -312,7 +317,7 @@ function wr_equipe_absence(): array
     foreach ($P['retirer'] as $id) {
         if (isset($existants[$id]) && !$existants[$id]['payee']) { $retires[$id] = true; continue; }
         $r = eqpEcrire('DELETE', '/schedule/' . $id);
-        if ($r['code'] >= 200 && $r['code'] < 300) { $retires[$id] = true; continue; }
+        if (eqpEcrit($r)) { $retires[$id] = true; continue; }
         $echecs[] = ['service' => $id, 'quoi' => 'retirer le service', 'motif' => (string) ($r['erreur'] ?? 'refusé')];
         if ($refus($r)) { break; }
     }
@@ -331,7 +336,7 @@ function wr_equipe_absence(): array
     if ($arret === null) {
         foreach ($P['creer'] as $x) {
             $r = eqpEcrire('POST', '/schedule', ['id_employee' => $x['employe'], 'work_date' => $x['date'], 'start_hour' => eqpHeurePanel($x['de']), 'end_hour' => eqpHeurePanel($x['a'])]);
-            if ($r['code'] < 200 || $r['code'] >= 300) {
+            if (!eqpEcrit($r)) {
                 $echecs[] = ['date' => $x['date'], 'quoi' => 'le service de ' . $equipe[$x['employe']]['nom'], 'motif' => (string) ($r['erreur'] ?? 'refusé')];
                 if ($refus($r)) { break; }
                 continue;
@@ -353,9 +358,10 @@ function wr_equipe_absence(): array
             . ' (' . $poses . ' service' . ($poses > 1 ? 's' : '') . ($payee ? ', le coût reste' : ', retiré' . ($poses > 1 ? 's' : '') . ' du panel') . ')'
             . ($remplaces ? ', ' . $remplaces . ' remplacement' . ($remplaces > 1 ? 's' : '') : ''));
     } catch (Throwable $e) { /* le journal ne bloque pas */ }
-    if ($poses === 0 && $remplaces === 0) { return eqpErreur($arret !== null ? 403 : 502, $arret ?? 'le panel a tout refusé : rien n’est enregistré', ['echecs' => $echecs]); }
+    if ($poses === 0 && $remplaces === 0) { return $dernier !== null ? eqpEchec($dernier, 'l’absence') + ['echecs' => $echecs] : eqpErreur(502, 'le panel a tout refusé : rien n’est enregistré', ['echecs' => $echecs]); }
     $mutuelle = count(array_filter($P['lignes'], static fn ($l) => $payee && !$l['payee']));
-    return ['ok' => true, 'absences' => $poses, 'payee' => $payee, 'mutuelle' => $mutuelle, 'remplacements' => $remplaces, 'echecs' => $echecs, 'arret' => $arret];
+    return ['ok' => true, 'absences' => $poses, 'payee' => $payee, 'mutuelle' => $mutuelle, 'remplacements' => $remplaces, 'echecs' => $echecs, 'arret' => $arret]
+        + (!empty($dernier['incertain']) ? ['incertain' => true] : []);
 }
 
 /** DELETE /dashboard/equipe/absence {shop, ids, remplacants} — voir l'en-tête. */
@@ -371,30 +377,39 @@ function wr_equipe_absence_annuler(): array
         $L = array_map('eqaLigne', Db::rows('SELECT * FROM panel_equipe_absence WHERE shop_id = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', array_merge([(string) $shop], $ids)));
     } catch (Throwable $e) { return eqpErreur(500, 'les absences ne se lisent pas'); }
     if ($L === []) { return eqpErreur(404, 'aucune de ces absences n’est de ce magasin'); }
-    if (array_filter($L, static fn ($l) => !$l['payee'] || (!empty($b['remplacants']) && $l['remplacantService'])) && (!class_exists('PanelApi') || !PanelApi::configured())) {
-        return eqpErreur(503, 'compte du panel non configuré');
+    if (array_filter($L, static fn ($l) => !$l['payee'] || (!empty($b['remplacants']) && $l['remplacantService']))) {
+        if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
+        // Un service rendu au panel ou celui d'un remplaçant retiré : le compte du magasin seul, et le bon (04/12/2026).
+        if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
     }
     @set_time_limit(180);
-    $ok = 0; $echecs = [];
+    $ok = 0; $echecs = []; $dernier = null;
     foreach ($L as $l) {
         // Une absence non payée : son service revient au panel ; sans lui, l'absence reste.
         if (!$l['payee']) {
             $r = eqpEcrire('POST', '/schedule', ['id_employee' => $l['employe'], 'work_date' => $l['date'], 'start_hour' => eqpHeurePanel($l['de']), 'end_hour' => eqpHeurePanel($l['a'])]);
-            if ($r['code'] < 200 || $r['code'] >= 300) { $echecs[] = ['id' => $l['id'], 'date' => $l['date'], 'motif' => 'le service n’est pas revenu au panel : ' . (string) ($r['erreur'] ?? 'refusé')]; continue; }
+            if (!eqpEcrit($r)) {
+                $echecs[] = ['id' => $l['id'], 'date' => $l['date'], 'motif' => 'le service n’est pas revenu au panel : ' . (string) ($r['erreur'] ?? 'refusé')];
+                // Un refus de droits vaut pour les suivantes ; sans réponse, le service a pu revenir : relire, pas rejouer.
+                if ($r['refus'] || $r['incertain']) { $dernier = $r; break; }
+                continue;
+            }
         }
         if (!empty($b['remplacants']) && $l['remplacantService']) {
             $r = eqpEcrire('DELETE', '/schedule/' . $l['remplacantService']);
-            if (($r['code'] < 200 || $r['code'] >= 300) && $r['code'] !== 404) { $echecs[] = ['id' => $l['id'], 'date' => $l['date'], 'motif' => 'le service du remplaçant reste au panel : ' . (string) ($r['erreur'] ?? 'refusé')]; }
+            if (!eqpEcrit($r) && $r['code'] !== 404) { $echecs[] = ['id' => $l['id'], 'date' => $l['date'], 'motif' => 'le service du remplaçant reste au panel : ' . (string) ($r['erreur'] ?? 'refusé')]; }
+            if ($r['refus'] || $r['incertain']) { $dernier = $r; }
         }
         Db::exec('DELETE FROM panel_equipe_absence WHERE shop_id = ? AND id = ?', [(string) $shop, $l['id']]);
         $ok++;
+        if ($dernier !== null) { break; }
     }
     if ($ok > 0) {
         try { journalAdd('Magasin ' . $shop, 'Planning', null, 'Mon équipe : absence annulée (' . $ok . ' service' . ($ok > 1 ? 's' : '') . ', employé ' . $L[0]['employe'] . ')'); }
         catch (Throwable $e) { /* le journal ne bloque pas */ }
     }
-    if ($ok === 0) { return eqpErreur(502, 'rien n’est annulé', ['echecs' => $echecs]); }
-    return ['ok' => true, 'annulees' => $ok, 'echecs' => $echecs];
+    if ($ok === 0) { return $dernier !== null ? eqpEchec($dernier, 'l’annulation') + ['echecs' => $echecs] : eqpErreur(502, 'rien n’est annulé', ['echecs' => $echecs]); }
+    return ['ok' => true, 'annulees' => $ok, 'echecs' => $echecs] + ($dernier !== null ? ['arret' => eqpArret($dernier)] + (!empty($dernier['incertain']) ? ['incertain' => true] : []) : []);
 }
 
 /**

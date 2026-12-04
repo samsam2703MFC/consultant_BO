@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
 require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12/2026)
+require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de transfert » refaites au gabarit (04/12/2026)
 
 /**
  * Dashboard magasin › Les chiffres › Rapports (03/12/2026, module 7 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -18,7 +19,9 @@ require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12
  *   2. Les fichiers sont ceux de TF Buddy, tels quels : ce sont les rapports officiels (le rapport du jour est le Z) ; le
  *      cockpit ne les recompose pas. Le PDF du jour et du mois au nouveau format d'abord, l'ancien format à côté ; les CSV
  *      (ventes, flux de caisse, flux de caisse éclaté), le PDF et le CSV ventes et marge, le PDF des factures reportées.
- *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté.
+ *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté. Exception (04/12/2026) : les pages
+ *      « Document de transfert » du PDF du mois et des factures reportées, informatives, refaites au gabarit
+ *      (rapport_transferts.php), à chiffres identiques ; sinon le PDF part tel quel.
  *   3. À l'écran, le résumé des corrections (avant, créées, annulées, effet net, après ; brut, TVA, net) et le détail par
  *      mode de remboursement ; au mois, les corrections faites plus tard sur ce mois et les factures reportées sur un
  *      autre mois (sortantes, entrantes). La TVA et le net sont ceux du rapport du jour, pas du résumé (rptCorrections,
@@ -43,17 +46,37 @@ require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12
  *      panel (CA annuel × marge nette × 4,5, et à 15 %). La position face aux objectifs n'est pas reprise : c'est
  *      l'onglet Objectifs.
  *
+ * L'audit fonctionnel du 04/12/2026 (part 1, Différent et Confort ; les numéros sont ceux du rapport) :
+ *   - 5, 6, 13. Réseau : les articles par ticket nommés en français, à une décimale ; un écart que l'écran arrondit à zéro
+ *     n'est ni signé ni compté « moins bien » (`dec`, `ecartNul`).
+ *   - 7. Les factures reportées comptées comme TF Buddy les compte (`summary` : factures, tickets, brut), pas en lignes.
+ *   - 9. Une lecture du mois qui manque (corrections faites plus tard, factures reportées) dit pourquoi : refusée au compte
+ *     (connecter celui du magasin) ou TF Buddy muet (rptPourquoi).
+ *   - 11. Le mode de remboursement en français (RPT_REMBOURSEMENTS), pas le code brut (« CASH »).
+ *   - 12. Efficacité : les pertes du total inconnues (null) quand TF Buddy ne les donne pour aucun mois, pas 0 %.
+ *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/rapports/{jour, mois, objectifs, reseau,
  * efficacite} et GET /dashboard/rapports/document?type=… (fichier, puis exit).
  */
 
+/**
+ * Les mesures de TF Buddy : clé → [nom, unité, groupe des objectifs, décimales d'un nombre]. Le libellé de TF Buddy suit la
+ * langue de la requête, que le cockpit n'envoie pas : sans nom ici, il vient en polonais (« Śr. produktów na paragon »,
+ * Réseau, novembre 2026 ; audit du 04/12/2026). Les articles par ticket : une décimale (4,46 n'est pas « 4 »).
+ */
 const RPT_MESURES = [
     'b2b_clients_count' => ['Clients pro', 'count', 'magasin'], 'avg_ticket' => ['Panier moyen', 'amount', 'magasin'],
     'transactions_count' => ['Tickets', 'count', 'magasin'], 'employee_cost_pct' => ['Personnel', 'pct', 'reseau'],
     'material_cost_pct' => ['Matière', 'pct', 'reseau'], 'shop_cost_pct' => ['Frais du magasin', 'pct', 'reseau'],
     'revenue' => ['Chiffre d’affaires', 'amount', 'reseau'], 'net_margin_pct' => ['Marge nette', 'pct', 'reseau'],
-    'waste_pct' => ['Pertes', 'pct', 'reseau'],
+    'waste_pct' => ['Pertes', 'pct', 'reseau'], 'avg_products_per_transaction' => ['Articles par ticket', 'count', 'reseau', 1],
 ];
+/**
+ * Les modes de remboursement d'une correction, par code puis par numéro (ceux de TF Buddy : TFB-Panel
+ * services/Sale/SalesCorrectionService.php ; les mots de Caisse › Corrections). TF Buddy rend le code, le nom vide.
+ */
+const RPT_REMBOURSEMENTS = ['CASH' => 'Espèces', 'CARD' => 'Carte', 'WEBSHOP' => 'Webshop'];
+const RPT_REMBOURSEMENTS_N = [1 => 'Espèces', 2 => 'Carte', 15 => 'Webshop'];
 const RPT_NIVEAUX = ['good' => 'atteint', 'medium' => 'moyen', 'medium_bad' => 'faible', 'bad' => 'manqué', 'no_target' => 'sans objectif', 'no_data' => 'pas de donnée'];
 const RPT_SOURCES = ['admin' => 'le réseau', 'consultant' => 'le consultant', 'default' => 'par défaut'];
 const RPT_JOURS_MAX = 366;
@@ -106,7 +129,7 @@ function rptCorrections(array $s, ?array $rapport = null, string $sans = 'rappor
     $modes = [];
     foreach ((array) ($s['corrections_by_refund_payment_type'] ?? []) as $r) {
         if (!is_array($r)) { continue; }
-        $modes[] = ['mode' => pclTexte($r['name'] ?? '') ?: (pclTexte($r['code'] ?? '') ?: 'mode n° ' . (int) ($r['id_refund_payment_type'] ?? 0)),
+        $modes[] = ['mode' => rptRemboursement($r),
             'creees' => rptM($r['corrections_created'] ?? null) ?? 0.0, 'annulees' => rptM($r['corrections_cancelled_reversals'] ?? null) ?? 0.0, 'effet' => rptM($r['corrections_net_effect'] ?? null) ?? 0.0];
     }
     $L = ['avant' => $de('sales_before_corrections'), 'creees' => $de('corrections_created'), 'annulees' => $de('corrections_cancelled_reversals'),
@@ -156,6 +179,14 @@ function rptTvaDuCsv(string $csv): ?array
     }
     if ($taux === 0 || $somme !== $total) { return null; }
     return ['brut' => $total / 100, 'tva' => round($tva) / 100, 'net' => round($net) / 100];
+}
+
+/** Le mode de remboursement en français : par code, par numéro, sinon le nom ou le code de TF Buddy. */
+function rptRemboursement(array $r): string
+{
+    $code = strtoupper(pclTexte($r['code'] ?? ''));
+    $n = (int) ($r['id_refund_payment_type'] ?? 0);
+    return RPT_REMBOURSEMENTS[$code] ?? RPT_REMBOURSEMENTS_N[$n] ?? (pclTexte($r['name'] ?? '') ?: ($code !== '' ? $code : 'mode n° ' . $n));
 }
 
 /** Le résumé d'un jour ou d'un mois tel que TF Buddy le rend ; null s'il n'y en a pas (`data` vide, ou sans ventes). */
@@ -218,14 +249,22 @@ function ep_rapports_mois(int $shop): array
     $mois = rptMois($_GET['mois'] ?? '') ?? (isset($_GET['mois']) ? null : substr(rptAujourdhui(), 0, 7));
     if ($mois === null) { http_response_code(400); return ['error' => 'un mois passé ou ce mois-ci, AAAA-MM']; }
     $du = $mois . '-01'; $au = (new DateTimeImmutable($du))->format('Y-m-t');
-    $R = achParallele([
+    $chemins = [
         'resume' => '/shops/' . $shop . '/statistics/monthly-summary?' . http_build_query(['date_from' => $mois, 'date_to' => $mois]),
         'tard' => '/shops/' . $shop . '/reports/sales/original-period-later-corrections?' . http_build_query(['date_from' => $du, 'date_to' => $au]),
         'reports' => '/shops/' . $shop . '/reports/sales/monthly/invoice-period-transfers?month_year=' . $mois,
-    ], 30);
+    ];
+    $R = achParallele($chemins, 30);
     if ($R['resume'] === null && $R['tard'] === null && $R['reports'] === null) {
         [, $r] = achLire('/shops/' . $shop . '/statistics/monthly-summary?' . http_build_query(['date_from' => $mois, 'date_to' => $mois]), 30);
         return rptRefus($r, 'le résumé du mois');
+    }
+    // Une lecture qui manque est relue seule, pour sa réponse : refusée au compte, ou TF Buddy muet (audit du 04/12/2026, 9).
+    $pourquoi = [];
+    foreach (['tard', 'reports'] as $k) {
+        if ($R[$k] !== null) { continue; }
+        [$d, $r] = achLire($chemins[$k], 10);
+        if ($d !== null) { $R[$k] = $d; } else { $pourquoi[$k] = rptPourquoi($r); }
     }
     $L = achListe($R['resume']);
     $s = rptResumeDe($L[0] ?? $R['resume']);
@@ -254,7 +293,36 @@ function ep_rapports_mois(int $shop): array
         return $out;
     };
     $reports = $P === null ? null : ['sortantes' => $sens($P['outgoing'] ?? null), 'entrantes' => $sens($P['incoming'] ?? null)];
-    return ['ok' => true, 'mois' => $mois, 'du' => $du, 'au' => $au, 'corrections' => is_array($s) ? rptCorrections($s, null, 'mois') : null, 'tard' => $tard, 'reports' => $reports];
+    if ($reports !== null) {
+        $reports['compte'] = ['sortantes' => rptReportsCompte($P['outgoing'] ?? null, $reports['sortantes']), 'entrantes' => rptReportsCompte($P['incoming'] ?? null, $reports['entrantes'])];
+    }
+    return ['ok' => true, 'mois' => $mois, 'du' => $du, 'au' => $au, 'corrections' => is_array($s) ? rptCorrections($s, null, 'mois') : null, 'tard' => $tard, 'reports' => $reports]
+        + ($pourquoi !== [] ? ['pourquoi' => $pourquoi] : []);
+}
+
+/**
+ * Les factures reportées d'un sens comptées comme TF Buddy les compte (`summary` : `invoices_count`, `transactions_count`,
+ * `gross_value`, comme le panel, monthly.twig) : une facture qui couvre les ventes de plusieurs mois fait une ligne par
+ * mois (magasin 3, octobre 2026 : 25 lignes, 19 factures, 40 tickets ; audit du 04/12/2026, 7). Sans `summary`, les
+ * factures distinctes des lignes, les tickets inconnus.
+ */
+function rptReportsCompte($bloc, array $lignes): array
+{
+    $S = is_array($bloc) && is_array($bloc['summary'] ?? null) ? $bloc['summary'] : [];
+    return ['factures' => is_numeric($S['invoices_count'] ?? null) ? (int) $S['invoices_count'] : count(array_unique(array_column($lignes, 'facture'))),
+        'tickets' => is_numeric($S['transactions_count'] ?? null) ? (int) $S['transactions_count'] : null,
+        'brut' => rptM($S['gross_value'] ?? null) ?? round(array_sum(array_column($lignes, 'brut')), 2)];
+}
+
+/**
+ * Pourquoi TF Buddy ne rend pas une lecture (sa réponse, relue seule avec un délai court : un refus revient vite) :
+ * l'accès refusé (401, 403 : `refus`, le compte du magasin connecté ou non, sa session expirée) ou TF Buddy muet (`motif`).
+ */
+function rptPourquoi(array $r): array
+{
+    $refus = !empty($r['refus']);
+    return ['refus' => $refus, 'magasin' => function_exists('tfbmJeton') && tfbmJeton() !== null, 'expire' => !empty($r['magasinExpire']),
+        'motif' => $refus ? null : pclMotif($r)];
 }
 
 /** Les objectifs d'un mois : [mesures | null, réponse]. */
@@ -290,6 +358,16 @@ const RPT_VALO_X = 4.5;
 const RPT_VALO_MARGE = 0.15;
 const RPT_MOIS_MAX = 24;
 
+/**
+ * L'écart à la moyenne tel que l'écran l'écrit (rapports.js, `val`) s'arrondit-il à zéro ? Un montant : au centime sous
+ * 1 000 € ; un pourcentage : au dixième de point ; un nombre : à ses décimales (`$dec`, 0 par défaut).
+ */
+function rptEcartNul(float $ecart, string $unite, int $dec = 0): bool
+{
+    $d = $unite === 'pct' ? 1 : ($unite === 'amount' ? 2 : $dec);
+    return round(abs($ecart), $d) == 0.0;
+}
+
 /** Une mesure de `insights`, sans le classement (les autres magasins n'en sortent pas, ni leur nom ni leur chiffre). */
 function rptReseauMesure(string $k, array $m): ?array
 {
@@ -298,15 +376,18 @@ function rptReseauMesure(string $k, array $m): ?array
     $u = pclTexte($m['unit'] ?? '');
     $unite = $u === 'currency' || $u === 'amount' ? 'amount' : ($u === 'pct' ? 'pct' : 'count');
     $bas = in_array($k, RPT_BAS, true) || !empty($m['lower_is_better']);
+    $dec = (int) (RPT_MESURES[$k][3] ?? 0);
     $moi = rptM($m['your_value'] ?? null); $moy = rptM($m['network_avg'] ?? null);
     $ecart = rptM($m['delta'] ?? null) ?? ($moi !== null && $moy !== null ? round($moi - $moy, 2) : null);
     $ecartPct = is_numeric($m['delta_pct'] ?? null) ? round((float) $m['delta_pct'], 1) : ($ecart !== null && $moy ? round($ecart / abs($moy) * 100, 1) : null);
-    return ['cle' => $k, 'nom' => (RPT_MESURES[$k][0] ?? null) ?: (pclTexte($m['label'] ?? '') ?: $k), 'unite' => $unite, 'bas' => $bas,
+    // Un écart que l'écran arrondit à zéro (« + 0 », « + 0,0 pt ») n'est pas un écart (audit du 04/12/2026, 13).
+    $nul = $ecart === null || rptEcartNul($ecart, $unite, $dec);
+    return ['cle' => $k, 'nom' => (RPT_MESURES[$k][0] ?? null) ?: (pclTexte($m['label'] ?? '') ?: $k), 'unite' => $unite, 'dec' => $dec, 'bas' => $bas,
         'moi' => $moi, 'moyenne' => $moy, 'leader' => rptM($m['leader_value'] ?? null),
         'rang' => is_numeric($m['your_rank'] ?? null) ? (int) $m['your_rank'] : null, 'sur' => is_numeric($m['total_count'] ?? null) ? (int) $m['total_count'] : null,
-        'ecart' => $ecart, 'ecartPct' => $ecartPct,
+        'ecart' => $ecart, 'ecartPct' => $ecartPct, 'ecartNul' => $ecart !== null && $nul,
         // Moins bien que la moyenne : au-dessus pour un coût, en dessous pour le reste.
-        'moinsBien' => $ecart !== null && abs($ecart) >= 0.005 ? ($bas ? $ecart > 0 : $ecart < 0) : false];
+        'moinsBien' => !$nul && ($bas ? $ecart > 0 : $ecart < 0)];
 }
 
 /** GET /dashboard/rapports/reseau?mois=YYYY-MM : le magasin face au réseau (`/panel/shops/{s}/insights`). */
@@ -321,7 +402,7 @@ function ep_rapports_reseau(int $shop): array
     $D = achObjet($d) ?? [];
     $M = [];
     foreach ((array) ($D['metrics'] ?? []) as $k => $m) { if (is_array($m) && ($x = rptReseauMesure((string) $k, $m)) !== null) { $M[] = $x; } }
-    $ordre = array_flip(['revenue', 'transactions_count', 'avg_ticket', 'b2b_clients_count', 'net_margin_pct', 'material_cost_pct', 'employee_cost_pct', 'shop_cost_pct', 'waste_pct']);
+    $ordre = array_flip(['revenue', 'transactions_count', 'avg_ticket', 'avg_products_per_transaction', 'b2b_clients_count', 'net_margin_pct', 'material_cost_pct', 'employee_cost_pct', 'shop_cost_pct', 'waste_pct']);
     usort($M, static fn ($a, $b) => ($ordre[$a['cle']] ?? 99) <=> ($ordre[$b['cle']] ?? 99));
     return ['ok' => true, 'mois' => $mois, 'insuffisant' => $M === [], 'magasins' => is_numeric($D['shop_count'] ?? null) ? (int) $D['shop_count'] : null, 'mesures' => $M];
 }
@@ -402,10 +483,14 @@ function ep_rapports_efficacite(int $shop): array
     $caComp = array_sum(array_map(static fn ($x) => $x['n1Pct'] !== null ? $x['ca'] : 0.0, $P));
     $net = array_sum(array_map(static fn ($x) => (float) ($x['net'] ?? 0), $P)); $ht = $ca - array_sum(array_column($P, 'tva'));
     $netConnu = $P !== [] && !in_array(null, array_column($P, 'net'), true);
+    // Les pertes : sur les mois où TF Buddy les donne, rapportées à leur CA ; inconnues (null) si aucun ne les donne — le
+    // résumé mensuel ne les porte pas toujours, et « 0,0 % » le cachait (audit du 04/12/2026, 12).
+    $PP = array_values(array_filter($P, static fn ($x) => ($x['pertesMontant'] ?? null) !== null));
+    $caPP = array_sum(array_column($PP, 'ca'));
     return ['ok' => true, 'du' => $du, 'au' => $au, 'mois' => $L, 'n1Lu' => $N1 !== null,
         'total' => ['ca' => round($ca, 2), 'tickets' => $tk, 'panier' => $tk > 0 ? round($ca / $tk, 2) : null, 'b2b' => round(array_sum(array_column($P, 'b2b')), 2),
             'net' => $netConnu ? round($net, 2) : null, 'marge' => $netConnu && $ht > 0 ? round($net / $ht * 100, 1) : null,
-            'pertes' => $ca > 0 ? round(array_sum(array_map(static fn ($x) => (float) ($x['pertesMontant'] ?? 0), $P)) / $ca * 100, 1) : null,
+            'pertes' => $caPP > 0 ? round(array_sum(array_column($PP, 'pertesMontant')) / $caPP * 100, 1) : null,
             // Face à N-1 : sur les mois que les deux années ont.
             'n1Pct' => $n1Compare > 0 && $caN1 > 0 ? round(($caComp - $caN1) / $caN1 * 100, 1) : null, 'n1Mois' => $n1Compare],
         'valorisation' => rptValorisation($L, $ce)];
@@ -493,7 +578,9 @@ function ep_rapports_document(): void
     $F = rptFichierDe($shop, $type, $_GET, $err);
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
-    if ($format === 'pdf') { dmOriginal($chemin, $nom); }
+    // Le rapport du mois et les factures reportées : les pages « Document de transfert » de TF Buddy refaites au gabarit
+    // (04/12/2026, Sam : « B, code-le et mets en ligne » ; rapport_transferts.php). Le reste part tel quel.
+    if ($format === 'pdf') { dmOriginal($chemin, $nom, in_array($type, ['mois-pdf', 'reports-sortantes', 'reports-entrantes'], true) ? 'rtrRefaire' : null); }
     [$csv, $echec] = rptCsvLu($chemin);
     if ($csv === null) { $json($echec[0], $echec[1]); }
     rptSortieCsv($csv, $nom);

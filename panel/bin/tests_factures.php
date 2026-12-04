@@ -105,13 +105,20 @@ verifie('facture payée : pas en retard', $f2['payee'] && !$f2['retard'] && $f2[
 verifie('facture corrigée : montant après la note, montant avant', $f2['montant'] === 89.2 && $f2['avant'] === 96.0);
 verifie('facture : différée, envoyée par Peppol', $f2['differee'] && $f2['peppol'] === 'envoyee');
 verifie('note de crédit : numéro, montant retiré (la facture moins son total_gross), Peppol', $f2['corrections'][0]['numero'] === 'NC-1' && $f2['corrections'][0]['montant'] === -6.8 && $f2['corrections'][0]['peppol'] === 'non', json_encode($f2['corrections'][0]));
-$f3 = facFacture(['id' => 2, 'consignee_tax_number' => 'BE1', 'peppol_error' => 'pas inscrit', 'due_date' => '2026-12-30'], [], '2026-12-03');
+$f3 = facFacture(['id' => 2, 'consignee_tax_number' => 'BE1', 'peppol_error' => 'pas inscrit', 'due_date' => '2026-12-30', 'invoice_value' => 40], [], '2026-12-03');
 verifie('Peppol refusé : l’erreur dite, traduite', $f3['peppol'] === 'erreur' && str_contains((string) $f3['peppolErreur'], 'n’est pas inscrit sur Peppol') && $f3['peppolFiche'] && !$f3['retard'], (string) $f3['peppolErreur']);
 verifie('particulier : pas de Peppol', facFacture(['id' => 3])['peppol'] === null);
 verifie('was_paid absent : non payée', !facFacture(['id' => 4])['payee']);
 $R = facResume([$f, $f2, $f3]);
 verifie('résumé : nombre, payées, à payer', $R['n'] === 3 && $R['payees'] === 1 && $R['aPayer'] === 2);
 verifie('résumé : en retard, différées, Peppol', $R['enRetard'] === 1 && $R['montantEnRetard'] === 152.4 && $R['differees'] === 1 && $R['peppolNon'] === 1 && $R['peppolErreur'] === 1);
+// Émises : les entreprises seules, comme la liste par date du panel ; les particuliers comptés à part (audit fonctionnel du
+// 04/12/2026, part 2, D6).
+$fp = facFacture(['id' => 5, 'invoice_number' => 'F5', 'invoice_value' => 12.8, 'was_paid' => 1], [], '2026-12-03');
+$fq = facFacture(['id' => 6, 'invoice_number' => 'F6', 'invoice_value' => 20], [], '2026-12-03');
+[$RE, $PA] = facEmisesEntreprises([$f, $fp, $f2, $fq, $f3]);
+verifie('Émises (D6) : le résumé des seules entreprises, les particuliers à part (nombre, montant, à payer)', !$fp['b2b'] && !$fq['b2b'] && $RE === $R
+    && $PA === ['n' => 2, 'total' => 32.8, 'aPayer' => 1], json_encode([$RE, $PA]));
 
 echo "Période, mois, date proposée, bon de commande\n";
 verifie('période : un mois', facPeriode('2026-11', '2026-12-03') === ['2026-11', '2026-11-01', '2026-11-30']);
@@ -196,6 +203,15 @@ verifie('différé : délai du client, remise, bon commun', $code === 200 && $E[
 verifie('différé : deux bons, refusé', $code === 400 && $E === []);
 [$r, $code] = ecrit('etablir', ['type' => 'differe', 'client' => 800, 'tickets' => [13], 'date' => $auj, 'delai' => 500]);
 verifie('différé : délai hors bornes', $code === 400);
+// Confort 4 (audit du 04/12/2026) : un client aux conditions plus longues que 120 jours va jusqu'à son délai.
+$GLOBALS['rep']['GET /shops/3/clients/deferral-pending'] = [200, ['data' => [['id' => 800, 'company_name' => 'Hainaut test', 'payment_terms' => 150, 'personal_discount_percent' => 5]]]];
+[$r, $code, $E] = ecrit('etablir', ['type' => 'differe', 'client' => 800, 'tickets' => [13], 'date' => $auj, 'delai' => 150]);
+verifie('différé : 150 jours pour un client à 150 jours', $code === 200 && ($E[0][1]['term_payment'] ?? null) === 150, json_encode([$code, $r]));
+[$r, $code, $E] = ecrit('etablir', ['type' => 'differe', 'client' => 800, 'tickets' => [13], 'date' => $auj, 'delai' => 151]);
+verifie('différé : au-delà du délai du client, refusé (1 à 150)', $code === 400 && $E === [] && str_contains((string) ($r['error'] ?? ''), '150'), json_encode($r));
+$GLOBALS['rep']['GET /shops/3/clients/deferral-pending'] = [200, ['data' => [['id' => 800, 'company_name' => 'Hainaut test', 'payment_terms' => 30, 'personal_discount_percent' => 5]]]];
+[$r, $code, $E] = ecrit('etablir', ['type' => 'differe', 'client' => 800, 'tickets' => [13], 'date' => $auj, 'delai' => 121]);
+verifie('différé : client à 30 jours, 121 refusé (le plafond reste 120)', $code === 400 && $E === []);
 
 [$r, $code, $E] = ecrit('payee', ['id' => 6008, 'date' => $auj]);
 verifie('payée : PATCH avec la date', $code === 200 && $E[0] === ['PATCH /invoices/6008', ['id' => 6008, 'date_of_payment' => $auj]]);
@@ -217,6 +233,12 @@ verifie('Peppol : pas pour un particulier', $code === 400 && $E === []);
 
 [$r, $code, $E] = ecrit('avoir', ['id' => 6008, 'motif' => 'Deux salades non livrées.', 'lignes' => ['g1' => 2]]);
 verifie('note de crédit : l’état final envoyé', $code === 200 && $E[0][0] === 'POST /invoices/6008/corrections' && count($E[0][1]['desired_lines']) === 2 && $r['montant'] === 18.0);
+verifie('note de crédit : sans id rendu, pas de note (le PDF de la facture s’ouvre)', array_key_exists('note', $r) && $r['note'] === null, json_encode($r));
+// « Différent » 8 : l'id de la note établie (`inserted_id`, comme Établir) pour ouvrir son PDF.
+$GLOBALS['rep']['POST /invoices/6008/corrections'] = [200, ['status' => 'success', 'inserted_id' => 7100]];
+[$r, $code, $E] = ecrit('avoir', ['id' => 6008, 'motif' => 'Deux salades non livrées.', 'lignes' => ['g1' => 2]]);
+verifie('note de crédit : son id rendu', $code === 200 && $r['note'] === 7100, json_encode($r));
+unset($GLOBALS['rep']['POST /invoices/6008/corrections']);
 [$r, $code, $E] = ecrit('avoir', ['id' => 6008, 'motif' => 'x', 'lignes' => ['g1' => 2]]);
 verifie('note de crédit sans motif : refusée', $code === 400 && $E === []);
 [$r, $code, $E] = ecrit('avoir', ['id' => 6008, 'motif' => 'trop', 'lignes' => ['g1' => 9]]);
@@ -444,7 +466,8 @@ unset($GLOBALS['rep']['GET /shops/3/clients/805/invoices']);
 
 echo "Lot 4 : les langues du PDF, le ZIP des factures cochées\n";
 verifie('langues : pl et it acceptées, une inconnue → fr', facLangue('pl') === 'pl' && facLangue('it') === 'it' && facLangue('de') === 'fr' && facLangue(null) === 'fr');
-verifie('langues : fr, nl, en recomposées ; pl, it à l’original de TF Buddy', facLangueComposee('nl') && !facLangueComposee('pl') && !facLangueComposee('it'));
+verifie('langues : fr, en recomposées ; nl (produits traduits par TF Buddy seul), pl, it à l’original', facLangueComposee('fr') && facLangueComposee('en')
+    && !facLangueComposee('nl') && !facLangueComposee('pl') && !facLangueComposee('it'));
 verifie('ZIP : « PK » tel quel, une enveloppe base64 ouverte, le reste refusé', facZipDe(200, "PK\x03\x04a") === "PK\x03\x04a"
     && facZipDe(200, json_encode(['data' => base64_encode("PK\x03\x04b")])) === "PK\x03\x04b" && facZipDe(200, '{"error":"x"}') === null && facZipDe(500, 'PK') === null && facZipDe(200, '%PDF') === null);
 $GLOBALS['rep']['GET /shops/3/invoices?date=2026'] = [200, ['data' => [['id' => 6008, 'id_shop' => 3, 'consignee_name' => 'A'], ['id' => 6009, 'id_shop' => 3, 'consignee_name' => 'B'], ['id' => 7001, 'id_shop' => 4, 'consignee_name' => 'C']]]];
@@ -542,10 +565,98 @@ $avoir = ['id' => 6024, 'id_shop' => 3, 'invoice_number' => 'F-3-2026-0124', 'in
         ['product_name' => 'Plateau', 'unit_gross_price' => 29.4, 'item_tax_perc' => 6, 'quantity_original' => 5, 'quantity_after_corrections' => 5, 'total_gross_value_after_discount' => 147.0],
         ['product_name' => 'Buffet', 'unit_gross_price' => 29.0, 'item_tax_perc' => 6, 'quantity_original' => 3, 'quantity_after_corrections' => 0, 'total_gross_value_after_discount' => 0.0]]]];
 $fa = facFacture($avoir, [], '2026-12-03');
-verifie('détail : la note montre −87 (pas 147, le total d’après)', $fa['corrections'][0]['montant'] === -87.0 && $fa['montant'] === 234.0, json_encode($fa['corrections']));
+verifie('détail : la note montre −87 (pas 147, le total d’après)', $fa['corrections'][0]['montant'] === -87.0, json_encode($fa['corrections']));
+verifie('détail : le montant d’après les notes (after_corrections, 147), avant 234 (Confort 3)', $fa['montant'] === 147.0 && $fa['avant'] === 234.0, json_encode([$fa['montant'], $fa['avant']]));
 $A = facDocAvoir($avoir, 7032, $mag, 'fr'); $tA = $A ? $eur($texte($A['html'])) : '';
 verifie('note composée : 87,00 € à déduire, HT 82,08 €, TVA 4,92 € de TF Buddy', $A !== null && str_contains($tA, '87,00 €') && str_contains($tA, '82,08 €') && str_contains($tA, '4,92 €')
     && !str_contains($tA, '147,00'), $tA);
+
+echo "Différent du panel et confort (audit fonctionnel du 04/12/2026, part 2)\n";
+// Confort 2 : une facture différée entièrement créditée (0 €), échue : ni à payer ni en retard.
+$zero = facFacture(['id' => 6040, 'invoice_number' => 'F40', 'invoiced_date' => '2026-11-14', 'due_date' => '2026-11-28', 'deferral_invoice' => 1, 'was_paid' => 0,
+    'invoice_value' => 28.4, 'invoice_value_after_corrections' => 0], [], '2026-12-03');
+verifie('créditée à 0 € : ni payée, ni à payer, ni en retard', $zero['credite'] && !$zero['payee'] && !$zero['retard'] && $zero['montant'] === 0.0, json_encode($zero));
+$RZ = facResume([$zero, $f3]);
+verifie('résumé : la créditée ne compte pas dans « à payer »', $RZ['n'] === 2 && $RZ['aPayer'] === 1 && $RZ['enRetard'] === 0 && $RZ['montantAPayer'] === 40.0, json_encode($RZ));
+verifie('impayés d’un client : la créditée n’y est pas', facImpayesResume([$zero])['n'] === 0);
+verifie('détail (/invoices/{id} avec ses notes) : after_corrections à 0 → créditée', facFacture(['id' => 6041, 'deferral_invoice' => 1, 'total_gross' => 50, 'due_date' => '2026-11-01',
+    'after_corrections' => ['total_gross' => '0.00']], [], '2026-12-03')['credite']);
+verifie('payée puis créditée : payée, pas « créditée »', !facFacture(['id' => 6042, 'was_paid' => 1, 'invoice_value' => 9, 'invoice_value_after_corrections' => 0])['credite']);
+$GLOBALS['rep']['GET /shops/3/clients/806/unpaid-invoices'] = [200, ['data' => [['id' => 6040, 'id_shop' => 3, 'deferral_invoice' => 1, 'was_paid' => 0, 'invoice_value' => 28.4,
+    'invoice_value_after_corrections' => 0, 'due_date' => '2026-11-28'], ['id' => 6043, 'id_shop' => 3, 'deferral_invoice' => 1, 'was_paid' => 0, 'invoice_value' => 12, 'due_date' => '2026-11-28']]]];
+[$FI] = facImpayees(3, 806);
+verifie('impayés lus : la créditée écartée, l’autre gardée', array_column($FI, 'id') === [6043], json_encode(array_column($FI, 'id')));
+unset($GLOBALS['rep']['GET /shops/3/clients/806/unpaid-invoices']);
+
+// « Différent » 1 : les notes de crédit, absentes de la liste, se lisent par facture (celles que leurs notes ont réduites).
+$GLOBALS['rep']['GET /shops/3/invoices?date=2026-11'] = [200, ['data' => [
+    ['id' => 6050, 'id_shop' => 3, 'invoice_number' => 'F50', 'consignee_name' => 'A', 'invoiced_date' => '2026-11-10', 'invoice_value' => 96, 'invoice_value_after_corrections' => 89.2, 'was_paid' => 1, 'is_b2b_client' => 1],
+    ['id' => 6051, 'id_shop' => 3, 'invoice_number' => 'F51', 'consignee_name' => 'B', 'invoiced_date' => '2026-11-11', 'invoice_value' => 20, 'invoice_value_after_corrections' => 20, 'was_paid' => 1],
+    ['id' => 6052, 'id_shop' => 3, 'invoice_number' => 'F52', 'consignee_name' => 'C', 'invoiced_date' => '2026-11-12', 'invoice_value' => 30, 'invoice_value_after_corrections' => 0, 'was_paid' => 0, 'deferral_invoice' => 1]]]];
+$GLOBALS['rep']['GET /invoices/6050?with_corrections=1'] = [200, ['data' => ['invoice' => ['id' => 6050, 'id_shop' => 3], 'after_corrections' => ['total_gross' => 89.2],
+    'corrections' => [['id' => 7050, 'id_shop' => 3, 'correction_number' => 'NC-50', 'invoiced_date' => '2026-11-20', 'total_gross' => 89.2, 'peppol_status' => 'DELIVERED', 'was_sent_peppol' => 1,
+        'products' => [['total_gross_value_after_discount' => -6.8]]]]]]];
+$GLOBALS['lus'] = [];
+$_GET = ['shop' => '3', 'periode' => '2026-11']; http_response_code(200);
+$em = facRoute('GET', '/dashboard/factures/emises');
+$parId = array_column($em['factures'] ?? [], null, 'id');
+verifie('Émises : la note de 6050 lue par sa facture, montant −6,80, Peppol', ($parId[6050]['corrections'][0]['numero'] ?? '') === 'NC-50' && $parId[6050]['corrections'][0]['montant'] === -6.8
+    && $parId[6050]['corrections'][0]['peppol'] === 'envoyee', json_encode($parId[6050] ?? $em));
+verifie('Émises : 6051 (non réduite) sans note, 6052 illisible comptée', ($parId[6051]['corrections'] ?? null) === [] && ($em['notesNonLues'] ?? null) === 1, json_encode([$em['notesNonLues'] ?? null]));
+verifie('Émises : 6052 créditée (0 €), ni à payer ni en retard', $parId[6052]['credite'] && !$parId[6052]['retard'] && $em['resume']['aPayer'] === 0, json_encode($em['resume']));
+verifie('Émises (D6) : toutes les factures pour Documents ; le résumé des entreprises seules ; les particuliers comptés à part',
+    count($em['factures']) === 3 && $em['resume']['n'] === 3 && ($em['resumeEntreprises']['n'] ?? null) === 1 && $em['resumeEntreprises']['total'] === 89.2
+    && ($em['particuliers'] ?? null) === ['n' => 2, 'total' => 20.0, 'aPayer' => 0], json_encode([$em['resumeEntreprises'] ?? null, $em['particuliers'] ?? null]));
+$GLOBALS['rep']['GET /invoices/6050?with_corrections=1'] = [200, ['data' => ['invoice' => ['id' => 6050, 'id_shop' => 3], 'corrections' => [['id' => 7051, 'id_shop' => 4, 'correction_number' => 'NC-X']]]]];
+$em = facRoute('GET', '/dashboard/factures/emises');
+verifie('Émises : une note d’un autre magasin écartée', (array_column($em['factures'], null, 'id')[6050]['corrections'] ?? null) === []);
+unset($GLOBALS['rep']['GET /shops/3/invoices?date=2026-11'], $GLOBALS['rep']['GET /invoices/6050?with_corrections=1']);
+
+// Confort 3 : l'éditeur de note lit la facture avec ses notes ; son montant est celui d'après elles.
+$GLOBALS['rep']['GET /invoices/6060?with_corrections=1'] = [200, ['data' => ['invoice' => ['id' => 6060, 'id_shop' => 3, 'invoice_number' => 'F60', 'total_gross' => 96, 'deferral_invoice' => 1],
+    'after_corrections' => ['total_gross' => 89.2], 'corrections' => [['id' => 7060, 'total_gross' => 89.2]]]]];
+$GLOBALS['rep']['GET /invoices/6060?target=credit_note'] = [200, ['data' => ['invoice' => ['id' => 6060], 'lines' => [['group_key' => 'g', 'product_name' => 'Club', 'unit_gross_price' => 6.2, 'quantity' => 10, 'gross' => 62]]]]];
+$_GET = ['shop' => '3', 'id' => '6060']; http_response_code(200);
+$av = facRoute('GET', '/dashboard/factures/avoir');
+verifie('éditeur de note : 89,20 € (après la note précédente), pas 96', ($av['facture']['montant'] ?? null) === 89.2, json_encode($av['facture'] ?? $av));
+unset($GLOBALS['rep']['GET /invoices/6060?with_corrections=1'], $GLOBALS['rep']['GET /invoices/6060?target=credit_note']);
+
+// « Différent » 2 et 3 : la pièce composée — l'émetteur figé, la base par taux, le bon de commande, les tickets, le paiement.
+$emis = $caisse + ['consignor_name' => 'Atelier by Exemple - Gosselies', 'consignor_address_1' => 'rue de l’Exemple 12', 'consignor_address_2' => '6041 Gosselies',
+    'consignor_tax_number' => 'BE 0000 000 097', 'consignor_phone' => '+32 71 00 00 00', 'consignor_bank' => 'BE11000000000000', 'po_hash' => 'BC-2026-118',
+    'products' => [['id_transaction' => 930021, 'sell_date' => '2026-11-05 12:31:00', 'ticket_key' => null], ['id_transaction' => 930021, 'sell_date' => '2026-11-05 12:31:00'],
+        ['id_transaction' => 930020, 'sell_date' => '2026-11-04 08:12:00']]];
+$fiche = dmMagasinDe(['representative_name' => 'Atelier by Exemple - Gosselies', 'name' => 'Prénom Exemple et Prénom Fictif', 'billing_name' => 'SRL Boulangerie Exemple',
+    'billing_address' => 'rue de l’Exemple 12, 6041 Charleroi', 'street' => 'rue de l’Exemple', 'street_num' => '12', 'zip' => '6041', 'city' => 'Gosselies',
+    'full_tax_number' => 'BE0000000097', 'bank_iban' => 'BE00000000000000', 'bank_swift' => 'GEBABEBB', 'email_password' => 'LEURRE-NE-DOIT-PAS-SORTIR', 'bank_account_number' => 'LEURRE-BANQUE']);
+$PE = facDocFacture($emis, $fiche, 'fr', [['id' => 930020, 'ticket_key' => '3202611040930020', 'insert_timestamp' => '2026-11-04 08:12:00', 'id_payment_type' => 2],
+    ['id' => 930021, 'ticket_key' => '3202611050930021', 'insert_timestamp' => '2026-11-05 12:31:00', 'id_payment_type' => 2]]);
+$tE = $PE ? $eur($texte($PE['html'])) : '';
+verifie('émetteur : le libellé figé, sa rue, « 6041 Gosselies », sa TVA', $PE !== null && str_contains($tE, 'Atelier by Exemple - Gosselies') && str_contains($tE, 'rue de l’Exemple 12')
+    && str_contains($tE, '6041 Gosselies') && str_contains($tE, 'TVA BE0000000097'), $tE);
+verifie('émetteur : ni le titulaire (`name`), ni une seconde commune, ni la raison de la fiche', !str_contains($tE, 'Prénom Exemple') && !str_contains($tE, 'Charleroi')
+    && !str_contains($tE, 'LEURRE') && !str_contains($PE['html'] ?? '', 'LEURRE'), $tE);
+verifie('bon de commande (po_hash)', preg_match('/Bon de commande\s*BC-2026-118/u', $tE) === 1, $tE);
+verifie('tickets : numéro, date et heure, dans l’ordre des ventes', str_contains($tE, 'Tickets : 3202611040930020 (04/11/2026 08:12), 3202611050930021 (05/11/2026 12:31).'), $tE);
+verifie('payée à la caisse : le type de paiement des tickets (carte)', preg_match('/Type de paiement\s*carte/u', $tE) === 1, $tE);
+verifie('TVA par taux avec sa base HT', preg_match('/TVA 6\s%\ssur\s/u', $tE) === 1, $tE);
+$PE2 = facDocFacture($emis, $fiche, 'fr');
+verifie('tickets illisibles : ceux des lignes (id_transaction, sell_date), sans type de paiement', $PE2 !== null && str_contains($eur($texte($PE2['html'])), 'Tickets : 930020 (04/11/2026 08:12), 930021 (05/11/2026 12:31).')
+    && !str_contains($texte($PE2['html']), 'Type de paiement'), $texte($PE2['html'] ?? ''));
+$PD = facDocFacture(['deferral_invoice' => 1, 'due_date' => '2026-11-19'] + $emis, $fiche, 'fr');
+$tD = $PD ? $eur($texte($PD['html'])) : '';
+verifie('à payer : l’IBAN figé (consignor_bank), pas de « Communication » inventée', $PD !== null && str_contains($tD, 'BE11 0000 0000 0000') && !str_contains($tD, 'Communication'), $tD);
+verifie('pièce sans émetteur figé : la fiche (libellé, raison, une commune)', ($PF = facDocFacture($caisse, $fiche, 'fr')) !== null
+    && str_contains($texte($PF['html']), 'Atelier by Exemple - Gosselies') && str_contains($texte($PF['html']), 'SRL Boulangerie Exemple') && !str_contains($texte($PF['html']), '6041 Gosselies'));
+verifie('facDocPaiement : codes inconnus ou « non payé » : rien', facDocPaiement([['id_payment_type' => 0], ['id_payment_type' => 99], []], 'fr') === ''
+    && facDocPaiement([['id_payment_type' => 1], ['id_payment_type' => 2]], 'en') === 'cash, card');
+verifie('facDocPaiement : Payonic (n° 7, décision 20) par son nom', facDocPaiement([['id_payment_type' => 7], ['id_payment_type' => 1]], 'nl') === 'Payonic, contant');
+
+// « Différent » 9 : l'en-tête du récapitulatif, le libellé du magasin.
+$RC = facDocRecap([facFacture($caisse, [], '2026-12-03'), $zero], $fiche, '2026-11');
+$tRC = $texte($RC['html']);
+verifie('récapitulatif : le libellé en tête, pas le titulaire', str_contains($RC['html'], 'Novembre 2026 · Atelier by Exemple - Gosselies') && !str_contains($tRC, 'Prénom Exemple'), $tRC);
+verifie('récapitulatif : la créditée dite « créditée », pas « en retard »', str_contains($tRC, 'créditée') && !str_contains($tRC, 'en retard'), $tRC);
 
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;

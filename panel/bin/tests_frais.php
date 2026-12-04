@@ -144,6 +144,13 @@ foreach ([['type' => 0], ['date' => '2026-02-30'], ['date' => ($an + 2) . '-01-0
     $x = ecrire('modifier', $mauvais + $bon);
     verifie('refusé avant l’appel : ' . json_encode($mauvais, JSON_UNESCAPED_UNICODE), http_response_code() === 422 && $GLOBALS['envois'] === []);
 }
+// La borne gardée, la date limite dite (décision du 04/12/2026, audit part 7, C4).
+$x = ecrire('modifier', ['date' => ($an + 2) . '-01-15'] + $bon);
+verifie('après décembre de l’année prochaine : refusé, la date limite dite', http_response_code() === 422 && ($x['error'] ?? '') === 'La date : au plus tard le 31/12/' . ($an + 1) . '. Un frais se saisit jusqu’à décembre de l’année prochaine.' && $GLOBALS['envois'] === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$x = ecrire('modifier', ['date' => '2019-12-31'] + $bon);
+verifie('avant 2020 ou illisible : « un jour valide, du 01/01/2020 au 31/12/… »', http_response_code() === 422 && ($x['error'] ?? '') === 'La date : un jour valide, du 01/01/2020 au 31/12/' . ($an + 1) . '.', json_encode($x, JSON_UNESCAPED_UNICODE));
+$x = ecrire('modifier', ['date' => ($an + 1) . '-12-31'] + $bon);
+verifie('le 31/12 de l’année prochaine : accepté (la borne incluse)', !isset($x['error']) || !str_starts_with((string) $x['error'], 'La date'), json_encode($x, JSON_UNESCAPED_UNICODE));
 $x = ecrire('modifier', ['mois' => '2026-13'] + $bon);
 verifie('mois illisible : 400', http_response_code() === 400 && $GLOBALS['envois'] === []);
 $GLOBALS['rep']['PATCH /shops/costs/403'] = [0, null];

@@ -374,7 +374,7 @@
     w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>
       body{font:12px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;margin:24px;color:#211b16}h1{font-size:18px;font-weight:400;margin:0 0 2px}h2{font-size:14px;font-weight:400;margin:20px 0 4px;display:flex;align-items:center;gap:8px}
       h2 i{display:inline-block;width:4px;height:14px;border-radius:2px}p{margin:0 0 8px;color:#6b6259}table{width:100%;border-collapse:collapse;margin-top:4px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e4ddd5;vertical-align:top}
-      th{font-weight:400;color:#6b6259;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}.num{text-align:right}.sub{display:block;color:#6b6259;font-size:11px}section{break-inside:avoid}@media print{body{margin:12mm}}</style></head>
+      th{font-weight:400;color:#6b6259;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}.num{text-align:right}.sub{display:block;color:#6b6259;font-size:11px}.ko{display:block;color:#a8321e;font-size:11px}section{break-inside:avoid}@media print{body{margin:12mm}}</style></head>
       <body>${corps}</body></html>`);
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) { /* la fenêtre reste ouverte */ } }, 250);
   }
@@ -383,11 +383,17 @@
     const I = st.iti[t.id + '|' + st.date] || null, hj = horaireDuJour(t), C = st.D.commandes;
     const lignes = arretsDe(t, I).map((x, i) => {
       const A = commandesDuSite(t, x.s), B = bureauxDuSite(x.s);
-      const cmd = A.map(a => { const c = C.find(y => y.id === a.commande); return 'n° ' + esc(a.commande) + (c ? ' · ' + esc(c.client) : ''); }).join('<br>');
+      // L'heure de retrait de chaque commande (sa date si ce n'est pas ce jour) et l'affectation périmée, comme la feuille
+      // du panel (franchise_delivery/print.twig ; 04/12/2026, audit fonctionnel, part 3, différent 4).
+      const cmd = A.map(a => {
+        const c = C.find(y => y.id === a.commande), r = String(a.retrait || ''), j = r.slice(0, 10), h = r.slice(11, 16);
+        const quand = h ? ' · ' + (j && j !== st.date ? court(j) + ' ' : '') + esc(h) : '';
+        return '<div>n° ' + esc(a.commande) + (c ? ' · ' + esc(c.client) : '') + quand + (a.perime ? '<span class="ko">date de la commande changée : affectation à corriger</span>' : '') + '</div>';
+      }).join('');
       return `<tr><td>${i + 1}</td><td>${esc(x.s.nom)}<span class="sub">${esc(adresse(x.s))}${x.s.acces ? ' · ' + nf(x.s.acces) + ' min sur place' : ''}</span></td><td>${B.map(b => esc(b.nom)).join('<br>') || '—'}</td>
         <td class="num">${x.a && x.a.arrivee ? esc(x.a.arrivee) : ''}</td><td>${cmd || '—'}</td></tr>`;
     }).join('');
-    const tete = [`Départ ${esc(t.depart || '—')}`, hj ? `${creneauxDuJour(t).includes(',') ? 'créneaux' : 'créneau'} ${esc(creneauxDuJour(t))}` : '', esc(qui(t)), I && I.ok && I.km != null ? nf(I.km, 1) + ' km' : ''].filter(Boolean).join(' · ');
+    const tete = [`Départ ${esc(t.depart || '—')} ${t.depot ? 'de ' + esc(t.depot) : 'du magasin'}`, hj ? `${creneauxDuJour(t).includes(',') ? 'créneaux' : 'créneau'} ${esc(creneauxDuJour(t))}` : '', esc(qui(t)), I && I.ok && I.km != null ? nf(I.km, 1) + ' km' : ''].filter(Boolean).join(' · ');
     return `<section><h2><i style="background:${esc(t.couleur)}"></i>${esc(t.nom)}</h2><p>${tete}</p>${lignes ? `<table><thead><tr><th>#</th><th>Site</th><th>Bureau</th><th class="num">Arrivée</th><th>Commandes</th></tr></thead><tbody>${lignes}</tbody></table>` : '<p>Aucun arrêt.</p>'}</section>`;
   }
   const jourLong = () => { const d = dt(st.date); return JL[d.getDay()][0].toUpperCase() + JL[d.getDay()].slice(1) + ' ' + st.date.slice(8, 10) + '/' + st.date.slice(5, 7) + '/' + st.date.slice(0, 4); };
@@ -735,7 +741,8 @@
       case 'jour': st.date = +v === 0 ? AUJ() : plus(st.date, +v); st.sel = null; st.ajout = { site: '', pos: '' }; charger(); break;
       case 'plan': {
         const T = st.D.tournees.filter(t => t.roule);
-        imprimer('Plan des tournées · ' + jourLong(), `<h1>Les tournées du ${esc(jourLong())}</h1><p>${nf(T.length)} ${pl(T.length, 'tournée', 'tournées')} · imprimé le ${esc(court(AUJ(), true))}</p>${T.map(feuilleHtml).join('')}`);
+        // Seules les tournées qui roulent ce jour-là : le titre le dit (04/12/2026, audit fonctionnel, part 3, confort 6).
+        imprimer('Plan des tournées · ' + jourLong(), `<h1>Les tournées qui roulent le ${esc(jourLong().charAt(0).toLowerCase() + jourLong().slice(1))}</h1><p>${nf(T.length)} ${pl(T.length, 'tournée', 'tournées')} · imprimé le ${esc(court(AUJ(), true))}</p>${T.map(feuilleHtml).join('')}`);
         break; }
       case 't-nouvelle': nouvelleTournee(); break;
       case 't-ouvrir': ouvrirTournee(id); break;

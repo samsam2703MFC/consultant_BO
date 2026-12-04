@@ -27,6 +27,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *        POST …/competitors/{c}/observations {observed_at, notes}, puis un POST …/observations/{o}/items par prix ;
  *        le premier refus ou silence arrête la copie, et le dit (rien n'est rejoué)
  *   POST /dashboard/concurrents/element : aussi la qualité (0 à 10, `quality_score`) et la note du prix (`notes`)
+ *   POST /dashboard/concurrents/element : aussi ma catégorie, mon produit, l'unité et la taille (04/12/2026, audit
+ *        fonctionnel, 7, Différent 4 : `my_category_id`, `my_product_id`, `unit_type`, `unit_size`, comme items.twig) ;
+ *        les choix sont ceux du panel : les produits en vente du magasin (`/shops/{s}/products/available`) et leurs catégories
  *   GET  /dashboard/concurrents/prix?shop=&du=&au=       la comparaison des prix calculée par TF Buddy
  *        (`/benchmarks/analysis/my-products` et `…/my-products/competitors`) : par produit, mon prix, min / moyenne / max
  *        des concurrents, l'écart au moins cher, les promos, le détail par concurrent ; 30 jours par défaut, 366 au plus
@@ -97,6 +100,16 @@ function cnqNomVu(string $n): array
     return preg_match('/^(.*?)\s*(\[[^\]]*\])\s*$/u', $n, $m) ? [trim($m[1]), $m[2]] : [trim($n), ''];
 }
 
+/** Les unités d'un prix relevé, celles du panel (items.twig). */
+const CNQ_UNITES = ['piece' => 'pièce', 'portion' => 'portion', 'kg' => 'kg', 'l' => 'litre', 'other' => 'autre'];
+
+/** Un identifiant du corps : null s'il est vide, un entier plus grand que 0, ou false s'il est mal formé. */
+function cnqIdDe($v): int|false|null
+{
+    if ($v === null || $v === '') { return null; }
+    return (is_int($v) || (is_string($v) && ctype_digit($v))) && (int) $v > 0 ? (int) $v : false;
+}
+
 /** Un prix relevé, réduit à ce que l'écran montre. */
 function cnqElement(array $i): array
 {
@@ -105,7 +118,30 @@ function cnqElement(array $i): array
     return ['id' => (int) ($i['id'] ?? 0), 'nom' => cnqNomVu(pclTexte($i['name_raw'] ?? ''))[0], 'prix' => $prix, 'promo' => $promo,
         'unite' => pclTexte($i['unit_type'] ?? '') ?: null, 'taille' => is_numeric($i['unit_size'] ?? null) ? (float) $i['unit_size'] : null,
         'monProduit' => pclTexte($i['my_product_name'] ?? '') ?: null, 'notes' => mb_substr(cnqNotes(pclTexte($i['notes'] ?? ''))[0], 0, 160),
-        'qualite' => is_numeric($i['quality_score'] ?? null) ? (int) $i['quality_score'] : null];
+        'qualite' => is_numeric($i['quality_score'] ?? null) ? (int) $i['quality_score'] : null,
+        'categorie' => is_numeric($i['my_category_id'] ?? null) && (int) $i['my_category_id'] > 0 ? (int) $i['my_category_id'] : null,
+        'produit' => is_numeric($i['my_product_id'] ?? null) && (int) $i['my_product_id'] > 0 ? (int) $i['my_product_id'] : null];
+}
+
+/**
+ * Les produits en vente du magasin et leurs catégories, les choix du panel pour « Ma catégorie » et « Mon produit »
+ * (`getAvailableToSale`, `getUniqueCategories`) : {produits: [{id, nom, categorie}], categories: [{id, nom}]}, ou null.
+ */
+function cnqProduits(int $shop): ?array
+{
+    [$d] = tfaLire('/shops/' . $shop . '/products/available');
+    if ($d === null) { return null; }
+    $P = []; $C = [];
+    foreach (achListe($d) as $x) {
+        $id = (int) ($x['id'] ?? 0); $cat = (int) ($x['id_category'] ?? $x['category_id'] ?? 0);
+        if ($id < 1) { continue; }
+        $P[$id] = ['id' => $id, 'nom' => pclTexte($x['name'] ?? ''), 'categorie' => $cat > 0 ? $cat : null];
+        if ($cat > 0 && !isset($C[$cat])) { $C[$cat] = ['id' => $cat, 'nom' => pclTexte($x['category_name'] ?? '') ?: 'Catégorie ' . $cat]; }
+    }
+    $P = array_values($P); $C = array_values($C);
+    usort($P, static fn ($a, $b) => strcoll($a['nom'], $b['nom']));
+    usort($C, static fn ($a, $b) => strcoll($a['nom'], $b['nom']));
+    return ['produits' => $P, 'categories' => $C];
 }
 
 /* ── Les lectures ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -170,8 +206,11 @@ function ep_concurrents_observation(int $shop): array
     if ($x === null) { return $err; }
     $items = array_values(array_filter(array_map('cnqElement', achListe($x['o']['items'] ?? [])), static fn ($i) => $i['id'] > 0));
     [$n] = cnqNotes(pclTexte($x['o']['notes'] ?? ''));
+    // Les choix de « Ma catégorie » et « Mon produit » : sans eux (null), l'écran garde ceux du prix tels quels.
+    $choix = cnqProduits($shop);
     return ['ok' => true, 'observation' => ['id' => $id, 'date' => cnqDate($x['o']['observed_at'] ?? null), 'notes' => $n, 'concurrent' => (int) $x['c']['id'],
-        'concurrentNom' => pclTexte($x['c']['name'] ?? '')], 'elements' => $items, 'magasin' => tfaAvecMagasin()];
+        'concurrentNom' => pclTexte($x['c']['name'] ?? '')], 'elements' => $items, 'magasin' => tfaAvecMagasin(),
+        'produits' => $choix['produits'] ?? null, 'categories' => $choix['categories'] ?? null, 'unites' => CNQ_UNITES];
 }
 
 /* ── Les écritures (le compte du magasin seul, et le bon) ───────────────────────────────────────────────────────── */
@@ -221,7 +260,7 @@ function wr_concurrents_concurrent(array $b, int $shop): array
     return ['ok' => true, 'id' => $id, 'nom' => $nom];
 }
 
-/** POST /dashboard/concurrents/element {observation, id, nom, prix, promo} */
+/** POST /dashboard/concurrents/element {observation, id, nom, prix, promo, qualite?, notes?, categorie?, produit?, unite?, taille?} */
 function wr_concurrents_element(array $b, int $shop): array
 {
     $oid = is_numeric($b['observation'] ?? null) ? (int) $b['observation'] : 0; $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
@@ -231,12 +270,37 @@ function wr_concurrents_element(array $b, int $shop): array
     if ($prix === null || $prix === false || $prix <= 0 || $prix > 10000) { return tfaErreur(422, 'Le prix : un montant plus grand que 0.'); }
     if ($promo === false || ($promo !== null && ($promo <= 0 || $promo > $prix))) { return tfaErreur(422, 'Le prix promo : plus grand que 0 et pas plus que le prix.'); }
     if ($qual === false || ($qual !== null && ($qual < 0 || $qual > 10 || floor($qual) != $qual))) { return tfaErreur(422, 'La qualité : un nombre entier de 0 à 10.'); }
+    $cat = cnqIdDe($b['categorie'] ?? null); $prod = cnqIdDe($b['produit'] ?? null);
+    $unite = pclTexte($b['unite'] ?? '') ?: null; $taille = cnqNombre($b['taille'] ?? null);
+    if ($cat === false || $prod === false) { return tfaErreur(422, 'Ma catégorie et mon produit : ceux de la liste.'); }
+    if ($taille === false || ($taille !== null && ($taille <= 0 || $taille > 100000))) { return tfaErreur(422, 'La taille : un nombre plus grand que 0.'); }
     if (($x = cnqBon($shop, 'la correction des prix relevés')) !== null) { return $x; }
     [$x, $err] = cnqObservation($shop, $oid);
     if ($x === null) { return $err; }
     $el = null;
     foreach (achListe($x['o']['items'] ?? []) as $i) { if ((int) ($i['id'] ?? 0) === $id) { $el = $i; break; } }
     if ($el === null) { return tfaErreur(404, 'Ce prix n’est pas (ou plus) dans ce relevé.'); }
+    // Ma catégorie, mon produit, l'unité, la taille (Différent 4) : seulement ce qui change, et pris dans les choix du
+    // panel ; ce que le prix porte déjà (un produit plus en vente, une ancienne unité) peut rester tel quel.
+    $avant = cnqElement($el); $chg = [];
+    if (array_key_exists('categorie', $b) && $cat !== $avant['categorie']) { $chg['my_category_id'] = $cat; }
+    if (array_key_exists('produit', $b) && $prod !== $avant['produit']) { $chg['my_product_id'] = $prod; }
+    if (array_key_exists('unite', $b) && $unite !== $avant['unite']) {
+        if ($unite !== null && !isset(CNQ_UNITES[$unite])) { return tfaErreur(422, 'L’unité : pièce, portion, kg, litre ou autre.'); }
+        $chg['unit_type'] = $unite;
+    }
+    if (array_key_exists('taille', $b) && ($taille === null ? $avant['taille'] !== null : $avant['taille'] === null || abs($taille - $avant['taille']) >= 0.0005)) { $chg['unit_size'] = $taille === null ? null : round($taille, 3); }
+    if ((($chg['my_category_id'] ?? null) !== null) || (($chg['my_product_id'] ?? null) !== null)) {
+        $P = cnqProduits($shop);
+        if ($P === null) { return tfaErreur(502, 'Les produits du magasin ne se lisent pas dans TF Buddy : rien n’est corrigé.'); }
+        $cats = array_column($P['categories'], 'nom', 'id'); $prods = array_column($P['produits'], null, 'id');
+        if (($chg['my_category_id'] ?? null) !== null && !isset($cats[$cat])) { return tfaErreur(422, 'Cette catégorie n’est pas celle d’un produit en vente du magasin.'); }
+        if (($chg['my_product_id'] ?? null) !== null) {
+            if (!isset($prods[$prod])) { return tfaErreur(422, 'Ce produit n’est pas en vente au magasin.'); }
+            $c = array_key_exists('categorie', $b) ? $cat : $avant['categorie'];
+            if ($c !== null && $prods[$prod]['categorie'] !== null && $prods[$prod]['categorie'] !== $c) { return tfaErreur(422, 'Ce produit n’est pas de la catégorie choisie.'); }
+        }
+    }
     $tag = cnqNomVu(pclTexte($el['name_raw'] ?? ''))[1];
     $corps = ['name_raw' => $tag !== '' ? $nom . ' ' . $tag : $nom, 'price' => round($prix, 2), 'is_promo' => $promo !== null ? 1 : 0, 'promo_price' => $promo !== null ? round($promo, 2) : null];
     // La qualité et la note du prix (04/12/2026, lot 4, confort 11) : envoyées seulement si l'écran les donne ; les
@@ -247,6 +311,7 @@ function wr_concurrents_element(array $b, int $shop): array
         $n = trim(mb_substr(pclTexte($b['notes']), 0, 250) . ($tags !== '' ? ' ' . $tags : ''));
         $corps['notes'] = $n !== '' ? $n : null;
     }
+    $corps += $chg;
     if (($e = cnqEcrire('PATCH', '/shops/' . $shop . '/benchmarks/observations/' . $oid . '/items/' . $id, $corps, 'la correction du prix')) !== null) { return $e; }
     tfaJournal('concurrence', $shop, 'prix relevé ' . $id . ' corrigé : ' . $nom . ' à ' . number_format($prix, 2, ',', ' ') . ' €');
     return ['ok' => true, 'id' => $id, 'observation' => $oid];

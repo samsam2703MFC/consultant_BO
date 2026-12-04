@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Design system du webshop appliqué à l'ERP production (décision du 04/12/2026).
+   Source : dépôt ThaiZu/TFB-WebShop, webshop-design-system.css (« Claude Design,
+   11/2026 ») — jetons, polices et composants repris tels quels, transposés sur les
+   classes de l'ERP (Bootstrap / Mazer). Chargé EN DERNIER, après ds.css : il ne
+   touche à aucune logique, seulement à l'apparence.
+   Règles de la maison reprises du webshop :
+   - titres en Vank, texte en Gotham, un seul accent manuscrit (Playwrite DEVA) ;
+   - page beige (#EAE4DC), panneaux blancs, champs en lecture et panneaux latéraux
+     beige clair (#F4EFE8) ;
+   - bordeaux (#8D1D2C) pour l'action principale et la sélection seulement ;
+   - pas de barre de couleur au bord d'une carte, d'un onglet ou d'un encadré :
+     la sélection est un fond rempli et un texte coloré ;
+   - pas de pilule : rectangles aux coins arrondis.
+   Écarts assumés, propres à l'ERP (écran dense, tableaux) : champs de 40 px au lieu
+   de 50 px, -sm inchangés ; Vank seulement pour les titres de page et de fenêtre.
+   Les tablettes (kiosk, packing, office, driver) ont leur propre feuille.
+   ========================================================================== */
+
+/* ---- Polices : 400 = Gotham Book (a ą ć ę ł ń ó ś ź ż et €), 500–700 = Gotham Medium.
+   Vank n'a pas ą ć ę ń ś ź ż : unicode-range limité à l'ASCII, ces lettres passent en Gotham,
+   comme sur le webshop. */
+@font-face { font-family: 'Gotham'; src: url('../fonts/atelier/Gotham_Book.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Gotham'; src: url('../fonts/atelier/Gotham_Medium.otf') format('opentype'); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: 'Vank'; src: url('../fonts/atelier/GC_Vank.ttf') format('truetype'); font-weight: 400; font-display: swap; unicode-range: U+0020-002F, U+003A-007E; }
+@font-face { font-family: 'Playwrite DEVA'; src: url('../fonts/atelier/PlaywriteDEVA-400.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+
+/* ---- Jetons du webshop, puis correspondance vers ceux de l'ERP (ds.css, atelier.css). */
+:root {
+  --color-primary: #8D1D2C;
+  --color-primary-hover: #6e1622;
+  --color-secondary: #F2C9A0;
+  --color-bg: #EAE4DC;
+  --color-surface: #FFFFFF;
+  --color-text: #222222;
+  --color-text-muted: #666666;
+  --color-bg-secondary: #F4EFE8;
+  --color-border-secondary: rgba(34, 34, 34, 0.18);
+  --color-border-tertiary: rgba(34, 34, 34, 0.10);
+  --color-on-abricot: #6b4420;
+  --font-title: 'Vank', 'Gotham', system-ui, sans-serif;
+  --font-ui: 'Gotham', system-ui, sans-serif;
+  --font-accent: 'Playwrite DEVA', 'Gotham', cursive;
+  --ds-field-radius: 12px;
+  --ds-field-border: rgba(34, 34, 34, 0.14);
+  --ds-modal-radius: 24px;
+  --ds-modal-shadow: 0 40px 100px rgba(34, 34, 34, 0.30);
+  --ds-overlay: rgba(34, 34, 34, 0.42);
+  --ds-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --ink: var(--color-text);
+  --muted-2: var(--color-text-muted);
+  --muted: #7a7470;
+  --paper: var(--color-bg);
+  --table-head: var(--color-bg-secondary);
+  --total-line: var(--color-bg-secondary);
+  --chip: var(--color-bg-secondary);
+  --line: var(--color-border-tertiary);
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-hover);
+  --prize-soft: #F6E7CE;
+  --prize-ink: var(--color-on-abricot);
+  --veil: var(--ds-overlay);
+  --at-bg: var(--color-bg);
+  --at-bg-2: var(--color-bg-secondary);
+  --at-line: var(--color-border-tertiary);
+  --at-line-2: var(--color-border-tertiary);
+  --at-font-display: var(--font-title);
+  --bs-body-bg: var(--color-bg);
+  --bs-body-color: var(--color-text);
+  --bs-border-color: var(--color-border-tertiary);
+}
+
+body { background: var(--color-bg); color: var(--color-text); font-size: 14px; }
+#main, #app, .page-content { background: var(--color-bg); }
+::placeholder { color: var(--color-text-muted) !important; opacity: 1; }
+
+/* ---- Titres : Vank, trait normal (titre de page, titre de fenêtre). Les titres de carte
+   restent en petites capitales Gotham (ds.css), comme les « kickers » du webshop. */
+.page-heading h3, .page-title h3, .page-heading h1, .modal-title, .at-page-title {
+  font-family: var(--font-title); font-weight: 400; letter-spacing: 0; line-height: 1.1;
+}
+.page-heading h3, .page-title h3 { font-size: 30px; }
+.modal-title { font-size: 26px; }
+.card .card-header h4, .card .card-header h5, .card .card-header .card-title, .card .card-title {
+  font-size: 11px; font-weight: 500; letter-spacing: 0.12em; color: var(--color-text-muted);
+}
+.text-subtitle, .page-heading .text-muted { color: var(--color-text-muted) !important; }
+.at-accent, .page-heading em { font-family: var(--font-accent); font-style: normal; font-size: 0.78em; color: var(--color-primary); }
+
+/* ---- Cartes : blanches sur fond beige, coins 16 px, filet léger. */
+.card { border: 1px solid rgba(34, 34, 34, 0.08); border-radius: 16px; }
+.card-header { background: transparent; border-bottom: 0; }
+
+/* ---- Boutons (« ws-cta ») : 40 px, coins 10 px, Gotham Medium. */
+.btn { min-height: 40px; padding: 0 18px; border-radius: 10px; font-size: 14px; font-weight: 500; border-color: var(--color-border-tertiary); transition: background .2s, border-color .2s, color .2s, transform .2s; }
+.btn-sm, .btn-group-sm > .btn { min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: 13px; }
+.btn-lg, .btn-group-lg > .btn { min-height: 48px; padding: 0 22px; font-size: 15px; }
+.btn-light, .btn-secondary, .btn-light-secondary { background: var(--color-bg-secondary); border-color: transparent; }
+.btn-light:hover:not(:disabled), .btn-secondary:hover:not(:disabled) { background: var(--color-bg) !important; border-color: transparent !important; }
+.btn-link { min-height: 0; padding: 2px 4px; font-weight: 500; color: var(--color-primary) !important; text-decoration: none; }
+.btn-link:hover:not(:disabled) { text-decoration: underline; }
+
+/* ---- Champs : coins 12 px, filet 14 %, focus bordeaux avec halo, lecture seule beige. */
+.form-control, .form-select, .choices__inner, .dataTable-input, .dataTable-selector {
+  border-radius: var(--ds-field-radius); border: 1px solid var(--ds-field-border); background-color: var(--color-surface);
+  font: 400 14px/1.2 var(--font-ui); color: var(--color-text); transition: border-color .2s, box-shadow .2s;
+}
+.form-control, .form-select { min-height: 40px; padding-left: 14px; }
+textarea.form-control { padding: 12px 14px; }
+.form-control-sm, .form-select-sm { min-height: 32px; border-radius: 9px; font-size: 13px; padding-left: 10px; }
+.form-control:focus, .form-select:focus, .is-focused .choices__inner, .is-open .choices__inner {
+  outline: none; border-color: var(--color-primary) !important; background-color: var(--color-surface); box-shadow: 0 0 0 4px rgba(141, 29, 44, 0.10) !important;
+}
+.form-control:disabled, .form-control[readonly], .form-select:disabled { background-color: var(--color-bg-secondary); border-color: transparent; color: var(--color-text); opacity: 1; }
+.input-group > .form-control, .input-group > .form-select { border-radius: var(--ds-field-radius); }
+.input-group-text { border-radius: var(--ds-field-radius); border: 1px solid var(--ds-field-border); background: var(--color-bg-secondary); color: var(--color-text-muted); }
+.input-group > :not(:first-child):not(.dropdown-menu) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.input-group > :not(:last-child):not(.dropdown-menu):not(.dropdown-toggle) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Libellés : le webshop les met en petites capitales (libellés courts) ; ceux de l'ERP sont des
+   phrases, ils restent en casse normale, gris, en Gotham Medium. */
+.form-label, label.form-label { font-size: 12.5px; font-weight: 500; color: var(--color-text-muted); }
+.form-text { color: var(--color-text-muted); }
+.form-check-input:checked { background-color: var(--color-primary); border-color: var(--color-primary); }
+
+/* ---- Onglets segmentés (« ws-tabs ») pour les pilules et groupes de choix ; les onglets
+   de page soulignés (nav-tabs) restent soulignés. */
+.nav-pills { background: var(--color-bg-secondary); border-radius: var(--ds-field-radius); padding: 4px; gap: 4px; display: inline-flex; }
+.nav-pills .nav-link { min-height: 38px; display: inline-flex; align-items: center; border-radius: 9px; font-size: 14px; color: var(--color-text-muted); background: transparent; }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link { background: var(--color-surface); color: var(--color-primary); font-weight: 500; box-shadow: 0 4px 14px rgba(34, 34, 34, 0.08); }
+
+/* ---- Fenêtres : voile flouté, coins 24 px, ombre longue, entrée douce, croix qui tourne. */
+.modal-backdrop.show { background: #222; opacity: 0.42; }
+.modal.show { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.modal-content { border: 0; border-radius: var(--ds-modal-radius); box-shadow: var(--ds-modal-shadow); overflow: hidden; }
+.modal.show .modal-dialog { animation: wsModalIn .45s var(--ds-ease); }
+.modal-header { border-bottom: 0; padding: 26px 30px 8px; }
+.modal-body { padding: 10px 30px 20px; }
+.modal-footer { border-top: 0; padding: 8px 30px 26px; }
+.modal-header .btn-close { width: 40px; height: 40px; border-radius: 50%; background-color: var(--color-bg-secondary); background-size: 12px; opacity: 1; transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color .2s; }
+.modal-header .btn-close:hover { transform: rotate(90deg); background-color: var(--color-bg); }
+@keyframes wsModalIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ---- Pas de barre de couleur au bord : les encadrés et notes passent en fond rempli. */
+.alert, .at-staff-rule, .at-team-bonus .at-bonus-derived-note { border-left-width: 1px !important; border-left-color: transparent !important; border-color: transparent !important; border-radius: 12px; }
+.alert-info, .alert-light-info, .alert-primary, .alert-light-primary, .alert-secondary, .alert-light-secondary, .at-staff-rule { background: var(--color-bg-secondary); }
+
+/* ---- Tableaux : en-tête beige clair, lignes aérées. */
+.table > thead > tr > th, .table thead th { background: var(--color-bg-secondary); color: var(--color-text-muted); font-weight: 500; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 0; }
+.table > thead > tr > th:first-child { border-top-left-radius: 10px; }
+.table > thead > tr > th:last-child { border-top-right-radius: 10px; }
+.table > tbody > tr > td { border-color: rgba(34, 34, 34, 0.06); }
+
+/* ---- Pastilles et badges : rectangles arrondis, jamais de pilule. */
+.badge, .chip, .pill { border-radius: 6px; font-weight: 500; }

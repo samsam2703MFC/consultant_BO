@@ -62,6 +62,9 @@ function bancPdtProduit(array $p, array $E): array
     foreach ($p['portions'] as &$o) { $o['shop_price_gross'] = $E['portions'][$o['id']] ?? $o['shop_price_gross']; $o['shop_price'] = $o['shop_price_gross']; }
     unset($o);
     if (isset($E['stock'][$p['id']])) { $p['in_stock'] = $E['stock'][$p['id']]['in_stock']; }
+    // Un produit vendu au poids ou à la découpe : TF Buddy ne donne ni `manufacturing` ni `economics.margin_percent`, mais
+    // `recipe_cost_gross` (forme lue le 04/12/2026, magasin 3 : trois produits divisibles). Le coût est FICTIF ici.
+    if ((int) $p['is_divisible'] === 1 && ($p['recipe_cost_gross'] ?? null) === null) { $p['recipe_cost_gross'] = '4.62000000'; }
     return $p;
 }
 
@@ -95,15 +98,19 @@ function bancPdtFiche(array $p): array
     return $p;
 }
 
-/** Lot 4 : le coût d'une recette pour le magasin, FICTIF (`/shops/{s}/recipes/{id}/cost`), avec ses allergènes et une sous-recette. */
+/**
+ * Lot 4 : le coût d'une recette pour le magasin, FICTIF (`/shops/{s}/recipes/{id}/cost`), avec ses allergènes et une
+ * sous-recette. Les allergènes ont la forme réelle (lue le 04/12/2026, magasin 3, recette 90) : des codes en texte
+ * (`cereals_gluten`, `milk`, `eggs`), pas des noms.
+ */
 function bancPdtRecetteCout(int $rid, float $c): array
 {
     return ['recipe_id' => $rid, 'cost_net' => round($c / 1.06, 4), 'cost_gross' => round($c, 4), 'elements' => [
-        ['type' => 'material', 'name' => 'Farine T65', 'quantity' => 0.12, 'unit' => 'kg', 'allergens' => [['id' => 1, 'name' => 'Gluten']]],
-        ['type' => 'material', 'name' => 'Beurre doux', 'quantity' => 0.03, 'unit' => 'kg', 'allergens' => [['id' => 7, 'name' => 'Lait']]],
+        ['type' => 'material', 'name' => 'Farine T65', 'quantity' => 0.12, 'unit' => 'kg', 'allergens' => ['cereals_gluten']],
+        ['type' => 'material', 'name' => 'Beurre doux', 'quantity' => 0.03, 'unit' => 'kg', 'allergens' => ['milk']],
         ['type' => 'sub-recipe', 'recipe_id' => 900 + $rid % 7, 'name' => 'Crème pâtissière maison', 'quantity' => 0.04, 'unit' => 'kg', 'elements' => [
-            ['type' => 'material', 'name' => 'Œufs entiers', 'quantity' => 0.01, 'unit' => 'kg', 'allergens' => [['id' => 3, 'name' => 'Œufs']]],
-            ['type' => 'material', 'name' => 'Lait entier', 'quantity' => 0.03, 'unit' => 'l', 'allergens' => [['id' => 7, 'name' => 'Lait']]]]]]];
+            ['type' => 'material', 'name' => 'Œufs entiers', 'quantity' => 0.01, 'unit' => 'kg', 'allergens' => ['eggs']],
+            ['type' => 'material', 'name' => 'Lait entier', 'quantity' => 0.03, 'unit' => 'l', 'allergens' => ['milk']]]]]];
 }
 
 /** Les contrôles d'un produit, calculés comme TF Buddy les décrit : un prix, une période en cours, du stock. */

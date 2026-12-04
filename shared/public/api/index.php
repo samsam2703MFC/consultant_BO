@@ -754,6 +754,8 @@ function route(string $method, string $path): mixed
             // magasin (ACCES_FRANCHISE), il est réservé au siège.
             $path === '/fournisseurs/reclamation-fiche' => ep_reclamation_fiche(),
             $path === '/fournisseurs/reclamation/annexes' => ep_reclamation_annexes(),
+            // Le plafond d'une réclamation produit, avant l'envoi (04/12/2026, panel/src/reclamations_magasin.php).
+            $path === '/fournisseurs/reclamation/plafond' => ep_reclamation_plafond(),
             $path === '/reclamations/annuel'           => ep_reclamations_annuel(),
             $path === '/diagnostic/panel-consultant'   => ep_panel_sonde_consultant(),
             // Le canal vers le module Marketing (jeton de service), par une lecture sans effet (21/11/2026).

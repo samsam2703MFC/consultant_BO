@@ -148,6 +148,9 @@ $liv = array_column($r3['livraisons'], null, 'id');
 verifie('bloquant 1 : une commande livrée du magasin est une livraison qu’on réclame', ($liv['486']['source'] ?? '') === 'livrée' && $liv['486']['le'] === '2026-11-27' && $liv['486']['fournisseur'] === '1', json_encode($r3['livraisons']));
 verifie('… pas celle d’un autre magasin, pas une commande en route', !isset($liv['487']) && !isset($liv['488']));
 verifie('… la plus récente en tête, la note le dit', $r3['livraisons'][0]['id'] === '486' && !empty($r3['livreesLues']) && str_contains($r3['note'], 'livrées'));
+// Audit fonctionnel du 04/12/2026, 6, « Différent » 8 : les livrées lues, la commande en cours chez le fournisseur (325) sort de
+// la liste ; sans le compte du magasin (plus haut), elle y restait.
+verifie('« Différent » 8 : les livrées lues, plus de livraison en cours (325)', !isset($liv['325']) && ($r['livraisons'][0]['id'] ?? '') === '325' && !str_contains($r3['note'], 'en cours'), json_encode(array_keys($liv)));
 
 $x = rcLigneLivree(2, 486, 68);
 verifie('§17 : la ligne livrée : SKU et unité de la livraison, plafond = livré × taille du colis', ($x['plafond'] ?? null) === 48.0 && $x['ligne']['supplier_sku'] === '1003351' && $x['ligne']['id_unit'] === 5 && $x['idFournisseur'] === 1, json_encode($x));
@@ -155,6 +158,24 @@ verifie('§17 : rien de livré sur la ligne : le commandé borne', (rcLigneLivre
 verifie('§17 : une matière qui n’est pas dans la livraison : refusée (422)', (rcLigneLivree(2, 486, 999)['code'] ?? 0) === 422);
 verifie('§17 : la livraison d’un autre magasin : refusée (403)', (rcLigneLivree(2, 487, 68)['code'] ?? 0) === 403);
 verifie('§17 : une livraison illisible : relire (502)', (rcLigneLivree(2, 400, 68)['code'] ?? 0) === 502);
+
+// Le plafond affiché avant l'envoi (décision du 04/12/2026, audit part 6, D7) : la même lecture que le refus, en lecture seule.
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : le plafond, l’unité et les colis livrés de la ligne', $x === ['ok' => true, 'plafond' => 48.0, 'unite' => 'pcs', 'colis' => 2.0, 'taille' => 24.0, 'livre' => true], json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '763'];
+$x = ep_reclamation_plafond();
+verifie('D7 : rien de livré : le commandé, dit comme tel', ($x['plafond'] ?? null) === 12.0 && $x['livre'] === false && $x['colis'] === 1.0, json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '487', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : la livraison d’un autre magasin : refusée, aucun plafond', ($x['error'] ?? '') === 'cette livraison n’est pas celle du magasin' && !isset($x['plafond']), json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '999'];
+$x = ep_reclamation_plafond();
+verifie('D7 : une matière hors de la livraison : refusée', ($x['error'] ?? '') === 'cette matière n’est pas dans la livraison choisie' && !isset($x['plafond']), json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => 'x', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : paramètres manquants : refusés, rien n’est lu', ($x['error'] ?? '') === 'magasin, livraison et matière attendus', json_encode($x));
+$_GET = [];
 
 echo "Les noms des magasins, les pièces jointes\n";
 verifie('les noms des magasins par l’API (/consultant/shops), sans SQL', rcNomsDesMagasins() === [2 => 'Gosselies', 5 => 'Namur'], json_encode(rcNomsDesMagasins()));

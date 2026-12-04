@@ -1,0 +1,102 @@
+/* Le Formateur de Trooper (04/12/2026, formateur.js, chargé par lui) : le catalogue des manuels, le lecteur des vidéos du
+   dashboard, l'onglet Manuel de la tablette (maquettes validées : formation/docs/maquettes/formateur-trooper/ et …/suite/).
+   Le dessin est celui de la vraie page de Trooper (trooper/public/trooper/app.css, maquette C2) : la bulle de bande dessinée
+   (filet #1B1F4B de 2,5 px, ombre pleine 3 px), le nom du poste en Vank rubis, la scène beige ; le Formateur à sa taille de
+   la page (150 × 131). Pas de pastilles (Sam, 04/12/2026 : « toujours éviter les pastilles et à la place mettre des
+   rectangles aux coins arrondis ») : les demandes, la saisie, le micro et le bouton de connexion sont des rectangles aux
+   coins arrondis. Tout est préfixé trf- : rien ne touche aux classes de l'écran qui l'accueille. */
+@font-face { font-family: 'TrfVank'; src: url('../fonts/GC_Vank.ttf') format('truetype'); unicode-range: U+0020-007E; font-display: swap; }
+
+.trf { --trf-rubis: #8D1D2C; --trf-abricot: #F2C9A0; --trf-beige: #EAE4DC; --trf-encre: #1B1F4B; --trf-txt: #222; --trf-muet: #666;
+  --trf-fil: rgba(34, 34, 34, .18); --trf-ombre: 0 2px 12px rgba(34, 34, 34, .07);
+  font: 400 15px/1.45 'Gotham', system-ui, sans-serif; color: var(--trf-txt); -webkit-font-smoothing: antialiased; }
+.trf *, .trf *::before, .trf *::after { box-sizing: border-box; }
+.trf-b { position: relative; background: #fff; border: 2.5px solid var(--trf-encre); border-radius: 20px; padding: 9px 13px;
+  box-shadow: 3px 3px 0 var(--trf-encre); text-align: left; overflow-wrap: anywhere; }
+.trf-qui { display: block; font: 400 15px/1.2 'TrfVank', 'Gotham', sans-serif; color: var(--trf-rubis); margin-bottom: 2px; }
+.trf-por { display: block; width: 150px; height: 131px; flex: 0 0 auto; }
+.trf-por img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.trf-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.trf-puce { display: inline-flex; align-items: center; border: 1px solid var(--trf-fil); background: #fff; border-radius: 8px; padding: 7px 12px;
+  font: inherit; font-size: 13px; color: var(--trf-txt); cursor: pointer; }
+.trf-puce:hover { border-color: var(--trf-rubis); color: var(--trf-rubis); }
+.trf-x { border: 0; background: none; color: var(--trf-muet); font-size: 16px; line-height: 1; cursor: pointer; padding: 4px; }
+.trf-x:hover { color: var(--trf-txt); }
+.trf button:focus-visible, .trf a:focus-visible { outline: 2px solid var(--trf-rubis); outline-offset: 2px; }
+.trf input:focus-visible { outline: 2px solid var(--trf-rubis); outline-offset: -1px; }
+
+/* Fermé : le Formateur en bas à droite, sa bulle au-dessus de lui, qui pointe vers sa tête (rien ne cache les boutons de la page). */
+.trf-ag { position: fixed; right: 14px; bottom: 12px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.trf-ag .trf-por { cursor: pointer; background: none; border: 0; padding: 0; }
+.trf-ag .trf-b { max-width: 198px; padding-right: 28px; cursor: pointer; }
+.trf-ag .trf-b::after { content: ''; position: absolute; right: 58px; bottom: -10px; width: 16px; height: 16px; background: #fff;
+  border-right: 2.5px solid var(--trf-encre); border-bottom: 2.5px solid var(--trf-encre); transform: rotate(45deg); }
+.trf-ag .trf-x { position: absolute; right: 7px; top: 6px; }
+.trf-ag.discret .trf-por { width: 96px; height: 84px; }
+/* « En ligne » (la tablette) : la bulle à gauche du portrait, qui pointe vers lui ; 84 px de haut, il tient sous une liste
+   et au-dessus des gros boutons du bas. */
+.trf-ag.ligne { flex-direction: row; align-items: center; gap: 16px; }
+.trf-ag.ligne .trf-b::after { right: -10px; bottom: auto; top: 50%; margin-top: -8px; transform: rotate(-45deg); }
+.trf-ag.ligne .trf-por { width: 96px; height: 84px; }
+
+/* Ouvert : une petite scène de Trooper, le Formateur en bas à gauche, ses bulles à droite, la saisie et le micro dessous. */
+.trf-sc { position: fixed; right: 18px; bottom: 14px; z-index: 61; width: 456px; max-width: calc(100vw - 16px); max-height: calc(100vh - 28px);
+  display: flex; flex-direction: column; background: var(--trf-beige); border-radius: 16px; box-shadow: 0 6px 28px rgba(34, 34, 34, .18); overflow: hidden; }
+.trf-h { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px 18px; }
+.trf-t { flex: 1; font: 400 26px/1.1 'TrfVank', 'Gotham', sans-serif; color: var(--trf-rubis); }
+.trf-t small { display: block; font: 400 12px/1.3 'Gotham', sans-serif; color: var(--trf-muet); margin-top: 2px; }
+.trf-scene { position: relative; flex: 1 1 auto; min-height: 150px; padding: 8px 14px 10px 152px; display: flex; flex-direction: column; overflow: hidden; }
+.trf-scene .trf-por { position: absolute; left: -4px; bottom: 4px; }
+.trf-fil { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 4px 4px 2px; min-height: 0; }
+.trf-fil > :first-child { margin-top: auto; }
+.trf-lui::after { content: ''; position: absolute; left: -12px; bottom: 16px; width: 16px; height: 16px; background: inherit;
+  border-left: 2.5px solid var(--trf-encre); border-bottom: 2.5px solid var(--trf-encre); transform: skewY(-30deg) rotate(15deg); }
+.trf-lui.vieux { opacity: .55; }
+.trf-lui.vieux::after { display: none; }
+.trf-toi { align-self: flex-end; max-width: 92%; background: var(--trf-abricot); border-radius: 8px; font-weight: 600; font-size: 14px; }
+.trf-statut { font-size: 12.5px; color: var(--trf-muet); margin-top: 4px; }
+.trf-statut:empty { display: none; }
+.trf-detail { margin-top: 6px; font-size: 14px; }
+.trf-detail p { margin: 6px 0 0; }
+.trf-detail ul, .trf-detail ol { margin: 6px 0 0; padding-left: 20px; }
+.trf-detail li { margin: 2px 0; }
+.trf-detail b.trf-tit { display: block; margin-top: 8px; color: var(--trf-rubis); font-weight: 700; }
+.trf a { color: var(--trf-rubis); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.trf-attente { display: inline-flex; gap: 4px; padding: 4px 0; }
+.trf-attente i { width: 7px; height: 7px; border-radius: 2px; background: var(--trf-rubis); opacity: .3; animation: trf-pt 1s infinite; }
+.trf-attente i:nth-child(2) { animation-delay: .15s; } .trf-attente i:nth-child(3) { animation-delay: .3s; }
+@keyframes trf-pt { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .trf-attente i { animation: none; opacity: .7; } }
+
+/* La connexion (par les identifiants de l'ERP, comme Trooper) : dans la bulle du Formateur. */
+.trf-cx { display: grid; gap: 8px; margin-top: 8px; }
+.trf-cx input { width: 100%; border: 1px solid var(--trf-fil); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; background: #fff; }
+.trf-cx .trf-err { color: var(--trf-rubis); font-size: 13px; }
+.trf-cx .trf-err:empty { display: none; }
+.trf-ok { justify-self: start; border: 0; border-radius: 8px; background: var(--trf-rubis); color: #fff; padding: 9px 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.trf-ok[disabled] { opacity: .6; cursor: default; }
+
+.trf-bas { display: flex; align-items: center; gap: 10px; padding: 8px 14px 16px; }
+.trf-bas input { flex: 1; min-width: 0; border: 1px solid var(--trf-fil); border-radius: 10px; padding: 11px 14px; background: #fff;
+  box-shadow: var(--trf-ombre); font: inherit; font-size: 14px; color: var(--trf-txt); }
+.trf-bas input[disabled] { background: rgba(255, 255, 255, .6); }
+.trf-micro { flex: 0 0 auto; width: 50px; height: 46px; border-radius: 10px; border: 0; background: var(--trf-rubis); box-shadow: 0 6px 18px rgba(141, 29, 44, .35);
+  display: grid; place-items: center; cursor: pointer; }
+.trf-micro svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+.trf-micro.ecoute { background: var(--trf-encre); box-shadow: 0 0 0 5px rgba(141, 29, 44, .25); }
+
+/* Dans un conteneur de l'écran (le lecteur des vidéos du dashboard : sa colonne) : il en prend la place, sans flotter. */
+.trf.dans { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.trf.dans .trf-ag { position: static; }
+.trf.dans .trf-sc { position: static; width: auto; max-width: none; height: 100%; max-height: none; min-height: 360px; box-shadow: 0 4px 18px rgba(34, 34, 34, .12); }
+.trf-micro[disabled] { opacity: .5; cursor: default; }
+
+/* Un petit écran (téléphone, tablette en portrait étroit) : la scène prend la largeur, le Formateur rapetisse. */
+@media (max-width: 560px) {
+  .trf-sc { right: 8px; left: 8px; bottom: 8px; width: auto; }
+  .trf-scene { padding-left: 104px; }
+  .trf-scene .trf-por, .trf-ag .trf-por { width: 104px; height: 91px; }
+  .trf-ag .trf-b { max-width: 196px; }
+  .trf-ag .trf-b::after { right: 40px; }
+}
+@media print { .trf { display: none !important; } }

@@ -117,6 +117,11 @@ $L7 = array_map(static fn ($j) => ['jour' => $j, 'pourcent' => $j === 6 ? '5' : 
 verifie('réductions : sept jours, minimum vide = 0', $c !== null && count($c['discounts']) === 7 && $c['discounts'][5]['discount_percent'] === 5.0 && $c['discounts'][0]['minimum_cart_gross'] === 0.0);
 verifie('réductions : 101 %, négatif, six jours refusés', btqCorpsRemises(array_replace($L7, [0 => ['jour' => 1, 'pourcent' => 101, 'minimum' => 0]]))[0] === null
     && btqCorpsRemises(array_replace($L7, [0 => ['jour' => 1, 'pourcent' => 1, 'minimum' => -1]]))[0] === null && btqCorpsRemises(array_slice($L7, 1))[0] === null);
+// La borne du panel (audit fonctionnel du 04/12/2026, 7, Différent 3) : 9 999 999 999,99 €, plus 100 000.
+verifie('réductions : un minimum de 150 000 € accepté, au-delà de 9 999 999 999,99 refusé',
+    (btqCorpsRemises(array_replace($L7, [0 => ['jour' => 1, 'pourcent' => 5, 'minimum' => '150000']]))[0]['discounts'][0]['minimum_cart_gross'] ?? null) === 150000.0
+    && btqCorpsRemises(array_replace($L7, [0 => ['jour' => 1, 'pourcent' => 5, 'minimum' => 9999999999.99]]))[0] !== null
+    && btqCorpsRemises(array_replace($L7, [0 => ['jour' => 1, 'pourcent' => 5, 'minimum' => 10000000000]]))[0] === null);
 
 $PC = ['restrictions' => [['id' => 5, 'target_type' => 'category', 'target_id' => 40, 'target_name' => 'Pâtisserie', 'cutoff_time' => '16:00:00', 'minimum_slot_id' => 2, 'minimum_slot_label' => '10:00 – 11:00']],
     'products' => [['id' => 7, 'name' => 'Tarte aux pommes']], 'categories' => [['id' => 40, 'name' => 'Pâtisserie']], 'category_groups' => [], 'slots' => [['id' => 2, 'label' => '10:00 – 11:00']]];

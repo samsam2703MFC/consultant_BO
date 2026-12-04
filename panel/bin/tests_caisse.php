@@ -35,7 +35,7 @@ final class PanelApi
     public static function binaire(string $p): array { return [404, '', 'text/plain']; }
 }
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
-$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = [];
+$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['suite'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = [];
 $GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
 function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
@@ -43,7 +43,8 @@ function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
     if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; }
-    $r = $GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]);
+    $r = !empty($GLOBALS['suite'][$m . ' ' . $p]) ? array_shift($GLOBALS['suite'][$m . ' ' . $p])
+        : ($GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]));
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
 }
 function setting(string $k, mixed $d = null): mixed { return $d; }
@@ -93,7 +94,14 @@ verifie('résumé : nombre, chiffre, panier', $S['n'] === 4 && abs($S['total'] -
 verifie('résumé : les paiements', $S['paiements']['espèces'] === 4.1 && $S['paiements']['carte'] === 9.5 && $S['paiements']['différé'] === 36.4 && $S['paiements']['webshop'] === 20.0);
 verifie('résumé : à facturer ne compte pas le facturé', $S['aFacturer'] === 1 && $S['clients'] === 2 && $S['differes'] === 1 && $S['remises'] === 1 && $S['corriges'] === 2);
 verifie('résumé d’un jour vide', caiResume([])['n'] === 0 && caiResume([])['panier'] === null);
-verifie('un mode de paiement inconnu', caiPaiement(7) === 'autre (7)' && caiPaiement(null) === '—');
+verifie('un mode de paiement inconnu', caiPaiement(9) === 'autre (9)' && caiPaiement(null) === '—');
+// Décision 20 de l'audit fonctionnel du 04/12/2026 : le n° 7 est Payonic (le rapport du jour de TF Buddy, payment_type_name),
+// sur la ligne et au résumé, sa part à lui ; « autre (7) » avant.
+$Tp = caiRanger(array_map('caiTicket', [['id' => 20, 'insert_time' => '2026-12-02 09:53:00', 'total_gross_amount_after_discount' => 3.7, 'id_payment_type' => 7],
+    ['id' => 21, 'insert_time' => '2026-12-02 09:56:00', 'total_gross_amount_after_discount' => 11, 'id_payment_type' => 7], ['id' => 22, 'insert_time' => '2026-12-02 10:01:00', 'total_gross_amount_after_discount' => 2, 'id_payment_type' => 9]]));
+$Sp = caiResume($Tp);
+verifie('décision 20 : Payonic (n° 7) nommé, compté à part ; un n° inconnu reste « autre »', $Tp[0]['paiement'] === 'payonic' && $Tp[0]['idPaiement'] === 7
+    && $Sp['paiements']['payonic'] === 14.7 && $Sp['paiements']['autre'] === 2.0 && array_keys($Sp['paiements']) === ['espèces', 'carte', 'webshop', 'payonic', 'différé', 'autre'], json_encode($Sp['paiements'], JSON_UNESCAPED_UNICODE));
 $l = caiLigne(['product_name' => 'Club', 'product_portion_label' => 'grand', 'unit_gross_price' => 6.2, 'quantity' => 2, 'item_discount_value' => 0.4, 'total_gross_value_after_discount' => 12]);
 verifie('une ligne de ticket, sa portion', $l === ['nom' => 'Club · grand', 'q' => 2.0, 'pu' => 6.2, 'remise' => 0.4, 'total' => 12.0]);
 
@@ -106,7 +114,7 @@ $etatBrut = ['transaction' => ['ticket_key' => 'k', 'insert_timestamp' => '2026-
             'return_allocation' => ['paid_available' => 1, 'gift_available' => 1]],
     ]];
 $E = caiEtat($etatBrut);
-verifie('l’en-tête : la personne, le paiement', $E['employe'] === 'Nadia' && $E['paiement'] === 'Carte' && $E['idPaiement'] === 2 && $E['bloque'] === null);
+verifie('l’en-tête : la personne, le paiement', $E['employe'] === 'Nadia' && $E['paiement'] === 'carte' && $E['idPaiement'] === 2 && $E['bloque'] === null);
 verifie('ce que rend une unité (la remise comprise)', $E['lignes'][0]['parUnite'] === 5.8 && $E['lignes'][0]['reste'] === 2.0);
 verifie('une unité offerte rend 0 € : la valeur sur les unités payées', $E['lignes'][1]['parUnite'] === 2.3 && $E['lignes'][1]['repartition'] && $E['lignes'][1]['offert'] === 1.0);
 foreach ([['has_invoice', 'facturé'], ['will_be_invoiced', 'à facturer'], ['is_deferred_payment', 'paiement différé'], ['is_fully_corrected', 'tout le ticket']] as [$k, $mot]) {
@@ -154,7 +162,7 @@ verifie('lot 4 : l’e-mail de l’auteur ne sort pas', !str_contains(json_encod
 verifie('lot 4 : une période libre, selon la vente', caiPeriodeCorrections(['du' => '2026-10-03', 'au' => '2026-11-20', 'selon' => 'vente'], '2026-12-04') === [null, '2026-10-03', '2026-11-20', 'vente']);
 verifie('lot 4 : un mois reste un mois', caiPeriodeCorrections(['mois' => '2026-11'], '2026-12-04') === ['2026-11', '2026-11-01', '2026-11-30', 'correction']);
 verifie('lot 4 : plus d’un an : refusé', caiPeriodeCorrections(['du' => '2025-01-01', 'au' => '2026-12-01'], '2026-12-04') === null);
-verifie('le détail : le motif est celui de la création', $d['motif'] === 'Sandwich tombé' && $d['statut'] === 'annulee' && $d['transaction'] === 12 && count($d['historique']) === 2 && $d['rendu'] === 'Espèces');
+verifie('le détail : le motif est celui de la création', $d['motif'] === 'Sandwich tombé' && $d['statut'] === 'annulee' && $d['transaction'] === 12 && count($d['historique']) === 2 && $d['rendu'] === 'espèces');
 
 echo "Contrôle\n";
 $alerte = ['id' => 7, 'match_type' => 'EXACT_PRODUCTS_AND_QUANTITIES', 'business_date' => '2026-12-02', 'transaction_id_1' => 10, 'transaction_id_2' => 11,
@@ -193,11 +201,11 @@ $GLOBALS['rep'] = [
     'GET /sales-corrections/7' => [200, ['success' => true, 'data' => ['header' => ['id' => 7, 'status' => 'SETTLED'], 'original_sale_snapshot' => ['id_original_transaction' => 40]]]],
 ];
 [$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 800, 'facture' => true]);
-verifie('rattacher : id_client et facture requise, en un envoi', $r['ok'] && $env[0] === ['PATCH /transactions/12', ['id_client' => 800, 'will_be_invoiced' => 1]], json_encode($env));
+verifie('rattacher : id_client seul, puis facture requise (comme le panel)', $r['ok'] && $env === [['PATCH /transactions/12', ['id_client' => 800]], ['PATCH /transactions/12', ['will_be_invoiced' => 1]]], json_encode($env));
 [$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 4242]);
 verifie('rattacher un client d’ailleurs : refusé, rien n’est envoyé', $code === 400 && $env === []);
 [$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 0, 'facture' => true]);
-verifie('retirer le client : plus de facture', $env[0][1] === ['id_client' => null, 'will_be_invoiced' => 0]);
+verifie('retirer le client (pas de facture requise) : id_client seul', $env === [['PATCH /transactions/12', ['id_client' => null]]], json_encode($env));
 [$r, $code, $env] = ecrit('rattacher', ['id' => 13, 'client' => 800]);
 verifie('un ticket facturé ne change plus de client', $code === 409 && $env === []);
 [$r, $code, $env] = ecrit('rattacher', ['id' => 40, 'client' => 800]);
@@ -246,6 +254,60 @@ verifie('lot 4 : au-delà de 60 minutes : 60', ($env[0][1]['window_minutes'] ?? 
 verifie('classer une paire', $env[0] === ['PATCH /panel/sales-anomalies/7/status', ['status' => 'FALSE_POSITIVE']]);
 [$r, $code] = ecrit('statut', ['id' => 7, 'statut' => 'PEUT-ETRE']);
 verifie('un statut inconnu : refusé', $code === 400);
+
+echo "Ventes, caisse, commandes (04/12/2026, audit fonctionnel, part 3)\n";
+// Confort 2 : la portion n'est pas répétée quand le nom la porte déjà.
+verifie('confort 2 : « — 1/2 » dans le nom, pas de « · 1/2 » en plus', caiNomPortion('Pommes Parisienne — 1/2', '1/2') === 'Pommes Parisienne — 1/2');
+verifie('confort 2 : un nom sans sa portion la reçoit', caiNomPortion('Club', '1/2') === 'Club · 1/2' && caiNomPortion('Club', '') === 'Club');
+$Ep = caiEtat(['items' => [['id_transaction_product' => 1, 'product_name_snapshot' => 'Cougnou — 1/4', 'product_portion_label' => '1/4', 'quantity_available' => 1, 'gross_available' => 2]]]);
+verifie('confort 2 : dans ce qui reste à rendre aussi', $Ep['lignes'][0]['nom'] === 'Cougnou — 1/4', $Ep['lignes'][0]['nom']);
+// Différent 3 : le paiement dans les mots de la liste, par son numéro ou son code ; un autre garde son nom.
+verifie('différent 3 : CASH, CARD, WEBSHOP en mots', caiPaiementDe(['name' => 'CASH']) === [1, 'espèces'] && caiPaiementDe(['name' => 'CARD']) === [2, 'carte'] && caiPaiementDe(['code' => 'WEBSHOP', 'name' => 'Webshop']) === [15, 'webshop']);
+verifie('différent 3 : le numéro donné l’emporte sur le nom', caiPaiementDe(['name' => 'CARD'], 1) === [1, 'espèces'] && caiPaiementDe(null, 2) === [2, 'carte']);
+verifie('différent 3 : un mode inconnu garde son nom, en minuscules ; PAYONIC est le n° 7 (décision 20)', caiPaiementDe(['name' => 'SUMUP']) === [null, 'sumup'] && caiPaiementDe(['name' => 'PAYONIC']) === [7, 'payonic'] && caiPaiementDe(null) === [null, '']);
+$d3 = caiCorrectionDetail(['header' => ['id' => 6, 'status' => 'SETTLED'], 'id_refund_payment_type' => 1, 'payment_snapshot' => ['original' => ['name' => 'CARD'], 'refund' => ['name' => 'CASH']]]);
+verifie('différent 3 : le détail dit « carte » et « espèces »', $d3['payeEn'] === 'carte' && $d3['rendu'] === 'espèces', json_encode($d3, JSON_UNESCAPED_UNICODE));
+// Différent 3 : le PDF composé porte l'employé, ce que devient le produit, la TVA et le HT de chaque ligne.
+$doc = caiDocCorrection(array_merge($d2, ['statut' => 'reglee', 'numero' => 'COR-3-2026-0014', 'payeEn' => 'carte', 'rendu' => 'espèces', 'venteLe' => '2026-12-02 12:58', 'ticket' => 'k']), ['nom' => 'Magasin test']);
+verifie('différent 3 : le PDF composé dit qui, le produit, la TVA et le HT', str_contains($doc['html'], 'Faite par') && str_contains($doc['html'], 'Nadia') && str_contains($doc['html'], 'remis en stock')
+    && str_contains($doc['html'], '6' . "\u{00A0}" . '%') && str_contains($doc['html'], '4,91') && str_contains($doc['html'], 'payée en carte') && !str_contains($doc['html'], 'Offert'));
+// Confort 3 : la valeur rendue sur la valeur qui reste, sans arrondir l'unité d'abord.
+$Ev = caiEtat(['items' => [['id_transaction_product' => 7, 'product_name_snapshot' => 'Tarte', 'quantity_available' => 3, 'gross_available' => 9.5]]]);
+verifie('confort 3 : 3 unités sur 9,50 € rendent 9,50 € (pas 3 × 3,17)', caiValeur($Ev, [['id_transaction_product' => 7, 'quantity' => 3]]) === 9.5 && caiValeur($Ev, [['id_transaction_product' => 7, 'quantity' => 2]]) === 6.33);
+// Différent 2 : les filtres du Contrôle, pour l'original (les mots de TF Buddy) et pour le composé (les mêmes paires que l'écran).
+$f = caiFiltresControle(['cf' => 'pm', 'statut' => 'new', 'ressemblance' => 'exact', 'par' => ' Nadia ', 'idPar' => '12', 'score' => '70']);
+verifie('différent 2 : les filtres lus', $f === ['cf' => 'pm', 'statut' => 'NEW', 'type' => 'exact', 'par' => 'Nadia', 'idPar' => 12, 'score' => 70], json_encode($f));
+verifie('différent 2 : des filtres inconnus sont ignorés', caiFiltresControle(['cf' => 'x', 'statut' => 'PEUT-ETRE', 'ressemblance' => 'EXACT', 'idPar' => '1; DROP', 'score' => '55']) === ['cf' => 'tout', 'statut' => '', 'type' => '', 'par' => '', 'idPar' => null, 'score' => 0]);
+verifie('différent 2 : passés à report.pdf comme le panel', caiFiltresTfb($f) === ['status' => 'NEW', 'match_type' => 'EXACT_PRODUCTS_AND_QUANTITIES', 'payment_mismatch' => 'same_products_quantities_different_payment', 'id_employee' => 12, 'min_severity_score' => 70]);
+verifie('différent 2 : « à vérifier » seul : status NEW', caiFiltresTfb(caiFiltresControle(['cf' => 'nv'])) === ['status' => 'NEW'] && caiFiltresTfb(caiFiltresControle([])) === []);
+$Pz = [['statut' => 'NEW', 'type' => 'exact', 'par' => 'Nadia', 'score' => 80, 'paiementDifferent' => true], ['statut' => 'NEW', 'type' => 'qte', 'par' => 'Nadia', 'score' => 95, 'paiementDifferent' => true],
+    ['statut' => 'REVIEWED', 'type' => 'exact', 'par' => 'Zoé', 'score' => 90, 'paiementDifferent' => false], ['statut' => 'NEW', 'type' => 'exact', 'par' => 'Nadia', 'score' => 40, 'paiementDifferent' => true]];
+verifie('différent 2 : le composé garde les paires de l’écran', caiFiltrerPaires($Pz, $f) === [$Pz[0]] && count(caiFiltrerPaires($Pz, caiFiltresControle(['cf' => 'pm']))) === 3
+    && caiFiltrerPaires($Pz, caiFiltresControle(['cf' => 'mp'])) === [$Pz[2]] && count(caiFiltrerPaires($Pz, caiFiltresControle([]))) === 4);
+verifie('différent 2 : les filtres en mots, pour l’en-tête', caiFiltresTexte($f) === 'paiement différent · à vérifier · mêmes produits, mêmes quantités · Nadia · score 70 et plus' && caiFiltresTexte(caiFiltresControle([])) === '', caiFiltresTexte($f));
+// Différent 7 : les refus nommés du panel, dits au magasin.
+$GLOBALS['rep']['GET /transactions/12/correction-state'] = [200, ['data' => $etatBrut]];
+foreach (['CORRECTION_QTY_EXCEEDED' => 'dépasse', 'TRANSACTION_WILL_BE_INVOICED' => 'factur', 'LOYALTY_CORRECTION_ALLOCATION_REQUIRED' => 'offert'] as $codeT => $mot) {
+    $GLOBALS['rep']['POST /transactions/12/corrections'] = [422, ['status' => 'error', 'description' => $codeT]];
+    [$r, $code] = ecrit('corriger', $cor);
+    verifie('différent 7 : ' . $codeT . ' : 409, en clair, à relire', $code === 409 && !empty($r['relire']) && str_contains(mb_strtolower($r['error']), $mot) && !str_contains($r['error'], $codeT), json_encode([$code, $r], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['rep']['POST /transactions/12/corrections'] = [201, ['success' => true, 'data' => ['header' => ['id' => 9, 'correction_number' => 'COR-3-2026-0015']]]];
+// Confort 4 : rattacher comme le panel, « facture requise » à part et seulement s'il change ; sans client, elle tombe d'abord.
+$GLOBALS['rep']['GET /transactions/14'] = [200, ['id' => 14, 'id_shop' => 3, 'id_client' => 800, 'will_be_invoiced' => 1, 'id_invoice' => null]];
+[$r, $code, $env] = ecrit('rattacher', ['id' => 14, 'client' => 800, 'facture' => true]);
+verifie('confort 4 : facture requise déjà là : le client seul', $r['ok'] && $env === [['PATCH /transactions/14', ['id_client' => 800]]], json_encode($env));
+[$r, $code, $env] = ecrit('rattacher', ['id' => 14, 'client' => 0, 'facture' => false]);
+verifie('confort 4 : retirer le client : facture requise tombe d’abord', $r['ok'] && $env === [['PATCH /transactions/14', ['will_be_invoiced' => 0]], ['PATCH /transactions/14', ['id_client' => null]]], json_encode($env));
+$GLOBALS['suite']['PATCH /transactions/12'] = [[200, ['success' => true]], [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR']]];
+[$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 800, 'facture' => true]);
+verifie('confort 4 : la seconde écriture refusée : dit, à relire, rien de rejoué', $code !== 200 && empty($r['ok']) && !empty($r['relire']) && str_starts_with($r['error'], 'Le ticket est rattaché à son client') && count($env) === 2, json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+$GLOBALS['suite'] = [];
+$GLOBALS['suite']['PATCH /transactions/12'] = [[200, ['success' => true]], [0, null]];
+[$r, $code, $env] = ecrit('rattacher', ['id' => 12, 'client' => 800, 'facture' => true]);
+verifie('confort 4 : la seconde sans réponse : issue incertaine, un envoi chacune', $code === 504 && !empty($r['incertain']) && str_contains($r['error'], 'issue incertaine') && count($env) === 2, json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+$GLOBALS['suite'] = [];
+$GLOBALS['envois'] = []; http_response_code(200);
 
 echo "La reprise du 04/12/2026 (audit A)\n";
 // Erreur 10 : le n° de ticket se cherche dans TF Buddy, tous mois confondus.
@@ -326,6 +388,62 @@ $r = caiRoute('GET', '/dashboard/caisse/compte');
 verifie('le rail : pas de compte, pas de nombre', $r === ['ok' => true, 'aVerifier' => null]);
 [$r, $code] = ecrit('n-importe', []);
 verifie('route inconnue', $code === 404);
+
+// Décision 01 de l'audit du 04/12/2026 (`docs/maquettes/decisions-audit/01-…`) : Rapports › Mois ouvre les ventes du mois
+// corrigées plus tard. Le vrai caisse.js, joué par node avec un TF Buddy simulé (window, document, le client de
+// tfb-magasin.js) : l'intention garde `selon: 'vente'` (la lecture part avec selon=vente) et, avec `tard`, ne montre que
+// les corrections faites un autre jour que la vente ; une intention « un jour » remet toujours le filtre à vide.
+echo "Les ventes du mois corrigées plus tard (décision 01)\n";
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('node est là', $node !== '');
+if ($node !== '') {
+    $js = __DIR__ . '/../public/dashboard/caisse.js';
+    $h = tempnam(sys_get_temp_dir(), 'cai01') . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm');
+const lus = [];
+const C = [
+  { id: 1, numero: 'COR-JOUR-MEME', le: '2026-11-03 16:05:00', venteLe: '2026-11-03 15:40:00', ticket: '111', par: 'Julie', montant: 3.1, rendu: 'espèces', statut: 'reglee' },
+  { id: 2, numero: 'COR-PLUS-TARD', le: '2026-11-05 09:12:00', venteLe: '2026-11-02 10:31:00', ticket: '222', par: 'Julie', montant: 5.5, rendu: 'carte', statut: 'reglee' },
+];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const el = () => ({ className: '', innerHTML: '', addEventListener() {}, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; } });
+const window = { DashTfb: { esc, client: () => ({
+  entetes: () => Promise.resolve({}), LIEN: '', BOUTON: '',
+  attente: t => `<div class="cai-vide card">${esc(t)}</div>`, refus: t => `<p>${esc(t)}</p>`,
+  get: (p, prm) => { lus.push([p, Object.assign({}, prm)]); return Promise.resolve(p === '/dashboard/caisse/corrections'
+    ? { ok: true, mois: prm.mois, du: prm.mois + '-01', au: prm.mois + '-30', selon: prm.selon === 'vente' ? 'vente' : 'correction', corrections: C, resume: { reglees: 2, rendu: 8.6, parMode: {}, annulees: 0 } }
+    : { ok: true, aVerifier: 0 }); },
+  post: () => Promise.resolve({ ok: true }) }) } };
+const ctx = { window, document: { createElement: el, activeElement: null }, URLSearchParams, setTimeout, clearTimeout, Promise, Date, Intl, console };
+ctx.globalThis = ctx;
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
+const attendre = () => new Promise(r => setTimeout(r, 30));
+(async () => {
+  const out = {};
+  const r1 = window.DashCaisse.racine('3', { apiBase: '/api', intention: { onglet: 'corrections', mois: '2026-11', selon: 'vente', tard: true } });
+  await attendre();
+  out.lecture = lus.filter(x => x[0] === '/dashboard/caisse/corrections').map(x => x[1]);
+  out.tard = r1.innerHTML;
+  lus.length = 0;
+  const r2 = window.DashCaisse.racine('3', { apiBase: '/api', intention: { onglet: 'corrections', mois: '2026-11', jour: '2026-11-03' } });
+  await attendre();
+  out.jourLecture = lus.filter(x => x[0] === '/dashboard/caisse/corrections').map(x => x[1]);
+  out.jour = r2.innerHTML;
+  process.stdout.write(JSON.stringify(out));
+})();
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg($js) . ' 2>&1'), true);
+    @unlink($h);
+    verifie('le harnais a tourné', is_array($r), 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : ['lecture' => [], 'tard' => '', 'jourLecture' => [], 'jour' => ''];
+    verifie('intention selon=vente : la lecture part avec selon=vente sur le mois', ($r['lecture'][0]['selon'] ?? null) === 'vente' && ($r['lecture'][0]['mois'] ?? null) === '2026-11', json_encode($r['lecture']));
+    verifie('tard : seule la correction faite un autre jour que la vente', str_contains($r['tard'], 'COR-PLUS-TARD') && !str_contains($r['tard'], 'COR-JOUR-MEME'));
+    verifie('tard : la ligne « Les ventes de novembre 2026 corrigées plus tard : 1 » et le retour à toutes',
+        str_contains($r['tard'], 'Les ventes de novembre 2026 corrigées plus tard : <b>1</b>') && str_contains($r['tard'], 'data-act="c-tout"'));
+    verifie('une intention « un jour » : le filtre de date remis à vide (pas de selon)', $r['jourLecture'] !== [] && !isset($r['jourLecture'][0]['selon'])
+        && str_contains($r['jour'], 'Les corrections faites le 03/11/2026') && !str_contains($r['jour'], 'corrigées plus tard'), json_encode($r['jourLecture']));
+}
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

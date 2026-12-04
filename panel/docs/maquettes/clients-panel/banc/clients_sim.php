@@ -125,6 +125,14 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
         bancCliEtat($E);
         return [200, ['success' => true]];
     }
+    // Les données de base d'une entreprise, par la route du panel (B2BClientRepository::updateBasicData) : différé et
+    // remise personnelle (audit fonctionnel du 04/12/2026, Clients, point 5).
+    if (preg_match('#^/panel/shops/3/b2b/clients/(\d+)$#', $chem, $mm) && $m === 'PATCH') {
+        bancCliNote($m, $chem, $b);
+        $E['clients'][$mm[1]] = array_merge($E['clients'][$mm[1]] ?? [], $b);
+        bancCliEtat($E);
+        return [200, ['success' => true]];
+    }
     if ($chem === '/panel/shops/3/b2b/clients' && $m === 'GET') {
         $L = [];
         foreach ($D['riche'] as $c) {
@@ -161,6 +169,10 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
         return [200, ['success' => true, 'data' => ['tax_number' => $b['vat_number'] ?? '', 'company_name' => 'HAINAUT ASSURANCES SA', 'street' => 'Boulevard Pierre Mayence', 'street_number' => '1', 'zip' => '6000', 'city' => 'Charleroi']]];
     }
     if ($m === 'GET' && $chem === '/admin/global-params/b2b_min_transaction_value') { return [200, ['data' => ['key' => 'b2b_min_transaction_value', 'value' => '25.00']]]; }
+    // TF Buddy qui ne répond pas aux comptes du cockpit sur le tableau de bord B2B, comme en ligne (audit fonctionnel du
+    // 04/12/2026, Analyse B2B : 45 s, « Operation timed out », code 0) : le fichier `banc-b2b-muet` du dossier temporaire
+    // du banc l'allume. Le compte du magasin, lui, est servi.
+    if ($chem === '/panel/shops/3/b2b/dashboard' && PanelApi::$jetonImpose === null && is_file(sys_get_temp_dir() . '/banc-b2b-muet')) { return [0, null]; }
     if ($chem === '/panel/shops/3/b2b/dashboard') {
         // L'année suit `year` (lot 4, l'année du graphique à part) : l'année en cours a son mois commencé ; l'année d'avant
         // est la courbe « prev » (décembre complet) ; deux ans avant, un cran plus bas.

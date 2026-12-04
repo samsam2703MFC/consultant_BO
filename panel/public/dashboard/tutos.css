@@ -90,6 +90,29 @@
   .tu-fen { padding: 14px; }
 }
 
+/* Le Formateur de Trooper à côté de la vidéo (04/12/2026, maquette formation/docs/maquettes/formateur-trooper/suite/,
+   validée). Son dessin est celui de Trooper (../trooper/formateur/formateur.css, chargé par le Formateur) ; ici, sa place.
+   trf-la sur <body> : il est là ; trf-ouvert : sa conversation est ouverte. Fermé, la fenêtre s'élargit d'une colonne
+   (1040 → 1276 px) où il se tient, les pieds au bas de la vidéo : la vidéo garde sa taille, rien ne la couvre. Ouvert, la
+   colonne prend la largeur de la conversation et la fenêtre s'élargit jusqu'au bord de l'écran ; la vidéo rapetisse,
+   entière. La colonne ne pèse pas sur la hauteur : la conversation prend celle de la vidéo (400 px au moins). */
+.tu-trf { display: none; }
+body.trf-la .tu-fen { width: min(1276px, 100%); }
+body.trf-la .tu-scene { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 20px; }
+body.trf-la .tu-scene > .tu-video { align-self: start; }
+body.trf-la .tu-trf { display: block; position: relative; min-width: 0; }
+body.trf-la .tu-trf > .trf { position: absolute; inset: 0; }
+body.trf-ouvert .tu-fen { width: min(1520px, 100%); }
+body.trf-ouvert .tu-scene { grid-template-columns: minmax(0, 1fr) 456px; min-height: 400px; }
+/* Moins de 1000 px : la colonne passe sous la vidéo. */
+@media (max-width: 1000px) {
+  body.trf-la .tu-fen, body.trf-ouvert .tu-fen { width: min(1040px, 100%); }
+  body.trf-la .tu-scene, body.trf-ouvert .tu-scene { display: block; min-height: 0; }
+  body.trf-la .tu-trf { margin-top: 12px; }
+  body.trf-la .tu-trf > .trf { position: static; height: auto; }
+  body.trf-ouvert .tu-trf .trf-sc { height: 440px; min-height: 0; }
+}
+
 /* L'icône de la vidéo d'explication, à côté du titre de la page (03/12/2026, Sam : « mettre une icône avec le
    commentaire au survol », puis « en rouge, comme YouTube » ; maquette panel/docs/maquettes/video-titre/, variante B
    puis R2) : le bouton de lecture de YouTube dans le Ruby de la marque (rectangle arrondi, triangle blanc plein) ; au

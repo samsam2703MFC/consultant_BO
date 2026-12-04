@@ -17,7 +17,8 @@ require_once __DIR__ . '/../../shared/src/doc.php';
  * #f2f2f2). Chromium (repli) et le navigateur posent le pied par les marges de @page.
  *
  * Rien n'est inventé : l'émetteur est la fiche du magasin dans TF Buddy, lue par liste blanche (jamais le mot de passe
- * de la boîte mail que la fiche porte aussi) ; une mention absente n'est pas écrite. Une pièce légale (facture, note de
+ * de la boîte mail que la fiche porte aussi), et, sur une facture ou une note de crédit, ce que TF Buddy y a figé
+ * (`consignor_*`, factures.php) ; une mention absente n'est pas écrite. Une pièce légale (facture, note de
  * crédit) dont une donnée obligatoire manque n'est pas recomposée : son original TF Buddy est servi. `original=1` sert
  * toujours l'original TF Buddy ; `format=html` sert la page (aperçu, tests).
  */
@@ -29,21 +30,24 @@ const DM_TEXTES = [
         'prix' => 'Prix TTC', 'produit' => 'Produit', 'portion' => 'Portion', 'genere' => 'édité le', 'magasin' => 'Magasin', 'reference' => 'Référence',
         'conditions' => 'Conditions', 'tvaNo' => 'TVA', 'tel' => 'Tél.', 'remise' => 'Remise', 'aDeduire' => 'à déduire', 'facture' => 'Facture',
         'note' => 'Note de crédit', 'surFacture' => 'sur la facture', 'payee' => 'Payée le', 'listePrix' => 'Liste des prix', 'valable' => 'Prix au',
-        'b2b' => 'Prix entreprises', 'nProduits' => 'Produits', 'categorie' => 'Catégorie', 'aucun' => 'Aucune ligne.', 'tvaComprise' => 'Prix TVA comprise.'],
+        'b2b' => 'Prix entreprises', 'nProduits' => 'Produits', 'categorie' => 'Catégorie', 'aucun' => 'Aucune ligne.', 'tvaComprise' => 'Prix TVA comprise.',
+        'po' => 'Bon de commande', 'tickets' => 'Tickets', 'typePaiement' => 'Type de paiement', 'sur' => 'sur'],
     'nl' => ['page' => 'Pagina', 'emetteur' => 'Uitgever', 'client' => 'Klant', 'date' => 'Datum', 'echeance' => 'Vervaldatum', 'periode' => 'Periode',
         'total' => 'Totaal', 'totalHt' => 'Totaal excl. btw', 'tva' => 'Btw', 'totalTtc' => 'Totaal incl. btw', 'aPayer' => 'Te betalen', 'paiement' => 'Betaling',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Mededeling', 'designation' => 'Omschrijving', 'qte' => 'Aantal', 'pu' => 'EP incl.', 'puHt' => 'EP excl.',
         'prix' => 'Prijs incl.', 'produit' => 'Product', 'portion' => 'Portie', 'genere' => 'opgemaakt op', 'magasin' => 'Winkel', 'reference' => 'Referentie',
         'conditions' => 'Voorwaarden', 'tvaNo' => 'Btw', 'tel' => 'Tel.', 'remise' => 'Korting', 'aDeduire' => 'in mindering', 'facture' => 'Factuur',
         'note' => 'Creditnota', 'surFacture' => 'op factuur', 'payee' => 'Betaald op', 'listePrix' => 'Prijslijst', 'valable' => 'Prijzen op',
-        'b2b' => 'Bedrijfsprijzen', 'nProduits' => 'Producten', 'categorie' => 'Categorie', 'aucun' => 'Geen regels.', 'tvaComprise' => 'Prijzen incl. btw.'],
+        'b2b' => 'Bedrijfsprijzen', 'nProduits' => 'Producten', 'categorie' => 'Categorie', 'aucun' => 'Geen regels.', 'tvaComprise' => 'Prijzen incl. btw.',
+        'po' => 'Bestelbon', 'tickets' => 'Kassatickets', 'typePaiement' => 'Betaalwijze', 'sur' => 'op'],
     'en' => ['page' => 'Page', 'emetteur' => 'Issuer', 'client' => 'Customer', 'date' => 'Date', 'echeance' => 'Due date', 'periode' => 'Period',
         'total' => 'Total', 'totalHt' => 'Total excl. VAT', 'tva' => 'VAT', 'totalTtc' => 'Total incl. VAT', 'aPayer' => 'Amount due', 'paiement' => 'Payment',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Reference', 'designation' => 'Description', 'qte' => 'Qty', 'pu' => 'Unit incl.', 'puHt' => 'Unit excl.',
         'prix' => 'Price incl.', 'produit' => 'Product', 'portion' => 'Portion', 'genere' => 'issued on', 'magasin' => 'Shop', 'reference' => 'Reference',
         'conditions' => 'Terms', 'tvaNo' => 'VAT', 'tel' => 'Tel.', 'remise' => 'Discount', 'aDeduire' => 'to deduct', 'facture' => 'Invoice',
         'note' => 'Credit note', 'surFacture' => 'on invoice', 'payee' => 'Paid on', 'listePrix' => 'Price list', 'valable' => 'Prices on',
-        'b2b' => 'Business prices', 'nProduits' => 'Products', 'categorie' => 'Category', 'aucun' => 'No lines.', 'tvaComprise' => 'Prices include VAT.'],
+        'b2b' => 'Business prices', 'nProduits' => 'Products', 'categorie' => 'Category', 'aucun' => 'No lines.', 'tvaComprise' => 'Prices include VAT.',
+        'po' => 'Purchase order', 'tickets' => 'Receipts', 'typePaiement' => 'Payment type', 'sur' => 'on'],
 ];
 
 function dmT(string $lang): array { return DM_TEXTES[$lang] ?? DM_TEXTES['fr']; }
@@ -70,10 +74,11 @@ function dmMois(string $mois): string
 function dmDate(?string $iso): string { $t = $iso ? strtotime($iso) : false; return $t === false ? '' : date('d/m/Y', $t); }
 
 /**
- * Le magasin émetteur, tel que TF Buddy le connaît (`/shops/{s}`), par liste blanche : nom, raison sociale, adresse,
- * TVA, IBAN, BIC, téléphone, Peppol (l'identifiant actif de `peppol_identifiers`). Le reste de la fiche (le mot de passe de sa boîte mail, entre autres) n'est jamais lu.
+ * Le magasin émetteur, tel que TF Buddy le connaît (`/shops/{s}`), par liste blanche : nom (son libellé), raison sociale,
+ * adresse, TVA, IBAN, BIC, téléphone, Peppol (l'identifiant actif de `peppol_identifiers`). Le reste de la fiche (le mot
+ * de passe de sa boîte mail, ses autres données bancaires, entre autres) n'est jamais lu.
  *
- * @return array{nom?:string,raison?:string,adresse?:string,cpVille?:string,tva?:string,iban?:string,bic?:string,tel?:string,peppol?:string}
+ * @return array{nom?:string,raison?:string,adresse?:string,cpVille?:string,lieu?:string,lieuCp?:string,tva?:string,iban?:string,bic?:string,tel?:string,peppol?:string}
  */
 function dmMagasin(int $shop): array
 {
@@ -90,13 +95,27 @@ function dmMagasinDe(array $s): array
 {
     $t = static fn ($k) => is_scalar($s[$k] ?? null) ? trim((string) $s[$k]) : '';
     $o = [];
-    if ($t('name') !== '') { $o['nom'] = $t('name'); }
+    // Le nom du magasin : son libellé dans TF Buddy (`representative_name`, « Atelier by … - Ville » : celui des rapports,
+    // le `consignor_name` des factures). `name` est le titulaire, des personnes ou une société : il nommait les documents
+    // (audit fonctionnel du 04/12/2026 : part 1, 8 ; part 2, « Différent » 9 ; part 6, « Différent » 3). Sans libellé, `name`.
+    $nom = $t('representative_name') !== '' ? $t('representative_name') : $t('name');
+    if ($nom !== '') { $o['nom'] = $nom; }
     $raison = $t('billing_name') !== '' ? $t('billing_name') : $t('name');
     if ($raison !== '') { $o['raison'] = $raison; }
     $rue = trim($t('street') . ' ' . $t('street_num'));
     if ($t('billing_address') !== '') { $o['adresse'] = $t('billing_address'); } elseif ($rue !== '') { $o['adresse'] = $rue; }
+    // « CP ville » sous l'adresse, sauf si elle a déjà un code postal : l'adresse de facturation (« rue n°, 6041 Charleroi »)
+    // en porte un, parfois d'une autre commune que la fiche, et deux villes s'imprimaient (part 6, « Différent » 4).
     $cp = trim($t('zip') . ' ' . $t('city'));
-    if ($cp !== '' && (!isset($o['adresse']) || $t('city') === '' || !str_contains($o['adresse'], $t('city')))) { $o['cpVille'] = $cp; }
+    $dejaCp = isset($o['adresse']) && (preg_match('/\b\d{4,5}\b/', $o['adresse']) === 1 || ($t('city') !== '' && str_contains($o['adresse'], $t('city'))));
+    if ($cp !== '' && !$dejaCp) { $o['cpVille'] = $cp; }
+    // Le lieu du magasin (rue, n°, CP ville), quand l'adresse ci-dessus est celle de facturation et qu'elle en diffère : le
+    // « Livrer à » d'un bon de commande (décision du 04/12/2026, audit : aux magasins 2, 4 et 5, `billing_address` n'est pas
+    // la rue du magasin).
+    if ($rue !== '' && isset($o['adresse']) && $o['adresse'] !== $rue) {
+        $o['lieu'] = $rue;
+        if ($cp !== '') { $o['lieuCp'] = $cp; }
+    }
     $tva = $t('full_tax_number') !== '' ? $t('full_tax_number') : ($t('tax_number') !== '' ? $t('tax_number_prefixe') . $t('tax_number') : '');
     if ($tva !== '') { $o['tva'] = strtoupper(preg_replace('/\s+/', '', $tva)); }
     if ($t('bank_iban') !== '') { $o['iban'] = strtoupper(trim(chunk_split(preg_replace('/\s+/', '', $t('bank_iban')), 4, ' '))); }
@@ -126,11 +145,12 @@ function dmPartie(string $label, string $nom, array $lignes): string
     foreach ($lignes as $l) { if (is_string($l) && trim($l) !== '') { $h .= '<br>' . dmE($l); } }
     return $h;
 }
-/** L'émetteur : le magasin. */
+/** L'émetteur : le magasin, son nom (le libellé) en tête, puis sa raison sociale si elle en diffère. */
 function dmEmetteur(array $m, string $lang): string
 {
     $T = dmT($lang);
-    return dmPartie($T['emetteur'], $m['raison'] ?? ($m['nom'] ?? ''), [($m['raison'] ?? '') !== ($m['nom'] ?? '') && isset($m['nom']) ? $m['nom'] : '',
+    $nom = $m['nom'] ?? ($m['raison'] ?? '');
+    return dmPartie($T['emetteur'], $nom, [($m['raison'] ?? '') !== $nom ? ($m['raison'] ?? '') : '',
         $m['adresse'] ?? '', $m['cpVille'] ?? '', isset($m['tva']) ? $T['tvaNo'] . ' ' . $m['tva'] : '', isset($m['tel']) ? $T['tel'] . ' ' . $m['tel'] : '']);
 }
 
@@ -300,7 +320,7 @@ function dmPiedHtml(string $gauche, string $lang): string
         . '<td style="text-align:right;white-space:nowrap;padding-left:6mm">' . dmE(dmT($lang)['page']) . ' <span id="pg"></span></td></tr></table></body></html>';
 }
 
-/** Le texte du pied : « Magasin · document · édité le 03/12/2026 ». */
+/** Le texte du pied : « Raison sociale · document · édité le 03/12/2026 » (le pied légal ; le libellé sans elle). */
 function dmPied(array $m, string $doc, string $lang): string
 {
     return implode(' · ', array_filter([$m['raison'] ?? ($m['nom'] ?? ''), $doc, dmT($lang)['genere'] . ' ' . date('d/m/Y')]));
@@ -315,7 +335,7 @@ function dmFichier(string ...$parts): string
     }, $parts)));
     return $s !== '' ? $s : 'document';
 }
-/** Le nom court d'un magasin : « Gosselies » pour « Atelier By Max & Sandra - Gosselies ». */
+/** Le nom court d'un magasin : « Gosselies » pour « Atelier by Max & Sandra - Gosselies » (son libellé). */
 function dmCourt(array $m): string { $n = (string) ($m['nom'] ?? ''); $p = explode(' - ', $n); return trim((string) end($p)); }
 
 /**
@@ -383,14 +403,21 @@ function dmPdfDe($code, $raw): ?string
     $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
     return is_string($b) && str_starts_with($b, '%PDF') ? $b : null;
 }
-/** Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. */
-function dmOriginal(string $chemin, string $fichier): void
+/**
+ * Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. `$refaire` (04/12/2026, rapport_transferts.php) :
+ * rend le PDF avec des pages refaites au gabarit, ou null pour le servir tel quel.
+ */
+function dmOriginal(string $chemin, string $fichier, ?callable $refaire = null): void
 {
     [$code, $raw] = achBinaire($chemin);
     $pdf = dmPdfDe($code, $raw);
     if ($pdf === null) {
         http_response_code($code === 404 ? 404 : 502); header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['error' => 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if ($refaire !== null) {
+        $neuf = $refaire($pdf);
+        if (is_string($neuf) && str_starts_with($neuf, '%PDF')) { $pdf = $neuf; header('X-Document: refait'); }
     }
     header('Content-Type: application/pdf');
     header('Content-Length: ' . strlen($pdf));

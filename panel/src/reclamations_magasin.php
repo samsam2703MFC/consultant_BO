@@ -252,6 +252,31 @@ function ep_reclamation_refs(): array
     return rcRefsMagasin((int) ($_GET['shop'] ?? 0));
 }
 
+/**
+ * GET /fournisseurs/reclamation/plafond?shop=&livraison=&matiere= — ce qu'on peut réclamer d'une matière sur une livraison,
+ * avant l'envoi (décision du 04/12/2026, audit part 6, D7 : le panel TF Buddy affiche « (max. X l) », from_order.twig:64) :
+ * la même lecture que le refus du serveur (rcLigneLivree, `/deliveries/{id}?include=products`). Lecture seule.
+ * → {ok, plafond, unite, colis, taille, livre} ; ou {error} (404 / 422 / 502).
+ */
+function ep_reclamation_plafond(): array
+{
+    $shop = (int) ($_GET['shop'] ?? 0); $liv = (int) ($_GET['livraison'] ?? 0); $mat = (int) ($_GET['matiere'] ?? 0);
+    if ($shop <= 0 || $liv <= 0 || $mat <= 0) { http_response_code(400); return ['error' => 'magasin, livraison et matière attendus']; }
+    $r = rcLigneLivree($shop, $liv, $mat);
+    if (isset($r['error'])) { http_response_code((int) $r['code']); return ['error' => $r['error']]; }
+    return rcPlafondDe($r);
+}
+
+/** Le plafond dit à l'écran, tiré de rcLigneLivree : la quantité, l'unité de la ligne, les colis (livrés, sinon commandés). */
+function rcPlafondDe(array $r): array
+{
+    $p = (array) ($r['ligne'] ?? []);
+    $livre = (float) ($p['delivered_pack_qty'] ?? 0);
+    $t = (float) ($p['pack_size_in_base_unit'] ?? 1);
+    return ['ok' => true, 'plafond' => (float) $r['plafond'], 'unite' => is_scalar($p['unit_name'] ?? null) ? (string) $p['unit_name'] : '',
+        'colis' => $livre > 0 ? $livre : (float) ($p['ordered_pack_qty'] ?? 0), 'taille' => $t > 0 ? $t : 1.0, 'livre' => $livre > 0];
+}
+
 /** Les références réclamables d'un magasin : motifs, matières par fournisseur avec leur SKU (connectées, puis reliées par le
  * catalogue du fournisseur, 03/12/2026), livraisons. */
 function rcRefsMagasin(int $shop): array
@@ -327,6 +352,10 @@ function rcRefsMagasin(int $shop): array
                 'le' => substr((string) ($o['delivered_on'] ?? $o['order_date'] ?? ''), 0, 10), 'attendue' => '', 'statut' => 'livrée', 'source' => 'livrée'];
         }
         $out['livreesLues'] = $liv !== null;
+        // Les livrées lues, celles en cours chez le fournisseur sortent de la liste : on ne réclame qu'une livraison reçue,
+        // comme le panel (from_order.twig : les commandes livrées) ; TF Buddy refuse une commande pas livrée (audit
+        // fonctionnel du 04/12/2026, 6, « Différent » 8). Sans le compte du magasin, rien ne change.
+        if ($liv !== null) { $out['livraisons'] = array_filter($out['livraisons'], static fn ($l) => $l['source'] !== 'en cours'); }
     }
     // Celles que les réclamations du magasin citent déjà : ce sont des
     // livraisons reçues, donc les plus probables pour une réclamation.
@@ -347,7 +376,7 @@ function rcRefsMagasin(int $shop): array
     // GTIN sur les matières), le cockpit apprend la correspondance au premier
     // scan et la sert à tous les magasins.
     $out['codes'] = rcCodes();
-    $out['note'] = !empty($out['livreesLues']) ? 'Les livraisons listées sont les commandes livrées du magasin, celles en cours chez le fournisseur et celles déjà réclamées.'
+    $out['note'] = !empty($out['livreesLues']) ? 'Les livraisons listées sont les commandes livrées du magasin et celles déjà réclamées.'
         : 'Sans le compte TF Buddy du magasin, les livraisons listées sont celles en cours chez le fournisseur et celles déjà citées par une réclamation.';
     return $out;
 }
@@ -647,10 +676,11 @@ function wr_reclamation_creer(): array
  * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Avec le compte TF Buddy du magasin quand il est là : le
  * Swagger de test (04/12/2026) dit que la route exige « token shop and matching complaint ».
  *
- * Puis `POST /material-complaints/{id}/finalize-export` : pour une réclamation de produit, TOUJOURS (créée avec
- * `contains_attachments` = 1, c'est cet appel qui la libère vers le fournisseur si le panel la retient) ; pour une hors
- * produit (`$horsProduit`), SEULEMENT si une pièce est passée, comme non_product.twig : finalisée, elle ne prend plus de
- * pièce jointe, et l'envoi se retente (« Renvoyer les photos ») avant de la finaliser.
+ * Puis `POST /material-complaints/{id}/finalize-export`, pour une réclamation HORS PRODUIT (`$horsProduit`) seulement, et
+ * seulement si une pièce est passée, comme non_product.twig : finalisée, elle ne prend plus de pièce jointe, et l'envoi se
+ * retente (« Renvoyer les photos ») avant de la finaliser. Jamais pour un produit (décision du 04/12/2026, audit part 6,
+ * D13) : le panel TF Buddy ne l'appelle pas (MaterialComplaintRepository::insert : la réclamation, puis ses pièces) et la
+ * spécification de test la réserve à une réclamation NON_PRODUCT (400 COMPLAINT_EXPORT_FINALIZATION_NOT_ALLOWED).
  *
  * Un 200 ne prouve rien (03/12/2026, n° 62 : 200 et corps `null`, aucune pièce gardée) : la réponse de TF Buddy dit ce
  * qu'il a gardé (`inserted_id.uploaded`, Swagger de test) ; avec le magasin, le nombre est aussi relu au panel (`gardees`).
@@ -693,7 +723,7 @@ function rcAnnexer(int $id, array $chemins, int $shop = 0, bool $horsProduit = f
             }
         }
         $export = null;
-        if (!$horsProduit || $n > 0) {
+        if ($horsProduit && $n > 0) {
             $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
             $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
         }

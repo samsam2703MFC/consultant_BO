@@ -80,6 +80,17 @@ function ocRemiseLigne(float $q, float $pu, ?float $valeur, int $type, float $mo
     return [ocCentimes($piece * $q), ocCentimes(($pu - $piece) * $q), $v];
 }
 
+/**
+ * Le type d'une remise lue dans TF Buddy : 1 (%) ou 2 (€ par pièce), null s'il n'en dit rien. Le panel envoie 2 pour les
+ * euros, TF Buddy le rend 0 (vraies offres, 04/12/2026 : 50 × 2,50 € remisés de 0,50 → 25 €, type 0) ; lu comme un
+ * pourcentage, il faussait la remise à l'écran et à l'enregistrement suivant.
+ */
+function ocTypeRemise($t): ?int
+{
+    if ($t === null || $t === '') { return null; }
+    return (string) $t === '1' || $t === '%' ? 1 : 2;
+}
+
 /** Une offre de TF Buddy (OfferRecord, avec products et client) dans la forme du dashboard. */
 function ocNormaliser(array $o): array
 {
@@ -94,7 +105,7 @@ function ocNormaliser(array $o): array
         if ($net === null) { $netOk = false; } else { $totNet += $net; }
         $totP += $tot;
         $lignes[] = ['idProduit' => (int) ($p['id_product'] ?? 0), 'nom' => (string) ($p['product_name'] ?? ''), 'qte' => $q, 'pu' => $pu,
-            'remiseValeur' => ocNombre($p['discount_value'] ?? null), 'remiseMontant' => $rm, 'remiseType' => isset($p['id_discount_type']) ? (int) $p['id_discount_type'] : null,
+            'remiseValeur' => ocNombre($p['discount_value'] ?? null), 'remiseMontant' => $rm, 'remiseType' => ocTypeRemise($p['id_discount_type'] ?? null),
             'total' => $tot, 'totalNet' => $net, 'tva' => ocNombre($p['tax_val_perc'] ?? null), 'puNet' => ocNombre($p['unit_price_net'] ?? null)];
     }
     $c = is_array($o['client'] ?? null) ? $o['client'] : null;
@@ -238,12 +249,16 @@ function ocCorps(int $shop, array $d, bool $creation): array
     if (array_key_exists('retrait', $d)) {
         $c['in_store_pickup'] = !empty($d['retrait']) ? 1 : 0;
         $l = is_array($d['livraison'] ?? null) ? $d['livraison'] : [];
-        $c['delivery_street'] = $c['in_store_pickup'] ? '' : $txt($l['rue'] ?? '', 255);
-        $c['delivery_zip'] = $c['in_store_pickup'] ? '' : $txt($l['cp'] ?? '', 20);
-        $c['delivery_city'] = $c['in_store_pickup'] ? '' : $txt($l['ville'] ?? '', 120);
+        // Un retrait créé n'a ni adresse ni frais : null, comme le panel (OfferService::insert ; audit fonctionnel du
+        // 04/12/2026, Clients 8). À la modification, '' et 0 restent : le panel ne les envoie pas (champs éteints), et ce
+        // que TF Buddy fait d'un null sur PATCH n'a pas pu être essayé.
+        $vide = $creation ? null : '';
+        $c['delivery_street'] = $c['in_store_pickup'] ? $vide : $txt($l['rue'] ?? '', 255);
+        $c['delivery_zip'] = $c['in_store_pickup'] ? $vide : $txt($l['cp'] ?? '', 20);
+        $c['delivery_city'] = $c['in_store_pickup'] ? $vide : $txt($l['ville'] ?? '', 120);
         $f = ocNombre($l['frais'] ?? null) ?? 0.0;
         if ($f < 0 || $f > 10000) { return [null, 'frais de livraison hors limites']; }
-        $c['delivery_cost'] = $c['in_store_pickup'] ? 0.0 : round($f, 2);
+        $c['delivery_cost'] = $c['in_store_pickup'] ? ($creation ? null : 0.0) : round($f, 2);
     }
     if (array_key_exists('lignes', $d)) {
         $cat = null;
@@ -260,13 +275,12 @@ function ocCorps(int $shop, array $d, bool $creation): array
             // La remise est recalculée ici, à la règle du panel, plutôt que reprise du navigateur (un onglet resté sur
             // l'ancien offres.js enverrait encore le montant faux) ; le montant reçu ne sert qu'à une remise sans valeur.
             [$rm, $tot, $rv] = ocRemiseLigne($q, $pu, ocNombre($l['remiseValeur'] ?? null), (int) ($l['remiseType'] ?? 0), ocNombre($l['remiseMontant'] ?? null) ?? 0.0);
+            // Chaque ligne porte son type, sa valeur et son montant, comme le formulaire du panel (offer.view.php:584-597 ;
+            // audit fonctionnel du 04/12/2026, Clients 8) : sans remise, 1 (%), 0,00 et 0,00. Une remise d'origine sans
+            // valeur garde son montant seul.
             $p = ['id_product' => $pid, 'product_name' => $cat[$pid] ?? $txt($l['nom'] ?? '', 255), 'quantity' => $q, 'unit_price' => round($pu, 4),
-                'final_total_price' => $tot];
-            if ($rm > 0) {
-                $p['discount_amount'] = $rm;
-                if ($rv !== null) { $p['discount_value'] = $rv; }
-                if (isset($l['remiseType']) && (int) $l['remiseType'] > 0) { $p['id_discount_type'] = (int) $l['remiseType']; }
-            }
+                'final_total_price' => $tot, 'id_discount_type' => (int) ($l['remiseType'] ?? 0) === 2 ? 2 : 1, 'discount_amount' => $rm];
+            if ($rv !== null || $rm <= 0) { $p['discount_value'] = $rv ?? 0.0; }
             $prod[] = $p;
         }
         if (!$prod) { return [null, 'ajoutez au moins un produit : TF Buddy ne rend pas de PDF sans produit']; }

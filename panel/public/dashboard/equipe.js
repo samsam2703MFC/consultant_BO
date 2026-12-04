@@ -76,6 +76,18 @@
   const envoyerMagasin = (m, p, corps) => (window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({}))
     .then(h => fetch(st.api + p, { method: m, credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: +st.shop }, corps)) }))
     .then(json).catch(e => { if (e.j && e.j.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
+  /**
+   * L'échec d'une écriture au panel (postes, services, semaines, fiche, notes, absences), qui part avec le compte TF Buddy
+   * du magasin seul (04/12/2026, audit fonctionnel, 7, Différent 2) : son texte. Un refus de droits : `o.connecter`, pour
+   * proposer de connecter le compte du magasin ; sans réponse, l'issue est incertaine : relire, ne pas recommencer.
+   */
+  const point = t => (/[.!?)]$/.test(t) ? t : t + '.');
+  const echec = (o, e, debut) => {
+    o.connecter = !!(e.j && e.j.refus);
+    if (e.j && e.j.incertain) { return 'Issue incertaine : TF Buddy n’a pas répondu. Relisez le planning avant de recommencer.'; }
+    return o.connecter ? point(e.message) : debut + point(e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : ''));
+  };
+  const lienConnecter = o => (o && o.connecter ? ' <button type="button" class="linklike" data-eqp-connecter="1">Connecter le compte TF Buddy du magasin</button>' : '');
   /** Une lecture avec le jeton du magasin s'il est connecté (lot 4 : la fiche d'une personne chez TF Buddy, ses postes et niveaux). */
   const lireMagasin = (p, prm) => (window.DashTfb ? window.DashTfb.entetes(st.shop, st.api).catch(() => ({})) : Promise.resolve({}))
     .then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json);
@@ -320,16 +332,16 @@
       ${tous.some(p => !p.secteur) ? `<div class="eqp-opt-g">Postes généraux</div>${tous.filter(p => !p.secteur).map(opt).join('')}` : ''}
       ${!tous.length ? '<p class="eqp-note">Aucun poste au panel : ils se créent dans Admin.</p>' : ''}
       ${change ? `<div class="eqp-apres">Avec ces postes : ${apres.length ? apres.map(id => esc(sec.get(id).nom)).join(', ') : 'aucun secteur'} · <b>${nApres} produits</b> (${delta >= 0 ? '+' : ''}${delta}).${nouveaux.length ? '<br>' + nouveaux.map(esc).join(', ') + ' n’avai' + (nouveaux.length > 1 ? 'en' : '') + 't personne : ' + (nouveaux.length > 1 ? 'ils seront couverts.' : 'il sera couvert.') : ''}</div>` : ''}
-      ${st.mod.err ? `<p class="error" role="alert">${esc(st.mod.err)}</p>` : ''}
+      ${st.mod.err ? `<p class="error" role="alert">${esc(st.mod.err)}${lienConnecter(st.mod)}</p>` : ''}
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-eqp-fermer="1"${st.mod.occupe ? ' disabled' : ''}>Annuler</button><button type="button" class="btn btn--primary${st.mod.occupe ? ' is-busy' : ''}" data-eqp-enregistrer-postes="1"${change && !st.mod.occupe ? '' : ' disabled'}>${st.mod.occupe ? 'Enregistrement…' : 'Enregistrer'}</button></div>
     </div></div>`;
   }
   function enregistrerPostes() {
     const m = st.mod; if (!m || m.occupe) { return; }
     m.occupe = true; m.err = null; rendre();
-    envoyer('POST', '/dashboard/equipe/postes', { employe: m.id, postes: [...m.coches].sort((a, b) => a - b), attendus: m.attendus })
+    envoyerMagasin('POST', '/dashboard/equipe/postes', { employe: m.id, postes: [...m.coches].sort((a, b) => a - b), attendus: m.attendus })
       .then(r => { st.R = r; st.mod = null; flash('ok', 'Postes enregistrés au panel.'); })
-      .catch(e => { m.occupe = false; m.err = e.j && e.j.motif === 'conflit' ? 'Les postes de cette personne ont changé entre-temps. Fermez la fenêtre : la carte se relit.' : 'Rien n’est enregistré : ' + e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : '') + '.';
+      .catch(e => { m.occupe = false; m.err = e.j && e.j.motif === 'conflit' ? 'Les postes de cette personne ont changé entre-temps. Fermez la fenêtre : la carte se relit.' : echec(m, e, 'Rien n’est enregistré : ');
         if (e.j && e.j.motif === 'conflit') { lireCarte(); } rendre(); });
   }
 
@@ -814,9 +826,9 @@
     const nom = (((P && equipeDe(P).get(emp)) || {}).nom) || 'cette personne', pr = nom.split(' ')[0];
     if (!window.confirm(`Retirer ${nom} de l’horaire de la semaine du ${dt(l).getDate()} ${MOIS[dt(l).getMonth()]} au ${long(plus(l, 6)).replace(/^\S+ /, '').replace(/ \d{4}$/, '')} ?\n${n != null ? n + ' service' + (n > 1 ? 's sont supprimés' : ' est supprimé') : 'Tous ses services de la semaine sont supprimés'} du planning du panel.\n\nMalade ou en congé ? Annulez et choisissez « Absente ou en congé » : ses heures payées restent au planning.`)) { return; }
     ed.occupe = true; ed.err = null; rendre();
-    envoyer('POST', '/dashboard/equipe/semaine/retirer', { du: l, employe: emp })
+    envoyerMagasin('POST', '/dashboard/equipe/semaine/retirer', { du: l, employe: emp })
       .then(r => apresEcriture(`${pr} est retiré(e) de l’horaire de la semaine : ${r.retires} service${r.retires > 1 ? 's' : ''} supprimé${r.retires > 1 ? 's' : ''}.${r.echecs && r.echecs.length ? ' ' + r.echecs.length + ' refusé' + (r.echecs.length > 1 ? 's' : '') + ' par le panel.' : ''}`, null))
-      .catch(e => { ed.occupe = false; ed.err = 'Rien n’est retiré : ' + e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : '') + '.'; rendre(); });
+      .catch(e => { ed.occupe = false; ed.err = echec(ed, e, 'Rien n’est retiré : '); rendre(); });
   }
   /** Le corps de la fenêtre. */
   /** Un service fini (04/12/2026 : « Noter ce service » depuis le planning). */
@@ -901,7 +913,7 @@
     const res = `${e ? '<b>' + prenom + '</b> · ' : ''}${esc(court(ed.date))} · ${hh(ed.de)}–${hh(ed.a)} · ${fH((ed.a - ed.de) / 60)}${e ? ' · ' + signeE(dC) : ''}${hors ? `<span class="tag-r">${esc(motifDuree(P, hors))}</span>` : ''}`;
     return `<div class="eqp-fo-tete">${e ? `<span class="eqp-av">${esc(ini(e.nom))}</span>` : ''}<div><b>${e ? esc(e.nom) + lettreChip(e) : 'Ajouter un service'}</b><span class="sub">${e ? esc((e.postes || []).map(x => x.nom).join(', ') || 'aucun poste') + ' · ' : ''}${esc(long(ed.date).replace(/ \d{4}$/, ''))}${ed.id ? (orig ? ' · ' + hh(orig.de) + '–' + hh(orig.a) + ' au planning' : '') : ' · nouveau service'}</span></div>${e && ed.id ? `<button type="button" class="btn btn--sm eqp-fo-hor" data-eqp-absente="1" title="Malade, en congé, absente : ses heures restent payées (contrat de travail) ; un remplaçant aux mêmes heures">Absente ou en congé</button>` : ''}${e && servicesSemaine(ed.employe, ed.date) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-retirer-semaine="${ed.employe}"${ed.occupe ? ' disabled' : ''} title="Une erreur de planning, ou quelqu’un qui ne vient plus : tous ses services de la semaine sont supprimés du panel. Malade ou en congé : « Absente ou en congé », ses heures payées restent au planning.">Retirer de l’horaire de la semaine</button>` : ''}${e && ed.id && orig && servicePasse(ed.date, orig.a) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-noter-sv="${ed.id}" data-emp="${ed.employe}" data-date="${esc(ed.date)}" data-de="${hh(orig.de)}" data-a="${hh(orig.a)}" title="Sa note de 1 à 5, avec un mot, dans sa fiche">Noter ce service</button>` : ''}<button type="button" class="eqp-fo-x" data-eqp-annuler="1" aria-label="Fermer">×</button></div>
       ${nav}${choisir}${cartes}${plan}${effs}
-      ${chev ? `<p class="eqp-fo-err" role="alert">Chevauche son service de ${hh(chev.de)} à ${hh(chev.a)} : adaptez les heures.</p>` : ''}${ed.err ? `<p class="eqp-fo-err" role="alert">${esc(ed.err)}</p>` : ''}
+      ${chev ? `<p class="eqp-fo-err" role="alert">Chevauche son service de ${hh(chev.de)} à ${hh(chev.a)} : adaptez les heures.</p>` : ''}${ed.err ? `<p class="eqp-fo-err" role="alert">${esc(ed.err)}${lienConnecter(ed)}</p>` : ''}
       <div class="eqp-fo-pied"><span class="eqp-fo-res">${res}</span>${ed.id ? `<button type="button" class="btn btn--danger" data-eqp-suppr="1"${ed.occupe ? ' disabled' : ''}>Retirer ${prenom} du shift</button>` : ''}<button type="button" class="btn btn--ghost" data-eqp-annuler="1"${ed.occupe ? ' disabled' : ''}>${ed.id && !change ? 'Fermer' : 'Annuler'}</button><button type="button" class="btn btn--primary${ed.occupe ? ' is-busy' : ''}" data-eqp-ok="1"${ed.occupe || !change || !ed.employe || chev ? ' disabled' : ''}>${ed.occupe ? 'Enregistrement…' : ed.id ? 'Enregistrer' : 'Ajouter le service'}</button>${suivant ? `<button type="button" class="btn btn--primary" data-eqp-ok-suivant="${suivant.id}"${ed.occupe || !ed.employe || chev ? ' disabled' : ''}>${change ? (ed.id ? 'Enregistrer' : 'Ajouter') + ' et suivant' : 'Suivant'} : ${esc(suivant.nom.split(' ')[0])} ›</button>` : ''}</div>
       ${shift}`;
   }
@@ -959,9 +971,9 @@
   function ecrireShift(methode, corps, msg, rester, suite) {
     const ed = st.edit; if (!ed || ed.occupe) { return; }
     ed.occupe = true; ed.err = null; rendre();
-    envoyer(methode, '/dashboard/equipe/service', corps)
+    envoyerMagasin(methode, '/dashboard/equipe/service', corps)
       .then(() => apresEcriture(msg, suite || (rester && ed.id ? { mode: ed.mode, id: ed.id, date: ed.date } : null)))
-      .catch(e => { ed.occupe = false; ed.err = 'Rien n’est enregistré : ' + e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : '') + '.'; rendre(); });
+      .catch(e => { ed.occupe = false; ed.err = echec(ed, e, 'Rien n’est enregistré : '); rendre(); });
   }
 
   /* ── L'assistant de la semaine (23/11/2026, Sam : « en faire un assistant pour les horaires de la semaine (reprendre
@@ -1144,7 +1156,7 @@
     else if (id === 'chiffre') { [corps, res] = asTrois(A, P); suite = st.opts.taches ? 'Continuer ›' : 'Vérifier ›'; }
     else if (id === 'taches') { [corps, res] = asTaches(A, P); suite = 'Vérifier ›'; }
     else { [corps, res, suite, suiteOff] = asQuatre(A, P); }
-    const pied = `<div class="eqp-as-pied"><span class="res">${res}</span>${A.err ? `<span class="error" role="alert">${esc(A.err)}</span>` : ''}${A.etape > 1 ? '<button type="button" class="btn btn--ghost" data-eqp-as-retour="1"' + (A.occupe ? ' disabled' : '') + '>Retour</button>' : '<button type="button" class="btn btn--ghost" data-eqp-as-fermer="1">Fermer</button>'}<button type="button" class="btn btn--primary${A.occupe ? ' is-busy' : ''}" data-eqp-as-${id === 'verif' ? 'creer' : 'suite'}="1"${suiteOff || A.occupe ? ' disabled' : ''}>${A.occupe ? 'Création au panel…' : suite}</button></div>`;
+    const pied = `<div class="eqp-as-pied"><span class="res">${res}</span>${A.err ? `<span class="error" role="alert">${esc(A.err)}${lienConnecter(A)}</span>` : ''}${A.etape > 1 ? '<button type="button" class="btn btn--ghost" data-eqp-as-retour="1"' + (A.occupe ? ' disabled' : '') + '>Retour</button>' : '<button type="button" class="btn btn--ghost" data-eqp-as-fermer="1">Fermer</button>'}<button type="button" class="btn btn--primary${A.occupe ? ' is-busy' : ''}" data-eqp-as-${id === 'verif' ? 'creer' : 'suite'}="1"${suiteOff || A.occupe ? ' disabled' : ''}>${A.occupe ? 'Création au panel…' : suite}</button></div>`;
     return `<div class="eqp-voile eqp-as-voile"><div class="eqp-as" role="dialog" aria-modal="true" aria-label="Assistant de la semaine" data-eqp-garde="1">${rail}<div class="eqp-as-main"><button type="button" class="eqp-fo-x eqp-as-x" data-eqp-as-fermer="1" aria-label="Fermer"${A.occupe ? ' disabled' : ''}>×</button>${corps}</div>${pied}</div></div>`;
   }
   /**
@@ -1258,7 +1270,7 @@
     const ouvrirRev = () => { if (rev.length) { const J = P.jours.find(x => x.objectif) || P.jours[0]; st.edSection = null; st.ouvrir = { mode: 'modal', employe: rev[0], date: J.date, suivre: true }; } };
     if (!L.length) { A.occupe = true; rendre(); asGarderTaches(A, P, L).then(nT => { st.as = null; if (nT) { st.PJ = null; st.PS = null; lirePlanning('semaine'); flash('ok', nT + ' tâche' + (nT > 1 ? 's' : '') + ' posée' + (nT > 1 ? 's' : '') + ' dans les temps morts.'); } ouvrirRev(); rouvrirSi(); rendre(); }); return; }
     A.occupe = true; A.err = null; rendre();
-    envoyer('POST', '/dashboard/equipe/semaine/creer', { du: A.du, services: L.map(p => ({ employe: p.employe, date: p.date, de: hh(p.de), a: hh(p.a) })) })
+    envoyerMagasin('POST', '/dashboard/equipe/semaine/creer', { du: A.du, services: L.map(p => ({ employe: p.employe, date: p.date, de: hh(p.de), a: hh(p.a) })) })
       .then(r => {
         if (r.echecs && r.echecs.length) { A.occupe = false; A.res = r; st.PS = null; lirePlanning('semaine'); return; }
         return asGarderTaches(A, P, L).then(nT => {
@@ -1266,7 +1278,7 @@
           flash('ok', r.crees + ' service' + (r.crees > 1 ? 's' : '') + ' créé' + (r.crees > 1 ? 's' : '') + ' au panel par l’assistant.' + (nT ? ' ' + nT + ' tâche' + (nT > 1 ? 's' : '') + ' posée' + (nT > 1 ? 's' : '') + ' dans les temps morts.' : '') + (rev.length ? ' Placez maintenant ' + ((equipeDe(P).get(rev[0]) || {}).nom || '').split(' ')[0] + '.' : ''));
         });
       })
-      .catch(e => { A.occupe = false; A.err = 'Rien n’est créé : ' + e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : '') + '.'; rendre(); });
+      .catch(e => { A.occupe = false; A.err = echec(A, e, 'Rien n’est créé : '); rendre(); });
   }
 
   /* ── Les tâches dans les temps morts (option « taches », 23/11/2026 ; maquette panel/docs/maquettes/equipe-gestion/
@@ -1406,17 +1418,17 @@
     const rien = gen ? (D.sansLettre.length && !D.ecartes.length ? 'Personne n’a encore de lettre : donnez la sienne à chacun dans sa fiche.' : 'Rien à créer : tout est déjà au planning, ou les jours de cette semaine sont en repos.') : 'Rien à recopier : la semaine précédente est vide, ou tout est déjà au planning.';
     const corps = `${intro}
       ${D.propositions.length ? `<div class="eqp-rec-r"><b>${choisis.length} service${choisis.length > 1 ? 's' : ''}</b> · ${fH(heures)} · ${fE(cout)}<span class="eqp-sp"></span><button type="button" class="linklike" data-eqp-rec-tout="1">${R.coches.size === D.propositions.length ? 'Tout décocher' : 'Tout cocher'}</button></div>${budget}<div class="eqp-rec-liste">${liste}</div>` : `<p class="eqp-note">${rien}</p>`}
-      ${ecartes}${R.err ? `<p class="error" role="alert">${esc(R.err)}</p>` : ''}`;
+      ${ecartes}${R.err ? `<p class="error" role="alert">${esc(R.err)}${lienConnecter(R)}</p>` : ''}`;
     return cadre(corps, fermer('Annuler') + (D.propositions.length ? `<button type="button" class="btn btn--primary${R.etat === 'envoi' ? ' is-busy' : ''}" data-eqp-rec-ok="1"${choisis.length && R.etat !== 'envoi' ? '' : ' disabled'}>${R.etat === 'envoi' ? T.verbe[2] : T.verbe[0] + ' ' + choisis.length + ' service' + (choisis.length > 1 ? 's' : '')}</button>` : ''));
   }
   function appliquerRecopie() {
     const R = st.rec; if (!R || R.etat !== 'pret' || !R.coches.size) { return; }
     const T = PREP[R.type];
     R.etat = 'envoi'; R.err = null; rendre();
-    envoyer('POST', T.route, Object.assign({ du: R.du }, T.corps([...R.coches])))
+    envoyerMagasin('POST', T.route, Object.assign({ du: R.du }, T.corps([...R.coches])))
       .then(x => { st.PS = null; lirePlanning('semaine'); st.PJ = null; st.PM = null;
         if (x.echecs && x.echecs.length) { R.etat = 'fini'; R.res = x; rendre(); } else { st.rec = null; flash('ok', x.crees + ' service' + (x.crees > 1 ? 's' : '') + ' ' + T.verbe[1] + (x.crees > 1 ? 's' : '') + ' au panel. Ajustez maintenant jour par jour.'); } })
-      .catch(e => { R.etat = 'pret'; R.err = 'Rien n’est enregistré : ' + e.message + '.'; rendre(); });
+      .catch(e => { R.etat = 'pret'; R.err = echec(R, e, 'Rien n’est enregistré : '); rendre(); });
   }
 
   /* ── La matrice A B C D (23/11/2026) : quatre roulements sur deux semaines, matin ou après-midi, un week-end sur
@@ -1540,19 +1552,19 @@
     if (f.form.taux !== '' && tauxLu(f.form.taux) == null) { f.msg = ['err', 'Le taux horaire doit être un nombre (par exemple 15,80).']; rendre(); return; }
     const avant = {}; Object.keys(c).forEach(k => { avant[k] = p[k]; });
     f.envoi = true; f.msg = null; rendre();
-    envoyer('PATCH', '/dashboard/equipe/personne', { id: f.id, champs: c, avant }).then(r => {
+    envoyerMagasin('PATCH', '/dashboard/equipe/personne', { id: f.id, champs: c, avant }).then(r => {
       if (st.fp !== f) { return; }
       f.F = r; f.form = fpForm(r.personne); f.msg = ['ok', r.inchange ? 'Rien n’avait changé.' : 'Enregistré dans TF Buddy.'];
       if (!r.inchange) { st.PM = null; relireTout(); }
-    }).catch(e => { if (st.fp === f) { f.msg = ['err', e.code === 409 ? 'La fiche a changé au panel entre-temps : elle est relue, recommencez.' : 'Pas enregistré : ' + e.message]; if (e.code === 409) { lireFiche(); } } })
+    }).catch(e => { if (st.fp === f) { const o = {}; f.msg = ['err', e.code === 409 && !(e.j && e.j.refus) ? 'La fiche a changé au panel entre-temps : elle est relue, recommencez.' : echec(o, e, 'Pas enregistré : '), o.connecter]; if (e.code === 409) { lireFiche(); } } })
       .finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
   }
   function fpNoter() {
     const f = st.fp, n = f && f.note; if (!n || !n.note || f.envoi) { return; }
     f.envoi = true; f.msg = null; rendre();
-    envoyer('POST', '/dashboard/equipe/personne/evaluation', { id: f.id, service: n.service, date: n.date, note: n.note, mot: n.mot || '' })
+    envoyerMagasin('POST', '/dashboard/equipe/personne/evaluation', { id: f.id, service: n.service, date: n.date, note: n.note, mot: n.mot || '' })
       .then(r => { if (st.fp === f) { f.EV = r; f.msg = ['ok', n.ev ? 'Note modifiée.' : 'Note enregistrée.']; f.note = null; f.evInfo = null; } lireListe(); })
-      .catch(e => { if (st.fp === f) { f.msg = ['err', 'Pas enregistrée : ' + e.message]; } })
+      .catch(e => { if (st.fp === f) { const o = {}; f.msg = ['err', echec(o, e, 'Pas enregistrée : '), o.connecter]; } })
       .finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
   }
 
@@ -1777,7 +1789,7 @@
     else if (f.onglet === 'ventes') { corps = fpVentes(); }
     else if (f.onglet === 'competences') { corps = fpCompetences(p); }
     else { corps = `<div class="eqp-fp-primes"><p>Les primes de ${esc(p.prenom || p.nom)} sont dans la page des primes de l’équipe : chaque prime, sa place, ce qu’elle a déjà gagné ce mois-ci, comme elle le voit dans « Mes primes ».</p>${p.franchise ? '<p class="eqp-note">Franchisé·e : hors primes (dans les statistiques seulement).</p>' : ''}${st.primes ? '<button class="btn btn--primary" type="button" data-eqp-fp-primes="1">Ouvrir les primes de l’équipe</button>' : ''}</div>`; }
-    const msg = f.msg ? `<div class="eqp-flash ${f.msg[0] === 'ok' ? 'ok' : 'ko'}" role="status">${esc(f.msg[1])}</div>` : '';
+    const msg = f.msg ? `<div class="eqp-flash ${f.msg[0] === 'ok' ? 'ok' : 'ko'}" role="status">${esc(f.msg[1])}${lienConnecter({ connecter: f.msg[2] })}</div>` : '';
     return `<div class="eqp-voile eqp-fp-voile" data-eqp-fp-fermer="1"><div class="eqp-mod eqp-fp card" role="dialog" aria-modal="true" aria-label="Fiche de ${esc(p ? p.nom : 'la personne')}" data-eqp-garde="1">${tete}${nav}<div class="eqp-fp-corps">${msg}${corps}</div>${pied ? `<div class="eqp-fp-pied">${pied}</div>` : ''}</div></div>`;
   }
   function fpBrancher(el, on) {
@@ -2037,7 +2049,7 @@
       <div class="eqp-fo-sec eqp-ab-q">${qui}${periode}${note ? `<p class="eqp-ab-note">${note}</p>` : ''}${garanti}</div>
       ${e ? `<div class="eqp-fo-sec"><div class="eqp-opt-g">Pourquoi</div><div class="eqp-ab-ms">${cartes}</div></div>` : ''}
       ${table ? `<div class="eqp-fo-sec"><div class="eqp-opt-g">Jour par jour <span>chacun avec ce qu’il ajoute ; ses heures ${payee ? 'restent payées' : 'ne sont pas payées'}</span></div>${table}</div>` : ''}
-      ${effs}${erreurs.length && A.emp && P ? `<p class="eqp-fo-err" role="alert">${esc(erreurs[0])}</p>` : ''}${A.errEnvoi ? `<p class="eqp-fo-err" role="alert">${esc(A.errEnvoi)}</p>` : ''}${pied}</div></div>`;
+      ${effs}${erreurs.length && A.emp && P ? `<p class="eqp-fo-err" role="alert">${esc(erreurs[0])}</p>` : ''}${A.errEnvoi ? `<p class="eqp-fo-err" role="alert">${esc(A.errEnvoi)}${lienConnecter(A)}</p>` : ''}${pied}</div></div>`;
   }
   function enregistrerAbsence() {
     const A = st.ab; if (!A || A.occupe) { return; }
@@ -2046,14 +2058,14 @@
     if (remps.some(r => r.externe)) { try { localStorage.setItem('eqpTauxExterieur', String(A.ext.taux)); } catch (e) { /* sans stockage */ } }
     const base = A.P || planVue(), e = base ? equipeDe(base).get(A.emp) : null, pr = e ? e.nom.split(' ')[0] : 'La personne';
     A.occupe = true; A.errEnvoi = null; rendre();
-    envoyer('POST', '/dashboard/equipe/absence', { employe: A.emp, du: A.du, au: A.au, motif: A.motif, certificat: A.motif === 'maladie' && A.certificat, remplacements: remps })
+    envoyerMagasin('POST', '/dashboard/equipe/absence', { employe: A.emp, du: A.du, au: A.au, motif: A.motif, certificat: A.motif === 'maladie' && A.certificat, remplacements: remps })
       .then(r => {
         st.ab = null;
         const ech = (r.echecs || []).length ? ' ' + r.echecs.length + ' écriture' + (r.echecs.length > 1 ? 's' : '') + ' refusée' + (r.echecs.length > 1 ? 's' : '') + ' par le panel' + (r.arret ? ' (' + r.arret + ')' : '') + '.' : '';
         flash(ech ? 'ko' : 'ok', `${pr} ${ABS_MOTIFS[A.motif].court} ${periodeDe(A)} : ${r.absences} service${r.absences > 1 ? 's' : ''}${r.payee ? ', ses heures restent payées' + (r.mutuelle ? ' (dont ' + r.mutuelle + ' à la mutuelle, retiré' + (r.mutuelle > 1 ? 's' : '') + ' du panel)' : '') : ', retiré' + (r.absences > 1 ? 's' : '') + ' du panel'}${r.remplacements ? ', ' + r.remplacements + ' remplacement' + (r.remplacements > 1 ? 's' : '') : ''}.${ech}`);
         relireTout();
       })
-      .catch(err => { A.occupe = false; A.errEnvoi = 'Rien n’est enregistré : ' + err.message + (err.j && err.j.detail ? ' (' + err.j.detail + ')' : '') + '.'; rendre(); });
+      .catch(err => { A.occupe = false; A.errEnvoi = echec(A, err, 'Rien n’est enregistré : '); rendre(); });
   }
   function annulerAbsence() {
     const A = st.ab; if (!A || A.occupe || !A.P) { return; }
@@ -2062,9 +2074,9 @@
     const e = equipeDe(A.P).get(A.emp), pr = e ? e.nom.split(' ')[0] : 'La personne', nRp = L.filter(x => x.rp === 'equipe').length, np = L.filter(x => !x.payee).length;
     if (!window.confirm(`Annuler l’absence de ${pr} ${periodeDe(A)} ?\n${L.length} service${L.length > 1 ? 's' : ''} : ${np ? 'les services retirés reviennent au planning du panel' : pr + ' compte de nouveau comme présence'}${A.retirerRp && nRp ? ' ; ' + (nRp > 1 ? 'ses ' + nRp + ' remplaçants sont retirés' : 'son remplaçant est retiré') + ' du planning' : ''}.`)) { return; }
     A.occupe = true; A.errEnvoi = null; rendre();
-    envoyer('DELETE', '/dashboard/equipe/absence', { ids: L.map(x => x.id), remplacants: !!(A.retirerRp && nRp) })
+    envoyerMagasin('DELETE', '/dashboard/equipe/absence', { ids: L.map(x => x.id), remplacants: !!(A.retirerRp && nRp) })
       .then(r => { st.ab = null; flash((r.echecs || []).length ? 'ko' : 'ok', `L’absence de ${pr} est annulée (${r.annulees} service${r.annulees > 1 ? 's' : ''}).${(r.echecs || []).length ? ' ' + r.echecs.map(x => x.motif).join(' ; ') + '.' : ''}`); relireTout(); })
-      .catch(err => { A.occupe = false; A.errEnvoi = 'Rien n’est annulé : ' + err.message + '.'; rendre(); });
+      .catch(err => { A.occupe = false; A.errEnvoi = echec(A, err, 'Rien n’est annulé : '); rendre(); });
   }
   /** Le statut d'une personne (sa fiche) : gardé au cockpit, le planning relu (le coût de ses maladies en dépend). */
   function choisirStatut(emp, statut) {
@@ -2098,6 +2110,11 @@
   function brancher() {
     const el = st.el, on = (sel, ev, f) => el.querySelectorAll(sel).forEach(n => n.addEventListener(ev, f));
     fpBrancher(el, on);
+    // Connecter le compte TF Buddy du magasin depuis le refus d'une écriture ; connecté, le refus s'efface : on recommence.
+    on('[data-eqp-connecter]', 'click', () => { if (!window.DashTfb) { return; } window.DashTfb.ouvrir(st.shop, st.api, () => {
+      [[st.mod, 'err'], [st.edit, 'err'], [st.as, 'err'], [st.rec, 'err'], [st.ab, 'errEnvoi']].forEach(([o, k]) => { if (o && o.connecter) { o.connecter = false; o[k] = null; } });
+      if (st.fp && st.fp.msg && st.fp.msg[2]) { st.fp.msg = null; }
+      rendre(); }); });
     on('[data-eqp-onglet]', 'click', e => { const k = e.currentTarget.dataset.eqpOnglet; if (k === 'primes') { if (st.primes) { st.primes(); } return; } st.onglet = k; st.edit = null; if (st.onglet === 'planning') { chargerVue(); } rendre(); });
     on('[data-eqp-relire]', 'click', () => relireTout());
     on('[data-eqp-sel]', 'click', e => { st.sel = +e.currentTarget.dataset.eqpSel; st.tousProduits = false; rendre(); });

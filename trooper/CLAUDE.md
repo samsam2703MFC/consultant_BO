@@ -238,6 +238,47 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
   ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les liens Instagram et Facebook qu'on lui partage** (04/12/2026, Sam : « rajouter dans les attributs du community
+  manager agent : Faudrait mettre une option de pouvoir lui partager des liens Instagram ou fb ») : outil `lire_lien_social`
+  (`src/facebook.php`, fonction `facebook` « Posts Facebook et affiches »). Un post à imiter (« fais-en un comme ça »), à
+  commenter, un concurrent : le lien collé est vérifié AVANT tout appel (`tr_lien_social_valide` : http ou https, hôtes de
+  `TR_LIENS_SOCIAUX_HOTES` seulement, instagram.com, www.instagram.com, facebook.com, www.facebook.com, m.facebook.com,
+  fb.watch, fb.com ; ni identifiant ni port ; « https:// » ajouté s'il manque), puis lu par le module Social
+  (`GET /integration/liens?url=`, dépôt marketing, au même jeton que les autres appels de `tr_social`) : `lien` (réseau, genre
+  post / reel / page / autre, auteur, texte, titre, `lu` oembed / og / rien) et `analyse` (sujet, ton, mise en page, idée) ;
+  422 pour un lien que le module refuse, 502 s'il est illisible. Claude reçoit le texte (à ne JAMAIS recopier) et l'analyse,
+  pas l'adresse de l'image de l'autre compte (jamais reprise) ; sur demande, il propose un post à la manière de L'Atelier By,
+  au design system (`modele_visuel`, `essayer_visuel`, `preparer_post_facebook`). Le community manager le sait : une ligne de
+  `TR_FICHE_COMPETENCES` (sa fiche fait 4 300 caractères dans une question, 5 500 avec son rapport, coupe à 6 000) et son rôle
+  (`TR_ROLES` : « liens Instagram ou Facebook partagés »). Une question qui contient un tel lien va à lui tout de suite
+  (`TR_LIEN_SOCIAL_RE`, dans `tr_role_devine` avant les mots des autres postes : une adresse en /photos/ partait chez
+  l'assistant technique, fb.watch et fb.com chez personne). Une fiche déjà réécrite au back office garde sa version : la
+  ligne s'y ajoute par l'onglet « Ce qu'il sait faire » ou par `poste_savoir_faire`. Test : `e2e_trooper.php` (faux module
+  `tests/faux_social.php`, route `/integration/liens`).
+- **Les modèles de « Créer un post »** (04/12/2026, Sam : « faire dessiner les styles des modèles par le serveur » et « ajouter
+  un champ `modele` à `POST /integration/posts` ») : outil `modeles_post` (`GET /integration/modeles`, et avec `magasin` le
+  catalogue du magasin, `GET /integration/catalogue`) ; `preparer_post_facebook` accepte `modele` et ses champs (`produit`,
+  `remise`, `offre`, `prix_promo` → `prixPromo`, `du`, `au`, `phrase`, `photo`, `format`, `lien`) : le module Social écrit le
+  texte du modèle et dessine son visuel, un par magasin (son prix, sa langue), et applique les règles du modèle ; Pages des
+  magasins seulement, sans `texte` / `visuel` / `image`. `essai` : les textes et les visuels (réduits à 540 px) reviennent à
+  Claude, rien n'est créé (`tr_fb_preparer_modele`, `src/facebook.php`). Les règles du calendrier des franchisés (délai,
+  quota, jours, heures, validation) ne s'appliquent pas à ce chemin : c'est le PDG qui confirme. Le savoir-faire du community
+  manager (version 0) le dit. Test : `e2e_trooper.php` (faux module `tests/faux_social.php`).
+- **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
+  l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
+  le coût est 50 », règles du modèle sans validation du réseau, la voix et l'écrit) : `src/boutiques.php` et l'entrée de
+  SERVEUR À SERVEUR `public/trooper/api/boutique.php` (sans session ; jeton de service des portails `X-Service-Token`, le
+  même que Troop présente au module Social ; `X-Trooper: 1`). Le module Social l'appelle pour la boutique connectée à
+  « Créer un post » : `etat` (humeur de la boutique par la jauge du community manager, magasin par magasin, reconnu par son
+  nom ; portrait SVG ; phrase d'accueil sans Claude ; budget montré), `proposer` (genre proposer / message / autre : une
+  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec le seul outil `proposer_posts` ; Troop
+  propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
+  gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
+  par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`
+  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, 100) ÷ `boutique.coef` (2) = coût réel
+  au plus ; un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux.
+  Ces conversations ne comptent ni dans le plafond du PDG ni dans ceux des personnes. ElevenLabs n'est pas compté au
+  budget. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
@@ -606,6 +647,53 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
 
+- **Le Formateur dans les manuels et les vidéos** (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans la vidéo
+  et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée, puis « ouvrir aux franchisés », « ici » ;
+  puis la suite validée : « 1 oui, 2 A, 3 oui ») : `src/formateur.php`, `public/trooper/api/formateur.php` ; l'écran est
+  UN composant de Trooper, `public/trooper/formateur/formateur.js` et `.css` (`window.TrFormateur` : `monter(hôte)`,
+  `rendre`, `actualiser`, `ouvrir`, `fermer`, `dire`, `oublier` ; un hôte chargé avant lui attend dans
+  `window.TrFormateurAttente`), monté par trois écrans qui disent chacun où il est (`ou()`, une indication nettoyée par
+  `tr_formateur_page`, jamais un ordre) :
+  - le **catalogue des manuels** (`formation/public/formation/catalogue/catalogue.js`) : Médiathèque (`#/videos…`) et Manuel
+    opératoire (`#/m/operatoire…`) ;
+  - le **lecteur des vidéos du dashboard** (`panel/public/dashboard/tutos.js`, vue `lecteur`) : une colonne à droite de la
+    vidéo (`.tu-scene` / `.tu-trf`, la fenêtre s'élargit), ses liens `#/videos/v/<id>` rouvrent le lecteur sans perdre la
+    conversation ; la connexion est celle du catalogue (téléphone et mot de passe de l'ERP, dans la bulle) ;
+  - l'**onglet Manuel › Manuel opératoire de la tablette** (`formation/public/formation/sop/tablette.js`, vue `tablette`) :
+    en ligne sous la liste et sous la carte de l'étape, ouvert à droite (portrait : en bas), dans la langue de la tablette
+    (FR/NL, `langue` passée au prompt). Sur la tablette partagée **c'est la tablette qui parle** (Sam, « 2 A ») : la bulle
+    demande une fois le code PIN du magasin (route existante `sop/tablette/appareil/ouvrir`, l'appareil reçoit son jeton),
+    l'écran envoie TOUJOURS `X-Tablette` (`aucun` sans jeton) et `tr_formateur_identite` vérifie le jeton par l'API de la
+    Formation (`GET /formation/api/cockpit/formation/sop/tablette/appareil`), sans lire ses tables ; un jeton faux ou
+    `aucun` ne retombe JAMAIS sur une session personnelle de l'ERP ouverte dans le même navigateur. La tablette est une
+    personne de profil `tablette` (téléphone `tab:<id>`, cachée de la liste du back office). Conversation oubliée après
+    10 minutes sans toucher l'écran.
+  - **Qui** : une vraie connexion, toujours (`tr_formateur_identite`) — la session de Troop par l'ERP (la bulle propose le
+    téléphone et le mot de passe, `api/connexion.php`, réalm « auto »), ou le cookie du siège du cockpit (le PDG). Jamais le
+    « PDG sans connexion » d'avant l'ouverture : le catalogue est ouvert à tous les magasins.
+  - **Combien** : son budget à lui (`formateur.budget_personne` 0,50 € par personne et par jour, `formateur.budget_tablette`
+    0,50 € par tablette et par jour, `formateur.budget_reseau` 5 € par jour pour tous hors PDG, tablettes comprises ; back
+    office → Budget → « Le Formateur des manuels »), compté sur ses conversations
+    (type `formateur`, `tr_formateur_depense`), qui sortent des budgets de Troop (`tr_depense_personne`, `tr_depense_reseau`) ;
+    le PDG reste sur son plafond du jour. Vérifié avant chaque appel (`tr_boucle`, `refus`). Le reste de Troop ne s'ouvre pas
+    avec lui (budget des profils inchangé, 0 € par défaut). Il faut la fonction `formation_lire` à la personne.
+  - **Comment** : son prompt (`tr_formateur_systeme` : la fiche PARTAGÉE du poste et ses leçons partagées, à qui il parle,
+    bulle de 1 à 3 phrases, `[[ecran]]` pour le détail, `[[choix: …]]` pour 2 ou 3 suites, liens du catalogue seulement,
+    jamais d'invention), sa conversation (une par personne et par jour, neuve à 60 000 jetons, après 2 h ou au changement de
+    modèle), son modèle (`formateur.modele`, Sonnet 5.5), DEUX outils (`formation_lire` et `videos_chercher` : le registre des
+    vidéos du dashboard `panel/public/dashboard/videos/videos.json` et les vidéos filmées de `/formation/mediatheque/liste`).
+    Il écrit, il ne parle pas : pas de voix ElevenLabs ; le micro de la bulle est la dictée du navigateur.
+  - **Ce que la Formation montre hors du siège** (`TR_FORMATION_OUVERTE`, `tr_formation_ouverte`) : pour toute personne qui
+    n'est pas le PDG — dans le Formateur ET dans Troop —, `formation_lire` ne lit que le contenu des manuels (documents et
+    fiches, manuel, procédures, référentiel, recherche, Médiathèque) ; examens, suivi des personnes, carte des équipes du
+    réseau, tablettes, formation continue des boutiques restent au siège (refus en français). Les paramètres qui
+    désignent un magasin, une personne, une équipe ou un jeton (`tr_formation_parametres`) sont retirés de la requête
+    hors PDG : un chemin ouvert ne sert pas à lire l'équipe ou le suivi d'une boutique.
+  - Le flux (`api/formateur.php`, SSE) n'envoie à l'écran que question, texte, statut et fin ; `GET ?q=<id>` rend une de SES
+    questions au Formateur (l'écran la suit si le flux coupe). Test : `php trooper/tests/formateur.php` (63 vérifications ;
+    faux Claude : branche « Tu es le Formateur », et celle du résumé d'une vidéo du lecteur). Les trois écrans, de bout en
+    bout dans un navigateur : `node formation/docs/maquettes/formateur-trooper/code.cjs` (catalogue) et
+    `node formation/docs/maquettes/formateur-trooper/suite/code.cjs` (lecteur du dashboard, tablette).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

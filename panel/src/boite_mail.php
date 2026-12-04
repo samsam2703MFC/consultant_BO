@@ -7,8 +7,9 @@ declare(strict_types=1);
  *
  * La boîte e-mail du magasin (OVH, @atelierby.be), lue et écrite depuis le dashboard : les dossiers, la recherche,
  * l'e-mail ouvert et ses pièces jointes ; répondre, écrire, transférer depuis l'adresse du magasin ; les modèles de
- * réponse ; les messages automatiques (accusé de réception, relance d'une offre restée sans réponse, rappel la veille
- * d'une commande) ; un e-mail transformé en offre (Vendre › Offres), et l'offre renvoyée en PDF dans la réponse.
+ * réponse ; les messages automatiques (accusé de réception, rappel la veille d'une commande ; la relance d'une offre
+ * restée sans réponse est passée au Spécialiste vente le 04/12/2026, src/offres_agent.php) ; un e-mail transformé en
+ * offre (Vendre › Offres), et l'offre renvoyée en PDF dans la réponse.
  * Les protocoles : src/franchise/boite_protocole.php (IMAP, MIME, SMTP), testés par bin/tests_boite_mail.php.
  *
  * LES ACCÈS. Ceux de la boîte, jamais dans le code : `erp_cles`, portail `pil`, une ligne par valeur —
@@ -41,11 +42,14 @@ declare(strict_types=1);
  *   GET|POST /dashboard/boite/automatisations, POST …/automatisations/essai   Paramètres › Mails et automatisations
  *        (src/franchise/automatisations.php : le rappel la veille du retrait, par e-mail et SMS)
  *   POST /dashboard/boite/equipe {shop, action, nom, adresse, id}   l'équipe qui reçoit les fiches des promotions (17/11/2026)
+ *   GET|POST /dashboard/boite/offres-suivi, GET …/offres-suivi/fil   le Spécialiste vente de Troop dans Vendre › Offres
+ *        (src/offres_agent.php, 04/12/2026 : l'envoi des offres, les relances par SMS et e-mail, les réponses préparées)
  */
 
 require_once __DIR__ . '/boite_protocole.php';
 require_once __DIR__ . '/automatisations.php';
 require_once __DIR__ . '/boite_ia.php';         // les modes IA : briefing, pilote automatique, radar (21/11/2026)   // Paramètres › Mails et automatisations (16/11/2026) : ses routes sont celles de la boîte
+require_once __DIR__ . '/offres_agent.php';     // le Spécialiste vente de Troop dans Vendre › Offres : envoi, relances, réponses (04/12/2026)
 
 const BM_PREFIXE = '/dashboard/boite';
 const BM_IMAP_OVH = 'ssl0.ovh.net:993:ssl';
@@ -75,12 +79,14 @@ const BM_MODELES_BASE = [
         'corps' => "Bonjour {prenom},\n\nPetit rappel : votre commande est prévue demain, le {jour}. Tout est prêt de notre côté.\n\nÀ demain,\n{magasin}"],
 ];
 
-/** Les messages automatiques : la règle, ce qu'elle fait, son modèle de départ, son délai. Toutes éteintes au départ. */
+/**
+ * Les messages automatiques : la règle, ce qu'elle fait, son modèle de départ, son délai. Toutes éteintes au départ.
+ * « Relance d'une offre sans réponse » est passée au Spécialiste vente (src/offres_agent.php, 04/12/2026, Sam : une seule
+ * relance) : sa ligne reste en base (panel_boite_auto, regle « relance »), plus lue ; le journal garde ses envois.
+ */
 const BM_REGLES = [
     'accuse' => ['nom' => 'Accusé de réception', 'modele' => 'b-accuse', 'jours' => 3,
         'texte' => 'Répond à chaque nouvel e-mail reçu — une fois par expéditeur sur la période choisie ; jamais aux envois automatiques, aux listes, aux « ne pas répondre », ni à la boîte elle-même.'],
-    'relance' => ['nom' => 'Relance d’une offre sans réponse', 'modele' => 'b-relance', 'jours' => 3,
-        'texte' => 'Relance une fois le client d’une offre en cours, restée sans suite depuis le nombre de jours choisi (et dont l’événement n’est pas passé).'],
     'rappel' => ['nom' => 'Rappel la veille de la commande', 'modele' => 'b-rappel', 'jours' => 1,
         'texte' => 'Écrit au client d’une offre convertie en commande la veille du jour prévu.'],
 ];
@@ -105,6 +111,7 @@ function bmTables(): void
     Db::exec('CREATE TABLE IF NOT EXISTS panel_boite_etat (shop_id VARCHAR(16) NOT NULL PRIMARY KEY, uidvalidity BIGINT UNSIGNED NOT NULL,'
         . ' dernier_uid BIGINT UNSIGNED NOT NULL, maj_le DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     bmIaTables();
+    oaTables();
 }
 
 /* --- le compte et le verrou ------------------------------------------------------------------------------------- */
@@ -209,6 +216,7 @@ function bmRoute(string $method, string $path): ?array
         if ($sous === '/automatisations') { return $method === 'POST' ? amEcrire($shop, $c, $b) : amLire($shop, $c); }
         if ($method === 'POST' && $sous === '/automatisations/essai') { return amEssai($shop, $c, $b); }
         if ($method === 'POST' && $sous === '/equipe') { return amEquipeEcrire($shop, $c, $b); }
+        if (str_starts_with($sous, '/offres-suivi') && ($r = oaRoute($method, $sous, $shop, $c, $b)) !== null) { return $r; }
     } catch (BmRefus $e) {
         return bmErreur(401, 'Le serveur de la boîte refuse les accès gardés : le mot de passe a peut-être changé. Reliez la boîte à nouveau.', ['etat' => 'refusee']);
     } catch (RuntimeException $e) {
@@ -288,8 +296,9 @@ function bmDelier(string $shop): array
     $p = 'pil_boite_' . $shop . '_';
     foreach (['adresse', 'mot_de_passe', 'utilisateur'] as $k) { erpCleEcrire($p . $k, '', false, 'Boîte mail du magasin', 'pil'); }
     Db::exec('UPDATE panel_boite_auto SET actif = 0, maj_le = NOW() WHERE shop_id = ?', [$shop]);
+    Db::exec('UPDATE panel_offre_agent SET mode = 0, maj_le = NOW() WHERE shop_id = ?', [$shop]);   // le Spécialiste vente écrit depuis la boîte
     bmPoserSession($shop, null);
-    journalAdd('Magasin ' . $shop, 'Boîte mail', null, 'Boîte déliée (accès retirés, messages automatiques éteints)');
+    journalAdd('Magasin ' . $shop, 'Boîte mail', null, 'Boîte déliée (accès retirés, messages automatiques et Spécialiste vente éteints)');
     return ['ok' => true];
 }
 
@@ -654,7 +663,7 @@ function bmEnvoyer(string $shop, array $c, array $a, array $cc, string $objet, s
     if (!empty($opts['offre'])) {
         [$o, $code, $err] = ocMienne((int) $shop, (int) $opts['offre']);
         if ($o === null) { throw new RuntimeException('l’offre n° ' . (int) $opts['offre'] . ' ne se lit pas (' . $err . ')'); }
-        $r = ErpApi::brut('/offers/' . (int) $opts['offre'] . '/document?lang=' . (in_array($opts['langue'] ?? 'fr', ['fr', 'nl', 'en'], true) ? $opts['langue'] : 'fr'));
+        $r = ErpApi::brut('/offers/' . (int) $opts['offre'] . '/document?lang=' . (in_array($opts['langue'] ?? 'fr', ['fr', 'nl', 'en'], true) ? ($opts['langue'] ?? 'fr') : 'fr'));
         if ($r['code'] !== 200 || !str_starts_with((string) $r['corps'], '%PDF')) { throw new RuntimeException('TF Buddy ne rend pas le PDF de l’offre n° ' . (int) $opts['offre'] . ' (il faut un client et au moins un produit)'); }
         $pieces[] = ['nom' => 'Offre n° ' . (int) $opts['offre'] . '.pdf', 'type' => 'application/pdf', 'contenu' => (string) $r['corps']];
     }
@@ -769,11 +778,12 @@ function bmRegles(string $shop): array
 
 function bmAuto(string $shop): array
 {
-    $j = array_map(static fn ($r) => ['regle' => $r['regle'], 'nom' => BM_REGLES[$r['regle']]['nom'] ?? (AM_AUTOS[$r['regle']]['nom'] ?? $r['regle']), 'destinataire' => $r['destinataire'],
+    $j = array_map(static fn ($r) => ['regle' => $r['regle'], 'nom' => BM_REGLES[$r['regle']]['nom'] ?? (AM_AUTOS[$r['regle']]['nom'] ?? ($r['regle'] === 'relance' ? 'Relance d’une offre' : $r['regle'])), 'destinataire' => $r['destinataire'],
         'objet' => $r['objet'], 'le' => $r['envoye_le'], 'erreur' => $r['erreur']],
         Db::rows('SELECT * FROM panel_boite_journal WHERE shop_id = ? ORDER BY envoye_le DESC, id DESC LIMIT 40', [$shop]));
     $h = setting('boiteHorloge', []);
-    return ['regles' => bmRegles($shop), 'journal' => $j, 'horloge' => is_array($h) ? ($h['le'] ?? null) : null];
+    return ['regles' => bmRegles($shop), 'journal' => $j, 'horloge' => is_array($h) ? ($h['le'] ?? null) : null,
+        'note' => 'La relance d’une offre sans réponse est passée au ' . OA_POSTE['nom'] . ' de Troop : Vendre › Offres (SMS à 3 jours, e-mail à 7 jours).'];
 }
 
 function bmAutoEcrire(string $shop, array $b): array
@@ -817,7 +827,7 @@ function bmCron(): array
     @set_time_limit(280);
     bmTables();
     $rapport = [];
-    foreach (Db::rows('SELECT DISTINCT shop_id FROM panel_boite_auto WHERE actif = 1') as $r) {
+    foreach (Db::rows('SELECT DISTINCT shop_id FROM panel_boite_auto WHERE actif = 1 AND regle IN (' . implode(',', array_fill(0, count(BM_REGLES), '?')) . ')', array_keys(BM_REGLES)) as $r) {
         $shop = (string) $r['shop_id'];
         $c = bmCompte($shop);
         if ($c === null) { $rapport[$shop] = 'boîte non reliée'; continue; }
@@ -834,6 +844,8 @@ function bmCron(): array
     }
     // Les automatisations du magasin (Paramètres › Mails et automatisations) : le rappel la veille du retrait.
     try { $rapport['automatisations'] = amCron(); } catch (Throwable $e) { $rapport['automatisations'] = 'erreur : ' . $e->getMessage(); }
+    // Le Spécialiste vente dans Vendre › Offres (src/offres_agent.php) : chaque magasin qui l'a allumé.
+    try { $rapport['offres-suivi'] = oaCron(); } catch (Throwable $e) { $rapport['offres-suivi'] = 'erreur : ' . $e->getMessage(); }
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['boiteHorloge', json_encode(['le' => date('c'), 'rapport' => $rapport], JSON_UNESCAPED_UNICODE)]);
     return ['ok' => true, 'rapport' => $rapport];
 }
@@ -862,11 +874,10 @@ function bmTourner(string $shop, array $c): array
     foreach (bmRegles($shop) as $x) { if ($x['actif']) { $regles[$x['regle']] = $x; } }
     $vars = ['magasin' => $c['nom']];
     if (isset($regles['accuse'])) { $r['accuse'] = bmTournerAccuse($shop, $c, $regles['accuse'], $vars); }
-    if (isset($regles['relance']) || isset($regles['rappel'])) {
+    if (isset($regles['rappel'])) {
         $offres = bmOffres((int) $shop);
         if ($offres === null) { $r['offres'] = 'les offres ne se lisent pas'; }
         else {
-            $auj = date('Y-m-d');
             foreach ($offres as $o) {
                 $mail = strtolower(trim((string) ($o['client']['email'] ?? '')));
                 if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) { continue; }
@@ -874,14 +885,6 @@ function bmTourner(string $shop, array $c): array
                     'offre' => (string) $o['id'], 'total' => number_format((float) ($o['total'] ?? 0), 2, ',', ' ') . ' €',
                     'jour' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($o['jour'] ?? '')) ? date('d/m/Y', (int) strtotime($o['jour'])) : '', 'objet' => (string) ($o['nom'] ?? '')];
                 $dest = ['nom' => (string) ($o['client']['nom'] ?? ''), 'adresse' => $mail];
-                if (isset($regles['relance']) && $o['etat'] === 'cours') {
-                    $cree = substr((string) ($o['cree'] ?? ''), 0, 10);
-                    $jourOk = !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($o['jour'] ?? '')) || $o['jour'] >= $auj;
-                    if ($cree !== '' && $cree <= date('Y-m-d', strtotime('-' . $regles['relance']['jours'] . ' days')) && $jourOk) {
-                        $x = $regles['relance'];
-                        $r['relance'][] = bmAutoEnvoyer($shop, $c, 'relance', 'relance:' . $o['id'], $dest, bmRemplir($x['objet'], $v), bmRemplir($x['corps'], $v));
-                    }
-                }
                 if (isset($regles['rappel']) && $o['etat'] === 'conv' && ($o['jour'] ?? '') === date('Y-m-d', strtotime('+1 day'))) {
                     $x = $regles['rappel'];
                     $r['rappel'][] = bmAutoEnvoyer($shop, $c, 'rappel', 'rappel:' . $o['id'] . ':' . $o['jour'], $dest, bmRemplir($x['objet'], $v), bmRemplir($x['corps'], $v));

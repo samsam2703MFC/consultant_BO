@@ -15,7 +15,10 @@ ob_start(); // http_response_code() des lectures, sans en-têtes déjà partis
  * CSV et le document des objectifs (sans la fiche du magasin) ; puis les lectures avec un TF Buddy en doublure : le jour,
  * le mois (corrections faites plus tard, factures reportées), les objectifs (toujours avec le mois ; sans le compte du
  * magasin : refus). L'audit du 04/12/2026 : la TVA et le net du rapport (le bloc SUMMARY du CSV), pas ceux du résumé
- * (bloquant 3) ; le délai des CSV et « TF Buddy met trop de temps » au lieu de « HTTP 0 » (bloquant 2).
+ * (bloquant 3) ; le délai des CSV et « TF Buddy met trop de temps » au lieu de « HTTP 0 » (bloquant 2). Puis ses points
+ * Différent et Confort : le mode de remboursement en français (11), les factures reportées comptées comme TF Buddy (7),
+ * une lecture du mois refusée dite comme telle (9), le réseau (libellé, décimales, écart arrondi à zéro : 5, 6, 13), les
+ * pertes inconnues de l'efficacité (12).
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -109,6 +112,14 @@ verifie('TVA et net du résumé (TTC × taux chez TF Buddy) : pas repris sans le
     && $C['tvaDe'] === null && $C['tvaSans'] === 'rapport', json_encode($C['avant']));
 verifie('les nombres', $C['nCreees'] === 2 && $C['nAnnulees'] === 1);
 verifie('par mode : le nom, sinon le numéro', $C['modes'][0]['mode'] === 'Espèces' && $C['modes'][1]['mode'] === 'mode n° 9' && $C['modes'][0]['effet'] === -12.35);
+// TF Buddy rend le code, le nom vide (vraies données : « CASH », « CARD » à l'écran ; audit du 04/12/2026, 11).
+$md = static fn (array $r): string => rptRemboursement($r);
+verifie('par mode : le code de TF Buddy en français (CASH, CARD, WEBSHOP)', $md(['id_refund_payment_type' => 1, 'name' => '', 'code' => 'CASH']) === 'Espèces'
+    && $md(['id_refund_payment_type' => 2, 'name' => '', 'code' => 'card']) === 'Carte' && $md(['id_refund_payment_type' => 15, 'name' => 'Webshop', 'code' => 'WEBSHOP']) === 'Webshop');
+verifie('par mode : le numéro seul suffit ; le nom en polonais de TF Buddy ne passe pas', $md(['id_refund_payment_type' => 2, 'name' => '', 'code' => '']) === 'Carte'
+    && $md(['id_refund_payment_type' => 1, 'name' => 'Gotówka', 'code' => 'CASH']) === 'Espèces');
+verifie('par mode : un mode inconnu, son nom ou son code', $md(['id_refund_payment_type' => 7, 'name' => 'Bon cadeau', 'code' => 'VOUCHER']) === 'Bon cadeau'
+    && $md(['id_refund_payment_type' => 7, 'name' => '', 'code' => 'VOUCHER']) === 'VOUCHER');
 $P = rptCorrections(['sales_before_corrections' => 100, 'sales_after_corrections' => 95, 'correction_financials' => ['tax_before_corrections' => 5.66, 'net_after_corrections' => 89.62]]);
 verifie('ancienne forme : les champs à plat, le brut seul', $P['avant']['brut'] === 100.0 && $P['apres']['brut'] === 95.0 && $P['avant']['tva'] === null && $P['apres']['net'] === null && $P['creees']['brut'] === null && $P['modes'] === []);
 
@@ -237,9 +248,44 @@ verifie('mois : les corrections faites plus tard', $r['tard']['n'] === 1 && $r['
 verifie('mois : les factures reportées', $r['reports']['sortantes'][0]['vers'] === '2026-12' && $r['reports']['sortantes'][0]['brut'] === 184.5 && $r['reports']['entrantes'] === []);
 $r = lit('mois', ['mois' => $moisProchain]);
 verifie('mois : à venir → 400', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('mois', ['mois' => '2026-11']);
+verifie('mois : sans `summary`, les factures distinctes des lignes, les tickets inconnus', $r['reports']['compte']['sortantes'] === ['factures' => 1, 'tickets' => null, 'brut' => 184.5]
+    && $r['reports']['compte']['entrantes'] === ['factures' => 0, 'tickets' => null, 'brut' => 0.0], json_encode($r['reports']['compte']));
+verifie('mois : rien ne manque, pas de « pourquoi »', !isset($r['pourquoi']));
+// Une facture qui couvre deux mois de ventes : deux lignes, une facture (magasin 3, octobre 2026 : 25 lignes, 19 factures,
+// 40 tickets ; audit du 04/12/2026, 7). Le résumé de TF Buddy fait foi.
+$GLOBALS['rep']['GET /shops/3/reports/sales/monthly/invoice-period-transfers?month_year=2026-11'] = [200, ['success' => true, 'data' => [
+    'outgoing' => ['items' => [], 'summary' => ['invoices_count' => 0, 'transactions_count' => 0, 'gross_value' => 0]],
+    'incoming' => ['items' => [['id_invoice' => 7, 'invoice_number' => 'FV/2026/11/007', 'client_name' => 'Société Fictive Alpha', 'source_month' => '2026-10', 'target_month' => '2026-11', 'gross_value' => 100.0],
+        ['id_invoice' => 7, 'invoice_number' => 'FV/2026/11/007', 'client_name' => 'Société Fictive Alpha', 'source_month' => '2026-09', 'target_month' => '2026-11', 'gross_value' => 40.0],
+        ['id_invoice' => 8, 'invoice_number' => 'FV/2026/11/008', 'client_name' => 'Bureau Fictif Bêta', 'source_month' => '2026-10', 'target_month' => '2026-11', 'gross_value' => 60.5]],
+        'summary' => ['invoices_count' => 2, 'transactions_count' => 5, 'gross_value' => 200.5]]]]];
+$r = lit('mois', ['mois' => '2026-11']);
+verifie('factures reportées : trois lignes, deux factures et cinq tickets (le résumé de TF Buddy)', count($r['reports']['entrantes']) === 3
+    && $r['reports']['compte']['entrantes'] === ['factures' => 2, 'tickets' => 5, 'brut' => 200.5], json_encode($r['reports']['compte']));
+$P = $GLOBALS['rep']['GET /shops/3/reports/sales/monthly/invoice-period-transfers?month_year=2026-11'];
+unset($P[1]['data']['incoming']['summary']);
+verifie('factures reportées : sans résumé, les factures distinctes (deux, pas trois)', rptReportsCompte($P[1]['data']['incoming'], $r['reports']['entrantes']) === ['factures' => 2, 'tickets' => null, 'brut' => 200.5]);
 unset($GLOBALS['rep']['GET /shops/3/reports/sales/monthly/invoice-period-transfers?month_year=2026-11']);
 $r = lit('mois', ['mois' => '2026-11']);
 verifie('mois : une lecture manque, le reste est là', ($r['ok'] ?? false) && $r['reports'] === null && $r['tard'] !== null);
+verifie('…relue seule, pour dire pourquoi', in_array('/shops/3/reports/sales/monthly/invoice-period-transfers?month_year=2026-11', array_slice($GLOBALS['lus'], 3), true)
+    && isset($r['pourquoi']['reports']) && !isset($r['pourquoi']['tard']), json_encode([$GLOBALS['lus'], $r['pourquoi'] ?? null]));
+// Les corrections faites plus tard, refusées aux comptes (401, vraies données avec le compte du cockpit ; audit, 9).
+$tardCle = 'GET /shops/3/reports/sales/original-period-later-corrections?date_from=2026-11-01&date_to=2026-11-30';
+$tardRep = $GLOBALS['rep'][$tardCle];
+$GLOBALS['rep'][$tardCle] = [401, ['status' => 'error', 'description' => 'Token nieprawidłowy', 'code' => 'INVALID_TOKEN']];
+$r = lit('mois', ['mois' => '2026-11']);
+verifie('plus tard refusées (401) : dit comme un refus, le compte du magasin connecté', ($r['ok'] ?? false) && $r['tard'] === null
+    && $r['pourquoi']['tard']['refus'] === true && $r['pourquoi']['tard']['magasin'] === true && $r['pourquoi']['tard']['motif'] === null, json_encode($r['pourquoi'] ?? null));
+$GLOBALS['jeton'] = null;
+$r = lit('mois', ['mois' => '2026-11']);
+verifie('…sans le compte du magasin : refus, à connecter', $r['pourquoi']['tard']['refus'] === true && $r['pourquoi']['tard']['magasin'] === false);
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep'][$tardCle] = [500, ['status' => 'error', 'description' => 'Internal error']];
+$r = lit('mois', ['mois' => '2026-11']);
+verifie('plus tard en panne (500) : pas un refus, sa réponse', $r['pourquoi']['tard']['refus'] === false && str_starts_with((string) $r['pourquoi']['tard']['motif'], 'HTTP 500'), json_encode($r['pourquoi'] ?? null));
+$GLOBALS['rep'][$tardCle] = $tardRep;
 
 $ev = [['metric' => 'avg_ticket', 'unit' => 'amount', 'realized' => 12.4, 'target' => ['t1' => 13, 't2' => 12, 't3' => 11], 'level' => 'medium', 'source' => 'admin'],
     ['metric' => 'b2b_clients_count', 'unit' => 'count', 'realized' => 14, 'target' => ['t1' => 25, 't2' => 20, 't3' => 15], 'level' => 'bad', 'source' => 'consultant'],
@@ -266,16 +312,32 @@ $ins = ['period' => '2026-11', 'shop_count' => 8, 'metrics' => [
         'ranking' => [['label' => 'Magasin Fictif Sud', 'value' => 81651.72, 'is_current' => false]]],
     'avg_ticket' => ['label' => 'Average ticket', 'unit' => 'currency', 'your_value' => 13.1, 'network_avg' => 12.85, 'leader_value' => 15, 'your_rank' => 3, 'total_count' => 8, 'delta' => 0.25, 'delta_pct' => 1.9, 'ranking' => []],
     'shop_cost_pct' => ['label' => 'Shop cost', 'unit' => 'pct', 'your_value' => 14.2, 'network_avg' => 14.78, 'leader_value' => 12.9, 'your_rank' => 3, 'total_count' => 8, 'delta' => -0.58, 'delta_pct' => -3.9, 'ranking' => []]]];
+// Vu sur les vraies données (magasin 3, novembre 2026) : les articles par ticket, libellé en polonais, 4,46 contre 4,35 ;
+// et deux écarts que l'écran arrondit à zéro (« Clients pro − 0 », « Pertes + 0,0 pt » : audit du 04/12/2026, 5, 6, 13).
+$ins['metrics']['avg_products_per_transaction'] = ['label' => 'Śr. produktów na paragon', 'unit' => 'count', 'your_value' => 4.46, 'network_avg' => 4.35, 'leader_value' => 4.46, 'your_rank' => 1, 'total_count' => 4, 'delta' => 0.11, 'delta_pct' => 2.6];
+$ins['metrics']['b2b_clients_count'] = ['label' => 'B2B clients', 'unit' => 'count', 'your_value' => 12, 'network_avg' => 12.25, 'leader_value' => 18, 'your_rank' => 5, 'total_count' => 8, 'delta' => -0.25, 'delta_pct' => -2.0];
+$ins['metrics']['waste_pct'] = ['label' => 'Waste', 'unit' => 'pct', 'your_value' => 2.4, 'network_avg' => 2.37, 'leader_value' => 1.2, 'your_rank' => 3, 'total_count' => 8, 'delta' => 0.03, 'delta_pct' => 1.3];
+$ins['metrics']['employee_cost_pct'] = ['label' => 'Employee cost', 'unit' => 'pct', 'your_value' => 18.66, 'network_avg' => 18.6, 'leader_value' => 16.8, 'your_rank' => 6, 'total_count' => 8, 'delta' => 0.06, 'delta_pct' => 0.3];
 $GLOBALS['rep']['GET /panel/shops/3/insights?year=2026&month=11'] = [200, ['success' => true, 'data' => $ins]];
 $r = lit('reseau', ['mois' => '2026-11']);
 verifie('réseau : l’année et le mois demandés', $GLOBALS['lus'] === ['/panel/shops/3/insights?year=2026&month=11'], json_encode($GLOBALS['lus']));
-verifie('réseau : les mesures dans l’ordre, en français', ($r['ok'] ?? false) && array_column($r['mesures'], 'cle') === ['revenue', 'avg_ticket', 'material_cost_pct', 'shop_cost_pct'] && $r['mesures'][0]['nom'] === 'Chiffre d’affaires' && $r['magasins'] === 8, json_encode($r));
+verifie('réseau : les mesures dans l’ordre, en français', ($r['ok'] ?? false) && array_column($r['mesures'], 'cle') === ['revenue', 'avg_ticket', 'avg_products_per_transaction', 'b2b_clients_count', 'material_cost_pct', 'employee_cost_pct', 'shop_cost_pct', 'waste_pct']
+    && $r['mesures'][0]['nom'] === 'Chiffre d’affaires' && $r['magasins'] === 8, json_encode($r));
 $j = json_encode($r, JSON_UNESCAPED_UNICODE);
 verifie('réseau : ni le classement ni le nom d’un autre magasin', !str_contains($j, 'Fictif') && !str_contains($j, 'ranking') && !str_contains($j, 'is_current'));
 $x = array_column($r['mesures'], null, 'cle');
 verifie('réseau : un coût au-dessus de la moyenne est moins bien', $x['material_cost_pct']['bas'] && $x['material_cost_pct']['moinsBien'] && !$x['shop_cost_pct']['moinsBien']);
 verifie('réseau : un chiffre sous la moyenne est moins bien', $x['revenue']['moinsBien'] && !$x['avg_ticket']['moinsBien'] && $x['revenue']['unite'] === 'amount');
 verifie('réseau : le rang et l’écart', $x['revenue']['rang'] === 5 && $x['revenue']['sur'] === 8 && $x['revenue']['ecart'] === -1190.75 && $x['revenue']['ecartPct'] === -1.7 && $x['revenue']['leader'] === 81651.72);
+$a = $x['avg_products_per_transaction'];
+verifie('réseau : les articles par ticket en français, à une décimale (pas le libellé polonais de TF Buddy)', $a['nom'] === 'Articles par ticket' && $a['dec'] === 1 && $a['moi'] === 4.46
+    && $a['ecart'] === 0.11 && $a['ecartNul'] === false && $a['moinsBien'] === false && !str_contains($j, 'produktów'), json_encode($a, JSON_UNESCAPED_UNICODE));
+verifie('réseau : les autres nombres, sans décimale', $x['b2b_clients_count']['dec'] === 0 && $x['revenue']['dec'] === 0);
+verifie('réseau : un écart que l’écran arrondit à zéro n’est pas « moins bien » (− 0,25 client, + 0,03 pt de pertes)', $x['b2b_clients_count']['ecartNul'] && !$x['b2b_clients_count']['moinsBien']
+    && $x['waste_pct']['ecartNul'] && !$x['waste_pct']['moinsBien'], json_encode([$x['b2b_clients_count'], $x['waste_pct']]));
+verifie('réseau : + 0,06 pt s’écrit « + 0,1 pt » : un écart, moins bien pour un coût', !$x['employee_cost_pct']['ecartNul'] && $x['employee_cost_pct']['moinsBien']);
+verifie('réseau : l’arrondi de l’écran par unité', rptEcartNul(0.004, 'amount') && !rptEcartNul(0.005, 'amount') && rptEcartNul(0.049, 'pct') && !rptEcartNul(0.05, 'pct')
+    && rptEcartNul(0.49, 'count') && !rptEcartNul(0.5, 'count') && rptEcartNul(0.04, 'count', 1) && !rptEcartNul(0.05, 'count', 1));
 $GLOBALS['rep']['GET /panel/shops/3/insights?year=2026&month=10'] = [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']];
 $r = lit('reseau', ['mois' => '2026-10']);
 verifie('réseau : 422 → pas assez de données, sans erreur', ($r['ok'] ?? false) && $r['insuffisant'] === true && $r['mesures'] === [] && http_response_code() === 200, json_encode($r));
@@ -316,6 +378,17 @@ verifie('efficacité : la valorisation du panel (× 4,5 ; à 15 %)', $V['ok'] &&
 $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-02'] = [200, ['success' => true, 'data' => [mv('2026-01', 50000, 5000), mv('2026-02', 40000, 3000)]]];
 $r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-02']);
 verifie('efficacité : moins de trois mois → pas de valorisation ; N-1 illisible → sans', ($r['ok'] ?? false) && !$r['valorisation']['ok'] && $r['valorisation']['mois'] === 2 && $r['n1Lu'] === false && $r['mois'][0]['n1'] === null);
+// Les pertes : le résumé mensuel ne les donne pas toujours (vraies données : « — » chaque mois, « pertes 0,0 % » au total ;
+// audit du 04/12/2026, 12).
+$sansPertes = static fn (array $m): array => ['waste_cost' => null, 'waste_cost_share' => null] + $m;
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-06&date_to=2026-08'] = [200, ['success' => true, 'data' => [
+    $sansPertes(mv('2026-06', 50000, 5000)), $sansPertes(mv('2026-07', 40000, 3000)), mv('2026-08', 60000, 6000)]]];
+unset($GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2025-06&date_to=2025-08']);
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-06&date_to=2026-07'] = [200, ['success' => true, 'data' => [$sansPertes(mv('2026-06', 50000, 5000)), $sansPertes(mv('2026-07', 40000, 3000))]]];
+$r = lit('efficacite', ['du' => '2026-06', 'au' => '2026-07']);
+verifie('efficacité : aucun mois avec ses pertes → le total « — »', ($r['ok'] ?? false) && $r['total']['pertes'] === null && $r['mois'][0]['pertes'] === null, json_encode($r['total']));
+$r = lit('efficacite', ['du' => '2026-06', 'au' => '2026-08']);
+verifie('efficacité : les pertes sur les seuls mois qui les donnent (août : 3 %)', ($r['ok'] ?? false) && $r['total']['pertes'] === 3.0, json_encode($r['total']));
 $r = lit('efficacite', ['du' => '2026-05', 'au' => '2026-01']);
 verifie('efficacité : du après au → 400, rien lu', http_response_code() === 400 && $GLOBALS['lus'] === []);
 $r = lit('efficacite', ['du' => '2024-01', 'au' => '2026-01']);
@@ -353,6 +426,66 @@ http_response_code(200);
 verifie('route inconnue : 404', isset(rptRoute('GET', '/dashboard/rapports/annee')['error']) && http_response_code() === 404);
 verifie('rien ne s’écrit', isset(rptRoute('POST', '/dashboard/rapports/objectifs')['error']) && http_response_code() === 404);
 verifie('hors des rapports : rien', rptRoute('GET', '/dashboard/factures/compte') === null);
+
+// Décision 04 de l'audit du 04/12/2026 (`docs/maquettes/decisions-audit/04-…`) : le jour et le mois choisis gardés dans
+// l'adresse (?rj=, ?rm=, dashboard.js). Le vrai rapports.js, joué par node (window, document et le client de
+// tfb-magasin.js simulés ; une lecture ne répond jamais, l'écran reste « en lecture ») : le jour ou le mois donné au montage
+// est celui lu ; un jour ou un mois à venir est ignoré ; `onChoix` reçoit le choix de l'onglet ouvert, rien pour aujourd'hui.
+echo "Le jour et le mois dans l'adresse (décision 04)\n";
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('node est là', $node !== '');
+if ($node !== '') {
+    $h = tempnam(sys_get_temp_dir(), 'rpt04') . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm'), SRC = fs.readFileSync(process.argv[2], 'utf8');
+/** Un montage dans un contexte neuf (l'état du module est le sien) : [lectures, choix reçus, l'écouteur « change »]. */
+function monte(o) {
+  const lus = [], choix = [], ec = {};
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const el = () => ({ className: '', innerHTML: '', addEventListener(t, f) { ec[t] = f; }, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; } });
+  const window = { DashTfb: { esc, client: () => ({ entetes: () => Promise.resolve({}), LIEN: '', BOUTON: '', maj() {}, connecter() {},
+    attente: t => `<div class="cai-vide card">${esc(t)}</div>`, refus: t => `<p>${esc(t)}</p>`,
+    get: (p, prm) => { lus.push([p, Object.assign({}, prm)]); return new Promise(() => {}); } }) } };
+  const ctx = { window, document: { createElement: el, activeElement: null, body: el() }, URLSearchParams, setTimeout, clearTimeout, Promise, Date, Intl, console };
+  vm.runInNewContext(SRC, ctx);
+  window.DashRapports.racine('3', Object.assign({ apiBase: '/api', onChoix: c => choix.push(c) }, o));
+  return { lus, choix, ec, dernier: () => choix[choix.length - 1] };
+}
+const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const out = { auj: aujourdhui };
+let m = monte({ onglet: 'jour', intention: { date: '2026-11-28' } });
+out.jour = { lus: m.lus, choix: m.dernier() };
+m.ec.change({ type: 'change', target: { dataset: { champ: 'date' }, value: '2026-11-20' } });
+out.change = m.dernier();
+m.ec.change({ type: 'change', target: { dataset: { champ: 'date' }, value: aujourdhui } });
+out.retour = m.dernier();
+m = monte({ onglet: 'jour', intention: { date: '2099-01-01' } });
+out.avenir = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'mois', intention: { mois: '2026-10' } });
+out.mois = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'mois', intention: { mois: '2099-01' } });
+out.moisAvenir = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'periode', intention: { mois: '2026-10' } });
+out.periode = m.dernier();
+process.stdout.write(JSON.stringify(out));
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg(__DIR__ . '/../public/dashboard/rapports.js') . ' 2>&1'), true);
+    @unlink($h);
+    verifie('le harnais a tourné', is_array($r), 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : [];
+    $lu = fn (array $x) => $x['lus'][0] ?? null;
+    verifie('rj=2026-11-28 : le Jour lit le 28/11', $lu($r['jour'] ?? []) === ['/dashboard/rapports/jour', ['date' => '2026-11-28']], json_encode($r['jour'] ?? null));
+    verifie('… et le redit à l’adresse (rj, pas de rm)', ($r['jour']['choix'] ?? null) === ['rj' => '2026-11-28', 'rm' => null]);
+    verifie('un autre jour choisi : rj suit', ($r['change'] ?? null) === ['rj' => '2026-11-20', 'rm' => null], json_encode($r['change'] ?? null));
+    verifie('aujourd’hui choisi : plus de rj', ($r['retour'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['retour'] ?? null));
+    verifie('un jour à venir : ignoré, aujourd’hui lu, rien à l’adresse', $lu($r['avenir'] ?? []) === ['/dashboard/rapports/jour', ['date' => $r['auj'] ?? '']]
+        && ($r['avenir']['choix'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['avenir'] ?? null));
+    verifie('rm=2026-10 : le Mois lit octobre et le redit (rm)', $lu($r['mois'] ?? []) === ['/dashboard/rapports/mois', ['mois' => '2026-10']]
+        && ($r['mois']['choix'] ?? null) === ['rj' => null, 'rm' => '2026-10'], json_encode($r['mois'] ?? null));
+    verifie('un mois à venir : ignoré, le mois en cours lu', $lu($r['moisAvenir'] ?? []) === ['/dashboard/rapports/mois', ['mois' => substr((string) ($r['auj'] ?? ''), 0, 7)]]
+        && ($r['moisAvenir']['choix'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['moisAvenir'] ?? null));
+    verifie('Période : ni rj ni rm', ($r['periode'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['periode'] ?? null));
+}
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

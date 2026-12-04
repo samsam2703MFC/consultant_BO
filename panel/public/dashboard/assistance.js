@@ -33,7 +33,9 @@
   const BUREAU = ['.doc', '.docx', '.xls', '.xlsx', '.txt', '.zip'];
   const ACCEPTE = FICHIERS.concat(BUREAU).join(',');
   const FORMATS = 'JPEG, PNG, GIF, WebP, PDF, MP4, Word, Excel, texte ou ZIP';
-  const admis = f => FICHIERS.includes(f.type) || BUREAU.includes((String(f.name).match(/\.[^.]+$/) || [''])[0].toLowerCase());
+  // Une demande au réseau : la liste du panel, images, PDF et MP4 (audit fonctionnel du 04/12/2026, 7, Différent 6).
+  const FORMATS_RESEAU = 'JPEG, PNG, GIF, WebP, PDF ou MP4';
+  const admis = (f, reseau) => FICHIERS.includes(f.type) || (!reseau && BUREAU.includes((String(f.name).match(/\.[^.]+$/) || [''])[0].toLowerCase()));
   const FICHIER_MAX = 6 * 1024 * 1024;
   const PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];   // réduites, puis envoyées par le helpdesk (4 au plus)
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -110,16 +112,17 @@
   const choix = (f, v, L, vide, cls) => `<select class="field cai-sel ${cls == null ? 'ast-in' : cls}" data-f="${f}">${vide != null ? `<option value="">${esc(vide)}</option>` : ''}${L.map(o => `<option value="${esc(o.cle)}"${String(v) === String(o.cle) ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
   function pieces(L, quoi, id, ajout) {
     const l = L && L.length ? `<ul class="ast-pieces">${L.map(p => `<li><span>${esc(p.nom)}</span> <span class="cai-faible">${esc(taille(p.taille))}</span> <button type="button" class="linklike" data-act="piece" data-quoi="${quoi}" data-id="${id}" data-p="${p.id}">Ouvrir</button></li>`).join('')}</ul>` : '<p class="cai-faible ast-txt">Aucune pièce jointe.</p>';
-    const plus = ajout && (L || []).length < 10 ? `<label class="btn btn--sm ast-fic">Joindre un fichier<input type="file" hidden data-act="joindre" data-quoi="${quoi}" data-id="${id}" accept="${ACCEPTE}" multiple></label>
-      <span class="cai-aide">${FORMATS} · 6 Mo au plus · 10 fichiers par demande</span>` : '';
+    const R = quoi === 'reseau';
+    const plus = ajout && (L || []).length < 10 ? `<label class="btn btn--sm ast-fic">Joindre un fichier<input type="file" hidden data-act="joindre" data-quoi="${quoi}" data-id="${id}" accept="${R ? FICHIERS.join(',') : ACCEPTE}" multiple></label>
+      <span class="cai-aide">${R ? FORMATS_RESEAU : FORMATS} · 6 Mo au plus · 10 fichiers par demande</span>` : '';
     return l + (plus ? `<div class="ast-joindre">${plus}</div>` : '');
   }
   function aJoindre(compte) {
     const aide = st.onglet === 'demandes' && st.vue.demandes === 'nouvelle'
       ? `Photos JPEG, PNG ou WebP : 4 au plus, réduites, vues par le consultant · ${compte === 'cockpit' ? 'un autre fichier (PDF, vidéo, Word, Excel, texte, ZIP) demande le compte TF Buddy du magasin' : 'PDF, GIF, MP4, Word, Excel, texte ou ZIP : joints dans TF Buddy, 6 Mo au plus'}`
-      : FORMATS + ' · 6 Mo au plus · 10 fichiers';
+      : (st.onglet === 'reseau' ? FORMATS_RESEAU : FORMATS) + ' · 6 Mo au plus · 10 fichiers';
     return `<div class="ast-f ast-large"><span class="cai-lab">Photos et pièces jointes</span>
-      <div class="ast-joindre"><label class="btn btn--sm ast-fic">Choisir des fichiers<input type="file" hidden data-act="ajouter" accept="${ACCEPTE}" multiple></label>
+      <div class="ast-joindre"><label class="btn btn--sm ast-fic">Choisir des fichiers<input type="file" hidden data-act="ajouter" accept="${st.onglet === 'reseau' ? FICHIERS.join(',') : ACCEPTE}" multiple></label>
       <span class="cai-aide">${aide}</span></div>
       ${st.fichiers.length ? `<ul class="ast-pieces">${st.fichiers.map((f, i) => `<li><span>${esc(f.nom)}</span> <span class="cai-faible">${esc(taille(f.taille))}</span> <button type="button" class="linklike" data-act="retirer" data-i="${i}">Retirer</button></li>`).join('')}</ul>` : ''}</div>`;
   }
@@ -403,11 +406,11 @@
     });
   }
   /** Les fichiers choisis (FileReader), contrôlés avant tout envoi : type, 6 Mo, 10 au plus ; les photos réduites. */
-  function lireFichiers(liste, deja) {
+  function lireFichiers(liste, deja, reseau) {
     const L = Array.from(liste || []);
     const refus = [];
     const ok = L.filter(f => {
-      if (!admis(f)) { refus.push(f.name + ' (format refusé)'); return false; }
+      if (!admis(f, reseau)) { refus.push(f.name + ' (format refusé)'); return false; }
       if (f.size > FICHIER_MAX && !PHOTOS.includes(f.type)) { refus.push(f.name + ' (plus de 6 Mo)'); return false; }
       return true;
     }).slice(0, Math.max(0, 10 - deja));
@@ -482,7 +485,7 @@
   }
   function joindre(quoi, id, liste) {
     const f = st.fiche[quoi === 'reseau' ? 'reseau' : 'demandes'];
-    lireFichiers(liste, (f && f.pieces || []).length).then(({ fichiers, refus }) => {
+    lireFichiers(liste, (f && f.pieces || []).length, quoi === 'reseau').then(({ fichiers, refus }) => {
       if (!fichiers.length) { st.msg = { err: 'Aucun fichier joint' + (refus.length ? ' : ' + refus.join(', ') : '') + '.' }; rendre(); return; }
       st.msg = { texte: 'Envoi des fichiers à TF Buddy…' }; rendre();
       envoyerFichiers(quoi, id, fichiers).then(([n, ko]) => {
@@ -525,7 +528,7 @@
     if (t.dataset && (t.dataset.act === 'ajouter' || t.dataset.act === 'joindre')) {
       if (ev.type !== 'change') { return; }
       if (t.dataset.act === 'joindre') { joindre(t.dataset.quoi, +t.dataset.id, t.files); return; }
-      lireFichiers(t.files, st.fichiers.length).then(({ fichiers, refus }) => { st.fichiers = st.fichiers.concat(fichiers); st.msg = refus.length ? { err: 'Non retenus : ' + refus.join(', ') + '.' } : null; rendre(); });
+      lireFichiers(t.files, st.fichiers.length, st.onglet === 'reseau').then(({ fichiers, refus }) => { st.fichiers = st.fichiers.concat(fichiers); st.msg = refus.length ? { err: 'Non retenus : ' + refus.join(', ') + '.' } : null; rendre(); });
       return;
     }
     const f = t.dataset && t.dataset.f;

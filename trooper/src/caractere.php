@@ -76,8 +76,8 @@ const TR_ROLES = [
         "cockpit « Mon équipe », Formation (examens)", "heures face au budget (17 à 20 % du CA), formations réussies, postes à pourvoir", "dans le budget = H1–H2 ; hors budget = H4–H5"],
     'directeur-financier' => ['Directeur financier', 'MET-25', "ventes, chiffre d'affaires, marges, coûts, prix, budget de Troop",
         'cockpit ventes, marges, produits', "CA face à l'an passé, marge, panier moyen, dépenses", "CA de +10 % ou plus = H1 ; +0 à 10 % = H2 ; stable = H3 ; 0 à −10 % = H4 ; −10 % ou pire = H5"],
-    'community-manager' => ['Community manager', 'MET-26', "Facebook, Instagram, posts, commentaires, messages, avis Google",
-        'module Social, posts Facebook', "posts publiés, engagement, note Google, messages sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou messages en souffrance = H5"],
+    'community-manager' => ['Community manager', 'MET-26', "Facebook, Instagram, posts, liens Instagram ou Facebook partagés, commentaires, messages, avis Google",
+        'module Social, posts Facebook, liens partagés (lire_lien_social)', "posts publiés, engagement, note Google, messages sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou messages en souffrance = H5"],
     'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant",
         'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour",
         "panier et articles par ticket au-dessus des seuils du cockpit, rayons à jour = H1 ; sous le seuil critique = H5"],
@@ -122,6 +122,13 @@ const TR_ROLES_MOTS = [
     'assistant-direction' => '/\b(agenda|rendez-vous|rdv|rappel(le)?s?|r[ée]union|sms|e-?mails?|courriers?|dossier|organise\w*|t[aâ]ches?)\b/u',
 ];
 
+/**
+ * Un lien Instagram ou Facebook collé dans la question (04/12/2026, Sam : « pouvoir lui partager des liens Instagram ou
+ * fb ») : le community manager, avant les mots des autres postes (une adresse en /photos/ partait chez l'assistant
+ * technique, premier servi ; fb.watch et fb.com n'allaient à personne). Les hôtes de TR_LIENS_SOCIAUX_HOTES.
+ */
+const TR_LIEN_SOCIAL_RE = '~(?<![\w.\-])(?:https?://)?(?:(?:www\.|m\.)?(?:instagram|facebook)\.com|fb\.(?:watch|com))(?![\w\-])~iu';
+
 /** Le PDG demande-t-il de présenter les postes (« présente tes postes », « quels sont tes rôles », « ton équipe ») ? */
 function tr_presentation_demandee(string $texte): bool {
     $t = mb_strtolower($texte);
@@ -142,6 +149,7 @@ function tr_role_devine(string $texte): ?string {
     $t = mb_strtolower($texte);
     if (tr_presentation_demandee($texte)) return null;   // toute l'équipe, pas un poste
     if (preg_match('/\bpostes? (à|a) pourvoir\b/u', $t)) return 'recruteur';   // le « poste » d'un emploi, pas un post
+    if (preg_match(TR_LIEN_SOCIAL_RE, $t) && isset(tr_roles()['community-manager'])) return 'community-manager';   // un lien Instagram ou Facebook
     foreach (tr_roles_mots() as $role => $res) foreach ($res as $re) if (preg_match($re, $t)) return $role;   // mots du code + du back office
     return null;
 }

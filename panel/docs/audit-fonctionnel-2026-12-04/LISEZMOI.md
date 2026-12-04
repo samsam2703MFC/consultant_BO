@@ -38,7 +38,8 @@ puis `-apres`, prises au banc.
   chez TF Buddy. Une période finie ne se garde plus qu'une fois lue au moins 7 jours après sa fin ; avant, elle se
   relit au plus toutes les heures.
 - La même règle vaut pour les ventes gardées du panel et du N-1 (`shared/src/ventes_garde.php`, `ventesGardeValable` :
-  `pvMois`, `pvE`, `pvCa`, `vsP`, `vsA`, `vsPro`). Les lignes de tickets (`pvL`) restent gravées : une correction est un
+  `pvMois`, `pvE`, `pvCa`, `vsP`, `vsA`, `vsPro`), et, depuis les autres points, aux statistiques de ventes
+  (`svH`). Les lignes de tickets (`pvL`) restent gravées : une correction est un
   document à part, le ticket garde ses lignes.
 - Le CSV du mois a maintenant 120 s pour arriver, au lieu de 30.
 - Jour : la TVA et le net viennent du résumé du CSV du jour, au centime du PDF officiel (15 cas sur 15).
@@ -68,15 +69,68 @@ puis `-apres`, prises au banc.
 - Les modèles d'e-mail s'ouvrent : TF Buddy écrit le type en majuscules.
 - Le `login` n'est plus renvoyé à l'écran (Mon profil).
 
-## Reste à faire
+## Les autres points (04/12/2026)
 
-Les sections « Différent » et « Confort » de chaque rapport. Elles passent par une maquette avant/après avant d'être
-codées.
+Les sections « Différent » et « Confort » des sept rapports. Une ligne par point, avec le fichier et la capture, dans
+`autres/<n°>-<part>.md` ; les captures `autres/<n°>-<sujet>-avant.png` / `-apres.png` sont prises au banc.
 
-Le même défaut de cache reste dans `panel/src/stats_ventes.php` (`svGraveValide`, cache `svH`) : pas encore corrigé.
+| Part | Fait | Pas fait | À décider |
+|---|---|---|---|
+| 1. Rapports et relevés | 10 | 1 | 4 |
+| 2. Factures et Peppol | 15 | 0 | 1 |
+| 3. Ventes, caisse, commandes | 14 | 1 | 1 |
+| 4. Clients, bureaux, offres | 9 | 0 | 2 |
+| 5. Produits et production | 7 | 0 | 4 |
+| 6. Achats et stock | 13 | 3 | 2 |
+| 7. Équipe, marketing, réglages | 6 | 1 | 3 |
 
-À vérifier après la mise en ligne :
-- **Achats, variation des tarifs (fournisseur 700, magasin 3)** : si TF Buddy ne garde que la taille actuelle du colis
-  sur chaque prix, l'écran dira encore −50 %. Il faudrait alors que TF Buddy garde la taille du colis de chaque prix.
+Les « pas fait » des parts 1 (point 8), 3 (D6) et 6 (D3, D4) sont faits par la part 2 : l'en-tête commun des
+documents (`doc_magasin.php`) et la pièce composée complète (`facDocFacture`). Il reste :
+- **Assistance, un fichier par envoi** (part 7, C2) : gardé. L'écran prend plusieurs fichiers et les envoie l'un après
+  l'autre ; une seule requête porterait jusqu'à 60 Mo.
+
+**Mon équipe écrit avec le compte du magasin seul** (part 7). Un magasin sans compte TF Buddy connecté ne peut plus
+modifier son planning depuis le cockpit.
+
+## Les points à décider (04/12/2026)
+
+Sam : « ok fais tous les points à décider ». Chacun a sa maquette avant / après, l'option retenue et, s'il est codé, la
+capture du code : `panel/docs/maquettes/decisions-audit/<NN>-<sujet>/` (`planche.png`, `NOTE.md`, `code.png`). Les
+points 18 à 20 sont les restes ci-dessus.
+
+| N° | Part | Point | Retenu |
+|---|---|---|---|
+| 01 | 1 | Ventes du mois corrigées plus tard | Lien au Mois, s'il y en a ; Caisse filtrée sur ces corrections |
+| 02 | 1 | Langue des messages de TF Buddy | `Accept-Language: fr` sur les lectures (GET) seules : « Token nieprawidłowy » devient « Token invalide » |
+| 03 | 1 | Lien du Jour vers les Corrections | Gardé : seulement s'il y en a |
+| 04 | 1 | Jour et mois au rechargement | Dans l'adresse (`rj`, `rm`), seulement s'ils diffèrent d'aujourd'hui |
+| 05 | 2 | Émises et particuliers | Les entreprises seules, comme le panel ; une ligne grise compte les particuliers |
+| 06 | 3 | Quantité d'un produit à la pièce | Gardé : un entier (479 produits sur 488 non divisibles au magasin 3) |
+| 07 | 4 | Délai de paiement d'une entreprise | Montré, plus écrit : il se choisit à chaque facture différée, aucune route ne le prend |
+| 08 | 4 | Offre en retrait modifiée | Gardé : `''` et 0 (ni le panel ni la spécification n'envoient `null`) |
+| 09 | 5 | Détail des pertes | L'original de TF Buddy par défaut, « Notre version » à côté |
+| 10 | 5 | Planogramme (CSV) | Téléchargé sous son nom ; tout CSV se télécharge |
+| 11 | 5 | Pertes à l'ouverture | Gardé : « Ce mois » (TF Buddy ne compte pas les ventes du dernier jour d'une période) |
+| 12 | 5 | Original du PDF de plusieurs périodes | Pas ajouté : TF Buddy le fait sans le magasin, donc sans prix. Le prix entier des quiches corrigé dans le nôtre |
+| 13 | 6 | Demande d'achat globale | Les commandes clients (`order_by_client`) dans le besoin ; la demande globale reste en maquette |
+| 14 | 6 | `finalize-export` | Plus appelé pour une réclamation produit (le panel et la spécification le réservent au hors produit) |
+| 15 | 7 | Relevé de concurrent vide | Gardé : la recopie seule |
+| 16 | 7 | Nom du PDF des redevances | `Redevances_<n°>.pdf`, comme nos autres pièces |
+| 17 | 7 | Date d'un frais | Bornée à l'an prochain, le refus dit la date limite |
+| 18 | 6 | Maximum d'une réclamation | « au plus N » sous « Combien » (lecture `GET /fournisseurs/reclamation/plafond`) |
+| 19 | 6 | « Livrer à » du bon de commande | La rue du magasin ; l'adresse de facturation dans son encadré |
+| 20 | 3 | Payonic | Nommé, avec son total au résumé du jour |
+
+À dire à TF Buddy :
+- `/products/waste` ne compte pas les ventes du dernier jour de la période (un jour seul : 0 vendu).
+- Le PDF groupé de plusieurs périodes ignore le magasin : « Pas de prix » partout.
+- `/shops/{s}/products/{p}/waste` répond 500.
+- Leurs messages arrivent en polonais sans `Accept-Language` ; les erreurs de validation restent en polonais avec `fr`.
+
+## À vérifier après la mise en ligne
+
+- **Achats, variation des tarifs (fournisseur 700, magasin 3)** : vérifié le 04/12/2026, TF Buddy ne garde que la
+  taille actuelle du colis sur chaque prix. L'écran dit encore −50 %. Il faudrait que TF Buddy garde la taille du colis
+  de chaque prix.
 - **Liste des prix** : 1, 10 et 14 produits de l'original (magasins 2, 3, 4) ne sont pas dans `products/available`.
   Aucune route JSON ne donne la sélection du PDF : ce n'est pas corrigé.

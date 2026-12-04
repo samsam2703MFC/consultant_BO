@@ -6,7 +6,8 @@ declare(strict_types=1);
  * reprise de l'audit E ; panel/src/concurrents_tfb.php). Les COMMERCES SONT FICTIFS. La forme est celle des modèles du
  * panel TF Buddy (`CompetitorModel`, `CompetitorObservationModel`, `CompetitorObservationItemModel`). Il garde ses
  * écritures (banc-concurrents.json) ; GET /banc/concurrents-raz le remet à zéro. Lire : tout jeton ; modifier, supprimer :
- * le compte du magasin. Le concurrent 90 est d'un autre magasin (shop_id 4) : il ne doit jamais sortir.
+ * le compte du magasin. Le concurrent 90 est d'un autre magasin (shop_id 4) : il ne doit jamais sortir. Corriger un prix
+ * reprend aussi ma catégorie, mon produit, l'unité et la taille (04/12/2026, audit fonctionnel, 7, Différent 4).
  */
 
 function bancCnqFichier(): string { return sys_get_temp_dir() . '/banc-concurrents.json'; }
@@ -153,7 +154,16 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
         $id = (int) $x[2];
         if (!isset($E['i'][$id]) || (int) $E['i'][$id]['observation_id'] !== (int) $x[1]) { return [404, ['status' => 'error', 'description' => 'ITEM_NOT_FOUND']]; }
         if ($m === 'DELETE') { unset($E['i'][$id]); }
-        else { foreach (['name_raw', 'price', 'is_promo', 'promo_price', 'quality_score', 'notes'] as $k) { if (is_array($b) && array_key_exists($k, $b)) { $E['i'][$id][$k] = $b[$k]; } } }
+        else {
+            // Aussi ma catégorie, mon produit, l'unité et la taille (04/12/2026, audit fonctionnel, 7) ; le nom du produit
+            // relu dans les produits du banc, comme TF Buddy le rend (`my_product_name`).
+            foreach (['name_raw', 'price', 'is_promo', 'promo_price', 'quality_score', 'notes', 'my_category_id', 'unit_type', 'unit_size', 'my_product_id'] as $k) { if (is_array($b) && array_key_exists($k, $b)) { $E['i'][$id][$k] = $b[$k]; } }
+            if (is_array($b) && array_key_exists('my_product_id', $b)) {
+                $nom = null;
+                if ($b['my_product_id'] !== null && function_exists('bancProduits')) { foreach ((array) (bancProduits('GET', '/shops/3/products/available', [], null, true)[1] ?? []) as $p) { if ((int) ($p['id'] ?? 0) === (int) $b['my_product_id']) { $nom = $p['name'] ?? null; } } }
+                $E['i'][$id]['my_product_name'] = $nom;
+            }
+        }
         $E['ecrit'][] = [$m, $chem, $b];
         bancCnqEtat($E);
         return [200, ['success' => true]];
