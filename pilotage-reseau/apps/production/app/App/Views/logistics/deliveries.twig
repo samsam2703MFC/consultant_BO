@@ -1,18 +1,13 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Dostawy · potwierdzenia{% endblock %}
+{% block title %}Potwierdzenia dostaw{% endblock %}
 
 {% block page_heading %}
-    <div class="page-heading at-profit-head">
+    {# [458] Titre = étape = onglet (E-40) ; jour dans la bande « Dzień wysyłki » (E-22) ; sous-titre court en polonais (E-36). #}
+    <div class="page-heading">
         <div class="page-title">
-            <h3>Dostawy : potwierdzenia z tabletu kierowcy</h3>
-            <p class="text-subtitle text-muted">Dzień wysyłki {{ date|date('d.m.Y') }} : start i koniec trasy, przyjazd i zdjęcia przed rozładunkiem, dostawy potwierdzone (zdjęcia po, odbiorca, podpis, palety i ich numery), problemy, raport PDF trasy · Livraisons confirmées sur la tablette chauffeur</p>
-        </div>
-        <div class="d-flex gap-2 flex-wrap align-items-center">
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics/deliveries?date={{ prev }}" aria-label="Poprzedni dzień"><i class="bi bi-chevron-left"></i></a>
-            <form method="get" class="d-flex gap-2"><input type="date" class="form-control" name="date" value="{{ date }}" aria-label="Dzień wysyłki" onchange="this.form.submit()"></form>
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics/deliveries?date={{ next }}" aria-label="Następny dzień"><i class="bi bi-chevron-right"></i></a>
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics?date={{ date }}"><i class="bi bi-boxes"></i> Załadunek dnia</a>
+            <h3>Potwierdzenia dostaw</h3>
+            <p class="text-subtitle text-muted">Dostawy potwierdzone na tablecie kierowcy : odbiorca, podpis, zdjęcia, palety, problemy.</p>
         </div>
     </div>
 {% endblock %}
@@ -24,8 +19,9 @@
         <div><div class="at-sub">Dostarczono</div><strong class="fs-4 text-success">{{ totals.delivered }}</strong></div>
         <div><div class="at-sub">Problemy</div><strong class="fs-4 {{ totals.problems ? 'text-danger' : '' }}">{{ totals.problems }}</strong></div>
         <div><div class="at-sub">Bez potwierdzenia</div><strong class="fs-4">{{ totals.customers - totals.delivered - totals.problems }}</strong></div>
-        <p class="at-sub mb-0 ms-auto align-self-center" style="max-width: 420px">Tablet kierowcy : Tablety › Zarządzanie › Tablety → « Tablet kierowcy » z pojazdem, potem strona /tablet/driver na tablecie.
-            Kierowca wybiera się z listy (stanowisko « Kierowca-dostawca ») i wpisuje swój PIN ; « Skanuj QR trasy » + kod QR pojazdu poniżej otwiera trasę.</p>
+        <details class="at-sub mb-0 ms-auto align-self-center" style="max-width: 420px"><summary>Jak to działa</summary>
+            Tablet kierowcy : Tablety › Zarządzanie › Tablety → « Tablet kierowcy » z pojazdem, potem strona /tablet/driver na tablecie.
+            Kierowca wybiera się z listy (stanowisko « Kierowca-dostawca ») i wpisuje swój PIN ; « Skanuj QR trasy » + kod QR pojazdu poniżej otwiera trasę.</details>
     </div></div>
 
     {% macro stopRow(r, root) %}
@@ -60,7 +56,7 @@
             <div class="d-flex flex-wrap gap-2 align-items-center"><span class="badge bg-success">{{ t.delivered }}/{{ t.rows|length }} dostarczono</span>{% if t.arrived %} <span class="badge bg-info text-dark">{{ t.arrived }} na miejscu</span>{% endif %}{% if t.problems %} <span class="badge bg-danger">{{ t.problems }} problem(y)</span>{% endif %}
                 <a class="btn btn-sm btn-outline-primary" href="{{ root }}/logistics/deliveries/report.pdf?date={{ date }}&vehicle={{ t.id }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Raport trasy</a>
                 <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/logistics/deliveries/report.pdf?date={{ date }}&vehicle={{ t.id }}&lang=fr" target="_blank" rel="noopener">FR</a>
-                <figure class="at-tour-qr" title="Tablet kierowcy : po zalogowaniu (lista + PIN) « Skanuj QR trasy » otwiera ten pojazd i ten dzień">{{ t.tour_qr|raw }}
+                <figure class="at-tour-qr">{{ t.tour_qr|raw }}
                     <figcaption>QR trasy<br><span class="at-sub">tablet kierowcy</span></figcaption></figure></div>
         </div>
         <div class="card-body pt-0"><div class="table-responsive"><table class="table table-sm align-middle mb-0">

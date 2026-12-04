@@ -32,7 +32,7 @@ expectC(PageAccess::ceoMayWrite('/ajax/tasks/unblock/3/901') && PageAccess::ceoM
 // [283] Zadania w railu każdego profilu (także menu stanowiska bez tej pozycji).
 $keys = array_merge(...array_map(fn($s) => array_column($s['items'], 'key'), Rail::menu(['production' => null])));
 expectC(in_array('today', $keys, true) && !isset(Rail::ITEMS['my_tasks']) && Rail::ITEMS['today'][0] === 'Dzisiaj i zadania', '[286] Dzisiaj i zadania : jedna pozycja, zawsze w menu');
-expectC(Rail::itemFor('/my-tasks') === 'today' && Rail::itemFor('/tasks/required') === 'today' && Rail::itemFor('/control') === 'control', 'podświetlenie Dzisiaj i zadania, Kontrola');
+expectC(Rail::itemFor('/my-tasks') === 'today' && Rail::itemFor('/tasks/required') === 'today' && Rail::itemFor('/control') === 'team_tasks', 'podświetlenie Dzisiaj i zadania ; [457] Kontrola = widok Zadań zespołu');
 
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $source = getenv('TFB_TEST_SOURCE_DB') ?: 'erp';
@@ -99,8 +99,8 @@ try {
     expectC($a->canSee(4, '/dashboard') && $a->canSee(4, '/control') && $a->canSee(4, '/organization/execution') && !$a->canSee(4, '/settings') && !$a->canSee(4, '/organization/access'),
         'CEO widzi wszystko oprócz ustawień');
     expectC(!$a->canSee(2, '/control') && $a->canSee(1, '/control'), 'Kontrola : administrator i CEO');
-    expectC($a->homePath(4) === '/control' && !array_key_exists('settings', $a->railMenu(4)) && !array_key_exists('access', $a->railMenu(4))
-        && array_key_exists('control', $a->railMenu(4)) && array_key_exists('profitability', $a->railMenu(4)), 'CEO : start Kontrola, menu bez ustawień');
+    expectC($a->homePath(4) === '/organization/team-tasks?tab=dzis' && !array_key_exists('settings', $a->railMenu(4)) && !array_key_exists('access', $a->railMenu(4))
+        && array_key_exists('team_tasks', $a->railMenu(4)) && array_key_exists('profitability', $a->railMenu(4)), 'CEO : start Kontrola, menu bez ustawień');
     $menu = $a->sessionMenu(4);
     expectC($menu['label'] === 'CEO' && !$menu['can_switch'], 'CEO : etykieta pod imieniem, bez przełącznika');
     expectC($lock->blocking(4) === [], 'CEO : nigdy blokady');
@@ -108,7 +108,7 @@ try {
     // 2. Administrator : profil CEO pod awatarem.
     $m = $a->sessionMenu(1);
     expectC(array_column(array_slice($m['sessions'], 0, 2), 'profile') === ['admin', 'ceo'] && $m['sessions'][0]['current'], 'profile pod awatarem : Administrator (bieżący) i CEO, potem stanowiska');
-    expectC($a->switchSession(1, null, 'ceo') === '/control' && ViewSession::ceo(), 'profil CEO → Kontrola');
+    expectC($a->switchSession(1, null, 'ceo') === '/organization/team-tasks?tab=dzis' && ViewSession::ceo(), 'profil CEO → Kontrola');
     $prefixes = $access()->railPrefixes(1);
     expectC(($prefixes['/settings'] ?? null) === false && ($prefixes['/dashboard'] ?? null) === true && $access()->sessionMenu(1)['label'] === 'CEO', 'profil CEO administratora : menu bez ustawień');
     expectC($access()->canSee(1, '/settings'), 'administrator w profilu CEO : dostęp bez zmian');

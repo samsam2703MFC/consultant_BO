@@ -10,7 +10,8 @@
     const root = (app.dataset.root || '').replace(/\/$/, '');
     const tab = app.dataset.tab;
     const admin = app.dataset.admin === '1';
-    const canPay = app.dataset.pay === '1';   // [277] wynagrodzenie, rachunek, PESEL, adres, szablony umów
+    const canPay = app.dataset.pay === '1';
+    const canCreate = app.dataset.create === '1'; // [455] B-44 : akcja główna listy = Nowy pracownik   // [277] wynagrodzenie, rachunek, PESEL, adres, szablony umów
     const body = app.querySelector('[data-hr-body]');
     const dialog = document.querySelector('[data-hr-dialog]');
     const card = dialog.querySelector('[data-hr-card]');
@@ -46,12 +47,14 @@
                 <div class="hr-chips">${[['all', 'Wszyscy'], ...groups.map(g => ['g:' + g, g]), ['missing', 'Brak danych (' + k.missing + ')'], ['contract', 'Umowa się kończy'], ['retire', 'Emerytura ≤ 2 lata'], ['inactive', 'Nieaktywni']]
                     .map(([v, l]) => `<button type="button" class="hr-chip ${filter === v ? 'is-on' : ''}" data-filter="${esc(v)}">${esc(l)}</button>`).join('')}</div>
                 <span class="tm-spacer"></span><span class="hr-lock"><i class="bi bi-lock"></i> dane osobowe</span>
-                <button type="button" class="btn btn-primary btn-sm" data-quick>＋ Szybka notatka</button>
+                <button type="button" class="btn btn-light btn-sm" data-quick><i class="bi bi-plus-lg" aria-hidden="true"></i> Szybka notatka</button>
+                ${canCreate ? `<a class="btn btn-primary btn-sm" href="${root}/production-employees/new"><i class="bi bi-person-plus" aria-hidden="true"></i> Nowy pracownik</a>` : ''}
                 ${admin ? '<button type="button" class="btn btn-light btn-sm" data-csv><i class="bi bi-filetype-csv"></i> CSV</button>' : ''}</div>
             <div class="table-responsive at-card hr-card"><table class="table tm-table hr-table"><thead><tr><th>Pracownik</th><th>E-mail</th><th class="text-end">Telefon</th>
                 <th class="text-end">Zatrudniony · staż</th><th>Umowa</th><th class="text-end">Emerytura (rok, wiek)</th><th class="text-end">Urlop : zostało (${data.year})</th><th class="text-end">Dokumenty</th><th class="text-end">Notatki (mies.)</th></tr></thead>
                 <tbody data-rows></tbody></table></div>
-            <p class="hr-note">Klik w wiersz → karta pracownika. « brak » = do uzupełnienia. E-mail ten sam co w Czas pracy › E-maile pracowników.
+            <p class="hr-note">Klik w wiersz → karta pracownika (dane i umowy). « brak » = do uzupełnienia. E-mail ten sam co w Czas pracy › E-maile pracowników.
+                Dział, koszt pracodawcy i prawo do premii : <a href="${root}/production-employees">Pracownicy produkcji</a>.
                 Emerytura : data urodzenia + wiek emerytalny (${data.rules.retire_k} kobiety / ${data.rules.retire_m} mężczyźni, Ustawienia HR).</p>`;
         rows();
         body.querySelector('[data-q]').addEventListener('input', (e) => { q = e.target.value; rows(); });
@@ -161,7 +164,7 @@
                         <input class="form-control form-control-sm" type="file" name="file" accept="application/pdf,image/jpeg,image/png,.docx" required>
                         <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-upload"></i> Dodaj</button><span class="hr-msg" data-upmsg></span></form>
                     <p class="tm-sub">PDF, zdjęcie albo DOCX, do 8 MB — plik jest zaszyfrowany na serwerze.</p></div>
-            </div><div>${c.clock ? clockHtml(c.clock) : ''}<div class="hr-sec"><h5>Notatki <button type="button" class="btn btn-light btn-sm hr-quick-in" data-quick-card>＋ Szybka notatka</button></h5>
+            </div><div>${c.clock ? clockHtml(c.clock) : ''}<div class="hr-sec"><h5>Notatki <button type="button" class="btn btn-light btn-sm hr-quick-in" data-quick-card><i class="bi bi-plus-lg" aria-hidden="true"></i> Szybka notatka</button></h5>
                 <form class="hr-compose" data-note><textarea class="form-control" name="body" rows="3" maxlength="2000" placeholder="Nowa notatka…" required></textarea>
                     <div class="hr-compose-bar"><span class="hr-seg"><button type="button" class="is-on" data-vis="private">Prywatna</button><button type="button" data-vis="public">Publiczna</button></span>
                     <label class="tm-sub"><input type="checkbox" class="form-check-input" name="to_admin"> Wyślij do administratora</label><span class="tm-spacer"></span>
@@ -484,7 +487,7 @@
         body.innerHTML = `<div class="tm-bar"><div class="tm-nav"><button type="button" class="btn btn-light btn-sm" data-m="${shift(month, -1)}">‹</button>
                 <b class="hr-month">${esc(r.month_label)}</b><button type="button" class="btn btn-light btn-sm" data-m="${shift(month, 1)}">›</button></div><span class="tm-spacer"></span>
                 ${r.summary ? `<span class="tm-sub">podsumowanie wysłane ${d(r.summary.sent_at.slice(0, 10))} ${r.summary.sent_at.slice(11, 16)}${r.summary.auto ? ' (automatycznie)' : ''}</span>` : '<span class="tm-sub">podsumowanie : ostatniego dnia miesiąca o 18:00, e-mailem do administratora</span>'}
-                <button type="button" class="btn btn-primary btn-sm" data-quick>＋ Szybka notatka</button>
+                <button type="button" class="btn btn-primary btn-sm" data-quick><i class="bi bi-plus-lg" aria-hidden="true"></i> Szybka notatka</button>
                 ${admin ? `<button type="button" class="btn btn-light btn-sm" data-send ${c.all ? '' : 'disabled title="Brak notatek w tym miesiącu — nie ma czego wysłać."'}>Wyślij podsumowanie teraz</button>` : ''}</div>
             <div class="tm-kpis"><div class="tm-kpi"><small>Notatki w miesiącu</small><b>${c.all}</b><span>${c.people} os.</span></div><div class="tm-kpi"><small>Publiczne</small><b>${c.public}</b></div>
                 <div class="tm-kpi"><small>Prywatne</small><b>${c.private}</b><span>${admin ? 'wszystkie' : 'tylko Twoje'}</span></div><div class="tm-kpi"><small>Do administratora</small><b>${c.to_admin}</b></div>

@@ -68,8 +68,8 @@
     // Obliczenie w jednej linii : zamówienia + uzupełnienie = potrzeba → partie → do produkcji.
     function calc(r) {
         const parts = [];
-        if (r.orders > 0) parts.push(`🚚 ${q(r, r.orders)}`);
-        if (r.refill > 0) parts.push(`📦 ${q(r, r.refill)} (${t('calc_refill', {max: q(r, r.stock_max), available: q(r, r.available)})})`);
+        if (r.orders > 0) parts.push(`${t('col_orders')} ${q(r, r.orders)}`);
+        if (r.refill > 0) parts.push(`${t('col_refill')} ${q(r, r.refill)} (${t('calc_refill', {max: q(r, r.stock_max), available: q(r, r.available)})})`);
         if (!parts.length) {
             if (r.to_produce > 0) return `= ${q(r, r.to_produce)}`;
             return r.mode === 'MTS' && r.available !== null
@@ -128,7 +128,7 @@
                 <td><div class="input-group input-group-sm tfb-sheet-batch"><input class="form-control" inputmode="decimal" data-minutes value="${r.batch_minutes ?? ''}" placeholder="—" ${editable ? '' : 'disabled'}
                     aria-label="${esc(t('col_batch_minutes'))}"><span class="input-group-text">min</span></div>${r.batch ? '' : `<div class="small text-muted">${esc(t('no_batch'))}</div>`}</td>
                 <td class="text-end"><strong class="tfb-sheet-batches">${r.batches ?? (r.to_produce > 0 ? q(r, r.to_produce) : '—')}</strong>${split(r)}</td>
-                <td class="text-end">${r.hours > 0 ? fmt(r.hours, 1) + ' h' : '—'}${r.cobot_saved_h > 0.05 ? `<div class="small tfb-cobot-saved" title="${esc((r.cobots || []).join(', '))}">🤖 −${fmt(r.cobot_saved_h, 1)} h</div>` : ''}<div class="small text-muted" title="${esc(t('hours_' + r.hours_source + '_help'))}">${esc(t('hours_' + r.hours_source))}${days ? ' · ' + days : ''}</div></td>
+                <td class="text-end">${r.hours > 0 ? fmt(r.hours, 1) + ' h' : '—'}${r.cobot_saved_h > 0.05 ? `<div class="small tfb-cobot-saved" title="${esc((r.cobots || []).join(', '))}"><i class="bi bi-robot" aria-hidden="true"></i> −${fmt(r.cobot_saved_h, 1)} h</div>` : ''}<div class="small text-muted" title="${esc(t('hours_' + r.hours_source + '_help'))}">${esc(t('hours_' + r.hours_source))}${days ? ' · ' + days : ''}</div></td>
             </tr>`;
         }).join('');
         const total = Object.values(hoursOf).reduce((a, b) => a + b, 0);
@@ -140,7 +140,7 @@
             <div class="card"><div class="card-body pt-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0 tfb-week-table tfb-sheet">
                 <thead><tr><th>${esc(t('col_product'))}</th><th class="text-center">${esc(t('col_mode'))}</th><th class="text-end">${esc(t('col_stock'))}</th>
                     <th class="text-end" title="${esc(t('col_available_help'))}">${esc(t('col_available'))}</th><th>${esc(t('col_min'))}</th><th>${esc(t('col_max'))}</th>
-                    <th class="text-end">🚚 ${esc(t('col_orders'))}</th><th class="text-end">📦 ${esc(t('col_refill'))}</th><th class="text-end">${esc(t('col_to_produce'))}</th>
+                    <th class="text-end"><i class="bi bi-truck" aria-hidden="true"></i> ${esc(t('col_orders'))}</th><th class="text-end"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(t('col_refill'))}</th><th class="text-end">${esc(t('col_to_produce'))}</th>
                     <th title="${esc(t('col_batch_minutes_help'))}">${esc(t('col_batch_minutes'))}</th><th class="text-end">${esc(t('col_batches'))}</th>
                     <th class="text-end">${esc(t('col_hours'))}</th></tr></thead>
                 <tbody>${body || `<tr><td colspan="12" class="text-muted">${esc(t('empty'))}</td></tr>`}</tbody>

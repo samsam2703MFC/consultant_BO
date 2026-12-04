@@ -1,15 +1,23 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Pojazdy i pojemność{% endblock %}
+{% block title %}Pojazdy i kierowcy{% endblock %}
+
+{% block head %}
+<style>
+    .at-veh-id { margin-top: 6px; max-width: 420px; }
+    .at-veh-id summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+    .at-veh-id .form-label { font-size: 11.5px; margin-bottom: 2px; }
+</style>
+{% endblock %}
 
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Pojazdy i pojemność</h3>
-            <p class="text-subtitle text-muted">Miejsca paletowe, ładowność i godzina wyjazdu pojazdów przewoźników</p>
+            <h3>Pojazdy i kierowcy</h3>
+            <p class="text-subtitle text-muted">Pojazdy przewoźników : pojemność, wyjazd, kierowca i dane na CMR</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics"><i class="bi bi-stack"></i> Załadunek dnia</a>
+            <a class="btn btn-outline-primary" href="{{ root }}/logistics"><i class="bi bi-stack"></i> Plan dnia</a>
             <a class="btn btn-outline-primary" href="{{ root }}/logistics/tours"><i class="bi bi-signpost-split"></i> Trasy</a>
         </div>
     </div>
@@ -24,7 +32,7 @@
             <div><strong>Pojazd dodany{{ cv ? ' : ' ~ cv.regis_num : '' }}.</strong> Pojemność, kierowca i trasy są zapisane.
                 {% if created.problems %}<div class="text-danger mt-1">{% for p in created.problems %}{{ p }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
                 <div class="mt-1">Do uzupełnienia :
-                    <a href="{{ root }}/logistics/documents">QR trasy dla tabletu kierowcy</a>
+                    <a href="{{ root }}/logistics/deliveries">QR trasy dla tabletu kierowcy</a>
                     {% if cv and not cv.tours %} · <a href="{{ root }}/logistics/tours">trasa pojazdu</a>{% endif %}
                     · <a href="{{ root }}/workshop/execution#people">PIN i telefon kierowcy</a>
                     · <a href="{{ root }}/product-carriers">dane przewoźnika (CMR)</a></div>
@@ -38,7 +46,7 @@
             <form id="addVehicle" data-at-steps class="at-form-steps" autocomplete="off">
                 <section data-step="Przewoźnik i pojazd">
                     <h4 class="at-step-title">Przewoźnik i pojazd</h4>
-                    <p class="at-step-lead">Pojazd należy do przewoźnika z ERP (dane na CMR). Brak przewoźnika ? <a href="{{ root }}/product-carriers">Wysyłka › Przewoźnicy</a>.</p>
+                    <p class="at-step-lead">Pojazd należy do przewoźnika z ERP (dane na CMR). Brak przewoźnika ? <a href="{{ root }}/product-carriers">Przewoźnicy</a>.</p>
                     <div class="row g-3">
                         <div class="col-12 col-md-6"><label class="form-label" for="v_carrier">Przewoźnik *</label>
                             <select class="form-select" name="carrier_id" id="v_carrier" required>
@@ -113,8 +121,11 @@
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-header"><h4 class="card-title mb-0">Pojazdy</h4></div>
+    <div class="card" id="vehicles">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h4 class="card-title mb-0">Pojazdy{{ carrier_filter ? ' przewoźnika ' ~ carrier_filter.name : '' }}</h4>
+            {% if carrier_filter %}<a class="btn btn-sm btn-outline-secondary" href="{{ root }}/logistics/vehicles#vehicles">Wszyscy przewoźnicy</a>{% endif %}
+        </div>
         <div class="card-body pt-0">
             <div class="table-responsive">
                 <table class="table mb-0 at-logi-vehicles">
@@ -123,15 +134,35 @@
                     {% for v in vehicles %}
                         <tr data-vehicle="{{ v.id }}" class="{{ v.carrier_active ? '' : 'at-staff-inactive' }}{{ created is defined and created and created.id == v.id ? ' at-row-new' : '' }}">
                             <td><strong>{{ v.regis_num ?: '—' }}</strong><div class="at-sub">{{ v.carrier }}{{ v.driver ? ' · ' ~ v.driver : '' }}{% if v.id_driver %} <i class="bi bi-tablet" title="Kierowca z listy pracowników (tablet kierowcy)"></i>{% endif %}{{ v.carrier_active ? '' : ' · przewoźnik nieaktywny' }}</div>
-                                <div class="at-sub">{% if v.tours %}<i class="bi bi-signpost-split"></i> {{ v.tours|join(', ') }}{% else %}<a href="{{ root }}/logistics/tours">bez trasy</a>{% endif %}</div></td>
+                                <div class="at-sub">{% if v.tours %}<i class="bi bi-signpost-split"></i> {{ v.tours|join(', ') }}{% else %}<a href="{{ root }}/logistics/tours">bez trasy</a>{% endif %}</div>
+                                {# [458] Dawny formularz Przewoźnicy › Pojazdy › Edytuj : dane pojazdu i kierowcy (CMR), zapis przyciskiem wiersza. #}
+                                <details class="at-veh-id" data-identity {{ open_vehicle == v.id ? 'open' : '' }}>
+                                    <summary>Dane pojazdu i kierowcy</summary>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-12"><label class="form-label" for="vr{{ v.id }}">Nr rejestracyjny</label>
+                                            <input class="form-control form-control-sm" id="vr{{ v.id }}" name="regis_num" maxlength="60" value="{{ v.regis_num }}"></div>
+                                        <div class="col-6"><label class="form-label" for="vn{{ v.id }}">Imię kierowcy</label>
+                                            <input class="form-control form-control-sm" id="vn{{ v.id }}" name="driver_name" maxlength="100" value="{{ v.driver_name }}"></div>
+                                        <div class="col-6"><label class="form-label" for="vs{{ v.id }}">Nazwisko kierowcy</label>
+                                            <input class="form-control form-control-sm" id="vs{{ v.id }}" name="driver_surname" maxlength="100" value="{{ v.driver_surname }}"></div>
+                                        <div class="col-6"><label class="form-label" for="vp{{ v.id }}">Telefon</label>
+                                            <input class="form-control form-control-sm" id="vp{{ v.id }}" name="driver_phone" type="tel" maxlength="40" value="{{ v.driver_phone }}"></div>
+                                        <div class="col-6"><label class="form-label" for="ve{{ v.id }}">E-mail</label>
+                                            <input class="form-control form-control-sm" id="ve{{ v.id }}" name="driver_email" type="email" maxlength="120" value="{{ v.driver_email }}"></div>
+                                    </div>
+                                    <p class="at-sub mt-1 mb-0">{% if v.id_driver %}Kierowca z listy pracowników : PIN i telefon tabletu w <a href="{{ root }}/workshop/execution#people">karcie pracownika</a>. {% endif %}Zapisz przyciskiem wiersza.
+                                        · <a class="text-danger" href="{{ root }}/product-carrier-vehicles/{{ v.id }}/delete">Usuń pojazd</a></p>
+                                </details></td>
                             <td><input class="form-control form-control-sm at-logi-num" name="pallet_places" inputmode="numeric" value="{{ v.pallet_places }}" placeholder="{{ default_places }}" aria-label="Miejsca paletowe {{ v.regis_num }}"></td>
                             <td><input class="form-control form-control-sm at-logi-kg" name="max_load_kg" inputmode="numeric" value="{{ v.max_load_kg }}" placeholder="bez kontroli" aria-label="Ładowność {{ v.regis_num }}"></td>
                             <td><input class="form-control form-control-sm at-logi-time" type="time" name="departure_time" value="{{ v.departure_time }}" aria-label="Wyjazd {{ v.regis_num }}"><div class="at-sub">puste = {{ default_departure }}</div></td>
                             <td><select class="form-select form-select-sm at-logi-trips" name="trips_per_week" aria-label="Tras w tygodniu {{ v.regis_num }}">{% for n in 1..4 %}<option value="{{ n }}" {{ (v.trips_per_week ?? 1) == n ? 'selected' : '' }}>{{ n }}</option>{% endfor %}</select>
                                 {% if (v.trips_per_week ?? 1) > 1 %}<div class="at-sub">{{ (v.pallet_places ?: default_places) * v.trips_per_week }} m. / tydz.</div>{% endif %}</td>
                             <td class="text-center"><input type="checkbox" class="form-check-input" name="active" {{ v.active ? 'checked' : '' }} aria-label="W użyciu {{ v.regis_num }}"></td>
-                            <td><button type="button" class="btn btn-sm {{ v.configured ? 'btn-outline-primary' : 'btn-primary' }}" data-save>{{ v.configured ? 'Zapisz' : 'Ustaw pojemność' }}</button></td>
+                            <td><button type="button" class="btn btn-sm btn-outline-primary" data-save>{{ v.configured ? 'Zapisz' : 'Ustaw pojemność' }}</button>{% if not v.configured %}<div class="mt-1"><span class="tag-warn">bez pojemności</span></div>{% endif %}</td>
                         </tr>
+                    {% else %}
+                        <tr><td colspan="7" class="at-empty">{{ carrier_filter ? 'Ten przewoźnik nie ma jeszcze pojazdu — dodaj go formularzem powyżej.' : 'Brak pojazdów — dodaj pierwszy formularzem powyżej.' }}</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
@@ -155,7 +186,7 @@
                         <tr data-driver="{{ d.id }}">
                             <td><strong>{{ d.name }}</strong>{% if d.licence %}<div class="at-sub">prawo jazdy {{ d.licence }}</div>{% endif %}</td>
                             <td>{% if d.cooperation == 'zlecenie' %}<span class="at-pill at-pill-warn">Zlecenie</span>
-                                {% elseif d.cooperation == 'etat' %}<span class="at-pill at-pill-info">Etat · umowa o pracę</span>
+                                {% elseif d.cooperation == 'etat' %}<span class="at-pill">Etat · umowa o pracę</span>
                                 {% else %}<span class="at-pill">karta HR do uzupełnienia</span>{% endif %}
                                 {% if d.cooperation == 'zlecenie' and (d.contract_from or d.contract_to) %}<div class="at-sub">{{ d.contract_from ? d.contract_from|date('d.m.Y') : '?' }} – {{ d.contract_to ? d.contract_to|date('d.m.Y') : 'bez końca' }}</div>{% endif %}</td>
                             <td>{{ d.vehicles ? d.vehicles|join(', ') : '—' }}</td>
@@ -165,7 +196,7 @@
                                     {% if d.contract_doc %}<div class="at-sub at-drv-ok"><i class="bi bi-check2"></i> w karcie HR ({{ d.contract_doc|date('d.m.Y') }})</div>{% endif %}
                                     {% if d.contract_ending %}<div class="at-sub at-drv-bad"><i class="bi bi-exclamation-triangle"></i> umowa kończy się {{ d.contract_to|date('d.m.Y') }}</div>{% endif %}
                                     <div class="d-flex gap-1 flex-wrap mt-1"><a class="btn btn-sm btn-outline-primary" href="{{ root }}/logistics/drivers/{{ d.id }}/contract-docx">DOCX</a>
-                                    <button type="button" class="btn btn-sm btn-primary" data-contract-pdf="{{ d.id }}">Umowa zlecenia (PDF do karty HR)</button></div>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-contract-pdf="{{ d.id }}">Umowa zlecenia (PDF do karty HR)</button></div>
                                 {% elseif d.cooperation == 'etat' %}<span class="at-sub">umowa o pracę w karcie HR</span>
                                 {% else %}<span class="at-sub">—</span>{% endif %}</td>
                         </tr>
@@ -216,19 +247,27 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 (() => {
-    document.querySelectorAll('tr[data-vehicle]').forEach(row => row.querySelector('[data-save]').addEventListener('click', () => {
+    document.querySelectorAll('tr[data-vehicle]').forEach(row => {
+        // [458] Dane pojazdu i kierowcy : wysyłane tylko po zmianie (inaczej zapis pojemności ich nie dotyka).
+        const identity = row.querySelector('[data-identity]');
+        identity.addEventListener('input', () => { row.dataset.identityChanged = '1'; });
+        if (identity.open) row.scrollIntoView({block: 'center'});
+        row.querySelector('[data-save]').addEventListener('click', () => {
         const value = (n) => row.querySelector(`[name=${n}]`);
-        at.send(`/ajax/logistics/vehicles/${row.dataset.vehicle}`, 'PUT', {
+        const body = {
             pallet_places: value('pallet_places').value.trim() || value('pallet_places').placeholder,
             max_load_kg: value('max_load_kg').value.trim(),
             departure_time: value('departure_time').value,
             trips_per_week: value('trips_per_week').value,
             active: value('active').checked,
-        }).then(res => {
+        };
+        if (row.dataset.identityChanged) ['regis_num', 'driver_name', 'driver_surname', 'driver_phone', 'driver_email'].forEach(n => { body[n] = value(n).value.trim(); });
+        at.send(`/ajax/logistics/vehicles/${row.dataset.vehicle}`, 'PUT', body).then(res => {
             at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd'));
             if (res.ok) window.setTimeout(() => window.location.reload(), 500);
         });
-    }));
+        });
+    });
     // [309] Umowa zlecenia na przewóz : PDF do karty HR kierowcy.
     document.querySelectorAll('[data-contract-pdf]').forEach(b => b.addEventListener('click', () => {
         b.disabled = true;

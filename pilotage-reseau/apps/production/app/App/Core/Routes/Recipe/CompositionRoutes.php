@@ -3,10 +3,8 @@ use FastRoute\RouteCollector;
 
 return function(RouteCollector $r) {
 
-    $r->addRoute('GET', '/compositions', [
-        'controller' => App\Controllers\Web\Recipe\CompositionController::class,
-        'method'     => 'overview'
-    ]);
+    // [456] Liste : une seule page Receptury filtrée par type (formulaires et kalkulacja restent ici).
+    $r->addRoute('GET', '/compositions', ['redirect' => '/recipes?type=composition']);
 
     $r->addRoute('GET', '/compositions/new', [
         'controller' => App\Controllers\Web\Recipe\CompositionController::class,

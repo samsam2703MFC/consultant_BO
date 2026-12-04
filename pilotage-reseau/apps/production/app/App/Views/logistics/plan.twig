@@ -8,8 +8,10 @@
     <div class="page-heading at-profit-head">
         <div class="page-title">
             <h3><i class="bi bi-calendar-range"></i> Plan logistyki — {{ plan.params.weeks }} tygodni</h3>
-            <p class="text-subtitle text-muted">Palety klienta na tydzień : ten sam tydzień rok temu (N-1) × współczynnik, bez N-1 średnia z 3 miesięcy ;
-                zamówienia już złożone zamiast prognozy. Klientów przeciągasz na ciężarówki ; święta PL / BE (i DE na trasie : zakaz ruchu ciężarówek) oraz urlopy kierowców liczone same.</p>
+            {# [458] E-19 / E-52 : prognoza tygodni, nie przydział dnia (ten : Dzień wysyłki › Załadunek ciężarówki). #}
+            <p class="text-subtitle text-muted">Prognoza palet i ciężarówek na tygodnie. Przydział klientów do pojazdu na konkretny dzień : <a href="{{ root }}/logistics/loading">Załadunek ciężarówki</a>.</p>
+            <details class="at-sub"><summary>Jak liczona jest prognoza</summary>Palety klienta na tydzień : ten sam tydzień rok temu (N-1) × współczynnik, bez N-1 średnia z 3 miesięcy ;
+                zamówienia już złożone zamiast prognozy. Klientów przeciągasz na ciężarówki ; święta PL / BE (i DE na trasie : zakaz ruchu ciężarówek) oraz urlopy kierowców liczone same.</details>
         </div>
         <div class="lp-nav" data-nav></div>
     </div>

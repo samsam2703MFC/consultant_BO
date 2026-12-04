@@ -62,6 +62,15 @@ class LogisticsController extends BaseController
         }
         // « Dodaj pojazd » z listy przewoźnika : przewoźnik wybrany od razu.
         $data['preselect_carrier'] = (int) ($_GET['carrier'] ?? 0);
+        // [458] Jedna lista pojazdów (dawniej też Przewoźnicy › Pojazdy) : ?carrier= zawęża listę do przewoźnika,
+        // ?vehicle= otwiera dane pojazdu i kierowcy (dawny adres edycji pojazdu).
+        $data['carrier_filter'] = null;
+        if ($data['preselect_carrier'] > 0) {
+            $own = array_values(array_filter($data['vehicles'], fn($v) => (int) $v['id_carrier'] === $data['preselect_carrier']));
+            $data['carrier_filter'] = ['id' => $data['preselect_carrier'], 'name' => $own[0]['carrier'] ?? (array_column($data['carriers'], 'name', 'id')[$data['preselect_carrier']] ?? '')];
+            $data['vehicles'] = $own;
+        }
+        $data['open_vehicle'] = (int) ($_GET['vehicle'] ?? 0);
         $this->view('logistics/vehicles', $data);
     }
 

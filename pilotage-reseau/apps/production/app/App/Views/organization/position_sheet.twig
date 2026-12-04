@@ -13,7 +13,7 @@
             <a class="btn btn-outline-primary" href="{{ root }}/organization/positions"><i class="bi bi-arrow-left"></i> Stanowiska</a>
             <a class="btn btn-outline-primary" href="{{ root }}/organization/positions/{{ p.id }}/sheet.pdf?lang=pl" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF PL</a>
             <a class="btn btn-outline-primary" href="{{ root }}/organization/positions/{{ p.id }}/sheet.pdf?lang=fr" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF FR</a>
-            <button type="button" class="btn btn-primary" data-edit-toggle><i class="bi bi-pencil"></i> Edytuj kartę</button>
+            <button type="button" class="btn btn-outline-primary" data-edit-toggle><i class="bi bi-pencil"></i> Edytuj kartę</button>
         </div>
     </div>
 {% endblock %}
@@ -39,7 +39,7 @@
     </div>
 
     <div class="card">
-        <div class="card-header"><h4 class="card-title">Organizacja · Organisation</h4></div>
+        <div class="card-header"><h4 class="card-title">Organizacja</h4></div>
         <div class="card-body pt-0">
             <form id="sheetMeta" class="at-purch-form">
                 <label class="at-purch-label">Rodzaj · Type
@@ -48,7 +48,7 @@
                     <select class="form-select" name="group_id" data-nullable><option value="">— brak —</option>{% for g in groups %}<option value="{{ g.id }}" {{ p.id_group == g.id ? 'selected' : '' }}>{{ g.name_pl }}</option>{% endfor %}</select></label>
                 <label class="at-purch-label">Przełożony · Responsable
                     <select class="form-select" name="reports_to_id" data-nullable><option value="">— dyrekcja —</option>{% for o in positions %}{% if o.id != p.id %}<option value="{{ o.id }}" {{ p.id_reports_to == o.id ? 'selected' : '' }}>{{ o.name_pl }}</option>{% endif %}{% endfor %}</select></label>
-                <div class="at-purch-actions"><span></span><button class="btn btn-primary" type="submit">Zapisz</button></div>
+                <div class="at-purch-actions"><span></span><button class="btn btn-outline-primary" type="submit">Zapisz organizację</button></div>
             </form>
             <div class="row g-3 mt-1">
                 <div class="col-md-6">
@@ -64,7 +64,7 @@
     </div>
 
     <div class="card">
-        <div class="card-header"><h4 class="card-title">Pracownicy produkcji na stanowisku · Salariés de l’atelier</h4>
+        <div class="card-header"><h4 class="card-title">Pracownicy produkcji na stanowisku</h4>
             <p class="at-sub mb-0">Zaznacz osoby, które pracują na tym stanowisku (np. piekarze, kierowcy). Osoba ma jedno stanowisko.</p></div>
         <div class="card-body pt-0">
             <form id="sheetEmployees">
@@ -79,14 +79,14 @@
                         <span class="at-sub">Brak pracowników produkcji w ERP.</span>
                     {% endfor %}
                 </div>
-                <div class="mt-2"><button class="btn btn-primary btn-sm" type="submit">Zapisz osoby ({{ sheet.employees|length }})</button></div>
+                <div class="mt-2"><button class="btn btn-outline-primary btn-sm" type="submit">Zapisz osoby ({{ sheet.employees|length }})</button></div>
             </form>
         </div>
     </div>
 
     <div class="card">
         <div class="card-header d-flex justify-content-between flex-wrap gap-2 align-items-center">
-            <h4 class="card-title mb-0">Treść karty · Contenu de la fiche</h4>
+            <h4 class="card-title mb-0">Treść karty</h4>
             {% if sheet.manager_module and can_see('/workshop/manager') %}<a class="btn btn-sm btn-outline-primary" href="{{ root }}/workshop/manager"><i class="bi bi-person-badge"></i> Pełna karta z celami i premią</a>{% endif %}
         </div>
         <div class="card-body pt-0">

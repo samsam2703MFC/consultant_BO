@@ -55,14 +55,14 @@ final class TimeController extends BaseController
     /** [267] Koszty i premie : do odczytu (prawo « team_costs » — bramka uprawnień App). */
     public function costs()
     {
-        $this->page('costs', $this->teamCosts->view($this->seesAllBonuses()) + ['rules' => $this->time->rules()]);
+        $this->page('costs', $this->teamCosts->view($this->seesAllBonuses()) + ['rules' => $this->time->rules(), 'bonus_page' => $this->seesBonusPage()]);
     }
 
     public function costsData()
     {
         try {
             if (!$this->access->canSee($this->userId(), '/time/costs')) throw new CustomException('Brak dostępu do kosztów i premii.', 'errors', 403);
-            return $this->json(['data' => $this->teamCosts->view($this->seesAllBonuses())]);
+            return $this->json(['data' => $this->teamCosts->view($this->seesAllBonuses()) + ['bonus_page' => $this->seesBonusPage()]]);
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }
@@ -330,6 +330,19 @@ final class TimeController extends BaseController
     }
 
     /** [267] Administrator widzi premie zawsze ; w sesji « jako stanowisko » — tak jak to stanowisko (podgląd). */
+    /**
+     * [455] Audit UX (B-21) : premie grup i osób mają jedną stronę odniesienia, Premie zespołów. Kto ją widzi, dostaje tu link
+     * zamiast tych samych liczb ; kto jej nie widzi (kierownik produkcji, gdy administrator pokazuje mu premie), widzi je tutaj.
+     */
+    private function seesBonusPage(): bool
+    {
+        try {
+            return $this->access->canSee($this->userId(), '/staff/team-bonus');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     private function seesAllBonuses(): bool
     {
         return $this->access->isAdmin($this->userId()) && $this->access->viewPosition($this->userId()) === null;

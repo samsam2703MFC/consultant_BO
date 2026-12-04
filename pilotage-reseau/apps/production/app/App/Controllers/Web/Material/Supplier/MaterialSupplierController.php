@@ -20,7 +20,9 @@ class MaterialSupplierController extends BaseController
     #[Route('GET', '/benchmarks/competitors')]
     public function overview()
     {
-        $data['rows'] = $this->supplierService->getActive();
+        // [456] Filtre actifs / tous (?show=all) : le statut actif se gère dans la fiche du fournisseur.
+        $data['show_all'] = ($_GET['show'] ?? '') === 'all';
+        $data['rows'] = $this->supplierService->getForList($data['show_all']);
 
         $this->view("supplier/material/overview", $data);
     }

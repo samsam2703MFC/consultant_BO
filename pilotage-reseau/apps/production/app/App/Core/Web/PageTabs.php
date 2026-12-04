@@ -22,18 +22,13 @@ final class PageTabs
             ['/mail/settings', 'Ustawienia skrzynki', 'bi-envelope-at'],
             ['/mail/admin', 'Skrzynki użytkowników', 'bi-people'],
         ]],
-        // Zadania zespołu i « Kto co zrobił » (wykonanie zadań stanowisk) : jedna pozycja.
-        'team_tasks' => ['label' => 'Zadania zespołu', 'section' => 'Start', 'icon' => 'bi-people', 'tabs' => [
-            ['/organization/team-tasks', 'Zadania zespołu', 'bi-people'],
-            ['/organization/execution', 'Kto co zrobił', 'bi-clipboard-check'],
-            // [285] Raport stanowisk (makieta 39) — tylko administrator (zakładka ukryta innym przez uprawnienia).
-            ['/organization/position-report', 'Raport stanowisk', 'bi-bar-chart-line'],
-        ]],
+        // [457] Zadania zespołu : jeden ekran, widoki (Dziś, Zadania, Stanowiska × dni, Raport) jako zakładki strony (?tab=).
         // --- Analiza
         // Rentowność : pulpit, wynik grup (miesiąc), rentowność grup (tydzień), raport miesięczny, analiza sprzedaży.
         'profitability' => ['label' => 'Rentowność', 'section' => 'Analiza', 'icon' => 'bi-graph-up', 'tabs' => [
-            ['/dashboard', 'Pulpit', 'bi-speedometer2'],
-            ['/dashboard/results', 'Wynik grup : miesiąc', 'bi-bar-chart-steps'],
+            // [457] D-27 : etykieta zakładki = tytuł strony (h1).
+            ['/dashboard', 'Rentowność', 'bi-speedometer2'],
+            ['/dashboard/results', 'Wynik i produkcja grup', 'bi-bar-chart-steps'],
             ['/dashboard/groups', 'Rentowność grup : tydzień', 'bi-calendar-week'],
             ['/dashboard/monthly', 'Raport miesięczny', 'bi-file-earmark-bar-graph'],
             ['/finances/sales-analytics', 'Analiza sprzedaży', 'bi-bar-chart-line'],
@@ -81,8 +76,8 @@ final class PageTabs
         'team' => ['label' => 'Zespół', 'section' => 'Produkcja', 'icon' => 'bi-person-badge', 'tabs' => [
             ['/production-employees', 'Pracownicy produkcji', 'bi-person-badge'],
         ]],
-        // [262] Czas pracy : zatwierdzenie dnia (makieta 1), miesiąc i karty A4 (2), urlopy i dni wolne (3), nadgodziny (4) ;
-        // tablet biurowy (odbicia, podpis dnia wolnego) otwierany w nowej karcie.
+        // [262] Czas pracy : zatwierdzenie dnia (makieta 1), miesiąc i karty A4 (2), urlopy i dni wolne (3), nadgodziny (4).
+        // [455] « Otwórz tablet biurowy » tylko w grupie Tablety (audit UX : przycisk był w obu grupach).
         // [271] HR (makiety 36–38).
         'hr' => ['label' => 'HR', 'section' => 'Produkcja', 'icon' => 'bi-person-vcard', 'tabs' => [
             ['/hr', 'Pracownicy', 'bi-people', true],
@@ -98,12 +93,12 @@ final class PageTabs
             ['/time/leave', 'Urlopy i dni wolne', 'bi-calendar-heart'],
             ['/time/overtime', 'Nadgodziny', 'bi-hourglass-split'],
             ['/time/costs', 'Koszty i premie', 'bi-cash-coin'],
-            ['/tablet/office', 'Otwórz tablet biurowy', 'bi-box-arrow-up-right', false, 'blank'],
         ]],
-        // Tablety : zarządzanie (tablety, PIN, czas pracy), zatwierdzenia produkcji, zamówienia między grupami ;
+        // Tablety : zarządzanie (tablety, PIN), zatwierdzenia produkcji, zamówienia między grupami ;
         // przyciski otwierają tablety w nowej karcie.
         'tablets' => ['label' => 'Tablety', 'section' => 'Produkcja', 'icon' => 'bi-tablet', 'tabs' => [
-            ['/workshop/execution', 'Tablety, PIN, czas pracy', 'bi-tablet'],
+            // [455] Godziny pracy i karta A4 : tylko w Czas pracy (zakładka tutaj = link do Czas pracy › Miesiąc).
+            ['/workshop/execution', 'Tablety i PIN', 'bi-tablet'],
             ['/workshop/production-days', 'Zatwierdzenia produkcji', 'bi-check2-square'],
             ['/workshop/group-orders', 'Zamówienia między grupami', 'bi-arrow-left-right'],
             // [409] Tablet hali : kroki dnia grup i strefy sprzątania (droit « hala »).
@@ -141,10 +136,11 @@ final class PageTabs
             ['/products/export', 'Eksport produktów', 'bi-download'],
         ]],
         // Receptury : trois types de la même table, une barre d'onglets (la barre locale en double est retirée).
+        // [456] Une seule liste filtrée par type (/semi-products et /compositions y redirigent, voir ALIASES).
         'recipes' => ['label' => 'Receptury', 'section' => 'Produkt', 'icon' => 'bi-journal-text', 'tabs' => [
             ['/recipes', 'Produkty gotowe', 'bi-journal-text'],
-            ['/semi-products', 'Półprodukty', 'bi-diagram-2'],
-            ['/compositions', 'Kompozycje', 'bi-layers'],
+            ['/recipes?type=semi', 'Półprodukty', 'bi-diagram-2'],
+            ['/recipes?type=composition', 'Kompozycje', 'bi-layers'],
             ['/recipes/month', 'Przegląd miesiąca', 'bi-calendar2-check'],
         ]],
         // Nowe produkty : étapes (vue par défaut), liste, revue des lancements, karta technologiczna.
@@ -152,7 +148,7 @@ final class PageTabs
             ['/test-products/pipeline', 'Etapy', 'bi-kanban'],
             ['/test-products', 'Lista', 'bi-list-ul'],
             ['/test-products/new', 'Karta technologiczna', 'bi-file-earmark-text'],
-            ['/products/launches-review', 'Wprowadzenia (przegląd)', 'bi-rocket-takeoff'],
+            ['/products/launches-review', 'Wprowadzenia — przegląd miesiąca', 'bi-rocket-takeoff'],
         ]],
         'sop' => ['label' => 'Dokumentacja i SOP', 'section' => 'Produkt', 'icon' => 'bi-journal-check', 'tabs' => [
             ['/sop', 'Procedury (SOP)', 'bi-journal-check'],
@@ -161,7 +157,7 @@ final class PageTabs
         'composition' => ['label' => 'Skład i etykiety', 'section' => 'Produkt', 'icon' => 'bi-card-checklist', 'tabs' => [
             ['/materials/nutritional-values', 'Wartości odżywcze', 'bi-heart-pulse'],
             ['/settings/languages', 'Języki etykiet', 'bi-translate'],
-            ['/allergens/aliases', 'Alergeny (nazwy)', 'bi-exclamation-diamond'],
+            ['/allergens/aliases', 'Nazwy alergenów i surowców', 'bi-exclamation-diamond'],  // [454] jedna strona aliasów (A-17)
         ]],
         // Opakowania : kartony i palety, paleta mieszana, wagi produktów.
         'packaging' => ['label' => 'Opakowania', 'section' => 'Produkt', 'icon' => 'bi-recycle', 'tabs' => [
@@ -195,8 +191,6 @@ final class PageTabs
         'complaints' => ['label' => 'Reklamacje i zwroty', 'section' => 'Sprzedaż', 'icon' => 'bi-arrow-counterclockwise', 'tabs' => [
             ['/franchise-complaints', 'Reklamacje', 'bi-exclamation-triangle'],
             ['/client-complaints/to-ship', 'Zwroty do wysłania', 'bi-box-arrow-up'],
-            ['/client-complaints/pending-products', 'Oczekujące produkty', 'bi-hourglass-split'],
-            ['/client-complaints/pending-shipment', 'Oczekujące zwroty (wysyłka)', 'bi-truck'],
             ['/client-complaints/picking-list', 'Listy kompletacyjne', 'bi-list-check'],
             ['/client-complaints/shipping-documents', 'Dokumenty zwrotów', 'bi-file-earmark-text'],
         ]],
@@ -216,9 +210,9 @@ final class PageTabs
             ['/logistics', 'Plan dnia', 'bi-stack', true],   // /logistics/week, /vehicles, /tours : osobne strony
             ['/logistics/loading', 'Załadunek ciężarówki', 'bi-truck-flatbed'],
             ['/logistics/live', 'Ekran paletyzacji', 'bi-display'],
+            ['/logistics/notices', 'Powiadomienia klientów', 'bi-chat-dots'],
             ['/shipping/wizard', 'Wyślij dzień', 'bi-send-check'],
             ['/logistics/documents', 'Dokumenty dla kierowców', 'bi-printer'],
-            ['/logistics/notices', 'Powiadomienia klientów', 'bi-chat-dots'],
             ['/logistics/deliveries', 'Potwierdzenia dostaw', 'bi-clipboard2-check'],
         ]],
         // Ciężarówki : plan na 12 tygodni (prognoza palet, klienci na ciężarówkach, święta, urlopy kierowców) [200] i tydzień
@@ -250,10 +244,7 @@ final class PageTabs
             ['/payroll', 'Lista płac', 'bi-calculator', true],
             ['/payroll/settings', 'Ustawienia płac', 'bi-sliders'],
         ]],
-        'activity' => ['label' => 'Aktywność', 'section' => 'Administracja', 'icon' => 'bi-activity', 'tabs' => [
-            ['/organization/activity', 'Aktywność w ERP', 'bi-activity'],
-            ['/settings/page-usage', 'Licznik stron', 'bi-bar-chart'],
-        ]],
+        // [457] Aktywność w ERP i licznik stron : jeden ekran (widoki ?tab=), bez grupy zakładek.
         // Grupy w Ustawieniach (Rail::GROUP_PARENT) : komunikacja, wzory, ustawienia produkcji.
         // Komunikacja : kto dostaje jakie dokumenty, historia wiadomości, stan wysyłek (błędy, kolejki, ponów jedną pozycję).
         'communication' => ['label' => 'Komunikacja', 'section' => 'Ustawienia', 'icon' => 'bi-envelope', 'tabs' => [
@@ -282,30 +273,67 @@ final class PageTabs
         return isset($_GET['url']) ? '/' . trim((string) $_GET['url'], '/') : '/';
     }
 
-    /** Grupa strony (najdłuższe dopasowanie : ścieżka równa zakładce albo jej podstrona) albo null. */
-    public static function forPath(string $path): ?array
+    /**
+     * [456] Podstrony należące do zakładki z zapytaniem : dawne listy typów receptur (przekierowane na /recipes?type=…),
+     * których formularze i kalkulacje zostają pod starym adresem.
+     */
+    public const ALIASES = ['/semi-products' => '/recipes?type=semi', '/compositions' => '/recipes?type=composition'];
+
+    /** Zapytanie bieżącej strony (bez parametru trasy url). */
+    public static function currentQuery(): array
     {
+        $query = $_GET;
+        unset($query['url']);
+        return $query;
+    }
+
+    /**
+     * Grupa strony (najdłuższe dopasowanie : ścieżka równa zakładce albo jej podstrona) albo null. [456] Zakładka może mieć
+     * zapytanie (/recipes?type=semi) : wygrywa na swojej stronie, gdy zapytanie strony je zawiera ; ALIASES dopisują jej podstrony.
+     */
+    public static function forPath(string $path, ?array $query = null): ?array
+    {
+        $query ??= self::currentQuery();
         $best = null;
-        $bestLen = -1;
+        $bestScore = -1;
+        $active = null;
         foreach (self::GROUPS as $key => $group) {
             foreach ($group['tabs'] as $tab) {
                 if (($tab[4] ?? '') === 'blank') continue;
-                $url = $tab[0];
-                if (($path === $url || (empty($tab[3]) && str_starts_with($path, $url . '/'))) && strlen($url) > $bestLen) {
-                    $best = $key;
-                    $bestLen = strlen($url);
+                [$base, $tabQuery] = self::splitUrl($tab[0]);
+                $paths = [[$base, true]];
+                foreach (self::ALIASES as $alias => $target) if ($target === $tab[0]) $paths[] = [$alias, false];
+                foreach ($paths as [$p, $own]) {
+                    if (!($path === $p || (empty($tab[3]) && str_starts_with($path, $p . '/')))) continue;
+                    $bonus = 0;
+                    if ($own && $tabQuery) {
+                        // Zakładka z zapytaniem : tylko jej własna strona z tym samym zapytaniem.
+                        if ($path !== $p || array_diff_assoc($tabQuery, array_map('strval', array_filter($query, 'is_scalar'))) !== []) continue;
+                        $bonus = 1;
+                    }
+                    $score = strlen($p) * 2 + $bonus;
+                    if ($score > $bestScore) {
+                        $best = $key;
+                        $bestScore = $score;
+                        $active = $tab[0];
+                    }
                 }
             }
         }
         if ($best === null) return null;
         $group = self::GROUPS[$best];
-        $active = null;
-        foreach ($group['tabs'] as $tab) {
-            if (($path === $tab[0] || (empty($tab[3]) && str_starts_with($path, $tab[0] . '/'))) && strlen($tab[0]) === $bestLen) $active = $tab[0];
-        }
         $group['key'] = $best;
         $group['tabs'] = array_map(fn(array $t) => ['url' => $t[0], 'label' => $t[1], 'icon' => $t[2], 'active' => $t[0] === $active, 'blank' => ($t[4] ?? '') === 'blank'], $group['tabs']);
         return $group;
+    }
+
+    /** @return array{0: string, 1: array<string, string>} ścieżka i zapytanie adresu zakładki */
+    private static function splitUrl(string $url): array
+    {
+        $parts = explode('?', $url, 2);
+        $query = [];
+        if (isset($parts[1])) parse_str($parts[1], $query);
+        return [$parts[0], array_map('strval', $query)];
     }
 
     /** Grupy, w których zakładki przenoszą dzień strony (?date=) : ten sam dzień na każdej zakładce. */
@@ -316,6 +344,9 @@ final class PageTabs
     {
         $group = self::forPath($path ?? self::currentPath());
         if ($group === null) return '';
+        // [458] Audit UX E-21 : Dzień wysyłki = jedna nawigacja, pasek etapów (AppExtension::shippingDaySteps) z tymi samymi
+        // stronami i etykietami ; grupa zostaje (rail, wyszukiwarka, pasek etapów), jej pasek zakładek nie jest rysowany.
+        if ($group['key'] === 'shipping_day') return '';
         $query = in_array($group['key'], self::DATED, true) && $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? '?date=' . $date : '';
         $e = fn(string $v) => htmlspecialchars($v, ENT_QUOTES);
         $links = '';

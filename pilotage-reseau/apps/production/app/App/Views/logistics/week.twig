@@ -34,16 +34,8 @@
             <strong class="at-tile-value">{{ t.runs }}</strong>
             <span class="at-tile-meta">{{ trucks|length|plural_pl('pojazd', 'pojazdy', 'pojazdów') }} · {{ t.places|number_format(0, ',', ' ') }} miejsc paletowych</span>
         </div>
-        <div class="at-tile {{ t.fill_pct is null ? '' : (t.fill_pct >= 85 ? 'at-tile-ok' : (t.fill_pct > 100 ? 'at-tile-danger' : 'at-tile-warn')) }}">
-            <span class="at-tile-label"><i class="bi bi-speedometer2"></i> Średnie wypełnienie</span>
-            <strong class="at-tile-value">{{ t.fill_pct is null ? '—' : t.fill_pct|number_format(0, ',', ' ') ~ ' %' }}</strong>
-            <span class="at-tile-meta">{{ t.loaded|number_format(0, ',', ' ') }} palet na {{ t.places|number_format(0, ',', ' ') }} miejscach</span>
-        </div>
-        <div class="at-tile {{ t.unassigned ? 'at-tile-danger' : 'at-tile-ok' }}">
-            <span class="at-tile-label"><i class="bi bi-exclamation-triangle"></i> Bez pojazdu</span>
-            <strong class="at-tile-value">{{ t.unassigned|number_format(0, ',', ' ') }} pal.</strong>
-            <span class="at-tile-meta">{{ t.unassigned_customers ? t.unassigned_customers|plural_pl('klient', 'klientów', 'klientów') ~ ' do przydzielenia' : 'wszyscy klienci mają pojazd' }}</span>
-        </div>
+        {# [458] E-32 : « Średnie wypełnienie » et « Bez pojazdu » ne sont plus en tuiles : ils sont dans le pied du tableau
+           (lignes « Bez pojazdu » et « Razem », colonne « Tydzień »). E-41 : la surcharge (> 100 %) testée avant « ≥ 85 % ». #}
     </div>
 
     <div class="card">
@@ -53,7 +45,7 @@
                 <li><span class="at-logi-sample is-low"></span>&lt; 50 %</li>
                 <li><span class="at-logi-sample is-mid"></span>50–85 %</li>
                 <li><span class="at-logi-sample is-full"></span>85–100 %</li>
-                <li><span class="at-logi-sample is-over"></span>przeładowany</li>
+                <li><span class="tag-stop">przeładowany</span> ponad 100 %</li>
             </ul>
         </div>
         <div class="card-body pt-0">
@@ -84,7 +76,7 @@
                                     {% if c %}
                                         <a class="at-logi-cell {{ m.fill_class(c.fill_pct, c.over)|trim }}" href="{{ root }}/logistics?date={{ d.date }}" title="{{ c.customers|join(', ') }} · wyjazd {{ c.departure|slice(0, 5) }}{{ c.weight_kg ? ' · ' ~ c.weight_kg|number_format(0, ',', ' ') ~ ' kg' : '' }}">
                                             <span class="at-logi-bar"><span style="width: {{ min(100, c.fill_pct ?? 0)|round(1) }}%"></span></span>
-                                            <span class="at-logi-value"><strong>{{ c.pallets|number_format(0, ',', ' ') }}{{ c.places ? ' / ' ~ c.places : '' }} pal.</strong> {{ c.fill_pct is null ? '' : c.fill_pct|number_format(0, ',', ' ') ~ ' %' }}</span>
+                                            <span class="at-logi-value"><strong>{{ c.pallets|number_format(0, ',', ' ') }}{{ c.places ? ' / ' ~ c.places : '' }} pal.</strong> {{ c.fill_pct is null ? '' : c.fill_pct|number_format(0, ',', ' ') ~ ' %' }}{% if c.over or (c.fill_pct is not null and c.fill_pct > 100) %} <span class="tag-stop">przeładowany</span>{% endif %}</span>
                                             <span class="at-sub">{{ c.customers|length|plural_pl('klient', 'klientów', 'klientów') }} · {{ c.departure|slice(0, 5) }}</span>
                                         </a>
                                     {% else %}
@@ -98,7 +90,7 @@
                             </td>
                         </tr>
                     {% else %}
-                        <tr><td colspan="{{ days|length + 2 }}" class="at-empty">Brak pojazdów z przydzielonymi klientami w tym tygodniu — przydziel klientów do tras w <a href="{{ root }}/logistics">Załadunku dnia</a>.</td></tr>
+                        <tr><td colspan="{{ days|length + 2 }}" class="at-empty">Brak pojazdów z przydzielonymi klientami w tym tygodniu — przydziel klientów do tras w <a href="{{ root }}/logistics">Planie dnia</a>.</td></tr>
                     {% endfor %}
                     </tbody>
                     <tfoot>
@@ -109,7 +101,7 @@
                                     {% if d.unassigned.customers %}<a class="text-danger" href="{{ root }}/logistics?date={{ d.date }}"><strong>{{ d.unassigned.pallets|number_format(0, ',', ' ') }} pal.</strong></a><div class="at-sub">{{ d.unassigned.customers|plural_pl('klient', 'klientów', 'klientów') }}</div>{% else %}<span class="at-sub">—</span>{% endif %}
                                 </td>
                             {% endfor %}
-                            <td class="text-end at-logi-sum">{{ t.unassigned ? t.unassigned|number_format(0, ',', ' ') ~ ' pal.' : '—' }}</td>
+                            <td class="text-end at-logi-sum">{% if t.unassigned %}<strong>{{ t.unassigned|number_format(0, ',', ' ') }} pal.</strong> <span class="tag-warn">do przydzielenia</span><div class="at-sub">{{ t.unassigned_customers|plural_pl('klient', 'klientów', 'klientów') }}</div>{% else %}—{% endif %}</td>
                         </tr>
                         <tr class="at-profit-total">
                             <th class="at-logi-name" scope="row">Razem</th>
@@ -121,12 +113,13 @@
                                     {% else %}<span class="at-sub">—</span>{% endif %}
                                 </td>
                             {% endfor %}
-                            <td class="text-end at-logi-sum"><strong>{{ t.fill_pct is null ? '—' : t.fill_pct|number_format(0, ',', ' ') ~ ' %' }}</strong></td>
+                            <td class="text-end at-logi-sum"><strong>{{ t.fill_pct is null ? '—' : t.fill_pct|number_format(0, ',', ' ') ~ ' %' }}</strong>{% if t.fill_pct is not null and t.fill_pct > 100 %} <span class="tag-stop">przeładowany</span>{% endif %}
+                                <div class="at-sub">{{ t.loaded|number_format(0, ',', ' ') }} / {{ t.places|number_format(0, ',', ' ') }} pal.</div></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
-            <p class="at-profit-note mb-0">Palety klienta liczone z zamówień dnia (kartony ÷ kartony na paletę z karty produktu, reszty na paletach mieszanych), pojazd z trasy klienta albo przydzielony na dzień w <a href="{{ root }}/logistics">Załadunku dnia</a>. Wypełnienie = palety ÷ miejsca paletowe pojazdu (<a href="{{ root }}/logistics/vehicles">Pojazdy i pojemność</a>). Kliknij dzień, aby zmienić przydział.</p>
+            <p class="at-profit-note mb-0">Palety klienta liczone z zamówień dnia (kartony ÷ kartony na paletę z karty produktu, reszty na paletach mieszanych), pojazd z trasy klienta albo przydzielony na dzień w <a href="{{ root }}/logistics">Planie dnia</a>. Wypełnienie = palety ÷ miejsca paletowe pojazdu (<a href="{{ root }}/logistics/vehicles">Pojazdy i pojemność</a>). Kliknij dzień, aby zmienić przydział.</p>
         </div>
     </div>
 </section>

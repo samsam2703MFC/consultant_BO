@@ -49,7 +49,8 @@
         }).join('') + (vehForm ? vehicleForm(false) : `<button type="button" class="tw-btn ghost sm" data-otw-vopen><i class="bi bi-plus-lg"></i> Dodaj pojazd</button>`)
             : vehicleForm(true);
         return `<p>${tabs}</p>
-            <p class="tw-lead"><b>Wysyłka ${esc(d.label)} · ${d.unassigned.length} ${tw.plural(d.unassigned.length, 'klient', 'klientów', 'klientów')} bez transportu.</b> Zaznacz klientów, potem wybierz pojazd po prawej.</p>
+            <p class="tw-lead"><b>Wysyłka ${esc(d.label)} · ${d.unassigned.length} ${tw.plural(d.unassigned.length, 'klient', 'klientów', 'klientów')} bez transportu.</b> Zaznacz klientów, potem wybierz pojazd po prawej.
+                <span class="tw-note">Kolejność rozładunku, przeniesienie między pojazdami, naczepa : <a href="${at.root}/logistics/loading?date=${encodeURIComponent(d.date)}">Załadunek ciężarówki</a> (ten sam przydział dnia).</span></p>
             <div class="otw-cols"><div>${clients}</div><div>${fleet}</div></div>
             <p class="otw-act"><button type="button" class="tw-btn" data-otw-assign ${!sel.length || !vehicle || busy ? 'disabled' : ''}>${sel.length && vehicle
                 ? `Przypisz ${sel.length} ${tw.plural(sel.length, 'klienta', 'klientów', 'klientów')} (${pal(add)}) do ${esc(d.fleet.find(v => v.id === vehicle)?.label || '')}` : 'Zaznacz klientów i pojazd'}</button></p>`;

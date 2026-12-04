@@ -2,25 +2,13 @@
 
     <div class="page-heading">
         <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Przewoźnik</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Przewoźnik
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
+            <h3>Edytuj przewoźnika</h3>
+            <p class="text-subtitle text-muted">Przewoźnicy · Dane na CMR : nazwa, adres siedziby, kontakt</p>
         </div>
         <section class="section">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Edytuj dane przewoźnika</h4>
+                    <h4 class="card-title">Dane przewoźnika</h4>
                 </div>
                 <div class="card-body">
 
@@ -104,7 +92,7 @@
                                 <div class="col-2"></div>
                                 <div class="col-8">
                                     <button class="btn btn-primary">Zapisz</button>
-                                    <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-secondary float-end">Powrót</a>
+                                    <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-outline-secondary float-end">Anuluj</a>
                                 </div>
                             </div>
                         </form>
@@ -113,13 +101,13 @@
                         <div class="row">
                             <div class="col-4"></div>
                             <div class="col-4">
-                                <div class="alert alert-danger text-center">Dostawca nie istnieje nie istnieje!</div>
+                                <div class="alert alert-danger text-center">Przewoźnik nie istnieje.</div>
                             </div>
                         </div>
                         <div class="row mt-4">
                             <div class="col-4"></div>
                             <div class="col-4 text-center">
-                                <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-secondary">Powrót</a>
+                                <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-outline-secondary">Wróć do listy</a>
                             </div>
                         </div>
                     <?php endif; ?>

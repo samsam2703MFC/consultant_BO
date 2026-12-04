@@ -27,7 +27,8 @@ $check(PageAccess::keyFor('/recipes') === 'products' && PageAccess::keyFor('/mat
 $tabs = fn(string $g) => array_column(PageTabs::GROUPS[$g]['tabs'], 1);
 $check($tabs('recipes') === ['Produkty gotowe', 'Półprodukty', 'Kompozycje', 'Przegląd miesiąca'] && !in_array('/materials/nutritional-values', array_column(PageTabs::GROUPS['materials']['tabs'], 0), true),
     'Receptury : 4 tabs ; nutritional values no longer under Zakupy');
-$views = ['App/Views/recipe/recipe/overview.view.php', 'App/Views/recipe/semi_product/overview.view.php', 'App/Views/recipe/composition/overview.view.php', 'App/Views/recipe/calculation.twig', 'App/Views/recipe/history.twig'];
+// [456] Les listes des semi-finis et compositions sont fusionnées dans recipe/overview (les vues supprimées sont ignorées).
+$views = array_filter(['App/Views/recipe/recipe/overview.view.php', 'App/Views/recipe/semi_product/overview.view.php', 'App/Views/recipe/composition/overview.view.php', 'App/Views/recipe/calculation.twig', 'App/Views/recipe/history.twig'], fn($f) => is_file(__DIR__ . '/../' . $f));
 $check(array_filter($views, fn($f) => str_contains((string) file_get_contents(__DIR__ . '/../' . $f), 'Typ receptury')) === [], 'recipes : the duplicate local tab bar is gone (5 views)');
 
 // Migration 262 : menus propres des postes.

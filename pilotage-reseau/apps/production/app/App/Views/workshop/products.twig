@@ -1,6 +1,6 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}{{ page_title ?? 'Karty produktów · Fiches produits' }}{% endblock %}
+{% block title %}{{ page_title ?? 'Karty produktów' }}{% endblock %}
 
 {% block head %}{% if tablet ?? false %}
 {# [431] Mode tablette (tablette de la Kierownik produkcji) : même assistant, sans menu, cibles tactiles ≥ 48 px. #}
@@ -25,8 +25,9 @@
 {% if tablet ?? false %}<nav class="tfb-tablet-bar"><a href="{{ root }}/tablet/quality">← Tablet jakości</a><span>Karty produktów — te same co w ERP</span></nav>{% endif %}
 <section class="section tfb">
     {# Application du module atelier : tout passe par l'API, rien n'est lu en base ici. #}
-    <div id="tfbProducts" class="tfb-app" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop" data-can-toggle="{{ can_toggle ? 1 : 0 }}"{% if start_view is defined %} data-start-view="{{ start_view }}"{% endif %} aria-live="polite">
-        <p class="text-muted">Wczytywanie… / Chargement…</p>
+    <div id="tfbProducts" class="tfb-app" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop" data-can-toggle="{{ can_toggle ? 1 : 0 }}"{% if start_view is defined %} data-start-view="{{ start_view }}"{% endif %}>
+        {# [456] Plus de région « live » sur toute l'application (chaque redessin était relu) ; les messages passent par ui.notify. #}
+        <p class="text-muted">Wczytywanie…</p>
     </div>
 </section>
 {% endblock %}

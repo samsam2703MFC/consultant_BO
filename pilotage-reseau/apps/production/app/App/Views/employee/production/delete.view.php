@@ -9,7 +9,7 @@
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
+                            <li class="breadcrumb-item"><a href="<?=ROOT?>/production-employees">Pracownicy produkcji</a></li>
                             <li class="breadcrumb-item active" aria-current="page">Pracownik
                             </li>
                         </ol>
@@ -40,15 +40,11 @@
                                 <div class="col-4"></div>
                                 <div class="col-4">
                                     <div class="row">
-                                        <label class="form-label" for="name">
-                                            Imie
-                                        </label>
+                                        <span class="form-label">Imię</span>
                                         <div class="form-control"><?=old_value('name', $row['name'])?></div>
                                     </div>
                                     <div class="row mt-3">
-                                        <label class="form-label" for="id_category">
-                                            Nazwisko
-                                        </label>
+                                        <span class="form-label">Nazwisko</span>
                                         <div class="form-control"><?=old_value('surname', $row['surname'])?></div>
                                     </div>
                                 </div>
@@ -56,7 +52,10 @@
                             <div class="row mt-4">
                                 <div class="col-2"></div>
                                 <div class="col-8">
-                                    <button class="btn btn-danger">Usuń</button>
+                                    <?php /* [455] Audit UX (B-42) : skutek usunięcia opisany przed przyciskiem. */ ?>
+                                    <p class="at-profit-note">Usunięcia nie można cofnąć : osoba znika z listy pracowników, z tabletu (logowanie PIN) i z premii zespołów.
+                                        Przy dłuższej nieobecności wystarczy odznaczyć « Aktywny » na <a href="<?=ROOT?>/production-employees">liście pracowników</a>.</p>
+                                    <button class="btn btn-danger" onclick="return confirm('Usunąć tego pracownika ? Tej operacji nie można cofnąć.')">Usuń na stałe</button>
                                     <a href="<?=ROOT?>/production-employees" role="button" class="btn btn-secondary float-end">Powrót</a>
                                 </div>
                             </div>

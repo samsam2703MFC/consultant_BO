@@ -14,7 +14,9 @@
     try { state = JSON.parse(document.getElementById('lgState').textContent || 'null'); } catch (e) { state = null; }
     const esc = at.esc;
     const fmt = (n, d) => Number(n || 0).toLocaleString('pl-PL', {maximumFractionDigits: d ?? 0});
-    const COLORS = ['#2E7D4F', '#1f4f7a', '#8D1D2C', '#C17A2A', '#6b4c9a', '#00838f', '#9c4a22', '#5d6d1e'];
+    // [458] Couleurs d'identification du client (pastille numérotée, case de la remorque) : même palette que Plan dnia,
+    // sans bleu (E-38), texte blanc ≥ 4,5:1 (E-53).
+    const COLORS = ['#8D1D2C', '#2E7D4F', '#7A5207', '#7c4d8a', '#a0522d', '#5c5852', '#6b5a1e', '#a8475a'];
     const color = (i) => COLORS[((i || 1) - 1) % COLORS.length];
     const hm = (s) => { const m = Math.max(0, Math.round(s / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
     const time = (iso) => (iso || '').slice(11, 16);
@@ -30,7 +32,7 @@
     const loadSum = (c) => {
         const f = c.load_final || {pallets: []};
         const heavy = f.pallets.reduce((m, p) => Math.max(m, p.kg), 0);
-        return `<span class="lg-load ${f.over ? 'is-over' : ''}">Teraz ≈ ${fmt((c.load_now || {}).kg)} kg na paletach · po zamówieniu ${f.pallets.length} pal. : najcięższa ${fmt(heavy)} kg, najwyższa ${meters(f.max_height_mm)}${f.over ? ` · ⚠ ${f.over} ponad limit` : ''}</span>`;
+        return `<span class="lg-load ${f.over ? 'is-over' : ''}">Teraz ≈ ${fmt((c.load_now || {}).kg)} kg na paletach · po zamówieniu ${f.pallets.length} pal. : najcięższa ${fmt(heavy)} kg, najwyższa ${meters(f.max_height_mm)}${f.over ? ` · <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${f.over} ponad limit` : ''}</span>`;
     };
     // Czas serwera (strefa ERP) : różnica z zegarem tabletu.
     const skew = state && state.now ? Date.parse(state.now.replace(' ', 'T')) - Date.now() : 0;
@@ -84,10 +86,10 @@
             <div class="lg-kpi ${T.missing ? 'is-alert' : 'is-done'}"><span>Brak — nie ma na stanie</span><strong class="${T.missing ? 'is-missing' : 'is-ok'}">${fmt(T.missing)} <small>kart.</small></strong>
                 <small>${T.missing ? 'do spakowania przed ' + esc(s.departure) + ' (tablet pakowania)' : 'wszystko jest na stanie albo na paletach'}</small></div></div>`;
         const alerts = s.alerts.length ? `<div class="lg-alerts">${s.alerts.map(a => a.type === 'no_pallet'
-            ? `<span class="lg-pill is-bad">⚠ ${esc(a.customer)} : jeszcze żadnej palety</span>`
+            ? `<span class="lg-pill is-bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${esc(a.customer)} : jeszcze żadnej palety</span>`
             : a.type === 'pallet_over'
-            ? `<span class="lg-pill is-bad" title="${esc(a.pallets.map(id => 'P' + id).join(', '))}">⚠ ${esc(a.customer)} : ${a.pallets.length === 1 ? 'P' + a.pallets[0] : a.pallets.length + ' ' + plural(a.pallets.length, 'paleta', 'palety', 'palet')} ponad limit — do ${fmt(a.kg)} kg · ${meters(a.height_mm)} (limit ${fmt(a.max_kg)} kg, ${meters(a.max_height_mm)})</span>`
-            : `<span class="lg-pill is-bad">⚠ ${esc(a.customer)} : ${fmt(a.cartons)} kart. nie ma na stanie (${a.products.map(esc).join(', ')}…)</span>`).join('')}</div>` : '';
+            ? `<span class="lg-pill is-bad" title="${esc(a.pallets.map(id => 'P' + id).join(', '))}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${esc(a.customer)} : ${a.pallets.length === 1 ? 'P' + a.pallets[0] : a.pallets.length + ' ' + plural(a.pallets.length, 'paleta', 'palety', 'palet')} ponad limit — do ${fmt(a.kg)} kg · ${meters(a.height_mm)} (limit ${fmt(a.max_kg)} kg, ${meters(a.max_height_mm)})</span>`
+            : `<span class="lg-pill is-bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${esc(a.customer)} : ${fmt(a.cartons)} kart. nie ma na stanie (${a.products.map(esc).join(', ')}…)</span>`).join('')}</div>` : '';
         const cards = s.clients.map(c => {
             const p = (v) => c.ordered ? Math.min(100, v / c.ordered * 100) : 0;
             const planned = Math.max(0, c.planned_pallets - c.pallets.length);
@@ -100,7 +102,7 @@
                 <span class="lg-pals">${c.pallets.map(x => `<span class="lg-pal ${x.open ? '' : 'is-closed'} ${over(x.load) ? 'is-over' : ''}" ${over(x.load) ? `title="${esc(overTxt(x.load))}"` : ''}><b>P${x.id}</b> ${x.cartons} kart.<small>${x.load ? esc(loadTxt(x.load)) + ' · ' : ''}${x.open ? 'w budowie' : 'zamknięta'}</small></span>`).join('')}
                     ${planned ? `<span class="lg-pal is-ghost">+${planned} ${plural(planned, 'planowana', 'planowane', 'planowanych')}</span>` : ''}</span>
                 ${c.ordered ? loadSum(c) : ''}
-                ${lines ? `<ul class="lg-miss">${lines}</ul>` : (c.left === 0 ? '<span class="lg-pill is-ok">✓ wszystko na paletach</span>' : '')}
+                ${lines ? `<ul class="lg-miss">${lines}</ul>` : (c.left === 0 ? '<span class="lg-pill is-ok"><i class="bi bi-check2" aria-hidden="true"></i> wszystko na paletach</span>' : '')}
                 <span class="lg-foot"><span>Zostało ${fmt(c.left)} : <b class="is-ready">${fmt(c.ready)} gotowe</b> · <b class="is-missing">${fmt(c.missing)} nie ma</b></span><span class="lg-go">Szczegóły ›</span></span>
             </button>`;
         }).join('');
@@ -112,14 +114,14 @@
         const c = state.clients.find(x => x.id === detail);
         const filters = {missing: ['Brakuje', l => l.on_pallet < l.ordered], pallet: ['Na paletach', l => l.on_pallet > 0], all: ['Wszystko', () => true]};
         const rows = c.lines.filter(filters[detailFilter][1]);
-        const state1 = (l) => l.on_pallet >= l.ordered ? '<span class="lg-pill is-ok">✓ na palecie</span>'
+        const state1 = (l) => l.on_pallet >= l.ordered ? '<span class="lg-pill is-ok"><i class="bi bi-check2" aria-hidden="true"></i> na palecie</span>'
             : (l.missing > 0 ? '<span class="lg-pill is-bad">brak — pakowanie</span>' : `<span class="lg-pill is-warn">${l.packed ? 'spakowane — połóż' : 'weź z magazynu'}</span>`);
         el.innerHTML = head + `<div class="lg-detail-head" style="--c:${color(c.n)}"><button type="button" class="btn btn-light" data-back>‹ Wszyscy klienci</button>
             <span class="lg-no">${c.n}</span><div><h3>${esc(c.name)}${c.town ? ' — ' + esc(c.town) : ''}</h3>
             <p class="at-sub mb-0">${c.lines.length} ${plural(c.lines.length, 'produkt', 'produkty', 'produktów')} · ${fmt(c.ordered)} kart. · ${c.vehicle ? esc(c.vehicle.label) : 'bez pojazdu'} · plan ${c.planned_pallets} pal.</p></div></div>
             <div class="lg-switch">${Object.entries(filters).map(([k, [label, f]]) => `<button type="button" class="${k === detailFilter ? 'is-on' : ''}" data-filter="${k}">${label} (${c.lines.filter(f).length})</button>`).join('')}
                 <span class="at-sub">${c.pallets.length ? 'Palety : ' + c.pallets.map(p => `<b>P${p.id}</b> ${p.cartons} kart.${p.load ? ' · ' + esc(loadTxt(p.load)) : ''}`).join(' · ') : 'Jeszcze żadnej palety'}</span></div>
-            <div class="lg-loads"><b>Palety po zamówieniu (waga i wysokość)</b>${(c.load_final || {pallets: []}).pallets.map((p, i) => `<span class="lg-pal ${over(p) ? 'is-over' : ''}" ${over(p) ? `title="${esc(overTxt(p))}"` : ''}><b>${i + 1}</b> ${fmt(p.cartons)} kart.<small>${esc(loadTxt(p))}${p.layers ? ' · ' + p.layers + ' ' + plural(p.layers, 'warstwa', 'warstwy', 'warstw') : ''}${over(p) ? ' · ⚠ ' + esc(overTxt(p)) : ''}</small></span>`).join('') || '<span class="at-sub">brak danych paletowych</span>'}</div>
+            <div class="lg-loads"><b>Palety po zamówieniu (waga i wysokość)</b>${(c.load_final || {pallets: []}).pallets.map((p, i) => `<span class="lg-pal ${over(p) ? 'is-over' : ''}" ${over(p) ? `title="${esc(overTxt(p))}"` : ''}><b>${i + 1}</b> ${fmt(p.cartons)} kart.<small>${esc(loadTxt(p))}${p.layers ? ' · ' + p.layers + ' ' + plural(p.layers, 'warstwa', 'warstwy', 'warstw') : ''}${over(p) ? ' · <i class=\"bi bi-exclamation-triangle\" aria-hidden=\"true\"></i> ' + esc(overTxt(p)) : ''}</small></span>`).join('') || '<span class="at-sub">brak danych paletowych</span>'}</div>
             <div class="card"><div class="table-responsive"><table class="table lg-table mb-0"><thead><tr><th>Produkt</th><th class="text-end">Zamówione</th><th class="text-end">Na palecie</th>
                 <th class="text-end">Na stanie</th><th class="text-end">Brak</th><th>Co zrobić</th></tr></thead><tbody>
                 ${rows.map(l => `<tr class="${l.missing ? 'is-missing' : ''}"><td><b>${esc(l.name)}</b><div class="at-sub">${esc(l.category || '')}${l.entered ? ' · tablet ' + fmt(l.entered) : ''}</div></td>
@@ -154,11 +156,13 @@
         }
         const overflow = Object.entries(v.overflow || {});
         const tabs = s.vehicles.map(t => `<button type="button" class="lg-vtab ${t.id === v.id ? 'is-on' : ''} ${t.over ? 'is-over' : ''}" data-vehicle="${t.id}" data-drop="vehicle">
-            <b>${esc(t.label)}</b><small>${esc(t.carrier || '')} · ${t.customers} ${plural(t.customers, 'klient', 'klientów', 'klientów')} · ${t.pallets}/${t.places} pal.${t.sent ? ' · ✓ wysłany' : ''}</small></button>`).join('');
-        const stops = v.customers.map(c => `<li class="lg-stop" style="--c:${color(c.stop)}" data-customer="${c.id}" data-drag="stop" data-drop="stop">
+            <b>${esc(t.label)}</b><small>${esc(t.carrier || '')} · ${t.customers} ${plural(t.customers, 'klient', 'klientów', 'klientów')} · ${t.pallets}/${t.places} pal.${t.sent ? ' · wysłany' : ''}</small></button>`).join('');
+        const stops = v.customers.map((c, i) => `<li class="lg-stop" style="--c:${color(c.stop)}" data-customer="${c.id}" data-drag="stop" data-drop="stop">
             <span class="lg-grip" aria-hidden="true">⋮⋮</span><span class="lg-no">${c.stop}</span><div><b>${esc(c.name)}</b>
             <small>${esc(c.town || '')} · ${c.pallets} ${plural(c.pallets, 'paleta', 'palety', 'palet')} · ${fmt(c.cartons)} kart.${c.real.length ? ' · zeskan. ' + c.real.length : ''}</small></div>
-            <button type="button" class="lg-x" data-unassign="${c.id}" title="Zdejmij z pojazdu" aria-label="Zdejmij ${esc(c.name)} z pojazdu">✕</button></li>`).join('');
+            <span class="lg-move"><button type="button" class="btn btn-sm btn-link" data-move="-1" data-id="${c.id}" aria-label="Wyżej : ${esc(c.name)}" ${i === 0 ? 'disabled' : ''}><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                <button type="button" class="btn btn-sm btn-link" data-move="1" data-id="${c.id}" aria-label="Niżej : ${esc(c.name)}" ${i === v.customers.length - 1 ? 'disabled' : ''}><i class="bi bi-arrow-down" aria-hidden="true"></i></button></span>
+            <button type="button" class="lg-x" data-unassign="${c.id}" title="Zdejmij z pojazdu" aria-label="Zdejmij ${esc(c.name)} z pojazdu"><i class="bi bi-x-lg" aria-hidden="true"></i></button></li>`).join('');
         const unassigned = s.unassigned.map(c => `<li class="lg-free" data-customer="${c.id}" data-drag="client"><div><b>${esc(c.name)}</b><small>${esc(c.town || '')} · ${c.pallets} pal. · ${fmt(c.cartons)} kart.</small></div>
             <button type="button" class="btn btn-sm btn-outline-primary" data-add="${c.id}">+ do ${esc(v.label)}</button></li>`).join('');
         const sent = v.sent;
@@ -177,13 +181,13 @@
                 <section class="lg-right">
                     <div class="card"><div class="card-body"><h4>Kolejność rozładunku</h4>
                         <ol class="lg-stops" data-drop="stops">${stops || '<li class="at-sub">Brak klientów — dodaj z listy « Bez pojazdu ».</li>'}</ol>
-                        <p class="at-sub lg-tip">Przeciągnij klienta : kolejność (naczepa układa się od nowa : pierwszy klient przy drzwiach), na inny pojazd (zakładka u góry) albo do « Bez pojazdu ».</p></div></div>
+                        <p class="at-sub lg-tip" id="lgStopsTip">Strzałki albo przeciągnij klienta : kolejność (naczepa układa się od nowa : pierwszy klient przy drzwiach), na inny pojazd (zakładka u góry) albo do « Bez pojazdu ».</p></div></div>
                     <div class="card"><div class="card-body lg-fill">
                         <div><span>Miejsca</span><b>${v.used} / ${v.places}</b></div><div class="lg-bar"><i class="${v.used > v.places ? 'is-bad' : 'is-ok'}" style="width:${Math.min(100, v.used / v.places * 100)}%"></i></div>
                         <div><span>Waga</span><b>${fmt(v.weight_kg)}${v.max_kg ? ' / ' + fmt(v.max_kg) : ''} kg</b></div>${v.max_kg ? `<div class="lg-bar"><i class="is-info" style="width:${weightPct}%"></i></div>` : ''}
                         <div><span>Wyjazd</span><b>${esc(v.departure)} · załadunek od ${esc(v.loading_from)}</b></div></div></div>
-                    <div class="lg-actions"><button type="button" class="btn btn-light" data-auto ${v.auto ? 'disabled' : ''}>↺ Ułóż automatycznie</button>
-                        <button type="button" class="btn btn-primary lg-send" data-send ${v.customers.length ? '' : 'disabled'}>📲 Wyślij plan do kierowcy</button></div>
+                    <div class="lg-actions"><button type="button" class="btn btn-light" data-auto ${v.auto ? 'disabled' : ''}><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Ułóż automatycznie</button>
+                        <button type="button" class="btn btn-primary lg-send" data-send ${v.customers.length ? '' : 'disabled'}><i class="bi bi-send" aria-hidden="true"></i> Wyślij plan do kierowcy</button></div>
                     <p class="at-sub">${sent ? `Wysłano ${esc(time(sent.at))}${sent.by ? ' (' + esc(sent.by) + ')' : ''} · wersja ${sent.version} · załadowane ${sent.loaded}/${sent.total}${sent.changed ? ' · <b class="text-danger">zmiany niewysłane</b>' : ''}`
                         : 'Plan jeszcze nie wysłany — kierowca zobaczy go na tablecie po wysłaniu.'}</p>
                 </section>
@@ -227,6 +231,19 @@
             save({customers: v.customers.map(c => c.id).filter(x => x !== id), unassign: [id]});
         }));
         el.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => save({append: [Number(b.dataset.add)]})));
+        // [458] E-54 : kolejność rozładunku bez myszy — strzałka w górę / w dół, ogłoszenie nowej kolejności (aria-live).
+        el.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const ids = v.customers.map(c => c.id);
+            const id = Number(b.dataset.id);
+            const from = ids.indexOf(id), to = from + Number(b.dataset.move);
+            if (from < 0 || to < 0 || to >= ids.length) return;
+            ids.splice(to, 0, ids.splice(from, 1)[0]);
+            await save({customers: ids, layout: null});   // comme le glisser : la remorque se recompose
+            const name = (state.vehicle.customers.find(c => c.id === id) || {}).name || '';
+            at.notify(true, `${name} : przystanek ${to + 1}`);
+            el.querySelector(`[data-move="${b.dataset.move}"][data-id="${id}"]`)?.focus();
+        }));
         const auto = el.querySelector('[data-auto]');
         if (auto) auto.addEventListener('click', () => save({customers: v.customers.map(c => c.id), layout: null}));
         el.querySelector('[data-send]').addEventListener('click', async (e) => {

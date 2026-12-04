@@ -16,17 +16,17 @@ $templateTypes = $templateTypes ?? [
 <style>
     .template-editor {
         min-height: 44px;
-        border: 1px solid #dce7f1;
-        border-radius: .375rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
         padding: .65rem .75rem;
         background: #fff;
         white-space: pre-wrap;
     }
 
     .template-editor:focus {
-        border-color: #86b7fe;
-        box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .15);
-        outline: 0;
+        border-color: var(--accent);
+        box-shadow: none;
+        outline: 2px solid rgba(141, 29, 44, .15);
     }
 
     .template-editor-body {
@@ -39,9 +39,9 @@ $templateTypes = $templateTypes ?? [
         border-radius: 8px;
         padding: .1rem .45rem;
         margin: 0 .1rem;
-        background: #eef5ff;
-        border: 1px solid #b8d7ff;
-        color: #0d47a1;
+        background: var(--chip);
+        border: 1px solid var(--line);
+        color: var(--ink);
         font-family: monospace;
         font-size: .875em;
         user-select: none;
@@ -89,82 +89,16 @@ $templateTypes = $templateTypes ?? [
         <div class="alert alert-danger"><?= implode('<br>', array_map(fn($error) => htmlspecialchars($error, ENT_QUOTES, 'UTF-8'), $errors)) ?></div>
     <?php endif; ?>
 
-    <div class="alert alert-light border">
-        Możesz tworzyć wiele szablonów dla tego samego typu dokumentu, ponieważ podczas przygotowania emaila operator będzie mógł wybrać treść najlepiej pasującą do typu klienta, języka i sytuacji. To elastyczny mechanizm wariantów, a nie jedna sztywna wiadomość dla wszystkich.
-    </div>
+    <details class="mb-3">
+        <summary class="small text-muted">Jak działają warianty szablonów ?</summary>
+        <p class="small text-muted mt-2 mb-0">Możesz tworzyć wiele szablonów dla tego samego typu dokumentu, ponieważ podczas przygotowania e-maila operator będzie mógł wybrać treść najlepiej pasującą do typu klienta, języka i sytuacji. To elastyczny mechanizm wariantów, a nie jedna sztywna wiadomość dla wszystkich.</p>
+    </details>
 
     <div class="card">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start mb-3">
-                <div>
-                    <h5 id="form-title" class="mb-1">Nowy szablon</h5>
-                    <div id="form-mode" class="text-muted small">Tworzysz nowy wzorzec wiadomości.</div>
-                </div>
-                <button id="new-template" type="button" class="btn btn-outline-secondary btn-sm">Wyczyść formularz</button>
-            </div>
-
-            <form id="template-form" method="post" action="<?= ROOT ?>/communication/templates" class="row g-3">
-                <input type="hidden" name="template_id" id="template-id-input">
-                <input type="hidden" name="subject_template" id="subject-template-input">
-                <input type="hidden" name="body_template" id="body-template-input">
-
-                <div class="col-md-4">
-                    <label class="form-label">Typ</label>
-                    <select id="template-type" class="form-select" name="template_type">
-                        <?php foreach ($templateTypes as $type => $label): ?>
-                            <option value="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label">Język</label>
-                    <select id="language-code" class="form-select" name="language_code">
-                        <?php foreach ($languages as $code => $label): ?>
-                            <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="col-md-5">
-                    <label class="form-label">Nazwa</label>
-                    <input id="template-name" class="form-control" name="name" required>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-label">Zmienne dostępne dla wybranego typu</label>
-                    <div id="variable-palette" class="border rounded p-2 bg-light"></div>
-                    <div class="form-text">Kliknięcie zmiennej wstawia ją do aktywnego pola jako nieedytowalny token.</div>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-label">Temat</label>
-                    <div id="subject-editor" class="template-editor" contenteditable="true" data-field="subject"></div>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-label">Treść</label>
-                    <div id="body-editor" class="template-editor template-editor-body" contenteditable="true" data-field="body"></div>
-                </div>
-
-                <div class="col-12">
-                    <label class="form-check">
-                        <input id="is-active" class="form-check-input" type="checkbox" name="is_active" checked> Aktywny
-                    </label>
-                    <label class="form-check ms-3">
-                        <input id="is-default" class="form-check-input" type="checkbox" name="is_default"> Domyślny
-                    </label>
-                </div>
-
-                <div class="col-12">
-                    <button id="preview-current-template" type="button" class="btn btn-outline-primary me-2">Podgląd z przykładowymi danymi</button>
-                    <button id="submit-template" class="btn btn-primary">Zapisz nowy szablon</button>
-                </div>
-            </form>
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h4 class="card-title mb-0">Szablony</h4>
+            <a class="btn btn-secondary btn-sm" href="#template-form" onclick="document.getElementById('new-template').click()">Nowy szablon</a>
         </div>
-    </div>
-
-    <div class="card">
         <div class="card-body">
             <table class="table">
                 <thead>
@@ -184,17 +118,89 @@ $templateTypes = $templateTypes ?? [
                             <td><?= htmlspecialchars($languages[$template['language_code']] ?? $template['language_code'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars($template['name'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= (int)$template['version'] ?></td>
-                            <td><?= $template['is_active'] ? 'aktywny' : 'archiwalny' ?><?= $template['is_default'] ? ' · domyślny' : '' ?></td>
+                            <td><?= $template['is_active'] ? 'aktywny' : 'nieaktywny' ?><?= $template['is_default'] ? ' · domyślny' : '' ?></td>
                             <td>
                                 <button class="btn btn-outline-secondary btn-sm preview-template" type="button" data-id="<?= (int)$template['id'] ?>">Podgląd</button>
                                 <button class="btn btn-outline-primary btn-sm edit-template" type="button" data-id="<?= (int)$template['id'] ?>">Edytuj</button>
                             </td>
                         </tr>
                     <?php endforeach; ?>
+                    <?php if (empty($templates)): ?><tr><td colspan="6" class="text-center text-muted">Brak szablonów.</td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
     </div>
+    <div class="card">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h5 id="form-title" class="mb-1">Nowy szablon</h5>
+                    <div id="form-mode" class="text-muted small">Tworzysz nowy wzorzec wiadomości.</div>
+                </div>
+                <button id="new-template" type="button" class="btn btn-outline-secondary btn-sm">Wyczyść formularz</button>
+            </div>
+
+            <form id="template-form" method="post" action="<?= ROOT ?>/communication/templates" class="row g-3">
+                <input type="hidden" name="template_id" id="template-id-input">
+                <input type="hidden" name="subject_template" id="subject-template-input">
+                <input type="hidden" name="body_template" id="body-template-input">
+
+                <div class="col-md-4">
+                    <label class="form-label" for="template-type">Typ</label>
+                    <select id="template-type" class="form-select" name="template_type">
+                        <?php foreach ($templateTypes as $type => $label): ?>
+                            <option value="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label" for="language-code">Język</label>
+                    <select id="language-code" class="form-select" name="language_code">
+                        <?php foreach ($languages as $code => $label): ?>
+                            <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-md-5">
+                    <label class="form-label" for="template-name">Nazwa</label>
+                    <input id="template-name" class="form-control" name="name" required>
+                </div>
+
+                <div class="col-12">
+                    <span class="form-label d-block" id="variable-palette-label">Zmienne dostępne dla wybranego typu</span>
+                    <div id="variable-palette" class="border rounded p-2 bg-light" role="group" aria-labelledby="variable-palette-label"></div>
+                    <div class="form-text">Kliknięcie zmiennej wstawia ją do aktywnego pola jako nieedytowalny token.</div>
+                </div>
+
+                <div class="col-12">
+                    <span class="form-label d-block" id="subject-editor-label">Temat</span>
+                    <div id="subject-editor" class="template-editor" contenteditable="true" role="textbox" aria-labelledby="subject-editor-label" data-field="subject"></div>
+                </div>
+
+                <div class="col-12">
+                    <span class="form-label d-block" id="body-editor-label">Treść</span>
+                    <div id="body-editor" class="template-editor template-editor-body" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="body-editor-label" data-field="body"></div>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-check">
+                        <input id="is-active" class="form-check-input" type="checkbox" name="is_active" checked> Aktywny
+                    </label>
+                    <label class="form-check ms-3">
+                        <input id="is-default" class="form-check-input" type="checkbox" name="is_default"> Domyślny
+                    </label>
+                </div>
+
+                <div class="col-12">
+                    <button id="preview-current-template" type="button" class="btn btn-secondary me-2">Podgląd z przykładowymi danymi</button>
+                    <button id="submit-template" class="btn btn-primary">Zapisz nowy szablon</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
 </section>
 
 <div class="modal fade" id="template-preview-modal" tabindex="-1" aria-labelledby="template-preview-modal-title" aria-hidden="true">

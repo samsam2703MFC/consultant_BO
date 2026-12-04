@@ -34,37 +34,28 @@ $logisticsCosts = $logistics_costs ?? [];
     <div class="page-title">
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
+                <?php /* [455] Audit UX (B-32, B-43) : stan miesiąca raz — pastylka ze słowem w tytule (bez wielkich liter wpisanych). */ ?>
                 <h3>
                     Kalkulator kosztów — <?= htmlspecialchars($ym) ?>
                     <?php if ($isLocked): ?>
-                        <span class="badge bg-success ms-2" title="Miesiąc zamknięty – dane zatwierdzone">
-                            <i class="bi bi-lock-fill me-1"></i>ZAMKNIĘTY
-                        </span>
+                        <span class="at-pill at-pill-ok ms-2"><i class="bi bi-lock-fill" aria-hidden="true"></i> zamknięty<?= !empty($month['locked_at']) ? ' ' . htmlspecialchars(date('d.m.Y H:i', strtotime($month['locked_at']))) : '' ?></span>
                     <?php else: ?>
-                        <span class="badge bg-warning text-dark ms-2" title="Miesiąc otwarty – dane w trakcie uzupełniania">
-                            <i class="bi bi-unlock-fill me-1"></i>OTWARTY
-                        </span>
+                        <span class="at-pill at-pill-warn ms-2"><i class="bi bi-unlock-fill" aria-hidden="true"></i> otwarty</span>
                     <?php endif; ?>
                 </h3>
-                <p class="text-subtitle text-muted">Snapshot miesięczny: działy, pracownicy, koszty stałe, wyniki.</p>
+                <p class="text-subtitle text-muted"><?= $isLocked
+                    ? 'Dane zatwierdzone : podstawa marż produktów, koszty pracowników zamrożone. Zmiany po ponownym otwarciu (Zamknięcie miesiąca, krok 8).'
+                    : 'Szczegóły miesiąca : działy, pracownicy, koszty stałe, wyniki. Miesiąc zamyka się w asystencie Zamknięcie miesiąca (krok 8).' ?></p>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <div class="d-flex gap-2 justify-content-md-end flex-wrap">
+                    <?php /* [455] Audit UX (B-23) : zamknięcie i ponowne otwarcie tylko w asystencie (krok 8) ; tu jedna akcja główna. */ ?>
                     <a class="btn btn-outline-secondary" href="<?= ROOT ?>/cost-calculator">← Wróć</a>
-                    <a class="btn btn-outline-primary" href="<?= ROOT ?>/month-close/<?= htmlspecialchars((string) $ym, ENT_QUOTES) ?>" title="Asystent 8 kroków : kartony, personel, media, koszty stałe, inwentaryzacja, przeliczenia, kierownik, zamknięcie i raport"><i class="bi bi-calendar2-check me-1"></i>Zamknięcie miesiąca</a>
                     <?php if (!$isLocked): ?>
-                        <button class="btn btn-secondary" onclick="copyPrev()">Skopiuj z poprzedniego</button>
-                        <button class="btn btn-primary" onclick="syncCartons()">Synchronizuj kartony (AUTO)</button>
-                        <button class="btn btn-success" onclick="lockMonth()"
-                                title="Zatwierdź i zablokuj miesiąc – stanie się podstawą kalkulacji marży">
-                            <i class="bi bi-lock-fill me-1"></i>Zamknij miesiąc
-                        </button>
-                    <?php else: ?>
-                        <button class="btn btn-outline-warning" onclick="unlockMonth()"
-                                title="Otwórz miesiąc ponownie – możliwa edycja danych">
-                            <i class="bi bi-unlock-fill me-1"></i>Otwórz ponownie
-                        </button>
+                        <button class="btn btn-outline-secondary" onclick="copyPrev()">Skopiuj z poprzedniego</button>
+                        <button class="btn btn-outline-secondary" onclick="syncCartons()" title="Kartony miesiąca z dokumentów WDT">Pobierz kartony z WDT</button>
                     <?php endif; ?>
+                    <a class="btn btn-primary" href="<?= ROOT ?>/month-close/<?= htmlspecialchars((string) $ym, ENT_QUOTES) ?>#mc-close" title="Asystent 8 kroków : kartony, personel, media, koszty stałe, inwentaryzacja, przeliczenia, kierownik, zamknięcie i raport"><i class="bi bi-calendar2-check me-1"></i><?= $isLocked ? 'Otwórz ponownie (Zamknięcie miesiąca)' : 'Zamknij miesiąc (asystent)' ?></a>
                 </div>
             </div>
         </div>
@@ -78,17 +69,6 @@ $logisticsCosts = $logistics_costs ?? [];
                     <div><?= htmlspecialchars($w) ?></div>
                 <?php endforeach; ?>
             </div>
-        <?php endif; ?>
-
-        <?php if ($isLocked): ?>
-        <div class="alert alert-success d-flex align-items-center gap-3 mb-3">
-            <i class="bi bi-lock-fill fs-4"></i>
-            <div>
-                <strong>Miesiąc zamknięty<?= !empty($month['locked_at']) ? ' ' . htmlspecialchars(date('d.m.Y H:i', strtotime($month['locked_at']))) : '' ?>.</strong>
-                Dane są zatwierdzone i stanowią podstawę kalkulacji marży produktów ; koszty pracowników są zamrożone (zmiany w Budżecie personelu ich nie zmieniają).
-                Edycja jest zablokowana. Aby wprowadzić zmiany, kliknij „Otwórz ponownie".
-            </div>
-        </div>
         <?php endif; ?>
 
         <!-- SUMMARY (zawsze widocne) -->
@@ -332,7 +312,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                     <div class="small text-muted">Koszt wpisuje się w <?= \App\Core\Web\PageAccess::visible('/staff/budget') ? '<a href="' . ROOT . '/production-employees">Pracownikach produkcji</a>' : 'Pracownikach produkcji (administrator)' ?> ; tutaj tylko korekta tego miesiąca (urlop bezpłatny, niepełny miesiąc).</div></div>
                                 <div class="d-flex gap-2">
                                     <?php if (!$isLocked): ?>
-                                    <button class="btn btn-sm btn-outline-primary" onclick="syncFromBudget()" title="Koszty wszystkich pracowników tego miesiąca = Budżet personelu (korekty miesiąca zostaną zastąpione)"><i class="bi bi-arrow-repeat"></i> Pobierz z budżetu</button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="syncFromBudget()" title="Koszty wszystkich pracowników tego miesiąca = lista Pracownicy produkcji (korekty miesiąca zostaną zastąpione)"><i class="bi bi-arrow-repeat"></i> Pobierz z listy pracowników</button>
                                     <?php endif; ?>
                                     <button class="btn btn-sm btn-primary" onclick="openEmployeeModal()" <?= $isLocked ? 'disabled title="Miesiąc zamknięty"' : '' ?>>+ Dodaj</button>
                                 </div>
@@ -347,7 +327,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                             <th>Imię</th>
                                             <th>Nazwisko</th>
                                             <th class="text-end">Koszt / miesiąc</th>
-                                            <th class="text-end">Budżet personelu</th>
+                                            <th class="text-end">Pracownicy produkcji</th>
                                             <th style="width:170px"></th>
                                         </tr>
                                         </thead>
@@ -366,7 +346,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                                         <strong><?= number_format((float)$e['monthly_cost'], 2, ',', ' ') ?> zł</strong>
                                                     </td>
                                                     <?php $bc = $budgetCost[(int) $e['employee_ref_id']] ?? null; $corr = $bc !== null && abs($bc - (float) $e['monthly_cost']) > 0.005; ?>
-                                                    <td class="text-end <?= $corr ? 'text-warning' : 'text-muted' ?>"<?= $corr ? ' title="Korekta w tym miesiącu (inna niż Budżet personelu)"' : '' ?>>
+                                                    <td class="text-end <?= $corr ? 'text-warning' : 'text-muted' ?>"<?= $corr ? ' title="Korekta w tym miesiącu (inna niż na liście Pracownicy produkcji)"' : '' ?>>
                                                         <?= $bc === null ? '—' : number_format($bc, 2, ',', ' ') . ' zł' ?><?= $corr ? ' <i class="bi bi-pencil-square"></i>' : '' ?>
                                                     </td>
                                                     <td class="text-end">
@@ -1355,7 +1335,8 @@ $logisticsCosts = $logistics_costs ?? [];
 <script>
     const MONTH_ID = <?= (int)$monthId ?>;
 
-    function toast(msg){ alert(msg); }
+    // [455] Audit UX (B-43) : komunikat bez okna blokującego (pasek showSnack stopki) ; ok = sukces.
+    function toast(msg, ok = false){ if (typeof showSnack === 'function') showSnack(ok, msg, msg); else alert(msg); }
 
     async function postJson(url, payload){
         const r = await fetch(url, {
@@ -1463,10 +1444,10 @@ $logisticsCosts = $logistics_costs ?? [];
 
     // « Pobierz z budżetu » : koszty tego (otwartego) miesiąca = Budżet personelu.
     function syncFromBudget(){
-        if(!confirm("Ustawić koszty wszystkich pracowników tego miesiąca według Budżetu personelu? Korekty miesiąca zostaną zastąpione.")) return;
+        if(!confirm("Ustawić koszty wszystkich pracowników tego miesiąca według listy Pracownicy produkcji? Korekty miesiąca zostaną zastąpione.")) return;
         postJson("<?= ROOT ?>/ajax/cost-calculator/" + MONTH_ID + "/employees/sync-budget", {})
-            .then((r)=> { toast("Zaktualizowano: " + ((r && r.updated) || 0)); setTimeout(()=> location.reload(), 500); })
-            .catch(()=> toast("Błąd pobierania z budżetu"));
+            .then((r)=> { toast("Zaktualizowano: " + ((r && r.updated) || 0), true); setTimeout(()=> location.reload(), 500); })
+            .catch(()=> toast("Błąd pobierania z listy pracowników"));
     }
 
     function deleteEmployee(id){
@@ -2218,7 +2199,7 @@ $logisticsCosts = $logistics_costs ?? [];
                 });
             }
 
-            toast(`Źródło zmienione na ${newSource}.`);
+            toast(`Źródło zmienione na ${newSource}.`, true);
         }).catch(err => {
             const msg = err?.message || '';
             if (msg === 'MONTH_LOCKED') {
@@ -2333,38 +2314,7 @@ $logisticsCosts = $logistics_costs ?? [];
         });
     }
 
-    // ── ZAMYKANIE / OTWIERANIE MIESIĄCA ──────────────────────────────────────
-
-    function lockMonth(){
-        if (!confirm(
-            'Czy na pewno chcesz zamknąć miesiąc <?= htmlspecialchars($ym) ?>?\n\n' +
-            'Po zamknięciu:\n' +
-            '• Dane zostaną zatwierdzone i staną się podstawą kalkulacji marży produktów.\n' +
-            '• Edycja kosztów zostanie zablokowana.\n' +
-            '• Miesiąc można ponownie otworzyć w razie potrzeby.'
-        )) return;
-
-        postJson('<?= ROOT ?>/ajax/cost-calculator/<?= $monthId ?>/lock', {})
-            .then(res => {
-                if (res.warnings && res.warnings.length > 0) {
-                    alert('Miesiąc zamknięty.\n\nUwagi:\n• ' + res.warnings.join('\n• '));
-                }
-                location.reload();
-            })
-            .catch(err => toast('Błąd zamykania miesiąca: ' + (err?.message || '')));
-    }
-
-    function unlockMonth(){
-        if (!confirm(
-            'Czy na pewno chcesz ponownie otworzyć miesiąc <?= htmlspecialchars($ym) ?>?\n\n' +
-            'Miesiąc zostanie odblokowany – będzie można edytować koszty.\n' +
-            'Nie będzie wliczany do kalkulacji marży produktów do czasu ponownego zamknięcia.'
-        )) return;
-
-        postJson('<?= ROOT ?>/ajax/cost-calculator/<?= $monthId ?>/unlock', {})
-            .then(() => location.reload())
-            .catch(err => toast('Błąd otwierania miesiąca: ' + (err?.message || '')));
-    }
+    // Zamykanie i ponowne otwarcie miesiąca : asystent Zamknięcie miesiąca, krok 8 ([455]).
 </script>
 
 <?php $this->view("page_components/footer"); ?>

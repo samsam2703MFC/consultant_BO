@@ -31,23 +31,12 @@
     {# <xml:namespace ns="urn:schemas-microsoft-com:vml" prefix="v"/> #}
     <style>v\:*{ behavior:url(#default#VML);}</style>
 
-    <!-- DISABLE ENTER ON EVERY PAGE -->
     <script>
         window.API_BASE_URL = `{{ root }}`; // baza = /minierp/
     </script>
     <script src="{{ root }}/assets/js/net.js"></script>
-    <script>
-
-        window.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.keyCode === 13) {
-                if (e.target.closest('.choices')) return; // allow in choices
-                if (e.target.nodeName === 'INPUT' && e.target.type === 'text') {
-                    e.preventDefault();
-                    return false;
-                }
-            }
-        }, true);
-    </script>
+    {# [457] Touche Entrée (plus de blocage global, D-38) et message bref (showSnack, D-40) : un script pour les deux gabarits. #}
+    <script src="{{ root }}/assets/js/at-layout.js?v={{ asset_v() }}"></script>
 
     {% if customPageHeader is defined %}
         {{ customPageHeader|raw }}
@@ -71,28 +60,28 @@
         <div id="main-content">
             {# Dzień strony (Załadunek, Powiadomienia, Dokumenty, Potwierdzenia : date ; Wyślij dzień : selected_date) dla zakładek i etapów dnia #}
             {% set page_day = (date is defined and date is not iterable) ? date : ((selected_date is defined and selected_date) ? selected_date : null) %}
+            {# [457] Audit UX (D-29) : titre de la page d'abord (h1 = libellé du menu, actions), puis les onglets, puis le contenu. #}
+            {% set page_heading_html %}{% block page_heading %}{% endblock %}{% endset %}
+            {{ page_heading_html|page_h1 }}
             {{ page_tabs_html(page_day) }}
             {{ shipping_day_steps(page_day) }}
-            {% block page_heading %}{% endblock %}
             {% block content %}{% endblock %}
         </div>
         {% include "page_components/_sop_button.twig" %}
 
         {% block scripts %}{% endblock %}
+        {# [457] D-30 : pied de page dans #main (marge du rail), plus de fermetures de div en trop après lui. #}
+        <footer>
+            <div class="footer clearfix mb-0 text-muted">
+                <div class="float-start">
+                    <p>L'Atelier By &middot; Production</p>
+                </div>
+            </div>
+        </footer>
     </div>
 
 </div>
-<div id="snackbar"></div>
-<footer>
-    <div class="footer clearfix mb-0 text-muted">
-        <div class="float-start">
-            <p>L'Atelier By &middot; Production</p>
-        </div>
-    </div>
-</footer>
-</div>
-</div>
-</div>
+<div id="snackbar" role="status" aria-live="polite"></div>
 
 <script src="{{ root }}/assets/vendors/perfect-scrollbar/perfect-scrollbar.min.js"></script>
 <script src="{{ root }}/assets/js/bootstrap.bundle.min.js"></script>
@@ -102,23 +91,6 @@
 <script type="module" src="{{ root }}/assets/js/modules.js"></script>
 
 <script>
-    function showSnack(resp, error_message = "Coś poszło nie tak", success_message = "") {
-
-        var x = document.getElementById("snackbar");
-
-        if(resp){
-            x.innerText = success_message || "Sukces";
-            x.style.backgroundColor = '#4cd038';
-        } else {
-            x.innerText = error_message;
-            x.style.backgroundColor = '#ff6666';
-        }
-        x.className = "show";
-
-        // After 3 seconds, remove the show class from DIV
-        setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
-    }
-
     (function initChoicesGlobalObserver() {
         function init(root = document) {
             if (typeof Choices !== 'function') return;

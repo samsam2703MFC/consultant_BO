@@ -2,20 +2,8 @@
 
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Proforma</h3>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Proforma
-                        </li>
-                    </ol>
-                </nav>
-            </div>
-        </div>
+        <h3>Proformy</h3>
+        <p class="text-subtitle text-muted">Proformy zamówień : dokument, e-mail, wpłata.</p>
     </div>
     <section class="section">
 
@@ -45,13 +33,13 @@
                 <div class="row">
                     <div class="col-12">
                         <table class="table table-hover" id="proforma_table">
-                            <thead>
-                            <th style="width: 20%"></th>
+                            <thead><tr>
+                            <th style="width: 20%">Proforma</th>
                             <th style="width: 25%">Data</th>
                             <th style="width: 30%">Klient</th>
                             <th style="width: 15%">Status</th>
-                            <th style="width: 25%"></th>
-                            </thead>
+                            <th style="width: 25%"><span class="visually-hidden">Akcje</span></th>
+                            </tr></thead>
                             <tbody id="id_table">
                             <?php if (!empty($rows)): ?>
                                 <?php foreach ($rows as $row): ?>
@@ -72,21 +60,27 @@
                                         </td>
                                         <td class="text-nowrap">
                                             <?php if (!empty($row['id_proforma'])): ?>
-                                                <button class="btn btn-info"
+                                                <button class="btn btn-sm btn-outline-secondary"
                                                         onclick="getProformaDocument(<?= (int) $row['id_proforma'] ?>)" type="button">
                                                     Proforma
                                                 </button>
-                                                <a class="btn btn-outline-primary" href="<?= ROOT ?>/communication/compose/proforma/<?= (int) $row['id_proforma'] ?>">
+                                                <a class="btn btn-sm btn-link" href="<?= ROOT ?>/communication/compose/proforma/<?= (int) $row['id_proforma'] ?>">
                                                     <i class="bi bi-envelope-paper"></i> Przygotuj e-mail
                                                 </a>
                                                 <?php if (!in_array(strtolower(trim((string) ($row['proforma_status'] ?? ''))), ['paid', 'cancelled'], true)): ?>
-                                                    <button class="btn btn-success" type="button"
-                                                            onclick="markProformaPaid(<?= (int) $row['id_proforma'] ?>)">
-                                                        Oznacz jako opłaconą
-                                                    </button>
+                                                    <?php // [458] E-29 : wpłata zapisuje się w Płatnościach dnia (data i kwota z wyciągu) ; bez dostępu do
+                                                          // tej strony albo dla proformy zarchiwizowanej (poza jej listą) zostaje dawny przycisk. ?>
+                                                    <?php if (\App\Core\Web\PageAccess::visible('/finances/payments-day') && strtolower(trim((string) ($row['proforma_status'] ?? ''))) !== 'archived'): ?>
+                                                        <a class="btn btn-sm btn-outline-primary" href="<?= ROOT ?>/finances/payments-day?proforma=<?= (int) $row['id_proforma'] ?>">Zapisz wpłatę</a>
+                                                    <?php else: ?>
+                                                        <button class="btn btn-sm btn-outline-primary" type="button"
+                                                                onclick="markProformaPaid(<?= (int) $row['id_proforma'] ?>)">
+                                                            Oznacz jako opłaconą
+                                                        </button>
+                                                    <?php endif; ?>
                                                 <?php endif; ?>
                                                 <?php if (!in_array(strtolower(trim((string) ($row['proforma_status'] ?? ''))), ['paid', 'cancelled', 'archived'], true)): ?>
-                                                    <a class="btn btn-outline-secondary" href="<?= ROOT ?>/communication/payment-reminders" title="Przypomnienia o potwierdzeniu płatności 1–5">
+                                                    <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/communication/payment-reminders" title="Przypomnienia o potwierdzeniu płatności 1–5" aria-label="Przypomnienia płatności">
                                                         <i class="bi bi-bell"></i>
                                                     </a>
                                                 <?php endif; ?>

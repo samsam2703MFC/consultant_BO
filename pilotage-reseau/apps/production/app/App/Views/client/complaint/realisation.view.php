@@ -4,14 +4,13 @@
         <div class="page-title">
             <div class="row">
                 <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Produkty oczekujące na wysłanie</h3>
+                    <h3>Zwroty do wysłania · zaplanuj wysyłkę zamiennika</h3>
                 </div>
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Produkty oczekujące na wysłanie
-                            </li>
+                            <li class="breadcrumb-item"><a href="<?=ROOT?>/client-complaints/to-ship">Zwroty do wysłania</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Zaplanuj wysyłkę</li>
                         </ol>
                     </nav>
                 </div>
@@ -24,8 +23,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-2"></div>
-                        <div class="col-8">
+                        <div class="col-12 col-lg-8 offset-lg-2">
                             <?php if(!empty($errors)):?>
                                 <div class="alert alert-danger text-center"><?=implode("<br>", $errors)?></div>
                             <?php endif; ?>
@@ -34,49 +32,38 @@
                     <?php if(!empty($pending_product_info)): ?>
                         <form method="POST">
                             <div class="row">
-                                <div class="col-2"></div>
-                                <div class="col-8">
-                                    <div class="row">
-                                        <div class="col-4">
-                                            <label class="form-label">
-                                                Klient
-                                            </label>
-                                            <div class="form-control" readonly><?=$pending_product_info['company']?></div>
+                                <div class="col-12 col-lg-8 offset-lg-2">
+                                    <div class="row g-3">
+                                        <div class="col-12 col-md-4">
+                                            <span class="form-label d-block">Klient</span>
+                                            <div class="form-control-plaintext fw-semibold"><?=htmlspecialchars((string)$pending_product_info['company'])?></div>
                                         </div>
-                                        <div class="col-4">
-                                            <label class="form-label">
-                                                Produkt
-                                            </label>
-                                            <div class="form-control" readonly><?=$pending_product_info['product_name']?></div>
+                                        <div class="col-12 col-md-4">
+                                            <span class="form-label d-block">Produkt</span>
+                                            <div class="form-control-plaintext fw-semibold"><?=htmlspecialchars((string)$pending_product_info['product_name'])?></div>
                                         </div>
-                                        <div class="col-4">
-                                            <label class="form-label">
-                                                Zapełnienie kartonu
-                                            </label>
-                                            <div class="form-control" readonly><?=$pending_product_info['pending_product_qty']?> / <?=$pending_product_info['ppc']?></div>
+                                        <div class="col-12 col-md-4">
+                                            <span class="form-label d-block">Zapełnienie kartonu</span>
+                                            <div class="form-control-plaintext fw-semibold"><?=$pending_product_info['pending_product_qty']?> / <?=$pending_product_info['ppc']?></div>
                                         </div>
                                     </div>
-                                    <div class="row mt-4">
-                                        <div class="col-4">
+                                    <div class="row g-3 mt-2">
+                                        <div class="col-12 col-md-4">
                                             <label for="shipping_date" class="form-label">
                                                 Data wysyłki
                                             </label>
                                             <input type="date" class="form-control" name="shipping_date" id="shipping_date" required min="">
                                         </div>
-                                        <div class="col-4">
+                                        <div class="col-12 col-md-4">
                                             <label for="carton_qty" class="form-label">
                                                 Ilość kartonów
                                             </label>
                                             <input type="number" class="form-control" name="carton_qty" id="carton_qty" required min="1" value="<?=$pending_product_info['expected_carton_qty']?>">
                                         </div>
                                     </div>
-                                    <div class="row mt-4">
-                                        <div class="col-6">
-                                            <button class="btn btn-primary">Zapisz</button>
-                                        </div>
-                                        <div class="col-6">
-                                            <a href="<?=ROOT?>/client-complaints/pending-products" class="btn btn-secondary float-end">Powrót</a>
-                                        </div>
+                                    <div class="d-flex gap-2 mt-4">
+                                        <button class="btn btn-primary">Zapisz</button>
+                                        <a href="<?=ROOT?>/client-complaints/to-ship" class="btn btn-secondary">Anuluj</a>
                                     </div>
                                 </div>
                             </div>

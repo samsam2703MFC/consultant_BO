@@ -8,6 +8,9 @@
             <div>
                 <h5 class="cp-h">Ceny klientów wg marży — klient po kliencie</h5>
                 <p class="cp-lead">Wszystkie kategorie z marżą docelową naraz ; dla każdego klienta jego cennik : obecna cena, nowa cena, różnica. Nigdy niżej niż obecna cena.</p>
+                {# [458] E-27 : ce qui distingue cette vue de l'Asystent cen (seul chemin pour le prix standard). #}
+                <p class="cp-lead mb-0"><span class="tag-warn">Od razu</span> Tu podnosisz ceny z cennika jednego klienta, od razu i bez e-maila ; cena standardowa produktu się nie zmienia.
+                    Cena standardowa (i ceny klientów, które za nią idą) : <a href="{{ root }}/finances/price-wizard">Asystent cen</a> — publikacja od daty z e-mailem do klientów.</p>
             </div>
             {% if cp_admin %}<button type="button" class="cp-btn" data-cp-params><i class="bi bi-sliders"></i> Parametry</button>{% endif %}
         </div>

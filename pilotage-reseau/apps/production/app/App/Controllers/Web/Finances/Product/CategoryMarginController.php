@@ -7,7 +7,7 @@ use App\Repositories\Analysis\MarginRecalcRepository;
 use App\Repositories\Product\FinalProductRepository;
 use App\Services\Finances\ClientPriceService;
 use App\Services\Finances\ProductMarginService;
-use App\Services\Finances\StandardPriceService;
+use App\Services\Finances\PriceWizardService;
 use App\Services\Finances\StorePrice\StoreSellabilityService;
 use App\Services\Recipe\RecipeCostRecalculationService;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,7 +18,7 @@ class CategoryMarginController extends BaseController
     public function __construct(
         private ProductMarginService                 $productMarginService,
         private FinalProductRepository               $finalProductRepository,
-        private StandardPriceService                 $standardPriceService,
+        private PriceWizardService                   $priceWizard,
         private RecipeCostRecalculationService       $recipeCosts,
         private MarginRecalcRepository               $recalc,
         private StoreSellabilityService              $sellability,
@@ -50,6 +50,8 @@ class CategoryMarginController extends BaseController
             'result'                 => $result,
             'recalc'                 => $this->recalcEffects($result),
             'targets'                => $this->targetEffects($result),
+            // [458] E-27 : limity Asystenta cen pokazane w « Akcja produktu » (zmiana ceny przechodzi przez Asystenta).
+            'price_params'           => $this->priceParams(),
         ]);
     }
 
@@ -180,11 +182,23 @@ class CategoryMarginController extends BaseController
         return $this->json(['ok' => true, 'params' => $params]);
     }
 
+    /** @return array{cap_pct: float, cut_pct: float}|array{} */
+    private function priceParams(): array
+    {
+        try {
+            return $this->priceWizard->params();
+        } catch (\Throwable $e) {
+            error_log('[category-margin] price params: ' . $e->getMessage());
+            return [];
+        }
+    }
+
     /**
      * POST /ajax/category-margin/product-action
      * Obsługuje:
-     *   action = 'set_price'      → zmiana ceny standard_price + ceny klientów równe standardowej (StandardPriceService)
      *   action = 'deactivate'     → ustawienie active = 0
+     *   action = 'set_price'      → [458] E-27 : odmowa — cena sprzedaży zmienia się tylko przez Asystenta cen
+     *                               (propozycja, publikacja od daty, limity, e-mail do klientów).
      */
     public function productAction(): JsonResponse
     {
@@ -200,19 +214,11 @@ class CategoryMarginController extends BaseController
 
         switch ($action) {
             case 'set_price':
-                // Ta sama reguła co cennik ogólny : klienci z ceną standardową idą za nią, ceny wynegocjowane zostają
-                try {
-                    $userId = user('id');
-                    $result = $this->standardPriceService->change($productId, $body['price'] ?? null, 'category_margin', $userId ? (int) $userId : null);
-                } catch (CustomException $e) {
-                    return $this->json(['ok' => false, 'error' => $e->getMessage()], (int) $e->getCode() ?: 400);
-                }
-
                 return $this->json([
-                    'ok'      => true,
-                    'message' => $result['message'],
-                    'price'   => $result['price'],
-                ]);
+                    'ok'    => false,
+                    'error' => 'Cenę sprzedaży zmienia się w Asystencie cen (Finanse › Asystent cen) : propozycja, potem publikacja od daty.',
+                    'redirect' => '/finances/price-wizard?product=' . $productId,
+                ], 410);
 
             case 'deactivate':
                 $this->finalProductRepository->deactivate($productId);

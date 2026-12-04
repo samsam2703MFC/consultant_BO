@@ -212,7 +212,8 @@
         // Zaznaczenia tylko z widocznych, niezrobionych wierszy.
         [...picked.keys()].forEach(k => { const [r] = rowOf(k); if (!r || !r.can_remind) picked.delete(k); });
         render();
-        try { history.replaceState(null, '', '?' + q.toString()); } catch (e) { /* bez historii */ }
+        // [457] Widok ekranu Zadania zespołu (?tab=zadania) zachowany w adresie.
+        try { history.replaceState(null, '', '?tab=zadania' + (q.toString() ? '&' + q.toString() : '')); } catch (e) { /* bez historii */ }
     }
     const setFilter = (patch) => load({...D.filters, ...patch});
 

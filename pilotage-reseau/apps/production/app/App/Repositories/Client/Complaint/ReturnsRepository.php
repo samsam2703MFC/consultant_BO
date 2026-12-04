@@ -15,7 +15,7 @@ final class ReturnsRepository extends WorkshopRepository
 
     public function pendingReplacements(): array
     {
-        return $this->all("SELECT p.id, p.id_customer, cu.company AS customer, p.id_final_product AS id_product, fp.name AS product, p.pending_product_qty AS quantity
+        return $this->all("SELECT p.id, p.id_customer, cu.company AS customer, p.id_final_product AS id_product, fp.name AS product, p.pending_product_qty AS quantity, fp.ppc
             FROM complaint_product_pending p LEFT JOIN customer cu ON cu.id = p.id_customer LEFT JOIN final_product fp ON fp.id = p.id_final_product
             WHERE p.pending_product_qty > 0 ORDER BY cu.company, fp.name");
     }

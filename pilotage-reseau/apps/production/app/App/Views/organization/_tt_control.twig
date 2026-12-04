@@ -1,21 +1,5 @@
-{% extends "layouts/base.twig" %}
-
-{% block title %}Kontrola{% endblock %}
-
-{% block page_heading %}
-    <div class="page-heading at-profit-head">
-        <div class="page-title">
-            <h3>Kontrola</h3>
-            <p class="text-subtitle text-muted mb-0">Profil CEO · wszyscy i wszystko na żywo — {{ c.day_label }}, stan na {{ c.now }}. Bez ustawień : tylko decyzje (odblokuj, przypomnij, otwórz szczegóły).</p>
-        </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary" href="{{ root }}/control"><i class="bi bi-arrow-clockwise"></i> Odśwież</a>
-        </div>
-    </div>
-{% endblock %}
-
-{% block content %}
-{# [281] Kontrola (makieta 47) : App\Services\Organization\ControlService::overview. Decyzje przez istniejące ekrany i wywołania :
+{# [457] Widok « Dziś » ekranu Zadania zespołu (dawna strona Kontrola, /control → ?tab=dzis).
+   [281] Kontrola (makieta 47) : App\Services\Organization\ControlService::overview. Decyzje przez istniejące ekrany i wywołania :
    /tasks/unblock/{osoba}/{zadanie} (odblokuj na dziś), POST /ajax/organization/execution/remind/{wystąpienie} (przypomnij). #}
 {% set k = c.kpi %}
 <section class="section ct-wrap" id="controlApp" data-root="{{ root }}">
@@ -59,7 +43,7 @@
                     <td class="num">{{ p.fill is null ? '—' : p.fill ~ ' %' }}</td>
                     <td class="num">{{ p.activity_min ? (p.activity_min // 60) ~ ' h ' ~ ('%02d'|format(p.activity_min % 60)) : '—' }}</td>
                     <td class="num">
-                        {% if p.action.kind == 'unblock' %}<a class="kw-btn pri ct-btn" href="{{ root }}{{ p.action.href }}">Odblokuj</a>
+                        {% if p.action.kind == 'unblock' %}<a class="kw-btn ct-btn" href="{{ root }}{{ p.action.href }}">Odblokuj</a>
                         {% elseif p.action.kind == 'remind' %}<button type="button" class="kw-btn ghost ct-btn" data-remind="{{ p.action.occurrences|join(',') }}">Przypomnij</button>
                         {% else %}<a class="kw-btn ghost ct-btn" href="{{ root }}{{ p.action.href }}">Szczegóły</a>{% endif %}
                     </td>
@@ -74,7 +58,7 @@
                     <td colspan="2">{{ t.present }} / {{ t.people }} obecnych{{ t.absent ? ' · nieobecni ' ~ t.absent : '' }}</td>
                     <td class="num">{{ t.total ? t.done ~ ' / ' ~ t.total : '—' }}</td>
                     <td class="ct-mute">—</td><td class="num ct-mute">—</td><td class="num ct-mute">tablety</td>
-                    <td class="num"><a class="kw-btn ghost ct-btn" href="{{ root }}/organization/team-tasks">Zespoły <i class="bi bi-arrow-right"></i></a></td>
+                    <td class="num"><a class="kw-btn ghost ct-btn" href="{{ root }}/organization/team-tasks?tab=zadania">Zespoły <i class="bi bi-arrow-right"></i></a></td>
                 </tr>
             </tbody>
         </table>
@@ -101,7 +85,7 @@
         </table>
         <div class="ct-detail" id="ctDetail" hidden></div>
     </div>
-    <p class="ct-note">Klik w komórkę → lista zadań dnia (kto, kiedy, uwaga z asystenta). Kolory :
+    <p class="ct-note">Klik w komórkę → lista zadań dnia (kto, kiedy, uwaga z asystenta). Stan komórki :
         <span class="ct-cell ok">na czas</span> <span class="ct-cell late">z opóźnieniem</span> <span class="ct-cell part">częściowo</span> <span class="ct-cell zero">nic</span></p>
     <script type="application/json" id="ctWeek">{{ c.week.rows|json_encode|raw }}</script>
 
@@ -110,12 +94,12 @@
         {% set d = c.decisions %}
         {% for q in d.requests %}
             <div class="ct-dec"><span class="ct-ico">🔒</span><div><b>{{ q.name }}</b> prosi o odblokowanie <small>{{ q.title }} · « {{ q.reason }} » · {{ q.at }}</small></div>
-                <span class="ct-sp"></span><a class="kw-btn pri ct-btn" href="{{ root }}{{ q.href }}">Odblokuj na dziś</a></div>
+                <span class="ct-sp"></span><a class="kw-btn ct-btn" href="{{ root }}{{ q.href }}">Odblokuj na dziś</a></div>
         {% endfor %}
         {% for v in d.leaves ?? [] %}
             <div class="ct-dec"><span class="ct-ico">🏖</span><div><b>{{ v.name }}</b>{{ v.position ? ' (' ~ v.position ~ ')' : '' }} : urlop {{ v.from|date('d.m') }}–{{ v.to|date('d.m') }} · {{ v.days }} dni
                 <small>zastępca : {{ v.substitute ?: 'brak' }} — zadania przejdą same po zatwierdzeniu</small></div>
-                <span class="ct-sp"></span><a class="kw-btn pri ct-btn" href="{{ root }}/my-leave#wnioski">Zatwierdź / odrzuć</a></div>
+                <span class="ct-sp"></span><a class="kw-btn ct-btn" href="{{ root }}/my-leave#wnioski">Zatwierdź / odrzuć</a></div>
         {% endfor %}
         {% for l in d.late %}
             <div class="ct-dec"><span class="ct-ico">⏱</span><div><b>{{ l.position }}</b> : {{ l.count }} {{ l.count == 1 ? 'zadanie' : (l.count in [2, 3, 4] ? 'zadania' : 'zadań') }} po terminie {{ l.since_label }}
@@ -139,9 +123,3 @@
         {% endif %}
     </div>
 </section>
-{% endblock %}
-
-{% block scripts %}
-{% include 'page_components/ajax_helpers.twig' %}
-<script src="{{ root }}/assets/js/organization/control.js?v={{ asset_v() }}"></script>
-{% endblock %}
