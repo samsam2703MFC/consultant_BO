@@ -213,3 +213,9 @@
 .h-reason { flex-direction: column; min-height: 140px; font-size: 22px; }
 .h-reason .h-i { font-size: 44px; }
 .h-reason.is-on { border: 2px solid var(--h-accent); background: rgba(141, 29, 44, .05); }
+
+/* === [451] Audit UX du 04.12.2026 : groupes de la hala sans filet de couleur ; l'état par le fond (la barre de progression
+   garde sa couleur et son chiffre). */
+.h-gr { border-left: 1px solid var(--h-line) !important; }
+.h-gr.is-gold { background: var(--h-prize-soft); }
+.h-gr.is-red { background: var(--h-stop-soft); }

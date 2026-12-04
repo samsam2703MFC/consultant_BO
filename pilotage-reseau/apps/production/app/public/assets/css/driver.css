@@ -166,3 +166,6 @@
     .driver-li { flex: 0 0 220px; }
 }
 @media (max-width: 560px) { .driver-steps { grid-template-columns: 1fr; } .driver-modes { grid-template-columns: 1fr; } .driver-mode { border-right: 0; border-bottom: 1px solid var(--k-line); } }
+
+/* [451] Audit UX : plus de filet de couleur (état par le fond : kiosk.css ; couleur du client dans le numéro .driver-n). */
+.driver-stop, .driver-load-stops li { border-left: 1px solid var(--k-line) !important; }

@@ -1,11 +1,9 @@
 <?php $this->view("page_components/header"); ?>
 
 <style>
+    /* [451] Prix à zéro : fond d'avertissement et icône de la première cellule, sans filet jaune entre les colonnes. */
     .price-zero-row {
-        background-color: #fff3cd !important;
-    }
-    .price-zero-row td {
-        border-left: 3px solid #ffc107;
+        background-color: var(--prize-soft, #f6e7ce) !important;
     }
     .hideRow {
         display: none !important;
