@@ -27,18 +27,22 @@
                     <i class="bi bi-box-seam fs-5 text-primary"></i>
                     <h4 class="card-title mb-0">Oczekujące zamówienia</h4>
                 </div>
-                <div class="d-flex gap-2 flex-wrap">
-                    <a class="btn btn-outline-primary btn-sm" href="<?= ROOT ?>/client-orders/archive">
-                        <i class="bi bi-archive me-1"></i>Archiwum zamówień
-                    </a>
-                    <a class="btn btn-outline-info btn-sm" href="<?= ROOT ?>/archive/documents/proformas"><i class="bi bi-receipt me-1"></i>Archiwum proform</a>
-                    <a class="btn btn-outline-info btn-sm" href="<?= ROOT ?>/archive/documents/picking-lists"><i class="bi bi-card-checklist me-1"></i>Archiwum list</a>
+                <div class="d-flex gap-2 flex-wrap align-items-center">
+                    <?php /* [454] Audit UX A-39 : une action principale ; les trois archives dans le menu « ⋯ ». */ ?>
                     <button class="btn btn-outline-secondary btn-sm" type="button" onclick="loadOrdersFromFranchise()">
                         <i class="bi bi-cloud-download me-1"></i>Pobierz zamówienia
                     </button>
                     <a class="btn btn-primary btn-sm" href="<?= ROOT ?>/client-orders/new">
                         <i class="bi bi-plus-lg me-1"></i>Nowe zamówienie
                     </a>
+                    <div class="at-more">
+                        <button type="button" class="at-more-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="Archiwa" title="Archiwa"><i class="bi bi-three-dots"></i></button>
+                        <div class="at-more-menu" role="menu" hidden>
+                            <a role="menuitem" href="<?= ROOT ?>/client-orders/archive"><i class="bi bi-archive"></i>Archiwum zamówień</a>
+                            <a role="menuitem" href="<?= ROOT ?>/archive/documents/proformas"><i class="bi bi-receipt"></i>Archiwum proform</a>
+                            <a role="menuitem" href="<?= ROOT ?>/archive/documents/picking-lists"><i class="bi bi-card-checklist"></i>Archiwum list kompletacyjnych</a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -63,32 +67,28 @@
                                     <?php if (!empty($order_notice_link['url'])): ?> <a class="btn btn-sm btn-primary ms-2" href="<?= ROOT . htmlspecialchars((string) $order_notice_link['url']) ?>"><i class="bi bi-envelope"></i> <?= htmlspecialchars((string) $order_notice_link['label']) ?></a><?php endif; ?></div>
                             </div>
                         <?php endif; ?>
-                        <?php if (!empty(array_filter($pending ?? [], fn($o) => !empty($o['is_freebie'])))): ?>
-                            <div class="alert alert-warning d-flex gap-2 align-items-start mb-3" role="alert">
-                                <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 mt-1"></i>
-                                <div>
-                                    <strong>Uwaga — zamówienia gratisowe</strong><br>
-                                    Na liście znajdują się zamówienia oznaczone jako <span class="badge bg-success"><i class="bi bi-gift-fill me-1"></i>GRATIS</span>.
-                                    Produkty z tych zamówień <strong>nie powinny być skanowane w procesie kompletacji</strong> —
-                                    są one wyłączone z dokumentu różnic i nie podlegają standardowej weryfikacji ilościowej.
-                                    <?php if (!empty(array_filter($pending, fn($o) => !empty($o['is_freebie']) && ($o['order_type'] ?? 'STANDARD') === 'SUPPLEMENT'))): ?>
-                                        <br>Niektóre zamówienia gratisowe są jednocześnie <span class="badge bg-warning text-dark"><i class="bi bi-plus-circle-fill me-1"></i>DOMÓWIENIEM</span> —
-                                        zostały dołączone przez klienta po złożeniu głównego zamówienia.
-                                    <?php endif; ?>
-                                </div>
-                            </div>
+                        <?php $hasFree = !empty(array_filter($pending ?? [], fn($o) => !empty($o['is_freebie']))); ?>
+                        <?php if ($hasFree || !empty($batchCounts)): ?>
+                            <?php /* [454] A-24 : les badges portent l'explication (info-bulle) ; la légende reste à un clic. */ ?>
+                            <details class="small text-muted mb-3">
+                                <summary>Co oznaczają oznaczenia ?</summary>
+                                <?php if ($hasFree): ?>
+                                <p class="mb-1 mt-2"><span class="badge bg-success"><i class="bi bi-gift-fill me-1"></i>GRATIS</span> produktów z tych zamówień <strong>nie skanuje się w kompletacji</strong> — są poza dokumentem różnic i standardową weryfikacją ilości.
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-plus-circle-fill me-1"></i>DOMÓWIENIE</span> zostało dołączone przez klienta po głównym zamówieniu.</p>
+                                <?php endif; ?>
+                                <?php if (!empty($batchCounts)): ?>
+                                <p class="mb-0"><span class="badge bg-info text-dark"><i class="bi bi-diagram-2 me-1"></i>Część X / Y</span> część zamówienia podzielonego : każdą część kompletuje się i wysyła osobno.</p>
+                                <?php endif; ?>
+                            </details>
                         <?php endif; ?>
-                        <?php if (!empty($batchCounts)): ?>
-                            <div class="alert alert-info d-flex gap-2 align-items-start mb-3" role="alert">
-                                <i class="bi bi-diagram-2-fill fs-5 flex-shrink-0 mt-1"></i>
-                                <div>
-                                    <strong>Zamówienia podzielone</strong><br>
-                                    Na liście znajdują się zamówienia będące częścią zamówień podzielonych
-                                    (oznaczone jako <span class="badge bg-info text-dark"><i class="bi bi-diagram-2 me-1"></i>Część X / Y</span>).
-                                    Każda część jest osobnym zamówieniem i powinna być kompletowana oraz wysyłana niezależnie.
-                                </div>
-                            </div>
-                        <?php endif; ?>
+                    </div>
+
+                    <!-- [454] A-39 : liste de picking au-dessus du tableau (collante), avec le nombre d'ordres cochés -->
+                    <div class="at-pick-bar d-flex align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+                        <span class="text-muted small">Zaznaczone zamówienia trafią na listę kompletacyjną.</span>
+                        <button class="btn btn-secondary btn-sm" type="button" onclick="getPickingList()">
+                            <i class="bi bi-printer me-1"></i>Lista kompletacyjna (<span data-pick-count>0</span> zazn.) PDF
+                        </button>
                     </div>
 
                     <!-- Tabela zamówień -->
@@ -97,7 +97,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th style="width:3%" class="ps-3">
-                                        <input type="checkbox" class="form-check-input" onClick="togglePending(this)" checked>
+                                        <input type="checkbox" class="form-check-input" onClick="togglePending(this)" checked aria-label="Zaznacz wszystkie zamówienia">
                                     </th>
                                     <th style="width:24%">Firma</th>
                                     <th style="width:<?= !empty($showValues) ? 22 : 31 ?>%">Opis</th>
@@ -197,7 +197,7 @@
 
                                         <!-- Checkbox -->
                                         <td class="ps-3">
-                                            <input type="checkbox" class="form-check-input" name="order[]"
+                                            <input type="checkbox" class="form-check-input" name="order[]" aria-label="Na listę kompletacyjną — <?= htmlspecialchars((string) $pending[$i]['company']) ?>"
                                                    value="<?= $pending[$i]['id'] ?>" checked>
                                         </td>
 
@@ -206,17 +206,17 @@
                                             <?php if (!empty($pending[$i]['is_freebie']) && ($pending[$i]['order_type'] ?? 'STANDARD') === 'SUPPLEMENT'): ?>
                                                 <i class="bi bi-gift-fill text-success me-1"></i>
                                                 <strong><?= htmlspecialchars($pending[$i]['company']) ?></strong>
-                                                <span class="badge bg-success ms-1">GRATIS</span>
-                                                <span class="badge bg-warning text-dark ms-1">DOMÓWIENIE</span>
+                                                <span class="badge bg-success ms-1" title="Gratis : produktów nie skanuje się w kompletacji, poza dokumentem różnic">GRATIS</span>
+                                                <span class="badge bg-warning text-dark ms-1" title="Domówienie : dołączone przez klienta po głównym zamówieniu">DOMÓWIENIE</span>
                                             <?php elseif (!empty($pending[$i]['is_freebie'])): ?>
                                                 <i class="bi bi-gift-fill text-success me-1"></i>
                                                 <strong><?= htmlspecialchars($pending[$i]['company']) ?></strong>
-                                                <span class="badge bg-success ms-1">GRATIS</span>
+                                                <span class="badge bg-success ms-1" title="Gratis : produktów nie skanuje się w kompletacji, poza dokumentem różnic">GRATIS</span>
                                             <?php elseif (!empty($pending[$i]['order_batch_key'])): ?>
                                                 <i class="bi bi-diagram-2 text-info me-1"></i>
                                                 <?= htmlspecialchars($pending[$i]['company']) ?>
                                                 <span class="badge bg-info text-dark ms-1"
-                                                      title="Klucz grupy: <?= htmlspecialchars($pending[$i]['order_batch_key']) ?>">
+                                                      title="Zamówienie podzielone : każdą część kompletuje się i wysyła osobno. Klucz grupy: <?= htmlspecialchars($pending[$i]['order_batch_key']) ?>">
                                                     <i class="bi bi-diagram-2 me-1"></i>Część <?= $pending[$i]['batch_index'] ?> / <?= $pending[$i]['batch_total'] ?>
                                                 </span>
                                             <?php elseif(($pending[$i]['order_type'] ?? 'STANDARD') === 'SUPPLEMENT'): ?>
@@ -225,9 +225,6 @@
                                                 <span class="badge bg-warning text-dark ms-1">DOMÓWIENIE</span>
                                             <?php else: ?>
                                                 <?= htmlspecialchars($pending[$i]['company']) ?>
-                                            <?php endif; ?>
-                                            <?php if (!empty($pending[$i]['proforma_stale'])): ?>
-                                                <span class="badge bg-warning text-dark ms-1" title="Zamówienie zostało zmienione po wystawieniu proformy">Proforma nieaktualna</span>
                                             <?php endif; ?>
                                             <?php if (!empty($pending[$i]['proforma_quantity_difference'])): ?>
                                                 <span class="badge bg-danger ms-1" title="Ilości produktów w zamówieniu różnią się od ilości na proformie">
@@ -257,7 +254,7 @@
                                         <?php
                                             $idProforma    = $pending[$i]['id_proforma'];
                                             $proformaPaid  = !is_null($idProforma) && strtolower(trim((string) ($pending[$i]['proforma_status'] ?? ''))) === 'paid';
-                                            $proformaStale = !is_null($idProforma) && !$proformaPaid && !empty($pending[$i]['proforma_stale']);
+                                            $proformaStale = !is_null($idProforma) && !empty($pending[$i]['proforma_stale']);
                                             $isSupplement  = ($pending[$i]['order_type'] ?? 'STANDARD') === 'SUPPLEMENT';
                                         ?>
                                         <?php if (!empty($showValues)): ?>
@@ -288,7 +285,7 @@
                                                     <div class="small text-muted" data-last-reminder>przyp. <?= date('d.m H:i', strtotime((string) $last['at'])) ?> · <?= $last['channel'] === 'sms' ? 'SMS' : 'e-mail' ?></div>
                                                 <?php endif; ?>
                                                 <?php if ($proformaStale): ?>
-                                                    <span class="at-pill at-pill-danger mt-1" title="Zamówienie zostało zmienione po wystawieniu proformy">Nieaktualna</span>
+                                                    <span class="at-pill at-pill-danger mt-1" title="Zamówienie zostało zmienione po wystawieniu proformy">Proforma nieaktualna</span>
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                         </td>
@@ -353,15 +350,6 @@
                         </table>
                     </div>
 
-                    <!-- Stopka formularza -->
-                    <div class="d-flex align-items-center justify-content-between px-3 py-3 border-top">
-                        <span class="text-muted small">
-                            Zaznaczone zamówienia zostaną uwzględnione na liście kompletacyjnej.
-                        </span>
-                        <button class="btn btn-success btn-sm" type="button" onclick="getPickingList()">
-                            <i class="bi bi-printer me-1"></i>Lista kompletacyjna [PDF]
-                        </button>
-                    </div>
 
                 </form>
             </div>
@@ -378,6 +366,7 @@
         checkboxes = document.getElementsByName('order[]');
         for (var i = 0, n = checkboxes.length; i < n; i++) {
             checkboxes[i].checked = source.checked;
+            if (i === n - 1 && typeof refreshPickCount === 'function') setTimeout(refreshPickCount, 0);
         }
     }
 
@@ -618,6 +607,14 @@
         row.parentNode.removeChild(row);
     }
 
+    // [454] Nombre d'ordres cochés dans la barre « Lista kompletacyjna ».
+    function refreshPickCount() {
+        const n = document.querySelectorAll('input[name="order[]"]:checked').length;
+        document.querySelectorAll('[data-pick-count]').forEach(el => el.textContent = n);
+    }
+    document.addEventListener('change', (e) => { if (e.target.matches('input[name="order[]"], th input[type=checkbox]')) refreshPickCount(); });
+    document.addEventListener('DOMContentLoaded', refreshPickCount);
+
     async function getPickingList() {
         const checkboxes = document.querySelectorAll('input[name="order[]"]:checked');
         if (checkboxes.length === 0) {
@@ -713,6 +710,9 @@
 .at-pay{display:inline-flex;align-items:center;gap:6px}
 .at-pay-switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:.8rem;white-space:nowrap}
 .at-pay-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.at-pick-bar{position:sticky;top:0;z-index:3;background:#fff}
+/* [454] A-49 : cibles tactiles de 44 px sur les lignes (interrupteur de paiement, relance). */
+.at-pay-switch{min-height:44px}
 .at-pay-track{position:relative;width:34px;height:20px;border-radius:999px;background:#d9d3cd;transition:background .15s}
 .at-pay-track::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .at-pay-switch input:checked + .at-pay-track{background:#2E7D4F}
@@ -727,7 +727,7 @@
 .at-orders .at-num{font-variant-numeric:tabular-nums}
 .at-orders thead th{white-space:nowrap}
 .at-pay-switch input:not(:checked) ~ .at-pay-text{color:#B45309;font-weight:600}
-.at-pay-remind{border:1px solid #e3ddd8;background:#fff;border-radius:8px;width:30px;height:28px;display:inline-grid;place-items:center;color:#8D1D2C}
+.at-pay-remind{border:1px solid #e3ddd8;background:#fff;border-radius:8px;width:44px;height:44px;display:inline-grid;place-items:center;color:#8D1D2C}
 .at-pay-remind:hover{background:#fbf3f3}
 .at-pay-remind[hidden]{display:none}
 </style>

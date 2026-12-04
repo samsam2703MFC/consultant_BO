@@ -13,7 +13,8 @@ class CommunicationController extends BaseController
     public function __construct(private CommunicationService $service, private EmailAccountService $emailAccounts, private CommunicationEmailDeliveryWorker $deliveryWorker,
                                 private \App\Repositories\Client\ClientRepository $clients, private \App\Services\Communication\PaymentReminderAutoService $autoReminders,
                                 private \App\Services\Communication\CommunicationImapSyncWorker $imapSync,
-                                private \App\Services\Mail\PositionMailboxService $positionBoxes) {}
+                                private \App\Services\Mail\PositionMailboxService $positionBoxes,
+                                private \App\Services\Client\ClientMessageLogService $journal) {}
     private function author(): ?string { $user = GlobalRegistry::get('user'); return $user ? $user->getDisplayName() : null; }
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
@@ -133,7 +134,15 @@ class CommunicationController extends BaseController
             return $this->json(['message' => $e->getMessage()], 422);
         }
     }
-    public function messages() { $this->view('communication/messages', ['messages' => $this->service->messages()]); }
+    /**
+     * [454] Historia wiadomości = jedyny dziennik wysyłek (audyt UX A-14) : e-maile, Poczta i SMS wszystkich klientów,
+     * ?client= (link ze strony klienta), kanał, okres, status. Błędy i kolejki obsługuje Stan wysyłek (/communication/outbox).
+     */
+    public function messages()
+    {
+        $client = ctype_digit((string) ($_GET['client'] ?? '')) ? (int) $_GET['client'] : null;
+        $this->view('communication/messages', ['journal' => $this->journal->journal($client, $_GET), 'customers' => $this->journal->customers()]);
+    }
     public function sendMessageNow(int $id)
     {
         try {

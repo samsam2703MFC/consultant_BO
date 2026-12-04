@@ -40,3 +40,8 @@
 .pdt-attr dd { margin: 0; text-align: right; }
 .pdt-fiche > .cai-aide { margin: 0; }
 @media (max-width: 700px) { .pdt-fiche-haut { grid-template-columns: 1fr; } }
+/* Au téléphone (04/12/2026, variante A, `lecture`) : Tarifs en trois colonnes, En caisse en deux ; rien ne se change. */
+.pdt .pdt-lec th, .pdt .pdt-lec td { padding: 8px 10px; }
+.pdt .pdt-lec td { vertical-align: top; }
+.pdt .pdt-lec tr.pdt-cat td { font-weight: 400; font-size: 11px; color: var(--muted); letter-spacing: .04em; padding: 6px 10px; }
+.pdt .pdt-lec tr.pdt-portion td:first-child { padding-left: 22px; }

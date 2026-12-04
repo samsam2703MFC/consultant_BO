@@ -203,8 +203,17 @@ class OrderShippingDifferenceService implements IDocument
         return $this->orderShippingDifferenceProductRepository->getAllByDifferenceId($id);
     }
 
+    /**
+     * [458] Audit UX E-45 : powód różnicy produktu (jedyne pole edytowane na stronie « Powody różnic »). Dawniej
+     * BaseRepository::update z błędnymi argumentami (zapis nigdy się nie udawał) — teraz updateDiffReason.
+     */
     public function updateProduct($id, $idProduct, $data)
     {
-        return $this->orderShippingDifferenceProductRepository->update($id, $idProduct, $data);
+        if (!is_array($data) || !array_key_exists('difference_reason', $data)) return ['message' => 'Brak powodu różnicy.', 'code' => 422];
+        return $this->orderShippingDifferenceProductRepository->updateDiffReason([
+            'difference_reason' => mb_substr(trim((string) $data['difference_reason']), 0, 255),
+            'id_doc' => (int) $id,
+            'id_product' => (int) $idProduct,
+        ]);
     }
 }

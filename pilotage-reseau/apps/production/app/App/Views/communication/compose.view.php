@@ -16,10 +16,6 @@
     <?php endif; ?>
 
     <?php if (!empty($document)): ?>
-        <div class="alert alert-info border">
-                            Treść jest zapisywana jako niezmienna kopia wiadomości. Edycja nie modyfikuje szablonu; PDF dokumentu zostanie dołączony w chwili przygotowania wiadomości.
-        </div>
-
         <div class="card mb-4">
             <div class="card-body">
                 <div class="row g-3 align-items-end">
@@ -73,12 +69,12 @@
                         <label for="body" class="form-label">Treść</label>
                         <textarea id="body" class="form-control" rows="13" readonly></textarea>
                     </div>
-                    <div class="col-12 d-flex justify-content-between align-items-center gap-3">
+                    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
-                            <span class="text-muted small d-block">Załącznik planowany do wysyłki: PDF dokumentu wskazany powyżej.</span>
+                            <span class="text-muted small d-block">Załącznik : PDF dokumentu wskazanego powyżej, dołączany w chwili przygotowania wiadomości. Treść zostaje zapisana jako niezmienna kopia ; edycja nie zmienia szablonu.</span>
                             <span id="edit-feedback" class="text-muted small">Treść pochodzi z wybranego szablonu.</span>
                         </div>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex flex-wrap gap-2">
                             <button id="toggle-edit" type="button" class="btn btn-outline-secondary">Włącz edycję</button>
                             <button id="reset-template-content" type="button" class="btn btn-outline-secondary d-none">Przywróć szablon</button>
                             <button id="translate-body" type="button" class="btn btn-outline-primary d-none"><i class="bi bi-translate"></i> <span>Przetłumacz</span></button>
@@ -90,6 +86,12 @@
                 </div>
             </div>
         </div>
+    <?php else: ?>
+        <?php /* [454] Audit UX A-40 : document introuvable — un état vide plutôt qu'une page blanche. */ ?>
+        <div class="card"><div class="card-body">
+            <p class="at-empty mb-3">Dokument nie istnieje albo nie ma do niego dostępu.</p>
+            <a href="<?= htmlspecialchars($back_url ?? (ROOT . '/communication/messages'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secondary">Wróć</a>
+        </div></div>
     <?php endif; ?>
 </section>
 

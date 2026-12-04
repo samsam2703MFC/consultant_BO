@@ -121,7 +121,12 @@
         // [268] Pod paskiem tylko pilne, dyskretnie : jedna wąska linia (kropka, liczba, pierwszy tytuł) ; kilka pilnych
         // rozwija się po dotknięciu w zwartą listę. Reszta czeka w dzwonku.
         if (banner) {
-            var urgent = data.filter(function (n) { return n.severity === 'danger'; });
+            // [457] Audit UX (D-23) : na stronie Dzisiaj bez spraw, które już są w « Do zrobienia » (data-skip : ich adresy).
+            var skip = (banner.dataset.skip || '').split(' ').filter(Boolean);
+            var urgent = data.filter(function (n) {
+                var path = String(n.link_url || '').split(/[?#]/)[0];
+                return n.severity === 'danger' && (!path || !skip.some(function (p) { return path === p || path.indexOf(p + '/') === 0; }));
+            });
             banner.innerHTML = urgent.length ? strip(urgent) : '';
         }
 

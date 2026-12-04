@@ -104,7 +104,7 @@
 
     function step3() {
         const t = D.totals;
-        if (D.done) return tw.done('Nowe produkty przejrzane · ' + (D.done.at || ''), D.done.summary + ' · zadanie zaliczone');
+        if (D.done) return tw.done('Wprowadzenia przejrzane · ' + (D.done.at || ''), D.done.summary + ' · zadanie zaliczone');
         const decided = D.review.filter(i => eff(i));
         return `<p class="tw-lead">Gotowe : <b>${esc(D.summary)}</b>.</p>
             ${tw.tiles([{label: 'Nowe produkty', value: String(t.launches), sub: `${t.with_sales} ze sprzedażą`}, {label: 'Poza celem', value: String(t.off_target), sub: `${t.by_signal.margin_below} marża · ${t.by_signal.cost_over} koszt · ${t.by_signal.no_sales + t.by_signal.volume_below} sprzedaż`},
@@ -121,7 +121,7 @@
         const next = step === 1 ? {label: 'Dalej : do wyjaśnienia', attr: 'data-lr-next'}
             : step === 2 ? {label: 'Dalej : zatwierdź', attr: 'data-lr-next', disabled: !canFinish()}
                 : (D.done ? null : {label: 'Zakończ', attr: 'data-lr-finish', final: true, disabled: busy || !canFinish()});
-        app.innerHTML = tw.frame({title: 'Nowe produkty', sub: `przegląd ${D.month_label} · krok ${step} z 3 · ok. 20 min`, steps: STEPS, step, reached: top, body,
+        app.innerHTML = tw.frame({title: 'Wprowadzenia — przegląd miesiąca', sub: `przegląd ${D.month_label} · krok ${step} z 3 · ok. 20 min`, steps: STEPS, step, reached: top, body,
             prev: step > 1 ? 'Wstecz' : null, next, later: !D.done && step < 3});
     }
 

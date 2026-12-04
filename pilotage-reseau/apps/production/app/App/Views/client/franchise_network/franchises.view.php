@@ -4,8 +4,8 @@
     <div class="page-title">
         <div class="row align-items-center">
             <div class="col-12 col-md-6">
-                <h3>Sieć franczyzowa klientów</h3>
-                <p class="text-subtitle text-muted">Przypisani klienci do tej sieci franczyzowej.</p>
+                <h3>Sieci franczyzowe · <?= htmlspecialchars((string) $network['name']) ?></h3>
+                <p class="text-subtitle text-muted">Klienci przypisani do tej sieci franczyzowej.</p>
             </div>
         </div>
     </div>
@@ -17,9 +17,6 @@
             </div>
             <div class="card-body">
                 <div class="row mt-4">
-                    <div class="col-12 text-center">
-                        <h4><?= $network['name'] ?></h4>
-                    </div>
                     <div class="col-12 text-end">
                         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#assignClientModal">Przypisz klienta</button>
                     </div>
@@ -31,32 +28,34 @@
                                 <th style="width: 20%">Email</th>
                                 <th style="width: 15%">Telefon</th>
                                 <th style="width: 15%">Miasto</th>
-                                <th style="width: 10%"></th>
-                                <th style="width: 10%"></th>
+                                <th style="width: 10%">Integracja</th>
+                                <th style="width: 10%" class="text-end">Akcje</th>
                             </tr>
                             </thead>
                             <tbody>
                             <?php if (!empty($franchises)): ?>
                                 <?php foreach ($franchises as $franchise): ?>
                                     <tr>
-                                        <td><?= $franchise['name'] ?></td>
+                                        <td><?= htmlspecialchars((string) $franchise['name']) ?></td>
                                         <td><?= $franchise['email_head'] ?? '-' ?></td>
                                         <td><?= $franchise['phone_head'] ?? '-' ?></td>
                                         <td><?= $franchise['fac_town'] ?? '-' ?></td>
                                         <td>
-                                            <button class="btn btn-danger" onclick="deatachClient(<?= $network['id'] ?>, <?= $franchise['id'] ?>)" type="button">Usuń</button>
-                                        </td>
-                                        <td>
                                             <?php if(is_null($franchise['franchisee_uid'])): ?>
-                                                <button class="btn btn-success" type="button" onclick="runActivationLinkModal(<?=$franchise['id']?>)">Aktywuj</button>
+                                                <button class="btn btn-sm btn-secondary" type="button" onclick="runActivationLinkModal(<?=$franchise['id']?>)">Aktywuj</button>
                                             <?php else: ?>
-                                                Zintegrowany
+                                                <span class="at-pill at-pill-ok">Zintegrowany</span>
                                             <?php endif; ?>
+                                        </td>
+                                        <td class="text-end">
+                                            <?php /* [454] A-37 : le client est détaché du réseau (pas supprimé) — libellé juste et confirmation. */ ?>
+                                            <button class="btn btn-sm btn-danger" onclick="deatachClient(<?= $network['id'] ?>, <?= $franchise['id'] ?>)" type="button"
+                                                    data-at-confirm="Odłączyć <?= htmlspecialchars((string) $franchise['name']) ?> od sieci ? Klient zostaje w ERP." data-at-confirm-ok="Odłącz">Odłącz od sieci</button>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
                             <?php else: ?>
-                                <tr><td colspan="5" class="text-center">Brak przypisanych klientów.</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted">Brak przypisanych klientów.</td></tr>
                             <?php endif; ?>
                             </tbody>
                         </table>
@@ -134,7 +133,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="activated_client_id">
-                <label class="form-label" for="invitation-code-text">Wklej link aktywacyjny i potwierdź integrację</label>
+                <label class="form-label" for="activation-link">Wklej link aktywacyjny i potwierdź integrację</label>
                 <input type="text" class="form-control" id="activation-link" placeholder="Wklej link aktywacyjny tutaj">
             </div>
             <div class="modal-footer">

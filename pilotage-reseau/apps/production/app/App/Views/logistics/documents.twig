@@ -13,36 +13,31 @@
     'no_address': ['Brak adresu w karcie klienta', 'at-pill-danger']
 } %}
 
-{% block title %}Dokumenty dostawy{% endblock %}
+{% block title %}Dokumenty dla kierowców{% endblock %}
 
 {% block page_heading %}
     <div class="page-heading">
         <div class="page-title">
-            <h3>Dokumenty dostawy — {{ date|date('d.m.Y') }}</h3>
-            <p class="text-subtitle text-muted">Według « Dystrybucji dokumentów » : drukujesz tylko to, co jedzie z towarem ; resztę system wysyła sam we właściwym momencie.</p>
+            {# [458] Titre = étape = onglet (E-40) ; jour dans la bande « Dzień wysyłki » (E-22, E-48). #}
+            <h3>Dokumenty dla kierowców</h3>
+            <p class="text-subtitle text-muted">Drukujesz tylko to, co jedzie z towarem ; resztę system wysyła sam (Komunikacja › Dystrybucja dokumentów).</p>
         </div>
     </div>
 {% endblock %}
 
 {% block content %}
 <style>
-.dl-total{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;background:#8D1D2C;color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:14px}
+.dl-total{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:14px}
 .dl-total b{font-size:20px}
-.dl-day{display:grid;grid-template-columns:1.1fr 1fr 1.6fr auto;background:#fff;border:1px solid #eee;border-radius:12px;overflow:hidden;margin-bottom:10px}
-.dl-day>div{padding:12px 14px;border-right:1px solid #f0ebe7;font-size:13px}
+.dl-day{display:grid;grid-template-columns:1.1fr 1fr 1.6fr auto;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.dl-day>div{padding:12px 14px;border-right:1px solid var(--row-line);font-size:13px}
 .dl-day>div:last-child{border-right:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
-.dl-day .t{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8a817a;margin-bottom:4px}
+.dl-day .t{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
 .dl-mail{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:4px}
-@media (max-width: 900px){.dl-day{grid-template-columns:1fr}.dl-day>div{border-right:0;border-bottom:1px solid #f0ebe7}}
+@media (max-width: 900px){.dl-day{grid-template-columns:1fr}.dl-day>div{border-right:0;border-bottom:1px solid var(--row-line)}}
 </style>
 <section class="section">
-    <form class="d-flex flex-wrap align-items-center gap-2 mb-3" method="get">
-        <input type="date" name="date" class="form-control form-control-sm" style="width:170px" value="{{ date }}" onchange="this.form.submit()">
-        {% for d, n in days|slice(0, 8, true) %}
-            <a href="?date={{ d }}" class="btn btn-sm {{ d == date ? 'btn-dark' : 'btn-outline-secondary' }}">{{ d|date('d.m') }} <span class="opacity-75">({{ n }})</span></a>
-        {% endfor %}
-        <a href="{{ root }}/communication/distribution" class="ms-auto small">Ustawienia : Komunikacja › Dystrybucja dokumentów</a>
-    </form>
+    <p class="text-end small mb-2"><a href="{{ root }}/communication/distribution">Ustawienia : Komunikacja › Dystrybucja dokumentów</a></p>
 
     {% if shipments %}
         <div class="dl-total">
@@ -51,9 +46,9 @@
             <span>Plik dla kierowców : <b>{{ total_copies }} {{ total_copies == 1 ? 'dokument' : (few ? 'dokumenty' : 'dokumentów') }}</b> (egzemplarze) ·
                 {{ n }} {{ n == 1 ? 'wysyłka' : ((n % 10) in [2, 3, 4] and (n % 100) not in [12, 13, 14] ? 'wysyłki' : 'wysyłek') }}</span>
             <span class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-light btn-sm" href="{{ root }}/logistics/documents/pallet-labels.pdf?date={{ date }}" target="_blank" rel="noopener"
+                <a class="btn btn-outline-secondary btn-sm" href="{{ root }}/logistics/documents/pallet-labels.pdf?date={{ date }}" target="_blank" rel="noopener"
                    title="A5, jedna paleta na stronę : QR skanowany przez tablet kierowcy przy rozładunku"><i class="bi bi-qr-code"></i> Etykiety palet (QR)</a>
-                <button type="button" class="btn btn-light btn-sm" id="dlPrintAll"><i class="bi bi-printer"></i> Drukuj wszystko dla kierowców</button>
+                <button type="button" class="btn btn-primary btn-sm" id="dlPrintAll"><i class="bi bi-printer"></i> Drukuj wszystko dla kierowców</button>
             </span>
         </div>
         {% for s in shipments %}
@@ -75,7 +70,7 @@
                     {% else %}<span class="text-muted">brak</span>{% endfor %}
                 </div>
                 <div>
-                    <button type="button" class="btn btn-sm btn-outline-dark" data-print="{{ s.id }}"><i class="bi bi-printer"></i> Drukuj</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-print="{{ s.id }}"><i class="bi bi-printer"></i> Drukuj</button>
                     <a class="btn btn-sm btn-link p-0 small" href="{{ root }}/logistics/documents/pallet-labels.pdf?date={{ date }}&amp;customer={{ s.customer }}" target="_blank" rel="noopener"><i class="bi bi-qr-code"></i> etykiety palet</a>
                     <button type="button" class="btn btn-sm btn-link p-0 small" data-print-all="{{ s.id }}" title="WZ ×3, CMR ×3, WDT, PPWR, różnice — jak dawniej">komplet</button>
                 </div>

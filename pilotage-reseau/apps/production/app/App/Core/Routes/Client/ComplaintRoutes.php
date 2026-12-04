@@ -35,15 +35,10 @@ return function(RouteCollector $r) {
         'controller' => App\Controllers\Web\Client\Complaint\ReturnsController::class,
         'method' => 'index'
     ]);
-    $r->addRoute('GET', '/client-complaints/pending-products', [
-        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
-        'method'     => 'pendingOverview'
-    ]);
-
-    $r->addRoute('GET', '/client-complaints/pending-shipment', [
-        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
-        'method'     => 'pendingShipmentOverview'
-    ]);;
+    // Audit UX A-12 : « Oczekujące produkty » et « Oczekujące zwroty » étaient les sections 1 et 2 de « Zwroty do wysłania »
+    // (mêmes lignes, même action « Wysłane ») ; la date d'expédition modifiable y est reprise.
+    $r->addRoute('GET', '/client-complaints/pending-products', ['redirect' => '/client-complaints/to-ship']);
+    $r->addRoute('GET', '/client-complaints/pending-shipment', ['redirect' => '/client-complaints/to-ship']);
 
     $r->addRoute('GET', '/client-complaints/{id:\d+}/realisation', [
         'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,

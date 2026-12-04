@@ -1,78 +1,48 @@
 <?php $this->view("page_components/header"); ?>
-
+<?php
+// [458] Audit UX E-45 / E-56 / E-57 : ceny na fakturze WDT — bez kolumny z identyfikatorem wewnętrznym, cena do edycji od
+// razu (« Zapisz » w wierszu, ten sam zapis PATCH co dawniej), nagłówek w <tr>, pole z nazwą dostępną.
+$e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
+$locked = !empty($isLocked);
+?>
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Dokumenty wysyłki</h3>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Dokumenty wysyłki
-                        </li>
-                    </ol>
-                </nav>
-            </div>
-        </div>
+        <h3>Ceny na fakturze WDT</h3>
+        <p class="text-subtitle text-muted">Cena za karton każdego produktu faktury (przed wysłaniem do KSeF).</p>
     </div>
     <section class="section">
         <div class="card">
-            <div class="card-header">
-                <h4 class="card-title">Edycja cen na fakturze</h4>
-            </div>
             <div class="card-body">
-                <?php if (!empty($isLocked)): ?><div class="alert alert-warning">Pozycje tego WDT są zablokowane, ponieważ dokument został przekazany do KSeF. Zmiany wymagają faktury korygującej.</div><?php endif; ?>
-                <div class="row">
-                    <div class="col-2"></div>
-                    <div class="col-8">
-                        <?php if (!empty($errors)): ?>
-                            <div class="alert alert-danger text-center"><?= implode("<br>", $errors) ?></div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="col-2"></div>
-                    <div class="col-8">
-                        <table class="table table-hover">
-                            <thead>
+                <?php if ($locked): ?><div class="alert alert-warning"><span class="tag-warn">Zablokowane</span> Pozycje tego WDT są zablokowane, ponieważ dokument został przekazany do KSeF. Zmiany wymagają faktury korygującej.</div><?php endif; ?>
+                <?php if (!empty($errors)): ?>
+                    <div class="alert alert-danger" role="alert"><?= implode("<br>", array_map($e, $errors)) ?></div>
+                <?php endif; ?>
+                <?php if (!empty($rows)): ?>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr>
                             <th>Produkt</th>
-                            <th>Sugerowana cena</th>
+                            <th class="text-end">Sugerowana cena</th>
                             <th>Cena / karton</th>
-                            <th></th>
-                            </thead>
-                            <tbody>
-                            <?php if (!empty($rows)): ?>
-                                <?php foreach ($rows as $row): ?>
-                                    <tr>
-                                        <td><?= $row['name'] ?></td>
-                                        <td><?= $row['suggested_price'] ?></td>
-                                        <td><input type="number" class="form-control" min="0" step="0.01"
-                                                   value="<?= $row['price_carton'] ?>" disabled></td>
-                                        <td>
-                                            <button class="btn btn-warning" type="button" <?= !empty($isLocked) ? 'disabled' : '' ?>
-                                                    onclick="enableUpdate(this)">Zmień
-                                            </button>
-                                            <button class="btn btn-success" type="button"
-                                                    onclick="savePrice('<?= $row['id_product'] ?>', '<?= $id_wdt ?>', this)"
-                                                    style="display: none">Zapisz
-                                            </button>
-                                        </td>
-                                        <td><?= $row['id_product'] ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
+                            <th><span class="visually-hidden">Akcje</span></th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($rows as $row): ?>
+                            <tr data-product="<?= (int) $row['id_product'] ?>">
+                                <td><?= $e($row['name']) ?></td>
+                                <td class="text-end"><?= $e($row['suggested_price']) ?></td>
+                                <td><input type="number" class="form-control form-control-sm" min="0" step="0.01" name="price_carton"
+                                           value="<?= $e($row['price_carton']) ?>" aria-label="Cena / karton : <?= $e($row['name']) ?>" <?= $locked ? 'disabled' : '' ?>></td>
+                                <td><?php if (!$locked): ?><button class="btn btn-sm btn-outline-primary" type="button" data-save-price>Zapisz</button><?php endif; ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="row mt-5">
-                    <div class="col-2"></div>
-                    <div class="col-8">
-                        <a href="<?= ROOT ?>/shipments" class="btn btn-secondary" role="button">Powrót</a>
-                    </div>
-                </div>
+                <?php else: ?>
+                    <p class="at-empty">Brak pozycji na tej fakturze.</p>
+                <?php endif; ?>
+                <a href="<?= ROOT ?>/shipments" class="btn btn-outline-secondary mt-3">Wysyłki i dokumenty</a>
             </div>
         </div>
     </section>
@@ -82,45 +52,20 @@
 <?php $this->view("page_components/footer"); ?>
 
 <script type="text/javascript">
-
-
-    function savePrice(id_product, id_doc, btn) {
-        const data = {
-            "id_product": id_product,
-            "price_carton": btn.parentNode.parentNode.children[2].children[0].value,
-            "id_document_wdt": id_doc
-        }
-
-        api(`/ajax/wdt-documents/${id_doc}/products/${id_product}`, {
-            method: 'PATCH',
-            data
-        })
-            .then(function (res) {
-                showSnack(res.ok);
-                if (res) {
-                    disableUpdate(btn);
-                }
-            })
-            .catch(function (err) {
-                console.error(err);
-                showSnack(err?.message || "Wystąpił błąd podczas aktualizacji ceny produktu.");
-            });
-    }
-
-    function enableUpdate(btn) {
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let saveBtn = btn.parentNode.children[1];
-        btn.style.display = "none";
-        saveBtn.style.display = "inline-block";
-        previousColInput.disabled = false;
-    }
-
-    function disableUpdate(btn) {
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let enableBtn = btn.parentNode.children[0];
-        btn.style.display = "none";
-        enableBtn.style.display = "inline-block";
-        previousColInput.disabled = true;
-    }
-
+    document.querySelectorAll('[data-save-price]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const row = btn.closest('tr');
+            const idProduct = row.dataset.product;
+            const idDoc = <?= json_encode((string) ($id_wdt ?? '')) ?>;
+            btn.disabled = true;
+            api(`/ajax/wdt-documents/${idDoc}/products/${idProduct}`, {
+                method: 'PATCH',
+                data: {id_product: idProduct, price_carton: row.querySelector('[name=price_carton]').value, id_document_wdt: idDoc}
+            }).then(function (res) {
+                showSnack(res.ok, res.message || 'Wystąpił błąd podczas aktualizacji ceny produktu.', res.message || 'Zapisano.');
+            }).catch(function (err) {
+                showSnack(false, err?.message || 'Wystąpił błąd podczas aktualizacji ceny produktu.');
+            }).finally(function () { btn.disabled = false; });
+        });
+    });
 </script>

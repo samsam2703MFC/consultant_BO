@@ -537,7 +537,7 @@ final class BuyService
             foreach (['min_note', 'delivery_date', 'note'] as $k) if (($row[$k] ?? '') !== '') $input[$k] = (string) $row[$k];
             $v = (new Validator($input))->only(['price', 'price_double', 'min_qty', 'min_value', 'min_note', 'delivery_date', 'note']);
             $this->offerFields($v);
-            if ($v->errors()) { $errors[$lineId] = 'invalid'; continue; }
+            if ($v->errors()) { $errors[$lineId] = array_values(array_unique(array_column($v->errors(), 'field'))) ?: ['price']; continue; } // [454] champs fautifs (page fournisseur, A-51)
             $clean[$lineId] = $v->clean();
         }
         if ($clean) {

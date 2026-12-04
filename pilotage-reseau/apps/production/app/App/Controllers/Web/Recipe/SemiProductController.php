@@ -47,14 +47,6 @@ class SemiProductController extends BaseController
         $this->semiProductService = $semiProductService;
     }
 
-    public function overview()
-    {
-        $data['semi_final_recipes'] = $this->recipeService->getByType(2);
-        $data['competencies']       = $this->recipeCompetencyService->getAll();
-
-        $this->view("recipe/semi_product/overview", $data);
-    }
-
     /**
      * Nowy półprodukt. Z Karty produktu (?for_product=) po zapisie przechodzimy do receptury tego produktu
      * z nowym półproduktem na liście (RecipeController::newRecipe, edycja, jeśli receptura już jest).
@@ -189,7 +181,7 @@ class SemiProductController extends BaseController
             }, default: false);
 
             if ($success) {
-                header('Location: ' . ROOT . '/semi-products');
+                header('Location: ' . ROOT . '/recipes?type=semi');
                 exit;
             }
         }

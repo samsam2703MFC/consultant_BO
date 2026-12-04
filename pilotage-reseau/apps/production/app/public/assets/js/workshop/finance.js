@@ -6,6 +6,10 @@
  *  - « Koszty usług miesiąca » (data-view = costs) : faktury usług po kategoriach kalkulatora kosztów, porównanie z poprzednim
  *    miesiącem (brakuje → dodaj koszt albo « nie w tym miesiącu »), zatwierdzenie, zamknięcie → kalkulator kosztów (Rentowność).
  * Wszystko przez API /finance/… i /supply/invoices/… ; etykiety fin.* w supply.json.
+ * [455] Audit UX (lot F n° 9) : przypisanie pozycji do surowców, zatwierdzenie faktur i decyzje o cenach robi się tylko w
+ * Zaopatrzenie › Faktury. Tu zostaje przypisanie kosztów (faktury wyglądające na usługi → Finanse) ; kroki 1–3 pokazują
+ * liczniki i link do Zaopatrzenia. Osoba bez dostępu do Zaopatrzenia (data-supply="0") zachowuje dawne przyciski —
+ * żadne prawo się nie zmienia.
  */
 (async function () {
     'use strict';
@@ -21,6 +25,8 @@
         return;
     }
     const VIEW = el.dataset.view === 'costs' ? 'costs' : 'workspace';
+    const IN_SUPPLY = el.dataset.supply === '1';
+    const supplyWizard = (ws) => `${api.root}/workshop/supply#tab=invoices&inv=wizard${ws ? '&ws=' + ws : ''}`;
     const t = (k, p) => api.t(k, p);
     const n = (v, d) => v === null || v === undefined ? '—' : ui.fmt(v, d ?? 1, api.lang);
     const money = (v, c) => v === null || v === undefined ? '—' : `${n(v, 2)} ${!c || c === 'PLN' ? 'zł' : c}`;
@@ -40,7 +46,7 @@
 
     function head() {
         const title = VIEW === 'costs' ? t('fin.costs.title') : t('fin.ws.title');
-        const sub = VIEW === 'costs' ? t('fin.costs.subtitle') : t('fin.ws.subtitle');
+        const sub = VIEW === 'costs' ? t('fin.costs.subtitle') : t(IN_SUPPLY ? 'fin.ws.subtitle_supply' : 'fin.ws.subtitle');
         return `<div class="tfb-head"><div><h3>${esc(title)}</h3><p class="text-muted mb-0">${esc(sub)}</p></div>
             <div class="tfb-head-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-lang-switch>${esc(t('lang_switch'))}</button></div></div>`;
     }
@@ -87,7 +93,8 @@
                     <div class="small text-muted">${esc(t('inv.guess', {label: s.guess.label}))} · <span class="tfb-num">${esc(money(s.total_net, s.currency))}</span></div></div>
                     ${w ? `<div class="tfb-fin-actions"><button type="button" class="btn btn-sm btn-outline-primary" data-classify="${s.id}" data-action="service">${esc(t('inv.to_finance'))}</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-classify="${s.id}" data-action="reject">${esc(t('inv.reject'))}</button></div>` : ''}</li>`).join('')}</ul>` : ''}
-            ${map.invoices.map(i => `<h6 class="tfb-fin-invhead"><a href="${supplyLink(i.id)}">${esc(i.seller || '—')}</a> <span class="small text-muted">${esc(i.number || '')}</span>
+            ${IN_SUPPLY ? (map.lines_total ? `<p class="mb-2">${esc(t('fin.ws.lines_todo', {n: map.lines_total, inv: map.invoices_total}))}</p>
+                <a class="btn btn-sm btn-outline-primary" href="${supplyWizard(2)}">${esc(t('fin.ws.go_map'))} ›</a>` : '') : map.invoices.map(i => `<h6 class="tfb-fin-invhead"><a href="${supplyLink(i.id)}">${esc(i.seller || '—')}</a> <span class="small text-muted">${esc(i.number || '')}</span>
                     ${i.supplier_known ? '' : `<span class="badge bg-warning text-dark">${esc(t('inv.no_supplier'))}</span>`}</h6>
                 <ul class="tfb-fin-list is-stacked">${i.lines.map(l => `<li><div><span>${esc(l.name)}</span> <span class="small text-muted tfb-num">${esc(n(l.quantity, 3))} ${esc(l.unit || '')}</span>
                     ${l.suggestion ? `<div class="small"><i class="bi bi-arrow-return-right"></i> <strong>${esc(l.suggestion.name)}</strong> <span class="text-muted">${esc(factorText(l.unit, l.suggestion))}</span></div>`
@@ -95,11 +102,12 @@
                     <div class="tfb-fin-actions">${w && l.suggestion && l.suggestion.factor ? `<button type="button" class="btn btn-sm btn-primary" data-map="${i.id}:${l.id}">${esc(t('fin.ws.map'))}</button>` : ''}
                         <a class="btn btn-sm btn-link" href="${supplyLink(i.id)}">${esc(t('fin.ws.open'))}</a></div></li>`).join('')}
                     ${i.more ? `<li class="small text-muted">${esc(t('fin.ws.more_lines', {n: i.more}))}</li>` : ''}</ul>`).join('')}
-            ${map.invoices_total > map.invoices.length ? `<p class="small mb-0"><a href="${api.root}/workshop/supply#tab=invoices">${esc(t('fin.ws.more_invoices', {n: map.invoices_total - map.invoices.length}))}</a></p>` : ''}
+            ${!IN_SUPPLY && map.invoices_total > map.invoices.length ? `<p class="small mb-0"><a href="${api.root}/workshop/supply#tab=invoices">${esc(t('fin.ws.more_invoices', {n: map.invoices_total - map.invoices.length}))}</a></p>` : ''}
             ${!map.suspects.length && !map.invoices.length ? `<p class="text-muted small mb-0">${esc(t('fin.ws.map_done'))}</p>` : ''}`;
         const v = d.validate;
         const validateBody = `<div class="tfb-fin-big"><span class="tfb-num">${v.ready.length}</span><small>${esc(t('fin.ws.ready', {net: money(v.ready_net)}))}</small></div>
-            ${w && v.ready.length ? `<button type="button" class="btn btn-success w-100 mb-2" data-process-ready><i class="bi bi-check2-all"></i> ${esc(t('inv.act.process_ready', {n: v.ready.length}))}</button>` : ''}
+            ${IN_SUPPLY && v.ready.length ? `<a class="btn btn-sm btn-outline-primary mb-2" href="${supplyWizard(3)}">${esc(t('fin.ws.go_approve'))} ›</a>` : ''}
+            ${!IN_SUPPLY && w && v.ready.length ? `<button type="button" class="btn btn-success w-100 mb-2" data-process-ready><i class="bi bi-check2-all"></i> ${esc(t('inv.act.process_ready', {n: v.ready.length}))}</button>` : ''}
             <ul class="tfb-fin-list">${v.ready.slice(0, 6).map(i => `<li><a href="${supplyLink(i.id)}">${esc(i.seller || '—')} · ${esc(i.number || '')}</a><span class="tfb-num">${esc(money(i.total_net, i.currency))}</span></li>`).join('')}</ul>
             ${v.warnings.length ? `<h6 class="tfb-fin-sub">${esc(t('fin.ws.warnings'))}</h6><ul class="tfb-fin-list">${v.warnings.map(i => `<li><div><a href="${supplyLink(i.id)}">${esc(i.seller || '—')} · ${esc(i.number || '')}</a>
                 <div class="small text-muted">${esc(i.warnings.map(x => t('inv.warn.' + x)).join(' · '))}</div></div><span class="tfb-num">${esc(money(i.total_net, i.currency))}</span></li>`).join('')}</ul>` : ''}
@@ -108,14 +116,14 @@
         const upRow = (u) => `<li class="tfb-fin-up"><div><strong>${esc(u.name)}</strong> <span class="badge ${u.small ? 'bg-light text-dark' : 'bg-danger'} tfb-num">+${esc(n(u.change_pct, 1))} %</span>
                 <div class="small tfb-num">${esc(money(u.base_price * u.factor))} → <strong>${esc(money(u.new_price * u.factor))}</strong> / ${esc(u.unit)}</div>
                 <div class="small text-muted">${esc(t('fin.ws.monthly', {v: money(u.monthly_extra)}))} · ${esc(t('fin.ws.recipes', {n: u.recipes}))} · <a href="${supplyLink(u.invoice_id)}">${esc(u.seller || '')} ${esc(u.number || '')}</a></div></div>
-            ${w ? `<div class="tfb-fin-actions"><button type="button" class="btn btn-sm btn-outline-success" data-decide="${u.invoice_id}:${u.raw_material_id}" data-decision="accept">${esc(t('fin.ws.accept'))}</button>
+            ${w && !IN_SUPPLY ? `<div class="tfb-fin-actions"><button type="button" class="btn btn-sm btn-outline-success" data-decide="${u.invoice_id}:${u.raw_material_id}" data-decision="accept">${esc(t('fin.ws.accept'))}</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-decide="${u.invoice_id}:${u.raw_material_id}" data-decision="keep">${esc(t('fin.ws.keep'))}</button>
                 <a class="btn btn-sm btn-link" href="${api.root}/purchasing/tenders">${esc(t('fin.ws.negotiate'))}</a></div>` : ''}</li>`;
         const upsBody = `${ups.items.length ? `<div class="tfb-fin-big"><span class="tfb-num">${esc(money(ups.monthly_total))}</span><small>${esc(t('fin.ws.monthly_total', {days: ups.days}))}</small></div>` : ''}
             <ul class="tfb-fin-list is-stacked">${big.map(upRow).join('')}</ul>
             ${small.length ? `<details class="tfb-fin-small"><summary>${esc(t('fin.ws.small', {n: small.length, pct: n(ups.small_pct, 0)}))}</summary><ul class="tfb-fin-list is-stacked">${small.map(upRow).join('')}</ul>
-                ${w ? `<button type="button" class="btn btn-sm btn-outline-success" data-accept-small>${esc(t('fin.ws.accept_small', {n: small.length}))}</button>` : ''}</details>` : ''}
-            ${!ups.items.length ? `<p class="text-muted small mb-0">${esc(t('fin.ws.ups_done'))}</p>` : ''}`;
+                ${w && !IN_SUPPLY ? `<button type="button" class="btn btn-sm btn-outline-success" data-accept-small>${esc(t('fin.ws.accept_small', {n: small.length}))}</button>` : ''}</details>` : ''}
+            ${!ups.items.length ? `<p class="text-muted small mb-0">${esc(t('fin.ws.ups_done'))}</p>` : (IN_SUPPLY ? `<p class="small text-muted mb-0">${esc(t('fin.ws.prices_in_supply'))}</p>` : '')}`;
         return `<a class="tfb-fin-month ${sm.closed ? 'is-done' : ''}" href="${api.root}/finances/costs#m=${esc(sm.month)}">
                 <i class="bi ${sm.closed ? 'bi-check-circle' : 'bi-calendar2-range'}"></i>
                 <span>${esc(t(sm.closed ? 'fin.ws.month_closed' : sm.progress.total ? 'fin.ws.month_open' : 'fin.ws.month_empty', {month: sm.label, done: sm.progress.done, total: sm.progress.total}))}</span>

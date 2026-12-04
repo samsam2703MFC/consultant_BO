@@ -31,10 +31,7 @@
     <div class="at-tiles">
         <div class="at-tile {{ overdue ? 'at-tile-danger' }}"><span class="at-tile-label"><i class="bi bi-alarm"></i> Po terminie</span>
             <span class="at-tile-value">{{ overdue }}</span><span class="at-tile-meta">z {{ total|plural_pl('sprawy', 'spraw', 'spraw') }} w kolejce</span></div>
-        {% for code in top %}
-            <a class="at-tile {{ rule == code ? 'at-tile-ok' }}" href="{{ root }}/client-orders/queue?rule={{ code }}{{ qs }}"><span class="at-tile-label"><i class="bi {{ rules[code].icon }}"></i> {{ rules[code].label }}</span>
-                <span class="at-tile-value">{{ counts[code] }}</span><span class="at-tile-meta">pokaż listę</span></a>
-        {% endfor %}
+        {# [454] A-27 : les tuiles par règle doublaient les puces ci-dessous (mêmes compteurs, mêmes liens). #}
     </div>
 
     <div class="oq-bar">
@@ -57,7 +54,7 @@
     <div class="card">
         <div class="card-body table-responsive">
             {% if items %}
-            <table class="oq-table" data-at-table data-at-table-size="50">
+            <table class="table oq-table" data-at-table data-at-table-size="50">
                 <thead><tr><th>Termin</th><th>Sprawa</th><th>Klient / dostawca</th><th>Co</th><th>Kto</th><th></th></tr></thead>
                 <tbody>
                 {% for i in items %}
@@ -70,7 +67,7 @@
                         <td><span class="at-pill {{ i.tone == 'danger' ? 'at-pill-danger' : (i.tone == 'warning' ? 'at-pill-warn' : '') }}"><i class="bi {{ i.icon }}"></i> {{ i.rule_label }}</span></td>
                         <td>{% if i.customer_id %}<a href="{{ root }}/clients/{{ i.customer_id }}/edit">{{ i.customer ?? '—' }}</a>{% else %}{{ i.customer ?? '—' }}{% endif %}</td>
                         <td>{{ i.title }}{% if i.detail %}<div class="oq-sub">{{ i.detail }}</div>{% endif %}{% if i.note %}<div class="oq-sub">{{ i.note }}</div>{% endif %}</td>
-                        <td class="oq-sub">{{ i.owners|join(', ') }}</td>
+                        <td class="oq-sub">{% if i.mine %}<span class="at-pill">moje</span> {% endif %}{{ i.owners|join(', ') }}</td>
                         <td>
                             <div class="oq-actions">
                                 {% for a in i.actions|filter(a => a.post is defined or can_see(a.url)) %}
@@ -89,7 +86,7 @@
             {% else %}
             <p class="at-empty"><i class="bi bi-check-circle text-success"></i> Nic do obsłużenia{{ rule ? ' w tej kategorii' }}{{ mine ? ' na Twoim stanowisku' }}.</p>
             {% endif %}
-            <p class="oq-sub mt-2 mb-0">Zamówienia otwarte = jak na liście zamówień i w Dzisiaj. Przypomnienia o płatności : poziomy 1–5 po 3, 7, 14, 21 i 30 dniach od proformy.
+            <p class="oq-sub mt-2 mb-0">Zamówienia otwarte = jak na liście zamówień i w Dzisiaj. Przypomnienia o płatności : poziomy i terminy w <a href="{{ root }}/communication/payment-reminders">Przypomnieniach płatności</a>.
                 Palety gotowe do dokumentów : ostatnie 14 dni. E-maile z błędem : jak w Stanie wysyłek.</p>
         </div>
     </div>

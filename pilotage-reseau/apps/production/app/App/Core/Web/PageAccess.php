@@ -33,7 +33,7 @@ final class PageAccess
         // Moce produkcyjne [234] : bez tego prawa — tylko stan obecny (tydzień bieżący, do odczytu) ; z nim — pełna wersja.
         'capacity_full' => ['Moce produkcyjne — pełna wersja (co jeszcze zmieszczę, ilość na zmianę, ustawienia maszyn, co jeśli, wartość w €) : administrator, dyrektor zakładu ; bez tego prawa — tylko stan obecny', 'Produkcja',
             ['/production/capacity/full'], false],
-        'tablet' => ['Tablety : zarządzanie (tablety, PIN, czas pracy, zatwierdzenia produkcji)', 'Tablety', ['/workshop/execution', '/workshop/timesheet', '/workshop/production-days'], false],
+        'tablet' => ['Tablety : zarządzanie (tablety, PIN, pytania przy wejściu, zatwierdzenia produkcji)', 'Tablety', ['/workshop/execution', '/workshop/production-days'], false],
         'supply' => ['Zaopatrzenie (zapotrzebowanie, zakupy tygodnia, zamówienia, faktury, stan)', 'Zakupy', ['/workshop/supply', '/workshop/buy'], false],
         'purchasing' => ['Koszty surowców, oferty i zapytania', 'Zakupy', ['/purchasing'], false],
         'receiving' => ['Kontrola przyjęć dnia (dostawy z zamówień, niezgodności ze zdjęciami, e-mail do dostawcy)', 'Zakupy', ['/workshop/receiving'], false],
@@ -107,7 +107,7 @@ final class PageAccess
         // l'écran des confirmations de livraison /logistics/deliveries vers lequel il renvoie), appels ajax sous le même droit.
         // [382] Asystent « Powiadomienia o dostawie » (Logistyka) : page /logistics/notices-check (préfixe /logistics, comme l'écran
         // Powiadomienia klientów /logistics/notices où l'on envoie l'avis), appels ajax sous le même droit.
-        'logistics' => ['Logistyka i pakowanie (ekran paletyzacji, pakowanie, załadunek ciężarówki, plan 12 tygodni, tydzień, plan dnia, dokumenty dostawy, trasy i pojazdy)', 'Logistyka i pakowanie', ['/logistics', '/ajax/logistics/delays', '/ajax/logistics/pallets-returns', '/ajax/logistics/notices-check'], false],
+        'logistics' => ['Logistyka i pakowanie (ekran paletyzacji, pakowanie, załadunek ciężarówki, plan 12 tygodni, tydzień, plan dnia, dokumenty dostawy, trasy i pojazdy)', 'Logistyka i pakowanie', ['/logistics', '/product-carrier-vehicles', '/ajax/logistics/delays', '/ajax/logistics/pallets-returns', '/ajax/logistics/notices-check'], false],
         // [378] Asystent « Faktury i KSeF dnia » (Administracja) : page /shipments/ksef-day (préfixe /shipments, comme l'écran
         // « Wysyłki i dokumenty » où l'on renvoie la WDT à KSeF), appels ajax sous le même droit.
         'shipping' => ['Wysyłka (wyślij dzień, wysyłki i dokumenty, przewoźnicy)', 'Logistyka i pakowanie', ['/shipping', '/shipments', '/ajax/shipments/ksef-day', '/shipping-transport-documents', '/shipping-documents', '/product-carriers'], false],

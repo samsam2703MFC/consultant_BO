@@ -36,7 +36,7 @@
         const users = `<option value="">— kto —</option>` + D.users.map(u => `<option value="${u.id}" ${String(f.owner_user) === String(u.id) ? 'selected' : ''}>${esc(u.name)}</option>`).join('');
         const photo = r.photo_id ? `<a href="${at.root}/purchasing/nc/photo/${r.photo_id}" target="_blank" rel="noopener"><img class="tw-photo" src="${at.root}/purchasing/nc/photo/${r.photo_id}" alt="zdjęcie NC"></a>` : '<span class="tw-photo"><i class="bi bi-image"></i></span>';
         return `<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${photo}<div><b>${esc(r.number)} · ${esc(who(r))}</b><br>
-                <small class="tw-note">${tw.dm(r.date)} · ${esc(r.description)}${r.quantity !== null ? ' · ' + nf(r.quantity, 1) + ' ' + esc(r.unit || '') : ''}${r.photos > 1 ? ' · ' + r.photos + ' zdjęć' : ''}</small></div>
+                <small class="tw-note">${tw.dm(r.date)} · ${esc(r.description)}${r.quantity !== null ? ' · ' + nf(r.quantity, 1) + ' ' + esc(r.unit || '') : ''}${r.photos > 1 ? ' · ' + r.photos + ' zdjęć' : ''} · <a href="${at.root}/purchasing/nc#nc-${r.id}" target="_blank" rel="noopener">Otwórz w rejestrze</a></small></div>
                 <span class="tw-sp"></span>${tw.pill((idx + 1) + ' z ' + ids.length)}</div>
             <div class="tw-field"><label>Przyczyna</label><div class="tw-chips">${chips}</div></div>
             <div class="tw-field"><label for="nrAct">Działanie korygujące</label><textarea id="nrAct" class="form-control" rows="2" maxlength="5000" data-nr-f="corrective_action" placeholder="co zmieniamy, żeby się nie powtórzyło">${esc(f.corrective_action)}</textarea></div>

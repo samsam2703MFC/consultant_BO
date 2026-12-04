@@ -3,10 +3,8 @@ use FastRoute\RouteCollector;
 
 return function(RouteCollector $r) {
 
-    $r->addRoute('GET', '/semi-products', [
-        'controller' => App\Controllers\Web\Recipe\SemiProductController::class,
-        'method'     => 'overview'
-    ]);
+    // [456] Liste : une seule page Receptury filtrée par type (formulaires et kalkulacja restent ici).
+    $r->addRoute('GET', '/semi-products', ['redirect' => '/recipes?type=semi']);
 
     $r->addRoute('GET', '/semi-products/new', [
         'controller' => App\Controllers\Web\Recipe\SemiProductController::class,

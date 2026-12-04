@@ -4,14 +4,13 @@
     <div class="page-title">
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Półprodukt</h3>
+                <h3>Półprodukt — usuwanie</h3>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Półprodukt
-                        </li>
+                        <li class="breadcrumb-item"><a href="<?=ROOT?>/recipes?type=semi">Receptury — półprodukty</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Usuwanie</li>
                     </ol>
                 </nav>
             </div>
@@ -37,7 +36,7 @@
                         <div class="col-3"></div>
                         <div class="col-6">
                             <label for="composition_name" class="form-label">
-                                Nazwa kompozycji
+                                Nazwa półproduktu
                             </label>
                             <input type="text" class="form-control" readonly id="composition_name" name="name" value="<?=old_value('name', $row['name'])?>" placeholder="Nazwa">
                         </div>
@@ -64,7 +63,7 @@
                         <div class="col-2"></div>
                         <div class="col-8">
                             <button class="btn btn-danger">Usuń</button>
-                            <a href="<?=ROOT?>/semi-products" role="button" class="btn btn-secondary float-end">Powrót</a>
+                            <a href="<?=ROOT?>/recipes?type=semi" role="button" class="btn btn-secondary float-end">Powrót</a>
                         </div>
                     </div>
                 </form>

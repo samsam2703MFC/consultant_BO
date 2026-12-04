@@ -19,6 +19,7 @@
 {% endblock %}
 
 {% block content %}
+{# [457] Audit UX (D-25) : objaśnienia zwinięte (« Jak liczone »), okres wybierany z prostej listy. #}
 <section class="section at-profit">
 
     {% for w in notices %}
@@ -92,12 +93,12 @@
                             <th>Grupa</th>
                             <th class="text-end">Sprzedaż</th>
                             <th class="text-end" title="Sprzedaż grupy ÷ osoby opłacone w miesiącu (kalkulator kosztów){{ current ? ' — bieżący miesiąc: tempo na cały miesiąc' : '' }}">Sprzedaż / osobę<div class="at-sub">miesięcznie</div></th>
-                            <th class="text-end" title="Sprzedaż − surowce i opakowania (receptury × kartony, ceny z końca miesiąca)">Marża brutto<div class="at-sub">po surowcach</div></th>
+                            <th class="text-end" title="Sprzedaż − surowce i opakowania (receptury × kartony, ceny z końca miesiąca)">Marża po surowcach</th>
                             <th class="text-end">Personel</th>
                             <th>Personel / sprzedaż</th>
-                            <th class="text-end">Brakuje</th>
-                            <th class="text-end">Sprzedaż do celu</th>
-                            <th class="text-end">Marża działu</th>
+                            <th class="text-end" title="Sprzedaż brakująca do celu personel / sprzedaż">Brakuje do celu</th>
+                            <th class="text-end" title="Sprzedaż potrzebna, aby koszt personelu mieścił się w celu">Sprzedaż potrzebna</th>
+                            <th class="text-end" title="Sprzedaż − surowce − personel − koszty działu">Marża działu</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -184,12 +185,12 @@
                     </tfoot>
                 </table>
             </div>
-            <p class="at-profit-note">
+            <details class="at-profit-note"><summary>Jak liczone</summary>
                 <strong>Brakuje</strong> = ile więcej sprzedaży potrzeba, żeby koszt personelu zmieścił się w celu (sprzedaż do celu = koszt personelu ÷ cel).
                 {% if current %}Okres bieżący: wskaźnik liczony od kosztu personelu proporcjonalnego do upływu dni, brakująca sprzedaż na cały okres (do {{ until }}).{% endif %}
                 * cel ogólny ({{ targets['profit.staff_target_pct']|pct(0) }}).
                 Kliknij grupę, żeby zobaczyć i dodać działania rozwoju sprzedaży (produkt, ilość na sklep, cena, marża, inwestycja, zwrot).
-            </p>
+            </details>
             {% else %}
                 <p class="at-empty">Brak sprzedaży i kosztów personelu w tym okresie.</p>
             {% endif %}
@@ -263,7 +264,7 @@
                 </div>
             </div>
             {% endfor %}
-            <p class="at-profit-note">Produkcja = kartony wysłane na dokumentach WDT w okresie (data wystawienia); sztuki = kartony × sztuk w kartonie, waga = sztuki × waga sztuki (karta produktu). Surowce: receptura × kartony po cenach z końca miesiąca (bez receptury: koszt z karty produktu). Marża po surowcach poniżej 50 % na czerwono. Udział: w sprzedaży kategorii (produkt), grupy (kategoria) i firmy (grupa).</p>
+            <details class="at-profit-note"><summary>Jak liczone</summary>Produkcja = kartony wysłane na dokumentach WDT w okresie (data wystawienia); sztuki = kartony × sztuk w kartonie, waga = sztuki × waga sztuki (karta produktu). Surowce: receptura × kartony po cenach z końca miesiąca (bez receptury: koszt z karty produktu). Marża po surowcach poniżej 50 % na czerwono. Udział: w sprzedaży kategorii (produkt), grupy (kategoria) i firmy (grupa).</details>
         </div>
     </div>
     {% endif %}
@@ -314,12 +315,12 @@
                                         {% endfor %}
                                     </div>
                                     {% endfor %}
-                                    <p class="at-profit-note">
+                                    <details class="at-profit-note"><summary>Jak liczone</summary>
                                         Zakupy potrzebne na sprzedane kartony: receptura × kartony, ceny i dostawcy z końca miesiąca (historia cen surowców).
                                         {% if buy.uncategorised > 0 %}<br><strong>{{ buy.uncategorised|eur }}</strong> w surowcach bez kategorii (kategoria nie istnieje) — popraw kategorię w karcie surowca.{% endif %}
                                         {% if buy.no_recipe > 0 %}<br>{{ buy.no_recipe_products|plural_pl('produkt', 'produkty', 'produktów') }} bez receptury — koszt z karty produktu.{% endif %}
                                         {% if (buy.card_total - buy.total)|abs > 1 %}<br>Według zapisanego kosztu kart produktów byłoby {{ buy.card_total|eur }} — część kart ma koszt 0 lub nieaktualny.{% endif %}
-                                    </p>
+                                    </details>
                                 </td>
                             </tr>
                             {% endif %}
@@ -437,17 +438,17 @@
                 production: months|map(m => m.revenue_per_person_production),
                 company: months|map(m => m.revenue_per_person)
             }|json_encode|raw }}</script>
-            <p class="at-profit-note">Sprzedaż WDT grupy w miesiącu na jedną osobę opłaconą w tym miesiącu (osoby z <a href="{{ root }}/cost-calculator">kalkulatora kosztów</a>, pozycje wliczone). Miesiące bez wprowadzonych kosztów (os. szac., szare) przyjmują osoby z najbliższego znanego miesiąca — uzupełnij je w kalkulatorze, aby wynik był dokładny. Bieżący miesiąc: tempo (sprzedaż do dziś przeliczona na cały miesiąc). Średnio: sprzedaż okresu ÷ suma osobo-miesięcy. Wyróżnienie: najlepszy miesiąc grupy.</p>
+            <details class="at-profit-note"><summary>Jak liczone</summary>Sprzedaż WDT grupy w miesiącu na jedną osobę opłaconą w tym miesiącu (osoby z <a href="{{ root }}/cost-calculator">kalkulatora kosztów</a>, pozycje wliczone). Miesiące bez wprowadzonych kosztów (os. szac., szare) przyjmują osoby z najbliższego znanego miesiąca — uzupełnij je w kalkulatorze, aby wynik był dokładny. Bieżący miesiąc: tempo (sprzedaż do dziś przeliczona na cały miesiąc). Średnio: sprzedaż okresu ÷ suma osobo-miesięcy. Wyróżnienie: najlepszy miesiąc grupy.</details>
         </div>
     </div>
     {% endif %}
 
     {% include 'dashboard/_growth_modal.twig' %}
 
-    <p class="at-profit-note">
+    <details class="at-profit-note"><summary>Jak liczone</summary>
         Sprzedaż: dokumenty WDT według daty wystawienia (EUR). Personel, media, amortyzacja i koszty stałe: <a href="{{ root }}/cost-calculator">kalkulator kosztów</a> (miesięcznie, PLN, kurs {{ rate|number_format(2, ',', ' ') }} z ustawień firmy).
         Surowce: koszt surowców kartonu z receptury. Szczegóły: <a href="{{ root }}/finances/sales-analytics">sprzedaż wg działów</a>, <a href="{{ root }}/finances/cost-analysis/section">koszty działów</a>.
-    </p>
+    </details>
 </section>
 {% endblock %}
 

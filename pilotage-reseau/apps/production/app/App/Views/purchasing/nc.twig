@@ -86,16 +86,17 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h4 class="card-title mb-0">Rejestr</h4>
-            <div class="btn-group btn-group-sm">
-                <a class="btn {{ status is null ? 'btn-primary' : 'btn-outline-primary' }}" href="?">Wszystkie</a>
+            <nav class="at-seg" aria-label="Status niezgodności">
+                <a class="{{ status is null ? 'is-on' }}" href="?" {{ status is null ? 'aria-current="page"' }}>Wszystkie</a>
                 {% for k, l in statusLabels %}
-                    <a class="btn {{ status == k ? 'btn-primary' : 'btn-outline-primary' }}" href="?status={{ k }}">{{ l|capitalize }} ({{ counts[k] ?? 0 }})</a>
+                    <a class="{{ status == k ? 'is-on' }}" href="?status={{ k }}" {{ status == k ? 'aria-current="page"' }}>{{ l|capitalize }} ({{ counts[k] ?? 0 }})</a>
                 {% endfor %}
-            </div>
+            </nav>
         </div>
         <div class="card-body pt-0">
             {% for nc in items %}
-                <details class="at-nc {{ nc.status == 'closed' ? 'is-closed' : '' }} at-nc-{{ nc.severity }}">
+                {# [456] Ancre #nc-{id} : les assistants (przegląd miesiąca, kontrola przyjęć) ouvrent la NC dans le registre. #}
+                <details class="at-nc {{ nc.status == 'closed' ? 'is-closed' : '' }} at-nc-{{ nc.severity }}" id="nc-{{ nc.id }}">
                     <summary>
                         <strong>{{ nc.number }}</strong>
                         <span class="badge {{ nc.severity == 'critical' ? 'bg-danger' : (nc.severity == 'major' ? 'bg-warning' : 'bg-secondary') }}">{{ severityLabels[nc.severity] }}</span>
@@ -124,6 +125,9 @@
     at.bindForm(document.getElementById('ncForm'), '/ajax/purchasing/nc');
     document.querySelectorAll('.at-nc-edit').forEach(form => at.bindForm(form, `/ajax/purchasing/nc/${form.dataset.id}`, 'PATCH'));
     if (window.location.hash === '#new') document.getElementById('ncNew').classList.add('show');
+    // [456] #nc-{id} : la NC ouverte et visible (lien « Otwórz w rejestrze » des assistants).
+    const target = /^#nc-\d+$/.test(window.location.hash) ? document.querySelector(window.location.hash) : null;
+    if (target) { target.open = true; target.scrollIntoView({block: 'start'}); }
 })();
 </script>
 {% endblock %}

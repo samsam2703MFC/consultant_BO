@@ -1,6 +1,6 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Rentowność produkcji{% endblock %}
+{% block title %}Rentowność{% endblock %}
 
 {% set t = totals %}
 {% set current = period.current %}
@@ -29,7 +29,7 @@
         <article class="at-dash-kpi">
             <span class="at-dash-label">Personel / sprzedaż</span>
             <strong class="at-dash-value {{ t.revenue <= 0 ? '' : (t.staff_ok ? 'is-ok' : 'is-bad') }}">{{ t.staff_pct|pct }}</strong>
-            <span class="at-dash-meta">cel ≤ {{ t.staff_target|pct(0) }}</span>
+            <span class="at-dash-meta">cel ≤ {{ t.staff_target|pct(0) }}{% if t.revenue > 0 %} · {% if t.staff_ok %}<span class="badge bg-success">w celu</span>{% else %}<span class="tag-stop">powyżej celu</span>{% endif %}{% endif %}</span>
             {% set progress = t.staff_needed > 0 ? min(100, t.revenue / t.staff_needed * 100) : 100 %}
             <div class="at-dash-bar" title="Sprzedaż {{ t.revenue|eur }} z potrzebnych {{ t.staff_needed|eur }}">
                 <span class="{{ t.staff_ok ? 'is-ok' : '' }}" style="width: {{ progress|round(1) }}%"></span>
@@ -44,7 +44,7 @@
         <article class="at-dash-kpi">
             <span class="at-dash-label">Wynik produkcji</span>
             <strong class="at-dash-value {{ t.revenue <= 0 ? '' : (t.margin_ok ? 'is-ok' : 'is-bad') }}">{{ t.result|eur }}</strong>
-            <span class="at-dash-meta">{{ t.margin_pct|pct }} sprzedaży · cel ≥ {{ t.margin_target|pct(0) }}</span>
+            <span class="at-dash-meta">{{ t.margin_pct|pct }} sprzedaży · cel ≥ {{ t.margin_target|pct(0) }}{% if t.revenue > 0 %} · {% if t.margin_ok %}<span class="badge bg-success">w celu</span>{% else %}<span class="tag-stop">poniżej celu</span>{% endif %}{% endif %}</span>
             <span class="at-dash-foot">
                 {% if not t.margin_reachable %}Cel nieosiągalny przy surowcach {{ t.materials_pct|pct(0) }} sprzedaży
                 {% elseif t.margin_missing > 0 %}Do celu brakuje <strong>{{ t.margin_missing|eur }}</strong> sprzedaży
@@ -64,7 +64,6 @@
         <div class="at-dash-card-head">
             <h4>Grupy</h4>
             <span class="at-dash-actions">
-                <a href="{{ root }}/dashboard/groups" class="at-dash-btn"><i class="bi bi-calendar-week"></i> Tydzień i miesiąc</a>
                 {% if can_see('/staff/budget') %}<a href="{{ root }}/production-employees{{ selected != 'month' ? '?period=' ~ selected : '' }}" class="at-dash-btn"><i class="bi bi-wallet2"></i> Premie</a>{% endif %}
                 <a href="#profitTargets" class="at-dash-btn" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="profitTargets"><i class="bi bi-sliders"></i> Cele</a>
             </span>
@@ -73,7 +72,7 @@
         <div class="at-dash-list" role="table" aria-label="Grupy : personel / sprzedaż">
             <div class="at-dash-row at-dash-row-head" role="row">
                 <span role="columnheader">Grupa</span><span role="columnheader" class="num">Sprzedaż</span>
-                <span role="columnheader">Personel / sprzedaż</span><span role="columnheader" class="num" title="Sprzedaż potrzebna, aby personel zmieścił się w celu grupy">Brakuje</span>
+                <span role="columnheader">Personel / sprzedaż</span><span role="columnheader" class="num" title="Sprzedaż potrzebna, aby personel zmieścił się w celu grupy">Brakuje do celu</span>
             </div>
             {% for g in groups %}
                 {% set width = g.staff_pct is null ? 100 : min(100, g.staff_pct / max(g.staff_target, 1) * 50) %}
@@ -84,7 +83,7 @@
                         <span class="at-dash-track"><span class="{{ g.ok ? 'is-ok' : 'is-bad' }}" style="width: {{ width|round(1) }}%"></span><i></i></span>
                         <b class="{{ g.ok ? 'is-ok' : 'is-bad' }}">{{ g.staff_pct|pct }}</b>
                     </span>
-                    <span role="cell" class="num">{% if g.missing > 0 %}<strong>{{ g.missing|eur }}</strong>{% else %}<i class="bi bi-check-lg is-ok" title="w normie"></i>{% endif %}</span>
+                    <span role="cell" class="num">{% if g.missing > 0 %}<strong>{{ g.missing|eur }}</strong>{% else %}<span class="is-ok"><i class="bi bi-check-lg" aria-hidden="true"></i> w normie</span>{% endif %}</span>
                 </div>
             {% endfor %}
             <div class="at-dash-row at-dash-row-total" role="row">
@@ -141,16 +140,7 @@
         </div>
     </div>
 
-    <a class="at-dash-more" href="{{ root }}/dashboard/results{{ selected != 'month' ? '?period=' ~ selected : '' }}">
-        <span><strong>Wynik i produkcja grup</strong>
-            <span class="at-dash-sub">Co wyprodukowały grupy · od sprzedaży do wyniku · zakupy · 6 miesięcy · sprzedaż na osobę</span></span>
-        <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    </a>
-    <a class="at-dash-more" href="{{ root }}/dashboard/groups">
-        <span><strong>Rentowność grup : tydzień i miesiąc</strong>
-            <span class="at-dash-sub">Godziny · produkcja · marża · sprzedaż · coboty · 12 tygodni na wykresie</span></span>
-        <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    </a>
+    {# [457] Audit UX (D-26) : bez linków do sąsiednich zakładek (Wynik i produkcja grup, Rentowność grup : tydzień) — są w zakładkach. #}
 
     {% include 'dashboard/_growth_modal.twig' %}
 </section>

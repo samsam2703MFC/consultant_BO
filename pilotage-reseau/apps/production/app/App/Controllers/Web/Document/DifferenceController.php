@@ -41,7 +41,7 @@ class DifferenceController extends BaseController
 
         $result = $this->orderShippingDifferenceService->updateProduct($id, $idProduct, $data);
 
-        return $this->handleAjaxResponse($result, 'Cena zaktualizowana', 'Nie udało się zaktualizować ceny');
+        return $this->handleAjaxResponse($result, 'Zapisano powód różnicy.', 'Nie udało się zapisać powodu różnicy.');
     }
 
     public function ajaxGenerateDifferenceDocument($id)

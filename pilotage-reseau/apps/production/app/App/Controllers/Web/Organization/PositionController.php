@@ -29,6 +29,8 @@ class PositionController extends BaseController
             'weekdays' => PositionTaskService::WEEKDAYS,
             'categories' => $this->service->categories(),
             'forms' => TaskFormService::choices(),
+            // [457] D-45 : zakładka « Kategorie zadań » (?tab=kategorie).
+            'app_tab' => ($_GET['tab'] ?? '') === 'kategorie' ? 'kategorie' : 'stanowiska',
         ]);
     }
 
@@ -104,12 +106,6 @@ class PositionController extends BaseController
     }
 
     /** Kto co zrobił [227] (makieta 3) : przełożony — stanowiska × dni, automatyczne, spóźnione, « Przypomnij ». */
-    public function execution()
-    {
-        $view = (string) ($_GET['view'] ?? 'week');
-        $this->page(fn() => $this->view('organization/execution', ['data' => $this->service->execution($view, $this->userId())]));
-    }
-
     public function executionData()
     {
         try {

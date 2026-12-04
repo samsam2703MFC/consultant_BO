@@ -2,22 +2,12 @@
 
 <style>
     #clients-table { font-size: .8rem; }
-    #clients-table thead th {
-        font-size: .7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: .05em;
-        color: #6c757d;
-        padding: .4rem .6rem;
-        white-space: nowrap;
-        border-bottom: 1px solid #dee2e6;
-        background: #f8f9fa;
-    }
+    #clients-table thead th { white-space: nowrap; } /* [454] A-50 : en-tête du DS (.table), plus de gris bleutés Bootstrap */
     #clients-table tbody td {
         padding: .35rem .6rem;
         vertical-align: middle;
     }
-    #clients-table tbody tr:hover { background: #f5f8ff; }
+
     #clients-table .col-fixed { width: 1%; white-space: nowrap; }
     .client-company { font-weight: 500; color: #212529; }
     .client-meta    { font-size: .75rem; color: #868e96; }
@@ -50,7 +40,7 @@
                     <h4 class="card-title mb-0">Lista klientów</h4>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <select class="form-select form-select-sm" id="select_option"
+                    <select class="form-select form-select-sm" id="select_option" aria-label="Rodzaj klientów"
                             onchange="displaySelected(this.value)" style="width: auto;">
                         <?php $clientType = $type ?? 'active'; ?>
                         <option value="all"        <?= $clientType === 'all'        ? 'selected' : '' ?>>Wszyscy</option>
@@ -119,7 +109,7 @@
                                 <td class="col-fixed text-center">
                                     <div class="form-switch d-flex justify-content-center">
                                         <input class="form-check-input" type="checkbox" role="switch"
-                                               name="active"
+                                               name="active" aria-label="Aktywny — <?= htmlspecialchars((string) $row['company']) ?>"
                                                onchange="update(<?= $row['id'] ?>, this);"
                                                value="<?= $row['active'] ?>"
                                                <?= $isActive ? 'checked' : '' ?>>
@@ -135,16 +125,18 @@
                                                 <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/price-list"><i class="bi bi-tags"></i>Cennik — ceny klienta</a>
                                                 <button type="button" role="menuitem" onclick="getPriceListByClient(<?= $row['id'] ?>)"><i class="bi bi-file-earmark-text"></i>Cennik (PDF)</button>
                                                 <?php if (isset($space_enabled[(int) $row['id']])): ?><a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/space"><i class="bi bi-folder2-open"></i>Strona klienta</a><?php endif; ?>
-                                                <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/profitability"><i class="bi bi-graph-up"></i>Rentowność</a>
-                                                <a role="menuitem" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= $row['id'] ?>"><i class="bi bi-box-seam"></i>Sprzedaż WDT</a>
+                                                <a role="menuitem" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= $row['id'] ?>"><i class="bi bi-graph-up"></i>Sprzedaż i rentowność</a>
                                                 <?php if (!empty($row['franchisee_uid'])): ?>
                                                     <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/franchise-product-snapshot"><i class="bi bi-clipboard-data"></i>Diagnostyka produktów franczyzowych</a>
                                                 <?php endif; ?>
                                                 <hr>
-                                                <a role="menuitem" class="at-more-danger" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/delete"><i class="bi bi-trash"></i>Usuń…</a>
+                                                <?php /* [454] A-33 : confirmation dans une fenêtre, plus de page « Usuń » à part. */ ?>
+                                                <button type="submit" role="menuitem" class="at-more-danger" form="del-client-<?= (int) $row['id'] ?>"
+                                                        data-at-confirm="Usunąć klienta <?= htmlspecialchars((string) $row['company']) ?> ?" data-at-confirm-ok="Usuń"><i class="bi bi-trash"></i>Usuń…</button>
                                             </div>
                                         </div>
                                     </div>
+                                    <form id="del-client-<?= (int) $row['id'] ?>" method="POST" action="<?= ROOT ?>/clients/<?= (int) $row['id'] ?>/delete" hidden></form>
                                 </td>
 
                             </tr>

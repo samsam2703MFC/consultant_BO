@@ -3,13 +3,14 @@
         <div class="page-title">
             <div class="row">
                 <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Produkt gotowy</h3>
+                    <h3>Nowy produkt bez receptury</h3>
+                    <p class="text-subtitle text-muted">Z recepturą : <a href="<?= ROOT ?>/products/new-with-recipe">asystent « Nowy produkt »</a>.</p>
                 </div>
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Produkt gotowy
+                            <li class="breadcrumb-item"><a href="<?=ROOT?>/workshop/products">Karty produktów</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Nowy produkt
                             </li>
                         </ol>
                     </nav>
@@ -24,8 +25,7 @@
                 <div class="card-body">
 
                     <div class="row">
-                        <div class="col-2"></div>
-                        <div class="col-8">
+                        <div class="col-12">
                             <?php if (!empty($errors)): ?>
                                 <div class="alert alert-danger text-center"><?= implode("<br>", $errors) ?></div>
                             <?php endif; ?>
@@ -33,9 +33,9 @@
                     </div>
 
                     <form method="POST">
-                        <div class="row">
-                            <div class="col-2"></div>
-                            <div class="col-4">
+                        <?php /* [456] Grille adaptative (C-38) : deux colonnes sur écran large, une sur tablette étroite. */ ?>
+                        <div class="row g-4">
+                            <div class="col-12 col-md-6">
                                 <div class="row">
                                     <label class="form-label" for="name">
                                         Nazwa
@@ -96,8 +96,7 @@
                                            placeholder="Czas przydatności do spożycia" required>
                                 </div>
                             </div>
-                            <div class="col-1"></div>
-                            <div class="col-3">
+                            <div class="col-12 col-md-6">
                                 <div class="row">
                                     <label class="form-label" for="ppc">
                                         Ilość sztuk w kartonie
@@ -154,8 +153,7 @@
 
                         </div>
                         <div class="row mt-4">
-                            <div class="col-2"></div>
-                            <div class="col-8">
+                            <div class="col-12">
                                 <button class="btn btn-primary">Utwórz</button>
                                 <a href="<?= ROOT ?>/workshop/products#/categories" role="button"
                                    class="btn btn-secondary float-end">Powrót</a>

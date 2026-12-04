@@ -36,7 +36,7 @@
                         <?php if(!empty($errors)):?>
                             <div class="alert alert-danger alert-dismissible fade show" role="alert">
                                 <strong>Błąd!</strong> <?=implode("<br>", $errors)?>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -78,6 +78,31 @@
                                     </small>
                                 </div>
                             <?php endif; ?>
+                            <?php if ($wizard): ?>
+                                <?php
+                                    /* [454] Audit UX A-20 : l'étape 1 a déjà saisi date, type, commentaire et gratis — ici un récapitulatif
+                                       en lecture (mêmes valeurs envoyées en champs cachés) et « Zmień » qui ramène à l'étape 1. */
+                                    $wDate = (string) old_value('expected_shipping_date', $prefill['date']);
+                                    $wType = (!empty($client_type) && $client_type === 'franchisee') ? (string) old_value('order_type', $prefill['order_type']) : 'STANDARD';
+                                    $wNote = (string) old_value('order_description', $prefill['note']);
+                                    $wFree = !empty($_POST) ? !empty($_POST['is_freebie']) : !empty($prefill['is_freebie']);
+                                    $wBack = ROOT . '/client-orders/new?' . http_build_query(['client' => (int) ($client['id'] ?? 0), 'date' => $wDate,
+                                        'type' => $wFree ? 'FREEBIE' : $wType, 'note' => $wNote]);
+                                ?>
+                                <div class="col-md-8">
+                                    <div class="card bg-light"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+                                        <div><span class="text-muted small d-block">Data wysyłki</span><strong><?= $wDate ? date('d.m.Y', strtotime($wDate)) : '—' ?></strong></div>
+                                        <div><span class="text-muted small d-block">Typ</span><strong><?= $wFree ? 'Gratis' : ($wType === 'SUPPLEMENT' ? 'Domówienie' : 'Standardowe') ?></strong></div>
+                                        <div class="flex-grow-1"><span class="text-muted small d-block">Komentarz</span><?= $wNote !== '' ? htmlspecialchars($wNote) : '<span class="text-muted">—</span>' ?></div>
+                                        <a class="btn btn-sm btn-secondary" href="<?= htmlspecialchars($wBack) ?>"><i class="bi bi-pencil"></i> Zmień</a>
+                                    </div></div>
+                                    <input type="hidden" name="expected_shipping_date" value="<?= htmlspecialchars($wDate) ?>">
+                                    <input type="hidden" name="order_type" value="<?= htmlspecialchars($wType) ?>">
+                                    <input type="hidden" name="order_description" value="<?= htmlspecialchars($wNote) ?>">
+                                    <?php if ($wFree): ?><input type="hidden" form="orderForm" name="is_freebie" value="1"><?php endif; ?>
+                                </div>
+                        </div>
+                            <?php else: ?>
                             <div class="col-md-4">
                                 <label class="form-label fw-bold" for="expected_shipping_date">
                                     <i class="bi bi-calendar-event"></i> Przewidywana data wysyłki *
@@ -121,6 +146,8 @@
                                 </div>
                             </div>
                         </div>
+
+                            <?php endif; ?>
 
                         <!-- Products Section -->
                         <div class="row mb-4">
@@ -200,12 +227,12 @@
                                                     </h6>
                                                     <div class="row align-items-end">
                                                         <div class="col-md-5">
-                                                            <label class="form-label fw-bold">Wyszukaj produkt</label>
+                                                            <label class="form-label fw-bold" for="productSearchInput">Wyszukaj produkt</label>
                                                             <div class="product-search-wrapper position-relative">
                                                                 <input type="text"
                                                                        class="form-control"
                                                                        id="productSearchInput"
-                                                                       placeholder="🔍 Wpisz SKU lub nazwę produktu..."
+                                                                       placeholder="Wpisz SKU lub nazwę produktu…"
                                                                        autocomplete="off">
                                                                 <div id="searchResults" class="search-results-dropdown"></div>
                                                                 <small class="text-muted">
@@ -239,12 +266,12 @@
                                                             </div>
                                                         </div>
                                                         <div class="col-md-2">
-                                                            <label class="form-label fw-bold">Ilość</label>
+                                                            <label class="form-label fw-bold" for="quantityInput">Ilość</label>
                                                             <input type="number" placeholder="1" class="form-control"
                                                                    id="quantityInput" min="1" step="1" value="1">
                                                         </div>
                                                         <div class="col-md-3">
-                                                            <label class="form-label fw-bold">Cena jednostkowa</label>
+                                                            <label class="form-label fw-bold" for="priceDisplay">Cena jednostkowa</label>
                                                             <div class="input-group">
                                                                 <input type="text" placeholder="0,00" id="priceDisplay"
                                                                        class="form-control" readonly>
@@ -266,7 +293,7 @@
                                                                     <strong>Wybrany produkt:</strong>
                                                                     <span id="selectedProductDisplay"></span>
                                                                 </div>
-                                                                <button type="button" class="btn-close btn-sm" onclick="clearProductSelection()"></button>
+                                                                <button type="button" class="btn-close btn-sm" onclick="clearProductSelection()" aria-label="Wyczyść wybrany produkt"></button>
                                                             </div>
                                                         </div>
                                                     </div><!-- End productsSection -->
@@ -861,7 +888,7 @@
         alert.role = 'alert';
         alert.innerHTML = `
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
         `;
 
         container.appendChild(alert);

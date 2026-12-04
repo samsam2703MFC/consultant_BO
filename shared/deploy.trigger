@@ -533,3 +533,8 @@
 2026-12-04T06:17:22Z Dashboard magasin : Vendre › Analyse — le Jour (frise des 14 jours, comparé au même jour de la semaine d'avant), Tous les produits par famille et catégorie (pièces, CA TTC et HT, coût matière, food cost, marge brute) et son export PDF
 2026-12-04T06:27:17Z Production : audit UX lots 1-4 — bugs vérifiés, plus de bordures de couleur, menu Produkt, tablettes redirigées
 2026-12-04T06:57:34Z Dashboard magasin : reprise du panel TF Buddy, lot 4 (le confort) — Factures (ZIP, PL/IT), Clients (tri, classement B2B, VIES, commande sur place), Ventes (corrections et contrôle filtrés, offertes), Produits (marge attendue, concurrents, fiche produit, recette par l'API seule), Achats (contacts, changement de prix, stock limité), Équipe et Rapports (postes et niveaux, prix comparés, Réseau, Efficacité), Réglages ; maquette du téléphone
+2026-12-04T08:08:06Z Dashboard magasin : le téléphone en variante A — « Plus » (Commandes, Tournées, Bureaux, Produits et Boutique en lecture, Redevances et Payer par carte, Base de connaissance)
+2026-12-04T07:48:04Z Production : audit UX — toutes les fusions de pages et lot 5 (infos répétées, ergonomie, accessibilité)
+2026-12-04T08:10:59Z Dashboard magasin : le téléphone en variante A, avec la mise en ligne [454]–[458] de l'ERP ramenée dans la branche par défaut
+2026-12-04T10:03:11Z Dashboard magasin : Factures — renvoyer par Peppol une facture ou une note de crédit déjà remise, après confirmation
+2026-12-04T10:06:02Z Production : Rentowność klienta dans Analiza sprzedaży ; suppression d'un véhicule sous le droit logistics

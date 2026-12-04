@@ -1,0 +1,63 @@
+{#
+  [454] Dziennik wysyłek — jedyny (audyt UX A-14) : Komunikacja › Historia wiadomości, a na stronie klienta ten sam dziennik
+  z filtrem klienta (gdy użytkownik nie widzi Komunikacji). Status zawsze słowem.
+  Zmienne : journal (ClientMessageLogService::journal), action (adres formularza), hidden (pola ukryte), customers (lista
+  klientów do filtra albo null = klient ustalony).
+#}
+{% set st = {'sent': ['wysłany', 'at-pill-ok', 'Wysłany do klienta'], 'queued': ['w kolejce', 'at-pill-warn', 'Czeka w kolejce e-maili'], 'logged': ['tylko zapis', 'at-pill-muted', 'Zapisany, nie wysłany : kopia testowa albo brak bramki'], 'failed': ['błąd', 'at-pill-danger', 'Nie dotarł'], 'draft': ['szkic', 'at-pill-muted', 'Szkic, nie przekazany do wysyłki']} %}
+<form class="d-flex flex-wrap gap-2 align-items-end mb-3" method="get" action="{{ action }}">
+    {% for k, v in hidden|default({}) %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {% if customers is not null %}
+    <div><label class="form-label small mb-1" for="jr-client">Klient</label>
+        <select id="jr-client" name="client" class="form-select" onchange="this.form.submit()">
+            <option value="">Wszyscy klienci</option>
+            {% for c in customers %}<option value="{{ c.id }}" {{ journal.filters.client == c.id ? 'selected' }}>{{ c.company }}</option>{% endfor %}
+        </select></div>
+    {% endif %}
+    <div><label class="form-label small mb-1" for="jr-channel">Kanał</label>
+        <select id="jr-channel" name="channel" class="form-select" onchange="this.form.submit()">
+            {% for key, label in journal.channels %}<option value="{{ key }}" {{ journal.filters.channel == key ? 'selected' }}>{{ label }}</option>{% endfor %}
+        </select></div>
+    <div><label class="form-label small mb-1" for="jr-period">Okres</label>
+        <select id="jr-period" name="period" class="form-select" onchange="this.form.submit()">
+            {% for key, label in journal.periods %}<option value="{{ key }}" {{ journal.filters.period == key ? 'selected' }}>{{ label }}</option>{% endfor %}
+        </select></div>
+    <div><label class="form-label small mb-1" for="jr-status">Status</label>
+        <select id="jr-status" name="status" class="form-select" onchange="this.form.submit()">
+            {% for key, label in journal.statuses %}<option value="{{ key }}" {{ journal.filters.status == key ? 'selected' }}>{{ label }}</option>{% endfor %}
+        </select></div>
+    <noscript><button class="btn btn-secondary" type="submit">Pokaż</button></noscript>
+</form>
+{% if journal.rows is empty %}
+    <p class="at-empty mb-0">Brak wiadomości dla wybranych filtrów.</p>
+{% else %}
+<div class="table-responsive">
+<table class="table align-middle mb-0" data-at-table data-at-table-size="50">
+    <thead><tr><th>Data</th><th>Kanał</th><th>Rodzaj</th>{% if customers is not null %}<th>Klient</th>{% endif %}<th>Do</th><th>Treść</th><th>Kto</th><th>Status</th><th><span class="visually-hidden">Akcje</span></th></tr></thead>
+    <tbody>
+    {% for m in journal.rows %}
+        <tr>
+            <td class="text-nowrap">{{ m.at|date('d.m.Y H:i') }}</td>
+            <td class="text-nowrap"><i class="bi {{ m.channel == 'sms' ? 'bi-chat-dots' : 'bi-envelope' }}" aria-hidden="true"></i> {{ m.channel == 'sms' ? 'SMS' : 'E-mail' }}</td>
+            <td>{{ m.label }}</td>
+            {% if customers is not null %}<td>{% if m.customer_id %}<a href="{{ action }}?client={{ m.customer_id }}">{{ m.customer ?? '—' }}</a>{% else %}—{% endif %}</td>{% endif %}
+            <td style="max-width:240px;overflow-wrap:anywhere">{{ m.recipient }}</td>
+            <td style="min-width:240px">
+                {% if not m.subject and m.body|length <= 90 %}{{ m.body }}{% else %}
+                <details><summary>{{ m.subject ?: m.body|slice(0, 80) ~ '…' }}</summary><pre class="mb-0 mt-2" style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;max-height:320px;overflow:auto">{{ m.body }}</pre></details>{% endif %}
+            </td>
+            <td class="text-nowrap">{{ m.author }}</td>
+            <td><span class="at-pill {{ st[m.status][1] }}" title="{{ st[m.status][2] }}">{{ st[m.status][0] }}</span>
+                {% if m.error %}<div class="small text-muted">{{ m.error|length > 120 ? m.error|slice(0, 120) ~ '…' : m.error }}</div>{% endif %}</td>
+            <td class="text-nowrap">
+                {% if m.detail %}<a class="btn btn-sm btn-secondary" href="{{ root }}/communication/messages/{{ m.id }}">Szczegóły</a>{% endif %}
+                {% if m.send_now %}<button class="btn btn-sm btn-secondary send-now" type="button" data-id="{{ m.id }}">Wyślij teraz</button>{% endif %}
+                {% if m.status == 'failed' and can_see('/communication/outbox') %}<a class="at-link small" href="{{ root }}/communication/outbox?filter=all">Stan wysyłek</a>{% endif %}
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if journal.rows|length >= journal.limit %}<p class="small text-muted mt-2">Pokazano {{ journal.limit }} najnowszych — zawęź okres, kanał albo klienta.</p>{% endif %}
+{% endif %}

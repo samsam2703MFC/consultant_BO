@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion · Production · L'Atelier</title>
+    <title>Logowanie · Produkcja · L'Atelier</title>
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/bootstrap.css">
     <link rel="stylesheet" href="<?=ROOT?>/assets/vendors/bootstrap-icons/bootstrap-icons.css?v=1.11.3">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/app.css">
@@ -22,20 +22,37 @@
                     <img src="<?=ROOT?>/assets/images/atelier-logo.png" alt="L'Atelier">
                 </div>
                 <h1 class="auth-title">Zaloguj się</h1>
-                <p class="auth-subtitle mb-5"></p>
 
                 <div class="row">
                     <div class="col-12">
                         <?php if(!empty($errors)):?>
-                            <div class="alert alert-danger text-center"><?=implode("<br>", $errors)?></div>
+                            <div class="alert alert-danger text-center" role="alert"><?= implode("<br>", array_map('htmlspecialchars', $errors)) ?></div>
                         <?php endif; ?>
                     </div>
                 </div>
 
+                <?php
+                /* [457] Audit UX (D-36, D-37) : jeden formularz hasła (dawniej dwie kopie), etykiety widoczne, autocomplete,
+                   hasło nigdy nie jest wpisywane z powrotem po błędzie. */
+                $passwordForm = function () { ?>
+                <form method="POST">
+                    <label class="form-label" for="loginField">Login</label>
+                    <div class="form-group position-relative has-icon-left mb-4">
+                        <input value="<?= htmlspecialchars((string) old_value('login')) ?>" type="text" class="form-control form-control-xl" id="loginField" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                        <div class="form-control-icon"><i class="bi bi-person" aria-hidden="true"></i></div>
+                    </div>
+                    <label class="form-label" for="passwordField">Hasło</label>
+                    <div class="form-group position-relative has-icon-left mb-4">
+                        <input value="" type="password" class="form-control form-control-xl" id="passwordField" name="password" autocomplete="current-password" required>
+                        <div class="form-control-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg mt-4">Zaloguj</button>
+                </form>
+                <?php }; ?>
                 <?php if (!empty($entreeLibre)): ?>
                 <form method="POST">
-                    <p class="text-muted">Serveur de test : accès sans mot de passe.</p>
-                    <button type="submit" class="btn btn-primary btn-block btn-lg shadow-lg mt-5">Entrer</button>
+                    <p class="text-muted">Serwer testowy : wejście bez hasła.</p>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg mt-5">Wejdź</button>
                 </form>
                 <?php else: ?>
                 <?php if (!empty($qrLogin)): ?>
@@ -50,40 +67,12 @@
                     <button type="button" class="lq-link" data-lq-password>Nie mam telefonu — zaloguj hasłem</button>
                 </section>
                 <div id="loginPassword"<?= (!empty($showPassword) || !empty($errors)) ? '' : ' hidden' ?>>
-                    <form method="POST">
-                        <div class="form-group position-relative has-icon-left mb-4">
-                            <input value="<?=old_value('login')?>" type="text" class="form-control form-control-xl" placeholder="Login" name="login">
-                            <div class="form-control-icon">
-                                <i class="bi bi-person"></i>
-                            </div>
-                        </div>
-                        <div class="form-group position-relative has-icon-left mb-4">
-                            <input value="<?=old_value('password')?>" type="password" class="form-control form-control-xl" placeholder="Hasło" name="password">
-                            <div class="form-control-icon">
-                                <i class="bi bi-shield-lock"></i>
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-block btn-lg shadow-lg mt-5">Zaloguj</button>
-                    </form>
+                    <?php $passwordForm(); ?>
                     <button type="button" class="lq-link mt-4" data-lq-back>← Zaloguj kodem QR</button>
                 </div>
                 <script defer src="<?=ROOT?>/assets/js/login-qr.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>"></script>
                 <?php else: ?>
-                <form method="POST">
-                    <div class="form-group position-relative has-icon-left mb-4">
-                        <input value="<?=old_value('login')?>" type="text" class="form-control form-control-xl" placeholder="Login" name="login">
-                        <div class="form-control-icon">
-                            <i class="bi bi-person"></i>
-                        </div>
-                    </div>
-                    <div class="form-group position-relative has-icon-left mb-4">
-                        <input value="<?=old_value('password')?>" type="password" class="form-control form-control-xl" placeholder="Hasło" name="password">
-                        <div class="form-control-icon">
-                            <i class="bi bi-shield-lock"></i>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-block btn-lg shadow-lg mt-5">Zaloguj</button>
-                </form>
+                <?php $passwordForm(); ?>
                 <?php endif; ?>
                 <?php endif; ?>
 
@@ -94,7 +83,7 @@
                 <?php if (!empty($qrLogin) && !empty($qrSections)): ?>
                 <?php /* [300] Ekran po prawej : sekcja → nazwisko → kod tej osoby po lewej. */ ?>
                 <section class="lq-sections" id="loginSections">
-                    <h2>Kto się loguje ?</h2>
+                    <h2>Kto się loguje?</h2>
                     <div class="lq-sec-tabs" role="tablist">
                         <?php foreach ($qrSections as $i => $sec): ?>
                         <button type="button" class="lq-sec<?= $i === 0 ? ' is-on' : '' ?>" data-lq-sec="<?= $i ?>" role="tab"><?= htmlspecialchars($sec['name']) ?> <small><?= count($sec['people']) ?></small></button>

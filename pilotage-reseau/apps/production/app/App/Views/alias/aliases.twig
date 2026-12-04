@@ -1,0 +1,102 @@
+{% extends "layouts/base.twig" %}
+{#
+  [454] Audyt UX A-17 / A-45 : jedna strona nazw zamiennych (dawniej /aliases — strona z dwoma linkami — oraz dwie identyczne
+  strony surowców i alergenów). Rodzaj (alergeny / surowce), typ aliasu i język : lista wczytuje się po każdej zmianie.
+#}
+{% set is_material = kind == 'material' %}
+{% set noun = is_material ? 'surowców' : 'alergenów' %}
+
+{% block title %}Nazwy {{ noun }} (aliasy){% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <h3>Nazwy {{ noun }} (aliasy)</h3>
+        <p class="text-subtitle text-muted">Wybierz rodzaj, typ aliasu i język, potem edytuj nazwy {{ noun }} — np. na etykiety produktów.</p>
+    </div>
+{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="card">
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-3 align-items-end mb-4">
+                <div>
+                    <span class="form-label d-block small mb-1" id="aliasKindLabel">Rodzaj</span>
+                    <div class="at-pipe-filters" role="group" aria-labelledby="aliasKindLabel">
+                        {% set keep = (langCode ? '&lang_code=' ~ langCode : '') ~ (aliasType ? '&alias_type=' ~ aliasType : '') %}
+                        <a class="at-pipe-filter {{ not is_material ? 'active' }}" {{ not is_material ? 'aria-current="page"' }} href="{{ root }}/allergens/aliases?kind=allergen{{ keep }}">Alergeny</a>
+                        <a class="at-pipe-filter {{ is_material ? 'active' }}" {{ is_material ? 'aria-current="page"' }} href="{{ root }}/allergens/aliases?kind=material{{ keep }}">Surowce</a>
+                    </div>
+                </div>
+                <div>
+                    <label for="aliasTypeSelect" class="form-label small mb-1">{{ translations.alias_type_label }}</label>
+                    <select class="form-select" id="aliasTypeSelect" name="alias_type">
+                        <option value="-1">{{ translations.select_alias_type }}</option>
+                        <option value="default" {% if (aliasType == "default") or (aliasType is empty) %}selected{% endif %}>{{ translations.default }}</option>
+                        <option value="product_label" {% if aliasType == "product_label" %}selected{% endif %}>{{ translations.product_label }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="langSelect" class="form-label small mb-1">{{ translations.language_label }}</label>
+                    <select class="form-select" id="langSelect" name="lang">
+                        <option value="-1">{{ translations.select_language }}</option>
+                        {% for lang in languages %}
+                            <option value="{{ lang.code }}" {% if langCode == lang.code %}selected{% endif %}>{{ lang.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <input type="hidden" id="langCode" value="{{ langCode }}">
+                <input type="hidden" id="aliasType" value="{{ aliasType }}">
+            </div>
+
+            {% if langCode %}
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                    <tr>
+                        <th style="width: 45%">{{ translations.name }}</th>
+                        <th style="width: 45%">{{ translations.alias }}</th>
+                        <th style="width: 10%"><span class="visually-hidden">Akcje</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for alias in aliases %}
+                        <tr data-alias-id="{{ alias.id }}" data-alias-id_elem="{{ alias.idSubject }}">
+                            <td>{{ alias.name }}</td>
+                            <td>
+                                <span class="alias-text">{{ alias.alias }}</span>
+                                <input type="text" class="form-control alias-input d-none" value="{{ alias.alias }}" aria-label="Alias — {{ alias.name }}">
+                            </td>
+                            <td class="text-nowrap">
+                                <button type="button" class="btn btn-sm btn-secondary btn-edit-alias">{{ translations.edit }}</button>
+                                <button type="button" class="btn btn-sm btn-primary d-none btn-save-alias">{{ translations.save }}</button>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">{{ translations.no_aliases }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+                <p class="at-empty mb-0">Wybierz język, aby zobaczyć nazwy {{ noun }}.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        window.translations = {
+            select_valid_language: "{{ translations.select_valid_language }}",
+            select_valid_alias_type: "{{ translations.select_valid_alias_type }}",
+            save_was_successful: "{{ translations.save_was_successful }}",
+            error_saving_alias: "{{ translations.error_saving_alias }}"
+        };
+        window.endpoint = "{{ is_material ? '/ajax/materials/{id}/aliases' : '/ajax/allergens/{id}/aliases' }}";
+    </script>
+    <script src="{{ root }}/assets/js/modules/alias-editor.js"></script>
+{% endblock %}

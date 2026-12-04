@@ -167,7 +167,7 @@
         return `<header class="kiosk-head">${lead || ''}<div class="kiosk-brand"><span class="kiosk-logo" aria-hidden="true">LA</span><div><h1>${esc(t('title'))}</h1>
                 <p class="kiosk-muted">${esc(new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'pl-PL', {weekday: 'long', day: 'numeric', month: 'long'}))}</p></div></div>
             <div class="kiosk-head-tools"><span class="kiosk-clock" data-clock>${new Date().toTimeString().slice(0, 5)}</span>
-                <button type="button" class="kiosk-chip" data-lang><span class="kiosk-lang-long">${esc(t('lang_switch'))}</span><span class="kiosk-lang-short" aria-hidden="true">${lang === 'pl' ? 'FR' : 'PL'}</span></button>
+                <button type="button" class="kiosk-chip" data-lang aria-label="${esc(t('lang_switch'))}"><span class="kiosk-lang-long">${esc(t('lang_switch'))}</span><span class="kiosk-lang-short" aria-hidden="true">${lang === 'pl' ? 'FR' : 'PL'}</span></button>
                 ${session && deviceInfo && deviceInfo.generic ? groupChip() : ''}
                 ${session ? `<button type="button" class="kiosk-btn is-small kiosk-icon-btn" data-switch aria-label="${esc(t('switch_person'))}">${icon('users')}<span class="kiosk-btn-label">${esc(t('switch_person'))}</span></button>
                 <span class="kiosk-who">${avatar(session.name)}<span class="kiosk-who-name">${esc(session.name)}</span></span>
@@ -206,7 +206,7 @@
         el.innerHTML = header() + `<section class="kiosk-card"><h2>${esc(t('pair_title'))}</h2><p class="kiosk-muted">${esc(t('pair_help'))}</p>
             <form class="kiosk-form" data-pair><label>${esc(t('pair_code'))}<input name="code" autocomplete="off" autocapitalize="characters" maxlength="12" required></label>
             <div class="kiosk-row"><button class="kiosk-btn is-primary">${esc(t('pair'))}</button></div></form>
-            <p class="kiosk-error" data-error>${esc(message || '')}</p></section>`;
+            <p class="kiosk-error" data-error role="alert">${esc(message || '')}</p></section>`;
         el.querySelector('[data-pair]').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
@@ -264,7 +264,7 @@
         const dockApp = (attr, ic, cls, label) => `<button type="button" class="kiosk-dock-app" ${attr}><span class="kiosk-dock-icon ${cls}">${icon(ic)}</span><span class="kiosk-dock-label">${esc(label)}</span></button>`;
         el.innerHTML = `<div class="kiosk-ipad ${office ? 'is-office' : ''}">
             <div class="kiosk-ipad-bar"><span class="kiosk-logo" aria-hidden="true">LA</span><span class="kiosk-ipad-name" data-team-name>${esc(t('title'))}</span>
-                <button type="button" class="kiosk-chip is-glass" data-lang><span class="kiosk-lang-long">${esc(t('lang_switch'))}</span><span class="kiosk-lang-short" aria-hidden="true">${lang === 'pl' ? 'FR' : 'PL'}</span></button></div>
+                <button type="button" class="kiosk-chip is-glass" data-lang aria-label="${esc(t('lang_switch'))}"><span class="kiosk-lang-long">${esc(t('lang_switch'))}</span><span class="kiosk-lang-short" aria-hidden="true">${lang === 'pl' ? 'FR' : 'PL'}</span></button></div>
             <section class="kiosk-ipad-hero"><div class="kiosk-ipad-time" data-clock>${now.toTimeString().slice(0, 5)}</div>
                 <div class="kiosk-ipad-date">${esc(now.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'pl-PL', {weekday: 'long', day: 'numeric', month: 'long'}))}</div>
                 <p class="kiosk-ipad-greet" data-hero-title>${esc(t(office ? 'office_hero' : 'home_tap_title'))}</p></section>
@@ -675,7 +675,7 @@
     function mountPin(box, who, onCancel) {
         let pin = '';
         box.innerHTML = `${who.name ? avatar(who.name, 'is-lg') : `<span class="kiosk-badge-icon">${icon('id-card')}</span>`}<h2>${esc(who.name || t('badge_read'))}</h2><p class="kiosk-muted">${esc(who.sub || t('pin_help'))}</p>
-            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error></p>
+            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="kiosk-btn" data-digit="${d}">${d}</button>`).join('')}
                 <button type="button" class="kiosk-btn" data-back aria-label="${esc(t('erase'))}">${icon('delete')}</button><button type="button" class="kiosk-btn" data-digit="0">0</button>
                 <button type="button" class="kiosk-btn is-primary" data-ok>OK</button></div>
@@ -726,7 +726,7 @@
         // [358] Plus de 6 onglets : deux rangées (tablette en portrait) au lieu de libellés coupés.
         const list = TABS.filter(shown);
         return `<nav class="kiosk-tabs ${list.length > 6 ? 'is-many' : ''}" role="tablist" aria-label="${esc(t('tabs'))}">${list.map(([k, ic, label]) => `<button type="button" class="kiosk-tab ${k === active ? 'is-active' : ''}"
-            role="tab" aria-selected="${k === active}" data-tab="${k}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}</nav>`;
+            role="tab" aria-selected="${k === active}" aria-label="${esc(t(label))}" data-tab="${k}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}</nav>`;
     }
     function openTab(k, message) {
         if (k === 'day') return window.tfbHala ? window.tfbHala.open(hala, message) : renderProduction(message);
@@ -819,7 +819,7 @@
                 ${sign ? `<div class="kiosk-confirm-sign"><p class="kiosk-status">${esc(t(direction === 'in' ? 'sign_in_here' : 'sign_out_here'))}</p>
                     <canvas class="kiosk-sign" data-pad width="900" height="240" aria-label="${esc(t('signature'))}"></canvas>
                     <div class="kiosk-row is-end"><button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div></div>` : ''}
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big ${direction === 'in' ? 'is-ok' : 'is-danger'}" data-confirm>${esc(t('confirm_ok'))}</button>
                 <button type="button" class="kiosk-btn is-small" data-back>${esc(t('back'))}</button>
             </section>`;
@@ -886,7 +886,7 @@
                 <label>${esc(t('qty_good'))} (${esc(op.unit)})<input name="qty_good" inputmode="decimal" value="${esc(op.quantity)}" required></label>
                 <label>${esc(t('qty_scrap'))}<input name="qty_scrap" inputmode="decimal" value="0"></label>
                 <label>${esc(t('scrap_reason'))}<input name="scrap_reason" maxlength="255"></label>
-            </form><p class="kiosk-error" data-error></p>
+            </form><p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-back>${esc(t('cancel'))}</button><button type="button" class="kiosk-btn is-primary" data-save>${esc(t('finish'))}</button></div></section>`;
         const form = el.querySelector('[data-finish]');
         form.addEventListener('input', resetIdle);
@@ -1134,7 +1134,7 @@
                 <div><h3>${esc(l.name)}</h3><span class="kiosk-muted">${esc(t('rx_ordered', {qty: wq(l.remaining, l.unit, l.factor)}))}</span></div>
                 <label class="kiosk-rx-qty"><input inputmode="decimal" autocomplete="off" data-rxqty value="${esc(rx.qty[l.id] ?? '')}"> <span>${esc(l.unit)}</span></label>
                 <div class="kiosk-row"><button type="button" class="kiosk-btn is-small" data-rxall>${esc(t('rx_all'))}</button><button type="button" class="kiosk-btn is-small" data-rxnone>${esc(t('rx_none'))}</button></div></div>`).join('')}</div>
-                <p class="kiosk-error" data-error></p>`;
+                <p class="kiosk-error" data-error role="alert"></p>`;
         } else if (step === 3) {
             body = `<p class="kiosk-muted">${esc(t('rx_lots_help'))}</p>${taken.map(l => `<article class="kiosk-card kiosk-lot ${rx.lot[l.id] ? 'is-ok' : ''}" data-rxlot="${l.id}">
                 <div class="kiosk-lot-head"><div><h3>${esc(l.name)}</h3><span class="kiosk-muted">${esc(rx.qty[l.id])} ${esc(l.unit)}</span></div></div>
@@ -1150,14 +1150,14 @@
                 <div data-pfields ${pb.on ? '' : 'hidden'}><label class="is-wide">${esc(t('rx_problem_desc'))}<input data-pdesc maxlength="500" value="${esc(pb.desc || '')}" placeholder="${esc(t('rx_problem_ph'))}"></label>
                     <div class="kiosk-row">${['minor', 'major', 'critical'].map(v => `<button type="button" class="kiosk-btn is-small ${(pb.sev || 'minor') === v ? 'is-primary' : ''}" data-psev="${v}">${esc(t('rx_sev_' + v))}</button>`).join('')}
                     <label class="kiosk-rx-qty">${esc(t('rx_problem_qty'))} <input inputmode="decimal" data-pqty value="${esc(pb.qty || '')}"> <span>${esc(l.unit)}</span></label></div></div></div>`; }).join('')}
-                <p class="kiosk-error" data-error></p>`;
+                <p class="kiosk-error" data-error role="alert"></p>`;
         } else {
             const pbs = open.filter(l => rx.pb[l.id] && rx.pb[l.id].on);
             body = `<p class="kiosk-muted">${esc(t('rx_confirm_help'))}</p><table class="kiosk-table"><thead><tr><th>${esc(t('rx_col_material'))}</th><th class="is-num">${esc(t('rx_col_qty'))}</th><th>${esc(t('lot_number'))}</th><th>${esc(t('lot_best_before'))}</th></tr></thead>
                 <tbody>${taken.map(l => `<tr><td>${esc(l.name)}</td><td class="is-num"><strong>${esc(rx.qty[l.id])} ${esc(l.unit)}</strong></td><td>${rx.lot[l.id] ? esc(rx.lot[l.id]) : `<span class="kiosk-muted">${esc(t('rx_no_lot'))}</span>`}</td><td>${rx.bb[l.id] ? esc(dm(rx.bb[l.id]) + '.' + rx.bb[l.id].slice(0, 4)) : '—'}</td></tr>`).join('')}</tbody></table>
                 ${pbs.length ? `<p class="kiosk-error">${icon('triangle-alert', 'is-sm')} ${esc(t('rx_nc_count', {n: pbs.length}))}</p>` : ''}
                 ${taken.length < open.length ? `<p class="kiosk-muted">${esc(t('rx_partial', {n: open.length - taken.length}))}</p>` : ''}
-                <p class="kiosk-error" data-error></p>`;
+                <p class="kiosk-error" data-error role="alert"></p>`;
         }
         el.innerHTML = header() + `<section class="kiosk-card kiosk-eod kiosk-rx"><h2>${icon('truck')} ${esc(t('rx_title', {supplier: o.supplier || o.code}))}</h2>${bar}
             <h3 class="kiosk-eod-step">${esc(t('rx_step_' + step))}</h3>${body}
@@ -2155,7 +2155,7 @@
                 ${short.length ? `<p class="kiosk-error">${icon('triangle-alert', 'is-sm')} ${esc(t('day_short', {n: short.length}))}</p>` : ''}
                 ${gaps ? `<p class="kiosk-error">${icon('triangle-alert', 'is-sm')} ${esc(t('eod_gaps', {lots: day.gaps.lots.length, qc: day.gaps.qc.length}))}</p>` : ''}
                 <form class="kiosk-form" data-close-form><label class="is-wide">${esc(t(gaps ? 'eod_note_required' : 'day_note'))}<input name="note" maxlength="255" value="${esc(day.closed && day.closed.note || '')}" ${gaps ? 'required' : ''}></label></form>
-                <p class="kiosk-error" data-error></p>`;
+                <p class="kiosk-error" data-error role="alert"></p>`;
         } else {
             body = `<p class="kiosk-status">${icon('circle-check', 'is-sm')} ${esc(t('eod_done'))}</p>
                 ${me && me.clocked_in ? `<p class="kiosk-muted">${esc(t('eod_exit_help'))}</p>
@@ -2743,7 +2743,7 @@
                 <div class="is-wide"><span class="kiosk-muted">${esc(t('qc_severity'))}</span><div class="kiosk-row" data-sev>${['minor', 'major', 'critical'].map(k =>
                     `<button type="button" class="kiosk-btn is-small ${k === severity ? 'is-primary' : ''}" data-sev-k="${k}">${esc(t('sev_' + k))}</button>`).join('')}</div></div>
                 ${batch ? `<label class="is-wide">${esc(t('qc_action'))}<input name="note" maxlength="255"></label>` : `<label>${esc(t('qc_quantity'))}<input name="quantity" inputmode="decimal"></label>`}
-            </form><p class="kiosk-error" data-error></p>
+            </form><p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-cancel>${esc(t('cancel'))}</button>
                 <button type="button" class="kiosk-btn is-danger" data-save>${esc(t('qc_send'))}</button></div></section>`;
         const form = el.querySelector('[data-nc]');
@@ -3068,7 +3068,7 @@
     function renderSignature(purpose, ref, help) {
         resetIdle();
         el.innerHTML = header() + `<section class="kiosk-card"><h2>${esc(t('signature'))}</h2><p class="kiosk-status">${esc(help)}</p>
-            <canvas class="kiosk-sign" data-pad width="900" height="260" aria-label="${esc(t('signature'))}"></canvas><p class="kiosk-error" data-error></p>
+            <canvas class="kiosk-sign" data-pad width="900" height="260" aria-label="${esc(t('signature'))}"></canvas><p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-clear>${esc(t('clear'))}</button>
                 <button type="button" class="kiosk-btn" data-skip>${esc(t('cancel'))}</button>
                 <button type="button" class="kiosk-btn is-primary" data-save>${esc(t('sign'))}</button></div></section>`;

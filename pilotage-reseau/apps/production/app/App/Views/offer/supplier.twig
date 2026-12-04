@@ -29,8 +29,10 @@
   .item h2 { font-size: 17px; margin: 0 0 2px; }
   .item .qty { color: var(--muted); font-size: 15px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
   .item.err { border-color: var(--bad); }
+  .ferr { color: var(--bad); font-size: 13px; margin-top: 4px; }
+  input[aria-invalid=true] { border-color: var(--bad); border-width: 2px; }
   .item.closed { opacity: .6; }
-  .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; background: var(--okbg); color: var(--ok); margin-left: 6px; vertical-align: 2px; }
+  .badge { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; background: #efeae4; color: var(--ink); margin-left: 6px; vertical-align: 2px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
   .grid .full { grid-column: 1 / -1; }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
@@ -71,35 +73,36 @@
     {% set v = values[l.id] ?? {} %}
     {% set o = l.offer ?? {} %}
     {% set off = offer.expired or l.closed %}
+    {% set errf = error_fields[l.id] ?? [] %}
     <section class="box item{% if l.id in error_lines %} err{% endif %}{% if l.closed %} closed{% endif %}">
       <h2>{{ l.name }}{% if l.closed %}<span class="badge">{{ t.closed }}</span>{% endif %}</h2>
       <div class="qty">{{ t.qty }} : <b>{{ l.quantity|number_format(l.quantity == l.quantity|round ? 0 : 2, ',', ' ') }} {{ l.unit }}</b>{% if l.package %} · {{ t.pack }} {{ l.package|number_format(l.package == l.package|round ? 0 : 2, ',', ' ') }} {{ l.unit }}{% endif %}</div>
       <div class="grid">
         <div class="{% if not offer.ask_double %}full{% endif %}">
           <label for="p{{ l.id }}"><b>{{ t.price|format(l.unit) }}</b></label>
-          <input class="price" id="p{{ l.id }}" name="offers[{{ l.id }}][price]" inputmode="decimal" autocomplete="off" value="{{ v.price ?? (o.price ?? '') }}"{% if off %} disabled{% endif %}>
+          <input class="price" id="p{{ l.id }}" name="offers[{{ l.id }}][price]" inputmode="decimal" autocomplete="off" value="{{ v.price ?? (o.price ?? '') }}"{% if 'price' in errf %} aria-invalid="true" aria-describedby="ep{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'price' in errf %}<div class="ferr" id="ep{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
         {% if offer.ask_double %}
         <div>
           <label for="d{{ l.id }}">{{ t.double|format(l.unit) }}</label>
-          <input id="d{{ l.id }}" name="offers[{{ l.id }}][price_double]" inputmode="decimal" autocomplete="off" value="{{ v.price_double ?? (o.price_double ?? '') }}"{% if off %} disabled{% endif %}>
+          <input id="d{{ l.id }}" name="offers[{{ l.id }}][price_double]" inputmode="decimal" autocomplete="off" value="{{ v.price_double ?? (o.price_double ?? '') }}"{% if 'price_double' in errf %} aria-invalid="true" aria-describedby="ed{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'price_double' in errf %}<div class="ferr" id="ed{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
         {% endif %}
         <div>
           <label for="q{{ l.id }}">{{ t.min_qty|format(l.unit) }}</label>
-          <input id="q{{ l.id }}" name="offers[{{ l.id }}][min_qty]" inputmode="decimal" autocomplete="off" value="{{ v.min_qty ?? (o.min_qty ?? '') }}"{% if off %} disabled{% endif %}>
+          <input id="q{{ l.id }}" name="offers[{{ l.id }}][min_qty]" inputmode="decimal" autocomplete="off" value="{{ v.min_qty ?? (o.min_qty ?? '') }}"{% if 'min_qty' in errf %} aria-invalid="true" aria-describedby="eq{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'min_qty' in errf %}<div class="ferr" id="eq{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
         <div>
           <label for="m{{ l.id }}">{{ t.min_value }}</label>
-          <input id="m{{ l.id }}" name="offers[{{ l.id }}][min_value]" inputmode="decimal" autocomplete="off" value="{{ v.min_value ?? (o.min_value ?? '') }}"{% if off %} disabled{% endif %}>
+          <input id="m{{ l.id }}" name="offers[{{ l.id }}][min_value]" inputmode="decimal" autocomplete="off" value="{{ v.min_value ?? (o.min_value ?? '') }}"{% if 'min_value' in errf %} aria-invalid="true" aria-describedby="em{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'min_value' in errf %}<div class="ferr" id="em{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
         <div>
           <label for="n{{ l.id }}">{{ t.min_note }}</label>
-          <input class="text" id="n{{ l.id }}" name="offers[{{ l.id }}][min_note]" maxlength="60" autocomplete="off" value="{{ v.min_note ?? (o.min_note ?? '') }}"{% if off %} disabled{% endif %}>
+          <input class="text" id="n{{ l.id }}" name="offers[{{ l.id }}][min_note]" maxlength="60" autocomplete="off" value="{{ v.min_note ?? (o.min_note ?? '') }}"{% if 'min_note' in errf %} aria-invalid="true" aria-describedby="en{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'min_note' in errf %}<div class="ferr" id="en{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
         <div>
           <label for="w{{ l.id }}">{{ t.delivery }}</label>
-          <input type="date" id="w{{ l.id }}" name="offers[{{ l.id }}][delivery_date]" value="{{ v.delivery_date ?? (o.delivery_date ?? '') }}"{% if off %} disabled{% endif %}>
+          <input type="date" id="w{{ l.id }}" name="offers[{{ l.id }}][delivery_date]" value="{{ v.delivery_date ?? (o.delivery_date ?? '') }}"{% if 'delivery_date' in errf %} aria-invalid="true" aria-describedby="ew{{ l.id }}"{% endif %}{% if off %} disabled{% endif %}>{% if 'delivery_date' in errf %}<div class="ferr" id="ew{{ l.id }}">{{ t.invalid }}</div>{% endif %}
         </div>
       </div>
     </section>

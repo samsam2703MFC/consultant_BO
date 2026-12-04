@@ -8,7 +8,7 @@
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="<?=ROOT?>/purchasing">Surowce i ceny</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Ceny surowców
                         </li>
                     </ol>
@@ -31,26 +31,29 @@
             <div class="card-body">
                 <div class="row mt-4">
                     <div class="col-4">
-                        <input class="form-control" type="text" placeholder="Wyszukaj po nazwie..."
-                               onkeyup="searchInTable(this.value)">
+                        <input class="form-control" type="search" placeholder="Wyszukaj po nazwie..." aria-label="Wyszukaj surowiec po nazwie"
+                               oninput="searchInTable(this.value)">
                     </div>
                 </div>
                 <div class="row mt-4">
                     <div class="col-12">
                         <table class="table table-striped">
                             <thead>
-                            <th style="width: 30%">Produkt</th>
+                            <tr>
+                            <th style="width: 30%">Surowiec</th>
                             <th style="width: 20%">Obecny dostawca</th>
                             <th style="width: 10%">Wielkość opakowania</th>
-                            <th style="width: 15%">Cena [opakowanie]</th>
-                            <th style="width: 15%">Cena [1000j]</th>
-                            <th style="width: 10%"></th>
+                            <th style="width: 15%">Cena / opakowanie</th>
+                            <th style="width: 15%">Cena / 1000 jedn.</th>
+                            <th style="width: 10%"><span class="visually-hidden">Akcje</span></th>
+                            </tr>
                             </thead>
                             <tbody id="id_materials_table">
                             <?php if (!empty($rows)): ?>
                                 <?php foreach ($rows as $row): ?>
                                     <tr id="material_<?= $row['id'] ?>">
-                                        <td><?= htmlspecialchars((string) $row['name']) ?></td>
+                                        <?php /* [456] Fiche coût (historique, offres, produits) : même matière, une page de détail. */ ?>
+                                        <td><a class="text-reset fw-semibold" href="<?= ROOT ?>/purchasing/materials/<?= (int) $row['id'] ?>" title="Koszt, historia cen i oferty"><?= htmlspecialchars((string) $row['name']) ?></a></td>
                                         <td><?= htmlspecialchars((string) $row['supplier_name']) ?></td>
                                         <td><?= $row['package_size_in_base_unit'] ?> <?= $row['unit_name'] ?></td>
                                         <td><span><?= $row['pack_price'] ?></span> zł</td>
@@ -60,7 +63,7 @@
                                                     data-name="<?= htmlspecialchars($row['name'], ENT_QUOTES) ?>"
                                                     data-id="<?= (int)$row['id'] ?>">Historia</button>
                                             <?php if ($manual_edit ?? true): ?>
-                                            <button class="btn btn-sm btn-warning btn-open-price-modal"
+                                            <button class="btn btn-sm btn-outline-primary btn-open-price-modal"
                                                     data-name="<?= htmlspecialchars($row['name'], ENT_QUOTES) ?>"
                                                     data-id="<?= (int)$row['id'] ?>"
                                                     data-supplier="<?= (int)$row['id_current_supplier'] ?>"
@@ -72,6 +75,8 @@
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr><td colspan="6" class="text-center text-muted py-4">Brak surowców.</td></tr>
                             <?php endif; ?>
                             </tbody>
                         </table>

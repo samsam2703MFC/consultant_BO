@@ -332,6 +332,24 @@ $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = 
 [$r, $code, $E] = ecrit('peppol', ['id' => 6015]);
 verifie('sans identifiant Peppol : refus avant l’envoi', $code === 422 && $r['manques'] === ['peppol'] && $E === []);
 $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '0208:0789114256';
+
+echo "Peppol : renvoyer un document déjà remis\n";
+$GLOBALS['rep']['GET /invoices/6016?with_corrections=1'] = [200, ['data' => ['id' => 6016, 'id_shop' => 3, 'id_client' => 805, 'invoice_number' => 'F16', 'consignee_tax_number' => 'BE1', 'was_sent_peppol' => 1,
+    'corrections' => [['id' => 7016, 'correction_number' => 'NC-16', 'was_sent_peppol' => 1]]]]];
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016]);
+verifie('déjà envoyée, sans confirmation : 409, rien envoyé', $code === 409 && !empty($r['confirmer']) && $E === [], json_encode([$code, $r]));
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => '1']);
+verifie('une confirmation qui n’est pas true : refusée', $code === 409 && $E === []);
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => true]);
+verifie('confirmé : renvoyée, un seul envoi, l’état relu', $code === 200 && $r['renvoi'] === true && $r['etat'] === 'envoyee' && $E === [['POST /invoices/6016/send/peppol', []]], json_encode([$code, $r, $E]));
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'correction' => 7016, 'confirme' => true]);
+verifie('note de crédit renvoyée : la route des corrections', $code === 200 && $r['renvoi'] && $E === [['POST /corrections/7016/send/peppol', []]], json_encode([$code, $r, $E]));
+$GLOBALS['rep']['POST /invoices/6016/send/peppol'] = [200, ['status' => 'ERROR', 'peppol_error' => $r008]];
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => true]);
+verifie('renvoi refusé dans une réponse 200 : dit, l’état ne change pas', $code === 422 && str_contains($r['error'], 'refuse le renvoi') && count($E) === 1, json_encode([$code, $r]));
+$GLOBALS['rep']['POST /invoices/6016/send/peppol'] = [0, null];
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => true]);
+verifie('renvoi sans réponse : « issue incertaine », un seul envoi', $code === 202 && !empty($r['incertain']) && count($E) === 1, json_encode([$code, $r]));
 $GLOBALS['rep']['GET /shops/3/peppol-participants'] = [200, ['data' => []]];
 [$r, $code, $E] = ecrit('peppol', ['id' => 6015]);
 verifie('magasin pas inscrit : refus clair, rien envoyé', $code === 422 && ($r['magasinPeppol'] ?? null) === false && str_contains($r['error'], 'Inscrire le magasin') && $E === []);

@@ -53,3 +53,13 @@ table.btq-fiche tr:first-child th, table.btq-fiche tr:first-child td { border-to
 }
 .btq td a { color: var(--ink); text-decoration-color: var(--line); }
 .btq td a:hover { color: var(--accent); }
+/* Au téléphone (04/12/2026, variante A, `lecture`) : les réglages et les paiements lus, une carte par sujet. */
+.btq-lec { gap: 8px; }
+.btq-lec h3 { margin: 0; }
+.btq-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 12.5px; }
+.btq-kv dt { color: var(--muted); }
+.btq-kv dd { margin: 0; color: var(--ink); text-align: right; }
+.btq-kv dd.cai-ok { color: var(--green); }
+.btq-kv dd.cai-att { color: var(--prize-ink); }
+.btq-kv dd.cai-ko { color: var(--stop); }
+.btq-kv dd.cai-faible { color: var(--muted); }

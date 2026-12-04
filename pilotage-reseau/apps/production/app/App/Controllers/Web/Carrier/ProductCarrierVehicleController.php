@@ -18,33 +18,8 @@ class ProductCarrierVehicleController extends BaseController
         $this->productCarrierVehicleService = $productCarrierVehicleService;
     }
 
-    public function overview($idCarrier)
-    {
-        $data['rows'] = $this->productCarrierVehicleService->getByIdCarrier($idCarrier);
-        $data['id_carrier'] = $idCarrier;
-
-        $this->view("carrier/product/vehicle/overview", $data);
-    }
-
-
-    public function editVehicle($id)
-    {
-        $data['row'] = $this->productCarrierVehicleService->getById($id);
-
-        if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $this->errors = $this->productCarrierVehicleService->validate($_POST);
-            $postData = $_POST;
-
-            if (empty($this->errors)) {
-                $this->handleAction(function () use ($id, $data, $postData) {
-                    $this->productCarrierVehicleService->update($id, $postData);
-                    header('Location: ' . ROOT . "/product-carriers/{$data['row']['id_carrier']}/vehicles");
-                    exit;
-                }, default: false);
-            }
-        }
-        $this->view("carrier/product/vehicle/edit", $data);
-    }
+    // [458] Lista pojazdów przewoźnika i formularz edycji : przeniesione do Logistyka › Pojazdy i kierowcy
+    // (/logistics/vehicles?carrier=…, wiersz pojazdu « Dane pojazdu i kierowcy ») — dawne adresy przekierowane.
 
     public function deleteVehicle($id)
     {
@@ -52,8 +27,8 @@ class ProductCarrierVehicleController extends BaseController
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             $this->handleAction(function () use ($id, $data) {
-                $this->productCarrierVehicleService->delete($id);
-                header('Location: ' . ROOT . "/product-carriers/{$data['row']['id_carrier']}/vehicles");
+                if (!empty($data['row'])) $this->productCarrierVehicleService->delete($id);
+                header('Location: ' . ROOT . '/logistics/vehicles' . (!empty($data['row']) ? '?carrier=' . (int) $data['row']['id_carrier'] : ''));
                 exit;
             }, default: false);
         }
