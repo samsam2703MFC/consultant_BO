@@ -10,7 +10,6 @@ globale (A) n'est **pas** codée : ce serait un parcours entier, il reste en maq
 (`material/requisiton/new.view.php`) existe, sans lien dans le menu ; elle renvoie le `order_by_client` de sa liste (`:436`).
 **Vraies données** (GET) : `markup_qty` vaut 0 partout (magasins 2, 3, 4). `order_by_client` est rempli (magasin 2 : 84
 lignes sur 207) ; `stock-minimum-items` le rend aussi, déjà compté dans `qty_to_order`.
-
 **Options** : A, une demande globale avec les colonnes du panel ; B, le parcours par fournisseur avec les commandes clients
 sous le besoin ; C, rien.
 **Recommandation : B.** Le panel commande lui aussi par fournisseur. La seule colonne qui manque et porte des valeurs, ce
@@ -22,6 +21,5 @@ sont les commandes clients. A doublerait « Nouvelle commande » pour un `markup
 - `achDemandeItems` envoie ce `order_by_client` au lieu de 0 ; `markup_qty` reste à 0.
 - Le banc (`achats_sim.php`) rend `order_by_client` pour le beurre et les œufs.
 - Tests : `tests_achats.php:241-251` (187 ok).
-
 **Incertain** : le POST d'une demande avec `order_by_client` ≠ 0 n'est vérifié qu'au banc et dans les tests (une écriture).
 La lecture GET du cockpit en ligne a été refusée par les permissions de la session ; les vraies données viennent du proxy de TF Buddy.

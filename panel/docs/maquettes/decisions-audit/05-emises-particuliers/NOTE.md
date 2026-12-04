@@ -1,4 +1,4 @@
-**Fait le 04/12/2026 : option A** (`panel/src/factures.php:434`, `:698-702` ; `panel/public/dashboard/factures.js:268`, `:329-339`, `:629`)
+**Fait le 04/12/2026 : option A** (`panel/src/factures.php:434`, `:693-703` ; `panel/public/dashboard/factures.js:268`, `:320-339`, `:629`)
 
 # 05 · Factures › Émises : les factures aux particuliers
 
@@ -21,6 +21,5 @@ Peppol, récapitulatif). `emisesMontrees` : les entreprises, plus une facture ou
 « tout cocher » du ZIP suit la même liste. La ligne `cai-pied` sous la table. Un serveur d'avant : tout, comme avant.
 Tests (`panel/bin/tests_factures.php:120`, `:607`) : la fonction et la route. 214 ok.
 
-**Incertain.** Une facture de particulier avec un numéro de TVA compte comme entreprise (`b2b` de `facFacture`), comme le
-filtre Peppol du panel (`is_b2b_client`) — sans le garantir. `capturer.cjs` : les maquettes sur le code d'avant ;
-`capturer.cjs code` : `code.png`.
+**Incertain.** Un particulier avec un numéro de TVA compte comme entreprise (`b2b` de `facFacture`) : proche du filtre
+Peppol du panel (`is_b2b_client`), sans garantie. `capturer.cjs` : maquettes (code d'avant) ; `capturer.cjs code` : `code.png`.

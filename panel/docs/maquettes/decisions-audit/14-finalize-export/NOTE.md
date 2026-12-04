@@ -11,7 +11,6 @@ réclamation puis envoie les pièces, **jamais** `finalize-export`. `insertNonPr
 l. 83-120) l'appellent après les pièces.
 **Spécification de test** : « Requires token shop and matching NON_PRODUCT complaint. Finalization queues export and prevents
 later attachment changes. » Sinon, 400 `COMPLAINT_EXPORT_FINALIZATION_NOT_ALLOWED`. Le Swagger d'atelierby n'a pas de contrat.
-
 **Options** : garder l'appel, ou le retirer pour un produit, comme le panel.
 **Recommandation : le retirer.** Pour un produit, l'appel est au mieux refusé (400), au pire il fige les pièces jointes. Sa
 réponse n'est lue nulle part pour un produit.
@@ -19,9 +18,8 @@ réponse n'est lue nulle part pour un produit.
 **Code** :
 - `rcAnnexer` ne finalise plus qu'une réclamation hors produit dont une pièce est passée (`$horsProduit && $n > 0`).
 - Le chemin hors produit (`achats.php:1890, 1911`) ne change pas.
-- La relance des photos d'un produit (`wr_reclamation_annexes`, `:822`) ne finalise plus non plus.
+- La relance des photos d'un produit (`wr_reclamation_annexes`, `:823`) ne finalise plus non plus.
 - Tests, `consultant/bin/tests_reclamations.php:287-305` : un produit, aucun finalize ; un hors produit avec une pièce, un
   seul ; sans pièce, aucun (63 ok).
-
 **Incertain** : rien n'a pu être essayé sur TF Buddy (c'est une écriture). On ne sait pas si l'export d'une réclamation produit
 avec `contains_attachments` = 1 attend autre chose ; la spécification dit qu'il suit l'intégration active et les pièces.
