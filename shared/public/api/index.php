@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../../shared/src/Db.php';
 require_once __DIR__ . '/../../../shared/src/erp_cles.php';
+require __DIR__ . '/../../../shared/src/trooper_service.php';   // Le jeton de service de Trooper (X-Trooper-Jeton, 04/12/2026)
 require __DIR__ . '/../../../shared/src/endpoints.php';
 require __DIR__ . '/../../../consultant/src/budget_crm.php';   // Répartition des charges alignée sur le CRM (07/11/2026)
 require __DIR__ . '/../../../shared/src/writes.php';
@@ -418,10 +419,23 @@ try {
         }
     }
 
+    // La bibliothèque des lectures pour Trooper (04/12/2026) : au jeton de Trooper SEULEMENT, jamais à une session.
+    if ($method === 'GET' && $path === '/trooper/routes') {
+        if (trooperJetonOk()) { $out = trooperRoutesLecture(); }
+        else { http_response_code(401); $out = ['error' => 'auth']; }
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     $out = authRoute($method, $path) ?? accesRoute($method, $path);   // /auth/* et /acces/* : toujours accessibles
     if ($out === null) {
-        // Les autres portails lisent quelques routes avec le jeton de service d'erp_cles (X-Service-Token).
-        $service = erpRouteIntegration($method, $path) && erpJetonServiceOk();
+        // Les autres portails lisent quelques routes avec le jeton de service d'erp_cles (X-Service-Token). Trooper, avec
+        // SON jeton (X-Trooper-Jeton, shared/src/trooper_service.php), lit, demande l'aperçu d'un rapport sans envoi et
+        // écrit dans la Formation. Aucun des deux n'est une identité : faux ou absent, c'est le 401 d'accesRefus.
+        // Le corps n'est lu que pour l'aperçu (php://input se relit : le gestionnaire relit le même avec body()).
+        $corps = $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
+        $service = (erpRouteIntegration($method, $path) && erpJetonServiceOk()) || (trooperJetonOk() && trooperRoutePermise($method, $path, $corps));
         // La session de la console franchisé (src/acces.php) : le siège ouvre tout, un franchisé ses magasins.
         if (($refus = accesRefus($method, $path, $service)) !== null) {
             http_response_code($refus[0]);

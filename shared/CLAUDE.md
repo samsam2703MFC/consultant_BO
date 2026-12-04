@@ -42,6 +42,13 @@ défaut par une PR, puis avancer.
 ## Règles
 - Aucune URL, clé, scope ou identifiant écrit en dur dans le code : `erp_cles`, environnement ou `config.php`.
 - Ne jamais journaliser une clé privée, un jeton, une assertion JWT ou un NISS en clair.
+- **Le jeton de Trooper** (04/12/2026) : Trooper (dépôt WSB, `trooper/`) appelle l'API du cockpit en HTTPS avec l'en-tête
+  `X-Trooper-Jeton`, égal à la clé commune `trooper_jeton_service` d'`erp_cles` (32 caractères au moins), à côté du jeton
+  des portails (`X-Service-Token`, `erp_jeton_service`). Ce n'est jamais une identité (ni siège, ni magasin) : il ouvre
+  les lectures (GET hors `TROOPER_INTERDITS`), `POST /rapports/apercu` sans `envoyer` ni `destinataires`, les écritures
+  de `/formation/…` hors `/formation/sop/tablette/…`, et `GET /trooper/routes` (ses lectures, à lui seul) ; rien
+  d'autre (`shared/src/trooper_service.php`). Le tirer ou le changer : `php shared/bin/trooper_jeton.php` sur le
+  serveur (affiché une fois, jamais journalisé). Test : `php shared/bin/tests_trooper_service.php`.
 - On écrit en français : code commenté, messages de commit, interface. Les commits sont atomiques.
 - Une page autonome appelle son API à côté d'elle, en chemin relatif, et l'alias Apache la sert à la racine.
 - Un module qui ne sert qu'un domaine va dans ce domaine, pas ici.
