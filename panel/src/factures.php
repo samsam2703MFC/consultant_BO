@@ -198,10 +198,8 @@ function facPeppolReponseEchec(mixed $c): ?array
 /** Un identifiant Peppol bien écrit : `schéma:valeur` (0208 : un numéro d'entreprise belge à 10 chiffres ; 9925 : BE + 10). */
 function facPeppolForme(string $id): bool
 {
-    if (!preg_match('/^(\d{4}):([A-Za-z0-9][A-Za-z0-9._\-]{1,49})$/', $id, $m)) { return false; }
-    if ($m[1] === '0208') { return (bool) preg_match('/^\d{10}$/', $m[2]); }
-    if ($m[1] === '9925') { return (bool) preg_match('/^BE\d{10}$/i', $m[2]); }
-    return true;
+    // Le même contrôle que la fiche Client (pclPeppol, clients_panel.php) : une seule règle de forme au dashboard.
+    try { return pclPeppol($id) !== null; } catch (InvalidArgumentException $e) { return false; }
 }
 
 /**
