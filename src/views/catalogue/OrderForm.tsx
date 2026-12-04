@@ -488,6 +488,16 @@ export function OrderFormSheets({ forms, mode }: { forms: OrderForm[]; mode: Ord
   )
 }
 
+/**
+ * Le bon sans la description des produits (v1.32, 04/12/2026, Sam : « avec ou sans informations ») : l'interrupteur du
+ * menu « Bon de commande » et `&desc=0` de la page d'impression. Le bon de la boutique, lui, arrive déjà sans (son choix
+ * est gardé avec lui).
+ */
+export const withoutDescriptions = (form: OrderForm): OrderForm => ({
+  ...form,
+  categories: form.categories.map((c) => ({ ...c, items: c.items.map((item) => ({ ...item, description: null })) })),
+})
+
 /** Le nombre de feuilles A4 d'un bon. */
 export const orderFormSheetCount = (form: OrderForm): number => paginate(form).length
 

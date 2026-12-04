@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.31.0
+  version: 1.32.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,6 +210,14 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.32 (04/12/2026, Sam : « dans la génération du bon de commande (ils ont l'option toggle) avec ou sans
+    informations » ; maquette consultant_BO `panel/docs/maquettes/bon-description-option`, validée) : le bon de commande
+    avec ou sans la description sous le nom des produits. Par défaut : avec (le bon tel qu'il était).
+    - Le bon de la boutique garde le choix : `descriptions` (booléen) dans `ShopOrderForm`, dans le corps de
+      `PUT …/order-form` (absent : true) et de `POST …/order-form/previews` ; false : le bon composé (document, aperçu,
+      page d'impression) a `categories[].items[].description` à null. Migration 060 (`mar_shop_order_form.descriptions`).
+    - Le bon d'un catalogue : un choix d'impression, pas gardé (comme la langue) — l'interrupteur du menu « Bon de
+      commande » et `&desc=0` de la page d'impression (`?t=…&bon=…`), qui retirent la description côté écran.
     v1.31 (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ; maquettes D1-D6) : la
     description sous les photos des produits — elle remplace la forme de la v1.30 (une seule lecture, une seule forme).
     - Lue au webshop (`include=webshop`, `lang_code` fr et nl) : la fiche produit écrite par le Cockpit —
@@ -1263,6 +1271,7 @@ paths:
                 title: { type: string, maxLength: 120, description: 'Une ligne ; vide : « Bon de commande ».' }
                 langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
                 products: { type: array, maxItems: 300, items: { type: integer }, description: 'Produits de son webshop, dans l’ordre ; doublons ignorés.' }
+                descriptions: { type: boolean, default: true, description: 'v1.32 — la description du webshop sous le nom de chaque produit ; false : sans.' }
       responses:
         '200': { description: 'data = ShopOrderForm', content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderForm' } } } }
         '401': { $ref: '#/components/responses/Error' }
@@ -1302,6 +1311,7 @@ paths:
                 title: { type: string, maxLength: 120 }
                 langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
                 products: { type: array, maxItems: 300, items: { type: integer } }
+                descriptions: { type: boolean, default: true, description: 'v1.32 — false : le bon sans la description.' }
                 conditions: { $ref: '#/components/schemas/OrderConditionsWrite' }
       responses:
         '200': { $ref: '#/components/responses/OrderForm' }
@@ -1526,6 +1536,7 @@ components:
         title: { type: string }
         langs: { type: array, items: { type: string, enum: [fr, nl] } }
         products: { type: array, items: { type: integer } }
+        descriptions: { type: boolean, description: 'v1.32 — avec (true, par défaut) ou sans la description sous le nom des produits.' }
         updatedAt: { type: [string, 'null'], format: date-time }
     OrderConditions:
       allOf:

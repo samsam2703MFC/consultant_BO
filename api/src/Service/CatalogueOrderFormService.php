@@ -492,7 +492,12 @@ final class CatalogueOrderFormService
     // Le bon de la boutique (v1.26) : les produits de son webshop, hors de tout catalogue
     // ---------------------------------------------------------------------------------------------
 
-    /** Le bon de la boutique : son titre, ses langues, ses produits (`configured: false` s'il n'est pas réglé). @return array<string,mixed> */
+    /**
+     * Le bon de la boutique : son titre, ses langues, ses produits, avec ou sans leur description (v1.32 ; par défaut :
+     * avec) — `configured: false` s'il n'est pas réglé.
+     *
+     * @return array<string,mixed>
+     */
     public function shopForm(array $shop): array
     {
         $f = $this->shopForms->find($shop['id']);
@@ -503,31 +508,34 @@ final class CatalogueOrderFormService
             'title'      => $f['title'] ?? '',
             'langs'      => $f['langs'] ?? ['fr'],
             'products'   => $f['products'] ?? [],
+            'descriptions' => $f['descriptions'] ?? true,
             'updatedAt'  => $f !== null ? gmdate('Y-m-d\TH:i:s\Z', (int) strtotime($f['updatedAt'])) : null,
         ];
     }
 
     /**
-     * Enregistre le bon de la boutique `{title, langs, products}` (le corps entier ; idempotent). Les produits : ceux de SON
-     * webshop (un produit qu'elle ne vend pas : 422 `products[i]`), sans doublon, dans l'ordre donné.
+     * Enregistre le bon de la boutique `{title, langs, products, descriptions?}` (le corps entier ; idempotent ;
+     * `descriptions` absent : avec). Les produits : ceux de SON webshop (un produit qu'elle ne vend pas : 422
+     * `products[i]`), sans doublon, dans l'ordre donné.
      *
      * @param array<string,mixed> $input
      * @return array<string,mixed>
      */
     public function saveShopForm(array $shop, array $input): array
     {
-        $form = $this->validShopForm($shop, $input, ['title', 'langs', 'products']);
-        $this->shopForms->save($shop['id'], $form['title'], $form['langs'], $form['products']);
+        $form = $this->validShopForm($shop, $input, ['title', 'langs', 'products', 'descriptions']);
+        $this->shopForms->save($shop['id'], $form['title'], $form['langs'], $form['products'], $form['descriptions']);
 
         return $this->shopForm($shop);
     }
 
     /**
-     * Le bon de la boutique validé `{title, langs, products}`, sans rien écrire (pour l'enregistrer, ou pour l'aperçu).
+     * Le bon de la boutique validé `{title, langs, products, descriptions}`, sans rien écrire (pour l'enregistrer, ou pour
+     * l'aperçu).
      *
      * @param array<string,mixed> $input
      * @param list<string> $keys les champs admis dans le corps
-     * @return array{title:string, langs:list<string>, products:list<int>}
+     * @return array{title:string, langs:list<string>, products:list<int>, descriptions:bool}
      */
     private function validShopForm(array $shop, array $input, array $keys): array
     {
@@ -546,6 +554,11 @@ final class CatalogueOrderFormService
         if (!is_array($langs) || !array_is_list($langs) || $langs === [] || array_diff($langs, CatalogueService::LANGS) !== [] || count(array_unique($langs)) !== count($langs)) {
             $errors[] = ['field' => 'langs', 'message' => 'Une ou deux langues : fr, nl.'];
             $langs = ['fr'];
+        }
+        $descriptions = $input['descriptions'] ?? true;
+        if (!is_bool($descriptions)) {
+            $errors[] = ['field' => 'descriptions', 'message' => 'true (la description du webshop sous chaque produit) ou false.'];
+            $descriptions = true;
         }
         $products = $input['products'] ?? [];
         $ids = [];
@@ -569,12 +582,12 @@ final class CatalogueOrderFormService
             throw new CatalogueError('VALIDATION_FAILED', 'Bon de commande invalide.', 422, $errors);
         }
 
-        return ['title' => trim($title), 'langs' => array_values(array_intersect(CatalogueService::LANGS, $langs)), 'products' => $ids];
+        return ['title' => trim($title), 'langs' => array_values(array_intersect(CatalogueService::LANGS, $langs)), 'products' => $ids, 'descriptions' => $descriptions];
     }
 
     /**
      * L'aperçu du bon de la boutique tel qu'il est à l'écran, pas encore enregistré (29/11/2026, Sam : « la visualisation
-     * doit être quasi instantanée ») : `{title, langs, products, conditions?}` validés comme à l'enregistrement, composés
+     * doit être quasi instantanée ») : `{title, langs, products, descriptions?, conditions?}` validés comme à l'enregistrement, composés
      * sur TF Buddy lu en direct, comme le PDF (02/12/2026). Rien n'est écrit. Sans `conditions` :
      * celles enregistrées.
      *
@@ -583,7 +596,7 @@ final class CatalogueOrderFormService
      */
     public function previewShopForm(array $shop, array $input, string $lang): array
     {
-        $form = $this->validShopForm($shop, array_diff_key($input, ['conditions' => true]), ['title', 'langs', 'products']);
+        $form = $this->validShopForm($shop, array_diff_key($input, ['conditions' => true]), ['title', 'langs', 'products', 'descriptions']);
         $conditions = null;
         if (array_key_exists('conditions', $input)) {
             if (!is_array($input['conditions']) || ($input['conditions'] !== [] && array_is_list($input['conditions']))) {
@@ -659,6 +672,16 @@ final class CatalogueOrderFormService
         }
         unset($o);
         $out['pages'] = [];
+        // Sans la description (v1.32, le choix de la boutique) : le bon sans rien sous le nom des produits.
+        if (!($form['descriptions'] ?? true)) {
+            foreach ($out['categories'] as &$c) {
+                foreach ($c['items'] as &$item) {
+                    $item['description'] = null;
+                }
+                unset($item);
+            }
+            unset($c);
+        }
         $out['labels']['subtitle'] = $title . ' · ' . $shop['name'];
         $out['labels']['footer'] = ($nl ? 'Bestelbon van de winkel · ' : 'Bon de commande de la boutique · ') . $shop['name'] . ' · ' . strtoupper($lang);
         $out['warnings'] = array_values(array_filter($out['warnings'], static fn (array $w): bool => preg_match('/^(WEBSHOP_|PROMOTIONS_|PRODUCT_|ORDER_FORM_|PRICE)/', (string) ($w['code'] ?? '')) === 1));

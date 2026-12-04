@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import * as api from '../../lib/api/module'
 import type { Catalogue, CatalogueLang, OrderConditions, OrderForm } from '../../lib/api/module'
 import { openPrintWindow } from '../../lib/print'
-import { OrderFormSheets, orderFormCss, orderFormSheetCount, orderFormSize } from './OrderForm'
+import { OrderFormSheets, orderFormCss, orderFormSheetCount, orderFormSize, withoutDescriptions } from './OrderForm'
 import type { OrderFormMode } from './OrderForm'
 
 /**
  * « Bon de commande ▾ » (maquette E1, 25/11/2026) : dans la liste des imprimés et dans l'éditeur d'un catalogue. La
  * langue (FR, NL, FR + NL), la version (générale, ou celle d'une boutique), les conditions de la boutique en LECTURE
  * (elle les règle dans son dashboard), « Aperçu » et « PDF ». Le bon est composé par l'API : le contenu exact de la
- * version du catalogue.
+ * version du catalogue. Avec ou sans la description du webshop sous chaque produit (v1.32, 04/12/2026 ; par défaut : avec).
  */
 
 type LangChoice = 'fr' | 'nl' | 'frnl'
@@ -49,7 +49,9 @@ export function OrderFormMenu({
   const versions: Array<number | null> = own ? [cat.shop?.id ?? null] : [null, ...cat.shopIds]
   const [lang, setLang] = useState<LangChoice>(initialLang ?? (cat.langs.length > 1 ? 'frnl' : cat.langs[0] ?? 'fr'))
   const [shop, setShop] = useState<number | null>(own ? cat.shop?.id ?? null : initialShop ?? null)
-  const [forms, setForms] = useState<OrderForm[] | null>(null)
+  const [read, setRead] = useState<OrderForm[] | null>(null)
+  const [descriptions, setDescriptions] = useState(true)
+  const forms = useMemo(() => (read && !descriptions ? read.map(withoutDescriptions) : read), [read, descriptions])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
@@ -103,7 +105,7 @@ export function OrderFormMenu({
     setError(null)
     // La version d'un catalogue de franchisé est la sienne : l'API la prend d'office.
     Promise.all(langsOf(lang).map((l) => api.getCatalogueOrderForm(cat.id, l, own ? null : shop)))
-      .then((list) => !gone && setForms(list))
+      .then((list) => !gone && setRead(list))
       .catch((cause: unknown) => !gone && setError(cause instanceof Error ? cause.message : String(cause)))
       .finally(() => !gone && setLoading(false))
     return () => {
@@ -169,6 +171,12 @@ export function OrderFormMenu({
                 ))}
               </select>
             )}
+          </div>
+          <div className="bdc-pop__row bdc-pop__row--sw">
+            <button type="button" className={`catv-sw${descriptions ? ' is-on' : ''}`} role="switch" aria-checked={descriptions} onClick={() => setDescriptions((v) => !v)}>
+              <span className="catv-sw__track" aria-hidden="true" />
+              <span className="catv-sw__label">{descriptions ? 'Avec la description du webshop' : 'Sans la description'}</span>
+            </button>
           </div>
           <p className="bdc-pop__text">
             {loading && !first
