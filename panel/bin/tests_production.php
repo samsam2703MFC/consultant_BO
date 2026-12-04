@@ -155,7 +155,7 @@ $brut = ['success' => true, 'data' => ['data' => ['shop_id' => 3, 'date' => '202
 [$R] = ptfRapprochementLu(3, '2026-12-03', $brut, ['code' => 200]);
 verifie('déballé deux fois, version, validable', $R !== null && $R['version'] === 'v-41' && $R['peutValider'] && $R['statutTexte'] === 'à rapprocher');
 verifie('trié : à recompter, écart, ok', array_column($R['lignes'], 'id') === [25, 21, 22], json_encode(array_column($R['lignes'], 'id')));
-verifie('résumé', $R['resume'] === ['n' => 3, 'ecarts' => 1, 'manques' => 0, 'recompter' => 1, 'ok' => 1], json_encode($R['resume']));
+verifie('résumé', $R['resume'] === ['n' => 3, 'ecarts' => 1, 'manques' => 0, 'recompter' => 1, 'ok' => 1, 'actifs' => 0], json_encode($R['resume']));
 verifie('alertes du jour sans « journée vide »', count($R['alertes']) === 1);
 [$X] = ptfRapprochementLu(9, '2026-12-03', $brut, ['code' => 200]);
 verifie('un autre magasin : rien', $X === null);
@@ -175,8 +175,33 @@ $GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200
 $GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100'] = [200, ['data' => ['shop_id' => 3, 'next_cursor' => 'c2',
     'sales' => [['sale_movement_id' => '88001', 'id_product' => 21, 'remaining_quantity' => '2'], ['sale_movement_id' => '88002', 'id_product' => 11, 'remaining_quantity' => '1']]]]];
 $r = lit('retours', ['date' => '2026-12-03']);
-verifie('retours : le rapprochement et les ventes, la suite', ($r['ok'] ?? false) && count($r['lignes']) === 3 && count($r['ventes']) === 2 && $r['ventesSuite'] === true, json_encode($r));
+verifie('retours : le rapprochement et les ventes, la suite', ($r['ok'] ?? false) && count($r['lignes']) === 3 && count($r['ventes']) === 2 && $r['ventesSuite'] === 'c2', json_encode($r));
 verifie('retours : un produit hors rapprochement prend le nom du modèle', $r['ventes'][1]['nom'] === 'Croissant' && $r['ventes'][0]['nom'] === 'Croissant');
+
+echo "Lot 4 : le confort du rapprochement (04/12/2026)\n";
+$L = ptfLigne(['product_id' => 21, 'name' => 'Croissant', 'sku' => 'CRO-01', 'expected_quantity' => '6', 'counted_quantity' => '6', 'current_quantity' => '6', 'sold_quantity' => '28',
+    'counted_at_utc' => '2026-12-03T18:05:00Z', 'kitchen_counted_at_utc' => '2026-12-03T17:31:00Z'], null);
+verifie('le sku, l’activité, l’heure du comptage en cuisine d’abord', $L['sku'] === 'CRO-01' && $L['activite'] === true && $L['compteA'] === '18:31', json_encode([$L['sku'], $L['activite'], $L['compteA']]));
+$L = ptfLigne(['product_id' => 22, 'expected_quantity' => '0', 'counted_quantity' => '0', 'current_quantity' => '0', 'production_quantity' => '0', 'sold_quantity' => '0.00001', 'sku' => ''], null);
+verifie('sans production ni vente : pas d’activité, pas de sku', $L['activite'] === false && $L['sku'] === null);
+$L = ptfLigne(['product_id' => 23, 'expected_quantity' => '0', 'counted_quantity' => '0', 'current_quantity' => '0', 'warnings' => ['unmapped_portion']], null);
+verifie('une portion non reliée : de l’activité', $L['activite'] === true);
+$L = ptfLigne(['product_id' => 24, 'expected_quantity' => '0', 'counted_quantity' => '0', 'refunded_quantity' => '-1', 'sku' => str_repeat('x', 60)], null);
+verifie('un remboursement : de l’activité ; le sku coupé à 40', $L['activite'] === true && mb_strlen($L['sku']) === 40);
+$GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100&cursor=c2'] = [200, ['data' => ['shop_id' => 3, 'next_cursor' => 'c3/+=',
+    'sales' => [['sale_movement_id' => '88101', 'id_product' => 21, 'remaining_quantity' => '1']]]]];
+$r = lit('ventes', ['date' => '2026-12-03', 'curseur' => 'c2']);
+verifie('ventes suivantes : la page du curseur, la suite', ($r['ok'] ?? false) && count($r['ventes']) === 1 && $r['ventes'][0]['id'] === '88101' && $r['ventes'][0]['nom'] === 'Croissant' && $r['suite'] === 'c3/+=', json_encode($r));
+$r = lit('ventes', ['date' => '2026-12-03', 'curseur' => 'c2&shop=4']);
+verifie('ventes suivantes : un curseur douteux est refusé avant l’appel', http_response_code() === 400 && empty($r['ok']));
+$r = lit('ventes', ['date' => '2026-12-03']);
+verifie('ventes suivantes : sans curseur, 400', http_response_code() === 400);
+$GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100&cursor=c9'] = [200, ['data' => ['shop_id' => 4, 'next_cursor' => null, 'sales' => [['sale_movement_id' => '1', 'id_product' => 21]]]]];
+$r = lit('ventes', ['date' => '2026-12-03', 'curseur' => 'c9']);
+verifie('ventes suivantes d’un autre magasin : rien', empty($r['ok']) && !str_contains(json_encode($r), '"1"'), json_encode($r));
+$GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100&cursor=c8'] = [200, ['data' => ['shop_id' => 3, 'next_cursor' => 'a b', 'sales' => []]]];
+$r = lit('ventes', ['date' => '2026-12-03', 'curseur' => 'c8']);
+verifie('ventes suivantes : un curseur de TF Buddy douteux n’est pas rendu', ($r['ok'] ?? false) && $r['suite'] === null);
 
 echo "Écrire le modèle\n";
 $sept = [10, 12, 12, 12, 14, 20, 22];
@@ -279,6 +304,16 @@ verifie('ni revendable ni jeté : refusé', $code === 400 && $env === []);
 verifie('stock pas encore compté : 409, rien n’est envoyé', $code === 409 && $env === []);
 [$r, $code, $env] = ecrit('retour', ['vente' => '88999'] + $ret);
 verifie('une vente qui n’est pas à reprendre : 404', $code === 404 && $env === []);
+// Lot 4 : une vente au-delà de la première page, relue au curseur de TF Buddy.
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=2026-12-03'][1]['data']['physical_return_sales']['next_cursor'] = 'p2';
+$GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100&cursor=p2'] = [200, ['data' => ['shop_id' => 3, 'next_cursor' => null,
+    'sales' => [['sale_movement_id' => '88150', 'id_product' => 21, 'remaining_quantity' => '1']]]]];
+[$r, $code, $env] = ecrit('retour', ['vente' => '88150', 'quantite' => '1'] + $ret);
+verifie('une vente de la page 2 : trouvée, reprise', $code === 200 && ($r['ok'] ?? false) && $env[0][1]['sale_movement_id'] === '88150', json_encode([$code, $r]));
+$GLOBALS['rep']['GET /panel/shops/3/production/physical-returns/sales?date=2026-12-03&limit=100&cursor=p2'][1]['data']['shop_id'] = 4;
+[$r, $code, $env] = ecrit('retour', ['vente' => '88150', 'quantite' => '1'] + $ret);
+verifie('la page 2 d’un autre magasin : la vente n’est pas reprise', $code === 404 && $env === []);
+unset($GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=2026-12-03'][1]['data']['physical_return_sales']['next_cursor']);
 
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;

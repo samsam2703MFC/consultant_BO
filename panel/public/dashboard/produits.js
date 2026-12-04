@@ -13,9 +13,14 @@
  *     mouvements (filtres du panel, pages suivantes, détail d'un mouvement) et leur export ;
  *   - PERTES : ce qui a été jeté sur une période, par catégorie, et pourquoi ; les deux PDF de TF Buddy ; « Déclarer une
  *     perte » (04/12/2026, audit de la reprise : la ligne du rebut du registre de production de TF Buddy).
+ * Lot 4 (04/12/2026, le confort de l'audit C) : Tarifs montre la marge attendue du réseau (filtre « Sous la marge
+ * attendue ») et, s'il y en a, les prix des concurrents ; « Recalculer les coûts » (confirmé) ; un clic sur un produit
+ * ouvre sa fiche (photos, coût HT et TTC, attributs, compétences, allergènes, fiche technique des sous-recettes) ;
+ * Périodes : recherche, chaque année / une fois, « sans image » ; Pertes : total vendu, part du coût des recettes,
+ * recherche, tri par colonne.
  * Une écriture restée sans réponse de TF Buddy est dite « issue incertaine, relisez » et n'est jamais renvoyée d'ici.
  * Tout se lit et s'écrit dans TF Buddy (panel/src/produits_tfb.php : GET /dashboard/produits/…, POST
- * /dashboard/produits/{prix|portion|stock|perte}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js). Mise en
+ * /dashboard/produits/{prix|portion|stock|perte|recalculer}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js). Mise en
  * page de la Caisse (caisse.css, .cai-*), plus produits.css (.pdt-*). Sobre : la couleur du texte dit l'état.
  *
  * `window.DashProduits.racine(shop, {apiBase, onglet, onOnglet, intention})` rend l'élément du module, gardé d'un rendu
@@ -47,9 +52,9 @@
   const joursAvant = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() - n); return ymd(d); };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tarifs', onOnglet: null, D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
-    t: { q: '', cat: '', filtre: 'tous', edit: null, date: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [] },
+    t: { q: '', cat: '', filtre: 'tous', edit: null, date: null, recalc: false }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [], q: '', rec: 'toutes' },
     s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: null, au: null, sens: 'all', type: '', mq: '', raison: '', produit: null, produitNom: '', pile: [], curseur: '', ouvert: null },
-    w: { du: null, au: null, filtre: 'tous', decl: null } };
+    w: { du: null, au: null, filtre: 'tous', decl: null, q: '', tri: 'valeur', sens: -1 } };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -66,6 +71,7 @@
   const R = {
     tarifs: f => lire('tarifs', '/dashboard/produits/tarifs', st.t.date ? { date: st.t.date } : null, f),
     cout: (id, f) => lire('cout|' + id, '/dashboard/produits/cout', { id }, f),
+    fiche: (id, f) => lire('fiche|' + id, '/dashboard/produits/fiche', { id }, f),
     caisse: f => lire('caisse', '/dashboard/produits/caisse', null, f),
     detail: (id, f) => lire('dg|' + id, '/dashboard/produits/caisse-detail', { id }, f),
     periodes: f => lire('periodes', '/dashboard/produits/periodes', null, f),
@@ -97,17 +103,17 @@
     st.busy = true; st.msg = null; rendre();
     return post(action, corps).then(d => { st.msg = { texte: typeof texte === 'function' ? texte(d) : texte }; if (apres) { apres(d); } })
       // Sans réponse de TF Buddy : l'issue est incertaine, rien n'est renvoyé ; le formulaire se ferme et la page se relit.
-      .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.incertain) { st.s.edit = null; st.w.decl = null; } if (e.corps && e.corps.relire) { st.D = {}; charger(true); } })
+      .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.incertain) { st.s.edit = null; st.w.decl = null; st.t.recalc = false; } if (e.corps && e.corps.relire) { st.D = {}; charger(true); } })
       .finally(() => { st.busy = false; rendre(); });
   }
   // Les documents s'ouvrent dans l'aperçu commun (doc.js) : composés au gabarit des documents, l'original TF Buddy à côté ;
   // les mouvements de stock se téléchargent en CSV.
   const doc = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/produits/document?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm)).toString(), entetes: tfb,
     titre: { tarifs: 'Liste des prix', periode: 'Période de vente', periodes: 'Périodes de vente', mouvements: 'Mouvements de stock', pertes: 'Pertes', 'pertes-detail': 'Pertes, le détail',
-      allergenes: 'Allergènes', fiche: 'Fiche technique' }[prm.type] || 'Document',
-    // L'original de TF Buddy à côté, sauf là où il n'y a que lui (allergènes, fiche technique, liste en IT/PL ou sans date)
+      allergenes: 'Allergènes', fiche: 'Fiche technique', 'sous-recette': 'Fiche technique de la sous-recette' }[prm.type] || 'Document',
+    // L'original de TF Buddy à côté, sauf là où il n'y a que lui (allergènes, fiches techniques, liste en IT/PL ou sans date)
     // ou que le composé (plusieurs périodes).
-    original: !(prm.type === 'periodes' || prm.type === 'allergenes' || prm.type === 'fiche' || (prm.type === 'tarifs' && (prm.sansdate || ['it', 'pl'].includes(prm.lang)))), err: m => { st.msg = { err: m }; rendre(); } });
+    original: !(prm.type === 'periodes' || prm.type === 'allergenes' || prm.type === 'fiche' || prm.type === 'sous-recette' || (prm.type === 'tarifs' && (prm.sansdate || ['it', 'pl'].includes(prm.lang)))), err: m => { st.msg = { err: m }; rendre(); } });
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
@@ -139,11 +145,20 @@
   const langues = () => `<span class="pdt-lang" role="group" aria-label="Langue du PDF">${LANGUES.map(([k, l]) => `<button type="button" class="linklike${k === st.lang ? ' pdt-on' : ''}" data-act="lang" data-v="${k}">${l}</button>`).join(' ')}</span>`;
   const coefTxt = (k, e, cible) => k == null ? '<span class="cai-faible">—</span>' : `<span class="${e === 'ok' ? 'cai-ok' : e === 'att' ? 'cai-att' : 'cai-ko'}" title="coefficient de la catégorie : ${nf(cible, 2)}">${nf(k, 2)}</span>`;
   const margeTxt = m => m == null ? '<span class="cai-faible">—</span>' : `<span class="${m < 0 ? 'cai-ko' : ''}">${fP(m)}</span>`;
+  /** La marge attendue (fixée au réseau), sous la marge : grise si elle est tenue, ocre jusqu'à 5 points sous, bordeaux au-delà. */
+  const attendueTxt = p => p.margeAttendue == null ? '' : `<span class="sub ${p.margeEcart == null || p.margeEcart >= 0 ? 'cai-faible' : p.margeEcart >= -5 ? 'cai-att' : 'cai-ko'}" title="marge attendue par le réseau${p.margeEcart != null ? ' · écart ' + (p.margeEcart > 0 ? '+' : p.margeEcart < 0 ? '−' : '') + nf(Math.abs(p.margeEcart), 1) + ' point' + (Math.abs(p.margeEcart) >= 2 ? 's' : '') : ''}">attendue ${fP(p.margeAttendue)}</span>`;
+  /** Les prix des concurrents : la fourchette ; les relevés au survol. En ocre si le prix du magasin est au-dessus du plus cher. */
+  const concTxt = p => {
+    const c = p.concurrents;
+    if (!c) { return '<span class="cai-faible">—</span>'; }
+    const titre = c.releves.map(r => `${r.nom} ${fE(r.prix)}${r.vu ? ' (vu le ' + fD(r.vu) + ')' : ''}`).join(' · ') + (c.n > c.releves.length ? ` · et ${c.n - c.releves.length} autres` : '');
+    return `<span class="${p.prix > 0 && p.prix > c.max + 0.005 ? 'cai-att' : ''}" title="${esc(titre)}">${c.min === c.max ? fE(c.min) : nf(c.min, 2) + ' – ' + fE(c.max)}</span>`;
+  };
 
   /* ── Tarifs ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-  const T_FILTRES = [['tous', 'Tous', 'n'], ['horsMax', 'Au-dessus du maximum', 'horsMax'], ['sansPrix', 'Sans prix', 'sansPrix'], ['sousCoef', 'Sous le coefficient', 'sousCoef'], ['margeNegative', 'Marge négative', 'margeNegative'], ['coutManquant', 'Coût à compléter', 'coutManquant'], ['pasEnCaisse', 'Pas en caisse', 'pasEnCaisse']];
+  const T_FILTRES = [['tous', 'Tous', 'n'], ['horsMax', 'Au-dessus du maximum', 'horsMax'], ['sansPrix', 'Sans prix', 'sansPrix'], ['sousCoef', 'Sous le coefficient', 'sousCoef'], ['margeNegative', 'Marge négative', 'margeNegative'], ['sousAttendue', 'Sous la marge attendue', 'sousAttendue'], ['coutManquant', 'Coût à compléter', 'coutManquant'], ['pasEnCaisse', 'Pas en caisse', 'pasEnCaisse']];
   const tGarde = (p, f) => f === 'horsMax' ? p.horsMax != null || p.portions.some(o => o.horsMax != null) : f === 'sansPrix' ? !(p.prix > 0) && !p.portions.length : f === 'sousCoef' ? p.coefEtat === 'ko' : f === 'margeNegative' ? p.marge != null && p.marge < 0
-    : f === 'coutManquant' ? p.coutEtat !== 'complet' : f === 'pasEnCaisse' ? p.caisse === false : true;
+    : f === 'sousAttendue' ? p.margeEcart != null && p.margeEcart < 0 : f === 'coutManquant' ? p.coutEtat !== 'complet' : f === 'pasEnCaisse' ? p.caisse === false : true;
   function prixCase(type, id, produit, prix, max, hors) {
     const e = st.t.edit;
     if (e && e.type === type && e.id === id) {
@@ -158,7 +173,7 @@
     const e = st.t.edit;
     if (!e || e.type !== type || e.id !== id || !e.apercu) { return ''; }
     const A = e.apercu, pret = A.ok && A.magasin;
-    return `<tr class="pdt-apercu-l"><td colspan="9"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}</span>
+    return `<tr class="pdt-apercu-l"><td colspan="${st.t.nc || 9}"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}</span>
       <span class="cai-btns">${pret ? `<button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-confirmer"${st.busy ? ' disabled' : ''}>Confirmer ce prix</button>` : ''}${A.ok && !A.magasin && window.DashTfb ? '<button type="button" class="btn btn--sm" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="prix-annuler">Annuler</button></span></div></td></tr>`;
   }
   function pageTarifs() {
@@ -169,25 +184,28 @@
     const cats = [...new Set(L.map(p => p.categorie))];
     const outils2 = `<select class="input cai-sel" data-champ="tcat" aria-label="Catégorie"><option value="">Toutes les catégories</option>${cats.map(c => `<option${c === st.t.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` + outils;
     const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}/${String(D.date).slice(0, 4)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum du réseau</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes, arrondi aux 5 centimes, après un aperçu.`);
-    const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix…</button><button type="button" class="btn btn--sm btn--ghost" data-act="allergenes-pdf">Allergènes</button></div>`;
-    const q = norm(st.t.q);
+    const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-btns"><button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix…</button><button type="button" class="btn btn--sm btn--ghost" data-act="allergenes-pdf">Allergènes</button><button type="button" class="btn btn--sm btn--ghost" data-act="recalc">Recalculer les coûts</button></span></div>`;
+    // Recalculer les coûts (lot 4) : une confirmation, le compte du magasin ; les coûts et les marges sont relus après.
+    const recalc = st.t.recalc ? `<div class="cai-msg pdt-confirme"><span>Recalculer dans TF Buddy le coût de toutes les recettes du magasin, aux tarifs des matières d’aujourd’hui ? Les coûts, coefficients et marges ci-dessous suivent.</span>
+      <span class="cai-btns"><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="recalc-ok"${st.busy || !magasinConnecte() ? ' disabled' : ''}>Recalculer</button><button type="button" class="btn btn--sm btn--ghost" data-act="recalc-annuler">Annuler</button></span></div>${sansMagasin('recalculer les coûts')}` : '';
+    const q = norm(st.t.q), conc = !!D.concurrents, nc = st.t.nc = conc ? 10 : 9;
     const V = L.filter(p => tGarde(p, st.t.filtre) && (!st.t.cat || p.categorie === st.t.cat) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
     let h = '', cat = null;
     V.forEach(p => {
-      if (p.categorie !== cat) { cat = p.categorie; h += `<tr class="pdt-cat"><td colspan="9">${esc(cat)}<span class="cai-faible"> · coefficient ${nf(p.coefCible, 2)}</span></td></tr>`; }
+      if (p.categorie !== cat) { cat = p.categorie; h += `<tr class="pdt-cat"><td colspan="${nc}">${esc(cat)}<span class="cai-faible"> · coefficient ${nf(p.coefCible, 2)}</span></td></tr>`; }
       const caisse = p.caisse === true ? '<span class="cai-ok">vendable</span>' : p.caisse === false ? `<button type="button" class="linklike cai-ko" data-act="pourquoi" data-id="${p.id}">pas en caisse</button>` : '<span class="cai-faible">—</span>';
-      h += `<tr><td>${esc(p.nom)}${p.periodes.length ? `<span class="sub">${esc(p.periodes.join(' · '))}</span>` : ''}</td>
-        <td class="num">${p.portions.length && !(p.prix > 0) ? '<span class="cai-faible">par portion</span>' : prixCase('prix', p.id, p.id, p.prix, p.max, p.horsMax)}</td><td class="num cai-faible">${p.max ? fE(p.max) : '—'}</td>
+      h += `<tr><td><button type="button" class="linklike pdt-nom" data-act="cout" data-id="${p.id}" title="la fiche du produit">${esc(p.nom)}</button>${p.periodes.length ? `<span class="sub">${esc(p.periodes.join(' · '))}</span>` : ''}</td>
+        <td class="num">${p.portions.length && !(p.prix > 0) ? '<span class="cai-faible">par portion</span>' : prixCase('prix', p.id, p.id, p.prix, p.max, p.horsMax)}</td><td class="num cai-faible">${p.max ? fE(p.max) : '—'}</td>${conc ? `<td class="num">${concTxt(p)}</td>` : ''}
         <td class="num">${p.cout != null ? `<button type="button" class="linklike" data-act="cout" data-id="${p.id}">${fE(p.cout)}</button>${p.coutEtat === 'partiel' ? '<span class="sub cai-att">partiel</span>' : ''}` : '<span class="cai-att">à compléter</span>'}</td>
-        <td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td><td class="num">${p.conseille != null ? fE(p.conseille) : '—'}</td><td class="num">${margeTxt(p.marge)}</td><td>${caisse}</td><td class="num">${p.tva} %</td></tr>${apercuLigne('prix', p.id)}`;
+        <td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td><td class="num">${p.conseille != null ? fE(p.conseille) : '—'}</td><td class="num">${margeTxt(p.marge)}${attendueTxt(p)}</td><td>${caisse}</td><td class="num">${p.tva} %</td></tr>${apercuLigne('prix', p.id)}`;
       p.portions.forEach(o => {
-        h += `<tr class="pdt-portion"><td>${esc(o.nom)}${o.pret ? '' : '<span class="sub cai-att">pas prête à la vente</span>'}${!o.aSonPrix ? '<span class="sub cai-att">prix à fixer</span>' : ''}</td><td class="num">${prixCase('portion', o.id, p.id, o.prix, o.max, o.horsMax)}</td><td class="num cai-faible">${o.max ? fE(o.max) : '—'}</td>
+        h += `<tr class="pdt-portion"><td>${esc(o.nom)}${o.pret ? '' : '<span class="sub cai-att">pas prête à la vente</span>'}${!o.aSonPrix ? '<span class="sub cai-att">prix à fixer</span>' : ''}</td><td class="num">${prixCase('portion', o.id, p.id, o.prix, o.max, o.horsMax)}</td><td class="num cai-faible">${o.max ? fE(o.max) : '—'}</td>${conc ? '<td></td>' : ''}
           <td class="num">${o.cout != null ? fE(o.cout) : '<span class="cai-faible">—</span>'}</td><td class="num">${coefTxt(o.coef, o.coefEtat, p.coefCible)}</td><td class="num">—</td><td class="num">${margeTxt(o.marge)}</td><td></td><td></td></tr>${apercuLigne('portion', o.id)}`;
       });
     });
-    if (!V.length) { h = `<tr><td colspan="9" class="cai-plus">Aucun produit ne correspond.</td></tr>`; }
-    return tete(outils2) + res + filtres + carte(`<table class="pdt-t"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Maximum</th><th class="num">Coût</th><th class="num">Coef.</th><th class="num">Conseillé</th><th class="num">Marge</th><th>Caisse</th><th class="num">TVA</th></tr></thead><tbody>${h}</tbody></table>`)
-      + `<p class="cai-aide">Coefficient : le prix TTC divisé par le coût TTC, face à celui de la catégorie (vert au-dessus, ocre à 70 % au moins, bordeaux en dessous). Conseillé : le coût × le coefficient de la catégorie. Le maximum est fixé par le réseau.</p>${sansMagasin('changer un prix')}`;
+    if (!V.length) { h = `<tr><td colspan="${nc}" class="cai-plus">Aucun produit ne correspond.</td></tr>`; }
+    return tete(outils2) + res + filtres + recalc + carte(`<table class="pdt-t"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Maximum</th>${conc ? '<th class="num" title="les prix relevés chez les concurrents, 180 jours">Concurrents</th>' : ''}<th class="num">Coût</th><th class="num">Coef.</th><th class="num">Conseillé</th><th class="num">Marge</th><th>Caisse</th><th class="num">TVA</th></tr></thead><tbody>${h}</tbody></table>`)
+      + `<p class="cai-aide">Coefficient : le prix TTC divisé par le coût TTC, face à celui de la catégorie (vert au-dessus, ocre à 70 % au moins, bordeaux en dessous). Conseillé : le coût × le coefficient de la catégorie. Le maximum et la marge attendue sont fixés par le réseau${conc ? ' ; les concurrents : les prix relevés ces 180 jours (Vendre › Concurrence), le détail au survol' : ''}. Un clic sur un produit ouvre sa fiche.</p>${sansMagasin('changer un prix')}`;
   }
 
   /* ── En caisse ──────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -227,18 +245,22 @@
   /* ── Périodes ───────────────────────────────────────────────────────────────────────────────────────────────── */
   const quand = p => p.toujours ? 'toute l’année' : p.recurrente ? `chaque année, du ${fMd(p.du)} au ${fMd(p.au)}` : `du ${fD(p.du)}/${String(p.du || '').slice(0, 4)} au ${fD(p.au)}/${String(p.au || '').slice(0, 4)}`;
   function pagePeriodes() {
+    const outils = recherche('pdt-pq', st.p.q, 'Période ou description');
     const [D, vide] = pret('periodes', 'les périodes de vente');
-    if (!D) { return tete('') + vide; }
-    const S = D.resume;
-    const V = D.periodes.filter(p => st.p.filtre === 'toutes' || p.enCours);
+    if (!D) { return tete(outils) + vide; }
+    const S = D.resume, q = norm(st.p.q);
+    // Lot 4 : la recherche (nom et description, comme le panel) et le filtre récurrentes / une fois.
+    const V = D.periodes.filter(p => (st.p.filtre === 'toutes' || p.enCours) && (st.p.rec === 'toutes' || (st.p.rec === 'rec') === p.recurrente)
+      && (!q || norm(p.nom).includes(q) || norm(p.description).includes(q)));
+    const nRec = D.periodes.filter(p => p.recurrente).length;
     const res = resume(`<b>${S.enCours} ${pl(S.enCours, 'période en cours', 'périodes en cours')}</b> sur ${S.n}. Une période dit quand un produit se vend : toute l’année, chaque année à la même saison, ou une fois. Elles se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.`);
     const n = st.p.coches.length;
-    const filtres = `<div class="pdt-filtres">${seg('pfiltre', [['encours', 'En cours ' + S.enCours], ['toutes', 'Toutes ' + S.n]], st.p.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="periodes-pdf"${n ? '' : ' disabled'}>PDF des périodes cochées${n ? ' (' + n + ')' : ''}</button></div>`;
+    const filtres = `<div class="pdt-filtres">${seg('pfiltre', [['encours', 'En cours ' + S.enCours], ['toutes', 'Toutes ' + S.n]], st.p.filtre)}${seg('prec', [['toutes', 'Tous les types'], ['rec', 'Chaque année ' + nRec], ['une', 'Une fois ' + (S.n - nRec)]], st.p.rec)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="periodes-pdf"${n ? '' : ' disabled'}>PDF des périodes cochées${n ? ' (' + n + ')' : ''}</button></div>`;
     const lignes = V.map(p => `<tr><td><label class="cai-case"><input type="checkbox" data-champ="pcoche" data-id="${p.id}"${st.p.coches.includes(p.id) ? ' checked' : ''} aria-label="Cocher ${esc(p.nom)}"></label> ${esc(p.nom)}${p.description ? `<span class="sub">${esc(p.description)}</span>` : ''}</td><td>${quand(p)}</td>
       <td>${!p.active ? '<span class="cai-faible">inactive</span>' : p.enCours ? '<span class="cai-ok">en cours</span>' : '<span class="cai-faible">pas aujourd’hui</span>'}</td>
-      <td class="num">${p.produits == null ? '—' : p.produits}</td><td>${p.webshop ? 'oui' : '<span class="cai-faible">—</span>'}</td>
-      <td class="cai-act"><button type="button" class="linklike" data-act="periode-pdf" data-id="${p.id}">PDF</button></td></tr>`).join('') || `<tr><td colspan="6" class="cai-plus">Aucune période.</td></tr>`;
-    return tete('') + res + filtres + carte(`<table><thead><tr><th>Période</th><th>Quand</th><th>Aujourd’hui</th><th class="num">Produits du magasin</th><th>Webshop</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+      <td class="num">${p.produits == null ? '—' : p.produits}</td><td>${p.webshop ? (p.photo ? 'oui' : 'oui<span class="sub cai-att pdt-nw">sans image</span>') : '<span class="cai-faible">—</span>'}</td>
+      <td class="cai-act"><button type="button" class="linklike" data-act="periode-pdf" data-id="${p.id}">PDF</button></td></tr>`).join('') || `<tr><td colspan="6" class="cai-plus">${D.periodes.length ? 'Aucune période ne correspond.' : 'Aucune période.'}</td></tr>`;
+    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Période</th><th>Quand</th><th>Aujourd’hui</th><th class="num">Produits du magasin</th><th>Webshop</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
 
   /* ── Stock ──────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -324,17 +346,24 @@
     if (!D) { return tete(outils) + declaration() + vide; }
     const S = D.resume;
     if (!D.categories.length) { return tete(outils) + declaration() + resume(`Aucune perte déclarée du ${fD(D.du)} au ${fD(D.au)}.`); }
-    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : <b>${fQ(S.jetes)} ${pl(S.jetes, 'produit jeté', 'produits jetés')}</b>, <span class="cai-ko">${fE(S.valeur)} de ventes perdues (HT)</span>${S.pctCa != null ? `, ${nf(S.pctCa, 1)} % du chiffre d’affaires` : ''} · coût des recettes ${fE(S.cout)}${S.raison ? ` · raison la plus fréquente : ${esc(S.raison)}` : ''}.`);
-    const filtres = `<div class="pdt-filtres">${seg('wfiltre', [['tous', 'Tous'], ['5', 'Plus de 5 % jetés'], ['2', '2 à 5 %'], ['0', '0 à 2 %']], st.w.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes">Synthèse PDF</button><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes-detail">Détail PDF</button></div>`;
-    const garde = p => st.w.filtre === '5' ? p.pct > 5 : st.w.filtre === '2' ? p.pct > 2 && p.pct <= 5 : st.w.filtre === '0' ? p.pct != null && p.pct <= 2 : true;
+    // Lot 4 : le total vendu de la période et la part de TF Buddy (le coût des recettes jetées sur le chiffre d'affaires net).
+    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : <b>${fQ(S.jetes)} ${pl(S.jetes, 'produit jeté', 'produits jetés')}</b>${S.vendus != null ? ` pour ${fQ(S.vendus)} vendus` : ''}, <span class="cai-ko">${fE(S.valeur)} de ventes perdues (HT)</span>${S.pctCa != null ? `, ${nf(S.pctCa, 1)} % du chiffre d’affaires` : ''} · coût des recettes ${fE(S.cout)}${S.pctRecette != null ? `, ${nf(S.pctRecette, 1)} % du chiffre d’affaires` : ''}${S.raison ? ` · raison la plus fréquente : ${esc(S.raison)}` : ''}.`);
+    const filtres = `<div class="pdt-filtres">${seg('wfiltre', [['tous', 'Tous'], ['5', 'Plus de 5 % jetés'], ['2', '2 à 5 %'], ['0', '0 à 2 %']], st.w.filtre)}${recherche('pdt-wq', st.w.q, 'Produit')}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes">Synthèse PDF</button><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes-detail">Détail PDF</button></div>`;
+    const q = norm(st.w.q);
+    const garde = p => (st.w.filtre === '5' ? p.pct > 5 : st.w.filtre === '2' ? p.pct > 2 && p.pct <= 5 : st.w.filtre === '0' ? p.pct != null && p.pct <= 2 : true) && (!q || norm(p.nom).includes(q));
+    // Le tri (lot 4) : un clic sur l'en-tête trie les produits de chaque catégorie, un second clic inverse ; les catégories suivent
+    // leur total quand la colonne en a un.
+    const k = st.w.tri, sens = st.w.sens, cmp = (a, b) => (k === 'nom' ? String(a.nom).localeCompare(String(b.nom), 'fr') : (a[k] || 0) - (b[k] || 0)) * sens;
+    const cats = ['jetes', 'valeur', 'cout'].includes(k) ? D.categories.slice().sort(cmp) : D.categories;
     let h = '';
-    D.categories.forEach(c => {
-      const P = c.produits.filter(garde);
+    cats.forEach(c => {
+      const P = c.produits.filter(garde).sort(cmp);
       if (!P.length) { return; }
       h += `<tr class="pdt-cat"><td>${esc(c.nom)}</td><td class="num">${fQ(c.jetes)}</td><td></td><td></td><td class="num">${fE(c.valeur)}</td><td class="num">${fE(c.cout)}</td><td></td></tr>`;
       h += P.map(p => `<tr><td>${esc(p.nom)}</td><td class="num">${fQ(p.jetes)}</td><td class="num">${fQ(p.vendus)}</td><td class="num ${pctCls(p.pct)}">${fP(p.pct)}</td><td class="num">${fE(p.valeur)}</td><td class="num">${p.cout ? fE(p.cout) : '<span class="cai-faible">—</span>'}</td><td>${p.raison ? esc(p.raison) : '—'}</td></tr>`).join('');
     });
-    return tete(outils) + declaration() + res + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">Jetés</th><th class="num">Vendus</th><th class="num">Jetés / vendus</th><th class="num">Ventes perdues HT</th><th class="num">Coût recette</th><th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
+    const th = (cle, lib, num) => `<th class="${num ? 'num' : ''}"><button type="button" class="linklike pdt-tri${k === cle ? ' pdt-on' : ''}" data-act="wtri" data-v="${cle}" aria-label="Trier par ${esc(lib.toLowerCase())}">${lib}${k === cle ? (sens < 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
+    return tete(outils) + declaration() + res + filtres + carte(`<table><thead><tr>${th('nom', 'Produit')}${th('jetes', 'Jetés', 1)}${th('vendus', 'Vendus', 1)}${th('pct', 'Jetés / vendus', 1)}${th('valeur', 'Ventes perdues HT', 1)}${th('cout', 'Coût recette', 1)}<th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
       + '<p class="cai-aide">Une perte se déclare ici, ou le soir à la Clôture de la Production ; les retours physiques et la caisse en déclarent aussi.</p>';
   }
   function wPer() {
@@ -360,17 +389,36 @@
       <div class="pdt-cats">${cats.map(([id, nom]) => `<label class="cai-case"><input type="checkbox" data-champ="pdf-cat" data-id="${id}"${coche(id) ? ' checked' : ''}> ${esc(nom)}</label>`).join('')}</div>
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary" data-act="pdf-ouvrir"${m.cats && !m.cats.length ? ' disabled' : ''}>Ouvrir</button></div></div></div>`;
   }
+  /** Le haut de la fiche d'un produit (lot 4) : photos, coût HT et TTC (produit, portions, état, source), attributs,
+   *  compétences, allergènes, fiches techniques des sous-recettes ; puis le coût élément par élément (fenCourante). */
+  function ficheHaut(F, err) {
+    if (!F) { return err ? `<p class="cai-aide cai-att">La fiche : ${esc(err)}</p>` : '<p class="cai-aide">Lecture de la fiche dans TF Buddy…</p>'; }
+    if (!F.ok) { return `<p class="cai-aide cai-att">${esc(F.motif || F.texte || 'TF Buddy ne rend pas la fiche de ce produit.')}</p>`; }
+    const nb = c => c ? `<td class="num">${c.ht != null ? fE(c.ht) : '—'}</td><td class="num">${c.ttc != null ? fE(c.ttc) : '—'}</td>` : '<td class="num">—</td><td class="num">—</td>';
+    const K = F.cout, L = [['Recette', K.recette], ['Emballage', K.emballage]].filter(x => x[1]);
+    const cout = K.total || L.length ? `<table class="cai-mini"><thead><tr><th>Coût de fabrication</th><th class="num">HT</th><th class="num">TTC</th></tr></thead><tbody>${L.map(([l, c]) => `<tr><td>${l}</td>${nb(c)}</tr>`).join('')}
+      ${K.total ? `<tr class="pdt-total"><td>Produit</td>${nb(K.total)}</tr>` : ''}${K.portions.map(o => `<tr><td>${esc(o.nom)}</td>${nb(o.cout)}</tr>`).join('')}</tbody></table>` : '';
+    const etat = K.etat === 'complet' ? `coût complet${K.source ? ', ' + esc(K.source) : ''}` : K.etat === 'partiel' || K.etat === 'manquant' ? `<span class="cai-ko">coût ${K.etat === 'partiel' ? 'partiel' : 'incomplet'}${K.manquants.length ? ' : sans prix pour ' + esc(K.manquants.join(', ')) : ''}</span>${K.source ? ' · ' + esc(K.source) : ''}` : '';
+    const attr = F.attributs.length ? `<dl class="pdt-attr">${F.attributs.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+    const lignes = [
+      F.competences.length ? `Compétences demandées : ${esc(F.competences.join(', '))}` : '',
+      F.allergenesLus ? (F.allergenes.length ? `Allergènes : <b>${esc(F.allergenes.join(', '))}</b>` : 'Aucun allergène déclaré dans la recette.') : '<span class="cai-att">TF Buddy ne rend pas les allergènes de la recette.</span>',
+      F.sousRecettes.length ? `Sous-recettes : ${F.sousRecettes.map(s => `${esc(s.nom)} <button type="button" class="linklike" data-act="srec-pdf" data-id="${s.id}">fiche technique</button>`).join(' · ')}` : '',
+    ].filter(Boolean).map(x => `<p class="cai-aide">${x}</p>`).join('');
+    const photos = F.photos.length ? `<div class="pdt-photos">${F.photos.map((u, i) => `<img src="${esc(u)}" alt="${esc(F.nom)}, photo ${i + 1}" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div>` : '';
+    return `${photos}<div class="pdt-fiche-haut"><div>${cout}${etat ? `<p class="cai-aide">${etat}</p>` : ''}</div><div>${attr}</div></div>${lignes}`;
+  }
   function fenCourante() {
     const m = st.mo;
     if (m && m.type === 'pdf') { return fenPdf(); }
     if (!m || m.type !== 'cout') { return ''; }
-    const D = st.D['cout|' + m.id];
+    const D = st.D['cout|' + m.id], F = st.D['fiche|' + m.id];
     const ligne = e => `<tr><td style="padding-left:${12 + e.niveau * 16}px">${esc(e.nom)}</td><td class="num">${e.q != null ? fQ(e.q) + (e.unite ? ' ' + esc(e.unite) : '') : '—'}</td><td class="num">${e.cout != null ? fE(e.cout) : '—'}</td><td class="${e.prix === 'manquant' ? 'cai-ko' : 'cai-faible'}">${e.prix || ''}</td></tr>`;
     const corps = !D ? '<p class="cai-aide">Lecture du coût dans TF Buddy…</p>' : !D.ok ? `<p class="cai-ko">${esc(D.motif || D.texte || 'TF Buddy ne rend pas ce coût.')}</p>`
       : `<table class="cai-mini"><thead><tr><th>Recette</th><th class="num">Quantité</th><th class="num">Coût TTC</th><th>Prix</th></tr></thead><tbody>${D.recette.map(ligne).join('') || '<tr><td colspan="4">—</td></tr>'}</tbody></table>
         ${D.emballage.length ? `<table class="cai-mini"><thead><tr><th>Emballage</th><th class="num">Quantité</th><th class="num">Coût TTC</th><th>Prix</th></tr></thead><tbody>${D.emballage.map(ligne).join('')}</tbody></table>` : ''}
         <p class="cai-aide">Un prix « manquant » compte à zéro : le coût est alors trop bas. Les tarifs des matières se règlent dans Achats › Matières.</p>`;
-    return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Coût"><div class="cai-fen-tete"><h3>Coût · ${esc(m.nom)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${corps}
+    return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card pdt-fiche" role="dialog" aria-modal="true" aria-label="Fiche du produit"><div class="cai-fen-tete"><h3>${esc(m.nom)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${ficheHaut(F, st.err['fiche|' + m.id])}${corps}
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fiche-pdf" data-id="${m.id}">Fiche technique</button><button type="button" class="btn btn--ghost" data-act="fermer">Fermer</button></div></div></div>`;
   }
 
@@ -449,7 +497,13 @@
       case 'prix-annuler': st.t.edit = null; rendre(); break;
       case 'prix-ok': apercuPrix(); break;
       case 'prix-confirmer': enregistrerPrix(); break;
-      case 'cout': { const p = (st.D.tarifs.produits || []).find(x => x.id === id); st.mo = { type: 'cout', id, nom: p ? p.nom : '' }; rendre(); R.cout(id); break; }
+      case 'cout': { const p = (st.D.tarifs.produits || []).find(x => x.id === id); st.mo = { type: 'cout', id, nom: p ? p.nom : '' }; rendre(); R.fiche(id); R.cout(id); break; }
+      case 'srec-pdf': doc({ type: 'sous-recette', id }); break;
+      // Recalculer les coûts (lot 4) : la confirmation, puis l'écriture ; les tarifs sont relus.
+      case 'recalc': st.t.recalc = true; st.msg = null; rendre(); break;
+      case 'recalc-annuler': st.t.recalc = false; rendre(); break;
+      case 'recalc-ok': ecrire('recalculer', { confirme: 1 }, d => `Coûts des recettes recalculés dans TF Buddy${d.n != null ? ' (' + d.n + ' ' + pl(d.n, 'recette', 'recettes') + ')' : ''} ; les tarifs sont relus.`,
+        () => { st.t.recalc = false; Object.keys(st.D).filter(x => x === 'tarifs' || x.startsWith('cout|') || x.startsWith('fiche|')).forEach(x => delete st.D[x]); R.tarifs(true); }); break;
       // La liste des prix : un formulaire (public, langue, date, catégories), comme le panel ; avant le 04/12/2026 le PDF ne
       // partait qu'au magasin et pour une catégorie au plus (erreur 4 de l'audit).
       case 'tarifs-pdf': { const p = st.t.cat && st.D.tarifs ? (st.D.tarifs.produits.find(x => x.categorie === st.t.cat) || {}).idCat : null; st.mo = { type: 'pdf', public: 'shop', sansdate: false, cats: p ? [p] : null }; rendre(); break; }
@@ -467,6 +521,7 @@
       case 'vers-stock': st.s.q = a.dataset.q || ''; st.s.filtre = 'tous'; st.s.vue = 'stock'; allerOnglet('stock'); break;
       // Périodes.
       case 'pfiltre': st.p.filtre = v; rendre(); break;
+      case 'prec': st.p.rec = v; rendre(); break;
       case 'periode-pdf': doc({ type: 'periode', id }); break;
       case 'periodes-pdf': if (st.p.coches.length) { doc({ type: 'periodes', ids: st.p.coches.join(',') }); } break;
       // Stock.
@@ -486,6 +541,7 @@
       // Pertes.
       case 'wper': { const j = AUJ(); if (v === 'jour') { st.w.du = j; st.w.au = j; } else if (v === 'mois') { st.w.du = premierDuMois(j); st.w.au = j; } else if (v === 'avant') { [st.w.du, st.w.au] = moisAvant(j); } else { st.w.du = joursAvant(j, 6); st.w.au = j; } rendre(); R.pertes(); break; }
       case 'wfiltre': st.w.filtre = v; rendre(); break;
+      case 'wtri': if (st.w.tri === v) { st.w.sens = -st.w.sens; } else { st.w.tri = v; st.w.sens = v === 'nom' ? 1 : -1; } rendre(); break;
       case 'pertes-pdf': doc({ type: v, du: st.w.du, au: st.w.au }); break;
       case 'declarer': st.w.decl = { id: '', q: '', raison: '', com: '', cle: cleUnique() }; st.msg = null; rendre(); R.perteProduits(true); break;
       case 'decl-annuler': st.w.decl = null; rendre(); break;
@@ -495,7 +551,9 @@
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ, change = ev.type === 'change', val = t.value;
     // Un champ de texte retiré par le rendu reçoit encore son « change » : seul « input » le lit.
-    if (change && t.id && /^pdt-(tq|cq|sq|prix|compte|dq|dcom)$/.test(t.id)) { return; }
+    if (change && t.id && /^pdt-(tq|cq|sq|pq|wq|prix|compte|dq|dcom)$/.test(t.id)) { return; }
+    if (t.id === 'pdt-pq') { st.p.q = val; rendre(); return; }
+    if (t.id === 'pdt-wq') { st.w.q = val; rendre(); return; }
     if (t.id === 'pdt-mq') { if (change) { st.s.mq = val.trim(); st.s.mqTape = null; mvDuDebut(); } else { st.s.mqTape = val; } return; }
     if (t.id === 'pdt-dq' && st.w.decl) { st.w.decl.q = val; rendreSansPerdre(); return; }
     if (t.id === 'pdt-dcom' && st.w.decl) { st.w.decl.com = val; rendreSansPerdre(); return; }
@@ -526,7 +584,7 @@
   function touche(ev) {
     if (ev.key === 'Enter' && ev.target.id === 'pdt-mq') { ev.preventDefault(); st.s.mq = ev.target.value.trim(); st.s.mqTape = null; mvDuDebut(); return; }
     if (ev.key === 'Enter' && ev.target.id === 'pdt-prix') { ev.preventDefault(); apercuPrix(); }
-    if (ev.key === 'Escape' && (st.t.edit || st.s.edit || st.mo || st.w.decl)) { st.t.edit = null; st.s.edit = null; st.mo = null; st.w.decl = null; rendre(); }
+    if (ev.key === 'Escape' && (st.t.edit || st.s.edit || st.mo || st.w.decl || st.t.recalc)) { st.t.edit = null; st.s.edit = null; st.mo = null; st.w.decl = null; st.t.recalc = false; rendre(); }
   }
 
   window.DashProduits = {
@@ -535,9 +593,9 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
       if (!st.el || st.shop !== String(shop)) {
         const j = AUJ();
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, t: { q: '', cat: '', filtre: 'tous', edit: null, date: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [] },
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, t: { q: '', cat: '', filtre: 'tous', edit: null, date: null, recalc: false }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [], q: '', rec: 'toutes' },
           s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: joursAvant(j, 6), au: j, sens: 'all', type: '', mq: '', mqTape: null, raison: '', produit: null, produitNom: '', pile: [], curseur: '', ouvert: null },
-          w: { du: premierDuMois(j), au: j, filtre: 'tous', decl: null } });
+          w: { du: premierDuMois(j), au: j, filtre: 'tous', decl: null, q: '', tri: 'valeur', sens: -1 } });
         if (st.w.du === st.w.au) { [st.w.du, st.w.au] = moisAvant(j); }
         st.el = document.createElement('div'); st.el.className = 'pdt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);

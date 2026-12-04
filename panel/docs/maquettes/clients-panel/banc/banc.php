@@ -429,7 +429,8 @@ final class PanelApi
     public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
     public static function jetonSonde(): ?string { return null; }
-    public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim']; }
+    // photoBase (lot 4, 04/12/2026) : l'hôte https des photos de TF Buddy, FICTIF ; les captures y répondent par une image.
+    public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim', 'photoBase' => 'https://photos.banc.test']; }
     /** Des lectures de front (achats.php) : les données d'une réponse 2xx, sinon null. */
     public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
     {

@@ -106,7 +106,7 @@ verifie('sans prix : pas de marge ni de coefficient, le coefficient du réseau',
 verifie('caisse inconnue : null', $p2['caisse'] === null);
 $p3 = pdtProduit(['id' => 13, 'name' => 'Soupe', 'portion_price_gross' => '2', 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 2.5]], 'economics' => ['margin_percent' => -25]], [], [13 => false]);
 $R = pdtResumeTarifs([$p, $p2, $p3]);
-verifie('résumé : sans prix, sous le coefficient, marge négative, pas en caisse', $R === ['n' => 3, 'sansPrix' => 1, 'sousCoef' => 1, 'coutManquant' => 0, 'pasEnCaisse' => 1, 'margeNegative' => 1, 'horsMax' => 0], json_encode($R));
+verifie('résumé : sans prix, sous le coefficient, marge négative, pas en caisse', $R === ['n' => 3, 'sansPrix' => 1, 'sousCoef' => 1, 'coutManquant' => 0, 'pasEnCaisse' => 1, 'margeNegative' => 1, 'horsMax' => 0, 'sousAttendue' => 0], json_encode($R));
 verifie('un prix dans le maximum : rien à signaler', $p['horsMax'] === null && $p['portions'][0]['horsMax'] === null);
 $sp = pdtProduit(['id' => 15, 'name' => 'Spaghetti Bolognaise', 'portion_price_gross' => '12.90', 'max_portion_price' => '9.90',
     'portions' => [['id' => 8, 'label' => 'enfant', 'shop_price_gross' => '7.5', 'max_shop_price_gross' => '6.9', 'has_shop_price' => 1, 'is_ready_for_sale' => 1]]], [], []);
@@ -294,6 +294,92 @@ unset($GLOBALS['shopJeton']);
 $GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=' . $auj][1]['data']['tracking']['day_status'] = 'closed';
 [$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'expiration', 'cle' => $cp]);
 verifie('journée close dans TF Buddy : 409, rien n’est envoyé', $code === 409 && $env === [] && str_contains($r['error'], 'clôturée'));
+
+echo "Lot 4 : le confort (04/12/2026)\n";
+// La marge attendue du réseau (`expected_margin`) : comptée sous l'attendue, rien quand le réseau dit 0.
+$pa = pdtProduit(['id' => 31, 'name' => 'Croissant', 'portion_price_gross' => '1.70', 'expected_margin' => '65.00', 'manufacturing' => ['cost_status' => 'COMPLETE', 'manufacturing_cost' => ['gross' => 0.5]], 'economics' => ['margin_percent' => 61.2]], [], []);
+verifie('marge attendue : lue, l’écart dit', $pa['margeAttendue'] === 65.0 && $pa['margeEcart'] === -3.8, json_encode([$pa['margeAttendue'], $pa['margeEcart']]));
+$pb = pdtProduit(['id' => 32, 'name' => 'Coca', 'portion_price_gross' => '2', 'expected_margin' => '0.00', 'economics' => ['margin_percent' => 40]], [], []);
+verifie('marge attendue à 0 : rien (le réseau ne l’a pas fixée)', $pb['margeAttendue'] === null && $pb['margeEcart'] === null);
+verifie('résumé : un produit sous la marge attendue', pdtResumeTarifs([$pa, $pb])['sousAttendue'] === 1);
+// Les concurrents (`/shops/{s}/benchmarks/analysis/my-products/competitors`, data.breakdown[]).
+$K = pdtConcurrents(['success' => true, 'data' => ['breakdown' => [
+    ['my_product_id' => 31, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-11-20 10:20:00', 'competitor_price_used' => '1.25', 'my_price' => 1.7, 'gap_amount' => 0.45, 'gap_percent' => 36, 'notes' => 'interne'],
+    ['my_product_id' => 31, 'competitor_id' => 72, 'competitor_name' => 'Supermarché <b>X</b>', 'last_seen' => '2026-11-21', 'competitor_price_used' => 0.89],
+    ['my_product_id' => 31, 'competitor_id' => 73, 'competitor_name' => 'Sans prix', 'competitor_price_used' => null],
+    ['my_product_id' => 0, 'competitor_name' => 'Sans produit', 'competitor_price_used' => 2]]]]);
+verifie('concurrents : min, max, nombre', array_keys($K) === [31] && $K[31]['min'] === 0.89 && $K[31]['max'] === 1.25 && $K[31]['n'] === 2, json_encode($K));
+verifie('concurrents : triés du moins cher, la date du relevé', $K[31]['releves'][0]['prix'] === 0.89 && $K[31]['releves'][1]['vu'] === '2026-11-20');
+verifie('concurrents : en liste blanche (ni écart, ni note)', !str_contains(json_encode($K), 'interne') && !str_contains(json_encode($K), 'gap'));
+verifie('concurrents : réponse illisible → rien', pdtConcurrents(null) === [] && pdtConcurrents(['data' => ['breakdown' => 'x']]) === []);
+$pc = pdtProduit(['id' => 31, 'name' => 'Croissant', 'portion_price_gross' => '1.70'], [], [], $K);
+verifie('concurrents : portés par le produit', $pc['concurrents']['n'] === 2);
+// Les photos : https, l'hôte de TF Buddy seulement.
+verifie('photo : un chemin relatif, sur l’hôte de TF Buddy', pdtPhotoUrl('recettes/1/a.jpg') === 'https://tfb.test/recettes/1/a.jpg', (string) pdtPhotoUrl('recettes/1/a.jpg'));
+verifie('photo : une adresse complète sur l’hôte de TF Buddy', pdtPhotoUrl('https://tfb.test/p/a.jpg') === 'https://tfb.test/p/a.jpg');
+verifie('photo : http refusé', pdtPhotoUrl('http://tfb.test/p/a.jpg') === null);
+verifie('photo : un autre hôte refusé', pdtPhotoUrl('https://ailleurs.example/p.jpg') === null && pdtPhotoUrl('https://tfb.test.ailleurs.example/p.jpg') === null);
+verifie('photo : guillemets, chevrons, espaces refusés', pdtPhotoUrl('a".jpg') === null && pdtPhotoUrl('a<b>.jpg') === null && pdtPhotoUrl('a b.jpg') === null && pdtPhotoUrl(['x']) === null);
+verifie('durée de vie : jours, heures, minutes', pdtDuree(2880) === '2 jours' && pdtDuree(120) === '2 h' && pdtDuree(45) === '45 min' && pdtDuree(0) === null);
+// La fiche d'un produit (forme de TF Buddy : produit `?include=manufacturing_cost`, `/recipes/{id}`, `/shops/{s}/recipes/{id}/cost`).
+$prodF = ['id' => 11, 'name' => 'Croissant', 'tax_val_perc' => '6.00', 'single_weight' => '0.085', 'storage_name' => 'Température ambiante', 'shelf_life_minutes' => 1440,
+    'positioning_name' => 'Vitrine', 'is_active' => 1, 'is_vegetarian' => 0, 'is_prepared_before_sales' => 1, 'suggested_sale_price' => '1.80', 'quantity_per_label' => 1,
+    'id_recipe' => 501, 'required_competences' => [['id' => 1, 'name' => 'Façonnage'], ['id' => 2, 'name' => 'Cuisson']], 'login' => 'x', 'money_per_hour' => 14,
+    'manufacturing' => ['cost_status' => 'COMPLETE_LOCAL', 'cost_context' => 'SHOP', 'missing_materials' => [],
+        'display_cost' => ['recipe_cost' => ['net' => 0.4, 'gross' => 0.424], 'packaging_cost' => ['net' => 0.05, 'gross' => 0.053], 'manufacturing_cost' => ['net' => 0.45, 'gross' => 0.477]]]];
+$recF = ['id' => 501, 'main_photo_path' => 'recettes/501/a.jpg', 'photo_1_path' => 'http://tfb.test/b.jpg', 'photo_2_path' => 'https://ailleurs.example/c.jpg', 'photo_3_path' => 'recettes/501/a.jpg'];
+$coutF = ['elements' => [['type' => 'material', 'name' => 'Farine', 'allergens' => [['name' => 'Gluten']]], ['type' => 'material', 'name' => 'Beurre', 'allergens' => [['name' => 'Lait']]],
+    ['type' => 'sub-recipe', 'recipe_id' => 902, 'name' => 'Crème pâtissière', 'elements' => [['type' => 'material', 'name' => 'Œufs', 'allergens' => [['name' => 'Œufs'], ['name' => 'lait']]]]]]];
+$F = pdtFiche($prodF, $recF, $coutF);
+$attr = array_column($F['attributs'], 1, 0);
+verifie('fiche : les attributs présents', $attr['TVA'] === '6 %' && $attr['Conservation'] === 'Température ambiante' && $attr['Durée de vie'] === '1 jour' && $attr['Végétarien'] === 'non'
+    && $attr['Prix conseillé par le réseau'] === '1,80 €' && $attr['Poids d’une pièce'] === '0,085', json_encode($attr, JSON_UNESCAPED_UNICODE));
+verifie('fiche : un attribut absent n’est pas dit', !isset($attr['Vendu au poids ou à la découpe']));
+verifie('fiche : les compétences', $F['competences'] === ['Façonnage', 'Cuisson']);
+verifie('fiche : photos en https sur l’hôte de TF Buddy, sans doublon', $F['photos'] === ['https://tfb.test/recettes/501/a.jpg'], json_encode($F['photos']));
+verifie('fiche : les allergènes, sous-recettes comprises, une fois chacun', $F['allergenes'] === ['Gluten', 'Lait', 'Œufs'] && $F['allergenesLus'], json_encode($F['allergenes'], JSON_UNESCAPED_UNICODE));
+verifie('fiche : la sous-recette, pour sa fiche technique', $F['sousRecettes'] === [['id' => 902, 'nom' => 'Crème pâtissière']]);
+verifie('fiche : coût HT et TTC (recette, emballage, total)', $F['cout']['total'] === ['ht' => 0.45, 'ttc' => 0.48] && $F['cout']['recette']['ht'] === 0.4 && $F['cout']['emballage']['ttc'] === 0.05);
+verifie('fiche : complet, aux tarifs du magasin', $F['cout']['etat'] === 'complet' && $F['cout']['source'] === 'tarifs du magasin');
+verifie('fiche : en liste blanche (ni login ni taux)', !str_contains(json_encode($F), 'login') && !str_contains(json_encode($F), 'money_per_hour') && !str_contains(json_encode($F), '"x"'));
+$F2 = pdtFiche(['id' => 12, 'manufacturing' => ['cost_status' => 'PARTIAL', 'cost_context' => 'ADMIN_REFERENCE', 'missing_materials' => [['name' => 'Sel']]]], null, null);
+verifie('fiche : partiel, au prix de référence, ce qui manque', $F2['cout']['etat'] === 'partiel' && $F2['cout']['source'] === 'prix de référence du réseau' && $F2['cout']['manquants'] === ['Sel'] && !$F2['allergenesLus']);
+$GLOBALS['rep']['GET /shops/3/products/11?include=manufacturing_cost'] = [200, ['data' => $prodF]];
+$GLOBALS['rep']['GET /recipes/501'] = [200, ['data' => $recF]];
+$GLOBALS['rep']['GET /shops/3/recipes/501/cost'] = [200, ['data' => $coutF]];
+$r = lit('fiche', ['id' => 11]);
+verifie('fiche lue : le produit, sa recette, son coût', ($r['ok'] ?? false) && $r['recette'] === 501 && $r['allergenes'] === ['Gluten', 'Lait', 'Œufs'] && count($r['photos']) === 1, json_encode($r));
+$GLOBALS['rep']['GET /recipes/501'] = [200, ['data' => ['id' => 777, 'main_photo_path' => 'recettes/777/a.jpg']]];
+$r = lit('fiche', ['id' => 11]);
+verifie('fiche : une recette qui n’est pas la sienne est écartée', ($r['ok'] ?? false) && $r['photos'] === []);
+$GLOBALS['rep']['GET /shops/3/products/12?include=manufacturing_cost'] = [200, ['data' => ['id' => 99]]];
+$r = lit('fiche', ['id' => 12]);
+verifie('fiche : un autre produit répondu → illisible', empty($r['ok']));
+$r = lit('fiche', []);
+verifie('fiche sans produit : 400', http_response_code() === 400);
+// Les périodes : la photo du webshop. Les pertes : le total vendu et la part de TF Buddy.
+verifie('période : avec une photo', pdtPeriode(['id' => 1, 'name' => 'A', 'is_recurring' => 1, 'from_md' => 101, 'to_md' => 1231, 'photo' => ['a.jpg']], '2026-06-01')['photo'] === true);
+verifie('période : sans photo', pdtPeriode(['id' => 1, 'name' => 'A', 'is_recurring' => 1, 'from_md' => 101, 'to_md' => 1231, 'photo' => []], '2026-06-01')['photo'] === false);
+$W = pdtPertes(['period_summary' => ['net_turnover' => 1000, 'total_ca_waste_net' => 50, 'total_waste_qty' => 12, 'total_sold_quantity' => '19139.5', 'total_sold_products_qty' => 1722555, 'pct_window_ca_over_recipe' => '4.567'], 'grouped_products' => []]);
+verifie('pertes : le total vendu (pas total_sold_products_qty), la part de TF Buddy', $W['resume']['vendus'] === 19139.5 && $W['resume']['pctRecette'] === 4.57, json_encode($W['resume']));
+// Le recalcul des coûts : le compte du magasin seul, confirmé, jamais rejoué.
+[$r, $code, $env] = ecrit('recalculer', []);
+verifie('recalcul sans confirmation : refusé, rien n’est envoyé', $code === 400 && $env === []);
+$GLOBALS['rep']['POST /shops/3/recipes/recalculate'] = [200, ['success' => true, 'data' => ['recalculated' => 45]]];
+[$r, $code, $env] = ecrit('recalculer', ['confirme' => 1]);
+verifie('recalcul : envoyé à TF Buddy, le nombre dit', ($r['ok'] ?? false) && $r['n'] === 45 && $env === [['POST /shops/3/recipes/recalculate', []]], json_encode([$r, $env]));
+$GLOBALS['rep']['POST /shops/3/recipes/recalculate'] = [0, null];
+[$r, $code, $env] = ecrit('recalculer', ['confirme' => 1]);
+verifie('recalcul sans réponse : 504, issue incertaine, envoyé une fois', $code === 504 && !empty($r['incertain']) && count($env) === 1);
+unset($GLOBALS['rep']['POST /shops/3/recipes/recalculate']);
+$GLOBALS['shopJeton'] = 4;
+[$r, $code, $env] = ecrit('recalculer', ['confirme' => 1]);
+verifie('recalcul avec le compte d’un autre magasin : refusé, rien n’est envoyé', $code === 403 && $env === []);
+unset($GLOBALS['shopJeton']);
+$GLOBALS['jeton'] = null;
+[$r, $code, $env] = ecrit('recalculer', ['confirme' => 1]);
+verifie('recalcul sans le compte du magasin : refusé, rien n’est envoyé', $code >= 400 && empty($r['ok']) && $env === []);
+$GLOBALS['jeton'] = 'j';
 
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
