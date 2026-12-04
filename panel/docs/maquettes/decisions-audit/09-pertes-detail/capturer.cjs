@@ -4,9 +4,10 @@
  * avec des noms et un magasin FICTIFS : le banc ne rend qu'un PDF vide). B : la pièce composée, avec les rubriques recomposées
  * (par raison, par employé, par heure, les incidents un à un) insérées dans sa page (DOM). Les nombres par raison et par heure
  * sont ceux de l'original de novembre 2026 (magasin 3, GET de lecture seule), les employés sont FICTIFS.
- * Le code du dashboard n'est pas touché. Depuis la racine du dépôt :
+ * Avant, A et B ont été pris avant le code du 04/12/2026 (option A codée : doc.js, produits.js) ; `capturer.cjs code` prend
+ * code.png, le vrai écran codé. Depuis la racine du dépôt :
  *   TMPDIR=<dossier temporaire> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8763 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   node panel/docs/maquettes/decisions-audit/09-pertes-detail/capturer.cjs */
+ *   node panel/docs/maquettes/decisions-audit/09-pertes-detail/capturer.cjs [code] */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8763';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -71,16 +72,34 @@ function pageTfb() {
   const photo = async (nom, haut) => { await ajuster(); await p.waitForTimeout(400); const r = await p.$eval('#db-doc .doc-modale', e => { const x = e.getBoundingClientRect(); return { x: x.x, y: x.y, width: x.width, height: x.height }; });
     await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: r.width + 24, height: (haut || r.height) + 24 } }); console.log('✓', nom, Math.round(r.width) + '×' + Math.round(haut || r.height)); };
 
+  // La page de TF Buddy dessinée à la place du PDF vide du banc.
+  const remplacer = () => p.evaluate(html => {
+    const c = document.querySelector('#db-doc .doc-cadre');
+    const d = document.createElement('div'); d.className = c.className; d.style.cssText = 'overflow:auto;background:#e9e6e1;display:flex;justify-content:center;padding:18px 0';
+    d.innerHTML = html; c.replaceWith(d);
+  }, pageTfb());
+
+  // Le code (04/12/2026) : « Détail PDF » ouvre l'original lui-même (la première pièce demandée porte original=1), « Notre
+  // version » à côté ; même cadrage que A.
+  if (process.argv[2] === 'code') {
+    await ouvrir();
+    const bouton = await p.$eval('#db-doc [data-doc="compose"]', e => e.textContent.trim());
+    console.log('pièces demandées :', vus.join(' | '), '· bouton :', bouton);
+    if (vus.length !== 1 || !/[?&]original=1/.test(vus[0]) || bouton !== 'Notre version') { throw new Error('le détail ne s’ouvre pas sur l’original'); }
+    await remplacer(); await photo('code');
+    // « Notre version » : la pièce composée, sans original=1.
+    await p.click('#db-doc [data-doc="compose"]'); await p.waitForSelector('#db-doc [data-doc="original"]:not([disabled])', { timeout: 60000 });
+    console.log('puis :', vus[1], '·', await p.$eval('#db-doc .doc-t span', e => e.textContent));
+    console.log(err.length ? 'erreurs : ' + err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
+
   // Avant : « Détail PDF » ouvre la pièce composée (le top 5, puis tous les produits ; la note renvoie à l'original).
   await ouvrir(); await photo('avant');
 
   // A : la visionneuse s'ouvre sur l'original (ici : le vrai bouton, puis la page de TF Buddy dessinée à la place du PDF vide du banc).
   await p.click('#db-doc [data-doc="original"]'); await p.waitForSelector('#db-doc [data-doc="compose"]', { timeout: 30000 }); await p.waitForTimeout(1500);
-  await p.evaluate(html => {
-    const c = document.querySelector('#db-doc .doc-cadre');
-    const d = document.createElement('div'); d.className = c.className; d.style.cssText = 'overflow:auto;background:#e9e6e1;display:flex;justify-content:center;padding:18px 0';
-    d.innerHTML = html; c.replaceWith(d);
-  }, pageTfb());
+  await remplacer();
   await photo('apres-A');
 
   // B : la pièce composée, avec les rubriques recomposées depuis les mouvements de pertes (insérées dans sa page).

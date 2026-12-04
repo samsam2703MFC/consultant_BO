@@ -1,5 +1,7 @@
 # 01 · Mois : un lien « ventes du mois corrigées plus tard » (audit du 04/12/2026, part 1, point 4 bis)
 
+**Fait le 04/12/2026 : option B** (`panel/public/dashboard/rapports.js:255`, `:469` ; `caisse.js:59`, `:268-272`, `:464`, `:561`) ; test `panel/bin/tests_caisse.php:385` ; `code.png`, `code-caisse.png` (`node capturer.cjs code`).
+
 **La question.** Rapports › Mois mène déjà aux corrections *faites* ce mois-là ; faut-il aussi un lien vers les *ventes* de ce mois corrigées plus tard, dans Caisse › Corrections ?
 
 **Le panel TF Buddy.** Un bouton « Ouvrir les corrections filtrées » dans l'en-tête de la carte des corrections ultérieures (`views/report/sale/monthly.twig:123`), toujours là, qui ouvre la liste par date de vente du mois entier (`:318`, `sale_from` / `sale_to`) : les corrections du jour même y sont aussi.

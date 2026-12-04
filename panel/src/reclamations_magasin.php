@@ -651,10 +651,11 @@ function wr_reclamation_creer(): array
  * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Avec le compte TF Buddy du magasin quand il est là : le
  * Swagger de test (04/12/2026) dit que la route exige « token shop and matching complaint ».
  *
- * Puis `POST /material-complaints/{id}/finalize-export` : pour une réclamation de produit, TOUJOURS (créée avec
- * `contains_attachments` = 1, c'est cet appel qui la libère vers le fournisseur si le panel la retient) ; pour une hors
- * produit (`$horsProduit`), SEULEMENT si une pièce est passée, comme non_product.twig : finalisée, elle ne prend plus de
- * pièce jointe, et l'envoi se retente (« Renvoyer les photos ») avant de la finaliser.
+ * Puis `POST /material-complaints/{id}/finalize-export`, pour une réclamation HORS PRODUIT (`$horsProduit`) seulement, et
+ * seulement si une pièce est passée, comme non_product.twig : finalisée, elle ne prend plus de pièce jointe, et l'envoi se
+ * retente (« Renvoyer les photos ») avant de la finaliser. Jamais pour un produit (décision du 04/12/2026, audit part 6,
+ * D13) : le panel TF Buddy ne l'appelle pas (MaterialComplaintRepository::insert : la réclamation, puis ses pièces) et la
+ * spécification de test la réserve à une réclamation NON_PRODUCT (400 COMPLAINT_EXPORT_FINALIZATION_NOT_ALLOWED).
  *
  * Un 200 ne prouve rien (03/12/2026, n° 62 : 200 et corps `null`, aucune pièce gardée) : la réponse de TF Buddy dit ce
  * qu'il a gardé (`inserted_id.uploaded`, Swagger de test) ; avec le magasin, le nombre est aussi relu au panel (`gardees`).
@@ -697,7 +698,7 @@ function rcAnnexer(int $id, array $chemins, int $shop = 0, bool $horsProduit = f
             }
         }
         $export = null;
-        if (!$horsProduit || $n > 0) {
+        if ($horsProduit && $n > 0) {
             $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
             $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
         }

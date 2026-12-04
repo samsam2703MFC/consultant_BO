@@ -5,11 +5,13 @@
  * Télécharger, Imprimer, l'original TF Buddy (s'il y en a un), Fermer. Au téléphone, où un PDF ne s'affiche pas dans une
  * page, le fichier s'ouvre (ou se télécharge) directement. Un CSV se télécharge.
  *
- *   DashDoc.ouvrir({ url, entetes, titre, original, err })
+ *   DashDoc.ouvrir({ url, entetes, titre, original, debut, err })
  *     url       l'adresse du document (sans `original`), sur l'API du cockpit
  *     entetes   () => Promise<en-têtes> : le jeton TF Buddy du magasin (DashTfb), comme pour les lectures
  *     titre     ce que la fenêtre annonce (« Facture F-3-2026-0102 »)
  *     original  true : le bouton « Original TF Buddy » (url + original=1)
+ *     debut     'original' : la fenêtre s'ouvre sur l'original, « Notre version » à côté (le détail des pertes : ses
+ *               raisons, employés, heures et incidents ne sont que chez TF Buddy ; décisions de l'audit du 04/12/2026, 09)
  *     err       (message) => … : dire l'échec dans l'écran appelant
  */
 (function () {
@@ -65,13 +67,18 @@
         <div class="doc-bd">${corps}</div>
       </div>`;
   }
+  const urlDe = (o, vu) => vu === 'original' ? o.url + (o.url.indexOf('?') >= 0 ? '&' : '?') + 'original=1' : o.url;
   function charger(vu) {
     st.busy = true; st.err = ''; st.vu = vu; liberer(); rendre();
-    const url = vu === 'original' ? st.o.url + (st.o.url.indexOf('?') >= 0 ? '&' : '?') + 'original=1' : st.o.url;
-    lire(url).then(({ b, r }) => {
+    const o = st.o;
+    lire(urlDe(o, vu)).then(({ b, r }) => {
+      if (st.o !== o) { return; }   // une autre pièce a été ouverte entre-temps
+      // Un CSV ne s'affiche pas dans la visionneuse (cadre vide, et Chrome le télécharge sous un nom tiré au sort) : il se
+      // télécharge sous son nom et la fenêtre se ferme (décisions de l'audit du 04/12/2026, 10 ; le filet de tout `text/csv`).
+      if (/csv/.test(b.type)) { const u = URL.createObjectURL(b); telecharger(u, nomDe(r, st.titre, b.type)); setTimeout(() => URL.revokeObjectURL(u), 60000); fermer(); return; }
       st.fichier = nomDe(r, st.titre, b.type);
       st.url = URL.createObjectURL(b);
-    }).catch(e => { st.err = e.message; }).finally(() => { st.busy = false; rendre(); });
+    }).catch(e => { st.err = e.message; }).finally(() => { if (st.o === o) { st.busy = false; if (st.el) { rendre(); } } });   // fermée entre-temps : elle ne se rouvre pas
   }
   function clic(e) {
     const b = e.target.closest('[data-doc]');
@@ -89,16 +96,17 @@
 
   function ouvrir(o) {
     st.o = o; st.titre = o.titre || 'Document'; st.original = !!o.original; st.fichier = '';
-    // Au téléphone, ou pour un CSV : le fichier, directement.
-    if (telephone() || /[?&](type=mouvements)(&|$)/.test(o.url)) {
-      return lire(o.url).then(({ b, r }) => {
+    const debut = o.original && o.debut === 'original' ? 'original' : 'compose';
+    // Au téléphone, ou pour un CSV (les mouvements de stock, le planogramme) : le fichier, directement.
+    if (telephone() || /[?&]type=(mouvements|planogramme)(&|$)/.test(o.url)) {
+      return lire(urlDe(o, debut)).then(({ b, r }) => {
         const u = URL.createObjectURL(b); const nom = nomDe(r, st.titre, b.type);
         if (/csv/.test(b.type)) { telecharger(u, nom); } else { window.open(u, '_blank', 'noopener'); }
         setTimeout(() => URL.revokeObjectURL(u), 60000);
       }).catch(e => { if (o.err) { o.err(e.message); } });
     }
     fermer();
-    charger('compose');
+    charger(debut);
     return Promise.resolve();
   }
 

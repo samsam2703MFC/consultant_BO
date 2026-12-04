@@ -29,8 +29,9 @@
  * celles de la Caisse (caisse.css, .cai-*), plus rapports.css (.rpt-*). Sobre : pas de badge, la couleur du texte dit
  * l'état (vert atteint, ocre moyen ou faible, bordeaux manqué, gris sans objectif).
  *
- * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet, aller, intention})` rend l'élément du module, gardé d'un rendu à l'autre ;
- * `relire()` relit l'onglet ouvert.
+ * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet, onChoix, aller, intention})` rend l'élément du module, gardé d'un
+ * rendu à l'autre ; `onChoix({rj, rm})` reçoit après chaque rendu le jour ou le mois choisi dans l'onglet ouvert (l'adresse,
+ * décision 04 de l'audit du 04/12/2026) ; `relire()` relit l'onglet ouvert.
  */
 (function () {
   'use strict';
@@ -57,7 +58,7 @@
   const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
   const NIV = { good: 'cai-ok', medium: 'cai-att', medium_bad: 'cai-att', bad: 'cai-ko', no_target: 'cai-faible', no_data: 'cai-faible' };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null, onChoix: null,
     D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false,
     rmois: null, edu: null, eau: null };
 
@@ -250,7 +251,10 @@
     const lignes = voir.map(x => `<tr><td>${num(x)}${x.ticket ? `<span class="sub">ticket ${esc(x.ticket)}</span>` : ''}</td><td>${fDA(x.vente)}</td><td>${fDA(x.correction)}${x.annulation ? `<span class="sub cai-ok">annulée le ${fDA(x.annulation)}</span>` : ''}</td>
       <td class="num">${sg(x.creee, 'cai-ko')}</td><td class="num">${sg(x.annulee, 'cai-ok')}</td><td class="num">${sg(x.effet, x.effet > 0 ? 'cai-ok' : 'cai-ko')}</td></tr>`).join('');
     const plus = T.lignes.length > voir.length ? `<tr><td colspan="6" class="cai-plus"><button type="button" class="linklike" data-act="tard">Voir les ${T.lignes.length} corrections</button></td></tr>` : '';
-    return titre('Corrections faites plus tard', sous + ' · elles changent les chiffres du mois après sa clôture')
+    // Les ventes de ce mois corrigées plus tard, toutes dans Caisse › Corrections (décision 01 de l'audit du 04/12/2026,
+    // `docs/maquettes/decisions-audit/01-…`) : par date de vente, les seules corrections faites un autre jour (`tard`).
+    const tout = st.aller ? `<p class="cai-aide rpt-lien"><button type="button" class="linklike" data-act="corr-tard">Voir les ventes de ce mois corrigées plus tard</button> dans Caisse › Corrections</p>` : '';
+    return titre('Corrections faites plus tard', sous + ' · elles changent les chiffres du mois après sa clôture') + tout
       + carte(`<table><thead><tr><th>Correction</th><th>Vente du</th><th>Corrigée le</th><th class="num">Créée</th><th class="num">Annulée</th><th class="num">Effet net</th></tr></thead><tbody>${lignes}${plus}</tbody></table>`);
   }
   /**
@@ -436,6 +440,14 @@
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"]`) : null;
       if (re) { re.focus(); }
     } finally { rend = false; }
+    if (st.onChoix) { st.onChoix(choix()); }
+  }
+  /** Le jour ou le mois choisi dans l'onglet ouvert, pour l'adresse (décision 04 de l'audit du 04/12/2026,
+   *  `docs/maquettes/decisions-audit/04-…`) : `rj` au Jour, `rm` au Mois, aux Objectifs et au Réseau ; rien s'il est celui
+   *  d'aujourd'hui (un favori pris aujourd'hui reste sur aujourd'hui) ni pour Période, Ventes et marge, Efficacité. */
+  function choix() {
+    const a = AUJ(), m = st.onglet === 'mois' ? st.mois : st.onglet === 'objectifs' ? st.omois : st.onglet === 'reseau' ? st.rmois : null;
+    return { rj: st.onglet === 'jour' && st.date && st.date !== a ? st.date : null, rm: m && m !== a.slice(0, 7) ? m : null };
   }
   function allerOnglet(o) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
@@ -463,6 +475,7 @@
       // Vers Caisse › Corrections (lot 4, confort 15) : les corrections faites ce jour-là, ou une correction faite plus tard.
       case 'corr-jour': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.date.slice(0, 7), jour: st.date }); } break;
       case 'corr-mois': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois }); } break;
+      case 'corr-tard': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois, selon: 'vente', tard: true }); } break;
       case 'corr': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: a.dataset.mois, correction: +a.dataset.id, numero: a.dataset.num || '' }); } break;
       case 'fichier': { let prm = {}; try { prm = JSON.parse(a.dataset.prm || '{}'); } catch (e) { prm = {}; } fichier(a.dataset.type, prm, a.dataset.titre || 'Rapport'); break; }
     }
@@ -480,7 +493,7 @@
   window.DashRapports = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller;
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller; st.onChoix = o.onChoix || st.onChoix;
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
         const a = AUJ();
@@ -494,8 +507,9 @@
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'jour');
       if (onglet !== st.onglet) { st.msg = null; }
       st.onglet = onglet;
-      if (o.intention && o.intention.date && /^\d{4}-\d{2}-\d{2}$/.test(o.intention.date)) { st.date = o.intention.date; }
-      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois)) { st.mois = o.intention.mois; st.omois = o.intention.mois; st.rmois = o.intention.mois; }
+      // Un jour ou un mois à venir est ignoré, comme dans le champ (une adresse `rj` / `rm` écrite à la main, décision 04).
+      if (o.intention && o.intention.date && /^\d{4}-\d{2}-\d{2}$/.test(o.intention.date) && o.intention.date <= AUJ()) { st.date = o.intention.date; }
+      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois) && o.intention.mois <= AUJ().slice(0, 7)) { st.mois = o.intention.mois; st.omois = o.intention.mois; st.rmois = o.intention.mois; }
       if (st.onOnglet) { st.onOnglet(onglet); }
       rendre(); charger(false);
       return st.el;

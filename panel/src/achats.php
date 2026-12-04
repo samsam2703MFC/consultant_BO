@@ -374,6 +374,9 @@ function achBesoin(array $lignes, array $minisJour = [], int $jours = 7): array
         $L[] = ['id' => $id, 'nom' => trim((string) ($r['material_name'] ?? '')), 'cat' => trim((string) ($r['category_name'] ?? '')) ?: 'Sans catégorie',
             'stock' => round((float) ($r['in_stock_quantity'] ?? 0), 3), 'conso' => round((float) ($r['forecasted_usage'] ?? $r['usage_period'] ?? 0), 3),
             'mini' => round((float) ($r['minimum_quantity'] ?? 0), 3), 'aCommander' => round($aCommander, 3),
+            // Les commandes des clients, déjà comptées par TF Buddy dans `qty_to_order` (`order_by_client`, comme la demande
+            // du panel ; décision du 04/12/2026, audit part 6, D11) : dites sous le besoin, reprises dans la demande d'achat.
+            'clients' => round(max(0.0, (float) ($r['order_by_client'] ?? 0)), 3),
             'unite' => (string) ($r['unit_name'] ?? ''), 'idUnite' => (int) ($r['id_unit'] ?? 0), 'sku' => (string) ($r['supplier_sku'] ?? ''),
             'position' => isset($r['catalog_position_id']) && is_numeric($r['catalog_position_id']) ? (int) $r['catalog_position_id'] : null,
             'colis' => $taille, 'sansColis' => $sansColis, 'prixColis' => $prixColis !== null ? round($prixColis, 4) : null, 'prixUnite' => $prixU,
@@ -427,7 +430,9 @@ function achDemandeItems(array $besoin, array $choix): array
         $qte = round($colis * $l['colis'], 3);
         $net = (float) ($l['prixUnite'] ?? ($l['colis'] > 0 ? (float) $l['prixColis'] / $l['colis'] : 0));
         $tva = (float) ($l['tva'] ?? 0);
-        $out[] = ['id_material' => $id, 'minimum_quantity' => $l['mini'], 'usage_period' => $l['conso'], 'markup_qty' => 0, 'order_by_client' => 0,
+        // `order_by_client` : celui de TF Buddy (le panel renvoie celui de sa liste, requisiton/new.view.php) ; `markup_qty`
+        // reste à 0 : `stock-minimum-items` ne le rend pas, et il vaut 0 partout dans les demandes lues en ligne.
+        $out[] = ['id_material' => $id, 'minimum_quantity' => $l['mini'], 'usage_period' => $l['conso'], 'markup_qty' => 0, 'order_by_client' => (float) ($l['clients'] ?? 0),
             'in_stock_quantity' => $l['stock'], 'qty_to_order' => $qte, 'base_unit_price_net' => round($net, 4),
             'base_unit_price_gross' => round($net * (1 + $tva / 100), 4), 'vat_rate' => $tva,
             'total_value_gross' => round($net * $qte * (1 + $tva / 100), 2), 'id_unit' => $l['idUnite']];

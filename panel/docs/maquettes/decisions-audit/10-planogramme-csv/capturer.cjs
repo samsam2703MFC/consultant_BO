@@ -1,9 +1,10 @@
 /* Décision 10 (audit fonctionnel du 04/12/2026, part 5, C1) : le planogramme (CSV) s'ouvre dans la visionneuse des PDF.
  * Avant : le vrai écran au banc. Après : le même écran, la règle proposée appliquée dans la page (DashDoc.ouvrir enveloppé :
- * un CSV se télécharge directement, comme les mouvements de stock) ; le code du dashboard n'est pas touché.
+ * un CSV se télécharge directement, comme les mouvements de stock). Avant et après ont été pris avant le code du 04/12/2026
+ * (doc.js) ; `capturer.cjs code` prend code.png, le vrai écran codé.
  * Données FICTIVES (TF Buddy simulé, production_sim.php). Depuis la racine du dépôt :
  *   TMPDIR=<dossier temporaire> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8763 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   node panel/docs/maquettes/decisions-audit/10-planogramme-csv/capturer.cjs */
+ *   node panel/docs/maquettes/decisions-audit/10-planogramme-csv/capturer.cjs [code] */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8763';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -39,6 +40,18 @@ const CADRE = { x: 0, y: 0, width: 1440, height: 940 };   // la visionneuse est 
     document.body.appendChild(d);
   }, nom);
   const photo = async nom => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: CADRE }); console.log('✓', nom); };
+
+  // Le code (04/12/2026) : le fichier se télécharge sous son nom, sans visionneuse ; même cadrage qu'après.
+  if (process.argv[2] === 'code') {
+    await ouvrir();
+    await p.click('[data-act="d-csv"]'); await p.waitForTimeout(2500);
+    const vue = !!(await p.$('#db-doc'));
+    console.log('reçu :', recus.join(', ') || 'rien', '· visionneuse ouverte :', vue);
+    if (recus.length !== 1 || !/^Planogramme_.*\.csv$/.test(recus[0]) || vue) { throw new Error('le planogramme ne se télécharge pas directement'); }
+    await telecharge(recus[0]); await photo('code');
+    console.log(err.length ? 'erreurs : ' + err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Avant : « Planogramme (CSV) » ouvre la visionneuse, qui reste vide ; Chrome reçoit en même temps le fichier sous un nom tiré au sort.
   await ouvrir();

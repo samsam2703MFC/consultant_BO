@@ -1,5 +1,7 @@
 # 03 · Jour : le lien vers les Corrections, toujours ou seulement s'il y en a (audit du 04/12/2026, part 1, point 10)
 
+**Rien à coder : option B gardée** (le lien seulement s'il y a des corrections, `panel/public/dashboard/rapports.js:210`) ; le commentaire proposé plus bas n'est pas ajouté (consigne : une recommandation « garder » ne touche pas au code).
+
 **La question.** Rapports › Jour montre « Voir les corrections faites ce jour-là » seulement s'il y a des corrections (`panel/public/dashboard/rapports.js:210`). Le montrer toujours ?
 
 **Le panel TF Buddy.** Toujours : un bouton « Ouvrir les corrections filtrées » fixe dans l'en-tête de la carte du résumé (`views/report/sale/daily.twig:96`), adresse posée au chargement (`:182`, `created_from = created_to` = le jour), qu'il y ait des corrections ou non.

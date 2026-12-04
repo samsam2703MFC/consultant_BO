@@ -5,7 +5,9 @@
  *   node panel/docs/maquettes/decisions-audit/01-mois-ventes-corrigees-plus-tard/capturer.cjs        (depuis la racine du dépôt)
  * Images : avant.png (le Mois aujourd'hui), apres.png (le Mois avec le lien), apres-caisse-A.png (Caisse › Corrections,
  * selon la date de vente : toutes les corrections des ventes du mois, comme le panel), apres-caisse-B.png (les seules
- * corrections faites plus tard), planche.png. */
+ * corrections faites plus tard), planche.png.
+ *   node …/capturer.cjs code        après le code (option B, 04/12/2026) : code.png (le Mois, le vrai lien) et
+ *                                   code-caisse.png (le clic sur ce lien : la vraie Caisse filtrée), même cadrage. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8761';
@@ -59,6 +61,23 @@ async function planche(b, rangees, sortie) {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const p = await page(b);
   await fetch(BASE + '/banc/caisse-raz').catch(() => null);
+  if (process.argv[2] === 'code') {
+    // LE CODE : le même Mois, le lien est celui de rapports.js (data-act="corr-tard") ; le clic ouvre la Caisse filtrée.
+    await p.goto(BASE + '/dashboard/index.html?shop=3&vue=rapports&rp=mois', { waitUntil: 'domcontentloaded' });
+    await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' });
+    await lu(p, '.rpt-module');
+    await vers(p, 'Par mode de remboursement', 330);
+    await photo(p, 'code');
+    await p.click('.rpt-module [data-act="corr-tard"]');
+    await lu(p, '.cai-module');
+    const L = await p.$$eval('.cai-module tbody tr', T => T.map(t => t.innerText.replace(/\s+/g, ' ').trim()));
+    console.log('Caisse :', await p.$eval('.cai-module .cai-res', e => e.innerText), '\n  ' + L.join('\n  '));
+    console.log('selon :', await p.$eval('.cai-module [data-champ="cselon"]', e => e.value));
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await photo(p, 'code-caisse', 510);
+    console.log(p.err.length ? 'erreurs de page : ' + p.err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // AVANT : Rapports › Mois (le mois en cours au banc), la fin de la page : « Corrections faites plus tard », sans lien.
   await p.goto(BASE + '/dashboard/index.html?shop=3&vue=rapports&rp=mois', { waitUntil: 'domcontentloaded' });

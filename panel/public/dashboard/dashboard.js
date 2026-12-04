@@ -27,6 +27,10 @@
   // Les trois pages Achats du rail (03/12/2026, achats.js) ; Réclamations › Hors produit est aussi de ce module.
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
+  // Rapports : le jour (?rj=) et le mois (?rm=) choisis, gardés dans l'adresse (décision 04 de l'audit du 04/12/2026,
+  // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
+  const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
+  const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
@@ -38,6 +42,7 @@
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -361,6 +366,8 @@
     if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
     if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
+    if (S.vue === 'rapports' && S.rptJ) { u.searchParams.set('rj', S.rptJ); } else { u.searchParams.delete('rj'); }
+    if (S.vue === 'rapports' && S.rptM) { u.searchParams.set('rm', S.rptM); } else { u.searchParams.delete('rm'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
@@ -8138,9 +8145,11 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
-    const i = S.intention; S.intention = null;
+    // Le jour ou le mois de l'adresse (?rj=, ?rm=) au premier montage ; puis le module dit son choix (`onChoix`, décision 04).
+    const i = S.intention || S.rptDepart; S.intention = null; S.rptDepart = null;
     const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i, aller: allerVers,
-      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
+      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } },
+      onChoix: c => { if (S.vue === 'rapports' && (S.rptJ !== c.rj || S.rptM !== c.rm)) { S.rptJ = c.rj; S.rptM = c.rm; urlMaj(); } } });
     p.replaceWith(el);
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.

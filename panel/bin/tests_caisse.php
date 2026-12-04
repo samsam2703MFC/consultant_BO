@@ -382,6 +382,62 @@ verifie('le rail : pas de compte, pas de nombre', $r === ['ok' => true, 'aVerifi
 [$r, $code] = ecrit('n-importe', []);
 verifie('route inconnue', $code === 404);
 
+// Décision 01 de l'audit du 04/12/2026 (`docs/maquettes/decisions-audit/01-…`) : Rapports › Mois ouvre les ventes du mois
+// corrigées plus tard. Le vrai caisse.js, joué par node avec un TF Buddy simulé (window, document, le client de
+// tfb-magasin.js) : l'intention garde `selon: 'vente'` (la lecture part avec selon=vente) et, avec `tard`, ne montre que
+// les corrections faites un autre jour que la vente ; une intention « un jour » remet toujours le filtre à vide.
+echo "Les ventes du mois corrigées plus tard (décision 01)\n";
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('node est là', $node !== '');
+if ($node !== '') {
+    $js = __DIR__ . '/../public/dashboard/caisse.js';
+    $h = tempnam(sys_get_temp_dir(), 'cai01') . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm');
+const lus = [];
+const C = [
+  { id: 1, numero: 'COR-JOUR-MEME', le: '2026-11-03 16:05:00', venteLe: '2026-11-03 15:40:00', ticket: '111', par: 'Julie', montant: 3.1, rendu: 'espèces', statut: 'reglee' },
+  { id: 2, numero: 'COR-PLUS-TARD', le: '2026-11-05 09:12:00', venteLe: '2026-11-02 10:31:00', ticket: '222', par: 'Julie', montant: 5.5, rendu: 'carte', statut: 'reglee' },
+];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const el = () => ({ className: '', innerHTML: '', addEventListener() {}, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; } });
+const window = { DashTfb: { esc, client: () => ({
+  entetes: () => Promise.resolve({}), LIEN: '', BOUTON: '',
+  attente: t => `<div class="cai-vide card">${esc(t)}</div>`, refus: t => `<p>${esc(t)}</p>`,
+  get: (p, prm) => { lus.push([p, Object.assign({}, prm)]); return Promise.resolve(p === '/dashboard/caisse/corrections'
+    ? { ok: true, mois: prm.mois, du: prm.mois + '-01', au: prm.mois + '-30', selon: prm.selon === 'vente' ? 'vente' : 'correction', corrections: C, resume: { reglees: 2, rendu: 8.6, parMode: {}, annulees: 0 } }
+    : { ok: true, aVerifier: 0 }); },
+  post: () => Promise.resolve({ ok: true }) }) } };
+const ctx = { window, document: { createElement: el, activeElement: null }, URLSearchParams, setTimeout, clearTimeout, Promise, Date, Intl, console };
+ctx.globalThis = ctx;
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), ctx);
+const attendre = () => new Promise(r => setTimeout(r, 30));
+(async () => {
+  const out = {};
+  const r1 = window.DashCaisse.racine('3', { apiBase: '/api', intention: { onglet: 'corrections', mois: '2026-11', selon: 'vente', tard: true } });
+  await attendre();
+  out.lecture = lus.filter(x => x[0] === '/dashboard/caisse/corrections').map(x => x[1]);
+  out.tard = r1.innerHTML;
+  lus.length = 0;
+  const r2 = window.DashCaisse.racine('3', { apiBase: '/api', intention: { onglet: 'corrections', mois: '2026-11', jour: '2026-11-03' } });
+  await attendre();
+  out.jourLecture = lus.filter(x => x[0] === '/dashboard/caisse/corrections').map(x => x[1]);
+  out.jour = r2.innerHTML;
+  process.stdout.write(JSON.stringify(out));
+})();
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg($js) . ' 2>&1'), true);
+    @unlink($h);
+    verifie('le harnais a tourné', is_array($r), 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : ['lecture' => [], 'tard' => '', 'jourLecture' => [], 'jour' => ''];
+    verifie('intention selon=vente : la lecture part avec selon=vente sur le mois', ($r['lecture'][0]['selon'] ?? null) === 'vente' && ($r['lecture'][0]['mois'] ?? null) === '2026-11', json_encode($r['lecture']));
+    verifie('tard : seule la correction faite un autre jour que la vente', str_contains($r['tard'], 'COR-PLUS-TARD') && !str_contains($r['tard'], 'COR-JOUR-MEME'));
+    verifie('tard : la ligne « Les ventes de novembre 2026 corrigées plus tard : 1 » et le retour à toutes',
+        str_contains($r['tard'], 'Les ventes de novembre 2026 corrigées plus tard : <b>1</b>') && str_contains($r['tard'], 'data-act="c-tout"'));
+    verifie('une intention « un jour » : le filtre de date remis à vide (pas de selon)', $r['jourLecture'] !== [] && !isset($r['jourLecture'][0]['selon'])
+        && str_contains($r['jour'], 'Les corrections faites le 03/11/2026') && !str_contains($r['jour'], 'corrigées plus tard'), json_encode($r['jourLecture']));
+}
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -43,6 +43,18 @@ const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).t
   const photo = async nom => { await ajuster(); await p.waitForTimeout(400); const r = await p.$eval('#db-doc .doc-modale', e => { const x = e.getBoundingClientRect(); return { x: x.x, y: x.y, width: x.width, height: x.height }; });
     await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: r.width + 24, height: r.height + 24 } }); console.log('✓', nom, Math.round(r.width) + '×' + Math.round(r.height)); };
 
+  // `node capturer.cjs quiche avant|apres` : les quiches de la pièce composée (le prix entier, vu en passant, corrigé le
+  // 04/12/2026 : `pdtCorpsPeriode`), la visionneuse cadrée sur leur groupe ; rien d'autre.
+  if (process.argv[2] === 'quiche') {
+    await ajuster();
+    await p.evaluate(() => { const f = document.querySelector('#db-doc .doc-cadre'), d = f.contentDocument;
+      const g = [...d.querySelectorAll('tr.grp td')].find(x => /quiches/i.test(x.textContent)); d.body.style.paddingBottom = f.clientHeight + 'px';
+      f.contentWindow.scrollTo(0, g.getBoundingClientRect().top + f.contentWindow.scrollY - 30); });
+    const r = await p.$eval('#db-doc .doc-modale', e => { const x = e.getBoundingClientRect(); return { x: x.x, y: x.y, width: x.width }; });
+    await p.screenshot({ path: path.join(OUT, 'quiche-' + (process.argv[3] || 'avant') + '.png'), clip: { x: r.x - 12, y: r.y - 12, width: r.width + 24, height: 420 } });
+    console.log('✓ quiche-' + (process.argv[3] || 'avant'));
+    await b.close(); return;
+  }
   // Avant : la pièce composée seule (Imprimer, Télécharger, Fermer).
   await photo('avant');
   // Après : « Original TF Buddy » à sa place habituelle, comme pour une période seule.

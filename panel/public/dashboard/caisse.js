@@ -56,7 +56,7 @@
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tickets', aller: null, onCompte: null, onOnglet: null,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null,
     jour: null, filtre: 'tous', q: '', ouvert: null, plus: false,
-    cor: null, mois: null, cStatut: '', cQ: '', cTicket: null, cOuv: null, cDu: null, cAu: null, cJour: null, cSelon: '', cRendu: '', cPar: '',
+    cor: null, mois: null, cStatut: '', cQ: '', cTicket: null, cOuv: null, cDu: null, cAu: null, cJour: null, cTard: false, cSelon: '', cRendu: '', cPar: '',
     du: null, au: null, fen: 3, cf: 'pm', pOuv: null, fStatut: '', fType: '', fPar: '', fScore: '0' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -262,7 +262,14 @@
     const q = st.cTicket ? '' : norm(st.cQ), tq = String(st.cQ || '').replace(/\D+/g, '');
     const C = D.corrections.filter(c => (!q || c.ticket.includes(q) || norm(c.numero).includes(q)) && (!st.cPar || c.par === st.cPar)
       // Les corrections d'un jour, venues de Rapports › Jour (04/12/2026, lot 4 de la reprise, confort 15).
-      && (st.cTicket || !st.cJour || String(c.le).slice(0, 10) === st.cJour));
+      && (st.cTicket || !st.cJour || String(c.le).slice(0, 10) === st.cJour)
+      // Les ventes du mois corrigées plus tard, venues de Rapports › Mois (décision 01 de l'audit du 04/12/2026) : par date
+      // de vente (`selon=vente`), les seules corrections faites un autre jour que la vente, comme le bloc du Mois.
+      && (st.cTicket || !st.cTard || String(c.le).slice(0, 10) > String(c.venteLe).slice(0, 10)));
+    if (st.cTard && !st.cTicket) {
+      return tete(outils) + `<p class="cai-res">Les ventes de ${esc(nomMois(st.mois))} corrigées plus tard : <b>${C.length}</b>. <button type="button" class="linklike" data-act="c-tout">‹ toutes les corrections des ventes de ${esc(nomMois(st.mois))}</button></p>`
+        + (C.length ? tableCorrections(C.map(ligneCorrection).join('')) : attente('Aucune vente de ce mois n’a été corrigée après coup.'));
+    }
     if (st.cJour && !st.cTicket) {
       return tete(outils) + `<p class="cai-res">Les corrections faites le ${fD(st.cJour)}/${esc(st.cJour.slice(0, 4))} : <b>${C.length}</b>. <button type="button" class="linklike" data-act="c-tout">‹ tout ${esc(nomMois(st.mois))}</button></p>`
         + (C.length ? tableCorrections(C.map(ligneCorrection).join('')) : attente('Aucune correction faite ce jour-là.'));
@@ -454,7 +461,7 @@
       case 'cstatut': st.cStatut = v; st.cOuv = null; rendre(); R.corrections(); break;
       case 'c-ticket': st.cTicket = v; st.cOuv = null; rendre(); R.corrections(); break;
       case 'c-mois': st.cTicket = null; st.cQ = ''; st.cOuv = null; rendre(); R.corrections(); break;
-      case 'c-tout': st.cJour = null; rendre(); break;
+      case 'c-tout': st.cJour = null; st.cTard = false; rendre(); break;
       case 'cdet': st.cOuv = st.cOuv === id ? null : id; rendre(); if (st.cOuv) { R.correction(id); } break;
       case 'cpdf': pdf({ type: 'correction', id }); break;
       case 'cann': { const D = st.D[cleCorr()], c = D && D.ok ? D.corrections.find(x => x.id === id) : null; st.mo = { type: 'annuler', id, numero: c ? c.numero : '', motif: '' }; rendre(); break; }
@@ -494,7 +501,7 @@
     const val = t.value;
     switch (c) {
       case 'jour': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.jour = val; st.ouvert = null; st.plus = false; rendre(); charger(false); } break;
-      case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.cTicket = null; st.cOuv = null; st.cJour = null; rendre(); R.corrections(); } break;
+      case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.cTicket = null; st.cOuv = null; st.cJour = null; st.cTard = false; rendre(); R.corrections(); } break;
       case 'du': case 'au': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
         st[c] = val; if (st.du > st.au) { if (c === 'du') { st.au = st.du; } else { st.du = st.au; } }
         if (Math.round((new Date(st.au) - new Date(st.du)) / 864e5) > 30) { if (c === 'du') { st.au = decaler(st.du, 30); } else { st.du = decaler(st.au, -30); } }
@@ -506,15 +513,15 @@
       case 'ftype': if (change) { st.fType = val; st.pOuv = null; rendre(); } break;
       case 'fpar': if (change) { st.fPar = val; st.pOuv = null; rendre(); } break;
       case 'fscore': if (change) { st.fScore = val; st.pOuv = null; rendre(); } break;
-      case 'cper': if (change) { st.cJour = null; if (val === 'libre') { const [y, mm] = st.mois.split('-').map(Number); st.cDu = st.mois + '-01'; st.cAu = ymd(new Date(y, mm, 0)); if (st.cAu > AUJ()) { st.cAu = AUJ(); } } else { st.cDu = st.cAu = null; } st.cTicket = null; st.cOuv = null; rendre(); R.corrections(); } break;
-      case 'cdu': case 'cau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.cJour = null;
+      case 'cper': if (change) { st.cJour = null; st.cTard = false; if (val === 'libre') { const [y, mm] = st.mois.split('-').map(Number); st.cDu = st.mois + '-01'; st.cAu = ymd(new Date(y, mm, 0)); if (st.cAu > AUJ()) { st.cAu = AUJ(); } } else { st.cDu = st.cAu = null; } st.cTicket = null; st.cOuv = null; rendre(); R.corrections(); } break;
+      case 'cdu': case 'cau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.cJour = null; st.cTard = false;
         if (c === 'cdu') { st.cDu = val; } else { st.cAu = val; }
         if (st.cDu > st.cAu) { if (c === 'cdu') { st.cAu = st.cDu; } else { st.cDu = st.cAu; } }
         if (Math.round((new Date(st.cAu) - new Date(st.cDu)) / 864e5) > 365) { if (c === 'cdu') { st.cAu = decaler(st.cDu, 365); } else { st.cDu = decaler(st.cAu, -365); } }
         if (st.cAu > AUJ()) { st.cAu = AUJ(); }
         st.cTicket = null; st.cOuv = null; rendre(); R.corrections();
       } break;
-      case 'cselon': if (change) { st.cSelon = val; st.cOuv = null; rendre(); R.corrections(); } break;
+      case 'cselon': if (change) { st.cSelon = val; st.cTard = false; st.cOuv = null; rendre(); R.corrections(); } break;
       case 'crendu': if (change) { st.cRendu = val; st.cOuv = null; rendre(); R.corrections(); } break;
       case 'cpar': if (change) { st.cPar = val; st.cOuv = null; rendre(); } break;
       case 'cq': if (change && val !== '') { const D = st.D['acor|' + st.cor.id], l = D && D.ok ? D.etat.lignes.find(x => x.id === +t.dataset.id) : null; if (l) { st.cor.lignes[l.id] = q3(Math.max(0, Math.min(l.reste, +String(val).replace(',', '.') || 0))); rendre(); } } break;
@@ -534,7 +541,7 @@
       if (neuf) {
         const a = AUJ();
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, jour: a, filtre: 'tous', q: '', ouvert: null, plus: false,
-          cor: null, mois: a.slice(0, 7), cStatut: '', cQ: '', cTicket: null, cOuv: null, cJour: null, du: decaler(a, -2), au: a, fen: 3, cf: 'pm', pOuv: null });
+          cor: null, mois: a.slice(0, 7), cStatut: '', cQ: '', cTicket: null, cOuv: null, cJour: null, cTard: false, du: decaler(a, -2), au: a, fen: 3, cf: 'pm', pOuv: null });
         st.el = document.createElement('div'); st.el.className = 'cai-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie);
       }
@@ -544,12 +551,14 @@
       st.onglet = onglet;
       if (st.onOnglet) { st.onOnglet(onglet); }
       // Depuis Rapports (04/12/2026, lot 4 de la reprise, confort 15) : les corrections d'un jour, ou une correction faite
-      // plus tard, cherchée par son numéro dans le mois où elle a été faite et ouverte.
+      // plus tard, cherchée par son numéro dans le mois où elle a été faite et ouverte ; ou les ventes du mois corrigées
+      // plus tard (`selon: 'vente'`, `tard`, décision 01 de l'audit du 04/12/2026 : le filtre n'est plus remis à vide).
       const it = o.intention || {};
       if (onglet === 'corrections' && /^\d{4}-\d{2}$/.test(String(it.mois || '')) && String(it.mois) <= AUJ().slice(0, 7)) {
         const cid = /^\d+$/.test(String(it.correction || '')) ? +it.correction : 0;
-        Object.assign(st, { cor: null, mois: String(it.mois), cTicket: null, cStatut: '', msg: null, cDu: null, cAu: null, cSelon: '', cRendu: '', cPar: '', cOuv: cid || null, cQ: cid ? String(it.numero || '').slice(0, 40) : '',
-          cJour: !cid && /^\d{4}-\d{2}-\d{2}$/.test(String(it.jour || '')) ? String(it.jour) : null });
+        const jour = !cid && /^\d{4}-\d{2}-\d{2}$/.test(String(it.jour || '')) ? String(it.jour) : null, vente = !cid && !jour && it.selon === 'vente';
+        Object.assign(st, { cor: null, mois: String(it.mois), cTicket: null, cStatut: '', msg: null, cDu: null, cAu: null, cSelon: vente ? 'vente' : '', cRendu: '', cPar: '', cOuv: cid || null, cQ: cid ? String(it.numero || '').slice(0, 40) : '',
+          cJour: jour, cTard: vente && !!it.tard });
       }
       // Un ticket trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : ouvert, à son jour.
       const tk = o.intention && /^\d+$/.test(String(o.intention.ticket || '')) ? +o.intention.ticket : 0;
