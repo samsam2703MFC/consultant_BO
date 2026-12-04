@@ -1,0 +1,100 @@
+/* Le dashboard au téléphone, ce que la PWA de TF Buddy ouvre (maquette, 04/12/2026).
+ * Le cadre est celui du vrai dashboard (dashboard.css : .mb-hd, .mb-ic, .mb-sc, .mb-tabs.ma-tabs) ; ce fichier n'ajoute
+ * que les pièces nouvelles, au design system (docs/DESIGN_SYSTEM.md) : jetons, Gotham 400, bordures --line, pas
+ * d'ombre, pas de pilule, pas de badge ; l'état se dit par la couleur du TEXTE et un mot. */
+
+body{margin:0;background:var(--paper)}
+/* La bande de légende des captures (pas un élément de l'écran). */
+.tp-leg{position:fixed;left:0;right:0;top:0;z-index:999;background:#1c1a17;color:#faf7f2;font:400 11px/1.4 'Gotham',system-ui,sans-serif;padding:7px 12px}
+body.avec-leg #dash{padding-top:31px}
+body.avec-leg .mb-hd{top:31px}
+
+/* Le bouton « Plus » de l'en-tête : trois traits, comme les autres ronds. */
+.mb-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;vertical-align:-3px}
+.mb-ic.tp-plus.on{border-color:var(--accent);color:var(--accent);background:rgba(141,29,44,.05)}
+.mb-hd .sous .ch{color:var(--faint)}
+
+/* Le feuillet « Plus » : il monte du bas, par-dessus l'écran voilé. */
+.tp-voile{position:fixed;inset:0;z-index:70;background:rgba(24,18,20,.42)}
+.tp-feuil{position:fixed;left:0;right:0;bottom:0;z-index:71;background:#fff;border-top:1px solid var(--line);border-radius:12px 12px 0 0;
+  padding:8px 0 18px;max-height:86vh;overflow:auto}
+.tp-feuil .poi{width:36px;height:4px;border-radius:2px;background:var(--chip);margin:0 auto 8px}
+.tp-feuil h2{font:400 16px 'Gotham',system-ui,sans-serif;margin:2px 18px 6px;color:var(--ink)}
+.tp-grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:12px 18px 2px}
+.tp-ent{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--row-line);font-size:13.5px;color:var(--ink)}
+.tp-ent svg{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:var(--muted-2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tp-ent .l{flex:1;min-width:0}
+.tp-ent .l small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.tp-ent .d{font-size:11.5px;color:var(--muted)}
+.tp-ent .d.ko{color:var(--stop)}
+.tp-ent .d.at{color:var(--prize-ink)}
+.tp-ent .chev{color:var(--faint);font-size:15px}
+.tp-ent.neuf .l{color:var(--ink)}
+.tp-pied{font-size:11.5px;color:var(--muted);margin:12px 18px 0;line-height:1.45}
+
+/* Les pages : onglets de page, une ligne de résumé, des cartes, des tableaux courts. */
+.tp-tabs{display:flex;gap:2px;margin:6px 0 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tp-tabs span{flex:0 0 auto;padding:8px 10px;font-size:13px;color:var(--muted-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tp-tabs span.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tp-res{font-size:12.5px;line-height:1.5;color:var(--muted-2);margin:2px 2px 10px}
+.tp-res .v{color:var(--ink)}
+.tp-res .ko{color:var(--stop)}
+.tp-res .at{color:var(--prize-ink)}
+.tp-res .ok{color:var(--green)}
+.tp-outils{display:flex;gap:8px;margin:0 0 10px}
+.tp-outils .rech{flex:1;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 11px;font:400 13px 'Gotham',system-ui,sans-serif;color:var(--faint);display:flex;align-items:center}
+.tp-outils .seg{flex:0 0 auto}
+.tp-carte{background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+.tp-carte > h3{font:400 15px 'Gotham',system-ui,sans-serif;margin:0;padding:12px 14px 4px;color:var(--ink)}
+.tp-carte > .s{font-size:12px;color:var(--muted);padding:0 14px 10px;line-height:1.45}
+.tp-carte > .corps{padding:4px 14px 14px}
+.tp-t{width:100%;border-collapse:collapse;font-size:13px}
+.tp-t th{text-align:left;font-weight:400;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px;background:var(--table-head);border-bottom:1px solid var(--line)}
+.tp-t td{padding:9px 10px;border-bottom:1px solid var(--row-line);vertical-align:top;color:var(--ink)}
+.tp-t tr:last-child td{border-bottom:0}
+.tp-t .n{text-align:right;white-space:nowrap}
+.tp-t td small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.tp-t tr.grp td{background:var(--total-line);font-size:11px;color:var(--muted);letter-spacing:.04em;padding:6px 10px}
+.tp-t .ko{color:var(--stop)}
+.tp-t .at{color:var(--prize-ink)}
+.tp-t .ok{color:var(--green)}
+.tp-t .mu{color:var(--muted)}
+.tp-t .lien{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.tp-t .ed{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.tp-note{font-size:11.5px;color:var(--muted);line-height:1.45;margin:4px 2px 12px}
+.tp-note .ed{color:var(--accent)}
+
+/* Lignes clé / valeur (réglages lus). */
+.tp-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12.5px}
+.tp-kv dt{color:var(--muted)}
+.tp-kv dd{margin:0;color:var(--ink);text-align:right}
+.tp-kv dd.ko{color:var(--stop)} .tp-kv dd.at{color:var(--prize-ink)} .tp-kv dd.mu{color:var(--muted)} .tp-kv dd.ok{color:var(--green)}
+
+/* Formulaires (variante B). */
+.tp-lab{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+.tp-lab small{text-transform:none;letter-spacing:0;color:var(--faint);margin-left:6px}
+.tp-in{height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 11px;font:400 14px 'Gotham',system-ui,sans-serif;color:var(--ink);display:flex;align-items:center;justify-content:space-between}
+.tp-in.foc{border-color:var(--accent);outline:2px solid rgba(141,29,44,.15)}
+.tp-in .u{color:var(--muted);font-size:12px}
+.tp-rang{display:flex;gap:8px;align-items:center}
+.tp-rang .tp-in{flex:1}
+.tp-jours{display:flex;gap:5px;flex-wrap:wrap}
+.tp-jours span{min-width:40px;text-align:center;padding:7px 0;border:1px solid rgba(34,34,34,.14);border-radius:8px;font-size:12.5px;color:var(--muted-2);background:#fff}
+.tp-jours span.on{border-color:var(--accent);background:rgba(141,29,44,.05);color:var(--accent)}
+.tp-coche{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink);margin:10px 0}
+.tp-coche i{flex:0 0 auto;width:18px;height:18px;border:1px solid var(--muted-2);border-radius:4px;margin-top:1px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#fff}
+.tp-coche i.on{background:var(--accent);border-color:var(--accent)}
+.tp-coche small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.tp-act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.tp-act .btn{min-height:42px;font-size:13.5px}
+.tp-act.plein .btn{flex:1}
+.tp-cpt{display:flex;align-items:center;gap:6px}
+.tp-cpt b{font-weight:400;width:56px;height:34px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:#fff}
+.tp-cpt b.foc{border-color:var(--accent);outline:2px solid rgba(141,29,44,.15)}
+.tp-cpt span{width:30px;height:34px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted-2);background:#fff}
+
+/* Le feuillet d'édition d'un prix (variante B) : même feuillet que « Plus ». */
+.tp-feuil .corps{padding:0 18px}
+.tp-feuil .apercu{background:var(--table-head);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:12.5px;line-height:1.55;color:var(--muted-2)}
+.tp-feuil .apercu .v{color:var(--ink)}
+.tp-feuil .apercu .ok{color:var(--green)}
