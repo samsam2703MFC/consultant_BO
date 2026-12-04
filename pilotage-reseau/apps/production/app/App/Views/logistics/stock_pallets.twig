@@ -6,8 +6,10 @@
     <div class="page-heading sp-head">
         <div class="page-title">
             <h3><i class="bi bi-boxes"></i> Stany i palety</h3>
-            <p class="text-subtitle text-muted">Droga kartonu od lewej do prawej : magazyn → palety w budowie → gotowe do wysyłki → wysłane (dzień, wyjazd, u kogo).
-                Klik na paletę : jej skład. Partia (produkt + dzień produkcji) : u których klientów jest.</p>
+            {# [458] Lot F n° 17 / E-52 : trois vues du stock de produits finis, chacune dit la sienne et renvoie aux deux autres. #}
+            <p class="text-subtitle text-muted">Kartony w drodze do klienta : magazyn → palety w budowie → gotowe → wysłane ; skład palety, partia u klientów.</p>
+            <p class="at-sub mb-0">Ten sam magazyn inaczej : <a href="{{ root }}/workshop/stock">Stan magazynu</a> (dziś, zamówienia, min. i maks.) ·
+                <a href="{{ root }}/workshop/stock/mts">Zapas MTS</a> (kartony, palety i wartość wg grupy).</p>
         </div>
         <form class="sp-search" method="get" action="{{ root }}/logistics/stock">
             <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Paleta (P-123) albo klient…" aria-label="Szukaj palety albo klienta">
@@ -22,10 +24,6 @@
 .sp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .sp-search{display:flex;gap:8px;align-items:center}.sp-search .form-control{min-width:280px}
 .sp-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.sp-tabs{display:flex;gap:6px;margin:0 0 12px}
-.sp-tab{border:1px solid var(--at-line);border-radius:8px;padding:6px 14px;font-size:13px;color:inherit;text-decoration:none;background:#fff}
-.sp-tab b{margin-left:6px;font-variant-numeric:tabular-nums}
-.sp-tab.on{background:var(--at-brand,#8D1D2C);border-color:var(--at-brand,#8D1D2C);color:#fff}
 .sp-shipped{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-bottom:16px}
 .sp-shipped .sp-card{margin:0}
 @media (max-width:1100px){.sp-flow{grid-template-columns:1fr}}
@@ -108,11 +106,13 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 {% set statusClass = {1: 'sp-s1', 2: 'sp-s2', 3: 'sp-s3'} %}
 {% set keep = (trace ? '&product=' ~ trace.id_product ~ '&made=' ~ trace.made_on : '') %}
 
-<nav class="sp-tabs" aria-label="Widok">
-    <a class="sp-tab{{ tab == 'flow' ? ' on' }}" href="{{ root }}/logistics/stock">Magazyn i palety<b>{{ building|length + ready|length }}</b></a>
-    <a class="sp-tab{{ tab == 'general' ? ' on' }}" href="{{ root }}/logistics/stock?tab=general">Stan ogólny</a>
-    <a class="sp-tab{{ tab == 'shipped' ? ' on' }}" href="{{ root }}/logistics/stock?tab=shipped">Wysłane<b>{{ shipped.total }}</b></a>
-    <a class="sp-tab{{ tab == 'expiring' ? ' on' }}" href="{{ root }}/logistics/stock?tab=expiring">Ważne &lt; {{ expiry_days }} dni<b>{{ expiring|length }}</b></a>
+{# [458] E-49 : onglets du design system (§7.7, soulignement), plus de bouton bordeaux plein. #}
+{% macro spTab(on, href, label, count) %}<a class="at-page-tab{{ on ? ' active' }}" href="{{ href }}"{{ on ? ' aria-current="page"' }}>{{ label }}{% if count is not null %} <span class="text-muted">{{ count }}</span>{% endif %}</a>{% endmacro %}
+<nav class="at-page-tabs" aria-label="Widok">
+    {{ _self.spTab(tab == 'flow', root ~ '/logistics/stock', 'Magazyn i palety', building|length + ready|length) }}
+    {{ _self.spTab(tab == 'general', root ~ '/logistics/stock?tab=general', 'Stan ogólny', null) }}
+    {{ _self.spTab(tab == 'shipped', root ~ '/logistics/stock?tab=shipped', 'Wysłane', shipped.total) }}
+    {{ _self.spTab(tab == 'expiring', root ~ '/logistics/stock?tab=expiring', 'Ważne < ' ~ expiry_days ~ ' dni', expiring|length) }}
 </nav>
 
 {% if tab == 'flow' %}
@@ -157,6 +157,7 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
        na zamówienie (MTO) — tylko pokrycie zamówień. Sprzedane = WDT z 6 ostatnich tygodni. --- #}
 <div class="card"><div class="card-body" id="spGeneral" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop">
     <div class="sp-legend2"><span><i style="background:#2E7D4F"></i>zostaje po wysyłce</span><span><i style="background:repeating-linear-gradient(45deg,#b9afa4 0 4px,#d9d2c8 4px 8px)"></i>zarezerwowane na zamówienia</span><span><i style="background:repeating-linear-gradient(45deg,rgba(196,30,58,.55) 0 4px,rgba(196,30,58,.15) 4px 8px)"></i>brakuje do zamówień</span><span><i style="width:2px;background:#1c1a17"></i>stan maks. (na stan)</span><span><i style="width:2px;background:#d9a05b"></i>stan min.</span><span><i style="background:#d9a05b"></i>poniżej min.</span><span><i style="background:#C41E3A"></i>ponad maks.</span></div>
+    <p class="sp-sub mb-2">Ten sam stan dziś, z min. i maks. i prognozą : <a href="{{ root }}/workshop/stock">Magazyn › Stan magazynu</a>. Tu : co zostaje po wysyłkach tego tygodnia.</p>
     <p class="sp-sub mb-2"><b>Na stan (MTS)</b> : produkujemy na magazyn do stanu min. (najwyżej do maks.) — wskaźnik = zostaje ÷ maks. · <b>Na zamówienie (MTO)</b> : produkujemy tylko zamówione — wskaźnik = pokrycie zamówień. Kliknij tryb, żeby zmienić ; maks. w kartonach.</p>
     <table class="sp-table sp-gen">
         <thead><tr><th>Produkt</th><th class="text-center">Tryb</th><th class="n">Stan</th><th class="n" title="Zamówienia otwarte z wysyłką w tym tygodniu produkcji ({{ general.week_label }}) — te same co kolumna « Zamówienie » w planie zespołu. Zaległe (data przed tym tygodniem, bez WDT) i późniejsze : osobno pod liczbą.">Zamówione<br><small class="sp-sub">tydzień {{ general.week_label }}</small></th><th class="n">Na paletach</th><th class="n">Zostaje po wysyłce</th>

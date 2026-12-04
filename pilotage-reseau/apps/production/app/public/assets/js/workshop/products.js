@@ -48,9 +48,13 @@
     function header(extra) {
         // Magazyn (/workshop/stock, /workshop/stock/mts) : tytuł widoku magazynu zamiast « Karty produktów ».
         const title = startView ? t(startView === 'stock' ? 'view.stock_title' : 'view.levels') : t('title');
-        const subtitle = startView ? t('view.warehouse_subtitle') : t('subtitle');
+        // [458] Lot F n° 17 : chaque vue du stock dit ce qu'elle montre et renvoie aux deux autres (Zapas MTS, Stany i palety).
+        const subtitle = startView ? t(startView === 'stock' ? 'view.stock_subtitle' : 'view.levels_subtitle') : t('subtitle');
+        const base = el.dataset.root || '';
+        const other = startView === 'stock' ? ['/workshop/stock', t('view.levels')] : ['/workshop/stock/mts', t('view.stock_title')];
+        const links = startView ? `<p class="at-sub mb-0">${esc(t('view.same_stock'))} <a href="${esc(base + other[0])}">${esc(other[1])}</a> · <a href="${esc(base)}/logistics/stock">${esc(t('view.pallets_link'))}</a></p>` : '';
         return `<div class="tfb-head">
-            <div><h3>${esc(title)}</h3><p class="text-muted mb-0">${esc(subtitle)}</p></div>
+            <div><h3>${esc(title)}</h3><p class="text-muted mb-0">${esc(subtitle)}</p>${links}</div>
             <div class="tfb-head-actions">${extra || ''}<button type="button" class="btn btn-outline-secondary btn-sm" data-lang-switch>${esc(t('lang_switch'))}</button></div>
         </div>`;
     }

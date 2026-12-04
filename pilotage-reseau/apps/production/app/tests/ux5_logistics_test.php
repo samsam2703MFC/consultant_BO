@@ -98,6 +98,19 @@ $check(str_contains($pw, 'function applyPrefill()') && str_contains($pw, "q.get(
 $check(str_contains($view('finances/product-margin/_clients.twig'), '/finances/price-wizard'), 'E-27 : « Ceny klientów » dit ce qui la distingue de l\'assistant');
 $check($compiles('finances/product-margin/categories.twig') && $compiles('finances/product-margin/_clients.twig'), 'vues marges compilent');
 
+// ---------------------------------------------------------------------------------------------------------------
+// Lot F n° 17 / E-31 / E-49 : trois vues du stock de produits finis reliées, titres clairs, onglets du design system.
+$sp = $view('logistics/stock_pallets.twig');
+$check(str_contains($sp, 'href="{{ root }}/workshop/stock"') && str_contains($sp, 'href="{{ root }}/workshop/stock/mts"') && str_contains($sp, 'class="at-page-tabs"') && !str_contains($sp, '.sp-tab.on'), 'F17 / E-49 : /logistics/stock → deux vues Magazyn, onglets §7.7');
+$prod = $asset('js/workshop/products.js');
+$check(str_contains($prod, '/logistics/stock">') && str_contains($prod, "'view.levels_subtitle'") && str_contains($prod, "'view.stock_subtitle'"), 'F17 : /workshop/stock et /mts → sous-titre propre et liens croisés');
+foreach (['pl', 'fr'] as $lang) {
+    $json = json_decode((string) file_get_contents($app . "/public/resources/lang/ui/{$lang}/workshop.json"), true);
+    $check(is_array($json) && isset($json['view.levels_subtitle'], $json['view.stock_subtitle'], $json['view.same_stock'], $json['view.pallets_link']), "F17 : libellés {$lang}");
+}
+$check(!str_contains($asset('css/logistics-plan.css'), 'button.on { background: var(--at-primary)'), 'E-49 : onglets du plan sans fond bordeaux');
+$check($compiles('logistics/stock_pallets.twig'), 'stock_pallets.twig compile');
+
 // Base jetable : données du véhicule et du chauffeur enregistrées par la ligne du véhicule.
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $pdo = null;
