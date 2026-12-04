@@ -60,8 +60,13 @@ const LIGNES = [
   for (const r of R) {
     if (typeof r.v[0] === 'object') {
       const t0 = r.v[0].texte;
-      r.v = r.v.map((x, i) => i === 0 ? `« ${x.titre} » · ${t0.split('\n').filter(Boolean).length} lignes de texte`
-        : x.texte === t0 ? `« ${x.titre} » · texte identique` : `« ${x.titre} » · ${x.texte.split('\n').filter((l, k) => l !== t0.split('\n')[k]).length} lignes différentes`);
+      const A = t0.split('\n').filter(Boolean), sa = new Set(A);
+      r.v = r.v.map((x, i) => {
+        if (i === 0) { return `« ${x.titre} » · en français`; }
+        if (x.texte === t0) { return `« ${x.titre} » · texte identique`; }
+        const B = x.texte.split('\n').filter(Boolean), sb = new Set(B), plus = B.filter(l => !sa.has(l)), moins = A.filter(l => !sb.has(l));
+        return `« ${x.titre} » · en partie traduit (ex. « ${moins[0] || '?'} » → « ${plus[0] || '?'} »)`;
+      });
     }
   }
   R.push({ lib: 'Le nom d’une mesure de Réseau', route: '/panel/shops/3/insights (compte du magasin)', v: ['Śr. produktów na paragon (relevé de l’audit, 11/2026)', 'non vérifiable ici : 401 par le proxy', '—'], note: true });
