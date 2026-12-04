@@ -37,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -5612,7 +5612,7 @@
     // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : ici, les sujets, la recherche, le relevé terrain.
     let h = `<div class="db-sec bm-outils"><span class="db-ong bm-choix">${[['top', 'Top 10 réseau'], ['cougnou', 'Cougnou'], ['galette', 'Galette des rois']].map(o => `<button data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}${S.bmF === 'produit' && S.bmP ? `<button class="on">${esc((bmProduits().find(x => String(x.id) === String(S.bmP)) || {}).nom || 'Produit')}</button>` : ''}</span>
       <span class="bm-cherche"><input type="search" placeholder="Aller chercher un produit…" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span>
-      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button>' : ''}</div>`;
+      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button><button class="db-btn" data-bmprix="1">Prix comparés</button>' : ''}</div>`;
     if (S.bmMsg) { h += `<div class="db-alerte bm-msg">${S.bmMsg}</div>`; }
     if (S.bmForm) { h += bmFormulaire(); }
     if (S.err[k] && !D) { return h + `<div class="db-err">Concurrence : ${esc(S.err[k])}</div>`; }
@@ -5719,6 +5719,8 @@
         <label>Promo (€)<input data-bmc="promo" inputmode="decimal" value="${esc(F.promo || '')}"></label>
         <label>Taille<input data-bmc="taille" inputmode="decimal" value="${esc(F.taille || '')}"></label>
         <label>Unité<select data-bmc="unite">${[['g', 'g'], ['kg', 'kg'], ['cm', 'cm (Ø)'], ['piece', 'pièce']].map(u => `<option value="${u[0]}" ${F.unite === u[0] ? 'selected' : ''}>${u[1]}</option>`).join('')}</select></label>
+        <label>Qualité (0 à 10)<input data-bmc="qualite" inputmode="numeric" maxlength="2" value="${esc(F.qualite || '')}" placeholder="—"></label>
+        <label class="lg">Note<input data-bmc="notes" maxlength="200" value="${esc(F.notes || '')}" placeholder="facultative : fraîcheur, présentation…"></label>
       </div><div class="bm-act"><button class="db-btn on" data-bmenv="1" ${S.bmEnvoi ? 'disabled' : ''}>${S.bmEnvoi ? 'Envoi…' : 'Poser le relevé'}</button></div></div>`;
   }
   function bmLireForm() {
@@ -5749,14 +5751,19 @@
     // Gérer les concurrents, corriger un prix relevé (04/12/2026, audit E : concurrents.js, dans TF Buddy) ; l'écran relit après.
     const bmApres = () => lireAux(cleBM(), cheminBM() + '&rafraichir=1', true);
     $.querySelectorAll('[data-bmgerer]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, apres: bmApres })));
+    $.querySelectorAll('[data-bmprix]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, vue: 'prix', apres: bmApres })));
     $.querySelectorAll('[data-bmcorr]').forEach(b => b.addEventListener('click', () => { const [o, i] = b.dataset.bmcorr.split(':').map(Number); window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, observation: o, element: i, apres: bmApres }); }));
     $.querySelectorAll('[data-bmferme]').forEach(b => b.addEventListener('click', () => { S.bmForm = null; rendre(); }));
     $.querySelectorAll('[data-bmc]').forEach(el => el.addEventListener('change', bmLireForm));
     $.querySelectorAll('[data-bmenv]').forEach(b => b.addEventListener('click', () => {
       bmLireForm(); const F = S.bmForm || {};
-      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, produitId: F.pid ? +F.pid : (($.querySelector('[data-bmc="pid"]') || {}).value || null) };
+      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, qualite: F.qualite || null, notes: F.notes || '', produitId: F.pid ? +F.pid : (($.querySelector('[data-bmc="pid"]') || {}).value || null) };
       if (F.cid) { corps.concurrentId = +F.cid; } else { corps.concurrent = { nom: F.cnom, type: F.ctype, cp: F.ccp || '' }; }
       if (!corps.nom || !(+String(corps.prix).replace(',', '.') > 0) || (!F.cid && !F.cnom)) { S.bmMsg = 'Indiquez le concurrent, le produit vu et son prix.'; rendre(); return; }
+      // Le lot 4 de la reprise (04/12/2026, audit E, confort 11) : la promo jamais au-dessus du prix, la qualité de 0 à 10, comme le panel.
+      const nb = v => +String(v).replace(',', '.'), qv = corps.qualite == null ? null : nb(corps.qualite);
+      if (corps.promo && !(nb(corps.promo) > 0 && nb(corps.promo) <= nb(corps.prix))) { S.bmMsg = 'Le prix promo : plus grand que 0 et pas plus que le prix.'; rendre(); return; }
+      if (qv != null && !(Number.isInteger(qv) && qv >= 0 && qv <= 10)) { S.bmMsg = 'La qualité : un nombre entier de 0 à 10.'; rendre(); return; }
       S.bmEnvoi = true; rendre();
       ecrire('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
         .catch(e => { S.bmMsg = '<span class="ko">Relevé refusé : ' + esc(e.message) + '</span>'; })
@@ -8084,7 +8091,7 @@
     if (!p) { return; }
     if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
     const i = S.intention; S.intention = null;
-    const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i,
+    const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i, aller: allerVers,
       onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
     p.replaceWith(el);
   }

@@ -31,8 +31,18 @@ require_once __DIR__ . '/doc_magasin.php';
  *   7. L'« Objectif du jour » du dashboard reste le budget du cockpit ; l'onglet Objectifs montre la cible de CA de TF
  *      Buddy, et dit d'où vient chacun.
  *
- * Routes (relayées par shared/public/api/index.php) : GET /dashboard/rapports/{jour, mois, objectifs} et
- * GET /dashboard/rapports/document?type=… (fichier, puis exit).
+ * Le lot 4 de la reprise (04/12/2026, audit E, confort 13 et 14) : deux onglets de plus, en lecture seule.
+ *   8. Réseau : le magasin face au réseau, mesure par mesure, au mois choisi (`/panel/shops/{s}/insights`) — le mien, la
+ *      moyenne, le leader, le rang, l'écart ; 422 de TF Buddy = moins de trois magasins, « pas assez de données ». Le
+ *      classement (`ranking`, les autres magasins par leur nom) ne sort pas du cockpit.
+ *   9. Efficacité : mois par mois sur une période (cette année, ce trimestre, 12 mois, une plage de 24 mois au plus),
+ *      `monthly-summary` de la période et de la même un an plus tôt (comme le panel) : tickets, CA, N-1, Δ d'un mois à
+ *      l'autre, détail et B2B, webshop retrait et livraison, matière, personnel, pertes, résultat ; la valorisation du
+ *      panel (CA annuel × marge nette × 4,5, et à 15 %). La position face aux objectifs n'est pas reprise : c'est
+ *      l'onglet Objectifs.
+ *
+ * Routes (relayées par shared/public/api/index.php) : GET /dashboard/rapports/{jour, mois, objectifs, reseau,
+ * efficacite} et GET /dashboard/rapports/document?type=… (fichier, puis exit).
  */
 
 const RPT_MESURES = [
@@ -211,6 +221,136 @@ function ep_rapports_objectifs(int $shop): array
     return ['ok' => true, 'mois' => $mois, 'mesures' => $M, 'resume' => $n];
 }
 
+/* ── La comparaison des magasins, l'efficacité des ventes (04/12/2026, lot 4 de la reprise, confort 13 et 14) ─────── */
+
+/** Les mesures où « plus bas, c'est mieux » (les coûts, les pertes). */
+const RPT_BAS = ['employee_cost_pct', 'material_cost_pct', 'shop_cost_pct', 'waste_pct', 'waste_cost_pct'];
+/** Le multiplicateur de la valorisation et la marge cible, ceux du panel (`revenue_dashboard.twig` : 4,5 et 15 %). */
+const RPT_VALO_X = 4.5;
+const RPT_VALO_MARGE = 0.15;
+const RPT_MOIS_MAX = 24;
+
+/** Une mesure de `insights`, sans le classement (les autres magasins n'en sortent pas, ni leur nom ni leur chiffre). */
+function rptReseauMesure(string $k, array $m): ?array
+{
+    $k = pclTexte($k);
+    if ($k === '' || !is_array($m)) { return null; }
+    $u = pclTexte($m['unit'] ?? '');
+    $unite = $u === 'currency' || $u === 'amount' ? 'amount' : ($u === 'pct' ? 'pct' : 'count');
+    $bas = in_array($k, RPT_BAS, true) || !empty($m['lower_is_better']);
+    $moi = rptM($m['your_value'] ?? null); $moy = rptM($m['network_avg'] ?? null);
+    $ecart = rptM($m['delta'] ?? null) ?? ($moi !== null && $moy !== null ? round($moi - $moy, 2) : null);
+    $ecartPct = is_numeric($m['delta_pct'] ?? null) ? round((float) $m['delta_pct'], 1) : ($ecart !== null && $moy ? round($ecart / abs($moy) * 100, 1) : null);
+    return ['cle' => $k, 'nom' => (RPT_MESURES[$k][0] ?? null) ?: (pclTexte($m['label'] ?? '') ?: $k), 'unite' => $unite, 'bas' => $bas,
+        'moi' => $moi, 'moyenne' => $moy, 'leader' => rptM($m['leader_value'] ?? null),
+        'rang' => is_numeric($m['your_rank'] ?? null) ? (int) $m['your_rank'] : null, 'sur' => is_numeric($m['total_count'] ?? null) ? (int) $m['total_count'] : null,
+        'ecart' => $ecart, 'ecartPct' => $ecartPct,
+        // Moins bien que la moyenne : au-dessus pour un coût, en dessous pour le reste.
+        'moinsBien' => $ecart !== null && abs($ecart) >= 0.005 ? ($bas ? $ecart > 0 : $ecart < 0) : false];
+}
+
+/** GET /dashboard/rapports/reseau?mois=YYYY-MM : le magasin face au réseau (`/panel/shops/{s}/insights`). */
+function ep_rapports_reseau(int $shop): array
+{
+    $mois = rptMois($_GET['mois'] ?? '') ?? (isset($_GET['mois']) ? null : substr(rptAujourdhui(), 0, 7));
+    if ($mois === null) { http_response_code(400); return ['error' => 'un mois passé ou ce mois-ci, AAAA-MM']; }
+    [$d, $r] = achLire('/panel/shops/' . $shop . '/insights?' . http_build_query(['year' => (int) substr($mois, 0, 4), 'month' => (int) substr($mois, 5, 2)]), 30);
+    // 422 : moins de trois magasins ont des chiffres ce mois-là ; TF Buddy ne compare pas.
+    if ($d === null && (int) ($r['code'] ?? 0) === 422) { return ['ok' => true, 'mois' => $mois, 'insuffisant' => true, 'magasins' => null, 'mesures' => []]; }
+    if ($d === null) { return rptRefus($r, 'la comparaison des magasins'); }
+    $D = achObjet($d) ?? [];
+    $M = [];
+    foreach ((array) ($D['metrics'] ?? []) as $k => $m) { if (is_array($m) && ($x = rptReseauMesure((string) $k, $m)) !== null) { $M[] = $x; } }
+    $ordre = array_flip(['revenue', 'transactions_count', 'avg_ticket', 'b2b_clients_count', 'net_margin_pct', 'material_cost_pct', 'employee_cost_pct', 'shop_cost_pct', 'waste_pct']);
+    usort($M, static fn ($a, $b) => ($ordre[$a['cle']] ?? 99) <=> ($ordre[$b['cle']] ?? 99));
+    return ['ok' => true, 'mois' => $mois, 'insuffisant' => $M === [], 'magasins' => is_numeric($D['shop_count'] ?? null) ? (int) $D['shop_count'] : null, 'mesures' => $M];
+}
+
+/** Un mois de `monthly-summary` : les chiffres de l'efficacité des ventes ; null sans période. */
+function rptMoisVentes(array $r): ?array
+{
+    $p = substr(pclTexte($r['period'] ?? $r['month'] ?? $r['year_month'] ?? ''), 0, 7);
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $p)) { return null; }
+    $ca = rptM($r['total_sales'] ?? null) ?? 0.0; $b2b = rptM($r['b2b_total_sales'] ?? null) ?? 0.0;
+    return ['mois' => $p, 'ca' => $ca, 'tva' => rptM($r['total_tax'] ?? null) ?? 0.0, 'tickets' => (int) ($r['transactions_count'] ?? 0),
+        'ticketsJour' => rptM($r['avg_transactions_count'] ?? null), 'panier' => rptM($r['avg_ticket_value'] ?? null), 'produitsTicket' => rptM($r['avg_products_per_transaction'] ?? null),
+        'b2b' => $b2b, 'detail' => round($ca - $b2b, 2), 'b2bTickets' => (int) ($r['b2b_transactions_count'] ?? 0), 'b2bClients' => (int) ($r['b2b_unique_clients_count'] ?? 0),
+        'webRetrait' => ['n' => (int) ($r['webshop_pickup_count'] ?? 0), 'ca' => rptM($r['webshop_pickup_sales'] ?? null) ?? 0.0],
+        'webLivraison' => ['n' => (int) ($r['webshop_delivery_count'] ?? 0), 'ca' => rptM($r['webshop_delivery_sales'] ?? null) ?? 0.0],
+        // Le coût matière inconnu (une recette sans coût) : null, comme au panel (« — »), et la marge avec lui.
+        'matiere' => ($r['material_cost'] ?? null) === null ? null : rptM($r['material_cost_share'] ?? null),
+        'personnel' => rptM($r['employee_cost_share'] ?? null), 'frais' => rptM($r['shop_cost_share'] ?? null),
+        'pertes' => rptM($r['waste_cost_share'] ?? null), 'pertesMontant' => rptM($r['waste_cost'] ?? null),
+        'net' => rptM($r['net_income'] ?? null), 'marge' => rptM($r['profit_margin'] ?? null)];
+}
+
+/** Un mois décalé de n mois. */
+function rptMoisPlus(string $m, int $n): string { return (new DateTimeImmutable($m . '-01'))->modify(($n >= 0 ? '+' : '') . $n . ' months')->format('Y-m'); }
+
+/**
+ * La valorisation du panel : CA annuel (moyenne des mois complets × 12) × marge nette (résultat net ÷ CA hors TVA) × 4,5 ;
+ * à côté, la même à 15 % de marge. Il faut trois mois complets (le mois en cours n'en est pas un) ; un mois dont TF Buddy
+ * ne connaît pas le résultat (coût matière incomplet) est laissé de côté, là où le panel renonce à toute la valorisation.
+ */
+function rptValorisation(array $L, string $moisEnCours): array
+{
+    $P = array_values(array_filter($L, static fn ($x) => $x['ca'] > 0 && $x['mois'] < $moisEnCours && ($x['net'] ?? null) !== null));
+    $n = count($P);
+    if ($n < 3) { return ['ok' => false, 'mois' => $n, 'raison' => 'trois mois complets au moins, au résultat connu de TF Buddy']; }
+    $ca = array_sum(array_column($P, 'ca')); $ht = $ca - array_sum(array_column($P, 'tva'));
+    if ($ht <= 0) { return ['ok' => false, 'mois' => $n, 'raison' => 'pas de chiffre d’affaires']; }
+    $annuel = $ca / $n * 12; $marge = array_sum(array_column($P, 'net')) / $ht;
+    return ['ok' => true, 'mois' => $n, 'caAnnuel' => round($annuel, 2), 'marge' => round($marge * 100, 1), 'valeur' => round($annuel * $marge * RPT_VALO_X, 0),
+        'cible' => round($annuel * RPT_VALO_MARGE * RPT_VALO_X, 0), 'margeCible' => RPT_VALO_MARGE * 100, 'multiple' => RPT_VALO_X];
+}
+
+/**
+ * GET /dashboard/rapports/efficacite?du=YYYY-MM&au=YYYY-MM : l'efficacité des ventes mois par mois (`monthly-summary` de
+ * la période et de la même période un an plus tôt, comme le panel) ; la valorisation. Au plus 24 mois.
+ */
+function ep_rapports_efficacite(int $shop): array
+{
+    $ce = substr(rptAujourdhui(), 0, 7);
+    $du = isset($_GET['du']) ? rptMois($_GET['du']) : substr($ce, 0, 4) . '-01';
+    $au = isset($_GET['au']) ? rptMois($_GET['au']) : $ce;
+    if ($du === null || $au === null) { http_response_code(400); return ['error' => 'deux mois passés ou ce mois-ci, AAAA-MM']; }
+    if ($du > $au) { http_response_code(400); return ['error' => 'le mois de début vient après celui de fin']; }
+    $n = ((int) substr($au, 0, 4) - (int) substr($du, 0, 4)) * 12 + (int) substr($au, 5, 2) - (int) substr($du, 5, 2) + 1;
+    if ($n > RPT_MOIS_MAX) { http_response_code(400); return ['error' => 'une période d’au plus ' . RPT_MOIS_MAX . ' mois']; }
+    $q = static fn (string $a, string $b): string => '/shops/' . $shop . '/statistics/monthly-summary?' . http_build_query(['date_from' => $a, 'date_to' => $b]);
+    $R = achParallele(['n' => $q($du, $au), 'n1' => $q(rptMoisPlus($du, -12), rptMoisPlus($au, -12))], 40);
+    if ($R['n'] === null) { [, $r] = achLire($q($du, $au), 40); return rptRefus($r, 'les ventes mois par mois'); }
+    $lire = static function ($d): array { $o = []; foreach (achListe($d) as $x) { if (($m = rptMoisVentes($x)) !== null) { $o[$m['mois']] = $m; } } return $o; };
+    $N = $lire($R['n']); $N1 = $R['n1'] === null ? null : $lire($R['n1']);
+    $L = []; $avant = null;
+    for ($m = $du; $m <= $au; $m = rptMoisPlus($m, 1)) {
+        $x = $N[$m] ?? null;
+        $p = $N1 === null ? null : ($N1[rptMoisPlus($m, -12)] ?? null);
+        $ligne = ($x ?? ['mois' => $m, 'ca' => 0.0, 'vide' => true]) + [
+            'n1' => $p !== null && $p['ca'] > 0 ? $p['ca'] : null,
+            // Le mois en cours n'est pas comparé (une partie du mois face au mois entier) : ni à N-1, ni au mois d'avant.
+            'n1Pct' => $m !== $ce && $x !== null && $p !== null && $p['ca'] > 0 && $x['ca'] > 0 ? round(($x['ca'] - $p['ca']) / $p['ca'] * 100, 1) : null,
+            'mmPct' => $m !== $ce && $x !== null && $avant !== null && $avant > 0 && $x['ca'] > 0 ? round(($x['ca'] - $avant) / $avant * 100, 1) : null,
+            'enCours' => $m === $ce];
+        $L[] = $ligne;
+        $avant = $x['ca'] ?? null;
+    }
+    $P = array_values(array_filter($L, static fn ($x) => empty($x['vide']) && $x['ca'] > 0));
+    $ca = array_sum(array_column($P, 'ca')); $tk = array_sum(array_column($P, 'tickets'));
+    $caN1 = 0.0; $n1Compare = 0;
+    foreach ($P as $x) { if ($x['n1Pct'] !== null) { $caN1 += $x['n1']; $n1Compare++; } }
+    $caComp = array_sum(array_map(static fn ($x) => $x['n1Pct'] !== null ? $x['ca'] : 0.0, $P));
+    $net = array_sum(array_map(static fn ($x) => (float) ($x['net'] ?? 0), $P)); $ht = $ca - array_sum(array_column($P, 'tva'));
+    $netConnu = $P !== [] && !in_array(null, array_column($P, 'net'), true);
+    return ['ok' => true, 'du' => $du, 'au' => $au, 'mois' => $L, 'n1Lu' => $N1 !== null,
+        'total' => ['ca' => round($ca, 2), 'tickets' => $tk, 'panier' => $tk > 0 ? round($ca / $tk, 2) : null, 'b2b' => round(array_sum(array_column($P, 'b2b')), 2),
+            'net' => $netConnu ? round($net, 2) : null, 'marge' => $netConnu && $ht > 0 ? round($net / $ht * 100, 1) : null,
+            'pertes' => $ca > 0 ? round(array_sum(array_map(static fn ($x) => (float) ($x['pertesMontant'] ?? 0), $P)) / $ca * 100, 1) : null,
+            // Face à N-1 : sur les mois que les deux années ont.
+            'n1Pct' => $n1Compare > 0 && $caN1 > 0 ? round(($caComp - $caN1) / $caN1 * 100, 1) : null, 'n1Mois' => $n1Compare],
+        'valorisation' => rptValorisation($L, $ce)];
+}
+
 /* ── Les fichiers ───────────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** Les fichiers de TF Buddy : type → [chemin, nom, format]. Null : type inconnu ou dates refusées (l'erreur dans $err). */
@@ -360,10 +500,11 @@ function rptDocObjectifs(array $M, array $m, string $mois): string
 function rptRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/rapports/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/rapports/(jour|mois|objectifs)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/rapports/(jour|mois|objectifs|reseau|efficacite)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
-        return match ($m[1]) { 'jour' => ep_rapports_jour($shop), 'mois' => ep_rapports_mois($shop), 'objectifs' => ep_rapports_objectifs($shop) };
+        return match ($m[1]) { 'jour' => ep_rapports_jour($shop), 'mois' => ep_rapports_mois($shop), 'objectifs' => ep_rapports_objectifs($shop),
+            'reseau' => ep_rapports_reseau($shop), 'efficacite' => ep_rapports_efficacite($shop) };
     }
     http_response_code(404);
     return ['error' => 'route inconnue'];

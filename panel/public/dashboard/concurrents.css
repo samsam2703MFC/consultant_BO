@@ -34,8 +34,18 @@
 .cnq-sp{flex:1}
 .cnq-conf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .cnq-pied{font-size:12px}
+/* Le lot 4 (04/12/2026) : les onglets du tiroir, « Nouveau relevé », la qualité et la note d'un prix, « Prix comparés » */
+.cnq-ong{margin:0}
+.cnq-form-nv p.lg{grid-column:1/-1;font-size:12px}
+.cnq-form-el label.lg2{grid-column:span 2}
+.cnq-barre{flex-wrap:wrap}
+.cnq-barre label{display:flex;align-items:center;gap:6px;font-size:12px}
+.cnq-barre .input{padding:6px 9px;font-size:12.5px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;color:var(--ink)}
+.cnq-q{min-width:180px}
+.cnq-on{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+.cnq-obs .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 body:has(.cnq-tir) .mb-tabs{display:none}
-@media (max-width:640px){.cnq-tir{padding:18px 16px 26px}.cnq-form,.cnq-form-el{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.cnq-tir{padding:18px 16px 26px}.cnq-form,.cnq-form-el{grid-template-columns:minmax(0,1fr)}.cnq-form-el label.lg2{grid-column:auto}}
 @media print{.cnq-fond,.cnq-tir{display:none}}
 /* « corriger » sur une ligne de relevé de la page Concurrence (dashboard.js) : un lien, pas un bouton encadré */
 button[data-bmcorr]{background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--muted-2);text-decoration:underline;text-underline-offset:2px;cursor:pointer}

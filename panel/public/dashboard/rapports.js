@@ -8,13 +8,20 @@
  *   - VENTES ET MARGE : du… au…, le PDF et le CSV de TF Buddy ;
  *   - OBJECTIFS : les mesures du mois (ce qui dépend du magasin, ce que le réseau fixe), le réalisé, les trois seuils, le
  *     niveau, le mois d'avant et la tendance ; le PDF (composé) et le CSV. Le magasin ne les change pas.
+ * Le lot 4 de la reprise (04/12/2026, audit E, confort 13, 14, 15) :
+ *   - EFFICACITÉ : mois par mois sur une période (cette année, ce trimestre, 12 mois, une plage) : tickets, CA et N-1,
+ *     Δ d'un mois à l'autre, B2B, webshop, panier, matière, personnel, pertes, résultat ; la valeur estimée du magasin ;
+ *   - RÉSEAU : le magasin face au réseau au mois choisi (le mien, la moyenne, le meilleur, le rang, l'écart), sans le
+ *     classement des autres magasins ;
+ *   - les corrections d'un jour (Jour) et chaque correction faite plus tard (Mois) mènent à Caisse › Corrections
+ *     (`aller('caisse', {onglet: 'corrections', mois, jour | correction, numero})`).
  * Rien ne s'écrit ; rien au rail ; rien au téléphone. Tout se lit dans TF Buddy (panel/src/rapports_tfb.php :
- * GET /dashboard/rapports/{jour, mois, objectifs}, GET /dashboard/rapports/document?type=…). Les rapports de ventes
+ * GET /dashboard/rapports/{jour, mois, objectifs, reseau, efficacite}, GET /dashboard/rapports/document?type=…). Les rapports de ventes
  * s'ouvrent sans le compte du magasin ; les objectifs le demandent (tfb-magasin.js). Les classes de mise en page sont
  * celles de la Caisse (caisse.css, .cai-*), plus rapports.css (.rpt-*). Sobre : pas de badge, la couleur du texte dit
  * l'état (vert atteint, ocre moyen ou faible, bordeaux manqué, gris sans objectif).
  *
- * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet})` rend l'élément du module, gardé d'un rendu à l'autre ;
+ * `window.DashRapports.racine(shop, {apiBase, onglet, onOnglet, aller, intention})` rend l'élément du module, gardé d'un rendu à l'autre ;
  * `relire()` relit l'onglet ouvert.
  */
 (function () {
@@ -35,12 +42,13 @@
   const jours = (du, au) => Math.round((new Date(au + 'T12:00:00') - new Date(du + 'T12:00:00')) / 86400000) + 1;
   const pl = (n, un, plusieurs) => Math.abs(n) > 1 ? plusieurs : un;
   const JOURS_MAX = 366;
-  const ONGLETS = [['jour', 'Jour'], ['mois', 'Mois'], ['periode', 'Période'], ['marge', 'Ventes et marge'], ['objectifs', 'Objectifs']];
+  const ONGLETS = [['jour', 'Jour'], ['mois', 'Mois'], ['periode', 'Période'], ['marge', 'Ventes et marge'], ['efficacite', 'Efficacité'], ['objectifs', 'Objectifs'], ['reseau', 'Réseau']];
   const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
   const NIV = { good: 'cai-ok', medium: 'cai-att', medium_bad: 'cai-att', bad: 'cai-ko', no_target: 'cai-faible', no_data: 'cai-faible' };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null,
-    D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false };
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null,
+    D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false,
+    rmois: null, edu: null, eau: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -59,11 +67,15 @@
     jour: (d, f) => lire('j|' + d, '/dashboard/rapports/jour', { date: d }, f),
     mois: (m, f) => lire('m|' + m, '/dashboard/rapports/mois', { mois: m }, f),
     objectifs: (m, f) => lire('o|' + m, '/dashboard/rapports/objectifs', { mois: m }, f),
+    reseau: (m, f) => lire('r|' + m, '/dashboard/rapports/reseau', { mois: m }, f),
+    efficacite: (du, au, f) => lire('e|' + du + '|' + au, '/dashboard/rapports/efficacite', { du, au }, f),
   };
   function charger(force) {
     if (st.onglet === 'jour') { return R.jour(st.date, force); }
     if (st.onglet === 'mois') { return R.mois(st.mois, force); }
     if (st.onglet === 'objectifs') { return R.objectifs(st.omois, force); }
+    if (st.onglet === 'reseau') { return R.reseau(st.rmois, force); }
+    if (st.onglet === 'efficacite') { return moisOk(st.edu, st.eau)[0] ? R.efficacite(st.edu, st.eau, force) : Promise.resolve(); }
     return Promise.resolve();
   }
 
@@ -108,7 +120,7 @@
       : (D && (D.texte || D.motif || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
     const connecter = !!(D && D.refus);
     return C.refus(C.maj(texte), connecter, `
-      ${connecter ? '<p class="cai-aide">Les rapports de ventes, eux, s’ouvrent sans ce compte. Les objectifs se fixent dans TF Buddy par le consultant ou le réseau.</p>' : ''}`);
+      ${connecter ? `<p class="cai-aide">Les rapports de ventes, eux, s’ouvrent sans ce compte.${/objectifs/.test(quoi) ? ' Les objectifs se fixent dans TF Buddy par le consultant ou le réseau.' : ''}</p>` : ''}`);
   }
   function pret(cle, quoi) {
     const D = st.D[cle];
@@ -169,7 +181,9 @@
     const [D, vide] = pret('j|' + d, 'le résumé du jour');
     if (!D) { return tete(choixJour()) + fic + vide; }
     const C = D.corrections;
-    return tete(choixJour()) + phrase(C, 'le ' + nom) + fic + (C ? `<div class="rpt-2"><div>${tableCorrections(C)}</div><div class="cai-col">${titre('Par mode de remboursement')}${tableModes(C)}</div></div>` : '');
+    // Les corrections faites ce jour-là, dans Caisse › Corrections (lot 4, confort 15 ; le panel : `created_from = created_to`).
+    const voir = C && (C.nCreees || C.nAnnulees) && st.aller ? `<p class="cai-aide rpt-lien"><button type="button" class="linklike" data-act="corr-jour">Voir les corrections faites ce jour-là</button> dans Caisse › Corrections</p>` : '';
+    return tete(choixJour()) + phrase(C, 'le ' + nom) + voir + fic + (C ? `<div class="rpt-2"><div>${tableCorrections(C)}</div><div class="cai-col">${titre('Par mode de remboursement')}${tableModes(C)}</div></div>` : '');
   }
 
   /* ── Mois ───────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -190,7 +204,8 @@
     const sous = T.n ? `${T.n} ${pl(T.n, 'correction', 'corrections')} : ${sg(T.creees, 'cai-ko')} créées, ${sg(T.annulees, 'cai-ok')} annulées, effet net ${sg(T.effet, T.effet > 0 ? 'cai-ok' : 'cai-ko')}` : '';
     if (!T.lignes.length) { return titre('Corrections faites plus tard', sous) + `<div class="cai-vide card">Aucune vente de ${esc(nom)} n’a été corrigée après coup.</div>`; }
     const voir = st.tard ? T.lignes : T.lignes.slice(0, 8);
-    const lignes = voir.map(x => `<tr><td>${esc(x.numero)}${x.ticket ? `<span class="sub">ticket ${esc(x.ticket)}</span>` : ''}</td><td>${fDA(x.vente)}</td><td>${fDA(x.correction)}${x.annulation ? `<span class="sub cai-ok">annulée le ${fDA(x.annulation)}</span>` : ''}</td>
+    const num = x => st.aller && x.id && x.correction ? `<button type="button" class="linklike" data-act="corr" data-id="${x.id}" data-mois="${esc(x.correction.slice(0, 7))}" data-num="${esc(x.numero)}" title="Ouvrir dans Caisse › Corrections">${esc(x.numero)}</button>` : esc(x.numero);
+    const lignes = voir.map(x => `<tr><td>${num(x)}${x.ticket ? `<span class="sub">ticket ${esc(x.ticket)}</span>` : ''}</td><td>${fDA(x.vente)}</td><td>${fDA(x.correction)}${x.annulation ? `<span class="sub cai-ok">annulée le ${fDA(x.annulation)}</span>` : ''}</td>
       <td class="num">${sg(x.creee, 'cai-ko')}</td><td class="num">${sg(x.annulee, 'cai-ok')}</td><td class="num">${sg(x.effet, x.effet > 0 ? 'cai-ok' : 'cai-ko')}</td></tr>`).join('');
     const plus = T.lignes.length > voir.length ? `<tr><td colspan="6" class="cai-plus"><button type="button" class="linklike" data-act="tard">Voir les ${T.lignes.length} corrections</button></td></tr>` : '';
     return titre('Corrections faites plus tard', sous + ' · elles changent les chiffres du mois après sa clôture')
@@ -249,7 +264,7 @@
 
   /* ── Objectifs ──────────────────────────────────────────────────────────────────────────────────────────────── */
   /** Une valeur dans son unité : %, € (2 décimales sous 1000 €), nombre. */
-  const val = (v, u) => v == null ? '—' : u === 'pct' ? nf(v, 1) + ' %' : u === 'amount' ? (Math.abs(v) < 1000 ? fE(v) : nf(v, 0) + ' €') : nf(v, 0);
+  const val = (v, u) => v == null ? '—' : u === 'pct' ? nf(v, 1) + ' %' : u === 'pts' ? nf(v, 1) + ' pt' : u === 'amount' ? (Math.abs(v) < 1000 ? fE(v) : nf(v, 0) + ' €') : nf(v, 0);
   function seuils(x) {
     if (!x.seuils) { return '<span class="cai-faible">aucun</span>'; }
     const s = x.bas ? '≤' : '≥';
@@ -281,6 +296,83 @@
       + (res2.length ? titre('Ce que le réseau fixe') + tableMesures(res2) : '') + note;
   }
 
+  /* ── Efficacité (lot 4, confort 14) ───────────────────────────────────────────────────────────────────────── */
+  const MOIS_MAX = 24;
+  const nMois = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)) + 1;
+  /** Deux mois : [ok, texte de l'erreur]. Contrôlés comme au serveur. */
+  function moisOk(a, b) {
+    if (!/^\d{4}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}$/.test(b || '')) { return [false, 'Choisissez deux mois.']; }
+    if (a > b) { return [false, 'Le mois de début vient après celui de fin.']; }
+    if (b > AUJ().slice(0, 7)) { return [false, 'La période ne peut pas finir dans le futur.']; }
+    if (nMois(a, b) > MOIS_MAX) { return [false, `Une période d’au plus ${MOIS_MAX} mois.`]; }
+    return [true, ''];
+  }
+  function periodesEff() {
+    const m0 = AUJ().slice(0, 7), t = Math.floor((+m0.slice(5, 7) - 1) / 3) * 3 + 1;
+    const l = [['Cette année', m0.slice(0, 4) + '-01', m0], ['Ce trimestre', m0.slice(0, 4) + '-' + String(t).padStart(2, '0'), m0], ['12 mois', moisDecale(m0, -11), m0]];
+    // Pas deux raccourcis pour la même période (en décembre, « 12 mois » est « Cette année » ; en janvier, le trimestre aussi).
+    return l.filter(([, a], i) => l.findIndex(([, b]) => b === a) === i);
+  }
+  const pc = (v, d) => v == null ? '<span class="cai-faible">—</span>' : nf(v, d == null ? 1 : d) + ' %';
+  const dlt = v => v == null ? '<span class="cai-faible">—</span>' : `<span class="${v < 0 ? 'cai-ko' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Math.abs(v), 1)} %</span>`;
+  const eur0 = v => v == null ? '—' : nf(v, 0) + ' €';
+  function pageEfficacite() {
+    const [ok, e] = moisOk(st.edu, st.eau);
+    const racc = `<span class="rpt-racc">${periodesEff().map(([l, a, b]) => `<button type="button" class="linklike${st.edu === a && st.eau === b ? ' rpt-on' : ''}" data-act="eper" data-du="${a}" data-au="${b}">${l}</button>`).join(' · ')}</span>`;
+    const outils = racc + `<label class="field cai-champ">Du <input type="month" class="cai-date" data-champ="edu" value="${esc(st.edu)}" max="${AUJ().slice(0, 7)}"></label>`
+      + `<label class="field cai-champ">au <input type="month" class="cai-date" data-champ="eau" value="${esc(st.eau)}" max="${AUJ().slice(0, 7)}"></label>`;
+    if (!ok) { return tete(outils) + `<div class="cai-vide card cai-ko">${esc(e)}</div>`; }
+    const [D, vide] = pret('e|' + st.edu + '|' + st.eau, 'les ventes mois par mois');
+    if (!D) { return tete(outils) + vide; }
+    const T = D.total, V = D.valorisation, nom = st.edu === st.eau ? fM(st.edu) : `${fM(st.edu)} → ${fM(st.eau)}`;
+    if (!T.ca) { return tete(outils) + `<div class="cai-vide card">TF Buddy n’a pas de ventes pour ${esc(nom)}.</div>`; }
+    const res = resume(`${esc(nom.charAt(0).toUpperCase() + nom.slice(1))} : <b>${eur0(T.ca)}</b> TTC${T.n1Pct != null ? ` (${dlt(T.n1Pct)} face à l’an dernier${T.n1Mois > 1 ? ', sur ' + T.n1Mois + ' mois' : ''})` : ''}, ${nf(T.tickets)} tickets, panier ${fE(T.panier)}`
+      + `${T.b2b ? `, B2B ${pc(T.b2b / T.ca * 100, 0)}` : ''}${T.pertes != null ? `, pertes ${pc(T.pertes)}` : ''}${T.marge != null ? `, marge nette <span class="${T.marge < 0 ? 'cai-ko' : ''}">${pc(T.marge)}</span>` : ''}.`);
+    const valo = V.ok ? (V.valeur > 0
+      ? `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <b>${eur0(V.valeur)}</b> (CA annuel ${eur0(V.caAnnuel)} × marge nette ${pc(V.marge)} × ${nf(V.multiple, 1)}, sur ${V.mois} mois complets) ; à ${nf(V.margeCible, 0)} % de marge : ${eur0(V.cible)}. La méthode du panel TF Buddy, une estimation.</p>`
+      : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
+      : `<p class="cai-aide rpt-valo">La valeur estimée du magasin demande ${esc(V.raison)}${V.mois ? ` (${V.mois} sur cette période)` : ''}.</p>`;
+    const lignes = D.mois.map(x => {
+      const lib = `${esc(fM(x.mois))}${x.enCours ? '<span class="sub">en cours</span>' : ''}`;
+      if (x.vide) { return `<tr class="cai-faible"><td>${lib}</td><td colspan="10">pas de ventes${x.n1 != null ? ` · l’an dernier ${eur0(x.n1)}` : ''}</td></tr>`; }
+      const web = x.webRetrait.n || x.webLivraison.n ? `${x.webRetrait.n} · ${x.webLivraison.n}<span class="sub">${eur0(x.webRetrait.ca + x.webLivraison.ca)}</span>` : '<span class="cai-faible">—</span>';
+      const b2b = x.b2b ? `${eur0(x.b2b)}<span class="sub">${x.b2bClients} clients</span>` : '<span class="cai-faible">—</span>';
+      return `<tr><td>${lib}</td><td class="num">${nf(x.tickets)}<span class="sub">${x.ticketsJour != null ? nf(x.ticketsJour, 0) + ' / jour' : ''}</span></td>
+        <td class="num"><b>${eur0(x.ca)}</b><span class="sub">${x.mmPct != null ? dlt(x.mmPct) : ''}</span></td>
+        <td class="num">${x.n1 != null ? eur0(x.n1) : '<span class="cai-faible">—</span>'}<span class="sub">${dlt(x.n1Pct)}</span></td>
+        <td class="num">${b2b}</td><td class="num">${web}</td>
+        <td class="num">${fE(x.panier)}<span class="sub">${x.produitsTicket != null ? nf(x.produitsTicket, 1) + ' art.' : ''}</span></td>
+        <td class="num"${x.matiere == null ? ' title="Une recette sans coût : TF Buddy ne calcule pas le coût matière de ce mois."' : ''}>${pc(x.matiere)}</td><td class="num">${pc(x.personnel)}</td><td class="num">${pc(x.pertes)}</td>
+        <td class="num">${x.net == null ? '<span class="cai-faible">—</span>' : `<span class="${x.net < 0 ? 'cai-ko' : ''}">${eur0(x.net)}</span><span class="sub">${pc(x.marge)}</span>`}</td></tr>`;
+    }).join('');
+    const tot = D.mois.filter(x => !x.vide).length > 1 ? `<tr class="cai-tot"><td>Total</td><td class="num">${nf(T.tickets)}</td><td class="num">${eur0(T.ca)}</td><td class="num">${dlt(T.n1Pct)}</td><td class="num">${T.b2b ? eur0(T.b2b) : '—'}</td><td></td><td class="num">${fE(T.panier)}</td><td></td><td></td><td class="num">${pc(T.pertes)}</td>
+      <td class="num">${T.net == null ? '—' : `<span class="${T.net < 0 ? 'cai-ko' : ''}">${eur0(T.net)}</span><span class="sub">${pc(T.marge)}</span>`}</td></tr>` : '';
+    const table = carte(`<table class="rpt-eff"><thead><tr><th>Mois</th><th class="num">Tickets</th><th class="num" title="Sous le CA : l’écart au mois d’avant">CA TTC</th><th class="num">L’an dernier</th><th class="num">B2B</th><th class="num" title="Commandes du webshop : retrait · livraison">Webshop</th>
+      <th class="num">Panier</th><th class="num">Matière</th><th class="num">Personnel</th><th class="num">Pertes</th><th class="num">Résultat</th></tr></thead><tbody>${lignes}${tot}</tbody></table>`);
+    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy, mois par mois, et le même mois un an plus tôt ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière, personnel et pertes en part du CA (la matière sur le CA hors TVA) ; le résultat et la marge nette sont ceux de TF Buddy. Webshop : commandes retirées · livrées. La position face aux objectifs est dans l’onglet Objectifs ; le budget du cockpit, dans Les chiffres › Année.</p>`;
+    return tete(outils) + res + valo + table + note;
+  }
+
+  /* ── Réseau (lot 4, confort 13) ─────────────────────────────────────────────────────────────────────────────── */
+  function pageReseau() {
+    const m = st.rmois, outils = choixMois('rmois', m);
+    const [D, vide] = pret('r|' + m, 'la comparaison des magasins');
+    if (!D) { return tete(outils) + vide; }
+    if (D.insuffisant) { return tete(outils) + `<div class="cai-vide card">Pas assez de données pour ${esc(fM(m))} : TF Buddy compare à partir de trois magasins qui ont leurs chiffres.</div>`; }
+    const M = D.mesures, moins = M.filter(x => x.moinsBien);
+    const enCours = m === AUJ().slice(0, 7);
+    const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))}${D.magasins ? ` : ${D.magasins} magasins comparés par TF Buddy` : ''}. `
+      + (moins.length ? `<span class="cai-ko">${moins.length} ${pl(moins.length, 'mesure', 'mesures')} moins bien que la moyenne</span> : ${moins.map(x => esc(x.nom.toLowerCase())).join(', ')}.` : 'Au moins aussi bien que la moyenne partout.')
+      + (enCours ? ' Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous.' : ''));
+    const ec = x => x.ecart == null ? '<span class="cai-faible">—</span>'
+      : `<span class="${x.moinsBien ? 'cai-ko' : ''}">${x.ecart > 0 ? '+ ' : x.ecart < 0 ? '− ' : ''}${val(Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
+    const lignes = M.map(x => `<tr><td>${esc(x.nom)}<span class="sub">${x.bas ? 'plus bas, c’est mieux' : 'plus haut, c’est mieux'}</span></td>
+      <td class="num rpt-real">${val(x.moi, x.unite)}</td><td class="num">${val(x.moyenne, x.unite)}</td><td class="num">${val(x.leader, x.unite)}</td>
+      <td class="num">${x.rang != null ? `${x.rang}<span class="cai-faible"> sur ${x.sur != null ? x.sur : '—'}</span>` : '<span class="cai-faible">—</span>'}</td><td class="num">${ec(x)}</td></tr>`).join('');
+    return tete(outils) + res + carte(`<table><thead><tr><th>Mesure</th><th class="num">Mon magasin</th><th class="num">Moyenne du réseau</th><th class="num">Le meilleur</th><th class="num">Rang</th><th class="num">Écart à la moyenne</th></tr></thead><tbody>${lignes}</tbody></table>`)
+      + `<p class="cai-aide rpt-note">Les chiffres du réseau sont ceux que TF Buddy calcule ; les autres magasins ne sont pas nommés ici, seuls la moyenne et le meilleur chiffre sont montrés. Le rang : 1, le meilleur.</p>`;
+  }
+
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
   let rend = false;
   function rendre() {
@@ -289,7 +381,8 @@
     try {
       const actif = document.activeElement;
       const champ = actif && st.el.contains(actif) && actif.dataset && actif.dataset.champ ? actif.dataset.champ : null;
-      const corps = st.onglet === 'mois' ? pageMois() : st.onglet === 'periode' ? pagePeriode() : st.onglet === 'marge' ? pageMarge() : st.onglet === 'objectifs' ? pageObjectifs() : pageJour();
+      const corps = st.onglet === 'mois' ? pageMois() : st.onglet === 'periode' ? pagePeriode() : st.onglet === 'marge' ? pageMarge() : st.onglet === 'objectifs' ? pageObjectifs()
+        : st.onglet === 'efficacite' ? pageEfficacite() : st.onglet === 'reseau' ? pageReseau() : pageJour();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai rpt">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"]`) : null;
@@ -318,6 +411,10 @@
       case 'mpas': { const c = a.dataset.champ2, m = moisDecale(st[c], +v); if (m <= AUJ().slice(0, 7)) { st[c] = m; st.msg = null; st.tard = false; rendre(); charger(false); } break; }
       case 'racc': st[a.dataset.a] = a.dataset.du; st[a.dataset.b] = a.dataset.au; st.msg = null; rendre(); break;
       case 'tard': st.tard = true; rendre(); break;
+      case 'eper': st.edu = a.dataset.du; st.eau = a.dataset.au; st.msg = null; rendre(); charger(false); break;
+      // Vers Caisse › Corrections (lot 4, confort 15) : les corrections faites ce jour-là, ou une correction faite plus tard.
+      case 'corr-jour': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.date.slice(0, 7), jour: st.date }); } break;
+      case 'corr': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: a.dataset.mois, correction: +a.dataset.id, numero: a.dataset.num || '' }); } break;
       case 'fichier': { let prm = {}; try { prm = JSON.parse(a.dataset.prm || '{}'); } catch (e) { prm = {}; } fichier(a.dataset.type, prm, a.dataset.titre || 'Rapport'); break; }
     }
   }
@@ -326,19 +423,21 @@
     if (!c || ev.type !== 'change') { return; }
     const val = t.value;
     if (c === 'date') { if (/^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.date = val; st.msg = null; rendre(); R.jour(val); } return; }
-    if (c === 'mois' || c === 'omois') { if (/^\d{4}-\d{2}$/.test(val) && val <= AUJ().slice(0, 7)) { st[c] = val; st.msg = null; st.tard = false; rendre(); charger(false); } return; }
+    if (c === 'edu' || c === 'eau') { if (/^\d{4}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); charger(false); } return; }
+    if (c === 'mois' || c === 'omois' || c === 'rmois') { if (/^\d{4}-\d{2}$/.test(val) && val <= AUJ().slice(0, 7)) { st[c] = val; st.msg = null; st.tard = false; rendre(); charger(false); } return; }
     if (['du', 'au', 'mdu', 'mau'].includes(c)) { if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); } }
   }
 
   window.DashRapports = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller;
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
         const a = AUJ();
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, tele: {}, tard: false,
-          date: a, mois: a.slice(0, 7), du: a.slice(0, 7) + '-01', au: a, mdu: a.slice(0, 7) + '-01', mau: a, omois: a.slice(0, 7) });
+          date: a, mois: a.slice(0, 7), du: a.slice(0, 7) + '-01', au: a, mdu: a.slice(0, 7) + '-01', mau: a, omois: a.slice(0, 7),
+          rmois: a.slice(0, 7), edu: a.slice(0, 4) + '-01', eau: a.slice(0, 7) });
         st.el = document.createElement('div'); st.el.className = 'rpt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie);
       }
@@ -347,7 +446,7 @@
       if (onglet !== st.onglet) { st.msg = null; }
       st.onglet = onglet;
       if (o.intention && o.intention.date && /^\d{4}-\d{2}-\d{2}$/.test(o.intention.date)) { st.date = o.intention.date; }
-      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois)) { st.mois = o.intention.mois; st.omois = o.intention.mois; }
+      if (o.intention && o.intention.mois && /^\d{4}-\d{2}$/.test(o.intention.mois)) { st.mois = o.intention.mois; st.omois = o.intention.mois; st.rmois = o.intention.mois; }
       if (st.onOnglet) { st.onOnglet(onglet); }
       rendre(); charger(false);
       return st.el;

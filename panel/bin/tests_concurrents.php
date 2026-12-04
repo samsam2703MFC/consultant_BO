@@ -13,6 +13,8 @@ ob_start(); // http_response_code() des routes, sans en-têtes déjà partis
  * CompetitorObservationItemModel). Lire : les concurrents DU magasin seulement, les étiquettes du cockpit cachées ;
  * écrire : le compte du magasin seul, et le bon ; ce qu'on modifie est relu dans le magasin (le concurrent dans sa liste,
  * le relevé chez un de ses concurrents, le prix dans ce relevé) ; une écriture sans réponse est « incertaine », jamais rejouée.
+ * Le lot 4 de la reprise (04/12/2026, confort 10 à 12) : la qualité et la note d'un prix, un nouveau relevé qui recopie
+ * les prix du dernier, la comparaison des prix de TF Buddy (le détail limité aux concurrents du magasin).
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -36,6 +38,8 @@ function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
     $GLOBALS['envois'][] = ['magasin', $m, $p, $b];
+    // Une suite de réponses pour un même chemin (la copie d'un relevé, prix par prix) ; sinon la réponse fixe.
+    if (!empty($GLOBALS['seq'][$m . ' ' . $p])) { $r = array_shift($GLOBALS['seq'][$m . ' ' . $p]); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin']; }
     $r = $GLOBALS['rep'][$m . ' ' . $p] ?? [404, ['description' => 'NOT_FOUND_TEST']];
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
 }
@@ -168,6 +172,92 @@ verifie('« quoi » inconnu : 400', http_response_code() === 400 && $GLOBALS['en
 $GLOBALS['rep']['DELETE /shops/3/benchmarks/competitors/73'] = [0, null];
 $r = post('/dashboard/concurrents/supprimer', ['quoi' => 'concurrent', 'id' => 73]);
 verifie('sans réponse : « incertain », un seul DELETE', http_response_code() === 504 && !empty($r['incertain']) && count($ecrits()) === 1);
+
+echo "La qualité et la note d’un prix (lot 4, confort 11)\n";
+$GLOBALS['rep']['PATCH /shops/3/benchmarks/observations/801/items/9001'] = [204, null];
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'promo' => '', 'qualite' => '7', 'notes' => 'Bien doré']);
+verifie('qualité et note envoyées (quality_score, notes)', ($r['ok'] ?? false) && $ecrits()[0][3]['quality_score'] === 7 && $ecrits()[0][3]['notes'] === 'Bien doré', json_encode($ecrits()));
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'qualite' => '', 'notes' => '']);
+verifie('qualité et note vidées : null', ($r['ok'] ?? false) && array_key_exists('quality_score', $ecrits()[0][3]) && $ecrits()[0][3]['quality_score'] === null && $ecrits()[0][3]['notes'] === null);
+foreach (['11', '-1', '6,5', 'abc'] as $q) {
+    $r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'qualite' => $q]);
+    verifie('qualité « ' . $q . ' » : 422, rien ne part', http_response_code() === 422 && $GLOBALS['envois'] === []);
+}
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30']);
+verifie('sans qualité ni note dans la demande : ni l’une ni l’autre n’est touchée', ($r['ok'] ?? false) && !array_key_exists('quality_score', $ecrits()[0][3]) && !array_key_exists('notes', $ecrits()[0][3]));
+$bmSrc = (string) file_get_contents(__DIR__ . '/../../consultant/src/benchmark.php');
+verifie('le relevé terrain : promo ≤ prix et qualité de 0 à 10 contrôlées, quality_score envoyé', str_contains($bmSrc, "'quality_score'") && str_contains($bmSrc, 'promo') && preg_match('/qualit[ée].{0,200}10/su', $bmSrc) === 1);
+
+echo "Un nouveau relevé, les prix du dernier recopiés (lot 4, confort 10)\n";
+$auj = cnqAujourdhui();
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [201, ['success' => true, 'inserted_id' => 810]];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations/810/items'] = [201, ['success' => true, 'inserted_id' => 9100]];
+$GLOBALS['journal'] = [];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj, 'notes' => 'Visite du matin']);
+$w = $ecrits();
+verifie('le relevé, puis ses deux prix, au compte du magasin', ($r['ok'] ?? false) && $r['observation'] === 810 && $r['copies'] === 2 && $r['sur'] === 2 && $r['source'] === 801 && count($w) === 3
+    && $w[0][0] === 'magasin' && $w[0][2] === '/shops/3/benchmarks/competitors/71/observations' && $w[0][3] === ['observed_at' => $auj, 'notes' => 'Visite du matin'], json_encode([$r, $w]));
+verifie('un prix recopié : les champs de TF Buddy, rien de plus', $w[1][2] === '/shops/3/benchmarks/competitors/71/observations/810/items'
+    && $w[1][3] === ['name_raw' => 'Croissant au beurre', 'unit_type' => 'piece', 'price' => '1.25', 'is_promo' => 0] && !isset($w[1][3]['id']) && !isset($w[1][3]['my_product_name']), json_encode($w[1]));
+verifie('le relevé du plus récent (801), pas l’ancien (802)', in_array('/shops/3/benchmarks/observations/801?include=items', array_column($GLOBALS['envois'], 2), true) && count($GLOBALS['journal']) === 1);
+$GLOBALS['seq']['POST /shops/3/benchmarks/competitors/71/observations/810/items'] = [[201, ['success' => true, 'inserted_id' => 9100]], [0, null]];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('silence pendant la copie : « incertain » (504), 1 sur 2, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && $r['copies'] === 1 && count($ecrits()) === 3, json_encode($r));
+$GLOBALS['seq']['POST /shops/3/benchmarks/competitors/71/observations/810/items'] = [[422, ['description' => 'VALIDATION_ERROR']]];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('un prix refusé : la copie s’arrête, ce qui est fait est dit (502)', http_response_code() === 502 && $r['copies'] === 0 && $r['observation'] === 810 && count($ecrits()) === 2);
+unset($GLOBALS['seq']);
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [0, null];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('silence à la création : « incertain », aucun prix envoyé, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && count($ecrits()) === 1);
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [201, ['success' => true]];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('créé sans identifiant, introuvable à la relecture : dit, aucun prix envoyé', http_response_code() === 502 && count($ecrits()) === 1 && str_contains($r['error'] ?? '', 'relisez'));
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [201, ['success' => true, 'inserted_id' => 810]];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 73, 'date' => $auj]);
+verifie('un concurrent sans relevé : 422, rien ne part', http_response_code() === 422 && $ecrits() === []);
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 90, 'date' => $auj]);
+verifie('le concurrent d’un autre magasin : 404, rien ne part', http_response_code() === 404 && $ecrits() === []);
+$demain = (new DateTimeImmutable($auj))->modify('+1 day')->format('Y-m-d'); $vieux = (new DateTimeImmutable($auj))->modify('-400 days')->format('Y-m-d');
+foreach (['demain' => $demain, 'il y a 400 jours' => $vieux, 'illisible' => '04/12'] as $k => $d) {
+    $r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $d]);
+    verifie('une date ' . $k . ' : 422, rien lu ni écrit', http_response_code() === 422 && $GLOBALS['envois'] === []);
+}
+$GLOBALS['jeton'] = null;
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('sans le compte du magasin : refus, rien ne part', !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = 'j'; $GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+$r = post('/dashboard/concurrents/releve', ['concurrent' => 71, 'date' => $auj]);
+verifie('le jeton d’un autre magasin : 403, rien ne part', http_response_code() === 403 && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+
+echo "La comparaison des prix de TF Buddy (lot 4, confort 12)\n";
+$du = (new DateTimeImmutable($auj))->modify('-29 days')->format('Y-m-d');
+$q = http_build_query(['date_from' => $du, 'date_to' => $auj]);
+// La forme de `benchmarks/analysis/my-products` et `…/competitors` (TFB-Panel views/benchmark/analyse/my_products.twig).
+$GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products?' . $q] = [200, ['success' => true, 'data' => ['kpi' => ['tracked_products' => 2, 'covered_competitors' => 2, 'comparisons_count' => 5,
+    'last_observation_date' => '2026-12-01', 'freshness_days' => 3, 'avg_gap_percent' => 4.25], 'products' => [
+    ['my_product_id' => 502, 'my_product_name' => 'Pain gris 800 g', 'my_price' => '3.10', 'comparisons_count' => 2, 'competitors_count' => 1, 'competitor_min_price' => '3.20', 'competitor_avg_price' => '3.20', 'competitor_max_price' => '3.20',
+        'promo_hits' => 0, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '-0.10', 'gap_vs_min_percent' => '-3.1', 'missing_my_price_source' => 0],
+    ['my_product_id' => 501, 'my_product_name' => 'Croissant au beurre', 'my_price' => '1.30', 'comparisons_count' => 3, 'competitors_count' => 2, 'competitor_min_price' => '1.12', 'competitor_avg_price' => '1.21', 'competitor_max_price' => '1.30',
+        'promo_hits' => 1, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '0.18', 'gap_vs_min_percent' => '16.1', 'missing_my_price_source' => 0]]]]];
+$GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products/competitors?' . $q] = [200, ['success' => true, 'data' => ['breakdown' => [
+    ['my_product_id' => 501, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '1.25', 'my_price' => '1.30', 'gap_amount' => '0.05', 'gap_percent' => '4.0'],
+    ['my_product_id' => 501, 'competitor_id' => 90, 'competitor_name' => 'AUTRE-MAGASIN', 'last_seen' => '2026-11-30', 'competitor_price_used' => '1.12', 'my_price' => '1.30', 'gap_amount' => '0.18', 'gap_percent' => '16.1'],
+    ['my_product_id' => 502, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '3.20', 'my_price' => '3.10', 'gap_amount' => '-0.10', 'gap_percent' => '-3.1']]]]];
+$r = get('/dashboard/concurrents/prix');
+$j = json_encode($r, JSON_UNESCAPED_UNICODE);
+verifie('par défaut : les 30 derniers jours, les deux lectures', ($r['ok'] ?? false) && $r['du'] === $du && $r['au'] === $auj && $r['detailLu'] === true, $j);
+verifie('les produits, le plus cher face au moins cher d’abord', array_column($r['produits'], 'id') === [501, 502] && $r['produits'][0]['ecartPct'] === 16.1 && $r['produits'][0]['monPrix'] === 1.3 && $r['produits'][0]['promos'] === 1);
+verifie('le détail : les concurrents DU magasin seulement', array_column($r['produits'][0]['detail'], 'concurrent') === ['Boulangerie du Centre'] && !str_contains($j, 'AUTRE-MAGASIN'), $j);
+verifie('les chiffres de TF Buddy', $r['kpi'] === ['dernier' => '2026-12-01', 'fraicheur' => 3, 'concurrents' => 2, 'produits' => 2, 'comparaisons' => 5, 'ecartMoyen' => 4.3], json_encode($r['kpi']));
+verifie('rien ne s’écrit', $ecrits() === []);
+$r = get('/dashboard/concurrents/prix', ['du' => $auj, 'au' => $demain]);
+verifie('une période dans le futur : 422, rien lu', http_response_code() === 422 && $GLOBALS['envois'] === []);
+$r = get('/dashboard/concurrents/prix', ['du' => $vieux, 'au' => $auj]);
+verifie('plus de 366 jours : 422', http_response_code() === 422 && $GLOBALS['envois'] === []);
+$r = get('/dashboard/concurrents/prix', ['du' => $auj, 'au' => $du]);
+verifie('du après au : 422', http_response_code() === 422);
 
 echo "Le routeur\n";
 verifie('hors du module : rien', cnqRoute('GET', '/dashboard/concurrence') === null && cnqRoute('GET', '/benchmarks/magasin') === null);

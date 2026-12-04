@@ -24,7 +24,7 @@ function bancCnqDepart(): array
         801 => ['id' => 801, 'shop_id' => 3, 'competitor_id' => 71, 'observed_at' => $j(3), 'source' => 'visit', 'notes' => 'Visite du samedi'],
         802 => ['id' => 802, 'shop_id' => 3, 'competitor_id' => 71, 'observed_at' => $j(40), 'source' => 'visit', 'notes' => null],
         803 => ['id' => 803, 'shop_id' => 3, 'competitor_id' => 72, 'observed_at' => $j(8), 'source' => 'visit', 'notes' => null],
-        804 => ['id' => 804, 'shop_id' => 3, 'competitor_id' => 73, 'observed_at' => $j(15), 'source' => 'visit', 'notes' => '[cockpit:terrain:3]'],
+        804 => ['id' => 804, 'shop_id' => 3, 'competitor_id' => 73, 'observed_at' => $j(120), 'source' => 'visit', 'notes' => '[cockpit:terrain:3]'],
         890 => ['id' => 890, 'shop_id' => 4, 'competitor_id' => 90, 'observed_at' => $j(2), 'source' => 'visit', 'notes' => null],
     ];
     $i = static fn (int $id, int $o, string $n, float $p, ?float $promo = null, string $u = 'piece', ?float $t = null) => ['id' => $id, 'observation_id' => $o, 'shop_id' => 3, 'name_raw' => $n,
@@ -35,6 +35,12 @@ function bancCnqDepart(): array
         $i(9004, 802, 'Croissant au beurre', 1.2), $i(9005, 803, 'Baguette', 1.15), $i(9006, 803, 'Pain au chocolat', 0.99, 0.79), $i(9007, 804, 'Tarte au riz (part)', 3.4),
         $i(9090, 890, 'Autre magasin', 9.99),
     ];
+    // Les produits du magasin auxquels les prix sont rattachés (la comparaison de TF Buddy, lot 4) ; la qualité de quelques-uns.
+    foreach ([9001 => [501, 'Croissant au beurre', 7], 9002 => [502, 'Pain gris 800 g', null], 9003 => [503, 'Éclair au chocolat', 8], 9004 => [501, 'Croissant au beurre', null],
+        9005 => [504, 'Baguette', 5], 9006 => [505, 'Pain au chocolat', 6]] as $k => [$pid, $pn, $q]) {
+        foreach ($I as &$x) { if ($x['id'] === $k) { $x['my_product_id'] = $pid; $x['my_product_name'] = $pn; $x['quality_score'] = $q; } }
+        unset($x);
+    }
     $Ii = []; foreach ($I as $x) { $Ii[$x['id']] = $x; }
     return ['c' => $C, 'o' => $O, 'i' => $Ii, 'ecrit' => []];
 }
@@ -66,7 +72,59 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
         $o['items'] = array_values(array_filter($E['i'], static fn ($i) => (int) $i['observation_id'] === (int) $o['id']));
         return [200, ['data' => $o]];
     }
+    // La comparaison des prix (04/12/2026, lot 4) : calculée ici comme TF Buddy, sur les relevés de la période (le dernier prix
+    // de chaque concurrent par produit rattaché ; promo comprise) ; mes prix FICTIFS.
+    if ($m === 'GET' && in_array($chem, ['/shops/3/benchmarks/analysis/my-products', '/shops/3/benchmarks/analysis/my-products/competitors'], true)) {
+        $du = (string) ($Q['date_from'] ?? '0000-00-00'); $au = (string) ($Q['date_to'] ?? '9999-12-31');
+        $mes = [501 => ['Croissant au beurre', 1.30], 502 => ['Pain gris 800 g', 3.10], 503 => ['Éclair au chocolat', 2.60], 504 => ['Baguette', 1.40], 505 => ['Pain au chocolat', 1.45]];
+        $der = [];
+        foreach ($E['i'] as $i) {
+            $o = $E['o'][(int) $i['observation_id']] ?? null; $pid = (int) ($i['my_product_id'] ?? 0);
+            if ($o === null || (int) $o['shop_id'] !== 3 || !isset($mes[$pid])) { continue; }
+            $d = substr((string) $o['observed_at'], 0, 10);
+            if ($d < $du || $d > $au) { continue; }
+            $cid = (int) $o['competitor_id']; $prix = !empty($i['is_promo']) && $i['promo_price'] !== null ? (float) $i['promo_price'] : (float) $i['price'];
+            if (!isset($der[$pid][$cid]) || $der[$pid][$cid]['d'] < $d) { $der[$pid][$cid] = ['d' => $d, 'p' => $prix, 'promo' => !empty($i['is_promo']), 'n' => ($der[$pid][$cid]['n'] ?? 0) + 1]; }
+            else { $der[$pid][$cid]['n']++; }
+        }
+        if (str_ends_with($chem, '/competitors')) {
+            $B = [];
+            foreach ($der as $pid => $C) { foreach ($C as $cid => $x) { $B[] = ['my_product_id' => $pid, 'competitor_id' => $cid, 'competitor_name' => $E['c'][$cid]['name'] ?? '?', 'last_seen' => $x['d'],
+                'competitor_price_used' => $x['p'], 'my_price' => $mes[$pid][1], 'gap_amount' => round($mes[$pid][1] - $x['p'], 2), 'gap_percent' => round(($mes[$pid][1] - $x['p']) / $x['p'] * 100, 1)]; } }
+            return [200, ['success' => true, 'data' => ['breakdown' => $B]]];
+        }
+        $P = []; $tous = []; $dern = null;
+        foreach ($der as $pid => $C) {
+            $px = array_column($C, 'p'); $min = min($px); $tous += array_flip(array_keys($C)); $d = max(array_column($C, 'd')); $dern = max($dern ?? $d, $d);
+            $P[] = ['my_product_id' => $pid, 'my_product_name' => $mes[$pid][0], 'my_price' => $mes[$pid][1], 'comparisons_count' => array_sum(array_column($C, 'n')), 'competitors_count' => count($C),
+                'competitor_min_price' => $min, 'competitor_avg_price' => round(array_sum($px) / count($px), 2), 'competitor_max_price' => max($px), 'promo_hits' => count(array_filter(array_column($C, 'promo'))),
+                'last_seen' => $d, 'gap_vs_min_amount' => round($mes[$pid][1] - $min, 2), 'gap_vs_min_percent' => round(($mes[$pid][1] - $min) / $min * 100, 1)];
+        }
+        $gaps = array_column($P, 'gap_vs_min_percent');
+        return [200, ['success' => true, 'data' => ['kpi' => ['tracked_products' => count($P), 'covered_competitors' => count($tous), 'comparisons_count' => array_sum(array_column($P, 'comparisons_count')),
+            'last_observation_date' => $dern, 'freshness_days' => $dern ? (int) ((strtotime(date('Y-m-d')) - strtotime($dern)) / 86400) : null, 'avg_gap_percent' => $gaps ? round(array_sum($gaps) / count($gaps), 1) : null], 'products' => $P]]];
+    }
     if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN']]; }
+    // Un nouveau relevé et ses prix (04/12/2026, lot 4) : le compte du magasin.
+    if ($m === 'POST' && preg_match('#^/shops/3/benchmarks/competitors/(\d+)/observations$#', $chem, $x)) {
+        if (!isset($E['c'][(int) $x[1]]) || (int) $E['c'][(int) $x[1]]['shop_id'] !== 3) { return [404, ['status' => 'error', 'description' => 'COMPETITOR_NOT_FOUND']]; }
+        $id = max(array_keys($E['o'])) + 1;
+        $E['o'][$id] = ['id' => $id, 'shop_id' => 3, 'competitor_id' => (int) $x[1], 'observed_at' => substr((string) ($b['observed_at'] ?? date('Y-m-d')), 0, 10) . ' 00:00:00', 'source' => 'visit', 'notes' => $b['notes'] ?? null];
+        $E['ecrit'][] = [$m, $chem, $b];
+        bancCnqEtat($E);
+        return [201, ['success' => true, 'inserted_id' => $id]];
+    }
+    if ($m === 'POST' && preg_match('#^/shops/3/benchmarks/competitors/(\d+)/observations/(\d+)/items$#', $chem, $x)) {
+        if (!isset($E['o'][(int) $x[2]]) || (int) $E['o'][(int) $x[2]]['competitor_id'] !== (int) $x[1]) { return [404, ['status' => 'error', 'description' => 'OBSERVATION_NOT_FOUND']]; }
+        if (!is_array($b) || trim((string) ($b['name_raw'] ?? '')) === '' || !is_numeric($b['price'] ?? null)) { return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR']]; }
+        $id = max(array_keys($E['i'])) + 1;
+        $E['i'][$id] = ['id' => $id, 'observation_id' => (int) $x[2], 'shop_id' => 3, 'name_raw' => $b['name_raw'], 'my_category_id' => $b['my_category_id'] ?? null, 'unit_type' => $b['unit_type'] ?? null,
+            'unit_size' => $b['unit_size'] ?? null, 'price' => (float) $b['price'], 'promo_price' => $b['promo_price'] ?? null, 'is_promo' => (int) ($b['is_promo'] ?? 0), 'quality_score' => $b['quality_score'] ?? null,
+            'notes' => $b['notes'] ?? null, 'my_product_id' => $b['my_product_id'] ?? null, 'my_product_name' => null];
+        $E['ecrit'][] = [$m, $chem, $b];
+        bancCnqEtat($E);
+        return [201, ['success' => true, 'inserted_id' => $id]];
+    }
     if (preg_match('#^/shops/3/benchmarks/competitors/(\d+)$#', $chem, $x) && in_array($m, ['PATCH', 'DELETE'], true)) {
         $id = (int) $x[1];
         if (!isset($E['c'][$id])) { return [404, ['status' => 'error', 'description' => 'COMPETITOR_NOT_FOUND']]; }
@@ -95,7 +153,7 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
         $id = (int) $x[2];
         if (!isset($E['i'][$id]) || (int) $E['i'][$id]['observation_id'] !== (int) $x[1]) { return [404, ['status' => 'error', 'description' => 'ITEM_NOT_FOUND']]; }
         if ($m === 'DELETE') { unset($E['i'][$id]); }
-        else { foreach (['name_raw', 'price', 'is_promo', 'promo_price'] as $k) { if (is_array($b) && array_key_exists($k, $b)) { $E['i'][$id][$k] = $b[$k]; } } }
+        else { foreach (['name_raw', 'price', 'is_promo', 'promo_price', 'quality_score', 'notes'] as $k) { if (is_array($b) && array_key_exists($k, $b)) { $E['i'][$id][$k] = $b[$k]; } } }
         $E['ecrit'][] = [$m, $chem, $b];
         bancCnqEtat($E);
         return [200, ['success' => true]];
