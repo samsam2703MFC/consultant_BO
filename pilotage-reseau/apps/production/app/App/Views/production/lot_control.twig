@@ -13,7 +13,6 @@
                 {% elseif tab == 'check' %}Partie produkcji dnia : czy każdy surowiec ma partię (z listy, wpisaną albo brak z powodem i zdjęciem).
                 {% else %}Próbki produkcji : wybór partii, arkusz A4 z kodami QR, skan przy odłożeniu — zadanie dnia.{% endif %}</p>
         </div>
-        <a class="btn btn-outline-primary" href="{{ root }}/tablet/production" target="_blank" rel="noopener"><i class="bi bi-tablet me-1"></i> Ekran tabletu</a>
     </div>
 {% endblock %}
 
@@ -21,12 +20,8 @@
 <style>
 .lc-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .lc-bar .form-control{max-width:280px}.lc-sp{flex:1}
-.lc-table{width:100%;border-collapse:collapse;font-size:13px}
-.lc-table th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--at-muted);border-bottom:1px solid var(--at-line);padding:8px 7px;text-align:left;white-space:nowrap}
-.lc-table td{border-bottom:1px solid var(--at-line);padding:7px;vertical-align:middle}
-.lc-table .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lc-mat td{background:var(--at-surface-2,#F8F4EE);font-weight:700}
-.lc-mat.off td,.lc-lot.off td{color:#a39a92}.lc-lot.off .lc-num{text-decoration:line-through}
+.lc-mat.off td,.lc-lot.off td{color:var(--at-muted)}.lc-lot.off .lc-num{text-decoration:line-through}
 .lc-lot td:first-child{padding-left:26px}
 .lc-pill{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;font-weight:600;white-space:nowrap}
 .lc-k{background:#eef3ff;color:#2d4a8a}.lc-r{background:#e7f4ea;color:#1f6b33}.lc-w{background:#fff3d6;color:#7a5a00}.lc-x{background:#fde8e8;color:#9b1c1c}.lc-g{background:#efe9e3;color:#5d554f}
@@ -65,7 +60,7 @@
                 <td><label class="lc-sw"><input type="checkbox" data-lc-track="{{ m.id }}" {{ m.tracked ? 'checked' }}><span></span></label><span class="lc-swl">{{ m.tracked ? 'surowiec śledzony' : 'nieśledzony — bez listy na tablecie' }}</span></td></tr>
             {% for l in m.lots %}
                 <tr class="lc-lot {{ l.active and m.tracked ? '' : 'off' }}" data-lot="{{ l.id }}">
-                    <td>{% if l.lot_number %}<span class="lc-num">{{ l.lot_number }}</span>
+                    <td>{% if l.lot_number %}<span class="lc-num">{{ l.lot_number }}</span>{% if not (l.active and m.tracked) %} <span class="lc-pill lc-g">{{ m.tracked ? 'wyłączona' : 'surowiec nieśledzony' }}</span>{% endif %}
                         {% else %}<span class="lc-in"><input class="form-control" data-lc-num placeholder="numer partii" maxlength="64"><input class="form-control" type="date" data-lc-bb aria-label="DLC"><button type="button" class="btn btn-sm btn-primary" data-lc-save>Zapisz</button></span>{% endif %}</td>
                     <td>{% if l.invoice %}<span class="lc-pill lc-k">{{ l.ksef ? 'KSeF ' : 'Faktura ' }}{{ l.invoice }}</span>{% endif %}
                         {% if l.receipt_on %} <span class="lc-pill lc-r">przyjęcie {{ l.receipt_on|date('d.m') }}</span>{% elseif l.source == 'ksef' %} <span class="lc-pill lc-w">bez przyjęcia</span>{% endif %}
@@ -98,7 +93,7 @@
         {% for r in C.rows %}
             <tr class="lc-click" data-lc-batch="{{ r.id }}" tabindex="0"><td><b>{{ r.lot_code }}</b></td><td>{{ r.product }}</td><td>{{ r.group }}{{ r.employee ? ' · ' ~ r.employee : '' }}</td>
                 <td>{% if r.total %}<span class="lc-bar2"><i style="width:{{ (r.done / r.total * 100)|round }}%;background:{{ r.complete ? '#2E7D4F' : '#d9a05b' }}"></i></span>{{ r.done }} / {{ r.total }}{% else %}<span class="text-muted">bez receptury</span>{% endif %}</td>
-                <td>{% if r.complete %}<span class="lc-pill lc-r">✓</span>{% else %}<span class="lc-pill lc-x" title="{{ r.missing|join(', ') }}">brak : {{ r.missing|slice(0, 3)|join(', ') }}{{ r.missing|length > 3 ? ' +' ~ (r.missing|length - 3) : '' }}</span>{% endif %}</td></tr>
+                <td>{% if r.complete %}<span class="lc-pill lc-r">✓ komplet</span>{% else %}<span class="lc-pill lc-x" title="{{ r.missing|join(', ') }}">brak : {{ r.missing|slice(0, 3)|join(', ') }}{{ r.missing|length > 3 ? ' +' ~ (r.missing|length - 3) : '' }}</span>{% endif %}</td></tr>
         {% else %}
             <tr><td colspan="5" class="text-muted">Brak partii produkcji tego dnia.</td></tr>
         {% endfor %}

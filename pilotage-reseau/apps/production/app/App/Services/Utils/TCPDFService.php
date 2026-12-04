@@ -482,8 +482,12 @@ class TCPDFService extends TCPDF
         return $ty;
     }
 
-    /** Pola podpisów (np. Wydał / Odebrał) obok siebie. */
-    public function brandSignatures(array $labels): void
+    /**
+     * Pola podpisów (np. Wydał / Odebrał) obok siebie.
+     * @param array<int, array{png: string, caption?: string}> $images [455] Signature déjà donnée (PNG) imprimée dans la case
+     *        de même rang, avec une légende (ex. « podpisano na tablecie … ») ; facultatif.
+     */
+    public function brandSignatures(array $labels, array $images = []): void
     {
         $lm = $this->lMargin;
         $w = $this->contentWidth();
@@ -505,6 +509,19 @@ class TCPDFService extends TCPDF
             $this->SetFont('dejavusans', '', 6.5);
             $this->SetXY($x, $y + $h - 4.5);
             $this->Cell($bw, 3.5, DocumentLabels::pair('signature', $this->brandLang()), 0, 0, 'L', false, '', 1);
+            $img = $images[$k] ?? null;
+            if ($img !== null && ($img['png'] ?? '') !== '') {
+                try {
+                    $this->Image('@' . $img['png'], $x, $y + 4.5, 0, $h - 10.5, 'PNG');
+                } catch (\Throwable $e) {
+                    error_log('[pdf-signature] ' . $e->getMessage());
+                }
+                if (($img['caption'] ?? '') !== '') {
+                    $this->SetFont('dejavusans', 'I', 6);
+                    $this->SetXY($x + $bw / 2, $y + $h - 4.5);
+                    $this->Cell($bw / 2, 3.5, (string) $img['caption'], 0, 0, 'R', false, '', 1);
+                }
+            }
         }
         $this->SetLineStyle(['dash' => 0]);
         $this->SetTextColorArray(self::INK);

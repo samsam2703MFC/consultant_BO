@@ -81,8 +81,8 @@ final class PageTabs
         'team' => ['label' => 'Zespół', 'section' => 'Produkcja', 'icon' => 'bi-person-badge', 'tabs' => [
             ['/production-employees', 'Pracownicy produkcji', 'bi-person-badge'],
         ]],
-        // [262] Czas pracy : zatwierdzenie dnia (makieta 1), miesiąc i karty A4 (2), urlopy i dni wolne (3), nadgodziny (4) ;
-        // tablet biurowy (odbicia, podpis dnia wolnego) otwierany w nowej karcie.
+        // [262] Czas pracy : zatwierdzenie dnia (makieta 1), miesiąc i karty A4 (2), urlopy i dni wolne (3), nadgodziny (4).
+        // [455] « Otwórz tablet biurowy » tylko w grupie Tablety (audit UX : przycisk był w obu grupach).
         // [271] HR (makiety 36–38).
         'hr' => ['label' => 'HR', 'section' => 'Produkcja', 'icon' => 'bi-person-vcard', 'tabs' => [
             ['/hr', 'Pracownicy', 'bi-people', true],
@@ -98,12 +98,12 @@ final class PageTabs
             ['/time/leave', 'Urlopy i dni wolne', 'bi-calendar-heart'],
             ['/time/overtime', 'Nadgodziny', 'bi-hourglass-split'],
             ['/time/costs', 'Koszty i premie', 'bi-cash-coin'],
-            ['/tablet/office', 'Otwórz tablet biurowy', 'bi-box-arrow-up-right', false, 'blank'],
         ]],
-        // Tablety : zarządzanie (tablety, PIN, czas pracy), zatwierdzenia produkcji, zamówienia między grupami ;
+        // Tablety : zarządzanie (tablety, PIN), zatwierdzenia produkcji, zamówienia między grupami ;
         // przyciski otwierają tablety w nowej karcie.
         'tablets' => ['label' => 'Tablety', 'section' => 'Produkcja', 'icon' => 'bi-tablet', 'tabs' => [
-            ['/workshop/execution', 'Tablety, PIN, czas pracy', 'bi-tablet'],
+            // [455] Godziny pracy i karta A4 : tylko w Czas pracy (zakładka tutaj = link do Czas pracy › Miesiąc).
+            ['/workshop/execution', 'Tablety i PIN', 'bi-tablet'],
             ['/workshop/production-days', 'Zatwierdzenia produkcji', 'bi-check2-square'],
             ['/workshop/group-orders', 'Zamówienia między grupami', 'bi-arrow-left-right'],
             // [409] Tablet hali : kroki dnia grup i strefy sprzątania (droit « hala »).

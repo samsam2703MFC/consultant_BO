@@ -29,7 +29,10 @@ final class HrController extends BaseController
 
     public function index()
     {
-        $this->view('hr/index', ['tab' => 'people', 'is_admin' => $this->isAdmin(), 'can_pay' => $this->canPay()]);
+        // [455] Audit UX (B-44) : « Nowy pracownik » (kreator w Pracownicy produkcji) tylko dla tych, którzy mogą go otworzyć.
+        $canCreate = false;
+        try { $canCreate = $this->access->canSee($this->userId(), '/production-employees/new'); } catch (\Throwable $e) { error_log('[hr] ' . $e->getMessage()); }
+        $this->view('hr/index', ['tab' => 'people', 'is_admin' => $this->isAdmin(), 'can_pay' => $this->canPay(), 'can_create' => $canCreate]);
     }
 
     public function documentsPage()

@@ -151,7 +151,7 @@
                     <b>${months[m - 1]} ${y}</b><button type="button" class="kiosk-btn is-small" data-month="${nextM}" ${nextM > leave.max_date.slice(0, 7) ? 'disabled' : ''} aria-label="›">›</button></div>
                 <div class="kiosk-cal">${dows.map(x => `<small>${x}</small>`).join('')}${cells.join('')}</div>
                 <div class="kiosk-leave-range"><div><small>${esc(t('leave_from'))}</small><b>${ldy(st.from)}</b></div><div><small>${esc(t('leave_to'))}</small><b>${ldy(st.to)}</b></div></div>
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big is-primary" data-next ${st.from && st.to ? '' : 'disabled'}>${esc(t('next'))}</button></section>`;
         bindBack();
         el.querySelectorAll('[data-type]').forEach(x => x.addEventListener('click', () => leaveForm({...st, type: x.dataset.type})));
@@ -185,7 +185,7 @@
                     <div><small>${esc(t('leave_this'))}</small><b>${n}</b></div><div class="${after < 0 ? 'is-bad' : ''}"><small>${esc(t('leave_after'))}</small><b>${after}</b></div></div>
                 ${carryNote ? `<p class="kiosk-leave-note">${esc(carryNote)}</p>` : ''}
                 <label class="kiosk-field"><span>${esc(t('leave_note'))}</span><input type="text" maxlength="255" data-note value="${esc(st.note || '')}"></label>
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big is-primary" data-send ${after < 0 ? 'disabled' : ''}>${esc(t('leave_send'))}</button>
                 <p class="kiosk-muted kiosk-center">${esc(t('leave_send_help'))}</p></section>`;
         bindBack();
@@ -267,7 +267,7 @@
     function renderPin(employeeId, name, personal) {
         let pin = '';
         el.innerHTML = header() + `<section class="kiosk-card kiosk-pin"><h2>${esc(name)}</h2><p class="kiosk-muted">${esc(t('pin_help'))}</p>
-            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error></p>
+            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="kiosk-btn" data-digit="${d}">${d}</button>`).join('')}
                 <button type="button" class="kiosk-btn" data-back aria-label="${esc(t('erase'))}">⌫</button><button type="button" class="kiosk-btn" data-digit="0">0</button>
                 <button type="button" class="kiosk-btn is-primary" data-ok>OK</button></div>
@@ -314,7 +314,7 @@
                 ${info ? `<p class="kiosk-status">${esc(info)}</p>` : ''}
                 <p class="kiosk-status">${esc(inside ? t('since', {time: String(me.clock.clock_in).slice(11, 16), hours: fmt(me.clock.hours)}) : t('not_in'))}</p>
                 <button type="button" class="kiosk-btn kiosk-big ${inside ? 'is-danger' : 'is-ok'}" data-clock-tap="${inside ? 'out' : 'in'}">${esc(t(inside ? 'clock_out' : 'clock_in'))}</button>
-                <p class="kiosk-error" data-error></p>
+                <p class="kiosk-error" data-error role="alert"></p>
             </section>
             <section class="kiosk-card kiosk-leave" data-leave-box></section>
             <button type="button" class="kiosk-btn is-small kiosk-phone-forget" data-forget>${esc(t('not_me'))}</button>`;
@@ -348,7 +348,7 @@
                 <p class="kiosk-status">${esc(t('login_session', {account: p.account, session: p.session}))}</p>
                 ${p.clocked_in ? `<p class="kiosk-muted">${esc(t('since', {time: p.since, hours: fmt(me.clock ? me.clock.hours : 0)}))}</p>` : ''}
                 <button type="button" class="kiosk-btn kiosk-big is-ok" data-login>${esc(t(p.clocked_in ? 'login_open' : 'login_in_open'))}</button>
-                <p class="kiosk-error" data-error></p>
+                <p class="kiosk-error" data-error role="alert"></p>
                 <p class="kiosk-muted">${esc(t('login_not_you'))}</p>
             </section>
             <button type="button" class="kiosk-btn is-small kiosk-phone-forget" data-forget>${esc(t('not_me'))}</button>`;
@@ -395,7 +395,7 @@
                 ${sign ? `<div class="kiosk-confirm-sign"><p class="kiosk-status">${esc(t(direction === 'in' ? 'sign_in_here' : 'sign_out_here'))}</p>
                     <canvas class="kiosk-sign" data-pad width="700" height="320" aria-label="${esc(t('signature'))}"></canvas>
                     <div class="kiosk-row is-end"><button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div></div>` : ''}
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big ${direction === 'in' ? 'is-ok' : 'is-danger'}" data-confirm>${esc(t('confirm_ok'))}</button>
                 <button type="button" class="kiosk-btn is-small" data-back>${esc(t('back'))}</button>
             </section>`;
@@ -420,7 +420,7 @@
                 <p class="kiosk-muted">${esc(t('comp_help'))}</p>
                 <div class="kiosk-confirm-sign"><canvas class="kiosk-sign" data-pad width="700" height="320" aria-label="${esc(t('signature'))}"></canvas>
                     <div class="kiosk-row is-end"><button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div></div>
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big is-ok" data-comp-sign disabled>${esc(t('comp_sign'))}</button>
                 <button type="button" class="kiosk-btn is-small" data-comp-later>${esc(t('comp_later'))}</button>
             </section>`;

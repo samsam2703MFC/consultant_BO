@@ -154,7 +154,7 @@
         el.innerHTML = top(t('title'), t('pair_title'), `<button type="button" class="lang" data-lang>${esc(t('lang_switch'))}</button>`) + `<div class="body">
             <form class="card panel" data-pair style="max-width:620px"><p class="h2">${esc(t('pair_title'))}</p><p class="hint">${esc(t('pair_help'))}</p>
             <label class="field">${esc(t('pair_code'))}<input name="code" autocomplete="off" autocapitalize="characters" maxlength="12" required></label>
-            <p class="err" data-error>${esc(message || '')}</p><button class="btn btn--primary">${esc(t('pair'))}</button></form></div>`;
+            <p class="err" data-error role="alert">${esc(message || '')}</p><button class="btn btn--primary">${esc(t('pair'))}</button></form></div>`;
         bindLang();
         el.querySelector('[data-pair]').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -198,7 +198,7 @@
 
     function pinSheet(p) {
         let pin = '';
-        const box = sheet(`<h3>${esc(t('pin_title', {name: p.name}))}</h3><div class="dots" data-dots></div><p class="err" data-error></p>
+        const box = sheet(`<h3>${esc(t('pin_title', {name: p.name}))}</h3><div class="dots" data-dots></div><p class="err" data-error role="alert"></p>
             <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="btn" data-k="${n}">${n}</button>`).join('')}
             <button type="button" class="btn" data-k="del" aria-label="${esc(t('pin_erase'))}">${icon('back')}</button><button type="button" class="btn" data-k="0">0</button>
             <button type="button" class="btn btn--primary" data-k="ok">${esc(t('pad_ok'))}</button></div>
@@ -486,7 +486,7 @@
                 : `<p>${esc(t('no_choices'))}</p>`}
             <form data-manual class="row3" style="align-items:flex-end"><label class="field" style="flex:2">${esc(t('lot_number'))}<input name="lot" autocomplete="off" autocapitalize="characters" maxlength="64"></label>
                 <label class="field" style="flex:1">${esc(t('lot_bb'))}<input name="bb" type="date"></label></form>
-            <p class="err" data-error></p>
+            <p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button><button type="button" class="btn btn--primary md" data-save-lot>${esc(t('lot_save'))}</button></div>`);
         const send = async (body) => {
             if (busy) return;
@@ -514,7 +514,7 @@
         const box = sheet(`<h3>${esc(t('sample_sheet'))}</h3><p>${esc(create ? t('sample_suggested') : t('sample_sheet_help'))}</p>
             ${create ? '' : `<div class="cam" style="min-height:300px"><video data-video autoplay playsinline muted></video><span class="fr" aria-hidden="true"></span><span class="h" data-cam-msg></span></div>
             <label class="field">${esc(t('sample_code'))}<input name="code" data-code autocomplete="off" autocapitalize="characters" maxlength="255"></label>`}
-            <p class="err" data-error></p>
+            <p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-later>${esc(t('sample_skip'))}</button>
                 <button type="button" class="btn btn--primary md" data-go>${esc(create ? t('sample_create') : t('sample_store'))}</button></div>`, true);
         const send = async (body) => {
@@ -585,7 +585,7 @@
             <label class="field">${esc(t('nc_description'))}<textarea data-desc maxlength="2000">${esc(batch.product + ' : ' + text)}</textarea></label>
             <div class="field">${esc(t('nc_severity'))}<div class="seg" role="radiogroup">${batch.severities.map(s => `<button type="button" class="btn ${s === severity ? 'is-on' : ''}" role="radio" aria-checked="${s === severity}" data-sev="${s}">${esc(t('sev_' + s))}</button>`).join('')}</div></div>
             <label class="field">${esc(t('nc_note'))}<input data-note maxlength="255" autocomplete="off"></label>
-            <p class="err" data-error></p>
+            <p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-skip>${esc(t('nc_skip'))}</button><button type="button" class="btn btn--primary md" data-create>${esc(t('nc_create'))}</button></div>`, true);
         box.querySelectorAll('[data-sev]').forEach(b => b.addEventListener('click', () => {
             severity = b.dataset.sev;
@@ -791,7 +791,7 @@
                 <button type="button" class="btn" data-k="del" aria-label="${esc(t('pin_erase'))}">${icon('back')}</button></div></div>
             <div class="field">${esc(t('cold_loss_reason'))}<div class="reasons">${reasons.map(x => `<button type="button" class="btn" data-reason="${esc(x)}">${esc(x)}</button>`).join('')}</div>
                 <input data-reason-text maxlength="120" autocomplete="off" value="${esc(reason)}"></div></div>
-            <p class="err" data-error></p>
+            <p class="err" data-error role="alert"></p>
             <div class="row3">${d.loss ? `<button type="button" class="btn md" data-none>${esc(t('cold_loss_remove'))}</button>` : `<button type="button" class="btn md" data-close>${esc(t('cancel'))}</button>`}
                 <button type="button" class="btn btn--primary md" data-ok>${esc(t('pad_ok'))}</button></div>`, true);
         const draw = () => {
@@ -831,7 +831,7 @@
     function itemSheet(r) {
         const lot = r.lot ? (r.lot.best_before ? t('cold_lot', {lot: r.lot.lot_number || '—', date: bbLabel(r.lot.best_before)}) : t('cold_lot_nobb', {lot: r.lot.lot_number || '—'})) : t('cold_no_lot');
         const box = sheet(`<h3>${esc(r.name)}</h3><p>${esc([lot, t('cold_col_erp') + ' : ' + qtyLabel(r.erp, r), r.also_in.length ? t('cold_also_in', {places: r.also_in.join(', ')}) : ''].filter(Boolean).join(' · '))}</p>
-            <p class="err" data-error></p>
+            <p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button><button type="button" class="btn md is-bad" data-remove>${icon('x')}${esc(t('cold_remove'))}</button></div>`);
         box.querySelector('[data-remove]').addEventListener('click', async () => {
             if (busy) return;
@@ -852,7 +852,7 @@
         const box = sheet(`<h3>${esc(t('cold_add'))}</h3>
             <label class="field">${esc(t('cold_search'))}<input data-q autocomplete="off" maxlength="60"></label>
             <div class="list" data-results style="max-height:330px"><p class="empty">${esc(t('cold_search_hint'))}</p></div>
-            <p class="err" data-error></p><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button>`, true);
+            <p class="err" data-error role="alert"></p><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button>`, true);
         const input = box.querySelector('[data-q]');
         const out = box.querySelector('[data-results]');
         let timer = null;
@@ -1028,7 +1028,7 @@
         const d = trace.lot;
         const days = d.label_from ? dm(d.label_from) + (d.label_to !== d.label_from ? '–' + dm(d.label_to) : '') : '—';
         const box = sheet(`<h3>${esc(t('hold_title', {lot: d.lot_code}))}</h3><p>${esc(t('hold_help', {product: d.product, days}))}</p>
-            <label class="field">${esc(t('hold_reason'))}<textarea data-reason maxlength="500"></textarea></label><p class="err" data-error></p>
+            <label class="field">${esc(t('hold_reason'))}<textarea data-reason maxlength="500"></textarea></label><p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button><button type="button" class="btn md is-bad" data-ok>${icon('stop')}${esc(t('hold_confirm'))}</button></div>`);
         box.querySelector('[data-reason]').focus();
         box.querySelector('[data-ok]').addEventListener('click', async () => {
@@ -1048,7 +1048,7 @@
     function releaseSheet() {
         const d = trace.lot;
         const box = sheet(`<h3>${esc(t('release_title', {lot: d.lot_code}))}</h3>
-            <label class="field">${esc(t('release_note'))}<textarea data-note maxlength="500"></textarea></label><p class="err" data-error></p>
+            <label class="field">${esc(t('release_note'))}<textarea data-note maxlength="500"></textarea></label><p class="err" data-error role="alert"></p>
             <div class="row3"><button type="button" class="btn md" data-close>${esc(t('cancel'))}</button><button type="button" class="btn md is-good" data-ok>${icon('done')}${esc(t('release_confirm'))}</button></div>`);
         box.querySelector('[data-ok]').addEventListener('click', async () => {
             const note = box.querySelector('[data-note]').value.trim();

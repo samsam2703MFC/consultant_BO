@@ -144,7 +144,7 @@
             <label class="driver-field"><span>${esc(t('driver'))}</span><select class="driver-vehicle driver-person" data-person aria-label="${esc(t('choose_driver'))}"><option value="">${esc(t('choose_driver'))}</option>
                 ${drivers.length && others.length ? `<optgroup label="${esc(t('drivers_group'))}">${drivers.map(option).join('')}</optgroup><optgroup label="${esc(t('others_group'))}">${others.map(option).join('')}</optgroup>`
                     : people.map(option).join('')}</select></label>
-            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error>${esc(message || (people.length ? '' : t('no_drivers')))}</p>
+            <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error role="alert">${esc(message || (people.length ? '' : t('no_drivers')))}</p>
             <div class="kiosk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="kiosk-btn" data-digit="${d}">${d}</button>`).join('')}
                 <button type="button" class="kiosk-btn" data-back aria-label="${esc(t('erase'))}">⌫</button><button type="button" class="kiosk-btn" data-digit="0">0</button>
                 <button type="button" class="kiosk-btn is-primary" data-ok>OK</button></div></section>`;
@@ -196,7 +196,7 @@
         el.innerHTML = header() + `<section class="kiosk-card"><h2>${esc(t('pair_title'))}</h2><p class="kiosk-muted">${esc(t('pair_help'))}</p>
             <form class="kiosk-form" data-pair><label>${esc(t('pair_code'))}<input name="code" autocomplete="off" autocapitalize="characters" maxlength="12" required></label>
             <div class="kiosk-row"><button class="kiosk-btn is-primary">${esc(t('pair'))}</button></div></form>
-            <p class="kiosk-error" data-error>${esc(message || '')}</p></section>`;
+            <p class="kiosk-error" data-error role="alert">${esc(message || '')}</p></section>`;
         el.querySelector('[data-pair]').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
@@ -409,7 +409,7 @@
             <div><span class="driver-label">${esc(t('cmr_sign_label', {name: session ? session.name : ''}))}</span>
                 <canvas class="kiosk-sign driver-sign" data-pad width="900" height="300" aria-label="${esc(t('cmr_sign_label', {name: ''}))}"></canvas>
                 <button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div>
-            <p class="kiosk-error" data-error></p>
+            <p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-close>${esc(t('cancel'))}</button>
                 <button class="kiosk-btn is-primary" data-confirm>${esc(t(action === 'start' ? 'cmr_sign_start' : 'cmr_sign_save'))}</button></div></form>`);
         const pad = signaturePad(box);
@@ -755,7 +755,7 @@
             <div data-sign><span class="driver-label" data-sign-label>${esc(t('signature'))}</span><canvas class="kiosk-sign driver-sign" data-pad width="900" height="300" aria-label="${esc(t('signature'))}"></canvas>
                 <button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div>
             <label>${esc(t('note'))}<input name="note" maxlength="500" autocomplete="off"></label>
-            <p class="kiosk-error" data-error></p>
+            <p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-close>${esc(t('cancel'))}</button><button class="kiosk-btn is-ok" data-confirm>${esc(t('confirm_delivery'))}</button></div></form>`);
         const pad = signaturePad(box);
         const setMode = (m) => {
@@ -813,7 +813,7 @@
             <div class="driver-reasons">${data.reasons.map(r => `<label class="driver-reason"><input type="radio" name="reason" value="${r.code}" required> <span>${esc(r.label)}</span></label>`).join('')}</div>
             <label>${esc(t('note'))}<input name="note" maxlength="500" autocomplete="off"></label>
             ${photoField()}
-            <p class="kiosk-error" data-error></p>
+            <p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-close>${esc(t('cancel'))}</button><button class="kiosk-btn is-danger">${esc(t('report_problem'))}</button></div></form>`);
         bindPhoto(box);
         box.querySelector('[data-form]').addEventListener('submit', async (e) => {
@@ -959,7 +959,7 @@
             <div class="driver-kinds">${kinds.map((k, i) => `<label class="driver-kind"><input type="radio" name="kind" value="${esc(k.code)}" ${(kind ? k.code === kind : i === 0) ? 'checked' : ''}> <span>${esc(k.label)}</span></label>`).join('')}</div>
             <label>${esc(t('incident_note'))}<input name="note" maxlength="500" autocomplete="off" value="${esc(note || '')}"></label>
             <p class="kiosk-muted">${esc(t('incident_info'))}</p>
-            <p class="kiosk-error" data-error></p>
+            <p class="kiosk-error" data-error role="alert"></p>
             <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-close>${esc(t('cancel'))}</button><button class="kiosk-btn is-warn" data-confirm>${esc(t('incident_save'))}</button></div></form>`);
         bindPhoto(box);
         box.querySelector('[data-form]').addEventListener('submit', async (e) => {
