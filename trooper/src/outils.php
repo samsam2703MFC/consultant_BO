@@ -700,7 +700,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 // Hors du siège : le contenu des manuels seulement (src/formateur.php, TR_FORMATION_OUVERTE).
                 if (!tr_est_pdg() && !tr_formation_ouverte($txt('chemin'))) return ['Cette partie de la Formation reste au siège (examens, suivi des personnes, formation continue des boutiques).', true];
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
-                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])));
+                $params = array_map('strval', (array) ($in['parametres'] ?? []));
+                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), tr_est_pdg() ? $params : tr_formation_parametres($params));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
             case 'videos_chercher':

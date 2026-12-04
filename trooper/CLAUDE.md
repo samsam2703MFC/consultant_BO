@@ -606,18 +606,33 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
 
-- **Le Formateur dans le catalogue des manuels** (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans la vidéo
-  et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée, puis « ouvrir aux franchisés », « ici ») :
-  `src/formateur.php`, `public/trooper/api/formateur.php` ; l'écran est dans le catalogue (`formation/public/formation/catalogue/`
-  `formateur.js` et `.css`, maquette et captures : `formation/docs/maquettes/formateur-trooper/`). Le poste formateur (MET-32)
-  se présente dans la Médiathèque (`#/videos…`) et le Manuel opératoire (`#/m/operatoire…`) ; il sait la page ouverte
-  (`window.CtCatalogue.ou()` du catalogue : vidéo, rubrique, manuel, document, langue — une indication nettoyée par
-  `tr_formateur_page`, jamais un ordre).
+- **Le Formateur dans les manuels et les vidéos** (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans la vidéo
+  et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée, puis « ouvrir aux franchisés », « ici » ;
+  puis la suite validée : « 1 oui, 2 A, 3 oui ») : `src/formateur.php`, `public/trooper/api/formateur.php` ; l'écran est
+  UN composant de Trooper, `public/trooper/formateur/formateur.js` et `.css` (`window.TrFormateur` : `monter(hôte)`,
+  `rendre`, `actualiser`, `ouvrir`, `fermer`, `dire`, `oublier` ; un hôte chargé avant lui attend dans
+  `window.TrFormateurAttente`), monté par trois écrans qui disent chacun où il est (`ou()`, une indication nettoyée par
+  `tr_formateur_page`, jamais un ordre) :
+  - le **catalogue des manuels** (`formation/public/formation/catalogue/catalogue.js`) : Médiathèque (`#/videos…`) et Manuel
+    opératoire (`#/m/operatoire…`) ;
+  - le **lecteur des vidéos du dashboard** (`panel/public/dashboard/tutos.js`, vue `lecteur`) : une colonne à droite de la
+    vidéo (`.tu-scene` / `.tu-trf`, la fenêtre s'élargit), ses liens `#/videos/v/<id>` rouvrent le lecteur sans perdre la
+    conversation ; la connexion est celle du catalogue (téléphone et mot de passe de l'ERP, dans la bulle) ;
+  - l'**onglet Manuel › Manuel opératoire de la tablette** (`formation/public/formation/sop/tablette.js`, vue `tablette`) :
+    en ligne sous la liste et sous la carte de l'étape, ouvert à droite (portrait : en bas), dans la langue de la tablette
+    (FR/NL, `langue` passée au prompt). Sur la tablette partagée **c'est la tablette qui parle** (Sam, « 2 A ») : la bulle
+    demande une fois le code PIN du magasin (route existante `sop/tablette/appareil/ouvrir`, l'appareil reçoit son jeton),
+    l'écran envoie TOUJOURS `X-Tablette` (`aucun` sans jeton) et `tr_formateur_identite` vérifie le jeton par l'API de la
+    Formation (`GET /formation/api/cockpit/formation/sop/tablette/appareil`), sans lire ses tables ; un jeton faux ou
+    `aucun` ne retombe JAMAIS sur une session personnelle de l'ERP ouverte dans le même navigateur. La tablette est une
+    personne de profil `tablette` (téléphone `tab:<id>`, cachée de la liste du back office). Conversation oubliée après
+    10 minutes sans toucher l'écran.
   - **Qui** : une vraie connexion, toujours (`tr_formateur_identite`) — la session de Troop par l'ERP (la bulle propose le
     téléphone et le mot de passe, `api/connexion.php`, réalm « auto »), ou le cookie du siège du cockpit (le PDG). Jamais le
     « PDG sans connexion » d'avant l'ouverture : le catalogue est ouvert à tous les magasins.
-  - **Combien** : son budget à lui (`formateur.budget_personne` 0,50 € par personne et par jour, `formateur.budget_reseau`
-    5 € par jour pour tous hors PDG ; back office → Budget → « Le Formateur des manuels »), compté sur ses conversations
+  - **Combien** : son budget à lui (`formateur.budget_personne` 0,50 € par personne et par jour, `formateur.budget_tablette`
+    0,50 € par tablette et par jour, `formateur.budget_reseau` 5 € par jour pour tous hors PDG, tablettes comprises ; back
+    office → Budget → « Le Formateur des manuels »), compté sur ses conversations
     (type `formateur`, `tr_formateur_depense`), qui sortent des budgets de Troop (`tr_depense_personne`, `tr_depense_reseau`) ;
     le PDG reste sur son plafond du jour. Vérifié avant chaque appel (`tr_boucle`, `refus`). Le reste de Troop ne s'ouvre pas
     avec lui (budget des profils inchangé, 0 € par défaut). Il faut la fonction `formation_lire` à la personne.
@@ -630,10 +645,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - **Ce que la Formation montre hors du siège** (`TR_FORMATION_OUVERTE`, `tr_formation_ouverte`) : pour toute personne qui
     n'est pas le PDG — dans le Formateur ET dans Troop —, `formation_lire` ne lit que le contenu des manuels (documents et
     fiches, manuel, procédures, référentiel, recherche, Médiathèque) ; examens, suivi des personnes, carte des équipes du
-    réseau, tablettes, formation continue des boutiques restent au siège (refus en français).
+    réseau, tablettes, formation continue des boutiques restent au siège (refus en français). Les paramètres qui
+    désignent un magasin, une personne, une équipe ou un jeton (`tr_formation_parametres`) sont retirés de la requête
+    hors PDG : un chemin ouvert ne sert pas à lire l'équipe ou le suivi d'une boutique.
   - Le flux (`api/formateur.php`, SSE) n'envoie à l'écran que question, texte, statut et fin ; `GET ?q=<id>` rend une de SES
-    questions au Formateur (l'écran la suit si le flux coupe). Test : `php trooper/tests/formateur.php` (44 vérifications ;
-    faux Claude : branche « Tu es le Formateur »).
+    questions au Formateur (l'écran la suit si le flux coupe). Test : `php trooper/tests/formateur.php` (63 vérifications ;
+    faux Claude : branche « Tu es le Formateur », et celle du résumé d'une vidéo du lecteur). Les trois écrans, de bout en
+    bout dans un navigateur : `node formation/docs/maquettes/formateur-trooper/code.cjs` (catalogue) et
+    `node formation/docs/maquettes/formateur-trooper/suite/code.cjs` (lecteur du dashboard, tablette).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

@@ -85,8 +85,9 @@ function tr_personne_ligne(array $r): array {
         'actif' => (int) $r['actif'], 'derniere' => $r['derniere_connexion'], 'note' => (string) ($r['note'] ?? '')];
 }
 
+/** Les personnes du back office ; pas les tablettes des magasins (profil « tablette », src/formateur.php), qui n'ont que le Formateur. */
 function tr_personnes(): array {
-    return array_map('tr_personne_ligne', tr_tous('SELECT * FROM ai_tro_personnes ORDER BY profil, nom'));
+    return array_map('tr_personne_ligne', tr_tous("SELECT * FROM ai_tro_personnes WHERE profil <> 'tablette' ORDER BY profil, nom"));
 }
 
 function tr_personne(int $id): ?array {
@@ -132,6 +133,8 @@ function tr_personne_ecrire(array $in): int {
 function tr_fonctions_de(array $p): array {
     if ($p['profil'] === 'pdg') return array_keys(TR_FONCTIONS);
     if (!(int) $p['actif']) return [];
+    // La tablette d'un magasin (le Formateur, src/formateur.php) : lire la Formation, rien d'autre.
+    if ($p['profil'] === 'tablette') return array_values(array_diff(['formation_lire'], $p['moins'] ?? []));
     $f = tr_profils()[$p['profil']]['fonctions'] ?? [];
     return array_values(array_diff(array_unique(array_merge($f, $p['plus'] ?? [])), $p['moins'] ?? []));
 }

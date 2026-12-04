@@ -1,12 +1,13 @@
 <?php
-// Le Formateur du catalogue des manuels (04/12/2026, src/formateur.php) : la Médiathèque et les manuels de la Formation
-// (formation/public/formation/catalogue/formateur.js) lui parlent ici.
+// Le Formateur des manuels (04/12/2026, src/formateur.php) : la Médiathèque et les manuels du catalogue de la Formation,
+// le lecteur des vidéos du dashboard magasin et l'onglet Manuel de la tablette lui parlent ici (public/trooper/formateur/).
 //   GET : qui parle (connecté ou non, son prénom, son profil), et s'il peut parler aujourd'hui (refus : la raison).
 //   GET ?q=<id> : une de SES questions au Formateur (statut, parole, détail, choix) — l'écran la suit si le flux coupe.
 //   POST {texte, page, nouvelle?} → un flux d'événements (text/event-stream) :
 //     question {id} · texte {t} · statut {texte} · fin {parole, detail, choix, refus?} · erreur {message}
-// Une vraie connexion, toujours : la session de Troop par l'ERP, ou le cookie du siège du cockpit. Sans elle, 401
-// {connexion: true} — l'écran propose de se connecter avec ses identifiants de l'ERP (api/connexion.php).
+// Une vraie connexion, toujours : la session de Troop par l'ERP, ou le cookie du siège du cockpit ; sur la tablette du
+// magasin, le jeton de l'appareil (en-tête X-Tablette, vérifié par la Formation). Sans elle, 401 {connexion: true} —
+// l'écran propose de se connecter avec ses identifiants de l'ERP (api/connexion.php) ; la tablette dit de l'ouvrir.
 define('TR_SANS_GARDE', 1);
 require __DIR__ . '/_amorce.php';
 try { $moi = tr_formateur_identite(); }
@@ -20,7 +21,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             if (!$q) tr_erreur('question introuvable', 404);
             tr_json(['statut' => $q['statut'], 'parole' => (string) $q['parole'], 'detail' => (string) $q['detail'], 'choix' => json_decode((string) ($q['choix'] ?? '[]'), true) ?: []]);
         }
-        tr_json(['connecte' => $moi !== null, 'moi' => $moi ? ['prenom' => tr_formateur_prenom($moi), 'profil' => $moi['profil']] : null,
+        tr_json(['connecte' => $moi !== null, 'moi' => $moi ? ['prenom' => tr_formateur_prenom($moi), 'profil' => $moi['profil']]
+            + ($moi['profil'] === 'tablette' ? ['tablette' => $moi['nom']] : []) : null,
             'refus' => $moi ? tr_formateur_refus($moi) : '']);
     });
     exit;
