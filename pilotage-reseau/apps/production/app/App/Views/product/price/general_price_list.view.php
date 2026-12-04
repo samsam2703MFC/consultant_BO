@@ -127,7 +127,7 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                 <!-- FILTRY -->
                 <div class="filter-bar row g-3 align-items-end mb-4 pb-3 border-bottom">
                     <div class="col-12 col-md-4">
-                        <label class="form-label">Szukaj po nazwie</label>
+                        <label class="form-label" for="search-input">Szukaj po nazwie</label>
                         <div class="input-group">
                             <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
                             <input class="form-control border-start-0" type="text"
@@ -137,7 +137,7 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                         </div>
                     </div>
                     <div class="col-12 col-md-3">
-                        <label class="form-label">Filtruj po kategorii</label>
+                        <label class="form-label" for="category-filter">Filtruj po kategorii</label>
                         <select class="form-select" id="category-filter" onchange="applyFilters()">
                             <option value="">— Wszystkie kategorie —</option>
                             <?php
@@ -157,16 +157,16 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                         </select>
                     </div>
                     <div class="col-12 col-md-3">
-                        <label class="form-label">Filtruj po sekcji</label>
+                        <label class="form-label" for="section-filter">Filtruj po dziale</label>
                         <select class="form-select" id="section-filter" onchange="applyFilters()">
-                            <option value="">— Wszystkie sekcje —</option>
+                            <option value="">— Wszystkie działy —</option>
                             <?php
                             $sections = [];
                             if (!empty($rows)) {
                                 foreach ($rows as $row) {
                                     $key = $row['id_section'] ?? '';
                                     if ($key && !isset($sections[$key])) {
-                                        $sections[$key] = htmlspecialchars($row['section_name'] ?? 'Brak sekcji');
+                                        $sections[$key] = htmlspecialchars($row['section_name'] ?? 'Bez działu');
                                     }
                                 }
                                 asort($sections);
@@ -240,7 +240,7 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                             <th style="width:4%">#</th>
                             <th style="width:28%">Nazwa produktu</th>
                             <th style="width:18%">Kategoria</th>
-                            <th style="width:14%">Sekcja</th>
+                            <th style="width:14%">Dział</th>
                             <th style="width:10%">Aktywny</th>
                             <th style="width:14%" class="text-end">Cena standardowa (€)</th>
                             <th style="width:10%"><span class="visually-hidden">Akcje</span></th>

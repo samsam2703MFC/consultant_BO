@@ -157,5 +157,11 @@ $sop = $src('App/Views/sop/index.twig');
 $check(!str_contains($sop, 'onclick="location.href') && str_contains($sop, '/sop/{{ s.id }}/edit">{{ s.title }}</a>') && !str_contains($sop, '#eef3ff'), 'SOP : row reachable by keyboard (link), token colours');
 $check(str_contains($src('App/Views/settings/ksef_purchase_invoices.view.php'), '<a class="btn btn-outline-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices">'), 'n° 10 : KSeF viewer links to Zaopatrzenie › Faktury, one primary action');
 
+// --- C-38, C-40 : formulaire « bez receptury » adaptatif, mêmes mots pour la même notion -------------------------------------
+$pn = $src('App/Views/product/product/new.view.php');
+$check(!preg_match('/class="col-[0-9]+"><\/div>/', $pn) && str_contains($pn, 'col-12 col-md-6') && str_contains($pn, '/products/new-with-recipe'), '/products/new : responsive grid, link back to the wizard');
+$check(str_contains($src('public/resources/lang/page/pl/material.json'), '"price_per_1000": "Cena / 1000 jedn."') && str_contains($src('App/Views/product/price/general_price_list.view.php'), '>Dział</th>'),
+    'glossary : « Cena / 1000 jedn. » like the prices page ; « Dział » instead of « Sekcja » in the price list');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
