@@ -149,7 +149,7 @@ final class NewProductRepository extends WorkshopRepository
     public function trays(bool $activeOnly = true): array
     {
         if (!$this->ready()) return [];
-        return $this->all('SELECT id, name, width_mm, depth_mm, active, sort FROM n_store_tray' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY sort, id');
+        return $this->all('SELECT id, name, width_mm, depth_mm, active, sort FROM n_store_tray' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY active DESC, sort, id');
     }
 
     public function tray(int $id): ?array
