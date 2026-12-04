@@ -1000,6 +1000,40 @@ function ep_verification_sonde(): array
         'recetteBrute' => $recBrute, 'produitBrut' => $prodBrut, 'erreur' => PanelApi::$lastError];
 }
 
+/**
+ * Les trois lectures du panel qui font la recette d'un produit, et rien d'autre : les produits d'un magasin (pour
+ * trouver le produit et sa recette), la recette chiffrée (rendement, lignes, sous-recettes), la recette (ses étapes).
+ * Jamais /recipes/flatten (il reconstruit les index), ni la liste /recipes, ni une écriture.
+ */
+const VF_SOURCE_CHEMINS = ['#^/shops/(\d+)/products/available$#', '#^/shops/\d+/recipes/\d+/cost$#', '#^/recipes/\d+$#'];
+/** Ce qu'on garde d'une ligne de products/available : de quoi trouver le produit, pas ses prix, son stock ni son coût. */
+const VF_SOURCE_PRODUIT = ['id', 'name', 'base_name', 'category_name', 'id_recipe', 'is_active', 'grouped_allergens'];
+
+/**
+ * GET /verification/recettes/source?chemin= — lecture seule (04/12/2026, « la recette d'un produit pour un nombre de
+ * pièces », outil recette_produit de Troop) : une des lectures de VF_SOURCE_CHEMINS, telle que le panel la rend, avec
+ * le compte du cockpit. Troop y passe au siège quand la personne n'a pas de jeton de l'ERP ; le calcul (chercher le
+ * produit, multiplier les quantités) est chez lui, pas ici : ce relais ne fait que lire.
+ */
+function ep_verification_source(): array
+{
+    if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'compte panel non configuré']; }
+    $c = (string) ($_GET['chemin'] ?? '');
+    $quoi = null; $m = [];
+    foreach (VF_SOURCE_CHEMINS as $i => $re) { if (preg_match($re, $c, $m)) { $quoi = $i; break; } }
+    if ($quoi === null) { http_response_code(400); return ['error' => 'chemin non permis']; }
+    if ($quoi === 0) {   // les produits d'un magasin : toujours réduits, jamais la ligne entière
+        $garde = array_flip(VF_SOURCE_PRODUIT);
+        $l = [];
+        foreach (PanelApi::produitsDisponibles((int) $m[1]) as $p) { if (is_array($p)) { $l[] = array_intersect_key($p, $garde); } }
+        return ['chemin' => $c, 'data' => $l];
+    }
+    $r = PanelApi::get($c);
+    if (is_array($r) && isset($r['data']) && is_array($r['data']) && !isset($r['id'])) { $r = $r['data']; }
+    if (!is_array($r) || $r === []) { http_response_code(502); return ['error' => 'le panel ne rend pas ' . $c . ' (' . (PanelApi::$lastError ?? 'pas de réponse') . ')']; }
+    return ['chemin' => $c, 'data' => $r];
+}
+
 /** Le battement du cron horaire (/rapports/cron) : un lot de recettes, l'analyse remise à jour, le registre tenu. */
 function vfCron(): string
 {

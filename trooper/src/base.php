@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 9;   // 9 : le community manager des boutiques (client, boutique des conversations)   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
+const TR_SCHEMA_VERSION = 10;   // 10 : les dépenses des boutiques hors conversation (pubs des posts, rédaction du module Social)   // 9 : le community manager des boutiques (client, boutique des conversations)   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -129,8 +129,10 @@ const TR_REGLAGES_DEFAUT = [
     'langue'           => 'fr-FR',
     // Le community manager des boutiques (04/12/2026, Sam : « 100 € par boutique par mois, mettre une jauge et un coefficient :
     // montré 100 et en fait le coût est 50 ») : le budget MONTRÉ à la boutique, et le coefficient qui le divise (coût réel au plus).
-    'boutique.budget_mois' => '100',
-    'boutique.coef'        => '2',
+    // Le soir même, avec la pub des posts : « plafond 100 €, en euros, qui reprend les posts + les tokens de Trooper », puis
+    // « mettre le plafond à 500 euros par mois (en vrai à 100 euros par mois) » : 500 montrés, coefficient 5.
+    'boutique.budget_mois' => '500',
+    'boutique.coef'        => '5',
 ];
 
 function tr_reglage(string $cle, ?string $defaut = null): ?string {

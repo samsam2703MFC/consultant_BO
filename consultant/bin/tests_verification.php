@@ -11,6 +11,8 @@ declare(strict_types=1);
  *   php bin/tests_verification.php
  */
 
+ob_start();   // les routes posent un code HTTP (la source d'une recette) : rien ne part avant la fin
+
 // --- doublures : la base (réglages, magasins, registre), le panel, les matières -------------------------------
 final class Db
 {
@@ -566,6 +568,30 @@ verifie('rien de sorti : pas de mesure', invTaux([]) === null && invTauxTon(null
 verifie('les seuils : vert jusqu’à 3 % d’écart, orange jusqu’à 6 %, rouge au-delà', invTauxTon(97.0) === 'ok' && invTauxTon(96.9) === 'att' && invTauxTon(94.0) === 'att' && invTauxTon(93.9) === 'ko');
 $B = vmZero(); vmAjoute($B, ['d' => 0, 'e' => 0, 'f' => 0, 's' => 10.0, 'v' => 9.0, 'w' => 0.0, 'p' => 1.0]); vmAjoute($B, ['d' => 0, 'e' => 0, 'f' => 0, 's' => 2.0, 'v' => 0.0, 'w' => 0.0, 'p' => 5.0]); vmAjoute($B, ['d' => 0, 'e' => 0, 'f' => 0, 's' => 1.0, 'v' => 3.0, 'w' => 0.0, 'p' => 2.0]);
 verifie('Matières ↔ recettes rend le même chiffre et le même ton', vmTaux($B)['explication'] === 50.0 && vmTaux($B)['ton'] === invTauxTon(50.0), json_encode(vmTaux($B)));
+
+echo "La source d’une recette, pour Troop (04/12/2026)\n";
+PanelApi::$dispo[77] = [['id' => 9001, 'name' => 'Éclair chocolat', 'base_name' => 'Éclair chocolat', 'category_name' => 'Pâtisserie', 'id_recipe' => 220, 'is_active' => 1,
+    'grouped_allergens' => 'Œufs, Lait', 'recipe_cost_net' => '0.42', 'in_stock' => '12.0000', 'portion_price' => '2.50']];
+PanelApi::$routes['/shops/77/recipes/220/cost'] = ['id' => 220, 'name' => 'éclair chocolat', 'yield_quantity' => '1.00', 'elements' => [['name' => 'Eclair', 'type' => 'ingredient', 'required_quantity' => 1, 'unit_name' => 'pcs']]];
+PanelApi::$routes['/recipes/220'] = ['data' => ['id' => 220, 'name' => 'éclair chocolat', 'preparation_steps' => [['step_number' => 1, 'step_description' => 'Garnir.']]]];
+$lire = static function (string $chemin): array { $_GET = ['chemin' => $chemin]; http_response_code(200); $r = ep_verification_source(); $_GET = []; return [http_response_code(), $r]; };
+[$c, $r] = $lire('/shops/77/products/available');
+verifie('les produits d’un magasin, réduits à ce qui sert à trouver une recette (ni prix, ni stock, ni coût)', $c === 200 && ($r['data'][0] ?? null) === ['id' => 9001, 'name' => 'Éclair chocolat',
+    'base_name' => 'Éclair chocolat', 'category_name' => 'Pâtisserie', 'id_recipe' => 220, 'is_active' => 1, 'grouped_allergens' => 'Œufs, Lait'], json_encode($r, JSON_UNESCAPED_UNICODE));
+PanelApi::$routes['/shops/0/products/available'] = [['id' => 1, 'name' => 'X', 'recipe_cost_net' => '9.99']];
+[$c, $r] = $lire('/shops/0/products/available');
+verifie('un magasin sans produits lus : une liste vide, jamais la ligne entière du panel', $c === 200 && $r['data'] === [], json_encode($r));
+[$c, $r] = $lire('/shops/77/recipes/220/cost');
+verifie('la recette telle que /cost la rend (rendement, lignes)', $c === 200 && ($r['data']['yield_quantity'] ?? '') === '1.00' && ($r['data']['elements'][0]['name'] ?? '') === 'Eclair', json_encode($r));
+[$c, $r] = $lire('/recipes/220');
+verifie('la recette et ses étapes, sorties de leur enveloppe', $c === 200 && ($r['data']['preparation_steps'][0]['step_description'] ?? '') === 'Garnir.', json_encode($r));
+[$c, $r] = $lire('/recipes/999');
+verifie('une recette que le panel ne rend pas : 502, pas un vide muet', $c === 502 && isset($r['error']), json_encode($r));
+foreach (['/recipes/flatten', '/recipes', '/shops/77/materials', '/shops/77/recipes/220/cost/../../clients', '/admin/users', ''] as $refuse) {
+    [$c, $r] = $lire($refuse);
+    verifie('chemin refusé : « ' . $refuse . ' »', $c === 400 && isset($r['error']), json_encode($r));
+}
+http_response_code(200);
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko > 0 ? 1 : 0);
