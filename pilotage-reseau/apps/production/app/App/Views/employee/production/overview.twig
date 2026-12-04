@@ -49,6 +49,8 @@
             {% for s in sections %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
         </select>
         <span class="at-sub" data-team-count></span>
+        {# [455] Audit UX (B-27) : dwie listy, dwie role — tu dział, płaca i tablet ; dane osobowe i umowy w HR. #}
+        <a class="at-sub" href="{{ root }}/hr">Dane osobowe i umowy : HR ›</a>
         <a href="{{ root }}/production-employees/new" class="btn btn-primary ms-auto"><i class="bi bi-person-plus"></i> Nowy pracownik</a>
     </div>
 

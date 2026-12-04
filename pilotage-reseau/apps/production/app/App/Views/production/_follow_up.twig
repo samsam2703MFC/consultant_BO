@@ -77,7 +77,8 @@
 <div class="row g-3">
     {% if f.days %}
     <div class="col-12 col-xl-6">
-        <h5 class="at-follow-h">Dzień po dniu</h5>
+        {# [455] Audit UX (B-25) : lista dni zamkniętych przez grupy (korekta) = Zatwierdzenia produkcji. #}
+        <h5 class="at-follow-h">Dzień po dniu <a class="small fw-normal ms-2" href="{{ root }}/workshop/production-days">Zatwierdzenia produkcji ›</a></h5>
         <div class="table-responsive">
             <table class="table table-sm">
                 <thead><tr><th>Dzień</th><th class="text-end">Plan</th><th class="text-end">Zrobione</th><th class="text-end">Straty</th><th>Zatwierdzone</th></tr></thead>

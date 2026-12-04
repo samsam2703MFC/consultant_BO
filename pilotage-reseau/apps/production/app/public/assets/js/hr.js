@@ -53,7 +53,8 @@
             <div class="table-responsive at-card hr-card"><table class="table tm-table hr-table"><thead><tr><th>Pracownik</th><th>E-mail</th><th class="text-end">Telefon</th>
                 <th class="text-end">Zatrudniony · staż</th><th>Umowa</th><th class="text-end">Emerytura (rok, wiek)</th><th class="text-end">Urlop : zostało (${data.year})</th><th class="text-end">Dokumenty</th><th class="text-end">Notatki (mies.)</th></tr></thead>
                 <tbody data-rows></tbody></table></div>
-            <p class="hr-note">Klik w wiersz → karta pracownika. « brak » = do uzupełnienia. E-mail ten sam co w Czas pracy › E-maile pracowników.
+            <p class="hr-note">Klik w wiersz → karta pracownika (dane i umowy). « brak » = do uzupełnienia. E-mail ten sam co w Czas pracy › E-maile pracowników.
+                Dział, koszt pracodawcy i prawo do premii : <a href="${root}/production-employees">Pracownicy produkcji</a>.
                 Emerytura : data urodzenia + wiek emerytalny (${data.rules.retire_k} kobiety / ${data.rules.retire_m} mężczyźni, Ustawienia HR).</p>`;
         rows();
         body.querySelector('[data-q]').addEventListener('input', (e) => { q = e.target.value; rows(); });
