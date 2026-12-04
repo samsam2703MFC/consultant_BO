@@ -1,0 +1,39 @@
+--- panel/public/dashboard/bon.js
++++ bon-apres.js (la maquette)
+@@ -57,6 +57,7 @@
+     c = c || {};
+     return {
+       title: form.title || '', langs: (form.langs && form.langs.length ? form.langs : ['fr']).slice(), products: (form.products || []).map(Number),
++      desc: form.descriptions !== false,
+       slots: (c.pickupSlots || []).map(p => ({ date: p.date, from: p.from, to: p.to })),
+       lv: c.minDelay ? String(c.minDelay.value) : '', lu: c.minDelay ? c.minDelay.unit : 'hours',
+       dl: (c.holidayDeadlines || []).map(d => ({ for: d.for, until: d.until })),
+@@ -190,7 +191,7 @@
+     if (slots.some(x => !x.date || !x.from || !x.to)) { err.push('Jours de retrait : chaque jour a sa date et ses heures.'); }
+     if (!f.web.trim()) { err.push('Webshop (QR) : obligatoire — l’adresse du webshop de la boutique, vers laquelle mène le QR du bon.'); }
+     if (!f.products.length) { err.push('Produits : cochez au moins un produit.'); }
+-    return [err, { title: f.title.trim(), langs: f.langs, products: f.products }, {
++    return [err, { title: f.title.trim(), langs: f.langs, products: f.products, descriptions: f.desc }, {
+       minDelay: lv === null ? null : { value: lv, unit: f.lu }, depositPct: dp, holidayDeadlines: dl, pickup: f.pk,
+       delivery: { enabled: f.dv, radiusKm: f.dv ? rk : null, feeCents: f.dv ? fee : null }, note: { fr: f.nfr.trim(), nl: f.nnl.trim() },
+       pickupSlots: slots, contact: { phone: f.phone.trim(), email: f.email.trim() }, webshopUrl: f.web.trim(),
+@@ -250,9 +251,10 @@
+     else if (a === 'unite') { f.lu = v; S.modifie = true; }
+     else if (a === 'pk') { f.pk = !f.pk; S.modifie = true; }
+     else if (a === 'dv') { f.dv = !f.dv; S.modifie = true; }
++    else if (a === 'desc') { f.desc = !f.desc; S.modifie = true; }
+     else if (a === 'enregistrer') { enregistrer(S).catch(() => {}); return; }
+     else if (a === 'pdf') { pdf(S, v); return; }
+-    if (['prod', 'catTout', 'aucun', 'langs', 'slotSuppr', 'dlSuppr', 'unite', 'pk', 'dv'].includes(a)) { apercuBientot(S, 80); }
++    if (['prod', 'catTout', 'aucun', 'langs', 'slotSuppr', 'dlSuppr', 'unite', 'pk', 'dv', 'desc'].includes(a)) { apercuBientot(S, 80); }
+     rendre(S);
+   }
+   function saisie(S, ev, fin) {
+@@ -317,6 +319,7 @@
+       + '<input type="search" class="bdcp-in bdcp-rech" data-k="rech" placeholder="Chercher un produit" value="' + esc(S.rech) + '">'
+       + seg('langs', [['fr', 'FR'], ['nl', 'NL'], ['fr+nl', 'FR + NL']], langs === 'fr,nl' || langs === 'fr+nl' ? 'fr+nl' : f.langs[0]) + '</div>'
+       + '<div class="bdcp-titre"><span>Titre</span>' + inp('title', f.title, ' maxlength="120" placeholder="Bon de commande — ex. Fêtes de fin d’année"', 'w') + '</div>'
++      + '<div class="bdcp-titre"><span>Description</span>' + sw('desc', f.desc, 'Avec la description du webshop', 'Sans la description') + '</div>'
+       + '<div class="bdcp-defile"><table class="bdcp-t bdcp-prod"><thead><tr><th style="width:24px"></th><th>Produit</th><th class="n">Mon prix</th><th>Promotion (TF Buddy)</th></tr></thead><tbody>' + tableauHtml(S) + '</tbody></table></div>'
+       + '<div class="bdcp-foot"><span>' + nb + ' sur ' + total + (nb ? ' · <button type="button" class="cm-lien" data-b="aucun">Tout décocher</button>' : '') + '</span><span class="sp"></span><span>prix et promotions relus dans TF Buddy à chaque PDF</span></div></section>';
+     // Retrait et commande.

@@ -83,8 +83,9 @@ declare(strict_types=1);
 const CM_CHAMPS_CREER = ['title', 'source', 'format', 'pageCount', 'langs', 'products', 'pages', 'offers', 'showAvailability'];
 /** Les conditions du bon de commande que la boutique règle (25/11/2026). */
 const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pickup', 'delivery', 'note', 'pickupSlots', 'contact', 'webshopUrl'];
-/** Le bon de la boutique, hors de tout catalogue (Marketing v1.26, 29/11/2026) : son titre, ses langues, ses produits. */
-const CM_CHAMPS_BON = ['title', 'langs', 'products'];
+/** Le bon de la boutique, hors de tout catalogue (Marketing v1.26, 29/11/2026) : son titre, ses langues, ses produits ;
+ * avec ou sans la description du webshop sous chaque produit (`descriptions`, booléen, Marketing v1.32, 04/12/2026). */
+const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
 const CM_CHAMPS_MODIFIER = ['title', 'format', 'pageCount', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];

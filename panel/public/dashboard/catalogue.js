@@ -704,6 +704,7 @@
     else if (a === 'bonPk') { const f = bonEtat(S).f; f.pk = !f.pk; rendre(S); }
     else if (a === 'bonDv') { const f = bonEtat(S).f; f.dv = !f.dv; rendre(S); }
     else if (a === 'bonNl') { bonEtat(S).nl = v === '1'; rendre(S); }
+    else if (a === 'bonDesc') { const B = bonEtat(S); B.desc = !B.desc; rendre(S); }
     else if (a === 'bonDateAjout') { bonEtat(S).f.dl.push({ for: '', until: '' }); rendre(S); }
     else if (a === 'bonDateSuppr') { bonEtat(S).f.dl.splice(+v, 1); rendre(S); }
     else if (a === 'bonSauver') { enregistrerConditions(S); }
@@ -1635,7 +1636,7 @@
   }
   function bonEtat(S) {
     if (!S.bon || S.bon.cat !== S.cat.owner + S.cat.id) {
-      S.bon = { cat: S.cat.owner + S.cat.id, langue: S.langs.length > 1 ? 'fr+nl' : (S.langs[0] || 'fr'), qte: '50', mode: 'proof', cond: undefined, condErr: null,
+      S.bon = { cat: S.cat.owner + S.cat.id, langue: S.langs.length > 1 ? 'fr+nl' : (S.langs[0] || 'fr'), qte: '50', mode: 'proof', desc: true, cond: undefined, condErr: null,
         f: null, nl: false, data: {}, dataErr: {}, lien: null, lienErr: null, v: 0, sauve: false, erreurs: [] };
     }
     return S.bon;
@@ -1723,7 +1724,7 @@
     const p = appel('POST', chemin(S) + '/impression' + qs(S), { lang: bonLangs(B)[0] }).then(j => {
       const url = j.data && j.data.url;
       if (!url) { throw new ErreurApi(502, { error: { message: 'Le Marketing n’a pas rendu d’adresse d’impression.' } }); }
-      const cible = url + '&bon=' + bonLangs(B).join(',') + (B.mode === 'printer' ? '&mode=printer' : '');
+      const cible = url + '&bon=' + bonLangs(B).join(',') + (B.mode === 'printer' ? '&mode=printer' : '') + (B.desc ? '' : '&desc=0');
       if (w) { w.location.href = cible; } else { window.open(cible, '_blank'); }
       S.msg = { type: 'ok', titre: quoi + ' s’ouvre dans un nouvel onglet' + (B.mode === 'printer' ? ' (traits de coupe, pour l’imprimeur)' : '') + ' : ' + (quoi === 'Le bon de commande' ? 'imprimez-le' : 'choisissez « Enregistrer au format PDF »') + '. Le lien vaut 48 heures.' };
     }).catch(e => { if (w) { w.close(); } throw e; });
@@ -1742,6 +1743,10 @@
     h += '<div class="cm-imp3"><div><span class="lb">Langue</span><div class="cm-seg">' + [['fr', 'FR'], ['nl', 'NL'], ['fr+nl', 'FR + NL']].map(l => '<button data-cm="bonLang" data-v="' + l[0] + '" class="' + (B.langue === l[0] ? 'on' : '') + '">' + l[1] + '</button>').join('') + '</div></div>'
       + '<div><span class="lb">Bons à imprimer</span><div class="cm-lig"><input type="text" inputmode="numeric" class="cm-qte" data-cm="bonQte" value="' + esc(B.qte) + '"><span>feuilles A4</span></div></div>'
       + '<div><span class="lb">Où imprimer</span><div class="cm-seg">' + [['proof', 'Mon imprimante'], ['printer', 'Imprimeur']].map(m => '<button data-cm="bonMode" data-v="' + m[0] + '" class="' + (B.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>').join('') + '</div></div></div>';
+    // Avec ou sans la description du webshop sous chaque produit (Marketing v1.32, 04/12/2026) : un choix d'impression, comme
+    // la langue, pas gardé ; la page d'impression du Marketing le lit dans `&desc=0`.
+    h += '<div><span class="lb">Description</span><button class="cm-sw abr' + (B.desc ? ' on' : '') + '" role="switch" aria-checked="' + B.desc + '" data-cm="bonDesc"><span class="tr" aria-hidden="true"></span><span class="l">'
+      + (B.desc ? 'Avec la description du webshop' : 'Sans la description') + '</span></button></div>';
     // Mes conditions.
     h += '<div class="cm-bcond"><div class="hd"><b>Mes conditions</b><span class="tg">imprimées sur le bon · lues par le Marketing</span><span class="sp"></span><span class="cm-cpt">'
       + (c && c.configured ? 'Enregistré le ' + esc(date(c.updatedAt)) : c === null ? 'Lecture…' : 'Pas encore réglées : le cadre s’imprime vide') + '</span></div>';
@@ -1765,7 +1770,7 @@
       + '<span class="cm-cpt">' + esc((B.qte || '0') + ' feuilles A4 · ' + bonLangs(B).map(x => x.toUpperCase()).join(' + ') + ' · ' + (S.nom || '')) + '</span><span class="sp"></span><button class="cm-btn" data-cm="etape" data-v="4">‹ Validation</button></div>';
     h += '</section></div>';
     // L'aperçu : la page d'impression du Marketing, sans boîte d'impression.
-    const src = B.lien && B.lien !== 'attente' ? B.lien + '&bon=' + lang + (B.mode === 'printer' ? '&mode=printer' : '') + '&imprimer=0&v=' + B.v : '';
+    const src = B.lien && B.lien !== 'attente' ? B.lien + '&bon=' + lang + (B.mode === 'printer' ? '&mode=printer' : '') + (B.desc ? '' : '&desc=0') + '&imprimer=0&v=' + B.v : '';
     h += '<aside class="cm-cote cm-bapercu"><div class="k">Aperçu du bon · ' + esc(S.nom || '') + ' · ' + lang.toUpperCase() + '</div>'
       + (src ? '<div class="cm-bframe"><iframe title="Aperçu du bon de commande" src="' + esc(src) + '" loading="lazy"></iframe></div>' : B.lienErr ? bandeauErreur(B.lienErr, 'L’aperçu n’a pas pu s’ouvrir') : '<div class="cm-vide">Composition du bon…</div>')
       + '<p class="note">Le cadre « Conditions de la boutique » reprend ce que je règle à gauche, à chaque export. Un produit retiré à l’étape « Gammes » disparaît aussi du bon. Un prix changé dans mon webshop change au prochain export.</p></aside></div>';

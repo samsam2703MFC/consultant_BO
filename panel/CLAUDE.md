@@ -329,6 +329,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.
+  **Avec ou sans la description** (04/12/2026, Marketing v1.32, `docs/maquettes/bon-description-option` validée : « 1 oui 2
+  oui ») : la ligne « Description » sous le titre, un interrupteur (avec par défaut) gardé avec le bon (`descriptions`, que
+  `CM_CHAMPS_BON` laisse passer) ; le même au bon d'un catalogue (Mon catalogue › étape 5, `&desc=0` de la page d'impression,
+  un choix d'impression comme la langue, pas gardé ; le bouton « Bon de commande à mes prix » de la carte reste avec).
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
