@@ -37,11 +37,14 @@ declare(strict_types=1);
  *   principe ; GET /banc/caisse-raz la remet à zéro.
  *   Les frais du magasin (04/12/2026, Trésorerie › Frais : lire, ajouter, modifier, supprimer, copier du mois précédent ;
  *   /exploitation/frais*, panel/src/frais.php) : frais_sim.php, données FICTIVES ; GET /banc/frais-raz les remet à zéro.
+ *   Les appels d'offres (04/12/2026, Achats › Matières › Appels d'offres ; achRoute) : appels_sim.php, la table sans base,
+ *   la boîte du magasin FICTIVE, aucun e-mail ne part ; GET /banc/appels-raz les remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
 require __DIR__ . '/livraison_sim.php';
 require __DIR__ . '/achats_sim.php';
+require __DIR__ . '/appels_sim.php';
 require __DIR__ . '/caisse_sim.php';
 require __DIR__ . '/factures_sim.php';
 require __DIR__ . '/produits_sim.php';
@@ -123,6 +126,7 @@ if ($chemin === '/banc/offres-raz') { bancOffEtat(bancOffDepart()); @unlink(sys_
 if ($chemin === '/banc/clients-raz') { bancCliEtat(bancCliDepart()); @unlink(sys_get_temp_dir() . '/banc-clients-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les documents des bureaux (affiche, cartes, brochure, réimpression ; 04/12/2026) : clients_sim.php.
 if (bancCliDocument($chemin)) { return true; }
+if ($chemin === '/banc/appels-raz') { @unlink(bancApoFichier()); @unlink(sys_get_temp_dir() . '/banc-apo-envois.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
 if (!str_contains($chemin, '/api/cockpit')) {
@@ -143,7 +147,7 @@ if (!str_contains($chemin, '/api/cockpit')) {
 
 // Une vraie base si COCKPIT_DB_NAME est donnée (les bureaux en développement gardent leurs demandes), sinon une doublure.
 if (getenv('COCKPIT_DB_NAME')) { require RACINE . '/shared/src/Db.php'; }
-else { eval('final class Db { public static function exec(string $s, array $a = []): int { bancHdkEcrit($s, $a); return bancHzEcrit($s, $a); } public static function row(string $s, array $a = []): ?array { return bancHzLigne($s, $a); } public static function rows(string $s, array $a = []): array { return str_contains($s, "FROM panel_bureau_dev") ? bancHzCopies($s) : bancHdkLit($s); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+else { eval('final class Db { public static function exec(string $s, array $a = []): int { if (str_contains($s, "panel_appel_offre")) { return bancApoEcrit($s, $a); } bancHdkEcrit($s, $a); return bancHzEcrit($s, $a); } public static function row(string $s, array $a = []): ?array { return str_contains($s, "panel_appel_offre") ? bancApoLigne($s, $a) : bancHzLigne($s, $a); } public static function rows(string $s, array $a = []): array { return str_contains($s, "panel_appel_offre") ? bancApoLignes($s, $a) : (str_contains($s, "FROM panel_bureau_dev") ? bancHzCopies($s) : bancHdkLit($s)); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
 /* Les copies du cockpit des demandes hors zone (bureaux_dev.php ; 03/12/2026, doublon 2 : Livraison › Bureaux les réunit à
  * l'original de TF Buddy, boutique_sim.php) sans base, FICTIVES : 501 et 502 vont aux originaux 31 et 30, 504 à l'original
  * 24 (reprise en bureau n° 41), 503 n'est pas arrivée dans TF Buddy. Gardées dans banc-hz.json ; GET /banc/hors-zone-raz. */
@@ -468,6 +472,7 @@ require RACINE . '/panel/src/clients_nettoyage.php';
 require RACINE . '/panel/src/bureaux_dev.php';
 require RACINE . '/panel/src/livraison.php';
 require RACINE . '/panel/src/achats.php';
+require RACINE . '/panel/src/appels_offres.php';   // Achats › Appels d'offres : la table et la boîte du magasin sont celles d'appels_sim.php (04/12/2026)
 require RACINE . '/panel/src/reclamations_magasin.php';   // Réclamations : la vraie lecture et le vrai dépôt, devant achats_sim.php (04/12/2026)
 if (!function_exists('magasinNom')) { function magasinNom(string $id): ?string { return $id === '3' ? 'Gosselies' : null; } }
 require RACINE . '/panel/src/caisse.php';

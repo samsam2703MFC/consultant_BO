@@ -6088,7 +6088,7 @@
     return `<div class="ag-d"><div class="ag-d-q"><img alt="" src="${esc(a.portrait)}" width="176" height="154"><b>${esc(a.nom)}</b>${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></div>
       <div>${quoi}${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
   }
-  const IA_ECRANS = { produits: 'Voir mes produits', taches: 'Ouvrir les contrôles', semaine: 'Voir ma semaine', mois: 'Voir mon mois', fidelite: 'Voir mes clients', ops: 'Voir ma journée', promos: 'Voir mes promotions', concurrence: 'Voir la concurrence', stock: 'Voir mon stock', cmdfour: 'Ouvrir mes commandes fournisseurs' };
+  const IA_ECRANS = { produits: 'Voir mes produits', taches: 'Ouvrir les contrôles', semaine: 'Voir ma semaine', mois: 'Voir mon mois', fidelite: 'Voir mes clients', ops: 'Voir ma journée', promos: 'Voir mes promotions', concurrence: 'Voir la concurrence', stock: 'Voir mon stock', cmdfour: 'Ouvrir mes commandes fournisseurs', appels: 'Ouvrir mes appels d’offres' };
   /* L'icône de l'assistant (12/11/2026, Sam : « mettre une icône assistant ») : une bulle de dialogue au trait, une
    * étincelle dedans. Sur le bouton, dans l'entête, à côté de chaque réponse ; quand l'assistant lit, l'étincelle pulse. */
   const iaIcone = (taille, cls) => `<svg class="ia-icone${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${taille || 16}" height="${taille || 16}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v7.5a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5V6a2.5 2.5 0 0 1 2.5-2.5z"/><path class="etin" d="M12 6.4l.95 2.35 2.35.95-2.35.95L12 13l-.95-2.35-2.35-.95 2.35-.95z" fill="currentColor" stroke-width="1"/></svg>`;
@@ -6156,7 +6156,7 @@
     if (!t || !t.r || (!t.qid && !(t.r.visuels || []).some(v => v.id))) { return ''; }
     return `<button class="${classe}" data-iapdf="${i}"${x && x.encours ? ' disabled' : ''}>${x && x.encours ? 'PDF en cours…' : '⤓ PDF'}</button>${x && x.err ? `<span class="ia-pdf-err">${esc(x.err)}</span>` : ''}`;
   }
-  function iaAller(ecran) { iaFermer(); S.vue = ecran; S.fdClient = null; urlMaj(); charger(false); window.scrollTo(0, 0); }
+  function iaAller(ecran) { iaFermer(); if (ecran === 'appels') { ecran = 'matieres'; S.achOng = 'appels'; } else if (ACH_VUES.includes(ecran)) { S.achOng = null; } S.vue = ecran; S.fdClient = null; urlMaj(); charger(false); window.scrollTo(0, 0); }
   function iaChiffres(r) { return (r.chiffres || []).length ? `<div class="ia-k">${r.chiffres.slice(0, 4).map(c => `<div><b>${esc(c.valeur)}</b><span>${esc(c.libelle)}</span></div>`).join('')}</div>` : ''; }
   function iaPrios(r, compact) {
     return (r.priorites || []).map((p, i) => `<article class="ia-prio${compact ? ' c' : ''}"><span class="n">${i + 1}</span><div><h4>${esc(p.titre)}</h4><p>${esc(p.constat)}</p>${p.gain ? `<p class="g">${esc(p.gain)}</p>` : ''}</div>
@@ -8416,7 +8416,7 @@
     ['factures', 'documents', 'Documents'], ['factures', 'peppol', 'Peppol'],
     ['produits', 'developpement', 'Développement'], ['produits', 'tarifs', 'Tarifs'], ['produits', 'caisse', 'En caisse'],
     ['produits', 'periodes', 'Périodes'], ['produits', 'stock', 'Stock'], ['produits', 'pertes', 'Pertes'],
-    ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'],
+    ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'], ['matieres', 'appels', 'Appels d’offres'],
     ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
     ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
     ['reclamation', 'hors', 'Hors produit'],

@@ -315,6 +315,89 @@ verifie('le jour même : à réceptionner', (stkAFaire(3, '2026-12-03 07:00:00')
 unset($GLOBALS['rep']['GET /shops/3/orders?status=NEW,IN_TRANSIT']);
 verifie('TF Buddy muet : rien n’est proposé', stkAFaire(3, '2026-12-04 10:30:00') === []);
 
+echo "L'objectif de la semaine\n";
+$GLOBALS['rep'] = $sauve;
+verifie('le chiffre d’un jour de tickets', stkCaJour([8 => ['1' => ['A', 2, 7.5, 0], '2' => ['B', 1, 2.5, 0]], 9 => ['1' => ['A', 1, 4, 0]]]) === 14.0 && stkCaJour(null) === 0.0);
+$o = stkObjectif(1000.0, 400.0, 500.0);
+verifie('le coefficient : ce qu’il reste à faire ÷ ce que l’habitude ferait', $o['facteur'] === 1.2 && $o['brut'] === 1.2 && $o['plafonne'] === false, json_encode($o));
+verifie('jamais sous l’habitude, jamais au-dessus d’une fois et demie', stkObjectif(1000.0, 900.0, 500.0)['facteur'] === 1.0 && stkObjectif(2000.0, 0.0, 500.0)['facteur'] === 1.5 && stkObjectif(2000.0, 0.0, 500.0)['plafonne'] === true);
+verifie('sans objectif ou sans prévision : l’habitude', stkObjectif(null, 0.0, 500.0)['facteur'] === 1.0 && stkObjectif(1000.0, 0.0, 0.0)['brut'] === null);
+$semB = [['date' => '2026-11-30', 'ca' => null, 'objectif' => null], ['date' => '2026-12-01', 'ca' => 100.0, 'objectif' => 200.0], ['date' => '2026-12-02', 'ca' => 112.5, 'objectif' => 200.0],
+    ['date' => '2026-12-03', 'ca' => 75.0, 'objectif' => 200.0], ['date' => '2026-12-04', 'ca' => null, 'objectif' => 200.0], ['date' => '2026-12-05', 'ca' => null, 'objectif' => 300.0], ['date' => '2026-12-06', 'ca' => null, 'objectif' => null]];
+// Les tickets comptent ici 80 % du budget (une autre unité, hors TVA par exemple) : l'échelle 1,25 ramène la prévision à celle du budget.
+$os = stkObjectifSemaine($semB, 15.0, ['2026-12-01' => 80.0, '2026-12-02' => 90.0, '2026-12-03' => 60.0, '2026-12-04' => 12.0], ['2026-12-04' => 40.0, '2026-12-05' => 100.0, '2026-12-06' => 0.0], '2026-12-04');
+verifie('l’objectif de la semaine : la somme des jours ; le fait : les jours passés et aujourd’hui jusqu’ici', $os['objectif'] === 1100.0 && $os['fait'] === 302.5, json_encode($os));
+verifie('les tickets ramenés à l’unité du budget, aujourd’hui pour ce qu’il en reste', $os['echelle'] === 1.25 && $os['prevu'] === 160.0, json_encode($os));
+verifie('un rapport invraisemblable entre tickets et budget n’est pas appliqué', stkObjectifSemaine($semB, 15.0, ['2026-12-01' => 20.0, '2026-12-02' => 20.0, '2026-12-03' => 20.0], ['2026-12-05' => 100.0], '2026-12-04')['echelle'] === 1.0);
+verifie('sans objectif cette semaine : rien', stkObjectifSemaine([['date' => '2026-12-04', 'ca' => null, 'objectif' => null]], null, [], [], '2026-12-04') === null);
+verifie('une quantité dite : kg, g, litres, pièces', stkDit(8500.0, 'masse') === '8,5 kg' && stkDit(450.0, 'masse') === '450 g' && stkDit(3000.0, 'volume') === '3 litres' && stkDit(12.0, 'piece') === '12 pièces' && stkDit(1.0, 'piece') === '1 pièce', stkDit(8500.0, 'masse') . '|' . stkDit(450.0, 'masse') . '|' . stkDit(3000.0, 'volume') . '|' . stkDit(12.0, 'piece'));
+
+echo "À commander\n";
+$Dc = ['stock' => [['id_material' => 1, 'material_name' => 'Farine', 'current_quantity' => 10, 'unit_name' => 'kg', 'exist_in_inventory' => 1], ['id_material' => 2, 'material_name' => 'Levure', 'current_quantity' => 0, 'unit_name' => 'g', 'exist_in_inventory' => 1]],
+    'depuis' => '2026-12-04 06:00:00', 'ventes' => [], 'jetes' => [], 'histo' => ['2026-11-28' => [7 => 40.0]], 'recettes' => [7 => [1 => [250.0, 'masse'], 2 => [5.0, 'masse']]], 'noms' => [7 => 'Pain'], 'commandes' => []];
+$Lc = array_column(stkCalcul($Dc, '2026-12-04 10:00:00', '2026-12-05')['lignes'], null, 'id');
+verifie('ce qui manque pour tenir : le besoin moins le stock théorique', $proche($Lc[1]['besoin'], 10.0) && $proche($Lc[1]['aCommander'], 0.0), json_encode($Lc[1]));
+$Lc = array_column(stkCalcul($Dc + ['facteurs' => ['2026-12-05' => 1.5]], '2026-12-04 10:00:00', '2026-12-05')['lignes'], null, 'id');
+verifie('la prévision relevée à l’objectif : 40 pains × 1,5 = 15 kg de farine, 5 kg à commander', $proche($Lc[1]['besoin'], 15.0) && $proche($Lc[1]['aCommander'], 5.0), json_encode($Lc[1]));
+verifie('une matière sans stock tenu : tout le besoin, et pas de stock théorique', $Lc[2]['etat'] === 'nonCompte' && $proche($Lc[2]['aCommander'], 300.0) && $Lc[2]['theorique'] === null, json_encode($Lc[2]));
+// La lecture entière : les tickets portent leur chiffre, les samedis vendent aussi des sandwichs, la salade est presque finie.
+$ticketsSauve = $GLOBALS['tickets'];
+foreach ($GLOBALS['tickets'] as $j => $heures) { foreach ($heures as $h => $prods) { foreach ($prods as $k => $x) { $GLOBALS['tickets'][$j][$h][$k][2] = $x[1] * 2.0; } } }
+foreach (['2026-11-28', '2026-11-21', '2026-11-07'] as $j) { $GLOBALS['tickets'][$j][9]['500'] = ['Sandwich club', 8, 40.0, 0]; }
+$GLOBALS['rep']['GET /shops/3/material-inventory'][1][1]['current_quantity'] = 500;
+$caSem = ['2026-12-01' => 80.0, '2026-12-02' => 78.0, '2026-12-03' => 56.0];      // ce que les tickets de la semaine font ici
+$budget = ['objectifJour' => 60.0, 'caJourJusquIci' => 12.0, 'semaineJourParJour' => [['date' => '2026-11-30', 'ca' => null, 'objectif' => null], ['date' => '2026-12-01', 'ca' => 80.0, 'objectif' => 80.0],
+    ['date' => '2026-12-02', 'ca' => 78.0, 'objectif' => 80.0], ['date' => '2026-12-03', 'ca' => 56.0, 'objectif' => 80.0], ['date' => '2026-12-04', 'ca' => null, 'objectif' => 46.0], ['date' => '2026-12-05', 'ca' => null, 'objectif' => 100.0],
+    ['date' => '2026-12-06', 'ca' => null, 'objectif' => null]]];
+// Objectif 386 ; fait 80 + 78 + 56 + 12 = 226 ; l'habitude ferait (40 − 12) + 100 = 128 d'ici dimanche : 160 ÷ 128 = 1,25.
+$Rb = stkLire(3, '2026-12-06', '2026-12-04 10:30:00', ['budget' => $budget]);
+verifie('l’objectif de la semaine est lu face aux ventes habituelles', ($Rb['objectif']['facteur'] ?? null) === 1.25 && $Rb['objectif']['objectif'] === 386.0 && $Rb['objectif']['fait'] === 226.0 && $Rb['objectif']['prevu'] === 128.0, json_encode($Rb['objectif'] ?? null));
+$Lb = array_column($Rb['lignes'], null, 'id');
+verifie('la salade : 10 sandwichs prévus samedi × 33,33 g, moins les 100 g qui restent', $proche($Lb[280]['besoin'], 333.3) && $proche($Lb[280]['aCommander'], 233.26), json_encode($Lb[280]));
+verifie('sans budget, le même calcul reste celui de l’habitude', stkLire(3, '2026-12-06', '2026-12-04 10:30:00')['objectif'] === null && $proche(array_column(stkLire(3, '2026-12-06', '2026-12-04 10:30:00')['lignes'], null, 'id')[280]['besoin'], 266.64));
+$A = stkOutilCommander(3, [], '2026-12-04 10:30:00', $budget, [280 => ['nom' => 'Primeur Dupont'], 63 => ['nom' => 'Moulin']]);
+verifie('l’outil dit l’objectif, le fait, le reste et le coefficient', $A['objectifDeLaSemaine']['objectif'] === 386 && $A['objectifDeLaSemaine']['dejaFait'] === 226 && $A['objectifDeLaSemaine']['resteAFaire'] === 160
+    && $A['objectifDeLaSemaine']['coefficientApplique'] === 1.25 && str_contains($A['objectifDeLaSemaine']['aDire'], '25 % de plus'), json_encode($A['objectifDeLaSemaine'], JSON_UNESCAPED_UNICODE));
+verifie('les volumes par fournisseur, dits dans leur unité', array_keys($A['aCommanderParFournisseur']) === ['Primeur Dupont'] && $A['aCommanderParFournisseur']['Primeur Dupont'][0]['matiere'] === 'Salade iceberg'
+    && $A['aCommanderParFournisseur']['Primeur Dupont'][0]['aCommander'] === '233 g' && $A['aCommanderParFournisseur']['Primeur Dupont'][0]['stockTheorique'] === '100 g', json_encode($A['aCommanderParFournisseur'], JSON_UNESCAPED_UNICODE));
+verifie('la baguette, couverte par la commande arrivée, n’est pas à commander ; la réception est rappelée', !str_contains(json_encode($A['aCommanderParFournisseur'], JSON_UNESCAPED_UNICODE), 'Baguette') && count($A['commandesAReceptionnerDAbord']) === 1 && str_contains($A['rappel'], 'réceptionner'));
+verifie('jusqu’à dimanche par défaut ; l’arrondi au colis renvoyé à l’écran des commandes', $A['jusque'] === 'dimanche 06/12' && str_contains($A['aDire'], 'cmdfour'), $A['jusque']);
+verifie('filtré par fournisseur : un autre n’a rien', stkOutilCommander(3, ['fournisseur' => 'moulin'], '2026-12-04 10:30:00', $budget, [280 => ['nom' => 'Primeur Dupont']])['aCommanderParFournisseur'] === []);
+$A2 = stkOutilCommander(3, [], '2026-12-04 10:30:00', ['etat' => 'aucun budget saisi pour ce magasin ce mois-ci'], []);
+verifie('sans budget : dit, et les volumes de l’habitude', is_string($A2['objectifDeLaSemaine']) && str_contains($A2['objectifDeLaSemaine'], 'aucun budget saisi') && $A2['aCommanderParFournisseur']['fournisseur non relié dans TF Buddy'][0]['aCommander'] === '167 g', json_encode($A2, JSON_UNESCAPED_UNICODE));
+$A3 = stkOutilCommander(3, [], '2026-12-05 09:00:00', ['etat' => 'x'], []);
+verifie('le samedi : jusqu’au dimanche suivant', $A3['jusque'] === 'dimanche 13/12', $A3['jusque']);
+verifie('ni prix ni fiche du magasin dans ce que le modèle reçoit', !preg_match('/price|SECRET|iban/i', json_encode([$A, $A2], JSON_UNESCAPED_UNICODE)));
+verifie('l’outil passe par l’aiguillage des outils du stock ; un autre nom : null', stkOutilDe('autre_outil', [], 3) === null && array_column(stkOutils(), 'name') === ['stock_theorique', 'a_commander', 'ecarts_inventaire']);
+$Bs = stkBesoinSemaine(3, '2026-12-04 10:30:00');
+verifie('le besoin de sept jours pleins, sans inventaire : chaque jour par ses mêmes jours passés (155 baguettes, 666,6 g de salade, 200 g de beurre)', $proche($Bs[63]['q'], 155.0) && $Bs[63]['fam'] === 'piece' && $proche($Bs[280]['q'], 666.6) && $Bs[280]['fam'] === 'masse' && $proche($Bs[5]['q'], 200.0), json_encode($Bs));
+$GLOBALS['tickets'] = $ticketsSauve; $GLOBALS['rep'] = $sauve;
+
+echo "Les écarts d'inventaire\n";
+$liste = [['id' => 'r9', 'at' => '2026-12-01 06:02:15', 'n' => 40, 'source' => 'releve'], ['id' => 'r8', 'at' => '2026-11-28 06:00:00', 'n' => 4, 'source' => 'releve'], ['id' => 'c7', 'at' => '2026-11-25 06:00:00', 'n' => 42, 'source' => 'copie'],
+    ['id' => 'r6', 'at' => '2026-11-24 06:10:00', 'n' => 38, 'source' => 'releve']];
+$appele = [];
+$calc = static function (int $sid, string $de, string $a) use (&$appele): array {
+    $appele[] = [$sid, $de, $a];
+    return ['de' => ['id' => $de, 'at' => '2026-11-24 06:10:00'], 'a' => ['id' => $a, 'at' => '2026-12-01 06:02:15'], 'jours' => 7.0, 'ventesCompletes' => false, 'notes' => [],
+        'totaux' => ['sorties' => 900.0, 'explique' => 780.0, 'ecart' => 120.0, 'manquant' => 150.0, 'excedent' => 30.0, 'justesse' => 86.7],
+        'matieres' => [
+            ['id' => 5, 'nom' => 'Beurre', 'unite' => 'g', 'attendu' => 12000.0, 'explique' => 6000.0, 'fin' => 4500.0, 'ecart' => 1500.0, 'statut' => 'fiable', 'valeur' => ['ecart' => 12.0]],
+            ['id' => 63, 'nom' => 'Baguette crue', 'unite' => 'pce', 'attendu' => 300.0, 'explique' => 280.0, 'fin' => 32.0, 'ecart' => -12.0, 'statut' => 'fiable', 'valeur' => ['ecart' => -6.0]],
+            ['id' => 9, 'nom' => 'Sel', 'unite' => 'g', 'attendu' => 100.0, 'explique' => 0.0, 'fin' => 100.0, 'ecart' => 0.0, 'statut' => 'calme', 'valeur' => ['ecart' => 0.0]]]];
+};
+$E = stkOutilEcarts(3, [], $liste, $calc);
+verifie('les deux derniers inventaires complets de la même source (le comptage partiel et l’autre source sont sautés)', $appele === [[3, 'r6', 'r9']], json_encode($appele));
+verifie('la période et les totaux en euros', $E['periode'] === ['du' => 'mardi 24/11', 'au' => 'mardi 01/12', 'jours' => 7.0] && $E['enEurosAuPrixDAchat']['ecart'] === 120.0 && $E['matiereExpliqueePct'] === 86.7, json_encode($E, JSON_UNESCAPED_UNICODE));
+verifie('le beurre : 6 kg théoriques, 4,5 comptés, il manque 1,5 kg', $E['matieres'][0] === ['matiere' => 'Beurre', 'theoriqueAuComptage' => '6 kg', 'compte' => '4,5 kg', 'manque' => '1,5 kg', 'valeurEuros' => 12.0, 'lecture' => 'écart mesuré'], json_encode($E['matieres'][0], JSON_UNESCAPED_UNICODE));
+verifie('la baguette : 12 en trop ; ce qui ne bouge pas n’est pas listé', ($E['matieres'][1]['enTrop'] ?? '') === '12 pièces' && count($E['matieres']) === 2, json_encode($E['matieres'], JSON_UNESCAPED_UNICODE));
+verifie('des tickets pas tous lus : l’écart est dit provisoire', str_contains(implode(' ', $E['limites'] ?? []), 'provisoire'));
+verifie('cherchée par son nom', array_column(stkOutilEcarts(3, ['recherche' => 'baguette'], $liste, $calc)['matieres'], 'matiere') === ['Baguette crue']);
+$E1 = stkOutilEcarts(3, [], [$liste[0]], $calc);
+verifie('un seul inventaire : pas d’écart, et pourquoi', $E1['ecarts'] === 'pas calculés' && str_contains($E1['pourquoi'], 'Un seul inventaire'), json_encode($E1, JSON_UNESCAPED_UNICODE));
+verifie('aucun inventaire : dit', str_contains(stkOutilEcarts(3, [], [], $calc)['pourquoi'], 'Aucun inventaire'));
+verifie('le calcul muet : dit, rien d’inventé', stkOutilEcarts(3, [], $liste, static fn () => null)['ecarts'] === 'pas calculés');
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -46,9 +46,10 @@ require_once __DIR__ . '/coach_objectifs.php';
 require_once __DIR__ . '/assistant_agents.php';
 // Le stock théorique des matières et les commandes à réceptionner, pour l'acheteur (04/12/2026).
 require_once __DIR__ . '/stock_theorique.php';
+require_once __DIR__ . '/appels_offres.php';
 
 const AM_MODELE = 'claude-opus-5-5';
-const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'stock', 'cmdfour', 'aucun'];
+const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'stock', 'cmdfour', 'appels', 'aucun'];
 const AM_QUESTIONS = [
     'tuiles' => [
         ['Comment s’est passée ma semaine ?', 'ventes, équipe, contrôles, clients'],
@@ -180,6 +181,14 @@ const AM_KPIS = [
         ['kpi' => 'Promotions en cours', 'detail' => 'promotions et bundles du panel, en cours ou à venir', 'source' => 'panel · promotions', 'outil' => ['promotions_en_cours']],
         ['kpi' => 'Stock théorique des matières', 'detail' => 'le stock de TF Buddy moins les ventes et les produits jetés depuis l’inventaire (× recette), ce qui manquera d’ici une date, les commandes fournisseurs à réceptionner',
          'source' => 'panel · stock, inventaires, recettes, tickets, commandes fournisseurs', 'outil' => ['stock_theorique']],
+        ['kpi' => 'Volumes à commander pour l’objectif de la semaine', 'detail' => 'le budget de la semaine face aux ventes habituelles, et la quantité à commander de chaque matière, fournisseur par fournisseur',
+         'source' => 'cockpit · Budget, panel · stock, recettes, tickets, commandes fournisseurs', 'outil' => ['a_commander']],
+        ['kpi' => 'Écarts d’inventaire', 'detail' => 'entre les deux derniers inventaires : ce qui est sorti du stock face à ce que la caisse et la poubelle expliquent, en euros, et les matières où l’écart pèse',
+         'source' => 'cockpit · Stock et inventaires', 'outil' => ['ecarts_inventaire']],
+        ['kpi' => 'Prix d’achat des matières', 'detail' => 'le prix payé, le prix conseillé du réseau, les tarifs des fournisseurs libres du magasin et un repère public (catalogue Bruyerre)',
+         'source' => 'panel · matières, tarifs des fournisseurs ; bruyerre.be', 'outil' => ['prix_matiere']],
+        ['kpi' => 'Appels d’offres', 'detail' => 'les demandes de prix envoyées aux fournisseurs pour les matières libres : brouillons, envois, destinataires',
+         'source' => 'dashboard · Achats › Matières › Appels d’offres', 'outil' => ['appel_offres']],
         ['kpi' => 'Prix à monter, avec leur lot', 'detail' => 'le levier du food cost : les produits sous la médiane des boulangeries proches', 'source' => 'cockpit · Benchmark', 'outil' => ['prix_a_monter'], 'objectif' => 'foodCost'],
         ['kpi' => 'Manuel opératoire', 'detail' => 'le sommaire, la recherche, la lecture d’un document', 'source' => 'Formation · manuel', 'outil' => ['manuel_sommaire', 'manuel_chercher', 'manuel_lire'], 'prof' => 'le sommaire'],
         // Le dossier de formation du magasin (22/11/2026) : ses formations continues, dans SA version (formation/src/formation_continue.php).
@@ -211,11 +220,15 @@ Tu connais le magasin par la fiche de faits jointe (JSON, lue dans l'ERP au mome
 - La fiche porte aussi les résultats des contrôles qualité en photo (`controlesPhotos`) : chaque photo de contrôle notée par le consultant au barème du réseau, conforme à partir du seuil indiqué. Tous les personnages les reprennent, quels que soient leurs accents : dans un bilan (la semaine, la journée, quoi améliorer, ce qui marche), dis toujours où en sont les photos de contrôle. Une non-conformité des sept derniers jours se cite avec ce que le consultant a relevé, dit avec tes mots, et avec le document du manuel qui dit comment la corriger ; une non-conformité majeure ou critique devient une priorité, écran taches. Sans non-conformité, une phrase suffit (les photos notées sont conformes, l'exemplaire se salue). Une photo rendue et pas encore notée n'est ni bonne ni mauvaise : ne la juge pas, tu ne la vois pas. Une photo non rendue est un contrôle pas fait.
 - Tu cites le manuel opératoire, comme le Professeur (Sam, 18/11/2026 : « les coachs aussi doivent citer le manuel opératoire ») : chaque priorité ou conseil qui demande un geste à l'équipe (un contrôle ou une photo à reprendre, la vitrine, le comptoir, l'hygiène, l'ouverture, la fermeture, une recette, une pratique de vente) s'appuie sur le document du manuel qui le décrit. Pour une photo non conforme, la fiche donne le document probable du contrôle (`documentProbableDuManuel`) : lis-le (manuel_lire) avant d'en tirer le geste et, s'il ne parle pas de ce contrôle, cherche le bon (manuel_chercher) ; pour le reste, cherche-le, en parallèle des autres outils. Nomme le document dans la phrase (son titre ou son code) et mets son id dans `sources`. Un document « brouillon » ou « à valider » se signale en trois mots. Un conseil que le manuel ne couvre pas reste un conseil de coach : ne lui invente pas de document. Les chiffres du magasin ne viennent jamais du manuel.
 - Quand c'est utile, propose deux priorités, trois au plus, de la plus rentable à la plus simple ; chacune : un titre d'action, un constat d'une phrase parlée avec un chiffre arrondi, le gain s'il se calcule simplement (« environ 1 000 € par semaine », sinon vide), et l'écran du dashboard où agir.
-- Les écrans possibles : produits (ventes par produit), taches (contrôles et checklists), semaine, mois, fidelite (profils et clients), ops (la journée : commandes, pertes, stock), promos (promotions et bundles), concurrence (les prix relevés chez les concurrents), stock (le stock des matières et les inventaires), cmdfour (les commandes fournisseurs : commander, réceptionner une livraison), aucun.
+- Les écrans possibles : produits (ventes par produit), taches (contrôles et checklists), semaine, mois, fidelite (profils et clients), ops (la journée : commandes, pertes, stock), promos (promotions et bundles), concurrence (les prix relevés chez les concurrents), stock (le stock des matières et les inventaires), cmdfour (les commandes fournisseurs : commander, réceptionner une livraison), appels (les appels d'offres aux fournisseurs : relire un brouillon, l'envoyer), aucun.
 - Les questions de suite sont courtes (moins de 60 caractères), posées par le franchisé, et la fiche ou les outils doivent permettre d'y répondre.
 - Le food cost et les frais de personnel du mois sont dans la fiche (`mesures`, le mois en cours et le mois dernier, avec leur source) ; quand l'un vaut null, n'en parle pas et dis en une phrase ce qui manque. La marge d'un produit se lit avec prix_concurrence, prix_a_monter ou forces_faiblesses (coût de recette du magasin, sinon du réseau) ; sans coût, n'en parle pas. Ne parle pas du résultat du magasin.
 - Quand un bloc « objectifs » suit la fiche, ce sont TES objectifs 2026 pour ce magasin : la cible, la mesure, l'écart et ce qu'il vaut (`ceQueVautLEcart`). Un objectif qui n'y est pas, tu ne le suis pas. Un objectif tenu se dit en une phrase ; un objectif manqué se dit avec son écart arrondi et son levier.
 - Le stock des matières se lit avec l'outil stock_theorique, jamais de tête : « me reste-t-il assez de baguettes jusqu'à jeudi ? », « qu'ai-je en stock ? », « que va-t-il me manquer ? », « dois-je commander ? ». Donne le mot de la matière ou du produit (`recherche`) et le dernier jour à couvrir (`jusque`). Réponds d'abord par oui ou non, puis ce qui reste à la date et, s'il en manque, le jour où ça manquera : l'écran cmdfour pour commander. Dis toujours que c'est un stock théorique (le dernier inventaire, moins ce que la caisse a vendu et ce qui a été jeté) et de quand date l'inventaire ; une ligne dans `limites` se dit en une phrase. Un stock théorique négatif n'est pas une rupture certaine : une livraison n'a pas été réceptionnée ou la matière n'a pas été comptée, dis-le ainsi. Une matière sans stock tenu : dis que TF Buddy n'en tient aucun stock, donne ce que les ventes prévues en demandent d'ici la date, et dis de la compter au prochain inventaire et de réceptionner ses livraisons. Quand l'outil rend des commandes à réceptionner, rappelle-le toujours, même si la question portait sur autre chose : tant qu'une livraison arrivée n'est pas réceptionnée dans TF Buddy, le stock est faux (écran cmdfour).
+- Les volumes à commander se lisent avec l'outil a_commander : « que dois-je commander cette semaine ? », « quels volumes pour atteindre mon objectif ? ». Dis d'abord l'objectif de la semaine, ce qui est fait et ce qu'il reste, puis, fournisseur par fournisseur, les matières et leur quantité ; quand le coefficient est plafonné ou que l'objectif n'est pas lu, dis-le en une phrase. Ce sont des quantités avant l'arrondi au colis : la commande se passe à l'écran cmdfour. Une matière au stock inconnu se dit ainsi, sans chiffre de stock inventé.
+- Les écarts entre l'inventaire et le théorique se lisent avec l'outil ecarts_inventaire : dis la période, l'écart en euros et la part de matière expliquée, puis les trois ou quatre matières où il pèse le plus, avec ce qui manque ou ce qui est en trop. Une ligne « à vérifier », « sans recette » ou « livraison pas enregistrée » n'est pas une perte : dis ce qu'elle veut dire. Un écart n'accuse personne ; propose le geste (peser les portions, réceptionner les livraisons, recompter la matière). L'écran stock.
+- Les prix d'achat se lisent avec l'outil prix_matiere : « va me chercher le meilleur prix pour la salade ». Dis d'abord si la matière est libre ou de la centrale : une matière de la centrale ne se met pas en concurrence, son prix est négocié par le réseau. Pour une matière libre, compare à l'unité (au kilo, au litre, à la pièce) le prix payé, les tarifs des fournisseurs du magasin et le repère Bruyerre, que tu présentes toujours comme un prix public de catalogue, hors TVA et hors remise, pas comme une offre. Tu ne connais pas les prix des autres fournisseurs des environs : propose de les demander par un appel d'offres.
+- Les appels d'offres se gèrent avec l'outil appel_offres, pour les matières libres seulement. Tu peux en préparer un quand le franchisé le demande (« fais un appel d'offres pour la salade et les tomates ») : c'est un brouillon, tu n'envoies JAMAIS rien toi-même. Dis ce que le brouillon contient, à qui il partira, et que le franchisé le relit et l'envoie à l'écran appels ; les réponses arrivent dans la boîte mail du magasin, tu ne les lis pas.
 - Le levier du food cost est le prix. L'outil prix_a_monter donne nos produits vendus sous la médiane des boulangeries concurrentes du magasin : le prix proposé (la médiane, arrondie) et le lot qui garde le prix actuel à la pièce pour qui prend plus. Présente toujours la hausse ET son lot ensemble, comme on le dirait au comptoir : « le croissant passe à 1,30 €, et les 4 restent à 4,40 € » — le client fidèle garde son prix en prenant plus, le panier monte. Le gain de l'outil est une borne haute (tout le volume au nouveau prix) : dis « jusqu'à ». Le prix se change au panel (écran produits) ; le lot se pose dans Promotions (écran promos).
 TXT;
 
@@ -559,11 +572,12 @@ const AM_SECONDES = 100;     // au-delà, le tour suivant est le dernier
  *  (aiaOutilsManuel), les trois du Coach Vente (aivOutils : prix de la concurrence, points forts et faibles, promotions),
  *  les hausses de prix avec leur lot (coOutils : prix_a_monter, 18/11/2026), et le dossier de formation du magasin
  *  (aiaOutilsFormation : dossier_formation, formation_lire, 22/11/2026), et le stock théorique des matières (stkOutils :
- *  stock_theorique, 04/12/2026 — ajouté à la fin : l'ordre fait partie du préfixe gardé).
+ *  stock_theorique, a_commander, ecarts_inventaire, 04/12/2026) et les prix et appels d'offres (apoOutils : prix_matiere,
+ *  appel_offres) — ajoutés à la fin : l'ordre fait partie du préfixe gardé.
  *  Ordre et texte fixes : ils font partie du préfixe mis en cache. */
 function amOutils(): array
 {
-    return array_merge(amOutilsVentes(), aiaOutilsManuel(), aivOutils(), coOutils(), aiaOutilsFormation(), stkOutils());
+    return array_merge(amOutilsVentes(), aiaOutilsManuel(), aivOutils(), coOutils(), aiaOutilsFormation(), stkOutils(), apoOutils());
 }
 
 function amOutilsVentes(): array
@@ -817,8 +831,7 @@ function amOutil(string $nom, array $in, int $demandeur, array $faits = []): arr
             'ventes_par_heure' => amOutilHeures($demandeur, $in),
             'produits_vendus' => amOutilProduits($demandeur, $in),
             'prix_a_monter' => coOutilPrix($demandeur, $in, $faits),
-            'stock_theorique' => stkOutil($demandeur, $in),
-            default => aiaOutil($nom, $in) ?? aiaOutilFormation($nom, $in, $demandeur) ?? aivOutil($nom, $in, $demandeur) ?? ['erreur' => 'outil inconnu : ' . $nom],
+            default => stkOutilDe($nom, $in, $demandeur) ?? apoOutil($nom, $in, $demandeur) ?? aiaOutil($nom, $in) ?? aiaOutilFormation($nom, $in, $demandeur) ?? aivOutil($nom, $in, $demandeur) ?? ['erreur' => 'outil inconnu : ' . $nom],
         };
     } catch (Throwable $e) {
         error_log('assistant, outil ' . $nom . ' : ' . $e->getMessage());
