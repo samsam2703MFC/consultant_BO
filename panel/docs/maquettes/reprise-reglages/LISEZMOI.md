@@ -39,3 +39,30 @@ avec un leurre d'un autre magasin), `reglages_sim.php` (complément mis en forme
 (base de connaissance : expirée, à venir, brouillon, autre magasin, http, javascript:, médiathèque, e-mails des
 magasins). Tests : `php panel/bin/tests_frais.php` (nouveau), `tests_reglages.php`, `tests_boutique.php`,
 `tests_campagnes.php`, `tests_assistance.php`.
+
+## Lot 4 — le confort (04/12/2026)
+
+Sam : « let's go » au lot 4. Les points « confort » 9 à 16 de l'audit F, tous faits ; rien n'était resté « faute de temps »
+aux lots 0 à 3. Pas la réconciliation Stripe des redevances (une décision, voir plus haut). Captures `lot4-avant-*` (le
+code de départ, 0195dc5f) et `lot4-apres-*` (ce code), au banc, données FICTIVES ; script `capturer-lot4.cjs` (en tête,
+comment le relancer). Rien n'est écrit dans le vrai TF Buddy ni au cockpit de production.
+
+| Point | Ce qui change | Captures |
+|---|---|---|
+| 9 — demandes de zone de livraison | Livraison › Bureaux, « Demandes hors zone » : une barre de filtres au-dessus de la liste — Ouvertes, Nouvelle, En analyse, Contacté, Clôturée (les statuts de TF Buddy, quand sa liste est lue), Toutes, chacun avec son nombre — et une recherche (code postal, commune, société, e-mail ; sans accents ni casse). Elle remplace le lien « voir les clôturées ». Seulement s'il y a plus d'une demande. Côté client (`clients.js`, `blocHorsZone`) : aucune lecture nouvelle. | `lot4-avant-1`, `lot4-apres-1`, `1b` (Toutes), `1c` (« fleur ») |
+| 10 — réunions | Assistance › Réunions : « Toutes · De groupe · Individuelles » et leurs nombres dans la barre des onglets (comme les autres onglets), pour les réunions à venir et passées ; la barre n'apparaît que si les deux sortes existent. | `lot4-avant-2`, `lot4-apres-2`, `2b` |
+| 11 — fiche du magasin | Réglages TF Buddy › Mon profil : une carte « Le magasin » (nom, raison sociale, adresse, TVA, téléphone, Peppol), lue dans `/shops/{s}?include=peppol_identifiers` par la liste blanche des documents `dmMagasinDe`, **sans l'IBAN ni le BIC** (`rglFicheMagasin` les retire) ; jamais le mot de passe de la boîte mail ; une fiche d'un autre magasin n'est pas montrée. Pas de nouvel onglet : Mon profil lisait déjà cette fiche (pour le nom du magasin) ; la roue le dit (« mes coordonnées et celles du magasin… »). Horaires et nombre d'employés : pas dans la liste blanche, pas montrés. | `lot4-avant-3`, `lot4-apres-3` |
+| 12 — fuseaux hors Europe | Boutique › Réglages › Fuseau horaire : toutes les zones IANA (`btqFuseaux`, Europe d'abord), rangées par région (« Amérique · Toronto ») ; le serveur les acceptait déjà toutes à l'écriture. 58 → 419 zones. | `lot4-avant-6`, `lot4-apres-6` |
+| 13 — dernier créneau tronqué | « Créer selon les horaires » s'arrête à l'heure de fin comme le panel (`Math.min`) : 11:00–14:15 par heure donne aussi 14:00–14:15 (avant : rien après 14:00). Dans `boutique.js` et `btqGenerer`. | `lot4-avant-5`, `lot4-apres-5` |
+| 14 — Stripe, détails pour le support | Boutique › Paiements : « Copier les détails pour le support » quand le compte est à reprendre (comme le panel, qui ne le montre que dans son bloc de reprise). Le texte est composé au cockpit (`btqStripeSupport`) : magasin, environnement, référence, état, raison — une valeur qui n'a pas la forme d'un code devient « - » ; jamais l'identifiant du compte ni un lien. Si le presse-papiers refuse, le texte s'affiche à sélectionner. | `lot4-avant-8`, `lot4-apres-8`, `8b` |
+| 15 — modèles d'e-mail en polonais | Langue « Polonais » dans Réglages › Modèles de messages (`RGL_LANGUES_MODELE`, `locale=pl`), comme le panel (FR/NL/EN/PL). | `lot4-avant-4`, `lot4-apres-4` |
+| 16 — recherche dans les restrictions de retrait | Au-delà de 12 éléments, un champ « Chercher parmi N… » au-dessus de la liste (produits, catégories, groupes) : il ne garde que les éléments qui contiennent le texte, l'élément choisi reste visible, un seul résultat est choisi d'office. Appliqué sur place, sans nouveau rendu (le curseur reste). | `lot4-avant-7`, `lot4-apres-7` (« pain » : 4 produits sur 30) |
+
+Ce que le navigateur reçoit en plus : `GET /dashboard/boutique/paiements` (et l'actualisation) : `support` (texte ou null) ;
+`GET /dashboard/boutique/reglages` : `fuseaux` complet ; `GET /dashboard/reglages/profil` : `fiche` (liste blanche, sans
+banque) ; `GET /dashboard/reglages/modeles` : `langues` avec `pl`. Aucune route nouvelle, aucune écriture nouvelle.
+
+Hors domaine, en petit : `clients.js` (le filtre du point 9 ne peut aller ailleurs : la liste y est rendue ; `blocHorsZone`,
+deux lignes de `geste` et `saisie`), `dashboard.js` (une ligne : la description de Mon profil dans la roue). Banc :
+`banc.php` (`GET /banc/boutique-stripe-reprise`, un compte Stripe à reprendre, référence fictive), `boutique_sim.php` (30
+produits fictifs), `reglages_sim.php` (modèles en `pl`). Tests : `tests_boutique.php` (121), `tests_reglages.php` (123).

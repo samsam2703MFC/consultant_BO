@@ -163,7 +163,9 @@ function btqGenerer(string $debut, string $fin, int $duree): array
     if ($a === null || $z === null || $a >= $z || $duree < 5 || $duree > 1440) { return []; }
     $min = static fn (string $h) => (int) substr($h, 0, 2) * 60 + (int) substr($h, 3, 2);
     $o = [];
-    for ($t = $min($a); $t + $duree <= $min($z) && count($o) < 288; $t += $duree) { $o[] = ['debut' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'fin' => sprintf('%02d:%02d', intdiv($t + $duree, 60), ($t + $duree) % 60)]; }
+    // Comme le panel (04/12/2026, lot 4, confort 13) : le dernier créneau s'arrête à l'heure de fin (11:00–14:15 par heure :
+    // … 13:00–14:00, 14:00–14:15), plutôt que de laisser la fin des horaires sans créneau.
+    for ($t = $min($a); $t < $min($z) && count($o) < 288; $t += $duree) { $f = min($t + $duree, $min($z)); $o[] = ['debut' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'fin' => sprintf('%02d:%02d', intdiv($f, 60), $f % 60)]; }
     return $o;
 }
 
@@ -313,6 +315,39 @@ function btqCorpsMail(array $b, bool $configuree): array
         'from_email' => $de, 'from_name' => $nom, 'reply_to_email' => $rep], null];
 }
 
+/** Les fuseaux horaires proposés (04/12/2026, lot 4, confort 12) : toutes les zones IANA, comme le panel (le serveur de TF Buddy
+ *  les accepte toutes), Europe d'abord ; l'écran les range par région. */
+function btqFuseaux(): array
+{
+    $L = DateTimeZone::listIdentifiers();
+    return array_values(array_merge(array_filter($L, static fn ($z) => str_starts_with($z, 'Europe/')), array_filter($L, static fn ($z) => !str_starts_with($z, 'Europe/'))));
+}
+
+/**
+ * « Copier les détails pour le support » (04/12/2026, lot 4, confort 14) : le résumé que le panel TF Buddy fait copier
+ * (webshop-payments.js) — magasin, environnement, référence, état, raison — et rien d'autre : jamais la réponse entière,
+ * ni l'identifiant du compte, ni un lien. Une valeur qui n'a pas la forme d'un code (lettres, chiffres, _ . : -) devient « - ».
+ * Seulement quand il y a quelque chose à reprendre (comme le panel, qui ne le montre que dans son bloc « reprise ») ; sinon null.
+ */
+function btqStripeSupport(array $x, int $shop): ?string
+{
+    $rec = is_array($x['recovery'] ?? null) ? $x['recovery'] : [];
+    $sur = static fn ($v) => is_string($v) && preg_match('/^[a-zA-Z0-9_.:-]{1,160}$/', $v) ? $v : '-';
+    $raison = (string) (is_string($x['disabled_reason'] ?? null) && $x['disabled_reason'] !== '' ? $x['disabled_reason'] : (is_string($rec['reason'] ?? null) ? $rec['reason'] : ''));
+    $type = is_string($rec['kind'] ?? null) ? $rec['kind'] : '';
+    // Le type déduit comme au panel quand TF Buddy ne le donne pas.
+    if ($raison === 'stripe_creation_reconciliation_required') { $type = 'reconcile'; }
+    elseif (in_array($raison, ['migration_required', 'stripe_not_configured', 'stripe_return_url_invalid'], true)) { $type = 'setup'; }
+    if ($type === '' || $type === 'none') {
+        if ($raison === 'stripe_platform_setup_required') { $type = 'setup'; }
+        elseif ($raison === 'seller_data_missing') { $type = 'seller'; }
+        elseif (!empty($x['account_id']) && ($raison !== '' || in_array($x['status'] ?? '', ['pending', 'restricted'], true))) { $type = 'account'; }
+    }
+    if (!in_array($type, ['setup', 'rejected', 'unknown', 'reconcile', 'account', 'seller'], true)) { return null; }
+    return implode("\n", ['Magasin : ' . $shop, 'Environnement : ' . $sur($x['environment'] ?? null), 'Référence : ' . $sur($rec['reference'] ?? null),
+        'État : ' . $type, 'Raison : ' . $sur($raison !== '' ? $raison : null)]);
+}
+
 /** L'état Stripe du magasin, tel que l'écran le montre. */
 function btqStripeDe($d): array
 {
@@ -442,7 +477,8 @@ function ep_boutique_reglages(int $shop): array
     $mail = btqMagasin('GET', btqChemin($shop, 'webshop-mail-settings'));
     $zone = is_string($s['timezone'] ?? null) && in_array($s['timezone'], DateTimeZone::listIdentifiers(), true) ? $s['timezone'] : null;
     return ['ok' => true, 'magasin' => true, 'configure' => $s !== [], 'fuseau' => $zone ?? 'Europe/Brussels', 'fuseauLu' => $zone !== null,
-        'fuseaux' => array_values(array_filter(DateTimeZone::listIdentifiers(), static fn ($z) => str_starts_with($z, 'Europe/'))),
+        // Toutes les zones que TF Buddy accepte (04/12/2026, lot 4, confort 12 : un magasin hors d'Europe), Europe d'abord.
+        'fuseaux' => btqFuseaux(),
         'retrait' => btqModeDe($s, $slots, 'collect'), 'livraison' => btqModeDe($s, $slots, 'delivery'), 'exceptions' => $exc,
         'restrictions' => is_array($pc) ? btqRestrictionsDe($pc) : null,
         'remises' => btqOk($rem) ? btqRemisesDe($rem['corps']) : null,
@@ -455,7 +491,7 @@ function ep_boutique_paiements(int $shop): array
     $r = btqMagasin('GET', btqChemin($shop, 'webshop-stripe/status'));
     if ($r === null) { return btqSansMagasin('les paiements de la boutique en ligne'); }
     if (!btqOk($r)) { return btqEchec($r, 'l’état des paiements', 'les paiements de la boutique en ligne'); }
-    return ['ok' => true, 'magasin' => true] + btqStripeDe($r['corps']);
+    return ['ok' => true, 'magasin' => true] + btqStripeDe($r['corps']) + ['support' => btqStripeSupport(btqDonnees($r['corps']) ?? [], $shop)];
 }
 
 /* ── Les écritures ─────────────────────────────────────────────────────────────────────────────── */
@@ -570,7 +606,7 @@ function wr_boutique_stripe(array $b, int $shop): array
         $w = btqMagasin('POST', btqChemin($shop, 'webshop-stripe/refresh'), []);
         if ($w === null) { return btqSansMagasin('les paiements de la boutique en ligne'); }
         if (!btqOk($w)) { return btqEchec($w, 'l’actualisation du statut Stripe'); }
-        return ['ok' => true, 'texte' => 'Statut relu chez Stripe.'] + btqStripeDe($w['corps'] ?? null);
+        return ['ok' => true, 'texte' => 'Statut relu chez Stripe.'] + btqStripeDe($w['corps'] ?? null) + ['support' => btqStripeSupport(btqDonnees($w['corps'] ?? null) ?? [], $shop)];
     }
     if ($a !== 'connecter') { http_response_code(400); return ['ok' => false, 'error' => 'Action inconnue.']; }
     if (($b['confirme'] ?? false) !== true) { http_response_code(400); return ['ok' => false, 'error' => 'Confirmez le vendeur avant de continuer vers Stripe.']; }
