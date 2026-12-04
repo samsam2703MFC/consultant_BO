@@ -2025,25 +2025,73 @@
       + '<p class="cat-allegend__note"' + sl + '>' + (nl ? 'De pictogrammen naast elk product tonen de allergenen van het recept (verordening EU 1169/2011). Sporen worden niet vermeld: vraag de volledige lijst in de winkel.'
         : 'Les pictogrammes à côté de chaque produit indiquent les allergènes de sa recette (règlement UE 1169/2011). Les traces ne sont pas indiquées : demandez la liste complète en boutique.') + '</p></div>';
   }
-  function carte(pr, lang, grand, repli) {
+  /* La description sous la photo (Marketing v1.30, 04/12/2026 : « affiche les ingrédients en attendant » ; rendu de
+   * `Desc`, CataloguePages.tsx) : le texte composé par le Marketing (la courte ou la longue selon la case), au plus
+   * `lines` lignes (0 = tout), coupé au mot avec « … » une fois dans la page (`ajusterDescriptions`). Sans texte, rien
+   * n'est imprimé mais la case garde sa hauteur quand un autre produit de la page en a une : les prix restent alignés. */
+  const DESC_COULEURS = { gris: '#7A736A', encre: '#241C1A', rubis: '#8D1D2C', or: '#B0792A', vert: '#3F7A52' };
+  /** Le réglage de la page, et la place à garder (au moins une description sur la page) ; null : rien sous les photos. */
+  function descDe(d, pr) {
+    if (!d || typeof d !== 'object' || d.on === false) { return null; }
+    return { d: d, garder: (pr || []).some(x => x.kind !== 'offer' && x.description) };
+  }
+  function descHtml(ctx, pr, grand) {
+    const texte = pr.description ? String(pr.description) : '';
+    if (!ctx || (!ctx.garder && !texte)) { return ''; }
+    const d = ctx.d, lignes = Math.max(0, Math.min(9, parseInt(grand ? d.linesBig : d.lines, 10) || 0));
+    const taille = nombre(grand ? d.sizeBig : d.size, 2.7, 2, 5);
+    const couleur = /^#[0-9A-Fa-f]{6}$/.test(String(d.colorHex || '')) ? d.colorHex : (DESC_COULEURS[d.color] || DESC_COULEURS.gris);
+    return '<div class="cat-desc' + (lignes > 0 ? ' cat-desc--fixed' : '') + (texte ? '' : ' cat-desc--none') + '" data-lines="' + lignes + '"' + (texte ? ' data-full="' + esc(texte) + '"' : '')
+      + ' style="--dl:' + lignes + ';font-size:calc(var(--u) * ' + taille + 'mm);line-height:1.3;color:' + couleur + ';font-weight:' + (d.font === 'book' ? 400 : 300) + '">' + esc(texte) + '</div>';
+  }
+  /** Coupe chaque description au mot pour qu'elle tienne dans ses lignes (`fitDescription`, descFit.ts du Marketing). */
+  function ajusterDescription(el) {
+    const tout = el.getAttribute('data-full');
+    if (tout == null) { return; }
+    el.textContent = tout;
+    if (!el.isConnected || el.getAttribute('data-lines') === '0' || el.clientHeight === 0) { return; }
+    const deborde = () => el.scrollHeight > el.clientHeight + 1;
+    if (!deborde()) { return; }
+    const mots = tout.split(/\s+/).filter(Boolean);
+    const coupe = n => n <= 0 ? '…' : mots.slice(0, n).join(' ').replace(/[\s,;:.–—-]+$/u, '') + '…';
+    let bas = 0, haut = mots.length - 1;
+    while (bas < haut) { const m = Math.ceil((bas + haut) / 2); el.textContent = coupe(m); if (deborde()) { haut = m - 1; } else { bas = m; } }
+    el.textContent = coupe(bas);
+  }
+  function ajusterDescriptions(racine) {
+    (racine || document).querySelectorAll('.cat-desc[data-full]').forEach(ajusterDescription);
+  }
+  // Toute page ajoutée au DOM (aperçu, zoom, feuilleter) : ses descriptions coupées, puis encore une fois les polices chargées.
+  if (typeof MutationObserver === 'function') {
+    let prevu = false;
+    const plus_tard = () => {
+      if (prevu) { return; }
+      prevu = true;
+      requestAnimationFrame(() => { prevu = false; ajusterDescriptions(document); });
+    };
+    new MutationObserver(ms => { if (ms.some(m => Array.prototype.some.call(m.addedNodes, n => n.nodeType === 1 && (n.matches('.cat-desc') || n.querySelector('.cat-desc'))))) { plus_tard(); } })
+      .observe(document.documentElement, { childList: true, subtree: true });
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(plus_tard); }
+  }
+  function carte(pr, lang, grand, repli, ctx, descGrand) {
     if (pr.kind === 'offer') { return offreCarte(pr, lang, grand, false, repli); }
     return '<div class="cat-card' + (grand ? ' cat-card--big' : '') + (pr.oldPriceCents != null ? ' cat-card--promo' : '') + '">'
       + (pr.promo ? '<span class="cat-offer__badge cat-card__badge">' + esc(pr.promo.label) + '</span>' : '') + photo(pr, repli)
-      + '<div class="cat-card__text"><div class="cat-name">' + esc(pr.name) + '</div>' + faits(pr, lang) + prixHtml(pr, lang) + '</div></div>';
+      + '<div class="cat-card__text"><div class="cat-name">' + esc(pr.name) + '</div>' + descHtml(ctx, pr, descGrand === undefined ? grand : descGrand) + faits(pr, lang) + prixHtml(pr, lang) + '</div></div>';
   }
   /** Une image livrée avec le Marketing (dessin de saison, de famille) : son adresse absolue, rendue par le document. */
   const dessin = (url) => /^(https?:)?\/\//.test(String(url || '')) ? url : null;
-  function liste(pr, lang, repli) {
-    return '<div class="cat-list">' + pr.map(x => x.kind === 'offer' ? offreCarte(x, lang, false, true, repli)
-      : '<div class="cat-row">' + photo(x, repli) + '<span class="cat-name">' + esc(x.name) + '</span>' + faits(x, lang) + '<i></i>' + prixHtml(x, lang) + '</div>').join('') + '</div>';
+  function liste(pr, lang, repli, ctx) {
+    return '<div class="cat-list' + (ctx ? ' cat-list--desc' : '') + '">' + pr.map(x => x.kind === 'offer' ? offreCarte(x, lang, false, true, repli)
+      : '<div class="cat-row">' + photo(x, repli) + '<span class="cat-name">' + esc(x.name) + '</span>' + faits(x, lang) + '<i></i>' + prixHtml(x, lang) + descHtml(ctx, x, false) + '</div>').join('') + '</div>';
   }
   /** Pleine page (rendu de `FullPage`, CataloguePages.tsx) : le produit en grand — photo, nom, poids et allergènes, prix
    * barré par sa remise, son badge et sa période —, puis « Aussi en promotion » et la vignette de son offre. */
-  function pleinePage(pr, lang, repli) {
+  function pleinePage(pr, lang, repli, ctx) {
     const x = pr.find(q => q.kind !== 'offer'), offs = pr.filter(q => q.kind === 'offer');
     if (!x) { return offs.map(o => offreCarte(o, lang, true, false, repli)).join(''); }
     return '<div class="cat-full' + (x.oldPriceCents != null ? ' cat-full--promo' : '') + '"><div class="cat-full__visual">' + (x.promo ? '<span class="cat-offer__badge cat-full__badge">' + esc(x.promo.label) + '</span>' : '') + photo(x, repli) + '</div>'
-      + '<div class="cat-full__text"><div class="cat-name cat-full__name">' + esc(x.name) + '</div>' + faits(x, lang) + prixHtml(x, lang) + (x.promo && x.promo.period ? dispoHtml(x.promo.period) : '') + '</div>'
+      + '<div class="cat-full__text"><div class="cat-name cat-full__name">' + esc(x.name) + '</div>' + descHtml(ctx, x, true) + faits(x, lang) + prixHtml(x, lang) + (x.promo && x.promo.period ? dispoHtml(x.promo.period) : '') + '</div>'
       + offs.map(o => '<div class="cat-full__offer"><div class="cat-full__also">' + (lang === 'nl' ? 'Ook in promotie' : 'Aussi en promotion') + '</div>' + offreCarte(o, lang, false, true, repli) + '</div>').join('') + '</div>';
   }
   /** La disponibilité de la page en pied de page (rendu de `AvailabilityFooter`, composé par le Marketing). */
@@ -2054,25 +2102,25 @@
     return '<div class="cat-filler cat-filler--' + esc(f.kind) + (d ? ' cat-filler--drawing' : '') + '" style="' + style + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : '') + '</div>';
   }
   function interieur(doc, p) {
-    const lang = doc.version.lang, pr = p.products || [], f = p.filler || null, r = repliDe(p);
+    const lang = doc.version.lang, pr = p.products || [], f = p.filler || null, r = repliDe(p), dc = descDe(p.desc, pr);
     const rangs = f ? rangsLibres(p.layout, pr.length) : 0;
     const etendu = 'grid-column:1 / -1;grid-row:span ' + rangs;
     let b = '';
     if (!pr.length) {
       b = f ? placeLibre(f, 'flex:1 1 0') : '<div class="cat-empty">' + (lang === 'nl' ? 'Lege pagina' : 'Page vide') + '</div>';
     } else if (p.layout === 'liste') {
-      b = liste(pr, lang, r) + (f ? placeLibre(f, 'flex:1 1 0') : '');
+      b = liste(pr, lang, r, dc) + (f ? placeLibre(f, 'flex:1 1 0') : '');
     } else if (p.layout === 'pleine' || p.layout === 'une_image') {
-      b = pleinePage(pr, lang, r);
+      b = pleinePage(pr, lang, r, dc);
     } else if (p.layout === 'deux_images') {
       // « 2 images » : deux produits en grand, l'un sous l'autre ; seul, la seconde moitié à la photo d'ambiance.
-      b = '<div class="cat-grid cat-grid--duo">' + pr.map(x => carte(x, lang, true, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
+      b = '<div class="cat-grid cat-grid--duo">' + pr.map(x => carte(x, lang, true, r, dc)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     } else if (p.layout === 'mosaique') {
-      b = '<div class="cat-grid cat-grid--2x2 cat-grid--mosaique">' + pr.map(x => carte(x, lang, false, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
+      b = '<div class="cat-grid cat-grid--2x2 cat-grid--mosaique">' + pr.map(x => carte(x, lang, false, r, dc)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     } else if (p.layout === 'vedette') {
-      b = carte(pr[0], lang, true, r) + '<div class="cat-grid cat-grid--2x2">' + pr.slice(1).map(x => carte(x, lang, false, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
+      b = carte(pr[0], lang, true, r, dc) + '<div class="cat-grid cat-grid--2x2">' + pr.slice(1).map(x => carte(x, lang, false, r, dc)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     } else {
-      b = '<div class="cat-grid cat-grid--2x3">' + pr.map(x => carte(x, lang, false, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
+      b = '<div class="cat-grid cat-grid--2x3">' + pr.map(x => carte(x, lang, false, r, dc)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     }
     // L'en-tête (rendu de `Heading`, CataloguePages.tsx) : la gamme et son illustration (titre + pictogramme · bandeau
     // illustré · grande illustration), puis la catégorie en sous-titre, manuscrite au choix ; sans gamme, la catégorie seule.
@@ -2091,7 +2139,7 @@
       + '<div class="cat-pres__visual ' + (v ? (v[1] ? 'is-photo' : 'is-drawing') : 'is-none') + '">' + (v ? '<img src="' + esc(v[0]) + '" alt="">' : '') + '</div>'
       + '<div class="cat-pres__head"><div class="cat-pres__eyebrow">' + (lang === 'nl' ? 'Het gamma' : 'La gamme') + '</div><div class="cat-pres__title">' + esc(p.title) + '</div><div class="cat-pres__rule"></div>'
       + (p.text ? '<div class="cat-pres__text">' + esc(p.text) + '</div>' : '') + '</div>'
-      + (avecListe && (p.products || []).length ? '<div class="cat-pres__list">' + liste(p.products, lang, repliDe(p)) + '</div>' : '') + (avecListe ? piedDispo(p.availabilityFooter) : '') + '</div>';
+      + (avecListe && (p.products || []).length ? '<div class="cat-pres__list">' + liste(p.products, lang, repliDe(p), descDe(p.desc, p.products)) + '</div>' : '') + (avecListe ? piedDispo(p.availabilityFooter) : '') + '</div>';
   }
   /* --- gamme par gamme (Marketing v1.23, 27/11/2026 : rendu de `PresentationDesign` et de la page libre, CataloguePages.tsx) */
   const DISPOS_PRES = { une: '1 grande image', deux: '2 images', mosaique: 'Mosaïque de 3', pleine: 'Photo pleine page' };
@@ -2157,7 +2205,7 @@
       // La Vank en capitales, écrites (pas par CSS : les accents tombaient).
       + '<div class="cat-pd__title" style="' + stylePres(titre) + '">' + esc(titre.font === 'vank' ? texteTitre.toLocaleUpperCase(lang === 'nl' ? 'nl-BE' : 'fr-BE') : texteTitre) + '</div>'
       + (txt.text ? '<div class="cat-pd__text" style="' + stylePres(txt) + '">' + esc(txt.text) + '</div>' : '')
-      + (avecListe && (p.products || []).length ? '<div class="cat-pres__list cat-pd__list">' + liste(p.products, lang, repliDe(p)) + '</div>' : '')
+      + (avecListe && (p.products || []).length ? '<div class="cat-pres__list cat-pd__list">' + liste(p.products, lang, repliDe(p), descDe(p.desc, p.products)) + '</div>' : '')
       + '</div>';
     return h + (avecListe ? piedDispo(p.availabilityFooter) : '') + '</div>';
   }
