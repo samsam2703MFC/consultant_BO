@@ -78,6 +78,31 @@
                                     </small>
                                 </div>
                             <?php endif; ?>
+                            <?php if ($wizard): ?>
+                                <?php
+                                    /* [454] Audit UX A-20 : l'étape 1 a déjà saisi date, type, commentaire et gratis — ici un récapitulatif
+                                       en lecture (mêmes valeurs envoyées en champs cachés) et « Zmień » qui ramène à l'étape 1. */
+                                    $wDate = (string) old_value('expected_shipping_date', $prefill['date']);
+                                    $wType = (!empty($client_type) && $client_type === 'franchisee') ? (string) old_value('order_type', $prefill['order_type']) : 'STANDARD';
+                                    $wNote = (string) old_value('order_description', $prefill['note']);
+                                    $wFree = !empty($_POST) ? !empty($_POST['is_freebie']) : !empty($prefill['is_freebie']);
+                                    $wBack = ROOT . '/client-orders/new?' . http_build_query(['client' => (int) ($client['id'] ?? 0), 'date' => $wDate,
+                                        'type' => $wFree ? 'FREEBIE' : $wType, 'note' => $wNote]);
+                                ?>
+                                <div class="col-md-8">
+                                    <div class="card bg-light"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+                                        <div><span class="text-muted small d-block">Data wysyłki</span><strong><?= $wDate ? date('d.m.Y', strtotime($wDate)) : '—' ?></strong></div>
+                                        <div><span class="text-muted small d-block">Typ</span><strong><?= $wFree ? 'Gratis' : ($wType === 'SUPPLEMENT' ? 'Domówienie' : 'Standardowe') ?></strong></div>
+                                        <div class="flex-grow-1"><span class="text-muted small d-block">Komentarz</span><?= $wNote !== '' ? htmlspecialchars($wNote) : '<span class="text-muted">—</span>' ?></div>
+                                        <a class="btn btn-sm btn-secondary" href="<?= htmlspecialchars($wBack) ?>"><i class="bi bi-pencil"></i> Zmień</a>
+                                    </div></div>
+                                    <input type="hidden" name="expected_shipping_date" value="<?= htmlspecialchars($wDate) ?>">
+                                    <input type="hidden" name="order_type" value="<?= htmlspecialchars($wType) ?>">
+                                    <input type="hidden" name="order_description" value="<?= htmlspecialchars($wNote) ?>">
+                                    <?php if ($wFree): ?><input type="hidden" form="orderForm" name="is_freebie" value="1"><?php endif; ?>
+                                </div>
+                        </div>
+                            <?php else: ?>
                             <div class="col-md-4">
                                 <label class="form-label fw-bold" for="expected_shipping_date">
                                     <i class="bi bi-calendar-event"></i> Przewidywana data wysyłki *
@@ -121,6 +146,8 @@
                                 </div>
                             </div>
                         </div>
+
+                            <?php endif; ?>
 
                         <!-- Products Section -->
                         <div class="row mb-4">

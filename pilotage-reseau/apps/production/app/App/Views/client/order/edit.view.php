@@ -122,6 +122,8 @@
                                         </div>
                                     </div>
                                 </div>
+                                <?php /* [454] A-25 : le statut est déjà dans la frise ; la carte ne sert que sans frise. */ ?>
+                                <?php if (empty($timeline)): ?>
                                 <div class="col-md-4">
                                     <div class="card bg-light">
                                         <div class="card-body">
@@ -134,6 +136,7 @@
                                         </div>
                                     </div>
                                 </div>
+                                <?php endif; ?>
                             </div>
 
                             <!-- Order Details -->
