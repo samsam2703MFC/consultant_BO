@@ -15,6 +15,11 @@ name: Recettes — adapter une sous-recette dans TF Buddy
 # Les prix ne sont ni dans le dépôt ni dans ce journal (tous deux publics) : le champ est lu dans l'événement, masqué,
 # et le script ne les affiche pas. « ECRIRE » n'écrit que si chaque ligne a sa matière. Relancer ne réécrit rien de ce
 # qui est déjà en place et ne recrée aucune matière.
+#
+# Un plan peut aussi CRÉER la sous-recette (« creer » : la sous-recette modèle, pour le stockage et la catégorie ; premier
+# plan : ganache-montee, 04/12/2026) : cherchée par son nom, elle n'est créée qu'absente (POST /subrecipes), et les
+# recettes du plan qui portent « quantite » la reçoivent pour ce poids. Une ligne marquée « remplacer_prix » prend le prix
+# donné dans « prix » même par-dessus un prix (ex. « c811:99/10kg ») : référence et magasins, relus.
 
 on:
   workflow_dispatch:
@@ -30,7 +35,7 @@ on:
         required: false
         default: ""
       prix:
-        description: "Prix d'achat HT d'un conditionnement : clé:prix/quantité en g ou kg (ex. c823:89.50/10kg, huile:14.20/5kg)"
+        description: "Prix d'achat HT d'un conditionnement : clé:prix/quantité en g ou kg (ex. c823:89.50/10kg, huile:14.20/5kg) ; il remplace le prix d'une ligne « remplacer_prix »"
         required: false
         default: ""
       plan:

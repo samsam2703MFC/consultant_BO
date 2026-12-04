@@ -161,6 +161,81 @@ $v(asrCorpsRecette($plan['recettes'][0], ['name' => 'Autre'] + $r631, 632, $plan
 $v(asrCorpsRecette($plan['recettes'][0], ['subrecipes' => []] + $r631, 632, $plan['etapes'])['erreur'] !== null, 'la recette ne porte plus la sous-recette : non touchée');
 $v(asrCorpsRecette($plan['recettes'][0], ['materials' => [['id' => 781]]] + $r631, 632, $plan['etapes'])['erreur'] !== null, 'une ligne illisible : rien');
 
+// --- Créer une sous-recette, l'ajouter à des recettes, remplacer un prix (la « Ganache Montée », 04/12/2026) -------------
+$gm = json_decode((string) file_get_contents(__DIR__ . '/../docs/recettes/ganache-montee.json'), true);
+$v(asrPlanErreur($gm) === null, 'le plan de la ganache montée est complet : ' . (asrPlanErreur($gm) ?? ''));
+$v(abs(array_sum(array_column($gm['matieres'], 'quantite')) - $gm['sous_recette']['rendement']) < 0.001, 'ganache montée : le rendement est la somme des matières');
+$v(!preg_match('/\d\s*(€|eur)/i', (string) file_get_contents(__DIR__ . '/../docs/recettes/ganache-montee.json')), 'aucun prix dans le plan (le dépôt est public)');
+$mg = [397 => ['id' => 397, 'nom' => 'Crème debic 40 %', 'unite' => 3], 502 => ['id' => 502, 'nom' => 'Chocolat Callebaut 811', 'unite' => 3]];
+$rg = asrResoudre($gm, $mg);
+$v($rg['manques'] === [] && array_column($rg['lignes'], 'quantite', 'id') === [397 => 1000.0, 502 => 300.0], 'la crème et le 811, par leur numéro');
+
+// Le plan : à adapter ou à créer, jamais les deux ; une sous-recette neuve demande une quantité à chaque recette.
+$pe = static function (array $change, ?int $recette = null, array $rc = []) use ($gm): ?string {
+    $p = $gm;
+    $p['sous_recette'] = $change + $p['sous_recette'];
+    if ($recette !== null) { $p['recettes'][$recette] = $rc + $p['recettes'][$recette]; }
+    return asrPlanErreur($p);
+};
+$v($pe(['id' => 700]) !== null && $pe(['creer' => ['comme' => '632']]) !== null && $pe(['creer' => []]) !== null, 'créer : une sous-recette modèle, sans numéro');
+$sansQ = $gm; unset($sansQ['recettes'][0]['quantite']);
+$v(asrPlanErreur($sansQ) !== null && $pe([], 0, ['quantite' => 0]) !== null && $pe([], 0, ['quantite' => 'x']) !== null, 'sous-recette à créer : chaque recette dit son poids');
+$v($pe([], 0, ['etapes' => 'non']) !== null && $pe([], 0, ['etapes' => ['']]) !== null && $pe([], 0, ['etapes' => ['Dresser.']]) === null, '« etapes » d\'une recette : une liste, ou false');
+$v($pe([], 1, ['id' => 616]) !== null, 'une recette nommée deux fois est refusée');
+$rp = $gm; unset($rp['matieres'][1]['id']); $rp['matieres'][1]['cherche'] = [['811']];
+$v(asrPlanErreur($rp) !== null, '« remplacer_prix » sans numéro de matière est refusé');
+$v(asrPlanErreur($plan) === null, 'le plan de l\'enrobage (à adapter) reste bon');
+
+// La liste des sous-recettes, quelle que soit l'enveloppe.
+$v(asrSousRecettes([['id' => 346, 'name' => 'Ganache'], ['id' => '632', 'name' => ' Enrobage Rocher-Noisette '], ['id' => 9], 'x']) === [346 => 'Ganache', 632 => 'Enrobage Rocher-Noisette']
+    && asrSousRecettes(['data' => [['id' => 346, 'name' => 'Ganache']]]) === [346 => 'Ganache'] && asrSousRecettes(null) === [], 'sous-recettes lues');
+
+// Le corps de POST /subrecipes, rangé comme la sous-recette modèle.
+$mod = ['id' => 632, 'name' => 'Enrobage Rocher-Noisette', 'id_unit' => 3, 'id_storage' => 30, 'id_category' => 4];
+$k = asrCorpsCreation($gm, $mod, 1, $rg['lignes']);
+$v($k['erreur'] === null && $k['corps'] === ['id_brand' => 1, 'name' => 'Ganache Montée', 'is_subrecipe' => 1, 'id_unit' => 3, 'yield_quantity' => 1300.0, 'id_category' => 4, 'id_storage' => 30,
+    'materials' => [['id' => 397, 'quantity' => 1000.0, 'waste_amount_perc' => 0.0], ['id' => 502, 'quantity' => 300.0, 'waste_amount_perc' => 0.0]], 'subrecipes' => [],
+    'preparation_steps' => $gm['etapes']], 'la ganache montée à créer : ' . json_encode($k, JSON_UNESCAPED_UNICODE));
+$v(asrCorpsCreation($gm, ['id_brand' => 3] + $mod, 1, $rg['lignes'])['corps']['id_brand'] === 3, 'la marque de la sous-recette modèle d\'abord');
+$v(asrCorpsCreation($gm, null, 1, $rg['lignes'])['erreur'] !== null && asrCorpsCreation($gm, $mod, null, $rg['lignes'])['erreur'] !== null
+    && asrCorpsCreation($gm, array_diff_key($mod, ['id_storage' => 1]), 1, $rg['lignes'])['erreur'] !== null && asrCorpsCreation($gm, $mod, 1, [])['erreur'] !== null, 'sans modèle, sans marque, sans stockage ou sans matière : rien');
+$creee = ['id' => 641, 'name' => 'Ganache Montée', 'yield_quantity' => '1300.00', 'id_unit' => 3, 'id_storage' => 30, 'id_category' => 4,
+    'materials' => [['id' => 397, 'connection_id' => 1460, 'quantity' => '1000.00', 'waste_amount_perc' => '0.0000'], ['id' => 502, 'connection_id' => 1461, 'quantity' => '300.00', 'waste_amount_perc' => '0.0000']],
+    'subrecipes' => [], 'preparation_types' => [], 'preparation_steps' => array_map(static fn ($t, $i) => ['step_number' => $i + 1, 'step_description' => $t], $gm['etapes'], array_keys($gm['etapes']))];
+$v(asrSousPareille($k['corps'], $creee) && !asrSousPareille($k['corps'], ['yield_quantity' => '1000.00'] + $creee), 'créée, puis relue pareille');
+// Relancer : elle existe, le plan la reprend comme une sous-recette à adapter, et il n'y a rien à écrire.
+$gm2 = $gm; $gm2['sous_recette'] = ['id' => 641, 'nom_actuel' => 'Ganache Montée'] + $gm['sous_recette'];
+$v(asrCorpsSous($gm2, $creee, $rg['lignes'])['deja'] === true, 'relancer : la sous-recette créée est déjà en place');
+
+// Une bûche reçoit ses 50 g : la ligne est ajoutée, ses matières et ses étapes restent les siennes.
+$b628 = ['id' => 628, 'name' => 'Bûche Chocolat - 4/6 personnes', 'id_product' => 4100007,
+    'materials' => [['connection_id' => 1440, 'id' => 776, 'quantity' => '1.00', 'waste_amount_perc' => '0.0000', 'name' => 'Buche Crème Fraiche Chocolat - 16 cm', 'id_unit' => 5]],
+    'subrecipes' => [], 'preparation_types' => [], 'preparation_steps' => []];
+$r628 = array_column($gm['recettes'], null, 'id')[628];
+$x = asrCorpsRecette($r628, $b628, 641, null);
+$v($x['erreur'] === null && $x['ajout'] === true && $x['deja'] === false && $x['corps'] === ['materials' => [['id' => 776, 'quantity' => 1.0, 'connection_id' => 1440, 'waste_amount_perc' => 0.0]],
+    'subrecipes' => [['id' => 641, 'quantity' => 50.0]], 'preparation_types' => [], 'preparation_steps' => []], 'la bûche reçoit 50 g : ' . json_encode($x, JSON_UNESCAPED_UNICODE));
+$avec = ['subrecipes' => [['connection_id' => 1470, 'id' => 641, 'quantity' => '50.00']]] + $b628;
+$v(asrCorpsRecette($r628, $avec, 641, null)['deja'] === true && asrCorpsRecette($r628, $avec, 641, null)['ajout'] === false, 'relancer : les 50 g sont déjà là');
+$x = asrCorpsRecette($r628, ['subrecipes' => [['connection_id' => 1470, 'id' => 641, 'quantity' => '80.00'], ['connection_id' => 1471, 'id' => 346, 'quantity' => '300.00']]] + $b628, 641, null);
+$v($x['deja'] === false && $x['corps']['subrecipes'] === [['id' => 641, 'quantity' => 50.0, 'connection_id' => 1470], ['id' => 346, 'quantity' => 300.0, 'connection_id' => 1471]], 'un autre poids est corrigé, sa ligne et les autres sous-recettes gardées');
+$x = asrCorpsRecette($r628, ['preparation_steps' => [['step_number' => 1, 'step_description' => 'Décongeler.']]] + $b628, 641, null);
+$v($x['corps']['preparation_steps'] === ['Décongeler.'], '« etapes » : false laisse à la recette ses propres étapes');
+$v(asrCorpsRecette($r628, ['name' => 'Autre'] + $b628, 641, null)['erreur'] !== null, 'une bûche d\'un autre nom n\'est pas touchée');
+$v(asrCorpsRecette($plan['recettes'][0], $r631, 632, $plan['etapes'])['ajout'] === false, 'sans quantité : aucune ligne ajoutée');
+
+// Remplacer un prix : le prix d'un gramme, les trois corps, la relecture dans un coût.
+$p990 = asrPrix(base64_encode('c811:9,90/1kg'))['c811'];
+$v(abs(asrPrixUnitaire($p990) - 0.0099) < 1e-12 && asrPrixGrammes($p990) === 1000.0 && abs(asrPrixUnitaire(['achat_ht' => 99.0, 'quantite' => 10000.0, 'unite' => 'g']) - 0.0099) < 1e-12, 'le prix d\'un gramme');
+$v(asrNombre(9.9) === '9.9' && asrNombre(1.0) === '1' && asrNombre(0.0) === '0' && asrNombre(12.3456) === '12.3456' && asrNombre(2.50) === '2.5', 'les nombres en texte du contrat');
+$v(asrPrixRemplacement($p990, [2, '3', 4, 5]) === ['central' => ['purchase_price_net' => '9.9', 'purchase_quantity' => '1', 'purchase_unit' => 'kg'],
+    'fiche' => ['reference_purchase_price_net' => 9.9, 'reference_purchase_quantity' => 1.0, 'reference_purchase_unit' => 'kg'],
+    'magasins' => ['shop_ids' => [2, 3, 4, 5], 'pack_price' => 9.9, 'package_size' => 1000.0]], 'les trois écritures d\'un prix remplacé');
+$v(asrMemePrix('0.00990000', 0.0099) && asrMemePrix(0.0099, 0.0099) && !asrMemePrix('0.02462000', 0.0099) && !asrMemePrix(null, 0.0099) && !asrMemePrix('', 0.0099) && !asrMemePrix('0.00991000', 0.0099), 'un prix relu : le même, ou non');
+$cout = ['id' => 632, 'elements' => [['material_id' => 503, 'ingredient_id' => 503, 'price_net' => 0.03273], ['material_id' => 502, 'ingredient_id' => 502, 'local_unit_price_net' => '0.02462000', 'price_net' => 0.02462],
+    ['material_id' => 782, 'price_net' => null]]];
+$v(asrPrixDansCout($cout, 502) === 0.02462 && asrPrixDansCout($cout, 782) === null && asrPrixDansCout($cout, 999) === null && asrPrixDansCout(null, 502) === null, 'le prix que le coût d\'un magasin prend pour une matière');
+
 // Les étapes.
 $v(asrEtapes([['step_number' => 2, 'step_description' => ' B '], ['step_number' => 1, 'step_description' => 'A'], ['step_number' => 3, 'step_description' => '']]) === ['A', 'B'], 'étapes dans l\'ordre, sans les vides');
 $v(asrEtapes(['A', ' B ']) === ['A', 'B'] && asrEtapes(null) === [], 'étapes en textes, ou absentes');

@@ -32,6 +32,17 @@ declare(strict_types=1);
  * rien de ce qui est en place, ni ne recrée une matière (son nom la fait retrouver). La sortie standard ne porte ni prix
  * ni jeton (les journaux d'actions sont publics).
  *
+ * Créer la sous-recette (04/12/2026, Sam : la « Ganache Montée », 50 g par bûche) : un plan dont « sous_recette » porte
+ * « creer » (la sous-recette modèle, pour le stockage, la catégorie et la marque) au lieu d'un numéro. Elle est cherchée
+ * par son nom dans GET /subrecipes : absente, elle est créée (POST /subrecipes) ; présente, elle est mise au plan comme
+ * une autre. Une recette du plan qui porte « quantite » reçoit la sous-recette pour ce poids (ou voit son poids corrigé) ;
+ * « etapes » : false lui laisse ses propres étapes.
+ *
+ * Remplacer un prix (04/12/2026, Sam : le Callebaut 811) : une ligne du plan nommée par son numéro et marquée
+ * « remplacer_prix » prend le prix donné au lancement, même par-dessus un prix : la route centrale des matières OPEN
+ * (PATCH /admin/open-material-prices/{id}), puis, si la relecture ne le montre pas, le prix de référence de la fiche
+ * (PATCH /materials/{id}) et le prix des magasins qui s'en écartent (POST /materials/{id}/manual-price).
+ *
  * Sortie : 0 tout bon ; 1 une matière à choisir, un prix manquant, un refus ou une relecture différente ; 2 rien de lu
  * (compte, plan, champ illisible).
  */
@@ -307,12 +318,14 @@ function asrSousPareille(array $corps, mixed $lu): bool
 }
 
 /**
- * Le corps de PATCH /recipes/{id} d'une recette de produit qui porte la sous-recette : ses deux listes et ses types de
- * préparation tels que lus, les étapes du plan. Rend {corps, deja, erreur}. Fonction pure.
+ * Le corps de PATCH /recipes/{id} d'une recette de produit : ses deux listes et ses types de préparation tels que lus.
+ * Sans « quantite », la recette doit déjà porter la sous-recette ; avec, elle la reçoit pour ce poids (sa ligne est
+ * ajoutée, ou son poids corrigé). `$etapes` : les étapes à poser, ou null pour lui laisser les siennes.
+ * Rend {corps, deja, ajout (la ligne est neuve), erreur}. Fonction pure.
  */
-function asrCorpsRecette(array $r, array $lu, int $idSous, array $etapes): array
+function asrCorpsRecette(array $r, array $lu, int $idSous, ?array $etapes): array
 {
-    $rien = static fn (string $e) => ['corps' => null, 'deja' => false, 'erreur' => $e];
+    $rien = static fn (string $e) => ['corps' => null, 'deja' => false, 'ajout' => false, 'erreur' => $e];
     if (asrNorm((string) ($lu['name'] ?? '')) !== asrNorm((string) ($r['nom'] ?? ''))) {
         return $rien('la recette n° ' . ($r['id'] ?? '?') . ' s\'appelle « ' . ($lu['name'] ?? '') . ' », pas « ' . ($r['nom'] ?? '') . ' »');
     }
@@ -325,10 +338,104 @@ function asrCorpsRecette(array $r, array $lu, int $idSous, array $etapes): array
             $corps[$liste][] = $c;
         }
     }
-    if (!in_array($idSous, array_column($corps['subrecipes'], 'id'), true)) { return $rien('la recette ne porte plus la sous-recette n° ' . $idSous); }
+    $ajout = false;
+    $place = array_search($idSous, array_column($corps['subrecipes'], 'id'), true);
+    if (is_numeric($r['quantite'] ?? null)) {
+        if ($place === false) { $corps['subrecipes'][] = ['id' => $idSous, 'quantity' => (float) $r['quantite']]; $ajout = true; }
+        else { $corps['subrecipes'][$place]['quantity'] = (float) $r['quantite']; }
+    } elseif ($place === false) {
+        return $rien('la recette ne porte plus la sous-recette n° ' . $idSous);
+    }
+    $lues = asrEtapes($lu['preparation_steps'] ?? []);
     $corps['preparation_types'] = asrTypes($lu['preparation_types'] ?? []);
-    $corps['preparation_steps'] = array_values(array_map('strval', $etapes));
-    return ['corps' => $corps, 'deja' => asrEtapes($lu['preparation_steps'] ?? []) === $corps['preparation_steps'], 'erreur' => null];
+    $corps['preparation_steps'] = $etapes === null ? $lues : array_values(array_map('strval', $etapes));
+    $deja = $lues === $corps['preparation_steps'] && asrQuantites($lu['subrecipes'] ?? []) === asrQuantites($corps['subrecipes']);
+    return ['corps' => $corps, 'deja' => $deja, 'ajout' => $ajout, 'erreur' => null];
+}
+
+/** Les sous-recettes de GET /subrecipes, quelle que soit l'enveloppe : [numéro => nom]. */
+function asrSousRecettes(mixed $r): array
+{
+    if (is_array($r) && !array_is_list($r)) {
+        foreach (['data', 'subrecipes', 'recipes', 'items', 'rows'] as $k) { if (is_array($r[$k] ?? null)) { $r = $r[$k]; break; } }
+    }
+    $l = [];
+    foreach ((array) $r as $x) {
+        if (!is_array($x)) { continue; }
+        $id = $x['id'] ?? $x['id_recipe'] ?? null;
+        $nom = $x['name'] ?? null;
+        if (is_numeric($id) && is_string($nom) && trim($nom) !== '') { $l[(int) $id] = trim($nom); }
+    }
+    return $l;
+}
+
+/**
+ * Le corps de POST /subrecipes : la sous-recette du plan, en grammes, rangée (stockage, catégorie, marque) comme la
+ * sous-recette modèle ; `$marque` sert quand la fiche du modèle ne dit pas la sienne. Rend {corps, erreur}. Fonction pure.
+ */
+function asrCorpsCreation(array $plan, ?array $modele, ?int $marque, array $lignes): array
+{
+    $sr = (array) ($plan['sous_recette'] ?? []);
+    $comme = $sr['creer']['comme'] ?? '?';
+    $rien = static fn (string $e) => ['corps' => null, 'erreur' => $e];
+    if ($modele === null) { return $rien('la sous-recette modèle n° ' . $comme . ' n\'a pas pu être lue'); }
+    foreach (['id_storage', 'id_category'] as $k) { if (!is_numeric($modele[$k] ?? null) || (int) $modele[$k] <= 0) { return $rien('la sous-recette modèle n° ' . $comme . ' ne dit pas « ' . $k . ' »'); } }
+    $marque = is_numeric($modele['id_brand'] ?? null) && (int) $modele['id_brand'] > 0 ? (int) $modele['id_brand'] : $marque;
+    if ($marque === null || $marque <= 0) { return $rien('la marque (id_brand) n\'a pu être lue ni sur la sous-recette modèle ni sur les magasins'); }
+    $materials = [];
+    foreach ($lignes as $l) { $materials[] = ['id' => (int) $l['id'], 'quantity' => (float) $l['quantite'], 'waste_amount_perc' => 0.0]; }
+    if ($materials === []) { return $rien('le plan n\'a aucune matière'); }
+    return ['corps' => [
+        'id_brand' => $marque, 'name' => trim((string) $sr['nom']), 'is_subrecipe' => 1, 'id_unit' => ASR_GRAMME, 'yield_quantity' => (float) $sr['rendement'],
+        'id_category' => (int) $modele['id_category'], 'id_storage' => (int) $modele['id_storage'],
+        'materials' => $materials, 'subrecipes' => [],
+        'preparation_steps' => array_values(array_map('strval', (array) ($plan['etapes'] ?? []))),
+    ], 'erreur' => null];
+}
+
+/** Un nombre dans la forme des champs texte du contrat : « 9.9 », « 1 », sans zéro de trop. */
+function asrNombre(float $x): string
+{
+    $t = rtrim(rtrim(number_format($x, 4, '.', ''), '0'), '.');
+    return $t === '' ? '0' : $t;
+}
+
+/** Les grammes du conditionnement d'un prix donné. */
+function asrPrixGrammes(array $prix): float
+{
+    return (float) $prix['quantite'] * ($prix['unite'] === 'kg' ? 1000.0 : 1.0);
+}
+
+/** Le prix d'un gramme d'après le prix d'achat donné. */
+function asrPrixUnitaire(array $prix): float
+{
+    return (float) $prix['achat_ht'] / asrPrixGrammes($prix);
+}
+
+/** Un prix lu est-il le prix attendu (au dix-millième près) ? */
+function asrMemePrix(mixed $lu, float $attendu): bool
+{
+    return is_numeric($lu) && abs((float) $lu - $attendu) <= max(1e-7, $attendu * 1e-4);
+}
+
+/** Le prix d'un gramme que le coût lu (GET /shops/{s}/recipes/{id}/cost) prend pour une matière ; null s'il ne le dit pas. */
+function asrPrixDansCout(mixed $cout, int $idMatiere): ?float
+{
+    foreach ((array) (is_array($cout) ? ($cout['elements'] ?? []) : []) as $e) {
+        if (!is_array($e) || (int) ($e['material_id'] ?? $e['ingredient_id'] ?? 0) !== $idMatiere) { continue; }
+        return is_numeric($e['price_net'] ?? null) ? (float) $e['price_net'] : null;
+    }
+    return null;
+}
+
+/** Les corps des trois écritures d'un prix remplacé : la route centrale, la fiche, les magasins. Fonction pure. */
+function asrPrixRemplacement(array $prix, array $magasins): array
+{
+    return [
+        'central' => ['purchase_price_net' => asrNombre((float) $prix['achat_ht']), 'purchase_quantity' => asrNombre((float) $prix['quantite']), 'purchase_unit' => (string) $prix['unite']],
+        'fiche' => asrPrixCorps($prix),
+        'magasins' => ['shop_ids' => array_values(array_map('intval', $magasins)), 'pack_price' => (float) $prix['achat_ht'], 'package_size' => asrPrixGrammes($prix)],
+    ];
 }
 
 /** Le plan est-il complet ? Rend l'erreur, ou null. */
@@ -336,8 +443,12 @@ function asrPlanErreur(mixed $plan): ?string
 {
     if (!is_array($plan)) { return 'ce n\'est pas du JSON'; }
     $sr = $plan['sous_recette'] ?? null;
-    if (!is_array($sr) || !is_int($sr['id'] ?? null) || trim((string) ($sr['nom'] ?? '')) === '' || trim((string) ($sr['nom_actuel'] ?? '')) === ''
-        || !is_numeric($sr['rendement'] ?? null) || (float) $sr['rendement'] <= 0) { return 'sous_recette : id, nom_actuel, nom et rendement sont requis'; }
+    if (!is_array($sr) || trim((string) ($sr['nom'] ?? '')) === '' || mb_strlen((string) $sr['nom']) > 255
+        || !is_numeric($sr['rendement'] ?? null) || (float) $sr['rendement'] <= 0) { return 'sous_recette : nom et rendement sont requis'; }
+    // Une sous-recette à adapter (son numéro et son nom d'aujourd'hui), ou à créer (la sous-recette modèle) : pas les deux.
+    $creation = array_key_exists('creer', $sr);
+    if ($creation && (array_key_exists('id', $sr) || !is_array($sr['creer']) || !is_int($sr['creer']['comme'] ?? null))) { return 'sous_recette : « creer » demande une sous-recette modèle (comme), sans id'; }
+    if (!$creation && (!is_int($sr['id'] ?? null) || trim((string) ($sr['nom_actuel'] ?? '')) === '')) { return 'sous_recette : id et nom_actuel sont requis (ou « creer »)'; }
     if (!is_array($plan['matieres'] ?? null) || $plan['matieres'] === []) { return 'aucune matière'; }
     $cles = [];
     foreach ($plan['matieres'] as $m) {
@@ -346,6 +457,7 @@ function asrPlanErreur(mixed $plan): ?string
         $cles[$cle] = true;
         if (!is_numeric($m['quantite'] ?? null) || (float) $m['quantite'] <= 0) { return 'matière « ' . $cle . ' » sans quantité'; }
         if (!is_int($m['id'] ?? null) && empty($m['cherche'])) { return 'matière « ' . $cle . ' » sans numéro ni mots à chercher'; }
+        if (!empty($m['remplacer_prix']) && !is_int($m['id'] ?? null)) { return 'matière « ' . $cle . ' » : « remplacer_prix » demande une matière nommée par son numéro'; }
         if (array_key_exists('creer', $m)) {
             $c = $m['creer'];
             if (!is_array($c) || trim((string) ($c['nom'] ?? '')) === '' || mb_strlen((string) $c['nom']) > 255 || !is_int($c['comme'] ?? null)) { return 'matière « ' . $cle . ' » : « creer » demande un nom et une matière modèle (comme)'; }
@@ -359,7 +471,18 @@ function asrPlanErreur(mixed $plan): ?string
         }
     }
     foreach ((array) ($plan['etapes'] ?? []) as $e) { if (!is_string($e) || trim($e) === '') { return 'une étape est vide'; } }
-    foreach ((array) ($plan['recettes'] ?? []) as $r) { if (!is_int($r['id'] ?? null) || trim((string) ($r['nom'] ?? '')) === '') { return 'recettes : id et nom sont requis'; } }
+    $vues = [];
+    foreach ((array) ($plan['recettes'] ?? []) as $r) {
+        if (!is_array($r) || !is_int($r['id'] ?? null) || trim((string) ($r['nom'] ?? '')) === '' || isset($vues[$r['id']])) { return 'recettes : id (une fois) et nom sont requis'; }
+        $vues[$r['id']] = true;
+        if (array_key_exists('quantite', $r) && (!is_numeric($r['quantite']) || (float) $r['quantite'] <= 0 || (float) $r['quantite'] > 99999999.99)) { return 'recette n° ' . $r['id'] . ' : quantité illisible'; }
+        // Une sous-recette neuve n'est encore dans aucune recette : chacune dit le poids qu'elle en prend.
+        if ($creation && !array_key_exists('quantite', $r)) { return 'recette n° ' . $r['id'] . ' : la sous-recette est à créer, la recette doit dire sa quantité'; }
+        if (array_key_exists('etapes', $r) && $r['etapes'] !== false) {
+            if (!is_array($r['etapes'])) { return 'recette n° ' . $r['id'] . ' : « etapes » est une liste, ou false pour garder les siennes'; }
+            foreach ($r['etapes'] as $e) { if (!is_string($e) || trim($e) === '') { return 'recette n° ' . $r['id'] . ' : une étape est vide'; } }
+        }
+    }
     return null;
 }
 
@@ -399,9 +522,10 @@ if (!ErpApi::disponible()) {
     exit(2);
 }
 $sr = $plan['sous_recette'];
-$idSous = (int) $sr['id'];
-$dire(($appliquer ? 'ÉCRITURE' : 'ESSAI À BLANC (rien n\'est écrit)') . ' — plan ' . ($plan['version'] ?? '?') . ' : sous-recette n° ' . $idSous
-    . ' « ' . $sr['nom_actuel'] . ' » → « ' . $sr['nom'] . ' »');
+$aCreerSous = array_key_exists('creer', $sr);   // devient faux si une sous-recette de ce nom existe déjà
+$idSous = $aCreerSous ? 0 : (int) $sr['id'];
+$dire(($appliquer ? 'ÉCRITURE' : 'ESSAI À BLANC (rien n\'est écrit)') . ' — plan ' . ($plan['version'] ?? '?') . ' : '
+    . ($aCreerSous ? 'sous-recette « ' . $sr['nom'] . ' », à créer si elle n\'existe pas' : 'sous-recette n° ' . $idSous . ' « ' . $sr['nom_actuel'] . ' » → « ' . $sr['nom'] . ' »'));
 
 $rapport = ['mode' => $appliquer ? 'appliquer' : 'essai à blanc', 'debut' => date('c'), 'plan' => $planFichier, 'choix' => $choix, 'prix' => $prix];
 $sortie = 0;
@@ -416,11 +540,14 @@ $finir = static function (int $code) use (&$rapport, $rapportFichier, $dire): ne
     exit($code);
 };
 /** Le coût de la sous-recette dans chaque magasin : le montant va au rapport, la sortie dit seulement s'il est complet. */
-$couts = static function (string $quand) use ($idSous, &$rapport, $dire): void {
-    $shops = ErpApi::get('/shops');
-    $ids = [];
-    foreach ((array) $shops as $s) { if (is_array($s) && is_numeric($s['id'] ?? null)) { $ids[] = (int) $s['id']; } }
-    foreach ($ids as $s) {
+$magasins = static function (): array {
+    $l = [];
+    foreach ((array) ErpApi::get('/shops') as $s) { if (is_array($s) && is_numeric($s['id'] ?? null)) { $l[(int) $s['id']] = $s; } }
+    return $l;
+};
+$couts = static function (string $quand) use (&$idSous, &$rapport, $dire, $magasins): void {
+    if ($idSous <= 0) { return; }
+    foreach (array_keys($magasins()) as $s) {
         $c = ErpApi::get('/shops/' . $s . '/recipes/' . $idSous . '/cost');
         if (!is_array($c)) { $dire('  coût, magasin ' . $s . ' : illisible'); continue; }
         $rapport['couts'][$quand][$s] = ['cost_net' => $c['cost_net'] ?? null, 'yield_quantity' => $c['yield_quantity'] ?? null,
@@ -481,26 +608,64 @@ foreach ($bloquants as $m) {
     $dire('  ! ' . $m['libelle'] . ' — ' . $m['raison'] . ($m['cle'] !== '' ? ' (clé « ' . $m['cle'] . ' »)' : ''));
     foreach ($m['candidats'] as $c) { $dire('      proche : n° ' . $c['id'] . ' « ' . $c['nom'] . ' »'); }
 }
-// Un prix donné pour une matière trouvée : posé seulement si elle n'a pas de prix de référence.
-$aPrix = [];
+// Un prix donné pour une matière trouvée : posé seulement si elle n'a pas de prix de référence — sauf la ligne que le
+// plan marque « remplacer_prix », dont le prix est remplacé (après l'écriture de la sous-recette, qui sert à le relire).
+$aPrix = []; $aRemplacer = [];
 foreach ($trouvees as $cle => $l) {
-    if (!isset($prix[$cle])) { continue; }
+    if (!isset($prix[$cle])) {
+        if (!empty($parCle[$cle]['remplacer_prix'])) { $dire('  = ' . $l['libelle'] . ' : pas de prix donné, celui de la matière n° ' . $l['id'] . ' reste tel quel'); }
+        continue;
+    }
     $f = $fiche($l['id']);
     if ($f === null) { $dire('  ! ' . $l['libelle'] . ' : fiche illisible, son prix n\'est pas touché'); $sortie = 1; continue; }
     $ref = $f['reference_unit_price_net'] ?? null;
+    if (!empty($parCle[$cle]['remplacer_prix'])) {
+        $aRemplacer[$cle] = ['id' => $l['id'], 'libelle' => $l['libelle'], 'origine' => $f['source_type'] ?? null, 'reference_avant' => $ref];
+        $dire('  € ' . $l['libelle'] . ' : le prix de la matière n° ' . $l['id'] . ' sera remplacé par celui donné (référence'
+            . (asrMemePrix($ref, asrPrixUnitaire($prix[$cle])) ? ' déjà à ce prix' : ' différente aujourd\'hui') . ', puis chaque magasin)');
+        continue;
+    }
     if (is_numeric($ref) && (float) $ref > 0) { $dire('  = ' . $l['libelle'] . ' : la matière n° ' . $l['id'] . ' a déjà un prix de référence, laissé tel quel'); continue; }
     $aPrix[$cle] = ['id' => $l['id'], 'corps' => asrPrixCorps($prix[$cle])];
     $dire('  € ' . $l['libelle'] . ' : la matière n° ' . $l['id'] . ' n\'a pas de prix de référence, celui donné sera posé');
 }
 $rapport['a_creer'] = $aCreer;
 $rapport['a_prix'] = $aPrix;
+$rapport['a_remplacer'] = $aRemplacer;
 
-// 2. La sous-recette, telle qu'elle est.
-$lu = ErpApi::get('/subrecipes/' . $idSous);
-if (!is_array($lu) || $lu === []) { fwrite(STDERR, 'lecture de la sous-recette impossible : ' . (ErpApi::$lastError ?? 'réponse vide') . "\n"); $finir(2); }
-$rapport['avant'] = array_intersect_key($lu, array_flip(['id', 'name', 'id_unit', 'yield_quantity', 'id_storage', 'id_category', 'materials', 'subrecipes', 'preparation_types', 'preparation_steps']));
-$dire('Aujourd\'hui : « ' . ($lu['name'] ?? '') . ' », rendement ' . ($lu['yield_quantity'] ?? '?') . ' g, ' . count((array) ($lu['materials'] ?? [])) . ' matières, '
-    . count(asrEtapes($lu['preparation_steps'] ?? [])) . ' étapes');
+// 2. La sous-recette, telle qu'elle est — ou, pour une sous-recette à créer, celle qui porterait déjà son nom.
+$champsLus = array_flip(['id', 'name', 'id_unit', 'yield_quantity', 'id_storage', 'id_category', 'materials', 'subrecipes', 'preparation_types', 'preparation_steps']);
+$modele = null; $marque = null;
+if ($aCreerSous) {
+    $comme = (int) $sr['creer']['comme'];
+    $toutes = ErpApi::get('/subrecipes');
+    if ($toutes === null) { fwrite(STDERR, 'lecture des sous-recettes impossible : ' . (ErpApi::$lastError ?? '?') . "\n"); $finir(2); }
+    $toutes = asrSousRecettes($toutes);
+    // La liste doit montrer la sous-recette modèle : sinon sa forme est inconnue, et une relance créerait un doublon.
+    if (!isset($toutes[$comme])) { fwrite(STDERR, 'la liste des sous-recettes (' . count($toutes) . ' lues) ne montre pas la sous-recette modèle n° ' . $comme . " : rien n'est fait.\n"); $finir(2); }
+    $memes = array_keys(array_filter($toutes, static fn ($n) => asrNorm($n) === asrNorm((string) $sr['nom'])));
+    if (count($memes) > 1) { $dire('Rien n\'est écrit : plusieurs sous-recettes s\'appellent « ' . $sr['nom'] . ' » (n° ' . implode(', ', $memes) . ')'); $finir(1); }
+    if ($memes !== []) {
+        $aCreerSous = false;
+        $idSous = (int) $memes[0];
+        $plan['sous_recette'] = $sr = ['id' => $idSous, 'nom_actuel' => $sr['nom']] + $sr;
+        $dire('La sous-recette « ' . $sr['nom'] . ' » existe déjà : n° ' . $idSous);
+    } else {
+        $modele = ErpApi::get('/subrecipes/' . $comme);
+        $modele = is_array($modele) && $modele !== [] ? $modele : null;
+        $marques = array_values(array_unique(array_filter(array_map(static fn ($m) => is_numeric($m['id_brand'] ?? null) ? (int) $m['id_brand'] : 0, $magasins()))));
+        $marque = count($marques) === 1 ? $marques[0] : null;
+        $dire('Aujourd\'hui : aucune sous-recette de ce nom. Elle sera créée, rangée comme la n° ' . $comme . ' « ' . $toutes[$comme] . ' » (stockage, catégorie)');
+    }
+}
+$lu = null;
+if (!$aCreerSous) {
+    $lu = ErpApi::get('/subrecipes/' . $idSous);
+    if (!is_array($lu) || $lu === []) { fwrite(STDERR, 'lecture de la sous-recette impossible : ' . (ErpApi::$lastError ?? 'réponse vide') . "\n"); $finir(2); }
+    $rapport['avant'] = array_intersect_key($lu, $champsLus);
+    $dire('Aujourd\'hui : « ' . ($lu['name'] ?? '') . ' », rendement ' . ($lu['yield_quantity'] ?? '?') . ' g, ' . count((array) ($lu['materials'] ?? [])) . ' matières, '
+        . count(asrEtapes($lu['preparation_steps'] ?? [])) . ' étapes');
+}
 if ($bloquants !== []) {
     $dire("\nRien n'est écrit ni créé : " . count($bloquants) . ' matière(s) à trancher. « choix » = clé:numéro prend une matière existante ; « prix » = clé:prix/quantité'
         . ' (ex. ' . ($bloquants[0]['cle'] ?: 'c823') . ':89.50/10kg) donne le prix d\'achat HT de celle à créer.');
@@ -516,7 +681,11 @@ $lignesDe = static function (array $crees) use ($plan, $trouvees, $aCreer): arra
     }
     return $l;
 };
-$s = asrCorpsSous($plan, $lu, $lignesDe([]));
+/** Le corps de la sous-recette : sa création d'après le modèle, ou sa mise au plan d'après ce qui est lu. */
+$corpsSous = static function (array $crees) use (&$plan, &$lu, &$aCreerSous, &$modele, &$marque, $lignesDe): array {
+    return $aCreerSous ? asrCorpsCreation($plan, $modele, $marque, $lignesDe($crees)) + ['deja' => false] : asrCorpsSous($plan, (array) $lu, $lignesDe($crees));
+};
+$s = $corpsSous([]);
 if ($s['erreur'] !== null) { $dire('Rien n\'est écrit : ' . $s['erreur']); $rapport['erreur'] = $s['erreur']; $finir(1); }
 $total = array_sum(array_column($s['corps']['materials'], 'quantity'));
 $dire('Après : « ' . $s['corps']['name'] . ' », rendement ' . $s['corps']['yield_quantity'] . ' g (matières : ' . $total . ' g), '
@@ -524,20 +693,24 @@ $dire('Après : « ' . $s['corps']['name'] . ' », rendement ' . $s['corps']['yi
 
 // 3. Les recettes de produit dont les étapes décrivent la sous-recette.
 $recettes = [];
+/** Les étapes qu'une recette du plan reçoit : les siennes, celles du plan, ou null (« etapes » : false) pour garder ce qu'elle a. */
+$etapesDe = static fn (array $r): ?array => ($r['etapes'] ?? null) === false ? null : (array) ($r['etapes'] ?? $plan['etapes'] ?? []);
 foreach ((array) ($plan['recettes'] ?? []) as $r) {
     $rl = ErpApi::get('/recipes/' . (int) $r['id']);
     if (!is_array($rl) || $rl === []) { $dire('  ! recette n° ' . $r['id'] . ' illisible : ' . (ErpApi::$lastError ?? 'réponse vide')); $sortie = 1; continue; }
-    $c = asrCorpsRecette($r, $rl, $idSous, (array) ($r['etapes'] ?? $plan['etapes'] ?? []));
-    if ($c['erreur'] !== null) { $dire('  ! ' . $c['erreur'] . ' : ses étapes ne sont pas touchées'); $sortie = 1; continue; }
-    $recettes[] = ['r' => $r, 'c' => $c, 'avant' => asrEtapes($rl['preparation_steps'] ?? [])];
-    $dire('  recette n° ' . $r['id'] . ' « ' . $r['nom'] . ' » : ' . ($c['deja'] ? 'étapes déjà en place' : 'ses ' . count(asrEtapes($rl['preparation_steps'] ?? []))
-        . ' étapes remplacées par ' . count($c['corps']['preparation_steps'])));
+    $c = asrCorpsRecette($r, $rl, $idSous, $etapesDe($r));
+    if ($c['erreur'] !== null) { $dire('  ! ' . $c['erreur'] . ' : elle n\'est pas touchée'); $sortie = 1; continue; }
+    $recettes[] = ['r' => $r, 'c' => $c, 'lu' => $rl, 'avant' => asrEtapes($rl['preparation_steps'] ?? [])];
+    $quoi = [];
+    if (isset($r['quantite'])) { $quoi[] = $c['ajout'] ? 'reçoit ' . $r['quantite'] . ' g de la sous-recette' : 'porte déjà la sous-recette, à ' . $r['quantite'] . ' g'; }
+    if ($etapesDe($r) !== null) { $quoi[] = 'ses ' . count(asrEtapes($rl['preparation_steps'] ?? [])) . ' étapes remplacées par ' . count($c['corps']['preparation_steps']); }
+    $dire('  recette n° ' . $r['id'] . ' « ' . $r['nom'] . ' » : ' . ($c['deja'] ? 'déjà en place' : implode(', ', $quoi)));
 }
 $rapport['recettes'] = array_map(static fn ($x) => ['id' => $x['r']['id'], 'etapes_avant' => $x['avant'], 'corps' => $x['c']['corps'], 'deja' => $x['c']['deja']], $recettes);
 
 if (!$appliquer) {
     $rapport['corps_sous_recette'] = $s['corps'];
-    $dire("\n" . ($s['deja'] ? 'La sous-recette est déjà en place.' : 'La sous-recette serait écrite' . ($aCreer !== [] ? ', après la création de ' . count($aCreer) . ' matière(s)' : '') . '.')
+    $dire("\n" . ($s['deja'] ? 'La sous-recette est déjà en place.' : 'La sous-recette serait ' . ($aCreerSous ? 'créée' : 'écrite') . ($aCreer !== [] ? ', après la création de ' . count($aCreer) . ' matière(s)' : '') . '.')
         . ' Pour écrire : ECRIRE, avec les mêmes champs.');
     $finir($sortie);
 }
@@ -567,11 +740,30 @@ foreach ($aPrix as $cle => $x) {
     $dire('✓ prix de référence posé sur la matière n° ' . $x['id']);
 }
 if ($crees !== []) {
-    $s = asrCorpsSous($plan, $lu, $lignesDe($crees));
+    $s = $corpsSous($crees);
     if ($s['erreur'] !== null) { $dire('Rien n\'est écrit dans la sous-recette : ' . $s['erreur']); $finir(1); }
 }
 $rapport['corps_sous_recette'] = $s['corps'];
-if ($s['deja']) {
+if ($aCreerSous) {
+    $w = ErpApi::ecrire('POST', '/subrecipes', $s['corps']);
+    if ($w['erreur'] !== null) { $dire('! création de la sous-recette refusée : ' . $w['erreur']); $rapport['refus'] = $w['erreur']; $finir(1); }
+    usleep(300_000);
+    // Le numéro rendu peut n'être qu'un « vrai » (1) : on la retrouve par son nom, qui doit être unique.
+    $id = (int) ($w['corps']['inserted_id'] ?? $w['corps']['id'] ?? 0);
+    $relu = $id > 1 ? ErpApi::get('/subrecipes/' . $id) : null;
+    if (!is_array($relu) || asrNorm((string) ($relu['name'] ?? '')) !== asrNorm($s['corps']['name'])) {
+        $memes = array_keys(array_filter(asrSousRecettes(ErpApi::get('/subrecipes')), static fn ($n) => asrNorm($n) === asrNorm($s['corps']['name'])));
+        $id = count($memes) === 1 ? (int) $memes[0] : 0;
+        $relu = $id > 0 ? ErpApi::get('/subrecipes/' . $id) : null;
+    }
+    if ($id <= 0) { $dire('? sous-recette créée, mais introuvable à la relecture : les recettes ne sont pas touchées'); $finir(1); }
+    $idSous = $id;
+    $aCreerSous = false;
+    $rapport['creee'] = $id;
+    $rapport['apres'] = is_array($relu) ? array_intersect_key($relu, $champsLus) : null;
+    if (!asrSousPareille($s['corps'], $relu)) { $dire('? sous-recette n° ' . $id . ' créée, mais la relecture ne la montre pas telle quelle : les recettes ne sont pas touchées'); $finir(1); }
+    $dire('✓ sous-recette créée et relue : n° ' . $id . ' « ' . $s['corps']['name'] . ' »');
+} elseif ($s['deja']) {
     $dire('= sous-recette déjà en place');
 } else {
     $w = ErpApi::ecrire('PATCH', '/subrecipes/' . $idSous, $s['corps']);
@@ -582,9 +774,66 @@ if ($s['deja']) {
     if (!asrSousPareille($s['corps'], $relu)) { $dire('? sous-recette écrite, mais la relecture ne la montre pas telle quelle : les recettes ne sont pas touchées'); $finir(1); }
     $dire('✓ sous-recette écrite et relue');
 }
+// Les prix à remplacer : la route centrale, puis la fiche et les magasins que la relecture montre encore à un autre prix.
+foreach ($aRemplacer as $cle => $x) {
+    $mid = (int) $x['id'];
+    $attendu = asrPrixUnitaire($prix[$cle]);
+    $shops = array_keys($magasins());
+    $corps = asrPrixRemplacement($prix[$cle], $shops);
+    $trace = ['id' => $mid, 'attendu' => $attendu, 'reference_avant' => $x['reference_avant']];
+    /** Les magasins dont le coût de la sous-recette ne prend pas (encore) le prix attendu pour cette matière. */
+    $ecarts = static function () use ($shops, $idSous, $mid, $attendu, &$trace): array {
+        $e = [];
+        foreach ($shops as $sid) {
+            $p = asrPrixDansCout(ErpApi::get('/shops/' . $sid . '/recipes/' . $idSous . '/cost'), $mid);
+            $trace['magasins'][$sid] = $p;
+            if (!asrMemePrix($p, $attendu)) { $e[] = $sid; }
+        }
+        return $e;
+    };
+    $reste = $ecarts();
+    $trace['magasins_avant'] = $trace['magasins'] ?? [];
+    if ($reste === [] && asrMemePrix($x['reference_avant'], $attendu)) {
+        $rapport['prix_remplaces'][$cle] = $trace + ['deja' => true];
+        $dire('= prix de la matière n° ' . $mid . ' : déjà celui donné, référence et ' . count($shops) . ' magasins');
+        continue;
+    }
+    $w = ErpApi::ecrire('PATCH', '/admin/open-material-prices/' . $mid, $corps['central']);
+    $trace['central'] = $w['erreur'] ?? 'accepté';
+    usleep(300_000);
+    $f = $fiche($mid);
+    if (!asrMemePrix($f['reference_unit_price_net'] ?? null, $attendu)) {
+        $w = ErpApi::ecrire('PATCH', '/materials/' . $mid, $corps['fiche']);
+        $trace['fiche'] = $w['erreur'] ?? 'accepté';
+        usleep(300_000);
+        $f = $fiche($mid);
+    }
+    $reste = $ecarts();
+    if ($reste !== []) {
+        $w = ErpApi::ecrire('POST', '/materials/' . $mid . '/manual-price', ['shop_ids' => $reste] + $corps['magasins']);
+        $trace['manuel'] = ['magasins' => $reste, 'reponse' => $w['erreur'] ?? 'accepté'];
+        usleep(300_000);
+        $reste = $ecarts();
+    }
+    $refBonne = asrMemePrix($f['reference_unit_price_net'] ?? null, $attendu);
+    $trace['reference_apres'] = $f['reference_unit_price_net'] ?? null;
+    $rapport['prix_remplaces'][$cle] = $trace;
+    // La sortie ne dit que le code d'un refus (le détail, qui pourrait redire un prix, reste au rapport).
+    $code = static fn (string $r): string => preg_match('/^HTTP \d+/', $r, $m) === 1 ? $m[0] : 'sans réponse';
+    $voies = 'route centrale ' . ($trace['central'] === 'accepté' ? 'acceptée' : 'refusée (' . $code($trace['central']) . ')')
+        . (isset($trace['fiche']) ? ', fiche ' . ($trace['fiche'] === 'accepté' ? 'acceptée' : 'refusée (' . $code($trace['fiche']) . ')') : '')
+        . (isset($trace['manuel']) ? ', prix des magasins ' . implode(', ', $trace['manuel']['magasins']) . ' ' . ($trace['manuel']['reponse'] === 'accepté' ? 'accepté' : 'refusé (' . $code($trace['manuel']['reponse']) . ')') : '');
+    if ($refBonne && $reste === []) { $dire('✓ prix de la matière n° ' . $mid . ' remplacé et relu : référence et ' . count($shops) . ' magasins (' . $voies . ')'); continue; }
+    $dire('? prix de la matière n° ' . $mid . ' : ' . ($refBonne ? 'référence au prix donné' : 'la référence ne montre pas le prix donné')
+        . ($reste !== [] ? ', magasins encore à un autre prix : ' . implode(', ', $reste) : '') . ' (' . $voies . ')');
+    $sortie = 1;
+}
 foreach ($recettes as $x) {
     $id = (int) $x['r']['id'];
-    if ($x['c']['deja']) { $dire('= recette n° ' . $id . ' : étapes déjà en place'); continue; }
+    // Le corps est refait avec le numéro que la sous-recette a maintenant (celle qu'on vient de créer n'en avait pas).
+    $x['c'] = asrCorpsRecette($x['r'], $x['lu'], $idSous, $etapesDe($x['r']));
+    if ($x['c']['erreur'] !== null) { $dire('! recette n° ' . $id . ' : ' . $x['c']['erreur']); $sortie = 1; continue; }
+    if ($x['c']['deja']) { $dire('= recette n° ' . $id . ' : déjà en place'); continue; }
     $w = ErpApi::ecrire('PATCH', '/recipes/' . $id, $x['c']['corps']);
     if ($w['erreur'] !== null) { $dire('! recette n° ' . $id . ' refusée : ' . $w['erreur']); $sortie = 1; continue; }
     usleep(300_000);
@@ -592,7 +841,8 @@ foreach ($recettes as $x) {
     $bon = is_array($relu) && asrEtapes($relu['preparation_steps'] ?? []) === $x['c']['corps']['preparation_steps']
         && asrQuantites($relu['materials'] ?? []) === asrQuantites($x['c']['corps']['materials'])
         && asrQuantites($relu['subrecipes'] ?? []) === asrQuantites($x['c']['corps']['subrecipes']);
-    $dire(($bon ? '✓ recette n° ' . $id . ' : étapes écrites et relues' : '? recette n° ' . $id . ' : écrite, mais la relecture diffère'));
+    $dire(($bon ? '✓ recette n° ' . $id . ' : écrite et relue' . ($x['c']['ajout'] ? ' (' . $x['r']['quantite'] . ' g de la sous-recette n° ' . $idSous . ')' : '')
+        : '? recette n° ' . $id . ' : écrite, mais la relecture diffère'));
     if (!$bon) { $sortie = 1; }
 }
 $couts('après');
