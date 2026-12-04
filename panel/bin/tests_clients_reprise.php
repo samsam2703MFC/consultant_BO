@@ -8,12 +8,15 @@ ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
  *
  *   php panel/bin/tests_clients_reprise.php
  *
- * L'identifiant Peppol (contrôlé), « à compléter » (rue, numéro, code postal, ville, Peppol), les conditions d'une fiche
+ * L'identifiant Peppol (contrôlé), « à compléter » (rue, numéro, code postal, ville, Peppol mal écrit), les conditions d'une fiche
  * (différé, délai, remise) après la création — le compte du magasin seul, et le bon, l'incertain jamais rejoué —, « Passer
  * en entreprise » (Peppol, téléphone, e-mail, note), les dernières commandes (`recent[]`, E8), le montant des factures et le
  * chiffre du mois (Analyse B2B), le crédit et sa limite, les écritures d'un bureau (liste blanche et forme du panel :
  * catalogue full/custom, offres et remise par produit en €, E9), les cartes de bienvenue, l'heure et la remise d'une offre.
  * Les formes sont celles de TF Buddy (dépôt ThaiZu/tfb-panel : offices.js, details.twig, b2b dashboard).
+ * Audit fonctionnel du 04/12/2026, Clients 2 à 9 : le délai court des comptes du cockpit, « TF Buddy ne répond pas », Peppol
+ * absent ne manque plus, le différé et la remise d'une entreprise par la route du panel, l'éditeur et les contacts d'un
+ * bureau, le corps d'une offre (retrait null, type et valeur sur chaque ligne, type 0 lu en €).
  */
 
 // --- doublures -----------------------------------------------------------------------
