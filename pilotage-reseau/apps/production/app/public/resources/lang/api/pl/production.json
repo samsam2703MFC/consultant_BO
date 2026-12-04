@@ -80,6 +80,8 @@
     "QC_ROUND_LOTS_OPEN": "Worki bez skanu ({count}) : zeskanuj je albo wyślij brak grupie przed zapisem.",
     "QC_ROUND_NO_MISSING_LOTS": "Wszystkie worki tej partii są zeskanowane.",
     "QC_ROUND_REFUSED": "{message}",
+    "RECIPE_INSTRUCTION_RIGHT": "Nagrywanie instrukcji : tylko stanowiska z prawem « Instrukcje receptur » (np. Kierownik produkcji, Jakość).",
+    "RECIPE_INSTRUCTION_REFUSED": "{detail}",
     "QC_TRACE_UNKNOWN_CODE": "Nie znaleziono partii ani kartonu dla kodu {code}.",
     "QC_HOLD_NO_PRODUCT": "Tę partię (półprodukt) można wstrzymać tylko przez partię produktu, w której jest użyta.",
     "QC_HOLD_RELEASED": "Ta partia jest już zwolniona.",
@@ -452,6 +454,9 @@
     "lot_number": "numer partii",
     "best_before": "data przydatności",
     "photo": "zdjęcie",
+    "minutes": "czas (min)",
+    "caption": "opis zdjęcia",
+    "reason_code": "powód",
     "ocr_text": "tekst OCR",
     "cancelled": "anulowana",
     "day": "dzień",
@@ -628,6 +633,7 @@
     "chill": "pomiar schładzania",
     "help": "wezwanie",
     "photo": "zdjęcie",
+    "recipe": "receptura",
     "cold_place": "miejsce obchodu chłodni"
   },
   "documents": {
