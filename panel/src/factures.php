@@ -63,6 +63,17 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * ids comme le panel ; chaque id contrôlé dans les factures du magasin lues pour la période ou le client ; la langue en
  * `Accept-Language` sur cet appel seulement), le PDF en polonais et en italien (l'original de TF Buddy : la recomposition
  * ne parle que FR, NL, EN).
+ *
+ * Les bloquants de l'audit fonctionnel du 04/12/2026 (`docs/audit-fonctionnel-2026-12-04/2-factures-peppol.md` ; Sam :
+ * « ok corrige les bloquants »), vérifiés sur les vraies factures en lecture :
+ *   - Peppol n'exige plus l'identifiant de l'entreprise : TF Buddy l'envoie sans lui (il la cherche par son numéro de TVA ;
+ *     magasin 2 : 66 entreprises sur 66 sans identifiant, 49 factures de novembre envoyées). Bloquent : un identifiant mal
+ *     écrit, l'adresse (R008), et sans identifiant, pas de numéro de TVA (facClientPeppol) ;
+ *   - payée : `/invoices/{id}` ne porte pas `was_paid` (facPayee) ;
+ *   - HT et TVA du composé : ceux de TF Buddy (`vat_groups`, `total_net`), plus recalculés (facDocTvaTfb) ;
+ *   - le récapitulatif du mois n'a plus de colonnes HT et TVA (la liste ne les porte pas ; l'original non plus) ;
+ *   - le montant d'une note de crédit : ce qu'elle retire (facAvoirCredite), pas le `total_gross` de TF Buddy, qui est
+ *     le total de la facture après elle.
  */
 
 /** Les langues d'un PDF de facture (`/invoices/{id}/document?lang=`, comme le panel) ; pl et it : l'original de TF Buddy. */
@@ -215,18 +226,25 @@ function facPeppolForme(string $id): bool
     try { return pclPeppol($id) !== null; } catch (InvalidArgumentException $e) { return false; }
 }
 
+/** L'avertissement d'une entreprise sans identifiant Peppol : l'envoi part quand même, TF Buddy la cherche par sa TVA. */
+const FAC_PEPPOL_SANS_ID = 'pas d’identifiant Peppol dans sa fiche : TF Buddy cherchera l’entreprise par son numéro de TVA';
+
 /**
  * Une entreprise vue par Peppol (sa fiche de TF Buddy, `/shops/{s}/clients/{c}`) : son identifiant (`peppol_identifier`,
- * `peppol_verified`), son adresse (rue, code postal, ville ; ou l'adresse de facturation entière) et ce qui manque pour
- * l'envoi : 'peppol' (pas d'identifiant), 'peppol_forme' (mal écrit), 'rue', 'cp', 'ville'. Le contrôle de complétude de
- * Clients (pclManques) n'est pas changé : il est lu, pas repris. Fonction pure.
+ * `peppol_verified`), son adresse (rue, code postal, ville ; ou l'adresse de facturation entière) et ce qui bloque l'envoi
+ * (`manques`) : 'peppol_forme' (un identifiant mal écrit), 'tva' (ni identifiant ni numéro de TVA : TF Buddy ne peut pas
+ * la trouver), 'rue', 'cp', 'ville' (Peppol refuse une adresse vide, R008). Sans identifiant, rien ne bloque (04/12/2026,
+ * audit fonctionnel : TF Buddy envoie sans lui, il cherche l'entreprise par son numéro de TVA) : `sansId` et
+ * `avertissement` le disent, discrètement. Le contrôle de complétude de Clients (pclManques) n'est pas changé : il est lu,
+ * pas repris. Fonction pure.
  */
 function facClientPeppol(array $c): array
 {
     $t = static fn ($k) => pclTexte($c[$k] ?? '');
     $id = $t('peppol_identifier');
     $M = [];
-    if ($id === '') { $M[] = 'peppol'; } elseif (!facPeppolForme($id)) { $M[] = 'peppol_forme'; }
+    if ($id !== '' && !facPeppolForme($id)) { $M[] = 'peppol_forme'; }
+    if ($id === '' && $t('tax_number') === '') { $M[] = 'tva'; }
     $facturation = $t('invoice_address') !== '' && $t('invoice_postal_code') !== '' && $t('invoice_city') !== '';
     if (!$facturation) {
         if ($t('street') === '') { $M[] = 'rue'; }
@@ -236,15 +254,15 @@ function facClientPeppol(array $c): array
     $v = $c['peppol_verified'] ?? null;
     $nom = $t('company_name') ?: trim($t('name') . ' ' . $t('surname'));
     return ['id' => (int) ($c['id'] ?? 0), 'nom' => $nom, 'peppolId' => $id !== '' ? $id : null, 'verifie' => $v === null || $v === '' ? null : (bool) (int) $v,
-        'manques' => $M, 'texte' => facManquesTexte($M)];
+        'manques' => $M, 'texte' => facManquesTexte($M), 'sansId' => $id === '', 'avertissement' => $id === '' && $M === [] ? FAC_PEPPOL_SANS_ID : null];
 }
 
-/** Ce qui manque à une entreprise pour Peppol, en une phrase courte ; null si rien. Fonction pure. */
+/** Ce qui bloque l'envoi Peppol d'une entreprise, en une phrase courte ; null si rien. Fonction pure. */
 function facManquesTexte(array $M): ?string
 {
     $o = [];
-    if (in_array('peppol', $M, true)) { $o[] = 'pas d’identifiant Peppol'; }
     if (in_array('peppol_forme', $M, true)) { $o[] = 'identifiant Peppol mal écrit (0208:0123456789)'; }
+    if (in_array('tva', $M, true)) { $o[] = 'pas de numéro de TVA ni d’identifiant Peppol'; }
     $a = array_values(array_intersect(['rue', 'cp', 'ville'], $M));
     if (count($a) === 3) { $o[] = 'adresse vide (rue, ville, code postal)'; }
     elseif ($a) { $o[] = 'adresse incomplète (' . implode(', ', array_map(static fn ($x) => ['rue' => 'rue', 'cp' => 'code postal', 'ville' => 'ville'][$x], $a)) . ' vide)'; }

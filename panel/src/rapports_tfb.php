@@ -494,13 +494,23 @@ function ep_rapports_document(): void
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
     if ($format === 'pdf') { dmOriginal($chemin, $nom); }
-    // Un CSV de rapport peut demander 15 à 21 s à TF Buddy (Corbais, le mois) : RPT_DELAI_FICHIER. Sans réponse dans ce
-    // délai (code 0), le dire en clair plutôt que « HTTP 0 ».
+    [$csv, $echec] = rptCsvLu($chemin);
+    if ($csv === null) { $json($echec[0], $echec[1]); }
+    rptSortieCsv($csv, $nom);
+}
+
+/**
+ * Un CSV de rapport de TF Buddy : [csv, null], ou [null, [code HTTP, message]]. Il peut demander 15 à 21 s à TF Buddy
+ * (Corbais, le mois ; audit du 04/12/2026, bloquant 2) : RPT_DELAI_FICHIER. Sans réponse dans ce délai (code 0), le dire
+ * en clair plutôt que « HTTP 0 ».
+ */
+function rptCsvLu(string $chemin): array
+{
     $r = tfaBinaire($chemin, RPT_DELAI_FICHIER);
     $csv = rptCsvDe((int) $r[0], $r[1] ?? null, (string) ($r[2] ?? ''));
-    if ($csv === null && (int) $r[0] === 0) { $json(504, 'TF Buddy met trop de temps à rendre ce fichier, réessayez.'); }
-    if ($csv === null) { $json((int) $r[0] === 404 ? 404 : 502, 'TF Buddy ne rend pas ce fichier (HTTP ' . (int) $r[0] . ').'); }
-    rptSortieCsv($csv, $nom);
+    if ($csv !== null) { return [$csv, null]; }
+    if ((int) $r[0] === 0) { return [null, [504, 'TF Buddy met trop de temps à rendre ce fichier, réessayez.']]; }
+    return [null, [(int) $r[0] === 404 ? 404 : 502, 'TF Buddy ne rend pas ce fichier (HTTP ' . (int) $r[0] . ').']];
 }
 
 /** Sert un CSV sous un nom nettoyé, puis exit (dmCsvSortie). */
