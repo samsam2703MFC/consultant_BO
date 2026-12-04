@@ -57,3 +57,63 @@ formulaire et relit.
   - `PanelApi::post` est ajouté.
 - `consultant/bin/tests_reclamations.php` : son double reçoit la livraison `/deliveries/33?include=products`. La
   réclamation lit maintenant la ligne livrée.
+
+## Lot 4 — le confort (04/12/2026)
+
+Captures `lot4-avant-*.png` et `lot4-apres-*.png`, au banc (données fictives) : `capturer-lot4.cjs avant|apres`, ports
+8541 (site) et 8542 (banc). Tests : `php panel/bin/tests_achats.php` (152), `php panel/bin/tests_barre.php` (57).
+Les pastilles `rc-st` et le cookie de `charger`, laissés plus haut, sont faits ici.
+
+### Fait
+
+- **§24, Matières** (`1`, `1b`) : le filtre de source (Centrale, Libre) dans la barre, à côté du fournisseur ; le n° de
+  la matière avec le SKU sous son nom, cherché aussi ; ses allergènes en gris dessous (`allergens` de `/shops/{s}/materials`).
+- **§25, Tarifs** (`2`) : le prix à l'unité sous le prix de l'emballage, la TVA sous l'emballage.
+- **§19, le changement de prix** (`2b`, `2c`) : « Ouvrir Matières » d'une notification « nouveaux prix » mène à Tarifs, au
+  fournisseur du lot, avec en tête le changement : produit, matière, emballage, ancien et nouveau prix HT, variation (hausse
+  en bordeaux, baisse en vert), dès le ; « J'ai pris connaissance » (confirmé, `POST /price-change-batches/{b}/read`, au nom
+  de l'employé du jeton), puis « Pris connaissance le … ». Le lot n'est lu que s'il est annoncé par une notification du
+  magasin (à lire ou lue) : la lecture de TF Buddy est publique et verrouille un lot ouvert ; puis son `shop_id` est contrôlé.
+- **§20, les contacts** (`3`, `3b`, `3c`) : « gérer les contacts » (ou « + ajouter un contact ») dans Fournisseurs ouvre
+  la liste : ajouter, modifier, retirer ; nom, téléphone et e-mail demandés (comme TF Buddy), la langue (fr, nl, en, pl), une
+  note. TF Buddy ne contrôle ni le magasin ni le fournisseur d'un contact (`material-supplier-contacts/{id}`) : il est relu
+  avant toute écriture, et `id`, `id_shop`, `id_supplier` ne partent jamais.
+- **§30** (`4b`) : la fenêtre d'envoi par e-mail montre le téléphone du contact et « + ajouter un contact » (elle y revient,
+  le nouveau contact choisi) au lieu de renvoyer au panel TF Buddy ; `MANUAL_DELIVERY_UNIT_NOT_SUPPORTED` est dit en
+  français ; la livraison libre enregistrée dit ses lignes et ses fournisseurs.
+- **§22, §28, Nouvelle commande** (`5`) : 1 à 90 jours, 50 à 300 % des ventes (par pas de 5) ; un fournisseur au stock
+  limité (`supplier_stock_mode` LIMITED) : « N colis disponibles » en gris, le stepper et la proposition s'y arrêtent, le
+  serveur refuse au-delà ; un produit qu'il ne propose plus (`supplier_product_active` faux) : dit en ocre, pas bloqué
+  (comme le panel).
+- **§29, l'inventaire saisi** (`6`, `6b`) : chercher une matière dans toutes les catégories (sa catégorie dessous) ;
+  « + 1 colis de … » ajoute la taille du colis de la matière (`/materials/pack-options`) au compté.
+- **Réclamations** (`7`) : les états de l'historique en couleur du texte, sans pastille (`.rc-st`) ; `charger` de
+  `dashboard.js` rafraîchit le cookie du jeton (`DashTfb.entetes`) avant de lire `reclamation-refs`.
+
+### Pas fait, et pourquoi
+
+- **§21, la demande d'achat sur tous les fournisseurs** : un écran de plus, doublon de Nouvelle commande, qui garde déjà
+  une demande d'achat par fournisseur.
+- **§23, changer le prix d'un emballage** : `PATCH /material-packagings/{p}/price` n'est pas dans l'API de TF Buddy
+  (seule une vue du panel l'appelle).
+- **§25, la vue de tous les fournisseurs et le graphique** : le tableau « évolution » le dit déjà ; un graphique n'y
+  ajouterait rien.
+- **§26, la proforma** : le panel définit l'appel mais ne montre jamais le bouton, et l'adresse de TF Buddy expire en une
+  minute (bogue connu).
+- **§27, la commande éclatée** : ce serait un badge ; la colonne Livraison et « En route » disent déjà l'état.
+- **§28, une date libre** : le panel aussi se limite aux jours de livraison du fournisseur. Les quantités à 0 :
+  « + ajouter une matière » les montre déjà.
+- **§29, le PDF automatique de l'inventaire** : Historique le donne.
+- **§30, l'aperçu des palettes** : un écran de plus pour rien au quotidien.
+- **E8** : des défauts du panel TF Buddy (route de l'historique des demandes, jeton de connexion, assignPack) ; le
+  dashboard n'a pas d'équivalent.
+- **Les pièces PDF et DOC d'une réclamation produit**, **le plafond de quantité d'une réclamation** : écartés (flux photo
+  partagé avec le téléphone ; question posée à Sam).
+
+### Fichiers hors du domaine
+
+- `panel/src/barre_tfb.php` : une notification de changement de prix porte le n° du lot (`aller.lot`) ; test dans
+  `panel/bin/tests_barre.php`.
+- `panel/public/dashboard/dashboard.css` : `.rc-st` en couleur du texte seule.
+- `panel/docs/maquettes/clients-panel/banc/achats_sim.php` : allergènes, contacts gardés (et un leurre d'un autre
+  magasin), lots 12 et 13 (leurre), `/materials/pack-options`, stock limité et produit inactif chez SLFood.

@@ -108,6 +108,9 @@ function barNotifDe($n): ?array
     $date = static fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?/', pclTexte($v), $m) ? $m[0] : null;
     $aller = barDestination($n['action_url'] ?? null, $n['source_type'] ?? null);
     if ($aller === null && is_numeric($n['batch_id'] ?? null)) { $aller = barDestination('price_change_batch', null); }
+    // Achats, lot 4 (04/12/2026) : un changement de prix s'ouvre sur son lot, dans Matières › Tarifs (relu au serveur des Achats).
+    $lot = is_numeric($n['batch_id'] ?? null) ? (int) $n['batch_id'] : (in_array(strtolower(pclTexte($n['source_type'] ?? '')), ['price_change_batch', 'price_change_batch_details'], true) && is_numeric($n['source_id'] ?? null) ? (int) $n['source_id'] : 0);
+    if ($aller !== null && ($aller['onglet'] ?? null) === 'tarifs' && $lot > 0) { $aller['lot'] = $lot; }
     $lib = mb_substr(pclTexte($n['action_label'] ?? ''), 0, 40);
     $o = ['id' => (int) $n['id'], 'titre' => mb_substr(rglTexteDe($n['title'] ?? ''), 0, 160) ?: 'Notification', 'texte' => mb_substr(rglTexteDe($n['message'] ?? ''), 0, 800),
         'priorite' => in_array($p, BAR_PRIORITES, true) ? $p : 'info', 'le' => $date($n['visible_from'] ?? null) ?? $date($n['created_at'] ?? null),

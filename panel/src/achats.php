@@ -33,11 +33,13 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/achats/hors-produit?shop=        les motifs hors produit, les fournisseurs, leurs commandes livrées
  *   GET  /dashboard/achats/unites                    les unités de TF Buddy (livraison libre : une unité compatible)
  *   GET  /dashboard/achats/piece?shop=&uuid=         l'adresse signée d'une pièce jointe d'une réclamation du magasin
+ *   GET  /dashboard/achats/lot?shop=&id=            un changement de prix d'un fournisseur annoncé par une notification (lot 4)
  *   GET  /dashboard/achats/document?shop=&type=commande|demande|inventaire|tarif|complement|fournisseur&id=[&doc=]
  *                                                    la pièce, au gabarit des documents (complément, document du fournisseur : tels quels)
  *   POST /dashboard/achats/{commander|demande|demande-cloturer|demandes-cloturer|receptionner|email|archiver|
  *                           complement-archiver|livraison-libre|fournisseur-tva|fournisseur-libre|minimum|codes|
- *                           inventaire|inventaire-modifier|inventaire-annuler|hors-produit}
+ *                           inventaire|inventaire-modifier|inventaire-annuler|hors-produit|lot-lu|contact}
+ *        (`lot-lu` : « J'ai pris connaissance » d'un changement de prix ; `contact` : ajouter, modifier, retirer un contact)
  *        (`codes` : les codes-barres scannés à l'inventaire, reconnus par TF Buddy — `stocktakings/verify-codes`)
  *
  * Toute écriture part avec le compte TF Buddy du magasin seul, et le bon (achBonMagasin) ; restée sans réponse, elle est
@@ -55,7 +57,11 @@ const ACH_DEMANDE_VIEILLE = 30;
 const ACH_ERREURS = [
     'DELIVERY_SHIPMENT_UPDATED' => 'le fournisseur a modifié l’envoi entre-temps : la commande se relit, vérifiez les lignes avant de réceptionner',
     'MISSING_DATA' => 'il manque une donnée à la demande',
+    // Lot 4 (§30) : le message du panel (manual_open_delivery.view.php), dit en français.
+    'MANUAL_DELIVERY_UNIT_NOT_SUPPORTED' => 'l’unité choisie n’est pas de la famille de l’unité de la matière (masse, volume ou pièce) : choisissez une unité de sa famille',
 ];
+/** Les langues d'un contact fournisseur que TF Buddy connaît (une autre y devient `fr`). */
+const ACH_LANGUES = ['fr', 'nl', 'en', 'pl'];
 const ACH_TYPES_PDF = ['commande', 'demande', 'inventaire', 'tarif', 'complement', 'fournisseur'];
 /** Les familles d'unités de la livraison libre (tfb-panel manual_open_delivery) : une matière se reçoit dans une unité de sa famille. */
 const ACH_UNITES = ['kg' => 'masse', 'g' => 'masse', 'l' => 'volume', 'lt' => 'volume', 'ml' => 'volume', 'szt' => 'piece', 'pcs' => 'piece', 'pc' => 'piece', 'pièce' => 'piece', 'piece' => 'piece', 'st' => 'piece'];
@@ -143,6 +149,8 @@ function achMatiere(array $m, ?array $stock, ?array $four): array
         'prix' => $prix($m['base_unit_price_net'] ?? null), 'prixTtc' => $prix($m['base_unit_price_gross'] ?? null),
         'prixConseille' => $prix($m['suggested_base_unit_price_net'] ?? null), 'tva' => $prix($m['vat_rate'] ?? null),
         'recettes' => array_merge($noms($m['recipe_names'] ?? null), $noms($m['subrecipe_names'] ?? null)),
+        // Lot 4 (§24) : les allergènes de la matière (`allergens` : {id, code, name}), en texte.
+        'allergenes' => array_values(array_unique(array_map(static fn ($s) => mb_substr($s, 0, 40), $noms($m['allergens'] ?? null)))),
         'fournisseur' => $four['nom'] ?? null, 'idFournisseur' => $four['id'] ?? null, 'sku' => $four['sku'] ?? null,
         'stock' => $stock['stock'] ?? null, 'mini' => $stock['mini'] ?? null, 'etat' => $stock['etat'] ?? null];
 }
@@ -317,14 +325,19 @@ function achBesoin(array $lignes, array $minisJour = [], int $jours = 7): array
         $aCommander = (float) ($r['qty_to_order'] ?? 0);
         $miniJour = isset($minisJour[$id]) ? (float) $minisJour[$id] : ((float) ($r['minimum_quantity'] ?? 0)) / max(1, $jours);
         $faux = $miniJour >= ACH_MINI_FAUX;
+        // Lot 4 (§22) : un produit que le fournisseur ne propose plus (`supplier_product_active` faux : averti, comme le panel)
+        // et un stock limité chez lui (`supplier_stock_mode` LIMITED : au plus `supplier_available_packs` colis).
+        $actif = !isset($r['supplier_product_active']) || (bool) $r['supplier_product_active'];
+        $plafond = strtoupper((string) ($r['supplier_stock_mode'] ?? '')) === 'LIMITED' ? max(0, (int) floor(is_numeric($r['supplier_available_packs'] ?? null) ? (float) $r['supplier_available_packs'] : 0)) : null;
+        $propose = $faux || $aCommander <= 0 ? 0 : (int) ceil(round($aCommander / $taille, 6));
         $L[] = ['id' => $id, 'nom' => trim((string) ($r['material_name'] ?? '')), 'cat' => trim((string) ($r['category_name'] ?? '')) ?: 'Sans catégorie',
             'stock' => round((float) ($r['in_stock_quantity'] ?? 0), 3), 'conso' => round((float) ($r['forecasted_usage'] ?? $r['usage_period'] ?? 0), 3),
             'mini' => round((float) ($r['minimum_quantity'] ?? 0), 3), 'aCommander' => round($aCommander, 3),
             'unite' => (string) ($r['unit_name'] ?? ''), 'idUnite' => (int) ($r['id_unit'] ?? 0), 'sku' => (string) ($r['supplier_sku'] ?? ''),
             'position' => isset($r['catalog_position_id']) && is_numeric($r['catalog_position_id']) ? (int) $r['catalog_position_id'] : null,
             'colis' => $taille, 'sansColis' => $sansColis, 'prixColis' => $prixColis !== null ? round($prixColis, 4) : null, 'prixUnite' => $prixU,
-            'tva' => achNombre($r['vat_rate'] ?? null), 'faux' => $faux,
-            'propose' => $faux || $aCommander <= 0 ? 0 : (int) ceil(round($aCommander / $taille, 6))];
+            'tva' => achNombre($r['vat_rate'] ?? null), 'faux' => $faux, 'actif' => $actif, 'plafond' => $plafond,
+            'propose' => $plafond !== null ? min($propose, $plafond) : $propose];
     }
     usort($L, static fn ($a, $b) => [$a['cat'] === 'Sans catégorie', $a['cat'], mb_strtolower($a['nom'])] <=> [$b['cat'] === 'Sans catégorie', $b['cat'], mb_strtolower($b['nom'])]);
     return $L;
@@ -639,6 +652,94 @@ function achUuid(): string
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
 }
 
+/* ── Lot 4 (le confort, 04/12/2026) ──────────────────────────────────────────────────────────────────────────────── */
+
+/** Un contact d'un fournisseur (`material-suppliers/{f}/contacts`), en liste blanche. */
+function achContact(array $c): array
+{
+    return ['id' => (int) ($c['id'] ?? 0), 'nom' => achTxt($c['name'] ?? '', 120), 'email' => achTxt($c['email'] ?? '', 190),
+        'tel' => achTxt($c['phone'] ?? '', 40), 'langue' => achTxt($c['locale'] ?? '', 5), 'note' => achTxt($c['note'] ?? '', 500)];
+}
+
+/**
+ * Le corps d'un contact envoyé à TF Buddy (§20) : le nom, le téléphone et l'e-mail sont demandés (comme TF Buddy), la
+ * langue est l'une des siennes. Jamais `id`, `id_shop` ni `id_supplier` : TF Buddy les laisserait changer au PATCH.
+ * → [corps | null, erreur | null].
+ */
+function achContactCorps(array $b): array
+{
+    $nom = achTxt($b['nom'] ?? '', 120); $tel = achTxt($b['tel'] ?? '', 40); $email = achTxt($b['email'] ?? '', 190);
+    if ($nom === '' || $tel === '' || $email === '') { return [null, 'il faut le nom, le téléphone et l’e-mail du contact']; }
+    if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return [null, 'e-mail illisible']; }
+    if (!preg_match('#^[0-9 +().\/-]{6,40}$#', $tel)) { return [null, 'téléphone illisible']; }
+    $langue = strtolower(achTxt($b['langue'] ?? '', 5));
+    return [['name' => $nom, 'phone' => $tel, 'email' => $email, 'locale' => in_array($langue, ACH_LANGUES, true) ? $langue : 'fr', 'note' => achTxt($b['note'] ?? '', 500)], null];
+}
+
+/** Les changements de prix (lots de TF Buddy) annoncés par des notifications du magasin : leurs numéros. */
+function achLotsAnnonces($notifs): array
+{
+    $L = is_array($notifs) ? (array_is_list($notifs) ? $notifs : (is_array($notifs['notifications'] ?? null) ? $notifs['notifications'] : achListe($notifs))) : [];
+    $ids = [];
+    foreach ($L as $n) {
+        if (!is_array($n)) { continue; }
+        if (is_numeric($n['batch_id'] ?? null) && (int) $n['batch_id'] > 0) { $ids[(int) $n['batch_id']] = true; }
+        $src = strtolower((string) ($n['source_type'] ?? ''));
+        if (in_array($src, ['price_change_batch', 'price_change_batch_details'], true) && is_numeric($n['source_id'] ?? null) && (int) $n['source_id'] > 0) { $ids[(int) $n['source_id']] = true; }
+    }
+    return array_keys($ids);
+}
+
+/**
+ * Un changement de prix d'un fournisseur (`/price-change-batches/{b}/details`, §19) : null s'il n'est pas du magasin.
+ * Chaque ligne : le produit, la matière, l'ancien et le nouveau prix HT du colis, la variation, dès quand.
+ */
+function achLot($d, int $shop): ?array
+{
+    $o = is_array($d) ? (is_array($d['data'] ?? null) && isset($d['data']['shop_id']) ? $d['data'] : $d) : null;
+    if (!is_array($o) || (int) ($o['shop_id'] ?? 0) !== $shop || (int) ($o['id'] ?? 0) <= 0) { return null; }
+    $L = [];
+    foreach (achListe($o['items'] ?? []) as $i) {
+        if (!is_array($i)) { continue; }
+        $nv = achNombre($i['new_price_net'] ?? null); $av = achNombre($i['old_price_net'] ?? null);
+        $L[] = ['produit' => achTxt($i['supplier_product_name'] ?? '', 160), 'sku' => achTxt($i['sku'] ?? '', 60), 'matiere' => achTxt($i['material_name'] ?? '', 160),
+            'idMatiere' => is_numeric($i['material_id'] ?? null) ? (int) $i['material_id'] : null, 'colis' => achNombre($i['package_size'] ?? null), 'unite' => achTxt($i['package_unit'] ?? '', 20),
+            'ancien' => $av, 'nouveau' => $nv, 'variation' => $av !== null && $nv !== null && $av > 0 ? round(($nv - $av) / $av * 100, 1) : null,
+            'des' => achDate($i['valid_from'] ?? '') ?? '', 'tva' => achNombre($i['vat_rate'] ?? null)];
+    }
+    usort($L, static fn ($a, $b) => [$a['des'], mb_strtolower($a['produit'] ?: $a['matiere'])] <=> [$b['des'], mb_strtolower($b['produit'] ?: $b['matiere'])]);
+    $statut = strtolower((string) ($o['status'] ?? ''));
+    return ['id' => (int) $o['id'], 'idFournisseur' => (int) ($o['supplier_id'] ?? 0), 'statut' => in_array($statut, ['open', 'locked', 'read'], true) ? $statut : 'locked',
+        'du' => substr((string) ($o['first_price_change_at'] ?? ''), 0, 10), 'au' => substr((string) ($o['last_price_change_at'] ?? ''), 0, 10),
+        'luLe' => substr((string) ($o['read_at'] ?? ''), 0, 16), 'lignes' => $L,
+        'hausses' => count(array_filter($L, static fn ($l) => ($l['variation'] ?? 0) > 0)), 'baisses' => count(array_filter($L, static fn ($l) => ($l['variation'] ?? 0) < 0))];
+}
+
+/** Les colis choisis au-delà de ce que le fournisseur a en stock (`plafond`, §22) : un texte par ligne. */
+function achAuDela(array $besoin, array $choix): array
+{
+    $par = array_column($besoin, null, 'id');
+    $out = [];
+    foreach ($choix as $id => $colis) {
+        $l = $par[(int) $id] ?? null;
+        if ($l !== null && ($l['plafond'] ?? null) !== null && (int) $colis > $l['plafond']) { $out[] = $l['nom'] . ' : ' . $l['plafond'] . ' colis disponibles'; }
+    }
+    return $out;
+}
+
+/** Les colis de chaque matière (`/materials/pack-options`, §29) : id matière → {taille, nom}. */
+function achColisOptions($d): array
+{
+    $out = [];
+    foreach (is_array($d) ? (is_array($d['data'] ?? null) ? $d['data'] : $d) : [] as $k => $o) {
+        if (!is_array($o)) { continue; }
+        $id = (int) ($o['material_id'] ?? (is_numeric($k) ? $k : 0));
+        $t = achNombre($o['package_size'] ?? null);
+        if ($id > 0 && $t !== null && $t > 0) { $out[$id] = ['taille' => round($t, 4), 'nom' => achTxt($o['package_name'] ?? '', 60)]; }
+    }
+    return $out;
+}
+
 /* ── Les appels à TF Buddy ──────────────────────────────────────────────────────────────────────────────────────── */
 
 /* Les appels passent par la famille commune (tfb_appel.php, 03/12/2026) ; ces noms, utilisés partout, en sont les enveloppes. */
@@ -816,8 +917,7 @@ function ep_achats_fournisseurs(int $shop): array
         $cfg = achObjet($P['o' . $f['id']] ?? null); $t = achObjet($P['t' . $f['id']] ?? null);
         if ($cfg !== null || $t !== null) { $lu++; }
         $f['conditions'] = $cfg !== null || $t !== null ? achConditions($cfg, $t) : null;
-        $f['contacts'] = array_map(static fn ($c) => ['id' => (int) ($c['id'] ?? 0), 'nom' => (string) ($c['name'] ?? ''), 'email' => (string) ($c['email'] ?? ''),
-            'tel' => (string) ($c['phone'] ?? ''), 'langue' => (string) ($c['locale'] ?? ''), 'note' => (string) ($c['note'] ?? '')], achListe($P['p' . $f['id']] ?? null));
+        $f['contacts'] = array_values(array_filter(array_map('achContact', array_filter(achListe($P['p' . $f['id']] ?? null), 'is_array')), static fn ($c) => $c['id'] > 0));
     }
     unset($f);
     usort($F, static fn ($a, $b) => [$b['matieres'] > 0, mb_strtolower($a['nom'])] <=> [$a['matieres'] > 0, mb_strtolower($b['nom'])]);
@@ -934,12 +1034,14 @@ function ep_achats_livree(int $shop): array
     return ['ok' => true, 'commande' => achCommande($o), 'lignes' => $L, 'valeur' => round(array_sum(array_column($L, 'valeur')), 2)];
 }
 
-/** Les paramètres du calcul (période, début, ventes prévues), bornés comme le panel. */
+/** Les paramètres du calcul (période, début, ventes prévues), bornés comme le panel : 1 à 90 jours, 50 à 300 % (lot 4, §28). */
+const ACH_JOURS_MAX = 90;
+const ACH_VENTES = [50, 300];
 function achParametres(array $q): array
 {
     $j = (int) ($q['jours'] ?? 7);
     $v = (int) ($q['ventes'] ?? 100);
-    return ['jours' => max(1, min(60, $j ?: 7)), 'debut' => achDate($q['debut'] ?? '') ?? date('Y-m-d'), 'ventes' => max(50, min(200, $v ?: 100))];
+    return ['jours' => max(1, min(ACH_JOURS_MAX, $j ?: 7)), 'debut' => achDate($q['debut'] ?? '') ?? date('Y-m-d'), 'ventes' => max(ACH_VENTES[0], min(ACH_VENTES[1], $v ?: 100))];
 }
 
 /** Le besoin d'un fournisseur, relu dans TF Buddy : [lignes | null, réponse]. */
@@ -992,7 +1094,7 @@ function ep_achats_stock(int $shop): array
     [$inv, $r] = achInventaireBrut($shop);
     if ($inv === null) { return achIllisible($r, 'le stock du magasin'); }
     $S = achStock($inv);
-    $P = achParallele(['h' => '/shops/' . $shop . '/materials/stocktakings', 'm' => '/shops/' . $shop . '/materials'], 15);
+    $P = achParallele(['h' => '/shops/' . $shop . '/materials/stocktakings', 'm' => '/shops/' . $shop . '/materials', 'p' => '/materials/pack-options'], 15);
     $H = array_map('achInventaire', achListe($P['h']));
     usort($H, static fn ($a, $b) => strcmp($b['le'], $a['le']));
     // Les matières hors du stock (« toutes les matières » de manual.twig) : elles se comptent aussi, dans leur catégorie à part.
@@ -1002,7 +1104,9 @@ function ep_achats_stock(int $shop): array
         if (!isset($tenues[$id])) { $hors[] = ['id' => $id, 'nom' => $m['nom'], 'cat' => 'Hors stock', 'stock' => 0.0, 'mini' => 0.0, 'unite' => $m['unite'], 'idUnite' => $m['idUnite'], 'modif' => '', 'etat' => 'hors'] ; }
     }
     usort($hors, static fn ($a, $b) => strcmp(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
-    return ['ok' => true, 'dernier' => $H[0] ?? null, 'horsStock' => $hors, 'magasin' => tfaAvecMagasin()] + $S;
+    // Lot 4 (§29) : le colis de chaque matière, pour compter « + 1 colis » à l'inventaire.
+    $colis = array_intersect_key(achColisOptions($P['p']), array_flip(array_merge(array_column($S['lignes'], 'id'), array_column($hors, 'id'))));
+    return ['ok' => true, 'dernier' => $H[0] ?? null, 'horsStock' => $hors, 'colis' => (object) $colis, 'magasin' => tfaAvecMagasin()] + $S;
 }
 
 /** GET /dashboard/achats/inventaires — l'historique ; &id= : un inventaire et ses lignes. */
@@ -1097,6 +1201,33 @@ function ep_achats_piece(int $shop): array
     $url = achUrlSure(is_array($x) ? ($x['url'] ?? $x['data']['url'] ?? null) : null);
     if ($url === null) { http_response_code(502); return ['error' => 'TF Buddy ne rend pas d’adresse sûre pour cette pièce.']; }
     return ['ok' => true, 'url' => $url];
+}
+
+/**
+ * Un changement de prix annoncé au magasin, relu dans TF Buddy : [lot | null, refus | null]. Le lot doit être annoncé par
+ * une notification du magasin (à lire ou lue) AVANT d'être lu : la lecture de TF Buddy (publique, sans contrôle du
+ * magasin) verrouille un lot ouvert ; puis son `shop_id` doit être celui du magasin.
+ */
+function achLotDuMagasin(int $shop, int $id): array
+{
+    $P = achParallele(['a' => '/shops/' . $shop . '/notifications?status=published', 'l' => '/shops/' . $shop . '/notifications/read?limit=100&offset=0'], 20);
+    if (!in_array($id, array_merge(achLotsAnnonces($P['a'] ?? null), achLotsAnnonces($P['l'] ?? null)), true)) {
+        return [null, tfaErreur(404, 'Ce changement de prix n’est annoncé par aucune notification du magasin : ouvrez-le depuis sa notification.')];
+    }
+    [$d, $r] = achLire('/price-change-batches/' . $id . '/details', 20);
+    if ($d === null) { return [null, achIllisible($r, 'ce changement de prix')]; }
+    $lot = achLot($d, $shop);
+    return $lot === null ? [null, tfaErreur(404, 'Ce changement de prix n’est pas celui du magasin.')] : [$lot, null];
+}
+
+/** GET /dashboard/achats/lot?id= — un changement de prix d'un fournisseur (la notification « nouveaux prix », §19). */
+function ep_achats_lot(int $shop): array
+{
+    $id = (int) ($_GET['id'] ?? 0);
+    if ($id <= 0) { http_response_code(400); return ['error' => 'changement de prix manquant']; }
+    if (($x = achBonMagasin($shop, 'lire un changement de prix')) !== null) { return $x; }
+    [$lot, $x] = achLotDuMagasin($shop, $id);
+    return $lot === null ? $x : ['ok' => true, 'lot' => $lot];
 }
 
 /** Les réclamations d'un magasin dans la réponse du réseau (`{shops: [{shop_id, complaints}]}`). */
@@ -1316,7 +1447,8 @@ const ACH_QUOI = ['commander' => 'passer une commande', 'demande' => 'garder une
     'archiver' => 'archiver une commande', 'complement-archiver' => 'archiver une commande complémentaire', 'livraison-libre' => 'enregistrer une livraison libre',
     'fournisseur-tva' => 'chercher un fournisseur par sa TVA', 'fournisseur-libre' => 'ajouter un fournisseur libre', 'minimum' => 'changer un minimum par jour',
     'codes' => 'reconnaître des codes-barres', 'inventaire' => 'valider un inventaire', 'inventaire-modifier' => 'modifier le dernier inventaire',
-    'inventaire-annuler' => 'annuler le dernier inventaire', 'hors-produit' => 'déposer une réclamation hors produit'];
+    'inventaire-annuler' => 'annuler le dernier inventaire', 'hors-produit' => 'déposer une réclamation hors produit',
+    'lot-lu' => 'prendre connaissance d’un changement de prix', 'contact' => 'changer les contacts d’un fournisseur'];
 
 /** Les codes-barres envoyés par l'écran : lisibles, 2 000 au plus. → [codes, erreur]. */
 function achCodesLus($v): array
@@ -1361,6 +1493,8 @@ function wr_achats(string $action): array
             $p = achParametres($b);
             [$L, $r] = achBesoinLu($shop, $f, $p);
             if ($L === null) { return achEchec($r, 'la lecture du besoin'); }
+            // §22 : pas plus de colis que le fournisseur n'en a (stock limité chez lui, relu).
+            if (($trop = achAuDela($L, $choix)) !== []) { return $mal('Le fournisseur n’a pas autant de colis : ' . implode(' ; ', $trop) . '.', 422) + ['auDela' => $trop]; }
             if ($action === 'demande') {
                 $items = achDemandeItems($L, $choix);
                 if ($items === []) { return $mal('aucune ligne reconnue par TF Buddy'); }
@@ -1507,7 +1641,7 @@ function wr_achats(string $action): array
             if (!$ok) { return achEchec($r, 'la livraison libre'); }
             $nf = count(array_unique(array_column($items, 'id_supplier')));
             tfaJournal('achats', $shop, 'livraison libre (' . count($items) . ' lignes, ' . $nf . ' fournisseur(s))');
-            return ['ok' => true, 'lignes' => count($items)];
+            return ['ok' => true, 'lignes' => count($items), 'fournisseurs' => $nf];
         }
         case 'fournisseur-tva': {
             // §10 : chercher la société par sa TVA (VIES, par TF Buddy) ; seuls le nom et l'adresse reviennent.
@@ -1659,6 +1793,45 @@ function wr_achats(string $action): array
             tfaJournal('achats', $shop, 'réclamation hors produit' . ($id ? ' n° ' . $id : '') . ' (' . $motif . ', fournisseur ' . $f . ($poses ? ', ' . count($poses) . ' photo(s)' : '') . ')');
             return ['ok' => true, 'id' => $id, 'photos' => count($poses), 'annexes' => $annexes !== null ? ['ok' => $annexes['ok'], 'envoyees' => $annexes['envoyees'], 'finalisee' => $annexes['finalisee']] : null];
         }
+        case 'lot-lu': {
+            // §19 : « J'ai pris connaissance » d'un changement de prix, au nom de l'employé du jeton (comme le panel).
+            $id = (int) ($b['id'] ?? 0);
+            if ($id <= 0) { return $mal('changement de prix manquant'); }
+            if ($emp === null) { return achSansMagasin(ACH_QUOI['lot-lu']); }
+            [$lot, $x] = achLotDuMagasin($shop, $id);
+            if ($lot === null) { return $x; }
+            if ($lot['statut'] === 'read') { return ['ok' => true, 'deja' => true]; }
+            [$ok, $r] = achEcrireMagasin('POST', '/price-change-batches/' . $id . '/read', ['id_shop' => $shop, 'id_employee' => $emp], 20);
+            if (!$ok) { return achEchec($r, 'la prise de connaissance'); }
+            tfaJournal('achats', $shop, 'changement de prix n° ' . $id . ' du fournisseur ' . $lot['idFournisseur'] . ' : pris connaissance (' . count($lot['lignes']) . ' lignes)');
+            return ['ok' => true];
+        }
+        case 'contact': {
+            // §20 : ajouter, modifier ou retirer un contact d'un fournisseur du magasin. TF Buddy ne contrôle ni le magasin ni
+            // le fournisseur d'un contact (`material-supplier-contacts/{id}`) : il est relu ici avant toute écriture.
+            $f = (int) ($b['fournisseur'] ?? 0); $id = (int) ($b['id'] ?? 0);
+            if ($f <= 0) { return $mal('fournisseur manquant'); }
+            [$d, $r] = achLire('/shops/' . $shop . '/material-suppliers', 20);
+            if ($d === null) { return achEchec($r, 'la lecture des fournisseurs'); }
+            if (!in_array($f, array_map(static fn ($x) => (int) ($x['id'] ?? 0), array_filter(achListe($d), 'is_array')), true)) { return $mal('ce fournisseur n’est pas un fournisseur du magasin', 404); }
+            $supprimer = !empty($b['supprimer']);
+            $corps = null;
+            if (!$supprimer) { [$corps, $err] = achContactCorps($b); if ($corps === null) { return $mal($err, 422); } }
+            if ($id > 0) {
+                [$c] = achLire('/material-supplier-contacts/' . $id, 15);
+                $c = achObjet($c);
+                if ($c === null || (int) ($c['id_shop'] ?? 0) !== $shop || (int) ($c['id_supplier'] ?? 0) !== $f) { return $mal('ce contact n’est pas un contact de ce fournisseur pour le magasin', 404); }
+                [$ok, $r] = $supprimer ? achEcrireMagasin('DELETE', '/material-supplier-contacts/' . $id, null, 20) : achEcrireMagasin('PATCH', '/material-supplier-contacts/' . $id, $corps, 20);
+            } elseif ($supprimer) {
+                return $mal('contact manquant');
+            } else {
+                [$ok, $r] = achEcrireMagasin('POST', '/shops/' . $shop . '/material-suppliers/' . $f . '/contacts', $corps, 20);
+            }
+            if (!$ok) { return achEchec($r, 'le contact'); }
+            tfaJournal('achats', $shop, 'contact du fournisseur ' . $f . ($supprimer ? ' retiré' : ($id > 0 ? ' modifié' : ' ajouté')) . ($corps ? ' : ' . $corps['name'] : ''));
+            [$L] = achLire('/shops/' . $shop . '/material-suppliers/' . $f . '/contacts', 15);
+            return ['ok' => true, 'contacts' => $L === null ? null : array_values(array_filter(array_map('achContact', array_filter(achListe($L), 'is_array')), static fn ($c) => $c['id'] > 0))];
+        }
     }
     http_response_code(404);
     return ['error' => 'action inconnue'];
@@ -1668,14 +1841,14 @@ function achRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/achats/')) { return null; }
     if ($method === 'GET' && $path === '/dashboard/achats/unites') { return ep_achats_unites(); }
-    if ($method === 'GET' && preg_match('#^/dashboard/achats/(matieres|fournisseurs|tarifs|commandes|commande|execution|livree|besoin|stock|inventaires|hors-produit|piece)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/achats/(matieres|fournisseurs|tarifs|commandes|commande|execution|livree|besoin|stock|inventaires|hors-produit|piece|lot)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
             'matieres' => ep_achats_matieres($shop), 'fournisseurs' => ep_achats_fournisseurs($shop), 'tarifs' => ep_achats_tarifs($shop),
             'commandes' => ep_achats_commandes($shop), 'commande' => ep_achats_commande($shop), 'execution' => ep_achats_execution($shop), 'livree' => ep_achats_livree($shop),
             'besoin' => ep_achats_besoin($shop), 'stock' => ep_achats_stock($shop), 'inventaires' => ep_achats_inventaires($shop),
-            'hors-produit' => ep_achats_hors_produit($shop), 'piece' => ep_achats_piece($shop),
+            'hors-produit' => ep_achats_hors_produit($shop), 'piece' => ep_achats_piece($shop), 'lot' => ep_achats_lot($shop),
         };
     }
     if ($method === 'POST' && preg_match('#^/dashboard/achats/(' . implode('|', array_map('preg_quote', array_keys(ACH_QUOI))) . ')$#', $path, $m)) {

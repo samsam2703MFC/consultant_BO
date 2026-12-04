@@ -216,7 +216,8 @@
     if (S.vue === 'assistant') { if (!IA.modeles) { iaModelesLire(); } rendre(); return; }
     // La réclamation fournisseur (téléphone) : la liste du magasin, et ce
     // qu'il faut pour en écrire une — produits, livraisons, motifs.
-    if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); lireAux(cleRCR(), cheminRCR(), force); rendre(); return; }
+    // Les références (livraisons, motifs) se lisent avec le compte du magasin : le cookie du jeton (5 min) est rafraîchi avant (lot 4, 04/12/2026).
+    if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); (window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({})).then(() => lireAux(cleRCR(), cheminRCR(), force)); rendre(); return; }
     // Production (03/12/2026) : au bureau, l'application /production lit elle-même ; « ↻ Relire » la recharge. Le plan
     // d'avant (production/plan) ne se lit plus que pour l'écran intégré au cockpit (?embed=1).
     if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }

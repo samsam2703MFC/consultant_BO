@@ -56,7 +56,10 @@ function bancAchDepart(): array
             // Le prix géré par le réseau d'une matière libre (`suggested_base_unit_price_net`, par unité de base : le gramme, le
             // millilitre ou la pièce) : la réception et la livraison libre l'imposent (tfb-panel order/delivery.view.php).
             'suggested_base_unit_price_net' => [241 => 0.0015, 252 => 0.055][$x[0]] ?? null,
-            'supplier' => $x[6], 'sku' => 'S' . $x[6] . '-' . $x[0], 'pack' => $x[7]];
+            'supplier' => $x[6], 'sku' => 'S' . $x[6] . '-' . $x[0], 'pack' => $x[7],
+            // Lot 4 (§24) : les allergènes (`allergens`, le code en guise de nom, comme TF Buddy).
+            'allergens' => array_map(static fn ($c) => ['id' => crc32($c) % 100, 'code' => $c, 'name' => $c], [201 => ['gluten'], 202 => ['gluten'], 203 => ['gluten'], 204 => ['sésame'],
+                211 => ['lait'], 212 => ['lait'], 213 => ['lait'], 214 => ['lait'], 215 => ['lait'], 221 => ['œufs'], 222 => ['œufs'], 231 => ['lait', 'soja'], 232 => ['lait', 'soja']][$x[0]] ?? [])];
         $inv[$x[0]] = ['id_material' => $x[0], 'material_name' => $x[1], 'category_name' => $x[2], 'id_category' => crc32($x[2]) % 1000, 'current_quantity' => $x[8],
             'minimum_quantity_per_day' => $x[9], 'unit_name' => $x[3], 'id_unit' => $x[4], 'last_modified' => bancAchJour(-3) . ' 06:33:00', 'exist_in_inventory' => in_array($x[0], [204, 254], true) ? 0 : 1];
     }
@@ -132,7 +135,23 @@ function bancAchDepart(): array
     $SUP = [880 => ['id' => 880, 'id_shop' => 3, 'id_supplier' => 11, 'order_key' => 'SUP-11-0880', 'reference' => 'CPL-2026-0042', 'supplier_name' => 'SLFood', 'order_date' => bancAchJour(-1) . ' 15:40:00',
         'expected_date' => bancAchJour(1), 'status' => 'NEW', 'created_at' => bancAchJour(-1) . ' 15:40:00',
         'products' => [['sku' => 'S11-231', 'name' => 'Chocolat noir 70 %', 'quantity' => 5, 'pack_quantity' => 1, 'pack_price_net' => 62.5], ['sku' => 'S11-244', 'name' => 'Framboises surgelées', 'quantity' => 2.5, 'pack_quantity' => 2, 'pack_price_net' => 23.5]]]];
-    return ['n' => 700, 'materials' => $mat, 'suppliers' => $F, 'inventory' => $inv, 'orders' => $O, 'deliveries' => $D, 'requisitions' => $R, 'stocktakings' => $S, 'complaints' => $C, 'supplements' => $SUP];
+    // Lot 4 (§20) : les contacts des fournisseurs, à la forme de `material-supplier-contacts` ; le 75 est d'un autre magasin (LEURRE).
+    $K = [71 => ['id' => 71, 'id_shop' => 3, 'id_supplier' => 11, 'name' => 'Service commandes', 'email' => 'commandes@slfood.example', 'phone' => '+32 71 00 11 22', 'locale' => 'fr', 'note' => ''],
+        72 => ['id' => 72, 'id_shop' => 3, 'id_supplier' => 12, 'name' => 'Nadia (ventes)', 'email' => 'ventes@moulins.example', 'phone' => '+32 81 00 33 44', 'locale' => 'fr', 'note' => ''],
+        74 => ['id' => 74, 'id_shop' => 3, 'id_supplier' => 14, 'name' => 'Didier', 'email' => 'didier@primeurs.example', 'phone' => '+32 475 00 12 34', 'locale' => 'fr', 'note' => 'le matin avant 10 h'],
+        75 => ['id' => 75, 'id_shop' => 5, 'id_supplier' => 14, 'name' => 'LEURRE autre magasin', 'email' => 'leurre@exemple.be', 'phone' => '+32 470 99 99 99', 'locale' => 'fr', 'note' => '']];
+    // Lot 4 (§19) : un changement de prix de Moulins de Wallonie (le lot 12, annoncé par la notification 72 de barre_sim.php),
+    // à la forme de `GET /price-change-batches/{b}/details` ; le lot 13 est d'un autre magasin (LEURRE).
+    $it = static fn (int $id, int $mid, float $avant, float $apres, string $des) => ['id' => $id, 'batch_id' => 12, 'product_id' => 9000 + $mid, 'valid_from' => $des, 'new_price_net' => $apres, 'old_price_net' => $avant,
+        'supplier_product_name' => $mat[$mid]['name'] . ' · sac', 'sku' => $mat[$mid]['sku'], 'vat_rate' => $mat[$mid]['vat_rate'], 'package_size' => $mat[$mid]['pack'], 'package_unit' => $mat[$mid]['unit_name'],
+        'material_name' => $mat[$mid]['name'], 'material_id' => $mid];
+    $LOTS = [12 => ['id' => 12, 'shop_id' => 3, 'supplier_id' => 12, 'notification_id' => 72, 'status' => 'open', 'first_price_change_at' => '2026-12-02 09:10:00', 'last_price_change_at' => '2026-12-02 09:25:00',
+            'locked_at' => null, 'read_at' => null, 'title' => 'Nouveaux prix', 'message' => null, 'priority' => 'info',
+            'items' => [$it(1201, 201, 15.5, 16.43, '2027-01-01'), $it(1202, 202, 23.5, 24.91, '2027-01-01'), $it(1203, 233, 24.5, 23.75, '2027-01-01'), $it(1204, 234, 14.0, 14.7, '2027-01-04')]],
+        13 => ['id' => 13, 'shop_id' => 5, 'supplier_id' => 12, 'status' => 'open', 'first_price_change_at' => '2026-12-02 09:10:00', 'last_price_change_at' => '2026-12-02 09:10:00', 'read_at' => null,
+            'items' => [['id' => 1301, 'batch_id' => 13, 'product_id' => 1, 'valid_from' => '2027-01-01', 'new_price_net' => 1, 'old_price_net' => 2, 'supplier_product_name' => 'LEURRE autre magasin']]]];
+    return ['n' => 700, 'materials' => $mat, 'suppliers' => $F, 'inventory' => $inv, 'orders' => $O, 'deliveries' => $D, 'requisitions' => $R, 'stocktakings' => $S, 'complaints' => $C, 'supplements' => $SUP,
+        'contacts' => $K, 'lots' => $LOTS];
 }
 
 function bancAchEtat(?array $E = null): array
@@ -206,7 +225,7 @@ function bancAchBinaire(string $chem, bool $magasin): ?array
 /** Le TF Buddy simulé des matières premières : [code, corps] ou null si la route n'est pas la sienne. */
 function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
-    $routes = '#^/(shops/3/(materials|material-inventory|material-suppliers|orders|material-requisitions|suppliers|manual-open-deliveries|manual-open-suppliers|supplement-orders|material-complaints)|material-suppliers|orders|deliveries|material-requisitions|stocktakings|material-non-product-complaint-reasons|material-complaint-reasons|material-complaints|supplement-orders|units|consultant/shops)(/|$|\?)#';
+    $routes = '#^/(shops/3/(materials|material-inventory|material-suppliers|orders|material-requisitions|suppliers|manual-open-deliveries|manual-open-suppliers|supplement-orders|material-complaints)|material-suppliers|orders|deliveries|material-requisitions|stocktakings|material-non-product-complaint-reasons|material-complaint-reasons|material-complaints|supplement-orders|units|consultant/shops|price-change-batches|material-supplier-contacts|materials/pack-options)(/|$|\?)#';
     if (!preg_match($routes, $chem)) { return null; }
     $E = bancAchEtat();
     $seulMagasin = static fn () => [403, ['status' => 403, 'error' => 'FORBIDDEN', 'description' => 'SHOP_TOKEN_REQUIRED']];
@@ -215,7 +234,7 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
     // il dépose une réclamation de produit (`POST /material-complaints`), mais ses pièces jointes exigent le compte du magasin.
     $partage = ($m === 'GET' && (preg_match('#^/shops/3/(materials|material-inventory|material-suppliers)$#', $chem)
             || preg_match('#^/material-suppliers/\d+/(connected-materials|catalog-mappings|price-lists/global/schedule|upcoming-deliveries)$#', $chem)
-            || preg_match('#^/(material-suppliers|material-complaint-reasons|material-non-product-complaint-reasons|units|consultant/shops|consultant/shops/material-complaints|deliveries/\d+|material-complaints/attachments/[\w-]+/presigned-url)$#', $chem)))
+            || preg_match('#^/(material-suppliers|material-complaint-reasons|material-non-product-complaint-reasons|units|consultant/shops|consultant/shops/material-complaints|deliveries/\d+|material-complaints/attachments/[\w-]+/presigned-url|price-change-batches/\d+/details|materials/pack-options|material-supplier-contacts/\d+)$#', $chem)))
         || ($m === 'POST' && preg_match('#^/material-complaints(/\d+/finalize-export)?$#', $chem));
     if (!$magasin && !$partage) { return $seulMagasin(); }
     $mat = $E['materials']; $inv = $E['inventory'];
@@ -246,10 +265,21 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
             return [200, ['delivery_days' => array_map(static fn ($j) => ['id' => $j, 'name' => $noms[$j]], $t), 'lead_time_hours' => ['11' => 48, '12' => 24, '14' => 24][$x[1]] ?? 0]];
         }
         if (preg_match('#^/shops/3/material-suppliers/(\d+)/contacts$#', $chem, $x)) {
-            $k = [11 => [['id' => 71, 'name' => 'Service commandes', 'email' => 'commandes@slfood.example', 'phone' => '', 'locale' => 'fr']],
-                12 => [['id' => 72, 'name' => 'Nadia (ventes)', 'email' => 'ventes@moulins.example', 'phone' => '', 'locale' => 'fr']],
-                14 => [['id' => 74, 'name' => 'Didier', 'email' => 'didier@primeurs.example', 'phone' => '+32 475 00 12 34', 'locale' => 'fr']]][(int) $x[1]] ?? [];
-            return [200, $k];
+            return [200, array_values(array_filter($E['contacts'] ?? [], static fn ($k) => (int) $k['id_shop'] === 3 && (int) $k['id_supplier'] === (int) $x[1]))];
+        }
+        // Un contact par son numéro : TF Buddy ne contrôle ni le magasin ni le fournisseur (le leurre 75 se lit) ; [] s'il n'existe pas.
+        if (preg_match('#^/material-supplier-contacts/(\d+)$#', $chem, $x)) { return [200, $E['contacts'][$x[1]] ?? []]; }
+        // Un changement de prix : la lecture verrouille un lot ouvert (comme TF Buddy), publique.
+        if (preg_match('#^/price-change-batches/(\d+)/details$#', $chem, $x)) {
+            if (!isset($E['lots'][$x[1]])) { return [404, ['status' => 'error', 'description' => 'BATCH_NOT_FOUND']]; }
+            if ($E['lots'][$x[1]]['status'] === 'open') { $E['lots'][$x[1]]['status'] = 'locked'; $E['lots'][$x[1]]['locked_at'] = date('Y-m-d H:i:s'); bancAchEtat($E); bancAchNote('VERROU', $chem, null); }
+            return [200, $E['lots'][$x[1]]];
+        }
+        // Le colis de chaque matière (`/materials/pack-options` : un objet par numéro de matière).
+        if ($chem === '/materials/pack-options') {
+            $o = [];
+            foreach ($mat as $y) { if ($y['pack'] > 1) { $o[(string) $y['id']] = ['material_id' => $y['id'], 'package_price' => round($y['base_unit_price_net'] * $y['pack'], 2), 'package_size' => $y['pack'], 'package_name' => 'colis de ' . $y['pack'] . ' ' . $y['unit_name'], 'package_sku' => $y['sku'], 'catalog_product_id' => 7000 + $y['id'], 'source' => in_array($y['supplier'], [13, 14], true) ? 'open' : 'catalog']; } }
+            return [200, $o];
         }
         if (preg_match('#^/material-suppliers/(\d+)/price-lists/global/schedule$#', $chem, $x)) {
             $L = [];
@@ -324,7 +354,9 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
                 $L[] = ['id_material' => $y['id'], 'material_name' => $y['name'], 'category_name' => $y['category_name'], 'in_stock_quantity' => $i['current_quantity'], 'forecasted_usage' => $conso,
                     'minimum_quantity' => $mini, 'qty_to_order' => max(0, round($conso - (float) $i['current_quantity'], 3)), 'unit_name' => $y['unit_name'], 'id_unit' => $y['id_unit'],
                     'supplier_sku' => $y['sku'], 'catalog_position_id' => 7000 + $y['id'], 'base_unit_price_net' => $y['base_unit_price_net'], 'vat_rate' => $y['vat_rate'],
-                    'default_pack' => ['package_size_in_base_unit' => $y['pack'], 'pack_price_net' => round($y['base_unit_price_net'] * $y['pack'], 2)]];
+                    'default_pack' => ['package_size_in_base_unit' => $y['pack'], 'pack_price_net' => round($y['base_unit_price_net'] * $y['pack'], 2)],
+                    // Lot 4 (§22) : la crème en stock limité chez SLFood (2 colis), le mascarpone qu'il ne propose plus.
+                    'supplier_product_active' => $y['id'] === 214 ? 0 : 1, 'supplier_stock_mode' => $y['id'] === 212 ? 'LIMITED' : 'UNLIMITED', 'supplier_available_packs' => $y['id'] === 212 ? 2 : null];
             }
             return [200, ['data' => $L]];
         }
@@ -339,6 +371,27 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
 
     /* Les écritures. */
     $emp = static fn () => is_array($b) && (int) ($b['id_employee'] ?? 0) > 0;
+    if ($m === 'POST' && preg_match('#^/price-change-batches/(\d+)/read$#', $chem, $x)) {
+        if (!$emp() || (int) ($b['id_shop'] ?? 0) === 0) { return [400, ['status' => 'error', 'description' => 'MISSING_ID_SHOP_OR_ID_EMPLOYEE']]; }
+        if (!isset($E['lots'][$x[1]])) { return [404, ['status' => 'error', 'description' => 'BATCH_NOT_FOUND']]; }
+        $E['lots'][$x[1]]['status'] = 'read'; $E['lots'][$x[1]]['read_at'] = date('Y-m-d H:i:s'); bancAchEtat($E);
+        return [204, null];
+    }
+    if ($m === 'POST' && preg_match('#^/shops/3/material-suppliers/(\d+)/contacts$#', $chem, $x)) {
+        if (!is_array($b) || trim((string) ($b['name'] ?? '')) === '' || trim((string) ($b['phone'] ?? '')) === '' || trim((string) ($b['email'] ?? '')) === '') { return [404, ['status' => 'error', 'description' => 'MISSING_INSERT_DATA']]; }
+        $id = ++$E['n'];
+        $E['contacts'][$id] = ['id' => $id, 'id_shop' => 3, 'id_supplier' => (int) $x[1], 'name' => $b['name'], 'email' => $b['email'], 'phone' => $b['phone'], 'locale' => in_array($b['locale'] ?? '', ['fr', 'nl', 'en', 'pl'], true) ? $b['locale'] : 'fr', 'note' => (string) ($b['note'] ?? '')];
+        bancAchEtat($E);
+        return [200, ['status' => 'success', 'inserted_id' => $id]];
+    }
+    if (preg_match('#^/material-supplier-contacts/(\d+)$#', $chem, $x) && in_array($m, ['PATCH', 'DELETE'], true)) {
+        if (!isset($E['contacts'][$x[1]])) { return [404, ['status' => 'error', 'description' => 'FAILED_INSERT']]; }
+        if ($m === 'DELETE') { unset($E['contacts'][$x[1]]); bancAchEtat($E); return [200, ['status' => 'success', 'message' => '1']]; }
+        // Comme TF Buddy : sans validation, id_shop et id_supplier compris (le dashboard ne les envoie jamais).
+        foreach (['name', 'email', 'phone', 'locale', 'note', 'id_shop', 'id_supplier'] as $k) { if (is_array($b) && array_key_exists($k, $b)) { $E['contacts'][$x[1]][$k] = $b[$k]; } }
+        bancAchEtat($E);
+        return [204, null];
+    }
     if ($m === 'POST' && preg_match('#^/shops/3/suppliers/(\d+)/order$#', $chem, $x)) {
         if (!$emp() || !($b['items'] ?? [])) { return [200, ['success' => false, 'code' => 422, 'description' => 'MISSING_DATA']]; }
         $id = ++$E['n']; $f = (int) $x[1];

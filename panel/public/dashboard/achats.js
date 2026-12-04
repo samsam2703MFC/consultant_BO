@@ -22,6 +22,13 @@
  * par code ; le dernier scanné se modifie), Hors produit (photos renvoyées). Une écriture sans réponse est « incertaine » :
  * l'écran relit et le dit, sans bouton pour la renvoyer.
  *
+ * Lot 4, le confort (04/12/2026) : Matières filtrées par source (n°, SKU, allergènes sous le nom) ; Tarifs avec le prix
+ * à l'unité et la TVA, et le changement de prix d'une notification (`intention.lot` : ancien, nouveau, variation, dès le ;
+ * « J'ai pris connaissance ») ; les contacts d'un fournisseur ajoutés, modifiés, retirés (Fournisseurs, et la fenêtre
+ * d'envoi par e-mail, qui montre le téléphone) ; Nouvelle commande sur 90 jours, 50 à 300 % des ventes, sans dépasser le
+ * stock d'un fournisseur limité (« N colis disponibles »), un produit qu'il ne propose plus dit en ocre ; l'inventaire
+ * saisi cherche une matière dans toutes les catégories et compte « + colis ».
+ *
  * `window.DashAchats.racine(shop, {apiBase, page, onglet, aller, onCompte, onOnglet, telephone, intention})` rend l'élément
  * du module, gardé d'un rendu à l'autre (`page` : matieres | cmdfour | stock | hors) ; `relire()` relit l'onglet ouvert.
  * `onCompte({cmdfour, stock})` : les commandes attendues à réceptionner et les minimums à corriger, les seuls nombres du rail.
@@ -52,7 +59,7 @@
     hors: [['hors', 'Hors produit']],
   };
   const PAGES = Object.keys(ONGLETS);
-  const VENTES = [70, 80, 90, 100, 110, 120, 130, 140, 150];
+  const JOURS_MAX = 90, VENTES = [50, 300];
   const PAS = 40;
   const PREP = { ACCEPTED: 'Acceptée', CONFIRMED: 'Confirmée', IN_PREPARATION: 'En préparation', PREPARING: 'En préparation', PREPARED: 'Prête', SHIPPED: 'Expédiée', REJECTED: 'Refusée', PENDING: 'Pas encore vue' };
   const ZX = '../assets/vendor/zxing/';
@@ -60,7 +67,7 @@
   const st = { shop: null, api: '../api/cockpit', el: null, page: 'matieres', onglet: 'matieres', aller: null, onCompte: null, onOnglet: null, tel: false,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null,
     q: '', four: '', ouv: {}, plus: {}, recettes: null, tarF: 0, tarVue: null, evo: null,
-    rec: null, detail: null, nv: null, stF: 'sous', inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null };
+    rec: null, detail: null, nv: null, stF: 'sous', inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null, src: '', lot: 0, lotF: 0, iq: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -80,6 +87,7 @@
     matieres: f => lire('matieres', '/dashboard/achats/matieres', null, f),
     fournisseurs: f => lire('fournisseurs', '/dashboard/achats/fournisseurs', null, f),
     tarifs: (fid, f) => lire('tarifs|' + fid, '/dashboard/achats/tarifs', { fournisseur: fid }, f),
+    lot: (id, f) => lire('lot|' + id, '/dashboard/achats/lot', { id }, f),
     commandes: f => lire('commandes', '/dashboard/achats/commandes', st.matF ? { matiere: st.matF } : null, f),
     execution: (id, f) => lire('execution|' + id, '/dashboard/achats/execution', { id }, f),
     unites: f => lire('unites', '/dashboard/achats/unites', null, f),
@@ -98,7 +106,14 @@
     const o = st.onglet;
     if (st.page === 'hors') { return R.hors(force); }
     if (o === 'matieres') { return R.matieres(force); }
-    if (o === 'tarifs') { return R.matieres(force).then(() => { choisirTarF(); if (st.tarF) { return R.tarifs(st.tarF, force); } }); }
+    if (o === 'tarifs') {
+      // Un changement de prix ouvert depuis sa notification : les tarifs de son fournisseur, une fois.
+      return Promise.all([R.matieres(force), st.lot ? R.lot(st.lot, force) : null]).then(() => {
+        const Lt = st.lot ? st.D['lot|' + st.lot] : null;
+        if (Lt && Lt.ok && Lt.lot.idFournisseur && st.lotF !== st.lot) { st.lotF = st.lot; st.tarF = Lt.lot.idFournisseur; st.tarVue = null; }
+        choisirTarF(); if (st.tarF) { return R.tarifs(st.tarF, force); }
+      });
+    }
     if (o === 'fournisseurs') { return R.fournisseurs(force); }
     if (o === 'cours') { return Promise.all([R.commandes(force), st.rec ? R.commande(st.rec.id, force) : null, st.suivi ? R.execution(st.suivi, force) : null]); }
     if (o === 'recues' || o === 'demandes') { return Promise.all([R.commandes(force), st.detail && o === 'recues' ? R.livree(st.detail, force) : null]); }
@@ -143,7 +158,9 @@
   const carte = (h, cls) => `<section class="card table-card ach-carte${cls ? ' ' + cls : ''}"><div class="table-scroll">${h}</div></section>`;
   const resume = h => `<p class="ach-res">${h}</p>`;
   const attente = t => C.attente(t, 'ach-vide');
-  const stepper = (act, id, n, max) => `<span class="ach-qte"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="-1" aria-label="Un de moins"${n <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0"${max ? ' max="' + max + '"' : ''} step="1" value="${n}" data-champ="${act}" data-id="${esc(id)}" aria-label="Quantité"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="1" aria-label="Un de plus">+</button></span>`;
+  const stepper = (act, id, n, max) => `<span class="ach-qte"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="-1" aria-label="Un de moins"${n <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0"${max != null ? ' max="' + max + '"' : ''} step="1" value="${n}" data-champ="${act}" data-id="${esc(id)}" aria-label="Quantité"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="1" aria-label="Un de plus"${max != null && n >= max ? ' disabled' : ''}>+</button></span>`;
+  /** Une variation en texte : la hausse en bordeaux, la baisse en vert. */
+  const varTxt = (avant, apres) => { if (avant == null || apres == null || !avant) { return ''; } const v = (apres - avant) / avant; return `<span class="${v > 0 ? 'ach-ko' : v < 0 ? 'ach-ok' : 'ach-faible'}">${v > 0 ? '+' : v < 0 ? '−' : ''} ${nf(Math.abs(v) * 100, 1)} %</span>`; };
   const ecartTxt = (e, zero) => e === 0 ? '<span class="ach-ok">✓</span>' : `<span class="${e < 0 ? (zero ? 'ach-ko' : 'ach-att') : 'ach-bleu'}">${e > 0 ? '+' : '−'} ${fQ(Math.abs(e))}</span>`;
   const magasinConnecte = C.connecte;
   function message() {
@@ -187,18 +204,19 @@
   const etatTxt = { ok: 'ach-ok', sous: 'ach-att', zero: 'ach-ko', negatif: 'ach-ko', faux: 'ach-ko' };
   function pageMatieres() {
     const [D, x] = pret('matieres', 'des matières');
-    const outils = recherche('Rechercher une matière ou un SKU') + selFour(D ? D.fournisseurs : [], 'four', st.four, 'Tous les fournisseurs');
+    const selSrc = `<select class="input ach-sel" data-champ="src" aria-label="Source"><option value="">Toutes les sources</option>${[['centrale', 'Centrale'], ['libre', 'Libre']].map(([k, l]) => `<option value="${k}"${st.src === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    const outils = recherche('Rechercher une matière, un n° ou un SKU') + selFour(D ? D.fournisseurs : [], 'four', st.four, 'Tous les fournisseurs') + selSrc;
     if (!D) { return tete(outils) + x; }
-    const L = D.matieres.filter(m => (!st.four || String(m.idFournisseur) === st.four) && trouve(m.nom, m.sku, m.fournisseur));
+    const L = D.matieres.filter(m => (!st.four || String(m.idFournisseur) === st.four) && (!st.src || m.source === st.src) && trouve(m.nom, m.sku, m.fournisseur, String(m.id)));
     const ligne = m => {
-      const r = m.recettes || [], ouvre = st.recettes === m.id;
-      return `<tr><td>${esc(m.nom)}${m.sku ? `<span class="sub">SKU ${esc(m.sku)}</span>` : ''}</td><td>${esc(m.fournisseur || '—')}</td><td>${m.source}</td><td>${esc(m.unite)}</td>
+      const r = m.recettes || [], ouvre = st.recettes === m.id, A = m.allergenes || [];
+      return `<tr><td>${esc(m.nom)}<span class="sub">n° ${m.id}${m.sku ? ' · SKU ' + esc(m.sku) : ''}</span>${A.length ? `<span class="sub">allergènes : ${A.map(esc).join(', ')}</span>` : ''}</td><td>${esc(m.fournisseur || '—')}</td><td>${m.source}</td><td>${esc(m.unite)}</td>
         <td class="num">${m.prix == null ? '—' : fE(m.prix, 4)}</td><td class="num ${m.etat ? etatTxt[m.etat] || '' : ''}">${m.stock == null ? '<span class="ach-faible">—</span>' : fQ(m.stock)}</td>
         <td>${r.length ? `<button type="button" class="linklike" data-act="recettes" data-id="${m.id}">${r.length} ${pl(r.length, 'recette', 'recettes')}</button>` : '<span class="ach-faible">aucune recette</span>'}</td></tr>`
         + (ouvre ? `<tr class="ach-det"><td colspan="7">${r.map(esc).join(' · ')}</td></tr>` : '');
     };
     const nF = new Set(D.matieres.map(m => m.idFournisseur).filter(Boolean)).size;
-    return tete(outils) + resume(`<b>${nf(D.matieres.length)} matières</b> chez ${nF} ${pl(nF, 'fournisseur', 'fournisseurs')}, rangées par catégorie de stock${st.q || st.four ? ` · ${nf(L.length)} ${pl(L.length, 'correspond', 'correspondent')}` : ''}. Le prix est le prix HT de l’emballage divisé par sa quantité.${D.stockLu ? '' : ' <span class="ach-att">Le stock ne se lit pas.</span>'}`)
+    return tete(outils) + resume(`<b>${nf(D.matieres.length)} matières</b> chez ${nF} ${pl(nF, 'fournisseur', 'fournisseurs')}, rangées par catégorie de stock${st.q || st.four || st.src ? ` · ${nf(L.length)} ${pl(L.length, 'correspond', 'correspondent')}` : ''}. Le prix est le prix HT de l’emballage divisé par sa quantité.${D.stockLu ? '' : ' <span class="ach-att">Le stock ne se lit pas.</span>'}`)
       + (L.length ? carte(`<table><thead><tr><th>Matière</th><th>Fournisseur</th><th>Source</th><th>Unité</th><th class="num">Prix unitaire HT</th><th class="num">En stock</th><th></th></tr></thead><tbody>${parCategorie(L, 7, ligne, 2)}</tbody></table>`) : attente('Aucune matière ne correspond.'));
   }
   function selFour(F, champ, val, tous) {
@@ -215,24 +233,41 @@
   function pageTarifs() {
     const M = st.D.matieres;
     const outils = recherche('Rechercher une matière ou un SKU') + selFour(M && M.ok ? M.fournisseurs : [], 'tarF', st.tarF, '');
-    if (!st.tarF) { const [, x] = pret('matieres', 'des fournisseurs'); return tete(outils) + (x || attente('Aucun fournisseur.')); }
+    if (!st.tarF) { const [, x] = pret('matieres', 'des fournisseurs'); return tete(outils) + blocLot() + (x || attente('Aucun fournisseur.')); }
     const [D, x] = pret('tarifs|' + st.tarF, 'des tarifs');
-    if (!D) { return tete(outils) + x; }
+    if (!D) { return tete(outils) + blocLot() + x; }
     const vue = st.tarVue || (D.avenir ? 'avenir' : 'tout');
     const L = D.produits.filter(p => (vue === 'tout' || p.avenir.length) && trouve(p.nom, p.sku));
     const hausses = D.produits.filter(p => p.avenir.length && p.actuel && p.avenir[0].prix > p.actuel.prix).length;
-    const varTxt = (avant, apres) => { if (avant == null || apres == null || !avant) { return ''; } const v = (apres - avant) / avant; return `<span class="${v > 0 ? 'ach-ko' : v < 0 ? 'ach-ok' : 'ach-faible'}">${v > 0 ? '+' : v < 0 ? '−' : ''} ${nf(Math.abs(v) * 100, 1)} %</span>`; };
     const ligne = p => {
       const a = p.avenir[0], o = st.evo === p.id;
-      return `<tr><td>${esc(p.nom)}<span class="sub">SKU ${esc(p.sku)}</span></td><td>${p.colis ? fQ(p.colis) + ' ' + esc(p.unite) : '—'}</td>
-        <td class="num">${p.actuel ? fE(p.actuel.prix, 2) : '<span class="ach-faible">pas encore de prix</span>'}${p.precedent && p.actuel ? `<span class="sub">${varTxt(p.precedent.prix, p.actuel.prix)}</span>` : ''}</td><td>${p.actuel ? fDA(p.actuel.le) : '—'}</td>
+      // Le prix à l'unité (l'emballage divisé par sa quantité) et la variation d'avant, sous le prix.
+      const u = p.actuel && p.colis > 0 ? fE(p.actuel.prix / p.colis, 4) + ' / ' + esc(p.unite || 'unité') : '';
+      const sous = [u, p.precedent && p.actuel ? varTxt(p.precedent.prix, p.actuel.prix) : ''].filter(Boolean).join(' · ');
+      return `<tr><td>${esc(p.nom)}<span class="sub">SKU ${esc(p.sku)}</span></td><td>${p.colis ? fQ(p.colis) + ' ' + esc(p.unite) : '—'}${p.tva != null ? `<span class="sub">TVA ${nf(p.tva, p.tva % 1 ? 1 : 0)} %</span>` : ''}</td>
+        <td class="num">${p.actuel ? fE(p.actuel.prix, 2) : '<span class="ach-faible">pas encore de prix</span>'}${sous ? `<span class="sub">${sous}</span>` : ''}</td><td>${p.actuel ? fDA(p.actuel.le) : '—'}</td>
         <td>${a ? `${varTxt(p.actuel && p.actuel.prix, a.prix) || ''} le ${fDA(a.le)} : ${fE(a.prix, 2)}${p.avenir.length > 1 ? `<span class="sub">puis ${p.avenir.length - 1} autre${p.avenir.length > 2 ? 's' : ''}</span>` : ''}` : '<span class="ach-faible">—</span>'}</td>
         <td>${p.histoire.length > 1 ? `<button type="button" class="linklike" data-act="evo" data-id="${esc(p.id)}">${o ? 'replier' : 'évolution'}</button>` : ''}</td></tr>`
         + (o ? `<tr class="ach-det"><td colspan="6"><table class="ach-mini"><thead><tr><th>Depuis le</th><th class="num">Prix HT de l’emballage</th><th class="num">Variation</th></tr></thead><tbody>${p.histoire.map((e, i) => `<tr><td>${fDA(e.le)}${e.le > AUJ() ? ' <span class="ach-att">à venir</span>' : ''}</td><td class="num">${fE(e.prix, 2)}</td><td class="num">${i ? varTxt(p.histoire[i - 1].prix, e.prix) : ''}</td></tr>`).join('')}</tbody></table></td></tr>` : '');
     };
     const seg = `<div class="seg ach-seg"><button type="button" class="${vue === 'avenir' ? 'is-on' : ''}" data-act="tarVue" data-v="avenir">À venir ${D.avenir}</button><button type="button" class="${vue === 'tout' ? 'is-on' : ''}" data-act="tarVue" data-v="tout">Tout ${D.produits.length}</button></div>`;
-    return tete(seg + outils) + resume(`Le calendrier des prix du fournisseur : le prix en vigueur de chaque emballage, depuis quand, et ce qui change. ${D.avenir ? `<b>${D.avenir} ${pl(D.avenir, 'changement à venir', 'changements à venir')}</b>${hausses ? `, dont <span class="ach-ko">${hausses} ${pl(hausses, 'hausse', 'hausses')}</span>` : ''}.` : 'Aucun changement à venir.'} <button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${st.tarF}">tarif PDF</button>`)
+    return tete(seg + outils) + blocLot() + resume(`Le calendrier des prix du fournisseur : le prix en vigueur de chaque emballage, depuis quand, et ce qui change. ${D.avenir ? `<b>${D.avenir} ${pl(D.avenir, 'changement à venir', 'changements à venir')}</b>${hausses ? `, dont <span class="ach-ko">${hausses} ${pl(hausses, 'hausse', 'hausses')}</span>` : ''}.` : 'Aucun changement à venir.'} <button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${st.tarF}">tarif PDF</button>`)
       + (L.length ? carte(`<table><thead><tr><th>Produit</th><th>Emballage</th><th class="num">Prix HT</th><th>Depuis</th><th>À venir</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table>`) : attente(vue === 'avenir' ? 'Aucun changement à venir chez ce fournisseur.' : 'Aucun produit ne correspond.'));
+  }
+  /** Le changement de prix annoncé par une notification (le lot de TF Buddy) : chaque produit, l'ancien et le nouveau prix. */
+  function blocLot() {
+    if (!st.lot) { return ''; }
+    const [D, x] = pret('lot|' + st.lot, 'du changement de prix');
+    const fermer = '<button type="button" class="linklike" data-act="lot-fermer">fermer</button>';
+    if (!D) { return `<section class="card ach-lot"><div class="ach-lot-tete"><div class="ach-lab">Changement de prix</div><span class="ach-sp"></span>${fermer}</div>${x}</section>`; }
+    const L = D.lot, n = L.lignes.length;
+    const pct = v => v == null ? '<span class="ach-faible">—</span>' : `<span class="${v > 0 ? 'ach-ko' : v < 0 ? 'ach-ok' : 'ach-faible'}">${v > 0 ? '+' : v < 0 ? '−' : ''} ${nf(Math.abs(v), 1)} %</span>`;
+    const periode = L.du && L.au && L.du !== L.au ? `annoncés du ${fDA(L.du)} au ${fDA(L.au)}` : L.du ? `annoncés le ${fDA(L.du)}` : 'annoncés';
+    return `<section class="card ach-lot"><div class="ach-lot-tete"><div class="ach-lab">Changement de prix · ${esc(nomFour(L.idFournisseur))}</div><span class="ach-sp"></span>${fermer}</div>
+      <p class="ach-aide">${n} ${pl(n, 'produit', 'produits')}${L.hausses ? `, dont <span class="ach-ko">${L.hausses} ${pl(L.hausses, 'hausse', 'hausses')}</span>` : ''}${L.baisses ? `${L.hausses ? ' et' : ', dont'} <span class="ach-ok">${L.baisses} ${pl(L.baisses, 'baisse', 'baisses')}</span>` : ''}, ${periode}. Les prix sont ceux de l’emballage, hors TVA.</p>
+      ${n ? `<div class="table-scroll"><table class="ach-mini"><thead><tr><th>Produit</th><th>Matière</th><th>Emballage</th><th class="num">Ancien HT</th><th class="num">Nouveau HT</th><th class="num">Variation</th><th>Dès le</th></tr></thead><tbody>${L.lignes.map(l => `<tr><td>${esc(l.produit || '—')}${l.sku ? `<span class="sub">SKU ${esc(l.sku)}</span>` : ''}</td><td>${l.matiere ? esc(l.matiere) : '<span class="ach-faible">aucune matière</span>'}</td><td>${l.colis ? fQ(l.colis) + ' ' + esc(l.unite) : '—'}</td>
+        <td class="num">${l.ancien == null ? '<span class="ach-faible">nouveau</span>' : fE(l.ancien)}</td><td class="num">${fE(l.nouveau)}</td><td class="num">${pct(l.variation)}</td><td>${fDA(l.des)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="ach-acts">${L.statut === 'read' ? `<span class="ach-faible">Pris connaissance${L.luLe ? ' le ' + fDA(L.luLe) + (fH(L.luLe) ? ' à ' + fH(L.luLe) : '') : ''}.</span>` : `<button type="button" class="btn btn--primary btn--sm${st.busy ? ' is-busy' : ''}" data-act="lot-lu"${st.busy ? ' disabled' : ''}>J’ai pris connaissance</button>${sansMagasin('prendre connaissance d’un changement de prix')}`}</div></section>`;
   }
   const joursTxt = J => J && J.length ? J.map(j => JISO[j]).join(' · ') : 'tous les jours';
   /** Les frais de port, tranche par tranche (`delivery-terms` : de, jusqu'à, frais) ; au-delà de la dernière : offerts. */
@@ -250,10 +285,10 @@
       return `<tr><td>${esc(f.nom)}${f.adresse ? `<span class="sub">${esc(f.adresse)}</span>` : ''}</td><td>${f.source}</td><td class="num">${f.matieres}</td>
         <td>${c ? esc(joursTxt(c.jours)) + (c.delai ? `<span class="sub">commande ${c.delai} h avant</span>` : '') : '<span class="ach-faible">—</span>'}</td>
         <td class="num">${c && c.minimum ? fE(c.minimum, 0) : '—'}</td><td>${esc(fraisTxt(c))}</td>
-        <td>${f.contacts.length ? f.contacts.map(k => esc(k.nom || k.email)).join(', ') : f.source === 'libre' && !f.email ? '<span class="ach-ko">aucun contact</span>' : esc(f.email || '—')}</td>
+        <td>${f.contacts.length ? f.contacts.map(k => esc(k.nom || k.email)).join(', ') : f.source === 'libre' && !f.email ? '<span class="ach-ko">aucun contact</span>' : esc(f.email || '—')}<span class="sub"><button type="button" class="linklike" data-act="contacts" data-id="${f.id}">${f.contacts.length ? 'gérer les contacts' : '+ ajouter un contact'}</button></span></td>
         <td class="ach-act"><button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${f.id}">tarif PDF</button></td></tr>`;
     };
-    return tete('') + resume(`Les fournisseurs du magasin, leurs jours de livraison et leurs conditions. Un fournisseur libre reçoit la commande par e-mail : il lui faut un contact.${D.conditionsLues ? '' : ' <span class="ach-att">Les conditions ne se lisent qu’avec le compte du magasin.</span>'}`)
+    return tete('') + resume(`Les fournisseurs du magasin, leurs jours de livraison et leurs conditions. Un fournisseur libre reçoit la commande par e-mail : il lui faut un contact (nom, téléphone, e-mail).${D.conditionsLues ? '' : ' <span class="ach-att">Les conditions ne se lisent qu’avec le compte du magasin.</span>'}`)
       + carte(`<table><thead><tr><th>Fournisseur</th><th>Source</th><th class="num">Matières</th><th>Livraison</th><th class="num">Minimum</th><th>Frais de port</th><th>Contacts</th><th></th></tr></thead><tbody>${D.fournisseurs.map(ligne).join('')}</tbody></table>`);
   }
 
@@ -388,9 +423,9 @@
     if (D && (!n.date || !D.dates.includes(n.date))) { n.date = D.dates[0] || ''; }
     const barre = `<div class="ach-barre"><label class="field">Fournisseur ${selFour(four, 'nvF', n.f, four.length ? '' : 'Aucun fournisseur')}</label>
       <label class="field">Livrée le <select class="input ach-sel" data-champ="nvDate"${D && D.dates.length ? '' : ' disabled'}>${D ? D.dates.map(d => `<option value="${d}"${d === n.date ? ' selected' : ''}>${court(d)}</option>`).join('') : ''}</select></label>
-      <label class="field">Pour <input type="number" min="1" max="60" value="${n.jours}" data-champ="nvJours" class="ach-court"> jours</label>
+      <label class="field">Pour <input type="number" min="1" max="${JOURS_MAX}" value="${n.jours}" data-champ="nvJours" class="ach-court"> jours</label>
       <label class="field">dès le <input type="date" value="${esc(n.debut)}" data-champ="nvDebut"></label>
-      <label class="field">Ventes prévues <select class="input ach-sel" data-champ="nvVentes">${VENTES.map(v => `<option value="${v}"${v === n.ventes ? ' selected' : ''}>${v} %</option>`).join('')}</select></label>
+      <label class="field">Ventes prévues <input type="number" min="${VENTES[0]}" max="${VENTES[1]}" step="5" value="${n.ventes}" data-champ="nvVentes" class="ach-court"> %</label>
       ${c ? `<span class="ach-aide">${esc(nomFour(n.f))} livre ${esc(joursTxt(c.jours))}${c.delai ? ', commande ' + c.delai + ' h avant' : ''}${c.minimum ? ' · minimum ' + fE(c.minimum, 0) : ''}${c.paliers.length ? ' · frais ' + esc(fraisTxt(c)) : ''}</span>` : ''}</div>`;
     const dem = n.demande ? `<div class="ach-msg ach-att">Depuis la demande d’achat n° ${n.demande} : ses quantités pour ce fournisseur. <button type="button" class="linklike" data-act="nv-sans-demande">repartir du besoin</button></div>` : '';
     if (!D) { return tete('') + barre + dem + x; }
@@ -398,9 +433,10 @@
     let tot = 0;
     const ligne = l => {
       const k = nvColis(l), v = k * (l.prixColis || 0); tot += v;
-      return `<tr${l.faux ? ' class="ach-faux"' : ''}><td>${esc(l.nom)}<span class="sub">${esc(l.cat)}</span></td><td class="num${l.stock <= 0 ? ' ach-ko' : ''}">${fQ(l.stock)} <span class="ach-u">${esc(l.unite)}</span></td>
+      // Le fournisseur au stock limité : pas plus de colis qu'il n'en a ; un produit qu'il ne propose plus : en ocre (comme le panel, averti).
+      return `<tr${l.faux ? ' class="ach-faux"' : ''}><td>${esc(l.nom)}<span class="sub">${esc(l.cat)}${l.plafond != null ? ' · ' + l.plafond + ' ' + pl(l.plafond, 'colis disponible', 'colis disponibles') : ''}</span>${l.actif === false ? '<span class="sub ach-att">le fournisseur ne le propose plus</span>' : ''}</td><td class="num${l.stock <= 0 ? ' ach-ko' : ''}">${fQ(l.stock)} <span class="ach-u">${esc(l.unite)}</span></td>
         <td class="num">${l.faux ? '<span class="ach-ko">à corriger</span>' : fQ(l.mini)}</td><td class="num">${l.faux ? '<span class="ach-faible">écarté</span>' : fQ(l.aCommander)}</td><td class="num">${l.sansColis ? '<span class="ach-faible">à l’unité</span>' : 'par ' + fQ(l.colis)}</td>
-        <td class="num">${stepper('colis', l.id, k)}</td><td class="num">${fE(l.prixColis)}</td><td class="num">${k ? fE(v) : '<span class="ach-faible">—</span>'}</td></tr>`;
+        <td class="num">${stepper('colis', l.id, k, l.plafond)}</td><td class="num">${fE(l.prixColis)}</td><td class="num">${k ? fE(v) : '<span class="ach-faible">—</span>'}</td></tr>`;
     };
     const corps = choisies.map(ligne).join('') + (n.tout ? (autres.length ? `<tr class="ach-gr ferme"><td colspan="8">Les autres matières de ${esc(nomFour(n.f))} <span>${autres.length}</span></td></tr>` + autres.map(ligne).join('') : '') : '');
     const port = fraisPort(c, tot), total = tot + (port || 0), sousMin = c && c.minimum && tot > 0 && tot < c.minimum;
@@ -464,26 +500,28 @@
     if (!D) { return tete('') + x; }
     const v = invInit(), cats = invCats(D);
     if (!cats.includes(v.cat)) { v.cat = cats[0] || ''; }
-    const i = cats.indexOf(v.cat), L = invLignes(D).filter(l => l.cat === v.cat), nL = invLignes(D).length;
+    // Une recherche (lot 4) : la matière dans toutes les catégories, sa catégorie dessous.
+    const q = norm(st.iq), i = cats.indexOf(v.cat), L = invLignes(D).filter(l => q ? norm(l.nom).includes(q) : l.cat === v.cat), nL = invLignes(D).length;
     const compte = id => v.comptes[id] != null && v.comptes[id] !== '' ? +v.comptes[id] : null;
     const nCat = L.filter(l => compte(l.id) != null).length, nTout = Object.keys(v.comptes).filter(k => v.comptes[k] !== '' && v.comptes[k] != null).length;
     const barre = `<div class="ach-barre"><div class="seg"><button type="button" class="${v.mode === 'saisir' ? 'is-on' : ''}" data-act="invMode" data-v="saisir">Saisir</button><button type="button" class="${v.mode === 'scanner' ? 'is-on' : ''}" data-act="invMode" data-v="scanner">Scanner</button></div>
-      ${v.mode === 'saisir' ? `<label class="field">Catégorie <select class="input ach-sel" data-champ="invCat">${cats.map(c => `<option${c === v.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      ${v.mode === 'saisir' ? `<input class="input ach-q" type="search" id="ach-iq" placeholder="Chercher une matière" value="${esc(st.iq)}" aria-label="Chercher une matière dans toutes les catégories">${q ? `<span class="ach-aide">${L.length} ${pl(L.length, 'matière trouvée', 'matières trouvées')} · ${nTout} sur ${nf(nL)} comptées en tout</span><span class="ach-sp"></span>` : `<label class="field">Catégorie <select class="input ach-sel" data-champ="invCat">${cats.map(c => `<option${c === v.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <span class="ach-aide">Catégorie ${i + 1} sur ${cats.length} · ${nCat} ${pl(nCat, 'comptée', 'comptées')} sur ${L.length} · ${nTout} sur ${nf(nL)} en tout</span><span class="ach-sp"></span>
-      <button type="button" class="btn btn--sm" data-act="invCat" data-v="-1"${i > 0 ? '' : ' disabled'}>‹ Précédente</button><button type="button" class="btn btn--sm" data-act="invCat" data-v="1"${i < cats.length - 1 ? '' : ' disabled'}>Suivante ›</button>`
+      <button type="button" class="btn btn--sm" data-act="invCat" data-v="-1"${i > 0 ? '' : ' disabled'}>‹ Précédente</button><button type="button" class="btn btn--sm" data-act="invCat" data-v="1"${i < cats.length - 1 ? '' : ' disabled'}>Suivante ›</button>`}`
         : `<span class="ach-aide">${v.codes.length} ${pl(v.codes.length, 'colis scanné', 'colis scannés')}${v.lus ? ' · ' + v.lus.length + ' ' + pl(v.lus.length, 'matière reconnue', 'matières reconnues') + ' sur ' + nf(nL) : ''}</span>`}</div>`;
     let corps;
     if (v.mode === 'saisir') {
       corps = carte(`<table><thead><tr><th>Matière</th><th class="num">${st.tel ? 'Système' : 'Dans le système'}</th><th class="num">Compté</th><th class="num">Écart</th></tr></thead><tbody>${L.map(l => {
         const c = compte(l.id), e = c == null ? null : Math.round((c - l.stock) * 1000) / 1000;
-        return `<tr><td>${esc(l.nom)}</td><td class="num">${fQ(l.stock)} <span class="ach-u">${esc(l.unite)}</span></td><td class="num"><input class="ach-saisie" type="number" min="0" step="any" inputmode="decimal" data-champ="compte" data-id="${l.id}" value="${c == null ? '' : c}" aria-label="Compté : ${esc(l.nom)}"></td>
+        const k = D.colis && D.colis[l.id];
+        return `<tr><td>${esc(l.nom)}${q ? `<span class="sub">${esc(l.cat)}</span>` : ''}</td><td class="num">${fQ(l.stock)} <span class="ach-u">${esc(l.unite)}</span></td><td class="num"><input class="ach-saisie" type="number" min="0" step="any" inputmode="decimal" data-champ="compte" data-id="${l.id}" value="${c == null ? '' : c}" aria-label="Compté : ${esc(l.nom)}">${k ? `<span class="sub"><button type="button" class="linklike" data-act="invColis" data-id="${l.id}">+ 1 colis de ${fQ(k.taille)} ${esc(l.unite)}</button></span>` : ''}</td>
           <td class="num">${e == null ? `<span class="ach-faible">${st.tel ? '—' : 'pas compté'}</span>` : ecartTxt(e, c === 0)}</td></tr>`;
       }).join('')}</tbody></table>`);
     } else { corps = scanner(D); }
     const pret_ = v.mode === 'scanner' ? !!(v.lus && v.lus.length) : nTout > 0;
     return tete('') + barre + corps + sansMagasin('valider un inventaire')
       + `<div class="ach-fin"><span class="ach-aide">${v.mode === 'scanner' ? 'Au scanner, seuls les codes comptent : une ligne par colis.' : 'Comme dans TF Buddy, une matière pas comptée passe à 0.'} Le résumé montre tous les écarts avant de valider.</span><span class="ach-sp"></span>
-        ${v.mode === 'saisir' ? `<button type="button" class="btn btn--ghost" data-act="invRaz"${nCat ? '' : ' disabled'}>Recommencer la catégorie</button>` : ''}<button type="button" class="btn btn--ghost" data-act="invToutRaz"${nTout || v.codes.length ? '' : ' disabled'}>Tout effacer</button>
+        ${v.mode === 'saisir' && !q ? `<button type="button" class="btn btn--ghost" data-act="invRaz"${nCat ? '' : ' disabled'}>Recommencer la catégorie</button>` : ''}<button type="button" class="btn btn--ghost" data-act="invToutRaz"${nTout || v.codes.length ? '' : ' disabled'}>Tout effacer</button>
         <button type="button" class="btn btn--primary" data-act="invResume"${pret_ ? '' : ' disabled'}>Résumé et validation</button></div>`;
   }
   /** Le mode Scanner : un lecteur de codes-barres (il tape le code puis Entrée), ou la photo du code ; TF Buddy reconnaît les codes. */
@@ -596,12 +634,47 @@
       const F = st.D.fournisseurs, o = (st.D.commandes.enCours || []).find(x => x.id === m.id) || {};
       const f = F && F.ok ? F.fournisseurs.find(x => x.id === o.idFournisseur) : null;
       const K = f ? f.contacts : [];
-      const corps = !F ? '<p class="ach-aide">Lecture des contacts du fournisseur…</p>' : !K.length ? `<p class="ach-ko">${esc(o.fournisseur || 'Ce fournisseur')} n’a aucun contact dans TF Buddy : ajoutez-en un dans le panel TF Buddy (Fournisseurs).</p>`
-        : `<p class="ach-aide">La commande ${esc(o.cle || '')} part par e-mail, en PDF, à :</p><div class="ach-motifs">${K.map(k => `<button type="button" class="btn btn--sm${m.contact === k.id ? ' ach-on' : ''}" data-act="moContact" data-v="${k.id}">${esc(k.nom || k.email)}${k.email && k.nom ? ' · ' + esc(k.email) : ''}</button>`).join('')}</div>`;
+      const ajouter = lib => `<button type="button" class="linklike" data-act="email-contact" data-id="${o.idFournisseur || 0}">${lib}</button>`;
+      const corps = !F ? '<p class="ach-aide">Lecture des contacts du fournisseur…</p>' : !K.length ? `<p class="ach-ko">${esc(o.fournisseur || 'Ce fournisseur')} n’a aucun contact dans TF Buddy.</p><p>${ajouter('+ ajouter un contact')}</p>`
+        : `<p class="ach-aide">La commande ${esc(o.cle || '')} part par e-mail, en PDF, à :</p><div class="ach-motifs">${K.map(k => `<button type="button" class="btn btn--sm${m.contact === k.id ? ' ach-on' : ''}" data-act="moContact" data-v="${k.id}">${esc(k.nom || k.email)}${k.email && k.nom ? ' · ' + esc(k.email) : ''}${k.tel ? ' · ' + esc(k.tel) : ''}</button>`).join('')}</div><p class="ach-aide">${ajouter('+ un autre contact')}</p>`;
       return fen('Envoyer la commande au fournisseur', corps, `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${m.busy ? ' is-busy' : ''}" data-act="email-ok"${m.contact && !m.busy ? '' : ' disabled'}>Envoyer</button>`);
     }
     if (m.type === 'libre') { return fenLibre(m); }
+    if (m.type === 'contacts') { return fenContacts(m); }
     return '';
+  }
+  /** Les contacts d'un fournisseur (lot 4) : ajouter, modifier, retirer ; le nom, le téléphone et l'e-mail sont demandés. */
+  const LANGUES = [['fr', 'Français'], ['nl', 'Néerlandais'], ['en', 'Anglais'], ['pl', 'Polonais']];
+  function fenContacts(m) {
+    const F = st.D.fournisseurs, f = F && F.ok ? F.fournisseurs.find(x => x.id === m.f) : null;
+    const K = f ? f.contacts : [], e = m.edit;
+    const champ = (lib, k, cle, type) => `<label class="field">${lib} <input class="input" ${type ? 'type="' + type + '" ' : ''}data-champ="${k}" value="${esc(e[cle] || '')}"></label>`;
+    const liste = !F ? '<p class="ach-aide">Lecture des contacts du fournisseur…</p>' : !f ? `<p class="ach-ko">${F.ok ? 'Ce fournisseur n’est pas un fournisseur du magasin.' : esc(F.motif || F.texte || 'Les contacts ne se lisent pas.')}</p>`
+      : !K.length ? '<p class="ach-aide">Aucun contact pour l’instant. Une commande à un fournisseur libre part par e-mail au contact choisi.</p>'
+      : `<div class="table-scroll"><table class="ach-mini"><thead><tr><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Langue</th><th></th></tr></thead><tbody>${K.map(k => `<tr><td>${esc(k.nom || '—')}${k.note ? `<span class="sub">${esc(k.note)}</span>` : ''}</td><td>${esc(k.tel || '—')}</td><td>${esc(k.email || '—')}</td><td>${esc((LANGUES.find(x => x[0] === k.langue) || [0, k.langue || '—'])[1])}</td>
+        <td class="ach-act">${m.retirer === k.id ? `<span class="ach-ko">Retirer ce contact ?</span><button type="button" class="linklike" data-act="ct-retirer-non">non</button><button type="button" class="btn btn--sm btn--danger${m.busy ? ' is-busy' : ''}" data-act="ct-retirer-ok" data-id="${k.id}"${m.busy ? ' disabled' : ''}>Retirer</button>` : `<button type="button" class="linklike" data-act="ct-modifier" data-id="${k.id}">modifier</button><button type="button" class="linklike" data-act="ct-retirer" data-id="${k.id}">retirer</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+    const form = !e ? (f ? '<button type="button" class="linklike" data-act="ct-ajouter">+ ajouter un contact</button>' : '')
+      : `<div class="ach-nf"><div class="ach-lab">${e.id ? 'Modifier le contact' : 'Nouveau contact'}</div>
+        <div class="ach-ligne">${champ('Nom', 'ctNom', 'nom')}${champ('Téléphone', 'ctTel', 'tel', 'tel')}${champ('E-mail', 'ctEmail', 'email', 'email')}</div>
+        <div class="ach-ligne"><label class="field">Langue <select class="input ach-sel" data-champ="ctLangue">${LANGUES.map(([k, l]) => `<option value="${k}"${(e.langue || 'fr') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${champ('Note', 'ctNote', 'note')}<span class="ach-sp"></span>
+        <button type="button" class="linklike" data-act="ct-annuler">annuler</button><button type="button" class="btn btn--sm btn--primary${m.busy ? ' is-busy' : ''}" data-act="ct-enregistrer"${m.busy || m.incertain ? ' disabled' : ''}>Enregistrer</button></div></div>`;
+    return fen('Contacts · ' + (f ? f.nom : 'fournisseur'), liste + form + (m.info ? `<p class="ach-aide ach-ok">${esc(m.info)}</p>` : '') + sansMagasin('changer les contacts d’un fournisseur'),
+      `<button type="button" class="btn btn--ghost" data-act="${m.retour ? 'ct-retour' : 'fermer'}">${m.retour ? 'Revenir à l’envoi' : 'Fermer'}</button>`, true);
+  }
+  /** Une écriture de contact : la liste relue par TF Buddy revient ; sans réponse, l'issue est incertaine et la liste se relit. */
+  function ctAppel(corps, texte) {
+    const m = st.mo; if (!m || m.type !== 'contacts') { return; }
+    m.busy = true; m.err = null; m.info = null; rendre();
+    post('contact', Object.assign({ fournisseur: m.f }, corps)).then(d => {
+      const F = st.D.fournisseurs, f = F && F.ok ? F.fournisseurs.find(x => x.id === m.f) : null;
+      if (f && d.contacts) { f.contacts = d.contacts; } else { delete st.D.fournisseurs; R.fournisseurs(true); }
+      m.edit = null; m.retirer = 0; m.info = texte;
+      // Depuis la fenêtre d'envoi : on y revient, le nouveau contact choisi.
+      if (m.retour && !corps.supprimer && d.contacts && d.contacts.length) { const n = d.contacts.reduce((a, b) => (b.id > a.id ? b : a)); st.mo = { type: 'email', id: m.retour, contact: n.id }; }
+    }).catch(e => {
+      m.err = e.message;
+      if (!e.corps || e.corps.incertain) { m.incertain = true; m.edit = null; m.err = 'Pas de réponse de TF Buddy : issue incertaine. La liste des contacts se relit : vérifiez-la avant de recommencer.'; delete st.D.fournisseurs; R.fournisseurs(true); }
+    }).finally(() => { m.busy = false; rendre(); });
   }
   const MILLE = ['kg', 'l', 'lt'];
   /** Les unités de la famille de celle de la matière (masse, volume, pièce), lues dans TF Buddy (`/units`). */
@@ -728,6 +801,22 @@
       }
       case 'email': st.mo = { type: 'email', id: +id, contact: 0 }; rendre(); R.fournisseurs().then(() => { const F = st.D.fournisseurs, o = st.D.commandes.enCours.find(x => x.id === +id), f = F && F.ok && o ? F.fournisseurs.find(x => x.id === o.idFournisseur) : null; if (st.mo && st.mo.type === 'email' && f && f.contacts.length === 1) { st.mo.contact = f.contacts[0].id; rendre(); } }); break;
       case 'moContact': m.contact = +v; rendre(); break;
+      case 'email-contact': st.mo = { type: 'contacts', f: +id, edit: { nom: '', tel: '', email: '', langue: 'fr', note: '' }, retour: m ? m.id : 0 }; rendre(); R.fournisseurs(); break;
+      case 'contacts': st.mo = { type: 'contacts', f: +id, edit: null }; rendre(); R.fournisseurs(); break;
+      case 'ct-ajouter': m.edit = { nom: '', tel: '', email: '', langue: 'fr', note: '' }; m.info = null; m.err = null; rendre(); break;
+      case 'ct-modifier': { const F = st.D.fournisseurs, f = F && F.ok ? F.fournisseurs.find(x => x.id === m.f) : null, k = f ? f.contacts.find(x => x.id === +id) : null; if (k) { m.edit = Object.assign({}, k); m.info = null; m.err = null; m.retirer = 0; rendre(); } break; }
+      case 'ct-annuler': m.edit = null; m.err = null; rendre(); break;
+      case 'ct-enregistrer': {
+        const e = m.edit; if (!e) { break; }
+        if (!String(e.nom || '').trim() || !String(e.tel || '').trim() || !String(e.email || '').trim()) { m.err = 'Il faut le nom, le téléphone et l’e-mail du contact.'; rendre(); break; }
+        ctAppel({ id: e.id || 0, nom: e.nom, tel: e.tel, email: e.email, langue: e.langue || 'fr', note: e.note || '' }, e.id ? 'Contact modifié.' : 'Contact ajouté.'); break;
+      }
+      case 'ct-retirer': m.retirer = +id; m.edit = null; rendre(); break;
+      case 'ct-retirer-non': m.retirer = 0; rendre(); break;
+      case 'ct-retirer-ok': ctAppel({ id: +id, supprimer: true }, 'Contact retiré.'); break;
+      case 'ct-retour': st.mo = { type: 'email', id: m.retour, contact: 0 }; rendre(); break;
+      case 'lot-fermer': st.lot = 0; rendre(); break;
+      case 'lot-lu': { const id_ = st.lot; st.mo = { type: 'confirmer', titre: 'Prendre connaissance du changement de prix', texte: 'TF Buddy note, à votre nom, que vous avez vu ces nouveaux prix. Les prix eux-mêmes ne changent pas.', bouton: 'J’ai pris connaissance', faire: () => ecrire('lot-lu', { id: id_ }, 'Changement de prix : pris connaissance.', () => R.lot(id_, true)) }; rendre(); break; }
       case 'email-ok': ecrire('email', { id: m.id, contact: m.contact }, 'La commande est partie par e-mail.', () => R.commandes(true)); break;
       case 'suivi': st.suivi = st.suivi === +id ? null : +id; rendre(); if (st.suivi) { R.execution(st.suivi); } break;
       case 'k-archiver': { const k = (st.D.commandes.complements || []).find(x => x.id === +id) || {}; st.mo = { type: 'confirmer', titre: 'Archiver la commande complémentaire', texte: `La commande complémentaire ${esc(k.cle || '')} de ${esc(k.fournisseur || 'votre fournisseur')} sort de la liste.`, bouton: 'Archiver', danger: true, faire: () => ecrire('complement-archiver', { id: +id }, 'Commande complémentaire archivée.', () => R.commandes(true)) }; rendre(); break; }
@@ -742,7 +831,7 @@
       case 'nfChercher': nfAppel('fournisseur-tva', { tva: m.nf.tva }, 'tva'); break;
       case 'nfCreer': nfAppel('fournisseur-libre', { tva: m.nf.tva, nom: m.nf.nom, rue: m.nf.rue, numero: m.nf.numero, cp: m.nf.cp, ville: m.nf.ville, email: m.nf.email, tel: m.nf.tel }, 'creer'); break;
       case 'libre-ok': ecrire('livraison-libre', { fournisseur: +m.f || 0, date: m.date, lignes: m.lignes.filter(l => l.matiere).map(l => ({ matiere: +l.matiere, fournisseur: +l.fournisseur || 0, date: l.date, unite: +l.unite || 0, colis: +l.colis, taille: +l.taille, prix: l.prix === '' ? null : +l.prix, commentaire: l.commentaire })) },
-        d => 'Livraison libre enregistrée (' + d.lignes + ' ' + pl(d.lignes, 'ligne', 'lignes') + ') : le stock est à jour.', () => { delete st.D.stock; }); break;
+        d => 'Livraison libre enregistrée : ' + d.lignes + ' ' + pl(d.lignes, 'ligne', 'lignes') + (d.fournisseurs ? ' chez ' + d.fournisseurs + ' ' + pl(d.fournisseurs, 'fournisseur', 'fournisseurs') : '') + ' ; le stock est à jour.', () => { delete st.D.stock; }); break;
       // Reçues.
       case 'detail': st.detail = st.detail === +id ? null : +id; rendre(); if (st.detail) { R.livree(st.detail); } break;
       case 'reclamer': if (st.aller) { st.aller('reclamation', { matiere: +id, livraison: +v }); } break;
@@ -751,7 +840,7 @@
       case 'dem-cloturer': st.mo = { type: 'confirmer', titre: 'Clôturer la demande d’achat', texte: 'La demande passe « réalisée » dans TF Buddy et sort de la liste. Rien n’est commandé.', bouton: 'Clôturer', faire: () => ecrire('demande-cloturer', { id: +id }, 'Demande d’achat clôturée.', () => R.commandes(true)) }; rendre(); break;
       case 'cloturer-vieilles': { const n = st.D.commandes ? st.D.commandes.vieilles : 0; st.mo = { type: 'confirmer', titre: 'Clôturer les demandes de plus d’un mois', texte: `${n} ${pl(n, 'demande d’achat en attente depuis plus de 30 jours passe', 'demandes d’achat en attente depuis plus de 30 jours passent')} « réalisée${n > 1 ? 's' : ''} » dans TF Buddy. Rien n’est commandé.`, bouton: 'Clôturer ' + n, faire: () => ecrire('demandes-cloturer', {}, d => d.cloturees + ' ' + pl(d.cloturees, 'demande clôturée', 'demandes clôturées') + (d.restantes ? ', ' + d.restantes + ' refusée(s) par TF Buddy' : '') + '.', () => R.commandes(true)) }; rendre(); break; }
       // Nouvelle commande.
-      case 'colis': { const D = st.D[cleBesoin()], l = D && D.lignes.find(x => x.id === +id); if (!l) { break; } st.nv.colis[l.id] = Math.max(0, nvColis(l) + (+v)); rendre(); break; }
+      case 'colis': { const D = st.D[cleBesoin()], l = D && D.lignes.find(x => x.id === +id); if (!l) { break; } st.nv.colis[l.id] = Math.min(l.plafond != null ? l.plafond : Infinity, Math.max(0, nvColis(l) + (+v))); rendre(); break; }
       case 'nv-tout': st.nv.tout = !st.nv.tout; rendre(); break;
       case 'nv-sans-demande': Object.assign(st.nv, { demande: 0, colis: {} }); rendre(); R.besoin(); break;
       case 'nv-commander': case 'nv-demande': {
@@ -768,6 +857,7 @@
       case 'minimum': { const l = st.D.stock.lignes.find(x => x.id === +id); st.mo = { type: 'minimum', id: +id, v: l && l.etat !== 'faux' ? l.mini : '' }; rendre(); break; }
       case 'minimum-ok': ecrire('minimum', { matiere: m.id, minimum: +m.v }, 'Minimum enregistré.', () => R.stock(true)); break;
       case 'invMode': st.inv.mode = v; invGarder(); rendre(); break;
+      case 'invColis': { const k = st.D.stock && st.D.stock.colis && st.D.stock.colis[id]; if (!k) { break; } const c = st.inv.comptes[id]; st.inv.comptes[id] = Math.round(((c != null && c !== '' ? +c : 0) + k.taille) * 1000) / 1000; invGarder(); rendre(); break; }
       case 'invCat': { const c = invCats(st.D.stock), i = c.indexOf(st.inv.cat) + (+v); if (c[i]) { st.inv.cat = c[i]; invGarder(); rendre(); window.scrollTo(0, 0); } break; }
       case 'invRaz': st.D.stock.lignes.filter(l => l.cat === st.inv.cat).forEach(l => { delete st.inv.comptes[l.id]; }); invGarder(); rendre(); break;
       case 'invToutRaz': st.mo = { type: 'confirmer', titre: 'Tout effacer', texte: 'Les quantités comptées et les codes scannés sur cet appareil s’effacent. Rien n’est envoyé à TF Buddy.', bouton: 'Tout effacer', danger: true, faire: () => { Object.assign(st.inv, { comptes: {}, codes: [], lus: null, inconnus: [] }); invGarder(); st.mo = null; rendre(); } }; rendre(); break;
@@ -815,21 +905,25 @@
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ;
     if (t.id === 'ach-q') { st.q = t.value; rendre(); return; }
+    // La recherche de l'inventaire se rend à la frappe ; son « change » (au remplacement du champ) ne rend pas une seconde fois.
+    if (t.id === 'ach-iq') { if (ev.type === 'input') { st.iq = t.value; rendre(); } return; }
     if (!c) { return; }
     const val = t.value, m = st.mo, change = ev.type === 'change';
     switch (c) {
       case 'four': st.four = val; rendre(); break;
+      case 'src': st.src = val; rendre(); break;
+      case 'ctNom': case 'ctTel': case 'ctEmail': case 'ctLangue': case 'ctNote': if (m && m.edit) { m.edit[{ ctNom: 'nom', ctTel: 'tel', ctEmail: 'email', ctLangue: 'langue', ctNote: 'note' }[c]] = val; } break;
       case 'tarF': if (change) { st.tarF = +val; st.tarVue = null; st.evo = null; rendre(); R.tarifs(st.tarF); } break;
       case 'quand': if (st.rec) { st.rec.quand = val; } break;
       case 'livre': if (change && st.rec && val !== '') { st.rec.livres[t.dataset.id] = Math.max(0, Math.round(+val)); rendre(); } break;
       case 'prix': if (change && st.rec && val !== '' && +val >= 0) { st.rec.prix[t.dataset.id] = Math.round(+val * 100) / 100; rendre(); } break;
       case 'matF': if (change) { st.matF = +val || 0; st.nR = 50; st.detail = null; rendre(); R.commandes(true); } break;
-      case 'colis': if (change && val !== '') { st.nv.colis[+t.dataset.id] = Math.max(0, Math.round(+val)); rendre(); } break;
+      case 'colis': if (change && val !== '') { const D = st.D[cleBesoin()], l = D && D.lignes.find(x => x.id === +t.dataset.id); st.nv.colis[+t.dataset.id] = Math.min(l && l.plafond != null ? l.plafond : Infinity, Math.max(0, Math.round(+val))); rendre(); } break;
       case 'nvF': if (change) { Object.assign(st.nv, { f: +val, colis: {}, date: '', tout: false }); rendre(); R.besoin(); } break;
       case 'nvDate': st.nv.date = val; rendre(); break;
-      case 'nvJours': if (change && +val >= 1) { Object.assign(st.nv, { jours: Math.min(60, Math.round(+val)), colis: {} }); rendre(); R.besoin(); } break;
+      case 'nvJours': if (change && +val >= 1) { Object.assign(st.nv, { jours: Math.min(JOURS_MAX, Math.round(+val)), colis: {} }); rendre(); R.besoin(); } break;
       case 'nvDebut': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { Object.assign(st.nv, { debut: val, colis: {} }); rendre(); R.besoin(); } break;
-      case 'nvVentes': Object.assign(st.nv, { ventes: +val, colis: {} }); rendre(); R.besoin(); break;
+      case 'nvVentes': if (change && +val > 0) { Object.assign(st.nv, { ventes: Math.min(VENTES[1], Math.max(VENTES[0], Math.round(+val / 5) * 5)), colis: {} }); rendre(); R.besoin(); } break;
       case 'invCat': st.inv.cat = val; invGarder(); rendre(); break;
       case 'compte': { if (val === '') { delete st.inv.comptes[t.dataset.id]; } else if (+val >= 0) { st.inv.comptes[t.dataset.id] = +val; } invGarder(); if (change) { rendre(); } break; }
       case 'photoCode': if (t.files && t.files[0]) { codeDePhoto(t.files[0]); } break;
@@ -914,7 +1008,7 @@
       st.api = o.apiBase || st.api; st.aller = o.aller || st.aller; st.onCompte = o.onCompte || st.onCompte; st.onOnglet = o.onOnglet || st.onOnglet;
       const page = PAGES.includes(o.page) ? o.page : 'matieres', neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, q: '', four: '', ouv: {}, plus: {}, tarF: 0, rec: null, detail: null, nv: null, inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, q: '', four: '', ouv: {}, plus: {}, tarF: 0, rec: null, detail: null, nv: null, inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null, src: '', lot: 0, lotF: 0, iq: '' });
         st.el = document.createElement('div'); st.el.className = 'ach-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
       }
@@ -924,6 +1018,8 @@
       // Depuis l'Opérationnel ou Nouvelle commande : le filtre du stock à ouvrir.
       if (o.intention && o.intention.filtre) { st.stF = o.intention.filtre; }
       if (o.intention && o.intention.onglet && L.includes(o.intention.onglet)) { onglet = o.intention.onglet; }
+      // Depuis la notification « nouveaux prix » (barre du haut) : le changement de prix, dans Tarifs.
+      if (o.intention && +o.intention.lot > 0) { st.lot = +o.intention.lot; st.lotF = 0; }
       if (page !== st.page || onglet !== st.onglet) { st.msg = null; st.mo = null; st.q = ''; }
       st.page = page; st.onglet = onglet;
       if (st.onOnglet) { st.onOnglet(onglet); }
