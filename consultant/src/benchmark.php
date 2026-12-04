@@ -1082,6 +1082,22 @@ function ep_benchmark_magasin(): array
  * Le concurrent est créé s'il n'existe pas ; l'observation est celle du jour « Relevé terrain »
  * (une par concurrent et par jour) ; l'item est relu pour confirmer qu'il est entré.
  */
+/**
+ * Le type d'un concurrent, dans la liste du panel TF Buddy (bakery, confectionery, market, other ; 04/12/2026, audit E :
+ * le relevé terrain écrivait « Artisan », « GMS », « Chaîne », que le panel ne connaît pas). Les anciens mots sont repris.
+ */
+function benchmarkTypePanel(string $t): string
+{
+    $t = mb_strtolower(trim($t));
+    if (in_array($t, ['bakery', 'confectionery', 'market', 'other'], true)) { return $t; }
+    return match (true) {
+        in_array($t, ['gms', 'supermarché', 'supermarche'], true) => 'market',
+        in_array($t, ['chaîne', 'chaine', 'autre', 'station'], true) => 'other',
+        in_array($t, ['pâtisserie', 'patisserie', 'confiserie'], true) => 'confectionery',
+        default => 'bakery',
+    };
+}
+
 function wr_benchmark_releve(): array
 {
     $b = body();
@@ -1097,7 +1113,7 @@ function wr_benchmark_releve(): array
         if ($cn === '') { http_response_code(400); return ['ok' => false, 'error' => 'concurrent requis']; }
         foreach ((array) BenchmarkApi::concurrents($shop) as $x) { if (benchmarkNomCle((string) ($x['name'] ?? '')) === benchmarkNomCle($cn)) { $cid = (int) $x['id']; } }
         if ($cid <= 0) {
-            $cid = (int) BenchmarkApi::creerConcurrent($shop, array_filter(['name' => mb_substr($cn, 0, 120), 'type' => mb_substr((string) ($c['type'] ?? 'Artisan'), 0, 40),
+            $cid = (int) BenchmarkApi::creerConcurrent($shop, array_filter(['name' => mb_substr($cn, 0, 120), 'type' => benchmarkTypePanel((string) ($c['type'] ?? '')),
                 'city' => mb_substr((string) ($c['ville'] ?? ''), 0, 80), 'distance_km' => isset($c['distance']) && $c['distance'] !== '' ? (float) $c['distance'] : null,
                 'notes' => trim(benchmarkCpNote((string) ($c['ville'] ?? ''), (string) ($c['cp'] ?? '')), ' ·'), 'is_active' => true], fn ($v) => $v !== null && $v !== ''));
             if ($cid <= 1) { foreach ((array) BenchmarkApi::concurrents($shop) as $x) { if (benchmarkNomCle((string) ($x['name'] ?? '')) === benchmarkNomCle($cn)) { $cid = (int) $x['id']; } } }

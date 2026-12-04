@@ -203,6 +203,7 @@ require __DIR__ . '/../../../panel/src/production_tfb.php';            // Produc
 require __DIR__ . '/../../../panel/src/preparation_tfb.php';           // Commandes › Préparation et Nouvelle commande, lues et écrites dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/rapports_tfb.php';              // Les chiffres › Rapports : rapports de ventes et objectifs, lus dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/personnel_tfb.php';             // Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches en retard, dans TF Buddy (03/12/2026)
+require __DIR__ . '/../../../panel/src/concurrents_tfb.php';           // Vendre › Concurrence › Gérer les concurrents : corriger, désactiver, supprimer, dans TF Buddy (04/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_tfb.php';              // Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/campagnes_tfb.php';             // Mon marketing · Campagnes locales, Mon catalogue · Supports marketing, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se former et aide › Assistance : demandes, consultants, réunions, dans TF Buddy (03/12/2026)
@@ -522,6 +523,8 @@ function route(string $method, string $path): mixed
     if (($c = rptRoute($method, $path)) !== null) { return $c; }
     // Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard (03/12/2026, panel/src/personnel_tfb.php).
     if (($c = pstRoute($method, $path)) !== null) { return $c; }
+    // Vendre › Concurrence › Gérer les concurrents (04/12/2026, panel/src/concurrents_tfb.php).
+    if (($c = cnqRoute($method, $path)) !== null) { return $c; }
     // Marketing › Boutique en ligne (03/12/2026, panel/src/boutique_tfb.php) : le webshop du magasin, avec son compte TF Buddy.
     if (($c = btqRoute($method, $path)) !== null) { return $c; }
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, panel/src/campagnes_tfb.php).
