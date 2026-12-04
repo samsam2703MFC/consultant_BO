@@ -39,7 +39,7 @@ function bancLivDepart(): array
     $liens = [[70, 40, 5], [71, 41, 6], [72, 42, 8], [73, 43, 9], [74, 44, 10], [75, 46, 7]];
     return [
         'n' => 200, 'depot' => 'Chaussée de Bruxelles 120, 6041 Gosselies',
-        'routes' => [$route(1, 'Midi · Gosselies – Charleroi', '#2f6690', 'Camionnette 1', 'Kevin', '11:15', [1, 2, 3, 4, 5], true, [5, 6, 7, 8], 40, '6000, 6001, 6040, 6041'),
+        'routes' => [['depot_address' => 'Chaussée de Bruxelles 120, 6041 Gosselies'] + $route(1, 'Midi · Gosselies – Charleroi', '#2f6690', 'Camionnette 1', 'Kevin', '11:15', [1, 2, 3, 4, 5], true, [5, 6, 7, 8], 40, '6000, 6001, 6040, 6041'),
             $route(2, 'Matin · Jumet', '#3f7d4e', 'Camionnette 2', '', '08:30', [1, 2, 4], true, [9], 20, '6040'),
             $route(3, 'Vendredi · Courcelles', '#c8692b', '', '', '11:00', [5], false, [], null, '6180')],
         'sites' => [$site(5, 'Lunchroom', 'bd Tirou 45', '6000', 'Charleroi', 5, 40), $site(6, 'Zoning, salle 2', 'rue de la Station 14', '6040', 'Jumet', 5, 41),
@@ -77,7 +77,10 @@ function bancLivJour(array $E, string $date): array
         if (!$r['active'] || !in_array($j, $r['weekdays'], true) || $ferme((int) $r['id'])) { continue; }
         foreach ($r['site_ids'] as $k => $s) {
             $nb = max(1, (9 - 2 * $k + $j) % 10);
-            for ($i = 0; $i < $nb; $i++) { $id = 70000 + $n + (int) $r['id'] * 40 + $k * 10 + $i; $A[] = ['id' => $id, 'id_shop' => 3, 'id_order' => $id, 'route_id' => (int) $r['id'], 'site_id' => $s, 'pick_up_datetime' => $date . ' 12:00:00']; }
+            // L'heure de retrait varie d'une commande à l'autre ; la première du deuxième arrêt a changé de date depuis son
+            // affectation (`stale`, « date de commande modifiée » au panel) : la feuille de route le dit (04/12/2026, audit fonctionnel, part 3).
+            for ($i = 0; $i < $nb; $i++) { $id = 70000 + $n + (int) $r['id'] * 40 + $k * 10 + $i; $A[] = ['id' => $id, 'id_shop' => 3, 'id_order' => $id, 'route_id' => (int) $r['id'], 'site_id' => $s,
+                'pick_up_datetime' => $date . ' ' . ['12:00', '11:45', '12:30'][$i % 3] . ':00'] + ($k === 1 && $i === 0 ? ['stale' => true] : []); }
         }
     }
     foreach ([[40, 5], [41, 6]] as $k => [$bureau, $site]) {
