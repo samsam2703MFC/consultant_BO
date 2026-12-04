@@ -30,6 +30,12 @@ class ComplaintController extends BaseController
     public function overview()
     {
         $data['complaints'] = $this->complaintService->getComplaints();
+        // [454] Audit UX A-47 : ?client= (lien depuis la fiche client) — seulement les réclamations de ce client.
+        if (ctype_digit((string) ($_GET['client'] ?? ''))) {
+            $clientId = (int) $_GET['client'];
+            $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (int) ($c['id_customer'] ?? 0) === $clientId));
+            $data['client_filter'] = ['id' => $clientId, 'name' => $data['complaints'][0]['customer_name'] ?? ('#' . $clientId)];
+        }
         $data['next_shipping'] = $this->complaintService->getNextShippingDates();
         // [243] Przełącznik « Lista / Wykres » : dane osi czasu (błąd nie blokuje listy).
         try {
@@ -40,19 +46,6 @@ class ComplaintController extends BaseController
         }
 
         $this->view('/client/complaint/overview', $data);
-    }
-
-    public function pendingOverview()
-    {
-        $data['pending_products'] = $this->complaintService->getPendingProducts();
-        $this->view('/client/complaint/pending_products', $data);
-    }
-
-    public function pendingShipmentOverview()
-    {
-        $data['pending_complaints'] = $this->complaintService->getPendingShipment();
-
-        $this->view('/client/complaint/pending_shipment', $data);
     }
 
     public function realisation($id)
@@ -66,7 +59,7 @@ class ComplaintController extends BaseController
             }, default: false);
 
             if ($success) {
-                header('Location: ' . ROOT . '/client-complaints/pending-products');
+                header('Location: ' . ROOT . '/client-complaints/to-ship');
                 exit;
             }
         }

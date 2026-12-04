@@ -29,7 +29,16 @@ class ClientSpaceController extends BaseController
         $settings = $this->space->settings($id);
         $tab = in_array($_GET['tab'] ?? '', ['docs', 'goal', 'messages'], true) ? $_GET['tab'] : ($settings['docs'] ? 'docs' : 'goal');
         $data = ['client' => $client, 'settings' => $settings, 'tab' => $tab];
-        if ($tab === 'messages') $data['messages'] = $this->messages->log($id, $_GET);
+        if ($tab === 'messages') {
+            // [454] Audyt UX A-14 : jeden dziennik wysyłek (Komunikacja › Historia wiadomości) ; zakładka prowadzi do niego z
+            // filtrem klienta. Bez prawa « Komunikacja » : ten sam dziennik tutaj, z ustalonym klientem (bez zmiany uprawnień).
+            if (\App\Core\Web\PageAccess::visible('/communication/messages')) {
+                $query = array_intersect_key($_GET, array_flip(['channel', 'period', 'status']));
+                header('Location: ' . ROOT . '/communication/messages?' . http_build_query(['client' => $id] + $query));
+                exit;
+            }
+            $data['messages'] = $this->messages->log($id, $_GET);
+        }
         if ($tab === 'docs' && $settings['docs']) $data['docs'] = $this->space->documents($id, $_GET);
         if ($tab === 'goal' && $settings['goal']) {
             $data['goal'] = $this->space->goal($id, (string) ($_GET['month'] ?? $this->space->defaultMonth()), (string) ($_GET['source'] ?? 'wdt'));

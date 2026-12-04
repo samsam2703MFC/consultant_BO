@@ -162,7 +162,7 @@ final class PageTabs
         'composition' => ['label' => 'Skład i etykiety', 'section' => 'Produkt', 'icon' => 'bi-card-checklist', 'tabs' => [
             ['/materials/nutritional-values', 'Wartości odżywcze', 'bi-heart-pulse'],
             ['/settings/languages', 'Języki etykiet', 'bi-translate'],
-            ['/allergens/aliases', 'Alergeny (nazwy)', 'bi-exclamation-diamond'],
+            ['/allergens/aliases', 'Nazwy alergenów i surowców', 'bi-exclamation-diamond'],  // [454] jedna strona aliasów (A-17)
         ]],
         // Opakowania : kartony i palety, paleta mieszana, wagi produktów.
         'packaging' => ['label' => 'Opakowania', 'section' => 'Produkt', 'icon' => 'bi-recycle', 'tabs' => [
@@ -196,8 +196,6 @@ final class PageTabs
         'complaints' => ['label' => 'Reklamacje i zwroty', 'section' => 'Sprzedaż', 'icon' => 'bi-arrow-counterclockwise', 'tabs' => [
             ['/franchise-complaints', 'Reklamacje', 'bi-exclamation-triangle'],
             ['/client-complaints/to-ship', 'Zwroty do wysłania', 'bi-box-arrow-up'],
-            ['/client-complaints/pending-products', 'Oczekujące produkty', 'bi-hourglass-split'],
-            ['/client-complaints/pending-shipment', 'Oczekujące zwroty (wysyłka)', 'bi-truck'],
             ['/client-complaints/picking-list', 'Listy kompletacyjne', 'bi-list-check'],
             ['/client-complaints/shipping-documents', 'Dokumenty zwrotów', 'bi-file-earmark-text'],
         ]],

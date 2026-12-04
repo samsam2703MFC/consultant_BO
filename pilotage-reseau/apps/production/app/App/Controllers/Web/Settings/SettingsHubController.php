@@ -14,7 +14,7 @@ class SettingsHubController extends BaseController
     /** karta => [ikona, opis, [ścieżka, etykieta, ikona, opis]] */
     private const CARDS = [
         'System' => ['bi-gear', 'Poczta, stopki e-maili, SMS, KSeF, dostęp API, asystent AI', [
-            ['/communication/email-settings', 'Konto wysyłkowe ERP', 'bi-envelope-at', 'Serwer poczty, z którego wychodzą dokumenty i przypomnienia'],
+            ['/communication/email-settings', 'Skrzynki firmowe (wysyłka dokumentów)', 'bi-envelope-at', 'Serwer poczty, z którego wychodzą dokumenty i przypomnienia'],
             ['/settings/mail-footers', 'Stopki e-maili i tłumacz', 'bi-translate', 'Stopka firmy w językach klientów, tłumacz DeepL (Poczta, Komunikacja)'],
             ['/settings/sms', 'SMS (SMSAPI)', 'bi-chat-dots', 'Bramka SMS jak w CRM : token, nadawca, SMS próbny, ostatnie SMS-y'],
             ['/settings/ksef', 'KSeF', 'bi-file-earmark-check', 'Certyfikat, środowisko, wysyłka faktur'],

@@ -78,7 +78,7 @@
                             <?php if(!empty($errors)):?>
                                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                                     <strong>Błąd!</strong> <?=implode("<br>", $errors)?>
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -122,6 +122,8 @@
                                         </div>
                                     </div>
                                 </div>
+                                <?php /* [454] A-25 : le statut est déjà dans la frise ; la carte ne sert que sans frise. */ ?>
+                                <?php if (empty($timeline)): ?>
                                 <div class="col-md-4">
                                     <div class="card bg-light">
                                         <div class="card-body">
@@ -134,6 +136,7 @@
                                         </div>
                                     </div>
                                 </div>
+                                <?php endif; ?>
                             </div>
 
                             <!-- Order Details -->
@@ -292,12 +295,12 @@
                                                     </h6>
                                                     <div class="row align-items-end">
                                                         <div class="col-md-5">
-                                                            <label class="form-label fw-bold">Wyszukaj produkt</label>
+                                                            <label class="form-label fw-bold" for="productSearchInput">Wyszukaj produkt</label>
                                                             <div class="product-search-wrapper position-relative">
                                                                 <input type="text"
                                                                        class="form-control"
                                                                        id="productSearchInput"
-                                                                       placeholder="🔍 Wpisz SKU lub nazwę produktu..."
+                                                                       placeholder="Wpisz SKU lub nazwę produktu…"
                                                                        autocomplete="off">
                                                                 <div id="searchResults" class="search-results-dropdown"></div>
                                                                 <small class="text-muted">
@@ -331,12 +334,12 @@
                                                             </div>
                                                         </div>
                                                         <div class="col-md-2">
-                                                            <label class="form-label fw-bold">Ilość</label>
+                                                            <label class="form-label fw-bold" for="quantityInput">Ilość</label>
                                                             <input type="number" placeholder="1" class="form-control"
                                                                    id="quantityInput" min="1" step="1" value="1">
                                                         </div>
                                                         <div class="col-md-3">
-                                                            <label class="form-label fw-bold">Cena jednostkowa</label>
+                                                            <label class="form-label fw-bold" for="priceDisplay">Cena jednostkowa</label>
                                                             <div class="input-group">
                                                                 <input type="text" placeholder="0,00" id="priceDisplay"
                                                                        class="form-control" readonly>
@@ -358,7 +361,7 @@
                                                                     <strong>Wybrany produkt:</strong>
                                                                     <span id="selectedProductDisplay"></span>
                                                                 </div>
-                                                                <button type="button" class="btn-close btn-sm" onclick="clearProductSelection()"></button>
+                                                                <button type="button" class="btn-close btn-sm" onclick="clearProductSelection()" aria-label="Wyczyść wybrany produkt"></button>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -933,7 +936,7 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
         alert.role = 'alert';
         alert.innerHTML = `
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
         `;
 
         container.appendChild(alert);

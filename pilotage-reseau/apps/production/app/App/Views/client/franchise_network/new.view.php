@@ -10,7 +10,7 @@
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?= ROOT ?>/dashboard">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="<?= ROOT ?>/client-franchise-networks">Sieci franczyzowe</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Nowa sieć franczyzowa</li>
                     </ol>
                 </nav>
@@ -32,44 +32,35 @@
                     </div>
                 <?php endif; ?>
 
-                <form method="POST" autocomplete="off">
-                    <div class="row mb-3">
-                        <label for="name" class="col-sm-2 col-form-label">Nazwa *</label>
-                        <div class="col-sm-10">
-                            <input type="text" name="name" id="name" class="form-control"
+                <form method="POST" autocomplete="off" class="col-12 col-lg-8 offset-lg-2">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nazwa *</label>
+                        <input type="text" name="name" id="name" class="form-control"
                                    value="<?= old_value('name') ?>" required>
-                        </div>
                     </div>
 
-                    <div class="row mb-3">
-                        <label for="contact_email" class="col-sm-2 col-form-label">Email kontaktowy</label>
-                        <div class="col-sm-10">
-                            <input type="email" name="contact_email" id="contact_email" class="form-control"
+                    <div class="mb-3">
+                        <label for="contact_email" class="form-label">Email kontaktowy</label>
+                        <input type="email" name="contact_email" id="contact_email" class="form-control"
                                    value="<?= old_value('contact_email') ?>">
-                        </div>
                     </div>
 
-                    <div class="row mb-3">
-                        <label for="contact_phone" class="col-sm-2 col-form-label">Telefon kontaktowy</label>
-                        <div class="col-sm-10">
-                            <input type="text" name="contact_phone" id="contact_phone" class="form-control"
+                    <div class="mb-3">
+                        <label for="contact_phone" class="form-label">Telefon kontaktowy</label>
+                        <input type="text" name="contact_phone" id="contact_phone" class="form-control"
                                    value="<?= old_value('contact_phone') ?>">
-                        </div>
                     </div>
 
-                    <div class="row mb-3">
-                        <label for="code" class="col-sm-2 col-form-label">Kod *</label>
-                        <div class="col-sm-10">
-                            <input type="text" name="code" id="code" class="form-control"
-                                   value="<?= old_value('code') ?>" readonly required>
-                        </div>
+                    <div class="mb-3">
+                        <label for="code" class="form-label">Kod *</label>
+                        <input type="text" name="code" id="code" class="form-control"
+                                   value="<?= old_value('code') ?>" readonly required aria-describedby="code-help">
+                        <div class="form-text" id="code-help">Kod tworzy się z nazwy.</div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-sm-12">
-                            <button type="submit" class="btn btn-primary">Zapisz</button>
-                            <a href="<?= ROOT ?>/client-franchise-networks" class="btn btn-secondary float-end">Anuluj</a>
-                        </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Zapisz</button>
+                        <a href="<?= ROOT ?>/client-franchise-networks" class="btn btn-secondary">Anuluj</a>
                     </div>
                 </form>
             </div>
