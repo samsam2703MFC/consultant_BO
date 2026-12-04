@@ -452,8 +452,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       unitaire (`achVariation`).
     - Les autres points (« Différent », « Confort » ; `autres/<n°>-<part>.md`, « À décider » dans `LISEZMOI.md`) :
       Mon équipe (`equipe*.php`) écrit avec le compte du magasin seul ; les conditions d'une entreprise (différé,
-      remise) par `PATCH /panel/shops/{s}/b2b/clients/{id}`, le délai par `/clients/{id}` ; Peppol ne compte plus dans
-      `pclManques` ; une remise d'offre de type 0 est en euros (`ocTypeRemise`) ; l'en-tête des documents composés au
+      remise) par `PATCH /panel/shops/{s}/b2b/clients/{id}`, le délai par `/clients/{id}` ; un identifiant Peppol absent ne
+      compte plus dans `pclManques` (sa forme, si) ; une remise d'offre de type 0 est en euros (`ocTypeRemise`) ; l'en-tête des documents composés au
       nom commercial (`representative_name`, `consignor_*`, `doc_magasin.php`) ; `svH` suit `ventesGardeValable`.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
