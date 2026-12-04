@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageCountAuto } from './PageCountAuto'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -524,7 +525,6 @@ function NewCatalogue({
   const [choisies, setChoisies] = useState<number[]>([])
   const [campaign, setCampaign] = useState<number | null>(null)
   const [title, setTitle] = useState('')
-  const [pageCount, setPageCount] = useState<CataloguePageCount>(8)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -552,7 +552,8 @@ function NewCatalogue({
     try {
       const created = await api.createCatalogue({
         title: title.trim() || suggestion,
-        ...(leaflet ? { support } : { pageCount }),
+        // Le nombre de pages se calcule d'après les catégories cochées (02/12/2026) : rien à envoyer.
+        ...(leaflet ? { support } : {}),
         source: kind === 'choix' ? { kind } : kind === 'gamme' ? { kind, ref: choisies.length === 1 ? choisies[0] : choisies } : { kind, ref: campaign ?? 0 },
       })
       onCreated(created.id)
@@ -696,8 +697,10 @@ function NewCatalogue({
           ) : null}
           {leaflet ? null : (
             <div className="catv-field">
-              <span>Nombre de pages · dont 4 de la marque</span>
-              <PageCountChoice value={pageCount} onChange={setPageCount} />
+              <span>Nombre de pages</span>
+              <span className="catv-sub" title="Les 4 pages de la marque + les pages des catégories cochées, arrondi au nombre pair supérieur. Il peut se fixer ensuite.">
+                Calculé d’après les catégories cochées : 8 à 16, par 2
+              </span>
             </div>
           )}
           <label className="catv-field catv-field--grow">
@@ -809,10 +812,13 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
     window.scrollTo({ top: 0 })
   }
 
-  /** « ↻ Relire le webshop » : 0 = lecture gardée (30 min), puis chaque clic relit l'ERP. */
+  /**
+   * « ↻ Recharger » : tout est lu en direct dans l'ERP (02/12/2026, plus de lecture gardée) ; le bouton relit le webshop
+   * et recompose l'aperçu sans quitter l'écran (un prix ou une promotion changés pendant qu'il est ouvert).
+   */
   const [reread, setReread] = useState(0)
   const webshop = useAsync(
-    () => api.getWebshopProducts(cat.owner === 'boutique' && cat.shop ? [cat.shop.id] : cat.shopIds, reread > 0),
+    () => api.getWebshopProducts(cat.owner === 'boutique' && cat.shop ? [cat.shop.id] : cat.shopIds),
     [cat.shopIds.join(','), cat.owner, reread],
   )
   // Le webshop relu : l'aperçu se recompose avec les produits, prix et promotions à jour.
@@ -1228,9 +1234,9 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
           className="btn btn--sm catv-reread"
           disabled={webshop.loading}
           onClick={() => setReread((n) => n + 1)}
-          title={`Relit tout de suite le webshop (produits, catégories, prix, photos, gammes et promotions) au lieu de la lecture gardée 30 minutes.${readAtLabel ? ` Dernière lecture : ${readAtLabel}.` : ''}`}
+          title={`Relit le webshop (produits, catégories, prix, photos, gammes et promotions) et recompose l’aperçu. Tout est lu en direct dans l’ERP, sans copie gardée.${readAtLabel ? ` Dernière lecture : ${readAtLabel}.` : ''}`}
         >
-          {webshop.loading ? 'Lecture…' : '↻ Relire le webshop'}
+          {webshop.loading ? 'Lecture…' : '↻ Recharger'}
         </button>
       </div>
       {webshop.loading ? <p className="muted">Lecture du webshop…</p> : null}
@@ -1240,6 +1246,7 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
           Webshop de {s.name} illisible : {s.error}
         </p>
       ))}
+      {webshop.data?.gammesError ? <p className="catv-warn">Gammes de TFBuddy illisibles : {webshop.data.gammesError}</p> : null}
       <div className="catv-products">
         {[...groups.entries()].map(([group, entries]) => {
           const sellable = entries.filter(({ product }) => product !== null)
@@ -1537,7 +1544,9 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
                 pages 3 à {docPages.length - 2} · {productsShown} produits
               </span>
             ) : null}
-            <PageCountChoice value={cat.pageCount} onChange={setPageCount} disabled={save.status === 'saving'} />
+            <PageCountAuto cat={cat} onChange={(patch) => change(patch)} disabled={save.status === 'saving'}>
+              <PageCountChoice value={cat.pageCount} onChange={setPageCount} disabled={save.status === 'saving'} />
+            </PageCountAuto>
             <button type="button" className="btn btn--sm" onClick={() => change({ pages: [] })} title={`Une catégorie après l’autre, sur les ${cat.innerPageCount} pages de produits`}>
               Répartir automatiquement
             </button>

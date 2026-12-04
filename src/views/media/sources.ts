@@ -54,37 +54,36 @@ export const SOURCE_LABEL: Record<ImageSource, string> = {
   design: 'Illustrations',
 }
 
-let catalogue: Promise<api.WebshopCatalogue> | null = null
-
-/** Le catalogue du webshop, lu une fois par session d'écran (Social garde 30 min de cache). */
+/**
+ * Le catalogue du webshop, relu EN DIRECT à chaque ouverture (02/12/2026, client : « dans les catalogues, seulement du
+ * direct API ») : ni copie gardée par l'écran (elle durait jusqu'au rechargement de la page), ni la lecture de 30 minutes
+ * de Social (`forcer`). Une photo retirée ou changée dans le webshop ne s'affiche plus dans la médiathèque.
+ */
 function webshopCatalogue(): Promise<api.WebshopCatalogue> {
-  catalogue ??= api.getWebshopCatalogue().catch((cause: unknown) => {
-    catalogue = null
-    throw cause
-  })
-  return catalogue
+  return api.getWebshopCatalogue()
 }
 
 /** Les produits du webshop, avec leur rayon et leur catégorie. */
 export function webshopProducts(): Promise<WebshopProduct[]> {
-  return webshopCatalogue().then((c) => {
-    const catName = new Map(c.categories.map((k) => [k.id, k.name]))
-    const groupName = new Map(c.groupes.map((g) => [g.id, g.name]))
-    return c.produits.map((p) => ({
-      id: p.id,
-      name: p.name,
-      rayon: p.groupe !== null ? groupName.get(p.groupe) ?? null : null,
-      categorie: p.cat !== null ? catName.get(p.cat) ?? null : null,
-      image: p.image,
-    }))
-  })
+  return webshopCatalogue().then(productsOf)
 }
 
-let webshop: Promise<SourceImage[]> | null = null
+function productsOf(c: api.WebshopCatalogue): WebshopProduct[] {
+  const catName = new Map(c.categories.map((k) => [k.id, k.name]))
+  const groupName = new Map(c.groupes.map((g) => [g.id, g.name]))
+  return c.produits.map((p) => ({
+    id: p.id,
+    name: p.name,
+    rayon: p.groupe !== null ? groupName.get(p.groupe) ?? null : null,
+    categorie: p.cat !== null ? catName.get(p.cat) ?? null : null,
+    image: p.image,
+  }))
+}
 
-/** Les images du catalogue du webshop. */
+/** Les images du catalogue du webshop, lues en direct (une seule lecture pour les produits et leurs rayons). */
 export function webshopImages(): Promise<SourceImage[]> {
-  webshop ??= Promise.all([webshopCatalogue(), webshopProducts()])
+  return webshopCatalogue()
+    .then((c) => [c, productsOf(c)] as const)
     .then(([c, products]) => {
       const groupName = new Map(c.groupes.map((g) => [g.id, g.name]))
       const out: SourceImage[] = []
@@ -105,11 +104,6 @@ export function webshopImages(): Promise<SourceImage[]> {
       }
       return out
     })
-    .catch((cause: unknown) => {
-      webshop = null
-      throw cause
-    })
-  return webshop
 }
 
 interface DsRow {
@@ -129,7 +123,10 @@ declare global {
 
 let design: Promise<SourceImage[]> | null = null
 
-/** Le design system de la marque, tel que Social le charge pour sa médiathèque. */
+/**
+ * Le design system de la marque, tel que Social le charge pour sa médiathèque. Gardé le temps de la page, et c'est voulu :
+ * c'est un script livré avec le module (`ds-catalogue.js`), qui ne change qu'au déploiement — pas une lecture d'API.
+ */
 export function designImages(): Promise<SourceImage[]> {
   design ??= new Promise<DsRow[]>((resolve, reject) => {
     if (Array.isArray(window.DS_ILLUS)) {
@@ -167,7 +164,10 @@ export async function fetchSourceImage(source: Exclude<ImageSource, 'mediatheque
   const target = source === 'webshop' ? api.webshopImageProxyUrl(url) : url
   let response: Response
   try {
-    response = await fetch(target, { credentials: 'same-origin' })
+    // Une photo du webshop se relit chez TFBuddy (le relais de Social la garderait un jour dans le navigateur) : celle
+    // versée dans la médiathèque est celle du webshop aujourd'hui. Les illustrations du design system sont des fichiers
+    // livrés avec le module, qui ne changent qu'au déploiement : le navigateur peut les garder.
+    response = await fetch(target, { credentials: 'same-origin', ...(source === 'webshop' ? { cache: 'no-store' as const } : {}) })
   } catch {
     throw new Error('le serveur de l’image n’a pas répondu')
   }

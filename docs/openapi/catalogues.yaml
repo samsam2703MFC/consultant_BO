@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.28.0
+  version: 1.29.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -64,7 +64,7 @@ info:
     offre absente de `offers` est cochée d'office si elle touche un produit coché. Lues : les quatre
     routes `/api/v1/admin/promotions/{bundles|buy-x-get-y|quantity|scheduled-product-discount}`
     (`status=ACTIVE`, liste puis fiche) et `/api/v1/shops/{id}/scheduled-product-discounts/active`
-    pour la version d'une boutique ; gardées 15 minutes (`mar_catalogue_cache`).
+    pour la version d'une boutique ; gardées 15 minutes avant la v1.28, lues en direct depuis.
 
     v1.7 (17 novembre 2026, client : « ajouter le poids, ajouter les allergènes — obligatoire », avec leur
     explication sur l'avant-dernière page) : un `DocProduct` (et un produit de `catalogue-products`) porte
@@ -210,9 +210,29 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.29 (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API » ; « le catalogue
+    doit s'adapter au nombre de pages des catégories cochées, par paire, car c'est comme ça que ça s'imprime ») :
+    - **En direct** : les produits, gammes, boutiques, promotions et remises programmées sont relus dans l'ERP à chaque
+      requête (plus de lecture gardée 15 à 30 minutes dans `mar_catalogue_cache`, qui n'est plus ni lue ni écrite) ; une
+      même lecture n'est pas refaite dans une requête ; les lectures indépendantes partent ensemble. ERP en échec :
+      l'erreur est rendue (`shops[].error`, `offersError`, nouveau `gammesError` ; alertes `WEBSHOP_UNREADABLE`,
+      `PROMOTIONS_UNREADABLE`, nouvelle `GAMMES_UNREADABLE` au document) avec des listes vides, jamais une ancienne copie ;
+      `readAt` = l'heure de la lecture, null en échec. `relire=1` de `catalogue-products` reste accepté, sans effet.
+    - **Nombre de pages calculé** (catalogue seulement, pas leaflet ni dépliant ; un catalogue imprimé ne bouge pas) :
+      4 pages de la marque + les pages qui portent des produits (selon leur mise en page) + les présentations de gamme +
+      les pages libres de parité d'une présentation, arrondi au nombre PAIR supérieur, 8 au moins, 16 au plus. À chaque
+      `PUT` qui change `products`, `pages`, `shopIds` ou `gammeBlocks` : une catégorie qui manque de place prend sa page,
+      une page qui ne porte plus rien (catégorie décochée, page libre de remplissage) part ; une seule page libre peut
+      rester (parité, 8 pages au moins), celle qui a sa photo d'abord. Au-delà de 16 : 422 `CATALOGUE_PAGES_OVERFLOW`
+      (les catégories ou blocs sans place, un détail chacun) et rien n'est écrit — sauf un catalogue qui débordait déjà
+      (créé d'une grande gamme : il est créé à 16 pages, « Notre sélection » prend le reste) qu'on fait redescendre.
+      `pageCountFixed` (booléen, création et `PUT`, rendu au catalogue) : `true` = « Fixer le nombre de pages », la règle
+      d'avant (`pageCount` choisi, `CATALOGUE_PAGES_NOT_EMPTY`…) ; `false` (défaut) = calculé, un `pageCount` envoyé seul
+      est vérifié puis ignoré (le dashboard d'avant n'est pas cassé, il suit le calcul) ; `false` envoyé recompte aussitôt.
+
     v1.27 (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») : `POST …/order-form/previews?lang=`
     `{title, langs, products, conditions?}` compose le bon tel qu'il est à l'écran, sans rien enregistrer, sur les
-    lectures de TF Buddy gardées en cache (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
+    lectures de TF Buddy (en direct depuis la v1.28 ; gardées en cache avant) (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
     page d'impression accepte `&ecoute=1` dans un cadre : elle ne relit rien et affiche le bon que la page qui la contient
     lui envoie (`postMessage` `{type: 'bdc-forms', forms}`, même origine) ; sans réponse en 4 s, elle lit par le lien.
     v1.28 (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : tout le bon de commande lit
@@ -352,9 +372,10 @@ paths:
       description: |
         `source.kind` : `gamme` (les produits du webshop de la ou des gammes `ref` sont cochés),
         `campagne` (les produits ERP de l'offre de la campagne `ref`, ses boutiques comme versions)
-        ou `choix` (`products`). `pageCount` : 8 (défaut), 10, 12, 14 ou 16. Sans `pages` (ou `pages: []`), les
-        `pageCount − 4` pages intérieures sont réparties automatiquement par catégorie ; une liste plus
-        courte est complétée de pages vides, une plus longue refusée (422 `VALIDATION_FAILED`, champ `pages`).
+        ou `choix` (`products`). v1.29 : le nombre de pages se CALCULE (voir la description générale) ; `pageCount`
+        (8, 10, 12, 14 ou 16) n'est pris qu'avec `pageCountFixed: true`. Sans `pages` (ou `pages: []`), les pages
+        intérieures sont réparties automatiquement par catégorie ; une liste plus longue que le format (12 pages
+        intérieures au calcul, `pageCount − 4` au nombre fixé) est refusée (422 `VALIDATION_FAILED`, champ `pages`).
       security: [{ session: [] }]
       requestBody:
         required: true
@@ -406,6 +427,9 @@ paths:
       description: |
         Les champs présents remplacent les actuels. `pages` vide = répartition automatique sur
         exactement `pageCount − 4` pages ; plus courte = complétée de pages vides ; plus longue = 422.
+
+        v1.29 : au nombre de pages calculé (`pageCountFixed` faux, le défaut), le nombre suit les catégories cochées,
+        à la hausse comme à la baisse ; au-delà de 16, 422 `CATALOGUE_PAGES_OVERFLOW`. Ce qui suit vaut au nombre fixé.
 
         Changer `pageCount` sans envoyer `pages` : en augmentant, des pages vides s'ajoutent à la fin ;
         en réduisant, seules des pages de la fin SANS produit sont retirées. Si une page à retirer porte
@@ -495,7 +519,7 @@ paths:
       security: [{ session: [] }]
       parameters:
         - { name: shopIds, in: query, schema: { type: string, example: '3,4' }, description: 'Boutiques (mar_shop.id) ; vide : toutes celles qui ont une caisse.' }
-        - { name: relire, in: query, schema: { type: string, enum: ['1'] }, description: 'Relit le webshop, les gammes et les promotions tout de suite au lieu de la lecture gardée 30 min (« ↻ Relire le webshop »).' }
+        - { name: relire, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.29 — Accepté sans effet : tout est lu en direct dans l''ERP (avant : relisait au lieu de la lecture gardée 30 min). Une autre valeur : 422.' }
       responses:
         '200': { $ref: '#/components/responses/WebshopProducts' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -660,7 +684,7 @@ paths:
       summary: Ce que la boutique vend au webshop, à SES prix
       security: [{ serviceToken: [] }]
       parameters:
-        - { name: direct, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 : lu dans TF Buddy à l’instant, sans la lecture gardée ni repli (les produits à cocher du bon de commande). Absent : la lecture gardée 30 min. Une autre valeur ou un autre paramètre : 422.' }
+        - { name: direct, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 : lu dans TF Buddy à l’instant, sans la lecture gardée ni repli (les produits à cocher du bon de commande). Absent : également en direct depuis la v1.29 (plus aucune lecture gardée). Une autre valeur ou un autre paramètre : 422.' }
       responses:
         '200': { $ref: '#/components/responses/ShopProducts' }
         '401': { $ref: '#/components/responses/Error' }
@@ -1414,6 +1438,7 @@ components:
                             availability: { $ref: '#/components/schemas/Availability' }
                       offers: { type: array, items: { $ref: '#/components/schemas/Offer' } }
                       offersError: { type: [string, 'null'] }
+                      gammesError: { type: [string, 'null'], description: v1.28 }
                       categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
                       offWebshopCategories: { type: array, description: v1.21 — voir WebshopProducts., items: { type: object, properties: { name: { type: string }, nameNl: { type: string }, products: { type: integer } } } }
                       gammes: { type: array, items: { $ref: '#/components/schemas/Gamme' } }
@@ -1580,7 +1605,8 @@ components:
               description: Campagne (Marketing) ; gamme(s) TFBuddy — un identifiant, ou une liste de 1 à 8 gammes dont les produits se cumulent.
               oneOf: [{ type: integer }, { type: array, minItems: 1, maxItems: 8, items: { type: integer } }]
         format: { type: string, enum: [A5, A4], default: A5, description: 'v1.18 — fixe pour un leaflet (A5) et un dépliant (A4) : un autre, 422 `format`.' }
-        pageCount: { allOf: [{ $ref: '#/components/schemas/PageCount' }], default: 8 }
+        pageCount: { allOf: [{ $ref: '#/components/schemas/PageCount' }], default: 8, description: 'v1.28 — Pris seulement avec `pageCountFixed: true` ; sinon vérifié puis calculé.' }
+        pageCountFixed: { type: boolean, default: false, description: 'v1.28 — « Fixer le nombre de pages » ; faux : calculé d''après les catégories cochées.' }
         langs: { type: array, items: { type: string, enum: [fr, nl] }, default: [fr] }
         shopIds: { type: array, items: { type: integer }, description: 'Une version par boutique (mar_shop.id).' }
         products: { type: array, maxItems: 400, items: { $ref: '#/components/schemas/ProductRow' } }
@@ -1593,7 +1619,8 @@ components:
       properties:
         title: { type: string, maxLength: 160 }
         format: { type: string, enum: [A5, A4] }
-        pageCount: { $ref: '#/components/schemas/PageCount' }
+        pageCount: { allOf: [{ $ref: '#/components/schemas/PageCount' }], description: 'v1.28 — Pris seulement au nombre fixé (`pageCountFixed`).' }
+        pageCountFixed: { type: boolean, description: 'v1.28 — true : fixe le nombre à `pageCount` (sinon l''actuel) ; false : le rend au calcul et recompte aussitôt.' }
         langs: { type: array, items: { type: string, enum: [fr, nl] } }
         shopIds: { type: array, items: { type: integer } }
         products: { type: array, items: { $ref: '#/components/schemas/ProductRow' } }
@@ -1766,7 +1793,8 @@ components:
         offers: { type: array, items: { $ref: '#/components/schemas/OfferRow' }, description: 'Choix explicites ; une offre absente est cochée si elle touche un produit coché.' }
         showAvailability: { type: boolean }
         pageCount: { $ref: '#/components/schemas/PageCount' }
-        innerPageCount: { type: integer, enum: [4, 8, 12], description: 'pageCount − 4.' }
+        innerPageCount: { type: integer, enum: [4, 6, 8, 10, 12], description: 'pageCount − 4.' }
+        pageCountFixed: { type: boolean, description: 'v1.28 — false : `pageCount` calculé d''après les catégories cochées ; true : fixé à la main.' }
         brandPagesOwn: { type: array, items: { type: string, enum: [cover, page2, penultimate, back] }, description: 'v1.10 — Les pages de la marque que ce catalogue a à lui ; les autres suivent la charte publiée.' }
         gammeBlocks: { type: [array, 'null'], items: { type: integer }, description: 'v1.23 — Les blocs dans leur ordre ; null : pages libres.' }
         gammesOk: { type: array, items: { type: integer }, description: 'v1.23 — Les gammes validées dans l''assistant.' }
@@ -1803,6 +1831,7 @@ components:
         shops: { type: array, items: { $ref: '#/components/schemas/ShopRead' } }
         offers: { type: array, items: { $ref: '#/components/schemas/Offer' }, description: 'Promotions actives de TFBuddy qui valent pour le réseau ou l''une des boutiques, pas finies, et touchent un produit ou une catégorie lus.' }
         offersError: { type: [string, 'null'], description: 'TFBuddy illisible pour les promotions (ou une famille) : la raison.' }
+        gammesError: { type: [string, 'null'], description: 'v1.28 — TFBuddy illisible pour les gammes : la raison (gammes reprises du catalogue du Marketing, dit).' }
     OfferRow:
       type: object
       additionalProperties: false
@@ -1947,7 +1976,7 @@ components:
           items:
             type: object
             properties:
-              code: { type: string, enum: [WEBSHOP_UNREADABLE, PRICE_DIFFERS, PRODUCT_NO_PRICE, PRODUCT_NOT_SOLD, PRODUCTS_OVERFLOW, PAGES_EMPTY, PAGES_OVER_FORMAT, NL_TEXT_MISSING, SHOP_ADDRESS_MISSING, WEBSHOP_URL_UNKNOWN, GAMME_UNKNOWN, GAMME_NO_ILLUSTRATION, FILLER_MEDIA_MISSING, FILLER_NO_ILLUSTRATION, PROMOTIONS_UNREADABLE] }
+              code: { type: string, enum: [WEBSHOP_UNREADABLE, PRICE_DIFFERS, PRODUCT_NO_PRICE, PRODUCT_NOT_SOLD, PRODUCTS_OVERFLOW, PAGES_EMPTY, PAGES_OVER_FORMAT, NL_TEXT_MISSING, SHOP_ADDRESS_MISSING, WEBSHOP_URL_UNKNOWN, GAMME_UNKNOWN, GAMME_NO_ILLUSTRATION, FILLER_MEDIA_MISSING, FILLER_NO_ILLUSTRATION, PROMOTIONS_UNREADABLE, GAMMES_UNREADABLE] }
               message: { type: string }
     DocShop:
       type: [object, 'null']
