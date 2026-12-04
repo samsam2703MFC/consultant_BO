@@ -422,20 +422,24 @@ try {
     // La bibliothèque des lectures pour Trooper (04/12/2026) : au jeton de Trooper SEULEMENT, jamais à une session.
     if ($method === 'GET' && $path === '/trooper/routes') {
         if (trooperJetonOk()) { $out = trooperRoutesLecture(); }
-        else { http_response_code(401); $out = ['error' => 'auth']; }
+        else { [$code, $out] = trooperFerme(); http_response_code($code); }
         tempsServeur($tCharge, $tInstall);
         echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
 
-    $out = authRoute($method, $path) ?? accesRoute($method, $path);   // /auth/* et /acces/* : toujours accessibles
+    // Trooper (en-tête X-Trooper-Jeton, shared/src/trooper_service.php) : dès que l'en-tête est là, son jeton SEUL décide,
+    // jamais un cookie ni une session. /auth/* et /acces/* lui sont fermées : elles ne sont pas consultées pour lui.
+    $trooper = trooperRequete();
+    $out = $trooper ? null : (authRoute($method, $path) ?? accesRoute($method, $path));   // /auth/* et /acces/* : toujours accessibles
     if ($out === null) {
         // Les autres portails lisent quelques routes avec le jeton de service d'erp_cles (X-Service-Token). Trooper, avec
-        // SON jeton (X-Trooper-Jeton, shared/src/trooper_service.php), lit, demande l'aperçu d'un rapport sans envoi et
-        // écrit dans la Formation. Aucun des deux n'est une identité : faux ou absent, c'est le 401 d'accesRefus.
+        // SON jeton, lit, demande l'aperçu d'un rapport sans envoi et écrit dans la Formation. Aucun des deux n'est une
+        // identité. Pour Trooper, accesRefus ne regarde que $service : faux ou vide, 401 ; route fermée à Trooper, 403.
         // Le corps n'est lu que pour l'aperçu (php://input se relit : le gestionnaire relit le même avec body()).
-        $corps = $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
-        $service = (erpRouteIntegration($method, $path) && erpJetonServiceOk()) || (trooperJetonOk() && trooperRoutePermise($method, $path, $corps));
+        $corps = $trooper && $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
+        $service = $trooper ? trooperJetonOk() && trooperRoutePermise($method, $path, $corps)
+            : erpRouteIntegration($method, $path) && erpJetonServiceOk();
         // La session de la console franchisé (src/acces.php) : le siège ouvre tout, un franchisé ses magasins.
         if (($refus = accesRefus($method, $path, $service)) !== null) {
             http_response_code($refus[0]);

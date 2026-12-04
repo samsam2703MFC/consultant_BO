@@ -118,7 +118,8 @@ function mtRoute(string $method, string $path): ?array
 {
     if ($path !== '/formation/mediatheque' && !str_starts_with($path, '/formation/mediatheque/')) { return null; }
     if ($method === 'GET' && $path === '/formation/mediatheque/liste') { ensureMediatheque(); return ep_mt_liste(false); }
-    if (!mtSiege()) { return foRefus(403, 'réservé au siège'); }
+    // Le siège, ou Trooper par son jeton sur une route qui lui est ouverte (shared/src/trooper_service.php).
+    if (!mtSiege() && !(function_exists('trooperJetonOk') && trooperJetonOk() && trooperRoutePermise($method, $path, []))) { return foRefus(403, 'réservé au siège'); }
     ensureMediatheque();
     $m = [];
     if ($method === 'GET' && $path === '/formation/mediatheque') { return ep_mt_liste(true); }

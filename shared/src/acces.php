@@ -347,6 +347,9 @@ function accesRecette(): bool
  */
 function accesRefus(string $method, string $path, bool $service = false): ?array
 {
+    // Une requête de Trooper (en-tête X-Trooper-Jeton, shared/src/trooper_service.php) : son jeton SEUL décide, jamais un
+    // cookie ni une session. Seule la garde du routeur, après son jeton et sa route, la laisse passer ($service).
+    if (function_exists('trooperRequete') && trooperRequete()) { return $service ? null : trooperFerme(); }
     if ($service || accesHorloge($path) || accesRecette()) { return null; }
     if (accesMode() === 'ouvert') {
         return authEnabled() && !authOk() ? [401, ['error' => 'auth', 'setup' => authIsSetup()]] : null;

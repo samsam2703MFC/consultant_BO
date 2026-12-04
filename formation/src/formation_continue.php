@@ -155,17 +155,30 @@ function fcQui(string $defaut, int $shop = 0, ?string $nom = null): array
 {
     $id = function_exists('accesIdentite') ? accesIdentite() : null;
     if (is_array($id)) { return ['nom' => mb_substr(trim((string) ($nom ?: ($id['nom'] ?? ''))), 0, 120) ?: ($id['role'] === 'siege' ? 'Siège' : 'Magasin'), 'role' => (string) $id['role']]; }
+    if (function_exists('trooperJetonOk') && trooperJetonOk()) { return ['nom' => 'Trooper', 'role' => $defaut]; }   // Trooper, par son jeton
     if ($nom !== null && trim($nom) !== '') { return ['nom' => mb_substr(trim($nom), 0, 120), 'role' => $defaut]; }
     if ($defaut === 'franchise') { return ['nom' => fcMagasinNom($shop), 'role' => 'franchise']; }
     $u = function_exists('setting') ? setting('utilisateur', []) : [];
     return ['nom' => is_array($u) && trim((string) ($u['nom'] ?? '')) !== '' ? trim((string) $u['nom']) : 'Siège', 'role' => 'siege'];
 }
 
-/** Cette boutique peut-elle être lue ou écrite ? Accès ouvert : oui (décision de Sam). Siège : oui. Magasin : la sienne. */
+/**
+ * Trooper, par son jeton, sur une route de la formation continue qui lui est ouverte (shared/src/trooper_service.php) :
+ * il voit chaque boutique, comme le siège. Posé par fcRoute, qui seul a la méthode et le chemin ; faux sinon.
+ */
+function fcTrooper(?bool $poser = null): bool
+{
+    static $v = false;
+    if ($poser !== null) { $v = $poser; }
+    return $v;
+}
+
+/** Cette boutique peut-elle être lue ou écrite ? Accès ouvert : oui (décision de Sam). Siège, Trooper : oui. Magasin : la sienne. */
 function fcShopOk(int $shop): bool
 {
     if ($shop <= 0) { return false; }
     if (function_exists('accesMode') && accesMode() === 'ouvert') { return true; }
+    if (fcTrooper()) { return true; }
     $id = function_exists('accesIdentite') ? accesIdentite() : null;
     if (!is_array($id)) { return false; }
     return $id['role'] === 'siege' || in_array((string) $shop, array_map('strval', (array) ($id['shops'] ?? [])), true);
@@ -1018,6 +1031,7 @@ function fcRefus(int $code, string $msg): array
 function fcRoute(string $method, string $path): ?array
 {
     if ($path !== '/formation/continue' && !str_starts_with($path, '/formation/continue/')) { return null; }
+    fcTrooper(function_exists('trooperJetonOk') && trooperJetonOk() && trooperRoutePermise($method, $path, []));
     $m = [];
     // Le magasin.
     if ($path === '/formation/continue/magasin' && $method === 'GET') { return ep_fc_magasin(); }

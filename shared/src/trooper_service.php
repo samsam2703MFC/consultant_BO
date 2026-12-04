@@ -14,7 +14,11 @@ declare(strict_types=1);
  *     routes qui lancent un travail : cron, sync, envoi, import, publier…) ;
  *   - POST /rapports/apercu sans `envoyer` ni `destinataires` : l'aperçu d'un rapport, jamais d'e-mail ;
  *   - les écritures de la Formation (POST, PUT, PATCH, DELETE sur /formation/…), sauf les tablettes (/formation/sop/tablette/…).
+ * Jamais la gestion des tablettes (/formation/tablettes… : PIN, nouveau PIN, déconnexion d'un appareil), ni en lecture ni
+ * en écriture : le jeton voyage vers un autre serveur, un assistant vocal n'en a pas besoin.
  *
+ * Dès qu'une requête porte l'en-tête X-Trooper-Jeton, le jeton SEUL décide (trooperRequete, accesRefus) : ni cookie ni
+ * session ne prennent le relais. Faux ou vide : 401 ; bon mais route fermée à Trooper : 403 (trooperFerme).
  * GET /trooper/routes (jeton de Trooper seulement) rend trooperRoutesLecture() : la bibliothèque des lectures.
  * Sans base dans ce fichier : erpCle() vient d'erp_cles.php, chargé avant par le routeur.
  */
@@ -38,6 +42,7 @@ function trooperJetonOk(): bool
 function trooperRoutePermise(string $method, string $path, array $corps): bool
 {
     if (!preg_match('~^(/[A-Za-z0-9_\-][A-Za-z0-9_.\-]*)+$~', $path)) { return false; }
+    if (preg_match('~^/formation/tablettes(/|$)~', $path)) { return false; }   // PIN et appareils des tablettes : jamais
     if ($method === 'GET') { return !preg_match(TROOPER_INTERDITS, $path); }
     if ($method === 'POST' && $path === '/rapports/apercu') { return empty($corps['envoyer']) && empty($corps['destinataires']); }
     if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
@@ -47,9 +52,26 @@ function trooperRoutePermise(string $method, string $path, array $corps): bool
 }
 
 /**
+ * La requête porte-t-elle l'en-tête X-Trooper-Jeton (même vide) ? Alors son jeton SEUL décide : la garde du routeur
+ * l'admet ou non (trooperJetonOk et trooperRoutePermise), et accesRefus ne consulte plus ni cookie ni session.
+ */
+function trooperRequete(): bool
+{
+    return isset($_SERVER['HTTP_X_TROOPER_JETON']);
+}
+
+/** Le refus d'une requête de Trooper : 401 si son jeton est faux ou vide, 403 « route fermée à Trooper » s'il est bon. */
+function trooperFerme(): array
+{
+    return trooperJetonOk()
+        ? [403, ['error' => 'acces', 'message' => 'route fermée à Trooper']]
+        : [401, ['error' => 'auth', 'message' => 'jeton de Trooper refusé']];
+}
+
+/**
  * Les routes de LECTURE du cockpit, lues dans son routeur (le bloc des GET de route(), jusqu'à son `default`), avec le
- * commentaire qui les précède : [chemin => commentaire], sans les routes fermées à Trooper. La lecture que
- * tr_api_bibliotheque de Troop faisait du même fichier, servie à GET /trooper/routes.
+ * commentaire qui les précède : [chemin => commentaire], sans les routes fermées à Trooper (trooperRoutePermise). La
+ * lecture que tr_api_bibliotheque de Troop faisait du même fichier, servie à GET /trooper/routes.
  */
 function trooperRoutesLecture(): array
 {
@@ -64,7 +86,7 @@ function trooperRoutesLecture(): array
         if (preg_match('/^\s+default\s+=>/', $l)) { break; }
         if (preg_match('#^\s*//\s*(.*)$#', $l, $m)) { $com = trim($m[1]); continue; }
         if (preg_match_all('#\$path === \'(/[A-Za-z0-9_\-/.]+)\'#', $l, $m)) {
-            foreach ($m[1] as $p) { if (!preg_match(TROOPER_INTERDITS, $p)) { $b[$p] = mb_substr($com, 0, 160); } }
+            foreach ($m[1] as $p) { if (trooperRoutePermise('GET', $p, [])) { $b[$p] = mb_substr($com, 0, 160); } }
         }
     }
     unset($b['/trooper/routes']);
