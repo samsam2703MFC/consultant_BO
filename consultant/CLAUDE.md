@@ -66,6 +66,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
   chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
   jeton de service (`X-Service-Token`, `erpRouteIntegration`).
+- **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
+  l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
+  galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
+  requise ; tous les niveaux de poste sauf « 1 » et « Indépandant » (`exclureNiveaux`, Sam, 04/12/2026 ; `--niveaux` les
+  détache des tâches déjà créées) ; contrôleurs de 2.2.02. Forme et jours repris de 1.3.02 et 1.1.02. Lancé par
+  `.github/workflows/checklist-periode-fetes.yml` (essai, ECRIRE, PAUSE, NIVEAUX) ; pause automatique le 31/01 à 22:00 UTC. Tests :
+  `php consultant/bin/tests_checklist_periode_fetes.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
