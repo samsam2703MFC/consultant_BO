@@ -2,25 +2,13 @@
 
     <div class="page-heading">
         <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Przewoźnik</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Przewoźnik
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
+            <h3>Nowy przewoźnik</h3>
+            <p class="text-subtitle text-muted">Przewoźnicy · Dane na CMR : nazwa, adres siedziby, kontakt</p>
         </div>
         <section class="section">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Nowy przewoźnik</h4>
+                    <h4 class="card-title">Dane przewoźnika</h4>
                 </div>
                 <div class="card-body">
 
@@ -111,8 +99,8 @@
                         <div class="row mt-4">
                             <div class="col-2"></div>
                             <div class="col-8">
-                                <button class="btn btn-primary">Utwórz</button>
-                                <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-secondary float-end">Powrót</a>
+                                <button class="btn btn-primary">Dodaj przewoźnika</button>
+                                <a href="<?=ROOT?>/product-carriers" role="button" class="btn btn-outline-secondary float-end">Anuluj</a>
                             </div>
                         </div>
 
