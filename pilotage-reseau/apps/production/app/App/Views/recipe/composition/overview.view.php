@@ -18,7 +18,7 @@
         </div>
     </div>
     <section class="section">
-        <?php $recipeTab = 'composition'; require dirname(__DIR__) . '/_tabs.view.php'; ?>
+        <?php /* [452] Types de recettes : onglets du groupe « Receptury » (PageTabs) — la barre locale en double est retirée. */ ?>
 
         <div class="card">
             <div class="card-header">

@@ -126,7 +126,6 @@ final class PageTabs
             ['/materials/prices', 'Ceny surowców', 'bi-tags'],
             ['/purchasing/offers', 'Oferty cenowe', 'bi-tag'],
             ['/materials/all', 'Surowce', 'bi-basket2'],
-            ['/materials/nutritional-values', 'Wartości odżywcze', 'bi-heart-pulse'],
         ]],
         'suppliers' => ['label' => 'Dostawcy', 'section' => 'Zakupy', 'icon' => 'bi-truck-front', 'tabs' => [
             ['/material-suppliers', 'Dostawcy', 'bi-truck-front'],
@@ -136,23 +135,49 @@ final class PageTabs
         // --- Produkt
         // Produkty na jednej stronie : karty produktów (lista ERP, kategorie, MTO / MTS, stany), receptury, półprodukty,
         // kompozycje, nowe produkty (etapy od pomysłu do wprowadzenia, testy z tabletu grupy) i lista produktów testowych.
+        // [452] Produkt (audit UX du 04.12.2026) : une entrée par travail, au plus 3 niveaux (section › entrée › onglet).
         'products' => ['label' => 'Produkty', 'section' => 'Produkt', 'icon' => 'bi-box-seam', 'tabs' => [
             ['/workshop/products', 'Karty produktów', 'bi-diagram-3'],
-            ['/recipes', 'Receptury', 'bi-journal-text'],
+            ['/products/export', 'Eksport produktów', 'bi-download'],
+        ]],
+        // Receptury : trois types de la même table, une barre d'onglets (la barre locale en double est retirée).
+        'recipes' => ['label' => 'Receptury', 'section' => 'Produkt', 'icon' => 'bi-journal-text', 'tabs' => [
+            ['/recipes', 'Produkty gotowe', 'bi-journal-text'],
             ['/semi-products', 'Półprodukty', 'bi-diagram-2'],
             ['/compositions', 'Kompozycje', 'bi-layers'],
-            // Produkty w rozwoju : etapy (pipeline) i lista na jednej zakładce, przełącznik na stronie (N7).
-            ['/test-products', 'Nowe produkty (etapy i lista)', 'bi-kanban'],
+            ['/recipes/month', 'Przegląd miesiąca', 'bi-calendar2-check'],
         ]],
-        // Opakowania : kartony i palety, BDO (wagi, dane, raporty) i PPWR (rejestr, kartony sprzedażowe, raporty).
+        // Nowe produkty : étapes (vue par défaut), liste, revue des lancements, karta technologiczna.
+        'new_products' => ['label' => 'Nowe produkty', 'section' => 'Produkt', 'icon' => 'bi-kanban', 'tabs' => [
+            ['/test-products/pipeline', 'Etapy', 'bi-kanban'],
+            ['/test-products', 'Lista', 'bi-list-ul'],
+            ['/test-products/new', 'Karta technologiczna', 'bi-file-earmark-text'],
+            ['/products/launches-review', 'Wprowadzenia (przegląd)', 'bi-rocket-takeoff'],
+        ]],
+        'sop' => ['label' => 'Dokumentacja i SOP', 'section' => 'Produkt', 'icon' => 'bi-journal-check', 'tabs' => [
+            ['/sop', 'Procedury (SOP)', 'bi-journal-check'],
+        ]],
+        // Skład i etykiety : wartości odżywcze (dawniej Zakupy), języki etykiet (dawniej Ustawienia), aliasy alergenów.
+        'composition' => ['label' => 'Skład i etykiety', 'section' => 'Produkt', 'icon' => 'bi-card-checklist', 'tabs' => [
+            ['/materials/nutritional-values', 'Wartości odżywcze', 'bi-heart-pulse'],
+            ['/settings/languages', 'Języki etykiet', 'bi-translate'],
+            ['/allergens/aliases', 'Alergeny (nazwy)', 'bi-exclamation-diamond'],
+        ]],
+        // Opakowania : kartony i palety, paleta mieszana, wagi produktów.
         'packaging' => ['label' => 'Opakowania', 'section' => 'Produkt', 'icon' => 'bi-recycle', 'tabs' => [
             ['/products/cartons', 'Kartony i palety', 'bi-boxes'],
+            ['/products/cartons/mixed', 'Paleta mieszana', 'bi-grid-3x3-gap'],
             ['/audits/product-weights', 'Wagi produktów', 'bi-speedometer2'],
-            ['/audits/packaging-data', 'Dane opakowań BDO', 'bi-clipboard-data'],
-            ['/audits/packaging-reports', 'Raporty BDO', 'bi-file-earmark-bar-graph'],
+        ]],
+        // BDO i PPWR : données et rapports, registre PPWR, cartons de vente, revue du mois, dossier d'audit.
+        'bdo_ppwr' => ['label' => 'BDO i PPWR', 'section' => 'Produkt', 'icon' => 'bi-clipboard-data', 'tabs' => [
             ['/ppwr/register', 'Rejestr PPWR', 'bi-journal-check'],
             ['/ppwr/sales-packaging', 'Kartony sprzedażowe PPWR', 'bi-box-seam'],
             ['/ppwr/reports', 'Raporty PPWR', 'bi-file-earmark-text'],
+            ['/audits/packaging-data', 'Dane opakowań BDO', 'bi-clipboard-data'],
+            ['/audits/packaging-reports', 'Raporty BDO', 'bi-file-earmark-bar-graph'],
+            ['/ppwr/month', 'Przegląd miesiąca', 'bi-calendar2-check'],
+            ['/audit-folder', 'Teczka do audytu', 'bi-folder-check'],
         ]],
         // --- Sprzedaż
         'orders' => ['label' => 'Zamówienia', 'section' => 'Sprzedaż', 'icon' => 'bi-receipt', 'tabs' => [

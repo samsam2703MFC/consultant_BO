@@ -48,7 +48,7 @@ return function (RouteCollector $r) {
     $r->addRoute('GET', '/workshop/stock-movements/{id:\d+}', ['controller' => $ledger, 'method' => 'product']);
     $r->addRoute('GET', '/workshop/traceability', ['controller' => App\Controllers\Web\Workshop\TraceabilityController::class, 'method' => 'index']);
     $r->addRoute('GET', '/workshop/traceability/photo/{id:\d+}', ['controller' => App\Controllers\Web\Workshop\TraceabilityController::class, 'method' => 'photo']);
-    // Tablety (27/10/2026) : /tablet/production?team=N, /tablet/office, /tablet/driver ; dawne /kiosk, /office, /driver nadal działają.
+    // Tablety (27/10/2026) : /tablet/production?team=N, /tablet/office, /tablet/driver ; [453] dawne /kiosk, /office, /driver przekierowują tutaj.
     $r->addRoute('GET', '/tablet/production', ['controller' => $c, 'method' => 'kiosk']);
     $r->addRoute('GET', '/tablet/office', ['controller' => $c, 'method' => 'office']);
     $r->addRoute('GET', '/tablet/driver', ['controller' => $c, 'method' => 'driver']);
@@ -57,9 +57,10 @@ return function (RouteCollector $r) {
     // [415] Tablet jakości Kierownika produkcji : obchód, kontrola partii, śledzenie partii — sparowany tablet, osoba ze stanowiska
     // Kierownik produkcji albo Jakość (PIN).
     $r->addRoute('GET', '/tablet/quality', ['controller' => $c, 'method' => 'quality']);
-    $r->addRoute('GET', '/kiosk', ['controller' => $c, 'method' => 'kiosk']);
+    // [453] Audit UX : anciennes adresses des tablettes = même page que /tablet/* → redirection (?team=N conservé).
+    $r->addRoute('GET', '/kiosk', ['redirect' => '/tablet/production']);
     $r->addRoute('GET', '/kiosk/scan', ['controller' => $c, 'method' => 'kioskScan']);
-    $r->addRoute('GET', '/driver', ['controller' => $c, 'method' => 'driver']);
-    $r->addRoute('GET', '/office', ['controller' => $c, 'method' => 'office']);
+    $r->addRoute('GET', '/driver', ['redirect' => '/tablet/driver']);
+    $r->addRoute('GET', '/office', ['redirect' => '/tablet/office']);
     $r->addRoute('POST', '/ajax/workshop/token', ['controller' => $c, 'method' => 'token']);
 };

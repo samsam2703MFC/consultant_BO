@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 class AllergenController extends AbstractAliasController
 {
-    public function __construct(GenericAliasService $svc, private LanguageService $languageService)
+    public function __construct(GenericAliasService $svc, private LanguageService $languageService, private \App\Services\Organization\PageAccessService $access)
     {
         parent::__construct($svc);
     }
@@ -48,6 +48,9 @@ class AllergenController extends AbstractAliasController
     #[Route('PATCH', '/ajax/allergens/{id:\d+}/aliases')]
     public function updateAliasByElementId($id)
     {
+        // [450] App ne contrôle que les pages : l'écriture vérifie le droit de la page (« materials »).
+        $userId = user('id') ? (int) user('id') : null;
+        if (!$this->access->canSee($userId, '/allergens/aliases')) return $this->json(['message' => 'Brak dostępu do aliasów alergenów.'], 403);
         $request = Request::createFromGlobals();
         $data = $this->getJson($request);
         $resp = $this->upsertInternal((int)$id, $data, 'name');

@@ -338,12 +338,13 @@ label, .form-label, .form-group label, .col-form-label { font-size: 11.5px; colo
 .progress { height: 8px; border-radius: 4px; background: var(--chip); }
 .progress-bar { background-color: var(--accent); }
 
-/* --- Messages : bloc blanc bordé, filet de couleur à gauche (pas de fond coloré plein) */
-.alert { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 13px; box-shadow: none !important; }
-.alert-info, .alert-light-info, .alert-primary, .alert-light-primary, .alert-secondary, .alert-light-secondary { border-left-color: var(--muted-2); background: #fff; }
-.alert-success, .alert-light-success { border-left-color: var(--green); background: #fff; }
-.alert-warning, .alert-light-warning { border-left-color: var(--prize); background: #fff; }
-.alert-danger, .alert-light-danger { border-left-color: var(--danger); background: #fff; }
+/* --- Messages [451] : bloc bordé 1 px sur les quatre côtés, sans filet de couleur ; l'état se lit par le fond, l'icône
+   et le texte (audit UX du 04.12.2026 : plus aucune barre d'accent colorée). */
+.alert { border: 1px solid var(--line) !important; border-radius: 12px; background: #fff; color: var(--ink); font-size: 13px; box-shadow: none !important; }
+.alert-info, .alert-light-info, .alert-primary, .alert-light-primary, .alert-secondary, .alert-light-secondary { background: var(--table-head); color: var(--ink); }
+.alert-success, .alert-light-success { background: var(--ok-soft); color: var(--green); }
+.alert-warning, .alert-light-warning { background: var(--prize-soft); color: var(--prize-ink); }
+.alert-danger, .alert-light-danger { background: var(--stop-soft); color: var(--stop); }
 .alert .bi { color: var(--muted-2); }
 .alert-success .bi { color: var(--green); }
 .alert-warning .bi { color: var(--prize); }
@@ -376,12 +377,16 @@ label, .form-label, .form-group label, .col-form-label { font-size: 11.5px; colo
 
 /* --- Ombres et pilules restantes des écrans de l'ERP (§2) ---------------------- */
 .at-tile, .at-tile:hover, .at-dash-kpi, .at-dash-card, .at-dash-more, .navbar, .sidebar-wrapper, .toast, .popover { box-shadow: none !important; }
-.at-tile { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 12px; }
+.at-tile { border: 1px solid var(--line) !important; border-radius: 12px; }
 .at-tile-label { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
 .at-tile-meta { font-size: 12px; color: var(--muted); }
-.at-tile-ok { border-left-color: var(--green); }
-.at-tile-warn { border-left-color: var(--prize); }
-.at-tile-danger { border-left-color: var(--danger); }
+/* [451] État d'une tuile : un mot à côté du libellé (la barre colorée disait l'état seule). */
+.at-tile-ok .at-tile-label::after, .at-tile-warn .at-tile-label::after, .at-tile-danger .at-tile-label::after {
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; letter-spacing: 0; text-transform: none; vertical-align: 1px;
+}
+.at-tile-ok .at-tile-label::after { content: "w normie"; background: var(--ok-soft); color: var(--green); }
+.at-tile-warn .at-tile-label::after { content: "uwaga"; background: var(--prize-soft); color: var(--prize-ink); }
+.at-tile-danger .at-tile-label::after { content: "pilne"; background: var(--stop-soft); color: var(--stop); }
 .at-tile-danger .at-tile-value { color: var(--stop); }
 .at-dash-kpi, .at-dash-card, .at-dash-more { border: 1px solid var(--line); border-radius: 12px; }
 
@@ -393,3 +398,43 @@ footer .footer { color: var(--muted); font-size: 12px; padding: 0 24px 16px; }
 #auth #auth-left .auth-subtitle { font-size: 13px; color: var(--muted); }
 #auth #auth-right { background: #fff; background-image: none; border-left: 1px solid var(--line); }
 #auth .form-control-xl { min-height: 44px; font-size: 13px; }
+
+
+/* === [451] Audit UX du 04.12.2026 : plus aucune barre d'accent colorée (cartes, messages, lignes, sélections) ========
+   L'état se dit par un mot, une pastille ou un fond ; une sélection par le fond teinté ; une couleur d'identification
+   (client, tournée, groupe, équipe) par un point de 10 px. Règles d'origine laissées dans atelier.css, annulées ici. */
+.at-tile, .tm-kpi, .at-nc, .mc-step, .mc-start, .tfb-dlv-card, .tfb-fin-month, .at-logi-truck, .tfb-week-kpi,
+.card.border-danger, .card.border-warning, .card.border-success, .card.border-info, .card.border-primary, .card.border-secondary {
+  border: 1px solid var(--line) !important;
+}
+.at-note, .at-staff-rule, .tfb-batch-calc, .tfb-sheet-rule, .at-be-hint, .ex-late .it, .rk-quote, .tfb-team-block, .tfb-week-chip,
+.wk-t, .wk-chip, .border-start.border-2, .border-start.border-3, .border-start.border-4, .border-start.border-5 {
+  border-left: 1px solid var(--line) !important;
+}
+.at-note { border: 1px solid var(--line) !important; border-radius: 10px; background: var(--table-head); }
+.at-note-warn { background: var(--prize-soft); color: var(--prize-ink); }
+.at-note-safe { background: var(--ok-soft); }
+.at-be-hint.is-warn { background: var(--prize-soft); }
+.tfb-team, .lg-client, .kw-t tr.cur > td { border-top: 1px solid var(--line) !important; }
+.at-profit-table tbody tr td:first-child, .at-profit-cards li, .at-task.is-overdue, .tfb-proposal.is-alert, .tfb-equipment li,
+.tfb-stock-table tr td:first-child, .tfb-stock-table tr.tfb-stock-mts, .tfb-stock-table tr.tfb-level-low, .pd-table tr td:first-child,
+.tfb-pu-inv-table tr > td:first-child, .lg-table tr td:first-child, .tfb-gantt-label, .tfb-opt-group, .tfb-week-group, .tfb-week-block,
+.at-gw-row > th, .pd-day, .kw-t tr td:first-child, .pw-t tr td:first-child, .wp-t tr td:first-child, .at-period-table tr td:first-child,
+.at-todo li, .ml-row, .oq-table tr td:first-child { box-shadow: none !important; }
+/* Sélection / élément courant : fond teinté, sans barre (DS §3). */
+.at-period-table tr.is-selected td, .at-todo li.is-mine, .at-gw-row.is-selected > th, .pd-day.is-on, .kw-t tr.cur > td,
+.wp-t tr.wp-row.cur td, .ml-row.is-on, .oq-table tr.is-mine td, .tm-kpi-me, .tm-kpi.is-accent { background: var(--select-soft) !important; }
+.tm-kpi.is-accent b, .tm-kpi-me b { color: var(--ink) !important; }
+/* Couleur d'identification (tournée, client, groupe, équipe) : un point devant le contenu au lieu d'un filet. */
+.at-tour, .lg-client, .lg-stop, .tfb-team { position: relative; }
+.at-tour { border-left: 1px solid var(--line) !important; }
+.lg-stop { border-left: 0 !important; padding-right: 30px !important; }
+.at-tour::after, .lg-client::after, .lg-stop::after, .tfb-team::after {
+  content: ""; position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
+}
+.at-tour::after { background: var(--tour-color, var(--muted-2)); }
+.lg-client::after, .lg-stop::after { background: var(--c, var(--muted-2)); }
+.tfb-team::after { background: var(--team, var(--muted-2)); }
+/* États : la carte dit déjà son état en mot (badge de livraison, de non-conformité, chiffre) ; la valeur garde sa couleur d'état. */
+.tm-kpi.is-danger b { color: var(--stop); }
+.tm-kpi.is-warn b { color: var(--prize-ink); }

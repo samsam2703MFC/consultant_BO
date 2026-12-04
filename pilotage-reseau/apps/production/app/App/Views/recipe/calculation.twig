@@ -74,11 +74,7 @@
 .rc-split i{display:block;height:100%}
 </style>
 <section class="section">
-    <ul class="nav nav-tabs mb-3" aria-label="Typ receptury">
-        {% for key, k in {'product': ['/recipes', 'Produkty gotowe'], 'semi': ['/semi-products', 'Półprodukty'], 'composition': ['/compositions', 'Kompozycje']} %}
-            <li class="nav-item"><a class="nav-link {{ key == kind ? 'active' }}" href="{{ root }}{{ k[0] }}">{{ k[1] }}</a></li>
-        {% endfor %}
-    </ul>
+    {# [452] Types de recettes : onglets du groupe « Receptury » (PageTabs), plus de barre locale en double. #}
 
     {% if saved is defined and saved %}
         <div class="at-note at-note-safe mb-3" role="status">

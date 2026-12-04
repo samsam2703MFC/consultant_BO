@@ -531,3 +531,4 @@
 2026-12-04T06:03:42Z Franchisés Master : rôle (CA 480 000 €/an, sans actions fantômes), magasin repris par le siège (3 mois sous 70, retour à 80), calculé
 2026-12-04T06:16:32Z Production : Premie zespołów — les employés de Pracownicy produkcji nommés par groupe
 2026-12-04T06:17:22Z Dashboard magasin : Vendre › Analyse — le Jour (frise des 14 jours, comparé au même jour de la semaine d'avant), Tous les produits par famille et catégorie (pièces, CA TTC et HT, coût matière, food cost, marge brute) et son export PDF
+2026-12-04T06:27:17Z Production : audit UX lots 1-4 — bugs vérifiés, plus de bordures de couleur, menu Produkt, tablettes redirigées

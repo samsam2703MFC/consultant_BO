@@ -72,7 +72,7 @@
                         <div class="row mt-4">
                             <div class="col-4"></div>
                             <div class="col-4 text-center">
-                                <a href="<?=ROOT?>/Employee/production" role="button" class="btn btn-secondary">Powrót</a>
+                                <a href="<?=ROOT?>/production-employees" role="button" class="btn btn-secondary">Powrót</a>
                             </div>
                         </div>
                     <?php endif; ?>
