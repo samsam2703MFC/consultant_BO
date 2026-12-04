@@ -43,6 +43,11 @@
   const ICO_X = 'M18 6L6 18M6 6l12 12';
   const ONGLETS = [['developpement', 'Développement'], ['tarifs', 'Tarifs'], ['caisse', 'En caisse'], ['periodes', 'Périodes'], ['stock', 'Stock'], ['pertes', 'Pertes']];
   const MIENS = ONGLETS.slice(1).map(x => x[0]);
+  /* Au téléphone (04/12/2026, variante A de docs/maquettes/telephone-pwa) : `lecture` — Tarifs et En caisse seulement, en
+   * trois et deux colonnes, rien ne se change (pas de prix à cliquer, pas de fiche, pas de Stock ni de Pertes). Le serveur
+   * ne change pas : c'est une décision d'écran, les écritures restent ouvertes à l'ordinateur. */
+  const LECTURE = ['tarifs', 'caisse'];
+  const miens = () => st.lecture ? LECTURE : MIENS;
   const LANGUES = [['fr', 'FR'], ['nl', 'NL'], ['en', 'EN'], ['it', 'IT'], ['pl', 'PL']];
   /** Le nombre compté (StockService : jusqu'à quatre décimales) et une quantité jetée (au-dessus de 0). */
   const QTE = /^\d{1,8}(?:[.,]\d{1,4})?$/;
@@ -51,7 +56,7 @@
   const moisAvant = j => { const d = new Date(j.slice(0, 7) + '-15T12:00:00'); d.setMonth(d.getMonth() - 1); const a = ymd(d).slice(0, 7); const f = new Date(+a.slice(0, 4), +a.slice(5, 7), 0); return [a + '-01', ymd(f)]; };
   const joursAvant = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() - n); return ymd(d); };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tarifs', onOnglet: null, D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tarifs', onOnglet: null, lecture: false, D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
     t: { q: '', cat: '', filtre: 'tous', edit: null, date: null, recalc: false }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [], q: '', rec: 'toutes' },
     s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: null, au: null, sens: 'all', type: '', mq: '', raison: '', produit: null, produitNom: '', pile: [], curseur: '', ouvert: null },
     w: { du: null, au: null, filtre: 'tous', decl: null, q: '', tri: 'valeur', sens: -1 } };
@@ -139,7 +144,7 @@
     return [D, null];
   }
   function tete(outils) {
-    return `<div class="cai-tete"><nav class="page-tabs cai-tabs" aria-label="Produits">${ONGLETS.map(([k, l]) => `<button type="button" class="page-tabs__tab${k === st.onglet ? ' is-on' : ''}" data-act="onglet" data-v="${k}">${l}</button>`).join('')}</nav>${outils ? `<div class="cai-outils">${outils}</div>` : ''}</div>`;
+    return `<div class="cai-tete"><nav class="page-tabs cai-tabs" aria-label="Produits">${ONGLETS.filter(([k]) => !st.lecture || LECTURE.includes(k)).map(([k, l]) => `<button type="button" class="page-tabs__tab${k === st.onglet ? ' is-on' : ''}" data-act="onglet" data-v="${k}">${l}</button>`).join('')}</nav>${outils ? `<div class="cai-outils">${outils}</div>` : ''}</div>`;
   }
   const recherche = (id, v, ph) => `<input class="input cai-q" type="search" id="${id}" placeholder="${esc(ph)}" value="${esc(v)}" aria-label="${esc(ph)}">`;
   const langues = () => `<span class="pdt-lang" role="group" aria-label="Langue du PDF">${LANGUES.map(([k, l]) => `<button type="button" class="linklike${k === st.lang ? ' pdt-on' : ''}" data-act="lang" data-v="${k}">${l}</button>`).join(' ')}</span>`;
@@ -176,7 +181,26 @@
     return `<tr class="pdt-apercu-l"><td colspan="${st.t.nc || 9}"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}</span>
       <span class="cai-btns">${pret ? `<button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-confirmer"${st.busy ? ' disabled' : ''}>Confirmer ce prix</button>` : ''}${A.ok && !A.magasin && window.DashTfb ? '<button type="button" class="btn btn--sm" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="prix-annuler">Annuler</button></span></div></td></tr>`;
   }
+  /** Tarifs au téléphone : le produit et son coût, le prix TTC, le coefficient ; l'état par la couleur du texte. */
+  function pageTarifsLecture() {
+    const outils = recherche('pdt-tq', st.t.q, 'Produit ou catégorie');
+    const [D, vide] = pret('tarifs', 'les tarifs');
+    if (!D) { return tete(outils) + vide; }
+    const S = D.resume, q = norm(st.t.q);
+    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}`);
+    const sous = (o, max) => o.horsMax != null ? `<span class="sub cai-ko">maximum du réseau ${fE(max)}</span>` : `<span class="sub">coût ${o.cout != null ? fE(o.cout) + (o.coutEtat === 'partiel' ? ' <span class="cai-att">partiel</span>' : '') : '<span class="cai-att">à compléter</span>'}</span>`;
+    const prix = (o, portions) => o.prix > 0 ? `<span class="${o.horsMax != null ? 'cai-ko' : ''}">${fE(o.prix)}</span>` : portions ? '<span class="cai-faible">par portion</span>' : '<span class="cai-ko">sans prix</span>';
+    let h = '', cat = null;
+    D.produits.filter(p => !q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)).forEach(p => {
+      if (p.categorie !== cat) { cat = p.categorie; h += `<tr class="pdt-cat"><td colspan="3">${esc(cat)}<span class="cai-faible"> · coefficient ${nf(p.coefCible, 2)}</span></td></tr>`; }
+      h += `<tr><td>${esc(p.nom)}${sous(p, p.max)}</td><td class="num">${prix(p, p.portions.length)}</td><td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td></tr>`;
+      p.portions.forEach(o => { h += `<tr class="pdt-portion"><td>${esc(o.nom)}${sous(o, o.max)}</td><td class="num">${prix(o, false)}</td><td class="num">${coefTxt(o.coef, o.coefEtat, p.coefCible)}</td></tr>`; });
+    });
+    return tete(outils) + res + carte(`<table class="pdt-t pdt-lec"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Coef.</th></tr></thead><tbody>${h || '<tr><td colspan="3" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
+      + '<p class="cai-aide">Lecture seule au téléphone. Le prix se change à l’ordinateur (Vendre › Produits › Tarifs), le coût élément par élément aussi.</p>';
+  }
   function pageTarifs() {
+    if (st.lecture) { return pageTarifsLecture(); }
     const [D, vide] = pret('tarifs', 'les tarifs');
     const outils = `<input type="date" class="cai-date" data-champ="tdate" value="${esc(st.t.date || AUJ())}" aria-label="Prix au">` + recherche('pdt-tq', st.t.q, 'Produit ou catégorie');
     if (!D) { return tete(outils) + vide; }
@@ -218,6 +242,12 @@
     const filtres = `<div class="pdt-filtres">${seg('cfiltre', [['non', 'Pas en caisse ' + S.non], ['oui', 'Vendables ' + S.vendables], ['tous', 'Tous ' + S.n]], st.c.filtre)}</div>`;
     const q = norm(st.c.q);
     const V = D.produits.filter(p => (st.c.filtre === 'tous' || (st.c.filtre === 'oui') === p.dispo) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
+    if (st.lecture) {
+      const L = V.map(p => `<tr><td>${esc(p.nom)}<span class="sub">${esc(p.categorie)}</span></td><td>${p.dispo ? '<span class="cai-ok">vendable</span>' : `<span class="cai-ko">${p.raisons.length ? esc(p.raisons.map(manque).join(' · ')) : 'pas en caisse'}</span>`}</td></tr>`).join('')
+        || '<tr><td colspan="2" class="cai-plus">Aucun produit ne correspond.</td></tr>';
+      return tete(outils) + res + filtres + carte(`<table class="pdt-lec"><thead><tr><th>Produit</th><th>Ce qui manque</th></tr></thead><tbody>${L}</tbody></table>`)
+        + '<p class="cai-aide">Lecture seule. TF Buddy refait ce contrôle à chaque vente ; le prix, la période ou le stock se règlent à l’ordinateur.</p>';
+    }
     const lignes = V.map(p => {
       const o = st.c.ouvert === p.id;
       return `<tr class="${o ? 'cai-ouv' : ''}"><td>${esc(p.nom)}</td><td>${esc(p.categorie)}</td><td>${p.dispo ? '<span class="cai-ok">vendable</span>' : '<span class="cai-ko">pas en caisse</span>'}</td>
@@ -439,7 +469,7 @@
   }
   function allerOnglet(o) {
     if (o === 'developpement') { if (st.onOnglet) { st.onOnglet(o); } return; }
-    if (!MIENS.includes(o)) { return; }
+    if (!miens().includes(o)) { return; }
     st.onglet = o; st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null; st.w.decl = null;
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
@@ -483,6 +513,8 @@
     if (act === 'fermer-fond') { if (ev.target === a) { st.mo = null; rendre(); } return; }
     if (a.tagName === 'LABEL' || a.tagName === 'INPUT') { return; }
     ev.preventDefault();
+    // En lecture (le téléphone) : changer d'onglet, filtrer, relire, se connecter ; rien d'autre.
+    if (st.lecture && !['onglet', 'relire', 'tfb-connecter', 'cfiltre'].includes(act)) { return; }
     switch (act) {
       case 'fermer': st.mo = null; rendre(); break;
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
@@ -591,6 +623,8 @@
     racine(shop, o) {
       o = o || {};
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      const lecture = !!o.lecture;
+      if (lecture !== st.lecture) { st.lecture = lecture; st.mo = null; st.t.edit = null; st.s.edit = null; st.w.decl = null; st.t.recalc = false; st.c.ouvert = null; }
       if (!st.el || st.shop !== String(shop)) {
         const j = AUJ();
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, t: { q: '', cat: '', filtre: 'tous', edit: null, date: null, recalc: false }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [], q: '', rec: 'toutes' },
@@ -600,7 +634,8 @@
         st.el = document.createElement('div'); st.el.className = 'pdt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
       }
-      const onglet = o.intention && MIENS.includes(o.intention.onglet) ? o.intention.onglet : MIENS.includes(o.onglet) ? o.onglet : (MIENS.includes(st.onglet) ? st.onglet : 'tarifs');
+      const M = miens();
+      const onglet = o.intention && M.includes(o.intention.onglet) ? o.intention.onglet : M.includes(o.onglet) ? o.onglet : (M.includes(st.onglet) ? st.onglet : 'tarifs');
       if (onglet !== st.onglet) { st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null; st.w.decl = null; }
       st.onglet = onglet;
       rendre(); charger(false);
