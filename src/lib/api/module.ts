@@ -3188,6 +3188,9 @@ export interface WebshopProduct {
   priceDiffers: number[]
   /** Ce que TFBuddy dit de sa disponibilité : périodes (JJ/MM) et délai de préparation. */
   availability?: { periods: Array<{ id: number; from: string | null; to: string | null }>; leadHours: number | null }
+  /** La description commerciale du webshop (04/12/2026) : `information_1` (FR) et `information_2` (NL) de TF Buddy ; null : vide. */
+  description?: string | null
+  descriptionNl?: string | null
 }
 
 export interface WebshopCategory {
@@ -3254,6 +3257,11 @@ export interface CatalogueDocProduct {
   weightGrams?: number | null
   /** Les allergènes de la recette (codes de l'annexe II, `allergens.tsx`). */
   allergens?: string[]
+  /**
+   * La description commerciale du webshop dans la langue de la version (04/12/2026) : `information_1` de TF Buddy en
+   * français, `information_2` en néerlandais ; null : rien sous le nom (jamais le français dans un catalogue NL).
+   */
+  description?: string | null
 }
 
 /** Une case d'une page de produits : un produit, ou la vignette d'une promotion. */
@@ -3918,6 +3926,8 @@ export interface OrderFormItem {
   /** La remise programmée qui barre le prix, et sa période (« du 23/11 au 25/12 »). */
   promo: { label: string; period: string | null } | null
   currency: 'EUR'
+  /** La description du webshop dans la langue du bon (`information_1` FR, `information_2` NL) ; null : rien sous le nom. */
+  description?: string | null
 }
 
 /** Une catégorie : les pages produits du catalogue au même titre (« Noël — Bûches », pages 3 et 4). */

@@ -154,6 +154,16 @@ function Facts({ product, lang }: { product: CatalogueDocProduct; lang: Catalogu
 }
 
 /**
+ * La description commerciale du webshop, sous le nom (04/12/2026, Sam : « réadapter le catalogue sur les champs
+ * information_1 et information_2 ») : celle de la langue de la version, composée par l'API ; rien quand TF Buddy n'en a
+ * pas. Les vignettes la tiennent en quelques lignes (la feuille de style en fixe le nombre selon la mise en page) ; la
+ * liste (douze lignes par page) ne la montre pas.
+ */
+function Description({ product }: { product: CatalogueDocProduct }) {
+  return product.description ? <div className="cat-desc">{product.description}</div> : null
+}
+
+/**
  * La disponibilité de la page, en pied de page (client, 14/11/2026 : « la disponibilité en dessous de page en
  * footer, par catégorie ») : une ligne composée par l'API (`availabilityFooter`) ; rien sans donnée.
  */
@@ -464,6 +474,7 @@ function ProductCard({ product, lang, family, big = false }: { product: Catalogu
       <Photo product={product} family={family} />
       <div className="cat-card__text">
         <div className="cat-name">{product.name}</div>
+        <Description product={product} />
         <Facts product={product} lang={lang} />
         <Price product={product} lang={lang} />
       </div>
@@ -604,6 +615,7 @@ function FullPage({ items, lang, family }: { items: CatalogueDocItem[]; lang: Ca
       </div>
       <div className="cat-full__text">
         <div className="cat-name cat-full__name">{product.name}</div>
+        <Description product={product} />
         <Facts product={product} lang={lang} />
         <Price product={product} lang={lang} />
         {product.promo?.period ? <span className="cat-avail">{product.promo.period}</span> : null}
