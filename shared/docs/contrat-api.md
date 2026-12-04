@@ -4574,6 +4574,15 @@ mène à la page produit du panel, `/panel/products/{pid}` (mesuré : la route e
 le réglage `verifLienRecette` (avec `{pid}`) le remplace. La correction depuis le cockpit attend la mesure du format
 de `PATCH /recipes/{id}` : la sonde rend désormais `recetteBrute` (`/recipes/{id}`) et `produitBrut` (`/products/{id}`).
 
+`GET /verification/recettes/source?chemin=` (04/12/2026, pour l'outil `recette_produit` de Troop : la recette d'un produit
+pour un nombre de pièces) : lecture seule, un relais vers le panel avec le compte du cockpit, pour trois chemins et rien
+d'autre (`VF_SOURCE_CHEMINS`) — `/shops/{id}/products/available` (les produits du magasin, réduits à `id`, `name`,
+`base_name`, `category_name`, `id_recipe`, `is_active`, `grouped_allergens` : ni prix, ni stock, ni coût),
+`/shops/{id}/recipes/{recette}/cost` (rendement, lignes, sous-recettes) et `/recipes/{recette}` (ses étapes). Réponse :
+`{chemin, data}` ; 400 pour tout autre chemin (jamais `/recipes/flatten`, qui reconstruit les index, ni la liste
+`/recipes`), 502 si le panel ne rend rien, 503 sans compte du panel. Le calcul (trouver le produit, multiplier les
+quantités) est chez Troop (`trooper/src/recettes.php`), pas ici.
+
 ### `/verification/recettes/*` — corriger d'ici (Recettes à corriger, 13/11/2026)
 
 Code : `consultant/src/verification_correction.php` (préfixe `vrc`) ; écran : `verification-correction-vals.js`,

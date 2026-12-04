@@ -90,10 +90,8 @@ return function(RouteCollector $r) {
 
     // ─── Kroki przygotowania receptury ───────────────────────────────────────
 
-    $r->addRoute('GET', '/recipes/{id:\d+}/preparation-steps', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'index'
-    ]);
+    // [465] L'ancienne page des étapes texte est remplacée par l'assistant « Instrukcja receptury » (étapes illustrées).
+    $r->addRoute('GET', '/recipes/{id:\d+}/preparation-steps', ['redirect' => '/recipe-instructions/{id}']);
 
     $r->addRoute('POST', '/ajax/recipes/{id:\d+}/preparation-steps', [
         'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,

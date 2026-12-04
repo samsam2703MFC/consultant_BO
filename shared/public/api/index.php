@@ -853,6 +853,7 @@ function route(string $method, string $path): mixed
             $path === '/verification/recettes/sonde-prix' => ep_verification_sonde_prix(),
             $path === '/verification/recettes/sonde-chemin' => ep_verification_sonde_chemin(),
             $path === '/verification/recettes/fiche'  => ep_verification_fiche(),
+            $path === '/verification/recettes/source' => ep_verification_source(),   // la recette d'un produit, pour Troop (04/12/2026)
             $path === '/verification/recettes/edition' => ep_verification_edition(),
             $path === '/verification/recettes/candidats' => ep_verification_candidats(),
             $path === '/verification/recettes/registre' => ep_verification_registre(),

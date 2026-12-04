@@ -14,7 +14,7 @@ final class QualityRoundRepository extends WorkshopRepository
 {
     protected string $table = 'n_qc_control';
     protected array $writable = ['id_output', 'work_date', 'round_no', 'id_employee', 'id_device', 'weights', 'target_g', 'tolerance_pct', 'weight_result',
-        'appearance', 'id_photo', 'lots_total', 'lots_missing', 'lots_requested', 'sample', 'id_sample', 'result', 'id_nc', 'note'];
+        'appearance', 'reason_code', 'id_photo', 'lots_total', 'lots_missing', 'lots_requested', 'sample', 'id_sample', 'result', 'id_nc', 'note'];
     /** Préfixe du lot des rappels « Wyślij grupie » (n_task_reminder.batch, CHAR(16)) : QC + numéro de partie. */
     public const REQUEST_BATCH = 'QC';
 
@@ -197,6 +197,15 @@ final class QualityRoundRepository extends WorkshopRepository
             $known[$key] = (bool) $this->all('SELECT 1 AS x FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$table]);
         }
         return $known[$key];
+    }
+
+    /** [465] Colonne n_qc_control.reason_code (migration 276) présente : la raison « Niedobry » est demandée et enregistrée. */
+    public function hasReasonColumn(): bool
+    {
+        static $known = [];
+        $key = spl_object_id($this->db);
+        return $known[$key] ??= $this->hasTable('n_quality_reason') && (bool) $this->all("SELECT 1 AS x FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_qc_control' AND COLUMN_NAME = 'reason_code'");
     }
 
     /** @return list<int> */

@@ -676,6 +676,32 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
 
+- **La recette d'un produit, pour un nombre de pièces** (04/12/2026, Sam : « est-ce que l'assistant de production est capable de
+  donner les recettes liées aux produits, et la recette pour un nombre compté de pièces ? » → « oui, construis-le et
+  adapte-le ») : `src/recettes.php`, outil `recette_produit` (`produit` par son nom ou son numéro, `pieces`, `magasin`), dans
+  les outils de lecture de tous les rôles sauf la boutique et le Formateur ; fonction `recettes` (`TR_FONCTIONS`, « Recettes des
+  produits », hors des profils par défaut : le PDG l'ouvre au back office → Accès).
+  - **Ce qu'il fait** : trouve le produit dans le magasin nommé, sinon dans le premier magasin de la personne où il existe
+    (`tr_recette_chercher` : le même nom, au pluriel près, l'emporte seul ; sinon tous ceux qui portent chaque mot — plusieurs :
+    il les liste avec leurs numéros et ne lit aucune recette ; aucun : jamais un voisin à la place), lit sa recette, et
+    MULTIPLIE les quantités sur le serveur (`tr_recette_calculer` : pièces ÷ rendement ; rendement absent ou nul = 1 pièce,
+    comme au cockpit ; une sous-recette : sa quantité, puis ses matières en dessous, que l'ERP a déjà ramenées à la recette).
+    Il rend les étapes de préparation (peu de recettes en ont dans l'ERP : « aucune étape », jamais inventée), les allergènes
+    (ceux du produit, sinon ceux de la recette) et, au siège seulement, le coût matière (tu quand il est incomplet ou nul).
+    Grammes en kilos et millilitres en litres à partir de 1 000 ; les unités sont celles de l'ERP, sans autre conversion.
+  - **Par où** (`tr_recette_lire`) : trois lectures de l'ERP et rien d'autre — `/shops/{s}/products/available` (toutes les
+    pages), `/shops/{s}/recipes/{r}/cost`, `/recipes/{r}` ; jamais `/recipes/flatten` (il reconstruit les index) ni la liste
+    `/recipes`. Avec le jeton de l'ERP de la personne connectée (ses droits ; un franchisé ou un consultant : ses magasins du
+    back office seulement ; un refus de l'ERP, 401 ou 403, est dit tel quel). Au siège, sans jeton de l'ERP ou s'il est
+    refusé : le relais du cockpit `GET /verification/recettes/source?chemin=` (`consultant/src/verification.php`,
+    `VF_SOURCE_CHEMINS` : les trois mêmes lectures avec le compte du panel ; les magasins : `/stores`). Jamais le compte admin
+    d'`ErpApi`. Le calcul ne connaît que les formes de l'ERP : sur le socle multi-clients, seule la voie change.
+  - Le responsable production le sait (version 0 de sa fiche : une ligne de `TR_FICHE_COMPETENCES`, ses sources, une règle
+    « aucune quantité calculée de tête, aucune étape inventée ») ; une fiche déjà réécrite au back office garde sa version
+    pour les champs réécrits (la ligne s'y ajoute par « Ce qu'il sait faire »).
+  - Non vérifié depuis une session cloud : ce que l'ERP ouvre au jeton d'un franchisé ou d'un consultant sur ces trois routes.
+  - Test : `php trooper/tests/recettes.php` (46 vérifications ; faux ERP et faux cockpit), et le relais dans
+    `consultant/bin/tests_verification.php`.
 - **Le Formateur dans les manuels et les vidéos** (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans la vidéo
   et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée, puis « ouvrir aux franchisés », « ici » ;
   puis la suite validée : « 1 oui, 2 A, 3 oui ») : `src/formateur.php`, `public/trooper/api/formateur.php` ; l'écran est

@@ -157,6 +157,7 @@ src/*.php                          base, schéma, caractère, Claude, dépôts, 
 bin/worker.php                     un sous-agent (ligne de commande)
 tests/e2e_trooper.php              le test de bout en bout (faux serveur Claude, SQLite, vrais processus)
 tests/e2e_cockpit.php              le mode cockpit (base MySQL de test)
+tests/recettes.php                 la recette d'un produit pour un nombre de pièces (faux ERP, faux cockpit)
 ```
 
 ## Vérifier
@@ -164,4 +165,5 @@ tests/e2e_cockpit.php              le mode cockpit (base MySQL de test)
 ```bash
 php trooper/tests/e2e_trooper.php
 php trooper/tests/reparation_historique.php
+php trooper/tests/recettes.php
 ```

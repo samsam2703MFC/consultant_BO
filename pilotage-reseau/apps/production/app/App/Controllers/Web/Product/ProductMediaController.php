@@ -3,19 +3,33 @@ namespace App\Controllers\Web\Product;
 
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
+use App\Services\Organization\PageAccessService;
+use App\Services\Recipe\RecipeInstructionService;
 use App\Services\Workshop\ProductMediaService;
 use Symfony\Component\HttpFoundation\Request;
 
-/** Karta produktu : zdjęcie produktu i 4 etapy produkcji ze zdjęciem (pokazywane na tablecie). */
+/**
+ * Karta produktu : zdjęcie produktu (slot 0). [465] Etapy : ceux de l'instruction de la recette du produit, en lecture, avec le
+ * lien vers l'assistant « Instrukcja receptury » (droit « recipe_instructions ») ; les emplacements 1–4 ne s'éditent plus ici.
+ */
 class ProductMediaController extends BaseController
 {
     use JsonErrors;
 
-    public function __construct(private ProductMediaService $media) {}
+    public function __construct(private ProductMediaService $media, private RecipeInstructionService $instructions, private PageAccessService $access) {}
 
     public function sheet($id)
     {
-        return $this->json(['data' => $this->media->sheet((int) $id)]);
+        $data = $this->media->sheet((int) $id);
+        try {
+            $data['instruction'] = $this->instructions->forProductCard((int) $id);
+            if ($data['instruction'] !== null) $data['instruction']['can_open'] = $this->access->canSee($this->userId(), '/recipe-instructions');
+        } catch (\Throwable $e) {
+            // Migration 276 pas encore jouée : la fiche reste utilisable, sans le bloc des étapes.
+            error_log('[product-card instruction] ' . $e->getMessage());
+            $data['instruction'] = null;
+        }
+        return $this->json(['data' => $data]);
     }
 
     public function save($id, $slot)
