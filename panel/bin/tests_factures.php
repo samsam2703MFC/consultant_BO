@@ -100,11 +100,11 @@ verifie('facture : Peppol pas envoyée', $f['peppol'] === 'non');
 verifie('facture : HT et TVA', $f['ht'] === 143.77 && $f['tva'] === 8.63);
 $f2 = facFacture(['id' => 1, 'invoice_number' => 'F1', 'consignee_name' => 'Atelier', 'invoiced_date' => '2026-11-01', 'due_date' => '2026-11-15', 'invoice_value' => 96,
     'invoice_value_after_corrections' => 89.2, 'was_paid' => 1, 'date_of_payment' => '2026-11-10', 'was_sent_peppol' => 1, 'is_b2b_client' => 1, 'deferral_invoice' => 1,
-    'corrections' => [['id' => 7001, 'correction_number' => 'NC-1', 'invoiced_date' => '2026-11-12', 'total_gross' => -6.8]]], [], '2026-12-03');
+    'corrections' => [['id' => 7001, 'correction_number' => 'NC-1', 'invoiced_date' => '2026-11-12', 'total_gross' => 89.2]]], [], '2026-12-03');
 verifie('facture payée : pas en retard', $f2['payee'] && !$f2['retard'] && $f2['payeeLe'] === '2026-11-10');
 verifie('facture corrigée : montant après la note, montant avant', $f2['montant'] === 89.2 && $f2['avant'] === 96.0);
 verifie('facture : différée, envoyée par Peppol', $f2['differee'] && $f2['peppol'] === 'envoyee');
-verifie('note de crédit : numéro, montant, Peppol', $f2['corrections'][0]['numero'] === 'NC-1' && $f2['corrections'][0]['montant'] === -6.8 && $f2['corrections'][0]['peppol'] === 'non');
+verifie('note de crédit : numéro, montant retiré (la facture moins son total_gross), Peppol', $f2['corrections'][0]['numero'] === 'NC-1' && $f2['corrections'][0]['montant'] === -6.8 && $f2['corrections'][0]['peppol'] === 'non', json_encode($f2['corrections'][0]));
 $f3 = facFacture(['id' => 2, 'consignee_tax_number' => 'BE1', 'peppol_error' => 'pas inscrit', 'due_date' => '2026-12-30'], [], '2026-12-03');
 verifie('Peppol refusé : l’erreur dite, traduite', $f3['peppol'] === 'erreur' && str_contains((string) $f3['peppolErreur'], 'n’est pas inscrit sur Peppol') && $f3['peppolFiche'] && !$f3['retard'], (string) $f3['peppolErreur']);
 verifie('particulier : pas de Peppol', facFacture(['id' => 3])['peppol'] === null);
@@ -287,8 +287,15 @@ $GLOBALS['rep']['GET /shops/3/clients/805'] = [200, ['client' => ['id' => 805, '
 verifie('identifiant : 0208 et 10 chiffres', facPeppolForme('0208:0412338901') && !facPeppolForme('0208:BE0412338901') && !facPeppolForme('BE0412338901') && facPeppolForme('9925:BE0412338901'));
 $e = facClientPeppol(['id' => 808, 'company_name' => 'Garage test', 'street' => '', 'zip' => '6000', 'city' => '', 'peppol_identifier' => '0208:0123456789', 'peppol_verified' => 0]);
 verifie('entreprise : rue et ville vides, identifiant non vérifié', $e['manques'] === ['rue', 'ville'] && $e['verifie'] === false && $e['texte'] === 'adresse incomplète (rue, ville vide)', json_encode($e));
-$e = facClientPeppol(['id' => 1, 'company_name' => 'X', 'invoice_address' => 'Rue 1', 'invoice_postal_code' => '1000', 'invoice_city' => 'Bruxelles']);
-verifie('entreprise : l’adresse de facturation suffit ; sans identifiant', $e['manques'] === ['peppol'] && $e['texte'] === 'pas d’identifiant Peppol');
+$e = facClientPeppol(['id' => 1, 'company_name' => 'X', 'tax_number' => 'BE0000000196', 'invoice_address' => 'Rue 1', 'invoice_postal_code' => '1000', 'invoice_city' => 'Bruxelles']);
+verifie('entreprise : l’adresse de facturation suffit ; sans identifiant, rien ne bloque, un avertissement', $e['manques'] === [] && $e['texte'] === null && $e['sansId']
+    && str_contains((string) $e['avertissement'], 'cherchera l’entreprise par son numéro de TVA'), json_encode($e));
+$e = facClientPeppol(['id' => 2, 'company_name' => 'Y', 'tax_number' => '', 'street' => 'Rue 1', 'zip' => '1000', 'city' => 'Bruxelles']);
+verifie('entreprise : ni identifiant ni TVA → bloque', $e['manques'] === ['tva'] && str_contains((string) $e['texte'], 'pas de numéro de TVA') && $e['avertissement'] === null, json_encode($e));
+$e = facClientPeppol(['id' => 3, 'company_name' => 'Z', 'tax_number' => '', 'street' => 'Rue 1', 'zip' => '1000', 'city' => 'Bruxelles', 'peppol_identifier' => '0208:0123456789']);
+verifie('entreprise : un identifiant sans TVA suffit', $e['manques'] === [] && !$e['sansId'] && $e['avertissement'] === null);
+$e = facClientPeppol(['id' => 4, 'company_name' => 'W', 'tax_number' => 'BE0123456789', 'street' => 'Rue 1', 'zip' => '1000', 'city' => 'Bruxelles', 'peppol_identifier' => 'BE0123456789']);
+verifie('entreprise : un identifiant mal écrit bloque toujours', $e['manques'] === ['peppol_forme'] && str_contains((string) $e['texte'], 'mal écrit'));
 verifie('participants : un inactif ne compte pas', facParticipants(['data' => [['identifier' => '0208:1', 'is_active' => 0]]])['actif'] === false
     && facParticipants([['identifier' => '0208:1']])['actif'] === true && facParticipants([])['participants'] === []);
 verifie('fiche du magasin : l’identifiant Peppol actif (E19)', dmPeppolMagasin([['identifier' => '0208:9', 'is_active' => 0], ['identifier' => '0208:0700000003', 'is_active' => 1]]) === '0208:0700000003' && dmPeppolMagasin(null) === null);
@@ -328,9 +335,24 @@ $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['city'] = '';
 verifie('adresse de l’entreprise incomplète : refus avant l’envoi, la fiche', $code === 422 && $r['manques'] === ['rue', 'ville'] && $r['fiche']['id'] === 805 && $E === [], json_encode([$code, $r]));
 $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['street'] = 'Rue de la Station';
 $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['city'] = 'Charleroi';
+// Bloquant 1 (audit fonctionnel du 04/12/2026) : TF Buddy envoie sans identifiant, il cherche l'entreprise par sa TVA.
 $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '';
-[$r, $code, $E] = ecrit('peppol', ['id' => 6015]);
-verifie('sans identifiant Peppol : refus avant l’envoi', $code === 422 && $r['manques'] === ['peppol'] && $E === []);
+$GLOBALS['rep']['GET /invoices/6019?with_corrections=1'] = fn () => [200, ['data' => ['id' => 6019, 'id_shop' => 3, 'id_client' => 805, 'invoice_number' => 'F19', 'consignee_tax_number' => 'BE0789114256']
+    + ($GLOBALS['envois'] !== [] ? ['peppol_status' => 'PENDING'] : [])]];
+[$r, $code, $E] = ecrit('peppol', ['id' => 6019]);
+verifie('sans identifiant Peppol, avec la TVA : envoyé', $code === 200 && $r['etat'] === 'encours' && $E === [['POST /invoices/6019/send/peppol', []]], json_encode([$code, $r, $E]));
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['tax_number'] = '';
+[$r, $code, $E] = ecrit('peppol', ['id' => 6019]);
+verifie('ni identifiant ni TVA : refus avant l’envoi, la fiche', $code === 422 && $r['manques'] === ['tva'] && $r['fiche']['id'] === 805 && $E === [], json_encode([$code, $r]));
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['tax_number'] = 'BE0789114256';
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '0208:BE0789114256';
+[$r, $code, $E] = ecrit('peppol', ['id' => 6019]);
+verifie('identifiant mal écrit : refus avant l’envoi', $code === 422 && $r['manques'] === ['peppol_forme'] && $E === [], json_encode([$code, $r]));
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '0208:0789114256';
+$_GET = ['shop' => '3', 'clients' => '805']; http_response_code(200);
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '';
+$rp = facRoute('GET', '/dashboard/factures/peppol');
+verifie('onglet Peppol : sans identifiant, rien ne manque, l’avertissement', $rp['entreprises']->{'805'}['manques'] === [] && $rp['entreprises']->{'805'}['avertissement'] !== null, json_encode($rp['entreprises']));
 $GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '0208:0789114256';
 
 echo "Peppol : renvoyer un document déjà remis\n";
@@ -344,6 +366,10 @@ verifie('une confirmation qui n’est pas true : refusée', $code === 409 && $E 
 verifie('confirmé : renvoyée, un seul envoi, l’état relu', $code === 200 && $r['renvoi'] === true && $r['etat'] === 'envoyee' && $E === [['POST /invoices/6016/send/peppol', []]], json_encode([$code, $r, $E]));
 [$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'correction' => 7016, 'confirme' => true]);
 verifie('note de crédit renvoyée : la route des corrections', $code === 200 && $r['renvoi'] && $E === [['POST /corrections/7016/send/peppol', []]], json_encode([$code, $r, $E]));
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '';
+[$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => true]);
+verifie('renvoi à une entreprise sans identifiant Peppol : renvoyée (bloquant 1)', $code === 200 && $r['renvoi'] && $E === [['POST /invoices/6016/send/peppol', []]], json_encode([$code, $r, $E]));
+$GLOBALS['rep']['GET /shops/3/clients/805'][1]['client']['peppol_identifier'] = '0208:0789114256';
 $GLOBALS['rep']['POST /invoices/6016/send/peppol'] = [200, ['status' => 'ERROR', 'peppol_error' => $r008]];
 [$r, $code, $E] = ecrit('peppol', ['id' => 6016, 'confirme' => true]);
 verifie('renvoi refusé dans une réponse 200 : dit, l’état ne change pas', $code === 422 && str_contains($r['error'], 'refuse le renvoi') && count($E) === 1, json_encode([$code, $r]));

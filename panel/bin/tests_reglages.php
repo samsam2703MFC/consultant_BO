@@ -179,6 +179,23 @@ verifie('modèle enveloppé : relance ferme en néerlandais', get('/dashboard/re
 verifie('TF Buddy rend un autre type : 502', !(get('/dashboard/reglages/modeles', ['type' => 'offer', 'langue' => 'nl'])['ok'] ?? true) && http_response_code() === 502);
 verifie('type ou langue inconnus : 422 sans appel', !(get('/dashboard/reglages/modeles', ['type' => 'pirate'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []
     && !(get('/dashboard/reglages/modeles', ['langue' => 'de'])['ok'] ?? true) && $GLOBALS['envois'] === []);
+// TF Buddy rend le type en MAJUSCULES (vu le 04/12/2026 en GET réel ; audit fonctionnel 7, bloquant 1 : chaque modèle
+// donnait 502) : le type et la langue se comparent sans la casse, et restent en minuscules dans la demande et la réponse.
+$GLOBALS['rep']['GET /shops/3/email-templates?type=soft_payment_reminder&locale=nl'] = $ok200($mod(331, 'SOFT_PAYMENT_REMINDER', 'nl'));
+$x = get('/dashboard/reglages/modeles', ['type' => 'soft_payment_reminder', 'langue' => 'nl']);
+verifie('type rendu en majuscules (SOFT_PAYMENT_REMINDER) : le modèle s’ouvre', ($x['ok'] ?? false) && $x['modele']['type'] === 'soft_payment_reminder' && $x['modele']['langue'] === 'nl' && http_response_code() === 200, json_encode($x));
+$GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=en'] = $ok200(['template' => $mod(332, 'INVOICE', 'EN')]);
+$x = get('/dashboard/reglages/modeles', ['type' => 'INVOICE', 'langue' => 'En']);
+verifie('type et langue en majuscules des deux côtés : demandés en minuscules, la langue rendue en minuscules', ($x['ok'] ?? false) && $x['modele']['type'] === 'invoice' && $x['modele']['langue'] === 'en'
+    && envoyes('GET')[0][2] === '/shops/3/email-templates?type=invoice&locale=en', json_encode([$x, envoyes('GET')]));
+$GLOBALS['rep']['GET /shops/3/email-templates?type=offer&locale=fr'] = $ok200($mod(333, 'INVOICE', 'fr'));
+verifie('un autre type, même en majuscules : toujours 502', !(get('/dashboard/reglages/modeles', ['type' => 'offer', 'langue' => 'fr'])['ok'] ?? true) && http_response_code() === 502);
+$GLOBALS['rep']['GET /shops/3/email-templates?type=offer&locale=fr'] = $ok200($mod(334, 'OFFER', 'NL'));
+verifie('une autre langue, même en majuscules : toujours 502', !(get('/dashboard/reglages/modeles', ['type' => 'offer', 'langue' => 'fr'])['ok'] ?? true) && http_response_code() === 502);
+$GLOBALS['rep']['PATCH /email-templates/332'] = [204, null];
+$x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'en', 'cc' => 'compta@exemple.be', 'cci' => '', 'complementHtml' => '<p>Thank you</p>']);
+$p = envoyes('PATCH');
+verifie('enregistrer un modèle rendu en majuscules : relu, patché par son identifiant', ($x['ok'] ?? false) && count($p) === 1 && $p[0][2] === '/email-templates/332' && $p[0][3]['franchisee_additional_body'] === '<p>Thank you</p>', json_encode([$x, $p]));
 // Lot 4 (04/12/2026, confort 15) : le modèle en polonais, lu comme les autres (`locale=pl`).
 $GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=pl'] = $ok200($mod(320, 'invoice', 'pl'));
 $x = get('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'pl']);
@@ -235,7 +252,7 @@ $GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=fr'] = $ok200(
 verifie('modèle relu sans identifiant : 502, rien écrit', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr'])['ok'] ?? true) && http_response_code() === 502 && envoyes('PATCH') === []);
 
 echo "\nMon profil\n";
-$moi = ['id' => 57, 'id_shop' => 3, 'name' => 'Sandra', 'surname' => 'Exemple', 'lang_code' => 'fr', 'pin' => '4321', 'password' => 'LEURRE', 'refresh_token' => 'LEURRE', 'money_per_hour' => 'LEURRE'];
+$moi = ['id' => 57, 'id_shop' => 3, 'name' => 'Sandra', 'surname' => 'Exemple', 'login' => 'connexion.leurre', 'lang_code' => 'fr', 'pin' => '4321', 'password' => 'LEURRE', 'refresh_token' => 'LEURRE', 'money_per_hour' => 'LEURRE'];
 $GLOBALS['rep']['GET /employees/57?include=positions,competencies'] = $ok200($moi);
 // La fiche du magasin (lot 4, confort 11) : lue avec ses identifiants Peppol, par la liste blanche des documents, sans la banque.
 $GLOBALS['rep']['GET /shops/3?include=peppol_identifiers'] = $ok200(['shop' => ['id' => 3, 'name' => 'Atelier Exemple', 'billing_name' => 'SRL Exemple', 'street' => 'rue de l’Exemple', 'street_num' => '12',
@@ -244,6 +261,8 @@ $GLOBALS['rep']['GET /shops/3?include=peppol_identifiers'] = $ok200(['shop' => [
 $x = get('/dashboard/reglages/profil');
 verifie('profil : la personne connectée et son magasin', $x['ok'] && $x['profil']['id'] === 57 && $x['profil']['magasin'] === 'Atelier Exemple');
 verifie('profil : ni PIN, ni mot de passe, ni jeton, ni taux, ni banque', propre($x) && !str_contains(json_encode($x), '0000 0000') && !str_contains(json_encode($x), 'GEBA') && !str_contains(json_encode($x), 'LEURRE'));
+// Le `login` ne sort jamais au navigateur (audit fonctionnel du 04/12/2026, 7 : il sortait sous `identifiant`).
+verifie('profil : ni identifiant de connexion, ni sa clé', !isset($x['profil']['identifiant']) && !str_contains(json_encode($x), 'connexion.leurre') && !array_key_exists('identifiant', rglProfilDe($moi)), json_encode($x['profil'] ?? null));
 verifie('fiche du magasin : nom, raison sociale, adresse, TVA, téléphone, Peppol', ($x['fiche'] ?? null) === ['nom' => 'Atelier Exemple', 'raison' => 'SRL Exemple', 'adresse' => 'rue de l’Exemple 12',
     'cpVille' => '6041 Gosselies', 'tva' => 'BE0000000097', 'tel' => '+32 71 00 00 00', 'peppol' => '0208:0000000097']);
 verifie('fiche d’un autre magasin : pas montrée', rglFicheMagasin(['id' => 5, 'name' => 'Autre'], 3) === null && rglFicheMagasin(['bank_iban' => 'BE00', 'email_password' => 'x'], 3) === null);

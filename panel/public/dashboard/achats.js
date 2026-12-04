@@ -160,7 +160,9 @@
   const attente = t => C.attente(t, 'ach-vide');
   const stepper = (act, id, n, max) => `<span class="ach-qte"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="-1" aria-label="Un de moins"${n <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0"${max != null ? ' max="' + max + '"' : ''} step="1" value="${n}" data-champ="${act}" data-id="${esc(id)}" aria-label="Quantité"><button type="button" data-act="${act}" data-id="${esc(id)}" data-v="1" aria-label="Un de plus"${max != null && n >= max ? ' disabled' : ''}>+</button></span>`;
   /** Une variation en texte : la hausse en bordeaux, la baisse en vert. */
-  const varTxt = (avant, apres) => { if (avant == null || apres == null || !avant) { return ''; } const v = (apres - avant) / avant; return `<span class="${v > 0 ? 'ach-ko' : v < 0 ? 'ach-ok' : 'ach-faible'}">${v > 0 ? '+' : v < 0 ? '−' : ''} ${nf(Math.abs(v) * 100, 1)} %</span>`; };
+  // Une variation de prix en %, comptée au serveur au prix à l'unité (achVariation : un colis qui change de taille n'est
+  // pas une baisse ; audit fonctionnel du 04/12/2026, 6) ; sous 0,05 %, inchangé.
+  const varPct = v => { if (v == null) { return ''; } const z = Math.abs(v) < 0.05; return `<span class="${z ? 'ach-faible' : v > 0 ? 'ach-ko' : 'ach-ok'}">${z ? '' : v > 0 ? '+' : '−'} ${nf(z ? 0 : Math.abs(v), 1)} %</span>`; };
   const ecartTxt = (e, zero) => e === 0 ? '<span class="ach-ok">✓</span>' : `<span class="${e < 0 ? (zero ? 'ach-ko' : 'ach-att') : 'ach-bleu'}">${e > 0 ? '+' : '−'} ${fQ(Math.abs(e))}</span>`;
   const magasinConnecte = C.connecte;
   function message() {
@@ -238,17 +240,18 @@
     if (!D) { return tete(outils) + blocLot() + x; }
     const vue = st.tarVue || (D.avenir ? 'avenir' : 'tout');
     const L = D.produits.filter(p => (vue === 'tout' || p.avenir.length) && trouve(p.nom, p.sku));
-    const hausses = D.produits.filter(p => p.avenir.length && p.actuel && p.avenir[0].prix > p.actuel.prix).length;
+    const hausses = D.produits.filter(p => p.avenir.length && p.variationAvenir >= 0.05).length;
     const ligne = p => {
-      const a = p.avenir[0], o = st.evo === p.id;
-      // Le prix à l'unité (l'emballage divisé par sa quantité) et la variation d'avant, sous le prix.
-      const u = p.actuel && p.colis > 0 ? fE(p.actuel.prix / p.colis, 4) + ' / ' + esc(p.unite || 'unité') : '';
-      const sous = [u, p.precedent && p.actuel ? varTxt(p.precedent.prix, p.actuel.prix) : ''].filter(Boolean).join(' · ');
+      const a = p.avenir[0], o = st.evo === p.id, un = esc(p.unite || 'unité');
+      // Le prix à l'unité (l'emballage divisé par sa taille, celle du prix en vigueur) et la variation d'avant, à l'unité, sous le prix.
+      const u = p.actuel && p.actuel.unitaire != null ? fE(p.actuel.unitaire, 4) + ' / ' + un : '';
+      const sous = [u, p.precedent && p.actuel ? varPct(p.variation) : ''].filter(Boolean).join(' · ');
       return `<tr><td>${esc(p.nom)}<span class="sub">SKU ${esc(p.sku)}</span></td><td>${p.colis ? fQ(p.colis) + ' ' + esc(p.unite) : '—'}${p.tva != null ? `<span class="sub">TVA ${nf(p.tva, p.tva % 1 ? 1 : 0)} %</span>` : ''}</td>
         <td class="num">${p.actuel ? fE(p.actuel.prix, 2) : '<span class="ach-faible">pas encore de prix</span>'}${sous ? `<span class="sub">${sous}</span>` : ''}</td><td>${p.actuel ? fDA(p.actuel.le) : '—'}</td>
-        <td>${a ? `${varTxt(p.actuel && p.actuel.prix, a.prix) || ''} le ${fDA(a.le)} : ${fE(a.prix, 2)}${p.avenir.length > 1 ? `<span class="sub">puis ${p.avenir.length - 1} autre${p.avenir.length > 2 ? 's' : ''}</span>` : ''}` : '<span class="ach-faible">—</span>'}</td>
+        <td>${a ? `${varPct(p.variationAvenir)} le ${fDA(a.le)} : ${fE(a.prix, 2)}${a.colis != null && a.colis !== p.colis ? `<span class="sub">colis de ${fQ(a.colis)} ${un}</span>` : ''}${p.avenir.length > 1 ? `<span class="sub">puis ${p.avenir.length - 1} autre${p.avenir.length > 2 ? 's' : ''}</span>` : ''}` : '<span class="ach-faible">—</span>'}</td>
         <td>${p.histoire.length > 1 ? `<button type="button" class="linklike" data-act="evo" data-id="${esc(p.id)}">${o ? 'replier' : 'évolution'}</button>` : ''}</td></tr>`
-        + (o ? `<tr class="ach-det"><td colspan="6"><table class="ach-mini"><thead><tr><th>Depuis le</th><th class="num">Prix HT de l’emballage</th><th class="num">Variation</th></tr></thead><tbody>${p.histoire.map((e, i) => `<tr><td>${fDA(e.le)}${e.le > AUJ() ? ' <span class="ach-att">à venir</span>' : ''}</td><td class="num">${fE(e.prix, 2)}</td><td class="num">${i ? varTxt(p.histoire[i - 1].prix, e.prix) : ''}</td></tr>`).join('')}</tbody></table></td></tr>` : '');
+        // L'historique : chaque prix avec la taille de son colis et son prix à l'unité, la variation comptée à l'unité.
+        + (o ? `<tr class="ach-det"><td colspan="6"><table class="ach-mini"><thead><tr><th>Depuis le</th><th class="num">Emballage</th><th class="num">Prix HT de l’emballage</th><th class="num">Prix à l’unité</th><th class="num">Variation</th></tr></thead><tbody>${p.histoire.map((e, i) => `<tr><td>${fDA(e.le)}${e.le > AUJ() ? ' <span class="ach-att">à venir</span>' : ''}</td><td class="num">${e.colis != null ? fQ(e.colis) + ' ' + un : '—'}</td><td class="num">${fE(e.prix, 2)}</td><td class="num">${e.unitaire != null ? fE(e.unitaire, 4) + ' / ' + un : '—'}</td><td class="num">${i ? varPct(e.variation) : ''}</td></tr>`).join('')}</tbody></table></td></tr>` : '');
     };
     const seg = `<div class="seg ach-seg"><button type="button" class="${vue === 'avenir' ? 'is-on' : ''}" data-act="tarVue" data-v="avenir">À venir ${D.avenir}</button><button type="button" class="${vue === 'tout' ? 'is-on' : ''}" data-act="tarVue" data-v="tout">Tout ${D.produits.length}</button></div>`;
     return tete(seg + outils) + blocLot() + resume(`Le calendrier des prix du fournisseur : le prix en vigueur de chaque emballage, depuis quand, et ce qui change. ${D.avenir ? `<b>${D.avenir} ${pl(D.avenir, 'changement à venir', 'changements à venir')}</b>${hausses ? `, dont <span class="ach-ko">${hausses} ${pl(hausses, 'hausse', 'hausses')}</span>` : ''}.` : 'Aucun changement à venir.'} <button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${st.tarF}">tarif PDF</button>`)
@@ -902,10 +905,14 @@
       }
     }
   }
+  /** Les champs dont un geste rend « input » et « change » à la fois : seul le « change » compte. */
+  const unGeste = t => !!t && (t.tagName === 'SELECT' || ['file', 'checkbox', 'radio'].includes(t.type));
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ;
-    if (t.id === 'ach-q') { st.q = t.value; rendre(); return; }
-    // La recherche de l'inventaire se rend à la frappe ; son « change » (au remplacement du champ) ne rend pas une seconde fois.
+    // Les recherches se rendent à la frappe ; leur « change » (au remplacement du champ par le rendu, sous Chromium) ne
+    // rend pas une seconde fois : il cassait le rendu en cours, la recherche ne gardait que la 1re lettre et perdait le
+    // curseur (Matières, Tarifs, Stock ; audit fonctionnel du 04/12/2026, 6).
+    if (t.id === 'ach-q') { if (ev.type === 'input') { st.q = t.value; rendre(); } return; }
     if (t.id === 'ach-iq') { if (ev.type === 'input') { st.iq = t.value; rendre(); } return; }
     if (!c) { return; }
     const val = t.value, m = st.mo, change = ev.type === 'change';
@@ -1010,7 +1017,11 @@
       if (neuf) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, q: '', four: '', ouv: {}, plus: {}, tarF: 0, rec: null, detail: null, nv: null, inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null, src: '', lot: 0, lotF: 0, iq: '' });
         st.el = document.createElement('div'); st.el.className = 'ach-module';
-        st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
+        st.el.addEventListener('click', geste); st.el.addEventListener('keydown', touche);
+        // Une liste, une case ou un fichier rendent « input » puis « change » pour un même geste : seul le « change » est lu
+        // (une photo du code comptait deux colis, une photo hors produit deux vignettes : audit fonctionnel du 04/12/2026, 6).
+        // Un champ de texte, de nombre ou de date lit les deux : la frappe, puis la validation.
+        st.el.addEventListener('input', ev => { if (!unGeste(ev.target)) { saisie(ev); } }); st.el.addEventListener('change', saisie);
       }
       st.tel = !!o.telephone;
       const L = ONGLETS[page].map(x => x[0]);
