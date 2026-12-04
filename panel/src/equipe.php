@@ -36,7 +36,9 @@ declare(strict_types=1);
  *   (l'aperçu de la semaine tirée de la matrice) et POST {shop, du, cles} (crée les services cochés). Tables
  *   panel_equipe_matrice, panel_equipe_roulement (le panel ne connaît pas les roulements).
  *
- * Les écritures partent avec le compte du cockpit (PanelApi) : si le panel refuse (403), la réponse le dit telle quelle.
+ * Les écritures au panel (postes, services, semaines) partent avec le compte TF Buddy du magasin, lui seul (04/12/2026,
+ * audit fonctionnel, 7, Différent 2) : sans lui, ou avec celui d'un autre magasin, rien ne part ; si le panel refuse, la
+ * réponse le dit. Une écriture restée sans réponse n'est jamais rejouée : « issue incertaine, relisez ».
  * La route des employés rend aussi des secrets (hachages, jetons) : rien n'en sort que les champs listés ici.
  * - L'ASSISTANT DE LA SEMAINE (23/11/2026, « en faire un assistant pour les horaires de la semaine ») : l'écran prépare la
  *   semaine (la semaine passée ou la matrice, qui adapter, les heures de trop et des propositions) ; POST
@@ -228,10 +230,11 @@ function eqpRoute(string $method, string $path): ?array
 }
 
 /* ── Le compte qui parle au panel (23/11/2026, Sam : « réessayer avec le compte admin ») ──────────────────────────
- * Le compte du cockpit (PanelApi, royaume consultant) d'abord ; ce qu'il n'obtient pas, le compte admin de l'ERP
- * (ErpApi) le relit ou le réécrit. Mesuré en ligne le 23/11/2026 : GET /shops/{id}/employees et /employees?shop_id=
- * ne rendent rien au compte du cockpit (403), alors que le swagger ne les restreint pas. Le cockpit garde ses propres
- * contrôles : le magasin de la session, l'employé et le service de ce magasin. */
+ * Les lectures : le compte du cockpit (PanelApi, royaume consultant) d'abord ; ce qu'il n'obtient pas, le compte admin
+ * de l'ERP (ErpApi) le relit. Mesuré en ligne le 23/11/2026 : GET /shops/{id}/employees et /employees?shop_id= ne rendent
+ * rien au compte du cockpit (403), alors que le swagger ne les restreint pas. Les écritures : le compte TF Buddy du
+ * magasin seul (04/12/2026, audit fonctionnel, 7, Différent 2 : le cockpit, puis l'admin, écrivaient à la place du
+ * magasin). Le cockpit garde ses propres contrôles : le magasin de la session, l'employé et le service de ce magasin. */
 
 /** Des GET en parallèle : [clé => corps | null] ; ce que le compte du cockpit n'obtient pas, l'admin le relit. */
 function eqpGetParallele(array $chemins, int $front = 4): array
@@ -249,15 +252,42 @@ function eqpGet(string $chemin): mixed
     return eqpGetParallele(['x' => $chemin], 1)['x'] ?? null;
 }
 
-/** Une écriture : {code, data, erreur} ; refusée au compte du cockpit (401, 403), elle repart avec le compte admin. */
+/**
+ * Le compte TF Buddy du magasin, et le bon, avant une écriture au panel : null si c'est lui ; le refus sinon (sans compte
+ * du magasin, ou celui d'un autre magasin : tfaBonMagasin). Contrôlé une fois par demande, avant toute écriture.
+ */
+function eqpBonMagasin(int $shop, string $quoi): ?array
+{
+    if (!function_exists('tfaBonMagasin') || !function_exists('tfaEcrireMagasin')) { return eqpErreur(503, 'le compte du magasin n’est pas chargé'); }
+    return tfaBonMagasin($shop, $quoi);
+}
+
+/**
+ * Une écriture au panel avec le compte TF Buddy du magasin, lui seul (tfaEcrireMagasin ; ni le cockpit ni l'admin en
+ * repli) : {code, data, erreur, refus, incertain, magasinExpire}. Sans réponse : `incertain`, jamais rejouée.
+ */
 function eqpEcrire(string $methode, string $chemin, ?array $corps = null): array
 {
-    $r = PanelApi::requete($methode, $chemin, $corps);
-    if (in_array($r['code'], [401, 403], true) && class_exists('ErpApi') && ErpApi::disponible()) {
-        $x = ErpApi::ecrire($methode, $chemin, $corps);
-        return ['code' => (int) $x['code'], 'data' => $x['corps'], 'erreur' => $x['erreur']];
-    }
-    return $r;
+    if (!function_exists('tfaEcrireMagasin')) { return ['code' => 503, 'data' => null, 'erreur' => 'le compte du magasin n’est pas chargé', 'refus' => false, 'incertain' => false, 'magasinExpire' => false]; }
+    [, $r] = tfaEcrireMagasin($methode, $chemin, $corps ?? []);
+    return ['code' => (int) $r['code'], 'data' => $r['corps'] ?? null, 'erreur' => $r['erreur'] ?? null,
+        'refus' => !empty($r['refus']), 'incertain' => !empty($r['incertain']), 'magasinExpire' => !empty($r['magasinExpire'])];
+}
+
+/** Une écriture passée (2xx) ? */
+function eqpEcrit(array $r): bool { return $r['code'] >= 200 && $r['code'] < 300; }
+
+/**
+ * L'échec d'une écriture (eqpEcrire), dit au magasin : sans réponse, l'issue est incertaine (relire, ne pas recommencer à
+ * l'aveugle) ; un refus de droits, celui du compte du magasin (sa session expirée sur un 401) ; sinon le refus du panel,
+ * avec `$codes` gardés tels quels (502 pour les autres).
+ */
+function eqpEchec(array $r, string $quoi, array $codes = [403, 404, 409, 422]): array
+{
+    if (!empty($r['incertain'])) { return eqpErreur(504, 'TF Buddy n’a pas répondu pour ' . $quoi . ' : issue incertaine, relisez avant de recommencer', ['incertain' => true, 'relire' => true]); }
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+    if (!empty($r['refus'])) { return tfaRefusMagasin('Le compte TF Buddy du magasin n’a pas le droit d’enregistrer ' . $quoi . '.'); }
+    return eqpErreur(in_array($r['code'], $codes, true) ? $r['code'] : 502, 'le panel a refusé ' . $quoi, ['detail' => $r['erreur']]);
 }
 
 /* ── Lectures ─────────────────────────────────────────────────────────────────────────────────────────────────── */
