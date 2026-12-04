@@ -30,7 +30,7 @@
   const STRIPE = { not_started: ['Non connecté', 'cai-faible'], pending: ['Configuration ou vérification en cours', 'cai-att'], ready: ['Compte prêt', 'cai-ok'],
     restricted: ['Compte limité', 'cai-ko'], unavailable: ['Indisponible', 'cai-faible'] };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null, lecture: false,
     D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, stripe: null, copie: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
@@ -46,7 +46,8 @@
       .catch(e => { st.err[cle] = e.message; st.D[cle] = e.corps && e.corps.refus ? e.corps : undefined; if (!st.D[cle]) { delete st.D[cle]; } })
       .finally(() => { delete st.lit[cle]; rendre(); if (cle === 'paiements' && st.stripe === 'retour') { st.stripe = null; stripe('actualiser'); } });
   }
-  const charger = force => lire(st.onglet, force);
+  // En lecture (le téléphone), les réglages et les paiements, sur une page.
+  const charger = force => (st.lecture ? Promise.all([lire('reglages', force), lire('paiements', force)]) : lire(st.onglet, force));
 
   /** Le brouillon des réglages : une copie que les champs modifient, rendue telle quelle d'un rendu à l'autre. */
   function brouillon(d) {
@@ -264,6 +265,48 @@
       <p class="cai-aide">Le compte Stripe est celui de l’entreprise qui exploite le magasin ; Stripe vérifie ses informations et son compte bancaire.</p>`;
   }
 
+  /* ── Au téléphone (04/12/2026, variante A de docs/maquettes/telephone-pwa) : `lecture` ─────────────────────────────
+   * Les réglages et les paiements en une page de lecture : le retrait, la livraison, les exceptions à venir, l'état de
+   * Stripe. Aucun formulaire : la boutique et Stripe se règlent à l'ordinateur (le serveur ne change pas). */
+  const kv = L => `<dl class="btq-kv">${L.filter(Boolean).map(([k, v, c]) => `<dt>${k}</dt><dd${c ? ` class="${c}"` : ''}>${v}</dd>`).join('')}</dl>`;
+  const carteLec = (titre, corps) => `<section class="card btq-bloc btq-lec"><h3 class="cai-titre2">${titre}</h3>${corps}</section>`;
+  /** Les jours d'ouverture : « mardi → dimanche » quand ils se suivent, sinon la liste. */
+  function joursTxt(J) {
+    if (!J.length) { return 'aucun jour'; }
+    const suite = J.length > 2 && J.every((j, i) => !i || j === J[i - 1] + 1);
+    return suite ? JOURS_L[J[0]] + ' → ' + JOURS_L[J[J.length - 1]] : J.map(j => JOURS_L[j]).join(', ');
+  }
+  function modeLecture(m, f) {
+    if (!m.actif) { return kv([[f ? 'Proposée' : 'Proposé', f ? 'non, coupée tous les jours' : 'non, coupé tous les jours', 'cai-faible']]); }
+    return kv([[f ? 'Proposée' : 'Proposé', 'oui', 'cai-ok'], ['Jours', esc(joursTxt(m.jours)), m.jours.length ? '' : 'cai-att'],
+      ['Remise', m.debut && m.fin ? esc(m.debut + ' – ' + m.fin) : '—'], m.limite ? ['Pour le jour même', 'jusqu’à ' + esc(m.limite)] : null,
+      ['Délai minimum', esc(String(m.delai)) + ' h'], ['Créneaux', `${m.creneaux.length} · ${esc(String(m.duree))} min · ${esc(String(m.capacite))} commandes`]]);
+  }
+  function exceptionTxt(e, D) {
+    if (e.type === 'closed') { return ['fermé' + (e.motif ? ' · ' + esc(e.motif) : ''), 'cai-ko']; }
+    const P = [['retrait', 'retrait'], ['livraison', 'livraison']].filter(([k]) => e[k] === true || (D[k] && D[k].actif)).map(([k, l]) => e[k] === false ? l + ' fermé' + (k === 'livraison' ? 'e' : '') : e[k + 'Debut'] && e[k + 'Fin'] ? `${l} ${esc(e[k + 'Debut'])} – ${esc(e[k + 'Fin'])}` : e[k] === true ? l + ' ouvert' + (k === 'livraison' ? 'e' : '') : '').filter(Boolean);
+    return [(P.join(' · ') || 'réglages du jour') + (e.motif ? ' · ' + esc(e.motif) : ''), ''];
+  }
+  function pageLecture() {
+    const [D, x] = pret('reglages', 'les réglages de la boutique en ligne');
+    const [P, y] = pret('paiements', 'les paiements de la boutique en ligne');
+    let h = '<p class="cai-res">Lu dans TF Buddy. <b>Lecture seule</b> au téléphone : les réglages et Stripe se changent à l’ordinateur.</p>';
+    if (D) {
+      const auj = new Date().toISOString().slice(0, 10), E = (D.exceptions || []).filter(e => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+      const dt = j => { const d = new Date(j + 'T12:00:00'); return d.toLocaleDateString('fr-BE', { weekday: 'short' }) + ' ' + j.slice(8, 10) + '/' + j.slice(5, 7); };
+      h += carteLec('Retrait sur place', modeLecture(D.retrait, false)) + carteLec('Livraison', modeLecture(D.livraison, true))
+        + carteLec('Exceptions à venir', E.length ? kv(E.map(e => { const [t, c] = exceptionTxt(e, D); return [esc(dt(e.date)), t, c]; })) : '<p class="cai-aide">Aucune.</p>');
+    } else { h += x; }
+    if (P) {
+      const [lib, cls] = STRIPE[P.statut] || STRIPE.unavailable;
+      const oui = v => v == null ? ['non disponible', 'cai-faible'] : v ? ['activé', 'cai-ok'] : ['désactivé', 'cai-faible'];
+      const env = P.environnement === 'live' ? ['réel', ''] : P.environnement === 'test' ? ['test, aucun paiement réel', 'cai-att'] : ['non disponible', 'cai-faible'];
+      h += carteLec('Paiements en ligne', kv([['Compte Stripe', esc(lib.toLowerCase()), cls], ['Encaissement'].concat(oui(P.encaissement)), ['Environnement'].concat(env)])
+        + (P.aCompleter || P.raison ? '<p class="cai-aide cai-att">Stripe demande des informations : à compléter à l’ordinateur (Marketing › Boutique en ligne › Paiements).</p>' : ''));
+    } else if (D || !x || !(st.D.reglages && st.D.reglages.refus)) { h += y; }
+    return h;
+  }
+
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────── */
   let rend = false;
   /** Le rendu. `garde` : les champs des réglages reportés d'abord dans le brouillon (un rendu venu d'ailleurs que d'un geste
@@ -275,7 +318,7 @@
     try {
       const actif = document.activeElement;
       const champ = actif && st.el.contains(actif) && actif.dataset ? (actif.dataset.champ || actif.dataset.b || null) : null;
-      const corps = st.onglet === 'paiements' ? pagePaiements() : pageReglages();
+      const corps = st.lecture ? pageLecture() : st.onglet === 'paiements' ? pagePaiements() : pageReglages();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai btq">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"], [data-b="${champ}"]`) : null;
@@ -382,6 +425,8 @@
     if (a.tagName === 'LABEL' || a.tagName === 'INPUT' || a.tagName === 'SELECT') { return; }
     ev.preventDefault();
     const act = a.dataset.act, v = a.dataset.v;
+    // En lecture (le téléphone) : relire et se connecter, rien d'autre.
+    if (st.lecture && act !== 'relire' && act !== 'tfb-connecter') { return; }
     switch (act) {
       case 'onglet': allerOnglet(v); break;
       case 'relire': st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); break;
@@ -438,6 +483,7 @@
     racine(shop, o) {
       o = o || {};
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      if (!!o.lecture !== st.lecture) { st.lecture = !!o.lecture; st.msg = null; }
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null });

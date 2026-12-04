@@ -23,7 +23,7 @@
   const C_PAIE = { unpaid: '', pending: 'cai-bleu', paid: 'cai-ok', failed: 'cai-ko', expired: 'cai-faible' };
   const C_HISTO = { succeeded: 'cai-ok', failed: 'cai-ko', pending: 'cai-bleu', created: 'cai-faible', expired: 'cai-faible', refunded: 'cai-bleu' };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, D: null, err: null, lit: false, msg: null, f: { statut: 'tous', paiement: '' },
+  const st = { shop: null, api: '../api/cockpit', el: null, mobile: false, D: null, err: null, lit: false, msg: null, f: { statut: 'tous', paiement: '' },
     vue: 'liste', fid: 0, fiche: null, occ: null, ouvertes: {} };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
@@ -91,10 +91,23 @@
   }
 
   /* ── La liste ───────────────────────────────────────────────────────────────────────────────── */
+  /** Au téléphone (04/12/2026, variante A de docs/maquettes/telephone-pwa) : trois colonnes (la période, le TTC, le statut),
+   *  « Payer … par carte » pour la plus ancienne facture à payer ; une période ouvre sa fiche (le PDF, le paiement). */
+  function listeMobile(D) {
+    const L = D.factures, P = L.filter(x => x.payable).sort((a, b) => String(a.echeance || '').localeCompare(String(b.echeance || '')))[0];
+    const ech = x => x.statut === 'overdue' ? jours(x.echeance) : 'échéance ' + date(x.echeance).split(' ').slice(0, 2).join(' ');
+    const lignes = L.map(x => `<tr><td><button type="button" class="linklike ast-nom" data-act="fiche" data-id="${x.id}">${esc(periode(x.debut, x.fin))}</button><span class="sub cai-faible">${esc(x.numero || 'n° ' + x.id)}</span></td>
+      <td class="num">${fE(x.brut, x.devise)}</td><td class="${C_STATUT[x.statut] || ''}">${esc(String(x.statutNom).toLowerCase())}${x.payable && x.echeance ? `<span class="sub ${x.statut === 'overdue' ? 'cai-ko' : 'cai-faible'}">${esc(ech(x))}</span>` : ''}</td></tr>`).join('');
+    return bandeau(D.etat, D.annee)
+      + (P ? `<div class="cai-acts red-payer"><button type="button" class="btn btn--primary${st.occ === 'payer' + P.id ? ' is-busy' : ''}" data-act="payer" data-id="${P.id}"${st.occ ? ' disabled' : ''}>Payer ${fE(P.brut, P.devise)} par carte</button></div>` : '')
+      + (L.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table class="red-mob"><thead><tr><th>Période</th><th class="num">TTC</th><th>Statut</th></tr></thead><tbody>${lignes}</tbody></table></div></section>` : attente('Aucune facture de redevances pour l’instant.'))
+      + '<p class="cai-aide">Une période ouvre sa fiche et le PDF de TF Buddy. « Payer par carte » ouvre Stripe dans un nouvel onglet ; au retour, « Vérifier le paiement ».</p>';
+  }
   function pageListe() {
     const D = st.D;
     if (!D && !st.err) { return attente('Lecture des redevances dans TF Buddy…'); }
     if (!D || !D.ok) { return refus(D, st.err); }
+    if (st.mobile) { return listeMobile(D); }
     const f = st.f, L0 = D.factures;
     const L = L0.filter(x => (f.statut === 'tous' || x.statut === f.statut) && (!f.paiement || x.paiement === f.paiement));
     const outils = `<div class="cai-barre red-outils">${seg('Statut', 'filtre', f.statut, [['tous', 'Toutes', L0.length]].concat(D.statuts.map(s => [s.cle, s.nom, L0.filter(x => x.statut === s.cle).length])))}
@@ -133,7 +146,7 @@
         ${ouvert ? `<button type="button" class="btn${st.occ === 'verifier' ? ' is-busy' : ''}" data-act="verifier" data-id="${x.id}"${st.occ ? ' disabled' : ''}>Vérifier le paiement</button>` : ''}</div>
         <p class="cai-aide">Paiement par carte chez Stripe, dans un nouvel onglet${V.iban ? ` ; ou par virement au ${esc(V.iban)}${V.banque ? ' (' + esc(V.banque) + ')' : ''}, communication ${esc(x.numero)}` : ''}.</p>`;
     }
-    return retour + `<div class="ast-fiche">
+    return retour + `<div class="ast-fiche${st.mobile ? ' red-fm' : ''}">
       <div class="ast-pile">
         <section class="card ast-carte"><h2 class="ast-h2">Redevances de ${esc(periode(x.debut, x.fin).replace(/^[A-Z]/, c => c.toLowerCase()))}</h2>
           ${faits([['Facture', x.numero], ['Émise le', date(x.emise)], ['Échéance', `<span class="${x.statut === 'overdue' ? 'cai-ko' : ''}">${esc(date(x.echeance))}</span>`, 1], ['Statut', `<span class="${C_STATUT[x.statut] || ''}">${esc(x.statutNom)}</span>`, 1],
@@ -144,7 +157,7 @@
         <section class="card ast-carte"><h3 class="cai-titre2">Le détail</h3>${lignes}</section>
       </div>
       <div class="ast-pile">
-        <section class="card ast-carte"><h3 class="cai-titre2">Le paiement</h3>${payer}</section>
+        <section class="card ast-carte red-paie"><h3 class="cai-titre2">Le paiement</h3>${payer}</section>
         <section class="card ast-carte"><h3 class="cai-titre2">Les paiements</h3>${histo}</section>
         <section class="card ast-carte"><div class="red-parties"><div><span class="cai-lab">Vendeur</span><p class="ast-txt">${adr(V) || '—'}</p></div><div><span class="cai-lab">Destinataire</span><p class="ast-txt">${adr(B) || '—'}${B.email ? `<br><span class="cai-faible">${esc(B.email)}</span>` : ''}</p></div></div></section>
       </div></div>`;
@@ -199,10 +212,16 @@
     st.el.innerHTML = `<div class="cai ast red">${st.lit ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${st.vue === 'fiche' ? pageFiche() : pageListe()}</div>`;
   }
 
+  // Le retour de Stripe au téléphone (04/12/2026) : le paiement s'est fait dans un autre onglet ; revenu sur le dashboard,
+  // la page des redevances, restée ouverte, se relit (la fiche de la facture comprise).
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && st.mobile && st.el && st.el.isConnected && Object.keys(st.ouvertes).length && !st.occ) { st.D = null; st.err = null; charger(true); rendre(); }
+  });
+
   window.DashRedevances = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api;
+      st.api = o.apiBase || st.api; st.mobile = !!o.mobile;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: null, err: null, lit: false, msg: null, f: { statut: 'tous', paiement: '' }, vue: 'liste', fid: 0, fiche: null, occ: null, ouvertes: {} });
         st.el = document.createElement('div'); st.el.className = 'red-module';
