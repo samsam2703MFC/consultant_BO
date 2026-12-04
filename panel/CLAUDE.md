@@ -125,6 +125,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+- **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
+  théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
+  + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et
+  reste à une date = théorique + commandes à venir − ventes prévues (moyenne des quatre derniers mêmes jours ouverts).
+  Tout est lu par l'API de TF Buddy (stock, inventaires, produits, `recipes/{id}/cost` en quantité brute, pertes,
+  commandes NEW/IN_TRANSIT) et par les tickets gardés (`svProduitsJour`) ; seules les recettes lues sont gardées un jour
+  (`stkRec:{magasin}`) ; rien n'est écrit. États d'une matière : `manque`, `negatif`, `aVerifier` (unité de la recette),
+  `nonCompte` (TF Buddy n'en tient aucun stock : pas de théorique, on le dit), `ok`. Une commande attendue aujourd'hui ou
+  avant et pas réceptionnée est **à réceptionner** : `GET /dashboard/achats/stock-theorique?shop=[&jusque=][&q=]`, l'outil
+  `stock_theorique` de l'assistant du magasin (ajouté à la FIN de `amOutils`, écrans `stock` et `cmdfour`), et l'à-faire
+  de l'acheteur (`stkAFaire`, en tête, que Troop réponde ou non). La route des pertes renvoie la fiche du magasin : on
+  n'en prend que les pièces. Pas d'écran propre pour l'instant. Tests : `php panel/bin/tests_stock_theorique.php`.
 - **Caisse** (`src/caisse.php`, `public/dashboard/caisse.js`, 03/12/2026, module 2 du transfert, maquette
   `docs/maquettes/caisse` validée : « ok fait tout ») : une entrée de Les chiffres, après Année, avec trois onglets repris
   du panel TF Buddy — **Tickets** (les tickets d'un jour, le détail, le reçu ou la facture PDF, la remarque, rattacher un

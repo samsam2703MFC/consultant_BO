@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-04T19:36:57Z",
+ "genere": "2026-12-04T20:35:13Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -223,7 +223,7 @@
      ],
      "chemin": "/assistant/magasin",
      "handler": "wr_assistant_magasin",
-     "source": "panel/src/assistant_magasin.php:1092",
+     "source": "panel/src/assistant_magasin.php:1099",
      "resume": "shop, question, ton, fil:[{q, r}], origine, conversation} → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton, agent:{id, nom, portrait, humeur, devine}}. `ton` : l'agent de l'équipe choisi"
     }
    ]
@@ -349,7 +349,7 @@
      ],
      "chemin": "/assistant/magasin/equipe",
      "handler": "ep_assistant_equipe",
-     "source": "panel/src/assistant_agents.php:294",
+     "source": "panel/src/assistant_agents.php:300",
      "resume": "→ {magasin, troop, agents: [{id, nom, fonction, portee, humeur, phrase, portrait, aFaire, questions}], luLe}."
     }
    ]
@@ -371,7 +371,7 @@
      ],
      "chemin": "/assistant/magasin/questions",
      "handler": "ep_assistant_questions",
-     "source": "panel/src/assistant_magasin.php:1078",
+     "source": "panel/src/assistant_magasin.php:1085",
      "resume": "Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton)."
     }
    ]
@@ -1498,7 +1498,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:189",
+     "source": "panel/src/catalogues_magasin.php:190",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]
@@ -1519,7 +1519,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:189",
+     "source": "panel/src/catalogues_magasin.php:190",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]

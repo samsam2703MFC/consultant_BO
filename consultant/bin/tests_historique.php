@@ -176,8 +176,8 @@ $faux = static function (array $corps, array $c) use (&$appels, $hier): array {
 $faits = ['magasin' => 'magasin 4', 'luLe' => date('Y-m-d H:i'), 'aujourdhui' => date('Y-m-d') . ' (samedi)'];
 $R = amDemander($faits, 'C’est quoi qu’ils vendent bcp au matin ? J’étais 1er jusqu’à 8 h', [], 'vente', 4, $faux);
 verifie('une réponse au deuxième appel', ($R['reponse']['titre'] ?? '') === 'Le panier' && count($appels) === 2, json_encode($R));
-verifie('les douze outils déclarés : les ventes, le manuel, le Coach Vente, les hausses de prix, le dossier de formation (22/11/2026)', array_column($appels[0]['tools'], 'name') === ['classement_reseau', 'ventes_par_heure', 'produits_vendus',
-    'manuel_sommaire', 'manuel_chercher', 'manuel_lire', 'prix_concurrence', 'forces_faiblesses', 'promotions_en_cours', 'prix_a_monter', 'dossier_formation', 'formation_lire'],
+verifie('les treize outils déclarés : les ventes, le manuel, le Coach Vente, les hausses de prix, le dossier de formation (22/11/2026), le stock théorique à la fin (04/12/2026)', array_column($appels[0]['tools'], 'name') === ['classement_reseau', 'ventes_par_heure', 'produits_vendus',
+    'manuel_sommaire', 'manuel_chercher', 'manuel_lire', 'prix_concurrence', 'forces_faiblesses', 'promotions_en_cours', 'prix_a_monter', 'dossier_formation', 'formation_lire', 'stock_theorique'],
     json_encode(array_column($appels[0]['tools'], 'name')));
 $m = $appels[1]['messages'];
 $tourModele = json_encode($m[count($m) - 2]['content']);

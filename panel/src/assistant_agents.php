@@ -57,7 +57,7 @@ const AGT_AGENTS = [
     'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, Instagram, avis Google', 'moteur' => 'coach',
         'questions' => ['Que publier cette semaine ?', 'Quels produits mettre en avant sur mes réseaux ?', 'Quel est mon meilleur jour pour publier ?']],
     'acheteur' => ['nom' => 'Acheteur', 'code' => 'MET-30', 'fonction' => 'Commandes, fournisseurs, stock', 'moteur' => 'coach',
-        'questions' => ['Mes pertes sont-elles trop hautes ?', 'Sur quels produits ma marge est-elle la plus faible ?', 'Que dois-je surveiller dans mes commandes ?']],
+        'questions' => ['Quelles matières vont me manquer cette semaine ?', 'Ai-je des livraisons à réceptionner ?', 'Mes pertes sont-elles trop hautes ?']],
     'formateur' => ['nom' => 'Formateur', 'code' => 'MET-32', 'fonction' => 'Formation de l’équipe, procédures', 'moteur' => 'manuel',
         'questions' => ['Comment ouvrir le magasin ?', 'Que faut-il vérifier à la fermeture ?', 'Quelles règles d’hygiène au comptoir ?']],
     'animateur-reseau' => ['nom' => 'Animateur réseau', 'code' => 'MET-29', 'fonction' => 'Visites, plan d’action, demandes au bureau', 'moteur' => 'coach',
@@ -229,10 +229,16 @@ function agtAFaire(array $questions): array
  * Les agents du magasin : ceux de Troop (les postes actifs, leur humeur pour le magasin ou celle du réseau), habillés pour
  * le franchisé, le moins content d'abord. $appel : la demande à Troop (agtTroopAppel ; une doublure dans les tests).
  * `troop` : false quand Troop n'a pas répondu — les douze agents restent, sans humeur.
+ * $receptions : l'à-faire local de l'acheteur (stkAFaire ; une doublure dans les tests).
  */
-function agtEquipe(int $sid, ?callable $appel = null): array
+function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = null): array
 {
     $appel ??= 'agtTroopAppel';
+    // Les commandes fournisseurs arrivées et pas réceptionnées (stkAFaire, 04/12/2026) : l'acheteur le rappelle en tête de
+    // ses à-faire, que Troop réponde ou non — tant qu'elles ne sont pas réceptionnées dans TF Buddy, le stock est faux.
+    $receptions ??= function_exists('stkAFaire') ? 'stkAFaire' : null;
+    try { $aRecevoir = $receptions !== null ? array_values(array_filter((array) $receptions($sid), 'is_array')) : []; }
+    catch (Throwable $e) { $aRecevoir = []; }
     $b = agtBoutique($sid);
     try { [$code, $j] = $appel(['op' => 'equipe', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom'], 'autres' => $b['autres']]]); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
@@ -257,7 +263,7 @@ function agtEquipe(int $sid, ?callable $appel = null): array
             'portee' => $portee, 'humeur' => $h, 'humeurNom' => $h === null ? '' : (string) ($libelles[$h] ?? $libelles[(string) $h] ?? AGT_HUMEURS[$h]),
             'score' => is_numeric($a['score'] ?? null) ? (float) $a['score'] : null, 'mesureA' => is_string($a['le'] ?? null) ? $a['le'] : null,
             'phrase' => trim((string) ($a['phrase'] ?? '')), 'portrait' => AGT_PORTRAITS . $portrait,
-            'aFaire' => $portee === 'magasin' ? agtAFaire($questions) : [],
+            'aFaire' => array_slice(array_merge($id === 'acheteur' ? $aRecevoir : [], $portee === 'magasin' ? agtAFaire($questions) : []), 0, AGT_A_FAIRE_MAX),
             'questions' => $d['questions'], '_ton' => (string) ($a['ton'] ?? ''), '_mesures' => $questions, '_rang' => $rang];
     }
     // le moins content d'abord (H5 → H1), puis le score le plus bas ; ceux du réseau après ceux du magasin à humeur égale ;

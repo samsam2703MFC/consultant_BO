@@ -196,7 +196,8 @@ require __DIR__ . '/../../../panel/src/commandes_tournees.php';        // Comman
 require __DIR__ . '/../../../panel/src/tfb_magasin.php';               // Le compte TF Buddy du magasin : téléphone, PIN, SMS ; le jeton reste dans le navigateur (25/11/2026)
 require __DIR__ . '/../../../panel/src/clients_panel.php';
 require __DIR__ . '/../../../panel/src/livraison.php';                 // Livraison : tournées, sites, bureaux et clients des bureaux de TF Buddy, dans le rail (03/12/2026)
-require __DIR__ . '/../../../panel/src/achats.php';                    // Achats : matières, commandes fournisseurs, stock et inventaires, hors produit, lus et écrits dans TF Buddy (03/12/2026)
+require_once __DIR__ . '/../../../panel/src/achats.php';               // (déjà chargé par l'assistant du magasin, pour son stock théorique) Achats : matières, commandes fournisseurs, stock et inventaires, hors produit, lus et écrits dans TF Buddy (03/12/2026)
+require_once __DIR__ . '/../../../panel/src/stock_theorique.php';      // Achats › le stock théorique : stock − ventes × recette, ce qui manquera, les commandes à réceptionner (04/12/2026)
 require __DIR__ . '/../../../panel/src/caisse.php';                    // Caisse : tickets, corrections, contrôle, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/factures.php';                  // Factures : à facturer, différés, émises, Peppol, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/produits_tfb.php';              // Produits : tarifs, en caisse, périodes, stock, pertes, lus et écrits dans TF Buddy (03/12/2026)
