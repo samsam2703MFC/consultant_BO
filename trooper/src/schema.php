@@ -94,6 +94,9 @@ const TR_COLONNES = [
     ['ai_tro_questions', 'role', "VARCHAR(40) NOT NULL DEFAULT ''"],
     // Le bilan du poste (1 très content … 5 pas content du tout) : le portrait d'un rapport (src/rapports.php).
     ['ai_tro_questions', 'bilan', 'INTEGER'],
+    // Le community manager des boutiques (04/12/2026, src/boutiques.php) : le client du socle et sa boutique ('' ailleurs).
+    ['ai_tro_conversations', 'client', "VARCHAR(40) NOT NULL DEFAULT ''"],
+    ['ai_tro_conversations', 'boutique', "VARCHAR(40) NOT NULL DEFAULT ''"],
 ];
 
 const TR_INDEX = [
@@ -114,6 +117,7 @@ const TR_INDEX = [
     "CREATE INDEX IF NOT EXISTS ai_tro_savoir_p ON ai_tro_savoir (poste, statut)",
     "CREATE INDEX IF NOT EXISTS ai_tro_conversations_p ON ai_tro_conversations (personne_id)",
     "CREATE INDEX IF NOT EXISTS ai_tro_questions_p ON ai_tro_questions (personne_id)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_conversations_b ON ai_tro_conversations (client, boutique)",
 ];
 
 function tr_schema_a_jour(PDO $pdo): void {

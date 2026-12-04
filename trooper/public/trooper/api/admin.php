@@ -40,10 +40,11 @@ tr_api(function () {
                 case 'profils': tr_profils_ecrire(is_array($in['profils'] ?? null) ? $in['profils'] : []); break;
                 case 'personne': $in['id'] = tr_personne_ecrire($in); break;
                 case 'budget': {
-                    foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau'] as $k => $cle) {
+                    foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau', 'boutique_mois' => 'boutique.budget_mois', 'boutique_coef' => 'boutique.coef'] as $k => $cle) {
                         if (!array_key_exists($k, $in)) continue;
                         $v = str_replace(',', '.', trim((string) $in[$k]));
                         if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");
+                        if ($k === 'boutique_coef' && (float) $v < 1) throw new InvalidArgumentException('coefficient : 1 ou plus (le montant montré divisé par lui donne le coût réel au plus)');
                         tr_reglage_ecrire($cle, $v);
                     }
                     break;
