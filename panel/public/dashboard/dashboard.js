@@ -9245,7 +9245,7 @@
   }
   /* ── Onglet « Recette & marge » (demande du 08/10/2026) ─────────────────────────────────────────
    * La pièce : prix encaissé, coût de recette et marge viennent de la ligne cliquée (ce que les tickets ont
-   * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (copie locale du panel) ; la
+   * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (l’API de TF Buddy, 04/12/2026) ; la
    * catégorie et le magasin du jour des stats déjà lues ; le prix réseau de la fiche ; les seuils du P&L. */
   /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin dans TF Buddy.
    * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, TF Buddy porte le prix TTC ;
@@ -9378,7 +9378,7 @@
     if (errR && !R) { rec = `<div class="fi-msg">Lecture impossible : ${esc(errR)}</div>`; }
     else if (!R) { rec = '<div class="fi-msg"><div class="db-sk" style="width:70%;margin:6px 0"></div><div class="db-sk" style="width:90%;height:120px;margin:10px 0"></div></div>'; }
     else if (R.indispo || R.sansRecette) { rec = `<div class="fi-msg">${esc(R.motif || 'recette indisponible')}${mat != null ? ` · le coût de recette de la pièce, ${fPt(mat)}, reste connu par les tickets.` : ''}</div>`; }
-    else if (!lignes.length) { rec = `<div class="fi-msg">La recette « ${esc(R.recette && R.recette.nom ? R.recette.nom : '')} » n’a pas de ligne lisible dans la copie locale.</div>`; }
+    else if (!lignes.length) { rec = `<div class="fi-msg">La recette « ${esc(R.recette && R.recette.nom ? R.recette.nom : '')} » n’a pas de ligne lisible dans TF Buddy.</div>`; }
     else {
       const fQ = l => l.qte == null ? '—' : nf(l.qte, Number.isInteger(+l.qte) ? 0 : (l.qte >= 10 ? 1 : 2)) + (l.unite ? ' ' + esc(l.unite) : '');
       rec = `<table class="fi-rtab"><thead><tr><th>Ingrédient</th><th>Quantité</th><th>Coût</th><th class="p">Part du coût</th></tr></thead><tbody>

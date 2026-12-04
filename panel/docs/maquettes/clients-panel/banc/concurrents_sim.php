@@ -100,5 +100,15 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
         bancCnqEtat($E);
         return [200, ['success' => true]];
     }
+    // Lot 4 (04/12/2026) : l'analyse « mes produits face aux concurrents », FICTIVE, à la forme de TF Buddy
+    // (data.breakdown[] : un relevé par produit et concurrent), pour la colonne Concurrents de Vendre › Produits › Tarifs.
+    if ($m === 'GET' && $chem === '/shops/3/benchmarks/analysis/my-products/competitors') {
+        $vu = date('Y-m-d', strtotime('-12 days')) . ' 10:20:00';
+        $L = [[1610006, 71, 1.25, 1.70], [1610006, 72, 0.89, 1.70], [1610006, 73, 1.90, 1.70], [1300003, 72, 1.15, 2.50], [1300003, 71, 2.30, 2.50],
+            [1610001, 71, 2.40, 2.60], [1410004, 73, 26.50, 24.90]];
+        $noms = [71 => 'Boulangerie du Centre', 72 => 'Supermarché Exemple', 73 => 'Pâtisserie Imaginaire'];
+        return [200, ['success' => true, 'data' => ['breakdown' => array_map(static fn ($x) => ['my_product_id' => $x[0], 'competitor_id' => $x[1], 'competitor_name' => $noms[$x[1]],
+            'last_seen' => $vu, 'competitor_price_used' => $x[2], 'my_price' => $x[3], 'gap_amount' => round($x[3] - $x[2], 2), 'gap_percent' => round(($x[3] - $x[2]) / $x[2] * 100, 1)], $L)]]];
+    }
     return [404, ['status' => 'error', 'description' => 'NOT_FOUND']];
 }

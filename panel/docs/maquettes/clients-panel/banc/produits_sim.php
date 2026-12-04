@@ -6,7 +6,8 @@ declare(strict_types=1);
  * novembre 2026 (sans la fiche du magasin que TF Buddy y joint). FICTIF : ce que la caisse peut vendre (calculé ici :
  * un prix, une période en cours, du stock), le stock des produits, ses mouvements, le détail des coûts. L'état (prix
  * changés, stock compté) vit dans un fichier temporaire ; GET /banc/produits-raz le remet à zéro. Comme TF Buddy : En
- * caisse et le stock (/panel/…) ne répondent qu'au compte du magasin ; les écritures aussi. */
+ * caisse et le stock (/panel/…) ne répondent qu'au compte du magasin ; les écritures aussi. Lot 4 (04/12/2026) : la fiche
+ * d'un produit, sa recette, son coût, le recalcul, la fiche technique d'une sous-recette, la photo des périodes : FICTIFS. */
 
 function bancPdtFichier(): string { return sys_get_temp_dir() . '/banc-produits.json'; }
 
@@ -72,6 +73,39 @@ function bancPdtPeriodeAuj(array $x): bool
     return $a <= $b ? ($md >= $a && $md <= $b) : ($md >= $a || $md <= $b);
 }
 
+/**
+ * Lot 4 (04/12/2026) : la fiche d'un produit, FICTIVE, à la forme de TF Buddy (`/shops/{s}/products/{id}?include=
+ * manufacturing_cost`) : ses attributs, ses compétences, sa recette (`id_recipe`), son coût HT et TTC (`display_cost`).
+ */
+function bancPdtFiche(array $p): array
+{
+    $c = (float) ($p['manufacturing']['manufacturing_cost']['gross'] ?? 0);
+    $t = 1 + (float) $p['tax_val_perc'] / 100;
+    $nb = static fn (float $g) => ['net' => round($g / $t, 4), 'gross' => round($g, 4)];
+    $i = (int) $p['id'];
+    $p['id_recipe'] = $i + 10000000;
+    $p += ['single_weight' => (int) $p['is_divisible'] ? null : '0.085', 'storage_name' => $i % 2 ? 'Température ambiante' : 'Réfrigéré (0 à 4 °C)',
+        'shelf_life_minutes' => $i % 3 ? 1440 : 2880, 'positioning_name' => 'Vitrine', 'is_active' => 1, 'is_vegetarian' => $i % 4 ? 1 : 0,
+        'is_prepared_before_sales' => 1, 'suggested_sale_price' => $p['portion_price'], 'quantity_per_label' => 1,
+        'required_competences' => [['id' => 1, 'name' => 'Façonnage'], ['id' => 2, 'name' => 'Cuisson au four']]];
+    if ($c > 0) {
+        $p['manufacturing']['display_cost'] = ['recipe_cost' => $nb($c * 0.85), 'packaging_cost' => $nb($c * 0.15), 'manufacturing_cost' => $nb($c)];
+        $p['manufacturing']['cost_context'] = 'SHOP';
+    }
+    return $p;
+}
+
+/** Lot 4 : le coût d'une recette pour le magasin, FICTIF (`/shops/{s}/recipes/{id}/cost`), avec ses allergènes et une sous-recette. */
+function bancPdtRecetteCout(int $rid, float $c): array
+{
+    return ['recipe_id' => $rid, 'cost_net' => round($c / 1.06, 4), 'cost_gross' => round($c, 4), 'elements' => [
+        ['type' => 'material', 'name' => 'Farine T65', 'quantity' => 0.12, 'unit' => 'kg', 'allergens' => [['id' => 1, 'name' => 'Gluten']]],
+        ['type' => 'material', 'name' => 'Beurre doux', 'quantity' => 0.03, 'unit' => 'kg', 'allergens' => [['id' => 7, 'name' => 'Lait']]],
+        ['type' => 'sub-recipe', 'recipe_id' => 900 + $rid % 7, 'name' => 'Crème pâtissière maison', 'quantity' => 0.04, 'unit' => 'kg', 'elements' => [
+            ['type' => 'material', 'name' => 'Œufs entiers', 'quantity' => 0.01, 'unit' => 'kg', 'allergens' => [['id' => 3, 'name' => 'Œufs']]],
+            ['type' => 'material', 'name' => 'Lait entier', 'quantity' => 0.03, 'unit' => 'l', 'allergens' => [['id' => 7, 'name' => 'Lait']]]]]]];
+}
+
 /** Les contrôles d'un produit, calculés comme TF Buddy les décrit : un prix, une période en cours, du stock. */
 function bancPdtControles(array $p, array $E): array
 {
@@ -92,6 +126,8 @@ function bancPdtBinaire(string $chem, bool $magasin): ?array
         if (!$magasin) { return [401, '', 'text/plain']; }
         return [200, "date;produit;type;quantite\n" . date('Y-m-d') . ";Croissant;PRODUCTION;24\n", 'text/csv'];
     }
+    // Lot 4 : la fiche technique d'une sous-recette (FICTIVE).
+    if (preg_match('#^/subrecipes/\d+/technical-sheet$#', $chem)) { return [200, bancAchPdf('Banc TF Buddy : fiche technique ' . $chem), 'application/pdf']; }
     if (!preg_match('#^/shops/3/(products/price-list/document|product-availability-periods/\d+/products/document|products/waste-evidence/(general|full)/pdf)$#', $chem)) { return null; }
     return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
 }
@@ -99,7 +135,7 @@ function bancPdtBinaire(string $chem, bool $magasin): ?array
 /** Le TF Buddy simulé du menu Produits : [code, corps] ou null si la route n'est pas la sienne. */
 function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
-    if (!preg_match('#^/(shops/3/products(/|$)|shops/3/product-portions/|product-categories/used$|product-availability-periods$|panel/shops/3/inventory)#', $chem)) { return null; }
+    if (!preg_match('#^/(shops/3/products(/|$)|shops/3/product-portions/|product-categories/used$|product-availability-periods$|panel/shops/3/inventory|recipes/\d+$|shops/3/recipes/)#', $chem)) { return null; }
     $S = bancPdtSource(); $E = bancPdtEtat();
     $parId = [];
     foreach ($S['produits'] as $p) { $parId[$p['id']] = bancPdtProduit($p, $E); }
@@ -109,7 +145,23 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     }
     if ($m === 'GET' && $chem === '/shops/3/products/available') { return [200, array_values($parId)]; }
     if ($m === 'GET' && $chem === '/product-categories/used') { return [200, ['data' => $S['categories']]]; }
-    if ($m === 'GET' && $chem === '/product-availability-periods') { return [200, ['data' => $S['periodes']]]; }
+    if ($m === 'GET' && $chem === '/product-availability-periods') {
+        // Lot 4 : une photo pour le webshop (FICTIVE) sur une période sur deux.
+        return [200, ['data' => array_map(static fn ($x) => $x + ['photo' => $x['id'] % 2 ? ['periodes/' . $x['id'] . '.jpg'] : []], $S['periodes'])]];
+    }
+    // Lot 4 : la recette d'un produit, son coût, le recalcul des coûts (FICTIFS).
+    if ($m === 'GET' && preg_match('#^/recipes/(\d+)$#', $chem, $mm)) {
+        $rid = (int) $mm[1];
+        if (!isset($parId[$rid - 10000000])) { return [404, ['description' => 'RECIPE_NOT_FOUND']]; }
+        return [200, ['data' => ['id' => $rid, 'name' => $parId[$rid - 10000000]['name'], 'main_photo_path' => 'recettes/' . $rid . '/principale.jpg',
+            'photo_1_path' => 'recettes/' . $rid . '/coupe.jpg', 'photo_2_path' => null]]];
+    }
+    if ($m === 'GET' && preg_match('#^/shops/3/recipes/(\d+)/cost$#', $chem, $mm)) {
+        $rid = (int) $mm[1]; $p = $parId[$rid - 10000000] ?? null;
+        if ($p === null) { return [404, ['description' => 'RECIPE_NOT_FOUND']]; }
+        return [200, ['data' => bancPdtRecetteCout($rid, (float) ($p['manufacturing']['manufacturing_cost']['gross'] ?? 0))]];
+    }
+    if ($m === 'POST' && $chem === '/shops/3/recipes/recalculate') { return [200, ['success' => true, 'data' => ['recalculated' => count($parId)]]]; }
     if ($m === 'GET' && $chem === '/shops/3/products/waste') {
         // TF Buddy y joint la fiche du magasin ; le banc met une fiche fictive pour vérifier que le cockpit ne la rend pas.
         return [200, ['shop' => ['id' => 3, 'email_password' => 'secret-du-banc', 'bank_iban' => 'BE00 0000 0000 0000'], 'products' => []] + $S['pertes']];
@@ -149,7 +201,7 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     }
     if ($m === 'GET' && preg_match('#^/shops/3/products/(\d+)$#', $chem, $mm)) {
         $p = $parId[(int) $mm[1]] ?? null;
-        return $p === null ? [404, ['description' => 'PRODUCT_NOT_FOUND']] : [200, ['data' => $p]];
+        return $p === null ? [404, ['description' => 'PRODUCT_NOT_FOUND']] : [200, ['data' => bancPdtFiche($p)]];
     }
     if ($m === 'PATCH' && preg_match('#^/shops/3/products/(\d+)/price$#', $chem, $mm)) {
         $id = (int) $mm[1];

@@ -78,9 +78,11 @@ function bancPrdRapprochement(string $date, array $E): array
     $L = [];
     $i = 0;
     foreach (array_slice(bancPrdProduits(), 0, 30, true) as $id => $p) {
-        if ($p['cat'] === 'Boissons froides' || $p['cat'] === 'Soupes' || $i >= 12) { continue; }
+        if ($p['cat'] === 'Boissons froides' || $p['cat'] === 'Soupes' || $i >= 15) { continue; }
         $i++;
-        $ouv = bancPrdN($id, 20, 0, 4); $prod = bancPrdN($id, 21, 8, 30); $vendus = bancPrdN($id, 22, 4, $prod); $remb = $i === 3 ? 1 : 0;
+        // Les trois derniers (lot 4) : sans activité ce jour (ni production, ni vente) ; « avec activité » les cache.
+        $calme = $i > 12;
+        $ouv = bancPrdN($id, 20, 0, 4); $prod = $calme ? 0 : bancPrdN($id, 21, 8, 30); $vendus = $calme ? 0 : bancPrdN($id, 22, 4, $prod); $remb = $i === 3 ? 1 : 0;
         $repris = 0;
         foreach ($E['retours'][$date] ?? [] as $r) { if ((int) $r['id_product'] === $id) { $repris += (float) $r['quantity']; } }
         $att = $ouv + $prod - $vendus + $remb + $repris;
@@ -91,7 +93,7 @@ function bancPrdRapprochement(string $date, array $E): array
             'sold_quantity' => $f($vendus), 'gross_sold_quantity' => $f($vendus + $remb), 'refunded_quantity' => $f($remb), 'returned_quantity' => $f($repris), 'before_opening_quantity' => $f(0),
             'expected_quantity' => $f($att), 'counted_quantity' => $f($compte), 'current_quantity' => $f($att - $apres), 'adjustment_quantity' => $f($compte === null ? null : 0),
             'subsequent_quantity' => $f(-$apres), 'difference' => $f($compte === null ? null : $compte - $att), 'counted_at_utc' => $compte === null ? null : $date . 'T18:4' . ($i % 10) . ':00Z',
-            'kitchen_counted_at_utc' => $compte === null ? null : $date . 'T18:4' . ($i % 10) . ':00Z', 'requires_recount' => $i === 9, 'can_recount_now' => $i === 9 || $i === 2,
+            'kitchen_counted_at_utc' => $compte === null ? null : $date . 'T17:3' . ($i % 10) . ':00Z', 'requires_recount' => $i === 9, 'can_recount_now' => $i === 9 || $i === 2,
             'warnings' => array_values(array_filter([$compte === null ? 'missing_count' : null, $i === 3 ? 'refund_distinct_from_return' : null, $i === 4 ? 'unposted_sale_after_count' : null]))];
     }
     $ap = $E['approuve'][$date] ?? null;
@@ -102,11 +104,12 @@ function bancPrdRapprochement(string $date, array $E): array
 }
 
 /** Les ventes du jour dont un retour peut se reprendre (fictives). */
-function bancPrdVentes(string $date, array $E): array
+function bancPrdVentes(string $date, array $E, ?string $curseur = null, bool $toutes = false): array
 {
     $S = [];
     $ids = array_keys(bancPrdProduits());
-    foreach ([[0, 2, '09:14'], [5, 1, '11:42'], [9, 3, '12:18'], [14, 1, '15:05']] as $n => [$k, $q, $h]) {
+    // Six ventes (FICTIVES), par pages de quatre (le vrai : cent) : la seconde page au curseur `next_cursor` (lot 4).
+    foreach ([[0, 2, '09:14'], [5, 1, '11:42'], [9, 3, '12:18'], [14, 1, '15:05'], [3, 2, '16:20'], [7, 1, '17:48']] as $n => [$k, $q, $h]) {
         $id = $ids[$k] ?? $ids[0];
         $mid = (string) (88000 + $n);
         $rep = 0.0;
@@ -115,7 +118,9 @@ function bancPrdVentes(string $date, array $E): array
         $S[] = ['sale_movement_id' => $mid, 'id_product' => $id, 'occurred_at' => $date . 'T' . sprintf('%02d', (int) substr($h, 0, 2) - 1) . substr($h, 2) . ':00Z',
             'issued_quantity' => number_format($q, 4, '.', ''), 'returned_quantity' => number_format($rep, 4, '.', ''), 'remaining_quantity' => number_format($q - $rep, 4, '.', '')];
     }
-    return ['shop_id' => 3, 'date' => $date, 'sales' => $S, 'next_cursor' => null];
+    if ($toutes) { return ['shop_id' => 3, 'date' => $date, 'sales' => $S, 'next_cursor' => null]; }
+    $p2 = $curseur === 'page-2';
+    return ['shop_id' => 3, 'date' => $date, 'sales' => array_slice($S, $p2 ? 4 : 0, 4), 'next_cursor' => !$p2 && count($S) > 4 ? 'page-2' : null];
 }
 
 /** Le stock en direct d'un produit (fictif) : le suivi du jour. */
@@ -297,6 +302,9 @@ function bancPrdRegistreEcrire(string $m, string $chem, $b, string $date, array 
 
 function bancPrdBinaire(string $chem, bool $magasin): ?array
 {
+    // Lot 4 : l'analyse de planification (PDF) et le planogramme brut (CSV) de TF Buddy, FICTIFS.
+    if ($chem === '/shops/3/reports/sales/production-planning/products/pdf') { return [200, bancAchPdf('Banc TF Buddy : analyse de planification'), 'application/pdf']; }
+    if ($chem === '/shops/3/production/raw-planogram/csv') { return [200, "date;heure;produit;quantite\n" . date('Y-m-d') . ";08:00;Croissant;12\n", 'text/csv']; }
     if ($chem !== '/panel/shops/3/production/weekly-template/pdf') { return null; }
     if (!$magasin) { return [401, '', 'text/plain']; }
     return [200, bancAchPdf('Banc TF Buddy : liste de production'), 'application/pdf'];
@@ -374,7 +382,7 @@ function bancProduction(string $m, string $chem, array $Q, $b, bool $magasin): ?
         bancPrdEtat($E);
         return [200, ['success' => true, 'data' => bancPrdRapprochement($date, $E)]];
     }
-    if ($m === 'GET' && $chem === '/panel/shops/3/production/physical-returns/sales') { return [200, ['success' => true, 'data' => bancPrdVentes($date, $E)]]; }
+    if ($m === 'GET' && $chem === '/panel/shops/3/production/physical-returns/sales') { return [200, ['success' => true, 'data' => bancPrdVentes($date, $E, isset($Q['cursor']) ? (string) $Q['cursor'] : null)]]; }
     if ($m === 'GET' && $chem === '/panel/shops/3/production/tracking/workspace') {
         $V = bancPrdVentes($date, $E);
         $L = array_map(static fn ($id) => bancPrdStock((int) $id, $date, $E), array_keys($P));
@@ -388,7 +396,7 @@ function bancProduction(string $m, string $chem, array $Q, $b, bool $magasin): ?
     if ($m !== 'GET' && preg_match('#^/panel/shops/3/production/(waste|receipts|closing|sales/retry)#', $chem)) { return bancPrdRegistreEcrire($m, $chem, $b, $date, $E); }
     if ($m === 'POST' && $chem === '/panel/shops/3/production/physical-returns') {
         if ((int) ($b['expected_day_revision'] ?? -1) !== $E['jour']) { return [409, ['success' => false, 'description' => 'DAY_REVISION_CONFLICT']]; }
-        $V = bancPrdVentes($date, $E);
+        $V = bancPrdVentes($date, $E, null, true);
         $s = null;
         foreach ($V['sales'] as $x) { if ($x['sale_movement_id'] === ($b['sale_movement_id'] ?? '')) { $s = $x; } }
         if ($s === null || (float) $b['quantity'] > (float) $s['remaining_quantity']) { return [422, ['success' => false, 'description' => 'RETURN_QUANTITY_EXCEEDED']]; }

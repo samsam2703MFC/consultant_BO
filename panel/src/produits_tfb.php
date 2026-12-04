@@ -36,6 +36,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *
  *   GET  /dashboard/produits/tarifs?shop=&date=        les produits en vente : prix, coût, marge, coefficient, portions
  *   GET  /dashboard/produits/cout?shop=&id=            le coût d'un produit, élément par élément
+ *   GET  /dashboard/produits/fiche?shop=&id=           la fiche du produit : attributs, compétences, photos, allergènes,
+ *        coût HT et TTC (lot 4)
  *   GET  /dashboard/produits/caisse?shop=              les produits vendables ou non aujourd'hui, et pourquoi
  *   GET  /dashboard/produits/caisse-detail?shop=&id=   les contrôles d'un produit (stock, prix, période…)
  *   GET  /dashboard/produits/periodes?shop=            les périodes de vente du réseau
@@ -48,6 +50,14 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu]} → pxpEcrire, l'unique
  *        écrivain du prix de vente (panel/src/prix_produit.php ; audit des doublons du 03/12/2026, doublon 4)
  *   POST /dashboard/produits/perte   {id, quantite, raison, commentaire, cle}   une perte au registre de production
+ *   POST /dashboard/produits/recalculer   {confirme}   recalculer les coûts des recettes du magasin (lot 4)
+ *
+ * Lot 4 (04/12/2026, le confort de l'audit C) : Tarifs montre la marge attendue sous la marge (filtre « Sous la marge
+ * attendue ») et les prix des concurrents (colonne, seulement s'il y a des relevés) ; « Recalculer les coûts » ; la fenêtre
+ * du coût devient la fiche du produit (attributs, compétences, photos, allergènes, coût HT et TTC, fiches techniques des
+ * sous-recettes) ; Pertes : le total vendu et la part de TF Buddy, la recherche, le tri ; Périodes : la recherche, le
+ * filtre récurrentes ou non, l'image du webshop. La liste des recettes de TF Buddy n'est pas reprise : ses coûts sont
+ * ceux de Tarifs.
  */
 
 /** Le coefficient de prix d'une catégorie qui n'en dit pas (celui du panel). */
@@ -120,7 +130,7 @@ function pdtCoefEtat(?float $prix, ?float $cout, string $etatCout, float $cible)
 }
 
 /** Un produit en vente (`/shops/{s}/products/available?include=availability_periods,portions,economics`). */
-function pdtProduit(array $p, array $coefs, array $caisse = []): array
+function pdtProduit(array $p, array $coefs, array $caisse = [], array $concurrents = []): array
 {
     $id = (int) ($p['id'] ?? 0);
     $idCat = (int) ($p['id_category'] ?? 0);
@@ -130,6 +140,9 @@ function pdtProduit(array $p, array $coefs, array $caisse = []): array
     [$cout, $etat] = pdtCout(is_array($p['manufacturing'] ?? null) ? $p['manufacturing'] : null, $p['recipe_cost_gross'] ?? null);
     [$k, $kEtat] = pdtCoefEtat($prix, $cout, $etat, $cible);
     $marge = $etat === 'complet' && $prix > 0 ? pdtNb($p['economics']['margin_percent'] ?? null) : null;
+    // La marge attendue du produit (`expected_margin`, en %, fixée au réseau ; 0 : aucune) face à la marge réelle (lot 4).
+    $attendue = pdtNb($p['expected_margin'] ?? null);
+    $attendue = $attendue !== null && $attendue > 0 ? round($attendue, 1) : null;
     $P = [];
     foreach ((array) ($p['portions'] ?? []) as $o) {
         if (!is_array($o) || (isset($o['is_active']) && !(int) $o['is_active'])) { continue; }
@@ -148,13 +161,14 @@ function pdtProduit(array $p, array $coefs, array $caisse = []): array
         'tva' => (int) round((float) ($p['tax_val_perc'] ?? $p['tax_value_percent'] ?? 6)), 'poids' => !empty($p['is_divisible']),
         'prix' => $prix, 'max' => $max !== null && $max > 0 ? $max : null, 'horsMax' => pxpHorsMax($prix, $max) ? pxpHorsMaxTexte((float) $prix, (float) $max) : null, 'cout' => $cout, 'coutEtat' => $etat, 'coef' => $k, 'coefEtat' => $kEtat, 'coefCible' => round($cible, 2),
         'conseille' => $cout !== null && $etat === 'complet' ? round($cout * $cible, 2) : null, 'marge' => $marge !== null ? round($marge, 1) : null,
+        'margeAttendue' => $attendue, 'margeEcart' => $attendue !== null && $marge !== null ? round($marge - $attendue, 1) : null, 'concurrents' => $concurrents[$id] ?? null,
         'caisse' => array_key_exists($id, $caisse) ? $caisse[$id] : null, 'periodes' => array_values(array_filter($periodes)), 'portions' => $P];
 }
 
 /** Le résumé des tarifs. */
 function pdtResumeTarifs(array $L): array
 {
-    $r = ['n' => count($L), 'sansPrix' => 0, 'sousCoef' => 0, 'coutManquant' => 0, 'pasEnCaisse' => 0, 'margeNegative' => 0, 'horsMax' => 0];
+    $r = ['n' => count($L), 'sansPrix' => 0, 'sousCoef' => 0, 'coutManquant' => 0, 'pasEnCaisse' => 0, 'margeNegative' => 0, 'horsMax' => 0, 'sousAttendue' => 0];
     foreach ($L as $p) {
         if ($p['horsMax'] !== null || array_filter($p['portions'], static fn ($o) => $o['horsMax'] !== null)) { $r['horsMax']++; }
         if (!($p['prix'] > 0) && $p['portions'] === []) { $r['sansPrix']++; }
@@ -162,8 +176,124 @@ function pdtResumeTarifs(array $L): array
         if ($p['coutEtat'] !== 'complet') { $r['coutManquant']++; }
         if ($p['caisse'] === false) { $r['pasEnCaisse']++; }
         if ($p['marge'] !== null && $p['marge'] < 0) { $r['margeNegative']++; }
+        if (($p['margeEcart'] ?? null) !== null && $p['margeEcart'] < 0) { $r['sousAttendue']++; }
     }
     return $r;
+}
+
+/**
+ * Les prix relevés chez les concurrents (`/shops/{s}/benchmarks/analysis/my-products/competitors`, `data.breakdown[]` :
+ * my_product_id, competitor_name, competitor_price_used, last_seen ; le panel les montre sous le prix) : par produit, la
+ * fourchette et les relevés, du moins cher au plus cher. Rien d'autre ne sort.
+ */
+function pdtConcurrents($brut): array
+{
+    $o = achObjet($brut);
+    $par = [];
+    foreach ((array) ($o['breakdown'] ?? []) as $x) {
+        if (!is_array($x)) { continue; }
+        $id = (int) ($x['my_product_id'] ?? 0);
+        $px = pdtNb($x['competitor_price_used'] ?? null);
+        if ($id <= 0 || $px === null || $px <= 0) { continue; }
+        $par[$id][] = ['nom' => mb_substr(pclTexte($x['competitor_name'] ?? ''), 0, 80) ?: 'concurrent', 'prix' => round($px, 2), 'vu' => caiJour($x['last_seen'] ?? '') ?: null];
+    }
+    $out = [];
+    foreach ($par as $id => $R) {
+        usort($R, static fn ($a, $b) => $a['prix'] <=> $b['prix'] ?: strcmp($a['nom'], $b['nom']));
+        $out[$id] = ['min' => $R[0]['prix'], 'max' => $R[count($R) - 1]['prix'], 'n' => count($R), 'releves' => array_slice($R, 0, 8)];
+    }
+    return $out;
+}
+
+/** Une photo de TF Buddy : son adresse en https, sur l'hôte de TF Buddy ou de ses photos seulement ; sinon null. */
+function pdtPhotoUrl($chemin): ?string
+{
+    $c = is_string($chemin) ? trim($chemin) : '';
+    if ($c === '' || !class_exists('PanelApi') || preg_match('/[\s"\'<>\\\\]/', $c)) { return null; }
+    $cfg = PanelApi::config();
+    $photos = (string) ($cfg['photoBase'] ?? '');
+    $base = $photos !== '' ? rtrim($photos, '/') : rtrim((string) preg_replace('#/api/v\d+/?$#', '', (string) ($cfg['base'] ?? '')), '/');
+    $u = preg_match('#^https?://#i', $c) ? $c : ($base !== '' ? $base . '/' . ltrim($c, '/') : '');
+    if (achUrlSure($u) === null) { return null; }
+    $hotes = array_filter(array_map(static fn ($x) => strtolower((string) parse_url((string) $x, PHP_URL_HOST)), [$photos, (string) ($cfg['base'] ?? '')]));
+    return in_array(strtolower((string) parse_url($u, PHP_URL_HOST)), $hotes, true) ? $u : null;
+}
+
+/** Une durée de vie en minutes, dite en jours, en heures ou en minutes. */
+function pdtDuree($m): ?string
+{
+    $m = pdtNb($m);
+    if ($m === null || $m <= 0) { return null; }
+    if ($m >= 1440 && fmod($m, 1440) == 0.0) { $j = (int) ($m / 1440); return $j . ' jour' . ($j > 1 ? 's' : ''); }
+    if ($m >= 60 && fmod($m, 60) == 0.0) { return (int) ($m / 60) . ' h'; }
+    return (int) round($m) . ' min';
+}
+
+/** Un coût {net, gross} de TF Buddy : {ht, ttc} arrondis, null s'il manque. */
+function pdtNetBrut($c): ?array
+{
+    if (!is_array($c)) { return null; }
+    $n = pdtNb($c['net'] ?? null); $g = pdtNb($c['gross'] ?? null);
+    return $n === null && $g === null ? null : ['ht' => $n !== null ? round($n, 2) : null, 'ttc' => $g !== null ? round($g, 2) : null];
+}
+
+/**
+ * La fiche d'un produit (lot 4, le confort de l'audit C) : ce que la fiche produit du panel montre — attributs,
+ * compétences demandées, photos de la recette, allergènes (ceux des éléments, sous-recettes comprises), le coût HT et TTC
+ * du produit et de ses portions, son état et sa source — en liste blanche. $p : `/shops/{s}/products/{id}?include=
+ * manufacturing_cost` ; $rec : `/recipes/{id}` ; $cout : `/shops/{s}/recipes/{id}/cost`.
+ */
+function pdtFiche(array $p, ?array $rec, ?array $cout): array
+{
+    $oui = static fn ($v) => !empty($v) && $v !== '0' ? 'oui' : 'non';
+    $nb = static fn ($v, int $d) => rtrim(rtrim(number_format((float) $v, $d, ',', ' '), '0'), ',');
+    $A = [];
+    $ajout = static function (string $l, $v) use (&$A): void { if ($v !== null && $v !== '') { $A[] = [$l, (string) $v]; } };
+    $ajout('TVA', is_numeric($p['tax_val_perc'] ?? null) ? $nb($p['tax_val_perc'], 2) . ' %' : null);
+    $ajout('Poids d’une pièce', is_numeric($p['single_weight'] ?? null) && (float) $p['single_weight'] > 0 ? $nb($p['single_weight'], 3) : null);
+    $ajout('Conservation', pclTexte($p['storage_name'] ?? '') ?: null);
+    $ajout('Durée de vie', pdtDuree($p['shelf_life_minutes'] ?? null));
+    $ajout('Présentation', pclTexte($p['positioning_name'] ?? '') ?: null);
+    $ajout('Prix conseillé par le réseau', is_numeric($p['suggested_sale_price'] ?? null) && (float) $p['suggested_sale_price'] > 0 ? number_format((float) $p['suggested_sale_price'], 2, ',', ' ') . ' €' : null);
+    $ajout('Pièces par étiquette', is_numeric($p['quantity_per_label'] ?? null) && (float) $p['quantity_per_label'] > 0 ? $nb($p['quantity_per_label'], 2) : null);
+    foreach ([['is_active', 'Actif au réseau'], ['is_vegetarian', 'Végétarien'], ['is_divisible', 'Vendu au poids ou à la découpe'], ['is_prepared_before_sales', 'Préparé avant la vente']] as [$k, $l]) {
+        if (array_key_exists($k, $p) && $p[$k] !== null) { $ajout($l, $oui($p[$k])); }
+    }
+    $comp = array_values(array_filter(array_map(static fn ($c) => is_array($c) ? mb_substr(pclTexte($c['name'] ?? ''), 0, 80) : '', (array) ($p['required_competences'] ?? []))));
+    // Les photos de la recette : https, l'hôte de TF Buddy seulement.
+    $ph = [];
+    foreach (['main_photo_path', 'photo_1_path', 'photo_2_path', 'photo_3_path'] as $k) { if (($u = pdtPhotoUrl($rec[$k] ?? null)) !== null && !in_array($u, $ph, true)) { $ph[] = $u; } }
+    // Les allergènes : l'union de ceux des éléments, sous-recettes comprises ; les sous-recettes, pour leur fiche technique.
+    $al = []; $sr = [];
+    $tour = static function (array $E) use (&$tour, &$al, &$sr): void {
+        foreach ($E as $e) {
+            if (!is_array($e)) { continue; }
+            foreach ((array) ($e['allergens'] ?? []) as $a) { $n = is_array($a) ? pclTexte($a['name'] ?? '') : pclTexte($a); if ($n !== '') { $al[mb_strtolower($n)] ??= $n; } }
+            $rid = (int) ($e['recipe_id'] ?? 0);
+            if (strtolower(pclTexte($e['type'] ?? '')) === 'sub-recipe' && $rid > 0) { $sr[$rid] = ['id' => $rid, 'nom' => pclTexte($e['name'] ?? '') ?: 'sous-recette n° ' . $rid]; }
+            if (is_array($e['elements'] ?? null)) { $tour($e['elements']); }
+        }
+    };
+    $tour((array) ($cout['elements'] ?? []));
+    ksort($al);
+    $m = is_array($p['manufacturing'] ?? null) ? $p['manufacturing'] : [];
+    $dc = is_array($m['display_cost'] ?? null) ? $m['display_cost'] : [];
+    $statut = strtoupper(pclTexte($m['cost_status'] ?? ''));
+    $portions = [];
+    foreach ((array) ($m['portions'] ?? $p['portions'] ?? []) as $o) {
+        if (!is_array($o)) { continue; }
+        $om = is_array($o['manufacturing'] ?? null) ? $o['manufacturing'] : [];
+        $c = pdtNetBrut($om['display_cost']['manufacturing_cost'] ?? $om['manufacturing_cost'] ?? null);
+        if ($c !== null) { $portions[] = ['nom' => pclTexte($o['label'] ?? $o['portion_label'] ?? '') ?: 'portion', 'cout' => $c]; }
+    }
+    return ['id' => (int) ($p['id'] ?? 0), 'nom' => pclTexte($p['name'] ?? ''), 'attributs' => $A, 'competences' => $comp, 'photos' => $ph,
+        'allergenes' => array_values($al), 'allergenesLus' => $cout !== null, 'sousRecettes' => array_values($sr),
+        'cout' => ['recette' => pdtNetBrut($dc['recipe_cost'] ?? null), 'emballage' => pdtNetBrut($dc['packaging_cost'] ?? null),
+            'total' => pdtNetBrut($dc['manufacturing_cost'] ?? $m['manufacturing_cost'] ?? null),
+            'etat' => in_array($statut, ['COMPLETE_LOCAL', 'COMPLETE_REFERENCE', 'COMPLETE'], true) || ($statut === '' && !empty($m['cost_complete'])) ? 'complet' : ($statut === 'PARTIAL' ? 'partiel' : ($statut === '' ? null : 'manquant')),
+            'source' => $m === [] ? null : (strtoupper(pclTexte($m['cost_context'] ?? '')) === 'ADMIN_REFERENCE' || !empty($m['uses_reference_price']) ? 'prix de référence du réseau' : 'tarifs du magasin'),
+            'manquants' => array_values(array_filter(array_map(static fn ($x) => is_array($x) ? pclTexte($x['name'] ?? '') : pclTexte($x), (array) ($m['missing_materials'] ?? [])))),
+            'portions' => $portions]];
 }
 
 /** Un produit de « En caisse » (`/shops/{s}/products/sale-diagnostics`). */
@@ -203,7 +333,9 @@ function pdtPeriode(array $p, string $auj): array
     }
     $actif = !isset($p['is_active']) || (int) $p['is_active'] === 1;
     return ['id' => (int) ($p['id'] ?? 0), 'nom' => pclTexte($p['name'] ?? '') ?: 'période n° ' . (int) ($p['id'] ?? 0), 'description' => pclTexte($p['description'] ?? '') ?: null,
-        'du' => $du, 'au' => $au, 'recurrente' => $rec, 'active' => $actif, 'webshop' => !empty($p['webshop_active']), 'enCours' => $actif && $encours,
+        'du' => $du, 'au' => $au, 'recurrente' => $rec, 'active' => $actif, 'webshop' => !empty($p['webshop_active']),
+        // L'image du webshop (`photo`, une liste ou un chemin) : seulement si elle existe, jamais son adresse (lot 4).
+        'photo' => is_array($p['photo'] ?? null) ? array_filter($p['photo']) !== [] : pclTexte($p['photo'] ?? '') !== '', 'enCours' => $actif && $encours,
         'toujours' => $rec && ($a === '0101' && $b === '1231' || ($a !== null && $b !== null && (int) $b === (int) $a - 1))];
 }
 
@@ -275,7 +407,12 @@ function pdtPertes(array $W): array
     arsort($raisons);
     return ['resume' => ['jetes' => round((float) ($S['total_waste_qty'] ?? array_sum(array_column($C, 'jetes'))), 3), 'valeur' => $valeur,
         'cout' => round((float) ($S['total_recipe_waste_gross'] ?? array_sum(array_column($C, 'cout'))), 2), 'ca' => round($ca, 2),
-        'pctCa' => $ca > 0 ? round($valeur / $ca * 100, 2) : null, 'produits' => array_sum(array_map(static fn ($c) => count($c['produits']), $C)),
+        'pctCa' => $ca > 0 ? round($valeur / $ca * 100, 2) : null,
+        // Lot 4 : le total vendu de la période (`total_sold_quantity` ; `total_sold_products_qty`, que le panel montre, compte
+        // autre chose : 1 722 555 pour 19 139,5 pièces vendues en novembre) et la part du chiffre d'affaires de TF Buddy
+        // (`pct_window_ca_over_recipe` : le coût des recettes jetées sur le chiffre d'affaires net).
+        'vendus' => pdtNb($S['total_sold_quantity'] ?? null) !== null ? round((float) $S['total_sold_quantity'], 1) : null,
+        'pctRecette' => pdtNb($S['pct_window_ca_over_recipe'] ?? null) !== null ? round((float) $S['pct_window_ca_over_recipe'], 2) : null, 'produits' =>array_sum(array_map(static fn ($c) => count($c['produits']), $C)),
         'raison' => $raisons === [] ? null : array_key_first($raisons)], 'categories' => $C];
 }
 
@@ -301,16 +438,37 @@ function ep_produits_tarifs(int $shop): array
         'p' => '/shops/' . $shop . '/products/available?include=availability_periods,portions,economics&date=' . $date,
         'c' => '/product-categories/used',
         'd' => '/shops/' . $shop . '/products/sale-diagnostics',
+        // Les prix des concurrents (lot 4) : les relevés des 180 jours avant la date, comme le panel.
+        'k' => '/shops/' . $shop . '/benchmarks/analysis/my-products/competitors?' . http_build_query(['date_from' => (new DateTimeImmutable($date))->modify('-180 days')->format('Y-m-d'), 'date_to' => $date]),
     ], 40);
     if ($D['p'] === null) { return ['ok' => false, 'refus' => false, 'motif' => 'TF Buddy ne rend pas les produits du magasin.']; }
+    $conc = pdtConcurrents($D['k']);
     $coefs = [];
     foreach (achListe($D['c']) as $c) { if (is_numeric($c['price_coefficient'] ?? null) && (float) $c['price_coefficient'] > 0) { $coefs[(int) $c['id']] = (float) $c['price_coefficient']; } }
     $caisse = [];
     $dg = is_array($D['d']) ? (achObjet($D['d']) ?? []) : [];
     foreach ((array) ($dg['products'] ?? achListe($D['d'])) as $x) { if (is_array($x) && isset($x['id'])) { $caisse[(int) $x['id']] = !empty($x['available']); } }
-    $L = array_values(array_filter(array_map(static fn ($p) => pdtProduit($p, $coefs, $caisse), achListe($D['p'])), static fn ($p) => $p['id'] > 0));
+    $L = array_values(array_filter(array_map(static fn ($p) => pdtProduit($p, $coefs, $caisse, $conc), achListe($D['p'])), static fn ($p) => $p['id'] > 0));
     usort($L, static fn ($a, $b) => strcoll(mb_strtolower($a['categorie']), mb_strtolower($b['categorie'])) ?: strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
-    return ['ok' => true, 'date' => $date, 'produits' => $L, 'resume' => pdtResumeTarifs($L), 'caisseLue' => $caisse !== [], 'magasin' => caiMagasin()];
+    return ['ok' => true, 'date' => $date, 'produits' => $L, 'resume' => pdtResumeTarifs($L), 'caisseLue' => $caisse !== [], 'concurrents' => $conc !== [], 'magasin' => caiMagasin()];
+}
+
+/**
+ * GET /dashboard/produits/fiche?id= — la fiche du produit dans TF Buddy (lot 4) : le produit avec son coût de fabrication,
+ * puis, de front, sa recette (les photos) et le coût de la recette pour le magasin (les allergènes, les sous-recettes).
+ */
+function ep_produits_fiche(int $shop): array
+{
+    $id = (int) ($_GET['id'] ?? 0);
+    if ($id <= 0) { http_response_code(400); return ['error' => 'produit manquant']; }
+    [$d, $r] = achLire('/shops/' . $shop . '/products/' . $id . '?include=manufacturing_cost', 25);
+    $p = achObjet($d);
+    if ($p === null || (isset($p['id']) && (int) $p['id'] !== $id)) { return achIllisible($r, 'la fiche de ce produit'); }
+    $rid = (int) ($p['id_recipe'] ?? 0);
+    $D = $rid > 0 ? achParallele(['r' => '/recipes/' . $rid, 'c' => '/shops/' . $shop . '/recipes/' . $rid . '/cost'], 25) : ['r' => null, 'c' => null];
+    $rec = achObjet($D['r']);
+    if ($rec !== null && isset($rec['id']) && (int) $rec['id'] !== $rid) { $rec = null; }
+    return ['ok' => true, 'recette' => $rid > 0 ? $rid : null] + pdtFiche($p, $rec, achObjet($D['c']));
 }
 
 /** GET /dashboard/produits/cout?id= — le coût d'un produit : la recette et l'emballage, élément par élément. */
@@ -531,7 +689,7 @@ function ep_produits_document(): void
         http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); exit;
     };
     $shop = achShop(); $type = (string) ($_GET['type'] ?? '');
-    if ($shop <= 0 || !in_array($type, ['tarifs', 'periode', 'periodes', 'pertes', 'pertes-detail', 'mouvements', 'allergenes', 'fiche'], true)) { $json(400, 'document inconnu'); }
+    if ($shop <= 0 || !in_array($type, ['tarifs', 'periode', 'periodes', 'pertes', 'pertes-detail', 'mouvements', 'allergenes', 'fiche', 'sous-recette'], true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
     $auj = date('Y-m-d');
@@ -539,7 +697,7 @@ function ep_produits_document(): void
     // Ce que le cockpit ne compose pas est servi tel que TF Buddy le fait : le tableau des allergènes, la fiche technique
     // d'un produit, la liste des prix en italien ou en polonais (dmT ne parle que FR, NL, EN) ou « sans date » (la liste
     // générale du panel : TF Buddy ne filtre pas par jour).
-    $tel = in_array($type, ['allergenes', 'fiche'], true) || ($type === 'tarifs' && (!in_array($lang, ['fr', 'nl', 'en'], true) || !empty($_GET['sansdate'])));
+    $tel = in_array($type, ['allergenes', 'fiche', 'sous-recette'], true) || ($type === 'tarifs' && (!in_array($lang, ['fr', 'nl', 'en'], true) || !empty($_GET['sansdate'])));
     if (!empty($_GET['original']) || $tel) { pdtDocumentOriginal($shop, $type, $lang, $auj, $json); }
     $m = dmMagasin($shop);
     switch ($type) {
@@ -628,6 +786,11 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             $id = (int) ($_GET['id'] ?? 0);
             if ($id <= 0) { $json(400, 'produit manquant'); }
             dmOriginal('/products/' . $id . '/technical-sheet', 'Fiche-technique_' . $id);
+        case 'sous-recette':
+            // La fiche technique d'une sous-recette (lot 4 ; SubRecipeController : `/subrecipes/{id}/technical-sheet`).
+            $id = (int) ($_GET['id'] ?? 0);
+            if ($id <= 0) { $json(400, 'sous-recette manquante'); }
+            dmOriginal('/subrecipes/' . $id . '/technical-sheet', 'Fiche-technique_sous-recette_' . $id);
         case 'tarifs':
             // ProductRepository::getPriceList : lang_code, date (absente : la liste générale), type b2b|shop, category_ids.
             $date = empty($_GET['sansdate']) ? (achDate($_GET['date'] ?? '') ?? $auj) : null;
@@ -831,6 +994,19 @@ function wr_produits(string $action): array
             tfaJournal('produits', $shop, 'perte déclarée : ' . pdtEnvoi((float) $t) . ' × ' . $nom . ' (' . PDT_RAISONS_PERTE[$raison] . ')');
             return ['ok' => true, 'id' => $id, 'nom' => $nom, 'quantite' => (float) $t, 'raison' => PDT_RAISONS[$raison] ?? $raison, 'document' => pclTexte((string) ($c['id_document'] ?? '')) ?: null];
         }
+        // Recalculer les coûts des recettes du magasin (lot 4 ; le bouton du panel, `POST /shops/{s}/recipes/recalculate`,
+        // sans corps) : après un changement de tarif d'une matière, les coûts et les marges de Tarifs suivent.
+        case 'recalculer': {
+            if (empty($b['confirme'])) { return $mal('confirmez le recalcul des coûts'); }
+            [$ok, $r, $x] = pdtEcrireMagasin($shop, 'le recalcul des coûts', 'POST', '/shops/' . $shop . '/recipes/recalculate', [], 120);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return pdtEchec($r, 'le recalcul des coûts'); }
+            $c = achObjet($r['corps'] ?? null) ?? [];
+            $n = null;
+            foreach (['recalculated', 'updated', 'count', 'recipes'] as $k) { if (is_numeric($c[$k] ?? null)) { $n = (int) $c[$k]; break; } }
+            tfaJournal('produits', $shop, 'coûts des recettes recalculés' . ($n !== null ? ' (' . $n . ')' : ''));
+            return ['ok' => true, 'n' => $n];
+        }
         case 'stock': {
             if ($id <= 0) { return $mal('produit manquant'); }
             $t = str_replace(',', '.', trim(is_scalar($b['compte'] ?? null) ? (string) $b['compte'] : ''));
@@ -869,16 +1045,16 @@ function wr_produits(string $action): array
 function pdtRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/produits/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|caisse|caisse-detail|periodes|stock|mouvements|pertes|perte-produits)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|fiche|caisse|caisse-detail|periodes|stock|mouvements|pertes|perte-produits)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
-            'tarifs' => ep_produits_tarifs($shop), 'cout' => ep_produits_cout($shop), 'caisse' => ep_produits_caisse($shop),
+            'tarifs' => ep_produits_tarifs($shop), 'cout' => ep_produits_cout($shop), 'fiche' => ep_produits_fiche($shop), 'caisse' => ep_produits_caisse($shop),
             'caisse-detail' => ep_produits_caisse_detail($shop), 'periodes' => ep_produits_periodes($shop), 'stock' => ep_produits_stock($shop),
             'mouvements' => ep_produits_mouvements($shop), 'pertes' => ep_produits_pertes($shop), 'perte-produits' => ep_produits_perte_produits($shop),
         };
     }
-    if ($method === 'POST' && preg_match('#^/dashboard/produits/(prix|portion|stock|perte)$#', $path, $m)) { return wr_produits($m[1]); }
+    if ($method === 'POST' && preg_match('#^/dashboard/produits/(prix|portion|stock|perte|recalculer)$#', $path, $m)) { return wr_produits($m[1]); }
     http_response_code(404);
     return ['error' => 'route inconnue'];
 }

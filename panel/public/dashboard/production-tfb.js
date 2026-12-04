@@ -16,6 +16,10 @@
  * compte du magasin connecté (tfb-magasin.js). Une écriture sans réponse est incertaine : l'écran le dit, relit, ne
  * renvoie rien.
  * Mise en page de la Caisse (caisse.css, .cai-*), plus production-tfb.css (.ptf-*). Sobre : la couleur du texte dit l'état.
+ * Lot 4 (04/12/2026) : Retours cherche un produit (nom, code, #numéro), s'ouvre sur les produits « avec activité » (ou
+ * tout), montre le code et l'heure du comptage en cuisine, lit les ventes au-delà de cent (« Ventes suivantes ») ; les
+ * documents du modèle s'ouvrent d'une fenêtre (la liste : jours, durées de vie, obligatoires ; de TF Buddy : l'analyse de
+ * planification en PDF et le planogramme en CSV, sur une période).
  *
  * `window.DashProdTfb.racine(shop, {apiBase, onglet: 'modele'|'retours', date})` rend l'élément du module, gardé d'un
  * rendu à l'autre ; les onglets sont ceux de la page Production (dashboard.js) ; `relire()` relit.
@@ -39,10 +43,11 @@
   const DUREES = [['SSL', 'courte'], ['MSL', 'moyenne'], ['LSL', 'longue']];
   const nombre = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); return t === '' ? null : (/^\d{1,10}(\.\d{1,4})?$/.test(t) ? +t : NaN); };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'modele', D: {}, err: {}, lit: {}, msg: null, busy: false,
+  const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'modele', D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null,
     m: mVide(null), r: rVide(null) };
   function mVide(date) { return { date, q: '', filtre: 'tous', durees: [], groupe: '', cat: '', secteur: '', periode: '', edit: null }; }
-  function rVide(date) { return { date, filtre: 'tous', saisie: null, version: null, revue: null, retour: null, reg: null, plus: [], suite: undefined }; }
+  // Lot 4 : q et vue (« activite » par défaut, comme le panel, ou « tout ») ; vPlus, vSuite : les ventes au-delà des cent premières.
+  function rVide(date) { return { date, filtre: 'tous', q: '', vue: 'activite', saisie: null, version: null, revue: null, retour: null, reg: null, plus: [], suite: undefined, vPlus: [], vSuite: undefined }; }
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -60,7 +65,7 @@
   const R = {
     modele: f => lire(cleM(), '/dashboard/production/modele', { date: st.m.date }, f),
     stats: (id, f) => lire('stats|' + st.m.date + '|' + id, '/dashboard/production/suggestions', { date: st.m.date, ids: id }, f),
-    retours: f => lire(cleR(), '/dashboard/production/retours', { date: st.r.date }, f),
+    retours: f => { if (f) { st.r.vPlus = []; st.r.vSuite = undefined; } return lire(cleR(), '/dashboard/production/retours', { date: st.r.date }, f); },
     registre: f => { if (f) { st.r.plus = []; st.r.suite = undefined; } return lire(cleG(), '/dashboard/production/registre', { date: st.r.date }, f); },
   };
   function charger(force) { return st.onglet === 'retours' ? Promise.all([R.retours(force), R.registre(force)]) : R.modele(force); }
@@ -74,8 +79,11 @@
       })
       .finally(() => { st.busy = false; rendre(); });
   }
-  const doc = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/production/document?' + new URLSearchParams(Object.assign({ shop: st.shop, type: 'liste' }, prm)).toString(), entetes: tfb,
-    titre: 'Liste de production', original: true, err: m => { st.msg = { err: m }; rendre(); } });
+  // La liste de production est composée (l'original de TF Buddy à côté) ; l'analyse de planification et le planogramme
+  // sont ceux de TF Buddy, tels quels (lot 4).
+  const doc = prm => { const p = Object.assign({ shop: st.shop, type: 'liste' }, prm);
+    window.DashDoc.ouvrir({ url: st.api + '/dashboard/production/document?' + new URLSearchParams(p).toString(), entetes: tfb,
+      titre: { liste: 'Liste de production', planification: 'Analyse de planification', planogramme: 'Planogramme' }[p.type], original: p.type === 'liste', err: m => { st.msg = { err: m }; rendre(); } }); };
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
@@ -135,7 +143,7 @@
     const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> au modèle${S.aCompleter ? ` · <span class="cai-att">${S.aCompleter} à compléter</span>` : ''}${S.obligatoires ? ` · ${S.obligatoires} ${pl(S.obligatoires, 'obligatoire', 'obligatoires')} (au moins 1 pièce chaque jour)` : ''}${E.length ? ` · ${E.length > 1 ? 'événements' : 'événement'} : ${E.map(e => `${esc(e.nom)} le ${fD(e.date)}`).join(', ')}` : ''}. La quantité de chaque jour revient chaque semaine ; un jour d’événement a la sienne.`);
     const SN = Object.assign({ optionnels: S.n - (S.obligatoires || 0) }, S);
     const filtres = `<div class="pdt-filtres">${seg('mfiltre', M_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.m.filtre || SN[c] > 0).map(([k, l, c]) => [k, l + ' ' + SN[c]]), st.m.filtre)}
-      <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="liste-pdf">Liste de production</button></div>` + filtresModele(D);
+      <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="liste-pdf">Liste de production…</button></div>` + filtresModele(D);
     const q = norm(st.m.q);
     const V = D.produits.filter(p => mGarde(p, st.m.filtre) && mPasse(p, st.m) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
     const nCol = 9 + E.length;
@@ -249,8 +257,13 @@
       · ${S.n} ${pl(S.n, 'produit', 'produits')}${S.ecarts ? ` · <span class="cai-ko">${S.ecarts} ${pl(S.ecarts, 'écart', 'écarts')}</span>` : ''}${S.manques ? ` · <span class="cai-att">${S.manques} sans donnée complète</span>` : ''}${S.recompter ? ` · <span class="cai-ko">${S.recompter} à recompter</span>` : ''}.`);
     const alertes = D.alertes.length ? `<div class="cai-msg cai-att">${D.alertes.map(esc).join(' · ')}</div>` : '';
     if (!D.pilote) { return barre(nav) + res + `<section class="card cai-refus"><p>Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau.</p></section>` + ventesHtml(D) + registreHtml(); }
-    const filtres = `<div class="pdt-filtres">${seg('rfiltre', R_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.r.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.r.filtre)}</div>`;
-    const V = D.lignes.filter(l => st.r.filtre === 'tous' || l.etat === st.r.filtre);
+    // Lot 4 : « avec activité » (le panel s'ouvre ainsi : produit, vendu, remboursé ce jour) ; une ligne à traiter reste
+    // toujours visible. La recherche : le nom, le code (sku) ou « #numéro ».
+    const act = l => l.activite || l.etat !== 'ok', nAct = D.lignes.filter(act).length;
+    const filtres = `<div class="pdt-filtres">${seg('rvue', [['activite', 'Avec activité ' + nAct], ['tout', 'Tout ' + S.n]], st.r.vue)}${seg('rfiltre', R_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.r.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.r.filtre)}</div>`;
+    const q = norm(st.r.q), num = /^#\d+$/.test(q) ? +q.slice(1) : null;
+    const V = D.lignes.filter(l => (st.r.filtre === 'tous' || l.etat === st.r.filtre) && (st.r.vue === 'tout' || act(l))
+      && (!q || (num !== null ? l.id === num : norm(l.nom).includes(q) || norm(l.sku).includes(q) || String(l.id) === q)));
     const lignes = V.map(l => {
       const s = st.r.saisie[l.id] || { q: '', recompte: false, raison: '' };
       const [t, aj] = cible(l, s);
@@ -259,15 +272,15 @@
       const note = [l.recompter ? '<span class="cai-ko">à recompter maintenant</span>' : '', ...l.alertes.map(a => `<span class="cai-att">${esc(a)}</span>`)].filter(Boolean).join(' · ');
       const recompte = ed && (l.peutRecompter || l.recompter) ? `<label class="cai-case"><input type="checkbox" data-champ="recompte" data-ligne="${l.id}"${s.recompte ? ' checked' : ''}> recompté maintenant</label>` : '';
       const raison = ed && (s.recompte || (l.ecart != null && Math.abs(l.ecart) > 0.00005) || s.raison) ? `<input class="input ptf-raison" id="ptf-r-${l.id}" data-ligne="${l.id}" maxlength="500" value="${esc(s.raison)}" placeholder="${s.recompte ? 'raison (obligatoire)' : 'raison (facultative)'}" aria-label="Raison · ${esc(l.nom)}">` : (l.raisonAvant && !ed ? `<span class="cai-faible">${esc(l.raisonAvant)}</span>` : '');
-      return `<tr><td>${esc(l.nom)}${note ? `<span class="sub">${note}</span>` : ''}</td><td class="num">${fQ(l.ouverture)}</td><td class="num">${fQ(l.production)}</td>
+      return `<tr><td>${esc(l.nom)}<span class="sub">${esc(l.sku || '#' + l.id)}${note ? ' · ' + note : ''}</span></td><td class="num">${fQ(l.ouverture)}</td><td class="num">${fQ(l.production)}</td>
         <td class="num">${fQ(l.vendus)}${l.rembourses || l.retournes ? `<span class="sub">${l.rembourses ? `remb. ${fQ(l.rembourses)}` : ''}${l.rembourses && l.retournes ? ' · ' : ''}${l.retournes ? `repris ${fQ(l.retournes)}` : ''}</span>` : ''}</td>
-        <td class="num">${fQ(l.attendu)}</td><td class="num">${l.compte == null ? '<span class="cai-att">—</span>' : fQ(l.compte)}${l.compteA ? `<span class="sub">${esc(l.compteA)}</span>` : ''}</td><td class="num">${ecart}</td>
+        <td class="num">${fQ(l.attendu)}</td><td class="num">${l.compte == null ? '<span class="cai-att">—</span>' : fQ(l.compte)}${l.compteA ? `<span class="sub" title="l’heure du comptage en cuisine">à ${esc(l.compteA)}</span>` : ''}</td><td class="num">${ecart}</td>
         <td class="num">${confirme}</td><td class="num">${t == null ? '—' : fQ(t)}${aj ? `<span class="sub ${aj < 0 ? 'cai-ko' : ''}">${fS(aj)}</span>` : ''}</td><td>${recompte}${raison}</td></tr>`;
-    }).join('') || `<tr><td colspan="10" class="cai-plus">${D.lignes.length ? 'Aucun produit ne correspond.' : 'Aucun article à rapprocher ce jour.'}</td></tr>`;
+    }).join('') || `<tr><td colspan="10" class="cai-plus">${D.lignes.length ? (st.r.vue === 'activite' && !q && st.r.filtre === 'tous' ? 'Aucun produit avec activité ce jour. <button type="button" class="linklike" data-act="rvue" data-v="tout">voir tout</button>' : 'Aucun produit ne correspond.') : 'Aucun article à rapprocher ce jour.'}</td></tr>`;
     const table = carte(`<table class="ptf-t ptf-rap"><thead><tr><th>Produit</th><th class="num">Ouverture</th><th class="num">Production</th><th class="num">Vendus</th><th class="num">Attendu</th><th class="num">Compté</th><th class="num">Écart</th><th class="num">Confirmé</th><th class="num">Stock après</th><th>Recomptage, raison</th></tr></thead><tbody>${lignes}</tbody></table>`);
     const pied = ed && D.lignes.length ? (st.r.revue ? revueHtml(D) : `<div class="cai-fin"><span class="cai-aide">Le confirmé de chaque produit devient son stock du soir ; le stock d’après tient compte des ventes enregistrées après le comptage.</span><span class="cai-btns"><button type="button" class="btn btn--primary" data-act="r-revoir">${D.statut === 'approved' ? 'Valider à nouveau…' : 'Valider le rapprochement…'}</button></span></div>`)
       : (!D.peutValider && D.lignes.length ? '<p class="cai-aide">TF Buddy ne laisse pas valider ce jour (droit du compte, ou journée pas encore close).</p>' : '');
-    return barre(nav, `<button type="button" class="btn btn--sm btn--ghost" data-act="relire">Relire</button>`) + res + alertes + filtres + table + pied + sansMagasin('valider le rapprochement ou reprendre un retour') + ventesHtml(D) + registreHtml();
+    return barre(nav, `<input class="input cai-q" type="search" id="ptf-rsq" placeholder="Produit, code ou #numéro" value="${esc(st.r.q)}" aria-label="Chercher un produit"><button type="button" class="btn btn--sm btn--ghost" data-act="relire">Relire</button>`) + res + alertes + filtres + table + pied + sansMagasin('valider le rapprochement ou reprendre un retour') + ventesHtml(D) + registreHtml();
   }
   function revueHtml(D) {
     const L = D.lignes.map(l => { const s = st.r.saisie[l.id]; const [t, aj] = cible(l, s); return { l, t, aj }; }).filter(x => x.aj);
@@ -282,7 +295,7 @@
       const s = st.r.saisie[l.id], q = nombre(s.q);
       const err = q == null || Number.isNaN(q) ? 'le confirmé (0 ou plus, au plus quatre décimales)' : l.recompter && !s.recompte ? 'à recompter maintenant : cochez « recompté maintenant »'
         : s.recompte && !String(s.raison).trim() ? 'dites pourquoi il a été recompté' : cible(l, s)[0] < 0 ? 'le stock qui en résulte serait négatif' : '';
-      if (err) { st.r.filtre = 'tous'; st.msg = { err: l.nom + ' : ' + err + '.' }; rendre(); const i = st.el.querySelector('#ptf-c-' + l.id); if (i) { i.focus(); } return; }
+      if (err) { st.r.filtre = 'tous'; st.r.vue = 'tout'; st.r.q = ''; st.msg ={ err: l.nom + ' : ' + err + '.' }; rendre(); const i = st.el.querySelector('#ptf-c-' + l.id); if (i) { i.focus(); } return; }
     }
     st.r.revue = { cle: cleUnique() }; st.msg = null; rendre();
   }
@@ -298,13 +311,27 @@
   function ventesHtml(D) {
     if (D.ventes == null) { return `<h3 class="ptf-h">Ventes à reprendre</h3><p class="cai-aide cai-att">TF Buddy ne donne pas les ventes du jour à reprendre.</p>`; }
     const ed = magasinConnecte(), r = st.r.retour;
-    const lignes = D.ventes.map(v => {
+    // Les ventes au-delà des cent premières (lot 4) : « Ventes suivantes » lit la page d'après (curseur de TF Buddy).
+    const suite = st.r.vSuite !== undefined ? st.r.vSuite : D.ventesSuite, lit = !!st.lit['ventes|' + D.date];
+    const lignes = ventesToutes(D).map(v => {
       const o = r && r.vente === v.id;
       return `<tr class="${o ? 'cai-ouv' : ''}"><td>${esc(v.heure || '—')}</td><td>${esc(v.nom)}</td><td class="num">${fQ(v.vendu)}</td><td class="num">${v.repris ? fQ(v.repris) : '<span class="cai-faible">0</span>'}</td><td class="num">${fQ(v.reste)}</td>
         <td class="cai-act">${ed ? `<button type="button" class="linklike" data-act="ret" data-v="${esc(v.id)}">${o ? 'fermer' : 'reprendre'}</button>` : ''}</td></tr>` + (o ? `<tr class="cai-det"><td colspan="6">${retourForm(v)}</td></tr>` : '');
     }).join('') || `<tr><td colspan="6" class="cai-plus">Aucune vente du ${fDA(D.date)} à reprendre.</td></tr>`;
-    return `<h3 class="ptf-h">Ventes à reprendre</h3><p class="cai-aide">Un client rapporte un produit vendu ce jour : il revient en stock s’il est revendable, sinon il est jeté. Le remboursement se fait en caisse.${D.ventesSuite ? ' Les cent premières ventes seulement.' : ''}</p>`
-      + carte(`<table><thead><tr><th>Heure</th><th>Produit</th><th class="num">Vendu</th><th class="num">Déjà repris</th><th class="num">Reste</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return `<h3 class="ptf-h">Ventes à reprendre</h3><p class="cai-aide">Un client rapporte un produit vendu ce jour : il revient en stock s’il est revendable, sinon il est jeté. Le remboursement se fait en caisse.</p>`
+      + carte(`<table><thead><tr><th>Heure</th><th>Produit</th><th class="num">Vendu</th><th class="num">Déjà repris</th><th class="num">Reste</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
+      + (suite ? `<div class="cai-fin"><span class="cai-aide">${ventesToutes(D).length} ventes lues ; TF Buddy en a d’autres ce jour.</span><span class="cai-btns"><button type="button" class="btn btn--sm${lit ? ' is-busy' : ''}" data-act="ventes-suite"${lit ? ' disabled' : ''}>Ventes suivantes ›</button></span></div>` : '');
+  }
+  const ventesToutes = D => (D.ventes || []).concat(st.r.vPlus);
+  /** La page suivante des ventes : ajoutée sous les précédentes, le curseur suivant gardé. */
+  function ventesSuivantes() {
+    const D = st.D[cleR()], cur = st.r.vSuite !== undefined ? st.r.vSuite : D && D.ventesSuite, k = 'ventes|' + (D && D.date);
+    if (!D || !cur || st.lit[k]) { return; }
+    st.lit[k] = true; rendre();
+    get('/dashboard/production/ventes', { date: D.date, curseur: cur })
+      .then(x => { if (st.D[cleR()] !== D) { return; } const vus = new Set(ventesToutes(D).map(v => v.id)); st.r.vPlus = st.r.vPlus.concat((x.ventes || []).filter(v => !vus.has(v.id))); st.r.vSuite = x.suite || null; })
+      .catch(e => { st.msg = { err: e.message }; })
+      .finally(() => { delete st.lit[k]; rendre(); });
   }
   function retourForm(v) {
     const r = st.r.retour;
@@ -315,7 +342,7 @@
       <span class="cai-aide">au plus ${fQ(v.reste)}</span></div>`;
   }
   function enregistrerRetour() {
-    const D = st.D[cleR()], r = st.r.retour, v = D && r && (D.ventes || []).find(x => x.id === r.vente);
+    const D = st.D[cleR()], r = st.r.retour, v = D && r && ventesToutes(D).find(x => x.id === r.vente);
     if (!v || st.busy) { return; }
     const q = nombre(r.q);
     if (q == null || Number.isNaN(q) || q <= 0) { st.msg = { err: 'La quantité reprise : au-dessus de 0, au plus quatre décimales.' }; rendre(); return; }
@@ -323,7 +350,7 @@
     if (!String(r.raison).trim()) { st.msg = { err: 'Dites pourquoi la vente revient.' }; rendre(); return; }
     ecrire('retour', { date: D.date, vente: v.id, quantite: String(r.q).replace(',', '.'), sort: r.sort, raison: String(r.raison).trim(), cle: r.cle },
       d => `Retour de ${fQ(d.quantite)} × ${d.nom} enregistré : ${d.sort === 'revendable' ? 'remis en stock' + (d.stock != null ? ' (stock ' + fQ(d.stock) + ')' : '') : 'jeté'}.`,
-      () => { st.r.retour = null; st.r.saisie = null; st.r.version = null; delete st.D[cleR()]; R.retours(true); });
+      () => { st.r.retour = null; st.r.saisie = null; st.r.version = null; st.r.vPlus = []; st.r.vSuite = undefined; delete st.D[cleR()]; R.retours(true); });
   }
 
   /* ── Le registre de production du jour (TF Buddy) ───────────────────────────────────────────────────────────────
@@ -416,12 +443,34 @@
       .catch(e => { st.msg = { err: e.message }; }).finally(rendre);
   }
 
+  /* ── Les documents du modèle (lot 4) ─────────────────────────────────────────────────────────────────────────────
+   * La liste de production : les jours, les durées de vie et les obligatoires choisis (le panel, weekly-template/pdf :
+   * days, shelf_lives, mandatory) ; de TF Buddy, tels quels : l'analyse de planification (PDF, ces jours de la semaine
+   * sur la période) et le planogramme brut (CSV). La fenêtre part des filtres du modèle. */
+  function fenetre() {
+    const m = st.mo;
+    if (!m) { return ''; }
+    const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    const jours = JOURS.map((l, i) => `<label class="cai-case"><input type="checkbox" data-champ="dj" value="${i + 1}"${m.jours.includes(i + 1) ? ' checked' : ''}> ${l}</label>`).join('');
+    const durees = DUREES.map(([k, l]) => `<label class="cai-case"><input type="checkbox" data-champ="dd" value="${k}"${m.durees.includes(k) ? ' checked' : ''}> ${l}</label>`).join('');
+    const okL = m.jours.length && m.durees.length, okP = m.jours.length && m.du && m.au;
+    return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card ptf-docs" role="dialog" aria-modal="true" aria-label="Documents du modèle"><div class="cai-fen-tete"><h3>Documents du modèle</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${X}</button></div>
+      <div class="pdt-filtres"><span class="cai-aide">Jours</span>${jours}</div>
+      <h4 class="ptf-h4">Liste de production · semaine du ${fD((st.D[cleM()] || {}).semaine ? st.D[cleM()].semaine[0] : st.m.date)}</h4>
+      <div class="pdt-filtres"><span class="cai-aide">Durée de vie</span>${durees}</div>
+      <div class="pdt-filtres">${seg('d-oblig', [['all', 'Tous les produits'], ['mandatory', 'Obligatoires'], ['optional', 'Optionnels']], m.oblig)}<span class="cai-sp"></span><button type="button" class="btn btn--sm btn--primary" data-act="d-liste"${okL ? '' : ' disabled'}>Ouvrir la liste</button></div>
+      <h4 class="ptf-h4">Ventes passées, de TF Buddy</h4>
+      <div class="pdt-filtres"><input type="date" class="cai-date" data-champ="ddu" value="${esc(m.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="dau" value="${esc(m.au)}" max="${AUJ()}" aria-label="Au">
+        <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="d-plan"${okP ? '' : ' disabled'}>Analyse de planification</button><button type="button" class="btn btn--sm btn--ghost" data-act="d-csv"${m.du && m.au ? '' : ' disabled'}>Planogramme (CSV)</button></div>
+      <p class="cai-aide">Les deux documents sont ceux de TF Buddy, tels quels : l’analyse de planification par produit, sur les jours cochés de la période ; le planogramme brut, pour Excel.</p></div></div>`;
+  }
+
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
   function rendre() {
     if (!st.el) { return; }
     const actif = document.activeElement, id = actif && st.el.contains(actif) ? actif.id : null, pos = id && actif.selectionStart != null ? [actif.selectionStart, actif.selectionEnd] : null;
     const corps = st.onglet === 'retours' ? pageRetours() : pageModele();
-    st.el.innerHTML = `<div class="cai pdt ptf">${Object.keys(st.lit).length ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
+    st.el.innerHTML = `<div class="cai pdt ptf">${Object.keys(st.lit).length ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenetre()}`;
     if (id) { const n = st.el.querySelector('#' + CSS.escape(id)); if (n) { n.focus(); if (pos && n.setSelectionRange) { try { n.setSelectionRange(pos[0], pos[1]); } catch (e) { /* champ sans sélection */ } } } }
   }
 
@@ -430,9 +479,11 @@
     const a = ev.target.closest('[data-act]');
     if (!a || !st.el.contains(a)) { return; }
     const act = a.dataset.act, id = a.dataset.id != null ? +a.dataset.id : null, v = a.dataset.v;
+    if (act === 'fermer-fond') { if (ev.target === a) { st.mo = null; rendre(); } return; }
     if (a.tagName === 'LABEL' || a.tagName === 'INPUT') { return; }
     ev.preventDefault();
     switch (act) {
+      case 'fermer': st.mo = null; rendre(); break;
       case 'relire': st.D = {}; st.err = {}; st.r.saisie = null; st.r.version = null; st.r.revue = null; st.r.reg = null; rendre(); charger(true); break;
       case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       // Le modèle.
@@ -442,11 +493,19 @@
       case 'm-annuler': st.m.edit = null; rendre(); break;
       case 'm-ok': enregistrerModele(); break;
       case 'm-proposer': proposer(); break;
-      case 'liste-pdf': doc({ date: st.m.date, durees: st.m.durees.length ? st.m.durees.join(',') : 'SSL,MSL,LSL', obligatoire: st.m.filtre === 'obligatoires' ? 'mandatory' : st.m.filtre === 'optionnels' ? 'optional' : 'all' }); break;
+      // Les documents du modèle (lot 4) : la fenêtre part des filtres du modèle ; avant, la liste partait toujours des sept jours.
+      case 'liste-pdf': st.mo = { jours: [1, 2, 3, 4, 5, 6, 7], durees: st.m.durees.length ? st.m.durees.slice() : DUREES.map(([k]) => k),
+        oblig: st.m.filtre === 'obligatoires' ? 'mandatory' : st.m.filtre === 'optionnels' ? 'optional' : 'all', du: decaler(AUJ(), -7), au: decaler(AUJ(), -1) }; rendre(); break;
+      case 'd-oblig': if (st.mo) { st.mo.oblig = v; rendre(); } break;
+      case 'd-liste': if (st.mo) { const m = st.mo; st.mo = null; rendre(); doc({ date: st.m.date, jours: m.jours.join(','), durees: m.durees.join(','), obligatoire: m.oblig }); } break;
+      case 'd-plan': if (st.mo) { const m = st.mo; doc({ type: 'planification', du: m.du, au: m.au, jours: m.jours.join(',') }); } break;
+      case 'd-csv': if (st.mo) { const m = st.mo; doc({ type: 'planogramme', du: m.du, au: m.au }); } break;
       case 'm-effacer': Object.assign(st.m, { q: '', filtre: 'tous', durees: [], groupe: '', cat: '', secteur: '', periode: '' }); rendre(); break;
       // Les retours.
-      case 'rjour': { const j = +v === 0 ? AUJ() : decaler(st.r.date, +v); st.r = Object.assign(rVide(j > AUJ() ? AUJ() : j), { filtre: st.r.filtre }); st.msg = null; rendre(); charger(false); break; }
+      case 'rjour': { const j = +v === 0 ? AUJ() : decaler(st.r.date, +v); st.r = Object.assign(rVide(j > AUJ() ? AUJ() : j), { filtre: st.r.filtre, vue: st.r.vue, q: st.r.q }); st.msg = null; rendre(); charger(false); break; }
       case 'rfiltre': st.r.filtre = v; rendre(); break;
+      case 'rvue': st.r.vue = v; rendre(); break;
+      case 'ventes-suite': ventesSuivantes(); break;
       case 'r-revoir': revoir(); break;
       case 'r-revue-annuler': st.r.revue = null; rendre(); break;
       case 'r-valider': valider(); break;
@@ -466,6 +525,7 @@
     const t = ev.target, c = t.dataset && t.dataset.champ, change = ev.type === 'change', val = t.value;
     if (change && t.id && /^ptf-/.test(t.id)) { return; }
     if (t.id === 'ptf-mq') { st.m.q = val; rendre(); return; }
+    if (t.id === 'ptf-rsq') { st.r.q = val; rendre(); return; }
     if (/^ptf-j\d$/.test(t.id) && st.m.edit) { const i = +t.id.slice(5); const avant = nombre(st.m.edit.jours[i]) == null; st.m.edit.jours[i] = val; if (avant !== (nombre(val) == null)) { rendre(); } return; }
     if (t.dataset.ev && st.m.edit) { st.m.edit.ex[t.dataset.ev] = val; return; }
     if (/^ptf-c-\d+$/.test(t.id) && st.r.saisie) { const s = st.r.saisie[t.dataset.ligne]; if (s) { s.q = val; st.r.revue = null; rendre(); } return; }
@@ -482,15 +542,18 @@
       case 'msecteur': st.m.secteur = val; rendre(); break;
       case 'mperiode': st.m.periode = val; rendre(); break;
       case 'reg-ligne': if (st.r.reg) { st.r.reg.ligne = val; } break;
+      case 'dj': if (st.mo) { const n = +val; st.mo.jours = [1, 2, 3, 4, 5, 6, 7].filter(x => x === n ? t.checked : st.mo.jours.includes(x)); rendre(); } break;
+      case 'dd': if (st.mo) { st.mo.durees = DUREES.map(([k]) => k).filter(k => k === val ? t.checked : st.mo.durees.includes(k)); rendre(); } break;
+      case 'ddu': case 'dau': if (st.mo && change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.mo[c === 'ddu' ? 'du' : 'au'] = val > AUJ() ? AUJ() : val; if (st.mo.du > st.mo.au) { [st.mo.du, st.mo.au] = [st.mo.au, st.mo.du]; } rendre(); } break;
       case 'recompte': { const s = st.r.saisie && st.r.saisie[t.dataset.ligne]; if (s) { s.recompte = t.checked; st.r.revue = null; rendre(); } break; }
-      case 'rdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.r = Object.assign(rVide(val), { filtre: st.r.filtre }); rendre(); charger(false); } break;
+      case 'rdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.r = Object.assign(rVide(val), { filtre: st.r.filtre, vue: st.r.vue, q: st.r.q }); rendre(); charger(false); } break;
     }
   }
   function touche(ev) {
     if (ev.key === 'Enter' && /^ptf-(j\d|e-)/.test(ev.target.id)) { ev.preventDefault(); enregistrerModele(); }
     if (ev.key === 'Enter' && /^ptf-r[qr]$/.test(ev.target.id)) { ev.preventDefault(); enregistrerRetour(); }
     if (ev.key === 'Enter' && /^ptf-g[qr]$/.test(ev.target.id)) { ev.preventDefault(); enregistrerReg(); }
-    if (ev.key === 'Escape' && (st.m.edit || st.r.retour || st.r.revue || st.r.reg)) { st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; rendre(); }
+    if (ev.key === 'Escape' && (st.m.edit || st.r.retour || st.r.revue || st.r.reg || st.mo)) { st.mo = null; st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; rendre(); }
   }
 
   window.DashProdTfb = {
@@ -505,7 +568,7 @@
       }
       if (o.date && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date !== st.dateVue) { st.dateVue = o.date; st.m.date = o.date; st.r.date = o.date > AUJ() ? AUJ() : o.date; }
       const onglet = o.onglet === 'retours' ? 'retours' : 'modele';
-      if (onglet !== st.onglet) { st.msg = null; st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; }
+      if (onglet !== st.onglet) { st.msg = null; st.mo = null; st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; }
       st.onglet = onglet;
       rendre(); charger(false);
       return st.el;
