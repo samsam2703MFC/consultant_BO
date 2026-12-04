@@ -374,6 +374,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     remplace par un rappel hors du tour en cours. Ses questions : photos conformes (note 4–5 parmi les notées) et photos
     en attente d'avis, sur `/controles/qualite` ; un compte (#) ne double plus un magasin nommé en court (reconnu par son
     numéro). Il propose les avis, le consultant les pose au cockpit ;
+  - LE SPÉCIALISTE VENTE SUIT LES OFFRES DES MAGASINS (04/12/2026, Sam : « ajoute le suivi des offres dans la fiche du poste
+    Troop ») : son poste du dashboard (Vendre › Offres, `panel/src/offres_agent.php`) se lit au siège par
+    `GET /reseau/offres-suivi` (`oaReseau` ; fermé aux magasins, ouvert au jeton Trooper comme toute lecture) : par magasin,
+    le mode, à valider, à appeler, relances, suivies et converties sur 30 jours, l'humeur, et les offres qui attendent le
+    magasin (n°, quoi, depuis quand), sans texte ni contact du client. Sa fiche (version 0) le cite : responsabilités, KPI
+    (conversion à 30 jours, les seuils de l'humeur du dashboard), sources, règle « en lecture seule », « Ce qu'il sait faire »,
+    un point de contrôle, la section 5 du rapport ; ses mots (`TR_ROLES_MOTS` : devis, offres des magasins / en cours / aux
+    clients / sans réponse, suivi des offres, relance d'offre, offres à envoyer / appeler / relancer) passent avant le
+    marketing (« offres » seul y reste : une promotion) ; `TR_COCKPIT_ROUTES` la décrit. Sa fiche avec rapport fait 5 800
+    caractères (coupe à 6 000). Une fiche déjà réécrite au back office garde sa version pour les champs réécrits ;
   - DOUZE POSTES (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 -
     3 - 6 ») : `animateur-reseau` (MET-29, âgé, lunettes rondes, une canne : Sam), `acheteur` (MET-30), `responsable-production`
     (MET-31), `formateur` (MET-32), chacun complet (portrait, fiche, savoir-faire, rapport, contrôles, humeurs, blocs) et des

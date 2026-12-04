@@ -216,6 +216,21 @@ verifie('l’écran sans la boîte ne planifie pas', !$pas('509:envoi:email'));
 $s = oaLire($shop, $T5, $c)['suivi']->{'509'} ?? null;
 verifie('l’écran avec la boîte planifie : une offre qu’on vient de créer est « à envoyer » sans attendre l’horloge ; rien ne part',
     ($s['texte'] ?? '') === 'à envoyer' && $pas('509:envoi:email')['etat'] === 'a_valider' && $pas('509:envoi:sms')['etat'] === 'a_valider' && count(MdSms::$envoyes) === $n, json_encode($s, JSON_UNESCAPED_UNICODE));
+// Ce que lit Troop au siège (GET /reseau/offres-suivi) : le même calcul que la bande, sans e-mail ni téléphone.
+$RS = oaReseau($T5);
+$m = array_values(array_filter($RS['magasins'], static fn ($x) => $x['shop'] === $shop))[0] ?? null;
+$l = oaLire($shop, $T5);
+$j = json_encode($RS, JSON_UNESCAPED_UNICODE);
+verifie('le réseau, pour Troop : le magasin, son mode, ses chiffres et son humeur, comme la bande du dashboard',
+    $m !== null && $m['mode'] === 2 && $m['modeNom'] === 'Relance seul' && $m['chiffres'] === $l['chiffres'] && $m['humeur'] === $l['humeur'] && $RS['reseau']['allumes'] >= 1, json_encode($m, JSON_UNESCAPED_UNICODE));
+$a509 = array_values(array_filter($m['attendLeMagasin'] ?? [], static fn ($x) => $x['offre'] === 509))[0] ?? null;
+verifie('… les offres qui attendent le magasin : 509 « à envoyer », depuis quand, le jour de l’événement',
+    ($a509['suivi'] ?? '') === 'à envoyer' && $a509['evenement'] === '2026-12-31' && str_starts_with((string) $a509['depuis'], '2026-12-16T10:00'), json_encode($a509, JSON_UNESCAPED_UNICODE));
+verifie('… ni e-mail, ni téléphone, ni texte des messages', !str_contains($j, '@') && !str_contains($j, '0474') && !str_contains($j, 'Bonjour'));
+preg_match('/const ACCES_FRANCHISE = \[(.*?)\];/s', (string) file_get_contents($R . '/shared/src/acces.php'), $af);
+preg_match_all("/'(\/[^']*)'/", $af[1] ?? '', $af);
+verifie('… une route du siège : « /reseau » n’est pas ouverte aux magasins (ACCES_FRANCHISE)', count($af[1]) > 10
+    && !array_filter($af[1], static fn ($p) => '/reseau/offres-suivi' === $p || str_starts_with('/reseau/offres-suivi', $p . '/')), implode(' ', $af[1]));
 oaEcrire($shop, $c, ['mode' => 0], $T5);
 verifie('éteint : le cron ne le fait plus tourner', oaTourner($shop, $c, $T5) === ['éteint' => true]);
 

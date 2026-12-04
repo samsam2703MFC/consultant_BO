@@ -508,4 +508,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `panel_offre_agent`, `panel_offre_suivi`. Le prompt de l'agent et de ses améliorations : `PROMPT.md` de la maquette. Banc
   (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé) et captures `code-*.png` : section « Code » de son `LISEZMOI.md`.
   Tests : `php panel/bin/tests_offres_agent.php`.
+  **Lu par Troop** (04/12/2026, Sam : « ajoute le suivi des offres dans la fiche du poste Troop ») : `GET /reseau/offres-suivi`
+  (`oaReseau`, au siège seulement : `/reseau` n'est pas dans `ACCES_FRANCHISE`) rend, magasin par magasin, le même calcul
+  que la bande (`oaLire` sur les offres lues une fois) : le mode, les chiffres, l'humeur, et les offres qui attendent le
+  magasin (n°, ce qui attend, depuis quand) ; les totaux du réseau, dont celles qui attendent depuis plus d'un jour. Sans la
+  boîte, rien n'est envoyé ni planifié, et ni texte, ni e-mail, ni téléphone n'en sort. La fiche du poste de Troop
+  (`trooper/src/formation_postes.php`) la cite : ce qu'il sait faire, un point de contrôle, la section 5 de son rapport.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

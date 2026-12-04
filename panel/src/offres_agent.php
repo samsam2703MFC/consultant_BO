@@ -50,6 +50,8 @@ declare(strict_types=1);
  *   POST /dashboard/boite/offres-suivi {shop, action: envoyer, ids, textes?}      envoyer ce qui attend (textes : après « Modifier »)
  *   POST /dashboard/boite/offres-suivi {shop, action: ecarter | appele, ids}      ne plus suivre l'offre ; l'appel est fait
  * Il tourne avec l'horloge de la boîte (GET /dashboard/boite/cron, toutes les 10 minutes) : oaCron.
+ * Et au siège, sans la boîte et sans rien envoyer : GET /reseau/offres-suivi (oaReseau), le même calcul magasin par
+ * magasin, lu par Troop (le poste Spécialiste vente de sa fiche, jeton Trooper) ; ni texte, ni e-mail, ni téléphone.
  */
 
 const OA_MODES = [0 => 'Éteint', 1 => 'Prépare, vous validez', 2 => 'Relance seul'];
@@ -611,11 +613,11 @@ function oaSuiviOffre(array $o, array $pas, array $reg, int $now): ?array
  * allumé, l'écran planifie d'abord (oaPlanifier : rien ne part, rien ne se lit dans la réception) : une offre qu'on vient de
  * créer est « à envoyer » sans attendre l'horloge.
  */
-function oaLire(string $shop, ?int $now = null, ?array $c = null): array
+function oaLire(string $shop, ?int $now = null, ?array $c = null, ?array $lues = null): array
 {
     $now = $now ?? oaMaintenant();
     $reg = oaReglage($shop);
-    $offres = bmOffres((int) $shop);
+    $offres = $lues ?? bmOffres((int) $shop);
     if ($c !== null && $reg['mode'] > 0 && $offres !== null) { oaPlanifier($shop, $c, $reg, $offres, $now); }
     $tous = oaPas($shop);
     $suivi = []; $aValider = 0; $relances = 0; $appels = 0; $vieux = false;
@@ -650,6 +652,54 @@ function oaLire(string $shop, ?int $now = null, ?array $c = null): array
         'suivi' => (object) $suivi, 'moments' => OA_MOMENTS,
         'regles' => ['heures' => [OA_HEURE_DEBUT, OA_HEURE_FIN], 'dimanche' => false, 'margeEvenement' => OA_MARGE_EVENEMENT,
             'jours' => ['sms' => OA_JOURS_SMS, 'email' => OA_JOURS_MAIL, 'appel' => OA_JOURS_APPEL]]];
+}
+
+const OA_HUMEUR_NOMS = [1 => 'très content', 2 => 'content', 3 => 'neutre', 4 => 'pas content', 5 => 'pas content du tout'];
+
+/**
+ * GET /reseau/offres-suivi (au siège seulement : « /reseau » n'est pas dans ACCES_FRANCHISE ; 04/12/2026, Sam : « ajoute le
+ * suivi des offres dans la fiche du poste Troop ») : ce que Troop, le Spécialiste vente, lit pour « où en sont les offres des
+ * magasins ? ». Chaque magasin qui a déjà eu le poste : le mode, les chiffres et l'humeur de la bande du dashboard (le même
+ * calcul, oaLire, sans la boîte : rien ne se planifie, rien ne part, la réception n'est pas lue), et les offres qui attendent
+ * le magasin (n°, nom, jour de l'événement, ce qui attend comme le dit la colonne Suivi, depuis quand). Ni e-mail, ni
+ * téléphone, ni texte des messages. En lecture : envoyer, relancer, répondre et convertir restent au magasin.
+ */
+function oaReseau(?int $now = null): array
+{
+    oaTables();
+    $now = $now ?? oaMaintenant();
+    $magasins = [];
+    $tot = ['allumes' => 0, 'aValider' => 0, 'aAppeler' => 0, 'relances' => 0, 'suivies' => 0, 'converties' => 0, 'attendentDepuisPlusDUnJour' => 0];
+    foreach (Db::rows('SELECT shop_id FROM panel_offre_agent ORDER BY CAST(shop_id AS UNSIGNED), shop_id') as $x) {
+        $shop = (string) $x['shop_id'];
+        $offres = bmOffres((int) $shop);
+        $l = oaLire($shop, $now, null, $offres);
+        $tous = oaPas($shop);
+        $attend = [];
+        foreach ($offres ?? [] as $o) {
+            $id = (int) $o['id'];
+            $s = ((array) $l['suivi'])[(string) $id] ?? null;
+            if (!$s || $s['ton'] === 'gr') { continue; }
+            $dates = array_map(static fn ($p) => (int) oaT($p['cree_le']), array_filter($tous[$id] ?? [], static fn ($p) => in_array($p['etat'], ['a_valider', 'echec'], true)));
+            $depuis = $dates ? min($dates) : null;
+            if ($depuis !== null && $depuis < $now - 86400) { $tot['attendentDepuisPlusDUnJour']++; }
+            $attend[] = ['offre' => $id, 'nom' => (string) ($o['nom'] ?? ''), 'evenement' => ($o['jour'] ?? '') !== '' ? $o['jour'] : null, 'suivi' => $s['texte'],
+                'detail' => $s['sous'], 'clientAccepte' => $s['ton'] === 'ok', 'depuis' => $depuis !== null ? date('c', $depuis) : null];
+        }
+        usort($attend, static fn ($a, $b) => strcmp((string) $a['depuis'], (string) $b['depuis']));
+        $ch = $l['chiffres'];
+        if ($l['mode'] > 0) { $tot['allumes']++; }
+        foreach (['aValider', 'aAppeler', 'relances', 'suivies', 'converties'] as $k) { $tot[$k] += (int) $ch[$k]; }
+        $magasins[] = ['shop' => $shop, 'magasin' => function_exists('accesNomMagasin') ? accesNomMagasin($shop) : 'Magasin ' . $shop,
+            'mode' => $l['mode'], 'modeNom' => OA_MODES[$l['mode']] ?? '', 'depuis' => $l['depuis'], 'boiteReliee' => bmCompte($shop) !== null,
+            'offresLues' => $l['offresLues'], 'humeur' => $l['humeur'], 'humeurNom' => OA_HUMEUR_NOMS[$l['humeur']] ?? '',
+            'chiffres' => $ch, 'attendLeMagasin' => $attend];
+    }
+    $hor = setting('boiteHorloge', null);
+    return ['poste' => OA_POSTE['nom'], 'code' => OA_POSTE['code'], 'le' => date('c', $now),
+        'horloge' => is_array($hor) ? ($hor['le'] ?? null) : null, 'reseau' => $tot, 'magasins' => $magasins,
+        'regles' => ['relanceSms' => OA_JOURS_SMS, 'relanceEmail' => OA_JOURS_MAIL, 'appel' => OA_JOURS_APPEL,
+            'heures' => [OA_HEURE_DEBUT, OA_HEURE_FIN], 'jamaisSeul' => 'l’envoi de l’offre, une réponse, un prix, une remise, un produit, une conversion']];
 }
 
 /** Une ligne du fil, pour l'écran. */

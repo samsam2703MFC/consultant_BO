@@ -78,8 +78,8 @@ const TR_ROLES = [
         'cockpit ventes, marges, produits', "CA face à l'an passé, marge, panier moyen, dépenses", "CA de +10 % ou plus = H1 ; +0 à 10 % = H2 ; stable = H3 ; 0 à −10 % = H4 ; −10 % ou pire = H5"],
     'community-manager' => ['Community manager', 'MET-26', "Facebook, Instagram, posts, liens Instagram ou Facebook partagés, commentaires, messages, avis Google",
         'module Social, posts Facebook, liens partagés (lire_lien_social)', "posts publiés, engagement, note Google, messages sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou messages en souffrance = H5"],
-    'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant",
-        'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour",
+    'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant, offres et devis des magasins",
+        'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons, suivi des offres (/reseau/offres-suivi)', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour, offres qui attendent les magasins et offres converties",
         "panier et articles par ticket au-dessus des seuils du cockpit, rayons à jour = H1 ; sous le seuil critique = H5"],
     // l'assistant technique : surtout l'ANALYSE DE PHOTOS (29/11/2026, Sam : « Assistant technique est surtout de l'analyse photos »)
     'assistant-technique' => ['Assistant technique', 'MET-28', "analyse de photos : produits (pousse, cuisson), comptoirs, vitrines, chambre froide, étiquettes ; les photos des tâches des magasins",
@@ -109,7 +109,7 @@ const TR_BILANS = [1 => 'tres-content', 2 => 'content', 3 => 'neutre', 4 => 'pas
 const TR_ROLES_MOTS = [
     // l'assistant technique d'abord : « est-ce poussé ? est-ce bien cuit ? » (une photo de produit) est pour lui
     'assistant-technique' => '/\b(photos?|clich[ée]s?|images?|comptoirs?|vitrines?|pouss[ée]e?s?|pousse|cuits?|cuites?|cuisson|fours?|lev[ée]e?s?|p[aâ]tes?|fa[çc]onnage|fermentation|br[uû]l[ée]e?s?|assistant technique)\b/u',
-    'specialiste-vente' => '/\b(planogrammes?|rayons?|mise en avant|facings?|assortiment|merchandising|vitrines?|vendeu(r|se)s?|paniers?( moyens?)?|articles? par ticket|ventes? crois[ée]es?|cross|upsell|sp[ée]cialiste vente)\b/u',
+    'specialiste-vente' => '/\b(planogrammes?|rayons?|mise en avant|facings?|assortiment|merchandising|vitrines?|vendeu(r|se)s?|paniers?( moyens?)?|articles? par ticket|ventes? crois[ée]es?|cross|upsell|sp[ée]cialiste vente|devis|offres? (des magasins|en cours|aux clients|clients?|sans r[ée]ponse)|suivi des offres|relances? (d[\'’ ]|des )offres?|offres? [àa] (envoyer|appeler|relancer))\b/u',
     'community-manager' => '/\b(posts?|postes?r?|poster|publi(e|er|cation)s?|facebook|insta(gram)?|r[ée]seaux? sociaux|story|stories|reels?|likes?|abonn[ée]s|commentaires?|avis google|community)\b/u',
     'directeur-financier' => "/\b(chiffres? d['’ ]?affaires|ca|marges?|co[uû]ts?|prix|rentab\w*|tr[ée]sorerie|budget|ventes?|factur\w*|p&l|r[ée]sultat financier|euros?)\b|€/u",
     'responsable-production' => '/\b(production|plans? de production|invendus?|recettes?|fiches? techniques?|allerg[eè]nes?|saisons?|nouveaux produits?|responsable production)\b/u',
