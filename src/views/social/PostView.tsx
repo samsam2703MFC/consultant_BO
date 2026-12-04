@@ -39,7 +39,7 @@ import type { ControleStudio, StudioApi } from './StudioVisuel'
 import { ASSET, ETIQUETTES, FONDS, FORMES, LOGOS, POLICES, TRAITS, tonDe } from './studio-ds'
 import type { ModeleEtiquette, PhotoVisuel, Qc, TextePose, Visuel } from './studio-ds'
 import * as Montages from './montage'
-import type { Montage } from './montage'
+import type { DiapoBilan, GabaritBilan, LigneBilan, Montage } from './montage'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
 
 /**
@@ -70,7 +70,7 @@ export interface PostViewProps {
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
-type Mode = 'studio' | 'pano' | 'collage' | 'frise' | 'brut'
+type Mode = 'studio' | 'pano' | 'collage' | 'frise' | 'bilan' | 'brut'
 type Canaux = Record<string, { fb?: boolean; ig?: boolean }>
 interface PhotoPost extends PhotoVisuel {
   origine?: string
@@ -338,7 +338,54 @@ const param = (k: string) => new URLSearchParams(window.location.search).get(k)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 const norm = (t: unknown) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const virgule = (n: number) => String(n.toFixed(2)).replace('.', ',')
-const estMontage = (mode: Mode) => mode === 'pano' || mode === 'collage' || mode === 'frise'
+const estMontage = (mode: Mode) => mode === 'pano' || mode === 'collage' || mode === 'frise' || mode === 'bilan'
+/** Les montages publiés en carrousel à ordre fixe (Instagram) et en album (Facebook). */
+const estCarrousel = (mode: Mode) => mode === 'pano' || mode === 'bilan'
+/** Ce qui empêche de publier un carrousel bilan : pas de diapositive, ou une diapositive sans texte ni photo attendue. */
+function erreursBilan(m: Partial<Montage>, nPhotos: number): string[] {
+  const d = m.diapos || []
+  if (!d.length) return ['Ajoutez au moins une diapositive au carrousel bilan.']
+  const out: string[] = d.length > 10 ? ['Un carrousel a 10 diapositives au plus.'] : []
+  const photo = (i: number | null | undefined) => i != null && i >= 0 && i < nPhotos
+  d.slice(0, 10).forEach((x, i) => {
+    const nom = `Diapositive ${i + 1} (${Montages.GABARITS_BILAN.find((g) => g.id === x.gabarit)?.nom ?? x.gabarit})`
+    const lignes = (x.lignes || []).filter((l) => l.valeur.trim() || l.nom.trim())
+    if (!String(x.titre || '').trim() && !String(x.chiffre || '').trim() && !lignes.length) out.push(`${nom} : donnez-lui un titre.`)
+    if ((x.gabarit === 'couverture' || x.gabarit === 'photo-titre' || x.gabarit === 'merci') && !photo(x.photo)) out.push(`${nom} : choisissez sa photo.`)
+    if (x.gabarit === 'classement' && !lignes.length) out.push(`${nom} : remplissez au moins une ligne du classement.`)
+  })
+  return out
+}
+/** Les numéros de photo d'un carrousel bilan après qu'une photo a été retirée (celle-ci n'est plus choisie nulle part). */
+function sansPhotoBilan(d: DiapoBilan[] | undefined, retiree: number): DiapoBilan[] | undefined {
+  if (!d) return d
+  const f = (i: number | null | undefined) => (i == null || i === retiree ? null : i > retiree ? i - 1 : i)
+  return d.map((x) => ({ ...x, photo: f(x.photo), encart: f(x.encart), lignes: x.lignes?.map((l) => ({ ...l, photo: f(l.photo) })) }))
+}
+/** Le titre d'un carrousel bilan : celui de sa 1re diapositive, sur une ligne. */
+const titreBilan = (m: Partial<Montage>) => String(m.diapos?.[0]?.titre || '').replace(/\s*\n\s*/g, ' ').trim()
+/** Les indications des champs d'une diapositive : le carrousel de Halle (DESIGN_SYSTEM.md §14). */
+const EX_BILAN: Record<GabaritBilan, Partial<Record<keyof DiapoBilan, string>>> = {
+  couverture: { haut: 'L’Atelier by / Halle', titre: 'Halle\nop repeat', mot: '2026', etiquette: 'Ons eerste jaar' },
+  'photo-titre': { titre: 'Hier begon\nhet.', bas: 'Februari 2026 / De eerste dagen' },
+  'duo-produit': { haut: 'Juli 2026 / Welcome back', titre: 'Koffie.\nCroissant.', mot: 'Klaar.' },
+  'question-chiffre': { haut: 'L’Atelier by / Halle', titre: 'Croissant of\nchocoladekoek?', chiffre: '507', unite: 'stuks verschil.', accroche: 'Wie staat er op één?' },
+  classement: { haut: 'Jullie favorieten / Per stuk', titre: 'Top 3\nkoffiekoeken', bas: 'Kassa-export / 16.02–03.12.2026' },
+  'grand-chiffre': { haut: 'Bij L’Atelier by Halle', chiffre: '40.180', titre: 'Keer aan\nde kassa', bas: 'T/m 4 december 2026' },
+  merci: { haut: 'L’Atelier by / Halle', titre: 'Bedankt,\nHalle.', question: 'Wat mogen we in 2027 zeker opnieuw bakken?' },
+}
+const LIB_BILAN: Partial<Record<keyof DiapoBilan, string>> = {
+  haut: 'Surtitre', titre: 'Titre', bas: 'Ligne du bas', chiffre: 'Chiffre', unite: 'Unité', accroche: 'Accroche manuscrite',
+  etiquette: 'Étiquette', question: 'Question aux clients', photo: 'Photo', encart: 'Photo encadrée', ton: 'Fond',
+}
+const libBilan = (g: GabaritBilan, k: keyof DiapoBilan) =>
+  k === 'mot'
+    ? g === 'couverture' ? 'Année' : 'Mot final'
+    : k === 'photo' && g === 'duo-produit'
+      ? 'Produit (détouré)'
+      : k === 'bas' && (g === 'classement' || g === 'grand-chiffre')
+        ? 'Source et période'
+        : LIB_BILAN[k] ?? String(k)
 const nomFichier = (t: string) => String(t || 'visuel').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'visuel'
 const hexFond = (k: string | null | undefined) => FONDS.find((f) => f.id === k)?.hex ?? ''
 const PALETTE_TEXTE = [{ id: 'auto', nom: 'Automatique (couleur du style)', hex: '#FFFFFF' }, ...FONDS.map((f) => ({ id: f.id, nom: f.nom, hex: f.hex })), { id: 'gris', nom: 'Gris', hex: '#8A847C' }]
@@ -536,7 +583,7 @@ function etatInitial(etat: EtatSocial, serveur: Serveur, operation: PostViewProp
     if (p.catalogue) base.navSel = p.catalogue
     if (p.offre) base.offre = p.offre
     if (p.montage) {
-      base.mode = p.montage.kind === 'collage' || p.montage.kind === 'frise' ? p.montage.kind : 'pano'
+      base.mode = p.montage.kind === 'collage' || p.montage.kind === 'frise' || p.montage.kind === 'bilan' ? p.montage.kind : 'pano'
       base.m = { ...montageDefaut(), ...p.montage.m }
       base.photos = p.montage.photos || []
     } else if (p.visual) {
@@ -914,7 +961,14 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
     mT.current = window.setTimeout(async () => {
       try {
         const c = cur()
-        const r = c.mode === 'pano' ? await Montages.panorama(montageInput(c), 0.4) : c.mode === 'frise' ? await Montages.frise(montageInput(c), 0.4) : await Montages.collage(montageInput(c), 0.4)
+        const r =
+          c.mode === 'pano'
+            ? await Montages.panorama(montageInput(c), 0.4)
+            : c.mode === 'bilan'
+              ? await Montages.bilan(montageInput(c), 0.4)
+              : c.mode === 'frise'
+                ? await Montages.frise(montageInput(c), 0.4)
+                : await Montages.collage(montageInput(c), 0.4)
         if (mort.current || mKey.current !== key) return
         const slices = 'slices' in r ? r.slices : 'tiles' in r ? r.tiles : [r.image]
         put((x) => ({ mPrev: { key, slices, full: 'full' in r ? r.full : '' }, mIdx: Math.min(x.mIdx, slices.length - 1) }))
@@ -1399,8 +1453,9 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
     if (st.dark) {
       // Dark post : ni date ni canal (la pub les fixe) — il lui faut un visuel.
       if (st.mode === 'brut' && !st.photos.length && !st.video) errs.push('Un dark post a besoin d’un visuel : ajoutez une photo ou une vidéo.')
-      if (estMontage(st.mode) && !st.photos.length) errs.push('Ajoutez au moins une photo pour le montage.')
-      if (!st.text.trim() && !st.textNl.trim() && !(st.v.title || '').trim() && !(st.m.title || '').trim()) errs.push('Donnez au moins un texte ou un titre : il pré-remplit le texte de la publicité.')
+      if (estMontage(st.mode) && st.mode !== 'bilan' && !st.photos.length) errs.push('Ajoutez au moins une photo pour le montage.')
+      if (st.mode === 'bilan') errs.push(...erreursBilan(st.m, st.photos.length))
+      if (!st.text.trim() && !st.textNl.trim() && !(st.v.title || '').trim() && !(st.m.title || '').trim() && !titreBilan(st.m)) errs.push('Donnez au moins un texte ou un titre : il pré-remplit le texte de la publicité.')
       return errs
     }
     const cm = st.marque ? st.ch.marque || {} : {}
@@ -1418,7 +1473,8 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
       else if (m > 30 * 24 * 60) errs.push('Meta n’accepte pas de programmation au-delà de 30 jours (scheduled_publish_time).')
     }
     if (final && st.mode === 'brut' && (t.some((id) => st.ch[id]?.ig) || cm.ig) && !st.photos.length && !st.video) errs.push('Instagram exige au moins une image ou une vidéo.')
-    if (final && estMontage(st.mode) && !st.photos.length) errs.push('Ajoutez au moins une photo pour le montage.')
+    if (final && estMontage(st.mode) && st.mode !== 'bilan' && !st.photos.length) errs.push('Ajoutez au moins une photo pour le montage.')
+    if (final && st.mode === 'bilan') errs.push(...erreursBilan(st.m, st.photos.length))
     if (final && st.mode === 'frise' && !t.some((id) => st.ch[id]?.ig)) errs.push('Une frise se publie sur Instagram : cochez Instagram pour au moins une boutique.')
     if (final && status !== 'Brouillon') {
       const lock = friseLock()
@@ -1488,6 +1544,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
       let slices: string[] = []
       try {
         if (st.mode === 'pano') slices = (await Montages.panorama(montageInput(st), 1)).slices
+        else if (st.mode === 'bilan') slices = (await Montages.bilan(montageInput(st), 1)).slices
         else if (st.mode === 'frise') {
           const r = await Montages.frise(montageInput(st), 1)
           friseTiles = r.tiles
@@ -1502,7 +1559,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
         src,
         kind: 'img',
         cut: false,
-        name: st.mode === 'pano' ? `Carrousel ${i + 1}/${slices.length}` : st.mode === 'frise' ? 'Frise · visuel entier (Facebook)' : `Collage ${st.m.tpl}`,
+        name: st.mode === 'pano' ? `Carrousel ${i + 1}/${slices.length}` : st.mode === 'bilan' ? `Carrousel bilan ${i + 1}/${slices.length}` : st.mode === 'frise' ? 'Frise · visuel entier (Facebook)' : `Collage ${st.m.tpl}`,
       }))
       img = slices[0]
     } else {
@@ -1593,7 +1650,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
     const { img, media, friseTiles, parBoutique } = rendu
     const s2 = cur()
     const title =
-      (estMontage(s2.mode) ? (s2.m.title || '').trim() : '') || (s2.v.title || '').trim() || (cat ? cat.name : (s2.text.split(/[.\n]/)[0] || 'Post sans titre').slice(0, 60))
+      (s2.mode === 'bilan' ? titreBilan(s2.m) : estMontage(s2.mode) ? (s2.m.title || '').trim() : '') || (s2.v.title || '').trim() || (cat ? cat.name : (s2.text.split(/[.\n]/)[0] || 'Post sans titre').slice(0, 60))
     const now = new Date()
     const nowT = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
     const post: PostSocial = {
@@ -2019,11 +2076,11 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
   const gv = (key: keyof Visuel): string => (isNlEd && (LOC as readonly string[]).includes(key) ? (v.nl as Record<string, string>)[key] || '' : String(v[key] ?? ''))
   const sv = (key: keyof Visuel, val: string) => (isNlEd && (LOC as readonly string[]).includes(key) ? V({ nl: { ...v.nl, [key]: val } }) : V({ [key]: val } as Partial<Visuel>))
   const pageTitle = s.dark ? (s.id ? 'Modifier le dark post' : 'Nouveau dark post') : s.id ? (locked ? 'Post publié' : 'Modifier le post') : 'Nouveau post'
-  const nImg = s.mode === 'pano' ? s.m.n : s.mode === 'frise' ? 3 : s.mode === 'brut' ? s.photos.length : 1
+  const nImg = s.mode === 'pano' ? s.m.n : s.mode === 'bilan' ? (s.m.diapos || []).length : s.mode === 'frise' ? 3 : s.mode === 'brut' ? s.photos.length : 1
   const darkFormat =
     s.mode === 'brut' && s.video
       ? `vidéo${s.photos.length ? ' (la photo n°1 sert de couverture)' : ' (vignette choisie par Meta)'}`
-      : s.mode === 'pano' || s.mode === 'frise'
+      : estCarrousel(s.mode) || s.mode === 'frise'
         ? `carrousel de ${nImg} images, ordre verrouillé — la continuité du visuel est gardée`
         : nImg > 1
           ? `carrousel de ${Math.min(10, nImg)} images`
@@ -2038,6 +2095,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
       ['studio', 'Visuel composé', 'Un visuel carré aux couleurs de la marque (studio)'],
       ['pano', 'Carrousel panoramique', 'Un seul post : la photo continue d’une image à l’autre en glissant'],
       ['collage', 'Collage 4:5', 'Plusieurs photos réunies en une image 1080 × 1350'],
+      ['bilan', 'Carrousel bilan', 'Jusqu’à 10 diapositives aux gabarits du design system : chiffres, classement, photos'],
       ['frise', 'Frise de grille', '3 posts Instagram qui forment une ligne du profil (franchiseur)'],
       ['brut', 'Photos telles quelles', 'Les photos et la vidéo partent sans retouche'],
     ] as [Mode, string, string][]
@@ -2046,14 +2104,113 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
   // Montages Instagram
   const mTpl = Montages.TEMPLATES.find((x) => x[0] === s.m.tpl) || Montages.TEMPLATES[1]
   const setM = (patch: Partial<Montage>) => !locked && put((st) => ({ m: { ...st.m, ...patch } }))
+  // Carrousel bilan : les diapositives, leurs champs, leur ordre
+  const diapos = s.m.diapos || []
+  const setDiapos = (f: (d: DiapoBilan[]) => DiapoBilan[], mIdx?: number) =>
+    !locked && put((st) => ({ m: { ...st.m, diapos: f(st.m.diapos || []) }, ...(mIdx == null ? {} : { mIdx }) }))
+  const setDiapo = (i: number, patch: Partial<DiapoBilan>) => setDiapos((d) => d.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  const setLigne = (i: number, j: number, patch: Partial<LigneBilan>) =>
+    setDiapos((d) => d.map((x, n) => (n === i ? { ...x, lignes: (x.lignes || []).map((l, m) => (m === j ? { ...l, ...patch } : l)) } : x)))
+  const gabaritDiapo = (i: number, g: GabaritBilan) =>
+    setDiapos((d) =>
+      d.map((x, j) => {
+        if (j !== i) return x
+        const vide = Montages.diapoVide(g)
+        return { ...x, gabarit: g, ton: x.ton ?? vide.ton, lignes: x.lignes?.length ? x.lignes : vide.lignes }
+      }),
+    )
+  const deplaceDiapo = (i: number, sens: -1 | 1) =>
+    setDiapos((d) => {
+      const l = d.slice()
+      const [x] = l.splice(i, 1)
+      l.splice(i + sens, 0, x)
+      return l
+    }, i + sens)
+  const choixPhoto = (valeur: number | null | undefined, onChange: (i: number | null) => void, label: string) => (
+    <select
+      value={valeur != null && valeur < s.photos.length ? String(valeur) : ''}
+      disabled={locked}
+      aria-label={label}
+      onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+    >
+      <option value="">Aucune</option>
+      {s.photos.map((p, j) => (
+        <option key={j} value={j}>
+          Photo n°{j + 1}
+          {p.cut ? ' · détourée' : ''}
+        </option>
+      ))}
+    </select>
+  )
+  const champBilan = (i: number, d: DiapoBilan, k: keyof DiapoBilan) => {
+    const g = d.gabarit
+    const lib = libBilan(g, k)
+    const ex = EX_BILAN[g]?.[k]
+    if (k === 'lignes')
+      return (
+        <div key={k} className="pst__bilan-lignes">
+          {(d.lignes || []).map((l, j) => (
+            <div key={j} className="pst__bilan-ligne">
+              <span className="pst__bilan-n">{j + 1}</span>
+              {champ(l.valeur, (x) => setLigne(i, j, { valeur: x }), ['Ex. : 16.484', 'Ex. : 15.977', 'Ex. : 8.543'][j] ?? 'Chiffre')}
+              {champ(l.nom, (x) => setLigne(i, j, { nom: x }), ['Ex. : Croissant', 'Ex. : Chocoladekoek', 'Ex. : Chocoladekoek met glazuur'][j] ?? 'Nom')}
+              {choixPhoto(l.photo, (x) => setLigne(i, j, { photo: x }), `Photo du rang ${j + 1}`)}
+            </div>
+          ))}
+        </div>
+      )
+    if (k === 'ton')
+      return (
+        <label key={k} className="pst__champ-titre">
+          {lib}
+          {seg(
+            [
+              ['ruby', 'Ruby'],
+              ['creme', 'Crème'],
+            ],
+            d.ton === 'creme' ? 'creme' : 'ruby',
+            (x) => setDiapo(i, { ton: x }),
+            locked,
+          )}
+        </label>
+      )
+    if (k === 'photo' || k === 'encart')
+      return (
+        <label key={k} className="pst__champ-titre">
+          {lib}
+          {choixPhoto(d[k], (x) => setDiapo(i, { [k]: x }), lib)}
+        </label>
+      )
+    if (k === 'titre')
+      return (
+        <label key={k} className="pst__champ-titre">
+          {lib}
+          <textarea
+            className="pst__champ"
+            rows={2}
+            value={d.titre || ''}
+            placeholder={ex ? `Ex. : ${ex}` : ''}
+            disabled={locked}
+            onChange={(e) => setDiapo(i, { titre: e.target.value })}
+          />
+        </label>
+      )
+    return (
+      <label key={k} className="pst__champ-titre">
+        {lib}
+        {champ(String(d[k] ?? ''), (x) => setDiapo(i, { [k]: x }), ex ? `Ex. : ${ex}` : '')}
+      </label>
+    )
+  }
   const isPano = s.mode === 'pano'
   const isCollage = s.mode === 'collage'
   const isFrise = s.mode === 'frise'
+  const isBilan = s.mode === 'bilan'
   const slices = s.mPrev.slices || []
   const nS = slices.length
   const iS = Math.min(s.mIdx, Math.max(0, nS - 1))
   const mFresh = !!mKey.current && s.mPrev.key === mKey.current
-  const mAlbum = isPano && s.pv === 'fb' && nS > 1
+  const mAlbum = (isPano || isBilan) && s.pv === 'fb' && nS > 1
   const mWide = isFrise && s.pv === 'fb'
   const mHints = isFrise
     ? [
@@ -2062,7 +2219,15 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
         'Facebook reçoit le visuel entier, en une photo.',
         'Aucun autre post Instagram de la boutique dans la demi-heure avant et après. Ensuite, publiez par 3 pour que la ligne reste alignée — voir Grille Instagram.',
       ]
-    : isPano
+    : isBilan
+      ? [
+          `Publié en un seul post : carrousel de ${nS || nImg} images sur Instagram, album sur Facebook, dans l’ordre des diapositives.`,
+          'Chaque diapositive suit un gabarit du design system (§14) ; le compteur « 01 / 08 » se met à jour seul.',
+          'Les photos se choisissent par leur numéro dans « Photos » : détourez les produits (✂) pour le classement et le duo.',
+          'Titres : un retour à la ligne où vous voulez couper ; un titre trop long rapetisse pour tenir.',
+          'Textes incrustés : une seule langue — pour une boutique néerlandophone, écrivez le carrousel en néerlandais.',
+        ]
+      : isPano
       ? [
           `Publié en un seul post : carrousel de ${s.m.n} images sur Instagram, album de ${s.m.n} photos sur Facebook.`,
           'Sur le profil Instagram, seule la 1re image apparaît : le titre et la pastille prix y restent entiers.',
@@ -2079,6 +2244,8 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
   const photosLabel =
     s.mode === 'frise'
       ? [`Photos de la frise · ${s.photos.length}`, 'Une seule photo couvre la ligne ; plusieurs se partagent la largeur.']
+      : s.mode === 'bilan'
+        ? [`Photos du carrousel · ${s.photos.length}`, 'Chaque diapositive choisit sa photo par son numéro.']
       : s.mode === 'pano'
         ? [`Photos du panorama · ${s.photos.length}`, `Une seule photo couvre les ${s.m.n} images ; plusieurs se partagent la largeur.`]
         : s.mode === 'collage'
@@ -2242,8 +2409,8 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
   // Publication : l'appel à Meta tel qu'il partira (indicatif).
   const later = s.when === 'later'
   const mins = later ? schedMinutes(s) : 0
-  const nPano = s.mode === 'pano' ? (s.mPrev.slices || []).length || s.m.n : 0
-  const ep = s.mode === 'studio' || s.mode === 'collage' || s.mode === 'frise' ? 'photos' : s.mode === 'pano' ? 'feed' : s.video ? (s.videoFormat === 'reel' ? 'video_reels' : 'videos') : s.photos.length === 1 ? 'photos' : 'feed'
+  const nPano = estCarrousel(s.mode) ? (s.mPrev.slices || []).length || nImg : 0
+  const ep = s.mode === 'studio' || s.mode === 'collage' || s.mode === 'frise' ? 'photos' : estCarrousel(s.mode) ? 'feed' : s.video ? (s.videoFormat === 'reel' ? 'video_reels' : 'videos') : s.photos.length === 1 ? 'photos' : 'feed'
   const msg60 = `${(filled || '').slice(0, 60)}${(filled || '').length > 60 ? '…' : ''}`
   const tsPub = later ? Math.round(new Date(`${s.date}T${s.time}:00`).getTime() / 1000) : null
   const apiParams: [string, string][] = (
@@ -2753,7 +2920,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
               {seg(
                 modes.map(([k, l, tip]) => [k, l, tip] as [Mode, string, string]),
                 s.mode,
-                (k) => !locked && put({ mode: k }),
+                (k) => !locked && put((st) => (k === 'bilan' && !st.m.diapos?.length ? { mode: k, m: { ...st.m, diapos: Montages.bilanDefaut() }, mIdx: 0 } : { mode: k })),
               )}
             </div>
 
@@ -2767,9 +2934,9 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                   <div
                     key={`${i}-${p.src.slice(-24)}`}
                     className={`pst__photo${i === 0 ? ' is-premiere' : ''}`}
-                    title="Cliquer pour la mettre en n°1"
+                    title={s.mode === 'bilan' ? `Photo n°${i + 1}` : 'Cliquer pour la mettre en n°1'}
                     onClick={() => {
-                      if (locked || i === 0) return
+                      if (locked || i === 0 || s.mode === 'bilan') return
                       const l = s.photos.slice()
                       const [x] = l.splice(i, 1)
                       l.unshift(x)
@@ -2785,7 +2952,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                         title="Retirer"
                         onClick={(e) => {
                           e.stopPropagation()
-                          put({ photos: s.photos.filter((_, j) => j !== i) })
+                          put((st) => ({ photos: st.photos.filter((_, j) => j !== i), m: st.m.diapos ? { ...st.m, diapos: sansPhotoBilan(st.m.diapos, i) } : st.m }))
                         }}
                       >
                         ×
@@ -2840,7 +3007,12 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                         if (vid) choisirVideo(await lireVideo(vid))
                       })}
                     </label>
-                    <button type="button" className="pst__depot pst__depot--plein" title="Retirer toutes les photos du post" onClick={() => put({ photos: [] })}>
+                    <button
+                      type="button"
+                      className="pst__depot pst__depot--plein"
+                      title="Retirer toutes les photos du post"
+                      onClick={() => put((st) => ({ photos: [], m: st.m.diapos ? { ...st.m, diapos: st.photos.reduce<DiapoBilan[] | undefined>((d) => sansPhotoBilan(d, 0), st.m.diapos) } : st.m }))}
+                    >
                       Vider
                     </button>
                     {/* Une vidéo s'ajoute dans tous les modes : le post passe alors en « Photos telles quelles ». */}
@@ -3523,6 +3695,52 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                     </div>
                   </div>
                 ) : null}
+                {isBilan ? (
+                  <div className="pst__bilan">
+                    <span className="pst__libelle" title={mHints.join('\n')}>
+                      Diapositives · {diapos.length} / 10
+                    </span>
+                    {diapos.map((d, i) => {
+                      const g = Montages.GABARITS_BILAN.find((x) => x.id === d.gabarit) || Montages.GABARITS_BILAN[0]
+                      return (
+                        <div key={i} className={`pst__bilan-diapo${i === iS ? ' is-on' : ''}`} onFocusCapture={() => i !== s.mIdx && put({ mIdx: i })}>
+                          <div className="pst__ligne pst__ligne--gauche">
+                            <span className="pst__bilan-n">{String(i + 1).padStart(2, '0')}</span>
+                            <select value={g.id} disabled={locked} aria-label={`Gabarit de la diapositive ${i + 1}`} onChange={(e) => gabaritDiapo(i, e.target.value as GabaritBilan)}>
+                              {Montages.GABARITS_BILAN.map((x) => (
+                                <option key={x.id} value={x.id}>
+                                  {x.nom} · {x.fond}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="pst__grow" />
+                            {!locked ? (
+                              <>
+                                <button type="button" className="btn btn--sm" title="Monter" aria-label={`Monter la diapositive ${i + 1}`} disabled={i === 0} onClick={() => deplaceDiapo(i, -1)}>
+                                  ↑
+                                </button>
+                                <button type="button" className="btn btn--sm" title="Descendre" aria-label={`Descendre la diapositive ${i + 1}`} disabled={i === diapos.length - 1} onClick={() => deplaceDiapo(i, 1)}>
+                                  ↓
+                                </button>
+                                <button type="button" className="btn btn--sm" title="Retirer" aria-label={`Retirer la diapositive ${i + 1}`} onClick={() => setDiapos((l) => l.filter((_, j) => j !== i), Math.max(0, Math.min(i, diapos.length - 2)))}>
+                                  ×
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                          <div className="pst__champs-montage">{g.champs.map((k) => champBilan(i, d, k))}</div>
+                        </div>
+                      )
+                    })}
+                    {!locked && diapos.length < 10 ? (
+                      <button type="button" className="btn btn--sm pst__gauche" onClick={() => setDiapos((l) => l.concat(Montages.diapoVide('photo-titre')), diapos.length)}>
+                        Ajouter une diapositive
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {!isBilan ? (
+                <>
                 <span className="pst__libelle" title={mHints.join('\n')}>
                   Textes incrustés dans l’image
                 </span>
@@ -3541,6 +3759,8 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                     </label>
                   ))}
                 </div>
+                </>
+                ) : null}
               </div>
             ) : null}
           </section>
@@ -4321,9 +4541,17 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                     <>
                       <div className="pst__diapo">
                         {nS ? (
-                          <img src={slices[iS] || ''} alt={isPano ? `Image ${iS + 1} sur ${nS} du carrousel` : isFrise ? `Post ${iS + 1} sur 3 de la frise` : `Collage ${mTpl[1]}`} />
+                          <img src={slices[iS] || ''} alt={isPano || isBilan ? `Image ${iS + 1} sur ${nS} du carrousel` : isFrise ? `Post ${iS + 1} sur 3 de la frise` : `Collage ${mTpl[1]}`} />
                         ) : (
-                          <span className="pst__diapo-vide">{s.photos.length ? 'Préparation de l’aperçu…' : 'Ajoutez une ou plusieurs photos : le montage se dessine ici.'}</span>
+                          <span className="pst__diapo-vide">
+                            {isBilan
+                              ? diapos.length
+                                ? 'Préparation de l’aperçu…'
+                                : 'Ajoutez une diapositive : le carrousel se dessine ici.'
+                              : s.photos.length
+                                ? 'Préparation de l’aperçu…'
+                                : 'Ajoutez une ou plusieurs photos : le montage se dessine ici.'}
+                          </span>
                         )}
                         {nS > 1 ? (
                           <span className="pst__diapo-compte">

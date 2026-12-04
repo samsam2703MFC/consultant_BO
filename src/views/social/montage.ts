@@ -8,7 +8,10 @@ import { imageSocial } from '../../lib/social/refs'
  *    traversent les découpes, le titre et la pastille prix restent entiers dans la 1re image ;
  *  - frise de grille : un visuel découpé en 3 posts qui forment une ligne du profil (recadrage 3:4 de la grille
  *    pris en compte) ; Facebook reçoit le visuel entier ;
- *  - collage : gabarits Duo, Trio, Quatuor en une image 1080 × 1350, aux couleurs de la marque.
+ *  - collage : gabarits Duo, Trio, Quatuor en une image 1080 × 1350, aux couleurs de la marque ;
+ *  - carrousel bilan : jusqu'à 10 diapositives 1080 × 1350, chacune sur l'un des 7 gabarits du design system
+ *    (DESIGN_SYSTEM.md §14 : couverture, photo et titre, duo et produit, question et chiffre, classement, grand
+ *    chiffre, merci).
  *
  * Les photos détourées (`cut`) sont posées en entier sur fond crème ; les autres remplissent leur case.
  */
@@ -30,6 +33,8 @@ export interface Montage {
   band: string
   price: string
   sign: string
+  /** Carrousel bilan : ses diapositives, dans l'ordre (DESIGN_SYSTEM.md §14). */
+  diapos?: DiapoBilan[]
 }
 export interface EntreeMontage extends Montage {
   photos: { src: string; cut?: boolean }[]
@@ -448,4 +453,473 @@ export async function collage(o: EntreeMontage, scale?: number) {
     }
   }
   return { image: exportCanvas(cv, k < 1), size: { w: Math.round(cw), h: Math.round(ch) } }
+}
+
+// ── Carrousel bilan (DESIGN_SYSTEM.md §14, gabarits de docs/design-system/carrousel-bilan/) ──────────────────
+
+export type GabaritBilan = 'couverture' | 'photo-titre' | 'duo-produit' | 'question-chiffre' | 'classement' | 'grand-chiffre' | 'merci'
+
+/** Une ligne d'un classement : le chiffre, le nom, la photo (détourée de préférence). */
+export interface LigneBilan {
+  valeur: string
+  nom: string
+  photo?: number | null
+}
+
+/**
+ * Une diapositive du carrousel bilan. Les photos sont désignées par leur rang dans les photos du post (0 = la n°1).
+ * Les titres vont à la ligne où l'on va à la ligne ; ils rapetissent s'ils ne tiennent pas dans la largeur.
+ */
+export interface DiapoBilan {
+  gabarit: GabaritBilan
+  /** Photo et titre : le fond de l'aplat. */
+  ton?: 'ruby' | 'creme'
+  /** Le surtitre, en haut à gauche (qui et quoi). */
+  haut?: string
+  /** La ligne du bas (source et période d'un chiffre, moment d'une photo). */
+  bas?: string
+  titre?: string
+  chiffre?: string
+  unite?: string
+  /** L'accroche manuscrite (Playwrite). */
+  accroche?: string
+  /** Couverture : l'année ; duo et produit : le mot final. */
+  mot?: string
+  /** Couverture : l'étiquette Abricot. */
+  etiquette?: string
+  /** Merci : la question posée aux clients. */
+  question?: string
+  photo?: number | null
+  /** Photo et titre : la photo encadrée, en haut à droite. */
+  encart?: number | null
+  lignes?: LigneBilan[]
+}
+
+export interface ModeleBilan {
+  id: GabaritBilan
+  nom: string
+  fond: string
+  /** Les champs que le gabarit dessine, dans l'ordre de l'écran. */
+  champs: (keyof DiapoBilan)[]
+}
+
+export const GABARITS_BILAN: ModeleBilan[] = [
+  { id: 'couverture', nom: 'Couverture', fond: 'Crème', champs: ['haut', 'titre', 'mot', 'etiquette', 'photo'] },
+  { id: 'photo-titre', nom: 'Photo et titre', fond: 'Ruby ou Crème', champs: ['ton', 'titre', 'bas', 'photo', 'encart'] },
+  { id: 'duo-produit', nom: 'Duo et produit', fond: 'Noir', champs: ['haut', 'titre', 'mot', 'photo'] },
+  { id: 'question-chiffre', nom: 'Question et chiffre', fond: 'Abricot', champs: ['haut', 'titre', 'chiffre', 'unite', 'accroche'] },
+  { id: 'classement', nom: 'Classement', fond: 'Ruby', champs: ['haut', 'titre', 'lignes', 'bas'] },
+  { id: 'grand-chiffre', nom: 'Grand chiffre', fond: 'Noir', champs: ['haut', 'chiffre', 'titre', 'bas'] },
+  { id: 'merci', nom: 'Merci', fond: 'Ruby', champs: ['haut', 'titre', 'photo', 'question'] },
+]
+
+/** Une diapositive vide d'un gabarit (aucun texte d'exemple : l'écran les montre en indication). */
+export const diapoVide = (gabarit: GabaritBilan): DiapoBilan =>
+  gabarit === 'classement'
+    ? { gabarit, lignes: [0, 1, 2].map(() => ({ valeur: '', nom: '', photo: null })) }
+    : gabarit === 'photo-titre'
+      ? { gabarit, ton: 'ruby', photo: null, encart: null }
+      : { gabarit, photo: null }
+
+/** La suite type d'un bilan, celle du carrousel de Halle (8 diapositives). */
+export const bilanDefaut = (): DiapoBilan[] => [
+  diapoVide('couverture'),
+  diapoVide('photo-titre'),
+  diapoVide('duo-produit'),
+  diapoVide('question-chiffre'),
+  diapoVide('classement'),
+  diapoVide('grand-chiffre'),
+  { ...diapoVide('photo-titre'), ton: 'creme' },
+  diapoVide('merci'),
+]
+
+const CB = { ruby: '#8D1D2C', rubyFonce: '#6f1622', creme: '#F5EFE4', beige: '#EAE4DC', abricot: '#F2C9A0', noir: '#232220', photo: '#2b2724' }
+const VANK = '"SAM Vank", "SAM Gotham", sans-serif'
+const SCRIPT = '"SAM Playwrite", "SAM Gotham", cursive'
+const MARGE = 64
+
+let fontsBilanPrets: Promise<unknown> | null = null
+function fontsBilan() {
+  fontsBilanPrets ??= Promise.all(
+    [fonts()].concat(
+      (
+        [
+          ['SAM Vank', 'fonts/GC_Vank.ttf'],
+          ['SAM Playwrite', 'fonts/PlaywriteDEVA-Regular.ttf'],
+        ] as [string, string][]
+      ).map(([nom, u]) => {
+        try {
+          const f = new FontFace(nom, `url(${ASSET}${u})`, { weight: '400' })
+          document.fonts.add(f)
+          return f.load().catch(() => null)
+        } catch {
+          return Promise.resolve(null)
+        }
+      }),
+    ),
+  )
+  return fontsBilanPrets
+}
+
+/** Les illustrations au trait (masques : seul l'alpha compte) et le logo, recolorés au dessin. */
+const TRAITS_BILAN = ['spirale', 'baguette', 'boisson-chaude', 'croissant', 'fleche'] as const
+type TraitBilan = (typeof TRAITS_BILAN)[number]
+const srcTrait = (t: TraitBilan) => `${ASSET}img/carrousel/${t}.png`
+const SRC_LOGO = `${ASSET}img/logo-white.png`
+
+interface Boite {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Le contexte d'une diapositive : l'échelle k (1 = 1080 px) et les images chargées. */
+interface Planche {
+  ctx: Ctx
+  k: number
+  photos: (HTMLImageElement | null)[]
+  traits: Record<string, HTMLImageElement | null>
+  logo: HTMLImageElement | null
+}
+
+const espace = (ctx: Ctx, px: number) => {
+  ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`
+}
+
+const lignesDe = (t?: string) =>
+  String(t || '')
+    .split(/\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+
+/** Polygone en % de la boîte (comme un clip-path CSS). */
+function polygone(ctx: Ctx, b: Boite, pts: [number, number][]) {
+  ctx.beginPath()
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, b.x + (b.w * px) / 100, b.y + (b.h * py) / 100))
+  ctx.closePath()
+}
+
+/** Rotation autour du centre d'une boîte. */
+function tourne(ctx: Ctx, b: Boite, deg: number) {
+  ctx.translate(b.x + b.w / 2, b.y + b.h / 2)
+  ctx.rotate((deg * Math.PI) / 180)
+  ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2))
+}
+
+/** Une photo qui remplit sa boîte (cover), cadrée au centre ; sans photo, un aplat brun foncé. */
+function couvre(ctx: Ctx, img: HTMLImageElement | null, b: Boite) {
+  ctx.fillStyle = CB.photo
+  ctx.fillRect(b.x, b.y, b.w, b.h)
+  if (!img) return
+  const r = Math.max(b.w / img.width, b.h / img.height)
+  const dw = img.width * r
+  const dh = img.height * r
+  ctx.drawImage(img, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh)
+}
+
+/** Un produit posé en entier dans sa boîte (contain), tourné ; une photo non détourée garde ses coins. */
+function pose(ctx: Ctx, img: HTMLImageElement | null, b: Boite, deg: number) {
+  if (!img) return
+  const r = Math.min(b.w / img.width, b.h / img.height)
+  const dw = img.width * r
+  const dh = img.height * r
+  ctx.save()
+  tourne(ctx, b, deg)
+  ctx.drawImage(img, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh)
+  ctx.restore()
+}
+
+/** Un masque recoloré (illustration au trait, logo), posé en entier dans sa boîte. */
+function masque(p: Planche, img: HTMLImageElement | null, b: Boite, couleur: string, opacite = 1, deg = 0) {
+  if (!img) return
+  const r = Math.min(b.w / img.width, b.h / img.height)
+  const dw = Math.max(1, Math.round(img.width * r))
+  const dh = Math.max(1, Math.round(img.height * r))
+  const [cv, g] = toile(dw, dh)
+  g.drawImage(img, 0, 0, dw, dh)
+  g.globalCompositeOperation = 'source-in'
+  g.fillStyle = couleur
+  g.fillRect(0, 0, dw, dh)
+  const { ctx } = p
+  ctx.save()
+  ctx.globalAlpha = opacite
+  if (deg) tourne(ctx, b, deg)
+  ctx.drawImage(cv, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2)
+  ctx.restore()
+}
+
+/**
+ * Des lignes posées comme en CSS : `haut` est le haut de la boîte de ligne, `lh` l'interligne (× la taille), `police`
+ * la police CSS avec « {s} » à la place de la taille. La taille baisse jusqu'à ce que la plus longue ligne tienne dans
+ * `maxW`. Rend la taille retenue.
+ */
+function lignes(ctx: Ctx, l: string[], x: number, haut: number, taille: number, lh: number, police: string, couleurs: string | string[], maxW: number, ls = 0) {
+  if (!l.length) return taille
+  let s = taille
+  for (; s > taille * 0.3; s -= 2) {
+    ctx.font = police.replace('{s}', String(s))
+    espace(ctx, ls * s)
+    if (Math.max(...l.map((x) => ctx.measureText(x).width)) <= maxW) break
+  }
+  const m = ctx.measureText('H')
+  const asc = m.fontBoundingBoxAscent || s * 0.8
+  const desc = m.fontBoundingBoxDescent || s * 0.2
+  const L = lh * s
+  ctx.textBaseline = 'alphabetic'
+  l.forEach((t, i) => {
+    ctx.fillStyle = Array.isArray(couleurs) ? couleurs[Math.min(i, couleurs.length - 1)] : couleurs
+    ctx.fillText(t, x, haut + i * L + (L - (asc + desc)) / 2 + asc)
+  })
+  espace(ctx, 0)
+  return s
+}
+
+/** Un bloc de Vank en capitales (titre, chiffre). */
+function vank(p: Planche, texte: string | string[], x: number, haut: number, taille: number, couleurs: string | string[], lh = 0.86, maxW = W - 2 * MARGE) {
+  const { ctx, k } = p
+  const l = (Array.isArray(texte) ? texte : lignesDe(texte)).map((t) => t.toUpperCase())
+  ctx.textAlign = 'left'
+  return lignes(ctx, l, x * k, haut * k, taille * k, lh, `400 {s}px ${VANK}`, couleurs, maxW * k)
+}
+
+/** Hauteur d'un bloc de Vank de n lignes (pour poser un bloc par son bas). */
+const hVank = (n: number, taille: number, lh = 0.86) => n * taille * lh
+
+/** Surtitre (en haut) ou ligne de bas, en Gotham Medium capitales espacées, avec le compteur à droite. */
+function surtitre(p: Planche, texte: string | undefined, couleur: string, ou: 'haut' | 'bas', compteur: string | null) {
+  const { ctx, k } = p
+  const taille = 21 * k
+  const haut = ou === 'haut' ? 56 * k : (H - 52 - 21) * k
+  ctx.textAlign = 'left'
+  const t = String(texte || '').toUpperCase().trim()
+  if (t) lignes(ctx, [t], MARGE * k, haut, taille, 1, `500 {s}px ${FONT}`, couleur, (W - 2 * MARGE - 140) * k, 0.14)
+  if (compteur) {
+    ctx.font = `500 ${taille}px ${FONT}`
+    espace(ctx, 0.1 * taille)
+    const m = ctx.measureText('H')
+    const asc = m.fontBoundingBoxAscent || taille * 0.8
+    const desc = m.fontBoundingBoxDescent || taille * 0.2
+    ctx.textAlign = 'right'
+    ctx.fillStyle = couleur
+    ctx.fillText(compteur, (W - MARGE) * k, haut + (taille - (asc + desc)) / 2 + asc)
+    espace(ctx, 0)
+    ctx.textAlign = 'left'
+  }
+}
+
+/** Coupe un texte en lignes qui tiennent dans maxW (police déjà posée). */
+function coupe(ctx: Ctx, texte: string, maxW: number) {
+  const mots = texte.split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  let l = ''
+  mots.forEach((m) => {
+    const essai = l ? `${l} ${m}` : m
+    if (l && ctx.measureText(essai).width > maxW) {
+      out.push(l)
+      l = m
+    } else l = essai
+  })
+  if (l) out.push(l)
+  return out
+}
+
+const photoDe = (p: Planche, i: number | null | undefined) => (i != null && i >= 0 && i < p.photos.length ? p.photos[i] : null)
+const B = (x: number, y: number, w: number, h: number, k: number): Boite => ({ x: x * k, y: y * k, w: w * k, h: h * k })
+
+type DessinBilan = (p: Planche, d: DiapoBilan, compteur: string) => void
+
+const DESSINS: Record<GabaritBilan, DessinBilan> = {
+  couverture(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.creme
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(470, -40, 780, 700, k), CB.abricot)
+    surtitre(p, d.haut, CB.ruby, 'haut', n)
+    vank(p, d.titre || '', MARGE, 128, 250, CB.ruby)
+    const ph = B(0, 560, W, 790, k)
+    ctx.save()
+    polygone(ctx, ph, [[0, 9], [100, 0], [100, 100], [0, 100]])
+    ctx.clip()
+    couvre(ctx, photoDe(p, d.photo), ph)
+    ctx.restore()
+    ctx.fillStyle = CB.ruby
+    polygone(ctx, B(0, 1050, 600, 300, k), [[0, 14], [100, 0], [92, 100], [0, 100]])
+    ctx.fill()
+    if (d.mot) vank(p, d.mot, MARGE, H - 58 - hVank(1, 220), 220, CB.creme, 0.86, 470)
+    const etq = String(d.etiquette || '').trim()
+    if (etq) {
+      const t = 40 * k
+      ctx.font = `400 ${t}px ${SCRIPT}`
+      const w = Math.min(ctx.measureText(etq).width + 56 * k, 560 * k)
+      const h = (18 + 20) * k + t * 1.5
+      const b = { x: (W - 74) * k - w, y: (H - 96) * k - h, w, h }
+      ctx.save()
+      tourne(ctx, b, -6)
+      ctx.fillStyle = CB.abricot
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8 * k)
+      ctx.fill()
+      lignes(ctx, [etq], b.x + 28 * k, b.y + 18 * k, t, 1.5, `400 {s}px ${SCRIPT}`, CB.ruby, w - 56 * k)
+      ctx.restore()
+    }
+  },
+  'photo-titre'(p, d, n) {
+    const { ctx, k } = p
+    const ruby = d.ton !== 'creme'
+    ctx.fillStyle = ruby ? CB.ruby : CB.creme
+    ctx.fillRect(0, 0, W * k, H * k)
+    couvre(ctx, photoDe(p, d.photo), B(0, 0, W, 900, k))
+    const enc = photoDe(p, d.encart)
+    if (d.encart != null && enc) {
+      const b = B(W - 70 - 330, 70, 330, 420, k)
+      ctx.save()
+      tourne(ctx, b, 3)
+      ctx.fillStyle = CB.creme
+      ctx.fillRect(b.x, b.y, b.w, b.h)
+      const i = 14 * k
+      ctx.beginPath()
+      ctx.rect(b.x + i, b.y + i, b.w - 2 * i, b.h - 2 * i)
+      ctx.clip()
+      couvre(ctx, enc, { x: b.x + i, y: b.y + i, w: b.w - 2 * i, h: b.h - 2 * i })
+      ctx.restore()
+    }
+    ctx.fillStyle = ruby ? CB.ruby : CB.creme
+    polygone(ctx, B(0, H - 560, W, 560, k), [[0, 22], [100, 4], [100, 100], [0, 100]])
+    ctx.fill()
+    if (ruby) masque(p, p.traits.baguette, B(W + 60 - 520, H - 40 - 470, 520, 470, k), CB.creme, 0.22)
+    const l = lignesDe(d.titre)
+    vank(p, l, MARGE, H - 150 - hVank(l.length, 170), 170, ruby ? CB.creme : CB.ruby)
+    surtitre(p, d.bas, ruby ? CB.creme : CB.ruby, 'bas', n)
+  },
+  'duo-produit'(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.noir
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(-330, 520, 820, 740, k), CB.abricot, 0.55)
+    surtitre(p, d.haut, CB.creme, 'haut', n)
+    vank(p, d.titre || '', MARGE, 128, 190, [CB.creme, CB.abricot])
+    const carte = B(330, 520, W - MARGE - 330, 640, k)
+    ctx.save()
+    roundRect(ctx, carte.x, carte.y, carte.w, carte.h, 16 * k)
+    ctx.fillStyle = CB.beige
+    ctx.fill()
+    ctx.clip()
+    masque(p, p.traits['boisson-chaude'], B(330 + 28, 520 + 40, 300, 400, k), CB.ruby, 0.9)
+    ctx.restore()
+    pose(ctx, photoDe(p, d.photo), B(300, 700, 760, 420, k), -7)
+    if (d.mot) vank(p, d.mot, MARGE, H - 64 - hVank(1, 200), 200, CB.creme)
+  },
+  'question-chiffre'(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.abricot
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(440, 330, 900, 820, k), CB.ruby, 0.16)
+    surtitre(p, d.haut, CB.noir, 'haut', n)
+    vank(p, d.titre || '', MARGE, 132, 112, CB.noir)
+    if (d.chiffre) vank(p, d.chiffre, 44, 392, 540, CB.ruby, 0.82, W - 88)
+    if (d.unite) vank(p, d.unite, MARGE, 880, 128, CB.noir)
+    const acc = String(d.accroche || '').trim()
+    if (acc) {
+      lignes(ctx, [acc], MARGE * k, (H - 150 - 69) * k, 46 * k, 1.5, `400 {s}px ${SCRIPT}`, CB.noir, (W - 2 * MARGE - 260) * k)
+      masque(p, p.traits.fleche, B(W - 96 - 200, H - 96 - 196, 200, 196, k), CB.ruby, 1, 18)
+    }
+  },
+  classement(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.ruby
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(480, 730, 900, 820, k), CB.creme, 0.14)
+    surtitre(p, d.haut, CB.creme, 'haut', n)
+    const [t1, ...t2] = lignesDe(d.titre)
+    if (t1) vank(p, [t1], MARGE, 124, 210, CB.creme, 0.84)
+    if (t2.length) vank(p, t2, MARGE, 124 + 210 * 0.84, 105, CB.creme, 1)
+    ;(d.lignes || []).slice(0, 3).forEach((l, i) => {
+      if (!l.valeur && !l.nom && l.photo == null) return
+      const top = 470 + i * 250
+      const rang = B(MARGE, top + 25.5, 96, 104, k)
+      ctx.save()
+      tourne(ctx, rang, -4)
+      ctx.fillStyle = i === 0 ? CB.creme : CB.rubyFonce
+      roundRect(ctx, rang.x, rang.y, rang.w, rang.h, 8 * k)
+      ctx.fill()
+      ctx.textAlign = 'center'
+      ctx.font = `400 ${84 * k}px ${VANK}`
+      const m = ctx.measureText('1')
+      ctx.fillStyle = i === 0 ? CB.ruby : CB.creme
+      ctx.textBaseline = 'alphabetic'
+      ctx.fillText(String(i + 1), rang.x + rang.w / 2, rang.y + rang.h / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2)
+      ctx.restore()
+      const x = MARGE + 96 + 34
+      const maxW = i === 0 ? 560 : 640
+      if (l.valeur) vank(p, l.valeur, x, top, 122, CB.creme, 0.9, maxW)
+      if (l.nom) lignes(ctx, [l.nom], x * k, (top + 122 * 0.9 + 8) * k, 31 * k, 1.2, `400 {s}px ${FONT}`, CB.creme, maxW * k)
+      const b = i === 0 ? B(W - 30 - 420, top - 40, 420, 230, k) : B(W - 58 - 300, top - 40, 300, 220, k)
+      pose(ctx, photoDe(p, l.photo), b, [-8, 6, -5][i])
+    })
+    surtitre(p, d.bas, CB.creme, 'bas', null)
+  },
+  'grand-chiffre'(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.noir
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(-120, 120, 1320, 1190, k), CB.abricot, 0.5)
+    surtitre(p, d.haut, CB.creme, 'haut', n)
+    if (d.chiffre) vank(p, d.chiffre, 40, 360, 400, CB.abricot, 0.82, W - 80)
+    vank(p, d.titre || '', MARGE, 740, 190, CB.creme)
+    surtitre(p, d.bas, CB.creme, 'bas', null)
+  },
+  merci(p, d, n) {
+    const { ctx, k } = p
+    ctx.fillStyle = CB.ruby
+    ctx.fillRect(0, 0, W * k, H * k)
+    masque(p, p.traits.spirale, B(560, -120, 760, 690, k), CB.creme, 0.16)
+    surtitre(p, d.haut, CB.creme, 'haut', n)
+    vank(p, d.titre || '', MARGE, 128, 210, CB.creme)
+    const ph = B(170, 600, W - 170, 560, k)
+    ctx.save()
+    polygone(ctx, ph, [[0, 14], [100, 0], [100, 100], [0, 100]])
+    ctx.clip()
+    couvre(ctx, photoDe(p, d.photo), ph)
+    ctx.restore()
+    const q = String(d.question || '').trim()
+    if (q) {
+      const t = 44 * k
+      ctx.font = `500 ${t}px ${FONT}`
+      const w = (W - 40 - 120) * k
+      const l = coupe(ctx, q, w - 112 * k).slice(0, 3)
+      const h = (44 + 40) * k + l.length * t * 1.22
+      const b = { x: 40 * k, y: (H - 96) * k - h, w, h }
+      ctx.save()
+      tourne(ctx, b, -3)
+      ctx.fillStyle = CB.creme
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8 * k)
+      ctx.fill()
+      lignes(ctx, l, b.x + 56 * k, b.y + 44 * k, t, 1.22, `500 {s}px ${FONT}`, CB.ruby, w - 112 * k)
+      ctx.restore()
+    }
+    if (p.logo) masque(p, p.logo, B(W - MARGE - 230, H - 40 - 230 * (121 / 708), 230, 230 * (121 / 708), k), CB.creme)
+  },
+}
+
+/** Le carrousel bilan : une image 1080 × 1350 par diapositive (scale 1), dans l'ordre. */
+export async function bilan(o: EntreeMontage, scale?: number) {
+  await fontsBilan()
+  const k = scale || 1
+  const diapos = (o.diapos || []).slice(0, 10)
+  const photos = o.photos || []
+  const [imgs, traits, logo] = await Promise.all([
+    Promise.all(photos.map((x) => (x && x.src ? load(x.src) : Promise.resolve(null)))),
+    Promise.all(TRAITS_BILAN.map((t) => load(srcTrait(t)))),
+    load(SRC_LOGO),
+  ])
+  const slices = diapos.map((d, i) => {
+    const [cv, ctx] = toile(W * k, H * k)
+    const p: Planche = { ctx, k, photos: imgs, traits: Object.fromEntries(TRAITS_BILAN.map((t, j) => [t, traits[j]])), logo }
+    const n = diapos.length
+    const dessin = DESSINS[d.gabarit] || DESSINS['photo-titre']
+    // Une image seule (un post, pas un carrousel) n'a pas de compteur « 01 / 01 ».
+    dessin(p, d, n > 1 ? `${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}` : '')
+    return exportCanvas(cv, k < 1)
+  })
+  return { slices, size: { w: Math.round(W * k), h: Math.round(H * k) } }
 }

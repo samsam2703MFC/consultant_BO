@@ -195,11 +195,14 @@ function sfCmPrevus(string $shop, string $du, string $au): array
     return $out;
 }
 
-/** Les modèles qu'il peut prendre : ouverts, sur un canal ouvert, sans photo à déposer par le gérant. */
+/**
+ * Les modèles qu'il peut prendre : ouverts, sur un canal ouvert, sans photo à déposer par le gérant. Pas celui de
+ * Trooper (`fp-trooper`) : son visuel est dessiné par l'écran « Avec Trooper », il n'a rien à remplir.
+ */
 function sfCmModeles(): array
 {
     $r = sfRegles();
-    return array_values(array_filter(sfModeles(true), static fn ($m) => ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
+    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
         && ($m['photo'] ?? 'catalogue') !== 'upload'));
 }
 
