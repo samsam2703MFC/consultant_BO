@@ -345,6 +345,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
   bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
   ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
+  **Le Formateur de Trooper dans le lecteur** (04/12/2026, maquette `formation/docs/maquettes/formateur-trooper/suite`,
+  Sam : « ok valide, 1 oui ») : `tutos.js` monte le composant de Trooper (`../trooper/formateur/formateur.js`, chargé par
+  `index.html` avant lui) dans une colonne à droite de la vidéo (`.tu-scene`, `.tu-trf` ; la fenêtre passe de 1040 à
+  1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
+  ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
+  Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
 - **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
   `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
   `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP

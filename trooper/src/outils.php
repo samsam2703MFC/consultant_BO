@@ -64,10 +64,17 @@ function tr_o(string $nom, string $desc, array $props, array $requis = []): arra
         'input_schema' => ['type' => 'object', 'properties' => $props ?: new stdClass(), 'required' => $requis]];
 }
 
-/** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier. */
+/** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier, formateur (le catalogue des manuels). */
 function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
+    // Le Formateur du catalogue des manuels (src/formateur.php) : lire la Formation et chercher une vidéo, rien d'autre.
+    if ($role === 'formateur') return [
+        tr_o('formation_lire', "Lit la Formation de L'Atelier By par l'API du cockpit (GET) : /formation/sop/liste (tous les documents : id, code, type, titre, objectif) ; /formation/sop/fiche/<id> (un article, une SOP, un mémo, une fiche, une checklist, avec ses étapes) ; /formation/manuel ; /formation/referentiel ; /formation/procedure?id= ; /formation/recherche?q=<mots> (chercher dans tout le catalogue).",
+            ['chemin' => $s('chemin commençant par /formation/, ex. /formation/sop/fiche/art-dash-caisse'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
+        tr_o('videos_chercher', "Cherche dans la Médiathèque du catalogue (les vidéos d'utilisation du dashboard du magasin et les vidéos filmées) : rend les vidéos qui répondent aux mots, avec leur durée, leur résumé et leur adresse [titre](#/videos/v/<id>). Sans mots : les rubriques et les premières vidéos.",
+            ['q' => $s('les mots à chercher, ex. corriger un ticket')], []),
+    ];
     $lecture = [
         tr_o('chercher_memoire', "Cherche dans la mémoire de l'entreprise (idées, décisions, faits, procédures, personnes, risques, savoir-faire du PDG). À faire avant de répondre sur l'entreprise.",
             ['requete' => $s('mots à chercher'), 'genre' => ['type' => 'string', 'enum' => TR_GENRES_MEMOIRE]], ['requete']),
@@ -480,6 +487,7 @@ function tr_outil_statut(string $nom, $in): array {
         'cockpit_lire' => ['cherche', 'Je regarde le cockpit : ' . ($d['chemin'] ?? '')],
         'photos_taches' => ['cherche', 'Je regarde les photos : ' . ($d['magasin'] ?? '')],
         'formation_lire' => ['lit-code', 'J\'ouvre la Formation : ' . ($d['chemin'] ?? '')],
+        'videos_chercher' => ['cherche', 'Je cherche dans la Médiathèque : ' . mb_substr((string) ($d['q'] ?? ''), 0, 40)],
         'formation_ecrire' => ['memorise', 'J\'écris dans la Formation : ' . ($d['pourquoi'] ?? ($d['chemin'] ?? ''))],
         'web_search' => ['cherche', 'Je cherche sur le web'],
         'web_fetch' => ['cherche', 'Je lis une page web'],
@@ -705,10 +713,15 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     . ($jeton === '' ? ' Attention : aucun jeton SMSAPI réglé (Réglages de Troop → Clé API → SMSAPI) — dis-le au PDG.' : ''), false];
             }
             case 'formation_lire': {
+                // Hors du siège : le contenu des manuels seulement (src/formateur.php, TR_FORMATION_OUVERTE).
+                if (!tr_est_pdg() && !tr_formation_ouverte($txt('chemin'))) return ['Cette partie de la Formation reste au siège (examens, suivi des personnes, formation continue des boutiques).', true];
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
-                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])));
+                $params = array_map('strval', (array) ($in['parametres'] ?? []));
+                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), tr_est_pdg() ? $params : tr_formation_parametres($params));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
+            case 'videos_chercher':
+                return [tr_formateur_videos_chercher($txt('q')), false];
             case 'photos_taches':
                 if (!tr_cockpit()) return ['les photos des magasins se lisent depuis le cockpit (consultant_BO)', true];
                 return tr_photos_taches($in);

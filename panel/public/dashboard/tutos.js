@@ -28,6 +28,14 @@
  *   (rectangle arrondi, triangle blanc), l'icône seule ; au survol, « Vidéo d'explication · durée ». Un
  *   clic ouvre le lecteur directement sur la vidéo de la page. dashboard.js (et Trésorerie, qui a son propre titre) pose
  *   la place (`.db-tu-vid`, `data-vue`), remplie par `DashTutos.lien(vue)` ; rien quand la page n'a pas de vidéo.
+ * - LE FORMATEUR (04/12/2026, maquette formation/docs/maquettes/formateur-trooper/suite/ validée : « 1 oui, 2 A, 3 oui ») :
+ *   le poste formateur de Trooper (MET-32) se tient dans une colonne à droite de la vidéo, la fenêtre s'élargit d'autant
+ *   (1040 → 1276 px) ; sa bulle : « Une question sur cette vidéo ? ». Un clic : la colonne prend la largeur de la
+ *   conversation (la fenêtre jusqu'au bord de l'écran), la vidéo rapetisse, entière, et continue. Il sait quelle vidéo est
+ *   ouverte (`vue: 'lecteur'`) ; une vidéo qu'il cite s'ouvre dans ce lecteur, un article dans le catalogue. On se
+ *   connecte dans sa bulle avec ses identifiants de l'ERP (la session de Trooper, la même que dans le catalogue). Le
+ *   Formateur est celui de Trooper (`../trooper/formateur/formateur.js`, chargé par index.html), monté ici comme hôte.
+ *   Moins de 1000 px de large : la colonne passe sous la vidéo.
  * « Vu » et « plus tard » sont gardés par appareil (localStorage) : rien n'est écrit au serveur.
  * Au téléphone, le rail n'est pas affiché : ni carré ni annonce. Rien dans le mode incorporé (?embed=).
  * La page ouverte : ?vue= à l'ouverture, puis l'évènement `dashboard:vue` (urlMaj de dashboard.js).
@@ -51,7 +59,7 @@
   // `memo` : « vu » et « plus tard » gardés aussi en mémoire de la page (24/11/2026, Sam : « si je pousse plus tard, la
   // bulle doit partir ») — quand le navigateur refuse d'écrire (stockage plein ou bloqué : plusieurs applications
   // partagent l'adresse du serveur), la bulle part quand même et ne revient pas avant le rechargement.
-  const T = { videos: [], vue: vueDeLAdresse(), lecteur: null, annonce: null, minuterie: null, attente: null, memo: { [CLE_VUS]: {}, [CLE_TARD]: {} } };
+  const T = { videos: [], vue: vueDeLAdresse(), lecteur: null, enLecture: null, annonce: null, minuterie: null, attente: null, memo: { [CLE_VUS]: {}, [CLE_TARD]: {} } };
 
   function vueDeLAdresse() { return new URLSearchParams(location.search).get('vue') || 'ops'; }
   /** Ce qui est gardé : l'appareil (localStorage), l'onglet (sessionStorage, en secours) et la page (T.memo). */
@@ -193,7 +201,7 @@
     const k = (NIVEAUX[v.niveau] ? NIVEAUX[v.niveau] + ' · ' + esc(chemin(v)) : GENRES[v.genre] || GENRES.tuto) + (v.duree ? ' · ' + esc(v.duree) : '');
     o.innerHTML = `<div class="tu-fen" role="dialog" aria-modal="true" aria-label="${esc(v.titre)}">
       <div class="tu-f-h"><div><div class="tu-k">${k}</div><h3>${esc(v.titre)}</h3></div><a class="tu-mt" href="../formation/catalogue/#/videos/v/${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Voir dans la médiathèque ↗</a><button type="button" class="tu-x" data-tuf="x" aria-label="Fermer">${ICO_X}</button></div>
-      <video class="tu-video" src="${src(v)}"${v.affiche ? ` poster="videos/${esc(v.affiche)}"` : ''} controls autoplay playsinline preload="metadata"></video>
+      <div class="tu-scene"><video class="tu-video" src="${src(v)}"${v.affiche ? ` poster="videos/${esc(v.affiche)}"` : ''} controls autoplay playsinline preload="metadata"></video>${window.TrFormateur ? '<div class="tu-trf"></div>' : ''}</div>
       ${v.resume ? `<p class="tu-res">${esc(v.resume)}</p>` : ''}
       ${page.id !== v.id ? `<div class="tu-autres tu-retour">${item(page, false)}</div>` : ''}
       ${arbre(page, v)}
@@ -212,7 +220,8 @@
       if (it) { ouvrir(it.dataset.id); }
     });
     document.body.appendChild(o);
-    T.lecteur = o;
+    T.lecteur = o; T.enLecture = v;
+    formateur();
     document.addEventListener('keydown', echap);
     const b = o.querySelector('.tu-x'); if (b) { b.focus({ preventScroll: true }); }
     remplir();
@@ -221,10 +230,44 @@
   function fermer(silence) {
     if (!T.lecteur) { return; }
     const vid = T.lecteur.querySelector('video'); if (vid) { try { vid.pause(); } catch (e) { /* déjà arrêtée */ } }
-    T.lecteur.remove(); T.lecteur = null;
+    T.lecteur.remove(); T.lecteur = null; T.enLecture = null;
     document.removeEventListener('keydown', echap);
-    if (!silence) { remplir(); }
+    // `silence` : le lecteur se rouvre aussitôt sur une autre vidéo (ouvrir), la conversation du Formateur y reste ouverte.
+    if (!silence) { formateur(); remplir(); }
   }
+
+  /* --- le Formateur de Trooper, à côté de la vidéo (04/12/2026) ----------------------------------------------- */
+  /** Le Formateur se redessine : dans la colonne du lecteur ouvert, ou nulle part. */
+  function formateur() { if (window.TrFormateur) { window.TrFormateur.rendre(); } }
+  /** L'id d'un lien du catalogue vers une vidéo de ce registre (#/videos/v/<id>), sinon ''. */
+  function videoDuLien(h) {
+    const m = /^#\/videos\/v\/([^/?#]+)$/.exec(h || '');
+    let id = ''; try { id = m ? decodeURIComponent(m[1]) : ''; } catch (e) { id = ''; }
+    return id && parId(id) ? id : '';
+  }
+  const hoteFormateur = {
+    cle: 'dbFormateur',
+    ici: () => !!(T.lecteur && T.enLecture && T.lecteur.querySelector('.tu-trf')),
+    conteneur: () => T.lecteur && T.lecteur.querySelector('.tu-trf'),
+    // La vidéo ouverte, et où elle se range (« Mon équipe », ou le chemin d'un onglet : « Mon équipe : … › Les responsabilités »).
+    ou: () => {
+      const v = T.enLecture;
+      if (!v) { return { vue: 'lecteur', langue: 'fr' }; }
+      const page = racine(v) || v;
+      return { vue: 'lecteur', video: v.id, titre: v.titre, rubrique: page.id !== v.id ? chemin(v) : String(v.titre || '').split(' : ')[0], langue: 'fr' };
+    },
+    textes: p => ({
+      bulle: 'Une question sur cette vidéo ?',
+      accueil: 'Bonjour' + p + ' ! Tu regardes « ' + ((T.enLecture && T.enLecture.titre) || 'cette vidéo') + ' ». Comment puis-je t’aider ?',
+      sug: [['Résume la vidéo', 'Résume cette vidéo en quelques points.'],
+        ['Pose-moi 3 questions', 'Pose-moi 3 questions pour vérifier que j’ai compris cette vidéo.'],
+        ['L’article du Manuel', 'Quel article du Manuel explique ce que montre cette vidéo ?']]
+    }),
+    // Une vidéo du registre s'ouvre dans ce lecteur ; le reste (articles, vidéos filmées) dans le catalogue, à côté.
+    adresse: h => videoDuLien(h) ? h : '../formation/catalogue/' + h,
+    lien: h => { const id = videoDuLien(h); if (!id) { return false; } ouvrir(id); return true; }
+  };
+  if (window.TrFormateur) { window.TrFormateur.monter(hoteFormateur); } else { (window.TrFormateurAttente = window.TrFormateurAttente || []).push(hoteFormateur); }
 
   /* --- le branchement ------------------------------------------------------------------------------------------- */
   document.addEventListener('click', e => {
@@ -234,7 +277,7 @@
     if (b.dataset.tu === 'voir') { ouvrir(b.dataset.id); }
     if (b.dataset.tu === 'tard') { plusTard(b.dataset.id); retirerAnnonce(); remplir(); }
   });
-  window.addEventListener('dashboard:vue', e => { T.vue = (e.detail && e.detail.vue) || vueDeLAdresse(); fermer(true); remplir(); });
+  window.addEventListener('dashboard:vue', e => { T.vue = (e.detail && e.detail.vue) || vueDeLAdresse(); fermer(true); formateur(); remplir(); });
   window.addEventListener('resize', placer);
   function demarrer() {
     fetch(REGISTRE, { cache: 'no-cache', headers: { Accept: 'application/json' } })

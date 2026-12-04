@@ -16,8 +16,14 @@ defined('TROOPER') || exit;
 const TR_JETONS_MAX_CONVERSATION = 100_000;
 const TR_CONVERSATION_PAUSE = 7200;   // 2 h sans question : le cache de l'API a expiré, on repart d'une conversation neuve
 
+/** Les outils envoyés à Claude pour un rôle, filtrés par les droits de la personne. Le Formateur : les siens, sans web. */
+function tr_outils_envoyes(string $role): array {
+    if ($role === 'boutique') return tr_outils('boutique');   // le community manager des boutiques (src/boutiques.php)
+    return tr_outils_permis($role === 'formateur' ? tr_outils('formateur') : array_merge(tr_outils($role), tr_outils_serveur()));
+}
+
 function tr_empreinte_outils(string $role): string {
-    return substr(sha1(json_encode([tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()))])), 0, 16);
+    return substr(sha1(json_encode([tr_outils_envoyes($role)])), 0, 16);
 }
 
 /** La conversation du jour avec Troop (une nouvelle chaque jour, ou quand elle
@@ -219,9 +225,9 @@ function tr_messages_paires_serveur(array $msgs): array {
 
 function tr_corps(array $conv, string $role, array $messages, ?string $effort = null): array {
     // ce que la personne a le droit de faire ; le community manager des boutiques : son outil de fin, rien d'autre
-    $outils = $role === 'boutique' ? tr_outils('boutique') : tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()));
+    $outils = tr_outils_envoyes($role);
     return [
-        'model' => tr_modele(),
+        'model' => $role === 'formateur' ? tr_formateur_modele() : tr_modele(),
         'max_tokens' => 16000,   // 64 000 jusqu'au 29/11/2026 : une réponse plafonne à ≈ 0,16 $ de sortie sur Sonnet 5.5
         'system' => [['type' => 'text', 'text' => (string) $conv['systeme'], 'cache_control' => ['type' => 'ephemeral']]],
         'tools' => $outils,
@@ -308,9 +314,12 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             if ($fin) break;
             continue;
         }
-        // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours.
-        // Un plafond à part ($ctx['plafond'] : le budget du mois d'une boutique, src/boutiques.php) décide seul.
-        if (isset($ctx['plafond']) ? ($ctx['plafond'])() : (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : (tr_budget_niveau() >= 2 || tr_budget_refus() !== ''))) {
+        // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours. Un tour qui a son
+        // budget à lui le dit : un plafond à part ($ctx['plafond'] : le budget du mois d'une boutique, src/boutiques.php)
+        // décide seul ; le Formateur passe par $ctx['refus'] (src/formateur.php).
+        if (isset($ctx['plafond']) ? ($ctx['plafond'])()
+            : (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres'])
+            : (isset($ctx['refus']) ? ($ctx['refus'])() !== '' : (tr_budget_niveau() >= 2 || tr_budget_refus() !== '')))) {
             $res['texte'] .= isset($ctx['plafond']) ? "\n[[quota]] Budget atteint : je m'arrête là."
                 : (!empty($ctx['expres']) ? "\n[[quota]] Plafond de l'analyse complète atteint : je m'arrête là, avec ce que j'ai."
                 : "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.");
