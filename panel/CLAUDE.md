@@ -376,7 +376,47 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     copie du mois précédent ; mois à venir, jour du mois. Le complément des modèles d'e-mail garde sa mise en forme (liste
     blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
     lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
-  Non repris (confort, lot 4) : la fin de chaque rapport d'audit et le `LISEZMOI.md` de chaque dossier de captures.
+  **Lot 4, le confort** (Sam : « let's go » ; captures `lot4-avant-*` / `lot4-apres-*` dans les mêmes dossiers, section
+  « Lot 4 » de chaque `LISEZMOI.md`, qui dit aussi ce qui est écarté et pourquoi) :
+  - **Factures** : cases et « Télécharger les n (ZIP) » (`POST /dashboard/factures/zip`, `PanelApi::binairePost`,
+    Accept-Language sur ce seul appel) ; PDF en polonais et en italien (l'original de TF Buddy) ; une date dans la
+    recherche d'Émises.
+  - **Clients** : liste B2B triable, recherche par téléphone et e-mail, tranches du panel ; le classement TF Buddy (type,
+    secteur, intérêts, départements ; action `attributs`, numéros contrôlés contre les dictionnaires) ; une commande
+    s'ouvre sur place (`GET /dashboard/clients/commande`), son ticket dans Caisse › Tickets ; « Reprendre de VIES » (`tva`
+    + `vies:1`) ; Analyse B2B avec tendance sur les mois clos et année à part ; offres PDF IT/PL ; fidélité de la société
+    dans le tiroir d'un bureau.
+  - **Ventes** : une correction rend des unités offertes (`return_allocation`, payées d'abord) ; Corrections filtrées
+    (période libre, selon la vente, remboursé en, par) et détaillées ; Contrôle filtré, noté, « Même paiement », Ignorer ;
+    Tickets Entreprises / Particuliers. Préparation : payeur, source, ticket, totaux, reçu, fuseau. Commandes : bureaux
+    possibles (`office_candidates`). Livraison : codes postaux proposés, filtres des clients des bureaux, VIES dans la fiche.
+    Résumé du jour : 1re et dernière vente par vendeur. La première notification urgente en haut. Pas de carte (il faudrait
+    la clé Google de TF Buddy ou des tuiles externes).
+  - **Produits et Production** : Tarifs montre la marge attendue du réseau (filtre) et, s'il y en a, les prix des
+    concurrents ; « Recalculer les coûts » (confirmé, compte du magasin) ; un clic sur un produit ouvre sa fiche
+    (`/dashboard/produits/fiche` : photos https de TF Buddy, coût HT et TTC, attributs, compétences, allergènes, fiche
+    technique des sous-recettes). Périodes et Pertes : recherche, filtre, tri, total vendu (`total_sold_quantity`).
+    Retours : avec activité / tout, recherche, ventes au-delà de cent (`/dashboard/production/ventes`). Modèle : analyse de
+    planification (PDF) et planogramme (CSV) de TF Buddy. `recette_produit.php` lit tout par l'API ; la copie SQL des
+    tables de TF Buddy et son cache sont retirés (erreur 5 de l'audit).
+  - **Achats** : Matières filtrées par source, n° et allergènes ; Tarifs au prix unitaire et à la TVA ; le changement de
+    prix d'une notification (`GET /dashboard/achats/lot`, lu seulement s'il est annoncé au magasin, puis `lot-lu`, « J'ai
+    pris connaissance ») ; les contacts d'un fournisseur (`contact`, relus avant écriture : TF Buddy ne contrôle pas leur
+    magasin) ; Nouvelle commande sur 90 jours, 50 à 300 %, sans dépasser le stock limité du fournisseur ; l'inventaire
+    saisi cherché et compté « + colis » ; Réclamations : états en couleur du texte.
+  - **Mon équipe et analyses** : la fiche › Compétences et postes change le poste et son niveau, montre compétences
+    acquises, manquantes et exigences (`/dashboard/equipe/personne/niveaux` ; TF Buddy n'ouvre `GET /employees/{id}` qu'au
+    propriétaire : le compte du magasin d'abord). Vendre › Concurrence : Actifs · À mettre à jour · Inactifs, « Nouveau
+    relevé » qui recopie le dernier, qualité et note d'un prix, « Prix comparés » (`/dashboard/concurrents/prix`).
+    Rapports › **Réseau** (`/dashboard/rapports/reseau`, jamais le classement nominatif) et › **Efficacité**
+    (`/dashboard/rapports/efficacite`, valeur estimée × 4,5) ; Jour et Mois mènent à Caisse › Corrections (`cJour`).
+  - **Réglages, Boutique, Assistance** : filtres des demandes hors zone, réunions de groupe / individuelles, carte « Le
+    magasin » dans Mon profil (`rglFicheMagasin` : liste blanche `dmMagasinDe`, sans banque), tous les fuseaux IANA, le
+    dernier créneau tronqué, « Copier les détails pour le support » (Stripe), modèles d'e-mail en polonais, recherche dans
+    les restrictions de retrait.
+  - **Le téléphone** : pas codé. Maquette avant / après `docs/maquettes/telephone-pwa/` (A lecture, B comme la PWA) ; au
+    téléphone, Produits, Campagnes, Appareils, Étiquettes, Boutique, Redevances et Abonnement retombent aujourd'hui sur
+    Exploitation ; la Base de connaissance n'y est atteinte que par « Demande au bureau ». En attente du choix de Sam.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

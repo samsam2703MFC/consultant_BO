@@ -157,3 +157,25 @@ le changement de magasin d'un propriétaire de plusieurs magasins (`switch-shop`
 la réconciliation Stripe des redevances (une adresse de retour vers le dashboard est à décider), les pièces PDF/DOC d'une
 réclamation produit (flux photo partagé avec le téléphone), et le confort (lot 4). À confirmer par Sam : une réclamation
 dont rien n'a été livré sur la ligne est plafonnée à la quantité commandée (tfb-panel : au livré).
+
+## 9. Fait le 04/12/2026 (lot 4, le confort)
+
+Sam : « let's go ». Les sept domaines, chacun avec ses captures `lot4-avant-*` / `lot4-apres-*` et une section « Lot 4 »
+dans le `LISEZMOI.md` de son dossier `docs/maquettes/reprise-*/` (ce qui est fait, ce qui est écarté et pourquoi) ; le
+résumé, domaine par domaine, est dans `panel/CLAUDE.md` (« La reprise complète du panel TF Buddy », « Lot 4 »). Le ZIP des
+factures et `Accept-Language` (sur ce seul appel) sont faits ; l'erreur 5 aussi (la recette d'un produit lue par l'API,
+la copie SQL retirée).
+
+Écarté pour ne pas alourdir ou ne pas doubler, entre autres : la pagination de la liste B2B, la plage de dates de la
+Préparation (Commandes › Liste), la carte des tournées (clé Google de TF Buddy ou tuiles externes), la demande d'achat tous
+fournisseurs (Nouvelle commande), le prix d'un emballage (absent de l'API), la proforma (adresse de TF Buddy valable une
+minute), « À surveiller » (retiré le 23/11), la position face aux objectifs dans Efficacité (onglet Objectifs), les listes
+de recettes (Tarifs).
+
+**Le téléphone**, pas codé : maquette `docs/maquettes/telephone-pwa/`, variantes A (lecture) et B (comme la PWA), en
+attente du choix de Sam. Deux corrections au §5 : Produits ne s'ouvre pas du tout au téléphone (il retombe sur
+Exploitation, comme Campagnes, Appareils, Étiquettes, Boutique, Redevances et Abonnement), et la Base de connaissance
+existe (`?as=savoir`), mais n'y est atteinte que par « Demande au bureau ».
+
+Toujours à confirmer par Sam : le plafond d'une réclamation quand rien n'a été livré (commandé ou livré), et la date libre
+de Nouvelle commande (le panel se limite aussi aux jours de livraison ; pas ajoutée).

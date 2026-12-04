@@ -9421,7 +9421,7 @@
       const enCours = !!S.enCours[cleMat(l.id)], luLe = M.lu && M.lu.magasin ? new Date(M.lu.magasin) : null;
       const id = `<div class="fi-rdh"><span><b>${esc(M.nom)}</b>${M.cat ? ' · ' + esc(M.cat) : ''} · prix nets par ${esc(par)}${M.tva != null ? ' · TVA ' + nf(M.tva, 0) + ' %' : ''}${M.sourceCentrale ? ' · achat à la centrale' : (M.sourceType === 'OPEN' ? ' · achat libre' : '')}</span>
         <span class="fi-rdlu">${enCours ? 'relecture du panel…' : (luLe && !isNaN(luLe) ? 'panel lu à ' + String(luLe.getHours()).padStart(2, '0') + ':' + String(luLe.getMinutes()).padStart(2, '0') : '')} <button type="button" class="fi-rlien" data-fmatrelire="${esc(l.id)}"${enCours ? ' disabled' : ''} title="relire l’API du panel maintenant (ce magasin est relu toutes les ${M.lu && M.lu.minutesMagasin ? M.lu.minutesMagasin : 10} minutes, le réseau et les fournisseurs toutes les 24 h)">Relire</button></span></div>`;
-      // La recette ci-dessus a été chiffrée avec la copie locale du panel : quand l'API dit un autre prix, on le dit.
+      // La recette ci-dessus a été chiffrée au prix lu par l'API (relu passée la minute) : quand la fiche de la matière dit un autre prix, on le dit.
       const copie = l.prixUnite != null && M.facteur ? l.prixUnite * M.facteur : null;
       const note = copie != null && mag.prix != null && Math.abs(copie - mag.prix) / mag.prix > 0.01
         ? `<div class="fi-rdnote">La recette ci-dessus a été chiffrée à <b>${fPu(copie)}</b>${l.prixSource && l.prixSource !== 'magasin' ? ' (prix d’un autre magasin)' : ''} ; l’API du panel dit maintenant <b>${fPu(mag.prix)}</b> pour ce magasin : rouvrez le produit pour la recalculer.</div>`

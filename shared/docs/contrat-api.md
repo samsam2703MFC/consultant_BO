@@ -2704,9 +2704,11 @@ déjà ramenées à la recette dans `required_quantity`, `price_net` par unité 
 (`recetteCout:<recette>:<shop>`). Une matière MISSING dans ce magasin est prise au prix médian des autres magasins
 (`/shops/{id}/materials`, `prixSource` « autre magasin »), comme le faisait la copie. La réponse porte `api: true`,
 `cout.complet`, `cout.manquants` et `lu`. Le dashboard fait alors le coefficient, la marge et les paliers sur ce coût
-du jour (`total`), le coût gravé avec les tickets restant affiché en repère. Quand l'API ne répond pas, la copie locale
-prend le relais (ci-dessous, `source` le dit), gardée 24 h par produit et magasin (`ceo_app_setting`
-`recetteProduit:<pid>:<shop>`). Tables mesurées le 08/10/2026 : `product.id_recipe` → `product_recipe` (nom,
+du jour (`total`), le coût gravé avec les tickets restant affiché en repère. **Depuis le 04/12/2026 (erreur 5 de l'audit
+de reprise, `panel/docs/audit-reprise-2026-12-04/`), tout se lit par l'API** : la copie SQL des tables de TF Buddy, son
+cache de 24 h (`recetteProduit:<pid>:<shop>`) et `&colonnes=1` sont retirés ; quand TF Buddy ne répond pas, la réponse
+porte `indispo: true` et son `motif`. Ce qui suit sur la copie locale (tables, `colonnes`, `recipe_cost`) est l'historique
+d'avant cette date. Tables mesurées le 08/10/2026 : `product.id_recipe` → `product_recipe` (nom,
 `yield_quantity`, `id_unit`, `is_subrecipe`) → `product_recipe_material_connection` (`parent_recipe_id`,
 `child_ingredient_id` ou `child_recipe_id`, `quantity`) → `material` (`id_category` → `material_category`, `id_unit`
 → `unit` : `name`, `smaller_unit_name`, `conversion_factor`) → `shop_material_price_list` (`base_unit_price_net`
@@ -2799,8 +2801,8 @@ locale (demande : « api only, from swagger »). Routes du swagger (`/swagger/op
 - `magasin.sansPrix` : le magasin porte la matière à 0 (le thon à Halle) ; `absente` : il ne la porte pas.
   `fournisseurs` vide : aucun fournisseur du panel ne porte la matière (le thon, acheté librement).
 - `prochain` : la liste `latest` quand elle vaut plus tard que `current`, dans le futur, à un autre prix.
-- La recette de la modale reste chiffrée par la copie locale (`/analyse/produits/recette`) : quand l'API dit un autre
-  prix que celui que la recette a pris, la fiche le dit en note (la copie se synchronise à son rythme).
+- La recette de la modale est chiffrée par l'API (`/analyse/produits/recette`, sans copie locale depuis le 04/12/2026) :
+  quand le prix du jour diffère de celui que la recette a pris, la fiche le dit en note.
 - Le panel ne porte pas le prix d'achat de la centrale chez ses propres fournisseurs : `/material-suppliers/{f}/raw-materials`
   et `/price-history` n'ont que trois matières d'essai. Le « prix centrale » montré est donc le prix de sa liste pour le
   magasin.
