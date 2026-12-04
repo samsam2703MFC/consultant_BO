@@ -81,8 +81,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   un bloc « creer » (nom, matière modèle pour la catégorie et l'origine, TVA, allergènes) est créée (`POST /materials`) avec le
   prix d'achat HT donné au lancement (champ « prix », clé:prix/quantité, masqué : **jamais de prix dans le dépôt, il est public**) ;
   ce prix se pose aussi sur une matière trouvée sans prix de référence, jamais par-dessus un prix. Premier plan : la « Ganache
-  Noisette » n° 632 devient l'« Enrobage Rocher-Noisette ». Lancé par `.github/workflows/adapter-sous-recette.yml` (essai,
-  ECRIRE). Tests : `php consultant/bin/tests_adapter_sous_recette.php`.
+  Noisette » n° 632 devient l'« Enrobage Rocher-Noisette ». Créer une sous-recette (04/12/2026, « Ganache Montée »,
+  `docs/recettes/ganache-montee.json`) : `sous_recette.creer.comme` (la sous-recette modèle : stockage, catégorie, marque) au
+  lieu d'un numéro ; cherchée par son nom dans `GET /subrecipes`, créée seulement absente (`POST /subrecipes`) ; une recette du
+  plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Remplacer un prix : une ligne
+  nommée par son numéro et marquée `remplacer_prix` prend le prix donné, même par-dessus un prix (`PATCH
+  /admin/open-material-prices/{id}`, puis au besoin `PATCH /materials/{id}` et `POST /materials/{id}/manual-price`), relu sur la
+  fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
+  « recettes » ne garde que certaines recettes du plan). Tests :
+  `php consultant/bin/tests_adapter_sous_recette.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
