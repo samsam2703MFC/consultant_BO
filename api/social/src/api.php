@@ -29,6 +29,7 @@ require_once __DIR__ . '/suivi.php';
 require_once __DIR__ . '/vues.php';
 require_once __DIR__ . '/operations.php';
 require_once __DIR__ . '/catalogue.php';
+require_once __DIR__ . '/visuel.php';
 require_once __DIR__ . '/redaction.php';
 require_once __DIR__ . '/recommandations.php';
 require_once __DIR__ . '/detourage.php';

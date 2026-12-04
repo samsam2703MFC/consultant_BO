@@ -375,13 +375,18 @@ propre serveur (04/12/2026), son jeton à lui, la clé commune `trooper_jeton_se
 | Route | Rôle |
 |---|---|
 | `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`, `langues` — 03/12/2026) |
-| `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` |
+| `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` (chaque Page : `message`, `image`) |
+| `POST /integration/posts` avec `modele` | un brouillon fait d'un modèle de « Créer un post » (04/12/2026) : `modele` (id ou nom), `pages` (boutiques), et les champs que le modèle ouvre — `produit` (id `p…` ou nom), `remise`, `offre`, `prixPromo`, `du`, `au`, `phrase`, `photo` (https public, `data:`, `webshop` ou `illustration`) — plus `format` (`carre`, `portrait`) et `lien` (`modele`, `webshop`, `produit`, `categorie`, `aucun`). Texte et titre du modèle ; visuel dessiné par le serveur au style du modèle (`src/visuel.php`, rsvg-convert), un par prix et par langue (`parBoutique`, `prixParBoutique`). Règles du modèle appliquées (422, toutes dites ensemble) ; pas celles du calendrier franchisé. `essai: true` : l'aperçu seul (images `data:`), rien n'est créé |
+| `GET /integration/modeles` | les modèles ouverts et ce que chacun demande (`champs`, bornes de `remise`, `offres`, `periode`, longueur de `phrase`, `photo`) (04/12/2026) |
+| `GET /integration/catalogue?page=&q=` | les produits d'une boutique (`id`, `nom`, `nomNl`, `prix`, `gamme`, `photoWebshop`), filtrés par un bout de nom (04/12/2026) |
 | `GET /integration/posts/{id}` | l'état : statut, Pages publiées, échecs |
 | `POST /integration/posts/{id}/publier` | publier maintenant un brouillon `troop-…` (Facebook seul), après la confirmation du PDG |
-| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG |
+| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG ; un post de promotion ne se programme pas après la fin de sa promotion (04/12/2026) |
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
 erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
+Écarts propres aux routes du 04/12/2026 : `GET /integration/catalogue` n'est pas paginé (le catalogue d'une boutique, filtré
+par `q`), et l'essai rend ses visuels en `data:` au lieu d'une URL R2 présignée (rien n'est stocké tant que rien n'est créé).
 
 **Routes lues par le Calendrier marketing** (vue Réseau seule, lecture seule) :
 
