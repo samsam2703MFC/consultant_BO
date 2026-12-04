@@ -19,6 +19,31 @@ declare(strict_types=1);
 const BANC_PST_SECTEURS = [13000 => [1, 'Boulangerie'], 16100 => [1, 'Boulangerie'], 15300 => [2, 'Pâtisserie'], 81125 => [2, 'Pâtisserie'],
     23000 => [3, 'Sandwicherie'], 21300 => [3, 'Sandwicherie'], 14100 => [4, 'Traiteur'], 21100 => [4, 'Traiteur'], 21200 => [4, 'Traiteur']];
 
+/* Les postes de carrière de l'app employés et leurs niveaux (FICTIFS ; 04/12/2026, lot 4 : `GET /positions?app_type=EMPLOYEE
+ * &include=levels`, `GET /position-levels?include=competencies,requirements`, `PUT|DELETE /employees/{id}/positions`). */
+const BANC_PST_POSTES = [1 => ['Boulanger·ère', [101 => 'Débutant', 102 => 'Confirmé', 103 => 'Chef de fournil']], 2 => ['Pâtissier·ère', [201 => 'Débutant', 202 => 'Confirmé']],
+    3 => ['Vendeur·se', [301 => 'Débutant', 302 => 'Confirmé', 303 => 'Responsable de comptoir']], 4 => ['Préparateur·rice', [401 => 'Débutant', 402 => 'Confirmé']]];
+/** compétence => [nom, section, id de section] */
+const BANC_PST_COMPETENCES = [301 => ['Lavage des mains et tenue', 'Hygiène', 1], 302 => ['Relevé des températures', 'Hygiène', 1], 303 => ['Nettoyage du laboratoire', 'Hygiène', 1],
+    311 => ['Pâte feuilletée', 'Fabrication', 2], 312 => ['Entremets', 'Fabrication', 2], 321 => ['Pétrissage et pointage', 'Fabrication', 2], 322 => ['Conduite du four', 'Fabrication', 2],
+    331 => ['Encaissement et caisse', 'Vente', 3], 332 => ['Conseil au client', 'Vente', 3], 333 => ['Mise en place de la vitrine', 'Vente', 3], 334 => ['Commandes des clients pro', 'Vente', 3]];
+/** niveau => [compétences demandées, exigences] */
+const BANC_PST_NIVEAUX = [101 => [[301, 321], []], 102 => [[301, 302, 321, 322], ['6 mois au fournil']], 103 => [[301, 302, 303, 321, 322], ['2 ans au fournil', 'Formation HACCP']],
+    201 => [[301, 311], []], 202 => [[301, 302, 311, 312], ['6 mois en pâtisserie']], 301 => [[301, 331], []], 302 => [[301, 331, 332, 333], ['3 mois au comptoir']],
+    303 => [[301, 302, 331, 332, 333, 334], ['1 an au comptoir', 'Ouvrir et fermer le magasin']], 401 => [[301], []], 402 => [[301, 302, 303], ['Formation HACCP']]];
+/** Le poste attribué d'une personne FICTIVE, à la forme de TF Buddy (EmployeePosition) ; le Gérant n'en a pas. */
+function bancPstPositionDe(string $fn, int $id): array
+{
+    $p = ['Boulanger' => [1, 102], 'Pâtissière' => [2, 202], 'Vendeuse' => [3, $id === 63 ? 302 : 301], 'Préparateur' => [4, 401], 'Plongeur' => [4, 401]][$fn] ?? null;
+    if ($p === null) { return [['name' => $fn]]; }
+    return [bancPstPosition($p[0], $p[1])];
+}
+function bancPstPosition(int $pos, ?int $niv): array
+{
+    $L = BANC_PST_POSTES[$pos][1]; $o = $niv !== null ? array_search($niv, array_keys($L), true) : false;
+    return ['id' => $pos, 'name' => BANC_PST_POSTES[$pos][0], 'description' => null, 'level_id' => $niv, 'level_name' => $niv !== null ? $L[$niv] : null, 'level_description' => null, 'level_order' => $o === false ? null : $o + 1];
+}
+
 function bancPstFichier(): string { return sys_get_temp_dir() . '/banc-personnel.json'; }
 function bancPstDepart(): array
 {
@@ -28,7 +53,7 @@ function bancPstDepart(): array
         'name' => $pre, 'surname' => $nom, 'display_name' => $pre . ' ' . mb_substr($nom, 0, 1) . '.', 'phone' => '+3247000' . str_pad((string) $id, 4, '0', STR_PAD_LEFT), 'phone_country' => 'BE',
         'phone_e164' => in_array($id, [64, 65], true) ? null : '+3247000' . str_pad((string) $id, 4, '0', STR_PAD_LEFT),
         'lang_code' => 'fr', 'employment_type' => $ct, 'franchise_role' => $role, 'money_per_hour' => $taux, 'soft_delete' => $sd, 'active' => $sd ? 0 : 1, 'pin_set' => $id !== 65, 'login_ready' => !$sd,
-        'workstations' => array_map(static fn ($w) => ['id' => $w, 'name' => $W[$w]['name']], $postes), 'positions' => [['name' => $fn]]];
+        'workstations' => array_map(static fn ($w) => ['id' => $w, 'name' => $W[$w]['name']], $postes), 'positions' => bancPstPositionDe($fn, $id)];
     $E = [
         $p(57, 'Hugo', 'Simon', [11, 21], 'Gérant', 'employment_contract', 0, 0, 'franchisee'),
         $p(61, 'Camille', 'Dubois', [12], 'Pâtissière', 'employment_contract', 15.8),
@@ -50,6 +75,10 @@ function bancPstDepart(): array
         $ev[$n] = ['id' => $n, 'id_employee' => $e, 'id_schedule' => $s['id'], 'rating' => $r, 'note' => $mot !== '' ? $mot : null, 'evaluated_by' => 57, 'evaluated_date' => $d,
             'work_date' => $d, 'start_hour' => $s['start_hour'], 'end_hour' => $s['end_hour'], 'created_at' => $d . ' 19:00:00'];
         $n++;
+    }
+    // Les compétences acquises (FICTIVES ; 04/12/2026, lot 4 : postes et niveaux).
+    foreach ([61 => [301, 302, 303, 311], 62 => [301, 302, 321], 63 => [301, 331, 332, 302], 64 => [301], 65 => [331]] as $e => $C) {
+        $A[$e]['competencies'] = array_map(static fn ($c) => ['id' => $c, 'name' => BANC_PST_COMPETENCES[$c][0], 'section_id' => BANC_PST_COMPETENCES[$c][2]], $C);
     }
     return ['ws' => $W, 'emp' => $A, 'suivant' => 70, 'ev' => $ev, 'evSuivant' => $n, 'ecrit' => []];
 }
@@ -100,8 +129,45 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         }
         return $r;
     }
-    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|employees/\d+/evaluations$|evaluations/\d+$|schedule/\d+/evaluation$|shops/3/(employees|task-reminders|schedule|employees/evaluation-summary)$)#', $chem)) { return null; }
+    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|employees/\d+/evaluations$|evaluations/\d+$|schedule/\d+/evaluation$|shops/3/(employees|task-reminders|schedule|employees/evaluation-summary)$|positions$|position-levels$|employees/\d+/positions(/\d+)?$)#', $chem)) { return null; }
     $E = bancPstEtat();
+    // Les postes de carrière et leurs niveaux (04/12/2026, lot 4) : lus par tout jeton ; attribuer, retirer : le compte du magasin.
+    if ($m === 'GET' && $chem === '/positions') {
+        $L = [];
+        foreach (BANC_PST_POSTES as $id => [$n, $nv]) {
+            $x = ['id' => $id, 'app_type' => 'EMPLOYEE', 'name' => $n, 'description' => null];
+            if (str_contains((string) ($Q['include'] ?? ''), 'levels')) { $o = 0; $x['levels'] = array_map(static function ($k, $v) use ($id, &$o) { $o++; return ['id' => $k, 'position_id' => $id, 'level_order' => $o, 'name' => $v]; }, array_keys($nv), $nv); }
+            $L[] = $x;
+        }
+        return [200, ['success' => true, 'data' => $L]];
+    }
+    if ($m === 'GET' && $chem === '/position-levels') {
+        $L = [];
+        foreach (BANC_PST_NIVEAUX as $k => [$C, $X]) {
+            $pos = intdiv($k, 100);
+            $L[] = ['id' => $k, 'position_id' => $pos, 'name' => BANC_PST_POSTES[$pos][1][$k],
+                'competencies' => array_map(static fn ($c) => ['id' => $c, 'level_id' => $k, 'name' => BANC_PST_COMPETENCES[$c][0], 'section_name' => BANC_PST_COMPETENCES[$c][1]], $C),
+                'requirements' => array_map(static fn ($i, $t) => ['id' => $k * 10 + $i, 'level_id' => $k, 'type' => 'text', 'name' => $t, 'description' => null], array_keys($X), $X)];
+        }
+        return [200, ['success' => true, 'data' => $L]];
+    }
+    if (preg_match('#^/employees/(\d+)/positions(?:/(\d+))?$#', $chem, $x) && in_array($m, ['PUT', 'DELETE'], true)) {
+        if (!$magasin) { return [403, ['success' => false, 'error' => 'FORBIDDEN']]; }
+        $e = (int) $x[1];
+        if (!isset($E['emp'][$e])) { return [404, ['success' => false, 'error' => 'EMPLOYEE_NOT_FOUND']]; }
+        $P = array_values(array_filter((array) $E['emp'][$e]['positions'], static fn ($p) => (int) ($p['id'] ?? 0) > 0));
+        if ($m === 'PUT') {
+            $pos = (int) (is_array($b) ? ($b['position_id'] ?? 0) : 0); $niv = is_array($b) && isset($b['level_id']) ? (int) $b['level_id'] : null;
+            if (!isset(BANC_PST_POSTES[$pos]) || ($niv !== null && !isset(BANC_PST_POSTES[$pos][1][$niv]))) { return [422, ['success' => false, 'error' => 'VALIDATION_ERROR']]; }
+            $P = array_values(array_filter($P, static fn ($p) => (int) $p['id'] !== $pos)); $P[] = bancPstPosition($pos, $niv);
+        } else {
+            $P = array_values(array_filter($P, static fn ($p) => (int) $p['id'] !== (int) ($x[2] ?? 0)));
+        }
+        $E['emp'][$e]['positions'] = $P;
+        $E['ecrit'][] = [$m, $chem, $b];
+        bancPstEtat($E);
+        return [204, null];
+    }
     $E['ev'] ??= [];
     // Le planning et les notes (04/12/2026).
     if ($m === 'GET' && $chem === '/shops/3/schedule') {

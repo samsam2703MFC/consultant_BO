@@ -25,3 +25,9 @@
 .rpt-note { max-width: 1100px; margin-top: 2px; }
 @media (max-width: 1100px) { .rpt-2, .rpt-2.rpt-2-egal { grid-template-columns: 1fr; } }
 .rpt-ligne { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+
+/* Le lot 4 de la reprise (04/12/2026) : Efficacité, Réseau, les liens vers les corrections. */
+.rpt-valo { margin: -4px 0 10px; }
+.rpt-lien { margin: -4px 0 8px; }
+.rpt table.rpt-eff td, .rpt table.rpt-eff th { white-space: nowrap; }
+.rpt table.rpt-eff td .sub { display: block; }

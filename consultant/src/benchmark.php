@@ -1127,12 +1127,18 @@ function wr_benchmark_releve(): array
         if ($oid <= 1) { foreach ((array) BenchmarkApi::observations($shop, $cid) as $o) { if (str_contains((string) ($o['notes'] ?? ''), $tag)) { $oid = (int) $o['id']; } } }
         if ($oid <= 1) { http_response_code(502); return ['ok' => false, 'error' => 'TFBuddy n’a pas créé l’observation : ' . (BenchmarkApi::$lastError ?? '?')]; }
     }
+    // La promo jamais au-dessus du prix, la qualité de 0 à 10 (04/12/2026, reprise de l'audit E du panel, lot 4, confort 11).
+    $promoV = isset($b['promo']) && $b['promo'] !== '' && $b['promo'] !== null ? (float) str_replace(',', '.', (string) $b['promo']) : null;
+    if ($promoV !== null && $promoV > 0 && $promoV > $prix) { http_response_code(422); return ['ok' => false, 'error' => 'le prix promo ne peut pas dépasser le prix']; }
+    $qual = isset($b['qualite']) && $b['qualite'] !== '' && $b['qualite'] !== null ? str_replace(',', '.', (string) $b['qualite']) : null;
+    if ($qual !== null && (!ctype_digit($qual) || (int) $qual > 10)) { http_response_code(422); return ['ok' => false, 'error' => 'la qualité : un nombre entier de 0 à 10']; }
     $u = in_array($b['unite'] ?? '', ['g', 'kg', 'cm', 'piece'], true) ? (string) $b['unite'] : '';
     $corps = array_filter([
         'name_raw' => mb_substr($nom, 0, 150), 'price' => $prix,
         'promo_price' => isset($b['promo']) && (float) $b['promo'] > 0 ? (float) $b['promo'] : null, 'is_promo' => isset($b['promo']) && (float) $b['promo'] > 0,
         'unit_type' => $u !== '' ? $u : null, 'unit_size' => $u !== '' && (float) ($b['taille'] ?? 0) > 0 ? (float) $b['taille'] : null,
         'my_product_id' => (int) ($b['produitId'] ?? 0) > 0 ? (int) $b['produitId'] : null, 'notes' => mb_substr(trim('terrain ' . (string) ($b['notes'] ?? '')), 0, 250),
+        'quality_score' => $qual !== null ? (int) $qual : null,
     ], fn ($v) => $v !== null && $v !== '');
     $avant = count((array) BenchmarkApi::items($shop, $oid));
     BenchmarkApi::creerItem($shop, $cid, $oid, benchmarkItemPourApi($corps));

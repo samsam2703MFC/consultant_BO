@@ -50,6 +50,8 @@ function pjPoids(): ?array { return ['poids' => [1 => 1.0, 2 => 1.0, 3 => 1.0, 4
 final class PanelApi
 {
     public static ?string $lastError = null;
+    public static ?string $jetonImpose = null;   // le jeton du magasin, posé par tfaParallele (lu avec : $lusMagasin)
+    public static array $lusMagasin = [];
     public static array $reponses = [];
     public static array $lus = [];
     public static array $ecrits = [];
@@ -59,7 +61,7 @@ final class PanelApi
     public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
     {
         $o = [];
-        foreach ($paths as $k => $p) { self::$lus[] = $p; $o[$k] = self::$reponses[$p] ?? null; }
+        foreach ($paths as $k => $p) { self::$lus[] = $p; if (self::$jetonImpose !== null) { self::$lusMagasin[] = $p; } $o[$k] = self::$reponses[$p] ?? null; }
         return $o;
     }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array
@@ -692,6 +694,76 @@ $r = wr_equipe_personne_evaluation_supprimer();
 verifie('refusé par TF Buddy au compte : « connectez le compte du magasin », jamais l’admin', !empty($r['refus']) && ErpApi::$ecrits === [] && count($MAG['appels']) === 1);
 $MAG['rep'] = [200, ['success' => true]]; $MAG['jeton'] = null;
 verifie('la route DELETE /dashboard/equipe/personne/evaluation', function_exists('eqfRoute') && str_contains((string) file_get_contents(__DIR__ . '/../src/equipe_fiche.php'), "\$method === 'DELETE' && \$path === '/dashboard/equipe/personne/evaluation'"));
+
+echo "Le poste et le niveau, les compétences et les exigences (04/12/2026, lot 4, confort 8 et 9)\n";
+// Les formes du panel TF Buddy : OpsPosition {id, name, levels[]}, OpsPositionLevel {id, position_id, level_order, name,
+// competencies[{id, name, section_name}], requirements[{name, description}]}, EmployeePosition {id, name, level_id, level_name, level_order}.
+$postesTf = [['id' => 1, 'name' => 'Boulanger·ère', 'app_type' => 'EMPLOYEE', 'levels' => [['id' => 102, 'position_id' => 1, 'level_order' => 2, 'name' => 'Confirmé'], ['id' => 101, 'position_id' => 1, 'level_order' => 1, 'name' => 'Débutant']]],
+    ['id' => 3, 'name' => 'Vendeur·se', 'app_type' => 'EMPLOYEE', 'levels' => [['id' => 301, 'position_id' => 3, 'level_order' => 1, 'name' => 'Débutant'], ['id' => 302, 'position_id' => 3, 'level_order' => 2, 'name' => 'Confirmé']]]];
+$niveauxTf = [['id' => 301, 'position_id' => 3, 'level_order' => 1, 'name' => 'Débutant', 'competencies' => [['id' => 320, 'name' => 'Encaisser', 'section_name' => 'Vente'], ['id' => 321, 'name' => 'Accueillir', 'section_name' => 'Vente']],
+        'requirements' => [['name' => 'Formation hygiène', 'description' => 'AFSCA, la base']]],
+    ['id' => 302, 'position_id' => 3, 'level_order' => 2, 'name' => 'Confirmé', 'competencies' => [['id' => 322, 'name' => 'Ouvrir la caisse', 'section_name' => 'Vente']], 'requirements' => []]];
+$detailTf = ['data' => ['id' => 10, 'id_shop' => 1, 'name' => 'Anna', 'competencies' => [['id' => 320, 'name' => 'Encaisser', 'section_id' => 3, 'category_name' => 'Vente']],
+    'positions' => [['id' => 3, 'name' => 'Vendeur·se', 'level_id' => 301, 'level_name' => 'Débutant', 'level_order' => 1], ['id' => 9, 'name' => 'Ancien poste', 'level_id' => null]]]];
+$niv = static function () use ($employes, $postesTf, $niveauxTf, $detailTf): void {
+    PanelApi::$reponses = ['/shops/1/employees?include=positions' => $employes, '/positions?app_type=EMPLOYEE&include=levels' => $postesTf,
+        '/position-levels?include=competencies,requirements' => $niveauxTf, '/employees/10?include=competencies,positions' => $detailTf];
+};
+$niv(); ErpApi::$actif = false;
+$N = ep_equipe_personne_niveaux(1, 10);
+$P = array_column($N['postes'] ?? [], null, 'id');
+verifie('les postes de l’app employés, ceux attribués d’abord ; un poste hors liste gardé', ($N['ok'] ?? false) && array_column($N['postes'], 'id') === [9, 3, 1] && !empty($P[9]['horsListe']) && $P[9]['niveau'] === null, json_encode($N));
+verifie('le niveau de chaque poste (false : pas ce poste)', $P[3]['niveau'] === 301 && $P[1]['niveau'] === false);
+verifie('les niveaux dans l’ordre, avec leurs compétences (acquise ou non) et exigences', array_column($P[1]['niveaux'], 'id') === [101, 102] && $P[3]['niveaux'][0]['competences'] === [
+    ['id' => 320, 'nom' => 'Encaisser', 'section' => 'Vente', 'acquise' => true], ['id' => 321, 'nom' => 'Accueillir', 'section' => 'Vente', 'acquise' => false]]
+    && $P[3]['niveaux'][0]['exigences'] === [['nom' => 'Formation hygiène', 'detail' => 'AFSCA, la base']] && $N['acquises'] === 1, json_encode($P[3]));
+verifie('une personne d’un autre magasin : 404, rien lu de sa fiche', isset(ep_equipe_personne_niveaux(1, 12)['error']));
+$f = eqfFiche(['id' => 10, 'id_shop' => 1, 'name' => 'Anna', 'positions' => [['id' => 3, 'name' => 'Vendeur·se', 'level_id' => 301, 'level_name' => 'Débutant']]]);
+verifie('la fiche lit le niveau dans level_name (la forme EmployeePosition)', ($f['positions'] ?? null) === [['nom' => 'Vendeur·se', 'niveau' => 'Débutant']], json_encode($f['positions'] ?? null));
+// Écrire : le compte du magasin seul, et le bon.
+$MAG['jeton'] = null; $MAG['appels'] = []; PanelApi::$ecrits = []; ErpApi::$ecrits = [];
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => 3, 'niveau' => 302];
+$r = wr_equipe_personne_niveau();
+verifie('sans le compte du magasin : refus, rien ne part (ni cockpit ni admin)', !empty($r['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === [] && ErpApi::$ecrits === [], json_encode($r));
+$MAG['jeton'] = 'j'; $MAG['charge'] = ['sub' => 13, 'id_shop' => 2];
+$r = wr_equipe_personne_niveau();
+verifie('le jeton d’un autre magasin : 403, rien ne part', http_response_code() === 403 && $MAG['appels'] === []);
+$MAG['charge'] = ['sub' => 13, 'id_shop' => 1]; $MAG['rep'] = [204, null]; $JOURNAL = []; $niv();
+$r = wr_equipe_personne_niveau();
+verifie('la fiche de la personne relue avec le compte du magasin (TF Buddy ne l’ouvre qu’au magasin ou à l’admin)', in_array('/employees/10?include=competencies,positions', PanelApi::$lusMagasin, true));
+verifie('PUT /employees/10/positions {position_id, level_id}, au compte du magasin',($r['ok'] ?? false) && $MAG['appels'] === [['PUT', '/employees/10/positions', ['position_id' => 3, 'level_id' => 302]]] && PanelApi::$ecrits === [] && count($JOURNAL) === 1 && isset($r['postes']), json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'poste' => 3, 'niveau' => null];
+$r = wr_equipe_personne_niveau();
+verifie('retirer le poste : DELETE /employees/10/positions/3', ($r['ok'] ?? false) && $MAG['appels'] === [['DELETE', '/employees/10/positions/3', null]]);
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'poste' => 3, 'niveau' => 301];
+$r = wr_equipe_personne_niveau();
+verifie('le même niveau : rien ne part', ($r['inchange'] ?? false) && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => 1, 'niveau' => null];
+$r = wr_equipe_personne_niveau();
+verifie('retirer un poste qu’elle n’a pas : rien ne part', ($r['inchange'] ?? false) && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => 3, 'niveau' => 102];
+verifie('le niveau d’un autre poste : 422, rien ne part', isset(wr_equipe_personne_niveau()['error']) && http_response_code() === 422 && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => 7, 'niveau' => 701];
+verifie('un poste hors de l’app employés : 404, rien ne part', isset(wr_equipe_personne_niveau()['error']) && http_response_code() === 404 && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => 9, 'niveau' => 5];
+verifie('un poste hors liste ne prend pas de niveau ; il peut être retiré', isset(wr_equipe_personne_niveau()['error']) && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 12, 'poste' => 3, 'niveau' => 302];
+verifie('une personne d’un autre magasin : refusée, rien ne part', isset(wr_equipe_personne_niveau()['error']) && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 11, 'poste' => 3, 'niveau' => 302];
+verifie('une personne désactivée : refusée, rien ne part', isset(wr_equipe_personne_niveau()['error']) && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 10, 'poste' => '3', 'niveau' => 302];
+verifie('un poste qui n’est pas un nombre entier : 400', isset(wr_equipe_personne_niveau()['error']) && http_response_code() === 400 && $MAG['appels'] === []);
+$MAG['rep'] = [0, null]; $CORPS = ['shop' => 1, 'id' => 10, 'poste' => 3, 'niveau' => 302];
+$r = wr_equipe_personne_niveau();
+verifie('sans réponse : « incertain » (504), un seul PUT, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && count($MAG['appels']) === 1);
+$MAG['appels'] = []; $MAG['rep'] = [403, ['error' => 'FORBIDDEN']];
+$r = wr_equipe_personne_niveau();
+verifie('refusé par TF Buddy : « connectez le compte du magasin », jamais l’admin', !empty($r['refus']) && ErpApi::$ecrits === [] && PanelApi::$ecrits === [] && count($MAG['appels']) === 1);
+$MAG['appels'] = []; $MAG['rep'] = [422, ['description' => 'VALIDATION_ERROR']];
+verifie('refusé pour une autre raison : 422, dit', isset(wr_equipe_personne_niveau()['error']) && http_response_code() === 422);
+$MAG['rep'] = [200, ['success' => true]]; $MAG['jeton'] = null; $MAG['appels'] = [];
+$src = (string) file_get_contents(__DIR__ . '/../src/equipe_fiche.php');
+verifie('les routes GET et POST /dashboard/equipe/personne/niveaux', str_contains($src, "'/dashboard/equipe/personne/niveaux'") && str_contains($src, 'ep_equipe_personne_niveaux()') && str_contains($src, 'wr_equipe_personne_niveau()'));
 
 echo "Minuit, comme le panel (04/12/2026, audit E)\n";
 verifie('une fin à 24:00 part en 23:59:59 ; les autres heures en HH:MM:00', eqpHeurePanel(1440) === '23:59:59' && eqpHeurePanel('24:00') === '23:59:59' && eqpHeurePanel(375) === '06:15:00' && eqpHeurePanel('07:30') === '07:30:00');

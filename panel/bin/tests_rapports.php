@@ -215,6 +215,78 @@ $r = lit('jour', ['date' => '2026-12-01']);
 verifie('rapports de ventes sans le compte du magasin : lus', ($r['ok'] ?? false) && $r['corrections'] !== null);
 $GLOBALS['jeton'] = 'j';
 
+echo "Le réseau et l’efficacité des ventes (lot 4 de la reprise, confort 13 et 14)\n";
+// La forme de `/panel/shops/{s}/insights` (TFB-Panel views/analysis/insight.twig) : le classement nomme les autres magasins.
+$ins = ['period' => '2026-11', 'shop_count' => 8, 'metrics' => [
+    'material_cost_pct' => ['label' => 'Material cost', 'unit' => 'pct', 'your_value' => 39.2, 'network_avg' => 36.4, 'leader_value' => 31.4, 'your_rank' => 7, 'total_count' => 8, 'delta' => 2.8, 'delta_pct' => 7.7,
+        'ranking' => [['label' => 'Magasin Fictif Nord', 'value' => 31.4, 'is_current' => false], ['label' => 'Gosselies', 'value' => 39.2, 'is_current' => true]]],
+    'revenue' => ['label' => 'Revenue', 'unit' => 'currency', 'your_value' => 68043.1, 'network_avg' => 69233.85, 'leader_value' => 81651.72, 'your_rank' => 5, 'total_count' => 8, 'delta' => -1190.75, 'delta_pct' => -1.7,
+        'ranking' => [['label' => 'Magasin Fictif Sud', 'value' => 81651.72, 'is_current' => false]]],
+    'avg_ticket' => ['label' => 'Average ticket', 'unit' => 'currency', 'your_value' => 13.1, 'network_avg' => 12.85, 'leader_value' => 15, 'your_rank' => 3, 'total_count' => 8, 'delta' => 0.25, 'delta_pct' => 1.9, 'ranking' => []],
+    'shop_cost_pct' => ['label' => 'Shop cost', 'unit' => 'pct', 'your_value' => 14.2, 'network_avg' => 14.78, 'leader_value' => 12.9, 'your_rank' => 3, 'total_count' => 8, 'delta' => -0.58, 'delta_pct' => -3.9, 'ranking' => []]]];
+$GLOBALS['rep']['GET /panel/shops/3/insights?year=2026&month=11'] = [200, ['success' => true, 'data' => $ins]];
+$r = lit('reseau', ['mois' => '2026-11']);
+verifie('réseau : l’année et le mois demandés', $GLOBALS['lus'] === ['/panel/shops/3/insights?year=2026&month=11'], json_encode($GLOBALS['lus']));
+verifie('réseau : les mesures dans l’ordre, en français', ($r['ok'] ?? false) && array_column($r['mesures'], 'cle') === ['revenue', 'avg_ticket', 'material_cost_pct', 'shop_cost_pct'] && $r['mesures'][0]['nom'] === 'Chiffre d’affaires' && $r['magasins'] === 8, json_encode($r));
+$j = json_encode($r, JSON_UNESCAPED_UNICODE);
+verifie('réseau : ni le classement ni le nom d’un autre magasin', !str_contains($j, 'Fictif') && !str_contains($j, 'ranking') && !str_contains($j, 'is_current'));
+$x = array_column($r['mesures'], null, 'cle');
+verifie('réseau : un coût au-dessus de la moyenne est moins bien', $x['material_cost_pct']['bas'] && $x['material_cost_pct']['moinsBien'] && !$x['shop_cost_pct']['moinsBien']);
+verifie('réseau : un chiffre sous la moyenne est moins bien', $x['revenue']['moinsBien'] && !$x['avg_ticket']['moinsBien'] && $x['revenue']['unite'] === 'amount');
+verifie('réseau : le rang et l’écart', $x['revenue']['rang'] === 5 && $x['revenue']['sur'] === 8 && $x['revenue']['ecart'] === -1190.75 && $x['revenue']['ecartPct'] === -1.7 && $x['revenue']['leader'] === 81651.72);
+$GLOBALS['rep']['GET /panel/shops/3/insights?year=2026&month=10'] = [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']];
+$r = lit('reseau', ['mois' => '2026-10']);
+verifie('réseau : 422 → pas assez de données, sans erreur', ($r['ok'] ?? false) && $r['insuffisant'] === true && $r['mesures'] === [] && http_response_code() === 200, json_encode($r));
+$r = lit('reseau', ['mois' => $moisProchain]);
+verifie('réseau : mois à venir → 400, rien lu', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$GLOBALS['jeton'] = null;
+$r = lit('reseau', ['mois' => '2026-11']);
+verifie('réseau sans le compte du magasin (le cockpit refusé) : à connecter', !($r['ok'] ?? false) && !empty($r['refus']) && http_response_code() === 403);
+$GLOBALS['jeton'] = 'j';
+
+/** Un mois de `monthly-summary` à la forme du panel (revenue_dashboard.twig), montants FICTIFS. */
+function mv(string $p, float $ca, ?float $net = 0.0, float $b2b = 0.0): array
+{
+    return ['period' => $p, 'total_sales' => $ca, 'total_tax' => round($ca - $ca / 1.06, 2), 'net_income' => $net, 'profit_margin' => $net === null ? null : round($net / ($ca / 1.06) * 100, 1),
+        'transactions_count' => (int) round($ca / 12.5), 'avg_transactions_count' => 130.0, 'avg_ticket_value' => 12.5, 'avg_products_per_transaction' => 2.1,
+        'material_cost' => $net === null ? null : $ca * 0.35, 'material_cost_share' => $net === null ? null : 37.1, 'employee_cost' => $ca * 0.18, 'employee_cost_share' => 18.0,
+        'shop_cost' => $ca * 0.14, 'shop_cost_share' => 14.0, 'waste_cost' => $ca * 0.03, 'waste_cost_share' => 3.0,
+        'b2b_total_sales' => $b2b, 'b2b_transactions_count' => 40, 'b2b_unique_clients_count' => 11, 'webshop_pickup_count' => 50, 'webshop_pickup_sales' => 700.0, 'webshop_delivery_count' => 10, 'webshop_delivery_sales' => 300.0];
+}
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-05'] = [200, ['success' => true, 'data' => [
+    mv('2026-01', 50000, 5000, 4000), mv('2026-02', 40000, null), mv('2026-03', 55000, 6000), mv('2026-05', 60000, 6600)]]];
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-05'] = [200, ['success' => true, 'data' => [mv('2025-01', 45000), mv('2025-03', 55000), mv('2025-04', 52000)]]];
+$r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-05']);
+verifie('efficacité : la période et N-1, de front', ($r['ok'] ?? false) && $GLOBALS['lus'] === ['/shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-05', '/shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-05'], json_encode($GLOBALS['lus']));
+$M = array_column($r['mois'], null, 'mois');
+verifie('efficacité : chaque mois de la période, un mois sans ventes compris', array_keys($M) === ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'] && !empty($M['2026-04']['vide']) && $M['2026-04']['n1'] === 52000.0, json_encode($r['mois']));
+verifie('efficacité : N-1 et Δ', $M['2026-01']['n1'] === 45000.0 && $M['2026-01']['n1Pct'] === 11.1 && $M['2026-03']['n1Pct'] === 0.0 && $M['2026-02']['n1'] === null && $M['2026-02']['n1Pct'] === null);
+verifie('efficacité : Δ sur le mois d’avant (pas après un mois vide)', $M['2026-02']['mmPct'] === -20.0 && $M['2026-01']['mmPct'] === null && $M['2026-05']['mmPct'] === null);
+verifie('efficacité : détail et B2B, webshop', $M['2026-01']['b2b'] === 4000.0 && $M['2026-01']['detail'] === 46000.0 && $M['2026-01']['webRetrait'] === ['n' => 50, 'ca' => 700.0] && $M['2026-01']['webLivraison']['n'] === 10);
+verifie('efficacité : coût matière inconnu → ni matière ni résultat', $M['2026-02']['matiere'] === null && $M['2026-02']['net'] === null && $M['2026-01']['matiere'] === 37.1 && $M['2026-01']['pertes'] === 3.0);
+verifie('efficacité : le total, N-1 sur les mois comparables', $r['total']['ca'] === 205000.0 && $r['total']['n1Pct'] === 5.0 && $r['total']['n1Mois'] === 2 && $r['total']['net'] === null && $r['total']['pertes'] === 3.0, json_encode($r['total']));
+$V = $r['valorisation'];
+// Les mois complets au résultat connu : janvier, mars, mai (février laissé de côté) : 165 000 € → 660 000 € par an ;
+// marge 17 600 ÷ (165 000 ÷ 1,06) ; × 4,5.
+$caHt = 50000 / 1.06 + 55000 / 1.06 + 60000 / 1.06; $tvaArr = (50000 - round(50000 - 50000 / 1.06, 2)) + (55000 - round(55000 - 55000 / 1.06, 2)) + (60000 - round(60000 - 60000 / 1.06, 2));
+verifie('efficacité : la valorisation du panel (× 4,5 ; à 15 %)', $V['ok'] && $V['mois'] === 3 && $V['caAnnuel'] === 660000.0 && $V['cible'] === round(660000 * 0.15 * 4.5, 0)
+    && $V['valeur'] === round(660000 * (17600 / $tvaArr) * 4.5, 0), json_encode($V));
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-02'] = [200, ['success' => true, 'data' => [mv('2026-01', 50000, 5000), mv('2026-02', 40000, 3000)]]];
+$r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-02']);
+verifie('efficacité : moins de trois mois → pas de valorisation ; N-1 illisible → sans', ($r['ok'] ?? false) && !$r['valorisation']['ok'] && $r['valorisation']['mois'] === 2 && $r['n1Lu'] === false && $r['mois'][0]['n1'] === null);
+$r = lit('efficacite', ['du' => '2026-05', 'au' => '2026-01']);
+verifie('efficacité : du après au → 400, rien lu', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('efficacite', ['du' => '2024-01', 'au' => '2026-01']);
+verifie('efficacité : plus de 24 mois → 400', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('efficacite', ['du' => '2026-01', 'au' => $moisProchain]);
+verifie('efficacité : un mois à venir → 400', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('efficacite', []);
+verifie('efficacité : par défaut, cette année jusqu’à ce mois', ($GLOBALS['lus'][0] ?? '') === '/shops/3/statistics/monthly-summary?date_from=' . substr(rptAujourdhui(), 0, 4) . '-01&date_to=' . substr(rptAujourdhui(), 0, 7), json_encode($GLOBALS['lus']));
+$_GET = ['shop' => '3', 'du' => '2026-03', 'au' => '2026-03']; $GLOBALS['lus'] = [];
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-03&date_to=2026-03'] = [200, ['success' => true, 'data' => [['month' => '2026-03'] + mv('2026-03', 55000, 6000)]]];
+$r = rptRoute('GET', '/dashboard/rapports/efficacite');
+verifie('efficacité : la période sous « month » (forme du banc) aussi', ($r['ok'] ?? false) && $r['mois'][0]['ca'] === 55000.0);
+
 echo "Le routeur\n";
 $_GET = ['shop' => '0'];
 verifie('magasin manquant : refusé', !(rptRoute('GET', '/dashboard/rapports/jour')['ok'] ?? false));

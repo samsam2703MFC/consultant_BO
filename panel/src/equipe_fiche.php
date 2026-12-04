@@ -13,6 +13,10 @@ declare(strict_types=1);
  *                                                            jours à noter
  *   POST  /dashboard/equipe/personne/evaluation {shop, id, service, date, note 1..5, mot}   noter ou modifier (upsert)
  *   DELETE /dashboard/equipe/personne/evaluation {shop, id, evaluation}   supprimer une note (04/12/2026)
+ *   GET   /dashboard/equipe/personne/niveaux?shop=&id=      ses postes de carrière et leur niveau, ce que chaque niveau
+ *                                                            demande (compétences par section, exigences) (04/12/2026, lot 4)
+ *   POST  /dashboard/equipe/personne/niveaux {shop, id, poste, niveau | null}   attribuer un niveau, retirer le poste
+ *                                                            (`PUT|DELETE /employees/{id}/positions`, le compte du magasin)
  *   GET   /dashboard/equipe/personne/ventes?shop=&id=       les 12 dernières semaines complètes : vendu, tickets, panier,
  *                                                            pièces par ticket ; l'équipe ; les cibles du réseau
  *
@@ -53,6 +57,10 @@ function eqfRoute(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/dashboard/equipe/personne/evaluation') { return wr_equipe_personne_evaluation(); }
     if ($method === 'DELETE' && $path === '/dashboard/equipe/personne/evaluation') { return wr_equipe_personne_evaluation_supprimer(); }
     if ($method === 'GET' && $path === '/dashboard/equipe/personne/ventes') { return ep_equipe_personne_ventes(); }
+    if ($path === '/dashboard/equipe/personne/niveaux') {
+        if ($method === 'GET') { return ep_equipe_personne_niveaux(); }
+        if ($method === 'POST') { return wr_equipe_personne_niveau(); }
+    }
     return null;
 }
 
@@ -95,6 +103,8 @@ function eqfFiche(array $r, ?array $detail = null): array
     $chiffres = preg_replace('/\D/', '', $tel) ?? '';
     $niveau = static function ($p): ?string {
         if (!is_array($p)) { return null; }
+        // `level_name` : la forme d'un poste attribué (EmployeePosition) ; les autres clés, au cas où.
+        if (is_string($p['level_name'] ?? null) && trim($p['level_name']) !== '') { return trim($p['level_name']); }
         foreach (['level', 'position_level', 'current_level'] as $k) { if (isset($p[$k])) { $n = eqfNomDe($p[$k]); if ($n !== '') { return $n; } if (is_scalar($p[$k])) { return (string) $p[$k]; } } }
         return null;
     };
@@ -327,6 +337,122 @@ function wr_equipe_personne_evaluation_supprimer(): array
     try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Note supprimée pour ' . eqpPersonne($r)['nom'] . ' (service du ' . $e['date'] . ', ' . $e['de'] . '–' . $e['a'] . ')'); }
     catch (Throwable $t) { /* le journal ne bloque pas */ }
     return ['ok' => true] + ep_equipe_personne_evaluations($shop, $id);
+}
+
+/* ── Le poste et le niveau (04/12/2026, lot 4 de la reprise de l'audit E, confort 8 et 9) ─────────────────────────
+ * Ce que montrent « Stanowiska pracownika » et `/employees/{id}/positions` du panel : les postes de carrière de l'app
+ * employés (`GET /positions?app_type=EMPLOYEE&include=levels`), un niveau par poste ; ce que chaque niveau demande
+ * (`GET /position-levels?include=competencies,requirements` : les compétences, rangées par section, et les exigences) ;
+ * ce que la personne a déjà (`GET /employees/{id}?include=competencies,positions`). Attribuer un niveau :
+ * `PUT /employees/{id}/positions {position_id, level_id}` ; retirer le poste : `DELETE /employees/{id}/positions/{p}`.
+ * Écritures nouvelles : le compte TF Buddy du magasin seul, et le bon ; sans réponse, « incertain », rien de rejoué. */
+
+/** Le poste, son niveau et ce que la personne a déjà : {postes: [{id, nom, niveau, niveaux: [{id, nom, ordre, competences, exigences}]}], acquises}. */
+function eqfNiveaux(array $positions, array $niveaux, array $detail): array
+{
+    $acq = [];
+    foreach ((array) ($detail['competencies'] ?? []) as $c) { if (is_array($c) && (int) ($c['id'] ?? 0) > 0) { $acq[(int) $c['id']] = true; } }
+    $assigne = [];
+    foreach ((array) ($detail['positions'] ?? []) as $p) { if (is_array($p) && (int) ($p['id'] ?? 0) > 0) { $assigne[(int) $p['id']] = (int) ($p['level_id'] ?? 0) ?: null; } }
+    $parNiveau = [];
+    foreach ($niveaux as $l) {
+        if (!is_array($l) || (int) ($l['id'] ?? 0) <= 0) { continue; }
+        $comp = [];
+        foreach ((array) ($l['competencies'] ?? []) as $c) {
+            if (!is_array($c) || (int) ($c['id'] ?? 0) <= 0) { continue; }
+            $comp[] = ['id' => (int) $c['id'], 'nom' => eqfNomDe($c) ?: 'Compétence ' . (int) $c['id'],
+                'section' => trim((string) ($c['section_name'] ?? $c['base_section_name'] ?? '')) ?: null, 'acquise' => isset($acq[(int) $c['id']])];
+        }
+        $ex = [];
+        foreach ((array) ($l['requirements'] ?? []) as $q) {
+            $n = is_array($q) ? trim((string) ($q['name'] ?? $q['base_name'] ?? '')) : '';
+            if ($n !== '') { $ex[] = ['nom' => mb_substr($n, 0, 160), 'detail' => mb_substr(trim((string) ($q['description'] ?? $q['base_description'] ?? '')), 0, 300) ?: null]; }
+        }
+        $parNiveau[(int) $l['id']] = ['competences' => $comp, 'exigences' => $ex];
+    }
+    $postes = [];
+    foreach ($positions as $p) {
+        if (!is_array($p) || (int) ($p['id'] ?? 0) <= 0) { continue; }
+        $nv = [];
+        foreach ((array) ($p['levels'] ?? []) as $l) {
+            if (!is_array($l) || (int) ($l['id'] ?? 0) <= 0) { continue; }
+            $nv[] = ['id' => (int) $l['id'], 'nom' => eqfNomDe($l) ?: 'Niveau ' . (int) ($l['level_order'] ?? $l['stage_order'] ?? 0), 'ordre' => (int) ($l['level_order'] ?? $l['stage_order'] ?? 0)]
+                + ($parNiveau[(int) $l['id']] ?? ['competences' => [], 'exigences' => []]);
+        }
+        usort($nv, static fn ($a, $b) => $a['ordre'] <=> $b['ordre'] ?: $a['id'] <=> $b['id']);
+        $postes[] = ['id' => (int) $p['id'], 'nom' => eqfNomDe($p) ?: 'Poste ' . (int) $p['id'], 'niveau' => array_key_exists((int) $p['id'], $assigne) ? $assigne[(int) $p['id']] : false, 'niveaux' => $nv];
+    }
+    // Un poste attribué qui n'est plus dans la liste de l'app employés : montré tel que la fiche le dit.
+    foreach ((array) ($detail['positions'] ?? []) as $p) {
+        if (!is_array($p) || (int) ($p['id'] ?? 0) <= 0 || in_array((int) $p['id'], array_column($postes, 'id'), true)) { continue; }
+        $postes[] = ['id' => (int) $p['id'], 'nom' => eqfNomDe($p) ?: 'Poste ' . (int) $p['id'], 'niveau' => (int) ($p['level_id'] ?? 0) ?: null, 'horsListe' => true,
+            'niveaux' => (int) ($p['level_id'] ?? 0) ? [['id' => (int) $p['level_id'], 'nom' => trim((string) ($p['level_name'] ?? '')) ?: 'Niveau', 'ordre' => (int) ($p['level_order'] ?? 0)] + ($parNiveau[(int) $p['level_id']] ?? ['competences' => [], 'exigences' => []])] : []];
+    }
+    usort($postes, static fn ($a, $b) => (($b['niveau'] !== false) <=> ($a['niveau'] !== false)) ?: strcoll($a['nom'], $b['nom']));
+    return ['postes' => $postes, 'acquises' => count($acq)];
+}
+
+/** Les trois lectures : [positions, niveaux, détail] ou [null, null, null, erreur]. */
+function eqfNiveauxLus(int $id): array
+{
+    // Le compte du magasin d'abord (la fiche d'une personne ne s'ouvre chez TF Buddy qu'au magasin ou à l'administrateur),
+    // puis le cockpit et l'admin de l'ERP pour ce qui manque.
+    $ch = ['pos' => '/positions?app_type=EMPLOYEE&include=levels', 'niv' => '/position-levels?include=competencies,requirements',
+        'emp' => '/employees/' . $id . '?include=competencies,positions'];
+    $r = function_exists('tfaParallele') ? tfaParallele($ch, 25) : array_fill_keys(array_keys($ch), null);
+    $manque = array_filter($ch, static fn ($k) => !is_array($r[$k] ?? null), ARRAY_FILTER_USE_KEY);
+    if ($manque !== []) { foreach (eqpGetParallele($manque, 3) as $k => $v) { if (is_array($v)) { $r[$k] = $v; } } }
+    if (!is_array($r['pos'] ?? null) || !is_array($r['emp'] ?? null)) { return [null, null, null, eqpErreur(502, 'TF Buddy ne rend pas les postes et niveaux')]; }
+    $d = $r['emp'];
+    if (isset($d['data']) && is_array($d['data']) && !array_is_list($d['data'])) { $d = $d['data']; }
+    return [array_values(array_filter(analyseListe($r['pos']), 'is_array')), array_values(array_filter(analyseListe($r['niv'] ?? null), 'is_array')), is_array($d) ? $d : [], null];
+}
+
+/** GET /dashboard/equipe/personne/niveaux?shop=&id= */
+function ep_equipe_personne_niveaux(?int $shop = null, ?int $id = null): array
+{
+    $shop ??= eqpShop(); $id ??= eqfId();
+    if ($shop <= 0 || $id <= 0) { return eqpErreur(400, 'magasin et personne attendus'); }
+    [, $err] = eqfPersonneDuMagasin($shop, $id);
+    if ($err !== null) { return $err; }
+    [$pos, $niv, $d, $e] = eqfNiveauxLus($id);
+    if ($e !== null) { return $e; }
+    return ['ok' => true] + eqfNiveaux($pos, $niv, $d) + ['magasin' => function_exists('tfaAvecMagasin') && tfaAvecMagasin()];
+}
+
+/** POST /dashboard/equipe/personne/niveaux {shop, id, poste, niveau: id | null} — null retire le poste. */
+function wr_equipe_personne_niveau(): array
+{
+    $b = body();
+    $shop = eqpShop($b); $id = eqfId($b);
+    $poste = is_int($b['poste'] ?? null) ? $b['poste'] : 0;
+    $niveau = $b['niveau'] ?? null;
+    if ($shop <= 0 || $id <= 0 || $poste <= 0 || ($niveau !== null && (!is_int($niveau) || $niveau <= 0))) { return eqpErreur(400, 'magasin, personne, poste et niveau attendus'); }
+    if (!function_exists('btqBonMagasin') || !function_exists('tfaMagasin')) { return eqpErreur(503, 'le compte du magasin n’est pas chargé'); }
+    if (($x = btqBonMagasin($shop, 'le poste et le niveau d’une personne')) !== null) { return $x; }
+    [$r, $err] = eqfPersonneDuMagasin($shop, $id);
+    if ($err !== null) { return $err; }
+    if (!eqpPersonne($r)['actif']) { return eqpErreur(422, 'cette personne est désactivée', ['motif' => 'employe_inactif']); }
+    [$pos, $niv, $d, $e] = eqfNiveauxLus($id);
+    if ($e !== null) { return $e; }
+    $N = eqfNiveaux($pos, $niv, $d);
+    $P = null;
+    foreach ($N['postes'] as $p) { if ($p['id'] === $poste) { $P = $p; } }
+    if ($P === null || (!empty($P['horsListe']) && $niveau !== null)) { return eqpErreur(404, 'ce poste n’est pas un poste de l’app employés', ['motif' => 'poste_inconnu']); }
+    if ($niveau !== null && !in_array($niveau, array_column($P['niveaux'], 'id'), true)) { return eqpErreur(422, 'ce niveau n’est pas un niveau de ce poste', ['motif' => 'niveau_inconnu']); }
+    if ($niveau === null ? $P['niveau'] === false : $P['niveau'] === $niveau) { return ['ok' => true, 'inchange' => true] + $N + ['magasin' => true]; }
+    $w = $niveau === null ? tfaMagasin('DELETE', '/employees/' . $id . '/positions/' . $poste) : tfaMagasin('PUT', '/employees/' . $id . '/positions', ['position_id' => $poste, 'level_id' => $niveau]);
+    if ($w === null) { return tfaRefusMagasin('Pour changer le poste et le niveau, connectez le compte TF Buddy du magasin (téléphone, PIN, code SMS).'); }
+    if ((int) $w['code'] === 0) { return eqpErreur(504, 'TF Buddy n’a pas répondu : l’issue est incertaine, relisez la fiche avant de recommencer', ['incertain' => true]); }
+    if (!tfaOk($w)) {
+        if (in_array((int) $w['code'], [401, 403], true)) { return tfaRefusMagasin('TF Buddy refuse ce changement à ce compte : connectez le compte TF Buddy du magasin.') + ['magasinExpire' => (int) $w['code'] === 401]; }
+        return eqpErreur(in_array((int) $w['code'], [404, 409, 422], true) ? (int) $w['code'] : 502, 'TF Buddy a refusé le changement de poste');
+    }
+    $nomNiv = '';
+    foreach ($P['niveaux'] as $l) { if ($l['id'] === $niveau) { $nomNiv = $l['nom']; } }
+    try { journalAdd('Magasin ' . $shop, 'Équipe', null, eqpPersonne($r)['nom'] . ' : ' . $P['nom'] . ($niveau === null ? ' retiré' : ', ' . $nomNiv)); }
+    catch (Throwable $t) { /* le journal ne bloque pas */ }
+    return ['ok' => true] + ep_equipe_personne_niveaux($shop, $id);
 }
 
 /* ── Les ventes : les 12 dernières semaines complètes ─────────────────────────────────────────────────────────── */

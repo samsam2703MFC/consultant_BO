@@ -67,7 +67,8 @@ function bancRglEcrit(string $quoi, $b): void { file_put_contents(sys_get_temp_d
 function bancReglages(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
     $miens = ['/panel/shops/3/order-printer', '/shops/3/product-label-printing/settings', '/shops/3/product-menu-availability', '/shops/3/combined-product-settings', '/shops/3/email-templates'];
-    $vise = in_array($chem, $miens, true) || preg_match('#^/(email-templates/\d+|employees/\d+|panel/billing/[a-z-]+)$#', $chem) === 1;
+    // Les autres personnes que 57 (04/12/2026, lot 4) : l'équipe du banc (personnel_sim.php), lue aussi par le compte du cockpit.
+    $vise = in_array($chem, $miens, true) || preg_match('#^/(email-templates/\d+|employees/57|panel/billing/[a-z-]+)$#', $chem) === 1;
     if (!$vise) { return null; }
     // Les modèles se lisent sans connexion chez TF Buddy (constaté dans sa spécification) ; le reste demande le compte du magasin.
     if (!$magasin && $chem !== '/shops/3/email-templates') { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }

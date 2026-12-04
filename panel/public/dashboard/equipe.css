@@ -874,3 +874,14 @@ button.eqp-sv.rp{box-shadow:inset 0 0 0 1.5px var(--green)}
 .eqp-ab-ext .input{padding:6px 9px;font-size:13px;width:160px}
 .eqp-ab-ext em{font-style:normal;font-size:11.5px;color:var(--muted);padding-bottom:8px}
 @media (max-width:860px){.eqp-ab-ms{grid-template-columns:1fr 1fr}}
+/* Compétences et postes : le poste de carrière et son niveau (04/12/2026, lot 4 de la reprise de l'audit E) */
+.eqp-fp-lv{font-size:12px;line-height:1.55;margin:2px 0 6px}
+.eqp-fp-lv .eqp-note,.eqp-fp-lv.eqp-note{margin:0}
+.eqp-fp-sec{font-size:12px;line-height:1.55}
+.eqp-fp-sec-n{color:var(--muted)}
+.eqp-fp-manque{color:var(--stop)}
+.eqp-fp-nvt{width:100%;border-collapse:collapse;font-size:12.5px}
+.eqp-fp-nvt th{text-align:left;font-weight:500;color:var(--muted);padding:4px 6px}
+.eqp-fp-nvt td{padding:4px 6px;border-top:1px solid var(--line, #ece7df)}
+.eqp-fp-nvt select{min-width:180px}
+.eqp-fp-nva{display:flex;gap:8px;margin-top:10px}

@@ -54,6 +54,60 @@ function bancRptObjectifs(int $an, int $mois): array
     ];
 }
 
+/**
+ * Un mois de `monthly-summary` avec les chiffres de l'efficacité des ventes (04/12/2026, lot 4 : la forme du panel,
+ * `revenue_dashboard.twig`) ; le mois en cours au prorata de ses jours. Montants FICTIFS.
+ */
+function bancRptMoisVentes(string $mo): array
+{
+    $ce = date('Y-m'); $part = $mo === $ce ? max(1, (int) date('j')) / (int) date('t') : 1.0;
+    $saison = [0.86, 0.88, 0.97, 1.02, 1.05, 1.0, 0.9, 0.84, 1.0, 1.04, 1.06, 1.22][(int) substr($mo, 5, 2) - 1];
+    $an = (int) substr($mo, 0, 4) - 2024;
+    $ca = round((52000 + bancRptN($mo . 'ca', 0, 9000)) * $saison * (1 + 0.05 * $an) * $part, 2);
+    $tva = round($ca - $ca / 1.06, 2); $ht = $ca - $tva;
+    $tk = (int) round($ca / (12.2 + bancRptN($mo . 'pn', 0, 18) / 10));
+    $b2b = round($ca * (0.06 + bancRptN($mo . 'b', 0, 6) / 100), 2);
+    $mat = round($ht * (0.37 + bancRptN($mo . 'm', 0, 6) / 100), 2); $emp = round($ht * (0.17 + bancRptN($mo . 'e', 0, 5) / 100), 2);
+    $sh = round($ht * 0.29, 2); $ws = round($ca * (0.018 + bancRptN($mo . 'w', 0, 30) / 1000), 2);
+    $net = round($ht - $mat - $emp - $sh - $ws, 2);
+    $jours = $mo === $ce ? (int) date('j') : (int) (new DateTimeImmutable($mo . '-01'))->format('t');
+    $inc = $mo === '2026-02';   // un mois au coût matière incomplet (une recette sans coût) : « — », comme au panel
+    return ['month' => $mo, 'period' => $mo, 'total_sales' => $ca, 'total_tax' => $tva, 'net_income' => $inc ? null : $net, 'profit_margin' => $inc ? null : round($net / $ht * 100, 1),
+        'transactions_count' => $tk, 'avg_transactions_count' => round($tk / $jours, 1), 'avg_ticket_value' => round($ca / max(1, $tk), 2), 'avg_products_per_transaction' => 1.8 + bancRptN($mo . 'pp', 0, 9) / 10,
+        'material_cost' => $inc ? null : $mat, 'material_cost_share' => $inc ? null : round($mat / $ht * 100, 1), 'employee_cost' => $emp, 'employee_cost_share' => round($emp / $ca * 100, 1),
+        'shop_cost' => $sh, 'shop_cost_share' => round($sh / $ca * 100, 1), 'waste_cost' => $ws, 'waste_cost_share' => round($ws / $ca * 100, 1),
+        'b2b_total_sales' => $b2b, 'b2b_transactions_count' => (int) round($b2b / 38), 'b2b_unique_clients_count' => 9 + bancRptN($mo . 'bc', 0, 12),
+        'webshop_pickup_count' => (int) round(40 * $part) + bancRptN($mo . 'wp', 0, 30), 'webshop_pickup_sales' => round((620 + bancRptN($mo . 'wps', 0, 400)) * $part, 2),
+        'webshop_delivery_count' => (int) round(12 * $part) + bancRptN($mo . 'wd', 0, 10), 'webshop_delivery_sales' => round((310 + bancRptN($mo . 'wds', 0, 300)) * $part, 2)];
+}
+
+/**
+ * La comparaison des magasins (`/panel/shops/{s}/insights`, 04/12/2026, lot 4) : neuf mesures, le classement avec le nom
+ * de magasins FICTIFS (il ne doit pas sortir du cockpit). Avant juin 2025 : moins de trois magasins, 422.
+ */
+function bancRptInsights(int $an, int $mois): ?array
+{
+    if (sprintf('%04d-%02d', $an, $mois) < '2025-06') { return null; }
+    $k = $an . '-' . $mois; $V = bancRptMoisVentes(sprintf('%04d-%02d', $an, $mois));
+    $noms = ['Magasin Fictif Nord', 'Magasin Fictif Sud', 'Magasin Fictif Est', 'Magasin Fictif Ouest', 'Magasin Fictif Centre', 'Magasin Fictif Gare', 'Magasin Fictif Parc'];
+    $def = ['revenue' => ['Revenue', 'currency', (float) $V['total_sales'], false], 'transactions_count' => ['Transactions', 'count', (float) $V['transactions_count'], false],
+        'avg_ticket' => ['Average ticket', 'currency', (float) $V['avg_ticket_value'], false], 'b2b_clients_count' => ['B2B clients', 'count', (float) $V['b2b_unique_clients_count'], false],
+        'net_margin_pct' => ['Net margin', 'pct', 9.4, false], 'material_cost_pct' => ['Material cost', 'pct', 39.2, true], 'employee_cost_pct' => ['Employee cost', 'pct', (float) $V['employee_cost_share'], true],
+        'shop_cost_pct' => ['Shop cost', 'pct', (float) $V['shop_cost_share'], true], 'waste_pct' => ['Waste', 'pct', (float) $V['waste_cost_share'], true]];
+    $M = [];
+    foreach ($def as $cle => [$lab, $u, $moi, $bas]) {
+        $vals = [];
+        foreach ($noms as $i => $n) { $vals[] = ['label' => $n, 'value' => round($moi * (0.8 + bancRptN($k . $cle . $i, 0, 40) / 100), $u === 'count' ? 0 : 2), 'is_current' => false]; }
+        $vals[] = ['label' => 'Gosselies (fictif)', 'value' => round($moi, 2), 'is_current' => true];
+        usort($vals, static fn ($a, $b) => $bas ? $a['value'] <=> $b['value'] : $b['value'] <=> $a['value']);
+        $rang = 1 + (int) array_search(true, array_column($vals, 'is_current'), true);
+        $moy = round(array_sum(array_column($vals, 'value')) / count($vals), 2);
+        $M[$cle] = ['label' => $lab, 'unit' => $u, 'your_value' => round($moi, 2), 'network_avg' => $moy, 'leader_value' => $vals[0]['value'], 'your_rank' => $rang,
+            'total_count' => count($vals), 'delta' => round($moi - $moy, 2), 'delta_pct' => $moy ? round(($moi - $moy) / abs($moy) * 100, 1) : null, 'ranking' => $vals];
+    }
+    return ['period' => sprintf('%04d-%02d', $an, $mois), 'shop_count' => count($noms) + 1, 'metrics' => $M];
+}
+
 /** Le TF Buddy simulé des rapports et des objectifs : [code, corps] ou null si la route n'est pas la sienne. */
 function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
@@ -78,13 +132,31 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         return [200, ['success' => true, 'data' => $H]];
     }
     if ($chem === '/shops/3/statistics/monthly-summary') {
-        $mo = (string) ($Q['date_from'] ?? date('Y-m'));
-        return [200, ['success' => true, 'data' => [['month' => $mo] + bancRptResume($mo, 26.0)]]];
+        // Chaque mois de la période jusqu'à celui-ci (04/12/2026, lot 4 : la période et N-1 de l'efficacité des ventes).
+        $mo = (string) ($Q['date_from'] ?? date('Y-m')); $fin = min((string) ($Q['date_to'] ?? $mo), date('Y-m'));
+        $L = [];
+        for ($x = $mo, $i = 0; $x <= $fin && $i < 60; $x = (new DateTimeImmutable($x . '-01'))->modify('+1 month')->format('Y-m'), $i++) { $L[] = bancRptMoisVentes($x) + bancRptResume($x, 26.0); }
+        return [200, ['success' => true, 'data' => $L]];
+    }
+    if ($chem === '/panel/shops/3/insights') {
+        $I = bancRptInsights((int) ($Q['year'] ?? date('Y')), (int) ($Q['month'] ?? date('n')));
+        return $I === null ? [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']] : [200, ['success' => true, 'data' => $I]];
     }
     if ($chem === '/shops/3/reports/sales/original-period-later-corrections') {
-        $du = (string) ($Q['date_from'] ?? date('Y-m-01'));
+        $du = (string) ($Q['date_from'] ?? date('Y-m-01')); $au = (string) ($Q['date_to'] ?? date('Y-m-t'));
         $it = [];
-        foreach ([[4, 9, -6.9, 0], [12, 16, -12.4, 12.4], [21, 27, -3.5, 0]] as $i => [$jv, $jc, $cree, $annul]) {
+        // Les corrections de la caisse simulée faites un autre jour que la vente (04/12/2026, lot 4 : le lien mène à elles).
+        if (function_exists('bancCaiEtat')) {
+            foreach (bancCaiEtat()['corrections'] as $c) {
+                $v = (string) $c['jour']; $k = substr((string) $c['created_at'], 0, 10);
+                if ($k <= $v || $v < $du || $v > $au) { continue; }
+                $g = -round(array_sum(array_map(static fn ($l) => (float) $l['gross'] * (float) $l['quantity'], $c['items'])), 2);
+                $a = $c['status'] === 'CANCELLED' ? -$g : 0.0;
+                $it[] = ['id' => (int) $c['id'], 'number' => $c['correction_number'], 'ticket_key' => bancCaiCorrection($c, false)['original_ticket_key'] ?? null, 'sale_date' => $v, 'correction_date' => $k,
+                    'cancellation_date' => $a ? $k : null, 'created_effect' => ['gross' => $g], 'cancelled_reversal' => ['gross' => $a], 'current_analytic_effect' => ['gross' => round($g + $a, 2)]];
+            }
+        }
+        foreach ($it ? [] : [[4, 9, -6.9, 0], [12, 16, -12.4, 12.4], [21, 27, -3.5, 0]] as $i => [$jv, $jc, $cree, $annul]) {
             $v = substr($du, 0, 8) . sprintf('%02d', $jv); $c = substr($du, 0, 8) . sprintf('%02d', $jc);
             if ($c > date('Y-m-d')) { continue; }
             $it[] = ['id' => 880 + $i, 'number' => 'KOR/' . substr($du, 0, 4) . '/' . (880 + $i), 'ticket_key' => 'T-3-' . (51200 + 37 * $i), 'sale_date' => $v, 'correction_date' => $c,
