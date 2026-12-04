@@ -238,6 +238,23 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
   ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les liens Instagram et Facebook qu'on lui partage** (04/12/2026, Sam : « rajouter dans les attributs du community
+  manager agent : Faudrait mettre une option de pouvoir lui partager des liens Instagram ou fb ») : outil `lire_lien_social`
+  (`src/facebook.php`, fonction `facebook` « Posts Facebook et affiches »). Un post à imiter (« fais-en un comme ça »), à
+  commenter, un concurrent : le lien collé est vérifié AVANT tout appel (`tr_lien_social_valide` : http ou https, hôtes de
+  `TR_LIENS_SOCIAUX_HOTES` seulement, instagram.com, www.instagram.com, facebook.com, www.facebook.com, m.facebook.com,
+  fb.watch, fb.com ; ni identifiant ni port ; « https:// » ajouté s'il manque), puis lu par le module Social
+  (`GET /integration/liens?url=`, dépôt marketing, au même jeton que les autres appels de `tr_social`) : `lien` (réseau, genre
+  post / reel / page / autre, auteur, texte, titre, `lu` oembed / og / rien) et `analyse` (sujet, ton, mise en page, idée) ;
+  422 pour un lien que le module refuse, 502 s'il est illisible. Claude reçoit le texte (à ne JAMAIS recopier) et l'analyse,
+  pas l'adresse de l'image de l'autre compte (jamais reprise) ; sur demande, il propose un post à la manière de L'Atelier By,
+  au design system (`modele_visuel`, `essayer_visuel`, `preparer_post_facebook`). Le community manager le sait : une ligne de
+  `TR_FICHE_COMPETENCES` (sa fiche fait 4 300 caractères dans une question, 5 500 avec son rapport, coupe à 6 000) et son rôle
+  (`TR_ROLES` : « liens Instagram ou Facebook partagés »). Une question qui contient un tel lien va à lui tout de suite
+  (`TR_LIEN_SOCIAL_RE`, dans `tr_role_devine` avant les mots des autres postes : une adresse en /photos/ partait chez
+  l'assistant technique, fb.watch et fb.com chez personne). Une fiche déjà réécrite au back office garde sa version : la
+  ligne s'y ajoute par l'onglet « Ce qu'il sait faire » ou par `poste_savoir_faire`. Test : `e2e_trooper.php` (faux module
+  `tests/faux_social.php`, route `/integration/liens`).
 - **Les modèles de « Créer un post »** (04/12/2026, Sam : « faire dessiner les styles des modèles par le serveur » et « ajouter
   un champ `modele` à `POST /integration/posts` ») : outil `modeles_post` (`GET /integration/modeles`, et avec `magasin` le
   catalogue du magasin, `GET /integration/catalogue`) ; `preparer_post_facebook` accepte `modele` et ses champs (`produit`,

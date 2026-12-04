@@ -561,3 +561,4 @@
 2026-12-04T18:53:54Z Troop : le jeton de service lu sans session (le community manager des boutiques refusait le module Social)
 2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)
 2026-12-04T19:19:30Z Vendre › Offres : le Spécialiste vente de Troop (envoi de l'offre e-mail + SMS, relances SMS à J+3 et e-mail à J+7, à appeler, réponses préparées ; éteint par défaut ; remplace la règle « Relance d'une offre sans réponse »)
+2026-12-04T19:22:53Z Troop : le community manager lit les liens Instagram et Facebook partagés (lire_lien_social, GET /integration/liens) ; design system §14, le carrousel bilan
