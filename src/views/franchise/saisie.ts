@@ -1,4 +1,4 @@
-import { addDays, d2, iso, langues, media, pad, remplir } from '../../lib/franchise/store'
+import { addDays, d2, datesPeriode, finPeriode, iso, langues, media, pad, remplir } from '../../lib/franchise/store'
 import type { EtatFranchise, Modele, Produit, SaisiePost } from '../../lib/franchise/store'
 import { control, fill, vars } from '../../lib/franchise/visuel'
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
@@ -62,7 +62,8 @@ export interface Saisie {
   tel: boolean
   format: Format
   rec: string
-  recN: number
+  /** La dernière date d'une série (« entre le … et le … ») ; vide : la fin du mois en cours. */
+  au: string
   wz: Etape
   apiOffre: OffreActive | null
   /** Réglages du visuel par-dessus celui du modèle ; textes par langue ; zoom et cadrage de la photo. */
@@ -152,7 +153,7 @@ export function initiale(e: EtatFranchise): Saisie {
     tel: false,
     format: 'post',
     rec: 'une',
-    recN: 4,
+    au: '',
     wz: 'modele',
     apiOffre: null,
     vo: {},
@@ -243,7 +244,7 @@ export function corpsDe(etat: EtatFranchise, t: Modele | null, s: Saisie): Saisi
     // Promotion ou formule de TFBuddy : le serveur la relit (jamais prise telle quelle).
     offre: ao ? (ao.genre === 'formule' ? { genre: 'formule', nom: ao.nom } : { genre: 'promotion', id: ao.id, nom: ao.nom, du: ao.du, au: ao.au }) : null,
     format: s.format || 'post',
-    recurrence: s.rec && s.rec !== 'une' ? { freq: s.rec, n: Number(s.recN) || 2 } : null,
+    recurrence: s.rec && s.rec !== 'une' ? { freq: s.rec, n: datesPeriode(s.date, s.rec, finPeriode(etat, s.date, s.au, ao?.au)).length } : null,
   }
 }
 

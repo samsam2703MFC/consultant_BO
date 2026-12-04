@@ -800,6 +800,14 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   prévu sur sa Page (posts de l'espace, publications lues chez Meta), avec une alerte à
   moins de 2 h d'un autre post.
 - Démonstration : `/social_franchisee/?demo=1`.
+- **Trooper, le community manager** (04/12/2026, `src/trooper.php`) : « Créer un post » s'ouvre sur lui quand le modèle
+  du réseau `fp-trooper` (« Avec Trooper », posé une fois par `sfSeed`) est ouvert. Il propose les posts de la semaine
+  depuis les gammes de saison de la boutique (périodes de TF Buddy), les promotions du réseau, les opérations, la caisse
+  du mois dernier et le calendrier ; il écrit les textes (IA si configurée, sinon textes simples), lit les liens Instagram
+  ou Facebook que la boutique lui partage, et l'écran dessine tous les visuels (ses modèles, le visuel des posts du
+  réseau, les gabarits chiffre) et l'affiche A4. Le post part par `POST /franchise/posts` avec `fp-trooper` : toutes les
+  règles ci-dessus, un texte par date pour une série. Routes : `docs/API_REGISTRY.md` §16 ; Troop lit les liens par
+  `GET /integration/liens`.
 
 ## Transport dans l'ERP
 

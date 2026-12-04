@@ -47,6 +47,7 @@ require_once __DIR__ . '/plan.php';
 require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
+require_once __DIR__ . '/trooper.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -78,6 +79,8 @@ function socRoute(string $method, string $path): array
     }
     // Les posts Facebook de Troop, l'assistant du PDG (29/11/2026, src/troop.php) : au jeton de service.
     if (($r = socTroopRoute($method, $path)) !== null) { return $r; }
+    // Un lien Instagram ou Facebook partagé à Troop : lu et analysé ici (04/12/2026, src/trooper.php), aux mêmes jetons.
+    if (($r = socTrIntegrationRoute($method, $path)) !== null) { return $r; }
     if ($path === '/webhook') {
         socInstall();
         if ($method === 'GET') { return [200, socWebhookVerif()]; }

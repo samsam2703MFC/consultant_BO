@@ -5,6 +5,8 @@ import './publier.css'
 import {
   DAYS,
   addDays,
+  datesPeriode,
+  finPeriode,
   aValider,
   check,
   creerPost,
@@ -27,6 +29,7 @@ import { champsDe, corpsDe, creneauDuJour, estFixe, initiale, param, photoModeDe
 import AssistantCM from './AssistantCM'
 import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
+import TrooperPost from './TrooperPost'
 import Erreur from '../../components/Erreur'
 
 export interface PublierViewProps {
@@ -106,12 +109,23 @@ function lirePhoto(file: File | undefined): Promise<string | null> {
  */
 export default function PublierView(props: PublierViewProps = {}) {
   const { etat, erreur, chargement } = useFranchise()
+  // Trois façons de préparer un post (04/12/2026, Sam : « les deux ») : « Avec Trooper » (ses propositions, tous les
+  // visuels, le carrousel), ouvert quand le réseau a ouvert son modèle ; « Planifier la semaine » (le community manager
+  // qui propose un post par jour choisi) ; « Moi-même » (le pas-à-pas, sans le modèle de Trooper). Une adresse qui demande
+  // un modèle, une promotion, un jour ou `mode=moi` ouvre le pas-à-pas ; `mode=semaine`, la planification.
+  const [mode, setMode] = useState<'trooper' | 'semaine' | 'moi' | null>(null)
+  const classique = useMemo(() => (etat ? { ...etat, templates: etat.templates.filter((t) => !t.trooper) } : null), [etat])
   if (chargement === 'attente') return <p className="muted">Lecture de votre espace…</p>
-  if (!etat) return <Erreur>{erreur || 'Chargement impossible.'}</Erreur>
-  return <Publier etat={etat} props={props} />
+  if (!etat || !classique) return <Erreur>{erreur || 'Chargement impossible.'}</Erreur>
+  const tr = etat.templates.find((t) => t.trooper && t.active !== false) ?? null
+  const precis = !!(param('template') || param('promo') || param('date'))
+  const m = mode ?? (param('mode') === 'moi' || precis ? 'moi' : param('mode') === 'semaine' || !tr ? 'semaine' : 'trooper')
+  if (m === 'trooper' && tr)
+    return <TrooperPost etat={etat} modele={tr} onMoiMeme={() => setMode('moi')} onSemaine={() => setMode('semaine')} onCalendrier={props.onCalendrier} />
+  return <Publier etat={classique} props={props} depart={m === 'moi' ? 'moi' : 'semaine'} onTrooper={tr ? () => setMode('trooper') : undefined} />
 }
 
-function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps }) {
+function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; props: PublierViewProps; depart: 'semaine' | 'moi'; onTrooper?: () => void }) {
   const r = etat.rules
   const [s, setS] = useState<Saisie>(() => initiale(etat))
   const [errors, setErrors] = useState<string[]>([])
@@ -125,7 +139,7 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const visuel = useRef<VisuelHandle>(null)
   // Le community manager de Troop (04/12/2026), ou le pas-à-pas ; venu d'un jour du calendrier, d'un modèle ou d'une
   // promotion précis, l'écran s'ouvre sur le pas-à-pas.
-  const [avecCm, setAvecCm] = useState(() => !param('template') && !param('date') && !param('promo'))
+  const [avecCm, setAvecCm] = useState(depart === 'semaine')
   // « Modifier » une proposition du community manager : le pas-à-pas la reprend, puis la lui rend.
   const [edition, setEdition] = useState<{ date: string; rendre: (x: Saisie) => void } | null>(null)
   const versCalendrier = () => (props.onCalendrier ? props.onCalendrier('') : window.location.assign(lienFranchise('cal')))
@@ -298,27 +312,33 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const eyebrow = `Publier · L’Atelier By ${etat.shop.name}`
   const titre = s.filter === 'promo' ? 'Nouvelle promotion' : 'Créer un post'
   const tete = (
-    <header className="fpub__tete">
-      <span className="fpub__etiquette">{eyebrow}</span>
-      <h1>{titre}</h1>
+    <header className="fpub__tete fpub__tete--choix">
+      <div className="fpub__tete-txt">
+        <span className="fpub__etiquette">{eyebrow}</span>
+        <h1>{titre}</h1>
+      </div>
+      <div className="seg" role="group" aria-label="Qui prépare le post">
+        {onTrooper ? (
+          <button type="button" onClick={onTrooper}>
+            Avec Trooper
+          </button>
+        ) : null}
+        <button type="button" className={avecCm ? 'is-on' : ''} aria-pressed={avecCm} onClick={() => setAvecCm(true)}>
+          Planifier la semaine
+        </button>
+        <button
+          type="button"
+          className={avecCm ? '' : 'is-on'}
+          aria-pressed={!avecCm}
+          onClick={() => {
+            setAvecCm(false)
+            setEdition(null)
+          }}
+        >
+          Moi-même
+        </button>
+      </div>
     </header>
-  )
-  const modes = (
-    <div className="seg fcm__modes" role="tablist">
-      <button type="button" className={avecCm ? 'is-on' : ''} onClick={() => setAvecCm(true)}>
-        Avec le community manager
-      </button>
-      <button
-        type="button"
-        className={avecCm ? '' : 'is-on'}
-        onClick={() => {
-          setAvecCm(false)
-          setEdition(null)
-        }}
-      >
-        Moi-même, pas à pas
-      </button>
-    </div>
   )
   // Gardé monté pendant qu'on modifie une de ses propositions : ses autres propositions restent.
   const assistant = (
@@ -425,8 +445,17 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const storyOff = r.story === false
   const max = Number(r.recurrenceMax) || 0
   const recOn = max >= 2 && s.rec && s.rec !== 'une'
-  const recN = Math.max(2, Math.min(max || 2, Number(s.recN) || 2))
-  const D = recOn ? serieDates(etat, { ...corps(), recurrence: { freq: s.rec, n: recN } }) : []
+  // Entre le … et le … : par défaut jusqu'à la fin du mois en cours (ou de la promotion du réseau, si elle finit avant).
+  const jusqua = finPeriode(etat, s.date, s.au, ao?.au)
+  const nSerie = recOn ? datesPeriode(s.date, s.rec, jusqua).length : 0
+  const D = recOn && nSerie >= 2 && nSerie <= max ? serieDates(etat, { ...corps(), recurrence: { freq: s.rec, n: nSerie } }) : []
+  const avisSerie = !recOn
+    ? ''
+    : nSerie < 2
+      ? 'Une seule date dans cette période : allongez-la, ou publiez une fois.'
+      : nSerie > max
+        ? `Le réseau permet ${max} posts au plus dans une série : raccourcissez la période (${nSerie} dates).`
+        : ''
   const ko = D.filter((x) => !x.ok)
   const formatNote = {
     post: `Le post part dans le fil de votre Page${vaSurIg ? ' et d’Instagram' : ''}, avec son texte et son lien.`,
@@ -532,7 +561,6 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
       {tete}
       {alerteQuota}
       {kitBloc}
-      {modes}
       {assistant}
       {avecCm ? null : (
         <>
@@ -976,16 +1004,22 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
                         ] as [string, string][]
                       ).map(([kk, label]) => {
                         const dis = kk !== 'une' && !!t.period
-                        return puce((s.rec || 'une') === kk, label, () => !dis && S({ rec: kk, recN }), dis, dis ? 'Une promotion datée ne se répète pas.' : '')
+                        return puce((s.rec || 'une') === kk, label, () => !dis && S({ rec: kk }), dis, dis ? 'Une promotion datée ne se répète pas.' : '')
                       })}
-                      {recOn ? (
-                        <label className="fpub__inline">
-                          <input type="number" className="fpub__champ fpub__champ--court" min={2} max={max} value={recN} onChange={(e) => S({ recN: Math.max(2, Math.min(max, Number(e.target.value) || 2)) })} />
-                          fois · au plus {max}
-                        </label>
-                      ) : null}
                     </div>
                     {recOn ? (
+                      <div className="fpub__inline">
+                        <span>Entre le</span>
+                        <input type="date" className="fpub__champ" aria-label="Première date" min={minDate} max={maxDate} value={s.date} onChange={(e) => S({ date: e.target.value })} />
+                        <span>et le</span>
+                        <input type="date" className="fpub__champ" aria-label="Dernière date" min={s.date} max={maxDate} value={jusqua} onChange={(e) => S({ au: e.target.value })} />
+                        <span className="muted">
+                          {nSerie} post{nSerie > 1 ? 's' : ''} · au plus {max}
+                        </span>
+                      </div>
+                    ) : null}
+                    {avisSerie ? <span className="fpub__petit is-ko">{avisSerie}</span> : null}
+                    {recOn && !avisSerie ? (
                       <>
                         <div className="fpub__puces">
                           {D.map((x) => (
@@ -997,7 +1031,7 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
                         </div>
                         <span className={`fpub__petit${ko.length ? ' is-ko' : ' muted'}`}>
                           {ko.length
-                            ? `${ko.length} date(s) hors des règles du réseau (survolez-les) : changez la date, la répétition ou le nombre de fois.`
+                            ? `${ko.length} date(s) hors des règles du réseau (survolez-les) : changez la période ou la répétition.`
                             : `${D.length} posts, du ${dShort(D[0]?.date ?? s.date)} au ${dShort(D[D.length - 1]?.date ?? s.date)} à ${s.time}. Chaque date est un post à part : vous pourrez en annuler une, ou toute la série, depuis le calendrier.${val ? ' Le réseau valide chaque date.' : ''}`}
                         </span>
                       </>

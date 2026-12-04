@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Gabarits — carrousel bilan (L'Atelier By)</title>
+<!--
+  Gabarits du carrousel « bilan » (DESIGN_SYSTEM.md §14) : 7 gabarits, 1080 × 1350 (Instagram 4:5).
+  Le contenu est dans CARROUSEL, plus bas : on change les textes, les chiffres et les photos, pas la mise en page.
+  Ouvrir par un serveur local (les illustrations sont des masques CSS, refusés en file://) :
+    python3 -m http.server 8080   (à la racine du dépôt)   →   /docs/design-system/carrousel-bilan/gabarits.html
+  ?slide=N affiche la seule diapositive N à sa taille réelle (c'est ce qu'exporte exporter.mjs).
+-->
+<style>
+  /* Polices de la marque, sous des noms à part comme dans le Studio visuel (StudioVisuel.css). */
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Light.otf') format('opentype'); font-weight: 300; font-display: block; }
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Regular_New.otf') format('opentype'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Medium.otf') format('opentype'); font-weight: 500; font-display: block; }
+  @font-face { font-family: 'Studio Vank'; src: url('../../../public/fonts/GC_Vank.ttf') format('truetype'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'Studio Playwrite'; src: url('../../../public/fonts/PlaywriteDEVA-Regular.ttf') format('truetype'); font-weight: 400; font-display: block; }
+
+  :root {
+    /* Fonds du Studio (studio-ds.ts › FONDS) */
+    --ruby: #8D1D2C;
+    --ruby-fonce: #6f1622;
+    --creme: #F5EFE4;
+    --beige: #EAE4DC;
+    --abricot: #F2C9A0;
+    --noir: #232220;
+    --popup: #78554B;
+    --marge: 64px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1a1817; font-family: 'Studio Gotham', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  /* ---------- Planche d'aperçu (les 8 diapositives côte à côte) ---------- */
+  .planche { padding: 40px 48px 56px; }
+  .planche__tete { display: flex; justify-content: space-between; align-items: baseline; color: var(--creme); margin-bottom: 26px; }
+  .planche__titre { font: 400 64px/1 'Studio Vank'; letter-spacing: .01em; }
+  .planche__sous { font: 500 20px/1 'Studio Gotham'; letter-spacing: .14em; text-transform: uppercase; color: var(--abricot); }
+  .planche__grille { display: grid; grid-template-columns: repeat(4, 324px); gap: 16px; }
+  .planche__case { width: 324px; height: 405px; overflow: hidden; position: relative; }
+  .planche__case > .diapo { transform: scale(.3); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+  .seule { padding: 0; }
+
+  /* ---------- Une diapositive ---------- */
+  .diapo { position: relative; width: 1080px; height: 1350px; overflow: hidden; color: var(--creme); }
+  .diapo--creme { background: var(--creme); color: var(--ruby); }
+  .diapo--ruby { background: var(--ruby); color: var(--creme); }
+  .diapo--noir { background: var(--noir); color: var(--creme); }
+  .diapo--abricot { background: var(--abricot); color: var(--noir); }
+
+  /* Surtitre et compteur : Gotham Medium en capitales espacées */
+  .surtitre { position: absolute; left: var(--marge); right: var(--marge); display: flex; justify-content: space-between;
+    font: 500 21px/1 'Studio Gotham'; letter-spacing: .14em; text-transform: uppercase; z-index: 5; }
+  .surtitre--haut { top: 56px; }
+  .surtitre--bas { bottom: 52px; }
+  .surtitre .n { font-variant-numeric: tabular-nums; letter-spacing: .1em; }
+
+  /* Titres : Vank, capitales, interligne serré ; la couleur vient du fond ou d'une classe de couleur */
+  .vank { font-family: 'Studio Vank', 'Studio Gotham', sans-serif; font-weight: 400; text-transform: uppercase; line-height: .86; letter-spacing: .005em; margin: 0; }
+  .c-ruby { color: var(--ruby); } .c-creme { color: var(--creme); } .c-abricot { color: var(--abricot); } .c-noir { color: var(--noir); }
+
+  /* Illustration au trait du design system, recolorée par masque (comme le logo recoloré du Studio) */
+  .trait { position: absolute; background: var(--t, var(--abricot)); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+
+  /* Photos : pleine largeur, coupées en biais ; encart encadré ; produit détouré */
+  .photo { position: absolute; background: #2b2724 center / cover no-repeat; }
+  .encart { position: absolute; border: 14px solid var(--creme); background: #2b2724 center / cover no-repeat; }
+  .produit { position: absolute; object-fit: contain; }
+
+  /* Aplats coupés en biais (pente ~5°) */
+  .aplat { position: absolute; }
+
+  /* Étiquette (jamais de pilule : rectangle aux coins de 8 px) */
+  .etiquette { position: absolute; border-radius: 8px; padding: 18px 28px 20px; }
+  .script { font-family: 'Studio Playwrite', 'Studio Gotham', cursive; font-weight: 400; line-height: 1.5; }
+
+  /* Classement */
+  .rang { position: absolute; left: var(--marge); display: flex; align-items: center; gap: 34px; }
+  .rang__n { width: 96px; height: 104px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font: 400 84px/1 'Studio Vank'; transform: rotate(-4deg); }
+  .rang__n--1 { background: var(--creme); color: var(--ruby); }
+  .rang__n--2, .rang__n--3 { background: var(--ruby-fonce); color: var(--creme); }
+  .rang__v { font: 400 122px/.9 'Studio Vank'; }
+  .rang__l { font: 400 31px/1.2 'Studio Gotham'; margin-top: 8px; }
+
+  .logo { position: absolute; background: var(--t, var(--creme)); -webkit-mask: url('../../../public/img/logo-white.png') center / contain no-repeat; mask: url('../../../public/img/logo-white.png') center / contain no-repeat; aspect-ratio: 708 / 121; }
+</style>
+</head>
+<body>
+<div id="racine"></div>
+<script>
+/*
+ * Le contenu du carrousel. Données de Halle 2026 : celles du carrousel de référence (export de caisse du
+ * 16/02 au 03/12/2026). Photos : produits du webshop TF Buddy (détourés), boutique de Halle (contrôles de tâches).
+ */
+const P = 'assets/photos/'
+const I = 'assets/illus/'
+const CARROUSEL = {
+  titre: 'Halle op repeat',
+  sous: 'L’Atelier by Halle  /  2026',
+  diapos: [
+    { gabarit: 'couverture', surtitre: ['L’Atelier by / Halle'], titre: ['Halle', 'op repeat'], annee: '2026',
+      etiquette: 'Ons eerste jaar', photo: P + 'halle-1206.jpg', cadrage: '50% 62%' },
+    { gabarit: 'photo-titre', ton: 'ruby', bas: ['Februari 2026 / De eerste dagen'], titre: ['Hier begon', 'het.'],
+      photo: P + 'halle-1209.jpg', cadrage: '50% 40%', encart: P + 'halle-1214.jpg', trait: 'baguette' },
+    { gabarit: 'duo-produit', surtitre: ['Juli 2026 / Welcome back'], titre: ['Koffie.', 'Croissant.'], fin: 'Klaar.',
+      produit: P + 'produit-croissant.webp' },
+    { gabarit: 'question-chiffre', surtitre: ['L’Atelier by / Halle'], question: ['Croissant of', 'chocoladekoek?'],
+      chiffre: '507', unite: 'stuks verschil.', accroche: 'Wie staat er op één?' },
+    { gabarit: 'classement', surtitre: ['Jullie favorieten / Per stuk'], titre: ['Top 3', 'koffiekoeken'],
+      lignes: [
+        { valeur: '16.484', nom: 'Croissant', photo: P + 'produit-croissant.webp' },
+        { valeur: '15.977', nom: 'Chocoladekoek', photo: P + 'produit-chocoladekoek.webp' },
+        { valeur: '8.543', nom: 'Chocoladekoek met glazuur', photo: P + 'produit-overgoten.webp' },
+      ],
+      bas: ['Kassa-export / 16.02–03.12.2026'] },
+    { gabarit: 'grand-chiffre', surtitre: ['Bij L’Atelier by Halle'], chiffre: '40.180', titre: ['Keer aan', 'de kassa'],
+      bas: ['T/m 4 december 2026'] },
+    { gabarit: 'photo-titre', ton: 'creme', bas: ['Achter de schermen'], titre: ['Terwijl Halle', 'nog sliep.'],
+      photo: P + 'halle-1207.jpg', cadrage: '50% 55%' },
+    { gabarit: 'merci', surtitre: ['L’Atelier by / Halle'], titre: ['Bedankt,', 'Halle.'],
+      photo: P + 'halle-1216.jpg', cadrage: '50% 60%', question: 'Wat mogen we in 2027 zeker opnieuw bakken?' },
+  ],
+}
+
+const h = (tag, cls, style, html) => {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (style) Object.assign(e.style, style)
+  if (html != null) e.innerHTML = html
+  return e
+}
+const lignes = (t) => t.map((x) => `<span style="display:block">${x}</span>`).join('')
+const trait = (nom, couleur, pos, op = 1) => {
+  const e = h('div', 'trait', { ...pos, opacity: op })
+  e.style.setProperty('--m', `url('${I}${nom}.png')`)
+  e.style.setProperty('--t', couleur)
+  return e
+}
+const surtitre = (d, i, n, ou = 'haut', texte) => {
+  const e = h('div', `surtitre surtitre--${ou}`)
+  e.append(h('span', '', null, (texte || d.surtitre || d.bas || [''])[0]), h('span', 'n', null, `${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`))
+  return e
+}
+
+/* Les 7 gabarits. Chacun reçoit la diapositive, son rang et le nombre total. */
+const GABARITS = {
+  couverture(d, i, n) {
+    const s = h('div', 'diapo diapo--creme')
+    s.append(trait('spirale', 'var(--abricot)', { right: '-170px', top: '-40px', width: '780px', height: '700px' }))
+    s.append(surtitre(d, i, n))
+    s.append(h('h1', 'vank c-ruby', { position: 'absolute', left: 'var(--marge)', top: '128px', fontSize: '250px', zIndex: 3 }, lignes(d.titre)))
+    s.append(h('div', 'photo', { left: 0, right: 0, top: '560px', bottom: 0, backgroundImage: `url('${d.photo}')`, backgroundPosition: d.cadrage,
+      clipPath: 'polygon(0 9%, 100% 0, 100% 100%, 0 100%)' }))
+    s.append(h('div', 'aplat', { left: 0, bottom: 0, width: '600px', height: '300px', background: 'var(--ruby)', clipPath: 'polygon(0 14%, 100% 0, 92% 100%, 0 100%)' }))
+    s.append(h('div', 'vank c-creme', { position: 'absolute', left: 'var(--marge)', bottom: '58px', fontSize: '220px' }, d.annee))
+    s.append(h('div', 'etiquette script c-ruby', { right: '74px', bottom: '96px', background: 'var(--abricot)', fontSize: '40px', transform: 'rotate(-6deg)' }, d.etiquette))
+    return s
+  },
+  'photo-titre'(d, i, n) {
+    const ruby = d.ton === 'ruby'
+    const s = h('div', `diapo ${ruby ? 'diapo--ruby' : 'diapo--creme'}`)
+    s.append(h('div', 'photo', { left: 0, right: 0, top: 0, height: '900px', backgroundImage: `url('${d.photo}')`, backgroundPosition: d.cadrage }))
+    if (d.encart) s.append(h('div', 'encart', { right: '70px', top: '70px', width: '330px', height: '420px', backgroundImage: `url('${d.encart}')`, transform: 'rotate(3deg)' }))
+    s.append(h('div', 'aplat', { left: 0, right: 0, bottom: 0, height: '560px', background: ruby ? 'var(--ruby)' : 'var(--creme)', clipPath: 'polygon(0 22%, 100% 4%, 100% 100%, 0 100%)' }))
+    if (d.trait) s.append(trait(d.trait, ruby ? 'var(--creme)' : 'var(--ruby)', { right: '-60px', bottom: '40px', width: '520px', height: '470px' }, ruby ? .22 : .2))
+    s.append(h('h2', `vank ${ruby ? 'c-creme' : 'c-ruby'}`, { position: 'absolute', left: 'var(--marge)', bottom: '150px', fontSize: '170px', zIndex: 3 }, lignes(d.titre)))
+    s.append(surtitre(d, i, n, 'bas', d.bas))
+    return s
+  },
+  'duo-produit'(d, i, n) {
+    const s = h('div', 'diapo diapo--noir')
+    s.append(trait('spirale', 'var(--abricot)', { left: '-330px', top: '520px', width: '820px', height: '740px' }, .55))
+    s.append(surtitre(d, i, n))
+    s.append(h('h2', 'vank', { position: 'absolute', left: 'var(--marge)', top: '128px', fontSize: '190px' },
+      `<span class="c-creme" style="display:block">${d.titre[0]}</span><span class="c-abricot" style="display:block">${d.titre[1]}</span>`))
+    const carte = h('div', '', { position: 'absolute', left: '330px', right: 'var(--marge)', top: '520px', height: '640px', background: 'var(--beige)', borderRadius: '16px', overflow: 'hidden' })
+    carte.append(trait('boisson-chaude', 'var(--ruby)', { left: '28px', top: '40px', width: '300px', height: '400px' }, .9))
+    s.append(carte)
+    const im = h('img', 'produit', { left: '300px', top: '700px', width: '760px', height: '420px', transform: 'rotate(-7deg)', zIndex: 3 })
+    im.src = d.produit
+    s.append(im)
+    s.append(h('div', 'vank c-creme', { position: 'absolute', left: 'var(--marge)', bottom: '64px', fontSize: '200px', zIndex: 4 }, d.fin))
+    return s
+  },
+  'question-chiffre'(d, i, n) {
+    const s = h('div', 'diapo diapo--abricot')
+    s.append(trait('spirale', 'var(--ruby)', { right: '-260px', top: '330px', width: '900px', height: '820px' }, .16))
+    s.append(surtitre(d, i, n))
+    s.append(h('h2', 'vank c-noir', { position: 'absolute', left: 'var(--marge)', top: '132px', fontSize: '112px' }, lignes(d.question)))
+    s.append(h('div', 'vank c-ruby', { position: 'absolute', left: '44px', top: '392px', fontSize: '540px', lineHeight: '.82', letterSpacing: '-.01em' }, d.chiffre))
+    s.append(h('div', 'vank c-noir', { position: 'absolute', left: 'var(--marge)', top: '880px', fontSize: '128px' }, d.unite))
+    s.append(h('div', 'script c-noir', { position: 'absolute', left: 'var(--marge)', bottom: '150px', fontSize: '46px' }, d.accroche))
+    s.append(trait('fleche', 'var(--ruby)', { right: '96px', bottom: '96px', width: '200px', height: '196px', transform: 'rotate(18deg)' }))
+    return s
+  },
+  classement(d, i, n) {
+    const s = h('div', 'diapo diapo--ruby')
+    s.append(trait('spirale', 'var(--creme)', { right: '-300px', bottom: '-200px', width: '900px', height: '820px' }, .14))
+    s.append(surtitre(d, i, n))
+    s.append(h('h2', 'vank c-creme', { position: 'absolute', left: 'var(--marge)', top: '124px', fontSize: '210px', lineHeight: '.84' },
+      `<span style="display:block">${d.titre[0]}</span><span style="display:block;font-size:.5em;line-height:1">${d.titre[1]}</span>`))
+    d.lignes.forEach((l, k) => {
+      const top = 470 + k * 250
+      const r = h('div', 'rang', { top: top + 'px' })
+      r.append(h('div', `rang__n rang__n--${k + 1}`, null, String(k + 1)))
+      const t = h('div')
+      t.append(h('div', 'rang__v c-creme', null, l.valeur), h('div', 'rang__l c-creme', null, l.nom))
+      r.append(t)
+      s.append(r)
+      const im = h('img', 'produit', { right: k === 0 ? '30px' : '58px', top: (top - 40) + 'px', width: k === 0 ? '420px' : '300px', height: k === 0 ? '230px' : '220px', transform: `rotate(${[-8, 6, -5][k]}deg)` })
+      im.src = l.photo
+      s.append(im)
+    })
+    s.append(surtitre(d, i, n, 'bas', d.bas))
+    s.lastChild.lastChild.style.visibility = 'hidden'
+    return s
+  },
+  'grand-chiffre'(d, i, n) {
+    const s = h('div', 'diapo diapo--noir')
+    s.append(trait('spirale', 'var(--abricot)', { left: '-120px', top: '120px', width: '1320px', height: '1190px' }, .5))
+    s.append(surtitre(d, i, n))
+    s.append(h('div', 'vank c-abricot', { position: 'absolute', left: '40px', top: '360px', fontSize: '400px', lineHeight: '.82' }, d.chiffre))
+    s.append(h('h2', 'vank c-creme', { position: 'absolute', left: 'var(--marge)', top: '740px', fontSize: '190px' }, lignes(d.titre)))
+    s.append(surtitre(d, i, n, 'bas', d.bas))
+    s.lastChild.lastChild.style.visibility = 'hidden'
+    return s
+  },
+  merci(d, i, n) {
+    const s = h('div', 'diapo diapo--ruby')
+    s.append(trait('spirale', 'var(--creme)', { right: '-240px', top: '-120px', width: '760px', height: '690px' }, .16))
+    s.append(surtitre(d, i, n))
+    s.append(h('h2', 'vank c-creme', { position: 'absolute', left: 'var(--marge)', top: '128px', fontSize: '210px' }, lignes(d.titre)))
+    s.append(h('div', 'photo', { left: '170px', right: 0, top: '600px', height: '560px', backgroundImage: `url('${d.photo}')`, backgroundPosition: d.cadrage,
+      clipPath: 'polygon(0 14%, 100% 0, 100% 100%, 0 100%)' }))
+    const carte = h('div', '', { position: 'absolute', left: '40px', right: '120px', bottom: '96px', padding: '44px 56px 40px', background: 'var(--creme)', borderRadius: '8px', transform: 'rotate(-3deg)' })
+    carte.append(h('div', '', { font: "500 44px/1.22 'Studio Gotham'", color: 'var(--ruby)' }, d.question))
+    s.append(carte)
+    const logo = h('div', 'logo', { right: 'var(--marge)', bottom: '40px', width: '230px' })
+    s.append(logo)
+    return s
+  },
+}
+
+const racine = document.getElementById('racine')
+const seule = Number(new URLSearchParams(location.search).get('slide') || 0)
+const n = CARROUSEL.diapos.length
+if (seule) {
+  document.body.classList.add('seule')
+  racine.append(GABARITS[CARROUSEL.diapos[seule - 1].gabarit](CARROUSEL.diapos[seule - 1], seule - 1, n))
+} else {
+  const p = h('div', 'planche')
+  const t = h('div', 'planche__tete')
+  t.append(h('div', 'planche__titre', null, CARROUSEL.titre.toUpperCase()), h('div', 'planche__sous', null, CARROUSEL.sous))
+  const g = h('div', 'planche__grille')
+  CARROUSEL.diapos.forEach((d, i) => {
+    const c = h('div', 'planche__case')
+    c.append(GABARITS[d.gabarit](d, i, n))
+    g.append(c)
+  })
+  p.append(t, g)
+  racine.append(p)
+}
+</script>
+</body>
+</html>
