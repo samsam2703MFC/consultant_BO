@@ -155,9 +155,19 @@ verifie('une question du réseau n’est jamais à faire pour le magasin', agtAF
 verifie('chaque page nommée par une règle est une page du dashboard', (static function (): bool {
     $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
     $vues = array_merge(array_column(array_filter(AGT_ACTIONS), 1), array_column(array_filter(AGT_ACTIONS_OUINON), 1), array_column(AGT_ROUTES, 0));
-    foreach (array_unique($vues) as $v) { if (!preg_match("/\\['" . preg_quote($v, '/') . "', '/", $js)) { echo "      page inconnue : $v\n"; return false; } }
+    $rx = (string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js');
+    foreach (array_unique($vues) as $v) {
+        [$v, $onglet] = explode(':', $v, 2) + [1 => ''];
+        if (!preg_match("/\\['" . preg_quote($v, '/') . "', '/", $js)) { echo "      page inconnue : $v\n"; return false; }
+        // « social:publier » : l'onglet est une page de l'espace boutique que reseaux.js sait ouvrir
+        if ($onglet !== '' && ($v !== 'social' || !preg_match('/CLE_DE_PAGE = \{[^}]*\b' . preg_quote($onglet, '/') . ": '/", $rx))) { echo "      onglet inconnu : $v:$onglet\n"; return false; }
+    }
     return true;
 })());
+$cm = agtAFaire([q('j:posts-quota', 'Posts de la semaine : 0 % du quota', 0.0, 5, ['unite' => '% du quota', 'normale' => 75, 'source' => 'social'])]);
+verifie('le community manager qui demande les posts envoie droit sur l’onglet « Créer un post » des Réseaux sociaux', $cm[0]['faire'] === 'Publier les posts de la semaine' && $cm[0]['vue'] === 'social:publier' && $cm[0]['bouton'] === 'Créer un post', json_encode($cm, JSON_UNESCAPED_UNICODE));
+verifie('… et le dashboard sait le faire : la page, puis son onglet, dit une fois au module des Réseaux sociaux', str_contains($js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js'), "split(':')")
+    && str_contains($js, "if (vue === 'social') { S.rxPage = intention && intention.onglet") && str_contains($js, 'racine(S.shop, { apiBase: API, page })'));
 
 echo "Ce qui part au navigateur\n";
 $P = agtPublic($E);
