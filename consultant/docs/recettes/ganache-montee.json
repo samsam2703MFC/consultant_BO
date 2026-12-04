@@ -1,6 +1,6 @@
 {
   "version": "2026-12-04",
-  "source": "Demande de Sam du 04/12/2026 : une sous-recette « Ganache Montée », 1 litre de crème fraîche pour 300 g de chocolat Callebaut 811, 50 g par bûche. La mise en route et la procédure viennent de son mail « Testy » du 28/05/2026 (ganache montée de la tarte Kinder Bueno : un tiers de la crème bouillie et versée sur le chocolat, le reste ajouté froid, 12 heures au froid, puis montée), sans l'infusion de noisettes de ce mail. Rangée comme la sous-recette n° 632 (stockage, catégorie). Le prix du Callebaut 811, demandé le même jour, se donne au lancement (champ « prix », clé c811) : il n'est pas dans ce fichier.",
+  "source": "Demande de Sam du 04/12/2026 : une sous-recette « Ganache Montée », 1 litre de crème fraîche pour 300 g de chocolat Callebaut 811, 50 g par bûche ; les recettes qui la reçoivent, d'après sa réponse du même jour : « Réveillon chocolat praliné et bûche chocolat praliné » (n° 631, et les deux bûches dont la pièce est la « Buche Chocolat & Praline » : n° 624 et n° 625). La mise en route et la procédure viennent de son mail « Testy » du 28/05/2026 (ganache montée de la tarte Kinder Bueno : un tiers de la crème bouillie et versée sur le chocolat, le reste ajouté froid, 12 heures au froid, puis montée), sans l'infusion de noisettes de ce mail. Rangée comme la sous-recette n° 632 (stockage, catégorie). Le prix du Callebaut 811, demandé le même jour, se donne au lancement (champ « prix », clé c811) : il n'est pas dans ce fichier.",
   "sous_recette": {
     "creer": {
       "comme": 632
@@ -42,20 +42,8 @@
   ],
   "recettes": [
     {
-      "id": 616,
-      "nom": "Bûche Cheesecake & Framboise - Ind.",
-      "quantite": 50,
-      "etapes": false
-    },
-    {
-      "id": 617,
-      "nom": "Bûche Cheesecake & Fruits des Bois - Passion - 4/6 personnes",
-      "quantite": 50,
-      "etapes": false
-    },
-    {
-      "id": 623,
-      "nom": "Bûche Chocolat - Ind.",
+      "id": 631,
+      "nom": "Réveillon – Chocolat & Praliné",
       "quantite": 50,
       "etapes": false
     },
@@ -68,12 +56,6 @@
     {
       "id": 625,
       "nom": "Bûche Praliné & Noisettes – Ind.",
-      "quantite": 50,
-      "etapes": false
-    },
-    {
-      "id": 628,
-      "nom": "Bûche Chocolat - 4/6 personnes",
       "quantite": 50,
       "etapes": false
     }

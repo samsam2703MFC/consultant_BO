@@ -18,6 +18,8 @@ declare(strict_types=1);
  *             --prix64=…            « clé:prix/quantité » séparés par des virgules, en base64 (ex. c823:89.50/10kg) : le
  *                                   prix d'achat HT d'un conditionnement, en g ou en kg. Il ne vit pas dans le plan :
  *                                   le dépôt est public.
+ *             --recettes64=…        des numéros de recettes du plan, séparés par des virgules, en base64 : seules
+ *                                   celles-là sont lues et écrites (vide : toutes celles du plan)
  *             --racine=/var/www/…   --rapport=chemin.json (le détail : corps envoyés, coûts par magasin)
  *
  * Les matières : une ligne du plan nomme sa matière par son numéro (et son nom, vérifié), sinon par des mots cherchés
@@ -98,6 +100,21 @@ function asrChoix(string $b64): ?array
         $o[$m[1]] = (int) $m[2];
     }
     return $o;
+}
+
+/** Le champ « recettes » : « 631, 624 » en base64 → [631, 624] ; [] s'il est vide, null s'il est illisible. */
+function asrNumeros(string $b64): ?array
+{
+    if ($b64 === '') { return []; }
+    $t = base64_decode($b64, true);
+    if (!is_string($t)) { return null; }
+    $o = [];
+    foreach (preg_split('/[,;\s]+/', trim($t)) ?: [] as $p) {
+        if ($p === '') { continue; }
+        if (preg_match('/^\d{1,9}$/', $p) !== 1) { return null; }
+        $o[(int) $p] = (int) $p;
+    }
+    return array_values($o);
 }
 
 /** Une matière dont le nom porte tous les mots d'une des listes de `cherche`, et aucun de `sauf`. */
@@ -513,6 +530,13 @@ $choix = asrChoix((string) ($opt('choix64') ?? ''));
 if ($choix === null) { fwrite(STDERR, "choix illisible : attendu « clé:numéro », séparés par des virgules.\n"); exit(2); }
 $prix = asrPrix((string) ($opt('prix64') ?? ''));
 if ($prix === null) { fwrite(STDERR, "prix illisible : attendu « clé:prix/quantité » en g ou en kg, séparés par des virgules (ex. c823:89.50/10kg).\n"); exit(2); }
+$seules = asrNumeros((string) ($opt('recettes64') ?? ''));
+if ($seules === null) { fwrite(STDERR, "recettes illisibles : attendu des numéros de recettes du plan, séparés par des virgules.\n"); exit(2); }
+if ($seules !== []) {
+    $duPlan = array_column((array) ($plan['recettes'] ?? []), 'id');
+    foreach ($seules as $n) { if (!in_array($n, $duPlan, true)) { fwrite(STDERR, 'recette n° ' . $n . ' : absente du plan (recettes du plan : ' . implode(', ', $duPlan) . ").\n"); exit(2); } }
+    $plan['recettes'] = array_values(array_filter($plan['recettes'], static fn ($r) => in_array($r['id'], $seules, true)));
+}
 $parCle = array_column($plan['matieres'], null, 'cle');
 foreach (array_keys($choix + $prix) as $k) {
     if (!isset($parCle[$k])) { fwrite(STDERR, 'clé inconnue du plan : « ' . $k . ' » (clés : ' . implode(', ', array_keys($parCle)) . ").\n"); exit(2); }
@@ -527,7 +551,8 @@ $idSous = $aCreerSous ? 0 : (int) $sr['id'];
 $dire(($appliquer ? 'ÉCRITURE' : 'ESSAI À BLANC (rien n\'est écrit)') . ' — plan ' . ($plan['version'] ?? '?') . ' : '
     . ($aCreerSous ? 'sous-recette « ' . $sr['nom'] . ' », à créer si elle n\'existe pas' : 'sous-recette n° ' . $idSous . ' « ' . $sr['nom_actuel'] . ' » → « ' . $sr['nom'] . ' »'));
 
-$rapport = ['mode' => $appliquer ? 'appliquer' : 'essai à blanc', 'debut' => date('c'), 'plan' => $planFichier, 'choix' => $choix, 'prix' => $prix];
+$rapport = ['mode' => $appliquer ? 'appliquer' : 'essai à blanc', 'debut' => date('c'), 'plan' => $planFichier, 'choix' => $choix, 'prix' => $prix, 'recettes_seules' => $seules];
+if ($seules !== []) { $dire('Recettes : seulement les n° ' . implode(', ', $seules) . ' du plan'); }
 $sortie = 0;
 $finir = static function (int $code) use (&$rapport, $rapportFichier, $dire): never {
     $rapport['fin'] = date('c');

@@ -19,7 +19,8 @@ name: Recettes — adapter une sous-recette dans TF Buddy
 # Un plan peut aussi CRÉER la sous-recette (« creer » : la sous-recette modèle, pour le stockage et la catégorie ; premier
 # plan : ganache-montee, 04/12/2026) : cherchée par son nom, elle n'est créée qu'absente (POST /subrecipes), et les
 # recettes du plan qui portent « quantite » la reçoivent pour ce poids. Une ligne marquée « remplacer_prix » prend le prix
-# donné dans « prix » même par-dessus un prix (ex. « c811:99/10kg ») : référence et magasins, relus.
+# donné dans « prix » même par-dessus un prix (ex. « c811:99/10kg ») : référence et magasins, relus. « recettes » ne
+# garde que certaines recettes du plan (leurs numéros).
 
 on:
   workflow_dispatch:
@@ -36,6 +37,10 @@ on:
         default: ""
       prix:
         description: "Prix d'achat HT d'un conditionnement : clé:prix/quantité en g ou kg (ex. c823:89.50/10kg, huile:14.20/5kg) ; il remplace le prix d'une ligne « remplacer_prix »"
+        required: false
+        default: ""
+      recettes:
+        description: "Seulement ces recettes du plan : leurs numéros, séparés par des virgules (vide : toutes)"
         required: false
         default: ""
       plan:
@@ -79,6 +84,7 @@ jobs:
           ACTION: ${{ github.event.inputs.action }}
           CHOIX: ${{ github.event.inputs.choix }}
           PLAN: ${{ github.event.inputs.plan }}
+          RECETTES: ${{ github.event.inputs.recettes }}
         run: |
           if [ "${ACTION}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="ecriture"; else MODE=""; NOM="essai"; fi
           # Le nom du plan entre dans la commande : des minuscules, des chiffres et des tirets, rien d'autre.
@@ -87,6 +93,8 @@ jobs:
           fi
           CHOIX64=""
           if [ -n "${CHOIX}" ]; then CHOIX64="--choix64=$(printf '%s' "${CHOIX}" | base64 -w0)"; fi
+          RECETTES64=""
+          if [ -n "${RECETTES}" ]; then RECETTES64="--recettes64=$(printf '%s' "${RECETTES}" | base64 -w0)"; fi
           # Les prix : lus dans l'événement (pas dans `env`, que le journal afficherait), masqués, passés en base64.
           PRIX64=""
           PRIX="$(jq -r '.inputs.prix // ""' "${GITHUB_EVENT_PATH}")"
@@ -100,7 +108,7 @@ jobs:
           echo "mode : ${NOM} — plan : ${PLAN}"
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p /var/lib/consulant_bo/prive/recettes && chmod 700 /var/lib/consulant_bo/prive/recettes && \
-             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/adapter_sous_recette.php ${MODE} ${CHOIX64} ${PRIX64} \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/adapter_sous_recette.php ${MODE} ${CHOIX64} ${PRIX64} ${RECETTES64} \
                --plan=consultant/docs/recettes/${PLAN}.json \
                --rapport=/var/lib/consulant_bo/prive/recettes/${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
              rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"

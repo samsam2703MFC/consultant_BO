@@ -181,7 +181,7 @@ $v($pe(['id' => 700]) !== null && $pe(['creer' => ['comme' => '632']]) !== null 
 $sansQ = $gm; unset($sansQ['recettes'][0]['quantite']);
 $v(asrPlanErreur($sansQ) !== null && $pe([], 0, ['quantite' => 0]) !== null && $pe([], 0, ['quantite' => 'x']) !== null, 'sous-recette à créer : chaque recette dit son poids');
 $v($pe([], 0, ['etapes' => 'non']) !== null && $pe([], 0, ['etapes' => ['']]) !== null && $pe([], 0, ['etapes' => ['Dresser.']]) === null, '« etapes » d\'une recette : une liste, ou false');
-$v($pe([], 1, ['id' => 616]) !== null, 'une recette nommée deux fois est refusée');
+$v($pe([], 1, ['id' => 631]) !== null, 'une recette nommée deux fois est refusée');
 $rp = $gm; unset($rp['matieres'][1]['id']); $rp['matieres'][1]['cherche'] = [['811']];
 $v(asrPlanErreur($rp) !== null, '« remplacer_prix » sans numéro de matière est refusé');
 $v(asrPlanErreur($plan) === null, 'le plan de l\'enrobage (à adapter) reste bon');
@@ -211,7 +211,14 @@ $v(asrCorpsSous($gm2, $creee, $rg['lignes'])['deja'] === true, 'relancer : la so
 $b628 = ['id' => 628, 'name' => 'Bûche Chocolat - 4/6 personnes', 'id_product' => 4100007,
     'materials' => [['connection_id' => 1440, 'id' => 776, 'quantity' => '1.00', 'waste_amount_perc' => '0.0000', 'name' => 'Buche Crème Fraiche Chocolat - 16 cm', 'id_unit' => 5]],
     'subrecipes' => [], 'preparation_types' => [], 'preparation_steps' => []];
-$r628 = array_column($gm['recettes'], null, 'id')[628];
+$r628 = ['id' => 628, 'nom' => 'Bûche Chocolat - 4/6 personnes', 'quantite' => 50, 'etapes' => false];
+$v(array_column($gm['recettes'], 'quantite', 'id') === [631 => 50, 624 => 50, 625 => 50], 'ganache montée : 50 g dans le Réveillon et les deux bûches chocolat praliné');
+// Le Réveillon garde ses 150 g d'enrobage et ses étapes, et reçoit ses 50 g.
+$x = asrCorpsRecette($gm['recettes'][0], ['preparation_steps' => $plan['etapes']] + $r631, 641, null);
+$v($x['erreur'] === null && $x['ajout'] === true && $x['corps']['subrecipes'] === [['id' => 632, 'quantity' => 150.0, 'connection_id' => 1452], ['id' => 641, 'quantity' => 50.0]]
+    && $x['corps']['preparation_steps'] === $plan['etapes'], 'le Réveillon : l\'enrobage gardé, la ganache ajoutée, ses étapes intactes');
+// Le champ « recettes ».
+$v(asrNumeros('') === [] && asrNumeros(base64_encode(' 631, 624 ;631')) === [631, 624] && asrNumeros(base64_encode('631,abc')) === null && asrNumeros('%%') === null, 'recettes choisies au lancement');
 $x = asrCorpsRecette($r628, $b628, 641, null);
 $v($x['erreur'] === null && $x['ajout'] === true && $x['deja'] === false && $x['corps'] === ['materials' => [['id' => 776, 'quantity' => 1.0, 'connection_id' => 1440, 'waste_amount_perc' => 0.0]],
     'subrecipes' => [['id' => 641, 'quantity' => 50.0]], 'preparation_types' => [], 'preparation_steps' => []], 'la bûche reçoit 50 g : ' . json_encode($x, JSON_UNESCAPED_UNICODE));
