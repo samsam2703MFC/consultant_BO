@@ -297,7 +297,7 @@ $avant = $GLOBALS['rep'];
 foreach ($refuse as $k) { $GLOBALS['rep'][$k] = [401, ['description' => 'INVALID_TOKEN']]; }
 foreach ($ecritures as [$act, $corps]) {
     [$r, $code, $env] = ecrit($act, $corps);
-    verifie($act . ' refusé au magasin (401) : 403, le cockpit n’est pas essayé', $code === 403 && !empty($r['refus']) && !empty($r['magasinExpire']) && count($env) === 1 && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env, $GLOBALS['cockpit']], JSON_UNESCAPED_UNICODE));
+    verifie($act . ' refusé au magasin (401) : 403, dit expiré, le cockpit n’est pas essayé', $code === 403 && !empty($r['refus']) && !empty($r['magasinExpire']) && str_contains($r['error'], 'expiré') && count($env) === 1 && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env, $GLOBALS['cockpit']], JSON_UNESCAPED_UNICODE));
 }
 // Sans réponse : issue incertaine, rien n'est rejoué (ni par le magasin, ni par le cockpit).
 foreach ($refuse as $k) { $GLOBALS['rep'][$k] = [0, null]; }

@@ -9,9 +9,34 @@ declare(strict_types=1);
  * magasin) et la fiche de vie d'un produit se nourrissent de la seule route
  * /shops/{id}/statistics/sales/product-category-groups?date_from&date_to,
  * lue par TRANCHES : semaines pour 1-6 mois, mois pour 12 — le « graphique
- * fin » sans noyer l'API. Une tranche close se lit une fois et se grave
- * (ceo_app_setting.apB…) ; la tranche en cours expire à l'heure.
+ * fin » sans noyer l'API. Une tranche se garde (ceo_app_setting.apB…) : pour
+ * de bon si elle a été lue AP_TRANCHE_SURE après sa fin, sinon une heure
+ * (apTrancheValable).
  */
+
+/**
+ * Une tranche finie peut encore changer chez TF Buddy les jours qui suivent : une remise de facture, une correction
+ * faite après coup (audit du 04/12/2026, bloquant 1 : Gosselies, le 03/12/2026, 3 137,30 € gardés contre 2 938,16 €
+ * chez TF Buddy et au rapport du jour ; « Plateau mini sandwiches » 484,00 € gardés, 305,80 € relus). Elle ne se garde
+ * pour de bon que lue au moins 7 jours après sa fin ; avant, elle se relit au plus toutes les heures.
+ */
+const AP_TRANCHE_SURE = 7 * 86400;
+const AP_TRANCHE_RELUE = 3600;
+
+/**
+ * La tranche gardée sert-elle encore ? Oui si elle a été lue AP_TRANCHE_SURE après la fin de `$au` (minuit qui le suit),
+ * ou il y a moins d'une heure. La règle porte sur `quand`, l'heure de lecture gardée avec chaque tranche : celles gravées
+ * avant elle (« close » dès le lendemain) sont relues une fois, puis gardées pour de bon ; rien à purger à la main.
+ */
+function apTrancheValable(mixed $cache, string $au, ?int $maintenant = null): bool
+{
+    if (!is_array($cache) || !isset($cache['p']) || !is_array($cache['p'])) { return false; }
+    $maintenant ??= time();
+    $quand = (int) ($cache['quand'] ?? 0);
+    $fin = strtotime($au . ' 00:00:00 +1 day');
+    if ($fin !== false && $quand >= $fin + AP_TRANCHE_SURE) { return true; }
+    return $quand > $maintenant - AP_TRANCHE_RELUE;
+}
 
 /** Les tranches de la période : [du, au, libellé], du plus ancien au plus récent. */
 function apTranches(int $mois): array
@@ -89,9 +114,11 @@ function apCategoriesInactives(): ?array
 
 /**
  * Les tranches demandées, pour PLUSIEURS couples magasin × période à la fois :
- * cache d'abord, puis un seul voyage parallèle pour les manquantes. Chaque
- * tranche close se grave ; celle en cours expire à l'heure. Une tranche que
- * l'API n'a pas servie vaut null.
+ * cache d'abord, puis un seul voyage parallèle pour les manquantes. Une tranche
+ * lue 7 jours après sa fin se garde pour de bon ; les autres (celle en cours, les
+ * jours qui suivent sa fin) se relisent au plus toutes les heures
+ * (apTrancheValable). Une tranche que l'API n'a pas servie vaut null : jamais
+ * l'ancienne lecture à sa place, qui peut être fausse.
  *
  * @param array<int,array{0:int,1:string,2:string}> $couples [sid, du, au]
  * @return array<string,?array>  clé « sid:du » → pid → [nom, cat, qté, CA]
@@ -102,9 +129,7 @@ function apTranches2(array $couples): array
     foreach ($couples as [$sid, $du, $au]) {
         $k = $sid . ':' . $du;
         $cache = setting('apB' . $sid . ':' . $du . ':' . $au);
-        $close = $au < date('Y-m-d');
-        if (is_array($cache) && isset($cache['p'])
-            && ($close || (int) ($cache['quand'] ?? 0) > time() - 3600)) {
+        if (apTrancheValable($cache, $au)) {
             $out[$k] = $cache['p'];
             continue;
         }
@@ -158,7 +183,7 @@ function apDatesJours(int $jour, int $n, string $auj): array
  * 05/10/2026 : « les 6 derniers mercredis d'un magasin, pour évaluer les promotions »). Sans
  * `jour` : les `n` derniers jours (14 par défaut, 7 à 28) ; avec : les `n` derniers de ce jour de
  * la semaine (6 par défaut, 2 à 12). Mêmes lectures que la grille (product-category-groups),
- * une par magasin et par jour, gravées une fois le jour clos. Les promotions des jours creux
+ * une par magasin et par jour, gardées comme elle (apTrancheValable). Les promotions des jours creux
  * (mar_promo, hors brouillons) actives ces jours-là sont jointes, magasin par magasin.
  */
 function ep_analyse_produits_jours(): array
@@ -217,7 +242,7 @@ function ep_analyse_produits_jours(): array
         'enCours' => end($dates) === $auj,
         'magasins' => array_map(fn ($id, $nm) => ['id' => $id, 'nom' => $nm], array_keys($shops), $shops),
         'parShop' => $par, 'reseau' => $reseau, 'promos' => $promos, 'muets' => $muets,
-        'source' => 'product-category-groups du panel, un appel par magasin et par jour, gravé une fois le jour clos · promotions : jours creux (hors brouillons)'];
+        'source' => 'product-category-groups du panel, un appel par magasin et par jour, gardé pour de bon 7 jours après le jour · promotions : jours creux (hors brouillons)'];
 }
 
 /**
@@ -266,8 +291,8 @@ function ep_analyse_produits(): array
     }
 
     // La grille : toutes les tranches de tous les magasins, en un voyage
-    // parallèle pour les manquantes — les closes sont gravées, seul le
-    // premier passage paie.
+    // parallèle pour les manquantes — une tranche lue 7 jours après sa fin
+    // est gardée pour de bon (apTrancheValable).
     $couples = [];
     foreach ($shops as $sid => $nom) {
         foreach ($tranches as [$du, $au, $lib]) { $couples[] = [$sid, $du, $au]; }
@@ -330,7 +355,7 @@ function ep_analyse_produits(): array
  *   prix     : sur le dernier mois clos (ou 3, 12), le prix encaissé du magasin, son volume à
  *              taille égale, et le réseau en repères anonymes : prix médian, volume moyen, bornes.
  * Aucun autre magasin n'est nommé ni chiffré à part. Mêmes lectures que la grille « Par
- * référence » et l'écran « Prix × volume » (tranches gravées une fois closes).
+ * référence » et l'écran « Prix × volume » (tranches gardées : apTrancheValable).
  */
 function ep_analyse_produit_magasin(): array
 {
@@ -412,7 +437,7 @@ function ep_analyse_produit_magasin(): array
  * GET /analyse/categories/magasin?shop=4&niveau=categorie|groupe&nom=Tartes — les ventes d'une catégorie
  * (ou d'un groupe de catégories) pour le dashboard d'UN magasin (10/10/2026) : le chiffre d'affaires et
  * les pièces semaine par semaine (12 semaines closes + l'en cours), face à la moyenne par magasin du
- * réseau. La même lecture que la fiche d'un produit (tranches gravées une fois closes) ; la catégorie
+ * réseau. La même lecture que la fiche d'un produit (tranches gardées : apTrancheValable) ; la catégorie
  * d'un produit est celle du catalogue, comme dans « Ventes par catégorie ». Aucun magasin nommé.
  */
 function ep_analyse_categorie_magasin(): array
@@ -468,7 +493,7 @@ function ep_analyse_categorie_magasin(): array
  * développe ? Une seule comparaison, en chiffre d'affaires : les 6 dernières semaines closes face aux 6 d'avant.
  *
  *   semaines  les 12 semaines closes et l'en cours (mêmes tranches gravées que la fiche d'un produit ou d'une
- *             catégorie : /shops/{id}/statistics/sales/product-category-groups, lues une fois closes) ;
+ *             catégorie : /shops/{id}/statistics/sales/product-category-groups, apTrancheValable) ;
  *   magasin   le chiffre et les pièces de chaque semaine, et leur évolution (evo) ;
  *   groupes   chaque catégorie (le groupe du catalogue, comme « Ventes par catégorie »), du plus gros chiffre sur
  *             12 semaines au plus petit, avec le nombre de produits vendus ;
@@ -771,7 +796,7 @@ function pvMediane(array $v): float
  * face à ce qu'il vend : Produits › Où ça se vend › Prix × volume.
  *
  * Les MÊMES tranches que la grille « Par référence » (product-category-groups,
- * gravées une fois closes) portent, par magasin et par référence, les pièces
+ * gardées : apTrancheValable) portent, par magasin et par référence, les pièces
  * ET le chiffre : le prix encaissé en sort (chiffre ÷ pièces, remises
  * comprises — ce que le client paie, pas le tarif affiché). Des mois CLOS
  * seulement : le prix d'un mois entamé bouge encore.

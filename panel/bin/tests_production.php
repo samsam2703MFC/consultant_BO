@@ -30,7 +30,8 @@ final class PanelApi
     public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
     public static function configured(): bool { return true; }
     public static function sondeGet(string $p, int $t = 12): array { return ['code' => 403, 'corps' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    // Une écriture essayée avec le compte du cockpit est notée : elle ne doit jamais arriver (bloquant 3 de l'audit fonctionnel).
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { $GLOBALS['cockpit'][] = $m . ' ' . $p; return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
     public static function getParallele(array $c, int $n = 4, int $t = 25): array { $o = []; foreach ($c as $k => $p) { $r = tfbmAppel('GET', $p); $o[$k] = $r !== null && $r['code'] === 200 ? $r['corps'] : null; } return $o; }
     public static function binaire(string $p): array { return [404, '', 'text/plain']; }
 }
@@ -48,6 +49,9 @@ function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 function setting(string $k, mixed $d = null): mixed { return $d; }
 function body(): array { return $GLOBALS['corpsTest']; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void {}
+/** La Clôture du cockpit (production_plan.php) : gardée ici, sans base. */
+function gpEcrire(string $cle, array $v): void { $GLOBALS['gp'][$cle] = $v; }
+$GLOBALS['cockpit'] = []; $GLOBALS['gp'] = [];
 
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
@@ -370,6 +374,25 @@ verifie('sans comptage de la clôture : ceux de TF Buddy', $t['etat'] === 'valid
 $GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [409, ['description' => 'VERSION_CONFLICT']];
 $t = pfVersRetours(3, '2026-12-03', $clo);
 verifie('TF Buddy refuse : erreur dite, Retours', $t['etat'] === 'erreur' && str_contains($t['texte'], '409'));
+// Bloquant 3 de l'audit fonctionnel (part 5) : le compte du magasin seul. Un refus du magasin (401, 403) n'est plus rejoué
+// avec les comptes du cockpit, consultant puis admin ; sans réponse, l'issue est incertaine et rien n'est renvoyé.
+foreach ([401 => ['status' => 401, 'error' => 'INVALID_TOKEN'], 403 => ['status' => 'error', 'description' => 'FORBIDDEN']] as $c => $corps) {
+    $GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [$c, $corps];
+    $GLOBALS['envois'] = []; $GLOBALS['cockpit'] = []; http_response_code(200);
+    $t = pfVersRetours(3, '2026-12-03', $clo);
+    verifie("refusé au compte du magasin ($c) : dit, jamais rejoué avec le compte du cockpit", $t['etat'] === 'refus' && count($GLOBALS['envois']) === 1 && $GLOBALS['cockpit'] === []
+        && str_contains($t['texte'], 'pas validé') && http_response_code() === 200, json_encode([$t, $GLOBALS['envois'], $GLOBALS['cockpit']]));
+}
+$GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [401, ['status' => 401, 'error' => 'INVALID_TOKEN']];
+verifie('la session du magasin expirée est dite', str_contains(pfVersRetours(3, '2026-12-03', $clo)['texte'], 'expiré'));
+$GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [0, null];
+$GLOBALS['envois'] = []; $GLOBALS['cockpit'] = [];
+$t = pfVersRetours(3, '2026-12-03', $clo);
+verifie('sans réponse : issue incertaine, envoyé une fois, rien de rejoué', $t['etat'] === 'incertain' && count($GLOBALS['envois']) === 1 && $GLOBALS['cockpit'] === [] && str_contains($t['texte'], 'incertaine'), json_encode($t));
+$GLOBALS['shopJeton'] = 9; $GLOBALS['envois'] = []; http_response_code(200);
+$t = pfVersRetours(3, '2026-12-03', $clo);
+verifie('le compte d’un autre magasin : dit, et le 403 du contrôle ne reste pas', $t['etat'] === 'refus' && str_contains($t['texte'], 'autre magasin') && http_response_code() === 200 && $GLOBALS['envois'] === [], json_encode($t));
+unset($GLOBALS['shopJeton']);
 unset($GLOBALS['rep']['POST /shops/3/production-reconciliation/approve']);
 $GLOBALS['rep']['GET /shops/3/production-reconciliation?date=2026-12-03'] = [200, $ap];
 $GLOBALS['envois'] = [];
@@ -518,6 +541,25 @@ unset($GLOBALS['shopJeton']);
 $GLOBALS['jeton'] = null;
 verifie('sans le compte du magasin : rien, c’est dit', pfVersCloture(3, '2026-12-03', $clo, [])['etat'] === 'sans');
 $GLOBALS['jeton'] = 'j';
+
+echo "La Clôture de /production sans le compte du magasin (bloquant 3)\n";
+// L'application prend le jeton au dashboard (DashTfb.entetes) ; sans lui, la Clôture du cockpit s'enregistre quand même,
+// et dit que TF Buddy n'a été ni rapproché ni clôturé : rien ne part, ni au nom du magasin ni au nom du cockpit.
+$GLOBALS['jeton'] = null; $GLOBALS['envois'] = []; $GLOBALS['cockpit'] = []; $GLOBALS['gp'] = [];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'date' => '2026-12-03', 'lignes' => ['21' => ['report' => 1, 'jete' => 2, 'compte' => 3]]];
+http_response_code(200);
+$r = wr_production_flux_cloture();
+verifie('la Clôture du cockpit est enregistrée (200)', ($r['ok'] ?? false) === true && http_response_code() === 200 && isset($GLOBALS['gp']['pfCloture:3:2026-12-03']), json_encode($r));
+verifie('TF Buddy : ni rapprochement ni clôture, et c’est dit', ($r['tfbuddy']['etat'] ?? '') === 'sans' && ($r['tfbCloture']['etat'] ?? '') === 'sans'
+    && str_contains($r['tfbuddy']['texte'], 'n’est pas envoyé') && str_contains($r['tfbCloture']['texte'], 'n’est pas envoyée'), json_encode($r));
+verifie('rien n’est parti, ni par le magasin ni par le cockpit', $GLOBALS['envois'] === [] && $GLOBALS['cockpit'] === []);
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep']['POST /shops/3/production-reconciliation/approve'] = [403, ['status' => 'error', 'description' => 'FORBIDDEN']];
+$GLOBALS['envois'] = []; $GLOBALS['cockpit'] = []; http_response_code(200);
+$r = wr_production_flux_cloture();
+verifie('le magasin refusé par TF Buddy : la Clôture du cockpit reste enregistrée (200), le refus est dit, le cockpit n’écrit rien',
+    ($r['ok'] ?? false) === true && http_response_code() === 200 && ($r['tfbuddy']['etat'] ?? '') === 'refus' && $GLOBALS['cockpit'] === [], json_encode([$r, $GLOBALS['cockpit']]));
+unset($GLOBALS['rep']['POST /shops/3/production-reconciliation/approve']);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

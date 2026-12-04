@@ -22,7 +22,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   - un prix que TF Buddy porte déjà au-dessus du maximum (12,90 € pour 9,90 €, Spaghetti Bolognaise à Gosselies, lu le
  *     03/12/2026) se signale de la même façon partout (pxpHorsMax, pxpHorsMaxTexte) : la liste des Tarifs, l'aperçu ;
  *   - la ligne du produit est lue dans TF Buddy (products/available?include=portions, compte du magasin d'abord : achLire) ;
- *   - l'écriture exige le compte TF Buddy du magasin, et le bon (btqBonMagasin) : PATCH /shops/{s}/products/{p}/price
+ *   - l'écriture exige le compte TF Buddy du magasin, et le bon (tfaBonMagasin), et part avec lui seul (tfaEcrireMagasin :
+ *     un refus n'est jamais rejoué avec le compte du cockpit ; sans réponse, « issue incertaine ») : PATCH /shops/{s}/products/{p}/price
  *     {id_product, portion_price} (le format réglé du cockpit s'il y en a un, `ppmFormat('prix')`), ou
  *     PATCH /shops/{s}/product-portions/{id}/price {price} ; le prix est relu ensuite : accepté mais inchangé à la
  *     relecture = « sans_effet » ;
@@ -45,7 +46,7 @@ function ensurePrixModif(): void
         . 'prix_ht DECIMAL(10,4) NOT NULL,'        // le prix hors TVA de la pièce entière (testé à la fiche, ou déduit)
         . 'tva DECIMAL(5,2) NOT NULL,'
         . 'http SMALLINT NOT NULL,'
-        . 'resultat VARCHAR(16) NOT NULL,'         // ok · sans_effet · refuse
+        . 'resultat VARCHAR(16) NOT NULL,'         // ok · sans_effet · refuse · incertain (sans réponse de TF Buddy)
         . 'message VARCHAR(400) NULL,'
         . 'cree_le DATETIME NOT NULL,'
         . 'cree_par VARCHAR(120) NULL,'
@@ -246,21 +247,23 @@ function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, 
     $c = pxpCible($l, $portion);
     if ($c === null) { http_response_code(404); return ['error' => 'Cette portion n’est pas de ce produit.']; }
     $p = $ht !== null ? pxpPlanHt($c, $ht) : pxpPlanTtc($c, (float) $ttc);
-    $refus = function_exists('btqBonMagasin') ? btqBonMagasin($shop, 'le changement d’un prix')
-        : ['ok' => false, 'refus' => true, 'magasin' => false, 'error' => 'Le compte TF Buddy du magasin n’est pas lisible ici : rien n’est écrit.'];
+    $refus = tfaBonMagasin($shop, 'le changement d’un prix');
     $base = ['shop' => $shop, 'pid' => $pid, 'portion' => $portion, 'nom' => $c['nom'], 'prixHt' => $ht] + $p
         + ['magasin' => $refus === null, 'compte' => $refus !== null ? (string) ($refus['texte'] ?? $refus['error']) : null];
     if ($apercu) { http_response_code(200); return ['ok' => $p['erreur'] === null, 'apercu' => true] + $base; }
     if ($p['erreur'] !== null) { http_response_code(422); return ['error' => $p['erreur']] + $base; }
-    if ($refus !== null) { http_response_code(403); return $refus + $base; }
+    if ($refus !== null) { http_response_code(!empty($refus['refus']) ? 403 : 503); return $refus + $base; }
 
     $ecrit = (float) $p['ecrit'];
     $e = pxpEnvoi($shop, $c, $ecrit);
-    [$ok, $rep] = achEcrire($e['methode'], $e['route'], $e['corps']);
+    // Le compte du magasin seul (04/12/2026, audit fonctionnel, part 5, bloquant 3) : achEcrire rejouait un refus du
+    // magasin (401, 403) avec les comptes du cockpit, consultant puis admin. Sans réponse : issue incertaine, rien de renvoyé.
+    [$ok, $rep] = tfaEcrireMagasin($e['methode'], $e['route'], $e['corps']);
     [$relu, $marge] = $ok ? pxpRelire($shop, $c, $rep) : [null, null];
-    $resultat = !$ok ? 'refuse' : ($relu === null || abs($relu - $ecrit) < 0.005 ? 'ok' : 'sans_effet');
+    $resultat = !$ok ? (!empty($rep['incertain']) ? 'incertain' : 'refuse') : ($relu === null || abs($relu - $ecrit) < 0.005 ? 'ok' : 'sans_effet');
     $echec = $ok ? null : pdtEchec($rep, 'ce prix');
     $message = match ($resultat) {
+        'incertain' => (string) $echec['error'],
         'refuse' => (string) $echec['error'] . ' Rien n’a changé.',
         'sans_effet' => 'TF Buddy a accepté, mais le prix relu vaut ' . pxpEur((float) $relu) . ' : rien n’a changé.',
         default => 'Prix de ' . $c['nom'] . ' enregistré dans TF Buddy : ' . pxpEur($ecrit) . ' TTC' . ($p['avant'] !== null ? ' au lieu de ' . pxpEur((float) $p['avant']) : '')

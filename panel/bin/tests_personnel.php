@@ -189,6 +189,32 @@ verifie('le jeton du magasin : lu', ($r['ok'] ?? false) && $r['magasin'] === tru
 $r = get('/dashboard/taches/retard', ['shop' => '4']);
 verifie('le magasin 4 demandé avec le jeton du 3 : refusé, rien ne part', http_response_code() === 403 && $GLOBALS['envois'] === []);
 
+echo "Nouvelle personne, désactiver, réactiver : le compte du magasin, et le bon (04/12/2026, audit fonctionnel, bloquant 1.2)\n";
+$GLOBALS['rep'] = ['GET /operational-framework/workstations' => [200, $WS], 'POST /employees' => [201, ['success' => true, 'data' => ['id' => 71]]],
+    'GET /employees/63' => [200, ['data' => emp(63)]], 'PATCH /employees/63' => [200, ['success' => true]],
+    'GET /employees/66' => [200, ['data' => emp(66, ['soft_delete' => 1, 'active' => 0])]], 'PATCH /employees/66' => [200, ['success' => true]]];
+$actes = [['creer', $base, 'POST'], ['activer', ['id' => 63, 'actif' => false], 'PATCH'], ['activer', ['id' => 66, 'actif' => true], 'PATCH']];
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+foreach ($actes as [$act, $corps, $m]) {
+    $r = post('/dashboard/personnel/' . $act, $corps);
+    verifie($act . ' (' . json_encode($corps['actif'] ?? 'nouvelle') . ') avec le jeton d’un autre magasin : 403, son texte, rien n’est lu ni envoyé', http_response_code() === 403 && str_contains($r['error'] ?? '', 'autre magasin') && $GLOBALS['envois'] === [], json_encode([$r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['charge'] = ['id_owner' => 58, 'shop' => 4];
+$r = post('/dashboard/personnel/creer', $base);
+verifie('le magasin dit autrement (shop) : refusé aussi', http_response_code() === 403 && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+foreach ($actes as [$act, $corps, $m]) {
+    $avant = $GLOBALS['rep'];
+    $k = $m . ' ' . ($act === 'creer' ? '/employees' : '/employees/' . $corps['id']);
+    $GLOBALS['rep'][$k] = [401, ['description' => 'INVALID_TOKEN']];
+    $r = post('/dashboard/personnel/' . $act, $corps);
+    verifie($act . ' refusé au magasin (401) : refus, le cockpit n’est jamais essayé', !empty($r['refus']) && http_response_code() === 403
+        && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === $m)) === 1 && !array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit'), json_encode([$r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+    $GLOBALS['rep'] = $avant;
+    $r = post('/dashboard/personnel/' . $act, $corps);
+    verifie($act . ' avec le bon compte : passe', ($r['ok'] ?? false) && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === $m && $x[0] === 'magasin')) === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+
 echo "Le pays du téléphone (04/12/2026, audit E : déduit du numéro)\n";
 verifie('un numéro « + » porte son pays : +33 → FR, +352 → LU (avant +3…), +44 → GB', pstPaysDuNumero('+33612345678', 'BE')[0] === 'FR' && pstPaysDuNumero('+352621123456', 'BE')[0] === 'LU' && pstPaysDuNumero('+447700900123', 'BE')[0] === 'GB');
 verifie('un indicatif hors de la liste : International (vide)', pstPaysDuNumero('+15555550123', 'BE')[0] === '');

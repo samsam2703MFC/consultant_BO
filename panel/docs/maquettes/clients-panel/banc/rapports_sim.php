@@ -18,7 +18,9 @@ function bancRptResume(string $cle, float $echelle): array
     $creees = -round(bancRptN($cle . 'k', 0, 60) * $echelle / 4 + 0.4, 2);
     $annul = round(bancRptN($cle . 'a', 0, 2) > 1 ? 3.2 * $echelle / 4 : 0, 2);
     $effet = round($creees + $annul, 2); $apres = round($avant + $effet, 2);
-    $tva = static fn (float $x): float => round($x - $x / 1.06, 2);
+    // La TVA du résumé comme TF Buddy la calcule (audit du 04/12/2026, bloquant 3) : TTC × taux, au lieu de TTC × 6/106.
+    // La bonne est dans le bloc SUMMARY du CSV du rapport (bancRptCsv).
+    $tva = static fn (float $x): float => round($x * 0.06, 2);
     $f = ['gross' => [], 'tax' => [], 'net' => []];
     foreach (['sales_before_corrections' => $avant, 'corrections_created' => $creees, 'corrections_cancelled_reversals' => $annul, 'corrections_net_effect' => $effet, 'sales_after_corrections' => $apres] as $k => $v) {
         $f['gross'][$k] = $v; $f['tax'][$k] = $tva($v); $f['net'][$k] = round($v - $tva($v), 2);
@@ -190,11 +192,43 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     return null;
 }
 
+/**
+ * Le CSV des ventes d'un jour ou d'un mois, à la forme de TF Buddy (04/12/2026, audit, bloquant 3) : des lignes de ventes
+ * FICTIVES, puis le bloc « DAILY SUMMARY » ou « MONTHLY SUMMARY » (`clé;valeur`, virgule décimale). Le brut est celui du
+ * résumé (`sales_before_corrections`), réparti entre 6 % et 21 % ; la base et la TVA de chaque taux comme le rapport PDF :
+ * brut × 100 / (100 + taux), brut × taux / (100 + taux).
+ */
+function bancRptCsv(string $bloc, float $brut): string
+{
+    $b21 = round($brut * 0.011, 2); $b6 = round($brut - $b21, 2);
+    $v = static fn (float $x): string => number_format($x, 2, ',', '');
+    $L = ['id;product_name;total_gross_value_after_discount;quantity;total_tax_value_after_discount;item_tax_perc;insert_date;payment_type_name',
+        '9001,00;Croissant;1,80;1,00;0,10;6,00;2026-12-03;Carte', '9002,00;Coca-Cola;2,95;1,00;0,51;21,00;2026-12-03;Espèces', '',
+        '"' . $bloc . '"', 'total_gross;' . $v($brut)];
+    foreach ([6 => $b6, 21 => $b21] as $t => $g) {
+        $L[] = 'total_vat_' . $t . '_perc_gross;' . $v($g);
+        $L[] = 'total_vat_' . $t . '_perc_net;' . $v(round($g * 100 / (100 + $t), 2));
+        $L[] = 'total_vat_' . $t . '_perc_value;' . $v(round($g * $t / (100 + $t), 2));
+    }
+    $L[] = 'sales_quantity;' . $v(round($brut / 14.5));
+    return "\u{FEFF}" . implode("\n", $L) . "\n";
+}
+
 /** Les fichiers des rapports de ventes : [code, octets, type] ou null. */
 function bancRptBinaire(string $chem, bool $magasin): ?array
 {
     if (!preg_match('#^/shops/3/reports/sales/(.+)$#', $chem, $m)) { return null; }
     $r = $m[1];
+    // Le banc ne reçoit que le chemin (banc.php) : le jour ou le mois est celui de la requête du dashboard.
+    $mois = (string) ($_GET['mois'] ?? date('Y-m'));
+    // Un mois où TF Buddy ne rend pas ses CSV à temps (code 0 : le délai passé, comme Corbais en novembre au premier
+    // essai, audit du 04/12/2026, bloquant 2) : septembre 2026.
+    if ($mois === '2026-09' && in_array($r, ['monthly/csv', 'monthly/cash-flow/csv'], true)) { return [0, null, null]; }
+    if ($r === 'daily/csv') {
+        $d = (string) ($_GET['date'] ?? date('Y-m-d'));
+        return [200, bancRptCsv('DAILY SUMMARY', (float) bancRptResume($d, 1.0)['sales_before_corrections']), 'text/csv;charset=UTF-8'];
+    }
+    if ($r === 'monthly/csv') { return [200, bancRptCsv('MONTHLY SUMMARY', (float) bancRptResume($mois, 26.0)['sales_before_corrections']), 'text/csv;charset=UTF-8']; }
     if (str_ends_with($r, 'csv')) {
         $csv = "Data;Produkt;Ilosc;Brutto\r\n2026-12-03;Croissant;42;79,80\r\n2026-12-03;Baguette Tradition;31;71,30\r\n";
         return [200, $csv, 'text/csv'];

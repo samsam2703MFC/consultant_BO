@@ -93,17 +93,20 @@ function tfaParallele(array $chemins, int $timeout = 25): array
     return $r;
 }
 
-/** Un fichier de TF Buddy (PDF, CSV) : [code, octets, type], le compte du magasin d'abord. */
-function tfaBinaire(string $chemin): array
+/**
+ * Un fichier de TF Buddy (PDF, CSV) : [code, octets, type], le compte du magasin d'abord. `$timeout` : les secondes
+ * accordées à chaque essai (30 par défaut ; les CSV des rapports en demandent 120, rapports_tfb.php, audit du 04/12/2026).
+ */
+function tfaBinaire(string $chemin, int $timeout = 30): array
 {
     $j = tfaJeton();
     if ($j !== null) {
         $avant = PanelApi::$jetonImpose;
         PanelApi::$jetonImpose = $j;
-        try { $r = PanelApi::binaire($chemin); } finally { PanelApi::$jetonImpose = $avant; }
+        try { $r = PanelApi::binaire($chemin, $timeout); } finally { PanelApi::$jetonImpose = $avant; }
         if ($r[0] === 200) { return $r; }
     }
-    return PanelApi::binaire($chemin);
+    return PanelApi::binaire($chemin, $timeout);
 }
 
 /**
