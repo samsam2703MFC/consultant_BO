@@ -127,11 +127,11 @@
                     </tr>
                 {% endfor %}
                 </tbody>
-                <tfoot><tr><td colspan="2">Razem ({{ rows|length|plural_pl('produkt', 'produkty', 'produktów') }})</td>
-                    <td class="n">{{ totals.opening|number_format(0, ',', ' ') }}</td><td class="n sl-in">+{{ totals.produced|number_format(0, ',', ' ') }}</td>
-                    <td class="n sl-out">−{{ totals.shipped|number_format(0, ',', ' ') }}</td><td class="n">{{ totals.closing|number_format(0, ',', ' ') }}</td>
+                {# [455] Audit UX (B-29) : stany, przyjęcia, wydania i wartość są w kafelkach nad tabelą ; w stopce tylko zmiana. #}
+                <tfoot><tr><td colspan="2">Razem ({{ rows|length|plural_pl('produkt', 'produkty', 'produktów') }}) : stany, przyjęcia i wydania w kafelkach powyżej</td>
+                    <td colspan="4"></td>
                     <td class="n">{{ totals.closing - totals.opening > 0 ? '+' : (totals.closing < totals.opening ? '−') }}{{ (totals.closing - totals.opening)|abs|number_format(0, ',', ' ') }}</td>
-                    <td class="n">{{ totals.value_closing|pln }}</td><td></td></tr></tfoot>
+                    <td colspan="2"></td></tr></tfoot>
             </table>
             <p class="sl-sub mt-2 mb-0">Wartość = kartony × koszt surowców kartonu z karty produktu (zł). Na magazynie = kartony w magazynie i na paletach jeszcze niewysłanych.</p>
             {% else %}

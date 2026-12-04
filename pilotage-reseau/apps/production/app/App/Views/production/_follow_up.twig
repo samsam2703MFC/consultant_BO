@@ -33,19 +33,18 @@
                 <td><strong>{{ g.name }}</strong></td>
                 <td class="text-end">{{ g.planned|number_format(0, ',', ' ') }}</td>
                 <td class="text-end">{{ g.produced|number_format(0, ',', ' ') }}</td>
-                <td class="text-end {{ g.plan_pct is not null and g.plan_pct < 85 ? 'text-danger fw-semibold' : '' }}">{{ g.plan_pct|pct }}</td>
+                <td class="text-end">{{ g.plan_pct|pct }}{% if g.plan_pct is not null and g.plan_pct < 85 %} <span class="tag-stop">poniżej planu</span>{% endif %}</td>
                 <td class="text-end">{{ g.waste|number_format(0, ',', ' ') }}{% if g.waste_pct is not null %} <span class="at-sub">({{ g.waste_pct|pct }})</span>{% endif %}</td>
                 <td class="text-end">{{ g.good|number_format(0, ',', ' ') }}</td>
-                <td class="text-end {{ g.unclosed ? 'text-warning fw-semibold' : '' }}">{{ g.closed }} / {{ g.days }}</td>
-                <td class="text-end {{ g.nc ? 'text-danger fw-semibold' : '' }}">{{ g.nc }}</td>
+                <td class="text-end">{{ g.closed }} / {{ g.days }}{% if g.unclosed %} <span class="tag-warn">otwarte {{ g.unclosed }}</span>{% endif %}</td>
+                <td class="text-end">{{ g.nc }}</td>
             </tr>
         {% endfor %}
         </tbody>
-        <tfoot><tr><th>Razem</th><th class="text-end">{{ t.planned|number_format(0, ',', ' ') }}</th><th class="text-end">{{ t.produced|number_format(0, ',', ' ') }}</th><th class="text-end">{{ t.plan_pct|pct }}</th>
-            <th class="text-end">{{ t.waste|number_format(0, ',', ' ') }}</th><th class="text-end">{{ t.good|number_format(0, ',', ' ') }}</th><th class="text-end">{{ t.closed }} / {{ t.days }}</th><th class="text-end">{{ t.nc }}</th></tr></tfoot>
+        {# [455] Audit UX (B-30) : sumy okresu są w kafelkach nad tabelą — bez drugiego wiersza « Razem ». #}
     </table>
 </div>
-<p class="at-sub mb-3">Produkty w sztukach. Wykonanie = zrobione do wysokości planu każdego produktu ÷ plan (nadwyżki nie liczą się). Dobre = zrobione − straty.</p>
+<p class="at-sub mb-3">Produkty w sztukach ; sumy okresu w kafelkach powyżej. Wykonanie = zrobione do wysokości planu każdego produktu ÷ plan (nadwyżki nie liczą się). Dobre = zrobione − straty.</p>
 {% else %}
     <p class="at-empty">Brak planu i produkcji z tabletów w tym okresie.</p>
 {% endif %}
@@ -59,14 +58,14 @@
         <tbody>
         {% for m in f.machines %}
             <tr>
-                <td><strong>{{ m.collaborative ? '🤖 ' : '' }}{{ m.name }}</strong> <span class="at-sub">{{ m.group }}</span></td>
+                <td><strong>{{ m.name }}</strong>{% if m.collaborative %} <span class="at-sub">cobot</span>{% endif %} <span class="at-sub">{{ m.group }}</span></td>
                 <td class="text-end">{{ m.run_h|number_format(1, ',', ' ') }} h</td>
                 <td class="text-end">{{ m.stop_h|number_format(1, ',', ' ') }} h{% if m.planned_stop_h > 0 %} <span class="at-sub">(+{{ m.planned_stop_h|number_format(1, ',', ' ') }} h plan.)</span>{% endif %}</td>
                 <td class="at-sub">{% for s in m.stops|filter(s => not s.planned)|sort((a, b) => b.minutes <=> a.minutes)|slice(0, 3) %}{{ reasons_pl[s.reason] ?? s.reason }} {{ s.minutes|number_format(0, ',', ' ') }} min{{ not loop.last ? ', ' : '' }}{% endfor %}</td>
                 <td class="text-end">{{ m.availability|pct }}</td>
                 <td class="text-end" {% if m.performance_raw is not null and m.performance_raw > 110 %}title="Wydajność surowa {{ m.performance_raw|pct }} — sprawdź normy czasu"{% endif %}>{{ m.performance|pct }}{% if not m.has_routing %} <span class="at-sub" title="Żaden etap marszruty nie jest na tej maszynie">brak norm</span>{% endif %}</td>
                 <td class="text-end">{{ m.quality|pct }}</td>
-                <td class="text-end"><strong class="{{ m.oee is null ? '' : (m.oee >= 85 ? 'text-success' : (m.oee >= 60 ? 'text-warning' : 'text-danger')) }}">{{ m.oee|pct }}</strong></td>
+                <td class="text-end"><strong>{{ m.oee|pct }}</strong>{% if m.oee is not null and m.oee < 60 %} <span class="tag-stop">TRS niski</span>{% elseif m.oee is not null and m.oee < 85 %} <span class="tag-warn">TRS średni</span>{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>
@@ -89,7 +88,7 @@
                         <td class="text-end">{{ d.planned|number_format(0, ',', ' ') }}</td>
                         <td class="text-end">{{ d.produced|number_format(0, ',', ' ') }}</td>
                         <td class="text-end">{{ d.waste ? d.waste|number_format(0, ',', ' ') : '—' }}</td>
-                        <td>{% if d.groups == 0 %}<span class="at-sub">—</span>{% elseif d.closed >= d.groups %}<span class="text-success"><i class="bi bi-check2"></i> {{ d.closed }}/{{ d.groups }}</span>{% else %}<span class="text-warning"><i class="bi bi-hourglass-split"></i> {{ d.closed }}/{{ d.groups }}</span> <span class="at-sub">{{ d.open_groups|join(', ') }}</span>{% endif %}</td>
+                        <td>{% if d.groups == 0 %}<span class="at-sub">—</span>{% elseif d.closed >= d.groups %}<i class="bi bi-check2" aria-hidden="true"></i> {{ d.closed }}/{{ d.groups }} <span class="at-sub">komplet</span>{% else %}{{ d.closed }}/{{ d.groups }} <span class="tag-warn">otwarte : {{ d.open_groups|join(', ') }}</span>{% endif %}</td>
                     </tr>
                 {% endfor %}
                 </tbody>
@@ -117,7 +116,7 @@
         {% endif %}
         {% if f.nc %}
             <h5 class="at-follow-h">Niezgodności produkcji</h5>
-            <ul class="at-follow-list">{% for c in f.nc %}<li><span><strong>{{ c.number }}</strong> · {{ c.day|date('d.m') }}{{ c.group ? ' · ' ~ c.group : '' }} — {{ c.description }}</span><span class="badge {{ c.severity == 'critical' ? 'bg-danger' : (c.severity == 'major' ? 'bg-warning text-dark' : 'bg-secondary') }}">{{ c.severity }}</span></li>{% endfor %}</ul>
+            <ul class="at-follow-list">{% for c in f.nc %}<li><span><strong>{{ c.number }}</strong> · {{ c.day|date('d.m') }}{{ c.group ? ' · ' ~ c.group : '' }} — {{ c.description }}</span>{% if c.severity == 'critical' %}<span class="tag-stop">krytyczna</span>{% elseif c.severity == 'major' %}<span class="tag-warn">poważna</span>{% else %}<span class="at-pill at-pill-muted">{{ {minor: 'drobna'}[c.severity] ?? c.severity }}</span>{% endif %}</li>{% endfor %}</ul>
         {% endif %}
     </div>
 </div>

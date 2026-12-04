@@ -15,6 +15,8 @@
     const {WorkshopApi, ui} = window.TfbWorkshop;
     const api = new WorkshopApi(el);
     const esc = ui.esc;
+    // [455] Audit UX (B-41) : icônes linéaires (bootstrap-icons) au lieu des emojis camion, carton et robot (DS §7.12).
+    const IC = {truck: '<i class="bi bi-truck" aria-hidden="true"></i>', box: '<i class="bi bi-box-seam" aria-hidden="true"></i>', bot: '<i class="bi bi-robot" aria-hidden="true"></i>'};
     const VIEWS = {day: {days: 1, pph: 64, tick: 1}, week: {days: 7, pph: 10, tick: 6}};
     const SNAP_MIN = 5;
     let groups = [];
@@ -360,9 +362,9 @@
                 </div>
             </div>
             <div class="tfb-week-kpis">
-                <div class="tfb-week-kpi is-direct"><span>🚚 ${esc(t('week.kpi_direct'))}</span><strong>${fmt(tot.direct_cartons, 0)} ${esc(t('week.cart'))}</strong>
+                <div class="tfb-week-kpi is-direct"><span>${IC.truck} ${esc(t('week.kpi_direct'))}</span><strong>${fmt(tot.direct_cartons, 0)} ${esc(t('week.cart'))}</strong>
                     <small>${esc(t('week.kpi_split_sub', {hours: fmt(tot.direct_h, 1), count: tot.direct_products}))}</small></div>
-                <div class="tfb-week-kpi is-stock"><span>📦 ${esc(t('week.kpi_stock', {days: stockDays(w)}))}</span><strong>${fmt(tot.stock_cartons, 0)} ${esc(t('week.cart'))}</strong>
+                <div class="tfb-week-kpi is-stock"><span>${IC.box} ${esc(t('week.kpi_stock', {days: stockDays(w)}))}</span><strong>${fmt(tot.stock_cartons, 0)} ${esc(t('week.cart'))}</strong>
                     <small>${esc(t('week.kpi_split_sub', {hours: fmt(tot.stock_h, 1), count: tot.stock_products}))}</small></div>
                 <div class="tfb-week-kpi"><span>${esc(t('week.kpi_available'))}</span><strong>${hrs(tot.available_h)}</strong><small>${esc(t('week.kpi_available_sub', {days: w.days.length}))}</small></div>
                 <div class="tfb-week-kpi ${tot.load_pct > 100 ? 'is-bad' : ''}"><span>${esc(t('week.kpi_load'))}</span><strong>${tot.load_pct === null ? '—' : fmt(tot.load_pct, 0) + ' %'}</strong>
@@ -403,7 +405,7 @@
             <div class="tfb-week-dayhead tfb-week-todohead">${esc(t('week.todo'))}<div class="tfb-week-daykind">${esc(t('week.todo_sub'))}</div></div>
             ${w.days.map(d => `<div class="tfb-week-dayhead ${d.today ? 'is-today' : ''} ${d.past ? 'is-past' : ''} ${d.stock_day ? 'is-stock-day' : ''}">
                 <a href="#from=${d.date}&view=day" data-day-view="${d.date}">${esc(dayLabel(d.date))}</a>${d.today ? ` <span>${esc(t('week.today'))}</span>` : ''}
-                <div class="tfb-week-daykind">${d.stock_day ? '🚚📦 ' + esc(t('week.day_stock')) : '🚚 ' + esc(t('week.day_direct'))}</div></div>`).join('')}</div>`;
+                <div class="tfb-week-daykind">${d.stock_day ? IC.truck + IC.box + ' ' + esc(t('week.day_stock')) : IC.truck + ' ' + esc(t('week.day_direct'))}</div></div>`).join('')}</div>`;
         return head + shown.map(g => {
             const products = w.products.filter(p => (p.group_id ?? null) === (g.id ?? null));
             const waiting = products.filter(p => p.unassigned_qty > 0);
@@ -435,9 +437,9 @@
             const tray = `<div class="tfb-week-cell tfb-week-todo ${todo.length ? '' : 'is-empty'}" data-drop-day="" data-group="${g.id ?? 0}">
                 <div class="tfb-week-cap"><span>${todo.length ? esc(t('week.todo_total', {cartons: fmt(todoCartons, 0), hours: fmt(g.unassigned_h, 1)})) : esc(t('week.todo_empty'))}</span></div>
                 <div class="tfb-week-track">${todo.map(x => x.p.batch ? batchChips(x, color) : `<button type="button" class="tfb-week-chip ${x.p.movable ? 'is-movable' : ''} ${x.direct > 0 ? 'is-direct' : 'is-stock'}" style="--group-color:${esc(color)}" data-item="${x.p.item_id}" data-from=""
-                    title="${esc([x.p.name, x.direct > 0 ? '🚚 ' + t('week.direct_part', {qty: qtyText(x.p, x.direct)}) + (x.p.due_date ? ' · ' + t('week.due') + ' ' + dayLabel(x.p.due_date) : '') : null, x.stock > 0 ? '📦 ' + t('week.stock_part', {qty: qtyText(x.p, x.stock)}) : null, hrs(x.p.unassigned_h)].filter(Boolean).join(' · '))}">
+                    title="${esc([x.p.name, x.direct > 0 ? t('week.direct_part', {qty: qtyText(x.p, x.direct)}) + (x.p.due_date ? ' · ' + t('week.due') + ' ' + dayLabel(x.p.due_date) : '') : null, x.stock > 0 ? t('week.stock_part', {qty: qtyText(x.p, x.stock)}) : null, hrs(x.p.unassigned_h)].filter(Boolean).join(' · '))}">
                     <span class="tfb-week-chip-name">${esc(x.p.name)}</span>
-                    <span class="tfb-week-chip-qty">${x.direct > 0 ? '🚚 ' + esc(cartonsText(x.p, x.direct)) : ''}${x.direct > 0 && x.stock > 0 ? ' · ' : ''}${x.stock > 0 ? '📦 ' + esc(cartonsText(x.p, x.stock)) : ''} <small>${hrs(x.p.unassigned_h)}</small></span></button>`).join('')}</div>
+                    <span class="tfb-week-chip-qty">${x.direct > 0 ? IC.truck + ' ' + esc(cartonsText(x.p, x.direct)) : ''}${x.direct > 0 && x.stock > 0 ? ' · ' : ''}${x.stock > 0 ? IC.box + ' ' + esc(cartonsText(x.p, x.stock)) : ''} <small>${hrs(x.p.unassigned_h)}</small></span></button>`).join('')}</div>
             </div>`;
             return `<div class="tfb-week-group" style="--group-color:${esc(color)}">
                 <div class="tfb-week-row" style="--days:${w.days.length}">
@@ -459,11 +461,11 @@
             a += tile.qty;
             const h = p.unassigned_qty > 0 ? p.unassigned_h * tile.qty / p.unassigned_qty : 0;
             const title = [p.name, t('week.batch_no', {n: tile.label}) + (tile.partial ? ' (' + t('week.batch_partial') + ')' : ''), qtyText(p, tile.qty), hrs(h),
-                isDirect ? '🚚 ' + t('week.batch_direct') + (p.due_date ? ' · ' + t('week.due') + ' ' + dayLabel(p.due_date) : '') : '📦 ' + t('week.batch_stock')].join(' · ');
+                isDirect ? t('week.batch_direct') + (p.due_date ? ' · ' + t('week.due') + ' ' + dayLabel(p.due_date) : '') : t('week.batch_stock')].join(' · ');
             return `<button type="button" class="tfb-week-chip is-batch ${p.movable ? 'is-movable' : ''} ${isDirect ? 'is-direct' : 'is-stock'}" style="--group-color:${esc(color)}" data-item="${p.item_id}" data-from=""
                 ${tiles.length > 1 ? `data-qty="${tile.qty}"` : ''} title="${esc(title)}" aria-label="${esc(title)}">
                 <span class="tfb-week-chip-name">${esc(p.name)}</span>
-                <span class="tfb-week-chip-qty">${isDirect ? '🚚' : '📦'} <b class="tfb-week-batchno ${tile.partial ? 'is-partial' : ''}">${esc(t('week.batch_no', {n: tile.label}))}</b> · ${esc(p.ppc ? cartonsText(p, tile.qty) : fmt(tile.qty, p.unit === 'kg' ? 1 : 0) + ' ' + p.unit)} <small>${hrs(h)}</small></span></button>`;
+                <span class="tfb-week-chip-qty">${isDirect ? IC.truck : IC.box} <b class="tfb-week-batchno ${tile.partial ? 'is-partial' : ''}">${esc(t('week.batch_no', {n: tile.label}))}</b> · ${esc(p.ppc ? cartonsText(p, tile.qty) : fmt(tile.qty, p.unit === 'kg' ? 1 : 0) + ' ' + p.unit)} <small>${hrs(h)}</small></span></button>`;
         }).join('');
     }
 
@@ -473,11 +475,11 @@
         const done = s.hours > 0 ? Math.min(100, s.done_h / s.hours * 100) : (p.state === 'done' ? 100 : 0);
         const finished = done >= 99.9;
         const kind = s.direct_qty > 0 && s.stock_qty > 0 ? 'is-mixed' : (s.stock_qty > 0 ? 'is-stock' : 'is-direct');
-        const icon = kind === 'is-mixed' ? '🚚📦' : (kind === 'is-stock' ? '📦' : '🚚');
+        const icon = kind === 'is-mixed' ? IC.truck + IC.box : (kind === 'is-stock' ? IC.box : IC.truck);
         const pinned = (p.pins || []).some(x => x.day === s.day);
         const title = [p.name, tile ? t('week.batch_no', {n: tile.label}) + (tile.partial ? ' (' + t('week.batch_partial') + ')' : '') : null,
             qtyText(p, tile ? tile.qty : s.quantity), hrs(tileH), tile && split ? t('week.batch_day', {qty: qtyText(p, s.quantity)}) : null,
-            s.direct_qty > 0 ? '🚚 ' + t('week.direct_part', {qty: qtyText(p, s.direct_qty)}) : null, s.stock_qty > 0 ? '📦 ' + t('week.stock_part', {qty: qtyText(p, s.stock_qty)}) : null,
+            s.direct_qty > 0 ? t('week.direct_part', {qty: qtyText(p, s.direct_qty)}) : null, s.stock_qty > 0 ? t('week.stock_part', {qty: qtyText(p, s.stock_qty)}) : null,
             p.due_date ? t('week.due') + ' ' + dayLabel(p.due_date) : null, s.late ? t('week.late') : null, s.behind ? t('week.behind') : null,
             s.time ? t('week.at', {time: s.time}) : null, pinned ? '📌 ' + t('week.pinned') : null,
             done > 0 ? t('week.done_part', {pct: fmt(done, 0)}) : null].filter(Boolean).join(' · ');
@@ -591,11 +593,11 @@
             const days = p.slots.map(s => `<span class="${s.late ? 'text-danger' : ''}">${esc(dayLabel(s.day).split(',')[0].replace('.', ''))}</span>`).join(', ');
             return sep + `<tr data-item-row="${p.item_id}">
                 <td><button type="button" class="btn btn-link p-0 text-start" data-open-item="${p.item_id}">${esc(p.name)}</button></td>
-                <td class="text-end">${p.direct > 0 ? `<strong>🚚 ${esc(qtyText(p, p.direct))}</strong>${p.direct_parts.map(d => `<div class="text-muted small">${esc(t('week.truck', {day: dayLabel(d.due_date)}))}${p.direct_parts.length > 1 ? ' · ' + esc(qtyText(p, d.quantity)) : ''}</div>`).join('')}` : '—'}</td>
-                <td class="text-end">${p.stock > 0 ? `<strong>📦 ${esc(qtyText(p, p.stock))}</strong>` : '—'}</td>
+                <td class="text-end">${p.direct > 0 ? `<strong>${IC.truck} ${esc(qtyText(p, p.direct))}</strong>${p.direct_parts.map(d => `<div class="text-muted small">${esc(t('week.truck', {day: dayLabel(d.due_date)}))}${p.direct_parts.length > 1 ? ' · ' + esc(qtyText(p, d.quantity)) : ''}</div>`).join('')}` : '—'}</td>
+                <td class="text-end">${p.stock > 0 ? `<strong>${IC.box} ${esc(qtyText(p, p.stock))}</strong>` : '—'}</td>
                 <td class="text-end">${esc(qtyText(p, p.quantity))}${p.item_type === 'semi' ? `<div class="text-muted small">${esc(t('week.mode.semi'))}</div>` : ''}</td>
                 ${batchCells(p)}
-                <td class="text-end">${hrs(p.hours)}${p.cobot_saved_h > 0.05 ? `<div class="small tfb-cobot-saved" title="${esc((p.cobots || []).join(', '))}">🤖 −${fmt(p.cobot_saved_h, 1)} h</div>` : ''}</td>
+                <td class="text-end">${hrs(p.hours)}${p.cobot_saved_h > 0.05 ? `<div class="small tfb-cobot-saved" title="${esc((p.cobots || []).join(', '))}">${IC.bot} −${fmt(p.cobot_saved_h, 1)} h</div>` : ''}</td>
                 <td>${days || ''}${p.unassigned_qty > 0 ? `<div class="text-warning small">${esc(t('week.waiting', {qty: qtyText(p, p.unassigned_qty)}))}</div>` : ''}</td>
                 <td class="tfb-week-progress"><span class="tfb-week-progress-bar"><span style="width:${p.done_pct ?? 0}%"></span></span>
                     ${hrs(p.done_h)} · ${p.done_pct === null ? '—' : fmt(p.done_pct, 0) + ' %'}</td></tr>`;
