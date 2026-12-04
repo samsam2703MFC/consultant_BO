@@ -30,7 +30,7 @@
   const st = { shop: null, api: '../api/cockpit', aller: null, el: null, pan: null, ouvert: null,
     r: { q: '', type: 'tous', D: null, err: null, lit: false, actif: 0, seq: 0, minuterie: 0 },
     n: { D: null, err: null, lit: false, msg: null, busy: {}, lues: null, luesErr: null, luesLit: false, page: 0, suite: false, voirLues: false },
-    nombre: null, releve: 0 };
+    nombre: null, releve: 0, alertes: [], alertesLe: 0 };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026) ; une
@@ -54,9 +54,20 @@
   }
 
   /* ── Les boutons ────────────────────────────────────────────────────────────────────────── */
+  /* Les alertes licence et redevances (04/12/2026, audit A § 10) : une ligne de texte devant les boutons, seulement quand il
+   * y a quelque chose à faire ; bordeaux à traiter, gris pour information ; un clic mène à la page. Pas de badge. */
+  function alertes() {
+    return (st.alertes || []).map((a, i) => `<button type="button" class="bar-alerte${a.ton === 'ko' ? ' bar-ko' : ' bar-faible'}" data-bar="alerte" data-i="${i}" title="Ouvrir ${a.quoi === 'licence' ? 'Réglages › Abonnement' : 'Trésorerie › Redevances'}">${esc(a.texte)}</button>`).join('');
+  }
+  function lireAlertes() {
+    if (!connecte()) { if (st.alertes.length) { st.alertes = []; if (st.el) { boutons(); } } return; }
+    st.alertesLe = Date.now();
+    get('/dashboard/barre/alertes').then(d => { st.alertes = d && d.ok && Array.isArray(d.alertes) ? d.alertes : []; })
+      .catch(() => { st.alertes = []; }).finally(() => { if (st.el) { boutons(); } });
+  }
   function boutons() {
     const n = st.nombre;
-    st.el.innerHTML = `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
+    st.el.innerHTML = alertes() + `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
       + `<button type="button" class="bar-b${st.ouvert === 'n' ? ' on' : ''}" data-bar="n" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'n'}" title="Les notifications de TF Buddy pour ce magasin">${ICO.cloche}<span>Notifications</span>${n ? `<b class="bar-n" aria-label="${n} à lire">${n}</b>` : ''}</button>`;
   }
 
@@ -204,6 +215,7 @@
     const id = +b.dataset.id || 0;
     switch (b.dataset.bar) {
       case 'r': case 'n': ouvrir(b.dataset.bar); break;
+      case 'alerte': { const a = st.alertes[+b.dataset.i]; if (a && a.aller) { allerA({ aller: a.aller }); } break; }
       case 'type': st.r.type = b.dataset.v; st.r.actif = 0; rendreR(); break;
       case 'aller': allerA(vus()[+b.dataset.i]); break;
       case 'ouvrir': { const x = notif(id); if (x) { marquer(id, () => allerA(x)); } break; }
@@ -212,7 +224,7 @@
       case 'lues': st.n.voirLues = !st.n.voirLues; rendreN(); if (st.n.voirLues && !st.n.lues) { lireLues(0); } break;
       case 'plus': lireLues(st.n.page + 1); break;
       case 'relire': if (st.ouvert === 'r') { chercher(); } else { lireN(true); } break;
-      case 'connecter': { const q = st.ouvert; C.connecter(() => { st.r.D = null; st.n.D = null; st.n.lues = null; if (q === 'r') { chercher(); } else { lireN(true); } if (!st.ouvert && q) { ouvrir(q); } }); } break;
+      case 'connecter': { const q = st.ouvert; C.connecter(() => { lireAlertes(); st.r.D = null; st.n.D = null; st.n.lues = null; if (q === 'r') { chercher(); } else { lireN(true); } if (!st.ouvert && q) { ouvrir(q); } }); } break;
     }
   }
   function saisie(ev) {
@@ -249,6 +261,8 @@
   });
   // Le nombre à lire : relu toutes les deux minutes, page visible, compte du magasin connecté.
   setInterval(() => { if (st.el && st.el.isConnected && !document.hidden && connecte() && !st.n.lit && Date.now() - st.releve > 110000) { lireN(true); } }, 30000);
+  // Les alertes licence et redevances : relues toutes les trente minutes (elles changent rarement).
+  setInterval(() => { if (st.el && st.el.isConnected && !document.hidden && Date.now() - st.alertesLe > 30 * 60000) { lireAlertes(); } }, 60000);
 
   window.DashBarre = {
     monter(place, o) {
@@ -259,11 +273,12 @@
       if (!st.el) { st.el = document.createElement('span'); st.el.className = 'bar'; st.el.addEventListener('click', geste); }
       if (st.shop !== shop) {
         fermer();
-        st.shop = shop; st.nombre = null; st.releve = 0;
+        st.shop = shop; st.nombre = null; st.releve = 0; st.alertes = [];
         st.r = Object.assign(st.r, { q: '', type: 'tous', D: null, err: null, lit: false, actif: 0 });
         st.n = Object.assign(st.n, { D: null, err: null, msg: null, busy: {}, lues: null, luesErr: null, page: 0, suite: false, voirLues: false });
         boutons();
         if (connecte()) { lireN(true); }
+        lireAlertes();
       } else if (!st.el.innerHTML) { boutons(); }
       place.replaceWith(st.el);
       placer();

@@ -1035,13 +1035,15 @@
   const T_FERMETURES = [['holiday', 'Jour férié'], ['driver', 'Livreur absent'], ['maintenance', 'Entretien'], ['other', 'Autre']];
   const heureOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
   /** Les codes postaux d'une saisie (« 6040 Jumet, 6041 Gosselies » → « 6040, 6041 ») : ce que reçoit TF Buddy. */
-  const codesDe = t => Array.from(new Set(String(t || '').match(/\b\d{4}\b/g) || [])).join(', ');
+  // Les codes postaux, découpés comme au panel TF Buddy (`/[,;\s]+/`) : chaque code qui porte un chiffre, une fois ; un code
+  // d'un autre format n'est plus écarté (04/12/2026, audit A, erreur 4 ; le même que pclCodesPostaux).
+  const codesDe = t => Array.from(new Set(String(t || '').split(/[,;\s]+/).filter(c => c && /\d/.test(c) && c.length <= 20))).join(', ');
   function ouvrirTournee(i, seul) {
     const w = seul ? null : st.b.w, f = w ? w.f : {}, H = {}, jours = w ? w.jours : [1, 2, 3, 4, 5];
     JOURS.forEach(([n]) => { H[n] = { on: jours.includes(n), de: f.delivery_window_start || '', a: f.delivery_window_end || '', lim: f.delivery_window_start ? '16:00' : '', avant: '1', cap: '' }; });
     const s = w ? w.sites[i] || {} : {};
     ouvrir('t-tournee', { name: '', short_name: '', start_time: '', color: T_COULEURS[4], vehicle: '', driver: '', depot_address: seul && seul.depot || '', return_to_depot: true, active: true,
-      postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: true, point: '' },
+      postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: false, point: '' },
       { assistant: w, seul: seul || null, site: i, etape: 1, jours: H, fermetures: [], arrets: [], apercu: null, cp: null, entre: true });
     // L'adresse de départ des tournées du magasin (le dépôt de TF Buddy), pour pré-remplir.
     const m = st.mo;
@@ -1084,6 +1086,17 @@
     if (s.delivery_site_id) { L.push({ id: s.delivery_site_id, name: s.name, address: s.address }); }
     else if (String(s.address || '').trim()) { L.push({ name: String(s.name || '').trim() || w.f.name, address: s.address.trim(), postal_code: s.postal_code, city: s.city, place_id: s.place_id || '', latitude: s.latitude, longitude: s.longitude, access_minutes: s.access_minutes }); }
     return L.concat(m.arrets.map(p => ({ id: p.id, name: p.name, address: p.address })));
+  }
+  /** L'ordre optimisé d'un aperçu (04/12/2026, audit A, erreur 5) : ses chiffres sont ceux de l'ordre proposé ; la tournée se
+   *  crée dans l'ordre de la liste tant qu'il n'est pas appliqué. Sous un bureau en cours, son site rejoint la tournée à la
+   *  création du bureau : l'ordre se règle ensuite dans Livraison › Tournées. */
+  function tOrdreBloc(m, A) {
+    if (!A.optimise) { return ''; }
+    const O = Array.isArray(A.ordre) ? A.ordre : null, id = O && O.every((x, i) => x === i);
+    if (m.assistant || !O) { return `<p class="pcl-aide">Ces chiffres sont ceux de l’ordre proposé par TF Buddy ; ${m.assistant ? 'l’ordre des arrêts se règle ensuite dans Livraison › Tournées' : 'la tournée est créée dans l’ordre de la liste'}.</p>`; }
+    if (id) { return '<p class="pcl-aide">L’ordre de la liste est déjà le plus court selon TF Buddy.</p>'; }
+    return `<p class="pcl-aide">Ordre proposé : ${O.map((x, i) => esc((i + 1) + '. ' + ((m.arrets[x] || {}).name || 'arrêt ' + (x + 1)))).join(' · ')}. Les chiffres ci-dessus sont les siens ; la tournée est créée dans l’ordre de la liste tant que vous ne l’appliquez pas.
+      <button type="button" class="linklike" data-act="t-ordre">Appliquer cet ordre</button></p>`;
   }
   function tApercu() {
     const m = st.mo; if (!m || m.type !== 't-tournee') { return; }
@@ -1150,7 +1163,7 @@
       const ap = A.lecture ? '<p class="pcl-aide">TF Buddy calcule l’itinéraire…</p>' : A.err ? `<p class="pcl-aide">${esc(A.err)}</p>`
         : A.ok ? `<table class="pcl-mini pcl-t-ap"><thead><tr><th>Distance</th><th>Trajet</th><th>Sur place</th><th>Attente</th><th>${f.return_to_depot ? 'Retour au magasin' : 'Fin de tournée'}</th><th>Coût</th></tr></thead>
             <tbody><tr><td>${nb(A.km, 'km', 1)}</td><td>${nb(A.minutes, 'min')}</td><td>${nb(A.surPlace, 'min')}</td><td>${nb(A.attente, 'min')}</td><td>${fin || '—'}</td><td>${A.cout == null ? '—' : fE(A.cout)}</td></tr></tbody></table>
-            <p class="pcl-aide" style="margin-top:8px">Calculé par TF Buddy (Google), rien n’est enregistré.${A.complet === false ? ' Des jours cochés n’ont pas encore d’horaire.' : A.complet ? ' Les horaires sont complets.' : ''} <button type="button" class="linklike" data-act="t-apercu">recalculer</button></p>` : '';
+            <p class="pcl-aide" style="margin-top:8px">Calculé par TF Buddy (Google), rien n’est enregistré.${A.complet === false ? ' Des jours cochés n’ont pas encore d’horaire.' : A.complet ? ' Les horaires sont complets.' : ''} <button type="button" class="linklike" data-act="t-apercu">recalculer</button></p>${tOrdreBloc(m, A)}` : '';
       corps = `<div class="pcl-h">Les arrêts</div>${lignes ? `<table class="pcl-mini pcl-t-arrets"><tbody>${lignes}</tbody></table>` : '<p class="pcl-aide" style="margin:0">Aucun arrêt pour l’instant.</p>'}
         ${libre.length ? `<div class="pcl-ligne-in" style="margin-top:10px">${champ('point', w ? 'Ajouter un point de livraison sans tournée' : 'Ajouter un site de livraison sans tournée active', { choix: [['', 'Choisir…'], ...libre.map(p => [p.id, [p.name, p.address].filter(Boolean).join(' · ')])] })}<button type="button" class="btn btn--sm" data-act="t-point">Ajouter</button></div>` : ''}
         <div style="margin:10px 0 14px">${champ('optimiser', 'Optimiser l’ordre des arrêts', { type: 'case' })}</div>
@@ -1436,6 +1449,7 @@
       case 't-point': { const p = tPoints(m).find(x => String(x.id) === String(m.f.point)); if (p) { m.arrets.push({ id: +p.id, name: p.name || '', address: p.address || '' }); m.f.point = ''; tApercu(); } break; }
       case 't-point-retirer': m.arrets.splice(+a.dataset.i, 1); tApercu(); break;
       case 't-apercu': tApercu(); break;
+      case 't-ordre': { const O = m.apercu && m.apercu.ordre; if (Array.isArray(O) && !m.assistant && O.length === m.arrets.length) { m.arrets = O.map(i => m.arrets[i]); m.f.optimiser = false; tApercu(); } break; }
       case 't-creer': tCreer(); break;
       case 'w-logo-retirer': B.w.logo = null; B.w.logoErr = null; rendre(); break;
       case 'geo-place': geoChoisir(a.dataset.cle, a.dataset.id); break;

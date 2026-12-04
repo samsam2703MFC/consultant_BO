@@ -128,13 +128,43 @@ verifie('lues : page illisible → la première', envoyes()[0][2] === '/shops/3/
 $GLOBALS['rep']['POST /notifications/73/read'] = [204, null];
 $x = post('/dashboard/barre/notifications/lue', ['id' => 73]);
 $p = envoyes('POST');
-verifie('marquer lue : relue, puis l’employé du jeton et le magasin', $x['ok'] && count($p) === 1 && $p[0][2] === '/notifications/73/read' && $p[0][3] === ['id_employee' => 57, 'id_shop' => 3]);
+verifie('marquer lue : relue, puis l’employé du jeton et le magasin', $x['ok'] && count($p) === 1 && $p[0][2] === '/notifications/73/read' && $p[0][3]['id_employee'] === 57 && $p[0][3]['id_shop'] === 3);
+// Le corps complet du panel (NotificationService::markAsRead ; 04/12/2026, E14, audit A gênant 12 / erreur 9).
+verifie('marquer lue : avec id_notification et date_read (AAAA-MM-JJ HH:MM:SS)', ($p[0][3]['id_notification'] ?? null) === 73 && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) ($p[0][3]['date_read'] ?? '')) === 1, json_encode($p[0][3]));
 $x = post('/dashboard/barre/notifications/lue', ['id' => 999]);
 verifie('marquer lue une notification d’ailleurs : 404, rien envoyé, la liste rendue', !$x['ok'] && http_response_code() === 404 && envoyes('POST') === [] && count($x['notifications']) === 2);
 verifie('marquer lue sans id : 422 sans appel', !(post('/dashboard/barre/notifications/lue', ['id' => 'x'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
 $GLOBALS['rep']['GET /shops/3/notifications?status=published'] = [401, ['description' => 'EXPIRED']];
 $x = get('/dashboard/barre/notifications');
 verifie('session expirée : refus du compte du magasin', !$x['ok'] && ($x['refus'] ?? false) && ($x['magasinExpire'] ?? false));
+
+echo "Les alertes licence et redevances (04/12/2026, audit A, gênant 11)\n";
+verifie('licence active : rien à dire', barAlerteLicence(['license_status' => 'active', 'valid_until' => '2027-01-01']) === null);
+$a = barAlerteLicence(['license_status' => 'trialing', 'trial_end' => '2026-12-20T00:00:00Z']);
+verifie('licence en essai : en gris, la date, vers Réglages › Abonnement', $a['ton'] === 'faible' && str_contains($a['texte'], '20/12') && $a['aller'] === ['vue' => 'reglages', 'onglet' => 'abonnement'], json_encode($a));
+$a = barAlerteLicence(['license_status' => 'past_due', 'grace_period_until' => '2026-12-10']);
+verifie('licence impayée : en bordeaux, avant la fin du délai', $a['ton'] === 'ko' && str_contains($a['texte'], 'paiement échoué') && str_contains($a['texte'], '10/12'));
+verifie('licence annulée : action requise', barAlerteLicence(['license_status' => 'canceled'])['ton'] === 'ko' && barAlerteLicence(['x' => 1]) === null && barAlerteLicence(null) === null);
+verifie('redevances à jour : rien', barAlerteRedevances(['payment_state' => 'ok']) === null && barAlerteRedevances([]) === null);
+$a = barAlerteRedevances(['overdue_invoice_ids' => [4], 'amount_due' => '312.5', 'currency' => 'EUR']);
+verifie('redevances en retard : en bordeaux, le montant, vers Trésorerie › Redevances', $a['ton'] === 'ko' && str_contains($a['texte'], '312,50') && $a['aller'] === ['vue' => 'redevances'], json_encode($a));
+verifie('compte bloqué : dit', str_contains(barAlerteRedevances(['is_blocked' => true])['texte'], 'bloqué'));
+$a = barAlerteRedevances(['upcoming_invoice_id' => 9, 'upcoming_amount_due' => 280, 'upcoming_due_date' => '2026-12-08', 'days_until_due' => 4]);
+verifie('échéance dans 4 jours : en gris, la date et le montant', $a['ton'] === 'faible' && str_contains($a['texte'], '08/12') && str_contains($a['texte'], '280,00'), json_encode($a));
+verifie('échéance dans 12 jours : rien encore', barAlerteRedevances(['upcoming_invoice_id' => 9, 'upcoming_amount_due' => 280, 'days_until_due' => 12]) === null);
+$GLOBALS['rep']['GET /panel/billing/status'] = $ok200(['license_status' => 'past_due', 'grace_period_until' => '2026-12-10', 'stripe_customer_id' => 'LEURRE']);
+$GLOBALS['rep']['GET /panel/royalties/billing-status'] = $ok200(['overdue_invoice_ids' => [4], 'amount_due' => 100]);
+$x = get('/dashboard/barre/alertes');
+verifie('les deux alertes, lues avec le compte du magasin, rien d’autre', $x['ok'] && array_column($x['alertes'], 'quoi') === ['licence', 'redevances'] && count(envoyes()) === 2 && envoyes('POST') === [] && propre($x), json_encode($x));
+$GLOBALS['rep']['GET /panel/royalties/billing-status'] = [500, null];
+verifie('redevances muettes : la licence seule, sans erreur', array_column(get('/dashboard/barre/alertes')['alertes'], 'quoi') === ['licence']);
+$GLOBALS['shopJeton'] = 5;
+$x = get('/dashboard/barre/alertes');
+verifie('le compte d’un autre magasin : rien, en silence, sans appel', $x === ['ok' => true, 'alertes' => []] && http_response_code() === 200 && envoyes() === []);
+$GLOBALS['shopJeton'] = 3; $GLOBALS['jeton'] = null;
+$x = get('/dashboard/barre/alertes');
+verifie('sans compte du magasin : rien, en silence', $x === ['ok' => true, 'alertes' => []] && http_response_code() === 200);
+$GLOBALS['jeton'] = 'j';
 
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);
