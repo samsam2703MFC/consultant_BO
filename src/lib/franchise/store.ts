@@ -213,6 +213,8 @@ export interface SaisiePost {
   produitsSerie?: string[]
   /** Trooper, un carrousel : de 2 à 10 images dans le post (le même à chaque date d'une série). */
   carrousel?: string[]
+  /** Trooper, le budget pub choisi (2 ou 3 ; 1 : sans pub), son montant montré et la durée la plus longue permise. */
+  pub?: { n: number; montant: number; jours: number } | null
   titre?: string
   postType?: string
   trooper?: { proposition: string; type: string; gabarit: string }

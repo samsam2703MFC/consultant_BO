@@ -1,6 +1,10 @@
 # Maquette — Trooper propose trois budgets pub au choix (04/12/2026)
 
-**Statut : maquette, à valider avant de coder.**
+**Statut : codé le 04/12/2026** (choix A, montants calculés par Trooper, plafond affiché 500 € par mois et par boutique,
+réel 100 €, en euros, pub et jetons de Trooper compris : `api/social/src/pubposts.php`, `src/views/franchise/TrooperPost.tsx`,
+`docs/API_REGISTRY.md` §16). L'écran codé diffère de la maquette sur deux points : la pub tourne sur Facebook seul (la
+publication Facebook de la Page est sponsorisée telle quelle), et le « Sans pub » dit la portée médiane des posts Facebook
+de la boutique sur 28 jours quand Meta la donne, rien sinon.
 
 Demande de Sam, le 04/12/2026 : « est-ce que je peux utiliser l'agent pour créer un post (comme un community manager, comme
 dans Trooper), généré via le design system, et il propose 1 - 2 - 3 propositions au choix par rapport aux budgets », puis « le

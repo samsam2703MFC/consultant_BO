@@ -407,7 +407,9 @@ function sfPostVue(array $p, string $shop): array
         'own' => $propre, 'template' => (string) ($p['template'] ?? ''), 'promo' => $p['promo'] ?? null, 'refus' => $propre ? ($p['refus'] ?? null) : null,
         'fb' => (bool) (($p['ch'][$shop]['fb'] ?? null) ?? ($p['fb'] ?? false)), 'ig' => (bool) (($p['ch'][$shop]['ig'] ?? null) ?? ($p['ig'] ?? false)),
         'reason' => $ko ? (string) ($ko[0]['reason'] ?? '') : null, 'campaign' => $p['campaign'] ?? null,
-        'story' => $p['story'] ?? null, 'serie' => $propre ? ($p['serie'] ?? null) : null];
+        'story' => $p['story'] ?? null, 'serie' => $propre ? ($p['serie'] ?? null) : null,
+        // La pub choisie avec Trooper (src/pubposts.php) : montant montré, jours, rayon, où elle en est.
+        'pub' => $propre && !empty($p['pub']) ? socPpVue((string) $p['id']) : null];
 }
 
 /**
@@ -977,6 +979,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
 
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }
+    // Le budget pub choisi avec Trooper (src/pubposts.php) : relu chez Troop, jamais pris de l'écran ; null, sans pub.
+    $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null);
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
         'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
@@ -1014,6 +1018,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             : ['genre' => 'promotion', 'id' => (int) $api['id'], 'type' => $api['type'], 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'du' => $api['du'], 'au' => $api['au'], 'tous' => $api['tous'], 'portee' => $api['portee']]), 'spread' => 0, 'campaign' => ((string) ($tpl['campaign'] ?? '')) ?: null, 'link' => $lien,
         'fields' => ['product' => $prod['id'] ?? null, 'offre' => $api ? ($api['genre'] === 'formule' ? 'formule:' . $api['nom'] : 'promotion:' . $api['id']) : null, 'discount' => $b['discount'] ?? null, 'offer' => $b['offer'] ?? null, 'promoPrice' => $b['promoPrice'] ?? null,
             'from' => $du, 'to' => $au, 'free' => $libre, 'photo' => $photo !== '' ? $photo : null]];
+    // La pub : engagée chez Troop AVANT d'enregistrer le post (au-delà du budget du mois, 402 et rien n'est programmé).
+    if ($pub) {
+        socPpEngager($shop, (string) $post['id'], (string) $post['title'], $pub, $session);
+        $post['pub'] = ['n' => $pub['n'], 'nom' => $pub['nom'], 'montant' => $pub['montre'], 'jours' => $pub['jours'], 'rayon' => $pub['rayon']];
+    }
     // Un post récurrent : une occurrence par date, chacune un post (validée, annulée, publiée à part), liées par leur série.
     $posts = [];
     $serie = count($dates) > 1 ? ['id' => 's' . substr((string) $post['id'], 1), 'freq' => $freq, 'n' => count($dates)] : null;
@@ -1039,12 +1048,14 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     if ($out['errors']) {
         // Refusé par une règle du réseau (verrou d'une frise…) : on ne garde pas un post que le franchisé ne voit pas.
         foreach ($posts as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }
+        if ($pub) { socPpPostRetire((string) $post['id'], 'Post refusé à la programmation : la pub n’est pas partie.'); }
         throw new HttpError(409, implode(' · ', array_column($out['errors'], 'error')));
     }
     $quoi = ['post' => $trCarrousel ? ' (carrousel de ' . count($trCarrousel) . ' images)' : '', 'story' => ' (story)', 'post_story' => ' (post + story)'][$format];
     socLog($auteur, $statut === 'À valider' ? 'Proposition' : 'Programmation',
         '« ' . $p['title'] . ' »' . $quoi . ' (' . $tpl['name'] . ') le ' . sfDate($date) . ' à ' . $time
         . ($serie ? ', répété ' . count($dates) . ' fois (' . ['jour' => 'chaque jour', 'semaine' => 'chaque semaine', '2semaines' => 'toutes les 2 semaines', 'mois' => 'chaque mois'][$freq] . ', jusqu’au ' . sfDate(end($dates)) . ')' : '')
+        . ($pub ? ', avec une pub « ' . $pub['nom'] . ' » de ' . socPpEuros($pub['montre']) . ' (' . $pub['jours'] . ' j, ' . $pub['rayon'] . ' km)' : '')
         . ($statut === 'À valider' ? ' — à valider' : ''));
     return sfPostVue($p, $shop);
 }
@@ -1095,6 +1106,7 @@ function sfPostAnnuler(string $shop, string $id, bool $serie = false): int
         $ids = [$id];
     }
     socStateSave(['changes' => ['posts' => ['delete' => $ids]]]);
+    foreach ($ids as $x) { socPpPostRetire($x, 'Post annulé par la boutique : la pub n’est pas partie.'); }
     socLog('Franchisé · ' . (socShop($shop)['name'] ?? $shop), 'Annulation', '« ' . ($p['title'] ?? $id) . ' » retiré' . (count($ids) > 1 ? ' (' . count($ids) . ' dates de la série)' : ''));
     return count($ids);
 }
@@ -1305,7 +1317,7 @@ function sfRoute(string $method, string $path): ?array
     $session = sfExiger($shop);
     if ($method === 'GET' && $path === '/franchise/etat') { return [200, sfEtat($shop, $session)]; }
     // Trooper, le community manager du réseau, dans « Créer un post » (04/12/2026, src/trooper.php).
-    if (($r = socTrFranchiseRoute($method, $path, $shop)) !== null) { return $r; }
+    if (($r = socTrFranchiseRoute($method, $path, $shop, $session)) !== null) { return $r; }
     if ($method === 'POST' && $path === '/franchise/posts') { return [200, ['post' => sfPostCreer($shop, body(), $session), 'quota' => ['used' => sfQuotaUtilise($shop, date('Y-m-d')), 'max' => sfRegles()['quotaSemaine']]]]; }
     if ($method === 'POST' && preg_match('#^/franchise/posts/([\w.\-]{1,64})/annuler$#', $path, $m)) { return [200, ['ok' => true, 'retires' => sfPostAnnuler($shop, $m[1], !empty(body()['serie']))]]; }
     if ($method === 'GET' && $path === '/franchise/suivi') { return [200, sfSuivi($shop, (int) ($_GET['jours'] ?? 28))]; }

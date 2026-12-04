@@ -48,6 +48,7 @@ require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
 require_once __DIR__ . '/trooper.php';
+require_once __DIR__ . '/pubposts.php';
 
 date_default_timezone_set('Europe/Brussels');
 

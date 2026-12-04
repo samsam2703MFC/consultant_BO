@@ -206,6 +206,8 @@ export function photoDetouree(src: string): Promise<string> {
 export const lireTrooper = <T = unknown>(relire = false) => franchiseApi<T>('GET', `/franchise/trooper?${sh()}${relire ? '&relire=1' : ''}`)
 /** Les textes de Trooper pour une proposition : {id, n?, dates?, produits?, phrase?, gabarit?}. */
 export const trooperTextes = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/textes', avecShop(corps))
+/** Les trois budgets pub que Trooper propose pour un post de `jours` jours au plus (montants montrés, estimations de Meta). */
+export const trooperPub = <T = unknown>(jours: number) => franchiseApi<T>('GET', `/franchise/trooper/pub?jours=${jours}&${sh()}`)
 /** Un lien Instagram ou Facebook partagé à Trooper : {url, note?}. */
 export const trooperLien = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/lien', avecShop(corps))
 

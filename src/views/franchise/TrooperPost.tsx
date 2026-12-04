@@ -4,9 +4,9 @@ import './trooper-post.css'
 import { DAYS, addDays, at, check, creerPost, d2, dLabel, dShort, iso, langues, lienFranchise, media, pad } from '../../lib/franchise/store'
 import type { EtatFranchise, Modele, SaisiePost } from '../../lib/franchise/store'
 import { datesPeriode, finPeriode } from '../../lib/franchise/store'
-import { lireTrooper, photoLocale, trooperLien, trooperTextes } from '../../lib/franchise/api'
+import { ErreurFranchise, lireTrooper, lireVues, photoLocale, trooperLien, trooperPub, trooperTextes } from '../../lib/franchise/api'
 import { CHAMPS_DIAPO, FAMILLES, GABARITS_BILAN, carrouselPossible, carrouselPropose, diaposCarrousel, gabaritServeur, gabaritsPour, pdfA4, rendre, rendreCarrousel, telecharger } from '../../lib/franchise/trooper'
-import type { ChampDiapo, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
+import type { BudgetsPub, ChampDiapo, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
 import { GABARITS_BILAN as MODELES_BILAN } from '../social/montage'
 import type { DiapoBilan, GabaritBilan } from '../social/montage'
 
@@ -60,6 +60,13 @@ const norm = (x: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
 const INTERDIT = /https?:\/\/|www\.|@\w|#\w/i
+const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+/** Un montant en euros, à la belge : « 15 € », « 12,50 € », « 1.500 € ». */
+const euros = (v: number) => {
+  const [e, c] = (Math.round(v * 100) / 100).toFixed(2).split('.')
+  return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${c === '00' ? '' : `,${c}`} €`
+}
+const nombre = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
 /** Les langues du visuel : celle de la Page d'abord ; une boutique néerlandophone garde le français dessous (comme le serveur). */
 function languesVisuel(l: string[]): string[] {
@@ -218,6 +225,11 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
   const [serie, setSerie] = useState<PostSerie[] | null>(null)
   const [apercusSerie, setApercusSerie] = useState<string[]>([])
   const [ouvert, setOuvert] = useState(-1)
+  /** Le budget pub : les trois budgets de Trooper, celui choisi (0 : celui qu'il conseille), la portée habituelle des posts. */
+  const [pubs, setPubs] = useState<BudgetsPub | null>(null)
+  const [errPub, setErrPub] = useState('')
+  const [pubN, setPubN] = useState(0)
+  const [habituel, setHabituel] = useState<{ personnes: number; posts: number } | null>(null)
 
   const lire = (relire = false) => {
     setErrProps('')
@@ -426,6 +438,58 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
   // Trooper prépare la série dès que la période tient dans les règles : un post différent à chaque date
   // (son texte, le visuel de son produit). Une réponse arrivée après un changement de période est ignorée.
   const enSerie = rec !== 'une' && differents && !avisSerie && dates.length >= 2
+
+  // ----- Le budget pub : Trooper propose trois budgets, dans le budget du mois de la boutique -----
+  // La pub dure 7 jours au plus, et pas au-delà de la fin de la promotion (le serveur fait le même calcul).
+  const finPub = prop?.offre?.au || ''
+  const joursPub = Math.max(1, Math.min(7, finPub ? Math.round((d2(finPub).getTime() - d2(date).getTime()) / 86400000) + 1 : 7))
+  const demandePub = useRef(0)
+  const lirePub = () => {
+    const n = ++demandePub.current
+    setErrPub('')
+    trooperPub<BudgetsPub>(joursPub)
+      .then((d) => n === demandePub.current && setPubs(d))
+      .catch((e) => n === demandePub.current && setErrPub(message(e)))
+  }
+  useEffect(() => {
+    if (etape !== 'quand') return
+    const t = setTimeout(lirePub, 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etape, joursPub])
+  // « Sans pub » : la portée habituelle des posts Facebook de la boutique (la médiane de ses posts des 28 derniers jours, lue chez Meta).
+  const vuesLues = useRef(false)
+  useEffect(() => {
+    if (etape !== 'quand' || vuesLues.current) return
+    vuesLues.current = true
+    lireVues<{ publications?: { channel?: string; personnes?: number | null }[] }>(28)
+      .then((v) => {
+        const l = (v.publications ?? [])
+          .filter((x) => x.channel === 'Facebook' && typeof x.personnes === 'number')
+          .map((x) => Number(x.personnes))
+          .sort((a, b) => a - b)
+        if (!l.length) return
+        const m = l.length % 2 ? l[(l.length - 1) / 2] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2
+        setHabituel({ personnes: m >= 100 ? Math.round(m / 10) * 10 : Math.round(m), posts: l.length })
+      })
+      .catch(() => {})
+  }, [etape])
+  // Une pub sponsorise un seul post Facebook ; sinon seul « Sans pub » reste, et la raison s'affiche.
+  const fbOn = fb && etat.shop.fb === 'connected'
+  const raisonPub = !pubs
+    ? ''
+    : !pubs.ouvert
+      ? pubs.raison || 'La pub n’est pas ouverte pour cet espace.'
+      : rec !== 'une' && dates.length > 1
+        ? 'Une pub accompagne un seul post : sans répétition.'
+        : !fbOn
+          ? 'La pub sponsorise le post Facebook de votre Page : cochez Facebook.'
+          : format === 'story'
+            ? 'Une story seule ne se sponsorise pas : choisissez un post.'
+            : pubs.budget.epuise
+              ? 'Le budget du mois de Trooper est épuisé pour votre boutique.'
+              : ''
+  const choixPub = (!raisonPub && pubs?.options.find((o) => o.n > 1 && o.n === (pubN || pubs.conseil))) || null
   async function preparerSerie() {
     if (!prop) return
     const n = ++demande.current
@@ -532,6 +596,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
       titre: titre.trim(),
       postType: prop?.postType,
       trooper: { proposition: prop?.id ?? '', type: prop?.type ?? '', gabarit: carrousel ? 'carrousel' : gabarit },
+      pub: choixPub ? { n: choixPub.n, montant: choixPub.montant, jours: joursPub } : null,
     }
   }
   const verifier = (b: SaisiePost): string[] => {
@@ -597,6 +662,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
     } catch (e) {
       setErreurs([message(e)])
       setOccupe('')
+      // Le budget a changé depuis l'écran (409) : Trooper relit les budgets.
+      if (e instanceof ErreurFranchise && (e.status === 409 || e.status === 402)) lirePub()
     }
   }
 
@@ -887,6 +954,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
             <span>
               L’Atelier By {etat.shop.name}
               <span className="muted ftr__fb-quand">
+                {etape === 'quand' && choixPub ? 'Sponsorisé · ' : ''}
                 {dLabel(date)} · {time}
               </span>
             </span>
@@ -1222,6 +1290,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
             Je propose le <b>{dLabel(slot.date)}</b> à <b>{slot.time}</b>, le premier moment permis par le réseau. Une répétition court jusqu’à la fin du mois, ou entre les dates
             que vous choisissez. Je prépare alors un post différent pour chaque date :{' '}
             {carrousel ? 'son texte, avec le même carrousel' : `son texte et son visuel${choisis.length > 1 && !prop.offre ? ', avec un autre produit mis en avant' : ''}`}.
+            {pubs && !raisonPub && pubs.options.some((o) => o.n === pubs.conseil && o.n > 1) ? (
+              <>
+                {' '}
+                Et {pubs.options.length > 2 ? 'trois' : 'des'} budgets pub : je prendrais le <b>{pubs.conseil}</b>, « {pubs.options.find((o) => o.n === pubs.conseil)?.nom} ».
+              </>
+            ) : null}
           </Bulle>
           <Bloc titre="Date et heure" aide={`Jours ouverts : ${(r.jours || []).map((j) => DAYS[j]).join(', ')} · entre ${r.heureMin} et ${r.heureMax}`}>
             <div className="fpub__inline">
@@ -1398,6 +1472,73 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
               ) : null}
             </Bloc>
           ) : null}
+          <Bloc titre="Budget pub" aide="Trooper calcule les budgets selon ce qui reste du budget du mois de la boutique. La pub démarre quand le post est publié, sur le compte publicitaire du réseau ; si le post ne part pas, le montant revient au budget.">
+            {errPub ? (
+              <span className="fpub__petit is-ko">
+                {errPub}{' '}
+                <button type="button" className="ftr__lien-txt" onClick={lirePub}>
+                  Relire
+                </button>
+              </span>
+            ) : !pubs ? (
+              <span className="muted fpub__petit">Trooper calcule les budgets…</span>
+            ) : (
+              <>
+                <div className="bp__grille">
+                  {pubs.options.map((o) => {
+                    const ko = o.n > 1 ? raisonPub : ''
+                    const on = o.n === (choixPub?.n ?? 1)
+                    return (
+                      <button key={o.n} type="button" className={`bp__opt${on ? ' is-on' : ''}`} aria-pressed={on} disabled={!!ko} title={ko || undefined} onClick={() => setPubN(o.n)}>
+                        <span className="bp__tete">
+                          <span className="bp__titre">{o.nom}</span>
+                          <span className="bp__num">
+                            {o.n}
+                            {o.n === pubs.conseil && o.n > 1 && !raisonPub ? ' · conseillé' : ''}
+                          </span>
+                        </span>
+                        <span className="bp__montant">{euros(o.montant)}</span>
+                        {o.n > 1 ? (
+                          <>
+                            <span className="bp__ligne">
+                              {o.jours} jour{o.jours > 1 ? 's' : ''} · {o.rayon} km autour de la boutique
+                            </span>
+                            <span className="bp__ligne">Facebook</span>
+                            {o.portee != null ? (
+                              <span className="bp__estim">
+                                environ {nombre(o.portee)} personnes<span>estimation de Meta</span>
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            <span className="bp__ligne">Vos abonnés</span>
+                            <span className="bp__ligne">{canaux.filter(([, , , conn, v]) => v && conn).map(([, label]) => label).join(' et ') || 'aucun canal'}</span>
+                            {habituel ? (
+                              <span className="bp__estim">
+                                environ {nombre(habituel.personnes)} personnes
+                                <span>
+                                  {habituel.posts > 1 ? `vos ${habituel.posts} derniers posts Facebook` : 'votre dernier post Facebook'}
+                                </span>
+                              </span>
+                            ) : null}
+                          </>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+                {raisonPub ? <span className="muted fpub__petit">{raisonPub}</span> : null}
+                <div className="bp__pied">
+                  <span>
+                    {MOIS[Number(pubs.budget.mois.slice(5, 7)) - 1] ?? pubs.budget.mois} : <b>{euros(pubs.budget.depense)}</b> engagés sur les <b>{euros(pubs.budget.montant)}</b> du
+                    budget de Trooper
+                  </span>
+                  <span>pub et textes de Trooper compris</span>
+                </div>
+              </>
+            )}
+          </Bloc>
           <Bloc titre="Récapitulatif">
             <table className="ftr__recap">
               <tbody>
@@ -1430,8 +1571,15 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
                   <td>{canaux.filter(([, , , conn, on]) => on && conn).map(([, label]) => label).join(' et ') || 'aucun canal'}</td>
                 </tr>
                 <tr>
+                  <td>Budget pub</td>
+                  <td>{choixPub ? `${euros(choixPub.montant)} · ${choixPub.jours} jour${choixPub.jours > 1 ? 's' : ''} · ${choixPub.rayon} km · Facebook` : 'sans pub'}</td>
+                </tr>
+                <tr>
                   <td>Validation</td>
-                  <td>{r.validation === 'toujours' || (r.validation === 'modele' && modele.validation) ? 'le réseau valide avant publication' : 'publication directe, dans les règles du réseau'}</td>
+                  <td>
+                    {r.validation === 'toujours' || (r.validation === 'modele' && modele.validation) ? 'le réseau valide avant publication' : 'publication directe, dans les règles du réseau'}
+                    {choixPub ? ' ; la pub démarre avec le post, sur le compte publicitaire du réseau' : ''}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -1447,7 +1595,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
                 Affiche A4 (PDF)
               </button>
               <button type="button" className="btn btn--primary" disabled={!!occupe || quota.used >= quota.max} onClick={programmer}>
-                Programmer
+                Programmer{choixPub ? ` · pub ${euros(choixPub.montant)}` : ''}
               </button>
             </div>
           </div>

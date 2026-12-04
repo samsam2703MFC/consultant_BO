@@ -1343,6 +1343,7 @@ visuel que le serveur dessine.
 | `GET /franchise/trooper` | les propositions de la semaine (8 au plus) et ce qu'il a lu : gammes de saison de la boutique (périodes de TF Buddy en vente ou dans 14 jours, la gamme de toute l'année écartée), promotions du réseau valables chez elle, opérations du réseau, caisse du dernier mois complet (sans les portions), calendrier ; gardées 6 h par boutique (`relire=1` : recalculées) |
 | `POST /franchise/trooper/textes` | `{id, produits?, phrase?, n?, dates?, gabarit?}` → trois textes par langue de la Page, les textes posés sur le visuel, et pour une série un post différent par date : `serie` (son texte), `serieVisuel` (les textes de son visuel), `serieProduits` (ses produits, celui qu'il met en avant d'abord, à tour de rôle) ; `gabarit` : `annonce-4x5`, `produit-4x5`, `reseau`, `studio`, `collage`, `carrousel` ou `bilan:{couverture, photo-titre, duo-produit, question-chiffre, classement, grand-chiffre, merci}` (un autre nom n'est pas transmis) ; l'IA ne fait qu'écrire (les faits viennent du serveur) ; sans IA, des textes simples (`ia: false`, `motif`) |
 | `POST /franchise/trooper/lien` | `{url, note?}` : un lien Instagram ou Facebook lu (oEmbed de Meta au jeton de l'application, sinon balises og: de la page, trois redirections au plus, sur ces hôtes seuls), analysé, et une proposition « à sa manière » gardée 7 jours ; jamais son texte ni sa photo. Hors Instagram et Facebook : 422 ; illisible sans `note` : 502 |
+| `GET /franchise/trooper/pub?jours=` | les budgets pub que Trooper propose pour un post (04/12/2026) : `{options: [{n, nom, montant, jours, rayon, portee}], conseil, ouvert, raison, budget: {mois, montant, depense, pct, epuise}}` ; `n` 1 = « Sans pub » ; montants **montrés** en euros (le réel n'est jamais rendu) ; `portee` : l'estimation de Meta (`delivery_estimate`, objectif REACH, gardée 6 h par boutique et rayon), `null` sans pub ou espace fermé ; `jours` : 1 à 14, 7 par défaut ; `ouvert: false` avec sa `raison` dans un espace ouvert sans l'ERP (lien libre), sans Meta, sans compte publicitaire du réseau, sans taux de la BCE |
 | `GET /integration/liens?url=` | le même lien lu et analysé, pour Troop (`lire_lien_social` du community manager) : jeton de service `X-Service-Token`, ou jeton de Trooper `X-Trooper-Jeton` ; sans : 401 |
 
 `POST /franchise/posts` (route existante) accepte, avec le modèle `fp-trooper` seulement : `texte`, `texteNl` (chaque
@@ -1354,6 +1355,21 @@ produit suit), `carrousel` (de 2 à 10 images, data: JPEG, PNG ou WebP de 6 Mo a
 `post`, qui part en carrousel Instagram et en album Facebook ; le même à chaque date d'une série, donc sans `visuels`),
 `titre`, `postType` (`Produit` | `Événement local`), `trooper` `{proposition, type,
 gabarit}` (gardé au post), et un `product` facultatif. Champs en plus : aucun client ne casse (§20).
+
+**Le budget pub de Trooper** (04/12/2026, décision de Sam : « A, montants calculés par Trooper », plafond affiché
+500 € par mois et par boutique, réel 100 €, pub et jetons de Trooper compris). `POST /franchise/posts` accepte aussi
+`pub` `{n, montant, jours}` (avec `fp-trooper` seulement ; `n` ≤ 1 ou absent : sans pub). Refus : 422 (pas avec
+Trooper, une série, sans Facebook, une story seule), 403 (espace fermé à la pub, sa raison), 409 (le montant a changé
+depuis l'écran, ou l'option n'est plus proposée : l'écran relit les budgets), 402 (budget du mois épuisé, rendu par
+Troop). Le montant est engagé chez Troop (`pub_engager`, de serveur à serveur) avant l'enregistrement du post, et
+gardé dans `mar_sa_pub_post` (statut `engagee`). Le cron (`bin/cron.php`, `socPubPostsSuivre`) lance la pub quand le
+post est publié : une campagne Notoriété (REACH) sur le compte publicitaire du réseau, sur la publication Facebook
+(`object_story_id`), budget total = réel × taux de la BCE dans la devise du compte, rayon autour de la boutique,
+Facebook seul, sans ciblage de langue ; elle rend le budget (`pub_liberer`) si le post est annulé, refusé, en échec,
+pas parti deux jours après son heure, ou si Meta refuse la pub. Les posts de la boutique (`GET /franchise/etat`, la
+réponse de `POST /franchise/posts`) portent `pub` `{nom, montant, jours, rayon, statut, libelle, motif}`. Les textes de Trooper déclarent leurs jetons à
+Troop (`conso`) ; budget épuisé : textes simples jusqu'au 1er. Recette : section « la pub des posts de Trooper » de
+`api/social/bin/tests.php` (Troop, Meta et la BCE simulés).
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data,
 meta}`, erreurs sans code machine, `camelCase` et `snake_case` mêlés comme dans `/franchise/*` ; l'autorisation est la

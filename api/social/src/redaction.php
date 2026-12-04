@@ -22,6 +22,8 @@ final class SocIa
 {
     /** @var null|callable(string $method, string $url, array $headers, ?string $body): array{0:int,1:string} — la recette */
     public static $transport = null;
+    /** Le modèle et l'usage du dernier appel réussi de json() : « Avec Trooper » le fait compter par Troop (src/pubposts.php). */
+    public static ?array $derniere = null;
 
     public static function cle(): string { return trim((string) (socSetting('anthropic_api_key') ?? '')); }
 
@@ -93,6 +95,7 @@ final class SocIa
         // Un refus des garde-fous est repris par le modèle de repli recommandé par Anthropic.
         if (preg_match('/^claude-(opus|fable)-/', $modele)) { $body['fallbacks'] = 'default'; $betas[] = 'server-side-fallback-2026-07-01'; }
         $r = self::http('POST', 'messages', $body, $betas);
+        self::$derniere = ['modele' => (string) (($r['model'] ?? '') ?: $modele), 'usage' => is_array($r['usage'] ?? null) ? $r['usage'] : []];
         $stop = (string) ($r['stop_reason'] ?? '');
         if ($stop === 'refusal') { throw new SocIaError('le modèle a refusé de rédiger ce texte : reformulez la demande', 422); }
         if ($stop === 'max_tokens') { throw new SocIaError('réponse interrompue (trop longue) : réessayez', 502); }

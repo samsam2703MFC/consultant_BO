@@ -140,6 +140,25 @@ export interface LienPartage {
   erreur: string | null
   proposition: Proposition
 }
+/** Un budget pub proposé par Trooper (`GET /franchise/trooper/pub`) : 1 est « Sans pub ». */
+export interface OptionPub {
+  n: number
+  nom: string
+  /** Le montant montré à la boutique, en euros. */
+  montant: number
+  jours: number
+  rayon: number
+  /** Les personnes touchées, selon l'estimation de Meta pour la boutique (null : sans pub, ou pas d'estimation). */
+  portee: number | null
+}
+export interface BudgetsPub {
+  options: OptionPub[]
+  conseil: number
+  /** Fermé : la raison (un espace ouvert sans l'ERP, Meta non configuré…), et seul « Sans pub » reste. */
+  ouvert: boolean
+  raison: string | null
+  budget: { mois: string; montant: number; depense: number; pct: number; epuise: boolean }
+}
 
 // ---------------------------------------------------------------------------
 // Les gabarits : tous acceptés
