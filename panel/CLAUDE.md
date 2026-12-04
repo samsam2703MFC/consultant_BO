@@ -150,7 +150,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
   factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
-  `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits`, la seule au téléphone)
+  `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
   portion changé sur place, refusé au-dessus du maximum du réseau ; le coût élément par élément, le coefficient face à
   celui de la catégorie, le prix conseillé, la marge ; la liste des prix PDF FR/NL/EN), **En caisse** (vendable ou non
@@ -414,9 +414,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     magasin » dans Mon profil (`rglFicheMagasin` : liste blanche `dmMagasinDe`, sans banque), tous les fuseaux IANA, le
     dernier créneau tronqué, « Copier les détails pour le support » (Stripe), modèles d'e-mail en polonais, recherche dans
     les restrictions de retrait.
-  - **Le téléphone** : pas codé. Maquette avant / après `docs/maquettes/telephone-pwa/` (A lecture, B comme la PWA) ; au
-    téléphone, Produits, Campagnes, Appareils, Étiquettes, Boutique, Redevances et Abonnement retombent aujourd'hui sur
-    Exploitation ; la Base de connaissance n'y est atteinte que par « Demande au bureau ». En attente du choix de Sam.
+  - **Le téléphone, variante A** (04/12/2026, Sam : « fait comme tu recommandes » ; `docs/maquettes/telephone-pwa/`, section
+    « Code ») : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par carte ». Le rond « Plus » (☰, `mbPlus`,
+    dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances, Base de connaissance et
+    Demande au bureau, avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
+    caisse) et la Boutique sont en lecture (`lecture: true`) ; Redevances en trois colonnes avec le PDF et « Payer par
+    carte » (`mobile: true`), relue au retour. Rien ne change à l'ordinateur ni au serveur ; B, Réglages et `?abo=retour`
+    restent à l'ordinateur. Captures `code-A-*.png`.
+  - **Décidé aussi le 04/12/2026** (`docs/maquettes/trois-decisions/`) : une réclamation sur une ligne pas livrée reste
+    plafonnée au commandé (tfb-panel : au livré) ; pas de date libre dans Nouvelle commande (jours de livraison).
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,
