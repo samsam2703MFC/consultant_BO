@@ -305,25 +305,64 @@ function facRaisonDe(array $x): array
     return facPeppolRaison($x['peppol_error'] ?? null) ?? ['code' => 'autre', 'texte' => 'Peppol refuse le document.', 'fiche' => false];
 }
 
+/**
+ * Une facture est-elle payée ? La liste de TF Buddy porte `was_paid` ; `/invoices/{id}` (le détail, la pièce) ne le porte
+ * pas. Sans lui : payée si elle n'est pas différée (`deferral_invoice` 0 : établie sur des tickets payés à la caisse) ou si
+ * sa date de paiement est remplie — la règle même de `was_paid`, vérifiée le 04/12/2026 sur les 1 239 factures de 2026 des
+ * magasins 2, 3 et 4. Rien de cela connu : non payée (plus prudent). Fonction pure.
+ */
+function facPayee(array $f): bool
+{
+    if (isset($f['was_paid']) && $f['was_paid'] !== '') { return (int) $f['was_paid'] === 1; }
+    if (pclTexte($f['date_of_payment'] ?? '') !== '') { return true; }
+    $d = $f['deferral_invoice'] ?? null;
+    return $d !== null && $d !== '' && (int) $d === 0;
+}
+
+/**
+ * Ce qu'une note de crédit retire de sa facture, en positif. TF Buddy ne le donne pas tel quel : le `total_gross` d'une
+ * note est le total de la facture APRÈS elle (vu en ligne le 04/12/2026 : note 260003, `total_gross` 147,00 € sur une
+ * facture de 234,00 €, créditée de 87,00 €). D'abord la somme de ses lignes (`products`, en négatif), sinon le total
+ * d'avant elle ($avant : la facture, ou la note précédente) moins le sien. Un `total_gross` négatif est déjà le montant
+ * retiré. Fonction pure.
+ */
+function facAvoirCredite(array $c, float $avant): float
+{
+    $P = array_filter((array) ($c['products'] ?? []), 'is_array');
+    if ($P !== []) { return round(-array_sum(array_map(static fn ($p) => (float) ($p['total_gross_value_after_discount'] ?? 0), $P)), 2); }
+    $tg = $c['total_gross'] ?? $c['invoice_value'] ?? null;
+    if (!is_numeric($tg)) { return 0.0; }
+    return (float) $tg < 0 ? round(-(float) $tg, 2) : round($avant - (float) $tg, 2);
+}
+
 /** Une facture (`/shops/{s}/invoices`, `/invoices/{id}`). $noms : [id_client => nom] pour une liste qui ne le porte pas. */
 function facFacture(array $f, array $noms = [], ?string $aujourdhui = null): array
 {
     $aujourdhui = $aujourdhui ?? date('Y-m-d');
-    $payee = (int) ($f['was_paid'] ?? 0) === 1; // absent : non payée (le panel le croit payé, c'est plus prudent ainsi)
+    $payee = facPayee($f);
     $ech = caiJour($f['due_date'] ?? '') ?: null;
     $b2b = !empty($f['is_b2b_client']) || pclTexte($f['consignee_tax_number'] ?? '') !== '';
     $peppol = facPeppolEtat($f, $b2b);
     $raison = $peppol === 'erreur' ? facRaisonDe($f) : null;
     $idc = (int) ($f['id_client'] ?? 0);
     $nom = pclTexte($f['consignee_name'] ?? '') ?: ($noms[$idc] ?? ($idc > 0 ? 'client n° ' . $idc : '—'));
+    // Les notes de crédit dans l'ordre où elles ont été faites : chacune part du total laissé par la précédente.
+    $N = array_values(array_filter((array) ($f['corrections'] ?? []), 'is_array'));
+    $ordre = $N;
+    usort($ordre, static fn ($a, $b) => [caiJour($a['invoiced_date'] ?? ''), (int) ($a['id'] ?? 0)] <=> [caiJour($b['invoiced_date'] ?? ''), (int) ($b['id'] ?? 0)]);
+    $retire = []; $avant = round((float) ($f['invoice_value'] ?? $f['total_gross'] ?? 0), 2);
+    foreach ($ordre as $c) {
+        $retire[(int) ($c['id'] ?? 0)] = $r = facAvoirCredite($c, $avant);
+        $avant = round($avant - $r, 2);
+    }
     $C = [];
-    foreach ((array) ($f['corrections'] ?? []) as $c) {
-        if (!is_array($c)) { continue; }
+    foreach ($N as $c) {
         // L'état Peppol d'une note de crédit se lit comme celui d'une facture : un refus se dit, traduit.
         $eC = facPeppolEtat($c, $b2b);
         $rC = $eC === 'erreur' ? facRaisonDe($c) : null;
+        // Le montant d'une note : ce qu'elle retire, en négatif (04/12/2026 ; jusque-là son `total_gross`, le total d'après).
         $C[] = ['id' => (int) ($c['id'] ?? 0), 'numero' => pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? ''),
-            'date' => caiJour($c['invoiced_date'] ?? '') ?: null, 'montant' => round((float) ($c['total_gross'] ?? $c['invoice_value'] ?? 0), 2),
+            'date' => caiJour($c['invoiced_date'] ?? '') ?: null, 'montant' => -($retire[(int) ($c['id'] ?? 0)] ?? 0.0) + 0.0,
             'peppol' => $eC, 'peppolErreur' => $rC['texte'] ?? null, 'peppolFiche' => !empty($rC['fiche'])];
     }
     return ['id' => (int) ($f['id'] ?? 0), 'numero' => pclTexte($f['invoice_number'] ?? $f['document_number'] ?? '') ?: ('n° ' . (int) ($f['id'] ?? 0)),
