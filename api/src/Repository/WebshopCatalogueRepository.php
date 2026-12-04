@@ -9,6 +9,7 @@ use Marketing\Support\Config;
 use Marketing\Support\Database;
 use Marketing\Support\Keys;
 use Marketing\Support\ErpClient;
+use Marketing\Support\ProductDescription;
 use Marketing\Support\RequestScope;
 use RuntimeException;
 use Throwable;
@@ -280,10 +281,13 @@ final class WebshopCatalogueRepository
             $this->precharger([['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query], ['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query]]);
             $fr = ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query));
             $nl = [];
+            $nlDesc = [];
             $nlCats = [];
             try {
                 foreach (ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query)) as $row) {
                     $nl[(string) ($row['id'] ?? '')] = trim((string) ($row['name'] ?? ''));
+                    // La description en néerlandais (les ingrédients du webshop lus en `nl`), comparée au nom néerlandais.
+                    $nlDesc[(string) ($row['id'] ?? '')] = ProductDescription::pick($row, trim((string) ($row['name'] ?? '')));
                     $cat = is_array($row['category'] ?? null) ? $row['category'] : [];
                     $catId = (int) ($row['id_category'] ?? ($cat['id'] ?? 0));
                     if ($catId > 0) {
@@ -338,6 +342,12 @@ final class WebshopCatalogueRepository
                     // Le poids d'une pièce et les allergènes de la recette (17/11/2026, obligatoires au catalogue imprimé).
                     'weightGrams'    => Allergens::weightGrams($row['single_weight'] ?? null, $name),
                     'allergens'      => Allergens::fromText(is_string($row['grouped_allergens'] ?? null) ? $row['grouped_allergens'] : null),
+                    // La description sous la photo (04/12/2026) : courte et longue, en FR et en NL (`ProductDescription::pick`) ;
+                    // sans version néerlandaise lue, rien en NL (jamais de français dans un catalogue néerlandais).
+                    'description'    => [
+                        'fr' => ProductDescription::pick($row, $name),
+                        'nl' => $nlDesc[(string) $row['id']] ?? ['short' => null, 'long' => null],
+                    ],
                 ];
             }
 

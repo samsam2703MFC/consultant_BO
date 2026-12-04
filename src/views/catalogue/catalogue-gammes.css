@@ -207,3 +207,8 @@ body.gp-dragging, body.gp-dragging * { cursor: grabbing !important; user-select:
 .gp-ph--draw { background: #fff; border-color: var(--line); }
 .gp-draw { position: absolute; inset: 6px; display: block; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; }
 .gp-bgthumb--draw { position: relative; display: inline-block; background: #fff; border: 1px solid var(--line); }
+
+/* La description sous les photos d'une catégorie (v1.30, maquette D6). */
+.gp-desc { display: grid; gap: 8px; margin-top: 12px; }
+.gp-desc__cat { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted-2); }
+.gp-desc .wz-desc { margin-top: 0; }

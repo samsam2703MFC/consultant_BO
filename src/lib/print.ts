@@ -1,3 +1,5 @@
+import { fitDescriptions } from '../views/catalogue/descFit'
+
 /**
  * Le moteur d'impression des imprimés du Marketing (brochures, catalogues) : une fenêtre à part
  * qui reçoit les pages déjà composées (même balisage, même feuille de style que l'aperçu), les
@@ -51,6 +53,8 @@ export function printWhenReady(win: Window): void {
   void win.document.fonts.ready
     .then(() => Promise.all(Array.from(win.document.images).map(loaded)))
     .then(() => {
+      // Les descriptions sous les photos d'un catalogue, coupées au mot une fois les polices et les photos en place.
+      fitDescriptions(win.document)
       win.focus()
       win.print()
     })

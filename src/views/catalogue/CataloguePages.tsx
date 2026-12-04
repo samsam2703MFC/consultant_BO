@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { CATALOGUE_COVER_FONTS, CATALOGUE_PRES_SLOTS, CATALOGUE_RULE_DEFAULT, isDocOffer } from '../../lib/api/module'
 import type {
   CatalogueCoverFont,
+  CatalogueDocDesc,
   CatalogueDocDesign,
   CatalogueDocLook,
   CatalogueDocFiller,
@@ -22,6 +23,7 @@ import { fontFaces } from '../brochure/Pages'
 import { familyImage, seasonImage } from '../builder/illustrations'
 import CATALOGUE_CSS from './catalogue-pages.css?inline'
 import { ALLERGEN_NAMES, AllergenIcon, Allergens, type AllergenCode } from './allergens'
+import { fitDescription } from './descFit'
 
 /**
  * Les pages d'un catalogue, en millimètres : ce que l'aperçu montre est ce qui part à
@@ -150,6 +152,58 @@ function Facts({ product, lang }: { product: CatalogueDocProduct; lang: Catalogu
       {w ? <span className="cat-weight">{w}</span> : null}
       <Allergens codes={product.allergens} lang={lang} />
     </span>
+  )
+}
+
+/** Le mode de la feuille : l'aperçu seul montre au marketing ce qui manque (« pas de description »). */
+const SheetMode = createContext<CatalogueSheetMode>('proof')
+
+/** Le réglage de la description d'une page, et la place à garder sous chaque photo (une description au moins sur la page). */
+type DescCtx = { desc: CatalogueDocDesc; keep: boolean } | null
+
+/** Une description est-elle à imprimer sur ces cases (réglage allumé et au moins un texte) ? */
+function descOf(desc: CatalogueDocDesc | null | undefined, items: CatalogueDocItem[]): DescCtx {
+  if (!desc || !desc.on) return null
+  return { desc, keep: items.some((item) => !isDocOffer(item) && !!item.description) }
+}
+
+const DESC_LINE = 1.3
+
+/**
+ * La description sous la photo (v1.30, maquettes D1-D4) : la courte ou la longue (le serveur l'a choisie selon la case),
+ * coupée au mot avec « … » dans ses lignes (`descFit`). Sans texte, rien n'est imprimé mais la case garde sa hauteur —
+ * les prix d'une rangée restent alignés ; l'aperçu le signale au marketing (« pas de description »).
+ */
+function Desc({ ctx, product, big = false }: { ctx: DescCtx; product: CatalogueDocProduct; big?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const mode = useContext(SheetMode)
+  const text = product.description ?? ''
+  const lines = ctx ? (big ? ctx.desc.linesBig : ctx.desc.lines) : 0
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !text) return
+    fitDescription(el)
+    let live = true
+    void document.fonts?.ready.then(() => {
+      if (live && ref.current) fitDescription(ref.current)
+    })
+    return () => {
+      live = false
+    }
+  }, [text, lines, ctx?.desc.size, ctx?.desc.sizeBig, ctx?.desc.font])
+  if (!ctx || (!ctx.keep && !text)) return null
+  const size = big ? ctx.desc.sizeBig : ctx.desc.size
+  const style = {
+    '--dl': lines,
+    fontSize: `calc(var(--u) * ${size}mm)`,
+    lineHeight: DESC_LINE,
+    color: ctx.desc.colorHex,
+    fontWeight: ctx.desc.font === 'book' ? 400 : 300,
+  } as CSSProperties
+  return (
+    <div ref={ref} className={`cat-desc${lines > 0 ? ' cat-desc--fixed' : ''}${text ? '' : ' cat-desc--none'}`} data-lines={lines} data-full={text || undefined} style={style}>
+      {text ? text : mode === 'preview' ? <span className="cat-desc__flag">{'pas de description'}</span> : null}
+    </div>
   )
 }
 
@@ -456,7 +510,7 @@ function AllergenLegend({ codes, lang, style }: { codes: string[]; lang: Catalog
   )
 }
 
-function ProductCard({ product, lang, family, big = false }: { product: CatalogueDocItem; lang: CatalogueLang; family: Fam; big?: boolean }) {
+function ProductCard({ product, lang, family, big = false, desc = null, descBig = big }: { product: CatalogueDocItem; lang: CatalogueLang; family: Fam; big?: boolean; desc?: DescCtx; descBig?: boolean }) {
   if (isDocOffer(product)) return <OfferCard offer={product} lang={lang} family={family} big={big} />
   return (
     <div className={`cat-card${big ? ' cat-card--big' : ''}${product.oldPriceCents != null ? ' cat-card--promo' : ''}`}>
@@ -464,6 +518,7 @@ function ProductCard({ product, lang, family, big = false }: { product: Catalogu
       <Photo product={product} family={family} />
       <div className="cat-card__text">
         <div className="cat-name">{product.name}</div>
+        <Desc ctx={desc} product={product} big={descBig} />
         <Facts product={product} lang={lang} />
         <Price product={product} lang={lang} />
       </div>
@@ -530,6 +585,7 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
     return <div className={`cat-free${page.filler ? ` cat-free--${page.filler.kind}` : ''}`}>{page.filler ? <Filler filler={page.filler} /> : null}</div>
   }
   const [first, ...rest] = page.products
+  const desc = descOf(page.desc, page.products)
   const template = page.template ?? 'A'
   const filler = page.filler ?? null
   const rows = filler ? freeRows(page.layout, page.products.length) : 0
@@ -542,41 +598,41 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
           filler ? <Filler filler={filler} style={{ flex: '1 1 0' }} /> : <div className="cat-empty">{lang === 'nl' ? 'Lege pagina' : 'Page vide'}</div>
         ) : page.layout === 'liste' ? (
           <>
-            <ProductList products={page.products} lang={lang} family={famOf(page)} />
+            <ProductList products={page.products} lang={lang} family={famOf(page)} desc={desc} />
             {filler ? <Filler filler={filler} style={{ flex: '1 1 0' }} /> : null}
           </>
         ) : page.layout === 'vedette' && first ? (
           <>
-            <ProductCard product={first} lang={lang} family={famOf(page)} big />
+            <ProductCard product={first} lang={lang} family={famOf(page)} big desc={desc} />
             <div className="cat-grid cat-grid--2x2">
               {rest.map((product) => (
-                <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} />
+                <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} desc={desc} />
               ))}
               {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
             </div>
           </>
         ) : page.layout === 'pleine' || page.layout === 'une_image' ? (
-          <FullPage items={page.products} lang={lang} family={famOf(page)} />
+          <FullPage items={page.products} lang={lang} family={famOf(page)} desc={desc} />
         ) : page.layout === 'deux_images' ? (
           // « 2 images » (28/11/2026) : deux produits en grand, l'un sous l'autre, la photo une fois à gauche, une fois à
           // droite ; seul, le produit laisse la seconde moitié à la photo d'ambiance (la place libre).
           <div className="cat-grid cat-grid--duo">
             {page.products.map((product) => (
-              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} big />
+              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} big desc={desc} />
             ))}
             {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
           </div>
         ) : page.layout === 'mosaique' ? (
           <div className="cat-grid cat-grid--2x2 cat-grid--mosaique">
             {page.products.map((product) => (
-              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} />
+              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} desc={desc} descBig={false} />
             ))}
             {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
           </div>
         ) : (
           <div className="cat-grid cat-grid--2x3">
             {page.products.map((product) => (
-              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} />
+              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} desc={desc} />
             ))}
             {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
           </div>
@@ -592,7 +648,7 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
  * exemple ») : le produit en grand — photo, nom, poids et allergènes, prix (barré par sa remise, son badge et sa
  * période) — et, dessous, la promotion qui le contient (bundle, « 2+1 ») que l'API a placée avec lui.
  */
-function FullPage({ items, lang, family }: { items: CatalogueDocItem[]; lang: CatalogueLang; family: Fam }) {
+function FullPage({ items, lang, family, desc = null }: { items: CatalogueDocItem[]; lang: CatalogueLang; family: Fam; desc?: DescCtx }) {
   const product = items.find((item): item is CatalogueDocProduct => !isDocOffer(item)) ?? null
   const offers = items.filter(isDocOffer)
   if (!product) return <>{offers.map((offer) => <OfferCard key={offer.id} offer={offer} lang={lang} family={family} big />)}</>
@@ -604,6 +660,7 @@ function FullPage({ items, lang, family }: { items: CatalogueDocItem[]; lang: Ca
       </div>
       <div className="cat-full__text">
         <div className="cat-name cat-full__name">{product.name}</div>
+        <Desc ctx={desc} product={product} big />
         <Facts product={product} lang={lang} />
         <Price product={product} lang={lang} />
         {product.promo?.period ? <span className="cat-avail">{product.promo.period}</span> : null}
@@ -618,9 +675,9 @@ function FullPage({ items, lang, family }: { items: CatalogueDocItem[]; lang: Ca
   )
 }
 
-function ProductList({ products, lang, family }: { products: CatalogueDocItem[]; lang: CatalogueLang; family: Fam }) {
+function ProductList({ products, lang, family, desc = null }: { products: CatalogueDocItem[]; lang: CatalogueLang; family: Fam; desc?: DescCtx }) {
   return (
-    <div className="cat-list">
+    <div className={`cat-list${desc ? ' cat-list--desc' : ''}`}>
       {products.map((product) =>
         isDocOffer(product) ? (
           <OfferCard key={product.id} offer={product} lang={lang} family={family} row />
@@ -631,6 +688,7 @@ function ProductList({ products, lang, family }: { products: CatalogueDocItem[];
             <Facts product={product} lang={lang} />
             <i />
             <Price product={product} lang={lang} />
+            <Desc ctx={desc} product={product} />
           </div>
         ),
       )}
@@ -666,7 +724,7 @@ function Presentation({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 
       </div>
       {withList && page.products.length ? (
         <div className="cat-pres__list" data-fit={page.title}>
-          <ProductList products={page.products} lang={lang} family={famOf(page)} />
+          <ProductList products={page.products} lang={lang} family={famOf(page)} desc={descOf(page.desc, page.products)} />
         </div>
       ) : null}
       {withList ? <AvailabilityFooter text={page.availabilityFooter} /> : null}
@@ -788,7 +846,7 @@ function PresentationDesign({ page, design, lang }: { page: Extract<CatalogueDoc
         ) : null}
         {withList && page.products.length ? (
           <div className="cat-pres__list cat-pd__list" data-fit={page.title}>
-            <ProductList products={page.products} lang={lang} family={famOf(page)} />
+            <ProductList products={page.products} lang={lang} family={famOf(page)} desc={descOf(page.desc, page.products)} />
           </div>
         ) : null}
       </div>
@@ -1036,7 +1094,9 @@ export function CatalogueSheet({ doc, index, mode }: { doc: CatalogueDocument; i
   return (
     <div className={`cat-sheet cat-sheet--${mode}`} style={{ width: mm(size.w), height: mm(size.h) }}>
       <div className="cat-sheet__face" style={{ left: mm(offset - BLEED), top: mm(offset - BLEED) }}>
-        <CataloguePage doc={doc} index={index} />
+        <SheetMode.Provider value={mode}>
+          <CataloguePage doc={doc} index={index} />
+        </SheetMode.Provider>
       </div>
       {mode === 'printer' ? <Marks format={doc.catalogue.format} offset={offset} /> : null}
     </div>

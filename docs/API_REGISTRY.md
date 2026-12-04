@@ -957,6 +957,20 @@ fin SANS produit partent — sinon `422 CATALOGUE_PAGES_NOT_EMPTY` (une ligne pa
 écrit. Le document rend `pageCount` pages : `cover`, `brand` (`slot: page2`), les pages intérieures,
 `brand` (`slot: penultimate`), `back` — les quatre de la marque `locked: true`.
 
+**Description sous les photos (04/12/2026, v1.30).** Client : « dans le Marketing, affiche les ingrédients en
+attendant » (maquettes D1-D6). Les champs de description de TFBuddy (`information_1`, `information_2`) sont vides
+partout ; seuls les ingrédients du webshop (`webshop.ingredients`, lus avec `include=webshop` en `lang_code` fr et nl)
+sont remplis. Une seule fonction choisit la source (`Support/ProductDescription::pick`) : `information_1/2` d'abord
+(courte = 1, longue = 1 + 2), sinon les ingrédients. Nettoyage : préfixe « Ingrédients: » / « Ingrediënten: »
+retiré, espaces doubles et point final en double ramenés à un, texte vide quand il ne redit que le nom et le poids
+(sans accents ni casse), coupé au mot à 1000 caractères. `catalogue-products` rend `description {fr, nl}` ; le
+document rend `products[].description` dans la langue de la version (null : rien — jamais de français en NL) et
+`desc` (le réglage résolu) sur chaque page de produits. Réglage `pages[].desc` `{on, lines, linesBig, size, color,
+font}` en listes fermées (422 hors liste) ; absent = celui de la mise en page, activé : un catalogue d'avant les
+imprime d'office. Rendu (aperçu, PDF, dashboard franchisé) coupé au mot avec « … », même hauteur sur une rangée ;
+l'aperçu seul signale « pas de description ». Le bon de commande ne les affiche pas. Écart résiduel : aucun nouveau
+(routes existantes, champs ajoutés).
+
 **Nombre de pages calculé (02/12/2026, v1.28).** Client : « le catalogue doit s'adapter au nombre de pages des
 catégories cochées (par paire, car c'est comme ça que ça s'imprime) ». Par défaut (`pageCountFixed` faux), le nombre
 se calcule à chaque `PUT` qui change `products`, `pages`, `shopIds` ou `gammeBlocks`, et à la création
