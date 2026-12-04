@@ -55,7 +55,7 @@
 (() => {
     const askReason = async () => {
         if (!window.Swal) return window.prompt('Dlaczego pomijasz to zadanie?');
-        const r = await Swal.fire({title: 'Pominąć zadanie ?', input: 'text', inputLabel: 'Powód (widoczny w historii)', showCancelButton: true,
+        const r = await Swal.fire({title: 'Pominąć zadanie?', input: 'text', inputLabel: 'Powód (widoczny w historii)', showCancelButton: true,
             confirmButtonText: 'Pomiń zadanie', cancelButtonText: 'Anuluj', inputValidator: (v) => (v || '').trim() ? null : 'Wpisz powód.'});
         return r.isConfirmed ? String(r.value || '').trim() : null;
     };

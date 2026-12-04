@@ -26,26 +26,14 @@
     <script src="<?=ROOT?>/assets/js/functions.js" type="text/javascript"></script>
     <script src="<?=ROOT?>/assets/js/tree_graph/ECOTree.js" type="text/javascript" ></script>
 
-    <xml:namespace ns="urn:schemas-microsoft-com:vml" prefix="v"/>
     <style>v\:*{ behavior:url(#default#VML);}</style>
 
-    <!-- DISABLE ENTER ON EVERY PAGE -->
     <script>
         window.API_BASE_URL = `<?=ROOT?>`; // baza = /minierp/
     </script>
     <script src="<?=ROOT?>/assets/js/net.js"></script>
-    <script>
-
-        window.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.keyCode === 13) {
-                if (e.target.closest('.choices')) return; // allow in choices
-                if (e.target.nodeName === 'INPUT' && e.target.type === 'text') {
-                    e.preventDefault();
-                    return false;
-                }
-            }
-        }, true);
-    </script>
+    <?php /* [457] Touche Entrée (plus de blocage global, D-38) et message bref (showSnack, D-40) : même script que base.twig. */ ?>
+    <script src="<?=ROOT?>/assets/js/at-layout.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>"></script>
 
     <?php
     if (function_exists('customPageHeader')){
@@ -66,3 +54,4 @@
         <?php /* [337] Pilne : tylko na stronie Dzisiaj i zadania. */ ?>
         <div id="main-content">
             <?= \App\Core\Web\PageTabs::html(ROOT) ?>
+            <?php /* [457] D-29 : titre de page en h1 (footer.view.php convertit le premier h3 du bloc page-title). */ ob_start(); ?>

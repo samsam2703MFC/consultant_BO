@@ -7,7 +7,7 @@
         <section class="section">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title h4">Usunąć konto ?</h2>
+                    <h2 class="card-title h4">Usunąć konto?</h2>
                     <p class="text-muted mb-0">Osoba nie zaloguje się już do ERP. Konta nie da się przywrócić — jeśli ktoś tylko odchodzi czasowo, zmień hasło albo stanowisko.</p>
                 </div>
                 <div class="card-body">

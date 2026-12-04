@@ -128,7 +128,37 @@ class AppExtension extends AbstractExtension
             new \Twig\TwigFilter('eur', [ $this, 'formatEur' ]),
             new \Twig\TwigFilter('pct', [ $this, 'formatPct' ]),
             new \Twig\TwigFilter('pln', [ $this, 'formatPln' ]),
+            new \Twig\TwigFilter('page_h1', [ self::class, 'pageH1' ], ['is_safe' => ['html']]),
         ];
+    }
+
+    /**
+     * [457] Audit UX (D-29) : tytuł strony = h1. Bloki « page_heading » widoków używają h3 (stylowane jak h1 w ds.css) :
+     * układ zamienia pierwszy nagłówek h3 bloku na h1, o ile blok nie ma już h1. Reszta HTML bez zmian.
+     */
+    /**
+     * [457] To samo dla widoków .view.php (header.view.php / footer.view.php) : pierwszy h3 zaraz w bloku « page-title »
+     * (tytuł strony) staje się h1 ; strona bez takiego bloku zostaje bez zmian.
+     */
+    public static function pageH1View(string $html): string
+    {
+        $pt = strpos($html, 'class="page-title');
+        if ($pt === false) return $html;
+        $h = stripos($html, '<h3', $pt);
+        $h1 = stripos($html, '<h1', $pt);
+        if ($h === false || $h - $pt > 600 || ($h1 !== false && $h1 < $h)) return $html;
+        return substr($html, 0, $pt) . self::pageH1(substr($html, $pt));
+    }
+
+    public static function pageH1($html): string
+    {
+        $html = (string) $html;
+        if ($html === '' || stripos($html, '<h1') !== false) return $html;
+        $open = stripos($html, '<h3');
+        if ($open === false) return $html;
+        $close = stripos($html, '</h3>', $open);
+        if ($close === false) return $html;
+        return substr($html, 0, $open) . '<h1' . substr($html, $open + 3, $close - $open - 3) . '</h1>' . substr($html, $close + 5);
     }
 
     /**

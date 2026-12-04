@@ -97,5 +97,32 @@ $check(($handler('/devices/logs')['redirect'] ?? null) === '/devices' && !is_fil
 $check(substr_count($src('App/Views/settings/ksef_purchase_invoices.view.php'), 'btn btn-primary') === 1, 'D-20 KSeF : one primary action (search)');
 $check($compiles('settings/hub.twig'), 'settings/hub.twig compiles');
 
+// --- Gabarit commun : D-29 (h1, titre avant les onglets), D-30, D-36 à D-40, D-43, D-53.
+$base = $src('App/Views/layouts/base.twig');
+$check(strpos($base, '{{ page_heading_html|page_h1 }}') < strpos($base, '{{ page_tabs_html(page_day) }}'), 'D-29 page title before the tabs');
+$check(App\Core\Twig\AppExtension::pageH1('<div class="page-title"><h3 class="x">Tytuł</h3><h3>b</h3></div>') === '<div class="page-title"><h1 class="x">Tytuł</h1><h3>b</h3></div>'
+    && App\Core\Twig\AppExtension::pageH1View('<div class="card"><h3>a</h3></div>') === '<div class="card"><h3>a</h3></div>'
+    && str_contains(App\Core\Twig\AppExtension::pageH1View('<div class="page-heading"><div class="page-title"><div class="row"><div><h3>U</h3>'), '<h1>U</h1>'), 'D-29 first title h3 → h1 (Twig and .view.php)');
+$layout = $src('public/assets/js/at-layout.js');
+foreach (['App/Views/layouts/base.twig', 'App/Views/page_components/header.view.php', 'App/Views/layouts/bare.twig'] as $f) {
+    $t = $src($f);
+    $check(str_contains($t, 'assets/js/at-layout.js') && !str_contains($t, 'DISABLE ENTER') && !str_contains($t, '#4cd038'), "D-30/D-38/D-40 {$f} : shared script, no global Enter block, no off-system colours");
+}
+$check(!str_contains($src('App/Views/page_components/footer.view.php'), '#ff6666') && str_contains($src('App/Views/page_components/footer.view.php'), 'role="status"') && str_contains($base, 'role="status"'), 'D-40 snackbar announced');
+$check(str_contains($layout, "(form.getAttribute('method') || '').toLowerCase() === 'post'") && str_contains($layout, '[data-no-enter]') && str_contains($layout, "role', resp ? 'status' : 'alert'"), 'D-38/D-40 Enter rule and accessible message');
+$check(substr_count($base, '</div>') - substr_count($base, '<div') === 0, 'D-30 base.twig : balanced div');
+$nav = $src('App/Views/page_components/navbar.twig');
+$check(str_contains($nav, 'aria-label="Pokaż menu"') && !str_contains($nav, 'Toggle navigation') && !str_contains($nav, 'Mój profil') && !str_contains($src('App/Views/page_components/sidebar.twig'), 'data-feather')
+    && str_contains($src('App/Views/page_components/sidebar.twig'), 'aria-label="Zamknij menu"'), 'D-39 named controls, no dead link, no empty Feather button');
+$check(!str_contains($nav, 'data-profit') && !str_contains($nav, "'/client-orders'") && str_contains($nav, '/test-products/new'), 'D-26 top bar : only action shortcuts');
+$login = $src('App/Views/auth/login.view.php');
+$check(!str_contains($login, "old_value('password')") && substr_count($login, 'autocomplete="current-password"') === 1 && str_contains($login, 'for="loginField"')
+    && !str_contains($login, 'Connexion') && !str_contains($login, 'Serveur de test') && !str_contains($login, 'auth-subtitle'), 'D-36/D-37 login : one form, labels, autocomplete, password never refilled, Polish');
+$check(str_contains($src('../deploy/server.sh'), '>Wejdź<'), 'D-36 deploy check knows the Polish button');
+$check(!str_contains($src('App/Views/404.view.php'), 'View file not found'), 'D-36 404 in Polish');
+$check(str_contains($src('App/Views/organization/task_required.twig'), 'layouts/bare.twig') && !str_contains($src('App/Views/organization/task_required.twig'), 'alert('), 'D-53 blocked ERP : page without menu ; D-41 no alert()');
+$check(!str_contains($src('App/Views/page_components/_sop_button.twig'), 'box-shadow') && !str_contains($src('App/Views/page_components/_sop_button.twig'), 'font-weight:700'), 'D-43 SOP button secondary');
+foreach (['layouts/base.twig', 'layouts/bare.twig', 'page_components/navbar.twig', 'page_components/sidebar.twig', 'page_components/_sop_button.twig', 'organization/task_required.twig'] as $t) $check($compiles($t), "{$t} compiles");
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

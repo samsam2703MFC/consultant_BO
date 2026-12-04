@@ -616,7 +616,7 @@ body="$(mktemp)"
 code="$(curl -s -o "$body" -w '%{http_code}' "http://127.0.0.1${ERP_ALIAS}/" || true)"
 if [[ ! -f "$IMPORT_OK" ]]; then
   log "Recette sautée : la base n'est pas encore importée."
-elif [[ "$code" == "200" ]] && grep -qE 'name="password"|>Entrer<' "$body"; then
+elif [[ "$code" == "200" ]] && grep -qE 'name="password"|>Entrer<|>Wejdź<' "$body"; then
   code2="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1${ERP_ALIAS}/client-orders" || true)"
   [[ "$code2" == "302" ]] || fail "${ERP_ALIAS}/client-orders sans session répond HTTP ${code2} (302 attendu)."
   if [[ -n "$ERP_ENTREE_LIBRE" ]]; then

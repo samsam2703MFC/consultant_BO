@@ -187,7 +187,7 @@
         const hasSwal = (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function');
 
         // [457] D-34 : potwierdzenie przed uruchomieniem (jak przy przeliczeniu kosztów i etykiet).
-        const ask = 'Odświeżyć składniki wszystkich receptur ? To może potrwać kilka minut.';
+        const ask = 'Odświeżyć składniki wszystkich receptur? To może potrwać kilka minut.';
         if (hasSwal) {
             const result = await Swal.fire({title: 'Potwierdzenie', text: ask, icon: 'warning', showCancelButton: true, confirmButtonText: 'Tak, odśwież', cancelButtonText: 'Anuluj'});
             if (!result.isConfirmed) return;

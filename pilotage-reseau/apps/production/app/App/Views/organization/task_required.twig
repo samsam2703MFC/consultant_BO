@@ -1,4 +1,6 @@
-{% extends "layouts/base.twig" %}
+{% extends "layouts/bare.twig" %}
+{# [457] Audit UX (D-53) : ERP zablokowany → układ bez menu (jak wejście do ERP) : bez railu, wyszukiwarki i skrótów, które i tak
+   nie prowadzą do pracy, o którą chodzi. #}
 
 {% block title %}Najpierw to zadanie{% endblock %}
 
@@ -6,7 +8,7 @@
 {# [280] Zadania obowiązkowe (makieta 46) : ERP zablokowany, dopóki obowiązkowe zadanie nie jest zrobione. #}
 <section class="section tl-wrap" id="taskRequired" data-root="{{ root }}">
     <div class="tl-card">
-        <h2>Najpierw to zadanie</h2>
+        <h1 class="h2">Najpierw to zadanie</h1>
         <div class="tl-sub">{{ now|date('d.m.Y · H:i') }}</div>
         <div class="tl-warn"><i class="bi bi-lock-fill"></i> ERP jest zablokowany, bo obowiązkowe zadanie nie jest zrobione. Zakończ je w asystencie — reszta ERP wróci od razu.</div>
         {% for b in blocking %}
@@ -25,6 +27,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ root }}/assets/vendors/sweetalert2/sweetalert2.all.min.js"></script>
 <script>
 (function () {
     const app = document.getElementById('taskRequired');
@@ -32,11 +35,20 @@
     app.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-unblock]');
         if (!b) return;
-        const reason = prompt('Dlaczego nie możesz zrobić zadania « ' + b.dataset.title + ' » ? (powód dla przełożonego)');
+        // [457] D-41 : okno ERP z polem « powód » zamiast prompt().
+        let reason = null;
+        if (window.Swal) {
+            const res = await Swal.fire({title: 'Poprosić o odblokowanie?', text: 'Zadanie « ' + b.dataset.title + ' ». Przełożony dostanie powiadomienie z powodem.',
+                input: 'text', inputLabel: 'Dlaczego nie możesz zrobić zadania?', showCancelButton: true, confirmButtonText: 'Wyślij prośbę', cancelButtonText: 'Anuluj',
+                inputValidator: (v) => (v || '').trim() ? null : 'Wpisz powód.'});
+            reason = res.isConfirmed ? String(res.value || '').trim() : null;
+        } else {
+            reason = prompt('Dlaczego nie możesz zrobić zadania « ' + b.dataset.title + ' » ? (powód dla przełożonego)');
+        }
         if (!reason) return;
         const r = await fetch(root + '/ajax/tasks/' + b.dataset.unblock + '/unblock-request', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify({reason})});
         const j = await r.json().catch(() => ({}));
-        alert(j.message || (r.ok ? 'Wysłane.' : 'Błąd.'));
+        showSnack(r.ok, j.message || 'Nie udało się wysłać prośby.', j.message || 'Prośba wysłana.');
         if (r.ok) { b.disabled = true; b.textContent = 'Prośba wysłana'; }
     });
 })();
