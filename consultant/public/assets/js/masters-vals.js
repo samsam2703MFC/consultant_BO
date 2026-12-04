@@ -619,7 +619,7 @@ function valsRole(app, c){
   };
   V.role = {
     blocs: roleContenu(d.reglages).map(b => ({ titre: b.titre, pied: b.pied || '',
-      items: b.items.map(i => i.map(p => typeof p === 'string' ? { txt: p } : { v: p.v, val: String(role[p.v]), unite: p.unite || '', poser: poser(p.v) })) })),
+      items: b.items.map(i => i.map(p => typeof p === 'string' ? { txt: p } : { v: p.v, val: role[p.v] >= 10000 ? nf(role[p.v], 0) : String(role[p.v]), unite: p.unite || '', poser: poser(p.v) })) })),
     pdf: () => { if (!rolePdf(role, d.reglages)) { app.setState({ mzMsg: { ok: false, txt: 'Fenêtre bloquée par le navigateur : autorisez les fenêtres pour le cockpit.' } }); } },
   };
 }

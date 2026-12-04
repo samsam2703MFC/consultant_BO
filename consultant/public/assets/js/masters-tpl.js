@@ -255,7 +255,7 @@ function tplRole(V, x){
   const { esc } = x;
   const W = V.role;
   const champ = p => p.txt != null ? esc(p.txt)
-    : `<input class="mz-n mz-var${p.v === 'primeFormation' ? ' mz-var-l' : ''}" value="${esc(p.val)}" inputmode="numeric" title="Se change ici" ${x.C(p.poser)}>${esc(p.unite)}`;
+    : `<input class="mz-n mz-var${p.v === 'primeFormation' || p.v === 'caMin' ? ' mz-var-l' : ''}" value="${esc(p.val)}" inputmode="numeric" title="Se change ici" ${x.C(p.poser)}>${esc(p.unite)}`;
   const bloc = b => `<section class="card mz-tab mz-role"><h3>${esc(b.titre)}</h3><ol>${b.items.map(i => `<li>${i.map(champ).join('')}</li>`).join('')}</ol>${b.pied ? `<p class="mu mz-regles">${esc(b.pied)}</p>` : ''}</section>`;
   return `<div data-screen="masters" class="mz"><div class="mz-tete"><div><h2>Le rôle du Master</h2><span class="mu">Les chiffres encadrés se changent ici.</span></div>
     <div class="mz-outils"><button class="btn btn--primary" ${x.A(W.pdf)}>Exporter en PDF</button></div></div>

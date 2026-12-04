@@ -38,7 +38,7 @@ declare(strict_types=1);
  * clé « p{id}» dans con_master_chalandise ; ajouté le 03/12/2026 avec l'assistant, « utile pour le CRM »).
  * Réglages : ceo_app_setting `mastersReglages` ; secret des liens : `mastersJeton`.
  * Le rôle du Master (04/12/2026, 4e onglet) : ce qui qualifie un Master et ses responsabilités ; le texte est au cockpit,
- * ses variables (ancienneté, scoring et sa durée, prime par franchisé formé) dans ceo_app_setting `mastersRole`. La prime
+ * ses variables (ancienneté, CA HT par mois de son magasin, scoring et sa durée, prime par franchisé formé) dans ceo_app_setting `mastersRole`. La prime
  * de formation est écrite sur la page, pas encore dans le calcul de la rémunération (Sam : « pour le moment seulement »).
  *
  * Routes du siège (la session de la console franchisé ne les ouvre pas) :
@@ -49,7 +49,7 @@ declare(strict_types=1);
  *   PUT  /masters/{id}/zone                       {cps: [{cp, origine}]} — un code déjà pris par un autre Master est refusé
  *   PUT  /masters/chalandise/{magasin}            {cps: [{cp, origine}]}
  *   GET|PUT /masters/reglages                     taux, critères (poids, paliers), tâche faite, multiple, prime
- *   GET|PUT /masters/role                         le rôle du Master : {ans, scoring, mois, primeFormation} (+ réglages en lecture)
+ *   GET|PUT /masters/role                         le rôle du Master : {ans, caMin, scoring, mois, primeFormation} (+ réglages en lecture)
  *   POST /masters/{id}/lien                       un nouveau lien personnel (l'ancien ne vaut plus)
  *   POST /masters/assistant                       l'assistant « Ajouter un Master », en une fois (une transaction) :
  *                                                 {master, cps, chalandises: {magasin: cps}, nouveaux: [{nom, cp, adresse,
@@ -175,7 +175,7 @@ function mstReglages(): array
 /** Le rôle du Master : les variables de ce qui le qualifie et de la prime de formation (04/12/2026). */
 function mstRoleDefaut(): array
 {
-    return ['ans' => 3, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000];
+    return ['ans' => 3, 'caMin' => 40000, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000];
 }
 
 /** Valide les variables du rôle : [rôle, null] ou [null, message]. */
@@ -185,13 +185,15 @@ function mstValiderRole(mixed $r): array
     $ent = static fn ($v) => is_int($v) || (is_float($v) && floor($v) === $v) || (is_string($v) && ctype_digit($v)) ? (int) $v : null;
     $ans = $ent($r['ans'] ?? null);
     if ($ans === null || $ans < 0 || $ans > 30) { return [null, 'ancienneté : de 0 à 30 ans']; }
+    $ca = $ent($r['caMin'] ?? 40000);
+    if ($ca === null || $ca < 0 || $ca > 10000000) { return [null, 'CA du magasin : de 0 à 10 000 000 €']; }
     $sc = $ent($r['scoring'] ?? null);
     if ($sc === null || $sc < 0 || $sc > 100) { return [null, 'scoring : de 0 à 100']; }
     $mo = $ent($r['mois'] ?? null);
     if ($mo === null || $mo < 1 || $mo > 24) { return [null, 'durée du scoring : de 1 à 24 mois']; }
     $pf = $ent($r['primeFormation'] ?? null);
     if ($pf === null || $pf < 0 || $pf > 100000) { return [null, 'prime de formation : de 0 à 100 000 €']; }
-    return [['ans' => $ans, 'scoring' => $sc, 'mois' => $mo, 'primeFormation' => $pf], null];
+    return [['ans' => $ans, 'caMin' => $ca, 'scoring' => $sc, 'mois' => $mo, 'primeFormation' => $pf], null];
 }
 
 function mstRole(): array
@@ -921,7 +923,7 @@ function mstRoute(string $method, string $path): ?array
         [$r, $e] = mstValiderRole(body()['role'] ?? null);
         if ($r === null) { return mstErreur(422, $e); }
         Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersRole', json_encode($r)]);
-        journalAdd('Siège', 'Franchisés Master', null, 'Le rôle du Master : ' . $r['ans'] . ' ans de franchise, scoring ' . $r['scoring'] . ' sur '
+        journalAdd('Siège', 'Franchisés Master', null, 'Le rôle du Master : ' . $r['ans'] . ' ans de franchise, ' . number_format($r['caMin'], 0, ',', ' ') . ' € de CA HT par mois, scoring ' . $r['scoring'] . ' sur '
             . $r['mois'] . ' mois, ' . number_format($r['primeFormation'], 0, ',', ' ') . ' € par franchisé formé');
         return ['ok' => true, 'role' => $r];
     }
