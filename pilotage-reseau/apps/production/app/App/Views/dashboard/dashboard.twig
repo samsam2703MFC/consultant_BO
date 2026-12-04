@@ -114,7 +114,7 @@
                     </div>
                     <div class="mt-box mt-links">
                         <a href="{{ root }}/task-forms"><i class="bi bi-journal-text"></i> Protokoły zadań</a>
-                        {% if can_see('/organization/execution') %}<a href="{{ root }}/organization/execution"><i class="bi bi-people"></i> Kto co zrobił</a>{% endif %}
+                        {% if can_see('/organization/team-tasks') %}<a href="{{ root }}/organization/team-tasks?tab=stanowiska"><i class="bi bi-people"></i> Zadania zespołu</a>{% endif %}
                         {% if can_see('/organization/week-plan/' ~ member.id_position) %}<a href="{{ root }}/organization/week-plan/{{ member.id_position }}"><i class="bi bi-sliders"></i> Zadania stanowiska</a>{% endif %}
                     </div>
                 </aside>

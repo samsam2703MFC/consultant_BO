@@ -22,13 +22,7 @@ final class PageTabs
             ['/mail/settings', 'Ustawienia skrzynki', 'bi-envelope-at'],
             ['/mail/admin', 'Skrzynki użytkowników', 'bi-people'],
         ]],
-        // Zadania zespołu i « Kto co zrobił » (wykonanie zadań stanowisk) : jedna pozycja.
-        'team_tasks' => ['label' => 'Zadania zespołu', 'section' => 'Start', 'icon' => 'bi-people', 'tabs' => [
-            ['/organization/team-tasks', 'Zadania zespołu', 'bi-people'],
-            ['/organization/execution', 'Kto co zrobił', 'bi-clipboard-check'],
-            // [285] Raport stanowisk (makieta 39) — tylko administrator (zakładka ukryta innym przez uprawnienia).
-            ['/organization/position-report', 'Raport stanowisk', 'bi-bar-chart-line'],
-        ]],
+        // [457] Zadania zespołu : jeden ekran, widoki (Dziś, Zadania, Stanowiska × dni, Raport) jako zakładki strony (?tab=).
         // --- Analiza
         // Rentowność : pulpit, wynik grup (miesiąc), rentowność grup (tydzień), raport miesięczny, analiza sprzedaży.
         'profitability' => ['label' => 'Rentowność', 'section' => 'Analiza', 'icon' => 'bi-graph-up', 'tabs' => [
