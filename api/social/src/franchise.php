@@ -1342,6 +1342,12 @@ function sfRoute(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/franchise/catalogue/offres') { return [200, sfOffres($shop, (string) ($_GET['produit'] ?? ''))]; }
     // La photo d'un produit du webshop (R2, sans CORS) servie par le module : le visuel qui la dessine s'exporte.
     if ($method === 'GET' && $path === '/franchise/media/webshop') { return [200, socMediaWebshop((string) ($_GET['u'] ?? ''))]; }
+    if ($method === 'GET' && $path === '/franchise/media/webshop/detouree') {
+        // La photo détourée (src/detourage.php) ; 409 sans clé remove.bg : l'écran garde la photo avec son fond.
+        $d = socDetoureeWebshop((string) ($_GET['u'] ?? ''), 'Espace franchisé · ' . (string) (socShop($shop)['name'] ?? $shop));
+        if ($d === null) { throw new HttpError(409, 'détourage non configuré'); }
+        return [200, $d];
+    }
     // Le community manager de Troop dans « Créer un post » (src/assistant.php).
     if ($path === '/franchise/assistant' || str_starts_with($path, '/franchise/assistant/')) { return sfCmRoute($method, $path, $shop); }
     throw new HttpError(404, 'route inconnue');

@@ -195,3 +195,19 @@
   .fcm__cm { position: static; flex: 1 1 100%; order: -1; }
   .fcm__portrait { width: 120px; height: 120px; }
 }
+
+/* Modifier une proposition dans sa carte (04/12/2026) : la carte prend la rangée, aperçu à gauche, champs à droite. */
+.fcm__carte.is-edition { grid-column: 1 / -1; border-color: var(--accent, #8D1D2C); }
+.fcm__edition-corps { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 18px; align-items: start; }
+.fcm__edition-apercu { display: flex; flex-direction: column; gap: 8px; }
+.fcm__texte.is-entier { -webkit-line-clamp: unset; display: block; }
+.fcm__edit { display: flex; flex-direction: column; gap: 12px; }
+.fcm__champ { display: flex; flex-direction: column; gap: 6px; }
+.fcm__libelle { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fcm__trouves { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.fcm__trouve { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  padding: 6px; border: 1px solid var(--line, #E6DFD3); border-radius: 8px; background: #fff; color: var(--ink, #1C1A17); cursor: pointer; font-size: 12px; line-height: 1.25; }
+.fcm__trouve img { grid-row: 1 / 3; width: 36px; height: 36px; object-fit: contain; border-radius: 6px; background: #F5EFE4; }
+.fcm__trouve.is-on, .fcm__trouve:hover { border-color: var(--muted-2, #B9AE9C); }
+.fcm__heure { width: 120px; }
+@media (max-width: 720px) { .fcm__edition-corps { grid-template-columns: 1fr; } }

@@ -152,7 +152,7 @@ export async function dessiner(c: HTMLCanvasElement, v: ReglagesVisuel) {
   const large = W / H > 1.4
   let zone = { x: 0, y: 0, w: W, h: H }
   if (v.style === 'plein') {
-    if (img && ph) photoDans(g, img, ph, 0, 0, W, H, !ph.cut, 0, ph.cut ? '#F5EFE4' : undefined)
+    if (img && ph) photoDans(g, img, ph, 0, 0, W, H, !ph.cut, 0, ph.cut && !ph.detouree ? '#F5EFE4' : undefined)
     const f = Math.max(0, Math.min(100, v.fondu ?? 60)) / 100
     const gr = g.createLinearGradient(0, H * 0.25, 0, H)
     gr.addColorStop(0, 'rgba(28,26,23,0)')
@@ -166,10 +166,10 @@ export async function dessiner(c: HTMLCanvasElement, v: ReglagesVisuel) {
     g.fillRect(0, 0, W, H * 0.3)
   } else if (v.style === 'duo') {
     if (large) {
-      if (img && ph) photoDans(g, img, ph, W / 2, 0, W / 2, H, !ph.cut, 0, ph.cut ? '#F5EFE4' : undefined)
+      if (img && ph) photoDans(g, img, ph, W / 2, 0, W / 2, H, !ph.cut, 0, ph.cut && !ph.detouree ? '#F5EFE4' : undefined)
       zone = { x: 0, y: 0, w: W / 2, h: H }
     } else {
-      if (img && ph) photoDans(g, img, ph, 0, 0, W, H * 0.52, !ph.cut, 0, ph.cut ? '#F5EFE4' : undefined)
+      if (img && ph) photoDans(g, img, ph, 0, 0, W, H * 0.52, !ph.cut, 0, ph.cut && !ph.detouree ? '#F5EFE4' : undefined)
       zone = { x: 0, y: H * 0.52, w: W, h: H * 0.48 }
     }
   }
@@ -274,7 +274,7 @@ export async function dessiner(c: HTMLCanvasElement, v: ReglagesVisuel) {
     const h = bas - y - 10 * u
     if (h > 80 * u) {
       const w = Math.min(largeurTexte, h * 1.4)
-      photoDans(g, img, ph, cx - w / 2, y, w, h, couvrir, 18 * u, !couvrir && !pal.clair ? '#F5EFE4' : undefined)
+      photoDans(g, img, ph, cx - w / 2, y, w, h, couvrir, 18 * u, !couvrir && !pal.clair && !ph.detouree ? '#F5EFE4' : undefined)
     }
   }
 }

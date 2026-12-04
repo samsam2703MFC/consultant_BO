@@ -768,7 +768,9 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   (portrait et ton) suit la jauge du community manager de Troop (bilan de la semaine : posts PUBLIÉS sur 7 jours, à
   traiter, en retard, note Google). Il parle (voix de Troop) et on lui répond par écrit ou à la voix (dictée). Budget :
   100 € par boutique et par mois montrés, réglés dans le back office de Troop (coefficient : le coût réel en est une
-  part). Programmer passe par `POST /franchise/posts`. Recette : `TroopCm::$transport` simule Troop.
+  part). « Modifier » ouvre un éditeur dans la carte (produit, offre, dates, heure, phrase, photo ; le modèle ne change
+  pas), le pas-à-pas complet reste à un clic. Programmer passe par `POST /franchise/posts`. Recette :
+  `TroopCm::$transport` simule Troop.
 - **Pas de validation du réseau** pour les posts des franchisés (décision du 04/12/2026, « ni par Trooper, ni par
   modèle ») : règle `validation` à « jamais » par défaut, et passée une fois à « jamais » sur les règles déjà
   enregistrées (`sfValidationDecision`, noté `franchise_validation_041226`) ; le franchiseur peut la rouvrir.
@@ -784,7 +786,10 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   (la promotion du réseau se publie avec un modèle sans remise). « Poser sur la photo » la pose en texte.
 - **Publier** reprend le générateur dans le cadre du modèle : la **photo du webshop**
   du produit (Cloudflare R2, rapatriée par `GET /franchise/media/webshop` pour que le
-  visuel s'exporte), l'illustration du catalogue ou sa photo (si le modèle l'ouvre) ;
+  visuel s'exporte), **détourée par défaut** (04/12/2026 : `GET /franchise/media/webshop/detouree`,
+  remove.bg avec la clé du réseau, gardée dans `uploads/detourees/` : une photo, un crédit, une
+  fois ; sans clé, la photo garde son fond), la même avec son fond, l'illustration du catalogue
+  ou sa photo (si le modèle l'ouvre) ;
   et, si la règle « Personnaliser le visuel » est ouverte (`persoVisuel`, par défaut oui),
   **tous les réglages du visuel de « Créer un post » du franchiseur** (section « Visuel ·
   tous les réglages ») : photos ajoutées (import, médiathèque du design system) et leur
