@@ -1884,6 +1884,15 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .tfb-media-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--at-muted); font-size: 12px; text-align: center; padding: 8px; }
 .tfb-media-empty .bi { font-size: 22px; }
 .tfb-media-del { position: absolute; top: 6px; right: 6px; }
+/* [465] Fiche produit : étapes de l'instruction de la recette, en lecture (édition dans l'assistant « Instrukcja »). */
+.tfb-media-instr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 2px; }
+.tfb-media-sp { flex: 1; }
+.tfb-media-state { font-size: 11.5px; font-weight: 600; border-radius: 6px; padding: 1px 8px; background: #f1ece6; color: #6b625b; }
+.tfb-media-state.is-approved { background: rgba(46, 125, 79, .12); color: var(--at-success, #2e7d4f); }
+.tfb-media-state.is-changed { background: rgba(183, 121, 31, .14); color: #8a5a12; }
+ol.tfb-media-ro { list-style: none; padding: 0; margin: 0; }
+.tfb-media-ro .tfb-media-zone { cursor: default; border-style: solid; border-width: 1px; }
+.tfb-media-ro .tfb-media-step strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
 @media (max-width: 991px) { .tfb-media-grid { grid-template-columns: 1fr; } .tfb-media-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Dostawy surowców (Produkcja) : tydzień dzień po dniu, zaległe, dostawcy. */
