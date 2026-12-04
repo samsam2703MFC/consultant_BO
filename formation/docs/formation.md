@@ -1643,6 +1643,19 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   FO-43 et FO-45 ; 12 parties, 4 photos, 4 questions). Captures : `data/formation/nouveautes/captures_bon.js` (lecture
   seule : l'aperçu du Marketing, composé sur un POST, est masqué ; rien n'est enregistré).
 
+### Passe du 04/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.73 « Le dashboard : Livraison (tournées, sites, bureaux, clients des bureaux) » — publiée, v1.0 (thème 13 ; bouton
+  Franchisé ; D3.5, FO-46 et FO-05 ; 11 parties, 1 photo, 4 questions ; Halle sans compte TF Buddy : seuls le rail et
+  l'invitation à connecter le compte sont capturés). Captures : `data/formation/nouveautes/captures_livraison.js`.
+- 0.0.74 « Le dashboard : Achats (matières, commandes fournisseurs, stock et inventaires, réclamations) » — publiée, v1.0
+  (thème 14 ; bouton Franchisé ; D5.4, FO-25 et FO-26 ; 11 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_achats.js` (textes des réclamations floutés).
+- 0.0.75 « Le dashboard : la page Caisse (tickets, corrections, contrôle) » — publiée, v1.0 (thème 15 ; bouton
+  Franchisé ; D7.2, FO-14 et FO-05 ; 14 parties, 5 photos, 4 questions). Captures : `data/formation/nouveautes/captures_caisse.js`
+  (tickets de Halle du 03/12, clients floutés).
+- Thèmes 16 à 23 (le reste du transfert de TF Buddy) en « à rédiger » ; dix mises à jour signalées (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
