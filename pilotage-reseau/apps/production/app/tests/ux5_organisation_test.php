@@ -63,5 +63,23 @@ $check(!isset(PageTabs::GROUPS['activity']) && Rail::itemFor('/settings/page-usa
 $check(str_contains($src('App/Core/App.php'), 'PageViewRepository::class)->hit(') && str_contains($src('App/Services/Organization/ActivityService.php'), 'addView('), 'D-15 both logs kept (no data removed)');
 foreach (['organization/activity.twig', 'settings/_page_usage.twig', 'settings/page_usage.twig'] as $t) $check($compiles($t), "{$t} compiles");
 
+// --- D-17, D-32, D-33 : une fiche utilisateur (onglets Konto / Stanowisko i zadania), une liste, textes justes.
+$card = $src('App/Views/user/_card.view.php');
+$check(str_contains($card, "'/users/' . \$cid . '/edit'") && str_contains($card, "'/organization/users/' . \$cid") && str_contains($card, 'PageAccess::visible($href)')
+    && str_contains($src('App/Views/user/edit.view.php'), "\$this->view('user/_card'") && str_contains($src('App/Views/organization/user.twig'), 'Stanowisko i zadania</a>'),
+    'D-17 one card, two tabs, each shown only to who sees its page');
+$check(PageAccess::keyFor('/users/5/edit') === 'settings' && PageAccess::keyFor('/organization/users/5') === 'positions', 'D-17 rights unchanged');
+$check(!str_contains($src('App/Views/organization/positions.twig'), 'Użytkownicy ERP') && !str_contains($src('App/Views/organization/positions.twig'), 'data-assign')
+    && str_contains($src('App/Views/user/overview.view.php'), 'Stanowisko'), 'D-17 one list (with the position), position set in one place (card)');
+foreach (['edit', 'delete', 'overview', 'new'] as $v) {
+    $t = $src("App/Views/user/{$v}.view.php");
+    $check(!str_contains($t, 'Produkt nie istnieje') && !str_contains($t, '>Dashboard<') && !str_contains($t, '<option value="2">T</option>'), "D-33 user/{$v} : no wrong text, no English breadcrumb, no « T » permission");
+}
+$check(str_contains($src('App/Views/user/overview.view.php'), 'Brak użytkowników') && !str_contains($src('App/Views/user/overview.view.php'), 'btn-warning'), 'D-32/D-33 list : empty state, no edit / delete buttons per row');
+$check(!str_contains($src('App/Services/User/UserService.php'), "errors['phone']") && !preg_match('/id="phone"[^>]*required/', $src('App/Views/user/edit.view.php')), 'D-33 phone optional');
+$check(str_contains($src('App/Views/user/edit.view.php'), 'name="permission" value="<?= htmlspecialchars('), 'D-33 permission value kept (hidden), no meaningless field');
+$check(!str_contains($src('App/Views/organization/_board.twig'), 'window.prompt(\'Dlaczego') || str_contains($src('App/Views/organization/_board.twig'), 'Swal.fire'), 'D-41 skip reason in an ERP dialog');
+foreach (['organization/positions.twig', 'organization/user.twig', 'organization/_board.twig'] as $t) $check($compiles($t), "{$t} compiles");
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

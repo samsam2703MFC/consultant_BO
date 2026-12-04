@@ -5,8 +5,8 @@
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Funkcje i zadania</h3>
-            <p class="text-subtitle text-muted">Kto za co odpowiada: karta stanowiska (biuro i pracownia), stanowisko każdego użytkownika ERP i jego zadania cykliczne w kategoriach (ceny, marże, upload, produkcja, zebrania…), także z formularzem (protokół zebrania)</p>
+            <h1>Funkcje i zadania</h1>
+            <p class="text-subtitle text-muted">Kto za co odpowiada: karta stanowiska (biuro i pracownia), osoby na stanowisku i zadania cykliczne w kategoriach (ceny, marże, upload, produkcja, zebrania…), także z formularzem (protokół zebrania)</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a class="btn btn-outline-primary" href="{{ root }}/today#zadania"><i class="bi bi-check2-square"></i> Moje zadania</a>
@@ -16,7 +16,7 @@
                 <a class="btn btn-outline-primary" href="{{ root }}/organization/positions/sheets.pdf?lang=pl" target="_blank" rel="noopener" title="Karty wszystkich aktywnych stanowisk, z zadaniami i jak je wykonać"><i class="bi bi-printer"></i> Wszystkie karty (PDF)</a>
                 <a class="btn btn-outline-primary" href="{{ root }}/organization/positions/sheets.pdf?lang=fr" target="_blank" rel="noopener" title="Toutes les fiches de poste actives, en français">FR</a>
             </div>
-            <a href="#positionNew" class="btn btn-primary" data-bs-toggle="collapse" role="button" aria-expanded="false"><i class="bi bi-plus"></i> Stanowisko</a>
+            <a href="#positionNew" class="btn btn-outline-primary" data-bs-toggle="collapse" role="button" aria-expanded="false"><i class="bi bi-plus"></i> Nowe stanowisko</a>
         </div>
     </div>
 {% endblock %}
@@ -33,37 +33,17 @@
                     <label class="at-purch-label">Nazwa (FR) <span class="text-danger">*</span><input class="form-control" name="name_fr" required maxlength="100"></label>
                     <label class="at-purch-label">Rodzaj<select class="form-select" name="kind"><option value="erp">Biuro (użytkownicy ERP)</option><option value="atelier">Pracownia (produkcja, kierowcy)</option></select></label>
                     <label class="at-purch-label at-purch-wide">Opis<input class="form-control" name="description" maxlength="500"></label>
-                    <div class="at-purch-actions"><span></span><button class="btn btn-primary" type="submit">Utwórz</button></div>
+                    <div class="at-purch-actions"><span></span><button class="btn btn-primary" type="submit">Utwórz stanowisko</button></div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-header"><h4 class="card-title">Użytkownicy ERP</h4></div>
-        <div class="card-body pt-0">
-            <div class="table-responsive">
-                <table class="table mb-0">
-                    <thead><tr><th>Użytkownik</th><th>Stanowisko</th><th>Od</th><th></th></tr></thead>
-                    <tbody>
-                    {% for u in users %}
-                        <tr data-user="{{ u.id }}">
-                            <td><a href="{{ root }}/organization/users/{{ u.id }}"><strong>{{ u.displayed_name ?: u.login }}</strong></a><div class="at-sub">{{ u.login }}{{ u.email ? ' · ' ~ u.email : '' }}</div></td>
-                            <td>
-                                <select class="form-select form-select-sm" data-assign aria-label="Stanowisko {{ u.displayed_name }}">
-                                    <option value="">— brak —</option>
-                                    {% for p in positions %}<option value="{{ p.id }}" {{ u.id_position == p.id ? 'selected' : '' }}>{{ p.name_pl }}</option>{% endfor %}
-                                </select>
-                            </td>
-                            <td class="at-sub">{{ u.since ? u.since|date('d.m.Y') : '' }}</td>
-                            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ root }}/organization/users/{{ u.id }}">Karta</a></td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    {# [457] Audit UX (D-17) : dawna tabela użytkowników usunięta — jedna lista w Ustawienia › Użytkownicy ; osoby są przy
+       swoim stanowisku (karty niżej), stanowisko osoby ustawia się w jej karcie (zakładka Stanowisko i zadania). #}
+    {% set unassigned = users|filter(u => not u.id_position) %}
+    <p class="at-sub">{% if can_see('/users') %}<a href="{{ root }}/users">Wszyscy użytkownicy</a> · {% endif %}Bez stanowiska :
+        {% for u in unassigned %}<a class="at-chip" href="{{ root }}/organization/users/{{ u.id }}"><i class="bi bi-person"></i> {{ u.displayed_name ?: u.login }}</a>{% else %}nikt{% endfor %}</p>
 
     <div class="card">
         <div class="card-header"><h4 class="card-title">Kategorie zadań</h4><p class="at-sub mb-0">Zadania na « Moje zadania » są pogrupowane według kategorii. Ikona : nazwa z Bootstrap Icons (np. bi-tag).</p></div>
@@ -86,11 +66,11 @@
                 </table>
             </div>
             <form id="categoryForm" class="d-flex gap-2 flex-wrap align-items-end">
-                <input class="form-control form-control-sm" name="code" placeholder="Kod, np. HIGIENA" required maxlength="32" style="flex: 1 1 140px">
-                <input class="form-control form-control-sm" name="name_pl" placeholder="Nowa kategoria (PL)" required maxlength="100" style="flex: 2 1 200px">
-                <input class="form-control form-control-sm" name="name_fr" placeholder="FR (opcjonalnie)" maxlength="100" style="flex: 2 1 160px">
-                <input class="form-control form-control-sm" name="icon" placeholder="bi-tag" maxlength="40" style="flex: 1 1 110px">
-                <button class="btn btn-sm btn-primary" type="submit">Dodaj kategorię</button>
+                <input class="form-control form-control-sm" name="code" placeholder="Kod, np. HIGIENA" aria-label="Kod kategorii" required maxlength="32" style="flex: 1 1 140px">
+                <input class="form-control form-control-sm" name="name_pl" placeholder="Nowa kategoria (PL)" aria-label="Nowa kategoria (PL)" required maxlength="100" style="flex: 2 1 200px">
+                <input class="form-control form-control-sm" name="name_fr" placeholder="FR (opcjonalnie)" aria-label="Nowa kategoria (FR, opcjonalnie)" maxlength="100" style="flex: 2 1 160px">
+                <input class="form-control form-control-sm" name="icon" placeholder="bi-tag" aria-label="Ikona (Bootstrap Icons)" maxlength="40" style="flex: 1 1 110px">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Dodaj kategorię</button>
             </form>
         </div>
     </div>
@@ -108,7 +88,7 @@
             </div>
             <div class="d-flex gap-2 align-items-center">
                 {% if can_see('/organization/week-plan/' ~ p.id) %}<a class="btn btn-sm btn-outline-primary" href="{{ root }}/organization/week-plan/{{ p.id }}"><i class="bi bi-calendar-week"></i> Plan tygodnia</a>{% endif %}
-                <a class="btn btn-sm {{ p.sheet_state == 'validated' ? 'btn-outline-primary' : 'btn-primary' }}" href="{{ root }}/organization/positions/{{ p.id }}"><i class="bi bi-file-earmark-person"></i> Karta stanowiska{{ p.sheet_state == 'empty' ? ' (pusta)' : (p.sheet_state == 'draft' ? ' (do zatwierdzenia)' : '') }}</a>
+                <a class="btn btn-sm btn-outline-primary" href="{{ root }}/organization/positions/{{ p.id }}"><i class="bi bi-file-earmark-person"></i> Karta stanowiska{{ p.sheet_state == 'empty' ? ' (pusta)' : (p.sheet_state == 'draft' ? ' (do zatwierdzenia)' : '') }}</a>
                 <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-position-active="{{ p.id }}" {{ p.active ? 'checked' : '' }}> aktywne</label>
             </div>
         </div>
@@ -120,14 +100,14 @@
                     <tbody>
                     {% for t in p.tasks %}
                         <tr data-task="{{ t.id }}" class="{{ t.active ? '' : 'at-inactive' }}">
-                            <td><input class="form-control form-control-sm" data-field="title_pl" value="{{ t.title_pl }}" maxlength="200"></td>
-                            <td><input class="form-control form-control-sm" data-field="title_fr" value="{{ t.title_fr }}" maxlength="200"></td>
+                            <td><input class="form-control form-control-sm" data-field="title_pl" value="{{ t.title_pl }}" maxlength="200" aria-label="Zadanie (PL)"></td>
+                            <td><input class="form-control form-control-sm" data-field="title_fr" value="{{ t.title_fr }}" maxlength="200" aria-label="Zadanie (FR)"></td>
                             <td><select class="form-select form-select-sm" data-field="category_id" aria-label="Kategoria"><option value="">— bez —</option>{% for c in categories %}<option value="{{ c.id }}" {{ t.id_category == c.id ? 'selected' : '' }}>{{ c.name_pl }}</option>{% endfor %}</select></td>
-                            <td><select class="form-select form-select-sm" data-field="frequency">{% for k, l in frequencies %}<option value="{{ k }}" {{ t.frequency == k ? 'selected' : '' }}>{{ l }}</option>{% endfor %}</select></td>
+                            <td><select class="form-select form-select-sm" data-field="frequency" aria-label="Częstotliwość">{% for k, l in frequencies %}<option value="{{ k }}" {{ t.frequency == k ? 'selected' : '' }}>{{ l }}</option>{% endfor %}</select></td>
                             <td><select class="form-select form-select-sm" data-field="due_weekday" aria-label="Dzień terminu (zadanie tygodniowe)" {{ t.frequency == 'weekly' ? '' : 'disabled' }}><option value="">pt. (dom.)</option>{% for k, l in weekdays %}<option value="{{ k }}" {{ t.due_weekday == k ? 'selected' : '' }}>{{ l }}</option>{% endfor %}</select></td>
                             <td><select class="form-select form-select-sm" data-field="form_code" aria-label="Formularz"><option value="">— brak —</option>{% for k, l in forms %}<option value="{{ k }}" {{ t.form_code == k ? 'selected' : '' }}>{{ l }}</option>{% endfor %}</select></td>
-                            <td><input class="form-control form-control-sm" data-field="link_path" value="{{ t.link_path }}" placeholder="/purchasing" maxlength="255"></td>
-                            <td><input class="form-check-input" type="checkbox" data-field="active" {{ t.active ? 'checked' : '' }}></td>
+                            <td><input class="form-control form-control-sm" data-field="link_path" value="{{ t.link_path }}" placeholder="/purchasing" maxlength="255" aria-label="Strona w ERP"></td>
+                            <td><input class="form-check-input" type="checkbox" data-field="active" {{ t.active ? 'checked' : '' }} aria-label="Aktywne"></td>
                         </tr>
                     {% endfor %}
                     </tbody>
@@ -135,13 +115,13 @@
             </div>
             {% endif %}
             <form class="at-task-new d-flex gap-2 flex-wrap align-items-end" data-position="{{ p.id }}">
-                <input class="form-control form-control-sm" name="title_pl" placeholder="Nowe zadanie (PL)" required maxlength="200" style="flex: 2 1 220px">
-                <input class="form-control form-control-sm" name="title_fr" placeholder="FR (opcjonalnie)" maxlength="200" style="flex: 2 1 180px">
+                <input class="form-control form-control-sm" name="title_pl" placeholder="Nowe zadanie (PL)" aria-label="Nowe zadanie (PL)" required maxlength="200" style="flex: 2 1 220px">
+                <input class="form-control form-control-sm" name="title_fr" placeholder="FR (opcjonalnie)" aria-label="Nowe zadanie (FR, opcjonalnie)" maxlength="200" style="flex: 2 1 180px">
                 <select class="form-select form-select-sm" name="category_id" style="flex: 1 1 150px" aria-label="Kategoria"><option value="">Kategoria…</option>{% for c in categories %}{% if c.active %}<option value="{{ c.id }}">{{ c.name_pl }}</option>{% endif %}{% endfor %}</select>
-                <select class="form-select form-select-sm" name="frequency" style="flex: 1 1 140px">{% for k, l in frequencies %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+                <select class="form-select form-select-sm" name="frequency" style="flex: 1 1 140px" aria-label="Częstotliwość">{% for k, l in frequencies %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
                 <select class="form-select form-select-sm" name="form_code" style="flex: 1 1 150px" aria-label="Formularz"><option value="">Bez formularza</option>{% for k, l in forms %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
-                <input class="form-control form-control-sm" name="link_path" placeholder="/strona-w-erp" maxlength="255" style="flex: 1 1 140px">
-                <button class="btn btn-sm btn-primary" type="submit">Dodaj</button>
+                <input class="form-control form-control-sm" name="link_path" placeholder="/strona-w-erp" aria-label="Strona w ERP" maxlength="255" style="flex: 1 1 140px">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Dodaj zadanie</button>
             </form>
         </div>
     </div>
@@ -155,10 +135,6 @@
 (() => {
     at.bindForm(document.getElementById('positionForm'), '/ajax/organization/positions');
     document.querySelectorAll('.at-task-new').forEach(form => at.bindForm(form, `/ajax/organization/positions/${form.dataset.position}/tasks`));
-    document.querySelectorAll('[data-assign]').forEach(select => select.addEventListener('change', () => {
-        const row = select.closest('[data-user]');
-        at.send(`/ajax/organization/users/${row.dataset.user}/position`, 'PUT', {position_id: select.value || null}).then(res => at.notify(res.ok, res.message));
-    }));
     document.querySelectorAll('[data-position-active]').forEach(box => box.addEventListener('change', () => {
         at.send(`/ajax/organization/positions/${box.dataset.positionActive}`, 'PATCH', {active: box.checked}).then(res => at.notify(res.ok, res.message));
     }));

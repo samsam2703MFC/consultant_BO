@@ -2,25 +2,13 @@
 
     <div class="page-heading">
         <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Nowy użytkownik</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Nowy użytkownik
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
+            <h1>Nowy użytkownik</h1>
+            <p class="text-subtitle text-muted mb-0"><a href="<?= ROOT ?>/users">Użytkownicy</a> · konto, stanowisko i dostęp w 4 krokach</p>
         </div>
     <section class="section">
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title">Nowy użytkownik ERP</h4>
+                <h2 class="card-title h4">Nowy użytkownik ERP</h2>
             </div>
             <div class="card-body">
 
@@ -42,8 +30,8 @@
                                 <input value="<?= old_value('displayed_name') ?>" type="text" id="displayed_name" class="form-control" name="displayed_name" placeholder="imię i nazwisko"></div>
                             <div class="col-12 col-md-6"><label class="form-label" for="email">E-mail *</label>
                                 <input value="<?= old_value('email') ?>" type="email" id="email" class="form-control" name="email" required></div>
-                            <div class="col-12 col-md-6"><label class="form-label" for="phone">Telefon *</label>
-                                <input value="<?= old_value('phone') ?>" type="tel" id="phone" class="form-control" name="phone" required></div>
+                            <div class="col-12 col-md-6"><label class="form-label" for="phone">Telefon</label>
+                                <input value="<?= htmlspecialchars((string) old_value('phone')) ?>" type="tel" id="phone" class="form-control" name="phone" placeholder="opcjonalnie"></div>
                         </div>
                     </section>
 
