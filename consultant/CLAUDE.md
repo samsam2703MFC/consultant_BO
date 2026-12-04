@@ -87,7 +87,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Remplacer un prix : une ligne
   nommée par son numéro et marquée `remplacer_prix` prend le prix donné, même par-dessus un prix (`PATCH
   /admin/open-material-prices/{id}`, puis au besoin `PATCH /materials/{id}` et `POST /materials/{id}/manual-price`), relu sur la
-  fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE). Tests :
+  fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
+  « recettes » ne garde que certaines recettes du plan). Tests :
   `php consultant/bin/tests_adapter_sous_recette.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
