@@ -118,7 +118,23 @@ verifie('tableau vide : le texte dit', str_contains(dmTable([['A', '', null]], [
 $d = dmDoc(['type' => 'Facture', 'refs' => 'F-1', 'corps' => '<p>x</p>', 'pied' => 'SRL "X" · facture', 'paysage' => true]);
 verifie('paysage déclaré', str_contains($d, 'size:A4 landscape'));
 verifie('pied : texte échappé pour CSS, « Page n / N »', str_contains($d, 'SRL \\"X\\" · facture') && str_contains($d, 'counter(page) " / " counter(pages)'));
-verifie('Gotham intégrée, ni flexbox ni grid ni variables', str_contains($d, "font-family:'Gotham'") && !preg_match('/display:\s*(flex|grid)|var\(--|calc\(/', dmCss()));
+verifie('Gotham intégrée, ni flexbox ni grid ni variables', str_contains($d, "font-family:'GothamDoc'") && !preg_match('/display:\s*(flex|grid)|var\(--|calc\(/', dmCss()));
+// La graisse (04/12/2026, docs/maquettes/documents-graisse, A) : wkhtmltopdf range les fichiers Gotham sous leur nom interne
+// et ne distingue que 100-200 (le Light) et 300-500 (« normal », le Medium ; le Regular du moteur s'il est chargé) ; un 700
+// devient un faux gras. Les documents ont donc leur famille, Light en 200 et Medium en 500, au-dessus de celle du moteur.
+$css = dmCss();
+preg_match_all('/@font-face\{font-family:\'([^\']+)\';src:url\([^)]*\) format\(\'opentype\'\);font-weight:(\d+)/', dmPolices(), $ff, PREG_SET_ORDER);
+verifie('deux faces seulement : GothamDoc Light (200) et Medium (500)', array_map(static fn ($x) => $x[1] . ' ' . $x[2], $ff) === ['GothamDoc 200', 'GothamDoc 500'],
+    json_encode(array_map(static fn ($x) => $x[1] . ' ' . $x[2], $ff)));
+verifie('la famille des documents passe au-dessus de celle du moteur des PDF (!important, plus précise)',
+    str_contains($css, "html body,html body *:not(code):not(pre){font-family:'GothamDoc',Helvetica,Arial,sans-serif !important}"));
+$sansFaces = (string) preg_replace('/@font-face\{[^}]*\}/', '', $css);
+preg_match_all('/font(?:-weight)?:\s*(\d00)\b/', $sansFaces . dmPiedHtml('X', 'fr') . $d, $pw);
+verifie('aucune autre graisse que 200 (texte) et 500 (accents) : ni 400 ni 700', $pw[1] !== [] && array_diff(array_unique($pw[1]), ['200', '500']) === [],
+    implode(',', array_unique($pw[1])));
+verifie('le texte en 200, les accents en 500', str_contains($css, "body{margin:0;font:200 11px/1.5 'GothamDoc'") && str_contains($css, 'b,strong{font-weight:500}')
+    && str_contains($css, '.tu .v{font-size:15px;font-weight:500') && str_contains($css, '.t .tot td{border-top:1px solid ' . DOC_LINE . ';border-bottom:0;font-weight:500'));
+verifie('le pied wkhtmltopdf aussi : GothamDoc en 200, police par fichier', str_contains(dmPiedHtml('X', 'fr'), "font:200 8.5px/1.6 'GothamDoc'") && str_contains(dmPiedHtml('X', 'fr'), "url('file://"));
 verifie('langue par défaut fr', str_contains($d, '<html lang="fr">'));
 verifie('pied wkhtmltopdf : page / topage', str_contains(dmPiedHtml('X', 'nl'), 'Pagina') && str_contains(dmPiedHtml('X', 'fr'), 'v.topage'));
 
