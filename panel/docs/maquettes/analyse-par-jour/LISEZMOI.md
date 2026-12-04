@@ -6,7 +6,10 @@ Demandes de Sam, le 04/12/2026 :
 2. sur `…/dashboard/?shop=3&vue=analyse&per=plage&du=2026-09-07&au=2026-12-04` : « je dois voir une vue complète des
    produits par catégories, CA et marge, food cost, … avec export en PDF ».
 
-**Statut : maquette, à valider. Rien n'est codé.**
+**Statut : A, C et D codés et mis en ligne le 04/12/2026** (Sam : « push online »). **B n'est pas fait** (option, à
+redemander). Les quatre questions de « À valider » ont reçu les réponses par défaut, dites dessous ; elles se changent
+sur un mot. Captures du code : `code-A-jour.png`, `code-A-jour-essentiel.png`, `code-C-tous-les-produits.png`,
+`code-C-replie.png` (`node panel/docs/maquettes/analyse-par-jour/capturer-code.cjs`).
 
 Les captures sont faites sur le vrai écran (site assemblé, servi en local) avec la fausse API des vidéos
 (`panel/tools/videos/mocks`) : **données fictives** du « Magasin démo », horloge au jeudi 19/11/2026. Les vraies données
@@ -44,16 +47,29 @@ produit », la note de méthode, « Page n / N ». Composée ici par `pdf.php` a
 période de 31 jours au plus), un produit par ligne, un jour par colonne, en pièces ou en chiffre ; le meilleur jour de
 chaque produit en Ruby ; un clic sur un jour l'ouvre (A).
 
-## Ce que le code ferait
+## Ce que fait le code (04/12/2026)
 
 - **Aucune nouvelle lecture de TF Buddy** : `GET /dashboard/analyse/periode` rend déjà chaque produit avec sa famille, sa
   catégorie, son prix et le coût de sa recette, jour par jour jusqu'à 31 jours (`daDecoupe`), lus par l'API de TF Buddy
   (`product-category-groups`, `products/available`), sans SQL sur ses tables. Le jour : `du = au` et `prec` = J − 7. La
   frise : la même route sur 14 jours (les jours clos sont gardés, `apTranches2`).
-- `analyse.js` : le type « Jour », l'interrupteur, la vue « Tous les produits », la frise ; (B) le tableau jour par jour.
-- Une route nouvelle : `GET /dashboard/analyse/document?shop=&du=&au=[&prec=]` (PDF composé, `format=html` pour l'aperçu),
-  ouverte dans l'aperçu commun (`DashDoc.ouvrir`).
-- Un test à écrire (`panel/bin/tests_analyse_produits.php`) : les calculs (food cost, coût manquant, totaux par catégorie) et le PDF.
+- `analyse.js` : le type « Jour » (`per=jour&a=`), l'interrupteur (`an=tous`), la vue « Tous les produits », la frise.
+  Choisir « Jour » ouvre la veille, sur Tous les produits. Dans L'essentiel, la frise prend la place de la courbe.
+- Une route nouvelle : `GET /dashboard/analyse/document?shop=&du=&au=[&prec=]` (`ep_dashboard_analyse_document`, PDF
+  composé par `daDocumentHtml`, `format=html` pour la page), ouverte dans l'aperçu commun (`DashDoc.ouvrir`). Fichier
+  `Ventes-par-produit-<magasin>-<du>[-<au>].pdf`.
+- Les calculs du serveur : `daProduits` (famille › catégorie › produit, chacun trié par chiffre), `daTotaux`, `daZoneFc` ;
+  l'écran fait les mêmes (`totauxTous`, `zoneFc`).
+- Tests : `php panel/bin/tests_analyse.php` (section « Tous les produits » : regroupement, coût matière, totaux, coût
+  manquant, food cost, échelle, contenu du PDF).
+
+## Les réponses par défaut (04/12/2026)
+
+1. **A** : un jour est comparé au même jour de la semaine d'avant (J − 7), pas à la veille.
+2. **C** : les colonnes de la maquette ; food cost vert à 40 % et moins, or de 40 à 60 %, rouge au-delà (l'échelle de la
+   marge de l'écran, retournée), pas la cible de 35,1 % de la Complétude ERP.
+3. **D** : A4 paysage, par famille puis par catégorie et produit ; pas de CSV.
+4. **B** : pas fait.
 
 ## À valider
 

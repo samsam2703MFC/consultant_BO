@@ -46,10 +46,10 @@
   const er = n => n === 1 ? '1<sup>er</sup>' : n + '<sup>e</sup>';
   const ere = n => n === 1 ? '1<sup>re</sup>' : n + '<sup>e</sup>';
   const ico = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"></path></svg>`;
-  const I = { chercher: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35', retour: 'M15 18l-6-6 6-6' };
+  const I = { chercher: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35', retour: 'M15 18l-6-6 6-6', pdf: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 12v6M9 15l3 3 3-3' };
 
   /* --- la période (15/11/2026, « on doit pouvoir choisir mois, semaine, trimestre, année et range ») ------------------- */
-  const TYPES = [['semaine', 'Semaine'], ['mois', 'Mois'], ['trimestre', 'Trimestre'], ['annee', 'Année'], ['sem13', '13 semaines'], ['plage', 'Du … au']];
+  const TYPES = [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['trimestre', 'Trimestre'], ['annee', 'Année'], ['sem13', '13 semaines'], ['plage', 'Du … au']];
   const MOISL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const jd = s => new Date(s + 'T12:00:00');
   const plus = (s, n) => { const t = jd(s); t.setDate(t.getDate() + n); return iso(t); };
@@ -59,6 +59,8 @@
   /** Les bornes d'une période (du, au), le début de la période d'avant (prec) et ses libellés. */
   function bornesPer(p) {
     const a = p.ancre, an = +a.slice(0, 4), m = +a.slice(5, 7) - 1;
+    // Un jour (04/12/2026, Sam : « l'historique par jour et non par période ») : face au même jour de la semaine d'avant.
+    if (p.type === 'jour') { const j = JL[jd(a).getDay()], pr = plus(a, -7); return { du: a, au: a, prec: pr, lib: j + ' ' + (+a.slice(8, 10)) + ' ' + MOISL[m] + ' ' + an, sur: 'ce jour-là', avant: 'le ' + j + ' d’avant', face: 'face au ' + j + ' d’avant', cmp: 'comparé au ' + j + ' d’avant, le ' + dfr(pr) }; }
     if (p.type === 'semaine') { const du = lundi(a); return { du, au: plus(du, 6), prec: plus(du, -7), lib: 'semaine du ' + dfr(du) + ' au ' + dfr(plus(du, 6)), sur: 'sur la semaine', avant: 'la semaine d’avant', face: 'face à la semaine d’avant' }; }
     if (p.type === 'mois') { return { du: premier(an, m), au: dernier(an, m), prec: premier(an, m - 1), lib: MOISL[m] + ' ' + an, sur: 'en ' + MOISL[m], avant: MOISL[(m + 11) % 12], face: 'face à ' + MOISL[(m + 11) % 12] }; }
     if (p.type === 'trimestre') { const q = Math.floor(m / 3); return { du: premier(an, 3 * q), au: dernier(an, 3 * q + 2), prec: premier(an, 3 * q - 3), lib: (q + 1) + (q ? 'e' : 'er') + ' trimestre ' + an, sur: 'sur le trimestre', avant: 'le trimestre d’avant', face: 'face au trimestre d’avant' }; }
@@ -69,7 +71,8 @@
   /** La période d'à côté : ‹ (−1) ou › (+1). */
   function decaler(sens) {
     const p = st.per, a = p.ancre, an = +a.slice(0, 4), m = +a.slice(5, 7) - 1;
-    if (p.type === 'semaine') { p.ancre = plus(a, 7 * sens); }
+    if (p.type === 'jour') { p.ancre = plus(a, sens); }
+    else if (p.type === 'semaine') { p.ancre = plus(a, 7 * sens); }
     else if (p.type === 'mois') { p.ancre = premier(an, m + sens); }
     else if (p.type === 'trimestre') { p.ancre = premier(an, m + 3 * sens); }
     else if (p.type === 'annee') { p.ancre = (an + sens) + a.slice(4); }
@@ -83,6 +86,7 @@
   function urlEcrire() {
     const u = new URL(location.href), q = u.searchParams, p = st.per;
     q.set('per', p.type);
+    if (st.mode === 'tous') { q.set('an', 'tous'); } else { q.delete('an'); }
     if (p.type === 'plage') { q.set('du', p.du); q.set('au', p.au); q.delete('a'); } else { q.set('a', p.ancre); q.delete('du'); q.delete('au'); }
     if (st.vue === 'produit' && st.pid) { q.set('produit', st.pid); } else { q.delete('produit'); }
     if (st.vue === 'famille' && st.groupe) { q.set('famille', st.groupe); } else { q.delete('famille'); }
@@ -95,6 +99,7 @@
       if (t === 'plage' && DATE_RE.test(du || '') && DATE_RE.test(au || '') && du <= au && du <= auj) { st.per = { type: t, ancre: au, du, au: au > auj ? auj : au }; }
       else if (t !== 'plage') { st.per = { type: t, ancre: DATE_RE.test(a || '') && a <= auj ? a : auj, du: null, au: null }; }
     }
+    st.mode = q.get('an') === 'tous' ? 'tous' : 'essentiel';
     if (q.get('produit')) { st.vue = 'produit'; st.pid = q.get('produit'); } else if (q.get('famille')) { st.vue = 'famille'; st.groupe = q.get('famille'); }
   }
   const PK = () => { const b = PER(); return b.du + '|' + b.au; };
@@ -134,7 +139,7 @@
   }
 
   /* --- l'état et les lectures --------------------------------------------------------------------------------------- */
-  const st = { shop: null, api: '../api/cockpit', el: null, vue: 'accueil', pid: null, groupe: null, jourF: 6, d: {}, err: {}, enCours: {}, prep: null, frais: false, cleBarre: null,
+  const st = { shop: null, api: '../api/cockpit', el: null, vue: 'accueil', mode: 'essentiel', replie: false, pid: null, groupe: null, jourF: 6, d: {}, err: {}, enCours: {}, prep: null, frais: false, cleBarre: null,
     per: { type: 'sem13', ancre: iso(new Date()), du: null, au: null } };
 
   function lire(p) {
@@ -158,6 +163,10 @@
     prendre('per|' + k, '/dashboard/analyse/periode?shop=' + S() + PQ());
     prendre('mens', '/ventes/mensuel?shop=' + S() + '&mois=16');
     if (st.per.type === 'semaine') { prendre('sv|' + b.du, '/ventes/stats?shop=' + S() + '&vue=semaine&date=' + b.du); }
+    if (st.per.type === 'jour') {
+      prendre('sv|' + b.du, '/ventes/stats?shop=' + S() + '&vue=jour&date=' + b.du);
+      const f = friseBornes(); prendre('frise|' + f[0], '/dashboard/analyse/periode?shop=' + S() + '&du=' + f[0] + '&au=' + f[1]);
+    }
     const D = st.d['per|' + k];
     if (D) { prendre('inv|' + D.du + '|' + D.au, '/exploitation/invendus/detail?shop=' + S() + '&du=' + D.du + '&au=' + D.au); }
     if (st.vue === 'produit' && st.pid) {
@@ -281,15 +290,15 @@
   const seuilQ = P => Math.max(10, Math.round(60 * P.jours / 91));
 
   /* --- A · l'entrée -------------------------------------------------------------------------------------------------- */
-  function vueAccueil(P) {
-    const T = P.tot, libs = P.sem.tranches;
+  function resumeAccueil(P) {
+    const T = P.tot;
     // Le panier : les tickets de la semaine (Semaine), sinon des mois de la période qui ont leurs tickets. /ventes/mensuel
     // écarte le mois en cours (incomplet) : sur ce seul mois, on le dit au lieu de « pas de tickets relevés » (25/11/2026).
-    const M = st.d.mens, SV = st.per.type === 'semaine' ? st.d['sv|' + PER().du] : null;
+    const M = st.d.mens, SV = st.per.type === 'semaine' || st.per.type === 'jour' ? st.d['sv|' + PER().du] : null;
     const mm = M && Array.isArray(M.mois) ? M.mois.filter(m => m.tickets && m.ca && m.mois >= P.D.du.slice(0, 7) && m.mois <= P.D.au.slice(0, 7)) : [];
     const tickets = SV && SV.totaux ? SV.totaux.tickets : somme(mm.map(m => m.tickets)), caT = SV && SV.totaux ? SV.totaux.ca : somme(mm.map(m => m.ca));
-    const panierDe = SV && SV.totaux ? 'la semaine' : mm.map(m => MOIS[+m.mois.slice(5, 7) - 1]).join(', ');
-    const cleSV = 'sv|' + PER().du, svAttente = st.per.type === 'semaine' && !SV && !st.err[cleSV];
+    const panierDe = SV && SV.totaux ? (st.per.type === 'jour' ? 'ce jour-là' : 'la semaine') : mm.map(m => MOIS[+m.mois.slice(5, 7) - 1]).join(', ');
+    const cleSV = 'sv|' + PER().du, svAttente = (st.per.type === 'semaine' || st.per.type === 'jour') && !SV && !st.err[cleSV];
     const evoT = P.D.total.evo || {};
     const nb = v => P.produits.filter(p => p.evo && p.evo.verdict === v).length;
     // Le résumé (26/11/2026, §7.13) remplace les six tuiles : le chiffre (la valeur clé), son évolution en mots ; les pièces et
@@ -309,6 +318,10 @@
       reste: sansCout.length > MAXC ? `et ${sansCout.length - MAXC} autres` : '',
       ok: 'Rien à corriger : toutes les recettes vendues ont leur coût, la marge se lit partout.',
     });
+    return kp;
+  }
+  function vueAccueil(P) {
+    const kp = resumeAccueil(P), libs = P.sem.tranches;
     const maxV = Math.max(...P.groupes.map(g => g.v13), 1);
     const fam = `<section class="an-carte"><h3>Les familles <small>chiffre, marge réalisée, évolution ${esc(P.face)} · un clic ouvre la famille</small></h3>
       ${P.groupes.map(g => `<button type="button" class="an-fam" data-groupe="${esc(g.nom)}"><span class="nm"><i style="background:${g.coul}"></i>${esc(g.nom)}<small>${g.n} réf.</small></span>
@@ -323,9 +336,66 @@
     const parMarge = P.produits.filter(p => p.marge != null).sort((a, b) => b.marge - a.marge).slice(0, 8);
     const montent = P.produits.filter(p => p.evo && p.evo.verdict === 'monte' && p.q13 >= seuilQ(P)).sort((a, b) => b.evo.pct - a.evo.pct).slice(0, 8);
     const baissent = P.produits.filter(p => p.evo && p.evo.verdict === 'baisse' && p.q13 >= seuilQ(P)).sort((a, b) => a.evo.pct - b.evo.pct).slice(0, 8);
-    return kp + `<div class="an-g2">${fam}${courbe}</div><div class="an-g2 an-g2--top">${top('Les plus gros chiffres', parCA, p => k1(p.v13))}${top('Ce qui rapporte le plus', parMarge, p => k1(p.marge))}
+    return kp + `<div class="an-g2">${fam}${st.per.type === 'jour' ? friseJours() : courbe}</div><div class="an-g2 an-g2--top">${top('Les plus gros chiffres', parCA, p => k1(p.v13))}${top('Ce qui rapporte le plus', parMarge, p => k1(p.marge))}
       ${top('Ce qui monte', montent, p => k1(p.v13))}${top('Ce qui baisse', baissent, p => k1(p.v13))}</div>
       <p class="an-src">Un clic sur un produit ouvre sa fiche · « ce qui monte / baisse » : produits vendus au moins ${seuilQ(P)} fois, ±8 % et plus ${esc(P.face)}, au jour.</p>`;
+  }
+
+  /* --- Le jour (04/12/2026, maquette docs/maquettes/analyse-par-jour, A) ---------------------------------------------- */
+  /** Les 14 jours de la frise : jusqu'à 6 jours après le jour regardé, sans dépasser aujourd'hui. */
+  function friseBornes() { const a = PER().du, auj = iso(new Date()), f0 = plus(a, 6), f = f0 < auj ? f0 : auj; return [plus(f, -13), f]; }
+  /** La frise : le chiffre TTC de chaque jour, le jour regardé en Ruby, aujourd'hui hachuré ; un clic ouvre le jour. */
+  function friseJours() {
+    const [du] = friseBornes(), F = st.d['frise|' + du], auj = iso(new Date()), a = PER().du;
+    const corps = F && F.total ? (() => {
+      const tv = F.total.v, mx = Math.max(...tv, 1);
+      return `<div class="an-frise">${F.tranches.map((t, i) => `<button type="button" class="an-fj${t[0] === a ? ' on' : ''}${t[0] === auj ? ' auj' : ''}" data-fj="${t[0]}" title="${esc(JL[jd(t[0]).getDay()] + ' ' + dfr(t[0]))}"${t[0] === a ? ' aria-current="date"' : ''}>
+        <span class="c"><b style="height:${(100 * tv[i] / mx).toFixed(1)}%"></b></span><span class="v">${k1(tv[i])}</span><span class="l">${JL[jd(t[0]).getDay()].slice(0, 3)}.<i>${+t[0].slice(8, 10)}${t[0] === auj ? ' *' : ''}</i></span></button>`).join('')}</div>
+        <p class="an-src">${F.tranches.some(t => t[0] === auj) ? '* aujourd’hui, en cours · ' : ''}le jour regardé en rouge</p>`;
+    })() : manque('frise|' + du, 'Les 14 jours');
+    return `<section class="an-carte"><h3>Les 14 jours <small>le chiffre TTC de chaque jour · un clic ouvre le jour</small></h3>${corps}</section>`;
+  }
+
+  /* --- Tous les produits (04/12/2026, maquette docs/maquettes/analyse-par-jour, C et D) -------------------------------- */
+  /** Le food cost (coût matière ÷ CA HT) sur l'échelle de la marge brute, retournée (daZoneFc du serveur). */
+  const zoneFc = v => v == null || isNaN(v) ? null : zoneMarge(100 - v);
+  /** Les totaux d'un ensemble de produits ; coût, marge et food cost sur les seuls produits dont la recette a un coût. */
+  function totauxTous(L) {
+    const C = L.filter(p => p.marge != null && p.caHt != null), caC = somme(C.map(p => p.caHt)), cm = somme(C.map(p => p.caHt - p.marge));
+    return { q: somme(L.map(p => p.q13)), v: somme(L.map(p => p.v13)), ht: somme(L.map(p => p.caHt || 0)), cm, marge: somme(C.map(p => p.marge)),
+      fc: caC ? 100 * cm / caC : null, vp: somme(L.map(p => p.vp || 0)), manque: L.length - C.length };
+  }
+  function vueTous(P) {
+    const T = totauxTous(P.produits), j = P.D.jours, jp = P.D.precedent.jours || j;
+    const evo = (v, vp) => vp > 0 ? fleche(100 * ((v / j) / (vp / jp) - 1)) : v > 0 ? '<span class="an-f mu">nouveau</span>' : '<span class="an-f mu">—</span>';
+    const cases = (t, prix) => {
+      const sans = t.manque > 0 && !t.cm, zf = zoneFc(t.fc);
+      return `<td>${n0(t.q)}</td><td>${e2(t.v)}</td><td>${e2(t.ht)}</td><td class="mu">${prix != null ? e2(prix) : ''}</td>
+        <td>${sans ? '<span class="mu">coût manquant</span>' : e2(t.cm)}</td><td class="${zf ? zf.cl : 'mu'}">${pc(t.fc)}</td><td>${sans ? '—' : e2(t.marge)}</td>
+        <td class="mu">${pc(T.v ? 100 * t.v / T.v : null)}</td><td class="sep">${evo(t.v, t.vp)}</td>`;
+    };
+    const corps = P.groupes.map(g => {
+      if (!g.produits.length) { return ''; }
+      const cats = [...new Set(g.produits.map(p => p.cat))].map(c => { const L = g.produits.filter(p => p.cat === c).sort((a, b) => b.v13 - a.v13); return { c, L, t: totauxTous(L) }; }).sort((a, b) => b.t.v - a.t.v);
+      return `<tr class="fam an-lien" data-groupe="${esc(g.nom)}" title="Ouvrir la famille"><td><i style="background:${g.coul}"></i>${esc(g.nom)}</td>${cases(totauxTous(g.produits))}</tr>`
+        + cats.map(x => `<tr class="cat"><td>${esc(x.c || 'Sans catégorie')}</td>${cases(x.t)}</tr>`
+          + (st.replie ? '' : x.L.map(p => `<tr class="pr an-lien" data-pid="${esc(p.id)}" title="Ouvrir la fiche du produit"><td>${esc(p.nom)}</td>${cases(totauxTous([p]), p.q13 ? p.v13 / p.q13 : null)}</tr>`).join(''))).join('');
+    }).join('');
+    const un = P.D.du === P.D.au, quand = un ? PER().lib : `du ${dfr(P.D.du)} au ${dfr(P.D.au)} ${P.D.au.slice(0, 4)} · ${j} jours`;
+    const table = `<section class="an-carte"><div class="an-tp-h"><h3>Tous les produits <small>${esc(quand)}</small></h3>
+        <span class="an-tp-act"><button type="button" class="an-btn" data-replie="1">${st.replie ? 'Tout déplier' : 'Tout replier'}</button><button type="button" class="an-btn" data-pdf="1">${ico(I.pdf)}Exporter en PDF</button></span></div>
+      ${st.msgPdf ? `<p class="an-err">${esc(st.msgPdf)}</p>` : ''}
+      <div class="an-defile"><table class="an-tp"><thead><tr><th>Famille · catégorie · produit</th><th>Pièces</th><th>CA TTC</th><th>CA HT</th><th>Prix moyen</th><th>Coût matière</th><th>Food cost</th><th>Marge brute</th><th>Part du CA</th><th class="sep">${esc(P.face)}</th></tr></thead>
+      <tbody>${corps}<tr class="tot"><td>${un ? 'Total du jour' : 'Total de la période'}</td>${cases(T)}</tr></tbody></table></div>
+      <p class="an-src">Food cost : coût matière ÷ CA HT (<span class="mz ok">40 % et moins</span> · <span class="mz att">40 à 60 %</span> · <span class="mz ko">plus de 60 %</span>) · coût matière : pièces × coût de la recette (TF Buddy) ; une recette sans coût est « coût manquant » et sort du food cost et de la marge · évolution ${esc(P.face)}, au jour · un clic sur un produit ouvre sa fiche</p></section>`;
+    return resumeAccueil(P) + (st.per.type === 'jour' ? friseJours() : '') + table;
+  }
+  function exporterPdf() {
+    const b = PER();
+    st.msgPdf = null;
+    if (!window.DashDoc) { st.msgPdf = 'L’aperçu des documents n’est pas chargé.'; rendre(); return; }
+    window.DashDoc.ouvrir({ url: st.api + '/dashboard/analyse/document?shop=' + S() + '&du=' + b.du + '&au=' + b.au + '&prec=' + b.prec, titre: 'Ventes par produit',
+      err: m => { st.msgPdf = 'Le PDF ne s’est pas fait : ' + m; rendre(); } });
   }
 
   /* --- E · le produit ------------------------------------------------------------------------------------------------- */
@@ -553,7 +623,7 @@
     return `<div class="an-pers"><div class="an-seg an-seg--p" role="group" aria-label="La période">${TYPES.map(([t, l]) => `<button type="button" data-per="${t}" class="${p.type === t ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${p.type === 'plage' ? `<label class="an-date">du <input type="date" data-plage="du" value="${esc(p.du)}" max="${auj}"></label><label class="an-date">au <input type="date" data-plage="au" value="${esc(p.au)}" max="${auj}"></label>` : ''}
       <span class="an-nav"><button type="button" class="an-btn an-btn--p" data-pas="-1" aria-label="La période d’avant">‹</button><b>${esc(b.lib)}</b><button type="button" class="an-btn an-btn--p" data-pas="1" aria-label="La période d’après"${suivante ? '' : ' disabled'}>›</button></span>
-      <span class="an-per">${esc('comparé' + b.face.slice(4))}, au jour</span></div>`;
+      <span class="an-per">${esc(b.cmp || 'comparé' + b.face.slice(4) + ', au jour')}</span></div>`;
   }
   function rendre() {
     if (!st.el) { return; }
@@ -562,7 +632,7 @@
     const barre = st.el.querySelector('.an-barre'), corps = st.el.querySelector('.an-corps');
     // La barre (retour, titre, recherche, période) ne se redessine que si la page ou la période change : la recherche garde
     // ce qu'on y tape, et le choix de la période reste là pendant la lecture d'une autre période.
-    const cle = [st.vue, st.pid, st.groupe, PK(), st.per.type, !!L].join('|');
+    const cle = [st.vue, st.pid, st.groupe, PK(), st.per.type, st.mode, !!L].join('|');
     if (st.cleBarre !== cle) {
       st.cleBarre = cle;
       const opts = L ? L.produits.slice().sort((a, b) => b.v13 - a.v13).map(p => `<option value="${esc(p.nom)}">${esc(p.cat)}</option>`).join('')
@@ -571,7 +641,8 @@
       const titre = x ? x.nom : st.vue === 'famille' ? st.groupe : null;
       const sous = x ? `${esc(x.cat)} · famille <button type="button" class="an-lien-t" data-groupe="${esc(x.groupe)}">${esc(x.groupe)}</button> · réf. ${esc(x.id)}`
         : st.vue === 'famille' && L ? `famille · ${(L.groupes.find(g => g.nom === st.groupe) || { n: 0 }).n} références vendues` : '';
-      barre.innerHTML = `<div class="an-ligne">${st.vue !== 'accueil' ? `<button type="button" class="an-btn" data-retour="1">${ico(I.retour)}Analyse</button>` : ''}
+      barre.innerHTML = `<div class="an-ligne">${st.vue !== 'accueil' ? `<button type="button" class="an-btn" data-retour="1">${ico(I.retour)}Analyse</button>`
+          : `<div class="an-seg an-seg--v" role="group" aria-label="La vue">${[['essentiel', 'L’essentiel'], ['tous', 'Tous les produits']].map(([m, l]) => `<button type="button" data-mode="${m}" class="${st.mode === m ? 'on' : ''}" aria-pressed="${st.mode === m}">${l}</button>`).join('')}</div>`}
         ${titre ? `<div class="an-titre"><b>${esc(titre)}</b><span>${sous}</span></div>` : ''}
         <label class="an-rech">${ico(I.chercher)}<input type="search" list="an-dl" placeholder="Chercher un produit ou une famille…" aria-label="Chercher un produit ou une famille"></label><datalist id="an-dl">${opts}</datalist></div>
         ${choixPeriode()}`;
@@ -581,7 +652,7 @@
       corps.innerHTML = e ? `<div class="db-err">Les ventes de la période ne se lisent pas : ${esc(e)}</div>` : '<section class="an-carte">' + attente() + '<p class="an-src">Lecture de la période…</p></section>';
       return;
     }
-    corps.innerHTML = st.vue === 'produit' ? vueProduit(P) : st.vue === 'famille' ? vueFamille(P) : vueAccueil(P);
+    corps.innerHTML = st.vue === 'produit' ? vueProduit(P) : st.vue === 'famille' ? vueFamille(P) : st.mode === 'tous' ? vueTous(P) : vueAccueil(P);
   }
   /** Une autre période : on garde la page (l'entrée, le produit, la famille) et on relit. */
   function changerPeriode() { st.prep = null; st.cleBarre = null; urlEcrire(); charger(); rendre(); }
@@ -592,17 +663,23 @@
   }
   function brancher(el) {
     el.addEventListener('click', e => {
-      const t = e.target.closest('[data-pid],[data-groupe],[data-retour],[data-jour],[data-per],[data-pas]');
+      const t = e.target.closest('[data-pid],[data-groupe],[data-retour],[data-jour],[data-per],[data-pas],[data-mode],[data-fj],[data-replie],[data-pdf]');
       if (!t || !el.contains(t)) { return; }
       if (t.dataset.per) {
         const p = st.per; if (p.type === t.dataset.per) { return; }
         // Une plage part de la période affichée ; les autres types gardent la date du jour comme repère.
         if (t.dataset.per === 'plage') { const b = PER(); p.du = b.du; p.au = b.au < iso(new Date()) ? b.au : iso(new Date()); }
         else if (p.type === 'plage') { p.ancre = p.au; }
+        // Un jour s'ouvre sur hier (une journée close) plutôt que sur aujourd'hui en cours, et sur tous ses produits.
+        if (t.dataset.per === 'jour') { const auj = iso(new Date()); if (p.ancre >= auj) { p.ancre = plus(auj, -1); } st.mode = 'tous'; }
         p.type = t.dataset.per; changerPeriode(); return;
       }
       if (t.dataset.pas) { if (t.disabled) { return; } decaler(+t.dataset.pas); changerPeriode(); return; }
       if (t.dataset.retour) { ouvrir('accueil'); return; }
+      if (t.dataset.mode) { if (st.mode !== t.dataset.mode) { st.mode = t.dataset.mode; st.msgPdf = null; urlEcrire(); rendre(); } return; }
+      if (t.dataset.fj) { st.per.ancre = t.dataset.fj; changerPeriode(); return; }
+      if (t.dataset.replie) { st.replie = !st.replie; rendre(); return; }
+      if (t.dataset.pdf) { exporterPdf(); return; }
       if (t.dataset.jour != null) { st.jourF = +t.dataset.jour; charger(); rendre(); return; }
       if (t.dataset.groupe != null) { ouvrir('famille', t.dataset.groupe); return; }
       if (t.dataset.pid) { ouvrir('produit', t.dataset.pid); }

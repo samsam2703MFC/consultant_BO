@@ -529,3 +529,4 @@
 2026-12-04T04:36:37Z Manuel opératoire : thèmes 13, 14, 15 publiés (codes 0.0.73 Livraison, 0.0.74 Achats, 0.0.75 Caisse)
 2026-12-04T05:27:30Z Dashboard magasin : la reprise complète du panel TF Buddy (audit du 04/12, lots 0 à 3) — Factures et Peppol (inscription du magasin, fiche de l'entreprise contrôlée, refus lisible, destinataire, référence, note de crédit complète), Clients et bureaux, Ventes et tournées, Produits et registre de production, Achats et réclamations, Mon équipe et concurrents, Frais, modèles d'e-mail, Assistance
 2026-12-04T06:03:42Z Franchisés Master : rôle (CA 480 000 €/an, sans actions fantômes), magasin repris par le siège (3 mois sous 70, retour à 80), calculé
+2026-12-04T06:17:22Z Dashboard magasin : Vendre › Analyse — le Jour (frise des 14 jours, comparé au même jour de la semaine d'avant), Tous les produits par famille et catégorie (pièces, CA TTC et HT, coût matière, food cost, marge brute) et son export PDF

@@ -177,3 +177,39 @@
   .an-racine .an-res-l2 { flex-direction: column; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .an-racine .an-res-b { transition: none; } }
+
+/* Le jour et Tous les produits (04/12/2026, maquette docs/maquettes/analyse-par-jour) : l'interrupteur de la vue, la frise des
+   14 jours (le jour regardé en Ruby, aujourd'hui hachuré), la table famille › catégorie › produit. Sobre : pas de badge, la
+   couleur du texte dit l'état (food cost sur l'échelle de la marge brute). */
+.an-racine .an-ligne .an-seg--v { margin: 0; }
+.an-racine .an-frise { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; padding: 4px 2px 0; }
+.an-racine .an-fj { display: grid; grid-template-rows: 1fr auto auto; gap: 4px; height: 100%; min-width: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-align: center; }
+.an-racine .an-fj .c { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
+.an-racine .an-fj .c b { display: block; width: 70%; max-width: 34px; min-height: 2px; border-radius: 3px 3px 0 0; background: #E4D6CF; }
+.an-racine .an-fj:hover .c b { background: #C9A9A0; }
+.an-racine .an-fj.on .c b { background: var(--accent); }
+.an-racine .an-fj.auj .c b { background: repeating-linear-gradient(135deg, #E4D6CF 0 4px, #F3ECE8 4px 8px); }
+.an-racine .an-fj .v { font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.an-racine .an-fj .l { font-size: 11px; line-height: 1.25; color: var(--muted); white-space: nowrap; }
+.an-racine .an-fj .l i { display: block; font-style: normal; }
+.an-racine .an-fj.on .v, .an-racine .an-fj.on .l { color: var(--accent); }
+.an-racine .an-tp-h { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 10px; }
+.an-racine .an-tp-h h3 { margin: 0; }
+.an-racine .an-tp-act { display: inline-flex; gap: 8px; margin-left: auto; }
+.an-racine .an-tp { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.an-racine .an-tp th { padding: 8px 8px; text-align: right; font-weight: 400; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--table-head); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.an-racine .an-tp th:first-child { text-align: left; }
+.an-racine .an-tp td { padding: 6px 8px; border-top: 1px solid var(--row-line); color: var(--ink); text-align: right; white-space: nowrap; }
+.an-racine .an-tp td:first-child { text-align: left; white-space: normal; min-width: 180px; }
+.an-racine .an-tp tr.fam td { background: var(--total-line); border-top: 1px solid var(--line); }
+.an-racine .an-tp tr.fam td:first-child { display: flex; align-items: center; gap: 8px; }
+.an-racine .an-tp tr.fam i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.an-racine .an-tp tr.cat td { color: var(--muted-2); }
+.an-racine .an-tp tr.cat td:first-child { padding-left: 25px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.an-racine .an-tp tr.pr td:first-child { padding-left: 25px; }
+.an-racine .an-tp tr.an-lien { cursor: pointer; }
+.an-racine .an-tp tr.an-lien:hover td { background: rgba(141, 29, 44, 0.04); }
+.an-racine .an-tp tr.tot td { border-top: 1px solid var(--line); background: var(--total-line); }
+.an-racine .an-tp .mu { color: var(--muted); }
+.an-racine .an-tp .ok { color: var(--green); } .an-racine .an-tp .att { color: var(--prize-ink); } .an-racine .an-tp .ko { color: var(--stop); }
+.an-racine .an-tp .sep { border-left: 1px solid var(--line); }
