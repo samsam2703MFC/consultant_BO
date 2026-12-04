@@ -160,7 +160,7 @@
         const run = c.last_run;
         const gate = inv.invoices > 0
             ? `<a class="kw-badge warn" href="${root}/workshop/supply#tab=invoices&inv=wizard">Faktury : ${inv.invoices} otwartych · ${inv.todo} pozycji do sprawdzenia →</a>`
-            : '<span class="kw-badge ok">✓ Faktury : wszystkie pozycje sprawdzone</span>';
+            : '<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> Faktury : wszystkie pozycje sprawdzone</span>';
         const pp = t.margin_after !== null && t.margin_before !== null ? t.margin_after - t.margin_before : 0;
         const winTxt = c.window.from ? 'od ' + dmy(c.window.from) + ' ' + hm(c.window.from) : '';
         let table = '';
@@ -168,7 +168,7 @@
             table = `<div class="table-responsive"><table class="kw-t"><thead><tr><th>Kategoria</th><th class="r">Produkty</th><th class="r">Zmiana kosztu</th><th class="r">Marża przed → po</th><th class="r">Marża bazowa</th><th>Do celu</th><th class="r">Efekt / mies.</th></tr></thead><tbody>
             ${c.categories.map((k) => `<tr><td><b>${esc(k.name)}</b></td><td class="r">${k.products}</td><td class="r">${k.changed || '—'}</td>
                 <td class="r">${f(k.before, 1)} %<span class="pw-arrow">→</span><b>${f(k.after, 1)} %</b></td><td class="r">${k.target > 0 ? f(k.target, 0) + ' %' : '—'}</td>
-                <td>${k.gap === null ? '<span class="kw-badge">brak celu</span>' : (k.gap >= 0 ? '<span class="kw-badge ok">✓ powyżej celu</span>' : `<span class="kw-badge ${k.gap < -3 ? 'bad' : 'warn'}">${sg(k.gap)} pp</span>`)}</td>
+                <td>${k.gap === null ? '<span class="kw-badge">brak celu</span>' : (k.gap >= 0 ? '<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> powyżej celu</span>' : `<span class="kw-badge ${k.gap < -3 ? 'bad' : 'warn'}">${sg(k.gap)} pp</span>`)}</td>
                 <td class="r ${k.month_eur < 0 ? 'kw-up' : (k.month_eur > 0 ? 'kw-down' : '')}">${k.month_eur ? sg(k.month_eur, 0) + ' €' : '—'}</td></tr>`).join('')}
             </tbody></table></div>`;
         } else if (S.view1 === 'prod') {
@@ -296,7 +296,7 @@
         const avgDown = t.down_pct !== null ? 'śr. ' + pctTxt(t.down_pct) + ' ceny' : '—';
         const run = S.costs && S.costs.last_run;
         return `<div class="kw-card"><h5>2. Sprawdź ceny katalogowe <span class="kw-badge">koszt surowców dziś vs przy ostatnim cenniku · EUR / karton</span>
-                ${rev ? `<span class="kw-badge ok">✓ ${esc(rev.summary || 'sprawdzone')}</span>` : ''}
+                ${rev ? `<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> ${esc(rev.summary || 'sprawdzone')}</span>` : ''}
                 <span class="pw-grow"></span><button type="button" class="kw-btn ghost kw-sm pw-hbtn" data-step="1">Koszty i marże (szczegóły)</button>
                 <button type="button" class="kw-btn ghost kw-sm pw-hbtn" data-rules>${S.showRules ? 'Ukryj marże kategorii' : 'Marże bazowe kategorii'}</button>
                 ${boot.is_admin ? '<button type="button" class="kw-btn ghost kw-sm pw-hbtn" data-params>⚙ Parametry reguły</button>' : ''}</h5>
@@ -312,7 +312,7 @@
             ${items.length ? `<div class="pw-sel">Wybrane : <b>${items.length}</b> ${ceny(items.length)} (${nUp} ▲ · ${items.length - nUp} ▼) — obrót ${month >= 0 ? '+' : '−'}${f(Math.abs(month), 0)} € / mies. przy obecnej sprzedaży (ceny standardowe ; ceny klientów w kroku 3).</div>` : ''}
             ${be.length ? `<div class="kw-note warn">Belgia (franczyza) : ${be.length} ${be.length === 1 ? 'produkt' : 'produktów'} po zmianie poniżej × ${f(D.be_params.multiplier, 1)} ceny w sklepie (${be.slice(0, 4).map((x) => esc(x.name) + ' × ' + f(x.coef, 2)).join(' · ')}${be.length > 4 ? ' …' : ''}) — sprawdź przed publikacją.</div>` : ''}
             <div class="kw-foot"><a class="kw-btn" href="${root}/workshop/supply#tab=invoices&inv=wizard">← 1. Ceny z faktur KSeF</a>
-                <span class="kw-do">${!items.length ? (rev ? `<span class="kw-badge ok">✓ Sprawdzone w tym tygodniu</span>` : '<button type="button" class="kw-btn ok" data-reviewed>✓ Sprawdzone — bez zmian w tym tygodniu</button>') : ''}
+                <span class="kw-do">${!items.length ? (rev ? `<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> Sprawdzone w tym tygodniu</span>` : '<button type="button" class="kw-btn ok" data-reviewed><i class="bi bi-check2" aria-hidden="true"></i> Sprawdzone — bez zmian w tym tygodniu</button>') : ''}
                 <button type="button" class="kw-btn pri" data-step="3" ${items.length && !overAny ? '' : 'disabled'}>Dalej : 3. Zatwierdź zmianę cennika (${items.length} ${produktow(items.length)}) →</button></span></div></div>
             ${S.showRules ? rulesCard() : ''}`;
     }
@@ -399,7 +399,7 @@
         const ups = D.standard.filter((i) => +i.new_price > +i.old_price).length;
         const status = (c) => {
             if (!+c.email) return `<span class="kw-badge">${notify ? 'bez e-maila (brak adresu)' : 'bez e-maila'}</span>`;
-            if (c.email_status === 'queued') return `<span class="kw-badge ok">✓ w kolejce ${dmy(c.email_at)} ${hm(c.email_at)}</span>`;
+            if (c.email_status === 'queued') return `<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> w kolejce ${dmy(c.email_at)} ${hm(c.email_at)}</span>`;
             if (c.email_status === 'skipped') return `<span class="kw-badge warn" title="${esc(c.email_note || '')}">pominięty — ${esc(c.email_note || '')}</span>`;
             if (c.email_status === 'failed') return `<span class="kw-badge bad" title="${esc(c.email_note || '')}">błąd</span>`;
             return planned ? `<span class="kw-badge new">czeka — wyjdzie sam ${dmy(notice)}</span>` : '<span class="kw-badge">nie wysłany</span>';
@@ -415,14 +415,14 @@
                 <td class="r"><a class="kw-btn ghost kw-sm" href="${root}/finances/price-wizard/publications/${p.id}/pdf?customer=${c.id_customer}" target="_blank" rel="noopener">PDF</a></td></tr>`).join('')}
             </tbody></table></div>` : '<p class="at-empty">Żaden klient nie ma tych produktów w cenniku — zmieniły się tylko ceny standardowe.</p>'}
             <div class="kw-foot"><button type="button" class="kw-btn" data-again>← Nowa zmiana cen (krok 2)</button>
-                ${notify && planned ? `<button type="button" class="kw-btn pri" data-send-now="${p.id}" ${pending.length ? '' : 'disabled'}>${pending.length ? 'Wyślij teraz (' + pending.length + ' ' + plural(pending.length, 'e-mail', 'e-maile', 'e-maili') + ')' : '✓ Wszystkie e-maile w kolejce'}</button>` : ''}</div></div>`;
+                ${notify && planned ? `<button type="button" class="kw-btn pri" data-send-now="${p.id}" ${pending.length ? '' : 'disabled'}>${pending.length ? 'Wyślij teraz (' + pending.length + ' ' + plural(pending.length, 'e-mail', 'e-maile', 'e-maili') + ')' : '<i class="bi bi-check2" aria-hidden="true"></i> Wszystkie e-maile w kolejce'}</button>` : ''}</div></div>`;
     }
 
     // ── Publikacje ───────────────────────────────────────────────────────────────────────────────────────
     function pubsCard() {
         const L = S.pubs || [];
         const badge = (p) => p.status === 'planned' ? '<span class="kw-badge new">zaplanowana</span>' : (p.status === 'applied'
-            ? `<span class="kw-badge ok">✓ opublikowana ${dmy(p.applied_at)}</span>${+p.skipped ? ` <span class="kw-badge warn">${p.skipped} pominiętych (cena zmieniona)</span>` : ''}`
+            ? `<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> opublikowana ${dmy(p.applied_at)}</span>${+p.skipped ? ` <span class="kw-badge warn">${p.skipped} pominiętych (cena zmieniona)</span>` : ''}`
             : `<span class="kw-badge">anulowana${p.cancelled_name ? ' · ' + esc(p.cancelled_name) : ''}</span>`);
         return `<div class="kw-card" id="pwPubs"><h5>Zaplanowane i wysłane publikacje</h5>
             ${L.length ? `<div class="table-responsive"><table class="kw-t"><thead><tr><th>Od</th><th>Ceny</th><th>Kto</th><th>Strona franczyzy</th><th>E-maile</th><th class="r">Stan</th><th></th></tr></thead><tbody>
@@ -438,9 +438,9 @@
     async function showDetail(id) {
         const d = (await api('GET', '/ajax/price-wizard/publications/' + id)).data;
         const p = d.publication;
-        const st = (s) => ({applied: '✓', skipped: 'pominięta', planned: ''}[s] ?? s);
-        const site = (c) => !+c.site ? '—' : ({sent: '✓ potwierdzony (v' + (c.site_version ?? '?') + ')', retry: 'ponowienie (' + c.site_attempts + ')', failed: 'błąd', no_site: 'brak połączenia'}[c.site_status] || 'czeka na ' + dmy(p.effective_date));
-        const mail = (c) => !+c.email ? '—' : ({queued: '✓ ' + dmy(c.email_at), skipped: 'pominięty', failed: 'błąd'}[c.email_status] || 'czeka');
+        const st = (s) => ({applied: 'zastosowana', skipped: 'pominięta', planned: ''}[s] ?? s);
+        const site = (c) => !+c.site ? '—' : ({sent: 'potwierdzony (v' + (c.site_version ?? '?') + ')', retry: 'ponowienie (' + c.site_attempts + ')', failed: 'błąd', no_site: 'brak połączenia'}[c.site_status] || 'czeka na ' + dmy(p.effective_date));
+        const mail = (c) => !+c.email ? '—' : ({queued: 'w kolejce ' + dmy(c.email_at), skipped: 'pominięty', failed: 'błąd'}[c.email_status] || 'czeka');
         const html = `<div class="pw-detail"><p>Od <b>${dmy(p.effective_date)}</b> · ${d.standard.length} cen standardowych</p>
             <table class="kw-t"><thead><tr><th>Produkt</th><th class="r">Obecna → nowa</th><th></th></tr></thead><tbody>
             ${d.standard.map((i) => `<tr><td>${esc(i.name)}</td><td class="r">${f(+i.old_price, 2)} → <b>${f(+i.new_price, 2)} €</b>${+i.manual ? ' <span class="kw-badge">ręcznie</span>' : ''}</td><td>${st(i.status)}</td></tr>`).join('')}</tbody></table>

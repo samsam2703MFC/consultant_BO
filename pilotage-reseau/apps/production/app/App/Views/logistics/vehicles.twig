@@ -186,7 +186,7 @@
                         <tr data-driver="{{ d.id }}">
                             <td><strong>{{ d.name }}</strong>{% if d.licence %}<div class="at-sub">prawo jazdy {{ d.licence }}</div>{% endif %}</td>
                             <td>{% if d.cooperation == 'zlecenie' %}<span class="at-pill at-pill-warn">Zlecenie</span>
-                                {% elseif d.cooperation == 'etat' %}<span class="at-pill at-pill-info">Etat · umowa o pracę</span>
+                                {% elseif d.cooperation == 'etat' %}<span class="at-pill">Etat · umowa o pracę</span>
                                 {% else %}<span class="at-pill">karta HR do uzupełnienia</span>{% endif %}
                                 {% if d.cooperation == 'zlecenie' and (d.contract_from or d.contract_to) %}<div class="at-sub">{{ d.contract_from ? d.contract_from|date('d.m.Y') : '?' }} – {{ d.contract_to ? d.contract_to|date('d.m.Y') : 'bez końca' }}</div>{% endif %}</td>
                             <td>{{ d.vehicles ? d.vehicles|join(', ') : '—' }}</td>

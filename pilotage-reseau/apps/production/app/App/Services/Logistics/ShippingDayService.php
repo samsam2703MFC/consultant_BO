@@ -55,7 +55,8 @@ final class ShippingDayService
             ['label' => 'KSeF i sklepy', 'detail' => ($shipments ? "KSeF {$accepted} / " . count($shipments) : 'KSeF —')
                 . ($shopFailed ? " · sklepy : {$shopFailed} błąd" : ($shopWaiting ? " · sklepy : {$shopWaiting} w kolejce" : '')),
                 'state' => $state($accepted, count($shipments), $ksefFailed > 0 || $shopFailed > 0),
-                'url' => $ksefFailed || ($shipments && $accepted < count($shipments)) ? '/client-orders/queue?rule=ksef' : ($shopFailed ? '/communication/outbox?source=shipment' : '/shipments')],
+                // [458] E-26 : une seule liste d'action KSeF — Wysyłki i dokumenty filtrée « KSeF : nieprzyjęte » (bouton « Wyślij KSeF »).
+                'url' => $ksefFailed || ($shipments && $accepted < count($shipments)) ? '/shipments?type=ksef-pending' : ($shopFailed ? '/communication/outbox?source=shipment' : '/shipments')],
             ['label' => 'Dokumenty dla kierowców', 'detail' => $count($runs, $vehicles) . ' tras otwartych na tablecie', 'state' => $state($runs, $vehicles), 'url' => '/logistics/documents' . $q],
             ['label' => 'Potwierdzenia dostaw', 'detail' => $count($delivered, $total) . ' dostarczonych' . ($problems ? " · {$problems} problem" : ''),
                 'state' => $state($delivered, $total, $problems > 0), 'url' => '/logistics/deliveries' . $q],

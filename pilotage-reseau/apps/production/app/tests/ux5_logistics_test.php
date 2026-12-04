@@ -131,6 +131,27 @@ foreach (['document/wdt/edit_products.view.php', 'document/difference/edit_comme
     $check($code === 0, "php -l {$file}");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Info répétée et UX : E-26 / E-28 / E-30 / E-32 à E-35 / E-37 / E-38 / E-39 / E-40 / E-41 / E-50 / E-51 / E-52 / E-55.
+$week = $view('logistics/week.twig');
+$check(!preg_match('/at-tile-(ok|warn|danger)/', $week) && !str_contains($week, 'speedometer2"></i> Średnie') && str_contains($week, '<span class="tag-stop">przeładowany</span>'), 'E-32 / E-41 / E-55 : semaine — tuiles en double retirées, surcharge dite en mot');
+$iss = $view('shipping/issues.twig');
+$check(!str_contains($iss, 'at-tile-label"><i class="bi bi-hourglass-split"></i> Do decyzji') && str_contains($iss, '.si-pos,.si-neg{color:var(--ink') && str_contains($iss, 'dopłata od klienta'), 'E-35 / E-55 : différences — compteurs une fois, montants sans rouge trompeur');
+$cv = $view('finances/client_volume.twig');
+$check(str_contains($cv, "can_see('/finances/sales-analytics')") && str_contains($cv, "nv >= pv ? '↑' : '↓'"), 'E-30 / E-55 : volume clients — tableau entreprise en lien (gardé sans le droit), flèche avec la couleur');
+$pm = $view('finances/product-margin/overview.twig');
+$ca = $view('finances/cost-analysis/overview.twig');
+$check(!str_contains($pm, 'BANER PODSTAWY') && !str_contains($pm, 'product_margin_locked_basis') && str_contains($pm, '/finances/cost-analysis') && str_contains($ca, '/finances/product-margin') && substr_count($ca, 'fs-4 fw-bold') === 5, 'E-28 / E-33 / E-34 : marges — base dite une fois, KPI non répétés, liens croisés');
+$check(str_contains($view('finances/price-wizard.twig'), '<h3>Asystent cen</h3>') && !str_contains($asset('js/finances/price-wizard.js'), '✓'), 'E-40 / E-50 / E-52 : Asystent cen — titre = onglet, sans emoji');
+$check(substr_count($cat, 'btn-primary') === 2 && str_contains($cat, 'class="btn btn-outline-secondary" id="recalcAllBtn"'), 'E-39 : Marża kategorii — une action principale (plus celle de la fenêtre)');
+$check(str_contains($steps, "'/shipments?type=ksef-pending'") && !str_contains($view('shipping/wizard.twig'), 'client-orders/queue?rule=ksef'), 'E-26 : étape KSeF → Wysyłki i dokumenty filtrée');
+$check(!str_contains($asset('js/logistics/delivery-notices-check.js'), 'n_delivery_notice') && !str_contains($asset('js/shipping/invoices-ksef-day.js'), 'ksef_day.') && !str_contains($asset('js/logistics/delivery-notices-check.js'), 'jak pasek'), 'E-37 / E-51 : assistants sans clé technique ni phrase répétée');
+$atelier = $asset('css/atelier.css');
+$check(!str_contains($atelier, '.lg-bar i.is-info { background: #1f4f7a; }') && !str_contains($atelier, '.tw-alert.info > .bi { color: #2a78d6; }') && !str_contains($view('logistics/vehicles.twig'), 'at-pill-info') && !str_contains($atelier, 'rgba(43,95,158,.07)') && !str_contains($atelier, '.tw-tile.warn b { color: #b3261e; }'), 'E-38 : bleus hors design system retirés, « à vérifier » en or');
+foreach (['logistics/week.twig', 'shipping/issues.twig', 'finances/client_volume.twig', 'finances/product-margin/overview.twig', 'finances/cost-analysis/overview.twig', 'finances/price-wizard.twig', 'finances/payments_day.twig'] as $file) {
+    $check($compiles($file), "{$file} compile");
+}
+
 // Base jetable : données du véhicule et du chauffeur enregistrées par la ligne du véhicule.
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $pdo = null;

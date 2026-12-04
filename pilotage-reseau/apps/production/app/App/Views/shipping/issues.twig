@@ -29,14 +29,11 @@
 .si-lines td{background:var(--at-bg-2)}
 .si-lines table{width:100%;font-size:12.5px}
 .si-lines th,.si-lines td{padding:4px 8px;border:0}
-.si-pos{color:var(--at-danger)}.si-neg{color:var(--at-success)}
+.si-pos,.si-neg{color:var(--ink,#1c1a17)}
 </style>
 <section class="section">
     <div class="at-tiles">
-        <div class="at-tile {{ counters.late ? 'at-tile-warn' }}"><span class="at-tile-label"><i class="bi bi-hourglass-split"></i> Do decyzji</span>
-            <span class="at-tile-value">{{ counters.open }}</span><span class="at-tile-meta">{% if counters.late %}<span class="si-late">{{ counters.late }} po terminie</span>{% else %}w terminie{% endif %}</span></div>
-        <div class="at-tile"><span class="at-tile-label"><i class="bi bi-arrow-repeat"></i> W realizacji</span>
-            <span class="at-tile-value">{{ counters.decided }}</span><span class="at-tile-meta">decyzja podjęta, do wykonania</span></div>
+        {# [458] E-35 : « Do decyzji » et « W realizacji » sont comptés dans les filtres ci-dessous ; les tuiles gardent les montants. #}
         <div class="at-tile"><span class="at-tile-label"><i class="bi bi-arrow-return-left"></i> Do zwrotu klientom</span>
             <span class="at-tile-value">{{ counters.to_refund|number_format(2, ',', ' ') }} €</span><span class="at-tile-meta">opłacone, a nie wysłane (sprawy otwarte)</span></div>
         <div class="at-tile"><span class="at-tile-label"><i class="bi bi-cash-coin"></i> Do dopłaty od klientów</span>
@@ -45,7 +42,7 @@
 
     <div class="at-pipe-filters" role="navigation" aria-label="Status">
         {% for code, label in {'open': 'Do decyzji', 'decided': 'W realizacji', 'done': 'Zamknięte', 'all': 'Wszystkie'} %}
-            <a class="at-pipe-filter {{ filter == code ? 'active' }}" href="{{ root }}/shipments/differences?status={{ code }}{{ mine ? '&mine=1' }}">{{ label }}{% if code in ['open', 'decided'] %} <span class="at-pipe-count">{{ counters[code] }}</span>{% endif %}</a>
+            <a class="at-pipe-filter {{ filter == code ? 'active' }}" href="{{ root }}/shipments/differences?status={{ code }}{{ mine ? '&mine=1' }}">{{ label }}{% if code in ['open', 'decided'] %} <span class="at-pipe-count">{{ counters[code] }}</span>{% endif %}{% if code == 'open' and counters.late %} <span class="tag-warn">{{ counters.late }} po terminie</span>{% endif %}</a>
         {% endfor %}
         <a class="at-pipe-filter {{ mine ? 'active' }}" href="{{ root }}/shipments/differences?status={{ filter }}{{ mine ? '' : '&mine=1' }}"><i class="bi bi-person"></i> Tylko moje</a>
     </div>
@@ -72,7 +69,7 @@
                                 {% endif %}
                                 {% if i.last_message_at %}<div><i class="bi bi-envelope-check"></i> wiadomość do klienta {{ i.last_message_at|date('d.m.Y') }}</div>{% endif %}
                             </div></td>
-                        <td class="n {{ i.amount is not null and i.amount > 0 ? 'si-pos' : (i.amount is not null and i.amount < 0 ? 'si-neg') }}">{{ f.money(i.amount, i.currency) }}</td>
+                        <td class="n">{{ f.money(i.amount, i.currency) }}{% if i.amount is not null and i.amount != 0 %}<div class="si-sub">{{ i.kind == 'refund' ? 'zwrot dla klienta' : (i.kind == 'collect' ? 'dopłata od klienta' : '') }}</div>{% endif %}</td>
                         <td><select class="form-select form-select-sm" data-owner aria-label="Odpowiedzialny" {{ i.status == 'done' ? 'disabled' }}>
                                 <option value="">— nikt —</option>
                                 {% for u in users %}<option value="{{ u.id }}" {{ u.id == i.owner_id ? 'selected' }}>{{ u.name }}{{ u.position ? ' (' ~ u.position ~ ')' }}</option>{% endfor %}
