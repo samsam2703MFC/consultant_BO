@@ -1566,8 +1566,6 @@
       if (neuf || mode !== avant) { rendre(); charger(); } else { rendre(); }
       // Un client trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : Particuliers, sa fiche ouverte.
       if (mode === 'complet' && o.client && /^\d+$/.test(String(o.client))) { st.onglet = 'b2c'; lireFiche(st.p, +o.client); }
-      // Une entreprise à compléter pour Peppol, depuis Factures (04/12/2026) : Entreprises B2B, sa fiche ouverte.
-      if (mode === 'complet' && o.entreprise && /^\d+$/.test(String(o.entreprise))) { st.onglet = 'b2b'; lireFiche(st.e, +o.entreprise); }
       return st.el;
     },
     relire() { if (st.el) { charger(true); } },

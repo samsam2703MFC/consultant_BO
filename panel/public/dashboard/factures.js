@@ -670,7 +670,8 @@
       // Peppol : l'inscription du magasin, la fiche d'une entreprise (Clients › Entreprises B2B).
       case 'pinscrire': st.mo = { type: 'pinscrire' }; rendre(); break;
       case 'pinscrire-ok': ecrire('peppol-inscrire', {}, d => `Le magasin est inscrit sur Peppol${d.magasinPeppol && d.magasinPeppol.participants.length ? ' (' + d.magasinPeppol.participants.map(p => p.identifiant).join(', ') + ')' : ''}.`, () => { oublier(/^pp\|/); charger(true); }); break;
-      case 'fiche': if (st.aller && id) { st.aller('clients', { entreprise: id }); } break;
+      // L'intention de Clients (branche Clients) : Entreprises B2B, la fiche, puis « Données de base » (Peppol, adresse).
+      case 'fiche': if (st.aller && id) { st.aller('clients', { client: { id, entreprise: true, completer: true } }); } break;
       // Les entreprises aux impayés, les factures d'un client.
       case 'impayes': st.emVue = 'impayes'; st.ouvert = null; st.msg = null; rendre(); R.impClients(); break;
       case 'impayes-retour': st.emVue = 'factures'; st.msg = null; rendre(); charger(false); break;

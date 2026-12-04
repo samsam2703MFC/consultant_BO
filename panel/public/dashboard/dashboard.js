@@ -8150,7 +8150,7 @@
     if (!p) { return; }
     if (!window.DashClients) { p.innerHTML = '<div class="db-err">Le module Clients n’a pas été chargé.</div>'; return; }
     const i = S.intention; S.intention = null;
-    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false, client: i && i.client, entreprise: i && i.entreprise });
+    const el = window.DashClients.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, titre: false, client: i && i.client });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   function eqpMonter(id) {
