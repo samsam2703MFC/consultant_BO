@@ -523,3 +523,4 @@
 2026-12-03T20:24:19Z Franchisés Master : le magasin pilote de chaque Master, une boule en or sur la carte
 2026-12-03T20:30:57Z Dashboard magasin : l'Objectif du jour, la semaine et le mois restent sur le budget du cockpit (Sam : « le budget du cockpit reste ») ; l'objectif de TF Buddy reste lu dans Rapports › Objectifs
 2026-12-04T03:57:43Z Manuels du 04/12 : Trooper (README) et dashboard › Marketing › QR codes (LISEZMOI) (documentation seulement)
+2026-12-04T04:10:40Z Franchisés Master : 4e onglet « Le rôle du Master » (qualification, responsabilités, export PDF)
