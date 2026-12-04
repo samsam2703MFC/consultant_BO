@@ -56,5 +56,52 @@ $check(!str_contains($calc, 'data-producer') && substr_count($calc, 'zmień w re
 $check(str_contains($calc, 'role="tab"') && str_contains($calc, 'aria-selected') && str_contains($calc, 'rc-caret-btn') && str_contains($calc, 'aria-expanded'),
     'calculation : real ARIA tabs, tree rows open with a button (keyboard)');
 
+// --- C-15, C-16, C-17, C-41 : un seul état pour un nouveau produit ; fiche = données + dziennik --------------------------
+$tp = $src('App/Core/Routes/Product/TestProductRoutes.php');
+$check(str_contains($tp, "\$r->addRoute('GET', '/test-products/{id:\\d+}/edit', ['redirect' => '/test-products/{id}/tablet']);")
+    && str_contains($tp, "\$r->addRoute('GET', '/test-products/{idProduct:\\d+}/changelogs', ['redirect' => '/test-products/{idProduct}/tablet']);")
+    && str_contains($tp, "\$r->addRoute('GET', '/test-product-stages', ['redirect' => '/test-products/pipeline']);")
+    && !str_contains($tp, 'TestProductChangelogController') && !str_contains($tp, "'/ajax/test-products/{id:\\d+}', ["),
+    'edit and changelog pages redirect to the card ; journal stages page to the board ; status PATCH removed');
+$list = $src('App/Views/product/test_product/overview.view.php');
+$check(!str_contains($list, 'id_status') && !str_contains($list, 'closest_deadline') && str_contains($list, 'DevProductService::STAGES') && str_contains($list, 'Data docelowa')
+    && !str_contains($list, 'btn-group') && str_contains($list, '<thead>' . "\n" . '                    <tr>') && str_contains($list, 'Brak produktów w rozwoju'),
+    'list : stage (same as the board) instead of status, target date instead of the last journal deadline, no Etapy/Lista toggle, empty state');
+$card = $src('App/Views/product/test_product/tablet.twig');
+$check(str_contains($card, 'id="dane"') && str_contains($card, 'action="{{ root }}/test-products/{{ product.id }}/edit"') && !str_contains($card, 'name="id_status"')
+    && str_contains($card, 'id="dziennik"') && !str_contains($card, '/changelogs') && !str_contains($card, 'product.status'),
+    'card : « Dane » section (without status) and read-only journal archive ; no status shown');
+$check(!str_contains($src('App/Views/product/test_product/pipeline.twig'), 'aria-label="Widok"'), 'board : Etapy / Lista toggle left to the group tabs');
+$repo = $src('App/Repositories/Product/Test/TestProductRepository.php');
+$check(str_contains($repo, "COALESCE(d.stage, CASE tp.id_status WHEN 2 THEN 'launch' WHEN 3 THEN 'launched' ELSE 'idea' END) AS stage")
+    && str_contains($src('App/Repositories/Workshop/DevProductRepository.php'), "COALESCE(d.stage, CASE tp.id_status WHEN 2 THEN 'launch' WHEN 3 THEN 'launched' ELSE 'idea' END) AS stage"),
+    'list and board compute the stage the same way (stored stage, else old status)');
+$check(\App\Controllers\Web\Product\TestProductController::DATA_FIELDS === ['id_type', 'name', 'id_category', 'id_section', 'label_type'], 'card data form never writes the status');
+
+// Requête de la liste sur une base jetable : l'étape affichée suit l'étape enregistrée, sinon l'ancien statut.
+try {
+    $pdo = new PDO(getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock', getenv('TFB_TEST_USER') ?: 'root', getenv('TFB_TEST_PASS') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('DROP DATABASE IF EXISTS erp_ux5_produkt_test'); $pdo->exec('CREATE DATABASE erp_ux5_produkt_test'); $pdo->exec('USE erp_ux5_produkt_test');
+    $pdo->exec('CREATE TABLE test_product (id INT PRIMARY KEY, name VARCHAR(80), label_type INT, id_category INT NULL, id_status INT NULL, id_type INT)');
+    $pdo->exec('CREATE TABLE category_product (id INT PRIMARY KEY, name VARCHAR(80))');
+    $pdo->exec('CREATE TABLE test_product_type (id INT PRIMARY KEY, name VARCHAR(80))');
+    $pdo->exec('CREATE TABLE n_dev_product (id_test_product INT PRIMARY KEY, stage VARCHAR(20) NULL, target_date DATE NULL, id_group INT NULL)');
+    $pdo->exec('CREATE TABLE n_prod_group (id INT PRIMARY KEY, name_pl VARCHAR(80))');
+    $pdo->exec("INSERT INTO test_product VALUES (1, 'A', 0, NULL, 3, 1), (2, 'B', 0, NULL, 1, 1), (3, 'C', 0, NULL, 3, 1)");
+    $pdo->exec("INSERT INTO test_product_type VALUES (1, 'Produkt')");
+    $pdo->exec("INSERT INTO n_dev_product VALUES (3, 'test2', '2026-12-20', 5)");
+    $pdo->exec("INSERT INTO n_prod_group VALUES (5, 'Piekarnia')");
+    preg_match('/\$sql = "(SELECT.*?)";/s', $repo, $m);
+    $rows = $pdo->query(str_replace('$this->table', 'test_product', $m[1]))->fetchAll(PDO::FETCH_ASSOC);
+    $by = array_column($rows, null, 'id');
+    $check($by[1]['stage'] === 'launched' && $by[2]['stage'] === 'idea' && $by[3]['stage'] === 'test2' && $by[3]['group_name'] === 'Piekarnia' && $by[3]['target_date'] === '2026-12-20',
+        'list query on a throwaway base : stored stage wins over the old status (no data rewritten)');
+    $pdo->exec('DROP DATABASE erp_ux5_produkt_test');
+} catch (PDOException $e) {
+    $check(false, 'throwaway base : ' . $e->getMessage());
+}
+$check(str_contains($src('App/Views/product/launches_review.twig'), 'Wprowadzenia — przegląd miesiąca') && str_contains($src('public/assets/js/product/launches-review.js'), "title: 'Wprowadzenia — przegląd miesiąca'"),
+    'n° 19 : launches review renamed « Wprowadzenia — przegląd miesiąca »');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

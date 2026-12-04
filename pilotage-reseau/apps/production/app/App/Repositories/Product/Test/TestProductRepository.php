@@ -32,27 +32,33 @@ class TestProductRepository extends BaseRepository
         'create_timestamp'
     ];
 
+    /**
+     * Lista « Nowe produkty » : [456] jeden stan na produkt — etap rozwoju (n_dev_product.stage ; bez zapisu etapu : dawny
+     * status 2 = do wprowadzenia, 3 = wprowadzony, inaczej pomysł — to samo wyliczenie co tablica etapów), grupa i data docelowa.
+     * Status i dziennik zostają w bazie, ale nie są już pokazywane jako osobne stany.
+     */
     public function getAll()
     {
-        $sql = "SELECT DISTINCT 
+        $sql = "SELECT
                     tp.id,
-                    tp.id as id_test_product_subquery,
                     tp.name,
                     tp.label_type,
                     IFNULL(cat.name, '-') as category_name,
-                    tp.id_status,
-                    stat.name as status_name,
-                    (SELECT MAX(deadline) FROM test_product_changelog WHERE id_test_product = id_test_product_subquery) as closest_deadline,
                     tp.id_type,
-                    tpt.name as type_name
+                    tpt.name as type_name,
+                    COALESCE(d.stage, CASE tp.id_status WHEN 2 THEN 'launch' WHEN 3 THEN 'launched' ELSE 'idea' END) AS stage,
+                    d.target_date,
+                    g.name_pl AS group_name
                 FROM $this->table tp
                 LEFT JOIN category_product cat
                     ON tp.id_category = cat.id
-                LEFT JOIN test_product_status stat
-                    ON tp.id_status = stat.id
                 INNER JOIN test_product_type tpt
                     ON tp.id_type = tpt.id
-                ORDER BY cat.name, tp.id_status";
+                LEFT JOIN n_dev_product d
+                    ON d.id_test_product = tp.id
+                LEFT JOIN n_prod_group g
+                    ON g.id = d.id_group
+                ORDER BY cat.name, tp.name";
         return $this->query($sql);
     }
 

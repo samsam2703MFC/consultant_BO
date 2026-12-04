@@ -153,7 +153,7 @@ final class PageTabs
             ['/test-products/pipeline', 'Etapy', 'bi-kanban'],
             ['/test-products', 'Lista', 'bi-list-ul'],
             ['/test-products/new', 'Karta technologiczna', 'bi-file-earmark-text'],
-            ['/products/launches-review', 'Wprowadzenia (przegląd)', 'bi-rocket-takeoff'],
+            ['/products/launches-review', 'Wprowadzenia — przegląd miesiąca', 'bi-rocket-takeoff'],
         ]],
         'sop' => ['label' => 'Dokumentacja i SOP', 'section' => 'Produkt', 'icon' => 'bi-journal-check', 'tabs' => [
             ['/sop', 'Procedury (SOP)', 'bi-journal-check'],
