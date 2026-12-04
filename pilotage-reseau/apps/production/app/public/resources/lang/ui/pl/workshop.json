@@ -58,6 +58,8 @@
   "help.never_frozen": "Artykuł nigdy mrożony nie może być produkowany na magazyn.",
   "help.mts": "Na magazyn: podaj stan maksymalny (nie przekraczany przy planowaniu).",
   "bom.empty": "Ten artykuł nie ma receptury w ERP.",
+  "bom.edit_semi": "Dodaj / zmień składniki",
+  "bom.semi_empty": "Receptura półproduktu jest pusta — dodaj składniki (surowce, kompozycje).",
   "bom.component": "Składnik",
   "bom.quantity": "Ilość",
   "bom.loss": "Strata %",

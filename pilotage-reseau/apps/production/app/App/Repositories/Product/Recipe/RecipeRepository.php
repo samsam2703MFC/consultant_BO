@@ -32,7 +32,9 @@ class RecipeRepository extends BaseRepository
                     EXISTS (
                         SELECT 1 FROM product_recipe_connection prc
                         WHERE prc.parent_recipe_id = pr.id
-                    ) AS has_elements
+                    ) AS has_elements,
+                    -- [460] karta półproduktu (n_prod_item) : link « Karta produktu » na liście
+                    (SELECT MIN(i.id) FROM n_prod_item i WHERE i.id_recipe = pr.id) AS item_id
                 FROM product_recipe pr
                 WHERE pr.id_type = :id_type
                 ORDER BY pr.name";

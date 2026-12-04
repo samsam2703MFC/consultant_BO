@@ -6,17 +6,15 @@ return function(RouteCollector $r) {
     // [456] Liste : une seule page Receptury filtrée par type (formulaires et kalkulacja restent ici).
     $r->addRoute('GET', '/semi-products', ['redirect' => '/recipes?type=semi']);
 
-    $r->addRoute('GET', '/semi-products/new', [
+    // [460] C-13 : un seul « Nowy półprodukt » — la fenêtre courte de la liste (?new=1 l'ouvre ; ?for_product= suivi).
+    // L'ancienne page de création redirige ; la création passe uniquement par POST /ajax/semi-products/quick.
+    $r->addRoute('GET', '/semi-products/new', ['redirect' => '/recipes?type=semi&new=1']);
+
+    $r->addRoute('GET', '/ajax/semi-products/quick', [
         'controller' => App\Controllers\Web\Recipe\SemiProductController::class,
-        'method'     => 'newSemiProduct'
+        'method'     => 'ajaxQuickOptions'
     ]);
 
-    $r->addRoute('POST', '/semi-products/new', [
-        'controller' => App\Controllers\Web\Recipe\SemiProductController::class,
-        'method'     => 'newSemiProduct'
-    ]);
-
-    // Kreator produktu [201] : krótki formularz w oknie modalnym (nazwa, grupa, surowce) — półprodukt od razu w recepturze.
     $r->addRoute('POST', '/ajax/semi-products/quick', [
         'controller' => App\Controllers\Web\Recipe\SemiProductController::class,
         'method'     => 'ajaxQuick'
