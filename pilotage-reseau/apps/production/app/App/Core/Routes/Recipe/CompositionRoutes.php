@@ -41,6 +41,6 @@ return function(RouteCollector $r) {
         'method'     => 'calculation'
     ]);
 
-    // Kroki przygotowania : jedna strona dla wszystkich typów receptur (/recipes/{id}/preparation-steps)
-    $r->addRoute('GET', '/compositions/{id:\d+}/preparation-steps', ['redirect' => '/recipes/{id}/preparation-steps']);
+    // Kroki przygotowania : [465] assistant « Instrukcja receptury » pour tous les types de recettes (/recipe-instructions/{id})
+    $r->addRoute('GET', '/compositions/{id:\d+}/preparation-steps', ['redirect' => '/recipe-instructions/{id}']);
 };

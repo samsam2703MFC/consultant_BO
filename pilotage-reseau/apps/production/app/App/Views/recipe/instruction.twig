@@ -1,0 +1,64 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}{{ instruction.recipe.name }} · instrukcja receptury{% endblock %}
+
+{# [465] Asystent « Instrukcja receptury » (makiety 1 i 2) : Opis → Etapy (zdjęcie z tabletu, plik albo Ctrl+V) → Jakość (wzorce
+   « Dobry » / « Niedobry » z powodem) → Zatwierdź (wersja widoczna na tablecie). Widok : assets/js/recipe/instruction-editor.js,
+   rama asystenta : assets/js/organization/task-wizard.js. Pola tekstowe [data-spell] : panel « Popraw pisownię » (spell-panel.js,
+   lot C) — bez tego pliku przycisk po prostu nic nie robi. #}
+
+{% block content %}
+<section class="section">
+    <div id="instrEditor"><p class="at-empty">Ładowanie…</p></div>
+</section>
+<script type="application/json" id="instrBoot">{{ {instruction: instruction}|json_encode|raw }}</script>
+{% endblock %}
+
+{% block scripts %}
+{% include 'page_components/ajax_helpers.twig' %}
+<style>
+#instrEditor .tw-body{padding-top:16px}
+.ri-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.ri-bar .tw-lead{margin:0;font-size:12.5px}.ri-bar .ri-sp{flex:1}
+.ri-hint{display:flex;gap:10px;align-items:flex-start;border:1px dashed #d9cfc2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#5c5852;background:#fffdf9;margin-bottom:12px}
+.ri-hint .bi{font-size:18px;color:#8a1c2b}
+.ri-card{display:grid;grid-template-columns:44px 190px minmax(0,1fr) 210px;gap:14px;border:1px solid var(--at-line,#e6e0d8);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.ri-card.on{border-color:#8a1c2b;box-shadow:0 0 0 2px #f7e9ea}
+.ri-num{display:flex;flex-direction:column;gap:6px;align-items:center}
+.ri-num b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#8a1c2b;color:#fff}
+#instrEditor .tw-steps button i{border-radius:8px}
+.ri-num button{border:1px solid var(--at-line,#e6e0d8);background:#fff;border-radius:6px;width:30px;height:24px;font-size:12px;line-height:1;padding:0}
+.ri-num button.del{margin-top:6px;color:#9b1c1c;border-color:transparent}.ri-num button.del:hover{border-color:#f1d2cd;background:#fdf3f1}
+.ri-ph{position:relative;height:128px;border-radius:10px;background:#faf7f4;border:1.5px dashed #cdbfae;display:grid;place-items:center;text-align:center;color:#9a8b78;font-size:12px;overflow:hidden;cursor:pointer}
+.ri-ph.has{border:0;background:#f1ece4}.ri-ph img{width:100%;height:100%;object-fit:cover}
+.ri-ph .x{position:absolute;top:5px;right:5px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;font-size:11px;padding:1px 7px}
+.ri-ph.over{border-color:#8a1c2b;background:#f7e9ea}
+.ri-src{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:11.5px;color:#8a1c2b;background:#f7e9ea;border-radius:6px;padding:1px 7px}
+.ri-txt{display:flex;flex-direction:column;gap:8px}.ri-txt textarea{min-height:86px}
+.ri-side{display:flex;flex-direction:column;gap:3px}.ri-side label{font-size:12px;color:#8a847b;margin-top:4px}
+.ri-side .row3{display:grid;grid-template-columns:1fr 1fr 64px;gap:5px}
+.ri-q{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ri-q h5{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 10px}.ri-q .good h5{color:#2e7d4f}.ri-q .bad h5{color:#b3261e}
+.ri-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ri-ref{border:1px solid var(--at-line,#e6e0d8);border-radius:10px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.ri-ref .ri-ph{height:120px;border-radius:0;border:0}
+.ri-ref .cap{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ri-ref textarea{font-size:13px;min-height:58px}
+.ri-ref .why{font-size:12px;background:#fbe9e7;color:#b3261e;border-color:#f3c9c3;font-weight:600}
+.ri-ref.add{display:grid;place-items:center;min-height:190px;border-style:dashed;color:#8a847b;text-align:center;font-size:13px;cursor:pointer;background:#fff}
+.ri-ref.add>div{display:flex;flex-direction:column;align-items:center;gap:2px}.ri-ref.add .bi{font-size:22px;line-height:1;margin-bottom:4px}.ri-ref.add small{font-size:11.5px}
+.ri-ref.add.on{border-color:#b9a68f;color:#5c5852}.ri-ref.add:hover{border-color:#8a1c2b;color:#8a1c2b}
+.ri-ref.add.slim{grid-column:1/-1;min-height:46px}.ri-ref.add.slim>div{flex-direction:row;gap:8px}.ri-ref.add.slim .bi{font-size:16px;margin:0}
+.ri-crit{margin-top:16px;border:1px solid var(--at-line,#e6e0d8);border-radius:12px;padding:12px 14px}
+.ri-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ri-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:6px;font-size:13px;background:#f1ece4;cursor:pointer;margin:0}
+.ri-chip input{margin:0}.ri-chip.on{background:#fbe9e7;color:#b3261e}
+.ri-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.ri-sum div{background:#faf7f4;border-radius:10px;padding:10px 12px}.ri-sum span{font-size:12px;color:#8a847b}.ri-sum b{display:block;font-size:20px}.ri-sum small{color:#8a847b}
+.ri-prod{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+@media (max-width: 1199.98px){.ri-card{grid-template-columns:44px 160px minmax(0,1fr)}.ri-side{grid-column:2/-1}}
+@media (max-width: 991.98px){.ri-q{grid-template-columns:1fr}.ri-card{grid-template-columns:44px minmax(0,1fr)}.ri-card>div:nth-child(n+2){grid-column:2}.ri-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script src="{{ root }}/assets/js/organization/task-wizard.js?v={{ asset_v() }}"></script>
+<script src="{{ root }}/assets/js/spell-panel.js?v={{ asset_v() }}"></script>
+<script src="{{ root }}/assets/js/recipe/instruction-editor.js?v={{ asset_v() }}"></script>
+{% endblock %}

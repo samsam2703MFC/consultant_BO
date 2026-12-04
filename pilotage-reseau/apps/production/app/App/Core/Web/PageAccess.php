@@ -92,6 +92,10 @@ final class PageAccess
         // [335] Stany i palety : osobne prawo (CEO, finanse, produkcja, jakość — bez całej logistyki) ; usunięcie palety (AJAX) pod tym samym prawem.
         // [353] Procedury SOP : lista, asystent tworzenia, zatwierdzenie (procedura asystowana /procedure : każdy zalogowany).
         'sop' => ['Procedury SOP (tworzenie, zatwierdzanie, wykonania)', 'Produkcja', ['/sop', '/ajax/sop'], false],
+        // [465] Instrukcje receptur : asystent bureau (etapy ze zdjęciami, wzorce jakości), zatwierdzenie wersji, nagrywanie na
+        // tablecie ; donné au Kierownik produkcji et à Jakość par la migration 276 (comme « sop »). App ne contrôle que les pages :
+        // les appels ajax vérifient le même droit (RecipeInstructionController).
+        'recipe_instructions' => ['Instrukcje receptur (etapy ze zdjęciami, wzorce jakości, zatwierdzanie, nagrywanie na tablecie)', 'Produkt', ['/recipe-instructions', '/ajax/recipe-instructions'], false],
         // [405] Asystent « Serwisy i przeglądy maszyn » (Kierownik produkcji, co miesiąc i w każdej chwili) : droit propre (page
         // /maintenance et appels ajax : rejestry urządzeń, przeglądów, zgłoszeń), donné au Kierownik produkcji par la migration 245.
         // [409] Tablet hali : kroki dnia grup (« Mój dzień ») i strefy sprzątania — Jakość et Kierownik produkcji (migration 249) ; le
