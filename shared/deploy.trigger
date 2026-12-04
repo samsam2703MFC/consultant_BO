@@ -555,3 +555,4 @@
 2026-12-04T18:17:17Z Dashboard magasin : recherche des pages dans le rail (« Aller à une page… », pages et onglets, puis la recherche TF Buddy)
 2026-12-04T18:25:36Z ERP production : design system du webshop + colonne Premie zespołów (28f4810e)
 2026-12-04T18:29:33Z Checklist « Période de Fêtes » : niveaux « Master » et « Candidat Franchisé » écartés ; champ « niveaux » de l'action NIVEAUX
+2026-12-04T18:38:08Z Troop : le community manager des boutiques dans « Créer un post » (entrée de serveur à serveur, humeur, budget, voix) et posts Facebook depuis les modèles
