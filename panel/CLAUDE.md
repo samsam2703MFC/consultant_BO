@@ -313,7 +313,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
   `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
-  Tests : `php panel/bin/tests_documents.php`.
+  Tests : `php panel/bin/tests_documents.php`. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
+  fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
+  le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
+  serveur : `php panel/bin/tests_documents_police.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de

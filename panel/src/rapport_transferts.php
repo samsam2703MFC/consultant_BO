@@ -131,8 +131,8 @@ function rtrTaux(float $t): string { return str_replace('.', ',', rtrim(rtrim(nu
 /**
  * Le HTML des pages refaites, au gabarit (dmCss) : $o['type'] (« Document de caisse » ou « Factures reportées »),
  * $o['refs'] (« Novembre 2026 · édité le 04/12/2026 »), $o['seul'] (document seul : la note ne parle pas de « ce » document
- * de caisse). Le corps est en Gotham, comme les autres documents composés : l'enveloppe de `rapPdfRendu` l'impose
- * (`!important`), une police posée ici n'y changerait rien.
+ * de caisse). La police est celle des autres documents composés (`GothamDoc` de dmCss : Light pour le texte, Medium pour
+ * les accents) ; seul le pied reste en Helvetica (rtrPiedHtml).
  */
 function rtrHtml(array $sections, array $o): string
 {

@@ -1,7 +1,10 @@
 # La graisse des documents PDF du dashboard (04/12/2026)
 
 Demande de Sam (04/12/2026), après la page refaite du rapport du mois : « ok fais l'avant/après pour tous les documents ».
-Statut : **maquette, en attente du choix (A ou B)**. Le code n'est pas changé.
+Statut : **codé, variante A** (Sam, 04/12/2026 : « A, code le et met en ligne »). Les planches « A » sont le rendu du
+code (`proposition.diff` est le changement fait). Tests : `php panel/bin/tests_documents.php` (la feuille : deux faces,
+200 et 500, au-dessus du moteur) et `php panel/bin/tests_documents_police.php` (le PDF lui-même, par le wkhtmltopdf du
+serveur : Gotham-Light et Gotham-Medium, jamais Gotham-Black ; sauté sans lui).
 
 ## Le constat
 
@@ -24,7 +27,7 @@ sur la page 5 refaite du rapport du mois : leurs polices sont Gotham-Black et Go
 D'où le texte en Black et les accents encore plus épais. Reproduit ici avec le même wkhtmltopdf (le paquet jammy que
 `shared/bin/deploy.sh` installe) : l'« avant » des planches a les mêmes polices que les PDF en ligne.
 
-## Les deux propositions
+## Les deux propositions (A retenue)
 
 Seul `panel/src/doc_magasin.php` change : la feuille du gabarit (`dmCss`), ses polices (`dmPolices`) et le pied
 (`dmPiedHtml`, `dmDoc`). Les documents du consultant et de la Formation ne sont pas touchés.

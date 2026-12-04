@@ -242,15 +242,21 @@ function dmLogo(): string
     $c = __DIR__ . '/../../shared/public/assets/img/logo.png';
     return is_file($c) ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($c)) : '';
 }
-/** Les polices du document : Gotham Light (400) et Medium (700), intégrées (ou par fichier, pour la page de pied). */
+/**
+ * Les polices du document, intégrées (ou par fichier, pour la page de pied) : Gotham Light en 200 (le texte) et Medium en
+ * 500 (les accents), sous une famille à part, `GothamDoc` (04/12/2026, docs/maquettes/documents-graisse, variante A).
+ * wkhtmltopdf range les fichiers Gotham sous leur nom interne et ne distingue que 100-200 (le Light) et 300-500
+ * (« normal ») ; un 700 devient un faux gras. Le moteur des PDF ajoute aussi sa « Gotham », dont le fichier Regular (dessin
+ * Black), qui prenait le texte : dmCss pose `GothamDoc` au-dessus. Pas d'autre graisse que 200 et 500 dans le gabarit.
+ */
 function dmPolices(bool $parFichier = false): string
 {
     $css = '';
-    foreach (['Gotham_Light.otf' => 400, 'Gotham_Medium.otf' => 700] as $f => $poids) {
+    foreach (['Gotham_Light.otf' => 200, 'Gotham_Medium.otf' => 500] as $f => $poids) {
         $c = realpath(__DIR__ . '/../../shared/public/assets/ds/fonts/' . $f);
         if ($c === false) { continue; }
         $url = $parFichier ? "'file://" . str_replace(["'", '\\'], ['%27', '/'], $c) . "'" : 'data:font/opentype;base64,' . base64_encode((string) file_get_contents($c));
-        $css .= "@font-face{font-family:'Gotham';src:url(" . $url . ") format('opentype');font-weight:" . $poids . ';font-style:normal}';
+        $css .= "@font-face{font-family:'GothamDoc';src:url(" . $url . ") format('opentype');font-weight:" . $poids . ';font-style:normal}';
     }
     return $css;
 }
@@ -262,14 +268,15 @@ function dmCss(): string
     $mut = DOC_MUTED; $ink = DOC_INK; $ruby = DOC_RUBY; $ligne = DOC_LINE;
     return dmPolices()
         . 'html,body{background:#ffffff}'
-        . "body{margin:0;font:400 11px/1.5 'Gotham',Helvetica,Arial,sans-serif;color:$ink;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
-        . 'b,strong{font-weight:700}h1,h2,th{font-weight:400}p{margin:0}table{border-collapse:collapse;border-spacing:0}img{background:#ffffff}'
+        . "body{margin:0;font:200 11px/1.5 'GothamDoc',Helvetica,Arial,sans-serif;color:$ink;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+        . "html body,html body *:not(code):not(pre){font-family:'GothamDoc',Helvetica,Arial,sans-serif !important}"
+        . 'b,strong{font-weight:500}h1,h2,th{font-weight:200}p{margin:0}table{border-collapse:collapse;border-spacing:0}img{background:#ffffff}'
         . ".hd{width:100%;border-bottom:2px solid $ruby;margin:0 0 18px}.hd td{padding:0 0 12px;vertical-align:bottom}.hd img{height:34px;width:auto;display:block}"
         . ".hd-r{text-align:right;font-size:10px;line-height:1.5;color:$mut}.hd-r b{display:block;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:$ink}"
         . ".lab{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:$mut;margin:0 0 5px}"
         . '.parties{width:100%;table-layout:fixed;margin:0 0 16px}.parties td{vertical-align:top;padding:0 24px 0 0}'
-        . ".refs{width:100%;table-layout:fixed;border-top:1px solid $ligne;border-bottom:1px solid $ligne;margin:0 0 16px}.refs td{vertical-align:top;padding:9px 12px 9px 0}.refs .v{font-size:11px;font-weight:700}"
-        . ".tu{width:100%;table-layout:fixed;border-top:1px solid $ligne;border-bottom:1px solid $ligne;margin:0 0 16px}.tu td{vertical-align:top;padding:9px 14px 9px 0}.tu .v{font-size:15px;font-weight:700;color:$ink;white-space:nowrap}"
+        . ".refs{width:100%;table-layout:fixed;border-top:1px solid $ligne;border-bottom:1px solid $ligne;margin:0 0 16px}.refs td{vertical-align:top;padding:9px 12px 9px 0}.refs .v{font-size:11px;font-weight:500}"
+        . ".tu{width:100%;table-layout:fixed;border-top:1px solid $ligne;border-bottom:1px solid $ligne;margin:0 0 16px}.tu td{vertical-align:top;padding:9px 14px 9px 0}.tu .v{font-size:15px;font-weight:500;color:$ink;white-space:nowrap}"
         . "h2{font-size:13px;line-height:1.35;color:$ink;margin:16px 0 6px}"
         . '.t{width:100%;margin:0 0 4px}'
         . ".t th{padding:6px 8px;border-bottom:1px solid $ligne;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:$mut;text-align:left;vertical-align:bottom}"
@@ -277,11 +284,11 @@ function dmCss(): string
         . '.t th:first-child,.t td:first-child{padding-left:0}.t th:last-child,.t td:last-child{padding-right:0}'
         . ".t .num{text-align:right;white-space:nowrap}.t .grp td{padding-top:12px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:$mut;border-bottom:1px solid $ligne}"
         . ".t .grp td.num{font-size:11px;letter-spacing:0;text-transform:none;color:$ink}"
-        . ".t .tot td{border-top:1px solid $ligne;border-bottom:0;font-weight:700;padding-top:8px}"
+        . ".t .tot td{border-top:1px solid $ligne;border-bottom:0;font-weight:500;padding-top:8px}"
         . ".sub{display:block;font-size:9.5px;color:$mut;margin-top:1px}"
         . ".c-mut{color:$mut}.c-ok{color:" . DOC_GREEN . "}.c-att{color:#7A5207}.c-ko{color:$ruby}"
         . ".tx{width:46%;margin:14px 0 0 auto}.tx td{padding:4px 0 4px 8px}.tx td.num{text-align:right;white-space:nowrap}"
-        . ".tx .du td{padding-top:9px;border-top:1px solid $ligne;font-size:13px;font-weight:700;color:$ruby}"
+        . ".tx .du td{padding-top:9px;border-top:1px solid $ligne;font-size:13px;font-weight:500;color:$ruby}"
         . ".box{border-left:3px solid $ruby;padding:2px 0 2px 12px;margin:22px 0 0;page-break-inside:avoid}.box td{padding:2px 16px 2px 0;vertical-align:top}.box .k{color:$mut;width:110px}"
         . ".note{font-size:9.5px;color:$mut;margin:10px 0 0}"
         . 'thead{display:table-header-group}tr{page-break-inside:avoid}.saut{page-break-before:always}';
@@ -298,7 +305,7 @@ function dmDoc(array $o): string
     $T = dmT($lang);
     $logo = dmLogo();
     $pied = (string) ($o['pied'] ?? '');
-    $marge = "font:400 8.5px 'Gotham',Helvetica,Arial,sans-serif;color:" . DOC_MUTED . ';border-top:1px solid ' . DOC_LINE . ';vertical-align:top;padding-top:2.4mm';
+    $marge = "font:200 8.5px 'GothamDoc',Helvetica,Arial,sans-serif;color:" . DOC_MUTED . ';border-top:1px solid ' . DOC_LINE . ';vertical-align:top;padding-top:2.4mm';
     $page = '@page{size:A4' . (!empty($o['paysage']) ? ' landscape' : '') . ';margin:14mm 14mm 18mm;'
         . '@bottom-left{content:"' . dmCssTexte($pied) . '";' . $marge . '}'
         . '@bottom-right{content:"' . dmCssTexte($T['page']) . ' " counter(page) " / " counter(pages);' . $marge . ';text-align:right}}';
@@ -314,7 +321,7 @@ function dmPiedHtml(string $gauche, string $lang): string
 {
     return '<!doctype html><html><head><meta charset="utf-8"><style>' . dmPolices(true)
         . 'html,body{margin:0;padding:0;background:#fff}table{width:100%;border-collapse:collapse;border-top:1px solid ' . DOC_LINE . '}'
-        . "td{font:400 8.5px/1.6 'Gotham',Helvetica,Arial,sans-serif;color:" . DOC_MUTED . ';padding-top:2.4mm;vertical-align:top}'
+        . "td{font:200 8.5px/1.6 'GothamDoc',Helvetica,Arial,sans-serif;color:" . DOC_MUTED . ';padding-top:2.4mm;vertical-align:top}'
         . '</style><script>function pied(){var v={},q=document.location.search.substring(1).split("&");for(var i=0;i<q.length;i++){var kv=q[i].split("=");v[kv[0]]=decodeURIComponent(kv[1]||"");}'
         . 'var el=document.getElementById("pg");if(el){el.textContent=(v.page||"")+" / "+(v.topage||"");}}</script></head><body onload="pied()"><table><tr><td>' . dmE($gauche) . '</td>'
         . '<td style="text-align:right;white-space:nowrap;padding-left:6mm">' . dmE(dmT($lang)['page']) . ' <span id="pg"></span></td></tr></table></body></html>';
