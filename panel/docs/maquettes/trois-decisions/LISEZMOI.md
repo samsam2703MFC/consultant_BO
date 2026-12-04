@@ -3,6 +3,9 @@
 Sam : « montre moi les 3 mock ups pour les 3 réponses à débloquer ». Rien n'est codé : chaque variante est l'écran réel
 du banc (données FICTIVES), retouché dans la page pour la capture. Script : `capturer.cjs` (en tête, comment le relancer).
 
+**Décidé le 04/12/2026** (Sam : « fait comme tu recommandes ») : **1 A**, **2 A**, **3 A**. Seul le téléphone se code ; le
+plafond (au commandé) et les jours de livraison restent comme aujourd'hui.
+
 ## 1. Le téléphone : A, B ou un mélange page par page
 `1-telephone-menu.png`, `1-telephone-produits.png` : aujourd'hui · A · B côte à côte. Le détail, page par page, et toutes
 les captures : `../telephone-pwa/LISEZMOI.md` (§1).
