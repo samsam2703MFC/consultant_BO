@@ -250,14 +250,14 @@ const BULLE = 'img/illus/decorative/bubble.png'
 const param = (k: string) => new URLSearchParams(window.location.search).get(k)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 
-/** Le format de pub qu'un post du module donne (comme le serveur : frise et panorama en carrousel à ordre fixe). */
+/** Le format de pub qu'un post du module donne (comme le serveur : frise, panorama et bilan en carrousel à ordre fixe). */
 export function formatDe(p: PostPub | null | undefined) {
   if (!p) return { kind: 'image', n: 1, locked: false, label: 'Image' }
   if (p.frise && Array.isArray(p.frise.tiles) && p.frise.tiles.length === 3) return { kind: 'carousel', n: 3, locked: true, label: 'Carrousel 3 · ordre fixe' }
   const media = p.media || []
   const vid = media.some((m) => m.kind === 'video')
   const imgs = media.filter((m) => m.kind !== 'video').length
-  const pano = !!(p.montage && p.montage.kind === 'pano')
+  const pano = !!(p.montage && (p.montage.kind === 'pano' || p.montage.kind === 'bilan'))
   if (vid) return { kind: 'video', n: 1, locked: false, label: 'Vidéo' }
   if (imgs > 1) return { kind: 'carousel', n: Math.min(10, imgs), locked: pano, label: `Carrousel ${Math.min(10, imgs)}${pano ? ' · ordre fixe' : ''}` }
   return { kind: 'image', n: 1, locked: false, label: 'Image' }
