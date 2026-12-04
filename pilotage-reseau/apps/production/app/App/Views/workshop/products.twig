@@ -35,5 +35,7 @@
 {% block scripts %}
 <script src="{{ root }}/assets/js/workshop/api.js?v={{ asset_v() }}"></script>
 <script src="{{ root }}/assets/js/pallet-views.js?v={{ asset_v() }}"></script>
+{# [460] C-13 : okno « Nowy półprodukt » wspólne z listą półproduktów i asystentem produktu. #}
+<script src="{{ root }}/assets/js/product/semi-quick.js?v={{ asset_v() }}"></script>
 <script src="{{ root }}/assets/js/workshop/products.js?v={{ asset_v() }}"></script>
 {% endblock %}
