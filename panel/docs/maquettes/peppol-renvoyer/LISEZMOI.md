@@ -1,6 +1,6 @@
 # Renvoyer une facture par Peppol — maquette (04/12/2026)
 
-Sam : « je dois pouvoir renvoyer à Peppol ». Données fictives, banc (`capturer.cjs`). Rien n'est codé : en attente de validation.
+Sam : « je dois pouvoir renvoyer à Peppol ». Données fictives, banc (`capturer.cjs`). Validée le 04/12/2026 (« ok fait le ») et codée : voir « Code » plus bas.
 
 ## Ce qui bloque aujourd'hui
 
@@ -29,3 +29,11 @@ Sam : « je dois pouvoir renvoyer à Peppol ». Données fictives, banc (`captur
 
 On ne sait pas si TF Buddy accepte un second envoi d'une facture déjà envoyée (pas d'essai en écriture sur l'API réelle).
 S'il le refuse, son message est montré en clair et rien d'autre ne se passe.
+
+## Code (04/12/2026)
+
+`panel/src/factures.php` (action `peppol` : `confirme`, `renvoi`, le refus du renvoi en 422), `panel/public/dashboard/factures.js`
+(`prenvoi`, la fenêtre, la case `moRecu` qui allume le bouton), tests `php panel/bin/tests_factures.php` (« renvoyer un document
+déjà remis », six cas). Une différence avec la maquette : la case n'est pas cochée d'avance, le bouton ne s'allume qu'avec elle.
+Captures du code au banc (`capturer-code.cjs`, écritures au TF Buddy simulé seulement) : `code-1-onglet-peppol`, `code-2-detail`,
+`code-3-confirmer`, `code-4-renvoyee` (la facture repart « en cours d'envoi », relue ensuite).
