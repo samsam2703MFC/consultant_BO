@@ -9,6 +9,10 @@
 .bar-b:hover, .bar-b.on { border-color: #cfc6ba; background: var(--paper, #f7f3ed); }
 .bar-b:focus-visible { outline: 2px solid var(--prize-ink); outline-offset: 1px; }
 .bar-n { font-weight: 600; color: var(--stop); }
+/* Les alertes licence et redevances (04/12/2026) : du texte seul, la couleur dit l'état (bordeaux à traiter, gris pour information). */
+.bar-alerte { border: 0; background: transparent; padding: 0 4px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.bar-alerte:hover { text-decoration: underline; }
+.bar-alerte:focus-visible { outline: 2px solid var(--prize-ink); outline-offset: 1px; }
 .bar-pan { position: fixed; z-index: 60; width: min(540px, calc(100vw - 24px)); max-height: min(72vh, 680px); overflow: auto; background: #fff;
   border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 48px rgba(40, 30, 20, .16); font-size: 13px; color: var(--ink); }
 .bar-pan[data-quoi="n"] { width: min(460px, calc(100vw - 24px)); }

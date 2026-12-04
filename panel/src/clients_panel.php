@@ -1246,6 +1246,7 @@ function ep_clients_bureaux_pdf(): void
 
 const PCL_TOURNEE_TEXTES = ['short_name' => 50, 'vehicle' => 160, 'driver' => 160, 'depot_address' => 500, 'postcodes' => 2000];
 const PCL_FERMETURES = ['holiday', 'driver', 'maintenance', 'other'];
+const PCL_FERMETURE_NOMS = ['holiday' => 'Jour férié', 'driver' => 'Livreur absent', 'maintenance' => 'Entretien', 'other' => 'Fermeture'];
 const PCL_JOURS = [1 => 'lundi', 2 => 'mardi', 3 => 'mercredi', 4 => 'jeudi', 5 => 'vendredi', 6 => 'samedi', 7 => 'dimanche'];
 
 /** « 11:15 » ou « 11:15:00 » → « 11:15 » ; sinon null. */
@@ -1255,12 +1256,38 @@ function pclHeure($v): ?string
     return preg_match('/^([01]\d|2[0-3]):[0-5]\d(:00)?$/', $t) ? substr($t, 0, 5) : null;
 }
 
-/** Un montant saisi (« 5,00 », 5, « 0.5 ») ≥ 0 ; null s'il est vide ; false s'il est illisible. */
-function pclMontant($v): float|false|null
+/** Un montant saisi (« 5,00 », 5, « 0.5 ») ≥ 0, arrondi à `$decimales` ; null s'il est vide ; false s'il est illisible.
+ *  Le coût au km se garde à 4 décimales, comme au panel TF Buddy (pas de 0,0001 ; 04/12/2026, audit A, erreur 2). */
+function pclMontant($v, int $decimales = 2): float|false|null
 {
     $t = str_replace([',', ' ', '€'], ['.', '', ''], pclTexte($v));
     if ($t === '') { return null; }
-    return is_numeric($t) && (float) $t >= 0 ? round((float) $t, 2) : false;
+    return is_numeric($t) && (float) $t >= 0 ? round((float) $t, $decimales) : false;
+}
+
+/** Les codes postaux d'une tournée, comme le panel TF Buddy les découpe (`/[,;\s]+/`) : chaque code qui porte un chiffre,
+ *  une fois, séparés par « , » (04/12/2026, audit A, erreur 4 : le filtre à 4 chiffres effaçait tout autre format). */
+function pclCodesPostaux($v): string
+{
+    $L = [];
+    foreach (preg_split('/[,;\s]+/u', pclTexte($v)) ?: [] as $c) {
+        if ($c !== '' && preg_match('/\d/', $c) && mb_strlen($c) <= 20 && !in_array($c, $L, true)) { $L[] = $c; }
+    }
+    return implode(', ', $L);
+}
+
+/** L'ordre optimisé d'un aperçu (`stops[].client_index`, l'indice de chaque arrêt envoyé), comme « Appliquer l'ordre » du
+ *  panel TF Buddy : une permutation complète des `$n` arrêts, sinon null (04/12/2026, audit A, erreur 5). */
+function pclTourneeOrdre($stops, int $n): ?array
+{
+    if (!is_array($stops) || $n <= 0 || count($stops) !== $n) { return null; }
+    $I = [];
+    foreach ($stops as $s) {
+        $i = is_array($s) && is_numeric($s['client_index'] ?? null) && (float) $s['client_index'] === floor((float) $s['client_index']) ? (int) $s['client_index'] : -1;
+        if ($i < 0 || $i >= $n || in_array($i, $I, true)) { return null; }
+        $I[] = $i;
+    }
+    return $I;
 }
 
 /** Un entier ≥ 1 saisi ; null s'il est vide ; false s'il est illisible. */
@@ -1298,7 +1325,7 @@ function pclTourneeRoute(array $t): array
         if ($n !== null) { $c[$k] = $n; }
     }
     foreach (['base_cost' => 'le coût fixe', 'cost_per_km' => 'le coût au km'] as $k => $lib) {
-        $n = pclMontant($t[$k] ?? '');
+        $n = pclMontant($t[$k] ?? '', $k === 'cost_per_km' ? 4 : 2);
         if ($n === false) { return [null, 'Un montant en euros pour ' . $lib . ' (5,00).']; }
         if ($n !== null) { $c[$k] = $n; }
     }
@@ -1315,7 +1342,10 @@ function pclTourneeRoute(array $t): array
 
 /**
  * Les horaires des jours où la tournée roule (`delivery-hub/schedule-save`, sans `route_id` : il vient après la création ;
- * fonction pure). Un jour sans aucune heure n'a pas d'horaire ; un jour commencé doit être complet. → [liste, null] ou [null, erreur].
+ * fonction pure). Un jour sans aucune heure n'a pas d'horaire ; un jour commencé doit être complet. Un jour peut avoir
+ * plusieurs créneaux, comme au panel TF Buddy (04/12/2026, audit A, bloquant 3), qui ne se chevauchent pas ; le numéro
+ * d'un créneau existant (`id`) passe, pour qu'il soit modifié plutôt que recréé. Triés par jour puis par début.
+ * → [liste, null] ou [null, erreur].
  */
 function pclTourneeHoraires(array $h, array $jours): array
 {
@@ -1334,10 +1364,19 @@ function pclTourneeHoraires(array $h, array $jours): array
         if (!ctype_digit($avant) || (int) $avant > 30) { return [null, $nom . ' : le nombre de jours avant (0 à 30).']; }
         $cap = pclEntier1($x['capacity'] ?? '');
         if ($cap === false) { return [null, $nom . ' : un nombre entier de commandes, 1 ou plus.']; }
-        $out[$j] = ['weekday' => $j, 'start_time' => $de, 'end_time' => $a, 'cutoff_time' => $lim, 'cutoff_days_before' => (int) $avant, 'capacity' => $cap];
+        $id = is_numeric($x['id'] ?? null) && (int) $x['id'] > 0 && !in_array((int) $x['id'], array_column($out, 'id'), true) ? (int) $x['id'] : null;
+        $out[] = ($id !== null ? ['id' => $id] : []) + ['weekday' => $j, 'start_time' => $de, 'end_time' => $a, 'cutoff_time' => $lim, 'cutoff_days_before' => (int) $avant, 'capacity' => $cap];
     }
-    ksort($out);
-    return [array_values($out), null];
+    usort($out, static fn ($p, $q) => [$p['weekday'], $p['start_time']] <=> [$q['weekday'], $q['start_time']]);
+    $par = [];
+    foreach ($out as $x) { $par[$x['weekday']][] = $x; }
+    foreach ($par as $j => $L) {
+        if (count($L) > 6) { return [null, ucfirst(PCL_JOURS[$j]) . ' : six créneaux au plus.']; }
+        for ($i = 1; $i < count($L); $i++) {
+            if ($L[$i]['start_time'] < $L[$i - 1]['end_time']) { return [null, ucfirst(PCL_JOURS[$j]) . ' : deux créneaux se chevauchent (' . $L[$i - 1]['start_time'] . '–' . $L[$i - 1]['end_time'] . ' et ' . $L[$i]['start_time'] . '–' . $L[$i]['end_time'] . ').']; }
+        }
+    }
+    return [$out, null];
 }
 
 /** Les fermetures (`delivery-hub/closure-save`, sans `route_id` ; fonction pure). → [liste, null] ou [null, erreur]. */
@@ -1353,7 +1392,9 @@ function pclTourneeFermetures(array $f): array
         $k = pclTexte($x['kind'] ?? 'other');
         $r = pclTexte($x['reason'] ?? '');
         if (mb_strlen($r) > 500) { return [null, 'Une fermeture : 500 caractères au plus pour la raison.']; }
-        $out[$d] = ['date' => $d, 'kind' => in_array($k, PCL_FERMETURES, true) ? $k : 'other'] + ($r !== '' ? ['reason' => $r] : []);
+        $k = in_array($k, PCL_FERMETURES, true) ? $k : 'other';
+        // La raison est obligatoire au panel TF Buddy (04/12/2026, audit A, gênant 10) : vide, c'est le nom de son genre.
+        $out[$d] = ['date' => $d, 'kind' => $k, 'reason' => $r !== '' ? $r : PCL_FERMETURE_NOMS[$k]];
     }
     ksort($out);
     return [array_values($out), null];
@@ -1425,8 +1466,13 @@ function wr_clients_tournees_apercu(): array
     if ($r['code'] >= 200 && $r['code'] < 300) {
         $d = pclDonnee($r['corps']);
         $n = static fn ($k) => is_numeric($d[$k] ?? null) ? (float) $d[$k] : null;
+        // L'ordre optimisé (les indices des arrêts envoyés), que l'assistant applique à la tournée sur demande : sans lui, le km
+        // et le coût montrés ne seraient pas ceux de l'ordre enregistré (04/12/2026, audit A, erreur 5).
+        // Seulement si chaque arrêt de l'écran est parti (un arrêt sans adresse ne part pas : les indices ne seraient plus les siens).
+        $ordre = !empty($d['optimized']) && count($arrets) === count((array) $b['arrets']) ? pclTourneeOrdre($d['stops'] ?? null, count($arrets)) : null;
         return ['ok' => true, 'apercu' => ['km' => $n('km'), 'minutes' => $n('minutes'), 'surPlace' => $n('service_minutes'), 'attente' => $n('wait_minutes'), 'total' => $n('total_minutes'),
-            'cout' => $n('cost'), 'complet' => isset($d['schedule_complete']) ? (bool) $d['schedule_complete'] : null, 'optimise' => !empty($d['optimized']), 'depart' => pclHeure($d['start_time'] ?? '') ?? $route['start_time']]];
+            'cout' => $n('cost'), 'complet' => isset($d['schedule_complete']) ? (bool) $d['schedule_complete'] : null, 'optimise' => !empty($d['optimized']), 'depart' => pclHeure($d['start_time'] ?? '') ?? $route['start_time'],
+            'ordre' => $ordre]];
     }
     return ['ok' => false, 'refus' => $r['refus'], 'motif' => $r['code'] === 503 ? 'le calcul d’itinéraire de TF Buddy (Google) n’est pas disponible pour ce magasin' : pclMotif($r)];
 }
@@ -1455,6 +1501,7 @@ function wr_clients_tournees(): array
     if ($id <= 0) { http_response_code(502); return ['error' => 'TF Buddy n’a pas rendu le numéro de la tournée : relisez la liste des tournées avant de recommencer.']; }
     $notes = []; $okH = 0;
     foreach ($horaires as $h) {
+        unset($h['id']);   // une tournée neuve n'a pas encore de créneau : jamais le numéro d'un autre
         $x = pclTf('POST', $base . 'delivery-hub/schedule-save', ['route_id' => $id] + array_filter($h, static fn ($v) => $v !== null));
         if ($x['code'] >= 200 && $x['code'] < 300) { $okH++; } else { $notes[] = 'l’horaire du ' . PCL_JOURS[$h['weekday']] . ' (' . pclMotif($x) . ')'; }
     }

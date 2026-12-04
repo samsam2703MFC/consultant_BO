@@ -2626,6 +2626,7 @@
     if (!estMobile()) { lireAux(cleNote(), cheminNote(), force); }
     lireAux('taches|' + S.date, '/pwa/tasks?date=' + S.date, force);
     lireAux('cmd|' + S.shop, '/ventes/commandes?shop=' + encodeURIComponent(S.shop), force);
+    lireAux('rsj|' + S.shop + '|' + S.date, '/dashboard/caisse/resume-jour?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force);
     lireAux(cleCanaux(), cheminCanaux(), force);
     lireAux(cleInv(), cheminInv(), force);
     lireAux(cleNC(), urlNC(ncFenetre()), force);
@@ -2633,6 +2634,23 @@
     // Les photos ne se relisent pas toutes les deux minutes : leur lien signé vit vingt minutes
     // et cqListe le renouvelle au quart d'heure.
     lireAux(cleCQ(), cheminCQ(), force && !S.aux[cleCQ()]);
+  }
+  /** Le résumé du jour de TF Buddy (04/12/2026, audit A, gênants 13 et 14) : sur place, à emporter, livraison, et pourquoi
+   *  le coût matière est incomplet. Du texte seulement ; rien quand TF Buddy n'a rien dit. */
+  function opResumeJour() {
+    const R = S.aux['rsj|' + S.shop + '|' + S.date];
+    if (!R || !R.ok) { return ''; }
+    const V = R.service, C = R.cout, t = n => fN(n || 0) + ' ticket' + ((n || 0) > 1 ? 's' : '');
+    const ligne = V ? `Sur place ${t(V.surPlace)} · À emporter ${t(V.emporter)} · Livraison ${t(V.livraison)}` : '';
+    let cout = '';
+    if (C && C.complet === false) {
+      const P = (C.produits || []).map(p => `<li>${esc(p.produit)}${p.portion ? ' (' + esc(p.portion) + ')' : ''}${p.lignes != null ? ' · ' + p.lignes + ' ligne' + (p.lignes > 1 ? 's' : '') : ''} : ${esc((p.raisons || []).join(' ; '))}</li>`).join('');
+      const nb = C.manquantes != null && C.lignes != null ? ` : ${C.manquantes} ligne${C.manquantes > 1 ? 's' : ''} sur ${C.lignes} sans coût connu` : '';
+      cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
+        + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
+    }
+    if (!ligne && !cout) { return ''; }
+    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${cout}</div></div>`;
   }
   const opMin = h => { const p = String(h || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
   const opHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -3948,6 +3966,7 @@
     h += opDuelTable(D);
     // Le P&L court sous le duel chiffre par chiffre (23/10/2026, Sam).
     h += PJ ? PJ.pnl : attente('Le P&amp;L court de la journée');
+    h += opResumeJour();
 
     /* 2. Les ventes par catégorie (liste, treemap, promotions, portions) : la carte de la vue Jour, telle quelle.
      * La carte Bundles vendus est retirée (23/10/2026, Sam) : double emploi avec l'onglet Promotions. */

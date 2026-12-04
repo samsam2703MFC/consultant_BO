@@ -60,7 +60,22 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     if ($m !== 'GET') { return null; }
     if ($chem === '/shops/3/statistics/daily-summary') {
         $d = (string) ($Q['date'] ?? date('Y-m-d'));
-        return [200, ['success' => true, 'data' => bancRptResume($d, 1.0)]];
+        // Le coût matière incomplet (04/12/2026, audit A, gênant 13) : un jour sur trois, deux produits sans coût connu.
+        $R = bancRptResume($d, 1.0);
+        if ((int) substr($d, 8, 2) % 3 !== 2) {
+            $R += ['cost_complete' => false, 'cost_details' => ['line_count' => 184, 'known_line_count' => 179, 'unknown_line_count' => 5, 'issues' => [
+                ['product_id' => 41, 'product_name' => 'Club poulet curry', 'portion_type' => 'ONE_HALF', 'line_count' => 3, 'quantity' => 3, 'reason' => 'HISTORICAL_RECIPE_COST_MISSING', 'configuration_errors' => [], 'missing_materials' => [['material_id' => 592, 'name' => 'Pain baguette demi']]],
+                ['product_id' => 77, 'product_name' => 'Salade du moment', 'portion_type' => null, 'line_count' => 2, 'quantity' => 2, 'reason' => 'RECIPE_NOT_CONFIGURED', 'configuration_errors' => ['RECIPE_NOT_CONFIGURED: recette 31'], 'missing_materials' => []]]]];
+        } else { $R += ['cost_complete' => true]; }
+        return [200, ['success' => true, 'data' => $R]];
+    }
+    // Sur place, à emporter, livraison, heure par heure (04/12/2026, audit A, gênant 14).
+    if (preg_match('#^/shops/3/statistics/sales/hourly-distribution/(\d{4}-\d{2}-\d{2})$#', $chem)) {
+        $H = [];
+        foreach ([7 => [2, 9, 0], 8 => [4, 18, 0], 9 => [3, 11, 0], 10 => [2, 8, 0], 11 => [6, 22, 3], 12 => [14, 41, 9], 13 => [9, 27, 4], 14 => [3, 9, 0], 15 => [2, 6, 0], 16 => [1, 7, 0], 17 => [0, 5, 0]] as $h => [$a, $e, $l]) {
+            $H[] = ['hour' => $h, 'eat_in_qty' => $a, 'take_away_qty' => $e, 'delivery_qty' => $l];
+        }
+        return [200, ['success' => true, 'data' => $H]];
     }
     if ($chem === '/shops/3/statistics/monthly-summary') {
         $mo = (string) ($Q['date_from'] ?? date('Y-m'));
