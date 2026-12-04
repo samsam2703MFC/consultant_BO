@@ -37,6 +37,9 @@ declare(strict_types=1);
  * `con_master_magasin` (les magasins à ouvrir, pas encore dans TF Buddy : leur code postal et leur zone de chalandise,
  * clé « p{id}» dans con_master_chalandise ; ajouté le 03/12/2026 avec l'assistant, « utile pour le CRM »).
  * Réglages : ceo_app_setting `mastersReglages` ; secret des liens : `mastersJeton`.
+ * Le rôle du Master (04/12/2026, 4e onglet) : ce qui qualifie un Master et ses responsabilités ; le texte est au cockpit,
+ * ses variables (ancienneté, scoring et sa durée, prime par franchisé formé) dans ceo_app_setting `mastersRole`. La prime
+ * de formation est écrite sur la page, pas encore dans le calcul de la rémunération (Sam : « pour le moment seulement »).
  *
  * Routes du siège (la session de la console franchisé ne les ouvre pas) :
  *   GET  /masters[?mois=AAAA-MM]                  tout : magasins, Masters, redevances, actions fantômes
@@ -46,6 +49,7 @@ declare(strict_types=1);
  *   PUT  /masters/{id}/zone                       {cps: [{cp, origine}]} — un code déjà pris par un autre Master est refusé
  *   PUT  /masters/chalandise/{magasin}            {cps: [{cp, origine}]}
  *   GET|PUT /masters/reglages                     taux, critères (poids, paliers), tâche faite, multiple, prime
+ *   GET|PUT /masters/role                         le rôle du Master : {ans, scoring, mois, primeFormation} (+ réglages en lecture)
  *   POST /masters/{id}/lien                       un nouveau lien personnel (l'ancien ne vaut plus)
  *   POST /masters/assistant                       l'assistant « Ajouter un Master », en une fois (une transaction) :
  *                                                 {master, cps, chalandises: {magasin: cps}, nouveaux: [{nom, cp, adresse,
@@ -166,6 +170,35 @@ function mstReglages(): array
     $r = function_exists('setting') ? setting('mastersReglages') : null;
     if (is_array($r) && (int) ($r['v'] ?? 1) >= 2) { [$ok] = mstValiderReglages($r); if ($ok !== null) { return $ok; } }
     return mstReglagesDefaut();
+}
+
+/** Le rôle du Master : les variables de ce qui le qualifie et de la prime de formation (04/12/2026). */
+function mstRoleDefaut(): array
+{
+    return ['ans' => 3, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000];
+}
+
+/** Valide les variables du rôle : [rôle, null] ou [null, message]. */
+function mstValiderRole(mixed $r): array
+{
+    if (!is_array($r)) { return [null, 'rôle : un objet']; }
+    $ent = static fn ($v) => is_int($v) || (is_float($v) && floor($v) === $v) || (is_string($v) && ctype_digit($v)) ? (int) $v : null;
+    $ans = $ent($r['ans'] ?? null);
+    if ($ans === null || $ans < 0 || $ans > 30) { return [null, 'ancienneté : de 0 à 30 ans']; }
+    $sc = $ent($r['scoring'] ?? null);
+    if ($sc === null || $sc < 0 || $sc > 100) { return [null, 'scoring : de 0 à 100']; }
+    $mo = $ent($r['mois'] ?? null);
+    if ($mo === null || $mo < 1 || $mo > 24) { return [null, 'durée du scoring : de 1 à 24 mois']; }
+    $pf = $ent($r['primeFormation'] ?? null);
+    if ($pf === null || $pf < 0 || $pf > 100000) { return [null, 'prime de formation : de 0 à 100 000 €']; }
+    return [['ans' => $ans, 'scoring' => $sc, 'mois' => $mo, 'primeFormation' => $pf], null];
+}
+
+function mstRole(): array
+{
+    $r = function_exists('setting') ? setting('mastersRole') : null;
+    if (is_array($r)) { [$ok] = mstValiderRole($r); if ($ok !== null) { return $ok; } }
+    return mstRoleDefaut();
 }
 
 /** Le pourcentage de la part que donne une mesure : le premier palier atteint (seuils du plus haut au plus bas), sinon 0. */
@@ -882,6 +915,15 @@ function mstRoute(string $method, string $path): ?array
             . str_replace('.', ',', (string) $r['tauxAnnuel']) . ' % de bonus trimestriel versé le mois suivant (scoring ' . $r['seuilScoring'] . ', objectif ' . $r['seuilObjectif'] . ' %), '
             . implode(', ', array_map(static fn ($c) => MST_CRITERES[$c['k']] . ' ' . $c['poids'] . ' %', $r['criteres'])));
         return ['ok' => true, 'reglages' => $r];
+    }
+    if ($method === 'GET' && $path === '/masters/role') { return ['role' => mstRole(), 'defaut' => mstRoleDefaut(), 'reglages' => mstReglages()]; }
+    if ($method === 'PUT' && $path === '/masters/role') {
+        [$r, $e] = mstValiderRole(body()['role'] ?? null);
+        if ($r === null) { return mstErreur(422, $e); }
+        Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['mastersRole', json_encode($r)]);
+        journalAdd('Siège', 'Franchisés Master', null, 'Le rôle du Master : ' . $r['ans'] . ' ans de franchise, scoring ' . $r['scoring'] . ' sur '
+            . $r['mois'] . ' mois, ' . number_format($r['primeFormation'], 0, ',', ' ') . ' € par franchisé formé');
+        return ['ok' => true, 'role' => $r];
     }
     if ($method === 'POST' && $path === '/masters') {
         [$v, $e] = mstChamps(body(), true);
