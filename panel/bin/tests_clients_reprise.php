@@ -284,5 +284,67 @@ verifie('€ par pièce : 7 × 0,15 € = 1,05 € ; jamais plus que la ligne (1
     && $c['products'][2]['discount_amount'] === 1.5 && $c['products'][2]['final_total_price'] === 18.5 && !isset($c['products'][2]['discount_value']), json_encode($c['products'] ?? $e));
 verifie('au centime comme JavaScript (toFixed) : 0,285 → 0,28 ; 0,125 → 0,13 ; 1,005 → 1,00 ; 2,50 € à 5 % → 0,13 €', ocCentimes(0.285) === 0.28 && ocCentimes(0.125) === 0.13 && ocCentimes(1.005) === 1.0 && ocRemiseLigne(1, 2.5, 5, 1, 0)[0] === 0.13);
 
+echo "Audit fonctionnel du 04/12/2026 : Différent et Confort (Clients 2 à 9)\n";
+// 2 et 3 — l'Analyse B2B sans le compte du magasin : 8 s au plus avec le consultant, pas d'admin après un consultant muet,
+// et « TF Buddy ne répond pas » plutôt que « n'ont pas accès ».
+remettre(null);
+PanelApi::$rep['GET /panel/shops/3/b2b/dashboard?year=2026&month=11'] = [0, null];
+$_GET = ['shop' => '3', 'annee' => '2026', 'mois' => '11'];
+$a = ep_clients_analyse();
+verifie('le tableau de bord B2B muet : le consultant à 8 s, l’admin pas essayé', (PanelApi::$delais['/panel/shops/3/b2b/dashboard?year=2026&month=11'] ?? null) === PCL_DELAI_COCKPIT_PANEL && ErpApi::$vus === [], json_encode([PanelApi::$delais, ErpApi::$vus]));
+verifie('le texte : « TF Buddy ne répond pas », pas un refus de droit', str_starts_with($a['panel']['texte'] ?? '', 'TF Buddy ne répond pas pour le tableau de bord B2B') && ($a['panel']['refus'] ?? null) === false && !empty($a['panel']['injoignable']), json_encode($a['panel'] ?? $a));
+remettre(null);
+PanelApi::$rep['GET /panel/shops/3/b2b/dashboard?year=2026&month=11'] = [403, ['error' => 'FORBIDDEN']];
+$a = (function () { $_GET = ['shop' => '3', 'annee' => '2026', 'mois' => '11']; return ep_clients_analyse(); })();
+verifie('un refus reste un refus (le texte d’avant, l’admin essayé)', str_contains($a['panel']['texte'] ?? '', 'n’ont pas accès') && ($a['panel']['refus'] ?? null) === true && ErpApi::$vus !== [], json_encode($a['panel'] ?? $a));
+remettre(null);
+PanelApi::$rep['GET /panel/shops/3/autre'] = [0, null];
+$r = pclTf('GET', '/panel/shops/3/autre');
+verifie('sans le délai court (les autres modules, tfaAppel) : 25 s et l’admin essayé, comme avant', (PanelApi::$delais['/panel/shops/3/autre'] ?? null) === 25 && ErpApi::$vus === ['GET /panel/shops/3/autre'], json_encode([PanelApi::$delais, ErpApi::$vus]));
+verifie('pclRefusDit : un 403 dit le droit, un code 0 dit l’absence de réponse', str_contains(pclRefusDit(['code' => 403, 'corps' => null, 'refus' => true], 'X')['texte'], 'n’ont pas accès')
+    && pclRefusDit(['code' => 0, 'corps' => null, 'refus' => false], 'X')['texte'] === 'TF Buddy ne répond pas pour X : réessayez dans un moment.'
+    && str_contains(pclRefusDit(['code' => 0, 'corps' => null, 'refus' => false, 'magasinExpire' => true], 'X')['texte'], 'a expiré'));
+
+// 4 — la liste du panel (sans Peppol) prend « mal écrit » de la liste de base, comme la fiche.
+remettre(null);
+$riche = fn (int $id) => ['id' => $id, 'company_name' => 'Société ' . $id] + $ent;
+PanelApi::$rep['GET /panel/shops/3/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0'] = [200, [$riche(800), $riche(801), $riche(802)]];
+PanelApi::$rep['GET /shops/3/clients?type=b2b'] = [200, [['id' => 800, 'is_b2b' => 1, 'peppol_identifier' => '0208:12345'] + $ent, ['id' => 801, 'is_b2b' => 1, 'peppol_identifier' => null] + $ent, ['id' => 802, 'is_b2b' => 1, 'peppol_identifier' => '0208:0412338901'] + $ent]];
+$_GET = ['shop' => '3'];
+$l = ep_clients_entreprises();
+$mq = array_column($l['entreprises'] ?? [], 'manques', 'id');
+verifie('liste du panel : le mal écrit compté, l’absent et le bon non ; « incomplètes » suit', ($l['source'] ?? '') === 'panel' && $mq === [800 => ['peppol_forme'], 801 => [], 802 => []] && $l['incompletes'] === 1, json_encode([$mq, $l['incompletes'] ?? null]));
+remettre(null);
+PanelApi::$rep['GET /panel/shops/3/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0'] = [200, [$riche(800) + ['peppol_identifier' => '']]];
+$_GET = ['shop' => '3'];
+$l = ep_clients_entreprises();
+verifie('une liste du panel qui porte Peppol : la liste de base n’est pas lue', ($l['entreprises'][0]['manques'] ?? null) === [] && !in_array('GET /shops/3/clients?type=b2b', PanelApi::$vus, true), json_encode(PanelApi::$vus));
+
+// 6 — l'éditeur du bureau : TVA, nom et e-mail du contact attendus ; le contact part toujours.
+$ed = fn (array $o, $k) => pclCorpsBureau('PATCH', '/40/editor', ['office' => $o + ['name' => 'Bureau', 'billing_mode' => 'company'], 'contact' => $k]);
+verifie('sans TVA, sans contact, contact sans nom ou sans e-mail : refusés', leve(fn () => $ed(['tax_number' => ''], ['name' => 'Anne', 'email' => 'anne@exemple.test']))
+    && leve(fn () => $ed(['tax_number' => 'BE0412338901'], null)) && leve(fn () => $ed(['tax_number' => 'BE0412338901'], ['name' => '', 'email' => 'anne@exemple.test']))
+    && leve(fn () => $ed(['tax_number' => 'BE0412338901'], ['name' => 'Anne', 'email' => ''])));
+verifie('un nouveau contact (sans id) part, comme au panel', $ed(['tax_number' => 'BE0412338901'], ['name' => 'Anne', 'email' => 'anne@exemple.test'])['contact'] === ['id' => null, 'name' => 'Anne', 'email' => 'anne@exemple.test', 'phone' => '']);
+// 7 — un contact du bureau a un e-mail.
+verifie('un contact ajouté sans e-mail, ou vidé : refusé ; modifié sans toucher l’e-mail : passe', leve(fn () => pclCorpsBureau('POST', '/40/contacts', ['name' => 'Accueil']))
+    && leve(fn () => pclCorpsBureau('PATCH', '/40/contacts/21', ['email' => ' ']))
+    && pclCorpsBureau('PATCH', '/40/contacts/21', ['phone' => '071 00 00 00']) === ['phone' => '071 00 00 00']
+    && pclCorpsBureau('POST', '/40/contacts', ['name' => 'Accueil', 'email' => 'accueil@exemple.test']) === ['name' => 'Accueil', 'email' => 'accueil@exemple.test']);
+
+// 8 — le corps d'une offre : null pour un retrait créé ; type, valeur et montant sur chaque ligne ; le type 0 lu en €.
+[$c, $e] = ocCorps(3, ['nom' => 'Lunch', 'retrait' => true, 'livraison' => ['rue' => 'Rue X', 'frais' => 12]], true);
+verifie('un retrait créé : adresse et frais null, comme OfferService::insert', $e === null && $c['in_store_pickup'] === 1 && $c['delivery_street'] === null && $c['delivery_zip'] === null && $c['delivery_city'] === null && $c['delivery_cost'] === null, json_encode($c));
+[$c, $e] = ocCorps(3, ['retrait' => true, 'livraison' => ['rue' => 'Rue X']], false);
+verifie('un retrait modifié : vide et 0, comme avant (null sur PATCH pas essayé)', $e === null && $c['delivery_street'] === '' && $c['delivery_cost'] === 0.0, json_encode($c));
+[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'Sandwich', 'qte' => 10, 'pu' => 4.5, 'remiseValeur' => null, 'remiseType' => null]]], false);
+verifie('une ligne sans remise : type 1, valeur 0, montant 0, comme le panel', $e === null && $c['products'][0]['id_discount_type'] === 1 && $c['products'][0]['discount_value'] === 0.0 && $c['products'][0]['discount_amount'] === 0.0 && $c['products'][0]['final_total_price'] === 45.0, json_encode($c['products'] ?? $e));
+$n = ocNormaliser(['id' => 70, 'products' => [['id_product' => 1, 'quantity' => 50, 'unit_price' => 2.5, 'id_discount_type' => 0, 'discount_value' => 0.5, 'discount_amount' => 25],
+    ['id_product' => 2, 'quantity' => 1, 'unit_price' => 2, 'id_discount_type' => '1', 'discount_value' => 0, 'discount_amount' => 0], ['id_product' => 3, 'quantity' => 1, 'unit_price' => 2]]]);
+verifie('relue : type 0 de TF Buddy = € par pièce (2), 1 = %, absent = rien', array_column($n['lignes'], 'remiseType') === [2, 1, null], json_encode(array_column($n['lignes'], 'remiseType')));
+$l0 = $n['lignes'][0];
+[$c, $e] = ocCorps(3, ['lignes' => [$l0]], false);
+verifie('réenregistrée : 50 × 0,50 € = 25 € (avant : 0,5 % → 0,63 €)', $e === null && $c['products'][0]['discount_amount'] === 25.0 && $c['products'][0]['id_discount_type'] === 2, json_encode($c['products'] ?? $e));
+
 echo "\n" . ($ko === 0 ? "OK — $ok vérifications" : "ÉCHEC — $ko sur " . ($ok + $ko)) . "\n";
 exit($ko === 0 ? 0 : 1);
