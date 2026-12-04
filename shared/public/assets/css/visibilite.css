@@ -8,7 +8,7 @@
 .vg-sep { color: var(--faint); }
 .vg-muet { color: var(--muted); }
 .vg-kpis { margin-bottom: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-.vg-kpis .vg-kpi-accent { border-left-color: var(--accent); }
+.vg-kpis .vg-kpi-accent .kpi__value { color: var(--accent); }
 
 .vg-table { padding: 0; overflow: hidden; }
 .vg-table table.ds-table { min-width: 0; table-layout: fixed; }

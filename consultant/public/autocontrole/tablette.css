@@ -171,8 +171,8 @@
 .aq-bilan-h h2 { margin: 0 0 6px; font-size: 21px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .aq-bilan-h p { margin: 0; font-size: 13px; color: var(--muted); }
 .aq-kpis { display: flex; margin-top: 14px; padding: 4px 0; background: var(--table-head); border-radius: 8px; }
-.aq-kpi { flex: 1; padding: 10px 16px; border-left: 3px solid var(--line); }
-.aq-kpi:first-child { border-left-color: transparent; }
+.aq-kpi { flex: 1; padding: 10px 16px; }
+.aq-kpi + .aq-kpi { border-left: 1px solid var(--line); }
 .aq-kpi b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .aq-kpi span { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .aq-dec { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

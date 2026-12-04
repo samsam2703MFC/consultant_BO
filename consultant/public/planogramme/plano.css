@@ -17,9 +17,9 @@ html,body{margin:0;background:var(--color-bg,var(--chip));color:var(--color-text
 .pg-seg button{white-space:nowrap;font:400 13px var(--font-ui);padding:9px 14px;border-radius:9px;border:none;background:transparent;color:var(--color-text);cursor:pointer;min-height:40px}
 .pg-seg button.on{background:var(--color-primary);color:#fff}
 .pg-err{margin:12px 16px;padding:10px 14px;border-radius:10px;background:#fbeff0;color:var(--accent);font-size:13px}
-.pg-note{margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:#fff8e6;border-left:5px solid var(--prize);font-size:14px;line-height:1.45}
+.pg-note{margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:#fff8e6;font-size:14px;line-height:1.45}
 .pg-note b{font-weight:400}
-.pg-note.mu{background:var(--color-surface);border-left-color:var(--color-border-secondary);color:var(--color-text-muted)}
+.pg-note.mu{background:var(--color-surface);color:var(--color-text-muted)}
 /* Niveau 0 : les comptoirs. */
 .pg-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:14px 16px}
 .pg-zc{background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-height:220px;position:relative}
@@ -58,9 +58,9 @@ html,body{margin:0;background:var(--color-bg,var(--chip));color:var(--color-text
 .pg-fiche .c .ref{font:400 12px var(--font-ui);color:var(--color-text-muted)}
 .pg-fiche .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font:400 13px var(--font-ui)}
 .pg-fiche .kv b{font-weight:400;color:var(--color-text-muted)}
-.pg-fiche .why{padding:10px 12px;border-radius:12px;background:#fff8e6;border-left:5px solid var(--prize);font:400 13px/1.45 var(--font-ui)}
+.pg-fiche .why{padding:10px 12px;border-radius:12px;background:#fff8e6;font:400 13px/1.45 var(--font-ui)}
 .pg-fiche .why b{font-weight:400;display:block;margin-bottom:2px}
-.pg-fiche .why.mu{background:var(--color-background-secondary);border-left-color:var(--color-border-secondary);color:var(--color-text-muted)}
+.pg-fiche .why.mu{background:var(--color-background-secondary);color:var(--color-text-muted)}
 .pg-fiche .x{align-self:flex-end;background:var(--color-surface)}
 /* La photo en grand. */
 .pg-zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:30;cursor:pointer}
