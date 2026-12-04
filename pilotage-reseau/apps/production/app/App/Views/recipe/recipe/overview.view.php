@@ -43,12 +43,19 @@ $produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, 
                 <?php endif; ?>
                 <?php if ($type === 'semi'): ?>
                 <?php /* [463] Maquette C-13 : półprodukt, grupa, która robi, koszt / kg, używany w, karta produktu. */ ?>
+                <?php
+                // [463] Décision du 04.12.2026 : l'en-tête suit l'unité (sur le serveur, tous les półprodukty sont en sztuki).
+                // Une seule unité : « Koszt / szt » (ou kg, l), sans répéter l'unité par ligne ; mélange : « Koszt jednostkowy » + unité par ligne.
+                $costUnits = array_values(array_unique(array_filter(array_map(fn($r) => !empty($r['has_elements']) ? $r['unit_cost_per'] : null, $recipes ?? []))));
+                $costUnit = count($costUnits) === 1 ? $costUnits[0] : null;
+                $costHead = $costUnit ? 'Koszt / ' . $costUnit : ($costUnits ? 'Koszt jednostkowy' : 'Koszt / kg');
+                ?>
                 <table class="table table-hover align-middle" data-at-table data-semi-list>
                     <thead>
                     <tr>
                         <th style="width: 34%">Półprodukt</th>
                         <th style="width: 18%">Grupa, która robi</th>
-                        <th style="width: 14%" class="text-end">Koszt / kg</th>
+                        <th style="width: 14%" class="text-end"><?= $e($costHead) ?></th>
                         <th style="width: 16%">Używany w</th>
                         <th style="width: 18%" class="text-end"><span class="visually-hidden">Akcje</span></th>
                     </tr>
@@ -66,7 +73,7 @@ $produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, 
                                 <?php if (empty($r['has_elements'])): ?> <span class="tag-warn">receptura do uzupełnienia</span><?php endif; ?>
                                 <div class="small text-muted"><?= $e(implode(' · ', $sub)) ?></div></td>
                             <td><?= $r['group_name'] !== null ? $e($r['group_name']) : '<span class="text-muted">nie przypisano</span>' ?></td>
-                            <td class="text-end text-nowrap"><?php if ($r['unit_cost'] === null || empty($r['has_elements'])): /* sans składniki : pas de « 0,00 zł » trompeur */ ?><span class="text-muted">—</span><?php else: ?><?= $nf($r['unit_cost']) ?> zł<?php if ($r['unit_cost_per'] !== 'kg'): ?> <span class="text-muted">/ <?= $e($r['unit_cost_per']) ?></span><?php endif; ?><?php endif; ?></td>
+                            <td class="text-end text-nowrap"><?php if ($r['unit_cost'] === null || empty($r['has_elements'])): /* sans składniki : pas de « 0,00 zł » trompeur */ ?><span class="text-muted">—</span><?php else: ?><?= $nf($r['unit_cost']) ?> zł<?php if ($r['unit_cost_per'] !== $costUnit): ?> <span class="text-muted">/ <?= $e($r['unit_cost_per']) ?></span><?php endif; ?><?php endif; ?></td>
                             <td><?php if ($n): ?><span title="<?= $e($r['used_names'] ?? '') ?>"><?= $e($produkty($n)) ?></span><?php else: ?><span class="text-muted">nieużywany</span><?php endif; ?></td>
                             <td class="text-end">
                                 <div class="at-actions">
@@ -91,7 +98,7 @@ $produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, 
                     <?php endif; ?>
                     </tbody>
                 </table>
-                <p class="small text-muted mb-0">Koszt surowców partii na kg (na litr albo na sztukę, gdy półprodukt liczy się w litrach albo sztukach). « Używany w » : aktywne produkty gotowe, także przez inny półprodukt.</p>
+                <p class="small text-muted mb-0">Koszt surowców partii na jednostkę półproduktu : kg, litr albo sztuka (waga sztuki nie jest zapisana). « Używany w » : aktywne produkty gotowe, także przez inny półprodukt.</p>
                 <?php else: ?>
                 <table class="table table-hover align-middle" data-at-table>
                     <thead>
