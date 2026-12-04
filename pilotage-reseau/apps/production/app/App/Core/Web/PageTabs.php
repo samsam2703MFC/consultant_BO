@@ -141,10 +141,11 @@ final class PageTabs
             ['/products/export', 'Eksport produktów', 'bi-download'],
         ]],
         // Receptury : trois types de la même table, une barre d'onglets (la barre locale en double est retirée).
+        // [456] Une seule liste filtrée par type (/semi-products et /compositions y redirigent, voir ALIASES).
         'recipes' => ['label' => 'Receptury', 'section' => 'Produkt', 'icon' => 'bi-journal-text', 'tabs' => [
             ['/recipes', 'Produkty gotowe', 'bi-journal-text'],
-            ['/semi-products', 'Półprodukty', 'bi-diagram-2'],
-            ['/compositions', 'Kompozycje', 'bi-layers'],
+            ['/recipes?type=semi', 'Półprodukty', 'bi-diagram-2'],
+            ['/recipes?type=composition', 'Kompozycje', 'bi-layers'],
             ['/recipes/month', 'Przegląd miesiąca', 'bi-calendar2-check'],
         ]],
         // Nowe produkty : étapes (vue par défaut), liste, revue des lancements, karta technologiczna.
@@ -152,7 +153,7 @@ final class PageTabs
             ['/test-products/pipeline', 'Etapy', 'bi-kanban'],
             ['/test-products', 'Lista', 'bi-list-ul'],
             ['/test-products/new', 'Karta technologiczna', 'bi-file-earmark-text'],
-            ['/products/launches-review', 'Wprowadzenia (przegląd)', 'bi-rocket-takeoff'],
+            ['/products/launches-review', 'Wprowadzenia — przegląd miesiąca', 'bi-rocket-takeoff'],
         ]],
         'sop' => ['label' => 'Dokumentacja i SOP', 'section' => 'Produkt', 'icon' => 'bi-journal-check', 'tabs' => [
             ['/sop', 'Procedury (SOP)', 'bi-journal-check'],
@@ -282,30 +283,67 @@ final class PageTabs
         return isset($_GET['url']) ? '/' . trim((string) $_GET['url'], '/') : '/';
     }
 
-    /** Grupa strony (najdłuższe dopasowanie : ścieżka równa zakładce albo jej podstrona) albo null. */
-    public static function forPath(string $path): ?array
+    /**
+     * [456] Podstrony należące do zakładki z zapytaniem : dawne listy typów receptur (przekierowane na /recipes?type=…),
+     * których formularze i kalkulacje zostają pod starym adresem.
+     */
+    public const ALIASES = ['/semi-products' => '/recipes?type=semi', '/compositions' => '/recipes?type=composition'];
+
+    /** Zapytanie bieżącej strony (bez parametru trasy url). */
+    public static function currentQuery(): array
     {
+        $query = $_GET;
+        unset($query['url']);
+        return $query;
+    }
+
+    /**
+     * Grupa strony (najdłuższe dopasowanie : ścieżka równa zakładce albo jej podstrona) albo null. [456] Zakładka może mieć
+     * zapytanie (/recipes?type=semi) : wygrywa na swojej stronie, gdy zapytanie strony je zawiera ; ALIASES dopisują jej podstrony.
+     */
+    public static function forPath(string $path, ?array $query = null): ?array
+    {
+        $query ??= self::currentQuery();
         $best = null;
-        $bestLen = -1;
+        $bestScore = -1;
+        $active = null;
         foreach (self::GROUPS as $key => $group) {
             foreach ($group['tabs'] as $tab) {
                 if (($tab[4] ?? '') === 'blank') continue;
-                $url = $tab[0];
-                if (($path === $url || (empty($tab[3]) && str_starts_with($path, $url . '/'))) && strlen($url) > $bestLen) {
-                    $best = $key;
-                    $bestLen = strlen($url);
+                [$base, $tabQuery] = self::splitUrl($tab[0]);
+                $paths = [[$base, true]];
+                foreach (self::ALIASES as $alias => $target) if ($target === $tab[0]) $paths[] = [$alias, false];
+                foreach ($paths as [$p, $own]) {
+                    if (!($path === $p || (empty($tab[3]) && str_starts_with($path, $p . '/')))) continue;
+                    $bonus = 0;
+                    if ($own && $tabQuery) {
+                        // Zakładka z zapytaniem : tylko jej własna strona z tym samym zapytaniem.
+                        if ($path !== $p || array_diff_assoc($tabQuery, array_map('strval', array_filter($query, 'is_scalar'))) !== []) continue;
+                        $bonus = 1;
+                    }
+                    $score = strlen($p) * 2 + $bonus;
+                    if ($score > $bestScore) {
+                        $best = $key;
+                        $bestScore = $score;
+                        $active = $tab[0];
+                    }
                 }
             }
         }
         if ($best === null) return null;
         $group = self::GROUPS[$best];
-        $active = null;
-        foreach ($group['tabs'] as $tab) {
-            if (($path === $tab[0] || (empty($tab[3]) && str_starts_with($path, $tab[0] . '/'))) && strlen($tab[0]) === $bestLen) $active = $tab[0];
-        }
         $group['key'] = $best;
         $group['tabs'] = array_map(fn(array $t) => ['url' => $t[0], 'label' => $t[1], 'icon' => $t[2], 'active' => $t[0] === $active, 'blank' => ($t[4] ?? '') === 'blank'], $group['tabs']);
         return $group;
+    }
+
+    /** @return array{0: string, 1: array<string, string>} ścieżka i zapytanie adresu zakładki */
+    private static function splitUrl(string $url): array
+    {
+        $parts = explode('?', $url, 2);
+        $query = [];
+        if (isset($parts[1])) parse_str($parts[1], $query);
+        return [$parts[0], array_map('strval', $query)];
     }
 
     /** Grupy, w których zakładki przenoszą dzień strony (?date=) : ten sam dzień na każdej zakładce. */

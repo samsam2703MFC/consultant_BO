@@ -15,8 +15,13 @@ class DevProductController extends BaseController
 {
     use JsonErrors;
 
-    public function __construct(private DevProductService $dev)
-    {
+    public function __construct(
+        private DevProductService $dev,
+        private \App\Services\Product\Test\TestProductService $testProducts,
+        private \App\Services\Product\Test\TestProductTypeService $types,
+        private \App\Services\Product\Category\ProductCategoryService $categories,
+        private \App\Services\Employee\Section\ProductionSectionService $sections
+    ) {
     }
 
     public function pipeline()
@@ -27,7 +32,15 @@ class DevProductController extends BaseController
 
     public function tablet($id)
     {
-        $this->view('product/test_product/tablet', $this->dev->sheet((int) $id) + ['max_photos' => DevProductService::MAX_PHOTOS]);
+        $data = $this->dev->sheet((int) $id) + ['max_photos' => DevProductService::MAX_PHOTOS];
+        // [456] Karta nowego produktu : sekcja « Dane » (dawna strona edycji) — typ, nazwa, kategoria, dział, etykieta.
+        $data['data_row'] = $this->testProducts->getById((int) $id) ?: [];
+        $data['data_types'] = $this->types->findAll() ?: [];
+        $data['data_categories'] = $this->categories->findAll() ?: [];
+        $data['data_sections'] = $this->sections->getAll() ?: [];
+        $data['data_flash'] = $_SESSION['test_product_data'] ?? null;
+        unset($_SESSION['test_product_data']);
+        $this->view('product/test_product/tablet', $data);
     }
 
     /** Nowy produkt w rozwoju z tablicy : nazwa, grupa, data docelowa, notatki. */

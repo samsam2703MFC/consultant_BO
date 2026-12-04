@@ -44,13 +44,6 @@ class CompositionController extends BaseController
         $this->recipeService = $recipeService;
     }
 
-    public function overview()
-    {
-        $data['compositions'] = $this->recipeService->getByType(1);
-
-        $this->view("recipe/composition/overview", $data);
-    }
-
     public function newComposition()
     {
         $data['units'] = $this->unitService->getSmallUnit();
@@ -124,7 +117,7 @@ class CompositionController extends BaseController
             }, default: false);
 
             if ($success) {
-                header('Location: ' . ROOT . '/compositions');
+                header('Location: ' . ROOT . '/recipes?type=composition');
                 exit;
             }
         }

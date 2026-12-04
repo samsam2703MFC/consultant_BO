@@ -8,7 +8,7 @@
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
+                            <li class="breadcrumb-item"><a href="<?=ROOT?>/materials/all">Surowce</a></li>
                             <li class="breadcrumb-item active" aria-current="page">Surowiec
                             </li>
                         </ol>
@@ -18,8 +18,13 @@
         </div>
         <section class="section">
             <div class="card">
-                <div class="card-header">
-                    <h4 class="card-title">Edytuj materiał</h4>
+                <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                    <h4 class="card-title mb-0 me-auto">Edytuj surowiec</h4>
+                    <?php if (!empty($row['id'])): ?>
+                        <?php /* [456] Fiche matière éclatée (C-23) : prix et allergènes se modifient ailleurs — accès direct d'ici. */ ?>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/purchasing/materials/<?= (int) $row['id'] ?>"><i class="bi bi-tags"></i> Cena, historia i oferty</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/materials/all?category=<?= (int) ($row['id_category'] ?? 0) ?>&amp;allergens=<?= (int) $row['id'] ?>"><i class="bi bi-exclamation-diamond"></i> Alergeny</a>
+                    <?php endif; ?>
                 </div>
                 <div class="card-body">
 
@@ -49,7 +54,7 @@
                             $todo = [];
                             $nutrition = array_sum(array_map(fn($k) => (float) ($row[$k] ?? 0), ['energy_100g', 'fat_100g', 'carbohydrates_100g', 'proteins_100g', 'salt_100g']));
                             if ($nutrition <= 0) $todo[] = ['Wartości odżywcze (wyszukiwanie w internecie)', ROOT . '/materials/nutritional-values'];
-                            if (empty($created['allergens'])) $todo[] = ['Alergeny (jeśli są)', ROOT . '/materials/all?category=' . (int) ($row['id_category'] ?? 0)];
+                            if (empty($created['allergens'])) $todo[] = ['Alergeny (jeśli są)', ROOT . '/materials/all?category=' . (int) ($row['id_category'] ?? 0) . '&allergens=' . (int) $row['id']];
                             $todo[] = ['Nazwy na etykiety (FR, NL…)', ROOT . '/aliases'];
                             ?>
                             <div class="at-note at-note-safe mb-3" role="status">
@@ -227,7 +232,7 @@
                         <div class="row">
                             <div class="col-4"></div>
                             <div class="col-4">
-                                <div class="alert alert-danger text-center">Surowiec nie istnieje nie istnieje!</div>
+                                <div class="alert alert-danger text-center">Surowiec nie istnieje.</div>
                             </div>
                         </div>
                         <div class="row mt-4">

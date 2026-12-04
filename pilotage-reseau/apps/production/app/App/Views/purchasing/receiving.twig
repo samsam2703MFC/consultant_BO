@@ -65,6 +65,7 @@
                         <div class="rcv-nc-h"><b>{{ n.number }} · {{ n.material }}</b><span class="at-sub">{{ n.supplier }}</span><span class="kw-badge {{ n.status == 'open' ? 'bad' : 'warn' }}">{{ n.status == 'open' ? 'otwarta' : 'w toku' }}</span></div>
                         <div class="rcv-nc-d">{{ n.description }}</div>
                         <div class="at-sub">{{ n.decision }}</div>
+                        {% if can_see('/purchasing/nc') %}<a class="small" href="{{ root }}/purchasing/nc#nc-{{ n.id }}">Otwórz w rejestrze</a>{% endif %}
                         {% if n.photos|length %}<div class="rcv-ph">{% for pid in n.photos %}<a href="{{ root }}/purchasing/nc/photo/{{ pid }}" target="_blank" rel="noopener"><img src="{{ root }}/purchasing/nc/photo/{{ pid }}" alt="Zdjęcie {{ n.number }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
                     </div>
                 {% else %}

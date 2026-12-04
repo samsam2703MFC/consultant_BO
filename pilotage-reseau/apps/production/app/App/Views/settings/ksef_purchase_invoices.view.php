@@ -9,7 +9,8 @@ $root = rtrim(ROOT, '/');
     <div class="page-title">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
             <h3>Faktury zakupowe KSeF — podgląd</h3>
-            <a class="btn btn-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices"><i class="bi bi-clipboard-check"></i> Kontrola i przyjęcie faktur (Zaopatrzenie › Faktury)</a>
+            <?php /* [456] Doublon n° 10 : la visionneuse KSeF reste ici (PDF / XML) ; contrôle et import dans Zaopatrzenie › Faktury. Une action principale : la recherche. */ ?>
+            <a class="btn btn-outline-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices"><i class="bi bi-clipboard-check"></i> Kontrola i przyjęcie faktur (Zaopatrzenie › Faktury)</a>
         </div>
         <p class="text-subtitle text-muted">Dokumenty są pobierane na żywo z KSeF i nie są zapisywane w aplikacji.<?php if (!empty($manual_purchases)): ?> Dawne dostawy wpisane ręcznie : <a href="<?= ROOT ?>/purchases">archiwum (<?= (int) $manual_purchases ?>)</a>.<?php endif; ?></p>
     </div>
