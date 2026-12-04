@@ -27,6 +27,12 @@ L'humeur de Troop colore le halo derrière lui.
   Retour à Troop après 2 minutes sans geste, et à chaque question. Les humeurs sont remesurées par le serveur toutes les
   5 minutes pour les postes dont la mesure a plus d'une heure (3 à la fois, sans Claude) : l'écran ne calcule rien à
   l'ouverture.
+  **Son humeur et pourquoi** (03/12/2026) : la carte d'un agent montre « H2 · content », une phrase courte qui donne
+  la raison, et l'heure de la mesure ; si l'agent reste montré un instant (0,7 s), Troop la dit à voix haute (un autre
+  glissement coupe la voix). Une seule raison, le fait seul (« 179 références sous le stock minimum. », « On finirait à
+  98 % de l'objectif, encore 5 h d'ouverture. ») ; quand ça coince, la vraie cause. L'objectif du jour est jugé sur la
+  projection de fin de journée (réalisé + ce que les heures restantes rapportent d'habitude), pas sur le réalisé du
+  matin ; l'accueil (« on est à xx % ») reste sur le réalisé.
 - **Les positions de Troop** : au repos, après 30 secondes sans geste, il change de position toutes les 40 à 60 secondes
   (assis sur un tabouret, au téléphone, couché, zen, rêveur, il chante, lit, bâille…) ; la nuit (22 h – 6 h), il est couché
   ou dort. Après un quart d'heure sans geste, il se couche et dort. Un toucher le réveille.
@@ -89,6 +95,18 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
 - **Le module Marketing et le site public Landing**, en lecture.
 - **Les SMS** : Troop prépare le SMS, il ne part qu'après « Confirmer et
   envoyer » dans Questions.
+- **Posts Facebook et affiches** (03/12/2026) : Troop prépare un post pour une
+  Page du module Social ; il ne part qu'après confirmation dans Questions. Il peut
+  le **programmer** (une date et une heure, de 10 minutes à 90 jours) : le bouton
+  dit alors « Programmer le lundi 30/11 à 19:00 », et le post passe « Programmé »
+  dans le calendrier du siège du module Social. Une Page qui ne publie qu'en
+  néerlandais refuse un post sans texte néerlandais. Il prépare aussi une
+  **affiche A4** : l'aperçu s'affiche dans la réponse, avec « Télécharger le PDF
+  (A4) » ; rien n'est imprimé ni envoyé.
+- **Les visuels** : Troop part d'un modèle éprouvé (annonce 4:5, annonce A4,
+  produit 4:5), regarde son propre rendu et le corrige (3 essais au plus) avant de
+  le proposer ; les photos viennent du site de la marque et de la **Médiathèque de
+  l'ERP**, en lecture seulement.
 
 ## La voix et la dictée
 
@@ -106,9 +124,12 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
 
 - API Messages en flux, version `2026-10-21`, appel HTTP direct comme les
   autres appels Claude de WSB (`lib/claude.php`).
-- **Toujours le plus puissant** : `GET /v1/models` une fois par jour, le plus
-  haut de gamme (Fable > Mythos > Opus > Sonnet > Haiku, puis la version) ;
-  aujourd'hui `claude-fable-5-2`, `claude-opus-5-5` en relais.
+- **Le modèle** : celui choisi dans la roue ; Fable 5.2 depuis le 03/12/2026
+  (Sonnet 5.5 du 29/11 au 03/12), un autre choix fait ensuite dans la roue est
+  gardé. Le plafond du jour de la roue reste en place (il est atteint environ
+  4 fois plus vite qu'avec Sonnet). « Toujours le plus puissant » reste au choix :
+  `GET /v1/models` une fois par jour, le plus haut de gamme (Fable > Mythos > Opus
+  > Sonnet > Haiku, puis la version), `claude-opus-5-5` en relais.
 - **Effort automatique** (roue → Effort, actif par défaut) : rapide pour un
   bonjour ou une question simple, Extra (`xhigh`) dès qu'il y a du travail
   (chiffres, code, analyses, SMS…) ; désactivé, Extra pour tout ; les
@@ -130,7 +151,8 @@ public/trooper/voix.js                       voix (ElevenLabs ou navigateur, bou
 public/trooper/trooper-robot.js, motions.css le robot du design (v2, bouche paramétrique)
 public/trooper/manifest.webmanifest, sw.js, troop-*.png   la PWA (manifeste, service worker, icônes)
 public/trooper/api/*.php                     parler (flux), etat, questions, reglages, caractere, memoire, depots, dossier,
-                                             voix, ecoute, credit, salut, connexion
+                                             voix, ecoute, credit, salut, connexion, affiche (aperçu PNG, PDF A4)
+visuel/modeles/*.svg               les modèles des visuels (annonce 4:5, annonce A4, produit 4:5)
 src/*.php                          base, schéma, caractère, Claude, dépôts, outils, boucle, missions, voix, SMS, crédit
 bin/worker.php                     un sous-agent (ligne de commande)
 tests/e2e_trooper.php              le test de bout en bout (faux serveur Claude, SQLite, vrais processus)
