@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.30.0
+  version: 1.31.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,8 +210,8 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
-    v1.30 (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ; maquettes D1-D6) : la
-    description sous les photos des produits.
+    v1.31 (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ; maquettes D1-D6) : la
+    description sous les photos des produits — elle remplace la forme de la v1.30 (une seule lecture, une seule forme).
     - Lue au webshop (`include=webshop`, `lang_code` fr et nl) : la fiche produit écrite par le Cockpit —
       `information_1` = la description FR, `information_2` = la description NL — quand elle est remplie, sinon
       `webshop.ingredients` de la langue ; jamais le français dans la version NL ; une seule fonction choisit
@@ -219,7 +219,8 @@ info:
       la mise en page, la longue s'imprime en entier. Nettoyée : préfixe « Ingrédients: » / « Ingrediënten: »
       retiré, espaces doubles et point final en double (« g.. ») ramenés à un ; un texte qui ne redit que le nom et le
       poids (comparé sans accents ni casse) est vide ; coupée au mot à 1000 caractères.
-    - `catalogue-products` : `products[].description` `{fr: {short, long}, nl: {short, long}}` (null : rien).
+    - `catalogue-products` : `products[].description` `{fr: {short, long}, nl: {short, long}}` (null : rien) ; les
+      chaînes `description` / `descriptionNl` de la v1.30 n'existent plus (aucun écran ne les lisait).
     - Document : `products[].description` (DocProduct) dans la langue de la version — la longue dans les grandes cases
       (vedette, 1 ou 2 images, pleine page, grandes vignettes), la courte ailleurs ; null : rien à imprimer (jamais de
       français dans une version néerlandaise). Chaque page de produits (et présentation avec liste) porte `desc`, le
@@ -228,7 +229,23 @@ info:
       nommé) ; un champ absent = la valeur de la mise en page (activée ; 2 lignes en grille, 1 en liste, 5 sous la
       vedette et 2 sous les petites, 5 en grandes vignettes et tout le texte quand elles ne sont que 2, tout le texte
       sous un produit en grand ; gris chaud, Gotham Light). Un catalogue d'avant (sans `desc`) les imprime d'office.
-      Clés rangées dans un ordre fixe. Le bon de commande n'affiche pas les descriptions.
+      Clés rangées dans un ordre fixe.
+    - Document : `products[].descriptionLong` = la longue de la langue, même quand la page l'éteint ; le bon de commande
+      l'imprime sous le nom (`categories[].items[].description`, règle de la v1.30 gardée).
+    - Alerte `PRODUCT_NO_DESCRIPTION` (v1.30) gardée, calculée sur la longue de la langue : elle nomme
+      `information_1` / les ingrédients (FR) ou `information_2` / les ingrédients néerlandais (NL).
+    v1.30 (04/12/2026, Sam : « réadapter le fichier catalogue avec les nouvelles infos, et les bons de commande, sur les
+    champs information_1 et information_2 ») : la description commerciale des fiches du webshop.
+    - Lue dans TF Buddy avec le reste du produit (`…/products/available`, ligne française : ces champs n'ont pas d'alias
+      de traduction) : `information_1` = le texte français, `information_2` = le néerlandais ; sur la ligne ou sous
+      `webshop`. En texte simple (balises retirées, entités décodées, blancs resserrés) ; vide : null.
+    - `catalogue-products` (marque et boutique) : `description` et `descriptionNl` par produit.
+    - Au document : `description` de chaque produit dans la langue de la version (NL : `information_2` seul, jamais le
+      français à sa place) ; imprimée sous le nom dans les vignettes (grille, mosaïque, grandes vignettes, 2 images) et en
+      pleine page, en quelques lignes selon la place ; pas dans la liste (douze lignes par page). Nouvelle alerte
+      `PRODUCT_NO_DESCRIPTION` quand une partie seulement des produits cochés en a une (le catalogue s'imprimerait inégal).
+    - Au bon de commande : `categories[].items[].description` (même règle de langue), imprimée en petit sous le nom ; la
+      ligne grandit d'autant, la répartition sur les feuilles en tient compte.
     v1.29 (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API » ; « le catalogue
     doit s'adapter au nombre de pages des catégories cochées, par paire, car c'est comme ça que ça s'imprime ») :
     - **En direct** : les produits, gammes, boutiques, promotions et remises programmées sont relus dans l'ERP à chaque
@@ -1455,6 +1472,8 @@ components:
                             priceCents: { type: [integer, 'null'], description: Prix du webshop de la boutique (à défaut son prix au comptoir). }
                             shopPriceCents: { type: [integer, 'null'], description: Prix au comptoir (pour signaler un écart). }
                             availability: { $ref: '#/components/schemas/Availability' }
+                            description: { type: [string, 'null'], description: "v1.30 — Description française du webshop (information_1) ; null : vide." }
+                            descriptionNl: { type: [string, 'null'], description: "v1.30 — Description néerlandaise du webshop (information_2) ; null : vide." }
                       offers: { type: array, items: { $ref: '#/components/schemas/Offer' } }
                       offersError: { type: [string, 'null'] }
                       gammesError: { type: [string, 'null'], description: v1.28 }
@@ -1531,7 +1550,7 @@ components:
             properties:
               title: { type: string }
               pages: { type: array, items: { type: integer } }
-              items: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string }, format: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, promo: { type: [object, 'null'] }, currency: { type: string } } } }
+              items: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string }, format: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, promo: { type: [object, 'null'] }, currency: { type: string }, description: { type: [string, 'null'], description: 'v1.30 — description du webshop dans la langue du bon (information_1 FR, information_2 NL) ; null : rien sous le nom.' } } } }
               footer: { type: [string, 'null'] }
               delay: { type: [object, 'null'], properties: { hours: { type: integer }, text: { type: string }, source: { type: string, enum: [catalogue, boutique] } } }
         offers: { type: array, items: { type: object, properties: { id: { type: string }, type: { type: string }, name: { type: string }, badge: { type: string }, deal: { type: [string, 'null'] }, contents: { type: string }, period: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, currency: { type: string }, pages: { type: array, items: { type: integer } } } } }
@@ -1866,7 +1885,7 @@ components:
               priceDiffers: { type: array, items: { type: integer }, description: Boutiques qui ont un autre prix. }
               description:
                 type: object
-                description: 'v1.30 — La description sous la photo, courte et longue, en FR et en NL (null : rien à imprimer).'
+                description: 'v1.31 — La description sous la photo, courte et longue, en FR et en NL (null : rien à imprimer).'
                 properties:
                   fr: { type: object, properties: { short: { type: [string, 'null'] }, long: { type: [string, 'null'] } } }
                   nl: { type: object, properties: { short: { type: [string, 'null'] }, long: { type: [string, 'null'] } } }
@@ -1932,7 +1951,8 @@ components:
         currency: { type: string, const: EUR }
         weightGrams: { type: [integer, 'null'], description: "v1.7 — Poids d'une pièce (single_weight de l'ERP, sinon celui du nom « 400 g ») ; null : pas saisi (alerte PRODUCT_NO_WEIGHT)." }
         allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' }, description: "v1.7 — Les allergènes de la recette (grouped_allergens de l'ERP), dans l'ordre de l'annexe II du règlement UE 1169/2011 ; les traces ne sont pas reprises." }
-        description: { type: [string, 'null'], description: "v1.30 — La description sous la photo, dans la langue de la version (information_1 en FR, information_2 en NL, sinon les ingrédients du webshop de la langue, nettoyés) : la longue dans une grande case, la courte ailleurs ; null : rien à imprimer, ou éteinte sur la page." }
+        description: { type: [string, 'null'], description: "v1.31 — La description sous la photo, dans la langue de la version (information_1 en FR, information_2 en NL, sinon les ingrédients du webshop de la langue, nettoyés) : la longue dans une grande case, la courte ailleurs ; null : rien à imprimer, ou éteinte sur la page." }
+        descriptionLong: { type: [string, 'null'], description: "v1.31 — La description longue de la langue de la version, même quand la page l'éteint : celle du bon de commande ; null : aucune." }
     Allergen:
       type: string
       enum: [gluten, crustaces, oeufs, poisson, arachides, soja, lait, fruits_coque, celeri, moutarde, sesame, sulfites, lupin, mollusques]

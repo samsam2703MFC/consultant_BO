@@ -4644,6 +4644,14 @@ final class CatalogueService
             $warnings[] = ['code' => 'PRODUCT_NO_WEIGHT', 'message' => sprintf('%d produit%s sans poids : %s%s — à saisir dans l’ERP (« Poids d’une pièce »), il s’imprime à côté du prix.',
                 count($sansPoids), count($sansPoids) > 1 ? 's' : '', implode(', ', array_slice($sansPoids, 0, 6)), count($sansPoids) > 6 ? '…' : '')];
         }
+        // La description (04/12/2026) : un catalogue où certains produits en ont une et d'autres pas s'imprime inégal ; dit,
+        // avec le champ de TF Buddy à remplir. Aucun produit décrit : rien à dire (les cases restent comme avant).
+        $sansDescription = array_values(array_map(static fn (array $p): string => $p['name'], array_filter($chosen, static fn (array $p): bool => ($p['_desc']['long'] ?? null) === null)));
+        if ($sansDescription !== [] && count($sansDescription) < count($chosen)) {
+            $warnings[] = ['code' => 'PRODUCT_NO_DESCRIPTION', 'message' => sprintf('%d produit%s sans description %s : %s%s — à saisir dans TF Buddy (%s), elle s’imprime sous la photo.',
+                count($sansDescription), count($sansDescription) > 1 ? 's' : '', $lang === 'nl' ? 'néerlandaise' : 'française',
+                implode(', ', array_slice($sansDescription, 0, 6)), count($sansDescription) > 6 ? '…' : '', $lang === 'nl' ? 'information_2, ou les ingrédients en néerlandais' : 'information_1, ou les ingrédients')];
+        }
         // Les allergènes des produits du catalogue, dans l'ordre de l'annexe II : leur légende à l'avant-dernière page.
         $allergensUsed = array_values(array_intersect(\Marketing\Support\Allergens::CODES, array_merge([], ...array_map(static fn (array $p): array => $p['allergens'], $chosen))));
 
@@ -4748,6 +4756,8 @@ final class CatalogueService
                 if (!isset($item['offer']) && array_key_exists('description', $one)) {
                     $texts = $item['_desc'] ?? [];
                     $one['description'] = $desc['on'] ? ($texts[self::descBig($layout, $position) ? 'long' : 'short'] ?? null) : null;
+                    // La longue, quel que soit le réglage de la page : celle du bon de commande (une ligne sous le nom).
+                    $one['descriptionLong'] = $texts['long'] ?? null;
                 }
                 $out[] = $one;
             }

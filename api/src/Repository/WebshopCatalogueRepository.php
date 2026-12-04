@@ -269,9 +269,14 @@ final class WebshopCatalogueRepository
     /**
      * Les produits du webshop d'une boutique (identifiant de caisse ERP).
      *
+     * La description (04/12/2026) : `information_1` (français) / `information_2` (néerlandais) de la fiche produit, sinon
+     * les ingrédients du webshop lus dans la langue (`ProductDescription::pick`) ; vide : null — jamais le français à la
+     * place du néerlandais.
+     *
      * @return array{products: list<array{id:int, name:string, nameNl:string, image:?string, categoryId:?int,
      *               categoryName:string, categoryNameNl:string, groupId:?int, gammes:list<int>,
-     *               webPrice:?float, shopPrice:?float}>, error: ?string, readAt: ?string}
+     *               webPrice:?float, shopPrice:?float,
+     *               description: array{fr: array{short:?string, long:?string}, nl: array{short:?string, long:?string}}}>, error: ?string, readAt: ?string}
      */
     public function products(int $erpShopId): array
     {

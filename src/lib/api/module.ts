@@ -3307,6 +3307,8 @@ export interface CatalogueDocProduct {
    * fiche produit, sinon les ingrédients du webshop de la langue, nettoyés ; null : rien à imprimer (ou éteinte sur la page).
    */
   description?: string | null
+  /** La description longue de la langue, même quand la page l'éteint (v1.31) : celle du bon de commande. */
+  descriptionLong?: string | null
 }
 
 /** Une case d'une page de produits : un produit, ou la vignette d'une promotion. */
@@ -3975,6 +3977,8 @@ export interface OrderFormItem {
   /** La remise programmée qui barre le prix, et sa période (« du 23/11 au 25/12 »). */
   promo: { label: string; period: string | null } | null
   currency: 'EUR'
+  /** La description du webshop dans la langue du bon (`information_1` FR, `information_2` NL) ; null : rien sous le nom. */
+  description?: string | null
 }
 
 /** Une catégorie : les pages produits du catalogue au même titre (« Noël — Bûches », pages 3 et 4). */

@@ -5359,6 +5359,11 @@ check('descriptions : lues au webshop en FR et en NL, une boutique complète l�
         && ($prods[13]['description']['fr']['short'] ?? null) === 'Brioche au beurre, sucre perlé.' && ($prods[13]['description']['nl'] ?? []) === ['short' => null, 'long' => null]
         && ($prods[14]['description'] ?? null) === ['fr' => ['short' => 'Au miel et à la cannelle.', 'long' => 'Au miel et à la cannelle.'], 'nl' => ['short' => 'Met honing en kaneel.', 'long' => 'Met honing en kaneel.']],
     json_encode(array_map(static fn (array $p): mixed => $p['description'] ?? null, $prods), JSON_UNESCAPED_UNICODE));
+check('descriptions : information_1 / information_2 sur la ligne ou sous `webshop`, en HTML : texte simple, le premier rempli ; des blancs seuls = rien (jamais le français pour le néerlandais)',
+    \Marketing\Support\ProductDescription::pick(['information_1' => "<p>Bûche au praliné maison,</p><p>finie en boutique.</p>", 'webshop' => ['information_1' => '']], 'Bûche praliné', 'fr') === ['short' => 'Bûche au praliné maison, finie en boutique.', 'long' => 'Bûche au praliné maison, finie en boutique.']
+        && \Marketing\Support\ProductDescription::pick(['information_2' => 'Stronk met  huisgemaakte praliné,<br>in de winkel afgewerkt. '], 'Pralinéstronk', 'nl') === ['short' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.', 'long' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['information_1' => 'Brioche au beurre, cuite en boutique.', 'information_2' => '  ']], 'Kerstbrood 500 g', 'nl') === ['short' => null, 'long' => null]
+        && \Marketing\Support\ProductDescription::pick(['information_1' => 'Brioche &amp; beurre'], 'X', 'fr')['long'] === 'Brioche & beurre');
 // Les familles du catalogue du Marketing dont aucun produit n'est sur le webshop (26/11/2026, « je ne vois pas toutes
 // les catégories ») : nommées à part, avec leur nombre de produits ; une famille dont un produit est au webshop n'y est pas.
 $pdo->exec("DELETE FROM mar_offer_item WHERE sku_ref IN ('erp-11', 'erp-990011', 'erp-990012', 'erp-990013')");
@@ -5525,6 +5530,33 @@ check('catalogues : version d\'une boutique — SES produits, SES prix, en néer
         && (end($pB)['qrUrl'] ?? '') === 'https://webshop.test/?shop=9105' && (end($pB)['shop']['address'] ?? '') === 'Rue de Corbais 3, 1435 Corbais'
         && (end($pB)['shop']['hours'] ?? '') === '7u30–19u00' && in_array('PRODUCT_NOT_SOLD', array_column($docB['body']['data']['warnings'] ?? [], 'code'), true),
     json_encode([$docB['body']['error'] ?? null, $pB]));
+// La description au document, dans la langue de la version (04/12/2026), et au bon de commande composé dessus.
+$descFr = array_column(array_merge(...array_map(static fn (array $p): array => $p['products'] ?? [], $pages)), 'description', 'id');
+$descNl = array_column($tous, 'description', 'id');
+$avertDesc = array_column($doc['body']['data']['warnings'] ?? [], 'message', 'code');
+$avertDescNl = array_column($docB['body']['data']['warnings'] ?? [], 'message', 'code');
+check('catalogues : document — la description du webshop sous le nom, dans la langue de la version ; un catalogue mêlé le dit (PRODUCT_NO_DESCRIPTION)',
+    ($descFr[11] ?? null) === 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.' && array_key_exists(12, $descFr) && $descFr[12] === null
+        && ($descNl[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $descNl) && $descNl[13] === null
+        && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'Bûche glacée vanille') && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_1')
+        && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'néerlandaise') && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_2'),
+    json_encode([$descFr, $descNl, $avertDesc['PRODUCT_NO_DESCRIPTION'] ?? null, $avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? null], JSON_UNESCAPED_UNICODE));
+$bonDesc = \Marketing\Service\CatalogueOrderFormService::compose($docB['body']['data'] ?? [], [], null, 'nl');
+$lignesDesc = array_column(array_merge(...array_map(static fn (array $c): array => $c['items'], $bonDesc['categories'] ?? [])), 'description', 'id');
+check('bon de commande : la description longue du produit, dans la langue du bon ; vide : null',
+    ($lignesDesc[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $lignesDesc) && $lignesDesc[13] === null,
+    json_encode($lignesDesc, JSON_UNESCAPED_UNICODE));
+// Une page qui éteint la description (réglage `desc.on`) : le bon la garde (`descriptionLong`).
+$docEteint = $docB['body']['data'] ?? [];
+foreach ($docEteint['pages'] ?? [] as $pi => $pg) {
+    foreach ($pg['products'] ?? [] as $qi => $it) {
+        $docEteint['pages'][$pi]['products'][$qi]['description'] = null;
+    }
+}
+$lignesEteint = array_column(array_merge(...array_map(static fn (array $c): array => $c['items'], \Marketing\Service\CatalogueOrderFormService::compose($docEteint, [], null, 'nl')['categories'] ?? [])), 'description', 'id');
+check('bon de commande : la description longue même quand la page du catalogue l’éteint (descriptionLong du document)',
+    ($lignesEteint[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $lignesEteint) && $lignesEteint[13] === null && array_filter($tous, static fn (array $it): bool => ($it['kind'] ?? 'product') !== 'offer' && !array_key_exists('descriptionLong', $it)) === [],
+    json_encode($lignesEteint, JSON_UNESCAPED_UNICODE));
 check('catalogues : document — boutique hors du catalogue, langue ou paramètre inconnus (422)',
     call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['shopId' => '999999'])['status'] === 422
         && call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['lang' => 'de'])['status'] === 422
@@ -5537,7 +5569,7 @@ check('descriptions : catalogue d’avant — activées d’office, réglage de 
     ($pages[2]['desc'] ?? null) === ['on' => true, 'lines' => 2, 'linesBig' => 5, 'size' => 2.7, 'sizeBig' => 3.4, 'color' => 'gris', 'colorHex' => '#7A736A', 'font' => 'light']
         && $descOf($pages[2]) === [12 => null, 11 => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.']
         && ($descOf($pages[3])[13] ?? null) === 'Brioche au beurre, sucre perlé.'
-        && array_slice(array_keys($pages[2]['products'][1] ?? []), -3) === ['weightGrams', 'allergens', 'description']
+        && array_slice(array_keys($pages[2]['products'][1] ?? []), -4) === ['weightGrams', 'allergens', 'description', 'descriptionLong']
         && !array_key_exists('_desc', $pages[2]['products'][1] ?? [])
         && ($pages[3]['desc']['lines'] ?? 0) === 2 && ($pages[3]['layout'] ?? '') === 'grille',
     json_encode([$pages[2]['desc'] ?? null, $descOf($pages[2]), $descOf($pages[3]), array_keys($pages[2]['products'][1] ?? [])], JSON_UNESCAPED_UNICODE));
@@ -7650,7 +7682,7 @@ check('bon de commande (version générale) : la catégorie = les pages du catal
 check('bon de commande : les clés dans un ordre fixe (bon, catégorie, ligne, offre)',
     array_keys($b) === ['catalogue', 'version', 'charter', 'qr', 'categories', 'offers', 'counts', 'pages', 'conditions', 'labels', 'warnings']
         && array_keys($cat500 ?? []) === ['title', 'pages', 'items', 'footer', 'delay']
-        && array_keys($lb[11] ?? []) === ['id', 'name', 'format', 'priceCents', 'oldPriceCents', 'promo', 'currency']
+        && array_keys($lb[11] ?? []) === ['id', 'name', 'format', 'priceCents', 'oldPriceCents', 'promo', 'currency', 'description']
         && array_keys($offreBon) === ['id', 'type', 'name', 'badge', 'deal', 'contents', 'period', 'priceCents', 'oldPriceCents', 'currency', 'pages']
         && array_keys($b['qr'] ?? []) === ['url', 'host', 'label', 'sub'] && ($b['labels']['title'] ?? '') === 'Bon de commande',
     json_encode(array_keys($b)));

@@ -1054,6 +1054,7 @@ const WARNING_HELP: Record<string, { title: string; go?: { label: string; step: 
   PRODUCT_NO_PRICE: { title: 'Un produit sans prix', go: { label: 'Produits', step: 2 } },
   PRODUCT_NOT_SOLD: { title: 'Un produit absent d’un webshop', go: { label: 'Produits', step: 2 } },
   PRODUCT_NO_WEIGHT: { title: 'Des produits sans poids (ERP)' },
+  PRODUCT_NO_DESCRIPTION: { title: 'Des produits sans description (TF Buddy)' },
   WEBSHOP_UNREADABLE: { title: 'Webshop illisible' },
   SHOP_ADDRESS_MISSING: { title: 'Adresse de la boutique inconnue', go: 'back' },
   WEBSHOP_URL_UNKNOWN: { title: 'Adresse du webshop inconnue : pas de QR', go: 'back' },

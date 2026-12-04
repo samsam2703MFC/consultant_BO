@@ -39,10 +39,16 @@ final class ProductDescription
     public static function pick(array $row, string $name, string $lang = 'fr'): array
     {
         $web = is_array($row['webshop'] ?? null) ? $row['webshop'] : [];
+        // Sous `webshop` ou sur la ligne (TF Buddy rend `information_1/2` aux deux endroits selon l'appel) : le premier rempli.
         $field = static function (string $key) use ($row, $web, $name): ?string {
-            $v = $web[$key] ?? $row[$key] ?? null;
+            foreach ([$web[$key] ?? null, $row[$key] ?? null] as $v) {
+                $t = is_string($v) ? self::clean($v, $name) : null;
+                if ($t !== null) {
+                    return $t;
+                }
+            }
 
-            return is_string($v) ? self::clean($v, $name) : null;
+            return null;
         };
         $text = $field($lang === 'nl' ? 'information_2' : 'information_1') ?? $field('ingredients');
 
@@ -52,7 +58,9 @@ final class ProductDescription
     /** Le texte nettoyé ; null quand il est vide ou ne redit que le nom et le poids du produit. */
     public static function clean(string $text, string $name = ''): ?string
     {
-        $t = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Les fins de paragraphe et de ligne en HTML séparent des mots : une espace à leur place avant de retirer les balises.
+        $t = (string) preg_replace('#<\s*(br|/p|/div|/li)\b[^>]*>#i', ' ', $text);
+        $t = html_entity_decode(strip_tags($t), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $t = (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', $t);
         $t = trim($t);
         // Le préfixe : « Ingrédients: », « Ingrédients : », « Ingrediënten: », « Ingredients - ».
