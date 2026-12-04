@@ -472,6 +472,12 @@ $P = pdtPeriode(['id' => 8, 'name' => 'Fêtes', 'is_recurring' => 1, 'from_md' =
 $t = $texteDoc(pdtCorpsPeriode($P, [$quiche, $pain, ['name' => 'Bouteille 50 cl', 'category_name' => 'Boissons', 'portion_price_gross' => '0.00', 'portions' => []]], true));
 verifie('période : sans les produits sans prix, et leur nombre', !str_contains($t, 'Bouteille') && !str_contains($t, 'sans prix') && str_contains($t, 'Produits du magasin 2') && str_contains($t, 'Pain gris'), $t);
 verifie('période : aucune ligne à un prix, dit comme tel', str_contains($texteDoc(pdtCorpsPeriode($P, [], false)), 'Aucun produit du magasin avec un prix'));
+// Vu en passant (décisions de l'audit, 12) : un produit à portions a son prix entier d'abord, puis ses portions actives
+// (l'original de la période ne donne que « Quiche Lorraine 24,90 € ») ; sans prix entier, ses portions seules.
+$quicheX = $quiche; $quicheX['portions'][] = ['id' => 9, 'label' => '1/8', 'is_active' => 0, 'shop_price_gross' => '3.60'];
+$t = $texteDoc(pdtCorpsPeriode($P, [$quicheX, $flan], false));
+verifie('période : le prix entier d’une quiche, puis 1/2 et 1/4 (la portion inactive non)', str_contains($t, 'Quiche Lorraine 24,90 € · 1/2 13,90 € · 1/4 7,10 €') && !str_contains($t, '3,60'), $t);
+verifie('période : sans prix entier, les portions seules', str_contains($t, 'Flan Breton 1/8 3,20 €'), $t);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

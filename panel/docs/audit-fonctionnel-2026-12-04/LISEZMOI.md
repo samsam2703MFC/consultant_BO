@@ -86,39 +86,46 @@ Les sections « Différent » et « Confort » des sept rapports. Une ligne par 
 
 Les « pas fait » des parts 1 (point 8), 3 (D6) et 6 (D3, D4) sont faits par la part 2 : l'en-tête commun des
 documents (`doc_magasin.php`) et la pièce composée complète (`facDocFacture`). Il reste :
-- **Réclamation produit, le maximum** (part 6, D7) : l'écran ne le montre pas. Le serveur refuse au-delà du livré et
-  dit « au plus N ». L'afficher avant demande de relire la livraison quand le produit est choisi.
 - **Assistance, un fichier par envoi** (part 7, C2) : gardé. L'écran prend plusieurs fichiers et les envoie l'un après
   l'autre ; une seule requête porterait jusqu'à 60 Mo.
 
 **Mon équipe écrit avec le compte du magasin seul** (part 7). Un magasin sans compte TF Buddy connecté ne peut plus
 modifier son planning depuis le cockpit.
 
-### À décider
+## Les points à décider (04/12/2026)
 
-| Part | Point | Le choix |
-|---|---|---|
-| 1 | 4 bis | Un lien « ventes du mois corrigées plus tard » au Mois. Il faut que Caisse accepte ce filtre. |
-| 1 | 5 bis | Demander les textes de TF Buddy en français (`Accept-Language: fr`) : cela change toutes les lectures. |
-| 1 | 10 | Le lien vers les Corrections du Jour : toujours, ou seulement s'il y en a (aujourd'hui). |
-| 1 | 15 | Garder le jour et le mois choisis au rechargement de la page. |
-| 2 | D6 | Émises liste aussi les particuliers. Le panel ne montre que les entreprises ; le récapitulatif de TF Buddy compte les deux. Filtrer, ou ajouter un choix entreprises / particuliers. |
-| 3 | D5 | La quantité d'un produit à la pièce : 3 décimales comme le panel, ou un entier. |
-| 4 | 5 | Le délai de paiement d'une entreprise part encore par `/clients/{id}` : aucune autre route connue. |
-| 4 | 8 | Modifier une offre : envoyer `null` pour l'adresse et les frais, comme à la création. Pas essayé sur TF Buddy. |
-| 5 | D3 bis | Le détail des pertes (raisons, employés, heures) : ouvrir l'original de TF Buddy par défaut, ou le recomposer. |
-| 5 | C1 | Le planogramme (CSV) : le télécharger au lieu de l'ouvrir dans la visionneuse. |
-| 5 | C4 | Pertes s'ouvre sur « Ce mois » ; le panel sur « Aujourd'hui ». |
-| 5 | C5 | L'original du PDF de plusieurs périodes (une lecture en POST vers TF Buddy). |
-| 6 | D11 | La demande d'achat globale du panel (`material-requisitions`) : le dashboard passe par fournisseur. |
-| 6 | D13 | Réclamation produit : `finalize-export` est toujours appelé. À confirmer avec TF Buddy. |
-| 7 | D5 | Proposer un relevé de concurrent vide (écarté exprès au lot 4). |
-| 7 | C3 | Le nom du PDF des redevances : celui de TF Buddy, ou le nôtre en français. |
-| 7 | C4 | La date d'un frais : bornée à l'an prochain. Plus loin ? |
+Sam : « ok fais tous les points à décider ». Chacun a sa maquette avant / après, l'option retenue et, s'il est codé, la
+capture du code : `panel/docs/maquettes/decisions-audit/<NN>-<sujet>/` (`planche.png`, `NOTE.md`, `code.png`). Les
+points 18 à 20 sont les restes ci-dessus.
 
-Signalé en passant, pas corrigé :
-- Le « Livrer à » des demandes d'achat imprime l'adresse de facturation (`achats.php`, PDF de la demande).
-- Payonic (moyen de paiement 7) s'affiche « autre (7) » dans Tickets.
+| N° | Part | Point | Retenu |
+|---|---|---|---|
+| 01 | 1 | Ventes du mois corrigées plus tard | Lien au Mois, s'il y en a ; Caisse filtrée sur ces corrections |
+| 02 | 1 | Langue des messages de TF Buddy | `Accept-Language: fr` sur les lectures (GET) seules : « Token nieprawidłowy » devient « Token invalide » |
+| 03 | 1 | Lien du Jour vers les Corrections | Gardé : seulement s'il y en a |
+| 04 | 1 | Jour et mois au rechargement | Dans l'adresse (`rj`, `rm`), seulement s'ils diffèrent d'aujourd'hui |
+| 05 | 2 | Émises et particuliers | Les entreprises seules, comme le panel ; une ligne grise compte les particuliers |
+| 06 | 3 | Quantité d'un produit à la pièce | Gardé : un entier (479 produits sur 488 non divisibles au magasin 3) |
+| 07 | 4 | Délai de paiement d'une entreprise | Montré, plus écrit : il se choisit à chaque facture différée, aucune route ne le prend |
+| 08 | 4 | Offre en retrait modifiée | Gardé : `''` et 0 (ni le panel ni la spécification n'envoient `null`) |
+| 09 | 5 | Détail des pertes | L'original de TF Buddy par défaut, « Notre version » à côté |
+| 10 | 5 | Planogramme (CSV) | Téléchargé sous son nom ; tout CSV se télécharge |
+| 11 | 5 | Pertes à l'ouverture | Gardé : « Ce mois » (TF Buddy ne compte pas les ventes du dernier jour d'une période) |
+| 12 | 5 | Original du PDF de plusieurs périodes | Pas ajouté : TF Buddy le fait sans le magasin, donc sans prix. Le prix entier des quiches corrigé dans le nôtre |
+| 13 | 6 | Demande d'achat globale | Les commandes clients (`order_by_client`) dans le besoin ; la demande globale reste en maquette |
+| 14 | 6 | `finalize-export` | Plus appelé pour une réclamation produit (le panel et la spécification le réservent au hors produit) |
+| 15 | 7 | Relevé de concurrent vide | Gardé : la recopie seule |
+| 16 | 7 | Nom du PDF des redevances | `Redevances_<n°>.pdf`, comme nos autres pièces |
+| 17 | 7 | Date d'un frais | Bornée à l'an prochain, le refus dit la date limite |
+| 18 | 6 | Maximum d'une réclamation | « au plus N » sous « Combien » (lecture `GET /fournisseurs/reclamation/plafond`) |
+| 19 | 6 | « Livrer à » du bon de commande | La rue du magasin ; l'adresse de facturation dans son encadré |
+| 20 | 3 | Payonic | Nommé, avec son total au résumé du jour |
+
+À dire à TF Buddy :
+- `/products/waste` ne compte pas les ventes du dernier jour de la période (un jour seul : 0 vendu).
+- Le PDF groupé de plusieurs périodes ignore le magasin : « Pas de prix » partout.
+- `/shops/{s}/products/{p}/waste` répond 500.
+- Leurs messages arrivent en polonais sans `Accept-Language` ; les erreurs de validation restent en polonais avec `fr`.
 
 ## À vérifier après la mise en ligne
 

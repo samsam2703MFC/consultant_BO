@@ -377,8 +377,10 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
                 if ($y['supplier'] !== (int) $x[1]) { continue; }
                 $i = $inv[$y['id']] ?? ['current_quantity' => 0, 'minimum_quantity_per_day' => 0];
                 $mini = (float) $i['minimum_quantity_per_day'] * $j; $conso = round($mini * $v, 3);
+                // Les commandes des clients (`order_by_client`, 04/12/2026, décision 13 de l'audit) : comptées dans le besoin, comme TF Buddy.
+                $clients = [211 => 3.0, 221 => 60.0][$y['id']] ?? 0.0;
                 $L[] = ['id_material' => $y['id'], 'material_name' => $y['name'], 'category_name' => $y['category_name'], 'in_stock_quantity' => $i['current_quantity'], 'forecasted_usage' => $conso,
-                    'minimum_quantity' => $mini, 'qty_to_order' => max(0, round($conso - (float) $i['current_quantity'], 3)), 'unit_name' => $y['unit_name'], 'id_unit' => $y['id_unit'],
+                    'minimum_quantity' => $mini, 'order_by_client' => $clients, 'qty_to_order' => max(0, round($conso + $clients - (float) $i['current_quantity'], 3)), 'unit_name' => $y['unit_name'], 'id_unit' => $y['id_unit'],
                     'supplier_sku' => $y['sku'], 'catalog_position_id' => 7000 + $y['id'], 'base_unit_price_net' => $y['base_unit_price_net'], 'vat_rate' => $y['vat_rate'],
                     'default_pack' => ['package_size_in_base_unit' => $y['pack'], 'pack_price_net' => round($y['base_unit_price_net'] * $y['pack'], 2)],
                     // Lot 4 (§22) : la crème en stock limité chez SLFood (2 colis), le mascarpone qu'il ne propose plus.

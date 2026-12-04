@@ -27,6 +27,10 @@
   // Les trois pages Achats du rail (03/12/2026, achats.js) ; Réclamations › Hors produit est aussi de ce module.
   const ACH_VUES = ['matieres', 'cmdfour', 'stock'];
   const PD_ONGLETS = ['tarifs', 'caisse', 'periodes', 'stock', 'pertes'];
+  // Rapports : le jour (?rj=) et le mois (?rm=) choisis, gardés dans l'adresse (décision 04 de l'audit du 04/12/2026,
+  // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
+  const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
+  const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
@@ -38,6 +42,7 @@
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
     caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -361,6 +366,8 @@
     if (S.vue === 'caisse' && S.caiOng) { u.searchParams.set('ca', S.caiOng); } else { u.searchParams.delete('ca'); }
     if (S.vue === 'factures' && S.facOng) { u.searchParams.set('fa', S.facOng); } else { u.searchParams.delete('fa'); }
     if (S.vue === 'rapports' && S.rptOng) { u.searchParams.set('rp', S.rptOng); } else { u.searchParams.delete('rp'); }
+    if (S.vue === 'rapports' && S.rptJ) { u.searchParams.set('rj', S.rptJ); } else { u.searchParams.delete('rj'); }
+    if (S.vue === 'rapports' && S.rptM) { u.searchParams.set('rm', S.rptM); } else { u.searchParams.delete('rm'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
@@ -8138,9 +8145,11 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
-    const i = S.intention; S.intention = null;
+    // Le jour ou le mois de l'adresse (?rj=, ?rm=) au premier montage ; puis le module dit son choix (`onChoix`, décision 04).
+    const i = S.intention || S.rptDepart; S.intention = null; S.rptDepart = null;
     const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i, aller: allerVers,
-      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
+      onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } },
+      onChoix: c => { if (S.vue === 'rapports' && (S.rptJ !== c.rj || S.rptM !== c.rm)) { S.rptJ = c.rj; S.rptM = c.rm; urlMaj(); } } });
     p.replaceWith(el);
   }
   /** Boutique en ligne (03/12/2026, module 9 du transfert) : l'élément du module (boutique.js), gardé d'un rendu à l'autre.
@@ -11017,8 +11026,31 @@
     if (!m) { return 'Choisir le produit'; }
     if (!rcLivraison(F, R)) { return rcLivraisons(F, m).length ? 'Choisir la livraison' : 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
     if (!rcQte(R)) { return 'Indiquer combien'; }
+    const P = rcPlafond(F, R);
+    if (P && rcQte(R) > P.plafond + 1e-9) { return 'Au plus ' + rcQ2(P.plafond) + (P.unite ? ' ' + esc(P.unite) : ''); }
     if (!R.motif) { return 'Choisir le problème'; }
     return '';
+  }
+  /** Ce qu'on peut réclamer de ce produit sur cette livraison, avant l'envoi (décision du 04/12/2026, audit part 6, D7 : le
+   * panel TF Buddy affiche « (max. X l) ») : GET /fournisseurs/reclamation/plafond, la lecture même du refus du serveur
+   * (rcLigneLivree), une fois par livraison et par produit. Rien tant que le produit et la livraison ne sont pas choisis. */
+  function rcPlafond(F, R) {
+    const m = F ? rcMatiere(F, R) : null, l = m ? rcLivraison(F, R) : null;
+    if (!m || !l) { return null; }
+    const cle = 'rcp|' + S.shop + '|' + l.id + '|' + m.id;
+    if (!S.aux[cle] && !S.err[cle]) { lireAux(cle, '/fournisseurs/reclamation/plafond?' + new URLSearchParams({ shop: S.shop, livraison: l.id, matiere: m.id }).toString()); }
+    const P = S.aux[cle];
+    return P && P.ok && P.plafond != null ? P : null;
+  }
+  const rcQ2 = n => nf(n, n % 1 ? 2 : 0);
+  /** « au plus 24 l, le livré (2 colis de 12 l) » en gris ; au-delà, en bordeaux. */
+  function rcMaxTexte(F, R) {
+    const P = rcPlafond(F, R); if (!P) { return ''; }
+    const m = rcMatiere(F, R), u = P.unite || (m && m.unite) || '', us = u ? ' ' + esc(u) : '', q = rcQte(R);
+    const colis = P.colis > 0 ? ` (${rcQ2(P.colis)} colis de ${rcQ2(P.taille)}${us})` : '';
+    return q != null && q > P.plafond + 1e-9
+      ? `<span class="ko">Au plus ${rcQ2(P.plafond)}${us} : la quantité ${P.livre ? 'livrée' : 'commandée'}${colis}.</span>`
+      : `au plus ${rcQ2(P.plafond)}${us}, ${P.livre ? 'le livré' : 'le commandé'}${colis}`;
   }
   function rcValeur(F, R) {
     const m = F ? rcMatiere(F, R) : null, q = rcQte(R);
@@ -11101,7 +11133,7 @@
     h += '</div>';
     // 3. Combien.
     const mu = F ? rcMatiere(F, R) : null;
-    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div></div>`;
+    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
     // 4. Le problème.
     const motifs = F && F.motifs && F.motifs.length ? F.motifs : Object.keys(RC_MOTIFS).map(k => ({ code: k, nom: RC_MOTIFS[k] }));
     h += `<div class="rc-champ"><label>Le problème</label><div class="rc-puces">${motifs.map(x => `<button data-rcmotif="${esc(x.code)}" class="${R.motif === x.code ? 'on' : ''}">${esc(RC_MOTIFS[x.code] || x.nom)}</button>`).join('')}</div></div>`;
@@ -11150,6 +11182,7 @@
   function rcMajEnvoi() {
     const R = rcForm(), F = rcRefs();
     const v = document.getElementById('rc-valeur'); if (v) { v.innerHTML = rcValeur(F, R); }
+    const x = document.getElementById('rc-max'); if (x) { x.innerHTML = F ? rcMaxTexte(F, R) : ''; }
     const b = document.getElementById('rc-envoyer'); if (b) { b.outerHTML = rcBoutonEnvoi(F, R); }
   }
 
