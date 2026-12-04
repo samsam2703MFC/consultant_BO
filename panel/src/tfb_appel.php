@@ -161,6 +161,18 @@ function tfaEcrireMagasin(string $methode, string $chemin, array $corps, int $ti
     return [$ok, $r];
 }
 
+/**
+ * Le compte TF Buddy du magasin, et le bon (04/12/2026, audit fonctionnel : Caisse, Préparation, Livraison, Mon équipe
+ * écrivaient avec le compte du cockpit en repli, et acceptaient le jeton d'un autre magasin) : null si c'est lui ; le
+ * refus sinon (sans compte du magasin, ou celui d'un autre magasin). Sans le contrôle (boutique_tfb.php pas chargé), rien
+ * ne part. À appeler avant toute écriture faite par tfaEcrireMagasin.
+ */
+function tfaBonMagasin(int $shop, string $quoi): ?array
+{
+    if (!function_exists('btqBonMagasin')) { http_response_code(503); return ['ok' => false, 'error' => 'Le contrôle du compte du magasin n’est pas chargé.']; }
+    return btqBonMagasin($shop, $quoi);
+}
+
 /** Une réponse 2xx de TF Buddy, et pas un `success: false`. */
 function tfaOk(?array $r): bool
 {
