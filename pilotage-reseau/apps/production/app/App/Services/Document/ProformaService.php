@@ -7,6 +7,7 @@ use App\Exceptions\CustomException;
 use App\Interfaces\IDocument;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Order\OrderRepository;
+use App\Repositories\Communication\CommunicationMessageRepository;
 use App\Repositories\Company\ErpCompanyDataRepository;
 use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Proforma\ProformaRepository;
@@ -36,7 +37,8 @@ class ProformaService implements IDocument
         TransactionManager        $transactionManager,
         OrderRepository           $orderRepository,
         ErpCompanyDataRepository  $erpCompanyDataRepository,
-        ClientRepository          $clientRepository
+        ClientRepository          $clientRepository,
+        private CommunicationMessageRepository $messages
     )
     {
         $this->proformaRepository = $proformaRepository;
@@ -230,6 +232,8 @@ class ProformaService implements IDocument
                 throw new CustomException("PROFORMA_NOT_FOUND", 'errors', 404);
             }
             if (ProformaSnapshotPolicy::isPaid($proforma)) {
+                // [462] Déjà payée : un rappel resté en file ne part pas non plus.
+                $this->messages->cancelQueuedProformaReminders($id);
                 return true;
             }
             if (strtolower(trim((string) ($proforma['status'] ?? ''))) === 'cancelled') {
@@ -238,7 +242,11 @@ class ProformaService implements IDocument
             if (empty($this->proformaProductRepository->getByIdProforma($id))) {
                 throw new CustomException("PROFORMA_PRODUCTS_NOT_FOUND", 'errors', 422);
             }
-            return (bool) $this->proformaRepository->update($id, ['status' => 'paid']);
+            $done = (bool) $this->proformaRepository->update($id, ['status' => 'paid']);
+            // [462] Décision du 04.12.2026 : opłacona → les rappels de paiement encore en file ne partent pas
+            // (tous les chemins : Przypomnienia, Zamówienia klientów, Płatności dnia, potwierdzenie wpłaty).
+            if ($done) $this->messages->cancelQueuedProformaReminders($id);
+            return $done;
         });
     }
 

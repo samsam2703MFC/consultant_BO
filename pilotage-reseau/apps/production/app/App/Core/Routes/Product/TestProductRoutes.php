@@ -62,6 +62,9 @@ return function(RouteCollector $r) {
     // Nowe produkty (CRM) : tablica etapów, karta produktu (grupa i jej tablet, testy, etap, wprowadzenie), film, notatki, zdjęcia.
     $d = App\Controllers\Web\Product\DevProductController::class;
     $r->addRoute('GET', '/test-products/pipeline', ['controller' => $d, 'method' => 'pipeline']);
+    // [460] C-15 : dawne statusy → etapy (jeden ekran, prawo « products » : prefiks /test-products), znika po zatwierdzeniu wszystkich.
+    $r->addRoute('GET', '/test-products/statuses', ['controller' => $d, 'method' => 'statuses']);
+    $r->addRoute('POST', '/test-products/statuses', ['controller' => $d, 'method' => 'saveStatuses']);
     $r->addRoute('POST', '/ajax/test-products/quick', ['controller' => $d, 'method' => 'create']);
     $r->addRoute('POST', '/ajax/test-products/{id:\d+}/trials', ['controller' => $d, 'method' => 'planTrial']);
     $r->addRoute('DELETE', '/ajax/test-products/{id:\d+}/trials/{trialId:\d+}', ['controller' => $d, 'method' => 'cancelTrial']);

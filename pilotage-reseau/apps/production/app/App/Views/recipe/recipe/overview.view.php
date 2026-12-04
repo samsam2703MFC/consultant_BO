@@ -18,7 +18,8 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                 <p class="text-subtitle text-muted">Koszt surowców każdej receptury ; kalkulacja, instrukcja i historia z menu wiersza.</p>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first d-flex flex-wrap justify-content-md-end align-items-start gap-2">
-                <a href="<?= ROOT . $base ?>/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> <?= $e($type_info['new']) ?></a>
+                <?php /* [460] C-13 : półprodukt — jedno okno « Nowy półprodukt » (to samo w asystencie produktu i w karcie produktu) ; bez JS adres /semi-products/new wraca tu z otwartym oknem. */ ?>
+                <a href="<?= ROOT . $base ?>/new" class="btn btn-primary"<?= $type === 'semi' ? ' data-semi-new' : '' ?>><i class="bi bi-plus-lg"></i> <?= $e($type_info['new']) ?></a>
                 <?php if ($type === 'product'): ?>
                     <a href="<?= ROOT ?>/products/new-with-recipe" class="btn btn-outline-secondary"><i class="bi bi-box-seam"></i> Nowy produkt z recepturą</a>
                 <?php endif; ?>
@@ -50,7 +51,8 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                     <?php foreach (($recipes ?? []) as $r): ?>
                         <?php $id = (int) $r['id']; ?>
                         <tr>
-                            <td><a class="text-reset fw-semibold" href="<?= ROOT . $base ?>/<?= $id ?>/calculation"><?= $e($r['name'] ?? '') ?></a></td>
+                            <td><a class="text-reset fw-semibold" href="<?= ROOT . $base ?>/<?= $id ?>/calculation"><?= $e($r['name'] ?? '') ?></a>
+                                <?php if ($type === 'semi' && empty($r['has_elements'])): ?> <span class="tag-warn">receptura do uzupełnienia</span><?php endif; ?></td>
                             <td><?= $nf($r['precalculated_material_cost'] ?? 0) ?> zł / <?= $e($r['yield_quantity'] ?? '') ?> <?= $e($r['unit_name'] ?? '') ?></td>
                             <td class="text-end">
                                 <div class="at-actions">
@@ -63,6 +65,8 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                                             <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/history"><i class="bi bi-clock-history"></i>Historia</a>
                                             <?php if ($type === 'product' && !empty($r['id_final_product'])): ?>
                                                 <a role="menuitem" href="<?= ROOT ?>/workshop/products#/product/<?= (int) $r['id_final_product'] ?>"><i class="bi bi-card-text"></i>Karta produktu</a>
+                                            <?php elseif ($type === 'semi' && !empty($r['item_id'])): ?>
+                                                <a role="menuitem" href="<?= ROOT ?>/workshop/products#/item/<?= (int) $r['item_id'] ?>/4"><i class="bi bi-card-text"></i>Karta produktu (receptura)</a>
                                             <?php elseif ($type === 'composition' && !empty($r['has_elements'])): ?>
                                                 <button type="button" role="menuitem" data-composition-card="<?= $id ?>"><i class="bi bi-file-earmark-arrow-down"></i>Karta kompozycji (PDF)</button>
                                             <?php elseif ($type === 'composition'): ?>
@@ -77,7 +81,7 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                         </tr>
                     <?php endforeach; ?>
                     <?php if (empty($recipes)): ?>
-                        <tr><td colspan="3" class="text-center text-muted py-4">Brak receptur tego typu — <a href="<?= ROOT . $base ?>/new"><?= $e(mb_strtolower($type_info['new'])) ?></a>.</td></tr>
+                        <tr><td colspan="3" class="text-center text-muted py-4">Brak receptur tego typu — <a href="<?= ROOT . $base ?>/new"<?= $type === 'semi' ? ' data-semi-new' : '' ?>><?= $e(mb_strtolower($type_info['new'])) ?></a>.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -87,6 +91,24 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
 </div>
 
 <?php $this->view("page_components/footer"); ?>
+
+<?php if ($type === 'semi'): ?>
+<script src="<?= ROOT ?>/assets/js/product/semi-quick.js?v=<?= $e(\App\Core\Twig\AppExtension::assetVersion()) ?>"></script>
+<script>
+    // [460] C-13 : okno « Nowy półprodukt » ; dawna strona /semi-products/new → ?new=1 (z ?for_product= z karty produktu).
+    (function () {
+        const q = new URLSearchParams(location.search);
+        const forProduct = parseInt(q.get('for_product') || '', 10) || null;
+        const open = () => SemiQuick.open({root: <?= json_encode(ROOT) ?>, forProduct});
+        document.querySelectorAll('[data-semi-new]').forEach((b) => b.addEventListener('click', (ev) => { ev.preventDefault(); open(); }));
+        if (q.get('new') === '1') {
+            q.delete('new');
+            history.replaceState(null, '', location.pathname + '?' + q.toString());
+            open();
+        }
+    })();
+</script>
+<?php endif; ?>
 
 <script>
     // Pobrania : lista kosztów (CSV), produkty bez receptury (PDF), karta kompozycji (PDF) ; przycisk wraca zawsze.

@@ -28,6 +28,8 @@ final class ReceivingWizardService
     private const KINDS_FR = ['qty' => 'quantité', 'quality' => 'qualité / aspect', 'temp' => 'température', 'package' => 'emballage endommagé',
         'date' => 'date de péremption', 'doc' => 'document manquant'];
     private const DECISIONS_FR = ['accepted' => 'acceptée', 'conditional' => 'acceptée sous réserve', 'return' => 'retour au fournisseur', 'manager' => 'en attente de décision'];
+    /** Waga niezgodności dostawcy (NC) : drobna, poważna, krytyczna. */
+    public const SEVERITIES = ['minor', 'major', 'critical'];
     /** Surowce do chłodni / mroźni (temperatura przy przyjęciu) : kategoria albo nazwa. */
     private const COLD = '/nabia|mi[eę]so|ryb|t[lł]uszcz|mro[zż]|ch[lł]od|dro[zż]d[zż]|mas[lł]o|[sś]mietan|mleko|jaj|ser |twar[oó]g|jogurt/iu';
     private const PHOTO_MIME = ['image/jpeg', 'image/png', 'image/webp'];
@@ -49,6 +51,12 @@ final class ReceivingWizardService
         return (bool) preg_match(self::COLD, ' ' . ($category ?? '') . ' ' . ($name ?? '') . ' ');
     }
 
+    /** Waga domyślna (bez wyboru na tablecie) : zwrot albo jakość, temperatura, termin → poważna ; reszta → drobna. */
+    public static function severityFor(string $decision, array $kinds): string
+    {
+        return $decision === 'return' || array_intersect($kinds, ['quality', 'temp', 'date']) ? 'major' : 'minor';
+    }
+
     /** Dzień kontroli : dziś albo do 30 dni wstecz. */
     public static function day(?string $day, ?string $today = null): string
     {
@@ -58,17 +66,21 @@ final class ReceivingWizardService
         return $day < date('Y-m-d', strtotime($today . ' -30 days')) ? $today : $day;
     }
 
-    /** Krok 1 : dostawy dnia i zaległe, liczniki dnia (panel « Dziś »). */
-    public function overview(string $day): array
+    /**
+     * Krok 1 : dostawy dnia i zaległe, liczniki dnia (panel « Dziś »). $ahead [461] (tablet Przyjęcia) : także otwarte bez
+     * terminu i z terminem w 7 następnych dniach ; « planned » mówi, czy dostawa jest dnia, zaległa, przed terminem czy bez terminu.
+     */
+    public function overview(string $day, bool $ahead = false): array
     {
         $orders = [];
         $stats = ['due' => 0, 'checked' => 0, 'lines' => 0, 'ok' => 0, 'nc' => 0, 'overdue' => 0];
-        foreach ($this->repo->orders($day) as $o) {
+        foreach ($this->repo->orders($day, $ahead) as $o) {
             $due = (bool) $o['due'];
             $checked = $o['checked_at'] !== null;
             $orders[] = [
                 'id' => (int) $o['id'], 'code' => $o['code'], 'status' => $o['status'], 'supplier' => trim((string) $o['supplier_name']),
                 'delivery_date' => $o['delivery_date'], 'due' => $due, 'lines' => (int) $o['line_count'],
+                'planned' => $due ? 'day' : ($o['delivery_date'] === null ? 'undated' : ($o['delivery_date'] > $day ? 'ahead' : 'late')),
                 'receivable' => in_array($o['status'], ['sent', 'partial'], true),
                 'check' => $checked ? ['ok' => (int) $o['lines_ok'], 'nc' => (int) $o['lines_nc'], 'arrived' => (bool) $o['arrived'], 'at' => substr((string) $o['checked_at'], 11, 5),
                     'by' => $o['checked_by_name'] ?: null] : null,
@@ -77,7 +89,7 @@ final class ReceivingWizardService
                 $stats['due']++;
                 $stats['lines'] += (int) $o['line_count'];
                 if ($checked) { $stats['checked']++; $stats['ok'] += (int) $o['lines_ok']; $stats['nc'] += (int) $o['lines_nc']; }
-            } else {
+            } elseif ($o['delivery_date'] !== null && $o['delivery_date'] < $day) {
                 $stats['overdue']++;
             }
         }
@@ -124,7 +136,9 @@ final class ReceivingWizardService
 
     /**
      * Zapis kontroli zamówienia : { day, arrived, lines: [{id, status: ok|nc, qty, lot, best_before, temperature}],
-     * problems: [{line_id, kinds: [...], description, decision, photos: [data URL]}] }.
+     * problems: [{line_id, kinds: [...], description, decision, severity?, photos: [data URL]}] }. severity [461] : drobna /
+     * poważna / krytyczna wybrana na tablecie (minor|major|critical, jak w dawnym asystencie tabletu grupy) ; bez niej
+     * wyliczona z decyzji i rodzaju (zwrot, jakość, temperatura, termin → poważna).
      * @return array{ok:int, nc:int, nc_numbers:string[]}
      */
     public function save(int $id, array $body, ?int $userId, ?int $employeeId = null): array
@@ -180,7 +194,10 @@ final class ReceivingWizardService
             $photos = [];
             foreach (is_array($p['photos'] ?? null) ? array_slice($p['photos'], 0, self::PHOTO_MAX + 1) : [] as $ph) $photos[] = self::photo($ph);
             if (count($photos) > self::PHOTO_MAX) throw new CustomException('Najwyżej ' . self::PHOTO_MAX . ' zdjęcia na niezgodność.', 'errors', 422);
-            $clean[$lid] = ['kinds' => $kinds, 'decision' => $decision, 'description' => $desc, 'photos' => $photos];
+            $severity = $p['severity'] ?? null;
+            if ($severity !== null && !in_array($severity, self::SEVERITIES, true)) throw new CustomException('Niezgodność « ' . $own[$lid]['name'] . ' » : nieznana waga.', 'errors', 422);
+            $clean[$lid] = ['kinds' => $kinds, 'decision' => $decision, 'description' => $desc, 'photos' => $photos,
+                'severity' => $severity ?? self::severityFor($decision, $kinds)];
         }
 
         $ctx = new ApiContext('receiving-' . bin2hex(random_bytes(4)), new Translator('pl'), $userId, [], ['prod.supply.write' => true], [], null, $employeeId);
@@ -202,7 +219,7 @@ final class ReceivingWizardService
                     'reported_at' => $day, 'source' => 'supplier_delivery', 'supplier_id' => (int) $o['id_supplier'], 'material_id' => (int) $line['id_raw_material'],
                     'description' => mb_substr('Przyjęcie ' . $o['code'] . ' — ' . $line['name'] . ' [' . $kindLabels . ']' . ($p['description'] !== '' ? ' : ' . $p['description'] : '')
                         . ($by ? ' (tablet : ' . $by . ')' : ''), 0, 5000),
-                    'severity' => $p['decision'] === 'return' || array_intersect($p['kinds'], ['quality', 'temp', 'date']) ? 'major' : 'minor',
+                    'severity' => $p['severity'],
                     'quantity' => $affected > 0 ? round($affected, 3) : null, 'unit' => $line['unit'] ?: null,
                     'immediate_action' => 'Decyzja przy przyjęciu : ' . $decisionLabel,
                     'status' => in_array($p['decision'], ['return', 'manager'], true) ? 'open' : 'in_progress',

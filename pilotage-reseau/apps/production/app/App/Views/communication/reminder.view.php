@@ -6,10 +6,17 @@
 </div>
 
 <section class="section">
-    <div class="card mb-4"><div class="card-header d-flex flex-wrap justify-content-between gap-2"><div><h5 class="mb-0">Nieopłacone proformy : prośba o potwierdzenie płatności (1–5)</h5><small class="text-muted">Bez proform opłaconych i anulowanych. Poziomy : 1 po 3 dniach (uprzejme), 2 po 7, 3 po 14 (stanowcze), 4 po 21 (pilne), 5 po 30 (ostatnie). E-mail w języku klienta (karta klienta), do sprawdzenia przed wysyłką.</small></div><div class="d-flex flex-column align-items-end gap-1"><label class="form-check-label small text-nowrap"><input type="checkbox" class="form-check-input" id="show-old-proformas"> pokaż starsze niż 90 dni</label><button id="mark-paid" class="btn btn-sm btn-outline-success" type="button" disabled><i class="bi bi-check2-all"></i> Opłacone (<span id="mark-paid-count">0</span>)</button></div></div><div class="card-body table-responsive"><table class="table table-sm mb-0" id="unpaid-proformas-table"><thead><tr><th><input type="checkbox" class="form-check-input" id="paid-all" aria-label="Zaznacz widoczne"></th><th class="sortable-proforma" data-sort="doc_num" role="button" tabindex="0">Proforma <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma" data-sort="company" role="button" tabindex="0">Klient <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma" data-sort="date" role="button" tabindex="0">Data <i class="bi bi-arrow-down text-primary small"></i></th><th class="sortable-proforma text-end" data-sort="amount" role="button" tabindex="0">Wartość netto <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma text-end" data-sort="days" role="button" tabindex="0">Dni <i class="bi bi-arrow-down-up text-muted small"></i></th><th>Przypomnienia</th><th></th></tr></thead><tbody>
-        <?php foreach (($proformas ?? []) as $proforma): ?><?php $level = (int)($proforma['level'] ?? 0); $next = $proforma['next_level'] ?? null; ?><tr data-days="<?= (int)($proforma['days'] ?? 0) ?>" data-sort-days="<?= (int)($proforma['days'] ?? 0) ?>" data-sort-doc_num="<?= htmlspecialchars(mb_strtolower((string)$proforma['doc_num']), ENT_QUOTES, 'UTF-8') ?>" data-sort-company="<?= htmlspecialchars(mb_strtolower((string)$proforma['company']), ENT_QUOTES, 'UTF-8') ?>" data-sort-date="<?= (int)(strtotime((string)$proforma['established_date']) ?: 0) ?>" data-sort-amount="<?= (float)($proforma['total_price_net'] ?? 0) ?>"><td><input type="checkbox" class="form-check-input paid-check" value="<?= (int)$proforma['id'] ?>" aria-label="Zaznacz <?= htmlspecialchars($proforma['doc_num'], ENT_QUOTES, 'UTF-8') ?>"></td><td><?= htmlspecialchars($proforma['doc_num'], ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars($proforma['company'], ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars($proforma['established_date'], ENT_QUOTES, 'UTF-8') ?></td><td class="text-end text-nowrap"><?= number_format((float)($proforma['total_price_net'] ?? 0), 2, ',', ' ') ?> EUR</td><td class="text-end"><?= (int)($proforma['days'] ?? 0) ?></td><td class="text-nowrap"><span class="badge <?= $level ? 'bg-light-warning text-dark' : 'bg-light text-muted' ?>" title="<?= $proforma['last_reminder_at'] ? 'Ostatnie : ' . htmlspecialchars((string)$proforma['last_reminder_at'], ENT_QUOTES, 'UTF-8') : 'Jeszcze bez przypomnień' ?>"><?= $level ?>/5</span><?php if (!empty($proforma['due'])): ?> <span class="badge bg-danger" title="Zalecane po <?= \App\Services\Communication\CommunicationService::PROFORMA_REMINDER_DAYS[$next] ?> dniach">czas na <?= (int)$next ?>/5</span><?php endif; ?></td><td class="text-nowrap"><div class="btn-group btn-group-sm"><?php if ($next): ?><button class="btn <?= !empty($proforma['due']) ? 'btn-primary' : 'btn-outline-primary' ?> reminder-proforma" type="button" data-id="<?= (int)$proforma['id'] ?>" data-level="<?= (int)$next ?>">Przypomnienie <?= (int)$next ?>/5</button><?php endif; ?><button class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" type="button" data-bs-toggle="dropdown" aria-label="Inny poziom"></button><ul class="dropdown-menu dropdown-menu-end"><?php for ($l = 1; $l <= 5; $l++): ?><li><button class="dropdown-item reminder-proforma" type="button" data-id="<?= (int)$proforma['id'] ?>" data-level="<?= $l ?>">Przypomnienie <?= $l ?>/5 (od <?= \App\Services\Communication\CommunicationService::PROFORMA_REMINDER_DAYS[$l] ?> dni)</button></li><?php endfor; ?></ul></div></td></tr><?php endforeach; ?>
+    <div class="card mb-4"><div class="card-header d-flex flex-wrap justify-content-between gap-2"><div><h5 class="mb-0">Nieopłacone proformy : prośba o potwierdzenie płatności (1–5)</h5><small class="text-muted">Bez proform opłaconych i anulowanych. Poziomy : 1 po 3 dniach (uprzejme), 2 po 7, 3 po 14 (stanowcze), 4 po 21 (pilne), 5 po 30 (ostatnie). E-mail w języku klienta (karta klienta), do sprawdzenia przed wysyłką.</small></div><div class="d-flex flex-column align-items-end gap-1"><label class="form-check-label small text-nowrap"><input type="checkbox" class="form-check-input" id="show-old-proformas"> pokaż starsze niż 90 dni</label></div></div><div class="card-body"><div class="table-responsive"><table class="table table-sm mb-0" id="unpaid-proformas-table"><thead><tr><th><input type="checkbox" class="form-check-input" id="paid-all" aria-label="Zaznacz widoczne"></th><th class="sortable-proforma" data-sort="doc_num" role="button" tabindex="0">Proforma <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma" data-sort="company" role="button" tabindex="0">Klient <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma" data-sort="date" role="button" tabindex="0">Data <i class="bi bi-arrow-down text-primary small"></i></th><th class="sortable-proforma text-end" data-sort="amount" role="button" tabindex="0">Wartość netto <i class="bi bi-arrow-down-up text-muted small"></i></th><th class="sortable-proforma text-end" data-sort="days" role="button" tabindex="0">Dni <i class="bi bi-arrow-down-up text-muted small"></i></th><th>Przypomnienia</th><th></th></tr></thead><tbody>
+        <?php foreach (($proformas ?? []) as $proforma): ?><?php $level = (int)($proforma['level'] ?? 0); $next = $proforma['next_level'] ?? null; ?><tr data-days="<?= (int)($proforma['days'] ?? 0) ?>" data-sort-days="<?= (int)($proforma['days'] ?? 0) ?>" data-sort-doc_num="<?= htmlspecialchars(mb_strtolower((string)$proforma['doc_num']), ENT_QUOTES, 'UTF-8') ?>" data-sort-company="<?= htmlspecialchars(mb_strtolower((string)$proforma['company']), ENT_QUOTES, 'UTF-8') ?>" data-sort-date="<?= (int)(strtotime((string)$proforma['established_date']) ?: 0) ?>" data-sort-amount="<?= (float)($proforma['total_price_net'] ?? 0) ?>"><td><input type="checkbox" class="form-check-input paid-check" value="<?= (int)$proforma['id'] ?>" data-next="<?= (int)$next ?>" data-amount="<?= (float)($proforma['total_price_net'] ?? 0) ?>" aria-label="Zaznacz <?= htmlspecialchars($proforma['doc_num'], ENT_QUOTES, 'UTF-8') ?>"></td><td><?= htmlspecialchars($proforma['doc_num'], ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars($proforma['company'], ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars($proforma['established_date'], ENT_QUOTES, 'UTF-8') ?></td><td class="text-end text-nowrap"><?= number_format((float)($proforma['total_price_net'] ?? 0), 2, ',', ' ') ?> EUR</td><td class="text-end"><?= (int)($proforma['days'] ?? 0) ?></td><td class="text-nowrap"><span title="<?= $proforma['last_reminder_at'] ? 'Ostatnie : ' . htmlspecialchars((string)$proforma['last_reminder_at'], ENT_QUOTES, 'UTF-8') : 'Jeszcze bez przypomnień' ?>"><?= $level ?> / 5<?= $proforma['last_reminder_at'] ? ' · ostatnie ' . date('d.m', strtotime((string)$proforma['last_reminder_at'])) : '' ?></span><?php if (!empty($proforma['due'])): ?> <span class="tag-warn" title="Zalecane po <?= \App\Services\Communication\CommunicationService::PROFORMA_REMINDER_DAYS[$next] ?> dniach">czas na <?= (int)$next ?>/5</span><?php endif; ?></td><td class="text-end"><div class="at-more"><button type="button" class="at-more-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="Przypomnienie — wybierz poziom" title="Przypomnienie — wybierz poziom"><i class="bi bi-three-dots"></i></button><div class="at-more-menu" role="menu" hidden><div class="at-more-head">Przypomnienie (podgląd przed wysyłką)</div><?php for ($l = 1; $l <= 5; $l++): ?><button type="button" role="menuitem" class="reminder-proforma" data-id="<?= (int)$proforma['id'] ?>" data-level="<?= $l ?>"><i class="bi bi-envelope"></i><?= $l === (int)$next ? '<strong>' : '' ?>Przypomnienie <?= $l ?>/5 (od <?= \App\Services\Communication\CommunicationService::PROFORMA_REMINDER_DAYS[$l] ?> dni)<?= $l === (int)$next ? '</strong>' : '' ?></button><?php endfor; ?></div></div></td></tr><?php endforeach; ?>
         <?php if (empty($proformas)): ?><tr><td colspan="8" class="text-muted text-center py-3">Brak nieopłaconych proform.</td></tr><?php endif; ?>
-    </tbody></table></div></div>
+    </tbody></table></div>
+        <?php // [462] A-18 (maquette 5_paiement) : jedyne miejsce « Oznacz jako opłacone » — jeden zapis (ProformaPaidService), też dla Zamówień klientów. ?>
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+            <button id="send-reminder" class="btn btn-outline-secondary" type="button" disabled title="Zaznacz jedną proformę : przypomnienie kolejnego poziomu, podgląd przed wysyłką"><i class="bi bi-send"></i> Wyślij przypomnienie</button>
+            <button id="mark-paid" class="btn btn-primary" type="button" disabled><i class="bi bi-check2"></i> <span>Oznacz jako opłacone (<span id="mark-paid-count">0</span>)</span></button>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Jedno zapisanie « opłacona » : proforma zamknięta (pozycje niezmienne), bez nowych przypomnień (także automatycznych) ; widoczne w zamówieniu, kto i kiedy — w dzienniku zmian.<?php if (\App\Core\Web\PageAccess::visible('/finances/payments-day')): ?> Data i kwota wpłaty z wyciągu : <a href="<?= ROOT ?>/finances/payments-day">Płatności dnia</a>.<?php endif; ?></p>
+    </div></div>
     <?php $autoLevels = (int)($auto_levels ?? 0); $autoPlan = $auto_plan ?? []; ?>
     <div class="card mb-4" id="reminder-auto"><div class="card-body">
         <div class="d-flex flex-wrap align-items-end gap-3">
@@ -57,25 +64,48 @@ document.getElementById('save-auto-levels').addEventListener('click', async (e) 
     if (res.ok) setTimeout(() => location.reload(), 900); else e.currentTarget.disabled = false;
 });
 const paidChecks = () => [...document.querySelectorAll('#unpaid-proformas-table .paid-check')];
+const checkedPaid = () => paidChecks().filter(c => c.checked);
 const refreshPaid = () => {
-    const n = paidChecks().filter(c => c.checked).length;
-    document.getElementById('mark-paid-count').textContent = n;
-    document.getElementById('mark-paid').disabled = !n;
+    const sel = checkedPaid();
+    document.getElementById('mark-paid-count').textContent = sel.length;
+    document.getElementById('mark-paid').disabled = !sel.length;
+    // « Wyślij przypomnienie » : jedna proforma (kompozytor z podglądem), poziom następny.
+    document.getElementById('send-reminder').disabled = !(sel.length === 1 && Number(sel[0].dataset.next) > 0);
 };
 paidChecks().forEach(c => c.addEventListener('change', refreshPaid));
 document.getElementById('paid-all').addEventListener('change', (e) => { paidChecks().forEach(c => { if (!c.closest('tr').hidden) c.checked = e.target.checked; }); refreshPaid(); });
+document.getElementById('send-reminder').addEventListener('click', () => {
+    const sel = checkedPaid();
+    if (sel.length !== 1 || !(Number(sel[0].dataset.next) > 0)) return;
+    window.location.href = `<?= ROOT ?>/communication/compose/reminder/proforma/${sel[0].value}?type=proforma_reminder_${Number(sel[0].dataset.next)}`;
+});
+// [462] A-18 : « Oznacz jako opłacone » — potwierdzenie (liczba, suma, skutki), jeden zapis na serwerze (ProformaPaidService).
+const plProformy = (n) => n === 1 ? 'proformę' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'proformy' : 'proform');
+const askPaid = (n, sum) => {
+    const title = `Oznaczyć ${n} ${plProformy(n)} jako opłacone ?`;
+    const text = `Suma netto : ${sum.toLocaleString('pl-PL', {minimumFractionDigits: 2, maximumFractionDigits: 2})} EUR. Pozycje proform staną się niezmienne, nowe przypomnienia (także automatyczne) nie powstaną. Proforma już opłacona zostaje bez zmian.`;
+    if (typeof Swal !== 'undefined') return Swal.fire({title, text, icon: 'question', showCancelButton: true, confirmButtonText: 'Oznacz jako opłacone', cancelButtonText: 'Anuluj', reverseButtons: true, focusCancel: true}).then(r => !!r.isConfirmed);
+    return Promise.resolve(confirm(title + '\n' + text));
+};
 document.getElementById('mark-paid').addEventListener('click', async (e) => {
-    const ids = paidChecks().filter(c => c.checked).map(c => Number(c.value));
-    if (!ids.length || !confirm(`Oznaczyć ${ids.length} proform jako opłacone ? Ich pozycje staną się niezmienne.`)) return;
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    const sel = checkedPaid();
+    const ids = sel.map(c => Number(c.value));
+    if (!ids.length || !(await askPaid(ids.length, sel.reduce((a, c) => a + Number(c.dataset.amount || 0), 0)))) return;
+    btn.disabled = true;
     const res = await postJson('/ajax/communication/payment-reminders/paid', 'POST', {ids});
     notify(res.ok, res.message || 'Błąd');
-    if (res.ok) setTimeout(() => location.reload(), 900); else e.currentTarget.disabled = false;
+    if (res.ok) setTimeout(() => location.reload(), 900); else btn.disabled = false;
 });
 // Starsze proformy (> 90 dni) ukryte : zwykle zaległości w ewidencji płatności, nie bieżące należności
 const toggleOld = () => document.querySelectorAll('#unpaid-proformas-table tbody tr[data-days]').forEach(tr => { tr.hidden = !document.getElementById('show-old-proformas').checked && Number(tr.dataset.days) > 90; });
 document.getElementById('show-old-proformas').addEventListener('change', toggleOld);
+// [462] Link « Przypomnienia płatności » z listy zamówień (?proforma=id) : ta proforma zaznaczona i widoczna.
+const wanted = Number(new URLSearchParams(location.search).get('proforma') || 0);
+const wantedBox = wanted ? paidChecks().find(c => Number(c.value) === wanted) : null;
+if (wantedBox && Number(wantedBox.closest('tr').dataset.days) > 90) document.getElementById('show-old-proformas').checked = true;
 toggleOld();
+if (wantedBox) { wantedBox.checked = true; refreshPaid(); wantedBox.closest('tr').classList.add('table-active'); setTimeout(() => wantedBox.closest('tr').scrollIntoView({block: 'center'}), 0); }
 
 (() => {
     const table = document.getElementById('unpaid-proformas-table');

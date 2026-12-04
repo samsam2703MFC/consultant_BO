@@ -113,6 +113,8 @@ class App
                         \App\Core\Web\PageAccess::$checker = fn(string $path) => $access->menuSees($userId, $path);
                         \App\Core\Web\ViewSession::$menu = fn() => $access->sessionMenu($userId);
                         \App\Core\Web\ErpDay::$state = fn() => $container->get(\App\Services\Organization\ErpEntryService::class)->state($userId);
+                        // [460] C-15 : zakładka « Statusy → etapy », dopóki produkty mają tylko dawny status.
+                        \App\Core\Web\PageTabs::$pending['/test-products/statuses'] = fn() => $container->get(\App\Services\Product\Test\StatusStageService::class)->pendingCount() > 0;
                         // [253] Menu stanowiska (rail) : pozycje i strony otwierane ; null = całe menu.
                         \App\Core\Web\Rail::$only = $access->railMenu($userId);
                         $denied = !str_starts_with($uri, '/ajax/') && !$access->canSee($userId, $uri);
