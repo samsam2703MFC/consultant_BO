@@ -41,7 +41,7 @@ class SettingsHubController extends BaseController
             ['/other-settings#new-product-params', 'Ceny nowych produktów', 'bi-calculator', 'Współczynniki ceny fabrycznej (2,5 · 3 · 4) i mnożniki ceny w sklepie (× 3 · 4 · 5)'],
         ]],
         'Pracownia' => ['bi-gear-wide-connected', 'Tablety, stanowiska robocze, dane pracowni', [
-            ['/workshop/execution', 'Tablety, PIN i czas pracy', 'bi-tablet', 'Tablety grup, kody PIN, pytania przy wejściu'],
+            ['/workshop/execution', 'Tablety i PIN', 'bi-tablet', 'Tablety grup, kody PIN, pytania przy wejściu'],
             ['/workshop/workstations', 'Stanowiska robocze i coboty', 'bi-robot', 'Maszyny i stanowiska grup, pojemność, koszt godziny'],
             ['/workshop/data-sheet', 'Tabela do wypełnienia', 'bi-file-earmark-spreadsheet', 'Excel : zmiany, obsada, trasy, zamrażarka → import'],
         ]],

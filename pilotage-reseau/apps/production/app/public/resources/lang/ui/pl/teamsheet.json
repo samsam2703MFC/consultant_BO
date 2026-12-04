@@ -23,7 +23,7 @@
   "copy": "Kopiuj",
   "open": "Otwórz",
   "copied": "Link skopiowany.",
-  "tablet_note": "Tablet musi być sparowany i przypisany do zespołu (Produkcja › Hala : tablety i czas pracy). Plan odświeża się sam co kilka minut.",
+  "tablet_note": "Tablet musi być sparowany i przypisany do zespołu (Produkcja › Tablety › Tablety i PIN). Plan odświeża się sam co kilka minut.",
   "empty_week": "Brak produkcji zaplanowanej w tym tygodniu.",
   "empty_team": "Brak produkcji zespołu w tym tygodniu.",
   "team_hours": "{people} os. · {hours} h pracy w tygodniu z {available} h dostępnych",

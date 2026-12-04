@@ -1,6 +1,7 @@
 /*
  * Hala / Atelier (P7) — kierownik : kokpit dnia i wskaźniki, tablety (parowanie), identyfikatory i PIN
- * osób, pytania przy wejściu / wyjściu, godziny pracy miesiąca (druk karty, wpis ręczny). Wszystko przez API /api/v1/production.
+ * osób, pytania przy wejściu / wyjściu. Wszystko przez API /api/v1/production.
+ * [455] Godziny pracy miesiąca (karta A4, wpis ręczny) tylko w Czas pracy › Miesiąc : zakładka « Godziny pracy » jest linkiem.
  */
 (async function () {
     'use strict';
@@ -25,22 +26,25 @@
     const pct = (v) => v === null || v === undefined ? '—' : fmt(v, 1) + ' %';
     const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const canManage = perms.includes('prod.employees.write');
-    const tabs = ['cockpit', ...(canManage ? ['devices', 'people', 'questions', 'hours'] : [])];
+    const tabs = ['cockpit', ...(canManage ? ['devices', 'people', 'questions'] : [])];
+    // [455] Dawny adres #hours (zakładki, zakładki przeglądarki) → Czas pracy › Miesiąc.
+    if (location.hash === '#hours') { location.replace(api.root + '/time/month'); return; }
     let tab = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'cockpit';
     const groupOptions = (selected, empty) => `<option value="">${esc(empty)}</option>` + groups.map(g => `<option value="${g.id}" ${g.id === selected ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
     const fail = (err, box) => { const o = box ? ui.fieldErrors(box, err) : []; ui.notify(false, o.length ? o.join(' ') : (((err.body && err.body.errors) || []).map(x => x.message).join(' ') || err.message)); };
 
     function frame(body) {
+        // [455] Tablety otwiera się z zakładek grupy Tablety (« Otwórz tablet … ») : bez drugiego przycisku w nagłówku.
         el.innerHTML = `<div class="tfb-head"><div><h3>${esc(t('title'))}</h3><p class="text-muted mb-0">${esc(t('subtitle'))}</p></div>
-            <div class="tfb-head-actions"><a class="btn btn-outline-primary btn-sm" href="${esc(api.root)}/tablet/production" target="_blank" rel="noopener">${esc(t('open_kiosk'))}</a>
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-lang-switch>${esc(t('lang_switch'))}</button></div></div>
-            <ul class="nav nav-tabs mb-3" role="tablist">${tabs.map(k => `<li class="nav-item"><a class="nav-link ${k === tab ? 'active' : ''}" href="#${k}" data-tab="${k}">${esc(t('tab.' + k))}</a></li>`).join('')}</ul>
+            <div class="tfb-head-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-lang-switch>${esc(t('lang_switch'))}</button></div></div>
+            <ul class="nav nav-tabs mb-3" role="tablist">${tabs.map(k => `<li class="nav-item"><a class="nav-link ${k === tab ? 'active' : ''}" href="#${k}" data-tab="${k}">${esc(t('tab.' + k))}</a></li>`).join('')}
+                ${canManage ? `<li class="nav-item"><a class="nav-link" href="${esc(api.root)}/time/month">${esc(t('tab.hours'))} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></li>` : ''}</ul>
             <div data-body>${body || `<p class="text-muted">${esc(t('loading'))}</p>`}</div>`;
     }
 
     async function render() {
         frame();
-        try { await ({cockpit, devices, people, questions, hours})[tab](); } catch (err) { el.querySelector('[data-body]').innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
+        try { await ({cockpit, devices, people, questions})[tab](); } catch (err) { el.querySelector('[data-body]').innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`; }
     }
 
     // --- Kokpit i wskaźniki -------------------------------------------------------------------------
@@ -301,38 +305,6 @@
                 questions();
             } catch (err) { fail(err, row); }
         }));
-    }
-
-    // --- Godziny pracy ------------------------------------------------------------------------------
-    async function hours(month, group) {
-        month ??= iso(new Date()).slice(0, 7);
-        const list = (await api.list(`/kiosk/employees?month=${month}${group ? '&group_id=' + group : ''}`)).data;
-        const body = el.querySelector('[data-body]');
-        body.innerHTML = `<div class="card"><div class="card-body">
-            <form class="tfb-filters" data-hours-form><label class="tfb-inline">${esc(t('month'))} <input type="month" class="form-control form-control-sm" name="month" value="${month}"></label>
-                <select class="form-select form-select-sm" name="group">${groupOptions(group ? Number(group) : null, t('all_groups'))}</select><button class="btn btn-sm btn-outline-primary">${esc(t('show'))}</button></form>
-            <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>${esc(t('person'))}</th><th class="text-end">${esc(t('hours'))}</th><th class="text-end">${esc(t('night'))}</th>
-                <th class="text-end">${esc(t('days'))}</th><th class="text-end">${esc(t('open'))}</th><th class="text-center">${esc(t('signed_month'))}</th><th></th></tr></thead>
-            <tbody>${list.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td class="text-end">${fmt(p.hours, 2)}</td><td class="text-end">${fmt(p.night_hours, 2)}</td><td class="text-end">${p.days}</td>
-                <td class="text-end ${p.open ? 'text-danger' : ''}">${p.open || ''}</td><td class="text-center">${p.month_signed ? '✓' : ''}</td>
-                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="${esc(api.root)}/workshop/timesheet?employee=${p.employee_id}&month=${month}" target="_blank" rel="noopener">${esc(t('print'))}</a></td></tr>`).join('')}</tbody>
-            <tfoot><tr class="at-profit-total"><td><strong>${esc(t('total'))}</strong></td><td class="text-end"><strong>${fmt(list.reduce((s, p) => s + p.hours, 0), 2)}</strong></td><td class="text-end">${fmt(list.reduce((s, p) => s + p.night_hours, 0), 2)}</td><td colspan="4"></td></tr></tfoot></table></div>
-            <h6 class="mt-4">${esc(t('manual_title'))}</h6>
-            <form class="tfb-form" data-manual><label>${esc(t('person'))}<select class="form-select" name="employee_id" data-field="employee_id" required><option value=""></option>${list.map(p => `<option value="${p.employee_id}">${esc(p.name)}</option>`).join('')}</select></label>
-                <label>${esc(t('clock_in'))}<input type="datetime-local" class="form-control" name="clock_in" data-field="clock_in" required></label>
-                <label>${esc(t('clock_out'))}<input type="datetime-local" class="form-control" name="clock_out" data-field="clock_out" required></label>
-                <label>${esc(t('reason'))}<input class="form-control" name="note" data-field="note" required maxlength="255"></label>
-                <div class="tfb-nav"><span class="small text-muted">${esc(t('manual_help'))}</span><button class="btn btn-primary">${esc(t('add_entry'))}</button></div></form></div></div>`;
-        body.querySelector('[data-hours-form]').addEventListener('submit', (e) => { e.preventDefault(); hours(e.target.month.value, e.target.group.value); });
-        body.querySelector('[data-manual]').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const f = e.target;
-            try {
-                await api.post('/kiosk/clocks', {employee_id: Number(f.employee_id.value), clock_in: f.clock_in.value.replace('T', ' '), clock_out: f.clock_out.value.replace('T', ' '), note: f.note.value.trim()});
-                ui.notify(true, t('saved'));
-                hours(month, group);
-            } catch (err) { fail(err, f); }
-        });
     }
 
     el.addEventListener('click', async (e) => {

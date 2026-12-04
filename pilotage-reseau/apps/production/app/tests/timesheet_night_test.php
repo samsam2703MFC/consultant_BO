@@ -1,10 +1,10 @@
 <?php
 /**
  * [365] Feuille de temps : heures de nuit 21:00–05:00 (paramètres), totaux par semaine et par mois, remarque du jour
- * écrite à la sortie, reprise sur la feuille imprimée.
+ * écrite à la sortie, reprise sur la feuille imprimée (carte A4 PDF de Czas pracy depuis [455]).
  *
  * Base : TFB_TEST_DSN (défaut mysql:unix_socket=/run/mysqld/mysqld.sock), TFB_TEST_USER (root), TFB_TEST_PASS (vide).
- * Base erp_timesheet_night_test recréée (tables minimales), supprimée à la fin (TS_HTML_OUT=fichier : feuille rendue). Aucun envoi.
+ * Base erp_timesheet_night_test recréée (tables minimales), supprimée à la fin. Aucun envoi.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
@@ -53,14 +53,12 @@ $svc2 = new TimesheetService($repo, new TransactionManager($pdo), new AuditTrail
     (new ReflectionClass(SignatureStorage::class))->newInstanceWithoutConstructor(), new ClockQuestionRepository($pdo), new ParamRepository($pdo));
 $check($svc2->month(3, '2026-11', strtotime('2026-11-19 12:00'))['totals']['night_hours'] == 16.5, 'window changed in the parameters (22:00–06:00): 8 + 0.5 + 8');
 
-// Feuille imprimée : sous-totaux de semaine et remarque.
-$twig = new \Twig\Environment(new \Twig\Loader\FilesystemLoader(__DIR__ . '/../App/Views'));
-$twig->addFilter(new \Twig\TwigFilter('day_pl', fn($d) => (string) $d));
-$html = $twig->render('workshop/timesheet.twig', ['sheet' => $m, 'images' => []]);
-if (getenv('TS_HTML_OUT')) file_put_contents((string) getenv('TS_HTML_OUT'), $html);
-$check(substr_count($html, 'class="week"') === 2 && str_contains($html, 'Tydzień 46 (09.11–15.11)') && str_contains($html, 'Razem miesiąc'), 'print: one subtotal row per week and the month total');
-$check(str_contains($html, 'Wyszedłem — wizyta u lekarza') && str_contains($html, '21:00–05:00'), 'print: day note and night window');
-
+// [455] Feuille imprimée : la carte A4 de Czas pracy (/time/sheet.pdf, où /workshop/timesheet redirige) reprend heures de nuit
+// par jour, sous-totaux de semaine et remarque du jour (TimeSheetPdf::tabletExtras).
+$x = \App\Services\Workshop\Time\TimeSheetPdf::tabletExtras($m);
+$check($x['night']['2026-11-10'] == 8.0 && $x['night']['2026-11-12'] == 1.5 && $x['night_total'] == 17.5 && $x['window'] === '21:00–05:00', 'print: night hours per day and in total, with the window');
+$check(count($x['weeks']) === 2 && str_contains($x['weeks'][0], 'tydz. 46 (09.11–15.11) 18,50 h, w nocy 9,50 h'), 'print: one subtotal per week');
+$check(($x['notes']['2026-11-18'][0] ?? '') === 'Wyszedłem — wizyta u lekarza', 'print: day note');
 $pdo->exec('DROP DATABASE erp_timesheet_night_test');
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

@@ -10,7 +10,6 @@ use App\Core\Web\BaseController;
 use App\Services\Workshop\Auth\AuthService;
 use App\Services\Organization\PageAccessService;
 use App\Services\Workshop\Execution\KioskAuthService;
-use App\Services\Workshop\Execution\TimesheetService;
 
 /**
  * Pages web du module atelier. Elles ne lisent rien en base : le navigateur appelle l'API
@@ -18,7 +17,7 @@ use App\Services\Workshop\Execution\TimesheetService;
  */
 class WorkshopUiController extends BaseController
 {
-    public function __construct(private AuthService $auth, private WorkshopConfig $config, private TimesheetService $timesheets,
+    public function __construct(private AuthService $auth, private WorkshopConfig $config,
                                 private KioskAuthService $kiosk, private PageAccessService $access)
     {
     }
@@ -187,26 +186,6 @@ class WorkshopUiController extends BaseController
         $api = $this->apiBase();
         if (str_starts_with($api, rtrim(ROOT, '/') . '/')) $api = $path . substr($api, strlen(rtrim(ROOT, '/')));
         $this->view('workshop/kiosk_scan', ['api_base' => $api, 'page_root' => $path]);
-    }
-
-    /** Karta czasu pracy do druku, z podpisami z tabletu. */
-    public function timesheet()
-    {
-        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) ($_GET['month'] ?? '')) ? $_GET['month'] : date('Y-m');
-        try {
-            $sheet = $this->timesheets->month((int) ($_GET['employee'] ?? 0), $month);
-        } catch (ApiException $e) {
-            http_response_code(404);
-            echo 'Nie znaleziono pracownika.';
-            return;
-        }
-        $images = [];
-        $ids = array_filter([...array_column($sheet['days'], 'signature_id'), ...array_column($sheet['days'], 'signature_in_id'), $sheet['month_signature']['id'] ?? null]);
-        foreach ($ids as $id) {
-            $png = $this->timesheets->signatureImage((int) $id);
-            if ($png !== null) $images[$id] = 'data:image/png;base64,' . base64_encode($png);
-        }
-        $this->view('workshop/timesheet', ['sheet' => $sheet, 'images' => $images]);
     }
 
     /** Jeton d'accès pour la session ERP en cours (POST, même origine). */
