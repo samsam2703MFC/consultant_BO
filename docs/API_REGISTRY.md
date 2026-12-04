@@ -375,13 +375,34 @@ propre serveur (04/12/2026), son jeton à lui, la clé commune `trooper_jeton_se
 | Route | Rôle |
 |---|---|
 | `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`, `langues` — 03/12/2026) |
-| `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` |
+| `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` (chaque Page : `message`, `image`) |
+| `POST /integration/posts` avec `modele` | un brouillon fait d'un modèle de « Créer un post » (04/12/2026) : `modele` (id ou nom), `pages` (boutiques), et les champs que le modèle ouvre — `produit` (id `p…` ou nom), `remise`, `offre`, `prixPromo`, `du`, `au`, `phrase`, `photo` (https public, `data:`, `webshop` ou `illustration`) — plus `format` (`carre`, `portrait`) et `lien` (`modele`, `webshop`, `produit`, `categorie`, `aucun`). Texte et titre du modèle ; visuel dessiné par le serveur au style du modèle (`src/visuel.php`, rsvg-convert), un par prix et par langue (`parBoutique`, `prixParBoutique`). Règles du modèle appliquées (422, toutes dites ensemble) ; pas celles du calendrier franchisé. `essai: true` : l'aperçu seul (images `data:`), rien n'est créé |
+| `GET /integration/modeles` | les modèles ouverts et ce que chacun demande (`champs`, bornes de `remise`, `offres`, `periode`, longueur de `phrase`, `photo`) (04/12/2026) |
+| `GET /integration/catalogue?page=&q=` | les produits d'une boutique (`id`, `nom`, `nomNl`, `prix`, `gamme`, `photoWebshop`), filtrés par un bout de nom (04/12/2026) |
 | `GET /integration/posts/{id}` | l'état : statut, Pages publiées, échecs |
 | `POST /integration/posts/{id}/publier` | publier maintenant un brouillon `troop-…` (Facebook seul), après la confirmation du PDG |
-| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG |
+| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG ; un post de promotion ne se programme pas après la fin de sa promotion (04/12/2026) |
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
 erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
+Écarts propres aux routes du 04/12/2026 : `GET /integration/catalogue` n'est pas paginé (le catalogue d'une boutique, filtré
+par `q`), et l'essai rend ses visuels en `data:` au lieu d'une URL R2 présignée (rien n'est stocké tant que rien n'est créé).
+
+**Module Social : le community manager de Troop dans « Créer un post »** (espace franchisé, 04/12/2026). Routes de la
+boutique (session de l'espace franchisé, la boutique est celle de la session), sous `{social}/api/v1/social` ; le module
+appelle Troop de serveur à serveur (`/trooper/api/boutique.php` de consultant_BO, réglage `troop_boutiques_api`, jeton
+`erp_jeton_service` en `X-Service-Token`) et relit chaque proposition contre les règles du réseau et du modèle :
+
+| Route | Rôle |
+|---|---|
+| `GET /franchise/assistant` | `disponible`, `humeur` (`n` 1 à 5, `libelle`, `mesure`), `portrait` (image SVG en `data:`), `phrase`, `budget` du mois montré (`budget`, `depense`, `pct`, `epuise`), `voix`, `calendrier` (22 jours : `ouvert`, `raison`, `prevus` ; `places` par semaine), `postsMax` (9). Troop injoignable : `disponible: false` et `erreur`, le calendrier reste |
+| `POST /franchise/assistant/propositions` | `{genre: proposer, jours, idee}`, `{genre: message, message, propositions}` ou `{genre: autre, jour, propositions}` → `phrase`, `propositions` (`jour`, `heure`, `modele`, `produit`, `remise`, `offre`, `prixPromo`, `du`, `au`, `phrase`, `idee`, `titre`, `texte`, `erreurs`), `humeur`, `portrait`, `budget`. Jours fermés ou au-delà des places de la semaine : 422 avant Troop ; budget épuisé : 402 |
+| `POST /franchise/assistant/voix` | sa dernière phrase dite : `audio` (mp3 en base64) ; 429 au-delà de 80 par jour et par boutique |
+| `POST /franchise/assistant/ecoute` | `{audio (base64, 4 Mo au plus), type}` → `texte` : la dictée |
+
+Programmer passe par `POST /franchise/posts`, comme un post fait pas à pas. Écarts au standard : ceux de l'espace franchisé
+(chemin sans segment `{app}`, pas d'enveloppe, erreurs sans code machine, session et non JWT) ; le portrait est une image
+`data:` (quelques Ko, dessinée par Troop) et la voix du mp3 en base64, au lieu d'une URL R2.
 
 **Routes lues par le Calendrier marketing** (vue Réseau seule, lecture seule) :
 

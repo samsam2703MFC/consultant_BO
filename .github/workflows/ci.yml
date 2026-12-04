@@ -979,6 +979,9 @@ jobs:
           for f in $(find src public bin config -name '*.php'); do php -l "$f" >/dev/null || { echo "::error file=api/social/$f::syntaxe PHP"; fail=1; }; done
           bash -n bin/deploy.sh || fail=1
           exit $fail
+      # Le visuel des modèles de « Créer un post », dessiné par le serveur (src/visuel.php) : rsvg-convert le rend en image.
+      - name: Rendu des visuels (rsvg-convert)
+        run: command -v rsvg-convert || (sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin)
       - name: Recette (MySQL, Graph Meta simulé)
         env:
           SOCIAL_TEST_DSN: "mysql:host=127.0.0.1;port=3306;dbname=social_test;charset=utf8mb4"

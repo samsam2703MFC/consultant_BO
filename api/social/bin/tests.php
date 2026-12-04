@@ -885,7 +885,17 @@ $fr = static function (string $m, string $path, array $body = [], array $get = [
 };
 unset($_COOKIE[SF_COOKIE]);
 [$code, $b] = $fr('GET', '/franchise/admin');
-check('modèles franchisé livrés (5), règles par défaut', $code === 200 && count($b['templates']) === 5 && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'modele');
+check('modèles franchisé livrés (5), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 5 && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'jamais');
+// La décision du 04/12/2026 (« pas de validation réseau si fait par Trooper ou par modèle »), appliquée UNE fois aux règles
+// déjà enregistrées ; le franchiseur peut ensuite la rouvrir.
+$regAvantDecision = sfRegles();
+socSettingPut('franchise_regles', array_merge($regAvantDecision, ['validation' => 'modele']), false);
+socSettingPut('franchise_validation_041226', null, false);
+$apres = sfRegles()['validation'];
+$stockee = socSetting('franchise_regles')['validation'] ?? '';
+sfReglesPut(array_merge(sfRegles(), ['validation' => 'modele']));
+check('règles enregistrées « selon le modèle » : passées une fois à « jamais », journalisé ; rouvertes ensuite par le franchiseur, gardées', $apres === 'jamais' && $stockee === 'jamais'
+    && sfRegles()['validation'] === 'modele' && (int) Db::row("SELECT COUNT(*) n FROM mar_sa_activite WHERE detail LIKE '%décision du 04/12/2026%'")['n'] === 1, json_encode([$apres, $stockee, sfRegles()['validation']]));
 [$code, $b] = $fr('GET', '/franchise/etat');
 check('sans session (ni ERP, ni aperçu) : 401, renvoyé vers l’ERP', $code === 401 && str_contains((string) $b['error'], 'ERP'));
 [$c1] = $fr('POST', '/franchise/connexion', ['code' => 'ATB-AAAAA-BBBBB']);
@@ -949,6 +959,123 @@ check('règle « toujours valider » : même un modèle sans validation part « 
 check('annuler son post non publié', $code === 200 && socItem('posts', $b['post']['id']) === null);
 [$code] = $fr('POST', '/franchise/posts/p1/annuler', ['shop' => '4']);
 check('annuler un post du réseau : impossible', $code === 404);
+
+echo "Espace franchisé : le community manager de Troop dans « Créer un post »\n";
+// Troop (consultant_BO, /trooper/api/boutique.php) simulé : on lit ce que le module lui envoie, on répond comme lui.
+$regAvantCm = sfRegles();
+sfReglesPut(array_merge($regAvantCm, ['actif' => true, 'validation' => 'jamais', 'quotaSemaine' => 3, 'delaiMinHeures' => 24, 'horizonJours' => 30, 'jours' => [0, 1, 2, 3, 4, 5, 6],
+    'heureMin' => '07:00', 'heureMax' => '20:00', 'remiseMax' => 30, 'promoDureeMax' => 14]));
+$cmAppels = []; $cmReponse = null;
+$cmHumeur = ['n' => 4, 'nom' => 'pas-content', 'libelle' => 'pas content', 'ton' => 'Préoccupé', 'mesure' => true, 'fichier' => 'x.svg'];
+$cmBudget = ['mois' => date('Y-m'), 'budget' => 100, 'depense' => 12.5, 'pct' => 13, 'epuise' => false];
+TroopCm::$transport = static function (array $corps) use (&$cmAppels, &$cmReponse, $cmHumeur, $cmBudget): array {
+    $cmAppels[] = $corps;
+    if ($cmReponse !== null) { return $cmReponse; }
+    return match ($corps['op']) {
+        'etat' => [200, ['humeur' => $cmHumeur, 'portrait' => '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'phrase' => 'Zéro post sur 3 cette semaine à Halle. On rattrape.', 'budget' => $cmBudget, 'voix' => true]],
+        'voix' => [200, ['audio' => base64_encode('ID3mp3'), 'alignement' => null]],
+        'ecoute' => [200, ['texte' => '  Mets la brioche en premier  ']],
+        default => [500, ['erreur' => 'op ?']],
+    };
+};
+[$code, $a] = $fr('GET', '/franchise/assistant');
+$e0 = $cmAppels[0] ?? [];
+check('GET /franchise/assistant : son humeur, son portrait (image), sa phrase, le budget du mois montré', $code === 200 && $a['disponible'] === true && $a['humeur']['n'] === 4
+    && str_starts_with((string) $a['portrait'], 'data:image/svg+xml;base64,') && str_contains($a['phrase'], 'On rattrape') && $a['budget']['budget'] == 100 && $a['budget']['depense'] == 12.5 && $a['voix'] === true, json_encode($a));
+check('ce que le module dit à Troop : le client, la boutique de la session (id, nom, ville), sa semaine — rien d’autre', ($e0['op'] ?? '') === 'etat' && $e0['client'] === 'atelier-by'
+    && $e0['boutique'] === ['id' => '4', 'nom' => 'Halle', 'ville' => 'Halle'] && $e0['semaine']['quota'] === 3 && isset($e0['semaine']['programmes']) && !isset($e0['contexte']), json_encode($e0));
+$cal = $a['calendrier'];
+$ouverts = array_values(array_column(array_filter($cal['jours'], static fn ($j) => $j['ouvert']), 'jour'));
+check('le calendrier : trois semaines (22 jours), aujourd’hui trop proche (délai de 24 h), les places de chaque semaine', count($cal['jours']) === 22 && $cal['jours'][0]['ouvert'] === false
+    && $cal['jours'][0]['raison'] === 'trop proche' && $cal['jours'][21]['jour'] === date('Y-m-d', strtotime('+21 days')) && count($ouverts) >= 10 && array_sum($cal['places']) >= 6, json_encode($cal['places']));
+// Deux jours ouverts de semaines différentes.
+$jA = $ouverts[0]; $jB = null;
+foreach ($ouverts as $j) { if (sfLundi($j) !== sfLundi($jA) && ($cal['places'][sfLundi($j)] ?? 0) >= 1) { $jB = $j; break; } }
+$cmReponse = [502, []];
+[$code, $a2] = $fr('GET', '/franchise/assistant');
+check('Troop injoignable : l’écran le dit, garde le calendrier (le pas-à-pas reste ouvert)', $code === 200 && $a2['disponible'] === false && $a2['erreur'] !== '' && count($a2['calendrier']['jours']) === 22);
+
+echo "  ses propositions\n";
+$cmAppels = [];
+$cmReponse = [200, ['humeur' => $cmHumeur, 'portrait' => '<svg/>', 'phrase' => 'Voilà mes idées, chef.', 'budget' => $cmBudget, 'conversation' => 7, 'propositions' => [
+    ['jour' => $jA, 'heure' => '23:30', 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 50, 'idee' => 'La brioche du week-end'],
+    ['jour' => $jB, 'heure' => '10:00', 'modele' => 'fp-offre', 'produit' => 'p1', 'offre' => '3 pour 1', 'du' => $jB, 'au' => date('Y-m-d', strtotime($jB . ' +40 days')), 'idee' => 'Une offre'],
+    ['jour' => $jB, 'heure' => '11:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'deuxième le même jour'],
+    ['jour' => $jA, 'heure' => '09:00', 'modele' => 'fp-inconnu', 'idee' => 'modèle inconnu'],
+    ['jour' => date('Y-m-d', strtotime('+20 days')), 'heure' => '09:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'jour non demandé'],
+    ['jour' => $jA, 'heure' => '09:00', 'modele' => 'fp-evenement', 'phrase' => 'x', 'idee' => 'photo à déposer'],
+]]];
+[$code, $p] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jB, $jA], 'idee' => 'la brioche']);
+$e1 = $cmAppels[0] ?? [];
+$ctx = $e1['contexte'] ?? [];
+check('la demande à Troop : les jours (triés), l’idée, une nouvelle conversation, et le contexte de la boutique', $code === 200 && ($e1['op'] ?? '') === 'proposer' && $e1['demande']['jours'] === [$jA, $jB]
+    && $e1['demande']['idee'] === 'la brioche' && $e1['demande']['nouvelle'] === true && $ctx['regles']['quotaSemaine'] === 3 && $ctx['regles']['heureMax'] === '20:00', json_encode([$code, $p['error'] ?? null, $e1['demande'] ?? null]));
+check('le contexte : les modèles qu’il peut prendre (sans photo à déposer), le catalogue de la boutique (prix), ce qui est prévu', array_column($ctx['modeles'], 'id') === ['fp-produit', 'fp-remise', 'fp-offre']
+    && $ctx['modeles'][1]['promo']['max'] === 30 && $ctx['catalogue'][0] === ['id' => 'p1', 'nom' => 'Brioche croustillante', 'prix' => '4,20', 'gamme' => 'Viennoiseries', 'photo' => false]
+    && is_array($ctx['prevus']) && is_array($ctx['recents']), json_encode([array_column($ctx['modeles'] ?? [], 'id'), $ctx['catalogue'][0] ?? null]));
+$pa = $p['propositions'][0] ?? []; $pb = $p['propositions'][1] ?? [];
+check('relues : un post par jour demandé, modèle inconnu, photo à déposer et jour non demandé écartés', count($p['propositions']) === 2 && $pa['jour'] === $jA && $pb['jour'] === $jB
+    && $pb['modele'] === 'fp-offre' && $p['phrase'] === 'Voilà mes idées, chef.' && $p['humeur']['n'] === 4, json_encode($p['propositions']));
+check('relues : heure ramenée dans la plage, remise dans ses bornes, période par défaut autour du jour', $pa['heure'] === '20:00' && $pa['remise'] === 30 && $pa['du'] === $jA
+    && $pa['au'] === date('Y-m-d', strtotime($jA . ' +6 days')) && $pa['erreurs'] === [], json_encode($pa));
+check('relues : offre hors liste remplacée par celle du modèle, période ramenée à 14 jours, texte tel que publié', $pb['offre'] === '4+1'
+    && (int) round((strtotime($pb['au']) - strtotime($pb['du'])) / 86400) + 1 === 14 && $pb['au'] >= $jB && str_contains($pb['texte'], '4+1 sur Brioche croustillante chez L’Atelier By Halle')
+    && !str_contains($pb['texte'], '{') && $pb['titre'] === '4+1 · Brioche croustillante', json_encode($pb));
+// Un produit hors catalogue : gardé, mais dit (à reprendre dans « Modifier »).
+$cmReponse = [200, ['humeur' => $cmHumeur, 'phrase' => 'Tiens.', 'budget' => $cmBudget, 'propositions' => [['jour' => $jA, 'heure' => '10:00', 'modele' => 'fp-produit', 'produit' => 'p999', 'idee' => '?']]]];
+[, $p2] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jA]]);
+check('produit hors catalogue : la proposition le dit', ($p2['propositions'][0]['erreurs'] ?? []) === ['Choisis un produit de ton catalogue.'] && $p2['propositions'][0]['produit'] === null, json_encode($p2));
+[$c1, $x1] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [date('Y-m-d')]]);
+[$c2] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => []]);
+$dix = array_slice($ouverts, 0, 10);
+[$c3] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => $dix]);
+$semA = array_values(array_filter($ouverts, static fn ($j) => sfLundi($j) === sfLundi($jB)));
+[$c4, $x4] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => array_slice($semA, 0, ($cal['places'][sfLundi($jB)] ?? 0) + 1)]);
+check('jours refusés avant Troop : trop proche, aucun, plus de 9, plus que les places de la semaine', $c1 === 422 && str_contains($x1['error'], 'pas ouvert') && $c2 === 422 && $c3 === 422
+    && ($c4 === 422 && str_contains($x4['error'], 'place') || count($semA) <= ($cal['places'][sfLundi($jB)] ?? 0)), json_encode([$c1, $c2, $c3, $c4, $x4['error'] ?? '']));
+
+$cmAppels = [];
+$cmReponse = [200, ['humeur' => $cmHumeur, 'phrase' => 'C’est noté.', 'budget' => $cmBudget, 'propositions' => [$pa + ['prix_promo' => null], ['jour' => $jB, 'heure' => '12:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'sans promo']]]];
+[$code, $p3] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'message', 'message' => 'Pas de promo le deuxième jour', 'propositions' => [$pa, $pb]]);
+$e3 = $cmAppels[0]['demande'] ?? [];
+check('lui parler : son message et les propositions actuelles (dans la forme de Troop), il refait ce qu’il faut', $code === 200 && $e3['genre'] === 'message' && $e3['message'] === 'Pas de promo le deuxième jour'
+    && $e3['propositions'][0]['remise'] === 30 && !isset($e3['propositions'][0]['erreurs']) && count($p3['propositions']) === 2 && $p3['propositions'][1]['modele'] === 'fp-produit', json_encode([$code, $e3, $p3['error'] ?? null]));
+$cmReponse = [200, ['humeur' => $cmHumeur, 'phrase' => 'Autre chose.', 'budget' => $cmBudget, 'propositions' => [['jour' => $jA, 'heure' => '09:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'autre'],
+    ['jour' => $jB, 'heure' => '09:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'pas demandé']]]];
+[$code, $p4] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'autre', 'jour' => $jA, 'propositions' => [$pa, $pb]]);
+[$c5] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'autre', 'jour' => date('Y-m-d', strtotime('+19 days')), 'propositions' => [$pa]]);
+check('« Autre idée » : la seule proposition de ce jour revient ; un jour sans proposition refusé', $code === 200 && count($p4['propositions']) === 1 && $p4['propositions'][0]['idee'] === 'autre'
+    && ($cmAppels[1]['demande']['jour'] ?? '') === $jA && $c5 === 422, json_encode($p4['propositions'] ?? $p4));
+$cmReponse = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
+[$code, $b402] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jA]]);
+check('budget du mois épuisé : 402, dit tel quel', $code === 402 && str_contains($b402['error'], 'budget du mois'), json_encode([$code, $b402]));
+$cmReponse = [401, ['erreur' => 'jeton de service']];
+[$code] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jA]]);
+check('Troop refuse le jeton : 502 (pas un 401 qui déconnecterait le gérant)', $code === 502);
+
+echo "  sa voix, la dictée\n";
+$cmReponse = null; $cmAppels = [];
+[$code, $v] = $fr('POST', '/franchise/assistant/voix');
+[$code2, $t] = $fr('POST', '/franchise/assistant/ecoute', ['audio' => base64_encode('webm…'), 'type' => 'audio/webm;codecs=opus']);
+[$code3] = $fr('POST', '/franchise/assistant/ecoute', ['audio' => '']);
+check('sa voix (mp3), la dictée (texte), un enregistrement vide refusé', $code === 200 && $v['audio'] === base64_encode('ID3mp3') && $code2 === 200 && $t['texte'] === 'Mets la brioche en premier'
+    && $code3 === 422 && ($cmAppels[0]['op'] ?? '') === 'voix' && !isset($cmAppels[0]['semaine']) && ($cmAppels[1]['type'] ?? '') === 'audio/webm;codecs=opus', json_encode([$code, $code2, $code3, $cmAppels]));
+
+echo "  programmer ce qu'il propose\n";
+$corpsDe = static fn (array $x): array => array_filter(['template' => $x['modele'], 'product' => $x['produit'], 'discount' => $x['remise'], 'offer' => $x['offre'], 'promoPrice' => $x['prixPromo'],
+    'from' => $x['du'], 'to' => $x['au'], 'free' => $x['phrase'], 'fb' => true, 'ig' => true, 'date' => $x['jour'], 'time' => $x['heure'], 'visual' => $GLOBALS['visCm']], static fn ($v) => $v !== null);
+$GLOBALS['visCm'] = $vis;
+[$code, $b] = $fr('POST', '/franchise/posts', $corpsDe($pb));
+$pcm = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('« Programmer » passe par POST /franchise/posts : toutes les règles, et pas de validation du réseau (programmé directement)', $code === 200 && ($pcm['status'] ?? '') === 'Programmé'
+    && $pcm['template'] === 'fp-offre' && ($pcm['promo']['value'] ?? '') === '4+1', json_encode([$code, $b['error'] ?? null]));
+socItemDelete('posts', (string) ($pcm['id'] ?? '')); socUnqueue((string) ($pcm['id'] ?? ''));
+TroopCm::$transport = null;
+sfReglesPut($regAvantCm);
+$saveHote = $GLOBALS['SOCIAL_HOTE']; unset($GLOBALS['SOCIAL_HOTE']);
+[$code] = $fr('GET', '/franchise/assistant');
+check('sans session de la boutique : 401', $code === 401);
+$GLOBALS['SOCIAL_HOTE'] = $saveHote;
 
 echo "Espace franchisé : aperçu du franchiseur, espace fermé\n";
 unset($_COOKIE[SF_COOKIE]);
@@ -3483,6 +3610,126 @@ check('Troop : reprogrammer change l’heure, une seule ligne en file', $code ==
 check('Troop : un post déjà publié ne se programme plus (409)', $code === 409);
 [$code] = $fr('POST', '/integration/posts/autre-1/programmer', ['date' => $demain, 'heure' => '19:00']);
 check('Troop : il ne programme que ses propres posts (troop-…)', $code === 404);
+echo "Troop : posts depuis les modèles de « Créer un post », visuel dessiné par le serveur (04/12/2026)\n";
+// Sam : « l'agent community manager de Trooper peut-il créer des posts avec les modèles de “Créer un post” ? », puis
+// « faire dessiner les styles des modèles par le serveur, en SVG » et « ajouter un champ modele à POST /integration/posts ».
+// Le dessin du serveur (src/visuel.php) : les mêmes réglages et la même mise en page que le canevas de l'espace franchisé.
+$tplsF = array_column(sfModelesDefaut(), null, 'id');
+$vR = socVisReglages($tplsF['fp-remise'], ['product' => ['name' => 'Cookie chocolat', 'nameNl' => 'Chocoladekoek', 'price' => '2,80'], 'discount' => 20, 'from' => '2026-12-07', 'to' => '2026-12-13'], 'fr', null);
+check('visuel serveur : les réglages du modèle « Promotion en % » (mention et période, titre, prix, remise, style figé)', $vR['style'] === 'ruby' && $vR['eyebrow'] === 'Promotion · du 07/12 au 13/12'
+    && $vR['title'] === 'Cookie chocolat' && $vR['price'] === '2,80' && $vR['promo'] === '-20%' && $vR['promoSub'] === 'de remise' && $vR['unit'] === 'La pièce' && $vR['showPhrase'] === false, json_encode($vR));
+$vNl = socVisReglages($tplsF['fp-offre'], ['product' => ['name' => 'Cookie chocolat', 'nameNl' => 'Chocoladekoek', 'price' => '2,80'], 'offer' => '4+1', 'from' => '2026-12-07', 'to' => '2026-12-13'], 'nl', null);
+check('visuel serveur : en néerlandais pour une Page flamande (nom du produit, mention, unité, offre)', $vNl['title'] === 'Chocoladekoek' && $vNl['eyebrow'] === 'Speciale actie · van 07/12 tot 13/12'
+    && $vNl['unit'] === 'Per stuk' && $vNl['promo'] === '4+1' && $vNl['promoSub'] === 'actie', json_encode($vNl));
+$svgR = socVisSvg($vR, null, null);
+$xR = @simplexml_load_string($svgR);
+check('visuel serveur : un SVG bien formé au format carré, aux textes du modèle (capitales, prix en €, remise) et aux polices de la marque', $xR !== false
+    && str_contains($svgR, 'viewBox="0 0 1080 1080"') && str_contains($svgR, '>COOKIE CHOCOLAT<') && str_contains($svgR, '>2,80 €<') && str_contains($svgR, '>-20%<')
+    && str_contains($svgR, '>PROMOTION · DU 07/12 AU 13/12<') && str_contains($svgR, 'font-family="GC VANK"') && str_contains($svgR, 'font-family="Gotham Medium"') && str_contains($svgR, 'fill="#8D1D2C"'));
+check('visuel serveur : la largeur d’un texte vient du fichier de police (plus de lettres, plus large ; espacement compté)', socVisLargeur('display', 84, 'COOK') > 0
+    && socVisLargeur('display', 84, 'COOKIE') > socVisLargeur('display', 84, 'COOK') && abs(socVisLargeur('sans', 28, 'AB', 3) - socVisLargeur('sans', 28, 'AB') - 6) < 0.001);
+$lgs = socVisLignes('display', 84, str_repeat('GALETTE FRANGIPANE ', 8), 952, 2);
+check('visuel serveur : un titre trop long tient en 2 lignes, la dernière finie par « … »', count($lgs) === 2 && str_ends_with($lgs[1], '…') && socVisLargeur('display', 84, $lgs[1]) <= 952, json_encode($lgs));
+$jpg = socVisModele($vR + [], socVisImage('img/illus/products/cookies.png'));
+$dim = getimagesizefromstring((string) base64_decode(substr($jpg, (int) strpos($jpg, ',') + 1)));
+check('visuel serveur : rendu en image (rsvg-convert) à la taille du format, en JPEG comme le canevas', str_starts_with($jpg, 'data:image/jpeg;base64,') && $dim !== false && $dim[0] === 1080 && $dim[1] === 1080, json_encode($dim));
+foreach (['http://cdn.example/a.png', 'https://127.0.0.1/a.png', 'https://10.1.2.3/a.png', 'https://localhost/a.png', 'https://[::1]/a.png', 'img/../../src/api.php', 'file:///etc/passwd'] as $mauvaise) {
+    $refus = null; try { socVisImage($mauvaise); } catch (HttpError $e) { $refus = $e->status; }
+    check("visuel serveur : photo refusée ($mauvaise)", $refus === 422, (string) $refus);
+}
+
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$code, $b] = $fr('GET', '/integration/modeles');
+$mods = array_column($b['modeles'] ?? [], null, 'id');
+check('Troop : les modèles ouverts, et ce que chacun demande (un modèle fait d’un post du réseau : sa phrase seulement)', $code === 200 && count($mods) === count(sfModeles(true))
+    && ($mods['ftfixe']['champs'] ?? null) === ['pages', 'phrase'] && str_contains((string) ($mods['ftfixe']['visuel'] ?? ''), 'réseau') && $mods['fp-remise']['champs'] === ['pages', 'produit', 'remise', 'du', 'au', 'photo']
+    && $mods['fp-remise']['remise'] === ['min' => 10, 'max' => 30] && $mods['fp-offre']['offres'] === ['4+1', '2+1', '1 acheté = 1 offert'] && $mods['fp-evenement']['phrase'] === 90
+    && $mods['fp-remise']['periode'] === ['dureeMaxJours' => 14] && str_starts_with($mods['fp-vitrine']['photo'], 'obligatoire'), json_encode($mods['fp-remise'] ?? $b));
+// Le catalogue de chaque boutique (TFBuddy, en cache ici) : la brioche à 4,20 € à Halle, 4,50 € à Wavre, avec sa photo du webshop.
+$catAvant = [socSetting('tfb_cache_catalogue_4'), socSetting('tfb_cache_catalogue_5')];
+$brioche = static fn (string $prix) => ['id' => 'p1', 'apiId' => 1, 'webshop' => true, 'categoryId' => 31000, 'name' => 'Brioche croustillante', 'nameNl' => 'Krokante brioche',
+    'price' => $prix, 'img' => 'img/illus/products/croissant.png', 'photo' => 'https://cdn.r2.dev/webshop/vraie-brioche.png', 'gamme' => 'Viennoiseries'];
+socSettingPut('tfb_cache_catalogue_4', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,20'), ['id' => 'p9', 'apiId' => 9, 'name' => 'Pain gris', 'nameNl' => 'Grijs brood', 'price' => '3,10', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Pains']]], false);
+socSettingPut('tfb_cache_catalogue_5', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,50')]], false);
+// La photo du produit sur le webshop (R2) : une vraie image cette fois.
+$tfbAvantM = Tfb::$transport;
+$photoBrioche = imagecreatetruecolor(800, 600); imagefill($photoBrioche, 0, 0, imagecolorallocate($photoBrioche, 210, 160, 90)); ob_start(); imagepng($photoBrioche); $photoBriocheBin = (string) ob_get_clean();
+Tfb::$transport = static fn (string $m, string $url, array $h, ?string $body) => str_contains($url, 'cdn.r2.dev/webshop/vraie-brioche.png') ? [200, $photoBriocheBin] : ($tfbAvantM)($m, $url, $h, $body);
+[$code, $b] = $fr('GET', '/integration/catalogue', [], ['page' => '4', 'q' => 'brio']);
+check('Troop : le catalogue d’une boutique, filtré par un bout de nom', $code === 200 && ($b['page']['nom'] ?? '') === 'Halle' && count($b['produits'] ?? []) === 1
+    && $b['produits'][0] === ['id' => 'p1', 'nom' => 'Brioche croustillante', 'nomNl' => 'Krokante brioche', 'prix' => '4,20', 'gamme' => 'Viennoiseries', 'photoWebshop' => true], json_encode($b));
+check('Troop : le catalogue de la Page de la marque n’existe pas (422)', $fr('GET', '/integration/catalogue', [], ['page' => 'marque'])[0] === 422);
+
+$du = date('Y-m-d'); $au = date('Y-m-d', strtotime('+6 days'));
+$remise = ['modele' => 'fp-remise', 'pages' => ['4', '5'], 'produit' => 'Brioche croustillante', 'remise' => 20, 'du' => $du, 'au' => $au];
+$nPosts = count(socItems('posts')); $nMeta = count($appels);
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'fp-inconnu', 'pages' => ['4']]);
+check('Troop : un modèle inconnu ou fermé est refusé (422)', $code === 422 && str_contains((string) $b['error'], 'modèle inconnu'));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['remise' => 50, 'phrase' => 'Venez vite', 'lien' => 'https://ailleurs.example']));
+check('Troop : les règles du modèle — remise hors bornes, champ que le modèle n’ouvre pas, lien libre — dites ensemble (422)', $code === 422
+    && str_contains((string) $b['error'], 'entre 10 et 30 %') && str_contains((string) $b['error'], 'n’ouvre pas : phrase') && str_contains((string) $b['error'], 'lien libre'), json_encode($b));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['pages' => ['marque']]));
+check('Troop : un modèle de boutique ne va pas sur la Page de la marque (422)', $code === 422 && str_contains((string) $b['error'], 'Page de la marque'));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['du' => $du, 'au' => date('Y-m-d', strtotime('+20 days'))]));
+check('Troop : une promotion plus longue que le réseau ne l’ouvre (14 jours) est refusée (422)', $code === 422 && str_contains((string) $b['error'], '14 jours'));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['produit' => 'Croissant au beurre']));
+check('Troop : un produit hors du catalogue de la boutique est refusé (422)', $code === 422 && str_contains((string) $b['error'], 'catalogue de Halle'), json_encode($b));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['produit' => 'p9']));
+check('Troop : un produit vendu à Halle mais pas à Wavre est refusé (422)', $code === 422 && str_contains((string) $b['error'], 'Pain gris') && str_contains((string) $b['error'], 'Wavre'), json_encode($b));
+[$code, $b] = $fr('POST', '/integration/posts', array_replace($remise, ['photo' => 'https://192.168.1.10/x.png']));
+check('Troop : une photo du réseau interne est refusée (422)', $code === 422 && str_contains((string) $b['error'], 'réseau interne'), json_encode($b));
+check('Troop : aucun refus n’a rien créé ni rien appelé chez Meta', count(socItems('posts')) === $nPosts && count($appels) === $nMeta);
+
+[$code, $b] = $fr('POST', '/integration/posts', $remise + ['essai' => true]);
+$pe = array_column($b['pages'] ?? [], null, 'id');
+$imgE = static fn (string $d) => getimagesizefromstring((string) base64_decode(substr($d, (int) strpos($d, ',') + 1)));
+// Le texte du modèle « Promotion en % » ne cite pas le prix : il est sur le visuel, un par prix (4,20 € à Halle, en néerlandais ; 4,50 € à Wavre).
+check('Troop : l’essai rend l’aperçu Page par Page (texte du modèle dans les langues de la Page, un visuel par prix et langue) et ne crée RIEN', $code === 200 && ($b['essai'] ?? false) === true
+    && str_contains((string) ($pe['4']['message'] ?? ''), '-20 % op Krokante brioche bij L’Atelier By Halle') && str_contains((string) ($pe['5']['message'] ?? ''), '-20 % sur Brioche croustillante chez L’Atelier By Wavre, du ' . sfDate($du) . ' au ' . sfDate($au))
+    && ($b['visuels'] ?? 0) === 2 && str_starts_with((string) ($pe['4']['image'] ?? ''), 'data:image/jpeg;base64,') && ($imgE((string) $pe['5']['image'])[0] ?? 0) === 1080
+    && $pe['4']['image'] !== $pe['5']['image'] && count(socItems('posts')) === $nPosts && count($appels) === $nMeta, json_encode(array_map(static fn ($p) => ['message' => $p['message'] ?? null], $pe)));
+
+[$code, $b] = $fr('POST', '/integration/posts', $remise);
+$mid = (string) ($b['post']['id'] ?? '');
+$pm = socItem('posts', $mid) ?? [];
+$pa = array_column($b['apercu']['pages'] ?? [], null, 'id');
+check('Troop : brouillon fait du modèle (texte du modèle, un prix par boutique, un visuel par prix écrit sous uploads/), RIEN publié', $code === 201 && str_starts_with($mid, 'troop-')
+    && ($b['modele'] ?? '') === 'fp-remise' && ($pm['template'] ?? '') === 'fp-remise' && $pm['status'] === 'Brouillon' && $pm['shops'] === ['4', '5']
+    && ($pm['prixParBoutique'] ?? null) == ['4' => 4.2, '5' => 4.5] && ($pm['promo']['label'] ?? '') === '-20 %' && ($pm['promo']['to'] ?? '') === $au
+    && str_starts_with((string) ($pm['parBoutique']['4']['img'] ?? ''), 'uploads/') && str_ends_with((string) $pm['parBoutique']['4']['img'], '.jpg')
+    && ($pm['parBoutique']['4']['img'] ?? '') !== ($pm['parBoutique']['5']['img'] ?? '') && $pm['img'] === $pm['parBoutique']['4']['img']
+    && str_contains((string) ($pa['5']['message'] ?? ''), '-20 % sur Brioche croustillante chez L’Atelier By Wavre')
+    && str_ends_with((string) ($pa['5']['image'] ?? ''), (string) $pm['parBoutique']['5']['img']) && count($appels) === $nMeta, json_encode([$code, $b]));
+[$code, $b] = $fr('POST', "/integration/posts/$mid/programmer", ['date' => date('Y-m-d', strtotime('+8 days')), 'heure' => '19:00']);
+check('Troop : un post de promotion ne se programme pas après la fin de sa promotion (422)', $code === 422 && str_contains((string) $b['error'], 'promotion se termine'), json_encode($b));
+[$code, $b] = $fr('POST', "/integration/posts/$mid/publier");
+$photosM = array_column(array_map(static fn ($a) => [$a[1], (string) ($a[2]['url'] ?? '')], array_values(array_filter(array_slice($appels, $nMeta), static fn ($a) => $a[0] === 'POST' && str_ends_with($a[1], '/photos')))), 1, 0);
+check('Troop : publié à la demande, chaque Page avec SON visuel (Halle 4,20 €, Wavre 4,50 €)', $code === 200 && $b['post']['statut'] === 'Publié' && count($photosM) === 2
+    && str_ends_with((string) ($photosM['111/photos'] ?? ''), (string) $pm['parBoutique']['4']['img']) && str_ends_with((string) ($photosM['222/photos'] ?? ''), (string) $pm['parBoutique']['5']['img']), json_encode([$b, $photosM]));
+
+// Un modèle à phrase et à photo obligatoire (« Événement en boutique ») ; {ville} du titre devient la boutique sur le visuel.
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'Événement en boutique', 'pages' => ['4'], 'phrase' => 'Dégustation samedi, voir www.atelierby.be']);
+check('Troop : le modèle se donne aussi par son nom ; sa photo est obligatoire, sa phrase sans lien (422)', $code === 422 && str_contains((string) $b['error'], 'vraie photo') && str_contains((string) $b['error'], 'pas de lien'), json_encode($b));
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'fp-evenement', 'pages' => ['4'], 'phrase' => 'Dégustation de bûches samedi et dimanche !', 'photo' => 'data:image/png;base64,' . base64_encode($photoBriocheBin), 'essai' => true]);
+check('Troop : modèle « Événement » à l’essai : la phrase dans le texte, la photo dans le visuel', $code === 200 && str_contains((string) ($b['pages'][0]['message'] ?? ''), 'Chez L’Atelier By Halle : Dégustation de bûches samedi et dimanche !')
+    && str_starts_with((string) ($b['pages'][0]['image'] ?? ''), 'data:image/jpeg;base64,'), json_encode([$code, $b['pages'][0]['message'] ?? $b]));
+$tEv = socVisReglages($tplsF['fp-evenement'], ['free' => 'x'], 'fr', null);
+check('visuel serveur : le titre du modèle garde {ville} jusqu’au dessin par boutique (socFill le remplit)', $tEv['title'] === 'Événement à {ville}'
+    && socFill($tEv['title'], socShop('4'), null, 'fr') === 'Événement à Halle');
+// Le modèle « Produit du jour » : {prix} du texte est celui de chaque boutique à la publication.
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'fp-produit', 'pages' => ['5', '4'], 'produit' => 'p1', 'photo' => 'illustration', 'essai' => true]);
+$pp = array_column($b['pages'] ?? [], null, 'id');
+check('Troop : « Produit du jour » à l’essai : le prix de chaque boutique dans son texte, l’illustration du catalogue à la place de la photo', $code === 200
+    && str_contains((string) ($pp['5']['message'] ?? ''), 'Brioche croustillante : 4,50 € chez L’Atelier By Wavre') && str_contains((string) ($pp['4']['message'] ?? ''), 'Krokante brioche: 4,20 € bij L’Atelier By Halle'), json_encode($pp));
+// Un modèle fait d'un post du réseau : son visuel tel quel, sa phrase.
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'ftfixe', 'pages' => ['4'], 'phrase' => 'Dégustation samedi', 'remise' => 10]);
+check('Troop : modèle à visuel du réseau : rien d’autre que sa phrase (422)', $code === 422 && str_contains((string) $b['error'], 'n’ouvre pas : remise'), json_encode($b));
+[$code, $b] = $fr('POST', '/integration/posts', ['modele' => 'ftfixe', 'pages' => ['4'], 'phrase' => 'Dégustation samedi']);
+$pfx = socItem('posts', (string) ($b['post']['id'] ?? '')) ?? [];
+check('Troop : modèle à visuel du réseau : le post garde les visuels du réseau, la phrase dans le texte', $code === 201 && count($pfx['media'] ?? []) === 2
+    && ($pfx['img'] ?? '') === $ftSaved['visual']['media'][0]['src'] && str_contains((string) ($b['apercu']['pages'][0]['message'] ?? ''), 'Dégustation samedi') && empty($pfx['parBoutique']), json_encode([$code, $b]));
+Tfb::$transport = $tfbAvantM;
+socSettingPut('tfb_cache_catalogue_4', $catAvant[0], false); socSettingPut('tfb_cache_catalogue_5', $catAvant[1], false);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 // 04/12/2026 : le socle Trooper vit sur son propre serveur ; le jeton de service des portails ne sort pas de celui du
 // cockpit, Trooper présente le sien (X-Trooper-Jeton = erp_cles.trooper_jeton_service, 32 caractères au moins).
