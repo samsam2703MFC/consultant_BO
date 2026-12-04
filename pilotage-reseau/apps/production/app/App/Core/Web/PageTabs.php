@@ -161,7 +161,7 @@ final class PageTabs
         'composition' => ['label' => 'Skład i etykiety', 'section' => 'Produkt', 'icon' => 'bi-card-checklist', 'tabs' => [
             ['/materials/nutritional-values', 'Wartości odżywcze', 'bi-heart-pulse'],
             ['/settings/languages', 'Języki etykiet', 'bi-translate'],
-            ['/allergens/aliases', 'Alergeny (nazwy)', 'bi-exclamation-diamond'],
+            ['/allergens/aliases', 'Nazwy alergenów i surowców', 'bi-exclamation-diamond'],  // [454] jedna strona aliasów (A-17)
         ]],
         // Opakowania : kartony i palety, paleta mieszana, wagi produktów.
         'packaging' => ['label' => 'Opakowania', 'section' => 'Produkt', 'icon' => 'bi-recycle', 'tabs' => [

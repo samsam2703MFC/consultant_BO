@@ -103,5 +103,16 @@ if ($pdo) {
     $pdo->exec("DROP DATABASE IF EXISTS {$db}");
 }
 
+// --- A-17 / A-45 : une seule page d'alias (alergeny / surowce), plus de page relais ; droit inchangé (materials).
+$check(($route('GET', '/aliases')['redirect'] ?? '') === '/allergens/aliases' && ($route('GET', '/materials/aliases')['redirect'] ?? '') === '/allergens/aliases?kind=material'
+    && ($route('GET', '/allergens/aliases')['method'] ?? '') === 'aliases' && ($route('PATCH', '/ajax/materials/5/aliases')['method'] ?? '') === 'updateAliasByElementId',
+    'A-17 : /aliases et /materials/aliases redirigés vers la page commune ; écritures inchangées');
+$check(\App\Core\Web\PageAccess::keyFor('/allergens/aliases') === 'materials' && \App\Core\Web\PageAccess::keyFor('/materials/aliases') === 'materials', 'A-17 : droit inchangé (materials)');
+$aliasView = $src('App/Views/alias/aliases.twig');
+$check(!is_file($root . '/App/Views/alias/material.twig') && !is_file($root . '/App/Views/alias/allergen.twig') && !is_file($root . '/App/Views/alias/index.twig')
+    && str_contains($aliasView, 'kind=material') && str_contains($aliasView, 'colspan="3"') && str_contains($aliasView, 'aria-label="Alias — {{ alias.name }}"') && !str_contains($aliasView, 'langLoadBtn'),
+    'A-17 / A-45 / A-52 : un gabarit, titre propre au rodzaj, plus de « Wczytaj », colspan juste, champ alias nommé');
+$check(str_contains($src('public/assets/js/modules/alias-editor.js'), "langSelect.addEventListener('change', reload)"), 'A-45 : la liste se recharge au changement de langue ou de type');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
