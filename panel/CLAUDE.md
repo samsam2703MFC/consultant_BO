@@ -474,4 +474,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
   en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
   de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
+- **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
+  04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
+  réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
+  MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
+  boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
+  l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
+  jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.
+  Derrière le verrou de la boîte (sans elle, la bande le dit, pas de colonne Suivi). Une bande sous le résumé, une colonne
+  Suivi (la couleur du texte seule), le fil dans l'offre ouverte, une fenêtre Réglages ; pas de badge. Tables
+  `panel_offre_agent`, `panel_offre_suivi`. Le prompt de l'agent et de ses améliorations : `PROMPT.md` de la maquette. Banc
+  (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé) et captures `code-*.png` : section « Code » de son `LISEZMOI.md`.
+  Tests : `php panel/bin/tests_offres_agent.php`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

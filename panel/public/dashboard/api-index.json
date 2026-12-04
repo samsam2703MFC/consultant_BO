@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-04T17:07:37Z",
+ "genere": "2026-12-04T18:35:24Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -551,7 +551,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:478"
+    "offres.js:779"
    ],
    "magasin": true,
    "routes": [
@@ -785,9 +785,9 @@
     "GET"
    ],
    "fichiers": [
-    "automatisations.js:38",
-    "boite.js:1058",
-    "boite.js:106",
+    "automatisations.js:39",
+    "boite.js:1059",
+    "boite.js:107",
     "dashboard.js:8374"
    ],
    "magasin": true,
@@ -810,9 +810,9 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:389",
-    "boite.js:990",
-    "boite.js:992"
+    "boite.js:390",
+    "boite.js:991",
+    "boite.js:993"
    ],
    "magasin": true,
    "routes": [
@@ -835,8 +835,8 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:44",
-    "automatisations.js:53",
+    "automatisations.js:45",
+    "automatisations.js:54",
     "dashboard.js:8377",
     "dashboard.js:8464"
    ],
@@ -860,7 +860,7 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:63"
+    "automatisations.js:64"
    ],
    "magasin": true,
    "routes": [
@@ -881,8 +881,8 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:303",
-    "boite.js:454"
+    "boite.js:304",
+    "boite.js:455"
    ],
    "magasin": true,
    "routes": [
@@ -903,7 +903,7 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:72"
+    "automatisations.js:73"
    ],
    "magasin": true,
    "routes": [
@@ -924,7 +924,7 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:948"
+    "boite.js:949"
    ],
    "magasin": true,
    "routes": [
@@ -945,10 +945,10 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:150",
-    "boite.js:199",
-    "boite.js:459",
-    "boite.js:461"
+    "boite.js:151",
+    "boite.js:200",
+    "boite.js:460",
+    "boite.js:462"
    ],
    "magasin": true,
    "routes": [
@@ -969,8 +969,8 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:424",
-    "boite.js:514"
+    "boite.js:425",
+    "boite.js:515"
    ],
    "magasin": true,
    "routes": [
@@ -991,7 +991,7 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:411"
+    "boite.js:412"
    ],
    "magasin": true,
    "routes": [
@@ -1012,10 +1012,10 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:136",
-    "boite.js:322",
-    "boite.js:456",
-    "boite.js:960"
+    "boite.js:137",
+    "boite.js:323",
+    "boite.js:457",
+    "boite.js:961"
    ],
    "magasin": true,
    "routes": [
@@ -1036,7 +1036,7 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:125"
+    "boite.js:126"
    ],
    "magasin": true,
    "routes": [
@@ -1058,9 +1058,9 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:388",
-    "boite.js:983",
-    "boite.js:989"
+    "boite.js:389",
+    "boite.js:984",
+    "boite.js:990"
    ],
    "magasin": true,
    "routes": [
@@ -1077,12 +1077,54 @@
    ]
   },
   {
+   "chemin": "/dashboard/boite/offres-suivi",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "offres.js:119"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boite/offres-suivi/fil",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "offres.js:119"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/boite/ouvrir",
    "methodes": [
     "POST"
    ],
    "fichiers": [
-    "boite.js:945"
+    "boite.js:946"
    ],
    "magasin": true,
    "routes": [
@@ -1104,8 +1146,8 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:504",
-    "boite.js:507"
+    "boite.js:505",
+    "boite.js:508"
    ],
    "magasin": true,
    "routes": [
@@ -1127,7 +1169,7 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:178"
+    "boite.js:179"
    ],
    "magasin": true,
    "routes": [
@@ -1148,7 +1190,7 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:939"
+    "boite.js:940"
    ],
    "magasin": true,
    "routes": [
@@ -1424,8 +1466,8 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:274",
-    "boite.js:282"
+    "boite.js:275",
+    "boite.js:283"
    ],
    "magasin": true,
    "routes": [
@@ -1446,7 +1488,7 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:274"
+    "boite.js:275"
    ],
    "magasin": true,
    "routes": [
@@ -3312,9 +3354,9 @@
     "POST"
    ],
    "fichiers": [
-    "boite.js:211",
-    "offres.js:68",
-    "offres.js:73"
+    "boite.js:212",
+    "offres.js:71",
+    "offres.js:76"
    ],
    "magasin": true,
    "routes": [
@@ -3344,7 +3386,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:89"
+    "offres.js:94"
    ],
    "magasin": true,
    "routes": [
@@ -3365,7 +3407,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:246"
+    "offres.js:496"
    ],
    "magasin": true,
    "routes": [
@@ -3567,10 +3609,10 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:374",
+    "boite.js:375",
     "dashboard.js:4854",
     "dashboard.js:4874",
-    "offres.js:100"
+    "offres.js:105"
    ],
    "magasin": true,
    "routes": [
@@ -3591,9 +3633,9 @@
     "GET"
    ],
    "fichiers": [
-    "boite.js:208",
+    "boite.js:209",
     "dashboard.js:4082",
-    "offres.js:83"
+    "offres.js:88"
    ],
    "magasin": true,
    "routes": [

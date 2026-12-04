@@ -41,7 +41,11 @@ declare(strict_types=1);
  *
  * Les routes, derrière le verrou de la boîte (reliée, ouverte sur l'appareil : bmRoute) :
  *   GET  /dashboard/boite/offres-suivi?shop=             le poste, le mode, les chiffres, l'humeur, le suivi de chaque offre
- *   GET  /dashboard/boite/offres-suivi/fil?shop=&id=     le fil d'une offre, et ce qui attend le magasin (les textes)
+ *                                                        (il planifie d'abord sur les offres lues : une offre créée depuis
+ *                                                        le dernier passage de l'horloge est « à envoyer » tout de suite ;
+ *                                                        rien ne part à la lecture)
+ *   GET  /dashboard/boite/offres-suivi/fil?shop=&id=     le fil d'une offre, et ce qui attend le magasin (les textes ; pour
+ *                                                        une réponse, l'e-mail du client dans la boîte : mail.dossier, uid)
  *   POST /dashboard/boite/offres-suivi {shop, mode}                               changer le mode
  *   POST /dashboard/boite/offres-suivi {shop, action: envoyer, ids, textes?}      envoyer ce qui attend (textes : après « Modifier »)
  *   POST /dashboard/boite/offres-suivi {shop, action: ecarter | appele, ids}      ne plus suivre l'offre ; l'appel est fait
@@ -324,7 +328,7 @@ function oaPlanifier(string $shop, array $c, array $reg, array $offres, int $now
         if ($p['suivant'] === 'appeler') {
             $qui = trim((string) ($o['client']['contact'] ?? '') ?: (string) ($o['client']['nom'] ?? ''));
             oaAjouter($shop, $id, $id . ':appeler', 'appeler', '', 'a_valider', $tel ?? '', 'Appeler ' . $qui,
-                'Appeler ' . $qui . ($tel !== null ? ' au ' . smsLisible($tel) : '') . ' : deux relances, pas de réponse.', null, null, $now);
+                'Appeler ' . $qui . ($tel !== null ? ' au ' . (trim((string) ($o['client']['tel'] ?? '')) ?: smsLisible($tel)) : '') . ' : deux relances, pas de réponse.', null, null, $now);
             $r['appels']++;
             continue;
         }
@@ -602,12 +606,17 @@ function oaSuiviOffre(array $o, array $pas, array $reg, int $now): ?array
     return $dernier !== null ? [$deja, '', 'gr'] : null;
 }
 
-/** GET /offres-suivi : le poste et son humeur, le mode, les chiffres, le suivi de chaque offre. */
-function oaLire(string $shop, ?int $now = null): array
+/**
+ * GET /offres-suivi : le poste et son humeur, le mode, les chiffres, le suivi de chaque offre. Avec la boîte ($c) et le poste
+ * allumé, l'écran planifie d'abord (oaPlanifier : rien ne part, rien ne se lit dans la réception) : une offre qu'on vient de
+ * créer est « à envoyer » sans attendre l'horloge.
+ */
+function oaLire(string $shop, ?int $now = null, ?array $c = null): array
 {
     $now = $now ?? oaMaintenant();
     $reg = oaReglage($shop);
     $offres = bmOffres((int) $shop);
+    if ($c !== null && $reg['mode'] > 0 && $offres !== null) { oaPlanifier($shop, $c, $reg, $offres, $now); }
     $tous = oaPas($shop);
     $suivi = []; $aValider = 0; $relances = 0; $appels = 0; $vieux = false;
     $suivies = 0; $conv = 0; $convTotal = 0.0;
@@ -651,7 +660,9 @@ function oaPasEcran(array $p): array
     return ['id' => (int) $p['id'], 'etape' => $p['etape'], 'canal' => $p['canal'], 'etat' => $p['etat'], 'a' => $p['a'], 'objet' => $p['objet'], 'texte' => $p['texte'],
         'raison' => $p['raison'], 'prevu' => $iso($p['prevu_le']), 'fait' => $iso($p['fait_le']), 'cree' => $iso($p['cree_le']),
         'recu' => $i['recu'] ?? null, 'resume' => $i['resume'] ?? null, 'demande' => $i['demande'] ?? null, 'accepte' => !empty($i['accepte']),
-        'garde' => isset($i['garde']) && $i['garde'] !== '' ? (OA_GARDES[$i['garde']] ?? null) : null];
+        'garde' => isset($i['garde']) && $i['garde'] !== '' ? (OA_GARDES[$i['garde']] ?? null) : null, 'nom' => $i['nom'] ?? null,
+        // L'e-mail du client dans la réception, pour y répondre soi-même (la boîte : intention « repondre »).
+        'mail' => $p['etape'] === 'reponse' && (int) ($i['uid'] ?? 0) > 0 ? ['dossier' => 'INBOX', 'uid' => (int) $i['uid']] : null];
 }
 
 /** GET /offres-suivi/fil?id= : le fil d'une offre du magasin, et ce qui l'attend. */
@@ -682,7 +693,7 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
 {
     $now = $now ?? oaMaintenant();
     $a = (string) ($b['action'] ?? '');
-    if ($a === '' && array_key_exists('mode', $b)) { return oaModeEcrire($shop, (int) $b['mode'], $now); }
+    if ($a === '' && array_key_exists('mode', $b)) { return oaModeEcrire($shop, (int) $b['mode'], $now, $c); }
     $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array) ($b['ids'] ?? [])), static fn ($i) => $i > 0))), 0, 6);
     if (!$ids) { return bmErreur(422, 'Rien de désigné.'); }
     $ph = implode(',', array_fill(0, count($ids), '?'));
@@ -730,7 +741,7 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
  * Le mode. Allumé (depuis « Éteint ») : il part de maintenant — les offres créées avant ne sont pas renvoyées, la réception
  * se lit à partir du prochain e-mail. « Relance seul » ↔ « Prépare » : les relances qui attendent suivent le mode.
  */
-function oaModeEcrire(string $shop, int $mode, int $now): array
+function oaModeEcrire(string $shop, int $mode, int $now, ?array $c = null): array
 {
     if (!isset(OA_MODES[$mode])) { return bmErreur(422, 'Ce mode n’existe pas.'); }
     $avant = oaReglage($shop)['mode'];
@@ -745,14 +756,14 @@ function oaModeEcrire(string $shop, int $mode, int $now): array
     }
     if ($mode > 0) { bmJeton(); }   // l'horloge a besoin de son jeton
     if ($avant !== $mode) { journalAdd('Magasin ' . $shop, 'Offres', null, OA_POSTE['nom'] . ' : ' . OA_MODES[$avant] . ' → ' . OA_MODES[$mode]); }
-    return ['ok' => true] + oaLire($shop, $now);
+    return ['ok' => true] + oaLire($shop, $now, $c);
 }
 
 /** Les routes /dashboard/boite/offres-suivi… (appelées par bmRoute, la boîte reliée et ouverte). */
 function oaRoute(string $method, string $sous, string $shop, array $c, array $b): ?array
 {
     oaTables();
-    if ($sous === '/offres-suivi') { return $method === 'POST' ? oaEcrire($shop, $c, $b) : oaLire($shop); }
+    if ($sous === '/offres-suivi') { return $method === 'POST' ? oaEcrire($shop, $c, $b) : oaLire($shop, null, $c); }
     if ($method === 'GET' && $sous === '/offres-suivi/fil') { return oaFil($shop, (int) ($_GET['id'] ?? 0)); }
     return null;
 }

@@ -5,9 +5,10 @@ fonctions, ce qu'il sait faire, avec quels moyens (SMS, WhatsApp, mail), comment
 
 Ce document se colle tel quel dans une conversation avec une IA (Claude, ou une autre session de code) pour la faire
 travailler sur l'agent. Il décrit **ce qui est codé** (`panel/src/offres_agent.php`, testé par
-`panel/bin/tests_offres_agent.php`), puis **ce qui manque et comment l'améliorer**. État au 04/12/2026 : le serveur est
-codé et testé (63 vérifications, dont l'envoi réel par une boîte IMAP/SMTP de test) ; l'écran (Vendre › Offres) est en
-cours de code, d'après la maquette validée (`apres-*.png` de ce dossier).
+`panel/bin/tests_offres_agent.php`), puis **ce qui manque et comment l'améliorer**. État au 04/12/2026 : le serveur et
+l'écran (Vendre › Offres) sont codés et testés — 66 vérifications du serveur, dont l'envoi réel par une boîte IMAP/SMTP
+de test, et 15 de l'écran au banc (`capturer_code.cjs`, captures `code-*.png` de ce dossier, section « Code » du
+`LISEZMOI.md`).
 
 ---
 
@@ -35,10 +36,17 @@ mail du magasin (la boîte doit être reliée et ouverte sur l'appareil, comme u
 - dans l'offre ouverte : le fil (date, canal, ce qui s'est passé) et ce qui attend, avec « Envoyer », « Envoyer et
   convertir en commande » (ouvre la conversion habituelle, jour et heure remplis), « Envoyer seulement », « Modifier »,
   « Écarter », « Appelé » ;
-- « Réglages » : le mode, les cinq moments, les garde-fous.
+- « Réglages » : le mode, les cinq moments, les garde-fous ;
+- une réponse du client : « Ouvrir l'e-mail dans la boîte » (la Boîte mail du dashboard, sur cet e-mail), « Je réponds
+  moi-même » ; une réponse sans brouillon (pas de clé d'IA) : « Répondre dans la boîte », « C'est fait » ;
+- boîte pas reliée ou pas ouverte sur l'appareil : la bande le dit (« Relier la boîte » / « Ouvrir la boîte »), sans
+  colonne Suivi ; le reste de la page Offres ne change pas.
 Routes (shared/public/api/index.php → bmRoute → oaRoute) :
   GET  /dashboard/boite/offres-suivi?shop=            poste, humeur (portrait en data URL), mode, chiffres, suivi par offre
-  GET  /dashboard/boite/offres-suivi/fil?shop=&id=    le fil d'une offre et ce qui attend (les textes)
+                                                      (allumé, il planifie d'abord : une offre créée depuis le dernier
+                                                      passage de l'horloge est « à envoyer » tout de suite ; rien ne part)
+  GET  /dashboard/boite/offres-suivi/fil?shop=&id=    le fil d'une offre et ce qui attend (les textes ; d'une réponse :
+                                                      le nom du client et son e-mail dans la boîte, mail.dossier / uid)
   POST /dashboard/boite/offres-suivi {shop, mode}                            0 Éteint · 1 Prépare · 2 Relance seul
   POST /dashboard/boite/offres-suivi {shop, action: envoyer, ids, textes?}   envoyer (textes : après « Modifier »)
   POST /dashboard/boite/offres-suivi {shop, action: ecarter | appele, ids}

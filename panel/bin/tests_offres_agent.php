@@ -209,6 +209,13 @@ $v = oaLire($shop, $T5);
 verifie('l’écran : le poste, le mode, l’humeur et son portrait', $v['poste'] === 'Spécialiste vente' && $v['mode'] === 2 && $v['humeur'] >= 1 && $v['humeur'] <= 5 && str_starts_with((string) $v['portrait'], 'data:image/svg+xml'), json_encode(['h' => $v['humeur'], 'c' => $v['chiffres']]));
 $f = oaFil($shop, 508, $T5);
 verifie('le fil de 508 : l’envoi, les deux relances, l’appel', array_column($f['fil'], 'etape') === ['envoi', 'relance1', 'relance2', 'appeler'], json_encode(array_column($f['fil'], 'etape')));
+$OFFRES[] = offre(509, 'cours', '2026-12-16 09:55:00', '2026-12-31', 'nouveau@exemple.test', '0474 00 00 09');
+$n = count(MdSms::$envoyes);
+oaLire($shop, $T5);
+verifie('l’écran sans la boîte ne planifie pas', !$pas('509:envoi:email'));
+$s = oaLire($shop, $T5, $c)['suivi']->{'509'} ?? null;
+verifie('l’écran avec la boîte planifie : une offre qu’on vient de créer est « à envoyer » sans attendre l’horloge ; rien ne part',
+    ($s['texte'] ?? '') === 'à envoyer' && $pas('509:envoi:email')['etat'] === 'a_valider' && $pas('509:envoi:sms')['etat'] === 'a_valider' && count(MdSms::$envoyes) === $n, json_encode($s, JSON_UNESCAPED_UNICODE));
 oaEcrire($shop, $c, ['mode' => 0], $T5);
 verifie('éteint : le cron ne le fait plus tourner', oaTourner($shop, $c, $T5) === ['éteint' => true]);
 
@@ -259,6 +266,8 @@ verifie('deux réponses à l’offre (le client ; l’e-mail qui cite son n°) ;
 $rep = Db::rows("SELECT * FROM panel_offre_suivi WHERE shop_id = '96' AND etape = 'reponse' ORDER BY id");
 $i0 = json_decode((string) $rep[0]['info'], true);
 verifie('la réponse du client : « accepte », la réponse préparée', $i0['accepte'] === true && str_contains($rep[0]['texte'], '47,28 €') && $rep[0]['etat'] === 'a_valider' && $rep[0]['objet'] === 'Re: Notre offre n° 601', json_encode($i0, JSON_UNESCAPED_UNICODE));
+$fr = array_values(array_filter(oaFil($sb, 601, $maintenant + 240)['fil'], static fn ($p) => $p['etape'] === 'reponse'));
+verifie('le fil donne l’e-mail du client dans la réception (pour y répondre soi-même)', ($fr[0]['mail']['uid'] ?? 0) === (int) $i0['uid'] && $fr[0]['mail']['dossier'] === 'INBOX' && $fr[0]['nom'] === 'Marc Delvaux', json_encode($fr[0] ?? null, JSON_UNESCAPED_UNICODE));
 $sv = oaLire($sb, $maintenant + 240)['suivi']->{'601'} ?? null;
 verifie('Suivi : « accepte · réponse prête », en vert', ($sv['texte'] ?? '') === 'accepte · réponse prête' && $sv['ton'] === 'ok', json_encode($sv, JSON_UNESCAPED_UNICODE));
 verifie('le client a répondu : plus de relance', oaProchain($OFFRES[0], oaPas($sb, 601)[601], oaReglage($sb)['depuis'], $maintenant + 10 * 86400)['stop'] === 'le client a répondu');
