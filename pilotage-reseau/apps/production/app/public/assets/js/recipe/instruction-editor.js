@@ -13,7 +13,9 @@
     const KIND = {good: 'Dobry', bad: 'Niedobry'};
     const MAX_REFS = 6;
     const BACK = {semi: ['Półprodukty', '/recipes?type=semi'], product: ['Produkty', '/recipes'], composition: ['Kompozycje', '/recipes?type=composition']};
-    const blank = () => ({title: '', body: '', tag: '', minutes: '', control: 'none', value_min: '', value_max: '', value_unit: '', photo_id: null, photo: null});
+    // [465] B2 : température (°C), humidité (%) et phase (prep = receptura, finish = wykończenie, saisie sur la tablette « Nowy produkt »).
+    const blank = () => ({title: '', body: '', tag: '', minutes: '', control: 'none', value_min: '', value_max: '', value_unit: '', photo_id: null, photo: null, temp_c: '', humidity_pct: '', phase: 'prep'});
+    const PHASES = [['prep', 'receptura'], ['finish', 'wykończenie']];
     let S = JSON.parse(boot.textContent).instruction;
     let step = Number((location.hash.match(/step=(\d)/) || [])[1]) || 1;
     let active = 0;               // etap zaznaczony (Ctrl+V wkleja do niego)
@@ -106,6 +108,9 @@
             <div class="ri-side">
                 <label>Oznaczenie</label><select class="form-select form-select-sm" data-s="tag" aria-label="Etap ${n} : oznaczenie">${options(TAGS, s.tag)}</select>
                 <label>Czas etapu (min)</label><input class="form-control form-control-sm" data-s="minutes" inputmode="numeric" value="${esc(s.minutes ?? '')}" aria-label="Etap ${n} : czas w minutach">
+                <div class="ri-clim"><label>°C<input class="form-control form-control-sm" data-s="temp_c" inputmode="decimal" value="${esc(num(s.temp_c))}" aria-label="Etap ${n} : temperatura °C"></label>
+                    <label>wilg. %<input class="form-control form-control-sm" data-s="humidity_pct" inputmode="numeric" value="${esc(s.humidity_pct ?? '')}" aria-label="Etap ${n} : wilgotność %"></label></div>
+                <label>Faza</label><select class="form-select form-select-sm" data-s="phase" aria-label="Etap ${n} : faza">${options(PHASES, s.phase || 'prep')}</select>
                 <label>Kontrola</label><select class="form-select form-select-sm" data-s="control" aria-label="Etap ${n} : kontrola">${options(CONTROLS, s.control)}</select>
                 ${valueRow}
             </div></div>`;
@@ -186,7 +191,8 @@
     async function save() {
         collect();
         const res = await tw.post(`/ajax/recipe-instructions/${S.recipe.id}`, {
-            steps: S.steps.map(({title, body, tag, minutes, control, value_min, value_max, value_unit, photo_id}) => ({title, body, tag, minutes, control, value_min, value_max, value_unit, photo_id})),
+            steps: S.steps.map(({title, body, tag, minutes, control, value_min, value_max, value_unit, photo_id, temp_c, humidity_pct, phase}) =>
+                ({title, body, tag, minutes, control, value_min, value_max, value_unit, photo_id, temp_c, humidity_pct, phase})),
             quality: S.quality.map(({kind, photo_id, caption, reason_code}) => ({kind, photo_id, caption, reason_code})),
             reasons: S.reasons,
         }, 'PUT');

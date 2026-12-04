@@ -74,6 +74,8 @@ return function(RouteCollector $r) {
     $r->addRoute('GET', '/test-products/trial-photos/{photoId:\d+}', ['controller' => $d, 'method' => 'trialPhoto']);
     $r->addRoute('GET', '/test-products/{id:\d+}/tablet', ['controller' => $d, 'method' => 'tablet']);
     $r->addRoute('GET', '/test-products/photos/{photoId:\d+}', ['controller' => $d, 'method' => 'photo']);
+    // [465] B2 : photos saisies sur la tablette (« Nowy produkt »), lues sur la carte du produit.
+    $r->addRoute('GET', '/test-products/{id:\d+}/new-product-photos/{photoId:\d+}', ['controller' => $d, 'method' => 'newProductPhoto']);
     $r->addRoute('PUT', '/ajax/test-products/{id:\d+}/tablet', ['controller' => $d, 'method' => 'save']);
     $r->addRoute('POST', '/ajax/test-products/{id:\d+}/photos', ['controller' => $d, 'method' => 'addPhoto']);
     $r->addRoute('DELETE', '/ajax/test-products/{id:\d+}/photos/{photoId:\d+}', ['controller' => $d, 'method' => 'deletePhoto']);
