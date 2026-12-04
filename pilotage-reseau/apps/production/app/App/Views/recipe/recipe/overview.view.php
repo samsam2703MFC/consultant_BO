@@ -83,7 +83,7 @@ $produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, 
                                         <div class="at-more-menu" role="menu" hidden>
                                             <?php if ($card): ?><a role="menuitem" href="<?= ROOT . $base ?>/<?= $id ?>/calculation"><i class="bi bi-calculator"></i>Kalkulacja</a><?php endif; ?>
                                             <a role="menuitem" href="<?= ROOT . $base ?>/<?= $id ?>/edit"><i class="bi bi-pencil"></i>Edytuj (skład, przygotowanie, grupa i kompetencje)</a>
-                                            <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/preparation-steps"><i class="bi bi-list-ol"></i>Instrukcja</a>
+                                            <?php if (\App\Core\Web\PageAccess::visible('/recipe-instructions/' . $id)): /* [465] asystent « Instrukcja receptury » */ ?><a role="menuitem" href="<?= ROOT ?>/recipe-instructions/<?= $id ?>"><i class="bi bi-list-ol"></i>Instrukcja</a><?php endif; ?>
                                             <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/history"><i class="bi bi-clock-history"></i>Historia</a>
                                             <hr>
                                             <a role="menuitem" class="at-more-danger" href="<?= ROOT . $base ?>/<?= $id ?>/delete"><i class="bi bi-trash"></i>Usuń…</a>
@@ -122,7 +122,7 @@ $produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, 
                                         <button type="button" class="at-more-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="Więcej akcji : <?= $e($r['name'] ?? '') ?>" title="Więcej akcji"><i class="bi bi-three-dots"></i></button>
                                         <div class="at-more-menu" role="menu" hidden>
                                             <a role="menuitem" href="<?= ROOT . $base ?>/<?= $id ?>/edit"><i class="bi bi-pencil"></i>Edytuj (skład, przygotowanie, grupa i kompetencje)</a>
-                                            <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/preparation-steps"><i class="bi bi-list-ol"></i>Instrukcja</a>
+                                            <?php if (\App\Core\Web\PageAccess::visible('/recipe-instructions/' . $id)): /* [465] asystent « Instrukcja receptury » */ ?><a role="menuitem" href="<?= ROOT ?>/recipe-instructions/<?= $id ?>"><i class="bi bi-list-ol"></i>Instrukcja</a><?php endif; ?>
                                             <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/history"><i class="bi bi-clock-history"></i>Historia</a>
                                             <?php if ($type === 'product' && !empty($r['id_final_product'])): ?>
                                                 <a role="menuitem" href="<?= ROOT ?>/workshop/products#/product/<?= (int) $r['id_final_product'] ?>"><i class="bi bi-card-text"></i>Karta produktu</a>
