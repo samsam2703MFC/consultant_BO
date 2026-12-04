@@ -72,7 +72,8 @@ final class Rail
         'bonuses' => ['Płace i premie', 'bi-wallet2', 'Administracja', '/staff/team-bonus', [], null],
         // [277] Lista płac : administrator i Administracja i fakturowanie (finanse).
         'payroll' => ['Lista płac', 'bi-calculator', 'Administracja', '/payroll', [], null],
-        'activity' => ['Aktywność', 'bi-activity', 'Administracja', '/organization/activity', [], null],
+        // [457] Audit UX (D-15) : licznik stron = widok « Strony i profile » ekranu Aktywność w ERP.
+        'activity' => ['Aktywność', 'bi-activity', 'Administracja', '/organization/activity', ['/settings/page-usage'], null],
     ];
 
     /** [283] Pozycje zawsze w menu (każdy profil, także stanowisko z własnym menu). */

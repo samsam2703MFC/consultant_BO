@@ -53,5 +53,15 @@ $check(str_contains($src('App/Views/organization/_tt_control.twig'), 'Odblokuj')
     && !str_contains($src('App/Views/organization/_tt_control.twig'), 'kw-btn pri'), 'D-16 Odblokuj / Przypomnij kept, no extra primary button');
 foreach (['organization/team_tasks.twig', 'organization/_tt_control.twig', 'organization/_tt_report.twig'] as $t) $check($compiles($t), "{$t} compiles");
 
+// --- D-15 : Aktywność w ERP et Licznik stron → un écran (deux vues), droits et journaux inchangés.
+$act = $src('App/Controllers/Web/Organization/ActivityController.php');
+$pu = $src('App/Controllers/Web/Settings/PageUsageController.php');
+$check(str_contains($act, "canSee(\$this->userId(), '/settings/page-usage')") && str_contains($act, "'tab' => 'strony'"), 'D-15 « Strony i profile » view inside Aktywność, only for who saw the counter');
+$check(str_contains($pu, "canSee(\$userId, '/organization/activity')") && str_contains($pu, "/organization/activity?tab=strony"), 'D-15 /settings/page-usage → Aktywność for who sees it, same view otherwise');
+$check(PageAccess::keyFor('/settings/page-usage') === 'settings' && PageAccess::keyFor('/organization/activity') === 'activity' && PageAccess::adminOnly('activity'), 'D-15 rights unchanged');
+$check(!isset(PageTabs::GROUPS['activity']) && Rail::itemFor('/settings/page-usage') === 'activity', 'D-15 no tab group, old address highlighted');
+$check(str_contains($src('App/Core/App.php'), 'PageViewRepository::class)->hit(') && str_contains($src('App/Services/Organization/ActivityService.php'), 'addView('), 'D-15 both logs kept (no data removed)');
+foreach (['organization/activity.twig', 'settings/_page_usage.twig', 'settings/page_usage.twig'] as $t) $check($compiles($t), "{$t} compiles");
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

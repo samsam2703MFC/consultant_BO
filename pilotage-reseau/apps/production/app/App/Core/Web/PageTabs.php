@@ -244,10 +244,7 @@ final class PageTabs
             ['/payroll', 'Lista płac', 'bi-calculator', true],
             ['/payroll/settings', 'Ustawienia płac', 'bi-sliders'],
         ]],
-        'activity' => ['label' => 'Aktywność', 'section' => 'Administracja', 'icon' => 'bi-activity', 'tabs' => [
-            ['/organization/activity', 'Aktywność w ERP', 'bi-activity'],
-            ['/settings/page-usage', 'Licznik stron', 'bi-bar-chart'],
-        ]],
+        // [457] Aktywność w ERP i licznik stron : jeden ekran (widoki ?tab=), bez grupy zakładek.
         // Grupy w Ustawieniach (Rail::GROUP_PARENT) : komunikacja, wzory, ustawienia produkcji.
         // Komunikacja : kto dostaje jakie dokumenty, historia wiadomości, stan wysyłek (błędy, kolejki, ponów jedną pozycję).
         'communication' => ['label' => 'Komunikacja', 'section' => 'Ustawienia', 'icon' => 'bi-envelope', 'tabs' => [
