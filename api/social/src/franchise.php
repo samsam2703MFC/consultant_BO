@@ -885,7 +885,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
 
     // Trooper : un texte par langue de la Page (le même pour toute la série, ou un par date : `textes`), sans lien libre.
-    $trTextes = []; $titreTr = ''; $typeTr = ''; $infoTr = null; $trVisuels = []; $trStories = []; $trProduits = []; $trTitres = [];
+    $trTextes = []; $titreTr = ''; $typeTr = ''; $infoTr = null; $trVisuels = []; $trStories = []; $trProduits = []; $trTitres = []; $trCarrousel = [];
     if ($troop) {
         $langs = array_values(array_intersect($s['langs'] ?: ['fr'], ['fr', 'nl'])) ?: ['fr'];
         $liste = is_array($b['textes'] ?? null) && $b['textes'] && array_is_list($b['textes']) ? array_slice($b['textes'], 0, 12)
@@ -922,6 +922,18 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
                 $v = (string) $v;
                 if (!sfFormatStory($v) || strlen($v) > 6_000_000) { $err[] = 'Une story de la série n’a pas pu être préparée : rechargez la page.'; break; }
                 $trStories[] = $v;
+            }
+        }
+        // Un carrousel (le format du carrousel bilan, §14) : de 2 à 10 images dans un seul post, le même à chaque date.
+        if (array_key_exists('carrousel', $b) && !$fixe) {
+            $cs = is_array($b['carrousel']) && array_is_list($b['carrousel']) ? array_values($b['carrousel']) : [];
+            if (count($cs) < 2 || count($cs) > 10) { $err[] = 'Un carrousel compte de 2 à 10 images.'; }
+            if ($format !== 'post') { $err[] = 'Un carrousel part en post, sans story.'; }
+            if ($trVisuels) { $err[] = 'Un carrousel est le même à chaque date de la série.'; }
+            foreach (array_slice($cs, 0, 10) as $v) {
+                $v = (string) $v;
+                if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $v) || strlen($v) > 6_000_000) { $err[] = 'Une image du carrousel n’a pas pu être préparée : rechargez la page.'; break; }
+                $trCarrousel[] = $v;
             }
         }
         if (array_key_exists('produitsSerie', $b)) {
@@ -970,7 +982,10 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120),
         'shops' => [$shop], 'ch' => [$shop => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'status' => $statut, 'date' => $date, 'time' => $time,
         'text' => $texte, 'textNl' => $texteNl, 'langs' => $s['langs'],
-        'img' => $visuel, 'media' => $fixe ? $medias : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']],
+        'img' => $trCarrousel[0] ?? $visuel,
+        'media' => $fixe ? $medias : ($trCarrousel
+            ? array_map(static fn ($v, $i) => ['src' => $v, 'kind' => 'img', 'name' => 'Carrousel de Trooper ' . ($i + 1) . '/' . count($trCarrousel)], $trCarrousel, array_keys($trCarrousel))
+            : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']]),
         'trooper' => $infoTr,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
@@ -1007,7 +1022,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         foreach ($posts as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }
         throw new HttpError(409, implode(' · ', array_column($out['errors'], 'error')));
     }
-    $quoi = ['post' => '', 'story' => ' (story)', 'post_story' => ' (post + story)'][$format];
+    $quoi = ['post' => $trCarrousel ? ' (carrousel de ' . count($trCarrousel) . ' images)' : '', 'story' => ' (story)', 'post_story' => ' (post + story)'][$format];
     socLog($auteur, $statut === 'À valider' ? 'Proposition' : 'Programmation',
         '« ' . $p['title'] . ' »' . $quoi . ' (' . $tpl['name'] . ') le ' . sfDate($date) . ' à ' . $time
         . ($serie ? ', répété ' . count($dates) . ' fois (' . ['jour' => 'chaque jour', 'semaine' => 'chaque semaine', '2semaines' => 'toutes les 2 semaines', 'mois' => 'chaque mois'][$freq] . ', jusqu’au ' . sfDate(end($dates)) . ')' : '')

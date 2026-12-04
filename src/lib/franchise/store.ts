@@ -211,6 +211,8 @@ export interface SaisiePost {
   visuels?: string[]
   visuelsStory?: string[]
   produitsSerie?: string[]
+  /** Trooper, un carrousel : de 2 à 10 images dans le post (le même à chaque date d'une série). */
+  carrousel?: string[]
   titre?: string
   postType?: string
   trooper?: { proposition: string; type: string; gabarit: string }
@@ -387,6 +389,28 @@ export function datesSerie(date: string, freq: string, n: number): string[] {
   return out
 }
 
+/**
+ * La dernière date d'une série « entre le … et le … » : celle choisie (`au`), sinon la fin du mois en cours (celle
+ * du mois de la première date si elle est déjà passée), avancée à `fin` (la fin d'une gamme, d'une promotion) si
+ * elle vient avant, bornée à l'horizon du réseau.
+ */
+export function finPeriode(etat: EtatFranchise, date: string, au: string, fin?: string | null): string {
+  if (au && au >= date) return au
+  const finMois = (j: string) => {
+    const x = d2(j)
+    return iso(new Date(x.getFullYear(), x.getMonth() + 1, 0))
+  }
+  const max = addDays(etat.today, etat.rules.horizonJours)
+  let f = finMois(etat.today)
+  if (f <= date) f = finMois(date)
+  if (fin && fin >= date && fin < f) f = fin
+  return f > max ? (max > date ? max : date) : f
+}
+
+/** Les dates d'une série entre la première (`date`) et la dernière (`jusqua`). */
+export const datesPeriode = (date: string, freq: string, jusqua: string): string[] =>
+  freq && freq !== 'une' ? datesSerie(date, freq, 400).filter((d) => d <= jusqua) : [date]
+
 /** Chaque date d'une série face aux règles du réseau (horizon, jours, quota de sa semaine, promotion). */
 export function serieDates(etat: EtatFranchise, b: SaisiePost): { date: string; rang: number; ok: boolean; motif: string }[] {
   const r = etat.rules
@@ -460,7 +484,7 @@ export function check(etat: EtatFranchise, b: SaisiePost): string[] {
   const rec = b.recurrence
   if (rec && rec.freq && rec.freq !== 'une') {
     if (!(Number(r.recurrenceMax) >= 2)) err.push('Le réseau n’ouvre pas les posts récurrents dans cet espace.')
-    else if (!(Number(rec.n) >= 2 && Number(rec.n) <= Number(r.recurrenceMax))) err.push(`Répétez le post de 2 à ${r.recurrenceMax} fois.`)
+    else if (!(Number(rec.n) >= 2 && Number(rec.n) <= Number(r.recurrenceMax))) err.push(`Une série compte de 2 à ${r.recurrenceMax} posts : changez la période.`)
     else if (tpl.period) err.push('Une promotion datée ne se répète pas : publiez-la une fois.')
     else {
       const ko = serieDates(etat, b).filter((x) => !x.ok)

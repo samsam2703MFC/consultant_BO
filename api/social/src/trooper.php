@@ -38,8 +38,11 @@ const SOC_TR_HOTES = ['instagram.com', 'www.instagram.com', 'facebook.com', 'www
 const SOC_TR_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const SOC_TR_MOIS_NL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 const SOC_TR_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-/** Les visuels que Trooper propose (l'écran les dessine) : ses modèles, le visuel des posts du réseau, les gabarits chiffre. */
-const SOC_TR_GABARITS = ['annonce-4x5', 'produit-4x5', 'reseau', 'chiffre:grand-chiffre', 'chiffre:question-chiffre', 'chiffre:classement'];
+/** Les visuels que Trooper propose (l'écran les dessine) : ses modèles, le visuel des posts du réseau, le Studio, les collages, les gabarits du carrousel bilan, le carrousel. */
+const SOC_TR_GABARITS = ['annonce-4x5', 'produit-4x5', 'reseau', 'studio', 'collage', 'carrousel',
+    'bilan:couverture', 'bilan:photo-titre', 'bilan:duo-produit', 'bilan:question-chiffre', 'bilan:classement', 'bilan:grand-chiffre', 'bilan:merci',
+    // les noms d'avant le 04/12/2026 au soir (propositions gardées dans la journée)
+    'chiffre:grand-chiffre', 'chiffre:question-chiffre', 'chiffre:classement'];
 
 /** Le modèle `fp-trooper` : les posts de Trooper passent par lui (ouvert par défaut, sans validation). */
 function sfModeleTrooper(): array
@@ -313,7 +316,7 @@ function socTrCaisse(string $shop, array $cat, string $auj): array
             . ($tickets ? ', et ' . $fmt($tickets) . ' passages en caisse' : '') . '.',
         'du' => $du, 'au' => $au, 'produits' => $produits,
         'chiffre' => ['mois' => $mois, 'moisNl' => $moisNl, 'jours' => $jours, 'tickets' => $tickets, 'lignes' => $lignes],
-        'gabarits' => ['chiffre:grand-chiffre', 'chiffre:question-chiffre', 'chiffre:classement', 'reseau'], 'postType' => 'Produit', 'score' => 60];
+        'gabarits' => ['bilan:grand-chiffre', 'bilan:question-chiffre', 'bilan:classement', 'carrousel', 'reseau'], 'postType' => 'Produit', 'score' => 60];
     return [[$p], $src];
 }
 

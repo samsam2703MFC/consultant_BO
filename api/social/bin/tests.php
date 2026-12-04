@@ -2996,6 +2996,12 @@ check('avec l’IA : le visuel de chaque date demandé (le produit mis en avant 
     in_array('serieVisuel', $iaTr[0]['output_config']['format']['schema']['required'] ?? [], true) && str_contains($demande, 'Un post différent à chaque date')
     && ($tx['serieVisuel']['fr'][0]['titre'] ?? '') === 'SEMAINE 1' && ($tx['serieVisuel']['nl'][0]['titre'] ?? '') === 'WEEK 1' && count($tx['serieVisuel']['fr']) === 2
     && ($tx['serieVisuel']['fr'][1]['titre'] ?? '') !== '' && ($tx['serieProduits'][1][0] ?? '') === 'p1', json_encode([$tx['serieVisuel'] ?? null, $tx['serieProduits'] ?? null]));
+$iaTr = [];
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'carrousel']);
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'bilan:duo-produit']);
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'bilan:inconnu']);
+$vus = array_map(static fn ($r) => preg_match('/Visuel choisi : ([^\n]+)\./u', (string) ($r['messages'][0]['content'] ?? ''), $m) ? $m[1] : '', $iaTr);
+check('avec l’IA : le visuel choisi lui est dit (un carrousel, un gabarit du carrousel bilan ; un nom inconnu, rien)', $vus === ['carrousel', 'bilan:duo-produit', ''], json_encode($vus));
 
 // Un lien Instagram ou Facebook partagé : lu (oEmbed de Meta, sinon balises og:), analysé, une proposition « à sa manière ».
 socSettingPut('meta_app_id', '4242', false); socSettingPut('meta_app_secret', 'secret-app', true);
@@ -3093,6 +3099,25 @@ check('Trooper : trois posts différents (texte, titre, visuel, story, produit e
     && array_column($serieV, 'product') === ['p1', null, 'p1'] && array_key_exists('product', $serieV[1]['fields'] ?? []) && $serieV[1]['fields']['product'] === null && ($serieV[1]['link'] ?? 'x') === '{webshop}'
     && array_column($serieV, 'title') === ['Brioche', 'Brioche · sans produit', 'Brioche'] && array_column($serieV, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'],
     json_encode([$code, $b, array_map(static fn ($x) => array_intersect_key($x, array_flip(['img', 'storyImg', 'product', 'link', 'title'])), $serieV)]));
+// Le carrousel (le format de « HALLE OP REPEAT », DESIGN_SYSTEM §14) : de 2 à 10 images dans un seul post, le même à chaque date.
+$carT = [$png(108, 135), $png(110, 137), $png(112, 140)];
+check('Trooper : un carrousel compte de 2 à 10 images, part en post, est le même à chaque date ; une image illisible, refusé',
+    $refusT(['carrousel' => [$carT[0]]], 'de 2 à 10 images') && $refusT(['carrousel' => array_fill(0, 11, $carT[0])], 'de 2 à 10 images')
+    && $refusT(['carrousel' => $carT, 'format' => 'post_story', 'visualStory' => $stoT[0]], 'part en post, sans story')
+    && $refusT(['carrousel' => [$carT[0], 'data:text/html;base64,PGI+']], 'Une image du carrousel')
+    && $refusT($serieAvec(['carrousel' => $carT, 'visuels' => $visT]), 'le même à chaque date'));
+[$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '14:00', 'carrousel' => $carT, 'trooper' => ['proposition' => 'pr-901', 'type' => 'chiffre', 'gabarit' => 'carrousel']]));
+$pc = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('Trooper : un carrousel de 3 images, dans l’ordre, la première en visuel du post', $code === 200 && count($pc['media'] ?? []) === 3
+    && array_column($pc['media'], 'name') === ['Carrousel de Trooper 1/3', 'Carrousel de Trooper 2/3', 'Carrousel de Trooper 3/3']
+    && count(array_unique(array_column($pc['media'], 'src'))) === 3 && $pc['img'] === $pc['media'][0]['src'] && str_starts_with((string) $pc['img'], 'uploads/')
+    && ($pc['trooper']['gabarit'] ?? '') === 'carrousel', json_encode([$code, $b, $pc['media'] ?? null]));
+[$code, $b] = $fr('POST', '/franchise/posts', $serieAvec(['time' => '15:00', 'carrousel' => $carT]));
+$serieC = array_values(array_filter(socItems('posts'), static fn ($x) => ($x['serie']['id'] ?? '') !== '' && ($x['serie']['id'] ?? '') === ($b['post']['serie']['id'] ?? '-')));
+usort($serieC, static fn ($a, $c) => strcmp($a['date'], $c['date']));
+check('Trooper : une série en carrousel, le même carrousel à chaque date, un texte par date', $code === 200 && count($serieC) === 3
+    && array_map(static fn ($x) => count($x['media'] ?? []), $serieC) === [3, 3, 3] && count(array_unique(array_map(static fn ($x) => json_encode(array_column($x['media'], 'src')), $serieC))) === 1
+    && array_column($serieC, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'], json_encode([$code, $b, array_column($serieC, 'media')]));
 [, $kitT] = socRoute('GET', '/kit');
 check('le kit du mois ne propose pas le modèle de Trooper', !in_array('fp-trooper', array_column($kitT['modeles'] ?? [], 'id'), true) && count($kitT['modeles'] ?? []) >= 1);
 $tplT = socItem('ftemplates', 'fp-trooper');
@@ -3100,7 +3125,7 @@ socItemPut('ftemplates', array_merge($tplT, ['active' => false]));
 [$c9] = $fr('GET', '/franchise/trooper');
 check('Trooper fermé par le réseau : ses routes répondent 403, son modèle n’est plus ouvert', $c9 === 403 && $refusT(['time' => '15:00'], 'pas (ou plus) ouvert'));
 socItemPut('ftemplates', $tplT);
-foreach (array_merge([$pt], $serieT, $serieV) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
+foreach (array_merge([$pt, $pc], $serieT, $serieV, $serieC) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 Tfb::$transport = $tfbT; SocIa::$transport = $iaT; Meta::$transport = $metaT; SocTrWeb::$transport = null;
 sfReglesPut($regT); socSettingPut('instagram_unique', $igT, false); socShopPut('4', ['langs' => $langsT]);
 socSettingPut('anthropic_api_key', $cleT, true); socSettingPut('ia_modele', $iaModT, false); socSettingPut('tfb_cache_promos', $promosT, false);

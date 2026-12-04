@@ -8,7 +8,13 @@
  *    `annonce-a4` pour l'affiche), redessinés sur un canevas aux mêmes places, tailles et couleurs, avec ses polices ;
  *    la façade du magasin des modèles est remplacée par les produits choisis (ou la photo de la boutique) ;
  *  - le visuel des posts du réseau (`VisuelPost`, ses styles) ;
- *  - les gabarits chiffre du design system (§14, `Montages.bilan` : Grand chiffre, Question et chiffre, Classement).
+ *  - les 7 gabarits du carrousel bilan du design system (§14, `Montages.bilan`, « Halle op repeat » : couverture,
+ *    photo et titre, duo et produit, question et chiffre, classement, grand chiffre, merci), en image seule ou en
+ *    carrousel (plusieurs diapositives dans un post, 04/12/2026, Sam : « quid de ces gabarits et de tous les autres ? ») ;
+ *  - les collages du réseau (`Montages.collage` : duo, trio, quatuor) ;
+ *  - les styles et les 16 montages du Studio du réseau que `VisuelPost` ne dessine pas (`StudioVisuel`, rendu hors de
+ *    l'écran par `./studio.tsx`). Un collage ou un montage demande la moitié de ses photos (deux au moins).
+ *    Restent au Studio du siège : le panorama (une photo très large, découpée) et la frise de la grille Instagram.
  * Une photo du webshop est détourée comme Troop la détoure (`tr_visuel_detourer` : la médiane des quatre coins est le
  * fond ; écart ≤ 10 transparent, ≥ 42 opaque, linéaire entre les deux).
  *
@@ -19,6 +25,7 @@ import { dessiner } from '../../views/franchise/VisuelPost'
 import { control, STYLES } from './visuel'
 import type { ReglagesVisuel } from './visuel'
 import * as Montages from '../../views/social/montage'
+import { MONTAGES_STUDIO, STYLES_STUDIO, controleStudio, rendreStudio } from './studio'
 import type { DiapoBilan, GabaritBilan } from '../../views/social/montage'
 
 // ---------------------------------------------------------------------------
@@ -138,36 +145,71 @@ export interface LienPartage {
 // Les gabarits : tous acceptés
 // ---------------------------------------------------------------------------
 
-export type Famille = 'agent' | 'reseau' | 'chiffre'
+export type Famille = 'agent' | 'reseau' | 'bilan' | 'collage' | 'studio'
 export interface Gabarit {
   id: string
   nom: string
   famille: Famille
-  /** Ce que le gabarit demande : un produit (le modèle produit), des chiffres (les gabarits chiffre). */
-  besoin?: 'produit' | 'chiffre'
+  /**
+   * Ce que le gabarit demande : un produit (le modèle produit), les chiffres de la caisse (le classement), un nombre
+   * (la caisse, un prix ou une promotion), une photo (de la boutique, ou celle d'un produit).
+   */
+  besoin?: 'produit' | 'chiffre' | 'nombre' | 'photo'
+  /** Les photos différentes qu'il faut au moins (un collage, un montage : elles se répètent au-delà). */
+  photos?: number
 }
+/** Un collage ou un montage montre n photos : il en faut la moitié (deux au moins), elles se répètent au-delà. */
+const assez = (n: number) => Math.max(2, Math.ceil(n / 2))
+/** Les 7 gabarits du carrousel bilan (DESIGN_SYSTEM.md §14), dans l'ordre du carrousel de Halle. */
+export const GABARITS_BILAN: [GabaritBilan, string, Gabarit['besoin']][] = [
+  ['couverture', 'Couverture', 'photo'],
+  ['photo-titre', 'Photo et titre', 'photo'],
+  ['duo-produit', 'Duo et produit', 'photo'],
+  ['question-chiffre', 'Question et chiffre', 'nombre'],
+  ['classement', 'Classement', 'chiffre'],
+  ['grand-chiffre', 'Grand chiffre', 'nombre'],
+  ['merci', 'Merci', 'photo'],
+]
 export const GABARITS: Gabarit[] = [
   { id: 'annonce-4x5', nom: 'L’annonce', famille: 'agent' },
   { id: 'produit-4x5', nom: 'Le produit', famille: 'agent', besoin: 'produit' },
   ...STYLES.map(([k, nom]): Gabarit => ({ id: `reseau:${k}`, nom, famille: 'reseau' })),
-  { id: 'chiffre:grand-chiffre', nom: 'Grand chiffre', famille: 'chiffre', besoin: 'chiffre' },
-  { id: 'chiffre:question-chiffre', nom: 'Question et chiffre', famille: 'chiffre', besoin: 'chiffre' },
-  { id: 'chiffre:classement', nom: 'Classement', famille: 'chiffre', besoin: 'chiffre' },
+  ...GABARITS_BILAN.map(([k, nom, besoin]): Gabarit => ({ id: `bilan:${k}`, nom, famille: 'bilan', besoin })),
+  ...Montages.TEMPLATES.map(([k, nom, n]): Gabarit => ({ id: `collage:${k}`, nom, famille: 'collage', besoin: 'photo', photos: assez(n) })),
+  ...STYLES_STUDIO.map(([k, nom]): Gabarit => ({ id: `studio:${k}`, nom, famille: 'studio', besoin: 'photo' })),
+  ...MONTAGES_STUDIO.map(([k, nom, n]): Gabarit => ({ id: `studio:${k}`, nom, famille: 'studio', besoin: 'photo', photos: assez(n) })),
 ]
 export const FAMILLES: Record<Famille, string> = {
   agent: 'Les modèles de Trooper',
   reseau: 'Le visuel des posts du réseau',
-  chiffre: 'Les gabarits chiffre',
+  bilan: 'Les gabarits du carrousel bilan',
+  collage: 'Les collages',
+  studio: 'Les styles et les montages du Studio',
 }
+/** Un gabarit d'avant le 04/12 au soir (`chiffre:classement`) sous son nom d'aujourd'hui (`bilan:classement`). */
+const actuel = (id: string) => id.replace(/^chiffre:/, 'bilan:')
 /** Le gabarit tel que le serveur le connaît (`reseau:ruby` → `reseau`). */
-export const gabaritServeur = (id: string) => (id.startsWith('reseau:') ? 'reseau' : id)
+export const gabaritServeur = (id: string) => (/^(reseau|studio|collage):/.test(id) ? id.split(':')[0] : actuel(id))
+
+/** Ce qu'une proposition offre aux gabarits : des produits, une photo, des chiffres de caisse, un nombre. */
+function offre(p: Proposition, aPhoto: boolean) {
+  return {
+    produit: p.produits.length > 0 || aPhoto,
+    photo: aPhoto || p.produits.some((x) => !!x.photo) || !!p.chiffre?.lignes.some((l) => !!l.photo),
+    chiffre: !!p.chiffre,
+    nombre: !!p.chiffre || !!p.offre || p.produits.some((x) => !!x.prix),
+    nPhotos: (aPhoto ? 1 : 0) + new Set(p.produits.map((x) => x.photo).filter(Boolean)).size,
+  }
+}
 
 /** Les gabarits possibles pour une proposition : ceux qu'elle conseille d'abord, puis tous les autres qu'elle permet. */
 export function gabaritsPour(p: Proposition, aPhoto: boolean): Gabarit[] {
-  const ok = (g: Gabarit) => (g.besoin === 'chiffre' ? !!p.chiffre : g.besoin === 'produit' ? p.produits.length > 0 || aPhoto : true)
+  const o = offre(p, aPhoto)
+  const ok = (g: Gabarit) => (!g.besoin || o[g.besoin]) && (!g.photos || o.nPhotos >= g.photos)
+  const conseils = p.gabarits.map(actuel)
   const rang = (g: Gabarit) => {
-    const i = p.gabarits.indexOf(g.id)
-    const j = p.gabarits.indexOf(gabaritServeur(g.id))
+    const i = conseils.indexOf(g.id)
+    const j = conseils.indexOf(gabaritServeur(g.id))
     return i >= 0 ? i : j >= 0 ? j + 0.5 : 99
   }
   return GABARITS.filter(ok).sort((a, b) => rang(a) - rang(b))
@@ -505,33 +547,209 @@ export function reglagesReseau(style: string, d: DonneesVisuel, format: string):
 
 const fmtNombre = (n: number, L: string) => new Intl.NumberFormat(L === 'nl' ? 'nl-BE' : 'fr-BE').format(n)
 
-/** Une diapositive chiffre du design system (§14) avec les chiffres de la caisse. */
-function diapoChiffre(gabarit: GabaritBilan, d: DonneesVisuel): { diapo: DiapoBilan; photos: { src: string; cut?: boolean }[] } {
+/** Les photos d'un carrousel bilan : chacune une fois (détourée ou non), désignée par son rang. */
+export interface Banque {
+  photos: { src: string }[]
+  cles: Map<string, number>
+}
+export const banque = (): Banque => ({ photos: [], cles: new Map() })
+/** Le rang d'une photo dans la banque (détourée comme Troop la détoure pour un produit). */
+async function photoBilan(b: Banque, src: string | null | undefined, cut = false): Promise<number | null> {
+  if (!src) return null
+  const cle = `${cut ? 'cut' : 'plein'}:${src}`
+  const deja = b.cles.get(cle)
+  if (deja != null) return deja
+  let x = src
+  if (cut) {
+    const c = await detourer(src).catch(() => null)
+    if (c) x = c.toDataURL('image/png')
+  }
+  b.photos.push({ src: x })
+  b.cles.set(cle, b.photos.length - 1)
+  return b.photos.length - 1
+}
+
+/** Les photos d'un visuel : celle de la boutique d'abord, puis celles des produits (data:). */
+export const photosDe = (d: DonneesVisuel): string[] =>
+  [d.photoBoutique || '', ...d.produits.map((p) => (p.photo ? d.photos[p.photo] || '' : ''))].filter((x, i, l) => !!x && l.indexOf(x) === i)
+
+/** Un titre de deux mots ou plus sur deux lignes à peu près égales (« Halle / op repeat »), sauf s'il en a déjà. */
+export function deuxLignes(t: string): string {
+  const x = String(t || '').trim()
+  const m = x.split(/\s+/)
+  if (m.length < 2 || x.includes('\n')) return x
+  let k = 1
+  let ecart = Infinity
+  for (let i = 1; i < m.length; i++) {
+    const e = Math.abs(m.slice(0, i).join(' ').length - m.slice(i).join(' ').length)
+    if (e < ecart) {
+      ecart = e
+      k = i
+    }
+  }
+  return `${m.slice(0, k).join(' ')}\n${m.slice(k).join(' ')}`
+}
+
+/**
+ * Une diapositive du carrousel bilan (§14), remplie avec ce que Trooper sait : les textes du visuel, les produits, la
+ * photo de la boutique, les chiffres de la caisse (jamais un chiffre inventé : sans caisse, le nombre est celui des
+ * textes du visuel, « En grand »).
+ */
+export async function diapoBilan(gabarit: GabaritBilan, d: DonneesVisuel, b: Banque, o: { photo?: string | null; produit?: ProduitTr | null } = {}): Promise<DiapoBilan> {
   const L = d.langues[0]
   const nl = L === 'nl'
   const c = d.chiffre
   const t = d.textes[L] ?? ({} as TextesVisuel)
-  const haut = `L’Atelier By ${d.boutique.nom}`
+  const ville = d.boutique.nom
+  const haut = `L’Atelier By / ${ville}`
   const mois = c ? (nl ? c.moisNl : c.mois) : ''
-  const bas = c ? (nl ? `Kassa · ${mois}` : `Caisse · ${mois}`) : ''
+  const bas = c ? (nl ? `Kassa · ${mois}` : `Caisse · ${mois}`) : t.quand
   const l0 = c?.lignes[0]
   const nom0 = l0 ? (nl ? l0.nomNl : l0.nom) : ''
-  if (gabarit === 'classement' && c) {
-    const photos: { src: string; cut?: boolean }[] = []
-    const lignes = c.lignes.slice(0, 3).map((l) => {
-      const src = l.photo ? d.photos[l.photo] : ''
-      if (src) photos.push({ src, cut: true })
-      return { valeur: fmtNombre(l.valeur, L), nom: nl ? l.nomNl : l.nom, photo: src ? photos.length - 1 : null }
-    })
-    return { diapo: { gabarit, haut, titre: t.titre || (nl ? `Uw favorieten in ${mois}` : `Vos préférés en ${mois}`), lignes, bas }, photos }
-  }
-  if (gabarit === 'question-chiffre') {
-    return {
-      diapo: { gabarit, haut, titre: t.phrase || (nl ? `Hoeveel ${nom0} in ${mois}?` : `Combien de ${nom0} en ${mois} ?`), chiffre: l0 ? fmtNombre(l0.valeur, L) : t.grand, unite: nom0, accroche: t.fin || t.surtitre },
-      photos: [],
+  const p0 = o.produit !== undefined ? o.produit : (d.produits[0] ?? null)
+  const nomP = p0 ? (nl ? p0.nomNl : p0.nom).replace(/\s+[-–].*$/, '') : ''
+  const photoProduit = (p0?.photo ? d.photos[p0.photo] : '') || (l0?.photo ? d.photos[l0.photo] : '') || ''
+  const ph = photosDe(d)
+  const photo = o.photo !== undefined ? o.photo : (ph[0] ?? photoProduit)
+  const titre = t.titre || nomP || nom0
+  switch (gabarit) {
+    case 'couverture':
+      return { gabarit, haut, titre: deuxLignes(titre), mot: t.grand || String(new Date().getFullYear()), etiquette: t.surtitre, photo: await photoBilan(b, photo) }
+    case 'photo-titre': {
+      const enc = ph.find((x) => x !== photo) ?? null
+      return { gabarit, ton: 'ruby', titre: deuxLignes(titre), bas: t.quand || bas, photo: await photoBilan(b, photo), encart: await photoBilan(b, enc) }
     }
+    case 'duo-produit': {
+      // Le produit détouré ; une photo de la boutique reste entière.
+      const src = o.photo !== undefined ? o.photo : photoProduit || photo
+      return { gabarit, haut, titre: deuxLignes(titre), mot: t.fin, photo: await photoBilan(b, src, !!src && src !== d.photoBoutique) }
+    }
+    case 'merci':
+      return { gabarit, haut, titre: nl ? `Bedankt,\n${ville}.` : `Merci,\n${ville}.`, photo: await photoBilan(b, photo), question: t.encadre || t.phrase }
+    case 'classement': {
+      const lignes = await Promise.all(
+        (c?.lignes ?? []).slice(0, 3).map(async (l) => ({ valeur: fmtNombre(l.valeur, L), nom: nl ? l.nomNl : l.nom, photo: await photoBilan(b, l.photo ? d.photos[l.photo] : '', true) })),
+      )
+      return { gabarit, haut, titre: t.titre || (nl ? `Uw favorieten in ${mois}` : `Vos préférés en ${mois}`), lignes, bas }
+    }
+    case 'question-chiffre':
+      return l0
+        ? { gabarit, haut, titre: t.phrase || (nl ? `Hoeveel ${nom0} in ${mois}?` : `Combien de ${nom0} en ${mois} ?`), chiffre: fmtNombre(l0.valeur, L), unite: nom0, accroche: t.fin || t.surtitre }
+        : { gabarit, haut, titre: t.phrase || titre, chiffre: t.grand, unite: t.phrase ? titre : '', accroche: t.fin || t.surtitre }
+    default:
+      return { gabarit: 'grand-chiffre', haut, chiffre: l0 ? fmtNombre(l0.valeur, L) : t.grand, titre: deuxLignes(t.titre || nom0 || nomP), bas }
   }
-  return { diapo: { gabarit: 'grand-chiffre', haut, chiffre: l0 ? fmtNombre(l0.valeur, L) : t.grand, titre: t.titre || nom0, bas }, photos: [] }
+}
+
+/** Les diapositives d'un carrousel bilan, une image 1080 × 1350 chacune (data: JPEG), avec leur compteur « 01 / 05 ». */
+export async function rendreCarrousel(diapos: DiapoBilan[], b: Banque): Promise<string[]> {
+  await chargerPolices()
+  const r = await Montages.bilan({ n: diapos.length, tpl: '', title: '', band: '', price: '', sign: '', diapos, photos: b.photos }, 1)
+  return r.slices
+}
+
+// ---------------------------------------------------------------------------
+// Le carrousel : plusieurs diapositives dans un post (le format de « Halle op repeat »)
+// ---------------------------------------------------------------------------
+
+/** Les textes d'une diapositive que la boutique peut réécrire (les autres viennent des chiffres et des photos). */
+export type ChampDiapo = 'haut' | 'titre' | 'bas' | 'chiffre' | 'unite' | 'accroche' | 'mot' | 'etiquette' | 'question'
+export const CHAMPS_DIAPO: Record<ChampDiapo, string> = {
+  haut: 'Surtitre',
+  titre: 'Titre',
+  chiffre: 'Chiffre',
+  unite: 'Unité',
+  mot: 'Mot en grand',
+  etiquette: 'Étiquette',
+  accroche: 'Accroche',
+  question: 'Question',
+  bas: 'Ligne du bas',
+}
+/**
+ * Une diapositive du carrousel de Trooper : son gabarit, sa photo (`boutique`, l'id d'un produit, null : aucune ;
+ * absente : celle que Trooper choisit), le produit qu'elle montre (duo et produit) et les textes réécrits par la boutique
+ * (absents : ceux de Trooper).
+ */
+export interface DiapoTr {
+  gabarit: GabaritBilan
+  photo?: string | null
+  produit?: string | null
+  champs: Partial<Record<ChampDiapo, string>>
+}
+
+/** Le carrousel est possible quand il y a une photo à montrer (la couverture et le merci en demandent une). */
+export const carrouselPossible = (p: Proposition, aPhoto: boolean) => offre(p, aPhoto).photo
+
+/**
+ * Le carrousel que Trooper propose, construit comme celui de Halle avec ce qu'il sait (jamais un chiffre inventé) :
+ * la caisse (couverture, question et chiffre sur l'écart des deux premiers, classement, passages en caisse, merci) ; une
+ * gamme, une promotion, un produit (couverture, un duo et produit par produit choisi, l'offre en grand, merci).
+ */
+export function carrouselPropose(p: Proposition, d: DonneesVisuel): DiapoTr[] {
+  const L = d.langues[0]
+  const nl = L === 'nl'
+  const ville = d.boutique.nom
+  const c = d.chiffre
+  const photo = photosDe(d).length > 0 || !!c?.lignes.some((l) => !!l.photo)
+  const out: DiapoTr[] = []
+  if (c && c.lignes.length) {
+    const [l0, l1] = c.lignes
+    const mois = nl ? c.moisNl : c.mois
+    const an = (mois.match(/\d{4}/) ?? [String(new Date().getFullYear())])[0]
+    if (photo) out.push({ gabarit: 'couverture', champs: { titre: `${ville}\n${mois.replace(/\s*\d{4}$/, '')}`, mot: an } })
+    if (l1)
+      out.push({
+        gabarit: 'question-chiffre',
+        champs: {
+          titre: nl ? `${l0.nomNl} of ${l1.nomNl}?` : `${l0.nom} ou ${l1.nom} ?`,
+          chiffre: fmtNombre(Math.abs(l0.valeur - l1.valeur), L),
+          unite: nl ? 'stuks verschil.' : 'pièces d’écart.',
+          accroche: nl ? 'Wie staat er op één?' : 'Qui est votre numéro un ?',
+        },
+      })
+    if (c.lignes.length >= 2) out.push({ gabarit: 'classement', champs: {} })
+    out.push(
+      c.tickets
+        ? { gabarit: 'grand-chiffre', champs: { chiffre: fmtNombre(c.tickets, L), titre: nl ? 'keer aan\nde kassa' : 'passages\nen caisse' } }
+        : { gabarit: 'grand-chiffre', champs: {} },
+    )
+    if (photo) out.push({ gabarit: 'merci', champs: { question: nl ? 'Wat mogen we zeker opnieuw bakken?' : 'Que voulez-vous retrouver sans faute ?' } })
+    return out
+  }
+  // Le nom du produit sans sa précision (« Bûche Chocolat », pas « … - 4/6 personnes ») ; quand les produits ne se
+  // distinguent que par elle (« Saint Nicolas - Lait », « - Noir »), elle passe à la ligne.
+  const ps = d.produits.slice(0, 3)
+  const nom = (x: ProduitTr) => nl ? x.nomNl : x.nom
+  const court = (x: ProduitTr) => nom(x).replace(/\s+[-–].*$/, '')
+  const memes = ps.length > 1 && new Set(ps.map(court)).size === 1
+  const titreDe = (x: ProduitTr) => (memes ? nom(x).replace(/\s+[-–]\s+/, '\n') : deuxLignes(court(x)))
+  out.push({ gabarit: 'couverture', champs: { titre: deuxLignes(p.titre) } })
+  for (const x of ps) out.push({ gabarit: 'duo-produit', produit: x.id, photo: x.photo ? x.id : undefined, champs: { titre: titreDe(x), mot: x.prix ? `${x.prix} €` : '' } })
+  if (p.offre) out.push({ gabarit: 'grand-chiffre', champs: { chiffre: p.offre.court, titre: deuxLignes(p.offre.nom) } })
+  out.push({ gabarit: 'merci', champs: {} })
+  return out
+}
+
+/** La photo d'une diapositive : celle de la boutique, ou celle d'un produit choisi. */
+function photoDiapo(cle: string | null | undefined, d: DonneesVisuel): string | null | undefined {
+  if (cle === undefined) return undefined
+  if (cle === null) return null
+  if (cle === 'boutique') return d.photoBoutique || null
+  const x = d.produits.find((p) => p.id === cle)
+  return (x?.photo ? d.photos[x.photo] : '') || null
+}
+
+/** Les diapositives du carrousel, prêtes à dessiner : celles de Trooper, avec les textes réécrits par la boutique. */
+export async function diaposCarrousel(ds: DiapoTr[], d: DonneesVisuel): Promise<{ diapos: DiapoBilan[]; banque: Banque }> {
+  const b = banque()
+  const diapos: DiapoBilan[] = []
+  for (const x of ds.slice(0, 10)) {
+    const produit = x.produit ? (d.produits.find((p) => p.id === x.produit) ?? null) : undefined
+    const base = await diapoBilan(x.gabarit, d, b, { photo: photoDiapo(x.photo, d), produit })
+    const champs = Object.fromEntries(Object.entries(x.champs).filter(([, v]) => v !== undefined))
+    diapos.push({ ...base, ...champs })
+  }
+  return { diapos, banque: b }
 }
 
 // ---------------------------------------------------------------------------
@@ -562,6 +780,26 @@ async function surPage(src: string, W: number, H: number, d: DonneesVisuel, pied
   return jpeg(c, 0.92)
 }
 
+/** Les photos du webshop détourées (PNG transparent), gardées pour les aperçus suivants. */
+const detourees = new Map<string, Promise<string>>()
+function detouree(src: string): Promise<string> {
+  let p = detourees.get(src)
+  if (!p) {
+    if (detourees.size > 40) detourees.clear()
+    p = detourer(src)
+      .then((c) => (c ? c.toDataURL('image/png') : src))
+      .catch(() => src)
+    detourees.set(src, p)
+  }
+  return p
+}
+/** Les données du visuel avec les photos des produits détourées (la photo de la boutique reste entière). */
+async function produitsDetoures(d: DonneesVisuel): Promise<DonneesVisuel> {
+  const photos = { ...d.photos }
+  for (const x of d.produits) if (x.photo && d.photos[x.photo]) photos[x.photo] = await detouree(d.photos[x.photo])
+  return { ...d, photos }
+}
+
 /**
  * Le visuel d'un gabarit, en data: JPEG. `post` : son format (4:5 ; le visuel du réseau prend `formatReseau`) ; `story` :
  * 9:16 (le visuel du réseau se redessine, les autres sont posés sur une page crème) ; `a4` : l'affiche (l'annonce a son
@@ -575,10 +813,29 @@ export async function rendre(gabarit: string, d: DonneesVisuel, sortie: Sortie =
     const src = jpeg(c)
     return sortie === 'a4' ? surPage(src, 1240, 1754, d, true) : src
   }
-  if (gabarit.startsWith('chiffre:')) {
-    const { diapo, photos } = diapoChiffre(gabarit.slice(8) as GabaritBilan, d)
-    const r = await Montages.bilan({ n: 1, tpl: '', title: '', band: '', price: '', sign: '', diapos: [diapo], photos }, 1)
-    const src = r.slices[0] ?? ''
+  if (gabarit.startsWith('studio:') || gabarit.startsWith('collage:')) d = await produitsDetoures(d)
+  if (gabarit.startsWith('studio:')) {
+    // Le Studio a sa story ; l'affiche pose le visuel 4:5 sur une page A4.
+    const src = await rendreStudio(controleStudio(gabarit.slice(7), d, sortie === 'story' ? 'story' : 'portrait'))
+    return sortie === 'a4' ? surPage(src, 1240, 1754, d, true) : src
+  }
+  if (gabarit.startsWith('collage:')) {
+    const L = d.langues[0]
+    const t = d.textes[L] ?? ({} as TextesVisuel)
+    const p0 = d.produits.find((x) => !!x.prix)
+    const photos = [
+      ...(d.photoBoutique ? [{ src: d.photoBoutique, cut: false }] : []),
+      ...d.produits.filter((x) => x.photo && d.photos[x.photo]).map((x) => ({ src: d.photos[String(x.photo)], cut: true })),
+    ].filter((x, i, l) => l.findIndex((y) => y.src === x.src) === i)
+    const tpl = gabarit.slice(8)
+    const n = Montages.TEMPLATES.find(([k]) => k === tpl)?.[2] ?? 3
+    const r = await Montages.collage({ n, tpl, title: t.titre || '', band: '', price: p0?.prix ? `${p0.prix} €` : '', sign: `L’Atelier By ${d.boutique.nom}`, photos }, 1)
+    return sortie === 'post' ? r.image : sortie === 'story' ? surPage(r.image, 1080, 1920, d, false) : surPage(r.image, 1240, 1754, d, true)
+  }
+  if (gabarit.startsWith('bilan:') || gabarit.startsWith('chiffre:')) {
+    const b = banque()
+    const diapo = await diapoBilan(actuel(gabarit).slice(6) as GabaritBilan, d, b)
+    const src = (await rendreCarrousel([diapo], b))[0] ?? ''
     return sortie === 'post' ? src : sortie === 'story' ? surPage(src, 1080, 1920, d, false) : surPage(src, 1240, 1754, d, true)
   }
   const c = document.createElement('canvas')

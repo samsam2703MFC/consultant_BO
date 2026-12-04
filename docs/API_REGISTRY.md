@@ -1284,7 +1284,8 @@ référentiel) ni en-tête `Location` au `201`.
 ## 16. Trooper, le community manager, dans « Créer un post » de l'espace boutique (4 décembre 2026)
 
 Module Social (`api/social/src/trooper.php`), sous `{social}/api/v1/social`. « Créer un post » s'ouvre sur Trooper :
-ses propositions de la semaine, tous les visuels (ses modèles, le visuel des posts du réseau, les gabarits chiffre),
+ses propositions de la semaine, tous les visuels (ses modèles, le visuel des posts du réseau, les 7 gabarits du
+carrousel bilan, les collages, les styles et les montages du Studio), le carrousel (2 à 10 diapositives dans un post),
 l'affiche A4 en PDF (dessinée dans le navigateur), un texte différent par date d'une série, et les liens Instagram ou
 Facebook que la boutique lui partage. Le post part par la route existante `POST /franchise/posts`, avec le modèle du
 réseau `fp-trooper` (posé une fois, réglage `franchise_trooper` ; le franchiseur ferme Trooper en fermant ce modèle) :
@@ -1293,7 +1294,7 @@ toutes les règles de l'espace s'appliquent, la promotion est relue dans TF Budd
 | Route | Rôle |
 |---|---|
 | `GET /franchise/trooper` | les propositions de la semaine (8 au plus) et ce qu'il a lu : gammes de saison de la boutique (périodes de TF Buddy en vente ou dans 14 jours, la gamme de toute l'année écartée), promotions du réseau valables chez elle, opérations du réseau, caisse du dernier mois complet (sans les portions), calendrier ; gardées 6 h par boutique (`relire=1` : recalculées) |
-| `POST /franchise/trooper/textes` | `{id, produits?, phrase?, n?, dates?, gabarit?}` → trois textes par langue de la Page, les textes posés sur le visuel, et pour une série un post différent par date : `serie` (son texte), `serieVisuel` (les textes de son visuel), `serieProduits` (ses produits, celui qu'il met en avant d'abord, à tour de rôle) ; l'IA ne fait qu'écrire (les faits viennent du serveur) ; sans IA, des textes simples (`ia: false`, `motif`) |
+| `POST /franchise/trooper/textes` | `{id, produits?, phrase?, n?, dates?, gabarit?}` → trois textes par langue de la Page, les textes posés sur le visuel, et pour une série un post différent par date : `serie` (son texte), `serieVisuel` (les textes de son visuel), `serieProduits` (ses produits, celui qu'il met en avant d'abord, à tour de rôle) ; `gabarit` : `annonce-4x5`, `produit-4x5`, `reseau`, `studio`, `collage`, `carrousel` ou `bilan:{couverture, photo-titre, duo-produit, question-chiffre, classement, grand-chiffre, merci}` (un autre nom n'est pas transmis) ; l'IA ne fait qu'écrire (les faits viennent du serveur) ; sans IA, des textes simples (`ia: false`, `motif`) |
 | `POST /franchise/trooper/lien` | `{url, note?}` : un lien Instagram ou Facebook lu (oEmbed de Meta au jeton de l'application, sinon balises og: de la page, trois redirections au plus, sur ces hôtes seuls), analysé, et une proposition « à sa manière » gardée 7 jours ; jamais son texte ni sa photo. Hors Instagram et Facebook : 422 ; illisible sans `note` : 502 |
 | `GET /integration/liens?url=` | le même lien lu et analysé, pour Troop (`lire_lien_social` du community manager) : jeton de service `X-Service-Token`, ou jeton de Trooper `X-Trooper-Jeton` ; sans : 401 |
 
@@ -1302,10 +1303,12 @@ langue de la Page exigée, 700 caractères au plus, sans lien, compte ni hashtag
 série, autant que de dates, chacun avec son `titre` facultatif au calendrier), `visuels` et `visuelsStory` (un
 visuel, et sa story en post et story, par date de la série : autant que de dates), `produitsSerie` (le produit mis en
 avant à chaque date, `''` pour aucun ; produits du catalogue de la boutique ; une promotion garde le sien, le lien du
-produit suit), `titre`, `postType` (`Produit` | `Événement local`), `trooper` `{proposition, type,
+produit suit), `carrousel` (de 2 à 10 images, data: JPEG, PNG ou WebP de 6 Mo au plus : un seul post, en `format`
+`post`, qui part en carrousel Instagram et en album Facebook ; le même à chaque date d'une série, donc sans `visuels`),
+`titre`, `postType` (`Produit` | `Événement local`), `trooper` `{proposition, type,
 gabarit}` (gardé au post), et un `product` facultatif. Champs en plus : aucun client ne casse (§20).
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data,
 meta}`, erreurs sans code machine, `camelCase` et `snake_case` mêlés comme dans `/franchise/*` ; l'autorisation est la
 session de l'espace (cookie signé) ou le jeton de service, pas un JWT. Recette : section « Trooper » de
-`api/social/bin/tests.php` (27 contrôles).
+`api/social/bin/tests.php` (31 contrôles).

@@ -66,6 +66,14 @@ Facebook ».
   tour de rôle, changeable par date) et son produit mis en avant (les produits choisis à tour de rôle ; une ligne de la
   caisse pour un chiffre ; une promotion garde son produit). Le serveur reçoit `textes`, `visuels`, `visuelsStory`,
   `produitsSerie` et les revérifie ; chaque occurrence de la série est un post à part au calendrier.
+- **Tous les gabarits, le carrousel** (demande de Sam, 04/12/2026, avec le carrousel « Halle op repeat » : « quid de
+  ces gabarits et de tous les autres ? ») : les 7 gabarits du carrousel bilan (§14 du design system), les collages
+  (duo, trio, quatuor), les styles et les 16 montages du Studio du réseau (`src/lib/franchise/studio.tsx` : la planche du
+  Studio rendue hors de l'écran), en plus des modèles de l'agent et du visuel des posts du réseau. Un collage ou un
+  montage demande la moitié de ses photos, deux au moins (la mosaïque de 12 en demande 6). Le format **Carrousel** met
+  de 2 à 10 diapositives dans un post (le serveur reçoit `carrousel`), le même à chaque date d'une série. Restent au
+  Studio du siège : le panorama (une photo très large découpée) et la frise de la grille Instagram.
+- **« Moi-même »** a aussi sa période : « Entre le … et le … », par défaut jusqu'à la fin du mois en cours.
 - **Troop** (consultant_BO `trooper/`) lit les mêmes liens par `GET /integration/liens`.
 - Restent hors du code : les tâches du panel (la dégustation) comme source, qui demandent le jeton du panel ; le
   budget de Troop des franchisés.

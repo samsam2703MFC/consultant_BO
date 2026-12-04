@@ -5,6 +5,8 @@ import './publier.css'
 import {
   DAYS,
   addDays,
+  datesPeriode,
+  finPeriode,
   aValider,
   check,
   creerPost,
@@ -108,7 +110,8 @@ interface Saisie {
   tel: boolean
   format: Format
   rec: string
-  recN: number
+  /** La dernière date d'une série (« entre le … et le … ») ; vide : la fin du mois en cours. */
+  au: string
   wz: Etape
   apiOffre: OffreActive | null
   /** Réglages du visuel par-dessus celui du modèle ; textes par langue ; zoom et cadrage de la photo. */
@@ -205,7 +208,7 @@ function initiale(e: EtatFranchise): Saisie {
     tel: false,
     format: 'post',
     rec: 'une',
-    recN: 4,
+    au: '',
     wz: 'modele',
     apiOffre: null,
     vo: {},
@@ -414,7 +417,7 @@ function Publier({ etat, props, onTrooper }: { etat: EtatFranchise; props: Publi
     // Promotion ou formule de TFBuddy : le serveur la relit (jamais prise telle quelle).
     offre: ao ? (ao.genre === 'formule' ? { genre: 'formule', nom: ao.nom } : { genre: 'promotion', id: ao.id, nom: ao.nom, du: ao.du, au: ao.au }) : null,
     format: s.format || 'post',
-    recurrence: s.rec && s.rec !== 'une' ? { freq: s.rec, n: Number(s.recN) || 2 } : null,
+    recurrence: s.rec && s.rec !== 'une' ? { freq: s.rec, n: datesPeriode(s.date, s.rec, finPeriode(etat, s.date, s.au, ao?.au)).length } : null,
   })
 
   async function programmer() {
@@ -621,8 +624,17 @@ function Publier({ etat, props, onTrooper }: { etat: EtatFranchise; props: Publi
   const storyOff = r.story === false
   const max = Number(r.recurrenceMax) || 0
   const recOn = max >= 2 && s.rec && s.rec !== 'une'
-  const recN = Math.max(2, Math.min(max || 2, Number(s.recN) || 2))
-  const D = recOn ? serieDates(etat, { ...corps(), recurrence: { freq: s.rec, n: recN } }) : []
+  // Entre le … et le … : par défaut jusqu'à la fin du mois en cours (ou de la promotion du réseau, si elle finit avant).
+  const jusqua = finPeriode(etat, s.date, s.au, ao?.au)
+  const nSerie = recOn ? datesPeriode(s.date, s.rec, jusqua).length : 0
+  const D = recOn && nSerie >= 2 && nSerie <= max ? serieDates(etat, { ...corps(), recurrence: { freq: s.rec, n: nSerie } }) : []
+  const avisSerie = !recOn
+    ? ''
+    : nSerie < 2
+      ? 'Une seule date dans cette période : allongez-la, ou publiez une fois.'
+      : nSerie > max
+        ? `Le réseau permet ${max} posts au plus dans une série : raccourcissez la période (${nSerie} dates).`
+        : ''
   const ko = D.filter((x) => !x.ok)
   const formatNote = {
     post: `Le post part dans le fil de votre Page${vaSurIg ? ' et d’Instagram' : ''}, avec son texte et son lien.`,
@@ -1140,16 +1152,22 @@ function Publier({ etat, props, onTrooper }: { etat: EtatFranchise; props: Publi
                         ] as [string, string][]
                       ).map(([kk, label]) => {
                         const dis = kk !== 'une' && !!t.period
-                        return puce((s.rec || 'une') === kk, label, () => !dis && S({ rec: kk, recN }), dis, dis ? 'Une promotion datée ne se répète pas.' : '')
+                        return puce((s.rec || 'une') === kk, label, () => !dis && S({ rec: kk }), dis, dis ? 'Une promotion datée ne se répète pas.' : '')
                       })}
-                      {recOn ? (
-                        <label className="fpub__inline">
-                          <input type="number" className="fpub__champ fpub__champ--court" min={2} max={max} value={recN} onChange={(e) => S({ recN: Math.max(2, Math.min(max, Number(e.target.value) || 2)) })} />
-                          fois · au plus {max}
-                        </label>
-                      ) : null}
                     </div>
                     {recOn ? (
+                      <div className="fpub__inline">
+                        <span>Entre le</span>
+                        <input type="date" className="fpub__champ" aria-label="Première date" min={minDate} max={maxDate} value={s.date} onChange={(e) => S({ date: e.target.value })} />
+                        <span>et le</span>
+                        <input type="date" className="fpub__champ" aria-label="Dernière date" min={s.date} max={maxDate} value={jusqua} onChange={(e) => S({ au: e.target.value })} />
+                        <span className="muted">
+                          {nSerie} post{nSerie > 1 ? 's' : ''} · au plus {max}
+                        </span>
+                      </div>
+                    ) : null}
+                    {avisSerie ? <span className="fpub__petit is-ko">{avisSerie}</span> : null}
+                    {recOn && !avisSerie ? (
                       <>
                         <div className="fpub__puces">
                           {D.map((x) => (
@@ -1161,7 +1179,7 @@ function Publier({ etat, props, onTrooper }: { etat: EtatFranchise; props: Publi
                         </div>
                         <span className={`fpub__petit${ko.length ? ' is-ko' : ' muted'}`}>
                           {ko.length
-                            ? `${ko.length} date(s) hors des règles du réseau (survolez-les) : changez la date, la répétition ou le nombre de fois.`
+                            ? `${ko.length} date(s) hors des règles du réseau (survolez-les) : changez la période ou la répétition.`
                             : `${D.length} posts, du ${dShort(D[0]?.date ?? s.date)} au ${dShort(D[D.length - 1]?.date ?? s.date)} à ${s.time}. Chaque date est un post à part : vous pourrez en annuler une, ou toute la série, depuis le calendrier.${val ? ' Le réseau valide chaque date.' : ''}`}
                         </span>
                       </>

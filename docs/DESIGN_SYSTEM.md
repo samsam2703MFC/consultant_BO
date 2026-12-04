@@ -1080,6 +1080,13 @@ de `gabarits.html` ; les illustrations au trait y sont des masques PNG, `public/
 sans titre ni chiffre, une couverture, une photo-titre ou un remerciement sans photo, un classement sans ligne
 bloquent la publication. Les chiffres restent à saisir : ils ne sont pas encore lus dans l'API de TF Buddy.
 
+**Chez les franchisés, avec Trooper (04/12/2026).** « Créer un post » › « Avec Trooper » propose les 7 gabarits en
+image seule et le **format Carrousel** : Trooper compose les diapositives (couverture, question et chiffre,
+classement, grand chiffre, merci pour un bilan de caisse ; couverture, un duo et produit par produit, merci pour une
+gamme), avec les chiffres lus dans TF Buddy pour la boutique et les photos du webshop détourées ; la boutique change
+le gabarit, la photo, les textes et l'ordre de chacune, jusqu'à 10 (`src/lib/franchise/trooper.ts`,
+`src/views/franchise/TrooperPost.tsx`). Le rendu est le même `Montages.bilan`.
+
 ### 14.1 Format et grille
 
 - **1080 × 1350** (Instagram 4:5), de 3 à 10 diapositives (le maximum d'un carrousel) ; l'exemple en a 8.

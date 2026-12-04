@@ -3,10 +3,12 @@ import type { ReactNode } from 'react'
 import './trooper-post.css'
 import { DAYS, addDays, at, check, creerPost, d2, dLabel, dShort, iso, langues, lienFranchise, media, pad } from '../../lib/franchise/store'
 import type { EtatFranchise, Modele, SaisiePost } from '../../lib/franchise/store'
-import { datesSerie } from '../../lib/franchise/store'
+import { datesPeriode, finPeriode } from '../../lib/franchise/store'
 import { lireTrooper, photoLocale, trooperLien, trooperTextes } from '../../lib/franchise/api'
-import { FAMILLES, gabaritServeur, gabaritsPour, pdfA4, rendre, telecharger } from '../../lib/franchise/trooper'
-import type { DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
+import { CHAMPS_DIAPO, FAMILLES, GABARITS_BILAN, carrouselPossible, carrouselPropose, diaposCarrousel, gabaritServeur, gabaritsPour, pdfA4, rendre, rendreCarrousel, telecharger } from '../../lib/franchise/trooper'
+import type { ChampDiapo, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
+import { GABARITS_BILAN as MODELES_BILAN } from '../social/montage'
+import type { DiapoBilan, GabaritBilan } from '../social/montage'
 
 /**
  * « Créer un post » avec Trooper, le community manager du réseau (04/12/2026 ; maquette : docs/maquettes/trooper-cm/).
@@ -189,7 +191,11 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   const [choisis, setChoisis] = useState<string[]>([])
   const [photoBoutique, setPhotoBoutique] = useState<string | null>(null)
   const [photos, setPhotos] = useState<Record<string, string>>({})
-  const [format, setFormat] = useState<'post' | 'story' | 'post_story'>('post')
+  const [format, setFormat] = useState<'post' | 'story' | 'post_story' | 'carrousel'>('post')
+  // Le carrousel : les diapositives de Trooper (réécrites par la boutique), et leur dernier rendu.
+  const [diapos, setDiapos] = useState<DiapoTr[]>([])
+  const [car, setCar] = useState<{ diapos: DiapoBilan[]; images: string[] }>({ diapos: [], images: [] })
+  const carrousel = format === 'carrousel'
   const [formatReseau, setFormatReseau] = useState('portrait')
   const [apercus, setApercus] = useState<Record<string, string>>({})
   // Les infos
@@ -303,6 +309,38 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle, etape])
 
+  // Le carrousel : proposé par Trooper la première fois, redessiné (un court délai) quand une diapositive change.
+  useEffect(() => {
+    if (carrousel && prop && donnees && !diapos.length) setDiapos(carrouselPropose(prop, donnees))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carrousel, prop, !!donnees, diapos.length])
+  const cleCar = JSON.stringify([diapos, donnees && { ...donnees, photos: Object.keys(photos).length }])
+  const dernierCar = useRef(0)
+  useEffect(() => {
+    if (!carrousel || !donnees || !diapos.length || etape === 'quoi') return
+    const n = ++dernierCar.current
+    const t = setTimeout(async () => {
+      try {
+        const { diapos: ds, banque } = await diaposCarrousel(diapos, donnees)
+        const images = await rendreCarrousel(ds, banque)
+        if (n === dernierCar.current) setCar({ diapos: ds, images })
+      } catch {
+        /* aperçu manquant */
+      }
+    }, 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleCar, carrousel, etape])
+  const changerDiapo = (i: number, f: (x: DiapoTr) => DiapoTr) => setDiapos((l) => l.map((x, j) => (j === i ? f(x) : x)))
+  const deplacerDiapo = (i: number, k: number) =>
+    setDiapos((l) => {
+      const j = i + k
+      if (j < 0 || j >= l.length) return l
+      const m = [...l]
+      ;[m[i], m[j]] = [m[j], m[i]]
+      return m
+    })
+
   // ----- Choisir une proposition : Trooper écrit -----
   async function choisir(p: Proposition, extra: { produits?: string[]; phrase?: string; photo?: string | null } = {}) {
     setErreurs([])
@@ -326,6 +364,9 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       setTitre(pp.titre.slice(0, 120))
       setSerie(null)
       setApercus({})
+      setDiapos([])
+      setCar({ diapos: [], images: [] })
+      if (format === 'carrousel' && !carrouselPossible(pp, !!extra.photo)) setFormat('post')
       setEtape('visuel')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
@@ -358,14 +399,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   }
   // Une gamme ou une promotion qui finit avant : la série s'arrête avec elle.
   const finProp = prop?.au && prop.type !== 'chiffre' && prop.au >= date ? prop.au : ''
-  const auDefaut = () => {
-    let fin = finDuMois(etat.today)
-    if (fin <= date) fin = finDuMois(date)
-    if (finProp && finProp < fin) fin = finProp
-    return fin > maxDate ? (maxDate > date ? maxDate : date) : fin
-  }
-  const jusqua = au && au >= date ? au : auDefaut()
-  const dates = rec !== 'une' ? datesSerie(date, rec, 120).filter((d) => d <= jusqua) : [date]
+  const jusqua = finPeriode(etat, date, au, finProp)
+  const dates = datesPeriode(date, rec, jusqua)
   const cleDates = dates.join(',')
   const cleSerie = [prop?.id ?? '', cleDates, choisis.join(','), photoBoutique ? 'photo' : ''].join('|')
   const demande = useRef(0)
@@ -395,7 +430,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
     setErreurs([])
     setOccupe(`Trooper prépare les ${dates.length} posts…`)
     try {
-      const t = await trooperTextes<TextesTr>({ id: prop.id, n: dates.length, dates, produits: choisis, phrase: prop.phrase ?? '', gabarit: gabaritServeur(gabarit) })
+      const t = await trooperTextes<TextesTr>({ id: prop.id, n: dates.length, dates, produits: choisis, phrase: prop.phrase ?? '', gabarit: carrousel ? 'carrousel' : gabaritServeur(gabarit) })
       if (n !== demande.current) return
       setSerie(
         dates.map((_, i) => ({
@@ -441,7 +476,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   const cleApercus = JSON.stringify([serie, ordreGabarits, formatReseau, Object.keys(photos).length, !!photoBoutique])
   const dernierSerie = useRef(0)
   useEffect(() => {
-    if (!serie || etape !== 'quand' || !enSerie) return
+    if (!serie || etape !== 'quand' || !enSerie || carrousel) return
     const n = ++dernierSerie.current
     const t = setTimeout(async () => {
       for (let i = 0; i < serie.length; i++) {
@@ -471,11 +506,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       ? s.map((x) => ({
           texte: langs.includes('fr') ? x.textes.fr || '' : '',
           texteNl: langs.includes('nl') ? x.textes.nl || '' : '',
-          titre: choisis.length > 1 && nomDe(x) ? `${base} · ${nomDe(x)}`.slice(0, 120) : '',
+          titre: choisis.length > 1 && !carrousel && nomDe(x) ? `${base} · ${nomDe(x)}`.slice(0, 120) : '',
         }))
       : undefined
     // Le produit mis en avant à chaque date (une promotion garde le sien : le serveur le refuse autrement).
-    const produitsSerie = s && choisis.length > 1 && !prop?.offre ? s.map((x) => x.produits[0] ?? '') : undefined
+    // Un carrousel est le même à chaque date : il garde ses produits.
+    const produitsSerie = s && choisis.length > 1 && !prop?.offre && !carrousel ? s.map((x) => x.produits[0] ?? '') : undefined
     return {
       template: modele.id,
       product: p0?.id ?? null,
@@ -485,7 +521,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       date,
       time,
       offre: prop?.offre ? { genre: 'promotion', id: prop.offre.id, nom: prop.offre.nom, du: prop.offre.du, au: prop.offre.au } : null,
-      format,
+      format: carrousel ? 'post' : format,
       recurrence: rec !== 'une' ? { freq: rec, n: dates.length } : null,
       texte: langs.includes('fr') ? textes.fr || '' : '',
       texteNl: langs.includes('nl') ? textes.nl || '' : '',
@@ -493,12 +529,13 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       produitsSerie,
       titre: titre.trim(),
       postType: prop?.postType,
-      trooper: { proposition: prop?.id ?? '', type: prop?.type ?? '', gabarit },
+      trooper: { proposition: prop?.id ?? '', type: prop?.type ?? '', gabarit: carrousel ? 'carrousel' : gabarit },
     }
   }
   const verifier = (b: SaisiePost): string[] => {
-    const err = avisSerie ? [avisSerie, ...check(etat, b).filter((e) => !e.startsWith('Répétez le post'))] : check(etat, b)
+    const err = avisSerie ? [avisSerie, ...check(etat, b).filter((e) => !e.startsWith('Une série compte'))] : check(etat, b)
     if (enSerie && !b.textes) err.push('Trooper prépare encore les posts de la série : un instant.')
+    if (carrousel && (diapos.length < 2 || diapos.length > 10)) err.push('Un carrousel compte de 2 à 10 diapositives.')
     const tous = [b.texte, b.texteNl].concat((b.textes ?? []).flatMap((x) => [x.texte, x.texteNl]))
     for (const L of langs) {
       const champ = L === 'nl' ? 'texteNl' : 'texte'
@@ -525,7 +562,14 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
       const ph = { ...photos }
       for (const p of manquent) ph[String(p.photo)] = await photoLocale(String(p.photo)).catch(() => '')
       const d = { ...donnees, photos: ph }
-      if (b.textes && serie) {
+      if (carrousel) {
+        // Le carrousel : une image par diapositive, le même à chaque date d'une série.
+        setOccupe(`Trooper dessine les ${diapos.length} diapositives…`)
+        const { diapos: ds, banque } = await diaposCarrousel(diapos, d)
+        b.carrousel = await rendreCarrousel(ds, banque)
+        b.visual = b.carrousel[0]
+        setOccupe('Programmation…')
+      } else if (b.textes && serie) {
         // Une série : le visuel de chaque date (et sa story), chacun avec son gabarit, ses textes et son produit.
         b.visuels = []
         b.visuelsStory = format === 'post_story' ? [] : undefined
@@ -823,9 +867,9 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
   const g = gabarits.find((x) => x.id === gabarit) ?? gabarits[0]
   // À l'étape « Quand », une série montre son premier post.
   const premier = etape === 'quand' && enSerie && serie ? serie[0] : null
-  const apercu = (premier ? apercusSerie[0] : apercus[g?.id ?? '']) || ''
+  const apercu = (carrousel ? car.images[0] : premier ? apercusSerie[0] : apercus[g?.id ?? '']) || ''
   const texteApercu = langs.map((L) => (premier ? premier.textes[L] : textes[L]) || '').filter(Boolean).join('\n\n')
-  const familles = (['agent', 'reseau', 'chiffre'] as Famille[]).filter((f) => gabarits.some((x) => x.famille === f))
+  const familles = (Object.keys(FAMILLES) as Famille[]).filter((f) => gabarits.some((x) => x.famille === f))
   const droite = (
     <aside className="ftr__droite">
       <section className="card fpub__bloc">
@@ -842,9 +886,121 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
           </div>
           {texteApercu ? <p className="ftr__fb-t">{texteApercu}</p> : null}
           {apercu ? <img src={apercu} alt="Visuel du post" /> : <div className="ftr__fb-vide">Trooper dessine le visuel…</div>}
+          {carrousel && car.images.length > 1 ? (
+            <div className="ftr__fb-car" aria-label={`Carrousel de ${car.images.length} images`}>
+              {car.images.map((x, i) => (
+                <img key={i} src={x} alt={`Diapositive ${i + 1}`} />
+              ))}
+            </div>
+          ) : null}
         </div>
       </section>
     </aside>
+  )
+
+  // Le carrousel : ses diapositives, chacune son gabarit, sa photo, ses textes.
+  const photosCar: [string, string][] = [
+    ...(photoBoutique ? [['boutique', 'Votre photo'] as [string, string]] : []),
+    ...produits.filter((x) => !!x.photo).map((x): [string, string] => [x.id, x.nom.replace(/\s+[-–].*$/, '')]),
+  ]
+  const blocDiapos = (
+    <Bloc titre={`Les diapositives du carrousel (${diapos.length} sur 10 au plus)`}>
+      <div className="ftr__diapos">
+        {diapos.map((x, i) => {
+          const m = MODELES_BILAN.find((y) => y.id === x.gabarit)
+          const champs = (m?.champs ?? []).filter((k): k is ChampDiapo => k in CHAMPS_DIAPO)
+          const vu = car.diapos[i]
+          return (
+            <div key={i} className="ftr__diapo">
+              <div className="ftr__serie-vis">{car.images[i] ? <img src={car.images[i]} alt={`Diapositive ${i + 1}`} /> : <span className="ftr__gab-vide" />}</div>
+              <div className="ftr__serie-corps">
+                <div className="ftr__diapo-tete">
+                  <span className="ftr__serie-date">Diapositive {i + 1}</span>
+                  <span className="ftr__diapo-act">
+                    <button type="button" className="ftr__lien-txt" disabled={i === 0} onClick={() => deplacerDiapo(i, -1)}>
+                      Monter
+                    </button>
+                    <button type="button" className="ftr__lien-txt" disabled={i === diapos.length - 1} onClick={() => deplacerDiapo(i, 1)}>
+                      Descendre
+                    </button>
+                    <button type="button" className="ftr__lien-txt" disabled={diapos.length <= 2} onClick={() => setDiapos((l) => l.filter((_, j) => j !== i))}>
+                      Retirer
+                    </button>
+                  </span>
+                </div>
+                <div className="ftr__serie-choix">
+                  <label className="ftr__champ">
+                    <span>Gabarit</span>
+                    <select
+                      className="fpub__champ"
+                      value={x.gabarit}
+                      onChange={(e) => changerDiapo(i, (y) => ({ ...y, gabarit: e.target.value as GabaritBilan, champs: {} }))}
+                    >
+                      {GABARITS_BILAN.map(([k, nom]) => (
+                        <option key={k} value={k} disabled={k === 'classement' && !prop?.chiffre}>
+                          {nom}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {m?.champs.includes('photo') ? (
+                    <label className="ftr__champ">
+                      <span>Photo</span>
+                      <select
+                        className="fpub__champ"
+                        value={x.photo === undefined ? 'auto' : x.photo === null ? 'aucune' : x.photo}
+                        onChange={(e) => changerDiapo(i, (y) => ({ ...y, photo: e.target.value === 'auto' ? undefined : e.target.value === 'aucune' ? null : e.target.value }))}
+                      >
+                        <option value="auto">Celle de Trooper</option>
+                        {photosCar.map(([k, nom]) => (
+                          <option key={k} value={k}>
+                            {nom}
+                          </option>
+                        ))}
+                        <option value="aucune">Aucune</option>
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+                <div className="ftr__champs">
+                  {champs.map((k) => (
+                    <label key={k} className="ftr__champ">
+                      <span>{CHAMPS_DIAPO[k]}</span>
+                      {k === 'titre' || k === 'question' ? (
+                        <textarea
+                          className="fpub__champ"
+                          rows={2}
+                          maxLength={90}
+                          value={x.champs[k] ?? String(vu?.[k] ?? '')}
+                          onChange={(e) => changerDiapo(i, (y) => ({ ...y, champs: { ...y.champs, [k]: e.target.value } }))}
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          className="fpub__champ"
+                          maxLength={60}
+                          value={x.champs[k] ?? String(vu?.[k] ?? '')}
+                          onChange={(e) => changerDiapo(i, (y) => ({ ...y, champs: { ...y.champs, [k]: e.target.value } }))}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="fpub__inline">
+        <button type="button" className="btn" disabled={diapos.length >= 10} onClick={() => setDiapos((l) => l.concat({ gabarit: 'photo-titre', champs: {} }))}>
+          Ajouter une diapositive
+        </button>
+        <button type="button" className="ftr__lien-txt" onClick={() => prop && donnees && setDiapos(carrouselPropose(prop, donnees))}>
+          Reprendre le carrousel de Trooper
+        </button>
+      </div>
+      <span className="muted fpub__petit">Un titre va à la ligne où vous allez à la ligne. Les chiffres viennent de votre caisse (TF Buddy).</span>
+    </Bloc>
   )
 
   // ===== Étape 2 : le visuel =====
@@ -858,9 +1014,20 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
           <div className="fpub__gauche">
             <Bulle>
               {tx?.ia === false && tx.motif ? <span className="muted">{tx.motif} </span> : null}
-              Pour « {prop.titre} », je prendrais <b>{g?.nom}</b>. Tous les visuels sont possibles : choisissez, et changez les textes posés si vous voulez.
+              {carrousel ? (
+                <>
+                  Pour « {prop.titre} », voici un carrousel de <b>{diapos.length} diapositives</b>, comme le carrousel bilan du réseau. Changez le gabarit, la photo ou les
+                  textes de chacune, leur ordre, ou ajoutez-en (10 au plus).
+                </>
+              ) : (
+                <>
+                  Pour « {prop.titre} », je prendrais <b>{g?.nom}</b>. Tous les visuels sont possibles : choisissez, et changez les textes posés si vous voulez. Plusieurs
+                  images dans un seul post : le format Carrousel, en bas.
+                </>
+              )}
             </Bulle>
-            {familles.map((f) => (
+            {carrousel ? blocDiapos : null}
+            {(carrousel ? [] : familles).map((f) => (
               <Bloc key={f} titre={FAMILLES[f]}>
                 <div className="ftr__gabarits">
                   {gabarits
@@ -874,6 +1041,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                 </div>
               </Bloc>
             ))}
+            {carrousel ? null : (
             <Bloc titre="Les textes posés sur le visuel">
               {vlangs.map((L) => (
                 <div key={L} className="ftr__champs">
@@ -893,7 +1061,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                 </div>
               ))}
             </Bloc>
-            <Bloc titre="Les produits sur le visuel">
+            )}
+            <Bloc titre={carrousel ? 'Les produits du carrousel' : 'Les produits sur le visuel'}>
               <div className="fpub__puces">
                 {(prop.produits.length ? prop.produits : produits).map((x) => {
                   const on = choisis.includes(x.id)
@@ -931,15 +1100,16 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                     ['post', 'Post'],
                     ['post_story', 'Post et story'],
                     ['story', 'Story seule'],
-                  ] as ['post' | 'post_story' | 'story', string][]
+                    ['carrousel', 'Carrousel'],
+                  ] as ['post' | 'post_story' | 'story' | 'carrousel', string][]
                 )
-                  .filter(([k]) => k === 'post' || r.story !== false)
+                  .filter(([k]) => k === 'post' || (k === 'carrousel' ? carrouselPossible(prop, !!photoBoutique) : r.story !== false))
                   .map(([k, label]) => (
                     <button key={k} type="button" className={`fpub__puce${format === k ? ' is-on' : ''}`} onClick={() => setFormat(k)}>
                       {label}
                     </button>
                   ))}
-                {g?.famille === 'reseau'
+                {g?.famille === 'reseau' && !carrousel
                   ? (
                       [
                         ['portrait', 'Portrait 4:5'],
@@ -1043,7 +1213,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
         <div className="fpub__gauche">
           <Bulle>
             Je propose le <b>{dLabel(slot.date)}</b> à <b>{slot.time}</b>, le premier moment permis par le réseau. Une répétition court jusqu’à la fin du mois, ou entre les dates
-            que vous choisissez. Je prépare alors un post différent pour chaque date : son texte et son visuel{choisis.length > 1 && !prop.offre ? ', avec un autre produit mis en avant' : ''}.
+            que vous choisissez. Je prépare alors un post différent pour chaque date :{' '}
+            {carrousel ? 'son texte, avec le même carrousel' : `son texte et son visuel${choisis.length > 1 && !prop.offre ? ', avec un autre produit mis en avant' : ''}`}.
           </Bulle>
           <Bloc titre="Date et heure" aide={`Jours ouverts : ${(r.jours || []).map((j) => DAYS[j]).join(', ')} · entre ${r.heureMin} et ${r.heureMax}`}>
             <div className="fpub__inline">
@@ -1092,8 +1263,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                     <span className="muted fpub__petit">Jusqu’à la fin du mois, sauf ce que le réseau ne permet pas : il programme jusqu’au {dShort(maxDate)}.</span>
                   ) : null}
                   <label className="fpub__inline">
-                    <input type="checkbox" checked={differents} onChange={() => setDifferents(!differents)} /> Un post différent à chaque date : son texte, son visuel
-                    {choisis.length > 1 && !prop.offre ? ', son produit' : ''}
+                    <input type="checkbox" checked={differents} onChange={() => setDifferents(!differents)} /> Un post différent à chaque date : son texte
+                    {carrousel ? ' (le carrousel reste le même)' : `, son visuel${choisis.length > 1 && !prop.offre ? ', son produit' : ''}`}
                   </label>
                   {!differents ? (
                     <span className="muted fpub__petit">Le même post à chaque date : {dates.map((d) => dShort(d)).join(', ')}.</span>
@@ -1106,7 +1277,13 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                         return (
                           <div key={d} className="ftr__serie-ligne">
                             <div className="ftr__serie-vis">
-                              {apercusSerie[i] ? <img src={apercusSerie[i]} alt={`Visuel du ${dLabel(d)}`} /> : <span className="ftr__gab-vide" />}
+                              {carrousel ? (
+                                car.images[0] ? <img src={car.images[0]} alt={`Carrousel du ${dLabel(d)}`} /> : <span className="ftr__gab-vide" />
+                              ) : apercusSerie[i] ? (
+                                <img src={apercusSerie[i]} alt={`Visuel du ${dLabel(d)}`} />
+                              ) : (
+                                <span className="ftr__gab-vide" />
+                              )}
                             </div>
                             <div className="ftr__serie-corps">
                               <span className={`ftr__serie-date${horsRegle(d) ? ' is-ko' : ''}`} title={horsRegle(d) || undefined}>
@@ -1114,6 +1291,9 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                                 {horsRegle(d) ? ` · ${horsRegle(d)}` : ''}
                               </span>
                               <div className="ftr__serie-choix">
+                                {carrousel ? (
+                                  <span className="muted fpub__petit">Le même carrousel de {diapos.length} diapositives, avec le texte de cette date.</span>
+                                ) : (
                                 <label className="ftr__champ">
                                   <span>Visuel</span>
                                   <select className="fpub__champ" value={gi} onChange={(e) => changerPost(i, (y) => ({ ...y, gabarit: e.target.value }))}>
@@ -1130,7 +1310,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                                     ))}
                                   </select>
                                 </label>
-                                {choisis.length > 1 && !prop.offre ? (
+                                )}
+                                {choisis.length > 1 && !prop.offre && !carrousel ? (
                                   <label className="ftr__champ">
                                     <span>Produit mis en avant</span>
                                     <select
@@ -1161,10 +1342,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                                   onChange={(e) => changerPost(i, (y) => ({ ...y, textes: { ...y.textes, [L]: e.target.value } }))}
                                 />
                               ))}
+                              {carrousel ? null : (
                               <button type="button" className="ftr__lien-txt" onClick={() => setOuvert(ouvert === i ? -1 : i)}>
                                 {ouvert === i ? 'Fermer les textes du visuel' : 'Les textes posés sur le visuel'}
                               </button>
-                              {ouvert === i
+                              )}
+                              {ouvert === i && !carrousel
                                 ? vlangs.map((L) => (
                                     <div key={L} className="ftr__champs">
                                       {vlangs.length > 1 ? <span className="fpub__tag">{L.toUpperCase()}</span> : null}
@@ -1218,10 +1401,12 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
                 <tr>
                   <td>Visuel</td>
                   <td>
-                    {enSerie && serie
+                    {carrousel
+                      ? `carrousel de ${diapos.length} diapositives${rec !== 'une' && dates.length > 1 ? ', le même à chaque date' : ''}`
+                      : enSerie && serie
                       ? `un visuel par date (${Array.from(new Set(dates.map((_, i) => gabarits.find((y) => y.id === gabaritDe(i))?.nom).filter(Boolean))).join(', ')})`
                       : g?.nom}{' '}
-                    · {format === 'post' ? 'post' : format === 'story' ? 'story seule' : 'post et story'}
+                    {carrousel ? '' : ` · ${format === 'post' ? 'post' : format === 'story' ? 'story seule' : 'post et story'}`}
                   </td>
                 </tr>
                 <tr>

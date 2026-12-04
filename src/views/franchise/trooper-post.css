@@ -84,10 +84,21 @@
 .ftr__fb img { width: 100%; display: block; }
 .ftr__fb-vide { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; background: #F5EFE4; color: var(--muted-2); font-size: 12px; }
 
+/* le carrousel : ses diapositives (étape 2), sa bande sous l'aperçu */
+.ftr__diapos { display: grid; gap: 10px; }
+.ftr__diapo { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: start; border-top: 1px solid #F0EBE4; padding-top: 10px; }
+.ftr__diapo:first-child { border-top: 0; padding-top: 0; }
+.ftr__diapo-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ftr__diapo-act { display: flex; gap: 12px; }
+.ftr__diapo-act .ftr__lien-txt:disabled { color: var(--muted-2); cursor: default; text-decoration: none; }
+.ftr__diapo .ftr__champs textarea { resize: vertical; }
+.ftr__fb-car { display: flex; gap: 4px; padding: 6px; overflow-x: auto; border-top: 1px solid #F0EBE4; }
+.ftr__fb .ftr__fb-car img { width: 52px; flex: none; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; border: 1px solid #EFE9E0; }
+
 @media (max-width: 760px) {
   .ftr__droite { position: static; flex-basis: 100%; }
   .ftr__prop { grid-template-columns: 84px minmax(0, 1fr); }
   .ftr__vign { width: 84px; }
-  .ftr__serie-ligne { grid-template-columns: 96px minmax(0, 1fr); }
+  .ftr__serie-ligne, .ftr__diapo { grid-template-columns: 96px minmax(0, 1fr); }
   .ftr__serie-vis img, .ftr__serie-vis .ftr__gab-vide { width: 96px; }
 }
