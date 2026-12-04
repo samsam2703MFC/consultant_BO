@@ -40,13 +40,14 @@ tr_api(function () {
                 case 'profils': tr_profils_ecrire(is_array($in['profils'] ?? null) ? $in['profils'] : []); break;
                 case 'personne': $in['id'] = tr_personne_ecrire($in); break;
                 case 'budget': {
-                    // Le Formateur du catalogue des manuels a les siens (src/formateur.php).
+                    // Le Formateur des manuels (src/formateur.php) et le community manager des boutiques (src/boutiques.php) ont les leurs.
                     foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau',
                         'formateur_personne' => 'formateur.budget_personne', 'formateur_tablette' => 'formateur.budget_tablette',
-                        'formateur_reseau' => 'formateur.budget_reseau'] as $k => $cle) {
+                        'formateur_reseau' => 'formateur.budget_reseau', 'boutique_mois' => 'boutique.budget_mois', 'boutique_coef' => 'boutique.coef'] as $k => $cle) {
                         if (!array_key_exists($k, $in)) continue;
                         $v = str_replace(',', '.', trim((string) $in[$k]));
                         if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");
+                        if ($k === 'boutique_coef' && (float) $v < 1) throw new InvalidArgumentException('coefficient : 1 ou plus (le montant montré divisé par lui donne le coût réel au plus)');
                         tr_reglage_ecrire($cle, $v);
                     }
                     break;

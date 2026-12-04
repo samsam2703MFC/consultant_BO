@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
 require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12/2026)
+require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de transfert » refaites au gabarit (04/12/2026)
 
 /**
  * Dashboard magasin › Les chiffres › Rapports (03/12/2026, module 7 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -18,7 +19,9 @@ require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12
  *   2. Les fichiers sont ceux de TF Buddy, tels quels : ce sont les rapports officiels (le rapport du jour est le Z) ; le
  *      cockpit ne les recompose pas. Le PDF du jour et du mois au nouveau format d'abord, l'ancien format à côté ; les CSV
  *      (ventes, flux de caisse, flux de caisse éclaté), le PDF et le CSV ventes et marge, le PDF des factures reportées.
- *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté.
+ *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté. Exception (04/12/2026) : les pages
+ *      « Document de transfert » du PDF du mois et des factures reportées, informatives, refaites au gabarit
+ *      (rapport_transferts.php), à chiffres identiques ; sinon le PDF part tel quel.
  *   3. À l'écran, le résumé des corrections (avant, créées, annulées, effet net, après ; brut, TVA, net) et le détail par
  *      mode de remboursement ; au mois, les corrections faites plus tard sur ce mois et les factures reportées sur un
  *      autre mois (sortantes, entrantes). La TVA et le net sont ceux du rapport du jour, pas du résumé (rptCorrections,
@@ -575,7 +578,9 @@ function ep_rapports_document(): void
     $F = rptFichierDe($shop, $type, $_GET, $err);
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
-    if ($format === 'pdf') { dmOriginal($chemin, $nom); }
+    // Le rapport du mois et les factures reportées : les pages « Document de transfert » de TF Buddy refaites au gabarit
+    // (04/12/2026, Sam : « B, code-le et mets en ligne » ; rapport_transferts.php). Le reste part tel quel.
+    if ($format === 'pdf') { dmOriginal($chemin, $nom, in_array($type, ['mois-pdf', 'reports-sortantes', 'reports-entrantes'], true) ? 'rtrRefaire' : null); }
     [$csv, $echec] = rptCsvLu($chemin);
     if ($csv === null) { $json($echec[0], $echec[1]); }
     rptSortieCsv($csv, $nom);

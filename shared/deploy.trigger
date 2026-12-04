@@ -550,5 +550,13 @@
 2026-12-04T17:01:14Z Rattrapage : [463] Półprodukty remis sur la branche par défaut, avec la description sous les photos des catalogues
 2026-12-04T17:01:27Z [464] Premie zespołów : minimum et paliers par part du coût (b17e6a23)
 2026-12-04T17:07:49Z Dashboard magasin : les points à décider de l'audit fonctionnel (ventes corrigées plus tard, jour et mois dans l'adresse, messages de TF Buddy en français, Émises aux entreprises, délai de paiement lu, pertes sur l'original, planogramme téléchargé, prix des quiches, commandes clients dans le besoin, réclamation : maximum et finalize-export, Livrer à, Payonic, redevances, frais)
+2026-12-04T17:40:59Z [464] Premie zespołów : progi lisibles dans la colonne étroite (84b36a1a)
+2026-12-04T18:04:30Z Checklist « Période de Fêtes » : niveaux « 1 » et « Indépandant » écartés, action NIVEAUX pour les détacher des tâches créées
+2026-12-04T18:17:17Z Dashboard magasin : recherche des pages dans le rail (« Aller à une page… », pages et onglets, puis la recherche TF Buddy)
+2026-12-04T18:25:36Z ERP production : design system du webshop + colonne Premie zespołów (28f4810e)
+2026-12-04T18:29:33Z Checklist « Période de Fêtes » : niveaux « Master » et « Candidat Franchisé » écartés ; champ « niveaux » de l'action NIVEAUX
 2026-12-04T18:31:51Z Le Formateur de Trooper dans la Médiathèque et le Manuel opératoire du catalogue, ouvert aux franchisés (budget à part : 0,50 € par personne, 5 € pour le réseau)
+2026-12-04T18:38:08Z Troop : le community manager des boutiques dans « Créer un post » (entrée de serveur à serveur, humeur, budget, voix) et posts Facebook depuis les modèles
+2026-12-04T18:50:16Z Dashboard magasin : rapport du mois, les pages « Document de transfert » de TF Buddy refaites au gabarit (factures reportées, une ligne par facture), poppler-utils
+2026-12-04T18:53:54Z Troop : le jeton de service lu sans session (le community manager des boutiques refusait le module Social)
 2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)

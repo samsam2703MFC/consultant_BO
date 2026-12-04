@@ -141,6 +141,25 @@ if (str_contains($sys, 'Tu es le Formateur')) {
     }
     $texte("Je n'ai rien trouvé là-dessus dans le Manuel.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit;
 }
+// Le community manager des boutiques (src/boutiques.php) : une proposition par jour lu dans la demande, « (AAAA-MM-JJ) » ;
+// sa phrase redit l'humeur reçue (pour vérifier que le ton suit la jauge).
+if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {
+    $der = '';
+    foreach ($dernierUser['content'] ?? [] as $b) if (($b['type'] ?? '') === 'text') $der = (string) $b['text'];
+    $h = preg_match('/Ton humeur : H(\d)/', $der, $mh) ? $mh[1] : '?';
+    if (str_contains($der, 'Une autre idée pour le')) {
+        preg_match('/\((\d{4}-\d{2}-\d{2})\)/', $der, $mj);
+        $props = [['jour' => $mj[1] ?? '', 'heure' => '17:30', 'modele' => 'fp-produit', 'produit' => 'p9', 'idee' => 'le pain du dimanche']];
+    } else {
+        $q = str_contains($der, 'Le gérant te dit') ? substr($der, strpos($der, 'propositions actuelles')) : substr($der, strpos($der, '# Demande') ?: 0);
+        preg_match_all('/\((\d{4}-\d{2}-\d{2})\)/', $q, $mj);
+        $props = [];
+        foreach (array_values(array_unique($mj[1])) as $k => $j) $props[] = $k % 2
+            ? ['jour' => $j, 'heure' => '11:30', 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'du' => $j, 'au' => $j, 'idee' => 'la brioche en promo']
+            : ['jour' => $j, 'heure' => '17:30', 'modele' => 'fp-produit', 'produit' => str_contains($der, 'bûche') ? 'p12' : 'p1', 'idee' => 'le produit phare'];
+    }
+    $outil('proposer_posts', ['phrase' => "Humeur H$h : voilà mes idées, chef de boutique.", 'propositions' => $props]); $fin('tool_use'); exit;
+}
 // La recherche web qui fait tourner du code chez Anthropic : une pause (pause_turn), puis la reprise.
 $derMsg = end($msgs);
 if (!$sousagent && str_contains($texteUser, 'cherche sur le web')) {

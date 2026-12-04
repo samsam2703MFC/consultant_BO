@@ -19,8 +19,10 @@ $v($prefixe !== '' && count(REORG_TABLES['TRO']) === 13, 'le registre donne les 
 // La base d'avant : les mêmes tables sous l'ancien préfixe, avec des données.
 $pdo = new PDO("sqlite:$base", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 // Seules les 13 tables du registre existaient avant ; les colonnes et la table ajoutées depuis viennent après.
+// (un index sur une colonne ajoutée après coup, TR_COLONNES, vient après lui aussi)
+$apres = array_unique(array_column(TR_COLONNES, 1));
 $avant = static fn(string $sql): bool => (bool) preg_match('/(?:TABLE IF NOT EXISTS|ON) (ai_tro_\w+)/', $sql, $m) && in_array($m[1], REORG_TABLES['TRO'], true)
-    && !str_contains($sql, 'personne_id');
+    && !array_filter($apres, static fn(string $c): bool => (bool) preg_match('/[(, ]' . $c . '[,)]/', $sql));
 foreach (array_filter(TR_TABLES, $avant) as $sql) $pdo->exec(str_replace(['ai_tro_', 'AUTO_INCREMENT'], [$prefixe, 'AUTOINCREMENT'], $sql));
 foreach (array_filter(TR_INDEX, $avant) as $sql) $pdo->exec(str_replace('ai_tro_', $prefixe, $sql));
 $pdo->exec("INSERT INTO {$prefixe}memoire (genre, titre, contenu, cree, maj) VALUES ('idee', 'Ouvrir à Liège', 'avant 2027', '2026-11-01', '2026-11-01')");

@@ -238,6 +238,30 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
   ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les modèles de « Créer un post »** (04/12/2026, Sam : « faire dessiner les styles des modèles par le serveur » et « ajouter
+  un champ `modele` à `POST /integration/posts` ») : outil `modeles_post` (`GET /integration/modeles`, et avec `magasin` le
+  catalogue du magasin, `GET /integration/catalogue`) ; `preparer_post_facebook` accepte `modele` et ses champs (`produit`,
+  `remise`, `offre`, `prix_promo` → `prixPromo`, `du`, `au`, `phrase`, `photo`, `format`, `lien`) : le module Social écrit le
+  texte du modèle et dessine son visuel, un par magasin (son prix, sa langue), et applique les règles du modèle ; Pages des
+  magasins seulement, sans `texte` / `visuel` / `image`. `essai` : les textes et les visuels (réduits à 540 px) reviennent à
+  Claude, rien n'est créé (`tr_fb_preparer_modele`, `src/facebook.php`). Les règles du calendrier des franchisés (délai,
+  quota, jours, heures, validation) ne s'appliquent pas à ce chemin : c'est le PDG qui confirme. Le savoir-faire du community
+  manager (version 0) le dit. Test : `e2e_trooper.php` (faux module `tests/faux_social.php`).
+- **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
+  l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
+  le coût est 50 », règles du modèle sans validation du réseau, la voix et l'écrit) : `src/boutiques.php` et l'entrée de
+  SERVEUR À SERVEUR `public/trooper/api/boutique.php` (sans session ; jeton de service des portails `X-Service-Token`, le
+  même que Troop présente au module Social ; `X-Trooper: 1`). Le module Social l'appelle pour la boutique connectée à
+  « Créer un post » : `etat` (humeur de la boutique par la jauge du community manager, magasin par magasin, reconnu par son
+  nom ; portrait SVG ; phrase d'accueil sans Claude ; budget montré), `proposer` (genre proposer / message / autre : une
+  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec le seul outil `proposer_posts` ; Troop
+  propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
+  gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
+  par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`
+  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, 100) ÷ `boutique.coef` (2) = coût réel
+  au plus ; un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux.
+  Ces conversations ne comptent ni dans le plafond du PDG ni dans ceux des personnes. ElevenLabs n'est pas compté au
+  budget. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
