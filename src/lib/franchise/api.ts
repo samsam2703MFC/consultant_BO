@@ -215,3 +215,16 @@ export const repondreMessage = <T = unknown>(id: string, texte: string) =>
   franchiseApi<T>('POST', '/franchise/messages/repondre', avecShop({ id, texte }))
 export const traiterMessage = <T = unknown>(id: string, traite: boolean) =>
   franchiseApi<T>('POST', '/franchise/messages/traiter', avecShop({ id, traite }))
+
+// ---------------------------------------------------------------------------
+// Le community manager de Troop dans « Créer un post » (04/12/2026, api/social/src/assistant.php)
+// ---------------------------------------------------------------------------
+
+/** Son humeur, son portrait, sa phrase, le budget du mois et le calendrier des trois semaines. */
+export const lireAssistant = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant?${sh()}`)
+/** Ses propositions : `{genre: proposer, jours, idee}`, `{genre: message, message, propositions}` ou `{genre: autre, jour, propositions}`. */
+export const demanderPropositions = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/assistant/propositions', avecShop(corps))
+/** Sa dernière phrase, dite (mp3 en base64). */
+export const voixAssistant = () => franchiseApi<{ audio: string }>('POST', '/franchise/assistant/voix', avecShop({}))
+/** La dictée : l'enregistrement (base64) → le texte. */
+export const ecouteAssistant = (audio: string, type: string) => franchiseApi<{ texte: string }>('POST', '/franchise/assistant/ecoute', avecShop({ audio, type }))

@@ -30,7 +30,9 @@ const SF_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 
 function sfReglesDefaut(): array
 {
-    return ['actif' => true, 'validation' => 'modele', 'quotaSemaine' => 3, 'delaiMinHeures' => 24, 'horizonJours' => 30,
+    // 04/12/2026, Sam : « pas de validation réseau si fait par Trooper ou par modèle (les deux sorties possibles pour les
+    // franchisés) » : les posts des franchisés partent sans validation du réseau (« jamais ») ; l'écran Règles la rouvre.
+    return ['actif' => true, 'validation' => 'jamais', 'quotaSemaine' => 3, 'delaiMinHeures' => 24, 'horizonJours' => 30,
         'jours' => [1, 2, 3, 4, 5, 6, 0], 'heureMin' => '07:00', 'heureMax' => '20:00', 'fb' => true, 'ig' => true,
         'remiseMax' => 30, 'promoDureeMax' => 14, 'voirReseau' => true, 'voirCampagnes' => true, 'voirResultats' => true, 'voirSuivi' => true,
         // L'analyse des vues (Page, Instagram, publications) et de l'évolution des abonnés, sans le budget.
@@ -63,9 +65,26 @@ function sfReglesDefaut(): array
 
 function sfRegles(): array
 {
+    sfValidationDecision();
     $r = array_replace(sfReglesDefaut(), is_array($stock = socSetting('franchise_regles')) ? $stock : []);
     $r['accesLibre'] = sfListeBoutiques($r['accesLibre']);
     return $r;
+}
+
+/**
+ * La décision du 04/12/2026 (pas de validation du réseau pour les posts des franchisés, faits avec le community manager de
+ * Troop ou pas à pas), appliquée UNE fois aux règles déjà enregistrées : la validation passe à « jamais ». Le franchiseur
+ * peut la remettre ensuite dans l'écran Règles : elle n'est plus touchée (`franchise_validation_041226` noté).
+ */
+function sfValidationDecision(): void
+{
+    if (socSetting('franchise_validation_041226') !== null) { return; }
+    socSettingPut('franchise_validation_041226', date('Y-m-d H:i:s'), false);
+    $stock = socSetting('franchise_regles');
+    if (!is_array($stock) || ($stock['validation'] ?? 'modele') === 'jamais') { return; }
+    $avant = (string) ($stock['validation'] ?? 'modele');
+    socSettingPut('franchise_regles', array_replace($stock, ['validation' => 'jamais']), false);
+    socLog('Réseau', 'Espace franchisé', 'Validation des posts des franchisés : « ' . $avant . ' » → « jamais » (décision du 04/12/2026 : ni avec le community manager de Troop, ni pas à pas)');
 }
 
 /** Une liste de boutiques (identifiants) ; l'ancien réglage d'une seule boutique ('4') se lit ['4']. */
@@ -1323,6 +1342,8 @@ function sfRoute(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/franchise/catalogue/offres') { return [200, sfOffres($shop, (string) ($_GET['produit'] ?? ''))]; }
     // La photo d'un produit du webshop (R2, sans CORS) servie par le module : le visuel qui la dessine s'exporte.
     if ($method === 'GET' && $path === '/franchise/media/webshop') { return [200, socMediaWebshop((string) ($_GET['u'] ?? ''))]; }
+    // Le community manager de Troop dans « Créer un post » (src/assistant.php).
+    if ($path === '/franchise/assistant' || str_starts_with($path, '/franchise/assistant/')) { return sfCmRoute($method, $path, $shop); }
     throw new HttpError(404, 'route inconnue');
 }
 

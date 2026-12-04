@@ -69,6 +69,16 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   (03/12/2026, Sam : « ça doit être le Trooper » : `date`, `heure`, à venir ; passe le brouillon en « Programmé », la file le
   publie à l'heure dite ; les Pages disent leurs `langues`, Halle en néerlandais). Les posts vivent dans le calendrier comme les
   autres ; la page de marque garde son repost automatique.
+  Depuis le 04/12/2026 (Sam : « faire dessiner les styles des modèles par le serveur, en SVG » et « ajouter un champ
+  `modele` à `POST /integration/posts` »), Troop publie aussi avec les **modèles de « Créer un post »** de l'espace
+  franchisé : `GET /integration/modeles` (ce que chacun demande), `GET /integration/catalogue?page=&q=` (les produits
+  d'une boutique), puis `POST /integration/posts` avec `modele` et ses champs (`produit`, `remise`, `offre`, `prixPromo`,
+  `du`, `au`, `phrase`, `photo`, `format`, `lien`) ; `essai: true` rend l'aperçu sans rien créer. Le texte est celui du
+  modèle ; le visuel est dessiné par le serveur (`src/visuel.php` : le canevas de `src/views/franchise/VisuelPost.tsx`
+  porté en SVG, rendu par **rsvg-convert**, paquet `librsvg2-bin`, avec les polices de `public/fonts`), un par prix et par
+  langue de Page. Les règles du modèle s'appliquent ; celles du calendrier franchisé (délai, quota, jours, heures,
+  validation) non : c'est le calendrier du siège et le PDG confirme. **Les deux dessins (canevas et serveur) doivent
+  rester identiques** : changer l'un, c'est changer l'autre.
 - **Une seule application Meta pour l'ERP : la nôtre** (client, 7 nov. 2026 : « garde une seule application
   Meta, celle de Social »). `socMetaPartager` publie l'application du module (identifiant — le nôtre, sinon
   celui que Meta donne pour notre jeton —, clé secrète, jeton de l'utilisateur système) dans les lignes
@@ -749,6 +759,19 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   règles ; une promotion datée ne se répète pas. Au calendrier : « Annuler cette date » ou « Annuler toute
   la série » (les dates encore à venir). Règles du franchiseur : « Publier en story » (`story`) et « Post
   récurrent : au plus N fois » (`recurrenceMax`).
+- **Le community manager de Troop** (« Créer un post », mode « Avec le community manager », 04/12/2026,
+  `src/assistant.php`) : son cerveau vit dans Troop (consultant_BO, `trooper/src/boutiques.php`), appelé de serveur à
+  serveur (réglage `troop_boutiques_api`, défaut `http://127.0.0.1/trooper/api/boutique.php` ; jeton
+  `erp_jeton_service`). Il demande combien de posts (1 à 9) et quels jours (calendrier de trois semaines : jours, délai,
+  horizon et places du quota du réseau), propose un post par jour (modèle ouvert sans photo à déposer, produit du
+  catalogue, offre dans les bornes, heure), que le module relit contre les règles avant de les montrer ; son humeur
+  (portrait et ton) suit la jauge du community manager de Troop (bilan de la semaine : posts PUBLIÉS sur 7 jours, à
+  traiter, en retard, note Google). Il parle (voix de Troop) et on lui répond par écrit ou à la voix (dictée). Budget :
+  100 € par boutique et par mois montrés, réglés dans le back office de Troop (coefficient : le coût réel en est une
+  part). Programmer passe par `POST /franchise/posts`. Recette : `TroopCm::$transport` simule Troop.
+- **Pas de validation du réseau** pour les posts des franchisés (décision du 04/12/2026, « ni par Trooper, ni par
+  modèle ») : règle `validation` à « jamais » par défaut, et passée une fois à « jamais » sur les règles déjà
+  enregistrées (`sfValidationDecision`, noté `franchise_validation_041226`) ; le franchiseur peut la rouvrir.
 - **Promotions, bundles et formules du produit** (Publier, `GET /franchise/catalogue/offres?produit=`,
   `sfOffres`) : dès qu'un produit est choisi, celles de TFBuddy qui visent le produit ou sa catégorie
   et valent dans la boutique (comme « Créer un post » du franchiseur), avec leur portée et leurs dates.

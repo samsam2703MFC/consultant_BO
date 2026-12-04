@@ -23,6 +23,8 @@ export interface TrooperPostProps {
   modele: Modele
   /** L'éditeur actuel (« Moi-même »). */
   onMoiMeme: () => void
+  /** L'assistant qui planifie les posts de plusieurs jours (AssistantCM). */
+  onSemaine?: () => void
   onCalendrier?: (query: string) => void
 }
 
@@ -166,7 +168,7 @@ const CHAMPS_VISUEL: [keyof TextesVisuel, string, number][] = [
   ['fin', 'Mot de la fin', 40],
 ]
 
-export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: TrooperPostProps) {
+export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCalendrier }: TrooperPostProps) {
   const r = etat.rules
   const langs = langues(etat)
   const vlangs = languesVisuel(langs)
@@ -629,6 +631,11 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onCalendrier }: T
         <button type="button" className="is-on" aria-pressed>
           Avec Trooper
         </button>
+        {onSemaine ? (
+          <button type="button" onClick={onSemaine}>
+            Planifier la semaine
+          </button>
+        ) : null}
         <button type="button" onClick={onMoiMeme}>
           Moi-même
         </button>

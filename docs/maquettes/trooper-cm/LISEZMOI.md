@@ -46,8 +46,10 @@ affiche A4 en output possible ; les posts peuvent être différents », puis « 
 Facebook ».
 
 - **Écran** : `src/views/franchise/TrooperPost.tsx` (et `trooper-post.css`), ouvert par défaut dans « Créer un post »
-  (`PublierView.tsx`) quand le réseau a ouvert le modèle « Avec Trooper » ; « Moi-même » ouvre l'éditeur, sans ce
-  modèle. Une adresse qui demande un modèle (`template=`), une promotion (`promo=`) ou `mode=moi` ouvre l'éditeur.
+  (`PublierView.tsx`) quand le réseau a ouvert le modèle « Avec Trooper ». Deux autres entrées (décision du 04/12/2026,
+  au moment de fusionner l'assistant d'une autre session) : « Planifier la semaine » (`AssistantCM.tsx`, un post par jour
+  choisi) et « Moi-même » (le pas-à-pas, sans ce modèle). Une adresse qui demande un modèle (`template=`), une
+  promotion (`promo=`), un jour (`date=`) ou `mode=moi` ouvre le pas-à-pas ; `mode=semaine`, la planification.
 - **Visuels** : `src/lib/franchise/trooper.ts` redessine sur canvas les modèles de l'agent (`annonce-4x5`, `annonce-a4`,
   `produit-4x5`, mêmes places, polices, couleurs et détourage que `trooper/visuel/modeles/`), le visuel des posts du
   réseau (`VisuelPost`, tous ses styles) et les gabarits chiffre (`Montages.bilan`) ; post 4:5, story 9:16, affiche A4

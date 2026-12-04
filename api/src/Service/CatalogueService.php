@@ -75,7 +75,25 @@ final class CatalogueService
     public const PRESENTATION_TEXT_MAX = 400;
 
     /** Les champs d'une page intérieure. */
-    private const PAGE_KEYS = ['layout', 'category', 'product', 'template', 'gamme', 'text', 'textNl', 'filler', 'fillerMediaId', 'header', 'script'];
+    private const PAGE_KEYS = ['layout', 'category', 'product', 'template', 'gamme', 'text', 'textNl', 'filler', 'fillerMediaId', 'header', 'script', 'desc'];
+
+    /**
+     * La description sous les photos (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ;
+     * maquettes D1-D6) : réglée sur les pages de produits — toute la catégorie, ou une page —, en listes fermées de la
+     * charte. Chaque champ absent prend la valeur de la mise en page (`descResolve`).
+     *  - `on` : imprimée ou non (absent = oui) ;
+     *  - `lines` : lignes au plus sous les vignettes (0 = tout le texte), `linesBig` sous les grandes (vedette, 1 ou
+     *    2 images, pleine page) ;
+     *  - `size` : la taille du texte, en mm (à l'échelle A5, comme les autres textes des pages) ;
+     *  - `color` : une couleur de la charte ; `font` : Gotham Light ou Gotham Book.
+     */
+    private const DESC_KEYS = ['on', 'lines', 'linesBig', 'size', 'color', 'font'];
+    public const DESC_LINES = [0, 1, 2, 3, 5];
+    public const DESC_SIZES = [2.5, 2.7, 2.9, 3.2, 3.6];
+    public const DESC_COLORS = ['gris' => '#7A736A', 'encre' => '#241C1A', 'rubis' => '#8D1D2C', 'or' => '#B0792A', 'vert' => '#3F7A52'];
+    public const DESC_FONTS = ['light', 'book'];
+    /** Aucune description lue (un produit repris du catalogue du Marketing, sans webshop). */
+    public const NO_DESCRIPTION = ['fr' => ['short' => null, 'long' => null], 'nl' => ['short' => null, 'long' => null]];
 
     /**
      * Gamme par gamme (27/11/2026) : la palette des gammes (charte : rubis, or, Pop-Up de la marque, et des couleurs de
@@ -321,15 +339,17 @@ final class CatalogueService
                         'availability' => ['periods' => $product['periods'] ?? [], 'leadHours' => $product['leadHours'] ?? null],
                         'weightGrams' => $product['weightGrams'] ?? null,
                         'allergens'  => $product['allergens'] ?? [],
-                        // La description commerciale du webshop (04/12/2026) : `information_1` FR, `information_2` NL.
-                        'description'   => $product['description'] ?? null,
-                        'descriptionNl' => $product['descriptionNl'] ?? null,
+                        'description' => self::NO_DESCRIPTION,
                     ];
                 }
-                // Le poids, les allergènes et la description sont ceux de la fiche du réseau : la première boutique qui les dit.
+                // La description (04/12/2026) : celle de la fiche du réseau, la première boutique qui la dit, langue par langue.
+                foreach (['fr', 'nl'] as $dl) {
+                    foreach (['short', 'long'] as $dk) {
+                        $byId[$id]['description'][$dl][$dk] ??= $product['description'][$dl][$dk] ?? null;
+                    }
+                }
+                // Le poids et les allergènes sont ceux de la fiche du réseau : la première boutique qui les dit.
                 $byId[$id]['weightGrams'] ??= $product['weightGrams'] ?? null;
-                $byId[$id]['description'] ??= $product['description'] ?? null;
-                $byId[$id]['descriptionNl'] ??= $product['descriptionNl'] ?? null;
                 if (($byId[$id]['allergens'] ?? []) === [] && ($product['allergens'] ?? []) !== []) {
                     $byId[$id]['allergens'] = $product['allergens'];
                 }
@@ -373,8 +393,7 @@ final class CatalogueService
                     'refPriceCents' => self::cents($product['webPrice']),
                     'weightGrams' => \Marketing\Support\Allergens::weightGrams(null, (string) $product['name']),
                     'allergens'  => [],
-                    'description'   => null,
-                    'descriptionNl' => null,
+                    'description' => self::NO_DESCRIPTION,
                 ];
                 if ($product['categoryId'] !== null && !isset($categories[$product['categoryId']])) {
                     $categories[$product['categoryId']] = ['id' => $product['categoryId'], 'name' => $product['categoryName'], 'nameNl' => $product['categoryNameNl']];
@@ -1070,9 +1089,17 @@ final class CatalogueService
     {
         // Ordre des clés fixe (PAGE_KEYS) : MySQL 8 range les clés d'une colonne JSON à sa façon.
         $pages = array_map(
-            static fn ($page): array => is_array($page)
-                ? array_replace(array_intersect_key(array_fill_keys(self::PAGE_KEYS, null), $page), $page)
-                : $page,
+            static function ($page): array {
+                if (!is_array($page)) {
+                    return $page;
+                }
+                $page = array_replace(array_intersect_key(array_fill_keys(self::PAGE_KEYS, null), $page), $page);
+                if (is_array($page['desc'] ?? null)) {
+                    $page['desc'] = self::descStored($page['desc']);
+                }
+
+                return $page;
+            },
             array_values($settings['pages'] ?? []),
         );
         $inner = self::pageCountOf($settings) - self::BRAND_PAGES;
@@ -1799,6 +1826,11 @@ final class CatalogueService
                 }
                 $texts[$key] = trim($value);
             }
+            $desc = array_key_exists('desc', $page) ? self::descInput($page['desc'], $field . '.desc', $errors) : null;
+            if ($desc !== null && $presentation && $layout !== 'presentation_liste') {
+                $errors[] = ['field' => $field . '.desc', 'message' => 'Seulement sur une page de produits (ou une présentation avec sa liste).'];
+                $desc = null;
+            }
             $filler = $page['filler'] ?? null;
             $mediaId = $page['fillerMediaId'] ?? null;
             if ($filler !== null && (!is_string($filler) || !in_array($filler, self::FILLERS, true))) {
@@ -1843,6 +1875,9 @@ final class CatalogueService
                     $clean['script'] = true;
                 }
             }
+            if ($desc !== null && $desc !== []) {
+                $clean['desc'] = $desc;
+            }
             $out[] = $clean;
         }
         if ($errors !== []) {
@@ -1850,6 +1885,166 @@ final class CatalogueService
         }
 
         return $out;
+    }
+
+    /**
+     * Le réglage de la description d'une page, validé sur liste blanche (422 sinon) ; null = rien d'envoyé. Seuls les
+     * champs qui diffèrent de la mise en page sont gardés : `[]` = celle de la mise en page.
+     *
+     * @param array<int, array{field:string, message:string}> $errors
+     * @return array<string, bool|int|float|string>|null
+     */
+    private static function descInput(mixed $value, string $field, array &$errors): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+        if (!is_array($value) || (array_is_list($value) && $value !== [])) {
+            $errors[] = ['field' => $field, 'message' => 'Forme attendue : {on, lines, linesBig, size, color, font}.'];
+
+            return null;
+        }
+        $unknown = array_diff(array_keys($value), self::DESC_KEYS);
+        if ($unknown !== []) {
+            $errors[] = ['field' => $field . '.' . reset($unknown), 'message' => 'Champ inconnu.'];
+
+            return null;
+        }
+        $out = [];
+        $before = count($errors);
+        if (array_key_exists('on', $value) && $value['on'] !== null) {
+            if (!is_bool($value['on'])) {
+                $errors[] = ['field' => $field . '.on', 'message' => 'Booléen attendu (description imprimée ou non).'];
+            } elseif ($value['on'] === false) {
+                $out['on'] = false;
+            }
+        }
+        foreach (['lines', 'linesBig'] as $key) {
+            $v = $value[$key] ?? null;
+            if ($v === null) {
+                continue;
+            }
+            if (!is_int($v) || !in_array($v, self::DESC_LINES, true)) {
+                $errors[] = ['field' => $field . '.' . $key, 'message' => 'Lignes au plus : ' . implode(', ', self::DESC_LINES) . ' (0 = tout le texte), ou null.'];
+            } else {
+                $out[$key] = $v;
+            }
+        }
+        $size = $value['size'] ?? null;
+        if ($size !== null) {
+            $found = null;
+            if (is_int($size) || is_float($size)) {
+                foreach (self::DESC_SIZES as $allowed) {
+                    if (abs((float) $size - $allowed) < 0.001) {
+                        $found = $allowed;
+                    }
+                }
+            }
+            if ($found === null) {
+                $errors[] = ['field' => $field . '.size', 'message' => 'Taille (mm) : ' . implode(', ', self::DESC_SIZES) . ', ou null.'];
+            } else {
+                $out['size'] = $found;
+            }
+        }
+        $color = $value['color'] ?? null;
+        if ($color !== null) {
+            if (!is_string($color) || !isset(self::DESC_COLORS[$color])) {
+                $errors[] = ['field' => $field . '.color', 'message' => 'Couleur : ' . implode(', ', array_keys(self::DESC_COLORS)) . ', ou null.'];
+            } else {
+                $out['color'] = $color;
+            }
+        }
+        $font = $value['font'] ?? null;
+        if ($font !== null) {
+            if (!is_string($font) || !in_array($font, self::DESC_FONTS, true)) {
+                $errors[] = ['field' => $field . '.font', 'message' => 'Police : ' . implode(', ', self::DESC_FONTS) . ', ou null.'];
+            } else {
+                $out['font'] = $font;
+            }
+        }
+
+        return count($errors) > $before ? null : self::descStored($out);
+    }
+
+    /**
+     * Le réglage enregistré d'une description, dans l'ordre fixe de ses clés (MySQL 8 range les clés d'une colonne JSON
+     * à sa façon) ; un champ inconnu ou illisible est oublié (la mise en page le remplace).
+     *
+     * @param array<string, mixed> $desc
+     * @return array<string, bool|int|float|string>
+     */
+    public static function descStored(array $desc): array
+    {
+        $out = [];
+        if (($desc['on'] ?? null) === false) {
+            $out['on'] = false;
+        }
+        foreach (['lines', 'linesBig'] as $key) {
+            if (is_int($desc[$key] ?? null) && in_array($desc[$key], self::DESC_LINES, true)) {
+                $out[$key] = $desc[$key];
+            }
+        }
+        if (is_int($desc['size'] ?? null) || is_float($desc['size'] ?? null)) {
+            foreach (self::DESC_SIZES as $allowed) {
+                if (abs((float) $desc['size'] - $allowed) < 0.001) {
+                    $out['size'] = $allowed;
+                }
+            }
+        }
+        if (is_string($desc['color'] ?? null) && isset(self::DESC_COLORS[$desc['color']])) {
+            $out['color'] = $desc['color'];
+        }
+        if (is_string($desc['font'] ?? null) && in_array($desc['font'], self::DESC_FONTS, true)) {
+            $out['font'] = $desc['font'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * La description d'une page telle qu'elle s'imprime (maquettes D1-D4) : activée d'office ; 2 lignes en grille,
+     * 1 ligne sous le nom en liste, 5 lignes sous la vedette et 2 sous les petites, 5 lignes en grandes vignettes et le
+     * paragraphe complet quand elles ne sont que 2, le paragraphe complet sous un produit en grand (1 ou 2 images,
+     * pleine page). Gris chaud, Gotham Light. `big` : les cases qui prennent la description longue.
+     *
+     * @param array<string, mixed>|null $saved
+     * @return array{on:bool, lines:int, linesBig:int, size:float, sizeBig:float, color:string, colorHex:string, font:string}
+     */
+    public static function descResolve(?array $saved, string $layout, int $count): array
+    {
+        $saved = self::descStored($saved ?? []);
+        [$lines, $linesBig, $size, $sizeBig] = match ($layout) {
+            'grille'       => [2, 2, 2.7, 2.7],
+            'liste', 'presentation_liste' => [1, 1, 2.7, 2.7],
+            'vedette'      => [2, 5, 2.7, 3.4],
+            'mosaique'     => [$count <= 2 ? 0 : 5, $count <= 2 ? 0 : 5, 3.1, 3.1],
+            'une_image', 'deux_images', 'pleine' => [0, 0, 3.4, 3.4],
+            default        => [2, 2, 2.7, 2.7],
+        };
+        $chosenSize = isset($saved['size']) ? (float) $saved['size'] : null;
+        $color = (string) ($saved['color'] ?? 'gris');
+
+        return [
+            'on'       => ($saved['on'] ?? true) !== false,
+            'lines'    => (int) ($saved['lines'] ?? $lines),
+            'linesBig' => (int) ($saved['linesBig'] ?? $linesBig),
+            'size'     => $chosenSize ?? $size,
+            // Les grandes cases gardent leur écart avec les petites (3,4 mm sous la vedette pour 2,7 mm).
+            'sizeBig'  => $chosenSize !== null ? round($chosenSize * $sizeBig / $size, 2) : $sizeBig,
+            'color'    => $color,
+            'colorHex' => self::DESC_COLORS[$color],
+            'font'     => (string) ($saved['font'] ?? 'light'),
+        ];
+    }
+
+    /** Les cases d'une page qui prennent la description longue : la vedette, les produits en grand, les grandes vignettes. */
+    private static function descBig(string $layout, int $position): bool
+    {
+        return match ($layout) {
+            'vedette' => $position === 0,
+            'mosaique', 'une_image', 'deux_images', 'pleine' => true,
+            default => false,
+        };
     }
 
     /**
@@ -4438,9 +4633,10 @@ final class CatalogueService
                 // Obligatoires au catalogue imprimé (17/11/2026) : le poids d'une pièce, les allergènes de la recette.
                 'weightGrams'   => $product['weightGrams'] ?? null,
                 'allergens'     => $product['allergens'] ?? [],
-                // La description du webshop dans la langue de la version (04/12/2026) : `information_1` en français,
-                // `information_2` en néerlandais ; vide : rien n'est imprimé (jamais le français dans un catalogue NL).
-                'description'   => ($lang === 'nl' ? ($product['descriptionNl'] ?? null) : ($product['description'] ?? null)),
+                // La description sous la photo (04/12/2026), dans la langue de la version : posée page par page (courte
+                // ou longue selon la case, rien quand la page l'éteint) ; null = rien à imprimer.
+                'description'   => null,
+                '_desc'         => $product['description'][$lang] ?? ['short' => null, 'long' => null],
             ];
         }
         $sansPoids = array_values(array_map(static fn (array $p): string => $p['name'], array_filter($chosen, static fn (array $p): bool => $p['weightGrams'] === null)));
@@ -4450,11 +4646,11 @@ final class CatalogueService
         }
         // La description (04/12/2026) : un catalogue où certains produits en ont une et d'autres pas s'imprime inégal ; dit,
         // avec le champ de TF Buddy à remplir. Aucun produit décrit : rien à dire (les cases restent comme avant).
-        $sansDescription = array_values(array_map(static fn (array $p): string => $p['name'], array_filter($chosen, static fn (array $p): bool => $p['description'] === null)));
+        $sansDescription = array_values(array_map(static fn (array $p): string => $p['name'], array_filter($chosen, static fn (array $p): bool => ($p['_desc']['long'] ?? null) === null)));
         if ($sansDescription !== [] && count($sansDescription) < count($chosen)) {
-            $warnings[] = ['code' => 'PRODUCT_NO_DESCRIPTION', 'message' => sprintf('%d produit%s sans description %s : %s%s — à saisir dans TF Buddy (%s), elle s’imprime sous le nom.',
+            $warnings[] = ['code' => 'PRODUCT_NO_DESCRIPTION', 'message' => sprintf('%d produit%s sans description %s : %s%s — à saisir dans TF Buddy (%s), elle s’imprime sous la photo.',
                 count($sansDescription), count($sansDescription) > 1 ? 's' : '', $lang === 'nl' ? 'néerlandaise' : 'française',
-                implode(', ', array_slice($sansDescription, 0, 6)), count($sansDescription) > 6 ? '…' : '', $lang === 'nl' ? 'information_2' : 'information_1')];
+                implode(', ', array_slice($sansDescription, 0, 6)), count($sansDescription) > 6 ? '…' : '', $lang === 'nl' ? 'information_2, ou les ingrédients en néerlandais' : 'information_1, ou les ingrédients')];
         }
         // Les allergènes des produits du catalogue, dans l'ordre de l'annexe II : leur légende à l'avant-dernière page.
         $allergensUsed = array_values(array_intersect(\Marketing\Support\Allergens::CODES, array_merge([], ...array_map(static fn (array $p): array => $p['allergens'], $chosen))));
@@ -4551,7 +4747,23 @@ final class CatalogueService
         $gammeSaved = $designs !== [] ? $this->catalogues->gammeSettings() : [];
         $inner = [];
         $empty = 0;
-        $strip = static fn (array $p): array => $p['offer'] ?? array_diff_key($p, ['categoryId' => true, 'gammes' => true]);
+        $strip = static fn (array $p): array => $p['offer'] ?? array_diff_key($p, ['categoryId' => true, 'gammes' => true, '_desc' => true]);
+        // Les produits d'une page avec leur description : la longue dans les grandes cases, la courte ailleurs.
+        $described = static function (array $items, string $layout, array $desc) use ($strip): array {
+            $out = [];
+            foreach (array_values($items) as $position => $item) {
+                $one = $strip($item);
+                if (!isset($item['offer']) && array_key_exists('description', $one)) {
+                    $texts = $item['_desc'] ?? [];
+                    $one['description'] = $desc['on'] ? ($texts[self::descBig($layout, $position) ? 'long' : 'short'] ?? null) : null;
+                    // La longue, quel que soit le réglage de la page : celle du bon de commande (une ligne sous le nom).
+                    $one['descriptionLong'] = $texts['long'] ?? null;
+                }
+                $out[] = $one;
+            }
+
+            return $out;
+        };
         foreach ($innerRows as $index => $page) {
             $items = $filled['items'][$index];
             $no = $index + 3;
@@ -4592,7 +4804,8 @@ final class CatalogueService
                     'imageUrl'   => $visual['imageUrl'] ?? null,
                     'drawing'    => $visual['drawing'] ?? null,
                     'drawingUrl' => $visual['drawingUrl'] ?? null,
-                    'products'   => $page['layout'] === 'presentation_liste' ? array_map($strip, $items) : [],
+                    'desc'       => $page['layout'] === 'presentation_liste' ? ($pdesc = self::descResolve($page['desc'] ?? null, 'presentation_liste', count($items))) : null,
+                    'products'   => $page['layout'] === 'presentation_liste' ? $described($items, 'liste', $pdesc ?? self::descResolve(null, 'liste', 0)) : [],
                     'availabilityFooter' => $page['layout'] === 'presentation_liste' ? self::availabilityFooter($items, $lang) : null,
                 ];
                 continue;
@@ -4708,7 +4921,9 @@ final class CatalogueService
                 'room'       => $room,
                 'fillable'   => $fillable,
                 'filler'     => $filler,
-                'products'   => array_map($strip, $items),
+                // La description sous les photos (04/12/2026) : réglée pour la page (sinon celle de la mise en page).
+                'desc'       => $pdesc = self::descResolve($page['desc'] ?? null, (string) $page['layout'], count($items)),
+                'products'   => $described($items, (string) $page['layout'], $pdesc),
                 // La disponibilité en pied de page (client, 14/11/2026 : « la disponibilité en dessous de page en
                 // footer, par catégorie ») : une ligne pour la page, plus sous le prix de chaque vignette.
                 'availabilityFooter' => self::availabilityFooter($items, $lang),

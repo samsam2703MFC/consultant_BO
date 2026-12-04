@@ -9,6 +9,7 @@ use Marketing\Support\Config;
 use Marketing\Support\Database;
 use Marketing\Support\Keys;
 use Marketing\Support\ErpClient;
+use Marketing\Support\ProductDescription;
 use Marketing\Support\RequestScope;
 use RuntimeException;
 use Throwable;
@@ -268,14 +269,14 @@ final class WebshopCatalogueRepository
     /**
      * Les produits du webshop d'une boutique (identifiant de caisse ERP).
      *
-     * La description commerciale (04/12/2026, Sam : les fiches du webshop, puis « réadapter le catalogue et les bons de
-     * commande sur les champs information_1 et information_2 ») : `information_1` est le texte français, `information_2`
-     * le néerlandais. TF Buddy ne les traduit pas (seul le nom a un alias) : les deux se lisent sur la ligne française.
-     * Vide : null — jamais le français à la place du néerlandais.
+     * La description (04/12/2026) : `information_1` (français) / `information_2` (néerlandais) de la fiche produit, sinon
+     * les ingrédients du webshop lus dans la langue (`ProductDescription::pick`) ; vide : null — jamais le français à la
+     * place du néerlandais.
      *
      * @return array{products: list<array{id:int, name:string, nameNl:string, image:?string, categoryId:?int,
      *               categoryName:string, categoryNameNl:string, groupId:?int, gammes:list<int>,
-     *               webPrice:?float, shopPrice:?float, description:?string, descriptionNl:?string}>, error: ?string, readAt: ?string}
+     *               webPrice:?float, shopPrice:?float,
+     *               description: array{fr: array{short:?string, long:?string}, nl: array{short:?string, long:?string}}}>, error: ?string, readAt: ?string}
      */
     public function products(int $erpShopId): array
     {
@@ -285,10 +286,13 @@ final class WebshopCatalogueRepository
             $this->precharger([['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query], ['/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query]]);
             $fr = ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'fr'] + $query));
             $nl = [];
+            $nlDesc = [];
             $nlCats = [];
             try {
                 foreach (ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query)) as $row) {
                     $nl[(string) ($row['id'] ?? '')] = trim((string) ($row['name'] ?? ''));
+                    // La description en néerlandais (les ingrédients du webshop lus en `nl`), comparée au nom néerlandais.
+                    $nlDesc[(string) ($row['id'] ?? '')] = ProductDescription::pick($row, trim((string) ($row['name'] ?? '')), 'nl');
                     $cat = is_array($row['category'] ?? null) ? $row['category'] : [];
                     $catId = (int) ($row['id_category'] ?? ($cat['id'] ?? 0));
                     if ($catId > 0) {
@@ -343,8 +347,12 @@ final class WebshopCatalogueRepository
                     // Le poids d'une pièce et les allergènes de la recette (17/11/2026, obligatoires au catalogue imprimé).
                     'weightGrams'    => Allergens::weightGrams($row['single_weight'] ?? null, $name),
                     'allergens'      => Allergens::fromText(is_string($row['grouped_allergens'] ?? null) ? $row['grouped_allergens'] : null),
-                    'description'    => self::description($row, 'information_1'),
-                    'descriptionNl'  => self::description($row, 'information_2'),
+                    // La description sous la photo (04/12/2026) : courte et longue, en FR et en NL (`ProductDescription::pick`) ;
+                    // sans version néerlandaise lue, rien en NL (jamais de français dans un catalogue néerlandais).
+                    'description'    => [
+                        'fr' => ProductDescription::pick($row, $name, 'fr'),
+                        'nl' => $nlDesc[(string) $row['id']] ?? ['short' => null, 'long' => null],
+                    ],
                 ];
             }
 
@@ -675,25 +683,6 @@ final class WebshopCatalogueRepository
         $url = is_array($value) ? (string) ($value['url'] ?? '') : '';
 
         return preg_match('#^https://#', $url) === 1 ? $url : null;
-    }
-
-    /**
-     * La description d'un produit (`information_1` FR, `information_2` NL), sur la ligne ou sous `webshop` : en texte simple
-     * pour l'imprimé — balises retirées, entités décodées, blancs et retours à la ligne resserrés en une espace ; vide : null.
-     *
-     * @param array<string, mixed> $row
-     */
-    public static function description(array $row, string $field): ?string
-    {
-        $raw = $row[$field] ?? (is_array($row['webshop'] ?? null) ? ($row['webshop'][$field] ?? null) : null);
-        if (!is_string($raw)) {
-            return null;
-        }
-        $text = html_entity_decode(strip_tags(preg_replace('#<\s*(br|/p|/div|/li)\b[^>]*>#i', ' ', $raw) ?? $raw), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        // Les espaces insécables (« 100 % », « Noël ! ») restent : ils évitent une coupure de ligne mal placée.
-        $text = (string) preg_replace(['/[ \t\r\n\f\v]+/', '/^[ \x{00A0}]+|[ \x{00A0}]+$/u'], [' ', ''], $text);
-
-        return $text !== '' ? $text : null;
     }
 
     /**

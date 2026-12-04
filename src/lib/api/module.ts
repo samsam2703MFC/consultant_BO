@@ -3035,6 +3035,52 @@ export interface CataloguePageRow {
   header?: CatalogueHeader | null
   /** La catégorie en lettres manuscrites ; absent = non. */
   script?: boolean
+  /** La description sous les photos (v1.30, 04/12/2026) ; absent = celle de la mise en page (activée). */
+  desc?: CatalogueDescSettings
+}
+
+/**
+ * Le réglage de la description sous les photos d'une page (v1.30, maquette D6) : chaque champ absent prend la valeur de
+ * la mise en page. Listes fermées de la charte, validées par le serveur (422 hors liste).
+ */
+export interface CatalogueDescSettings {
+  /** false : rien n'est imprimé sous les photos de la page. */
+  on?: boolean
+  /** Lignes au plus sous les vignettes / sous les grandes cases (0 = tout le texte). */
+  lines?: CatalogueDescLines
+  linesBig?: CatalogueDescLines
+  /** Taille du texte, en mm (échelle A5). */
+  size?: number
+  color?: CatalogueDescColor
+  font?: CatalogueDescFont
+}
+export type CatalogueDescLines = 0 | 1 | 2 | 3 | 5
+export type CatalogueDescColor = 'gris' | 'encre' | 'rubis' | 'or' | 'vert'
+export type CatalogueDescFont = 'light' | 'book'
+export const CATALOGUE_DESC_LINES: CatalogueDescLines[] = [1, 2, 3, 5, 0]
+export const CATALOGUE_DESC_SIZES = [2.5, 2.7, 2.9, 3.2, 3.6]
+export const CATALOGUE_DESC_COLORS: Array<{ id: CatalogueDescColor; hex: string; label: string }> = [
+  { id: 'encre', hex: '#241C1A', label: 'Encre' },
+  { id: 'gris', hex: '#7A736A', label: 'Gris chaud' },
+  { id: 'rubis', hex: '#8D1D2C', label: 'Rubis' },
+  { id: 'or', hex: '#B0792A', label: 'Or' },
+  { id: 'vert', hex: '#3F7A52', label: 'Vert' },
+]
+export const CATALOGUE_DESC_FONTS: Array<{ id: CatalogueDescFont; label: string }> = [
+  { id: 'light', label: 'Gotham Light' },
+  { id: 'book', label: 'Gotham Book' },
+]
+
+/** La description d'une page telle qu'elle s'imprime (le réglage résolu par le serveur, `descResolve`). */
+export interface CatalogueDocDesc {
+  on: boolean
+  lines: number
+  linesBig: number
+  size: number
+  sizeBig: number
+  color: CatalogueDescColor
+  colorHex: string
+  font: CatalogueDescFont
 }
 
 export interface Catalogue {
@@ -3186,11 +3232,10 @@ export interface WebshopProduct {
   priceCents: number | null
   /** Les boutiques qui en ont un autre. */
   priceDiffers: number[]
+  /** La description sous la photo (v1.30), courte et longue, en FR et en NL ; null : rien à imprimer. */
+  description?: Record<'fr' | 'nl', { short: string | null; long: string | null }>
   /** Ce que TFBuddy dit de sa disponibilité : périodes (JJ/MM) et délai de préparation. */
   availability?: { periods: Array<{ id: number; from: string | null; to: string | null }>; leadHours: number | null }
-  /** La description commerciale du webshop (04/12/2026) : `information_1` (FR) et `information_2` (NL) de TF Buddy ; null : vide. */
-  description?: string | null
-  descriptionNl?: string | null
 }
 
 export interface WebshopCategory {
@@ -3258,10 +3303,12 @@ export interface CatalogueDocProduct {
   /** Les allergènes de la recette (codes de l'annexe II, `allergens.tsx`). */
   allergens?: string[]
   /**
-   * La description commerciale du webshop dans la langue de la version (04/12/2026) : `information_1` de TF Buddy en
-   * français, `information_2` en néerlandais ; null : rien sous le nom (jamais le français dans un catalogue NL).
+   * La description sous la photo (v1.30), dans la langue de la version : `information_1` (FR) / `information_2` (NL) de la
+   * fiche produit, sinon les ingrédients du webshop de la langue, nettoyés ; null : rien à imprimer (ou éteinte sur la page).
    */
   description?: string | null
+  /** La description longue de la langue, même quand la page l'éteint (v1.31) : celle du bon de commande. */
+  descriptionLong?: string | null
 }
 
 /** Une case d'une page de produits : un produit, ou la vignette d'une promotion. */
@@ -3332,6 +3379,8 @@ export type CatalogueDocPage =
       fillable?: boolean
       filler?: CatalogueDocFiller | null
       products: CatalogueDocItem[]
+      /** La description sous les photos (v1.30) : lignes, taille, couleur, police — celles de la page ou de sa mise en page. */
+      desc?: CatalogueDocDesc
       /** La disponibilité des produits de la page, en une ligne de pied de page ; null : rien de connu ou éteinte. */
       availabilityFooter?: string | null
       /** Gamme par gamme (v1.23) : une page libre voulue — toute la page à la photo ou à l'illustration, sans titre. */
@@ -3352,6 +3401,8 @@ export type CatalogueDocPage =
       /** Gamme par gamme (v1.23) : la présentation telle qu'elle s'imprime ; null : celle d'avant (gabarit). */
       design?: CatalogueDocDesign | null
       products: CatalogueDocProduct[]
+      /** Avec sa liste : la description sous le nom (v1.30) ; null sans liste. */
+      desc?: CatalogueDocDesc | null
       availabilityFooter?: string | null
     }
   | {

@@ -38,6 +38,8 @@ command -v php >/dev/null || { warn "php absent — installez d'abord le BO cons
 PHP_MODS="$(php -m 2>/dev/null)"
 grep -qi '^pdo_mysql$' <<<"$PHP_MODS" || { warn "pdo_mysql absent."; exit 1; }
 grep -qi '^curl$' <<<"$PHP_MODS" || { warn "php-curl absent (appels Meta) — installation…"; apt-get -o DPkg::Lock::Timeout=600 install -y -qq php-curl >/dev/null; }
+# Le visuel des modèles de « Créer un post » publiés par Troop, dessiné par le serveur (src/visuel.php) : rsvg-convert.
+command -v rsvg-convert >/dev/null || { warn "rsvg-convert absent (visuels des modèles) — installation de librsvg2-bin…"; apt-get -o DPkg::Lock::Timeout=600 install -y -qq librsvg2-bin >/dev/null || warn "librsvg2-bin non installé : POST /integration/posts avec un modèle rendra 503."; }
 a2enmod rewrite >/dev/null 2>&1 || true
 a2enmod headers >/dev/null 2>&1 || true
 [[ -f "$BO_DIR/config/config.php" ]] || warn "Config du BO introuvable ($BO_DIR/config/config.php) : l'API répondra 503 tant qu'il manque."

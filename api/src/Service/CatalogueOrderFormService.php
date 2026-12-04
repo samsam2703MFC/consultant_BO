@@ -690,10 +690,16 @@ final class CatalogueOrderFormService
             'oldPriceCents' => $item['oldPriceCents'] ?? null,
             'promo'         => is_array($promo) ? ['label' => (string) $promo['label'], 'period' => $promo['period'] ?? null] : null,
             'currency'      => 'EUR',
-            // La description du webshop, dans la langue du bon (04/12/2026 : `information_1` FR, `information_2` NL) ;
-            // null : rien sous le nom.
-            'description'   => is_string($item['description'] ?? null) && $item['description'] !== '' ? $item['description'] : null,
+            // La description longue, dans la langue du bon (04/12/2026 : `information_1` FR / `information_2` NL, sinon les
+            // ingrédients de la langue), qu'une page du catalogue l'imprime ou non ; null : rien sous le nom.
+            'description'   => self::text1($item['descriptionLong'] ?? ($item['description'] ?? null)),
         ];
+    }
+
+    /** Un texte non vide, sinon null. */
+    private static function text1(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     /** @param array<string,mixed> $item @return array<string,mixed> */

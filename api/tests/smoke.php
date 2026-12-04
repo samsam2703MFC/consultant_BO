@@ -5201,21 +5201,23 @@ $tfbCat = static function (string $url, array $entetes = [], int $delai = 5, str
         'portion_price' => $comptoir, 'webshop' => ['price_gross' => $web], 'webshop_image' => $img('p' . $id), 'availability_periods' => [['id' => 14, 'name' => 'Gamme Noël']]];
     if ($p === '/api/v1/shops/9104/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode([
-            array_replace($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650,
-                // La description du webshop (04/12/2026) : information_1 FR, information_2 NL, sur la ligne, ici en HTML.
-                'information_1' => "<p>Bûche au praliné maison,</p>\n<p>finie en boutique.</p>", 'information_2' => 'Stronk met  huisgemaakte praliné, in de winkel afgewerkt. ']),
-            $produit(12, 'Bûche glacée vanille', 'IJsstronk vanille', $buches, '29.90', '31.50'),
-            // Le français seul, sous `webshop` : pas de néerlandais (jamais le français à sa place).
-            array_replace($produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '6.80', '6.80'), ['webshop' => ['price_gross' => '6.80', 'information_1' => 'Brioche au beurre, cuite en boutique.', 'information_2' => '  ']]),
+            // Les ingrédients du webshop (04/12/2026), comme TFBuddy les rend : préfixés, espaces doublés, « g.. » ; en NL avec `lang_code=nl`.
+            array_replace_recursive($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650,
+                'webshop' => ['ingredients' => $nl ? 'Ingrediënten: Hazelnootbiscuit,  pralinécrème, krokante stukjes – 650 g..' : 'Ingrédients:  Biscuit noisette, crème pralinée,  éclats croustillants - 650 g..', 'information_1' => '', 'information_2' => null]]),
+            // Un texte qui ne redit que le nom (accents et casse ignorés) : vide, rien ne s'imprime.
+            array_replace_recursive($produit(12, 'Bûche glacée vanille', 'IJsstronk vanille', $buches, '29.90', '31.50'), ['webshop' => ['ingredients' => $nl ? '' : 'Ingrédients: BUCHE GLACEE VANILLE - 1 kg.']]),
+            array_replace_recursive($produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '6.80', '6.80'), ['webshop' => ['ingredients' => $nl ? 'Ingrediënten: Kerstbrood 500 g.' : 'Ingrédients: Brioche au beurre, sucre perlé.']]),
             ['id' => 15, 'name' => 'Carton pro', 'is_active' => 1, 'id_category' => 700, 'category_name' => 'B.2.B - Cartons', 'portion_price' => '39.60', 'webshop' => ['price_gross' => 39.6]],
             ['id' => 16, 'name' => 'Ancien', 'is_active' => 0, 'id_category' => 500, 'category' => $buches],
         ])];
     }
     if ($p === '/api/v1/shops/9105/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode(['data' => [
-            array_replace($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['information_1' => 'Bûche au praliné maison, finie en boutique.', 'information_2' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.']),
-            array_replace($produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '7.00', '7.00'), ['information_1' => 'Brioche au beurre, cuite en boutique.']),
-            array_replace($produit(14, 'Pain d’épices', 'Peperkoek', $fete, '5.50', '5.50'), ['availability_periods' => [['id' => 14, 'name' => 'Gamme Noël'], ['id' => 16, 'name' => 'Saint-Nicolas']]]),
+            $produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'),
+            $produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '7.00', '7.00'),
+            // La fiche produit du Cockpit : `information_1` = FR, `information_2` = NL (une valeur par champ, quelle que soit la langue lue).
+            array_replace_recursive($produit(14, 'Pain d’épices', 'Peperkoek', $fete, '5.50', '5.50'), ['availability_periods' => [['id' => 14, 'name' => 'Gamme Noël'], ['id' => 16, 'name' => 'Saint-Nicolas']],
+                'webshop' => ['ingredients' => $nl ? 'Ingrediënten: Bloem, honing.' : 'Ingrédients: Farine, miel.', 'information_1' => 'Au miel et à la cannelle.', 'information_2' => 'Met honing en kaneel.']]),
         ]])];
     }
     if ($p === '/api/v1/product-availability-periods') {
@@ -5330,11 +5332,38 @@ check('catalogues : le poids d’une pièce et les allergènes de la recette, lu
     ($prods[11]['weightGrams'] ?? null) === 650 && ($prods[11]['allergens'] ?? null) === ['gluten', 'oeufs', 'lait', 'fruits_coque']
         && ($prods[13]['weightGrams'] ?? null) === 500 && ($prods[12]['allergens'] ?? null) === [] && array_key_exists('weightGrams', $prods[12] ?? []) && $prods[12]['weightGrams'] === null,
     json_encode([$prods[11] ?? null, $prods[13]['weightGrams'] ?? null, $prods[12] ?? null]));
-check('catalogues : la description du webshop — information_1 (FR) et information_2 (NL), en texte simple ; vide : null, jamais le français pour le néerlandais',
-    ($prods[11]['description'] ?? null) === 'Bûche au praliné maison, finie en boutique.' && ($prods[11]['descriptionNl'] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.'
-        && ($prods[13]['description'] ?? null) === 'Brioche au beurre, cuite en boutique.' && array_key_exists('descriptionNl', $prods[13] ?? []) && $prods[13]['descriptionNl'] === null
-        && array_key_exists('description', $prods[12] ?? []) && $prods[12]['description'] === null && $prods[12]['descriptionNl'] === null,
-    json_encode([$prods[11] ?? null, $prods[13] ?? null, $prods[12] ?? null], JSON_UNESCAPED_UNICODE));
+// La description sous les photos (04/12/2026, « affiche les ingrédients en attendant ») : nettoyée, vide quand elle ne
+// redit que le nom et le poids, en FR et en NL ; `information_1/2` passent avant les ingrédients quand ils sont remplis.
+check('descriptions : le préfixe « Ingrédients: » / « Ingrediënten: », les espaces doubles et le point en double retirés',
+    \Marketing\Support\ProductDescription::clean("Ingrédients:  Farine,\u{00A0} beurre  , sucre..") === 'Farine, beurre, sucre.'
+        && \Marketing\Support\ProductDescription::clean('Ingrediënten: Kerstboom van peperkoek – 250 g.') === 'Kerstboom van peperkoek – 250 g.'
+        && \Marketing\Support\ProductDescription::clean('ingredients - Lait') === 'Lait'
+        && \Marketing\Support\ProductDescription::clean('Ingrédients: ') === null && \Marketing\Support\ProductDescription::clean(' .. ') === null);
+check('descriptions : un texte qui ne dit que le nom et le poids est vide (accents et casse ignorés)',
+    \Marketing\Support\ProductDescription::clean('Ingrédients: Sapin de Noel en pain d\'épice - 250 g.', 'Sapin de Noël en pain d’épice') === null
+        && \Marketing\Support\ProductDescription::clean('Ingrédients: Coca-Cola.', 'Coca-Cola 33 cl') === null
+        && \Marketing\Support\ProductDescription::clean('Ingrediënten: Kerstboom van peperkoek – 250 g.', 'Kerstboom van peperkoek') === null
+        && \Marketing\Support\ProductDescription::clean('Ingrédients: Coca-Cola, sucre.', 'Coca-Cola') === 'Coca-Cola, sucre.');
+check('descriptions : une seule source — information_1 (FR) / information_2 (NL) d’abord, sinon les ingrédients de la langue ; jamais le français en NL ; courte = longue ; coupé au mot à 1000 caractères',
+    \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrédients: Farine.', 'information_1' => 'Au miel.', 'information_2' => 'Met honing.']], 'X', 'fr') === ['short' => 'Au miel.', 'long' => 'Au miel.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrediënten: Bloem.', 'information_1' => 'Au miel.', 'information_2' => 'Met honing.']], 'X', 'nl') === ['short' => 'Met honing.', 'long' => 'Met honing.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrediënten: Bloem.', 'information_1' => 'Au miel.', 'information_2' => '']], 'X', 'nl') === ['short' => 'Bloem.', 'long' => 'Bloem.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['information_1' => 'Au miel.']], 'X', 'nl') === ['short' => null, 'long' => null]
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrédients: Farine.', 'information_1' => '', 'information_2' => null]], 'X') === ['short' => 'Farine.', 'long' => 'Farine.']
+        && \Marketing\Support\ProductDescription::pick([], 'X') === ['short' => null, 'long' => null]
+        && mb_substr((string) \Marketing\Support\ProductDescription::clean(str_repeat('beurre ', 300)), -1) === '…'
+        && mb_strlen((string) \Marketing\Support\ProductDescription::clean(str_repeat('beurre ', 300))) <= 1001);
+check('descriptions : lues au webshop en FR et en NL, une boutique complète l’autre ; vide quand le texte redit le nom',
+    ($prods[11]['description'] ?? null) === ['fr' => ['short' => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.', 'long' => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.'], 'nl' => ['short' => 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.', 'long' => 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.']]
+        && ($prods[12]['description'] ?? null) === ['fr' => ['short' => null, 'long' => null], 'nl' => ['short' => null, 'long' => null]]
+        && ($prods[13]['description']['fr']['short'] ?? null) === 'Brioche au beurre, sucre perlé.' && ($prods[13]['description']['nl'] ?? []) === ['short' => null, 'long' => null]
+        && ($prods[14]['description'] ?? null) === ['fr' => ['short' => 'Au miel et à la cannelle.', 'long' => 'Au miel et à la cannelle.'], 'nl' => ['short' => 'Met honing en kaneel.', 'long' => 'Met honing en kaneel.']],
+    json_encode(array_map(static fn (array $p): mixed => $p['description'] ?? null, $prods), JSON_UNESCAPED_UNICODE));
+check('descriptions : information_1 / information_2 sur la ligne ou sous `webshop`, en HTML : texte simple, le premier rempli ; des blancs seuls = rien (jamais le français pour le néerlandais)',
+    \Marketing\Support\ProductDescription::pick(['information_1' => "<p>Bûche au praliné maison,</p><p>finie en boutique.</p>", 'webshop' => ['information_1' => '']], 'Bûche praliné', 'fr') === ['short' => 'Bûche au praliné maison, finie en boutique.', 'long' => 'Bûche au praliné maison, finie en boutique.']
+        && \Marketing\Support\ProductDescription::pick(['information_2' => 'Stronk met  huisgemaakte praliné,<br>in de winkel afgewerkt. '], 'Pralinéstronk', 'nl') === ['short' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.', 'long' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['information_1' => 'Brioche au beurre, cuite en boutique.', 'information_2' => '  ']], 'Kerstbrood 500 g', 'nl') === ['short' => null, 'long' => null]
+        && \Marketing\Support\ProductDescription::pick(['information_1' => 'Brioche &amp; beurre'], 'X', 'fr')['long'] === 'Brioche & beurre');
 // Les familles du catalogue du Marketing dont aucun produit n'est sur le webshop (26/11/2026, « je ne vois pas toutes
 // les catégories ») : nommées à part, avec leur nombre de produits ; une famille dont un produit est au webshop n'y est pas.
 $pdo->exec("DELETE FROM mar_offer_item WHERE sku_ref IN ('erp-11', 'erp-990011', 'erp-990012', 'erp-990013')");
@@ -5507,21 +5536,86 @@ $descNl = array_column($tous, 'description', 'id');
 $avertDesc = array_column($doc['body']['data']['warnings'] ?? [], 'message', 'code');
 $avertDescNl = array_column($docB['body']['data']['warnings'] ?? [], 'message', 'code');
 check('catalogues : document — la description du webshop sous le nom, dans la langue de la version ; un catalogue mêlé le dit (PRODUCT_NO_DESCRIPTION)',
-    ($descFr[11] ?? null) === 'Bûche au praliné maison, finie en boutique.' && array_key_exists(12, $descFr) && $descFr[12] === null
-        && ($descNl[11] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.' && array_key_exists(13, $descNl) && $descNl[13] === null
+    ($descFr[11] ?? null) === 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.' && array_key_exists(12, $descFr) && $descFr[12] === null
+        && ($descNl[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $descNl) && $descNl[13] === null
         && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'Bûche glacée vanille') && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_1')
         && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'néerlandaise') && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_2'),
     json_encode([$descFr, $descNl, $avertDesc['PRODUCT_NO_DESCRIPTION'] ?? null, $avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? null], JSON_UNESCAPED_UNICODE));
 $bonDesc = \Marketing\Service\CatalogueOrderFormService::compose($docB['body']['data'] ?? [], [], null, 'nl');
 $lignesDesc = array_column(array_merge(...array_map(static fn (array $c): array => $c['items'], $bonDesc['categories'] ?? [])), 'description', 'id');
-check('bon de commande : la description du produit, dans la langue du bon ; vide : null',
-    ($lignesDesc[11] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.' && array_key_exists(13, $lignesDesc) && $lignesDesc[13] === null,
+check('bon de commande : la description longue du produit, dans la langue du bon ; vide : null',
+    ($lignesDesc[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $lignesDesc) && $lignesDesc[13] === null,
     json_encode($lignesDesc, JSON_UNESCAPED_UNICODE));
+// Une page qui éteint la description (réglage `desc.on`) : le bon la garde (`descriptionLong`).
+$docEteint = $docB['body']['data'] ?? [];
+foreach ($docEteint['pages'] ?? [] as $pi => $pg) {
+    foreach ($pg['products'] ?? [] as $qi => $it) {
+        $docEteint['pages'][$pi]['products'][$qi]['description'] = null;
+    }
+}
+$lignesEteint = array_column(array_merge(...array_map(static fn (array $c): array => $c['items'], \Marketing\Service\CatalogueOrderFormService::compose($docEteint, [], null, 'nl')['categories'] ?? [])), 'description', 'id');
+check('bon de commande : la description longue même quand la page du catalogue l’éteint (descriptionLong du document)',
+    ($lignesEteint[14] ?? null) === 'Met honing en kaneel.' && array_key_exists(13, $lignesEteint) && $lignesEteint[13] === null && array_filter($tous, static fn (array $it): bool => ($it['kind'] ?? 'product') !== 'offer' && !array_key_exists('descriptionLong', $it)) === [],
+    json_encode($lignesEteint, JSON_UNESCAPED_UNICODE));
 check('catalogues : document — boutique hors du catalogue, langue ou paramètre inconnus (422)',
     call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['shopId' => '999999'])['status'] === 422
         && call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['lang' => 'de'])['status'] === 422
         && call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['x' => '1'])['status'] === 422);
 
+// La description sous les photos (04/12/2026) : un catalogue d'avant (sans réglage) l'imprime d'office ; la vedette prend
+// la longue, les petites la courte ; dans la langue de la version ; clés dans un ordre fixe.
+$descOf = static fn (array $page): array => array_column($page['products'] ?? [], 'description', 'id');
+check('descriptions : catalogue d’avant — activées d’office, réglage de la mise en page (vedette : 5 lignes, 2 sous les petites), clés dans un ordre fixe',
+    ($pages[2]['desc'] ?? null) === ['on' => true, 'lines' => 2, 'linesBig' => 5, 'size' => 2.7, 'sizeBig' => 3.4, 'color' => 'gris', 'colorHex' => '#7A736A', 'font' => 'light']
+        && $descOf($pages[2]) === [12 => null, 11 => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.']
+        && ($descOf($pages[3])[13] ?? null) === 'Brioche au beurre, sucre perlé.'
+        && array_slice(array_keys($pages[2]['products'][1] ?? []), -4) === ['weightGrams', 'allergens', 'description', 'descriptionLong']
+        && !array_key_exists('_desc', $pages[2]['products'][1] ?? [])
+        && ($pages[3]['desc']['lines'] ?? 0) === 2 && ($pages[3]['layout'] ?? '') === 'grille',
+    json_encode([$pages[2]['desc'] ?? null, $descOf($pages[2]), $descOf($pages[3]), array_keys($pages[2]['products'][1] ?? [])], JSON_UNESCAPED_UNICODE));
+$pNl = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['lang' => 'nl'])['body']['data']['pages'] ?? [];
+check('descriptions : version néerlandaise — le texte NL, rien quand il manque (jamais de français) ; information_2 avant les ingrédients NL',
+    ($descOf($pNl[2])[11] ?? null) === 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.' && array_key_exists(11, $descOf($pB[2])) && $descOf($pB[2])[11] === null
+        && array_key_exists(13, $descOf($pB[3])) && $descOf($pB[3])[13] === null && ($descOf($pB[3])[14] ?? null) === 'Met honing en kaneel.',
+    json_encode([$descOf($pNl[2] ?? []), $descOf($pB[2]), $descOf($pB[3] ?? [])], JSON_UNESCAPED_UNICODE));
+$pagesAvant = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat)['body']['data']['pages'] ?? [];
+$avecDesc = $pagesAvant;
+$avecDesc[0]['desc'] = ['font' => 'book', 'color' => 'rubis', 'size' => 3.2, 'linesBig' => 0, 'lines' => 3];
+$avecDesc[1]['desc'] = ['on' => false];
+$posee = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => $avecDesc]);
+$docDesc = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document');
+$pD = $docDesc['body']['data']['pages'] ?? [];
+// MySQL 8 range les clés d'un JSON à sa façon : relu dans le désordre, le réglage ressort dans l'ordre fixe.
+$enDesordre = \Marketing\Service\CatalogueService::innerPages(['pageCount' => 8, 'pages' => [['category' => 500, 'desc' => ['size' => 3.2, 'font' => 'book', 'lines' => 3, 'color' => 'rubis', 'linesBig' => 0], 'layout' => 'vedette']]]);
+check('descriptions : réglées page par page — gardées dans un ordre fixe, appliquées (lignes, taille, couleur, police), éteintes sur une autre page',
+    $posee['status'] === 200 && ($posee['body']['data']['pages'][0]['desc'] ?? null) === ['lines' => 3, 'linesBig' => 0, 'size' => 3.2, 'color' => 'rubis', 'font' => 'book']
+        && ($posee['body']['data']['pages'][1]['desc'] ?? null) === ['on' => false]
+        && ($enDesordre[0]['desc'] ?? null) === ['lines' => 3, 'linesBig' => 0, 'size' => 3.2, 'color' => 'rubis', 'font' => 'book'] && array_keys($enDesordre[0]) === ['layout', 'category', 'desc']
+        && ($pD[2]['desc'] ?? null) === ['on' => true, 'lines' => 3, 'linesBig' => 0, 'size' => 3.2, 'sizeBig' => 4.03, 'color' => 'rubis', 'colorHex' => '#8D1D2C', 'font' => 'book']
+        && ($pD[3]['desc']['on'] ?? true) === false && array_key_exists(13, $descOf($pD[3])) && $descOf($pD[3])[13] === null
+        && ($descOf($pD[2])[11] ?? null) === 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.',
+    json_encode([$posee['status'], $posee['body']['error'] ?? null, $posee['body']['data']['pages'] ?? null, $pD[2]['desc'] ?? null, $pD[3]['desc'] ?? null, $enDesordre], JSON_UNESCAPED_UNICODE));
+$descRefus = [];
+foreach ([['on' => 'oui'], ['lines' => 4], ['linesBig' => '2'], ['size' => 3.0], ['size' => '2.7'], ['color' => '#FF0000'], ['font' => 'bold'], ['pirate' => 1], [1, 2], 'x'] as $mauvais) {
+    $essai = $pagesAvant;
+    $essai[0]['desc'] = $mauvais;
+    $r = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => $essai]);
+    $descRefus[] = $r['status'] . ':' . ($r['body']['error']['details'][0]['field'] ?? '');
+}
+$surPres = $pagesAvant;
+$surPres[0] = ['layout' => 'presentation', 'category' => null, 'gamme' => 14, 'desc' => ['lines' => 1]];
+$rPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => $surPres]);
+check('descriptions : réglage hors liste blanche refusé (422, champ nommé) ; pas sur une présentation sans liste ; le catalogue n’a pas changé',
+    count(array_filter($descRefus, static fn (string $r): bool => str_starts_with($r, '422:pages[0].desc'))) === count($descRefus)
+        && $rPres['status'] === 422 && ($rPres['body']['error']['details'][0]['field'] ?? '') === 'pages[0].desc'
+        && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat)['body']['data']['pages'][0]['desc'] ?? null) === ['lines' => 3, 'linesBig' => 0, 'size' => 3.2, 'color' => 'rubis', 'font' => 'book'],
+    json_encode([$descRefus, $rPres['status']]));
+$vide = $pagesAvant;
+$vide[0]['desc'] = ['on' => true, 'lines' => null];
+$remis = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => $vide]);
+check('descriptions : un réglage égal à celui de la mise en page n’est pas gardé (la page redevient comme avant)',
+    $remis['status'] === 200 && !array_key_exists('desc', $remis['body']['data']['pages'][0] ?? ['desc' => 1]) && ($remis['body']['data']['pages'][0] ?? null) === ($pagesAvant[0] ?? []),
+    json_encode($remis['body']['data']['pages'][0] ?? $remis['body']));
 $maj = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => [['layout' => 'liste', 'category' => null]], 'status' => 'pret', 'format' => 'A4']);
 $docMaj = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['shopId' => (string) $catA]);
 check('catalogues : modifié — une page « liste » prend tout, titrée par ses catégories (les 3 autres complétées, vides), format A4, prêt', $maj['status'] === 200 && ($maj['body']['data']['format'] ?? '') === 'A4'

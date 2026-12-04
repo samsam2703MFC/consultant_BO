@@ -140,3 +140,58 @@
   .fpub__cta .btn { flex: 1 1 auto; }
   .fpub__kit-ligne { flex-wrap: wrap; }
 }
+
+/* Le community manager de Troop (04/12/2026, AssistantCM.tsx) : ses questions et ses propositions à gauche, lui à droite. */
+.fcm__edition { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 10px;
+  background: rgba(141, 29, 44, 0.06); border: 1px solid rgba(141, 29, 44, 0.35); font-size: 13px; }
+.fcm__cm { flex: 0 1 380px; min-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px; margin: 0; position: sticky; top: 12px; }
+.fcm__portrait { width: 170px; height: 170px; object-fit: contain; }
+.fcm__qui { font-size: 14px; font-weight: 700; }
+.fcm__humeur { font-size: 12.5px; color: var(--muted); cursor: help; }
+.fcm__humeur.is-h1, .fcm__humeur.is-h2 { color: var(--green); }
+.fcm__humeur.is-h4 { color: #B4541A; }
+.fcm__humeur.is-h5 { color: var(--accent); }
+.fcm__bulle { align-self: stretch; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--table-head, #FBF9F5); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--ink); }
+.fcm__bulle.is-calcul { color: var(--muted); }
+.fcm__dire { align-self: stretch; display: flex; gap: 6px; }
+.fcm__dire .fpub__champ { flex: 1 1 auto; }
+.fcm__dire .btn.is-on { border-color: var(--accent); color: var(--accent); }
+.fcm__pied { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fcm__budget { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); cursor: help; min-width: 160px; }
+.fcm__jauge { height: 4px; border-radius: 4px; background: var(--chip); overflow: hidden; }
+.fcm__jauge i { display: block; height: 100%; background: var(--green); }
+.fcm__jauge.is-plein i { background: var(--accent); }
+
+.fcm__cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fcm__cal-j { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: center; padding-bottom: 2px; }
+.fcm__cal-sem { grid-column: 1 / -1; font-size: 11px; color: var(--muted); padding-top: 6px; }
+.fcm__cal-d { position: relative; display: flex; align-items: center; justify-content: center; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: #fff;
+  font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; padding: 0; }
+.fcm__cal-d:hover:not(:disabled) { border-color: var(--muted-2); }
+.fcm__cal-d.is-on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.fcm__cal-d.is-off { background: transparent; color: rgba(34, 34, 34, 0.3); cursor: not-allowed; }
+.fcm__cal-d.is-auj { box-shadow: inset 0 0 0 1px var(--muted); }
+.fcm__cal-d.is-hors { border: 0; background: transparent; cursor: default; }
+.fcm__point { position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--muted); }
+.fcm__cal-d.is-on .fcm__point { background: #fff; }
+
+.fcm__cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.fcm__carte { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin: 0; }
+.fcm__carte.is-fait { border-color: rgba(63, 122, 82, 0.45); }
+.fcm__carte-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fcm__carte-tete > div { display: flex; flex-direction: column; gap: 1px; }
+.fcm__carte-tete .fpub__fort { white-space: nowrap; }
+.fcm__carte .fpub-visuel { border-radius: 8px; overflow: hidden; }
+.fcm__fixe { width: 100%; border-radius: 8px; }
+.fcm__texte { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.fcm__ko { font-size: 12px; color: var(--danger, #8D1D2C); }
+.fcm__carte .fpub__statut { align-self: flex-start; }
+.fcm__actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.fcm__retirer { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.fcm__retirer:hover:not(:disabled) { color: var(--danger, #8D1D2C); }
+.fcm__retirer:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .fcm__cm { position: static; flex: 1 1 100%; order: -1; }
+  .fcm__portrait { width: 120px; height: 120px; }
+}

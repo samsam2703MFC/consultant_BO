@@ -3,6 +3,7 @@ import { PageCountAuto } from './PageCountAuto'
 import type { CSSProperties, DragEvent as ReactDragEvent, ReactNode } from 'react'
 import * as api from '../../lib/api/module'
 import type { Catalogue, CatalogueDocument, CatalogueHeader, CatalogueLang, CatalogueLayout, CataloguePageCount, CatalogueTemplate } from '../../lib/api/module'
+import { DescriptionBlock } from './DescriptionBlock'
 import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, catalogueCss, formatCents, isPresentation } from './CataloguePages'
 import type { CatalogueSheetMode } from './CataloguePages'
 import { HeaderIcon, LayoutIcon, TemplateIcon } from './CatalogueIcons'
@@ -756,6 +757,7 @@ function StepPresentation(p: WizardProps) {
               </div>
             </div>
           </div>
+          {e.idx.length ? <DescriptionBlock key={c} pages={pages} idx={e.idx} docPages={docPages} busy={busy} onChange={(next) => change({ pages: next })} /> : null}
           {notice ? <p className={notice.kind === 'error' ? 'error' : 'wz-info'}>{notice.text}</p> : null}
           <Nav
             back={prev}
