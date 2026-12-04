@@ -46,11 +46,42 @@ php shared/bin/assembler_public.php /tmp/site && php -S 127.0.0.1:8099 -t /tmp/s
 node formation/docs/maquettes/formateur-trooper/capturer.cjs
 ```
 
-## À décider avant de coder
+## Décidé (04/12/2026)
 
-1. **Les pages** : ces deux pages du catalogue seulement, ou aussi le lecteur des vidéos du dashboard magasin (le carré à
-   côté d'Assistant IA) et l'onglet Manuel de la tablette ?
-2. **Qui répond** : aujourd'hui Trooper ne répond pas aux franchisés (`acces.ouvert` à 0, budget du profil franchisé à 0 €).
-   Le Formateur ici parle aux magasins : il faut ouvrir Trooper au profil franchisé (et aux équipes ?) avec un budget.
-3. **Où le coder** : le socle Trooper passe dans le dépôt WSB (décision du 04/12/2026) ; brancher ces pages sur le
-   `trooper/` d'ici ou attendre le socle.
+Sam : « ok valide, 1 oui, 2 ouvrir aux franchisés, 3 ici ».
+
+1. **Les pages** : ces deux pages du catalogue d'abord (codées) ; le lecteur des vidéos du dashboard magasin et l'onglet
+   Manuel de la tablette suivront, après leur propre maquette avant / après.
+2. **Qui répond** : le Formateur est ouvert aux franchisés (et aux consultants), avec un budget à lui — 0,50 € par
+   personne et par jour, 5 € par jour pour tout le réseau —, réglé au back office de Trooper (Budget › « Le Formateur des
+   manuels »). Le reste de Trooper ne s'ouvre pas avec lui.
+3. **Où le coder** : ici, dans `trooper/` de consultant_BO.
+
+## Le code
+
+- L'écran : `formation/public/formation/catalogue/formateur.js` et `formateur.css` (chargés par `index.html` du catalogue ;
+  `catalogue.js` dit où l'on est : `window.CtCatalogue.ou()` et l'événement `ct:ou`).
+- Le serveur : `trooper/src/formateur.php`, `trooper/public/trooper/api/formateur.php` (voir `trooper/CLAUDE.md`).
+- Une différence avec la maquette : dans la Médiathèque, « Corriger un ticket » devient **« Faire les horaires »** —
+  aucune vidéo du registre ne montre la correction d'un ticket ; « Mon équipe : faire ses horaires » existe.
+- Une connexion est demandée dans la bulle (téléphone et mot de passe de l'ERP, comme Trooper) : le cockpit est en accès
+  « ouvert », le catalogue ne sait pas qui le lit.
+
+### Les captures du code
+
+| Fichier | Quoi |
+|---|---|
+| `code-1-mediatheque.png` | il se présente dans la Médiathèque |
+| `code-2-connexion.png` | un clic, pas connecté : il demande le compte de l'ERP |
+| `code-3-mediatheque-ouvert.png` | connecté : l'accueil et les trois demandes |
+| `code-4-mediatheque-reponse.png` | « Faire les horaires » : la vidéo trouvée, son lien |
+| `code-5-manuel.png`, `code-6-manuel-ouvert.png` | dans le Manuel opératoire, sur l'article de la page Caisse |
+| `code-7-manuel-reponse.png` | « Résume-le en 3 points » : il sait quel article on lit |
+
+Le vrai widget, le vrai Trooper (SQLite, faux ERP), le vrai registre des vidéos ; **les réponses sont celles du faux Claude
+des tests** (`trooper/tests/faux_claude.php`), écrites d'avance : le vrai Claude en écrira d'autres. Le script vérifie aussi
+au clavier que les flèches tapées dans le Formateur ne tournent pas les pages et qu'Échap ne ferme que lui.
+
+```bash
+node formation/docs/maquettes/formateur-trooper/code.cjs
+```
