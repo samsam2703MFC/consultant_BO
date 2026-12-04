@@ -3,7 +3,9 @@
 Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails, réponses…) »,
 puis « fonce, fais la maquette avant après » et « il est déjà dans les trooper de consultant bo, recherche le poste ».
 Données fictives, au banc (`semer.php`, puis `capturer.cjs`). L'après est l'écran réel retouché dans la page : rien n'est
-codé, aucun e-mail ni SMS ne part. **À valider avant tout code.**
+codé, aucun e-mail ni SMS ne part. **Validée le 04/12/2026** (« 1 oui 2 oui 3 oui 4 oui, code-le » : le poste MET-27 gardé ;
+SMS à J+3, e-mail à J+7, « à appeler » après deux relances ; la règle « Relance d'une offre sans réponse » remplacée ;
+Éteint par défaut), puis codée : section « Code » plus bas.
 
 ## Le poste
 
@@ -51,3 +53,43 @@ plus rien à 2 jours de l'événement. Il s'arrête dès que le client répond. 
 - **Réponses par SMS** : SMSAPI ne reçoit de réponse qu'avec un numéro dédié (« two-way »), ce qui n'a pas été vérifié.
   En attendant, le SMS invite à répondre par e-mail ou à appeler le magasin, et l'agent ne lit que les réponses par e-mail.
 - **Sans boîte reliée**, aucun e-mail ne part et aucune réponse n'est lue : l'agent se contente des SMS, ou reste éteint.
+
+## Code (04/12/2026)
+
+- **Le serveur** : `panel/src/offres_agent.php` (en-tête : les règles, les tables, les routes), branché dans
+  `src/boite_mail.php` (`bmRoute`, l'horloge `bmCron`). Tests : `php panel/bin/tests_offres_agent.php` (66 vérifications,
+  avec une base, un IMAP et un SMTP de test : voir son en-tête).
+- **L'écran** : `panel/public/dashboard/offres.js` (le bloc « Spécialiste vente » : `agBande`, `agSuivi`, `agDetail`,
+  `agReglages`, `brancherAgent`) et `offres.css` (`.of-ag-*`). La page Offres ne change pas sans boîte : la bande dit de la
+  relier ou de l'ouvrir, sans colonne Suivi. « Envoyer et convertir en commande » envoie la réponse, puis ouvre la
+  conversion habituelle, le jour et l'heure de l'offre remplis : rien n'est converti sans le geste du magasin.
+- **Écarts avec la maquette** : le nom du poste est fixe (« Spécialiste vente », `OA_POSTE`), il n'est pas lu dans le
+  réglage `postes` de Troop ; l'humeur est calculée sur les faits (au banc : « pas content », 1 offre convertie sur 5
+  suivies et un appel qui attend depuis plus d'un jour ; la maquette montrait « content »). Les heures viennent du texte
+  du serveur (Bruxelles), pas du fuseau du navigateur.
+- **Le banc** : le vrai écran devant le vrai serveur de la boîte et du poste, sur une base de TEST, une boîte locale
+  (Dovecot) et un SMTP qui garde ce qu'il reçoit ; TF Buddy simulé (`../clients-panel/banc/offres_sim.php`), l'IA et le
+  SMS en doublures (`banc_agent_commun.php`). Rien ne sort de la machine. Données FICTIVES.
+
+  ```bash
+  php panel/docs/maquettes/offres-agent-commercial/semer_agent.php
+  PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8402 panel/docs/maquettes/offres-agent-commercial/banc_agent.php
+  BANC_PASS=… BANC_PUITS=/dossier/des/eml/du/smtp node panel/docs/maquettes/offres-agent-commercial/capturer_code.cjs
+  ```
+
+  Variables : `COCKPIT_DB_*` (un nom de base qui contient « test »), `BANC_IMAP`, `BANC_SMTP` (sur 127.0.0.1), `BANC_USER`,
+  `BANC_PASS`. `semer_agent.php` joue l'histoire du magasin 3 jour après jour avec le vrai code (allumé le 18/11 ; 411
+  relancée deux fois, à appeler ; 409 convertie ; 412 relancée par SMS ce matin ; 416, le client accepte ce matin ; 414
+  relance lundi ; 415 à envoyer).
+- **Les captures du code** (`code-*.png`, 15 vérifications, « tout est vérifié ») :
+
+| Capture | Ce qu'elle montre (et ce qui est vérifié) |
+|---|---|
+| `code-1-offres` | la bande et la colonne Suivi : 416 accepte, 415 à envoyer, 414 relance lundi, 412 relance mardi, 411 à appeler |
+| `code-2-detail` | 416 ouverte : le fil (l'e-mail avec le PDF, le SMS, la réponse du client à 08:12) et la réponse prête ; « Ouvrir l'e-mail dans la boîte » mène à la Boîte mail sur cet e-mail |
+| `code-3-modifier` | « Modifier » : la réponse changée avant l'envoi |
+| `code-4-convertir` | « Envoyer et convertir en commande » : la réponse modifiée part au client, dans le fil de son e-mail (In-Reply-To) ; la conversion s'ouvre, jeudi 10/12 à 12:00, rien n'est converti |
+| `code-5-a-envoyer` | 415 : l'offre prête à partir, e-mail et SMS |
+| `code-6-appeler` | 411 : à appeler, avec le numéro ; « Appelé » la retire (vérifié sans capture), le mode change et revient |
+| `code-7-reglages` | Réglages : trois modes, cinq moments, les garde-fous |
+| `code-8-fermee` | la boîte pas ouverte sur l'appareil : la bande le dit, sans colonne Suivi |
