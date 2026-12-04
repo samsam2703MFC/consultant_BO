@@ -21,7 +21,14 @@ final class StatusStageService
      * wygrywa. Pewne : te same, co dotychczasowe wyliczenie tablicy i listy (1 Propozycja → pomysł, 2 W produkcji →
      * wprowadzenie, 3 Zakończone → wprowadzony) i nazwy, które wprost nazywają etap. Wątpliwe (do decyzji, bez
      * zaznaczenia) : « w testach » (który test ?), wstrzymane, anulowane, odrzucone (zatrzymać czy wrócić ?), « gotowy ».
+     * CONFIRM : etapy, które ostatni wpis dziennika może potwierdzić w wątpliwym przypadku (etap wpisu, ta sama reguła) —
+     * « W testach » + wpis « Test 2 » → test 2 ; « Gotowy » + wpis « Receptura » → receptura. Zatrzymanie nigdy.
      */
+    public const CONFIRM = [
+        'w test' => ['test1', 'test2'],
+        'gotow' => ['recipe', 'launch'],
+    ];
+
     public const RULES = [
         ['propozycj', 'idea', true],
         ['pomysl', 'idea', true],
@@ -57,18 +64,32 @@ final class StatusStageService
     /**
      * Proponowany etap : stage = etap do zatwierdzenia (pewny) albo null (do decyzji) ; maybe = podpowiedź w wątpliwym
      * przypadku. Wiersz z zapisanym już etapem innym niż domyślny « idea » (migracja 085), który nie zgadza się z regułą,
-     * jest wątpliwy. Nieznany status : do decyzji, podpowiedź = etap pokazywany dziś.
+     * jest wątpliwy. Wątpliwy status, który etap ostatniego wpisu dziennika rozstrzyga (CONFIRM), jest pewny. Nieznany
+     * status : do decyzji, podpowiedź = etap pokazywany dziś.
      * @return array{stage: ?string, sure: bool, maybe: ?string}
      */
-    public static function propose(?string $statusName, ?string $storedStage, ?string $shownStage = null): array
+    public static function propose(?string $statusName, ?string $storedStage, ?string $shownStage = null, ?string $lastEntryStage = null): array
     {
-        $n = self::normalize($statusName);
-        foreach (self::RULES as [$pattern, $stage, $sure]) {
-            if (!preg_match('/(^|[\s(\-\/])' . preg_quote($pattern, '/') . '/u', $n)) continue;
-            if ($sure && $storedStage !== null && $storedStage !== 'idea' && $storedStage !== $stage) $sure = false;
-            return $sure ? ['stage' => $stage, 'sure' => true, 'maybe' => null] : ['stage' => null, 'sure' => false, 'maybe' => $stage];
+        $rule = self::match($statusName);
+        if ($rule === null) return ['stage' => null, 'sure' => false, 'maybe' => $shownStage];
+        [$pattern, $stage, $sure] = $rule;
+        if (!$sure && isset(self::CONFIRM[$pattern])) {
+            $entry = self::match($lastEntryStage);
+            if ($entry !== null && $entry[2] && in_array($entry[1], self::CONFIRM[$pattern], true)) [$stage, $sure] = [$entry[1], true];
         }
-        return ['stage' => null, 'sure' => false, 'maybe' => $shownStage];
+        if ($sure && $storedStage !== null && $storedStage !== 'idea' && $storedStage !== $stage) $sure = false;
+        return $sure ? ['stage' => $stage, 'sure' => true, 'maybe' => null] : ['stage' => null, 'sure' => false, 'maybe' => $stage];
+    }
+
+    /** @return array{0: string, 1: string, 2: bool}|null pierwsza reguła pasująca do nazwy (początek słowa) */
+    private static function match(?string $name): ?array
+    {
+        $n = self::normalize($name);
+        if ($n === '') return null;
+        foreach (self::RULES as $rule) {
+            if (preg_match('/(^|[\s(\-\/])' . preg_quote($rule[0], '/') . '/u', $n)) return $rule;
+        }
+        return null;
     }
 
     /** @return list<array> historia etapu produktu (karta : dawny status → etap, kto, kiedy) */
@@ -94,7 +115,7 @@ final class StatusStageService
     public function pending(): array
     {
         return array_map(function (array $r) {
-            $p = self::propose($r['status_name'], $r['stored_stage'], $r['shown_stage']);
+            $p = self::propose($r['status_name'], $r['stored_stage'], $r['shown_stage'], $r['last_entry_stage']);
             return $r + ['proposed' => $p['stage'], 'sure' => $p['sure'], 'maybe' => $p['maybe'],
                 'maybe_label' => $p['maybe'] !== null ? DevProductService::STAGES[$p['maybe']][0] : null];
         }, $this->repo->statusPending());

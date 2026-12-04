@@ -41,6 +41,11 @@ $check($p('Propozycja', 'launch')['sure'] === false && $p('Propozycja', 'launch'
     'stored stage (migration 085) contradicting the status : doubtful ; default « idea » does not count');
 $check(array_diff(array_column(S::RULES, 1), array_keys(DevProductService::STAGES)) === [] && array_column(S::choices(), 'code') === array_keys(DevProductService::STAGES),
     'every rule targets a real stage ; choices = the stages of the board');
+$check(S::propose('W testach', null, 'idea', 'Test 2') === ['stage' => 'test2', 'sure' => true, 'maybe' => null]
+    && S::propose('Gotowy', null, 'idea', 'Receptura') === ['stage' => 'recipe', 'sure' => true, 'maybe' => null]
+    && S::propose('W testach', null, 'idea', 'Wprowadzony')['sure'] === false && S::propose('Wstrzymany', null, 'idea', 'Test 2')['maybe'] === 'stopped'
+    && S::propose('W testach', 'test1', 'test1', 'Test 2')['sure'] === false && S::propose('W testach', null, 'idea', 'Inne')['maybe'] === 'test1',
+    'doubtful status settled by the stage of the last journal entry (only the listed stages ; never a stop ; stored stage still checked)');
 $check(!str_contains(S::normalize(' W  TESTACH '), '  ') && S::normalize('Zakończone') === 'zakonczone', 'normalisation');
 
 // --- Écran, menu, bandeau, fiche : statique -----------------------------------------------------------------------------
@@ -49,7 +54,7 @@ $check(str_contains($routes, "addRoute('GET', '/test-products/statuses', ['contr
     && str_contains($routes, "addRoute('POST', '/test-products/statuses', ['controller' => \$d, 'method' => 'saveStatuses'])")
     && PageAccess::keyFor('/test-products/statuses') === 'products', 'routes GET / POST /test-products/statuses under the « products » right (no new right)');
 $view = $src('App/Views/product/test_product/statuses.twig');
-$check(str_contains($view, 'Zatwierdź etapy (<span data-count>') && str_contains($view, '— zostaw do decyzji —') && str_contains($view, 'do decyzji</span>')
+$check(str_contains($view, 'Zatwierdź etapy <span>(<span data-count>') && str_contains($view, '— zostaw do decyzji —') && str_contains($view, 'do decyzji</span>')
     && str_contains($view, "{{ r.sure ? 'checked' }}") && str_contains($view, 'Ostatni wpis dziennika') && str_contains($view, 'stary status zostaje w historii produktu')
     && substr_count($view, 'btn btn-primary') === 1 && str_contains($view, 'aria-label="Zaznacz wszystkie'),
     'screen : proposed stage, doubtful rows unchecked with « do decyzji », last journal entry, one primary « Zatwierdź etapy (n) »');
