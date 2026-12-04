@@ -51,7 +51,7 @@ node formation/docs/maquettes/formateur-trooper/capturer.cjs
 Sam : « ok valide, 1 oui, 2 ouvrir aux franchisés, 3 ici ».
 
 1. **Les pages** : ces deux pages du catalogue d'abord (codées) ; le lecteur des vidéos du dashboard magasin et l'onglet
-   Manuel de la tablette suivront, après leur propre maquette avant / après.
+   Manuel de la tablette suivront, après leur propre maquette avant / après : `suite/` (`suite/LISEZMOI.md`, à valider).
 2. **Qui répond** : le Formateur est ouvert aux franchisés (et aux consultants), avec un budget à lui — 0,50 € par
    personne et par jour, 5 € par jour pour tout le réseau —, réglé au back office de Trooper (Budget › « Le Formateur des
    manuels »). Le reste de Trooper ne s'ouvre pas avec lui.

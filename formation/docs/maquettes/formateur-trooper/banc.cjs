@@ -87,4 +87,4 @@ async function brancher(ctx) {
   return DOCS;
 }
 
-module.exports = { brancher, DEPOT };
+module.exports = { brancher, documents, DEPOT };
