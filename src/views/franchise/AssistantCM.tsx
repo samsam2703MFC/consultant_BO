@@ -137,14 +137,18 @@ export interface AssistantCMProps {
   onModifier: (s: Saisie, rendre: (s: Saisie) => void) => void
   onPasAPas: () => void
   onCalendrier: () => void
+  /** Venu du calendrier (le « + » d'un jour) : ce jour coché d'office, s'il est ouvert. */
+  jourVoulu?: string | null
+  /** Venu d'un modèle ou d'une promotion : l'idée déjà écrite. */
+  ideeVoulue?: string
 }
 
-export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPas, onCalendrier }: AssistantCMProps) {
+export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPas, onCalendrier, jourVoulu, ideeVoulue }: AssistantCMProps) {
   const [cm, setCm] = useState<EtatCm | null>(null)
   const [lecture, setLecture] = useState(true)
   const [n, setN] = useState(3)
   const [jours, setJours] = useState<string[]>([])
-  const [idee, setIdee] = useState('')
+  const [idee, setIdee] = useState(ideeVoulue ?? '')
   const [phase, setPhase] = useState<Phase>('questions')
   const [cartes, setCartes] = useState<Carte[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -160,7 +164,12 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
 
   const relireCm = () =>
     lireAssistant<EtatCm>()
-      .then((x) => setCm(x))
+      .then((x) => {
+        setCm(x)
+        // Le jour demandé par le calendrier, coché d'office s'il est ouvert à la publication.
+        if (jourVoulu && (x.calendrier?.jours || []).some((j) => j.jour === jourVoulu && j.ouvert) && (x.calendrier?.places?.[lundi(jourVoulu)] || 0) > 0)
+          setJours((l) => (l.length ? l : [jourVoulu]))
+      })
       .catch((e) => setCm({ disponible: false, erreur: message(e), calendrier: { jours: [], places: {}, quota: 0, heureMin: '', heureMax: '' }, postsMax: 9 }))
       .finally(() => setLecture(false))
   useEffect(() => {
@@ -185,7 +194,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aDetourer.join('|')])
 
-  if (lecture) return <p className="muted">Le community manager arrive…</p>
+  if (lecture) return <p className="muted">Trooper arrive…</p>
   const cal = cm?.calendrier
   const humeur = cm?.humeur
   const budget = cm?.budget
@@ -343,7 +352,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
   const panneau = (
     <aside className="card fcm__cm">
       {cm?.portrait ? <img className="fcm__portrait" src={cm.portrait} alt="" /> : null}
-      <span className="fcm__qui">Le community manager</span>
+      <span className="fcm__qui">Trooper · community manager</span>
       {humeur ? (
         <span
           className={`fcm__humeur is-h${h}`}
@@ -384,7 +393,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
           <span />
         )}
         {budget ? (
-          <span className="fcm__budget" title="Ce que le community manager a coûté ce mois-ci pour ta boutique, sur son budget du mois. Au-delà, il revient le 1er ; le pas-à-pas reste ouvert.">
+          <span className="fcm__budget" title="Ce que Trooper a coûté ce mois-ci pour ta boutique, sur son budget du mois. Au-delà, il revient le 1er ; le pas-à-pas reste ouvert.">
             <span>
               Budget du mois : {euros(budget.depense)} sur {euros(budget.budget)}
             </span>
@@ -630,7 +639,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
         ) : null}
         {indispo || epuise ? (
           <section className="card fpub__bloc">
-            <span>{indispo ? `Le community manager n’est pas joignable (${cm?.erreur || 'sans réponse'}).` : 'Son budget du mois pour ta boutique est épuisé : il revient le 1er.'}</span>
+            <span>{indispo ? `Trooper n’est pas joignable (${cm?.erreur || 'sans réponse'}).` : 'Son budget du mois pour ta boutique est épuisé : il revient le 1er.'}</span>
             <span>
               <button type="button" className="btn btn--sm" onClick={onPasAPas}>
                 Faire mon post pas à pas

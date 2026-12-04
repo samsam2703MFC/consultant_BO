@@ -23,7 +23,7 @@ export interface TrooperPostProps {
   modele: Modele
   /** L'éditeur actuel (« Moi-même »). */
   onMoiMeme: () => void
-  /** L'assistant qui planifie les posts de plusieurs jours (AssistantCM). */
+  /** L'agent Trooper, le chat qui demande combien de posts et quels jours (AssistantCM), par lequel « Créer un post » s'ouvre. */
   onSemaine?: () => void
   onCalendrier?: (query: string) => void
 }
@@ -695,14 +695,14 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
         <h1>Créer un post</h1>
       </div>
       <div className="seg" role="group" aria-label="Qui prépare le post">
-        <button type="button" className="is-on" aria-pressed>
-          Avec Trooper
-        </button>
         {onSemaine ? (
           <button type="button" onClick={onSemaine}>
-            Planifier la semaine
+            Trooper
           </button>
         ) : null}
+        <button type="button" className="is-on" aria-pressed>
+          Ses propositions
+        </button>
         <button type="button" onClick={onMoiMeme}>
           Moi-même
         </button>
