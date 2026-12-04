@@ -553,4 +553,5 @@
 2026-12-04T17:40:59Z [464] Premie zespołów : progi lisibles dans la colonne étroite (84b36a1a)
 2026-12-04T18:04:30Z Checklist « Période de Fêtes » : niveaux « 1 » et « Indépandant » écartés, action NIVEAUX pour les détacher des tâches créées
 2026-12-04T18:17:17Z Dashboard magasin : recherche des pages dans le rail (« Aller à une page… », pages et onglets, puis la recherche TF Buddy)
+2026-12-04T18:25:36Z ERP production : design system du webshop + colonne Premie zespołów (28f4810e)
 2026-12-04T18:29:33Z Checklist « Période de Fêtes » : niveaux « Master » et « Candidat Franchisé » écartés ; champ « niveaux » de l'action NIVEAUX
