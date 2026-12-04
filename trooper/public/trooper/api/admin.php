@@ -40,7 +40,9 @@ tr_api(function () {
                 case 'profils': tr_profils_ecrire(is_array($in['profils'] ?? null) ? $in['profils'] : []); break;
                 case 'personne': $in['id'] = tr_personne_ecrire($in); break;
                 case 'budget': {
-                    foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau'] as $k => $cle) {
+                    // Le Formateur du catalogue des manuels a les siens (src/formateur.php).
+                    foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau',
+                        'formateur_personne' => 'formateur.budget_personne', 'formateur_reseau' => 'formateur.budget_reseau'] as $k => $cle) {
                         if (!array_key_exists($k, $in)) continue;
                         $v = str_replace(',', '.', trim((string) $in[$k]));
                         if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");

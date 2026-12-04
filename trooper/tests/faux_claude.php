@@ -89,6 +89,38 @@ if (str_starts_with($sys, 'RÉVISION DE POSTE')) {
         'champ_inconnu' => ['texte' => 'x', 'raison' => 'y']], 'lecons' => [['texte' => 'Toujours dire la période comparée.', 'raison' => 'manquait dans 3 réponses'], ['texte' => str_repeat('trop long ', 100), 'raison' => 'z']]], JSON_UNESCAPED_UNICODE));
     $fin('end_turn'); exit;
 }
+// Le Formateur du catalogue des manuels (04/12/2026, src/formateur.php) : il cherche une vidéo, lit le document ouvert
+// (la page vient du contexte), tente une route du siège (refusée par le serveur), puis répond en bulle + [[ecran]] + [[choix]].
+// Le document lu ici vient de formation/data/formation (en SQLite, formation_lire n'a pas de cockpit derrière lui).
+if (str_contains($sys, 'Tu es le Formateur')) {
+    $ctx = '';
+    foreach ($msgs as $m) if ($m['role'] === 'system') $ctx = is_string($m['content']) ? $m['content'] : json_encode($m['content'], JSON_UNESCAPED_UNICODE);
+    $q = mb_strtolower($texteUser);
+    $doc = function (string $id): ?array {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/formation/data/formation', FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) if (str_ends_with((string) $f, '.json') && ($j = json_decode((string) file_get_contents((string) $f), true)) && ($j['id'] ?? '') === $id) return $j;
+        return null;
+    };
+    if (!$finiParOutil) {
+        if (str_contains($q, 'examen')) { $outil('formation_lire', ['chemin' => '/formation/examens/banque']); $fin('tool_use'); exit; }
+        if (str_contains($q, 'résume') && preg_match('~formation_lire (/formation/sop/fiche/[\w.\-]+)~', $ctx, $mm)) { $outil('formation_lire', ['chemin' => $mm[1]]); $fin('tool_use'); exit; }
+        if (str_contains($q, 'horaires') || str_contains($q, 'vidéo')) { $outil('videos_chercher', ['q' => str_contains($q, 'horaires') ? 'horaires équipe' : $texteUser]); $fin('tool_use'); exit; }
+        $texte("Bonjour ! Je suis là pour le Manuel et les vidéos.\n[[choix: Par où commencer ? | Une vidéo]]"); $fin('end_turn'); exit;
+    }
+    $r = is_string($derTool['content'] ?? null) ? $derTool['content'] : json_encode($derTool['content'] ?? '', JSON_UNESCAPED_UNICODE);
+    if (str_contains($r, 'reste au siège')) { $texte("Ça, c'est le siège qui le sait : demande à ton consultant.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit; }
+    if (preg_match('~\[([^\]]+)\]\((#/videos/v/[^)\s]+)\)~u', $r, $v)) {
+        $texte("Oui ! La vidéo « {$v[1]} » te montre tout, pas à pas.\n[[ecran]]\n- [{$v[1]}]({$v[2]})\n- Regarde-la une fois, puis refais-le sur ton dashboard.\n[[choix: Pose-moi 3 questions | Une autre vidéo]]");
+        $fin('end_turn'); exit;
+    }
+    if (preg_match('~/formation/sop/fiche/([\w.\-]+)~', $ctx, $mm) && ($j = $doc($mm[1]))) {
+        $titre = $j['titre']['fr'] ?? $j['titre']; $pts = [];
+        foreach ($j['sections'] ?? [] as $s) { $pts[] = '- **' . ($s['titre']['fr'] ?? '') . '** : ' . ($s['etapes'][0]['titre']['fr'] ?? ''); if (count($pts) === 3) break; }
+        $texte("Voici l'essentiel de « $titre », en 3 points.\n[[ecran]]\n" . implode("\n", $pts) . "\n\n[Relire l'article](#/m/operatoire/d/{$mm[1]})\n[[choix: Pose-moi 3 questions | La vidéo du geste]]");
+        $fin('end_turn'); exit;
+    }
+    $texte("Je n'ai rien trouvé là-dessus dans le Manuel.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit;
+}
 // La recherche web qui fait tourner du code chez Anthropic : une pause (pause_turn), puis la reprise.
 $derMsg = end($msgs);
 if (!$sousagent && str_contains($texteUser, 'cherche sur le web')) {
