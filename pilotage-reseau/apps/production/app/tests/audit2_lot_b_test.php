@@ -39,8 +39,9 @@ expectLotB($tab('/logistics') === 'shipping_day:/logistics' && $tab('/logistics/
     && $tab('/shipping/wizard') === 'shipping_day:/shipping/wizard' && $tab('/logistics/deliveries') === 'shipping_day:/logistics/deliveries', 'Dzień wysyłki: 5 tabs, week apart ; [306] Trasy + Pojazdy i kierowcy : own tabs');
 expectLotB($tab('/workshop/stock') === 'warehouse:/workshop/stock' && $tab('/workshop/stock/mts') === 'warehouse:/workshop/stock/mts'
     && $tab('/workshop/stock-movements') === 'warehouse:/workshop/stock-movements' && $tab('/workshop/products') === 'products:/workshop/products', 'Magazyn tabs');
-expectLotB($tab('/audits/product-weights') === 'packaging:/audits/product-weights' && $tab('/ppwr/reports') === 'packaging:/ppwr/reports'
-    && !isset(PageTabs::GROUPS['bdo']) && !isset(PageTabs::GROUPS['ppwr']), 'Opakowania: BDO + PPWR in one group');
+// [452] Menu « Produkt » (04.12.2026) : BDO et PPWR dans une entrée à eux (« BDO i PPWR »), les poids des produits restent dans Opakowania.
+expectLotB($tab('/audits/product-weights') === 'packaging:/audits/product-weights' && $tab('/ppwr/reports') === 'bdo_ppwr:/ppwr/reports'
+    && !isset(PageTabs::GROUPS['bdo']) && !isset(PageTabs::GROUPS['ppwr']), 'Opakowania + BDO i PPWR (one group for BDO and PPWR)');
 $mail = ['status' => 'queued', 'mail_status' => 'sent', 'created_at' => '2026-10-26 08:00:00', 'created_by' => 'automat:DELIVERY_PLANNED'];
 expectLotB(array_keys(DeliveryNoticeService::alreadySent(['mail' => $mail], ['mail' => true, 'sms' => true], false)) === ['mail'], 'manual send after the automatic one: e-mail blocked');
 expectLotB(DeliveryNoticeService::alreadySent(['mail' => $mail], ['mail' => true, 'resend' => true], false) === [], 'manual « wyślij ponownie » allowed');
