@@ -567,3 +567,5 @@
 2026-12-04T19:34:20Z Bon de commande : avec ou sans la description du webshop (Marketing v1.32), l'interrupteur de la page Bon de commande (gardé avec le bon) et de Mon catalogue › étape 5 (&desc=0)
 2026-12-04T19:40:55Z Troop : le Spécialiste vente suit les offres des magasins (GET /reseau/offres-suivi au siège, lu par Troop ; sa fiche : responsabilités, KPI, sources, règle en lecture seule, savoir-faire, contrôle, section 5 du rapport, mots-clés)
 2026-12-04T19:47:14Z Recettes : adapter une sous-recette dans TF Buddy d'après un plan (consultant/bin/adapter_sous_recette.php, action « Recettes — adapter une sous-recette ») ; matières absentes créées avec leur prix (champ « prix », masqué) ; premier plan : la Ganache Noisette n° 632 devient l'Enrobage Rocher-Noisette
+2026-12-04T20:05:53Z [465] instructions de recette (bureau) + Popraw pisownię + coins arrondis
+2026-12-04T20:07:26Z [465] tablettes : instructions pas à pas, enregistrement, références qualité, coins arrondis

@@ -81,7 +81,7 @@
   "pad_ok": "OK",
   "appearance_title": "Wygląd",
   "app_good": "Dobry",
-  "app_bad": "Zły",
+  "app_bad": "Niedobry",
   "photo": "Zdjęcie",
   "photo_ok": "Zdjęcie zapisane.",
   "lots_title": "Worki tej partii",
@@ -253,5 +253,11 @@
   "cold_already": "już tu jest",
   "cold_added": "Dodano : {name}.",
   "cold_remove": "Nie leży tu — usuń",
-  "cold_removed": "Usunięto z tego miejsca : {name}."
+  "cold_removed": "Usunięto z tego miejsca : {name}.",
+  "refs_title": "Jak ma wyglądać",
+  "ref_good": "Dobry",
+  "ref_bad": "Niedobry",
+  "reason_why": "Dlaczego ?",
+  "reason_needed": "Wybierz powód, potem zapis.",
+  "refs_close": "Zamknij"
 }

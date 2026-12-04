@@ -17,6 +17,7 @@ use App\Repositories\Workshop\QualityRepository;
 use App\Repositories\Workshop\QualityRoundRepository;
 use App\Services\Organization\Wizards\LotsQcDayService;
 use App\Services\Purchasing\NcService;
+use App\Services\Recipe\RecipeInstructionService;
 use App\Services\Workshop\Execution\OutputService;
 use App\Services\Workshop\Production\SampleService;
 use App\Services\Workshop\Referentiel\AuditTrail;
@@ -67,6 +68,7 @@ final class QualityRoundService
         private LotHoldService $holds,
         private TransactionManager $tx,
         private AuditTrail $audit,
+        private RecipeInstructionService $instructions,
     ) {
     }
 
@@ -239,6 +241,8 @@ final class QualityRoundService
             'last_control' => $last !== null ? $this->controlRow($last) : null,
             'hold' => $this->holds->forOutput($id),
             'severities' => NcService::SEVERITIES,
+            // [465] Photos de référence Dobry / Niedobry de la recette approuvée et raisons « Niedobry » proposées.
+            'quality_guide' => $this->guide($o, $fr),
         ];
     }
 
@@ -275,7 +279,7 @@ final class QualityRoundService
         $me = $this->assertManager($context);
         $o = $this->output($id);
         $spec = $this->spec($o);
-        $v = (new Validator($body))->only(['weights', 'appearance', 'photo_id', 'note', 'nc'])
+        $v = (new Validator($body))->only(['weights', 'appearance', 'reason_code', 'photo_id', 'note', 'nc'])
             ->choice('appearance', self::APPEARANCE, true)->integer('photo_id', false, 1, null, true)->string('note', 255, false, true);
         $weights = $body['weights'] ?? null;
         if (!is_array($weights) || !array_is_list($weights) || count($weights) < 1 || count($weights) > 10
@@ -288,6 +292,15 @@ final class QualityRoundService
         $note = $v->value('note') !== null && trim((string) $v->value('note')) !== '' ? trim((string) $v->value('note')) : null;
         $w = self::weigh($spec, $weights);
         $appearance = (string) $v->value('appearance');
+        // [465] « Niedobry » : raison obligatoire parmi celles du produit (instruction approuvée), sinon la liste active.
+        $reason = null;
+        $guide = $this->guide($o, false);
+        if ($appearance === 'bad' && $guide !== null && $guide['reasons']) {
+            $code = is_string($body['reason_code'] ?? null) ? trim($body['reason_code']) : '';
+            if ($code === '') throw ApiException::validation([['field' => 'reason_code', 'code' => 'REQUIRED', 'params' => []]]);
+            $reason = array_values(array_filter($guide['reasons'], fn($r) => $r['code'] === $code))[0]
+                ?? throw ApiException::validation([['field' => 'reason_code', 'code' => 'INVALID_CHOICE', 'params' => ['field' => 'reason_code', 'allowed' => implode(', ', array_column($guide['reasons'], 'code'))]]]);
+        }
         $reasons = array_values(array_filter([$w['result'] === 'light' ? 'weight_light' : null, $w['result'] === 'heavy' ? 'weight_heavy' : null, $appearance === 'bad' ? 'appearance_bad' : null]));
         if ($reasons && $nc === null) throw new ApiException('QC_ROUND_NC_DECISION', 409, [], ['reasons' => implode(', ', $reasons)]);
         $createNc = $reasons && $nc['create'] === true;
@@ -304,10 +317,10 @@ final class QualityRoundService
         $result = !$reasons ? 'ok' : ($createNc ? 'nc' : 'warn');
         $qcNote = mb_substr('Kontrola ' . $me['name'] . ' : ' . ($w['average'] !== null ? 'waga śr. ' . self::g($w['average']) . ' g'
             . ($spec['target_g'] !== null ? ' (' . self::g($spec['min_g']) . '–' . self::g($spec['max_g']) . ')' : '') . ', ' : '')
-            . 'wygląd ' . ($appearance === 'good' ? 'dobry' : 'zły') . ($note !== null ? ' — ' . $note : ''), 0, 255);
+            . 'wygląd ' . ($appearance === 'good' ? 'dobry' : 'zły' . ($reason !== null ? ' (' . $reason['label'] . ')' : '')) . ($note !== null ? ' — ' . $note : ''), 0, 255);
 
         $controlId = $this->tx->execute(function () use ($o, $id, $context, $roundNo, $weights, $spec, $w, $appearance, $photoId, $b, $requested, $sample, $result, $createNc,
-                                                         $ncText, $severity, $note, $qcNote, $me) {
+                                                         $ncText, $severity, $note, $qcNote, $me, $reason) {
             $ncId = null;
             if ($createNc) {
                 $ncId = $this->nc->save(array_filter([
@@ -325,12 +338,12 @@ final class QualityRoundService
                 'lots_missing' => $b['missing_lots'], 'lots_requested' => $requested ? 1 : 0,
                 'sample' => match ($sample['state']) { 'stored' => 'stored', 'planned', 'suggested' => 'planned', default => 'not_required' },
                 'id_sample' => $sample['id'] ?? null, 'result' => $result, 'id_nc' => $ncId, 'note' => $note,
-            ]);
+            ] + ($reason !== null ? ['reason_code' => $reason['code']] : []));
             // Le contrôle de la partie, par le mécanisme de la tablette du groupe : une non-conformité déjà portée par la partie
             // (contrôle du groupe) reste la sienne.
             if ($o['qc_status'] !== 'nc') $this->quality->setQc($id, $result === 'nc' ? 'nc' : 'ok', $context->employeeId, $qcNote, $ncId);
             $this->audit->record($context, 'qc_round', 'output', $id, $o['qc_status'] ? ['qc' => $o['qc_status']] : null,
-                ['control' => $controlId, 'result' => $result, 'weight' => $w['result'], 'appearance' => $appearance, 'nc' => $ncId]);
+                ['control' => $controlId, 'result' => $result, 'weight' => $w['result'], 'appearance' => $appearance, 'reason' => $reason['code'] ?? null, 'nc' => $ncId]);
             return $controlId;
         });
         return ['control_id' => $controlId, 'result' => $result, 'round' => $this->round($context)];
@@ -405,6 +418,16 @@ final class QualityRoundService
 
     // --- Aides ----------------------------------------------------------------------------------------------------------
 
+    /**
+     * [465] Guide qualité de la partie : références Dobry / Niedobry de l'instruction approuvée de sa recette et raisons
+     * « Niedobry » (du produit, sinon toute la liste active). null : migration 276 absente (pas de raison demandée).
+     */
+    private function guide(array $o, bool $fr): ?array
+    {
+        if (!$this->repo->hasReasonColumn()) return null;
+        return $this->instructions->qualityGuide($o['id_recipe'] !== null ? (int) $o['id_recipe'] : null, $fr);
+    }
+
     /** Partie existante, non annulée. */
     public function output(int $id): array
     {
@@ -452,7 +475,7 @@ final class QualityRoundService
         if ((int) $c['lots_total'] > 0 && (int) $c['lots_missing'] === 0) $items[] = 'lots';
         if ($c['sample'] === 'stored') $items[] = 'sample';
         return ['id' => (int) $c['id'], 'at' => self::hm((string) $c['created_at']), 'by' => trim((string) ($c['employee_name'] ?? '')) ?: null, 'result' => $c['result'],
-            'weight_result' => $c['weight_result'], 'appearance' => $c['appearance'], 'weights' => $c['weights'] !== null && $c['weights'] !== '' ? array_map('floatval', explode(',', $c['weights'])) : [],
+            'weight_result' => $c['weight_result'], 'appearance' => $c['appearance'], 'reason_code' => $c['reason_code'] ?? null, 'weights' => $c['weights'] !== null && $c['weights'] !== '' ? array_map('floatval', explode(',', $c['weights'])) : [],
             'lots_missing' => (int) $c['lots_missing'], 'lots_requested' => (bool) $c['lots_requested'], 'sample' => $c['sample'], 'nc_id' => $c['id_nc'] !== null ? (int) $c['id_nc'] : null,
             'photo' => $c['id_photo'] !== null, 'note' => $c['note'], 'items' => $items];
     }

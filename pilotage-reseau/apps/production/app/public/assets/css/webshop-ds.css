@@ -137,7 +137,7 @@ textarea.form-control { padding: 12px 14px; }
 .modal-header { border-bottom: 0; padding: 26px 30px 8px; }
 .modal-body { padding: 10px 30px 20px; }
 .modal-footer { border-top: 0; padding: 8px 30px 26px; }
-.modal-header .btn-close { width: 40px; height: 40px; border-radius: 50%; background-color: var(--color-bg-secondary); background-size: 12px; opacity: 1; transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color .2s; }
+.modal-header .btn-close { width: 40px; height: 40px; border-radius: 10px; background-color: var(--color-bg-secondary); background-size: 12px; opacity: 1; transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color .2s; }
 .modal-header .btn-close:hover { transform: rotate(90deg); background-color: var(--color-bg); }
 @keyframes wsModalIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
 
@@ -153,3 +153,22 @@ textarea.form-control { padding: 12px 14px; }
 
 /* ---- Pastilles et badges : rectangles arrondis, jamais de pilule. */
 .badge, .chip, .pill { border-radius: 6px; font-weight: 500; }
+
+/* ---- Pas de pastille, de pilule ni de cercle (règle du 04/12/2026) : tout ce qui était rond devient
+   un rectangle aux coins arrondis — points de couleur, numéros d'étape, compteurs, barres de progression,
+   boutons de fermeture. Les cases à cocher et interrupteurs gardent leur forme Bootstrap. */
+.rounded-pill, .rounded-circle, .badge.rounded-pill { border-radius: 6px !important; }
+.progress, .progress-bar, .at-buy-bar, .at-buy-bar span, .at-logi-fill, .tfb-opt-bar, .at-be-bar, .at-be-bar i { border-radius: 3px !important; }
+.at-skill-dot, .at-tour-dot, .tfb-mgr-dot, .at-kpi-dot, .tfb-team-dot, .at-gw-dot { border-radius: 3px !important; }
+.tfb-stepper li a span, .tfb-inv-step-n, .tfb-media-no, .at-tour-pos, .at-timeline .at-tl-dot, .at-steps li::before,
+.rcv-steps .s .n, .pp-n, .tw-steps button i, .tw-done .ic, .at-asst-btn .ic, .tt-av, .lp-av, .tfb-buy-circle { border-radius: 6px !important; }
+.at-pipe-dot, .lg-live::before, .pw-time li i, .wk-chip .ic, .wk-legend .ic, .wk-chip .ic.plain::after, .ex-dot.todo::after,
+.wk-legend .ic:empty::after, .rk-legend i.dot, .rk-tip .r i, .mt-d, .tm-group::before, .dc-chip i, .dc-chip-static i, .sa-dot,
+.at-tour::after, .lg-client::after, .lg-stop::after, .tfb-team::after { border-radius: 3px !important; }
+.lg-bar, .lp-fill i, .pw-pill { border-radius: 4px !important; }
+.rk-modal-x, .st-drawer2 .st-x { border-radius: 8px !important; }
+.rh-version:before, .ml-row.is-unread .ml-who::before, .sp-steps div:before, .lt-dot { border-radius: 3px !important; }
+.mf-bar { border-radius: 4px !important; }
+/* Styles en ligne des vues (style="border-radius:50%" ou 999px) : la feuille l'emporte avec !important. */
+[style*="border-radius:50%"], [style*="border-radius: 50%"], [style*="border-radius:999px"], [style*="border-radius: 999px"] { border-radius: 6px !important; }
+.btn-close, .at-spell-x { border-radius: 8px !important; }
