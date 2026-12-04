@@ -73,6 +73,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Sam, 04/12/2026 ; `--niveaux` les détache des tâches déjà créées, le champ « niveaux » de l'action en ajoute d'autres) ; contrôleurs de 2.2.02. Forme et jours repris de 1.3.02 et 1.1.02. Lancé par
   `.github/workflows/checklist-periode-fetes.yml` (essai, ECRIRE, PAUSE, NIVEAUX) ; pause automatique le 31/01 à 22:00 UTC. Tests :
   `php consultant/bin/tests_checklist_periode_fetes.php`.
+- **Adapter une sous-recette** (04/12/2026, Sam) : `bin/adapter_sous_recette.php` écrit dans TF Buddy, avec le compte admin du
+  cockpit, une sous-recette d'après un plan (`docs/recettes/*.json` : nom, rendement, matières, étapes, recettes de produit dont
+  les étapes suivent) : `PATCH /subrecipes/{id}` complet (le contrat remplace ce qu'on n'envoie pas), puis les étapes des recettes,
+  tout relu. Une matière se nomme par son numéro ou par des mots cherchés parmi les matières en grammes ; aucune ou plusieurs :
+  rien n'est écrit, l'essai liste les proches et le champ « choix » (clé:numéro) tranche ; aucune matière n'est créée. Premier
+  plan : la « Ganache Noisette » n° 632 devient l'« Enrobage rocher noisette ». Lancé par
+  `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_adapter_sous_recette.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
