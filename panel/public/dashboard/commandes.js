@@ -441,7 +441,17 @@
     const T = st.D.tournees.find(t => String(t.id) === val), S = [];
     if (T) { (T.bureaux || []).forEach(b => { if (!b.site) { return; } let x = S.find(y => y.id === b.site); if (!x) { x = { id: b.site, nom: b.bureau ? b.consigne : b.nom, bureaux: [] }; S.push(x); } if (b.bureau) { x.bureaux.push(b.nom); } }); }
     const site = String(st.mo.site || '0');
-    const choix = `<label class="pco-champ"><span>Sa tournée dans TF Buddy</span><select id="pco-aff">
+    // Chercher un site ou un bureau dans toutes les tournées du jour, et les bureaux possibles de la commande quand TF Buddy
+    // en propose plusieurs (`office_candidates`) (04/12/2026, lot 4, audit A gênant 5) : un clic choisit la tournée et le site.
+    const arrets = []; st.D.tournees.forEach(t => (t.bureaux || []).forEach(b => { if (b.site) { arrets.push({ t: t.id, tn: t.nom, s: b.site, nom: b.nom, lieu: b.consigne }); } }));
+    const pq = String(st.mo.sq || '').trim().toLowerCase();
+    const trouves = pq.length >= 2 ? arrets.filter(x => (x.nom + ' ' + x.lieu + ' ' + x.tn).toLowerCase().includes(pq)).slice(0, 8) : [];
+    const cands = ((st.D.candidats || {})[c.id] || []).map(k => ({ k, a: arrets.find(x => (k.sites || []).includes(x.s)) }));
+    const bouton = (x, lib) => `<button type="button" data-act="aff-site" data-v="${x.t}|${x.s}"${val === String(x.t) && site === String(x.s) ? ' class="is-on"' : ''}>${lib}</button>`;
+    const candHtml = cands.length ? `<div class="pco-champ"><span>Ses bureaux possibles (TF Buddy ne choisit pas seul)</span><div class="pco-sugg">${cands.map(({ k, a }) => a ? bouton(a, esc(k.nom) + ' · ' + esc(a.tn)) : `<span class="pco-compte">${esc(k.nom)} : dans aucune tournée de ce jour</span>`).join('')}</div></div>` : '';
+    const cherche = arrets.length > 6 ? `<label class="pco-champ"><span>Chercher un site ou un bureau</span><input type="search" class="input" id="pco-sq" value="${esc(st.mo.sq || '')}" placeholder="2 lettres au moins" autocomplete="off"></label>
+      ${trouves.length ? `<div class="pco-sugg">${trouves.map(x => bouton(x, esc(x.nom) + (x.lieu && x.lieu !== x.nom ? ' · ' + esc(x.lieu) : '') + ' · ' + esc(x.tn))).join('')}</div>` : pq.length >= 2 ? '<p class="pco-aide">Aucun site ni bureau de ce nom dans les tournées du jour.</p>' : ''}` : '';
+    const choix = `${candHtml}${cherche}<label class="pco-champ"><span>Sa tournée dans TF Buddy</span><select id="pco-aff">
       ${st.D.tournees.map(t => `<option value="${t.id}"${val === String(t.id) ? ' selected' : ''}>${esc(t.nom)} · ${t.depart}</option>`).join('')}
       <option value="0"${val === '0' ? ' selected' : ''}>Aucune tournée</option></select></label>
       ${S.length ? `<label class="pco-champ"><span>Le site où la livrer</span><select id="pco-site"><option value="0"${site === '0' ? ' selected' : ''}>Le site de son bureau (TF Buddy le choisit)</option>
@@ -519,6 +529,7 @@
     else if (act === 'corr-tournee') { vue('tournees'); rendre(); const c = st.el.querySelector('#pco-col-' + id); if (c) { c.scrollIntoView({ behavior: doux(), block: 'start' }); } }
     else if (act === 'corr-demain') { vue('liste'); rendre(); const c = st.el.querySelector('.pco-demain'); if (c) { c.scrollIntoView({ behavior: doux(), block: 'center' }); } }
     else if (act === 'cmd') { st.mo = { type: 'cmd', id }; rendre(); }
+    else if (act === 'aff-site' && st.mo) { const [t, s] = String(a.dataset.v).split('|'); st.mo.aff = t; st.mo.site = s; rendre(); }
     else if (act === 'aff-ok') {
       const c = cmdDe(st.mo.id), v = st.el.querySelector('#pco-aff').value, si = st.el.querySelector('#pco-site');
       st.mo.busy = true; rendre();
@@ -536,6 +547,7 @@
     if (t.id === 'pco-q') { st.q = t.value; rendre(); }
     if (t.id === 'pco-aff' && st.mo) { st.mo.aff = t.value; st.mo.site = '0'; rendre(); }
     if (t.id === 'pco-site' && st.mo) { st.mo.site = t.value; }
+    if (t.id === 'pco-sq' && st.mo) { st.mo.sq = t.value; const p = t.selectionStart; rendre(); const i = st.el.querySelector('#pco-sq'); if (i) { i.focus(); i.setSelectionRange(p, p); } }
   }
   function clavier(ev) {
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.pco-arret[data-act]')) { geste(ev); }

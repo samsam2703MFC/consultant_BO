@@ -141,13 +141,19 @@ function bancCaiTrouver(int $id): ?array
 function bancCaiEtatTicket(array $t, string $jour, array $E): array
 {
     $tr = bancCaiTransaction($t, $jour, $E);
-    $rendu = [];
-    foreach ($E['corrections'] as $c) { if ($c['id_transaction'] === (int) $t['id'] && $c['status'] === 'SETTLED') { foreach ($c['items'] as $it) { $rendu[$it['id_transaction_product']] = ($rendu[$it['id_transaction_product']] ?? 0) + $it['quantity']; } } }
+    $rendu = []; $offRendu = [];
+    foreach ($E['corrections'] as $c) { if ($c['id_transaction'] === (int) $t['id'] && $c['status'] === 'SETTLED') { foreach ($c['items'] as $it) {
+        $rendu[$it['id_transaction_product']] = ($rendu[$it['id_transaction_product']] ?? 0) + $it['quantity'];
+        $offRendu[$it['id_transaction_product']] = ($offRendu[$it['id_transaction_product']] ?? 0) + (float) ($it['gift'] ?? 0); } } }
     $I = [];
     foreach ($t['l'] as $k => $l) {
         $idp = (int) $t['id'] * 10 + $k; $r = $rendu[$idp] ?? 0; $pu = $l[1] ? $l[4] / $l[1] : $l[2];
+        // Une unité offerte (lot 4, 04/12/2026) : la première ligne d'un ticket sur cinq, si elle a deux unités ou plus.
+        $off = ((int) $t['id'] % 5 === 0 && $k === 0 && $l[1] >= 2) ? 1 : 0;
+        $dispo = max(0, $l[1] - $r); $offD = max(0, $off - ($offRendu[$idp] ?? 0)); $payeD = max(0, $dispo - $offD);
         $I[] = ['id_transaction_product' => $idp, 'product_name_snapshot' => $l[0], 'product_portion_label' => null, 'unit_gross_price_snapshot' => $l[2], 'item_tax_perc_snapshot' => 6,
-            'quantity_sold' => $l[1], 'quantity_corrected' => $r, 'quantity_available' => max(0, $l[1] - $r), 'gross_available' => round(max(0, $l[1] - $r) * $pu, 2)];
+            'quantity_sold' => $l[1], 'quantity_corrected' => $r, 'quantity_available' => $dispo, 'gross_available' => round(($off ? $payeD * $l[2] : $dispo * $pu), 2)]
+            + ($off ? ['return_allocation' => ['paid_available' => $payeD, 'gift_available' => $offD]] : []);
     }
     $per = bancCaiPersonne($t['h']);
     return ['transaction' => ['ticket_key' => $tr['ticket_key'], 'insert_timestamp' => $tr['insert_time'], 'employee' => ['name' => $per[1]],
@@ -173,8 +179,13 @@ function bancCaiCorrection(array $c, bool $detail)
         'original_sale_snapshot' => ['id_original_transaction' => $c['id_transaction'], 'ticket_key' => $tr['ticket_key'], 'insert_timestamp' => $tr['insert_time']],
         'payment_snapshot' => ['original' => ['name' => [0 => 'Différé', 1 => 'Espèces', 2 => 'Carte'][$tr['id_payment_type']]], 'refund' => ['name' => [1 => 'Espèces', 2 => 'Carte', 15 => 'Webshop'][$c['id_refund_payment_type']]]],
         'items' => array_map(static fn ($i) => ['product_name_snapshot' => $nom[$i['id_transaction_product']][0] ?? '?', 'unit_gross_price_snapshot' => $nom[$i['id_transaction_product']][2] ?? 0,
-            'original_quantity' => $nom[$i['id_transaction_product']][1] ?? 0, 'quantity_corrected' => $i['quantity'], 'gross_delta' => -round($i['quantity'] * $i['gross'], 2)], $c['items']),
-        'totals' => ['gross_delta' => -$tot, 'tax_delta' => -round($tot * 6 / 106, 2), 'net_delta' => -round($tot * 100 / 106, 2), 'discount_delta' => 0], 'events' => $ev];
+            'original_quantity' => $nom[$i['id_transaction_product']][1] ?? 0, 'quantity_corrected' => $i['quantity'], 'gross_delta' => -round($i['quantity'] * $i['gross'], 2),
+            'item_tax_perc_snapshot' => 6, 'net_delta' => -round($i['quantity'] * $i['gross'] * 100 / 106, 2), 'rounding_adjustment' => 0]
+            + (isset($i['gift']) ? ['return_allocation' => ['paid' => $i['quantity'] - $i['gift'], 'gift' => $i['gift']]] : []), $c['items']),
+        'totals' => ['gross_delta' => -$tot, 'tax_delta' => -round($tot * 6 / 106, 2), 'net_delta' => -round($tot * 100 / 106, 2), 'discount_delta' => 0], 'events' => $ev,
+        // Lot 4 (04/12/2026) : l'auteur, ce que devient le produit, l'annulation, comme le détail de TF Buddy.
+        'reason' => $c['reason'], 'disposition' => $c['disposition'] ?? 'WASTE', 'author' => ['id_employee' => $c['id_employee'], 'name' => $c['employee_name']],
+        'cancellation' => $c['status'] === 'CANCELLED' ? ['cancelled_at' => $c['cancelled_at'] ?? $c['created_at'], 'cancelled_by_employee_name' => $c['cancelled_by'] ?? 'Sam', 'cancel_reason' => $c['cancel_reason']] : null];
 }
 
 /** Les PDF de la Caisse : le compte du magasin d'abord ; le reçu, aussi au consultant. → [code, octets, type] ou null. */
@@ -227,8 +238,16 @@ function bancCaisse(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         $items = [];
         foreach ((array) ($b['items'] ?? []) as $it) {
             $i = $dispo[(int) ($it['id_transaction_product'] ?? 0)] ?? null;
-            if (!$i || (int) $it['quantity'] > $i['quantity_available']) { return [422, ['status' => 'error', 'description' => 'QUANTITY_EXCEEDS_AVAILABLE']]; }
-            $items[] = ['id_transaction_product' => $i['id_transaction_product'], 'quantity' => (int) $it['quantity'], 'gross' => round($i['gross_available'] / max(1, $i['quantity_available']), 2)];
+            $q = (float) ($it['quantity'] ?? 0);
+            if (!$i || $q > $i['quantity_available'] + 1e-9) { return [422, ['status' => 'error', 'description' => 'QUANTITY_EXCEEDS_AVAILABLE']]; }
+            $ra = is_array($it['return_allocation'] ?? null) ? $it['return_allocation'] : null;
+            if ($ra !== null && isset($i['return_allocation'])) {
+                $pa = (float) ($ra['paid'] ?? 0); $gi = (float) ($ra['gift'] ?? 0);
+                if (abs($pa + $gi - $q) > 1e-9 || $pa > $i['return_allocation']['paid_available'] + 1e-9 || $gi > $i['return_allocation']['gift_available'] + 1e-9) { return [422, ['status' => 'error', 'description' => 'INVALID_RETURN_ALLOCATION']]; }
+                $items[] = ['id_transaction_product' => $i['id_transaction_product'], 'quantity' => $q, 'gift' => $gi, 'gross' => $q > 0 ? round($pa * $i['unit_gross_price_snapshot'] / $q, 4) : 0];
+                continue;
+            }
+            $items[] = ['id_transaction_product' => $i['id_transaction_product'], 'quantity' => $q, 'gross' => round($i['gross_available'] / max(1, $i['quantity_available']), 2)];
         }
         $E['nc']++;
         $num = 'COR-3-2026-' . str_pad((string) ($E['nc'] - 78), 4, '0', STR_PAD_LEFT);
@@ -239,8 +258,10 @@ function bancCaisse(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
     }
     if ($m === 'GET' && $chem === '/shops/3/sales-corrections') {
         $C = array_values(array_filter($E['corrections'], static function ($c) use ($Q) {
-            $le = substr($c['created_at'], 0, 10);
-            return (!isset($Q['created_from']) || $le >= $Q['created_from']) && (!isset($Q['created_to']) || $le <= $Q['created_to']) && (!isset($Q['status']) || $c['status'] === $Q['status']);
+            $le = substr($c['created_at'], 0, 10); $vente = $c['jour'];
+            return (!isset($Q['created_from']) || $le >= $Q['created_from']) && (!isset($Q['created_to']) || $le <= $Q['created_to']) && (!isset($Q['status']) || $c['status'] === $Q['status'])
+                && (!isset($Q['sale_from']) || $vente >= $Q['sale_from']) && (!isset($Q['sale_to']) || $vente <= $Q['sale_to'])
+                && (!isset($Q['refund_payment_type']) || (int) $c['id_refund_payment_type'] === (int) $Q['refund_payment_type']);
         }));
         return [200, ['success' => true, 'data' => ['items' => array_map(static fn ($c) => bancCaiCorrection($c, false), $C), 'pagination' => ['page' => 1, 'per_page' => 100, 'total' => count($C), 'total_pages' => 1]]]];
     }

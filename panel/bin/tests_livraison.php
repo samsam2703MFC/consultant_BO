@@ -235,6 +235,16 @@ verifie('au format de la page : départ, retour (fin du créneau + 30 min), jour
 verifie('ses arrêts : les bureaux de chaque site, dans l’ordre, avec le client pro', $t1['bureaux'][0]['bureau'] === 40 && $t1['bureaux'][0]['client'] === 800 && $t1['bureaux'][0]['ordre'] === 1 && $t1['bureaux'][1]['bureau'] === 41 && $t1['bureaux'][1]['ordre'] === 2, json_encode($t1['bureaux']));
 verifie('les affectations de TF Buddy : commande → tournée, commande → site', $P['manuels'] === [7001 => 1, 7002 => 1] && $P['siteDe'] === [7001 => 5, 7002 => 6]);
 verifie('les commandes à livrer et leur bureau (le seul candidat compte)', $P['aLivrer'] === [7003 => true, 7004 => true] && $P['bureauDe'] === [7003 => 40]);
+verifie('lot 4 : un seul bureau possible, pas de choix à faire', $P['candidatsDe'] === []);
+// La seconde fenêtre de l'assistant « Nouvelle tournée » (lot 4) : ce que clients.js envoie, deux créneaux le même jour.
+[$hh, $he] = pclTourneeHoraires([['weekday' => 2, 'start_time' => '11:30', 'end_time' => '12:00', 'cutoff_time' => '10:00', 'cutoff_days_before' => '0', 'capacity' => ''],
+    ['weekday' => 2, 'start_time' => '12:30', 'end_time' => '13:00', 'cutoff_time' => '10:00', 'cutoff_days_before' => '0', 'capacity' => '']], [2]);
+verifie('lot 4 : deux créneaux le même jour partent tous les deux', $he === null && count($hh) === 2 && $hh[1]['start_time'] === '12:30', json_encode([$hh, $he]));
+verifie('lot 4 : deux créneaux qui se chevauchent : refusés', str_contains((string) pclTourneeHoraires([['weekday' => 2, 'start_time' => '11:30', 'end_time' => '12:30', 'cutoff_time' => '10:00'],
+    ['weekday' => 2, 'start_time' => '12:00', 'end_time' => '13:00', 'cutoff_time' => '10:00']], [2])[1], 'chevauchent'));
+$ovK = ov(); $ovK['orders'][1]['office_candidates'] = [['id' => 40, 'name' => 'Lunchroom', 'site_ids' => [5]], ['id' => 43, 'name' => 'Techni-Sol', 'site_ids' => [9]], ['id' => 0, 'name' => 'x']];
+$PK = livTourneesPourCommandes($ovK, hub(), 3, JOUR);
+verifie('lot 4 : plusieurs bureaux possibles, proposés au magasin (sans bureau imposé)', array_column($PK['candidatsDe'][7004] ?? [], 'id') === [40, 43] && $PK['candidatsDe'][7004][1]['sites'] === [9] && !isset($PK['bureauDe'][7004]), json_encode($PK['candidatsDe']));
 $ovB = ov(); $ovB['routes'][0]['weekdays'] = [1];
 $P2 = livTourneesPourCommandes($ovB, null, 3, JOUR);
 verifie('sans horaire du jour : retour au départ + 2 h (la page Commandes lit les jours elle-même)', array_map(static fn ($t) => [$t['id'], $t['retour'], $t['jours']], $P2['tournees']) === [[2, '10:30', '124'], [1, '13:15', '1']], json_encode(array_map(static fn ($t) => [$t['id'], $t['retour']], $P2['tournees'])));

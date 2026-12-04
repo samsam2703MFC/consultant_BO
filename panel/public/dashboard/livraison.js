@@ -54,7 +54,7 @@
   const PAS = 50;
 
   const st = { shop: null, api: '../api/cockpit', el: null, page: 'tournees', aller: null, onCompte: null, date: null, D: null, err: null, lecture: false, n: 0,
-    sel: null, iti: {}, opt: {}, ajout: { site: '', pos: '' }, mo: null, msg: null, busy: false, q: '', fb: '', lim: PAS, geo: {} };
+    sel: null, iti: {}, opt: {}, ajout: { site: '', pos: '' }, mo: null, msg: null, busy: false, q: '', fb: '', lim: PAS, geo: {}, ft: '', fd: '', fx: '', cps: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le jeton TF Buddy du magasin (tfb-magasin.js) : les routes /panel/… de TF Buddy n'ouvrent qu'à lui. Le client commun
@@ -309,11 +309,35 @@
       <div class="table-scroll"><table class="lv-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Le</th><th>Commandes max.</th><th></th></tr></thead><tbody>${lig}</tbody></table></div>
       ${m.jours.length > 1 && st.D.hub.ok ? `<p class="lv-aide"><button type="button" class="linklike" data-act="recopier">Recopier ${JOURS[Math.min.apply(null, m.jours) - 1].toLowerCase()} sur les jours cochés</button> · un jour sans heure reste sans horaire.</p>` : ''}
       <div class="lv-h">Zone, limites et coûts</div>
-      <div class="lv-form2">${champ('postcodes', 'Codes postaux desservis', { plein: true, aide: '6000, 6040, 6041' })}
+      <div class="lv-form2">${champ('postcodes', 'Codes postaux desservis', { plein: true, aide: '6000, 6040, 6041' })}<div class="lv-geo lv-cps plein" id="lv-cps">${cpsBloc()}</div>
         ${champ('max_orders', 'Commandes au plus, par tournée', { type: 'number' })}${champ('max_offices', 'Bureaux au plus', { type: 'number' })}
         ${champ('base_cost', 'Coût fixe (€)', { aide: '5,00' })}${champ('cost_per_km', 'Coût au km (€)', { aide: '0,50' })}</div>`;
     const retirer = `<button type="button" class="btn btn--ghost lv-danger" data-act="t-effacer"${m.busy ? ' disabled' : ''}>Retirer la tournée</button>`;
     return fenetre('Modifier · ' + (t ? t.nom : 'la tournée'), corps, pied('Enregistrer', 'tournee-ok', retirer), true);
+  }
+  // Les codes postaux proposés par TF Buddy pendant la saisie (04/12/2026, lot 4, audit A confort 24) : la route des codes de
+  // l'assistant « Nouvelle tournée » (clients_panel.php) ; un clic remplace le code en cours de frappe.
+  const cpEnCours = v => { const p = String(v || '').split(/[,;\s]+/); return p[p.length - 1] || ''; };
+  function cpsBloc() {
+    const L = st.cps && st.cps.liste ? st.cps.liste : [], f = st.mo && st.mo.f ? st.mo.f : {};
+    const deja = new Set(String(f.postcodes || '').split(/[,;\s]+/).filter(Boolean));
+    return L.filter(c => !deja.has(c.cp) || c.cp === cpEnCours(f.postcodes)).slice(0, 8).map(c => `<button type="button" data-act="cp" data-v="${esc(c.cp)}">${esc(c.cp)}${c.ville ? ' ' + esc(c.ville) : ''}</button>`).join('');
+  }
+  function cpsMaj() { const el = st.el && st.el.querySelector('#lv-cps'); if (el) { el.innerHTML = cpsBloc(); } }
+  let tCps = null;
+  function cpsChercher(v) {
+    clearTimeout(tCps);
+    const q = cpEnCours(v);
+    if (!/^\d{2,4}$/.test(q)) { st.cps = null; cpsMaj(); return; }
+    tCps = setTimeout(() => { lire('/dashboard/clients/tournees/codes', { q }).then(d => { st.cps = { liste: d.ok ? d.codes || [] : [] }; cpsMaj(); }).catch(() => { st.cps = null; cpsMaj(); }); }, 300);
+  }
+  function cpChoisir(cp) {
+    const m = st.mo; if (!m) { return; }
+    const p = String(m.f.postcodes || '').split(/[,;\s]+/).filter(Boolean);
+    if (p.length && /^\d{2,4}$/.test(p[p.length - 1]) && p[p.length - 1] !== cp && cp.startsWith(p[p.length - 1])) { p.pop(); }
+    if (!p.includes(cp)) { p.push(cp); }
+    m.f.postcodes = p.join(', ') + ', '; st.cps = null; rendre();
+    const i = st.el.querySelector('#lv-c-postcodes'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
   function enregistrerTournee() {
     const m = st.mo, f = m.f, err = validerTournee(m);
@@ -525,9 +549,15 @@
   }
 
   /* ── Clients des bureaux ────────────────────────────────────────────────────────────────────────────────────── */
-  function membresVisibles() {
-    const q = st.q.trim().toLowerCase(), fb = +st.fb || 0;
-    return st.D.membres.filter(x => (!fb || x.bureaux.some(y => y.bureau === fb)) && (!q || [x.prenom, x.nom, x.email, x.tel, x.societe].join(' ').toLowerCase().includes(q)));
+  // Les filtres des clients des bureaux (04/12/2026, lot 4, audit A confort 25) : la tournée, le département, et un menu
+  // « ce qui manque » avec ses nombres (livrée ou non, B2B, bloquée, sans téléphone, sans e-mail).
+  const FX = [['livre', 'Livrées au bureau', x => x.livre], ['nonlivre', 'Sans livraison au bureau', x => x.bureaux.length && !x.livre], ['b2b', 'Comptes B2B', x => x.b2b],
+    ['bloque', 'Bloquées', x => x.bloque], ['sanstel', 'Sans téléphone', x => !x.tel], ['sansmail', 'Sans e-mail', x => !x.email]];
+  const tourneesDe = x => { const T = new Set(); x.bureaux.forEach(y => { const b = bDe(y.bureau); (b ? b.liens : []).filter(l => l.actif && l.site).forEach(l => st.D.tournees.forEach(t => { if ((t.sites || []).includes(l.site)) { T.add(t.id); } })); }); return T; };
+  function membresVisibles(sansFx) {
+    const q = st.q.trim().toLowerCase(), fb = +st.fb || 0, fd = +st.fd || 0, ft = +st.ft || 0, fx = !sansFx && FX.find(f => f[0] === st.fx);
+    return st.D.membres.filter(x => (!fb || x.bureaux.some(y => y.bureau === fb && (!fd || y.dep === fd))) && (!q || [x.prenom, x.nom, x.email, x.tel, x.societe].join(' ').toLowerCase().includes(q))
+      && (!ft || tourneesDe(x).has(ft)) && (!fx || fx[2](x)));
   }
   const depNom = id => { const d = id ? st.D.departements.find(x => x.id === id) : null; return d ? d.nom : ''; };
   function pageMembres() {
@@ -537,6 +567,11 @@
     const sansLiv = M.filter(x => x.bureaux.length && !x.livre).length;
     const res = `<div class="ml-res"><b>${nf(M.length)} ${pl(M.length, 'personne', 'personnes')}</b> dans ${nf(nb.size)} ${pl(nb.size, 'bureau', 'bureaux')}${sansLiv ? ' · ' + nf(sansLiv) + ' sans livraison au bureau' : ''}</div>`;
     const fbOpts = [['', 'Tous les bureaux']].concat(D.bureaux.map(b => [b.id, b.nom]));
+    const base = membresVisibles(true);
+    const fxOpts = [['', 'Toutes les personnes']].concat(FX.map(([k, l, f]) => [k, l + ' · ' + nf(base.filter(f).length)]));
+    const ftOpts = [['', 'Toutes les tournées']].concat(D.tournees.map(t => [t.id, t.nom]));
+    const deps = st.fb ? D.departements.filter(d => d.bureau === +st.fb) : [];
+    const sel = (id, opts, v, lib) => `<label class="ml-champ"><select id="${id}" aria-label="${esc(lib)}">${opts.map(([k, l]) => `<option value="${esc(k)}"${String(v) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     const ligne = x => {
       const b0 = x.bureaux[0], b = b0 ? bDe(b0.bureau) : null;
       return `<tr class="row-link" data-act="m-ouvrir" data-id="${x.id}"><td>${esc(nomPersonne(x))}${x.actif ? '' : ' <span class="ml-faible">(inactive)</span>'}<span class="sub">${esc(x.email || x.tel || '')}</span></td>
@@ -546,7 +581,8 @@
     };
     const vus = L.slice(0, st.lim);
     return `<div class="ml-tete"><label class="ml-champ ml-cherche"><input type="search" id="lv-q" placeholder="Nom, e-mail, téléphone" value="${esc(st.q)}" autocomplete="off" aria-label="Chercher une personne"></label>
-        <label class="ml-champ"><select id="lv-fb" aria-label="Bureau">${fbOpts.map(([v, l]) => `<option value="${esc(v)}"${String(st.fb) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><span class="sp"></span>
+        <label class="ml-champ"><select id="lv-fb" aria-label="Bureau">${fbOpts.map(([v, l]) => `<option value="${esc(v)}"${String(st.fb) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        ${deps.length ? sel('lv-fd', [['', 'Tous les départements']].concat(deps.map(d => [d.id, d.nom])), st.fd, 'Département') : ''}${D.tournees.length > 1 ? sel('lv-ft', ftOpts, st.ft, 'Tournée') : ''}${sel('lv-fx', fxOpts, st.fx, 'Filtrer')}<span class="sp"></span>
         <button type="button" class="btn btn--primary" data-act="m-ajouter"${D.bureaux.length ? '' : ' disabled title="Aucun bureau"'}>${SVG(ICO.plus)}Ajouter une personne</button></div>${res}
       <section class="card">${vus.length ? `<div class="table-scroll"><table class="ds-table"><thead><tr><th>Personne</th><th>Bureau</th><th>Département</th><th>Livrée au bureau</th><th>Compte</th></tr></thead><tbody>${vus.map(ligne).join('')}</tbody></table></div>` : `<div class="lv-vide">${M.length ? 'Personne ne correspond.' : 'Aucune personne dans les bureaux. « Ajouter une personne » rattache un client du magasin à un bureau.'}</div>`}
         <div class="pied">${vus.length < L.length ? `${nf(vus.length)} sur ${nf(L.length)} · <button type="button" class="linklike" data-act="m-plus">voir ${nf(Math.min(PAS, L.length - vus.length))} de plus</button> · ` : L.length ? nf(L.length) + ' sur ' + nf(L.length) + ' · ' : ''}un clic : sa fiche (bureau, département, livraison au bureau, compte B2B ou bloqué).</div></section>`;
@@ -567,6 +603,7 @@
     const ajB = [['', 'Ajouter à un bureau…']].concat(st.D.bureaux.filter(b => !x.bureaux.some(y => y.bureau === b.id)).map(b => [b.id, b.nom]));
     const deps = st.D.departements.filter(d => d.bureau === +f.ajBureau);
     const corps = `<div class="lv-form2">${CHAMPS_M.map(([k, l, max]) => champ(k, l, { max, requis: k === 'name', type: k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text' })).join('')}</div>
+      <p class="lv-aide" id="lv-vies">${viesBloc(m)}</p>
       <div class="lv-h">Bureaux</div>${bur ? `<ul class="lv-liste">${bur}</ul>` : '<p class="lv-aide ml-ko">Dans aucun bureau.</p>'}
       ${ajB.length > 1 ? `<div class="lv-ligne">${champ('ajBureau', 'Bureau', { choix: ajB })}${deps.length ? champ('ajDep', 'Département', { choix: [['', 'Aucun']].concat(deps.map(d => [d.id, d.nom])) }) : ''}<button type="button" class="btn btn--sm" data-act="m-bureau"${f.ajBureau && !m.busy ? '' : ' disabled'}>Ajouter</button></div>` : ''}
       <div class="lv-h">Livraison et compte</div>
@@ -575,12 +612,34 @@
       <p class="lv-aide">${x.commandes ? `${nf(x.commandes)} ${pl(x.commandes, 'commande', 'commandes')}, ${fE(x.total)}${x.derniere ? ', la dernière le ' + court(String(x.derniere).slice(0, 10), true) : ''}.` : 'Aucune commande.'} Tout s’enregistre dans TF Buddy.</p>`;
     return fenetre(nomPersonne(x), corps, pied('Enregistrer', 'm-ok'), true);
   }
+  // La TVA de la société vérifiée (04/12/2026, lot 4, audit A confort 25) : TF Buddy puis VIES, par la route de Clients ;
+  // rien n'est écrit, une société trouvée remplit les champs vides de la fiche.
+  function viesBloc(m) {
+    const v = m.vies;
+    if (!String(m.f.tax_number || '').trim()) { return m.f.b2b ? 'Un compte B2B facture la société : son n° de TVA est attendu.' : ''; }
+    if (!v) { return `<button type="button" class="linklike" data-act="m-vies">Vérifier la TVA (VIES)</button>`; }
+    if (v.lecture) { return 'Vérification de la TVA…'; }
+    if (v.err) { return `<span class="ml-ko">${esc(v.err)}</span>`; }
+    return v.trouve ? `<span class="ml-ok">TVA valide${v.nom ? ' : ' + esc(v.nom) : ''}</span>${v.rempli ? ' · les champs vides de la société sont remplis' : ''}` : '<span class="ml-ko">TVA inconnue de VIES : vérifiez le numéro.</span>';
+  }
+  function verifierTva() {
+    const m = st.mo; if (!m || m.type !== 'membre') { return; }
+    m.vies = { lecture: true }; rendre();
+    envoyer('/dashboard/clients/tva', { tva: String(m.f.tax_number || '').trim() }).then(d => {
+      if (st.mo !== m) { return; }
+      const S = d.societe || {}, map = { company_name: S.company_name || S.name, street: S.street, street_number: S.street_number, zip: S.zip, city: S.city };
+      let rempli = false;
+      if (d.trouve) { Object.entries(map).forEach(([k, v]) => { if (v && !String(m.f[k] || '').trim()) { m.f[k] = String(v); rempli = true; } }); }
+      m.vies = { trouve: !!d.trouve, nom: map.company_name || '', rempli }; rendre();
+    }).catch(e => { if (st.mo === m) { m.vies = { err: e.message }; rendre(); } });
+  }
   /** La fiche : les champs changés, puis le compte, puis la livraison au bureau, chacun par sa route. */
   function enregistrerMembre() {
     const m = st.mo, f = m.f, o = m.orig, x = mDe(m.id);
     if (!x) { st.mo = null; rendre(); return; }
     if (!String(f.name || '').trim()) { m.err = 'Le prénom est attendu.'; rendre(); return; }
     if (f.livre && !f.lien) { m.err = 'Choisissez le site où la livrer, ou décochez « Livrée au bureau ».'; rendre(); return; }
+    if (f.b2b && !o.b2b && (!String(f.tax_number || '').trim() || !String(f.company_name || '').trim())) { m.err = 'Un compte B2B facture la société : sa raison sociale et son n° de TVA sont attendus.'; rendre(); return; }
     const champs = {}; CHAMPS_M.forEach(([k]) => { if (String(f[k] || '') !== String(o[k] || '')) { champs[k] = String(f[k] || '').trim(); } });
     const etapes = [];
     if (Object.keys(champs).length) { etapes.push(['membre', { client: m.id, champs }]); }
@@ -606,7 +665,7 @@
   }
 
   /* ── Les fenêtres ───────────────────────────────────────────────────────────────────────────────────────────── */
-  const ouvrir = (type, f, plus) => { st.mo = Object.assign({ type, f: Object.assign({}, f || {}), err: null, busy: false }, plus || {}); st.geo = {}; rendre(); };
+  const ouvrir = (type, f, plus) => { st.mo = Object.assign({ type, f: Object.assign({}, f || {}), err: null, busy: false }, plus || {}); st.geo = {}; st.cps = null; rendre(); };
   function fenetre(titre, corps, pied, large) {
     const m = st.mo;
     return `<div class="confirm lv-fen" data-act="fermer-fond"><div class="confirm__box card${large ? ' lv-fen-l' : ''}" role="dialog" aria-modal="true" aria-label="${esc(titre)}">
@@ -737,6 +796,8 @@
       case 's-client-changer': m.f.client = ''; rendre(); break;
       case 's-client-retirer': m.f.client = ''; m.f.q = ''; rendre(); break;
       case 'geo': geoChoisir(v); break;
+      case 'cp': cpChoisir(v); break;
+      case 'm-vies': verifierTva(); break;
       case 's-ok': { const f = m.f;
         if (!String(f.nom || '').trim()) { m.err = 'Le nom du site est attendu.'; rendre(); break; }
         if (!String(f.adresse || '').trim()) { m.err = 'L’adresse du site est attendue.'; rendre(); break; }
@@ -764,7 +825,8 @@
     if (t.closest('.pcl')) { return; }
     if (t.id === 'lv-date' && ev.type === 'change') { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { st.date = t.value; st.sel = null; charger(); } return; }
     if (t.id === 'lv-q') { st.q = t.value; st.lim = PAS; rendre(); return; }
-    if (t.id === 'lv-fb' && ev.type === 'change') { st.fb = t.value; st.lim = PAS; rendre(); return; }
+    if (t.id === 'lv-fb' && ev.type === 'change') { st.fb = t.value; st.fd = ''; st.lim = PAS; rendre(); return; }
+    if ((t.id === 'lv-fd' || t.id === 'lv-ft' || t.id === 'lv-fx') && ev.type === 'change') { st[t.id.slice(3)] = t.value; st.lim = PAS; rendre(); return; }
     if ((t.id === 'lv-a-site' || t.id === 'lv-a-pos') && ev.type === 'change') { st.ajout[t.id === 'lv-a-site' ? 'site' : 'pos'] = t.value; rendre(); return; }
     if (t.dataset && t.dataset.actChange && ev.type === 'change') {
       const val = +t.value, id = +t.dataset.id;
@@ -783,6 +845,8 @@
     const k = t.dataset.f, val = t.type === 'checkbox' ? t.checked : t.value;
     m.f[k] = val;
     if ((m.type === 'site' || m.type === 'site-ass') && k === 'adresse' && ev.type === 'input') { geoChercher(val); }
+    if (m.type === 'tournee' && k === 'postcodes' && ev.type === 'input') { cpsChercher(val); }
+    if (m.type === 'membre' && (k === 'tax_number' || k === 'b2b')) { if (k === 'tax_number') { m.vies = null; } const el = st.el.querySelector('#lv-vies'); if (el) { el.innerHTML = viesBloc(m); } }
     if (m.type === 'site-ass' && k === 'tournee' && ev.type === 'change') { m.ok = null; m.err = null; rendre(); }
     if ((m.type === 'membre' && k === 'ajBureau') || (m.type === 'membre-ajout' && k === 'bureau')) { if (ev.type === 'change') { if (k === 'ajBureau') { m.f.ajDep = ''; } else { m.f.dep = ''; } rendre(); } }
     if ((m.type === 'membre-ajout' || m.type === 'site') && k === 'q' && ev.type === 'input') { rendre(); }

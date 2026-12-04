@@ -843,7 +843,7 @@ function livTourneesPourCommandes(array $ov, ?array $hub, int $shop, string $dat
         $out[] = ['id' => $t['id'], 'nom' => $t['nom'], 'depart' => $t['depart'] ?: '08:00', 'retour' => $hj && $hj['a'] !== '' ? $plus($hj['a'], 30) : $plus($t['depart'] ?: '08:00', 120),
             'livreur' => $t['livreur'], 'vehicule' => $t['vehicule'], 'jours' => implode('', $t['jours']), 'couleur' => $t['couleur'], 'bureaux' => $B];
     }
-    $manuels = []; $siteDe = []; $bureauDe = []; $aLivrer = [];
+    $manuels = []; $siteDe = []; $bureauDe = []; $aLivrer = []; $candidatsDe = [];
     foreach ($A['affectations'] as $a) {
         if ($a['tournee'] > 0 && $a['commande'] > 0) { $manuels[$a['commande']] = $a['tournee']; if ($a['site']) { $siteDe[$a['commande']] = $a['site']; } }
     }
@@ -851,8 +851,10 @@ function livTourneesPourCommandes(array $ov, ?array $hub, int $shop, string $dat
         $aLivrer[$c['id']] = true;
         $b = $c['bureau'] ?? (count($c['candidats']) === 1 ? $c['candidats'][0]['id'] : null);
         if ($b) { $bureauDe[$c['id']] = $b; }
+        // Plusieurs bureaux possibles (`office_candidates`, 04/12/2026, lot 4, audit A gênant 5) : le magasin choisit le site.
+        elseif (count($c['candidats']) > 1) { $candidatsDe[$c['id']] = array_values(array_filter($c['candidats'], static fn ($x) => $x['id'] > 0)); }
     }
-    return ['tournees' => $out, 'manuels' => $manuels, 'siteDe' => $siteDe, 'bureauDe' => $bureauDe, 'aLivrer' => $aLivrer];
+    return ['tournees' => $out, 'manuels' => $manuels, 'siteDe' => $siteDe, 'bureauDe' => $bureauDe, 'aLivrer' => $aLivrer, 'candidatsDe' => $candidatsDe];
 }
 
 /**

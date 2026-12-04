@@ -85,6 +85,10 @@ function bancLivJour(array $E, string $date): array
         $O[] = ['id' => $id, 'id_client' => 1001 + $k, 'client_name' => ['Marie Dupont', 'Thomas Peeters'][$k], 'pick_up_datetime' => $date . ' 12:00:00', 'office_id' => $bureau, 'eligible_site_ids' => [$site],
             'office_candidates' => [['id' => $bureau, 'name' => '', 'site_ids' => [$site]]]];
     }
+    // Une commande que TF Buddy ne sait pas placer seul : deux bureaux possibles (lot 4, 04/12/2026, office_candidates).
+    // La commande de 10:00 de preparation_sim.php (même id), pour qu'elle se voie dans Commandes.
+    $O[] = ['id' => ((int) substr($date, 5, 2) * 100 + (int) substr($date, 8, 2)) * 100 + 3, 'id_client' => 1003, 'client_name' => 'Bureau d’études Lambot', 'pick_up_datetime' => $date . ' 12:00:00', 'office_id' => null, 'eligible_site_ids' => [5, 6],
+        'office_candidates' => [['id' => 40, 'name' => 'Lunchroom HA', 'site_ids' => [5]], ['id' => 41, 'name' => 'Bureau d’études', 'site_ids' => [6]]]];
     // Les affectations écrites au banc (delivery-assignments) remplacent celles du calcul.
     foreach ($E['affect'][$date] ?? [] as $cmd => [$route, $site]) {
         $A = array_values(array_filter($A, static fn ($a) => (int) $a['id_order'] !== (int) $cmd));

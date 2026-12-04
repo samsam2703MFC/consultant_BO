@@ -77,6 +77,14 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         }
         return [200, ['success' => true, 'data' => $H]];
     }
+    // Les vendeurs du jour : première et dernière vente (04/12/2026, lot 4, audit A confort 26).
+    if (preg_match('#^/shops/3/statistics/sales/employees/(\d{4}-\d{2}-\d{2})$#', $chem, $mm)) {
+        $d = $mm[1];
+        return [200, ['success' => true, 'data' => [
+            ['id_employee' => 57, 'display_name' => 'Julie', 'total_receipt_value' => 612.4, 'transactions_qty' => 71, 'first_sale_time' => $d . ' 07:02:00', 'last_sale_time' => $d . ' 11:48:00', 'money_per_hour' => 14.2],
+            ['id_employee' => 58, 'display_name' => 'Nadia', 'total_receipt_value' => 840.1, 'transactions_qty' => 88, 'first_sale_time' => $d . ' 10:55:00', 'last_sale_time' => $d . ' 15:21:00', 'money_per_hour' => 14.2],
+            ['id_employee' => 59, 'display_name' => 'Sarah', 'total_receipt_value' => 301.7, 'transactions_qty' => 33, 'first_sale_time' => $d . ' 14:40:00', 'last_sale_time' => $d . ' 18:56:00', 'money_per_hour' => 14.2]]]];
+    }
     if ($chem === '/shops/3/statistics/monthly-summary') {
         $mo = (string) ($Q['date_from'] ?? date('Y-m'));
         return [200, ['success' => true, 'data' => [['month' => $mo] + bancRptResume($mo, 26.0)]]];

@@ -76,6 +76,8 @@ function prpLigne(array $p): array
         'quantite' => prpN($p['quantity'] ?? null) ?? 0.0, 'piece' => $piece, 'poids' => is_numeric($p['weight_grams'] ?? null) ? (int) round((float) $p['weight_grams']) : null,
         'options' => $opt, 'note' => pclTexte($p['note'] ?? '') ?: null, 'prix' => prpN($p['unit_gross_price'] ?? null), 'remise' => prpN($p['item_discount_value'] ?? null) ?? 0.0,
         'montant' => prpN($p['total_gross_value_after_discount'] ?? null), 'tva' => prpN($p['item_tax_perc'] ?? null),
+        // La TVA de la ligne en euros (04/12/2026, lot 4, audit A confort 22).
+        'tvaMontant' => prpN($p['total_tax_value_after_discount'] ?? null),
         // Ce que TF Buddy a écrit sur la ligne, renvoyé tel quel en la modifiant (04/12/2026, E3) : jamais montré.
         'portionType' => pclTexte($p['product_portion_type'] ?? '') ?: null, 'poidsBrut' => is_numeric($p['weight'] ?? null) ? (float) $p['weight'] : null];
 }
@@ -83,7 +85,7 @@ function prpLigne(array $p): array
 /** Le nom d'une portion de TF Buddy, en français. */
 function prpPortion(string $t): string
 {
-    return ['ONE_HALF' => '1/2', 'ONE_QUARTER' => '1/4', 'ONE_THIRD' => '1/3', 'ONE_SIXTH' => '1/6', 'ONE_EIGHTH' => '1/8', 'WHOLE' => 'entier', 'WEIGHT' => 'au poids',
+    return ['ONE_HALF' => '1/2', 'ONE_QUARTER' => '1/4', 'ONE_THIRD' => '1/3', 'ONE_SIXTH' => '1/6', 'ONE_EIGHTH' => '1/8', 'THREE_QUARTERS' => '3/4', 'TWO_THIRDS' => '2/3', 'WHOLE' => 'entier', 'WEIGHT' => 'au poids',
         'SLICE' => 'part', 'PIECE' => 'pièce'][strtoupper($t)] ?? $t;
 }
 
@@ -117,6 +119,12 @@ function prpCommande(array $o, int $shop, ?string $now = null): ?array
     $ticket = (int) ($d['transaction']['id'] ?? $o['id_transaction'] ?? 0) ?: null;
     $L = array_values(array_map('prpLigne', array_filter((array) ($o['products'] ?? []), 'is_array')));
     $montant = prpN($o['total_value'] ?? null) ?? round(array_sum(array_map(static fn ($l) => $l['montant'] ?? 0, $L)), 2);
+    // Ce que le détail du panel montre en plus (04/12/2026, lot 4, audit A confort 22) : le payeur (e-mail, adresse), la
+    // source d'achat, le n° du ticket, les totaux et la remise (sa source, le bon d'achat). Des textes et des nombres.
+    $py = is_array($d['payer'] ?? null) ? $d['payer'] : [];
+    $tt = is_array($d['totals'] ?? null) ? $d['totals'] : [];
+    $rm = is_array($d['discount'] ?? null) ? $d['discount'] : [];
+    $srcRemise = ['office_offer' => 'offre du bureau', 'voucher' => 'bon d’achat', 'personal' => 'remise personnelle', 'personal_discount' => 'remise personnelle', 'b2b' => 'remise B2B', 'b2b_web_discount' => 'remise B2B'];
     return ['id' => $id, 'statut' => $st, 'etat' => $E['etat'], 'etatTexte' => $E['texte'], 'ton' => $E['ton'], 'aPreparer' => $E['aPreparer'], 'retard' => $E['retard'], 'canal' => $canal, 'ref' => pclTexte($o['webshop_reference'] ?? '') ?: null,
         'client' => pclTexte($cu['name'] ?? '') ?: (pclTexte($o['client_name'] ?? '') ?: 'client sans nom'), 'clientId' => (int) ($o['id_client'] ?? 0) ?: null,
         'payeur' => $payeur, 'tva' => $payeur !== null ? (pclTexte($d['payer']['tax_number'] ?? '') ?: null) : null,
@@ -127,6 +135,11 @@ function prpCommande(array $o, int $shop, ?string $now = null): ?array
         'facture' => (int) ($d['invoice']['id'] ?? 0) ?: null, 'bon' => pclTexte($d['po_number'] ?? $o['po_hash'] ?? '') ?: null,
         'commentaire' => pclTexte($o['comment'] ?? '') ?: null, 'cree' => prpRetrait($d['created_at'] ?? null),
         'contact' => ['email' => pclTexte($cu['email'] ?? '') ?: null, 'tel' => pclTexte($cu['phone'] ?? '') ?: null, 'adresse' => prpAdresse($cu['address'] ?? null)],
+        'payeurContact' => $payeur !== null ? ['email' => pclTexte($py['email'] ?? '') ?: null, 'adresse' => prpAdresse($py['address'] ?? null)] : null,
+        'source' => ['standard' => 'commande ordinaire', 'office_catalog' => 'catalogue du bureau', 'office_offer' => 'offre du bureau'][pclTexte($ctx['mode'] ?? '')] ?? null,
+        'ticketN' => pclTexte($d['transaction']['ticket_key'] ?? '') ?: null,
+        'totaux' => ['net' => prpN($tt['net'] ?? null), 'tva' => prpN($tt['tax'] ?? null), 'remise' => prpN($tt['discount'] ?? null),
+            'remiseSource' => $srcRemise[strtolower(pclTexte($rm['source'] ?? ''))] ?? null, 'bonAchat' => pclTexte($rm['voucher_code'] ?? '') ?: null],
         'livraison' => ['mode' => $mode === 'delivery' ? 'livraison' : ($mode === 'collect' ? 'retrait' : null), 'creneau' => pclTexte($d['fulfilment']['slot_label'] ?? '') ?: null,
             'adresse' => prpAdresse($d['fulfilment']['address'] ?? null)],
         'lignes' => $L, 'modifiable' => $canal === 'magasin' && in_array($st, [1, 5], true) && $E['aPreparer']];
