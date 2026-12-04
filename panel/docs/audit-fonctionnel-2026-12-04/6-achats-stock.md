@@ -191,7 +191,7 @@ effacées.
 
 ## Bilan des verdicts
 
-83 points : **59 pareil**, **16 différent** (dont 5 voulus), **4 manquant**, **4 cassé**.
+79 points : **56 pareil**, **15 différent** (dont 4 voulus), **4 manquant**, **4 cassé**.
 
 ## À corriger
 
