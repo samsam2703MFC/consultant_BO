@@ -283,10 +283,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
   gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
   par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`
-  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, 100) ÷ `boutique.coef` (2) = coût réel
-  au plus ; un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux.
-  Ces conversations ne comptent ni dans le plafond du PDG ni dans ceux des personnes. ElevenLabs n'est pas compté au
-  budget. Test : `php trooper/tests/boutiques.php`.
+  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, **500**) ÷ `boutique.coef` (**5**) =
+  coût réel au plus, 100 € (04/12/2026, Sam : « mettre le plafond à 500 euros par mois (en vrai à 100 euros par mois) ») ;
+  un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux, et la
+  colonne « Dont pub ». Le budget couvre ses conversations, **la pub de ses posts et la rédaction de « Avec Trooper »**
+  (Sam : « qui reprend les posts + les tokens de Trooper ») : table `ai_tro_btq_depenses` (schéma 10 : `client`,
+  `boutique`, `ref` unique par client, `genre` pub | ia, `reel`, `statut` engage | rendu). Opérations de l'entrée de
+  serveur à serveur, pour le module Social : `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
+  2 · Coup de pouce, la moitié d'une semaine du reste du mois, 3 jours, 8 km ; 3 · Temps fort, la semaine entière,
+  7 jours, 15 km ; montrés arrondis à 5 € en dessous, 1 € réel par jour au moins, `jours_max` borné par la fin de la
+  promotion ; le réel accompagne chaque option pour le module Social, jamais pour l'écran), `pub_engager {ref, montre,
+  libelle}` (à la programmation du post ; au-delà de ce qui reste : 402 ; la même `ref` ne se compte pas deux fois),
+  `pub_liberer {ref}` (post retiré, refusé ou pas parti, pub refusée par Meta : le montant revient), `conso {ref, modele,
+  usage, libelle}` (les textes de « Avec Trooper », comptés au prix de Troop), `budget`. Le module Social crée la pub
+  lui-même (`api/social/src/pubposts.php` du dépôt marketing). Ces conversations ne comptent ni dans le plafond du PDG ni
+  dans ceux des personnes. ElevenLabs n'est pas compté au budget. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
