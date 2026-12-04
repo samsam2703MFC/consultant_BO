@@ -114,5 +114,13 @@ $check(!is_file($root . '/App/Views/alias/material.twig') && !is_file($root . '/
     'A-17 / A-45 / A-52 : un gabarit, titre propre au rodzaj, plus de « Wczytaj », colspan juste, champ alias nommé');
 $check(str_contains($src('public/assets/js/modules/alias-editor.js'), "langSelect.addEventListener('change', reload)"), 'A-45 : la liste se recharge au changement de langue ou de type');
 
+// --- A-21 / A-22 : réclamation dépliée sans champs répétés, un seul jeu d'actions aux mêmes verbes.
+$cv = $src('App/Views/client/complaint/overview.view.php');
+$body = substr($cv, (int) strpos($cv, 'accordion-body'), 6000);
+$check(!str_contains($cv, 'Szczegóły reklamacji') && !str_contains($body, 'Ilość reklamowana') && !str_contains($body, 'Żądany sposób') && str_contains($body, 'Numer faktury') && str_contains($body, 'Data zgłoszenia'),
+    'A-21 : le corps ne répète plus les champs de l\'en-tête (facture, dates, commentaire, pièces jointes seulement)');
+$check(!str_contains($cv, 'openResolveModal') && !str_contains($cv, 'Przyjmij do weryfikacji') && !str_contains($cv, 'Odrzuć reklamację') && substr_count($cv, 'data-quick="accept"') === 1
+    && str_contains($cv, 'Uznaj, przekaż do weryfikacji albo odrzuć'), 'A-22 : une seule barre d\'actions (Uznaj, Do weryfikacji, Odrzuć), sous-titre aux mêmes verbes');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
