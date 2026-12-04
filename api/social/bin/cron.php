@@ -22,7 +22,8 @@ if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) { exit(0); }
 try {
     socInstall();
     $r = match ($tache) {
-        'queue' => ['publies' => count(socRunQueue())],
+        // La file de publication, puis les pubs des posts de « Avec Trooper » (src/pubposts.php) : lancées à la publication, ou rendues.
+        'queue' => ['publies' => count(socRunQueue())] + socPubPostsSuivre(),
         'repost' => socRepostGuet(),
         'sync'  => ['campagnes' => Meta::configured() ? socCampagnesMetaImporter(false)['total'] : 0, 'ads' => socAdsSync(), 'leads' => socLeadsSync(), 'results' => socResultsSync(), 'instagram' => socIgMediaSync(), 'commentaires' => socDarkCommentsSync(), 'pages' => socCommentairesSync()['lus'], 'messages' => socMessagesSync()['lus'], 'googleAuto' => socGoogleSynchroAuto(), 'google' => socGoogleAvisSync()['lus'], 'googleFiches' => socGbpAvisSync()['lus'], 'classes' => socCommentairesAnalyser()['classes'], 'bilan' => count(socBilan(true)['lignes']),
             // Le mois, le trimestre et l'année : recalculés seulement quand leur garde est passée.
@@ -32,7 +33,7 @@ try {
         'audit' => socAuditRun(),
         default => throw new InvalidArgumentException('tâche inconnue : ' . $tache . ' (queue | repost | sync | conn | ids | audit)'),
     };
-    if (!in_array($tache, ['queue', 'repost'], true) || ($r['publies'] ?? 0) > 0 || ($r['nouveaux'] ?? 0) > 0 || !empty($r['erreur'])) {
+    if (!in_array($tache, ['queue', 'repost'], true) || ($r['publies'] ?? 0) > 0 || ($r['lancees'] ?? 0) > 0 || ($r['rendues'] ?? 0) > 0 || ($r['nouveaux'] ?? 0) > 0 || !empty($r['erreur'])) {
         echo date('Y-m-d H:i:s') . ' ' . $tache . ' ' . json_encode($r, JSON_UNESCAPED_UNICODE) . "\n";
     }
 } catch (Throwable $e) {

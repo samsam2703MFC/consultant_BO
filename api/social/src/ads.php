@@ -125,6 +125,8 @@ function socAdLangues(array $w, array $shop): array
 {
     $choix = (string) ($w['lang'] ?? 'shop');
     if ($choix === 'fr' || $choix === 'nl') { return [[$choix, true]]; }
+    // La pub d'un post déjà publié (src/pubposts.php) : un seul ad set, sans ciblage de langue (le post porte les siennes).
+    if ($choix === 'sans') { return [[(string) (($shop['langs'] ?? [])[0] ?? 'fr'), false]]; }
     if ($choix === 'both') {
         $ordre = array_values(array_intersect((array) ($shop['langs'] ?? []), ['fr', 'nl']));
         return array_map(static fn ($L) => [$L, true], array_values(array_unique(array_merge($ordre, ['fr', 'nl']))));

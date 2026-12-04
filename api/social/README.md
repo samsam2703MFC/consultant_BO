@@ -813,6 +813,13 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   réseau, les gabarits chiffre) et l'affiche A4. Le post part par `POST /franchise/posts` avec `fp-trooper` : toutes les
   règles ci-dessus, un texte par date pour une série. Routes : `docs/API_REGISTRY.md` §16 ; Troop lit les liens par
   `GET /integration/liens`.
+- **Le budget pub de Trooper** (04/12/2026, `src/pubposts.php`, table `mar_sa_pub_post`) : à l'étape « Quand », Trooper
+  propose trois budgets (« Sans pub » et deux pubs calculées par Troop selon ce qui reste du budget du mois de la
+  boutique : 500 € montrés, 100 € réels, pub et jetons de Trooper compris). L'estimation de chaque budget est celle de
+  Meta pour la boutique. Le montant est engagé chez Troop à la programmation ; le cron lance la pub (Notoriété, compte
+  publicitaire du réseau, rayon autour de la boutique, Facebook seul) quand le post est publié, au taux de la BCE dans
+  la devise du compte, et rend le budget si le post ne part pas ou si Meta refuse la pub. Fermé dans un espace ouvert
+  sans l'ERP (lien libre : n'importe qui dépenserait l'argent du réseau).
 
 ## Transport dans l'ERP
 

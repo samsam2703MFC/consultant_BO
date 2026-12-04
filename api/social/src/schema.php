@@ -27,6 +27,8 @@ declare(strict_types=1);
  *                        `ig_media_id`, liens) ;
  *  - mar_sa_commentaire : les commentaires des Pages, de l'Instagram et des dark posts, et les avis Google, classés vert / orange / rouge ;
  *  - mar_sa_boost_demande : les publications que les boutiques proposent au réseau de booster (src/boost.php) ;
+ *  - mar_sa_pub_post   : la pub d'un post de « Avec Trooper », dans le budget du mois de la boutique tenu par Troop
+ *                        (engagée, lancée chez Meta, ou rendue ; src/pubposts.php) ;
  *  - mar_sa_conversation, mar_sa_message : les messages privés Instagram, leur attribution à une boutique (src/messages.php) ;
  *  - mar_sa_modele_franchise : les modèles de post ouverts aux franchisés (espace /social_franchisee) ;
  *  - mar_sa_resultat   : résultats Meta + ventes par campagne et boutique ;
@@ -282,6 +284,14 @@ function socInstall(): void
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_repost_cible (source_id VARCHAR(80) NOT NULL, shop_id VARCHAR(16) NOT NULL, etat VARCHAR(14) NOT NULL,'
         . 'propose_le DATETIME NOT NULL, limite_le DATETIME NULL, prevue_le DATETIME NULL, repondu_le DATETIME NULL, par VARCHAR(120) NULL,'
         . 'motif VARCHAR(500) NULL, PRIMARY KEY (source_id, shop_id), KEY idx_etat (etat, limite_le), KEY idx_shop (shop_id, etat))' . $t);
+
+    // La pub d'un post de « Avec Trooper » (src/pubposts.php) : le budget choisi (montré et réel), engagé chez Troop à la
+    // programmation, puis lancé chez Meta à la publication (la pub du module `ad_id`), ou rendu (statut, motif).
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_post (id INT AUTO_INCREMENT PRIMARY KEY, post_id VARCHAR(64) NOT NULL, shop_id VARCHAR(16) NOT NULL,'
+        . 'option_n TINYINT NOT NULL, nom VARCHAR(40) NOT NULL, montre DECIMAL(10,2) NOT NULL, reel DECIMAL(10,2) NOT NULL, jours TINYINT NOT NULL,'
+        . 'rayon SMALLINT NOT NULL, devise VARCHAR(3) NULL, taux DECIMAL(12,6) NULL, montant_compte DECIMAL(12,2) NULL,'
+        . 'statut VARCHAR(10) NOT NULL DEFAULT \'engagee\', ad_id VARCHAR(64) NULL, erreur VARCHAR(500) NULL, par VARCHAR(120) NULL,'
+        . 'cree_le DATETIME NOT NULL, maj_le DATETIME NOT NULL, UNIQUE KEY uq_post (post_id), KEY idx_statut (statut, cree_le), KEY idx_shop (shop_id, cree_le))' . $t);
 
     // Le brouillon de l'assistant « Nouvelle publicité », un par personne (src/pubassistant.php).
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_brouillon (utilisateur VARCHAR(160) PRIMARY KEY, etape TINYINT NOT NULL DEFAULT 1,'

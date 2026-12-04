@@ -20,6 +20,8 @@ declare(strict_types=1);
  *                                          un texte différent par date (`n`, `dates`) ; `produits` : ceux qu'il a cochés
  *   POST /franchise/trooper/lien {url}     un lien Instagram ou Facebook partagé : lu, analysé, une proposition « à sa
  *                                          manière » (jamais son texte, jamais sa photo) ; `note` : ce qui lui plaît
+ *   GET  /franchise/trooper/pub?jours=     les budgets pub qu'il propose pour le post (src/pubposts.php : 1 · sans pub, 2, 3 ;
+ *                                          le budget du mois de la boutique, tenu par Troop, paie aussi ses textes)
  *   GET  /integration/liens?url=           le même lien pour Troop (jeton de service, ou jeton de Trooper)
  *
  * Les sources, lues dans les API, jamais en base : les gammes de saison de la boutique (périodes de disponibilité de
@@ -63,13 +65,14 @@ function socTrModele(): ?array
 /* --- routes ------------------------------------------------------------------------------- */
 
 /** Les routes de Trooper dans l'espace franchisé (la session de la boutique est déjà exigée par sfRoute). */
-function socTrFranchiseRoute(string $method, string $path, string $shop): ?array
+function socTrFranchiseRoute(string $method, string $path, string $shop, array $session = []): ?array
 {
     if ($path !== '/franchise/trooper' && !str_starts_with($path, '/franchise/trooper/')) { return null; }
     if (socTrModele() === null) { throw new HttpError(403, 'Trooper n’est pas ouvert par le réseau dans votre espace.'); }
     if ($method === 'GET' && $path === '/franchise/trooper') { return [200, socTrPropositions($shop, !empty($_GET['relire']))]; }
     if ($method === 'POST' && $path === '/franchise/trooper/textes') { return [200, socTrTextes($shop, body())]; }
     if ($method === 'POST' && $path === '/franchise/trooper/lien') { return [200, socTrLienBoutique($shop, body())]; }
+    if ($method === 'GET' && $path === '/franchise/trooper/pub') { return [200, socPpOptions($shop, $session, $_GET['jours'] ?? null)]; }
     throw new HttpError(404, 'route inconnue');
 }
 
@@ -430,6 +433,8 @@ function socTrTextes(string $shop, array $b): array
     $parDate = $n > 1 ? socTrRotation((array) ($p['produits'] ?? []), $n) : [];
     $repli = socTrTextesRepli($p, $s, $langs, $vlangs, $n);
     if (!SocIa::configured()) { return $repli + ['ia' => false, 'motif' => 'Rédaction IA non configurée par le réseau : textes simples.']; }
+    // Ses textes sont payés par le budget du mois de la boutique (Troop) : épuisé, des textes simples jusqu'au 1er.
+    if (socPpEpuise($shop) === true) { return $repli + ['ia' => false, 'motif' => 'Le budget du mois de Trooper est épuisé pour votre boutique : textes simples jusqu’au 1er.']; }
     $ch = socCharte();
     $str = static fn (int $max) => ['type' => 'string', 'maxLength' => $max];
     $parLangue = static fn (array $item) => ['type' => 'object', 'additionalProperties' => false, 'required' => $langs, 'properties' => array_fill_keys($langs, $item)];
@@ -454,6 +459,7 @@ function socTrTextes(string $shop, array $b): array
         . 'serieVisuel : ' . ($n > 1 ? 'pour chaque date, dans l’ordre, les textes du visuel de son post (même forme que visuel), pour le produit mis en avant ce jour-là : ' . $n . ' par langue, tous différents' : 'des listes vides') . '.';
     try {
         $j = SocIa::json($system, socTrFaits($p, $s, $dates, $gabarit, $parDate), $schema, $n > 1 ? 12000 : 6000, 'medium');
+        socPpConso($shop, 'Avec Trooper · textes « ' . mb_substr((string) ($p['titre'] ?? ''), 0, 80) . ' »');
     } catch (Throwable $e) {
         return $repli + ['ia' => false, 'motif' => 'Rédaction IA indisponible (' . $e->getMessage() . ') : textes simples.'];
     }
@@ -768,6 +774,7 @@ function socTrLienBoutique(string $shop, array $b): array
         $l = ['url' => $u['url'], 'reseau' => $u['reseau'], 'genre' => $u['genre'], 'auteur' => '', 'texte' => '', 'image' => null, 'titre' => '', 'lu' => 'rien'];
     }
     $a = socTrLienAnalyser($l, $note);
+    if ($a['analyse'] !== null) { socPpConso($shop, 'Avec Trooper · lien analysé'); }
     $cat = sfCatalogueBrut($shop);
     $cite = mb_strtolower($l['texte'] . ' ' . $note . ' ' . ($a['analyse']['sujet'] ?? '') . ' ' . ($a['analyse']['idee'] ?? ''));
     $ps = [];

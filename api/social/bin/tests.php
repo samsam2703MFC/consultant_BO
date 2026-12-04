@@ -3274,6 +3274,182 @@ socItemPut('ftemplates', array_merge($tplT, ['active' => false]));
 [$c9] = $fr('GET', '/franchise/trooper');
 check('Trooper fermé par le réseau : ses routes répondent 403, son modèle n’est plus ouvert', $c9 === 403 && $refusT(['time' => '15:00'], 'pas (ou plus) ouvert'));
 socItemPut('ftemplates', $tplT);
+// La pub des posts de « Avec Trooper » (src/pubposts.php). 04/12/2026, Sam : « A, montants calculés par Trooper, plafond 100 €, en euros,
+// qui reprend les posts + les tokens de Trooper », puis « mettre le plafond à 500 euros par mois (en vrai à 100 euros par mois) ».
+echo "  la pub des posts de Trooper\n";
+$ppTroop = []; $ppReste = 100.0; $ppEngagees = []; $ppEpuise = false;
+TroopCm::$transport = static function (array $c) use (&$ppTroop, &$ppReste, &$ppEngagees, &$ppEpuise): array {
+    $ppTroop[] = $c;
+    $budget = ['mois' => date('Y-m'), 'budget' => 500, 'depense' => round((100 - $ppReste) * 5, 2), 'pct' => (int) round(100 - $ppReste), 'epuise' => $ppEpuise];
+    $jm = (int) ($c['jours_max'] ?? 7);
+    switch ($c['op']) {
+        case 'pub_budgets':
+            return [200, ['options' => [['n' => 1, 'nom' => 'Sans pub', 'montre' => 0, 'reel' => 0, 'jours' => 0, 'rayon' => 0],
+                ['n' => 2, 'nom' => 'Coup de pouce', 'montre' => 15, 'reel' => 3, 'jours' => min(3, $jm), 'rayon' => 8],
+                ['n' => 3, 'nom' => 'Temps fort', 'montre' => 40, 'reel' => 8, 'jours' => min(7, $jm), 'rayon' => 15]], 'conseil' => 2, 'budget' => $budget]];
+        case 'pub_engager':
+            if (isset($ppEngagees[$c['ref']])) { return [200, ['reel' => $ppEngagees[$c['ref']], 'deja' => true, 'budget' => $budget]]; }
+            $reel = (float) $c['montre'] / 5;
+            if ($reel > $ppReste) { return [402, ['erreur' => 'Le budget du mois de ta boutique ne couvre plus cette pub. Choisis un budget plus petit, ou publie sans pub.']]; }
+            $ppReste -= $reel; $ppEngagees[$c['ref']] = $reel;
+            return [200, ['reel' => $reel, 'deja' => false, 'budget' => $budget]];
+        case 'pub_liberer':
+            $rendu = isset($ppEngagees[$c['ref']]);
+            if ($rendu) { $ppReste += $ppEngagees[$c['ref']]; unset($ppEngagees[$c['ref']]); }
+            return [200, ['rendu' => $rendu, 'budget' => $budget]];
+        case 'conso': case 'budget': return [200, ['budget' => $budget]];
+    }
+    return [500, ['erreur' => 'op ?']];
+};
+$actPP = socPpCompte();
+$ppMeta = [];
+$GLOBALS['PP_REFUS'] = false;
+Meta::$transport = static function (string $m, string $url, array $p) use ($metaT, &$ppMeta, $actPP): array {
+    $path = preg_replace('#^https://graph\.facebook\.com/v[\d.]+/#', '', $url);
+    if ($actPP !== '' && str_starts_with($path, $actPP)) {
+        $ppMeta[] = [$m, $path, $p];
+        if ($m === 'GET' && $path === $actPP) { return [200, ['id' => $actPP, 'currency' => 'PLN']]; }
+        if ($m === 'GET' && $path === $actPP . '/delivery_estimate') {
+            return [200, ['data' => [['estimate_mau_upper_bound' => 9000, 'daily_outcomes_curve' => [['spend' => 0, 'reach' => 0, 'actions' => 0],
+                ['spend' => 1000, 'reach' => 1000, 'actions' => 1000], ['spend' => 5000, 'reach' => 3000, 'actions' => 3000]]]]]];
+        }
+        if ($m === 'POST' && str_ends_with($path, '/adsets') && $GLOBALS['PP_REFUS']) { return [400, ['error' => ['code' => 100, 'message' => 'Budget trop faible pour cette durée']]]; }
+        if ($m === 'POST' && preg_match('#/(campaigns|adsets|adcreatives|ads)$#', $path, $mm)) { return [200, ['id' => 'pp' . $mm[1] . count($ppMeta)]]; }
+    }
+    if ($m === 'GET' && str_starts_with($path, 'ppadcreatives')) { $ppMeta[] = [$m, $path, $p]; return [200, ['effective_object_story_id' => '111_777']]; }
+    return $metaT($m, $url, $p);
+};
+SocPpBce::$transport = static fn (): string => "<gesmes:Envelope><Cube><Cube time='2026-12-04'><Cube currency='USD' rate='1.0512'/><Cube currency='PLN' rate='4.25'/></Cube></Cube></gesmes:Envelope>";
+foreach (['taux_bce', 'pub_post_devise', 'pub_post_estimations'] as $k) { socSettingPut($k, null, false); }
+check('pub : Meta configuré et compte publicitaire du réseau renseigné pour la recette', Meta::configured() && $actPP !== '', $actPP);
+
+[$code, $po] = $fr('GET', '/franchise/trooper/pub', [], ['jours' => '5']);
+$pb = $ppTroop[0] ?? [];
+check('pub : trois budgets de Trooper (montrés), jours bornés par l’écran, rayon, conseil 2, budget du mois montré (500 €)', $code === 200
+    && array_column($po['options'] ?? [], 'montant') === [0.0, 15.0, 40.0] && array_column($po['options'], 'jours') === [0, 3, 5] && array_column($po['options'], 'rayon') === [0, 8, 15]
+    && $po['conseil'] === 2 && $po['ouvert'] === true && $po['raison'] === null && $po['budget']['montant'] == 500
+    && ($pb['op'] ?? '') === 'pub_budgets' && ($pb['jours_max'] ?? 0) === 5 && ($pb['boutique']['id'] ?? '') === '4' && ($pb['client'] ?? '') === 'atelier-by', json_encode([$code, $po, $pb]));
+check('pub : la portée que Meta estime (courbe du compte du réseau, au montant converti en złotys au cours de la BCE, par jour), jamais le réel', 
+    array_column($po['options'], 'portee') === [null, 1275, 3400] && !str_contains(json_encode($po), 'reel')
+    && count(array_filter($ppMeta, static fn ($x) => str_ends_with($x[1], '/delivery_estimate') && ($x[2]['optimization_goal'] ?? '') === 'REACH')) === 2
+    && (socSetting('taux_bce')['taux']['PLN'] ?? 0) == 4.25, json_encode([$po['options'], $ppMeta]));
+$nEst = count($ppMeta);
+$fr('GET', '/franchise/trooper/pub', [], ['jours' => '5']);
+check('pub : l’estimation de Meta est gardée (6 h), la devise aussi', count($ppMeta) === $nEst, json_encode(array_slice($ppMeta, $nEst)));
+
+sfSessionOuvrir(['4'], 'Gérant · Halle', 'libre');
+[$code, $pl] = $fr('GET', '/franchise/trooper/pub');
+[$c403, $e403] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '16:00', 'pub' => ['n' => 2, 'montant' => 15]]));
+check('pub : espace ouvert sans l’ERP — budgets montrés, mais fermés (et pourquoi) ; programmer avec une pub : 403', $code === 200 && $pl['ouvert'] === false
+    && str_contains((string) $pl['raison'], 'ERP') && $pl['conseil'] === 1 && array_column($pl['options'], 'portee') === [null, null, null]
+    && $c403 === 403 && str_contains((string) $e403['error'], 'ERP'), json_encode([$pl, $e403]));
+sfSessionOuvrir(['4'], 'Test Trooper', 'code');
+
+$nPosts = count(socItems('posts'));
+$nTroop = count($ppTroop);
+check('pub : refusée pour une série, sans Facebook, en story seule ; un montant qui a changé : 409', 
+    $refusT(['time' => '16:00', 'recurrence' => ['freq' => 'semaine', 'n' => 2], 'textes' => array_slice($textesSerie, 0, 2), 'pub' => ['n' => 2]], 'un seul post')
+    && $refusT(['time' => '16:00', 'fb' => false, 'ig' => true, 'pub' => ['n' => 2]], 'cochez Facebook')
+    && $refusT(['time' => '16:00', 'format' => 'story', 'visual' => $visStory, 'pub' => ['n' => 2]], 'story seule')
+    && $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '16:00', 'pub' => ['n' => 2, 'montant' => 20]]))[0] === 409
+    && count(socItems('posts')) === $nPosts && !array_filter(array_slice($ppTroop, $nTroop), static fn ($x) => $x['op'] === 'pub_engager'), json_encode(array_slice($ppTroop, $nTroop)));
+
+[$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '16:00', 'pub' => ['n' => 2, 'montant' => 15, 'jours' => 5]]));
+$ppId = (string) ($b['post']['id'] ?? '');
+$ppL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$ppId]);
+$eng = array_values(array_filter($ppTroop, static fn ($x) => $x['op'] === 'pub_engager'));
+check('pub : programmée avec le post, engagée chez Troop (la référence du post, le montant montré), gardée ici (le réel du serveur) ; l’écran ne voit que le montré',
+    $code === 200 && ($b['post']['pub']['nom'] ?? '') === 'Coup de pouce' && $b['post']['pub']['montant'] == 15 && $b['post']['pub']['statut'] === 'engagee'
+    && !str_contains(json_encode($b), 'reel') && ($eng[0]['ref'] ?? '') === 'pub.' . $ppId && $eng[0]['montre'] == 15
+    && $ppL !== null && (float) $ppL['reel'] === 3.0 && (int) $ppL['jours'] === 3 && (int) $ppL['rayon'] === 8 && $ppL['statut'] === 'engagee' && $ppReste == 97.0
+    && (socItem('posts', $ppId)['pub']['montant'] ?? 0) == 15, json_encode([$code, $b['post']['pub'] ?? $b, $eng, $ppL]));
+$ppReste = 2.0;
+[$c402, $e402] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '16:30', 'pub' => ['n' => 3, 'montant' => 40]]));
+check('pub : au-delà de ce qui reste du budget du mois, 402 (le message de Troop) et rien n’est programmé', $c402 === 402 && str_contains((string) $e402['error'], 'ne couvre plus')
+    && count(socItems('posts')) === $nPosts + 1 && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE shop_id = ?', ['4'])['n'] === 1, json_encode($e402));
+$ppReste = 97.0;
+[, $b2] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '16:30', 'pub' => ['n' => 3, 'montant' => 40]]));
+$ppId2 = (string) ($b2['post']['id'] ?? '');
+[$code] = $fr('POST', '/franchise/posts/' . $ppId2 . '/annuler');
+$lib = array_values(array_filter($ppTroop, static fn ($x) => $x['op'] === 'pub_liberer'));
+check('pub : le post annulé par la boutique, sa pub est rendue au budget', $code === 200 && ($lib[0]['ref'] ?? '') === 'pub.' . $ppId2 && $ppReste == 97.0
+    && (Db::row('SELECT statut, erreur FROM mar_sa_pub_post WHERE post_id = ?', [$ppId2])['statut'] ?? '') === 'rendue', json_encode([$lib, $ppReste]));
+
+// À la publication (cron) : la pub est créée chez Meta sur le post publié.
+[, $b3] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '17:00', 'pub' => ['n' => 3, 'montant' => 40]]));
+$ppId3 = (string) ($b3['post']['id'] ?? '');
+[, $b4] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '17:30', 'pub' => ['n' => 2, 'montant' => 15]]));
+$ppId4 = (string) ($b4['post']['id'] ?? '');
+[, $b5] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '18:00', 'pub' => ['n' => 2, 'montant' => 15]]));
+$ppId5 = (string) ($b5['post']['id'] ?? '');
+$publier = static function (string $id, string $metaId): void {
+    Db::exec("INSERT INTO mar_sa_publication (content_id, shop_id, canal, prevue_le, statut, meta_id, maj_le) VALUES (?, '4', 'fb', NOW(), 'publie', ?, NOW())
+        ON DUPLICATE KEY UPDATE statut = 'publie', meta_id = VALUES(meta_id)", [$id, $metaId]);
+    socItemPut('posts', array_merge(socItem('posts', $id), ['status' => 'Publié', 'publishedAt' => date('Y-m-d H:i:s')]));
+};
+$publier($ppId, '111_777');
+socItemPut('posts', array_merge(socItem('posts', $ppId3), ['status' => 'Échec', 'error' => 'Page restreinte']));
+socItemDelete('posts', $ppId4);
+$ppMeta = [];
+$suivi = socPubPostsSuivre();
+$ppL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$ppId]);
+$adPP = socItem('ads', (string) ($ppL['ad_id'] ?? '-'));
+$pm = static fn (string $fin) => array_values(array_filter($ppMeta, static fn ($x) => $x[0] === 'POST' && str_ends_with($x[1], $fin)))[0][2] ?? [];
+$camp = $pm('/campaigns'); $as = $pm('/adsets'); $cr = $pm('/adcreatives'); $adm = $pm('/ads');
+$tg = is_string($as['targeting'] ?? null) ? (array) json_decode($as['targeting'], true) : (array) ($as['targeting'] ?? []);
+check('pub : publié, la pub part sur le compte du réseau — notoriété, couverture, ce post tel quel, active, le cercle de la boutique, Facebook', $suivi === ['lancees' => 1, 'rendues' => 2]
+    && $ppL['statut'] === 'lancee' && ($camp['objective'] ?? '') === 'OUTCOME_AWARENESS' && ($camp['status'] ?? '') === 'ACTIVE' && ($as['optimization_goal'] ?? '') === 'REACH'
+    && ($tg['geo_locations']['custom_locations'][0]['radius'] ?? 0) == 8 && ($tg['publisher_platforms'] ?? []) === ['facebook'] && !isset($tg['locales'])
+    && ($cr['object_story_id'] ?? '') === '111_777' && ($adm['status'] ?? '') === 'ACTIVE', json_encode([$suivi, $ppL, $camp, $as, $cr, $adm]));
+$duree = strtotime((string) ($as['end_time'] ?? '')) - strtotime((string) ($as['start_time'] ?? ''));
+check('pub : le budget total est le réel converti au cours de la BCE (3 € × 4,25 = 12,75 PLN), pour ses jours (3) ; suivie dans les Publicités Meta',
+    ($as['lifetime_budget'] ?? 0) === 1275 && abs($duree - 3 * 86400) < 120 && $ppL['devise'] === 'PLN' && (float) $ppL['montant_compte'] === 12.75 && (float) $ppL['taux'] === 4.25
+    && ($adPP['status'] ?? '') === 'En revue' && ($adPP['budget'] ?? 0) == 12.75 && ($adPP['devise'] ?? '') === 'PLN' && ($adPP['post'] ?? '') === $ppId
+    && ($adPP['spec']['trooper']['montre'] ?? 0) == 15, json_encode([$as, $ppL, $adPP]));
+$r3 = Db::row('SELECT statut, erreur FROM mar_sa_pub_post WHERE post_id = ?', [$ppId3]); $r4 = Db::row('SELECT statut, erreur FROM mar_sa_pub_post WHERE post_id = ?', [$ppId4]);
+check('pub : post en échec ou retiré du calendrier, sa pub est rendue (et pourquoi) ; le budget revient', $r3['statut'] === 'rendue' && str_contains((string) $r3['erreur'], 'pas pu être publié')
+    && $r4['statut'] === 'rendue' && str_contains((string) $r4['erreur'], 'retiré du calendrier') && $ppReste == 97.0 - 3.0, json_encode([$r3, $r4, $ppReste]));
+$vuePP = sfPostVue(socItem('posts', $ppId), '4');
+check('pub : la boutique voit où en est sa pub (lancée), sans le réel', ($vuePP['pub']['statut'] ?? '') === 'lancee' && ($vuePP['pub']['montant'] ?? 0) == 15 && !str_contains(json_encode($vuePP['pub']), 'reel'), json_encode($vuePP['pub'] ?? null));
+$GLOBALS['PP_REFUS'] = true;
+$publier($ppId5, '111_778');
+$suivi = socPubPostsSuivre();
+$r5 = Db::row('SELECT statut, erreur FROM mar_sa_pub_post WHERE post_id = ?', [$ppId5]);
+check('pub : refusée par Meta, elle est rendue au budget avec le motif de Meta', $suivi === ['lancees' => 0, 'rendues' => 1] && $r5['statut'] === 'rendue'
+    && str_contains((string) $r5['erreur'], 'Budget trop faible') && $ppReste == 97.0, json_encode([$suivi, $r5, $ppReste]));
+$GLOBALS['PP_REFUS'] = false;
+check('pub : le suivi suivant ne relance rien', socPubPostsSuivre() === ['lancees' => 0, 'rendues' => 0]);
+
+// Les textes de « Avec Trooper » sont payés par le même budget : comptés chez Troop ; budget épuisé, des textes simples.
+socSettingPut('anthropic_api_key', 'sk-test-trooper', true);
+$iaAvantPP = SocIa::$transport;
+SocIa::$transport = static function (string $m, string $url, array $h, ?string $body) use ($iaAvantPP): array {
+    [$c, $raw] = $iaAvantPP($m, $url, $h, $body);
+    $j = (array) json_decode((string) $raw, true);
+    return [$c, json_encode($j + ['model' => 'claude-opus-9', 'usage' => ['input_tokens' => 1200, 'output_tokens' => 300]])];
+};
+$nTroop = count($ppTroop); $nIa = count($iaTr);
+[$code, $txp] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'produit-4x5']);
+$ops = array_slice($ppTroop, $nTroop);
+check('textes : écrits par l’IA, puis comptés par Troop dans le budget du mois de la boutique (modèle, usage)', $code === 200 && $txp['ia'] === true
+    && array_column($ops, 'op') === ['budget', 'conso'] && ($ops[1]['usage']['input_tokens'] ?? 0) === 1200 && ($ops[1]['modele'] ?? '') === 'claude-opus-9'
+    && str_starts_with((string) ($ops[1]['ref'] ?? ''), 'ia.') && ($ops[1]['boutique']['id'] ?? '') === '4', json_encode([$ops, $txp['motif'] ?? null]));
+$ppEpuise = true; $nIa = count($iaTr);
+[$code, $txe] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'produit-4x5']);
+check('textes : budget du mois épuisé, des textes simples (sans appeler l’IA) et pourquoi', $code === 200 && $txe['ia'] === false && str_contains((string) $txe['motif'], 'épuisé')
+    && count($iaTr) === $nIa, json_encode([$txe['motif'] ?? null]));
+$ppEpuise = false;
+SocIa::$transport = $iaAvantPP; socSettingPut('anthropic_api_key', null, true);
+foreach ([$ppId, $ppId2, $ppId3, $ppId4, $ppId5] as $x) {
+    Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x]); socItemDelete('posts', $x);
+    $l = Db::row('SELECT ad_id FROM mar_sa_pub_post WHERE post_id = ?', [$x]);
+    if ($l && $l['ad_id']) { socItemDelete('ads', (string) $l['ad_id']); Db::exec('DELETE FROM mar_sa_meta_objet WHERE local_id = ?', [(string) $l['ad_id']]); }
+    $ad = 'a' . preg_replace('/\W/', '', 'tr' . $x);
+    socItemDelete('ads', $ad); Db::exec('DELETE FROM mar_sa_meta_objet WHERE local_id = ?', [$ad]);
+    Db::exec('DELETE FROM mar_sa_pub_post WHERE post_id = ?', [$x]);
+}
+TroopCm::$transport = null; SocPpBce::$transport = null; Meta::$transport = $metaT;
+foreach (['taux_bce', 'pub_post_devise', 'pub_post_estimations'] as $k) { socSettingPut($k, null, false); }
 foreach (array_merge([$pt, $pc], $serieT, $serieV, $serieC) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 Tfb::$transport = $tfbT; SocIa::$transport = $iaT; Meta::$transport = $metaT; SocTrWeb::$transport = null;
 sfReglesPut($regT); socSettingPut('instagram_unique', $igT, false); socShopPut('4', ['langs' => $langsT]);
