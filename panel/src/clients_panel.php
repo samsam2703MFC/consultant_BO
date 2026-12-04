@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (04/12/2026 : les écritures du compte du magasin seul)
+
 /**
  * Dashboard magasin › Vendre › Clients (25/11/2026 ; maquettes panel/docs/maquettes/clients-panel/) : le module « Klienci »
  * du panel TF Buddy (Klienci indywidualni, Firmy B2B, Biura, Analiza klientów B2B) dans le dashboard franchisé. Sam :
@@ -20,7 +22,7 @@ declare(strict_types=1);
  *   GET|POST /dashboard/clients/nettoyage                                          « Nettoyer la base » (clients_nettoyage.php)
  *   GET  /dashboard/clients/bureaux?shop=3&chemin=/12/sites[&query=…]             relais des bureaux (liste blanche)
  *   POST /dashboard/clients/bureaux {shop, methode, chemin, corps}                écriture des bureaux (liste blanche)
- *   POST /dashboard/clients/bureaux/pdf {shop, bureau, type, corps}               affiche, cartes, brochure (le PDF tel quel)
+ *   POST /dashboard/clients/bureaux/pdf {shop, bureau, type, corps, lot?}         affiche, cartes, brochure, réimpression d’un lot
  *   GET  /dashboard/clients/tournees/depart?shop=3                                l'adresse de départ des tournées (le dépôt)
  *   GET  /dashboard/clients/tournees/codes?shop=3&q=604                           les codes postaux belges (TF Buddy)
  *   POST /dashboard/clients/tournees/apercu {shop, tournee, arrets, optimiser}     l'itinéraire calculé sans enregistrer
@@ -39,6 +41,13 @@ declare(strict_types=1);
  *     l'analyse B2B sur ce même relevé. Les bureaux n'ont pas de repli : ils attendent l'accès de service (R1 de
  *     panel/docs/livreur/CAHIER_DES_CHARGES_TFBUDDY.md).
  *
+ * Reprise de l'audit B (04/12/2026, panel/docs/audit-reprise-2026-12-04/B-clients.md) : les conditions d'une fiche
+ * (paiement différé, délai, remise personnelle) se changent après la création, et toutes les écritures des bureaux
+ * (modifier, supprimer, réglages, catalogue, offres, sites, contacts, départements, personnel, bons, cartes de bienvenue)
+ * passent par le compte TF Buddy du magasin seul, et le bon (`btqBonMagasin`) ; une écriture restée sans réponse est
+ * « incertaine », jamais rejouée, et l'écran le dit (relisez). L'identifiant Peppol d'une entreprise est contrôlé
+ * (`pclPeppol`) ; « à compléter » compte la rue, le numéro, le code postal, la ville et Peppol (`pclManques`).
+ *
  * Ce qui ne sort jamais : les champs secrets d'une réponse (mot de passe, hachage, jeton, PIN, IBAN…, pclPropre), le
  * téléphone entier d'un particulier dans une liste (la fiche le montre). Une écriture sur un client vérifie d'abord qu'il
  * est un client du magasin (`/shops/{s}/clients/{id}` répond) ; la suppression, qu'il est né dans ce magasin
@@ -52,7 +61,7 @@ const PCL_PAGES_MAX = 80;
 /** La forme d'une ligne gardée (`pclClients:{shop}:{type}`) : 2 depuis le 28/11/2026, la date de la dernière connexion au
  *  webshop (`connexion`), la société et le bureau (`societeId`, `bureauId`). Une liste gardée sous une autre forme se relit
  *  dans TF Buddy. */
-const PCL_VERSION_LISTE = 2;
+const PCL_VERSION_LISTE = 3;   // 3 (04/12/2026) : « à compléter » compte la rue, le numéro, le code postal, la ville et Peppol
 /** Le filtre du compte en ligne des particuliers (28/11/2026) : ceux qui ont un compte webshop, ceux qui n'en ont pas. */
 const PCL_FILTRES_COMPTE = ['en_ligne', 'sans_compte'];
 const PCL_TYPES_CLIENT = ['standard', 'vip', 'restaurant', 'hotel', 'wholesale', 'other'];
@@ -60,6 +69,15 @@ const PCL_MODES = ['delivery', 'pickup', 'both'];
 const PCL_SCORES = ['A', 'B', 'C', 'D'];
 /** Les coordonnées qu'un magasin peut écrire (PATCH /clients/{id}). */
 const PCL_CHAMPS_COORD = ['name', 'surname', 'company_name', 'tax_number', 'street', 'street_number', 'city', 'zip', 'comment', 'phone', 'email', 'peppol_identifier'];
+/** Les schémas Peppol contrôlés de près (04/12/2026) ; les autres : quatre chiffres, deux-points, l'identifiant. */
+const PCL_PEPPOL_FORMES = ['0208' => ['/^\d{10}$/', 'un numéro d’entreprise belge à 10 chiffres (0208:0123456789)'], '9925' => ['/^BE\d{10}$/', 'BE et 10 chiffres (9925:BE0123456789)'],
+    '0088' => ['/^\d{13}$/', 'un GLN à 13 chiffres (0088:5412345000013)'], '9944' => ['/^NL\d{9}B\d{2}$/', 'une TVA néerlandaise (9944:NL123456789B01)'],
+    '9957' => ['/^FR[0-9A-Z]{2}\d{9}$/', 'une TVA française (9957:FR12345678901)'], '9930' => ['/^DE\d{9}$/', 'une TVA allemande (9930:DE123456789)']];
+/** Les statuts d'une commande de TF Buddy (`id_order_status`), dans les mots de la page Commandes (commandes_etat.php). */
+const PCL_STATUTS_COMMANDE = [1 => 'à préparer', 2 => 'prête', 3 => 'remise', 4 => 'pas retirée'];
+/** Les segments d'un bureau (le panel, offices.js : profileFields). */
+const PCL_SEGMENTS_BUREAU = ['horeca', 'retail', 'corporate', 'event'];
+
 /** Une fiche de client telle que l'écran la reçoit (le reste de la réponse de TF Buddy ne sort pas). */
 const PCL_CHAMPS_FICHE = ['id', 'id_main_shop', 'is_b2b', 'name', 'surname', 'company_name', 'tax_number', 'can_deferral', 'street', 'street_number',
     'city', 'zip', 'comment', 'phone', 'email', 'payment_terms', 'personal_discount_percent', 'create_timestamp', 'peppol_identifier', 'peppol_verified',
@@ -98,6 +116,12 @@ function pclTexte($v): string
 function pclNombre($v): ?float
 {
     return $v === null || $v === '' || !is_numeric($v) ? null : (float) $v;
+}
+
+/** Un nombre saisi au clavier (04/12/2026) : la virgule décimale comprise (« 5,5 »), espaces retirés. */
+function pclDecimal($v): ?float
+{
+    return pclNombre(is_string($v) ? str_replace([',', ' '], ['.', ''], trim($v)) : $v);
 }
 
 /** Les éléments d'une réponse de liste : la liste elle-même, ou sous data / items / clients / offices. */
@@ -139,10 +163,53 @@ function pclManques(array $c): array
 {
     $m = [];
     if (pclTexte($c['company_name'] ?? $c['absolute_name'] ?? '') === '') { $m[] = 'nom'; }
-    if (pclTexte($c['street'] ?? '') === '' || pclTexte($c['city'] ?? '') === '') { $m[] = 'adresse'; }
+    // L'adresse que Peppol exige (04/12/2026 : des factures refusées pour une adresse d'entreprise vide), morceau par morceau.
+    foreach (['street' => 'rue', 'street_number' => 'numero', 'zip' => 'cp', 'city' => 'ville'] as $k => $nom) { if (pclTexte($c[$k] ?? '') === '') { $m[] = $nom; } }
     if (pclTexte($c['tax_number'] ?? '') === '') { $m[] = 'tva'; }
     if (pclTexte($c['email'] ?? '') === '' && pclTexte($c['phone'] ?? '') === '') { $m[] = 'contact'; }
+    // L'identifiant Peppol : seulement quand la réponse le porte (la fiche le porte ; une liste qui ne le donne pas ne fait
+    // pas croire qu'il manque).
+    if (array_key_exists('peppol_identifier', $c) && pclTexte($c['peppol_identifier']) === '') { $m[] = 'peppol'; }
     return $m;
+}
+
+/**
+ * L'identifiant Peppol d'une entreprise, contrôlé (04/12/2026) : « schéma:identifiant » — quatre chiffres, deux-points, 2 à
+ * 50 lettres, chiffres, points, tirets ; les espaces retirés, en majuscules. Les schémas belges et voisins sont contrôlés
+ * de près (0208 : 10 chiffres ; 9925 : BE et 10 chiffres ; 0088, 9944, 9957, 9930). Pas de contrôle du chiffre de
+ * vérification : TF Buddy et Peppol le font. '' → null (l'identifiant retiré). Une forme fausse lève InvalidArgumentException.
+ */
+function pclPeppol($v): ?string
+{
+    $t = strtoupper((string) preg_replace('/\s+/', '', is_scalar($v) ? (string) $v : ''));
+    if ($t === '') { return null; }
+    if (!preg_match('/^(\d{4}):([A-Z0-9][A-Z0-9.\-_]{1,49})$/', $t, $m)) { throw new InvalidArgumentException('identifiant Peppol illisible : la forme est « schéma:identifiant », par exemple 0208:0123456789 ou 9925:BE0123456789'); }
+    $f = PCL_PEPPOL_FORMES[$m[1]] ?? null;
+    if ($f !== null && !preg_match($f[0], $m[2])) { throw new InvalidArgumentException('identifiant Peppol ' . $m[1] . ' : ' . $f[1] . ' est attendu'); }
+    return $t;
+}
+
+/**
+ * Les conditions d'une fiche (04/12/2026, audit B 1 et 2) : paiement différé, délai de paiement, remise personnelle, dans
+ * la forme de TF Buddy (PATCH /clients/{id} : can_deferral 0/1, payment_terms en jours, personal_discount_percent). Un
+ * particulier (`$b2b` faux) n'a que la remise, comme au panel.
+ */
+function pclConditions(array $d, bool $b2b): array
+{
+    $out = [];
+    $vide = static fn ($v) => $v === null || (is_string($v) && trim($v) === '');
+    if ($b2b && array_key_exists('differe', $d)) { $out['can_deferral'] = !empty($d['differe']) ? 1 : 0; }
+    if ($b2b && array_key_exists('delai', $d)) {
+        $n = pclDecimal($d['delai']);
+        if (!$vide($d['delai']) && ($n === null || $n < 0 || $n > 365 || floor($n) !== $n)) { throw new InvalidArgumentException('délai de paiement : un nombre de jours, de 0 à 365'); }
+        $out['payment_terms'] = $n === null ? 0 : (int) $n;
+    }
+    if (array_key_exists('remise', $d)) {
+        $n = pclDecimal($d['remise']);
+        if (!$vide($d['remise']) && ($n === null || $n < 0 || $n > 100)) { throw new InvalidArgumentException('remise personnelle : un pourcentage de 0 à 100'); }
+        $out['personal_discount_percent'] = $n === null ? 0.0 : round($n, 2);
+    }
+    return $out;
 }
 
 /** Une fiche de la liste `/shops/{s}/clients`, réduite à ce que la liste et la recherche montrent (gardée un quart d'heure). */
@@ -347,6 +414,14 @@ function pclKpis(?array $c, ?array $avant, ?array $an): array
     return $out;
 }
 
+/** Une commande récente d'une entreprise (`recent[]` de …/b2b/clients/{id}/orders, comme la fiche du panel). */
+function pclCommande(array $x): array
+{
+    $s = (int) ($x['id_order_status'] ?? 0);
+    return ['id' => (int) ($x['id'] ?? 0), 'date' => substr(pclTexte($x['date'] ?? ''), 0, 10), 'montant' => pclNombre($x['amount'] ?? null),
+        'statut' => PCL_STATUTS_COMMANDE[$s] ?? null, 'ticket' => pclTexte($x['ticket_key'] ?? '') ?: null];
+}
+
 /** Les KPI du tableau de bord B2B de TF Buddy (`kpi.b2b_*` : {value, mom_pct, yoy_pct}) dans la forme de l'écran. */
 function pclKpisPanel(array $kpi): array
 {
@@ -356,6 +431,8 @@ function pclKpisPanel(array $kpi): array
         $x = is_array($kpi[$src] ?? null) ? $kpi[$src] : [];
         $out[$k] = ['v' => pclNombre($x['value'] ?? null), 'mom' => pclNombre($x['mom_pct'] ?? null), 'yoy' => pclNombre($x['yoy_pct'] ?? null)];
     }
+    // Le montant des factures du mois (`b2b_invoices.inv_sum`, 04/12/2026), comme le panel.
+    $out['factures']['ca'] = pclNombre(is_array($kpi['b2b_invoices'] ?? null) ? ($kpi['b2b_invoices']['inv_sum'] ?? null) : null);
     return $out;
 }
 
@@ -425,7 +502,7 @@ function pclMotif(array $r): string
         if ($champs) { $d .= ($d !== '' ? ' — ' : '') . implode(' ; ', $champs); }
     }
     $code = (int) ($r['code'] ?? 0);
-    return $code === 0 ? 'TF Buddy injoignable' . ($r['erreur'] ? ' (' . $r['erreur'] . ')' : '') : 'HTTP ' . $code . ($d !== '' ? ' : ' . mb_substr($d, 0, 300) : '');
+    return $code === 0 ? 'TF Buddy injoignable' . (!empty($r['erreur']) ? ' (' . $r['erreur'] . ')' : '') : 'HTTP ' . $code . ($d !== '' ? ' : ' . mb_substr($d, 0, 300) : '');
 }
 
 /* ── Les appels à TF Buddy : le compte consultant, puis le compte admin ──────────────────────────────────────── */
@@ -697,10 +774,10 @@ function ep_clients_fiche(): array
         }
         // Les commandes de l'entreprise : la route du panel, tentée (refusée tant que l'accès de service manque).
         $o = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/orders?limit=20');
-        $out['commandes'] = $o['code'] >= 200 && $o['code'] < 300 ? array_map(static fn ($x) => [
-            'id' => (int) ($x['id'] ?? 0), 'date' => substr(pclTexte($x['pick_up_datetime'] ?? $x['created_at'] ?? $x['issuing_timestamp'] ?? ''), 0, 10),
-            'montant' => pclNombre($x['total_value'] ?? $x['total'] ?? null), 'statut' => pclTexte($x['order_status'] ?? $x['status'] ?? '') ?: null,
-            'texte' => pclTexte($x['description'] ?? $x['comment'] ?? '')], array_slice(array_values(array_filter(pclItems($o['corps']), 'is_array')), 0, 20)) : null;
+        // La forme du panel (details.twig:9) : {orders_12m, ca_12m, avg_ticket, last_order_at, recurrence, recent: [{id, date,
+        // amount, id_order_status, id_transaction, ticket_key}]} — `recent`, pas une liste (04/12/2026, audit B, E8).
+        $rec = $o['code'] >= 200 && $o['code'] < 300 && is_array($o['corps']) ? ($o['corps']['recent'] ?? null) : null;
+        $out['commandes'] = is_array($rec) ? array_map('pclCommande', array_slice(array_values(array_filter($rec, 'is_array')), 0, 20)) : null;
         if ($out['commandes'] === null) { $out['commandesMotif'] = $o['refus'] ? 'TF Buddy ne donne pas les commandes d’une entreprise aux comptes du cockpit.' : pclMotif($o); }
     }
     // Les 12 mois, depuis le relevé des tickets pro (une entreprise) : fréquence, CA, cycle d'achat.
@@ -733,7 +810,9 @@ function ep_clients_analyse(): array
                 'tickets' => [pclNombre($x['curr_txn'] ?? null), pclNombre($x['prev_txn'] ?? null)], 'clients' => [pclNombre($x['curr_uniq'] ?? null), pclNombre($x['prev_uniq'] ?? null)],
                 'part' => [pclNombre($x['curr_share'] ?? null), pclNombre($x['prev_share'] ?? null)]];
         }
-        return ['shop' => $shop, 'source' => 'panel', 'annee' => $annee, 'mois' => $mois, 'kpi' => pclKpisPanel($r['corps']['kpi']), 'graphique' => $ch];
+        // Le chiffre du magasin du mois (`b2b_share_pct.total_sales`) : le « reste du chiffre » à côté de la part B2B.
+        $tot = is_array($r['corps']['kpi']['b2b_share_pct'] ?? null) ? pclNombre($r['corps']['kpi']['b2b_share_pct']['total_sales'] ?? null) : null;
+        return ['shop' => $shop, 'source' => 'panel', 'annee' => $annee, 'mois' => $mois, 'kpi' => pclKpisPanel($r['corps']['kpi']), 'graphique' => $ch, 'ca' => $tot];
     }
     $refus = pclRefusDit($r, 'le tableau de bord B2B');
     if (!function_exists('vpLu')) { return ['shop' => $shop, 'source' => null, 'annee' => $annee, 'mois' => $mois, 'panel' => $refus, 'kpi' => null, 'graphique' => []]; }
@@ -797,6 +876,7 @@ function pclCoordonnees(array $d, array $permis = PCL_CHAMPS_COORD): array
         $out[$k] = $v === '' ? null : mb_substr($v, 0, 255);
     }
     if (isset($out['email']) && $out['email'] !== null && !filter_var($out['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail invalide'); }
+    if (array_key_exists('peppol_identifier', $out)) { $out['peppol_identifier'] = pclPeppol($out['peppol_identifier']); }
     return $out;
 }
 
@@ -813,6 +893,11 @@ function pclProfil(array $d): array
         if ($d['creditLimite'] !== null && $d['creditLimite'] !== '' && ($l === null || $l < 0 || $l > 1_000_000)) { throw new InvalidArgumentException('limite de crédit invalide'); }
         $out['credit_limit'] = $l;
     }
+    // Comme le panel (04/12/2026, audit B 12) : un crédit accordé demande sa limite ; un crédit retiré n'en garde pas.
+    if (array_key_exists('credit_enabled', $out)) {
+        if ($out['credit_enabled'] && !(($out['credit_limit'] ?? null) > 0)) { throw new InvalidArgumentException('un crédit accordé demande sa limite (en euros)'); }
+        if (!$out['credit_enabled']) { $out['credit_limit'] = null; }
+    }
     return $out;
 }
 
@@ -820,7 +905,115 @@ function pclProfil(array $d): array
 function pclEchec(array $r, string $quoi): array
 {
     http_response_code($r['refus'] ? 403 : (($r['code'] >= 400 && $r['code'] < 500) ? 422 : 502));
-    return ['error' => 'TF Buddy refuse ' . $quoi . ' (' . pclMotif($r) . ').', 'refus' => $r['refus']];
+    return ['error' => 'TF Buddy refuse ' . $quoi . ' (' . pclMotif($r) . ').', 'refus' => $r['refus']] + (!empty($r['magasinExpire']) ? ['magasinExpire' => true] : []);
+}
+
+/** Le texte d'une écriture restée sans réponse : elle a pu passer ; elle n'est jamais renvoyée d'ici. */
+const PCL_INCERTAIN = 'TF Buddy n’a pas répondu : issue incertaine. Relisez avant de recommencer (rien n’est renvoyé d’ici).';
+
+/**
+ * Une écriture avec le compte TF Buddy du magasin seul, et le bon (04/12/2026, reprise de l'audit B) : le jeton d'un autre
+ * magasin est refusé avant l'appel (`btqBonMagasin` : TF Buddy ne compare pas toujours le magasin au jeton) ; le compte du
+ * cockpit n'est jamais essayé à sa place ; une écriture restée sans réponse est « incertaine » (504, jamais rejouée).
+ * → [réponse, null] ou [null, la réponse d'erreur au navigateur (code HTTP posé)].
+ */
+function pclEcrireMagasin(int $shop, string $m, string $chemin, ?array $corps, string $quoi): array
+{
+    if (!function_exists('btqBonMagasin')) { return [null, tfaRefusMagasin('TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).')]; }
+    if (($x = btqBonMagasin($shop, $quoi)) !== null) { return [null, $x]; }
+    $r = tfaMagasin($m, $chemin, $corps);
+    if ($r === null) { return [null, tfaRefusMagasin('TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).')]; }
+    if ((int) $r['code'] === 0) { http_response_code(504); return [null, ['ok' => false, 'incertain' => true, 'error' => PCL_INCERTAIN]]; }
+    if (!tfaOk($r)) {
+        $r['refus'] = (int) $r['code'] === 401 || (int) $r['code'] === 403 || ((int) $r['code'] === 404 && pclRefus(404, $r['corps']));
+        $r['magasinExpire'] = (int) $r['code'] === 401;
+        if ((int) $r['code'] >= 200 && (int) $r['code'] < 300) { $r['code'] = 422; }
+        return [null, pclEchec($r, $quoi)];
+    }
+    return [$r + ['refus' => false], null];
+}
+
+/**
+ * Le corps d'une écriture d'un bureau, réduit à ce que le panel envoie (offices.js, office-catalog.js ; 04/12/2026) et
+ * contrôlé : un champ inconnu ne part pas. `$ch` : le chemin après `/offices`. Les écritures déjà là (création,
+ * assistant, livraison, invitations) passent comme avant. Lève InvalidArgumentException.
+ */
+function pclCorpsBureau(string $m, string $ch, ?array $c): ?array
+{
+    if ($m === 'DELETE') { return null; }
+    $c = $c ?? [];
+    if (!preg_match('#^/\d{1,9}(?:/([a-z\-]+)(?:/\d{1,9}(?:/([a-z]+))?)?)?$#', $ch, $x)) { return $c; }
+    $res = ($x[1] ?? '') . (isset($x[2]) && $x[2] !== '' ? '/' . $x[2] : '');
+    $txt = static fn ($v, int $n): string => mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, $n);
+    $ent = static fn ($v): ?int => is_numeric($v) && (int) $v > 0 ? (int) $v : null;
+    $jours = static fn ($v): array => array_values(array_unique(array_filter(array_map('intval', is_array($v) ? $v : []), static fn ($j) => $j >= 1 && $j <= 7)));
+    $fact = static function ($v): string { if (!in_array($v, ['company', 'person'], true)) { throw new InvalidArgumentException('facturation : à la société ou à chaque personne'); } return $v; };
+    $garde = static fn (array $d, array $k): array => array_intersect_key($d, array_flip($k));
+    switch ($res) {
+        case 'editor':
+            $o = is_array($c['office'] ?? null) ? $c['office'] : [];
+            if ($txt($o['name'] ?? '', 160) === '') { throw new InvalidArgumentException('le nom du bureau est attendu'); }
+            $of = ['name' => $txt($o['name'], 160), 'tax_number' => strtoupper((string) preg_replace('/[\s.\-]+/', '', $txt($o['tax_number'] ?? '', 30))),
+                'delivery_days' => $jours($o['delivery_days'] ?? []), 'billing_mode' => $fact($o['billing_mode'] ?? '')];
+            $k = is_array($c['contact'] ?? null) ? $c['contact'] : null;
+            $ct = $k === null ? null : ['id' => $ent($k['id'] ?? null), 'name' => $txt($k['name'] ?? '', 160), 'email' => $txt($k['email'] ?? '', 190), 'phone' => $txt($k['phone'] ?? '', 40)];
+            if ($ct !== null && $ct['email'] !== '' && !filter_var($ct['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail du contact invalide'); }
+            return ['office' => $of, 'contact' => $ct, 'site' => null];
+        case 'settings':
+            $seg = $txt($c['segment'] ?? '', 20);
+            if ($seg !== '' && !in_array($seg, PCL_SEGMENTS_BUREAU, true)) { throw new InvalidArgumentException('segment inconnu'); }
+            $lim = pclDecimal($c['credit_limit'] ?? null); $rem = pclDecimal($c['webshop_discount_percent'] ?? null);
+            if (($lim !== null && ($lim < 0 || $lim > 1_000_000)) || ($rem !== null && ($rem < 0 || $rem > 100))) { throw new InvalidArgumentException('limite de crédit ou remise du webshop hors limites'); }
+            return ['billing_mode' => $fact($c['billing_mode'] ?? ''), 'show_prices' => !empty($c['show_prices']), 'conditions' => $txt($c['conditions'] ?? '', 2000), 'segment' => $seg,
+                'payment_terms' => $txt($c['payment_terms'] ?? '', 120), 'credit_limit' => $lim, 'webshop_discount_percent' => $rem, 'free_shipping_terms' => $txt($c['free_shipping_terms'] ?? '', 255),
+                'delivery_days' => $jours($c['delivery_days'] ?? [])];
+        case 'assortment':
+            if (!in_array($c['assortment_mode'] ?? '', ['full', 'custom'], true)) { throw new InvalidArgumentException('catalogue : complet ou choisi'); }
+            $ids = array_values(array_unique(array_filter(array_map($ent, is_array($c['product_ids'] ?? null) ? $c['product_ids'] : []))));
+            if ($c['assortment_mode'] === 'custom' && !$ids) { throw new InvalidArgumentException('un catalogue choisi demande au moins un produit'); }
+            return ['assortment_mode' => $c['assortment_mode'], 'show_prices' => !empty($c['show_prices']), 'product_ids' => $ids];
+        case 'catalog':
+            return ['product_ids' => array_values(array_unique(array_filter(array_map($ent, is_array($c['product_ids'] ?? null) ? $c['product_ids'] : []))))];
+        case 'offers':
+            $d = $garde($c, ['name', 'billing_mode', 'status', 'valid_from', 'valid_to', 'conditions']);
+            if (array_key_exists('name', $d) && ($d['name'] = $txt($d['name'], 160)) === '') { throw new InvalidArgumentException('le nom de l’offre est attendu'); }
+            if ($m === 'POST' && !isset($d['name'])) { throw new InvalidArgumentException('le nom de l’offre est attendu'); }
+            if (array_key_exists('billing_mode', $d)) { $d['billing_mode'] = $fact($d['billing_mode']); }
+            if (array_key_exists('status', $d) && !in_array($d['status'], ['draft', 'active'], true)) { throw new InvalidArgumentException('une offre est en brouillon ou active'); }
+            foreach (['valid_from', 'valid_to'] as $k) { if (array_key_exists($k, $d)) { $v = $txt($d[$k], 10); if ($v !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) { throw new InvalidArgumentException('date de l’offre illisible'); } $d[$k] = $v === '' ? null : $v; } }
+            if (!empty($d['valid_from']) && !empty($d['valid_to']) && $d['valid_to'] < $d['valid_from']) { throw new InvalidArgumentException('l’offre finit avant de commencer'); }
+            if (array_key_exists('conditions', $d)) { $d['conditions'] = $txt($d['conditions'], 2000); }
+            if ($m === 'POST') { $d['status'] = 'draft'; }   // comme le panel : créée en brouillon, activée ensuite
+            return $d;
+        case 'offers/products':
+            $L = [];
+            foreach (array_slice(is_array($c['items'] ?? null) ? $c['items'] : [], 0, 500) as $i) {
+                if (!is_array($i) || ($pid = $ent($i['id_product'] ?? null)) === null) { throw new InvalidArgumentException('une ligne de l’offre n’a pas de produit'); }
+                $r = pclDecimal($i['discount_amount'] ?? 0);
+                if ($r === null || $r < 0 || $r > 10000) { throw new InvalidArgumentException('remise d’un produit invalide'); }
+                $L[] = ['id_product' => $pid, 'id_product_portion' => $ent($i['id_product_portion'] ?? null), 'discount_amount' => number_format($r, 2, '.', '')];
+            }
+            return ['items' => $L];
+        case 'sites':
+            $d = $garde($c, ['name', 'address', 'postal_code', 'city', 'country', 'building', 'floor', 'access_minutes', 'route_id', 'notes', 'is_default', 'active', 'place_id', 'latitude', 'longitude', 'street', 'street_number']);
+            if (array_key_exists('address', $d) && $txt($d['address'], 255) === '') { throw new InvalidArgumentException('l’adresse du site est attendue'); }
+            return $d;
+        case 'departments':
+            $d = $garde($c, ['name', 'headcount', 'active']);
+            if (array_key_exists('name', $d) && $txt($d['name'], 120) === '') { throw new InvalidArgumentException('le nom du département est attendu'); }
+            return $d;
+        case 'contacts':
+        case 'staff':
+            $d = $garde($c, $res === 'contacts' ? ['name', 'email', 'phone', 'function', 'active'] : ['name', 'email', 'client_id']);
+            if (array_key_exists('name', $d) && $txt($d['name'], 160) === '') { throw new InvalidArgumentException('le nom est attendu'); }
+            if (($d['email'] ?? '') !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail invalide'); }
+            if ($res === 'staff' && $m === 'POST' && ($d['email'] ?? '') === '') { throw new InvalidArgumentException('l’e-mail de la personne est attendu'); }
+            return $d;
+        case 'vouchers':
+            if ($ent($c['id_voucher_code'] ?? null) === null) { throw new InvalidArgumentException('choisissez un bon'); }
+            return ['id_voucher_code' => (int) $c['id_voucher_code']];
+    }
+    return $c;
 }
 
 /** POST /dashboard/clients/client {shop, action, id?, champs} — créer, modifier, profil, passer en entreprise, supprimer. */
@@ -853,10 +1046,19 @@ function wr_clients_client(): array
         [$f, $err] = pclMien($shop, $id);
         if ($err !== null) { http_response_code($err[0]); return ['error' => $err[1]]; }
         if ($action === 'modifier') {
-            $corps = pclCoordonnees($ch);
+            // Les conditions (différé, délai, remise ; 04/12/2026, audit B 1 et 2) : une écriture nouvelle, avec le compte du
+            // magasin seul ; les coordonnées seules passent comme avant (les trois comptes).
+            $cond = pclConditions(array_intersect_key($ch, array_flip(['differe', 'delai', 'remise'])), !empty($f['client']['is_b2b']));
+            $corps = pclCoordonnees($ch) + $cond;
             if (!$corps) { http_response_code(422); return ['error' => 'rien à modifier']; }
-            $r = pclTf('PATCH', '/clients/' . $id, $corps);
-            if ($r['code'] < 200 || $r['code'] >= 300) { return pclEchec($r, 'la modification'); }
+            if ($cond) {
+                [$r, $refus] = pclEcrireMagasin($shop, 'PATCH', '/clients/' . $id, $corps, 'les conditions de paiement et la remise d’un client');
+                if ($refus !== null) { return $refus; }
+            } else {
+                $r = pclTf('PATCH', '/clients/' . $id, $corps);
+                if ($r['code'] === 0 && !empty($r['incertain'])) { http_response_code(504); return ['error' => PCL_INCERTAIN, 'incertain' => true]; }
+                if ($r['code'] < 200 || $r['code'] >= 300) { return pclEchec($r, 'la modification'); }
+            }
         } elseif ($action === 'profil') {
             if (empty($f['client']['is_b2b'])) { http_response_code(422); return ['error' => 'le profil commercial est celui d’une entreprise']; }
             $corps = pclProfil($ch);
@@ -869,8 +1071,9 @@ function wr_clients_client(): array
             $soc = pclTexte($ch['company_name'] ?? '');
             if (!preg_match('/^[A-Z]{2}[0-9A-Z]{6,14}$/', $tva) || $soc === '') { http_response_code(422); return ['error' => 'la société et son numéro de TVA sont attendus']; }
             // Le geste du panel (B2CClientService::convertToB2B) : la fiche devient B2B, le nom de la personne s'efface.
+            // Dans le même PATCH (04/12/2026, audit B 18) : l'identifiant Peppol (contrôlé), le téléphone, l'e-mail, la note.
             $corps = ['is_b2b' => 1, 'name' => null, 'surname' => null, 'tax_number' => $tva, 'company_name' => $soc]
-                + array_filter(pclCoordonnees($ch, ['street', 'street_number', 'city', 'zip', 'email', 'phone']), static fn ($v) => $v !== null);
+                + array_filter(pclCoordonnees($ch, ['street', 'street_number', 'city', 'zip', 'email', 'phone', 'comment', 'peppol_identifier']), static fn ($v) => $v !== null);
             if (isset($ch['differe'])) { $corps['can_deferral'] = !empty($ch['differe']) ? 1 : 0; }
             if (isset($ch['delai']) && pclNombre($ch['delai']) !== null) { $corps['payment_terms'] = (int) $ch['delai']; }
             if (isset($ch['remise']) && pclNombre($ch['remise']) !== null) { $corps['personal_discount_percent'] = max(0.0, min(100.0, (float) $ch['remise'])); }
@@ -925,22 +1128,60 @@ function wr_clients_bureaux(): array
     $ch = pclTexte($b['chemin'] ?? '');
     if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
     if (!in_array($m, ['POST', 'PUT', 'PATCH', 'DELETE'], true) || !pclCheminBureau($m, $ch)) { http_response_code(400); return ['error' => 'écriture des bureaux non permise'];  }
-    $corps = is_array($b['corps'] ?? null) ? $b['corps'] : ($m === 'DELETE' ? null : []);
-    $r = pclTf($m, '/panel/shops/' . $shop . '/offices' . $ch, $corps);
-    if ($r['code'] >= 200 && $r['code'] < 300) {
-        if (function_exists('journalAdd')) { journalAdd('dashboard', 'clients', null, 'Magasin ' . $shop . ' : bureaux ' . $m . ' ' . $ch . ' dans TF Buddy'); }
-        $d = pclPropre($r['corps']);
-        if (is_array($d) && isset($d['data']) && is_array($d['data']) && ($d['success'] ?? null) !== null) { $d = $d['data']; }
-        return ['ok' => true, 'data' => $d, 'compte' => $r['compte']];
-    }
-    if ($r['refus']) { http_response_code(403); return pclRefusDit($r, 'l’écriture des bureaux') + ['error' => 'TF Buddy refuse l’écriture des bureaux aux comptes du cockpit.']; }
-    return pclEchec($r, 'cette modification du bureau');
+    try { $corps = pclCorpsBureau($m, $ch, is_array($b['corps'] ?? null) ? $b['corps'] : ($m === 'DELETE' ? null : [])); }
+    catch (InvalidArgumentException $e) { http_response_code(422); return ['error' => $e->getMessage()]; }
+    // Le compte du magasin seul, et le bon (04/12/2026, reprise de l'audit B) : les routes /panel/… ne sont qu'à lui.
+    [$r, $refus] = pclEcrireMagasin($shop, $m, '/panel/shops/' . $shop . '/offices' . $ch, $corps, 'l’écriture des bureaux');
+    if ($refus !== null) { return $refus; }
+    tfaJournal('clients', $shop, 'bureaux ' . $m . ' ' . $ch . ' dans TF Buddy');
+    $d = pclPropre($r['corps']);
+    if (is_array($d) && isset($d['data']) && is_array($d['data']) && ($d['success'] ?? null) !== null) { $d = $d['data']; }
+    return ['ok' => true, 'data' => $d, 'compte' => $r['compte'] ?? 'magasin'];
 }
 
 /**
- * POST /dashboard/clients/bureaux/pdf {shop, bureau, type: poster|cards|brochure, corps} — le PDF que TF Buddy rend
- * (OfficeDocumentService : affiche {offer_id} ; cartes {mode, product_id, valid_to, cards, request_key} ; brochure
- * {catalog, offer_ids}), tel quel. Sort le PDF, ou du JSON en cas de refus, puis exit.
+ * Le corps d'un document de bureau (04/12/2026, audit B 5 et 22 ; la forme d'offices.js) : l'affiche {offer_id | null} ; la
+ * brochure {catalog, offer_ids} (le catalogue et/ou des offres choisies, au moins un des deux) ; les cartes de bienvenue
+ * {mode: personalized | blank, product_id, valid_to (aujourd'hui ou plus tard), cards: [{name (100 car., vide si blank,
+ * attendu si personalized), code (6 car. A-Z 0-9, uniques)}] (1 à 60), request_key (la même clé pour le même envoi)}.
+ * `$auj` : la date du jour (tests). Lève InvalidArgumentException.
+ */
+function pclCorpsDocument(string $type, array $c, ?string $auj = null): array
+{
+    $auj = $auj ?? date('Y-m-d');
+    if ($type === 'poster') { return ['offer_id' => is_numeric($c['offer_id'] ?? null) && (int) $c['offer_id'] > 0 ? (int) $c['offer_id'] : null]; }
+    if ($type === 'brochure') {
+        $ids = array_values(array_unique(array_filter(array_map('intval', is_array($c['offer_ids'] ?? null) ? $c['offer_ids'] : []), static fn ($i) => $i > 0)));
+        if (empty($c['catalog']) && !$ids) { throw new InvalidArgumentException('la brochure demande le catalogue ou au moins une offre'); }
+        return ['catalog' => !empty($c['catalog']), 'offer_ids' => $ids];
+    }
+    $mode = $c['mode'] ?? '';
+    if (!in_array($mode, ['personalized', 'blank'], true)) { throw new InvalidArgumentException('cartes : nominatives ou vierges'); }
+    $pid = is_numeric($c['product_id'] ?? null) ? (int) $c['product_id'] : 0;
+    if ($pid <= 0) { throw new InvalidArgumentException('cartes : choisissez le produit offert'); }
+    $fin = (string) ($c['valid_to'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin) || $fin < $auj) { throw new InvalidArgumentException('cartes : une date de fin à venir est attendue'); }
+    $L = is_array($c['cards'] ?? null) ? array_values($c['cards']) : [];
+    if (!$L || count($L) > 60) { throw new InvalidArgumentException('cartes : de 1 à 60 cartes'); }
+    $out = []; $vus = [];
+    foreach ($L as $x) {
+        $code = strtoupper(trim(is_array($x) ? (string) ($x['code'] ?? '') : ''));
+        $nom = $mode === 'blank' ? '' : mb_substr(trim(is_array($x) ? (string) ($x['name'] ?? '') : ''), 0, 100);
+        if (!preg_match('/^[A-Z0-9]{6}$/', $code) || isset($vus[$code])) { throw new InvalidArgumentException('cartes : chaque code a 6 lettres ou chiffres, tous différents'); }
+        if ($mode === 'personalized' && $nom === '') { throw new InvalidArgumentException('cartes nominatives : un nom sur chaque carte'); }
+        $vus[$code] = true; $out[] = ['name' => $nom, 'code' => $code];
+    }
+    $cle = (string) ($c['request_key'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9\-]{16,64}$/', $cle)) { throw new InvalidArgumentException('cartes : clé d’envoi manquante'); }
+    return ['mode' => $mode, 'product_id' => $pid, 'valid_to' => $fin, 'cards' => $out, 'request_key' => $cle];
+}
+
+/**
+ * POST /dashboard/clients/bureaux/pdf {shop, bureau, type: poster|cards|brochure|lot, corps, lot?} — le PDF que TF Buddy
+ * rend (OfficeDocumentService), tel quel : l'affiche, la brochure, les cartes de bienvenue (un lot imprimé : une écriture),
+ * la réimpression d'un lot (`lot` : GET …/print-batches/{lot}/pdf). Les cartes et la réimpression : le compte du magasin
+ * seul, et le bon ; l'affiche et la brochure, le magasin d'abord puis les comptes du cockpit. Des cartes restées sans
+ * réponse ne sont pas renvoyées (« incertain » : relire l'historique des impressions). Sort le PDF, ou du JSON, puis exit.
  */
 function ep_clients_bureaux_pdf(): void
 {
@@ -951,37 +1192,48 @@ function ep_clients_bureaux_pdf(): void
     $shop = pclShop($b);
     $id = (int) ($b['bureau'] ?? 0);
     $type = pclTexte($b['type'] ?? '');
-    $cles = ['poster' => ['offer_id'], 'cards' => ['mode', 'product_id', 'valid_to', 'cards', 'request_key'], 'brochure' => ['catalog', 'offer_ids']][$type] ?? null;
-    if ($shop <= 0 || $id <= 0 || $cles === null) { $json(400, ['error' => 'shop, bureau et type (poster, cards, brochure) attendus']); }
-    $corps = array_intersect_key(is_array($b['corps'] ?? null) ? $b['corps'] : [], array_flip($cles));
-    $chemin = '/panel/shops/' . $shop . '/offices/' . $id . '/' . $type;
+    $lot = (int) ($b['lot'] ?? 0);
+    if ($shop <= 0 || $id <= 0 || !in_array($type, ['poster', 'cards', 'brochure', 'lot'], true) || ($type === 'lot' && $lot <= 0)) { $json(400, ['error' => 'shop, bureau et type (poster, cards, brochure, lot) attendus']); }
+    $corps = null;
+    if ($type !== 'lot') {
+        try { $corps = pclCorpsDocument($type, is_array($b['corps'] ?? null) ? $b['corps'] : []); }
+        catch (InvalidArgumentException $e) { $json(422, ['error' => $e->getMessage()]); }
+    }
+    $seulMagasin = in_array($type, ['cards', 'lot'], true);
+    if ($seulMagasin && function_exists('btqBonMagasin') && ($x = btqBonMagasin($shop, 'les cartes de bienvenue')) !== null) { $json(403, $x); }
+    $chemin = '/panel/shops/' . $shop . '/offices/' . $id . ($type === 'lot' ? '/print-batches/' . $lot . '/pdf' : '/' . $type);
     $dernier = [0, ''];
-    // Le jeton du magasin d'abord (tfb_magasin.php), puis le consultant, puis l'admin.
+    // Le jeton du magasin d'abord (tfb_magasin.php), puis le consultant, puis l'admin (l'affiche et la brochure seulement).
     $jm = function_exists('tfbmJeton') ? tfbmJeton() : null;
-    foreach ([['magasin', null], ['PanelApi', 'configured'], ['ErpApi', 'disponible']] as [$cl, $ok]) {
+    $comptes = $seulMagasin ? [['magasin', null]] : [['magasin', null], ['PanelApi', 'configured'], ['ErpApi', 'disponible']];
+    foreach ($comptes as [$cl, $ok]) {
         if ($cl === 'magasin') { if ($jm === null || !class_exists('PanelApi')) { continue; } $tok = $jm; $base = PanelApi::config()['base']; }
         else { if (!class_exists($cl) || !$cl::$ok()) { continue; } $tok = $cl::jetonSonde(); $base = $cl::config()['base']; }
         if ($tok === null) { continue; }
         $ch = curl_init($base . $chemin);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 6,
-            CURLOPT_POSTFIELDS => json_encode((object) $corps, JSON_UNESCAPED_UNICODE), CURLOPT_MAXFILESIZE => 30_000_000,
-            CURLOPT_HTTPHEADER => ['Accept: application/pdf, application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $tok]]);
+        $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_MAXFILESIZE => 30_000_000,
+            CURLOPT_HTTPHEADER => ['Accept: application/pdf, application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $tok]];
+        if ($type !== 'lot') { $opt += [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode((object) $corps, JSON_UNESCAPED_UNICODE)]; }
+        curl_setopt_array($ch, $opt);
         $raw = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         $raw = $raw === false ? '' : (string) $raw;
         if ($code >= 200 && $code < 300 && str_starts_with($raw, '%PDF-')) {
+            if ($type === 'cards') { tfaJournal('clients', $shop, 'bureau ' . $id . ' : ' . count($corps['cards']) . ' carte(s) de bienvenue imprimée(s) dans TF Buddy'); }
             header('Content-Type: application/pdf');
-            header('Content-Disposition: attachment; filename="bureau-' . $id . '-' . $type . '.pdf"');
+            header('Content-Disposition: attachment; filename="bureau-' . $id . '-' . ($type === 'lot' ? 'cartes-' . $lot : $type) . '.pdf"');
             header('Cache-Control: private, no-store');
             echo $raw; exit;
         }
+        // Des cartes envoyées restées sans réponse ont pu être imprimées : jamais renvoyées d'ici.
+        if ($code === 0 && $type === 'cards') { $json(504, ['error' => PCL_INCERTAIN . ' Les lots imprimés sont dans l’historique des cartes.', 'incertain' => true]); }
         $dernier = [$code, $raw];
         if (!pclRefus($code, json_decode($raw, true))) { break; }
     }
     $j = json_decode($dernier[1], true);
-    $r = ['code' => $dernier[0], 'corps' => is_array($j) ? $j : null, 'erreur' => $dernier[0] === 0 && $dernier[1] === '' ? 'aucun jeton TF Buddy au cockpit' : null];
-    $json($dernier[0] === 0 || pclRefus($dernier[0], $j) ? 403 : 502, ['error' => 'TF Buddy ne rend pas ce document (' . pclMotif($r) . ').']);
+    $r = ['code' => $dernier[0], 'corps' => is_array($j) ? $j : null, 'erreur' => $dernier[0] === 0 && $dernier[1] === '' ? ($seulMagasin ? 'le compte TF Buddy du magasin n’est pas connecté' : 'aucun jeton TF Buddy au cockpit') : null];
+    $json($dernier[0] === 0 || pclRefus($dernier[0], $j) ? 403 : ($dernier[0] === 422 ? 422 : 502), ['error' => 'TF Buddy ne rend pas ce document (' . pclMotif($r) . ').']);
 }
 
 /* ── Les tournées : « Créer une tournée » depuis l'assistant « Ajouter un bureau » (03/12/2026) ──────────────────

@@ -195,3 +195,9 @@ textarea.of-in { resize: vertical; line-height: 1.45; }
   .of-g { overflow: visible; }
   .of-t thead th { position: sticky; top: 0; z-index: 2; border-bottom: 0; box-shadow: 0 1px 0 var(--line); color: var(--muted-2); }
 }
+/* La remise d'une ligne (% ou € par pièce) et l'heure de l'événement (04/12/2026, audit B 3 et 4). */
+.of-rem { display: inline-flex; flex-direction: column; gap: 4px; align-items: stretch; width: 92px; }
+.of-lignes .of-rem .of-in--n, .of-lignes .of-rem .of-in--u { width: 100%; }
+.of-in--u { min-height: 30px; padding: 4px 6px; font-size: 12px; }
+.of-lignes td small.of-mu { display: block; font-size: 11px; margin-top: 2px; }
+.of-quand { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; }

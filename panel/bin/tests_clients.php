@@ -76,8 +76,8 @@ verifie('un particulier : prénom et nom', pclNom(['is_b2b' => 0, 'name' => 'Isa
 verifie('ni l’un ni l’autre : son numéro', pclNom(['id' => 9]) === 'client n° 9');
 verifie('le téléphone en partie', pclMasqueTel('+32 471 23 45 18') === '+32 4•• •• •• 18' && pclMasqueTel('0498 11 22 07') === '049•• •• •• 07', pclMasqueTel('+32 471 23 45 18'));
 verifie('un numéro trop court ne se montre pas', pclMasqueTel('123') === '••' && pclMasqueTel('') === '');
-verifie('une entreprise complète', pclManques(['company_name' => 'X', 'street' => 'Rue 1', 'city' => 'Gosselies', 'tax_number' => 'BE0412338901', 'phone' => '1']) === []);
-verifie('sans TVA, sans adresse, sans contact', pclManques(['company_name' => 'X', 'street' => 'Rue 1']) === ['adresse', 'tva', 'contact']);
+verifie('une entreprise complète', pclManques(['company_name' => 'X', 'street' => 'Rue', 'street_number' => '1', 'zip' => '6041', 'city' => 'Gosselies', 'tax_number' => 'BE0412338901', 'phone' => '1']) === []);
+verifie('sans TVA, sans numéro ni code postal ni ville, sans contact (04/12/2026 : chaque morceau de l’adresse)', pclManques(['company_name' => 'X', 'street' => 'Rue 1']) === ['numero', 'cp', 'ville', 'tva', 'contact']);
 verifie('un e-mail suffit comme contact', !in_array('contact', pclManques(['email' => 'a@b.be']), true));
 
 echo "La recherche des particuliers\n";
@@ -225,7 +225,7 @@ verifie('1 550 € sur 2 500 € : 62 %', $k['pct'] === 62.0 && $k['alerte'] ===
 verifie('pas de crédit : rien', pclCredit(false, null, 100.0) === null && pclCredit(false, 0.0, 0.0) === null);
 
 echo "L’entreprise de la liste du panel\n";
-$e = pclEntreprisePanel(['id' => 12, 'company_name' => 'Hainaut Assurances', 'tax_number' => 'BE0412338901', 'city' => 'Charleroi', 'street' => 'bd Tirou', 'phone' => '1', 'orders_12m' => 46, 'ca_12m' => 5040.4,
+$e = pclEntreprisePanel(['id' => 12, 'company_name' => 'Hainaut Assurances', 'tax_number' => 'BE0412338901', 'city' => 'Charleroi', 'street' => 'bd Tirou', 'street_number' => '45', 'zip' => '6000', 'phone' => '1', 'orders_12m' => 46, 'ca_12m' => 5040.4,
     'profile' => ['score' => 'a', 'client_type' => 'standard', 'service_mode' => 'delivery'], 'recurrence' => ['status' => 'regulier', 'median_days' => 7],
     'credit' => ['enabled' => true, 'limit' => 2500, 'used' => 1550, 'percent_used' => 62], 'password_hash' => 'x']);
 verifie('score, type, mode, 12 mois, cycle, crédit', $e['score'] === 'A' && $e['type'] === 'standard' && $e['mode'] === 'delivery' && $e['n12'] === 46 && $e['ca12'] === 5040.4 && $e['cycle'] === 7.0 && $e['credit']['pct'] === 62.0);
