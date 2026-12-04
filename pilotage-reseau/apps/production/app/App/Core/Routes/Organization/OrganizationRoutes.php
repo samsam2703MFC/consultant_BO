@@ -45,7 +45,8 @@ return function (RouteCollector $r) {
     $r->addRoute('PUT', '/ajax/organization/week-plan/{id:\d+}', ['controller' => $c, 'method' => 'saveWeekPlan']);
     $r->addRoute('POST', '/ajax/organization/week-plan/{id:\d+}/copy', ['controller' => $c, 'method' => 'copyWeekPlan']);
     // Kto co zrobił [227] : wykonanie zadań wszystkich stanowisk (przełożony), przypomnienie.
-    $r->addRoute('GET', '/organization/execution', ['controller' => $c, 'method' => 'execution']);
+    // [457] Audit UX (D-16) : widok « Stanowiska × dni » ekranu Zadania zespołu (to samo prawo « execution »).
+    $r->addRoute('GET', '/organization/execution', ['redirect' => '/organization/team-tasks?tab=stanowiska']);
     $r->addRoute('GET', '/ajax/organization/execution', ['controller' => $c, 'method' => 'executionData']);
     $r->addRoute('POST', '/ajax/organization/execution/remind/{id:\d+}', ['controller' => $c, 'method' => 'remindTask']);
     // Zadania zespołu [232] (makiety 7 i 8) : tablica wszystkich grup i osób, filtry, przypomnienia (dzwonek + e-mail, tablet).

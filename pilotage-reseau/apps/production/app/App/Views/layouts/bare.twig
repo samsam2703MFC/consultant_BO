@@ -17,15 +17,8 @@
     {% block page_heading %}{% endblock %}
     {% block content %}{% endblock %}
     <div id="snackbar" role="status" aria-live="polite"></div>
-    <script>
-    function showSnack(ok, error_message = 'Coś poszło nie tak', success_message = '') {
-        const x = document.getElementById('snackbar');
-        x.innerText = ok ? (success_message || 'Sukces') : error_message;
-        x.style.backgroundColor = ok ? '#4cd038' : '#ff6666';
-        x.className = 'show';
-        setTimeout(() => { x.className = x.className.replace('show', ''); }, 3000);
-    }
-    </script>
+    {# [457] showSnack et touche Entrée : même script que base.twig (D-30, D-38, D-40). #}
+    <script src="{{ root }}/assets/js/at-layout.js?v={{ asset_v() }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

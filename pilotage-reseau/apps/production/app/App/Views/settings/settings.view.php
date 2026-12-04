@@ -2,75 +2,20 @@
 
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Pozostałe ustawienia</h3>
-                <p class="text-subtitle text-muted">Zarządzaj ustawieniami i parametrami aplikacji</p>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-            </div>
-        </div>
+        <h1>Parametry</h1>
+        <p class="text-subtitle text-muted mb-0">Zapasy, alerty i terminy, ceny nowych produktów i wszystkie parametry modułu produkcji ; na dole narzędzia administratora.</p>
     </div>
 
     <section class="section">
 
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h4 class="card-title mb-0">Ustawienia i parametry</h4>
-            </div>
-
-            <div class="card-body">
-                <table class="table table-hover">
-                    <thead>
-                        <th style="width: 66%"></th>
-                        <th style="width: 33%"></th>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Wypłaszcz wszystkie receptury dostępnie w aplikacji</td>
-                            <td>
-                                <button class="btn btn-primary" onclick="flatAllRecipes()">
-                                    Wypłaszcz receptury
-                                </button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>Przelicz koszt wszystkich receptur dostępnych w aplikacji </td>
-                            <td>
-                                <button class="btn btn-primary" onclick="recalcAllRecipes()">
-                                    Przelicz receptury
-                                </button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>Przeładuj treść etykiet produktów</td>
-                            <td>
-                                <button class="btn btn-primary" onclick="rewriteAllLabels()">
-                                    Przeładuj
-                                </button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>Zarządzaj obsługiwanymi językami etykiet produktów</td>
-                            <td>
-                                <a href="<?= ROOT ?>/settings/languages" class="btn btn-primary">
-                                    Języki
-                                </a>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
         <?php $sp = $stock_params ?? []; ?>
         <div class="card" id="stock-params">
             <div class="card-header">
-                <h4 class="card-title mb-0">Zapasy produktów na magazynie (MTS)</h4>
+                <h2 class="card-title h4 mb-0">Zapasy produktów na magazynie (MTS)</h2>
                 <p class="text-muted small mb-0">Stany min. / maks. liczone ze średniej sprzedaży (WDT) — przycisk w karcie produktu i widok « Zapasy wg kategorii » w Kartach produktów.</p>
             </div>
             <div class="card-body">
-                <form class="row g-3 align-items-end" id="stockParamsForm">
+                <form class="row g-3 align-items-end" id="stockParamsForm" data-params-form>
                     <div class="col-12 col-md-3">
                         <label class="form-label" for="spMin">Zapas minimalny (tygodnie sprzedaży)</label>
                         <input class="form-control" id="spMin" name="stock.suggest_min_weeks" inputmode="decimal" value="<?= htmlspecialchars(str_replace('.', ',', (string) ($sp['stock.suggest_min_weeks'] ?? '1'))) ?>">
@@ -92,7 +37,7 @@
                         <input class="form-control" id="spFreezer" name="stock.freezer_pallet_places" inputmode="numeric" value="<?= htmlspecialchars((string) ($sp['stock.freezer_pallet_places'] ?? '0')) ?>">
                     </div>
                     <div class="col-12 col-md-3 d-grid">
-                        <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz parametry zapasów</button>
+                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz parametry zapasów</button>
                     </div>
                     <div class="col-12 form-text" id="stockParamsInfo">Przykład : średnio 10 kartonów sprzedaży na tydzień, minimum 1 tydzień i maksimum 3 tygodnie → stan min. 10 kartonów, maks. 30 kartonów.</div>
                 </form>
@@ -102,12 +47,12 @@
         <?php $ap = $alert_params ?? []; ?>
         <div class="card" id="alert-params">
             <div class="card-header">
-                <h4 class="card-title mb-0">Alerty i terminy (dzwonek)</h4>
+                <h2 class="card-title h4 mb-0">Alerty i terminy (dzwonek)</h2>
                 <p class="text-muted small mb-0">Sprawdzane co kilka minut ; każdy alert pojawia się w dzwonku raz, te same punkty są w « Do zrobienia » na stronie Dzisiaj.
                     Także : zaległe testy nowych produktów (data minęła), minięty termin wprowadzenia i różnice wysyłki bez decyzji (Wysyłki › Różnice i problemy dostaw).</p>
             </div>
             <div class="card-body">
-                <form class="row g-3 align-items-end" id="alertParamsForm">
+                <form class="row g-3 align-items-end" id="alertParamsForm" data-params-form>
                     <div class="col-12 col-md-3">
                         <label class="form-label" for="apComplaint">Reklamacja bez decyzji : alert po (dniach)</label>
                         <input class="form-control" id="apComplaint" name="alerts.complaint_days" inputmode="numeric" value="<?= htmlspecialchars((string) ($ap['alerts.complaint_days'] ?? '3')) ?>">
@@ -141,7 +86,7 @@
                         <input class="form-control" id="apSendBack" name="send_status.lookback_days" inputmode="numeric" value="<?= htmlspecialchars((string) ($ap['send_status.lookback_days'] ?? '30')) ?>">
                     </div>
                     <div class="col-12 col-md-3 d-grid">
-                        <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz alerty</button>
+                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz alerty</button>
                     </div>
                     <div class="col-12 form-text">Brak kosztów miesiąca (personel w kalkulatorze kosztów) : rentowność, wynik grup i raport miesięczny liczą go na kosztach z ostatniego wprowadzonego miesiąca.</div>
                 </form>
@@ -156,12 +101,12 @@
         ?>
         <div class="card" id="new-product-params">
             <div class="card-header">
-                <h4 class="card-title mb-0">Ceny nowych produktów</h4>
+                <h2 class="card-title h4 mb-0">Ceny nowych produktów</h2>
                 <p class="text-muted small mb-0">Asystent « Nowy produkt testowy », krok « Koszt i cena » : cena fabryczna = koszt surowców na sztukę × współczynnik ;
                     cena w sklepie (netto) = cena fabryczna × mnożnik. Operator wybiera wartość z listy ; domyślna jest zaznaczona.</p>
             </div>
             <div class="card-body">
-                <form class="row g-3 align-items-end" id="newProductParamsForm">
+                <form class="row g-3 align-items-end" id="newProductParamsForm" data-params-form>
                     <div class="col-12 col-md-4">
                         <label class="form-label" for="npCoefs">Współczynniki ceny fabrycznej (oddziel średnikiem)</label>
                         <input class="form-control" id="npCoefs" name="new_product.factory_coefs" value="<?= htmlspecialchars($npList((string) ($np['new_product.factory_coefs'] ?? '2.5,3,4'))) ?>">
@@ -183,7 +128,7 @@
                         <input class="form-control" id="npRound" name="new_product.store_round_eur" inputmode="decimal" value="<?= htmlspecialchars($npNum((string) ($np['new_product.store_round_eur'] ?? '0.1'))) ?>">
                     </div>
                     <div class="col-12 col-md-3 d-grid">
-                        <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz ceny nowych produktów</button>
+                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz ceny nowych produktów</button>
                     </div>
                     <div class="col-12 form-text">Przykład : koszt surowców 0,95 zł/szt. × 3,0 = 2,85 zł ≈ 0,68 € (cena fabryczna) ; × 4 = 2,72 € → 2,70 € w sklepie.
                         Sprzedawalność w Belgii (sklep ÷ fabryka) — progi w Marże i koszty.</div>
@@ -240,6 +185,15 @@
     async function flatAllRecipes() {
         // Loader na czas długiego przeliczania
         const hasSwal = (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function');
+
+        // [457] D-34 : potwierdzenie przed uruchomieniem (jak przy przeliczeniu kosztów i etykiet).
+        const ask = 'Odświeżyć składniki wszystkich receptur? To może potrwać kilka minut.';
+        if (hasSwal) {
+            const result = await Swal.fire({title: 'Potwierdzenie', text: ask, icon: 'warning', showCancelButton: true, confirmButtonText: 'Tak, odśwież', cancelButtonText: 'Anuluj'});
+            if (!result.isConfirmed) return;
+        } else if (!confirm(ask)) {
+            return;
+        }
 
         if (hasSwal) {
             Swal.fire({
@@ -422,11 +376,29 @@
     }
 </script>
 
+<?php // [457] Audit UX (D-34) : narzędzia administratora — każde z opisem skutku, czasem trwania i potwierdzeniem (okno ERP), przyciski zwykłe. ?>
+<div class="card mt-4" id="admin-tools"><div class="card-body">
+    <h2 class="card-title h4 mb-1">Narzędzia administratora</h2>
+    <p class="text-muted small">Przeliczenia dla wszystkich receptur naraz. Każde trwa kilka minut i pyta o potwierdzenie ; strona musi zostać otwarta do końca.</p>
+    <div class="table-responsive"><table class="table mb-0">
+        <thead><tr><th>Narzędzie</th><th>Skutek</th><th class="text-end">Uruchom</th></tr></thead>
+        <tbody>
+            <tr><td>Odśwież składniki receptur</td><td class="small text-muted">Na nowo rozpisuje każdą recepturę na surowce (wypłaszczenie półproduktów i kompozycji) — po zmianach w półproduktach. Kilka minut.</td>
+                <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="flatAllRecipes()">Odśwież składniki</button></td></tr>
+            <tr><td>Przelicz koszty receptur</td><td class="small text-muted">Przelicza koszt surowców wszystkich receptur według aktualnych cen bazowych. Kilka minut.</td>
+                <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="recalcAllRecipes()">Przelicz koszty</button></td></tr>
+            <tr><td>Przeładuj treść etykiet</td><td class="small text-muted">Na nowo składa skład i alergeny na etykietach wszystkich produktów, we wszystkich językach. Kilka minut.</td>
+                <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="rewriteAllLabels()">Przeładuj etykiety</button></td></tr>
+        </tbody>
+    </table></div>
+</div></div>
+
 <?php // Wszystkie parametry (audyt 2, N6) : ekran dla parametrów bez własnej strony — API modułu (te same reguły co import Excel). ?>
 <div class="card mt-4" id="params"><div class="card-body">
-    <h4 class="card-title mb-1">Wszystkie parametry</h4>
-    <p class="text-muted small">Każdy parametr modułu produkcji : wartość, jednostka, opis, wartość domyślna. Zmiana zapisuje się od razu (te same zakresy co API i import tabeli Excel) ; parametry JSON tylko do odczytu.</p>
-    <input type="search" class="form-control form-control-sm mb-2" id="paramFilter" placeholder="Szukaj parametru (kod lub opis)" style="max-width:360px">
+    <h2 class="card-title h4 mb-1">Wszystkie parametry</h2>
+    <p class="text-muted small">Każdy parametr modułu produkcji : wartość, jednostka, opis, wartość domyślna. Zmiana zapisuje się od razu (te same zakresy co API i import tabeli Excel) ; parametry JSON tylko do odczytu.
+        Parametry z formularzy powyżej (zapasy, alerty, ceny nowych produktów) zmienia się tylko tam.</p>
+    <input type="search" class="form-control form-control-sm mb-2" id="paramFilter" placeholder="Szukaj parametru (kod lub opis)" aria-label="Szukaj parametru" style="max-width:360px">
     <div id="allParams" data-root="<?= ROOT ?>" data-api-base="<?= htmlspecialchars((string) ($api_base ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-user="<?= (int) user('id') ?>" data-labels="workshop"><p class="text-muted mb-0">Wczytywanie…</p></div>
 </div></div>
 <script src="<?= ROOT ?>/assets/js/workshop/api.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>"></script>

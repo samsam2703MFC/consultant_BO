@@ -1,5 +1,5 @@
 <?php $this->view('page_components/header'); ?>
-<div class="page-heading"><div class="page-title"><h3>Integracja KSeF</h3><p class="text-subtitle text-muted">Konfiguracja wysyłki WDT oraz przeglądarki faktur zakupowych.</p></div>
+<div class="page-heading"><div class="page-title"><h1>KSeF</h1><p class="text-subtitle text-muted">Konfiguracja wysyłki WDT oraz przeglądarki faktur zakupowych.</p></div>
 <section class="section"><div class="card"><div class="card-header"><h4 class="card-title mb-0">Dostęp do KSeF</h4></div><div class="card-body">
     <div class="alert alert-info">Token jest zapisywany w bazie w postaci zaszyfrowanej. Aby korzystać z przeglądarki faktur zakupowych, token musi mieć uprawnienie <code>InvoiceRead</code> (dla wysyłki: <code>InvoiceWrite</code>). Pozostaw pole tokenu puste, aby zachować aktualną wartość.</div>
     <form id="ksef-settings-form" class="row g-3">

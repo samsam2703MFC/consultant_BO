@@ -5,7 +5,7 @@ namespace App\Core\Web;
 
 /**
  * [253] Menu ERP (rail) bez dubli : jedna pozycja = jedna praca (makieta 25), reszta to zakładki na stronie pozycji
- * (PageTabs::GROUPS pod tym samym kluczem). Wspólne dla wszystkich (38 pozycji, [452]) ; stanowisko może mieć krótsze menu
+ * (PageTabs::GROUPS pod tym samym kluczem). Wspólne dla wszystkich (37 pozycji, [457]) ; stanowisko może mieć krótsze menu
  * (n_position_menu, makieta 26) — strony spoza menu zostają dostępne z wyszukiwarki (Ctrl K) i linków.
  * Uprawnienia do stron bez zmian (PageAccess) : rail i tak ukrywa linki, których użytkownik nie widzi.
  */
@@ -19,13 +19,13 @@ final class Rail
      * licznik (data-count : /ajax/rail-counters) albo null]. Zakładki pozycji : PageTabs::GROUPS[klucz].
      */
     public const ITEMS = [
-        // [281] Kontrola (profil CEO) : administrator i konta CEO.
-        'control' => ['Kontrola', 'bi-binoculars', '', '/control', [], null],
         // [286] Dzisiaj i zadania (jedna pozycja) : Dzisiaj (Mój tydzień) i Moje zadania w zakładkach — w railu każdego profilu.
         // [290] Dzisiaj i zadania : jedna strona (makieta 51) — /my-tasks przenosi na /today#zadania.
         'today' => ['Dzisiaj i zadania', 'bi-sun', '', '/today', ['/my-tasks', '/my-card', '/tasks'], null],
         'mail' => ['Poczta', 'bi-envelope', '', '/mail', [], 'mail'],
-        'team_tasks' => ['Zadania zespołu', 'bi-people', '', '/organization/team-tasks', [], null],
+        // [457] Audit UX (D-16) : Kontrola, Kto co zrobił, Zadania zespołu i Raport stanowisk = jeden ekran (zakładki ?tab=).
+        // [457] Audit UX (D-16) : Kontrola, Kto co zrobił i Raport stanowisk = widoki tego ekranu (dawne adresy przekierowane).
+        'team_tasks' => ['Zadania zespołu', 'bi-people', '', '/organization/team-tasks', ['/control', '/organization/execution', '/organization/position-report'], null],
         'profitability' => ['Rentowność', 'bi-graph-up', 'Analiza', '/dashboard', [], null],
         'margins' => ['Marże i ceny', 'bi-percent', 'Analiza', '/finances/product-margin', [], null],
         'costs' => ['Koszty', 'bi-cash-coin', 'Analiza', '/finances/cost-analysis', [], null],
@@ -72,7 +72,8 @@ final class Rail
         'bonuses' => ['Płace i premie', 'bi-wallet2', 'Administracja', '/staff/team-bonus', [], null],
         // [277] Lista płac : administrator i Administracja i fakturowanie (finanse).
         'payroll' => ['Lista płac', 'bi-calculator', 'Administracja', '/payroll', [], null],
-        'activity' => ['Aktywność', 'bi-activity', 'Administracja', '/organization/activity', [], null],
+        // [457] Audit UX (D-15) : licznik stron = widok « Strony i profile » ekranu Aktywność w ERP.
+        'activity' => ['Aktywność', 'bi-activity', 'Administracja', '/organization/activity', ['/settings/page-usage'], null],
     ];
 
     /** [283] Pozycje zawsze w menu (każdy profil, także stanowisko z własnym menu). */
@@ -166,7 +167,7 @@ final class Rail
         return array_values(array_filter($sections, fn($s) => $s['items'] !== []));
     }
 
-    /** Całe menu (38 pozycji) bez względu na stanowisko : wyszukiwarka, strona « Uprawnienia i menu ». */
+    /** Całe menu (37 pozycji) bez względu na stanowisko : wyszukiwarka, strona « Uprawnienia i menu ». */
     public static function all(): array
     {
         return self::menu(array_fill_keys(array_keys(self::ITEMS), null));

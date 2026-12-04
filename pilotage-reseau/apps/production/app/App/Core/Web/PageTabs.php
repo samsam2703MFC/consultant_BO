@@ -22,18 +22,13 @@ final class PageTabs
             ['/mail/settings', 'Ustawienia skrzynki', 'bi-envelope-at'],
             ['/mail/admin', 'Skrzynki użytkowników', 'bi-people'],
         ]],
-        // Zadania zespołu i « Kto co zrobił » (wykonanie zadań stanowisk) : jedna pozycja.
-        'team_tasks' => ['label' => 'Zadania zespołu', 'section' => 'Start', 'icon' => 'bi-people', 'tabs' => [
-            ['/organization/team-tasks', 'Zadania zespołu', 'bi-people'],
-            ['/organization/execution', 'Kto co zrobił', 'bi-clipboard-check'],
-            // [285] Raport stanowisk (makieta 39) — tylko administrator (zakładka ukryta innym przez uprawnienia).
-            ['/organization/position-report', 'Raport stanowisk', 'bi-bar-chart-line'],
-        ]],
+        // [457] Zadania zespołu : jeden ekran, widoki (Dziś, Zadania, Stanowiska × dni, Raport) jako zakładki strony (?tab=).
         // --- Analiza
         // Rentowność : pulpit, wynik grup (miesiąc), rentowność grup (tydzień), raport miesięczny, analiza sprzedaży.
         'profitability' => ['label' => 'Rentowność', 'section' => 'Analiza', 'icon' => 'bi-graph-up', 'tabs' => [
-            ['/dashboard', 'Pulpit', 'bi-speedometer2'],
-            ['/dashboard/results', 'Wynik grup : miesiąc', 'bi-bar-chart-steps'],
+            // [457] D-27 : etykieta zakładki = tytuł strony (h1).
+            ['/dashboard', 'Rentowność', 'bi-speedometer2'],
+            ['/dashboard/results', 'Wynik i produkcja grup', 'bi-bar-chart-steps'],
             ['/dashboard/groups', 'Rentowność grup : tydzień', 'bi-calendar-week'],
             ['/dashboard/monthly', 'Raport miesięczny', 'bi-file-earmark-bar-graph'],
             ['/finances/sales-analytics', 'Analiza sprzedaży', 'bi-bar-chart-line'],
@@ -249,10 +244,7 @@ final class PageTabs
             ['/payroll', 'Lista płac', 'bi-calculator', true],
             ['/payroll/settings', 'Ustawienia płac', 'bi-sliders'],
         ]],
-        'activity' => ['label' => 'Aktywność', 'section' => 'Administracja', 'icon' => 'bi-activity', 'tabs' => [
-            ['/organization/activity', 'Aktywność w ERP', 'bi-activity'],
-            ['/settings/page-usage', 'Licznik stron', 'bi-bar-chart'],
-        ]],
+        // [457] Aktywność w ERP i licznik stron : jeden ekran (widoki ?tab=), bez grupy zakładek.
         // Grupy w Ustawieniach (Rail::GROUP_PARENT) : komunikacja, wzory, ustawienia produkcji.
         // Komunikacja : kto dostaje jakie dokumenty, historia wiadomości, stan wysyłek (błędy, kolejki, ponów jedną pozycję).
         'communication' => ['label' => 'Komunikacja', 'section' => 'Ustawienia', 'icon' => 'bi-envelope', 'tabs' => [

@@ -14,11 +14,13 @@
 </aside>
 <style>
 .sop-fab{position:fixed;right:22px;bottom:22px;z-index:1040;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.sop-fab-btn{display:inline-flex;gap:8px;align-items:center;border:0;border-radius:12px;background:var(--at-brand,#8D1D2C);color:#fff;font-weight:700;padding:11px 16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-.sop-fab-menu{background:#fff;border:1px solid var(--at-line,#e7e0d8);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);overflow:hidden;max-width:380px}
+/* [457] Audit UX (D-43) : bouton secondaire (blanc bordé, sans gras ni ombre) — l'action principale reste celle de la page. */
+.sop-fab-btn{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line,#e6e0d8);border-radius:8px;background:#fff;color:var(--ink,#1c1a17);font-weight:400;padding:8px 14px;font-size:13px}
+.sop-fab-btn:hover{border-color:var(--muted-2,#5d554f)}
+.sop-fab-menu{background:#fff;border:1px solid var(--line,#e6e0d8);border-radius:12px;overflow:hidden;max-width:380px}
 .sop-fab-menu button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-size:13px;border-bottom:1px solid #f0ebe5}
 .sop-fab-menu button:hover{background:#fbf4f5}.sop-fab-draft{font-size:11px;background:#efe9e3;border-radius:6px;padding:0 6px;color:#5d554f}
-.sop-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;z-index:1050;box-shadow:-10px 0 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.sop-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;z-index:1050;border-left:1px solid var(--line,#e6e0d8);display:flex;flex-direction:column}
 .sop-panel-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--at-line,#e7e0d8)}
 .sop-panel-head span{display:flex;gap:6px;align-items:center}.sop-panel-head a,.sop-panel-head button{border:0;background:none;font-size:16px;color:#5d554f;padding:4px 6px}
 .sop-panel iframe{flex:1;border:0;width:100%}

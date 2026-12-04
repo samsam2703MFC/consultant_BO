@@ -1,26 +1,14 @@
 <?php $this->view("page_components/header"); ?>
 
-    <div class="page-heading">
-        <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Użytkownicy systemu</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Użytkownicy systemu
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
-        </div>
+    <?php if (!empty($row)) $this->view('user/_card', ['cardUser' => $row, 'cardTab' => 'usun']); else { ?>
+    <div class="page-heading"><div class="page-title"><h1>Karta użytkownika</h1></div></div>
+    <?php } ?>
+    <div>
         <section class="section">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Usuń użytkownika</h4>
+                    <h2 class="card-title h4">Usunąć konto?</h2>
+                    <p class="text-muted mb-0">Osoba nie zaloguje się już do ERP. Konta nie da się przywrócić — jeśli ktoś tylko odchodzi czasowo, zmień hasło albo stanowisko.</p>
                 </div>
                 <div class="card-body">
 
@@ -40,30 +28,30 @@
                                 <div class="col-4"></div>
                                 <div class="col-4">
                                     <div class="row">
-                                        <label class="form-label" for="name">
+                                        <label class="form-label">
                                             Imię
                                         </label>
-                                        <div class="form-control"><?= old_value('name', $row['name']) ?></div>
+                                        <div class="form-control"><?= htmlspecialchars((string) $row['name']) ?></div>
                                     </div>
                                     <div class="row mt-3">
-                                        <label class="form-label" for="id_category">
+                                        <label class="form-label">
                                             Nazwisko
                                         </label>
-                                        <div class="form-control"><?= old_value('name', $row['surname']) ?></div>
+                                        <div class="form-control"><?= htmlspecialchars((string) $row['surname']) ?></div>
                                     </div>
                                     <div class="row mt-3">
-                                        <label class="form-label" for="id_category">
+                                        <label class="form-label">
                                             Telefon kontaktowy
                                         </label>
-                                        <div class="form-control"><?= old_value('name', $row['phone']) ?></div>
+                                        <div class="form-control"><?= htmlspecialchars((string) ($row['phone'] ?: '—')) ?></div>
                                     </div>
                                 </div>
                             </div>
                             <div class="row mt-4">
                                 <div class="col-2"></div>
                                 <div class="col-8">
-                                    <button class="btn btn-danger">Usuń</button>
-                                    <a href="<?= ROOT ?>/users" role="button" class="btn btn-secondary float-end">Powrót</a>
+                                    <button class="btn btn-danger"><i class="bi bi-trash"></i> Usuń konto na stałe</button>
+                                    <a href="<?= ROOT ?>/users/<?= (int) $row['id'] ?>/edit" class="btn btn-link float-end">Anuluj</a>
                                 </div>
                             </div>
                         </form>
@@ -72,13 +60,13 @@
                         <div class="row">
                             <div class="col-4"></div>
                             <div class="col-4">
-                                <div class="alert alert-danger text-center">Produkt nie istnieje!</div>
+                                <div class="alert alert-danger text-center">Użytkownik nie istnieje.</div>
                             </div>
                         </div>
                         <div class="row mt-4">
                             <div class="col-4"></div>
                             <div class="col-4 text-center">
-                                <a href="<?= ROOT ?>/users" role="button" class="btn btn-secondary">Powrót</a>
+                                <a href="<?= ROOT ?>/users" class="btn btn-primary">Lista użytkowników</a>
                             </div>
                         </div>
                     <?php endif; ?>

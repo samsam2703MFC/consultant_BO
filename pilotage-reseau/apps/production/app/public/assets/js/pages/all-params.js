@@ -20,9 +20,11 @@
         const step = p.value_type === 'decimal' ? 'any' : '1';
         return `<input class="form-control form-control-sm" type="${type}" ${type === 'number' ? `step="${step}" min="0"` : ''} value="${esc(p.value)}" data-v>`;
     };
+    // [457] Audit UX (D-18) : parametry z formularzy tej strony (data-params-form) zmienia się tylko tam — nie dwa razy na stronie.
+    const own = new Set([...document.querySelectorAll('form[data-params-form] [name]')].map(i => i.name));
     const draw = () => {
         const q = (filter.value || '').trim().toLowerCase();
-        const list = rows.filter(p => !q || p.code.toLowerCase().includes(q) || String(p.description || '').toLowerCase().includes(q));
+        const list = rows.filter(p => !own.has(p.code) && (!q || p.code.toLowerCase().includes(q) || String(p.description || '').toLowerCase().includes(q)));
         const groups = {};
         list.forEach(p => { (groups[p.code.split('.')[0]] ||= []).push(p); });
         box.innerHTML = Object.keys(groups).sort().map(g => `<h6 class="mt-3 mb-1 text-uppercase small text-muted">${esc(g)}</h6>

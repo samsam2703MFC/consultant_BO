@@ -11,7 +11,14 @@ use App\Core\Web\BaseController;
  */
 class SettingsHubController extends BaseController
 {
-    /** karta => [ikona, opis, [ścieżka, etykieta, ikona, opis]] */
+    /**
+     * karta => [ikona, opis, [ścieżka, etykieta, ikona, opis]].
+     * [457] Audit UX (lot F n° 15, D-18) : tylko ustawienia bez własnej pozycji w railu. Strony, które mają pozycję albo
+     * zakładkę w railu (Uprawnienia i menu, Klienci, Cennik ogólny, Sieci, Kategorie produktów, Języki etykiet (Skład
+     * i etykiety), Tablety, Trasy, Pojazdy, Dostawcy, Ceny surowców, Kierownik produkcji, Aktywność, Licznik stron),
+     * są już tylko w railu. Wzory, dystrybucja, stanowiska robocze i tabela do wypełnienia nie mają innej pozycji (zakładki
+     * Ustawień) — zostają. Trzy linki do /other-settings → jedna pozycja « Parametry ».
+     */
     private const CARDS = [
         'System' => ['bi-gear', 'Poczta, stopki e-maili, SMS, KSeF, dostęp API, asystent AI', [
             ['/communication/email-settings', 'Skrzynki firmowe (wysyłka dokumentów)', 'bi-envelope-at', 'Serwer poczty, z którego wychodzą dokumenty i przypomnienia'],
@@ -21,47 +28,21 @@ class SettingsHubController extends BaseController
             ['/devices', 'Urządzenia (dostęp API)', 'bi-display', 'Skanery i aplikacje z kluczem API'],
             ['/settings/panel-api', 'API cen w sklepach', 'bi-shop', 'Konto panelu franczyzy (ceny w sklepach w Belgii)'],
             ['/settings/ai', 'Asystent AI', 'bi-stars', 'Klucz Anthropic, model i prompt karty technologicznej z filmu'],
-            ['/aliases', 'Aliasy', 'bi-book', 'Nazwy zamienne produktów i surowców'],
+            ['/allergens/aliases', 'Aliasy', 'bi-book', 'Nazwy zamienne alergenów i surowców'],
         ]],
-        'Organizacja' => ['bi-diagram-3', 'Kto co robi i co widzi', [
-            ['/organization/positions', 'Funkcje i zadania', 'bi-diagram-3', 'Funkcje (stanowiska pracy biura), karty funkcji, zadania cykliczne'],
-            ['/organization/access', 'Uprawnienia i menu', 'bi-shield-lock', 'Menu każdego stanowiska i strony, które widzi'],
-            ['/users', 'Użytkownicy systemu', 'bi-people', 'Konta ERP, funkcja, hasło'],
+        'Organizacja' => ['bi-people', 'Kto co robi', [
+            ['/organization/positions', 'Funkcje i zadania', 'bi-person-workspace', 'Funkcje (stanowiska pracy biura), karty funkcji, zadania cykliczne'],
+            ['/users', 'Użytkownicy', 'bi-people', 'Konta ERP, stanowisko, hasło'],
         ]],
-        'Klienci i dokumenty' => ['bi-file-earmark-richtext', 'Ceny, sieci, wzory i dystrybucja dokumentów', [
-            ['/clients?type=active', 'Klienci', 'bi-people', 'Karta klienta, język, dostawa'],
-            ['/price-lists/general', 'Cennik ogólny', 'bi-tags-fill', 'Ceny HTVA'],
-            ['/client-franchise-networks', 'Sieci franczyzowe', 'bi-diagram-3-fill', 'Sieci i ich sklepy'],
+        'Dokumenty i pracownia' => ['bi-file-earmark-richtext', 'Wzory i dystrybucja dokumentów, dane pracowni', [
             ['/communication/document-templates', 'Wzory dokumentów i e-maili', 'bi-file-earmark-pdf', 'PDF i szablony e-mail w językach klientów'],
-            ['/communication/distribution', 'Dystrybucja dokumentów', 'bi-diagram-3', 'Kto dostaje jakie dokumenty i kiedy'],
-        ]],
-        'Produkty' => ['bi-box-seam', 'Kategorie, marże docelowe, etykiety', [
-            ['/workshop/products#/categories', 'Kategorie produktów i marże docelowe', 'bi-tags', 'Kategorie, cele marży'],
-            ['/settings/languages', 'Języki etykiet', 'bi-fonts', 'Języki tłumaczeń na etykietach'],
-            ['/other-settings#new-product-params', 'Ceny nowych produktów', 'bi-calculator', 'Współczynniki ceny fabrycznej (2,5 · 3 · 4) i mnożniki ceny w sklepie (× 3 · 4 · 5)'],
-        ]],
-        'Pracownia' => ['bi-gear-wide-connected', 'Tablety, stanowiska robocze, dane pracowni', [
-            ['/workshop/execution', 'Tablety i PIN', 'bi-tablet', 'Tablety grup, kody PIN, pytania przy wejściu'],
+            ['/communication/distribution', 'Dystrybucja dokumentów', 'bi-send', 'Kto dostaje jakie dokumenty i kiedy'],
             ['/workshop/workstations', 'Stanowiska robocze i coboty', 'bi-robot', 'Maszyny i stanowiska grup, pojemność, koszt godziny'],
             ['/workshop/data-sheet', 'Tabela do wypełnienia', 'bi-file-earmark-spreadsheet', 'Excel : zmiany, obsada, trasy, zamrażarka → import'],
-        ]],
-        'Logistyka' => ['bi-signpost-split', 'Trasy, pojazdy, przewoźnicy', [
-            ['/logistics/tours', 'Trasy', 'bi-signpost-split', 'Trasy dostaw i klienci na trasie'],
-            ['/logistics/vehicles', 'Pojazdy i pojemność', 'bi-truck', 'Ciężarówki, palety, kierowca'],
             ['/product-carriers', 'Przewoźnicy', 'bi-truck', 'Przewoźnicy zewnętrzni'],
         ]],
-        'Zakupy' => ['bi-cart', 'Dostawcy i ceny surowców', [
-            ['/material-suppliers', 'Dostawcy', 'bi-truck', 'NIP, dni dostaw, język zamówień'],
-            ['/materials/prices', 'Ceny surowców', 'bi-currency-euro', 'Ceny i ich historia (oferta, faktura, zapytanie)'],
-        ]],
-        'Alerty i cele' => ['bi-bell', 'Parametry bez własnej strony', [
-            ['/other-settings', 'Pozostałe : zapasy, alerty i terminy', 'bi-sliders', 'Tygodnie zapasu, alerty reklamacji, terminy kosztów'],
-            ['/other-settings#params', 'Wszystkie parametry', 'bi-list-check', 'Każdy parametr modułu produkcji (wartość, jednostka, opis)'],
-            ['/workshop/manager', 'Kierownik produkcji : cele i premia', 'bi-bullseye', 'Cele miesięczne i premia'],
-        ]],
-        'Narzędzia administratora' => ['bi-tools', 'Aktywność, licznik stron', [
-            ['/organization/activity', 'Aktywność w ERP', 'bi-activity', 'Sesje, strony, czas pracy w ERP'],
-            ['/settings/page-usage', 'Licznik stron', 'bi-bar-chart', 'Które strony są używane'],
+        'Parametry' => ['bi-sliders', 'Zapasy, alerty i terminy, ceny nowych produktów, wszystkie parametry', [
+            ['/other-settings', 'Parametry', 'bi-sliders', 'Tygodnie zapasu, alerty i terminy, ceny nowych produktów, każdy parametr modułu produkcji'],
         ]],
     ];
 

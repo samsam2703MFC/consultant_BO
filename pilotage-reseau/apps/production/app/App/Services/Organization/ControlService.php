@@ -72,7 +72,7 @@ final class ControlService
                 'activity_min' => intdiv($activity[$uid] ?? 0, 60),
                 'action' => $mandatory['state'] === 'blocked' ? ['kind' => 'unblock', 'href' => '/tasks/unblock/' . $uid . '/' . $mandatory['task_id']]
                     : ($late && $presence['absence'] === null ? ['kind' => 'remind', 'occurrences' => array_map(fn($it) => $it['occurrence'], $late)]
-                    : ['kind' => 'details', 'href' => '/organization/execution']),
+                    : ['kind' => 'details', 'href' => '/organization/team-tasks?tab=stanowiska']),
             ];
         }
 

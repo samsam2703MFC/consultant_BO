@@ -40,10 +40,7 @@ class UserService
             {
                 $errors['email'] = "Email jest nieprawidłowy";
             }
-        if(empty($data['phone']))
-        {
-            $errors['phone'] = "Wprowadź telefon kontaktowy";
-        }
+        // [457] Audit UX (D-33) : telefon opcjonalny (konto biurowe bez telefonu służbowego).
         if(empty($data['login']))
         {
             $errors['login'] = "Login jest wymagany";

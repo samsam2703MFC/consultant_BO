@@ -21,10 +21,8 @@ return function (RouteCollector $r): void {
         'controller' => App\Controllers\Web\Integration\InternalApiDeviceController::class,
         'method' => 'create',
     ]);
-    $r->addRoute('GET', '/devices/logs', [
-        'controller' => App\Controllers\Web\Integration\DeviceLogController::class,
-        'method' => 'overview',
-    ]);
+    // [457] Audit UX (D-19) : dawna pusta strona « Logi urządzeń » — wywołania bez klucza są na stronie Urządzenia.
+    $r->addRoute('GET', '/devices/logs', ['redirect' => '/devices']);
     $r->addRoute('POST', '/settings/api-devices/{id:\\d+}/rotate', [
         'controller' => App\Controllers\Web\Integration\InternalApiDeviceController::class,
         'method' => 'rotate',

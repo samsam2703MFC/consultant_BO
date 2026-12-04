@@ -44,3 +44,8 @@
     from {bottom: 30px; opacity: 1;}
     to {bottom: 0; opacity: 0;}
 }
+/* [457] Audit UX (D-40) : couleurs du design system — blanc bordé (succès), fond d'erreur (échec) ; plus de vert / rouge
+   vif (#4cd038 / #ff6666, contraste 4,42:1 sous le seuil AA). */
+#snackbar { background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 12px; color: var(--ink, #1c1a17); font-size: 13px; }
+#snackbar.is-ok { color: var(--green, #3f7a52); }
+#snackbar.is-err { background: var(--stop-soft, #F7E0DC); border-color: var(--stop-soft, #F7E0DC); color: var(--stop, #A32014); }

@@ -8,11 +8,11 @@ $root = rtrim(ROOT, '/');
 <div class="page-heading">
     <div class="page-title">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-            <h3>Faktury zakupowe KSeF — podgląd</h3>
-            <?php /* [456] Doublon n° 10 : la visionneuse KSeF reste ici (PDF / XML) ; contrôle et import dans Zaopatrzenie › Faktury. Une action principale : la recherche. */ ?>
-            <a class="btn btn-outline-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices"><i class="bi bi-clipboard-check"></i> Kontrola i przyjęcie faktur (Zaopatrzenie › Faktury)</a>
+            <h1>Faktury zakupowe KSeF</h1>
+            <?php /* [457] D-20 : jedna akcja główna na stronie (Wyszukaj) ; kontrola i przyjęcie faktur są w Zaopatrzeniu (link zwykły). */ ?>
+            <a class="btn btn-outline-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices"><i class="bi bi-clipboard-check"></i> Kontrola i przyjęcie : Zaopatrzenie › Faktury</a>
         </div>
-        <p class="text-subtitle text-muted">Dokumenty są pobierane na żywo z KSeF i nie są zapisywane w aplikacji.<?php if (!empty($manual_purchases)): ?> Dawne dostawy wpisane ręcznie : <a href="<?= ROOT ?>/purchases">archiwum (<?= (int) $manual_purchases ?>)</a>.<?php endif; ?></p>
+        <p class="text-subtitle text-muted">Podgląd i wyszukiwanie : dokumenty są pobierane na żywo z KSeF i nie są zapisywane w aplikacji.<?php if (!empty($manual_purchases)): ?> Dawne dostawy wpisane ręcznie : <a href="<?= ROOT ?>/purchases">archiwum (<?= (int) $manual_purchases ?>)</a>.<?php endif; ?></p>
     </div>
 
     <section class="section">
