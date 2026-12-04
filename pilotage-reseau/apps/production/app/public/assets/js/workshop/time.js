@@ -633,7 +633,9 @@
     const openGroups = new Set();
     function renderCosts() {
         const c = D.company;
-        const B = D.show_bonuses;
+        // [455] Premie grup i osób : strona odniesienia Premie zespołów — kto ją widzi, ma link zamiast tych samych liczb.
+        const REF = !!D.bonus_page;
+        const B = D.show_bonuses && !REF;
         const cols = B ? 7 : 5;
         const rows = D.groups.map(g => {
             const open = openGroups.has(g.id);
@@ -657,7 +659,7 @@
                 <div class="tm-kpi"><small>Sprzedaż firmy</small><b>${zl(c.revenue)}</b><span>prognoza miesiąca : ${zl(c.projection)}</span></div>
                 <div class="tm-kpi"><small>Koszt personelu / mies.</small><b>${zl(c.staff)}</b><span>${c.staff_pct !== null ? `${pct(c.staff_pct)} prognozy sprzedaży · ` : ''}cel ${pct(c.staff_target)}</span></div>
                 <div class="tm-kpi ${c.missing ? 'is-danger' : 'is-ok'}"><small>Brakuje sprzedaży do celu</small><b>${zl(c.missing)}</b><span>żeby koszt personelu = ${pct(c.staff_target)} sprzedaży</span></div>
-                ${B && D.manager ? `<div class="tm-kpi tm-kpi-me"><small>Twoja premia · ${String(D.manager.pct).replace('.', ',')} % sprzedaży firmy</small><b>${zl(D.manager.projection)}</b><span>prognoza miesiąca ; stan na dziś : ${zl(D.manager.now)}</span></div>` : ''}
+                ${D.show_bonuses && D.manager ? `<div class="tm-kpi tm-kpi-me"><small>Twoja premia · ${String(D.manager.pct).replace('.', ',')} % sprzedaży firmy</small><b>${zl(D.manager.projection)}</b><span>prognoza miesiąca ; stan na dziś : ${zl(D.manager.now)}</span></div>` : ''}
             </div>
             <div class="tm-card tm-scroll"><table class="table tm-table tm-costs"><thead><tr><th>Grupa / osoba</th><th class="text-end">Osoby</th><th class="text-end">Koszt pracodawcy / mies.</th>
                 <th class="text-end">Sprzedaż grupy (prognoza)</th><th class="text-end">Brakuje sprzedaży do celu</th>
@@ -666,8 +668,9 @@
                 <tfoot><tr><td>Razem</td><td class="text-end tm-num">${D.totals.people}</td><td class="text-end tm-num">${zl(D.totals.cost)}</td>
                     <td class="text-end tm-num">${zl(c.projection)}</td><td class="text-end tm-num">${zl(c.missing)}</td>
                     ${B ? `<td></td><td class="text-end tm-num">${zl(D.totals.bonus)}</td>` : ''}</tr></tfoot></table></div>
+            ${REF && D.show_bonuses ? `<p class="tm-note"><a href="${root}/staff/team-bonus"><b>Premie grup i osób : Premie zespołów ›</b></a> (progi, prognoza premii na osobę, dni obecności).</p>` : ''}
             <p class="tm-note">Koszt pracodawcy = miesięczny koszt osoby z karty płac. « Brakuje sprzedaży do celu » = ile sprzedaży grupy brakuje, żeby jej koszt personelu nie przekraczał celu (strona Rentowność).
-                ${B ? `Premia osoby = premia progu × dni obecności ÷ dni pracy grupy (odbicia z tabletu biurowego) ; « Brakuje do progu » = sprzedaż grupy potrzebna do końca miesiąca (${D.remaining_days} dni roboczych), żeby osiągnąć próg.` : 'Premie pokazuje administrator (Premie zespołów › Kierownik produkcji).'}</p>
+                ${B ? `Premia osoby = premia progu × dni obecności ÷ dni pracy grupy (odbicia z tabletu biurowego) ; « Brakuje do progu » = sprzedaż grupy potrzebna do końca miesiąca (${D.remaining_days} dni roboczych), żeby osiągnąć próg.` : REF ? '' : 'Premie pokazuje administrator (Premie zespołów › Kierownik produkcji).'}</p>
             ${(D.warnings || []).map(w => `<p class="tm-note">${esc(w)}</p>`).join('')}`;
     }
 

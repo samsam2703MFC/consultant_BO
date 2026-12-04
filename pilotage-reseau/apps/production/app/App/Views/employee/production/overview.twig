@@ -3,6 +3,8 @@
   [260] Pracownicy produkcji = dawne « Pracownicy produkcji » + « Budżet personelu i premie » na jednej stronie.
   Wszyscy z dostępem : lista po działach, szukaj, filtr działu, dodaj, edytuj. Prawo do płac (administrator) :
   budżet personelu, pula premii, % działów i w każdym wierszu koszt pracodawcy, minimum, aktywny, premia — zapis na miejscu.
+  [455] Audit UX (B-21) : premia wypłacana ma jedną stronę odniesienia, Premie zespołów (progi, prognoza na osobę). Tutaj
+  zostaje budżet personelu (model : minimum + pula % sprzedaży) i płaca każdej osoby ; bez drugiej « premii na osobę ».
 #}
 
 {% block title %}Pracownicy produkcji{% endblock %}
@@ -57,11 +59,11 @@
 
         <div class="at-staff-rule">
             <div>
-                Wynagrodzenie = minimum + premia. Pula premii działu = % sprzedaży działu ; premia na osobę = pula ÷ aktywne osoby z prawem do premii.
-                Budżet personelu działu = suma minimów + pula premii.
+                Budżet personelu działu (model) = suma minimów + pula premii (% sprzedaży działu).
+                Premia wypłacana każdej osobie : <a href="{{ root }}/staff/team-bonus">Premie zespołów</a> (progi sprzedaży na osobę).
             </div>
             <form id="bonusDefault" class="at-staff-pct">
-                <label for="bonusDefaultPct">Pula premii (wszystkie działy)</label>
+                <label for="bonusDefaultPct">Pula premii w budżecie (wszystkie działy)</label>
                 <span class="input-group input-group-sm">
                     <input id="bonusDefaultPct" class="form-control" name="value" inputmode="decimal" value="{{ default_pct }}" required>
                     <span class="input-group-text">% sprzedaży</span>
@@ -78,7 +80,7 @@
                 <div class="at-profit-gap at-profit-gap-info">Dziś (koszty miesięczne) : {{ t.actual|eur }} · {{ t.actual_pct|pct }} sprzedaży</div>
             </div>
             <div class="at-tile at-profit-tile">
-                <span class="at-tile-label"><i class="bi bi-cash-stack"></i> Pula premii</span>
+                <span class="at-tile-label"><i class="bi bi-cash-stack"></i> Pula premii w budżecie</span>
                 <strong class="at-tile-value">{{ t.pool|eur }}</strong>
                 <span class="at-tile-meta">{{ t.active|plural_pl('aktywna osoba', 'aktywne osoby', 'aktywnych osób') }} z {{ t.people }}</span>
             </div>
@@ -90,7 +92,7 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h4 class="card-title mb-0">Działy : minimum, pula premii, premia na osobę</h4></div>
+            <div class="card-header"><h4 class="card-title mb-0">Działy : budżet personelu (minimum i pula premii)</h4></div>
             <div class="card-body pt-0">
                 <div class="table-responsive">
                     <table class="table mb-0 at-profit-table at-staff-table">
@@ -100,7 +102,6 @@
                                 <th class="text-end">Sprzedaż</th>
                                 <th>Premie, % sprzedaży</th>
                                 <th class="text-end">Pula premii</th>
-                                <th class="text-end">Premia / osobę</th>
                                 <th class="text-end">Minimum</th>
                                 <th class="text-end">Budżet personelu</th>
                                 <th class="text-end">Sprzedaż do celu</th>
@@ -121,10 +122,6 @@
                                     </span>
                                 </td>
                                 <td class="text-end">{{ s.pool|eur }}{% if s.pool_projection %}<div class="at-sub">tempo : {{ s.pool_projection|eur }}</div>{% endif %}</td>
-                                <td class="text-end">
-                                    {{ s.per_person_pln|pln }}
-                                    {% if s.per_person_projection_pln %}<div class="at-sub">na koniec okresu ok. {{ s.per_person_projection_pln|pln }}</div>{% endif %}
-                                </td>
                                 <td class="text-end">{{ s.base|eur }}<div class="at-sub">{{ s.base_month_pln|pln }}/mies.</div></td>
                                 <td class="text-end">
                                     {{ s.budget|eur }}
@@ -139,7 +136,6 @@
                                     {% elseif s.needed is not null %}
                                         {{ s.needed|eur }}
                                         <div class="at-sub">{{ s.missing > 0 ? 'brakuje ' ~ s.missing|eur : 'osiągnięte' }}</div>
-                                        {% if s.per_person_at_target_pln %}<div class="at-sub">przy celu premia {{ s.per_person_at_target_pln|pln }}/os.</div>{% endif %}
                                     {% endif %}
                                 </td>
                             </tr>
@@ -151,7 +147,6 @@
                                 <td class="text-end">{{ t.revenue|eur }}</td>
                                 <td></td>
                                 <td class="text-end">{{ t.pool|eur }}</td>
-                                <td></td>
                                 <td class="text-end">{{ t.base|eur }}</td>
                                 <td class="text-end">{{ t.budget|eur }}<div class="at-sub">{{ t.budget_pct|pct }} sprzedaży</div></td>
                                 <td></td>
@@ -172,11 +167,7 @@
     <div class="card" id="staff-{{ s.id }}" data-team-block="{{ s.id }}">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h4 class="card-title mb-0">{{ s.name }} <span class="at-sub" data-team-shown>{{ s.employees|length }}</span></h4>
-            {% if can_pay %}
-                <span class="at-sub">pula {{ s.pool|eur }} ÷ {{ s.eligible|plural_pl('osoba', 'osoby', 'osób') }} = {{ s.per_person_pln|pln }} · {{ current ? 'w obecnym tempie ' : 'średnio ' }}{{ s.per_person_month_pln|pln }}/mies. na osobę</span>
-            {% else %}
-                <span class="at-sub">{{ s.active }}/{{ s.people }} aktywnych</span>
-            {% endif %}
+            <span class="at-sub">{{ s.active }}/{{ s.people }} aktywnych{% if can_pay %} · {{ s.eligible|plural_pl('osoba', 'osoby', 'osób') }} z prawem do premii{% endif %}</span>
         </div>
         <div class="card-body pt-0">
             {% if s.employees %}
@@ -189,11 +180,9 @@
                                 <th title="Jedyne miejsce wpisu : kalkulator kosztów miesiąca bierze koszt stąd, zamknięty miesiąc zostaje zamrożony">Koszt pracodawcy / mies.</th>
                                 <th>Minimum / mies.</th>
                                 <th class="text-end">Ponad minimum dziś</th>
-                                <th class="text-end">Premia / mies.</th>
-                                <th class="text-end">Razem / mies.</th>
                             {% endif %}
                             <th class="text-center" title="Ten sam wskaźnik co tablet produkcji i zespoły : nieaktywny nie loguje się na tablecie i nie liczy się do zespołu">Aktywny</th>
-                            {% if can_pay %}<th class="text-center">Premia</th>{% endif %}
+                            {% if can_pay %}<th class="text-center" title="Liczy się do premii zespołu (Premie zespołów)">Prawo do premii</th>{% endif %}
                             <th class="text-end">Akcje</th>
                         </tr>
                     </thead>
@@ -215,8 +204,6 @@
                                     </span>
                                 </td>
                                 <td class="text-end {{ e.above_min is not null and e.above_min < 0 ? 'text-danger' : '' }}">{{ e.above_min|pln }}</td>
-                                <td class="text-end">{{ e.bonus_pln|pln }}</td>
-                                <td class="text-end">{{ e.model_pln|pln }}</td>
                                 <td class="text-center"><input type="checkbox" class="form-check-input" data-field="active" {{ e.active ? 'checked' : '' }} aria-label="Aktywny {{ e.name }}"></td>
                                 <td class="text-center"><input type="checkbox" class="form-check-input" data-field="bonus_eligible" {{ e.bonus_eligible ? 'checked' : '' }} aria-label="Premia {{ e.name }}"></td>
                             {% else %}
@@ -242,9 +229,8 @@
     {% if can_pay %}
     <p class="at-profit-note">
         Koszt pracodawcy / mies. wpisuje się tylko tutaj : <a href="{{ root }}/cost-calculator">kalkulator kosztów miesiąca</a> bierze go do miesięcy otwartych od bieżącego (korekta w danym miesiącu zostaje), zamknięty miesiąc jest zamrożony.
-        Minimum = stała część (koszt pracodawcy). Premia / mies. = pula ÷ osoby z premią{{ current ? ', w obecnym tempie sprzedaży' : ', średnio na miesiąc' }}. Nieaktywny (dłuższa nieobecność) nie liczy się do podziału premii.
-        Sprzedaż : WDT (EUR), jak na stronie <a href="{{ root }}/dashboard">Rentowność</a> ; wynagrodzenia w zł, kurs {{ rate|number_format(2, ',', ' ') }} z ustawień firmy.
-        Progi premii zespołów : <a href="{{ root }}/staff/team-bonus">Premie zespołów</a>.
+        Minimum = stała część (koszt pracodawcy). Nieaktywny (dłuższa nieobecność) i osoba bez prawa do premii nie liczą się do premii zespołu.
+        Sprzedaż i kurs : jak na stronie <a href="{{ root }}/dashboard">Rentowność</a>. Premia wypłacana, progi i prognoza na osobę : <a href="{{ root }}/staff/team-bonus">Premie zespołów</a>.
     </p>
     {% endif %}
 </section>
