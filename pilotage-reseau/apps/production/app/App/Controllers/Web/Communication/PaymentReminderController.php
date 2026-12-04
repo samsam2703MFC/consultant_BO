@@ -5,20 +5,19 @@ use App\Core\Web\BaseController;
 use App\Domain\Params\ParamRules;
 use App\Repositories\Workshop\ParamRepository;
 use App\Services\Communication\PaymentReminderAutoService;
-use App\Services\Document\ProformaService;
+use App\Services\Document\ProformaPaidService;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Przypomnienia płatności (audit 2, P5) : envoi automatique des niveaux 1–2 (paramètre reminders.auto_levels) et
- * « Opłacone » en lot pour les proformas cochées. Les rappels relus restent dans CommunicationController.
+ * « Oznacz jako opłacone » en lot pour les proformas cochées — [462] A-18 : le seul endroit de ce geste, par
+ * ProformaPaidService (idempotent, journalisé). Les rappels relus restent dans CommunicationController.
  */
 class PaymentReminderController extends BaseController
 {
     use \App\Core\Web\JsonErrors;
 
-    private const MAX_BATCH = 200;
-
-    public function __construct(private PaymentReminderAutoService $auto, private ParamRepository $params, private ProformaService $proformas)
+    public function __construct(private PaymentReminderAutoService $auto, private ParamRepository $params, private ProformaPaidService $paid)
     {
     }
 
@@ -39,22 +38,24 @@ class PaymentReminderController extends BaseController
         }
     }
 
-    /** POST /ajax/communication/payment-reminders/paid {ids: [...]} : « Opłacone » dla zaznaczonych proform. */
+    /** POST /ajax/communication/payment-reminders/paid {ids: [...]} : « Oznacz jako opłacone » dla zaznaczonych proform. */
     public function markPaid()
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($this->getJson(Request::createFromGlobals())['ids'] ?? [])))));
-        if (!$ids) return $this->json(['message' => 'Zaznacz co najmniej jedną proformę.'], 422);
-        if (count($ids) > self::MAX_BATCH) return $this->json(['message' => 'Najwyżej ' . self::MAX_BATCH . ' proform naraz.'], 422);
-        $done = 0;
-        $failed = [];
-        foreach ($ids as $id) {
-            try {
-                if ($this->proformas->markPaid($id)) $done++; else $failed[] = $id;
-            } catch (\Throwable $e) {
-                $failed[] = $id;
-            }
+        try {
+            $ids = (array) ($this->getJson(Request::createFromGlobals())['ids'] ?? []);
+            $id = user('id');
+            $r = $this->paid->markPaid($ids, $id ? (int) $id : null, 'payment_reminders');
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
         }
-        return $this->json(['message' => "Oznaczono jako opłacone : {$done}" . ($failed ? ' · nie udało się : ' . count($failed) . ' (anulowane albo bez pozycji)' : '') . '.',
-            'paid' => $done, 'failed' => $failed], $done ? 200 : 422);
+        $parts = ['Oznaczono jako opłacone : ' . count($r['paid'])];
+        if ($r['already']) $parts[] = 'już opłacone wcześniej : ' . count($r['already']);
+        if ($r['failed']) {
+            $why = [];
+            foreach (array_count_values($r['failed']) as $reason => $n) $why[] = $reason . ' : ' . $n;
+            $parts[] = 'nie udało się : ' . count($r['failed']) . ' (' . implode(', ', $why) . ')';
+        }
+        return $this->json(['message' => implode(' · ', $parts) . '.', 'paid' => count($r['paid']), 'already' => count($r['already']), 'failed' => array_keys($r['failed'])],
+            $r['paid'] || $r['already'] ? 200 : 422);
     }
 }

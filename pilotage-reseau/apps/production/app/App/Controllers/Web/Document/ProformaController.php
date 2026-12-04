@@ -14,7 +14,8 @@ class ProformaController extends BaseController
 
     public function __construct(
         ProformaService $proformaService,
-        private OrderService $orderService
+        private OrderService $orderService,
+        private \App\Services\Document\ProformaPaidService $paid
     )
     {
         $this->proformaService = $proformaService;
@@ -65,16 +66,20 @@ class ProformaController extends BaseController
 
     public function ajaxMarkProformaPaid($id): Response
     {
-        $result = $this->handleAction(function () use ($id) {
-            return $this->proformaService->markPaid((int) $id);
+        // [462] A-18 : même enregistrement que Przypomnienia płatności (ProformaPaidService : idempotent, journalisé).
+        $state = null;
+        $result = $this->handleAction(function () use ($id, &$state) {
+            $userId = user('id');
+            $state = $this->paid->markOne((int) $id, $userId ? (int) $userId : null, 'proforma_documents');
+            return true;
         }, default: false);
 
         $status = (int) ($result['code'] ?? 500);
         if (!empty($result['ok'])) {
-            return $this->json(['message' => 'Proforma została oznaczona jako opłacona. Jej pozycje są teraz niezmienne.'], 200);
+            return $this->json(['message' => $state === 'already' ? 'Proforma była już opłacona — bez zmian.' : 'Proforma została oznaczona jako opłacona. Jej pozycje są teraz niezmienne.'], 200);
         }
 
-        return $this->json(['message' => $result['error'] ?? 'Nie udało się oznaczyć proformy jako opłaconej.'], $status);
+        return $this->json(['message' => isset($result['error']) ? 'Nie udało się oznaczyć proformy jako opłaconej : ' . \App\Services\Document\ProformaPaidService::reasonText((string) $result['error']) . '.' : 'Nie udało się oznaczyć proformy jako opłaconej.'], $status);
     }
 
     public function ajaxRegenerateUnpaidProforma($idOrder): Response

@@ -1,0 +1,116 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services\Document;
+
+use App\Core\TransactionManager;
+use App\Exceptions\CustomException;
+use App\Repositories\Document\Proforma\ProformaPaidRepository;
+use App\Repositories\Workshop\AuditLogRepository;
+
+/**
+ * [462] A-18 (maquette 5_paiement) : un seul enregistrement « opłacona » pour une proforma.
+ *
+ * Avant, deux gestes : l'interrupteur de /client-orders (OrderPaymentService::setPaid) et « Opłacone (n) » de
+ * Przypomnienia płatności (PaymentReminderController::markPaid). Les deux finissaient dans ProformaService::markPaid :
+ * statut « paid » (pozycje proformy niezmienne : plus de « nowa proforma » à la modification de la commande, plus de
+ * rappels manuels ni automatiques), rien d'autre. Ce service garde exactement cet effet (il appelle toujours
+ * ProformaService::markPaid, mêmes refus : anulowana, bez pozycji) et ajoute :
+ *   - idempotence sous verrou : une proforma déjà « paid » ne change pas (ni écriture, ni journal), même si deux
+ *     personnes cliquent en même temps (SELECT … FOR UPDATE) ;
+ *   - journal : n_prod_audit_log (kto, kiedy, skąd), seule trace de qui a marqué payé ;
+ *   - le retour à « wystawiona » (pomyłka) de l'ancien interrupteur, même écriture, journalisé.
+ *
+ * Ne fait PAS (comme les deux anciens chemins ; question ouverte, voir le rapport [462]) : écrire la wpłata de
+ * Płatności dnia (n_proforma_payment : data i kwota z wyciągu), annuler un rappel déjà en file d'envoi.
+ */
+final class ProformaPaidService
+{
+    public const SOURCES = ['payment_reminders', 'client_orders', 'proforma_documents'];
+    public const MAX_BATCH = 200;
+
+    /** Raisons d'un refus, en polonais (codes de ProformaService::markPaid). */
+    private const REASONS = [
+        'PROFORMA_NOT_FOUND' => 'nie istnieje',
+        'CANCELLED_PROFORMA_CANNOT_BE_PAID' => 'anulowana',
+        'PROFORMA_PRODUCTS_NOT_FOUND' => 'bez pozycji',
+    ];
+
+    public function __construct(
+        private ProformaService $proformas,
+        private ProformaPaidRepository $repo,
+        private AuditLogRepository $log,
+        private TransactionManager $tx,
+    ) {
+    }
+
+    /**
+     * « Oznacz jako opłacone » en lot : chaque proforma dans sa propre transaction (un refus n'arrête pas les autres).
+     * @return array{paid: list<int>, already: list<int>, failed: array<int, string>} failed : id => raison
+     */
+    public function markPaid(array $ids, ?int $userId, string $source): array
+    {
+        // Seuls des entiers ou des chiffres : intval() ferait d'un tableau la proforma n° 1.
+        $ids = array_values(array_unique(array_filter(array_map(fn($x) => is_int($x) || (is_string($x) && ctype_digit($x)) ? (int) $x : 0, $ids), fn(int $id) => $id > 0)));
+        if (!$ids) throw new CustomException('Zaznacz co najmniej jedną proformę.', 'errors', 422);
+        if (count($ids) > self::MAX_BATCH) throw new CustomException('Najwyżej ' . self::MAX_BATCH . ' proform naraz.', 'errors', 422);
+        $out = ['paid' => [], 'already' => [], 'failed' => []];
+        foreach ($ids as $id) {
+            try {
+                $out[$this->markOne($id, $userId, $source)][] = $id;
+            } catch (\Throwable $e) {
+                if (!$e instanceof CustomException) error_log('[proforma-paid] ' . $id . ' : ' . $e->getMessage());
+                $out['failed'][$id] = self::reason($e);
+            }
+        }
+        return $out;
+    }
+
+    /** @return 'paid'|'already' */
+    public function markOne(int $id, ?int $userId, string $source): string
+    {
+        self::assertSource($source);
+        return $this->tx->execute(function () use ($id, $userId, $source): string {
+            $row = $this->repo->lockForPayment($id) ?? throw new CustomException('PROFORMA_NOT_FOUND', 'errors', 404);
+            $before = self::status($row['status']);
+            if (ProformaSnapshotPolicy::isPaid($row)) return 'already';
+            if (!$this->proformas->markPaid($id)) throw new CustomException('PROFORMA_UPDATE_FAILED', 'errors', 500);
+            $this->log->record($userId, 'paid', 'proforma', $id, ['status' => $before], ['status' => 'paid', 'source' => $source], null);
+            return 'paid';
+        });
+    }
+
+    /** Retour à « wystawiona » (pomyłka) : true = changé, false = la proforma n'était pas « opłacona ». */
+    public function unmark(int $id, ?int $userId, string $source): bool
+    {
+        self::assertSource($source);
+        return $this->tx->execute(function () use ($id, $userId, $source): bool {
+            $row = $this->repo->lockForPayment($id) ?? throw new CustomException('PROFORMA_NOT_FOUND', 'errors', 404);
+            if (!ProformaSnapshotPolicy::isPaid($row)) return false;
+            $this->repo->setStatus($id, 'issued');
+            $this->log->record($userId, 'unpaid', 'proforma', $id, ['status' => self::status($row['status'])], ['status' => 'issued', 'source' => $source], null);
+            return true;
+        });
+    }
+
+    public static function reason(\Throwable $e): string
+    {
+        return $e instanceof CustomException ? self::reasonText($e->getMessage()) : 'błąd zapisu';
+    }
+
+    /** Code d'erreur → mot polonais ; jamais le texte d'une exception interne (trace, SQL). */
+    public static function reasonText(string $code): string
+    {
+        return self::REASONS[$code] ?? (str_starts_with($code, 'INTERNAL') || $code === 'PROFORMA_UPDATE_FAILED' ? 'błąd zapisu' : $code);
+    }
+
+    private static function status(mixed $raw): ?string
+    {
+        return $raw === null ? null : (string) $raw;
+    }
+
+    private static function assertSource(string $source): void
+    {
+        if (!in_array($source, self::SOURCES, true)) throw new \InvalidArgumentException('Nieznane źródło : ' . $source);
+    }
+}
