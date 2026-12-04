@@ -8301,11 +8301,13 @@
     let n = document.getElementById('db-rail');
     if (!on) { if (n) { n.remove(); } return; }
     if (!n) { n = document.createElement('nav'); n.id = 'db-rail'; n.className = 'sidebar db-rail'; n.setAttribute('aria-label', 'Navigation du dashboard'); document.body.insertBefore(n, document.body.firstChild); }
+    // La recherche des pages (04/12/2026) : le rail se redessine souvent ; la case garde le texte, le curseur et la main.
+    const f = document.activeElement, rq = f && f.id === 'db-rq' ? [f.selectionStart, f.selectionEnd] : null;
     n.innerHTML = railHtml();
-    // Le même geste que les onglets d'avant (brancher : [data-vue]).
-    n.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
+    railBrancher(n);
     n.querySelectorAll('[data-par]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); parBasculer(); }));
-    n.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => railPlier(+b.dataset.rg)));
+    rqBrancher(n);
+    if (rq) { const i = n.querySelector('#db-rq'); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(rq[0], rq[1]); } catch (e) { /* curseur refusé */ } } }
     if (PAR.ouvert) { parPlacer(); }
     // L'entrée active reste visible quand l'onglet change (le rail défile seul).
     const a = n.querySelector('.sidebar__item.is-active');
@@ -8336,7 +8338,140 @@
     return `
       <div class="sidebar__head"><img class="sidebar__logo" src="../assets/img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Dashboard magasin</div></div>
       <div class="db-rail-rep">${railObjectif()}${railGoogle()}</div>
-      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map((x, i) => railGroupe(x, i, actif)).join('')}</div>${railCoffre()}`;
+      ${rqChamp()}<div class="sidebar__groups">${railGroupes(actif)}</div>${railCoffre()}`;
+  }
+  /** Le corps du rail : la Boîte mail, l'assistant et les groupes ; quand la recherche a du texte, les pages trouvées. */
+  function railGroupes(actif) {
+    if (RQ.q.trim()) { return rqListe(); }
+    return `<div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map((x, i) => railGroupe(x, i, actif)).join('')}`;
+  }
+  /** Le même geste que les onglets d'avant (brancher : [data-vue]) et l'ouverture des groupes, dans `racine`. */
+  function railBrancher(racine) {
+    racine.querySelectorAll('[data-vue]').forEach(b => b.addEventListener('click', () => { S.vue = b.dataset.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); }));
+    racine.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => railPlier(+b.dataset.rg)));
+  }
+  /* --- La recherche des pages (04/12/2026, Sam : « rajouter une search box », puis « ok code le et met en ligne » ;
+   * maquette panel/docs/maquettes/rail-recherche/). Une case au-dessus de la Boîte mail : quelques lettres trouvent les
+   * pages du rail et leurs onglets (au début d'un mot, accents ignorés), même dans un groupe fermé ; la page d'un onglet
+   * est écrite en gris à droite. Entrée ouvre la ligne choisie (la première), ↑ ↓ choisissent, Échap efface. La dernière
+   * ligne passe le texte à la recherche du haut (barre.js : clients, tickets et offres, dans TF Buddy). Rien n'est lu au
+   * serveur ; pas de rail, pas de case (téléphone, petit écran). --- */
+  const RQ = { q: '', i: 0, idx: null };
+  // Les onglets que allerVers sait ouvrir, libellés repris des modules (rapports.js, caisse.js, factures.js, produits.js,
+  // achats.js, boutique.js, assistance.js, reglages.js, le catalogue) : [vue, onglet, libellé]. L'onglet qui porte le nom
+  // de sa page (Matières, Stock) n'y est pas : la page suffit.
+  const RQ_ONGLETS = [
+    ['rapports', 'jour', 'Jour'], ['rapports', 'mois', 'Mois'], ['rapports', 'periode', 'Période'], ['rapports', 'marge', 'Ventes et marge'],
+    ['rapports', 'efficacite', 'Efficacité'], ['rapports', 'objectifs', 'Objectifs'], ['rapports', 'reseau', 'Réseau'],
+    ['caisse', 'tickets', 'Tickets'], ['caisse', 'corrections', 'Corrections'], ['caisse', 'controle', 'Contrôle'],
+    ['factures', 'afacturer', 'À facturer'], ['factures', 'emises', 'Émises'], ['factures', 'differes', 'Paiements différés'],
+    ['factures', 'documents', 'Documents'], ['factures', 'peppol', 'Peppol'],
+    ['produits', 'developpement', 'Développement'], ['produits', 'tarifs', 'Tarifs'], ['produits', 'caisse', 'En caisse'],
+    ['produits', 'periodes', 'Périodes'], ['produits', 'stock', 'Stock'], ['produits', 'pertes', 'Pertes'],
+    ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'],
+    ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
+    ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
+    ['reclamation', 'hors', 'Hors produit'],
+    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements'],
+    ['catalogue', 'supports', 'Supports marketing'],
+    ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
+    ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
+    ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
+    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement'],
+  ];
+  const rqSvg = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k]}</svg>`;
+  /** Les pages (celles du rail, puis la Boîte mail, le coffre et les paramètres) et les onglets, faits une fois. */
+  function rqIndex() {
+    if (RQ.idx) { return RQ.idx; }
+    const P = [], page = {};
+    const mettre = (vue, lib, ico) => { P.push({ vue, lib, ico }); page[vue] = { lib, ico }; };
+    RAIL.forEach(([, L]) => L.forEach(([v, l, i]) => mettre(v, l, railIco(RAIL_ICO[i]))));
+    mettre('boite', 'Boîte mail', railIco(RAIL_ICO.mail));
+    mettre('coffre', 'Mon coffre-fort', railIco(RAIL_ICO.coffre));
+    mettre('mails', 'Mails et automatisations', railIco(RAIL_ICO.auto));
+    mettre('reglages', 'Réglages TF Buddy', rqSvg('roue'));
+    RQ_ONGLETS.forEach(([v, o, l]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico }); } });
+    return (RQ.idx = P);
+  }
+  /** Où q commence un mot de t, accents et casse ignorés : [début, fin] en caractères de t, ou null. */
+  function rqMot(t, q) {
+    const c = [...t], n = c.map(x => parNorm(x)), s = n.join('');
+    let k = s.indexOf(q);
+    while (k > 0 && /[a-z0-9]/.test(s[k - 1])) { k = s.indexOf(q, k + 1); }
+    if (k < 0) { return null; }
+    let pos = 0, a = -1;
+    for (let j = 0; j < c.length; j++) {
+      if (a < 0 && pos >= k) { a = j; }
+      pos += n[j].length;
+      if (a >= 0 && pos >= k + q.length) { return [a, j + 1]; }
+    }
+    return null;
+  }
+  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail. */
+  function rqTrouver(q) {
+    const n = parNorm(q).trim().replace(/\s+/g, ' ');
+    if (!n) { return []; }
+    const L = railIaOuvert() ? [{ vue: 'assistant', lib: 'Assistant IA', ico: iaIcone(16, '') }].concat(rqIndex()) : rqIndex();
+    return L.map((r, k) => { const m = rqMot(r.lib, n); return m ? Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r) : null; })
+      .filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
+  }
+  const rqTfb = () => !!(window.DashBarre && window.DashBarre.rechercher);
+  function rqChamp() {
+    return `<div class="db-rq"><svg viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO.loupe}</svg><input type="search" id="db-rq" autocomplete="off" spellcheck="false" placeholder="Aller à une page…" aria-label="Chercher une page du dashboard" value="${esc(RQ.q)}"></div>`;
+  }
+  function rqListe() {
+    const q = RQ.q.trim(), L = rqTrouver(q), tfb = rqTfb(), nb = L.length + (tfb ? 1 : 0);
+    if (RQ.i >= nb) { RQ.i = 0; }
+    const fort = (l, m) => { const c = [...l]; return esc(c.slice(0, m[0]).join('')) + '<b>' + esc(c.slice(m[0], m[1]).join('')) + '</b>' + esc(c.slice(m[1]).join('')); };
+    return `<div class="db-rq-res">${L.length ? L.map((r, k) => `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`).join('')
+      : `<p class="db-rq-vide">Aucune page « ${esc(q)} ».</p>`}${tfb ? `<button type="button" class="sidebar__item db-rq-tfb${RQ.i === L.length ? ' rq-1' : ''}" data-rqtfb="1">${rqSvg('loupe')}<span class="sidebar__item-label">Chercher « ${esc(q)} » dans TF Buddy<small>clients, tickets, offres</small></span></button>` : ''}</div>`;
+  }
+  /** Redessine le corps du rail seul : la case n'est pas touchée pendant la frappe. */
+  function rqPeindre() {
+    const g = document.querySelector('#db-rail .sidebar__groups');
+    if (!g) { return; }
+    g.innerHTML = railGroupes(railActif());
+    railBrancher(g);
+    rqBrancherRes(g);
+  }
+  function rqBrancherRes(racine) {
+    racine.querySelectorAll('[data-rqi]').forEach(b => b.addEventListener('click', () => rqOuvrir(+b.dataset.rqi)));
+    racine.querySelectorAll('[data-rqtfb]').forEach(b => b.addEventListener('click', () => rqOuvrir(-1)));
+  }
+  function rqBrancher(n) {
+    rqBrancherRes(n);
+    const i = n.querySelector('#db-rq');
+    if (!i) { return; }
+    i.addEventListener('input', () => { RQ.q = i.value; RQ.i = 0; rqPeindre(); });
+    i.addEventListener('keydown', e => {
+      const q = RQ.q.trim();
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (!RQ.q) { i.blur(); return; }
+        RQ.q = ''; RQ.i = 0; i.value = ''; rqPeindre(); return;
+      }
+      if (!q || e.isComposing) { return; }
+      const L = rqTrouver(q), nb = L.length + (rqTfb() ? 1 : 0);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        if (nb) { RQ.i = (RQ.i + (e.key === 'ArrowDown' ? 1 : nb - 1)) % nb; rqPeindre(); }
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        if (nb) { rqOuvrir(RQ.i < L.length ? RQ.i : -1); }
+      }
+    });
+  }
+  /** Ouvre la ligne k (−1 : la recherche dans TF Buddy) ; la case se vide et le rail reprend ses groupes. */
+  function rqOuvrir(k) {
+    const q = RQ.q.trim(), r = k >= 0 ? rqTrouver(q)[k] : null;
+    RQ.q = ''; RQ.i = 0;
+    const i = document.getElementById('db-rq');
+    if (i) { i.value = ''; i.blur(); }
+    rqPeindre();
+    if (k < 0) { if (rqTfb()) { window.DashBarre.rechercher(q); } return; }
+    if (!r) { return; }
+    if (!r.onglet) { S.vue = r.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
+    allerVers(r.vue, r.vue === 'reclamation' ? { hors: true } : { onglet: r.onglet });
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
    * le rail, une roue dans une icône carrée à gauche du Coffre-fort ; au clic, tous les paramètres dans une fenêtre type

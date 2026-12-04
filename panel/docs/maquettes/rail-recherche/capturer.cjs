@@ -3,7 +3,9 @@
  * le DOM par ce script (le code du dashboard n'est pas touché) : vide, puis « per » tapé.
  *   TMPDIR=… BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8771 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   node panel/docs/maquettes/rail-recherche/capturer.cjs        (depuis la racine du dépôt)
- * Images : avant.png, apres.png, apres-saisie.png, apres-rien.png, planche.png. */
+ * Images : avant.png, apres.png, apres-saisie.png, apres-rien.png, planche.png.
+ * Le code (04/12/2026, « ok code le et met en ligne ») : `node …/capturer.cjs code` tape dans la vraie case, vérifie
+ * les gestes (Entrée, flèches, Échap, la recherche TF Buddy) et fait code.png, code-saisie.png, code-rien.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8771';
@@ -99,8 +101,47 @@ async function planche(b, sortie) {
   await p.screenshot({ path: path.join(OUT, sortie), fullPage: true }); console.log('✓', sortie); await ctx.close();
 }
 
+/** Le code : la vraie case, tapée au clavier ; chaque geste vérifié. */
+async function code(b) {
+  const ok = (c, m) => { if (!c) { throw new Error('KO : ' + m); } console.log('  ok', m); };
+  const lignes = p => p.$$eval('#db-rail .db-rq-res .sidebar__item', L => L.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+  const taper = async (p, q) => { await p.fill('#db-rq', ''); await p.type('#db-rq', q, { delay: 30 }); await p.waitForTimeout(150); };
+  let p = await page(b);
+  ok(await p.$('#db-rq'), 'la case est au-dessus de la Boîte mail');
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.screenshot({ path: path.join(OUT, 'code.png'), clip: CADRE }); console.log('✓ code.png');
+  await taper(p, 'per');
+  let L = await lignes(p);
+  ok(L.some(x => /^Pertes Produits$/.test(x)) && L.some(x => /^Périodes Produits$/.test(x)) && L.some(x => /^Période Rapports$/.test(x)), 'per : Période, Périodes, Pertes (' + L.join(' | ') + ')');
+  ok(/dans TF Buddy/.test(L[L.length - 1]), 'la dernière ligne cherche dans TF Buddy');
+  ok(await p.$eval('#db-rq', i => document.activeElement === i && i.value === 'per'), 'la case garde la main pendant la frappe');
+  await p.screenshot({ path: path.join(OUT, 'code-saisie.png'), clip: CADRE }); console.log('✓ code-saisie.png');
+  await p.keyboard.press('ArrowDown');
+  ok(await p.$eval('#db-rail .rq-1', x => x.dataset.rqi === '1'), '↓ choisit la deuxième ligne');
+  await p.keyboard.press('Escape');
+  ok(await p.$eval('#db-rq', i => i.value === '') && await p.$('#db-rail [data-rg]'), 'Échap efface et rend les groupes');
+  await taper(p, 'pert'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  ok(/vue=produits/.test(p.url()) && await p.$eval('#db-rq', i => i.value === ''), 'Entrée sur « pert » ouvre Produits (' + p.url().split('?')[1] + ')');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.page-tabs__tab.is-on')].some(x => x.innerText.trim() === 'Pertes')), 'sur l’onglet Pertes');
+  await taper(p, 'hors'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  ok(/vue=reclamation/.test(p.url()), 'hors : Réclamations › Hors produit');
+  await taper(p, 'boite');
+  L = await lignes(p); ok(/^Boîte mail/.test(L[0]), 'boite sans accent : Boîte mail');
+  await taper(p, 'commandes four');
+  L = await lignes(p); ok(/^Commandes fournisseurs/.test(L[0]), 'deux mots : Commandes fournisseurs');
+  await p.context().close();
+  p = await page(b);
+  await taper(p, 'bûche');
+  L = await lignes(p); ok(L.length === 1 && await p.$('#db-rail .db-rq-vide'), 'bûche : aucune page, la ligne TF Buddy seule');
+  await p.screenshot({ path: path.join(OUT, 'code-rien.png'), clip: CADRE }); console.log('✓ code-rien.png');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+  ok(await p.$eval('#bar-q', i => i.value === 'bûche' && document.activeElement === i), 'Entrée ouvre la recherche du haut avec « bûche »');
+  await p.context().close();
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'] });
+  if (process.argv[2] === 'code') { try { await code(b); } finally { await b.close(); } return; }
   for (const [q, f] of [[null, 'avant.png'], ['', 'apres.png'], ['per', 'apres-saisie.png'], ['bûche', 'apres-rien.png']]) {
     const p = await page(b);
     if (q !== null) { await poser(p, q); }
