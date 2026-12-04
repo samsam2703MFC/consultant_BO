@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../../shared/src/Db.php';
 require_once __DIR__ . '/../../../shared/src/erp_cles.php';
+require __DIR__ . '/../../../shared/src/trooper_service.php';   // Le jeton de service de Trooper (X-Trooper-Jeton, 04/12/2026)
 require __DIR__ . '/../../../shared/src/endpoints.php';
 require __DIR__ . '/../../../consultant/src/budget_crm.php';   // Répartition des charges alignée sur le CRM (07/11/2026)
 require __DIR__ . '/../../../shared/src/writes.php';
@@ -418,10 +419,27 @@ try {
         }
     }
 
-    $out = authRoute($method, $path) ?? accesRoute($method, $path);   // /auth/* et /acces/* : toujours accessibles
+    // La bibliothèque des lectures pour Trooper (04/12/2026) : au jeton de Trooper SEULEMENT, jamais à une session.
+    if ($method === 'GET' && $path === '/trooper/routes') {
+        if (trooperJetonOk()) { $out = trooperBibliotheque(); }   // un objet JSON, même vide
+        else { [$code, $out] = trooperFerme(); http_response_code($code); }
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Trooper (en-tête X-Trooper-Jeton, shared/src/trooper_service.php) : dès que l'en-tête est là, son jeton SEUL décide,
+    // jamais un cookie ni une session. /auth/* et /acces/* lui sont fermées : elles ne sont pas consultées pour lui.
+    $trooper = trooperRequete();
+    $out = $trooper ? null : (authRoute($method, $path) ?? accesRoute($method, $path));   // /auth/* et /acces/* : toujours accessibles
     if ($out === null) {
-        // Les autres portails lisent quelques routes avec le jeton de service d'erp_cles (X-Service-Token).
-        $service = erpRouteIntegration($method, $path) && erpJetonServiceOk();
+        // Les autres portails lisent quelques routes avec le jeton de service d'erp_cles (X-Service-Token). Trooper, avec
+        // SON jeton, lit, demande l'aperçu d'un rapport sans envoi et écrit dans la Formation. Aucun des deux n'est une
+        // identité. Pour Trooper, accesRefus ne regarde que $service : faux ou vide, 401 ; route fermée à Trooper, 403.
+        // Le corps n'est lu que pour l'aperçu (php://input se relit : le gestionnaire relit le même avec body()).
+        $corps = $trooper && $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
+        $service = $trooper ? trooperJetonOk() && trooperRoutePermise($method, $path, $corps)
+            : erpRouteIntegration($method, $path) && erpJetonServiceOk();
         // La session de la console franchisé (src/acces.php) : le siège ouvre tout, un franchisé ses magasins.
         if (($refus = accesRefus($method, $path, $service)) !== null) {
             http_response_code($refus[0]);
@@ -430,6 +448,8 @@ try {
             // L'adresse https par nom de domaine de cette API, publiée pour les autres portails (pil_api_url).
             if (!$service) { erpPublierAdresse(); }
             $out = routeGardee($method, $path);
+            // Trooper : jamais un lien qui authentifie une personne ou permet d'écrire (R31, shared/src/trooper_service.php).
+            if ($trooper) { $out = trooperExpurger($path, $out); }
         }
     }
     tempsServeur($tCharge, $tInstall);

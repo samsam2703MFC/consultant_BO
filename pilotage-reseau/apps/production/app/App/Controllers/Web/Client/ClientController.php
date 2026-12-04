@@ -183,38 +183,7 @@ class ClientController extends BaseController
         return $this->json($result, $result['code']);
     }
 
-    public function profitability($id)
-    {
-        // Miesiąc do wyboru (domyślnie ostatni zamknięty) ; sprzedaż i koszt jak w Analizie sprzedaży
-        $month = (string)($_GET['month'] ?? '');
-        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
-            $month = (new DateTime('first day of last month'))->format('Y-m');
-        }
-        $data['month'] = $month;
-        $data['last_month_year'] = (new DateTime($month . '-01'))->format('m-Y');
-
-        $data['customer'] = $this->clientService->getById($id);
-
-        $products = $this->profitabilityService->getSoldProductListByCustomerInMonth((int)$id, $month);
-        $data['products_grouped_by_category'] = [];
-
-        foreach ($products as $product) {
-            if (!isset($data['products_grouped_by_category'][$product['id_category']])) {
-                $data['products_grouped_by_category'][$product['id_category']]['id'] = $product['id_category'];
-                $data['products_grouped_by_category'][$product['id_category']]['name'] = $product['category_name'];
-                $data['products_grouped_by_category'][$product['id_category']]['total_earn'] = 0;
-                $data['products_grouped_by_category'][$product['id_category']]['total_cost'] = 0;
-                $data['products_grouped_by_category'][$product['id_category']]['products'] = [];
-            }
-
-            array_push($data['products_grouped_by_category'][$product['id_category']]['products'], $product);
-
-            $data['products_grouped_by_category'][$product['id_category']]['total_earn'] += $product['earned_value_pln'];
-            $data['products_grouped_by_category'][$product['id_category']]['total_cost'] += $product['total_raw_cost'];
-        }
-
-        $this->view("client/client/profitability", $data);
-    }
+    // [459] profitability() retirée : /clients/{id}/profitability redirige vers /finances/sales-analytics?customer_id={id}.
 
     public function ajaxGenerateIntegrationInvitationCodeForFranchiseClient($id)
     {

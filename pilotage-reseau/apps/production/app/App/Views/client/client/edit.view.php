@@ -23,8 +23,7 @@
                 <?php if (!empty($row['id'])): ?>
                     <div class="d-flex flex-wrap gap-2">
                         <a class="btn btn-sm btn-outline-primary" href="<?= ROOT ?>/clients/<?= (int) $row['id'] ?>/price-list"><i class="bi bi-tags"></i> Cennik klienta</a>
-                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/clients/<?= (int) $row['id'] ?>/profitability"><i class="bi bi-graph-up"></i> Rentowność</a>
-                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= (int) $row['id'] ?>"><i class="bi bi-box-seam"></i> Sprzedaż WDT</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= (int) $row['id'] ?>"><i class="bi bi-graph-up"></i> Sprzedaż i rentowność</a>
                     </div>
                 <?php endif; ?>
             </div>

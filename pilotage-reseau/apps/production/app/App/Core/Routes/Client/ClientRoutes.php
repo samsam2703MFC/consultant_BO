@@ -49,10 +49,9 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxViesLookup'
     ]);
 
-    $r->addRoute('GET', '/clients/{id:\d+}/profitability', [
-        'controller' => App\Controllers\Web\Client\ClientController::class,
-        'method'     => 'profitability'
-    ]);
+    // [459] Rentowność klienta fusionnée dans Analiza sprzedaży filtrée sur le client (décision du 04.12.2026 :
+    // même calcul ; le droit nécessaire devient « sales »).
+    $r->addRoute('GET', '/clients/{id:\d+}/profitability', ['redirect' => '/finances/sales-analytics?customer_id={id}']);
 
     $r->addRoute('GET', '/ajax/clients/{id:\d+}/integration-invitation-code', [
         'controller' => App\Controllers\Web\Client\ClientController::class,

@@ -48,6 +48,10 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBAL
 $GLOBALS['racineTmp'] = $racineTmp . '/public';
 
 require __DIR__ . '/../src/mediatheque.php';
+// Le jeton de Trooper (shared/src/trooper_service.php, 04/12/2026) : sa clé dans une doublure d'erpCle.
+$GLOBALS['cles'] = ['trooper_jeton_service' => str_repeat('a1', 24)];
+function erpCle(string $nom): string { return $GLOBALS['cles'][$nom] ?? ''; }
+require __DIR__ . '/../../shared/src/trooper_service.php';
 
 $ok = 0; $ko = 0;
 $v = function (string $n, bool $c, string $d = '') use (&$ok, &$ko): void {
@@ -122,6 +126,17 @@ $GLOBALS['ROLE'] = 'siege';
 $s = $appel('DELETE', '/formation/mediatheque/videos/' . $va['id']);
 $v('supprimée : la ligne et le fichier', ($s['ok'] ?? false) && !is_file(mtDossier() . '/' . $fin['fichier']) && count($appel('GET', '/formation/mediatheque')['videos']) === 1);
 $v('chaque écriture va au journal', count($GLOBALS['JOURNAL']) === 4);
+// Trooper, par son jeton (sans session), écrit comme le siège ; un faux jeton, non ; jamais pour un magasin.
+$GLOBALS['ROLE'] = null;
+$lienT = ['collection' => 'vente', 'titre' => 'Le geste du jour', 'source' => 'lien', 'url' => 'https://youtu.be/dQw4w9WgXcQ'];
+$_SERVER['HTTP_X_TROOPER_JETON'] = 'faux';
+$v('sans session, un faux jeton de Trooper : 403', ($appel('POST', '/formation/mediatheque/videos', $lienT)['code'] ?? 0) === 403);
+$_SERVER['HTTP_X_TROOPER_JETON'] = str_repeat('a1', 24);
+$t = $appel('POST', '/formation/mediatheque/videos', $lienT);
+$v('le jeton de Trooper écrit dans la médiathèque', ($t['ok'] ?? false) === true, json_encode($t, JSON_UNESCAPED_UNICODE));
+unset($_SERVER['HTTP_X_TROOPER_JETON']);
+$v('sans jeton ni session : 403', ($appel('GET', '/formation/mediatheque')['code'] ?? 0) === 403);
+$GLOBALS['ROLE'] = 'siege';
 
 // --- l'accès et le branchement --------------------------------------------------------------------------------------
 echo "Le branchement\n";
