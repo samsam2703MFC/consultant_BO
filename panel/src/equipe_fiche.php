@@ -22,8 +22,9 @@ declare(strict_types=1);
  *
  * Les contrôles du cockpit (comme les postes, equipe.php) : la personne est relue dans la liste des employés DU
  * magasin avant toute lecture de sa fiche et toute écriture ; un service noté est relu au planning du magasin, à sa
- * date, et doit être le sien. Le compte : celui du cockpit, puis le compte admin de l'ERP s'il est refusé
- * (eqpGetParallele, eqpEcrire). Le téléphone et le PIN (04/12/2026, reprise de l'audit E : « réinitialiser le PIN d'une
+ * date, et doit être le sien. Le compte : pour lire, celui du cockpit, puis le compte admin de l'ERP s'il est refusé
+ * (eqpGetParallele) ; pour écrire, celui du magasin seul, et le bon (eqpBonMagasin, eqpEcrire : 04/12/2026, audit
+ * fonctionnel, 7, Différent 2). Le journal dit quels champs ont changé, jamais le taux horaire lui-même. Le téléphone et le PIN (04/12/2026, reprise de l'audit E : « réinitialiser le PIN d'une
  * vendeuse », « corriger son téléphone »), désactiver et réactiver : panel/src/personnel_tfb.php (`/dashboard/personnel/
  * acces`, `/activer`), avec le compte TF Buddy du magasin seul ; la fiche dit seulement si le téléphone est valable.
  * Une note se modifie (le même upsert de TF Buddy, sans limite de date pour une note qui existe) et se supprime
@@ -190,6 +191,7 @@ function wr_equipe_personne(): array
     if ($shop <= 0 || $id <= 0) { return eqpErreur(400, 'magasin et personne attendus'); }
     $champs = is_array($b['champs'] ?? null) ? $b['champs'] : [];
     if ($champs === []) { return eqpErreur(422, 'rien à enregistrer'); }
+    if (($x = eqpBonMagasin($shop, 'la fiche d’une personne')) !== null) { return $x; }
     [$r, $err] = eqfPersonneDuMagasin($shop, $id);
     if ($err !== null) { return $err; }
     $p = eqfFiche($r);
@@ -199,11 +201,10 @@ function wr_equipe_personne(): array
     if ($e !== null) { return eqpErreur(422, $e, ['motif' => 'champ_invalide']); }
     if ($corps === []) { return ['ok' => true, 'inchange' => true] + ep_equipe_personne($shop, $id); }
     $w = eqpEcrire('PATCH', '/employees/' . $id, $corps);
-    if ($w['code'] < 200 || $w['code'] >= 300) {
-        return eqpErreur(in_array($w['code'], [400, 403, 404, 409, 422], true) ? $w['code'] : 502, 'le panel a refusé la modification', ['detail' => $w['erreur']]);
-    }
-    $lib = ['name' => 'prénom', 'surname' => 'nom', 'display_name' => 'nom affiché', 'lang_code' => 'langue', 'employment_type' => 'contrat', 'franchise_role' => 'rôle', 'money_per_hour' => 'taux horaire'];
-    try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Fiche de ' . $p['nom'] . ' : ' . implode(', ', array_map(static fn ($k) => $lib[$k] . ($k === 'money_per_hour' ? ' ' . number_format((float) $corps[$k], 2, ',', ' ') . ' €/h' : ''), array_keys($corps)))); }
+    if (!eqpEcrit($w)) { return eqpEchec($w, 'la modification', [400, 403, 404, 409, 422]); }
+    // Le journal nomme les champs changés, sans le taux horaire lui-même (un secret, audit fonctionnel du 04/12/2026, 7).
+    $lib = ['name' => 'prénom', 'surname' => 'nom', 'display_name' => 'nom affiché', 'lang_code' => 'langue', 'employment_type' => 'contrat', 'franchise_role' => 'rôle', 'money_per_hour' => 'taux horaire modifié'];
+    try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Fiche de ' . $p['nom'] . ' : ' . implode(', ', array_map(static fn ($k) => $lib[$k], array_keys($corps)))); }
     catch (Throwable $x) { /* le journal ne bloque pas */ }
     return ['ok' => true] + ep_equipe_personne($shop, $id);
 }
@@ -277,6 +278,7 @@ function wr_equipe_personne_evaluation(): array
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-' . EQF_NOTE_MAX_JOURS . ' days'))) { return eqpErreur(422, 'date : un service passé', ['motif' => 'date']); }
     if (!is_int($note) || $note < 1 || $note > 5) { return eqpErreur(422, 'la note : de 1 à 5', ['motif' => 'note']); }
     if (mb_strlen($mot) > 500) { return eqpErreur(422, 'le mot : 500 caractères au plus', ['motif' => 'mot']); }
+    if (($x = eqpBonMagasin($shop, 'les notes d’une personne')) !== null) { return $x; }
     [$r, $err] = eqfPersonneDuMagasin($shop, $id);
     if ($err !== null) { return $err; }
     // Une nouvelle note : un service des 60 derniers jours ; une note qui existe (relue chez la personne) se modifie
@@ -292,9 +294,7 @@ function wr_equipe_personne_evaluation(): array
     if ($date . ' ' . $s['a'] > date('Y-m-d H:i')) { return eqpErreur(422, 'ce service n’est pas encore fini', ['motif' => 'pas_fini']); }
     // Le mot vide part à null (comme le panel) : une note modifiée sans mot efface l'ancien.
     $w = eqpEcrire('POST', '/schedule/' . $sv . '/evaluation', ['rating' => $note, 'note' => $mot !== '' ? $mot : null]);
-    if ($w['code'] < 200 || $w['code'] >= 300) {
-        return eqpErreur(in_array($w['code'], [400, 403, 404, 422], true) ? $w['code'] : 502, 'le panel a refusé la note', ['detail' => $w['erreur']]);
-    }
+    if (!eqpEcrit($w)) { return eqpEchec($w, 'la note', [400, 403, 404, 422]); }
     try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Note ' . $note . '/5 pour ' . eqpPersonne($r)['nom'] . ' (service du ' . $date . ', ' . $s['de'] . '–' . $s['a'] . ')'); }
     catch (Throwable $x) { /* le journal ne bloque pas */ }
     return ['ok' => true] + ep_equipe_personne_evaluations($shop, $id);

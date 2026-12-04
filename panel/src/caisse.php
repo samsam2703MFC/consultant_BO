@@ -805,7 +805,6 @@ function wr_caisse(string $action): array
             [$o, $r] = caiTicketBrut($shop, $id, false);
             if ($o === null) { return $r['code'] >= 200 && $r['code'] < 300 ? caiPasAMoi('Ce ticket n’est pas celui du magasin.') : achEchec($r, 'la lecture du ticket'); }
             if ($action !== 'remarque' && (int) ($o['id_invoice'] ?? 0) > 0) { http_response_code(409); return ['error' => 'Ce ticket est déjà facturé : son client et sa facture ne changent plus.']; }
-            $corps = [];
             if ($action === 'rattacher') {
                 $cl = (int) ($b['client'] ?? 0);
                 if ($cl < 0) { return $mal('client inconnu'); }
@@ -813,16 +812,33 @@ function wr_caisse(string $action): array
                     $connu = static fn (bool $frais) => isset((pclListe($shop, 'b2b', $frais) ?? [])[$cl]) || isset((pclListe($shop, 'b2c', $frais) ?? [])[$cl]);
                     if (!$connu(false) && !$connu(true)) { return $mal('ce client n’est pas un client du magasin'); }
                 }
-                $corps['id_client'] = $cl > 0 ? $cl : null;
-                if (array_key_exists('facture', $b)) { $corps['will_be_invoiced'] = !empty($b['facture']) && $cl > 0 ? 1 : 0; }
+                // Comme le panel (transaction.view.php : assignTicket, puis setInvoicingStatus) : le client seul, puis
+                // « facture requise » à part et seulement s'il change (04/12/2026, audit fonctionnel, part 3, confort 4).
+                // Sans client, « facture requise » tombe d'abord : un ticket à facturer n'est jamais laissé sans client.
+                $wbi = array_key_exists('facture', $b) ? (!empty($b['facture']) && $cl > 0 ? 1 : 0) : null;
+                if ($wbi !== null && $wbi === (empty($o['will_be_invoiced']) ? 0 : 1)) { $wbi = null; }
+                $envois = $cl > 0 ? array_merge([['id_client' => $cl]], $wbi !== null ? [['will_be_invoiced' => $wbi]] : [])
+                    : array_merge($wbi !== null ? [['will_be_invoiced' => 0]] : [], [['id_client' => null]]);
             } elseif ($action === 'facture') {
                 if (!empty($b['facture']) && (int) ($o['id_client'] ?? 0) <= 0) { return $mal('rattachez d’abord le ticket à un client'); }
-                $corps['will_be_invoiced'] = !empty($b['facture']) ? 1 : 0;
+                $envois = [['will_be_invoiced' => !empty($b['facture']) ? 1 : 0]];
             } else {
-                $corps['remark'] = achTxt($b['remarque'] ?? '', 255);
+                $envois = [['remark' => achTxt($b['remarque'] ?? '', 255)]];
             }
-            [$ok, $r] = tfaEcrireMagasin('PATCH', '/transactions/' . $id, $corps);
-            if (!$ok) { return tfaEchecMagasin($r, $quoi, CAI_ERREURS); }
+            $fait = [];
+            foreach ($envois as $corps) {
+                [$ok, $r] = tfaEcrireMagasin('PATCH', '/transactions/' . $id, $corps);
+                if (!$ok) {
+                    $e = tfaEchecMagasin($r, $quoi, CAI_ERREURS);
+                    if ($fait === []) { return $e; }
+                    // La première écriture est faite, la seconde non : le dire, sans la rejouer.
+                    tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode(array_merge(...$fait), JSON_UNESCAPED_UNICODE) . ' (en partie)');
+                    $deja = array_key_exists('id_client', $fait[0]) ? 'Le ticket est rattaché à son client ; « facture requise » n’a pas changé. ' : '« Facture requise » est retirée ; le ticket garde son client. ';
+                    return array_merge($e, ['error' => $deja . ($e['error'] ?? ''), 'relire' => true]);
+                }
+                $fait[] = $corps;
+            }
+            $corps = array_merge(...$fait);
             tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode($corps, JSON_UNESCAPED_UNICODE));
             [$o2] = caiTicketBrut($shop, $id, false);
             return ['ok' => true, 'ticket' => caiTicket($o2 ?? array_merge($o, $corps))];

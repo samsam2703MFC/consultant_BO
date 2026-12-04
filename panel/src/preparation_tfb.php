@@ -353,7 +353,9 @@ function ep_preparation_document(): void
         dmOriginal('/panel/shops/' . $shop . '/franchise/routes/' . $t . '/offices/' . $b . '/sites/' . $s . '/production-list.pdf?date=' . $date, dmFichier('Bureau', (string) $b, $date));
     }
     [$J, $r] = prpJourLu($shop, $date);
-    if ($J === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les commandes du jour (' . pclMotif($r) . ').'); }
+    // Un refus de droit se dit comme tel : le compte du magasin à connecter, non le code de TF Buddy (04/12/2026, audit
+    // fonctionnel, part 3, confort 7 : « HTTP 404 : ORDER_NOT_FOUND » des comptes du cockpit).
+    if ($J === null) { $json(!empty($r['refus']) ? 403 : 502, !empty($r['refus']) ? pclRefusDit($r, 'les commandes du jour')['texte'] : 'TF Buddy ne rend pas les commandes du jour (' . pclMotif($r) . ').'); }
     $m = dmMagasin($shop);
     if ($type === 'production') {
         $html = prpDocProduction($J, $m);
@@ -392,7 +394,9 @@ function prpDocProduction(array $J, array $m): string
             ['Produits', (string) count($L)], ['Pièces', prpQ($pieces, true)]])
         . dmTitre('À produire pour les commandes')
         . dmTable([['Produit', ''], ['Quantité', 'num', 28], ['Fait', 'num', 18]], $L, 'Aucune commande à préparer ce jour-là.')
-        . dmNote('Les produits des commandes nouvelles et en production, portions et options à part. Commandes de TF Buddy, lues le ' . date('d/m/Y à H:i') . '.');
+        // La règle du cockpit (une commande payée dont l'heure est passée est remise) écarte des commandes que la fiche de
+        // TF Buddy garde : la fiche le dit (04/12/2026, audit fonctionnel, part 3, confort 8).
+        . dmNote('Les produits des commandes nouvelles et en production, portions et options à part. Une commande payée dont l’heure de retrait est passée compte comme remise : elle n’est pas sur cette fiche. Commandes de TF Buddy, lues le ' . date('d/m/Y à H:i') . '.');
     return dmDoc(['type' => 'Fiche de production', 'refs' => dmCourt($m) . ' · commandes du ' . dmDate($J['date']), 'corps' => $corps,
         'pied' => dmPied($m, 'Fiche de production · ' . dmDate($J['date']), 'fr'), 'titre' => 'Fiche de production ' . dmCourt($m)]);
 }

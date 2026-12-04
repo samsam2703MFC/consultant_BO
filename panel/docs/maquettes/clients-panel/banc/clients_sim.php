@@ -125,6 +125,14 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
         bancCliEtat($E);
         return [200, ['success' => true]];
     }
+    // Les données de base d'une entreprise, par la route du panel (B2BClientRepository::updateBasicData) : différé et
+    // remise personnelle (audit fonctionnel du 04/12/2026, Clients, point 5).
+    if (preg_match('#^/panel/shops/3/b2b/clients/(\d+)$#', $chem, $mm) && $m === 'PATCH') {
+        bancCliNote($m, $chem, $b);
+        $E['clients'][$mm[1]] = array_merge($E['clients'][$mm[1]] ?? [], $b);
+        bancCliEtat($E);
+        return [200, ['success' => true]];
+    }
     if ($chem === '/panel/shops/3/b2b/clients' && $m === 'GET') {
         $L = [];
         foreach ($D['riche'] as $c) {
