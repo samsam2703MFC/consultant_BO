@@ -544,3 +544,7 @@
 2026-12-04T15:50:24Z Dashboard magasin : bloquants de l'audit fonctionnel (écritures par le compte du magasin seul, rapports TVA/net et CSV du mois, ventes gardées 7 jours, Peppol sans identifiant, factures payées, notes de crédit, remise des offres, liste des prix, modèles d'e-mail, achats)
 2026-12-04T16:01:00Z Fiches produits : description FR (information_1) et NL (information_2) de la gamme Noël, script et workflow d'envoi à TF Buddy
 2026-12-04T16:23:06Z Dashboard magasin : autres points de l'audit fonctionnel (rapports, factures et documents au nom commercial, caisse et commandes, conditions B2B, produits et pertes, achats et inventaire, Mon équipe par le compte du magasin seul)
+2026-12-04T16:37:32Z Dashboard magasin : la description sous les photos des catalogues (les ingrédients du webshop, Marketing v1.30), coupée au mot, hauteur gardée sur la rangée
+2026-12-04T16:57:13Z [463] Półprodukty : en-tête du coût selon l'unité (6611dbe7)
+2026-12-04T17:01:14Z Rattrapage : [463] Półprodukty remis sur la branche par défaut, avec la description sous les photos des catalogues
+2026-12-04T17:01:27Z [464] Premie zespołów : minimum et paliers par part du coût (b17e6a23)

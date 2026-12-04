@@ -13,19 +13,20 @@ final class TeamBonusRepository extends WorkshopRepository
 
     private const MEMBER = '(e.id_primary_group = ? OR e.id IN (SELECT m.id_employee FROM n_prod_team_member m JOIN n_prod_team t ON t.id = m.id_team WHERE t.id_group = ? AND t.active = 1))';
 
-    /** @return list<array{id:int, from:float, amount:float}> rosnąco */
+    /** @return list<array{id:int, from:float, amount:float, pct:?float}> rosnąco ; pct : [464] udział kosztu (%), null = próg sprzed [464] */
     public function tiers(): array
     {
-        return array_map(fn($r) => ['id' => (int) $r['id'], 'from' => (float) $r['from_per_person_pln'], 'amount' => (float) $r['amount_pln']],
-            $this->all('SELECT id, from_per_person_pln, amount_pln FROM n_bonus_tier ORDER BY from_per_person_pln'));
+        return array_map(fn($r) => ['id' => (int) $r['id'], 'from' => (float) $r['from_per_person_pln'], 'amount' => (float) $r['amount_pln'],
+            'pct' => $r['cost_pct'] !== null ? (float) $r['cost_pct'] : null],
+            $this->all('SELECT id, from_per_person_pln, amount_pln, cost_pct FROM n_bonus_tier ORDER BY from_per_person_pln'));
     }
 
-    /** @param list<array{from:float, amount:float}> $tiers zastępują wszystkie progi (w transakcji wywołującego) */
+    /** @param list<array{from:float, amount:float, pct?:?float}> $tiers zastępują wszystkie progi (w transakcji wywołującego) */
     public function replaceTiers(array $tiers, ?int $userId): void
     {
         $this->db->exec('DELETE FROM n_bonus_tier');
-        $stmt = $this->db->prepare('INSERT INTO n_bonus_tier (from_per_person_pln, amount_pln, updated_by) VALUES (?, ?, ?)');
-        foreach ($tiers as $t) $stmt->execute([$t['from'], $t['amount'], $userId]);
+        $stmt = $this->db->prepare('INSERT INTO n_bonus_tier (from_per_person_pln, amount_pln, cost_pct, updated_by) VALUES (?, ?, ?, ?)');
+        foreach ($tiers as $t) $stmt->execute([$t['from'], $t['amount'], $t['pct'] ?? null, $userId]);
     }
 
     /** Aktywne grupy z działem kosztów (sprzedaż WDT idzie na dział) i widocznością zakładki. */

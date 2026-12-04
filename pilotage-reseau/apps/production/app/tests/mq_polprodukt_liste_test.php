@@ -29,7 +29,7 @@ $check(RecipeService::unitCost(5, 0, 'kg') === [null, null] && RecipeService::un
 
 // --- Vue ----------------------------------------------------------------------------------------------------------------
 $v = $src('App/Views/recipe/recipe/overview.view.php');
-$check(str_contains($v, '<th style="width: 34%">Półprodukt</th>') && str_contains($v, 'Grupa, która robi') && str_contains($v, 'Koszt / kg') && str_contains($v, 'Używany w')
+$check(str_contains($v, '<th style="width: 34%">Półprodukt</th>') && str_contains($v, 'Grupa, która robi') && str_contains($v, '<?= $e($costHead) ?></th>') && str_contains($v, 'Używany w')
     && str_contains($v, '>Karta</a>') && str_contains($v, 'data-at-table data-semi-list'), 'vue : colonnes de la maquette, bouton « Karta », recherche de la liste (data-at-table)');
 $check(str_contains($v, "'karta produktu' : 'bez karty produktu'") && str_contains($v, "'receptura v' . (int) \$r['version_no']") && str_contains($v, 'nie przypisano') && str_contains($v, 'nieużywany'),
     'vue : sous-titre « karta produktu · receptura vN », groupe non attribué et półprodukt inutilisé dits en mots');
