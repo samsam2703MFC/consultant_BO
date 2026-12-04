@@ -25,6 +25,15 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * vente ; (6) le PDF est composé au gabarit des documents (panel/src/doc_magasin.php), l'original TF Buddy à côté ;
  * (7) pas de compte au rail ; rien au téléphone.
  *
+ * Reprise du 04/12/2026 (audit C) : un jour laissé vide au modèle prend la proposition de TF Buddy, au moins 1 pour un
+ * obligatoire, sinon 422 avec les jours (E16 : `null` partait tel quel) ; le modèle se filtre comme au panel (groupe,
+ * catégorie, secteur, période). LE REGISTRE DE PRODUCTION DU JOUR de TF Buddy (production/tracking) vit dans Retours :
+ * recevoir une cuisson (`receipts/cycle`), corriger ou affecter une réception, relancer les ventes (`sales/retry`), le
+ * journal (`events`). La page des cuissons du cockpit est retirée (23/10/2026), ces écritures n'ont pas d'autre écran ;
+ * la perte se déclare dans Produits › Pertes, la clôture du registre part de la Clôture du cockpit (production_flux.php,
+ * pfVersCloture) : un seul écran par geste. Une écriture : le compte TF Buddy du magasin seul, et le bon
+ * (`btqBonMagasin`), l'état relu juste avant (révisions, stock en direct) ; sans réponse, issue incertaine, jamais rejouée.
+ *
  * Les routes et les champs sont ceux que le panel TF Buddy appelle (dépôt ThaiZu/tfb-panel : repositories/Production/
  * WeeklyTemplateRepository.php, ProductionRepository.php ; controllers/Production/ProductionReconciliationController.php ;
  * public/assets/js/production-weekly-template.js, production-reconciliation.js, shop-production-workspace.js). Le compte
@@ -34,7 +43,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/production/suggestions?shop=&date=&ids=    les ventes des six semaines et la proposition, par produit
  *   GET  /dashboard/production/retours?shop=&date=             le rapprochement du jour et les ventes à reprendre
  *   GET  /dashboard/production/document?shop=&type=liste&date=&jours=&durees=&obligatoire=   la liste de production (PDF)
+ *   GET  /dashboard/production/registre?shop=&date=[&curseur=]  le registre du jour : cuissons, réceptions, journal
  *   POST /dashboard/production/{modele|approuver|retour}
+ *   POST /dashboard/production/{reception|correction|affectation|ventes}  {date, cle, …}  le registre du jour
  */
 
 const PTF_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -60,6 +71,11 @@ const PTF_ALERTES = [
 /** Les alertes qui disent qu'une donnée manque (le panel les range à part : « Données manquantes »). */
 const PTF_MANQUES = ['missing_opening', 'missing_shop_product', 'unmapped_sale', 'unmapped_portion'];
 const PTF_ETATS = ['open' => 'à rapprocher', 'approved' => 'validé', 'review_required' => 'à vérifier à nouveau', 'disabled' => 'hors pilote'];
+/** Le journal du registre de production (`events[].source_type`, `state`). */
+const PTF_EVENEMENTS = ['sale' => 'vente', 'order_sale' => 'vente', 'refund' => 'remboursement', 'physical_return' => 'retour', 'receipt' => 'réception',
+    'receipt_correction' => 'correction de réception', 'waste' => 'perte', 'closing' => 'clôture', 'count' => 'comptage'];
+const PTF_ETATS_EVT = ['APPLIED' => 'appliqué', 'PENDING' => 'en attente', 'FAILED' => 'en échec', 'SKIPPED' => 'écarté', 'RECONCILIATION_REQUIRED' => 'à rapprocher à la clôture',
+    'EXCLUDED' => 'exclu'];
 
 /* ── Les formes ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -120,8 +136,12 @@ function ptfProduit(array $p, array $evts): array
     $oblig = !empty($p['is_mandatory_assortment']);
     $vide = $J === null || in_array(null, $jours, true) || ($oblig && min(array_map(static fn ($x) => $x ?? 0, $jours)) < 1);
     $duree = strtoupper(pclTexte($p['shelf_life_category'] ?? ''));
+    $ids = static fn ($L) => array_values(array_filter(array_map(static fn ($x) => is_array($x) ? (int) ($x['id'] ?? 0) : (int) $x, (array) $L), static fn ($x) => $x > 0));
     return ['id' => (int) ($p['id_product'] ?? 0), 'nom' => pclTexte($p['name'] ?? '') ?: 'produit n° ' . (int) ($p['id_product'] ?? 0),
         'categorie' => pclTexte($p['category_name'] ?? '') ?: 'sans catégorie', 'secteur' => pclTexte($p['sector_name'] ?? '') ?: null,
+        // Les filtres du panel (production-weekly-template.js) : groupes, catégorie, secteur, périodes de vente.
+        'groupes' => $ids($p['category_groups'] ?? []), 'idCat' => (int) ($p['id_category'] ?? 0) ?: null, 'idSecteur' => (int) ($p['sector_id'] ?? 0) ?: null,
+        'periodes' => $ids($p['availability_periods'] ?? []),
         'jours' => $jours, 'exceptions' => $ex, 'revision' => (int) ($p['revision'] ?? 0), 'obligatoire' => $oblig, 'saison' => !empty($p['is_seasonal']),
         'duree' => isset(PTF_DUREES[$duree]) ? $duree : null, 'aCompleter' => $vide];
 }
@@ -150,7 +170,20 @@ function ptfModeleLu(int $shop, string $date): array
     usort($evts, static fn ($a, $b) => strcmp($a['date'], $b['date']));
     $P = array_values(array_filter(array_map(static fn ($p) => ptfProduit($p, $evts), array_filter((array) $o['products'], 'is_array')), static fn ($p) => $p['id'] > 0));
     usort($P, static fn ($a, $b) => strcoll(mb_strtolower($a['categorie']), mb_strtolower($b['categorie'])) ?: strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
-    return [['semaine' => $semaine, 'evenements' => $evts, 'produits' => $P, 'lot' => max(1, min(50, (int) ($o['batch_size'] ?? 20)))], $r];
+    // Les listes des filtres (`filters` : groupes, catégories et leurs groupes, secteurs, périodes de vente), noms en texte.
+    $F = is_array($o['filters'] ?? null) ? $o['filters'] : [];
+    $liste = static function ($L, bool $groupes = false): array {
+        $out = [];
+        foreach ((array) $L as $x) {
+            if (!is_array($x) || (int) ($x['id'] ?? 0) <= 0) { continue; }
+            $out[] = ['id' => (int) $x['id'], 'nom' => pclTexte($x['name'] ?? '') ?: 'n° ' . (int) $x['id']]
+                + ($groupes ? ['groupes' => array_values(array_map('intval', (array) ($x['group_ids'] ?? [])))] : []);
+        }
+        return $out;
+    };
+    $filtres = ['groupes' => $liste($F['category_groups'] ?? []), 'categories' => $liste($F['categories'] ?? [], true), 'secteurs' => $liste($F['sectors'] ?? []),
+        'periodes' => $liste($F['availability_periods'] ?? [])];
+    return [['semaine' => $semaine, 'evenements' => $evts, 'produits' => $P, 'filtres' => $filtres, 'lot' => max(1, min(50, (int) ($o['batch_size'] ?? 20)))], $r];
 }
 
 /** Le résumé du modèle : les pièces de chaque jour de la semaine (exceptions comprises), ce qui reste à compléter. */
@@ -267,6 +300,134 @@ function ep_production_suggestions(int $shop): array
         $out[(string) $id] = ['jours' => $J, 'evenements' => $E];
     }
     return ['ok' => true, 'date' => $date, 'produits' => $out];
+}
+
+/**
+ * La proposition de TF Buddy pour un produit, jour par jour (`statistics.weekdays[1..7].suggested`, un entier) :
+ * [[0..6 => int|null] | null, réponse].
+ */
+function ptfPropositions(int $shop, string $date, int $id): array
+{
+    [$d, $r] = achLire('/panel/shops/' . $shop . '/production/weekly-template/statistics?' . http_build_query(['date' => $date, 'products' => (string) $id, 'mode' => 'product']), 40);
+    $o = ptfObjet($d, 'products');
+    if ($o === null || (isset($o['shop_id']) && (int) $o['shop_id'] !== $shop)) { return [null, $r]; }
+    $S = array_fill(0, 7, null);
+    foreach ((array) $o['products'] as $p) {
+        if (!is_array($p) || (int) ($p['id_product'] ?? 0) !== $id) { continue; }
+        for ($i = 1; $i <= 7; $i++) {
+            $m = $p['weekdays'][$i] ?? $p['weekdays'][(string) $i] ?? null;
+            $s = is_array($m) && is_numeric($m['suggested'] ?? null) ? (int) round((float) $m['suggested']) : null;
+            $S[$i - 1] = $s !== null && $s >= 0 && $s <= PTF_MAX ? $s : null;
+        }
+    }
+    return [$S, $r];
+}
+
+/* ── Le registre de production du jour (TF Buddy) ───────────────────────────────────────────────────────────────── */
+
+/**
+ * Le suivi du jour (`/panel/shops/{s}/production/tracking/workspace?date=`) : [suivi | null, réponse, ce qui empêche d'y
+ * écrire | null]. On n'y écrit que le jour même, registre actif, journée ouverte (shop-production-workspace.js :
+ * canExecute = readiness.state ACTIVE, date = today, day_status open).
+ */
+function ptfSuiviLu(int $shop, string $date, ?string $curseur = null): array
+{
+    [$d, $r] = achLire('/panel/shops/' . $shop . '/production/tracking/workspace?' . http_build_query(['date' => $date] + ($curseur !== null ? ['cursor' => $curseur] : [])), 40);
+    $o = ptfObjet($d, 'tracking');
+    if ($o === null || !is_array($o['tracking'] ?? null)) { return [null, $r, null]; }
+    if (isset($o['shop_id']) && (int) $o['shop_id'] !== $shop) { return [null, ['code' => 502, 'corps' => null, 'refus' => false], null]; }
+    $etat = strtoupper(pclTexte($o['readiness']['state'] ?? ''));
+    $auj = pclTexte($o['tracking']['today'] ?? $o['plans']['today'] ?? '') ?: date('Y-m-d');
+    $statut = strtolower(pclTexte($o['tracking']['day_status'] ?? $o['plans']['day_status'] ?? 'open'));
+    $bloque = empty($o['readiness']['ledger_active']) && $etat !== 'ACTIVE' ? 'le registre de production de TF Buddy n’est pas actif dans ce magasin'
+        : ($etat !== 'ACTIVE' ? 'le registre de production de TF Buddy n’est pas prêt' . ($etat !== '' ? ' (' . strtolower($etat) . ')' : '')
+        : ($date !== $auj ? 'on n’enregistre que pour aujourd’hui' : ($statut !== 'open' ? 'la journée est clôturée dans TF Buddy' : null)));
+    return [$o, $r, $bloque];
+}
+
+/** La ligne de stock en direct d'un produit dans le suivi (`tracking.lines[]`), ou null. */
+function ptfStockDe(array $o, int $pid): ?array
+{
+    foreach ((array) ($o['tracking']['lines'] ?? []) as $x) { if (is_array($x) && (int) ($x['id_product'] ?? 0) === $pid) { return $x; } }
+    return null;
+}
+
+/** Une heure de TF Buddy (UTC ou locale) en « HH:MM » du magasin ; null sinon. */
+function ptfHeure($v): ?string { return ptfLocal($v); }
+
+/** Le registre du jour, mis en forme pour l'écran : cuissons, réceptions, à affecter, événements. Liste blanche. */
+function ptfRegistre(array $o, ?string $bloque): array
+{
+    $noms = [];
+    foreach ((array) ($o['tracking']['lines'] ?? []) as $x) { if (is_array($x)) { $noms[(int) ($x['id_product'] ?? 0)] = pclTexte($x['name'] ?? ''); } }
+    $nom = static fn (int $pid) => ($noms[$pid] ?? '') ?: 'produit n° ' . $pid;
+    $pl = is_array($o['plans'] ?? null) ? $o['plans'] : [];
+    $C = []; $lignes = [];
+    foreach ((array) ($pl['cycles'] ?? []) as $c) {
+        if (!is_array($c)) { continue; }
+        $L = [];
+        foreach ((array) ($c['lines'] ?? []) as $l) {
+            if (!is_array($l)) { continue; }
+            $pid = (int) ($l['id_product'] ?? 0);
+            $live = ptfStockDe($o, $pid);
+            $x = ['ligne' => (string) ($l['id_cycle_line'] ?? ''), 'id' => $pid, 'nom' => $nom($pid), 'prevu' => ptfQ($l['planned_quantity'] ?? null) ?? 0.0,
+                'fait' => ptfQ($l['produced_quantity'] ?? null) ?? 0.0, 'reste' => max(0.0, ptfQ($l['remaining_quantity'] ?? null) ?? 0.0),
+                'compte' => ($live['initialized'] ?? null) === true];
+            $L[] = $x;
+            $lignes[$x['ligne']] = pclTexte($c['name'] ?? '') ?: 'cuisson';
+        }
+        $C[] = ['id' => (string) ($c['id_cycle'] ?? ''), 'nom' => pclTexte($c['name'] ?? '') ?: 'cuisson', 'debut' => ptfHeure($c['start_at'] ?? null), 'fin' => ptfHeure($c['end_at'] ?? null),
+            'lignes' => $L, 'reste' => round(array_sum(array_column($L, 'reste')), 4)];
+    }
+    $rec = static function ($r, bool $affectee) use ($nom, $lignes): ?array {
+        if (!is_array($r) || !preg_match('/^[1-9]\d{0,19}$/', (string) ($r['id'] ?? ''))) { return null; }
+        $b = is_array($r['later_count_boundary'] ?? null) ? $r['later_count_boundary'] : null;
+        $champ = $b !== null && ($b['id_count'] ?? null) === null ? 'count_movement_id' : 'id_count';
+        return ['id' => (string) $r['id'], 'idProduit' => (int) ($r['id_product'] ?? 0), 'nom' => $nom((int) ($r['id_product'] ?? 0)),
+            'q' => ptfQ($r['corrected_quantity'] ?? $r['quantity'] ?? null), 'origine' => ptfQ($r['quantity'] ?? null), 'quand' => ptfHeure($r['received_at'] ?? null),
+            'cuisson' => $affectee ? ($lignes[(string) ($r['id_cycle_line'] ?? '')] ?? null) : null, 'affectee' => $affectee,
+            'borne' => $b !== null && preg_match('/^[1-9]\d{0,19}$/', (string) ($b[$champ] ?? '')) ? ['champ' => $champ, 'id' => (string) $b[$champ], 'quand' => ptfHeure($b['counted_at'] ?? null)] : null];
+    };
+    $R = array_values(array_filter(array_map(static fn ($r) => $rec($r, true), (array) ($pl['receipts'] ?? []))));
+    $N = array_values(array_filter(array_map(static fn ($r) => $rec($r, false), (array) ($pl['unallocated_receipts'] ?? []))));
+    // Les choix d'une réception à affecter : les lignes de cuisson du même produit (production-workspace : `choices`).
+    foreach ($N as &$n) {
+        $n['choix'] = [];
+        foreach ($C as $c) { foreach ($c['lignes'] as $l) { if ($l['id'] === $n['idProduit']) { $n['choix'][] = ['ligne' => $l['ligne'], 'nom' => $c['nom']]; } } }
+    }
+    unset($n);
+    $ev = is_array($o['events'] ?? null) ? $o['events'] : [];
+    $E = [];
+    foreach ((array) ($ev['events'] ?? (array_is_list($ev) ? $ev : [])) as $e) {
+        if (!is_array($e)) { continue; }
+        $etat = strtoupper(pclTexte($e['state'] ?? ''));
+        $E[] = ['id' => pclTexte((string) ($e['id'] ?? '')), 'nom' => $nom((int) ($e['id_product'] ?? 0)), 'type' => PTF_EVENEMENTS[strtolower(pclTexte($e['source_type'] ?? ''))] ?? (strtolower(str_replace('_', ' ', pclTexte($e['source_type'] ?? ''))) ?: '—'),
+            'quand' => ptfHeure($e['occurred_at'] ?? null), 'etat' => PTF_ETATS_EVT[$etat] ?? strtolower(str_replace('_', ' ', $etat)), 'aTraiter' => in_array($etat, ['FAILED', 'RECONCILIATION_REQUIRED', 'PENDING'], true),
+            'q' => ptfQ($e['quantity'] ?? null)];
+    }
+    $rd = is_array($o['readiness'] ?? null) ? $o['readiness'] : [];
+    return ['actif' => !empty($rd['ledger_active']) || strtoupper(pclTexte($rd['state'] ?? '')) === 'ACTIVE', 'pourquoi' => $bloque, 'peutEcrire' => $bloque === null,
+        'blocages' => array_values(array_filter(array_map(static fn ($x) => is_array($x) ? pclTexte($x['message'] ?? $x['code'] ?? '') : pclTexte($x), (array) ($rd['blockers'] ?? [])))),
+        'cuissons' => $C, 'receptions' => $R, 'aAffecter' => $N, 'evenements' => $E, 'suite' => pclTexte((string) ($ev['next_cursor'] ?? '')) ?: null];
+}
+
+/** GET /dashboard/production/registre?date=&curseur= — le registre de production du jour de TF Buddy. */
+function ep_production_registre(int $shop): array
+{
+    $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
+    $curseur = preg_match('/^[1-9]\d{0,19}$/', (string) ($_GET['curseur'] ?? '')) ? (string) $_GET['curseur'] : null;
+    if ($curseur !== null) {
+        // La page suivante du journal (`…/production/events?date=&cursor=`, 50 par page).
+        [$d, $r] = achLire('/panel/shops/' . $shop . '/production/events?' . http_build_query(['date' => $date, 'cursor' => $curseur]), 30);
+        $e = ptfObjet($d, 'events');
+        if ($e === null) { return achIllisible($r, 'le journal du jour'); }
+        [$o] = ptfSuiviLu($shop, $date);
+        $R = ptfRegistre(['events' => $e] + ($o ?? []), null);
+        return ['ok' => true, 'date' => $date, 'evenements' => $R['evenements'], 'suite' => $R['suite']];
+    }
+    [$o, $r, $bloque] = ptfSuiviLu($shop, $date);
+    if ($o === null) { return achIllisible($r, 'le registre de production du jour'); }
+    return ['ok' => true, 'date' => $date] + ptfRegistre($o, $bloque);
 }
 
 /** GET /dashboard/production/retours?date= — le rapprochement du jour et les ventes dont un retour peut se reprendre. */
@@ -398,7 +559,6 @@ function wr_production(string $action): array
     $shop = achShop($b);
     if ($shop <= 0) { return achMauvaisShop(); }
     $mal = static function (string $m): array { http_response_code(400); return ['error' => $m]; };
-    $emp = achEmploye();
     @set_time_limit(60);
     $date = achDate($b['date'] ?? '');
     if ($date === null) { return $mal('date manquante'); }
@@ -417,12 +577,27 @@ function wr_production(string $action): array
                 if ($err !== null) { return $mal(PTF_JOURS[$i] . ' : ' . $err); }
                 $jours[] = (int) $q;
             }
-            if ($emp === null) { return achSansMagasin('changer le modèle de la semaine'); }
+            if (($x = btqBonMagasin($shop, 'le modèle de la semaine')) !== null) { return $x; }
             [$M, $r] = ptfModeleLu($shop, $date);
             if ($M === null) { return achEchec($r, 'la lecture du modèle'); }
             $p = null;
             foreach ($M['produits'] as $x) { if ($x['id'] === $id) { $p = $x; } }
             if ($p === null) { return caiPasAMoi('Ce produit n’est pas dans le modèle de ce magasin.'); }
+            // E16 (audit du 04/12/2026) : TF Buddy n'accepte pas un jour vide (production-weekly-template.js : un jour laissé
+            // vide prend la proposition acceptée, au moins le minimum ; sans proposition, missing_suggestions et rien n'est
+            // envoyé). Un null partait tel quel : refusé, ou la case effacée.
+            if (in_array(null, $jours, true)) {
+                [$S, $sugg] = ptfPropositions($shop, $date, $id);
+                if ($S === null) { return achEchec($sugg, 'la lecture de la proposition de TF Buddy'); }
+                $manque = [];
+                foreach ($jours as $i => $q) {
+                    if ($q !== null) { continue; }
+                    $s = $S[$i] ?? null;
+                    if ($s === null) { $manque[] = PTF_JOURS[$i]; continue; }
+                    $jours[$i] = $p['obligatoire'] ? max(1, $s) : $s;
+                }
+                if ($manque !== []) { http_response_code(422); return ['error' => 'TF Buddy n’a pas de proposition pour ' . implode(', ', $manque) . ' : remplissez ' . (count($manque) > 1 ? 'ces jours' : 'ce jour') . '.', 'jours' => $manque]; }
+            }
             if ($p['obligatoire'] && array_filter($jours, static fn ($q) => $q === null || $q < 1) !== []) { return $mal('produit obligatoire : au moins 1 pièce chaque jour'); }
             $ex = [];
             $dates = array_column($M['evenements'], 'date');
@@ -437,7 +612,8 @@ function wr_production(string $action): array
                 if ($p['obligatoire'] && $q < 1) { return $mal('produit obligatoire : au moins 1 pièce, même un jour d’événement'); }
                 $ex[] = ['date' => (string) $d, 'quantity' => (int) $q];
             }
-            [$ok, $r] = achEcrire('PUT', '/panel/shops/' . $shop . '/production/weekly-template/products/' . $id, ['expected_revision' => (int) $b['revision'], 'weekdays' => $jours, 'overrides' => $ex]);
+            [$ok, $r, $x] = ptfEcrire($shop, 'le modèle de la semaine', 'PUT', '/panel/shops/' . $shop . '/production/weekly-template/products/' . $id, ['expected_revision' => (int) $b['revision'], 'weekdays' => $jours, 'overrides' => $ex]);
+            if ($x !== null) { return $x; }
             if (!$ok) { return ptfEchec($r, 'ce modèle', 'quelqu’un l’a changé depuis la lecture (ou il est déjà enregistré) : relisez et comparez.'); }
             $o = ptfObjet($r['corps'] ?? null, 'revision') ?? [];
             tfaJournal('production', $shop, 'modèle de la semaine de ' . $p['nom'] . ' : ' . implode(' · ', array_map(static fn ($q, $i) => PTF_JOURS_COURTS[$i] . ' ' . ($q ?? '—'), $jours, array_keys($jours))));
@@ -449,7 +625,7 @@ function wr_production(string $action): array
             if (!preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $version)) { return $mal('version manquante : relisez le rapprochement'); }
             $E = $b['lignes'] ?? null;
             if (!is_array($E) || $E === []) { return $mal('aucune ligne à valider'); }
-            if ($emp === null) { return achSansMagasin('valider le rapprochement'); }
+            if (($x = btqBonMagasin($shop, 'la validation du rapprochement')) !== null) { return $x; }
             [$R, $r] = ptfRapprochementLu($shop, $date);
             if ($R === null) { return achEchec($r, 'la lecture du rapprochement'); }
             if (!$R['pilote']) { return $mal('le rapprochement n’est pas ouvert à ce magasin'); }
@@ -473,7 +649,8 @@ function wr_production(string $action): array
                 unset($par[$l['id']]);
             }
             if ($par !== []) { return caiPasAMoi('Un de ces produits n’est pas dans le rapprochement de ce jour.'); }
-            [$ok, $r] = achEcrire('POST', '/shops/' . $shop . '/production-reconciliation/approve', ['date' => $date, 'version' => $version, 'request_id' => $cle, 'lines' => $lignes], 45);
+            [$ok, $r, $x] = ptfEcrire($shop, 'la validation du rapprochement', 'POST', '/shops/' . $shop . '/production-reconciliation/approve', ['date' => $date, 'version' => $version, 'request_id' => $cle, 'lines' => $lignes], 45);
+            if ($x !== null) { return $x; }
             if (!$ok) { return ptfEchec($r, 'cette validation', 'le rapprochement a changé depuis la lecture : relisez puis validez.'); }
             $n = count(array_filter($R['lignes'], static fn ($l) => $l['etat'] === 'ecart'));
             tfaJournal('production', $shop, 'rapprochement du ' . dmDate($date) . ' validé (' . count($lignes) . ' produits, ' . $n . ' écart' . ($n > 1 ? 's' : '') . ')');
@@ -490,7 +667,7 @@ function wr_production(string $action): array
             if ($sort === null) { return $mal('revendable (remis en stock) ou jeté'); }
             $raison = achTxt($b['raison'] ?? '', 500);
             if ($raison === '') { return $mal('dites pourquoi la vente revient'); }
-            if ($emp === null) { return achSansMagasin('reprendre un retour'); }
+            if (($x = btqBonMagasin($shop, 'la reprise d’un retour')) !== null) { return $x; }
             // Le suivi du jour : la révision du jour, la vente, le stock en direct du produit (ce que le panel envoie).
             [$d, $r] = achLire('/panel/shops/' . $shop . '/production/tracking/workspace?date=' . $date, 40);
             $w = ptfObjet($d, 'tracking');
@@ -507,29 +684,161 @@ function wr_production(string $action): array
             if ($live === null || ($live['initialized'] ?? null) !== true || !is_string($live['current_stock'] ?? null)) { http_response_code(409); return ['error' => 'Le stock de ce produit n’a pas encore été compté : TF Buddy ne peut pas reprendre ce retour.', 'relire' => true]; }
             $rev = $w['tracking']['day_revision'] ?? null;
             if (!is_int($rev)) { return achEchec(['code' => 502, 'corps' => null, 'refus' => false], 'la lecture du suivi du jour'); }
-            [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/production/physical-returns', ['request_id' => $cle, 'date' => $date, 'expected_day_revision' => $rev,
+            [$ok, $r, $x] = ptfEcrire($shop, 'la reprise d’un retour', 'POST', '/panel/shops/' . $shop . '/production/physical-returns', ['request_id' => $cle, 'date' => $date, 'expected_day_revision' => $rev,
                 'sale_movement_id' => $vente, 'quantity' => ptfEnvoi($q), 'disposition' => $sort, 'reason' => $raison,
                 'expected_stock' => $live['current_stock'], 'expected_last_movement_id' => $live['last_movement_id'] ?? $live['expected_last_movement_id'] ?? null], 40);
+            if ($x !== null) { return $x; }
             if (!$ok) { return ptfEchec($r, 'ce retour', 'le stock ou la journée ont bougé depuis la lecture : relisez puis recommencez.'); }
             $o = ptfObjet($r['corps'] ?? null, 'inventory') ?? [];
             $nom = pclTexte($live['name'] ?? '') ?: 'produit n° ' . $pid;
             tfaJournal('production', $shop, 'retour de ' . ptfEnvoi($q) . ' × ' . $nom . ' (' . ($sort === 'resalable' ? 'remis en stock' : 'jeté') . ') : ' . $raison);
             return ['ok' => true, 'vente' => $vente, 'nom' => $nom, 'quantite' => $q, 'sort' => $b['sort'], 'stock' => ptfQ($o['inventory']['stock_after'] ?? null)];
         }
+        // Le registre de production du jour (TF Buddy) : réceptions, corrections, affectations, ventes à relancer. La page
+        // de validation des cuissons du cockpit est retirée (23/10/2026) : ces écritures n'ont pas d'autre écran ; toujours
+        // relues ici (révisions, stock en direct), jamais prises au navigateur.
+        case 'reception':
+        case 'correction':
+        case 'affectation':
+        case 'ventes': {
+            if (!preg_match('/^[A-Za-z0-9._:-]{16,80}$/', $cle)) { return $mal('clé d’opération manquante'); }
+            $quoi = ['reception' => 'la réception d’une cuisson', 'correction' => 'la correction d’une réception', 'affectation' => 'l’affectation d’une réception',
+                'ventes' => 'la relance des ventes du jour'][$action];
+            if (($x = btqBonMagasin($shop, $quoi)) !== null) { return $x; }
+            [$o, $r, $bloque] = ptfSuiviLu($shop, $date);
+            if ($o === null) { return achEchec($r, 'la lecture du registre du jour'); }
+            if ($bloque !== null) { http_response_code(409); return ['error' => 'Rien n’est envoyé : ' . $bloque . '.', 'relire' => true]; }
+            return ptfRegistreEcrire($action, $shop, $date, $b, $o, $cle, $quoi, $mal);
+        }
     }
     http_response_code(404);
     return ['error' => 'action inconnue'];
 }
 
+/** Une écriture du registre de production, le suivi du jour relu ($o). */
+function ptfRegistreEcrire(string $action, int $shop, string $date, array $b, array $o, string $cle, string $quoi, callable $mal): array
+{
+    $pl = is_array($o['plans'] ?? null) ? $o['plans'] : [];
+    $jour = $o['tracking']['day_revision'] ?? null;
+    $rev = $pl['revision'] ?? null;
+    $base = '/panel/shops/' . $shop . '/production/';
+    $conflit = 'le registre a bougé depuis la lecture (une vente, un comptage, un autre poste) : relisez puis recommencez.';
+    if (!is_int($jour) || ($action !== 'ventes' && !is_int($rev))) { return achEchec(['code' => 502, 'corps' => null, 'refus' => false], 'la lecture du registre du jour'); }
+    switch ($action) {
+        case 'reception': {
+            // receipts/cycle : les lignes qui restent à recevoir, pour leur reste (production-workspace : liveLines), le stock
+            // en direct de chaque produit ; un produit pas encore compté bloque la cuisson.
+            $cy = (string) ($b['cuisson'] ?? '');
+            $c = null;
+            foreach ((array) ($pl['cycles'] ?? []) as $x) { if (is_array($x) && (string) ($x['id_cycle'] ?? '') === $cy && $cy !== '') { $c = $x; } }
+            if ($c === null) { return caiPasAMoi('Cette cuisson n’est pas au plan du jour de ce magasin : relisez.'); }
+            $L = []; $noms = [];
+            foreach ((array) ($c['lines'] ?? []) as $l) {
+                if (!is_array($l) || (ptfQ($l['remaining_quantity'] ?? null) ?? 0) <= 0) { continue; }
+                $pid = (int) ($l['id_product'] ?? 0);
+                $live = ptfStockDe($o, $pid);
+                if ($live === null || ($live['initialized'] ?? null) !== true || !is_numeric($live['current_stock'] ?? null)) {
+                    http_response_code(409); return ['error' => (pclTexte($live['name'] ?? '') ?: 'Un produit') . ' n’a pas encore été compté : comptez-le d’abord (Produits › Stock).'];
+                }
+                $L[] = ['id_cycle_line' => (string) $l['id_cycle_line'], 'id_product' => $pid, 'quantity' => ptfEnvoi((float) $l['remaining_quantity']),
+                    'expected_stock' => ptfEnvoi((float) $live['current_stock']), 'expected_last_movement_id' => isset($live['last_movement_id']) ? (string) $live['last_movement_id'] : null];
+                $noms[] = ptfEnvoi((float) $l['remaining_quantity']) . ' × ' . (pclTexte($live['name'] ?? '') ?: 'produit n° ' . $pid);
+            }
+            if ($L === []) { http_response_code(409); return ['error' => 'Cette cuisson est déjà entièrement reçue.', 'relire' => true]; }
+            $corps = ['request_id' => $cle, 'date' => $date, 'id_plan' => (string) ($pl['id'] ?? ''), 'id_cycle' => $cy, 'expected_revision' => $rev, 'expected_day_revision' => $jour,
+                'received_at' => gmdate('Y-m-d\TH:i:s\Z'), 'lines' => $L];
+            [$ok, $r, $x] = ptfEcrire($shop, $quoi, 'POST', $base . 'receipts/cycle', $corps);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return ptfEchec($r, 'cette réception', $conflit); }
+            tfaJournal('production', $shop, 'cuisson « ' . (pclTexte($c['name'] ?? '') ?: $cy) . ' » reçue : ' . implode(', ', array_slice($noms, 0, 6)));
+            return ['ok' => true, 'n' => count($L), 'texte' => (pclTexte($c['name'] ?? '') ?: 'Cuisson') . ' reçue (' . count($L) . ' produit' . (count($L) > 1 ? 's' : '') . ').'];
+        }
+        case 'correction': {
+            // receipts/{id}/corrections : la quantité corrigée, une raison ; si un comptage plus récent borne la réception, le
+            // magasin dit s'il comprenait déjà le changement (laterCountInputs : jamais deviné).
+            $id = (string) ($b['reception'] ?? '');
+            $rec = null;
+            foreach (array_merge((array) ($pl['receipts'] ?? []), (array) ($pl['unallocated_receipts'] ?? [])) as $x) { if (is_array($x) && (string) ($x['id'] ?? '') === $id && $id !== '') { $rec = $x; } }
+            if ($rec === null) { return caiPasAMoi('Cette réception n’est pas dans le registre du jour de ce magasin : relisez.'); }
+            [$q, $err] = ptfSaisie($b['quantite'] ?? '');
+            if ($err !== null) { return $mal($err); }
+            $raison = achTxt($b['raison'] ?? '', 500);
+            if ($raison === '') { return $mal('dites pourquoi la réception est corrigée'); }
+            $live = ptfStockDe($o, (int) ($rec['id_product'] ?? 0));
+            if ($live === null || ($live['initialized'] ?? null) !== true || !is_numeric($live['current_stock'] ?? null)) { http_response_code(409); return ['error' => 'Le stock de ce produit n’a pas encore été compté.']; }
+            $corps = ['request_id' => $cle, 'reason' => $raison, 'expected_revision' => $rev, 'expected_day_revision' => $jour, 'expected_stock' => ptfEnvoi((float) $live['current_stock']),
+                'expected_last_movement_id' => isset($live['last_movement_id']) ? (string) $live['last_movement_id'] : null, 'corrected_quantity' => ptfEnvoi($q)];
+            $bo = is_array($rec['later_count_boundary'] ?? null) ? $rec['later_count_boundary'] : null;
+            if ($bo !== null) {
+                $champ = ($bo['id_count'] ?? null) === null ? 'count_movement_id' : 'id_count';
+                $inclus = $b['comptageInclus'] ?? null;
+                if (!is_bool($inclus)) { return $mal('un comptage a eu lieu après cette réception : dites s’il comprenait déjà la correction'); }
+                $corps['later_count_resolution'] = [$champ => (string) $bo[$champ], 'count_included_change' => $inclus];
+            }
+            [$ok, $r, $x] = ptfEcrire($shop, $quoi, 'POST', $base . 'receipts/' . $id . '/corrections', $corps);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return ptfEchec($r, 'cette correction', $conflit); }
+            tfaJournal('production', $shop, 'réception n° ' . $id . ' corrigée à ' . ptfEnvoi($q) . ' : ' . $raison);
+            return ['ok' => true, 'texte' => 'Réception corrigée : ' . ptfEnvoi($q) . '.'];
+        }
+        case 'affectation': {
+            // receipts/{id}/assignment : une réception non affectée va sur une ligne de cuisson du même produit.
+            $id = (string) ($b['reception'] ?? '');
+            $ligne = (string) ($b['ligne'] ?? '');
+            $rec = null;
+            foreach ((array) ($pl['unallocated_receipts'] ?? []) as $x) { if (is_array($x) && (string) ($x['id'] ?? '') === $id && $id !== '') { $rec = $x; } }
+            if ($rec === null) { return caiPasAMoi('Cette réception n’attend pas de cuisson (ou plus) : relisez.'); }
+            $okLigne = false;
+            foreach ((array) ($pl['cycles'] ?? []) as $c) { foreach ((array) ($c['lines'] ?? []) as $l) { if (is_array($l) && (string) ($l['id_cycle_line'] ?? '') === $ligne && (int) ($l['id_product'] ?? 0) === (int) ($rec['id_product'] ?? -1)) { $okLigne = true; } } }
+            if (!$okLigne) { return $mal('choisissez une cuisson du même produit'); }
+            [$ok, $r, $x] = ptfEcrire($shop, $quoi, 'POST', $base . 'receipts/' . $id . '/assignment', ['request_id' => $cle, 'expected_revision' => $rev, 'expected_day_revision' => $jour, 'id_cycle_line' => $ligne]);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return ptfEchec($r, 'cette affectation', $conflit); }
+            tfaJournal('production', $shop, 'réception n° ' . $id . ' affectée à la ligne ' . $ligne);
+            return ['ok' => true, 'texte' => 'Réception affectée.'];
+        }
+        default: {
+            // sales/retry : les ventes du jour que le registre n'a pas encore appliquées (90 s au plus, comme le panel).
+            [$ok, $r, $x] = ptfEcrire($shop, $quoi, 'POST', $base . 'sales/retry', ['request_id' => $cle, 'date' => $date, 'expected_day_revision' => $jour], 90);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return ptfEchec($r, 'cette relance', $conflit); }
+            $c = ptfObjet($r['corps'] ?? null, 'applied') ?? [];
+            $n = (int) ($c['applied'] ?? 0); $sk = count((array) ($c['skipped'] ?? [])); $reste = (int) ($c['remaining'] ?? 0);
+            tfaJournal('production', $shop, 'ventes du ' . $date . ' relancées : ' . $n . ' appliquées, ' . $sk . ' écartées, ' . $reste . ' restantes');
+            return ['ok' => true, 'appliquees' => $n, 'ecartees' => $sk, 'restantes' => $reste,
+                'texte' => $n . ' vente' . ($n > 1 ? 's' : '') . ' appliquée' . ($n > 1 ? 's' : '') . ($sk > 0 ? ', ' . $sk . ' écartée' . ($sk > 1 ? 's' : '') : '') . ($reste > 0 ? ', ' . $reste . ' encore en attente' : '') . '.'];
+        }
+    }
+}
+
+/**
+ * Une écriture avec le compte TF Buddy du magasin seul (jamais celui du cockpit à sa place) : [ok, réponse, refus | null].
+ * Le bon magasin est vérifié avant (btqBonMagasin). Sans réponse : issue incertaine, jamais rejouée, dite à l'écran.
+ */
+function ptfEcrire(int $shop, string $quoi, string $methode, string $chemin, array $corps, int $timeout = 40): array
+{
+    if (($x = btqBonMagasin($shop, $quoi)) !== null) { return [false, null, $x]; }
+    $r = tfaMagasin($methode, $chemin, $corps, $timeout);
+    if ($r === null) { return [false, null, btqSansMagasin($quoi)]; }
+    if ((int) $r['code'] === 0) {
+        http_response_code(504);
+        return [false, $r, ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine pour ' . $quoi . '. Relisez avant de recommencer, rien n’est renvoyé.']];
+    }
+    $ok = tfaOk($r);
+    if (!$ok && $r['code'] >= 200 && $r['code'] < 300) { $r['code'] = 422; }
+    return [$ok, $r + ['refus' => pclRefus((int) $r['code'], $r['corps'] ?? null)], null];
+}
+
 function ptfRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/production/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/production/(modele|suggestions|retours)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/production/(modele|suggestions|retours|registre)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
-        return match ($m[1]) { 'modele' => ep_production_modele($shop), 'suggestions' => ep_production_suggestions($shop), 'retours' => ep_production_retours($shop) };
+        return match ($m[1]) { 'modele' => ep_production_modele($shop), 'suggestions' => ep_production_suggestions($shop), 'retours' => ep_production_retours($shop),
+            'registre' => ep_production_registre($shop) };
     }
-    if ($method === 'POST' && preg_match('#^/dashboard/production/(modele|approuver|retour)$#', $path, $m)) { return wr_production($m[1]); }
+    if ($method === 'POST' && preg_match('#^/dashboard/production/(modele|approuver|retour|reception|correction|affectation|ventes)$#', $path, $m)) { return wr_production($m[1]); }
     http_response_code(404);
     return ['error' => 'route inconnue'];
 }

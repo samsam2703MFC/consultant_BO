@@ -8,13 +8,15 @@
  *   2. Plan — catégorie › sous-catégorie › produit : vendu à J−7 (en magasin, webshop,
  *      commandes magasin), à produire pour la 1re période, à préparer pour la 2e cuisson et les
  *      suivantes, à préparer pour la 1re cuisson du lendemain.
- *   3. Clôture — ce qui reste, ce qui se garde pour demain, ce qui se jette.
+ *   3. Clôture — ce qui reste, ce qui se garde pour demain, ce qui se jette ; avec le compte TF Buddy du
+ *      magasin, la même saisie valide le rapprochement et clôture la journée du registre de production
+ *      de TF Buddy (04/12/2026 : raison des cuissons pas reçues, événements à rapprocher, correction).
  *   4. Fours.
  * La page Validation et suivi est retirée (23/10/2026, demande de Sam) ; la lecture du suivi
  * (…/suivi) reste : la vitrine du dashboard magasin la lit.
  *
  * Lectures : ../api/cockpit/production/flux/{params,plan,cloture,fours}. Écritures :
- * POST …/params, …/cloture — rien ne part au panel.
+ * POST …/params, …/cloture — la clôture pousse dans TF Buddy par le serveur (production_flux.php).
  * Hors du cockpit, les pages en onglets (16/10/2026 — la console ne l'intègre plus).
  * ?embed=1 : sans en-tête, pour l'écran Gestion de production du cockpit (le magasin et la page
  * viennent du cockpit ; le jour se choisit dans la barre des jours de la page, et le cockpit retient
@@ -391,9 +393,9 @@
   }
   function pageCloture(d) {
     const L = d.lignes || [];
-    if (!S.clot || S.clot.cle !== cle()) { const x = {}; L.forEach(l => { x[l.pid] = { report: l.report, jete: l.jete, compte: l.compte == null ? '' : l.compte }; }); S.clot = { cle: cle(), l: x }; }
+    if (!S.clot || S.clot.cle !== cle()) { const x = {}; L.forEach(l => { x[l.pid] = { report: l.report, jete: l.jete, compte: l.compte == null ? '' : l.compte }; }); S.clot = { cle: cle(), l: x, tfb: { ecart: '', ev: {}, raison: '', commentaire: '' } }; }
     const X = S.clot.l;
-    let h = `<div class="pf-intro"><b>Clôture du ${esc(fDL(d.date))}.</b> Pour chaque produit : report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie. Comptez la vitrine et notez le « Compté » : il remplace le calcul. Dites ensuite ce qui se garde pour demain (il entre dans le plan de ${esc(fDL(d.lendemain))} comme stock de départ de la 1re cuisson) et ce qui se jette (à encoder en caisse comme poubelle). Une seule saisie : avec le compte TF Buddy du magasin, la clôture valide aussi le rapprochement du jour dans TF Buddy (l’onglet Retours) avec ces comptages, quand chaque produit y est compté.${d.enregistree ? ` <b>Clôture enregistrée${d.le ? ' le ' + esc(fD(d.le.slice(0, 10))) + ' à ' + esc(d.le.slice(11, 16)) : ''}${d.par ? ' par ' + esc(d.par) : ''}.</b>` : ''}</div>`;
+    let h = `<div class="pf-intro"><b>Clôture du ${esc(fDL(d.date))}.</b> Pour chaque produit : report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie. Comptez la vitrine et notez le « Compté » : il remplace le calcul. Dites ensuite ce qui se garde pour demain (il entre dans le plan de ${esc(fDL(d.lendemain))} comme stock de départ de la 1re cuisson) et ce qui se jette (à encoder en caisse comme poubelle). Une seule saisie : avec le compte TF Buddy du magasin, la clôture valide aussi le rapprochement du jour dans TF Buddy (l’onglet Retours) avec ces comptages, quand chaque produit y est compté, et clôture la journée de son registre de production (encadré TF Buddy, en bas).${d.enregistree ? ` <b>Clôture enregistrée${d.le ? ' le ' + esc(fD(d.le.slice(0, 10))) + ' à ' + esc(d.le.slice(11, 16)) : ''}${d.par ? ' par ' + esc(d.par) : ''}.</b>` : ''}</div>`;
     if (d.cuissonsValidees < d.cuissons) { h += `<div class="pf-note"><b class="wa">${d.cuissons - d.cuissonsValidees} cuisson${d.cuissons - d.cuissonsValidees > 1 ? 's' : ''} sur ${d.cuissons} pas validée${d.cuissons - d.cuissonsValidees > 1 ? 's' : ''}</b> : leur « sorti » est celui du plan, et le reste calculé avec lui : comptez la vitrine ici.</div>`; }
     h += cloTuiles(L, X);
     let g = null;
@@ -405,15 +407,45 @@
           <td class="n"><input class="pf-in court" type="number" min="0" max="5000" data-cr="${l.pid}" data-f="cr${l.pid}" value="${esc(v.report)}"></td><td class="n"><input class="pf-in court" type="number" min="0" max="5000" data-cj="${l.pid}" data-f="cj${l.pid}" value="${esc(v.jete)}"></td>
           <td class="${E.cls}" data-ce="${l.pid}" title="${esc(E.titre)}">${E.txt}</td></tr>`; }).join('') || '<tr><td colspan="11" class="mu">Rien ne reste : aucune production ni report pour ce jour.</td></tr>'}</tbody></table>
       <div class="pf-pied mu">« Compté » : ce que l’équipe compte en vitrine ; vide, le reste calculé fait foi. « Écart » : ce qui est vraiment là (le compté, sinon garder + jeter) face au reste calculé. Un écart négatif dit une vente, une casse ou une production plus petite que le plan ; positif, une production plus grande. Au survol : la production que le compté laisse supposer. En rouge : garder + jeter ne font pas le compté. « Dernière vente » : le dernier ticket du produit au comptoir, sans les commandes, à la minute quand elle est connue${d.derniereVente != null ? ` ; celui du magasin ${d.derniereVenteA ? 'à ' + esc(d.derniereVenteA) : 'entre ' + d.derniereVente + ' h et ' + (d.derniereVente + 1) + ' h'}` : ''}. « Épuisé » : la vitrine est vide et le produit se vend d’habitude encore après ; au survol, la vente perdue estimée. ${esc(d.source)}</div></div>`;
+    h += cloTfb(d);
     h += `<div class="pf-barre"><label>Signé <input class="pf-in" data-par="1" data-f="par" value="${esc(S.par)}" placeholder="prénom"></label><span class="sp"></span><button class="pf-btn prim" data-cloturer="1"${S.envoi || !L.length ? ' disabled' : ''}>${S.envoi ? 'Enregistrement…' : (d.enregistree ? 'Mettre à jour la clôture' : 'Valider la clôture')}</button></div>`;
     return h;
+  }
+  /**
+   * La clôture du registre de production de TF Buddy (audit du 04/12/2026) : la même saisie la pousse dans TF Buddy, avec
+   * ce que TF Buddy demande en plus — une raison pour les cuissons pas entièrement reçues, un oui ou non pour chaque
+   * événement à rapprocher, la raison d'une correction si la journée y est déjà close. Le serveur relit tout et n'envoie
+   * rien s'il manque une réponse ; sans réponse de TF Buddy, l'issue est incertaine et rien n'est renvoyé.
+   */
+  function cloTfb(d) {
+    const T = d.tfb;
+    if (!T || T.etat === 'sans') { return T ? `<div class="pf-note mu">${esc(T.texte)}</div>` : ''; }
+    const X = S.clot.tfb, saisir = T.etat === 'pret' || T.etat === 'close';
+    let h = `<div class="pf-card"><div class="pf-ct"><span class="pf-k">TF Buddy</span><span class="${T.etat === 'attente' || T.etat === 'refus' || T.etat === 'erreur' ? 'ko' : 'mu'}">${esc(T.texte)}</span></div>`;
+    if (saisir) {
+      const L = [];
+      if (!T.close && (T.ecarts || []).length) {
+        L.push(`<div class="pf-tfb-l"><span>${T.ecarts.length} cuisson${T.ecarts.length > 1 ? 's' : ''} pas entièrement reçue${T.ecarts.length > 1 ? 's' : ''} : <span class="mu">${T.ecarts.slice(0, 4).map(g => esc(g.nom) + ' (' + fQ(g.reste) + ')').join(', ')}${T.ecarts.length > 4 ? '…' : ''}</span></span>
+          <input class="pf-in large${X.ecart.trim() ? '' : ' manque'}" data-tfb="ecart" data-f="tfb-ecart" maxlength="300" value="${esc(X.ecart)}" placeholder="pourquoi (obligatoire)"></div>`);
+      }
+      (T.evenements || []).forEach(e => {
+        const v = X.ev[e.id];
+        L.push(`<div class="pf-tfb-l"><span${v == null ? ' class="ko"' : ''}>${esc(e.nom)} · ${fQ(e.q)}${e.quand ? ' à ' + esc(e.quand) : ''} : le comptage le comprend-il ?</span>
+          <span><button class="pf-btn${v === true ? ' on' : ''}" data-tfbev="${esc(e.id)}" data-v="1">oui</button> <button class="pf-btn${v === false ? ' on' : ''}" data-tfbev="${esc(e.id)}" data-v="0">non</button></span></div>`);
+      });
+      if (T.close) { L.push(`<div class="pf-tfb-l"><span>Raison de la correction</span><input class="pf-in large${X.raison.trim() ? '' : ' manque'}" data-tfb="raison" data-f="tfb-raison" maxlength="500" value="${esc(X.raison)}" placeholder="obligatoire"></div>`); }
+      else { L.push(`<div class="pf-tfb-l"><span class="mu">Commentaire</span><input class="pf-in large" data-tfb="commentaire" data-f="tfb-com" maxlength="500" value="${esc(X.commentaire)}" placeholder="facultatif"></div>`); }
+      h += `<div class="pf-tfb">${L.join('')}</div>`;
+    }
+    return h + '</div>';
   }
   function enregistrerCloture() {
     const d = S.data[cle()]; if (!d || !S.clot) { return; }
     const l = {}; d.lignes.forEach(x => { const v = S.clot.l[x.pid] || {}; const c = cloCompte(v); l[x.pid] = { report: +v.report || 0, jete: +v.jete || 0, reste: x.reste, compte: c }; });
+    const T = S.clot.tfb, tfb = { ecart: T.ecart.trim(), evenements: T.ev, raison: T.raison.trim(), commentaire: T.commentaire.trim() };
     S.envoi = true; rendre();
-    ecrire('/production/flux/cloture', { shop: +S.shop, date: S.date, lignes: l, par: S.par })
-      .then(r => { S.msg = { ok: true, t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.${r.tfbuddy && r.tfbuddy.texte ? ' ' + r.tfbuddy.texte : ''}` }; S.clot = null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
+    ecrire('/production/flux/cloture', { shop: +S.shop, date: S.date, lignes: l, par: S.par, tfb })
+      .then(r => { S.msg = { ok: !(r.tfbCloture && ['incomplet', 'refus', 'erreur', 'incertain'].includes(r.tfbCloture.etat)), t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.${r.tfbuddy && r.tfbuddy.texte ? ' ' + r.tfbuddy.texte : ''}${r.tfbCloture && r.tfbCloture.texte ? ' ' + r.tfbCloture.texte : ''}` }; S.clot = r.tfbCloture && r.tfbCloture.etat === 'incomplet' ? S.clot : null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
       .catch(e => { S.msg = { ok: false, t: 'Pas enregistrée : ' + e.message }; })
       .finally(() => { S.envoi = false; rendre(); });
   }
@@ -666,6 +698,8 @@
     on('[data-cr],[data-cj]', 'change', cloMaj);
     on('[data-tout]', 'click', b => { const d = S.data[cle()]; d.lignes.forEach(l => { const v0 = S.clot.l[l.pid] || {}, r = cloBase(l, v0), c = v0.compte == null ? '' : v0.compte; S.clot.l[l.pid] = Object.assign({ compte: c }, b.dataset.tout === 'garder' ? { report: r, jete: 0 } : (b.dataset.tout === 'jeter' ? { report: 0, jete: r } : { report: l.garde ? r : 0, jete: l.garde ? 0 : r })); }); rendre(); });
     on('[data-cloturer]', 'click', () => enregistrerCloture());
+    on('[data-tfb]', 'input', i => { if (S.clot) { S.clot.tfb[i.dataset.tfb] = i.value; i.classList.toggle('manque', i.dataset.tfb !== 'commentaire' && !i.value.trim()); } });
+    on('[data-tfbev]', 'click', b => { if (S.clot) { S.clot.tfb.ev[b.dataset.tfbev] = b.dataset.v === '1'; rendre(); } });
     // Fours et équipe : une saisie ne redessine pas la page (le champ suivant garde la main) ; le
     // bouton « Rafraîchir » signale que les réglages ont changé.
     const F = S.editF;
