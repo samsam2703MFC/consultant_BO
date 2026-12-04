@@ -238,6 +238,15 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   fermé sans connexion) : outil `social_lire`, GET sur toute l'API du module (`/state`, `/bilan`, `/meta/calendriers`,
   `/commentaires`, `/messages`, `/google`…) au jeton de service `erp_jeton_service` ; jamais `forcer` (calculs payants),
   ni `/integration/…` (ses écritures ont leurs outils), ni `/media/webshop`, `/google/connexion`.
+- **Les modèles de « Créer un post »** (04/12/2026, Sam : « faire dessiner les styles des modèles par le serveur » et « ajouter
+  un champ `modele` à `POST /integration/posts` ») : outil `modeles_post` (`GET /integration/modeles`, et avec `magasin` le
+  catalogue du magasin, `GET /integration/catalogue`) ; `preparer_post_facebook` accepte `modele` et ses champs (`produit`,
+  `remise`, `offre`, `prix_promo` → `prixPromo`, `du`, `au`, `phrase`, `photo`, `format`, `lien`) : le module Social écrit le
+  texte du modèle et dessine son visuel, un par magasin (son prix, sa langue), et applique les règles du modèle ; Pages des
+  magasins seulement, sans `texte` / `visuel` / `image`. `essai` : les textes et les visuels (réduits à 540 px) reviennent à
+  Claude, rien n'est créé (`tr_fb_preparer_modele`, `src/facebook.php`). Les règles du calendrier des franchisés (délai,
+  quota, jours, heures, validation) ne s'appliquent pas à ce chemin : c'est le PDG qui confirme. Le savoir-faire du community
+  manager (version 0) le dit. Test : `e2e_trooper.php` (faux module `tests/faux_social.php`).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

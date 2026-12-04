@@ -37,6 +37,40 @@ $rendre = function (array $p) use ($noms): array {
 };
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') { echo json_encode(['periode' => $_GET['periode'] ?? 'semaine', 'forcer' => isset($_GET['forcer']), 'posts' => 12]); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/pages') { echo json_encode(['pages' => $pages]); exit; }
+// Les modèles de « Créer un post » et le catalogue d'une boutique (04/12/2026), comme le vrai module.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/modeles') {
+    echo json_encode(['modeles' => [
+        ['id' => 'fp-remise', 'nom' => 'Promotion en %', 'facebook' => true, 'champs' => ['pages', 'produit', 'remise', 'du', 'au', 'photo'], 'remise' => ['min' => 10, 'max' => 30], 'texte' => '-{remise} % sur {produit}'],
+        ['id' => 'ft-ig', 'nom' => 'Instagram seul', 'facebook' => false, 'champs' => ['pages']]]]);
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/catalogue') {
+    if (($_GET['page'] ?? '') !== '4') { http_response_code(422); echo json_encode(['error' => 'page : l’id d’une boutique']); exit; }
+    $prods = [['id' => 'p1', 'nom' => 'Brioche', 'nomNl' => 'Brioche', 'prix' => '4.20', 'gamme' => 'Viennoiserie', 'photoWebshop' => true],
+        ['id' => 'p9', 'nom' => 'Pain gris', 'nomNl' => 'Grijs brood', 'prix' => '3.10', 'gamme' => 'Pain', 'photoWebshop' => false]];
+    $q = mb_strtolower((string) ($_GET['q'] ?? ''));
+    echo json_encode(['page' => ['id' => '4', 'nom' => 'Halle'], 'produits' => array_values(array_filter($prods, fn($p) => $q === '' || str_contains(mb_strtolower($p['nom']), $q)))]);
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts' && isset($corps['modele'])) {
+    $etat['corps_modele'][] = $corps;
+    if ($corps['modele'] !== 'fp-remise') { file_put_contents($f, json_encode($etat)); http_response_code(422); echo json_encode(['error' => 'modèle inconnu ou fermé : ' . $corps['modele']]); exit; }
+    if (($corps['remise'] ?? 0) > 30) { file_put_contents($f, json_encode($etat)); http_response_code(422); echo json_encode(['error' => 'remise : entre 10 et 30 %.']); exit; }
+    $msg = fn($id) => $id === '7' ? "-{$corps['remise']} % op brioche in Ninove" : "-{$corps['remise']} % sur la brioche à " . $noms[$id];
+    ob_start(); $im = imagecreatetruecolor(1080, 1080); imagefill($im, 0, 0, imagecolorallocate($im, 141, 29, 44)); imagejpeg($im, null, 90); $jpg = (string) ob_get_clean();
+    if (!empty($corps['essai'])) {
+        file_put_contents($f, json_encode($etat));
+        echo json_encode(['essai' => true, 'modele' => 'fp-remise', 'titre' => 'Promotion', 'visuels' => count($corps['pages']),
+            'pages' => array_map(fn($id) => ['id' => $id, 'nom' => $noms[$id], 'langues' => $id === '7' ? ['nl'] : ['fr'], 'message' => $msg($id), 'image' => 'data:image/jpeg;base64,' . base64_encode($jpg)], $corps['pages'])]);
+        exit;
+    }
+    $id = 'troop-' . (count($etat['posts']) + 1);
+    $p = ['id' => $id, 'titre' => 'Promotion — Brioche', 'statut' => 'Brouillon', 'texte' => $msg('4'), 'texteNl' => $msg('7'),
+        'image' => 'https://social.test/uploads/202612/modele.jpg', 'pages' => $corps['pages']];
+    $etat['posts'][$id] = $p;
+    file_put_contents($f, json_encode($etat));
+    http_response_code(201); echo json_encode($rendre($p) + ['modele' => 'fp-remise']); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts') {
     $id = 'troop-' . (count($etat['posts']) + 1);
     $p = ['id' => $id, 'titre' => mb_substr((string) ($corps['texte'] ?? $corps['texteNl']), 0, 60), 'statut' => 'Brouillon', 'texte' => (string) ($corps['texte'] ?? ''),
