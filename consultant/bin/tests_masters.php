@@ -13,6 +13,7 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/../src/masters.php';
+require __DIR__ . '/../../shared/src/trooper_service.php';   // trooperExpurger : ce que Trooper lit de GET /masters (R31)
 
 $ko = 0; $n = 0;
 function ok(bool $c, string $quoi): void
@@ -187,6 +188,13 @@ ok($Vu !== null && array_column($Vu['magasins'], 'id') === ['3', '5'], 'le Maste
 ok(!isset($Vu['master']['jeton']) && !isset($Vu['master']['email']) && !isset($Vu['masters']), 'ni son jeton, ni son e-mail, ni les autres Masters');
 ok($Vu['reseau']['valeur'] === $D['reseau']['valeur'], 'le total du réseau, sans le détail des autres magasins');
 ok(mstVueMaster($D, 9) === null, 'un Master inconnu : rien');
+
+// --- GET /masters lu par Trooper (R31) : jamais le lien personnel d'un Master ------------------------------------------
+$Dt = trooperExpurger('/masters', $D);
+ok(array_column($D['masters'], 'jeton') === ['x', 'y'], 'le cockpit garde le lien de chaque Master');
+ok(!array_filter($Dt['masters'], static fn ($x) => array_key_exists('jeton', $x)), 'lu avec le jeton de Trooper : aucun Master n’a son jeton');
+ok(array_column($Dt['masters'], 'nom') === ['Master A', 'Master B'] && $Dt['masters'][0]['magasins'] === ['3', '5'] && $Dt['magasins'] === $D['magasins'],
+    'lu avec le jeton de Trooper : la liste reste lisible');
 
 // --- les champs envoyés ----------------------------------------------------------------------------------------------------
 [$L, $e] = mstCodes([['cp' => '6041', 'origine' => 'cercle'], '5140', ['cp' => '6041', 'origine' => 'x']]);

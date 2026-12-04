@@ -421,7 +421,7 @@ try {
 
     // La bibliothèque des lectures pour Trooper (04/12/2026) : au jeton de Trooper SEULEMENT, jamais à une session.
     if ($method === 'GET' && $path === '/trooper/routes') {
-        if (trooperJetonOk()) { $out = trooperRoutesLecture(); }
+        if (trooperJetonOk()) { $out = trooperBibliotheque(); }   // un objet JSON, même vide
         else { [$code, $out] = trooperFerme(); http_response_code($code); }
         tempsServeur($tCharge, $tInstall);
         echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -448,6 +448,8 @@ try {
             // L'adresse https par nom de domaine de cette API, publiée pour les autres portails (pil_api_url).
             if (!$service) { erpPublierAdresse(); }
             $out = routeGardee($method, $path);
+            // Trooper : jamais un lien qui authentifie une personne ou permet d'écrire (R31, shared/src/trooper_service.php).
+            if ($trooper) { $out = trooperExpurger($path, $out); }
         }
     }
     tempsServeur($tCharge, $tInstall);

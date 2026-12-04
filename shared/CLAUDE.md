@@ -46,13 +46,23 @@ défaut par une PR, puis avancer.
   `X-Trooper-Jeton`, égal à la clé commune `trooper_jeton_service` d'`erp_cles` (32 caractères au moins), à côté du jeton
   des portails (`X-Service-Token`, `erp_jeton_service`). Ce n'est jamais une identité (ni siège, ni magasin) : il ouvre
   les lectures (GET hors `TROOPER_INTERDITS`), `POST /rapports/apercu` sans `envoyer` ni `destinataires`, les écritures
-  de `/formation/…` hors `/formation/sop/tablette/…`, et `GET /trooper/routes` (ses lectures, à lui seul) ; jamais
-  `/formation/tablettes…` (PIN, appareils), ni en lecture ni en écriture ; rien d'autre
-  (`shared/src/trooper_service.php`). Dès que l'en-tête est là, le jeton SEUL décide (`accesRefus`) : ni cookie ni
-  session ; faux ou vide, 401 ; route fermée à Trooper, 403. Les gestionnaires qui vérifient eux-mêmes le siège
-  (examens, médiathèque, formation continue) l'acceptent sur ses routes, et ses écritures y sont signées « Trooper ».
-  Le tirer ou le changer : `php shared/bin/trooper_jeton.php` sur le serveur (affiché une fois, jamais journalisé).
-  Test : `php shared/bin/tests_trooper_service.php`.
+  de `/formation/…` hors `/formation/sop/tablette/…` (imports `sop/importer`, `ref/importer-crm`, `ref/importer-panel` et
+  envoi de la médiathèque compris, exprès : `TROOPER_INTERDITS` ne filtre que les lectures), et `GET /trooper/routes`
+  (ses lectures, à lui seul, un objet JSON même vide) ; jamais `/formation/tablettes…` (PIN, appareils), ni en lecture ni
+  en écriture ; rien d'autre (`shared/src/trooper_service.php`). Dès que l'en-tête est là, le jeton SEUL décide
+  (`accesRefus`) : ni cookie ni session ; faux ou vide, 401 ; route fermée à Trooper, 403. Les gestionnaires qui
+  vérifient eux-mêmes le siège (examens, médiathèque, formation continue) l'acceptent sur ses routes, et ses écritures y
+  sont signées « Trooper ».
+  **Jamais un lien « capacité » par son jeton** (R31) — un lien qui authentifie une personne ou permet d'écrire, sans
+  autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `GET /dashboard/social/ouvrir`) ;
+  le champ d'une route de données est retiré de ce qu'il lit (`TROOPER_CHAMPS_RETIRES`, `trooperExpurger`, appliqué par le
+  routeur après le cache) : `/masters` › `masters[].jeton`, `/consultants/gestion` › `ics` et `webcal`, `/visites/reglages`
+  et `/rapports` › `cronUrl`, `/marketing/newsletter` › `reglages.cron` ; un `jeton=` resté dans un texte (aperçu d'un
+  courriel au franchisé) y est masqué. Les liens de lecture de médias (photos signées à durée courte, `/pwa/tasks/photos`)
+  restent. Une route nouvelle qui rend un tel lien s'ajoute à l'une des deux listes, avec son test.
+  Le tirer : `php shared/bin/trooper_jeton.php` sur le serveur (affiché une fois, jamais journalisé) ; un jeton déjà rangé
+  ne se remplace qu'avec `--remplacer` (cela coupe Trooper du cockpit, du Marketing et du Social jusqu'à ce que le nouveau
+  soit dans sa configuration). Test : `php shared/bin/tests_trooper_service.php`.
 - On écrit en français : code commenté, messages de commit, interface. Les commits sont atomiques.
 - Une page autonome appelle son API à côté d'elle, en chemin relatif, et l'alias Apache la sert à la racine.
 - Un module qui ne sert qu'un domaine va dans ce domaine, pas ici.
