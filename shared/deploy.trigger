@@ -560,3 +560,4 @@
 2026-12-04T18:50:16Z Dashboard magasin : rapport du mois, les pages « Document de transfert » de TF Buddy refaites au gabarit (factures reportées, une ligne par facture), poppler-utils
 2026-12-04T18:53:54Z Troop : le jeton de service lu sans session (le community manager des boutiques refusait le module Social)
 2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)
+2026-12-04T19:19:30Z Vendre › Offres : le Spécialiste vente de Troop (envoi de l'offre e-mail + SMS, relances SMS à J+3 et e-mail à J+7, à appeler, réponses préparées ; éteint par défaut ; remplace la règle « Relance d'une offre sans réponse »)
