@@ -313,7 +313,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
   `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
-  Tests : `php panel/bin/tests_documents.php`.
+  Tests : `php panel/bin/tests_documents.php`. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
+  fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
+  le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
+  serveur : `php panel/bin/tests_documents_police.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
@@ -325,6 +329,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.
+  **Avec ou sans la description** (04/12/2026, Marketing v1.32, `docs/maquettes/bon-description-option` validée : « 1 oui 2
+  oui ») : la ligne « Description » sous le titre, un interrupteur (avec par défaut) gardé avec le bon (`descriptions`, que
+  `CM_CHAMPS_BON` laisse passer) ; le même au bon d'un catalogue (Mon catalogue › étape 5, `&desc=0` de la page d'impression,
+  un choix d'impression comme la langue, pas gardé ; le bouton « Bon de commande à mes prix » de la carte reste avec).
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
@@ -494,6 +502,27 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
   en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
   de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
+- **Assistant IA : l'équipe des agents** (`src/assistant_agents.php`, `public/dashboard/dashboard.js`, 04/12/2026, maquette
+  `docs/maquettes/assistant-agents` validée : « V1, 2 gris, 3 règles, 4 ok, code-le », puis « trop de texte sous les
+  agents, faire apparaître le texte au survol ») : les douze agents de Troop **remplacent** Mr. Pierre, le Coach, le Coach
+  Vente et le Professeur. Une rangée de vignettes (le portrait à l'humeur du jour et le nom, rien d'autre ; au survol, une
+  carte : l'humeur, ce qui la cause, ce que l'agent suit), le moins content d'abord ; l'humeur est celle du **magasin** quand
+  la mesure de Troop a une ligne pour lui, sinon celle du **réseau**, en gris et dite « réseau : ». Un clic ouvre le
+  panneau de l'agent : ses « à faire » pour le magasin, **par règles, sans modèle** (`agtAFaire` : les questions du poste à
+  l'humeur 4 ou 5 pour le magasin, trois au plus, la plus basse d'abord ; `AGT_ACTIONS` dit quoi faire et quelle page
+  ouvrir, et écarte ce que le magasin ne peut pas faire lui-même), puis la question qu'on lui pose et ses trois questions
+  toutes prêtes. Sans agent choisi, l'agent que la question regarde répond (`concerne` de Troop, sinon l'assistant de
+  direction), et la réponse dit qui. Le dashboard ne lit jamais `ai_tro_*` : il demande à Troop, de serveur à serveur
+  (`trooper/public/trooper/api/boutique.php`, ops `equipe` et `concerne`, jeton `erp_jeton_service`, adresse `tro_api_url`
+  d'erp_cles, sinon ce serveur ; chaque demande porte le client et la boutique). Troop muet : les douze agents restent,
+  sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
+  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant · agents),
+  la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
+  (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
+  `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
+  sur la production en lecture seule) ; captures `code-*.png`. Tests : `php panel/bin/tests_assistant_agents.php`,
+  `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
+  montrent l'écran d'avant : à retourner.
 - **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
   04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
   réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste

@@ -562,3 +562,6 @@
 2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)
 2026-12-04T19:19:30Z Vendre › Offres : le Spécialiste vente de Troop (envoi de l'offre e-mail + SMS, relances SMS à J+3 et e-mail à J+7, à appeler, réponses préparées ; éteint par défaut ; remplace la règle « Relance d'une offre sans réponse »)
 2026-12-04T19:22:53Z Troop : le community manager lit les liens Instagram et Facebook partagés (lire_lien_social, GET /integration/liens) ; design system §14, le carrousel bilan
+2026-12-04T19:31:12Z Documents du dashboard : texte en Gotham Light, accents en Medium (GothamDoc 200/500 au-dessus du moteur ; plus de Gotham-Black ni de faux gras)
+2026-12-04T19:36:58Z Dashboard magasin : Assistant IA, les douze agents de Troop à la place des quatre assistants (humeur du magasin, « à faire » par règles, l'agent concerné répond) ; Troop : equipe et concerne à l'entrée de serveur à serveur
+2026-12-04T19:34:20Z Bon de commande : avec ou sans la description du webshop (Marketing v1.32), l'interrupteur de la page Bon de commande (gardé avec le bon) et de Mon catalogue › étape 5 (&desc=0)
