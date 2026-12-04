@@ -18,3 +18,25 @@
 /* L'aperçu d'un prix tapé (03/12/2026, un seul écrivain du prix) : la phrase du serveur, puis Confirmer / Annuler. */
 .pdt tr.pdt-apercu-l td { background: var(--table-head); }
 .pdt .pdt-apercu { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+/* Lot 4 (04/12/2026) : la marge attendue sous la marge, en bordeaux quand elle n'est pas tenue de plus de 5 points. */
+.pdt td .sub.cai-ko { color: var(--stop); }
+.pdt .pdt-nom { color: inherit; text-align: left; }
+/* Le recalcul des coûts : une confirmation sur une ligne, sous la barre des filtres. */
+.pdt .pdt-confirme { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Le tri des pertes : l'en-tête est un lien sobre, la colonne triée en couleur. */
+.pdt th .pdt-tri { color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: none; padding: 0; }
+.pdt th .pdt-tri.pdt-on { color: var(--accent); }
+.pdt .pdt-nw { white-space: nowrap; }
+/* La fiche d'un produit : photos, coût HT et TTC à gauche, attributs à droite, puis le coût élément par élément. */
+.cai-fen .confirm__box.pdt-fiche { width: min(760px, 100%); }
+.pdt-photos { display: flex; gap: 8px; overflow-x: auto; }
+.pdt-photos img { height: 104px; width: auto; border-radius: 8px; object-fit: cover; background: var(--table-head); }
+.pdt-fiche-haut { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.pdt-fiche-haut .cai-aide { margin: 6px 0 0; }
+.pdt-fiche .pdt-total td { font-weight: 600; }
+.pdt-attr { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.pdt-attr div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 2px 0; }
+.pdt-attr dt { color: var(--muted); }
+.pdt-attr dd { margin: 0; text-align: right; }
+.pdt-fiche > .cai-aide { margin: 0; }
+@media (max-width: 700px) { .pdt-fiche-haut { grid-template-columns: 1fr; } }

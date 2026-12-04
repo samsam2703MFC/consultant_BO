@@ -37,3 +37,31 @@ d'une erreur 502 ; le résumé porte `peppolEncours`.
 - **12 (ZIP des factures) et 13 (PL/IT)** : du confort, non trivial (le ZIP est un binaire à relayer ; les langues
   touchent le gabarit des documents).
 - Le banc ne sert pas `peppol_identifiers` dans `/shops/3` (banc.php, partagé) : E19 se vérifie par les tests.
+
+## Lot 4 — le confort (04/12/2026)
+
+Sam : « let's go » au lot 4. Captures au banc (`factures_sim.php`, données fictives), 1440 × 940 : `lot4-avant-*` le code
+de départ (0195dc5f), `lot4-apres-*` ce code. Script : `capturer-lot4.cjs` (`node capturer-lot4.cjs avant|apres <port> <dossier>`).
+
+| Réf. (audit) | Ce qui change | Captures |
+|---|---|---|
+| 12, E7 (ZIP) | Une case par facture dans Émises et dans les factures d'un client (« tout cocher » prend les factures montrées) ; « Télécharger les n (ZIP) » dans la barre, à côté des langues, seulement quand une case est cochée. `POST /dashboard/factures/zip {shop, ids, periode \| client, lang}` → `POST /invoices/zip`, corps = la liste des ids en texte (comme le panel) ; chaque id est contrôlé dans les factures du magasin relues pour la période ou le client (un seul étranger : rien ne part) ; 100 au plus ; le fichier de TF Buddy tel quel (« PK »), sinon l'erreur dite. Une lecture : le compte du magasin d'abord, puis le cockpit (comme les PDF). | avant-1 / apres-1, apres-2, apres-3 |
+| 13 (PL, IT) | « PDF en FR NL EN PL IT » : en polonais et en italien, la facture et la note de crédit sont l'original de TF Buddy (`/invoices/{id}/document?lang=pl\|it`) ; la recomposition au gabarit ne parle que FR, NL, EN ; le récapitulatif du mois reste composé, en français. | apres-1 (vérifié : `lang=pl` → `application/pdf` sans `X-Document: compose`) |
+| §1.5.10 (Accept-Language) | Envoyé sur l'appel du ZIP seulement (la langue choisie : celle des PDF que TF Buddy y met). Le relais : `PanelApi::binairePost` (un ajout dans `shared/src/panel_api.php`, les autres appels inchangés) et `tfaBinairePost` (`tfb_appel.php`). | — |
+| B2 (un jour précis) | La recherche d'Émises prend une date (« 03/12 », « 03/12/2026 ») : la date de la facture ou son échéance, dans la période regardée ; pas de troisième mode de période. | apres-4 |
+| — | La recherche ne se rend plus deux fois (son « change » au départ du champ relançait le rendu pendant qu'il le remplaçait : erreur JS). | — |
+
+Ce que reçoit le navigateur, sans effet visible : `POST /dashboard/factures/zip` rend `application/zip` (« Factures_2026_3-factures.zip »)
+ou un refus JSON (400 aucune case, 404 une facture d'un autre magasin, 422 plus de 100, 502 pas un ZIP, 504 sans réponse).
+
+Pas fait, et pourquoi :
+- **Accept-Language sur tous les appels du dashboard** : pas sans risque. Le cockpit reconnaît des refus de TF Buddy à leur
+  texte (`pclRefus` sur un 404 : SHOP, ACCESS… ; `tfaNomErreur`, `FAC_ERREURS` ; `facPeppolRaison` : R008…) ; si TF Buddy
+  traduit ses messages selon la langue demandée, le repli sur le cockpit et les refus nommés de tous les modules pourraient
+  changer. Les PDF ont déjà leur `?lang=` ; seul le ZIP n'a pas d'autre moyen de dire la langue.
+- **Les tuiles « Peppol envoyées / non envoyées » d'Émises** (B5) : l'onglet Peppol les a déjà (filtres À envoyer, En cours,
+  Refusés, Envoyés) ; les remettre dans Émises serait un doublon.
+- **Un bouton « tout le mois en ZIP » dans Documents** : Émises › Mois, « tout cocher », ZIP fait la même chose.
+- **Le destinataire d'une note de crédit** (C3) : la route n'existe pas dans le panel (bug du panel) ; **l'émetteur d'une
+  facture** (`consignor_*`, C4) : c'est la fiche du magasin dans TF Buddy, pas un confort.
+- Le changement de magasin (`switch-shop`) et le téléphone : écartés (§8 de l'audit, autre agent).

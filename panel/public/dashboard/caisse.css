@@ -89,6 +89,10 @@ table.cai-mini .sub { display: block; font-size: 10.5px; color: var(--muted); }
 .cai-choix span { display: block; font-size: 11.5px; color: var(--muted); }
 .cai-case { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
 .cai-case input { accent-color: var(--accent); width: 16px; height: 16px; }
+/* Lot 4 (04/12/2026) : les filtres du Contrôle, les unités offertes rendues. */
+.cai-filtres { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.cai-off { width: 58px; padding: 3px 6px; font: inherit; border: 1px solid var(--line); border-radius: 6px; margin: 0 4px; }
+
 @media (max-width: 1100px) {
   .cai-2 { grid-template-columns: 1fr; }
   .cai-q { width: 100%; }

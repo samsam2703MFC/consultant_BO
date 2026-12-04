@@ -31,7 +31,7 @@ function bancRglDepart(): array
             'bc' => $type === 'invoice' ? 'compta@exemple.be' : '', 'bcc' => ''];
     };
     $M = []; $id = 300;
-    foreach (['invoice', 'offer', 'material_order', 'soft_payment_reminder', 'hard_payment_reminder'] as $t) { foreach (['fr', 'nl', 'en'] as $l) { $M[] = $modele(++$id, $t, $l); } }
+    foreach (['invoice', 'offer', 'material_order', 'soft_payment_reminder', 'hard_payment_reminder'] as $t) { foreach (['fr', 'nl', 'en', 'pl'] as $l) { $M[] = $modele(++$id, $t, $l); } }
     // Le modèle d'un autre magasin (le même type) : l'écran ne doit jamais le lire ni l'écrire.
     $M[] = ['id' => 999, 'id_shop' => 5, 'email_type' => 'invoice', 'locale' => 'fr', 'subject' => 'LEURRE autre magasin', 'body' => 'LEURRE', 'franchisor_additional_body' => '', 'franchisee_additional_body' => 'LEURRE', 'bc' => 'leurre@exemple.be', 'bcc' => ''];
     $fac = static fn (string $sid, string $le, float $m, string $st, string $pkg = 'sklep', string $ext = '3') => ['package_code' => $pkg, 'external_id' => $ext, 'stripe_invoice_id' => $sid,
@@ -67,7 +67,8 @@ function bancRglEcrit(string $quoi, $b): void { file_put_contents(sys_get_temp_d
 function bancReglages(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
     $miens = ['/panel/shops/3/order-printer', '/shops/3/product-label-printing/settings', '/shops/3/product-menu-availability', '/shops/3/combined-product-settings', '/shops/3/email-templates'];
-    $vise = in_array($chem, $miens, true) || preg_match('#^/(email-templates/\d+|employees/\d+|panel/billing/[a-z-]+)$#', $chem) === 1;
+    // Les autres personnes que 57 (04/12/2026, lot 4) : l'équipe du banc (personnel_sim.php), lue aussi par le compte du cockpit.
+    $vise = in_array($chem, $miens, true) || preg_match('#^/(email-templates/\d+|employees/57|panel/billing/[a-z-]+)$#', $chem) === 1;
     if (!$vise) { return null; }
     // Les modèles se lisent sans connexion chez TF Buddy (constaté dans sa spécification) ; le reste demande le compte du magasin.
     if (!$magasin && $chem !== '/shops/3/email-templates') { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }

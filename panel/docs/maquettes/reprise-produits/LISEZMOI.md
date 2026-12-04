@@ -65,3 +65,33 @@ La Clôture de `/production` n'a pas sa base au banc :
 - l'encadré TF Buddy vient de `pont-cloture.php`, qui fait tourner le vrai `pfClotureTfbLu` / `pfVersCloture` contre le TF Buddy simulé, avec le même état.
 
 Rien n'est envoyé au vrai TF Buddy ni au cockpit de production.
+
+## Lot 4 : le confort (04/12/2026)
+
+Le confort de la fin de l'audit C (`docs/audit-reprise-2026-12-04/C-produits-production.md`), sans nouvel écran : un
+filtre, une colonne ou un bouton dans la barre qui existe. Tout est lu et écrit dans TF Buddy, rien n'est gardé.
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `lot4-{avant,apres}-1-tarifs` | Tarifs : la colonne Concurrents (prix relevés ces 180 jours, le détail au survol, en ocre si mon prix est au-dessus), « attendue N % » sous la marge |
+| `lot4-apres-1b-tarifs-sous-attendue` | le filtre « Sous la marge attendue » |
+| `lot4-apres-1c`, `1d` | « Recalculer les coûts » : une confirmation, le compte du magasin, puis les coûts relus |
+| `lot4-{avant,apres}-2-fiche-produit` | la fiche (un clic sur le nom ou le coût) : photos de la recette, coût HT et TTC, attributs, compétences, allergènes, la fiche technique d'une sous-recette |
+| `lot4-{avant,apres}-3-pertes`, `3b` | Pertes : le total vendu, la part du coût des recettes ; le tri par colonne, la recherche |
+| `lot4-{avant,apres}-4-periodes`, `4b` | Périodes : la recherche, chaque année / une fois, « sans image » pour le webshop |
+| `lot4-{avant,apres}-5-retours`, `5b` à `5e` | Retours : avec activité / tout, la recherche (nom, code, n°), le code, l'heure du comptage en cuisine, « Ventes suivantes › » au-delà de la première page |
+| `lot4-{avant,apres}-6-modele-documents` | « Liste de production… » : jours, durées de vie, obligatoires ; l'analyse de planification (PDF) et le planogramme (CSV) de TF Buddy |
+
+Pas fait, et pourquoi :
+- l'aperçu de la 1re fournée et les fours de TF Buddy : ils appartiennent au plan de TF Buddy, écarté (second moteur) ;
+- l'analyse de planification en écran : le Modèle montre déjà six semaines de ventes ; le PDF de TF Buddy suffit ;
+- le PDF original groupé des périodes : un POST binaire demanderait de changer `PanelApi::binaire` (GET seulement), dans `shared/` ;
+- la liste des recettes et celle des sous-recettes : elles doubleraient les coûts de Tarifs ; une sous-recette s'ouvre depuis la fiche.
+
+Erreur 5 : `src/recette_produit.php` lit tout par l'API (`/products/{pid}`, `/shops/{s}/recipes/{rid}/cost`) ; la copie SQL
+des tables de TF Buddy et son cache de 24 h sont retirés (l'API rend tout ce que la fiche montre).
+
+`node capturer-lot4.cjs`, deux bancs : l'après sur 8531 (ce dépôt), l'avant sur 8532 (le commit de départ du lot 4 avec les
+simulateurs du lot 4 : `banc.php`, `produits_sim.php`, `production_sim.php`, `concurrents_sim.php`). Les concurrents, la
+fiche, la recette, les photos (hôte fictif `photos.banc.test`, servi par le script), la deuxième page des ventes et les
+documents de planification sont FICTIFS. Rien n'est envoyé au vrai TF Buddy ni au cockpit de production.

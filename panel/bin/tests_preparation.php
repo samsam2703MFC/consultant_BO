@@ -97,6 +97,20 @@ verifie('commande : d’un autre magasin, rien', prpCommande(cmd(102, 1, ['id_sh
 $w = prpCommande(cmd(103, 1, ['channel' => 'webshop', 'webshop_payment_method' => 'stripe', 'webshop_payment_status' => 'pending', 'order_details' => ['payment' => ['method' => 'stripe', 'status' => 'pending']]]), 3);
 verifie('webshop en attente de paiement : « attente », pas modifiable', $w['etat'] === 'attente' && $w['attente'] && !$w['modifiable']);
 verifie('commande payée : un ticket', prpCommande(cmd(104, 1, ['id_transaction' => 900]), 3)['payee'] === true);
+// Le détail du panel (04/12/2026, lot 4, audit A confort 22) : payeur, source, n° du ticket, totaux, remise, TVA des lignes.
+$det = prpCommande(cmd(110, 1, ['id_transaction' => 51, 'products' => [['id' => 1, 'id_product' => 4, 'name' => 'Club', 'quantity' => '1', 'unit_gross_price' => '2.50', 'item_tax_perc' => '6.00',
+    'total_tax_value_after_discount' => '0.11', 'total_gross_value_after_discount' => '2.00', 'weight_grams' => 180]],
+    'order_details' => ['customer' => ['name' => 'Julie', 'address' => ['street' => 'Rue', 'street_number' => '1', 'postal_code' => '6041', 'city' => 'Gosselies']],
+    'payer' => ['mode' => 'company', 'name' => 'Delta SRL', 'tax_number' => 'BE0712345678', 'email' => 'factures@exemple.test', 'address' => ['street' => 'Avenue', 'street_number' => '3', 'postal_code' => '6041', 'city' => 'Gosselies'], 'login' => 'x', 'password' => 'y'],
+    'shopping_context' => ['mode' => 'office_offer', 'office_id' => 13, 'office_name' => 'Centrale', 'offer_id' => 1, 'offer_name' => 'Réunion'],
+    'transaction' => ['id' => 51, 'ticket_key' => '1020002609180001'],
+    'discount' => ['source' => 'OFFICE_OFFER', 'amount' => '0.50', 'voucher_code' => 'NOEL'], 'totals' => ['gross' => '2.00', 'net' => '1.89', 'tax' => '0.11', 'discount' => '0.50']]]), 3);
+verifie('lot 4 : le payeur, la source, le ticket, les totaux, la remise', $det['payeurContact'] === ['email' => 'factures@exemple.test', 'adresse' => 'Avenue 3 6041 Gosselies'] && $det['source'] === 'offre du bureau'
+    && $det['ticketN'] === '1020002609180001' && $det['totaux'] === ['net' => 1.89, 'tva' => 0.11, 'remise' => 0.5, 'remiseSource' => 'offre du bureau', 'bonAchat' => 'NOEL']
+    && $det['contact']['adresse'] === 'Rue 1 6041 Gosselies' && $det['lignes'][0]['tvaMontant'] === 0.11 && $det['lignes'][0]['tva'] === 6.0 && $det['lignes'][0]['poids'] === 180, json_encode($det, JSON_UNESCAPED_UNICODE));
+verifie('lot 4 : ni login ni mot de passe du payeur', !str_contains(json_encode($det), '"login"') && !str_contains(json_encode($det), 'password'));
+verifie('lot 4 : sans payeur entreprise, pas de contact du payeur', prpCommande(cmd(111, 1), 3)['payeurContact'] === null);
+verifie('lot 4 : les portions 3/4 et 2/3', prpPortion('THREE_QUARTERS') === '3/4' && prpPortion('TWO_THIRDS') === '2/3');
 $R = prpResume([$c, $w, prpCommande(cmd(105, 2), 3), prpCommande(cmd(106, 1), 3)]);
 verifie('résumé : l’attente ne compte pas', $R['commandes'] === 3 && $R['attente'] === 1 && $R['aPreparer'] === 2 && $R['prete'] === 1 && $R['montant'] === 22.8, json_encode($R));
 
@@ -236,6 +250,8 @@ verifie('bon vide : retiré (null)', ($r['ok'] ?? false) && $env[0][1] === ['po_
 
 [$r, $code, $env] = ecrit('reglages', ['heure' => '15:00', 'fuseau' => 'Europe/Brussels', 'version' => 3]);
 verifie('heure limite : avec la version lue', ($r['ok'] ?? false) && $env[0] === ['POST /panel/shops/3/franchise/preparation-settings', ['cutoff_time' => '15:00', 'timezone' => 'Europe/Brussels', 'version' => 3]]);
+[$r, $code, $env] = ecrit('reglages', ['heure' => '15:00', 'fuseau' => 'Europe/Warsaw', 'version' => 3]);
+verifie('lot 4 : un autre fuseau part tel quel', ($r['ok'] ?? false) && $env[0][1]['timezone'] === 'Europe/Warsaw' && $r['fuseau'] === 'Europe/Warsaw', json_encode([$r, $env]));
 verifie('heure limite : illisible ou fuseau inconnu', ecrit('reglages', ['heure' => '25:00', 'version' => 3])[1] === 400 && ecrit('reglages', ['heure' => '15:00', 'fuseau' => 'Mars/Olympus', 'version' => 3])[1] === 400);
 $GLOBALS['rep']['POST /panel/shops/3/franchise/preparation-settings'] = [409, ['description' => 'SETTINGS_VERSION_CONFLICT']];
 [$r, $code] = ecrit('reglages', ['heure' => '15:00', 'version' => 2]);

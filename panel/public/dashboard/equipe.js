@@ -76,6 +76,9 @@
   const envoyerMagasin = (m, p, corps) => (window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({}))
     .then(h => fetch(st.api + p, { method: m, credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: +st.shop }, corps)) }))
     .then(json).catch(e => { if (e.j && e.j.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
+  /** Une lecture avec le jeton du magasin s'il est connecté (lot 4 : la fiche d'une personne chez TF Buddy, ses postes et niveaux). */
+  const lireMagasin = (p, prm) => (window.DashTfb ? window.DashTfb.entetes(st.shop, st.api).catch(() => ({})) : Promise.resolve({}))
+    .then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(json);
   if (window.DashApi && window.DashApi.noter) { /* l'index de l'API compte ses appels lui-même */ }
 
   function lireCarte() {
@@ -1502,6 +1505,7 @@
   function fpCharger() {
     const f = st.fp; if (!f) { return; }
     if (f.onglet === 'evaluations' && !f.EV && !f.EVerr) { lire('/dashboard/equipe/personne/evaluations', { id: f.id }).then(r => { if (st.fp === f) { f.EV = r; } }).catch(e => { if (st.fp === f) { f.EVerr = e.message; } }).finally(rendre); }
+    if (f.onglet === 'competences' && !f.NV && !f.NVerr) { lireMagasin('/dashboard/equipe/personne/niveaux', { id: f.id }).then(r => { if (st.fp === f) { f.NV = r; } }).catch(e => { if (st.fp === f) { f.NVerr = e.message; } }).finally(rendre); }
     if (f.onglet === 'ventes' && !f.VT && !f.VTerr) { lire('/dashboard/equipe/personne/ventes', { id: f.id }).then(r => { if (st.fp === f) { f.VT = r; } }).catch(e => { if (st.fp === f) { f.VTerr = e.message; } }).finally(rendre); }
     if ((f.onglet === 'cout' || f.onglet === 'identite') && (!st.PM || st.PM.du !== st.mois) && !st.Perr) { lirePlanning('mois'); }
   }
@@ -1697,12 +1701,60 @@
       ${f.tableau ? tableau : `<div class="eqp-fp-gr" data-eqp-fp-gr="1">${fpGraphe(V, f.mode, sel)}</div>`}
       <p class="eqp-note" style="margin:6px 0 0">${f.mode === 'euros' ? 'Le trait gris : sa moyenne sur les semaines vendues.' : 'Les traits : la moyenne de l’équipe (gris) et la cible du réseau (bleu).'} Pièces par ticket = lignes par ticket, la règle du cockpit (un ticket de 3 croissants compte 1).${trous ? ` Lus : ${C.ventes} jours sur ${C.jours} pour les ventes, ${C.lignes} pour les pièces (la moisson des tickets complète le reste chaque heure).` : ''}</p>`;
   }
+  /** Compétences et postes (lot 4 de la reprise de l'audit E, 04/12/2026, confort 8 et 9) : le poste de carrière et son
+   *  niveau, ce que le niveau demande (compétences par section, l'acquis en noir, le manquant en bordeaux ; les exigences),
+   *  ce qui manque pour le niveau suivant ; « Modifier » attribue un niveau ou retire le poste (le compte du magasin). */
+  function fpNiveaux() {
+    const f = st.fp, N = f.NV;
+    if (!N) { return f.NVerr ? `<p class="eqp-err">Les postes et niveaux ne se lisent pas : ${esc(f.NVerr)}</p>` : '<p class="eqp-note">Lecture des postes et niveaux dans TF Buddy…</p>'; }
+    const info = f.nvInfo ? `<p class="${f.nvInfo.ko ? 'eqp-fp-manque' : 'eqp-note'}" role="status">${esc(f.nvInfo.texte)}${f.nvInfo.connecter ? ' <button type="button" class="linklike" data-eqp-fp-connecter="1">Connecter le compte TF Buddy du magasin</button>' : ''}${f.nvInfo.relire ? ' <button type="button" class="linklike" data-eqp-fp-nv-relire="1">Relire</button>' : ''}</p>` : '';
+    if (f.nvEdit) {
+      const lignes = N.postes.filter(x => !x.horsListe).map(x => { const v = f.nvEdit[x.id];
+        return `<tr><td>${esc(x.nom)}</td><td><select class="input" data-eqp-fp-nv="${x.id}"${f.envoi ? ' disabled' : ''}><option value=""${v === '' ? ' selected' : ''}>— pas ce poste</option>${x.niveau === null ? `<option value="0"${v === '0' ? ' selected' : ''}>sans niveau</option>` : ''}${x.niveaux.map(l => `<option value="${l.id}"${String(v) === String(l.id) ? ' selected' : ''}>${esc(l.nom)}</option>`).join('')}</select></td></tr>`; }).join('');
+      const n = fpNvChange().length;
+      return `<table class="eqp-fp-nvt"><thead><tr><th>Poste</th><th>Niveau</th></tr></thead><tbody>${lignes}</tbody></table>${info}
+        <div class="eqp-fp-nva"><button type="button" class="btn btn--sm btn--primary${f.envoi ? ' is-busy' : ''}" data-eqp-fp-nv-enr="1"${n && !f.envoi && !f.nvIncertain ? '' : ' disabled'}>${f.envoi ? 'Envoi…' : 'Enregistrer dans TF Buddy'}</button><button type="button" class="btn btn--sm btn--ghost" data-eqp-fp-nv-annuler="1"${f.envoi ? ' disabled' : ''}>Annuler</button></div>`;
+    }
+    const A = N.postes.filter(x => x.niveau !== false);
+    const comp = L => { const S = new Map(); L.forEach(c => { const k = c.section || 'Autres'; if (!S.has(k)) { S.set(k, []); } S.get(k).push(c); });
+      return [...S].map(([k, C]) => `<div class="eqp-fp-sec"><span class="eqp-fp-sec-n">${esc(k)}</span> ${C.map(c => `<span class="${c.acquise ? '' : 'eqp-fp-manque'}">${esc(c.nom)}</span>`).join(' · ')}</div>`).join(''); };
+    const bloc = x => {
+      const i = x.niveaux.findIndex(l => l.id === x.niveau), l = x.niveaux[i], sv = i >= 0 ? x.niveaux[i + 1] : x.niveaux[0];
+      if (!l) { return `<div class="eqp-fp-pos"><b>${esc(x.nom)}</b> · <span class="eqp-fp-manque">niveau à choisir</span></div>`; }
+      const ok = l.competences.filter(c => c.acquise).length, manque = sv ? sv.competences.filter(c => !c.acquise) : [];
+      return `<div class="eqp-fp-pos"><b>${esc(x.nom)}</b> · ${esc(l.nom)}${x.horsListe ? ' <span class="eqp-note">(hors de l’app employés)</span>' : ''}</div>
+        ${l.competences.length ? `<div class="eqp-fp-lv"><span class="eqp-note">Compétences du niveau : ${ok} sur ${l.competences.length}${ok < l.competences.length ? ', le manquant en bordeaux' : ''}</span>${comp(l.competences)}</div>` : ''}
+        ${l.exigences.length ? `<div class="eqp-fp-lv eqp-note">Exigences : ${l.exigences.map(e => esc(e.nom)).join(' · ')}</div>` : ''}
+        ${sv ? `<div class="eqp-fp-lv eqp-note">Pour « ${esc(sv.nom)} » : ${manque.length ? 'il manque ' + manque.map(c => esc(c.nom)).join(', ') : 'toutes les compétences sont acquises'}${sv.exigences.length ? ' ; ' + sv.exigences.map(e => esc(e.nom)).join(', ') : ''}.</div>` : ''}`;
+    };
+    return (A.length ? A.map(bloc).join('') : '<p class="eqp-note">Aucun poste de carrière dans TF Buddy.</p>') + info
+      + (N.postes.some(x => !x.horsListe) ? `<div style="margin-top:10px"><button class="btn btn--sm" type="button" data-eqp-fp-nv-modif="1"${st.fp.F.personne.actif ? '' : ' disabled'}>Modifier le poste et le niveau</button></div>` : '');
+  }
+  /** Les lignes changées de « Modifier le poste et le niveau » : [{poste, niveau | null}]. */
+  function fpNvChange() {
+    const f = st.fp; if (!f || !f.nvEdit || !f.NV) { return []; }
+    return f.NV.postes.filter(x => !x.horsListe && f.nvEdit[x.id] !== '0').map(x => ({ poste: x.id, niveau: f.nvEdit[x.id] === '' ? null : +f.nvEdit[x.id], avant: x.niveau }))
+      .filter(c => c.niveau === null ? c.avant !== false : c.niveau !== c.avant).map(({ poste, niveau }) => ({ poste, niveau }));
+  }
+  /** Les changements partent un à un (TF Buddy : un poste par appel) ; le premier refus ou silence arrête la suite. */
+  function fpNvEnregistrer() {
+    const f = st.fp, L = fpNvChange(); if (!f || f.envoi || !L.length) { return; }
+    f.envoi = true; f.nvInfo = null; rendre();
+    let fait = 0;
+    const suivant = () => { if (!L.length) { return Promise.resolve(); } const c = L.shift();
+      return envoyerMagasin('POST', '/dashboard/equipe/personne/niveaux', { id: f.id, poste: c.poste, niveau: c.niveau }).then(r => { fait++; if (st.fp === f) { f.NV = r; } return suivant(); }); };
+    suivant().then(() => { if (st.fp !== f) { return; } f.nvEdit = null; f.msg = ['ok', 'Poste et niveau enregistrés dans TF Buddy.']; lireFiche(); lireListe(); })
+      .catch(e => { if (st.fp !== f) { return; } const deja = fait ? ` (${fait} changement${fait > 1 ? 's' : ''} déjà enregistré${fait > 1 ? 's' : ''})` : '';
+        f.nvInfo = e.j && e.j.refus ? { texte: e.message, connecter: true, ko: true } : e.j && e.j.incertain ? { texte: 'Issue incertaine : TF Buddy n’a pas répondu' + deja + '. Relisez avant de recommencer.', relire: true, ko: true } : { texte: 'Pas enregistré : ' + e.message + deja, ko: true };
+        if (e.j && e.j.incertain) { f.nvIncertain = true; } })
+      .finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
+  }
   function fpCompetences(p) {
-    return `<div class="eqp-fp-cols"><div><h4>Poste et niveau</h4>${p.positions.length ? p.positions.map(x => `<div class="eqp-fp-pos"><b>${esc(x.nom)}</b>${x.niveau ? ' · ' + esc(x.niveau) : ''}</div>`).join('') : '<p class="eqp-note">Aucun poste de carrière au panel.</p>'}
-        <h4 style="margin-top:16px">Compétences</h4>${p.competences.length ? `<div class="eqp-fp-chips">${p.competences.map(c => `<span class="chip chip--ok">✓ ${esc(c)}</span>`).join('')}</div>` : '<p class="eqp-note">Aucune compétence enregistrée au panel.</p>'}</div>
-      <div><h4>Postes de travail</h4>${p.postes.length ? `<div class="eqp-fp-chips">${p.postes.map(x => `<span class="chip chip--neutral">${esc(x.nom || '#' + x.id)}</span>`).join('')}</div>` : '<p class="eqp-note">Aucun poste de travail.</p>'}
-        <div style="margin-top:12px"><button class="btn btn--sm" type="button" data-eqp-fp-postes="1">Modifier ses postes</button></div>
-        <p class="eqp-note">Les postes de travail disent ses produits et ses secteurs (onglet Responsabilités). Les compétences et les niveaux se règlent au panel.</p></div></div>`;
+    return `<div class="eqp-fp-cols"><div><h4>Poste et niveau</h4>${fpNiveaux()}</div>
+      <div><h4>Compétences acquises</h4>${p.competences.length ? `<div class="eqp-fp-chips">${p.competences.map(c => `<span class="chip chip--ok">✓ ${esc(c)}</span>`).join('')}</div>` : '<p class="eqp-note">Aucune compétence enregistrée dans TF Buddy.</p>'}
+        <h4 style="margin-top:16px">Postes de travail</h4>${p.postes.length ? `<div class="eqp-fp-chips">${p.postes.map(x => `<span class="chip chip--neutral">${esc(x.nom || '#' + x.id)}</span>`).join('')}</div>` : '<p class="eqp-note">Aucun poste de travail.</p>'}
+        <div style="margin-top:12px"><button class="btn btn--sm" type="button" data-eqp-fp-postes="1">Modifier ses postes de travail</button></div>
+        <p class="eqp-note">Les postes de travail disent ses produits et ses secteurs (onglet Responsabilités). Une compétence s’acquiert par la formation, dans TF Buddy.</p></div></div>`;
   }
   function rendFichePersonne() {
     const f = st.fp; if (!f) { return ''; }
@@ -1752,7 +1804,7 @@
     on('[data-eqp-fp-suppr-non]', 'click', () => { f.suppr = null; rendre(); });
     on('[data-eqp-fp-suppr-ok]', 'click', e => fpSupprimer(+e.currentTarget.dataset.eqpFpSupprOk));
     on('[data-eqp-fp-relire-ev]', 'click', () => { f.EV = null; f.EVerr = null; f.evInfo = null; fpCharger(); rendre(); });
-    on('[data-eqp-fp-connecter]', 'click', () => { if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { if (st.fp === f) { f.evInfo = null; rendre(); } }); } });
+    on('[data-eqp-fp-connecter]', 'click', () => { if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { if (st.fp === f) { f.evInfo = null; f.nvInfo = null; rendre(); } }); } });
     on('[data-eqp-acces]', 'click', e => fpAcces(e.currentTarget.dataset.eqpAcces));
     on('[data-eqp-fp-noter]', 'click', fpNoter);
     on('[data-eqp-fp-mode]', 'click', e => { f.mode = e.currentTarget.dataset.eqpFpMode; f.survol = null; rendre(); });
@@ -1762,6 +1814,11 @@
     if (gr && f.VT) {
       gr.addEventListener('mouseover', e => { const r = e.target.closest('[data-eqp-fp-sem]'); if (!r) { return; } const i = +r.dataset.eqpFpSem; if (i !== f.survol) { f.survol = i; gr.innerHTML = fpGraphe(f.VT, f.mode, i); } });
     }
+    on('[data-eqp-fp-nv-modif]', 'click', () => { f.nvEdit = Object.fromEntries(f.NV.postes.filter(x => !x.horsListe).map(x => [x.id, x.niveau === false ? '' : x.niveau === null ? '0' : String(x.niveau)])); f.nvInfo = null; f.nvIncertain = false; f.msg = null; rendre(); });
+    on('[data-eqp-fp-nv]', 'change', e => { f.nvEdit[+e.target.dataset.eqpFpNv] = e.target.value; const b = el.querySelector('[data-eqp-fp-nv-enr]'); if (b) { b.disabled = !fpNvChange().length || f.envoi || f.nvIncertain; } });
+    on('[data-eqp-fp-nv-annuler]', 'click', () => { f.nvEdit = null; f.nvInfo = null; rendre(); });
+    on('[data-eqp-fp-nv-enr]', 'click', fpNvEnregistrer);
+    on('[data-eqp-fp-nv-relire]', 'click', () => { f.NV = null; f.NVerr = null; f.nvEdit = null; f.nvInfo = null; f.nvIncertain = false; fpCharger(); lireFiche(); rendre(); });
     on('[data-eqp-fp-postes]', 'click', () => { const id = f.id; st.fp = null; st.onglet = 'resp'; ouvrirPostes(id); });
     on('[data-eqp-fp-primes]', 'click', () => { st.fp = null; if (st.primes) { st.primes(); } });
   }

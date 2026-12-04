@@ -139,3 +139,10 @@ table.ach-libre .ach-sel { max-width: 200px; width: 100%; }
 table.ach-libre input[type="date"] { width: 140px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 12.5px; }
 table.ach-libre .ach-court { width: 64px; }
 table.ach-libre .ach-u-sel { display: block; width: 64px; max-width: 64px; margin: 4px 0 0 auto; }
+/* Lot 4 (04/12/2026) : le changement de prix annoncé par une notification, en tête de Tarifs. */
+.ach-lot { padding: 12px 16px 14px; display: grid; gap: 8px; }
+.ach-lot-tete { display: flex; align-items: center; gap: 8px; }
+.ach-lot-tete .ach-lab { margin: 0; }
+.ach-lot .ach-refus { padding: 0; }
+.ach .sub.ach-att { color: var(--prize-ink); }
+.ach-aide.ach-ok { color: var(--green); }

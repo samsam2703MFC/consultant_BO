@@ -15,9 +15,10 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (04
  *   GET  /dashboard/clients/particuliers?shop=3&q=dup[&filtre=remise|incomplet][&compte=en_ligne|sans_compte][&frais=1]
  *                                                                                 recherche (50 au plus) ; `enLigne`, ceux qui ont un compte webshop
  *   GET  /dashboard/clients/entreprises?shop=3[&frais=1]                          toutes les entreprises du magasin
- *   GET  /dashboard/clients/fiche?shop=3&id=812                                   la fiche (profil, factures, 12 mois)
- *   POST /dashboard/clients/client {shop, action, id?, champs}                    creer · modifier · profil · entreprise · supprimer
- *   POST /dashboard/clients/tva {shop, tva}                                       la TVA vue par TF Buddy, puis VIES
+ *   GET  /dashboard/clients/fiche?shop=3&id=812                                   la fiche (profil, factures, 12 mois, classement)
+ *   GET  /dashboard/clients/commande?shop=3&client=812&id=5399                    l'aperçu d'une commande de l'entreprise (lot 4)
+ *   POST /dashboard/clients/client {shop, action, id?, champs}                    creer · modifier · profil · attributs · entreprise · supprimer
+ *   POST /dashboard/clients/tva {shop, tva[, vies]}                               la TVA vue par TF Buddy, puis VIES ; `vies` : VIES seul (vies-fetch)
  *   GET  /dashboard/clients/analyse?shop=3&annee=2026&mois=11                     les six chiffres du mois, l'année
  *   GET|POST /dashboard/clients/nettoyage                                          « Nettoyer la base » (clients_nettoyage.php)
  *   GET  /dashboard/clients/bureaux?shop=3&chemin=/12/sites[&query=…]             relais des bureaux (liste blanche)
@@ -307,7 +308,19 @@ function pclEntreprisePanel(array $c): array
         'n12' => (int) ($c['orders_12m'] ?? 0), 'ca12' => round((float) ($c['ca_12m'] ?? 0), 2), 'panier' => pclNombre($c['avg_ticket'] ?? null),
         'dernier' => substr(pclTexte($c['last_order_at'] ?? ''), 0, 10) ?: null, 'premier' => substr(pclTexte($c['first_order_at'] ?? ''), 0, 10) ?: null,
         'cycle' => pclNombre($r['median_days'] ?? null), 'recurrence' => pclTexte($r['status'] ?? '') ?: null, 'depuis' => isset($r['days_since_last']) ? (int) $r['days_since_last'] : null,
-        'differe' => !empty($c['can_deferral']), 'credit' => $credit, 'manques' => pclManques($c)];
+        'differe' => !empty($c['can_deferral']), 'credit' => $credit, 'manques' => pclManques($c),
+        // Le confort (lot 4, audit B 19) : la recherche par téléphone et e-mail, comme le panel (la fiche les montre déjà) ;
+        // la note du profil ; les seuils de TF Buddy qui disent pourquoi une entreprise est « inactive ».
+        'cherche' => pclCherche($c), 'notes' => pclTexte($p['notes'] ?? '') ?: null,
+        'seuilInactif' => isset($r['inactif_threshold_days']) ? (int) $r['inactif_threshold_days'] : null, 'minCommandes' => isset($r['min_orders_for_score']) ? (int) $r['min_orders_for_score'] : null];
+}
+
+/** Ce où l'on cherche une entreprise en plus de son nom, sa TVA, sa ville (lot 4) : son e-mail, les chiffres de son téléphone. */
+function pclCherche(array $c): string
+{
+    $mail = mb_strtolower(pclTexte($c['email'] ?? ''));
+    $tel = preg_replace('/\D+/', '', pclTexte($c['phone'] ?? $c['tel'] ?? ''));
+    return trim($mail . ' ' . $tel);
 }
 
 /** Une entreprise de la liste de base (`/shops/{s}/clients?type=b2b`), complétée par le relevé des tickets pro (12 mois). */
@@ -316,7 +329,8 @@ function pclEntrepriseBase(array $c, ?array $r): array
     return ['id' => $c['id'], 'nom' => $c['nom'], 'tva' => $c['tva'], 'ville' => $c['ville'], 'email' => $c['email'] !== '', 'tel' => $c['tel'] !== '',
         'score' => null, 'type' => null, 'mode' => null, 'n12' => $r['n'] ?? 0, 'ca12' => round((float) ($r['ca'] ?? 0), 2),
         'panier' => !empty($r['n']) ? round($r['ca'] / $r['n'], 2) : null, 'dernier' => $r['dernier'] ?? null, 'premier' => $r['premier'] ?? null,
-        'cycle' => $r['cycle'] ?? null, 'recurrence' => null, 'depuis' => null, 'differe' => $c['differe'], 'credit' => null, 'manques' => $c['manques']];
+        'cycle' => $r['cycle'] ?? null, 'recurrence' => null, 'depuis' => null, 'differe' => $c['differe'], 'credit' => null, 'manques' => $c['manques'],
+        'cherche' => pclCherche(['email' => $c['email'] ?? '', 'phone' => $c['tel'] ?? '']), 'notes' => null, 'seuilInactif' => null, 'minCommandes' => null];
 }
 
 /** La médiane des écarts, en jours, entre des jours d'achat (« Y-m-d ») : le cycle d'achat. Moins de trois achats : null. */
@@ -419,7 +433,70 @@ function pclCommande(array $x): array
 {
     $s = (int) ($x['id_order_status'] ?? 0);
     return ['id' => (int) ($x['id'] ?? 0), 'date' => substr(pclTexte($x['date'] ?? ''), 0, 10), 'montant' => pclNombre($x['amount'] ?? null),
-        'statut' => PCL_STATUTS_COMMANDE[$s] ?? null, 'ticket' => pclTexte($x['ticket_key'] ?? '') ?: null];
+        'statut' => PCL_STATUTS_COMMANDE[$s] ?? null, 'ticket' => pclTexte($x['ticket_key'] ?? '') ?: null,
+        // Le ticket de la commande (lot 4, audit B 20) : il s'ouvre dans Caisse › Tickets (pas de second écran du ticket).
+        'transaction' => is_numeric($x['id_transaction'] ?? null) && (int) $x['id_transaction'] > 0 ? (int) $x['id_transaction'] : null];
+}
+
+/** Une liste {id, name} d'un dictionnaire B2B de TF Buddy, réduite à [{id, nom}] (le reste ne sort pas). */
+function pclDico($l): array
+{
+    $out = [];
+    foreach (pclItems($l) as $x) {
+        if (!is_array($x) || (int) ($x['id'] ?? 0) <= 0) { continue; }
+        $out[] = ['id' => (int) $x['id'], 'nom' => pclTexte($x['name'] ?? $x['label'] ?? '') ?: 'n° ' . (int) $x['id']];
+    }
+    return $out;
+}
+
+/** Des numéros choisis (une liste d'entiers positifs, sans doublon, 50 au plus). */
+function pclIds($v): array
+{
+    $out = [];
+    foreach (is_array($v) ? $v : [] as $x) { if (is_numeric($x) && (int) $x > 0 && (float) $x === (float) (int) $x) { $out[(int) $x] = true; } }
+    return array_slice(array_keys($out), 0, 50);
+}
+
+/**
+ * Le classement d'une entreprise dans TF Buddy (lot 4, audit B 16 ; le panel : ClientAttributesController) : les
+ * dictionnaires de la marque (`/panel/shops/{s}/b2b/dictionaries` : types, sectors, interests, departments, chacun
+ * [{id, name}]) et ce que l'entreprise a reçu (`…/b2b/clients/{id}/attributes` : id_b2b_client_type,
+ * id_b2b_client_sector, interest_ids, department_ids). Null (et le motif) si TF Buddy ne les donne pas.
+ */
+function pclAttributs(int $shop, int $id): array
+{
+    $d = pclTf('GET', '/panel/shops/' . $shop . '/b2b/dictionaries');
+    $a = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/attributes');
+    if (!($d['code'] >= 200 && $d['code'] < 300 && is_array($d['corps'])) || !($a['code'] >= 200 && $a['code'] < 300 && is_array($a['corps']))) {
+        $r = $d['code'] >= 200 && $d['code'] < 300 ? $a : $d;
+        return ['ok' => false, 'motif' => !empty($r['refus']) ? 'TF Buddy ne donne le classement qu’au compte du magasin : connectez-le.' : 'TF Buddy ne rend pas le classement (' . pclMotif($r) . ').'];
+    }
+    $D = is_array($d['corps']['data'] ?? null) && !isset($d['corps']['types']) ? $d['corps']['data'] : $d['corps'];
+    $A = is_array($a['corps']['data'] ?? null) && !array_key_exists('interest_ids', $a['corps']) ? $a['corps']['data'] : $a['corps'];
+    $un = static fn ($v) => is_numeric($v) && (int) $v > 0 ? (int) $v : null;
+    return ['ok' => true, 'types' => pclDico($D['types'] ?? []), 'secteurs' => pclDico($D['sectors'] ?? []), 'interets' => pclDico($D['interests'] ?? []), 'departements' => pclDico($D['departments'] ?? []),
+        'choix' => ['type' => $un($A['id_b2b_client_type'] ?? null), 'secteur' => $un($A['id_b2b_client_sector'] ?? null), 'interets' => pclIds($A['interest_ids'] ?? []), 'departements' => pclIds($A['department_ids'] ?? [])]];
+}
+
+/**
+ * Le classement envoyé (POST …/b2b/clients/{id}/attributes), contrôlé contre les dictionnaires relus : un numéro que la
+ * marque ne connaît pas ne part pas. Lève InvalidArgumentException.
+ */
+function pclAttributsCorps(array $ch, array $dico): array
+{
+    $ids = static fn (array $L) => array_column($L, 'id');
+    $un = static function ($v, array $permis, string $quoi): ?int {
+        if ($v === null || $v === '' || $v === 0 || $v === '0') { return null; }
+        if (!is_numeric($v) || !in_array((int) $v, $permis, true)) { throw new InvalidArgumentException($quoi . ' inconnu de TF Buddy : relisez la fiche'); }
+        return (int) $v;
+    };
+    $plusieurs = static function ($v, array $permis, string $quoi): array {
+        $L = pclIds($v);
+        if (array_diff($L, $permis)) { throw new InvalidArgumentException($quoi . ' inconnu de TF Buddy : relisez la fiche'); }
+        return $L;
+    };
+    return ['id_b2b_client_type' => $un($ch['type'] ?? null, $ids($dico['types']), 'type B2B'), 'id_b2b_client_sector' => $un($ch['secteur'] ?? null, $ids($dico['secteurs']), 'secteur'),
+        'interest_ids' => $plusieurs($ch['interets'] ?? [], $ids($dico['interets']), 'centre d’intérêt'), 'department_ids' => $plusieurs($ch['departements'] ?? [], $ids($dico['departements']), 'département')];
 }
 
 /** Les KPI du tableau de bord B2B de TF Buddy (`kpi.b2b_*` : {value, mom_pct, yoy_pct}) dans la forme de l'écran. */
@@ -759,7 +836,7 @@ function ep_clients_fiche(): array
     $out = ['shop' => $shop, 'id' => $id, 'b2b' => $b2b, 'client' => $client, 'manques' => $b2b ? pclManques($c) : [],
         'profil' => $p ? ['score' => pclTexte($p['score'] ?? '') ?: null, 'type' => pclTexte($p['client_type'] ?? '') ?: null, 'mode' => pclTexte($p['service_mode'] ?? '') ?: null,
             'creditActif' => !empty($p['credit_enabled']), 'creditLimite' => pclNombre($p['credit_limit'] ?? null), 'statut' => pclTexte($p['status'] ?? '') ?: null,
-            'depuis' => substr(pclTexte($p['joined_at'] ?? ''), 0, 10) ?: null] : null];
+            'depuis' => substr(pclTexte($p['joined_at'] ?? ''), 0, 10) ?: null, 'notes' => pclTexte($p['notes'] ?? '') ?: null] : null];
     // Les impayés (le crédit utilisé = ce qui reste impayé), pour une entreprise : la lecture et le calcul de Factures
     // (facImpayees, facImpayesResume ; doublon 8, 03/12/2026), l'échu et l'à échoir à part.
     if ($b2b) {
@@ -779,6 +856,8 @@ function ep_clients_fiche(): array
         $rec = $o['code'] >= 200 && $o['code'] < 300 && is_array($o['corps']) ? ($o['corps']['recent'] ?? null) : null;
         $out['commandes'] = is_array($rec) ? array_map('pclCommande', array_slice(array_values(array_filter($rec, 'is_array')), 0, 20)) : null;
         if ($out['commandes'] === null) { $out['commandesMotif'] = $o['refus'] ? 'TF Buddy ne donne pas les commandes d’une entreprise aux comptes du cockpit.' : pclMotif($o); }
+        // Le classement de TF Buddy (lot 4, audit B 16) : type B2B, secteur, centres d'intérêt, départements.
+        $out['attributs'] = pclAttributs($shop, $id);
     }
     // Les 12 mois, depuis le relevé des tickets pro (une entreprise) : fréquence, CA, cycle d'achat.
     if ($b2b) {
@@ -812,7 +891,7 @@ function ep_clients_analyse(): array
         }
         // Le chiffre du magasin du mois (`b2b_share_pct.total_sales`) : le « reste du chiffre » à côté de la part B2B.
         $tot = is_array($r['corps']['kpi']['b2b_share_pct'] ?? null) ? pclNombre($r['corps']['kpi']['b2b_share_pct']['total_sales'] ?? null) : null;
-        return ['shop' => $shop, 'source' => 'panel', 'annee' => $annee, 'mois' => $mois, 'kpi' => pclKpisPanel($r['corps']['kpi']), 'graphique' => $ch, 'ca' => $tot];
+        return ['shop' => $shop, 'source' => 'panel', 'annee' => $annee, 'mois' => $mois, 'kpi' => pclKpisPanel($r['corps']['kpi']), 'graphique' => $ch, 'ca' => $tot, 'seuil' => pclSeuilB2b()];
     }
     $refus = pclRefusDit($r, 'le tableau de bord B2B');
     if (!function_exists('vpLu')) { return ['shop' => $shop, 'source' => null, 'annee' => $annee, 'mois' => $mois, 'panel' => $refus, 'kpi' => null, 'graphique' => []]; }
@@ -833,6 +912,51 @@ function ep_clients_analyse(): array
         'kpi' => pclKpis($c, pclChiffresMois($avant), pclChiffresMois($an)), 'graphique' => $ch,
         'ca' => $c['ca'] ?? null, 'memesJours' => $enCours, 'couverture' => $cur ? ['lus' => $cur['lus'], 'jours' => $cur['jours']] : null,
         'texte' => 'Lu dans les tickets de la caisse : un ticket pro est celui d’une fiche avec une TVA valide (la jauge B2B de l’Opérationnel), montant après la remise personnelle des paiements différés.'];
+}
+
+/**
+ * Le seuil d'un ticket B2B du réseau (lot 4, audit B 23 ; le panel : `b2b_min_transaction_value`, lu par
+ * `/admin/global-params/{clé}` → {key, value}) : un ticket pro plus petit ne compte pas dans l'analyse de TF Buddy. Null
+ * s'il n'y en a pas (0) ou si TF Buddy ne le donne pas.
+ */
+function pclSeuilB2b(): ?float
+{
+    $r = pclTf('GET', '/admin/global-params/b2b_min_transaction_value', null, 10);
+    if ($r['code'] < 200 || $r['code'] >= 300 || !is_array($r['corps'])) { return null; }
+    $d = is_array($r['corps']['data'] ?? null) ? $r['corps']['data'] : $r['corps'];
+    $v = pclNombre($d['value'] ?? null);
+    return $v !== null && $v > 0 ? round($v, 2) : null;
+}
+
+/**
+ * GET /dashboard/clients/commande?shop=3&client=800&id=5399 — l'aperçu d'une commande d'une entreprise (lot 4, audit B 20 ;
+ * le panel : la fenêtre « Aperçu de commande », `GET /client-orders/{id}?include=products`) : le retrait, le montant, le
+ * commentaire, les produits. Lu, jamais gardé ; une commande d'un autre magasin ou d'un autre client n'est pas montrée.
+ */
+function ep_clients_commande(): array
+{
+    $shop = pclShop();
+    $id = (int) ($_GET['id'] ?? 0);
+    $client = (int) ($_GET['client'] ?? 0);
+    if ($shop <= 0 || $id <= 0 || $client <= 0) { http_response_code(400); return ['error' => 'shop, client et id attendus']; }
+    $r = pclTf('GET', '/client-orders/' . $id . '?include=products');
+    if ($r['code'] === 404) { http_response_code(404); return ['error' => 'TF Buddy ne connaît pas cette commande']; }
+    if ($r['code'] < 200 || $r['code'] >= 300 || !is_array($r['corps'])) { http_response_code($r['refus'] ? 403 : 502); return ['error' => 'la commande ne se lit pas (' . pclMotif($r) . ')']; }
+    $o = isset($r['corps']['id']) ? $r['corps'] : (is_array($r['corps']['data'] ?? null) ? $r['corps']['data'] : []);
+    $cl = is_array($o['client'] ?? null) ? $o['client'] : [];
+    $deQui = (int) ($o['id_client'] ?? $cl['id'] ?? 0);
+    if ((int) ($o['id'] ?? 0) !== $id || (int) ($o['id_shop'] ?? 0) !== $shop || ($deQui > 0 && $deQui !== $client)) { http_response_code(404); return ['error' => 'cette commande n’est pas une commande de ce client dans ce magasin']; }
+    $lignes = [];
+    foreach ((array) ($o['products'] ?? []) as $l) {
+        if (!is_array($l)) { continue; }
+        $lignes[] = ['nom' => pclTexte($l['product_name'] ?? $l['name'] ?? '') ?: 'produit n° ' . (int) ($l['id_product'] ?? 0), 'portion' => pclTexte($l['product_portion_label'] ?? $l['portion_label'] ?? '') ?: null,
+            'quantite' => pclNombre($l['quantity'] ?? null) ?? 0.0, 'prix' => pclNombre($l['unit_gross_price'] ?? null), 'remise' => pclNombre($l['item_discount_value'] ?? null),
+            'montant' => pclNombre($l['total_gross_value_after_discount'] ?? null)];
+    }
+    $s = (int) ($o['id_order_status'] ?? 0);
+    return ['ok' => true, 'id' => $id, 'retrait' => substr(pclTexte($o['pick_up_datetime'] ?? ''), 0, 16) ?: null, 'montant' => pclNombre($o['total_order_value'] ?? $o['total_value'] ?? null),
+        'commentaire' => pclTexte($o['comment'] ?? '') ?: null, 'statut' => PCL_STATUTS_COMMANDE[$s] ?? null, 'lignes' => $lignes,
+        'transaction' => is_numeric($o['id_transaction'] ?? null) && (int) $o['id_transaction'] > 0 ? (int) $o['id_transaction'] : null];
 }
 
 /** GET /dashboard/clients/bureaux — relais de lecture des bureaux du magasin (liste blanche, champs secrets retirés). */
@@ -1065,6 +1189,14 @@ function wr_clients_client(): array
             if (!$corps) { http_response_code(422); return ['error' => 'rien à modifier']; }
             $r = pclTf('PATCH', '/shops/' . $shop . '/clients/' . $id, $corps);
             if ($r['code'] < 200 || $r['code'] >= 300) { return pclEchec($r, 'le profil commercial'); }
+        } elseif ($action === 'attributs') {
+            // Le classement (lot 4, audit B 16) : une écriture nouvelle, le compte du magasin seul ; les numéros contrôlés
+            // contre les dictionnaires relus à l'instant.
+            if (empty($f['client']['is_b2b'])) { http_response_code(422); return ['error' => 'le classement est celui d’une entreprise']; }
+            $dico = pclAttributs($shop, $id);
+            if (empty($dico['ok'])) { http_response_code(409); return ['error' => $dico['motif']]; }
+            [$r, $refus] = pclEcrireMagasin($shop, 'POST', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/attributes', pclAttributsCorps($ch, $dico), 'le classement d’une entreprise');
+            if ($refus !== null) { return $refus; }
         } elseif ($action === 'entreprise') {
             if (!empty($f['client']['is_b2b'])) { http_response_code(409); return ['error' => 'ce client est déjà une entreprise']; }
             $tva = strtoupper(preg_replace('/[\s.\-]+/', '', pclTexte($ch['tax_number'] ?? '')));
@@ -1102,6 +1234,27 @@ function wr_clients_tva(): array
     $tva = strtoupper(preg_replace('/[\s.\-]+/', '', pclTexte($b['tva'] ?? '')));
     if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
     if (!preg_match('/^[A-Z]{2}[0-9A-Z]{6,14}$/', $tva)) { http_response_code(422); return ['error' => 'un numéro de TVA (BE0123456789) est attendu']; }
+    // « Reprendre de VIES » (lot 4, audit B 17 ; le panel : vies-fetch) : la société et son adresse lues dans VIES seul, pour
+    // rafraîchir une fiche qui existe. Rien ne s'écrit ici : l'écran remplit les champs, « Enregistrer » les envoie.
+    if (!empty($b['vies'])) {
+        $vf = pclTf('POST', '/panel/shops/' . $shop . '/b2b/clients/vies-fetch', ['vat_number' => $tva]);
+        if ($vf['code'] >= 200 && $vf['code'] < 300 && is_array($vf['corps'])) {
+            $c = $vf['corps'];
+            $d = is_array($c['data'] ?? null) ? $c['data'] : $c;
+            $ok = !(array_key_exists('success', $c) && $c['success'] === false) && pclTexte($d['company_name'] ?? '') !== '';
+            return ['ok' => true, 'tva' => $tva, 'trouve' => $ok, 'source' => 'vies', 'existe' => false, 'rattache' => false,
+                'societe' => $ok ? array_intersect_key(pclPropre($d), array_flip(['company_name', 'tax_number', 'street', 'street_number', 'city', 'zip'])) : []];
+        }
+        // Refusée (compte du cockpit) ou absente : VIES directement, comme la vérification de la TVA.
+        $v = pclTf('POST', '/vies/lookup', ['vat_number' => $tva]);
+        if (($v['code'] >= 200 && $v['code'] < 300 || $v['code'] === 404) && is_array($v['corps'])) {
+            $d = is_array($v['corps']['data'] ?? null) ? pclPropre($v['corps']['data']) : [];
+            return ['ok' => true, 'tva' => $tva, 'trouve' => !empty($v['corps']['valid']), 'source' => 'vies', 'existe' => false, 'rattache' => false,
+                'societe' => !empty($v['corps']['valid']) ? ['company_name' => $d['name'] ?? null] + array_intersect_key($d, array_flip(['street', 'street_number', 'city', 'zip'])) : []];
+        }
+        http_response_code(502);
+        return ['error' => 'VIES ne répond pas (' . pclMotif($vf) . ' ; ' . pclMotif($v) . ')'];
+    }
     $r = pclTf('POST', '/shops/' . $shop . '/clients/vat-lookup', ['vat_number' => $tva]);
     if (($r['code'] >= 200 && $r['code'] < 300 || $r['code'] === 404) && is_array($r['corps']) && array_key_exists('found', $r['corps'])) {
         $d = is_array($r['corps']['data'] ?? null) ? pclPropre($r['corps']['data']) : [];
@@ -1524,6 +1677,7 @@ function pclRoute(string $method, string $path): ?array
             case '/dashboard/clients/particuliers': return ep_clients_particuliers();
             case '/dashboard/clients/entreprises': return ep_clients_entreprises();
             case '/dashboard/clients/fiche': return ep_clients_fiche();
+            case '/dashboard/clients/commande': return ep_clients_commande();   // l'aperçu d'une commande (lot 4)
             case '/dashboard/clients/analyse': return ep_clients_analyse();
             case '/dashboard/clients/bureaux': return ep_clients_bureaux();
             case '/dashboard/clients/nettoyage': return ep_clients_nettoyage();   // panel/src/clients_nettoyage.php (28/11/2026)

@@ -106,6 +106,9 @@
   }
   const quantite = l => l.piece ? nf(l.quantite, 0) : nf(l.quantite, 3) + ' kg';
   const nomLigne = l => esc(l.nom) + (l.portion ? ` <span class="cai-faible">${esc(l.portion)}</span>` : '');
+  // Le fuseau de l'heure limite (04/12/2026, lot 4, audit A confort 23) : ceux du réseau, et celui que TF Buddy porte.
+  const FUSEAUX = [['Europe/Brussels', 'Bruxelles'], ['Europe/Paris', 'Paris'], ['Europe/Luxembourg', 'Luxembourg'], ['Europe/Amsterdam', 'Amsterdam'], ['Europe/Warsaw', 'Varsovie'], ['Europe/Rome', 'Rome'], ['Europe/London', 'Londres']];
+  const nomFuseau = z => (FUSEAUX.find(f => f[0] === z) || [z, z])[1];
 
   /* ── La préparation du jour ─────────────────────────────────────────────────────────────────────────────────── */
   function pageJour() {
@@ -114,8 +117,10 @@
     if (!D || !D.ok) { return refus(); }
     const R = D.resume, G = D.reglages;
     const coup = !G || !G.configure ? '<span class="cai-att">pas d’heure limite pour les commandes du lendemain</span>'
-      : `commandes du lendemain jusqu’à <b>${esc(G.heure)}</b>${D.date === AUJ() && G.passee ? ' <span class="cai-faible">(passée)</span>' : ''}`;
+      : `commandes du lendemain jusqu’à <b>${esc(G.heure)}</b>${G.fuseau && G.fuseau !== 'Europe/Brussels' ? ` <span class="cai-faible">(heure de ${esc(nomFuseau(G.fuseau))})</span>` : ''}${D.date === AUJ() && G.passee ? ' <span class="cai-faible">(passée)</span>' : ''}`;
+    const fz = st.coupure ? (FUSEAUX.some(f => f[0] === st.coupure.fuseau) ? FUSEAUX : [...FUSEAUX, [st.coupure.fuseau, st.coupure.fuseau]]) : [];
     const coupForm = st.coupure ? ` <span class="prp-coup"><input class="input prp-h" type="time" id="prp-coup" value="${esc(st.coupure.heure)}" aria-label="Heure limite">
+      <select class="input prp-h" id="prp-fuseau" aria-label="Fuseau horaire">${fz.map(([k, l]) => `<option value="${esc(k)}"${k === st.coupure.fuseau ? ' selected' : ''}>heure de ${esc(l)}</option>`).join('')}</select>
       <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="coup-ok"${st.busy ? ' disabled' : ''}>Enregistrer</button><button type="button" class="linklike" data-act="coup-annuler">annuler</button></span>`
       : ` <button type="button" class="linklike" data-act="coup">changer</button>`;
     const res = `<p class="cai-res"><b>${R.commandes} ${pl(R.commandes, 'commande', 'commandes')}</b> · ${fE(R.montant)} · <b>${R.aPreparer}</b> à préparer
@@ -157,19 +162,28 @@
     return '';
   }
   function detail(c) {
-    const lignes = c.lignes.map(l => `<tr><td class="num">${quantite(l)}</td><td>${nomLigne(l)}${l.options.length ? `<span class="sub">${esc(l.options.join(' · '))}</span>` : ''}${l.note ? `<span class="sub cai-att">${esc(l.note)}</span>` : ''}</td>
-      <td class="num">${l.prix != null ? fE(l.prix) : '—'}</td><td class="num">${fE(l.montant)}${l.remise ? `<span class="sub">remise ${fE(l.remise)}</span>` : ''}</td></tr>`).join('');
+    const tvaL = l => l.tva != null ? `<span class="sub">TVA ${nf(l.tva, Number.isInteger(+l.tva) ? 0 : 1)} %${l.tvaMontant != null ? ' · ' + fE(l.tvaMontant) : ''}</span>` : '';
+    const lignes = c.lignes.map(l => `<tr><td class="num">${quantite(l)}</td><td>${nomLigne(l)}${l.poids ? `<span class="sub">${nf(l.poids)} g</span>` : ''}${l.options.length ? `<span class="sub">${esc(l.options.join(' · '))}</span>` : ''}${l.note ? `<span class="sub cai-att">${esc(l.note)}</span>` : ''}</td>
+      <td class="num">${l.prix != null ? fE(l.prix) : '—'}</td><td class="num">${fE(l.montant)}${l.remise ? `<span class="sub">remise ${fE(l.remise)}</span>` : ''}${tvaL(l)}</td></tr>`).join('');
+    const T = c.totaux || {};
+    const totaux = [T.remise ? `remise ${fE(T.remise)}${T.remiseSource ? ' (' + esc(T.remiseSource) + ')' : ''}` : '', T.bonAchat ? `bon d’achat ${esc(T.bonAchat)}` : '',
+      T.net != null ? `HT ${fE(T.net)}` : '', T.tva != null ? `TVA ${fE(T.tva)}` : ''].filter(Boolean).join(' · ');
     const info = [
       c.commentaire ? ['Commentaire', esc(c.commentaire)] : null,
       c.bon ? ['Bon de commande', esc(c.bon)] : null,
       c.contact && (c.contact.tel || c.contact.email) ? ['Contact', [c.contact.tel, c.contact.email].filter(Boolean).map(esc).join(' · ')] : null,
+      // L'adresse du client, le payeur, la source d'achat (04/12/2026, lot 4, audit A confort 22).
+      c.contact && c.contact.adresse ? ['Adresse', esc(c.contact.adresse)] : null,
+      c.payeur ? ['Payeur', [c.payeur, c.payeurContact && c.payeurContact.email, c.payeurContact && c.payeurContact.adresse].filter(Boolean).map(esc).join(' · ')] : null,
+      c.source && c.source !== 'commande ordinaire' ? ['Source', esc(c.source)] : null,
       c.livraison && c.livraison.mode === 'livraison' ? ['Livraison', [c.livraison.creneau, c.livraison.adresse].filter(Boolean).map(esc).join(' · ') || 'à livrer'] : null,
       c.tva ? ['TVA du client', esc(c.tva)] : null,
-      ['Paiement', esc(c.attente ? 'en ligne, pas encore confirmé' : c.paiement) + (c.ticket ? ` · ticket n° ${c.ticket}` : '') + (c.facture ? ` · facture ${esc(c.facture)}` : '')],
+      ['Paiement', esc(c.attente ? 'en ligne, pas encore confirmé' : c.paiement) + (c.ticket ? ` · ticket n° ${esc(c.ticketN || c.ticket)}` : '') + (c.facture ? ` · facture ${esc(c.facture)}` : '')],
       c.cree ? ['Créée', fD(c.cree.slice(0, 10)) + ' ' + esc(c.cree.slice(11, 16))] : null,
     ].filter(Boolean).map(([k, v]) => `<div><span class="cai-lab">${k}</span><span>${v}</span></div>`).join('');
     const g = st.geste && st.geste.id === c.id ? st.geste : null;
-    let actions = `<button type="button" class="btn btn--sm" data-act="doc-fiche" data-id="${c.id}">Fiche de préparation</button>`;
+    let actions = `<button type="button" class="btn btn--sm" data-act="doc-fiche" data-id="${c.id}">Fiche de préparation</button>`
+      + (c.ticket ? `<button type="button" class="btn btn--sm" data-act="doc-recu" data-id="${c.ticket}">${c.facture ? 'Facture' : 'Reçu'}</button>` : '');
     if (c.modifiable) {
       actions += `<button type="button" class="btn btn--sm" data-act="modifier" data-id="${c.id}">Modifier</button>
         <button type="button" class="btn btn--sm" data-act="g-client" data-id="${c.id}">Changer de client</button>
@@ -179,7 +193,7 @@
     const pourquoi = c.modifiable ? (c.payee ? 'Commande payée : la date et le commentaire se changent, pas les lignes ; elle ne se supprime pas (passez par la caisse).' : '')
       : c.canal === 'webshop' ? 'Commande du webshop : elle se lit ici, elle ne se modifie pas.' : 'Seule une commande nouvelle ou en production se modifie.';
     return `<div class="prp-det"><table class="prp-lignes"><tbody>${lignes || '<tr><td class="cai-plus">Aucune ligne.</td></tr>'}</tbody>
-        <tfoot><tr><td></td><td>Total</td><td></td><td class="num">${fE(c.montant)}</td></tr></tfoot></table>
+        <tfoot><tr><td></td><td>Total${totaux ? `<span class="sub">${totaux}</span>` : ''}</td><td></td><td class="num">${fE(c.montant)}</td></tr></tfoot></table>
       <div class="prp-info">${info}</div></div>
       <div class="cai-acts prp-gestes">${actions}</div>${pourquoi ? `<p class="cai-aide">${pourquoi}</p>` : ''}${g ? gesteHtml(c, g) : ''}`;
   }
@@ -337,17 +351,22 @@
         ecrire('statut', { id, de, vers }, () => `Commande n° ${id}${c ? ' (' + c.client + ')' : ''} : ${vers === 5 ? 'en production' : vers === 2 ? 'prête' : 'à préparer'}.`);
         break;
       }
-      case 'coup': st.coupure = { heure: st.D.reglages.heure || '16:00' }; rendre(); break;
+      case 'coup': st.coupure = { heure: st.D.reglages.heure || '16:00', fuseau: st.D.reglages.fuseau || 'Europe/Brussels' }; rendre(); break;
       case 'coup-annuler': st.coupure = null; rendre(); break;
       case 'coup-ok': {
         const G = st.D.reglages, h = st.coupure.heure;
         if (!/^\d{2}:\d{2}$/.test(h)) { st.msg = { err: 'Une heure, HH:MM.' }; rendre(); break; }
-        ecrire('reglages', { heure: h, fuseau: G.fuseau || 'Europe/Brussels', version: G.version }, `Les commandes du lendemain se prennent jusqu’à ${h}.`, () => { st.coupure = null; });
+        const z = st.coupure.fuseau || G.fuseau || 'Europe/Brussels';
+        ecrire('reglages', { heure: h, fuseau: z, version: G.version }, `Les commandes du lendemain se prennent jusqu’à ${h}${z !== 'Europe/Brussels' ? ' (heure de ' + nomFuseau(z) + ')' : ''}.`, () => { st.coupure = null; });
         break;
       }
       case 'doc-production': doc({ type: 'production' }, 'Fiche de production du ' + fD(st.date)); break;
       case 'doc-fiches': doc({ type: 'fiches' }, 'Fiches de préparation du ' + fD(st.date)); break;
       case 'doc-fiche': doc({ type: 'fiche', id }, 'Fiche de préparation n° ' + id); break;
+      // Le reçu (ou la facture) du ticket d'une commande payée (04/12/2026, lot 4, audit A confort 21) : le document de la
+      // Caisse, qui relit le ticket et refuse celui d'un autre magasin.
+      case 'doc-recu': window.DashDoc.ouvrir({ url: st.api + '/dashboard/caisse/document?' + new URLSearchParams({ shop: st.shop, type: 'recu', id }).toString(), entetes: tfb,
+        titre: 'Ticket de la commande', err: m => { st.msg = { err: m }; rendre(); } }); break;
       case 'doc-tournee': doc({ type: 'tournee', tournee: a.dataset.t }, 'Fiche de la tournée'); break;
       case 'doc-bureau': doc({ type: 'bureau', tournee: a.dataset.t, bureau: a.dataset.b, site: a.dataset.s }, 'Liste du bureau'); break;
       case 'doc-bureau-cmd': doc({ type: 'bureau-commandes', tournee: a.dataset.t, bureau: a.dataset.b, site: a.dataset.s }, 'Commandes du bureau'); break;
@@ -386,6 +405,7 @@
     if (change && t.id !== 'prp-rd') { return; }
     if (t.id === 'prp-q') { st.q = val; rendre(); return; }
     if (t.id === 'prp-coup' && st.coupure) { st.coupure.heure = val; return; }
+    if (t.id === 'prp-fuseau' && st.coupure) { st.coupure.fuseau = val; return; }
     if (t.id === 'prp-gbon' && st.geste) { st.geste.bon = val; return; }
     if (t.id === 'prp-gcq' && st.geste) { st.geste.cq = val; chercherClients(st.geste); rendre(); return; }
     if (!S) { return; }

@@ -34,3 +34,8 @@
 .ptf-durees { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .ptf-durees .cai-case { color: var(--text); }
 .ptf-borne { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+/* Lot 4 (04/12/2026) : la fenêtre des documents du modèle (la liste ; l'analyse de planification et le planogramme de TF Buddy). */
+.cai-fen .confirm__box.ptf-docs { width: min(640px, 100%); }
+.ptf-docs .ptf-h4 { font-size: 13.5px; font-weight: 600; margin: 6px 0 0; }
+.ptf-docs .pdt-filtres { margin: 0; }
+.ptf-docs .cai-case { font-size: 12.5px; white-space: nowrap; }

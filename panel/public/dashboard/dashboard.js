@@ -37,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -216,7 +216,8 @@
     if (S.vue === 'assistant') { if (!IA.modeles) { iaModelesLire(); } rendre(); return; }
     // La réclamation fournisseur (téléphone) : la liste du magasin, et ce
     // qu'il faut pour en écrire une — produits, livraisons, motifs.
-    if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); lireAux(cleRCR(), cheminRCR(), force); rendre(); return; }
+    // Les références (livraisons, motifs) se lisent avec le compte du magasin : le cookie du jeton (5 min) est rafraîchi avant (lot 4, 04/12/2026).
+    if (S.vue === 'reclamation') { lireAux(cleRC(), cheminRC(), force); (window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({})).then(() => lireAux(cleRCR(), cheminRCR(), force)); rendre(); return; }
     // Production (03/12/2026) : au bureau, l'application /production lit elle-même ; « ↻ Relire » la recharge. Le plan
     // d'avant (production/plan) ne se lit plus que pour l'écran intégré au cockpit (?embed=1).
     if (S.vue === 'production') { if (EMBED) { lireAux(clePP(), cheminPP(), force); } else if (pfTfb()) { if (force && window.DashProdTfb) { window.DashProdTfb.relire(); } } else if (force) { pfRelire(); } rendre(); return; }
@@ -2649,8 +2650,10 @@
       cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
         + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
     }
-    if (!ligne && !cout) { return ''; }
-    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${cout}</div></div>`;
+    // La première et la dernière vente de chaque vendeur (04/12/2026, lot 4, audit A confort 26) : une ligne, en gris.
+    const ven = (R.vendeurs || []).length ? `<div class="db-mini" style="margin-top:4px">Ventes : ${R.vendeurs.map(v => `${esc(v.nom)} ${esc(v.de || '—')} → ${esc(v.a || '—')}`).join(' · ')}</div>` : '';
+    if (!ligne && !cout && !ven) { return ''; }
+    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${ven}${cout}</div></div>`;
   }
   const opMin = h => { const p = String(h || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
   const opHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -5609,7 +5612,7 @@
     // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : ici, les sujets, la recherche, le relevé terrain.
     let h = `<div class="db-sec bm-outils"><span class="db-ong bm-choix">${[['top', 'Top 10 réseau'], ['cougnou', 'Cougnou'], ['galette', 'Galette des rois']].map(o => `<button data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}${S.bmF === 'produit' && S.bmP ? `<button class="on">${esc((bmProduits().find(x => String(x.id) === String(S.bmP)) || {}).nom || 'Produit')}</button>` : ''}</span>
       <span class="bm-cherche"><input type="search" placeholder="Aller chercher un produit…" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span>
-      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button>' : ''}</div>`;
+      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button><button class="db-btn" data-bmprix="1">Prix comparés</button>' : ''}</div>`;
     if (S.bmMsg) { h += `<div class="db-alerte bm-msg">${S.bmMsg}</div>`; }
     if (S.bmForm) { h += bmFormulaire(); }
     if (S.err[k] && !D) { return h + `<div class="db-err">Concurrence : ${esc(S.err[k])}</div>`; }
@@ -5716,6 +5719,8 @@
         <label>Promo (€)<input data-bmc="promo" inputmode="decimal" value="${esc(F.promo || '')}"></label>
         <label>Taille<input data-bmc="taille" inputmode="decimal" value="${esc(F.taille || '')}"></label>
         <label>Unité<select data-bmc="unite">${[['g', 'g'], ['kg', 'kg'], ['cm', 'cm (Ø)'], ['piece', 'pièce']].map(u => `<option value="${u[0]}" ${F.unite === u[0] ? 'selected' : ''}>${u[1]}</option>`).join('')}</select></label>
+        <label>Qualité (0 à 10)<input data-bmc="qualite" inputmode="numeric" maxlength="2" value="${esc(F.qualite || '')}" placeholder="—"></label>
+        <label class="lg">Note<input data-bmc="notes" maxlength="200" value="${esc(F.notes || '')}" placeholder="facultative : fraîcheur, présentation…"></label>
       </div><div class="bm-act"><button class="db-btn on" data-bmenv="1" ${S.bmEnvoi ? 'disabled' : ''}>${S.bmEnvoi ? 'Envoi…' : 'Poser le relevé'}</button></div></div>`;
   }
   function bmLireForm() {
@@ -5746,14 +5751,19 @@
     // Gérer les concurrents, corriger un prix relevé (04/12/2026, audit E : concurrents.js, dans TF Buddy) ; l'écran relit après.
     const bmApres = () => lireAux(cleBM(), cheminBM() + '&rafraichir=1', true);
     $.querySelectorAll('[data-bmgerer]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, apres: bmApres })));
+    $.querySelectorAll('[data-bmprix]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, vue: 'prix', apres: bmApres })));
     $.querySelectorAll('[data-bmcorr]').forEach(b => b.addEventListener('click', () => { const [o, i] = b.dataset.bmcorr.split(':').map(Number); window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, observation: o, element: i, apres: bmApres }); }));
     $.querySelectorAll('[data-bmferme]').forEach(b => b.addEventListener('click', () => { S.bmForm = null; rendre(); }));
     $.querySelectorAll('[data-bmc]').forEach(el => el.addEventListener('change', bmLireForm));
     $.querySelectorAll('[data-bmenv]').forEach(b => b.addEventListener('click', () => {
       bmLireForm(); const F = S.bmForm || {};
-      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, produitId: F.pid ? +F.pid : (($.querySelector('[data-bmc="pid"]') || {}).value || null) };
+      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, qualite: F.qualite || null, notes: F.notes || '', produitId: F.pid ? +F.pid : (($.querySelector('[data-bmc="pid"]') || {}).value || null) };
       if (F.cid) { corps.concurrentId = +F.cid; } else { corps.concurrent = { nom: F.cnom, type: F.ctype, cp: F.ccp || '' }; }
       if (!corps.nom || !(+String(corps.prix).replace(',', '.') > 0) || (!F.cid && !F.cnom)) { S.bmMsg = 'Indiquez le concurrent, le produit vu et son prix.'; rendre(); return; }
+      // Le lot 4 de la reprise (04/12/2026, audit E, confort 11) : la promo jamais au-dessus du prix, la qualité de 0 à 10, comme le panel.
+      const nb = v => +String(v).replace(',', '.'), qv = corps.qualite == null ? null : nb(corps.qualite);
+      if (corps.promo && !(nb(corps.promo) > 0 && nb(corps.promo) <= nb(corps.prix))) { S.bmMsg = 'Le prix promo : plus grand que 0 et pas plus que le prix.'; rendre(); return; }
+      if (qv != null && !(Number.isInteger(qv) && qv >= 0 && qv <= 10)) { S.bmMsg = 'La qualité : un nombre entier de 0 à 10.'; rendre(); return; }
       S.bmEnvoi = true; rendre();
       ecrire('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
         .catch(e => { S.bmMsg = '<span class="ko">Relevé refusé : ' + esc(e.message) + '</span>'; })
@@ -8081,7 +8091,7 @@
     if (!p) { return; }
     if (!window.DashRapports) { p.innerHTML = '<div class="db-err">Le module Rapports n’a pas été chargé.</div>'; return; }
     const i = S.intention; S.intention = null;
-    const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i,
+    const el = window.DashRapports.racine(S.shop, { apiBase: API, onglet: S.rptOng, intention: i, aller: allerVers,
       onOnglet: o => { if (S.vue === 'rapports' && S.rptOng !== o) { S.rptOng = o; urlMaj(); } } });
     p.replaceWith(el);
   }
@@ -8340,7 +8350,7 @@
         { k: 'rg-matieres', ic: 'modele', nom: 'Commande de matières', desc: 'l’e-mail d’une commande au fournisseur', aller: ['reglages', { onglet: 'modeles', modele: 'material_order' }] },
         { k: 'rg-relances', ic: 'modele', nom: 'Relances', desc: 'les rappels de paiement, aimable et ferme', aller: ['reglages', { onglet: 'modeles', modele: 'soft_payment_reminder' }] }]],
       ['Compte', [
-        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
+        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées et celles du magasin, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
         { k: 'rg-abonnement', ic: 'carte', nom: 'Abonnement', desc: 'la licence TF Buddy du magasin, ses factures', aller: ['reglages', { onglet: 'abonnement' }] }]],
       ['Cet appareil', [
         { k: 'alertes', ic: 'cloche', nom: 'Alertes de stock', desc: alerteKo ? (S.pushMotif || 'indisponibles sur cet appareil') : 'une notification quand une référence passe sous son minimum',
@@ -9245,7 +9255,7 @@
   }
   /* ── Onglet « Recette & marge » (demande du 08/10/2026) ─────────────────────────────────────────
    * La pièce : prix encaissé, coût de recette et marge viennent de la ligne cliquée (ce que les tickets ont
-   * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (copie locale du panel) ; la
+   * gravé) ; la recette ligne par ligne vient de /analyse/produits/recette (l’API de TF Buddy, 04/12/2026) ; la
    * catégorie et le magasin du jour des stats déjà lues ; le prix réseau de la fiche ; les seuils du P&L. */
   /* « Adapter mon prix de vente » (21/11/2026) : le prix testé devient le prix de vente du magasin dans TF Buddy.
    * Un clic lit le plan (POST /analyse/produits/prix, apercu) : le prix testé est hors TVA, TF Buddy porte le prix TTC ;
@@ -9378,7 +9388,7 @@
     if (errR && !R) { rec = `<div class="fi-msg">Lecture impossible : ${esc(errR)}</div>`; }
     else if (!R) { rec = '<div class="fi-msg"><div class="db-sk" style="width:70%;margin:6px 0"></div><div class="db-sk" style="width:90%;height:120px;margin:10px 0"></div></div>'; }
     else if (R.indispo || R.sansRecette) { rec = `<div class="fi-msg">${esc(R.motif || 'recette indisponible')}${mat != null ? ` · le coût de recette de la pièce, ${fPt(mat)}, reste connu par les tickets.` : ''}</div>`; }
-    else if (!lignes.length) { rec = `<div class="fi-msg">La recette « ${esc(R.recette && R.recette.nom ? R.recette.nom : '')} » n’a pas de ligne lisible dans la copie locale.</div>`; }
+    else if (!lignes.length) { rec = `<div class="fi-msg">La recette « ${esc(R.recette && R.recette.nom ? R.recette.nom : '')} » n’a pas de ligne lisible dans TF Buddy.</div>`; }
     else {
       const fQ = l => l.qte == null ? '—' : nf(l.qte, Number.isInteger(+l.qte) ? 0 : (l.qte >= 10 ? 1 : 2)) + (l.unite ? ' ' + esc(l.unite) : '');
       rec = `<table class="fi-rtab"><thead><tr><th>Ingrédient</th><th>Quantité</th><th>Coût</th><th class="p">Part du coût</th></tr></thead><tbody>
@@ -9411,7 +9421,7 @@
       const enCours = !!S.enCours[cleMat(l.id)], luLe = M.lu && M.lu.magasin ? new Date(M.lu.magasin) : null;
       const id = `<div class="fi-rdh"><span><b>${esc(M.nom)}</b>${M.cat ? ' · ' + esc(M.cat) : ''} · prix nets par ${esc(par)}${M.tva != null ? ' · TVA ' + nf(M.tva, 0) + ' %' : ''}${M.sourceCentrale ? ' · achat à la centrale' : (M.sourceType === 'OPEN' ? ' · achat libre' : '')}</span>
         <span class="fi-rdlu">${enCours ? 'relecture du panel…' : (luLe && !isNaN(luLe) ? 'panel lu à ' + String(luLe.getHours()).padStart(2, '0') + ':' + String(luLe.getMinutes()).padStart(2, '0') : '')} <button type="button" class="fi-rlien" data-fmatrelire="${esc(l.id)}"${enCours ? ' disabled' : ''} title="relire l’API du panel maintenant (ce magasin est relu toutes les ${M.lu && M.lu.minutesMagasin ? M.lu.minutesMagasin : 10} minutes, le réseau et les fournisseurs toutes les 24 h)">Relire</button></span></div>`;
-      // La recette ci-dessus a été chiffrée avec la copie locale du panel : quand l'API dit un autre prix, on le dit.
+      // La recette ci-dessus a été chiffrée au prix lu par l'API (relu passée la minute) : quand la fiche de la matière dit un autre prix, on le dit.
       const copie = l.prixUnite != null && M.facteur ? l.prixUnite * M.facteur : null;
       const note = copie != null && mag.prix != null && Math.abs(copie - mag.prix) / mag.prix > 0.01
         ? `<div class="fi-rdnote">La recette ci-dessus a été chiffrée à <b>${fPu(copie)}</b>${l.prixSource && l.prixSource !== 'magasin' ? ' (prix d’un autre magasin)' : ''} ; l’API du panel dit maintenant <b>${fPu(mag.prix)}</b> pour ce magasin : rouvrez le produit pour la recalculer.</div>`

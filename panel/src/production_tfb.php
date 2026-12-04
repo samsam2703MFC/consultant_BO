@@ -43,7 +43,16 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/production/suggestions?shop=&date=&ids=    les ventes des six semaines et la proposition, par produit
  *   GET  /dashboard/production/retours?shop=&date=             le rapprochement du jour et les ventes à reprendre
  *   GET  /dashboard/production/document?shop=&type=liste&date=&jours=&durees=&obligatoire=   la liste de production (PDF)
+ *   GET  /dashboard/production/document?shop=&type=planification&du=&au=&jours=   l'analyse de planification (PDF de TF Buddy)
+ *   GET  /dashboard/production/document?shop=&type=planogramme&du=&au=             le planogramme brut (CSV de TF Buddy)
+ *   GET  /dashboard/production/ventes?shop=&date=&curseur=     les ventes à reprendre au-delà des cent premières
  *   GET  /dashboard/production/registre?shop=&date=[&curseur=]  le registre du jour : cuissons, réceptions, journal
+ *
+ * Lot 4 (04/12/2026, le confort de l'audit C) : Retours cherche un produit (nom, code, #numéro), montre « avec activité »
+ * par défaut ou tout, le code du produit et l'heure du comptage en cuisine, et lit les ventes au-delà de cent ; le PDF du
+ * modèle se règle dans une fenêtre (jours, durées de vie, obligatoires), avec l'analyse de planification et le planogramme
+ * de TF Buddy. Pas repris : l'aperçu de la première fournée et les fours de TF Buddy (le plan de TF Buddy, écarté : second
+ * moteur à côté de celui du cockpit), ni l'écran de l'analyse de planification (le Modèle montre déjà six semaines de ventes).
  *   POST /dashboard/production/{modele|approuver|retour}
  *   POST /dashboard/production/{reception|correction|affectation|ventes}  {date, cle, …}  le registre du jour
  */
@@ -219,12 +228,17 @@ function ptfLigne(array $l, ?array $avant): array
     $ecart = ptfQ($l['difference'] ?? null) ?? ($compte !== null && $attendu !== null ? round($compte - $attendu, 4) : null);
     $manque = $compte === null || $attendu === null || ptfQ($l['current_quantity'] ?? null) === null || array_intersect($al, PTF_MANQUES) !== [];
     $etat = !empty($l['requires_recount']) ? 'recompter' : ($manque ? 'manque' : ($ecart !== null && abs($ecart) > 0.00005 ? 'ecart' : 'ok'));
+    // Lot 4 : « avec activité », la vue par défaut du panel (production-reconciliation.js) — une production, une vente, un
+    // remboursement, ou une vente qu'aucun produit ne reprend ; le code du produit (sku) ; l'heure du comptage en cuisine.
+    $activite = array_intersect($al, ['unmapped_sale', 'unmapped_portion']) !== [];
+    foreach (['production_quantity', 'sold_quantity', 'gross_sold_quantity', 'refunded_quantity'] as $k) { if (abs((float) (ptfQ($l[$k] ?? null) ?? 0.0)) > 0.00005) { $activite = true; } }
     return ['id' => (int) ($l['product_id'] ?? 0), 'nom' => pclTexte($l['name'] ?? '') ?: 'produit n° ' . (int) ($l['product_id'] ?? 0),
+        'sku' => mb_substr(pclTexte((string) ($l['sku'] ?? '')), 0, 40) ?: null, 'activite' => $activite,
         'unite' => pclTexte($l['unit'] ?? '') ?: null, 'ouverture' => ptfQ($l['opening_quantity'] ?? null), 'production' => ptfQ($l['production_quantity'] ?? null),
         'autres' => ptfQ($l['other_quantity'] ?? null), 'vendus' => ptfQ($l['sold_quantity'] ?? null), 'vendusBruts' => ptfQ($l['gross_sold_quantity'] ?? null),
         'rembourses' => ptfQ($l['refunded_quantity'] ?? null), 'retournes' => ptfQ($l['returned_quantity'] ?? null), 'avantOuverture' => ptfQ($l['before_opening_quantity'] ?? null),
         'attendu' => $attendu, 'compte' => $compte, 'stock' => ptfQ($l['current_quantity'] ?? null), 'ajustement' => ptfQ($l['adjustment_quantity'] ?? null),
-        'apres' => ptfQ($l['subsequent_quantity'] ?? null) ?? 0.0, 'ecart' => $ecart, 'compteA' => ptfLocal($l['counted_at_utc'] ?? null),
+        'apres' => ptfQ($l['subsequent_quantity'] ?? null) ?? 0.0, 'ecart' => $ecart, 'compteA' => ptfLocal($l['kitchen_counted_at_utc'] ?? null) ?? ptfLocal($l['counted_at_utc'] ?? null),
         'recompter' => !empty($l['requires_recount']), 'peutRecompter' => !empty($l['can_recount_now']),
         'alertes' => array_map(static fn ($c) => PTF_ALERTES[$c] ?? 'vérification requise', $al), 'etat' => $etat,
         'confirmeAvant' => $avant !== null ? ptfQ($avant['confirmed_quantity'] ?? null) : null, 'raisonAvant' => $avant !== null ? (pclTexte($avant['reason'] ?? '') ?: null) : null,
@@ -248,7 +262,7 @@ function ptfRapprochementLu(int $shop, string $date, $brut = null, ?array $rep =
     $pilote = !array_key_exists('pilot_enabled', $o) || !empty($o['pilot_enabled']);
     $par = $ap !== null ? (is_array($ap['approved_by'] ?? null) ? (pclTexte($ap['approved_by']['name'] ?? '') ?: (isset($ap['approved_by']['id']) ? 'n° ' . (int) $ap['approved_by']['id'] : null)) : (pclTexte($ap['approved_by'] ?? '') ?: null)) : null;
     $alertes = array_values(array_map(static fn ($c) => PTF_ALERTES[$c] ?? 'vérification requise', array_filter((array) ($o['warnings'] ?? []), static fn ($c) => is_string($c) && $c !== 'empty_day')));
-    $res = ['n' => count($L), 'ecarts' => 0, 'manques' => 0, 'recompter' => 0, 'ok' => 0];
+    $res = ['n' => count($L), 'ecarts' => 0, 'manques' => 0, 'recompter' => 0, 'ok' => 0, 'actifs' => count(array_filter($L, static fn ($l) => $l['activite']))];
     foreach ($L as $l) { $res[['recompter' => 'recompter', 'manque' => 'manques', 'ecart' => 'ecarts', 'ok' => 'ok'][$l['etat']]]++; }
     return [['date' => achDate($o['date'] ?? '') ?? $date, 'version' => pclTexte($o['version'] ?? ''), 'statut' => $pilote ? $statut : 'disabled',
         'statutTexte' => PTF_ETATS[$pilote ? $statut : 'disabled'] ?? 'à rapprocher', 'pilote' => $pilote, 'peutValider' => $pilote && !empty($o['can_approve']),
@@ -442,19 +456,47 @@ function ep_production_retours(int $shop): array
     [$R, $rep] = ptfRapprochementLu($shop, $date, $D['r'], $D['r'] === null ? null : ['code' => 200]);
     if ($R === null && $D['r'] === null) { [$R, $rep] = ptfRapprochementLu($shop, $date); }
     if ($R === null) { return achIllisible($rep ?? ['code' => 502, 'corps' => null, 'refus' => false], 'le rapprochement du jour'); }
+    [$V, $suite] = ptfVentesDe($shop, $date, $R, $D['v']);
+    return ['ok' => true] + $R + ['ventes' => $V, 'ventesSuite' => $suite, 'magasin' => caiMagasin()];
+}
+
+/**
+ * Une page des ventes à reprendre (`physical-returns/sales`) : [ventes | null, curseur de la page suivante | null]. Les
+ * noms viennent du rapprochement, sinon du modèle de la semaine. Une réponse d'un autre magasin n'est pas lue.
+ */
+function ptfVentesDe(int $shop, string $date, array $R, $brut): array
+{
+    $vo = ptfObjet($brut, 'sales');
+    if ($vo === null || (isset($vo['shop_id']) && (int) $vo['shop_id'] !== $shop)) { return [null, null]; }
     $noms = [];
     foreach ($R['lignes'] as $l) { $noms[$l['id']] = $l['nom']; }
-    $V = null;
-    $vo = ptfObjet($D['v'], 'sales');
     // Le nom d'un produit vendu qui n'est pas au rapprochement : celui du modèle de la semaine.
-    if ($vo !== null && array_filter((array) $vo['sales'], static fn ($s) => is_array($s) && !isset($noms[(int) ($s['id_product'] ?? 0)])) !== []) {
+    if (array_filter((array) $vo['sales'], static fn ($s) => is_array($s) && !isset($noms[(int) ($s['id_product'] ?? 0)])) !== []) {
         [$M] = ptfModeleLu($shop, $date);
         foreach ($M['produits'] ?? [] as $p) { $noms[$p['id']] = $noms[$p['id']] ?? $p['nom']; }
     }
-    if ($vo !== null && (!isset($vo['shop_id']) || (int) $vo['shop_id'] === $shop)) {
-        $V = array_values(array_filter(array_map(static fn ($s) => is_array($s) ? ptfVente($s, $noms) : null, (array) $vo['sales'])));
-    }
-    return ['ok' => true] + $R + ['ventes' => $V, 'ventesSuite' => $vo !== null && !empty($vo['next_cursor']), 'magasin' => caiMagasin()];
+    $V = array_values(array_filter(array_map(static fn ($s) => is_array($s) ? ptfVente($s, $noms) : null, (array) $vo['sales'])));
+    $c = is_scalar($vo['next_cursor'] ?? null) ? (string) $vo['next_cursor'] : '';
+    return [$V, preg_match('/^[A-Za-z0-9_=.:+\/-]{1,300}$/', $c) ? $c : null];
+}
+
+/**
+ * GET /dashboard/production/ventes?date=&curseur= — les ventes à reprendre au-delà des cent premières (lot 4 : le curseur
+ * `next_cursor` de TF Buddy, comme le panel), page après page.
+ */
+function ep_production_ventes(int $shop): array
+{
+    $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
+    $cur = (string) ($_GET['curseur'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9_=.:+\/-]{1,300}$/', $cur)) { http_response_code(400); return ['error' => 'curseur manquant']; }
+    $D = achParallele([
+        'r' => '/shops/' . $shop . '/production-reconciliation?date=' . $date,
+        'v' => '/panel/shops/' . $shop . '/production/physical-returns/sales?' . http_build_query(['date' => $date, 'limit' => 100, 'cursor' => $cur]),
+    ], 40);
+    [$R] = ptfRapprochementLu($shop, $date, $D['r'], $D['r'] === null ? null : ['code' => 200]);
+    [$V, $suite] = ptfVentesDe($shop, $date, $R ?? ['lignes' => []], $D['v']);
+    if ($V === null) { return achIllisible(['code' => 502, 'corps' => null, 'refus' => false], 'les ventes suivantes'); }
+    return ['ok' => true, 'date' => $date, 'ventes' => $V, 'suite' => $suite];
 }
 
 /* ── Le document ────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -466,9 +508,11 @@ function ep_production_document(): void
         http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); exit;
     };
     $shop = achShop();
-    if ($shop <= 0 || ($_GET['type'] ?? 'liste') !== 'liste') { $json(400, 'document inconnu'); }
+    $type = (string) ($_GET['type'] ?? 'liste');
+    if ($shop <= 0 || !in_array($type, ['liste', 'planification', 'planogramme'], true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
+    if ($type !== 'liste') { ptfDocumentTfb($shop, $type, $json); }
     $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
     $jours = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_GET['jours'] ?? '1,2,3,4,5,6,7'))), static fn ($x) => $x >= 1 && $x <= 7)));
     sort($jours);
@@ -486,6 +530,33 @@ function ep_production_document(): void
     $html = ptfDocListe($M, $m, $jours, $durees, $oblig);
     $fichier = dmFichier('Liste-de-production', dmCourt($m), 'semaine-du-' . $M['semaine'][0]);
     dmSortie($html, $fichier, dmPied($m, 'Liste de production', 'fr'), 'fr', count($jours) > 4);
+}
+
+/**
+ * Les documents de TF Buddy sur une période (lot 4), tels quels : l'analyse de planification par produit (PDF,
+ * `/shops/{s}/reports/sales/production-planning/products/pdf`, les jours de la semaine choisis) et le planogramme brut
+ * (CSV, `/shops/{s}/production/raw-planogram/csv`). La période : du ≤ au ≤ aujourd'hui, 366 jours au plus ; par défaut les
+ * sept derniers jours (le panel). Puis exit.
+ */
+function ptfDocumentTfb(int $shop, string $type, callable $json): void
+{
+    $auj = date('Y-m-d');
+    $au = achDate($_GET['au'] ?? '') ?? $auj;
+    $du = achDate($_GET['du'] ?? '') ?? (new DateTimeImmutable($au))->modify('-6 days')->format('Y-m-d');
+    if ($du > $au) { [$du, $au] = [$au, $du]; }
+    if ($au > $auj) { $au = $auj; }
+    if ($du > $au) { $du = $au; }
+    if ((new DateTimeImmutable($du))->diff(new DateTimeImmutable($au))->days > 366) { $json(400, 'une période d’un an au plus'); }
+    if ($type === 'planogramme') {
+        [$code, $raw] = achBinaire('/shops/' . $shop . '/production/raw-planogram/csv?' . http_build_query(['date_from' => $du, 'date_to' => $au]));
+        if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : ($code === 401 || $code === 403 ? 403 : 502), 'TF Buddy ne rend pas le planogramme (HTTP ' . $code . ').'); }
+        dmCsvSortie($raw, 'Planogramme_' . $du . '_' . $au);
+    }
+    $jours = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_GET['jours'] ?? '1,2,3,4,5,6,7'))), static fn ($x) => $x >= 1 && $x <= 7)));
+    sort($jours);
+    if ($jours === []) { $jours = range(1, 7); }
+    dmOriginal('/shops/' . $shop . '/reports/sales/production-planning/products/pdf?' . http_build_query(['date_from' => $du, 'date_to' => $au, 'week_days' => implode(',', $jours)]),
+        'Analyse-de-planification_' . $du . '_' . $au);
 }
 
 /** La liste de production d'une semaine : par catégorie, la quantité de chaque jour choisi (l'exception d'un événement d'abord). */
@@ -675,6 +746,15 @@ function wr_production(string $action): array
             if (isset($w['shop_id']) && (int) $w['shop_id'] !== $shop) { return achEchec(['code' => 502, 'corps' => null, 'refus' => false], 'la lecture du suivi du jour'); }
             $s = null;
             foreach ((array) ($w['physical_return_sales']['sales'] ?? []) as $x) { if (is_array($x) && (string) ($x['sale_movement_id'] ?? '') === $vente) { $s = $x; } }
+            // Une vente au-delà de la première page (lot 4) : relue page après page, au curseur de TF Buddy.
+            $cur = is_scalar($w['physical_return_sales']['next_cursor'] ?? null) ? (string) $w['physical_return_sales']['next_cursor'] : '';
+            for ($i = 0; $s === null && $i < 20 && preg_match('/^[A-Za-z0-9_=.:+\/-]{1,300}$/', $cur); $i++) {
+                [$dv] = achLire('/panel/shops/' . $shop . '/production/physical-returns/sales?' . http_build_query(['date' => $date, 'limit' => 100, 'cursor' => $cur]), 30);
+                $vo = ptfObjet($dv, 'sales');
+                if ($vo === null || (isset($vo['shop_id']) && (int) $vo['shop_id'] !== $shop)) { break; }
+                foreach ((array) $vo['sales'] as $x) { if (is_array($x) && (string) ($x['sale_movement_id'] ?? '') === $vente) { $s = $x; } }
+                $cur = is_scalar($vo['next_cursor'] ?? null) ? (string) $vo['next_cursor'] : '';
+            }
             if ($s === null) { return caiPasAMoi('Cette vente n’est pas (ou plus) à reprendre ce jour : relisez.'); }
             $reste = ptfQ($s['remaining_quantity'] ?? null) ?? 0.0;
             if ($q > $reste + 0.00005) { return $mal('au plus ' . ptfEnvoi($reste) . ' : le reste de cette vente'); }
@@ -832,11 +912,11 @@ function ptfEcrire(int $shop, string $quoi, string $methode, string $chemin, arr
 function ptfRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/production/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/production/(modele|suggestions|retours|registre)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/production/(modele|suggestions|retours|ventes|registre)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) { 'modele' => ep_production_modele($shop), 'suggestions' => ep_production_suggestions($shop), 'retours' => ep_production_retours($shop),
-            'registre' => ep_production_registre($shop) };
+            'ventes' => ep_production_ventes($shop), 'registre' => ep_production_registre($shop) };
     }
     if ($method === 'POST' && preg_match('#^/dashboard/production/(modele|approuver|retour|reception|correction|affectation|ventes)$#', $path, $m)) { return wr_production($m[1]); }
     http_response_code(404);

@@ -492,3 +492,19 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-in, .pcl-in-n { width: 100%; font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .pcl-in-n { width: 84px; text-align: right; }
 .pcl-in-code { width: 92px; font-family: var(--font-mono, monospace); letter-spacing: 0.08em; }
+
+/* Lot 4 de la reprise (le confort, 04/12/2026) : le tri des colonnes (un bouton nu, la colonne triée en encre), le CA en
+   liste, une commande ouverte sous sa ligne, le classement dans « Profil commercial », la tendance du graphique. */
+.pcl-tri { all: unset; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
+.pcl-tri:hover, .pcl-tri.is-on { color: var(--ink); }
+.pcl-tri:focus-visible { outline: 2px solid var(--focus, #8D1D2C); outline-offset: 2px; border-radius: 3px; }
+.pcl-sel { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: 12px 'Gotham', system-ui, sans-serif; color: var(--ink); background: #fff; letter-spacing: normal; text-transform: none; }
+.pcl-cmd-det > td { background: var(--table-head); padding: 8px 10px !important; }
+.pcl-cmd-det .pcl-cmd-l td { border-top: 1px solid var(--row-line); }
+.pcl-cmd-tot { text-align: right; font-size: 12px; padding-top: 4px; color: var(--ink); }
+.pcl-at { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.pcl-at > span:first-child { width: 100%; font-size: 12px; color: var(--muted); }
+.pcl-barres { position: relative; }
+.pcl-tend { position: absolute; left: 4px; top: 0; width: calc(100% - 8px); height: 100%; pointer-events: none; overflow: visible; }
+.pcl-tend line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; opacity: 0.75; }
+.pcl-leg i.pcl-leg-t { width: 14px; height: 0; border-radius: 0; border-top: 1.5px dashed var(--ink); opacity: 0.75; }

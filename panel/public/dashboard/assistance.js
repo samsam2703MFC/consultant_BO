@@ -41,7 +41,7 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'demandes', onOnglet: null, onEnvoi: null, D: {}, err: {}, lit: {}, msg: null,
     vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
+    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -321,10 +321,17 @@
   function pageReunions() {
     const [D, x] = pret('reunions', 'les réunions');
     if (!D) { return tete() + x; }
-    const av = D.avenir.length ? `<div class="ast-reus">${D.avenir.map(reunion).join('')}</div>` : attente('Aucune réunion à venir : celles que le siège planifie apparaîtront ici.');
-    const pa = D.passees.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th class="num">Date</th><th>Réunion</th><th>Type</th><th></th></tr></thead><tbody>${D.passees.map(r => `<tr><td class="num ast-nw">${esc(date(r.date))}${r.heure ? ' · ' + esc(r.heure.replace(':', ' h ')) : ''}</td><td>${esc(r.titre)}</td><td>${esc(r.typeNom)}</td><td>${r.annulee ? '<span class="cai-faible">Annulée</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>` : attente('Aucune réunion passée.');
+    // Toutes / de groupe / individuelles, avec leur nombre (04/12/2026, lot 4, confort 10 ; les cartes-filtres du panel),
+    // dans la barre, seulement quand les deux sortes existent ; le filtre vaut pour les réunions à venir et passées.
+    const T = D.avenir.concat(D.passees), n = k => T.filter(r => r.type === k).length;
+    const mt = n('group') && n('individual') ? st.f.mtype : '';
+    const garde = r => !mt || r.type === mt;
+    const Av = D.avenir.filter(garde), Pa = D.passees.filter(garde);
+    const outils = n('group') && n('individual') ? seg('Type de réunion', 'mfiltre', mt, [['', 'Toutes', T.length], ['group', 'De groupe', n('group')], ['individual', 'Individuelles', n('individual')]]) : '';
+    const av = Av.length ? `<div class="ast-reus">${Av.map(reunion).join('')}</div>` : attente(mt ? 'Aucune réunion de ce type à venir.' : 'Aucune réunion à venir : celles que le siège planifie apparaîtront ici.');
+    const pa = Pa.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th class="num">Date</th><th>Réunion</th><th>Type</th><th></th></tr></thead><tbody>${Pa.map(r => `<tr><td class="num ast-nw">${esc(date(r.date))}${r.heure ? ' · ' + esc(r.heure.replace(':', ' h ')) : ''}</td><td>${esc(r.titre)}</td><td>${esc(r.typeNom)}</td><td>${r.annulee ? '<span class="cai-faible">Annulée</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>` : attente('Aucune réunion passée.');
     const note = D.compte === 'cockpit' ? '<p class="cai-aide ast-note">Lu avec le compte du cockpit.</p>' : '';
-    return tete() + note + `<h2 class="ast-h2 ast-sec">À venir</h2>${av}<h2 class="ast-h2 ast-sec">Passées</h2>${pa}`;
+    return tete(outils) + note + `<h2 class="ast-h2 ast-sec">À venir</h2>${av}<h2 class="ast-h2 ast-sec">Passées</h2>${pa}`;
   }
 
   /* ── Base de connaissance ───────────────────────────────────────────────────────────────────── */
@@ -496,6 +503,7 @@
       case 'filtre': st.f.statut = v; rendre(); break;
       case 'rfiltre': st.f.rstatut = v; rendre(); break;
       case 'cfiltre': st.f.cdom = v; rendre(); break;
+      case 'mfiltre': st.f.mtype = v; rendre(); break;
       case 'nouvelle': nouvelle(''); break;
       case 'demander': nouvelle(v); break;
       case 'liste': st.vue.demandes = 'liste'; st.fiche.demandes = null; st.msg = null; rendre(); lire('demandes', false); break;
@@ -541,7 +549,7 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.onEnvoi = o.onEnvoi || st.onEnvoi;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
+          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
         st.el = document.createElement('div'); st.el.className = 'ast-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', entree); st.el.addEventListener('input', entree);
       }

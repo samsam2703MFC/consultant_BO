@@ -122,6 +122,15 @@ verifie('plus de trois décimales : refusé', str_contains((string) caiCorrectio
 verifie('une décimale de plus qu’il n’en reste : refusée', caiCorrectionItems($E, [501 => 2.001])[1] !== null);
 verifie('une ligne d’un autre ticket', caiCorrectionItems($E, [999 => 1])[1] !== null);
 verifie('rien à rendre', caiCorrectionItems($E, [501 => 0])[1] !== null);
+// Payé ou offert, au choix du magasin (04/12/2026, lot 4, audit A confort 15).
+[$I, $err] = caiCorrectionItems($E, [502 => 1], [502 => 1]);
+verifie('lot 4 : l’unité offerte rendue (0 €), à la demande', $err === null && $I[0]['return_allocation'] === ['paid' => 0, 'gift' => 1] && caiValeur($E, $I) === 0.0, json_encode([$I, $err]));
+[$I, $err] = caiCorrectionItems($E, [502 => 2], [502 => 0]);
+verifie('lot 4 : zéro offerte, deux payées : plus qu’il n’en reste de payées, refusé', $err !== null && str_contains($err, 'payé'), (string) $err);
+[$I, $err] = caiCorrectionItems($E, [502 => 1], [502 => 5]);
+verifie('lot 4 : les offertes bornées à la quantité rendue', $err === null && $I[0]['return_allocation'] === ['paid' => 0, 'gift' => 1]);
+[$I, $err] = caiCorrectionItems($E, [502 => 2], []);
+verifie('lot 4 : sans choix, les payées d’abord (comme avant)', $err === null && $I[0]['return_allocation'] === ['paid' => 1, 'gift' => 1]);
 
 echo "Corrections\n";
 $c = caiCorrection(['id' => 4, 'correction_number' => 'COR-3-2026-0014', 'created_at' => '2026-12-02 13:22:05', 'original_ticket_key' => 'k', 'original_insert_timestamp' => '2026-12-02 12:58:00',
@@ -133,6 +142,16 @@ $d = caiCorrectionDetail(['header' => ['id' => 4, 'correction_number' => 'COR', 
     'payment_snapshot' => ['original' => ['name' => 'Carte'], 'refund' => ['name' => 'Espèces']], 'totals' => ['gross_delta' => -5.2],
     'items' => [['product_name_snapshot' => 'Club', 'unit_gross_price_snapshot' => 6.2, 'original_quantity' => 2, 'quantity_corrected' => 1, 'gross_delta' => -5.2, 'return_allocation' => ['paid' => 1, 'gift' => 0]]],
     'events' => [['event_type' => 'CREATED', 'reason' => 'Sandwich tombé', 'created_at' => '2026-12-02 13:22:05'], ['event_type' => 'CANCELLED', 'reason' => 'Erreur', 'created_at' => '2026-12-02 14:00:00']]]);
+$d2 = caiCorrectionDetail(['header' => ['id' => 5, 'status' => 'CANCELLED', 'created_at' => '2026-12-02 13:22:05'], 'reason' => 'Mauvais produit', 'author' => ['name' => 'Nadia', 'email' => 'nadia@exemple.test'],
+    'disposition' => 'RETURN_TO_STOCK', 'totals' => ['gross_delta' => -5.2, 'tax_delta' => -0.29, 'net_delta' => -4.91, 'discount_delta' => -0.4],
+    'items' => [['product_name_snapshot' => 'Club', 'unit_gross_price_snapshot' => 6.2, 'item_tax_perc_snapshot' => 6, 'net_delta' => -4.91, 'rounding_adjustment' => 0.01, 'original_quantity' => 2, 'quantity_corrected' => 1, 'gross_delta' => -5.2]],
+    'cancellation' => ['cancelled_at' => '2026-12-02 14:00:00', 'cancelled_by_employee_name' => 'Sam', 'cancel_reason' => 'Erreur']]);
+verifie('lot 4 : le détail dit qui, le produit, HT, TVA, remise, arrondi et l’annulation', $d2['par'] === 'Nadia' && $d2['produit'] === 'RETURN_TO_STOCK' && $d2['net'] === 4.91 && $d2['remise'] === 0.4 && $d2['motif'] === 'Mauvais produit'
+    && $d2['lignes'][0]['tva'] === 6.0 && $d2['lignes'][0]['net'] === 4.91 && $d2['lignes'][0]['arrondi'] === 0.01 && $d2['annulee'] === ['le' => '2026-12-02 14:00', 'par' => 'Sam', 'motif' => 'Erreur'], json_encode($d2, JSON_UNESCAPED_UNICODE));
+verifie('lot 4 : l’e-mail de l’auteur ne sort pas', !str_contains(json_encode($d2), 'exemple.test'));
+verifie('lot 4 : une période libre, selon la vente', caiPeriodeCorrections(['du' => '2026-10-03', 'au' => '2026-11-20', 'selon' => 'vente'], '2026-12-04') === [null, '2026-10-03', '2026-11-20', 'vente']);
+verifie('lot 4 : un mois reste un mois', caiPeriodeCorrections(['mois' => '2026-11'], '2026-12-04') === ['2026-11', '2026-11-01', '2026-11-30', 'correction']);
+verifie('lot 4 : plus d’un an : refusé', caiPeriodeCorrections(['du' => '2025-01-01', 'au' => '2026-12-01'], '2026-12-04') === null);
 verifie('le détail : le motif est celui de la création', $d['motif'] === 'Sandwich tombé' && $d['statut'] === 'annulee' && $d['transaction'] === 12 && count($d['historique']) === 2 && $d['rendu'] === 'Espèces');
 
 echo "Contrôle\n";
@@ -148,6 +167,9 @@ verifie('payée autrement (espèces, puis carte)', $a['paiementDifferent'] && $a
 verifie('la comparaison des deux tickets', array_map(static fn ($l) => $l['nom'] . ':' . $l['diff'], $a['lignes']) === ['Au chocolat:plus', 'Brioche:moins', 'Café:autre', 'Club:pareil']);
 verifie('le même paiement n’est pas « différent »', !caiAlerte(array_merge($alerte, ['transaction_2_payment_type_id' => 1]))['paiementDifferent']);
 verifie('le drapeau mismatch de TF Buddy l’emporte', caiAlerte(array_merge($alerte, ['explanation' => ['payment' => ['mismatch' => false]]]))['paiementDifferent'] === false);
+$a2 = caiAlerte(array_merge($alerte, ['id_employee' => 57, 'detected_at' => '2026-12-02 18:04:11', 'explanation' => ['payment' => ['both_cash' => true, 'mismatch' => false]]]));
+verifie('lot 4 : le vendeur, la détection, les deux en espèces', $a2['idPar'] === 57 && $a2['detecteLe'] === '2026-12-02 18:04' && $a2['especes'] === true && $a['especes'] === false);
+verifie('lot 4 : le statut Ignorée est gardé', caiAlerte(array_merge($alerte, ['status' => 'ignored']))['statut'] === 'IGNORED');
 verifie('un statut inconnu : à vérifier', caiAlerte(array_merge($alerte, ['status' => 'X']))['statut'] === 'NEW');
 verifie('l’enveloppe data.data.alerts', count(caiAlertes(['success' => true, 'data' => ['data' => ['alerts' => [$alerte, $alerte]]]])) === 2 && count(caiAlertes(['data' => [$alerte]])) === 1);
 verifie('une période : par défaut aujourd’hui, remise dans l’ordre', caiPeriode('', '', '2026-12-03') === ['2026-12-03', '2026-12-03', 1] && caiPeriode('2026-12-03', '2026-12-01', '2026-12-03') === ['2026-12-01', '2026-12-03', 3]);
@@ -214,6 +236,10 @@ verifie('analyser : la période et la fenêtre', $env[0] === ['POST /panel/sales
 verifie('analyser : le résumé', $r['trouvees'] === 20 && $r['nouvelles'] === 7 && $r['dejaVues'] === 13 && $r['comparees'] === 900);
 [$r, $code] = ecrit('analyser', ['du' => '2026-09-01', 'au' => '2026-12-03']);
 verifie('analyser plus de 31 jours : refusé', $code === 400);
+[$r, $code, $env] = ecrit('analyser', ['du' => '2026-12-01', 'au' => '2026-12-03', 'fenetre' => 60]);
+verifie('lot 4 : une fenêtre de 60 minutes passe', $env[0][1]['window_minutes'] === 60, json_encode($env));
+[$r, $code, $env] = ecrit('analyser', ['du' => '2026-12-01', 'au' => '2026-12-03', 'fenetre' => 600]);
+verifie('lot 4 : au-delà de 60 minutes : 60', ($env[0][1]['window_minutes'] ?? null) === 60 || $code === 400, json_encode([$code, $env]));
 [$r, $code, $env] = ecrit('statut', ['id' => 7, 'statut' => 'false_positive']);
 verifie('classer une paire', $env[0] === ['PATCH /panel/sales-anomalies/7/status', ['status' => 'FALSE_POSITIVE']]);
 [$r, $code] = ecrit('statut', ['id' => 7, 'statut' => 'PEUT-ETRE']);
@@ -234,14 +260,19 @@ verifie('un coût complet (ou une API plus ancienne) : complet', caiCoutDe(['cos
 $K = caiCoutDe(['cost_complete' => false, 'cost_details' => ['line_count' => 3, 'known_line_count' => 2, 'unknown_line_count' => 1, 'issues' => [
     ['product_id' => 7, 'product_name' => '<img src=x onerror=alert(1)>Club', 'portion_type' => 'ONE_HALF', 'line_count' => 1, 'quantity' => 2, 'reason' => 'INCOMPLETE_SNAPSHOT',
      'configuration_errors' => ['RECIPE_NOT_CONFIGURED: recette 12'], 'missing_materials' => [['material_id' => 592, 'name' => 'Box']]]]]]);
-verifie('un coût incomplet : les lignes, chaque produit et ses raisons en clair', $K['complet'] === false && $K['lignes'] === 3 && $K['connues'] === 2 && $K['manquantes'] === 1 && $K['produits'][0]['portion'] === 'ONE_HALF'
+verifie('un coût incomplet : les lignes, chaque produit et ses raisons en clair', $K['complet'] === false && $K['lignes'] === 3 && $K['connues'] === 2 && $K['manquantes'] === 1 && $K['produits'][0]['portion'] === '1/2'
     && $K['produits'][0]['raisons'] === ['le coût enregistré à la vente est incomplet', 'la recette n’est pas configurée', 'la valeur de « Box » manque'], json_encode($K, JSON_UNESCAPED_UNICODE));
+verifie('lot 4 : les portions en clair', caiPortion('THREE_QUARTERS') === '3/4' && caiPortion('WHOLE') === 'entier' && caiPortion('WEIGHT') === 'au poids' && caiPortion('') === null && caiPortion('AUTRE') === 'AUTRE');
+verifie('lot 4 : vendeurs, première et dernière vente', caiVendeursDe([['display_name' => 'Zoé', 'first_sale_time' => '2026-12-02 09:12:00', 'last_sale_time' => '2026-12-02 15:40:00', 'total_receipt_value' => 900],
+    ['display_name' => 'Nadia', 'first_sale_time' => '07:31', 'last_sale_time' => '13:02']]) === [['nom' => 'Nadia', 'de' => '07:31', 'a' => '13:02'], ['nom' => 'Zoé', 'de' => '09:12', 'a' => '15:40']], json_encode(caiVendeursDe([['display_name' => 'Zoé', 'first_sale_time' => '2026-12-02 09:12:00', 'last_sale_time' => '2026-12-02 15:40:00'], ['display_name' => 'Nadia', 'first_sale_time' => '07:31', 'last_sale_time' => '13:02']]), JSON_UNESCAPED_UNICODE));
+verifie('lot 4 : sans vendeur lisible : rien', caiVendeursDe(null) === null && caiVendeursDe([]) === null);
 verifie('le nom d’un produit en texte (le HTML de TF Buddy ne passe pas tel quel)', !str_contains(json_encode($K), '<img'), json_encode($K['produits'][0]['produit']));
 $GLOBALS['rep']['GET /shops/3/statistics/sales/hourly-distribution/2026-12-02'] = [200, ['success' => true, 'data' => [['eat_in_qty' => 4, 'take_away_qty' => 9, 'delivery_qty' => 2]]]];
 $GLOBALS['rep']['GET /shops/3/statistics/daily-summary?date=2026-12-02'] = [200, ['success' => true, 'data' => ['income' => 400, 'cost_complete' => false, 'cost_details' => ['line_count' => 40, 'known_line_count' => 39, 'unknown_line_count' => 1, 'issues' => []]]]];
+$GLOBALS['rep']['GET /shops/3/statistics/sales/employees/2026-12-02'] = [200, ['success' => true, 'data' => [['display_name' => 'Nadia', 'first_sale_time' => '07:31:00', 'last_sale_time' => '13:02:00', 'money_per_hour' => 15]]]];
 $_GET = ['shop' => 3, 'date' => '2026-12-02'];
 $r = caiRoute('GET', '/dashboard/caisse/resume-jour');
-verifie('le résumé du jour : la route lit les deux, n’écrit rien', $r['ok'] && $r['service'] === ['surPlace' => 4, 'emporter' => 9, 'livraison' => 2] && $r['cout']['complet'] === false && $r['cout']['manquantes'] === 1 && $GLOBALS['envois'] === [], json_encode($r));
+verifie('le résumé du jour : la route lit les trois, n’écrit rien', $r['ok'] && $r['vendeurs'] === [['nom' => 'Nadia', 'de' => '07:31', 'a' => '13:02']] && !str_contains(json_encode($r), 'money_per_hour') && $r['service'] === ['surPlace' => 4, 'emporter' => 9, 'livraison' => 2] && $r['cout']['complet'] === false && $r['cout']['manquantes'] === 1 && $GLOBALS['envois'] === [], json_encode($r));
 $_GET = ['shop' => 3, 'date' => '2026-11-30'];
 $r = caiRoute('GET', '/dashboard/caisse/resume-jour');
 verifie('TF Buddy muet : ok false, sans erreur', $r['ok'] === false && $r['service'] === null && $r['cout'] === null);
