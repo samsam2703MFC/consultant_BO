@@ -37,6 +37,31 @@ const duel = (groupe, cat, libelle) => {
 }
 const DUELS = [duel('Viennoiserie'), duel(null), duel('Boulangerie', 'Pain', 'Pains')]
 
+
+// Novembre 2026 : les jours de la caisse (chiffres.json › novembre).
+const JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const JOURS_NL = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag']
+const novembre = () => {
+  const j = D.novembre.filter((x) => x.tickets > 0)
+  const total = j.reduce((a, x) => a + x.croissant, 0)
+  const m = j.reduce((a, x) => (x.croissant > a.croissant ? x : a))
+  const d = new Date(m.date + 'T12:00:00Z'), n = d.getUTCDate()
+  return { total, moy: Math.round(total / j.length), max: m.croissant, maxJourFr: JOURS_FR[d.getUTCDay()] + ' ' + n + ' novembre', maxJourNl: JOURS_NL[d.getUTCDay()] + ' ' + n + ' november' }
+}
+// « Créer un post » du franchisé, étape Texte & lien, avec l'outil de la variante et l'aperçu.
+const pagePost = (variante, titreOutil, outil, phrase) =>
+  '<div class="esp">' + rail(false, 'Créer un post') + '<main class="corps">'
+  + '<div><div class="legende-v">Maquette · variante ' + variante + '</div><h1>Créer un post</h1></div>'
+  + '<div class="card etapes">' + ['Modèle', 'Produit & offre', 'Texte & lien', 'Visuel', 'Date & publication'].map((t, i) => '<span class="etape ' + (i < 2 ? 'fait' : i === 2 ? 'cur' : '') + '"><span class="rond">' + (i < 2 ? '✓' : i + 1) + '</span>' + t + '</span>' + (i < 4 ? '<span class="trait' + (i < 2 ? ' fait' : '') + '"></span>' : '')).join('') + '</div>'
+  + '<div class="pub"><div class="gauche">'
+  + '<div class="card sec"><div class="sec-t">Votre phrase <span class="gris">sans lien, sans @ ni # · le réseau gère les liens et les comptes</span></div><div class="champ ok">' + phrase.replace(/^« | »$/g, '') + '</div></div>'
+  + '<div class="card sec outil"><div class="sec-t" style="color:var(--accent)">' + titreOutil + '</div>' + outil + '</div>'
+  + '<div class="card sec"><div class="sec-t">Lien du post</div><div class="puces"><span class="puce on">Le lien du modèle</span><span class="puce">Votre webshop</span><span class="puce">Pas de lien</span></div></div>'
+  + '</div><div class="card apercu"><div class="sec-t">Aperçu · charte du réseau</div><div class="post"><div class="h"><i></i>L’Atelier By · ' + D.boutique.nom + '</div>'
+  + '<div class="img"><img src="' + (D.produits.find((p) => p.id === 1610006) || {}).photo + '"></div>'
+  + '<div class="c"><b>latelierby</b> <span class="neuf">' + phrase.replace(/^« | »$/g, '') + '</span> <span class="gris">+ le texte du modèle du réseau</span></div></div></div></div>'
+  + '</main></div>'
+
 const ECRANS = {
   '1-avant-apres': () =>
     '<div class="planche"><div><div class="legende">Avant</div>' + rail(false, '') + '</div>'
@@ -70,6 +95,51 @@ const ECRANS = {
 
     + '<div class="pied">Les chiffres sont lus à la caisse (API TF Buddy) pour cette boutique seulement, au jour d’hier. Le chiffre d’affaires et le panier moyen n’y sont pas : ils ne se publient pas. « Créer un post » ouvre l’éditeur avec la phrase dans le texte.</div>'
     + '</main></div>',
+
+  // ---- Variantes du 04/12/2026 (Sam : « ça doit être dans le marketing, sous la forme d'une chat box ou list box où il
+  // demande le volume, ou d'un assistant qui lui demande s'il veut la moyenne, le max… quelle combinaison il veut ») ----
+  '3-a-conversation': () => pagePost('A — une conversation', 'Demandez un chiffre de votre boutique', (() => {
+    const N = novembre()
+    return '<div class="fil">'
+      + '<div class="bulle moi">Combien de croissants on a vendu en novembre ?</div>'
+      + '<div class="bulle lui"><span><span class="chiffre">' + nl(N.total) + '</span> croissants en novembre 2026 <span class="gris">· caisse de Halle, du 01 au 30.11</span></span>'
+      + '<div class="prop"><span class="phrase">« In november gingen er ' + nl(N.total) + ' croissants over de toonbank. »</span><span class="lien">Utiliser</span></div>'
+      + '<div class="prop"><span class="phrase">« ' + nl(N.total) + ' croissants in één maand. »</span><span class="lien">Utiliser</span></div></div>'
+      + '<div class="bulle moi">Et le meilleur jour ?</div>'
+      + '<div class="bulle lui"><span>Le <b>' + N.maxJourFr + '</b> : <span class="chiffre">' + nl(N.max) + '</span> croissants <span class="gris">· la moyenne du mois est de ' + nl(N.moy) + ' par jour</span></span>'
+      + '<div class="prop"><span class="phrase">« Record: ' + nl(N.max) + ' croissants op ' + N.maxJourNl + '. »</span><span class="lien">Utiliser</span></div></div>'
+      + '<div class="puces"><span class="gris">Ensuite :</span>' + ['La moyenne par jour ?', 'Comparé à octobre ?', 'Et les chocoladekoeken ?', 'Le meilleur jour de la semaine ?'].map((t) => '<span class="puce">' + t + '</span>').join('') + '</div>'
+      + '<div class="saisie"><span class="champ">Posez votre question : un produit, un rayon, une période…</span><span class="btn pri">Demander</span></div>'
+      + '</div><div class="pied">L’assistant comprend la question ; les chiffres, lui ne les invente pas : ils viennent de la caisse (API TF Buddy).</div>'
+  })(), '« In november gingen er ' + nl(novembre().total) + ' croissants over de toonbank. »'),
+
+  '4-b-listes': () => pagePost('B — des listes à choisir', 'Composez votre chiffre', (() => {
+    const o = D.mois.find((m) => m.mois === '2026-10'), sp = D.mois.find((m) => m.mois === '2026-09')
+    const e = o.croissant - sp.croissant
+    const opts = [['Combien', [['Le total', 'volume', true], ['Le nombre de passages en caisse', '']]], ['En moyenne', [['La moyenne par jour', ''], ['La moyenne par mois', ''], ['La moyenne par jour de la semaine', '']]],
+      ['Le plus, le moins', [['Le meilleur jour', 'max'], ['Le meilleur mois', 'max'], ['Le jour le plus calme', 'min']]], ['Entre produits', [['Le classement', 'top 3'], ['L’écart entre deux produits', '']]]]
+    return '<div class="phrase-l"><span class="rel"><span class="sel ouvert">Le total</span><div class="liste">'
+      + opts.map(([g, os]) => '<div class="g">' + g + '</div>' + os.map(([t, n, on]) => '<div class="o' + (on ? ' on' : '') + '">' + t + (n ? '<span class="gris">' + n + '</span>' : '') + '</div>').join('')).join('')
+      + '</div></span> de <span class="sel">Croissant</span> sur <span class="sel">Octobre 2026</span> comparé à <span class="sel">Septembre 2026</span></div>'
+      + '<div style="height:575px"></div>'
+      + '<table><tr><th>Période</th><th class="num">Croissants</th><th></th></tr>'
+      + '<tr><td>Octobre 2026</td><td class="num fort">' + nl(o.croissant) + '</td><td></td></tr>'
+      + '<tr><td>Septembre 2026</td><td class="num">' + nl(sp.croissant) + '</td><td class="num plus">+' + nl(e) + ' · +' + (e / sp.croissant * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %</td></tr></table>'
+      + '<div class="prop"><span class="phrase">« In oktober ' + nl(o.croissant) + ' croissants: ' + nl(e) + ' meer dan in september. »</span><span class="lien">Utiliser</span> <span class="lien">Sur le visuel</span></div>'
+      + '<div class="pied">Chiffres de la caisse de Halle (API TF Buddy), au jour d’hier. Une baisse ne se met pas en phrase : on la voit, on ne la publie pas.</div>'
+  })(), '« In oktober ' + nl(D.mois.find((m) => m.mois === '2026-10').croissant) + ' croissants: ' + nl(D.mois.find((m) => m.mois === '2026-10').croissant - D.mois.find((m) => m.mois === '2026-09').croissant) + ' meer dan in september. »'),
+
+  '5-c-assistant': () => pagePost('C — un assistant qui pose les questions', 'Trouver un chiffre pour ce post', (() => {
+    const N = novembre()
+    const coche = (t, on, n) => '<span class="coche' + (on ? ' on' : '') + '"><i>' + (on ? '✓' : '') + '</i>' + t + (n ? ' <span class="gris">' + n + '</span>' : '') + '</span>'
+    return '<div class="q"><span class="n">1</span><span class="t">Sur quoi ?</span><div class="r"><div class="puces">' + ['Un produit', 'Un rayon', 'Toute la boutique'].map((t, i) => '<span class="puce' + (i === 0 ? ' on' : '') + '">' + t + '</span>').join('') + '</div><span class="champ" style="max-width:320px">Croissant</span></div></div>'
+      + '<div class="q"><span class="n">2</span><span class="t">Quels chiffres ? <span class="gris">plusieurs à la fois</span></span><div class="r"><div class="coches">'
+      + [['Le total', true, 'volume'], ['Le jour le plus calme', false, 'min'], ['La moyenne par jour', true], ['Le meilleur jour de la semaine', false], ['Le meilleur jour', true, 'max'], ['Le classement dans son rayon', false], ['Le meilleur mois', false, 'max'], ['Comparé à la période d’avant', false]].map(([t, on, n]) => coche(t, on, n)).join('') + '</div></div></div>'
+      + '<div class="q"><span class="n">3</span><span class="t">Sur quelle période ?</span><div class="r"><div class="puces">' + ['Novembre', 'Depuis l’ouverture', '2026', '30 derniers jours', 'Dates…'].map((t, i) => '<span class="puce' + (i === 0 ? ' on' : '') + '">' + t + '</span>').join('') + '</div></div></div>'
+      + '<div class="resultat"><table><tr><td>Total</td><td class="num fort">' + nl(N.total) + '</td></tr><tr><td>Moyenne par jour</td><td class="num fort">' + nl(N.moy) + '</td></tr><tr><td>Meilleur jour</td><td class="num"><span class="fort">' + nl(N.max) + '</span> <span class="gris">· ' + N.maxJourFr + '</span></td></tr></table>'
+      + '<div class="prop"><span class="phrase">« In november gingen er ' + nl(N.total) + ' croissants over de toonbank: gemiddeld ' + nl(N.moy) + ' per dag, met een record van ' + nl(N.max) + ' op ' + N.maxJourNl + '. »</span><span class="lien">Utiliser</span></div>'
+      + '<div class="prop"><span class="phrase gris">ou une phrase par chiffre, ou seulement le chiffre sur le visuel</span><span class="lien">Autres phrases</span></div></div>'
+  })(), '« In november gingen er ' + nl(novembre().total) + ' croissants over de toonbank: gemiddeld ' + nl(novembre().moy) + ' per dag, met een record van ' + nl(novembre().max) + ' op ' + novembre().maxJourNl + '. »'),
 }
 
 ;(async () => {

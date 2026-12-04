@@ -1,5 +1,5 @@
 {
- "source": "API TF Buddy, lecture seule le 04/12/2026 : GET /shops/4/statistics/sales/kpis et /statistics/sales/product-category-groups (date_from=2026-02-16, date_to=2026-12-03), noms NL et photos : /shops/4/products/available?lang_code=nl",
+ "source": "API TF Buddy, lecture seule le 04/12/2026 : GET /shops/4/statistics/sales/kpis et /statistics/sales/product-category-groups (date_from=2026-02-16, date_to=2026-12-03), noms NL et photos : /shops/4/products/available?lang_code=nl ; par mois et par jour de novembre : les mêmes routes, une période par appel (04/12/2026)",
  "boutique": {
   "id": 4,
   "nom": "Halle",
@@ -951,5 +951,277 @@
    "pieces": 270
   }
  ],
- "totalPieces": 183964
+ "totalPieces": 183964,
+ "novembre": [
+  {
+   "date": "2026-11-01",
+   "tickets": 204,
+   "croissant": 111,
+   "chocoladekoek": 67
+  },
+  {
+   "date": "2026-11-02",
+   "tickets": 143,
+   "croissant": 33,
+   "chocoladekoek": 37
+  },
+  {
+   "date": "2026-11-03",
+   "tickets": 117,
+   "croissant": 18,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-04",
+   "tickets": 133,
+   "croissant": 43,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-05",
+   "tickets": 113,
+   "croissant": 33,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-06",
+   "tickets": 155,
+   "croissant": 66,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-07",
+   "tickets": 220,
+   "croissant": 100,
+   "chocoladekoek": 90
+  },
+  {
+   "date": "2026-11-08",
+   "tickets": 205,
+   "croissant": 122,
+   "chocoladekoek": 97
+  },
+  {
+   "date": "2026-11-09",
+   "tickets": 132,
+   "croissant": 32,
+   "chocoladekoek": 39
+  },
+  {
+   "date": "2026-11-10",
+   "tickets": 155,
+   "croissant": 57,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-11",
+   "tickets": 226,
+   "croissant": 99,
+   "chocoladekoek": 66
+  },
+  {
+   "date": "2026-11-12",
+   "tickets": 129,
+   "croissant": 40,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-13",
+   "tickets": 131,
+   "croissant": 53,
+   "chocoladekoek": 44
+  },
+  {
+   "date": "2026-11-14",
+   "tickets": 185,
+   "croissant": 78,
+   "chocoladekoek": 75
+  },
+  {
+   "date": "2026-11-15",
+   "tickets": 187,
+   "croissant": 69,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-16",
+   "tickets": 106,
+   "croissant": 25,
+   "chocoladekoek": 27
+  },
+  {
+   "date": "2026-11-17",
+   "tickets": 113,
+   "croissant": 35,
+   "chocoladekoek": 34
+  },
+  {
+   "date": "2026-11-18",
+   "tickets": 167,
+   "croissant": 99,
+   "chocoladekoek": 81
+  },
+  {
+   "date": "2026-11-19",
+   "tickets": 127,
+   "croissant": 53,
+   "chocoladekoek": 28
+  },
+  {
+   "date": "2026-11-20",
+   "tickets": 148,
+   "croissant": 53,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-21",
+   "tickets": 187,
+   "croissant": 80,
+   "chocoladekoek": 59
+  },
+  {
+   "date": "2026-11-22",
+   "tickets": 212,
+   "croissant": 131,
+   "chocoladekoek": 62
+  },
+  {
+   "date": "2026-11-23",
+   "tickets": 145,
+   "croissant": 48,
+   "chocoladekoek": 23
+  },
+  {
+   "date": "2026-11-24",
+   "tickets": 145,
+   "croissant": 32,
+   "chocoladekoek": 33
+  },
+  {
+   "date": "2026-11-25",
+   "tickets": 150,
+   "croissant": 35,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-26",
+   "tickets": 121,
+   "croissant": 53,
+   "chocoladekoek": 50
+  },
+  {
+   "date": "2026-11-27",
+   "tickets": 138,
+   "croissant": 35,
+   "chocoladekoek": 50
+  },
+  {
+   "date": "2026-11-28",
+   "tickets": 221,
+   "croissant": 99,
+   "chocoladekoek": 82
+  },
+  {
+   "date": "2026-11-29",
+   "tickets": 187,
+   "croissant": 61,
+   "chocoladekoek": 81
+  },
+  {
+   "date": "2026-11-30",
+   "tickets": 1,
+   "croissant": 0,
+   "chocoladekoek": 0
+  }
+ ],
+ "mois": [
+  {
+   "mois": "2026-02",
+   "complet": false,
+   "tickets": 612,
+   "croissant": 141,
+   "chocoladekoek": 158,
+   "pistolet": 186
+  },
+  {
+   "mois": "2026-03",
+   "complet": true,
+   "tickets": 4341,
+   "croissant": 1531,
+   "chocoladekoek": 1696,
+   "pistolet": 2603
+  },
+  {
+   "mois": "2026-04",
+   "complet": true,
+   "tickets": 4486,
+   "croissant": 1907,
+   "chocoladekoek": 2085,
+   "pistolet": 2835
+  },
+  {
+   "mois": "2026-05",
+   "complet": true,
+   "tickets": 4756,
+   "croissant": 2217,
+   "chocoladekoek": 2038,
+   "pistolet": 2969
+  },
+  {
+   "mois": "2026-06",
+   "complet": true,
+   "tickets": 3811,
+   "croissant": 1585,
+   "chocoladekoek": 1644,
+   "pistolet": 1736
+  },
+  {
+   "mois": "2026-07",
+   "complet": true,
+   "tickets": 3776,
+   "croissant": 1713,
+   "chocoladekoek": 1811,
+   "pistolet": 2084
+  },
+  {
+   "mois": "2026-08",
+   "complet": true,
+   "tickets": 4323,
+   "croissant": 1643,
+   "chocoladekoek": 1680,
+   "pistolet": 2067
+  },
+  {
+   "mois": "2026-09",
+   "complet": true,
+   "tickets": 4156,
+   "croissant": 1639,
+   "chocoladekoek": 1495,
+   "pistolet": 1741
+  },
+  {
+   "mois": "2026-10",
+   "complet": true,
+   "tickets": 4712,
+   "croissant": 1829,
+   "chocoladekoek": 1641,
+   "pistolet": 1811
+  },
+  {
+   "mois": "2026-11",
+   "complet": true,
+   "tickets": 4603,
+   "croissant": 1793,
+   "chocoladekoek": 1557,
+   "pistolet": 1995
+  },
+  {
+   "mois": "2026-12",
+   "complet": false,
+   "tickets": 460,
+   "croissant": 515,
+   "chocoladekoek": 250,
+   "pistolet": 483
+  }
+ ]
 }
