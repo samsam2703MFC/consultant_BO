@@ -51,11 +51,31 @@ class RecipeController extends BaseController
     {
     }
 
+    /**
+     * [456] Typy receptur na jednej liście (?type=semi|composition ; bez typu = produkty gotowe) : /semi-products i
+     * /compositions przekierowują tutaj. Formularze, kalkulacje i usuwanie zostają pod adresem typu (osobny zapis).
+     */
+    public const LIST_TYPES = [
+        'product'     => ['label' => 'Produkty gotowe', 'one' => 'receptura produktu', 'base' => '/recipes', 'new' => 'Nowa receptura produktu', 'id_type' => 3],
+        'semi'        => ['label' => 'Półprodukty', 'one' => 'półprodukt', 'base' => '/semi-products', 'new' => 'Nowy półprodukt', 'id_type' => 2],
+        'composition' => ['label' => 'Kompozycje', 'one' => 'kompozycja', 'base' => '/compositions', 'new' => 'Nowa kompozycja', 'id_type' => 1],
+    ];
+
+    /** Typ listy z ?type= (nieznany albo brak = produkty gotowe). */
+    public static function listType(mixed $type): string
+    {
+        return is_string($type) && isset(self::LIST_TYPES[$type]) ? $type : 'product';
+    }
+
     #[Route('GET', '/recipes')]
     public function overview()
     {
-        $data['final_recipes']  = $this->recipeService->getFinalRecipes();
-        $data['competencies']   = $this->recipeCompetencyService->getAll();
+        $type = self::listType($_GET['type'] ?? null);
+        $data['type'] = $type;
+        $data['type_info'] = self::LIST_TYPES[$type];
+        $data['recipes'] = $type === 'product'
+            ? $this->recipeService->getFinalRecipes()
+            : $this->recipeService->getByType(self::LIST_TYPES[$type]['id_type']);
 
         $this->view("recipe/recipe/overview", $data);
     }
@@ -220,51 +240,6 @@ class RecipeController extends BaseController
     }
 
 
-
-    public function final_recipe($action = null, $id = null)
-    {
-
-        if ($action == "new") {
-
-        } else if ($action == "edit") {
-
-        } else if ($action == "delete") {
-            $recipeModel->deleteRecipe(['id_recipe' => $id]);
-
-        } else if ($action == "calculation") {
-
-            $data['recipe_calculation_data'] = $recipeModel->getRecipeCalculation($id);
-            $data['recipe_price'] = $recipeModel->getRecipeSummary($id)['total_ingredient_cost'];
-
-        } else {
-
-        }
-        $data['errors'] = $recipeModel->errors;
-
-        $this->view("recipe/final_recipe", $data);
-    }
-
-
-
-
-    public function ajax($target = null, $action = null)
-    {
-        $userModel = new UserModel();
-        if (!$userModel->logged_in())
-            redirect('login');
-
-        $resp = false;
-        if ($target == "recipe" && $action == "get_tree") {
-            $recipeModel = new RecipeModel();
-
-            $data = json_decode(json_encode(json_decode($_POST['id_recipe'])), true);
-            $resp['recipe_tree'] = $recipeModel->getDataForBOM(['id_recipe' => $data]);
-            $resp['recipe_data'] = $recipeModel->getRecipeBasicData(['id_recipe' => $data]);
-        }
-
-
-        echo json_encode($resp);
-    }
 
     public function ajaxGetProductsWithoutRecipePdf()
     {

@@ -44,6 +44,7 @@ class RecipeRepository extends BaseRepository
         return $this->query("SELECT 
                                     pr.id,
                                     p.name,
+                                    p.id AS id_final_product,
                                     pr.id_product,
                                     pr.description,
                                     pr.id_type,

@@ -17,8 +17,8 @@ $isNew = $form['mode'] === 'new';
 $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 $labels = [
     'product'     => ['type' => 'Receptura produktu', 'new' => 'Nowa receptura produktu', 'edit' => 'Edycja receptury produktu', 'list' => '/recipes'],
-    'semi'        => ['type' => 'Półprodukt', 'new' => 'Nowy półprodukt', 'edit' => 'Edycja półproduktu', 'list' => '/semi-products'],
-    'composition' => ['type' => 'Kompozycja', 'new' => 'Nowa kompozycja', 'edit' => 'Edycja kompozycji', 'list' => '/compositions'],
+    'semi'        => ['type' => 'Półprodukt', 'new' => 'Nowy półprodukt', 'edit' => 'Edycja półproduktu', 'list' => '/recipes?type=semi'],
+    'composition' => ['type' => 'Kompozycja', 'new' => 'Nowa kompozycja', 'edit' => 'Edycja kompozycji', 'list' => '/recipes?type=composition'],
 ][$kind];
 // Składniki złożone : półprodukty w recepturze produktu, kompozycje w półprodukcie i kompozycji.
 $sub = $kind === 'product'
@@ -133,14 +133,14 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                                     <?php endforeach; ?>
                                 </select></td>
                                 <td><input type="number" step="any" class="form-control form-control-sm" placeholder="Ilość" aria-label="Ilość"></td>
-                                <td><button class="btn btn-sm btn-success" type="button" data-add-row>Dodaj</button></td>
+                                <td><button class="btn btn-sm btn-outline-secondary" type="button" data-add-row>Dodaj</button></td>
                             </tr>
                         </tfoot>
                     </table>
 
                     <h5 class="mt-4"><?= $sub['title'] ?></h5>
                     <table class="table table-sm align-middle" data-rows="<?= $sub['key'] ?>" data-child-groups>
-                        <thead><tr><th>Nazwa</th><th style="width:180px">Ilość</th><th style="width:220px" title="Grupa, która robi tę kompozycję : tablet innej grupy zamawia ją u niej, partia produktu bierze jej numer partii">Robi grupa</th><th style="width:60px"></th></tr></thead>
+                        <thead><tr><th>Nazwa</th><th style="width:180px">Ilość</th><th style="width:220px" title="Grupa, która robi tę kompozycję : tablet innej grupy zamawia ją u niej, partia produktu bierze jej numer partii">Robi grupa <span class="fw-normal text-muted small">(zapis od razu)</span></th><th style="width:60px"></th></tr></thead>
                         <tbody>
                         <?php foreach (($old[$sub['key']] ?? []) as $item): ?>
                             <tr<?= !empty($item['added']) ? ' class="table-success" data-added' : '' ?>>
@@ -167,7 +167,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                                 </select></td>
                                 <td><input type="number" step="any" class="form-control form-control-sm" placeholder="Ilość" aria-label="Ilość"></td>
                                 <td></td>
-                                <td><button class="btn btn-sm btn-success" type="button" data-add-row>Dodaj</button></td>
+                                <td><button class="btn btn-sm btn-outline-secondary" type="button" data-add-row>Dodaj</button></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -198,14 +198,21 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                                     <?php endforeach; ?>
                                 </select></td>
                                 <td><input type="number" min="0" step="0.5" class="form-control form-control-sm" placeholder="0" aria-label="Czas w minutach"></td>
-                                <td><button class="btn btn-sm btn-success" type="button" data-add-row>Dodaj</button></td>
+                                <td><button class="btn btn-sm btn-outline-secondary" type="button" data-add-row>Dodaj</button></td>
                             </tr>
                         </tfoot>
                     </table>
 
-                    <label class="form-label mt-3" for="steps_text"><strong>Instrukcja krok po kroku</strong> <span class="text-muted">— jeden krok w linii ; tablet grupy pokazuje je po kolei</span></label>
-                    <textarea class="form-control" id="steps_text" name="steps_text" rows="6" placeholder="np.&#10;Wymieszać mąkę z wodą (3 min)&#10;Odstawić ciasto na 20 min&#10;Uformować i ułożyć na blachach" data-summary-label="Instrukcja"><?= $e($steps_text ?? '') ?></textarea>
-                    <?php if (!$isNew && !empty($recipe_id)): ?><div class="form-text">Kolejność i pojedyncze kroki : <a href="<?= ROOT ?>/recipes/<?= (int) $recipe_id ?>/preparation-steps">Kroki przygotowania</a>.</div><?php endif; ?>
+                    <?php if ($isNew || empty($recipe_id)): ?>
+                        <label class="form-label mt-3" for="steps_text"><strong>Instrukcja</strong> <span class="text-muted">— jeden krok w linii ; tablet grupy pokazuje je po kolei (zdjęcia dodasz po zapisie)</span></label>
+                        <textarea class="form-control" id="steps_text" name="steps_text" rows="6" placeholder="np.&#10;Wymieszać mąkę z wodą (3 min)&#10;Odstawić ciasto na 20 min&#10;Uformować i ułożyć na blachach" data-summary-label="Instrukcja"><?= $e($steps_text ?? '') ?></textarea>
+                    <?php else: ?>
+                        <?php /* [456] Instrukcja : jeden edytor (strona kroków ze zdjęciami) ; pole tekstowe w edycji zastępowało wszystkie kroki i ich zdjęcia. */ ?>
+                        <?php $stepLines = array_values(array_filter(preg_split('/\R/', (string) ($steps_text ?? '')), fn($l) => trim($l) !== '')); ?>
+                        <h5 class="mt-4">Instrukcja <small class="text-muted fw-normal"><?= count($stepLines) ?> <?= count($stepLines) === 1 ? 'krok' : 'kroków' ?></small></h5>
+                        <?php if ($stepLines): ?><ol class="mb-2"><?php foreach ($stepLines as $line): ?><li><?= $e($line) ?></li><?php endforeach; ?></ol><?php else: ?><p class="text-muted mb-2">Brak kroków.</p><?php endif; ?>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/recipes/<?= (int) $recipe_id ?>/preparation-steps"><i class="bi bi-list-ol"></i> Edytuj instrukcję (kroki i zdjęcia)</a>
+                    <?php endif; ?>
                     </section>
 
                     <section data-step="Grupa i kompetencje" hidden>
@@ -245,7 +252,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                                     <?php endforeach; ?>
                                 </div>
                             <?php else: ?>
-                                <p class="text-muted mb-0">Brak kompetencji na liście — dodaj je na liście receptur (« Kompetencje »).</p>
+                                <p class="text-muted mb-0">Lista kompetencji jest pusta : kompetencje dodaje administrator ; tu je tylko przypisujesz do receptury.</p>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -253,9 +260,9 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
 
                     <div class="d-flex justify-content-between mt-4">
                         <?php if ($card): ?>
-                            <a href="<?= $e($card_url) ?>" class="btn btn-outline-secondary">Powrót do karty produktu</a>
+                            <a href="<?= $e($card_url) ?>" class="btn btn-outline-secondary" data-form-back>Powrót do karty produktu</a>
                         <?php else: ?>
-                            <a href="<?= ROOT . $labels['list'] ?>" class="btn btn-outline-secondary">Powrót</a>
+                            <a href="<?= ROOT . $labels['list'] ?>" class="btn btn-outline-secondary" data-form-back>Powrót</a>
                         <?php endif; ?>
                         <button class="btn btn-primary" data-at-steps-submit><?= $isNew ? 'Utwórz' : 'Zapisz' ?></button>
                     </div>
@@ -316,6 +323,15 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
             table.tBodies[0].appendChild(tr);
             qty.value = '';
             if (!select.classList.contains('choices')) select.selectedIndex = 0;
+        });
+        // [456] « Powrót » : ostrzeżenie, gdy pola zapisywane przyciskiem « Zapisz » zostały zmienione (grupy zapisują się od razu).
+        let dirty = false;
+        const markDirty = (e) => { if (e.target.name || e.target.closest('[data-add-row], [data-remove]')) dirty = true; };
+        form.addEventListener('input', markDirty);
+        form.addEventListener('click', (e) => { if (e.target.closest('[data-add-row], [data-remove]')) dirty = true; });
+        form.addEventListener('submit', () => { dirty = false; });
+        document.querySelector('[data-form-back]')?.addEventListener('click', (e) => {
+            if (dirty && !confirm('Zmiany w składzie, przygotowaniu albo kompetencjach nie są zapisane. Wyjść bez zapisu ?')) e.preventDefault();
         });
         // Grupa przygotowująca : zapis od razu (poza formularzem receptury)
         document.querySelector('[data-producer]')?.addEventListener('change', (e) => {

@@ -1,6 +1,6 @@
 <?php
 // Jedna strona kroków dla trzech typów : powrót do listy typu receptury.
-$typeList = [1 => ['/compositions', 'Kompozycje'], 2 => ['/semi-products', 'Półprodukty'], 3 => ['/recipes', 'Receptury produktów']][(int) ($recipe['id_type'] ?? 3)] ?? ['/recipes', 'Receptury'];
+$typeList = [1 => ['/recipes?type=composition', 'Kompozycje'], 2 => ['/recipes?type=semi', 'Półprodukty'], 3 => ['/recipes', 'Receptury produktów']][(int) ($recipe['id_type'] ?? 3)] ?? ['/recipes', 'Receptury'];
 $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_type'] ?? 3)] ?? '/recipes';
 ?>
 <?php $this->view("page_components/header"); ?>
@@ -9,7 +9,7 @@ $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_typ
     <div class="page-title">
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3><?= $translations['preparation_steps'] ?? 'Kroki przygotowania' ?></h3>
+                <h3><?= 'Instrukcja' ?></h3>
                 <p class="text-subtitle text-muted">
                     <?php if (!empty($recipe)): ?>
                         <?= htmlspecialchars($recipe['name']) ?>
@@ -19,10 +19,9 @@ $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_typ
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?= ROOT ?>/dashboard">Dashboard</a></li>
                         <li class="breadcrumb-item"><a href="<?= ROOT . $typeList[0] ?>"><?= $typeList[1] ?></a></li>
                         <li class="breadcrumb-item active" aria-current="page">
-                            <?= $translations['preparation_steps'] ?? 'Kroki przygotowania' ?>
+                            <?= 'Instrukcja' ?>
                         </li>
                     </ol>
                 </nav>
@@ -52,11 +51,11 @@ $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_typ
                 </div>
                 <div class="ms-auto">
                     <a href="<?= ROOT . $editBase ?>/<?= $recipe_id ?>/calculation"
-                       class="btn btn-sm btn-outline-info me-1">
+                       class="btn btn-sm btn-outline-secondary me-1">
                         <i class="bi bi-calculator"></i> Kalkulacja
                     </a>
                     <a href="<?= ROOT . $editBase ?>/<?= $recipe_id ?>/edit"
-                       class="btn btn-sm btn-outline-warning me-1">
+                       class="btn btn-sm btn-outline-secondary me-1">
                         <i class="bi bi-pencil"></i> Edytuj
                     </a>
                     <a href="<?= ROOT . $typeList[0] ?>" class="btn btn-sm btn-outline-secondary">
@@ -72,7 +71,7 @@ $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_typ
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h4 class="card-title mb-0">
                     <i class="bi bi-list-ol me-2"></i>
-                    <?= $translations['preparation_steps'] ?? 'Kroki przygotowania' ?>
+                    <?= 'Instrukcja' ?>
                     <span class="badge bg-primary ms-2" id="steps-count"><?= count($steps ?? []) ?></span>
                 </h4>
                 <button class="btn btn-primary btn-sm" id="btn-add-step">
@@ -552,14 +551,14 @@ $editBase = [1 => '/compositions', 2 => '/semi-products'][(int) ($recipe['id_typ
 
 <style>
     .step-item.drag-over {
-        background-color: #e8f4ff !important;
-        border: 2px dashed #0d6efd !important;
+        background-color: var(--at-bg-2, #f6f2ed) !important;
+        border: 2px dashed var(--at-line-2, #cfc6bb) !important;
     }
     .step-item {
         transition: background-color .15s;
     }
     #steps-list .step-item:hover .drag-handle {
-        color: #0d6efd !important;
+        color: var(--at-ink, #1c1a17) !important;
     }
     .step-actions .btn {
         width: 2rem;

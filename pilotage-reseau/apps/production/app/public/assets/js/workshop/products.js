@@ -839,7 +839,7 @@
                 <ol class="tfb-recipe-steps">
                     <li><strong>${esc(t('bom.path.semi'))}</strong><span class="form-text">${esc(t('bom.path.semi_help'))}</span>
                         <span class="tfb-recipe-links"><a class="btn btn-sm btn-outline-primary" href="${root}/semi-products/new?for_product=${fp}"><i class="bi bi-plus-lg"></i> ${esc(t('bom.path.semi_new'))}</a>
-                        <a class="btn btn-sm btn-link" href="${root}/semi-products" target="_blank" rel="noopener">${esc(t('bom.path.semi_list'))}</a></span></li>
+                        <a class="btn btn-sm btn-link" href="${root}/recipes?type=semi" target="_blank" rel="noopener">${esc(t('bom.path.semi_list'))}</a></span></li>
                     <li><strong>${esc(t('bom.path.recipe'))}</strong><span class="form-text">${esc(t('bom.path.recipe_help'))}</span>
                         <span class="tfb-recipe-links"><a class="btn btn-sm btn-primary" href="${root}/recipes/new?product=${fp}"><i class="bi bi-journal-plus"></i> ${esc(t('bom.path.recipe_new'))}</a></span></li>
                 </ol></div>`;
