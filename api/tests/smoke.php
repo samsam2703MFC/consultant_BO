@@ -7923,6 +7923,32 @@ check('bon de la boutique : l’aperçu du brouillon — ses produits, sa langue
         && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x')
         && (call($promoRouter, 'GET', $SA4 . '/order-conditions')['body']['data'] ?? null) === $cs,
     json_encode([$apB['body']['error'] ?? null, $ap['labels'] ?? null, $ap['conditions']['lines'] ?? null, $refusAp], JSON_UNESCAPED_UNICODE));
+// Avec ou sans la description (v1.32, 04/12/2026, Sam : « dans la génération du bon de commande (ils ont l'option
+// toggle) avec ou sans informations ») : gardé avec le bon de la boutique, par défaut avec ; sans : rien sous les noms.
+$descBon = static fn (array $d): array => array_column(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $d['categories'] ?? [])), 'description', 'id');
+$avecLu = call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? [];
+$avecDoc = $descBon(call($promoRouter, 'GET', $SA4 . '/order-form/document')['body']['data'] ?? []);
+$posSans = call($promoRouter, 'PUT', $SA4 . '/order-form', [], ['title' => 'Fêtes de fin d’année', 'langs' => ['nl', 'fr'], 'products' => [12, 11], 'descriptions' => false]);
+$luSans = call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? [];
+$docSans = call($promoRouter, 'GET', $SA4 . '/order-form/document');
+$apAvec = $descBon(call($promoRouter, 'POST', $SA4 . '/order-form/previews', [], ['title' => '', 'langs' => ['fr'], 'products' => [11], 'descriptions' => true])['body']['data'] ?? []);
+$apSans = $descBon(call($promoRouter, 'POST', $SA4 . '/order-form/previews', [], ['title' => '', 'langs' => ['fr'], 'products' => [11], 'descriptions' => false])['body']['data'] ?? []);
+$refusDesc = [];
+foreach ([['PUT', '/order-form', ['products' => [11], 'descriptions' => 'non']], ['POST', '/order-form/previews', ['products' => [11], 'descriptions' => 0]]] as [$m, $chemin, $mauvais]) {
+    $r = call($promoRouter, $m, $SA4 . $chemin, [], $mauvais);
+    $refusDesc[] = $r['status'] . ':' . ($r['body']['error']['details'][0]['field'] ?? '');
+}
+$luApres = call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? [];
+$posAvec = call($promoRouter, 'PUT', $SA4 . '/order-form', [], ['title' => 'Fêtes de fin d’année', 'langs' => ['nl', 'fr'], 'products' => [12, 11, 12]]);
+check('bon de la boutique : avec ou sans la description (v1.32) — avec par défaut ; « sans » gardé avec le bon, rien sous les noms au bon composé comme à l’aperçu ; autre chose qu’un booléen : 422',
+    ($avecLu['descriptions'] ?? null) === true && array_keys($avecLu) === ['shopId', 'configured', 'title', 'langs', 'products', 'descriptions', 'updatedAt']
+        && is_string($avecDoc[11] ?? null) && $avecDoc[11] !== ''
+        && $posSans['status'] === 200 && ($luSans['descriptions'] ?? null) === false && ($luSans['products'] ?? null) === [12, 11]
+        && $docSans['status'] === 200 && count($descBon($docSans['body']['data'] ?? [])) === 2 && array_filter($descBon($docSans['body']['data'] ?? []), static fn ($d): bool => $d !== null) === []
+        && is_string($apAvec[11] ?? null) && array_key_exists(11, $apSans) && $apSans[11] === null
+        && $refusDesc === ['422:descriptions', '422:descriptions'] && ($luApres['descriptions'] ?? null) === false
+        && $posAvec['status'] === 200 && ($posAvec['body']['data']['descriptions'] ?? null) === true,
+    json_encode([$avecLu, $avecDoc, $posSans['body'], $luSans, $docSans['body']['error'] ?? null, $apAvec, $apSans, $refusDesc, $posAvec['body']], JSON_UNESCAPED_UNICODE));
 // Lecture directe, sans cache (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») :
 // une copie gardée, vidée exprès et datée de maintenant (produits ET promotions), n'est servie ni par le bon composé, ni
 // par son aperçu, ni par ses produits à cocher (`catalogue-products?direct=1`) ; sans `direct`, « Mon catalogue » la sert.

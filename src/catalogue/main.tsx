@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as api from '../lib/api/module'
 import type { CatalogueDocument, CatalogueLang } from '../lib/api/module'
@@ -6,7 +6,7 @@ import { printWhenReady } from '../lib/print'
 import { qrPath } from '../lib/qr'
 import { CataloguePage, CatalogueSheet, FORMAT_MM, catalogueCss, sheetSize } from '../views/catalogue/CataloguePages'
 import type { CatalogueSheetMode } from '../views/catalogue/CataloguePages'
-import { OrderFormSheets, orderFormCss, orderFormSize } from '../views/catalogue/OrderForm'
+import { OrderFormSheets, orderFormCss, orderFormSize, withoutDescriptions } from '../views/catalogue/OrderForm'
 import type { OrderForm } from '../lib/api/module'
 
 /**
@@ -19,7 +19,8 @@ import type { OrderForm } from '../lib/api/module'
  *  - `?t=…&affiche=A4|A3&l=…` : l'AFFICHE du magasin (« Notre catalogue de Noël · Scannez pour le feuilleter ») avec le
  *    QR du catalogue en ligne (le lien permanent `l`).
  *  - `?t=…&bon=fr|nl|fr,nl` : le BON DE COMMANDE de la même version (feuille A4 ; FR + NL : un bon par langue, à la
- *    suite) ; `&mode=printer` : avec les traits de coupe, pour l'imprimeur.
+ *    suite) ; `&mode=printer` : avec les traits de coupe, pour l'imprimeur ; `&desc=0` : sans la description du webshop
+ *    sous chaque produit (v1.32).
  *  - `?l=…` : le CATALOGUE EN LIGNE, par son lien permanent (QR, affiche) : à feuilleter, lecture seule, toujours la
  *    dernière version ; FR | NL.
  */
@@ -51,7 +52,9 @@ const BASE_CSS = `html,body{margin:0;padding:0}
 function OrderPage({ token }: { token: string }) {
   const langs = (params.get('bon') ?? 'fr').split(',').filter((l): l is CatalogueLang => l === 'fr' || l === 'nl')
   const mode = params.get('mode') === 'printer' ? 'printer' : 'proof'
-  const [forms, setForms] = useState<OrderForm[] | null>(null)
+  const [read, setRead] = useState<OrderForm[] | null>(null)
+  // Calculé une fois par lecture : la boîte d'impression suit `forms` et ne doit s'ouvrir qu'une fois.
+  const forms = useMemo(() => (read && params.get('desc') === '0' ? read.map(withoutDescriptions) : read), [read])
   const [error, setError] = useState<string | null>(null)
   const key = langs.join(',')
   // `ecoute=1` (29/11/2026, l'aperçu quasi instantané du dashboard) : le cadre ne relit rien, le dashboard lui envoie le bon
@@ -69,7 +72,7 @@ function OrderPage({ token }: { token: string }) {
       if (data?.type === 'bdc-forms' && Array.isArray(data.forms) && data.forms.length > 0) {
         setAttente(false)
         setError(null)
-        setForms(data.forms)
+        setRead(data.forms)
       }
     }
     window.addEventListener('message', recevoir)
@@ -83,7 +86,7 @@ function OrderPage({ token }: { token: string }) {
     if (attente || (ecoute && forms)) return
     Promise.all((key ? key.split(',') : ['fr']).map((l) => api.getCataloguePrintOrderForm(token, l as CatalogueLang))).then(
       (list) => {
-        setForms(list)
+        setRead(list)
         document.title = `${list[0].labels.title} – ${list[0].catalogue.title}${list[0].version.shop ? ` – ${list[0].version.shop.name}` : ''} – ${key.toUpperCase().replace(',', '+')}`
       },
       (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
