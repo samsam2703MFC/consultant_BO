@@ -20,11 +20,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ou WebM, envoyé en morceaux de 4 Mo, rangé dans `public/uploads/formation/videos/`) ou un lien (YouTube, Vimeo, Google
   Drive, fichier https). Le catalogue lit `GET /formation/mediatheque/liste` (ouverte aux magasins) ; les adresses
   `#/videos/c/<collection>[/<catégorie>]` et `#/videos/v/<id>` (le lien du lecteur du dashboard).
-- **Le Formateur de Trooper dans le catalogue** (04/12/2026) : `public/formation/catalogue/formateur.js` et `formateur.css`
-  posent le poste formateur de Trooper dans la Médiathèque et le Manuel opératoire ; il parle par l'API de Trooper
-  (`../../trooper/api/formateur.php`, détail dans `trooper/CLAUDE.md`). Le catalogue lui dit où l'on est
-  (`window.CtCatalogue.ou()`, événement `ct:ou` à chaque page tournée, `catalogue.js`). Rien n'est écrit dans les tables
-  `for_` ; il lit la Formation par l'API du cockpit, le contenu des manuels seulement.
+- **Le Formateur de Trooper** (04/12/2026) : le composant de Trooper (`trooper/public/trooper/formateur/formateur.js` et
+  `.css`, servi à `/trooper/formateur/`) pose le poste formateur dans le catalogue (Médiathèque et Manuel opératoire) et
+  dans l'onglet Manuel › Manuel opératoire de la tablette (`public/formation/sop/tablette.js`, objet `hoteFormateur`) ; il
+  parle par l'API de Trooper (`trooper/api/formateur.php`, détail dans `trooper/CLAUDE.md`). Le catalogue lui dit où l'on
+  est (`window.CtCatalogue.ou()`, événement `ct:ou` à chaque page tournée, `catalogue.js`) ; la tablette lui passe
+  l'article, la partie ouverte et sa langue (FR/NL). Sur la tablette, c'est l'appareil qui parle : sans jeton, la bulle
+  demande une fois le code PIN du magasin (route existante `sop/tablette/appareil/ouvrir`) ; la lecture reste ouverte sans
+  PIN. Rien n'est écrit dans les tables `for_` ; Trooper lit la Formation par l'API du cockpit, le contenu des manuels
+  seulement, et vérifie le jeton de la tablette par `GET sop/tablette/appareil`.
 - **Examens théoriques** (26/11/2026, `src/examens.php`, tables `for_exam_*`, écran `#/rfexamens` — `examens.js`) : la
   banque de questions des candidats franchisés (dix thèmes, sources suivies par empreinte), relue chaque mois
   (`bin/examens_cron.sh`, cron 06:20, une fois par mois) ; le CRM la lit (`GET /formation/examens/banque`, jeton de
