@@ -342,9 +342,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`sub`, `id_shop`). Une écriture nouvelle : le compte du magasin seul, et le bon (`btqBonMagasin`) ; sans réponse,
   « issue incertaine, relisez », jamais renvoyée.
   - **Factures et Peppol** : l'onglet Peppol dit si le magasin est inscrit (`/shops/{s}/peppol-participants`, « Inscrire le
-    magasin ») et, ligne par ligne, ce qui manque à l'entreprise (identifiant, rue, code postal, ville ; « compléter la
-    fiche » ouvre sa fiche, `aller('clients', {client: {id, entreprise: true, completer: true}})`) ; l'envoi est refusé
-    avant l'appel tant qu'il manque quelque chose ; un refus est dit en clair (R008 adresse, R120, R003, destinataire pas
+    magasin ») et, ligne par ligne, ce qui manque à l'entreprise (rue, code postal, ville ; sans identifiant Peppol,
+    son numéro de TVA ; un identifiant mal écrit ; « compléter la fiche » ouvre sa fiche, `aller('clients', {client: {id,
+    entreprise: true, completer: true}})`) ; l'envoi est refusé avant l'appel tant qu'il en manque un ; sans identifiant,
+    il part (audit fonctionnel du 04/12/2026 : TF Buddy cherche l'entreprise par son numéro de TVA), avec un avertissement
+    discret dans l'onglet et le détail ; un refus est dit en clair (R008 adresse, R120, R003, destinataire pas
     inscrit), jamais en JSON ; « en cours » sans bouton, la facture relue après l'envoi, 120 s. Toutes les écritures de
     Factures : `tfaEcrireMagasin` (sans repli sur le cockpit). Le détail corrige le destinataire (VIES), la référence, la
     remarque et le bon de commande des tickets ; la note de crédit change prix, quantité, remise, retire ou ajoute (ne fait
@@ -429,6 +431,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     permet pas ; que TF Buddy accepte un second envoi n'a pas pu être essayé en ligne.
   - **Décidé aussi le 04/12/2026** (`docs/maquettes/trois-decisions/`) : une réclamation sur une ligne pas livrée reste
     plafonnée au commandé (tfb-panel : au livré) ; pas de date libre dans Nouvelle commande (jours de livraison).
+  - **Audit fonctionnel et ses bloquants** (04/12/2026, Sam : « un audit complet … comme dans TF Buddy panel », puis
+    « corrige les bloquants » ; `docs/audit-fonctionnel-2026-12-04/`, synthèse `LISEZMOI.md`, captures `correctifs/`) :
+    - Caisse, Préparation, Livraison (`livEcrire`), Nouvelle tournée, Mon équipe, le prix d'un produit et le
+      rapprochement de la Clôture écrivent avec le compte du magasin seul, et le bon : `tfaBonMagasin` puis
+      `tfaEcrireMagasin`, le refus par `tfaEchecMagasin` (une session expirée dite comme telle). `achEcrire` / `pclTf`
+      ne servent plus à ces écritures.
+    - Offres : remise d'une pièce arrondie au centime (comme `toFixed`), puis × la quantité ; le serveur la recalcule
+      (`ocRemiseLigne`, `ocCentimes`).
+    - Rapports : TVA et net du Jour pris au résumé du CSV du jour ; le Mois montre le brut seul ; CSV à 120 s
+      (`tfaBinaire($chemin, $timeout)`). Une période de ventes finie ne se garde pour de bon qu'une fois lue 7 jours
+      après sa fin (`shared/src/ventes_garde.php`, `ventesGardeValable` : Analyse produits, `pvMois`, `pvE`, `pvCa`,
+      `vsP`, `vsA`, `vsPro` ; `pvL` reste gravé).
+    - Liste des prix : toujours les catégories cochées (TF Buddy rend 404 sans elles) ; le prix entier avant les portions.
+    - Factures : Peppol sans identifiant (TF Buddy cherche par la TVA) ; payée = `was_paid`, sinon non différée ou date
+      de paiement (`facPayee`) ; HT/TVA de `vat_groups` ; montant d'une note = ce qu'elle retire (`facAvoirCredite`).
+    - Réglages : `email_type` / `locale` comparés sans la casse ; le `login` n'est plus renvoyé (Mon profil).
+    - Achats : listes, dates, fichiers sur `change` seul, la recherche sur `input` ; variation d'un tarif au prix
+      unitaire (`achVariation`).
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

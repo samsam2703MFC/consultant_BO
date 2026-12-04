@@ -58,6 +58,8 @@
   "help.never_frozen": "Un article jamais congelé ne peut pas être produit sur stock.",
   "help.mts": "Sur stock : indiquez le stock maximum (jamais dépassé par le plan).",
   "bom.empty": "Cet article n'a pas de recette dans l'ERP.",
+  "bom.edit_semi": "Ajouter / modifier les ingrédients",
+  "bom.semi_empty": "La recette du semi-fini est vide — ajoutez les ingrédients (matières, compositions).",
   "bom.component": "Composant",
   "bom.quantity": "Quantité",
   "bom.loss": "Perte %",

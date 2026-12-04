@@ -131,6 +131,76 @@ verifie('le prix précédent', $T[1]['precedent']['prix'] === 10.0);
 verifie('à venir', count($T[1]['avenir']) === 1 && $T[1]['avenir'][0]['prix'] === 12.0);
 verifie('rien en vigueur encore', $T[0]['actuel'] === null && $T[0]['precedent'] === null && count($T[0]['avenir']) === 1);
 
+// Le colis qui change (audit fonctionnel du 04/12/2026, 6, bloquant 3 ; le cas réel du fournisseur 700 : 16 pièces à
+// 44,13 €, puis 8 à 22,06 € — même prix à la pièce) : la variation se compte au prix à l'unité, pas au prix du colis.
+$T = achTarifs([
+    ['product_id' => 9, 'name' => 'Casarecce', 'sku' => 'C1', 'valid_from' => '2026-07-29', 'price_net' => '44.13', 'package_size' => 16, 'package_unit' => 'pcs', 'vat_rate' => 6],
+    ['product_id' => 9, 'name' => 'Casarecce', 'sku' => 'C1', 'valid_from' => '2026-08-22', 'price_net' => '22.06', 'package_size' => 8, 'package_unit' => 'pcs', 'vat_rate' => 6],
+    ['product_id' => 10, 'name' => 'Lait', 'sku' => 'L1', 'valid_from' => '2026-09-01', 'price_net' => '12.60', 'package_size' => 12, 'package_unit' => 'l', 'vat_rate' => 6],
+    ['product_id' => 10, 'name' => 'Lait', 'sku' => 'L1', 'valid_from' => '2027-01-01', 'price_net' => '6.68', 'package_size' => 6, 'package_unit' => 'l', 'vat_rate' => 6],
+    ['product_id' => 11, 'name' => 'Sucre', 'sku' => 'S1', 'valid_from' => '2026-01-01', 'price_net' => '20', 'vat_rate' => 6],
+    ['product_id' => 11, 'name' => 'Sucre', 'sku' => 'S1', 'valid_from' => '2026-06-01', 'price_net' => '22', 'vat_rate' => 6],
+], '2026-12-03');
+$P = array_column($T, null, 'nom');
+verifie('colis changé : le colis et le prix à l’unité sont ceux du prix en vigueur, pas de la 1re ligne', $P['Casarecce']['colis'] === 8.0 && $P['Casarecce']['actuel']['unitaire'] === 2.7575, json_encode($P['Casarecce']));
+verifie('colis changé (16 → 8 pièces, même prix à la pièce) : −0,02 %, pas −50 %', abs($P['Casarecce']['variation']) < 0.05 && $P['Casarecce']['histoire'][1]['variation'] === $P['Casarecce']['variation'], json_encode($P['Casarecce']['variation']));
+verifie('colis à venir plus petit (12 → 6 l), 6 % plus cher au litre : +6 %, pas −47 %', abs($P['Lait']['variationAvenir'] - 6.03) < 0.01 && $P['Lait']['colis'] === 12.0, json_encode($P['Lait']['variationAvenir']));
+verifie('sans taille de colis : le prix du colis (+10 %)', $P['Sucre']['variation'] === 10.0 && $P['Sucre']['colis'] === null && $P['Sucre']['actuel']['unitaire'] === null);
+verifie('variation : une taille d’un côté seulement → rien ; prix nul → rien', achVariation(['prix' => 10.0, 'colis' => 5.0], ['prix' => 12.0, 'colis' => null]) === null
+    && achVariation(['prix' => 0.0, 'colis' => null], ['prix' => 12.0, 'colis' => null]) === null && achVariation(null, ['prix' => 1.0, 'colis' => null]) === null);
+// Le PDF du tarif lit la même variation (achDocTarif).
+$GLOBALS['rep']['GET /material-suppliers/700/price-lists/global/schedule?include_history=1'] = [200, ['data' => [
+    ['product_id' => 9, 'name' => 'Casarecce', 'sku' => 'C1', 'valid_from' => '2026-07-29', 'price_net' => '44.13', 'package_size' => 16, 'package_unit' => 'pcs', 'vat_rate' => 6],
+    ['product_id' => 9, 'name' => 'Casarecce', 'sku' => 'C1', 'valid_from' => '2026-08-22', 'price_net' => '22.06', 'package_size' => 8, 'package_unit' => 'pcs', 'vat_rate' => 6],
+    ['product_id' => 10, 'name' => 'Lait', 'sku' => 'L1', 'valid_from' => '2026-01-01', 'price_net' => '12.00', 'package_size' => 12, 'package_unit' => 'l', 'vat_rate' => 6],
+    ['product_id' => 10, 'name' => 'Lait', 'sku' => 'L1', 'valid_from' => '2026-09-01', 'price_net' => '6.60', 'package_size' => 6, 'package_unit' => 'l', 'vat_rate' => 6],
+    ['product_id' => 10, 'name' => 'Lait', 'sku' => 'L1', 'valid_from' => '2099-01-01', 'price_net' => '7.00', 'package_size' => 4, 'package_unit' => 'l', 'vat_rate' => 6]]]];
+$doc = achDocTarif(3, 700, ['nom' => 'Centrale', 'adresse' => '', 'email' => '', 'tel' => ''], ['nom' => 'Magasin']);
+$h = html_entity_decode(strip_tags((string) ($doc['html'] ?? '')), ENT_QUOTES, 'UTF-8');
+verifie('PDF du tarif : pas de −50 % pour un colis qui change, +10 % au litre pour le lait', $doc !== null && !str_contains($h, '50,0') && str_contains($h, "+10,0\u{00A0}%") && str_contains($h, "colis de 4\u{00A0}l"), mb_substr(preg_replace('/\s+/', ' ', $h), 0, 600));
+
+echo "Les saisies de l'écran (achats.js)\n";
+// Audit fonctionnel du 04/12/2026, 6, bloquants 1, 2 et 4 : une photo du code comptait deux colis, une photo hors produit
+// deux vignettes (le même fichier lu sur « input » puis « change ») ; la recherche ne gardait que la 1re lettre (son
+// « change », au remplacement du champ, relançait le rendu). Les écouteurs et la garde de la recherche sont pris tels
+// quels dans achats.js et joués par node sur des champs simulés.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/achats.js');
+$okG = preg_match('/const unGeste = [^\n]+;/', $js, $g) === 1;
+$okL = preg_match("/st\.el\.addEventListener\('input'[^\n]+/", $js, $l) === 1;
+$okQ = preg_match("/if \(t\.id === 'ach-q'\)[^\n]+/", $js, $q) === 1;
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('achats.js : les écouteurs, la garde de la recherche et node trouvés', $okG && $okL && $okQ && $node !== '');
+if ($okG && $okL && $okQ && $node !== '') {
+    $f = tempnam(sys_get_temp_dir(), 'achjs') . '.cjs';
+    file_put_contents($f, $g[0] . "\n" . <<<'JS'
+const L = {}, appels = [];
+let rendus = 0; const rendre = () => { rendus++; };
+const st = { el: { addEventListener: (t, fn) => { (L[t] = L[t] || []).push(fn); } }, q: '' };
+function saisie(ev) { const t = ev.target; QGARDE appels.push(ev.type + ':' + (t.dataset.champ || t.id)); }
+LIGNE
+const geste = (t) => { appels.length = 0; rendus = 0; for (const ty of ['input', 'change']) { (L[ty] || []).forEach(fn => fn({ type: ty, target: t })); } return { appels: appels.slice(), rendus }; };
+const champ = (o) => Object.assign({ dataset: {}, id: '', value: '' }, o);
+console.log(JSON.stringify({
+  photoCode: geste(champ({ type: 'file', dataset: { champ: 'photoCode' } })),
+  hpPhoto: geste(champ({ type: 'file', dataset: { champ: 'hpPhoto' } })),
+  liste: geste(champ({ tagName: 'SELECT', type: 'select-one', dataset: { champ: 'four' } })),
+  caseACocher: geste(champ({ type: 'checkbox', dataset: { champ: 'x' } })),
+  date: geste(champ({ type: 'date', dataset: { champ: 'nvDebut' } })),
+  nombre: geste(champ({ type: 'number', dataset: { champ: 'compte' } })),
+  recherche: geste(champ({ type: 'search', id: 'ach-q', value: 'sucre' })), q: st.q,
+}));
+JS);
+    $src = str_replace(['QGARDE', 'LIGNE'], [$q[0], $l[0]], (string) file_get_contents($f));
+    file_put_contents($f, $src);
+    $out = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    verifie('photo du code : un seul passage (« change »), un seul code', ($out['photoCode']['appels'] ?? null) === ['change:photoCode'], json_encode($out));
+    verifie('photo hors produit : un seul passage, une seule vignette', ($out['hpPhoto']['appels'] ?? null) === ['change:hpPhoto']);
+    verifie('liste et case à cocher : lues une fois, au « change »', ($out['liste']['appels'] ?? null) === ['change:four'] && ($out['caseACocher']['appels'] ?? null) === ['change:x']);
+    verifie('date et nombre : la frappe et la validation, comme avant', ($out['date']['appels'] ?? null) === ['input:nvDebut', 'change:nvDebut'] && ($out['nombre']['appels'] ?? null) === ['input:compte', 'change:compte']);
+    verifie('recherche : rendue une fois, à la frappe ; son « change » ne relance rien', ($out['recherche']['rendus'] ?? null) === 1 && ($out['q'] ?? null) === 'sucre' && ($out['recherche']['appels'] ?? null) === []);
+}
+
 echo "Demandes d'achat\n";
 $dem = [['id' => 1, 'created_at' => '2026-10-01 08:00', 'status' => 'PENDING'], ['id' => 2, 'created_at' => '2026-11-20', 'status' => 'PENDING'],
     ['id' => 3, 'created_at' => '2026-09-01', 'status' => 'REALISED'], ['id' => 4, 'le' => '2026-10-15', 'statut' => 'pending']];

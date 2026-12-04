@@ -18,7 +18,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *      à 4 chiffres, postes de travail. `POST /employees` avec le magasin de la requête.
  *   2. Le PIN ne fait que passer : envoyé à TF Buddy, jamais gardé, jamais journalisé, jamais renvoyé à l'écran.
  *   3. Créer, désactiver ou réactiver une personne exige le compte TF Buddy du magasin (ce sont des accès à la caisse et
- *      à Kitchen) ; sans lui, rien n'est envoyé. Le compte du cockpit n'est jamais essayé à sa place.
+ *      à Kitchen) ; sans lui, rien n'est envoyé. Le compte du cockpit n'est jamais essayé à sa place. Le jeton d'un autre
+ *      magasin est refusé avant toute lecture (04/12/2026, audit fonctionnel : tfaBonMagasin, comme l'accès d'une personne).
  *   4. Désactiver se fait dans la fiche de la personne, après une question (TF Buddy ferme ses sessions) ; la personne
  *      est relue avant : d'un autre magasin, la personne connectée, ou le franchisé, c'est refusé. Les personnes
  *      désactivées se listent sous Responsabilités, chacune avec « Réactiver ».
@@ -251,6 +252,9 @@ function ep_personnel_desactives(int $shop): array
 function wr_personnel_creer(array $b, int $shop): array
 {
     if (!tfaAvecMagasin()) { return pstSansMagasin('créer une personne'); }
+    // Le compte du magasin, et le bon (04/12/2026, audit fonctionnel) : TF Buddy crée la personne dans le magasin de la
+    // requête, même avec le jeton d'un autre magasin ; refusé ici, avant toute lecture.
+    if (($x = tfaBonMagasin($shop, 'créer une personne')) !== null) { return $x; }
     [$d, $r] = pstLire('/operational-framework/workstations');
     if ($d === null) { return achEchec($r, 'les postes de travail'); }
     [$corps, $err] = pstCorpsCreation($b, $shop, pstPostesDe($d));
@@ -273,6 +277,8 @@ function wr_personnel_activer(array $b, int $shop): array
     $actif = filter_var($b['actif'], FILTER_VALIDATE_BOOLEAN);
     $quoi = $actif ? 'réactiver une personne' : 'désactiver une personne';
     if (!tfaAvecMagasin()) { return pstSansMagasin($quoi); }
+    // Le compte du magasin, et le bon (04/12/2026, audit fonctionnel), avant de relire la personne.
+    if (($x = tfaBonMagasin($shop, $quoi)) !== null) { return $x; }
     $lu = pstMagasin('GET', '/employees/' . $id);
     if ($lu === null) { return pstSansMagasin($quoi); }
     $e = $lu['code'] >= 200 && $lu['code'] < 300 ? achObjet($lu['corps'] ?? null) : null;

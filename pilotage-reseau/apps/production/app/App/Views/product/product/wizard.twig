@@ -210,50 +210,6 @@
     </div>
 </section>
 
-<div class="modal fade" id="pwSemiModal" tabindex="-1" aria-labelledby="pwSemiTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <form class="modal-content" id="pwSemiForm" novalidate>
-            <div class="modal-header">
-                <div><h5 class="modal-title" id="pwSemiTitle">Nowy półprodukt</h5>
-                    <p class="at-sub mb-0">Zapis bez opuszczania asystenta — półprodukt od razu wybrany w recepturze. Składniki na 1 szt. półproduktu (jak w formularzu półproduktu).</p></div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-3">
-                    <div class="col-12 col-md-7">
-                        <label class="form-label" for="pwSemiName">Nazwa</label>
-                        <input class="form-control" id="pwSemiName" maxlength="255" required placeholder="np. Krem czekoladowy do drożdżówek">
-                        <div class="invalid-feedback">Wprowadź nazwę</div>
-                    </div>
-                    <div class="col-12 col-md-5">
-                        <label class="form-label" for="pwSemiGroup">Grupa, która go robi</label>
-                        <select class="form-select" id="pwSemiGroup"></select>
-                    </div>
-                    <div class="col-12">
-                        <div class="d-flex gap-2 align-items-end">
-                            <div class="flex-grow-1">
-                                <label class="form-label" for="pwSemiMat">Składniki (szukaj surowca)</label>
-                                <select id="pwSemiMat"></select>
-                            </div>
-                            <div style="width: 120px;">
-                                <label class="form-label" for="pwSemiMatQty">Ilość <span data-unit="semi-mat"></span></label>
-                                <input class="form-control" type="number" min="1" step="1" id="pwSemiMatQty">
-                            </div>
-                            <button type="button" class="btn btn-outline-primary" id="pwSemiMatAdd"><i class="bi bi-plus"></i> Dodaj</button>
-                        </div>
-                    </div>
-                    <div class="col-12" id="pwSemiLines"></div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <span class="at-wizard-hint me-auto" id="pwSemiHint" aria-live="polite"></span>
-                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Anuluj</button>
-                <button type="submit" class="btn btn-primary" id="pwSemiSave"><i class="bi bi-check2"></i> Utwórz i dodaj do receptury</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <div class="modal fade" id="pwCheckModal" tabindex="-1" aria-labelledby="pwCheckTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
@@ -270,6 +226,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ root }}/assets/js/product/semi-quick.js?v={{ asset_v() }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     'use strict';
@@ -322,92 +279,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const semiChoices = choices(semiSel, semiHtml, 'Wybierz półprodukt…');
     document.getElementById('pwPrep').innerHTML = '<option value="">Wybierz…</option>' + PREPS.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
 
-    // Nowy półprodukt [201] : okno modalne z krótkim formularzem (nazwa, grupa, surowce) — zapis AJAX, półprodukt od razu wybrany.
-    const semiModalEl = document.getElementById('pwSemiModal');
+    // [460] C-13 : « Nowy półprodukt » = to samo krótkie okno co na liście półproduktów i w karcie produktu (semi-quick.js,
+    // POST /ajax/semi-products/quick). Półprodukt od razu wybrany w recepturze ; « od razu » otwiera jego kartę (zakładka
+    // Receptura) w nowej karcie przeglądarki — asystent zostaje otwarty.
     // Bootstrap tej wersji nie ma getOrCreateInstance.
     const modalOf = (el) => typeof bootstrap === 'undefined' ? null : (bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el));
-    const semiModal = modalOf(semiModalEl);
-    const semiForm = document.getElementById('pwSemiForm');
-    const semiHint = document.getElementById('pwSemiHint');
-    const semiMatSel = document.getElementById('pwSemiMat');
-    const semiMatChoices = choices(semiMatSel, materialHtml, 'Wybierz surowiec…');
-    const semiDraft = { lines: [], cost: null };
-    document.getElementById('pwSemiGroup').innerHTML = '<option value="">— nie ustawiono —</option>' + GROUPS.map((g) => '<option value="' + g.id + '">' + esc(g.name_pl) + '</option>').join('');
-    const setSemiHint = (t, err) => { semiHint.textContent = t || ''; semiHint.classList.toggle('is-error', !!err); };
-    semiMatSel.addEventListener('change', () => {
-        const m = MATERIALS.find((x) => +x.id === +semiMatSel.value);
-        semiModalEl.querySelector('[data-unit="semi-mat"]').textContent = m ? '(' + m.unit_name + ')' : '';
-    });
-    document.getElementById('pwNewSemi').addEventListener('click', () => {
-        semiForm.reset();
-        semiDraft.lines = [];
-        semiDraft.cost = null;
-        if (semiMatChoices) semiMatChoices.setChoiceByValue('');
-        document.getElementById('pwSemiName').classList.remove('is-invalid');
-        setSemiHint('');
-        renderSemiLines();
-        if (semiModal) semiModal.show(); else semiModalEl.hidden = false;
-        setTimeout(() => document.getElementById('pwSemiName').focus(), 200);
-    });
-    document.getElementById('pwSemiMatAdd').addEventListener('click', () => {
-        const q = document.getElementById('pwSemiMatQty');
-        const m = MATERIALS.find((x) => +x.id === +semiMatSel.value);
-        if (!m) { setSemiHint('Wybierz surowiec.', true); return; }
-        if (!/^[1-9]\d*$/.test(String(q.value).trim())) { setSemiHint('Podaj ilość — liczbę całkowitą większą od zera.', true); return; }
-        if (semiDraft.lines.some((l) => +l.id === +m.id)) { setSemiHint('„' + m.name + '” jest już na liście.', true); return; }
-        semiDraft.lines.push({ id: +m.id, name: m.name, unit: m.unit_name, quantity: +q.value });
-        q.value = '';
-        if (semiMatChoices) semiMatChoices.setChoiceByValue(''); else semiMatSel.value = '';
-        semiModalEl.querySelector('[data-unit="semi-mat"]').textContent = '';
-        setSemiHint('');
-        renderSemiLines();
-        semiCost();
-    });
-    function renderSemiLines() {
-        const el = document.getElementById('pwSemiLines');
-        if (!semiDraft.lines.length) { el.innerHTML = '<p class="at-empty mb-0">Brak składników — dodaj surowce powyżej.</p>'; return; }
-        const price = (l) => { const c = semiDraft.cost && semiDraft.cost.lines.find((x) => +x.id === +l.id); return c ? zl(c.price) : '…'; };
-        el.innerHTML = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Surowiec</th><th class="text-end" style="width:150px">Ilość</th><th class="text-end">Koszt</th><th></th></tr></thead><tbody>' +
-            semiDraft.lines.map((l, i) => '<tr><td>' + esc(l.name) + '</td><td class="text-end">' + esc(l.quantity) + ' ' + esc(l.unit) + '</td><td class="text-end">' + price(l) + '</td>' +
-                '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-dark" data-semi-remove="' + i + '" aria-label="Usuń: ' + esc(l.name) + '"><i class="bi bi-x"></i></button></td></tr>').join('') +
-            '</tbody><tfoot><tr><td colspan="2"><strong>Razem · 1 szt. półproduktu</strong></td><td class="text-end"><strong>' + (semiDraft.cost ? zl(semiDraft.cost.total) : '…') + '</strong></td><td></td></tr></tfoot></table></div>';
-    }
-    document.getElementById('pwSemiLines').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-semi-remove]');
-        if (!b) return;
-        semiDraft.lines.splice(+b.dataset.semiRemove, 1);
-        renderSemiLines();
-        semiCost();
-    });
-    async function semiCost() {
-        if (!semiDraft.lines.length) { semiDraft.cost = null; return; }
-        const res = await api('/ajax/recipes/draft-cost', { method: 'POST', data: { materials: semiDraft.lines.map((l) => ({ id: l.id, quantity: l.quantity })), semi_products: [] } });
-        if (res.ok) { semiDraft.cost = res.data; renderSemiLines(); }
-    }
-    semiForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const name = document.getElementById('pwSemiName');
-        name.classList.toggle('is-invalid', !name.value.trim());
-        if (!name.value.trim()) { setSemiHint('Wprowadź nazwę.', true); name.focus(); return; }
-        if (!semiDraft.lines.length) { setSemiHint('Dodaj co najmniej jeden surowiec.', true); return; }
-        const btn = document.getElementById('pwSemiSave');
-        btn.disabled = true;
-        setSemiHint('Zapisywanie…');
-        const res = await api('/ajax/semi-products/quick', { method: 'POST', data: { name: name.value.trim(), group_id: document.getElementById('pwSemiGroup').value || null,
-            materials: semiDraft.lines.map((l) => ({ id: l.id, quantity: l.quantity })) } });
-        btn.disabled = false;
-        if (!res.ok || !res.data || !res.data.id) { setSemiHint(res.message || 'Nie udało się zapisać półproduktu.', true); return; }
-        const sp = res.data;
-        if (!SEMI.some((x) => +x.id === +sp.id)) SEMI.push(sp);
+    document.getElementById('pwNewSemi').addEventListener('click', () => SemiQuick.open({ root: {{ root|json_encode|raw }}, newTab: true, onCreated: (sp) => {
+        if (!SEMI.some((x) => +x.id === +sp.id)) SEMI.push({ id: sp.id, name: sp.name, unit_name: sp.unit_name });
         if (sp.group_id) PRODUCERS[sp.id] = +sp.group_id;
         const label = sp.name + ' (' + sp.unit_name + ')';
         if (semiChoices) semiChoices.setChoices([{ value: String(sp.id), label: label, selected: true }], 'value', 'label', false);
         else { semiSel.insertAdjacentHTML('beforeend', '<option value="' + sp.id + '">' + esc(label) + '</option>'); semiSel.value = String(sp.id); }
         semiSel.dispatchEvent(new Event('change'));
-        if (semiModal) semiModal.hide();
-        setHint('Półprodukt « ' + sp.name + ' » utworzony — podaj ilość na karton i kliknij « Dodaj ».');
+        if (sp.recipe === 'now') window.open({{ root|json_encode|raw }} + sp.card_url, '_blank', 'noopener');
+        setHint('Półprodukt « ' + sp.name + ' » utworzony' + (sp.empty_recipe ? ' (receptura do uzupełnienia w jego karcie — koszt 0 zł do tego czasu)' : '') + ' — podaj ilość na karton i kliknij « Dodaj ».');
         document.getElementById('pwSemiQty').focus();
-    });
+    } }));
 
     matSel.addEventListener('change', () => {
         const m = MATERIALS.find((x) => +x.id === +matSel.value);

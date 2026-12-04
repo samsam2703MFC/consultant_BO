@@ -287,9 +287,14 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
                 if ($y['supplier'] !== (int) $x[1]) { continue; }
                 $p = round($y['base_unit_price_net'] * $y['pack'], 2);
                 $base = ['product_id' => 9000 + $y['id'], 'name' => $y['name'], 'sku' => $y['sku'], 'package_size' => $y['pack'], 'package_unit' => $y['unit_name'], 'vat_rate' => $y['vat_rate']];
-                $L[] = $base + ['valid_from' => '2026-03-01', 'price_net' => round($p * 0.95, 2)];
+                // Le colis qui change (audit fonctionnel du 04/12/2026, 6, bloquant 3 ; le cas réel du fournisseur 700 : 16 pièces à
+                // 44,13 €, puis 8 à 22,06 €) : les œufs passent de 360 à 180 pièces au même prix à la pièce ; le lait passera de
+                // 12 à 6 l, 6 % plus cher au litre (le prix du colis baisse de 47 %).
+                $avant = $y['id'] === 221 ? ['package_size' => 360, 'price_net' => round($y['base_unit_price_net'] * 360, 2)] : ['price_net' => round($p * 0.95, 2)];
+                $L[] = array_merge($base, ['valid_from' => '2026-03-01'], $avant);
                 $L[] = $base + ['valid_from' => '2026-09-01', 'price_net' => $p];
-                if ($y['id'] % 4 === 1) { $L[] = $base + ['valid_from' => bancAchJour(12), 'price_net' => round($p * ($y['id'] % 8 === 1 ? 0.97 : 1.06), 2)]; }
+                if ($y['id'] === 213) { $L[] = array_merge($base, ['valid_from' => bancAchJour(12), 'package_size' => 6, 'price_net' => round($y['base_unit_price_net'] * 6 * 1.06, 2)]); }
+                elseif ($y['id'] % 4 === 1) { $L[] = $base + ['valid_from' => bancAchJour(12), 'price_net' => round($p * ($y['id'] % 8 === 1 ? 0.97 : 1.06), 2)]; }
             }
             return [200, ['data' => $L]];
         }

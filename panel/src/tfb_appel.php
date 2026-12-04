@@ -93,17 +93,20 @@ function tfaParallele(array $chemins, int $timeout = 25): array
     return $r;
 }
 
-/** Un fichier de TF Buddy (PDF, CSV) : [code, octets, type], le compte du magasin d'abord. */
-function tfaBinaire(string $chemin): array
+/**
+ * Un fichier de TF Buddy (PDF, CSV) : [code, octets, type], le compte du magasin d'abord. `$timeout` : les secondes
+ * accordées à chaque essai (30 par défaut ; les CSV des rapports en demandent 120, rapports_tfb.php, audit du 04/12/2026).
+ */
+function tfaBinaire(string $chemin, int $timeout = 30): array
 {
     $j = tfaJeton();
     if ($j !== null) {
         $avant = PanelApi::$jetonImpose;
         PanelApi::$jetonImpose = $j;
-        try { $r = PanelApi::binaire($chemin); } finally { PanelApi::$jetonImpose = $avant; }
+        try { $r = PanelApi::binaire($chemin, $timeout); } finally { PanelApi::$jetonImpose = $avant; }
         if ($r[0] === 200) { return $r; }
     }
-    return PanelApi::binaire($chemin);
+    return PanelApi::binaire($chemin, $timeout);
 }
 
 /**
@@ -161,6 +164,18 @@ function tfaEcrireMagasin(string $methode, string $chemin, array $corps, int $ti
     return [$ok, $r];
 }
 
+/**
+ * Le compte TF Buddy du magasin, et le bon (04/12/2026, audit fonctionnel : Caisse, Préparation, Livraison, Mon équipe
+ * écrivaient avec le compte du cockpit en repli, et acceptaient le jeton d'un autre magasin) : null si c'est lui ; le
+ * refus sinon (sans compte du magasin, ou celui d'un autre magasin). Sans le contrôle (boutique_tfb.php pas chargé), rien
+ * ne part. À appeler avant toute écriture faite par tfaEcrireMagasin.
+ */
+function tfaBonMagasin(int $shop, string $quoi): ?array
+{
+    if (!function_exists('btqBonMagasin')) { http_response_code(503); return ['ok' => false, 'error' => 'Le contrôle du compte du magasin n’est pas chargé.']; }
+    return btqBonMagasin($shop, $quoi);
+}
+
 /** Une réponse 2xx de TF Buddy, et pas un `success: false`. */
 function tfaOk(?array $r): bool
 {
@@ -190,6 +205,16 @@ function tfaEchec(array $r, string $quoi, array $nommes = [], ?string $conflit =
         if ($conflit !== null && (int) ($r['code'] ?? 0) === 409) { http_response_code(409); return ['error' => 'TF Buddy refuse ' . $quoi . ' : ' . $conflit, 'relire' => true]; }
     }
     return achEchec($r, $quoi);
+}
+
+/**
+ * Le refus d'une écriture faite par tfaEcrireMagasin, dit au magasin : sa session TF Buddy expirée (401) se dit comme
+ * telle, le cockpit n'ayant pas écrit à sa place (04/12/2026, audit fonctionnel : Caisse, Préparation) ; sinon tfaEchec.
+ */
+function tfaEchecMagasin(array $r, string $quoi, array $nommes = [], ?string $conflit = null): array
+{
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+    return tfaEchec($r, $quoi, $nommes, $conflit);
 }
 
 /** Une erreur dite au magasin, avec son code HTTP. */

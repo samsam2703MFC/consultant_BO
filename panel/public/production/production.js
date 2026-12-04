@@ -445,7 +445,7 @@
     const T = S.clot.tfb, tfb = { ecart: T.ecart.trim(), evenements: T.ev, raison: T.raison.trim(), commentaire: T.commentaire.trim() };
     S.envoi = true; rendre();
     ecrire('/production/flux/cloture', { shop: +S.shop, date: S.date, lignes: l, par: S.par, tfb })
-      .then(r => { S.msg = { ok: !(r.tfbCloture && ['incomplet', 'refus', 'erreur', 'incertain'].includes(r.tfbCloture.etat)), t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.${r.tfbuddy && r.tfbuddy.texte ? ' ' + r.tfbuddy.texte : ''}${r.tfbCloture && r.tfbCloture.texte ? ' ' + r.tfbCloture.texte : ''}` }; S.clot = r.tfbCloture && r.tfbCloture.etat === 'incomplet' ? S.clot : null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
+      .then(r => { const ko = x => !!(x && ['incomplet', 'refus', 'erreur', 'incertain'].includes(x.etat)); S.msg = { ok: !ko(r.tfbCloture) && !ko(r.tfbuddy), t: `Clôture enregistrée : ${fN(r.report)} pièces gardées pour demain, ${fN(r.jete)} à jeter${r.comptes ? `, ${r.comptes} produit${r.comptes > 1 ? 's' : ''} compté${r.comptes > 1 ? 's' : ''}` : ''}.${r.tfbuddy && r.tfbuddy.texte ? ' ' + r.tfbuddy.texte : ''}${r.tfbCloture && r.tfbCloture.texte ? ' ' + r.tfbCloture.texte : ''}` }; S.clot = r.tfbCloture && r.tfbCloture.etat === 'incomplet' ? S.clot : null; delete S.data['plan|' + S.shop + '|' + decale(S.date, 1)]; charger(true); })
       .catch(e => { S.msg = { ok: false, t: 'Pas enregistrée : ' + e.message }; })
       .finally(() => { S.envoi = false; rendre(); });
   }

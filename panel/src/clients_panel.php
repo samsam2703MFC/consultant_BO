@@ -1633,6 +1633,8 @@ function wr_clients_tournees_apercu(): array
 /**
  * POST /dashboard/clients/tournees {tournee, horaires, fermetures} — crée la tournée dans TF Buddy, puis l'horaire de
  * chaque jour et les fermetures. La tournée créée, un horaire ou une fermeture refusés ne l'annulent pas : ils sont dits.
+ * Les trois partent avec le compte TF Buddy du magasin seul, et le bon (04/12/2026, audit fonctionnel : tfaBonMagasin puis
+ * tfaEcrireMagasin, plus pclTf) : jamais le consultant ou l'admin à sa place, jamais le jeton d'un autre magasin.
  */
 function wr_clients_tournees(): array
 {
@@ -1643,28 +1645,37 @@ function wr_clients_tournees(): array
     [$horaires, $errH] = $err === null ? pclTourneeHoraires(is_array($b['horaires'] ?? null) ? $b['horaires'] : [], $route['weekdays']) : [[], null];
     [$fermetures, $errF] = $err === null && $errH === null ? pclTourneeFermetures(is_array($b['fermetures'] ?? null) ? $b['fermetures'] : []) : [[], null];
     if (($e = $err ?? $errH ?? $errF) !== null) { http_response_code(400); return ['error' => $e]; }
+    // Sans compte du magasin : le refus que l'assistant affichait déjà (« Connectez le compte TF Buddy du magasin… »), mais
+    // dit avant tout envoi, le cockpit n'étant plus essayé.
+    if (!tfaAvecMagasin()) { http_response_code(403); $x = pclRefusDit(['code' => 403, 'corps' => null], 'la création des tournées'); return $x + ['error' => $x['texte']]; }
+    if (($x = tfaBonMagasin($shop, 'la création des tournées')) !== null) { return $x; }
     $base = '/panel/shops/' . $shop . '/franchise/';
-    $r = pclTf('POST', $base . 'delivery-routes/save', $route);
-    if (!($r['code'] >= 200 && $r['code'] < 300)) {
-        // Le texte du refus (« Connectez le compte TF Buddy du magasin… ») est ce que l'assistant affiche.
+    [$ok, $r] = tfaEcrireMagasin('POST', $base . 'delivery-routes/save', $route);
+    if (!$ok) {
+        // Sans réponse, la tournée a pu être créée : rien n'est renvoyé, la liste des tournées se relit avant de recommencer.
+        if (!empty($r['incertain'])) { http_response_code(504); return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => PCL_INCERTAIN]; }
+        if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+        // Le texte du refus est ce que l'assistant affiche.
         if ($r['refus']) { http_response_code(403); $x = pclRefusDit($r, 'la création des tournées'); return $x + ['error' => $x['texte']]; }
         return pclEchec($r, 'la tournée');
     }
     $id = (int) (pclDonnee($r['corps'])['id'] ?? 0);
     if ($id <= 0) { http_response_code(502); return ['error' => 'TF Buddy n’a pas rendu le numéro de la tournée : relisez la liste des tournées avant de recommencer.']; }
+    // Un horaire ou une fermeture resté sans réponse a pu passer : il n'est pas renvoyé, il est dit à relire.
+    $motif = static fn (array $x): string => !empty($x['incertain']) ? 'sans réponse : relisez la tournée' : pclMotif($x);
     $notes = []; $okH = 0;
     foreach ($horaires as $h) {
         unset($h['id']);   // une tournée neuve n'a pas encore de créneau : jamais le numéro d'un autre
-        $x = pclTf('POST', $base . 'delivery-hub/schedule-save', ['route_id' => $id] + array_filter($h, static fn ($v) => $v !== null));
-        if ($x['code'] >= 200 && $x['code'] < 300) { $okH++; } else { $notes[] = 'l’horaire du ' . PCL_JOURS[$h['weekday']] . ' (' . pclMotif($x) . ')'; }
+        [$okX, $x] = tfaEcrireMagasin('POST', $base . 'delivery-hub/schedule-save', ['route_id' => $id] + array_filter($h, static fn ($v) => $v !== null));
+        if ($okX) { $okH++; } else { $notes[] = 'l’horaire du ' . PCL_JOURS[$h['weekday']] . ' (' . $motif($x) . ')'; }
     }
     foreach ($fermetures as $f) {
-        $x = pclTf('POST', $base . 'delivery-hub/closure-save', ['route_id' => $id] + $f);
-        if (!($x['code'] >= 200 && $x['code'] < 300)) { $notes[] = 'la fermeture du ' . date('d/m/Y', strtotime($f['date'])) . ' (' . pclMotif($x) . ')'; }
+        [$okX, $x] = tfaEcrireMagasin('POST', $base . 'delivery-hub/closure-save', ['route_id' => $id] + $f);
+        if (!$okX) { $notes[] = 'la fermeture du ' . date('d/m/Y', strtotime($f['date'])) . ' (' . $motif($x) . ')'; }
     }
     if (function_exists('journalAdd')) { journalAdd('dashboard', 'clients', null, 'Magasin ' . $shop . ' : tournée « ' . $route['name'] . ' » (' . $id . ') créée dans TF Buddy, ' . count($horaires) . ' horaire(s), ' . count($fermetures) . ' fermeture(s)'); }
     return ['ok' => true, 'id' => $id, 'nom' => $route['name'], 'depart' => $route['start_time'], 'horaires' => $okH,
-        'avertissement' => $notes ? 'La tournée est créée, mais TF Buddy n’a pas pris ' . implode(' ; ', $notes) . '.' : null, 'compte' => $r['compte']];
+        'avertissement' => $notes ? 'La tournée est créée, mais TF Buddy n’a pas pris ' . implode(' ; ', $notes) . '.' : null, 'compte' => $r['compte'] ?? 'magasin'];
 }
 
 /* ── Le routeur ──────────────────────────────────────────────────────────────────────────────────────────────── */

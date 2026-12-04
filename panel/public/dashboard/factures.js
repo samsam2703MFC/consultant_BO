@@ -34,6 +34,11 @@
  * dans les factures d'un client, « Télécharger les n (ZIP) » (le ZIP de TF Buddy tel quel, `POST /dashboard/factures/zip`,
  * dans la langue choisie) ; le PDF aussi en polonais et en italien (l'original de TF Buddy) ; la recherche prend une
  * date (« 24/11 », « 24/11/2026 »).
+ *
+ * Les bloquants de l'audit fonctionnel du 04/12/2026 : une entreprise sans identifiant Peppol s'envoie et se renvoie (TF
+ * Buddy la cherche par son numéro de TVA) ; un avertissement discret le dit, dans le détail et l'onglet Peppol (une ligne,
+ * le détail au survol). Bloquent seulement un identifiant mal écrit, l'adresse, et ni identifiant ni TVA. Le montant d'une
+ * note de crédit est ce qu'elle retire, en négatif (le serveur le calcule).
  */
 (function () {
   'use strict';
@@ -346,10 +351,12 @@
     const dest = [d.nom, d.adresse1, d.adresse2, d.tva].filter(Boolean).map(esc).join(' · ');
     const lien = (act, lib) => fige ? '' : ` <button type="button" class="linklike" data-act="${act}" data-id="${g.id}">${lib}</button>`;
     const lienFiche = ` <button type="button" class="linklike" data-act="fiche" data-id="${fiche.id}">compléter la fiche</button>`;
-    // Peppol : ce qui manque à la fiche de l'entreprise (avant l'envoi), le refus en clair, l'envoi en cours.
+    // Peppol : ce qui bloque l'envoi (la fiche de l'entreprise), le refus en clair, l'envoi en cours ; sans identifiant Peppol,
+    // un avertissement discret seulement (04/12/2026 : TF Buddy envoie quand même, il cherche l'entreprise par sa TVA).
     const pep = !g.b2b ? '' : g.peppol === 'encours' ? '<span class="cai-faible">Peppol : en cours d’envoi, l’état se relit dans un instant.</span>'
       : g.peppol !== 'envoyee' && E && E.manques && E.manques.length ? `<span class="cai-ko">Peppol : ${esc(E.texte)}.</span>${lienFiche}`
-      : g.peppolErreur ? `<span class="cai-ko">Peppol : ${esc(g.peppolErreur)}</span>${g.peppolFiche ? lienFiche : ''}` : '';
+      : g.peppolErreur ? `<span class="cai-ko">Peppol : ${esc(g.peppolErreur)}</span>${g.peppolFiche ? lienFiche : ''}`
+      : g.peppol !== 'envoyee' && E && E.avertissement ? `<span class="cai-faible">${esc(E.avertissement)}.</span>` : '';
     const blocs = [`Destinataire : ${dest || '<span class="cai-ko">vide</span>'}${lien('dest', 'corriger')}`,
       `Référence : ${g.reference ? esc(g.reference) : '<span class="cai-faible">aucune</span>'}${lien('ref', g.reference ? 'changer' : 'ajouter')}`, pep].filter(Boolean).map(x => `<span class="cai-aide">${x}</span>`).join('');
     const infos = [g.ht != null ? 'HT ' + fE(g.ht) + ' · TVA ' + fE(g.tva) : '', g.emailLe ? 'envoyée par e-mail le ' + fD(g.emailLe) : ''].filter(Boolean).join(' · ');
@@ -446,13 +453,15 @@
     const L = docsPeppol(D), cle = 'pp|' + idsPeppol(D), P = st.D[cle] && st.D[cle].ok ? st.D[cle] : null;
     const M = P ? P.magasinPeppol : null, bloque = !!(M && M.lu && !M.actif);
     const manque = x => (x.etat === 'non' || x.etat === 'erreur') && P && P.entreprises && P.entreprises[x.cl] && P.entreprises[x.cl].manques.length ? P.entreprises[x.cl] : null;
-    return { L, cle, P, M, bloque, manque, envoyables: bloque ? [] : L.filter(x => x.etat === 'non' && !manque(x)) };
+    // Sans identifiant Peppol, rien ne bloque : TF Buddy cherche l'entreprise par son numéro de TVA (04/12/2026).
+    const sansId = x => !manque(x) && (x.etat === 'non' || x.etat === 'erreur') && P && P.entreprises && P.entreprises[x.cl] && P.entreprises[x.cl].avertissement ? P.entreprises[x.cl] : null;
+    return { L, cle, P, M, bloque, manque, sansId, envoyables: bloque ? [] : L.filter(x => x.etat === 'non' && !manque(x)) };
   }
   function pagePeppol() {
     const outils = `<select class="input cai-sel" data-champ="pannee" aria-label="Année">${annees().map(y => `<option${y === st.pAnnee ? ' selected' : ''}>${y}</option>`).join('')}</select>`;
     const [D, vide] = pret('em|' + st.pAnnee, 'les factures de l’année');
     if (!D) { return tete(outils) + vide; }
-    const { L, cle, P, M, bloque, manque, envoyables } = peppolLu(D);
+    const { L, cle, P, M, bloque, manque, sansId, envoyables } = peppolLu(D);
     const magasin = !P ? `<p class="cai-aide cai-faible">${st.err[cle] ? 'L’inscription Peppol du magasin ne se lit pas : ' + esc(st.err[cle]) : 'Lecture de l’inscription Peppol du magasin…'}</p>`
       : !M.lu ? '<p class="cai-aide cai-faible">TF Buddy ne rend pas l’inscription Peppol du magasin.</p>'
       : M.actif ? `<p class="cai-aide">Le magasin est inscrit sur Peppol <span class="cai-faible">· ${M.participants.filter(p => p.actif).map(p => esc(p.identifiant)).join(', ')}</span></p>`
@@ -463,16 +472,20 @@
     const res = resume(L.length ? `<b>${L.length} ${pl(L.length, 'document', 'documents')}</b> pour des entreprises en ${st.pAnnee} · <span class="cai-ok">${c.envoyee} ${pl(c.envoyee, 'envoyé', 'envoyés')}</span>${c.encours ? ` · ${c.encours} en cours` : ''}${c.non ? ` · <span class="cai-att">${c.non} à envoyer</span>` : ''}${c.erreur ? ` · <span class="cai-ko">${c.erreur} ${pl(c.erreur, 'refusé', 'refusés')}</span>` : ''}. Peppol remet la facture électronique directement au logiciel comptable de l’entreprise.`
       : `Aucune facture à une entreprise en ${st.pAnnee}.`);
     if (!L.length) { return tete(outils) + magasin + res; }
+    // Les entreprises à envoyer sans identifiant Peppol : une ligne discrète, le détail au survol de chaque ligne.
+    const nSans = new Set(L.filter(x => sansId(x)).map(x => x.cl)).size;
+    const avert = nSans ? `<p class="cai-aide cai-faible">${nSans} ${pl(nSans, 'entreprise n’a', 'entreprises n’ont')} pas d’identifiant Peppol dans ${pl(nSans, 'sa', 'leur')} fiche : TF Buddy ${pl(nSans, 'la', 'les')} cherchera par ${pl(nSans, 'son', 'leur')} numéro de TVA.</p>` : '';
     const segs = [['non', 'À envoyer ' + c.non], ['encours', 'En cours ' + c.encours], ['erreur', 'Refusés ' + c.erreur], ['envoyee', 'Envoyés ' + c.envoyee], ['tout', 'Tous ' + L.length]].filter(([k]) => k !== 'encours' || c.encours || st.pFiltre === 'encours');
     const filtres = `<div class="fac-filtres">${seg('pfiltre', segs, st.pFiltre)}<span class="cai-sp"></span>${envoyables.length && st.pFiltre === 'non' ? `<button type="button" class="btn btn--sm btn--primary" data-act="ptout"${st.busy || !magasinConnecte() ? ' disabled' : ''}>Envoyer les ${envoyables.length}</button>` : ''}</div>`;
     const lignes = V.map(x => {
       const m = manque(x), ok = (x.etat === 'non' || x.etat === 'erreur') && !m && !bloque;
+      const s = sansId(x);
       return `<tr><td>${esc(x.numero)}<span class="sub">${x.t}</span></td><td>${esc(x.client)}${x.tva ? `<span class="sub">${esc(x.tva)}</span>` : ''}</td><td>${fD(x.date)}</td><td class="num${x.montant < 0 ? ' cai-bleu' : ''}">${fE(x.montant)}</td>
-        <td>${etatPeppol(x.etat, x.err, x.fiche && !m ? { id: x.cl, nom: x.client } : null)}${m ? `<span class="sub cai-ko">${esc(m.texte)} <button type="button" class="linklike" data-act="fiche" data-id="${x.cl}">compléter la fiche</button></span>` : ''}</td>
+        <td${s ? ` title="${esc(s.avertissement)}"` : ''}>${etatPeppol(x.etat, x.err, x.fiche && !m ? { id: x.cl, nom: x.client } : null)}${m ? `<span class="sub cai-ko">${esc(m.texte)} <button type="button" class="linklike" data-act="fiche" data-id="${x.cl}">compléter la fiche</button></span>` : ''}</td>
         <td class="cai-act">${ok ? `<button type="button" class="linklike" data-act="${x.cor ? 'npeppol' : 'fpeppol'}" data-id="${x.cor || x.f}" data-f="${x.f}"${st.busy ? ' disabled' : ''}>${x.etat === 'erreur' ? 'renvoyer' : 'envoyer'}</button>`
           : x.etat === 'envoyee' && !bloque ? `<button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${x.f}"${x.cor ? ` data-c="${x.cor}"` : ''} data-n="${esc(x.numero)}"${st.busy ? ' disabled' : ''}>renvoyer…</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Rien ici.</td></tr>`;
-    return tete(outils) + magasin + res + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
+    return tete(outils) + magasin + res + avert + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
   }
 
   /* ── Les fenêtres ───────────────────────────────────────────────────────────────────────────────────────────── */

@@ -8,7 +8,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * 1 oui, 2 lire TF Buddy, code-le ») : les quatre onglets de la page Tournées du panel TF Buddy
  * (`panel/client-orders/delivery-routes` : 1 Tournées · horaires, 2 Sites de livraison, 3 Bureaux, 4 Clients des bureaux)
  * deviennent un groupe du rail. Tout est lu et écrit dans TF Buddy, par le compte du magasin d'abord (pclTf : les routes
- * /panel/shops/{s}/… n'ouvrent qu'à lui) ; rien n'est gardé ici.
+ * /panel/shops/{s}/… n'ouvrent qu'à lui) ; rien n'est gardé ici. Une écriture part avec le compte du magasin seul, et le
+ * bon (04/12/2026, audit fonctionnel : livEcrire, tfaBonMagasin puis tfaEcrireMagasin) : jamais le consultant ni l'admin à
+ * sa place, jamais le jeton d'un autre magasin.
  *
  * Les champs des lignes, que le swagger laisse libres, sont ceux que lit le panel TF Buddy lui-même (dépôt ThaiZu/tfb-panel :
  * public/assets/js/delivery-hub.js et delivery-route-builder.js, tests/contract/DeliveryHubRenderTest.php ; Sam, 03/12/2026 :
@@ -488,6 +490,14 @@ function livLireHub(int $shop): array
 /** Un refus ou une erreur de TF Buddy sur une écriture, dit au magasin (le texte va dans `error`, que l'écran montre). */
 function livEchec(array $r, string $quoi): array
 {
+    // Le refus de livEcrire avant tout envoi (sans compte du magasin, ou celui d'un autre magasin) : tel quel, avec son code.
+    if (isset($r['bonMagasin'])) { http_response_code((int) $r['code']); return $r['bonMagasin']; }
+    // Sans réponse, l'écriture a pu passer : elle n'est pas rejouée, l'écran relit avant de recommencer.
+    if (!empty($r['incertain'])) {
+        http_response_code(504);
+        return ['error' => 'TF Buddy n’a pas répondu pour ' . $quoi . ' : issue incertaine, relisez avant de recommencer.', 'incertain' => true, 'relire' => true];
+    }
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
     if (!empty($r['refus'])) { http_response_code(403); $x = pclRefusDit($r, $quoi); return $x + ['error' => $x['texte']]; }
     $c = $r['corps'] ?? null;
     $nom = is_array($c) ? strtoupper(pclTexte($c['description'] ?? $c['error'] ?? $c['code'] ?? '')) : '';
@@ -498,11 +508,15 @@ function livEchec(array $r, string $quoi): array
     return ['error' => 'TF Buddy refuse ' . $quoi . ' (' . pclMotif($r) . ').'];
 }
 
-/** Une écriture dans TF Buddy : [ok, réponse]. */
+/**
+ * Une écriture dans TF Buddy : [ok, réponse]. Le compte du magasin seul, et le bon (04/12/2026, audit fonctionnel) : sans
+ * lui ou avec celui d'un autre magasin, rien ne part et la réponse porte le refus (`bonMagasin`, que livEchec rend tel
+ * quel) ; refusé (une session expirée), le cockpit n'est pas essayé à sa place ; sans réponse, `incertain`, jamais rejouée.
+ */
 function livEcrire(int $shop, string $chemin, array $corps, int $timeout = 25): array
 {
-    $r = pclTf('POST', livChemin($shop, $chemin), $corps, $timeout);
-    return [$r['code'] >= 200 && $r['code'] < 300, $r];
+    if (($x = tfaBonMagasin($shop, 'les écritures des tournées')) !== null) { return [false, ['code' => (int) http_response_code(), 'corps' => null, 'refus' => true, 'bonMagasin' => $x]]; }
+    return tfaEcrireMagasin('POST', livChemin($shop, $chemin), $corps, $timeout);
 }
 
 /* ── Les routes ─────────────────────────────────────────────────────────────────────────────────────────────── */

@@ -55,6 +55,7 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void {}
 require __DIR__ . '/../src/tfb_magasin.php';
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/clients_nettoyage.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin : le compte du magasin, et le bon (chargé après clients_panel.php, comme au routeur)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -411,6 +412,51 @@ remettre();
 $GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]]];
 $r = wr_clients_tournees();
 verifie('sans le compte du magasin, refusée par les comptes du cockpit : « connectez le compte »', ($r['refus'] ?? false) && str_contains($r['texte'] ?? '', 'Connectez le compte TF Buddy du magasin') && ($r['error'] ?? '') === $r['texte'], json_encode($r));
+// Le compte du magasin seul, et le bon (04/12/2026, audit fonctionnel, bloquant 1.2) : la tournée, ses horaires et ses
+// fermetures ne partent jamais avec le consultant ou l'admin, ni avec le jeton d'un autre magasin.
+$jwtDe = static fn (int $shop): string => 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => 1795600000, 'sub' => 7, 'id_shop' => $shop])), '+/', '-_'), '=') . '.c2lnbmF0dXJl';
+$tour = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]],
+    'horaires' => [['weekday' => 1, 'start_time' => '12:00', 'end_time' => '12:30', 'cutoff_time' => '16:00']], 'fermetures' => [['date' => '2026-12-25', 'kind' => 'holiday']]];
+remettre(); http_response_code(200);
+$GLOBALS['corpsTest'] = $tour;
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée sans le compte du magasin : 403, rien n’est envoyé (ni consultant, ni admin)', http_response_code() === 403 && ($r['refus'] ?? false) && PanelApi::$vus === [] && ErpApi::$vus === [], json_encode([PanelApi::$vus, ErpApi::$vus]));
+remettre(); http_response_code(200);
+$_SERVER['HTTP_X_TFB_JETON'] = $jwtDe(4);
+$GLOBALS['corpsTest'] = $tour;
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée avec le jeton d’un autre magasin : 403, son texte, rien n’est envoyé', http_response_code() === 403 && str_contains((string) ($r['error'] ?? ''), 'autre magasin') && PanelApi::$vus === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus], JSON_UNESCAPED_UNICODE));
+remettre(); http_response_code(200);
+$_SERVER['HTTP_X_TFB_JETON'] = $jwtDe(3);
+$GLOBALS['corpsTest'] = $tour;
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [401, ['error' => 'PANEL_SESSION_EXPIRED']];
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée, compte du magasin refusé (401) : dit expiré, le cockpit n’est jamais essayé', http_response_code() === 403 && !empty($r['magasinExpire']) && str_contains((string) ($r['error'] ?? ''), 'expiré')
+    && PanelApi::$vus === ['magasin POST /panel/shops/3/franchise/delivery-routes/save'] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus, ErpApi::$vus], JSON_UNESCAPED_UNICODE));
+remettre(); http_response_code(200);
+$_SERVER['HTTP_X_TFB_JETON'] = $jwtDe(3);
+$GLOBALS['corpsTest'] = $tour;
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [0, null];
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée sans réponse : 504, issue incertaine, rien n’est rejoué', http_response_code() === 504 && !empty($r['incertain']) && str_contains((string) ($r['error'] ?? ''), 'issue incertaine')
+    && PanelApi::$vus === ['magasin POST /panel/shops/3/franchise/delivery-routes/save'] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre(); http_response_code(200);
+$_SERVER['HTTP_X_TFB_JETON'] = $jwtDe(3);
+$GLOBALS['corpsTest'] = $tour;
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [200, ['data' => ['id' => 43]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/closure-save'] = [200, ['data' => ['id' => 9]]];
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée : un horaire refusé au magasin (401) est dit, le cockpit ne le reprend pas', ($r['ok'] ?? false) && $r['id'] === 43 && $r['horaires'] === 0 && str_contains((string) $r['avertissement'], 'lundi')
+    && ErpApi::$vus === [] && array_filter(PanelApi::$vus, static fn ($v) => !str_starts_with($v, 'magasin ')) === [], json_encode([$r, PanelApi::$vus, ErpApi::$vus], JSON_UNESCAPED_UNICODE));
+remettre(); http_response_code(200);
+$_SERVER['HTTP_X_TFB_JETON'] = $jwtDe(3);
+$GLOBALS['corpsTest'] = $tour;
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-routes/save'] = [200, ['data' => ['id' => 44]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/schedule-save'] = [200, ['data' => ['id' => 7]]];
+PanelApi::$repMagasin['POST /panel/shops/3/franchise/delivery-hub/closure-save'] = [200, ['data' => ['id' => 8]]];
+$r = wr_clients_tournees();
+verifie('Nouvelle tournée avec le bon compte : la tournée, son horaire, sa fermeture, par le magasin seul', ($r['ok'] ?? false) && $r['id'] === 44 && $r['horaires'] === 1 && $r['avertissement'] === null && $r['compte'] === 'magasin'
+    && PanelApi::$vus === ['magasin POST /panel/shops/3/franchise/delivery-routes/save', 'magasin POST /panel/shops/3/franchise/delivery-hub/schedule-save', 'magasin POST /panel/shops/3/franchise/delivery-hub/closure-save'] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
 remettre();
 $_SERVER['HTTP_X_TFB_JETON'] = $jwt;
 $GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1, 2], 'site_ids' => [9]], 'arrets' => [['address' => 'Rue de la Station 14', 'city' => 'Jumet']], 'optimiser' => true];

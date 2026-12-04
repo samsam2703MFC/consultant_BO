@@ -22,7 +22,9 @@ function bancRglDepart(): array
             'material_order' => ['Commande de [[ franchise_name ]]', '<p>Bonjour,</p><p>Voici notre commande, à livrer le [[ delivery_date ]].</p><p>[[ franchise_name ]]</p>'],
             'soft_payment_reminder' => ['Petit rappel de paiement', '<p>Bonjour [[ client_name ]],</p><p>Sauf erreur de notre part, les factures suivantes restent ouvertes : [[ dates_and_invoice_numbers ]].</p><p>[[ franchise_name ]]</p>'],
             'hard_payment_reminder' => ['Rappel : factures impayées', '<p>Bonjour [[ client_name ]],</p><p>Malgré notre premier rappel, les factures [[ dates_and_invoice_numbers ]] ne sont pas réglées. Merci de régulariser sous 8 jours.</p><p>[[ franchise_name ]]</p>']][$type];
-        return ['id' => $id, 'id_shop' => 3, 'email_type' => $type, 'locale' => $loc, 'subject' => $txt[0], 'body' => $txt[1],
+        // Le type en majuscules, comme TF Buddy le rend (`INVOICE`, `SOFT_PAYMENT_REMINDER`, vu le 04/12/2026 en GET réel) ;
+        // la langue en minuscules, comme lui aussi. Il se demande en minuscules (`?type=invoice&locale=fr`, comme le panel).
+        return ['id' => $id, 'id_shop' => 3, 'email_type' => strtoupper($type), 'locale' => $loc, 'subject' => $txt[0], 'body' => $txt[1],
             'franchisor_additional_body' => '<p>L’Atelier By — boulangerie artisanale.</p>', 'franchisee_additional_body' => $type === 'invoice'
                 // Le complément mis en forme au panel TF Buddy (Summernote : gras, couleur, lien, liste) ; le leurre (script,
                 // onerror, lien javascript:) ne doit jamais arriver au navigateur ni repartir vers TF Buddy (04/12/2026, E4).
@@ -33,7 +35,7 @@ function bancRglDepart(): array
     $M = []; $id = 300;
     foreach (['invoice', 'offer', 'material_order', 'soft_payment_reminder', 'hard_payment_reminder'] as $t) { foreach (['fr', 'nl', 'en', 'pl'] as $l) { $M[] = $modele(++$id, $t, $l); } }
     // Le modèle d'un autre magasin (le même type) : l'écran ne doit jamais le lire ni l'écrire.
-    $M[] = ['id' => 999, 'id_shop' => 5, 'email_type' => 'invoice', 'locale' => 'fr', 'subject' => 'LEURRE autre magasin', 'body' => 'LEURRE', 'franchisor_additional_body' => '', 'franchisee_additional_body' => 'LEURRE', 'bc' => 'leurre@exemple.be', 'bcc' => ''];
+    $M[] = ['id' => 999, 'id_shop' => 5, 'email_type' => 'INVOICE', 'locale' => 'fr', 'subject' => 'LEURRE autre magasin', 'body' => 'LEURRE', 'franchisor_additional_body' => '', 'franchisee_additional_body' => 'LEURRE', 'bc' => 'leurre@exemple.be', 'bcc' => ''];
     $fac = static fn (string $sid, string $le, float $m, string $st, string $pkg = 'sklep', string $ext = '3') => ['package_code' => $pkg, 'external_id' => $ext, 'stripe_invoice_id' => $sid,
         'created_at' => $le . ' 08:00:00', 'amount_due' => $m, 'currency' => 'eur', 'status' => $st, 'invoice_pdf_url' => 'https://pay.stripe.com/invoice/acct_banc/' . $sid . '/pdf',
         'hosted_invoice_url' => 'https://invoice.stripe.com/i/acct_banc/' . $sid, 'customer_email' => 'LEURRE@exemple.be'];
@@ -92,7 +94,15 @@ function bancReglages(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
             if ($m === 'PUT') { $E['composes']['prices'] = $b['prices'] ?? []; bancRglEtat($E); bancRglEcrit('composes', $b); }
             return [200, ['data' => $E['composes']]];
         case '/shops/3/email-templates':
-            foreach ($E['modeles'] as $x) { if ($x['id_shop'] === 3 && $x['email_type'] === ($Q['type'] ?? '') && $x['locale'] === ($Q['locale'] ?? 'fr')) { return [200, $x]; } }
+            // Le type demandé sans la casse (TF Buddy l'accepte en minuscules et le rend en majuscules) ; l'état d'un banc
+            // d'avant (types en minuscules, banc-reglages.json) se lit pareil.
+            foreach ($E['modeles'] as $x) {
+                if ($x['id_shop'] === 3 && strtolower($x['email_type']) === strtolower((string) ($Q['type'] ?? '')) && $x['locale'] === ($Q['locale'] ?? 'fr')) {
+                    unset($x['id_shop']);   // TF Buddy ne le rend pas (vu le 04/12/2026)
+                    $x['email_type'] = strtoupper($x['email_type']);
+                    return [200, $x];
+                }
+            }
             return [200, ['status' => 'success', 'message' => 'Invalid type parameter', 'error' => 'type']];
     }
     if (preg_match('#^/email-templates/(\d+)$#', $chem, $x) && $m === 'PATCH') {

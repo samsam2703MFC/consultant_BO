@@ -266,7 +266,7 @@
     return `<section class="card rgl-carte rgl-moi"><div><div class="rgl-nom">${esc(P.nom)}</div>
         <div class="cai-faible">${esc([P.magasin, P.zone, P.depuis ? 'depuis le ' + date(P.depuis) : ''].filter(Boolean).join(' · '))}</div></div></section>
       <div class="rgl-deux"><section class="card rgl-carte"><h3 class="rgl-h">Coordonnées</h3>
-        <table class="rgl-t rgl-fiche"><tbody>${ligne('Prénom', P.prenom)}${ligne('Nom', P.famille)}${ligne('Nom affiché', P.affiche)}${ligne('Identifiant', P.identifiant)}${ligne('Téléphone', P.telephone)}${ligne('E-mail', P.email)}${ligne('Zone de production', P.zone)}</tbody></table>
+        <table class="rgl-t rgl-fiche"><tbody>${ligne('Prénom', P.prenom)}${ligne('Nom', P.famille)}${ligne('Nom affiché', P.affiche)}${ligne('Téléphone', P.telephone)}${ligne('E-mail', P.email)}${ligne('Zone de production', P.zone)}</tbody></table>
         <p class="cai-aide">Ces coordonnées se changent dans Mon équipe, par le franchisé.</p>
         <h3 class="rgl-h">Langue de TF Buddy</h3>
         <div class="rgl-ligne"><select class="cai-sel" data-f="langue" aria-label="Langue de TF Buddy"${dis()}>${Object.entries(D.langues).map(([k, l]) => `<option value="${k}"${k === st.f.langue ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>

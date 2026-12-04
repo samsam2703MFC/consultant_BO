@@ -151,6 +151,37 @@ class RecipeService
         return $res;
     }
 
+    /**
+     * [463] Lista Półprodukty (maquette C-13). Koszt surowców partii przeliczony na kg (kg, g) albo na litr (L, ml) ;
+     * półprodukt liczony w sztukach : koszt za sztukę (waga sztuki nie jest nigdzie zapisana, nie zgadujemy jej).
+     */
+    public function getSemiOverview(int $typeId): array
+    {
+        return array_map(function (array $r): array {
+            $r['unit_name'] = UnitMapper::codeFromId($r['id_unit'] !== null ? (int) $r['id_unit'] : null);
+            [$r['unit_cost'], $r['unit_cost_per']] = self::unitCost($r['precalculated_material_cost'], $r['yield_quantity'], $r['unit_name']);
+            $r['used_count'] = (int) ($r['used_count'] ?? 0);
+            $r['version_no'] = $r['version_no'] !== null ? (int) $r['version_no'] : null;
+            return $r;
+        }, $this->recipeRepository->semiOverview($typeId) ?: []);
+    }
+
+    /** @return array{0: ?float, 1: ?string} koszt i jednostka (« kg », « l », « szt ») ; null : brak wydajności albo kosztu. */
+    public static function unitCost(mixed $cost, mixed $yield, ?string $unit): array
+    {
+        $y = (float) $yield;
+        if ($cost === null || $cost === '' || $y <= 0) return [null, null];
+        $per = (float) $cost / $y;
+        return match (strtolower((string) $unit)) {
+            'kg' => [$per, 'kg'],
+            'g' => [$per * 1000, 'kg'],
+            'l' => [$per, 'l'],
+            'ml' => [$per * 1000, 'l'],
+            'pcs' => [$per, 'szt'],
+            default => [null, null],
+        };
+    }
+
     public function getAllWithPrice()
     {
         $recipes = $this->recipeRepository->getAllConnectedWithProduct();

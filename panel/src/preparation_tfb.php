@@ -33,7 +33,8 @@ require_once __DIR__ . '/commandes_etat.php';   // l'état d'une commande, le m�
  *      changements d'état ne se font qu'ici ; la Liste y renvoie.
  *
  * Tout passe par l'API de TF Buddy, jamais par la base ; rien n'est gardé ici. Les routes `/panel/shops/{s}/franchise/…`
- * ne répondent qu'au compte TF Buddy du magasin (`tfb_magasin.php`) ; toute écriture l'exige.
+ * ne répondent qu'au compte TF Buddy du magasin (`tfb_magasin.php`) ; toute écriture l'exige, et part avec lui seul, et le
+ * bon (04/12/2026, audit fonctionnel : tfaBonMagasin puis tfaEcrireMagasin ; jamais le consultant ni l'admin à sa place).
  *   GET  /dashboard/preparation/{jour, clients, produits, commande}
  *   GET  /dashboard/preparation/document?type=production|fiche|fiches|tournee|bureau
  *   POST /dashboard/preparation/{statut, creer, modifier, client, bon, supprimer, reglages}
@@ -520,8 +521,9 @@ function wr_preparation(string $action): array
             if ($id <= 0) { return $mal('commande manquante'); }
             if (!in_array($de . '>' . $vers, PRP_PASSAGES, true)) { return $mal('ce passage n’existe pas (nouvelle → en production → prête, un pas en arrière)'); }
             if ($emp === null) { return achSansMagasin('changer l’état d’une commande'); }
-            [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/orders/' . $id . '/preparation-status', ['expected_status' => $de, 'target_status' => $vers]);
-            if (!$ok) { return tfaEchec($r, 'ce changement', [], 'la commande a changé d’état depuis la lecture : relisez.'); }
+            if (($x = tfaBonMagasin($shop, 'changer l’état d’une commande')) !== null) { return $x; }
+            [$ok, $r] = tfaEcrireMagasin('POST', '/panel/shops/' . $shop . '/franchise/orders/' . $id . '/preparation-status', ['expected_status' => $de, 'target_status' => $vers]);
+            if (!$ok) { return tfaEchecMagasin($r, 'ce changement', [], 'la commande a changé d’état depuis la lecture : relisez.'); }
             tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . PRP_ETATS[$de][1] . ' → ' . PRP_ETATS[$vers][1]);
             return ['ok' => true, 'id' => $id, 'statut' => $vers, 'etat' => PRP_ETATS[$vers][0], 'etatTexte' => PRP_ETATS[$vers][1]];
         }
@@ -532,6 +534,7 @@ function wr_preparation(string $action): array
             $comment = achTxt($b['commentaire'] ?? '', 500);
             $bon = achTxt($b['bon'] ?? '', 128);
             if ($emp === null) { return achSansMagasin('créer une commande'); }
+            if (($x = tfaBonMagasin($shop, 'créer une commande')) !== null) { return $x; }
             $cl = prpClient($shop, $b['client'] ?? null);
             if ($cl === null) { return $mal('choisissez un client du magasin'); }
             $V = prpCatalogue($shop, substr($retrait, 0, 10));
@@ -540,8 +543,8 @@ function wr_preparation(string $action): array
             if ($err !== null) { return $mal($err); }
             $corps = ['id_shop' => $shop, 'id_accepting_employee' => $emp, 'id_client' => $cl[0], 'pick_up_datetime' => $retrait, 'comment' => $comment,
                 'po_hash' => $bon !== '' ? $bon : null, 'products' => $L];
-            [$ok, $r] = achEcrire('POST', '/client-orders', $corps, 40);
-            if (!$ok) { return achEchec($r, 'cette commande'); }
+            [$ok, $r] = tfaEcrireMagasin('POST', '/client-orders', $corps, 40);
+            if (!$ok) { return tfaEchecMagasin($r, 'cette commande'); }
             $c = $r['corps'] ?? null;
             $nid = (int) (is_array($c) ? ($c['id'] ?? $c['data']['id'] ?? $c['id_order'] ?? 0) : 0) ?: null;
             $tot = round(array_sum(array_column($L, 'total_gross_value_after_discount')), 2);
@@ -551,13 +554,15 @@ function wr_preparation(string $action): array
         case 'modifier': case 'client': case 'bon': case 'supprimer': {
             $id = (int) ($b['id'] ?? 0);
             if ($id <= 0) { return $mal('commande manquante'); }
-            if ($emp === null) { return achSansMagasin($action === 'supprimer' ? 'supprimer une commande' : 'changer une commande'); }
+            $quoi = $action === 'supprimer' ? 'supprimer une commande' : 'changer une commande';
+            if ($emp === null) { return achSansMagasin($quoi); }
+            if (($x = tfaBonMagasin($shop, $quoi)) !== null) { return $x; }
             [$e, $err] = prpGarde($shop, $id);
             if ($err !== null) { return $err; }
             if ($action === 'supprimer') {
                 if ($e['_payee']) { http_response_code(409); return ['error' => 'Cette commande est payée : elle ne se supprime pas (passez par la caisse).']; }
-                [$ok, $r] = achEcrire('DELETE', '/client-orders/' . $id, []);
-                if (!$ok) { return achEchec($r, 'cette suppression'); }
+                [$ok, $r] = tfaEcrireMagasin('DELETE', '/client-orders/' . $id, []);
+                if (!$ok) { return tfaEchecMagasin($r, 'cette suppression'); }
                 tfaJournal('commandes', $shop, 'commande n° ' . $id . ' de ' . $e['_commande']['client'] . ' supprimée');
                 return ['ok' => true, 'id' => $id];
             }
@@ -582,8 +587,8 @@ function wr_preparation(string $action): array
                     $corps['products'] = $L;
                 }
             }
-            [$ok, $r] = achEcrire('PATCH', '/client-orders/' . $id, $corps);
-            if (!$ok) { return achEchec($r, 'ce changement'); }
+            [$ok, $r] = tfaEcrireMagasin('PATCH', '/client-orders/' . $id, $corps);
+            if (!$ok) { return tfaEchecMagasin($r, 'ce changement'); }
             tfaJournal('commandes', $shop, 'commande n° ' . $id . ' : ' . ['modifier' => 'modifiée', 'client' => 'client changé', 'bon' => 'bon de commande changé'][$action]);
             return ['ok' => true, 'id' => $id];
         }
@@ -594,8 +599,9 @@ function wr_preparation(string $action): array
             if (!in_array($tz, DateTimeZone::listIdentifiers(), true)) { return $mal('fuseau horaire inconnu'); }
             if (!is_numeric($b['version'] ?? null) || (int) $b['version'] < 0) { return $mal('version manquante : relisez'); }
             if ($emp === null) { return achSansMagasin('changer l’heure limite des commandes'); }
-            [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/franchise/preparation-settings', ['cutoff_time' => $h, 'timezone' => $tz, 'version' => (int) $b['version']]);
-            if (!$ok) { return tfaEchec($r, 'cette heure limite', [], 'quelqu’un l’a changée depuis la lecture : relisez.'); }
+            if (($x = tfaBonMagasin($shop, 'changer l’heure limite des commandes')) !== null) { return $x; }
+            [$ok, $r] = tfaEcrireMagasin('POST', '/panel/shops/' . $shop . '/franchise/preparation-settings', ['cutoff_time' => $h, 'timezone' => $tz, 'version' => (int) $b['version']]);
+            if (!$ok) { return tfaEchecMagasin($r, 'cette heure limite', [], 'quelqu’un l’a changée depuis la lecture : relisez.'); }
             tfaJournal('commandes', $shop, 'heure limite des commandes : ' . $h . ' (' . $tz . ')');
             return ['ok' => true, 'heure' => $h, 'fuseau' => $tz];
         }

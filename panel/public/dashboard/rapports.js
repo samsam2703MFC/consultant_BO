@@ -1,9 +1,12 @@
 /* Dashboard magasin › Les chiffres › Rapports (03/12/2026, module 7 du transfert de TF Buddy ; Sam : « fais tout »). Le
  * menu « Analyses et rapports » du panel TF Buddy, en cinq onglets :
  *   - JOUR : le résumé des corrections du jour (avant, créées, annulées, effet net, après ; brut, TVA, net) et par mode
- *     de remboursement ; le rapport du jour (PDF au nouveau format, l'ancien à côté), les ventes et le flux de caisse (CSV) ;
- *   - MOIS : le même résumé pour le mois, les corrections faites plus tard sur les ventes de ce mois, les factures
- *     reportées sur un autre mois (sortantes, entrantes, chacune son PDF) ; le rapport du mois, ses CSV ;
+ *     de remboursement ; le rapport du jour (PDF au nouveau format, l'ancien à côté), les ventes et le flux de caisse (CSV).
+ *     La TVA et le net sont ceux du rapport du jour, pas ceux du résumé de TF Buddy (TTC × taux, trop hauts ; audit du
+ *     04/12/2026, bloquant 3) : là où le rapport ne les donne pas, la colonne dit « — » et une ligne dit pourquoi ;
+ *   - MOIS : le même résumé pour le mois, en brut seul (le rapport du mois met 10 à 20 s à se lire), les corrections
+ *     faites plus tard sur les ventes de ce mois, les factures reportées sur un autre mois (sortantes, entrantes, chacune
+ *     son PDF) ; le rapport du mois, ses CSV ;
  *   - PÉRIODE : du… au…, le flux de caisse et sa répartition (CSV) ;
  *   - VENTES ET MARGE : du… au…, le PDF et le CSV de TF Buddy ;
  *   - OBJECTIFS : les mesures du mois (ce qui dépend du magasin, ce que le réseau fixe), le réalisé, les trois seuils, le
@@ -146,16 +149,30 @@
 
   /** Un montant signé : une correction réduit les ventes (bordeaux), une annulation les rend (vert). */
   const sg = (v, cls) => v == null ? '<span class="cai-faible">—</span>' : (Math.abs(v) < 0.005 ? `<span class="cai-faible">${fE(0)}</span>` : `<span class="${cls || ''}">${v > 0 && cls ? '+ ' : ''}${fE(v)}</span>`);
-  /** Le résumé des corrections : avant, créées, annulées, effet net, après ; brut, TVA, net. */
+  /**
+   * Le résumé des corrections : avant, créées, annulées, effet net, après ; brut, et la TVA et le net quand le rapport de
+   * TF Buddy les donne (`tvaDe`, rapports_tfb.php › rptCorrections). Sinon le brut seul, et la ligne dessous dit pourquoi.
+   */
   function tableCorrections(C) {
     const L = [['avant', 'Ventes avant corrections', ''], ['creees', `Corrections créées <span class="sub">${C.nCreees} ${pl(C.nCreees, 'correction', 'corrections')}</span>`, 'cai-ko'],
       ['annulees', `Corrections annulées <span class="sub">${C.nAnnulees} ${pl(C.nAnnulees, 'annulation', 'annulations')}</span>`, 'cai-ok'], ['effet', 'Effet net des corrections', 'cai-ko'], ['apres', 'Ventes après corrections', '']];
+    const cols = C.tvaDe ? [['brut', 'Brut'], ['tva', 'TVA'], ['net', 'Net']] : [['brut', 'Brut']];
     const lignes = L.map(([k, lib, cls]) => {
       const x = C[k] || {}, tot = k === 'apres';
       const c = k === 'effet' ? ((x.brut || 0) > 0 ? 'cai-ok' : 'cai-ko') : cls;
-      return `<tr class="${tot ? 'cai-tot' : ''}"><td>${lib}</td>${['brut', 'tva', 'net'].map(f => `<td class="num">${cls || k === 'effet' ? sg(x[f], c) : fE(x[f])}</td>`).join('')}</tr>`;
+      return `<tr class="${tot ? 'cai-tot' : ''}"><td>${lib}</td>${cols.map(([f]) => `<td class="num">${cls || k === 'effet' ? sg(x[f], c) : fE(x[f])}</td>`).join('')}</tr>`;
     }).join('');
-    return carte(`<table><thead><tr><th>Corrections</th><th class="num">Brut</th><th class="num">TVA</th><th class="num">Net</th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return carte(`<table><thead><tr><th>Corrections</th>${cols.map(([, t]) => `<th class="num">${t}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>`) + noteTva(C);
+  }
+  /** D'où viennent la TVA et le net, ou pourquoi ils ne sont pas là : une ligne, sous le tableau. */
+  function noteTva(C) {
+    const corr = [C.creees, C.annulees, C.effet].some(x => x && x.brut && Math.abs(x.brut) >= 0.005);
+    const t = C.tvaDe === 'rapport'
+      ? 'TVA et net du rapport du jour. ' + (corr ? 'Ceux des corrections ne sont pas montrés : TF Buddy les calcule sur le TTC (TTC × taux), trop hauts.' : 'Ceux du résumé de TF Buddy (TTC × taux) sont trop hauts : ils ne sont pas repris.')
+      : C.tvaSans === 'mois' ? 'TVA et net : dans le rapport du mois (PDF). Ceux du résumé de TF Buddy (TTC × taux) sont trop hauts, et lire le rapport ici prendrait 10 à 20 s.'
+        : C.tvaSans === 'ecart' ? 'TVA et net : une vente est passée pendant la lecture, relisez ; ils sont aussi dans le rapport du jour (PDF).'
+          : 'TVA et net : dans le rapport du jour (PDF), que TF Buddy n’a pas rendu ici ; ceux de son résumé (TTC × taux) sont trop hauts.';
+    return `<p class="cai-aide rpt-note">${t}</p>`;
   }
   function tableModes(C) {
     if (!C.modes.length) { return `<div class="cai-vide card">Aucune correction rendue${C.nCreees ? '' : ' : rien n’a été remboursé'}.</div>`; }

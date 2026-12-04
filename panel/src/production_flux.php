@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // tfaBonMagasin, tfaEcrireMagasin : le rapprochement de la Clôture (04/12/2026)
+
 /**
  * Le flux de production d'un magasin — l'application /production (demande du 03/10/2026).
  * Quatre pages, dans l'ordre de la journée :
@@ -443,9 +445,11 @@ function pfVersRetours(int $sid, string $date, array $l): array
     if (!function_exists('ptfRapprochementLu') || !function_exists('tfbmJeton') || tfbmJeton() === null || !function_exists('achEmploye') || achEmploye() === null) {
         return ['etat' => 'sans', 'texte' => 'Le rapprochement de TF Buddy n’est pas envoyé : il demande le compte du magasin.' . $plusTard];
     }
-    if (function_exists('btqShopDuJeton') && ($j = btqShopDuJeton()) !== null && $j !== $sid) {
-        return ['etat' => 'refus', 'texte' => 'Le compte TF Buddy connecté est celui d’un autre magasin : le rapprochement n’est pas envoyé.'];
-    }
+    // Le compte du magasin, et le bon (tfaBonMagasin) ; son refus pose un 403 que la Clôture du cockpit, enregistrée, ne garde pas.
+    $code = http_response_code();
+    $x = tfaBonMagasin($sid, 'le rapprochement du jour');
+    if (is_int($code)) { http_response_code($code); }
+    if ($x !== null) { return ['etat' => 'refus', 'texte' => 'Le rapprochement de TF Buddy n’est pas envoyé. ' . (string) ($x['texte'] ?? $x['error'] ?? '')]; }
     [$R, $r] = ptfRapprochementLu($sid, $date);
     if ($R === null) { return ['etat' => 'erreur', 'texte' => 'TF Buddy ne donne pas le rapprochement du jour.' . $plusTard]; }
     if (!$R['pilote']) { return ['etat' => 'hors', 'texte' => 'Le rapprochement de TF Buddy n’est pas ouvert à ce magasin.']; }
@@ -464,7 +468,13 @@ function pfVersRetours(int $sid, string $date, array $l): array
             'texte' => 'Le rapprochement de TF Buddy reste ouvert : ' . count($manque) . ' produit' . (count($manque) > 1 ? 's' : '') . ' sans comptage ou à recompter (' . implode(', ', array_slice($manque, 0, 4)) . (count($manque) > 4 ? '…' : '') . ').' . $plusTard];
     }
     $cle = 'clot-' . $sid . '-' . str_replace('-', '', $date) . '-' . substr(sha1($R['version']), 0, 12);
-    [$ok, $w] = achEcrire('POST', '/shops/' . $sid . '/production-reconciliation/approve', ['date' => $date, 'version' => $R['version'], 'request_id' => $cle, 'lines' => $lignes], 45);
+    // Le compte du magasin seul (04/12/2026, audit fonctionnel, part 5, bloquant 3) : achEcrire rejouait un refus avec les
+    // comptes du cockpit (consultant, puis admin), comme si le magasin avait validé. Un refus est dit, jamais rattrapé.
+    [$ok, $w] = tfaEcrireMagasin('POST', '/shops/' . $sid . '/production-reconciliation/approve', ['date' => $date, 'version' => $R['version'], 'request_id' => $cle, 'lines' => $lignes], 45);
+    if (!$ok && !empty($w['incertain'])) { return ['etat' => 'incertain', 'texte' => 'TF Buddy n’a pas répondu : issue incertaine pour le rapprochement. Relisez Production › Retours avant de recommencer, rien n’est renvoyé.']; }
+    if (!$ok && !empty($w['refus'])) {
+        return ['etat' => 'refus', 'texte' => 'TF Buddy refuse le rapprochement au compte du magasin' . (!empty($w['magasinExpire']) ? ' (sa session a expiré : reconnectez-le)' : '') . ' : il n’est pas validé.' . $plusTard];
+    }
     if (!$ok) { return ['etat' => 'erreur', 'texte' => 'TF Buddy n’a pas pris le rapprochement (HTTP ' . (int) ($w['code'] ?? 0) . ').' . $plusTard]; }
     if (function_exists('ptfJournal')) { ptfJournal($sid, 'rapprochement du ' . $date . ' validé depuis la clôture (' . count($lignes) . ' produits)'); }
     return ['etat' => 'valide', 'n' => count($lignes), 'texte' => 'Rapprochement de TF Buddy validé (' . count($lignes) . ' produit' . (count($lignes) > 1 ? 's' : '') . '), avec les comptages de la clôture.'];

@@ -408,9 +408,16 @@
   /* ── La fenêtre du coût ─────────────────────────────────────────────────────────────────────────────────────── */
   /** La liste des prix (manage.twig, priceListCategoryForm) : magasin ou entreprises, la langue, le jour ou la liste
    *  générale, les catégories. FR, NL, EN au jour : composée au gabarit (l'original à côté) ; IT, PL ou sans date : l'original. */
+  /** Les catégories de la fenêtre, comme le panel : celles qui ont des produits (`/product-categories/used`), plus celles
+   *  des produits du jour qui n'y seraient pas. [[id, nom]]. */
+  function catsPdf(D) {
+    const M = new Map((D && D.categories || []).map(c => [c.id, c.nom]));
+    (D ? D.produits : []).forEach(p => { if (p.idCat > 0 && !M.has(p.idCat)) { M.set(p.idCat, p.categorie); } });
+    return [...M.entries()];
+  }
   function fenPdf() {
     const m = st.mo, D = st.D.tarifs;
-    const cats = D ? [...new Map(D.produits.map(p => [p.idCat, p.categorie])).entries()] : [];
+    const cats = catsPdf(D);
     const coche = id => !m.cats || m.cats.includes(id);
     return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Liste des prix"><div class="cai-fen-tete"><h3>Liste des prix</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>
       <div class="pdt-filtres">${seg('pdf-public', [['shop', 'Magasin (TTC)'], ['b2b', 'Entreprises (HT et TTC)']], m.public)}</div>
@@ -540,9 +547,11 @@
       // partait qu'au magasin et pour une catégorie au plus (erreur 4 de l'audit).
       case 'tarifs-pdf': { const p = st.t.cat && st.D.tarifs ? (st.D.tarifs.produits.find(x => x.categorie === st.t.cat) || {}).idCat : null; st.mo = { type: 'pdf', public: 'shop', sansdate: false, cats: p ? [p] : null }; rendre(); break; }
       case 'pdf-public': st.mo.public = v; rendre(); break;
-      case 'pdf-ouvrir': { const m = st.mo, D = st.D.tarifs; const toutes = !m.cats || (D && new Set(D.produits.map(x => x.idCat)).size === m.cats.length);
+      // Les numéros cochés partent toujours, toutes cochées comprises (le défaut), comme au panel : TF Buddy rend 404 à une
+      // liste vide (audit fonctionnel du 04/12/2026, part 5, bloquant 1 : l'original, IT, PL et « sans date »).
+      case 'pdf-ouvrir': { const m = st.mo, D = st.D.tarifs; const ids = m.cats || catsPdf(D).map(c => c[0]);
         st.mo = null; rendre();
-        doc(Object.assign({ type: 'tarifs', lang: st.lang, public: m.public, categories: toutes ? '' : m.cats.join(',') }, m.sansdate ? { sansdate: 1 } : { date: (D && D.date) || AUJ() })); break; }
+        doc(Object.assign({ type: 'tarifs', lang: st.lang, public: m.public, categories: ids.join(',') }, m.sansdate ? { sansdate: 1 } : { date: (D && D.date) || AUJ() })); break; }
       case 'allergenes-pdf': doc({ type: 'allergenes' }); break;
       case 'fiche-pdf': doc({ type: 'fiche', id }); break;
       case 'pourquoi': st.c.filtre = 'tous'; st.c.ouvert = id; st.c.q = ''; allerOnglet('caisse'); R.detail(id); break;
@@ -599,7 +608,7 @@
       case 'tcat': st.t.cat = val; rendre(); break;
       case 'tdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.t.date = val === AUJ() ? null : val; st.t.edit = null; delete st.D.tarifs; rendre(); R.tarifs(true); } break;
       case 'pdf-sansdate': if (st.mo) { st.mo.sansdate = t.checked; rendre(); } break;
-      case 'pdf-cat': if (st.mo) { const D = st.D.tarifs, tous = [...new Set(D.produits.map(x => x.idCat))], id = +t.dataset.id; let L = st.mo.cats || tous.slice();
+      case 'pdf-cat': if (st.mo) { const tous = catsPdf(st.D.tarifs).map(c => c[0]), id = +t.dataset.id; let L = st.mo.cats || tous.slice();
         L = t.checked ? [...new Set(L.concat(id))] : L.filter(x => x !== id); st.mo.cats = L; rendre(); } break;
       case 'pcoche': { const id = +t.dataset.id; st.p.coches = t.checked ? [...new Set(st.p.coches.concat(id))] : st.p.coches.filter(x => x !== id); rendre(); break; }
       case 'sraison': st.s.raison = val; mvDuDebut(); break;

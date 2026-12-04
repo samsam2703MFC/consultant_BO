@@ -134,6 +134,19 @@ verifie('accepté, relecture muette : ok avec un mot', $r['ok'] === true && str_
 $GLOBALS['rep']['PATCH /shops/4/products/2300010/price'] = [422, ['description' => 'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION']];
 $r = appel(['shop' => 4, 'pid' => 2300010, 'prixHt' => 11.9]);
 verifie('refus de TF Buddy : son motif, tracé « refuse »', isset($r['error']) && str_contains($r['error'], 'promotion') && http_response_code() === 409 && end(Db::$trace)[8] === 'refuse', json_encode([http_response_code(), $r]));
+// Bloquant 3 de l'audit fonctionnel (part 5) : refusé au compte du magasin (401, 403), le prix n'est plus rejoué avec les
+// comptes du cockpit, consultant puis admin (la doublure du consultant note « cockpit … ») ; sans réponse, l'issue est
+// incertaine et rien n'est renvoyé.
+foreach ([401 => ['status' => 401, 'error' => 'INVALID_TOKEN'], 403 => ['status' => 'error', 'description' => 'FORBIDDEN']] as $c => $corps) {
+    $GLOBALS['rep']['PATCH /shops/4/products/2300010/price'] = [$c, $corps];
+    $r = appel(['shop' => 4, 'pid' => 2300010, 'prixHt' => 11.9]);
+    verifie("refusé au compte du magasin ($c) : 403, jamais rejoué avec le compte du cockpit", http_response_code() === 403 && isset($r['error'])
+        && $GLOBALS['envois'] === [['PATCH /shops/4/products/2300010/price', ['id_product' => 2300010, 'portion_price' => '12.60']]] && end(Db::$trace)[8] === 'refuse', json_encode([http_response_code(), $r, $GLOBALS['envois']]));
+}
+$GLOBALS['rep']['PATCH /shops/4/products/2300010/price'] = [0, null];
+$r = appel(['shop' => 4, 'pid' => 2300010, 'prixHt' => 11.9]);
+verifie('sans réponse : issue incertaine (504), envoyé une fois, tracé « incertain »', http_response_code() === 504 && !empty($r['incertain']) && str_contains($r['error'], 'incertaine')
+    && !str_contains($r['error'], 'Rien n’a changé') && count($GLOBALS['envois']) === 1 && end(Db::$trace)[8] === 'incertain', json_encode([http_response_code(), $r, $GLOBALS['envois']]));
 unset($GLOBALS['rep']['PATCH /shops/4/products/2300010/price']);
 
 // Le compte du magasin : seul, et le bon.

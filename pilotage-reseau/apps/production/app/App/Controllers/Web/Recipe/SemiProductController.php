@@ -6,7 +6,6 @@ use App\Repositories\Workshop\RecipeProducerRepository;
 use App\Core\Web\BaseController;
 use App\Exceptions\CustomException;
 use App\Services\Material\MaterialService;
-use App\Services\Product\ProductService;
 use App\Services\Recipe\CompositionService;
 use App\Services\Recipe\PreparationService;
 use App\Services\Recipe\RecipeCompetencyService;
@@ -33,10 +32,10 @@ class SemiProductController extends BaseController
         SemiProductService $semiProductService,
         private RecipeCostRecalculationService $recipeCostRecalculationService,
         private RecipeCompetencyService $recipeCompetencyService,
-        private ProductService $productService,
         private RecipeCalculationViewService $calculationView,
         private RecipeProducerRepository $producers,
-        private \App\Services\Recipe\RecipeExtrasService $extras
+        private \App\Services\Recipe\RecipeExtrasService $extras,
+        private \App\Services\Recipe\SemiProductQuickService $quick
     )
     {
         $this->compositionService = $compositionService;
@@ -48,87 +47,25 @@ class SemiProductController extends BaseController
     }
 
     /**
-     * Nowy półprodukt. Z Karty produktu (?for_product=) po zapisie przechodzimy do receptury tego produktu
-     * z nowym półproduktem na liście (RecipeController::newRecipe, edycja, jeśli receptura już jest).
+     * [460] C-13 : GET /ajax/semi-products/quick — dane okna « Nowy półprodukt » (grupy, zakres przydatności) ;
+     * POST — jedyne wejście tworzenia półproduktu (lista, asystent produktu, karta produktu), SemiProductQuickService.
      */
-    public function newSemiProduct()
+    public function ajaxQuickOptions()
     {
-        $data['units'] = $this->unitService->getSmallUnit();
-        $data['materials'] = $this->materialService->getAll();
-        $data['preparation_types'] = $this->preparationService->getPreparationTypes();
-        $data['compositions'] = $this->compositionService->getAll();
-        $data['subrecipes'] = $this->semiProductService->getAll();
-
-        $productId = (int) ($_GET['for_product'] ?? 0);
-        $forProduct = $productId > 0 ? ($this->productService->getById($productId) ?: null) : null;
-        if ($forProduct) {
-            $data['for_product'] = $forProduct;
-            $data['card_url'] = $this->productService->cardUrl($productId, 4);
-        }
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if ($this->semiProductService->validate($_POST)) {
-                $dataToInsert = $_POST;
-
-                $newId = $this->semiProductService->insert($dataToInsert);
-
-                if ($newId) {
-                    $this->saveExtras((int) $newId, true);
-                    // Okno z kreatora produktu (krok « Receptura ») : półprodukt wraca do kreatora, okno się zamyka.
-                    if (!empty($_GET['popup'])) {
-                        unset($_SESSION['recipe_saved']);
-                        $this->view('recipe/semi_product/popup_done', ['semi' => ['id' => (int) $newId, 'name' => trim((string) ($dataToInsert['name'] ?? '')), 'unit_name' => 'szt']]);
-                        return;
-                    }
-                    header('Location: ' . ROOT . ($forProduct
-                        ? '/recipes/new?' . http_build_query(['product' => $productId, 'add_sfp' => (int) $newId])
-                        : '/semi-products/' . $newId . '/calculation'));
-                    exit;
-                }
-            } else {
-                $data['old_data'] = $_POST;
-                $this->errors = $this->semiProductService->errors();
-            }
-        }
-
-        $data += $this->extras->formData(null, 'semi', $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : null);
-        $this->view("recipe/semi_product/new", $data);
+        return $this->json(['data' => $this->quick->options()]);
     }
 
-
-    /**
-     * POST /ajax/semi-products/quick {name, group_id, materials:[{id, quantity}]} — kreator produktu [201] : półprodukt
-     * (1 szt., jak formularz) z surowcami i grupą, która go robi ; ta sama walidacja i zapis (spłaszczenie, koszt).
-     */
     public function ajaxQuick()
     {
         $in = $this->getJson(\Symfony\Component\HttpFoundation\Request::createFromGlobals()) ?: [];
-        $name = trim((string) ($in['name'] ?? ''));
-        if ($name === '' || mb_strlen($name) > 255) return $this->json(['message' => 'Nazwa : od 1 do 255 znaków.', 'errors' => ['name' => 'Wprowadź nazwę']], 422);
-        $known = array_flip(array_map('intval', array_column($this->materialService->getAll() ?: [], 'id')));
-        $materials = [];
-        foreach (is_array($in['materials'] ?? null) ? $in['materials'] : [] as $l) {
-            $id = filter_var($l['id'] ?? null, FILTER_VALIDATE_INT);
-            $qty = filter_var($l['quantity'] ?? null, FILTER_VALIDATE_INT);
-            if ($id === false || !isset($known[$id])) return $this->json(['message' => 'Nieznany surowiec.'], 422);
-            if ($qty === false || $qty <= 0 || $qty > 2147483647) return $this->json(['message' => 'Ilość surowca : liczba całkowita większa od zera.'], 422);
-            if (isset($materials[$id])) return $this->json(['message' => 'Ten sam surowiec występuje dwa razy.'], 422);
-            $materials[$id] = ['id' => $id, 'quantity' => $qty];
-        }
-        if (!$materials) return $this->json(['message' => 'Dodaj co najmniej jeden surowiec.'], 422);
-        $group = filter_var($in['group_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($group !== false && $group !== null && !$this->producers->groupExists($group)) return $this->json(['message' => 'Nieznana grupa.'], 422);
-        $data = ['name' => $name, 'material_data' => $materials];
-        if (!$this->semiProductService->validate($data)) return $this->json(['message' => implode(' ', $this->semiProductService->errors())], 422);
         try {
-            $newId = (int) $this->semiProductService->insert($data);
-            $problems = $group ? $this->extras->save($newId, ['producer_group_id' => (string) $group], true, user('id') ? (int) user('id') : null) : [];
+            $r = $this->quick->create(is_array($in) ? $in : [], user('id') ? (int) user('id') : null);
         } catch (\Throwable $e) {
             error_log('[semi-quick] ' . $e->getMessage());
             return $this->json(['message' => 'Nie udało się zapisać półproduktu.'], 500);
         }
-        return $this->json(['message' => 'Półprodukt « ' . $name . ' » utworzony.' . ($problems ? ' ' . implode(' ', $problems) : ''),
-            'data' => ['id' => $newId, 'name' => $name, 'unit_name' => 'szt', 'group_id' => $group ?: null]], 201);
+        if (!$r['ok']) return $this->json(['message' => $r['message'], 'errors' => $r['errors']], $r['status']);
+        return $this->json(['message' => $r['message'], 'data' => $r['data']], 201);
     }
 
     public function editSemiProduct($id)

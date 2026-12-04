@@ -18,21 +18,25 @@ declare(strict_types=1);
  * record ne se joue jamais sur un zéro inventé. La route est à réclamer à
  * tfbuddy ; le jour où elle répond, elle se branche ici.
  *
- * Un mois RÉVOLU se calcule une fois et se grave (ceo_app_setting.pvMois…) ;
- * le mois en cours expire au bout d'une heure. Ce cache est un agrégat du
+ * Un mois RÉVOLU se calcule et se garde (ceo_app_setting.pvMois…) : pour de
+ * bon s'il a été lu 7 jours au moins après sa fin, car TF Buddy corrige
+ * encore les jours qui suivent (ventesGardeValable) ; avant, et pour le mois
+ * en cours, la lecture expire au bout d'une heure. Ce cache est un agrégat du
  * cockpit, pas un miroir de la source.
  */
+
+// La durée de vie d'une lecture de ventes gardée, la même pour tout le cockpit (ventesGardeValable).
+require_once __DIR__ . '/ventes_garde.php';
 
 function panelVentesMois(string $m): ?array
 {
     if (!function_exists('setting') || !PanelApi::configured()) { return null; }
-    $encours = $m >= date('Y-m');
     $cache = setting('pvMois' . $m);
     if (is_array($cache) && isset($cache['d'])
-        && (!$encours || (int) ($cache['quand'] ?? 0) > time() - 3600)) {
+        && ventesGardeValable($cache['quand'] ?? 0, date('Y-m-t', strtotime($m . '-01')))) {
         // Les lignes de la moissonneuse rejoignent le mois dès qu'il est
         // entièrement moissonné — même un mois gravé avant la moisson.
-        return pvLignesFusion($m, $cache['d']);
+        return pvLignesFusion($m, $cache['d'], (int) ($cache['quand'] ?? 0));
     }
 
     [$du, $au] = venteBornes($m);
@@ -96,17 +100,20 @@ function panelVentesMois(string $m): ?array
     if ($ventes === [] || $joursServis < (int) ceil($attendus * 0.9)) { return null; }
 
     $d = ['ventes' => $ventes, 'sans' => $sans, 'caSeg' => $caSeg, 'source' => 'endpoints'];
+    $quand = time();
     Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['pvMois' . $m, json_encode(['quand' => time(), 'd' => $d], JSON_UNESCAPED_UNICODE)]);
-    return pvLignesFusion($m, $d);
+        ['pvMois' . $m, json_encode(['quand' => $quand, 'd' => $d], JSON_UNESCAPED_UNICODE)]);
+    return pvLignesFusion($m, $d, $quand);
 }
 
 /**
  * Fusionne les lignes moissonnées dans un mois endpoints — une seule fois :
  * dès que le mois est entièrement moissonné, chaque vendeuse reçoit son
- * compte de lignes, le mois se regrave, et les records reprennent vie.
+ * compte de lignes, le mois se regrave, et les records reprennent vie. Le
+ * mois regravé garde l'heure de SA lecture (`$quand`) : la fusion n'est pas
+ * une relecture, elle ne rend pas sûr un mois lu trop tôt.
  */
-function pvLignesFusion(string $m, array $d): array
+function pvLignesFusion(string $m, array $d, ?int $quand = null): array
 {
     if (!empty($d['lignesFait']) || !function_exists('pvLignesMois')) { return $d; }
     $lig = pvLignesMois($m);
@@ -116,7 +123,7 @@ function pvLignesFusion(string $m, array $d): array
     }
     $d['lignesFait'] = true;
     Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['pvMois' . $m, json_encode(['quand' => time(), 'd' => $d], JSON_UNESCAPED_UNICODE)]);
+        ['pvMois' . $m, json_encode(['quand' => $quand ?? time(), 'd' => $d], JSON_UNESCAPED_UNICODE)]);
     journalAdd('CEO', 'Vente', 'Moisson', 'Les lignes par ticket de ' . $m . ' sont complètes — records recalculables');
     return $d;
 }
@@ -131,6 +138,13 @@ function pvLignesFusion(string $m, array $d): array
    (agrégat par vendeuse — jamais une copie de la source). Quand un mois est
    ENTIÈREMENT moissonné, ses lignes rejoignent panelVentesMois et les
    records « Bats ton record » reprennent vie sur les mois endpoints.
+
+   La règle des 7 jours des ventes gardées (ventesGardeValable, audit du
+   04/12/2026) ne s'applique pas ici : ce qu'on compte (les lignes d'un
+   ticket, son vendeur, ses produits) ne change pas après coup — une
+   correction de TF Buddy est un document à part (/sales-corrections), le
+   ticket garde ses lignes — et relire une semaine coûterait un appel par
+   ticket (~4 000 pour le réseau), toutes les heures.
    ========================================================================== */
 
 /** Premier mois à moissonner : là où la table locale s'arrête. */
@@ -463,14 +477,15 @@ function pvSemainesReseau(int $n): array
 
 /**
  * Les ventes d'un jour, par vendeuse, pour un magasin (/statistics/sales/employees/{jour}) :
- * tickets et CA, par identifiant du référentiel. Un jour clos se grave une fois ; aujourd'hui se
- * relit toutes les dix minutes. Null si le panel ne répond pas.
+ * tickets et CA, par identifiant du référentiel. Un jour clos se garde pour de bon lu 7 jours
+ * après (TF Buddy corrige encore les jours qui suivent : pvEValable) ; avant, il se relit au plus
+ * toutes les heures, aujourd'hui toutes les dix minutes. Null si le panel ne répond pas.
  */
 function pvVentesJour(int $sid, string $jour): ?array
 {
     $cle = 'pvE' . $sid . ':' . $jour;
     $c = setting($cle);
-    if (is_array($c) && isset($c['e']) && ($jour < date('Y-m-d') || (int) ($c['quand'] ?? 0) > time() - 600)) { return (array) $c['e']; }
+    if (pvEValable($c, $jour)) { return (array) $c['e']; }
     if (!PanelApi::configured()) { return null; }
     $l = PanelApi::get('/shops/' . $sid . '/statistics/sales/employees/' . $jour);
     if (!is_array($l)) { return null; }
@@ -486,18 +501,35 @@ function pvVentesJour(int $sid, string $jour): ?array
     return $out;
 }
 
-/** Les jours d'un magasin entre deux dates qui n'ont pas encore leurs ventes par vendeuse. */
+/**
+ * Le jour gardé (pvE) sert-il encore ? La règle des ventes gardées (ventesGardeValable) : pour de bon
+ * lu 7 jours après le jour ; avant, une heure, et dix minutes pour aujourd'hui. Un jour gravé « clos »
+ * le lendemain, avant cette règle (audit du 04/12/2026), se relit une fois.
+ */
+function pvEValable(mixed $c, string $jour): bool
+{
+    if (!is_array($c) || !isset($c['e']) || !is_array($c['e'])) { return false; }
+    return ventesGardeValable($c['quand'] ?? 0, $jour, $jour >= date('Y-m-d') ? 600 : VENTES_RELUE);
+}
+
+/**
+ * Les jours d'un magasin entre deux dates (aujourd'hui exclu) qui n'ont pas encore leurs ventes par
+ * vendeuse, ou dont la lecture gardée peut encore changer (pvEValable) : ceux-là se relisent.
+ */
 function pvVentesJoursManquants(int $sid, string $du, string $au): array
 {
     $out = [];
     for ($j = $du; $j <= $au && $j < date('Y-m-d'); $j = date('Y-m-d', strtotime($j . ' +1 day'))) {
-        $c = setting('pvE' . $sid . ':' . $j);
-        if (!is_array($c) || !isset($c['e'])) { $out[] = $j; }
+        if (!pvEValable(setting('pvE' . $sid . ':' . $j), $j)) { $out[] = $j; }
     }
     return $out;
 }
 
-/** Une passe du cron : les ventes par vendeuse des 90 derniers jours, tous magasins, bornée en jours-magasins. */
+/**
+ * Une passe du cron : les ventes par vendeuse des 90 derniers jours, tous magasins, bornée en jours-magasins.
+ * Les plus récents d'abord, tous magasins confondus : la semaine qui peut encore changer (relue au plus toutes les
+ * heures) passe avant les jours anciens gravés trop tôt, relus une fois.
+ */
 function pvVentesJoursMoisson(int $budget): array
 {
     if ($budget <= 0 || !PanelApi::configured()) { return ['joursFaits' => 0, 'joursRestants' => 0]; }
@@ -505,11 +537,14 @@ function pvVentesJoursMoisson(int $budget): array
     catch (PDOException $e) { return ['joursFaits' => 0, 'joursRestants' => 0]; }
     $faits = 0; $restants = 0;
     $du = date('Y-m-d', strtotime('-90 days'));
+    $aLire = [];
     foreach ($shops as $sid) {
-        foreach (array_reverse(pvVentesJoursManquants($sid, $du, date('Y-m-d', strtotime('-1 day')))) as $j) {
-            if ($faits >= $budget) { $restants++; continue; }
-            if (pvVentesJour($sid, $j) !== null) { $faits++; } else { $restants++; }
-        }
+        foreach (pvVentesJoursManquants($sid, $du, date('Y-m-d', strtotime('-1 day'))) as $j) { $aLire[] = [$j, $sid]; }
+    }
+    usort($aLire, static fn ($a, $b) => strcmp($b[0], $a[0]) ?: $a[1] <=> $b[1]);
+    foreach ($aLire as [$j, $sid]) {
+        if ($faits >= $budget) { $restants++; continue; }
+        if (pvVentesJour($sid, $j) !== null) { $faits++; } else { $restants++; }
     }
     return ['joursFaits' => $faits, 'joursRestants' => $restants];
 }
@@ -612,15 +647,16 @@ function pvLignesMoisShops(string $m): ?array
 
 /**
  * Les KPIs d'un magasin sur un mois (CA, tickets, panier) par l'endpoint —
- * gravés une fois le mois clos, rafraîchis à l'heure pour le mois en cours.
+ * gardés pour de bon lus 7 jours après la fin du mois (ventesGardeValable :
+ * TF Buddy corrige encore les jours qui suivent), rafraîchis à l'heure avant,
+ * et pour le mois en cours.
  */
 function pvKpisMois(int $sid, string $m): ?array
 {
     $cle = 'pvCa' . $sid . ':' . $m;
     $cache = setting($cle);
-    $clos = date('Y-m-t', strtotime($m . '-01')) < date('Y-m-d');
     if (is_array($cache) && isset($cache['ca'], $cache['tickets'])
-        && ($clos || (int) ($cache['quand'] ?? 0) > time() - 3600)) {
+        && ventesGardeValable($cache['quand'] ?? 0, date('Y-m-t', strtotime($m . '-01')))) {
         return ['ca' => (float) $cache['ca'], 'tickets' => (int) $cache['tickets'],
             'panier' => isset($cache['panier']) ? (float) $cache['panier'] : null];
     }
@@ -637,16 +673,16 @@ function pvKpisMois(int $sid, string $m): ?array
 
 /**
  * Les KPIs de plusieurs [magasin, 'AAAA-MM'] lus en parallèle (11/10/2026, le tableau des mois de /stores/perf) :
- * seuls les mois absents du cache (ou le mois en cours de plus d'une heure) partent au panel, et se gardent
- * comme pvKpisMois les garde.
+ * seuls les mois absents du cache, ou dont la lecture gardée ne vaut plus (ventesGardeValable : lue moins de 7 jours
+ * après la fin du mois et il y a plus d'une heure, ou le mois en cours de plus d'une heure), partent au panel, et se
+ * gardent comme pvKpisMois les garde.
  */
 function pvKpisMoisLot(array $paires): void
 {
     $chemins = [];
     foreach ($paires as [$sid, $m]) {
         $c = setting('pvCa' . $sid . ':' . $m);
-        $clos = date('Y-m-t', strtotime($m . '-01')) < date('Y-m-d');
-        if (is_array($c) && isset($c['ca'], $c['tickets']) && ($clos || (int) ($c['quand'] ?? 0) > time() - 3600)) { continue; }
+        if (is_array($c) && isset($c['ca'], $c['tickets']) && ventesGardeValable($c['quand'] ?? 0, date('Y-m-t', strtotime($m . '-01')))) { continue; }
         $fin = min(date('Y-m-t', strtotime($m . '-01')), date('Y-m-d'));
         $chemins[$sid . '|' . $m] = '/shops/' . $sid . '/statistics/sales/kpis?' . http_build_query(['date_from' => $m . '-01', 'date_to' => $fin]);
     }

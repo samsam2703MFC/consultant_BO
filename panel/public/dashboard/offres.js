@@ -291,16 +291,25 @@
       livraison: { rue: o.livraison.rue || '', cp: o.livraison.cp || '', ville: o.livraison.ville || '', frais: o.livraison.frais ? String(o.livraison.frais).replace('.', ',') : '' },
       conditions: o.conditions, lignes, lignesDepart: JSON.stringify(lignes) };
   }
-  /** Une ligne : la remise suit la quantité — un pourcentage du prix (type 1), ou des euros par pièce (type 2, 04/12/2026,
-   *  audit B 3) ; une remise d'origine sans valeur garde son montant. Jamais plus que la ligne. */
+  /** Au centime comme le panel TF Buddy : toFixed(2), sur la valeur binaire exacte (0,285 → 0,28 ; 0,125 → 0,13). */
+  const centimes = x => +(+x).toFixed(2);
+  /** Une ligne, calculée comme le panel TF Buddy (offer.view.php, updateCalculated et updateFinal ; audit fonctionnel du
+   *  04/12/2026, bloquant) : la remise d'UNE pièce — un pourcentage du prix (type 1) ou des euros (type 2) — arrondie au
+   *  centime, puis multipliée par la quantité ; le total est (prix − remise d'une pièce) × quantité. Calculée sur la ligne
+   *  entière, elle ratait 20 des 55 lignes remisées de TF Buddy (35 × 5,50 € à 5 % : 9,63 € au lieu de 9,80 €). La valeur
+   *  est au centime, comme le champ du panel (step 0.01) et le discount_value qu'il envoie. Le serveur refait ce calcul
+   *  (ocRemiseLigne) avant d'écrire. Une remise d'origine sans valeur garde son montant. Jamais plus que la ligne. */
   function totalLigne(l) {
     const q = lireNombre(l.qte), pu = lireNombre(l.pu);
     if (q == null || q === undefined || pu == null || pu === undefined) { return null; }
-    const v = lireNombre(l.remiseValeur);
-    let rm = l.remiseMontant || 0;
-    if (v != null && v !== undefined) { rm = v <= 0 ? 0 : l.remiseType === 2 ? Math.round(q * v * 100) / 100 : Math.round(q * pu * v) / 100; }
-    rm = Math.min(Math.max(0, rm), Math.round(q * pu * 100) / 100);
-    return { brut: q * pu, rm, total: Math.round((q * pu - rm) * 100) / 100 };
+    const brut = centimes(q * pu), v = lireNombre(l.remiseValeur);
+    if (v == null || v === undefined) {
+      const rm = Math.min(Math.max(0, l.remiseMontant || 0), brut);
+      return { brut, piece: null, rm, total: centimes(brut - rm) };
+    }
+    const val = centimes(v);
+    const piece = val <= 0 ? 0 : Math.min(centimes(l.remiseType === 2 ? val : pu * val / 100), pu);
+    return { brut, piece, rm: centimes(piece * q), total: centimes((pu - piece) * q) };
   }
   function formulaire() {
     chargerProduits();
@@ -441,7 +450,7 @@
         if (p && (l.pu == null || l.pu === '') && p.prixTtc != null) { l.pu = p.prixTtc; }
         if (p && p.prixTtc != null && l.pu !== p.prixTtc && !l.puTouche) { l.pu = p.prixTtc; }
         l.remiseMontant = 0; l.remiseValeur = null; l.remiseType = null;
-      } else if (c === 'remiseValeur') { const x = lireNombre(v); l.remiseValeur = x == null || x === undefined ? null : x; if (l.remiseValeur == null) { l.remiseMontant = 0; } if (!l.remiseType) { l.remiseType = 1; } }
+      } else if (c === 'remiseValeur') { const x = lireNombre(v); l.remiseValeur = x == null || x === undefined ? null : centimes(x); if (l.remiseValeur == null) { l.remiseMontant = 0; } if (!l.remiseType) { l.remiseType = 1; } }
       else if (c === 'remiseType') { l.remiseType = +v === 2 ? 2 : 1; }
       else { l[c] = v; if (c === 'pu') { l.puTouche = true; } }
       rendre();

@@ -7,11 +7,38 @@ declare(strict_types=1);
  *   php bin/tests_analyse.php
  * la marge réalisée (à la pièce, au taux de la recette pour un produit vendu en portions, recette invraisemblable),
  * la découpe d'une période, l'évolution face à la période d'avant (au jour), la famille d'une catégorie ; Tous les produits
- * (famille › catégorie › produit, coût matière, food cost) et son document PDF (04/12/2026).
- * Les nombres sont des cas de calcul, pas des données du réseau.
+ * (famille › catégorie › produit, coût matière, food cost) et son document PDF (04/12/2026) ; les tranches de ventes
+ * gardées (consultant/src/analyse_produits.php, apTrancheValable, apTranches2 : audit du 04/12/2026, bloquant 1).
+ * Les nombres sont des cas de calcul, pas des données du réseau (sauf les deux montants du 03/12, ceux de l'audit).
  */
 
+// --- doublures des tranches gardées : les réglages en mémoire, TF Buddy par chemin ---------------------------------
+$GLOBALS['reglages'] = []; $GLOBALS['tfb'] = []; $GLOBALS['lus'] = [];
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['reglages'][$k] ?? $d; }
+function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : []); }
+final class Db
+{
+    public static function rows(string $sql, array $a = []): array { return []; }
+    public static function exec(string $sql, array $a = []): int
+    {
+        if (str_contains($sql, 'ceo_app_setting') && count($a) === 2) { $GLOBALS['reglages'][$a[0]] = json_decode((string) $a[1], true); }
+        return 1;
+    }
+}
+final class PanelApi
+{
+    public static function configured(): bool { return true; }
+    public static function toutes(string $p): array { return []; }
+    public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
+    {
+        $o = [];
+        foreach ($paths as $k => $p) { $GLOBALS['lus'][] = $p; $o[$k] = $GLOBALS['tfb'][$p] ?? null; }
+        return $o;
+    }
+}
+
 require __DIR__ . '/../src/dashboard_analyse.php';
+require __DIR__ . '/../../consultant/src/analyse_produits.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -80,6 +107,45 @@ $h = daDocumentHtml($D, 'Magasin test');
 verifie('le PDF : titre, magasin, jour, A4 paysage', str_contains($h, 'Ventes par produit') && str_contains($h, 'Magasin test · le 17/11/2026') && str_contains($h, 'A4 landscape'));
 verifie('le PDF : familles, catégories, coût manquant, total du jour', str_contains($h, 'Viennoiserie · Croissants') && str_contains($h, 'coût manquant') && str_contains($h, 'Total du jour'));
 verifie('le PDF : l’évolution face au jour d’avant, « nouveau » sans vente avant', str_contains($h, '+20,0') && str_contains($h, 'nouveau'));
+
+echo "Les tranches gardées (audit du 04/12/2026, bloquant 1)\n";
+// Gosselies, le 03/12 : la tranche gardée le soir même (3 137,30 €) restait « close » pour toujours ; TF Buddy rend
+// aujourd'hui 2 938,16 € (une remise de facture faite après coup). Mêmes montants, produits fictifs.
+$t = static fn (string $q): int => (int) strtotime($q);
+$soir = ['quand' => $t('2026-12-03 20:00:00'), 'p' => [1 => ['Plateau', 'Traiteur', 1.0, 3137.30]]];
+verifie('lue le soir même : plus gardée le lendemain (plus d’une heure, moins de 7 jours après la fin)', !apTrancheValable($soir, '2026-12-03', $t('2026-12-04 15:00:00')));
+verifie('lue il y a moins d’une heure : gardée', apTrancheValable($soir, '2026-12-03', $t('2026-12-03 20:30:00')));
+verifie('lue 7 jours après la fin (minuit qui suit le jour) : gardée pour de bon', apTrancheValable(['quand' => $t('2026-12-11 00:00:00'), 'p' => []], '2026-12-03', $t('2027-06-01 12:00:00')));
+verifie('lue une minute avant ces 7 jours : relue', !apTrancheValable(['quand' => $t('2026-12-10 23:59:00'), 'p' => []], '2026-12-03', $t('2026-12-12 12:00:00')));
+verifie('une semaine : les 7 jours comptent depuis son dernier jour', !apTrancheValable(['quand' => $t('2026-12-10 12:00:00'), 'p' => []], '2026-12-06', $t('2026-12-20 12:00:00'))
+    && apTrancheValable(['quand' => $t('2026-12-14 00:00:00'), 'p' => []], '2026-12-06', $t('2026-12-20 12:00:00')));
+verifie('rien de gardé, ou sans produits, ou sans heure : relue', !apTrancheValable(null, '2026-12-03') && !apTrancheValable(['quand' => time()], '2026-12-03') && !apTrancheValable(['p' => []], '2020-01-01'));
+
+$hier = date('Y-m-d', strtotime('-1 day')); $vieux = date('Y-m-d', strtotime('-30 days')); $dix = date('Y-m-d', strtotime('-10 days')); $auj = date('Y-m-d');
+$ch = static fn (string $d): string => '/shops/3/statistics/sales/product-category-groups?date_from=' . $d . '&date_to=' . $d;
+$ligne = static fn (float $ca): array => ['data' => [['product_id' => 1, 'product_name' => 'Plateau', 'category_name' => 'Traiteur', 'sold_qty' => 1, 'sales_value' => $ca]]];
+$GLOBALS['reglages'] = [
+    'apB3:' . $hier . ':' . $hier => ['quand' => time() - 7200, 'p' => [1 => ['Plateau', 'Traiteur', 1.0, 3137.30]]],
+    'apB3:' . $vieux . ':' . $vieux => ['quand' => time() - 86400, 'p' => [1 => ['Plateau', 'Traiteur', 1.0, 100.0]]],
+    'apB3:' . $dix . ':' . $dix => ['quand' => (int) strtotime($dix . ' 08:00:00 +1 day'), 'p' => [1 => ['Plateau', 'Traiteur', 1.0, 50.0]]],
+    'apB3:' . $auj . ':' . $auj => ['quand' => time() - 600, 'p' => [1 => ['Plateau', 'Traiteur', 1.0, 20.0]]],
+];
+$GLOBALS['tfb'] = [$ch($hier) => $ligne(2938.16), $ch($vieux) => $ligne(999.0), $ch($dix) => $ligne(55.0), $ch($auj) => $ligne(999.0)];
+$GLOBALS['lus'] = [];
+$lu = apTranches2([[3, $hier, $hier], [3, $vieux, $vieux], [3, $dix, $dix], [3, $auj, $auj]]);
+verifie('la tranche d’hier gardée hier : relue, le chiffre de TF Buddy (2 938,16 €, pas 3 137,30 €)', abs((float) ($lu['3:' . $hier][1][3] ?? 0) - 2938.16) < 0.001, json_encode($lu['3:' . $hier] ?? null));
+verifie('…et gardée de nouveau, avec l’heure de cette lecture', abs((float) $GLOBALS['reglages']['apB3:' . $hier . ':' . $hier]['p'][1][3] - 2938.16) < 0.001 && $GLOBALS['reglages']['apB3:' . $hier . ':' . $hier]['quand'] >= time() - 5);
+verifie('gravée avant la règle, lue le lendemain de sa fin : relue une fois (55 € au lieu de 50 €)', abs((float) ($lu['3:' . $dix][1][3] ?? 0) - 55.0) < 0.001);
+verifie('lue 29 jours après sa fin : gardée, pas relue', abs((float) ($lu['3:' . $vieux][1][3] ?? 0) - 100.0) < 0.001 && !in_array($ch($vieux), $GLOBALS['lus'], true));
+verifie('aujourd’hui, lue il y a 10 minutes : gardée', abs((float) ($lu['3:' . $auj][1][3] ?? 0) - 20.0) < 0.001 && !in_array($ch($auj), $GLOBALS['lus'], true));
+verifie('deux lectures seulement', count($GLOBALS['lus']) === 2, json_encode($GLOBALS['lus']));
+$GLOBALS['lus'] = [];
+apTranches2([[3, $dix, $dix]]);
+verifie('relue plus de 7 jours après sa fin : gardée pour de bon ensuite', $GLOBALS['lus'] === []);
+$GLOBALS['reglages']['apB3:' . $hier . ':' . $hier]['quand'] = time() - 7200;
+unset($GLOBALS['tfb'][$ch($hier)]);
+$lu = apTranches2([[3, $hier, $hier]]);
+verifie('TF Buddy muet sur une tranche pas sûre : rien (null), jamais l’ancienne lecture', array_key_exists('3:' . $hier, $lu) && $lu['3:' . $hier] === null);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

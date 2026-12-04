@@ -335,7 +335,7 @@ $frKeys = array_values(array_filter(array_keys($fr), fn($k) => str_starts_with($
 foreach (['make', 'bags', 'chill', 'clean', 'pack', 'end'] as $s2) foreach (['hala_step_', 'hala_short_'] as $p) if (!isset($pl[$p . $s2], $fr[$p . $s2])) $missing[] = $p . $s2;
 foreach (['burnt', 'quality', 'damaged'] as $s2) if (!isset($pl['hala_w_' . $s2], $fr['hala_w_' . $s2])) $missing[] = 'hala_w_' . $s2;
 foreach (HalaService::HELP_REASONS as $s2) if (!isset($pl['hala_reason_' . $s2], $fr['hala_reason_' . $s2])) $missing[] = 'hala_reason_' . $s2;
-$check($missing === [] && $plKeys === $frKeys && isset($pl['tab_day'], $fr['tab_day_short']), 'labels: every hala key of the tablet in PL and FR' . ($missing ? ' — ' . implode(', ', $missing) : ''));
+$check($missing === [] && $plKeys === $frKeys && isset($pl['tab_day'], $fr['tab_day']) && !isset($pl['tab_day_short']) /* [461] B-45 : plus de libellé abrégé */, 'labels: every hala key of the tablet in PL and FR' . ($missing ? ' — ' . implode(', ', $missing) : ''));
 // Aucun envoi ni appel extérieur depuis le code du tablet hali.
 $code = '';
 foreach (['App/Services/Workshop/Execution/HalaService.php', 'App/Repositories/Workshop/HalaRepository.php', 'App/Controllers/Api/Workshop/HalaController.php',

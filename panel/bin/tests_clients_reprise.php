@@ -242,6 +242,18 @@ $n0 = ocNormaliser(['id' => 411, 'event_day' => '2026-12-20 00:00:00', 'products
 verifie('relue : le jour et l’heure à part ; minuit n’est pas une heure', $n['jour'] === '2026-12-12' && $n['heure'] === '11:30' && $n0['jour'] === '2026-12-20' && $n0['heure'] === '');
 [$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'Sandwich', 'qte' => 10, 'pu' => 4.5, 'remiseValeur' => 0.5, 'remiseMontant' => 5, 'remiseType' => 2], ['idProduit' => 15, 'nom' => 'Wrap', 'qte' => 4, 'pu' => 5, 'remiseValeur' => 10, 'remiseMontant' => 2, 'remiseType' => 1]]], false);
 verifie('les remises : € par pièce (type 2) et % (type 1), le total de la ligne remise déduite', $e === null && $c['products'][0]['id_discount_type'] === 2 && $c['products'][0]['discount_amount'] === 5.0 && $c['products'][0]['final_total_price'] === 40.0 && $c['products'][1]['id_discount_type'] === 1 && $c['products'][1]['discount_value'] === 10.0 && $c['products'][1]['final_total_price'] === 18.0, json_encode($c['products'] ?? $e));
+// La remise en % comme le panel (audit fonctionnel du 04/12/2026, bloquant) : la remise d'une pièce au centime, × la quantité.
+// Le montant que le navigateur envoie (9,63 et 22,61, l'ancien calcul sur la ligne) n'est pas repris.
+[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'Bagatelle', 'qte' => 35, 'pu' => 5.5, 'remiseValeur' => 5, 'remiseMontant' => 9.63, 'remiseType' => 1], ['idProduit' => 15, 'nom' => 'Baguette', 'qte' => 266, 'pu' => 1.7, 'remiseValeur' => 5, 'remiseMontant' => 22.61, 'remiseType' => 1]]], false);
+$p0 = $c['products'][0] ?? []; $p1 = $c['products'][1] ?? [];
+verifie('35 × 5,50 € à 5 % : − 9,80 €, ligne 182,70 € (35 × 5,22 €, le PDF de l’offre n° 212)', $e === null && $p0['discount_amount'] === 9.8 && $p0['final_total_price'] === 182.7 && $p0['discount_value'] === 5.0 && $p0['id_discount_type'] === 1, json_encode($c['products'] ?? $e));
+verifie('266 × 1,70 € à 5 % : − 23,94 € (offre n° 31), ligne 428,26 €', $e === null && $p1['discount_amount'] === 23.94 && $p1['final_total_price'] === 428.26, json_encode($c['products'] ?? $e));
+[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'A', 'qte' => 7, 'pu' => 2, 'remiseValeur' => 0.15, 'remiseType' => 2], ['idProduit' => 15, 'nom' => 'B', 'qte' => 3, 'pu' => 2, 'remiseValeur' => 150, 'remiseType' => 1], ['idProduit' => 16, 'nom' => 'C', 'qte' => 4, 'pu' => 5, 'remiseValeur' => null, 'remiseMontant' => 1.5]]], false);
+verifie('€ par pièce : 7 × 0,15 € = 1,05 € ; jamais plus que la ligne (150 % → 0) ; une remise sans valeur garde son montant', $e === null
+    && $c['products'][0]['discount_amount'] === 1.05 && $c['products'][0]['final_total_price'] === 12.95
+    && $c['products'][1]['discount_amount'] === 6.0 && $c['products'][1]['final_total_price'] === 0.0
+    && $c['products'][2]['discount_amount'] === 1.5 && $c['products'][2]['final_total_price'] === 18.5 && !isset($c['products'][2]['discount_value']), json_encode($c['products'] ?? $e));
+verifie('au centime comme JavaScript (toFixed) : 0,285 → 0,28 ; 0,125 → 0,13 ; 1,005 → 1,00 ; 2,50 € à 5 % → 0,13 €', ocCentimes(0.285) === 0.28 && ocCentimes(0.125) === 0.13 && ocCentimes(1.005) === 1.0 && ocRemiseLigne(1, 2.5, 5, 1, 0)[0] === 0.13);
 
 echo "\n" . ($ko === 0 ? "OK — $ok vérifications" : "ÉCHEC — $ko sur " . ($ok + $ko)) . "\n";
 exit($ko === 0 ? 0 : 1);

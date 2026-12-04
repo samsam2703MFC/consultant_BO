@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
+require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12/2026)
 
 /**
  * Dashboard magasin › Les chiffres › Rapports (03/12/2026, module 7 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -20,7 +21,8 @@ require_once __DIR__ . '/doc_magasin.php';
  *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté.
  *   3. À l'écran, le résumé des corrections (avant, créées, annulées, effet net, après ; brut, TVA, net) et le détail par
  *      mode de remboursement ; au mois, les corrections faites plus tard sur ce mois et les factures reportées sur un
- *      autre mois (sortantes, entrantes).
+ *      autre mois (sortantes, entrantes). La TVA et le net sont ceux du rapport du jour, pas du résumé (rptCorrections,
+ *      audit du 04/12/2026) ; au mois, le brut seul.
  *   4. Les dates sont contrôlées ici : jamais dans le futur, du ≤ au, une période d'au plus 366 jours (plusieurs routes de
  *      rapports de TF Buddy ne contrôlent rien).
  *   5. Les objectifs se lisent (`targets/evaluation`, toujours avec le mois : sans lui, TF Buddy rend 500) : chaque
@@ -55,6 +57,12 @@ const RPT_MESURES = [
 const RPT_NIVEAUX = ['good' => 'atteint', 'medium' => 'moyen', 'medium_bad' => 'faible', 'bad' => 'manqué', 'no_target' => 'sans objectif', 'no_data' => 'pas de donnée'];
 const RPT_SOURCES = ['admin' => 'le réseau', 'consultant' => 'le consultant', 'default' => 'par défaut'];
 const RPT_JOURS_MAX = 366;
+/**
+ * Les délais accordés à TF Buddy (audit du 04/12/2026, bloquant 2) : un CSV de rapport (Corbais, le mois : 15 à 21 s chez
+ * TF Buddy, rendu en 502 après les 30 s d'avant) ; le CSV du jour lu pour sa TVA (0,5 à 3 s), sans tenir l'écran.
+ */
+const RPT_DELAI_FICHIER = 120;
+const RPT_DELAI_TVA_JOUR = 20;
 
 /* ── Les formes ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -81,24 +89,73 @@ function rptPeriode($du, $au): array
     return [$a, $b, null];
 }
 
-/** Le résumé des corrections (daily-summary, monthly-summary) : chaque ligne en brut, TVA, net ; par mode de remboursement. */
-function rptCorrections(array $s): array
+/**
+ * Le résumé des corrections (daily-summary, monthly-summary) : chaque ligne en brut ; par mode de remboursement.
+ *
+ * La TVA et le net du résumé ne sont pas repris (audit du 04/12/2026, bloquant 3) : TF Buddy les calcule sur le TTC
+ * (TTC × taux au lieu de TTC × taux / (100 + taux)), de 3,65 à 16 € de trop par jour, de 151 à 479 € par mois face au
+ * rapport officiel ; le panel affiche les mêmes. Ceux des ventes avant corrections viennent du rapport du jour
+ * (`$rapport`, rptTvaDuCsv) s'il porte le même brut ; après corrections, les mêmes quand les corrections ne changent pas
+ * le brut ; une ligne de correction nulle vaut 0. Le reste : null, et `tvaSans` dit pourquoi — `mois` (le rapport du mois
+ * met 10 à 20 s à se lire : le brut seul), `ecart` (une vente passée entre les deux lectures), `rapport` (pas rendu).
+ */
+function rptCorrections(array $s, ?array $rapport = null, string $sans = 'rapport'): array
 {
     $f = is_array($s['correction_financials'] ?? null) ? $s['correction_financials'] : [];
-    $de = static function (string $k, ?string $tvaPlat = null, ?string $netPlat = null) use ($s, $f): array {
-        return ['brut' => rptM($f['gross'][$k] ?? $s[$k] ?? null), 'tva' => rptM($f['tax'][$k] ?? ($tvaPlat !== null ? $f[$tvaPlat] ?? null : null)),
-            'net' => rptM($f['net'][$k] ?? ($netPlat !== null ? $f[$netPlat] ?? null : null))];
-    };
+    $de = static fn (string $k): array => ['brut' => rptM($f['gross'][$k] ?? $s[$k] ?? $f[$k] ?? null), 'tva' => null, 'net' => null];
     $modes = [];
     foreach ((array) ($s['corrections_by_refund_payment_type'] ?? []) as $r) {
         if (!is_array($r)) { continue; }
         $modes[] = ['mode' => pclTexte($r['name'] ?? '') ?: (pclTexte($r['code'] ?? '') ?: 'mode n° ' . (int) ($r['id_refund_payment_type'] ?? 0)),
             'creees' => rptM($r['corrections_created'] ?? null) ?? 0.0, 'annulees' => rptM($r['corrections_cancelled_reversals'] ?? null) ?? 0.0, 'effet' => rptM($r['corrections_net_effect'] ?? null) ?? 0.0];
     }
-    return ['avant' => $de('sales_before_corrections', 'tax_before_corrections', 'net_before_corrections'), 'creees' => $de('corrections_created'),
-        'annulees' => $de('corrections_cancelled_reversals'), 'effet' => $de('corrections_net_effect'),
-        'apres' => $de('sales_after_corrections', 'tax_after_corrections', 'net_after_corrections'),
-        'nCreees' => (int) ($s['corrections_count_created'] ?? 0), 'nAnnulees' => (int) ($s['corrections_count_cancelled'] ?? 0), 'modes' => $modes];
+    $L = ['avant' => $de('sales_before_corrections'), 'creees' => $de('corrections_created'), 'annulees' => $de('corrections_cancelled_reversals'),
+        'effet' => $de('corrections_net_effect'), 'apres' => $de('sales_after_corrections')];
+    $avant = $L['avant']['brut'];
+    $tvaDe = null;
+    if ($rapport !== null && $avant !== null && abs((float) $rapport['brut'] - $avant) < 0.005) {
+        $tvaDe = 'rapport';
+        $L['avant']['tva'] = $rapport['tva']; $L['avant']['net'] = $rapport['net'];
+        if ($L['apres']['brut'] !== null && abs($L['apres']['brut'] - $avant) < 0.005) { $L['apres']['tva'] = $rapport['tva']; $L['apres']['net'] = $rapport['net']; }
+        foreach (['creees', 'annulees', 'effet'] as $k) {
+            if ($L[$k]['brut'] !== null && abs($L[$k]['brut']) < 0.005) { $L[$k]['tva'] = 0.0; $L[$k]['net'] = 0.0; }
+        }
+    } elseif ($rapport !== null) {
+        $sans = 'ecart';
+    }
+    return $L + ['nCreees' => (int) ($s['corrections_count_created'] ?? 0), 'nAnnulees' => (int) ($s['corrections_count_cancelled'] ?? 0), 'modes' => $modes,
+        'tvaDe' => $tvaDe, 'tvaSans' => $tvaDe === null ? $sans : null];
+}
+
+/**
+ * La TVA et le net d'un rapport de ventes de TF Buddy, lus dans le bloc « DAILY SUMMARY » (« MONTHLY SUMMARY ») de son
+ * CSV : le brut de chaque taux (`total_vat_{t}_perc_gross`), la base et la TVA comme le rapport PDF les calcule, sur la
+ * somme non arrondie des taux (brut × 100 / (100 + t), brut × t / (100 + t)), arrondie à la fin. Vérifié le 04/12/2026
+ * sur les vraies données, 9 jours et 6 mois des magasins 2, 3 et 4 : le « Total TVA » et le « Total HTVA » du PDF au
+ * centime ; la somme des TVA déjà arrondies du CSV (`total_vat_{t}_perc_value`) s'en écarte d'un centime une fois.
+ * → ['brut', 'tva', 'net'] ; null sans le bloc, ou si les taux ne retombent pas sur le brut total (un taux manquerait).
+ */
+function rptTvaDuCsv(string $csv): ?array
+{
+    $v = []; $dans = false;
+    if (str_starts_with($csv, "\u{FEFF}")) { $csv = substr($csv, 3); }
+    foreach (preg_split('/\r\n|\n|\r/', $csv) ?: [] as $l) {
+        $l = trim($l);
+        if (!$dans) { $dans = (bool) preg_match('/^"?[A-Z ]*SUMMARY"?;*$/', $l); continue; }
+        $p = explode(';', $l);
+        if (count($p) < 2) { continue; }
+        $n = str_replace([' ', "\u{00A0}", "\u{202F}", ','], ['', '', '', '.'], trim($p[1]));
+        if (is_numeric($n)) { $v[trim($p[0], ' "')] = (float) $n; }
+    }
+    if (!isset($v['total_gross'])) { return null; }
+    $total = (int) round($v['total_gross'] * 100); $somme = 0; $tva = 0.0; $net = 0.0; $taux = 0;
+    foreach ($v as $k => $x) {
+        if (!preg_match('/^total_vat_(\d{1,2})_perc_gross$/', (string) $k, $m)) { continue; }
+        $t = (int) $m[1]; $g = (int) round($x * 100);
+        $somme += $g; $tva += $g * $t / (100 + $t); $net += $g * 100 / (100 + $t); $taux++;
+    }
+    if ($taux === 0 || $somme !== $total) { return null; }
+    return ['brut' => $total / 100, 'tva' => round($tva) / 100, 'net' => round($net) / 100];
 }
 
 /** Le résumé d'un jour ou d'un mois tel que TF Buddy le rend ; null s'il n'y en a pas (`data` vide, ou sans ventes). */
@@ -149,7 +206,10 @@ function ep_rapports_jour(int $shop): array
         if ($d !== null) { return ['ok' => true, 'date' => $date, 'corrections' => null]; }
         return rptRefus($r, 'le résumé du jour');
     }
-    return ['ok' => true, 'date' => $date, 'corrections' => rptCorrections($s)];
+    // La TVA et le net : ceux du rapport du jour, lus dans son CSV (un appel léger), pas ceux du résumé (rptCorrections).
+    $f = tfaBinaire('/shops/' . $shop . '/reports/sales/daily/csv?date=' . $date, RPT_DELAI_TVA_JOUR);
+    $csv = rptCsvDe((int) $f[0], $f[1] ?? null, (string) ($f[2] ?? ''));
+    return ['ok' => true, 'date' => $date, 'corrections' => rptCorrections($s, $csv !== null ? rptTvaDuCsv($csv) : null)];
 }
 
 /** GET /dashboard/rapports/mois?mois=YYYY-MM : le résumé du mois, les corrections faites plus tard, les factures reportées. */
@@ -194,7 +254,7 @@ function ep_rapports_mois(int $shop): array
         return $out;
     };
     $reports = $P === null ? null : ['sortantes' => $sens($P['outgoing'] ?? null), 'entrantes' => $sens($P['incoming'] ?? null)];
-    return ['ok' => true, 'mois' => $mois, 'du' => $du, 'au' => $au, 'corrections' => is_array($s) ? rptCorrections($s) : null, 'tard' => $tard, 'reports' => $reports];
+    return ['ok' => true, 'mois' => $mois, 'du' => $du, 'au' => $au, 'corrections' => is_array($s) ? rptCorrections($s, null, 'mois') : null, 'tard' => $tard, 'reports' => $reports];
 }
 
 /** Les objectifs d'un mois : [mesures | null, réponse]. */
@@ -419,7 +479,7 @@ function ep_rapports_document(): void
     $type = (string) ($_GET['type'] ?? '');
     if ($shop <= 0 || !preg_match('/^[a-z-]{3,24}$/', $type)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
-    @set_time_limit(120);
+    @set_time_limit(300);   // un CSV : deux essais de RPT_DELAI_FICHIER au plus (le compte du magasin, puis le cockpit)
     if ($type === 'objectifs' || $type === 'objectifs-csv') {
         $mois = rptMois($_GET['mois'] ?? '');
         if ($mois === null) { $json(400, 'un mois passé ou ce mois-ci, AAAA-MM'); }
@@ -434,10 +494,23 @@ function ep_rapports_document(): void
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
     if ($format === 'pdf') { dmOriginal($chemin, $nom); }
-    $r = achBinaire($chemin);
-    $csv = rptCsvDe((int) $r[0], $r[1] ?? null, (string) ($r[2] ?? ''));
-    if ($csv === null) { $json((int) $r[0] === 404 ? 404 : 502, 'TF Buddy ne rend pas ce fichier (HTTP ' . (int) $r[0] . ').'); }
+    [$csv, $echec] = rptCsvLu($chemin);
+    if ($csv === null) { $json($echec[0], $echec[1]); }
     rptSortieCsv($csv, $nom);
+}
+
+/**
+ * Un CSV de rapport de TF Buddy : [csv, null], ou [null, [code HTTP, message]]. Il peut demander 15 à 21 s à TF Buddy
+ * (Corbais, le mois ; audit du 04/12/2026, bloquant 2) : RPT_DELAI_FICHIER. Sans réponse dans ce délai (code 0), le dire
+ * en clair plutôt que « HTTP 0 ».
+ */
+function rptCsvLu(string $chemin): array
+{
+    $r = tfaBinaire($chemin, RPT_DELAI_FICHIER);
+    $csv = rptCsvDe((int) $r[0], $r[1] ?? null, (string) ($r[2] ?? ''));
+    if ($csv !== null) { return [$csv, null]; }
+    if ((int) $r[0] === 0) { return [null, [504, 'TF Buddy met trop de temps à rendre ce fichier, réessayez.']]; }
+    return [null, [(int) $r[0] === 404 ? 404 : 502, 'TF Buddy ne rend pas ce fichier (HTTP ' . (int) $r[0] . ').']];
 }
 
 /** Sert un CSV sous un nom nettoyé, puis exit (dmCsvSortie). */

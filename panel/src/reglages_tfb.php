@@ -214,7 +214,7 @@ function rglCopies($v): array
 /** Un modèle lu, en liste blanche. */
 function rglModeleDe(array $m, string $type): array
 {
-    return ['id' => (int) ($m['id'] ?? 0), 'type' => $type, 'nom' => RGL_MODELES[$type]['nom'], 'langue' => pclTexte($m['locale'] ?? ''),
+    return ['id' => (int) ($m['id'] ?? 0), 'type' => $type, 'nom' => RGL_MODELES[$type]['nom'], 'langue' => strtolower(pclTexte($m['locale'] ?? '')),
         'objet' => rglTexteDe($m['subject'] ?? $m['subject_content'] ?? ''), 'corps' => rglTexteDe($m['body'] ?? $m['body_content'] ?? ''),
         'franchiseur' => rglTexteDe($m['franchisor_additional_body'] ?? ''), 'complement' => rglTexteDe($m['franchisee_additional_body'] ?? ''),
         // Le complément du magasin, mis en forme (04/12/2026, E4) : le seul HTML de TF Buddy qui sort, par liste blanche.
@@ -222,7 +222,10 @@ function rglModeleDe(array $m, string $type): array
         'cc' => pclTexte($m['bc'] ?? $m['email_bc'] ?? ''), 'cci' => pclTexte($m['bcc'] ?? $m['email_bcc'] ?? ''), 'variables' => RGL_MODELES[$type]['vars']];
 }
 
-/** La personne connectée, en liste blanche : ni PIN, ni mot de passe, ni jeton, ni taux horaire. */
+/**
+ * La personne connectée, en liste blanche : ni PIN, ni mot de passe, ni jeton, ni taux horaire, ni identifiant de connexion
+ * (`login` : il ne sort jamais au navigateur, audit fonctionnel du 04/12/2026, 7 ; le panel l'affiche, pas le dashboard).
+ */
 function rglProfilDe(array $e): array
 {
     $t = static fn ($k) => mb_substr(pclTexte($e[$k] ?? ''), 0, 120);
@@ -241,7 +244,7 @@ function rglProfilDe(array $e): array
     }
     $lg = strtolower($t('lang_code'));
     return ['id' => (int) ($e['id'] ?? 0), 'nom' => $nom ?: '—', 'prenom' => $t('name'), 'famille' => $t('surname'), 'affiche' => $t('display_name'),
-        'identifiant' => $t('login'), 'telephone' => $t('phone'), 'email' => $t('email'), 'zone' => $t('production_area_name'),
+        'telephone' => $t('phone'), 'email' => $t('email'), 'zone' => $t('production_area_name'),
         'langue' => isset(RGL_LANGUES[$lg]) ? $lg : '', 'depuis' => substr($t('create_timestamp'), 0, 10) ?: null, 'postes' => $postes, 'competences' => $comp];
 }
 
@@ -408,15 +411,19 @@ function wr_reglages_vente_composes(array $b, int $shop): array
 /** Le modèle d'un type et d'une langue, lu par le magasin : [modèle brut, type, langue, null] ou [null, …, échec]. */
 function rglModeleLu(int $shop, $type, $langue): array
 {
-    $type = (string) (is_scalar($type) ? $type : '');
-    $langue = (string) (is_scalar($langue) ? $langue : '');
+    // Le type et la langue en minuscules partout (clés de RGL_MODELES et RGL_LANGUES_MODELE, demande à TF Buddy comme le
+    // panel) ; TF Buddy rend le type en MAJUSCULES (`INVOICE`, `SOFT_PAYMENT_REMINDER`, vu le 04/12/2026 en GET réel) :
+    // ce qu'il rend se compare sans la casse (audit fonctionnel du 04/12/2026, 7, bloquant 1 : chaque modèle donnait 502).
+    $type = strtolower(trim((string) (is_scalar($type) ? $type : '')));
+    $langue = strtolower(trim((string) (is_scalar($langue) ? $langue : '')));
     if (!isset(RGL_MODELES[$type])) { return [null, $type, $langue, astErreur(422, 'Modèle inconnu.')]; }
     if (!isset(RGL_LANGUES_MODELE[$langue])) { return [null, $type, $langue, astErreur(422, 'Langue inconnue.')]; }
     [$m, $e] = rglLire('/shops/' . $shop . '/email-templates?' . http_build_query(['type' => $type, 'locale' => $langue]), 'les modèles de messages');
     if ($m === null) { return [null, $type, $langue, $e]; }
     if (isset($m['template']) && is_array($m['template'])) { $m = $m['template']; }
-    if ((int) ($m['id'] ?? 0) <= 0 || (isset($m['email_type']) && pclTexte($m['email_type']) !== $type)
-        || (isset($m['locale']) && pclTexte($m['locale']) !== '' && pclTexte($m['locale']) !== $langue)) {
+    $typeLu = strtolower(pclTexte($m['email_type'] ?? ''));
+    $langueLue = strtolower(pclTexte($m['locale'] ?? ''));
+    if ((int) ($m['id'] ?? 0) <= 0 || (isset($m['email_type']) && $typeLu !== $type) || ($langueLue !== '' && $langueLue !== $langue)) {
         return [null, $type, $langue, astErreur(502, 'TF Buddy n’a pas rendu le modèle demandé.')];
     }
     return [$m, $type, $langue, null];
@@ -428,7 +435,8 @@ function ep_reglages_modeles(int $shop): array
     if ($m === null) { return $e; }
     $o = rglModeleDe($m, $type);
     unset($o['id']);
-    return ['ok' => true, 'modele' => $o + ['langue' => $langue], 'types' => array_map(static fn ($x) => $x['nom'], RGL_MODELES), 'langues' => RGL_LANGUES_MODELE];
+    $o['langue'] = $langue;   // celle demandée, vérifiée contre ce que TF Buddy a rendu (rglModeleLu)
+    return ['ok' => true, 'modele' => $o, 'types' => array_map(static fn ($x) => $x['nom'], RGL_MODELES), 'langues' => RGL_LANGUES_MODELE];
 }
 function wr_reglages_modeles(array $b, int $shop): array
 {

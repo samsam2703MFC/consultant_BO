@@ -27,12 +27,15 @@ final class PanelApi
     public static ?string $jetonImpose = null;
     public static array $rep = [];
     public static array $envois = [];
+    /** Les écritures parties avec un compte du cockpit (le consultant) : une écriture du magasin n'en fait jamais. */
+    public static array $cockpit = [];
     public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
     public static function configured(): bool { return true; }
     public static function sondeGet(string $p, int $t = 12): array { $r = self::$rep['GET ' . $p] ?? [404, ['description' => 'ORDER_NOT_FOUND']]; return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array
     {
         self::$envois[] = [$m . ' ' . $p, $b];
+        self::$cockpit[] = $m . ' ' . $p;
         $r = self::$rep[$m . ' ' . $p] ?? [200, ['ok' => true]];
         return ['code' => $r[0], 'data' => $r[1], 'erreur' => null];
     }
@@ -41,16 +44,23 @@ $GLOBALS['corpsTest'] = [];
 function setting(string $k, mixed $d = null): mixed { return $d; }
 function body(): array { return $GLOBALS['corpsTest']; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void {}
-// Le compte TF Buddy du magasin (tfb_magasin.php) : absent par défaut ; posé, son jeton dit son magasin. Les appels passent
-// toujours par la doublure du consultant (tfbmAppel rend null), pour voir ce qui est envoyé.
+// Le compte TF Buddy du magasin (tfb_magasin.php) : absent par défaut ; posé, son jeton dit son magasin, et il répond comme
+// la doublure du consultant (mêmes réponses ; ses envois vont dans la même liste, sans passer par `cockpit`).
 $GLOBALS['jetonTest'] = null; $GLOBALS['shopJeton'] = 3;
 function tfbmJeton(): ?string { return $GLOBALS['jetonTest']; }
 function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['shopJeton']]; }
-function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array { return null; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jetonTest'] === null) { return null; }
+    if ($m !== 'GET') { PanelApi::$envois[] = [$m . ' ' . $p, $b]; }
+    $r = PanelApi::$rep[$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'ORDER_NOT_FOUND']] : [200, ['ok' => true]]);
+    return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
+}
 
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/livraison.php';
 require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin : le compte du magasin, et le bon (écritures nouvelles du 04/12/2026)
+require __DIR__ . '/../src/commandes_tournees.php';   // wr_commandes_affecter : placer une commande depuis Commandes passe par livAffecter
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -257,7 +267,8 @@ verifie('un site sans bureau est un arrêt à son nom, son adresse en consigne',
 /* ── Les écritures, avec un TF Buddy en doublure ── */
 function tf(): void
 {
-    PanelApi::$envois = [];
+    PanelApi::$envois = []; PanelApi::$cockpit = [];
+    http_response_code(200);
     PanelApi::$rep = [
         'GET /panel/shops/3/franchise/delivery-routes?date=' . JOUR => [200, ov()],
         'GET /panel/shops/3/franchise/delivery-hub' => [200, hub()],
@@ -266,6 +277,7 @@ function tf(): void
 function ecrit(string $quoi): array { return array_values(array_filter(PanelApi::$envois, static fn ($e) => $e[0] === 'POST /panel/shops/3/franchise/' . $quoi)); }
 
 echo "Les écritures\n";
+$GLOBALS['jetonTest'] = 'j';   // le compte du magasin : toute écriture l'exige (04/12/2026)
 tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'site' => 9, 'tournee' => 1];
 $r = wr_livraison('site-tournee');
 $w = ecrit('delivery-routes/wizard');
@@ -493,6 +505,71 @@ tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 9, 'nom' => 
 $r = wr_livraison('site');
 verifie('changer le client sans le compte du magasin : refusé', ($r['refus'] ?? false) && ecrit('delivery-sites/save') === []);
 verifie('la route des arrêts existe', livRoute('POST', '/dashboard/livraison/arrets') !== null);
+
+echo "Le compte du magasin seul, et le bon (04/12/2026, audit fonctionnel, bloquant 1.2)\n";
+/** Une écriture de Livraison, TF Buddy en doublure (avec `$rep` en plus) : [réponse, code HTTP]. */
+function livEssai(string $action, array $corps, array $rep = []): array
+{
+    tf();
+    foreach ($rep as $k => $v) { PanelApi::$rep[$k] = $v; }
+    $GLOBALS['corpsTest'] = $corps + ['shop' => 3];
+    $r = wr_livraison($action);
+    return [$r, http_response_code()];
+}
+$ecritures = [
+    ['site-tournee', ['date' => JOUR, 'site' => 9, 'tournee' => 1], 'delivery-routes/wizard'],
+    ['bureau-site', ['bureau' => 45, 'site' => 10], 'delivery-hub/office-site'],
+    ['tournee', ['date' => JOUR, 'id' => 1, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]]], 'delivery-routes/wizard'],
+    ['tournee-effacer', ['date' => JOUR, 'id' => 1], 'delivery-routes/delete'],
+    ['fermeture', ['date' => '2026-12-24', 'tournee' => 1, 'type' => 'holiday', 'raison' => 'Réveillon'], 'delivery-hub/closure-save'],
+    ['fermeture-effacer', ['id' => 120], 'delivery-hub/closure-delete'],
+    ['site', ['nom' => 'Accueil', 'adresse' => 'rue du Prince 3'], 'delivery-sites/save'],
+    ['site', ['date' => JOUR, 'nom' => 'Lunchroom', 'adresse' => 'rue Bolland 8', 'tournee' => 1], 'delivery-routes/wizard'],
+    ['site-effacer', ['date' => JOUR, 'id' => 10], 'delivery-sites/delete'],
+    ['membre', ['client' => 1004, 'champs' => ['name' => 'Thomas']], 'delivery-hub/member-save'],
+    ['membre-statut', ['client' => 1004, 'bloque' => true], 'delivery-hub/member-status'],
+    ['membre-bureau', ['client' => 1004, 'bureau' => 45], 'delivery-hub/membership'],
+    ['membre-livraison', ['client' => 1004, 'actif' => true, 'lien' => 71], 'delivery-hub/office-delivery'],
+    ['arrets', ['date' => JOUR, 'tournee' => 1, 'avant' => [5, 6], 'ordre' => [6, 5]], 'delivery-routes/wizard'],
+    ['affecter', ['commande' => 7003, 'tournee' => 1, 'date' => JOUR], 'delivery-assignments'],
+];
+$GLOBALS['jetonTest'] = null;
+foreach ($ecritures as [$act, $corps, $chemin]) {
+    [$r, $code] = livEssai($act, $corps);
+    verifie($act . ' sans le compte du magasin : 403, rien n’est envoyé', $code === 403 && !empty($r['refus']) && PanelApi::$envois === [], json_encode([$code, $r, PanelApi::$envois], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['jetonTest'] = 'j'; $GLOBALS['shopJeton'] = 4;
+foreach ($ecritures as [$act, $corps, $chemin]) {
+    [$r, $code] = livEssai($act, $corps);
+    verifie($act . ' avec le jeton d’un autre magasin : 403, son texte, rien n’est envoyé', $code === 403 && str_contains((string) ($r['error'] ?? ''), 'autre magasin') && PanelApi::$envois === [], json_encode([$code, $r, PanelApi::$envois], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['shopJeton'] = 3;
+foreach ($ecritures as [$act, $corps, $chemin]) {
+    [$r, $code] = livEssai($act, $corps, ['POST /panel/shops/3/franchise/' . $chemin => [401, ['description' => 'INVALID_TOKEN']]]);
+    verifie($act . ' refusé au magasin (401) : 403, le cockpit n’est jamais essayé', $code === 403 && !empty($r['magasinExpire']) && count(PanelApi::$envois) === 1 && PanelApi::$cockpit === [], json_encode([$code, $r, PanelApi::$envois], JSON_UNESCAPED_UNICODE));
+}
+foreach ($ecritures as [$act, $corps, $chemin]) {
+    [$r, $code] = livEssai($act, $corps, ['POST /panel/shops/3/franchise/' . $chemin => [0, null]]);
+    verifie($act . ' sans réponse : 504, issue incertaine, jamais rejouée', $code === 504 && !empty($r['incertain']) && str_contains(mb_strtolower((string) ($r['error'] ?? '')), 'issue incertaine') && count(PanelApi::$envois) === 1 && PanelApi::$cockpit === [], json_encode([$code, $r, PanelApi::$envois], JSON_UNESCAPED_UNICODE));
+}
+foreach ($ecritures as [$act, $corps, $chemin]) {
+    [$r, $code] = livEssai($act, $corps);
+    verifie($act . ' avec le bon compte : envoyé par le magasin seul', !empty($r['ok']) && count(array_filter(PanelApi::$envois, static fn ($e) => $e[0] === 'POST /panel/shops/3/franchise/' . $chemin)) >= 1 && PanelApi::$cockpit === [], json_encode([$code, $r, PanelApi::$envois], JSON_UNESCAPED_UNICODE));
+}
+// Placer une commande depuis la page Commandes (wr_commandes_affecter → livAffecter → livEcrire).
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'commande' => 7003, 'tournee' => 1, 'date' => JOUR];
+$r = wr_commandes_affecter();
+verifie('Commandes › placer une commande : affectée par le compte du magasin', ($r['ok'] ?? false) && ($r['site'] ?? 0) === 5 && ecrit('delivery-assignments')[0][1] === ['id_order' => 7003, 'route_id' => 1, 'site_id' => 5, 'date' => JOUR] && PanelApi::$cockpit === [], json_encode([$r, PanelApi::$envois]));
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'commande' => 7003, 'tournee' => 0, 'date' => JOUR];
+$r = wr_commandes_affecter();
+verifie('Commandes › retirer une commande de sa tournée', ($r['ok'] ?? false) && ecrit('delivery-assignments')[0][1]['route_id'] === 0);
+$GLOBALS['shopJeton'] = 4;
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'commande' => 7003, 'tournee' => 1, 'date' => JOUR];
+$r = wr_commandes_affecter();
+verifie('Commandes › le jeton d’un autre magasin : 403, son texte, rien n’est envoyé', http_response_code() === 403 && str_contains((string) ($r['error'] ?? ''), 'autre magasin') && PanelApi::$envois === [], json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['shopJeton'] = 3; $GLOBALS['jetonTest'] = null;
+tf(); $r = wr_commandes_affecter();
+verifie('Commandes › sans le compte du magasin : 403, rien n’est envoyé', http_response_code() === 403 && !empty($r['refus']) && PanelApi::$envois === []);
 
 echo "La lecture des quatre pages\n";
 tf(); $_GET = ['shop' => '3', 'date' => JOUR];

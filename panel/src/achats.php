@@ -238,29 +238,62 @@ function achFournisseur(array $f): array
 }
 
 /**
+ * La variation d'un prix à l'autre, en % du prix à l'unité de base (le prix du colis ÷ sa taille) : quand le colis change
+ * (16 pièces à 44,13 €, puis 8 à 22,06 €), le prix du colis baisse de moitié mais pas celui de la pièce (audit fonctionnel
+ * du 04/12/2026, 6, bloquant 3). Sans taille d'un côté ou de l'autre, le prix du colis, seulement si c'est la même taille
+ * (inconnue des deux côtés) ; sinon rien. L'écran et le PDF du tarif lisent ce seul calcul.
+ */
+function achVariation(?array $avant, ?array $apres): ?float
+{
+    if ($avant === null || $apres === null || $avant['prix'] === null || $apres['prix'] === null) { return null; }
+    $ca = $avant['colis'] ?? null; $cb = $apres['colis'] ?? null;
+    if ($ca > 0 && $cb > 0) { $a = $avant['prix'] / $ca; $b = $apres['prix'] / $cb; }
+    elseif ($ca === null && $cb === null) { $a = $avant['prix']; $b = $apres['prix']; }
+    else { return null; }
+    return $a > 0 ? round(($b - $a) / $a * 100, 2) : null;
+}
+
+/**
  * Les tarifs d'un fournisseur (`price-lists/global/schedule?include_history=1`), produit par produit : le prix en
- * vigueur, les changements à venir, l'historique (comme getGroupedGlobalPriceSchedule du panel).
+ * vigueur, les changements à venir, l'historique (comme getGroupedGlobalPriceSchedule du panel). Chaque prix garde la
+ * taille de son colis et son prix à l'unité (`unitaire`) ; le colis, l'unité et la TVA du produit sont ceux du prix en
+ * vigueur, sinon du premier à venir, sinon du dernier connu (le « representative » du panel), pas ceux de la première
+ * ligne lue. Les variations (`variation` : depuis le prix précédent ; `variationAvenir` : du prix en vigueur au prochain ;
+ * celle de chaque prix de l'historique depuis le précédent) se comptent à l'unité (achVariation).
  */
 function achTarifs(array $lignes, string $aujourdhui): array
 {
-    $g = [];
+    $g = []; $brut = [];
     foreach ($lignes as $r) {
         $k = (string) ($r['product_id'] ?? $r['sku'] ?? '');
         if ($k === '') { continue; }
-        $e = ['le' => substr((string) ($r['valid_from'] ?? ''), 0, 10), 'prix' => achNombre($r['price_net'] ?? null)];
+        $colis = achNombre($r['package_size'] ?? null);
+        $colis = $colis !== null && $colis > 0 ? $colis : null;
+        $prix = achNombre($r['price_net'] ?? null);
+        $e = ['le' => substr((string) ($r['valid_from'] ?? ''), 0, 10), 'prix' => $prix, 'colis' => $colis,
+            'unitaire' => $prix !== null && $colis !== null ? round($prix / $colis, 6) : null];
         $g[$k] ??= ['id' => $k, 'nom' => trim((string) ($r['name'] ?? '')), 'sku' => (string) ($r['sku'] ?? ''),
-            'colis' => achNombre($r['package_size'] ?? null), 'unite' => (string) ($r['package_unit'] ?? ''), 'tva' => achNombre($r['vat_rate'] ?? null),
-            'actuel' => null, 'avenir' => [], 'histoire' => []];
+            'colis' => null, 'unite' => '', 'tva' => null, 'actuel' => null, 'avenir' => [], 'histoire' => []];
+        $brut[$k][$e['le']] = $r;
         $g[$k]['histoire'][] = $e;
         if ($e['le'] > $aujourdhui) { $g[$k]['avenir'][] = $e; }
         elseif ($g[$k]['actuel'] === null || $e['le'] > $g[$k]['actuel']['le']) { $g[$k]['actuel'] = $e; }
     }
-    foreach ($g as &$p) {
+    foreach ($g as $k => &$p) {
         usort($p['avenir'], static fn ($a, $b) => strcmp($a['le'], $b['le']));
         usort($p['histoire'], static fn ($a, $b) => strcmp($a['le'], $b['le']));
         // Le prix d'avant (pour dire la hausse ou la baisse du prix en vigueur).
         $avant = array_values(array_filter($p['histoire'], static fn ($e) => $p['actuel'] !== null && $e['le'] < $p['actuel']['le']));
         $p['precedent'] = $avant ? end($avant) : null;
+        $rep = $p['actuel'] ?? $p['avenir'][0] ?? end($p['histoire']);
+        $r = $brut[$k][$rep['le']] ?? [];
+        $p['colis'] = $rep['colis'];
+        $p['unite'] = (string) ($r['package_unit'] ?? '');
+        $p['tva'] = achNombre($r['vat_rate'] ?? null);
+        $p['variation'] = achVariation($p['precedent'], $p['actuel']);
+        $p['variationAvenir'] = achVariation($p['actuel'], $p['avenir'][0] ?? null);
+        foreach ($p['histoire'] as $i => &$e) { $e['variation'] = $i > 0 ? achVariation($p['histoire'][$i - 1], $e) : null; }
+        unset($e);
     }
     unset($p);
     $L = array_values($g);
@@ -1424,16 +1457,17 @@ function achDocTarif(int $shop, int $id, ?array $f, array $m): ?array
     if (empty($X['ok']) || empty($X['produits'])) { return null; }
     $R = [];
     foreach ($X['produits'] as $p) {
-        $a = $p['actuel']; $v = $p['avenir'][0] ?? null; $prec = $p['precedent'];
-        $var = $a !== null && $prec !== null && $prec['prix'] > 0 ? ($a['prix'] - $prec['prix']) / $prec['prix'] * 100 : null;
+        // La variation depuis le prix précédent, au prix à l'unité (achVariation) : un colis qui change n'est pas une baisse.
+        $a = $p['actuel']; $v = $p['avenir'][0] ?? null; $var = $p['variation'];
         $R[] = [$p['sku'], $p['nom'], $p['colis'] !== null ? dmQ($p['colis']) . "\u{00A0}" . $p['unite'] : '', $p['tva'] !== null ? dmPct($p['tva'], 0) : '',
             $a !== null ? ['t' => dmEur($a['prix']), 's' => $var !== null && abs($var) >= 0.05 ? ($var > 0 ? '+' : '−') . dmPct(abs($var)) : ''] : '—',
-            $a !== null ? dmDate($a['le']) : '', $v !== null ? ['t' => dmEur($v['prix']), 's' => 'au ' . dmDate($v['le']), 'c' => 'att'] : ''];
+            $a !== null ? dmDate($a['le']) : '', $v !== null ? ['t' => dmEur($v['prix']), 's' => 'au ' . dmDate($v['le'])
+                . ($v['colis'] !== null && $v['colis'] !== $p['colis'] ? ', colis de ' . dmQ($v['colis']) . "\u{00A0}" . $p['unite'] : ''), 'c' => 'att'] : ''];
     }
     $corps = dmParties(dmPartie('Magasin', $m['nom'] ?? '', [$m['adresse'] ?? '', $m['cpVille'] ?? '']), achDocPartieFournisseur($f, ''))
         . dmTuiles([['Produits', (string) count($X['produits'])], ['Changements annoncés', (string) $X['avenir'], $X['avenir'] > 0 ? 'att' : null]])
         . dmTable([['Réf.', '', 18], ['Produit', '', null], ['Colis', 'num', 18], ['TVA', 'num', 10], ['Prix HT', 'num', 20], ['Depuis le', '', 20], ['Prochain prix', 'num', 24]], $R)
-        . dmNote('Prix HT par colis, tels que TF Buddy les tient au ' . date('d/m/Y') . ' ; sous le prix, sa variation depuis le prix précédent.');
+        . dmNote('Prix HT par colis, tels que TF Buddy les tient au ' . date('d/m/Y') . ' ; sous le prix, sa variation depuis le prix précédent, au prix à l’unité (un colis qui change de taille n’est pas une baisse).');
     $pied = dmPied($m, 'Tarif ' . $f['nom'], 'fr');
     return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Tarif fournisseur', 'refs' => $f['nom'] . ' · au ' . date('d/m/Y'), 'corps' => $corps, 'pied' => $pied,
         'titre' => 'Tarif ' . $f['nom']]), 'pied' => $pied];

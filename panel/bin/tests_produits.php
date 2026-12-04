@@ -384,5 +384,45 @@ $GLOBALS['jeton'] = 'j';
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
 
+echo "La liste des prix (audit fonctionnel du 04/12/2026, part 5, bloquants 1 et 2)\n";
+// 1. TF Buddy rend 404 à `category_ids=` vide : toutes cochées (le défaut), l'original, IT, PL et « sans date » ne venaient
+// jamais. Les numéros partent toujours, comme au panel ; un appel sans eux prend toutes les catégories du panel.
+verifie('les catégories demandées : des numéros, sans doublon ; vide : aucune', pdtCatsDemandees('14100,13000,,x,14100') === [14100, 13000] && pdtCatsDemandees('') === []);
+verifie('la requête de TF Buddy porte les numéros (ProductRepository::getPriceList)', pdtRequeteListePrix('it', null, true, [14100, 13000]) === 'lang_code=it&type=b2b&category_ids=14100%2C13000'
+    && pdtRequeteListePrix('fr', '2026-12-04', false, [7]) === 'lang_code=fr&date=2026-12-04&type=shop&category_ids=7');
+$GLOBALS['rep']['GET /product-categories/used'] = [200, [['id' => 14100, 'name' => 'Quiches'], ['id' => 13000, 'name' => 'Petite Boulangerie'], ['id' => 51000, 'name' => 'Anti-Gaspi'], ['id' => 14100, 'name' => 'Quiches']]];
+verifie('les catégories de la fenêtre : celles du panel, par nom, sans doublon', pdtCategoriesListe(achListe($GLOBALS['rep']['GET /product-categories/used'][1]))
+    === [['id' => 51000, 'nom' => 'Anti-Gaspi'], ['id' => 13000, 'nom' => 'Petite Boulangerie'], ['id' => 14100, 'nom' => 'Quiches']]);
+verifie('un appel sans numéros : toutes celles du panel, jamais une liste vide', pdtCatsListePrix(3, [], '2026-12-04') === [51000, 13000, 14100]);
+verifie('les cochées partent telles quelles', pdtCatsListePrix(3, [14100], null) === [14100]);
+unset($GLOBALS['rep']['GET /product-categories/used']);
+$GLOBALS['rep']['GET /shops/3/products/available?date=2026-12-04'] = [200, ['data' => [['id' => 1, 'id_category' => 14100], ['id' => 2, 'id_category' => 14100], ['id' => 3, 'id_category' => 22000]]]];
+verifie('sans les catégories du panel : celles des produits du jour', pdtCatsListePrix(3, [], '2026-12-04') === [14100, 22000]);
+unset($GLOBALS['rep']['GET /shops/3/products/available?date=2026-12-04']);
+verifie('ni les unes ni les autres : rien (la demande n’est pas faite)', pdtCatsListePrix(3, [], '2026-12-04') === []);
+$GLOBALS['rep']['GET /product-categories/used'] = [200, ['data' => [['id' => 14100, 'name' => 'Quiches']]]];
+$GLOBALS['rep']['GET /shops/3/products/available?include=availability_periods,portions,economics&date=2026-12-04'] = [200, ['data' => [['id' => 7, 'name' => 'Quiche Lorraine', 'id_category' => 14100, 'category_name' => 'Quiches', 'portion_price_gross' => '24.90']]]];
+$r = lit('tarifs', ['date' => '2026-12-04']);
+verifie('les tarifs donnent à la fenêtre les catégories du panel', ($r['ok'] ?? false) && $r['categories'] === [['id' => 14100, 'nom' => 'Quiches']], json_encode($r['categories'] ?? null));
+unset($GLOBALS['rep']['GET /product-categories/used'], $GLOBALS['rep']['GET /shops/3/products/available?include=availability_periods,portions,economics&date=2026-12-04']);
+
+// 2. Un produit vendu en portions : le prix entier, comme l'original (« Quiche Lorraine 24,90 € »), puis ses portions.
+$lignesDoc = static function (string $h): array {
+    preg_match_all('#<tr(?: class="grp")?>(.*?)</tr>#s', $h, $m);
+    return array_map(static fn ($x) => trim(preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', html_entity_decode(strip_tags(str_replace('</td>', ' | ', $x)), ENT_QUOTES, 'UTF-8'))), $m[1]);
+};
+$quiche = ['id' => 7, 'name' => 'Quiche Lorraine', 'id_category' => 14100, 'category_name' => 'Quiches', 'tax_val_perc' => '6.00', 'portion_price_gross' => '24.90',
+    'portions' => [['id' => 1, 'label' => '1/2', 'is_active' => 1, 'shop_price_gross' => '13.90'], ['id' => 2, 'label' => '1/4', 'is_active' => 1, 'shop_price_gross' => '7.10']]];
+$flan = ['id' => 8, 'name' => 'Flan Breton', 'id_category' => 14100, 'category_name' => 'Quiches', 'tax_val_perc' => '6.00', 'portion_price_gross' => '0.00',
+    'portions' => [['id' => 3, 'label' => '1/8', 'is_active' => 1, 'shop_price_gross' => '3.20']]];
+$pain = ['id' => 9, 'name' => 'Pain gris', 'id_category' => 13000, 'category_name' => 'Petite Boulangerie', 'tax_val_perc' => '6.00', 'portion_price_gross' => '3.10', 'portions' => []];
+$L = $lignesDoc(pdtDocTarifs([$quiche, $flan, $pain], ['nom' => 'Atelier - Banc'], 'fr', '2026-12-04', false));
+$i = array_search('Quiche Lorraine | | 24,90 € |', $L, true);
+verifie('composée : le prix entier d’un produit à portions, puis ses portions', $i !== false && ($L[$i + 1] ?? '') === '| 1/2 | 13,90 € |' && ($L[$i + 2] ?? '') === '| 1/4 | 7,10 € |', json_encode($L, JSON_UNESCAPED_UNICODE));
+verifie('composée : sans prix entier, les portions seules', in_array('Flan Breton | 1/8 | 3,20 € |', $L, true));
+verifie('composée : sans portion, comme avant', in_array('Pain gris | | 3,10 € |', $L, true));
+$L = $lignesDoc(pdtDocTarifs([$quiche], ['nom' => 'Atelier - Banc'], 'fr', '2026-12-04', true));
+verifie('composée B2B : le prix entier HT, TVA, TTC, puis les portions', in_array('Quiche Lorraine | | 23,49 € | 6 % | 24,90 € |', $L, true) && in_array('| 1/2 | 13,11 € | 6 % | 13,90 € |', $L, true), json_encode($L, JSON_UNESCAPED_UNICODE));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

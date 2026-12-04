@@ -73,9 +73,12 @@ class RecipeController extends BaseController
         $type = self::listType($_GET['type'] ?? null);
         $data['type'] = $type;
         $data['type_info'] = self::LIST_TYPES[$type];
-        $data['recipes'] = $type === 'product'
-            ? $this->recipeService->getFinalRecipes()
-            : $this->recipeService->getByType(self::LIST_TYPES[$type]['id_type']);
+        $data['recipes'] = match ($type) {
+            'product' => $this->recipeService->getFinalRecipes(),
+            // [463] Półprodukty : kolumny maquette C-13 (grupa, koszt / kg, używany w).
+            'semi' => $this->recipeService->getSemiOverview(self::LIST_TYPES[$type]['id_type']),
+            default => $this->recipeService->getByType(self::LIST_TYPES[$type]['id_type']),
+        };
 
         $this->view("recipe/recipe/overview", $data);
     }

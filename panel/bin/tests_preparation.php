@@ -29,14 +29,15 @@ final class PanelApi
     public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
     public static function configured(): bool { return true; }
     public static function sondeGet(string $p, int $t = 12): array { return ['code' => 403, 'corps' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { $GLOBALS['cockpit'][] = $m . ' ' . $p; return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
     public static function getParallele(array $c, int $n = 4, int $t = 25): array { $o = []; foreach ($c as $k => $p) { $r = tfbmAppel('GET', $p); $o[$k] = $r !== null && $r['code'] === 200 ? $r['corps'] : null; } return $o; }
     public static function binaire(string $p): array { return [404, '', 'text/plain']; }
 }
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
-$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
+$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = [];
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => 3]; }
+function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -52,6 +53,7 @@ require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
 require __DIR__ . '/../src/caisse.php';
 require __DIR__ . '/../src/preparation_tfb.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin : le compte du magasin, et le bon (chargé après, comme au routeur)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -62,7 +64,7 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 }
 function ecrit(string $action, array $corps): array
 {
-    $GLOBALS['corpsTest'] = $corps + ['shop' => 3]; $GLOBALS['envois'] = [];
+    $GLOBALS['corpsTest'] = $corps + ['shop' => 3]; $GLOBALS['envois'] = []; $GLOBALS['cockpit'] = [];
     http_response_code(200);
     $r = prpRoute('POST', '/dashboard/preparation/' . $action);
     return [$r, http_response_code(), $GLOBALS['envois']];
@@ -257,11 +259,50 @@ $GLOBALS['rep']['POST /panel/shops/3/franchise/preparation-settings'] = [409, ['
 [$r, $code] = ecrit('reglages', ['heure' => '15:00', 'version' => 2]);
 verifie('heure limite : conflit → relire', $code === 409 && !empty($r['relire']));
 
+echo "Le compte du magasin seul, et le bon (04/12/2026, audit fonctionnel, bloquant 1.1)\n";
+$ecritures = [
+    ['statut', ['id' => 101, 'de' => 5, 'vers' => 2], 'POST /panel/shops/3/franchise/orders/101/preparation-status'],
+    ['creer', $cree, 'POST /client-orders'],
+    ['modifier', ['id' => 106, 'retrait' => '2030-06-04 11:00'], 'PATCH /client-orders/106'],
+    ['client', ['id' => 106, 'client' => 900], 'PATCH /client-orders/106'],
+    ['bon', ['id' => 106, 'bon' => 'PO-2'], 'PATCH /client-orders/106'],
+    ['supprimer', ['id' => 106], 'DELETE /client-orders/106'],
+    ['reglages', ['heure' => '15:00', 'version' => 3], 'POST /panel/shops/3/franchise/preparation-settings'],
+];
+unset($GLOBALS['rep']['POST /panel/shops/3/franchise/preparation-settings']);
+// Le jeton d'un autre magasin : 403, son texte tel quel, rien n'est lu ni envoyé.
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+foreach ($ecritures as [$a, $c, $k]) {
+    [$r, $code, $env] = ecrit($a, $c);
+    verifie($a . ' avec le jeton d’un autre magasin : 403, rien n’est envoyé', $code === 403 && str_contains((string) ($r['error'] ?? ''), 'autre magasin') && $env === [] && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+// Le compte du magasin refusé (session expirée, 401) : le cockpit n'est jamais essayé à sa place.
+$avant = $GLOBALS['rep'];
+foreach ($ecritures as [$a, $c, $k]) {
+    $GLOBALS['rep'] = $avant; $GLOBALS['rep'][$k] = [401, ['description' => 'INVALID_TOKEN']];
+    [$r, $code, $env] = ecrit($a, $c);
+    verifie($a . ' refusé au magasin (401) : 403, dit expiré, le cockpit n’est pas essayé', $code === 403 && !empty($r['magasinExpire']) && str_contains($r['error'], 'expiré') && count($env) === 1 && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env, $GLOBALS['cockpit']], JSON_UNESCAPED_UNICODE));
+}
+// Sans réponse : issue incertaine, rien n'est rejoué.
+foreach ($ecritures as [$a, $c, $k]) {
+    $GLOBALS['rep'] = $avant; $GLOBALS['rep'][$k] = [0, null];
+    [$r, $code, $env] = ecrit($a, $c);
+    verifie($a . ' sans réponse : 504, issue incertaine, un seul envoi', $code === 504 && !empty($r['incertain']) && str_contains($r['error'], 'issue incertaine') && count($env) === 1 && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['rep'] = $avant;
+// Le cas normal passe toujours, avec le compte du magasin seul.
+foreach ($ecritures as [$a, $c, $k]) {
+    [$r, $code, $env] = ecrit($a, $c);
+    verifie($a . ' avec le bon compte : envoyé par le magasin', !empty($r['ok']) && ($env[0][0] ?? '') === $k && count($env) === 1 && $GLOBALS['cockpit'] === [], json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+}
+
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;
-foreach ([['statut', ['id' => 101, 'de' => 1, 'vers' => 5]], ['creer', $cree], ['supprimer', ['id' => 106]], ['reglages', ['heure' => '15:00', 'version' => 3]]] as [$a, $c]) {
+foreach ([['statut', ['id' => 101, 'de' => 1, 'vers' => 5]], ['creer', $cree], ['modifier', ['id' => 106, 'retrait' => '2030-06-04 11:00']], ['client', ['id' => 106, 'client' => 900]],
+    ['bon', ['id' => 106, 'bon' => 'PO-2']], ['supprimer', ['id' => 106]], ['reglages', ['heure' => '15:00', 'version' => 3]]] as [$a, $c]) {
     [$r, $code, $env] = ecrit($a, $c);
-    verifie($a . ' : refusé, rien n’est envoyé', $code === 403 && $env === [] && !empty($r['refus']), json_encode([$code, $r]));
+    verifie($a . ' : refusé, rien n’est envoyé', $code === 403 && $env === [] && $GLOBALS['cockpit'] === [] && !empty($r['refus']), json_encode([$code, $r]));
 }
 $GLOBALS['jeton'] = 'j';
 [$r, $code] = ecrit('inconnue', []);

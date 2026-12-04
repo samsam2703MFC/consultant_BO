@@ -450,7 +450,24 @@ function ep_produits_tarifs(int $shop): array
     foreach ((array) ($dg['products'] ?? achListe($D['d'])) as $x) { if (is_array($x) && isset($x['id'])) { $caisse[(int) $x['id']] = !empty($x['available']); } }
     $L = array_values(array_filter(array_map(static fn ($p) => pdtProduit($p, $coefs, $caisse, $conc), achListe($D['p'])), static fn ($p) => $p['id'] > 0));
     usort($L, static fn ($a, $b) => strcoll(mb_strtolower($a['categorie']), mb_strtolower($b['categorie'])) ?: strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
-    return ['ok' => true, 'date' => $date, 'produits' => $L, 'resume' => pdtResumeTarifs($L), 'caisseLue' => $caisse !== [], 'concurrents' => $conc !== [], 'magasin' => caiMagasin()];
+    return ['ok' => true, 'date' => $date, 'produits' => $L, 'resume' => pdtResumeTarifs($L), 'caisseLue' => $caisse !== [], 'concurrents' => $conc !== [], 'magasin' => caiMagasin(),
+        'categories' => pdtCategoriesListe(achListe($D['c']))];
+}
+
+/**
+ * Les catégories que propose la fenêtre de la liste des prix : celles du panel (`/product-categories/used`, toutes les
+ * catégories qui ont des produits ; PriceController::priceManage), [{id, nom}] par nom. Fonction pure.
+ */
+function pdtCategoriesListe(array $brut): array
+{
+    $C = [];
+    foreach ($brut as $c) {
+        $id = is_array($c) ? (int) ($c['id'] ?? 0) : 0;
+        if ($id > 0 && !isset($C[$id])) { $C[$id] = ['id' => $id, 'nom' => pclTexte($c['name'] ?? $c['base_name'] ?? '') ?: 'catégorie n° ' . $id]; }
+    }
+    $C = array_values($C);
+    usort($C, static fn ($a, $b) => strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
+    return $C;
 }
 
 /**
@@ -704,7 +721,7 @@ function ep_produits_document(): void
         case 'tarifs': {
             $date = achDate($_GET['date'] ?? '') ?? $auj;
             $b2b = ($_GET['public'] ?? '') === 'b2b';
-            $cats = array_filter(array_map('intval', explode(',', (string) ($_GET['categories'] ?? ''))), static fn ($x) => $x > 0);
+            $cats = pdtCatsDemandees((string) ($_GET['categories'] ?? ''));   // aucune : toutes
             [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions,availability_periods&date=' . $date, 40);
             if ($d === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les produits du magasin.'); }
             $html = pdtDocTarifs(achListe($d), $m, $lang, $date, $b2b, $cats);
@@ -792,11 +809,10 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             if ($id <= 0) { $json(400, 'sous-recette manquante'); }
             dmOriginal('/subrecipes/' . $id . '/technical-sheet', 'Fiche-technique_sous-recette_' . $id);
         case 'tarifs':
-            // ProductRepository::getPriceList : lang_code, date (absente : la liste générale), type b2b|shop, category_ids.
             $date = empty($_GET['sansdate']) ? (achDate($_GET['date'] ?? '') ?? $auj) : null;
-            $cats = implode(',', array_filter(array_map('intval', explode(',', (string) ($_GET['categories'] ?? ''))), static fn ($x) => $x > 0));
-            $q = ['lang_code' => $lang] + ($date !== null ? ['date' => $date] : []) + ['type' => ($_GET['public'] ?? '') === 'b2b' ? 'b2b' : 'shop', 'category_ids' => $cats];
-            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . http_build_query($q), 'Tarifs_' . ($date ?? 'general') . '_' . strtoupper($lang));
+            $cats = pdtCatsListePrix($shop, pdtCatsDemandees((string) ($_GET['categories'] ?? '')), $date);
+            if ($cats === []) { $json(502, 'TF Buddy ne donne pas les catégories des produits : la liste des prix ne se demande pas sans elles.'); }
+            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . pdtRequeteListePrix($lang, $date, ($_GET['public'] ?? '') === 'b2b', $cats), 'Tarifs_' . ($date ?? 'general') . '_' . strtoupper($lang));
         case 'periodes':
             $json(400, 'le PDF de plusieurs périodes n’est que composé ici');
         case 'periode':
@@ -812,6 +828,34 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
     }
+}
+
+/** Les numéros de catégories demandés (`categories=1,2,3`), sans doublon ; [] : aucun. Fonction pure. */
+function pdtCatsDemandees(string $brut): array
+{
+    return array_values(array_unique(array_filter(array_map('intval', explode(',', $brut)), static fn ($x) => $x > 0)));
+}
+
+/**
+ * Les catégories de la liste des prix de TF Buddy (04/12/2026, audit fonctionnel, part 5, bloquant 1) : TF Buddy rend 404
+ * à `category_ids=` vide (vu en ligne : magasins 2, 3, 4, en FR, NL, IT, PL et sans date), et le panel envoie toujours
+ * les numéros cochés. Les cochées ; aucune (un écran d'avant, un appel sans elles) : toutes celles du panel
+ * (`/product-categories/used`), sinon celles des produits en vente à la date. [] si TF Buddy ne donne ni les unes ni les autres.
+ */
+function pdtCatsListePrix(int $shop, array $cats, ?string $date): array
+{
+    if ($cats !== []) { return $cats; }
+    [$d] = achLire('/product-categories/used', 25);
+    $cats = array_map(static fn ($c) => $c['id'], pdtCategoriesListe(achListe($d)));
+    if ($cats !== []) { return $cats; }
+    [$d] = achLire('/shops/' . $shop . '/products/available' . ($date !== null ? '?date=' . $date : ''), 40);
+    return pdtCatsDemandees(implode(',', array_map(static fn ($p) => is_array($p) ? (string) (int) ($p['id_category'] ?? 0) : '0', achListe($d))));
+}
+
+/** La requête de ProductRepository::getPriceList : lang_code, date (absente : la liste générale), type b2b|shop, category_ids. Fonction pure. */
+function pdtRequeteListePrix(string $lang, ?string $date, bool $b2b, array $cats): string
+{
+    return http_build_query(['lang_code' => $lang] + ($date !== null ? ['date' => $date] : []) + ['type' => $b2b ? 'b2b' : 'shop', 'category_ids' => implode(',', $cats)]);
 }
 
 /**
@@ -830,7 +874,9 @@ function pdtDocTarifs(array $brut, array $m, string $lang, string $date, bool $b
         $lignes = [];
         $prix = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
         $portions = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (!isset($o['is_active']) || (int) $o['is_active']) && (pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null) ?? 0) > 0));
-        if ($portions === [] && ($prix ?? 0) > 0) { $lignes[] = ['', $prix]; }
+        // Le prix entier d'abord, comme l'original de TF Buddy (« Quiche Lorraine 24,90 € »), puis les portions. Jusqu'au
+        // 04/12/2026 il n'était écrit que sans portion : 39 à 41 produits par magasin n'avaient que leurs 1/2 et 1/4.
+        if (($prix ?? 0) > 0) { $lignes[] = ['', $prix]; }
         foreach ($portions as $o) { $lignes[] = [pclTexte($o['label'] ?? $o['portion_type'] ?? ''), (float) pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null)]; }
         if ($lignes === []) { continue; }
         $cat = pclTexte($p['category_name'] ?? '') ?: '—';

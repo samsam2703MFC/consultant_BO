@@ -135,7 +135,11 @@ class SemiProductService
         return true;
     }
 
-    public function validate($data)
+    /**
+     * [460] $ingredientsRequired = false : okno « Nowy półprodukt » z recepturą « później » — półprodukt bez składników
+     * (koszt 0 do czasu uzupełnienia receptury w karcie) ; podane składniki są sprawdzane jak zawsze.
+     */
+    public function validate($data, bool $ingredientsRequired = true)
     {
         $errors = [];
 
@@ -143,7 +147,7 @@ class SemiProductService
             $errors['empty_name'] = "Wprowadź nazwę receptury";
         }
 
-        if(empty($data['material_data']) && empty($data['composition_data'])){
+        if($ingredientsRequired && empty($data['material_data']) && empty($data['composition_data'])){
             $errors['empty_ingredients'] = "Brak danych dotyczących składników";
         }
         $errors += $this->recipeService->ingredientErrors($data, ['material_data', 'composition_data']);
