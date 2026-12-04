@@ -79,6 +79,12 @@ final class NewProductService
         return $context->employeeId !== null && $this->repo->ready() && $this->repo->employeeHasRight($context->employeeId, self::RIGHT);
     }
 
+    /** Produits en cours (brouillons et envoyés pas encore lancés). */
+    public function draftCount(): int
+    {
+        return $this->repo->ready() ? count($this->repo->drafts()) : 0;
+    }
+
     // --- Tablette -------------------------------------------------------------------------------------------------------------
 
     /** Liste à reprendre + listes de choix (catégories, plaques, cuisson, emballages, raisons). */

@@ -26,8 +26,12 @@
          data-from-test="{{ from_test|json_encode }}">
     {% if from_test %}
         <div class="at-note at-note-safe mb-3"><i class="bi bi-rocket-takeoff"></i>
-            <strong>Wprowadzenie produktu testowego « {{ from_test.name }} ».</strong> Nazwa, kategoria, dział, etykieta{{ from_test.recipe_name ? ' i receptura « ' ~ from_test.recipe_name ~ ' »' : (from_test.card ? ' i składniki karty technologicznej (przeliczone na 1 karton po kroku « Logistyka »)' : '') }} są już wpisane z testu — uzupełnij opakowanie i sprawdź.
-            Po zapisie test przechodzi na etap « Wprowadzony » i jest powiązany z nowym produktem.</div>
+            <strong>Wprowadzenie produktu testowego « {{ from_test.name }} ».</strong> Nazwa, kategoria, dział, etykieta{{ from_test.recipe_name ? ' i receptura « ' ~ from_test.recipe_name ~ ' »' : (from_test.card ? (from_test.card.source is defined and from_test.card.source == 'tablet' ? ' i składniki z tabletu' : ' i składniki karty technologicznej') ~ ' (przeliczone na 1 karton po kroku « Logistyka »)' : '') }} są już wpisane z testu — uzupełnij opakowanie i sprawdź.
+            Po zapisie test przechodzi na etap « Wprowadzony » i jest powiązany z nowym produktem.
+            {% if from_test.tablet %}<br><i class="bi bi-tablet"></i> <strong>Z tabletu (Nowy produkt) :</strong>
+                waga{{ from_test.tablet.weight ? ' ' ~ from_test.tablet.weight ~ ' g' : '' }}{{ from_test.tablet.bake_state_label ? ' (' ~ from_test.tablet.bake_state_label ~ ')' : '' }},
+                {{ from_test.tablet.ppb ?: '…' }} szt. w opakowaniu{{ from_test.tablet.pack_type_label ? ' (' ~ from_test.tablet.pack_type_label ~ ')' : '' }} × {{ from_test.tablet.bpc ?: '…' }} w kartonie{{ from_test.tablet.card ? ', składniki zarobu (przeliczone na 1 karton)' : '' }}
+                — ustaw cenę i VAT. Etapy, zdjęcia i wzorce jakości trafią do instrukcji receptury (do zatwierdzenia), zdjęcie produktu do miniatury.{% endif %}</div>
     {% endif %}
 
     {# Receptury zapisane « na 1 sztukę » przed poprawką [201] : lista do sprawdzenia (× sztuk w kartonie albo « już na karton »). #}
@@ -667,7 +671,9 @@ document.addEventListener('DOMContentLoaded', function () {
         renderPer();
         renderLines();
         scheduleCost();
-        setTimeout(() => setHint('Składniki z karty « ' + c.name + ' » : ' + (y && ppc ? 'partia karty (' + y + ' szt.) przeliczona na 1 karton (' + ppc + ' szt.)' : 'ilości całej partii karty (wydajność nieznana) — sprawdź, czy to 1 karton') +
+        // [465] B2 : brouillon de recette saisi sur la tablette (« Nowy produkt ») : zarób de yield_pcs pièces.
+        const src = c.source === 'tablet' ? ['Składniki z tabletu (« ' + c.name + ' »)', 'zarób z tabletu', 'ilości całego zarobu (wydajność nieznana)'] : ['Składniki z karty « ' + c.name + ' »', 'partia karty', 'ilości całej partii karty (wydajność nieznana)'];
+        setTimeout(() => setHint(src[0] + ' : ' + (y && ppc ? src[1] + ' (' + y + ' szt.) przeliczona na 1 karton (' + ppc + ' szt.)' : src[2] + ' — sprawdź, czy to 1 karton') +
             (skipped.length ? '. Bez przypisania, pominięte : ' + skipped.join(', ') : '') + '.'), 350);
     }
 
@@ -689,6 +695,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (state.lines.length) scheduleCost();
         if (FROM_TEST.card) state.cardPending = FROM_TEST.card;
+        // [465] B2 : saisi sur la tablette — waga, sztuk w opakowaniu, opakowań w kartonie, sztuk w kartonie (le bureau vérifie).
+        const T = FROM_TEST.tablet;
+        if (T) [['weight', T.weight], ['ppb', T.ppb], ['bpc', T.bpc], ['ppc', T.ppc]].forEach(([f, v]) => { if (v !== null && v !== undefined && field(f) && !field(f).value) field(f).value = String(v); });
     }
 
     /* --- Receptury « na 1 sztukę » do sprawdzenia [201] -------------------------------- */
