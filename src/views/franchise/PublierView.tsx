@@ -8,24 +8,24 @@ import {
   aValider,
   check,
   creerPost,
-  d2,
   dLabel,
   dShort,
   iso,
   langues,
   lienFranchise,
   media,
-  pad,
-  remplir,
   serieDates,
   useFranchise,
   webshopUrl,
 } from '../../lib/franchise/store'
-import type { EtatFranchise, Modele, Produit, SaisiePost } from '../../lib/franchise/store'
+import type { EtatFranchise, Produit, SaisiePost } from '../../lib/franchise/store'
 import { lireCalendrier, lireKit, lireOffres, photoLocale } from '../../lib/franchise/api'
-import { FORMATS, STYLES, control, fill, vars } from '../../lib/franchise/visuel'
+import { FORMATS, STYLES } from '../../lib/franchise/visuel'
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
 import VisuelPost from './VisuelPost'
+import { champsDe, corpsDe, creneauDuJour, estFixe, initiale, param, photoModeDe, pourModele, reglagesDe, texteComplet } from './saisie'
+import AssistantCM from './AssistantCM'
+import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
 import Erreur from '../../components/Erreur'
 
@@ -37,32 +37,6 @@ export interface PublierViewProps {
   onCalendrier?: (query: string) => void
 }
 
-interface Promo {
-  id: number | string
-  type?: string
-  nom: string
-  libelle: string
-  court?: string
-  du?: string | null
-  au?: string | null
-  portee?: string
-  mention?: string
-  mentionNl?: string
-}
-interface Formule {
-  nom: string
-  court?: string
-  libelle: string
-  choix?: string[]
-  mention?: string
-  mentionNl?: string
-}
-interface Offres {
-  promotions?: Promo[]
-  formules?: Formule[]
-  erreur?: string
-}
-type OffreActive = ((Promo & { genre: 'promotion' }) | (Formule & { genre: 'formule'; id?: undefined; du?: undefined; au?: undefined })) & { produit: string }
 interface KitItem {
   id: string
   modele: string
@@ -80,43 +54,6 @@ interface PubliMeta {
   type?: string
 }
 
-type Etape = 'modele' | 'offre' | 'texte' | 'visuel' | 'pub'
-type Format = 'post' | 'story' | 'post_story'
-type Langue = string
-
-interface Saisie {
-  tpl: string | null
-  filter: 'promo' | 'all'
-  q: string
-  product: string | null
-  discount: number
-  offer: string
-  promoPrice: string
-  from: string
-  to: string
-  free: string
-  photo: string | null
-  fb: boolean
-  ig: boolean
-  date: string
-  time: string
-  lang: Langue
-  link: string
-  pmode: 'mine' | 'illus' | null
-  pv: 'fb' | 'ig' | 'story'
-  tel: boolean
-  format: Format
-  rec: string
-  recN: number
-  wz: Etape
-  apiOffre: OffreActive | null
-  /** Réglages du visuel par-dessus celui du modèle ; textes par langue ; zoom et cadrage de la photo. */
-  vo: Partial<ReglagesVisuel>
-  vt: Record<string, Partial<ReglagesVisuel>>
-  adj: { zoom?: number; x?: number; y?: number }
-}
-
-const param = (k: string) => new URLSearchParams(window.location.search).get(k)
 const norm = (x: string) =>
   String(x || '')
     .toLowerCase()
@@ -124,97 +61,6 @@ const norm = (x: string) =>
     .replace(/[̀-ͯ]/g, '')
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-const estFixe = (t: Modele | null | undefined) => t?.visual?.style === 'fixe'
-const aPromo = (t: Modele) => (t.promo?.kind || 'aucune') !== 'aucune'
-
-/** Le premier créneau permis par les règles du réseau. */
-function premierCreneau(e: EtatFranchise): { date: string; time: string } {
-  const r = e.rules
-  const start = new Date(Date.now() + r.delaiMinHeures * 3600000 + 5 * 60000)
-  for (let i = 0; i <= r.horizonJours; i++) {
-    const d = new Date(start)
-    d.setDate(start.getDate() + i)
-    if (!(r.jours || []).includes(d.getDay())) continue
-    let t = i === 0 ? `${pad(d.getHours())}:${pad((Math.ceil(d.getMinutes() / 15) * 15) % 60)}` : ''
-    if (i === 0 && d.getMinutes() > 45) t = `${pad(d.getHours() + 1)}:00`
-    if (!t || t < r.heureMin) t = r.heureMin < '09:00' && r.heureMax >= '09:00' ? '09:00' : r.heureMin
-    if (t > r.heureMax) continue
-    return { date: iso(d), time: t }
-  }
-  return { date: iso(start), time: r.heureMin }
-}
-
-/** Un jour choisi (calendrier « + », kit du mois) : ce jour-là, s'il est dans les règles du réseau. */
-function creneauDuJour(e: EtatFranchise, jour: string | null) {
-  const r = e.rules
-  const slot = premierCreneau(e)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(jour || '') && String(jour) > slot.date && String(jour) <= addDays(e.today, r.horizonJours) && (r.jours || []).includes(d2(String(jour)).getDay()))
-    return { date: String(jour), time: r.heureMin < '09:00' && r.heureMax >= '09:00' ? '09:00' : r.heureMin }
-  return slot
-}
-
-/** Les champs d'un modèle choisi (changer de modèle repart de lui). */
-function pourModele(t: Modele, e: EtatFranchise): Partial<Saisie> {
-  const p = t.promo || {}
-  const r = e.rules
-  return {
-    tpl: t.id,
-    product: null,
-    apiOffre: null,
-    format: 'post',
-    rec: 'une',
-    discount: p.kind === 'remise' ? Math.min(Number(p.max), Number(r.remiseMax), Math.max(Number(p.min), 20)) : 0,
-    offer: p.kind === 'offre' ? (p.offres || [])[0] || '' : '',
-    promoPrice: '',
-    free: '',
-    photo: null,
-    pmode: null,
-    vo: {},
-    vt: {},
-    adj: {},
-    link: t.link ? 'modele' : 'aucun',
-    fb: !!(t.fb && r.fb && e.shop.fb === 'connected'),
-    ig: !!(t.ig && r.ig && e.shop.igs === 'connected'),
-  }
-}
-
-function initiale(e: EtatFranchise): Saisie {
-  const filtre = param('promo') ? 'promo' : 'all'
-  const slot = creneauDuJour(e, param('date'))
-  const base: Saisie = {
-    tpl: null,
-    filter: filtre,
-    q: '',
-    product: null,
-    discount: 0,
-    offer: '',
-    promoPrice: '',
-    from: slot.date,
-    to: addDays(slot.date, Math.min(6, e.rules.promoDureeMax - 1)),
-    free: '',
-    photo: null,
-    fb: true,
-    ig: true,
-    date: slot.date,
-    time: slot.time,
-    lang: langues(e)[0],
-    link: 'aucun',
-    pmode: null,
-    pv: 'fb',
-    tel: false,
-    format: 'post',
-    rec: 'une',
-    recN: 4,
-    wz: 'modele',
-    apiOffre: null,
-    vo: {},
-    vt: {},
-    adj: {},
-  }
-  const voulu = param('template')
-  const t = (voulu && e.templates.find((x) => x.id === voulu)) || (filtre === 'promo' && e.templates.find(aPromo)) || e.templates[0]
-  return t ? { ...base, ...pourModele(t, e) } : base
-}
 
 /** Un bloc de l'assistant : son titre en capitales (l'explication en info-bulle), puis ses champs. */
 function Section({ titre, children, aide }: { titre: string; children: ReactNode; aide?: string }) {
@@ -277,6 +123,12 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const [wsErr, setWsErr] = useState('')
   const [jour, setJour] = useState<{ date: string; posts: PubliMeta[]; err?: boolean } | null>(null)
   const visuel = useRef<VisuelHandle>(null)
+  // Le community manager de Troop (04/12/2026), ou le pas-à-pas ; venu d'un jour du calendrier, d'un modèle ou d'une
+  // promotion précis, l'écran s'ouvre sur le pas-à-pas.
+  const [avecCm, setAvecCm] = useState(() => !param('template') && !param('date') && !param('promo'))
+  // « Modifier » une proposition du community manager : le pas-à-pas la reprend, puis la lui rend.
+  const [edition, setEdition] = useState<{ date: string; rendre: (x: Saisie) => void } | null>(null)
+  const versCalendrier = () => (props.onCalendrier ? props.onCalendrier('') : window.location.assign(lienFranchise('cal')))
 
   const S = (patch: Partial<Saisie>) => {
     setErrors([])
@@ -347,67 +199,20 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const langs = langues(etat)
   const L = s.lang
 
-  const fields: ChampsVisuel = {
-    product: prod,
-    discount: s.discount,
-    offer: kind === 'offre' && ao ? ao.court || ao.nom : s.offer,
-    promoPrice: s.promoPrice,
-    from: t?.period ? (aoDates ? String(ao?.du) : s.from) : '',
-    to: t?.period ? (aoDates ? String(ao?.au) : s.to) : '',
-    free: s.free,
-    photo: s.photo,
-  }
-
-  /** La façon dont la photo du post est prise : la sienne, celle du webshop, ou l'illustration du catalogue. */
-  const photoMode = (): 'mine' | 'webshop' | 'illus' => {
-    if (!t) return 'illus'
-    if (t.photo === 'upload' || (t.photo === 'choix' && s.pmode === 'mine')) return 'mine'
-    if (s.pmode !== 'illus' && prod?.photo) return 'webshop'
-    return 'illus'
-  }
-  const mode = photoMode()
+  const fields: ChampsVisuel = champsDe(t, s, prod, ao)
+  const mode = photoModeDe(t, s, prod)
   const persoOn = !!t && r.persoVisuel !== false && !estFixe(t)
   const vueStory = s.format === 'story' || (s.format === 'post_story' && s.pv === 'story')
 
   /** Le visuel : celui du modèle (avec les champs saisis), l'offre du réseau, puis les réglages du franchisé. */
-  const reglages = useMemo<ReglagesVisuel | null>(() => {
-    if (!t) return null
-    const photoSrc = mode === 'webshop' ? ws[wsSrc] || '' : mode === 'illus' ? media(prod?.img) : s.photo || ''
-    let c = control(t, { ...fields, photo: mode === 'mine' ? s.photo : null }, L)
-    c = { ...c, photos: photoSrc ? [{ src: photoSrc, cut: mode === 'illus', name: prod?.name || 'Photo de la boutique', ...s.adj }] : [] }
-    if (ao) c = { ...c, showPromo: true, promo: ao.court || ao.nom, promoSub: ao.court ? ao.nom : '' }
-    const v: ReglagesVisuel = { format: 'carre', fondu: 60, ...c, ...(persoOn ? s.vo : {}), ...(persoOn ? s.vt[L] || {} : {}) }
-    if (vueStory) v.format = 'story'
-    return {
-      ...v,
-      showPrice: v.showPrice && !!String(v.price || '').trim(),
-      showPromo: v.showPromo && !!String(v.promo || '').trim(),
-      showTitle: v.showTitle && !!String(v.title || '').trim(),
-      showPhrase: v.showPhrase && !!String(v.phrase || '').trim(),
-    }
+  const reglages = useMemo<ReglagesVisuel | null>(
+    () => reglagesDe(etat, t, s, ws, L),
+    // Les seuls changements qui redessinent le visuel (pas la recherche d'un produit, par exemple).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, JSON.stringify(fields), L, mode, ws, wsSrc, s.photo, JSON.stringify(s.adj), JSON.stringify(s.vo), JSON.stringify(s.vt), persoOn, vueStory, ao])
+    [t, JSON.stringify(fields), L, mode, ws, wsSrc, s.photo, JSON.stringify(s.adj), JSON.stringify(s.vo), JSON.stringify(s.vt), persoOn, vueStory, ao, s.format, s.pv],
+  )
 
-  const corps = (): SaisiePost => ({
-    template: s.tpl,
-    product: s.product,
-    discount: s.discount,
-    offer: s.offer,
-    promoPrice: s.promoPrice,
-    from: s.from,
-    to: s.to,
-    free: s.free.trim(),
-    photo: mode === 'mine' ? s.photo : null,
-    link: s.link || 'aucun',
-    fb: s.fb,
-    ig: s.ig,
-    date: s.date,
-    time: s.time,
-    // Promotion ou formule de TFBuddy : le serveur la relit (jamais prise telle quelle).
-    offre: ao ? (ao.genre === 'formule' ? { genre: 'formule', nom: ao.nom } : { genre: 'promotion', id: ao.id, nom: ao.nom, du: ao.du, au: ao.au }) : null,
-    format: s.format || 'post',
-    recurrence: s.rec && s.rec !== 'une' ? { freq: s.rec, n: Number(s.recN) || 2 } : null,
-  })
+  const corps = (): SaisiePost => corpsDe(etat, t, s)
 
   async function programmer() {
     if (busy || !t) return
@@ -477,6 +282,8 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
                 if (!tk) return
                 const slot = creneauDuJour(etat, k.passe ? null : k.date)
                 S({ ...pourModele(tk, etat), ...slot, from: slot.date, to: addDays(slot.date, Math.min(6, r.promoDureeMax - 1)), wz: 'modele' })
+                setAvecCm(false)
+                setEdition(null)
                 window.scrollTo({ top: 0, behavior: 'smooth' })
               }}
             >
@@ -496,6 +303,42 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
       <h1>{titre}</h1>
     </header>
   )
+  const modes = (
+    <div className="seg fcm__modes" role="tablist">
+      <button type="button" className={avecCm ? 'is-on' : ''} onClick={() => setAvecCm(true)}>
+        Avec le community manager
+      </button>
+      <button
+        type="button"
+        className={avecCm ? '' : 'is-on'}
+        onClick={() => {
+          setAvecCm(false)
+          setEdition(null)
+        }}
+      >
+        Moi-même, pas à pas
+      </button>
+    </div>
+  )
+  // Gardé monté pendant qu'on modifie une de ses propositions : ses autres propositions restent.
+  const assistant = (
+    <div hidden={!avecCm}>
+      <AssistantCM
+        etat={etat}
+        ws={ws}
+        poserPhoto={(src, d) => setWs((x) => ({ ...x, [src]: d }))}
+        onModifier={(x, rendre) => {
+          setErrors([])
+          setS(x)
+          setEdition({ date: x.date, rendre })
+          setAvecCm(false)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onPasAPas={() => setAvecCm(false)}
+        onCalendrier={versCalendrier}
+      />
+    </div>
+  )
   const alerteQuota = quotaFull ? (
     <p className="warning">Vous avez atteint le quota de la semaine ({q.max} posts). Vous pourrez de nouveau publier la semaine prochaine — ou annuler un post prévu.</p>
   ) : null
@@ -512,23 +355,7 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   }
 
   // ----- Le texte du post (celui du modèle, puis l'offre du réseau avant la ligne du lien, comme le serveur) -----
-  const ajoute = (txt: string, bloc?: string) => {
-    const x = String(txt || '')
-    const b = String(bloc || '').trim()
-    if (!b || x.includes(b)) return x
-    const i = x.search(/\n\{lien\}\s*$/)
-    return i >= 0 ? `${x.slice(0, i)}\n${b}${x.slice(i)}` : `${x.trim() ? `${x.replace(/\s+$/, '')}\n` : ''}${b}`
-  }
-  const texteDe = (l: string) => {
-    const brut = l === 'nl' ? t.textNl || t.text : t.text
-    const x = fill(brut, vars(t, fields, l))
-    if (!ao) return x
-    return l === 'nl' ? (t.textNl ? ajoute(x, ao.mentionNl) : x) : ajoute(ajoute(x, ao.libelle), ao.mention)
-  }
-  const texte = langs
-    .map((l) => remplir(etat, texteDe(l), l))
-    .filter((x) => x.trim())
-    .join('\n\n— — —\n\n')
+  const texte = texteComplet(etat, t, s)
 
   const val = aValider(r, t)
   const dMax = Math.min(Number(p.max) || 0, Number(r.remiseMax) || 0)
@@ -705,6 +532,38 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
       {tete}
       {alerteQuota}
       {kitBloc}
+      {modes}
+      {assistant}
+      {avecCm ? null : (
+        <>
+      {edition ? (
+        <div className="fcm__edition">
+          <span>Tu modifies le post du {dLabel(edition.date)} proposé par le community manager.</span>
+          <span className="fpub__nav-boutons">
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => {
+                setEdition(null)
+                setAvecCm(true)
+              }}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              className="btn btn--sm btn--primary"
+              onClick={() => {
+                edition.rendre(s)
+                setEdition(null)
+                setAvecCm(true)
+              }}
+            >
+              Rendre au community manager
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       <nav className="card fpub__etapes" aria-label="Étapes">
         {etapes.map(([key, label], i) => (
@@ -1156,9 +1015,23 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
               ) : null}
               <div className="fpub__cta">
                 <span className="muted fpub__petit">{val ? 'Le réseau valide avant publication.' : 'Publication à l’heure prévue.'}</span>
-                <button type="button" className={`btn btn--primary${busy ? ' is-busy' : ''}`} disabled={busy} onClick={() => void programmer()}>
-                  {busy ? 'Préparation du visuel…' : val ? 'Envoyer au réseau' : 'Programmer'}
-                </button>
+                {edition ? (
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => {
+                      edition.rendre(s)
+                      setEdition(null)
+                      setAvecCm(true)
+                    }}
+                  >
+                    Rendre au community manager
+                  </button>
+                ) : (
+                  <button type="button" className={`btn btn--primary${busy ? ' is-busy' : ''}`} disabled={busy} onClick={() => void programmer()}>
+                    {busy ? 'Préparation du visuel…' : val ? 'Envoyer au réseau' : 'Programmer'}
+                  </button>
+                )}
               </div>
             </>
           ) : null}
@@ -1288,6 +1161,8 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
           </div>
         </aside>
       </div>
+        </>
+      )}
     </div>
   )
 }

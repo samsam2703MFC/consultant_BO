@@ -1,6 +1,42 @@
 # Maquette — le community manager de Troop dans « Créer un post » (04/12/2026)
 
-**Statut : maquette à valider, rien n'est codé dans l'espace boutique.**
+**Statut : codé le 04/12/2026** (choix de Sam plus bas). La maquette ci-dessous reste comme trace de la demande ; l'écran codé est
+dans les captures `ecran-*.png`.
+
+## Ce qui est codé
+
+- **Espace boutique** (`src/views/franchise/AssistantCM.tsx`, `saisie.ts`, `PublierView.tsx`) : « Créer un post » s'ouvre sur
+  **Avec le community manager** ; « Moi-même, pas à pas » reste à côté. Modifier une proposition ouvre le pas-à-pas déjà rempli, puis
+  « Rendre au community manager » la remet parmi les autres.
+- **Module Social** (`api/social/src/assistant.php`) : `GET /franchise/assistant`, `POST /franchise/assistant/propositions`,
+  `/voix`, `/ecoute`. Il calcule le calendrier (jours ouverts sur trois semaines, places par semaine), envoie à Troop la boutique, ses
+  modèles, son catalogue et ce qui est déjà prévu, puis remet chaque proposition dans les règles du modèle et du réseau. Programmer passe
+  par `POST /franchise/posts`, comme un post fait à la main.
+- **Troop** (consultant_BO, `trooper/src/boutiques.php`, `trooper/public/trooper/api/boutique.php`) : le vrai community manager
+  (fiche, humeur, ton, portrait), appelé de serveur à serveur avec le jeton de service ; client et boutique dans chaque demande.
+
+| Écran codé | Ce qu'il montre |
+| --- | --- |
+| `ecran-1-questions.png` | Le nombre (1 à 9, borné par les places libres), les jours touchés dans le calendrier (le jour même est fermé : délai du réseau), l'idée. À droite : portrait et humeur de la semaine, sa phrase, répondre (écrit, micro), l'écouter, la jauge du budget. |
+| `ecran-2-propositions.png` | Un post par jour choisi, avec le visuel et le texte du modèle tels qu'ils seront publiés. Modifier, Autre idée, × pour retirer. |
+| `ecran-3-modifier.png` | Modifier : le pas-à-pas rempli avec la proposition, et « Rendre au community manager ». |
+| `ecran-4-programmes.png` | Programmés : les trois posts sont dans le calendrier de la boutique ; le compteur de la semaine est passé à 1 / 3. |
+
+Ce qui est réel dans ces captures : l'écran construit (`franchise/index.html`), les règles, le calendrier et les modèles de Corbais, son
+catalogue TF Buddy et ses photos (lus le 04/12/2026), le portrait de Troop à l'humeur H4. Ce qui ne l'est pas : les réponses de Troop
+(propositions, phrases, budget consommé) sont des exemples, Claude n'étant pas joignable depuis l'environnement de test, et l'horloge
+est fixée au 04/12/2026 à 19:30.
+
+## Les choix de Sam (04/12/2026)
+
+1. **Cerveau** : A, dans Troop, entrée de serveur à serveur pensée multi-clients.
+2. **Budget** : 100 € par boutique et par mois, avec une jauge. Coefficient 2 : la jauge montre 100 €, le coût réel est de 50 €.
+3. **Validation** : les règles du modèle, et **pas de validation du réseau** pour les franchisés, qu'ils passent par le community manager
+   ou par le pas-à-pas (« les deux sorties possibles »). La règle enregistrée est passée une fois à « jamais » ; le franchiseur peut la
+   rouvrir dans les règles.
+4. **Voix** : à la voix et à l'écrit.
+
+## La demande
 
 Demandes de Sam :
 - « il me faut un vrai agent Troop community manager avec ses humeurs et compagnie dans l'assistant de création de post » ;
@@ -40,7 +76,7 @@ Demandes de Sam :
    un post fait à la main.
 4. On peut lui parler (« mets la bûche en premier », « pas de promo cette semaine ») : il refait les propositions concernées.
 
-## Les choix à faire avant de coder
+## Les choix qui étaient à faire avant de coder (tranchés plus haut)
 
 1. **Où vit son cerveau.**
    - A. Dans Troop (consultant_BO) : le vrai community manager, avec sa fiche, son savoir-faire, son ton par humeur et sa mémoire. Il faut une entrée
@@ -54,4 +90,4 @@ Demandes de Sam :
    par la validation du réseau.
 4. **Sa voix.** Il parle (voix de Troop) dans l'espace boutique, ou il reste à l'écrit.
 
-Régénérer les captures : `node docs/maquettes/assistant-community-manager/generer.cjs` (Playwright).
+Régénérer les captures de la maquette : `node docs/maquettes/assistant-community-manager/generer.cjs` (Playwright).
