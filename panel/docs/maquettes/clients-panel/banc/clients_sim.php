@@ -10,6 +10,10 @@ declare(strict_types=1);
  *     contacts, staff, vouchers, company_loyalty} (public/assets/js/offices.js, tests/contract/panel-offices-ui.cjs) ;
  *     `assortment_mode` vaut `full` ou `custom` ; `/options` porte les produits {id, id_product, id_product_portion, name,
  *     category_name, base_price} ; `/assortment` → {office, categories: [{name, products: [{id, name, selected}]}]}.
+ * Le confort (lot 4, 04/12/2026) : `/panel/shops/3/b2b/dictionaries` et `…/b2b/clients/{id}/attributes` (le classement,
+ * ClientAttributesController), `…/b2b/clients/vies-fetch`, `/admin/global-params/b2b_min_transaction_value` ({data: {key,
+ * value}}), `/client-orders/{id}?include=products` des commandes d'une entreprise (bancCliCommande, appelé avant la
+ * préparation), la note du profil (`profile.notes`), les seuils de récurrence, la fidélité de la société d'un bureau.
  * Données FICTIVES. Les écritures sont gardées dans banc-clients.json (sys_get_temp_dir) ; GET /banc/clients-raz remet à zéro.
  * Le corps de chaque écriture est noté dans banc-clients-ecrit.json (pour les tests de capture). */
 
@@ -26,6 +30,7 @@ function bancCliDepart(): array
     $bureau = static fn (int $id, string $mode, array $cat, array $offres, array $sites, array $deps, array $contacts, array $staff, array $bons) => compact('id', 'mode', 'cat', 'offres', 'sites', 'deps', 'contacts', 'staff', 'bons');
     return [
         'clients' => [],      // id => champs écrits (PATCH /clients/{id})
+        'attributs' => ['800' => ['id_b2b_client_type' => 2, 'id_b2b_client_sector' => 3, 'interest_ids' => [1, 4], 'department_ids' => [2]]],   // le classement (lot 4)
         'supprimes' => [],    // ids
         'produits' => $prod,
         'bureaux' => [
@@ -141,8 +146,28 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
         }
         return [200, ['orders_12m' => $r['orders_12m'], 'ca_12m' => $r['ca_12m'], 'avg_ticket' => $r['avg_ticket'], 'last_order_at' => $r['last_order_at'], 'recurrence' => $r['recurrence'], 'recent' => $recent]];
     }
+    // Le classement d'une entreprise (lot 4) : les dictionnaires de la marque et les choix de l'entreprise.
+    if ($m === 'GET' && $chem === '/panel/shops/3/b2b/dictionaries') {
+        return [200, ['types' => [['id' => 1, 'name' => 'PME'], ['id' => 2, 'name' => 'Grande entreprise'], ['id' => 3, 'name' => 'Administration'], ['id' => 4, 'name' => 'Indépendant']],
+            'sectors' => [['id' => 1, 'name' => 'Horeca'], ['id' => 2, 'name' => 'Industrie'], ['id' => 3, 'name' => 'Assurances et finance'], ['id' => 4, 'name' => 'Santé'], ['id' => 5, 'name' => 'Enseignement']],
+            'interests' => [['id' => 1, 'name' => 'Lunch d’équipe'], ['id' => 2, 'name' => 'Petit-déjeuner'], ['id' => 3, 'name' => 'Événements'], ['id' => 4, 'name' => 'Cadeaux de fin d’année'], ['id' => 5, 'name' => 'Réunions']],
+            'departments' => [['id' => 1, 'name' => 'Direction'], ['id' => 2, 'name' => 'Ressources humaines'], ['id' => 3, 'name' => 'Comptabilité'], ['id' => 4, 'name' => 'Commercial']]]];
+    }
+    if (preg_match('#^/panel/shops/3/b2b/clients/(\d+)/attributes$#', $chem, $mm)) {
+        if ($m === 'POST') { bancCliNote($m, $chem, $b); $E['attributs'][$mm[1]] = array_intersect_key($b, array_flip(['id_b2b_client_type', 'id_b2b_client_sector', 'interest_ids', 'department_ids'])); bancCliEtat($E); return [200, ['success' => true]]; }
+        return [200, ['data' => $E['attributs'][$mm[1]] ?? ['id_b2b_client_type' => null, 'id_b2b_client_sector' => null, 'interest_ids' => [], 'department_ids' => []]]];
+    }
+    if ($m === 'POST' && $chem === '/panel/shops/3/b2b/clients/vies-fetch') {
+        return [200, ['success' => true, 'data' => ['tax_number' => $b['vat_number'] ?? '', 'company_name' => 'HAINAUT ASSURANCES SA', 'street' => 'Boulevard Pierre Mayence', 'street_number' => '1', 'zip' => '6000', 'city' => 'Charleroi']]];
+    }
+    if ($m === 'GET' && $chem === '/admin/global-params/b2b_min_transaction_value') { return [200, ['data' => ['key' => 'b2b_min_transaction_value', 'value' => '25.00']]]; }
     if ($chem === '/panel/shops/3/b2b/dashboard') {
+        // L'année suit `year` (lot 4, l'année du graphique à part) : l'année en cours a son mois commencé ; l'année d'avant
+        // est la courbe « prev » (décembre complet) ; deux ans avant, un cran plus bas.
         $cur = [6.2, 6.8, 7.4, 7.1, 7.9, 6.4, 4.8, 5.2, 8.1, 8.6, 9.4, 0]; $prev = [5.1, 5.4, 6.0, 6.3, 6.6, 5.9, 4.1, 4.6, 6.9, 7.2, 8.0, 7.6];
+        $ecart = (int) date('Y') - (int) ($Q['year'] ?? date('Y'));
+        if ($ecart >= 1) { $cur = $prev; $prev = array_map(static fn ($v) => round($v * 0.88, 1), $prev); }
+        if ($ecart >= 2) { $cur = $prev; $prev = array_map(static fn ($v) => round($v * 0.9, 1), $prev); }
         return [200, ['period' => '2026-11', 'kpi' => ['b2b_sales' => ['value' => 7012, 'mom_pct' => 9, 'yoy_pct' => 14], 'b2b_transactions' => ['value' => 212, 'mom_pct' => 6, 'yoy_pct' => 11], 'b2b_avg_ticket' => ['value' => 33.08, 'mom_pct' => 3, 'yoy_pct' => 2],
             'b2b_unique_clients' => ['value' => 58, 'mom_pct' => 4, 'yoy_pct' => 18], 'b2b_share_pct' => ['value' => 21.4, 'mom_pct' => 1.2, 'yoy_pct' => 3.1, 'total_sales' => 32766], 'b2b_invoices' => ['value' => 31, 'mom_pct' => -5, 'yoy_pct' => 7, 'inv_sum' => 4180.5]],
             'chart' => ['months' => array_map(static fn ($i) => ['month' => $i + 1, 'curr_sales' => $cur[$i] * 1000, 'prev_sales' => $prev[$i] * 1000, 'curr_txn' => $cur[$i] * 30, 'prev_txn' => $prev[$i] * 30, 'curr_uniq' => $cur[$i] * 7, 'prev_uniq' => $prev[$i] * 7, 'curr_share' => $cur[$i] * 2.3, 'prev_share' => $prev[$i] * 2.3], range(0, 11))]]];
@@ -183,7 +208,10 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
                 'webshop_discount_percent' => $x['office']['webshop_discount_percent'] ?? 0, 'free_shipping_terms' => $x['office']['free_shipping_terms'] ?? '', 'contact_email' => $x['contacts'][0]['email'] ?? '']),
             'company' => $soc ? ['id' => $soc['id'], 'name' => $soc['company_name'], 'tax_number' => $soc['tax_number']] : null,
             'catalog' => ['product_ids' => $x['mode'] === 'full' ? array_column($E['produits'], 'id') : $x['cat']], 'offers' => $x['offres'], 'sites' => $x['sites'],
-            'departments' => $x['deps'], 'contacts' => $x['contacts'], 'staff' => $x['staff'], 'vouchers' => $x['bons'], 'company_loyalty' => null];
+            'departments' => $x['deps'], 'contacts' => $x['contacts'], 'staff' => $x['staff'], 'vouchers' => $x['bons'],
+            // La fidélité de la société (lot 4) : le bureau 40 (Hainaut Assurances) en a une ; les autres, non.
+            'company_loyalty' => (int) $o['id'] === 40 ? ['balance' => 1240, 'history' => [['id_office' => 40, 'office_name' => 'Lunchroom Hainaut Assurances', 'id_client_order' => 5398, 'earned_at' => '2026-12-03 11:30:00', 'points' => 96],
+                ['id_office' => 40, 'office_name' => 'Lunchroom Hainaut Assurances', 'id_client_order' => 5395, 'earned_at' => '2026-11-30 11:30:00', 'points' => 112], ['id_office' => 41, 'office_name' => 'Horizon · Jumet', 'id_client_order' => 5390, 'earned_at' => '2026-11-27 12:10:00', 'points' => 64]]] : null];
     };
     if ($m !== 'GET') { bancCliNote($m, $q, $b); }
     if ($reste === '') {
@@ -243,5 +271,37 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
         return [200, $mr[1] === 'sites' ? ['sites' => $x['sites']] : ['success' => true]];
     }
     if ($m === 'GET' && preg_match('#^/(sites|departments|contacts|staff|vouchers)$#', $reste, $mr)) { return [200, $x[$res[$mr[1]]]]; }
+    return null;
+}
+
+/**
+ * Une commande d'une entreprise (lot 4), dans la forme de `GET /client-orders/{id}?include=products` (tfb-panel :
+ * details.twig, renderOrderDetails) : les numéros des commandes `recent[]` de clients_sim.php. Null pour les autres (la
+ * préparation les simule). Appelé par banc.php avant bancPreparation.
+ */
+function bancCliCommande(string $m, string $chem): ?array
+{
+    if ($m !== 'GET' || !preg_match('#^/client-orders/(\d+)$#', $chem, $mm)) { return null; }
+    $id = (int) $mm[1];
+    foreach (bancDonnees()['riche'] as $c) {
+        for ($i = 0; $i < min(12, (int) $c['orders_12m']); $i++) {
+            if (5400 - 3 * $i - $c['id'] % 7 !== $id) { continue; }
+            $P = json_decode((string) file_get_contents(__DIR__ . '/produits-gosselies.json'), true)['produits'] ?? [];
+            $L = [];
+            // Le montant de `recent[]` (plus haut) : deux produits, le reste en plateaux, pour que la commande ouverte et la
+            // ligne de la fiche disent le même total.
+            $cible = round(80 + ($c['id'] * 7 + $i * 13) % 90 + 0.4, 2);
+            foreach ([0, 3] as $k => $j) {
+                $p = $P[($j + $i) % max(1, count($P))] ?? ['name' => 'Produit', 'portion_price_gross' => 4.5];
+                $pu = round((float) ($p['portion_price_gross'] ?? 0) ?: 4.5, 2); $q = [4, 3][$k];
+                $L[] = ['product_name' => (string) $p['name'], 'quantity' => $q, 'unit_gross_price' => $pu, 'item_discount_value' => 0, 'total_gross_value_after_discount' => round($pu * $q, 2)];
+            }
+            $reste = round($cible - array_sum(array_column($L, 'total_gross_value_after_discount')), 2);
+            if ($reste > 0) { $L[] = ['product_name' => 'Plateau lunch', 'quantity' => 1, 'unit_gross_price' => $reste, 'item_discount_value' => 0, 'total_gross_value_after_discount' => $reste]; }
+            return [200, ['data' => ['id' => $id, 'id_shop' => 3, 'id_client' => $c['id'], 'client' => ['id' => $c['id'], 'company_name' => $c['company_name'], 'phone' => $c['phone']],
+                'pick_up_datetime' => date('Y-m-d 11:30:00', strtotime('2026-12-03 -' . (3 * $i + $c['id'] % 3) . ' day')), 'total_order_value' => round(array_sum(array_column($L, 'total_gross_value_after_discount')), 2),
+                'comment' => $i === 1 ? 'Livrer à l’accueil, badge au nom de la société.' : '', 'id_order_status' => $i === 0 ? 1 : 3, 'id_transaction' => $i === 0 ? null : 88000 + $i, 'products' => $L]]];
+        }
+    }
     return null;
 }

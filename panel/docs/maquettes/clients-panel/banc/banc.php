@@ -245,10 +245,11 @@ function bancDonnees(): array
         $D['b2b'][$id] = $c;
         $D['riche'][] = ['id' => $id, 'company_name' => $e[0], 'absolute_name' => $e[0], 'tax_number' => $e[1], 'phone' => $c['phone'], 'email' => $c['email'], 'street' => $e[9], 'street_number' => $e[10], 'city' => $e[8], 'zip' => $c['zip'],
             'orders_12m' => $e[5], 'ca_12m' => $e[6], 'avg_ticket' => round($e[6] / $e[5], 2), 'last_order_at' => '2026-11-' . str_pad((string) (24 - $i), 2, '0', STR_PAD_LEFT), 'can_deferral' => (bool) $e[7],
-            'profile' => ['score' => $e[2], 'client_type' => $e[3], 'service_mode' => $e[4], 'credit_enabled' => (bool) $e[7], 'credit_limit' => $e[7][0] ?? 0],
-            'recurrence' => ['status' => $e[5] > 5 ? 'regulier' : 'inactif', 'median_days' => max(3, intdiv(300, $e[5]))],
+            'profile' => ['score' => $e[2], 'client_type' => $e[3], 'service_mode' => $e[4], 'credit_enabled' => (bool) $e[7], 'credit_limit' => $e[7][0] ?? 0, 'notes' => $i === 0 ? 'Commande groupée le vendredi ; facture au nom du siège.' : null],
+            'recurrence' => ['status' => $e[5] > 5 ? 'regulier' : 'inactif', 'median_days' => max(3, intdiv(300, $e[5])), 'days_since_last' => 10 + $i, 'inactif_threshold_days' => 180, 'min_orders_for_score' => 3],
             'credit' => $e[7] ? ['enabled' => true, 'limit' => $e[7][0], 'used' => $e[7][1], 'percent_used' => round(100 * $e[7][1] / $e[7][0], 1)] : ['enabled' => false]];
-        $D['profil'][$id] = ['score' => $e[2], 'client_type' => $e[3], 'service_mode' => $e[4], 'credit_enabled' => $e[7] ? 1 : 0, 'credit_limit' => $e[7][0] ?? null, 'status' => 'active', 'joined_at' => '2025-03-01'];
+        $D['profil'][$id] = ['score' => $e[2], 'client_type' => $e[3], 'service_mode' => $e[4], 'credit_enabled' => $e[7] ? 1 : 0, 'credit_limit' => $e[7][0] ?? null, 'status' => 'active', 'joined_at' => '2025-03-01',
+            'notes' => $i === 0 ? 'Commande groupée le vendredi ; facture au nom du siège.' : null];
     }
     $pre = ['Isabelle', 'Marc', 'Sophie', 'Laura', 'Céline', 'Anne', 'Thomas', 'Julie', 'Nicolas', 'Camille', 'Pierre', 'Sarah', 'Antoine', 'Emma', 'Lucas', 'Chloé', 'Hugo', 'Léa', 'Louis', 'Manon'];
     $nom = ['Bertrand', 'Gilles', 'Vandenberghe', 'Martin', 'Dubois', 'Peeters', 'Lambert', 'Dupont', 'Renard', 'Simon', 'Claes', 'Leroy', 'Hermans', 'Mertens', 'Jacobs', 'Wouters', 'Goossens', 'Lemaire', 'Maes', 'Willems'];
@@ -329,6 +330,7 @@ function bancRep(string $m, string $p, ?array $b): array
     // Le menu Production de TF Buddy (modèle de la semaine, rapprochement, retours ; 03/12/2026) : production_sim.php.
     if (($x = bancProduction($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Le hub des commandes clients de TF Buddy (préparation, nouvelle commande ; 03/12/2026) : preparation_sim.php.
+    if (($x = bancCliCommande($m, $chem)) !== null) { return $x; }   // une commande d'une entreprise (clients_sim.php, lot 4 de la reprise B)
     if (($x = bancPreparation($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Les rapports de ventes et les objectifs de TF Buddy (03/12/2026) : rapports_sim.php.
     if (($x = bancRapports($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }

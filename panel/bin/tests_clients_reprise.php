@@ -101,7 +101,7 @@ verifie('avec sa limite : envoyé', pclProfil(['creditActif' => true, 'creditLim
 verifie('un crédit retiré ne garde pas de limite', pclProfil(['creditActif' => false, 'creditLimite' => '2500']) === ['credit_enabled' => false, 'credit_limit' => null]);
 
 echo "Les dernières commandes (E8 : recent[])\n";
-verifie('une commande : n°, jour, montant, état en mots, ticket', pclCommande(['id' => 9001, 'date' => '2026-11-28 08:42:00', 'amount' => '184.20', 'id_order_status' => 4, 'id_transaction' => 77, 'ticket_key' => 'T-2026-0412']) === ['id' => 9001, 'date' => '2026-11-28', 'montant' => 184.2, 'statut' => 'pas retirée', 'ticket' => 'T-2026-0412']);
+verifie('une commande : n°, jour, montant, état en mots, ticket', pclCommande(['id' => 9001, 'date' => '2026-11-28 08:42:00', 'amount' => '184.20', 'id_order_status' => 4, 'id_transaction' => 77, 'ticket_key' => 'T-2026-0412']) === ['id' => 9001, 'date' => '2026-11-28', 'montant' => 184.2, 'statut' => 'pas retirée', 'ticket' => 'T-2026-0412', 'transaction' => 77]);
 verifie('un état inconnu : rien', pclCommande(['id' => 1, 'id_order_status' => 9])['statut'] === null);
 remettre();
 PanelApi::$rep['GET /shops/3/clients/800'] = [200, ['client' => ['id' => 800, 'id_main_shop' => 3, 'is_b2b' => 1, 'company_name' => 'Hainaut Assurances SA', 'tax_number' => 'BE0412338901', 'peppol_identifier' => ''] + $ent, 'profile' => null]];
