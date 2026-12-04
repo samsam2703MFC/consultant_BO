@@ -53,7 +53,7 @@ chaque produit en Ruby ; un clic sur un jour l'ouvre (A).
 - `analyse.js` : le type « Jour », l'interrupteur, la vue « Tous les produits », la frise ; (B) le tableau jour par jour.
 - Une route nouvelle : `GET /dashboard/analyse/document?shop=&du=&au=[&prec=]` (PDF composé, `format=html` pour l'aperçu),
   ouverte dans l'aperçu commun (`DashDoc.ouvrir`).
-- Un test à écrire (`panel/bin/tests_analyse_produits.php`) : les calculs : food cost, coût manquant, totaux par catégorie ; le PDF).
+- Un test à écrire (`panel/bin/tests_analyse_produits.php`) : les calculs (food cost, coût manquant, totaux par catégorie) et le PDF.
 
 ## À valider
 
