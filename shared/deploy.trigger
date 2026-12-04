@@ -569,3 +569,4 @@
 2026-12-04T19:47:14Z Recettes : adapter une sous-recette dans TF Buddy d'après un plan (consultant/bin/adapter_sous_recette.php, action « Recettes — adapter une sous-recette ») ; matières absentes créées avec leur prix (champ « prix », masqué) ; premier plan : la Ganache Noisette n° 632 devient l'Enrobage Rocher-Noisette
 2026-12-04T20:05:53Z [465] instructions de recette (bureau) + Popraw pisownię + coins arrondis
 2026-12-04T20:07:26Z [465] tablettes : instructions pas à pas, enregistrement, références qualité, coins arrondis
+2026-12-04T20:13:10Z Troop : la recette d'un produit pour un nombre de pièces (outil recette_produit : produit par son nom, quantités multipliées par le serveur, étapes, allergènes ; relais de lecture GET /verification/recettes/source au cockpit ; fonction d'accès « Recettes des produits »)
