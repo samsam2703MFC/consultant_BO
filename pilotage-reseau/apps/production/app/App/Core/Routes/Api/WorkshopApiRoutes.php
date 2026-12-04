@@ -14,6 +14,7 @@ use App\Controllers\Api\Workshop\ExecutionController;
 use App\Controllers\Api\Workshop\GroupController;
 use App\Controllers\Api\Workshop\HalaController;
 use App\Controllers\Api\Workshop\ItemController;
+use App\Controllers\Api\Workshop\KioskInstructionController;
 use App\Controllers\Api\Workshop\ManagerController;
 use App\Controllers\Api\Workshop\OpenApiController;
 use App\Controllers\Api\Workshop\PackingController;
@@ -400,6 +401,12 @@ final class WorkshopApiRoutes
             ['GET', '/kiosk/quality-round/trace/{id:\d+}/pdf', QualityRoundController::class, 'pdf', 'kiosk_employee'],
             ['POST', '/kiosk/quality-round/trace/{id:\d+}/hold', QualityRoundController::class, 'hold', 'kiosk_employee'],
             ['POST', '/kiosk/quality-round/holds/{id:\d+}/release', QualityRoundController::class, 'release', 'kiosk_employee'],
+            // [465] Instrukcje receptur (zakładka Receptury) : wersja zatwierdzona krok po kroku ; « Nagraj instrukcję » (etapy,
+            // wzorce Dobry / Niedobry do szkicu) tylko dla stanowisk z prawem « recipe_instructions » ; zdjęcia instrukcji.
+            ['GET', '/kiosk/recipe-instructions/{id:\d+}', KioskInstructionController::class, 'show', 'kiosk_employee'],
+            ['POST', '/kiosk/recipe-instructions/{id:\d+}/steps', KioskInstructionController::class, 'step', 'kiosk_employee'],
+            ['POST', '/kiosk/recipe-instructions/{id:\d+}/quality', KioskInstructionController::class, 'quality', 'kiosk_employee'],
+            ['GET', '/kiosk/recipe-instructions/photos/{id:\d+}', KioskInstructionController::class, 'photo', 'kiosk'],
             // [432] Obchód chłodni przed zakupami (tablet jakości) : miejsca, jedno miejsce, « Zapisz chłodnię », surowce miejsca.
             ['GET', '/kiosk/cold-visit', ColdVisitController::class, 'home', 'kiosk_employee'],
             ['GET', '/kiosk/cold-visit/materials', ColdVisitController::class, 'search', 'kiosk_employee'],
