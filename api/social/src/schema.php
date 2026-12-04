@@ -283,6 +283,10 @@ function socInstall(): void
         . 'propose_le DATETIME NOT NULL, limite_le DATETIME NULL, prevue_le DATETIME NULL, repondu_le DATETIME NULL, par VARCHAR(120) NULL,'
         . 'motif VARCHAR(500) NULL, PRIMARY KEY (source_id, shop_id), KEY idx_etat (etat, limite_le), KEY idx_shop (shop_id, etat))' . $t);
 
+    // Le brouillon de l'assistant « Nouvelle publicité », un par personne (src/pubassistant.php).
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_brouillon (utilisateur VARCHAR(160) PRIMARY KEY, etape TINYINT NOT NULL DEFAULT 1,'
+        . 'data LONGTEXT NOT NULL, ' . $maj . ')' . $t);
+
     Db::hasTable('mar_sa_parametre', true);
     socMigrerParametres();
     socParamsInit();

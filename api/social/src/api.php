@@ -44,6 +44,7 @@ require_once __DIR__ . '/messages.php';
 require_once __DIR__ . '/plan.php';
 require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
+require_once __DIR__ . '/pubassistant.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -214,6 +215,8 @@ function socRoute(string $method, string $path): array
     if ($method === 'POST' && $path === '/messages/repondre') { $b = body(); return [200, socMsgRepondre((string) ($b['id'] ?? ''), (string) ($b['texte'] ?? ''))]; }
     if ($method === 'POST' && $path === '/messages/traiter') { $b = body(); return [200, socMsgTraiter((string) ($b['id'] ?? ''), !empty($b['traite']))]; }
     if ($method === 'POST' && $path === '/messages/attribuer') { $b = body(); return [200, socMsgAttribuer((string) ($b['id'] ?? ''), (string) ($b['shop'] ?? ''), (string) ($b['note'] ?? ''))]; }
+    // L'assistant « Nouvelle publicité » : brouillon, liens et UTM, répartition, contrôles, estimation, traduction (src/pubassistant.php).
+    if (str_starts_with($path, '/pub/') && ($r = socPubRoute($method, $path)) !== null) { return $r; }
     if ($method === 'GET' && $path === '/pub/regles') { return [200, socPubRegles()]; }
     if ($method === 'POST' && $path === '/pub/regles') { return [200, socPubReglesPut((array) (body()['regles'] ?? []))]; }
     if ($method === 'GET' && $path === '/pub/meilleurs') { return [200, socBoostMeilleurs(!empty($_GET['forcer']))]; }

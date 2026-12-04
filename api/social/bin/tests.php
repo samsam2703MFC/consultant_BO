@@ -220,6 +220,13 @@ Meta::$transport = static function (string $m, string $url, array $p) use (&$app
         return [200, ['data' => array_values(array_filter($GLOBALS['META_EXISTANT']['adsets'] ?? [], static fn ($x) => $x['campaign_id'] === $mm[1]))]];
     }
     if ($m === 'GET' && $path === 'search') { return [200, ['data' => ($p['type'] ?? '') === 'adlocale' ? [['key' => 9, 'name' => 'French (All)'], ['key' => 14, 'name' => 'Dutch']] : [['id' => '6003107902', 'name' => $p['q']]]]]; }
+    // Assistant « Nouvelle publicité » : estimation de Meta et publics enregistrés.
+    if ($m === 'GET' && preg_match('#^act_\d+/delivery_estimate$#', $path)) {
+        $GLOBALS['ESTIMATIONS'][] = json_decode((string) ($p['targeting_spec'] ?? '{}'), true);
+        return [200, ['data' => [['estimate_mau_lower_bound' => 9000, 'estimate_mau_upper_bound' => 17000, 'estimate_ready' => true,
+            'daily_outcomes_curve' => [['spend' => 0, 'reach' => 0, 'actions' => 0], ['spend' => 600, 'reach' => 700, 'actions' => 22], ['spend' => 1500, 'reach' => 1300, 'actions' => 45]]]]]];
+    }
+    if ($m === 'POST' && preg_match('#^act_\d+/customaudiences$#', $path)) { return [200, ['id' => 'CA' . $id()]]; }
     // Campagnes déjà présentes chez Meta (récupération) : seul act_2001 en a.
     if ($m === 'GET' && $path === 'act_2001/insights' && ($p['level'] ?? '') === 'ad') { return [200, ['data' => $GLOBALS['META_DEPENSES'] ?? []]]; }
     if ($m === 'GET' && preg_match('#^act_\d+/(campaigns|adsets|ads|insights)$#', $path, $mm)) {
@@ -3551,6 +3558,139 @@ $_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l
 check('un faux jeton de Trooper n’ouvre rien, même avec une session réseau du Marketing (pas de repli)', $code === 401 && !authOk(), (string) $code);
 unset($_COOKIE['mar_session'], $_SERVER['HTTP_X_TROOPER_JETON']);
 putenv('MAR_SESSION_SECRET'); putenv('SOCIAL_SANS_CONNEXION=1');
+
+echo "Assistant « Nouvelle publicité »\n";
+// Brouillon : un par personne, rendu tel qu'il a été enregistré (ordre des clés compris : colonne texte, pas JSON).
+[$code, $b] = $fr('GET', '/pub/brouillon');
+check('brouillon : aucun au départ', $code === 200 && $b['brouillon'] === null, json_encode($b));
+$brouillon = ['zeta' => 1, 'name' => 'Cougnous', 'alpha' => ['b' => 2, 'a' => 1], 'shops' => ['5', '4']];
+[$code, $b] = $fr('PUT', '/pub/brouillon', ['spec' => $brouillon, 'etape' => 3]);
+[, $b2] = $fr('GET', '/pub/brouillon');
+check('brouillon : enregistré et relu à l’identique (ordre des clés gardé), étape et heure', $code === 200 && json_encode($b2['brouillon']['spec']) === json_encode($brouillon)
+    && $b2['brouillon']['etape'] === 3 && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $b2['brouillon']['maj']) === 1, json_encode($b2));
+[$code] = $fr('PUT', '/pub/brouillon', ['etape' => 2]);
+check('brouillon sans description : refusé (400)', $code === 400);
+$fr('DELETE', '/pub/brouillon');
+check('brouillon fermé', $fr('GET', '/pub/brouillon')[1]['brouillon'] === null);
+
+// Liens et UTM.
+socStateSave(['meta' => ['ids' => ['4' => ['ad_account_id' => 'act_1001', 'pixel_id' => 'PX4'], '5' => ['ad_account_id' => '1002', 'pixel_id' => 'PX5']]]]);
+[$code, $b] = $fr('POST', '/pub/liens', ['spec' => ['shops' => ['5', '4', 'inconnue'], 'lienMode' => 'webshop', 'utmAuto' => true, 'campaign' => 'bo-1']]);
+check('lien « webshop de la boutique » : ?shop={n° de caisse}, une ligne par boutique, ordre des boutiques', $code === 200 && count($b['liens']) === 2
+    && $b['liens'][0]['lien'] === 'https://webshop.atelierby.be/?shop=5' && $b['liens'][1]['lien'] === 'https://webshop.atelierby.be/?shop=4', json_encode($b));
+check('UTM écrits d’après l’opération et la boutique', ($b['liens'][1]['urlTags'] ?? '') === 'utm_source=facebook&utm_medium=paid&utm_campaign=automne&utm_content=halle'
+    && socPubSlug('Noël 2026 · Cougnous & bûches') === 'noel-2026-cougnous-buches',
+    (string) ($b['liens'][1]['urlTags'] ?? ''));
+check('UTM hors opération : « hors-operation » ; UTM saisis gardés quand le suivi auto est coupé',
+    str_contains(socPubUrlTags(['utmAuto' => true], socShop('5')), 'utm_campaign=hors-operation&utm_content=wavre')
+    && socPubUrlTags(['utmAuto' => false, 'urlTags' => 'utm_source=x'], socShop('5')) === 'utm_source=x');
+$lp = socPubLien(['lienMode' => 'produit', 'lienProduit' => ['id' => 12, 'categoryId' => 23000]], socShop('4'));
+check('lien « produit du webshop » : la fiche du produit dans le webshop de la boutique', str_contains($lp, '?shop=4') && str_contains($lp, 'product=12') && str_contains($lp, 'open=product'), $lp);
+check('lien « adresse libre » : la même pour toutes', socPubLien(['lienMode' => 'libre', 'link' => 'https://www.latelierby.be/fetes'], socShop('5')) === 'https://www.latelierby.be/fetes');
+
+// Répartition entre boutiques.
+[$code, $b] = $fr('POST', '/pub/repartition', ['shops' => ['4', '5'], 'total' => 15, 'mode' => 'egal']);
+check('répartition à parts égales : 7,50 + 7,50', $code === 200 && $b['parts'] === ['4' => 7.5, '5' => 7.5] && $b['mode'] === 'egal', json_encode($b));
+check('répartition : les centimes tombent juste', array_sum(socPubRepartition(['4', '5'], 10.01, 'egal')['parts']) === 10.01);
+$tfbAvant3 = Tfb::$transport; $ventesPanne = false;
+Tfb::$transport = static function (string $m, string $url) use (&$ventesPanne): array {
+    if (preg_match('#/shops/(4|5)/statistics/sales/product-category-groups#', $url, $mm)) {
+        if ($ventesPanne && $mm[1] === '5') { return [500, '{"message":"Server Error"}']; }
+        return [200, json_encode($mm[1] === '4' ? [['sales_value' => '200.00'], ['sales_value' => '100.00']] : [['sales_value' => '100.00']])];
+    }
+    return [404, '{}'];
+};
+socSettingPut('pub_ventes_28j', null, false);
+[$code, $b] = $fr('POST', '/pub/repartition', ['shops' => ['4', '5'], 'total' => 20, 'mode' => 'ventes']);
+check('répartition selon les ventes (CA de caisse sur 28 jours) : 300 € et 100 € → 15 € et 5 €', $b['mode'] === 'ventes' && $b['parts'] === ['4' => 15.0, '5' => 5.0]
+    && $b['ca'] === ['4' => 300.0, '5' => 100.0] && $b['note'] === null, json_encode($b));
+socSettingPut('pub_ventes_28j', null, false); $ventesPanne = true;
+$b = socPubRepartition(['4', '5'], 20, 'ventes');
+check('ventes illisibles : parts égales, et c’est dit', $b['mode'] === 'egal' && $b['parts'] === ['4' => 10.0, '5' => 10.0] && str_contains((string) $b['note'], 'parts égales') && $b['erreurs'], json_encode($b));
+Tfb::$transport = $tfbAvant3; socSettingPut('pub_ventes_28j', null, false);
+
+// Contrôles avant envoi.
+$liensVus = [];
+SocPubHttp::$transport = static function (string $u) use (&$liensVus): int { $liensVus[] = $u; return str_contains($u, 'cassee') ? 404 : 200; };
+$demain = date('Y-m-d', strtotime('+1 day'));
+$specPub = ['name' => 'Cougnous', 'adName' => 'Cougnous de Noël · site', 'campaign' => 'bo-1', 'objective' => 'OUTCOME_TRAFFIC', 'goal' => 'LINK_CLICKS', 'dest' => 'WEBSITE',
+    'status' => 'PAUSED', 'adStatus' => 'PAUSED', 'special' => [], 'bid' => 'LOWEST_COST_WITHOUT_CAP', 'bidAmount' => 0, 'spendCap' => 0, 'budgetLevel' => 'adset',
+    'budgetType' => 'daily', 'amount' => 15, 'budgets' => ['4' => 12, '5' => 3], 'account' => 'boutique', 'shops' => ['4', '5'], 'radius' => ['4' => 10, '5' => 8],
+    'start' => $demain, 'end' => date('Y-m-d', strtotime('+16 days')), 'startTime' => '07:00', 'endTime' => '22:00', 'ageMin' => 25, 'ageMax' => 65, 'gender' => 'all',
+    'interests' => [], 'platforms' => ['facebook', 'instagram'], 'advantage' => true, 'dsaB' => "L'Atelier By", 'dsaP' => "L'Atelier By", 'crea' => 'new', 'post' => null,
+    'media' => ['kind' => 'image', 'items' => [['src' => 'img/illus/products/cake.png', 'w' => 1200, 'h' => 1200, 'name' => 'Cougnou']]],
+    'message' => 'Le cougnou cuit chaque matin à {boutique}.', 'headline' => 'Cougnous de Noël à commander', 'description' => 'Retrait en boutique dès le 6/12',
+    'messageNl' => '', 'headlineNl' => '', 'descriptionNl' => '', 'lang' => 'shop', 'lienMode' => 'webshop', 'utmAuto' => true, 'link' => '', 'cta' => 'ORDER_NOW',
+    'urlTags' => '', 'leadForm' => '', 'pixel' => false, 'variants' => [], 'publics' => ['visiteurs' => 'exclure']];
+[$code, $b] = $fr('POST', '/pub/controles', ['spec' => $specPub]);
+$textes = array_column($b['controles'], 'texte');
+$deErreur = array_values(array_filter($b['controles'], static fn ($x) => $x['niveau'] === 'erreur'));
+check('contrôles : description de 31 caractères = erreur, avec l’étape à corriger (4)', (bool) array_filter($deErreur, static fn ($x) => str_contains($x['texte'], 'La description fait 31 caractères') && $x['etape'] === 4), json_encode($textes));
+check('contrôles : Halle (bilingue) sans texte NL = erreur « version néerlandaise obligatoire »', (bool) array_filter($deErreur, static fn ($x) => str_contains($x['texte'], 'néerlandaise obligatoire pour Halle')), json_encode($textes));
+check('contrôles : zones de Halle et Wavre qui se chevauchent = conseil, étape 2',
+    (bool) array_filter($b['controles'], static fn ($x) => $x['niveau'] === 'conseil' && $x['etape'] === 2 && str_contains($x['texte'], 'se chevauchent'))
+    === (socPubChevauchement(10, 8, socPubKm(socShop('4')['geo'], socShop('5')['geo'])) >= 0.5), json_encode($textes));
+check('contrôles : liens vérifiés une fois chacun (code 200), ligne « ok »', count($liensVus) === 2 && str_contains((string) end($textes), 'Lien vérifié (200)')
+    && str_contains((string) end($textes), 'image 1200 × 1200'), json_encode([$liensVus, end($textes)]));
+check('contrôles : erreurs d’abord, conseils ensuite, ok en dernier', array_column($b['controles'], 'niveau') === array_merge(
+    array_fill(0, $b['erreurs'], 'erreur'), array_fill(0, $b['conseils'], 'conseil'), ['ok']), json_encode(array_column($b['controles'], 'niveau')));
+$specOk = array_merge($specPub, ['description' => 'Retrait dès le 6/12', 'messageNl' => 'De cougnou, elke ochtend gebakken in {boutique}.', 'radius' => ['4' => 5, '5' => 5]]);
+check('contrôles : texte NL et description courte → plus aucune erreur', socPubControles($specOk)['erreurs'] === 0, json_encode(socPubControles($specOk)['controles']));
+check('contrôles : lien qui répond 404 = erreur ; début passé = erreur', ($x = socPubControles(array_merge($specOk, ['lienMode' => 'libre', 'link' => 'https://www.latelierby.be/cassee', 'start' => '2020-01-01'])))['erreurs'] === 2
+    && str_contains(json_encode($x['controles'], JSON_UNESCAPED_UNICODE), 'répond 404'), json_encode($x['controles'], JSON_UNESCAPED_UNICODE));
+check('contrôles : image trop petite = erreur ; carrée sur Instagram = conseil story',
+    ($x = socPubControles(array_merge($specOk, ['media' => ['kind' => 'image', 'items' => [['src' => 'img/x.png', 'w' => 500, 'h' => 500]]]])))['erreurs'] === 1
+    && str_contains(json_encode($x['controles'], JSON_UNESCAPED_UNICODE), 'Story'), json_encode($x['controles'], JSON_UNESCAPED_UNICODE));
+
+// Création chez Meta : budget par boutique, lien et UTM de chaque boutique, visuel de la médiathèque, publics.
+$appels = [];
+socStateSave(['changes' => ['ads' => ['upsert' => [['id' => 'apub', 'name' => 'Cougnous de Noël · site', 'campaign' => 'bo-1', 'objective' => 'Trafic', 'shops' => ['4', '5'],
+    'scope' => 'boutique', 'budgetType' => 'quotidien', 'budget' => 15, 'cap' => 0, 'spent' => 0, 'start' => $specOk['start'], 'end' => $specOk['end'], 'status' => 'En pause',
+    'radius' => 5, 'post' => null, 'dark' => true, 'spec' => $specOk]]]]]);
+$apub = socItem('ads', 'apub');
+$bud = static fn (string $act) => array_map(static fn ($a) => (int) ($a[2]['daily_budget'] ?? 0), $appelsVers('#^' . $act . '/adsets$#'));
+check('nouvelle pub créée en pause', $apub['status'] === 'En pause', (string) ($apub['reason'] ?? ''));
+check('budget par boutique : Halle 12 € (2 langues → 6 € chacune), Wavre 3 €', $bud('act_1001') === [600, 600] && $bud('act_1002') === [300], json_encode([$bud('act_1001'), $bud('act_1002')]));
+$crea4 = $appelsVers('#^act_1001/adcreatives$#')[0][2] ?? []; $crea5 = $appelsVers('#^act_1002/adcreatives$#')[0][2] ?? [];
+$spec4 = json_decode((string) ($crea4['object_story_spec'] ?? '{}'), true); $spec5 = json_decode((string) ($crea5['object_story_spec'] ?? '{}'), true);
+check('lien de chaque boutique (son webshop) et ses UTM sur la créa', ($spec4['link_data']['link'] ?? '') === 'https://webshop.atelierby.be/?shop=4'
+    && ($spec5['link_data']['link'] ?? '') === 'https://webshop.atelierby.be/?shop=5' && str_contains((string) ($crea5['url_tags'] ?? ''), 'utm_content=wavre'), json_encode([$spec4['link_data']['link'] ?? null, $crea5['url_tags'] ?? null]));
+check('visuel de la médiathèque (sans post du module) : image envoyée, hash sur la créa', ($spec5['link_data']['image_hash'] ?? '') === 'HASH1');
+check('{boutique} devient le nom de la boutique, version NL pour Halle', str_contains((string) ($spec5['link_data']['message'] ?? ''), 'à Wavre')
+    && (bool) array_filter($appelsVers('#^act_1001/adcreatives$#'), static fn ($a) => str_contains((string) $a[2]['object_story_spec'], 'gebakken in Halle')));
+$ca = $appelsVers('#^act_\d+/customaudiences$#');
+$t5 = json_decode((string) ($appelsVers('#^act_1002/adsets$#')[0][2]['targeting'] ?? '{}'), true);
+check('public « visiteurs du webshop » exclu : créé une fois par compte (pixel de la boutique), dans le ciblage', count($ca) === 2
+    && str_contains((string) $ca[0][2]['rule'], '"type":"pixel"') && isset($t5['excluded_custom_audiences'][0]['id']), json_encode([count($ca), $t5['excluded_custom_audiences'] ?? null]));
+check('heures de début et de fin de l’assistant', str_contains((string) ($appelsVers('#^act_1002/adsets$#')[0][2]['start_time'] ?? ''), 'T07:00:00'));
+$appels = [];
+socStateSave(['changes' => ['ads' => ['upsert' => [array_merge($apub, ['id' => 'apub2', 'spec' => array_merge($specOk, ['objective' => 'OUTCOME_ENGAGEMENT', 'goal' => 'CONVERSATIONS',
+    'dest' => 'MESSENGER', 'cta' => 'MESSAGE_PAGE', 'shops' => ['5'], 'budgets' => ['5' => 5]])])]]]]);
+$cta = json_decode((string) ($appelsVers('#^act_1002/adcreatives$#')[0][2]['object_story_spec'] ?? '{}'), true)['link_data']['call_to_action'] ?? [];
+check('« Envoyer un message » : la conversation Messenger (app_destination), pas une adresse', ($cta['value']['app_destination'] ?? '') === 'MESSENGER', json_encode($cta));
+check('publics : mémorisés (pas recréés à la pub suivante)', !$appelsVers('#^act_\d+/customaudiences$#'));
+socStateSave(['changes' => ['ads' => ['delete' => ['apub', 'apub2']]]]);
+
+// Estimation de Meta.
+$GLOBALS['ESTIMATIONS'] = [];
+[$code, $b] = $fr('POST', '/pub/estimation', ['spec' => $specOk]);
+check('estimation de Meta (delivery_estimate) : public cumulé, courbe lue au budget de chaque boutique (12 € et 3 € par jour, interpolée)',
+    $b['source'] === 'meta' && $b['audience'] === [18000, 34000] && $b['portee'] === (1100 + 350) * 16 && $b['resultats'] === (37 + 11) * 16
+    && count($GLOBALS['ESTIMATIONS']) === 2 && isset($GLOBALS['ESTIMATIONS'][0]['geo_locations']), json_encode($b));
+
+// Traduction NL proposée par l'IA, à relire ; une variable changée est écartée.
+$iaAvant = SocIa::$transport; $cleAvant = socSetting('anthropic_api_key');
+socSettingPut('anthropic_api_key', 'sk-test-pub', true); socSettingPut('ia_modele', 'claude-opus-9', false);
+SocIa::$transport = static fn () => [200, json_encode(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode(
+    ['message' => 'De cougnou, elke ochtend gebakken in Halle.', 'headline' => 'Kerstcougnous bestellen', 'description' => 'Afhalen vanaf 6/12'])]]])];
+[$code, $b] = $fr('POST', '/pub/traduire', ['message' => 'Le cougnou, cuit chaque matin à {boutique}.', 'headline' => 'Cougnous de Noël à commander', 'description' => 'Retrait dès le 6/12']);
+check('traduire en NL : titre et description proposés ; texte qui perd {boutique} écarté et dit', $code === 200 && $b['nl']['headline'] === 'Kerstcougnous bestellen'
+    && $b['nl']['message'] === '' && count($b['remarques']) === 1, json_encode($b));
+[$code] = $fr('POST', '/pub/traduire', []);
+check('traduire sans texte : 400', $code === 400);
+SocIa::$transport = $iaAvant; SocPubHttp::$transport = null;
+socSettingPut('anthropic_api_key', $cleAvant, true); socSettingPut('ia_modele', null, false);
+check('publics proposés : le CRM est indisponible tant que le consentement RGPD n’est pas confirmé', (bool) array_filter($fr('GET', '/pub/publics')[1]['publics'], static fn ($x) => $x['id'] === 'crm' && !empty($x['indisponible'])));
 
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);
