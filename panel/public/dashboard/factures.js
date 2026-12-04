@@ -263,6 +263,9 @@
 
   /* ── Émises ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   const FILTRES = [['tous', 'Toutes'], ['apayer', 'À payer'], ['retard', 'En retard'], ['payees', 'Payées'], ['differees', 'Différées']];
+  /** Émises : les factures des entreprises (la liste par date du panel), et une facture ouverte d'ailleurs ; un serveur
+   *  d'avant (sans resumeEntreprises) : toutes (audit fonctionnel du 04/12/2026, part 2, D6). */
+  const emisesMontrees = D => D.resumeEntreprises ? D.factures.filter(f => f.b2b || f.id === st.ouvert) : D.factures;
   const garde = (f, k) => k === 'apayer' ? !f.payee && !f.credite : k === 'retard' ? f.retard : k === 'payees' ? f.payee : k === 'differees' ? f.differee : true;
   // Une date (lot 4) : « 24/11 » ou « 24/11/2026 », la date de la facture ou son échéance.
   const jourDe = q => { const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(q); return m ? [m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : null] : null; };
@@ -321,15 +324,18 @@
     const outils = choixPeriode() + `<input class="input cai-q" type="search" id="fac-q" placeholder="N°, client, montant ou date" value="${esc(st.q)}" aria-label="Rechercher une facture"><button type="button" class="btn btn--sm btn--ghost" data-act="impayes">Impayés des entreprises</button>`;
     const [D, vide] = pret('em|' + periode(), 'les factures');
     if (!D) { return tete(outils) + vide; }
-    const F = D.factures, S = D.resume;
+    // Les factures des entreprises (emisesMontrees) ; celles des particuliers restent dans Documents et le récapitulatif du
+    // mois, dites d'une ligne sous la liste.
+    const S = D.resumeEntreprises || D.resume, P = D.resumeEntreprises ? D.particuliers : null, F = emisesMontrees(D);
     const cpt = { tous: S.n, apayer: S.aPayer, retard: S.enRetard, payees: S.payees, differees: S.differees };
     const V = F.filter(f => garde(f, st.filtre) && trouve(f));
     const res = S.n ? resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> en ${esc(fM(D.periode))} · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}${S.enRetard ? `, <span class="cai-ko">dont ${S.enRetard} en retard (${fE(S.montantEnRetard)})</span>` : ''}${S.peppolErreur ? ` · <span class="cai-ko">${S.peppolErreur} refusée${S.peppolErreur > 1 ? 's' : ''} par Peppol</span>` : ''}${S.peppolEncours ? ` · ${S.peppolEncours} en cours d’envoi` : ''}.`)
-      : resume(`Aucune facture en ${esc(fM(D.periode))}.`);
+      : resume(`Aucune facture${P && P.n ? ' d’entreprise' : ''} en ${esc(fM(D.periode))}.`);
+    const pied = P && P.n ? `<p class="cai-pied">+ ${P.n} ${pl(P.n, 'facture', 'factures')} à des particuliers (${fE(P.total)}${P.aPayer ? `, dont <span class="cai-att">${P.aPayer} à payer</span>` : ''}) : dans Documents et le récapitulatif du mois.</p>` : '';
     const filtres = S.n ? `<div class="fac-filtres">${seg('filtre', FILTRES.filter(([k]) => k === 'tous' || k === st.filtre || cpt[k] > 0).map(([k, l]) => [k, l + ' ' + cpt[k]]), st.filtre)}<span class="cai-sp"></span>${zipBouton()}${langues()}</div>` : '';
-    if (!S.n) { return tete(outils) + res; }
+    if (!S.n && !V.length) { return tete(outils) + res + pied; }
     const lignes = V.map(f => ligneFacture(f)).join('') || `<tr><td colspan="9" class="cai-plus">Aucune facture ne correspond.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete(outils) + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pied;
   }
   function ligneFacture(f) {
     const o = st.ouvert === f.id;
@@ -620,7 +626,7 @@
   function listeMontree() {
     if (st.client) { const D = st.D[(st.cVue === 'toutes' ? 'cf|' : 'imp|') + st.client.id]; return D && D.ok ? D.factures : []; }
     const D = st.D['em|' + periode()];
-    return D && D.ok ? D.factures.filter(f => garde(f, st.filtre) && trouve(f)) : [];
+    return D && D.ok ? emisesMontrees(D).filter(f => garde(f, st.filtre) && trouve(f)) : [];
   }
   /** Le ZIP des factures cochées : celui de TF Buddy, tel quel, téléchargé sous son nom (lot 4). Rien ne s'écrit. */
   function telechargerZip() {

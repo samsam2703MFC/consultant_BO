@@ -39,7 +39,10 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   POST /dashboard/caisse/{rattacher|facture|remarque|corriger|annuler|analyser|statut}
  */
 
-const CAI_PAIEMENTS = [0 => 'non payé', 1 => 'espèces', 2 => 'carte', 15 => 'webshop'];
+/** Les modes de paiement (`id_payment_type`), dans les mots de la liste. 7 : Payonic, le nom que TF Buddy lui donne dans son
+ *  rapport du jour (`payment_type_name`, vu en réel le 04/12/2026 ; décision 20 de l'audit fonctionnel) ; « autre (7) »
+ *  avant. Un numéro inconnu reste « autre (N) ». */
+const CAI_PAIEMENTS = [0 => 'non payé', 1 => 'espèces', 2 => 'carte', 7 => 'payonic', 15 => 'webshop'];
 /** Les remboursements que TF Buddy accepte (SalesCorrectionService::REFUND_PAYMENT_TYPES). */
 const CAI_REMBOURSEMENTS = [1, 2, 15];
 const CAI_DISPOSITIONS = ['WASTE', 'CUSTOMER_KEEPS_PRODUCT', 'RETURN_TO_STOCK'];
@@ -66,8 +69,8 @@ const CAI_ERREURS = [
     'IDEMPOTENCY_KEY_REUSED' => 'cette correction a déjà été enregistrée',
 ];
 /** Les codes de paiement que TF Buddy écrit dans ses instantanés (ticket, correction), sans numéro : vu en réel le
- *  04/12/2026 (RC/3/2026/5 : « PAYONIC », « CASH »). Un autre code (« PAYONIC ») garde son nom. */
-const CAI_CODES_PAIEMENT = ['CASH' => 1, 'CARD' => 2, 'WEBSHOP' => 15];
+ *  04/12/2026 (RC/3/2026/5 : « PAYONIC », « CASH »). Un autre code garde son nom. */
+const CAI_CODES_PAIEMENT = ['CASH' => 1, 'CARD' => 2, 'PAYONIC' => 7, 'WEBSHOP' => 15];
 /** Le filtre « paiement » du Contrôle, dans les mots de TF Buddy (sales_anomalies.twig, `payment_mismatch`). */
 const CAI_PAIEMENT_FILTRE = ['pm' => 'same_products_quantities_different_payment', 'mp' => 'same_products_quantities_same_payment'];
 
@@ -93,8 +96,8 @@ function caiNomPortion(string $nom, string $portion): string
 
 /**
  * Un paiement d'un instantané de TF Buddy (`payment`, `payment_snapshot.original|refund`), dit avec les mots de la liste :
- * par son numéro s'il le porte (ou celui donné), sinon par son code (« CASH » : espèces) ; un autre (« PAYONIC ») garde son
- * nom, en minuscules. → [numéro | null, libellé | '']. 04/12/2026, audit fonctionnel, part 3, différent 3. Fonction pure.
+ * par son numéro s'il le porte (ou celui donné), sinon par son code (« CASH » : espèces, « PAYONIC » : payonic) ; un autre
+ * garde son nom, en minuscules. → [numéro | null, libellé | '']. 04/12/2026, audit fonctionnel, part 3, différent 3. Fonction pure.
  */
 function caiPaiementDe($p, ?int $id = null): array
 {
@@ -156,7 +159,7 @@ function caiRanger(array $T): array
 /** Le résumé d'un jour : le nombre, le chiffre, le panier, les paiements, ce que filtrent les boutons. */
 function caiResume(array $T): array
 {
-    $p = ['espèces' => 0.0, 'carte' => 0.0, 'webshop' => 0.0, 'différé' => 0.0, 'autre' => 0.0];
+    $p = ['espèces' => 0.0, 'carte' => 0.0, 'webshop' => 0.0, 'payonic' => 0.0, 'différé' => 0.0, 'autre' => 0.0];
     $tot = 0.0;
     foreach ($T as $t) {
         $tot += $t['total'];

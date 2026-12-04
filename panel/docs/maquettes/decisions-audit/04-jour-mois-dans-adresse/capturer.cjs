@@ -6,7 +6,9 @@
  *   TMPDIR=… BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8761 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   node panel/docs/maquettes/decisions-audit/04-jour-mois-dans-adresse/capturer.cjs        (depuis la racine du dépôt)
  * Images : avant.png, apres.png (le Jour), avant-mois.png, apres-mois.png, lien-ancien.png (un lien partagé d'aujourd'hui,
- * ouvert tel quel), planche.png. */
+ * ouvert tel quel), planche.png.
+ *   node …/capturer.cjs code        après le code (04/12/2026) : le jour (le mois) choisi, l'adresse écrite par le dashboard
+ *                                   lui-même, puis la page rechargée : code.png, code-mois.png (même cadrage qu'apres.png). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8761';
@@ -78,6 +80,31 @@ async function planche(b, P, sortie) {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const p = await page(b);
   const ent = BASE + '/dashboard/index.html?shop=3&vue=rapports';
+  if (process.argv[2] === 'code') {
+    const recharger = async () => { await p.reload({ waitUntil: 'domcontentloaded' }); await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' }); await lu(p); };
+    await ouvrir(p, ent + '&rp=jour');
+    await choisir(p, 'date', JOUR);
+    console.log('choisi :', await resume(p), '·', adresse(p.url()));
+    await recharger();
+    console.log('rechargé :', await resume(p), '·', adresse(p.url()), '· champ', await p.$eval('.rpt-module [data-champ="date"]', e => e.value));
+    await avecBarre(b, await brut(p, 'code-jour'), p.url(), ['rj'], 'code.png');
+    await choisir(p, 'date', await p.$eval('.rpt-module [data-champ="date"]', e => e.max));
+    console.log('aujourd’hui rechoisi :', adresse(p.url()));
+    await p.click('.rpt-module [data-act="onglet"][data-v="mois"]'); await lu(p);
+    await choisir(p, 'mois', MOIS);
+    console.log('choisi :', await resume(p), '·', adresse(p.url()));
+    await recharger();
+    console.log('rechargé :', await resume(p), '·', adresse(p.url()));
+    await avecBarre(b, await brut(p, 'code-mois'), p.url(), ['rm'], 'code-mois.png');
+    await p.click('.rpt-module [data-act="onglet"][data-v="periode"]'); await p.waitForTimeout(500);
+    console.log('Période :', adresse(p.url()));
+    await ouvrir(p, ent + '&rp=jour&date=2026-12-01');
+    console.log('lien ancien :', await resume(p), '·', adresse(p.url()));
+    await ouvrir(p, ent + '&rp=jour&rj=2099-01-01');
+    console.log('rj à venir :', await resume(p), '·', adresse(p.url()));
+    console.log(p.err.length ? 'erreurs de page : ' + p.err.join(' | ') : 'aucune erreur de page');
+    fs.rmSync(TMP, { recursive: true, force: true }); await b.close(); return;
+  }
 
   // ── Le Jour ──
   // AVANT : le 28/11 choisi, l'adresse ne change pas ; rechargée, la page revient à aujourd'hui.

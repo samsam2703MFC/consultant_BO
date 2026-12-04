@@ -112,6 +112,13 @@ verifie('was_paid absent : non payée', !facFacture(['id' => 4])['payee']);
 $R = facResume([$f, $f2, $f3]);
 verifie('résumé : nombre, payées, à payer', $R['n'] === 3 && $R['payees'] === 1 && $R['aPayer'] === 2);
 verifie('résumé : en retard, différées, Peppol', $R['enRetard'] === 1 && $R['montantEnRetard'] === 152.4 && $R['differees'] === 1 && $R['peppolNon'] === 1 && $R['peppolErreur'] === 1);
+// Émises : les entreprises seules, comme la liste par date du panel ; les particuliers comptés à part (audit fonctionnel du
+// 04/12/2026, part 2, D6).
+$fp = facFacture(['id' => 5, 'invoice_number' => 'F5', 'invoice_value' => 12.8, 'was_paid' => 1], [], '2026-12-03');
+$fq = facFacture(['id' => 6, 'invoice_number' => 'F6', 'invoice_value' => 20], [], '2026-12-03');
+[$RE, $PA] = facEmisesEntreprises([$f, $fp, $f2, $fq, $f3]);
+verifie('Émises (D6) : le résumé des seules entreprises, les particuliers à part (nombre, montant, à payer)', !$fp['b2b'] && !$fq['b2b'] && $RE === $R
+    && $PA === ['n' => 2, 'total' => 32.8, 'aPayer' => 1], json_encode([$RE, $PA]));
 
 echo "Période, mois, date proposée, bon de commande\n";
 verifie('période : un mois', facPeriode('2026-11', '2026-12-03') === ['2026-11', '2026-11-01', '2026-11-30']);
@@ -597,6 +604,9 @@ verifie('Émises : la note de 6050 lue par sa facture, montant −6,80, Peppol',
     && $parId[6050]['corrections'][0]['peppol'] === 'envoyee', json_encode($parId[6050] ?? $em));
 verifie('Émises : 6051 (non réduite) sans note, 6052 illisible comptée', ($parId[6051]['corrections'] ?? null) === [] && ($em['notesNonLues'] ?? null) === 1, json_encode([$em['notesNonLues'] ?? null]));
 verifie('Émises : 6052 créditée (0 €), ni à payer ni en retard', $parId[6052]['credite'] && !$parId[6052]['retard'] && $em['resume']['aPayer'] === 0, json_encode($em['resume']));
+verifie('Émises (D6) : toutes les factures pour Documents ; le résumé des entreprises seules ; les particuliers comptés à part',
+    count($em['factures']) === 3 && $em['resume']['n'] === 3 && ($em['resumeEntreprises']['n'] ?? null) === 1 && $em['resumeEntreprises']['total'] === 89.2
+    && ($em['particuliers'] ?? null) === ['n' => 2, 'total' => 20.0, 'aPayer' => 0], json_encode([$em['resumeEntreprises'] ?? null, $em['particuliers'] ?? null]));
 $GLOBALS['rep']['GET /invoices/6050?with_corrections=1'] = [200, ['data' => ['invoice' => ['id' => 6050, 'id_shop' => 3], 'corrections' => [['id' => 7051, 'id_shop' => 4, 'correction_number' => 'NC-X']]]]];
 $em = facRoute('GET', '/dashboard/factures/emises');
 verifie('Émises : une note d’un autre magasin écartée', (array_column($em['factures'], null, 'id')[6050]['corrections'] ?? null) === []);
@@ -640,6 +650,7 @@ verifie('pièce sans émetteur figé : la fiche (libellé, raison, une commune)'
     && str_contains($texte($PF['html']), 'Atelier by Exemple - Gosselies') && str_contains($texte($PF['html']), 'SRL Boulangerie Exemple') && !str_contains($texte($PF['html']), '6041 Gosselies'));
 verifie('facDocPaiement : codes inconnus ou « non payé » : rien', facDocPaiement([['id_payment_type' => 0], ['id_payment_type' => 99], []], 'fr') === ''
     && facDocPaiement([['id_payment_type' => 1], ['id_payment_type' => 2]], 'en') === 'cash, card');
+verifie('facDocPaiement : Payonic (n° 7, décision 20) par son nom', facDocPaiement([['id_payment_type' => 7], ['id_payment_type' => 1]], 'nl') === 'Payonic, contant');
 
 // « Différent » 9 : l'en-tête du récapitulatif, le libellé du magasin.
 $RC = facDocRecap([facFacture($caisse, [], '2026-12-03'), $zero], $fiche, '2026-11');

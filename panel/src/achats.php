@@ -1400,13 +1400,17 @@ function achDocCommande(array $o, ?array $f, array $m): ?array
         $R[] = [$l['sku'], $l['nom'], dmQ($l['colis']) . "\u{00A0}" . $l['unite'], dmQ($l['commande']), $l['prixColis'] > 0 ? dmEur($l['prixColis']) : '—', $t > 0 ? dmEur($t) : '—'];
     }
     $statuts = ['NEW' => 'envoyée', 'IN_TRANSIT' => 'en route', 'DELIVERED' => 'reçue', 'CANCELLED' => 'annulée'];
-    $livrer = dmPartie('Livrer à', $m['nom'] ?? '', [$m['adresse'] ?? '', $m['cpVille'] ?? '', isset($m['tel']) ? 'Tél. ' . $m['tel'] : '']);
+    // « Livrer à » : le lieu du magasin, pas l'adresse de facturation, qui va dans l'encadré Facturation (décision du
+    // 04/12/2026, audit) ; sans lieu distinct (la même adresse), l'adresse comme avant.
+    $lieu = isset($m['lieu']);
+    $livrer = dmPartie('Livrer à', $m['nom'] ?? '', [$lieu ? $m['lieu'] : ($m['adresse'] ?? ''), $lieu ? ($m['lieuCp'] ?? '') : ($m['cpVille'] ?? ''), isset($m['tel']) ? 'Tél. ' . $m['tel'] : '']);
     $corps = dmParties($livrer, achDocPartieFournisseur($f, $c['fournisseur']))
         . dmRefs([['Commande', $c['cle'] !== '' ? $c['cle'] : 'n° ' . $c['id']], ['Date', dmDate($c['le'])], ['Livraison attendue', dmDate($c['attendue'])],
             ['État', $statuts[$c['statut']] ?? mb_strtolower($c['statut'])], ['Reçue le', dmDate($c['livree'])]])
         . dmTable([['Réf. fournisseur', '', 30], ['Article', '', null], ['Colis', 'num', 22], ['Colis cdés', 'num', 20], ['Prix colis HT', 'num', 26], ['Total HT', 'num', 26]], $R)
         . dmTotaux([['Total HT estimé', dmEur(round($tot, 2)), true]])
-        . dmEncadre('Facturation', [['Société', $m['raison'] ?? ''], ['TVA', $m['tva'] ?? ''], ['Peppol', $m['peppol'] ?? '']])
+        . dmEncadre('Facturation', [['Société', $m['raison'] ?? ''], ['Adresse', $lieu ? trim(($m['adresse'] ?? '') . (isset($m['cpVille']) ? ', ' . $m['cpVille'] : ''), ', ') : ''],
+            ['TVA', $m['tva'] ?? ''], ['Peppol', $m['peppol'] ?? '']])
         . dmNote('Prix HT au tarif connu de TF Buddy à la commande ; la facture du fournisseur fait foi.');
     $ref = $c['cle'] !== '' ? $c['cle'] : 'n° ' . $c['id'];
     $pied = dmPied($m, 'Bon de commande ' . $ref, 'fr');

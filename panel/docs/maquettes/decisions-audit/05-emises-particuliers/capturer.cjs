@@ -5,15 +5,25 @@
  * (`facFacture` : b2b false, Peppol null). Les « après » sont l'écran réel modifié dans la page : le code du dashboard
  * n'est pas touché.
  *   TMPDIR=… BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8762 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   node panel/docs/maquettes/decisions-audit/05-emises-particuliers/capturer.cjs        (depuis la racine du dépôt)
+ *   node panel/docs/maquettes/decisions-audit/05-emises-particuliers/capturer.cjs [code]   (depuis la racine du dépôt)
  * Images : avant.png (entreprises et particuliers mêlés), apres-A.png (les entreprises seules, comme la vue « par date »
- * du panel), apres-B.png (un choix Entreprises · Particuliers · Tous), planche.png. */
+ * du panel), apres-B.png (un choix Entreprises · Particuliers · Tous), planche.png : sur le code d'avant le 04/12/2026.
+ * Avec « code » : code.png, l'écran réel une fois l'option A codée ; le résumé de la réponse est refait par le vrai code du
+ * serveur (facResume, facEmisesEntreprises de factures.php, par `php`) sur la liste complétée des trois particuliers. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8762';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
 const CADRE = { x: 250, y: 180, width: 1190, height: 520 };
+const RACINE = path.resolve(__dirname, '../../../../..');
+/** Les résumés de la réponse d'Émises, refaits par le code du serveur (factures.php) sur la liste donnée. */
+function serveur(F) {
+  const php = 'foreach (["clients_panel", "achats", "caisse", "factures"] as $f) { require $argv[1] . "/panel/src/$f.php"; }'
+    + ' $F = json_decode(stream_get_contents(STDIN), true); [$e, $p] = facEmisesEntreprises($F);'
+    + ' echo json_encode(["resume" => facResume($F), "resumeEntreprises" => $e, "particuliers" => $p], JSON_UNESCAPED_UNICODE);';
+  return JSON.parse(execFileSync('php', ['-r', php, RACINE], { input: JSON.stringify(F) }).toString());
+}
 
 // Trois factures de particuliers, FICTIVES, dans la forme de facFacture (factures.php) : payées en caisse, sans TVA.
 const MOIS = new Date().toISOString().slice(0, 7);
@@ -35,7 +45,8 @@ async function page(b, avecParticuliers) {
     if (pa === '/dashboard/factures/emises' && avecParticuliers) {
       const rep = await r.fetch(), d = await rep.json();
       d.factures = d.factures.concat(PART).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.id - a.id);
-      d.resume.n += PART.length; d.resume.total = Math.round((d.resume.total + SOMME) * 100) / 100; d.resume.payees += PART.length;
+      if (d.resumeEntreprises) { Object.assign(d, serveur(d.factures)); }   // le serveur codé : ses trois résumés
+      else { d.resume.n += PART.length; d.resume.total = Math.round((d.resume.total + SOMME) * 100) / 100; d.resume.payees += PART.length; }
       return r.fulfill({ status: 200, json: d });
     }
     return r.continue();
@@ -72,6 +83,13 @@ async function planche(b, r, sortie) {
 
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'] });
+  if (process.argv[2] === 'code') {
+    // L'option A codée : les mêmes trois particuliers dans la réponse, l'écran réel.
+    const p = await page(b, true);
+    await photo(p, 'code');
+    console.log(p.err.length ? 'erreurs de page : ' + p.err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Avant : le mois mêle les factures des entreprises et celles des particuliers (payées en caisse, sans Peppol).
   let p = await page(b, true);

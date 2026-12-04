@@ -427,5 +427,65 @@ verifie('route inconnue : 404', isset(rptRoute('GET', '/dashboard/rapports/annee
 verifie('rien ne s’écrit', isset(rptRoute('POST', '/dashboard/rapports/objectifs')['error']) && http_response_code() === 404);
 verifie('hors des rapports : rien', rptRoute('GET', '/dashboard/factures/compte') === null);
 
+// Décision 04 de l'audit du 04/12/2026 (`docs/maquettes/decisions-audit/04-…`) : le jour et le mois choisis gardés dans
+// l'adresse (?rj=, ?rm=, dashboard.js). Le vrai rapports.js, joué par node (window, document et le client de
+// tfb-magasin.js simulés ; une lecture ne répond jamais, l'écran reste « en lecture ») : le jour ou le mois donné au montage
+// est celui lu ; un jour ou un mois à venir est ignoré ; `onChoix` reçoit le choix de l'onglet ouvert, rien pour aujourd'hui.
+echo "Le jour et le mois dans l'adresse (décision 04)\n";
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('node est là', $node !== '');
+if ($node !== '') {
+    $h = tempnam(sys_get_temp_dir(), 'rpt04') . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm'), SRC = fs.readFileSync(process.argv[2], 'utf8');
+/** Un montage dans un contexte neuf (l'état du module est le sien) : [lectures, choix reçus, l'écouteur « change »]. */
+function monte(o) {
+  const lus = [], choix = [], ec = {};
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const el = () => ({ className: '', innerHTML: '', addEventListener(t, f) { ec[t] = f; }, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; } });
+  const window = { DashTfb: { esc, client: () => ({ entetes: () => Promise.resolve({}), LIEN: '', BOUTON: '', maj() {}, connecter() {},
+    attente: t => `<div class="cai-vide card">${esc(t)}</div>`, refus: t => `<p>${esc(t)}</p>`,
+    get: (p, prm) => { lus.push([p, Object.assign({}, prm)]); return new Promise(() => {}); } }) } };
+  const ctx = { window, document: { createElement: el, activeElement: null, body: el() }, URLSearchParams, setTimeout, clearTimeout, Promise, Date, Intl, console };
+  vm.runInNewContext(SRC, ctx);
+  window.DashRapports.racine('3', Object.assign({ apiBase: '/api', onChoix: c => choix.push(c) }, o));
+  return { lus, choix, ec, dernier: () => choix[choix.length - 1] };
+}
+const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const out = { auj: aujourdhui };
+let m = monte({ onglet: 'jour', intention: { date: '2026-11-28' } });
+out.jour = { lus: m.lus, choix: m.dernier() };
+m.ec.change({ type: 'change', target: { dataset: { champ: 'date' }, value: '2026-11-20' } });
+out.change = m.dernier();
+m.ec.change({ type: 'change', target: { dataset: { champ: 'date' }, value: aujourdhui } });
+out.retour = m.dernier();
+m = monte({ onglet: 'jour', intention: { date: '2099-01-01' } });
+out.avenir = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'mois', intention: { mois: '2026-10' } });
+out.mois = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'mois', intention: { mois: '2099-01' } });
+out.moisAvenir = { lus: m.lus, choix: m.dernier() };
+m = monte({ onglet: 'periode', intention: { mois: '2026-10' } });
+out.periode = m.dernier();
+process.stdout.write(JSON.stringify(out));
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg(__DIR__ . '/../public/dashboard/rapports.js') . ' 2>&1'), true);
+    @unlink($h);
+    verifie('le harnais a tourné', is_array($r), 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : [];
+    $lu = fn (array $x) => $x['lus'][0] ?? null;
+    verifie('rj=2026-11-28 : le Jour lit le 28/11', $lu($r['jour'] ?? []) === ['/dashboard/rapports/jour', ['date' => '2026-11-28']], json_encode($r['jour'] ?? null));
+    verifie('… et le redit à l’adresse (rj, pas de rm)', ($r['jour']['choix'] ?? null) === ['rj' => '2026-11-28', 'rm' => null]);
+    verifie('un autre jour choisi : rj suit', ($r['change'] ?? null) === ['rj' => '2026-11-20', 'rm' => null], json_encode($r['change'] ?? null));
+    verifie('aujourd’hui choisi : plus de rj', ($r['retour'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['retour'] ?? null));
+    verifie('un jour à venir : ignoré, aujourd’hui lu, rien à l’adresse', $lu($r['avenir'] ?? []) === ['/dashboard/rapports/jour', ['date' => $r['auj'] ?? '']]
+        && ($r['avenir']['choix'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['avenir'] ?? null));
+    verifie('rm=2026-10 : le Mois lit octobre et le redit (rm)', $lu($r['mois'] ?? []) === ['/dashboard/rapports/mois', ['mois' => '2026-10']]
+        && ($r['mois']['choix'] ?? null) === ['rj' => null, 'rm' => '2026-10'], json_encode($r['mois'] ?? null));
+    verifie('un mois à venir : ignoré, le mois en cours lu', $lu($r['moisAvenir'] ?? []) === ['/dashboard/rapports/mois', ['mois' => substr((string) ($r['auj'] ?? ''), 0, 7)]]
+        && ($r['moisAvenir']['choix'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['moisAvenir'] ?? null));
+    verifie('Période : ni rj ni rm', ($r['periode'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['periode'] ?? null));
+}
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

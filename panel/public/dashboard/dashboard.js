@@ -11026,8 +11026,31 @@
     if (!m) { return 'Choisir le produit'; }
     if (!rcLivraison(F, R)) { return rcLivraisons(F, m).length ? 'Choisir la livraison' : 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
     if (!rcQte(R)) { return 'Indiquer combien'; }
+    const P = rcPlafond(F, R);
+    if (P && rcQte(R) > P.plafond + 1e-9) { return 'Au plus ' + rcQ2(P.plafond) + (P.unite ? ' ' + esc(P.unite) : ''); }
     if (!R.motif) { return 'Choisir le problème'; }
     return '';
+  }
+  /** Ce qu'on peut réclamer de ce produit sur cette livraison, avant l'envoi (décision du 04/12/2026, audit part 6, D7 : le
+   * panel TF Buddy affiche « (max. X l) ») : GET /fournisseurs/reclamation/plafond, la lecture même du refus du serveur
+   * (rcLigneLivree), une fois par livraison et par produit. Rien tant que le produit et la livraison ne sont pas choisis. */
+  function rcPlafond(F, R) {
+    const m = F ? rcMatiere(F, R) : null, l = m ? rcLivraison(F, R) : null;
+    if (!m || !l) { return null; }
+    const cle = 'rcp|' + S.shop + '|' + l.id + '|' + m.id;
+    if (!S.aux[cle] && !S.err[cle]) { lireAux(cle, '/fournisseurs/reclamation/plafond?' + new URLSearchParams({ shop: S.shop, livraison: l.id, matiere: m.id }).toString()); }
+    const P = S.aux[cle];
+    return P && P.ok && P.plafond != null ? P : null;
+  }
+  const rcQ2 = n => nf(n, n % 1 ? 2 : 0);
+  /** « au plus 24 l, le livré (2 colis de 12 l) » en gris ; au-delà, en bordeaux. */
+  function rcMaxTexte(F, R) {
+    const P = rcPlafond(F, R); if (!P) { return ''; }
+    const m = rcMatiere(F, R), u = P.unite || (m && m.unite) || '', us = u ? ' ' + esc(u) : '', q = rcQte(R);
+    const colis = P.colis > 0 ? ` (${rcQ2(P.colis)} colis de ${rcQ2(P.taille)}${us})` : '';
+    return q != null && q > P.plafond + 1e-9
+      ? `<span class="ko">Au plus ${rcQ2(P.plafond)}${us} : la quantité ${P.livre ? 'livrée' : 'commandée'}${colis}.</span>`
+      : `au plus ${rcQ2(P.plafond)}${us}, ${P.livre ? 'le livré' : 'le commandé'}${colis}`;
   }
   function rcValeur(F, R) {
     const m = F ? rcMatiere(F, R) : null, q = rcQte(R);
@@ -11110,7 +11133,7 @@
     h += '</div>';
     // 3. Combien.
     const mu = F ? rcMatiere(F, R) : null;
-    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div></div>`;
+    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
     // 4. Le problème.
     const motifs = F && F.motifs && F.motifs.length ? F.motifs : Object.keys(RC_MOTIFS).map(k => ({ code: k, nom: RC_MOTIFS[k] }));
     h += `<div class="rc-champ"><label>Le problème</label><div class="rc-puces">${motifs.map(x => `<button data-rcmotif="${esc(x.code)}" class="${R.motif === x.code ? 'on' : ''}">${esc(RC_MOTIFS[x.code] || x.nom)}</button>`).join('')}</div></div>`;
@@ -11159,6 +11182,7 @@
   function rcMajEnvoi() {
     const R = rcForm(), F = rcRefs();
     const v = document.getElementById('rc-valeur'); if (v) { v.innerHTML = rcValeur(F, R); }
+    const x = document.getElementById('rc-max'); if (x) { x.innerHTML = F ? rcMaxTexte(F, R) : ''; }
     const b = document.getElementById('rc-envoyer'); if (b) { b.outerHTML = rcBoutonEnvoi(F, R); }
   }
 

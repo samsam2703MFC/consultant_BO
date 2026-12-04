@@ -5,9 +5,10 @@
  * TF Buddy simulé du banc, pour lire les corps que le cockpit envoie (banc-clients-ecrit.json, dans le TMPDIR du banc) ;
  * le « après » est l'écran réel modifié dans la page : le code du dashboard n'est pas touché.
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8762 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   BANC_TMP=<le même dossier> node panel/docs/maquettes/decisions-audit/07-delai-paiement/capturer.cjs   (depuis la racine du dépôt)
+ *   BANC_TMP=<le même dossier> node panel/docs/maquettes/decisions-audit/07-delai-paiement/capturer.cjs [code]   (depuis la racine du dépôt)
  * Images : avant.png (le délai modifiable), apres.png (le délai lu, comme le panel), requete-avant.png (le délai 14 → 30 :
- * ce qui part), requete-apres.png (la remise 5 → 7 : ce qui part, le délai ne part plus), planche.png. */
+ * ce qui part), requete-apres.png (la remise 5 → 7 : ce qui part, le délai ne part plus), planche.png : sur le code d'avant
+ * le 04/12/2026. Avec « code » : code.png, la fenêtre réelle une fois codée, et ce qui part quand la remise change. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8762', TMP = process.env.BANC_TMP || os.tmpdir();
@@ -78,6 +79,19 @@ async function planche(b, r, sortie) {
   await fetch(BASE + '/banc/clients-raz');
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [];
+  if (process.argv[2] === 'code') {
+    const p = await page(b);
+    const bx = await p.$eval('.pcl-fen .confirm__box', e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+    const y = Math.max(0, Math.floor(bx.y - 16));
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(OUT, 'code.png'), clip: { x: Math.max(0, Math.floor(bx.x - 16)), y, width: Math.ceil(bx.width + 32), height: Math.min(940 - y, Math.ceil(bx.height + 32)) } }); console.log('✓ code');
+    console.log('un champ délai :', await p.$$eval('.pcl-fen input[data-f="delai"]', L => L.length));
+    await p.fill('.pcl-fen input[data-f="remise"]', '7');
+    const e = await enregistrer(p);
+    console.log('la remise 5 → 7 :', e.statut, JSON.stringify(e.ecrits));
+    console.log(p.err.length ? 'erreurs de page : ' + p.err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Avant : « Données de base », le délai modifiable sous « Conditions ».
   let p = await page(b);

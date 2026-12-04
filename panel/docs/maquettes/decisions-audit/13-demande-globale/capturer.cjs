@@ -5,9 +5,11 @@
  *   B — Nouvelle commande gardée par fournisseur, « dont N commandes clients » sous le besoin (order_by_client).
  * Servir le banc (depuis la racine du dépôt), puis lancer :
  *   TMPDIR=<dossier temporaire> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8764 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   BANC=http://127.0.0.1:8764 node panel/docs/maquettes/decisions-audit/13-demande-globale/capturer.cjs */
+ *   BANC=http://127.0.0.1:8764 node panel/docs/maquettes/decisions-audit/13-demande-globale/capturer.cjs
+ * Avec `CODE=1`, seulement `code.png` : l'option B telle qu'elle est codée (le banc rend `order_by_client` pour le beurre et
+ * les œufs depuis le 04/12/2026), au même cadrage. Sans `CODE`, `avant.png` montre l'écran codé lui aussi. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
-const fs = require('fs'), path = require('path'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8764';
+const fs = require('fs'), path = require('path'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8764', CODE = !!process.env.CODE;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
 
@@ -43,6 +45,7 @@ async function planche(ctx, nom, titre, pied, imgs) {
   await lu(); await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' });
   await p.click('.ach-module [data-act="onglet"][data-v="nouvelle"]'); await lu();
   await p.waitForSelector('.ach-module [data-act="nv-commander"]', { timeout: 60000 });
+  if (CODE) { await photo('code'); console.log(err.length ? 'erreurs : ' + err.join(' | ') : 'aucune erreur de page'); await b.close(); return; }
   await photo('avant');
 
   /* B : la même page, « dont N commandes clients » sous le besoin, en gris (order_by_client de stock-minimum-items). */

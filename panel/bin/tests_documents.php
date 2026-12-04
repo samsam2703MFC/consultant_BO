@@ -59,7 +59,8 @@ $m = dmMagasinDe($fiche);
 verifie('raison sociale, nom, adresse, CP ville', $m['raison'] === 'SRL Boulangerie Exemple' && $m['nom'] === 'Atelier By Exemple - Gosselies' && $m['adresse'] === 'rue de l’Exemple 12' && $m['cpVille'] === '6041 Gosselies');
 verifie('TVA reconstituée, IBAN par 4, BIC en capitales', $m['tva'] === 'BE0000000097' && $m['iban'] === 'BE00 0000 0000 0000' && $m['bic'] === 'GEBABEBB');
 verifie('ni mot de passe, ni identifiant, ni champ vide', !str_contains(json_encode($m), 'LEURRE') && !str_contains(json_encode($m), 'x@y.test') && !isset($m['peppol']));
-verifie('seules les clés de la liste blanche', array_diff(array_keys($m), ['nom', 'raison', 'adresse', 'cpVille', 'tva', 'iban', 'bic', 'tel', 'peppol']) === []);
+verifie('seules les clés de la liste blanche', array_diff(array_keys($m), ['nom', 'raison', 'adresse', 'cpVille', 'lieu', 'lieuCp', 'tva', 'iban', 'bic', 'tel', 'peppol']) === []);
+verifie('sans adresse de facturation : pas de lieu à part (l’adresse est la rue)', !isset($m['lieu']) && !isset($m['lieuCp']));
 verifie('une fiche vide : rien', dmMagasinDe([]) === []);
 verifie('nom court', dmCourt($m) === 'Gosselies');
 
@@ -75,7 +76,8 @@ $mr = dmMagasinDe($reel);
 verifie('nom : le libellé du magasin, pas le titulaire', $mr['nom'] === 'Atelier by Max & Sandra - Gosselies' && !str_contains(json_encode($mr, JSON_UNESCAPED_UNICODE), 'Prénom'), json_encode($mr, JSON_UNESCAPED_UNICODE));
 verifie('nom court : la ville (Objectifs, Analyse, noms de fichier)', dmCourt($mr) === 'Gosselies');
 verifie('adresse avec un code postal : pas de « CP ville » en plus (une seule commune)', $mr['adresse'] === 'rue de l’Exemple 12, 6041 Charleroi' && !isset($mr['cpVille']));
-verifie('ni le mot de passe, ni la banque hors IBAN/BIC, ni le reste', !preg_match('/LEURRE|compta@|magasin@|royalt/', json_encode($mr)) && array_diff(array_keys($mr), ['nom', 'raison', 'adresse', 'cpVille', 'tva', 'iban', 'bic', 'tel', 'peppol']) === []);
+verifie('ni le mot de passe, ni la banque hors IBAN/BIC, ni le reste', !preg_match('/LEURRE|compta@|magasin@|royalt/', json_encode($mr)) && array_diff(array_keys($mr), ['nom', 'raison', 'adresse', 'cpVille', 'lieu', 'lieuCp', 'tva', 'iban', 'bic', 'tel', 'peppol']) === []);
+verifie('adresse de facturation distincte : le lieu du magasin à part (rue, n°, CP ville)', $mr['lieu'] === 'rue de l’Exemple 12' && $mr['lieuCp'] === '6041 Gosselies', json_encode($mr, JSON_UNESCAPED_UNICODE));
 verifie('un autre code postal dans l’adresse : pas de « CP ville » non plus', !isset(dmMagasinDe(['billing_address' => 'Grote Markt 1, 1500 Halle', 'zip' => '1501', 'city' => 'Buizingen'])['cpVille']));
 verifie('sans libellé : le titulaire (comme avant)', dmMagasinDe(['name' => 'Atelier Exemple'])['nom'] === 'Atelier Exemple');
 $em = $texte(dmEmetteur($mr, 'fr'));
@@ -87,8 +89,15 @@ verifie('récapitulatif : « Novembre 2026 · <libellé> »', str_contains($Rr['
 $Br = achDocCommande(['id' => 501, 'id_shop' => 3, 'order_key' => 'K', 'id_supplier' => 11, 'supplier_name' => 'F', 'order_date' => '2026-12-01 09:12:00', 'status' => 'IN_TRANSIT',
     'products' => [['line_key' => 'L1', 'id_material' => 211, 'material_name' => 'Beurre', 'unit_name' => 'kg', 'pack_size_in_base_unit' => 10, 'pack_price_net' => 89.0, 'ordered_qty' => 1]]], null, $mr);
 $tBr = $Br ? $texte($Br['html']) : '';
-verifie('Achats (bon de commande) : le libellé, une commune, rien de la fiche hors liste', str_contains($tBr, 'Atelier by Max & Sandra - Gosselies') && !str_contains($tBr, '6041 Gosselies')
+// « Livrer à » : le lieu du magasin ; l'adresse de facturation dans l'encadré Facturation (décision du 04/12/2026, audit :
+// le bon imprimait l'adresse de facturation comme lieu de livraison). Une commune par bloc.
+$livrerBr = preg_match('#<table class="parties"[^>]*><tr><td>(.*?)</td>#s', $Br['html'] ?? '', $x) ? $texte($x[1]) : '';
+$factBr = preg_match('#<div class="box"><div class="lab">Facturation</div>(.*?)</div>#s', $Br['html'] ?? '', $y) ? $texte($y[1]) : '';
+verifie('Achats (bon de commande) : le libellé, rien de la fiche hors liste', str_contains($tBr, 'Atelier by Max & Sandra - Gosselies')
     && !str_contains($tBr, 'Prénom') && !str_contains($Br['html'] ?? '', 'LEURRE'), $tBr);
+verifie('bon de commande : « Livrer à » le lieu du magasin, pas l’adresse de facturation', str_contains($livrerBr, 'rue de l’Exemple 12') && str_contains($livrerBr, '6041 Gosselies')
+    && !str_contains($livrerBr, 'Charleroi') && str_contains($livrerBr, 'Tél. +32 71 00 00 00'), $livrerBr);
+verifie('bon de commande : l’adresse de facturation dans l’encadré Facturation', str_contains($factBr, 'rue de l’Exemple 12, 6041 Charleroi') && str_contains($factBr, 'SRL Boulangerie Exemple'), $factBr);
 
 echo "Formats\n";
 verifie('montant « 1 234,50 € »', preg_replace('/\s/u', ' ', dmEur(1234.5)) === '1 234,50 €', dmEur(1234.5));

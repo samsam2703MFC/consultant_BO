@@ -5,9 +5,11 @@
  * Facture FICTIVE du banc (n° 112, RB-202611-0003). Les captures sont cadrées sur le haut de l'aperçu.
  * Servir le banc (depuis la racine du dépôt), puis lancer :
  *   TMPDIR=<dossier temporaire> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8764 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   BANC=http://127.0.0.1:8764 node panel/docs/maquettes/decisions-audit/16-nom-pdf-redevances/capturer.cjs */
+ *   BANC=http://127.0.0.1:8764 node panel/docs/maquettes/decisions-audit/16-nom-pdf-redevances/capturer.cjs
+ * Avec `CODE=1`, seulement `code.png` : le nom tel que le code le donne (option B), au même cadrage. Sans `CODE`, après le
+ * code du 04/12/2026, `avant.png` montrerait le nouveau nom : il a été fait avant. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
-const fs = require('fs'), path = require('path'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8764';
+const fs = require('fs'), path = require('path'), OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8764', CODE = !!process.env.CODE;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
 const CADRE = { x: 230, y: 24, width: 980, height: 135 };
@@ -53,6 +55,7 @@ async function planche(ctx, nom, titre, pied, imgs) {
     await p.waitForTimeout(200); await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: CADRE }); console.log('✓', nom);
   };
   const lu = await p.evaluate(() => document.querySelector('#db-doc .doc-t span').textContent);
+  if (CODE) { await nommer('code', lu); await b.close(); return; }
   await nommer('avant', lu);
   await nommer('apres-A', 'royalty_invoice_112.pdf');
   await nommer('apres-B', 'Redevances_RB-202611-0003.pdf');

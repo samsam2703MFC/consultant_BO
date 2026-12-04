@@ -158,7 +158,8 @@
     const cpt = { tous: S.n, pro: T.filter(t => t.client && t.client.pro).length, part: T.filter(t => t.client && !t.client.pro).length, facturer: S.aFacturer, differes: S.differes, remises: S.remises, corriges: S.corriges };
     const V = T.filter(t => garde(t, st.filtre) && trouveTicket(t));
     const vus = st.plus || st.q ? V : V.slice(0, PAS);
-    const P = S.paiements, parts = [['espèces', P['espèces']], ['carte', P.carte], ['webshop', P.webshop], ['différé', P['différé']], ['non payé ou autre', P.autre]].filter(x => x[1] > 0);
+    // Payonic (n° 7, décision 20 de l'audit du 04/12/2026) : sa part, après le webshop ; « non payé ou autre » avant.
+    const P = S.paiements, parts = [['espèces', P['espèces']], ['carte', P.carte], ['webshop', P.webshop], ['payonic', P.payonic], ['différé', P['différé']], ['non payé ou autre', P.autre]].filter(x => x[1] > 0);
     const res = S.n ? resume(`<b>${S.n} ${pl(S.n, 'ticket', 'tickets')}</b> · ${fE(S.total)} TTC · panier moyen ${fE(S.panier)}${parts.length ? ' · ' + parts.map(x => x[0] + ' ' + fE(x[1])).join(', ') : ''}.${S.corriges ? ` <span class="cai-bleu">${S.corriges} ${pl(S.corriges, 'ticket corrigé', 'tickets corrigés')}.</span>` : ''}`)
       : resume(`Aucun ticket le ${fJ(st.jour)}.`);
     const corps = vus.map(t => ligneTicket(t, t.id === st.ouvert)).join('')

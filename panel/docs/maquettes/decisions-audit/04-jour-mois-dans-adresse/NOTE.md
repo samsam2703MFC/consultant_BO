@@ -1,5 +1,7 @@
 # 04 · Rapports : le jour et le mois choisis gardés au rechargement (audit du 04/12/2026, part 1, point 15)
 
+**Fait le 04/12/2026 : `rj` / `rm`** (`panel/public/dashboard/dashboard.js:30-33`, `:45`, `:369-370`, `:8148-8152` ; `rapports.js:443-451`, `:496`, `:511-512`) ; test `panel/bin/tests_rapports.php:430` ; `code.png`, `code-mois.png` (`node capturer.cjs code` : choisi, puis rechargé). Vérifié au banc : hors de Rapports `rj` s'efface, au retour il revient ; `rj` à venir ignoré.
+
 **La question.** Dans Rapports, seul l'onglet est dans l'adresse (`rp`, `panel/public/dashboard/dashboard.js:363`) : un jour ou un mois choisi se perd au rechargement (F5) ou dans un lien envoyé. Faut-il les y écrire ?
 
 **Vérifié au banc** (`planche.png`). Le 28/11 choisi, l'adresse reste `…&rp=jour&date=2026-12-04` ; rechargée, la page revient au 4 décembre. Octobre choisi, rechargée : décembre. Le `date=` de l'adresse est celui du dashboard entier (Ma journée, Opérationnel…), que Rapports ne lit pas : `…&rp=jour&date=2026-12-01` s'ouvre sur aujourd'hui.

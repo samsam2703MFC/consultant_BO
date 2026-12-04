@@ -94,7 +94,14 @@ verifie('résumé : nombre, chiffre, panier', $S['n'] === 4 && abs($S['total'] -
 verifie('résumé : les paiements', $S['paiements']['espèces'] === 4.1 && $S['paiements']['carte'] === 9.5 && $S['paiements']['différé'] === 36.4 && $S['paiements']['webshop'] === 20.0);
 verifie('résumé : à facturer ne compte pas le facturé', $S['aFacturer'] === 1 && $S['clients'] === 2 && $S['differes'] === 1 && $S['remises'] === 1 && $S['corriges'] === 2);
 verifie('résumé d’un jour vide', caiResume([])['n'] === 0 && caiResume([])['panier'] === null);
-verifie('un mode de paiement inconnu', caiPaiement(7) === 'autre (7)' && caiPaiement(null) === '—');
+verifie('un mode de paiement inconnu', caiPaiement(9) === 'autre (9)' && caiPaiement(null) === '—');
+// Décision 20 de l'audit fonctionnel du 04/12/2026 : le n° 7 est Payonic (le rapport du jour de TF Buddy, payment_type_name),
+// sur la ligne et au résumé, sa part à lui ; « autre (7) » avant.
+$Tp = caiRanger(array_map('caiTicket', [['id' => 20, 'insert_time' => '2026-12-02 09:53:00', 'total_gross_amount_after_discount' => 3.7, 'id_payment_type' => 7],
+    ['id' => 21, 'insert_time' => '2026-12-02 09:56:00', 'total_gross_amount_after_discount' => 11, 'id_payment_type' => 7], ['id' => 22, 'insert_time' => '2026-12-02 10:01:00', 'total_gross_amount_after_discount' => 2, 'id_payment_type' => 9]]));
+$Sp = caiResume($Tp);
+verifie('décision 20 : Payonic (n° 7) nommé, compté à part ; un n° inconnu reste « autre »', $Tp[0]['paiement'] === 'payonic' && $Tp[0]['idPaiement'] === 7
+    && $Sp['paiements']['payonic'] === 14.7 && $Sp['paiements']['autre'] === 2.0 && array_keys($Sp['paiements']) === ['espèces', 'carte', 'webshop', 'payonic', 'différé', 'autre'], json_encode($Sp['paiements'], JSON_UNESCAPED_UNICODE));
 $l = caiLigne(['product_name' => 'Club', 'product_portion_label' => 'grand', 'unit_gross_price' => 6.2, 'quantity' => 2, 'item_discount_value' => 0.4, 'total_gross_value_after_discount' => 12]);
 verifie('une ligne de ticket, sa portion', $l === ['nom' => 'Club · grand', 'q' => 2.0, 'pu' => 6.2, 'remise' => 0.4, 'total' => 12.0]);
 
@@ -257,7 +264,7 @@ verifie('confort 2 : dans ce qui reste à rendre aussi', $Ep['lignes'][0]['nom']
 // Différent 3 : le paiement dans les mots de la liste, par son numéro ou son code ; un autre garde son nom.
 verifie('différent 3 : CASH, CARD, WEBSHOP en mots', caiPaiementDe(['name' => 'CASH']) === [1, 'espèces'] && caiPaiementDe(['name' => 'CARD']) === [2, 'carte'] && caiPaiementDe(['code' => 'WEBSHOP', 'name' => 'Webshop']) === [15, 'webshop']);
 verifie('différent 3 : le numéro donné l’emporte sur le nom', caiPaiementDe(['name' => 'CARD'], 1) === [1, 'espèces'] && caiPaiementDe(null, 2) === [2, 'carte']);
-verifie('différent 3 : un mode inconnu garde son nom, en minuscules', caiPaiementDe(['name' => 'PAYONIC']) === [null, 'payonic'] && caiPaiementDe(null) === [null, '']);
+verifie('différent 3 : un mode inconnu garde son nom, en minuscules ; PAYONIC est le n° 7 (décision 20)', caiPaiementDe(['name' => 'SUMUP']) === [null, 'sumup'] && caiPaiementDe(['name' => 'PAYONIC']) === [7, 'payonic'] && caiPaiementDe(null) === [null, '']);
 $d3 = caiCorrectionDetail(['header' => ['id' => 6, 'status' => 'SETTLED'], 'id_refund_payment_type' => 1, 'payment_snapshot' => ['original' => ['name' => 'CARD'], 'refund' => ['name' => 'CASH']]]);
 verifie('différent 3 : le détail dit « carte » et « espèces »', $d3['payeEn'] === 'carte' && $d3['rendu'] === 'espèces', json_encode($d3, JSON_UNESCAPED_UNICODE));
 // Différent 3 : le PDF composé porte l'employé, ce que devient le produit, la TVA et le HT de chaque ligne.

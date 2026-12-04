@@ -252,6 +252,31 @@ function ep_reclamation_refs(): array
     return rcRefsMagasin((int) ($_GET['shop'] ?? 0));
 }
 
+/**
+ * GET /fournisseurs/reclamation/plafond?shop=&livraison=&matiere= — ce qu'on peut réclamer d'une matière sur une livraison,
+ * avant l'envoi (décision du 04/12/2026, audit part 6, D7 : le panel TF Buddy affiche « (max. X l) », from_order.twig:64) :
+ * la même lecture que le refus du serveur (rcLigneLivree, `/deliveries/{id}?include=products`). Lecture seule.
+ * → {ok, plafond, unite, colis, taille, livre} ; ou {error} (404 / 422 / 502).
+ */
+function ep_reclamation_plafond(): array
+{
+    $shop = (int) ($_GET['shop'] ?? 0); $liv = (int) ($_GET['livraison'] ?? 0); $mat = (int) ($_GET['matiere'] ?? 0);
+    if ($shop <= 0 || $liv <= 0 || $mat <= 0) { http_response_code(400); return ['error' => 'magasin, livraison et matière attendus']; }
+    $r = rcLigneLivree($shop, $liv, $mat);
+    if (isset($r['error'])) { http_response_code((int) $r['code']); return ['error' => $r['error']]; }
+    return rcPlafondDe($r);
+}
+
+/** Le plafond dit à l'écran, tiré de rcLigneLivree : la quantité, l'unité de la ligne, les colis (livrés, sinon commandés). */
+function rcPlafondDe(array $r): array
+{
+    $p = (array) ($r['ligne'] ?? []);
+    $livre = (float) ($p['delivered_pack_qty'] ?? 0);
+    $t = (float) ($p['pack_size_in_base_unit'] ?? 1);
+    return ['ok' => true, 'plafond' => (float) $r['plafond'], 'unite' => is_scalar($p['unit_name'] ?? null) ? (string) $p['unit_name'] : '',
+        'colis' => $livre > 0 ? $livre : (float) ($p['ordered_pack_qty'] ?? 0), 'taille' => $t > 0 ? $t : 1.0, 'livre' => $livre > 0];
+}
+
 /** Les références réclamables d'un magasin : motifs, matières par fournisseur avec leur SKU (connectées, puis reliées par le
  * catalogue du fournisseur, 03/12/2026), livraisons. */
 function rcRefsMagasin(int $shop): array

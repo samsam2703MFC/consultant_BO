@@ -102,6 +102,11 @@ final class PanelApi
     {
         $ch = curl_init($url);
         $headers = ['Accept: application/json'];
+        // Une lecture demande les messages de TF Buddy en français (décision 02 de l'audit du 04/12/2026,
+        // panel/docs/maquettes/decisions-audit/02-…) : sans en-tête, ils sont en polonais (« Token nieprawidłowy », que le
+        // dashboard montre en clair, `pclMotif`) ; les données, les codes et les PDF ne changent pas. Les écritures restent
+        // sans en-tête (effet inconnu : la langue d'un e-mail, d'un PDF envoyé), comme une adresse qui dit sa langue.
+        if (strtoupper($method) === 'GET' && $body === null && !preg_match('/[?&](lang|language|locale)=/i', $url)) { $headers[] = 'Accept-Language: fr'; }
         if ($body !== null)  { $headers[] = 'Content-Type: application/json'; }
         if ($token !== null) { $headers[] = 'Authorization: Bearer ' . $token; }
         curl_setopt_array($ch, [

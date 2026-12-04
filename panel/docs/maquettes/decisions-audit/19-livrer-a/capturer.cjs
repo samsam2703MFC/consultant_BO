@@ -7,7 +7,8 @@
  *   avant : le code d'avant la décision (le « Livrer à » sur l'adresse de facturation) ;
  *   apres : la maquette, la même page retouchée (le lieu du magasin dans « Livrer à », l'adresse de facturation dans
  *           l'encadré Facturation) ; rien n'est codé ;
- *   CODE=1 : `code.png`, la page telle que le code la rend maintenant, au même cadrage.
+ *   CODE=1 : `code.png`, la page telle que le code la rend maintenant, au même cadrage (fait le 04/12/2026 ; depuis,
+ *            sans CODE, `avant.png` montrerait elle aussi le code nouveau : il a été fait avant).
  * Lancer depuis la racine du dépôt :
  *   node panel/docs/maquettes/decisions-audit/19-livrer-a/capturer.cjs        (puis CODE=1 node … pour code.png) */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }

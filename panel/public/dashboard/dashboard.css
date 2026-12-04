@@ -1091,6 +1091,8 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-qte input:focus{outline:none;background:rgba(141, 29, 44, 0.05)}
 .rc-val{font-size:12px;color:var(--color-text-muted)}
 .rc-val b{color:var(--color-text)}
+/* Le plafond, sous « Combien » (04/12/2026, audit part 6, D7) : en gris, en bordeaux au-delà. */
+.rc-max{margin-top:6px;font-size:12px;line-height:1.45;color:var(--color-text-muted)}.rc-max:empty{display:none}.rc-max .ko{color:var(--stop)}
 /* L'envoi. */
 .rc-envoi{margin-top:4px}
 .rc-btn{width:100%;border:none;border-radius:12px;padding:15px 18px;font:400 15px var(--font-ui);background:var(--color-primary);color:#fff;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

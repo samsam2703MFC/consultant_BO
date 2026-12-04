@@ -5,7 +5,11 @@
  * Rien de la réponse brute n'est gardé sur disque : seuls les textes comparés sortent (la réponse des pertes porte la fiche
  * du magasin, mot de passe de la boîte mail compris : seules les raisons en sont tirées).
  *   node panel/docs/maquettes/decisions-audit/02-accept-language-fr/capturer.cjs        (depuis la racine du dépôt ; pas de banc)
- * Images : avant.png (sans en-tête), apres.png (Accept-Language: fr), planche.png (les deux, et nl). */
+ * Images : avant.png (sans en-tête), apres.png (Accept-Language: fr), planche.png (les deux, et nl).
+ *   node …/capturer.cjs code        après le code (04/12/2026) : le VRAI PanelApi (shared/src/panel_api.php), un jeton
+ *                                   factice imposé, deux GET vers TF Buddy par le proxy ; ce que le dashboard en montre
+ *                                   (`pclMotif`) ; code.png, même cadrage qu'apres.png. CURL_CA_BUNDLE : l'autorité du proxy,
+ *                                   passée à PHP (curl.cainfo) si elle est donnée. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const OUT = __dirname, API = 'https://atelierby.tfbuddy.com/api/v1';
@@ -54,7 +58,43 @@ const LIGNES = [
   }],
 ];
 
+async function code() {
+  const php = `final class Db { static function config(): array { return ['panelApi' => ['base' => '${API}']]; } static function exec(string $q, array $a = []): int { return 1; } }
+    function setting(string $k, $d = null) { return $d; }
+    require ${JSON.stringify(path.join(__dirname, '../../../../../shared/src/panel_api.php'))};
+    PanelApi::$jetonImpose = 'jeton-factice-du-banc';
+    $o = [];
+    foreach (['/shops/3/statistics/daily-summary?date=2026-12-01', '/shops/3/client-orders?date_from=zz'] as $p) { $r = PanelApi::sondeGet($p); $o[] = [(int) $r['code'], is_array($r['corps']) ? (string) ($r['corps']['description'] ?? '') : '']; }
+    echo json_encode($o, JSON_UNESCAPED_UNICODE);`;
+  const ca = process.env.CURL_CA_BUNDLE ? ['-d', 'curl.cainfo=' + process.env.CURL_CA_BUNDLE] : [];
+  const [r401, r404] = JSON.parse(execFileSync('php', ca.concat(['-r', php])).toString());
+  console.log('PanelApi :', JSON.stringify([r401, r404]));
+  const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const ko = s => /[ąćęłńśźż]|nieprawid/i.test(s) ? 'ko' : 'ok';
+  const L = [
+    ['Un refus d’accès (401)', 'PanelApi::sondeGet · /shops/3/statistics/daily-summary', `${r401[0]} · ${r401[1]}`, ko(r401[1])],
+    ['Ce que le dashboard en montre', 'pclMotif (clients.js:673, rapports.js:241)', `Réponse de TF Buddy : HTTP ${r401[0]} : ${r401[1]}.`, ko(r401[1])],
+    ['Un code d’erreur', 'PanelApi::sondeGet · /shops/3/client-orders', `${r404[0]} · ${r404[1]}`, 'gris'],
+    ['Les écritures, la connexion', 'POST, PATCH, PUT, DELETE', 'sans en-tête de langue, comme avant (panel/bin/tests_tfb_langue.php)', 'gris'],
+  ];
+  const html = `<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;padding:26px 30px 28px;background:#efebe6;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2b2b2b}
+    h1{font-size:21px;margin:0 0 4px} .q{color:#555;margin:0 0 18px} table{border-collapse:collapse;background:#fff;border:1px solid #cfc8c0;border-radius:6px}
+    th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#777;text-align:left;padding:10px 16px;border-bottom:1px solid #e3ddd6;background:#faf8f5}
+    td{padding:10px 16px;border-bottom:1px solid #eee8e1;vertical-align:top;max-width:520px} td.l b{display:block;font-weight:600} td.l span{font:12.5px ui-monospace,Menlo,Consolas,monospace;color:#888;white-space:nowrap}
+    .ko{color:#8a1f2b} .ok{color:#2f6b3a} .gris{color:#8a8580}</style>
+    <h1>Le code · shared/src/panel_api.php envoie Accept-Language: fr à chaque lecture</h1><p class="q">Le vrai client du cockpit, GET du ${new Date().toISOString().slice(0, 10)} vers TF Buddy par le proxy, un jeton factice (d’où le refus). En vert : en français.</p>
+    <table><tr><th>Ce que le dashboard lit</th><th>Avec le code</th></tr>
+    ${L.map(([a, b, c, k]) => `<tr><td class="l"><b>${e(a)}</b><span>${e(b)}</span></td><td class="${k}">${e(c)}</td></tr>`).join('')}</table>`;
+  const b = await pw.chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1000, height: 300 }, deviceScaleFactor: 1 }); const p = await ctx.newPage();
+  await p.setContent(html); await p.setViewportSize({ width: Math.ceil(await p.evaluate(() => document.body.scrollWidth)), height: 300 });
+  await p.screenshot({ path: path.join(OUT, 'code.png'), fullPage: true }); console.log('✓ code.png');
+  await b.close();
+}
+
 (async () => {
+  if (process.argv[2] === 'code') { return code(); }
   const R = LIGNES.map(([lib, route, f]) => ({ lib, route, v: LANGUES.map(([L]) => f(L)) }));
   // Le PDF : on ne montre que son titre et s'il est le même que sans en-tête (le texte est celui du magasin).
   for (const r of R) {
