@@ -17,7 +17,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *
  * Le compte du magasin d'abord (achTf) : l'historique des commandes, les conditions des fournisseurs et les écritures ne
  * répondent qu'à lui ; le consultant lit les matières, le stock, les fournisseurs. Une écriture porte l'employé du jeton du
- * magasin (`id_owner`), comme le panel : sans ce compte, elle n'est pas envoyée.
+ * magasin (`sub` de son jeton), comme le panel : sans ce compte, elle n'est pas envoyée.
  *
  *   GET  /dashboard/achats/matieres?shop=            les matières, leur fournisseur, leur stock
  *   GET  /dashboard/achats/fournisseurs?shop=        les fournisseurs, leurs conditions (jours, délai, minimum) et contacts
@@ -465,8 +465,12 @@ function achParallele(array $chemins, int $timeout = 25): array { return tfaPara
 /** Un PDF de TF Buddy : [code, octets, type], le compte du magasin d'abord (tfaBinaire). */
 function achBinaire(string $chemin): array { return tfaBinaire($chemin); }
 
-/** L'employé du magasin connecté (`id_owner` de son jeton) : celui que TF Buddy inscrit sur une commande, un inventaire. */
-function achEmploye(): ?int { return tfaDuJeton(['id_owner', 'id_employee', 'employee_id']); }
+/**
+ * L'employé du magasin connecté : celui que TF Buddy inscrit sur une commande, un inventaire, une facture. Le jeton de
+ * TF Buddy le porte dans `sub` (le panel le recopie en `id_owner` : TFB-Panel core/JwtService.php) ; jusqu'au
+ * 04/12/2026, seul `id_owner` était lu et toute écriture signée était refusée au compte connecté.
+ */
+function achEmploye(): ?int { return tfaDuJeton(['sub', 'id_owner', 'id_employee', 'employee_id']); }
 
 /** Une écriture sans compte du magasin : le panel la signe d'un employé, on ne l'envoie pas. */
 function achSansMagasin(string $quoi): array
