@@ -43,7 +43,7 @@ formulaire et relit.
 - **§17, les pièces PDF et DOC d'une réclamation produit.** Le formulaire du dashboard reste celui des photos (flux
   existant de `reclamations_magasin.php`). Ajouter les documents demande de changer ce flux partagé avec le téléphone.
 - **Plafond quand rien n'est livré sur la ligne.** tfb-panel borne au livré. Ici, si le livré est 0, la quantité
-  commandée borne, sinon la ligne ne pourrait pas être réclamée (écart voulu, à confirmer).
+  commandée borne, sinon la ligne ne pourrait pas être réclamée (écart voulu, confirmé le 04/12/2026 : `../trois-decisions/`).
 - **Les pastilles `rc-st` de l'historique des réclamations restent.** Le bloc de `dashboard.js` est touché au minimum.
 - **`charger` de `dashboard.js` (ligne ~219) n'est pas changé.** Il lit `reclamation-refs` sans rafraîchir le cookie du
   jeton, donc des références peuvent être lues sans le compte du magasin. C'est hors du bloc confié.

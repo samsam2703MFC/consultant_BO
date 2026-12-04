@@ -172,10 +172,11 @@ fournisseurs (Nouvelle commande), le prix d'un emballage (absent de l'API), la p
 minute), « À surveiller » (retiré le 23/11), la position face aux objectifs dans Efficacité (onglet Objectifs), les listes
 de recettes (Tarifs).
 
-**Le téléphone**, pas codé : maquette `docs/maquettes/telephone-pwa/`, variantes A (lecture) et B (comme la PWA), en
-attente du choix de Sam. Deux corrections au §5 : Produits ne s'ouvre pas du tout au téléphone (il retombe sur
+**Le téléphone** : maquette `docs/maquettes/telephone-pwa/`, variantes A (lecture) et B (comme la PWA) ; A choisie. Deux corrections au §5 : Produits ne s'ouvre pas du tout au téléphone (il retombe sur
 Exploitation, comme Campagnes, Appareils, Étiquettes, Boutique, Redevances et Abonnement), et la Base de connaissance
 existe (`?as=savoir`), mais n'y est atteinte que par « Demande au bureau ».
 
-Toujours à confirmer par Sam : le plafond d'une réclamation quand rien n'a été livré (commandé ou livré), et la date libre
-de Nouvelle commande (le panel se limite aussi aux jours de livraison ; pas ajoutée).
+Décidé le 04/12/2026 (maquettes `docs/maquettes/trois-decisions/`, Sam : « fait comme tu recommandes ») : **le téléphone
+en variante A** (lecture, sauf « Payer par carte ») ; **une réclamation sur une ligne pas livrée reste plafonnée au
+commandé** (un produit manquant se réclame en entier ; écart voulu avec tfb-panel, qui borne au livré) ; **pas de date
+libre** dans Nouvelle commande (les jours de livraison du fournisseur, comme le panel).

@@ -139,3 +139,36 @@ pour l'ordinateur, avec le compte TF Buddy du magasin (`btqBonMagasin`, « issue
   (`apres-B-0b-menu-fin.png`).
 - **Les lectures** : Tarifs lit tout le catalogue et les diagnostics de vente (deux appels TF Buddy) ; au téléphone en
   4G, quelques secondes de « lecture… ».
+
+## Code (variante A, 04/12/2026)
+
+Sam, 04/12/2026 : « fait comme tu recommandes » — A : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par
+carte » des redevances. Le serveur ne change pas (aucune route nouvelle ; la lecture seule est une décision d'écran).
+
+- **Le rond « Plus »** (☰, `mbEntete`, `dashboard.js`) ouvre le feuillet `mbPlus` : La journée (Commandes, Tournées,
+  Bureaux et demandes hors zone), Vendre (Produits), Marketing (Boutique en ligne), Argent (Redevances), Aide (Base de
+  connaissance, Demande au bureau). À droite, un mot en couleur quand il y a à faire, sans badge : « N à préparer » et
+  « N sans site » (`railCompte`, connus une fois Commandes ou Bureaux lus), « en retard » des redevances
+  (`/dashboard/barre/alertes`, gardé 30 min). Les six onglets du bas ne changent pas. Échap ou le voile le ferme.
+- **Produits** (`produits.js`, `lecture: true`) : Tarifs et En caisse seulement (`?pr=stock` retombe sur Tarifs). Tarifs
+  en trois colonnes (Produit avec son coût dessous, Prix TTC, Coef.), le prix au-dessus du maximum du réseau en bordeaux ;
+  En caisse en deux (Produit, vendable ou ce qui manque). Aucun clic n'écrit (liste blanche des gestes).
+- **Boutique en ligne** (`boutique.js`, `lecture: true`) : une page lue, une carte par sujet (retrait, livraison,
+  exceptions à venir, paiements Stripe). `?stripe=retour` la rouvre au téléphone.
+- **Redevances** (`redevances.js`, `mobile: true`) : plus de détour par la Trésorerie au téléphone (gardé à
+  l'ordinateur) ; trois colonnes (Période, TTC, Statut), « Payer X € par carte » pour la facture la plus ancienne à
+  payer ; la fiche met le paiement d'abord, puis le PDF et les faits sur deux colonnes. Le retour de Stripe se fait
+  dans l'onglet ouvert pour Stripe : revenu au dashboard, la page se relit (`visibilitychange`) et reste sur Redevances.
+- **Commandes et Bureaux** ne débordent plus en 390 px (le module en une colonne `minmax(0, 1fr)`, les boutons
+  « À corriger » à la ligne) : les tableaux défilent dans leur carte.
+- **À l'ordinateur, rien ne change** : le HTML de `#dash` comparé, fichiers de HEAD contre fichiers neufs, sur les 17
+  vues et `redevances`, `produits&pr=tarifs|caisse`, `boutique&bo=paiements`, à 1 440 et 800 px : identique, aucune
+  erreur de page.
+
+Fichiers : `dashboard.js`, `dashboard.css`, `produits.js` + `.css`, `boutique.js` + `.css`, `redevances.js` + `.css`.
+Captures au banc (iPhone 13, données fictives, rien ne s'écrit) : `capturer-code.cjs` → `code-A-0-menu`,
+`0b-menu-fin`, `1-produits-tarifs`, `2-produits-en-caisse`, `3-boutique`, `4-redevances`, `4b-redevances-fiche`,
+`5-base-connaissance`, `6-commandes`, `7-bureaux`, et `code-A-ordinateur-produits` (1 440 px).
+
+Pas fait : B (écrire au téléphone) ; `?abo=retour` (Abonnement, avec Réglages, qui appartient à B) retombe toujours sur
+Exploitation ; Clients reste à 461 px au téléphone (hors du lot).

@@ -14,3 +14,19 @@
 @media (max-width: 1100px) { .red-parties { grid-template-columns: 1fr; } }
 .red .ast-txt.cai-ok { color: var(--green); }
 .red .ast-txt.cai-bleu { color: #1f5f8b; }
+/* Au téléphone (04/12/2026, variante A) : trois colonnes ; « Payer … par carte » sur toute la largeur. */
+.red-payer { margin: 0 0 12px; }
+.red-payer .btn { flex: 1; min-height: 42px; }
+/* Un vrai tableau, même là où l'Assistance empile ses lignes (assistance.css, ≤ 700 px). */
+.red table.red-mob { display: table; width: 100%; }
+.red table.red-mob thead { display: table-header-group; }
+.red table.red-mob tbody { display: table-row-group; }
+.red table.red-mob tr { display: table-row; padding: 0; border: 0; }
+.red table.red-mob th, .red table.red-mob td { display: table-cell; padding: 8px 10px !important; vertical-align: top; }
+.red table.red-mob td { border-top: 1px solid var(--row-line) !important; }
+.red table.red-mob .num { text-align: right !important; white-space: nowrap; }
+/* La fiche au téléphone : le paiement d'abord, puis la facture, ses faits sur deux colonnes. */
+.red .ast-fiche.red-fm { display: flex; flex-direction: column; gap: 12px; }
+.red .red-fm .ast-pile { display: contents; }
+.red .red-fm .red-paie { order: -1; }
+.red .red-fm .ast-faits { grid-template-columns: 1fr 1fr; }
