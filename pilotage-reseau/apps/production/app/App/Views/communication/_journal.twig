@@ -4,7 +4,7 @@
   Zmienne : journal (ClientMessageLogService::journal), action (adres formularza), hidden (pola ukryte), customers (lista
   klientów do filtra albo null = klient ustalony).
 #}
-{% set st = {'sent': ['wysłany', 'at-pill-ok', 'Wysłany do klienta'], 'queued': ['w kolejce', 'at-pill-warn', 'Czeka w kolejce e-maili'], 'logged': ['tylko zapis', 'at-pill-muted', 'Zapisany, nie wysłany : kopia testowa albo brak bramki'], 'failed': ['błąd', 'at-pill-danger', 'Nie dotarł'], 'draft': ['szkic', 'at-pill-muted', 'Szkic, nie przekazany do wysyłki']} %}
+{% set st = {'sent': ['wysłany', 'at-pill-ok', 'Wysłany do klienta'], 'queued': ['w kolejce', 'at-pill-warn', 'Czeka w kolejce e-maili'], 'logged': ['tylko zapis', 'at-pill-muted', 'Zapisany, nie wysłany : kopia testowa albo brak bramki'], 'failed': ['błąd', 'at-pill-danger', 'Nie dotarł'], 'draft': ['szkic', 'at-pill-muted', 'Szkic, nie przekazany do wysyłki'], 'cancelled': ['anulowany', 'at-pill-muted', 'Nie wysłany : proforma opłacona wcześniej']} %}
 <form class="d-flex flex-wrap gap-2 align-items-end mb-3" method="get" action="{{ action }}">
     {% for k, v in hidden|default({}) %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     {% if customers is not null %}

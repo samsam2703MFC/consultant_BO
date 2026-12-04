@@ -86,7 +86,7 @@ $fixture = function () use ($pdo, $db, $ago): void {
         "CREATE TABLE n_proforma_payment (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NOT NULL, paid_on DATE NOT NULL, amount DECIMAL(12,2) NULL, recorded_by INT NULL,
             recorded_at DATETIME NOT NULL, UNIQUE KEY (id_proforma))",
         "CREATE TABLE communication_message (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT NULL, id_proforma INT NULL, message_type VARCHAR(60), status VARCHAR(20), created_by VARCHAR(60) NULL,
-            created_at DATETIME NOT NULL)",
+            created_at DATETIME NOT NULL, error_message TEXT NULL, locked_at DATETIME NULL, locked_by VARCHAR(80) NULL, attempts INT NOT NULL DEFAULT 0)",
         "CREATE TABLE n_proforma_sms (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT, id_order INT, recipient VARCHAR(40), language VARCHAR(5), body VARCHAR(400), status VARCHAR(20),
             provider VARCHAR(40), error VARCHAR(255) NULL, created_by VARCHAR(60), created_at DATETIME DEFAULT CURRENT_TIMESTAMP)",
         "CREATE TABLE erp_company_data (id INT PRIMARY KEY, proforma_company_name VARCHAR(120))",
@@ -108,7 +108,7 @@ $fixture = function () use ($pdo, $db, $ago): void {
     $pdo->exec("INSERT INTO final_product (id, id_category) VALUES (10, 1), (11, 1)");
     $pdo->exec("INSERT INTO category_product (id, name) VALUES (1, 'Pieczywo')");
     $pdo->exec("INSERT INTO customer_order (id, id_customer, id_proforma, is_freebie) VALUES (101, 1, 1, 0), (102, 1, 2, 0), (103, 2, 3, 0), (104, 2, NULL, 0), (105, 2, 6, 1), (106, 1, 8, 0)");
-    // Wpłata déjà enregistrée dans Płatności dnia pour PF-2 ; rappels : PF-1 niveau 2 envoyé, un rappel en file (pas annulé).
+    // Wpłata déjà enregistrée dans Płatności dnia pour PF-2 ; rappels : PF-1 niveau 2 envoyé, un rappel en file pour PF-7.
     $pdo->exec("INSERT INTO n_proforma_payment (id_proforma, paid_on, amount, recorded_by, recorded_at) VALUES (2, '{$ago(3)}', 15.00, 7, '{$ago(3)} 10:00:00')");
     $pdo->exec("INSERT INTO communication_message (id_customer, id_proforma, message_type, status, created_by, created_at) VALUES
         (1, 1, 'proforma_reminder_1', 'sent', 'u:7', '{$ago(14)} 09:00:00'), (1, 1, 'proforma_reminder_2', 'sent', 'u:7', '{$ago(10)} 09:00:00'),
@@ -171,7 +171,8 @@ $check($new['paid'] === [1, 5, 6, 7] && $new['already'] === [2] && $new['failed'
 $st = array_column($newDb['document_proforma'], 'status', 'id');
 $check($st[1] === 'paid' && $st[2] === 'paid' && $st[3] === 'cancelled' && $st[4] === 'issued' && $st[5] === 'paid' && $st[6] === 'paid' && $st[8] === 'issued', 'statuts attendus');
 $check(count($newDb['n_proforma_payment']) === 1 && $newDb['n_proforma_payment'][0]['id_proforma'] == 2, 'Płatności dnia : aucune wpłata écrite (comme avant), celle de PF-2 intacte');
-$check(array_column($newDb['communication_message'], 'status') === ['sent', 'sent', 'queued', 'failed'], 'messages inchangés (le rappel en file n\'est pas annulé : question ouverte)');
+$check(array_column($newDb['communication_message'], 'status') === ['sent', 'sent', 'cancelled', 'failed'] && $newDb['communication_message'][2]['error_message'] === 'Anulowane : proforma opłacona przed wysyłką.',
+    'décision du 04.12.2026 : le rappel en file de PF-7 est annulé (« cancelled », gardé) ; envoyés et en erreur inchangés');
 $j = $journal();
 $check(count($j) === 4 && array_column($j, 'entity_id') === ['1', '5', '6', '7'] && array_unique(array_column($j, 'action')) === ['paid'] && array_unique(array_column($j, 'id_user')) === [7]
     && json_decode($j[1]['before_json'], true) === ['status' => 'archived'] && json_decode($j[2]['before_json'], true) === ['status' => null]
@@ -184,6 +185,14 @@ foreach ([[], [0, 'a'], range(1, 201)] as $bad) {
     try { $paid->markPaid($bad, 7, 'payment_reminders'); $check(false, 'lot invalide refusé'); } catch (CustomException $e) { $check($e->getCode() === 422, 'lot invalide refusé : ' . $e->getMessage()); }
 }
 try { $paid->markOne(8, 7, 'inna_strona'); $check(false, 'source inconnue refusée'); } catch (InvalidArgumentException) { $check(true, 'source inconnue refusée'); }
+
+// --- 2 bis. Rappel mis en file après coup pour une proforma payée : le worker ne l'envoie pas ---------------------
+$pdo->exec("INSERT INTO communication_message (id, id_customer, id_proforma, message_type, status, created_by, created_at) VALUES
+    (50, 1, 1, 'proforma_reminder_3', 'queued', 'auto-reminder', NOW()), (51, 1, 8, 'proforma_reminder_1', 'queued', 'auto-reminder', NOW())");
+$w = $c->get(App\Services\Communication\CommunicationEmailDeliveryWorker::class)->processMessageNow(50);
+$m = array_column($pdo->query('SELECT id, status FROM communication_message WHERE id IN (50, 51)')->fetchAll(), 'status', 'id');
+$check($w['status'] === 'cancelled' && $m[50] === 'cancelled' && $m[51] === 'queued', 'worker : rappel d\'une proforma payée arrêté juste avant l\'envoi (aucun SMTP) ; proforma non payée : rappel gardé');
+$pdo->exec('DELETE FROM communication_message WHERE id IN (50, 51)');
 
 // --- 3. Verrou : deux enregistrements simultanés -------------------------------------------------------------------
 $other = new PDO($dsn . ';dbname=' . $db . ';charset=utf8mb4', $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);

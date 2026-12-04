@@ -25,13 +25,13 @@ final class CommunicationEmailDeliveryWorker
     public function processDue(int $limit = 20): array
     {
         $this->messages->resetStaleLocks();
-        $result = ['sent' => 0, 'failed' => 0, 'empty' => 0];
+        $result = ['sent' => 0, 'failed' => 0, 'empty' => 0, 'cancelled' => 0];
         $worker = 'email-worker-' . getmypid();
         for ($i = 0; $i < $limit; $i++) {
             $message = $this->messages->claimNext($worker);
             if ($message === []) { $result['empty']++; break; }
             $delivery = $this->deliver($message);
-            $result[$delivery['status'] === 'sent' ? 'sent' : 'failed']++;
+            $result[in_array($delivery['status'], ['sent', 'cancelled'], true) ? $delivery['status'] : 'failed']++;
         }
         return $result;
     }
@@ -53,6 +53,11 @@ final class CommunicationEmailDeliveryWorker
     private function deliver(array $message): array
     {
         $started = date('Y-m-d H:i:s');
+        // [462] Rappel de paiement d'une proforma payée entre-temps : il ne part pas (décision du 04.12.2026).
+        if ($this->paidReminder($message)) {
+            $this->messages->markCancelled((int)$message['id'], CommunicationMessageRepository::CANCEL_PAID);
+            return ['status' => 'cancelled', 'message' => CommunicationMessageRepository::CANCEL_PAID];
+        }
         try {
             $account = $message['id_email_account'] ? $this->accounts->find((int)$message['id_email_account']) : [];
             if (($account === [] || empty($account['is_active'])) && $this->policy->requiresAccount()) throw new \RuntimeException('Konto nadawcze wiadomości nie jest aktywne.');
@@ -80,5 +85,12 @@ final class CommunicationEmailDeliveryWorker
             $this->messages->recordAttempt((int)$message['id'], $attempt, 'failed', null, $e->getMessage(), $started);
             return ['status' => $final ? 'failed' : 'queued', 'message' => $final ? 'Wysyłka nie powiodła się po ostatniej próbie: ' . $e->getMessage() : 'Wysyłka nie powiodła się. Wiadomość pozostaje w kolejce i zostanie ponowiona przez cron.'];
         }
+    }
+
+    private function paidReminder(array $message): bool
+    {
+        if (empty($message['id_proforma']) || !CommunicationMessageRepository::isProformaReminder((string)($message['message_type'] ?? ''))) return false;
+        $proforma = $this->proformas->first(['id' => (int)$message['id_proforma']]);
+        return $proforma && strtolower(trim((string)($proforma['status'] ?? ''))) === 'paid';
     }
 }

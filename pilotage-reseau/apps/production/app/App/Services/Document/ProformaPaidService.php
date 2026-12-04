@@ -21,8 +21,9 @@ use App\Repositories\Workshop\AuditLogRepository;
  *   - journal : n_prod_audit_log (kto, kiedy, skąd), seule trace de qui a marqué payé ;
  *   - le retour à « wystawiona » (pomyłka) de l'ancien interrupteur, même écriture, journalisé.
  *
- * Ne fait PAS (comme les deux anciens chemins ; question ouverte, voir le rapport [462]) : écrire la wpłata de
- * Płatności dnia (n_proforma_payment : data i kwota z wyciągu), annuler un rappel déjà en file d'envoi.
+ * Décisions du 04.12.2026 : pas de wpłata de Płatności dnia écrite ici (n_proforma_payment : data i kwota z wyciągu,
+ * saisie dans Płatności dnia) ; un rappel de paiement encore en file est annulé (ProformaService::markPaid, pour tous
+ * les chemins) ; le retour à « wystawiona » garde la wpłata et la potwierdzenie déjà enregistrées.
  */
 final class ProformaPaidService
 {
