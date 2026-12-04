@@ -327,7 +327,19 @@ foreach (array_keys(SU_LANGUES) as $l) {
 verifie('le SMS dans les quatre langues : sans caractère hors de l’alphabet GSM (160 par SMS)', $horsGsm === [], implode(' ', array_unique($horsGsm)));
 $t = suSmsTexte(['shop_id' => '4', 'prevu_le' => '2026-10-24'], 3, 'fr');
 verifie('le SMS dit la visite, le magasin, les points et le lien de sa page', str_contains($t, '24/10') && str_contains($t, '(Halle)') && str_contains($t, '3 points à travailler') && str_contains($t, 'https://cockpit.test/suivi/?shop=4&jeton=' . suJeton('4')), $t);
-verifie('aucun point, un point : la phrase suit', str_contains(suSmsTexte(['shop_id' => '4', 'prevu_le' => '2026-10-24'], 0, 'nl'), 'geen werkpunten') && str_contains(suSmsTexte(['shop_id' => '4', 'prevu_le' => '2026-10-24'], 1, 'de'), ': 1 Arbeitspunkt.'));
+// GET /suivi/preparation et /suivi/rapport lus par Trooper (R31) : l'aperçu du courriel reste, le jeton du lien non.
+require_once __DIR__ . '/../../shared/src/trooper_service.php';
+$apercu = suRendre(suModele('annonce', 'fr'), ['date' => 'lundi 26 octobre', 'heure' => '10:00', 'magasin' => 'Halle', 'consultant' => 'Sam', 'type' => 'Régulière',
+    'sujets' => ['La vitrine'], 'lien' => suLien('4')], 'fr');
+$lu = trooperExpurger('/suivi/preparation', ['odj' => ['sujet' => $apercu['sujet'], 'texte' => $apercu['texte']]]);
+verifie('l’aperçu de l’annonce porte le lien de la page du franchisé (le cockpit)', str_contains($apercu['texte'], suLien('4')));
+verifie('lu par Trooper : l’aperçu sans le jeton de la page, le reste du texte gardé', !str_contains($lu['odj']['texte'], suJeton('4'))
+    && str_contains($lu['odj']['texte'], 'https://cockpit.test/suivi/?shop=4&jeton=…') && str_contains($lu['odj']['texte'], 'La vitrine') && $lu['odj']['sujet'] === $apercu['sujet'], $lu['odj']['texte']);
+$apercu = suRendre(suModele('rapport', 'nl'), ['date' => 'maandag 26 oktober', 'magasin' => 'Halle', 'consultant' => 'Sam', 'type' => 'Regulier', 'phrase' => 'Goed.',
+    'points' => [], 'piece' => '', 'outils_titre' => '', 'outils' => '', 'rappel' => '', 'lien' => suLien('4')], 'nl');
+verifie('lu par Trooper : l’aperçu du rapport (nl) sans le jeton de la page', str_contains($apercu['texte'], suJeton('4'))
+    && !str_contains((string) json_encode(trooperExpurger('/suivi/rapport', ['apercu' => $apercu])), suJeton('4')));
+verifie('aucun point, un point : la phrase suit',str_contains(suSmsTexte(['shop_id' => '4', 'prevu_le' => '2026-10-24'], 0, 'nl'), 'geen werkpunten') && str_contains(suSmsTexte(['shop_id' => '4', 'prevu_le' => '2026-10-24'], 1, 'de'), ': 1 Arbeitspunkt.'));
 verifie('un numéro belge tapé à la main se lit, un texte non', smsNorme('0476 12 34 56') === '+32476123456' && smsNorme('+32 476/12.34.56') === '+32476123456' && smsNorme('pas de numéro') === null && smsNorme('') === null);
 verifie('le fournisseur des alertes de leads sert d’abord', smsFournisseur() === 'smsapi');
 

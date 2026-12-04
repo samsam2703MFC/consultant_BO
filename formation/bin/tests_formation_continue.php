@@ -41,6 +41,10 @@ function accesMode(): string { return $GLOBALS['mode']; }
 function accesIdentite(): ?array { return $GLOBALS['identite']; }
 require __DIR__ . '/../src/sop.php';
 require __DIR__ . '/../src/formation_continue.php';
+// Le jeton de Trooper (shared/src/trooper_service.php, 04/12/2026) : sa clé dans une doublure d'erpCle.
+$GLOBALS['cles'] = ['trooper_jeton_service' => str_repeat('a1', 24)];
+function erpCle(string $nom): string { return $GLOBALS['cles'][$nom] ?? ''; }
+require __DIR__ . '/../../shared/src/trooper_service.php';
 require __DIR__ . '/../../consultant/src/ca_mail.php';
 require __DIR__ . '/../../consultant/src/cq_mail.php';
 require __DIR__ . '/../../consultant/src/documents.php';
@@ -110,6 +114,18 @@ verifie('le magasin A ne lit pas le dossier de B (403)', ($x['error'] ?? '') ===
 $_GET = ['shop' => (string) $A, 'id' => (string) $dB]; $x = @ep_fc_magasin_formation();
 verifie('ni une formation de B par son id (404)', ($x['error'] ?? '') === 'formation inconnue pour ce magasin');
 verifie('le Professeur de A ne lit pas la formation de B', fcProfesseurLire($A, 'dossier-' . $dB) === null && fcProfesseurLire($A, 'dossier-' . $dA) !== null);
+// Trooper, par son jeton (sans session), voit chaque boutique comme le siège, par fcRoute ; un faux jeton, non.
+$GLOBALS['identite'] = null;
+$_SERVER['HTTP_X_TROOPER_JETON'] = 'faux';
+$_GET = ['shop' => (string) $B]; $x = @fcRoute('GET', '/formation/continue/magasin');
+verifie('sans session, un faux jeton de Trooper : 403', ($x['error'] ?? '') === 'ce magasin n’est pas sur votre session');
+$_SERVER['HTTP_X_TROOPER_JETON'] = str_repeat('a1', 24);
+$_GET = ['shop' => (string) $B]; $x = fcRoute('GET', '/formation/continue/magasin');
+verifie('le jeton de Trooper lit la boutique B', isset($x['dossiers']) && !isset($x['error']), json_encode($x, JSON_UNESCAPED_UNICODE));
+verifie('une écriture de Trooper est signée « Trooper »', fcQui('siege')['nom'] === 'Trooper' && fcQui('franchise', $A)['nom'] === 'Trooper');
+unset($_SERVER['HTTP_X_TROOPER_JETON']);
+$_GET = ['shop' => (string) $B]; $x = @fcRoute('GET', '/formation/continue/magasin');
+verifie('sans jeton ni session : 403', ($x['error'] ?? '') === 'ce magasin n’est pas sur votre session');
 $GLOBALS['mode'] = 'ouvert'; $GLOBALS['identite'] = null;
 
 // 6. Le consultant adapte pour une boutique ; le modèle ne bouge pas.

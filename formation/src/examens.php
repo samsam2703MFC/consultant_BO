@@ -398,11 +398,13 @@ function exRapportHtml(array $revoir, array $props): string
 function exRoute(string $method, string $path): ?array
 {
     if ($path !== '/formation/examens' && !str_starts_with($path, '/formation/examens/')) { return null; }
-    // Les bonnes réponses ne sortent que vers le siège ou le Recrutement (jeton de service) : jamais vers un magasin.
+    // Les bonnes réponses ne sortent que vers le siège, le Recrutement (jeton de service) ou Trooper (son jeton, sur une
+    // route qui lui est ouverte, shared/src/trooper_service.php) : jamais vers un magasin.
     $service = function_exists('erpJetonServiceOk') && erpJetonServiceOk();
+    $trooper = function_exists('trooperJetonOk') && trooperJetonOk() && trooperRoutePermise($method, $path, []);
     $id = function_exists('accesIdentite') ? accesIdentite() : null;
     $ouvert = function_exists('accesMode') && accesMode() === 'ouvert';
-    if (!$service && !$ouvert && (!is_array($id) || ($id['role'] ?? '') !== 'siege')) { return foRefus(403, 'réservé au siège'); }
+    if (!$service && !$trooper && !$ouvert && (!is_array($id) || ($id['role'] ?? '') !== 'siege')) { return foRefus(403, 'réservé au siège'); }
     ensureExamens();
     $m = [];
     if ($path === '/formation/examens/banque' && $method === 'GET') { return ep_ex_banque(); }
