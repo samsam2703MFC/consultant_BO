@@ -338,7 +338,9 @@ function socPubControles(array $w): array
     }
     if ($dark && !$boost) {
         $champs = ['message' => 'Le texte principal', 'headline' => 'Le titre', 'description' => 'La description'];
-        foreach (['' => 'FR', 'Nl' => 'NL'] as $suf => $L) {
+        $nl = array_values(array_filter($shops, static fn ($sid) => in_array('nl', socPubLanguesBoutique($w, $par[$sid]), true)));
+        // Les textes NL ne se contrôlent que s'ils partent (une boutique néerlandophone ou bilingue, ou la langue choisie).
+        foreach ($nl ? ['' => 'FR', 'Nl' => 'NL'] : ['' => 'FR'] as $suf => $L) {
             foreach ($champs as $k => $nom) {
                 $v = (string) ($w[$k . $suf] ?? '');
                 $n = mb_strlen($v); $max = SOC_PUB_LIMITES[$k];
@@ -350,7 +352,6 @@ function socPubControles(array $w): array
         }
         $fr = array_values(array_filter($shops, static fn ($sid) => in_array('fr', socPubLanguesBoutique($w, $par[$sid]), true)));
         if (($fr || !$shops) && trim((string) ($w['message'] ?? '')) === '') { $add('erreur', 4, 'Le texte principal (français) est vide.', 'Écrire · étape 4'); }
-        $nl = array_values(array_filter($shops, static fn ($sid) => in_array('nl', socPubLanguesBoutique($w, $par[$sid]), true)));
         if ($nl && trim((string) ($w['messageNl'] ?? '')) === '') {
             $add('erreur', 4, 'Version néerlandaise obligatoire pour ' . $nomsDe($nl) . ' : écrivez le texte NL (ou « Traduire en NL »).', 'Corriger · étape 4');
         }
