@@ -253,7 +253,8 @@
                     <td class="text-end">${r.batches ? esc(n(r.batches, 2)) : '—'}</td><td class="text-end">${esc(n(r.hours, 1))}</td>
                     ${tm.days.map(d => { const x = r.days[d.date]; const v = x ? esc(n(x.quantity / (r.factor || 1), r.factor > 1 ? 2 : 1)) : ''; return `<td class="text-center text-nowrap ${d.today ? 'is-today' : ''}">${x ? (x.time ? `<div class="small text-muted">${esc(x.time)}</div>` : '') + (x.proposed ? `<em title="${esc(t('proposed_title'))}">${v}</em>` : v) : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="small text-muted mb-0 mt-1">${esc(t('columns_note'))}</p>${tm.proposed ? `<p class="small text-muted fst-italic mb-0 mt-1">${esc(t('proposed_note'))}</p>` : ''}`
             : `<p class="text-muted mb-0">${esc(t('empty_team'))}</p>`;
-        const deliveries = tm.deliveries.length ? `<h6 class="tfb-team-title mt-3">${esc(t('deliveries'))}</h6><div class="table-responsive"><table class="table table-sm align-middle mb-0 tfb-team-table">
+        // [455] Audit UX (B-36) : dostawy zespołu = wycinek strony Dostawy surowców — link do niej.
+        const deliveries = tm.deliveries.length ? `<h6 class="tfb-team-title mt-3">${esc(t('deliveries'))} <a class="small fw-normal ms-2" href="${esc(api.root)}/workshop/deliveries">${esc(t('all_deliveries'))} ›</a></h6><div class="table-responsive"><table class="table table-sm align-middle mb-0 tfb-team-table">
                 <thead><tr><th>${esc(t('col_date'))}</th><th>${esc(t('col_supplier'))}</th><th>${esc(t('col_material'))}</th><th class="text-end">${esc(t('col_quantity'))}</th>
                     <th class="text-end">${esc(t('col_need'))}</th><th>${esc(t('col_for'))}</th></tr></thead>
                 <tbody>${tm.deliveries.map(o => o.lines.map((l, k) => {
