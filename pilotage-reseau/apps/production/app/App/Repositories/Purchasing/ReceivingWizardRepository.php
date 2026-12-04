@@ -17,9 +17,14 @@ final class ReceivingWizardRepository extends WorkshopRepository
     public const DUE = "((p.status IN ('sent', 'partial', 'received') AND p.delivery_date = ?)
         OR (p.status IN ('partial', 'received') AND EXISTS (SELECT 1 FROM n_po_receipt rr JOIN n_po_line ll ON ll.id = rr.id_po_line WHERE ll.id_po = p.id AND rr.received_on = ?)))";
 
-    /** Zamówienia dnia (due = 1) i zaległe otwarte (due = 0, termin w ostatnich 14 dniach) z kontrolą dnia. */
-    public function orders(string $day): array
+    /**
+     * Zamówienia dnia (due = 1) i zaległe otwarte (due = 0, termin w ostatnich 14 dniach) z kontrolą dnia.
+     * $ahead [461] (tablet Przyjęcia, jedyne miejsce przyjęcia — audit UX B-26) : także otwarte bez terminu i z terminem
+     * w 7 następnych dniach (dostawa przed terminem), jak dawny asystent tabletu grupy.
+     */
+    public function orders(string $day, bool $ahead = false): array
     {
+        $more = $ahead ? " OR (p.status IN ('sent', 'partial') AND (p.delivery_date IS NULL OR (p.delivery_date > ? AND p.delivery_date <= DATE_ADD(?, INTERVAL 7 DAY))))" : '';
         return $this->all(
             "SELECT p.id, p.code, p.status, p.delivery_date, p.id_supplier, s.name AS supplier_name, s.email AS supplier_email, s.order_lang,
                     (SELECT COUNT(*) FROM n_po_line l WHERE l.id_po = p.id) AS line_count,
@@ -33,9 +38,9 @@ final class ReceivingWizardRepository extends WorkshopRepository
              LEFT JOIN production_employee pe ON pe.id = e.id_production_employee
              LEFT JOIN user u ON u.id = c.checked_by
              WHERE " . self::DUE . "
-                OR (p.status IN ('sent', 'partial') AND p.delivery_date < ? AND p.delivery_date >= DATE_SUB(?, INTERVAL 14 DAY))
-             ORDER BY due DESC, p.delivery_date, s.name, p.id",
-            [$day, $day, $day, $day, $day, $day, $day]
+                OR (p.status IN ('sent', 'partial') AND p.delivery_date < ? AND p.delivery_date >= DATE_SUB(?, INTERVAL 14 DAY))" . $more . "
+             ORDER BY due DESC, p.delivery_date IS NULL, p.delivery_date, s.name, p.id",
+            array_merge([$day, $day, $day, $day, $day, $day, $day], $ahead ? [$day, $day] : [])
         );
     }
 
