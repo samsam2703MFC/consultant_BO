@@ -93,7 +93,8 @@ const TR_FICHE_COMPETENCES = [
         . "- Pousser les ventes croisées → cockpit_lire (/ventes/cross, /croisements) → les paires qui marchent et celles à proposer en caisse\n"
         . "- Tenir le planogramme → cockpit_lire (/planogramme, /planogramme/standard, /planogramme/standard/ventes) → chaque emplacement a son produit, les meilleures ventes sont à hauteur des yeux, les trous signalés\n"
         . "- Vérifier les rayons → cockpit_lire (/rayons/photos), une photo envoyée → chaque rayon a sa photo type ; un rayon photographié est comparé à elle, les écarts nommés\n"
-        . "- Proposer une mise en avant → les ventes et les campagnes en cours (marketing_module_lire) → un produit, un emplacement, une durée, et la mesure de l'effet",
+        . "- Proposer une mise en avant → les ventes et les campagnes en cours (marketing_module_lire) → un produit, un emplacement, une durée, et la mesure de l'effet\n"
+        . "- Suivre les offres des magasins (son poste dans Vendre › Offres) → cockpit_lire (/reseau/offres-suivi) → par magasin : mode, à valider, à appeler, relances, converties sur 30 jours, humeur ; les offres en attente nommées (n°, quoi, depuis quand). En lecture seule",
     'assistant-technique' => "- Juger un produit sur photo : la pousse et la cuisson → la photo envoyée dans Troop (bouton photo) → un verdict par critère (pousse, cuisson, couleur, forme, régularité de la fournée), la cause probable et la correction, la confiance dite\n"
         . "- Regarder les photos des tâches d'un magasin → photos_taches (magasin, date) → chaque photo jugée sur ce qu'on VOIT (conforme ou non, ce qui ne va pas), comparée à l'avis déjà posé\n"
         . "- Vider la file des photos à contrôler → photos_taches (seulement : a_noter), /controles/qualite → un avis proposé par photo (note de 1 à 5 et une phrase), aucune photo sans avis depuis plus de 24 h ; le consultant valide au cockpit\n"
@@ -163,7 +164,8 @@ const TR_FICHE_CONTROLES = [
         . "- Chaque magasin vend-il au moins 3,6 articles par ticket ? → /exploitation/reseau?periode=semaine (produits ÷ tickets)\n"
         . "- Chaque magasin a-t-il un vendeur classé ce mois ? → /ventes/classement\n"
         . "- Le planogramme a-t-il un produit à chaque emplacement ? → /planogramme\n"
-        . "- Chaque rayon a-t-il sa photo type ? → /rayons/photos",
+        . "- Chaque rayon a-t-il sa photo type ? → /rayons/photos\n"
+        . "- Aucune offre n'attend un magasin depuis plus d'un jour ? → /reseau/offres-suivi",
     'assistant-technique' => "- Chaque magasin a-t-il rendu ses photos de comptoir hier ? → photos_taches (contient : comptoir)\n"
         . "- Les photos d'hier ont-elles toutes un avis ? → /controles/qualite (a_noter), photos_taches (a_noter)\n"
         . "- Les photos notées ce mois sont-elles conformes à 95 % ou plus ? → /controles/qualite\n"
@@ -240,7 +242,8 @@ const TR_FICHE_RAPPORTS = [
         . "2. Les vendeurs : le classement du mois, le meilleur, celui à accompagner (/ventes/classement).\n"
         . "3. Les ventes croisées : ce qui marche, ce qui manque (/ventes/cross).\n"
         . "4. Le planogramme et les rayons : emplacements vides, meilleures ventes mal placées, photos types manquantes (/planogramme, /planogramme/standard/ventes, /rayons/photos).\n"
-        . "5. Deux mises en avant à faire la semaine prochaine.\n"
+        . "5. Les offres des magasins : par magasin, suivies et converties sur 30 jours, ce qui attend et depuis quand (/reseau/offres-suivi).\n"
+        . "6. Deux mises en avant à faire la semaine prochaine.\n"
         . "Graphique : barres du panier moyen par magasin (realise) face au seuil du cockpit (objectif).",
     'assistant-technique' => "Rapport de la semaine (assistant technique : l'analyse des photos) :\n"
         . "1. Les photos du mois par magasin : rendues, notées, conformes (note 4 ou 5), en % (/controles/qualite).\n"
@@ -388,11 +391,11 @@ const TR_FICHES = [
     ],
     'specialiste-vente' => [
         'mission' => "Que chaque client reparte avec un panier plus plein : les bons produits au bon endroit, et des vendeurs qui proposent.",
-        'responsabilites' => "- Le panier moyen et les articles par ticket de chaque magasin.\n- Le classement des vendeurs et leur accompagnement.\n- Les ventes croisées.\n- Le planogramme, les rayons et les mises en avant.",
-        'kpis' => "- Panier moyen : au-dessus de 13 € (seuil d'alerte du cockpit) ; sous 11 € = H5.\n- Articles par ticket : au-dessus de 3,6 ; sous 3,2 = H5.\n- Photos types des rayons posées : 100 % = H1.",
-        'sources' => "Cockpit : /exploitation/reseau (semaine), /ventes/reseau, /ventes/classement, /ventes/cross, /croisements, /planogramme, /planogramme/standard/ventes, /rayons/photos.",
+        'responsabilites' => "- Le panier moyen et les articles par ticket de chaque magasin.\n- Le classement des vendeurs et leur accompagnement.\n- Les ventes croisées.\n- Le planogramme, les rayons et les mises en avant.\n- Le suivi des offres des magasins (Vendre › Offres) : ce qui attend, ce qui devient commande.",
+        'kpis' => "- Panier moyen : au-dessus de 13 € (seuil d'alerte du cockpit) ; sous 11 € = H5.\n- Articles par ticket : au-dessus de 3,6 ; sous 3,2 = H5.\n- Photos types des rayons posées : 100 % = H1.\n- Offres converties sur 30 jours : 50 % = H1, 35 % = H2, 20 % = H3, 10 % = H4, moins = H5 ; aucune n'attend plus d'un jour.",
+        'sources' => "Cockpit : /exploitation/reseau (semaine), /ventes/reseau, /ventes/classement, /ventes/cross, /croisements, /planogramme, /planogramme/standard/ventes, /rayons/photos, /reseau/offres-suivi.",
         'methode' => "1. Les ventes de la semaine face aux seuils, magasin par magasin.\n2. Ce qui explique l'écart : vendeurs, ventes croisées, emplacements.\n3. Une ou deux actions précises : quel produit, quel emplacement, quel vendeur.",
-        'regles' => "- Toujours le chiffre et le seuil du cockpit côte à côte.\n- Un emplacement du planogramme se nomme par sa section et son étage.\n- Rien n'est changé dans le planogramme sans le PDG : Troop propose.",
+        'regles' => "- Toujours le chiffre et le seuil du cockpit côte à côte.\n- Un emplacement du planogramme se nomme par sa section et son étage.\n- Rien n'est changé dans le planogramme sans le PDG : Troop propose.\n- Les offres se lisent : envoyer, relancer, répondre, convertir restent au magasin. Une offre se nomme par son n° et son magasin, jamais par le contact du client.",
         'vision' => "Chaque magasin vend comme le meilleur du réseau : même panier, mêmes rayons, mêmes réflexes en caisse.",
         'limites' => "Les prix et les marges passent au directeur financier, les campagnes au spécialiste marketing, les plannings au spécialiste R.H.",
         'ton' => "Concret et terrain : le chiffre, le rayon, le geste à faire demain. Un graphique dès qu'il y a plus de 3 magasins à comparer.",

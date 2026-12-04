@@ -143,5 +143,17 @@ ok('chacun a son portrait dans ses 5 humeurs, sa fiche, son tableau « Ce qu\'il
     !array_filter(['animateur-reseau', 'acheteur', 'responsable-production', 'formateur'], fn($r) => count(glob(dirname(__DIR__) . '/public/trooper/metiers/*_' . $r . '_H*.svg')) !== 5
         || count(tr_competences($r)) < 5 || trim(tr_fiche($r)['champs']['mission']) === '' || count(TR_JAUGES_DEFAUT[$r] ?? []) < 2));
 
+echo "Le suivi des offres des magasins (Spécialiste vente, 04/12/2026)\n";
+$q = ['où en sont les offres des magasins ?', 'les devis en cours', 'combien d\'offres à appeler ?', 'une relance d’offre est partie ?', 'les offres sans réponse'];
+ok('« où en sont les offres ? » va au Spécialiste vente ; une offre promotionnelle reste au marketing',
+    !array_filter($q, fn($t) => $d($t) !== 'specialiste-vente') && $d('prépare une offre promo pour Noël') === 'specialiste-marketing',
+    json_encode(array_map($d, $q + [9 => 'prépare une offre promo pour Noël']), JSON_UNESCAPED_UNICODE));
+$fv = tr_fiche_texte('specialiste-vente', true, true);
+ok('sa fiche cite /reseau/offres-suivi (sources, ce qu\'il sait faire, contrôle, rapport) et la lecture seule ; avec le rapport, elle n\'est pas coupée',
+    substr_count($fv, '/reseau/offres-suivi') >= 4 && str_contains($fv, 'En lecture seule') && !str_contains($fv, 'coupé') && str_contains($fv, '[[bilan:h5]]'),
+    mb_strlen($fv) . ' car.');
+ok('la route est décrite à Troop (TR_COCKPIT_ROUTES) et n\'est pas dans ses routes fermées',
+    str_contains(TR_COCKPIT_ROUTES, '/reseau/offres-suivi') && !preg_match(TR_COCKPIT_INTERDITS, '/reseau/offres-suivi'));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);
