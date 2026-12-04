@@ -6,7 +6,14 @@ declare(strict_types=1);
  * Peppol. L'état vit dans un fichier temporaire : chaque écriture s'y garde (et se note dans banc-factures-ecrit.json) ;
  * GET /banc/factures-raz le remet à zéro. Comme TF Buddy : le compte consultant lit ; les écritures ne répondent qu'au
  * compte du magasin. Les formes suivent le panel TF Buddy (dépôt ThaiZu/tfb-panel, InvoiceRepository.php) et la
- * spécification test.tfbuddy.com/docs/openapi.json. */
+ * spécification test.tfbuddy.com/docs/openapi.json.
+ * 04/12/2026 (audit de reprise, lot 1) : Peppol comme en ligne — les participants du magasin (aucun au départ ;
+ * `POST /shops/3/peppol-participants` `[]` l'inscrit), la fiche des entreprises (`GET /shops/3/clients/{id}`, identifiant
+ * Peppol, 808 sans rue), un envoi « PENDING » qui se règle ~8 s plus tard (remis, ou refusé avec le JSON du point d'accès :
+ * R008 adresse vide, RECIPIENT_NOT_IN_PEPPOL), des refus de départ de la forme vue en ligne (R008, R120, destinataire),
+ * un ancien refus suivi d'un envoi réussi ; le destinataire et la référence d'une facture (PATCH), le bon de commande, la
+ * remarque et les remises d'un ticket (PATCH /transactions/{t}, …/products), les entreprises aux impayés, toutes les
+ * factures d'un client, la note de crédit complète (prix, remise, ligne ajoutée). */
 
 function bancFacFichier(): string { return sys_get_temp_dir() . '/banc-factures.json'; }
 
@@ -30,6 +37,21 @@ function bancFacTicket(int $id, int $decal, string $h, array $L, array $o = []):
         'total_gross_amount_after_discount' => round($tot, 2), 'products' => $lignes, 'remark' => $o['remark'] ?? null, 'po_hash' => $o['po'] ?? null,
         'order_transaction' => !empty($o['commande']) ? 1 : 0, 'webshop_invoice_request' => !empty($o['webshop']) ? 1 : 0];
 }
+
+/** Les refus Peppol, dans la forme du point d'accès (le texte JSON que TF Buddy garde dans `peppol_error`). FICTIFS. */
+function bancFacRefus(string $quoi): string
+{
+    $r008 = static fn ($el) => ['rule' => 'PEPPOL-EN16931-R008', 'flag' => 'fatal', 'message' => 'Document MUST not contain empty elements.',
+        'location' => '/Invoice/cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/' . $el];
+    return (string) json_encode(match ($quoi) {
+        'adresse' => ['status' => 'ERROR', 'errors' => [$r008('cbc:StreetName'), $r008('cbc:CityName'), $r008('cbc:PostalZone')]],
+        'ligne' => ['status' => 'ERROR', 'errors' => [['rule' => 'PEPPOL-EN16931-R120', 'flag' => 'fatal', 'message' => 'Invoice line net amount MUST equal (Invoiced quantity * (Item net price/item price base quantity) + Sum of invoice line charge amount - sum of invoice line allowance amount', 'location' => '/Invoice/cac:InvoiceLine[2]']]],
+        default => ['status' => 'ERROR', 'code' => 'RECIPIENT_NOT_IN_PEPPOL', 'message' => 'Receiver not found in the Peppol network (SML lookup failed)'],
+    }, JSON_UNESCAPED_SLASHES);
+}
+
+/** Les entreprises du banc qui ont un identifiant Peppol (0208 + leur numéro d'entreprise). 808 n'a pas de rue. */
+const BANC_FAC_PEPPOL = [800, 802, 803, 804, 805, 808];
 
 function bancFacDepart(): array
 {
@@ -56,6 +78,8 @@ function bancFacDepart(): array
         [804, -2, [[1, 6], [8, 6]], 1, null, null], [802, -1, [[5, 24], [4, 24]], 0, null, null],
         // Une facture différée de 800 restée impayée après son échéance (03/12/2026, doublon 8 : échu et à échoir chez le même client).
         [800, -50, [[6, 2], [4, 8]], 1, null, 'envoyee'],
+        // 04/12/2026 : les refus vus en ligne — l'adresse vide (Garage Dumont, 808), une ligne (R120) ; un envoi en cours.
+        [808, -15, [[5, 10], [4, 10]], 0, null, 'adresse'], [803, -10, [[7, 2], [8, 2]], 0, null, 'ligne'], [802, -4, [[1, 4], [4, 4]], 0, null, 'encours'],
     ];
     $F = []; $n = 0; $P = bancFacProduits();
     foreach ($E as [$cl, $dec, $L, $diff, $paye, $pep]) {
@@ -64,12 +88,16 @@ function bancFacDepart(): array
         $F[$id] = bancFacNouvelle($id, $cl, $t['insert_timestamp'] ? substr($t['insert_timestamp'], 0, 10) : date('Y-m-d'), [$t], (bool) $diff, $diff ? ($cl === 800 ? 30 : 14) : 14, 0.0, $n);
         if ($paye !== null) { $F[$id]['was_paid'] = 1; $F[$id]['date_of_payment'] = date('Y-m-d', strtotime($paye . ' days')); }
         if ($pep === 'envoyee') { $F[$id]['was_sent_peppol'] = 1; $F[$id]['peppol_status'] = 'DELIVERED'; }
-        if ($pep === 'erreur') { $F[$id]['peppol_status'] = 'ERROR'; $F[$id]['peppol_error'] = 'Le destinataire n’est pas inscrit sur Peppol (0208:0567203448).'; }
+        if ($pep === 'erreur') { $F[$id]['peppol_status'] = 'ERROR'; $F[$id]['peppol_error'] = bancFacRefus('destinataire'); }
+        if ($pep === 'adresse' || $pep === 'ligne') { $F[$id]['peppol_status'] = 'ERROR'; $F[$id]['peppol_error'] = bancFacRefus($pep); }
+        if ($pep === 'encours') { $F[$id]['peppol_status'] = 'PENDING'; $F[$id]['banc_envoi'] = time() + 3600; }
     }
+    // Un ancien refus (R120), puis un envoi réussi : TF Buddy garde le texte du refus.
+    $F[6005]['peppol_error'] = bancFacRefus('ligne');
     // Une note de crédit sur la facture 6002 (deux jus en moins).
     $F[6002]['corrections'][] = ['id' => 7001, 'correction_number' => 'NC-3-2026-0004', 'invoiced_date' => date('Y-m-d', strtotime('-50 days')), 'total_gross' => -6.80, 'was_sent_peppol' => 1, 'quantities' => ['8|3.40|6' => 8]];
     $F[6002]['invoice_value_after_corrections'] = round($F[6002]['invoice_value'] - 6.80, 2);
-    return ['attente' => $A, 'differes' => $D, 'factures' => $F, 'n' => $n, 'nc' => 4];
+    return ['attente' => $A, 'differes' => $D, 'factures' => $F, 'n' => $n, 'nc' => 4, 'participants' => []];
 }
 
 /** Une facture fictive, dans la forme de TF Buddy. */
@@ -96,6 +124,30 @@ function bancFacNouvelle(int $id, int $cl, string $date, array $tickets, bool $d
         'tickets' => array_map(static fn ($t) => ['id' => $t['id'], 'ticket_key' => $t['ticket_key'], 'insert_timestamp' => $t['insert_timestamp'], 'total_gross_amount_after_discount' => $t['total_gross_amount_after_discount'], 'remark' => $t['remark']], $tickets)];
 }
 
+/**
+ * Les envois Peppol en attente (`banc_envoi` : l'heure où le point d'accès répond) : remis, ou refusés comme en ligne
+ * (805 : pas inscrit ; une entreprise sans rue : R008).
+ */
+function bancFacResoudre(array $E): array
+{
+    $fin = static function (array $d, int $cl): array {
+        if (empty($d['banc_envoi']) || $d['banc_envoi'] > time()) { return $d; }
+        unset($d['banc_envoi']);
+        $c = bancFacFiche($cl);
+        $refus = $cl === 805 ? 'destinataire' : (trim((string) ($c['street'] ?? '')) === '' ? 'adresse' : null);
+        if ($refus !== null) { $d['peppol_status'] = 'ERROR'; $d['peppol_error'] = bancFacRefus($refus); $d['was_sent_peppol'] = 0; }
+        else { $d['peppol_status'] = 'DELIVERED'; $d['was_sent_peppol'] = 1; }
+        return $d;
+    };
+    $change = false;
+    foreach ($E['factures'] as $id => $f) {
+        $g = $fin($f, (int) $f['id_client']);
+        foreach ($g['corrections'] as $k => $c) { $g['corrections'][$k] = $fin($c, (int) $f['id_client']); }
+        if ($g !== $f) { $E['factures'][$id] = $g; $change = true; }
+    }
+    return $change ? bancFacEtat($E) : $E;
+}
+
 function bancFacEtat(?array $E = null): array
 {
     if ($E !== null) { file_put_contents(bancFacFichier(), json_encode($E, JSON_UNESCAPED_UNICODE)); return $E; }
@@ -117,6 +169,13 @@ function bancFacNote(string $m, string $chem, $b): void
 /** Les lignes d'une facture après ses corrections. */
 function bancFacApres(array $f): array
 {
+    // La dernière note de crédit complète (04/12/2026 : prix, remise, ligne ajoutée) donne l'état final.
+    $der = null;
+    foreach ($f['corrections'] as $c) { if (isset($c['lignes'])) { $der = $c['lignes']; } }
+    if ($der !== null) {
+        $orig = array_column($f['products'], 'quantity', 'group_key');
+        return array_map(static fn ($l) => $l + ['quantity_original' => $orig[$l['group_key']] ?? 0, 'quantity_after_corrections' => $l['quantity']], $der);
+    }
     $L = [];
     foreach ($f['products'] as $p) {
         $q = $p['quantity'];
@@ -129,14 +188,33 @@ function bancFacApres(array $f): array
 }
 
 /** Une facture telle que la liste la rend (sans ses lignes). */
-function bancFacListe(array $f): array { $x = $f; unset($x['products'], $x['tickets']); foreach ($x['corrections'] as &$c) { unset($c['quantities']); } return $x; }
+function bancFacListe(array $f): array { $x = $f; unset($x['products'], $x['tickets'], $x['banc_envoi']); foreach ($x['corrections'] as &$c) { unset($c['quantities'], $c['lignes'], $c['banc_envoi']); } return $x; }
 
 function bancFacClient(int $id): array
 {
     $c = bancDonnees()['b2b'][$id] ?? ['id' => $id, 'company_name' => 'client ' . $id];
     $termes = [800 => 30, 804 => 14];
     return array_merge($c, ['is_b2b' => 1, 'can_deferral' => isset($termes[$id]) ? 1 : 0, 'payment_terms' => $termes[$id] ?? null, 'personal_discount_percent' => $id === 800 ? 5 : 0,
-        'peppol_identifier' => in_array($id, [800, 802, 804], true) ? '0208:' . preg_replace('/\D/', '', (string) ($c['tax_number'] ?? '')) : null, 'email' => 'compta@exemple.test']);
+        'peppol_identifier' => in_array($id, BANC_FAC_PEPPOL, true) ? '0208:' . preg_replace('/\D/', '', (string) ($c['tax_number'] ?? '')) : null, 'email' => 'compta@exemple.test']);
+}
+
+/** La fiche d'une entreprise (`GET /shops/3/clients/{id}`), avec son identifiant Peppol (vérifié pour 800 et 802). */
+function bancFacFiche(int $id): ?array
+{
+    $c = bancDonnees()['b2b'][$id] ?? null;
+    if ($c === null) { return null; }
+    unset($c['password_hash']);
+    $p = in_array($id, BANC_FAC_PEPPOL, true);
+    return array_merge($c, ['peppol_identifier' => $p ? '0208:' . preg_replace('/\D/', '', (string) $c['tax_number']) : null, 'peppol_verified' => $p ? (in_array($id, [800, 802], true) ? 1 : 0) : null]);
+}
+
+/** Un ticket encore à facturer ou en différé : [clé, client, index] ou null. */
+function bancFacTrouveTicket(array $E, int $t): ?array
+{
+    foreach (['attente', 'differes'] as $k) {
+        foreach ($E[$k] as $cl => $T) { foreach ($T as $i => $x) { if ((int) $x['id'] === $t) { return [$k, $cl, $i]; } } }
+    }
+    return null;
 }
 
 /** Les PDF des Factures. → [code, octets, type] ou null. */
@@ -149,11 +227,52 @@ function bancFacBinaire(string $chem, bool $magasin): ?array
 /** Le TF Buddy simulé des Factures : [code, corps] ou null si la route n'est pas la sienne. */
 function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
-    if (!preg_match('#^/(shops/3/clients/(invoice-pending|deferral-pending|\d+/transactions/(invoice|deferral)-pending|\d+/transactions/generate-(invoice|deferral)|\d+/unpaid-invoices)|shops/3/invoices|invoices/|corrections/\d+|client/\d+/invoices/reminders/)#', $chem)) { return null; }
-    $E = bancFacEtat();
+    if (!preg_match('#^/(shops/3/clients/(invoice-pending|deferral-pending|\d+/transactions/(invoice|deferral)-pending|\d+/transactions/generate-(invoice|deferral)|\d+/unpaid-invoices|\d+/invoices$|\d+$)|shops/3/invoices|shops/3/peppol-participants|shops/3/unpaid-invoices/clients|invoices/|corrections/\d+|client/\d+/invoices/reminders/|transactions/\d+(/products)?$)#', $chem)) { return null; }
+    $E = bancFacResoudre(bancFacEtat());
+    // La fiche d'une entreprise : lue ici (son identifiant Peppol) ; ses écritures restent au banc des clients.
+    if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm)) {
+        if ($m !== 'GET' || ($c = bancFacFiche((int) $mm[1])) === null) { return null; }
+        return [200, ['client' => $c, 'profile' => bancDonnees()['profil'][(int) $mm[1]] ?? null]];
+    }
+    // Le bon de commande, la remarque, les remises d'un ticket à facturer (les autres tickets : le banc de la caisse).
+    if (preg_match('#^/transactions/(\d+)(/products)?$#', $chem, $mm)) {
+        $o = bancFacTrouveTicket($E, (int) $mm[1]);
+        if ($o === null || $m !== 'PATCH') { return null; }
+        if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
+        bancFacNote($m, $chem, $b);
+        [$k, $cl, $i] = $o; $t = &$E[$k][$cl][$i];
+        if (!empty($mm[2])) {
+            foreach ((array) $b as $x) { foreach ($t['products'] as &$p) { if ((int) $p['id_product'] === (int) ($x['id_product'] ?? 0)) { $p['item_discount_value'] = (float) $x['item_discount_value']; } } unset($p); }
+            $tot = 0.0; foreach ($t['products'] as $p) { $tot += $p['unit_gross_price'] * $p['quantity'] - $p['item_discount_value']; }
+            $t['total_gross_amount_after_discount'] = round($tot, 2);
+        } else {
+            if (array_key_exists('order_ref', (array) $b)) { $t['order_ref'] = $b['order_ref']; $t['po_hash'] = $b['order_ref'] !== '' ? $b['order_ref'] : null; }
+            if (array_key_exists('remark', (array) $b)) { $t['remark'] = $b['remark']; }
+        }
+        unset($t);
+        bancFacEtat($E);
+        return [200, ['status' => 'success']];
+    }
     $ecrit = $m !== 'GET';
     if ($ecrit && !$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
     if ($ecrit) { bancFacNote($m, $chem, $b); }
+
+    if ($chem === '/shops/3/peppol-participants') {
+        if ($m === 'POST') {
+            if (array_filter($E['participants'], static fn ($p) => $p['is_active'])) { return [409, ['status' => 'error', 'description' => 'PEPPOL_PARTICIPANT_EXISTS', 'errors' => []]]; }
+            $E['participants'][] = ['id' => 4, 'id_shop' => 3, 'identifier' => '0208:0000000097', 'is_active' => 1];
+            bancFacEtat($E);
+            return [201, ['status' => 'success', 'data' => $E['participants']]];
+        }
+        return [200, ['data' => $E['participants']]];
+    }
+    if ($m === 'GET' && $chem === '/shops/3/unpaid-invoices/clients') {
+        $ids = array_values(array_unique(array_map(static fn ($f) => (int) $f['id_client'], array_filter($E['factures'], static fn ($f) => !$f['was_paid']))));
+        return [200, ['data' => array_map(static fn ($id) => bancFacClient($id), $ids)]];
+    }
+    if ($m === 'GET' && preg_match('#^/shops/3/clients/(\d+)/invoices$#', $chem, $mm)) {
+        return [200, ['data' => array_values(array_map('bancFacListe', array_filter($E['factures'], static fn ($f) => $f['id_client'] === (int) $mm[1])))]];
+    }
 
     if ($m === 'GET' && preg_match('#^/shops/3/clients/(invoice|deferral)-pending$#', $chem, $mm)) {
         $src = $mm[1] === 'invoice' ? $E['attente'] : $E['differes'];
@@ -202,26 +321,26 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         if ($m === 'GET' && $suite === '/transactions') { return [200, ['data' => $f['tickets']]]; }
         if ($m === 'PATCH' && $suite === '') {
             if (!empty($b['date_of_payment'])) { $f['was_paid'] = 1; $f['date_of_payment'] = $b['date_of_payment']; }
+            foreach (['consignee_name', 'consignee_address_1', 'consignee_address_2', 'consignee_tax_number', 'reference_comment'] as $k) { if (array_key_exists($k, (array) $b)) { $f[$k] = $b[$k]; } }
             $E['factures'][$id] = $f; bancFacEtat($E);
             return [200, ['status' => 'success']];
         }
         if ($m === 'POST' && $suite === '/email') { $E['factures'][$id]['date_last_emailed'] = date('Y-m-d'); bancFacEtat($E); return [200, ['status' => 'success', 'message' => 'sent']]; }
         if ($m === 'POST' && $suite === '/send/peppol') {
-            if (!bancFacClient($f['id_client'])['peppol_identifier']) {
-                $E['factures'][$id]['peppol_status'] = 'ERROR'; $E['factures'][$id]['peppol_error'] = 'Le destinataire n’est pas inscrit sur Peppol.'; bancFacEtat($E);
-                return [422, ['status' => 'error', 'description' => 'PEPPOL_PARTICIPANT_NOT_FOUND', 'errors' => []]];
-            }
-            $E['factures'][$id]['was_sent_peppol'] = 1; $E['factures'][$id]['peppol_status'] = 'DELIVERED'; $E['factures'][$id]['peppol_error'] = null; bancFacEtat($E);
-            return [200, ['status' => 'success']];
+            if (!array_filter($E['participants'], static fn ($p) => $p['is_active'])) { return [422, ['status' => 'error', 'description' => 'SHOP_NOT_PEPPOL_PARTICIPANT', 'errors' => []]]; }
+            if (!bancFacClient($f['id_client'])['peppol_identifier']) { return [422, ['status' => 'error', 'description' => 'PEPPOL_PARTICIPANT_NOT_FOUND', 'errors' => []]]; }
+            // Comme en ligne : accepté, en attente du point d'accès ; l'issue se lit en relisant la facture (~8 s).
+            $E['factures'][$id]['peppol_status'] = 'PENDING'; $E['factures'][$id]['banc_envoi'] = time() + 8; bancFacEtat($E);
+            return [200, ['status' => 'success', 'message' => 'queued']];
         }
         if ($m === 'POST' && $suite === '/corrections') {
             $avant = 0.0; foreach (bancFacApres($f) as $p) { $avant += $p['total_gross_value_after_discount']; }
-            $apres = 0.0; $q = [];
-            foreach ((array) ($b['desired_lines'] ?? []) as $l) { $apres += (float) $l['total_gross_value_after_discount']; $q[$l['group_key']] = $l['quantity']; }
-            foreach ($f['products'] as $p) { if (!isset($q[$p['group_key']])) { $q[$p['group_key']] = 0; } }
+            $apres = 0.0; $L = [];
+            foreach ((array) ($b['desired_lines'] ?? []) as $l) { $apres += (float) $l['total_gross_value_after_discount']; $L[] = $l; }
+            if ($apres >= $avant) { return [422, ['status' => 'error', 'description' => 'CORRECTION_MUST_REDUCE', 'errors' => []]]; }
             $E['nc']++;
             $E['factures'][$id]['corrections'][] = ['id' => 7000 + $E['nc'], 'correction_number' => 'NC-3-' . date('Y') . '-' . str_pad((string) $E['nc'], 4, '0', STR_PAD_LEFT),
-                'invoiced_date' => date('Y-m-d'), 'total_gross' => round($apres - $avant, 2), 'was_sent_peppol' => 0, 'quantities' => $q];
+                'invoiced_date' => date('Y-m-d'), 'total_gross' => round($apres - $avant, 2), 'was_sent_peppol' => 0, 'lignes' => $L];
             $E['factures'][$id]['invoice_value_after_corrections'] = round($apres, 2);
             bancFacEtat($E);
             return [200, ['status' => 'success', 'inserted_id' => 7000 + $E['nc']]];
@@ -230,7 +349,9 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     }
     if ($m === 'POST' && preg_match('#^/corrections/(\d+)/send/peppol$#', $chem, $mm)) {
         foreach ($E['factures'] as $id => $f) {
-            foreach ($f['corrections'] as $k => $c) { if ($c['id'] === (int) $mm[1]) { $E['factures'][$id]['corrections'][$k]['was_sent_peppol'] = 1; bancFacEtat($E); return [200, ['status' => 'success']]; } }
+            foreach ($f['corrections'] as $k => $c) {
+                if ($c['id'] === (int) $mm[1]) { $E['factures'][$id]['corrections'][$k]['peppol_status'] = 'PENDING'; $E['factures'][$id]['corrections'][$k]['banc_envoi'] = time() + 8; bancFacEtat($E); return [200, ['status' => 'success', 'message' => 'queued']]; }
+            }
         }
         return [404, ['status' => 'error', 'description' => 'CORRECTION_NOT_FOUND', 'errors' => []]];
     }
