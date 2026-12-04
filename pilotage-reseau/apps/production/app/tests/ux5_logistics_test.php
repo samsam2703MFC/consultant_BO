@@ -47,6 +47,46 @@ $check(str_contains($carriers, '/logistics/vehicles?carrier=') && !str_contains(
 $check(!str_contains($view('carrier/product/delete.view.php'), 'dostawcę') && !str_contains($view('carrier/product/vehicle/delete.view.php'), '$id?>/vehicles'), 'E-44 : libellés et lien de retour');
 $check($compiles('logistics/vehicles.twig'), 'vehicles.twig compile');
 
+// ---------------------------------------------------------------------------------------------------------------
+// E-18 / E-19 / E-20 / E-53 / E-54 : Plan dnia sans remorque ni cartes camion ; véhicule et ordre dans « Załadunek ciężarówki ».
+$day = $view('logistics/day.twig');
+$check(!str_contains($day, 'lt61-truck') && !str_contains($day, 'at-logi-trucks') && !str_contains($day, 'data-lt-drop') && !str_contains($day, "'/ajax/logistics/stops', 'PUT', {date, customers: now}"), 'E-18 / E-20 : remorque et cartes camion retirées de /logistics');
+$check(str_contains($day, '/logistics/loading?date={{ date }}&amp;vehicle={{ v.id }}') && str_contains($day, 'Przypisz pojazd w Załadunku ciężarówki'), 'E-18 / E-19 : lien « Otwórz załadunek » par véhicule et « Bez pojazdu »');
+$card = $view('logistics/_customer_card.twig');
+$check(!preg_match('/<select[^>]*data-field="vehicle_id"/', $card) && str_contains($card, '<input type="hidden" data-field="vehicle_id"') && str_contains($card, 'zmień w Załadunku ciężarówki'), 'E-19 : véhicule en lecture seule sur la fiche client du jour');
+$contrast = function (string $hex): float {
+    $c = array_map(fn($i) => hexdec(substr(ltrim($hex, '#'), $i, 2)) / 255, [0, 2, 4]);
+    $c = array_map(fn($x) => $x <= 0.03928 ? $x / 12.92 : (($x + 0.055) / 1.055) ** 2.4, $c);
+    return 1.05 / (0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2] + 0.05);
+};
+$board = $asset('js/logistics/board.js');
+foreach (['day.twig ltColors' => [$day, "/ltColors = \\[([^\\]]+)\\]/"], '_customer_card layerColors' => [$card, "/layerColors = \\[([^\\]]+)\\]/"], 'board.js COLORS' => [$board, "/const COLORS = \\[([^\\]]+)\\]/"]] as $label => [$src, $re]) {
+    preg_match($re, $src, $m);
+    preg_match_all('/#[0-9a-fA-F]{6}/', $m[1] ?? '', $hex);
+    $min = $hex[0] ? min(array_map($contrast, $hex[0])) : 0;
+    $check(count($hex[0]) === 8 && $min >= 4.5, sprintf('E-53 : %s, blanc ≥ 4,5:1 (min %.2f)', $label, $min));
+}
+$check(str_contains($board, 'data-move="-1"') && str_contains($board, 'aria-label="Wyżej : ${esc(c.name)}"'), 'E-54 : ordre de déchargement au clavier (↑ / ↓)');
+$check(!preg_match('/[⚠✓📲↺✕]/u', $board), 'E-50 : plus d\'emoji dans board.js');
+// E-21 / E-22 / E-40 : une seule navigation (bande d'étapes), même libellé étape = onglet = titre.
+$check(PageAccess::keyFor('/logistics') === 'logistics' && \App\Core\Web\PageTabs::html('', '/logistics', '2026-12-04') === '' && \App\Core\Web\PageTabs::html('', '/logistics/week') !== '', 'E-21 : barre d\'onglets « Dzień wysyłki » non dessinée (les autres groupes oui)');
+$steps = (string) file_get_contents($app . '/App/Services/Logistics/ShippingDayService.php');
+preg_match_all("/\\['label' => '([^']+)'/", $steps, $labels);
+$tabs = array_map(fn($t) => $t[1], \App\Core\Web\PageTabs::GROUPS['shipping_day']['tabs']);
+$check(array_values(array_diff($labels[1], ['KSeF i sklepy'])) === $tabs, 'E-21 / E-40 : étapes = onglets, même ordre et mêmes libellés');
+$check(!str_contains($view('logistics/_board.twig'), 'lg-tabs') && !str_contains($view('logistics/_board.twig'), 'name="date"') && str_contains((string) file_get_contents($app . '/App/Core/Twig/AppExtension.php'), 'class="at-day-pick"'), 'E-21 / E-22 : 3e barre retirée, jour choisi dans la bande');
+foreach (['logistics/day.twig' => 'Plan dnia', 'logistics/notices.twig' => 'Powiadomienia klientów', 'logistics/documents.twig' => 'Dokumenty dla kierowców', 'logistics/deliveries.twig' => 'Potwierdzenia dostaw'] as $file => $title) {
+    $src = $view($file);
+    $check(str_contains($src, "<h3>{$title}</h3>") && !preg_match('/name="date"[^>]*onchange|type="date" name="date"|type="date" class="form-control" name="date"/', $src), "E-22 / E-40 : {$file} — titre « {$title} », pas de 2e choix du jour");
+}
+$check(!str_contains($view('logistics/documents.twig'), 'background:#8D1D2C') && substr_count($view('logistics/documents.twig'), 'btn-primary') === 1, 'E-48 : bandeau bordeaux retiré, une action principale');
+$check(!str_contains($view('logistics/deliveries.twig'), 'Livraisons confirmées'), 'E-36 : sous-titre en polonais seul');
+$wizard = $view('shipping/wizard.twig');
+$check(str_contains($wizard, 'if (state.date) toClients();') && !str_contains($wizard, "toggle('btn-success'"), 'E-58 : assistant au 2e pas quand le jour est connu ; E-39 : action principale gardée');
+foreach (['logistics/day.twig', 'logistics/_customer_card.twig', 'logistics/_board.twig', 'logistics/notices.twig', 'logistics/documents.twig', 'logistics/deliveries.twig', 'logistics/plan.twig', 'logistics/tours.twig', 'shipping/wizard.twig', 'logistics/loading.twig', 'logistics/live.twig'] as $file) {
+    $check($compiles($file), "{$file} compile");
+}
+
 // Base jetable : données du véhicule et du chauffeur enregistrées par la ligne du véhicule.
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $pdo = null;

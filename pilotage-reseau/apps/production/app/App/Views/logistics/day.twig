@@ -1,31 +1,23 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Załadunek {{ date|date('d.m.Y') }}{% endblock %}
+{% block title %}Plan dnia {{ date|date('d.m.Y') }}{% endblock %}
 
 {% set t = totals %}
 {% set sourceLabels = {day: 'pojazd na ten dzień', tour: 'pojazd z trasy', last_cmr: 'podpowiedź: ostatni CMR'} %}
 {% set tourLabels = {day: 'trasa na ten dzień', tour: 'stała trasa klienta'} %}
 
 {% block page_heading %}
+    {# [458] Audit UX : titre = étape = onglet (« Plan dnia ») ; le jour se choisit dans la bande « Dzień wysyłki » (E-22) ;
+       « Powiadom klientów » est l'étape 4 de la bande, plus une action principale ici (E-39). #}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Załadunek: klienci i palety</h3>
-            <p class="text-subtitle text-muted">Dzień wysyłki: {{ date|day_pl }}</p>
+            <h3>Plan dnia</h3>
+            <p class="text-subtitle text-muted">Klienci dnia według tras : palety, waga, kolejność. Pojazd i kolejność rozładunku : Załadunek ciężarówki.</p>
         </div>
-        <form method="get" action="{{ root }}/logistics" class="at-profit-period at-logi-date">
-            <label for="logiDate" class="visually-hidden">Dzień wysyłki</label>
-            <select id="logiDate" name="date" class="form-select" onchange="this.form.submit()">
-                {% set found = false %}
-                {% for d in dates %}
-                    {% if d.ship_date == date %}{% set found = true %}{% endif %}
-                    <option value="{{ d.ship_date }}" {{ d.ship_date == date ? 'selected' : '' }}>{{ d.ship_date|day_pl }} · {{ d.customers|plural_pl('klient', 'klientów', 'klientów') }}</option>
-                {% endfor %}
-                {% if not found %}<option value="{{ date }}" selected>{{ date|date('d.m') }} · brak zamówień</option>{% endif %}
-            </select>
-            <a class="btn btn-primary" href="{{ root }}/logistics/notices?date={{ date }}"><i class="bi bi-chat-dots"></i> Powiadom klientów</a>
+        <div class="d-flex gap-2 flex-wrap">
             <a class="btn btn-outline-primary" href="{{ root }}/logistics/tours"><i class="bi bi-signpost-split"></i> Trasy</a>
             <a class="btn btn-outline-primary" href="{{ root }}/logistics/vehicles"><i class="bi bi-truck"></i> Pojazdy</a>
-        </form>
+        </div>
     </div>
 {% endblock %}
 
@@ -35,38 +27,17 @@
 /* [329] Trasy i klienci — makieta 59 */
 .lt-legend{display:flex;flex-wrap:wrap;gap:14px;list-style:none;margin:0;padding:0;font-size:12px;color:var(--at-muted,#78716C)}
 .lt-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
-.lt-legend i.is-free,.lt-s.is-free{border:1.5px dashed #ddd5ca;background:transparent}
 .lt-warn{color:var(--at-danger,#C41E3A)}
 .lt-tour{border:1px solid var(--at-line,#e6e0d8);border-radius:16px;padding:16px 18px;margin-bottom:14px;display:grid;grid-template-columns:210px minmax(0,1fr) 120px;gap:12px 20px;align-items:center}
 @media (max-width:900px){.lt-tour{grid-template-columns:1fr}}
 .lt-name{display:flex;gap:10px;align-items:flex-start}.lt-name strong{font-size:15px;display:block}.lt-name .at-sub{display:block}
 .lt-dot{width:12px;height:12px;border-radius:50%;margin-top:4px;flex:none}
-.lt-truck{display:flex;align-items:flex-end;gap:4px}
-.lt-trailer{flex:1;position:relative;border:2px solid #cfc6ba;border-radius:8px 4px 4px 8px;padding:5px;display:grid;grid-template-rows:repeat(2,20px);grid-auto-flow:row;gap:3px;background:#fbf9f6}
-.lt-s{display:block;border-radius:3px;min-width:0}
-.lt-cab{width:42px;height:38px;border:2px solid #cfc6ba;border-radius:4px 14px 4px 4px;background:#fff;position:relative;flex:none}
-.lt-cab:after{content:'';position:absolute;right:5px;top:6px;width:13px;height:10px;border-radius:2px 8px 2px 2px;background:#e8eef7}
-.lt-wheels{display:flex;justify-content:space-between;padding:0 30px 0 20px;margin-top:-3px}
-.lt-wheels i{width:13px;height:13px;border-radius:50%;background:#4b4640;border:3px solid #fff;box-shadow:0 0 0 1px #cfc6ba}
-.lt-over-tag{position:absolute;right:8px;top:-13px;background:var(--at-danger,#C41E3A);color:#fff;border-radius:6px;font-size:12px;font-weight:700;padding:2px 7px}
 .lt-fill{text-align:right}.lt-fill strong{display:block;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
 .lt-bar{height:6px;border-radius:4px;background:#eee7de;margin-top:8px;overflow:hidden}.lt-bar i{display:block;height:100%;background:#2E7D4F}
 .lt-fill.is-over strong{color:var(--at-danger,#C41E3A)}.lt-fill.is-over .lt-bar i{background:var(--at-danger,#C41E3A)}
 .lt61{display:block}
 .lt61-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px}
 .lt61-head .lt-fill{min-width:140px}
-.lt61-truck{display:flex;align-items:stretch;margin-top:14px}
-.lt61-door{width:28px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--at-muted,#78716C);border:2px dashed #cfc6ba;border-right:0;border-radius:6px 0 0 6px}
-.lt61-trailer{flex:1;position:relative;display:flex;gap:5px;border:2px solid #cfc6ba;padding:6px;background:#fbf9f6;min-height:96px}
-.lt61-blk{position:relative;min-width:64px;border-radius:8px;color:#fff;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;cursor:grab;user-select:none;overflow:hidden}
-.lt61-blk b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lt61-blk span{font-size:12px;opacity:.92;white-space:nowrap}
-.lt61-blk .lt61-st{position:absolute;top:6px;right:8px;background:rgba(0,0,0,.28);border-radius:6px;font-size:11px;font-weight:700;padding:0 6px;opacity:1}
-.lt61-blk.is-drag{opacity:.45;outline:2px dashed #fff}
-.lt61-trailer.is-saving{opacity:.6;pointer-events:none}
-.lt61-free{border:1.5px dashed #ddd5ca;border-radius:8px}
-.lt61-cab{width:54px;border:2px solid #cfc6ba;border-left:0;border-radius:0 18px 8px 0;background:#fff;position:relative}
-.lt61-cab:after{content:'';position:absolute;right:8px;top:12px;width:20px;height:15px;border-radius:3px 9px 3px 3px;background:#e8eef7}
-.lt61-arrows{display:flex;justify-content:space-between;font-size:12px;color:var(--at-primary,#8D1D2C);margin:8px 0 14px;padding:0 58px 0 32px}
 .lt61-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .lt61-card{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border:1px solid #eee7de;border-radius:12px;padding:10px 12px;background:#fff;color:inherit}
 .lt61-card[aria-expanded=true]{border-color:var(--at-primary,#8D1D2C);box-shadow:0 0 0 1px var(--at-primary,#8D1D2C)}
@@ -75,12 +46,11 @@
 .lt61-row span{color:var(--at-muted,#78716C)}
 .lt61-tot{font-weight:700;font-size:13px}
 .lt61-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
-.lt61-chg{margin-left:auto;background:#fff6e5;border:1px solid #f0d9a8;color:#8a5a12;border-radius:8px;padding:5px 10px;font-size:12.5px}
+.lt61-chg{margin-left:auto}
 .lt-chips{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:900px){.lt-chips{grid-column:1}}
 .lt-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--at-line,#e6e0d8);border-radius:8px;padding:4px 10px 4px 6px;font-size:13px;background:#fff;color:inherit}
 .lt-chip b{font-variant-numeric:tabular-nums}.lt-chip[aria-expanded=true]{border-color:var(--at-primary,#8D1D2C);box-shadow:0 0 0 1px var(--at-primary,#8D1D2C)}
-.lt-chip.is-warn{border-color:#f0b4bf;background:#fdf3f5}
 .lt-n{min-width:20px;height:20px;border-radius:5px;color:#fff;font-size:11px;font-weight:700;display:inline-grid;place-items:center;padding:0 4px}
 .lt-detail{grid-column:1/-1;border-top:1px solid #eee7de;padding-top:14px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
 .lt-detail[hidden]{display:none}
@@ -109,8 +79,8 @@
 .lt-sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
 .lt-pd-btns{display:flex;flex-direction:column;gap:8px}
 .lt-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lt-edit .form-select{width:auto;max-width:280px}
-.lt-notour{border:1px dashed #d9a05b;border-radius:16px;padding:14px 18px;margin-bottom:14px}
-.lt-notour-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lt-notour-label{font-weight:600;color:#8a5a12;margin-right:6px}
+.lt-notour{border:1px solid var(--at-line,#e6e0d8);border-radius:16px;padding:14px 18px;margin-bottom:14px}
+.lt-notour-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lt-notour-label{font-weight:600;margin-right:6px}
 .lt-notour .lt-detail{margin-top:14px}
 </style>
 
@@ -125,71 +95,36 @@
         <div class="at-tile"><span class="at-tile-label"><i class="bi bi-truck"></i> Miejsca w pojazdach</span><strong class="at-tile-value">{{ t.pallets }} / {{ t.places }}</strong><span class="at-tile-meta">palety / miejsca pojazdów z klientami</span></div>
     </div>
 
-    {# --- Pojazdy ---------------------------------------------------------------- #}
-    <div class="at-logi-trucks">
-        {% for truck in fleet %}
-            {% set fill = truck.fill_pct ?? 0 %}
-            <div class="card at-logi-truck {{ truck.over ? 'is-over' : '' }} {{ truck.customers ? '' : 'is-empty' }}">
-                <div class="card-body">
-                    <div class="at-logi-truck-head">
-                        <div><strong>{{ truck.label }}</strong><div class="at-sub">{{ truck.carrier }}{{ truck.driver ? ' · ' ~ truck.driver : '' }}</div></div>
-                        <div class="text-end"><span class="at-sub">wyjazd</span> <strong>{{ truck.departure }}</strong><div class="at-sub">załadunek od {{ truck.loading_from }}</div></div>
-                    </div>
-                    {% if truck.places %}
-                        <div class="at-logi-fill" role="img" aria-label="{{ truck.pallets }} palet na {{ truck.places }} miejsc">
-                            <span style="width: {{ min(100, fill)|round(1) }}%"></span>
-                        </div>
-                        <div class="at-logi-fill-text"><strong>{{ truck.pallets }} / {{ truck.places }} palet</strong> · {{ fill|round }} %
-                            {% if truck.max_kg %} · {{ truck.weight_kg|number_format(0, ',', ' ') }} / {{ truck.max_kg|number_format(0, ',', ' ') }} kg{% else %} · {{ truck.weight_kg|number_format(0, ',', ' ') }} kg{% endif %}
-                        </div>
-                    {% else %}
-                        <div class="at-logi-fill-text"><strong>{{ truck.pallets }} palet</strong> · <a href="{{ root }}/logistics/vehicles">podaj pojemność</a></div>
-                    {% endif %}
-                    {% if truck.customers %}
-                        <ol class="at-logi-stops">
-                            {% for cid in truck.customers %}
-                                {% set c = by_id[cid] %}
-                                <li><span>{{ c.name }}<span class="at-sub"> {{ c.town }}</span></span><strong>{{ c.pallets }} pal.</strong></li>
-                            {% endfor %}
-                        </ol>
-                        <a class="btn btn-sm btn-outline-primary" href="{{ root }}/logistics/loading-list?date={{ date }}&vehicle={{ truck.id }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Lista załadunku</a>
-                    {% else %}
-                        <p class="at-sub mb-0">Brak klientów na ten dzień.</p>
-                    {% endif %}
-                </div>
-            </div>
-        {% endfor %}
-        {% if unassigned %}
-            <div class="card at-logi-truck is-unassigned">
-                <div class="card-body">
-                    <div class="at-logi-truck-head"><strong>Bez pojazdu</strong><strong>{{ unassigned|reduce((s, c) => s + c.pallets, 0) }} pal.</strong></div>
-                    <ol class="at-logi-stops">
-                        {% for c in unassigned %}<li><span>{{ c.name }}<span class="at-sub"> {{ c.town }}</span></span><strong>{{ c.pallets }} pal.</strong></li>{% endfor %}
-                    </ol>
-                </div>
-            </div>
-        {% endif %}
-    </div>
+    {# [458] E-20 : un véhicule n'est plus montré deux fois (cartes camion retirées, il reste la vue par tournée).
+       E-19 : véhicule et ordre de déchargement se règlent dans « Załadunek ciężarówki » ; ici un renvoi. #}
+    {% if unassigned %}
+        <div class="card"><div class="card-body d-flex flex-wrap align-items-center gap-2">
+            <span class="tag-warn">Bez pojazdu</span>
+            <span>{{ unassigned|length|plural_pl('klient', 'klientów', 'klientów') }} · {{ unassigned|reduce((s, c) => s + c.pallets, 0) }} pal. :
+                {{ unassigned|map(c => c.name)|join(', ') }}</span>
+            <a class="btn btn-sm btn-outline-primary ms-auto" href="{{ root }}/logistics/loading?date={{ date }}"><i class="bi bi-truck-flatbed"></i> Przypisz pojazd w Załadunku ciężarówki</a>
+        </div></div>
+    {% endif %}
 
     {# [328] « Palety dnia według rodzaju kartonu » usunięte. #}
 
     {# --- [329] Trasy i klienci (makieta 59) : jedna ciężarówka = jedna linia, miejsca palet w kolorze klienta,
          klik na klienta : jego palety narysowane + trasa / pojazd / kolejność. --------------------------------- #}
-    {% set ltColors = ['#8D1D2C', '#2c5282', '#2E7D4F', '#d9a05b', '#7c4d8a', '#c47b5a', '#3b7a8a', '#a8475a'] %}
+    {# [458] E-53 : couleurs d'identification du client, texte blanc ≥ 4,5:1 ; E-38 : sans bleu. Même palette que board.js. #}
+    {% set ltColors = ['#8D1D2C', '#2E7D4F', '#7A5207', '#7c4d8a', '#a0522d', '#5c5852', '#6b5a1e', '#a8475a'] %}
     {% set overTours = tours|filter(x => x.places and x.pallets > x.places)|length %}
     <div class="card lt-card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h4 class="card-title mb-0">Trasy i klienci: palety i pojazd</h4>
+            <h4 class="card-title mb-0">Trasy i klienci</h4>
             <ul class="lt-legend" aria-label="Legenda">
                 <li><i style="background:#8D1D2C"></i> pełna paleta</li>
-                <li><i style="background:repeating-linear-gradient(45deg,#c47b5a 0 4px,#e9c7b3 4px 8px)"></i> {{ settings.mixed ? 'paleta mieszana' : 'paleta niepełna' }}</li>
-                <li><i class="is-free"></i> wolne miejsce</li>
-                {% if overTours %}<li class="lt-warn">{{ overTours }} przeładowana</li>{% endif %}
+                <li><i style="background:repeating-linear-gradient(45deg,#a0522d 0 4px,#e9c7b3 4px 8px)"></i> {{ settings.mixed ? 'paleta mieszana' : 'paleta niepełna' }}</li>
+                {% if overTours %}<li><span class="tag-stop">{{ overTours }} przeładowana</span></li>{% endif %}
             </ul>
         </div>
         <div class="card-body pt-0">
-            {# [331] Makieta 61 B : naczepa z góry, drzwi z lewej ; klient = blok szerokości jego palet ; przeciągnij → kolejność dostaw
-               na ten dzień (załadunek odwrotnie : ostatni klient pierwszy przy kabinie). Pod spodem zamówienia klientów. #}
+            {# [458] E-18 : la remorque et l'ordre de déchargement ne sont dessinés qu'une fois, dans « Załadunek ciężarówki »
+               (glisser, toucher, flèches clavier, envoi à la tablette). Ici : clients de la tournée dans l'ordre de livraison. #}
             {% for tour in tours %}
             {% set over = tour.places and tour.pallets > tour.places %}
             {% set custom = tour.customers|filter(cid => by_id[cid].stop_custom ?? false)|length %}
@@ -201,29 +136,17 @@
                             <span class="at-sub">wyjazd {{ tour.departure }}{% for v in tour.vehicles %} · {{ v.label }}{% else %} · <a href="{{ root }}/logistics/tours">dodaj pojazd</a>{% endfor %} · {{ tour.customers|length|plural_pl('klient', 'klientów', 'klientów') }}</span></div>
                     </div>
                     <div class="lt-fill{{ over ? ' is-over' : '' }}">
+                        {% if over %}<span class="tag-stop">przeładowana : +{{ tour.pallets - tour.places }} pal.</span>{% endif %}
                         <strong>{{ tour.pallets }}{{ tour.places ? ' / ' ~ tour.places : '' }}</strong>
                         <span class="at-sub">palet{{ tour.fill_pct is not null ? ' · ' ~ tour.fill_pct|round ~ ' %' : '' }} · {{ tour.weight_kg|number_format(0, ',', ' ') }} kg</span>
                     </div>
                 </div>
                 {% if tour.customers %}
-                <div class="lt61-truck">
-                    <div class="lt61-door">drzwi</div>
-                    <div class="lt61-trailer" data-lt-drop>
-                        {% for cid in tour.customers %}{% set c = by_id[cid] %}
-                            <div class="lt61-blk" draggable="true" data-cid="{{ cid }}" style="flex:{{ max(c.pallets, 1) }} 1 0;background:{{ ltColors[loop.index0 % ltColors|length] }}" title="{{ c.name }} — {{ c.pallets }} pal. · przeciągnij">
-                                <span class="lt61-st">{{ loop.index }}</span><b>{{ c.name }}</b><span>{{ c.pallets }} pal.</span>
-                            </div>
-                        {% endfor %}
-                        {% if tour.places > tour.pallets %}<div class="lt61-free" style="flex:{{ tour.places - tour.pallets }} 1 0"></div>{% endif %}
-                        {% if over %}<span class="lt-over-tag">+{{ tour.pallets - tour.places }} pal. nie mieści się</span>{% endif %}
-                    </div>
-                    <div class="lt61-cab"></div>
-                </div>
-                <div class="lt61-arrows"><span>← rozładunek : 1 → {{ tour.customers|length }}</span><span>załadunek : {{ tour.customers|length }} → 1 →</span></div>
+                <p class="at-sub mb-2">Kolejność rozładunku : 1 → {{ tour.customers|length }}{{ custom ? ' · inna niż stała trasa, tylko na ten dzień' : '' }}</p>
                 <div class="lt61-cards">
                     {% for cid in tour.customers %}{% set c = by_id[cid] %}
                         <button type="button" class="lt61-card" data-lt-open="{{ cid }}" aria-expanded="false">
-                            <span class="lt61-ch"><span class="lt-n" style="background:{{ ltColors[loop.index0 % ltColors|length] }}">{{ loop.index }}</span><b>{{ c.name }}</b>{% if c.missing_cpp %}<i class="bi bi-exclamation-triangle lt-warn"></i>{% endif %}</span>
+                            <span class="lt61-ch"><span class="lt-n" style="background:{{ ltColors[loop.index0 % ltColors|length] }}">{{ loop.index }}</span><b>{{ c.name }}</b>{% if c.missing_cpp %}<span class="tag-warn">bez danych palety</span>{% endif %}</span>
                             {% for o in c.order_list %}
                                 <span class="lt61-row"><span>#{{ o.id }}</span><b>{{ o.pallets|number_format(1, ',', ' ') }} pal.</b></span>
                             {% endfor %}
@@ -232,10 +155,12 @@
                     {% endfor %}
                 </div>
                 <div class="lt61-bar">
-                    {% for v in tour.vehicles %}<a class="btn btn-primary btn-sm" href="{{ root }}/logistics/loading-list?date={{ date }}&amp;vehicle={{ v.id }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Lista załadunku{{ tour.vehicles|length > 1 ? ' · ' ~ v.label : '' }} (PDF)</a>{% endfor %}
+                    {% for v in tour.vehicles %}
+                        <a class="btn btn-outline-primary btn-sm" href="{{ root }}/logistics/loading?date={{ date }}&amp;vehicle={{ v.id }}"><i class="bi bi-truck-flatbed"></i> Otwórz załadunek{{ tour.vehicles|length > 1 ? ' · ' ~ v.label : '' }}</a>
+                        <a class="btn btn-link btn-sm" href="{{ root }}/logistics/loading-list?date={{ date }}&amp;vehicle={{ v.id }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Lista załadunku{{ tour.vehicles|length > 1 ? ' · ' ~ v.label : '' }} (PDF)</a>
+                    {% endfor %}
                     {% if custom %}
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-lt-reset>Wróć do stałej trasy</button>
-                        <span class="lt61-chg">↕ inna kolejność niż stała trasa — tylko na ten dzień</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm lt61-chg" data-lt-reset>Wróć do kolejności stałej trasy</button>
                     {% endif %}
                 </div>
                 {% else %}
@@ -249,11 +174,11 @@
             {% if no_tour %}
             <section class="lt-notour" data-lt-tour aria-label="Bez trasy">
                 <div class="lt-notour-row">
-                    <span class="lt-notour-label"><i class="bi bi-exclamation-triangle"></i> Bez trasy</span>
+                    <span class="tag-warn">Bez trasy</span>
                     {% for cid in no_tour %}{% set c = by_id[cid] %}
                         <button type="button" class="lt-chip" data-lt-open="{{ cid }}" aria-expanded="false"><span class="lt-n" style="background:#7a736a">–</span>{{ c.name }} <b>{{ c.pallets }} pal.</b></button>
                     {% endfor %}
-                    <button type="button" class="btn btn-primary btn-sm ms-auto" data-lt-assign="{{ no_tour|first }}">Przypisz do trasy</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm ms-auto" data-lt-assign="{{ no_tour|first }}">Przypisz do trasy</button>
                 </div>
                 {% for cid in no_tour %}
                     {% include 'logistics/_customer_card.twig' with {c: by_id[cid], color: '#7a736a'} %}
@@ -280,7 +205,7 @@
                         <td><input class="form-control form-control-sm at-logi-num" name="cpl" inputmode="numeric" value="{{ p.cpl }}" aria-label="Kartony na warstwę {{ p.name }}"></td>
                         <td><input class="form-control form-control-sm at-logi-num" name="lpp" inputmode="numeric" value="{{ p.lpp }}" aria-label="Warstwy {{ p.name }}"></td>
                         <td><input class="form-control form-control-sm at-logi-num" name="cpp" inputmode="numeric" value="{{ p.cpp }}" aria-label="Kartony na paletę {{ p.name }}"></td>
-                        <td><button type="button" class="btn btn-sm btn-primary" data-save-product>Zapisz</button></td>
+                        <td><button type="button" class="btn btn-sm btn-outline-primary" data-save-product>Zapisz</button></td>
                     </tr>
                 {% endfor %}
                 </tbody>
@@ -317,41 +242,8 @@
         at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd'));
         if (res.ok) window.setTimeout(() => window.location.reload(), 500);
     };
-    // [331] Przeciągnij klienta w naczepie (makieta 61 B) → kolejność dostaw na ten dzień ; załadunek odwrotnie.
-    document.querySelectorAll('[data-lt-drop]').forEach(trailer => {
-        let dragged = null;
-        const order = () => [...trailer.querySelectorAll('.lt61-blk')].map(b => Number(b.dataset.cid));
-        let before = order();
-        trailer.addEventListener('dragstart', (e) => {
-            dragged = e.target.closest('.lt61-blk');
-            if (!dragged) return;
-            before = order();
-            dragged.classList.add('is-drag');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', dragged.dataset.cid);
-        });
-        trailer.addEventListener('dragover', (e) => {
-            if (!dragged) return;
-            e.preventDefault();
-            const over = e.target.closest('.lt61-blk');
-            if (!over || over === dragged) return;
-            const r = over.getBoundingClientRect();
-            over.parentNode.insertBefore(dragged, e.clientX < r.left + r.width / 2 ? over : over.nextSibling);
-        });
-        trailer.addEventListener('drop', (e) => e.preventDefault());
-        trailer.addEventListener('dragend', () => {
-            if (!dragged) return;
-            dragged.classList.remove('is-drag');
-            dragged = null;
-            const now = order();
-            trailer.querySelectorAll('.lt61-blk').forEach((b, i) => { b.querySelector('.lt61-st').textContent = i + 1; });
-            if (now.join() === before.join()) return;
-            trailer.classList.add('is-saving');
-            at.send('/ajax/logistics/stops', 'PUT', {date, customers: now}).then(reload);
-        });
-    });
     document.querySelectorAll('[data-lt-reset]').forEach(btn => btn.addEventListener('click', () => {
-        const ids = [...btn.closest('[data-lt-tour]').querySelectorAll('.lt61-blk')].map(b => Number(b.dataset.cid));
+        const ids = [...btn.closest('[data-lt-tour]').querySelectorAll('.lt61-card[data-lt-open]')].map(b => Number(b.dataset.ltOpen));
         at.send('/ajax/logistics/stops', 'PUT', {date, customers: ids, reset: true}).then(reload);
     }));
     // [329] Klik na klienta (makieta 59) : jego palety i ustawienia ; drugi klik zamyka.

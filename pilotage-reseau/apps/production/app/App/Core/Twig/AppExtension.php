@@ -73,6 +73,7 @@ class AppExtension extends AbstractExtension
             $date = is_string($pageDate) && $pageDate !== '' ? $pageDate : (string) ($_GET['date'] ?? '');
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) $date = $container->get(\App\Services\Logistics\LogisticsService::class)->defaultDate();
             $day = $container->get(\App\Services\Logistics\ShippingDayService::class)->steps($date);
+            $dates = $container->get(\App\Services\Logistics\LogisticsService::class)->dates();
         } catch (\Throwable $e) {
             return '';
         }
@@ -88,8 +89,24 @@ class AppExtension extends AbstractExtension
                 . '<span class="at-day-step-label">' . $e($s['label']) . '</span>'
                 . '<span class="at-day-step-detail">' . $e($s['detail']) . '<span class="visually-hidden"> — ' . $states[$s['state']] . '</span></span></a></li>';
         }
-        return '<nav class="at-day-steps" aria-label="Dzień wysyłki ' . $e(day_label_pl($day['date'])) . '"><div class="at-day-steps-head"><strong>Dzień wysyłki : ' . $e(day_label_pl($day['date']))
-            . '</strong> <span>' . (int) $day['customers'] . ' klientów · etapy dnia po kolei</span></div><ol>' . $items . '</ol></nav>';
+        // [458] Jedyny wybór dnia na stronach dnia (dawniej też lista na każdej stronie i dzień w podtytule) : dni wysyłki
+        // (jak dawne listy) oraz dzień wcześniej / później (dowolny dzień, jak dawne pole daty Potwierdzeń i Dokumentów).
+        $options = '';
+        $found = false;
+        foreach ($dates as $d) {
+            $on = $d['ship_date'] === $day['date'];
+            $found = $found || $on;
+            $n = (int) $d['customers'];
+            $options .= '<option value="' . $e($d['ship_date']) . '"' . ($on ? ' selected' : '') . '>' . $e(day_label_pl($d['ship_date'])) . ' · ' . $n . ' ' . ($n === 1 ? 'klient' : 'klientów') . '</option>';
+        }
+        if (!$found) $options = '<option value="' . $e($day['date']) . '" selected>' . $e(day_label_pl($day['date'])) . ' · brak zamówień</option>' . $options;
+        $shift = fn(int $d) => $e(ROOT . $path . '?date=' . date('Y-m-d', strtotime($day['date'] . " {$d} day")));
+        $picker = '<form method="get" action="' . $e(ROOT . $path) . '" class="at-day-pick">'
+            . '<a class="btn btn-sm btn-outline-secondary" href="' . $shift(-1) . '" aria-label="Poprzedni dzień"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>'
+            . '<label for="atDayPick" class="visually-hidden">Dzień wysyłki</label><select id="atDayPick" name="date" class="form-select form-select-sm" onchange="this.form.submit()">' . $options . '</select>'
+            . '<a class="btn btn-sm btn-outline-secondary" href="' . $shift(1) . '" aria-label="Następny dzień"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></form>';
+        return '<nav class="at-day-steps" aria-label="Dzień wysyłki ' . $e(day_label_pl($day['date'])) . '"><div class="at-day-steps-head"><strong>Dzień wysyłki</strong>' . $picker
+            . ' <span>' . (int) $day['customers'] . ' klientów · etapy dnia po kolei</span></div><ol>' . $items . '</ol></nav>';
     }
 
     /** Najnowsza data zmiany skryptów modułu, arkuszy stylów i etykiet (raz na żądanie). */

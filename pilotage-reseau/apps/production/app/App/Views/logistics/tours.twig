@@ -28,7 +28,7 @@
             <p class="text-subtitle text-muted">Trasa = stali klienci, ciężarówka zwykle ta sama, kierowca zwykle ten sam : dni tygodnia, wyjazd, kolejność rozładunku</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics"><i class="bi bi-stack"></i> Załadunek dnia</a>
+            <a class="btn btn-outline-primary" href="{{ root }}/logistics"><i class="bi bi-stack"></i> Plan dnia</a>
             <a class="btn btn-outline-primary" href="{{ root }}/logistics/transport-wizard"><i class="bi bi-magic"></i> Transport dla zamówień</a>
         </div>
     </div>
@@ -89,7 +89,7 @@
                         <div class="at-tour-form-days">{{ _self.dayChips(weekdays, t.day_list, 't' ~ t.id) }}</div>
                         <label class="at-tour-active"><span><input type="checkbox" class="form-check-input" name="active" {{ t.active ? 'checked' : '' }}> trasa w użyciu</span></label>
                         <div class="at-logi-add-actions gap-2">
-                            <button class="btn btn-primary">Zapisz</button>
+                            <button class="btn btn-outline-primary">Zapisz</button>
                             <button type="button" class="btn btn-outline-danger" data-delete>Usuń trasę</button>
                         </div>
                     </form>

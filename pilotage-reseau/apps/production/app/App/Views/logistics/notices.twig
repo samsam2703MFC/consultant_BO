@@ -6,23 +6,12 @@
 {% block title %}Powiadomienia klientów{% endblock %}
 
 {% block page_heading %}
-    <div class="page-heading at-profit-head">
+    {# [458] Titre = étape = onglet ; le jour se choisit dans la bande « Dzień wysyłki » (E-22) ; sous-titre d'une ligne (E-52). #}
+    <div class="page-heading">
         <div class="page-title">
-            <h3>Powiadomienia klientów o dostawie</h3>
-            <p class="text-subtitle text-muted">Kierowca, pojazd, trasa, godzina i palety — e-mail albo SMS w języku klienta (karta klienta). Dzień wysyłki : {{ date|day_pl }}. Jedno powiadomienie na klienta i kanał : także automat (Dystrybucja dokumentów, « dzień przed dostawą ») nie wysyła drugi raz.</p>
+            <h3>Powiadomienia klientów</h3>
+            <p class="text-subtitle text-muted">Kierowca, pojazd, godzina i palety dostawy — e-mail albo SMS w języku klienta.</p>
         </div>
-        <form method="get" action="{{ root }}/logistics/notices" class="at-profit-period at-logi-date">
-            <label for="noticeDate" class="visually-hidden">Dzień wysyłki</label>
-            <select id="noticeDate" name="date" class="form-select" onchange="this.form.submit()">
-                {% set found = false %}
-                {% for d in dates %}
-                    {% if d.ship_date == date %}{% set found = true %}{% endif %}
-                    <option value="{{ d.ship_date }}" {{ d.ship_date == date ? 'selected' : '' }}>{{ d.ship_date|day_pl }} · {{ d.customers|plural_pl('klient', 'klientów', 'klientów') }}</option>
-                {% endfor %}
-                {% if not found %}<option value="{{ date }}" selected>{{ date|date('d.m') }} · brak zamówień</option>{% endif %}
-            </select>
-            <a class="btn btn-outline-primary" href="{{ root }}/logistics?date={{ date }}"><i class="bi bi-truck"></i> Załadunek dnia</a>
-        </form>
     </div>
 {% endblock %}
 
@@ -139,6 +128,9 @@
             {% endif %}
         </div>
     </div>
+    <details class="at-profit-note mt-2"><summary>Jak to działa</summary>
+        Język wiadomości z karty klienta. Jedno powiadomienie na klienta i kanał : także automat (Komunikacja › Dystrybucja dokumentów,
+        « dzień przed dostawą ») nie wysyła drugi raz.</details>
 </section>
 {% endblock %}
 

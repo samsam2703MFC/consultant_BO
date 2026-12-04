@@ -10,7 +10,7 @@
                 <p class="text-subtitle text-muted mb-0">Dokumenty wysyłki dla wszystkich klientów jednego dnia: WZ, CMR, WDT i różnice.</p>
             </div>
             <span class="d-flex flex-wrap gap-3">
-                <a class="at-link" href="{{ root }}/logistics{{ selected_date ? '?date=' ~ selected_date : '' }}"><i class="bi bi-truck"></i> Załadunek: pojazdy i palety</a>
+                <a class="at-link" href="{{ root }}/logistics{{ selected_date ? '?date=' ~ selected_date : '' }}"><i class="bi bi-stack"></i> Plan dnia</a>
                 
             </span>
         </div>
@@ -60,7 +60,7 @@
             {# --- 2. Klienci --------------------------------------------------------- #}
             <div class="at-step" data-step="2" hidden>
                 <h4 class="at-step-title">Klienci dnia <span data-ship-date-label></span></h4>
-                <p class="at-step-lead">Porównanie zamówionych i zeskanowanych kartonów. Odznacz klienta, którego nie wysyłasz w tym przebiegu.</p>
+                <p class="at-step-lead">Porównanie zamówionych i zeskanowanych kartonów. Odznacz klienta, którego nie wysyłasz w tym przebiegu. Inny dzień : « Wstecz ».</p>
                 <div id="swClients"></div>
             </div>
 
@@ -144,7 +144,7 @@
                         <select class="form-select form-select-sm" id="rtCarrierSec" data-vehicles="rtVehicleSec"></select></div>
                     <div class="col-6 col-lg-1"><label class="form-label small" for="rtVehicleSec">Pojazd</label>
                         <select class="form-select form-select-sm" id="rtVehicleSec" disabled><option value="">—</option></select></div>
-                    <div class="col-12 col-lg-1 d-grid"><button type="button" class="btn btn-sm btn-primary" id="rtCreate">Utwórz</button></div>
+                    <div class="col-12 col-lg-1 d-grid"><button type="button" class="btn btn-sm btn-outline-primary" id="rtCreate">Utwórz</button></div>
                 </div>
                 <p class="at-run-msg mt-2 mb-0" id="rtMsg" aria-live="polite">Zwroty czekające na wysyłkę : WZ i CMR bez WDT (bez faktury), PDF pobiera się od razu.</p>
             {% else %}
@@ -235,8 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
         nextBtn.innerHTML = step === 4
             ? '<i class="bi bi-file-earmark-plus"></i> Utwórz dokumenty (' + included().length + ')'
             : 'Dalej <i class="bi bi-arrow-right"></i>';
-        nextBtn.classList.toggle('btn-success', step === 4);
-        nextBtn.classList.toggle('btn-primary', step !== 4);
+        // [458] E-39 : « Utwórz dokumenty » reste l'action principale (btn-success est rendu blanc par ds.css).
         nextBtn.disabled = step === 4 && !document.getElementById('swConfirm').checked;
         box.querySelectorAll('[data-ship-date-label]').forEach((el) => { el.textContent = dayPl(state.date); });
         setHint('');
@@ -480,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
             stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> Utworzono · wysyłka #' + r.id + '</span>' +
                 '<span class="at-run-msg">Zamówienia : « W transporcie »' + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
                 (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].code || 'błąd') + ')</span>' : '') + '</span>';
-            action = '<button type="button" class="btn btn-sm btn-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
+            action = '<button type="button" class="btn btn-sm btn-outline-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
         } else if (r.status === 'unknown') {
             stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Odpowiedź nieczytelna</span><span class="at-run-msg">Sprawdź na liście „Wysyłki i dokumenty”, czy dokumenty powstały, zanim spróbujesz ponownie.</span>';
         } else {
@@ -612,6 +611,8 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('beforeunload', (e) => { if (state.running) { e.preventDefault(); e.returnValue = ''; } });
 
     show(1);
+    // [458] E-58 : dzień już wybrany w pasku « Dzień wysyłki » (?date=) — od razu krok 2 (« Wstecz » wraca do wyboru dnia).
+    if (state.date) toClients();
 
     /* --- Zwroty : WZ + CMR (POST /ajax/complaints, jak w formularzu klasycznym) ------------- */
     const rt = document.getElementById('rtDate');
