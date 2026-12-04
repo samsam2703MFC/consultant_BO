@@ -21,7 +21,6 @@
     #clients-table .col-fixed { width: 1%; white-space: nowrap; }
     .client-company { font-weight: 500; color: #212529; }
     .client-meta    { font-size: .75rem; color: #868e96; }
-    .franchise-row  { border-left: 3px solid #0dcaf0; }
 </style>
 
 <div class="page-heading">

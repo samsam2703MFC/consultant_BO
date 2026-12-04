@@ -1800,7 +1800,7 @@
             else if (path === '/levels') await renderLevels();
             else if (path === '/categories') await renderCategories();
             else if ((m = path.match(/^\/product\/(\d+)$/))) await openProduct(Number(m[1]), Number(new URLSearchParams(hash.split('?')[1] || '').get('step')) || 1);
-            else if ((m = path.match(/^\/item\/(\d+)\/([1-8])$/))) await renderItem(Number(m[1]), Number(m[2]));
+            else if ((m = path.match(/^\/item\/(\d+)\/([1-9])$/))) await renderItem(Number(m[1]), Number(m[2]));
             else await renderList();
         } catch (err) {
             el.innerHTML = header() + `<div class="alert alert-danger">${esc(err.message)}</div>`;

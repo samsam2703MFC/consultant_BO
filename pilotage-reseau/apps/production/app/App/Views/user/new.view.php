@@ -100,7 +100,7 @@
                     </section>
 
                     <a href="<?= ROOT ?>/users" class="btn btn-link px-0">Anuluj</a>
-                    <button class="btn btn-success" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz użytkownika</button>
+                    <button class="btn btn-primary" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz użytkownika</button>
                 </form>
             </div>
         </div>

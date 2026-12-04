@@ -1204,3 +1204,20 @@ body:has(.kiosk-ipad) { background: radial-gradient(110% 70% at 0% 0%, var(--k-a
 .kc-seen { display: flex; justify-content: flex-end; margin-top: 10px; }
 .kc-seen-btn { min-height: 52px; font-size: 17px; }
 .kc-seen .kiosk-pill { font-size: 14px; padding: 6px 12px; }
+
+/* === [451] Audit UX du 04.12.2026 : plus aucune barre d'accent colorée sur les tablettes ==========================
+   L'état d'une carte se lit par son fond (et le mot déjà affiché : état, temps, quantités) ; la couleur d'un groupe passe
+   dans un point de 12 px en haut à droite ; la sélection garde son cadre complet (liseré de choix). */
+.kiosk-op, .kiosk-plan-block, .kiosk-machine, .kf-row, .go-row, .driver-stop, .driver-load-stops li { border-left: 1px solid var(--k-line) !important; }
+.kiosk-week { border-top: 1px solid var(--k-line) !important; }
+.kiosk-recipe-tile.is-component, .kv-line, .kv-table tr td:first-child, .kc-item.is-new, .pp-row.is-sel, .rc-order, .rc-line { box-shadow: none !important; }
+.kiosk-op.is-in_progress, .kiosk-machine.is-run, .kv-line.is-ok, .kf-row.is-ok, .go-row.is-ok, .driver-stop.is-delivered, .rc-order.is-ok, .rc-line.is-ok { background: var(--k-ok-50) !important; }
+.kiosk-op.is-paused, .kv-line.is-short, .kf-row.is-progress, .go-row:not(.is-ok):not(.is-progress) { background: var(--k-warn-50) !important; }
+.kiosk-plan-block.is-late, .kiosk-machine.is-stop, .kv-table tr.is-low td, .kc-item.is-new, .driver-stop.is-problem, .rc-order.is-nc, .rc-line.is-nc { background: var(--k-danger-50) !important; }
+.go-row.is-progress { background: var(--k-primary-50) !important; }
+.pp-row.is-sel { background: var(--k-warn-50); outline: 2px solid var(--k-primary); outline-offset: -2px; }
+.rc-order.is-on, .rc-order.is-on.is-ok, .rc-order.is-on.is-nc { box-shadow: inset 0 0 0 2px var(--k-primary) !important; }
+.kiosk-week, .kiosk-plan-block { position: relative; }
+.kiosk-week::after, .kiosk-plan-block::after {
+  content: ""; position: absolute; top: 14px; right: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--team, var(--k-primary)); pointer-events: none;
+}

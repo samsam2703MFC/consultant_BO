@@ -72,7 +72,7 @@
                                     </div>
                                     <div class="row mt-4">
                                         <div class="col-6">
-                                            <button class="btn btn-success">Zapisz</button>
+                                            <button class="btn btn-primary">Zapisz</button>
                                         </div>
                                         <div class="col-6">
                                             <a href="<?=ROOT?>/client-complaints/pending-products" class="btn btn-secondary float-end">Powrót</a>

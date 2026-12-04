@@ -281,7 +281,7 @@
                         <!-- Action Buttons -->
                         <div class="row">
                             <div class="col-12">
-                                <button type="submit" class="btn btn-success btn-lg">
+                                <button type="submit" class="btn btn-primary btn-lg">
                                     <i class="bi bi-check-circle"></i> Utwórz zamówienie i proformę
                                 </button>
                                 <a href="<?=ROOT?>/client-orders" role="button" class="btn btn-secondary btn-lg">

@@ -251,3 +251,10 @@ label.rc-in span { color: var(--k-muted); font-weight: 400; font-size: 13px; }
 .pc-note.is-ok { background: var(--k-ok-50); color: var(--k-ok); font-weight: 600; }
 .pc-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 @media (max-width: 1000px) { .pc-grid { grid-template-columns: minmax(0, 1fr) 80px 80px 72px; padding: 0 8px; } .pc-row { font-size: 15.5px; } }
+
+/* [451] Audit UX : plus d'inset coloré (état par le fond et le texte .rc-state ; sélection par le cadre complet). */
+.pp-row.is-sel { box-shadow: none !important; outline: 2px solid var(--k-primary); outline-offset: -2px; }
+.rc-order, .rc-line { box-shadow: none !important; }
+.rc-order.is-on, .rc-order.is-on.is-ok, .rc-order.is-on.is-nc { box-shadow: inset 0 0 0 2px var(--k-primary) !important; }
+.rc-order.is-ok, .rc-line.is-ok { background: var(--k-ok-50) !important; }
+.rc-order.is-nc, .rc-line.is-nc { background: var(--k-danger-50) !important; }

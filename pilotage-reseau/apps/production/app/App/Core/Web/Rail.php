@@ -5,7 +5,7 @@ namespace App\Core\Web;
 
 /**
  * [253] Menu ERP (rail) bez dubli : jedna pozycja = jedna praca (makieta 25), reszta to zakładki na stronie pozycji
- * (PageTabs::GROUPS pod tym samym kluczem). Wspólne dla wszystkich (26 pozycji) ; stanowisko może mieć krótsze menu
+ * (PageTabs::GROUPS pod tym samym kluczem). Wspólne dla wszystkich (38 pozycji, [452]) ; stanowisko może mieć krótsze menu
  * (n_position_menu, makieta 26) — strony spoza menu zostają dostępne z wyszukiwarki (Ctrl K) i linków.
  * Uprawnienia do stron bez zmian (PageAccess) : rail i tak ukrywa linki, których użytkownik nie widzi.
  */
@@ -35,14 +35,21 @@ final class Rail
         // [262] Czas pracy (moduł Pointages) : dzień do zatwierdzenia, miesiąc, urlopy, nadgodziny ; licznik = dni do zatwierdzenia.
         'time' => ['Czas pracy', 'bi-clock-history', 'Produkcja', '/time', [], 'time'],
         'hr' => ['HR', 'bi-person-vcard', 'Produkcja', '/hr', [], null],
-        // [353] Procedury SOP : lista, asystent (etapy + zdjęcia), wykonania ; procedura asystowana pod przyciskiem na stronach.
-        'sop' => ['Procedury (SOP)', 'bi-journal-check', 'Produkcja', '/sop', ['/procedure'], null],
         'tablets' => ['Tablety', 'bi-tablet', 'Produkcja', '/workshop/execution', ['/workshop/timesheet'], null],
         'purchasing' => ['Zakupy', 'bi-cart3', 'Zakupy', '/workshop/buy', ['/settings/ksef/purchase-invoices', '/purchases'], null],
         'materials' => ['Surowce i ceny', 'bi-basket', 'Zakupy', '/purchasing', ['/material-categories', '/materials'], null],
         'suppliers' => ['Dostawcy', 'bi-truck-front', 'Zakupy', '/material-suppliers', [], null],
+        // [452] Produkt (audit UX du 04.12.2026, maquette validée) : tout le domaine produit dans une seule section —
+        // produits, recettes (gotowe, półprodukty, kompozycje), nouveaux produits, documentation (SOP), composition et
+        // étiquettes, emballages, BDO et PPWR. Les droits ne changent pas (PageAccess suit l'adresse de la page).
         'products' => ['Produkty', 'bi-box-seam', 'Produkt', '/workshop/products', ['/product-categories', '/products'], null],
+        'recipes' => ['Receptury', 'bi-journal-text', 'Produkt', '/recipes', ['/semi-products', '/compositions'], null],
+        'new_products' => ['Nowe produkty', 'bi-kanban', 'Produkt', '/test-products/pipeline', ['/test-products', '/test-product-stages'], null],
+        // [353] Procedury SOP : lista, asystent (etapy + zdjęcia), wykonania ; [452] sous Produkt › Dokumentacja i SOP.
+        'sop' => ['Dokumentacja i SOP', 'bi-journal-check', 'Produkt', '/sop', ['/procedure'], null],
+        'composition' => ['Skład i etykiety', 'bi-card-checklist', 'Produkt', '/materials/nutritional-values', ['/allergens'], null],
         'packaging' => ['Opakowania', 'bi-recycle', 'Produkt', '/products/cartons', [], null],
+        'bdo_ppwr' => ['BDO i PPWR', 'bi-clipboard-data', 'Produkt', '/ppwr/register', ['/audits/packaging-data', '/audits/packaging-reports', '/ppwr'], null],
         'orders' => ['Zamówienia', 'bi-receipt', 'Sprzedaż', '/client-orders', ['/client-orders/queue'], null],
         'clients' => ['Klienci', 'bi-shop', 'Sprzedaż', '/clients', ['/price-lists'], null],
         'complaints' => ['Reklamacje i zwroty', 'bi-arrow-counterclockwise', 'Sprzedaż', '/franchise-complaints', ['/client-complaints'], 'complaints'],
@@ -54,7 +61,7 @@ final class Rail
         // [306] Trasy : stali klienci, ciężarówka zwykle ta sama, kierowca zwykle ten sam (z Administracji › Ustawienia).
         'tours' => ['Trasy', 'bi-signpost-split', 'Logistyka', '/logistics/tours', ['/logistics/vehicles'], null],
         'shipments' => ['Wysyłki i dokumenty', 'bi-file-earmark-text', 'Logistyka', '/shipments', ['/shipping-transport-documents', '/shipping-documents', '/archive'], null],
-        'settings' => ['Ustawienia', 'bi-gear', 'Administracja', '/settings', ['/other-settings', '/settings/languages', '/settings/ksef', '/settings/panel-api',
+        'settings' => ['Ustawienia', 'bi-gear', 'Administracja', '/settings', ['/other-settings', '/settings/ksef', '/settings/panel-api',
             '/settings/mail-footers', '/settings/sms', '/settings/ai', '/communication/email-settings', '/communication/automations', '/devices', '/aliases', '/users',
             '/organization/positions', '/product-carriers', '/task-forms'], null],
         'access' => ['Uprawnienia i menu', 'bi-shield-lock', 'Administracja', '/organization/access', ['/organization/week-plan'], null],
@@ -159,7 +166,7 @@ final class Rail
         return array_values(array_filter($sections, fn($s) => $s['items'] !== []));
     }
 
-    /** Całe menu (26 pozycji) bez względu na stanowisko : wyszukiwarka, strona « Uprawnienia i menu ». */
+    /** Całe menu (38 pozycji) bez względu na stanowisko : wyszukiwarka, strona « Uprawnienia i menu ». */
     public static function all(): array
     {
         return self::menu(array_fill_keys(array_keys(self::ITEMS), null));

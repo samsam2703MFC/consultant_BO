@@ -54,11 +54,11 @@ final class PageAccess
         // [384] Asystent « Nowe produkty » (Kierownik produkcji) : page /products/launches-review (préfixe /products : produkty w rozwoju,
         // receptury — là où naissent les lancements et se font les corrections), appels ajax sous le même droit. Le module Kierownik
         // produkcji (objectifs de lancement) reste réservé à l'administrateur ; montants : droit « margins » (comme Marża produktów).
-        'products' => ['Produkty : receptury, półprodukty, kompozycje, produkty w rozwoju, kartony i palety', 'Produkt', ['/product-categories', '/recipes', '/test-products', '/products', '/ajax/products/launches-review', '/semi-products', '/compositions'], false],
+        'products' => ['Produkty : receptury, półprodukty, kompozycje, produkty w rozwoju, kartony i palety', 'Produkt', ['/product-categories', '/recipes', '/test-products', '/products', '/ajax/products/launches-review', '/semi-products', '/compositions', '/test-product-stages'], false],
         // [400] Asystent « Receptury i dane produktów » (Kierownik produkcji, co miesiąc) : droit propre (page /recipes/month — le préfixe le
         // plus long l'emporte sur « /recipes » — et appels ajax), donné au Kierownik produkcji par la migration 240.
         'recipes_month' => ['Receptury i dane produktów — przegląd miesiąca (asystent : produkty bez receptury, receptury i dane produktów z brakami)', 'Produkt', ['/recipes/month', '/ajax/recipes/month'], false],
-        'materials' => ['Surowce (kategorie, wartości odżywcze)', 'Produkt', ['/material-categories', '/materials'], false],
+        'materials' => ['Surowce (kategorie, wartości odżywcze)', 'Produkt', ['/material-categories', '/materials', '/allergens'], false],
         // [401] Asystent « Kartoteka surowców » (Kierownik produkcji, co miesiąc) : droit propre (page /materials/month — le préfixe le
         // plus long l'emporte sur « /materials » — et appels ajax), donné au Kierownik produkcji par la migration 241.
         'materials_month' => ['Kartoteka surowców — przegląd miesiąca (asystent : surowce aktywnych receptur z brakami w karcie, nowe surowce)', 'Produkt', ['/materials/month', '/ajax/materials/month'], false],
