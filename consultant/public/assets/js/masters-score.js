@@ -52,7 +52,7 @@ export const scoreCls = (s, R) => s == null ? 'mu' : (s >= R.seuilScoring ? 'ok'
 export function annuelTxt(m, R){
   const A = m.annuel;
   if (A.enJeu == null) { return { montant: '—', etat: '', cls: 'mu' }; }
-  if (m.repris) { return { montant: A.enJeu, etat: reprisTxt(m, R) + ' : le bonus revient à la marque', cls: 'ko' }; }
+  if (m.repris) { return { montant: 0, etat: reprisTxt(m, R) + ' : le bonus revient au siège', cls: 'ko' }; }
   if (A.scoringOk && A.objectifOk) { return { montant: A.acquis, etat: 'acquis', cls: 'ok' }; }
   const manque = [];
   if (!A.scoringOk) { manque.push(A.scoring == null ? 'pas de scoring' : 'scoring sous ' + R.seuilScoring); }
@@ -63,7 +63,7 @@ export function annuelTxt(m, R){
 /** Un magasin repris par la marque (04/12/2026, 3 mois sous 70 : sa redevance revient à la marque jusqu'au retour à 80). */
 export function reprisTxt(m, Ro){
   const d = m.reprisDepuis ? ' depuis ' + MOIS[+m.reprisDepuis.slice(5, 7) - 1] + ' ' + m.reprisDepuis.slice(0, 4) : '';
-  return 'Repris par la marque' + d + (Ro && Ro.retourSeuil ? ', jusqu’au retour à ' + Ro.retourSeuil + ' / 100' : '');
+  return 'Repris par le siège' + d + (Ro && Ro.retourSeuil ? ', jusqu’au retour à ' + Ro.retourSeuil + ' / 100' : '');
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];

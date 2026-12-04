@@ -154,6 +154,6 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
   « écrite et calculée ») : `mstRepris` sur le scoring des 12 mois (les notes des tâches et les visites sont lues sur la
   fenêtre entière) : après 3 mois de suite sous 70, repris dès le mois suivant ; le premier mois revenu à 80 compte de
   nouveau pour le Master ; un mois sans score casse la suite et ne rend pas le magasin. Repris : son 1 % du mois et
-  son bonus (les mois repris du trimestre) reviennent à la marque ; « repris par la marque » en rouge dans Rémunération
+  son bonus (les mois repris du trimestre) reviennent à la marque ; « 0 € (repris par le siège) » en rouge (Sam : « mettre 0 (repris par le siège) ») dans Rémunération
   et sur la page du Master (`r-repris.png`). 70, 3 et 80 se changent sur la page du rôle (`mastersRole`). Les actions
   fantômes sortent de la page du rôle (« on retire »), l'écran Rémunération les garde.
