@@ -4339,7 +4339,7 @@ button.ct-cell.on { outline: 2px solid var(--ct-red); outline-offset: 1px; }
 .at-spell-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; }
 .at-spell-head .bi-spellcheck { color: var(--color-primary, #8D1D2C); font-size: 17px; }
 .at-spell-count { margin-left: auto; color: var(--color-text-muted, #666); font-size: 12.5px; white-space: nowrap; }
-.at-spell-x { border: 0; background: var(--color-surface, #fff); width: 30px; height: 30px; border-radius: 50%; display: inline-grid;
+.at-spell-x { border: 0; background: var(--color-surface, #fff); width: 30px; height: 30px; border-radius: 8px; display: inline-grid;
   place-items: center; color: var(--color-text-muted, #666); font-size: 12px; flex: none; transition: transform .25s, color .2s; }
 .at-spell-head .at-spell-count + .at-spell-x { margin-left: 4px; }
 .at-spell-x:hover { color: var(--color-primary, #8D1D2C); transform: rotate(90deg); }
