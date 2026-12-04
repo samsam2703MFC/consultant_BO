@@ -150,14 +150,64 @@ tr_reglage_ecrire('postes', json_encode(['community-manager' => ['actif' => fals
 [, $j3] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo]);
 ok('un poste éteint au back office n\'est ni proposé ni montré', $r['agent'] === null && count($j3['agents']) === 11 && $agent($j3, 'community-manager') === []);
 
-ok('lu pour une boutique, un indicateur ne dit plus « de chaque magasin » ; pour le réseau, si',
-    tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], [], ['valeur' => 4.1]) === tr_humeur_libelle('Note Google', '4,1 ★')
-    && tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], ['valeur' => 4.4], null) === tr_humeur_libelle('Note Google de chaque magasin', '4,4 ★'));
+// Face à UN magasin, aucun agent ne dit « chaque magasin » (04/12/2026, Sam) : ni pour le chiffre de la boutique, ni pour
+// celui du réseau montré faute de mieux.
+ok('un indicateur ne dit plus « de chaque magasin », que le chiffre soit celui de la boutique ou celui du réseau',
+    tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], [], ['valeur' => 4.1]) === 'Note Google : 4,1 ★'
+    && tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], ['valeur' => 4.4], null) === 'Note Google : 4,4 ★');
 $quota = ['sorte' => 'chiffre', 'item' => ['id' => 'posts-quota', 'indicateur' => 'Chaque magasin a-t-il publié son quota de la semaine ?', 'unite' => '% du quota']];
-ok('le quota de posts, lu pour une boutique : « Posts de la semaine : 0 % du quota » (plus « Chaque magasin : … ») ; pour le réseau, la phrase de Troop',
+ok('le quota de posts : « Posts de la semaine : 0 % du quota » pour la boutique, « … : 40 % du quota » pour le réseau (plus « Chaque magasin : … »)',
     tr_eqb_dit($quota, [], ['valeur' => 0]) === 'Posts de la semaine : 0 % du quota'
-    && tr_eqb_dit($quota, ['valeur' => 40], null) === tr_humeur_libelle('Chaque magasin a-t-il publié son quota de la semaine ?', '40 % du quota'), tr_eqb_dit($quota, [], ['valeur' => 0]));
+    && tr_eqb_dit($quota, ['valeur' => 40], null) === 'Posts de la semaine : 40 % du quota', tr_eqb_dit($quota, ['valeur' => 40], null));
 $libre = ['sorte' => 'chiffre', 'item' => ['id' => 'ajoutee-au-back-office', 'indicateur' => 'Chaque boutique a-t-elle rendu ses photos de vitrine ?', 'unite' => '%']];
 ok('une question du même tour, ajoutée au back office : son objet, pas « Chaque boutique »', tr_eqb_dit($libre, [], ['valeur' => 60]) === 'Photos de vitrine : 60 %', tr_eqb_dit($libre, [], ['valeur' => 60]));
+$planning = ['sorte' => 'ouinon', 'item' => ['question' => 'Chaque magasin ouvert hier avait-il un planning ?', 'si_non_message' => '{magasin} : ouvert hier sans planning.']];
+ok('le planning d\'hier (oui / non) : « Planning d\'hier : oui », « Ouvert hier sans planning », et pour le réseau « Planning d\'hier : 11 magasins sur 12 »',
+    tr_eqb_dit($planning, [], ['valeur' => 1]) === "Planning d'hier : oui"
+    && tr_eqb_dit($planning, [], ['valeur' => 0, 'lu' => 0]) === 'ouvert hier sans planning'
+    && tr_eqb_dit($planning, ['oui' => 11, 'non' => 1], null) === "Planning d'hier : 11 magasins sur 12", tr_eqb_dit($planning, [], ['valeur' => 1]) . ' | ' . tr_eqb_dit($planning, [], ['valeur' => 0, 'lu' => 0]));
+$ouinon = static fn(string $q, string $msg = '') => ['sorte' => 'ouinon', 'item' => ['question' => $q, 'si_non_message' => $msg]];
+ok('un oui / non écrit au back office : l\'objet ou l\'attribut de la question, jamais son sujet « Chaque magasin »',
+    tr_eqb_dit($ouinon('Chaque magasin a-t-il fait son inventaire du mois ?'), [], ['valeur' => 0]) === 'Inventaire du mois : non'
+    && tr_eqb_dit($ouinon('Chaque boutique est-elle ouverte le dimanche ?'), [], ['valeur' => 1]) === 'Ouverte le dimanche : oui'
+    && tr_eqb_dit($ouinon('Chaque magasin a-t-il affiché l\'offre du mois ?'), [], ['valeur' => 1]) === 'Offre du mois : oui',
+    tr_eqb_dit($ouinon('Chaque magasin a-t-il fait son inventaire du mois ?'), [], ['valeur' => 0]) . ' | ' . tr_eqb_dit($ouinon('Chaque boutique est-elle ouverte le dimanche ?'), [], ['valeur' => 1]));
+ok('le constat d\'un contrôle qui parlerait de « chaque magasin » est relu lui aussi',
+    tr_eqb_dit($ouinon('Les vitrines sont-elles propres ?', '{magasin} : {valeur} vitrine(s) sale(s), à vérifier dans chaque magasin.'), [], ['valeur' => 0, 'lu' => 2]) === '2 vitrines sales, à vérifier');
+ok('le filet : « magasin par magasin », « par magasin », « à chaque magasin », « Chaque boutique » ; « le réseau » devient « le magasin » quand le chiffre est le sien, pas sinon',
+    tr_eqb_une_boutique('Le food cost du mois tient-il, magasin par magasin ?') === 'Le food cost du mois tient-il ?'
+    && tr_eqb_une_boutique('Combien de signaux d\'alerte par magasin (visite due…) ?') === 'Combien de signaux d\'alerte (visite due…) ?'
+    && tr_eqb_une_boutique('Un rappel est-il envoyé à chaque magasin ?') === 'Un rappel est-il envoyé au magasin ?'
+    && tr_eqb_une_boutique('Chaque boutique a ses règles.') === 'La boutique a ses règles.'
+    && tr_eqb_une_boutique('Le réseau atteint-il l\'objectif du jour ?') === 'Le magasin atteint-il l\'objectif du jour ?'
+    && tr_eqb_une_boutique('Le réseau atteint-il l\'objectif du jour ?', false) === 'Le réseau atteint-il l\'objectif du jour ?'
+    && tr_eqb_une_boutique('Combien de campagnes sont en cours dans le réseau ?') === 'Combien de campagnes sont en cours ?');
+$cmd = ['sorte' => 'chiffre', 'item' => ['indicateur' => 'Combien de commandes des franchisés attendent, par magasin ?', 'unite' => 'commandes']];
+ok('« commandes des franchisés » : pour la boutique, les siennes (« 35 commandes en attente ») ; pour le réseau, celles des franchisés',
+    tr_eqb_dit($cmd, [], ['valeur' => 35]) === '35 commandes en attente' && tr_eqb_dit($cmd, ['valeur' => 115], null) === '115 commandes des franchisés en attente', tr_eqb_dit($cmd, [], ['valeur' => 35]));
+
+// Toutes les questions de départ de tous les postes, et tous les contrôles de départ, dites pour une boutique puis pour le
+// réseau : aucun texte ne parle de « chaque magasin ».
+$interdit = '/chaque\s+(?:magasin|boutique)|(?:magasin|boutique)\s+par\s+(?:magasin|boutique)|\bpar\s+(?:magasin|boutique)\b/iu';
+$fautes = []; $vus = 0;
+foreach (array_keys(tr_roles()) as $role) foreach (tr_questions_ponderees($role) as $q) {
+    $it = $q['item']; $brut = (string) ($q['sorte'] === 'chiffre' ? ($it['indicateur'] ?? '') : ($it['question'] ?? ''));
+    $dits = [tr_eqb_dit($q, [], ['valeur' => 1, 'lu' => 1]), tr_eqb_dit($q, [], ['valeur' => 0, 'lu' => 3]), tr_eqb_dit($q, ['valeur' => 2, 'oui' => 9, 'non' => 3], null),
+        tr_eqb_une_boutique($brut), tr_eqb_une_boutique($brut, false)];
+    foreach ($dits as $d) { $vus++; if ($d === '' || preg_match($interdit, $d)) $fautes[] = "$role · $brut → « $d »"; }
+}
+foreach (TR_CONTROLES_GRAINE as $c) {
+    $q = ['sorte' => 'ouinon', 'item' => $c];
+    foreach ([tr_eqb_dit($q, [], ['valeur' => 1]), tr_eqb_dit($q, [], ['valeur' => 0, 'lu' => 3]), tr_eqb_dit($q, [], ['valeur' => 0]), tr_eqb_dit($q, ['oui' => 9, 'non' => 3], null), tr_eqb_une_boutique((string) $c['question'])] as $d) {
+        $vus++; if ($d === '' || preg_match($interdit, $d)) $fautes[] = "contrôle · {$c['question']} → « $d »";
+    }
+}
+ok("les questions et les contrôles de départ de tous les postes ($vus textes) : aucun ne dit « chaque magasin », « magasin par magasin » ni « par magasin »", $vus > 60 && $fautes === [], implode("\n      ", array_slice($fautes, 0, 12)));
+// … et dans la réponse entière de « equipe », telle que le dashboard la reçoit (phrases, questions, textes)
+$textes = [];
+foreach ([$waterloo, ['id' => '99', 'nom' => 'Ailleurs']] as $b) { [, $jx] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $b]);
+    foreach ((array) ($jx['agents'] ?? []) as $a) { $textes[] = (string) $a['phrase']; foreach ($a['questions'] as $qq) { $textes[] = (string) $qq['texte']; $textes[] = (string) $qq['question']; } } }
+$fautes = array_values(array_filter($textes, static fn($t) => preg_match($interdit, $t)));
+ok('la réponse « equipe » d\'une boutique (' . count($textes) . ' textes : phrases, questions, constats) : aucun « chaque magasin »', count($textes) > 10 && $fautes === [], implode(' | ', array_slice($fautes, 0, 8)));
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

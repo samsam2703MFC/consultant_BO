@@ -203,6 +203,13 @@ verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui v
 verifie('ce qu’il a mesuré, en % de l’objectif', str_contains($p, '- 13 tâches obligatoires d\'hier pas faites : 0 % de l\'objectif') && str_contains($p, 'aucun chiffre absent'), $p);
 $p = agtPersona(agtChoisir('acheteur', 'x', 2, $troop));
 verifie('l’humeur du réseau n’est pas reprochée au magasin', str_contains($p, 'pour le réseau') && str_contains($p, 'ne le lui reproche pas') && str_contains($p, '(chiffre du réseau)'), $p);
+// Face à UN magasin, l'agent ne dit jamais « chaque magasin » (04/12/2026, Sam) : la consigne au modèle, et les textes du module
+verifie('la consigne au modèle : l’agent de CE magasin, « votre magasin », jamais « chaque magasin »', str_contains($p, "l'agent de CE magasin") && str_contains($p, 'jamais « chaque magasin »'), $p);
+$textes = [];
+array_walk_recursive($E, static function ($v) use (&$textes): void { if (is_string($v)) { $textes[] = $v; } });
+foreach ([AGT_AGENTS, AGT_ACTIONS, AGT_ACTIONS_OUINON, AGT_ROUTES] as $c) { array_walk_recursive($c, static function ($v) use (&$textes): void { if (is_string($v)) { $textes[] = $v; } }); }
+$fautes = array_values(array_filter($textes, static fn ($t) => preg_match('/chaque\s+(?:magasin|boutique)|(?:magasin|boutique)\s+par\s+(?:magasin|boutique)|\bpar\s+(?:magasin|boutique)\b/iu', $t)));
+verifie('aucun texte de l’équipe rendue au dashboard ni des règles du module (' . count($textes) . ') ne dit « chaque magasin » ni « par magasin »', count($textes) > 100 && $fautes === [], implode(' | ', array_slice($fautes, 0, 6)));
 
 echo "L'appel au modèle\n";
 $appels = [];
