@@ -218,7 +218,8 @@ function tr_messages_paires_serveur(array $msgs): array {
 }
 
 function tr_corps(array $conv, string $role, array $messages, ?string $effort = null): array {
-    $outils = tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()));   // ce que la personne a le droit de faire
+    // ce que la personne a le droit de faire ; le community manager des boutiques : son outil de fin, rien d'autre
+    $outils = $role === 'boutique' ? tr_outils('boutique') : tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()));
     return [
         'model' => tr_modele(),
         'max_tokens' => 16000,   // 64 000 jusqu'au 29/11/2026 : une réponse plafonne à ≈ 0,16 $ de sortie sur Sonnet 5.5
@@ -308,9 +309,11 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             continue;
         }
         // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours.
-        if (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : (tr_budget_niveau() >= 2 || tr_budget_refus() !== '')) {
-            $res['texte'] .= !empty($ctx['expres']) ? "\n[[quota]] Plafond de l'analyse complète atteint : je m'arrête là, avec ce que j'ai."
-                : "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.";
+        // Un plafond à part ($ctx['plafond'] : le budget du mois d'une boutique, src/boutiques.php) décide seul.
+        if (isset($ctx['plafond']) ? ($ctx['plafond'])() : (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : (tr_budget_niveau() >= 2 || tr_budget_refus() !== ''))) {
+            $res['texte'] .= isset($ctx['plafond']) ? "\n[[quota]] Budget atteint : je m'arrête là."
+                : (!empty($ctx['expres']) ? "\n[[quota]] Plafond de l'analyse complète atteint : je m'arrête là, avec ce que j'ai."
+                : "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.");
             $res['stop'] = 'budget';
             break;
         }
@@ -377,6 +380,13 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         tr_signe_de_vie();
         if (!empty($b->_json_invalide) || !isset($b->input) || !is_object($b->input)) {
             $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'INVALID_JSON : entrée incomplète, recommence cet appel.', 'is_error' => true];
+            continue;
+        }
+        // L'outil qui termine la tâche ($ctx['fin_outil'] : proposer_posts du community manager des boutiques) : son entrée est la sortie.
+        if (isset($ctx['fin_outil']) && $nom === $ctx['fin_outil']) {
+            $res['sortie'] = json_decode((string) json_encode($b->input), true);
+            $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'Reçu : la boutique voit tes propositions.'];
+            $fini = true;
             continue;
         }
         if ($nom === 'rendre_rapport') {

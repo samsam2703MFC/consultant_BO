@@ -1,0 +1,155 @@
+<?php
+// ============================================================================
+//  Trooper — le community manager des boutiques (04/12/2026, src/boutiques.php) : l'entrée de serveur à serveur que
+//  le module Social appelle pour « Créer un post » d'une boutique. Jeton, client et boutique, humeur par la jauge du
+//  community manager (magasin par magasin), propositions, conversation de la séance, budget du mois montré avec son
+//  coefficient, voix et dictée. Sans réseau : SQLite, faux Claude, faux module Social, faux ElevenLabs, vraies pages.
+//      php trooper/tests/boutiques.php
+// ============================================================================
+declare(strict_types=1);
+
+$ok = 0; $ko = 0;
+function ok(string $quoi, bool $vrai, string $detail = ''): void {
+    global $ok, $ko;
+    if ($vrai) { $ok++; echo "  ✓ $quoi\n"; } else { $ko++; echo "  ✗ $quoi" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+$tmp = sys_get_temp_dir() . '/trooper-boutiques-' . getmypid();
+@mkdir("$tmp/donnees", 0770, true);
+file_put_contents("$tmp/config.php", "<?php return ['dsn' => 'sqlite:$tmp/t.sqlite', 'user' => '', 'pass' => '', 'donnees' => '$tmp/donnees', 'boutiques' => '$tmp/aucune'];\n");
+$site = dirname(__DIR__) . '/public/trooper';
+[$pc, $ps, $pso, $pel] = [18951, 18952, 18953, 18954];
+putenv("TROOPER_CONFIG=$tmp/config.php");
+putenv("TROOPER_ANTHROPIC_URL=http://127.0.0.1:$pc");
+putenv("TROOPER_SOCIAL_URL=http://127.0.0.1:$pso");
+putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
+putenv("TROOPER_ELEVENLABS_URL=http://127.0.0.1:$pel");
+putenv("FAUX_JOURNAL=$tmp/claude.jsonl");
+putenv("FAUX_EL_JOURNAL=$tmp/el.jsonl");
+putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
+putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
+foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'ELEVENLABS_API_KEY'] as $e) putenv($e);
+$log = fn($n) => [1 => ['file', "$tmp/$n.log", 'a'], 2 => ['file', "$tmp/$n.log", 'a']];
+$procs = [
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$pc", __DIR__ . '/faux_claude.php'], $log('claude'), $x1, null, null),
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], $log('site'), $x2, $site, null),
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$pso", __DIR__ . '/faux_social.php'], $log('social'), $x3, null, null),
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$pel", __DIR__ . '/faux_elevenlabs.php'], $log('el'), $x4, null, null),
+];
+register_shutdown_function(function () use ($procs, $tmp) { foreach ($procs as $p) proc_terminate($p); exec('rm -rf ' . escapeshellarg($tmp)); });
+usleep(700000);
+require dirname(__DIR__) . '/src/tout.php';
+tr_reglage_ecrire('anthropic.cle', 'sk-ant-test-cle-factice-123456', true);
+tr_reglage_ecrire('voix.elevenlabs_cle', 'el-test-cle-factice-123456', true);
+
+/** L'entrée de serveur à serveur, comme le module Social l'appelle. Rend [code, json]. */
+function btq(array $corps, ?string $jeton = 'jeton-social-test'): array {
+    global $ps;
+    $ch = curl_init("http://127.0.0.1:$ps/api/boutique.php");
+    $h = ['Accept: application/json', 'Content-Type: application/json', 'X-Trooper: 1'];
+    if ($jeton !== null) $h[] = 'X-Service-Token: ' . $jeton;
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => json_encode($corps), CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60]);
+    $r = (string) curl_exec($ch); $c = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+    return [$c, json_decode($r, true) ?? $r];
+}
+$claude = fn(): array => is_file("$tmp/claude.jsonl") ? array_map(fn($l) => json_decode($l, true), file("$tmp/claude.jsonl", FILE_IGNORE_NEW_LINES)) : [];
+$corbais = ['id' => '2', 'nom' => 'Berlo - Corbais', 'ville' => 'Corbais'];
+$semaine = ['posts' => 0, 'quota' => 3, 'aTraiter' => 1, 'enRetard' => 0, 'note' => 4.6];
+$j1 = date('Y-m-d', strtotime('+2 days')); $j2 = date('Y-m-d', strtotime('+5 days')); $j3 = date('Y-m-d', strtotime('+8 days'));
+$contexte = ['regles' => ['heureMin' => '07:00', 'heureMax' => '20:00', 'delaiMinHeures' => 24, 'remiseMax' => 30, 'promoDureeMax' => 14, 'quotaSemaine' => 3],
+    'modeles' => [['id' => 'fp-produit', 'nom' => 'Produit du jour', 'type' => 'Produit', 'produit' => 'choix', 'promo' => ['kind' => 'aucune'], 'libre' => 60, 'texte' => '{produit} : {prix} € chez L\'Atelier By {ville}.'],
+        ['id' => 'fp-remise', 'nom' => 'Remise', 'type' => 'Produit', 'produit' => 'choix', 'promo' => ['kind' => 'remise', 'min' => 10, 'max' => 30], 'periode' => true]],
+    'catalogue' => [['id' => 'p1', 'nom' => 'Brioche', 'prix' => '4,20', 'gamme' => 'Viennoiserie', 'photo' => true], ['id' => 'p9', 'nom' => 'Pain gris', 'prix' => '3,10', 'gamme' => 'Pains'],
+        ['id' => 'p12', 'nom' => 'Bûche Praliné & Noisettes', 'prix' => '19,90', 'gamme' => 'Fêtes', 'photo' => true]],
+    'prevus' => [['jour' => $j2, 'heure' => '10:00', 'qui' => 'réseau', 'titre' => 'Calendrier de l\'Avent']], 'recents' => [['jour' => date('Y-m-d', strtotime('-3 days')), 'titre' => 'Cougnou']]];
+
+echo "La porte\n";
+[$c] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais], null);
+ok('sans jeton de service : 401', $c === 401);
+[$c] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais], 'faux-jeton');
+ok('un faux jeton : 401', $c === 401);
+[$c, $j] = btq(['op' => 'etat', 'client' => 'Atelier By!', 'boutique' => $corbais]);
+ok('un client mal écrit : 422', $c === 422 && str_contains((string) ($j['erreur'] ?? ''), 'client'), json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c] = btq(['op' => 'detruire', 'client' => 'atelier-by', 'boutique' => $corbais]);
+ok('une opération inconnue : 422', $c === 422);
+
+echo "L'humeur de la boutique\n";
+[$c, $j] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine]);
+ok('Corbais : la jauge du community manager (0 post sur 3, 1 à traiter) le met en H4 « pas content »', $c === 200 && ($j['humeur']['n'] ?? 0) === 4 && ($j['humeur']['nom'] ?? '') === 'pas-content'
+    && ($j['humeur']['mesure'] ?? false) === true, json_encode($j['humeur'] ?? $j, JSON_UNESCAPED_UNICODE));
+ok('son portrait H4 (SVG du poste MET-26) et son ton', str_starts_with((string) ($j['portrait'] ?? ''), '<svg') || str_contains(substr((string) ($j['portrait'] ?? ''), 0, 300), '<svg')
+    && str_contains((string) ($j['humeur']['ton'] ?? ''), 'Préoccupé'), substr((string) ($j['portrait'] ?? ''), 0, 80));
+ok('sa phrase d\'accueil dit la semaine, dans le ton « on rattrape »', str_contains((string) ($j['phrase'] ?? ''), 'Zéro post sur 3 cette semaine à Corbais') && str_contains((string) $j['phrase'], 'On rattrape'), (string) ($j['phrase'] ?? ''));
+ok('le budget du mois montré : 100 €, rien de dépensé, la voix ouverte', ($j['budget']['budget'] ?? 0) == 100 && ($j['budget']['depense'] ?? -1) == 0 && ($j['budget']['epuise'] ?? true) === false
+    && !isset($j['budget']['coef']) && !isset($j['budget']['reel_budget']) && ($j['voix'] ?? false) === true, json_encode($j['budget'] ?? null));
+[, $jh] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => ['id' => '4', 'nom' => 'Halle', 'ville' => 'Halle'], 'semaine' => ['posts' => 3, 'quota' => 3]]);
+ok('Halle (3 posts sur 3, rien à traiter) : H1, enthousiaste', ($jh['humeur']['n'] ?? 0) === 1 && str_contains((string) ($jh['phrase'] ?? ''), 'Belle semaine'), json_encode($jh['humeur'] ?? $jh, JSON_UNESCAPED_UNICODE));
+[, $jp] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine + ['programmes' => 2]]);
+ok('les posts déjà programmés de la semaine, dits à part (le bilan ne compte que les publiés)', str_contains((string) ($jp['phrase'] ?? ''), 'Zéro post sur 3 cette semaine à Corbais (2 programmés)'), (string) ($jp['phrase'] ?? ''));
+[, $ji] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => ['id' => '99', 'nom' => 'Inconnue'], 'semaine' => []]);
+ok('une boutique absente du bilan : neutre (H3), dit comme tel', ($ji['humeur']['n'] ?? 0) === 3 && ($ji['humeur']['mesure'] ?? true) === false);
+
+echo "Ses propositions\n";
+$avant = count($claude());
+[$c, $j] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine, 'contexte' => $contexte,
+    'demande' => ['genre' => 'proposer', 'jours' => [$j3, $j1, $j2], 'idee' => 'la bûche pour Noël', 'nouvelle' => true]]);
+$q = $claude()[$avant]['body'] ?? [];
+ok('trois jours demandés : trois propositions, une par jour, dans l\'ordre', $c === 200 && array_column($j['propositions'] ?? [], 'jour') === [$j1, $j2, $j3], json_encode($j, JSON_UNESCAPED_UNICODE));
+ok('sa phrase suit son humeur (H4) ; humeur, portrait et budget rendus', str_starts_with((string) ($j['phrase'] ?? ''), 'Humeur H4') && ($j['humeur']['n'] ?? 0) === 4 && str_contains((string) ($j['portrait'] ?? ''), '<svg'));
+ok('un seul outil pour Claude : proposer_posts (ni mémoire, ni code, ni Facebook)', array_column($q['tools'] ?? [], 'name') === ['proposer_posts'], implode(',', array_column($q['tools'] ?? [], 'name')));
+$sysQ = (string) ($q['system'][0]['text'] ?? '');
+ok('son prompt : le community manager de la boutique, sa fiche, ses règles ; rien du PDG ni du siège', str_contains($sysQ, 'COMMUNITY MANAGER (MET-26)') && str_contains($sysQ, 'Berlo - Corbais')
+    && str_contains($sysQ, 'Fiche du poste « Community manager »') && !str_contains($sysQ, 'mémoire du PDG') && !str_contains($sysQ, 'Tes algorithmes'), mb_substr($sysQ, 0, 200));
+$demande = json_encode($q['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+ok('la demande porte modèles, catalogue, déjà prévu, l\'idée, les jours et l\'humeur avec son ton', str_contains($demande, 'fp-remise — Remise') && str_contains($demande, 'p12 — Bûche Praliné')
+    && str_contains($demande, "Calendrier de l'Avent") && str_contains($demande, 'la bûche pour Noël') && str_contains($demande, "($j1)") && str_contains($demande, 'Ton humeur : H4')
+    && str_contains($demande, 'Préoccupé'), mb_substr($demande, 0, 300));
+$conv = tr_un("SELECT * FROM ai_tro_conversations WHERE type = 'boutique' ORDER BY id DESC LIMIT 1");
+ok('la conversation garde le client et la boutique (socle multi-clients), hors du PDG', ($conv['client'] ?? '') === 'atelier-by' && ($conv['boutique'] ?? '') === '2' && (int) ($conv['personne_id'] ?? -1) === 0
+    && (int) ($j['conversation'] ?? 0) === (int) ($conv['id'] ?? -1));
+ok('ses conversations ne comptent pas dans le plafond du jour du PDG', tr_budget_jour()['depense'] == 0.0 && tr_btq_depense('atelier-by', '2', date('Y-m-01')) > 0);
+
+$avant = count($claude());
+[$c, $j2r] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine,
+    'demande' => ['genre' => 'message', 'message' => 'mets la bûche en premier', 'propositions' => $j['propositions']]]);
+$q2 = $claude()[$avant]['body'] ?? [];
+ok('le gérant lui parle : même conversation, il refait toutes les propositions', $c === 200 && count($j2r['propositions'] ?? []) === 3 && ($j2r['propositions'][0]['produit'] ?? '') === 'p12'
+    && (int) $j2r['conversation'] === (int) $j['conversation'], json_encode($j2r, JSON_UNESCAPED_UNICODE));
+$roles = array_column($q2['messages'] ?? [], 'role');
+ok('pas deux messages « user » de suite : sa demande suit les résultats d\'outil du tour d\'avant', !str_contains(implode(',', $roles), 'user,user') && count(array_filter($roles, fn($r) => $r === 'user')) === 2, implode(',', $roles));
+[$c, $j3r] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'autre', 'jour' => $j2, 'propositions' => $j2r['propositions']]]);
+ok('« Autre idée » pour un jour : une seule proposition, ce jour-là', $c === 200 && count($j3r['propositions'] ?? []) === 1 && ($j3r['propositions'][0]['jour'] ?? '') === $j2, json_encode($j3r, JSON_UNESCAPED_UNICODE));
+[$c, $jx] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'proposer', 'jours' => [date('Y-m-d', strtotime('+30 days'))]]]);
+ok('plus de trois semaines : 422', $c === 422 && str_contains((string) ($jx['erreur'] ?? ''), 'trois semaines'), json_encode($jx, JSON_UNESCAPED_UNICODE));
+$dix = array_map(fn($i) => date('Y-m-d', strtotime("+$i days")), range(1, 10));
+[$c] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'proposer', 'jours' => $dix]]);
+ok('plus de 9 posts : 422', $c === 422);
+
+echo "Sa voix et la dictée\n";
+[$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais]);
+$el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));
+ok('il dit SA dernière phrase (jamais un texte envoyé), avec la voix de Troop', $c === 200 && ($v['audio'] ?? '') !== '' && str_starts_with((string) (end($el)['corps']['text'] ?? ''), 'Humeur H4'), json_encode(end($el)));
+[$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais, 'texte' => 'dis autre chose']);
+ok('un texte envoyé est ignoré', $c === 200 && str_starts_with((string) (end($el)['corps']['text'] ?? ''), 'Humeur H4'));
+$wav = 'RIFF' . str_repeat("\0", 3000);
+[$c, $t] = btq(['op' => 'ecoute', 'client' => 'atelier-by', 'boutique' => $corbais, 'audio' => base64_encode($wav), 'type' => 'audio/webm']);
+ok('la dictée du gérant (Scribe)', $c === 200 && ($t['texte'] ?? '') !== '', json_encode($t, JSON_UNESCAPED_UNICODE));
+
+echo "Le budget du mois (montré, coefficient)\n";
+$b = tr_btq_budget('atelier-by', '2', true);
+ok('montré = coût réel × 2 ; le réel au plus 50 €', abs($b['depense'] - round($b['reel_depense'] * 2, 2)) < 0.02 && $b['reel_budget'] == 50.0 && $b['coef'] == 2.0, json_encode($b));
+tr_reglage_ecrire('boutique.budget_mois', '0.02');
+$avant = count($claude());
+[$c, $j] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'proposer', 'jours' => [$j1]]]);
+ok('budget épuisé : 402, en mots, sans appel à Claude', $c === 402 && str_contains((string) ($j['erreur'] ?? ''), 'budget du mois') && count($claude()) === $avant, json_encode($j, JSON_UNESCAPED_UNICODE));
+[, $j] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine]);
+ok('l\'écran le voit : jauge pleine, phrase « épuisé »', ($j['budget']['epuise'] ?? false) === true && ($j['budget']['pct'] ?? 0) === 100 && str_contains((string) $j['phrase'], 'épuisé'));
+ok('les autres boutiques gardent le leur (compté par boutique)', tr_btq_budget('atelier-by', '4')['depense'] == 0.0);
+tr_reglage_ecrire('boutique.budget_mois.autre-client', '300');
+ok('un réglage par client possible (socle multi-clients)', tr_btq_reglages('autre-client')['affiche'] == 300.0 && tr_btq_reglages('atelier-by')['affiche'] == 0.02);
+tr_reglage_ecrire('boutique.budget_mois', '100');
+ok('les phrases gardées (btq.*) ne vont pas à la page des réglages', !array_filter(array_keys(tr_reglages_publics()), fn($k) => str_starts_with((string) $k, 'btq.')));
+$liste = tr_btq_budgets_du_mois();
+ok('le back office voit chaque boutique du mois, coût réel et montré', count($liste) >= 1 && ($liste[0]['boutique'] ?? '') === '2' && isset($liste[0]['reel_depense'], $liste[0]['coef']), json_encode($liste));
+
+echo "\n$ok réussis, $ko échoués\n";
+exit($ko ? 1 : 0);

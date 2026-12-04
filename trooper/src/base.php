@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 8;   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
+const TR_SCHEMA_VERSION = 9;   // 9 : le community manager des boutiques (client, boutique des conversations)   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -127,6 +127,10 @@ const TR_REGLAGES_DEFAUT = [
     'ecoute.moteur'    => 'scribe',            // la dictée : ElevenLabs Scribe si la clé est là, sinon le téléphone
     'ecoute.mots'      => '',                  // les mots que Scribe doit reconnaître (noms de magasins, de franchisés…)
     'langue'           => 'fr-FR',
+    // Le community manager des boutiques (04/12/2026, Sam : « 100 € par boutique par mois, mettre une jauge et un coefficient :
+    // montré 100 et en fait le coût est 50 ») : le budget MONTRÉ à la boutique, et le coefficient qui le divise (coût réel au plus).
+    'boutique.budget_mois' => '100',
+    'boutique.coef'        => '2',
 ];
 
 function tr_reglage(string $cle, ?string $defaut = null): ?string {
@@ -149,7 +153,7 @@ const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'cr
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;
     foreach (tr_tous('SELECT cle, val, secret FROM ai_tro_reglages') as $r) {
-        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true)) continue;
+        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true) || str_starts_with((string) $r['cle'], 'btq.')) continue;   // btq. : les boutiques (src/boutiques.php)
         $out[$r['cle']] = (int) $r['secret'] ? ($r['val'] !== '' ? '••••' . substr((string) $r['val'], -4) : '') : (string) $r['val'];
     }
     return $out;
