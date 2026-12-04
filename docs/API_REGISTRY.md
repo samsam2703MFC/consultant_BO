@@ -1333,8 +1333,11 @@ l'affiche A4 en PDF (dessinée dans le navigateur), un texte différent par date
 Facebook que la boutique lui partage. Le post part par la route existante `POST /franchise/posts`, avec le modèle du
 réseau `fp-trooper` (posé une fois, réglage `franchise_trooper` ; le franchiseur ferme Trooper en fermant ce modèle) :
 toutes les règles de l'espace s'appliquent, la promotion est relue dans TF Buddy, aucun lien libre. L'écran a trois
-entrées (décision du 04/12/2026, « les deux ») : « Avec Trooper » (cet écran, par défaut), « Planifier la semaine »
-(le community manager de Troop, `AssistantCM`, un post par jour choisi) et « Moi-même » (le pas-à-pas). Le modèle
+entrées (décision du 04/12/2026, « les deux ») : « Trooper » (l'agent, le community manager de Troop, `AssistantCM` :
+combien de posts, quels jours, un post par jour choisi), « Ses propositions » (cet écran) et « Moi-même » (le
+pas-à-pas). « Créer un post » commence toujours par l'agent Trooper (Sam, 04/12/2026 : « créer un post doit toujours
+commencer par un agent Trooper » ; maquette `docs/maquettes/trooper-agent-d-abord/`) : le « + » d'un jour du calendrier
+coche ce jour chez l'agent, un modèle ou une promotion lui écrit l'idée, et « Moi-même » garde la saisie demandée. Le modèle
 `fp-trooper` n'est ni proposé par la planification ni listé à Troop (`GET /integration/modeles`) : il n'a pas de
 visuel que le serveur dessine.
 

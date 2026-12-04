@@ -109,17 +109,18 @@ function lirePhoto(file: File | undefined): Promise<string | null> {
  */
 export default function PublierView(props: PublierViewProps = {}) {
   const { etat, erreur, chargement } = useFranchise()
-  // Trois façons de préparer un post (04/12/2026, Sam : « les deux ») : « Avec Trooper » (ses propositions, tous les
-  // visuels, le carrousel), ouvert quand le réseau a ouvert son modèle ; « Planifier la semaine » (le community manager
-  // qui propose un post par jour choisi) ; « Moi-même » (le pas-à-pas, sans le modèle de Trooper). Une adresse qui demande
-  // un modèle, une promotion, un jour ou `mode=moi` ouvre le pas-à-pas ; `mode=semaine`, la planification.
+  // Trois façons de préparer un post (04/12/2026, Sam : « les deux ») : « Trooper » (l'agent, le chat qui demande combien
+  // de posts et quels jours, et propose un post par jour choisi) ; « Ses propositions » (les idées de Trooper, tous les
+  // visuels, le carrousel), quand le réseau a ouvert son modèle ; « Moi-même » (le pas-à-pas, sans le modèle de Trooper).
+  // « Créer un post » commence toujours par l'agent Trooper (Sam, 04/12/2026 ; maquette : docs/maquettes/trooper-agent-d-abord/) :
+  // venu d'un jour du calendrier, ce jour est coché ; d'un modèle ou d'une promotion, l'idée est écrite ; le pas-à-pas
+  // (« Moi-même ») garde ce que l'adresse demandait.
   const [mode, setMode] = useState<'trooper' | 'semaine' | 'moi' | null>(null)
   const classique = useMemo(() => (etat ? { ...etat, templates: etat.templates.filter((t) => !t.trooper) } : null), [etat])
   if (chargement === 'attente') return <p className="muted">Lecture de votre espace…</p>
   if (!etat || !classique) return <Erreur>{erreur || 'Chargement impossible.'}</Erreur>
   const tr = etat.templates.find((t) => t.trooper && t.active !== false) ?? null
-  const precis = !!(param('template') || param('promo') || param('date'))
-  const m = mode ?? (param('mode') === 'moi' || precis ? 'moi' : param('mode') === 'semaine' || !tr ? 'semaine' : 'trooper')
+  const m = mode ?? 'semaine'
   if (m === 'trooper' && tr)
     return <TrooperPost etat={etat} modele={tr} onMoiMeme={() => setMode('moi')} onSemaine={() => setMode('semaine')} onCalendrier={props.onCalendrier} />
   return <Publier etat={classique} props={props} depart={m === 'moi' ? 'moi' : 'semaine'} onTrooper={tr ? () => setMode('trooper') : undefined} />
@@ -137,9 +138,13 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
   const [wsErr, setWsErr] = useState('')
   const [jour, setJour] = useState<{ date: string; posts: PubliMeta[]; err?: boolean } | null>(null)
   const visuel = useRef<VisuelHandle>(null)
-  // Le community manager de Troop (04/12/2026), ou le pas-à-pas ; venu d'un jour du calendrier, d'un modèle ou d'une
-  // promotion précis, l'écran s'ouvre sur le pas-à-pas.
+  // L'agent Trooper (le community manager de Troop, 04/12/2026), ou le pas-à-pas. Venu d'un modèle ou d'une promotion,
+  // l'agent a l'idée déjà écrite ; le pas-à-pas, lui, est déjà rempli comme avant.
   const [avecCm, setAvecCm] = useState(depart === 'semaine')
+  const ideeVoulue = (() => {
+    const tv = param('template') ? etat.templates.find((x) => x.id === param('template')) : null
+    return tv ? `Comme le post « ${tv.name} »` : param('promo') ? 'Une promotion' : ''
+  })()
   // « Modifier » une proposition du community manager : le pas-à-pas la reprend, puis la lui rend.
   const [edition, setEdition] = useState<{ date: string; rendre: (x: Saisie) => void } | null>(null)
   const versCalendrier = () => (props.onCalendrier ? props.onCalendrier('') : window.location.assign(lienFranchise('cal')))
@@ -333,14 +338,14 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
       </div>
       {edition ? null : (
         <div className="seg" role="group" aria-label="Qui prépare le post">
+          <button type="button" className={avecCm ? 'is-on' : ''} aria-pressed={avecCm} onClick={() => setAvecCm(true)}>
+            Trooper
+          </button>
           {onTrooper ? (
             <button type="button" onClick={onTrooper}>
-              Avec Trooper
+              Ses propositions
             </button>
           ) : null}
-          <button type="button" className={avecCm ? 'is-on' : ''} aria-pressed={avecCm} onClick={() => setAvecCm(true)}>
-            Planifier la semaine
-          </button>
           <button
             type="button"
             className={avecCm ? '' : 'is-on'}
@@ -372,6 +377,8 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         }}
         onPasAPas={() => setAvecCm(false)}
         onCalendrier={versCalendrier}
+        jourVoulu={param('date')}
+        ideeVoulue={ideeVoulue}
       />
     </div>
   )

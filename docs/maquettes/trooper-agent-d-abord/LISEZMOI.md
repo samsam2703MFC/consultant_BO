@@ -1,6 +1,6 @@
 # Maquette — « Créer un post » commence toujours par l'agent Trooper (04/12/2026)
 
-**Statut : maquette, à valider avant de coder.**
+**Statut : validé et codé le 04/12/2026** (Sam : « fais-le et push online ») : `src/views/franchise/PublierView.tsx`, `AssistantCM.tsx`, `TrooperPost.tsx`.
 
 Demande de Sam, le 04/12/2026 : « pourquoi mon chat avec le community manager a disparu, et la demande de nombre de posts et
 le calendrier ? », puis « créer un post doit toujours commencer par un agent Trooper ».
@@ -14,7 +14,8 @@ le calendrier ? », puis « créer un post doit toujours commencer par un agent 
 Tout est l'écran en ligne, capturé tel quel ; l'après ne change que l'onglet ouvert, l'ordre et le nom des onglets, et le nom du
 panneau. Rien n'a été programmé ni envoyé à l'agent (`POST /franchise/posts` et `/franchise/assistant/*` bloqués).
 
-« Toujours » : aujourd'hui, une adresse qui demande un modèle, une promotion ou un jour (le « + » d'un jour du calendrier, une
-promotion du réseau) ouvre « Moi-même ». Après : elle ouvrirait aussi l'agent, le jour demandé déjà coché.
+« Toujours » : avant, une adresse qui demande un modèle, une promotion ou un jour (le « + » d'un jour du calendrier, « Refaire
+avec ce modèle ») ouvrait « Moi-même ». Codé : elle ouvre aussi l'agent, le jour demandé déjà coché (s'il est ouvert et que la
+semaine a une place), l'idée écrite pour un modèle (« Comme le post « … » ») ou une promotion ; « Moi-même » garde la saisie demandée.
 
 Régénérer : `node docs/maquettes/trooper-agent-d-abord/generer.cjs`.
