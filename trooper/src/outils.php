@@ -97,6 +97,7 @@ function tr_outils(string $role): array {
         ['genre', 'titre', 'contenu']);
     if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_photos(), tr_outil_marketing_module(), tr_outil_landing()]);
     if (($o = tr_outil_erp_moi()) !== null) $lecture[] = $o;   // un consultant, un franchisé : ses magasins, par l'ERP
+    $lecture[] = tr_outil_recette();   // la recette d'un produit pour un nombre de pièces (src/recettes.php)
     $lecture[] = tr_o('fiche_poste', 'La fiche d\'un poste (mission, KPI, méthode, règles…) et ce qu\'il a appris. À lire quand tu réponds en ce poste sans l\'avoir dans le contexte.',
         ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']);
     if ($role === 'troop') {
@@ -480,6 +481,7 @@ function tr_outil_statut(string $nom, $in): array {
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
         'preparer_affiche' => ['idee', 'Je compose l\'affiche'],
         'mediatheque_erp' => ['cherche', 'Je fouille la Médiathèque de l\'ERP'],
+        'recette_produit' => ['cherche', 'Je sors la recette : ' . ($d['produit'] ?? '')],
         'modele_visuel' => ['idee', 'Je pars d\'un modèle'],
         'modeles_post' => ['lit-code', 'Je regarde les modèles du réseau' . (isset($d['magasin']) ? ' et le catalogue de ' . $d['magasin'] : '')],
         'essayer_visuel' => ['idee', 'Je regarde ce que ça donne'],
@@ -694,6 +696,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return tr_fb_modeles($txt('magasin'), $txt('recherche'));
             case 'essayer_visuel':
                 return tr_visuel_essayer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
+            case 'recette_produit':
+                return tr_recette_produit($in);
             case 'mediatheque_erp':
                 return tr_mediatheque_lire(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
             case 'preparer_affiche':

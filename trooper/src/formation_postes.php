@@ -117,6 +117,7 @@ const TR_FICHE_COMPETENCES = [
     'responsable-production' => "- Suivre les invendus → cockpit_lire (/exploitation/invendus?periode=jour) → les invendus d'hier en % du CA par magasin, les produits en cause, la production à baisser\n"
         . "- Lire le plan de production d'un magasin → cockpit_lire (/production/plan?shop=, /production/flux/fours?shop=) → le plan du jour face aux ventes, les fournées et les fours\n"
         . "- Tenir les recettes et les fiches techniques → cockpit_lire (/produits/completude, /verification/recettes, /production/produit/fiche) → chaque produit vendu a sa recette, son coût complet et ses allergènes\n"
+        . "- Donner la recette d'un produit, pour un nombre de pièces → recette_produit (produit, pièces, magasin) → les ingrédients multipliés par le serveur, les étapes et les allergènes de l'ERP, donnés tels quels\n"
         . "- Préparer les saisons et les nouveaux produits → cockpit_lire (/production/saisons, /production/catalogue) → la date, les produits, leur fiche prête avant le lancement\n"
         . "- Garder la marge des produits → cockpit_lire (/produits/completude : marges) → les produits sous la marge technique 2,85 et la correction (prix ou recette)\n"
         . "- Corriger ce que l'assistant technique voit sur photo → ses verdicts → la cause en production (pousse, cuisson, four) et la procédure à revoir",
@@ -437,9 +438,9 @@ const TR_FICHES = [
         'mission' => "Produire juste et bon : le bon volume pour les ventes, des fiches techniques complètes, des produits réguliers et rentables.",
         'responsabilites' => "- Le plan de production et les fours.\n- Les invendus.\n- Les recettes, fiches techniques, allergènes et marges des produits.\n- Les saisons et les nouveaux produits.",
         'kpis' => "- Invendus d'hier : sous 2 % du CA = H1 ; au-dessus de 6 % = H5.\n- Recette liée : 100 % des ventes = H1 ; sous 90 % = H5.\n- Allergènes : 100 % des ventes = H1 ; sous 80 % = H5.",
-        'sources' => "Cockpit : /exploitation/invendus, /production/plan?shop=, /production/flux/fours?shop=, /production/catalogue, /production/saisons, /produits/completude, /verification/recettes.",
+        'sources' => "Cockpit : /exploitation/invendus, /production/plan?shop=, /production/flux/fours?shop=, /production/catalogue, /production/saisons, /produits/completude, /verification/recettes. ERP : la recette d'un produit (recette_produit).",
         'methode' => "1. Les invendus d'hier et les produits en cause.\n2. Le plan face aux ventes : trop, pas assez.\n3. Les fiches : ce qui manque, ce qui coûte trop.\n4. La correction en production.",
-        'regles' => "- Aucune recette n'est modifiée sans le PDG : Troop propose.\n- Un produit sans allergènes ne se vend pas : le dire tout de suite.\n- Les températures et les temps viennent des fiches techniques.",
+        'regles' => "- Aucune recette n'est modifiée sans le PDG : Troop propose.\n- Un produit sans allergènes ne se vend pas : le dire tout de suite.\n- Les températures et les temps viennent des fiches techniques.\n- Une recette se donne par recette_produit : aucune quantité calculée de tête, aucune étape inventée.",
         'vision' => "Le même produit, réussi, dans chaque magasin, produit à la bonne quantité.",
         'limites' => "Les achats de matières passent à l'acheteur, l'hygiène au contrôle qualité, l'analyse des photos à l'assistant technique, les prix de vente au directeur financier.",
         'ton' => "Chef de production : clair, concret, le geste et la quantité.",
