@@ -9,9 +9,12 @@
             <p class="text-subtitle text-muted">Zużycie z zamówień ostatnich {{ months }} mies. × aktualna cena · gdzie szukać oszczędności</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary" href="{{ root }}/purchasing/offers"><i class="bi bi-tags"></i> Oferty</a>
-            <a class="btn btn-outline-primary" href="{{ root }}/purchasing/tenders"><i class="bi bi-envelope"></i> Zapytania ofertowe</a>
-            <a class="btn btn-outline-primary" href="{{ root }}/purchasing/nc"><i class="bi bi-exclamation-octagon"></i> Niezgodności</a>
+            {# [456] Quatre vues de prix (doublon n° 11) : liens croisés — comparaison par fournisseur (Zaopatrzenie), assistant du mois. #}
+            <a class="btn btn-outline-secondary" href="{{ root }}/workshop/supply#tab=prices"><i class="bi bi-arrow-left-right"></i> Ceny i dostawcy</a>
+            <a class="btn btn-outline-secondary" href="{{ root }}/purchasing/cost-review"><i class="bi bi-calendar2-check"></i> Przegląd miesiąca</a>
+            <a class="btn btn-outline-secondary" href="{{ root }}/purchasing/offers"><i class="bi bi-tags"></i> Oferty</a>
+            <a class="btn btn-outline-secondary" href="{{ root }}/purchasing/tenders"><i class="bi bi-envelope"></i> Zapytania ofertowe</a>
+            <a class="btn btn-outline-secondary" href="{{ root }}/purchasing/nc"><i class="bi bi-exclamation-octagon"></i> Niezgodności</a>
         </div>
     </div>
 {% endblock %}
@@ -24,33 +27,28 @@
             <strong class="at-tile-value">{{ totals.spend|currency(0) }}</strong>
             <span class="at-tile-meta">{{ rows|filter(r => r.spend > 0)|length }} surowców w użyciu</span>
         </div>
-        <a class="at-tile {{ totals.saving > 0 ? 'at-tile-ok' : '' }}" href="?filter=offer">
+        <div class="at-tile {{ totals.saving > 0 ? 'at-tile-ok' : '' }}">
             <span class="at-tile-label"><i class="bi bi-wallet2"></i> Możliwa oszczędność</span>
             <strong class="at-tile-value">{{ totals.saving|currency(0) }}</strong>
             <span class="at-tile-meta">z ważnych ofert tańszych niż obecna cena · {{ totals.with_offer }} surowców z ofertą</span>
-        </a>
-        <a class="at-tile {{ totals.alerts ? 'at-tile-danger' : 'at-tile-ok' }}" href="?filter=alert">
+        </div>
+        <div class="at-tile {{ totals.alerts ? 'at-tile-danger' : 'at-tile-ok' }}">
             <span class="at-tile-label"><i class="bi bi-graph-up"></i> Podwyżki ≥ {{ alert_pct|number_format(0) }} %</span>
             <strong class="at-tile-value">{{ totals.alerts }}</strong>
             <span class="at-tile-meta">surowców droższych niż {{ months }} mies. temu</span>
-        </a>
-        <a class="at-tile" href="{{ root }}/purchasing/tenders">
-            <span class="at-tile-label"><i class="bi bi-envelope"></i> Zapytanie ofertowe</span>
-            <strong class="at-tile-value">Zapytaj dostawców</strong>
-            <span class="at-tile-meta">wybierz surowce z listy poniżej i wyślij e-mail</span>
-        </a>
+        </div>
     </div>
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h4 class="card-title mb-0">Surowce według wydatków</h4>
             <div class="d-flex gap-2 flex-wrap align-items-center">
-                <div class="btn-group btn-group-sm" role="group" aria-label="Filtr">
-                    <a class="btn {{ filter == '' ? 'btn-primary' : 'btn-outline-primary' }}" href="?">Wszystkie</a>
-                    <a class="btn {{ filter == 'alert' ? 'btn-primary' : 'btn-outline-primary' }}" href="?filter=alert">Podwyżki</a>
-                    <a class="btn {{ filter == 'offer' ? 'btn-primary' : 'btn-outline-primary' }}" href="?filter=offer">Z ofertą</a>
-                </div>
-                <input type="search" class="form-control form-control-sm" id="materialSearch" placeholder="Szukaj surowca…" style="max-width: 220px">
+                <nav class="at-seg" aria-label="Filtr">
+                    <a class="{{ filter == '' ? 'is-on' }}" href="?" {{ filter == '' ? 'aria-current="page"' }}>Wszystkie</a>
+                    <a class="{{ filter == 'alert' ? 'is-on' }}" href="?filter=alert" {{ filter == 'alert' ? 'aria-current="page"' }}>Podwyżki</a>
+                    <a class="{{ filter == 'offer' ? 'is-on' }}" href="?filter=offer" {{ filter == 'offer' ? 'aria-current="page"' }}>Z ofertą</a>
+                </nav>
+                <input type="search" class="form-control form-control-sm" id="materialSearch" placeholder="Szukaj surowca…" aria-label="Szukaj surowca" style="max-width: 220px">
                 <button type="button" class="btn btn-sm btn-primary" id="tenderSelected" disabled><i class="bi bi-envelope"></i> Zapytanie dla zaznaczonych (<span>0</span>)</button>
             </div>
         </div>

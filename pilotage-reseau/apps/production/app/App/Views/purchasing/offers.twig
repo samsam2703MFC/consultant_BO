@@ -51,12 +51,12 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h4 class="card-title mb-0">Oferty</h4>
-            <div class="btn-group btn-group-sm">
-                <a class="btn {{ status is null ? 'btn-primary' : 'btn-outline-primary' }}" href="?">Wszystkie</a>
-                <a class="btn {{ status == 'received' ? 'btn-primary' : 'btn-outline-primary' }}" href="?status=received">Do decyzji</a>
-                <a class="btn {{ status == 'accepted' ? 'btn-primary' : 'btn-outline-primary' }}" href="?status=accepted">Przyjęte</a>
-                <a class="btn {{ status == 'rejected' ? 'btn-primary' : 'btn-outline-primary' }}" href="?status=rejected">Odrzucone</a>
-            </div>
+            <nav class="at-seg" aria-label="Status oferty">
+                {% for k, l in {'': 'Wszystkie', 'received': 'Do decyzji', 'accepted': 'Przyjęte', 'rejected': 'Odrzucone'} %}
+                    {% set on = (k == '' and status is null) or (k != '' and status == k) %}
+                    <a class="{{ on ? 'is-on' }}" href="?{{ k ? 'status=' ~ k }}" {{ on ? 'aria-current="page"' }}>{{ l }}</a>
+                {% endfor %}
+            </nav>
         </div>
         <div class="card-body pt-0">
             {% if offers %}

@@ -128,5 +128,34 @@ $check(str_contains($gpl, "\$editInCard = \\App\\Core\\Web\\PageAccess::visible(
     && str_contains($gpl, '<?php if ($editInCard): ?>') && !str_contains($gpl, 'href="#"') && str_contains($pjs, "call(base + '/standard-price', 'PATCH'"),
     'general price list : read-only with « Zmień w karcie » (step 9, same API) ; inline edit only for users without product cards (rights unchanged)');
 
+// --- Matières, achats, fournisseurs, SOP (n° 10, n° 11, C-20, C-21, C-23, C-24, C-28, C-29, C-33, C-35, C-44, C-46, C-49, C-50)
+$ml = $src('App/Views/material/list.twig');
+$check(!str_contains($ml, 'badge-package') && !str_contains($ml, 'icon-package') && !str_contains($ml, 'translations.filter_by_type') && substr_count($ml, 'package-toggle') >= 2
+    && str_contains($ml, 'id="searchMaterials"' . "\n" . '                               aria-label=') && str_contains($ml, '/purchasing/materials/{{ material.id }}') && str_contains($ml, "get('allergens')"),
+    'materials : « Część opakowania » once (the switch), labelled filters, price links to the cost card, ?allergens= opens the window');
+$mp = $src('App/Views/material/price/edit.view.php');
+$check(str_contains($mp, '<thead>' . "\n" . '                            <tr>') && str_contains($mp, '>Surowiec</th>') && str_contains($mp, '/purchasing/materials/<?= (int) $row[\'id\'] ?>') && str_contains($mp, 'aria-label="Wyszukaj surowiec'),
+    'material prices : <thead><tr>, « Surowiec », name opens the cost card, search labelled');
+$me = $src('App/Views/material/material/edit.view.php');
+$check(str_contains($me, 'Edytuj surowiec') && !str_contains($me, 'nie istnieje nie istnieje') && str_contains($me, '&amp;allergens=') && str_contains($me, 'Cena, historia i oferty'),
+    'material card : right titles, direct access to price and allergens');
+$po = $src('App/Views/purchasing/overview.twig');
+$check(str_contains($po, '/workshop/supply#tab=prices') && str_contains($po, '/purchasing/cost-review') && !str_contains($po, 'Zapytaj dostawców') && !str_contains($po, 'href="?filter=offer">' . "\n")
+    && str_contains($po, 'class="at-seg"') && str_contains($po, 'aria-label="Szukaj surowca"') && !preg_match('/<a class="at-tile/', $po),
+    'material costs : cross-links to « Ceny i dostawcy » and the month review, no tender tile, tiles not links, filters as a segmented control');
+$check(str_contains($src('App/Views/purchasing/cost_review.twig'), 'Koszty surowców — przegląd miesiąca') && str_contains($src('public/assets/js/purchasing/cost-review.js'), "title: 'Koszty surowców — przegląd miesiąca'"),
+    'n° 11 / C-20 : the monthly assistant is « Koszty surowców — przegląd miesiąca »');
+$check(str_contains($src('App/Views/purchasing/nc.twig'), 'id="nc-{{ nc.id }}"') && str_contains($src('public/assets/js/purchasing/nc-review.js'), '/purchasing/nc#nc-${r.id}')
+    && str_contains($src('App/Views/purchasing/receiving.twig'), '/purchasing/nc#nc-{{ n.id }}'), 'C-24 : assistants open the NC in the register');
+$check(!str_contains($src('App/Views/purchasing/offers.twig'), "'btn-primary' : 'btn-outline-primary'") && !str_contains($src('App/Views/purchasing/nc.twig'), "'btn-primary' : 'btn-outline-primary'"),
+    'offers and NC : filters no longer look like primary buttons');
+$so = $src('App/Views/supplier/material/overview.view.php');
+$check(str_contains($so, 'E-mail zamówień') && str_contains($so, 'Dni dostaw') && str_contains($so, '?show=all') && str_contains($so, 'Brak dostawców') && !str_contains($so, 'TODO')
+    && str_contains($src('App/Repositories/Supplier/MaterialSupplierRepository.php'), 'function getForList(bool $all = false)'),
+    'suppliers : active state, order e-mail, delivery days, active / all filter, empty state');
+$sop = $src('App/Views/sop/index.twig');
+$check(!str_contains($sop, 'onclick="location.href') && str_contains($sop, '/sop/{{ s.id }}/edit">{{ s.title }}</a>') && !str_contains($sop, '#eef3ff'), 'SOP : row reachable by keyboard (link), token colours');
+$check(str_contains($src('App/Views/settings/ksef_purchase_invoices.view.php'), '<a class="btn btn-outline-primary" href="<?= ROOT ?>/workshop/supply#tab=invoices">'), 'n° 10 : KSeF viewer links to Zaopatrzenie › Faktury, one primary action');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
