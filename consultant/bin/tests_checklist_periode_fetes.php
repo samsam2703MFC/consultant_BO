@@ -29,7 +29,9 @@ $cls = [
     ['id' => 45, 'name' => '2.2.02 · Contrôle qualité pâtisserie (un produit par jour)', 'tasks' => [['task_id' => 301, 'sort_order' => 1]]],
     ['id' => 58, 'name' => '1.2.01 · Facing et FIFO en service', 'tasks' => []],
 ];
-$nivs = [['id' => 7, 'name' => 'Vendeur', 'position_name' => 'Vente'], ['id' => 9, 'name' => 'Franchisé', 'position_name' => 'Franchise']];
+$nivs = [['id' => 7, 'name' => 'Vendeur', 'position_name' => 'Vente'], ['id' => 9, 'name' => 'Franchisé', 'position_name' => 'Franchise'],
+    ['id' => 11, 'name' => '1'], ['id' => 12, 'name' => 'Indépandant'], ['id' => 13, 'name' => ' indépandant '], ['id' => 14, 'name' => 'Équipier 1'],
+    ['id' => 15, 'name' => 'Master'], ['id' => 16, 'name' => "Candidat Franchise\u{0301}"], ['id' => 17, 'name' => 'Franchisé multi-boutique']];
 
 $p = cpfSpec($cls, $taches, $nivs);
 $v($p['erreur'] === null, 'plan sans erreur : ' . ($p['erreur'] ?? ''));
@@ -46,7 +48,15 @@ foreach ($s['lignes'] ?? [] as $l) {
 $v(($s['lignes'][0]['jours'] ?? null) === ['saturday', 'sunday'] && ($s['lignes'][0]['modeleId'] ?? 0) === 201, 'bûches : samedi et dimanche, forme de 1.3.02');
 $v(($s['lignes'][1]['jours'] ?? null) === ['saturday', 'sunday'], 'galettes : samedi et dimanche');
 $v(($s['lignes'][2]['jours'] ?? null) === [] && ($s['lignes'][2]['modeleId'] ?? 0) === 101, 'bons de commande : tous les jours, forme de 1.1.02');
-$v(($s['niveaux'] ?? []) === [7, 9], 'tous les niveaux de poste, franchisé compris');
+$v(($s['niveaux'] ?? []) === [7, 9, 14, 17], 'tous les niveaux de poste, franchisé compris, sans « 1 », « Indépandant », « Master » ni « Candidat Franchisé » : ' . json_encode($s['niveaux'] ?? null));
+$v(array_keys(cpfNiveauxExclus($nivs)) === [11, 12, 13, 15, 16], 'niveaux écartés : nom exact, sans casse, accent composé ou non');
+$v(count($p['resume']['exclus'] ?? []) === 5, 'le résumé dit les niveaux écartés');
+
+// Le champ « niveaux » de l'action : en base64, séparé par « ; ».
+$v(cpfNomsEnPlus(base64_encode(' Vendeur ; ;Équipier 1')) === ['Vendeur', 'Équipier 1'], 'noms en plus lus');
+$v(cpfNomsEnPlus('pas du base64 !') === [] && cpfNomsEnPlus(base64_encode("\xff\xfe")) === [], 'noms en plus illisibles : rien');
+$d2 = CPF_DEF; $d2['exclureNiveaux'][] = 'Vendeur';
+$v(array_keys(cpfNiveauxExclus($nivs, $d2)) === [7, 11, 12, 13, 15, 16], 'un nom en plus s\'ajoute aux niveaux écartés');
 $v(($s['controleursDe'] ?? 0) === 301, 'contrôleurs de 2.2.02');
 
 // 1.1.02 à une tâche par jour : les sept jours.

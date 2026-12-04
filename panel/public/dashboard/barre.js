@@ -288,5 +288,14 @@
       placer();
     },
     fermer,
+    /** La recherche du rail (04/12/2026, dashboard.js) : « Chercher « … » dans TF Buddy » ouvre cette recherche, le
+     * texte déjà tapé, et la lance. Faux quand la barre n'est pas posée. */
+    rechercher(q) {
+      if (!st.el || !st.el.isConnected) { return false; }
+      st.r.q = String(q || ''); st.r.type = 'tous';
+      if (st.ouvert !== 'r') { ouvrir('r'); } else { const i = st.pan && st.pan.querySelector('#bar-q'); if (i) { i.value = st.r.q; i.focus(); } }
+      chercher();
+      return true;
+    },
   };
 })();

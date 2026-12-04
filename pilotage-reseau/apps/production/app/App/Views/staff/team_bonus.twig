@@ -17,7 +17,7 @@
 {% block content %}
 <section class="section at-staff at-team-bonus">
     <div class="row g-3">
-        <div class="col-xxl-4 col-xl-5">
+        <div class="col-xxl-5 col-xl-5">
             <form id="teamBonusForm" class="card" novalidate>
                 <div class="card-header"><h4 class="card-title mb-0">Minimum i progi</h4></div>
                 <div class="card-body pt-0">
@@ -37,13 +37,15 @@
                     </div>
                     <div class="form-text" data-min-now hidden>Obecnie zapisane minimum : {{ min|number_format(0, ',', ' ') }} zł — zmieni się po zapisaniu.</div>
 
+                    {# Une seule note pour les udziały déduits des anciens seuils : la case reste surlignée jusqu'à la saisie. #}
+                    {% set derived = tiers|filter(t => t.pct_derived)|length %}
+                    {% if derived %}<div class="at-bonus-derived-note mt-3" data-derived-note><i class="bi bi-exclamation-triangle"></i> Udziały na żółto wyliczono z dawnych progów : sprawdź je i zapisz.</div>{% endif %}
                     <table class="table table-sm mt-3 mb-2 at-bonus-tiers">
-                        <thead><tr><th>Udział kosztu</th><th>Od (na osobę)</th><th>Premia na osobę (koszt pracodawcy)</th><th></th></tr></thead>
+                        <thead><tr><th>Udział kosztu</th><th class="text-end">Od<div class="at-sub">na osobę</div></th><th>Premia<div class="at-sub">na osobę, koszt pracodawcy</div></th><th></th></tr></thead>
                         <tbody data-tiers>
                         {% for tier in tiers %}
                             <tr data-tier data-saved-from="{{ tier.from }}">
-                                <td><span class="input-group input-group-sm"><input class="form-control text-end" data-pct inputmode="decimal" value="{{ tier.pct is not null ? (tier.pct ~ '')|replace({'.': ','}) : '' }}" aria-label="Próg {{ loop.index }} : udział kosztu"><span class="input-group-text">%</span></span>
-                                    {% if tier.pct_derived %}<div class="form-text" data-derived>wyliczony z dawnego progu — sprawdź</div>{% endif %}</td>
+                                <td><span class="input-group input-group-sm"><input class="form-control text-end{{ tier.pct_derived ? ' at-derived' : '' }}" data-pct inputmode="decimal" value="{{ tier.pct is not null ? (tier.pct ~ '')|replace({'.': ','}) : '' }}" aria-label="Próg {{ loop.index }} : udział kosztu"{% if tier.pct_derived %} title="Wyliczony z dawnego progu — sprawdź"{% endif %}><span class="input-group-text">%</span></span></td>
                                 <td class="text-end text-nowrap" data-from-out>{{ tier.from|number_format(0, ',', ' ') }} zł</td>
                                 <td><span class="input-group input-group-sm"><input class="form-control text-end" data-amount inputmode="decimal" value="{{ tier.amount|number_format(0, ',', ' ') }}" aria-label="Próg {{ loop.index }} : premia"><span class="input-group-text">zł</span></span></td>
                                 <td class="text-end"><button type="button" class="btn btn-sm btn-link text-danger" data-remove aria-label="Usuń próg"><i class="bi bi-x-lg"></i></button></td>
@@ -89,7 +91,7 @@
             </form>
         </div>
 
-        <div class="col-xxl-8 col-xl-7">
+        <div class="col-xxl-7 col-xl-7">
             <div class="card">
                 <div class="card-header"><h4 class="card-title mb-0">Grupy : zakładka « Premia » i stan miesiąca</h4></div>
                 <div class="card-body pt-0">
@@ -204,6 +206,8 @@
         const min = threshold(cost, num(form.min_pct.value));
         form.querySelector('[data-min-out]').textContent = min !== null ? zl(min) : '—';
         form.querySelector('[data-min-now]').hidden = min === null || min === savedMin;
+        const note = form.querySelector('[data-derived-note]');
+        if (note) note.hidden = !body.querySelector('.at-derived');
         body.querySelectorAll('tr[data-tier]').forEach((tr) => {
             const t = threshold(cost, num(tr.querySelector('[data-pct]').value));
             const out = tr.querySelector('[data-from-out]');
@@ -212,9 +216,12 @@
             out.title = t !== null && min !== null && t < min ? 'Poniżej minimum : udział wyższy niż dla minimum' : '';
         });
     };
-    form.addEventListener('input', (e) => { if (e.target.matches('[data-pct]')) e.target.closest('td').querySelector('[data-derived]')?.remove(); refresh(); });
+    form.addEventListener('input', (e) => {
+        if (e.target.matches('[data-pct].at-derived')) { e.target.classList.remove('at-derived'); e.target.removeAttribute('title'); }
+        refresh();
+    });
     form.querySelector('[data-add]').addEventListener('click', () => { const tr = row(); body.appendChild(tr); tr.querySelector('input').focus(); refresh(); });
-    body.addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b) b.closest('tr').remove(); });
+    body.addEventListener('click', (e) => { const b = e.target.closest('[data-remove]'); if (b) { b.closest('tr').remove(); refresh(); } });
     refresh();
     form.addEventListener('submit', (e) => {
         e.preventDefault();

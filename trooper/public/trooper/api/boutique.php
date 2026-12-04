@@ -1,0 +1,34 @@
+<?php
+// Le community manager des boutiques (04/12/2026, src/boutiques.php) : l'entrée de SERVEUR À SERVEUR, appelée par le
+// module Social pour la boutique connectée à son espace. Pas de session : le jeton de service des portails (en-tête
+// X-Service-Token, erp_cles « erp_jeton_service »), sinon 401. Chaque demande porte le client et la boutique.
+//   POST {op: etat, client, boutique {id, nom, ville}, semaine {posts, quota, aTraiter, enRetard, note, programmes}, frais?}
+//   POST {op: proposer, client, boutique, semaine, demande {genre: proposer|message|autre, jours, idee, message, jour,
+//         propositions, nouvelle}, contexte {regles, modeles, catalogue, prevus, recents}}
+//   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage
+//   POST {op: ecoute, client, boutique, audio, type} → {texte}
+define('TR_SANS_GARDE', true);
+require __DIR__ . '/_amorce.php';
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') tr_erreur('POST seulement', 405);
+if (!tr_btq_jeton_valide((string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? ''))) tr_erreur('jeton de service', 401);
+set_time_limit(180);
+ignore_user_abort(true);
+try {
+    $in = tr_entree();
+    $op = (string) ($in['op'] ?? '');
+    tr_json(match ($op) {
+        'etat' => tr_btq_etat($in),
+        'proposer' => tr_btq_proposer($in),
+        'voix' => tr_btq_voix($in),
+        'ecoute' => tr_btq_ecoute($in),
+        default => throw new InvalidArgumentException('op : etat, proposer, voix ou ecoute'),
+    });
+} catch (InvalidArgumentException $e) {
+    tr_erreur($e->getMessage(), 422);
+} catch (TrRefusApi $e) {
+    tr_json(['erreur' => tr_erreur_lisible($e->getMessage()), 'type' => $e->type], in_array($e->http, [402, 429], true) ? $e->http : 502);
+} catch (Throwable $e) {
+    error_log('trooper boutique : ' . tr_sans_secret($e->getMessage()));
+    tr_erreur(tr_erreur_lisible(tr_sans_secret($e->getMessage())), 500);
+}

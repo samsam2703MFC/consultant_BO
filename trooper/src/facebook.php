@@ -19,7 +19,9 @@ function tr_social_url(): string {
 
 /** Le jeton de service des portails (erp_cles), jamais montré ni à Claude ni à la page. */
 function tr_social_jeton(): string {
-    if (tr_cockpit()) { try { return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
+    // tr_config() charge erp_cles.php : l'entrée de serveur à serveur (api/boutique.php, TR_SANS_GARDE) lit le jeton
+    // avant tout accès à la base, donc avant que rien d'autre ne l'ait chargé (04/12/2026).
+    if (tr_cockpit()) { try { tr_config(); return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
     return trim((string) getenv('TROOPER_SOCIAL_JETON'));
 }
 
@@ -63,7 +65,8 @@ function tr_fb_pages(array $noms): array {
 
 /** Prépare le brouillon et l'action à confirmer. Rend [texte pour Claude, erreur ?]. */
 function tr_fb_preparer(array $in, array $ctx): array {
-    $txt = fn(string $k): string => trim((string) ($in[$k] ?? ''));
+    $txt = fn(string $k): string => trim((string) (is_scalar($in[$k] ?? null) ? $in[$k] : ''));
+    if ($txt('modele') !== '') return tr_fb_preparer_modele($in, $ctx);
     if ($txt('texte') === '' && $txt('texte_nl') === '') return ['texte du post vide', true];
     [$ids, $err, $vues] = tr_fb_pages((array) ($in['pages'] ?? []));
     if ($err !== null) return [$err, true];
@@ -76,17 +79,8 @@ function tr_fb_preparer(array $in, array $ctx): array {
             return ["« {$v['nom']} » publie en néerlandais : donne le texte en néerlandais (texte_nl), relu, et garde le français dans texte si une autre Page le veut.", true];
         if (!in_array('nl', $L, true) && $txt('texte') === '') return ["« {$v['nom']} » publie en français : le texte en français (texte) est obligatoire.", true];
     }
-    // La programmation (03/12/2026) : date ET heure, à venir ; rien n'est programmé avant la confirmation du PDG.
-    $prog = null;
-    if ($txt('date') !== '' || $txt('heure') !== '') {
-        $date = $txt('date'); $heure = $txt('heure');
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $heure)) return ['programmation : date (AAAA-MM-JJ) ET heure (HH:MM) attendues', true];
-        $t = strtotime("$date $heure");
-        if ($t === false || date('Y-m-d H:i', $t) !== "$date $heure") return ["programmation : date inconnue ($date $heure)", true];
-        if ($t < time() + 600) return ["programmation : $date $heure est passé ou trop proche (10 minutes au moins) ; sans date, il part quand le PDG touche « Publier ».", true];
-        if ($t > time() + 90 * 86400) return ['programmation : 90 jours à l\'avance au plus', true];
-        $prog = ['date' => $date, 'heure' => $heure];
-    }
+    [$prog, $err] = tr_fb_programmation($txt('date'), $txt('heure'));
+    if ($err !== null) return [$err, true];
     $image = $txt('image');
     $logoDit = '';
     if ($txt('visuel') !== '') {   // le visuel composé au design system, vérifié puis rendu en PNG ici
@@ -101,6 +95,23 @@ function tr_fb_preparer(array $in, array $ctx): array {
     [$code, $d] = tr_social('POST', '/integration/posts', array_filter(['texte' => $txt('texte'), 'texteNl' => $txt('texte_nl'),
         'image' => $image, 'lien' => $txt('lien'), 'pages' => $ids, 'titre' => $txt('titre')], fn($v) => $v !== '' && $v !== []));
     if ($code !== 201) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
+    $dits = implode(' ; ', array_map(fn($n, $L) => "$n : " . implode(' puis ', $L), array_keys($langues), $langues));
+    return [tr_fb_action($d, $prog, $ctx, $dits !== '' ? " — langues de la Page : $dits" : '', $logoDit), false];
+}
+
+/** La programmation (03/12/2026) : date ET heure, à venir ; rien n'est programmé avant la confirmation du PDG. Rend [programme ?, erreur ?]. */
+function tr_fb_programmation(string $date, string $heure): array {
+    if ($date === '' && $heure === '') return [null, null];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $heure)) return [null, 'programmation : date (AAAA-MM-JJ) ET heure (HH:MM) attendues'];
+    $t = strtotime("$date $heure");
+    if ($t === false || date('Y-m-d H:i', $t) !== "$date $heure") return [null, "programmation : date inconnue ($date $heure)"];
+    if ($t < time() + 600) return [null, "programmation : $date $heure est passé ou trop proche (10 minutes au moins) ; sans date, il part quand le PDG touche « Publier »."];
+    if ($t > time() + 90 * 86400) return [null, 'programmation : 90 jours à l\'avance au plus'];
+    return [['date' => $date, 'heure' => $heure], null];
+}
+
+/** Le brouillon créé par le module Social devient une action à confirmer par le PDG. Rend le texte pour Claude. */
+function tr_fb_action(array $d, ?array $prog, array $ctx, string $dits, string $logoDit): string {
     $noms = implode(', ', array_map(fn($p) => $p['nom'], (array) ($d['apercu']['pages'] ?? [])));
     $quand = $prog ? tr_fb_quand($prog) : '';
     $id = tr_inserer('ai_tro_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'facebook',
@@ -108,10 +119,85 @@ function tr_fb_preparer(array $in, array $ctx): array {
         'params' => json_encode(['post' => (string) $d['post']['id'], 'titre' => (string) $d['post']['titre'], 'pages' => $d['apercu']['pages'] ?? [],
             'images' => $d['apercu']['images'] ?? [], 'programme' => $prog], JSON_UNESCAPED_UNICODE),
         'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-    $dits = implode(' ; ', array_map(fn($n, $L) => "$n : " . implode(' puis ', $L), array_keys($langues), $langues));
-    return ["Post Facebook #$id prêt (brouillon dans le calendrier Social, sur $noms" . ($dits !== '' ? " — langues de la Page : $dits" : '') . ") : le PDG voit l'aperçu à l'écran. RIEN n'est "
+    return "Post Facebook #$id prêt (brouillon dans le calendrier Social, sur $noms$dits) : le PDG voit l'aperçu à l'écran. RIEN n'est "
         . ($prog ? "programmé ni publié.$logoDit Il le PROGRAMME ($quand) en touchant « Programmer »" : "publié.$logoDit Il le publie en touchant « Publier »")
-        . ", ou en te le demandant en toutes lettres (« poste-le », « programme-le ») : alors seulement, publier_post_facebook.", false];
+        . ", ou en te le demandant en toutes lettres (« poste-le », « programme-le ») : alors seulement, publier_post_facebook.";
+}
+
+/**
+ * Les modèles de « Créer un post » (04/12/2026, Sam : Troop publie avec les modèles des franchisés), et le catalogue d'un
+ * magasin pour y choisir le produit. Rend [texte pour Claude, erreur ?].
+ */
+function tr_fb_modeles(string $magasin, string $recherche): array {
+    [$code, $d] = tr_social('GET', '/integration/modeles');
+    if ($code !== 200) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
+    $modeles = array_values(array_filter((array) ($d['modeles'] ?? []), fn($m) => !empty($m['facebook'])));
+    $txt = "Les modèles de « Créer un post » (preparer_post_facebook avec modele = l'id, et SES champs seulement ; Pages de magasins) :\n"
+        . json_encode($modeles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($magasin === '') return [tr_couper($txt, TR_SORTIE_MAX), false];
+    [$ids, $err] = tr_fb_pages([$magasin]);
+    if ($err !== null) return [$txt . "\n\nCatalogue : $err", true];
+    if ($ids[0] === 'marque') return [$txt . "\n\nCatalogue : les modèles sont pour les Pages des magasins, pas pour la marque.", true];
+    [$code, $c] = tr_social('GET', '/integration/catalogue?' . http_build_query(['page' => $ids[0], 'q' => $recherche]));
+    if ($code !== 200) return [$txt . "\n\nCatalogue : module Social : HTTP $code — " . (string) ($c['error'] ?? ''), true];
+    $l = array_map(fn($p) => '- ' . $p['id'] . ' ' . $p['nom'] . ($p['nomNl'] !== '' && $p['nomNl'] !== $p['nom'] ? ' (NL : ' . $p['nomNl'] . ')' : '') . ' — '
+        . $p['prix'] . ' €' . ($p['gamme'] !== '' ? ' — ' . $p['gamme'] : '') . ($p['photoWebshop'] ? '' : ' — sans photo du webshop'), (array) ($c['produits'] ?? []));
+    return [tr_couper($txt . "\n\nLe catalogue de " . (string) ($c['page']['nom'] ?? $magasin) . ($recherche !== '' ? " (« $recherche »)" : '') . ', ' . count($l) . " produit(s), prix du magasin :\n"
+        . ($l ? implode("\n", $l) : '(aucun)'), TR_SORTIE_MAX), false];
+}
+
+/**
+ * Un post fait d'un modèle de « Créer un post » (04/12/2026) : le module Social écrit le texte du modèle et dessine son
+ * visuel, un par magasin (son prix, sa langue), et applique ses règles. Troop ne donne que le modèle et ses champs.
+ * Avec essai : les textes et les visuels reviennent à Claude, rien n'est créé.
+ */
+function tr_fb_preparer_modele(array $in, array $ctx): array {
+    $txt = fn(string $k): string => trim((string) (is_scalar($in[$k] ?? null) ? $in[$k] : ''));
+    $en_trop = array_values(array_filter(['texte', 'texte_nl', 'visuel', 'image'], fn($k) => $txt($k) !== ''));
+    if ($en_trop) return ['avec modele, le serveur écrit le texte et dessine le visuel du modèle : retire ' . implode(', ', $en_trop) . ' (ou prépare le post sans modèle).', true];
+    if (!array_filter(array_map('strval', (array) ($in['pages'] ?? [])), fn($n) => trim($n) !== '')) return ['avec modele : le ou les magasins (pages) — les modèles sont faits pour leurs Pages.', true];
+    [$ids, $err] = tr_fb_pages((array) $in['pages']);
+    if ($err !== null) return [$err, true];
+    if (in_array('marque', $ids, true)) return ['les modèles de « Créer un post » sont pour les Pages des magasins, pas pour celle de la marque.', true];
+    $essai = !empty($in['essai']);
+    $prog = null;
+    if (!$essai) {
+        [$prog, $err] = tr_fb_programmation($txt('date'), $txt('heure'));
+        if ($err !== null) return [$err, true];
+        if ($prog !== null && $txt('au') !== '' && $prog['date'] > $txt('au')) return ['programmation : le ' . $prog['date'] . ' est après la fin de la promotion (' . $txt('au') . ').', true];
+    }
+    $nombre = fn(string $k) => isset($in[$k]) && is_numeric($in[$k]) ? $in[$k] + 0 : null;
+    $corps = array_filter(['modele' => $txt('modele'), 'pages' => $ids, 'produit' => $txt('produit'), 'remise' => $nombre('remise'), 'offre' => $txt('offre'),
+        'prixPromo' => $nombre('prix_promo'), 'du' => $txt('du'), 'au' => $txt('au'), 'phrase' => $txt('phrase'), 'photo' => $txt('photo'),
+        'format' => $txt('format'), 'lien' => $txt('lien'), 'titre' => $txt('titre'), 'essai' => $essai ?: null], fn($v) => $v !== '' && $v !== null && $v !== []);
+    [$code, $d] = tr_social('POST', '/integration/posts', $corps);
+    if ($code === 422) return ['le modèle refuse : ' . (string) ($d['error'] ?? 'HTTP 422'), true];
+    if ($essai) {
+        if ($code !== 200) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
+        $blocs = [['type' => 'text', 'text' => "ESSAI du modèle « " . (string) ($d['modele'] ?? '') . " » (rien n'est créé) — " . (int) ($d['visuels'] ?? 0)
+            . " visuel(s). Regarde chaque Page : le texte qu'elle publiera et son visuel (réduit). Si tout va, prépare-le sans essai ; sinon change les champs."]];
+        foreach ((array) ($d['pages'] ?? []) as $p) {
+            $blocs[] = ['type' => 'text', 'text' => '— ' . $p['nom'] . ' (' . implode(', ', (array) ($p['langues'] ?? [])) . ") :\n" . (string) ($p['message'] ?? '')];
+            $img = tr_fb_image_reduite((string) ($p['image'] ?? ''));
+            if ($img !== null) $blocs[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $img[0], 'data' => $img[1]]];
+        }
+        return [$blocs, false];
+    }
+    if ($code !== 201) return ['module Social : HTTP ' . $code . ' — ' . (string) ($d['error'] ?? ''), true];
+    return [tr_fb_action($d, $prog, $ctx, ', modèle « ' . (string) ($d['modele'] ?? $txt('modele')) . ' »', ''), false];
+}
+
+/** Une image data: du module Social, réduite à 540 px de large pour Claude : [type, base64] ou null. */
+function tr_fb_image_reduite(string $src): ?array {
+    if (!preg_match('#^data:(image/(?:jpeg|png));base64,(.+)$#s', $src, $m)) return null;
+    $octets = base64_decode($m[2], true);
+    if ($octets === false) return null;
+    $im = function_exists('imagecreatefromstring') ? @imagecreatefromstring($octets) : false;
+    if (!$im) return [$m[1], $m[2]];
+    $l = imagesx($im); $h = imagesy($im);
+    $r = imagescale($im, 540, (int) round($h * 540 / max(1, $l)));
+    ob_start(); imagejpeg($r ?: $im, null, 84); $jpg = (string) ob_get_clean();
+    return ['image/jpeg', base64_encode($jpg)];
 }
 
 /** Publie le brouillon d'une action Facebook en attente. Rend le résultat (lève en cas d'échec). */
