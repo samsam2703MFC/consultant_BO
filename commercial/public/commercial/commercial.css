@@ -55,7 +55,8 @@ tr.total td { background: var(--total-line); }
 .badge--n { background: var(--chip); color: var(--muted-2); }
 .tag-warn { display: inline-flex; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--prize-soft); color: var(--prize-ink); white-space: nowrap; }
 .kpi-row { display: flex; flex-wrap: wrap; padding: 4px 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; }
-.kpi { flex: 1; min-width: 176px; padding: 13px 18px; border-left: 3px solid var(--line); }
+.kpi { flex: 1; min-width: 176px; padding: 13px 18px; }
+.kpi + .kpi { border-left: 1px solid var(--line); }
 .kpi:first-child { border-left-color: transparent; }
 .kpi__value { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .kpi__label { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-top: 5px; }
@@ -132,7 +133,7 @@ td.cell-edit:hover { background: var(--table-head); }
 .cmd__cat { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 12.5px; color: var(--muted-2); cursor: pointer; }
 .cmd__cat em { font-style: normal; color: var(--faint); }
 .cmd__cat:hover { background: var(--paper, #faf7f2); }
-.cmd__cat.is-on { background: var(--accent-tint, #f6ecee); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.cmd__cat.is-on { background: var(--accent-tint, #f6ecee); color: var(--accent); }
 .cmd__prod { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .cmd__prod.is-on { background: var(--accent-tint, #f6ecee); }
 .cmd__q { display: flex; align-items: center; gap: 6px; }

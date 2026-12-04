@@ -1893,7 +1893,7 @@ function tplBudgetParam(c, x){
       <span style="margin-left:auto;font-size:11px;color:var(--color-text-muted)">L'étude appartient au magasin ; les taux de charges valent pour tout le réseau.</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:16px">
-      <div style="background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-top:3px solid var(--pkg-abricot);border-radius:12px;padding:20px 22px">
+      <div style="background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:20px 22px">
         <div style="font-family:var(--font-display);font-size:18px;line-height:1.3">Étude de marché</div>
         <div style="font-size:12px;color:var(--color-text-muted);margin:2px 0 16px">Potentiel à maturité, montée en régime et saisonnalité. Enregistrer écrit le CA théorique de l'exercice <em>et</em> des trois suivants, mois par mois.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px">
@@ -2090,7 +2090,7 @@ function tplBudgetParam(c, x){
     </div>
     <!-- Pondération des jours : sa propre carte (07/11/2026), hors de « Répartition des charges » —
          elle répartit le CA du mois sur les jours, elle ne touche pas aux taux de charges. -->
-    <div style="background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-top:3px solid var(--color-primary);border-radius:12px;padding:20px 22px">
+    <div style="background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:20px 22px">
       <div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
         <div style="flex:1;min-width:260px">
           <div style="font-family:var(--font-display);font-size:18px;line-height:1.3">Pondération des jours</div>
@@ -4466,7 +4466,7 @@ function tplFonds(c, x){
         <span style="font-size:10.5px;color:var(--color-text-muted)">${c.foLevActifs} / ${c.foLevNb} portent une dépense</span>
       </div>
       ${(c.foLeviers || []).length ? `<div style="display:grid;grid-template-columns:repeat(${c.foLevNb},minmax(0,1fr));gap:9px">
-        ${c.foLeviers.map(l => `<div style="border:1px solid var(--color-border-tertiary);border-radius:10px;padding:11px 12px;border-top:2.5px solid ${l.couleur};${l.inactif ? 'opacity:.55' : ''}">
+        ${c.foLeviers.map(l => `<div style="border:1px solid var(--color-border-tertiary);border-radius:10px;padding:11px 12px;${l.inactif ? 'opacity:.55' : ''}">
           <div style="display:flex;align-items:center;gap:6px">
             <span style="width:8px;height:8px;border-radius:2px;background:${l.couleur};flex:0 0 auto"></span>
             <span style="font-size:11px;font-weight:400;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.nom)}">${esc(l.nom)}</span>

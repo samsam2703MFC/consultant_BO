@@ -156,7 +156,12 @@ final class RecipeInstructionService
     {
         $recipe = $this->recipeOr404($recipeId);
         $instr = $this->repo->byRecipe($recipeId) ?? $this->createDraft($recipeId, $recipe, null);
-        $id = (int) $instr['id'];
+        return $this->appendStep((int) $instr['id'], $step, $employeeId);
+    }
+
+    /** Étape ajoutée à la fin d'une instruction (recette ou produit de test), photo en data URL ou photo_id. */
+    private function appendStep(int $id, array $step, int $employeeId): array
+    {
         $sort = $this->repo->nextStepSort($id);
         $norm = $this->normStep($step, 'Etap ' . $sort);
         $stepId = $this->tx->execute(function () use ($id, $step, $norm, $employeeId) {
@@ -178,7 +183,12 @@ final class RecipeInstructionService
     {
         $recipe = $this->recipeOr404($recipeId);
         $instr = $this->repo->byRecipe($recipeId) ?? $this->createDraft($recipeId, $recipe, null);
-        $id = (int) $instr['id'];
+        return $this->appendRef((int) $instr['id'], $ref, $employeeId);
+    }
+
+    /** Référence qualité ajoutée à une instruction (recette ou produit de test). */
+    private function appendRef(int $id, array $ref, int $employeeId): array
+    {
         $kind = (string) ($ref['kind'] ?? '');
         if (!isset(self::KIND_LABEL[$kind])) throw new CustomException('Jakość : nieznany rodzaj wzorca.', 'errors', 422);
         $count = $this->repo->countQualityRefs($id, $kind);
@@ -195,6 +205,74 @@ final class RecipeInstructionService
         });
         foreach ($this->repo->qualityRefs($id) as $q) if ((int) $q['id'] === $refId) return $this->refOut($q);
         throw new CustomException('Nie zapisano wzorca.', 'errors', 500);
+    }
+
+    // --- [465] B2 : Nowy produkt z tabletu — instruction du produit de test (avant la recette ERP) ------------------------
+    // Les étapes (recette et wykończenie), photos et références qualité saisies sur la tablette vivent dans une instruction
+    // rattachée au produit de test (id_test_product) ; au lancement, elle rejoint la recette du produit créé.
+
+    /** Instruction du produit de test ; créée vide au premier besoin ($create). */
+    public function devInstruction(int $testId, bool $create = true): ?array
+    {
+        $i = $this->repo->byTestProduct($testId);
+        if ($i !== null || !$create) return $i;
+        try {
+            $this->repo->insert(['id_recipe' => null, 'id_test_product' => $testId, 'version' => 0, 'changed' => 0]);
+        } catch (\PDOException $e) {
+            if ($e->getCode() !== '23000') throw $e;   // deux appels simultanés : l'autre l'a créée
+        }
+        return $this->repo->byTestProduct($testId);
+    }
+
+    /** Étapes (avec phase, températures) et références qualité du produit de test ; vide sans instruction. */
+    public function devContent(int $testId): array
+    {
+        $i = $this->repo->byTestProduct($testId);
+        if ($i === null) return ['steps' => [], 'quality' => [], 'reasons' => []];
+        return ['steps' => array_map(fn($s) => $this->stepOut($s), $this->repo->steps((int) $i['id'])),
+            'quality' => array_map(fn($q) => $this->refOut($q), $this->repo->qualityRefs((int) $i['id'])),
+            'reasons' => $this->repo->reasonCodes((int) $i['id'])];
+    }
+
+    public function recordDevStep(int $testId, array $step, int $employeeId): array
+    {
+        return $this->appendStep((int) $this->devInstruction($testId)['id'], $step, $employeeId);
+    }
+
+    public function addDevQualityRef(int $testId, array $ref, int $employeeId): array
+    {
+        return $this->appendRef((int) $this->devInstruction($testId)['id'], $ref, $employeeId);
+    }
+
+    /** Retrait d'une étape ou d'une référence (la photo reste en base). */
+    public function removeDevItem(int $testId, string $what, int $itemId, int $employeeId): void
+    {
+        $i = $this->repo->byTestProduct($testId) ?? throw new CustomException('Nie znaleziono.', 'errors', 404);
+        $ok = $what === 'step' ? $this->repo->deleteStep((int) $i['id'], $itemId) : $this->repo->deleteQualityRef((int) $i['id'], $itemId);
+        if (!$ok) throw new CustomException('Nie znaleziono.', 'errors', 404);
+        $this->touch((int) $i['id'], ['updated_by' => null, 'updated_by_employee' => $employeeId]);
+    }
+
+    /**
+     * Lancement : l'instruction du produit de test rejoint la recette du produit créé — reprise telle quelle si la recette
+     * n'en a pas, sinon ses étapes et références s'ajoutent à la fin du brouillon (« zmieniona » si déjà approuvée).
+     * @return int étapes rattachées
+     */
+    public function attachDevToRecipe(int $testId, int $recipeId): int
+    {
+        $dev = $this->repo->byTestProduct($testId);
+        if ($dev === null) return 0;
+        $n = count($this->repo->steps((int) $dev['id']));
+        $target = $this->repo->byRecipe($recipeId);
+        $this->tx->execute(function () use ($dev, $target, $recipeId) {
+            if ($target === null) {
+                $this->repo->update((int) $dev['id'], ['id_recipe' => $recipeId, 'id_test_product' => null]);
+                return;
+            }
+            $this->repo->moveContent((int) $dev['id'], (int) $target['id']);
+            $this->touch((int) $target['id'], ['updated_by_employee' => $dev['updated_by_employee']]);
+        });
+        return $n;
     }
 
     /** @return array{mime: string, bytes: string}|null */
@@ -296,6 +374,16 @@ final class RecipeInstructionService
             if (!preg_match('/^\d+$/', $m) || (int) $m > self::MAX_MINUTES) throw new CustomException("{$label} : czas etapu 0–" . self::MAX_MINUTES . ' min.', 'errors', 422);
             $minutes = (int) $m;
         }
+        // [465] B2 : température (°C) et humidité (%) de l'étape (garowanie, pieczenie…), phase prep / finish (wykończenie).
+        $number = function ($v, float $min, float $max, string $msg) use ($label): ?float {
+            $v = str_replace([' ', ','], ['', '.'], trim((string) ($v ?? '')));
+            if ($v === '') return null;
+            if (!is_numeric($v) || (float) $v < $min || (float) $v > $max) throw new CustomException("{$label} : {$msg}", 'errors', 422);
+            return (float) $v;
+        };
+        $temp = $number($s['temp_c'] ?? null, -40, 350, 'temperatura od −40 do 350 °C.');
+        $humidity = $number($s['humidity_pct'] ?? null, 0, 100, 'wilgotność od 0 do 100 %.');
+        $phase = ($s['phase'] ?? 'prep') === 'finish' ? 'finish' : 'prep';
         $control = (string) ($s['control'] ?? 'none');
         if ($control === '') $control = 'none';
         if (!in_array($control, self::CONTROLS, true)) throw new CustomException("{$label} : nieznana kontrola.", 'errors', 422);
@@ -318,7 +406,8 @@ final class RecipeInstructionService
         }
         $photo = isset($s['photo_id']) && $s['photo_id'] !== null && $s['photo_id'] !== '' ? (int) $s['photo_id'] : null;
         return ['title' => $title, 'body' => $body !== '' ? $body : null, 'tag' => $tag, 'minutes' => $minutes, 'control' => $control,
-            'value_min' => $min, 'value_max' => $max, 'value_unit' => $unit, 'photo_id' => $photo];
+            'value_min' => $min, 'value_max' => $max, 'value_unit' => $unit, 'photo_id' => $photo,
+            'temp_c' => $temp !== null ? round($temp, 1) : null, 'humidity_pct' => $humidity !== null ? (int) round($humidity) : null, 'phase' => $phase];
     }
 
     private function normRef(array $r, string $label, array $reasonCodes): array
@@ -357,7 +446,7 @@ final class RecipeInstructionService
             $steps[] = ['no' => $i + 1, 'title' => $s['title'], 'body' => $s['body'], 'tag' => $s['tag'], 'minutes' => $s['minutes'] !== null ? (int) $s['minutes'] : null,
                 'control' => $s['control'], 'value_min' => $s['value_min'] !== null ? (float) $s['value_min'] : null,
                 'value_max' => $s['value_max'] !== null ? (float) $s['value_max'] : null, 'value_unit' => $s['value_unit'],
-                'photo_id' => $s['id_photo'] !== null ? (int) $s['id_photo'] : null];
+                'photo_id' => $s['id_photo'] !== null ? (int) $s['id_photo'] : null] + self::climate($s);
         }
         $quality = ['good' => [], 'bad' => []];
         foreach ($this->repo->qualityRefs($id) as $q) {
@@ -374,7 +463,8 @@ final class RecipeInstructionService
     {
         $steps = array_map(fn($s) => [(string) $s['title'], (string) ($s['body'] ?? ''), (string) ($s['tag'] ?? ''), $s['minutes'] ?? null, (string) $s['control'],
             isset($s['value_min']) ? (float) $s['value_min'] : null, isset($s['value_max']) ? (float) $s['value_max'] : null, (string) ($s['value_unit'] ?? ''),
-            $s['photo_id'] ?? null], $snap['steps'] ?? []);
+            $s['photo_id'] ?? null, isset($s['temp_c']) ? (float) $s['temp_c'] : null, isset($s['humidity_pct']) ? (int) $s['humidity_pct'] : null,
+            (string) ($s['phase'] ?? 'prep')], $snap['steps'] ?? []);
         $refs = [];
         foreach (['good', 'bad'] as $k) foreach ($snap['quality'][$k] ?? [] as $q) $refs[] = [$k, (int) $q['photo_id'], (string) ($q['caption'] ?? ''), (string) ($q['reason_code'] ?? '')];
         $reasons = array_column($snap['reasons'] ?? [], 'code');
@@ -418,7 +508,14 @@ final class RecipeInstructionService
         return ['id' => (int) $s['id'], 'title' => $s['title'], 'body' => $s['body'], 'tag' => $s['tag'], 'minutes' => $s['minutes'] !== null ? (int) $s['minutes'] : null,
             'control' => $s['control'], 'value_min' => $s['value_min'] !== null ? (float) $s['value_min'] : null,
             'value_max' => $s['value_max'] !== null ? (float) $s['value_max'] : null, 'value_unit' => $s['value_unit'],
-            'photo_id' => $s['id_photo'] !== null ? (int) $s['id_photo'] : null, 'photo' => self::origin($s)];
+            'photo_id' => $s['id_photo'] !== null ? (int) $s['id_photo'] : null, 'photo' => self::origin($s)] + self::climate($s);
+    }
+
+    /** [465] B2 : température, humidité, phase d'une étape (NULL / prep sans la migration 277). */
+    private static function climate(array $s): array
+    {
+        return ['temp_c' => isset($s['temp_c']) ? (float) $s['temp_c'] : null, 'humidity_pct' => isset($s['humidity_pct']) ? (int) $s['humidity_pct'] : null,
+            'phase' => ($s['phase'] ?? 'prep') === 'finish' ? 'finish' : 'prep'];
     }
 
     private function refOut(array $q): array

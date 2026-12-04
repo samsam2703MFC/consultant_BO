@@ -161,7 +161,12 @@
     "HALA_NO_BATCH": "Comptez d'abord le fait pour ce produit (« Co robię dziś »), puis scannez les sacs.",
     "HALA_HELP_CLOSED": "Cet appel est déjà fermé.",
     "HALA_NOT_SHIFT_LEAD": "La vue « Zmiana » est réservée au chef d'équipe.",
-    "HALA_SHIFT_NOT_READY": "Tous les groupes ne sont pas verts et validés ({groups}) ou des appels sont ouverts ({calls})."
+    "HALA_SHIFT_NOT_READY": "Tous les groupes ne sont pas verts et validés ({groups}) ou des appels sont ouverts ({calls}).",
+    "NEW_PRODUCT_RIGHT": "Nouveau produit : votre poste doit avoir le droit « Instructions de recette ».",
+    "NEW_PRODUCT_NOT_READY": "Le nouveau produit sur tablette n'est pas encore activé (migration 277).",
+    "NEW_PRODUCT_CLOSED": "Ce produit est déjà lancé ou arrêté : il ne peut plus être modifié.",
+    "NEW_PRODUCT_INCOMPLETE": "Il manque encore : {missing}.",
+    "NEW_PRODUCT_REFUSED": "{message}"
   },
   "field_errors": {
     "REQUIRED": "Le champ « {field} » est obligatoire.",
@@ -203,6 +208,7 @@
     "DELAY_WORKSTATION_TYPE": "Le poste d'attente doit être une chambre de pousse, un froid ou un surgélateur.",
     "REQUIRED_WITH_DELAY_WORKSTATION": "Indiquez la durée d'attente pour le poste d'attente.",
     "NO_TIME": "L'étape doit avoir un temps fixe ou un temps par pièce.",
+    "TOO_SHORT": "Champ « {field} » : {min} caractères au minimum.",
     "CLEANING_NOT_REQUIRED": "Temps de nettoyage indiqué mais le nettoyage n'est pas coché.",
     "SAME_AS_MAIN_WORKSTATION": "Le poste alternatif ne peut pas être le poste principal.",
     "TOO_MANY": "Champ « {field} » : {max} éléments au maximum.",
@@ -290,6 +296,23 @@
   "fields": {
     "code": "code",
     "name": "nom",
+    "recipe.yield_pcs": "rendement (pièces par pétrin)",
+    "recipe.lines": "ingrédients",
+    "product.name": "nom du produit",
+    "product.name_fr": "nom (FR)",
+    "product.id_category": "catégorie",
+    "product.weight_g": "poids après cuisson",
+    "product.weight_raw_g": "poids avant cuisson",
+    "product.bake_state": "livré en magasin comme",
+    "quality.target_g": "poids cible",
+    "quality.tolerance_g": "tolérance",
+    "packaging.id_tray": "plaque",
+    "packaging.piece_w_mm": "longueur de la pièce",
+    "packaging.piece_d_mm": "largeur de la pièce",
+    "packaging.gap_mm": "écart",
+    "packaging.ppb": "pièces par sachet",
+    "packaging.bpc": "sachets par carton",
+    "packaging.pack_type": "emballage",
     "name_pl": "nom (PL)",
     "name_fr": "nom (FR)",
     "color": "couleur",
@@ -634,7 +657,10 @@
     "help": "appel",
     "photo": "photo",
     "recipe": "recette",
-    "cold_place": "lieu de la tournée des chambres froides"
+    "cold_place": "lieu de la tournée des chambres froides",
+    "new_product": "nouveau produit",
+    "instruction_step": "étape",
+    "quality_ref": "référence qualité"
   },
   "documents": {
     "team_sheet_title": "Plan de l'équipe",

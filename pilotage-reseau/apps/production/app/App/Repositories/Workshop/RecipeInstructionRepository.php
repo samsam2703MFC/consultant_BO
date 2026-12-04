@@ -11,7 +11,7 @@ namespace App\Repositories\Workshop;
 final class RecipeInstructionRepository extends WorkshopRepository
 {
     protected string $table = 'n_recipe_instruction';
-    protected array $writable = ['id_recipe', 'version', 'changed', 'published_json', 'approved_by', 'approved_at', 'updated_by', 'updated_by_employee', 'updated_at'];
+    protected array $writable = ['id_recipe', 'id_test_product', 'version', 'changed', 'published_json', 'approved_by', 'approved_at', 'updated_by', 'updated_by_employee', 'updated_at'];
 
     // --- ERP (lecture) --------------------------------------------------------------------------------------------------
 
@@ -118,9 +118,18 @@ final class RecipeInstructionRepository extends WorkshopRepository
 
     public function insertStep(int $instructionId, int $sort, array $s): int
     {
-        $this->db->prepare('INSERT INTO n_recipe_instruction_step (id_instruction, sort, title, body, tag, minutes, control, value_min, value_max, value_unit, id_photo)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$instructionId, $sort, $s['title'], $s['body'], $s['tag'], $s['minutes'], $s['control'], $s['value_min'], $s['value_max'], $s['value_unit'], $s['photo_id']]);
+        // [465] B2 : température, humidité et phase (prep / finish, migration 277) — absentes = NULL / prep. Base sans la
+        // migration 277 (tests du lot A) : colonnes d'origine seulement.
+        if (!$this->hasStepExtras()) {
+            $this->db->prepare('INSERT INTO n_recipe_instruction_step (id_instruction, sort, title, body, tag, minutes, control, value_min, value_max, value_unit, id_photo)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$instructionId, $sort, $s['title'], $s['body'], $s['tag'], $s['minutes'], $s['control'], $s['value_min'], $s['value_max'], $s['value_unit'], $s['photo_id']]);
+            return (int) $this->db->lastInsertId();
+        }
+        $this->db->prepare('INSERT INTO n_recipe_instruction_step (id_instruction, sort, title, body, tag, minutes, temp_c, humidity_pct, phase, control, value_min, value_max, value_unit, id_photo)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$instructionId, $sort, $s['title'], $s['body'], $s['tag'], $s['minutes'], $s['temp_c'] ?? null, $s['humidity_pct'] ?? null, $s['phase'] ?? 'prep',
+                $s['control'], $s['value_min'], $s['value_max'], $s['value_unit'], $s['photo_id']]);
         return (int) $this->db->lastInsertId();
     }
 
@@ -157,6 +166,49 @@ final class RecipeInstructionRepository extends WorkshopRepository
     public function addReason(int $instructionId, string $code): void
     {
         $this->db->prepare('INSERT IGNORE INTO n_recipe_instruction_reason (id_instruction, reason_code) VALUES (?, ?)')->execute([$instructionId, $code]);
+    }
+
+    // --- [465] B2 : instruction d'un produit de test (Nowy produkt z tabletu, avant la recette ERP) -----------------------
+
+    private ?bool $stepExtras = null;
+
+    /** Colonnes temp_c / humidity_pct / phase présentes (migration 277). */
+    public function hasStepExtras(): bool
+    {
+        return $this->stepExtras ??= (bool) $this->all("SELECT 1 AS x FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'n_recipe_instruction_step' AND COLUMN_NAME = 'phase'");
+    }
+
+    public function byTestProduct(int $testId): ?array
+    {
+        return $this->all('SELECT * FROM n_recipe_instruction WHERE id_test_product = ?', [$testId])[0] ?? null;
+    }
+
+    public function deleteStep(int $instructionId, int $stepId): bool
+    {
+        $st = $this->db->prepare('DELETE FROM n_recipe_instruction_step WHERE id = ? AND id_instruction = ?');
+        $st->execute([$stepId, $instructionId]);
+        return $st->rowCount() > 0;
+    }
+
+    public function deleteQualityRef(int $instructionId, int $refId): bool
+    {
+        $st = $this->db->prepare('DELETE FROM n_recipe_quality_ref WHERE id = ? AND id_instruction = ?');
+        $st->execute([$refId, $instructionId]);
+        return $st->rowCount() > 0;
+    }
+
+    /** Lancement : étapes, références et raisons du produit de test ajoutées à la fin de l'instruction de la recette. */
+    public function moveContent(int $fromId, int $toId): void
+    {
+        $offset = $this->nextStepSort($toId) - 1;
+        $this->db->prepare('UPDATE n_recipe_instruction_step SET id_instruction = ?, sort = sort + ? WHERE id_instruction = ?')->execute([$toId, $offset, $fromId]);
+        foreach (['good', 'bad'] as $kind) {
+            $n = $this->countQualityRefs($toId, $kind);
+            $this->db->prepare('UPDATE n_recipe_quality_ref SET id_instruction = ?, sort = sort + ? WHERE id_instruction = ? AND kind = ?')->execute([$toId, $n, $fromId, $kind]);
+        }
+        $this->db->prepare('INSERT IGNORE INTO n_recipe_instruction_reason (id_instruction, reason_code) SELECT ?, reason_code FROM n_recipe_instruction_reason WHERE id_instruction = ?')->execute([$toId, $fromId]);
+        $this->db->prepare('DELETE FROM n_recipe_instruction WHERE id = ?')->execute([$fromId]);
     }
 
     // --- Photos ---------------------------------------------------------------------------------------------------------

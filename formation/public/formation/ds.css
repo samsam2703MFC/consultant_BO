@@ -209,7 +209,8 @@ tbody td { padding: 13px 14px; border-top: 1px solid var(--row-line); }
 
 /* §7.10 — Chiffres clés (KPI) */
 .kpi-row { display: flex; flex-wrap: wrap; padding: 4px 0; }
-.kpi { flex: 1; min-width: 176px; padding: 13px 18px; border-left: 3px solid var(--line); }
+.kpi { flex: 1; min-width: 176px; padding: 13px 18px; }
+.kpi + .kpi { border-left: 1px solid var(--line); }
 .kpi__value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .kpi__label { font-size: 10.5px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--faint); margin-top: 5px; }
