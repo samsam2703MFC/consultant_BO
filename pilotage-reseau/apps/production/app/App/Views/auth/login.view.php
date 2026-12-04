@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/pages/auth.css">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/atelier.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/ds.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
+    <link rel="stylesheet" href="<?=ROOT?>/assets/css/webshop-ds.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/login-qr.css?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>">
 </head>
 
