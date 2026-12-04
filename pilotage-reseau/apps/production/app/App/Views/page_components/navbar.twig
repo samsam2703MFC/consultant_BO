@@ -1,12 +1,12 @@
 <nav class="navbar navbar-expand navbar-light ">
     <div class="container-fluid">
-        <a href="#" class="burger-btn d-block">
-            <i class="bi bi-justify fs-3"></i>
+        <a href="#" class="burger-btn d-block" role="button" aria-label="Pokaż menu">
+            <i class="bi bi-justify fs-3" aria-hidden="true"></i>
         </a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                 data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
-                aria-expanded="false" aria-label="Toggle navigation">
+                aria-expanded="false" aria-label="Pokaż nawigację">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
@@ -25,34 +25,16 @@
 
                 <div class="quick-tags d-flex align-items-center">
                     {# [255] Skróty tylko do stron, które użytkownik widzi (bez 403). #}
-                    {% if can_see('/dashboard') %}
-                    <a href="{{ root }}/dashboard" class="badge bg-dark me-2 py-2 px-3 at-profit-pill" data-profit title="Koszt personelu / sprzedaż w bieżącym miesiącu">
-                        <i class="icon bi bi-graph-up"></i> Rentowność <span data-profit-value></span>
-                    </a>
-                    {% endif %}
+                    {# [457] Audit UX (D-26) : tylko skróty do działań (wysyłka dnia, nowy produkt) ; Rentowność, Listy, Zamówienia
+                       i Reklamacje są w railu (z licznikiem), wskaźnik rentowności na stronie Rentowność. #}
                     {% if can_see('/shipping/wizard') %}
                     <a href="{{ root }}/shipping/wizard" class="badge bg-primary me-2 py-2 px-3" title="Asystent wysyłki (tryb klasyczny : link na stronie asystenta)">
                         <i class="icon bi bi-truck"></i> Wysyłka
                     </a>
                     {% endif %}
-                    {% if can_see('/workshop/team-sheet') %}
-                    <a href="{{ root }}/workshop/team-sheet" class="badge bg-secondary me-2 py-2 px-3" title="Plan zespołów na tydzień (PDF, tablet) i listy dnia (PDF)">
-                        <i class="icon dripicons-document"></i> Listy produkcyjne
-                    </a>
-                    {% endif %}
-                    {% if can_see('/client-orders') %}
-                    <a href="{{ root }}/client-orders" class="badge bg-info me-2 py-2 px-3">
-                        <i class="icon dripicons-user-group"></i> Zamówienia
-                    </a>
-                    {% endif %}
                     {% if can_see('/test-products/new') %}
                     <a href="{{ root }}/test-products/new" class="badge bg-success me-2 py-2 px-3" title="Nowy produkt testowy : z filmu (karta technologiczna), z karty .docx albo sam pomysł">
                         <i class="icon bi bi-stars"></i> Nowy produkt
-                    </a>
-                    {% endif %}
-                    {% if can_see('/franchise-complaints') %}
-                    <a href="{{ root }}/franchise-complaints" class="badge bg-warning me-2 py-2 px-3">
-                        <i class="icon dripicons-warning"></i> Reklamacje <span class="at-count" data-count="complaints" hidden></span>
                     </a>
                     {% endif %}
                 </div>
@@ -116,8 +98,6 @@
                     {% endfor %}
                     <li><hr class="dropdown-divider"></li>
                     {% endif %}
-                    <li><a class="dropdown-item" href="#"><i class="icon-mid bi bi-person me-2"></i>
-                            Mój profil</a></li>
                     {# [289] Mój urlop : urlop z zastępcą (makieta 50), zatwierdza CEO. #}
                     <li><a class="dropdown-item" href="{{ root }}/my-leave"><i class="icon-mid bi bi-airplane me-2"></i>Mój urlop</a></li>
                     {# [311] Mój podpis : pole 22 CMR (nadawca) wysyłek wystawionych przez tę osobę. #}
@@ -144,8 +124,8 @@
                         fetch('{{ root }}/ajax/view-session', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
                             body: JSON.stringify(profile ? {profile: profile} : {position_id: id === '' ? null : Number(id)})})
                             .then(function (r) { return r.json(); })
-                            .then(function (j) { if (j && j.data && j.data.home) location.href = '{{ root }}' + j.data.home; else { b.disabled = false; alert((j && j.message) || 'Nie udało się zmienić sesji.'); } })
-                            .catch(function () { b.disabled = false; alert('Nie udało się zmienić sesji.'); });
+                            .then(function (j) { if (j && j.data && j.data.home) location.href = '{{ root }}' + j.data.home; else { b.disabled = false; showSnack(false, (j && j.message) || 'Nie udało się zmienić sesji.'); } })
+                            .catch(function () { b.disabled = false; showSnack(false, 'Nie udało się zmienić sesji.'); });
                     });
                 });
             </script>

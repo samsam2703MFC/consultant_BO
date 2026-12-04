@@ -19,11 +19,11 @@
         </p>
     </div>
     <div class="d-flex gap-2 align-items-center flex-wrap">
-        <div class="cs-tabs" role="tablist">
-            <a role="tab" class="{{ tab == 'docs' ? 'on' }}" href="{{ root }}/clients/{{ client.id }}/space?tab=docs">Dokumenty</a>
-            <a role="tab" class="{{ tab == 'goal' ? 'on' }}" href="{{ root }}/clients/{{ client.id }}/space?tab=goal">Cel obrotu</a>
-            <a role="tab" class="{{ tab == 'messages' ? 'on' }}" href="{{ root }}/clients/{{ client.id }}/space?tab=messages">Wysyłki</a>
-        </div>
+        <nav class="at-pipe-filters" aria-label="Strona klienta">
+            <a class="at-pipe-filter {{ tab == 'docs' ? 'active' }}" {{ tab == 'docs' ? 'aria-current="page"' }} href="{{ root }}/clients/{{ client.id }}/space?tab=docs">Dokumenty</a>
+            <a class="at-pipe-filter {{ tab == 'goal' ? 'active' }}" {{ tab == 'goal' ? 'aria-current="page"' }} href="{{ root }}/clients/{{ client.id }}/space?tab=goal">Cel obrotu</a>
+            <a class="at-pipe-filter {{ tab == 'messages' ? 'active' }}" {{ tab == 'messages' ? 'aria-current="page"' }} href="{{ root }}/clients/{{ client.id }}/space?tab=messages">Wysyłki</a>
+        </nav>
         <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/clients/{{ client.id }}/edit">Karta klienta</a>
     </div>
 </div>
@@ -32,15 +32,11 @@
 {% block content %}
 <style>
 .cs-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
-.cs-badge{display:inline-block;background:#f6e9eb;color:#8D1D2C;border-radius:6px;padding:2px 10px;font-size:12px;font-weight:600}
-.cs-tabs{display:inline-flex;background:#efe9e4;border-radius:10px;padding:3px;gap:2px}
-.cs-tabs a{padding:7px 16px;border-radius:8px;font-size:14px;color:#555;text-decoration:none}
-.cs-tabs a.on{background:#fff;color:#8D1D2C;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cs-badge{display:inline-block;background:var(--chip);color:var(--ink);border-radius:6px;padding:2px 10px;font-size:12px;font-weight:600}
 .cs-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .cs-tiles .at-tile{text-decoration:none}
-.cs-tile-big{background:#8D1D2C;border-color:#8D1D2C}.cs-tile-big .at-tile-label,.cs-tile-big .at-tile-meta{color:#f4cdd3}.cs-tile-big .at-tile-value{color:#fff}
 .cs-formula{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--at-line, #eee);border-radius:12px;padding:12px 16px;margin-bottom:16px}
-.cs-formula b{font-size:19px}.cs-formula .op{color:#8D1D2C;font-size:20px;font-weight:700}
+.cs-formula b{font-size:19px}.cs-formula .op{color:var(--muted);font-size:20px;font-weight:700}
 .cs-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .cs-filters .form-select,.cs-filters .form-control{width:auto;min-width:150px}
 .cs-table{width:100%;font-size:13px}
@@ -53,68 +49,17 @@
 .cs-table tr.cs-cat td:first-child{white-space:nowrap}
 .cs-src{font-size:11px;font-weight:500;color:#888;margin-left:4px}
 .cs-pill{display:inline-block;border-radius:6px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
-.cs-p-pro{background:#fdf0e1;color:#9a5b00}.cs-p-wdt{background:#e8f1fb;color:#1d5a99}.cs-p-inv{background:#eef6ee;color:#2e6b2e}.cs-p-wz{background:#f1eefa;color:#5a3d99}.cs-p-diff{background:#fbeef0;color:#8D1D2C}
+.cs-pill{background:var(--chip);color:var(--ink)}
 .cs-note{font-size:12px;color:#777;margin-top:10px}
 .cs-coef-input{width:84px}
-.cs-ch{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:2px 9px;font-size:12px;font-weight:600}
-.cs-ch-email{background:#e8f1fb;color:#1d5a99}.cs-ch-sms{background:#f1eefa;color:#5a3d99}
-.cs-st{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
-.cs-st-sent{background:#E7F3EC;color:#2E7D4F}.cs-st-queued{background:#fdf0e1;color:#9a5b00}.cs-st-logged{background:#F1EBE3;color:#5f5852}.cs-st-failed{background:#FBEEF0;color:#8D1D2C}
-.cs-to{min-width:190px;max-width:240px;overflow-wrap:anywhere}
-.cs-msg summary{cursor:pointer;list-style:none}.cs-msg summary::-webkit-details-marker{display:none}
-.cs-msg summary .cs-more{color:#8D1D2C;font-size:12px;margin-left:6px}
-.cs-msg[open] summary .cs-more{display:none}
-.cs-msg pre{white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#fbf7f5;border-radius:8px;padding:10px 12px;margin:8px 0 0;max-height:320px;overflow:auto}
 </style>
 
 {% if tab == 'messages' %}
-{% set st = {'sent': ['wysłany', 'cs-st-sent', 'Wysłany do klienta'], 'queued': ['w kolejce', 'cs-st-queued', 'Czeka w kolejce e-maili'], 'logged': ['tylko zapis', 'cs-st-logged', 'Zapisany, nie wysłany : kopia testowa albo brak bramki'], 'failed': ['błąd', 'cs-st-failed', 'Nie dotarł']} %}
-<section class="section">
-    <div class="cs-tiles">
-        <div class="at-tile"><span class="at-tile-label">E-maile · 30 dni</span><strong class="at-tile-value">{{ messages.counts.email }}</strong><span class="at-tile-meta">automatyczne, Komunikacja, Poczta</span></div>
-        <div class="at-tile"><span class="at-tile-label">SMS · 30 dni</span><strong class="at-tile-value">{{ messages.counts.sms }}</strong><span class="at-tile-meta">dostawy, płatności</span></div>
-        <div class="at-tile"><span class="at-tile-label">Błędy · 30 dni</span><strong class="at-tile-value{{ messages.counts.failed ? ' text-danger' }}">{{ messages.counts.failed }}</strong><span class="at-tile-meta">nie dotarły</span></div>
-        <div class="at-tile"><span class="at-tile-label">Ostatnia wysyłka</span><strong class="at-tile-value" style="font-size:20px">{{ messages.counts.last ? messages.counts.last|date('d.m.Y H:i') : '—' }}</strong><span class="at-tile-meta">e-mail albo SMS</span></div>
-    </div>
-    <div class="card"><div class="card-body">
-        <form class="cs-filters" method="get" action="{{ root }}/clients/{{ client.id }}/space">
-            <input type="hidden" name="tab" value="messages">
-            <select name="channel" class="form-select" onchange="this.form.submit()" aria-label="Kanał">
-                {% for key, label in messages.channels %}<option value="{{ key }}" {{ messages.filters.channel == key ? 'selected' }}>{{ label }}</option>{% endfor %}
-            </select>
-            <select name="period" class="form-select" onchange="this.form.submit()" aria-label="Okres">
-                {% for key, label in messages.periods %}<option value="{{ key }}" {{ messages.filters.period == key ? 'selected' }}>{{ label }}</option>{% endfor %}
-            </select>
-        </form>
-        {% if messages.rows is empty %}
-            <p class="text-muted mb-0">Brak e-maili i SMS do tego klienta w wybranym okresie.</p>
-        {% else %}
-        <div class="table-responsive">
-        <table class="table cs-table align-middle mb-0">
-            <thead><tr><th>Data</th><th>Kanał</th><th>Rodzaj</th><th>Do</th><th>Treść</th><th>Kto</th><th>Status</th></tr></thead>
-            <tbody>
-            {% for m in messages.rows %}
-                <tr>
-                    <td class="text-nowrap">{{ m.at|date('d.m.Y H:i') }}</td>
-                    <td class="text-nowrap"><span class="cs-ch cs-ch-{{ m.channel }}"><i class="bi {{ m.channel == 'sms' ? 'bi-chat-dots' : 'bi-envelope' }}"></i>{{ m.channel == 'sms' ? 'SMS' : 'E-mail' }}</span></td>
-                    <td>{{ m.label }}</td>
-                    <td class="cs-to">{{ m.recipient }}</td>
-                    <td style="min-width:260px">
-                        {% if not m.subject and m.body|length <= 90 %}{{ m.body }}{% else %}
-                        <details class="cs-msg"><summary>{{ m.subject ?: m.body|slice(0, 80) ~ '…' }}<span class="cs-more">treść</span></summary><pre>{{ m.body }}</pre></details>{% endif %}
-                    </td>
-                    <td class="text-nowrap">{{ m.author }}</td>
-                    <td><span class="cs-st {{ st[m.status][1] }}" title="{{ st[m.status][2] }}">{{ st[m.status][0] }}</span>{% if m.error %}<div class="small text-danger">{{ m.error|length > 120 ? m.error|slice(0, 120) ~ '…' : m.error }}</div>{% endif %}</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-        </div>
-        {% if messages.rows|length >= messages.limit %}<p class="cs-note">Pokazano {{ messages.limit }} najnowszych — zawęź okres albo kanał.</p>{% endif %}
-        {% endif %}
-        <p class="cs-note mb-0">E-maile : dokumenty, przypomnienia, powiadomienia (Komunikacja) i wiadomości z Poczty przypisane do klienta. SMS : bramka SMSAPI (Ustawienia › SMS). « Tylko zapis » = kopia testowa albo brak bramki — nic nie wyszło do klienta.</p>
-    </div></div>
-</section>
+{# [454] Audyt UX A-14 : ten sam dziennik co Komunikacja › Historia wiadomości (tam prowadzi zakładka, gdy użytkownik ją widzi). #}
+<section class="section"><div class="card"><div class="card-body">
+    {% include 'communication/_journal.twig' with {journal: messages, customers: null, action: root ~ '/clients/' ~ client.id ~ '/space', hidden: {'tab': 'messages'}} %}
+    <p class="small text-muted mt-3 mb-0">E-maile : dokumenty, przypomnienia, powiadomienia (Komunikacja) i wiadomości z Poczty przypisane do klienta. SMS : bramka SMSAPI. « Tylko zapis » = kopia testowa albo brak bramki — nic nie wyszło do klienta.</p>
+</div></div></section>
 
 {% elseif (tab == 'docs' and not settings.docs) or (tab == 'goal' and not settings.goal) %}
 <section class="section"><div class="card"><div class="card-body">
@@ -129,7 +74,7 @@
             <a class="at-tile" href="{{ root }}/clients/{{ client.id }}/space?tab=docs&type={{ key }}&period=all"><span class="at-tile-label">{{ label }}</span>
                 <strong class="at-tile-value">{{ docs.counts[key] ?? 0 }}</strong><span class="at-tile-meta">pokaż wszystkie</span></a>
         {% endfor %}
-        <a class="at-tile" href="{{ root }}/franchise-complaints"><span class="at-tile-label">Reklamacje</span><strong class="at-tile-value">{{ docs.counts.complaint ?? 0 }}</strong><span class="at-tile-meta">lista reklamacji</span></a>
+        <a class="at-tile" href="{{ root }}/franchise-complaints?client={{ client.id }}"><span class="at-tile-label">Reklamacje</span><strong class="at-tile-value">{{ docs.counts.complaint ?? 0 }}</strong><span class="at-tile-meta">lista reklamacji</span></a>
         <a class="at-tile" href="#" onclick="downloadPDF('/ajax/clients/{{ client.id }}/price-list'); return false;"><span class="at-tile-label">Cennik klienta</span><strong class="at-tile-value">PDF</strong><span class="at-tile-meta">aktualne ceny</span></a>
         <a class="at-tile" target="_blank" href="{{ root }}/ajax/clients/{{ client.id }}/sales-summary/export/pdf?date_from={{ 'now'|date_modify('-12 months')|date('Y-m-d') }}&date_to={{ 'now'|date('Y-m-d') }}"><span class="at-tile-label">Podsumowanie sprzedaży</span><strong class="at-tile-value">PDF</strong><span class="at-tile-meta">12 miesięcy</span></a>
     </div>
@@ -211,15 +156,14 @@
     <div class="cs-formula">
         <span>Zakupy netto (do odsprzedaży)</span><b>{{ _self.eur(t.purchases_sell) }}</b>
         <span class="op">×</span><span>współczynnik</span><b>{{ t.coefficient is not null ? t.coefficient|number_format(2, ',', ' ') : '—' }}</b>
-        <span class="op">=</span><span>Obrót do osiągnięcia</span><b style="color:#8D1D2C">{{ _self.eur(t.target, 0) }}</b><span class="text-muted">(ceny sklepowe brutto)</span>
+        <span class="op">=</span><span>Obrót do osiągnięcia · {{ _self.month(goal.month, months_pl) }}</span><b>{{ _self.eur(t.target, 0) }}</b><span class="text-muted">(ceny sklepowe brutto)</span>
     </div>
 
     <div class="cs-tiles">
-        <div class="at-tile cs-tile-big"><span class="at-tile-label">Obrót do osiągnięcia</span><strong class="at-tile-value">{{ _self.eur(t.target, 0) }}</strong><span class="at-tile-meta">{{ _self.month(goal.month, months_pl) }}</span></div>
         <div class="at-tile"><span class="at-tile-label">Na dzień otwarcia</span><strong class="at-tile-value">{{ _self.eur(goal.per_day, 0) }}</strong><span class="at-tile-meta">{{ goal.open_days }} dni otwarcia</span></div>
         <div class="at-tile"><span class="at-tile-label">Na tydzień</span><strong class="at-tile-value">{{ _self.eur(goal.per_week, 0) }}</strong><span class="at-tile-meta">miesiąc ÷ {{ ((goal.month ~ '-01')|date('t') / 7)|number_format(1, ',', ' ') }} tyg.</span></div>
         <div class="at-tile"><span class="at-tile-label">{{ _self.month(goal.month_n1, months_pl) }} (N-1)</span><strong class="at-tile-value">{{ _self.eur(goal.n1.target, 0) }}</strong>
-            <span class="at-tile-meta">{% if goal.n1_change_pct is not null %}<span class="{{ goal.n1_change_pct >= 0 ? 'text-success' : 'text-danger' }}">{{ goal.n1_change_pct > 0 ? '+' }}{{ goal.n1_change_pct|number_format(1, ',', ' ') }} %</span> vs N-1{% else %}brak zakupów N-1{% endif %}</span></div>
+            <span class="at-tile-meta">{% if goal.n1_change_pct is not null %}<span class="{{ goal.n1_change_pct >= 0 ? 'text-success' : 'text-danger' }}">{{ goal.n1_change_pct > 0 ? '↑ +' : (goal.n1_change_pct < 0 ? '↓ ' : '= ') }}{{ goal.n1_change_pct|number_format(1, ',', ' ') }} %</span> {{ goal.n1_change_pct > 0 ? 'więcej niż' : (goal.n1_change_pct < 0 ? 'mniej niż' : 'tyle co') }} N-1{% else %}brak zakupów N-1{% endif %}</span></div>
         <div class="at-tile"><span class="at-tile-label">Sprzedaż w kasie</span><strong class="at-tile-value text-muted">—</strong><span class="at-tile-meta">po podłączeniu kas sklepów</span></div>
     </div>
 

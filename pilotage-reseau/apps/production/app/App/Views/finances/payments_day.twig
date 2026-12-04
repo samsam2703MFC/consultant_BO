@@ -6,7 +6,8 @@
     <div class="page-heading at-profit-head">
         <div class="page-title">
             <h3>Płatności dnia</h3>
-            <p class="text-subtitle text-muted mb-0">Finanse › Należności · {{ data.day|date('d.m.Y') }} — proformy niezapłacone, przypomnienia, różnice dostaw.</p>
+            {# [458] E-40 : fil d'Ariane écrit à la main retiré (il était faux : la page est dans Sprzedaż › Faktury i płatności). #}
+            <p class="text-subtitle text-muted mb-0">{{ data.day|date('d.m.Y') }} — proformy niezapłacone, przypomnienia, różnice dostaw.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             {% if can_see('/communication/payment-reminders') %}<a class="btn btn-outline-primary" href="{{ root }}/communication/payment-reminders"><i class="bi bi-bell"></i> Przypomnienia płatności</a>{% endif %}

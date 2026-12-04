@@ -33,14 +33,6 @@
         background-color: #f8f9fa;
     }
 
-    .badge-package {
-        font-size: 0.75rem;
-    }
-
-    .icon-package {
-        color: #0d6efd;
-        font-size: 1.2rem;
-    }
 </style>
 {% endblock %}
 
@@ -62,7 +54,7 @@
                         <a href="{{ new_material_url }}" class="btn btn-primary btn-sm" data-new-material>
                             <i class="bi bi-plus-circle"></i> {{ translations.new_material }}
                         </a>
-                        <a href="{{ root }}/materials/export" class="btn btn-info btn-sm">
+                        <a href="{{ root }}/materials/export" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-download"></i> {{ translations.export_materials|default('Eksportuj') }}
                         </a>
                     </div>
@@ -72,13 +64,14 @@
                 <!-- Filters -->
                 <div class="row g-3 mb-3">
                     <div class="col-12 col-md-3">
-                        <input type="text"
+                        <input type="search"
                                class="form-control"
                                id="searchMaterials"
+                               aria-label="{{ translations.search_materials|default('Szukaj surowców...') }}"
                                placeholder="{{ translations.search_materials|default('Szukaj surowców...') }}">
                     </div>
                     <div class="col-12 col-md-3">
-                        <select class="form-select" id="categoryFilter">
+                        <select class="form-select" id="categoryFilter" aria-label="{{ translations.category }}">
                             <option value="">{{ translations.all_categories }}</option>
                             {% for c in categories %}
                                 <option value="{{ c.id }}" {{ c.id == selected_category ? 'selected' }}>{{ c.name }} ({{ c.materials_count }})</option>
@@ -86,7 +79,7 @@
                         </select>
                     </div>
                     <div class="col-12 col-md-3">
-                        <select class="form-select" id="typeFilter">
+                        <select class="form-select" id="typeFilter" aria-label="{{ translations.is_package_part }}">
                             <option value="">{{ translations.all_types }}</option>
                             <option value="0">{{ translations.regular_materials }}</option>
                             <option value="1">{{ translations.package_materials }}</option>
@@ -116,7 +109,6 @@
                     <table class="table table-hover">
                         <thead class="table-light">
                             <tr>
-                                <th style="width: 50px" class="text-center">{{ translations.filter_by_type }}</th>
                                 <th>{{ translations.material_name }}</th>
                                 <th>{{ translations.category }}</th>
                                 <th>{{ translations.supplier }}</th>
@@ -130,7 +122,7 @@
                         <tbody id="materialsTableBody">
                             {% if rows is empty %}
                                 <tr>
-                                    <td colspan="9" class="text-center text-muted py-4">
+                                    <td colspan="8" class="text-center text-muted py-4">
                                         {{ translations.no_materials }}
                                     </td>
                                 </tr>
@@ -142,24 +134,9 @@
                                         data-is-package="{{ material.is_part_of_package }}"
                                         data-loss="{{ material.waste_perc ?? 0 }}"
                                         data-loss-review="{{ material.waste_review ? 1 : 0 }}">
-                                        <td class="text-center">
-                                            {% if material.is_part_of_package == 1 %}
-                                                <i class="bi bi-box-seam icon-package"
-                                                   title="{{ translations.is_package_part }}"
-                                                   data-bs-toggle="tooltip"></i>
-                                            {% else %}
-                                                <i class="bi bi-circle text-muted"
-                                                   title="{{ translations.regular_material }}"
-                                                   data-bs-toggle="tooltip"></i>
-                                            {% endif %}
-                                        </td>
+                                        {# [456] « Część opakowania » une seule fois par ligne : l'interrupteur (plus d'icône ni de badge en double). #}
                                         <td>
-                                            <strong>{{ material.name }}</strong>
-                                            {% if material.is_part_of_package == 1 %}
-                                                <span class="badge bg-info badge-package ms-1">
-                                                    {{ translations.is_package_part }}
-                                                </span>
-                                            {% endif %}
+                                            <a class="text-reset fw-semibold" href="{{ root }}/materials/{{ material.id }}/edit">{{ material.name }}</a>
                                         </td>
                                         <td>
                                             {% if material.category_name %}
@@ -178,7 +155,8 @@
                                         <td>{{ material.unit_name }}</td>
                                         <td class="text-end">
                                             {% if material.price_per_1000 %}
-                                                {{ material.price_per_1000|number_format(2, ',', ' ') }} zł
+                                                {# [456] Prix en lecture ; historique et modification : fiche coût de la matière. #}
+                                                <a class="text-reset" href="{{ root }}/purchasing/materials/{{ material.id }}" title="Koszt, historia cen i oferty">{{ material.price_per_1000|number_format(2, ',', ' ') }} zł</a>
                                             {% else %}
                                                 <span class="text-muted">-</span>
                                             {% endif %}
@@ -203,12 +181,13 @@
                                                        data-material-id="{{ material.id }}"
                                                        data-material-name="{{ material.name }}"
                                                        {% if material.is_part_of_package == 1 %}checked{% endif %}
+                                                       aria-label="{{ translations.is_package_part }} : {{ material.name }}"
                                                        title="{{ translations.toggle_package_status }}">
                                             </div>
                                         </td>
                                         <td class="text-end">
                                             <div class="at-actions">
-                                                <a href="{{ root }}/materials/{{ material.id }}/edit" class="btn btn-sm btn-primary" title="{{ translations.edit }}">
+                                                <a href="{{ root }}/materials/{{ material.id }}/edit" class="btn btn-sm btn-outline-secondary" title="{{ translations.edit }}" aria-label="{{ translations.edit }} : {{ material.name }}">
                                                     <i class="bi bi-pencil"></i>
                                                 </a>
                                                 <div class="at-more">
@@ -453,6 +432,11 @@ document.addEventListener('click', async function (e) {
     } catch (err) { showSnack(false, 'Błąd komunikacji'); }
     finally { allergensLoading(false); }
 });
+// [456] ?allergens={id} (fiche matière, « Alergeny ») : la fenêtre des allergènes de cette matière s'ouvre seule.
+window.addEventListener('load', () => {
+    const openId = new URLSearchParams(window.location.search).get('allergens');
+    if (openId && /^\d+$/.test(openId)) document.querySelector(`[data-allergens="${openId}"]`)?.click();
+});
 document.getElementById('allergens-save-btn').addEventListener('click', async function () {
     const id = parseInt(document.getElementById('allergens-material-id').value || '0', 10);
     if (!id) return;
@@ -495,43 +479,9 @@ document.addEventListener('change', async function(e) {
             });
 
             if (response.ok) {
-                // Update UI
+                // Update UI : seul l'interrupteur dit « Część opakowania » ([456]) ; le filtre de type lit data-is-package.
                 const row = toggle.closest('.material-row');
-                const iconCell = row.querySelector('td:first-child i');
-                const nameCell = row.querySelector('td:nth-child(2)');
-
-                // Update row data attribute
                 row.dataset.isPackage = isPartOfPackage;
-
-                // Update icon
-                if (isPartOfPackage === 1) {
-                    iconCell.className = 'bi bi-box-seam icon-package';
-                    iconCell.title = "{{ translations.is_package_part }}";
-
-                    // Add badge if not exists
-                    if (!nameCell.querySelector('.badge-package')) {
-                        const badge = document.createElement('span');
-                        badge.className = 'badge bg-info badge-package ms-1';
-                        badge.textContent = "{{ translations.is_package_part }}";
-                        nameCell.querySelector('strong').after(badge);
-                    }
-                } else {
-                    iconCell.className = 'bi bi-circle text-muted';
-                    iconCell.title = "{{ translations.regular_material }}";
-
-                    // Remove badge if exists
-                    const badge = nameCell.querySelector('.badge-package');
-                    if (badge) {
-                        badge.remove();
-                    }
-                }
-
-                // Reinitialize tooltip
-                const tooltip = bootstrap.Tooltip.getInstance(iconCell);
-                if (tooltip) {
-                    tooltip.dispose();
-                }
-                new bootstrap.Tooltip(iconCell);
 
                 // Show success message
                 Swal.fire({

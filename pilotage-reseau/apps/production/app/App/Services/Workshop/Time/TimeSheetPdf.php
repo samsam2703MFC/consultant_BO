@@ -4,15 +4,19 @@ declare(strict_types=1);
 namespace App\Services\Workshop\Time;
 
 use App\Services\Utils\TCPDFService;
+use App\Services\Workshop\Execution\TimesheetService;
 
 /**
  * [262] Karta czasu pracy A4 (maquette 5) : logo SL Food seul (document de l'employeur, pas du réseau L'Atelier),
  * une page par personne et par mois — jours, entrées / sorties, heures, heures supplémentaires et motif, absence,
  * validation du kierownik ; totaux, absences, banque d'heures sup. ; signatures salarié / kierownik produkcji.
+ * [455] Seule carte A4 (l'ancienne feuille HTML /workshop/timesheet y redirige) : elle reprend donc ce que cette feuille
+ * montrait en plus — heures de nuit par jour et au total (fenêtre Ustawienia › Parametry), nombre de signatures au doigt
+ * sur la tablette (entrée / sortie) et la signature du mois de la personne, imprimée dans sa case.
  */
 final class TimeSheetPdf
 {
-    public function __construct(private TimeService $time)
+    public function __construct(private TimeService $time, private ?TimesheetService $tablet = null)
     {
     }
 
@@ -24,7 +28,7 @@ final class TimeSheetPdf
         $last = null;
         foreach ($employeeIds as $id) {
             $s = $this->time->sheet($id, $month);
-            $this->page($pdf, $s);
+            $this->page($pdf, $s, $this->tabletSheet($id, $month));
             $last = $s;
         }
         $name = count($employeeIds) === 1 && $last
@@ -33,7 +37,49 @@ final class TimeSheetPdf
         return ['filename' => $name, 'content' => $pdf->Output('', 'S')];
     }
 
-    private function page(TCPDFService $pdf, array $s): void
+    /** Pointages de la tablette (heures de nuit, signatures) ; null si indisponibles — la carte reste imprimable. */
+    private function tabletSheet(int $id, string $month): ?array
+    {
+        if ($this->tablet === null) return null;
+        try {
+            $t = $this->tablet->month($id, $month);
+        } catch (\Throwable $e) {
+            error_log('[time-sheet-pdf] ' . $e->getMessage());
+            return null;
+        }
+        $x = self::tabletExtras($t);
+        $x['month_signature_png'] = null;
+        if ($t['month_signature']) {
+            try { $x['month_signature_png'] = $this->tablet->signatureImage((int) $t['month_signature']['id']); } catch (\Throwable $e) { error_log('[time-sheet-pdf] ' . $e->getMessage()); }
+        }
+        return $x;
+    }
+
+    /**
+     * Ce que la feuille de la tablette (TimesheetService::month) ajoute à la carte : heures de nuit par jour (pointages
+     * fermés), remarque de la personne écrite à la sortie, sous-totaux par semaine, signatures.
+     */
+    public static function tabletExtras(array $t): array
+    {
+        $night = [];
+        $notes = [];
+        foreach ($t['days'] as $d) {
+            if (!$d['open']) $night[$d['date']] = round(($night[$d['date']] ?? 0.0) + (float) $d['night_hours'], 2);
+            if ((string) ($d['day_note'] ?? '') !== '') $notes[$d['date']][] = (string) $d['day_note'];
+        }
+        $weeks = array_map(fn($w) => sprintf('tydz. %d (%s–%s) %s h, w nocy %s h', $w['week'], date('d.m', strtotime($w['from'])), date('d.m', strtotime($w['to'])),
+            number_format((float) $w['hours'], 2, ',', ''), number_format((float) $w['night_hours'], 2, ',', '')), $t['weeks'] ?? []);
+        return ['night' => $night, 'night_total' => (float) $t['totals']['night_hours'], 'window' => $t['night_window'], 'notes' => $notes, 'weeks' => $weeks,
+            'signed_in' => (int) $t['totals']['signed_in'], 'signed_out' => (int) $t['totals']['signed'], 'clocks' => count($t['days']),
+            'month_signature' => $t['month_signature']];
+    }
+
+    private static function hours(float $h): string
+    {
+        return $h > 0 ? number_format($h, 2, ',', '') : '';
+    }
+
+    private function page(TCPDFService $pdf, array $s, ?array $tab = null): void
     {
         $r = $s['rules'];
         $hm = fn(int $m) => $m > 0 ? TimeService::hm($m) : '';
@@ -54,12 +100,13 @@ final class TimeSheetPdf
                 $d['in'], $d['out'],
                 $d['worked'] > 0 ? TimeService::hm($d['worked']) : ($weekend ? '—' : ''),
                 $hm($d['overtime']),
-                $d['reason'],
+                self::hours($tab['night'][$d['date']] ?? 0.0),
+                implode(' · ', array_filter([$d['reason'], ...array_map(fn($n) => 'uwaga : ' . $n, $tab['notes'][$d['date']] ?? [])], fn($v) => $v !== '' && $v !== null)),
                 $d['validated'] ? 'kier. ' . date('d.m', strtotime($d['validated']['at'])) : ($weekend ? '' : ($d['date'] <= date('Y-m-d') ? 'niezatw.' : '')),
             ];
         }
         $t = $s['totals'];
-        $rows[] = ['_total' => ['Razem', '', '', '', TimeService::hm($t['worked']), $hm($t['overtime']),
+        $rows[] = ['_total' => ['Razem', '', '', '', TimeService::hm($t['worked']), $hm($t['overtime']), self::hours($tab['night_total'] ?? 0.0),
             sprintf('urlop %d d · L4 %d d · wolne za nadgodziny %d d%s', $t['leave'], $t['l4'], $t['wn'], $t['wn'] ? ' (' . TimeService::hm($t['wn_minutes']) . ')' : ''), '']];
         $pdf->brandTable([
             // [265] Jour et date dans deux colonnes alignées (le jour à gauche, la date complète à côté).
@@ -69,7 +116,8 @@ final class TimeSheetPdf
             ['label' => 'Wyjście', 'w' => 0.8, 'align' => 'C'],
             ['label' => 'Godziny', 'w' => 0.85, 'align' => 'R'],
             ['label' => 'Nadgodziny', 'w' => 1.0, 'align' => 'R'],
-            ['label' => 'Powód / nieobecność', 'w' => 3.35],
+            ['label' => 'W nocy (h)', 'w' => 0.75, 'align' => 'R'],
+            ['label' => 'Powód / nieobecność', 'w' => 2.6],
             ['label' => 'Zatwierdził', 'w' => 1.05],
         ], $rows, ['font' => 7.5, 'head_font' => 7, 'min_h' => 5]);
 
@@ -79,8 +127,18 @@ final class TimeSheetPdf
         $note .= sprintf('. Nadgodziny : ponad %s dziennie (tolerancja %d min) i ponad %d h w tygodniu ; odbiór jako dzień wolny w ciągu %d mies., z podpisem pracownika.',
             TimeService::hm($r['day_plan']), $r['tolerance'], intdiv($r['week_plan'], 60), $r['recovery_months']);
         $note .= ' Odbicia z tabletu biurowego ; korekty kierownika z powodem w dzienniku.';
+        if ($tab !== null) {
+            $note .= sprintf(' Godziny w nocy : %s (bez odbić bez wyjścia).', $tab['window']);
+            if ($tab['weeks']) $note .= ' Tygodnie (pon.–niedz.) : ' . implode(' ; ', $tab['weeks']) . '.';
+            if ($tab['clocks'] > 0) $note .= sprintf(' Podpisy palcem na tablecie : przy wejściu %d, przy wyjściu %d z %d odbić (skrót SHA-256 zapisany).',
+                $tab['signed_in'], $tab['signed_out'], $tab['clocks']);
+        }
         $pdf->brandNote($note);
-        $pdf->brandSignatures(['Podpis pracownika', 'Podpis kierownika produkcji']);
+        $images = [];
+        if (($tab['month_signature_png'] ?? null) !== null) {
+            $images[0] = ['png' => $tab['month_signature_png'], 'caption' => 'podpisano na tablecie ' . date('d.m.Y H:i', strtotime((string) $tab['month_signature']['signed_at']))];
+        }
+        $pdf->brandSignatures(['Podpis pracownika', 'Podpis kierownika produkcji'], $images);
     }
 
     private static function ascii(string $s): string

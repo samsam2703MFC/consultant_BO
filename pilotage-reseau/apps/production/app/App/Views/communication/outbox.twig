@@ -8,7 +8,7 @@
             <h3><i class="bi bi-send-exclamation"></i> Stan wysyłek</h3>
             <p class="text-subtitle text-muted">E-maile do klientów, wysyłki do sklepów franczyzy, e-maile automatyczne i monitoring : co nie wyszło po wszystkich próbach
                 i co czeka w kolejce dłużej niż {{ stuck_minutes }} min. « Ponów » daje jednej pozycji jeszcze jedną próbę (wysyła zadanie planowane, nie ta strona) ;
-                « Rozwiązane » zdejmuje błąd z listy z podanym powodem.</p>
+                « Rozwiązane » zdejmuje błąd z listy z podanym powodem. Co wyszło : <a href="{{ root }}/communication/messages">Historia wiadomości</a>.</p>
         </div>
     </div>
 {% endblock %}
@@ -86,11 +86,11 @@
                         </td>
                         <td>
                             <div class="ss-actions">
-                                {% if i.can_retry %}<button type="button" class="btn btn-sm btn-primary" data-retry><i class="bi bi-arrow-repeat"></i> Ponów</button>{% endif %}
+                                {% if i.can_retry %}<button type="button" class="btn btn-sm btn-secondary" data-retry><i class="bi bi-arrow-repeat"></i> Ponów</button>{% endif %}
                                 {% if i.can_resolve %}
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-resolve-open><i class="bi bi-check2"></i> Rozwiązane…</button>
                                     <form class="ss-resolve" data-resolve hidden>
-                                        <input class="form-control form-control-sm" name="reason" placeholder="powód (np. wysłane ręcznie)" maxlength="500" required>
+                                        <input class="form-control form-control-sm" name="reason" placeholder="powód (np. wysłane ręcznie)" aria-label="Powód rozwiązania #{{ i.id }}" maxlength="500" required>
                                         <button type="submit" class="btn btn-sm btn-outline-secondary">OK</button>
                                     </form>
                                 {% endif %}

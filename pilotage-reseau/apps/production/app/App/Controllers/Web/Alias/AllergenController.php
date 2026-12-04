@@ -33,16 +33,20 @@ class AllergenController extends AbstractAliasController
     #[Route('GET', '/allergens/aliases')]
     public function aliases()
     {
-        $data = ['languages' => $this->languageService->getActive()];
+        // [454] Audit UX A-17 : page commune des noms d'allergènes et de surowce (?kind=material, ancienne /materials/aliases).
+        $kind = ($_GET['kind'] ?? '') === 'material' ? 'material' : 'allergen';
+        $data = ['languages' => $this->languageService->getActive(), 'kind' => $kind];
 
-        // Widok działa analogicznie jak dla materiałów: lista ładuje się po wyborze języka.
+        // La liste se charge après le choix de la langue.
         if (isset($_GET['lang_code'])) {
             $data['langCode'] = $_GET['lang_code'];
             $data['aliasType'] = $_GET['alias_type'] ?? 'default';
-            $data['aliases'] = $this->listInternal('name');
+            $data['aliases'] = $kind === 'material'
+                ? $this->svc->getAllByLangCodeField(MaterialController::NAME_FIELD, strtolower((string) $_GET['lang_code']), (string) $data['aliasType'])
+                : $this->listInternal('name');
         }
 
-        $this->view('alias/allergen', $data);
+        $this->view('alias/aliases', $data);
     }
 
     #[Route('PATCH', '/ajax/allergens/{id:\d+}/aliases')]

@@ -4,15 +4,10 @@ use FastRoute\RouteCollector;
 
 return function (RouteCollector $r) {
 
-    $r->addRoute('GET', '/aliases', [
-        'controller' => App\Controllers\Web\Alias\AliasController::class,
-        'method'     => 'index'
-    ]);
-
-    $r->addRoute('GET', '/materials/aliases', [
-        'controller' => App\Controllers\Web\Alias\MaterialController::class,
-        'method'     => 'aliases'
-    ]);
+    // [454] Audit UX A-17 : une seule page de noms (aliasy) — alergeny et surowce — sous /allergens/aliases (même droit
+    // « materials » que /materials/aliases) ; /aliases n'était qu'une page de deux liens.
+    $r->addRoute('GET', '/aliases', ['redirect' => '/allergens/aliases']);
+    $r->addRoute('GET', '/materials/aliases', ['redirect' => '/allergens/aliases?kind=material']);
 
     $r->addRoute('PATCH', '/ajax/materials/{id:\d+}/aliases', [
         'controller' => App\Controllers\Web\Alias\MaterialController::class,

@@ -4,12 +4,12 @@
     <div class="page-title">
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Sieć franczyzowa klientów</h3>
+                <h3>Sieci franczyzowe · usuń sieć</h3>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="<?=ROOT?>/clients">Klienci</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Sieć franczyzowa klientów
                         </li>
                     </ol>
@@ -25,8 +25,7 @@
             <div class="card-body">
 
                 <div class="row">
-                    <div class="col-2"></div>
-                    <div class="col-8">
+                    <div class="col-12 col-lg-8 offset-lg-2">
                         <?php if (!empty($errors)): ?>
                             <div class="alert alert-danger text-center"><?= implode("<br>", $errors) ?></div>
                         <?php endif; ?>
@@ -37,8 +36,7 @@
 
                     <form method="POST">
                         <div class="row">
-                            <div class="col-4"></div>
-                            <div class="col-4">
+                            <div class="col-12 col-lg-4 offset-lg-4">
                                 <div class="row">
                                     <label class="form-label" for="name">
                                         Nazwa
@@ -48,8 +46,7 @@
                             </div>
                         </div>
                         <div class="row mt-4">
-                            <div class="col-2"></div>
-                            <div class="col-8">
+                            <div class="col-12 col-lg-8 offset-lg-2">
                                 <button class="btn btn-danger">Usuń</button>
                                 <a href="<?= ROOT ?>/client-franchise-networks" role="button"
                                    class="btn btn-secondary float-end">Powrót</a>
@@ -59,14 +56,12 @@
 
                 <?php else: ?>
                     <div class="row">
-                        <div class="col-4"></div>
-                        <div class="col-4">
+                        <div class="col-12 col-lg-4 offset-lg-4">
                             <div class="alert alert-danger text-center">Sieć nie istnieje!</div>
                         </div>
                     </div>
                     <div class="row mt-4">
-                        <div class="col-4"></div>
-                        <div class="col-4 text-center">
+                        <div class="col-12 col-lg-4 offset-lg-4 text-center">
                             <a href="<?= ROOT ?>/client-franchise-networks" role="button" class="btn btn-secondary">Powrót</a>
                         </div>
                     </div>

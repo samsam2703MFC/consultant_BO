@@ -14,7 +14,7 @@
     <div class="page-heading at-profit-head">
         <div class="page-title">
             <h3>Klienci : wolumen i marża</h3>
-            <p class="text-subtitle text-muted">Sprzedaż WDT klient po kliencie i miesiąc po miesiącu, porównanie z N-1 {{ current ? '(styczeń – ' ~ months_pl[last_month - 1] ~ ', ten sam okres)' : '' }}, marża po surowcach i po koszcie pełnym, należności.</p>
+            <p class="text-subtitle text-muted">Sprzedaż WDT klient po kliencie, porównanie z N-1{{ current ? ' (styczeń – ' ~ months_pl[last_month - 1] ~ ')' : '' }}, marża i należności.</p>
         </div>
         <form method="get" action="{{ root }}/finances/clients" class="at-profit-period d-flex gap-2">
             <select name="year" class="form-select" onchange="this.form.submit()" aria-label="Rok">
@@ -50,6 +50,11 @@
 
     {# [326] « Do sprawdzenia » usunięte z tej strony. #}
 
+    {# [458] E-30 : le tableau « Firma : miesiąc po miesiącu » est le même que dans Analiza sprzedaży : un lien pour qui voit
+       cette page ; le tableau reste pour qui ne la voit pas (droits différents, aucun droit changé). #}
+    {% if can_see('/finances/sales-analytics') %}
+    <p class="at-sub">Firma miesiąc po miesiącu (te same liczby) : <a href="{{ root }}/finances/sales-analytics">Analiza sprzedaży</a>.</p>
+    {% else %}
     <div class="card">
         <div class="card-header"><h4 class="card-title mb-0">Firma : miesiąc po miesiącu</h4></div>
         <div class="card-body pt-0">
@@ -66,6 +71,8 @@
             </div>
         </div>
     </div>
+
+    {% endif %}
 
     <div class="card">
         <div class="card-header"><h4 class="card-title mb-0">Klienci ({{ clients|length }})</h4></div>
@@ -92,7 +99,7 @@
                             {% for m in 1..12 %}
                                 {% set n = c.months[m].n %}{% set p = c.months[m].prev %}
                                 {% set nv = metric == 'cartons' ? n.cartons : (metric == 'margin' ? n.value - n.raw : n.value) %}{% set pv = metric == 'cartons' ? p.cartons : (metric == 'margin' ? p.value - p.raw : p.value) %}
-                                <td class="text-end small {{ m <= last_month and pv > 0 ? (nv >= pv ? 'bg-light-success' : 'bg-light-danger') }}" title="{{ months_pl[m - 1] }} {{ year }} : {{ nv|number_format(0, ',', ' ') }} · {{ year - 1 }} : {{ pv|number_format(0, ',', ' ') }}">{{ nv ? nv|number_format(0, ',', ' ') : '·' }}</td>
+                                <td class="text-end small {{ m <= last_month and pv > 0 ? (nv >= pv ? 'bg-light-success' : 'bg-light-danger') }}" title="{{ months_pl[m - 1] }} {{ year }} : {{ nv|number_format(0, ',', ' ') }} · {{ year - 1 }} : {{ pv|number_format(0, ',', ' ') }}">{{ nv ? nv|number_format(0, ',', ' ') : '·' }}{% if m <= last_month and pv > 0 %}<span class="visually-hidden"> {{ nv >= pv ? 'lepiej' : 'gorzej' }} niż {{ year - 1 }}</span><span aria-hidden="true"> {{ nv >= pv ? '↑' : '↓' }}</span>{% endif %}</td>
                             {% endfor %}
                             <td class="text-end fw-semibold">{{ _self.metric(c.n, metric) }}</td>
                             <td class="text-end text-muted">{{ _self.metric(c.prev, metric) }}</td>
@@ -110,7 +117,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small text-muted mt-2 mb-0">Sprzedaż z faktur WDT (bez dokumentów zastąpionych) — te same liczby co Analiza sprzedaży i Rentowność. Koszty w zł przeliczone kursem {{ rate|number_format(2, ',', ' ') }} zł/€. Kolor miesiąca : lepiej / gorzej niż ten sam miesiąc roku poprzedniego.</p>
+            <p class="small text-muted mt-2 mb-0">Sprzedaż z faktur WDT (bez dokumentów zastąpionych) — te same liczby co Analiza sprzedaży i Rentowność. Koszty w zł przeliczone kursem {{ rate|number_format(2, ',', ' ') }} zł/€. Kolor i strzałka miesiąca : ↑ lepiej / ↓ gorzej niż ten sam miesiąc roku poprzedniego.</p>
         </div>
     </div>
 </section>

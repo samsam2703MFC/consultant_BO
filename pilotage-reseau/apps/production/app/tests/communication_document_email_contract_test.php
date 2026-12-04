@@ -23,7 +23,7 @@ $proformaReminderMigration = file_get_contents(__DIR__ . '/../migrations/037_com
 $proformaContext = file_get_contents(__DIR__ . '/../App/Services/Communication/ProformaEmailContextService.php');
 $proformaRepository = file_get_contents(__DIR__ . '/../App/Repositories/Document/Proforma/ProformaRepository.php');
 $deliveryWorker = file_get_contents(__DIR__ . '/../App/Services/Communication/CommunicationEmailDeliveryWorker.php');
-$messageListView = file_get_contents(__DIR__ . '/../App/Views/communication/messages.view.php');
+$messageListView = file_get_contents(__DIR__ . '/../App/Views/communication/messages.twig');
 $composeView = file_get_contents(__DIR__ . '/../App/Views/communication/compose.view.php');
 
 expectCommunicationDocument(str_contains($migration, 'id_invoice'), 'Messages must be linkable to invoices.');

@@ -43,8 +43,8 @@
             ${out}
             ${tw.table(head, D.docs.map(row), 'Brak wysyłek w tym okresie.')}
             ${carried}
-            <p class="tw-note">Sygnały : wysyłka bez faktury WDT ; WDT bez daty faktury ; faktura niewysłana do KSeF albo bez odpowiedzi KSeF od ${D.pending_days} ${tw.plural(D.pending_days, 'dnia', 'dni', 'dni')} (ksef_day.pending_days) ; odrzucona przez KSeF ; błąd wysyłki.
-                Zakres : od poprzedniego dnia roboczego do dziś${D.window.kind === 'catchup' ? ` (nadrabianie, najwyżej ${D.catchup_days} dni — ksef_day.catchup_days)` : ''} ; zaległe : ${D.lookback_days} dni wstecz (ksef_day.lookback_days) — Ustawienia › Parametry.</p>`;
+            <p class="tw-note">Sygnały : wysyłka bez faktury WDT ; WDT bez daty faktury ; faktura niewysłana do KSeF albo bez odpowiedzi KSeF od ${D.pending_days} ${tw.plural(D.pending_days, 'dnia', 'dni', 'dni')} ; odrzucona przez KSeF ; błąd wysyłki.
+                Zakres : od poprzedniego dnia roboczego do dziś${D.window.kind === 'catchup' ? ` (nadrabianie, najwyżej ${D.catchup_days} dni)` : ''} ; zaległe : ${D.lookback_days} dni wstecz. Progi : Ustawienia › Parametry (KSeF).</p>`;
     }
 
     function resultCell(d) {

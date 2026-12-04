@@ -173,6 +173,11 @@
         });
     }
 
+    // [458] E-29 : « Zapisz wpłatę » z listy proform (?proforma=ID) — ta proforma zaznaczona, data dziś i kwota do poprawienia.
+    const pre = Number(new URLSearchParams(window.location.search).get('proforma') || 0);
+    const preP = pre ? D.proformas.find(x => x.id === pre) : null;
+    if (preP) { picked.set(preP.id, {paid_on: D.day, amount: preP.amount}); showAll = true; }
     render();
+    if (preP) app.querySelector(`tr[data-id="${preP.id}"] [data-paid-amount]`)?.focus();
     loadProofs();
 })();

@@ -52,7 +52,9 @@ $check(TaskSheet::rhythm(['frequency' => 'daily', 'weekdays' => '1,4']) === ['po
 $check(TaskSheet::menuPath('/time') === 'ERP › Produkcja › Czas pracy › Dzień', 'menu path of a tab (/time)');
 $check(TaskSheet::menuPath('/workshop/buy') === 'ERP › Zakupy › Zakupy tygodnia', 'repeated labels merged (Zakupy › Zakupy)');
 $check(TaskSheet::menuPath('/communication/messages') === 'ERP › Administracja › Ustawienia › Komunikacja › Historia wiadomości', 'tab group under Ustawienia');
-$check(TaskSheet::menuPath('/nie-ma-takiej-strony') === null && TaskSheet::menuPath('/ppwr/month', true) === null, 'page outside the menu → null');
+$check(TaskSheet::menuPath('/nie-ma-takiej-strony') === null && TaskSheet::menuPath('/intrastat/month', true) === null, 'page outside the menu → null');
+// [452] /ppwr/month est dans le menu depuis « Produkt › BDO i PPWR › Przegląd miesiąca » : la fiche de poste donne ce chemin.
+$check(TaskSheet::menuPath('/ppwr/month', true) === 'ERP › Produkt › BDO i PPWR › Przegląd miesiąca', '[452] PPWR of the month : now in the menu (Produkt › BDO i PPWR)');
 $manual = ['title_pl' => 'Sprawdzić niezgodności', 'title_fr' => '', 'frequency' => 'daily', 'minutes' => 10, 'link_path' => '/purchasing/nc'];
 $b = TaskSheet::block($manual, ['Kierownik operacyjny', 'Directeur des opérations']);
 $check($b['where'] === ['ERP › Produkcja › Niezgodności', 'ERP › Produkcja › Niezgodności'], 'manual task : « Gdzie » = menu path of its link');
@@ -60,7 +62,7 @@ $check(TaskSheet::block(['link_path' => '/nie-ma/tej#x'] + $manual)['where'][0] 
 $check(TaskSheet::block(['link_path' => null] + $manual)['where'][0] === 'ERP › Dzisiaj i zadania', 'no link : Dzisiaj i zadania');
 $a = TaskSheet::block(['title_pl' => 'Czas pracy dnia', 'frequency' => 'daily', 'minutes' => 10, 'link_path' => '/time', 'auto_code' => 'time_day_validated']);
 $check($a['where'][0] === 'ERP › Dzisiaj i zadania › kliknij zadanie · w menu : Produkcja › Czas pracy › Dzień', 'assistant task : task card + its menu page');
-$check(TaskSheet::block(['title_pl' => 'PPWR', 'frequency' => 'monthly', 'link_path' => '/ppwr/month', 'auto_code' => 'ppwr_month_reviewed'])['where'][1] === 'ERP › Dzisiaj i zadania › cliquer la tâche', 'assistant outside the menu : task card only (FR)');
+$check(TaskSheet::block(['title_pl' => 'Intrastat', 'frequency' => 'monthly', 'link_path' => '/intrastat/month', 'auto_code' => 'intrastat_month_reviewed'])['where'][1] === 'ERP › Dzisiaj i zadania › cliquer la tâche', 'assistant outside the menu : task card only (FR)');
 $r = TaskSheet::block(['title_pl' => 'Trasa', 'frequency' => 'daily', 'link_path' => '/logistics/deliveries', 'auto_code' => 'route_done']);
 $check($r['where'][0] === 'Tablet kierowcy (w kabinie)' && str_contains($r['steps']['pl'][1], 'Start trasy'), 'driver : tablet and its real buttons');
 $check(TaskSheet::block(['title_pl' => 'Dzień', 'frequency' => 'daily', 'link_path' => '/production/follow-up', 'auto_code' => 'production_day_closed'])['where'][0] === 'ERP › Produkcja › Tablety › Zatwierdzenia produkcji',

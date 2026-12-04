@@ -45,8 +45,8 @@
             'Kartony działów pobrane z WDT.'),
         staff: (btn) => {
             const diff = Number(btn.dataset.diff || 0);
-            if (diff && !window.confirm(`Koszt ${diff} os. w tym miesiącu różni się od budżetu (korekta miesiąca). Zastąpić kosztami z budżetu ?`)) return;
-            return run(btn, `/ajax/month-close/${month}/start`, {}, 'mc-staff', 'Personel i koszty z budżetu.');
+            if (diff && !window.confirm(`Koszt ${diff} os. w tym miesiącu różni się od listy Pracownicy produkcji (korekta miesiąca). Zastąpić kosztami z listy ?`)) return;
+            return run(btn, `/ajax/month-close/${month}/start`, {}, 'mc-staff', 'Personel i koszty z listy Pracownicy produkcji.');
         },
         copy: (btn) => run(btn, `/ajax/month-close/${month}/copy/${btn.dataset.category}`, {}, btn.dataset.category === 'media' ? 'mc-media' : 'mc-fixed'),
         margins: (btn) => run(btn, '/ajax/category-margin/recalculate', {}, 'mc-recalc'),
@@ -55,6 +55,11 @@
             if (Number(btn.dataset.open || 0) && force && !force.checked) { at.notify(false, 'Zaznacz potwierdzenie zamknięcia mimo niezakończonych kroków.'); force.focus(); return; }
             if (!window.confirm(`Zamknąć ${label} ? Kartony, personel i koszty miesiąca zostaną zamrożone.`)) return;
             return run(btn, `/ajax/cost-calculator/${monthId}/lock`, {}, 'mc-close', 'Miesiąc zamknięty.');
+        },
+        // [455] Audit UX (B-23) : ponowne otwarcie tylko tutaj (krok 8) — kalkulator kosztów nie ma już własnych przycisków.
+        unlock: (btn) => {
+            if (!window.confirm(`Otworzyć ponownie ${label} ? Będzie można edytować koszty ; miesiąc nie liczy się do marż produktów do ponownego zamknięcia.`)) return;
+            return run(btn, `/ajax/cost-calculator/${monthId}/unlock`, {}, 'mc-close', 'Miesiąc otwarty ponownie.');
         },
         report: (btn) => {
             const to = box.dataset.reportTo;

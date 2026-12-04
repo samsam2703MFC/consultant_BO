@@ -9,10 +9,8 @@ return function(RouteCollector $r) {
         'method'     => 'overview'
     ]);
 
-    $r->addRoute('GET', '/test-products/{id:\d+}/edit', [
-        'controller' => App\Controllers\Web\Product\TestProductController::class,
-        'method'     => 'editProduct'
-    ]);
+    // [456] Dane produktu testowego : sekcja « Dane » karty nowego produktu (zapis POST poniżej, powrót na kartę).
+    $r->addRoute('GET', '/test-products/{id:\d+}/edit', ['redirect' => '/test-products/{id}/tablet']);
 
     $r->addRoute('POST', '/test-products/{id:\d+}/edit', [
         'controller' => App\Controllers\Web\Product\TestProductController::class,
@@ -29,70 +27,21 @@ return function(RouteCollector $r) {
         'method'     => 'deleteProduct'
     ]);
 
-    $r->addRoute('PATCH', '/ajax/test-products/{id:\d+}', [
-        'controller' => App\Controllers\Web\Product\TestProductController::class,
-        'method'     => 'ajaxEditProduct'
-    ]);
+    // [456] Dziennik produktu testowego : jeden stan = etap rozwoju ; dawne wpisy w karcie (sekcja « Dziennik — archiwum »).
+    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs', ['redirect' => '/test-products/{idProduct}/tablet']);
+    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/new', ['redirect' => '/test-products/{idProduct}/tablet']);
+    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/edit', ['redirect' => '/test-products/{idProduct}/tablet']);
+    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/delete', ['redirect' => '/test-products/{idProduct}/tablet']);
 
-
-
-
-    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'overview'
-    ]);
-
-    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/new', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'newLog'
-    ]);
-
-    $r->addRoute('POST', '/test-products/{idProduct:\d+}/changelogs/new', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'newLog'
-    ]);
-
-    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/edit', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'editLog'
-    ]);
-
-    $r->addRoute('POST', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/edit', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'editLog'
-    ]);
-
-    $r->addRoute('GET', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'deleteLog'
-    ]);
-
-
-    $r->addRoute('POST', '/test-products/{idProduct:\d+}/changelogs/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Product\TestProductChangelogController::class,
-        'method'     => 'deleteLog'
-    ]);
-
-
-
-    $r->addRoute('GET', '/test-product-stages', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'overview'
-    ]);
-
-    $r->addRoute('GET', '/test-product-stages/new', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'newStage'
-    ]);
+    // [456] Etapy dziennika (paramétrables) : plus utilisés — un seul état, l'étape de développement (tableau Etapy).
+    $r->addRoute('GET', '/test-product-stages', ['redirect' => '/test-products/pipeline']);
+    $r->addRoute('GET', '/test-product-stages/new', ['redirect' => '/test-products/pipeline']);
+    $r->addRoute('GET', '/test-product-stages/{id:\d+}/edit', ['redirect' => '/test-products/pipeline']);
+    $r->addRoute('GET', '/test-product-stages/{id:\d+}/delete', ['redirect' => '/test-products/pipeline']);
 
     $r->addRoute('POST', '/test-product-stages/new', [
         'controller' => App\Controllers\Web\Product\TestProductStageController::class,
         'method'     => 'newStage'
-    ]);
-
-    $r->addRoute('GET', '/test-product-stages/{id:\d+}/edit', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'editStage'
     ]);
 
     $r->addRoute('POST', '/test-product-stages/{id:\d+}/edit', [
@@ -100,17 +49,10 @@ return function(RouteCollector $r) {
         'method'     => 'editStage'
     ]);
 
-    $r->addRoute('GET', '/test-product-stages/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'deleteStage'
-    ]);
-
-
     $r->addRoute('POST', '/test-product-stages/{id:\d+}/delete', [
         'controller' => App\Controllers\Web\Product\TestProductStageController::class,
         'method'     => 'deleteStage'
     ]);
-
 
     $r->addRoute('PATCH', '/ajax/test-product-stages/prio', [
         'controller' => App\Controllers\Web\Product\TestProductStageController::class,

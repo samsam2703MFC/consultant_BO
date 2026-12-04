@@ -1,4 +1,5 @@
-<div id="snackbar"></div>
+<?php if (ob_get_level() > 0) echo \App\Core\Twig\AppExtension::pageH1View((string) ob_get_clean()); ?>
+<div id="snackbar" role="status" aria-live="polite"></div>
 <footer>
     <div class="footer clearfix mb-0 text-muted">
         <div class="float-start">
@@ -20,23 +21,6 @@
 <script type="module" src="<?=ROOT?>/assets/js/modules.js"></script>
 
 <script>
-    function showSnack(resp, error_message = "Coś poszło nie tak", success_message = "") {
-
-        var x = document.getElementById("snackbar");
-
-        if(resp){
-            x.innerText = success_message || "Sukces";
-            x.style.backgroundColor = '#4cd038';
-        } else {
-            x.innerText = error_message;
-            x.style.backgroundColor = '#ff6666';
-        }
-        x.className = "show";
-
-        // After 3 seconds, remove the show class from DIV
-        setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
-    }
-
     (function initChoicesGlobalObserver() {
         function init(root = document) {
             if (typeof Choices !== 'function') return;

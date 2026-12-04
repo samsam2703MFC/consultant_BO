@@ -700,7 +700,25 @@ final class LogisticsService
     public function saveVehicle(int $id, array $input, ?int $userId): void
     {
         if (!$this->repo->vehicleExists($id)) throw new CustomException('Nie znaleziono pojazdu.', 'errors', 404);
+        $identity = $this->vehicleIdentity($input);
         $this->repo->saveVehicle($id, $this->vehicleData($input, $userId, true));
+        if ($identity !== null) $this->repo->saveVehicleIdentity($id, ...$identity);
+    }
+
+    /**
+     * [458] Dane pojazdu i kierowcy (rejestracja, imię, nazwisko, telefon, e-mail) — dawniej osobny formularz Przewoźnicy ›
+     * Pojazdy, teraz w wierszu pojazdu. Zapisywane tylko, gdy wiersz je wysyła (regis_num) ; te same zasady co nowy pojazd.
+     * @return array{0:string,1:string,2:string,3:string,4:string}|null
+     */
+    private function vehicleIdentity(array $input): ?array
+    {
+        if (!array_key_exists('regis_num', $input)) return null;
+        $regis = trim((string) $input['regis_num']);
+        if ($regis === '' || mb_strlen($regis) > 60) throw new CustomException('Podaj numer rejestracyjny.', 'errors', 422);
+        $email = trim((string) ($input['driver_email'] ?? ''));
+        if ($email !== '' && (mb_strlen($email) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL))) throw new CustomException('Nieprawidłowy e-mail kierowcy.', 'errors', 422);
+        $text = fn(string $k, int $max) => mb_substr(trim((string) ($input[$k] ?? '')), 0, $max);
+        return [$regis, $text('driver_name', 100), $text('driver_surname', 100), $text('driver_phone', 40), $email];
     }
 
     public function addVehicle(array $input, ?int $userId): int

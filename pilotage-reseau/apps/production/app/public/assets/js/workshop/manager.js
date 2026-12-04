@@ -171,8 +171,10 @@
             <ul>${list(lang, 'job.rules').map(x => `<li>${esc(x.replace('{threshold}', p.audit_threshold === null ? missing : n(p.audit_threshold, 0, lang) + ' %'))}</li>`).join('')}</ul>
         </article>`;
     }
+    // [455] Audit UX (B-33, B-22) : na ekranie jedna wersja — język interfejsu (przełącznik języka) ; obie wersje tylko w druku.
+    // Karta A4 do podpisu (bez wynagrodzenia) : /my-card — jedno źródło wydruku dla osoby na stanowisku.
     function jobView() {
-        return `<p class="small text-muted">${esc(t('job.screen_note'))}</p>${jobDoc('fr')}<hr class="tfb-mgr-sep">${jobDoc('pl')}`;
+        return `<p class="small text-muted">${esc(t('job.screen_note'))} <a href="${esc(api.root)}/my-card">${esc(t('job.a4_link'))}</a></p>${jobDoc(api.lang)}`;
     }
 
     // --- Objectifs et paramètres --------------------------------------------------------------------------------
@@ -410,7 +412,16 @@
         return `<div class="card tfb-sheet-bar"><div class="card-body d-flex flex-wrap gap-2 align-items-center"><label class="small">${esc(t('bonus.period'))}</label>
                 <select class="form-select form-select-sm w-auto" data-quarter>${options.map(o => `<option ${o === state.quarter ? 'selected' : ''}>${o}</option>`).join('')}</select>
                 <span class="small text-muted">${esc(t('bonus.period_help'))}</span></div></div>
-            <div class="card"><div class="card-body">${bonusDoc(api.lang, data.bonus)}</div></div>`;
+            <div class="card"><div class="card-body">${bonusBody()}</div></div>`;
+    }
+    // [455] Audit UX (B-40) : premia kwartalna wyłączona → najpierw informacja i link do premii rzeczywistej (miesięcznej) ;
+    // obliczenie kwartalne zwinięte, tylko informacyjnie — bez drugiej kwoty premii na pierwszym planie.
+    function bonusBody() {
+        const b = data.bonus;
+        if (!b || b.enabled !== false) return bonusDoc(api.lang, b);
+        return `<div class="alert alert-warning py-2">${esc(t('bonus.disabled', {pct: String(b.monthly_pct).replace('.', ',')}))}
+                <a href="${esc(api.root)}/time/costs">${esc(t('bonus.real_link'))}</a></div>
+            <details class="tfb-mgr-info"><summary>${esc(t('bonus.info_only'))}</summary>${bonusDoc(api.lang, b)}</details>`;
     }
 
     // --- Entretien ----------------------------------------------------------------------------------------------

@@ -14,15 +14,25 @@ class UserController extends BaseController
         UserService $userService,
         private UserCreationService $creation,
         private \App\Services\Organization\ErpEntryService $erpEntry,
-        private \App\Services\Organization\PageAccessService $access
+        private \App\Services\Organization\PageAccessService $access,
+        private \App\Repositories\Organization\PositionRepository $positions
     )
     {
         $this->userService = $userService;
     }
 
+    /**
+     * [457] Audit UX (D-17) : jedna lista użytkowników (dawniej też « Użytkownicy ERP » w Funkcjach i zadaniach) — ze
+     * stanowiskiem ; wiersz prowadzi do karty użytkownika (zakładki Konto / Stanowisko i zadania).
+     */
     public function overview()
     {
         $data['rows'] = $this->userService->getAll();
+        try {
+            $data['positions'] = array_column($this->positions->users(), null, 'id');
+        } catch (\Throwable $e) {
+            $data['positions'] = [];
+        }
         $this->view("user/overview", $data);
     }
 

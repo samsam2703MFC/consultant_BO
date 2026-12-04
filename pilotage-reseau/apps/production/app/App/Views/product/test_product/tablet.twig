@@ -1,21 +1,22 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}{{ product.name }} · nowy produkt{% endblock %}
+{% block title %}{{ product.name }} · karta nowego produktu{% endblock %}
 
 {% set stage = product.dev.stage %}
 {% set planned = trials|filter(t => t.status == 'planned') %}
+{# [456] Une seule action principale : celle du prochain pas (planifier un test, lancer) ; les autres en contour. #}
+{% set next_kind = product.dev.next ? product.dev.next.kind : null %}
 
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
             <h3><i class="bi bi-kanban"></i> {{ product.name }}</h3>
-            <p class="text-subtitle text-muted">Nowy produkt : etap {{ product.dev.stage_label|lower }}{% if product.dev.group %} · grupa {{ product.dev.group.name }} (jej tablet){% endif %}{% if product.target_date %} · cel {{ product.target_date|date('d.m.Y') }}{% endif %}.
+            <p class="text-subtitle text-muted">Karta nowego produktu : etap {{ product.dev.stage_label|lower }}{% if product.dev.group %} · grupa {{ product.dev.group.name }} (jej tablet){% endif %}{% if product.target_date %} · cel {{ product.target_date|date('d.m.Y') }}{% endif %}.
                 Testy i recepturę zespół potwierdza na tablecie — tu widać wynik, bez ponownego wpisywania.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary" href="{{ root }}/test-products/{{ product.id }}/edit?from=card"><i class="bi bi-pencil"></i> Dane produktu testowego</a>
-            <a class="btn btn-outline-primary" href="{{ root }}/test-products/{{ product.id }}/changelogs"><i class="bi bi-clock-history"></i> Dziennik</a>
-            <a class="btn btn-outline-secondary" href="{{ root }}/test-products/pipeline"><i class="bi bi-kanban"></i> Wszystkie etapy</a>
+            <a class="btn btn-outline-secondary" href="#dane"><i class="bi bi-pencil"></i> Dane produktu</a>
+            <a class="btn btn-outline-secondary" href="{{ root }}/test-products/pipeline"><i class="bi bi-kanban"></i> Tablica etapów</a>
         </div>
     </div>
 {% endblock %}
@@ -43,6 +44,27 @@
                     <button class="btn btn-sm btn-outline-secondary" type="submit">Zmień etap</button>
                 </form>
             </div>
+        </div>
+    </div>
+
+    {# [456] Dane produktu (dawna strona /test-products/{id}/edit) : bez statusu — jedyny stan to etap powyżej. #}
+    <div class="card" id="dane">
+        <div class="card-header"><h4 class="card-title mb-0"><i class="bi bi-pencil"></i> Dane produktu</h4></div>
+        <div class="card-body pt-0">
+            {% if data_flash %}<p class="{{ data_flash.ok ? 'at-pill at-pill-ok' : 'tag-stop' }} mb-2" role="status">{{ data_flash.message }}</p>{% endif %}
+            <form method="POST" action="{{ root }}/test-products/{{ product.id }}/edit" class="row g-3">
+                <div class="col-12 col-md-6"><label class="form-label" for="dataName">Nazwa</label>
+                    <input class="form-control" id="dataName" name="name" value="{{ data_row.name ?? product.name }}" maxlength="255" required></div>
+                <div class="col-12 col-md-6"><label class="form-label" for="dataType">Typ</label>
+                    <select class="form-select" id="dataType" name="id_type">{% for t in data_types %}<option value="{{ t.id }}" {{ t.id == data_row.id_type ? 'selected' }}>{{ t.name }}</option>{% endfor %}</select></div>
+                <div class="col-12 col-md-4"><label class="form-label" for="dataCategory">Kategoria</label>
+                    <select class="form-select" id="dataCategory" name="id_category">{% for c in data_categories %}<option value="{{ c.id }}" {{ c.id == data_row.id_category ? 'selected' }}>{{ c.name }}</option>{% endfor %}</select></div>
+                <div class="col-12 col-md-4"><label class="form-label" for="dataSection">Dział produkcyjny</label>
+                    <select class="form-select" id="dataSection" name="id_section">{% for d in data_sections %}<option value="{{ d.id }}" {{ d.id == data_row.id_section ? 'selected' }}>{{ d.name }}</option>{% endfor %}</select></div>
+                <div class="col-12 col-md-4"><label class="form-label" for="dataLabel">Typ etykiety</label>
+                    <select class="form-select" id="dataLabel" name="label_type"><option value="0" {{ data_row.label_type is defined and data_row.label_type == 0 ? 'selected' }}>Mała etykieta</option><option value="1" {{ data_row.label_type is defined and data_row.label_type == 1 ? 'selected' }}>Duża etykieta</option></select></div>
+                <div class="col-12"><button class="btn btn-outline-primary" type="submit">Zapisz dane</button></div>
+            </form>
         </div>
     </div>
 
@@ -133,7 +155,7 @@
                         {% for g in groups %}<option value="{{ g.id }}" {{ g.id == product.group_id ? 'selected' : '' }}>{{ g.name_pl }}</option>{% endfor %}
                     </select></label>
                 <label class="at-purch-label at-purch-wide">Wskazówki dla zespołu (co sprawdzić, ile zrobić)<input class="form-control" name="instructions" maxlength="2000"></label>
-                <div class="at-purch-actions"><span class="at-sub">Test {{ (trials|last ? trials|last.no : 0) + 1 }}</span><button class="btn btn-primary" type="submit"><i class="bi bi-calendar-plus"></i> Zaplanuj test</button></div>
+                <div class="at-purch-actions"><span class="at-sub">Test {{ (trials|last ? trials|last.no : 0) + 1 }}</span><button class="btn {{ next_kind == 'trial' ? 'btn-primary' : 'btn-outline-primary' }}" type="submit"><i class="bi bi-calendar-plus"></i> Zaplanuj test</button></div>
             </form>
             {% endif %}
         </div>
@@ -170,7 +192,7 @@
                                 {% for r in recipes %}<option value="{{ r.id }}" {{ r.id == product.recipe_id ? 'selected' : '' }}>{{ r.name }} · {{ r.type ?: 'receptura' }} · #{{ r.id }}</option>{% endfor %}
                             </select>
                             <div class="d-flex gap-2 flex-wrap mt-2">
-                                <button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg"></i> Powiąż recepturę</button>
+                                <button class="btn btn-outline-primary" type="submit"><i class="bi bi-link-45deg"></i> Powiąż recepturę</button>
                                 {% if product.recipe_id %}<button class="btn btn-outline-danger" type="button" data-recipe-clear>Odłącz recepturę</button>{% endif %}
                             </div>
                         </form>
@@ -196,7 +218,7 @@
                     {% if stage == 'launched' %}
                         <p class="mb-0"><i class="bi bi-check2-circle text-success"></i> Produkt ERP : {% if product.final_product_id %}<a href="{{ root }}/products/{{ product.final_product_id }}/edit">{{ product.final_product_name }}</a>{% else %}—{% endif %}. Data wprowadzenia w module kierownika produkcji i w raporcie miesięcznym.</p>
                     {% else %}
-                        <a class="btn btn-primary" href="{{ root }}/products/new-with-recipe?from_test={{ product.id }}"><i class="bi bi-rocket-takeoff"></i> Wprowadź : utwórz produkt z tego testu</a>
+                        <a class="btn {{ next_kind == 'office' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ root }}/products/new-with-recipe?from_test={{ product.id }}"><i class="bi bi-rocket-takeoff"></i> Wprowadź : utwórz produkt z tego testu</a>
                         <p class="at-sub mt-2">Asystent produktu z nazwą, kategorią, działem, etykietą i recepturą testu — bez ponownego wpisywania. Po zapisie test jest « Wprowadzony » i powiązany z produktem, znika z tabletu.</p>
                         <details class="mt-2">
                             <summary class="at-sub">Produkt już istnieje w ERP ? Powiąż test z nim</summary>
@@ -217,7 +239,7 @@
 
     <div class="card mt-3">
         <div class="card-header"><h4 class="card-title">Na tablecie</h4>
-            <p class="at-sub mb-0">{{ product.status ?: '—' }} · {{ product.type ?: '—' }}{% if product.section %} · dział {{ product.section }}{% endif %}{% if stages %} · dziennik : {{ stages[0].stage }}{% endif %}</p></div>
+            <p class="at-sub mb-0">Co zespół widzi na tablecie grupy : film, notatki, data docelowa.</p></div>
         <div class="card-body pt-0">
             <form id="devForm" class="at-purch-form">
                 <label class="form-check form-switch at-purch-wide"><input class="form-check-input" type="checkbox" name="on_tablet" {{ product.on_tablet ? 'checked' : '' }}> Pokaż na tablecie grupy</label>
@@ -230,7 +252,7 @@
                 <label class="at-purch-label at-purch-wide">Film (YouTube, Vimeo, plik mp4 albo link)<input class="form-control" name="video_url" type="url" maxlength="500" value="{{ product.video_url }}" placeholder="https://www.youtube.com/watch?v=…"></label>
                 {% if product.video %}<p class="at-sub at-purch-wide mb-0 align-self-end"><i class="bi bi-play-btn"></i> {{ {youtube: 'YouTube — odtwarzacz na tablecie', vimeo: 'Vimeo — odtwarzacz na tablecie', file: 'plik wideo — odtwarzacz na tablecie', link: 'link — otwierany w nowej karcie'}[product.video.kind] }}</p>{% endif %}
                 <label class="at-purch-label" style="grid-column: 1 / -1">Notatki dla zespołu (wykonanie, na co uważać, co ocenić)<textarea class="form-control" name="notes" rows="4" maxlength="5000">{{ product.notes }}</textarea></label>
-                <div class="at-purch-actions"><span></span><button class="btn btn-primary" type="submit">Zapisz</button></div>
+                <div class="at-purch-actions"><span></span><button class="btn btn-outline-primary" type="submit">Zapisz</button></div>
             </form>
         </div>
     </div>
@@ -251,11 +273,22 @@
             <form id="photoForm" class="d-flex gap-2 flex-wrap align-items-end mt-2">
                 <input class="form-control" type="file" name="file" accept="image/*" multiple required style="flex: 2 1 240px">
                 <input class="form-control" name="caption" maxlength="200" placeholder="Podpis (opcjonalnie)" style="flex: 2 1 200px">
-                <button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> Dodaj</button>
+                <button class="btn btn-outline-primary" type="submit"><i class="bi bi-upload"></i> Dodaj</button>
             </form>
             {% endif %}
         </div>
     </div>
+    {# [456] Dziennik (dawna strona dziennika produktu testowego) : wpisy zachowane, tylko do odczytu ; etap ustawia się wyżej. #}
+    {% if stages %}
+    <div class="card" id="dziennik">
+        <div class="card-header"><h4 class="card-title mb-0"><i class="bi bi-clock-history"></i> Dziennik — archiwum <span class="at-sub">({{ stages|length }})</span></h4>
+            <p class="at-sub mb-0">Dawne wpisy dziennika. Nowych się nie dodaje : etap zmieniasz w « Zmień etap », a uwagi piszesz w notatkach dla zespołu.</p></div>
+        <div class="card-body pt-0"><div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Data wpisu</th><th>Etap dziennika</th><th>Opis</th><th>Termin</th></tr></thead>
+            <tbody>{% for st in stages %}<tr><td class="text-nowrap">{{ st.create_timestamp ? st.create_timestamp|date('d.m.Y') : '—' }}</td><td>{{ st.stage ?: '—' }}</td><td>{{ st.description ?: '—' }}</td><td class="text-nowrap">{{ st.deadline ? st.deadline|date('d.m.Y') : '—' }}</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </div>
+    {% endif %}
 </section>
 {% endblock %}
 

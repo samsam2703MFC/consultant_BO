@@ -25,12 +25,12 @@
     const transport = (c) => `<small>${c.tour ? esc(c.tour) + (c.stop ? ` · ${c.stop}/${c.stops}` : '') + ' · ' : ''}${esc(c.vehicle || '— brak pojazdu')}${c.departure ? ' · wyjazd ' + esc(c.departure) : ''}</small>`
         + (c.driver ? `<small>${esc(c.driver)}</small>` : '');
     const contact = (c) => (c.email ? `<small>${esc(c.email)}</small>` : '<small class="tw-red">brak e-maila</small>') + (c.phone ? `<small>${esc(c.phone)}</small>` : '<small class="tw-red">brak telefonu</small>');
-    const nodata = () => tw.alert(`<b>${esc(D.sources.notices.note || 'brak danych')}</b> — nie można sprawdzić powiadomień (tabela n_delivery_notice).`, 'warn', 'bi-database-x');
+    const nodata = () => tw.alert(`<b>${esc(D.sources.notices.note || 'brak danych')}</b> — nie można sprawdzić powiadomień (historia powiadomień niedostępna).`, 'warn', 'bi-database-x');
 
     function step1() {
         const t = D.totals;
         const tiles = D.days.map(d => ({label: `${d.today ? 'Dziś' : 'Następny dzień'} · ${d.label}`, value: d.customers ? `${d.notified} / ${d.customers}` : '—',
-            sub: d.customers ? 'powiadomionych (jak pasek Dzień wysyłki)' : 'brak dostaw', cls: d.customers && d.notified < d.customers ? 'warn' : 'ok'}));
+            sub: d.customers ? 'powiadomionych' : 'brak dostaw', cls: d.customers && d.notified < d.customers ? 'warn' : 'ok'}));
         tiles.push({label: 'Błąd e-mail / SMS', value: `${t.by_code.mail_failed} / ${t.by_code.sms_failed}`, sub: 'próby dnia z historii powiadomień', cls: t.by_code.mail_failed + t.by_code.sms_failed ? 'bad' : 'ok'},
             {label: 'Bez kontaktu', value: String(t.by_code.no_contact), sub: 'brak e-maila i telefonu', cls: t.by_code.no_contact ? 'warn' : 'ok'},
             {label: 'Do wyjaśnienia', value: String(t.review), sub: t.review ? `${t.resolved} z ${t.review} z decyzją` : 'brak sygnałów', cls: t.waiting ? 'warn' : 'ok'});
@@ -44,9 +44,9 @@
             ${tw.tiles(tiles)}
             <div class="tw-cap">Klienci (${D.customers.length}) ${D.days.map(d => link(d.link)).join(' ')}</div>
             ${tw.table(head, rows, 'Brak dostaw w sprawdzanych dniach.')}
-            <p class="tw-note">Powiadomiony : jak pasek Dzień wysyłki — powiadomienie dnia bez błędu (e-mail w kolejce albo wysłany, SMS wysłany). Błąd : próba dnia ze statusem « błąd »
+            <p class="tw-note">Powiadomiony : powiadomienie dnia bez błędu (e-mail w kolejce albo wysłany, SMS wysłany). Błąd : próba dnia ze statusem « błąd »
                 albo e-mail odrzucony przez kolejkę — zostaje do decyzji, także po udanym ponownym wysłaniu. SMS « zapisany (bez wysyłki) » : klient nic nie dostał. Kontakt jak w « Powiadomienia klientów » : e-mail główny albo handlowy, telefon główny albo dodatkowy.
-                Asystent niczego nie wysyła.</p>`;
+                Wysyłka : « Powiadomienia klientów ».</p>`;
     }
 
     function decisionCell(c) {
@@ -72,7 +72,7 @@
             c.signals.length ? c.signals.map(s => `<div style="display:flex;gap:6px;align-items:baseline;margin:1px 0"><i class="bi bi-exclamation-circle ${SIG_CLS[s.code] === 'bad' ? 'tw-red' : ''}"></i><span><b>${esc(s.label)}</b> : ${esc(s.detail)}</span></div>`).join('') : '<span class="tw-green">Sygnał zniknął</span>',
             decisionCell(c)]}));
         return `<p class="tw-lead">Dla każdego klienta zapisz decyzję : <b>Wysłane ponownie</b> (powiadomienie wysłane jeszcze raz w « Powiadomienia klientów » — asystent sprawdza, że doszło bez błędu),
-                <b>Kontakt telefoniczny</b> (notatka) albo <b>Bez powiadomienia — uzasadnione</b> (notatka). Krok 3 otworzy się, gdy wszyscy mają decyzję. Asystent niczego nie wysyła.</p>
+                <b>Kontakt telefoniczny</b> (notatka) albo <b>Bez powiadomienia — uzasadnione</b> (notatka). Krok 3 otworzy się, gdy wszyscy mają decyzję.</p>
             ${tw.tiles([{label: 'Do wyjaśnienia', value: String(t.review), sub: `${t.by_code.mail_failed + t.by_code.sms_failed} ${tw.plural(t.by_code.mail_failed + t.by_code.sms_failed, 'błąd', 'błędy', 'błędów')} · ${t.by_code.not_sent} brak · ${t.by_code.no_contact} bez kontaktu`},
                 {label: 'Z decyzją', value: `${t.resolved} z ${t.review}`, sub: t.waiting ? `zostało ${t.waiting}` : 'wszyscy wyjaśnieni', cls: t.waiting ? 'warn' : 'ok'},
                 {label: 'Wysłane ponownie', value: String(t.resent), sub: 'sprawdzone w historii'},

@@ -34,7 +34,7 @@ $nextShipping = $next_shipping ?? [];
             <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="card-title mb-0">Przegląd reklamacji</h4>
-                    <small class="text-muted">Przyjmij do weryfikacji albo odrzuć z uzasadnieniem.</small>
+                    <small class="text-muted">Uznaj, przekaż do weryfikacji albo odrzuć z uzasadnieniem — decyzja trafia do systemu franczyzy.</small>
                 </div>
 
                 <div class="d-flex gap-2 align-items-center">
@@ -68,6 +68,9 @@ $nextShipping = $next_shipping ?? [];
                 <?php endif; ?>
 
                 <div id="rk-list">
+                <?php if (!empty($client_filter)): ?>
+                    <div class="at-chips mb-2"><a class="at-chip is-used" href="<?= ROOT ?>/franchise-complaints"><i class="bi bi-x"></i> Klient : <?= htmlspecialchars((string) $client_filter['name']) ?></a></div>
+                <?php endif; ?>
                 <div class="at-tabs mt-2" id="status-tabs" role="tablist" aria-label="Filtruj po statusie">
                     <?php foreach (['NEW' => 'Nowe', 'IN_REVIEW' => 'W weryfikacji', 'ACCEPTED' => 'Przyjęte', 'REJECTED' => 'Odrzucone', 'ALL' => 'Wszystkie'] as $code => $label): ?>
                         <?php $n = $code === 'ALL' ? count($complaints ?? []) : ($statusCounts[$code] ?? 0); ?>
@@ -195,12 +198,6 @@ $nextShipping = $next_shipping ?? [];
                                                         <span class="at-pill at-pill-danger" title="<?= htmlspecialchars('Wysłano ' . $shopWhen . ' — ' . ($shopSync['message'] ?? '')) ?>"><i class="bi bi-exclamation-triangle"></i> sklep nie przyjął decyzji</span>
                                                     <?php endif; ?>
                                                 </div>
-                                                <div class="text-muted small">
-                                                    <i class="bi bi-calendar-event me-1"></i>
-                                                    <strong>Data wpłynięcia:</strong> <?= htmlspecialchars($incidentAt) ?>
-                                                    <span class="mx-1">|</span>
-                                                    <strong>Data zgłoszenia:</strong> <?= htmlspecialchars($reportedAt) ?>
-                                                </div>
                                             </div>
 
                                             <?php if (!$isNonProduct): ?>
@@ -251,23 +248,6 @@ $nextShipping = $next_shipping ?? [];
                                                     <?php endif; ?>
                                                 <?php endif; ?>
 
-                                                <?php if (!$isNonProduct && $invoiceNum): ?>
-                                                    <span class="small">
-                                                        <span class="text-muted">Faktura:</span>
-                                                        <span class="ms-1 fw-semibold"><?= htmlspecialchars($invoiceNum) ?></span>
-                                                    </span>
-                                                <?php endif; ?>
-
-                                                <span class="small">
-                                                    <span class="text-muted">Załączniki:</span>
-                                                    <?php if ($hasAtt): ?>
-                                                        <span class="ms-1 badge bg-info text-dark">
-                                                            <i class="bi bi-paperclip me-1"></i><?= count($attachments) ?> plik<?= count($attachments) === 1 ? '' : (count($attachments) < 5 ? 'i' : 'ów') ?>
-                                                        </span>
-                                                    <?php else: ?>
-                                                        <span class="ms-1 text-muted fst-italic">brak</span>
-                                                    <?php endif; ?>
-                                                </span>
                                             </div>
 
                                         </div>
@@ -304,44 +284,16 @@ $nextShipping = $next_shipping ?? [];
                                      data-bs-parent="#complaintsAccordion">
 
                                     <div class="accordion-body">
+                                        <?php /* [454] Audit UX A-21 / A-22 : l'en-tête dit déjà client, statut, produit, temat, ilości et
+                                           rekompensaty ; le corps ne montre que le reste. Les décisions : la barre au-dessus (une seule). */ ?>
                                         <div class="row g-3">
-
-                                            <div class="col-12 col-lg-8">
-
-                                                <!-- Karta: szczegóły reklamacji -->
-                                                <div class="card border mb-3">
+                                            <div class="col-12 col-lg-5">
+                                                <div class="card border mb-0">
                                                     <div class="card-header bg-light py-2">
-                                                        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Szczegóły reklamacji</h6>
+                                                        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Faktura i daty</h6>
                                                     </div>
                                                     <div class="card-body">
                                                         <dl class="row mb-0">
-                                                            <dt class="col-sm-5 text-muted fw-normal">Klient (franchiza)</dt>
-                                                            <dd class="col-sm-7 fw-semibold"><?= htmlspecialchars($customerName) ?></dd>
-
-                                                            <?php if (!$isNonProduct): ?>
-                                                                <dt class="col-sm-5 text-muted fw-normal">Produkt</dt>
-                                                                <dd class="col-sm-7 fw-semibold"><?= htmlspecialchars($productName) ?></dd>
-
-                                                                <dt class="col-sm-5 text-muted fw-normal">Ilość reklamowana</dt>
-                                                                <dd class="col-sm-7">
-                                                                    <span class="badge bg-secondary me-1"><?= htmlspecialchars($fmtQty($qty)) ?></span> szt.
-                                                                </dd>
-                                                            <?php endif; ?>
-
-                                                            <dt class="col-sm-5 text-muted fw-normal">Temat / powód</dt>
-                                                            <dd class="col-sm-7"><?= htmlspecialchars($reason) ?></dd>
-
-                                                            <?php if (!$isNonProduct): ?>
-                                                                <dt class="col-sm-5 text-muted fw-normal">Żądany sposób rekompensaty</dt>
-                                                                <dd class="col-sm-7">
-                                                                    <?php if ($requestedAction): ?>
-                                                                        <span class="badge bg-info text-dark"><?= htmlspecialchars($requestedActionLabel) ?></span>
-                                                                    <?php else: ?>
-                                                                        <span class="text-muted fst-italic">—</span>
-                                                                    <?php endif; ?>
-                                                                </dd>
-                                                            <?php endif; ?>
-
                                                             <?php if (!$isNonProduct): ?>
                                                                 <dt class="col-sm-5 text-muted fw-normal">Numer faktury</dt>
                                                                 <dd class="col-sm-7">
@@ -378,37 +330,16 @@ $nextShipping = $next_shipping ?? [];
                                                             <dt class="col-sm-5 text-muted fw-normal">Data wpłynięcia</dt>
                                                             <dd class="col-sm-7"><?= htmlspecialchars($incidentAt) ?></dd>
 
-                                                            <dt class="col-sm-5 fw-bold">Data zgłoszenia</dt>
-                                                            <dd class="col-sm-7 fw-bold"><?= htmlspecialchars($reportedAt) ?></dd>
-
-                                                            <dt class="col-sm-5 text-muted fw-normal">Status</dt>
-                                                            <dd class="col-sm-7"><span class="badge <?= $badgeClass ?>"><?= $badgeText ?></span></dd>
-
-                                                            <?php if ($accStatus === 'ACCEPTED' && !$isNonProduct): ?>
-                                                                <dt class="col-sm-5 text-muted fw-normal">Uznany sposób rekompensaty</dt>
-                                                                <dd class="col-sm-7">
-                                                                    <?php if ($compensationMethod): ?>
-                                                                        <span class="badge bg-success"><?= htmlspecialchars($compensationMethodLabel) ?></span>
-                                                                    <?php else: ?>
-                                                                        <span class="text-muted fst-italic">—</span>
-                                                                    <?php endif; ?>
-                                                                </dd>
-
-                                                                <dt class="col-sm-5 text-muted fw-normal">Ilość uznana</dt>
-                                                                <dd class="col-sm-7">
-                                                                    <?php if ($acceptedQty !== null): ?>
-                                                                        <span class="badge bg-secondary me-1"><?= htmlspecialchars($fmtQty($acceptedQty)) ?></span> szt.
-                                                                    <?php else: ?>
-                                                                        <span class="text-muted fst-italic">—</span>
-                                                                    <?php endif; ?>
-                                                                </dd>
-                                                            <?php endif; ?>
+                                                            <dt class="col-sm-5 text-muted fw-normal">Data zgłoszenia</dt>
+                                                            <dd class="col-sm-7"><?= htmlspecialchars($reportedAt) ?></dd>
                                                         </dl>
                                                     </div>
                                                 </div>
+                                            </div>
 
+                                            <div class="col-12 col-lg-7">
                                                 <!-- Karta: komentarz + załączniki -->
-                                                <div class="card border">
+                                                <div class="card border mb-0">
                                                     <div class="card-header bg-light py-2">
                                                         <h6 class="mb-0"><i class="bi bi-chat-left-text me-2"></i>Komentarz klienta</h6>
                                                     </div>
@@ -439,82 +370,30 @@ $nextShipping = $next_shipping ?? [];
                                                         <?php else: ?>
                                                             <div class="text-muted text-sm fst-italic">Brak załączników.</div>
                                                         <?php endif; ?>
-                                                    </div>
-                                                </div>
-
-                                            </div>
-
-                                            <div class="col-12 col-lg-4">
-                                                <div class="card border">
-                                                    <div class="card-body">
-                                                        <h6 class="mb-3">Akcje</h6>
-
-                                                        <?php if ($accStatus === 'REJECTED' || $accStatus === 'ACCEPTED'): ?>
-
-                                                            <div class="alert alert-light border mb-2">
-                                                                <div class="fw-semibold">Archiwum</div>
-                                                                <div class="text-muted small">
-                                                                    Decyzja podjęta — wpis zamknięty.
+                                                        <?php if (!$isOpen): ?>
+                                                            <p class="text-muted small mt-3 mb-0">Reklamacja zamknięta — brak dostępnych akcji.</p>
+                                                            <?php /* Decyzja → sklep (29.11.2026) : czy system franczyzy ją przyjął ; [454] karta « Akcje » usunięta, ten stan zostaje. */ ?>
+                                                            <?php if ($accStatus === 'REJECTED' || $accStatus === 'ACCEPTED'): ?>
+                                                                <?php if ($shopSync && !$shopFailed): ?>
+                                                                    <div class="small text-success mt-2"><i class="bi bi-check2-circle"></i> Sklep przyjął decyzję (<?= htmlspecialchars($shopWhen) ?>).</div>
+                                                                <?php elseif ($shopFailed): ?>
+                                                                    <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> Sklep nie przyjął decyzji (<?= htmlspecialchars($shopWhen) ?>)
+                                                                        <div class="text-muted"><?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></div></div>
+                                                                <?php else: ?>
+                                                                    <div class="small text-muted mt-2">Brak zapisu wysłania do sklepu (decyzja sprzed 29.11.2026 albo klient bez sklepu).</div>
+                                                                <?php endif; ?>
+                                                                <?php if (!$shopFailed): /* refus du magasin : « Wyślij ponownie » est déjà dans la barre rapide */ ?>
+                                                                <div class="mt-2" data-complaint="<?= htmlspecialchars(json_encode($quick, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
+                                                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-quick="resend">
+                                                                        <i class="bi bi-send"></i> Wyślij ponownie do sklepu
+                                                                    </button>
                                                                 </div>
-                                                            </div>
-
-                                                            <?php /* Decyzja → sklep (29.11.2026) : czy system franczyzy ją przyjął. */ ?>
-                                                            <?php if ($shopSync && !$shopFailed): ?>
-                                                                <div class="small text-success mb-2"><i class="bi bi-check2-circle"></i> Sklep przyjął decyzję (<?= htmlspecialchars($shopWhen) ?>).</div>
-                                                            <?php elseif ($shopFailed): ?>
-                                                                <div class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> Sklep nie przyjął decyzji (<?= htmlspecialchars($shopWhen) ?>)
-                                                                    <div class="text-muted"><?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></div></div>
-                                                            <?php else: ?>
-                                                                <div class="small text-muted mb-2">Brak zapisu wysłania do sklepu (decyzja sprzed 29.11.2026 albo klient bez sklepu).</div>
+                                                                <?php endif; ?>
                                                             <?php endif; ?>
-                                                            <div class="d-grid" data-complaint="<?= htmlspecialchars(json_encode($quick, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
-                                                                <button class="btn btn-sm <?= $shopFailed ? 'btn-danger' : 'btn-outline-secondary' ?>" type="button" data-quick="resend">
-                                                                    <i class="bi bi-send"></i> Wyślij ponownie do sklepu
-                                                                </button>
-                                                            </div>
-
-                                                        <?php elseif ($accStatus === 'IN_REVIEW'): ?>
-
-                                                            <div class="d-grid gap-2">
-                                                                <button class="btn btn-primary"
-                                                                        type="button"
-                                                                        onclick="openResolveModal(
-                                                                        <?= $cid ?>,
-                                                                        <?= (int)($qty ?: 0) ?>,
-                                                                        <?= $isNonProduct ? 'true' : 'false' ?>,
-                                                                                this
-                                                                                )">
-                                                                    <i class="bi bi-check2-square"></i> Rozpatrz<?= $isNonProduct ? '' : ' (ilość + komentarz)' ?>
-                                                                </button>
-
-                                                                <button class="btn btn-outline-danger"
-                                                                        type="button"
-                                                                        onclick="rejectComplaint(<?= $cid ?>, this)">
-                                                                    <i class="bi bi-x-circle"></i> Odrzuć reklamację
-                                                                </button>
-                                                            </div>
-
-                                                        <?php else: /* NEW i inne */ ?>
-
-                                                            <div class="d-grid gap-2">
-                                                                <button class="btn btn-success"
-                                                                        type="button"
-                                                                        onclick="acceptComplaint(<?= $cid ?>, this)">
-                                                                    <i class="bi bi-check2-circle"></i> Przyjmij do weryfikacji
-                                                                </button>
-
-                                                                <button class="btn btn-outline-danger"
-                                                                        type="button"
-                                                                        onclick="rejectComplaint(<?= $cid ?>, this)">
-                                                                    <i class="bi bi-x-circle"></i> Odrzuć reklamację
-                                                                </button>
-                                                            </div>
-
                                                         <?php endif; ?>
                                                     </div>
                                                 </div>
                                             </div>
-
                                         </div><!-- row -->
                                     </div><!-- accordion-body -->
                                 </div><!-- collapse -->
@@ -891,103 +770,6 @@ $nextShipping = $next_shipping ?? [];
                 },
                 btn,
                 'Reklamacja odrzucona'
-            );
-        });
-    }
-
-    const COMPENSATION_LABELS = {
-        REFUND:      'Zwrot pieniędzy (REFUND)',
-        REPLACEMENT: 'Wymiana produktu (REPLACEMENT)',
-        CREDIT:      'Kredyt na konto (CREDIT)'
-    };
-
-    function openResolveModal(id, defaultQty, isNonProduct, btn){
-        const fields = isNonProduct ? `
-                <label class="form-label">Odpowiedź dla franczyzy</label>
-                <textarea id="production_response" class="form-control" rows="4"
-                          placeholder="Informacje dla franczyzy..."></textarea>
-            ` : `
-                <label class="form-label">Forma kompensacji</label>
-                <select id="compensation_method" class="form-select mb-3">
-                    <option value="REFUND">${COMPENSATION_LABELS.REFUND}</option>
-                    <option value="REPLACEMENT" selected>${COMPENSATION_LABELS.REPLACEMENT}</option>
-                    <option value="CREDIT">${COMPENSATION_LABELS.CREDIT}</option>
-                </select>
-
-                <label class="form-label">Ilość uznana do reklamacji</label>
-                <input id="accepted_qty" type="number" class="form-control"
-                       min="0" step="1" value="${defaultQty}">
-                <div class="form-text mb-3">
-                    Domyślnie ustawiono ilość zgłoszoną przez franczyzę.
-                </div>
-
-                <label class="form-label">Komentarz (opcjonalnie)</label>
-                <textarea id="production_response" class="form-control" rows="4"
-                          placeholder="Dodatkowe informacje dla franczyzy..."></textarea>
-            `;
-        Swal.fire({
-            title: 'Rozpatrzenie reklamacji',
-            html: `
-            <div class="text-start">
-                ${fields}
-            </div>
-        `,
-            icon: 'info',
-            showCancelButton: true,
-            confirmButtonText: 'Zatwierdź',
-            cancelButtonText: 'Anuluj',
-            preConfirm: () => {
-                const comment = (document.getElementById('production_response')?.value ?? '').trim();
-                if (isNonProduct) {
-                    if (comment.length > 2000) {
-                        Swal.showValidationMessage('Odpowiedź jest za długa (max 2000 znaków).');
-                        return false;
-                    }
-                    return { comment };
-                }
-
-                const qty = parseInt(document.getElementById('accepted_qty')?.value ?? '0', 10);
-                const compensation_method = document.getElementById('compensation_method')?.value || 'REPLACEMENT';
-
-                if (Number.isNaN(qty) || qty < 0) {
-                    Swal.showValidationMessage('Podaj poprawną ilość (>= 0).');
-                    return false;
-                }
-
-                // MVP: nie pozwalamy zaakceptować więcej niż zgłoszono (jeśli defaultQty to ilość zgłoszona)
-                if (qty > defaultQty) {
-                    Swal.showValidationMessage('Nie możesz zaakceptować więcej niż zgłoszono.');
-                    return false;
-                }
-
-                if (comment.length > 2000) {
-                    Swal.showValidationMessage('Komentarz jest za długi (max 2000 znaków).');
-                    return false;
-                }
-
-                return { qty, comment, compensation_method };
-            }
-        }).then(res => {
-            if(!res.isConfirmed) return;
-
-            const { qty, comment, compensation_method } = res.value;
-
-            if(btn) btn.disabled = true;
-
-            // status ACCEPTED + ilość uznana + forma kompensacji
-            const payload = isNonProduct
-                ? { acceptance_status: 'ACCEPTED', production_response: comment }
-                : {
-                    acceptance_status: 'ACCEPTED',
-                    accepted_quantity: qty,
-                    production_response: comment,
-                    compensation_method: compensation_method
-                };
-            updateComplaint(
-                id,
-                payload,
-                btn,
-                'Reklamacja rozpatrzona'
             );
         });
     }

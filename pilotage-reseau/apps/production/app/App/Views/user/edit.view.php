@@ -1,26 +1,13 @@
 <?php $this->view("page_components/header"); ?>
 
-    <div class="page-heading">
-        <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Użytkownicy systemu</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Użytkownicy systemu
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
-            </div>
-        </div>
+    <?php if (!empty($row)) $this->view('user/_card', ['cardUser' => $row, 'cardTab' => 'konto']); else { ?>
+    <div class="page-heading"><div class="page-title"><h1>Karta użytkownika</h1></div></div>
+    <?php } ?>
+    <div>
         <section class="section">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Edytuj użytkownika</h4>
+                    <h2 class="card-title h4">Konto : dane i logowanie</h2>
                 </div>
                 <div class="card-body">
 
@@ -51,30 +38,30 @@
                                 <div class="col-4">
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Imię</label>
+                                            <label class="col-form-label" for="name">Imię</label>
                                         </div>
                                         <div class="col-9">
-                                            <input value="<?= old_value('name', $row['name']) ?>" type="text" id="name"
+                                            <input value="<?= htmlspecialchars((string) old_value('name', $row['name'])) ?>" type="text" id="name"
                                                    class="form-control" name="name"
                                                    placeholder="Imię" required>
                                         </div>
                                     </div>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Nazwisko</label>
+                                            <label class="col-form-label" for="surname">Nazwisko</label>
                                         </div>
                                         <div class="col-9">
-                                            <input value="<?= old_value('surname', $row['surname']) ?>" type="text"
+                                            <input value="<?= htmlspecialchars((string) old_value('surname', $row['surname'])) ?>" type="text"
                                                    id="surname" class="form-control" name="surname"
                                                    placeholder="Nazwisko" required>
                                         </div>
                                     </div>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Wyświetlana nazwa</label>
+                                            <label class="col-form-label" for="displayed_name">Wyświetlana nazwa</label>
                                         </div>
                                         <div class="col-9">
-                                            <input value="<?= old_value('displayed_name', $row['displayed_name']) ?>"
+                                            <input value="<?= htmlspecialchars((string) old_value('displayed_name', $row['displayed_name'])) ?>"
                                                    type="text" id="displayed_name" class="form-control"
                                                    name="displayed_name"
                                                    placeholder="Wyświetlana nazwa" required>
@@ -82,49 +69,41 @@
                                     </div>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Email</label>
+                                            <label class="col-form-label" for="email">Email</label>
                                         </div>
                                         <div class="col-9">
-                                            <input value="<?= old_value('email', $row['email']) ?>" type="email" id="email"
+                                            <input value="<?= htmlspecialchars((string) old_value('email', $row['email'])) ?>" type="email" id="email"
                                                    class="form-control" name="email"
                                                    placeholder="Email" required>
                                         </div>
                                     </div>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Numer kontaktowy</label>
+                                            <label class="col-form-label" for="phone">Numer kontaktowy</label>
                                         </div>
                                         <div class="col-9">
-                                            <input value="<?= old_value('phone', $row['phone']) ?>" type="text" id="phone"
+                                            <input value="<?= htmlspecialchars((string) old_value('phone', $row['phone'])) ?>" type="tel" id="phone"
                                                    class="form-control" name="phone"
-                                                   placeholder="Numer kontaktowy" required>
+                                                   placeholder="opcjonalnie">
                                         </div>
                                     </div>
                                 </div>
                                 <div class="col-4">
+                                    <?php /* [457] D-33 : pole « Uprawnienia » z jedną opcją « T » usunięte — dostęp ustala stanowisko (Uprawnienia i menu). */ ?>
+                                    <input type="hidden" name="permission" value="<?= htmlspecialchars((string) (($row['permission'] ?? '') !== '' && ($row['permission'] ?? '') !== null ? $row['permission'] : 2)) ?>">
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Uprawnienia</label>
+                                            <label class="col-form-label" for="login">Login</label>
                                         </div>
                                         <div class="col-9">
-                                            <select class="form-select" name="permission" id="permission" required>
-                                                <option value="2">T</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-group row align-items-center">
-                                        <div class="col-3">
-                                            <label class="col-form-label">Login</label>
-                                        </div>
-                                        <div class="col-9">
-                                            <input value="<?= old_value('login', $row['login']) ?>" type="text" id="login"
+                                            <input value="<?= htmlspecialchars((string) old_value('login', $row['login'])) ?>" type="text" id="login"
                                                    class="form-control" name="login"
                                                    placeholder="Login" required>
                                         </div>
                                     </div>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3">
-                                            <label class="col-form-label">Hasło</label>
+                                            <label class="col-form-label" for="password">Hasło</label>
                                         </div>
                                         <div class="col-9">
                                             <input value="" type="password" autocomplete="new-password"
@@ -149,7 +128,7 @@
                                     </div>
                                     <?php endif; ?>
                                     <?php if (isset($ceo)): ?>
-                                    <?php /* [281] Profil CEO : kontrola (strona Kontrola), widzi wszystko, nic nie ustawia — tylko decyzje. */ ?>
+                                    <?php /* [281] Profil CEO : kontrola (Zadania zespołu › Dziś), widzi wszystko, nic nie ustawia — tylko decyzje. */ ?>
                                     <div class="form-group row align-items-center">
                                         <div class="col-3"><label class="col-form-label" for="ceo_profile">Profil CEO</label></div>
                                         <div class="col-9">
@@ -166,7 +145,8 @@
                                 <div class="col-2"></div>
                                 <div class="col-8">
                                     <button class="btn btn-primary">Zapisz</button>
-                                    <a href="<?= ROOT ?>/users" role="button" class="btn btn-secondary float-end">Powrót</a>
+                                    <a href="<?= ROOT ?>/users" class="btn btn-link">Powrót do listy</a>
+                                    <a href="<?= ROOT ?>/users/<?= (int) $row['id'] ?>/delete" class="btn btn-danger float-end"><i class="bi bi-trash"></i> Usuń konto</a>
                                 </div>
                             </div>
                         </form>
@@ -174,13 +154,13 @@
                         <div class="row">
                             <div class="col-4"></div>
                             <div class="col-4">
-                                <div class="alert alert-danger text-center">Produkt nie istnieje!</div>
+                                <div class="alert alert-danger text-center">Użytkownik nie istnieje.</div>
                             </div>
                         </div>
                         <div class="row mt-4">
                             <div class="col-4"></div>
                             <div class="col-4 text-center">
-                                <a href="<?= ROOT ?>/users" role="button" class="btn btn-secondary">Powrót</a>
+                                <a href="<?= ROOT ?>/users" class="btn btn-primary">Lista użytkowników</a>
                             </div>
                         </div>
                     <?php endif; ?>

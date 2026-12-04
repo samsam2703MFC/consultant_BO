@@ -127,7 +127,7 @@
         el.innerHTML = header() + `<section class="kiosk-card"><h2>${esc(t('pair_title'))}</h2><p class="kiosk-muted">${esc(t('pair_help'))}</p>
             <form class="kiosk-form" data-pair><label>${esc(t('pair_code'))}<input name="code" autocomplete="off" autocapitalize="characters" maxlength="12" required></label>
             <div class="kiosk-row"><button class="kiosk-btn is-primary">${esc(t('pair'))}</button></div></form>
-            <p class="kiosk-error" data-error>${esc(message || '')}</p></section>`;
+            <p class="kiosk-error" data-error role="alert">${esc(message || '')}</p></section>`;
         el.querySelector('[data-pair]').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
@@ -293,7 +293,7 @@
             : header(`<button type="button" class="kiosk-btn is-small" data-home>‹ ${esc(t('back'))}</button>`);
         el.innerHTML = top + `<section class="kiosk-card kiosk-pin ${opts.home ? 'office-pinhome' : ''}">
                 ${opts.home ? `<h2>${esc(t('pin_home_title'))}</h2>` : `${avatar(p.name, 'is-lg')}<h2>${esc(p.name)}</h2>`}${opts.title ? `<p class="office-pin-title">${esc(opts.title)}</p>` : ''}<p class="kiosk-muted">${esc(opts.help)}</p>
-                <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error>${esc(opts.error || '')}</p>
+                <div class="kiosk-dots" data-dots aria-hidden="true"></div><p class="kiosk-error" data-error role="alert">${esc(opts.error || '')}</p>
                 <div class="kiosk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="kiosk-btn" data-digit="${d}">${d}</button>`).join('')}
                     <button type="button" class="kiosk-btn" data-erase aria-label="${esc(t('erase'))}">⌫</button><button type="button" class="kiosk-btn" data-digit="0">0</button>
                     <button type="button" class="kiosk-btn is-primary" data-ok>OK</button></div>
@@ -397,7 +397,7 @@
                     <div class="kiosk-row is-end"><button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div></div>
                 ${direction === 'out' ? `<label class="office-daynote"><span>${esc(t('day_note'))}</span>
                     <textarea class="kiosk-input" data-day-note rows="2" maxlength="500" placeholder="${esc(t('day_note_ph'))}"></textarea></label>` : ''}
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big ${direction === 'in' ? 'is-ok' : 'is-danger'}" data-confirm>${esc(t('confirm_ok'))}</button>
                 <div class="kiosk-row office-clock-more">${extra.pin ? `<button type="button" class="kiosk-btn is-small" data-change-pin>${esc(t('change_pin'))}</button>` : ''}
                     <button type="button" class="kiosk-btn is-small" data-home>${esc(t('not_me'))}</button></div></div>
@@ -447,7 +447,7 @@
                 <p class="kiosk-muted">${esc(t('comp_help'))}</p>
                 <div class="kiosk-confirm-sign"><canvas class="kiosk-sign" data-pad width="900" height="260" aria-label="${esc(t('signature'))}"></canvas>
                     <div class="kiosk-row is-end"><button type="button" class="kiosk-btn is-small" data-clear>${esc(t('clear'))}</button></div></div>
-                <p class="kiosk-error" data-error>${esc(error || '')}</p>
+                <p class="kiosk-error" data-error role="alert">${esc(error || '')}</p>
                 <button type="button" class="kiosk-btn kiosk-big is-ok" data-comp-sign>${esc(t('comp_sign'))}</button>
                 <button type="button" class="kiosk-btn is-small" data-comp-later>${esc(t('comp_later'))}</button>
             </section>`;

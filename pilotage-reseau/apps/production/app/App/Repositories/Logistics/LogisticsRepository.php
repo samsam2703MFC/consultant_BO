@@ -20,6 +20,7 @@ final class LogisticsRepository extends WorkshopRepository
         return $this->all(
             'SELECT cv.id, cv.id_carrier, c.name AS carrier, c.active AS carrier_active, cv.regis_num,
                     TRIM(CONCAT(cv.driver_name, " ", cv.driver_surname)) AS driver, cv.driver_phone,
+                    cv.driver_name, cv.driver_surname, cv.driver_email,
                     v.pallet_places, v.max_load_kg, TIME_FORMAT(v.departure_time, "%H:%i") AS departure_time, COALESCE(v.trips_per_week, 1) AS trips_per_week,
                     COALESCE(v.active, 0) AS active, v.notes, v.id_carrier_vehicle IS NOT NULL AS configured, v.id_driver
              FROM carrier_vehicle cv JOIN carrier c ON c.id = cv.id_carrier
@@ -61,6 +62,13 @@ final class LogisticsRepository extends WorkshopRepository
             implode(', ', array_map(fn($c) => "{$c} = VALUES({$c})", $columns))
         );
         $this->db->prepare($sql)->execute(['id' => $vehicleId] + $data);
+    }
+
+    /** [458] Dane pojazdu i kierowcy (dawny formularz Przewoźnicy › Pojazdy) : rejestracja, kierowca, telefon, e-mail. */
+    public function saveVehicleIdentity(int $vehicleId, string $regis, string $name, string $surname, string $phone, string $email): void
+    {
+        $this->db->prepare('UPDATE carrier_vehicle SET regis_num = ?, driver_name = ?, driver_surname = ?, driver_phone = ?, driver_email = ? WHERE id = ?')
+            ->execute([$regis, $name, $surname, $phone, $email, $vehicleId]);
     }
 
     /** Nazwisko (i telefon) kierowcy na pojeździe — CMR i tablet kierowcy [306]. */

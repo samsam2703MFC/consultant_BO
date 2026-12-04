@@ -1,0 +1,53 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Historia wiadomości{% endblock %}
+
+{% block page_heading %}
+<div class="page-heading d-flex justify-content-between align-items-start gap-3 flex-wrap">
+    <div><h3>Historia wiadomości</h3>
+        <p class="text-subtitle text-muted mb-0">Jeden dziennik wysyłek do klientów : e-maile (dokumenty, przypomnienia, automatyczne), wiadomości z Poczty i SMS.
+            Co nie wyszło — <a href="{{ root }}/communication/outbox">Stan wysyłek</a> (ponów, rozwiązane).</p></div>
+    <a class="btn btn-secondary" href="{{ root }}/communication/email-settings">Skrzynki firmowe</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section"><div class="card"><div class="card-body">
+    {% include 'communication/_journal.twig' with {journal: journal, customers: customers, action: root ~ '/communication/messages', hidden: {}} %}
+    <p class="small text-muted mt-3 mb-0">« Tylko zapis » = kopia testowa albo brak bramki — nic nie wyszło do klienta. Szkice : filtr « Szkice ».</p>
+</div></div></section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Wysyłka natychmiastowa e-maila w kolejce (bez czekania na cron). */
+document.querySelectorAll('.send-now').forEach(button => button.addEventListener('click', async () => {
+    const confirmation = await Swal.fire({
+        icon: 'question', title: 'Wysłać e-mail teraz?',
+        text: 'Zostanie wykonana natychmiastowa próba wysyłki SMTP, bez oczekiwania na cron.',
+        showCancelButton: true, confirmButtonText: 'Wyślij teraz', cancelButtonText: 'Anuluj'
+    });
+    if (!confirmation.isConfirmed) return;
+    button.disabled = true;
+    Swal.fire({
+        title: 'Trwa wysyłanie e-maila',
+        html: 'Trwa bezpośrednia komunikacja z serwerem SMTP. Proszę nie zamykać tego okna.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        allowEnterKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading()
+    });
+    try {
+        const response = await fetch(`{{ root }}/ajax/communication/messages/${button.dataset.id}/send-now`, {method: 'POST', headers: {'Accept': 'application/json'}});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Nie udało się wysłać wiadomości.');
+        await Swal.fire({icon: 'success', title: 'Wysłano', text: data.message || 'Wiadomość została wysłana.'});
+        window.location.reload();
+    } catch (error) {
+        await Swal.fire({icon: 'error', title: 'Błąd wysyłki', text: error.message});
+        button.disabled = false;
+    }
+}));
+</script>
+{% endblock %}

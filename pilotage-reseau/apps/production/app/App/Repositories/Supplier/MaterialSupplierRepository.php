@@ -27,6 +27,13 @@ class MaterialSupplierRepository extends BaseRepository
         return $this->query($sql);
     }
 
+    /** [456] Lista dostawców : aktywni albo wszyscy (aktywni najpierw), z e-mailem zamówień i dniami dostaw. */
+    public function getForList(bool $all = false)
+    {
+        $sql = "SELECT id, name, phone, email, delivery_weekdays, is_active FROM $this->table" . ($all ? '' : ' WHERE is_active = 1') . " ORDER BY is_active DESC, name";
+        return $this->query($sql) ?: [];
+    }
+
 
 
 }

@@ -4,14 +4,13 @@
     <div class="page-title">
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Klient</h3>
+                <h3>Klient · <?= htmlspecialchars((string) ($row['company'] ?? '')) ?> — edycja</h3>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Klient
-                        </li>
+                        <li class="breadcrumb-item"><a href="<?=ROOT?>/clients">Klienci</a></li>
+                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars((string) ($row['company'] ?? 'Klient')) ?></li>
                     </ol>
                 </nav>
             </div>
@@ -32,8 +31,7 @@
             <div class="card-body">
 
                 <div class="row">
-                    <div class="col-2"></div>
-                    <div class="col-8">
+                    <div class="col-12 col-lg-8 offset-lg-2">
                         <?php if(!empty($errors)):?>
                             <div class="alert alert-danger text-center"><?=implode("<br>", $errors)?></div>
                         <?php endif; ?>
@@ -62,22 +60,21 @@
 
                     <form method="POST" data-vies-lookup-form data-vies-lookup-endpoint="<?=ROOT?>/ajax/clients/vies-lookup">
                         <div class="row">
-                            <div class="col-2"></div>
-                            <div class="col-8">
+                            <div class="col-12 col-lg-8 offset-lg-2">
                                 <div class="row">
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="name">
                                             Imię (osoba kontaktowa)
                                         </label>
                                         <input value="<?=old_value('name', $row['name'])?>" type="text" class="form-control" id="name" name="name" placeholder="Nazwa">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="surname">
                                             Nazwisko (osoba kontaktowa)
                                         </label>
-                                        <input value="<?=old_value('surname', $row['surname'])?>" type="text" class="form-control" id="surnamesurname" name="surname" placeholder="Nazwisko">
+                                        <input value="<?=old_value('surname', $row['surname'])?>" type="text" class="form-control" id="surname" name="surname" placeholder="Nazwisko">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="company">
                                             Firma *
                                         </label>
@@ -85,25 +82,25 @@
                                     </div>
                                 </div>
                                 <div class="row mt-4">
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="fac_street">
                                             Nazwa ulicy siedziby
                                         </label>
                                         <input value="<?=old_value('fac_street', $row['fac_street'])?>" type="text" class="form-control" id="fac_street" name="fac_street" placeholder="Ulica">
                                     </div>
-                                    <div class="col-2">
+                                    <div class="col-6 col-md-2">
                                         <label class="form-label" for="fac_street_num">
                                             Numer budynku
                                         </label>
                                         <input value="<?=old_value('fac_street_num', $row['fac_street_num'])?>" type="text" class="form-control" id="fac_street_num" name="fac_street_num" placeholder="numer">
                                     </div>
-                                    <div class="col-2">
+                                    <div class="col-6 col-md-2">
                                         <label class="form-label" for="fac_zip">
                                             Kod pocztowy
                                         </label>
                                         <input value="<?=old_value('fac_zip', $row['fac_zip'])?>" type="text" class="form-control" id="fac_zip" name="fac_zip" placeholder="12-345">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="fac_town">
                                             Miasto
                                         </label>
@@ -111,7 +108,7 @@
                                     </div>
                                 </div>
                                 <div class="row mt-4">
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="id_country">
                                             Kraj
                                         </label>
@@ -123,7 +120,7 @@
                                             <?php endif; ?>
                                         </select>
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="tax_number">
                                             NIP / VAT UE *
                                         </label>
@@ -135,7 +132,7 @@
                                         </div>
                                         <div class="form-text" data-vies-lookup-status>Wpisz NIP lub VAT UE i pobierz dane z VIES.</div>
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="payment_termin">
                                             Czas na płatność (dni)
                                         </label>
@@ -144,19 +141,19 @@
                                 </div>
 
                                 <div class="row mt-4">
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="email_head">
                                             Email główny
                                         </label>
                                         <input value="<?=old_value('email_head', $row['email_head'])?>" type="email" multiple class="form-control" id="email_head" name="email_head" placeholder="adres@firma.pl (kilka : przecinek)">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="email_salesman">
                                             Email do przedstawiciela handlowego
                                         </label>
                                         <input value="<?=old_value('email_salesman', $row['email_salesman'])?>" type="email" multiple class="form-control" id="email_salesman" name="email_salesman" placeholder="adres@firma.pl (kilka : przecinek)">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="email_accountant">
                                             Email do działu księgowości
                                         </label>
@@ -165,19 +162,19 @@
                                 </div>
 
                                 <div class="row mt-4">
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="phone_head">
                                             Numer kontaktowy
                                         </label>
                                         <input value="<?=old_value('phone_head', $row['phone_head'])?>" type="text" class="form-control" id="phone_head" name="phone_head" placeholder="+48 123456789">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="phone_alt">
                                             Numer kontaktowy pomocniczy
                                         </label>
                                         <input value="<?=old_value('phone_alt', $row['phone_alt'])?>" type="text" class="form-control" id="phone_alt" name="phone_alt" placeholder="+48 123456789">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-md-4">
                                         <label class="form-label" for="communication_lang">
                                             Język komunikacji (dokumenty, e-maile, SMS)
                                         </label>
@@ -192,10 +189,9 @@
                         </div>
                         <?php $space = $space ?? []; $spaceValue = fn(string $key, $current) => isset($_POST[$key]) ? $_POST[$key] : $current; ?>
                         <div class="row mt-4" id="client-options">
-                            <div class="col-2"></div>
-                            <div class="col-8">
+                            <div class="col-12 col-lg-8 offset-lg-2">
                                 <div class="border rounded-3 p-3">
-                                    <h6 class="text-uppercase mb-3" style="color:#8D1D2C;letter-spacing:.04em">Opcje klienta</h6>
+                                    <h6 class="text-uppercase mb-3" style="color:var(--muted);letter-spacing:.04em">Opcje klienta</h6>
                                     <div class="d-flex justify-content-between align-items-center gap-3 py-2 border-bottom">
                                         <label for="space_docs"><strong>Strona klienta : dokumenty</strong><br><span class="text-muted small">Wszystkie dokumenty klienta w jednym miejscu (proformy, faktury WDT, faktury, WZ, CMR, różnice, cennik).</span></label>
                                         <div class="form-check form-switch m-0"><input type="hidden" name="space_docs" value="0"><input class="form-check-input" type="checkbox" role="switch" id="space_docs" name="space_docs" value="1" <?= $spaceValue('space_docs', !empty($space['docs']) ? '1' : '0') === '1' ? 'checked' : '' ?>></div>
@@ -222,10 +218,9 @@
                         <?php $delivery = $delivery_info ?? null; ?>
                         <?php if ($delivery !== null): ?>
                         <div class="row mt-4" id="delivery-info">
-                            <div class="col-2"></div>
-                            <div class="col-8">
+                            <div class="col-12 col-lg-8 offset-lg-2">
                                 <div class="border rounded-3 p-3">
-                                    <h6 class="text-uppercase mb-1" style="color:#8D1D2C;letter-spacing:.04em"><i class="bi bi-shield-lock"></i> Dostawa : instrukcje dla kierowcy</h6>
+                                    <h6 class="text-uppercase mb-1" style="color:var(--muted);letter-spacing:.04em"><i class="bi bi-shield-lock"></i> Dostawa : instrukcje dla kierowcy</h6>
                                     <p class="text-muted small mb-3">Inne u każdego klienta. Pokazywane kierowcy na tablecie przy tym kliencie (alarm i klucz dopiero po dotknięciu). Zapis zaszyfrowany ; nigdy w dokumentach dla klienta.
                                         <?php if (!empty($delivery['updated_at'])): ?>Ostatnia zmiana : <?= htmlspecialchars(date('d.m.Y H:i', strtotime((string) $delivery['updated_at']))) ?><?= !empty($delivery['updated_by']) ? ', ' . htmlspecialchars((string) $delivery['updated_by']) : '' ?>.<?php endif; ?></p>
                                     <?php if (!empty($delivery['unreadable'])): ?><div class="alert alert-warning py-2 small">Zapisanych instrukcji nie można odczytać (zmieniony sekret serwera) — wpisz je ponownie.</div><?php endif; ?>
@@ -241,24 +236,21 @@
                         </div>
                         <?php endif; ?>
                         <div class="row mt-4">
-                            <div class="col-2"></div>
-                            <div class="col-8">
-                                <button class="btn btn-primary">Zapisz</button>
-                                <a href="<?=ROOT?>/clients" role="button" class="btn btn-secondary float-end">Powrót</a>
+                            <div class="col-12 col-lg-8 offset-lg-2">
+                                <div class="d-flex gap-2"><button class="btn btn-primary">Zapisz</button>
+                                <a href="<?=ROOT?>/clients" role="button" class="btn btn-secondary">Anuluj</a></div>
                             </div>
                         </div>
                     </form>
 
                 <?php else: ?>
                     <div class="row">
-                        <div class="col-4"></div>
-                        <div class="col-4">
+                        <div class="col-12 col-lg-4 offset-lg-4">
                             <div class="alert alert-danger text-center">Klient nie istnieje!</div>
                         </div>
                     </div>
                     <div class="row mt-4">
-                        <div class="col-4"></div>
-                        <div class="col-4 text-center">
+                        <div class="col-12 col-lg-4 offset-lg-4 text-center">
                             <a href="<?=ROOT?>/clients" role="button" class="btn btn-secondary">Powrót</a>
                         </div>
                     </div>

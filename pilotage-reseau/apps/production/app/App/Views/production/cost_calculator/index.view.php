@@ -89,9 +89,7 @@
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h4 class="card-title mb-0">Historia miesięcy</h4>
                 <small class="text-muted">
-                    <i class="bi bi-lock-fill text-success me-1"></i>ZAMKNIĘTY = zatwierdzone dane (podstawa marży)
-                    &nbsp;&nbsp;
-                    <i class="bi bi-unlock-fill text-warning me-1"></i>OTWARTY = edycja możliwa
+                    zamknięty = zatwierdzone dane (podstawa marży) · otwarty = edycja możliwa · zamyka się w <a href="<?= ROOT ?>/month-close">Zamknięcie miesiąca</a>
                 </small>
             </div>
             <div class="card-body p-0">
@@ -115,13 +113,9 @@
                                 </td>
                                 <td class="text-center">
                                     <?php if ($mLocked): ?>
-                                        <span class="badge bg-success">
-                                            <i class="bi bi-lock-fill me-1"></i>ZAMKNIĘTY
-                                        </span>
+                                        <span class="at-pill at-pill-ok"><i class="bi bi-lock-fill" aria-hidden="true"></i> zamknięty</span>
                                     <?php else: ?>
-                                        <span class="badge bg-warning text-dark">
-                                            <i class="bi bi-unlock-fill me-1"></i>OTWARTY
-                                        </span>
+                                        <span class="at-pill at-pill-warn"><i class="bi bi-unlock-fill" aria-hidden="true"></i> otwarty</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
@@ -208,7 +202,7 @@
         window.location.href = "<?= ROOT ?>/cost-calculator/" + v;
     }
 
-    function toast(msg){ alert(msg); }
+    function toast(msg, ok = false){ if (typeof showSnack === 'function') showSnack(ok, msg, msg); else alert(msg); }
 
     async function postJson(url, payload){
         const r = await fetch(url, {

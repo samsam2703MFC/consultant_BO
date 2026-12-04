@@ -16,8 +16,9 @@
     <div id="groupOrders" class="card" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop">
         <div class="card-header d-flex flex-wrap align-items-center gap-2">
             <div class="at-tabs" role="tablist" data-go-range>
-                <button type="button" class="active" data-range="week">Wczoraj → 6 dni</button>
-                <button type="button" data-range="past">Ostatnie 14 dni</button>
+                {# [455] Audit UX (B-48) : nazwa zakresu słowami ; stan zakładki także dla czytnika ekranu. #}
+                <button type="button" class="active" role="tab" aria-selected="true" data-range="week" title="Od wczoraj do 6 dni naprzód">Najbliższy tydzień</button>
+                <button type="button" role="tab" aria-selected="false" data-range="past">Ostatnie 14 dni</button>
             </div>
             <select class="form-select form-select-sm ms-auto" style="width:auto" data-go-group aria-label="Grupa"><option value="">Wszystkie grupy</option></select>
         </div>
@@ -71,7 +72,7 @@
     groupSel.addEventListener('change', load);
     box.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => {
         range = b.dataset.range;
-        box.querySelectorAll('[data-range]').forEach(x => x.classList.toggle('active', x === b));
+        box.querySelectorAll('[data-range]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', String(x === b)); });
         load();
     }));
 })();

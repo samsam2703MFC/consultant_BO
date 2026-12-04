@@ -332,7 +332,7 @@ final class PageAccessService
     public function homePath(?int $userId): string
     {
         if (!$userId) return '/today';
-        if ($this->ceoView($userId)) return '/control';
+        if ($this->ceoView($userId)) return '/organization/team-tasks?tab=dzis';
         if ($this->profile($userId)['admin']) {
             // [239] Sesja administratora : strona startowa stanowiska.
             $view = $this->viewPosition($userId);

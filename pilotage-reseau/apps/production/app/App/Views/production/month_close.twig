@@ -38,18 +38,18 @@
 
     <ol class="at-steps mc-progress" aria-label="Kroki zamknięcia miesiąca">
         {% for key in ['cartons', 'staff', 'media', 'fixed', 'inventory', 'recalc', 'manager', 'close'] %}
-            <li class="{{ s[key].state in ['done', 'skip'] ? 'is-done' }}{{ mc.next == key ? ' is-active' }}" data-step-tab="{{ loop.index }}" tabindex="0" data-go="mc-{{ key }}" title="{{ titles[key] }}"><span>{{ short[key] }}</span></li>
+            {# [455] Audit UX (B-32) : stan kroku słowem dla czytnika ekranu, nie tylko kolorem ; postęp pokazuje tylko pasek. #}
+            <li class="{{ s[key].state in ['done', 'skip'] ? 'is-done' }}{{ mc.next == key ? ' is-active' }}" data-step-tab="{{ loop.index }}" tabindex="0" data-go="mc-{{ key }}" title="{{ titles[key] }}"{{ mc.next == key ? ' aria-current="step"' }}><span>{{ short[key] }}</span>{% if s[key].state in ['done', 'skip'] %}<span class="visually-hidden"> (gotowe)</span>{% endif %}</li>
         {% endfor %}
     </ol>
 
     <p class="mc-summary">
-        <strong>{{ mc.label|capitalize }}</strong> · {{ mc.done }} z 8 kroków gotowe
-        {% if mc.locked %} · <span class="text-success"><i class="bi bi-lock-fill"></i> zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' (' ~ mc.locked_by ~ ')' }}</span>{% endif %}
+        <strong>{{ mc.label|capitalize }}</strong>
     </p>
 
     {% if mc.locked %}
         <div class="at-note at-note-safe"><i class="bi bi-shield-lock"></i><strong>Miesiąc jest zamknięty</strong> : kartony, personel i koszty są zamrożone (marże miesięcy i raport liczą się z tych wartości).
-            Żeby coś poprawić, otwórz miesiąc ponownie w <a href="{{ root }}/cost-calculator/{{ ym }}">kalkulatorze kosztów</a>.</div>
+            Żeby coś poprawić, otwórz miesiąc ponownie w kroku 8.</div>
     {% elseif mc.partial %}
         <div class="at-note at-note-warn"><i class="bi bi-hourglass-split"></i>Miesiąc jeszcze trwa (do {{ mc.to|date('d.m.Y') }}) : sprzedaż, godziny i koszty są niepełne. Zamknij go po jego końcu.</div>
     {% endif %}
@@ -58,7 +58,7 @@
         <div class="card mc-start">
             <div class="card-body d-flex flex-wrap align-items-center gap-3">
                 <div class="flex-grow-1"><h4 class="at-step-title">Miesiąc nie jest jeszcze rozpoczęty</h4>
-                    <p class="at-step-lead mb-0">Rozpoczęcie tworzy miesiąc w kalkulatorze kosztów z personelem z listy pracowników i kosztami z Budżetu personelu. Potem kroki 1–4 uzupełnisz tutaj.</p></div>
+                    <p class="at-step-lead mb-0">Rozpoczęcie tworzy miesiąc w kalkulatorze kosztów z personelem i kosztami z listy Pracownicy produkcji. Potem kroki 1–4 uzupełnisz tutaj.</p></div>
                 <button type="button" class="btn btn-primary" data-mc-action="start"><i class="bi bi-play-fill"></i> Rozpocznij {{ mc.label }}</button>
             </div>
         </div>
@@ -99,7 +99,7 @@
     <div class="card mc-step {{ states[st.state][1] }}" id="mc-staff">
         <div class="card-body">
             <div class="mc-head"><span class="mc-num">2</span><div class="mc-title"><h4>{{ titles.staff }}</h4>
-                <p>Koszt pracodawcy z Budżetu personelu (jedna karta płacy), porównanie z poprzednim miesiącem i godziny z tabletów.</p></div>
+                <p>Koszt pracodawcy z listy <a href="{{ root }}/production-employees">Pracownicy produkcji</a> (jedna karta płacy), porównanie z poprzednim miesiącem i godziny z tabletów.</p></div>
                 <span class="mc-state">{{ states[st.state][0] }}</span></div>
             <div class="mc-figures">
                 <div><span>Osoby w miesiącu</span><strong>{{ st.count }}</strong><small>M-1 : {{ st.prev.count }}</small></div>
@@ -110,7 +110,7 @@
             {% if st.rows %}
                 <details class="mc-details"><summary>Pracownicy miesiąca ({{ st.count }})</summary>
                     <div class="table-responsive"><table class="table table-sm mc-table">
-                        <thead><tr><th>Pracownik</th><th>Dział</th><th class="text-end">Koszt miesiąca</th><th class="text-end">Budżet</th><th class="text-end">M-1</th><th class="text-end">Godziny (tablet)</th></tr></thead>
+                        <thead><tr><th>Pracownik</th><th>Dział</th><th class="text-end">Koszt miesiąca</th><th class="text-end">Pracownicy produkcji</th><th class="text-end">M-1</th><th class="text-end">Godziny (tablet)</th></tr></thead>
                         <tbody>{% for r in st.rows %}
                             <tr class="{{ r.differs ? 'mc-row-warn' }}"><td>{{ r.name }}</td><td>{{ r.section }}</td><td class="text-end">{{ r.cost|pln }}</td>
                                 <td class="text-end">{{ r.budget is null ? '—' : r.budget|pln }}</td><td class="text-end">{{ r.prev is null ? '—' : r.prev|pln }}</td>
@@ -120,7 +120,7 @@
                 </details>
             {% endif %}
             <div class="mc-actions">
-                <button type="button" class="btn btn-sm btn-primary" data-mc-action="staff" data-diff="{{ st.budget_diff }}" {{ editable ? '' : 'disabled' }}><i class="bi bi-arrow-repeat"></i> Pobierz z budżetu (koszty i brakujące osoby)</button>
+                <button type="button" class="btn btn-sm btn-primary" data-mc-action="staff" data-diff="{{ st.budget_diff }}" {{ editable ? '' : 'disabled' }}><i class="bi bi-arrow-repeat"></i> Pobierz z listy pracowników (koszty i brakujące osoby)</button>
                 {% if can_see('/staff/budget') %}<a class="at-link" href="{{ root }}/production-employees">Pracownicy i płace <i class="bi bi-arrow-right"></i></a>{% endif %}
                 <a class="at-link" href="{{ root }}/cost-calculator/{{ ym }}#tab-employees">Korekta w miesiącu <i class="bi bi-arrow-right"></i></a>
             </div>
@@ -250,7 +250,8 @@
                     <button type="button" class="btn btn-sm btn-primary" data-mc-action="lock" data-open="{{ st.open_steps|length }}" {{ mc.exists ? '' : 'disabled' }}><i class="bi bi-lock"></i> Zamknij {{ mc.label }}</button>
                 </div>
             {% else %}
-                <p class="mc-line"><i class="bi bi-lock-fill text-success"></i> Zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' przez ' ~ mc.locked_by }}.</p>
+                <p class="mc-line"><i class="bi bi-lock-fill text-success" aria-hidden="true"></i> Zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' przez ' ~ mc.locked_by }}.</p>
+                <div class="mc-actions"><button type="button" class="btn btn-sm" data-mc-action="unlock"><i class="bi bi-unlock" aria-hidden="true"></i> Otwórz ponownie</button></div>
             {% endif %}
             <h5 class="mc-sub">Raport miesięczny</h5>
             {% if st.sent %}
