@@ -20,9 +20,14 @@ declare(strict_types=1);
  * Un jour clos se lit une fois et se grave (ceo_app_setting svH…/svP…) ; la
  * journée en cours se relit toutes les dix minutes. Un relevé n'est définitif
  * que s'il a été pris un jour plus tard : celui d'une journée en cours reste
- * un instantané, même quand la date est passée (svGraveValide). Les tickets
- * se moissonnent par lots bornés (budget), à la demande puis au cron horaire.
+ * un instantané, même quand la date est passée (svGraveValide). Les heures
+ * (svH) suivent en plus la règle commune des ventes gardées (04/12/2026,
+ * ventesGardeValable) : définitives lues 7 jours après le jour, relues au plus
+ * toutes les heures avant. Les tickets se moissonnent par lots bornés
+ * (budget), à la demande puis au cron horaire.
  */
+
+require_once __DIR__ . '/../../shared/src/ventes_garde.php';
 
 const SV_DEBUT = '2026-08-01';        // premier jour moissonné pour les produits
 const SV_TTL_JOUR = 600;              // la journée en cours : dix minutes
@@ -437,20 +442,26 @@ function svGrave(string $cle, array $v): void
 /**
  * Un relevé gravé du jour $j vaut-il encore ?
  *
- * Définitif seulement s'il a été pris un jour calendaire PLUS TARD : la
- * journée était close, le panel avait tous ses tickets. Pris le jour même,
- * ce n'est qu'un instantané — bon dix minutes, comme la journée en cours —
- * même si la date est passée depuis. Sans cela, un dimanche lu à 9 h par le
- * premier qui ouvre le dashboard restait figé à 9 h pour toujours, parce que
- * le lundi le tenait pour « jour clos » : 531 € de matin et rien l'après-midi.
- * Un relevé sans horodatage (ancienne forme) est tenu pour clos.
+ * Les heures (`h`, svH : `hourly-distribution`, une statistique de TF Buddy) suivent la règle commune des ventes gardées
+ * (shared/src/ventes_garde.php, ventesGardeValable ; audit fonctionnel du 04/12/2026, le défaut du bloquant 1) : un jour
+ * passé change encore chez TF Buddy les jours qui suivent (une correction, une remise de facture faite après coup). Le
+ * relevé n'est définitif que lu 7 jours au moins après la fin du jour ; avant, il se relit au plus toutes les heures, et
+ * toutes les dix minutes s'il a été pris le jour même (la journée en cours, ou un instantané du jour : un dimanche lu à
+ * 9 h restait figé à 531 € de matin). Un relevé sans heure reste tenu pour clos, comme avant : svHeuresJours a toujours
+ * gravé l'heure de sa lecture, il n'en existe que dans les doublures de test (marketing/bin/tests_canaux.php).
+ *
+ * Les produits (`p`, svP) sont des lignes de tickets, et un ticket garde ses lignes (une correction est un document à
+ * part, comme pvL) : définitifs dès qu'ils ont été pris un jour calendaire PLUS TARD ; pris le jour même, un instantané
+ * de dix minutes, même si la date est passée depuis ; sans horodatage (ancienne forme), tenus pour clos.
  */
-function svGraveValide(mixed $c, string $champ, string $j): bool
+function svGraveValide(mixed $c, string $champ, string $j, ?int $maintenant = null): bool
 {
     if (!is_array($c) || !isset($c[$champ])) { return false; }
+    $maintenant ??= time();
     $quand = (int) ($c['quand'] ?? 0);
     if ($quand <= 0) { return true; }
-    return date('Y-m-d', $quand) > $j || $quand > time() - SV_TTL_JOUR;
+    if ($champ === 'h') { return ventesGardeValable($quand, $j, date('Y-m-d', $quand) <= $j ? SV_TTL_JOUR : VENTES_RELUE, $maintenant); }
+    return date('Y-m-d', $quand) > $j || $quand > $maintenant - SV_TTL_JOUR;
 }
 
 /** Une ligne d'heure normalisée depuis hourly-distribution. */

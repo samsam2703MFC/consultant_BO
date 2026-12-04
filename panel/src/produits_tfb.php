@@ -64,6 +64,16 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
 const PDT_COEF = 2.15;
 /** Les langues de la liste des prix (manage.twig) ; it et pl : l'original de TF Buddy seulement. */
 const PDT_LANGUES = ['fr', 'nl', 'en', 'it', 'pl'];
+/**
+ * Les mentions de la liste des prix composée (part 5, différents 4 et 7) : la liste ne prend que les produits en vente ce
+ * jour-là, et la validité que l'original de TF Buddy écrit en tête de chaque page (« Liste de prix valide au 04/12/2026.
+ * Les prix sont susceptibles de changer sans préavis. », vu le 04/12/2026). {d} : la date.
+ */
+const PDT_MENTIONS_TARIFS = [
+    'fr' => ['enVente' => 'Seulement les produits en vente le {d}.', 'valide' => 'Liste de prix valide au {d}. Les prix sont susceptibles de changer sans préavis.'],
+    'nl' => ['enVente' => 'Alleen de producten die op {d} te koop zijn.', 'valide' => 'Prijslijst geldig op {d}. Prijzen kunnen zonder voorafgaande kennisgeving wijzigen.'],
+    'en' => ['enVente' => 'Only the products on sale on {d}.', 'valide' => 'Price list valid on {d}. Prices are subject to change without notice.'],
+];
 /** Les contrôles de « En caisse » (`checks[].code`), dits au magasin ; `owner` dit qui peut les régler. */
 const PDT_CONTROLES = [
     'PRODUCT_ACTIVE' => 'le produit est actif au réseau',
@@ -928,10 +938,15 @@ function pdtDocTarifs(array $brut, array $m, string $lang, string $date, bool $b
     foreach ($G as $cat => $lignes) { $L[] = ['groupe' => $cat]; foreach ($lignes as $l) { $L[] = $l; if ($l[0]['t'] !== '') { $n++; } } }
     $cols = $b2b ? [[$T['produit'], ''], [$T['portion'], '', 32], [$T['puHt'], 'num', 24], [$T['tva'], 'num', 14], [$T['pu'], 'num', 24]]
         : [[$T['produit'], ''], [$T['portion'], '', 40], [$T['prix'], 'num', 28]];
+    // La note dit aussi ce que l'original écrit en tête de chaque page (« Liste de prix valide au … susceptibles de changer
+    // sans préavis ») et que la liste ne prend que les produits en vente ce jour-là : l'original en a quelques-uns de plus
+    // (1, 10 et 14 aux magasins 2, 3, 4 le 03/12/2026), qu'aucune route de TF Buddy ne donne (part 5, différents 4 et 7).
+    $X = PDT_MENTIONS_TARIFS[$lang] ?? PDT_MENTIONS_TARIFS['fr'];
     $corps = dmParties(dmEmetteur($m, $lang), '')
         . dmRefs([[$T['valable'], dmDate($date)], [$T['magasin'], dmCourt($m)], [$T['nProduits'], (string) $n]])
         . dmTable($cols, $L, $T['aucun'])
-        . dmNote($b2b ? $T['tvaComprise'] . ' ' . $T['puHt'] . ' = ' . $T['pu'] . ' / (1 + ' . $T['tva'] . ').' : $T['tvaComprise']);
+        . dmNote(($b2b ? $T['tvaComprise'] . ' ' . $T['puHt'] . ' = ' . $T['pu'] . ' / (1 + ' . $T['tva'] . ').' : $T['tvaComprise'])
+            . ' ' . str_replace('{d}', dmDate($date), $X['enVente'] . ' ' . $X['valide']));
     return dmDoc(['lang' => $lang, 'type' => $T[$b2b ? 'b2b' : 'listePrix'], 'refs' => dmCourt($m) . ' · ' . dmDate($date), 'corps' => $corps,
         'pied' => dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), 'titre' => $T['listePrix'] . ' ' . dmCourt($m)]);
 }
@@ -966,7 +981,7 @@ function pdtCorpsPeriode(array $P, array $brut, bool $note): string
     foreach ($G as $c => $l) { usort($l, static fn ($a, $b) => strcoll($a[0]['t'], $b[0]['t'])); $L[] = ['groupe' => $c]; array_push($L, ...$l); }
     return ($P['description'] ? '<p style="margin:0 0 14px">' . dmE($P['description']) . '</p>' : '')
         . dmRefs([['Quand', $quand], ['Aujourd’hui', !$P['active'] ? 'inactive' : ($P['enCours'] ? 'en cours' : 'pas en cours')], ['Webshop', $P['webshop'] ? 'oui' : 'non'], ['Produits du magasin', (string) $n]])
-        . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin à un prix dans cette période.')
+        . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin avec un prix dans cette période.')
         . ($note ? dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.') : '');
 }
 
