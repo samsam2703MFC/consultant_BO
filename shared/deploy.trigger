@@ -570,3 +570,4 @@
 2026-12-04T20:05:53Z [465] instructions de recette (bureau) + Popraw pisownię + coins arrondis
 2026-12-04T20:07:26Z [465] tablettes : instructions pas à pas, enregistrement, références qualité, coins arrondis
 2026-12-04T20:13:10Z Troop : la recette d'un produit pour un nombre de pièces (outil recette_produit : produit par son nom, quantités multipliées par le serveur, étapes, allergènes ; relais de lecture GET /verification/recettes/source au cockpit ; fonction d'accès « Recettes des produits »)
+2026-12-04T20:13:13Z Troop : le budget des boutiques passe à 500 € montrés (100 € réels) et couvre la pub des posts de « Avec Trooper » et ses textes (ops pub_budgets, pub_engager, pub_liberer, conso, budget ; table ai_tro_btq_depenses, schéma 10 ; colonne « Dont pub » au back office)

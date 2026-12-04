@@ -80,6 +80,12 @@ const TR_TABLES = [
         si_oui_action VARCHAR(14) NOT NULL DEFAULT 'rien', si_oui_dest VARCHAR(10) NOT NULL DEFAULT 'pdg', si_oui_numero VARCHAR(20) NOT NULL DEFAULT '', si_oui_message VARCHAR(300) NOT NULL DEFAULT '',
         si_non_action VARCHAR(14) NOT NULL DEFAULT 'rien', si_non_dest VARCHAR(10) NOT NULL DEFAULT 'pdg', si_non_numero VARCHAR(20) NOT NULL DEFAULT '', si_non_message VARCHAR(300) NOT NULL DEFAULT '',
         dernier MEDIUMTEXT, dernier_le DATETIME, cree DATETIME, maj DATETIME)",
+    // Ce qu'une boutique dépense hors de ses conversations (04/12/2026, src/boutiques.php) : la pub de ses posts (genre
+    // « pub », engagée à la programmation, rendue si la pub ne part pas) et la rédaction du module Social (« ia »). En
+    // euros RÉELS ; `ref` : la référence de l'appelant (le post, l'appel), une ligne par référence.
+    "CREATE TABLE IF NOT EXISTS ai_tro_btq_depenses (id INTEGER PRIMARY KEY AUTO_INCREMENT, client VARCHAR(40) NOT NULL, boutique VARCHAR(40) NOT NULL,
+        nom VARCHAR(120) NOT NULL DEFAULT '', ref VARCHAR(80) NOT NULL, genre VARCHAR(10) NOT NULL, libelle VARCHAR(200) NOT NULL DEFAULT '', reel DECIMAL(12,4) NOT NULL DEFAULT 0,
+        statut VARCHAR(10) NOT NULL DEFAULT 'engage', cree DATETIME, maj DATETIME)",
 ];
 
 /** Les colonnes ajoutées après coup à des tables qui existent déjà (CREATE TABLE IF NOT EXISTS ne les ajoute pas). */
@@ -118,6 +124,8 @@ const TR_INDEX = [
     "CREATE INDEX IF NOT EXISTS ai_tro_conversations_p ON ai_tro_conversations (personne_id)",
     "CREATE INDEX IF NOT EXISTS ai_tro_questions_p ON ai_tro_questions (personne_id)",
     "CREATE INDEX IF NOT EXISTS ai_tro_conversations_b ON ai_tro_conversations (client, boutique)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_btq_depenses_ref ON ai_tro_btq_depenses (client, ref)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_btq_depenses_b ON ai_tro_btq_depenses (client, boutique, cree)",
 ];
 
 function tr_schema_a_jour(PDO $pdo): void {
@@ -138,6 +146,17 @@ function tr_schema_a_jour(PDO $pdo): void {
     }
     foreach (TR_INDEX as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* déjà là (MySQL sans IF NOT EXISTS) */ }
+    }
+    // Le budget des boutiques passé de 100 montrés (coefficient 2) à 500 montrés (coefficient 5) le 04/12/2026 : les
+    // valeurs enregistrées qui étaient encore les anciennes par défaut prennent les nouvelles ; un réglage choisi reste.
+    if ((int) ($v ?? 0) > 0 && (int) $v < 10) {
+        $lu = static function (string $cle) use ($pdo): ?string {
+            $q = $pdo->prepare('SELECT val FROM ai_tro_reglages WHERE cle = ?'); $q->execute([$cle]); $x = $q->fetchColumn();
+            return $x === false ? null : (string) $x;
+        };
+        if (in_array($lu('boutique.budget_mois'), [null, '100'], true) && in_array($lu('boutique.coef'), [null, '2'], true)) {
+            $pdo->prepare("DELETE FROM ai_tro_reglages WHERE cle IN ('boutique.budget_mois', 'boutique.coef')")->execute();
+        }
     }
     require_once __DIR__ . '/caractere.php';
     tr_caractere_graine($pdo);
