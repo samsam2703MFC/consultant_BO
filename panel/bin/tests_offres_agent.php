@@ -112,7 +112,7 @@ $c = ['adresse' => 'sans-serveur@exemple.test', 'utilisateur' => 'sans-serveur@e
 $pas = static fn (string $cle) => Db::row('SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND cle = ?', ['98', $cle]);
 $suivi = static fn (int $id, int $now) => oaLire('98', $now)['suivi']->{(string) $id} ?? null;
 
-echo "\nÉteint par défaut\n";
+echo "\nÉteint tant qu'il n'est pas allumé\n";
 $T0 = $t('2026-12-03 10:00');
 verifie('éteint : il ne fait rien', (oaTourner($shop, $c, $T0)['éteint'] ?? false) === true && oaReglage($shop)['mode'] === 0);
 $r = oaEcrire($shop, $c, ['mode' => 1], $T0);
@@ -120,6 +120,21 @@ verifie('« Prépare, vous validez » : allumé, il part de maintenant', ($r['mo
 verifie('le journal dit le changement', str_contains(implode(' | ', $JOURNAL), 'Éteint → Prépare'));
 $r = @oaEcrire($shop, $c, ['mode' => 7], $T0);
 verifie('un mode qui n’existe pas : refusé', isset($r['error']));
+
+echo "\nAllumé par défaut (04/12/2026)\n";
+$n0 = count($JOURNAL);
+verifie('un magasin qui n’a jamais choisi, sa boîte reliée : « Prépare, vous validez », à partir de maintenant ; le journal le dit',
+    oaAllumerParDefaut('97', $T0, $c) && oaReglage('97')['mode'] === 1 && oaReglage('97')['depuis'] === '2026-12-03 10:00:00'
+    && str_contains(implode(' | ', array_slice($JOURNAL, $n0)), 'Éteint → Prépare, vous validez (allumé par défaut)'), json_encode(oaReglage('97')));
+oaModeEcrire('97', 0, $T0 + 60);
+verifie('éteint ensuite par le magasin : il le reste (une seule fois par magasin)', !oaAllumerParDefaut('97', $T0 + 120, $c) && oaReglage('97')['mode'] === 0);
+verifie('sans boîte reliée : rien (il attend la boîte)', !oaAllumerParDefaut('96', $T0, null) && Db::row('SELECT shop_id FROM panel_offre_agent WHERE shop_id = ?', ['96']) === null);
+$vus = [];
+$a = oaAllumerReseau(['93', '94', '96', '97', ''], static function (string $s) use ($c, &$vus) { $vus[] = $s; return in_array($s, ['93', '94', '97'], true) ? $c : null; }, $T0);
+verifie('le réseau, à l’horloge : les magasins sans ligne et avec une boîte, pas celui qui a choisi « Éteint » (sa boîte n’est même pas lue)',
+    $a === ['93', '94'] && $vus === ['93', '94', '96'] && oaReglage('93')['mode'] === 1 && oaReglage('97')['mode'] === 0, json_encode([$a, $vus]));
+verifie('un second passage n’y touche plus', oaAllumerReseau(['93', '94', '96', '97'], static fn (string $s) => $c, $T0 + 600) === ['96'] && oaReglage('96')['mode'] === 1);
+foreach (['93', '94', '96', '97'] as $x) { Db::exec('DELETE FROM panel_offre_agent WHERE shop_id = ?', [$x]); }
 
 $OFFRES = [
     offre(501, 'cours', '2026-12-03 10:05:00', '2026-12-20', 'secretariat@exemple.test', '0470 12 34 56'),
@@ -233,6 +248,12 @@ verifie('… une route du siège : « /reseau » n’est pas ouverte aux magasin
     && !array_filter($af[1], static fn ($p) => '/reseau/offres-suivi' === $p || str_starts_with('/reseau/offres-suivi', $p . '/')), implode(' ', $af[1]));
 oaEcrire($shop, $c, ['mode' => 0], $T5);
 verifie('éteint : le cron ne le fait plus tourner', oaTourner($shop, $c, $T5) === ['éteint' => true]);
+$g = oaRoute('GET', '/offres-suivi', $shop, $c, []);
+verifie('le dashboard d’un magasin qui a choisi « Éteint » : il reste éteint', ($g['mode'] ?? null) === 0 && oaReglage($shop)['mode'] === 0);
+$g = oaRoute('GET', '/offres-suivi', '95', $c, []);
+verifie('le dashboard d’un magasin qui n’a jamais choisi, sa boîte ouverte : allumé en « Prépare, vous validez » à la première lecture',
+    ($g['mode'] ?? null) === 1 && oaReglage('95')['mode'] === 1, json_encode(['mode' => $g['mode'] ?? null, 'erreur' => $g['error'] ?? null]));
+foreach (['panel_offre_agent', 'panel_offre_suivi'] as $x) { Db::exec('DELETE FROM ' . $x . ' WHERE shop_id = ?', ['95']); }
 
 if (!$avecBoite) {
     echo "\n$ok ok, $ko KO (la boîte — l'envoi de l'offre avec son PDF, la lecture des réponses — demande BM_TEST_IMAP, BM_TEST_SMTP, BM_TEST_SMTP_DOSSIER)\n";
