@@ -1292,9 +1292,9 @@
   function pas(d) {
     var V = vues(), k = vueDe(S.i) + d;
     if (k < 0 || k >= V.length) return;
-    S.i = V[k][0]; afficher(d);
+    S.i = V[k][0]; afficher(d); signalerOu();
   }
-  function allerA(i) { S.i = Math.max(0, Math.min(S.pages.length - 1, i)); afficher(0); }
+  function allerA(i) { S.i = Math.max(0, Math.min(S.pages.length - 1, i)); afficher(0); signalerOu(); }
 
   /* ── l'impression (PDF) ── */
   /**
@@ -1352,6 +1352,30 @@
       root.innerHTML = '<div class="ct-corps"><p class="ct-msg">' + esc(T('Lecture impossible : ', 'Lezen onmogelijk: ') + e.message) + '</p><p><a href="#/">← ' + T('Catalogue', 'Catalogus') + '</a></p></div>';
     });
   }
+
+  /* ── le Formateur de Trooper (04/12/2026, formateur.js) : où l'on est, pour qu'il le sache. Le feuilletage ne change pas
+     l'adresse en tournant les pages : le document lu est celui dont la page affichée est la plus proche après son début. ── */
+  function ouSuisJe() {
+    var r = route(), o = { vue: 'catalogue', langue: S.langue };
+    if (r.ecran === 'videos') {
+      o.vue = 'videos';
+      if (r.cle === 'v') o.video = decodeURIComponent(r.action || '');
+      else if (r.cle === 'c') o.rubrique = vColNom(r.action);
+      else if (r.cle) o.rubrique = vCat(decodeURIComponent(r.cle)).nom;
+      return o;
+    }
+    if (r.ecran !== 'm' || !S.manuel) return o;
+    o.vue = 'manuel'; o.manuel = S.manuel.cle; o.manuel_nom = L(S.manuel.titre);
+    if (S.pages && S.debuts) {
+      var vu = Math.max.apply(null, vues()[vueDe(S.i)] || [S.i]), meilleur = null;
+      Object.keys(S.debuts).forEach(function (id) { if (S.debuts[id] <= vu && (meilleur === null || S.debuts[id] > S.debuts[meilleur])) meilleur = id; });
+      var d = meilleur !== null && S.parId ? S.parId[meilleur] : null;
+      if (d) { o.doc = d.id; o.code = d.code || ''; o.titre = L(d.titre); }
+    }
+    return o;
+  }
+  window.CtCatalogue = { ou: ouSuisJe };
+  function signalerOu() { try { document.dispatchEvent(new CustomEvent('ct:ou')); } catch (e) { /* vieux navigateur : le Formateur relit à l'ouverture */ } }
 
   /* ── l'adresse ── */
   function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); return { ecran: h[0] || '', cle: h[1] || '', action: h[2] || '', id: h[3] ? decodeURIComponent(h[3]) : '' }; }
@@ -1415,6 +1439,7 @@
   var minuterie = null;
   window.addEventListener('resize', function () { clearTimeout(minuterie); minuterie = setTimeout(function () { if (S.pages) afficher(0); }, 150); });
   window.addEventListener('hashchange', aller);
+  window.addEventListener('hashchange', function () { setTimeout(signalerOu, 0); });
 
   /* ── au départ ── */
   Promise.all([
