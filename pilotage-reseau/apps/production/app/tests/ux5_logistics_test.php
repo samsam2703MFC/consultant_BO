@@ -111,6 +111,26 @@ foreach (['pl', 'fr'] as $lang) {
 $check(!str_contains($asset('css/logistics-plan.css'), 'button.on { background: var(--at-primary)'), 'E-49 : onglets du plan sans fond bordeaux');
 $check($compiles('logistics/stock_pallets.twig'), 'stock_pallets.twig compile');
 
+// ---------------------------------------------------------------------------------------------------------------
+// Documents : E-29 / E-45 / E-46 / E-47 / E-56 / E-57.
+$wdt = $view('document/wdt/edit_products.view.php');
+$check(!str_contains($wdt, "<td><?= \$row['id_product'] ?></td>") && !str_contains($wdt, 'enableUpdate') && str_contains($wdt, '<thead><tr>') && str_contains($wdt, 'aria-label="Cena / karton'), 'E-45 / E-56 / E-57 : WDT — sans identifiant interne, prix modifiable tout de suite');
+$diff = $view('document/difference/edit_comment.view.php');
+$check(str_contains($diff, "\$e(\$reason['name'])") && !str_contains($diff, 'getJSON(') && str_contains($diff, '/ajax/difference-documents/${row.dataset.doc}/products/') && !str_contains($diff, 'bg-light-danger'), 'E-45 / E-55 : différences — raisons nommées, enregistrement sur la vraie route, état en mot');
+$ship = $view('document/shipping/overview.view.php');
+$check(str_contains($ship, "'accepted' => ['Przyjęta'") && str_contains($ship, 'id="shipmentsEmpty"') && !str_contains($ship, 'btn btn-sm btn-primary') && str_contains($ship, 'row.dataset.date === date'), 'E-46 / E-39 : /shipments — statut KSeF traduit, dates, état vide, plus de primaire par ligne');
+$inv = $view('document/invoice/overview.view.php');
+$check(str_contains($inv, '<h3>Faktury</h3>') && str_contains($inv, 'Utwórz fakturę') && str_contains($inv, 'aria-label="Zamknij"') && str_contains($inv, '<thead><tr>'), 'E-47 / E-56 / E-57 : liste des factures');
+$new = $view('document/invoice/new.view.php');
+$check(str_contains($new, 'Wszystkie faktury') && !str_contains($new, 'Archiwum faktur') && str_contains($new, 'aria-label="Usuń produkt'), 'E-47 / E-57 : formulaire de facture');
+$pro = $view('document/proforma/overview.view.php');
+$check(str_contains($pro, '<h3>Proformy</h3>') && str_contains($pro, "/finances/payments-day?proforma=") && str_contains($pro, "PageAccess::visible('/finances/payments-day')"), 'E-29 / E-47 : proforma — « Zapisz wpłatę » vers Płatności dnia (bouton gardé sans ce droit)');
+$check(str_contains($asset('js/finances/payments-day.js'), "get('proforma')") && !str_contains($view('finances/payments_day.twig'), 'Finanse › Należności'), 'E-29 / E-40 : Płatności dnia reprend ?proforma=, fil d\'Ariane faux retiré');
+foreach (['document/wdt/edit_products.view.php', 'document/difference/edit_comment.view.php', 'document/shipping/overview.view.php', 'document/invoice/overview.view.php', 'document/invoice/new.view.php', 'document/proforma/overview.view.php', 'carrier/product/overview.view.php', 'carrier/product/vehicle/delete.view.php'] as $file) {
+    $out = []; exec('php -l ' . escapeshellarg($app . '/App/Views/' . $file) . ' 2>&1', $out, $code);
+    $check($code === 0, "php -l {$file}");
+}
+
 // Base jetable : données du véhicule et du chauffeur enregistrées par la ligne du véhicule.
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $pdo = null;
@@ -144,6 +164,16 @@ if ($pdo) {
         $check($r['regis_num'] === 'DX 9' && $r['driver_name'] === 'Anna' && $r['driver_surname'] === 'Nowak' && $r['driver_phone'] === '601' && $r['driver_email'] === 'a@b.pl' && $r['pallet_places'] == 12, 'F12 : identité et chauffeur enregistrés');
         $check($refused(fn() => $service->saveVehicle(1, ['pallet_places' => 12, 'regis_num' => ' '], 1)) && $refused(fn() => $service->saveVehicle(1, ['pallet_places' => 12, 'regis_num' => 'X', 'driver_email' => 'zz'], 1)), 'F12 : immatriculation vide ou e-mail faux refusés');
         $check(count(array_filter((new \App\Repositories\Logistics\LogisticsRepository($pdo))->vehicles(), fn($v) => array_key_exists('driver_email', $v))) === 2, 'F12 : la liste lit les données du chauffeur');
+        // E-45 : enregistrement du motif de différence (l'ancien appel update() avec de mauvais arguments échouait toujours).
+        $pdo->exec('CREATE TABLE document_order_shipping_difference_products (id INT AUTO_INCREMENT PRIMARY KEY, id_document_order_shipping_difference INT, id_product INT, product_name VARCHAR(100), difference_reason VARCHAR(255) NULL)');
+        $pdo->exec("INSERT INTO document_order_shipping_difference_products (id_document_order_shipping_difference, id_product, product_name) VALUES (5, 10, 'A'), (5, 11, 'B'), (6, 10, 'A')");
+        $diffService = (new ReflectionClass(\App\Services\Document\OrderShippingDifferenceService::class))->newInstanceWithoutConstructor();
+        $prop = new ReflectionProperty($diffService, 'orderShippingDifferenceProductRepository');
+        $prop->setValue($diffService, new \App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepository($pdo));
+        $ok = $diffService->updateProduct(5, 10, ['difference_reason' => '  Brak na stanie ']);
+        $reasons = $pdo->query('SELECT CONCAT(id_document_order_shipping_difference, ":", id_product, "=", COALESCE(difference_reason, "-")) FROM document_order_shipping_difference_products ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+        $check($ok === true && $reasons === ['5:10=Brak na stanie', '5:11=-', '6:10=-'], 'E-45 : motif enregistré pour ce document et ce produit seulement');
+        $check(($diffService->updateProduct(5, 10, ['value' => 'x'])['code'] ?? null) === 422, 'E-45 : sans motif → 422');
     } finally {
         $pdo->exec("DROP DATABASE IF EXISTS {$db}");
     }
