@@ -14,6 +14,9 @@ declare(strict_types=1);
  * (le compte du magasin) recalcule `phone_e164` ; le planning des 14 derniers jours (`/shops/3/schedule?date=`, services
  * FICTIFS), les notes (`/employees/{id}/evaluations`, `evaluation-summary`, `POST /schedule/{id}/evaluation` : tout jeton,
  * comme l'upsert que le cockpit envoie ; `DELETE /evaluations/{id}` : le compte du magasin seul).
+ * Les écritures du planning et des postes (04/12/2026, audit fonctionnel, 7, Différent 2) : `POST /schedule`,
+ * `PATCH|DELETE /schedule/{id}`, `PUT /employees/{id}/workstations`, et les champs de la fiche (`PATCH /employees/{id}`) :
+ * le compte du magasin seul, comme les autres écritures du banc ; le planning relu les reprend.
  */
 
 const BANC_PST_SECTEURS = [13000 => [1, 'Boulangerie'], 16100 => [1, 'Boulangerie'], 15300 => [2, 'Pâtisserie'], 81125 => [2, 'Pâtisserie'],
@@ -129,7 +132,7 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         }
         return $r;
     }
-    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|employees/\d+/evaluations$|evaluations/\d+$|schedule/\d+/evaluation$|shops/3/(employees|task-reminders|schedule|employees/evaluation-summary)$|positions$|position-levels$|employees/\d+/positions(/\d+)?$)#', $chem)) { return null; }
+    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|employees/\d+/evaluations$|evaluations/\d+$|schedule/\d+/evaluation$|schedule(/\d+)?$|employees/\d+/workstations$|shops/3/(employees|task-reminders|schedule|employees/evaluation-summary)$|positions$|position-levels$|employees/\d+/positions(/\d+)?$)#', $chem)) { return null; }
     $E = bancPstEtat();
     // Les postes de carrière et leurs niveaux (04/12/2026, lot 4) : lus par tout jeton ; attribuer, retirer : le compte du magasin.
     if ($m === 'GET' && $chem === '/positions') {
@@ -169,12 +172,59 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         return [204, null];
     }
     $E['ev'] ??= [];
-    // Le planning et les notes (04/12/2026).
+    $E['sch'] ??= ['ajouts' => [], 'modifs' => [], 'retraits' => [], 'suivant' => 900000001];
+    // Le planning et les notes (04/12/2026) ; les services ajoutés, modifiés, retirés au banc s'y retrouvent.
     if ($m === 'GET' && $chem === '/shops/3/schedule') {
         $d = (string) ($Q['date'] ?? date('Y-m-d'));
         $L = [];
-        foreach ($E['emp'] as $e) { if (!$e['soft_delete'] && ($s = bancPstService((int) $e['id'], $d)) !== null) { $L[] = $s + ['name' => $e['name'], 'surname' => $e['surname'], 'display_name' => $e['display_name']]; } }
+        $nom = static fn (array $e) => ['name' => $e['name'], 'surname' => $e['surname'], 'display_name' => $e['display_name']];
+        foreach ($E['emp'] as $e) {
+            if ($e['soft_delete'] || ($s = bancPstService((int) $e['id'], $d)) === null || isset($E['sch']['retraits'][$s['id']])) { continue; }
+            $L[] = array_merge($s, $E['sch']['modifs'][$s['id']] ?? []) + $nom($e);
+        }
+        foreach ($E['sch']['ajouts'] as $s) { if ($s['work_date'] === $d && isset($E['emp'][$s['id_employee']])) { $L[] = $s + $nom($E['emp'][$s['id_employee']]); } }
         return [200, ['data' => $L]];
+    }
+    if (($m === 'POST' && $chem === '/schedule') || (in_array($m, ['PATCH', 'DELETE'], true) && preg_match('#^/schedule/(\d+)$#', $chem, $x))) {
+        if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
+        $b = is_array($b) ? $b : [];
+        $hh = static fn ($h) => is_string($h) && preg_match('/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/', $h);
+        if ($m === 'POST') {
+            $e = (int) ($b['id_employee'] ?? 0);
+            if (!isset($E['emp'][$e]) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['work_date'] ?? '')) || !$hh($b['start_hour'] ?? null) || !$hh($b['end_hour'] ?? null)) {
+                return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR', 'errors' => []]];
+            }
+            $id = $E['sch']['suivant']++;
+            $E['sch']['ajouts'][$id] = ['id' => $id, 'id_employee' => $e, 'id_shop' => 3, 'work_date' => $b['work_date'], 'start_hour' => $b['start_hour'], 'end_hour' => $b['end_hour']];
+            $r = [201, ['success' => true, 'data' => ['id_schedule' => $id]]];
+        } else {
+            $id = (int) $x[1];
+            $base = (int) substr((string) $id, -2); $jour = DateTimeImmutable::createFromFormat('ymd', substr((string) $id, 0, 6));
+            $connu = isset($E['sch']['ajouts'][$id]) || (!isset($E['sch']['retraits'][$id]) && $jour && ($s = bancPstService($base, $jour->format('Y-m-d'))) !== null && $s['id'] === $id);
+            if (!$connu) { return [404, ['status' => 'error', 'description' => 'SCHEDULE_NOT_FOUND', 'errors' => []]]; }
+            if ($m === 'DELETE') {
+                if (isset($E['sch']['ajouts'][$id])) { unset($E['sch']['ajouts'][$id]); } else { $E['sch']['retraits'][$id] = true; }
+            } else {
+                if (!$hh($b['start_hour'] ?? null) || !$hh($b['end_hour'] ?? null)) { return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR', 'errors' => []]]; }
+                $h = ['start_hour' => $b['start_hour'], 'end_hour' => $b['end_hour']];
+                if (isset($E['sch']['ajouts'][$id])) { $E['sch']['ajouts'][$id] = $h + $E['sch']['ajouts'][$id]; } else { $E['sch']['modifs'][$id] = $h; }
+            }
+            $r = [200, ['success' => true]];
+        }
+        $E['ecrit'][] = [$m, $chem, $b ?: null];
+        bancPstEtat($E);
+        return $r;
+    }
+    if ($m === 'PUT' && preg_match('#^/employees/(\d+)/workstations$#', $chem, $x)) {
+        if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
+        $e = (int) $x[1];
+        if (!isset($E['emp'][$e])) { return [404, ['status' => 'error', 'description' => 'EMPLOYEE_NOT_FOUND']]; }
+        $ids = is_array($b) && is_array($b['workstation_ids'] ?? null) ? array_map('intval', $b['workstation_ids']) : null;
+        if ($ids === null || array_diff($ids, array_map('intval', array_keys($E['ws']))) !== []) { return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR']]; }
+        $E['emp'][$e]['workstations'] = array_map(static fn ($w) => ['id' => $w, 'name' => $E['ws'][$w]['name'] ?? ''], $ids);
+        $E['ecrit'][] = ['PUT', $chem, $b];
+        bancPstEtat($E);
+        return [200, ['success' => true]];
     }
     if ($m === 'GET' && $chem === '/shops/3/employees/evaluation-summary') {
         $S = [];
@@ -247,6 +297,10 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
                 $f = bancPstE164((string) $b['phone'], (string) ($b['phone_country'] ?? ''));
                 foreach ($E['emp'] as $o) { if ($o['id'] !== $e['id'] && $f !== null && ($o['phone_e164'] ?? null) === $f) { return [409, ['success' => false, 'error' => 'PHONE_ALREADY_EXISTS']]; } }
                 $E['emp'][$e['id']]['phone'] = (string) $b['phone']; $E['emp'][$e['id']]['phone_country'] = (string) ($b['phone_country'] ?? ''); $E['emp'][$e['id']]['phone_e164'] = $f;
+            }
+            // Les champs de la fiche (04/12/2026) : repris tels quels, comme TF Buddy.
+            foreach (['name', 'surname', 'display_name', 'lang_code', 'employment_type', 'franchise_role', 'money_per_hour'] as $k) {
+                if (is_array($b) && array_key_exists($k, $b)) { $E['emp'][$e['id']][$k] = $b[$k]; }
             }
             $E['ecrit'][] = ['PATCH', $chem, $b];
             bancPstEtat($E);
