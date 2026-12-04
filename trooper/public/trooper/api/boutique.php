@@ -7,6 +7,12 @@
 //         propositions, nouvelle}, contexte {regles, modeles, catalogue, prevus, recents}}
 //   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage
 //   POST {op: ecoute, client, boutique, audio, type} → {texte}
+// Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
+//   POST {op: budget, client, boutique}                       → {budget}
+//   POST {op: pub_budgets, client, boutique, jours_max}       → {options [{n, nom, montre, reel, jours, rayon}], conseil, budget}
+//   POST {op: pub_engager, client, boutique, ref, montre, libelle} → {reel, budget} ; 402 si le budget ne la couvre pas
+//   POST {op: pub_liberer, client, boutique, ref}             → {rendu, budget}
+//   POST {op: conso, client, boutique, ref, modele, usage}    → {budget} (la rédaction de « Avec Trooper »)
 // L'équipe d'une boutique (04/12/2026, src/equipe_boutique.php), appelée par le dashboard du magasin :
 //   POST {op: equipe, client, boutique {id, nom, autres}} → {agents: [{id, nom, portee, humeur, phrase, portrait, questions}]}
 //   POST {op: concerne, client, question}         → {agent} : le poste que la question regarde
@@ -27,7 +33,12 @@ try {
         'ecoute' => tr_btq_ecoute($in),
         'equipe' => tr_eqb_equipe($in),
         'concerne' => tr_eqb_concerne($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe ou concerne'),
+        'budget' => tr_btq_budget_op($in),
+        'pub_budgets' => tr_btq_pub_budgets($in),
+        'pub_engager' => tr_btq_pub_engager($in),
+        'pub_liberer' => tr_btq_pub_liberer($in),
+        'conso' => tr_btq_conso($in),
+        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe, concerne, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

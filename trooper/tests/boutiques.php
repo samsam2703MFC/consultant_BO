@@ -79,7 +79,7 @@ ok('Corbais : la jauge du community manager (0 post sur 3, 1 à traiter) le met 
 ok('son portrait H4 (SVG du poste MET-26) et son ton', str_starts_with((string) ($j['portrait'] ?? ''), '<svg') || str_contains(substr((string) ($j['portrait'] ?? ''), 0, 300), '<svg')
     && str_contains((string) ($j['humeur']['ton'] ?? ''), 'Préoccupé'), substr((string) ($j['portrait'] ?? ''), 0, 80));
 ok('sa phrase d\'accueil dit la semaine, dans le ton « on rattrape »', str_contains((string) ($j['phrase'] ?? ''), 'Zéro post sur 3 cette semaine à Corbais') && str_contains((string) $j['phrase'], 'On rattrape'), (string) ($j['phrase'] ?? ''));
-ok('le budget du mois montré : 100 €, rien de dépensé, la voix ouverte', ($j['budget']['budget'] ?? 0) == 100 && ($j['budget']['depense'] ?? -1) == 0 && ($j['budget']['epuise'] ?? true) === false
+ok('le budget du mois montré : 500 €, rien de dépensé, la voix ouverte', ($j['budget']['budget'] ?? 0) == 500 && ($j['budget']['depense'] ?? -1) == 0 && ($j['budget']['epuise'] ?? true) === false
     && !isset($j['budget']['coef']) && !isset($j['budget']['reel_budget']) && ($j['voix'] ?? false) === true, json_encode($j['budget'] ?? null));
 [, $jh] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => ['id' => '4', 'nom' => 'Halle', 'ville' => 'Halle'], 'semaine' => ['posts' => 3, 'quota' => 3]]);
 ok('Halle (3 posts sur 3, rien à traiter) : H1, enthousiaste', ($jh['humeur']['n'] ?? 0) === 1 && str_contains((string) ($jh['phrase'] ?? ''), 'Belle semaine'), json_encode($jh['humeur'] ?? $jh, JSON_UNESCAPED_UNICODE));
@@ -136,7 +136,7 @@ ok('la dictée du gérant (Scribe)', $c === 200 && ($t['texte'] ?? '') !== '', j
 
 echo "Le budget du mois (montré, coefficient)\n";
 $b = tr_btq_budget('atelier-by', '2', true);
-ok('montré = coût réel × 2 ; le réel au plus 50 €', abs($b['depense'] - round($b['reel_depense'] * 2, 2)) < 0.02 && $b['reel_budget'] == 50.0 && $b['coef'] == 2.0, json_encode($b));
+ok('montré = coût réel × 5 ; 500 montrés, le réel au plus 100 €', abs($b['depense'] - round($b['reel_depense'] * 5, 2)) < 0.06 && $b['budget'] == 500.0 && $b['reel_budget'] == 100.0 && $b['coef'] == 5.0, json_encode($b));
 tr_reglage_ecrire('boutique.budget_mois', '0.02');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'proposer', 'jours' => [$j1]]]);
@@ -146,10 +146,53 @@ ok('l\'écran le voit : jauge pleine, phrase « épuisé »', ($j['budget']['epu
 ok('les autres boutiques gardent le leur (compté par boutique)', tr_btq_budget('atelier-by', '4')['depense'] == 0.0);
 tr_reglage_ecrire('boutique.budget_mois.autre-client', '300');
 ok('un réglage par client possible (socle multi-clients)', tr_btq_reglages('autre-client')['affiche'] == 300.0 && tr_btq_reglages('atelier-by')['affiche'] == 0.02);
-tr_reglage_ecrire('boutique.budget_mois', '100');
+tr_reglage_ecrire('boutique.budget_mois', null);
 ok('les phrases gardées (btq.*) ne vont pas à la page des réglages', !array_filter(array_keys(tr_reglages_publics()), fn($k) => str_starts_with((string) $k, 'btq.')));
 $liste = tr_btq_budgets_du_mois();
 ok('le back office voit chaque boutique du mois, coût réel et montré', count($liste) >= 1 && ($liste[0]['boutique'] ?? '') === '2' && isset($liste[0]['reel_depense'], $liste[0]['coef']), json_encode($liste));
+
+// En production, l'ancien défaut (100 montrés, coefficient 2) a pu être enregistré depuis le back office : il passe à 500 / 5
+// à la mise à jour du schéma ; un montant choisi à la main reste.
+tr_reglage_ecrire('schema.version', '9'); tr_reglage_ecrire('boutique.budget_mois', '100'); tr_reglage_ecrire('boutique.coef', '2');
+tr_schema_a_jour(tr_pdo());
+$rg = tr_btq_reglages('atelier-by');
+tr_reglage_ecrire('schema.version', '9'); tr_reglage_ecrire('boutique.budget_mois', '150'); tr_reglage_ecrire('boutique.coef', '2');
+tr_schema_a_jour(tr_pdo());
+$rg2 = tr_btq_reglages('atelier-by');
+tr_reglage_ecrire('boutique.budget_mois', null); tr_reglage_ecrire('boutique.coef', null);
+ok('mise à jour : l\'ancien défaut enregistré passe à 500 / 5, un montant choisi reste', $rg['affiche'] == 500.0 && $rg['coef'] == 5.0 && $rg2['affiche'] == 150.0 && $rg2['coef'] == 2.0, json_encode([$rg, $rg2]));
+
+echo "La pub des posts et la rédaction de « Avec Trooper » (même budget)\n";
+$halle = ['id' => '7', 'nom' => 'Halle', 'ville' => 'Halle'];
+$reste = 100.0; $sem = $reste / max(1, (int) ceil(((int) date('t') - (int) date('j') + 1) / 7));
+[$c, $pb] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 5]);
+$o = array_column($pb['options'] ?? [], null, 'n');
+$m2 = floor($sem * 0.5 * 5 / 5) * 5; $m3 = floor($sem * 5 / 5) * 5;
+ok('trois budgets calculés : sans pub, la moitié d\'une semaine du reste, la semaine ; arrondis à 5 €, réel = montré ÷ 5', $c === 200
+    && ($o[1]['montre'] ?? -1) == 0 && ($o[2]['montre'] ?? 0) == $m2 && ($o[3]['montre'] ?? 0) == $m3 && ($o[2]['reel'] ?? 0) == round($m2 / 5, 2)
+    && ($o[2]['jours'] ?? 0) === 3 && ($o[3]['jours'] ?? 0) === 5 && ($o[2]['rayon'] ?? 0) === 8 && ($o[3]['rayon'] ?? 0) === 15 && ($pb['conseil'] ?? 0) === 2, json_encode($pb, JSON_UNESCAPED_UNICODE));
+[$c, $e1] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => $m2, 'libelle' => 'Pub · Bûche Chocolat']);
+ok('la pub engagée compte dans le budget du mois (montré)', $c === 200 && ($e1['reel'] ?? 0) == round($m2 / 5, 2) && abs(($e1['budget']['depense'] ?? 0) - $m2) < 0.01, json_encode($e1, JSON_UNESCAPED_UNICODE));
+[$c, $e2] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => $m2]);
+ok('la même référence ne se paie pas deux fois', $c === 200 && !empty($e2['deja']) && abs(($e2['budget']['depense'] ?? 0) - $m2) < 0.01);
+[$c, $e3] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-2', 'montre' => 600]);
+ok('au-delà de ce qui reste : 402, en mots', $c === 402 && str_contains((string) ($e3['erreur'] ?? ''), 'budget du mois'), json_encode($e3, JSON_UNESCAPED_UNICODE));
+[$c, $pb2] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 1]);
+ok('les jours suivent la fin de la promotion ; le reste diminue', $c === 200 && array_sum(array_column(array_slice($pb2['options'], 1), 'jours')) === count($pb2['options']) - 1
+    && ($pb2['options'][1]['montre'] ?? 0) <= $m2, json_encode($pb2, JSON_UNESCAPED_UNICODE));
+[$c, $cs] = btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'tr-textes-1', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
+$apres = (float) ($cs['budget']['depense'] ?? 0);
+btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'tr-textes-1', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
+ok('les textes de « Avec Trooper » comptent aussi (au prix de Troop, une fois par appel)', $c === 200 && $apres > $m2 && abs(tr_btq_budget('atelier-by', '7')['depense'] - $apres) < 0.01, json_encode($cs));
+[$c, $l] = btq(['op' => 'pub_liberer', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1']);
+ok('une pub qui ne part pas est rendue au budget', $c === 200 && !empty($l['rendu']) && abs(($l['budget']['depense'] ?? 0) - ($apres - $m2)) < 0.02, json_encode($l));
+$bo = array_values(array_filter(tr_btq_budgets_du_mois(), fn($x) => $x['boutique'] === '7'))[0] ?? [];
+ok('le back office voit la boutique qui n\'a fait que de la pub, pub et rédaction à part', ($bo['nom'] ?? '') === 'Halle' && ($bo['reel_pub'] ?? -1) == 0.0 && ($bo['reel_ia'] ?? 0) > 0, json_encode($bo));
+[, $e4] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-3', 'montre' => 495]);
+[$c, $pb3] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 7]);
+ok('budget presque vide : seulement « sans pub », conseillé', $c === 200 && count($pb3['options'] ?? []) === 1 && ($pb3['conseil'] ?? 0) === 1, json_encode([$e4, $pb3], JSON_UNESCAPED_UNICODE));
+[$c, $bud] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $halle]);
+ok('le budget se lit seul, montré (jamais le coefficient)', $c === 200 && isset($bud['budget']['depense']) && !isset($bud['budget']['coef']) && !isset($bud['budget']['reel_depense']));
 
 // Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la
 // lecture des clés (erpCle, shared/src/erp_cles.php) doit être chargée par tr_social_jeton lui-même (en ligne le

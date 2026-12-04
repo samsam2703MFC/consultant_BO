@@ -80,6 +80,8 @@
     "QC_ROUND_LOTS_OPEN": "Sacs sans scan ({count}) : scannez-les ou envoyez le manque au groupe avant d’enregistrer.",
     "QC_ROUND_NO_MISSING_LOTS": "Tous les sacs de ce lot sont scannés.",
     "QC_ROUND_REFUSED": "{message}",
+    "RECIPE_INSTRUCTION_RIGHT": "Enregistrement des instructions : réservé aux postes ayant le droit « Instructions des recettes » (ex. responsable de production, qualité).",
+    "RECIPE_INSTRUCTION_REFUSED": "{detail}",
     "QC_TRACE_UNKNOWN_CODE": "Aucun lot ni carton trouvé pour le code {code}.",
     "QC_HOLD_NO_PRODUCT": "Ce lot (semi-fini) ne se bloque que par le lot de produit qui l’utilise.",
     "QC_HOLD_RELEASED": "Ce lot est déjà libéré.",
@@ -452,6 +454,9 @@
     "lot_number": "numéro de lot",
     "best_before": "date limite",
     "photo": "photo",
+    "minutes": "durée (min)",
+    "caption": "légende de la photo",
+    "reason_code": "raison",
     "ocr_text": "texte OCR",
     "cancelled": "annulé",
     "day": "jour",
@@ -628,6 +633,7 @@
     "chill": "mesure de refroidissement",
     "help": "appel",
     "photo": "photo",
+    "recipe": "recette",
     "cold_place": "lieu de la tournée des chambres froides"
   },
   "documents": {

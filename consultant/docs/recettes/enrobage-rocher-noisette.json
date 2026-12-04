@@ -1,0 +1,156 @@
+{
+  "version": "2026-12-04",
+  "source": "Recette donnée par Sam le 04/12/2026 : la sous-recette « Ganache Noisette » (n° 632) devient l'« Enrobage Rocher-Noisette ». Les matières absentes de TF Buddy sont créées sur le modèle de la n° 503 (catégorie, origine) ; leur prix d'achat se donne au lancement (champ « prix »), il n'est pas dans ce fichier.",
+  "sous_recette": {
+    "id": 632,
+    "nom_actuel": "Ganache Noisette",
+    "nom": "Enrobage Rocher-Noisette",
+    "rendement": 1040
+  },
+  "matieres": [
+    {
+      "cle": "c811",
+      "libelle": "Callets chocolat 811",
+      "quantite": 300,
+      "id": 502,
+      "nom": "Chocolat Callebaut 811"
+    },
+    {
+      "cle": "c823",
+      "libelle": "Callets chocolat 823",
+      "quantite": 300,
+      "cherche": [
+        [
+          "823"
+        ]
+      ],
+      "indices": [
+        "callebaut",
+        "callet",
+        "chocolat"
+      ],
+      "creer": {
+        "nom": "Chocolat Callebaut 823",
+        "comme": 503,
+        "tva": 6,
+        "allergenes": [
+          "milk",
+          [
+            "soy",
+            "soya",
+            "soja",
+            "soybeans",
+            "soybean"
+          ]
+        ]
+      }
+    },
+    {
+      "cle": "huile",
+      "libelle": "Huile de pépins de raisin",
+      "quantite": 120,
+      "cherche": [
+        [
+          "pepin",
+          "raisin"
+        ]
+      ],
+      "indices": [
+        "huile"
+      ],
+      "creer": {
+        "nom": "Huile de pépins de raisin",
+        "comme": 503,
+        "tva": 6,
+        "allergenes": []
+      }
+    },
+    {
+      "cle": "pate",
+      "libelle": "Pâte de noisette (Agronuts)",
+      "quantite": 80,
+      "cherche": [
+        [
+          "pate",
+          "noisette"
+        ],
+        [
+          "agronuts"
+        ],
+        [
+          "pure",
+          "noisette"
+        ]
+      ],
+      "sauf": [
+        "tartiner"
+      ],
+      "indices": [
+        "noisette",
+        "praline"
+      ],
+      "creer": {
+        "nom": "Pâte de noisette (Agronuts)",
+        "comme": 503,
+        "tva": 6,
+        "allergenes": [
+          "nuts"
+        ]
+      }
+    },
+    {
+      "cle": "noisettes",
+      "libelle": "Noisettes torréfiées concassées fin",
+      "quantite": 240,
+      "cherche": [
+        [
+          "noisette",
+          "concass"
+        ],
+        [
+          "noisette",
+          "torref"
+        ],
+        [
+          "noisette",
+          "hach"
+        ],
+        [
+          "noisette",
+          "grill"
+        ]
+      ],
+      "sauf": [
+        "bresilienne",
+        "pate",
+        "agronuts",
+        "praline"
+      ],
+      "indices": [
+        "noisette"
+      ],
+      "creer": {
+        "nom": "Noisettes torréfiées concassées",
+        "comme": 503,
+        "tva": 6,
+        "allergenes": [
+          "nuts"
+        ]
+      }
+    }
+  ],
+  "etapes": [
+    "Torréfier les noisettes au four.",
+    "Faire fondre les chocolats.",
+    "Ajouter l'huile, puis la pâte de noisette, sans incorporer d'air.",
+    "Ajouter les noisettes FROIDES.",
+    "Laisser redescendre en température à 32 °C.",
+    "Napper à la louche."
+  ],
+  "recettes": [
+    {
+      "id": 631,
+      "nom": "Réveillon – Chocolat & Praliné"
+    }
+  ]
+}

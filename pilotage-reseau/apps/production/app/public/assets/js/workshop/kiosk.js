@@ -2233,7 +2233,8 @@
         document.body.appendChild(box);
     }
 
-    async function renderRecipe(id, component) {
+    // [465] stay : retour depuis l'instruction (sans la rouvrir d'elle-même).
+    async function renderRecipe(id, component, stay) {
         longIdle = true;
         resetIdle();
         let r;
@@ -2270,6 +2271,7 @@
                     <div class="kiosk-row kiosk-rec-presets" data-presets>${presets.map(p => `<button type="button" class="kiosk-btn" data-f="${p.f}">${esc(p.label)}</button>`).join('')}
                         <label class="kiosk-rec-custom">${esc(customLabel)}<input data-custom inputmode="decimal"></label></div>
                     <p class="kiosk-status" data-rec-for></p></div></section>
+            <div data-instr></div>
             ${media.steps.length ? `<section class="kiosk-card"><h2>${icon('camera')} ${esc(t('rec_steps_photos'))}</h2><div class="kiosk-rec-stepgrid">${media.steps.map(st =>
                 `<figure class="kiosk-rec-step">${st.src ? `<img src="${st.src}" alt="" data-zoom>` : `<div class="kiosk-rec-step-empty">${icon('image')}</div>`}
                     <figcaption><span class="kiosk-rec-stepno">${st.no}</span><span>${esc(st.text)}</span></figcaption></figure>`).join('')}</div></section>` : ''}
@@ -2297,6 +2299,9 @@
         });
         mark();
         draw();
+        // [465] Instrukcja receptury (kiosk-instruction.js) : krok po kroku (wersja zatwierdzona), « Nagraj instrukcję ».
+        if (window.tfbKioskInstruction && r.tree) window.tfbKioskInstruction.mount(el.querySelector('[data-instr]'), instrKit, {recipeId: r.tree.recipe_id,
+            forLabel: () => (el.querySelector('[data-rec-for]') || {}).textContent || '', back: () => renderRecipe(id, component, true), auto: !stay});
     }
 
     // --- Nowe produkty : rozwój od pomysłu do wprowadzenia. Test (zdjęcia, ilość, wynik, co zmienić) i receptura
@@ -2903,6 +2908,7 @@
     let scanning = null; // {stream, timer, card}
 
     function stopScan() {
+        if (window.tfbKioskInstruction) window.tfbKioskInstruction.stop(); // [465] kamera « Nagraj instrukcję »
         if (!scanning) return;
         const s = scanning;
         scanning = null;
@@ -3057,6 +3063,8 @@
         resetIdle, logout, openTab, renderHome, renderBatch: (id) => renderBatch(id),
         setLongIdle: (v) => { longIdle = !!v; resetIdle(); },
     };
+    // [465] Instrukcje receptur (kiosk-instruction.js) : mêmes outils.
+    const instrKit = {el, root, api, esc, icon, toast, resetIdle, lang: () => lang, session: () => session};
     // Stockage « persistant » : le navigateur ne l'efface plus de lui-même (manque de place, inactivité).
     function persist() {
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* non pris en charge */ }

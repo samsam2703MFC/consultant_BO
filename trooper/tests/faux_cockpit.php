@@ -19,6 +19,20 @@ if ($chemin === '/formation/api/cockpit/formation/sop/tablette/appareil') {
         ? ['ouvert' => true, 'magasin' => ['id' => 7, 'nom' => 'Halle', 'shop' => '12'], 'autreShop' => false] : ['ouvert' => false, 'prechoix' => null]);
     exit;
 }
+// Le relais des recettes (GET /verification/recettes/source?chemin=, consultant/src/verification.php) : les trois lectures
+// du panel qui font la recette d'un produit, lues avec le compte du cockpit ; tout autre chemin : 400.
+if ($chemin === '/consulant_bo/api/cockpit/verification/recettes/source') {
+    $c = (string) ($_GET['chemin'] ?? '');
+    if ($c === '/shops/12/products/available') { echo json_encode(['chemin' => $c, 'data' => [
+        ['id' => 3000001, 'name' => 'Tarte aux pommes', 'base_name' => 'Tarte aux pommes', 'category_name' => 'Tartes', 'id_recipe' => 300, 'is_active' => 1, 'grouped_allergens' => 'Céréales contenant du gluten']]]); exit; }
+    if ($c === '/shops/14/products/available') { echo json_encode(['chemin' => $c, 'data' => []]); exit; }
+    if ($c === '/shops/12/recipes/300/cost') { echo json_encode(['chemin' => $c, 'data' => ['id' => 300, 'name' => 'Tarte aux pommes', 'yield_quantity' => '8.00', 'cost_net' => 12.0, 'cost_complete' => true,
+        'allergens' => ['cereals_gluten'], 'elements' => [['material_id' => 10, 'name' => 'Pâte brisée', 'type' => 'ingredient', 'required_quantity' => 500, 'unit_name' => 'g'],
+            ['material_id' => 11, 'name' => 'Pommes Jonagold', 'type' => 'ingredient', 'required_quantity' => 1200, 'unit_name' => 'g']]]]); exit; }
+    if ($c === '/recipes/300') { echo json_encode(['chemin' => $c, 'data' => ['id' => 300, 'name' => 'Tarte aux pommes', 'preparation_steps' => [['step_number' => 1, 'step_description' => 'Foncer le moule.']]]]); exit; }
+    http_response_code(preg_match('#^/(shops/\d+/(products/available|recipes/\d+/cost)|recipes/\d+)$#', $c) ? 502 : 400);
+    echo json_encode(['error' => 'chemin non permis ou illisible']); exit;
+}
 // Le résultat de la semaine (objectif du jour, réalisé) : 870 € sur 1 000 € aujourd'hui.
 if ($chemin === '/consulant_bo/api/cockpit/exploitation/periode') {
     echo json_encode(['reseau' => ['jours' => [['date' => date('Y-m-d', strtotime('-1 day')), 'objectif' => 900, 'ca' => 950, 'passe' => true, 'aujourdhui' => false],
