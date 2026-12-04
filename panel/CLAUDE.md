@@ -531,7 +531,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
   MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
   boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
-  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **« Prépare, vous validez » par défaut** depuis le 04/12/2026 (Sam : « allume le Spécialiste vente dans les
+  dashboards franchisés » ; `oaAllumerParDefaut` : un magasin qui n'a jamais choisi, sa boîte reliée, à l'horloge ou à
+  l'ouverture de ses offres ; « Éteint » choisi reste éteint ; maquette `docs/maquettes/offres-agent-allume`) ; seules les
   relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
   l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
   jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.

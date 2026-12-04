@@ -134,10 +134,8 @@ textarea.of-in { resize: vertical; line-height: 1.45; }
 /* La marge de l'offre (15/11/2026) : prix HT, coût matière, marge brute ; couleurs de « Recette & marge ». */
 .of-marge-p { padding: 12px 16px 0; }
 .of-form .of-marge { margin-top: 14px; }
-.of-marge { border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: 10px; padding: 10px 14px 10px; background: #fff; }
-.of-marge--ok { border-left-color: var(--green); }
-.of-marge--att { border-left-color: var(--prize); }
-.of-marge--ko { border-left-color: var(--stop); }
+/* Jamais de bande de couleur sur le bord d'une vignette (04/12/2026, Sam) : l'état de la marge est dit par sa ligne d'en-tête. */
+.of-marge { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 10px; background: #fff; }
 .of-marge-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .of-marge-h .of-eyebrow { margin: 0; }
 .of-marge-z { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted-2); }

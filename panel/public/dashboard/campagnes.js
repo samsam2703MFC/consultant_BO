@@ -303,7 +303,7 @@
       const nom = f ? dire(f, k, ed.refs) : k;
       return `<figure class="cpg-visuel" style="border-color:${coul('color_primary_hex')}"><img src="${esc(b.image_url)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.visibility='hidden'"
         style="aspect-ratio:${t[0]}/${t[1]};object-fit:${b.image_fit === 'contain' ? 'contain' : 'cover'};object-position:50% ${Math.max(0, Math.min(100, Number(b.focal_point_y) || 50))}%;background:${coul('color_secondary_hex')}">
-        <figcaption style="color:${coul('color_ink_hex')};border-top-color:${coul('color_accent_hex')}">${esc(nom)} · ${t[0]} × ${t[1]}</figcaption></figure>`;
+        <figcaption style="color:${coul('color_ink_hex')}">${esc(nom)} · ${t[0]} × ${t[1]}</figcaption></figure>`;
     }).join('')}</div></div>`;
   }
   function etapeCorps(st, e) {
