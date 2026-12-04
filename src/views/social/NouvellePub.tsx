@@ -159,7 +159,8 @@ export default function NouvellePub(P: NouvellePubProps) {
   const [publics, setPublics] = useState<PublicPub[]>([])
   const [avances, setAvances] = useState(false)
   const [creeId, setCreeId] = useState<string | null>(null)
-  const pret = useRef(!P.reprendreBrouillon)
+  /** Le brouillon enregistré est lu (ou il n'y avait rien à lire) : l'enregistrement au fil de la saisie peut commencer. */
+  const [pret, setPret] = useState(!P.reprendreBrouillon)
   const corps = useRef<HTMLDivElement>(null)
   // Une nouvelle étape s'ouvre en haut.
   useEffect(() => {
@@ -212,7 +213,7 @@ export default function NouvellePub(P: NouvellePubProps) {
       })
       .catch(() => {})
       .finally(() => {
-        pret.current = true
+        if (vivant) setPret(true)
       })
     return () => {
       vivant = false
@@ -220,7 +221,7 @@ export default function NouvellePub(P: NouvellePubProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
-    if (!pret.current || creeId) return
+    if (!pret || creeId) return
     const t = window.setTimeout(() => {
       setEnregistrement('encours')
       ecrireBrouillonPub(w, etape)
@@ -231,7 +232,12 @@ export default function NouvellePub(P: NouvellePubProps) {
         .catch(() => setEnregistrement('erreur'))
     }, 900)
     return () => window.clearTimeout(t)
-  }, [w, etape, creeId])
+  }, [w, etape, creeId, pret])
+  /** « Quitter » : le brouillon est enregistré tel quel, sans attendre. */
+  const quitter = () => {
+    if (pret && !creeId) ecrireBrouillonPub(w, etape).catch(() => {})
+    P.onQuitter()
+  }
 
   // ---- Liens et UTM de chaque boutique, tels que le serveur les enverra ----
   const cleLiens = JSON.stringify([w.shops, w.lienMode, w.lienProduit, w.link, w.utmAuto, w.urlTags, w.campaign])
@@ -355,7 +361,14 @@ export default function NouvellePub(P: NouvellePubProps) {
     setEtape(n)
     setErr('')
   }
+  const nomPropose = `${camp ? `${camp.name} · ` : ''}${but.court.toLowerCase()} · ${MOIS_COURT[d2(w.start).getMonth()]} ${d2(w.start).getFullYear()}`
   const suivant = () => {
+    // Sans nom saisi, la pub prend le nom proposé (affiché dans le champ).
+    if (etape === 1 && !w.adName.trim()) {
+      W({ adName: nomPropose, name: nomPropose })
+      aller(2)
+      return
+    }
     const e = bloquant(etape)
     if (e) {
       setErr(e)
@@ -455,7 +468,7 @@ export default function NouvellePub(P: NouvellePubProps) {
             >
               Mode avancé
             </button>
-            <button type="button" className="btn" onClick={P.onQuitter}>
+            <button type="button" className="btn" onClick={quitter} title="Le brouillon reste enregistré : il vous attend à la prochaine « Nouvelle publicité ».">
               Quitter
             </button>
           </>
@@ -574,24 +587,10 @@ export default function NouvellePub(P: NouvellePubProps) {
                 </label>
                 <label className="npub__champ">
                   <span>Nom de la pub</span>
-                  <input
-                    type="text"
-                    value={w.adName}
-                    placeholder={`${camp ? `${camp.name} · ` : ''}${but.court.toLowerCase()} · ${MOIS_COURT[d2(w.start).getMonth()]} ${d2(w.start).getFullYear()}`}
-                    onChange={(e) => W({ adName: e.target.value, name: e.target.value })}
-                  />
-                  {!w.adName ? (
-                    <button
-                      type="button"
-                      className="npub__lien"
-                      onClick={() => {
-                        const n = `${camp ? `${camp.name} · ` : ''}${but.court.toLowerCase()} · ${MOIS_COURT[d2(w.start).getMonth()]} ${d2(w.start).getFullYear()}`
-                        W({ adName: n, name: n })
-                      }}
-                    >
-                      Reprendre le nom proposé
-                    </button>
-                  ) : null}
+                  <span className="npub__inp">
+                    <input type="text" value={w.adName} placeholder={nomPropose} onChange={(e) => W({ adName: e.target.value, name: e.target.value })} />
+                    {!w.adName ? <span className="npub__petit">proposé</span> : null}
+                  </span>
                 </label>
               </section>
               <RepartirDe ads={ads} TODAY={P.TODAY} w={w} setW={(x) => setWBrut(x)} />
