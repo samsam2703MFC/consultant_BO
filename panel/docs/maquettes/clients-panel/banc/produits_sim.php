@@ -120,6 +120,15 @@ function bancPdtControles(array $p, array $E): array
     return [$C, array_values(array_map(static fn ($c) => $c['code'], array_filter($C, static fn ($c) => !$c['passed'])))];
 }
 
+/** La requête d'un fichier demandé : banc.php ne passe que le chemin, elle se lit dans l'appel de PanelApi::binaire. */
+function bancPdtRequete(): array
+{
+    foreach (debug_backtrace(0, 8) as $f) {
+        if (($f['function'] ?? '') === 'binaire' && is_string($f['args'][0] ?? null)) { parse_str((string) parse_url($f['args'][0], PHP_URL_QUERY), $Q); return $Q; }
+    }
+    return [];
+}
+
 function bancPdtBinaire(string $chem, bool $magasin): ?array
 {
     if (preg_match('#^/panel/shops/3/inventory/movements/export$#', $chem)) {
@@ -128,7 +137,15 @@ function bancPdtBinaire(string $chem, bool $magasin): ?array
     }
     // Lot 4 : la fiche technique d'une sous-recette (FICTIVE).
     if (preg_match('#^/subrecipes/\d+/technical-sheet$#', $chem)) { return [200, bancAchPdf('Banc TF Buddy : fiche technique ' . $chem), 'application/pdf']; }
-    if (!preg_match('#^/shops/3/(products/price-list/document|product-availability-periods/\d+/products/document|products/waste-evidence/(general|full)/pdf)$#', $chem)) { return null; }
+    // La liste des prix : TF Buddy rend 404 sans catégorie (`category_ids=` vide ; vu en ligne le 04/12/2026, magasins 2, 3
+    // et 4, FR, NL, IT, PL, sans date). Le PDF du banc dit combien de catégories sont arrivées.
+    if ($chem === '/shops/3/products/price-list/document') {
+        $Q = bancPdtRequete();
+        $n = count(array_filter(explode(',', (string) ($Q['category_ids'] ?? '')), static fn ($x) => (int) $x > 0));
+        if ($n === 0) { return [404, '{"status":"error","description":"NOT_FOUND"}', 'application/json']; }
+        return [200, bancAchPdf('Banc TF Buddy : liste des prix ' . ($Q['lang_code'] ?? '?') . ' ' . ($Q['type'] ?? '?') . ' ' . ($Q['date'] ?? 'sans date') . ' - ' . $n . ' categories'), 'application/pdf'];
+    }
+    if (!preg_match('#^/shops/3/(product-availability-periods/\d+/products/document|products/waste-evidence/(general|full)/pdf)$#', $chem)) { return null; }
     return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
 }
 
