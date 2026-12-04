@@ -1,7 +1,7 @@
 # La description du webshop au catalogue et au bon de commande — maquette
 
-**Statut : proposée le 04/12/2026, à valider.** Le code est écrit sur la branche `claude/affectionate-bohr-bll6k5` du
-dépôt `marketing` (Marketing v1.30), ni fusionné ni en ligne.
+**Statut : validée le 04/12/2026** (Sam : « ok valide, fais la PR et mets en ligne »). Le code : Marketing v1.30,
+samsam2703MFC/marketing#119.
 
 Demande du 04/12/2026 (Sam) : « réadapter le fichier catalogue avec les nouvelles infos, et les bons de commande, sur les
 champs information_1 et information_2 » — les fiches du webshop qu'une autre session écrit le même jour dans TF Buddy
