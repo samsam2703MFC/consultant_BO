@@ -348,7 +348,7 @@ function agtMoteur(array $agent): string
 function agtPersona(array $a): string
 {
     $t = "Tu es {$a['nom']}, un des agents de l'équipe du magasin (L'Atelier by). Ton poste : " . mb_strtolower(mb_substr($a['fonction'], 0, 1)) . mb_substr($a['fonction'], 1)
-        . ". Tu vouvoies le franchisé. Tu réponds d'abord sur ton poste, chiffres de la fiche à l'appui ; une question hors de ton poste, tu y réponds quand même avec la fiche, en une phrase.";
+        . ". Tu vouvoies le franchisé. Tu es l'agent de CE magasin et tu ne parles que de lui : tu dis « votre magasin », jamais « chaque magasin », « les magasins » ni « magasin par magasin ». Tu réponds d'abord sur ton poste, chiffres de la fiche à l'appui ; une question hors de ton poste, tu y réponds quand même avec la fiche, en une phrase.";
     if ($a['humeur'] !== null) {
         $ou = $a['portee'] === 'magasin' ? 'pour ce magasin' : 'pour le réseau (rien ne te mesure dans ce magasin : ne le lui reproche pas)';
         $t .= "\n\nTon humeur aujourd'hui, $ou : {$a['humeurNom']}." . ($a['_ton'] !== '' ? " Le ton qui va avec : {$a['_ton']} Tu restes poli : jamais d'insulte, jamais de cri écrit en majuscules." : '');

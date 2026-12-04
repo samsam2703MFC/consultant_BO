@@ -271,7 +271,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   du réseau (`portee` : `boutique` ou `reseau`), sa phrase, son portrait, et ses questions, la plus basse d'abord (valeur
   lue, normale, % de l'objectif, humeur, chemin lu) ; `concerne` : le poste qu'une question regarde (`tr_role_devine`).
   Lecture seule de la mesure gardée : ni mesure, ni cockpit, ni Claude à cette lecture ; jamais le nom ni le chiffre d'une
-  autre boutique dans la réponse. Tests : `php trooper/tests/equipe_boutique.php`.
+  autre boutique dans la réponse. **Dit à UN magasin** (04/12/2026, Sam : « il ne peut pas dire chaque magasin, il est agent
+  pour un magasin dans cette situation ») : aucun texte de la réponse (phrase, texte et question de chaque ligne, constat d'un
+  contrôle) ne dit « chaque magasin », « magasin par magasin » ni « par magasin », que le chiffre soit celui de la boutique ou
+  celui du réseau — `tr_eqb_libelle` (`TR_EQB_LIBELLES` : « Posts de la semaine », « Planning d'hier »),
+  `tr_eqb_indicateur_boutique` (l'objet ou l'attribut d'une question dont le sujet est « chaque magasin ») et le filet
+  `tr_eqb_une_boutique`, par lequel tout texte passe avant de partir (« le réseau » → « le magasin », « des franchisés » retiré
+  quand le chiffre est le sien). Les phrases du siège (`tr_humeur_phrase`) ne changent pas.
+  Tests : `php trooper/tests/equipe_boutique.php` (toutes les questions et tous les contrôles de départ y passent).
 - **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
   l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
   le coût est 50 », règles du modèle sans validation du réseau, la voix et l'écrit) : `src/boutiques.php` et l'entrée de
