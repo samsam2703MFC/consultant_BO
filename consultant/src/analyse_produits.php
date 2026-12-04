@@ -10,32 +10,26 @@ declare(strict_types=1);
  * /shops/{id}/statistics/sales/product-category-groups?date_from&date_to,
  * lue par TRANCHES : semaines pour 1-6 mois, mois pour 12 — le « graphique
  * fin » sans noyer l'API. Une tranche se garde (ceo_app_setting.apB…) : pour
- * de bon si elle a été lue AP_TRANCHE_SURE après sa fin, sinon une heure
+ * de bon si elle a été lue 7 jours après sa fin, sinon une heure
  * (apTrancheValable).
  */
 
-/**
- * Une tranche finie peut encore changer chez TF Buddy les jours qui suivent : une remise de facture, une correction
- * faite après coup (audit du 04/12/2026, bloquant 1 : Gosselies, le 03/12/2026, 3 137,30 € gardés contre 2 938,16 €
- * chez TF Buddy et au rapport du jour ; « Plateau mini sandwiches » 484,00 € gardés, 305,80 € relus). Elle ne se garde
- * pour de bon que lue au moins 7 jours après sa fin ; avant, elle se relit au plus toutes les heures.
- */
-const AP_TRANCHE_SURE = 7 * 86400;
-const AP_TRANCHE_RELUE = 3600;
+// La durée de vie d'une lecture de ventes gardée, la même pour tout le cockpit (ventesGardeValable).
+require_once __DIR__ . '/../../shared/src/ventes_garde.php';
 
 /**
- * La tranche gardée sert-elle encore ? Oui si elle a été lue AP_TRANCHE_SURE après la fin de `$au` (minuit qui le suit),
- * ou il y a moins d'une heure. La règle porte sur `quand`, l'heure de lecture gardée avec chaque tranche : celles gravées
- * avant elle (« close » dès le lendemain) sont relues une fois, puis gardées pour de bon ; rien à purger à la main.
+ * La tranche gardée sert-elle encore ? Une tranche finie peut encore changer chez TF Buddy les jours qui suivent : une
+ * remise de facture, une correction faite après coup (audit du 04/12/2026, bloquant 1 : Gosselies, le 03/12/2026,
+ * 3 137,30 € gardés contre 2 938,16 € chez TF Buddy et au rapport du jour ; « Plateau mini sandwiches » 484,00 € gardés,
+ * 305,80 € relus). Elle ne se garde pour de bon que lue VENTES_SURE (7 jours) au moins après la fin de `$au` (minuit qui
+ * le suit) ; avant, elle se relit au plus toutes les heures. La règle porte sur `quand`, l'heure de lecture gardée avec
+ * chaque tranche : celles gravées avant elle (« close » dès le lendemain) sont relues une fois, puis gardées pour de
+ * bon ; rien à purger à la main.
  */
 function apTrancheValable(mixed $cache, string $au, ?int $maintenant = null): bool
 {
     if (!is_array($cache) || !isset($cache['p']) || !is_array($cache['p'])) { return false; }
-    $maintenant ??= time();
-    $quand = (int) ($cache['quand'] ?? 0);
-    $fin = strtotime($au . ' 00:00:00 +1 day');
-    if ($fin !== false && $quand >= $fin + AP_TRANCHE_SURE) { return true; }
-    return $quand > $maintenant - AP_TRANCHE_RELUE;
+    return ventesGardeValable($cache['quand'] ?? 0, $au, VENTES_RELUE, $maintenant);
 }
 
 /** Les tranches de la période : [du, au, libellé], du plus ancien au plus récent. */

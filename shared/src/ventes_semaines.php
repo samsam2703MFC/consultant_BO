@@ -16,10 +16,16 @@
  *
  * Deux sources, dans cet ordre : le panel (margin-heatmap, mesuré par jour)
  * quand il a la période, la copie de caisse (`transaction`) sinon. Les mois
- * clos du panel se gravent (ceo_app_setting) : un an de réseau ne se relit
- * pas au panel à chaque ouverture. Un magasin trop jeune pour avoir un N-1 le
- * dit, il ne montre pas un zéro.
+ * clos du panel se gardent (ceo_app_setting) : un an de réseau ne se relit
+ * pas au panel à chaque ouverture. Pour de bon seulement s'ils ont été lus 7
+ * jours au moins après leur fin (TF Buddy corrige encore les jours qui
+ * suivent, audit du 04/12/2026 : ventesGardeValable) ; avant, au plus toutes
+ * les heures. Un magasin trop jeune pour avoir un N-1 le dit, il ne montre
+ * pas un zéro.
  */
+
+// La durée de vie d'une lecture de ventes gardée, la même pour tout le cockpit (ventesGardeValable).
+require_once __DIR__ . '/ventes_garde.php';
 
 /**
  * GET /ventes/semaines?shop=4&vue=semaine|mois|annee&date=YYYY-MM-DD&n=6 (2 à 13 semaines ou mois)[&articles=1][&pro=1] — avec
@@ -127,7 +133,9 @@ function vsArticlesLignes(string $sid, array $periodes, array $lignes, array $A)
 /**
  * Les pièces vendues de chaque fenêtre, magasin par magasin : `/consultant/shops/sales-kpis` (`products`, les produits
  * vendus — la même source que les articles par ticket de l'année), un appel par fenêtre pour tout le réseau. Une fenêtre
- * finie avant aujourd'hui se grave : lue un jour plus tard, elle est close. Rend ['du|au' => [magasin => pièces]].
+ * finie avant aujourd'hui se garde avec l'heure de sa lecture ({quand, p}) : pour de bon lue 7 jours après sa fin, au
+ * plus une heure avant (ventesGardeValable) ; une entrée de l'ancien format (les pièces seules, sans heure, gravées dès
+ * le lendemain) se relit une fois. Rend ['du|au' => [magasin => pièces]].
  */
 function vsArticles(array $fenetres): array
 {
@@ -136,7 +144,10 @@ function vsArticles(array $fenetres): array
     foreach ($fenetres as [$d1, $d2]) {
         $k = $d1 . '|' . $d2;
         if (isset($out[$k]) || isset($paths[$k])) { continue; }
-        if ($d2 < $auj) { $c = setting('vsA:' . $k); if (is_array($c) && $c !== []) { $out[$k] = $c; continue; } }
+        if ($d2 < $auj) {
+            $c = setting('vsA:' . $k);
+            if (is_array($c) && is_array($c['p'] ?? null) && $c['p'] !== [] && ventesGardeValable($c['quand'] ?? 0, $d2)) { $out[$k] = $c['p']; continue; }
+        }
         $paths[$k] = '/consultant/shops/sales-kpis?' . http_build_query(['date_from' => $d1, 'date_to' => $d2]);
     }
     if ($paths === []) { return $out; }
@@ -151,7 +162,7 @@ function vsArticles(array $fenetres): array
             if ($id > 0 && $pr !== null) { $par[(string) $id] = (int) round($pr); }
         }
         $out[$k] = $par;
-        if ($par !== [] && explode('|', $k)[1] < $auj && function_exists('svGrave')) { try { svGrave('vsA:' . $k, $par); } catch (Throwable $e) { /* sans cache */ } }
+        if ($par !== [] && explode('|', $k)[1] < $auj && function_exists('svGrave')) { try { svGrave('vsA:' . $k, ['quand' => time(), 'p' => $par]); } catch (Throwable $e) { /* sans cache */ } }
     }
     return $out;
 }
@@ -197,7 +208,8 @@ function vsComptoirPeriodes(int $sid, array $periodes, array $lignes, array $lu)
  * mêmes lectures que l'étendue « année » : une année lue porte aussi son N-1,
  * et la lecture s'arrête à la première année dont le N-1 est vide pour tous
  * les magasins — l'année d'avant n'a rien à montrer. Les mois clos du panel
- * sont gravés (vsPanelJours) : seul le mois en cours se relit.
+ * sont gardés (vsPanelJours) : seuls le mois en cours et un mois fini depuis
+ * moins de 7 jours (au plus toutes les heures) se relisent.
  *
  * Chaque mois porte ses jours vendus (`jours`) et ceux de son N-1 : l'écran
  * en tire la lecture « par jour ouvert », qui neutralise les fermetures. Le
@@ -272,8 +284,10 @@ function ep_ventes_evolution(): array
  *  - le relevé des tickets du panel (`svP{shop}:{jour}`, clé `b`, vpLu) — celui du dashboard et d'Analyse réseau ;
  *    il n'existe que depuis SV_DEBUT ; un jour du mois en cours qui n'est pas relevé se lit (vpJour, quelques listes) ;
  *  - la copie de caisse (`transaction` ⨝ `client.is_b2b`, comme la prime B2B) pour tout l'historique d'avant. Un mois
- *    clos que la copie couvre se grave brut, client par client (`vsPro{shop}:{AAAA-MM}`) : le filtre TVA s'applique à
- *    chaque lecture, une fiche complétée plus tard fait revenir ses tickets au pro.
+ *    clos que la copie couvre se garde brut, client par client (`vsPro{shop}:{AAAA-MM}`) : le filtre TVA s'applique à
+ *    chaque lecture, une fiche complétée plus tard fait revenir ses tickets au pro. Pour de bon s'il a été lu 7 jours
+ *    au moins après sa fin, au plus une heure avant (ventesGardeValable, la règle de toutes les ventes gardées) ; un
+ *    mois gravé sans heure (avant cette règle) se relit une fois.
  * Un jour qu'aucune des deux ne connaît n'est pas lu : il manque à `joursLus`, il ne compte pas pour zéro. */
 
 const VS_PRO_LISTES = 8;   // listes du panel lues au plus par magasin pour compléter le mois en cours
@@ -289,11 +303,14 @@ function vsProJours(int $sid, array $jours): array
     sort($jours);
     $auj = date('Y-m-d'); $moisC = substr($auj, 0, 7);
     $deb = defined('SV_DEBUT') ? SV_DEBUT : '9999-12-31';
-    // 1. La copie de caisse, mois par mois : gravée pour un mois clos, relue sinon (une lecture pour les mois à lire).
+    // 1. La copie de caisse, mois par mois : gardée pour un mois clos, relue sinon (une lecture pour les mois à lire).
     $brut = []; $aLire = [];
     foreach (array_unique(array_map(static fn ($j) => substr($j, 0, 7), $jours)) as $ym) {
         $c = $ym < $moisC ? setting('vsPro' . $sid . ':' . $ym) : null;
-        if (is_array($c) && isset($c['j']) && is_array($c['j'])) { foreach ($c['j'] as $j => $v) { $brut[(string) $j] = (array) $v; } continue; }
+        if (is_array($c) && isset($c['j']) && is_array($c['j']) && ventesGardeValable($c['quand'] ?? 0, date('Y-m-t', strtotime($ym . '-01')))) {
+            foreach ($c['j'] as $j => $v) { $brut[(string) $j] = (array) $v; }
+            continue;
+        }
         $aLire[] = $ym;
     }
     if ($aLire !== []) {
@@ -306,7 +323,7 @@ function vsProJours(int $sid, array $jours): array
                 foreach ($mois as $j => $v) { $brut[(string) $j] = $v; }
                 // Gravé seulement si la copie va au-delà du mois : un mois que la copie n'a pas fini reste à relire.
                 if ($ym < $moisC && $copieAu !== null && $copieAu > date('Y-m-t', strtotime($ym . '-01')) && function_exists('svGrave')) {
-                    try { svGrave('vsPro' . $sid . ':' . $ym, ['j' => $mois]); } catch (Throwable $e) { /* relu la prochaine fois */ }
+                    try { svGrave('vsPro' . $sid . ':' . $ym, ['quand' => time(), 'j' => $mois]); } catch (Throwable $e) { /* relu la prochaine fois */ }
                 }
             }
         }
@@ -511,7 +528,12 @@ function vsMagasin(int $sid, array $periodes, array $lu): array
 
 /**
  * Les jours du panel sur des fenêtres : [date => [ca, tickets]]. Chaque mois
- * civil touché se lit en une fois ; un mois clos se grave et ne se relit plus.
+ * civil touché se lit en une fois ; un mois clos se garde avec l'heure de sa
+ * lecture : pour de bon lu 7 jours après sa fin, au plus une heure avant
+ * (ventesGardeValable). Un mois gravé « clos » dès le lendemain, avant cette
+ * règle (audit du 04/12/2026), se relit une fois. La relecture reste bornée :
+ * en régime, le seul mois fini depuis moins de 7 jours, un appel par magasin
+ * et par heure au plus.
  */
 function vsPanelJours(int $sid, array $fenetres): array
 {
@@ -525,7 +547,10 @@ function vsPanelJours(int $sid, array $fenetres): array
     foreach (array_keys($mois) as $ym) {
         if ($ym < $moisC) {
             $c = setting('vsP' . $sid . ':' . $ym);
-            if (is_array($c) && isset($c['j'])) { foreach ($c['j'] as $j => $v) { $out[$j] = $v; } continue; }
+            if (is_array($c) && isset($c['j']) && is_array($c['j']) && ventesGardeValable($c['quand'] ?? 0, date('Y-m-t', strtotime($ym . '-01')))) {
+                foreach ($c['j'] as $j => $v) { $out[$j] = $v; }
+                continue;
+            }
         }
         $paths[$ym] = '/consultant/shops/' . $sid . '/margin-heatmap?' . http_build_query(['from' => $ym . '-01', 'to' => min(date('Y-m-t', strtotime($ym . '-01')), $auj)]);
     }
@@ -541,8 +566,9 @@ function vsPanelJours(int $sid, array $fenetres): array
             $jours[$j] = ['ca' => $ca, 'tickets' => (int) ($d['tickets'] ?? 0)];
             $out[$j] = $jours[$j];
         }
-        // Un mois clos se grave, même vide : un mois sans vente ne vaut pas
-        // une relecture par jour du réseau.
+        // Un mois clos se garde, même vide : un mois sans vente ne vaut pas
+        // une relecture par jour du réseau. L'heure de la lecture décide de
+        // sa durée (ventesGardeValable).
         if ($ym < $moisC && function_exists('svGrave')) { try { svGrave('vsP' . $sid . ':' . $ym, ['quand' => time(), 'j' => $jours]); } catch (Throwable $e) { /* sans cache */ } }
     }
     return $out;
