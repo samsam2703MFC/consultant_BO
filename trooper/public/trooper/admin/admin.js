@@ -88,6 +88,13 @@
           <label class="champ">Tout le réseau ensemble (€/jour, 0 = fermé)<input type="number" min="0" step="0.5" id="b-reseau" value="${esc(b.reseau)}"></label>
           <button class="btn fonce" id="b-ok">Enregistrer</button></div>
           <p class="aide" style="margin:10px 0 0">Par personne : le budget de son profil (section Accès), ou le sien (section Personnes). Il faut les deux : le sien et celui du réseau.</p></div>
+        <h2 style="margin-top:22px">Le Formateur des manuels</h2><p class="aide">Le Formateur répond aux magasins dans la Médiathèque et les manuels du catalogue de la Formation et dans le lecteur des vidéos du dashboard (connexion par l'ERP), et sur la tablette du magasin, onglet Manuel (la tablette elle-même, ouverte par le PIN du magasin), sur son budget à lui : le reste de Troop n'en est pas ouvert. Modèle : ${esc((b.formateur || {}).modele || '')}. Le PDG y parle sur son plafond.</p>
+        <div class="tuiles" style="margin-bottom:14px"><div class="tuile"><small class="aide">Le Formateur aujourd'hui (hors PDG)</small><div class="chiffre">${euros((b.formateur || {}).depense)} <small>sur ${euros((b.formateur || {}).reseau)}</small></div></div></div>
+        <div class="carte"><div class="ligne">
+          <label class="champ">Par personne (€/jour, 0 = fermé)<input type="number" min="0" step="0.1" id="b-fo-personne" value="${esc((b.formateur || {}).personne)}"></label>
+          <label class="champ">Par tablette de magasin (€/jour, 0 = fermé)<input type="number" min="0" step="0.1" id="b-fo-tablette" value="${esc((b.formateur || {}).tablette)}"></label>
+          <label class="champ">Tout le réseau ensemble, tablettes comprises (€/jour, 0 = fermé)<input type="number" min="0" step="0.5" id="b-fo-reseau" value="${esc((b.formateur || {}).reseau)}"></label>
+          <button class="btn fonce" id="b-fo-ok">Enregistrer</button></div></div>
         <h2 style="margin-top:22px">Community manager des boutiques</h2>
         <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (100 € montrés, coefficient 2 : 50 € au plus).</p>
         <div class="carte"><div class="ligne">
@@ -886,6 +893,7 @@
     if (section === 'personnes') c.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => tiroir(+b.dataset.edit); });
     if (section === 'budget') {
       $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
+      $('#b-fo-ok').onclick = () => enregistrer({ op: 'budget', formateur_personne: $('#b-fo-personne').value, formateur_tablette: $('#b-fo-tablette').value, formateur_reseau: $('#b-fo-reseau').value });
       $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value });
     }
     if (section === 'postes') $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');

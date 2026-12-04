@@ -313,7 +313,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
   `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
-  Tests : `php panel/bin/tests_documents.php`.
+  Tests : `php panel/bin/tests_documents.php`. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
+  fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
+  le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
+  serveur : `php panel/bin/tests_documents_police.php`.
 - **Bon de commande** (`public/dashboard/bon.js`, rail › Marketing, 29/11/2026, maquette `docs/maquettes/bon-de-commande`) :
   le bon de la boutique hors de tout catalogue — les produits cochés dans **tout son webshop** (Sam : « produit from
   webshop »), une ou deux langues, les jours et heures de retrait, délai, acompte, livraison, contact, mention ; logo de
@@ -345,6 +349,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
   bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
   ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
+  **Le Formateur de Trooper dans le lecteur** (04/12/2026, maquette `formation/docs/maquettes/formateur-trooper/suite`,
+  Sam : « ok valide, 1 oui ») : `tutos.js` monte le composant de Trooper (`../trooper/formateur/formateur.js`, chargé par
+  `index.html` avant lui) dans une colonne à droite de la vidéo (`.tu-scene`, `.tu-trf` ; la fenêtre passe de 1040 à
+  1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
+  ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
+  Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
 - **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
   `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
   `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP
@@ -509,4 +519,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sur la production en lecture seule) ; captures `code-*.png`. Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
+- **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
+  04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
+  réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
+  MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
+  boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
+  l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
+  jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.
+  Derrière le verrou de la boîte (sans elle, la bande le dit, pas de colonne Suivi). Une bande sous le résumé, une colonne
+  Suivi (la couleur du texte seule), le fil dans l'offre ouverte, une fenêtre Réglages ; pas de badge. Tables
+  `panel_offre_agent`, `panel_offre_suivi`. Le prompt de l'agent et de ses améliorations : `PROMPT.md` de la maquette. Banc
+  (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé) et captures `code-*.png` : section « Code » de son `LISEZMOI.md`.
+  Tests : `php panel/bin/tests_offres_agent.php`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

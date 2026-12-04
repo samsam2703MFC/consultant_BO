@@ -3,7 +3,8 @@
  * Ce que le magasin envoie tout seul. Première automatisation en service : le RAPPEL LA VEILLE DU RETRAIT — chaque
  * commande client du panel à retirer demain, son client reçoit à l'heure choisie un e-mail (boîte du magasin) et/ou un
  * SMS (API SMS du cockpit). À venir, en gris : le dossier comptable du mois ; « Commande prête » (via la tablette pour
- * le moment). Les réponses automatiques de la boîte (accusé, relance d'offre) restent dans Boîte mail.
+ * le moment). Les réponses automatiques de la boîte (accusé de réception) restent dans Boîte mail ; la relance d'une offre
+ * est passée au Spécialiste vente (Vendre › Offres, 04/12/2026).
  *   Routes : …/dashboard/boite (l'état), …/dashboard/boite/automatisations, …/automatisations/essai
  *   (src/franchise/automatisations.php) — réglables boîte ouverte sur l'appareil, comme la boîte.
  *
@@ -138,7 +139,7 @@
       ${ligne('Fiche d’une promotion', 'le bundle, les dates, la caisse, comment le proposer (PDF)', 'l’équipe du magasin', 'au lancement d’un bundle (Promotions)', chip('e-mail', 'm') + chip('PDF', 'p'), `<span class="au-etat">${(st.d.equipe || []).length ? (st.d.equipe || []).length + ' personne' + ((st.d.equipe || []).length > 1 ? 's' : '') : 'aucune adresse'}</span>`)}
       ${ligne('Dossier comptable du mois', 'les revenus du mois et les factures du mois en PDF', 'le comptable', 'dès que les factures du mois sont faites', chip('e-mail', 'm') + chip('PDF', 'p'), chip('à venir', 'g'), 'gris')}
       ${ligne('Commande prête', 'un SMS dès que la commande est marquée prête', 'le client de la commande', 'via la tablette pour le moment', chip('SMS', 's'), chip('à venir', 'g'), 'gris')}
-      <tr><td><b>Accusé de réception, relance d’une offre</b><small>les réponses automatiques de la boîte</small></td><td>qui écrit au magasin</td><td colspan="2">réglés dans la boîte mail</td><td><button type="button" class="bx-lien" data-au="auto-boite">Messages automatiques ▸</button></td></tr>
+      <tr><td><b>Accusé de réception</b><small>la réponse automatique de la boîte ; la relance d’une offre : le Spécialiste vente, Vendre › Offres</small></td><td>qui écrit au magasin</td><td colspan="2">réglés dans la boîte mail</td><td><button type="button" class="bx-lien" data-au="auto-boite">Messages automatiques ▸</button></td></tr>
       </tbody></table></div>`;
   }
   function reglage() {

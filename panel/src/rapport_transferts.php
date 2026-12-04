@@ -130,8 +130,9 @@ function rtrTaux(float $t): string { return str_replace('.', ',', rtrim(rtrim(nu
 
 /**
  * Le HTML des pages refaites, au gabarit (dmCss) : $o['type'] (« Document de caisse » ou « Factures reportées »),
- * $o['refs'] (« Novembre 2026 · édité le 04/12/2026 »), $o['helvetica'] (la police des pages de TF Buddy, pour une page
- * posée parmi elles), $o['seul'] (document seul : la note ne parle pas de « ce » document de caisse).
+ * $o['refs'] (« Novembre 2026 · édité le 04/12/2026 »), $o['seul'] (document seul : la note ne parle pas de « ce » document
+ * de caisse). La police est celle des autres documents composés (`GothamDoc` de dmCss : Light pour le texte, Medium pour
+ * les accents) ; seul le pied reste en Helvetica (rtrPiedHtml).
  */
 function rtrHtml(array $sections, array $o): string
 {
@@ -169,12 +170,13 @@ function rtrHtml(array $sections, array $o): string
                 ? 'Montants informatifs : ils ne modifient ni le document de caisse, ni ses totaux, ni les fichiers CSV.'
                 : 'Montants informatifs : ils ne modifient ni ce document de caisse, ni ses totaux, ni les fichiers CSV.') . '</p></div>';
     }
-    $html = dmDoc(['type' => (string) ($o['type'] ?? 'Factures reportées'), 'refs' => (string) ($o['refs'] ?? ''), 'corps' => $corps, 'titre' => 'Factures reportées', 'pied' => '']);
-    // Parmi les pages de TF Buddy : leur police (Helvetica), pour que la page refaite ne détonne pas.
-    return !empty($o['helvetica']) ? str_replace('</head>', '<style>body,h2,th,td{font-family:Helvetica,Arial,sans-serif}</style></head>', $html) : $html;
+    return dmDoc(['type' => (string) ($o['type'] ?? 'Factures reportées'), 'refs' => (string) ($o['refs'] ?? ''), 'corps' => $corps, 'titre' => 'Factures reportées', 'pied' => '']);
 }
 
-/** Le pied des pages refaites : le texte du pied de TF Buddy à gauche, « Page n / N » à droite, n compté depuis $debut. */
+/**
+ * Le pied des pages refaites : le texte du pied de TF Buddy à gauche, « Page n / N » à droite, n compté depuis $debut ;
+ * en Helvetica, comme le pied des pages de TF Buddy qui l'entourent (maquette B : « même pied »).
+ */
 function rtrPiedHtml(string $gauche, int $debut, int $total): string
 {
     return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}'
@@ -238,7 +240,7 @@ function rtrRefaire(string $pdf, ?callable $rendu = null): ?string
         $refs = null;
         if ($debut > 1 && preg_match('/^\s*(\S.*?·\s*édité le\s+\d{2}\/\d{2}\/\d{4})\s*$/mu', $textes[1], $m)) { $refs = trim($m[1]); }
         $refs ??= rtrMoisLong($mois) . ' · édité le ' . date('d/m/Y');
-        $o = $debut > 1 ? ['type' => 'Document de caisse', 'refs' => $refs, 'helvetica' => true] : ['type' => 'Factures reportées', 'refs' => $refs, 'seul' => true];
+        $o = $debut > 1 ? ['type' => 'Document de caisse', 'refs' => $refs] : ['type' => 'Factures reportées', 'refs' => $refs, 'seul' => true];
         $html = rtrHtml($T['sections'], $o);
         $gauche = (string) ($T['pied'] ?? $T['magasin'] ?? '');
         // Le total des pages n'est connu qu'après le rendu : un second rendu si la page refaite n'en compte pas autant.

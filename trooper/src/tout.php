@@ -25,5 +25,6 @@ require_once __DIR__ . '/facebook.php';
 require_once __DIR__ . '/visuel.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/credit.php';
+require_once __DIR__ . '/formateur.php';
 require_once __DIR__ . '/boutiques.php';
 require_once __DIR__ . '/equipe_boutique.php';

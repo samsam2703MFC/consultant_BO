@@ -7,7 +7,7 @@
 > (facture A4, e-mail d'envoi et signature — version A retenue le 06/11/2026).
 >
 > Il couvre les **écrans** (§0–§12) et les **documents** — PDF, impression, offres de prix, factures,
-> e-mails et signatures (§13).
+> e-mails et signatures (§13) — et les **visuels des réseaux sociaux** : le carrousel « bilan » et ses gabarits (§14).
 >
 > Ce fichier est la **référence commune** du design de tous les modules. Quand le Marketing change une valeur
 > (couleur, taille, composant), on la change ici dans le même commit.
@@ -998,7 +998,10 @@ n'écris rien à la place.
 **Dashboard magasin (03/12/2026)** : les pièces que le dashboard tendait telles que TF Buddy les rend sont composées sur
 ce gabarit par `panel/src/doc_magasin.php` (préfixe `dm`) — facture et note de crédit FR/NL/EN, factures du mois,
 correction de vente, Contrôle de la caisse, bon de commande, demande d'achat, inventaire, tarif fournisseur, liste des
-prix, période, pertes. Gotham Light pour le texte, Medium pour les seuls accents (comme les PDF de la Formation) ; pied
+prix, période, pertes. Gotham Light pour le texte, Medium pour les seuls accents (comme les PDF de la Formation) ; dans
+le PDF (wkhtmltopdf, 04/12/2026) : une famille à part, `GothamDoc`, Light déclaré en 200 et Medium en 500, posée
+au-dessus de la « Gotham » du moteur, et aucune autre graisse (wkhtmltopdf range les fichiers sous leur nom interne,
+prend le fichier Regular pour tout « normal » et fait un faux gras de 700 : `panel/docs/maquettes/documents-graisse/`) ; pied
 « raison sociale · pièce · édité le » à gauche, « Page n / N » à droite ; un tableau large passe en paysage. L'émetteur
 est la fiche du magasin dans TF Buddy, lue par liste blanche ; une pièce légale dont une mention manque garde son
 original. Au dashboard, l'aperçu commun `doc.js`. Images : `panel/docs/maquettes/documents/`.
@@ -1112,3 +1115,106 @@ Facebook 820 × 312, landing 800 × 800, post Instagram 1 080 × 1 080, post Fac
 - [ ] Aucune pilule : boutons, badges, étiquettes en rectangles aux coins de 4 à 8 px.
 - [ ] Un premier exemplaire de chaque autre pièce (offre, note de crédit, bon de commande, relevé) présenté pour
       validation avant généralisation — et toute nouvelle mise en page montrée en **trois versions**.
+
+---
+
+## 14. Visuels des réseaux sociaux — le carrousel « bilan » (ajouté le 04/12/2026)
+
+**D'où il vient.** Le carrousel « Halle op repeat » (8 diapositives, bilan de la première année de Halle) a été
+refait le 04/12/2026 dans le design system : nos polices, nos fonds, nos illustrations au trait, nos photos. Ses
+gabarits sont dans le dépôt marketing (`samsam2703MFC/marketing`), `docs/design-system/carrousel-bilan/` :
+`gabarits.html` (le contenu est l'objet `CARROUSEL`, en tête du script), `exporter.mjs` (rend chaque diapositive en
+JPEG 1080 × 1350 et la planche `rendu/apercu.jpg`), `assets/` (photos et illustrations).
+
+**Dans le Studio visuel (04/12/2026).** Les 7 gabarits sont le mode **« Carrousel bilan »** de « Créer un post »
+› « 3 · Visuel » : jusqu'à 10 diapositives, un gabarit par diapositive, les photos choisies par leur numéro parmi
+celles du post (détourées par ✂ pour un produit), les chiffres et les textes saisis ; la sortie est un carrousel
+Instagram ou un album Facebook, une image 1080 × 1350 par diapositive. Le rendu est dessiné sur un canvas par
+`Montages.bilan` (`src/views/social/montage.ts` du dépôt `samsam2703MFC/marketing` : `GABARITS_BILAN`, `bilanDefaut`), qui reprend les positions
+de `gabarits.html` ; les illustrations au trait y sont des masques PNG, `public/img/carrousel/`. Une diapositive
+sans titre ni chiffre, une couverture, une photo-titre ou un remerciement sans photo, un classement sans ligne
+bloquent la publication. Les chiffres restent à saisir : ils ne sont pas encore lus dans l'API de TF Buddy.
+
+### 14.1 Format et grille
+
+- **1080 × 1350** (Instagram 4:5), de 3 à 10 diapositives (le maximum d'un carrousel) ; l'exemple en a 8.
+- Marge **64 px** ; surtitre à 56 px du haut, ligne de bas à 52 px du bas.
+- Chaque diapositive porte son **compteur** « 01 / 08 » (en haut à droite, ou en bas à droite sur une diapositive
+  photo) ; le surtitre dit **qui et quoi** (« L'Atelier by / Halle », « Jullie favorieten / Per stuk ») ; une
+  diapositive chiffrée dit sa **source et sa période** en bas (« Kassa-export / 16.02–03.12.2026 »).
+- Les fonds **alternent** : jamais deux diapositives de suite sur le même fond.
+
+### 14.2 Fonds et couleurs (ceux du Studio, `studio-ds.ts` › `FONDS`)
+
+| Fond | Titre | Accent | Illustration au trait |
+|---|---|---|---|
+| Crème `#F5EFE4` | Ruby `#8D1D2C` | étiquette Abricot | Abricot, pleine |
+| Ruby `#8D1D2C` | Crème | rang 1 Crème, rangs 2–3 Ruby foncé `#6f1622` | Crème à 14–22 % |
+| Noir `#232220` | Crème | 2e ligne et chiffre en Abricot `#F2C9A0` | Abricot à 50–55 % |
+| Abricot `#F2C9A0` | Noir | chiffre et flèche en Ruby | Ruby à 16 % |
+
+Une carte posée sur le Noir est **Beige** `#EAE4DC`. Pas de dégradé, pas d'ombre (ni sur le texte, ni sous une photo).
+
+### 14.3 Typographie (mesures à 1080 px de large)
+
+| Rôle | Police | Taille |
+|---|---|---|
+| Titre | Vank, capitales, interligne 0,86 | 170–250 px |
+| Chiffre-clé | Vank | 400–560 px |
+| Chiffre d'un classement | Vank | 122 px |
+| Surtitre, compteur, source | Gotham Medium 500, capitales, espacement 0,14 em | 21 px |
+| Libellé (nom d'un produit) | Gotham Regular 400 | 31 px |
+| Question, appel | Gotham Medium 500 | 44 px |
+| Accroche | Playwrite, **une par diapositive au plus** | 40–46 px |
+
+- Polices déclarées comme dans le Studio (`Studio Gotham`, `Studio Vank`, `Studio Playwrite`, `StudioVisuel.css`).
+- Vank a les accents (É, È, À, Ç, Ö, Ë…), mais le Studio ne la déclare que pour l'ASCII (`unicode-range:
+  U+0020-007E`) : dans le visuel simple du Studio, un « É » de titre tombe en Gotham. Les gabarits et le
+  Carrousel bilan (police chargée sans restriction) n'ont pas cette limite. Son
+  zéro est **barré** (« 2026 ») : c'est le dessin de la police, on le garde.
+- Le titre se coupe en lignes voulues (« Halle / op repeat », « Hier begon / het. »), jamais au hasard de la largeur.
+
+### 14.4 Formes et motifs
+
+- **Coupes en biais** : aplats et photos coupés d'une pente d'environ 5° (`clip-path: polygon(0 9%, 100% 0, …)`).
+- **Encart photo** : cadre Crème de 14 px, tourné de 3°.
+- **Étiquette** : rectangle aux coins de 8 px, tourné de −6°, Abricot, texte en Playwrite Ruby (« Ons eerste jaar »).
+  **Aucune pilule** (§2).
+- **Rang d'un classement** : 96 × 104 px, coins de 8 px, tourné de −4°.
+- **Motif** : les illustrations au trait du design system (`api/social/public/img/products/` et `illus/decorative/`
+  du dépôt marketing : spirale des petits pains `rolls`, croissant, baguette, boisson chaude, flèche `arrow-02`),
+  agrandies, coupées par le bord, recolorées par masque CSS comme le logo du Studio. Elles remplacent les cernes de
+  bois du carrousel d'origine. La flèche dessinée invite à glisser vers la diapositive suivante.
+- **Produits** : photos du webshop (TF Buddy, champ `webshop_image`, 1000 × 1000) **détourées**, posées sans ombre,
+  légèrement tournées (−8° à 6°).
+- **Logo** : « L'Atelier » (`logo-white.png` recoloré Crème) sur la dernière diapositive, 230 px de large.
+
+### 14.5 Les 7 gabarits
+
+| Gabarit | Fond | Contenu | Exemple (Halle) |
+|---|---|---|---|
+| `couverture` | Crème | titre Vank Ruby sur deux lignes, photo coupée en biais, aplat Ruby avec l'année, étiquette | « Halle op repeat », 2026 |
+| `photo-titre` | Ruby ou Crème | photo pleine largeur en haut, aplat en biais avec le titre, encart photo en option | « Hier begon het. », « Terwijl Halle nog sliep. » |
+| `duo-produit` | Noir | deux lignes de titre (Crème puis Abricot), carte Beige avec une illustration, produit détouré, mot final | « Koffie. Croissant. Klaar. » |
+| `question-chiffre` | Abricot | question en Vank Noir, chiffre-clé Ruby, unité, accroche Playwrite et flèche | « 507 stuks verschil » |
+| `classement` | Ruby | « Top 3 », trois rangs (chiffre + nom) avec leur produit détouré, source en bas | croissant 16 484, chocoladekoek 15 977… |
+| `grand-chiffre` | Noir | chiffre-clé Abricot, deux lignes de titre, spirale en fond | « 40 180 keer aan de kassa » |
+| `merci` | Ruby | remerciement, photo coupée en biais, carte Crème avec la question aux clients, logo | « Bedankt, Halle. » |
+
+### 14.6 Données, photos, langue
+
+- **Chiffres** : lus dans l'API de TF Buddy (ventes par produit, KPI de la boutique), jamais estimés ; la période est
+  écrite en bas de la diapositive. Les nombres suivent la langue du post (« 16.484 » en néerlandais, « 16 484 » en
+  français).
+- **Photos de la boutique** : les originaux, d'au moins 1080 px de large. La maquette du 04/12/2026 emploie les
+  photos de contrôle de tâches de Halle (480 × 640) : elles sortent floues et sont **à remplacer** avant publication.
+- **Langue** : celle de la boutique (NL pour Halle ; FR pour Corbais, Gosselies, Sombreffe).
+
+### 14.7 Checklist d'un carrousel
+
+- [ ] 1080 × 1350, compteur sur chaque diapositive, fonds alternés.
+- [ ] Vank pour les titres et chiffres, Gotham pour le reste, au plus une accroche Playwrite.
+- [ ] Chiffres de l'API TF Buddy, source et période écrites ; aucun chiffre ni photo inventés.
+- [ ] Photos de la boutique en pleine résolution ; produits détourés sans ombre.
+- [ ] Aucune pilule, aucune ombre, aucun dégradé ; illustrations du design system seulement.
+- [ ] Logo sur la dernière diapositive.

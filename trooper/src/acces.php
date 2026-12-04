@@ -18,11 +18,11 @@ const TR_FONCTIONS = [
     'commandes'      => ['Commandes', "Les commandes de ses magasins (lecture ; une commande passée l'est après confirmation à l'écran)", ['erp_mes_magasins'], false],
     'graphiques'     => ['Graphiques', 'Courbes, barres, camemberts dans la bulle', ['graphique'], false],
     'web'            => ['Recherche web', 'Chercher et lire des pages sur internet', ['web_search', 'web_fetch'], false],
-    'formation_lire' => ['Formation (lecture)', 'Le Manuel du réseau, les SOP, les formations, les examens', ['formation_lire'], false],
+    'formation_lire' => ['Formation (lecture)', 'Le Manuel du réseau, les SOP, les formations, les vidéos de la Médiathèque ; les examens et le suivi des personnes au siège seulement (le Formateur du catalogue des manuels : src/formateur.php)', ['formation_lire', 'videos_chercher'], false],
     'marketing_lire' => ['Marketing (lecture)', 'Le module Marketing, le site public, le module Social, le design system', ['marketing_module_lire', 'landing_lire', 'social_lire', 'design_system_visuels'], false],
     'reseau_kpi'     => ['KPI de tout le réseau', "Toute l'API du cockpit en lecture : ventes, exploitation, production, réseau, visites, marketing, fidélité ; son reporting", ['cockpit_lire', 'rapport_cockpit', 'photos_taches'], true],
     'formation_ecrire' => ['Formation (écriture)', 'Créer et modifier le Manuel, les SOP, les formations', ['formation_ecrire'], true],
-    'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel', 'modeles_post'], true],
+    'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4 ; lire un lien Instagram ou Facebook partagé, pour s\'en inspirer', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel', 'modeles_post', 'lire_lien_social'], true],
     'sms'            => ['SMS', 'Préparer des SMS, envoyés après confirmation à l\'écran', ['envoyer_sms'], true],
     'memoire_lire'   => ['Mémoire du PDG (lecture)', 'Les idées, décisions, faits, procédures, personnes et risques du PDG', ['chercher_memoire'], true],
     'memoire_ecrire' => ['Mémoire du PDG (écriture)', 'Noter et corriger la mémoire', ['noter', 'modifier_memoire'], true],
@@ -85,8 +85,9 @@ function tr_personne_ligne(array $r): array {
         'actif' => (int) $r['actif'], 'derniere' => $r['derniere_connexion'], 'note' => (string) ($r['note'] ?? '')];
 }
 
+/** Les personnes du back office ; pas les tablettes des magasins (profil « tablette », src/formateur.php), qui n'ont que le Formateur. */
 function tr_personnes(): array {
-    return array_map('tr_personne_ligne', tr_tous('SELECT * FROM ai_tro_personnes ORDER BY profil, nom'));
+    return array_map('tr_personne_ligne', tr_tous("SELECT * FROM ai_tro_personnes WHERE profil <> 'tablette' ORDER BY profil, nom"));
 }
 
 function tr_personne(int $id): ?array {
@@ -132,6 +133,8 @@ function tr_personne_ecrire(array $in): int {
 function tr_fonctions_de(array $p): array {
     if ($p['profil'] === 'pdg') return array_keys(TR_FONCTIONS);
     if (!(int) $p['actif']) return [];
+    // La tablette d'un magasin (le Formateur, src/formateur.php) : lire la Formation, rien d'autre.
+    if ($p['profil'] === 'tablette') return array_values(array_diff(['formation_lire'], $p['moins'] ?? []));
     $f = tr_profils()[$p['profil']]['fonctions'] ?? [];
     return array_values(array_diff(array_unique(array_merge($f, $p['plus'] ?? [])), $p['moins'] ?? []));
 }
@@ -156,11 +159,12 @@ function tr_budget_personne(array $p): ?float {
     return max(0.0, (float) (tr_profils()[$p['profil']]['budget'] ?? 0));
 }
 
-/** Ce que la personne a dépensé aujourd'hui (conversations à son nom, hors analyse expresse), en euros. */
+/** Ce que la personne a dépensé aujourd'hui (conversations à son nom, hors analyse expresse et hors Formateur, qui a son
+ *  budget à lui : src/formateur.php), en euros. */
 function tr_depense_personne(int $id, string $depuis = ''): float {
     $depuis = $depuis ?: date('Y-m-d 00:00:00');
     $t = 0.0;
-    foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id AND c.type <> 'expres'
+    foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id AND c.type NOT IN ('expres', 'formateur')
             WHERE c.personne_id = ? AND m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$id, $depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (is_array($u)) $t += tr_cout_conso((string) $r['modele'], $u);
@@ -168,11 +172,11 @@ function tr_depense_personne(int $id, string $depuis = ''): float {
     return round($t / TR_DOLLARS_PAR_EURO, 4);
 }
 
-/** Ce que tous les consultants et franchisés ont dépensé aujourd'hui, ensemble, en euros. */
+/** Ce que tous les consultants et franchisés ont dépensé aujourd'hui, ensemble, en euros (hors Formateur). */
 function tr_depense_reseau(string $depuis = ''): float {
     $depuis = $depuis ?: date('Y-m-d 00:00:00');
     $t = 0.0;
-    foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id AND c.type <> 'expres'
+    foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id AND c.type NOT IN ('expres', 'formateur')
             JOIN ai_tro_personnes p ON p.id = c.personne_id AND p.profil <> 'pdg'
             WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
@@ -231,6 +235,7 @@ function tr_acces_etat(): array {
         'personnes' => $personnes,
         'budget' => ['pdg' => (string) tr_reglage('budget.jour'), 'audit' => (string) tr_reglage('budget.audit'), 'reseau' => (string) tr_reglage('budget.reseau', '0'),
             'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2),
+            'formateur' => tr_formateur_budget_etat(),   // le Formateur des manuels, à part (src/formateur.php)
             // le community manager des boutiques (src/boutiques.php) : le budget montré par boutique et par mois, son coefficient
             'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois()],
     ];
