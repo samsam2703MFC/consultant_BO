@@ -551,3 +551,4 @@
 2026-12-04T17:01:27Z [464] Premie zespołów : minimum et paliers par part du coût (b17e6a23)
 2026-12-04T17:07:49Z Dashboard magasin : les points à décider de l'audit fonctionnel (ventes corrigées plus tard, jour et mois dans l'adresse, messages de TF Buddy en français, Émises aux entreprises, délai de paiement lu, pertes sur l'original, planogramme téléchargé, prix des quiches, commandes clients dans le besoin, réclamation : maximum et finalize-export, Livrer à, Payonic, redevances, frais)
 2026-12-04T18:31:51Z Le Formateur de Trooper dans la Médiathèque et le Manuel opératoire du catalogue, ouvert aux franchisés (budget à part : 0,50 € par personne, 5 € pour le réseau)
+2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)

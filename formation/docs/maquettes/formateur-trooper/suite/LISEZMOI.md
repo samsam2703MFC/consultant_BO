@@ -5,7 +5,7 @@ d'ajouter aussi ces deux écrans. Le catalogue des manuels est codé (voir `../L
 écrans, on montre d'abord la maquette avant / après, et on ne code qu'une fois qu'elle est validée.
 
 **L'agent** : le même Formateur que dans le catalogue (poste `formateur`, MET-32), avec le **dessin du code**
-(`formation/public/formation/catalogue/formateur.css`, tel quel) et la même API de Trooper (`trooper/api/formateur.php`).
+(`formateur.css`, tel quel ; écrit alors dans le catalogue, il est aujourd'hui dans `trooper/public/trooper/formateur/`) et la même API de Trooper (`trooper/api/formateur.php`).
 
 ## Ce qui est proposé
 
@@ -72,3 +72,54 @@ node formation/docs/maquettes/formateur-trooper/suite/capturer.cjs
    - **B** : la connexion ERP dans la bulle, comme au dashboard. Seuls le franchisé et ses responsables pourraient s'en
      servir, avec une déconnexion après 10 minutes sans activité.
 3. **La langue** : la tablette est aussi en néerlandais. Proposé : le Formateur répond dans la langue choisie (FR / NL).
+
+## Décidé, puis codé (04/12/2026)
+
+Sam : « ok valide, 1 oui, 2 A, 3 oui ; toujours éviter les pastilles, et à la place mettre des rectangles aux coins
+arrondis ».
+
+1. **Le dashboard** : la connexion de l'ERP dans la bulle, comme le catalogue.
+2. **A, la tablette parle**. La tablette du magasin est « ouverte » depuis le 06/11/2026 : elle n'a pas de session
+   d'appareil tant que personne n'a donné le PIN. Au premier clic, la bulle du Formateur demande donc une fois **le code
+   PIN du magasin** (la route qui existe déjà, `sop/tablette/appareil/ouvrir`) ; l'appareil garde son jeton, la lecture
+   des manuels reste ouverte sans PIN. L'écran envoie toujours `X-Tablette` (`aucun` sans jeton) : une session ERP ouverte
+   dans le même navigateur ne parle jamais à la place de la tablette. Budget : 0,50 € par tablette et par jour, dans les
+   5 € du réseau. La conversation est oubliée après 10 minutes sans toucher l'écran.
+3. **La langue** : il répond en français ou en néerlandais, celle de la tablette (bulle, demandes et PIN traduits).
+4. **Pas de pastilles** : les demandes, la saisie, le micro et les boutons sont des rectangles aux coins arrondis
+   (8 à 10 px).
+
+## Le code
+
+- Le composant : `trooper/public/trooper/formateur/formateur.js` et `formateur.css` (servis à `/trooper/formateur/`),
+  monté par le catalogue, par le lecteur du dashboard (`panel/public/dashboard/tutos.js`, `tutos.css`, `index.html`) et
+  par la tablette (`formation/public/formation/sop/tablette.js`, `tablette.css`, `tablette.html`).
+- Le serveur : `trooper/src/formateur.php` (l'identité de la tablette, son budget), `trooper/src/outils.php`
+  (`formation_lire` : hors PDG, les paramètres qui désignent un magasin ou une personne sont retirés). Voir
+  `trooper/CLAUDE.md` › Le Formateur.
+
+### Les captures du code
+
+| Fichier | Quoi |
+|---|---|
+| `code-1-lecteur.png` | le lecteur : il se tient à côté de la vidéo, les pieds au bas de l'image |
+| `code-2-lecteur-connexion.png` | un clic, pas connecté : le compte de l'ERP dans la bulle |
+| `code-3-lecteur-ouvert.png` | connecté : il sait quelle vidéo est ouverte, trois demandes |
+| `code-4-lecteur-reponse.png` | « Résume la vidéo » : trois points et la vidéo pour aller plus loin |
+| `code-5-lecteur-autre-video.png` | son lien rouvre le lecteur sur l'autre vidéo, la conversation reste |
+| `code-6-tablette-manuel.png` | la tablette, Manuel opératoire : en ligne sous la liste |
+| `code-7-tablette-article.png` | un article ouvert : entre la carte et les gros boutons |
+| `code-8-tablette-pin.png` | un clic, tablette sans jeton : le code PIN du magasin |
+| `code-9-tablette-ouvert.png` | la carte se replie à gauche, la conversation à droite |
+| `code-10-tablette-reponse.png` | « Explique-moi cette étape » : il sait l'article et la partie |
+| `code-11-tablette-nl.png` | la tablette en néerlandais : il répond en néerlandais |
+| `code-12-tablette-portrait.png` | en portrait : la conversation en bas, l'étape au-dessus |
+
+Le vrai composant, le vrai Trooper (SQLite, faux ERP, faux cockpit pour le jeton de la tablette), le vrai registre des
+vidéos ; **les réponses sont celles du faux Claude des tests** (`trooper/tests/faux_claude.php`). Le script vérifie aussi :
+rien dans les vues Ouverture et Franchisé de la tablette, un PIN faux refusé, l'en-tête `X-Tablette: aucun` avant le PIN,
+la conversation gardée à l'étape suivante, Échap, le tiroir qui le cache, l'oubli après 10 minutes (horloge simulée).
+
+```bash
+node formation/docs/maquettes/formateur-trooper/suite/code.cjs
+```
