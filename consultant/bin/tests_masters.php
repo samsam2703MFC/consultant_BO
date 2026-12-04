@@ -114,6 +114,8 @@ $p = ['mois' => '2026-11', 'fenetre' => $F, 'reglages' => $R,
     'cps' => [['cp' => '6041', 'master_id' => 1, 'origine' => 'cercle'], ['cp' => '5140', 'master_id' => 1, 'origine' => 'cercle'],
         ['cp' => '1435', 'master_id' => 2, 'origine' => 'province']],
     'chalandise' => ['3' => [['cp' => '6041', 'origine' => 'cercle']]]];
+// La reprise par la marque est essayée plus bas : ici, sans elle (seuil 0, jamais atteint).
+$p['role'] = ['repriseSeuil' => 0] + mstRoleDefaut();
 $D = mstCalcul($p);
 $parId = []; foreach ($D['magasins'] as $m) { $parId[$m['id']] = $m; }
 $msA = $D['masters'][0]; $msB = $D['masters'][1];
@@ -225,13 +227,26 @@ $Dp = mstCalcul($pp);
 ok($Dp['masters'][0]['pilote'] === '5' && $Dp['masters'][1]['pilote'] === null, 'le calcul : Sombreffe pilote de A ; Gosselies n’est pas chez B');
 
 // --- le rôle du Master ------------------------------------------------------------------------------------------------------
-ok(mstValiderRole(mstRoleDefaut())[0] === ['ans' => 3, 'caMin' => 480000, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000], 'rôle : les défauts passent');
-ok(mstValiderRole(['ans' => '5', 'caMin' => '550000', 'scoring' => 85, 'mois' => 12, 'primeFormation' => '7500'])[0] === ['ans' => 5, 'caMin' => 550000, 'scoring' => 85, 'mois' => 12, 'primeFormation' => 7500], 'rôle : des nombres en texte');
+ok(mstValiderRole(mstRoleDefaut())[0] === ['ans' => 3, 'caMin' => 480000, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000, 'repriseSeuil' => 70, 'repriseMois' => 3, 'retourSeuil' => 80], 'rôle : les défauts passent');
+ok(mstValiderRole(['ans' => '5', 'caMin' => '550000', 'scoring' => 85, 'mois' => 12, 'primeFormation' => '7500'])[0] === ['ans' => 5, 'caMin' => 550000, 'scoring' => 85, 'mois' => 12, 'primeFormation' => 7500, 'repriseSeuil' => 70, 'repriseMois' => 3, 'retourSeuil' => 80], 'rôle : des nombres en texte');
 ok(mstValiderRole(['ans' => 3, 'scoring' => 120, 'mois' => 6, 'primeFormation' => 5000])[1] !== null, 'rôle : scoring au-delà de 100 refusé');
 ok(mstValiderRole(['ans' => 3, 'scoring' => 80, 'mois' => 0, 'primeFormation' => 5000])[1] !== null, 'rôle : 0 mois refusé');
 ok(mstValiderRole(['ans' => 3, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000])[0]['caMin'] === 480000, 'rôle : un réglage d’avant le CA prend 480 000 €');
 ok(mstValiderRole(['ans' => 3, 'caMin' => -1, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000])[1] !== null, 'rôle : CA négatif refusé');
 ok(mstValiderRole(['ans' => 2.5, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000])[1] !== null && mstValiderRole('x')[1] !== null, 'rôle : pas de demi-année, un objet');
+
+// --- le magasin repris par la marque ---------------------------------------------------------------------------------------
+$r = mstRepris(['01' => 65, '02' => 60, '03' => 69, '04' => 72, '05' => 79, '06' => 80, '07' => 90], 3, 70, 80);
+ok($r === ['01' => false, '02' => false, '03' => false, '04' => true, '05' => true, '06' => false, '07' => false], '3 mois sous 70 : repris le mois suivant, rendu au premier mois à 80');
+ok(!in_array(true, mstRepris(['01' => 65, '02' => 75, '03' => 60, '04' => 69], 3, 70, 80), true), 'une remontée au-dessus de 70 casse la suite');
+ok(!in_array(true, mstRepris(['01' => 65, '02' => null, '03' => 60, '04' => 69], 3, 70, 80), true), 'un mois sans score casse la suite');
+ok(mstRepris(['01' => 50, '02' => 50, '03' => 50, '04' => null, '05' => 85], 3, 70, 80)['04'] === true, 'un mois sans score ne rend pas le magasin');
+ok(mstValiderRole(['retourSeuil' => 60] + mstRoleDefaut())[1] !== null, 'rôle : le retour sous le seuil de reprise est refusé');
+$pr = $p; $pr['role'] = mstRoleDefaut();   // 70, 3 mois, 80
+$Dr = mstCalcul($pr); $rId = array_column($Dr['magasins'], null, 'id'); $rB = array_column($Dr['masters'], null, 'id')[2];
+ok($rId['2']['repris'] === true && $rId['2']['mensuel'] == 0.0 && $rId['2']['annuel']['acquis'] == 0.0, 'Corbais, 66,7 chaque mois : repris par la marque, ni 1 % ni bonus pour le Master');
+ok($rB['repris'] === ['2'] && $rB['mensuel'] == 0.0, 'le Master B voit Corbais repris, son 1 % à 0');
+ok($rId['5']['repris'] === false && $rId['5']['mensuel'] == 660.0, 'Sombreffe (87,5) reste au Master');
 
 echo "\n" . ($n - $ko) . " / $n\n";
 exit($ko ? 1 : 0);

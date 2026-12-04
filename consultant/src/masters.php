@@ -175,7 +175,7 @@ function mstReglages(): array
 /** Le rôle du Master : les variables de ce qui le qualifie et de la prime de formation (04/12/2026). */
 function mstRoleDefaut(): array
 {
-    return ['ans' => 3, 'caMin' => 480000, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000];
+    return ['ans' => 3, 'caMin' => 480000, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000, 'repriseSeuil' => 70, 'repriseMois' => 3, 'retourSeuil' => 80];
 }
 
 /** Valide les variables du rôle : [rôle, null] ou [null, message]. */
@@ -193,7 +193,12 @@ function mstValiderRole(mixed $r): array
     if ($mo === null || $mo < 1 || $mo > 24) { return [null, 'durée du scoring : de 1 à 24 mois']; }
     $pf = $ent($r['primeFormation'] ?? null);
     if ($pf === null || $pf < 0 || $pf > 100000) { return [null, 'prime de formation : de 0 à 100 000 €']; }
-    return [['ans' => $ans, 'caMin' => $ca, 'scoring' => $sc, 'mois' => $mo, 'primeFormation' => $pf], null];
+    // Le magasin repris par la marque (04/12/2026) : sous repriseSeuil pendant repriseMois mois de suite, jusqu'au retour à retourSeuil.
+    $rs = $ent($r['repriseSeuil'] ?? 70); $rm = $ent($r['repriseMois'] ?? 3); $rt = $ent($r['retourSeuil'] ?? 80);
+    if ($rs === null || $rs < 0 || $rs > 100) { return [null, 'seuil de reprise : de 0 à 100']; }
+    if ($rm === null || $rm < 1 || $rm > 11) { return [null, 'mois sous le seuil : de 1 à 11']; }
+    if ($rt === null || $rt < $rs || $rt > 100) { return [null, 'seuil de retour : de ' . $rs . ' à 100 (pas sous le seuil de reprise)']; }
+    return [['ans' => $ans, 'caMin' => $ca, 'scoring' => $sc, 'mois' => $mo, 'primeFormation' => $pf, 'repriseSeuil' => $rs, 'repriseMois' => $rm, 'retourSeuil' => $rt], null];
 }
 
 function mstRole(): array
@@ -201,6 +206,26 @@ function mstRole(): array
     $r = function_exists('setting') ? setting('mastersRole') : null;
     if (is_array($r)) { [$ok] = mstValiderRole($r); if ($ok !== null) { return $ok; } }
     return mstRoleDefaut();
+}
+
+/**
+ * Le magasin repris par la marque (04/12/2026, Sam : « si un magasin a pendant 3 mois des résultats sous 70, il revient
+ * sous le giron de la marque, et les redevances jusqu'au retour à 80/100 reviennent à la marque ») : les scores du mois,
+ * dans l'ordre [mois => score|null]. Après $n mois de suite sous $bas, le magasin est repris à partir du mois suivant ;
+ * le premier mois revenu à $retour, il retourne au Master (ce mois-là compte pour lui). Un mois sans score ne compte
+ * pas dans la suite et ne rend pas le magasin. Rend [mois => true si repris ce mois-là].
+ */
+function mstRepris(array $scores, int $n, float $bas, float $retour): array
+{
+    $out = []; $repris = false; $suite = 0;
+    foreach ($scores as $f => $sc) {
+        if ($repris && $sc !== null && $sc >= $retour - 1e-9) { $repris = false; $suite = 0; }
+        $out[$f] = $repris;
+        if ($repris) { continue; }
+        $suite = $sc !== null && $sc < $bas - 1e-9 ? $suite + 1 : 0;
+        if ($suite >= $n) { $repris = true; $suite = 0; }
+    }
+    return $out;
 }
 
 /** Le pourcentage de la part que donne une mesure : le premier palier atteint (seuils du plus haut au plus bas), sinon 0. */
@@ -291,6 +316,7 @@ function mstMoisTrimestre(string $mois, array $F): array
 function mstCalcul(array $p): array
 {
     $R = $p['reglages']; $M = $p['mois']; $F = $p['fenetre'];
+    $Ro = ($p['role'] ?? null) ?: mstRoleDefaut();
     $an = substr($M, 0, 4);
     $moisAn = array_values(array_filter($F, static fn ($f) => substr($f, 0, 4) === $an));   // janvier → le mois demandé
     $moisTri = mstMoisTrimestre($M, $F);                                                    // le trimestre → le mois demandé
@@ -313,20 +339,25 @@ function mstCalcul(array $p): array
         // Le scoring de chaque mois de l'année : la note Google (celle d'aujourd'hui, la fiche n'a pas d'historique), le CA
         // TTC du mois face à son budget, la note moyenne des tâches, le résultat de la visite de marque qui vaut ce mois-là.
         $parMois = [];
-        foreach ($moisAn as $f) {
+        foreach ($F as $f) {
+            if ($f > $M) { continue; }
             $ttcF = isset($V[$f]['ttc']) ? (float) $V[$f]['ttc'] : null;
             $objF = isset($B[$f]) && (float) $B[$f] > 0 && $ttcF !== null ? (int) round($ttcF / (float) $B[$f] * 100) : null;
             $tF = isset($p['tachesNotes'][$sid][$f]) ? round((float) $p['tachesNotes'][$sid][$f], 2) : null;
             $vF = isset($p['visitesScore'][$sid][$f]['score']) ? (int) $p['visitesScore'][$sid][$f]['score'] : null;
             $parMois[$f] = mstCriteres($R, ['google' => $note, 'objectif' => $objF, 'taches' => $tF, 'visites' => $vF]);
         }
+        // Repris par la marque : sur les 12 mois de la fenêtre, jusqu'au mois demandé.
+        $reprisMois = mstRepris(array_map(static fn ($x) => $x['score'], $parMois), (int) $Ro['repriseMois'], (float) $Ro['repriseSeuil'], (float) $Ro['retourSeuil']);
+        $reprisDepuis = null;
+        foreach ($reprisMois as $f => $rp) { if ($rp && $reprisDepuis === null) { $reprisDepuis = $f; } elseif (!$rp) { $reprisDepuis = null; } }
         $cr = $parMois[$M] ?? mstCriteres($R, ['google' => $note, 'objectif' => null, 'taches' => null, 'visites' => null]);
         // Le bonus trimestriel : le scoring moyen des mois du trimestre, son CA HT, son objectif (CA TTC face aux budgets).
         $scores = array_values(array_filter(array_map(static fn ($f) => $parMois[$f]['score'] ?? null, $moisTri), static fn ($x) => $x !== null));
         $scoreAn = $scores ? round(array_sum($scores) / count($scores), 1) : null;
         $bAn = 0.0; $caAn = 0.0; $caAnHt = 0.0;
         foreach ($moisTri as $f) {
-            $caAnHt += (float) ($V[$f]['ht'] ?? 0);
+            if (empty($reprisMois[$f])) { $caAnHt += (float) ($V[$f]['ht'] ?? 0); }   // un mois repris : son bonus revient à la marque
             if (!isset($B[$f]) || (float) $B[$f] <= 0) { continue; }
             $bAn += (float) $B[$f]; $caAn += (float) ($V[$f]['ttc'] ?? 0);
         }
@@ -344,7 +375,8 @@ function mstCalcul(array $p): array
                 'taux' => $T['attendues'] > 0 ? (int) round($T['faites'] / $T['attendues'] * 100) : null, 'note' => $cr['criteres']['taches']['mesure'], 'manquees' => $T['manquees']],
             'visite' => $vis ? ['score' => (int) $vis['score'], 'le' => (string) ($vis['le'] ?? '')] : null,
             'criteres' => $cr['criteres'], 'score' => $cr['score'],
-            'scoresMois' => array_map(static fn ($x) => $x['score'], $parMois),
+            'scoresMois' => array_intersect_key(array_map(static fn ($x) => $x['score'], $parMois), array_flip($moisAn)),
+            'reprisMois' => $reprisMois, 'repris' => $reprisMois[$M] ?? false, 'reprisDepuis' => $reprisDepuis,
             'mensuel' => null, 'mensuelMax' => null,
             'annuel' => ['caHt' => round($caAnHt, 2), 'mois' => count($moisTri), 'scoring' => $scoreAn, 'scoringOk' => $scoreAn !== null && $scoreAn >= $R['seuilScoring'] - 1e-9,
                 'objectifPct' => $budgetPct, 'objectifOk' => $R['seuilObjectif'] <= 0 || ($budgetPct !== null && $budgetPct >= $R['seuilObjectif']), 'enJeu' => null, 'acquis' => null],
@@ -372,7 +404,10 @@ function mstCalcul(array $p): array
         foreach ($mags as $sid => $m) {
             if ($m['master'] !== $id) { continue; }
             $ids[] = (string) $sid;
-            if ($m['caHt'] !== null) {
+            if ($m['caHt'] !== null && $m['repris']) {
+                // Repris par la marque : son 1 % du mois revient à la marque.
+                $mags[$sid]['mensuelMax'] = 0.0; $mags[$sid]['mensuel'] = 0.0; $ca += $m['caHt'];
+            } elseif ($m['caHt'] !== null) {
                 // Le 1 % du mois : versé chaque mois ; pondéré par le scoring si le réglage le veut.
                 $mags[$sid]['mensuelMax'] = round($m['caHt'] * $taux / 100, 2);
                 $mags[$sid]['mensuel'] = !empty($R['mensuelSelonScoring']) && $m['score'] !== null
@@ -382,7 +417,7 @@ function mstCalcul(array $p): array
             // Le 0,5 % du trimestre : sur son CA HT, acquis si le scoring et l'objectif du trimestre sont atteints.
             $e = round($m['annuel']['caHt'] * $R['tauxAnnuel'] / 100, 2);
             $mags[$sid]['annuel']['enJeu'] = $e;
-            $mags[$sid]['annuel']['acquis'] = $m['annuel']['scoringOk'] && $m['annuel']['objectifOk'] ? $e : 0.0;
+            $mags[$sid]['annuel']['acquis'] = $m['annuel']['scoringOk'] && $m['annuel']['objectifOk'] && !$m['repris'] ? $e : 0.0;
             $enJeu += $e; $acquis += $mags[$sid]['annuel']['acquis'];
             if ($m['score'] !== null) { $scs[] = $m['score']; }
             $moy += $m['caMoyen']; $val += $m['valeur'];
@@ -400,13 +435,14 @@ function mstCalcul(array $p): array
                 array_filter($p['cps'], static fn ($l) => (int) $l['master_id'] === $id))),
             'magasins' => $ids, 'prevus' => array_values(array_map(static fn ($q) => $q['id'], array_filter($prevus, static fn ($q) => $q['master'] === $id))),
             'caHt' => round($ca, 2), 'caMoyen' => round($moy, 2), 'mensuel' => round($mens, 2), 'mensuelMax' => round($max, 2),
+            'repris' => array_values(array_filter($ids, static fn ($sid) => $mags[$sid]['repris'])),
             'annuelEnJeu' => round($enJeu, 2), 'annuelAcquis' => round($acquis, 2), 'score' => $scs ? round(array_sum($scs) / count($scs), 1) : null,
             'prevuCa' => round($pCa, 2), 'prevuMensuel' => round($pMens, 2),
             // Le pilote, s'il est encore dans le cheptel (un magasin sorti de la zone le perd).
             'pilote' => mstPiloteDuCheptel($x['pilote'] ?? null, $ids, array_map(static fn ($q) => $q['id'], array_filter($prevus, static fn ($q) => $q['master'] === $id))),
             'valeurCheptel' => round($val, 2), 'partReseau' => $reseau > 0 ? (int) round($val / $reseau * 100) : 0, 'prime' => $prime];
     }
-    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'moisTri' => $moisTri, 'reglages' => $R, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
+    return ['mois' => $M, 'fenetre' => $F, 'moisAn' => $moisAn, 'moisTri' => $moisTri, 'reglages' => $R, 'role' => $Ro, 'caMoyenReseau' => $caReseau, 'magasins' => array_values($mags), 'prevus' => $prevus, 'masters' => $masters,
         'reseau' => ['valeur' => round($reseau, 2), 'ca12' => round($ca12Reseau, 2), 'prime' => $prime, 'magasins' => count($mags)],
         'tachesJours' => $p['tachesJours'] ?? null];
 }
@@ -420,7 +456,7 @@ function mstVueMaster(array $D, int $id): ?array
     unset($ms['jeton'], $ms['email']);
     $mags = array_values(array_filter($D['magasins'], static fn ($m) => $m['master'] === $id));
     $prevus = array_values(array_filter($D['prevus'] ?? [], static fn ($m) => $m['master'] === $id));
-    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'moisAn' => $D['moisAn'], 'moisTri' => $D['moisTri'] ?? [], 'reglages' => $D['reglages'], 'master' => $ms, 'magasins' => $mags, 'prevus' => $prevus,
+    return ['mois' => $D['mois'], 'fenetre' => $D['fenetre'], 'moisAn' => $D['moisAn'], 'moisTri' => $D['moisTri'] ?? [], 'reglages' => $D['reglages'], 'role' => $D['role'] ?? null, 'master' => $ms, 'magasins' => $mags, 'prevus' => $prevus,
         'reseau' => $D['reseau'], 'tachesJours' => $D['tachesJours']];
 }
 
@@ -652,15 +688,15 @@ function mstDonnees(string $mois): array
     $F = mstFenetre($mois);
     $mags = mstMagasins();
     $moisAn = array_values(array_filter($F, static fn ($f) => substr($f, 0, 4) === substr($mois, 0, 4)));
-    [$taches, $jours, $notes] = mstTaches($mois, $moisAn);
+    [$taches, $jours, $notes] = mstTaches($mois, $F);   // les notes des 12 mois : le scoring de chaque mois sert à la reprise
     $chal = [];
     foreach (Db::rows('SELECT shop_id, cp, origine FROM con_master_chalandise ORDER BY shop_id, cp') as $r) { $chal[(string) $r['shop_id']][] = ['cp' => (string) $r['cp'], 'origine' => (string) $r['origine']]; }
     $masters = Db::rows('SELECT * FROM con_master WHERE actif = 1 ORDER BY id');
     foreach ($masters as &$x) { $x['jeton'] = mstJeton((int) $x['id'], (string) $x['sel']); }
     unset($x);
     return mstCalcul(['mois' => $mois, 'fenetre' => $F, 'reglages' => $R, 'magasins' => $mags, 'ventes' => mstVentes(array_keys($mags), $F),
-        'google' => mstGoogle(), 'taches' => $taches, 'tachesNotes' => $notes, 'tachesJours' => $jours, 'visitesScore' => mstVisitesScore($moisAn), 'budgets' => mstBudgets($F),
-        'masters' => $masters, 'cps' => Db::rows('SELECT m.cp, m.master_id, m.origine FROM con_master_cp m JOIN con_master x ON x.id = m.master_id AND x.actif = 1 ORDER BY m.cp'),
+        'google' => mstGoogle(), 'taches' => $taches, 'tachesNotes' => $notes, 'tachesJours' => $jours, 'visitesScore' => mstVisitesScore($F), 'budgets' => mstBudgets($F),
+        'role' => mstRole(), 'masters' => $masters, 'cps' => Db::rows('SELECT m.cp, m.master_id, m.origine FROM con_master_cp m JOIN con_master x ON x.id = m.master_id AND x.actif = 1 ORDER BY m.cp'),
         'chalandise' => $chal, 'prevus' => mstPrevus()]) + ['lu' => date('c')];
 }
 

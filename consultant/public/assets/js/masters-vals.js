@@ -15,7 +15,7 @@
 import { readOne, write } from './api.js';
 import { geoCharger, geoPret, carteSvg, commune } from './masters-carte.js';
 import { editeur, communesTxt } from './masters-editeur.js';
-import { CRIT, CLES, caseCrit, reglesTxt, scoreTxt, scoreCls, annuelTxt, regleRemu, bonusInfo, conditionsBonus } from './masters-score.js';
+import { CRIT, CLES, caseCrit, reglesTxt, scoreTxt, scoreCls, annuelTxt, regleRemu, bonusInfo, conditionsBonus, reprisTxt } from './masters-score.js';
 import { pageMaster, vueMaster } from './masters-page.js';
 import { roleContenu, rolePdf } from './masters-role.js';
 
@@ -512,7 +512,8 @@ function valsRemu(app, v, D, MS, MG, R){
       t.ca += m.caHt || 0; t.caAn += A.caHt || 0;
       score.push({ nom: m.court, crit: CLES.map(k => caseCrit(m, k)), score: scoreTxt(m.score), cls: scoreCls(m.score, R),
         scoreAn: scoreTxt(A.scoring), clsAn: scoreCls(A.scoring, R), pct: m.score, pctAn: A.scoring });
-      remu.push({ nom: m.court, ca: eur(m.caHt), mensuel: eur(m.mensuel), max: R.mensuelSelonScoring ? 'sur ' + eur(m.mensuelMax) : '',
+      remu.push({ nom: m.court, ca: eur(m.caHt), mensuel: m.repris ? 'repris par la marque' : eur(m.mensuel), max: R.mensuelSelonScoring && !m.repris ? 'sur ' + eur(m.mensuelMax) : '',
+        mensCls: m.repris ? 'ko' : '', mensAide: m.repris ? reprisTxt(m, D.role) + ' : son ' + virg(x.taux) + ' % du mois revient à la marque.' : '',
         score: scoreTxt(m.score), scoreCls: scoreCls(m.score, R), scorePct: m.score, scoringPct: A.scoring, objectifN: A.objectifPct,
         caAn: eur(A.caHt), scoring: scoreTxt(A.scoring), scoringCls: A.scoring == null ? 'mu' : (A.scoringOk ? 'ok' : 'ko'),
         objectif: A.objectifPct == null ? 'pas de budget' : A.objectifPct + ' %', objectifCls: A.objectifPct == null ? 'mu' : (A.objectifOk ? 'ok' : 'ko'),
@@ -614,7 +615,8 @@ function valsRole(app, c){
     envoyer(app, 'PUT', '/masters/role', { role: n }).then(res => {
       if (!res.ok) { app.setState({ mzMsg: { ok: false, txt: 'Pas enregistré : ' + (res.error || 'refusé') } }); return; }
       const g = app.state.mzRoleL;
-      app.setState({ mzRoleL: { d: Object.assign({}, g.d, { role: res.role || n }) }, mzMsg: { ok: true, txt: 'Enregistré.' } });
+      // La reprise par la marque change la rémunération : Zones, Rémunération et Vue du Master se relisent.
+      app.setState({ mzRoleL: { d: Object.assign({}, g.d, { role: res.role || n }) }, mzL: null, mzMsg: { ok: true, txt: 'Enregistré.' } });
     });
   };
   V.role = {

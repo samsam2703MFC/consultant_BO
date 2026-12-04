@@ -33,8 +33,9 @@ export function roleContenu(R){
       ['Chaque trimestre : ' + pct(R.tauxAnnuel) + ' du CA HT du trimestre, versé le mois suivant, magasin par magasin, si le scoring du trimestre atteint '
         + nf(R.seuilScoring) + ' / 100' + (R.seuilObjectif > 0 ? ' et l’objectif de CA ' + pct(R.seuilObjectif) : '') + '.'],
       ['La formation : ', { v: 'primeFormation', unite: ' €' }, ' par nouveau franchisé formé.'],
-      ['Les actions fantômes : ' + nf(R.primePourMille) + ' ‰ de la valeur du réseau (chaque magasin vaut ' + nf(R.multiple) + ' × son CA HT annuel), versé '
-        + (R.primeVersee === 'sortie' ? 'à sa sortie.' : 'chaque année.')],
+      // Les actions fantômes ne sont plus écrites ici (Sam, 04/12/2026 : « on retire » ; l'écran Rémunération les garde).
+      ['Un magasin de son cheptel sous ', { v: 'repriseSeuil' }, ' / 100 de scoring pendant ', { v: 'repriseMois' },
+        ' mois de suite revient à la marque : son 1 % et son bonus reviennent à la marque jusqu’au mois où son scoring remonte à ', { v: 'retourSeuil' }, ' / 100.'],
     ] },
   ];
 }
