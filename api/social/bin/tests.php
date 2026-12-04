@@ -3477,6 +3477,35 @@ check('Troop : un post déjà publié ne se programme plus (409)', $code === 409
 [$code] = $fr('POST', '/integration/posts/autre-1/programmer', ['date' => $demain, 'heure' => '19:00']);
 check('Troop : il ne programme que ses propres posts (troop-…)', $code === 404);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+// 04/12/2026 : le socle Trooper vit sur son propre serveur ; le jeton de service des portails ne sort pas de celui du
+// cockpit, Trooper présente le sien (X-Trooper-Jeton = erp_cles.trooper_jeton_service, 32 caractères au moins).
+$jetonTrooper = str_repeat('T', 48);
+$pdo->exec("INSERT INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', '$jetonTrooper', 1, 'commun', 'Trooper', NOW())
+    ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)");
+$_SERVER['HTTP_X_TROOPER_JETON'] = 'faux';
+[$code] = $fr('GET', '/integration/pages');
+check('Trooper : un jeton de Trooper faux, 401', $code === 401);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$code] = $fr('GET', '/integration/pages');
+check('Trooper : un jeton de Trooper faux ne retombe pas sur le jeton de service (401)', $code === 401);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$_SERVER['HTTP_X_TROOPER_JETON'] = $jetonTrooper;
+[$code, $b] = $fr('GET', '/integration/pages');
+check('Trooper : son jeton lit les Pages', $code === 200 && ($b['pages'][0]['id'] ?? '') === 'marque', json_encode([$code, $b]));
+$n3 = count($appels);
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'Brioche du jour', 'pages' => ['4']]);
+check('Trooper : son jeton crée un brouillon de post (POST /integration/posts, 201), rien ne part chez Meta', $code === 201
+    && str_starts_with((string) ($b['post']['id'] ?? ''), 'troop-') && ($b['post']['statut'] ?? '') === 'Brouillon' && count($appels) === $n3, json_encode([$code, $b]));
+$_SERVER['REQUEST_URI'] = '/marketing/social/api/v1/social/integration/franchise/sessions';
+[$c1] = $fr('POST', '/integration/franchise/sessions', ['shop' => '4', 'page' => 'publier']);
+[$c2] = $fr('GET', '/integration/formulaires');
+check('Trooper : son jeton n’ouvre ni l’espace d’une boutique (cockpit franchisé) ni la liste des formulaires du CRM (401)', $c1 === 401 && $c2 === 401, json_encode([$c1, $c2]));
+$pdo->exec("UPDATE erp_cles SET valeur = 'court' WHERE cle = 'trooper_jeton_service'");
+$_SERVER['HTTP_X_TROOPER_JETON'] = 'court';
+[$code] = $fr('GET', '/integration/pages');
+check('Trooper : un jeton de moins de 32 caractères ne vaut rien, même juste (401)', $code === 401);
+$pdo->exec("UPDATE erp_cles SET valeur = '$jetonTrooper' WHERE cle = 'trooper_jeton_service'");
+unset($_SERVER['HTTP_X_TROOPER_JETON']);
 
 echo "Connexion exigée (29/11/2026 : le module était ouvert à quiconque avait l'adresse)\n";
 putenv('SOCIAL_SANS_CONNEXION');
@@ -3509,6 +3538,18 @@ check('… mais n’écrit rien par les routes des écrans (POST refusé)', !aut
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux'; $_SERVER['REQUEST_METHOD'] = 'GET';
 check('un faux jeton de service n’ouvre rien', !authOk());
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$_SERVER['HTTP_X_TROOPER_JETON'] = $jetonTrooper;
+[$code] = $fr('GET', '/state');
+check('le socle Trooper (son jeton) lit tout le module en GET : /state répond', $code === 200 && authOk(), (string) $code);
+$_SERVER['REQUEST_METHOD'] = 'POST';
+[$code] = $fr('POST', '/state', ['changes' => []]);
+check('… mais n’écrit rien par les routes des écrans (POST /state refusé, 401)', $code === 401 && !authOk(), (string) $code);
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['HTTP_X_TROOPER_JETON'] = 'faux';
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('s', 40));
+[$code] = $fr('GET', '/state');
+check('un faux jeton de Trooper n’ouvre rien, même avec une session réseau du Marketing (pas de repli)', $code === 401 && !authOk(), (string) $code);
+unset($_COOKIE['mar_session'], $_SERVER['HTTP_X_TROOPER_JETON']);
 putenv('MAR_SESSION_SECRET'); putenv('SOCIAL_SANS_CONNEXION=1');
 
 echo "Authentification partagée avec le cockpit\n";

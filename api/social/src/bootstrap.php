@@ -392,11 +392,18 @@ function socConnexionExigee(): bool
  *  - la session du cockpit, quand le BO a son écran de connexion ;
  *  - en lecture (GET) seulement, le jeton de service des portails (`erp_jeton_service`, en-tête X-Service-Token) :
  *    Troop, l'assistant du PDG, lit tout le module (« Troop doit avoir accès à tout ») ; ses écritures passent par
- *    /integration/… (src/troop.php), qui a ses propres gardes.
+ *    /integration/… (src/troop.php), qui a ses propres gardes ;
+ *  - en lecture (GET) seulement, le jeton de Trooper (`trooper_jeton_service`, en-tête X-Trooper-Jeton) : le socle
+ *    Trooper, sur son propre serveur (04/12/2026), lit comme Troop sans que le jeton de service sorte du serveur du
+ *    cockpit. Présenté, il décide seul : faux, ou avec une autre méthode que GET, il n'ouvre rien, et aucune autre
+ *    source (session, jeton de service, module ouvert) ne prend le relais.
  */
 function authOk(): bool
 {
     if (($f = socHote('auth')) !== null) { return (bool) $f(); }
+    if ((string) ($_SERVER['HTTP_X_TROOPER_JETON'] ?? '') !== '') {
+        return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && socJetonTrooperValide();
+    }
     if (!socConnexionExigee()) { return true; }
     if (socSessionMarketing() !== null) { return true; }
     if (authEnabled() && socAuthCheck(true)) { return true; }
@@ -411,6 +418,20 @@ function socJetonServiceValide(): bool
     $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'");
     $v = $r !== null ? (string) $r['valeur'] : '';
     return $v !== '' && hash_equals($v, $h);
+}
+
+/**
+ * Le jeton de Trooper (le socle, sur son propre serveur), présenté et juste : en-tête X-Trooper-Jeton comparé à temps
+ * constant à `erp_cles.trooper_jeton_service` (en clair, comme `erp_jeton_service`), qui doit faire 32 caractères au
+ * moins. Il ne vaut que là où le jeton de service vaut en lecture (authOk) et pour les posts de Troop (src/troop.php).
+ */
+function socJetonTrooperValide(): bool
+{
+    $h = (string) ($_SERVER['HTTP_X_TROOPER_JETON'] ?? '');
+    if ($h === '' || !Db::hasTable('erp_cles')) { return false; }
+    $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'trooper_jeton_service'");
+    $v = $r !== null ? (string) $r['valeur'] : '';
+    return strlen($v) >= 32 && hash_equals($v, $h);
 }
 
 /**

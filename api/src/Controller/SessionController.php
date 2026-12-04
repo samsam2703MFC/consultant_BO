@@ -109,7 +109,7 @@ final class SessionController
             // serveur ouvert en mode développement doit se voir. Un état, aucune valeur.
             'dev_auth'      => \Marketing\Support\Env::get('MAR_DEV_AUTH') === '1',
             // `erp` : connexion par les identifiants de l'ERP ; `dev` : identité de développement ;
-            // `service` : un autre module du serveur.
+            // `service` : un autre module du serveur ; `trooper` : le socle Trooper, en lecture seule.
             'via'           => Identity::source(),
             'label'         => Identity::label($_COOKIE),
             'login_ready'   => self::loginReady(),

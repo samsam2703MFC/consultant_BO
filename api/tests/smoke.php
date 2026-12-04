@@ -4672,6 +4672,54 @@ check('identité : le jeton de service d\'un autre module donne le réseau',
 \Marketing\Support\Env::set('MAR_DEV_USER_ID', '5');
 check('identité : un jeton de service faux ne retombe sur rien, même en développement',
     \Marketing\Support\Identity::resolve(['HTTP_X_MARKETING_SERVICE' => 'faux'], ['mar_session' => $cookieReseau]) === null && AuthContext::current() === null);
+
+// Trooper, l'assistant du PDG, sur son propre serveur (04/12/2026) : un jeton à lui (X-Trooper-Jeton), en lecture seule ;
+// le jeton de service du groupe ne sort pas du serveur du cockpit. C'est la clé commune `trooper_jeton_service`
+// d'erp_cles, tirée par le cockpit, la même pour le cockpit, le Social et le Marketing : posée ici comme le reste de la
+// recette pose `erp_jeton_service`, et rendue telle quelle à la fin.
+$jetonTrooper = str_repeat('r', 48);
+$trooperAvant = $pdo->query("SELECT valeur FROM erp_cles WHERE cle = 'trooper_jeton_service'")->fetchColumn();
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', '$jetonTrooper', 1, 'commun', 'Trooper', NOW())");
+$trooperLit = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => 'GET'], []);
+$trooperAuth = AuthContext::current();
+$trooperListe = call($router, 'GET', '/api/v1/marketing/campaigns');
+$trooperSession = call($router, 'GET', '/api/v1/marketing/session');
+check('identité : le jeton de Trooper, juste et en GET, donne le réseau en lecture (200)',
+    $trooperLit === 'trooper' && $trooperAuth?->isBrandAdmin() === true && $trooperAuth?->userId === 0
+        && $trooperListe['status'] === 200 && ($trooperSession['body']['via'] ?? null) === 'trooper',
+    json_encode([$trooperLit, $trooperListe['status'], $trooperSession['body']['via'] ?? null]));
+$trooperReglages = [call($router, 'GET', '/api/v1/marketing/keys'), call($router, 'GET', '/api/v1/marketing/variables')];
+check('identité : Trooper ne lit ni les clés ni les variables du module (403, aucun indice de secret dans la réponse)',
+    array_column($trooperReglages, 'status') === [403, 403]
+        && array_unique(array_map(static fn (array $r): string => (string) ($r['body']['error']['code'] ?? ''), $trooperReglages)) === ['PERM_ROLE_REQUIRED']
+        && !str_contains((string) json_encode($trooperReglages), '••••'),
+    json_encode(array_map(static fn (array $r): array => [$r['status'], $r['body']['error']['code'] ?? null], $trooperReglages)));
+$trooperEcrit = [];
+// Une campagne qui n'existe pas : si la garde cédait, rien du jeu de données ne serait touché (404 au lieu de 401).
+foreach (['POST' => '/api/v1/marketing/campaigns', 'PATCH' => '/api/v1/marketing/campaigns/999999', 'PUT' => '/api/v1/marketing/campaign-types/order', 'DELETE' => '/api/v1/marketing/campaigns/999999'] as $methode => $chemin) {
+    $source = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => $methode], ['mar_session' => $cookieReseau]);
+    $trooperEcrit[$methode] = [$source, AuthContext::current() === null, call($router, $methode, $chemin)['status']];
+}
+check('identité : le jeton de Trooper n\'écrit rien (POST, PATCH, PUT, DELETE → 401), même avec un cookie réseau et en développement',
+    array_values(array_unique(array_map('json_encode', $trooperEcrit))) === [json_encode([null, true, 401])], json_encode($trooperEcrit));
+$trooperFaux = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('x', 48), 'REQUEST_METHOD' => 'GET'], ['mar_session' => $cookieReseau]);
+check('identité : un jeton de Trooper faux → 401, sans repli sur la session ni sur l\'identité de développement',
+    $trooperFaux === null && AuthContext::current() === null && call($router, 'GET', '/api/v1/marketing/campaigns')['status'] === 401);
+// Présenté, le jeton de Trooper décide seul, comme au cockpit et au Social : un jeton de service juste n'y change rien.
+$avecService = static fn (string $jeton, string $methode): ?string => \Marketing\Support\Identity::resolve(
+    ['HTTP_X_TROOPER_JETON' => $jeton, 'HTTP_X_MARKETING_SERVICE' => str_repeat('t', 48), 'REQUEST_METHOD' => $methode], []);
+$trooperEtService = [$avecService(str_repeat('x', 48), 'GET'), $avecService($jetonTrooper, 'POST'), $avecService($jetonTrooper, 'GET')];
+check('identité : le jeton de Trooper passe avant le jeton de service (faux → 401, hors GET → 401, même avec un jeton de service juste)',
+    $trooperEtService === [null, null, 'trooper'] && call($router, 'GET', '/api/v1/marketing/keys')['status'] === 403, json_encode($trooperEtService));
+$pdo->exec("UPDATE erp_cles SET valeur = 'court' WHERE cle = 'trooper_jeton_service'");
+check('identité : une clé de Trooper de moins de 32 caractères ne vaut rien, même présentée telle quelle',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => 'court', 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
+$pdo->exec("DELETE FROM erp_cles WHERE cle = 'trooper_jeton_service'");
+check('identité : sans la clé commune trooper_jeton_service, le jeton de Trooper n\'ouvre rien',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
+if ($trooperAvant !== false) {
+    $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', ?, 1, 'commun', 'Trooper', NOW())")->execute([$trooperAvant]);
+}
 check('identité : en développement, une session ERP prime sur l\'identité de développement',
     \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]) === 'erp' && AuthContext::current()?->userId === 321);
 check('identité : sans cookie, l\'identité de développement ne vaut que si MAR_DEV_AUTH=1',
