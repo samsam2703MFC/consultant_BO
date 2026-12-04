@@ -87,6 +87,22 @@ final class RecipeInstructionRepository extends WorkshopRepository
         return $this->all('SELECT code, label_pl, label_fr FROM n_quality_reason WHERE active = 1 ORDER BY sort, code');
     }
 
+    /**
+     * [465] Tablette : le poste de la personne badgée (n_prod_employee.id_position) porte-t-il ce droit (n_page_access) ?
+     * Le contexte de la tablette ne lit pas n_page_access : la vérification se fait ici, par poste.
+     */
+    public function employeeHasRight(int $employeeId, string $pageKey): bool
+    {
+        return (bool) $this->all('SELECT 1 AS x FROM n_prod_employee e JOIN n_page_access a ON a.id_position = e.id_position AND a.page_key = ?
+                                  WHERE e.id = ? LIMIT 1', [$pageKey, $employeeId]);
+    }
+
+    /** Raisons actives par code (libellés polonais et français). @return array<string, array{code:string, label_pl:string, label_fr:string}> */
+    public function reasonsByCode(): array
+    {
+        return array_column($this->reasons(), null, 'code');
+    }
+
     public function employeeLabel(?int $employeeId): ?string
     {
         if (!$employeeId) return null;
