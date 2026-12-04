@@ -5201,17 +5201,20 @@ $tfbCat = static function (string $url, array $entetes = [], int $delai = 5, str
         'portion_price' => $comptoir, 'webshop' => ['price_gross' => $web], 'webshop_image' => $img('p' . $id), 'availability_periods' => [['id' => 14, 'name' => 'Gamme Noël']]];
     if ($p === '/api/v1/shops/9104/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode([
-            array_replace($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650]),
+            array_replace($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650,
+                // La description du webshop (04/12/2026) : information_1 FR, information_2 NL, sur la ligne, ici en HTML.
+                'information_1' => "<p>Bûche au praliné maison,</p>\n<p>finie en boutique.</p>", 'information_2' => 'Stronk met  huisgemaakte praliné, in de winkel afgewerkt. ']),
             $produit(12, 'Bûche glacée vanille', 'IJsstronk vanille', $buches, '29.90', '31.50'),
-            $produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '6.80', '6.80'),
+            // Le français seul, sous `webshop` : pas de néerlandais (jamais le français à sa place).
+            array_replace($produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '6.80', '6.80'), ['webshop' => ['price_gross' => '6.80', 'information_1' => 'Brioche au beurre, cuite en boutique.', 'information_2' => '  ']]),
             ['id' => 15, 'name' => 'Carton pro', 'is_active' => 1, 'id_category' => 700, 'category_name' => 'B.2.B - Cartons', 'portion_price' => '39.60', 'webshop' => ['price_gross' => 39.6]],
             ['id' => 16, 'name' => 'Ancien', 'is_active' => 0, 'id_category' => 500, 'category' => $buches],
         ])];
     }
     if ($p === '/api/v1/shops/9105/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode(['data' => [
-            $produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'),
-            $produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '7.00', '7.00'),
+            array_replace($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['information_1' => 'Bûche au praliné maison, finie en boutique.', 'information_2' => 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.']),
+            array_replace($produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '7.00', '7.00'), ['information_1' => 'Brioche au beurre, cuite en boutique.']),
             array_replace($produit(14, 'Pain d’épices', 'Peperkoek', $fete, '5.50', '5.50'), ['availability_periods' => [['id' => 14, 'name' => 'Gamme Noël'], ['id' => 16, 'name' => 'Saint-Nicolas']]]),
         ]])];
     }
@@ -5327,6 +5330,11 @@ check('catalogues : le poids d’une pièce et les allergènes de la recette, lu
     ($prods[11]['weightGrams'] ?? null) === 650 && ($prods[11]['allergens'] ?? null) === ['gluten', 'oeufs', 'lait', 'fruits_coque']
         && ($prods[13]['weightGrams'] ?? null) === 500 && ($prods[12]['allergens'] ?? null) === [] && array_key_exists('weightGrams', $prods[12] ?? []) && $prods[12]['weightGrams'] === null,
     json_encode([$prods[11] ?? null, $prods[13]['weightGrams'] ?? null, $prods[12] ?? null]));
+check('catalogues : la description du webshop — information_1 (FR) et information_2 (NL), en texte simple ; vide : null, jamais le français pour le néerlandais',
+    ($prods[11]['description'] ?? null) === 'Bûche au praliné maison, finie en boutique.' && ($prods[11]['descriptionNl'] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.'
+        && ($prods[13]['description'] ?? null) === 'Brioche au beurre, cuite en boutique.' && array_key_exists('descriptionNl', $prods[13] ?? []) && $prods[13]['descriptionNl'] === null
+        && array_key_exists('description', $prods[12] ?? []) && $prods[12]['description'] === null && $prods[12]['descriptionNl'] === null,
+    json_encode([$prods[11] ?? null, $prods[13] ?? null, $prods[12] ?? null], JSON_UNESCAPED_UNICODE));
 // Les familles du catalogue du Marketing dont aucun produit n'est sur le webshop (26/11/2026, « je ne vois pas toutes
 // les catégories ») : nommées à part, avec leur nombre de produits ; une famille dont un produit est au webshop n'y est pas.
 $pdo->exec("DELETE FROM mar_offer_item WHERE sku_ref IN ('erp-11', 'erp-990011', 'erp-990012', 'erp-990013')");
@@ -5493,6 +5501,22 @@ check('catalogues : version d\'une boutique — SES produits, SES prix, en néer
         && (end($pB)['qrUrl'] ?? '') === 'https://webshop.test/?shop=9105' && (end($pB)['shop']['address'] ?? '') === 'Rue de Corbais 3, 1435 Corbais'
         && (end($pB)['shop']['hours'] ?? '') === '7u30–19u00' && in_array('PRODUCT_NOT_SOLD', array_column($docB['body']['data']['warnings'] ?? [], 'code'), true),
     json_encode([$docB['body']['error'] ?? null, $pB]));
+// La description au document, dans la langue de la version (04/12/2026), et au bon de commande composé dessus.
+$descFr = array_column(array_merge(...array_map(static fn (array $p): array => $p['products'] ?? [], $pages)), 'description', 'id');
+$descNl = array_column($tous, 'description', 'id');
+$avertDesc = array_column($doc['body']['data']['warnings'] ?? [], 'message', 'code');
+$avertDescNl = array_column($docB['body']['data']['warnings'] ?? [], 'message', 'code');
+check('catalogues : document — la description du webshop sous le nom, dans la langue de la version ; un catalogue mêlé le dit (PRODUCT_NO_DESCRIPTION)',
+    ($descFr[11] ?? null) === 'Bûche au praliné maison, finie en boutique.' && array_key_exists(12, $descFr) && $descFr[12] === null
+        && ($descNl[11] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.' && array_key_exists(13, $descNl) && $descNl[13] === null
+        && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'Bûche glacée vanille') && str_contains((string) ($avertDesc['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_1')
+        && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'néerlandaise') && str_contains((string) ($avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? ''), 'information_2'),
+    json_encode([$descFr, $descNl, $avertDesc['PRODUCT_NO_DESCRIPTION'] ?? null, $avertDescNl['PRODUCT_NO_DESCRIPTION'] ?? null], JSON_UNESCAPED_UNICODE));
+$bonDesc = \Marketing\Service\CatalogueOrderFormService::compose($docB['body']['data'] ?? [], [], null, 'nl');
+$lignesDesc = array_column(array_merge(...array_map(static fn (array $c): array => $c['items'], $bonDesc['categories'] ?? [])), 'description', 'id');
+check('bon de commande : la description du produit, dans la langue du bon ; vide : null',
+    ($lignesDesc[11] ?? null) === 'Stronk met huisgemaakte praliné, in de winkel afgewerkt.' && array_key_exists(13, $lignesDesc) && $lignesDesc[13] === null,
+    json_encode($lignesDesc, JSON_UNESCAPED_UNICODE));
 check('catalogues : document — boutique hors du catalogue, langue ou paramètre inconnus (422)',
     call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['shopId' => '999999'])['status'] === 422
         && call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['lang' => 'de'])['status'] === 422
@@ -7564,7 +7588,7 @@ check('bon de commande (version générale) : la catégorie = les pages du catal
 check('bon de commande : les clés dans un ordre fixe (bon, catégorie, ligne, offre)',
     array_keys($b) === ['catalogue', 'version', 'charter', 'qr', 'categories', 'offers', 'counts', 'pages', 'conditions', 'labels', 'warnings']
         && array_keys($cat500 ?? []) === ['title', 'pages', 'items', 'footer', 'delay']
-        && array_keys($lb[11] ?? []) === ['id', 'name', 'format', 'priceCents', 'oldPriceCents', 'promo', 'currency']
+        && array_keys($lb[11] ?? []) === ['id', 'name', 'format', 'priceCents', 'oldPriceCents', 'promo', 'currency', 'description']
         && array_keys($offreBon) === ['id', 'type', 'name', 'badge', 'deal', 'contents', 'period', 'priceCents', 'oldPriceCents', 'currency', 'pages']
         && array_keys($b['qr'] ?? []) === ['url', 'host', 'label', 'sub'] && ($b['labels']['title'] ?? '') === 'Bon de commande',
     json_encode(array_keys($b)));

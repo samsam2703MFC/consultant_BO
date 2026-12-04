@@ -690,6 +690,9 @@ final class CatalogueOrderFormService
             'oldPriceCents' => $item['oldPriceCents'] ?? null,
             'promo'         => is_array($promo) ? ['label' => (string) $promo['label'], 'period' => $promo['period'] ?? null] : null,
             'currency'      => 'EUR',
+            // La description du webshop, dans la langue du bon (04/12/2026 : `information_1` FR, `information_2` NL) ;
+            // null : rien sous le nom.
+            'description'   => is_string($item['description'] ?? null) && $item['description'] !== '' ? $item['description'] : null,
         ];
     }
 

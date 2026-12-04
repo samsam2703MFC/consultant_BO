@@ -27,6 +27,10 @@ const ROW_PAD = 2.4
 const LINE = 3.6
 const CAT_ROW = 7.4
 const FOOTER_LINE = 3.1
+/** La description sous le nom (04/12/2026) : corps 2,1 mm, interligne 2,9 mm, dans la colonne du produit (96 mm moins ses marges). */
+const DESC_FONT = 2.1
+const DESC_LINE = 2.9
+const DESC_WIDTH = 93
 
 const mm = (v: number): string => `${Math.round(v * 100) / 100}mm`
 
@@ -57,7 +61,8 @@ function rows(form: OrderForm): Row[] {
     for (const item of c.items) {
       const promo = promoText(item)
       const n = lines(item.name.length + (promo ? promo.length * 0.8 + 4 : 0), 100, 2.6)
-      out.push({ kind: 'item', item, h: ROW_PAD + n * LINE })
+      const d = item.description ? lines(item.description.length, DESC_WIDTH, DESC_FONT) : 0
+      out.push({ kind: 'item', item, h: ROW_PAD + n * LINE + (d ? 0.4 + d * DESC_LINE : 0) })
     }
     if (c.footer) out.push({ kind: 'foot', text: c.footer, h: 1.4 + lines(c.footer.length, 182, 2.15) * FOOTER_LINE })
   }
@@ -181,6 +186,7 @@ function RowView({ row, form }: { row: Row; form: OrderForm }) {
           <td className="bdc-name">
             {row.item.name}
             {promo ? <span className="bdc-pr">{promo}</span> : null}
+            {row.item.description ? <span className="bdc-ds">{row.item.description}</span> : null}
           </td>
           <td className="bdc-fmt">{row.item.format ?? ''}</td>
           <td className="bdc-px">
@@ -536,6 +542,7 @@ const CSS = `
 .bdc-offer td{background:#FBF4F4}
 .bdc-onm{color:var(--p,#8D1D2C);font-weight:500}
 .bdc-cd{display:block;font-size:2.1mm;line-height:${3 / 2.1};color:#6b625a}
+.bdc-ds{display:block;margin-top:.4mm;font-size:${DESC_FONT}mm;line-height:${DESC_LINE / DESC_FONT};color:#6b625a}
 .bdc-other td{color:#9a8f84}
 .bdc-dots{display:inline-block;width:70mm;border-bottom:.25mm dotted #9a8f84;height:2.6mm}
 .bdc-dots--w{width:60mm}.bdc-dots--s{width:28mm}
