@@ -458,6 +458,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       remise) par `PATCH /panel/shops/{s}/b2b/clients/{id}`, le délai par `/clients/{id}` ; un identifiant Peppol absent ne
       compte plus dans `pclManques` (sa forme, si) ; une remise d'offre de type 0 est en euros (`ocTypeRemise`) ; l'en-tête des documents composés au
       nom commercial (`representative_name`, `consignor_*`, `doc_magasin.php`) ; `svH` suit `ventesGardeValable`.
+    - Les points à décider (Sam : « ok fais tous les points à décider » ; `docs/maquettes/decisions-audit/<NN>-*/`, table
+      dans `LISEZMOI.md`) : `PanelApi::http` demande `Accept-Language: fr` aux seules lectures (GET) ; Rapports garde le
+      jour et le mois dans l'adresse (`rj`, `rm`) ; Caisse accepte `selon: 'vente'` + `tard` ; Émises ne liste que les
+      entreprises ; le délai de paiement d'une entreprise se lit sans s'écrire ; Pertes s'ouvre sur l'original de TF
+      Buddy ; un CSV se télécharge (`doc.js`) ; plus de `finalize-export` pour une réclamation produit ; « au plus N »
+      d'une réclamation (`GET /fournisseurs/reclamation/plafond`) ; « Livrer à » du bon = la rue du magasin ; Payonic
+      (paiement 7) nommé.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,
