@@ -149,5 +149,7 @@ $check(substr_count($sheet, 'btn btn-primary') === 1 && !str_contains($sheet, 'O
 $check(!preg_match('/box-shadow:0 /', $src('App/Views/organization/structure.twig')) && !str_contains($src('App/Views/organization/structure.twig'), '#2e7d4f'), 'D-46 structure : no shadow, DS green');
 $check($compiles('organization/structure.twig') && $compiles('organization/position_sheet.twig'), 'organization/structure.twig, position_sheet.twig compile');
 
+$check(str_contains($src('App/Views/organization/positions.twig'), '?tab=kategorie') && str_contains($src('App/Controllers/Web/Organization/PositionController.php'), "'app_tab'"), 'D-45 Funkcje i zadania : tabs Stanowiska / Kategorie zadań');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

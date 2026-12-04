@@ -29,6 +29,8 @@ class PositionController extends BaseController
             'weekdays' => PositionTaskService::WEEKDAYS,
             'categories' => $this->service->categories(),
             'forms' => TaskFormService::choices(),
+            // [457] D-45 : zakładka « Kategorie zadań » (?tab=kategorie).
+            'app_tab' => ($_GET['tab'] ?? '') === 'kategorie' ? 'kategorie' : 'stanowiska',
         ]);
     }
 
