@@ -38,18 +38,18 @@
 
     <ol class="at-steps mc-progress" aria-label="Kroki zamknięcia miesiąca">
         {% for key in ['cartons', 'staff', 'media', 'fixed', 'inventory', 'recalc', 'manager', 'close'] %}
-            <li class="{{ s[key].state in ['done', 'skip'] ? 'is-done' }}{{ mc.next == key ? ' is-active' }}" data-step-tab="{{ loop.index }}" tabindex="0" data-go="mc-{{ key }}" title="{{ titles[key] }}"><span>{{ short[key] }}</span></li>
+            {# [455] Audit UX (B-32) : stan kroku słowem dla czytnika ekranu, nie tylko kolorem ; postęp pokazuje tylko pasek. #}
+            <li class="{{ s[key].state in ['done', 'skip'] ? 'is-done' }}{{ mc.next == key ? ' is-active' }}" data-step-tab="{{ loop.index }}" tabindex="0" data-go="mc-{{ key }}" title="{{ titles[key] }}"{{ mc.next == key ? ' aria-current="step"' }}><span>{{ short[key] }}</span>{% if s[key].state in ['done', 'skip'] %}<span class="visually-hidden"> (gotowe)</span>{% endif %}</li>
         {% endfor %}
     </ol>
 
     <p class="mc-summary">
-        <strong>{{ mc.label|capitalize }}</strong> · {{ mc.done }} z 8 kroków gotowe
-        {% if mc.locked %} · <span class="text-success"><i class="bi bi-lock-fill"></i> zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' (' ~ mc.locked_by ~ ')' }}</span>{% endif %}
+        <strong>{{ mc.label|capitalize }}</strong>
     </p>
 
     {% if mc.locked %}
         <div class="at-note at-note-safe"><i class="bi bi-shield-lock"></i><strong>Miesiąc jest zamknięty</strong> : kartony, personel i koszty są zamrożone (marże miesięcy i raport liczą się z tych wartości).
-            Żeby coś poprawić, otwórz miesiąc ponownie w <a href="{{ root }}/cost-calculator/{{ ym }}">kalkulatorze kosztów</a>.</div>
+            Żeby coś poprawić, otwórz miesiąc ponownie w kroku 8.</div>
     {% elseif mc.partial %}
         <div class="at-note at-note-warn"><i class="bi bi-hourglass-split"></i>Miesiąc jeszcze trwa (do {{ mc.to|date('d.m.Y') }}) : sprzedaż, godziny i koszty są niepełne. Zamknij go po jego końcu.</div>
     {% endif %}
@@ -250,7 +250,8 @@
                     <button type="button" class="btn btn-sm btn-primary" data-mc-action="lock" data-open="{{ st.open_steps|length }}" {{ mc.exists ? '' : 'disabled' }}><i class="bi bi-lock"></i> Zamknij {{ mc.label }}</button>
                 </div>
             {% else %}
-                <p class="mc-line"><i class="bi bi-lock-fill text-success"></i> Zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' przez ' ~ mc.locked_by }}.</p>
+                <p class="mc-line"><i class="bi bi-lock-fill text-success" aria-hidden="true"></i> Zamknięty{{ mc.locked_at ? ' ' ~ mc.locked_at|date('d.m.Y H:i') }}{{ mc.locked_by ? ' przez ' ~ mc.locked_by }}.</p>
+                <div class="mc-actions"><button type="button" class="btn btn-sm" data-mc-action="unlock"><i class="bi bi-unlock" aria-hidden="true"></i> Otwórz ponownie</button></div>
             {% endif %}
             <h5 class="mc-sub">Raport miesięczny</h5>
             {% if st.sent %}
