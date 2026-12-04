@@ -32,15 +32,37 @@ final class TeamBonusService
     }
 
     public const INFO_MAX = 500;
+    /** [464] Seuils calculés arrondis au 1 000 zł (décision du 04.12.2026). */
+    public const ROUND_TO = 1000;
 
-    /** @return array{min:float, threshold:float, prorata:bool, show_people:bool, info_pl:string, info_fr:string, tiers:list<array{id:int, from:float, amount:float}>} */
+    /**
+     * [464] Sprzedaż na osobę, przy której koszt pracownika (średni koszt brutto) stanowi $pct % sprzedaży :
+     * koszt × 100 ÷ %, zaokrąglone do 1 000 zł (8 000 zł i 17,5 % → 45 714 → 46 000 zł).
+     */
+    public static function thresholdFor(float $avgCost, float $pct): float
+    {
+        if ($avgCost <= 0 || $pct <= 0) throw new \InvalidArgumentException('Koszt i udział muszą być dodatnie.');
+        return round($avgCost * 100 / $pct / self::ROUND_TO) * self::ROUND_TO;
+    }
+
+    /** @return array{avg_cost:?float, min_pct:?float, min:float, threshold:float, prorata:bool, show_people:bool, info_pl:string, info_fr:string, tiers:list<array{id:int, from:float, amount:float, pct:?float, pct_derived:bool}>} */
     public function settings(): array
     {
         $min = $this->params->get('bonus.min_per_person_pln', '30000');
         $min = is_numeric($min) && (float) $min > 0 ? (float) $min : 30000.0;
         $tiers = $this->repo->tiers();
         $first = self::nextTier(null, $min, $tiers);
+        // [464] Koszt brutto pracownika (ustawienie wpisane) i udział minimum ; progi sprzed [464] bez % : udział wyliczony z progu.
+        $num = fn(string $code) => is_numeric($v = $this->params->get($code, '')) && (float) $v > 0 ? (float) $v : null;
+        $avgCost = $num('bonus.avg_gross_cost_pln');
+        foreach ($tiers as &$t) {
+            $t['pct_derived'] = $t['pct'] === null && $avgCost !== null && $t['from'] > 0;
+            if ($t['pct_derived']) $t['pct'] = round($avgCost * 100 / $t['from'], 2);
+        }
+        unset($t);
         return [
+            'avg_cost' => $avgCost,
+            'min_pct' => $num('bonus.min_cost_pct'),
             'min' => $min,
             // Pierwsza sprzedaż na osobę, która daje premię : minimum albo pierwszy próg, jeśli wyżej.
             'threshold' => max($min, $first['from'] ?? $min),
@@ -252,6 +274,11 @@ final class TeamBonusService
     public function saveSettings(array $input, ?int $userId): void
     {
         $num = fn($v) => trim(str_replace([' ', "\u{00a0}", ','], ['', '', '.'], (string) $v));
+        // [464] Formularz « udział kosztu » : minimum i progi wyliczone z kosztu brutto pracownika i procentów.
+        $costParams = [];
+        if (array_key_exists('avg_cost', $input)) {
+            [$input, $costParams] = $this->fromCostShares($input, $num);
+        }
         $min = $num($input['min'] ?? '');
         if (!is_numeric($min) || (float) $min <= 0 || (float) $min > 10000000) {
             throw new CustomException('Minimum : sprzedaż na osobę w zł (więcej niż 0).', 'errors', 422);
@@ -266,12 +293,13 @@ final class TeamBonusService
             if (!is_numeric($from) || (float) $from <= 0 || (float) $from > 10000000) throw new CustomException("Próg {$n} : sprzedaż na osobę w zł.", 'errors', 422);
             if (!is_numeric($amount) || (float) $amount < 0 || (float) $amount > 1000000) throw new CustomException("Próg {$n} : premia na osobę w zł (0 lub więcej).", 'errors', 422);
             if ((float) $from < $min) throw new CustomException("Próg {$n} (" . number_format((float) $from, 0, ',', ' ') . ' zł) jest poniżej minimum ' . number_format($min, 0, ',', ' ') . ' zł.', 'errors', 422);
-            $tiers[] = ['from' => round((float) $from, 2), 'amount' => round((float) $amount, 2)];
+            $tiers[] = ['from' => round((float) $from, 2), 'amount' => round((float) $amount, 2), 'pct' => isset($t['pct']) ? (float) $t['pct'] : null];
         }
         if (!$tiers) throw new CustomException('Dodaj co najmniej jeden próg premii.', 'errors', 422);
         usort($tiers, fn($a, $b) => $a['from'] <=> $b['from']);
         for ($i = 1; $i < count($tiers); $i++) {
-            if (abs($tiers[$i]['from'] - $tiers[$i - 1]['from']) < 0.005) throw new CustomException('Dwa progi od tej samej sprzedaży na osobę.', 'errors', 422);
+            if (abs($tiers[$i]['from'] - $tiers[$i - 1]['from']) < 0.005) throw new CustomException('Dwa progi od tej samej sprzedaży na osobę'
+                . ($costParams ? ' (' . number_format($tiers[$i]['from'], 0, ',', ' ') . ' zł po zaokrągleniu do ' . number_format(self::ROUND_TO, 0, ',', ' ') . ' zł) : zmień procent.' : '.'), 'errors', 422);
         }
         $flag = fn($k, $default) => array_key_exists($k, $input) ? (filter_var($input[$k], FILTER_VALIDATE_BOOLEAN) ? '1' : '0') : $default;
         $info = [];
@@ -281,13 +309,48 @@ final class TeamBonusService
             if (mb_strlen($text) > self::INFO_MAX) throw new CustomException('Informacja (i) : najwyżej ' . self::INFO_MAX . ' znaków.', 'errors', 422);
             $info['bonus.' . $k] = $text;
         }
-        $this->tx->execute(function () use ($min, $tiers, $userId, $input, $flag, $info) {
+        $this->tx->execute(function () use ($min, $tiers, $userId, $input, $flag, $info, $costParams) {
+            foreach ($costParams as $code => $value) $this->params->setValue($code, $value, $userId);
             $this->params->setValue('bonus.min_per_person_pln', (string) $min, $userId);
             $this->params->setValue('bonus.presence_prorata', $flag('prorata', $this->params->get('bonus.presence_prorata', '1')), $userId);
             $this->params->setValue('bonus.show_people', $flag('show_people', $this->params->get('bonus.show_people', '1')), $userId);
             foreach ($info as $code => $text) $this->params->setValue($code, $text, $userId);
             $this->repo->replaceTiers($tiers, $userId);
         });
+    }
+
+    /**
+     * [464] Koszt brutto pracownika + udział minimum (%) + udział każdego progu (%) → minimum i progi w zł (koszt × 100 ÷ %,
+     * zaokrąglone do 1 000 zł). Zwraca dane w postaci starego formularza (min, tiers[from, amount, pct]) i parametry do zapisu.
+     * @return array{0: array, 1: array<string, string>}
+     */
+    private function fromCostShares(array $input, callable $num): array
+    {
+        $cost = $num($input['avg_cost'] ?? '');
+        if (!is_numeric($cost) || (float) $cost <= 0 || (float) $cost > 1000000) {
+            throw new CustomException('Średni koszt brutto pracownika produkcji : kwota w zł (więcej niż 0).', 'errors', 422);
+        }
+        $pct = function ($v, string $what) use ($num): float {
+            $p = $num($v);
+            if (!is_numeric($p) || (float) $p <= 0 || (float) $p > 100) throw new CustomException("{$what} : udział kosztu w % (więcej niż 0, najwyżej 100).", 'errors', 422);
+            return round((float) $p, 2);
+        };
+        $cost = round((float) $cost, 2);
+        $minPct = $pct($input['min_pct'] ?? '', 'Minimum');
+        $input['min'] = (string) self::thresholdFor($cost, $minPct);
+        $tiers = [];
+        foreach ((array) ($input['tiers'] ?? []) as $t) {
+            $p = trim((string) ($t['pct'] ?? ''));
+            $amount = trim((string) ($t['amount'] ?? ''));
+            if ($p === '' && $amount === '') continue;
+            $n = count($tiers) + 1;
+            $tp = $pct($p, "Próg {$n}");
+            $pl = fn(float $v) => str_replace('.', ',', (string) $v);
+            if ($tp > $minPct) throw new CustomException("Próg {$n} : udział {$pl($tp)} % jest wyższy niż minimum {$pl($minPct)} % (próg byłby poniżej minimum).", 'errors', 422);
+            $tiers[] = ['from' => (string) self::thresholdFor($cost, $tp), 'amount' => $amount, 'pct' => $tp];
+        }
+        $input['tiers'] = $tiers;
+        return [$input, ['bonus.avg_gross_cost_pln' => (string) $cost, 'bonus.min_cost_pct' => (string) $minPct]];
     }
 
     public function setVisible(int $groupId, mixed $visible): void
