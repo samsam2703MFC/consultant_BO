@@ -110,6 +110,31 @@ final class RecipeInstructionService
         return is_array($p) ? $p : null;
     }
 
+    /**
+     * [465] Tablette jakości (maquette 5) : références « Dobry » / « Niedobry » de la version approuvée et raisons
+     * « Niedobry » proposées — celles de l'instruction approuvée (encore actives), sinon toute la liste active.
+     * $recipeId null (article sans recette) : la liste active seule.
+     * @return array{version:int, good:list<array>, bad:list<array>, reasons:list<array{code:string,label:string}>, product_reasons:bool}
+     */
+    public function qualityGuide(?int $recipeId, bool $fr = false): array
+    {
+        $pub = $recipeId !== null ? $this->published($recipeId) : null;
+        $active = $this->repo->reasonsByCode();
+        $label = fn(array $r) => ['code' => (string) $r['code'], 'label' => (string) ($fr ? $r['label_fr'] : $r['label_pl'])];
+        $reasons = [];
+        foreach ((array) ($pub['reasons'] ?? []) as $r) if (isset($active[$r['code'] ?? ''])) $reasons[] = $label($active[$r['code']]);
+        $reasonOf = function (array $q) use ($active, $label, $fr): ?string {
+            $code = $q['reason_code'] ?? null;
+            if ($code === null) return null;
+            if (isset($active[$code])) return $label($active[$code])['label'];
+            return (string) (($fr ? ($q['reason_fr'] ?? null) : ($q['reason_pl'] ?? null)) ?? $code);
+        };
+        $refs = fn(string $kind) => array_map(fn($q) => ['photo_id' => (int) $q['photo_id'], 'caption' => $q['caption'] ?? null,
+            'reason_code' => $q['reason_code'] ?? null, 'reason' => $reasonOf($q)], array_values((array) ($pub['quality'][$kind] ?? [])));
+        return ['version' => (int) ($pub['version'] ?? 0), 'good' => $refs('good'), 'bad' => $refs('bad'),
+            'reasons' => $reasons ?: array_values(array_map($label, $active)), 'product_reasons' => (bool) $reasons];
+    }
+
     /** Photo (data URL JPEG, PNG ou WebP, réduite à 1600 px par le navigateur ou la tablette) → id. */
     public function addPhoto(string $dataUrl, string $source, ?int $userId, ?int $employeeId): int
     {
