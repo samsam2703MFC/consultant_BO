@@ -4324,3 +4324,45 @@ button.ct-cell.on { outline: 2px solid var(--ct-red); outline-offset: 1px; }
 .sl-table tfoot td { border-top: 2px solid var(--at-line-2); }
 .lc-table td { vertical-align: middle; }
 
+
+/* --- [465] « Popraw pisownię » (assets/js/spell-panel.js) : panneau latéral des corrections proposées par Claude ---
+   Panneau beige clair (#F4EFE8) à droite, comme la maquette 1 de l'assistant « Instrukcja » : une ligne par champ
+   corrigé, case à cocher, différence mot à mot (supprimé en rouge barré, ajouté en vert). Non modal : la page reste
+   visible et lisible à côté ; Échap ou « Zamknij » le ferme. */
+.at-spell { position: fixed; top: 16px; right: 16px; max-height: calc(100vh - 32px); z-index: 1065; width: min(420px, calc(100vw - 32px));
+  display: flex; flex-direction: column; padding: 16px 18px; border-radius: 16px; background: var(--color-bg-secondary, #F4EFE8);
+  border: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10)); box-shadow: 0 24px 60px rgba(34, 34, 34, 0.22);
+  color: var(--color-text, #222); font-family: var(--font-ui, inherit); animation: atSpellIn .3s var(--ds-ease, ease-out); }
+.at-spell:focus { outline: none; }
+.at-spell:focus-visible { box-shadow: 0 0 0 3px rgba(141, 29, 44, 0.25), 0 24px 60px rgba(34, 34, 34, 0.22); }
+@keyframes atSpellIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.at-spell-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; }
+.at-spell-head .bi-spellcheck { color: var(--color-primary, #8D1D2C); font-size: 17px; }
+.at-spell-count { margin-left: auto; color: var(--color-text-muted, #666); font-size: 12.5px; white-space: nowrap; }
+.at-spell-x { border: 0; background: var(--color-surface, #fff); width: 30px; height: 30px; border-radius: 50%; display: inline-grid;
+  place-items: center; color: var(--color-text-muted, #666); font-size: 12px; flex: none; transition: transform .25s, color .2s; }
+.at-spell-head .at-spell-count + .at-spell-x { margin-left: 4px; }
+.at-spell-x:hover { color: var(--color-primary, #8D1D2C); transform: rotate(90deg); }
+.at-spell-lead { margin: 0 0 8px; color: var(--color-text-muted, #666); font-size: 12.5px; line-height: 1.4; }
+.at-spell-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.at-spell-row { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10));
+  font-size: 13.5px; line-height: 1.45; cursor: pointer; margin: 0; color: var(--color-text, #222); font-weight: 400; }
+.at-spell-row .form-check-input { flex: none; margin-top: 3px; cursor: pointer; }
+.at-spell-row small { display: block; color: #8a847b; font-size: 11.5px; margin-bottom: 1px; }
+.at-spell-body { min-width: 0; }
+.at-spell-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.at-spell-diff del { color: #b3261e; text-decoration: line-through; background: #fbe9e7; border-radius: 3px; padding: 0 1px; }
+.at-spell-diff ins { color: #2e7d4f; text-decoration: none; background: #e6f4ea; font-weight: 600; border-radius: 3px; padding: 0 1px; }
+.at-spell-diff del + ins { margin-left: 3px; }
+.at-spell-row.is-off .at-spell-diff { opacity: .6; }
+.at-spell-state { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px; border-radius: 12px; background: var(--color-surface, #fff);
+  font-size: 13.5px; line-height: 1.4; }
+.at-spell-state > i { font-size: 16px; line-height: 1.2; }
+.at-spell-state.is-loading { align-items: center; color: var(--color-text-muted, #666); }
+.at-spell-state.is-empty > i { color: #2e7d4f; }
+.at-spell-state.is-error { color: #b3261e; background: #fbe9e7; }
+.at-spell-retry { margin-top: 8px; }
+.at-spell-note { margin: 8px 0 0; color: var(--color-text-muted, #666); font-size: 12px; }
+.at-spell-foot { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10)); }
+.at-spell-foot .btn-light, .at-spell .at-spell-retry { background: var(--color-surface, #fff); }
+@media (max-width: 575.98px) { .at-spell { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 80vh; } }
