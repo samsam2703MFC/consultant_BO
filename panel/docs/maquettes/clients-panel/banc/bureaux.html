@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc — Livraison › Bureaux (la fiche d’un bureau)</title>
+<link rel="stylesheet" href="/assets/ds/global.css">
+<link rel="stylesheet" href="/dashboard/clients.css">
+<style>body { margin: 0; background: var(--bg, #F7F4EF); } main { max-width: 1280px; margin: 0 auto; padding: 24px 28px 60px; }</style>
+</head>
+<body>
+<main id="ici"></main>
+<script src="/dashboard/tfb-magasin.js"></script>
+<script src="/dashboard/clients.js"></script>
+<script>
+  // Le banc (04/12/2026) : le module monté comme Livraison › Bureaux le monte (mode « bureaux »), puis la fiche du bureau
+  // ?bureau=40 (par défaut) ouverte comme le fait un clic sur sa ligne dans Livraison.
+  const q = new URLSearchParams(location.search), id = +(q.get('bureau') || 40);
+  document.getElementById('ici').appendChild(window.DashClients.racine('3', { apiBase: '/api/cockpit', nomShop: 'Gosselies', mode: 'bureaux', aller: (v, i) => { window.allerVers = [v, i]; } }));
+  setTimeout(() => window.DashClients.bureau(id), 50);
+</script>
+</body>
+</html>

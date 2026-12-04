@@ -23,7 +23,11 @@ function bancRglDepart(): array
             'soft_payment_reminder' => ['Petit rappel de paiement', '<p>Bonjour [[ client_name ]],</p><p>Sauf erreur de notre part, les factures suivantes restent ouvertes : [[ dates_and_invoice_numbers ]].</p><p>[[ franchise_name ]]</p>'],
             'hard_payment_reminder' => ['Rappel : factures impayées', '<p>Bonjour [[ client_name ]],</p><p>Malgré notre premier rappel, les factures [[ dates_and_invoice_numbers ]] ne sont pas réglées. Merci de régulariser sous 8 jours.</p><p>[[ franchise_name ]]</p>']][$type];
         return ['id' => $id, 'id_shop' => 3, 'email_type' => $type, 'locale' => $loc, 'subject' => $txt[0], 'body' => $txt[1],
-            'franchisor_additional_body' => '<p>L’Atelier By — boulangerie artisanale.</p>', 'franchisee_additional_body' => $type === 'invoice' ? '<p>Merci pour votre confiance !</p>' : '',
+            'franchisor_additional_body' => '<p>L’Atelier By — boulangerie artisanale.</p>', 'franchisee_additional_body' => $type === 'invoice'
+                // Le complément mis en forme au panel TF Buddy (Summernote : gras, couleur, lien, liste) ; le leurre (script,
+                // onerror, lien javascript:) ne doit jamais arriver au navigateur ni repartir vers TF Buddy (04/12/2026, E4).
+                ? '<p>Merci pour votre <b>confiance</b> ! <span style="color: rgb(156, 0, 0); font-family: Arial;">Paiement à 14 jours.</span></p><ul><li>Virement : voir ci-dessus</li><li>En magasin : <a href="https://exemple.be/paiement" target="_blank">notre page</a></li></ul><p><img src="x" onerror="alert(\'LEURRE\')"><a href="javascript:alert(1)">Contact</a><script>alert("LEURRE")</script></p>'
+                : '',
             'bc' => $type === 'invoice' ? 'compta@exemple.be' : '', 'bcc' => ''];
     };
     $M = []; $id = 300;
@@ -102,7 +106,8 @@ function bancReglages(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         return [204, ['status' => 'success']];
     }
     if (preg_match('#^/employees/(\d+)$#', $chem, $x)) {
-        if ((int) $x[1] !== 57) { return [404, ['description' => 'EMPLOYEE_NOT_FOUND']]; }
+        // Les autres personnes : l'équipe du banc (personnel_sim.php, 04/12/2026 : elles y étaient masquées par ce 404).
+        if ((int) $x[1] !== 57) { return null; }
         if ($m === 'PATCH') { $E['moi']['lang_code'] = (string) ($b['lang_code'] ?? 'fr'); bancRglEtat($E); bancRglEcrit('langue', $b); }
         return [200, ['data' => $E['moi']]];
     }

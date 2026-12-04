@@ -17,7 +17,7 @@ declare(strict_types=1);
  *   d'heures (personnelPaliers : 17 %, 20 %, 22 %) et, pour un jour, ses temps morts (le module Temps morts : les creux
  *   habituels des 4 mêmes jours d'avant, les tickets par heure, les trous du jour s'il est passé ou en cours).
  *   GET /dashboard/equipe/planning?shop=&du=&jours= ; GET /dashboard/equipe/planning/pdf?shop=&du=&jours=&presentation=
- *   (le PDF du panel, /shops/{id}/schedule/document).
+ *   (le PDF composé au cockpit, au gabarit des documents : voir ep_equipe_planning_pdf).
  * - MODIFIER UN SERVICE sur son linéaire : POST /dashboard/equipe/service {shop, employe, date, de, a} (POST /schedule),
  *   PATCH {shop, id, date, de, a} (PATCH /schedule/{id}), DELETE {shop, id, date} (DELETE /schedule/{id}). Un service
  *   désigné par son numéro doit être au planning du magasin ce jour-là ; deux services d'une personne ne se chevauchent pas.
@@ -443,10 +443,21 @@ function wr_equipe_postes(): array
 
 /* ── Le planning ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-/** Une heure « HH:MM » (ou « HH:MM:SS ») → minutes depuis minuit ; null si illisible. */
+/**
+ * Une heure du cockpit (minutes, ou « HH:MM ») → l'heure envoyée à TF Buddy, « HH:MM:SS ». Minuit en fin de journée
+ * (24:00) part comme le panel l'envoie, « 23:59:59 » (04/12/2026, audit E : le panel n'admet que 00 à 23).
+ */
+function eqpHeurePanel(int|string $h): string
+{
+    $m = is_int($h) ? $h : (eqpMinutes($h) ?? 0);
+    return $m >= 24 * 60 ? '23:59:59' : sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
+}
+
+/** Une heure « HH:MM » (ou « HH:MM:SS ») → minutes depuis minuit ; null si illisible. 23:59:59 (minuit du panel) → 24:00. */
 function eqpMinutes(string $h): ?int
 {
-    if (!preg_match('/^(\d{1,2}):(\d{2})/', $h, $m) || (int) $m[1] > 24 || (int) $m[2] > 59) { return null; }
+    if (!preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', $h, $m) || (int) $m[1] > 24 || (int) $m[2] > 59) { return null; }
+    if ((int) $m[1] === 23 && (int) $m[2] === 59 && (int) ($m[3] ?? 0) === 59) { return 24 * 60; }
     return 60 * (int) $m[1] + (int) $m[2];
 }
 
@@ -724,10 +735,12 @@ function eqpPlanningDonnees(int $shop, string $du, int $n): array
 }
 
 /**
- * GET /dashboard/equipe/planning/pdf?shop=&du=&jours=7|14&presentation=magasin|departements — le planning imprimé, fait par
- * le cockpit (23/11/2026 : « le panel ne sert pas le PDF du planning » ; la route /shops/{id}/schedule/document du module
- * du panel n'est pas dans son swagger). A4 paysage au gabarit des documents (§13.4) : une page par semaine, ou par
- * semaine et par département (le secteur du premier poste, sinon le poste). Sort, puis exit.
+ * GET /dashboard/equipe/planning/pdf?shop=&du=&jours=7|14&presentation=magasin|departements — le planning imprimé, COMPOSÉ
+ * PAR LE COCKPIT (23/11/2026), pas le PDF de TF Buddy. A4 paysage au gabarit des documents (§13.4) : une page par semaine,
+ * ou par semaine et par département (le secteur du premier poste, sinon le poste). Sort, puis exit.
+ * TF Buddy sert aussi le sien (`GET /shops/{id}/schedule/document?start_date=&days=7|14&layout=shop|departments`, dans sa
+ * spec depuis ; « pas dans son swagger » ne vaut plus, audit E du 04/12/2026) : il n'est pas repris, le nôtre montre les
+ * absences et les remplacements du cockpit.
  */
 function ep_equipe_planning_pdf(): void
 {
@@ -918,7 +931,7 @@ function wr_equipe_service_creer(): array
     if ($p === null) { return eqpErreur(404, 'cette personne n’est pas de l’équipe du magasin'); }
     if (!$p['actif']) { return eqpErreur(422, 'cette personne est désactivée'); }
     if (($x = eqpChevauche($c['services'], $emp, $c['de'], $c['a'])) !== null) { return eqpErreur(422, 'chevauche son service de ' . $x['de'] . ' à ' . $x['a'], ['motif' => 'chevauchement']); }
-    $h = static fn (int $m) => sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
+    $h = static fn (int $m) => eqpHeurePanel($m);
     $r = eqpEcrire('POST', '/schedule', ['id_employee' => $emp, 'work_date' => $c['date'], 'start_hour' => $h($c['de']), 'end_hour' => $h($c['a'])]);
     return eqpServiceRendu($r, 'le service', $c, 'Service ajouté : ' . $p['nom'] . ', ' . $c['date'] . ' ' . substr($h($c['de']), 0, 5) . '–' . substr($h($c['a']), 0, 5));
 }
@@ -934,7 +947,7 @@ function wr_equipe_service_modifier(): array
     foreach ($c['services'] as $x) { if ($x['id'] === $id && $id > 0) { $s = $x; break; } }
     if ($s === null) { return eqpErreur(404, 'ce service n’est pas au planning du magasin ce jour-là', ['motif' => 'service_inconnu']); }
     if (($x = eqpChevauche($c['services'], $s['employe'], $c['de'], $c['a'], $id)) !== null) { return eqpErreur(422, 'chevauche son service de ' . $x['de'] . ' à ' . $x['a'], ['motif' => 'chevauchement']); }
-    $h = static fn (int $m) => sprintf('%02d:%02d:00', intdiv($m, 60), $m % 60);
+    $h = static fn (int $m) => eqpHeurePanel($m);
     $r = eqpEcrire('PATCH', '/schedule/' . $id, ['start_hour' => $h($c['de']), 'end_hour' => $h($c['a'])]);
     $nom = ($c['equipe'][$s['employe']]['nom'] ?? null) ?: 'Employé ' . $s['employe'];
     return eqpServiceRendu($r, 'la modification', $c, 'Service modifié : ' . $nom . ', ' . $c['date'] . ' ' . $s['de'] . '–' . $s['a'] . ' → ' . substr($h($c['de']), 0, 5) . '–' . substr($h($c['a']), 0, 5));
@@ -1152,7 +1165,7 @@ function eqpCreerServices(int $shop, array $a, callable $journal, string $du): a
     @set_time_limit(180);
     $crees = 0; $echecs = []; $arret = null;
     foreach ($a as $p) {
-        $r = eqpEcrire('POST', '/schedule', ['id_employee' => $p['employe'], 'work_date' => $p['date'], 'start_hour' => $p['de'] . ':00', 'end_hour' => $p['a'] . ':00']);
+        $r = eqpEcrire('POST', '/schedule', ['id_employee' => $p['employe'], 'work_date' => $p['date'], 'start_hour' => eqpHeurePanel($p['de']), 'end_hour' => eqpHeurePanel($p['a'])]);
         if ($r['code'] >= 200 && $r['code'] < 300) { $crees++; continue; }
         $echecs[] = ['source' => $p['source'] ?? null, 'cle' => $p['cle'] ?? null, 'nom' => $p['nom'], 'date' => $p['date'], 'de' => $p['de'], 'a' => $p['a'], 'motif' => (string) ($r['erreur'] ?? 'refusé')];
         // Un refus de droits vaudra pour tous les suivants : on s'arrête là plutôt que d'en essuyer cent.

@@ -434,11 +434,18 @@
   function fenCommande() {
     const c = cmdDe(st.mo.id);
     if (!c) { return ''; }
-    const val = String(c.tournee || 0);
+    const val = st.mo.aff != null ? String(st.mo.aff) : String(c.tournee || 0);
     const ligne = (k, v) => `<div class="pco-fic"><span class="k">${k}</span><span>${v}</span></div>`;
+    // Le site de la tournée où la livrer (04/12/2026, audit A, gênant 5) : par défaut, celui de son bureau (TF Buddy le choisit) ;
+    // sinon un arrêt de la tournée choisie, avec ses bureaux.
+    const T = st.D.tournees.find(t => String(t.id) === val), S = [];
+    if (T) { (T.bureaux || []).forEach(b => { if (!b.site) { return; } let x = S.find(y => y.id === b.site); if (!x) { x = { id: b.site, nom: b.bureau ? b.consigne : b.nom, bureaux: [] }; S.push(x); } if (b.bureau) { x.bureaux.push(b.nom); } }); }
+    const site = String(st.mo.site || '0');
     const choix = `<label class="pco-champ"><span>Sa tournée dans TF Buddy</span><select id="pco-aff">
       ${st.D.tournees.map(t => `<option value="${t.id}"${val === String(t.id) ? ' selected' : ''}>${esc(t.nom)} · ${t.depart}</option>`).join('')}
-      <option value="0"${val === '0' ? ' selected' : ''}>Aucune tournée</option></select></label>`;
+      <option value="0"${val === '0' ? ' selected' : ''}>Aucune tournée</option></select></label>
+      ${S.length ? `<label class="pco-champ"><span>Le site où la livrer</span><select id="pco-site"><option value="0"${site === '0' ? ' selected' : ''}>Le site de son bureau (TF Buddy le choisit)</option>
+      ${S.map((x, i) => `<option value="${x.id}"${site === String(x.id) ? ' selected' : ''}>${i + 1}. ${esc(x.nom || 'site ' + x.id)}${x.bureaux.length ? ' · ' + esc(x.bureaux.join(', ')) : ''}</option>`).join('')}</select></label>` : ''}`;
     const corps = `${ligne('Client', esc(c.client.nom) + (c.client.pro ? ' <span class="pco-compte">· client pro</span>' : ''))}${ligne('Canal', canal(c.canal))}
       ${ligne('Montant', fE(c.montant) + ' <span class="pco-compte">· ' + esc(c.paiement.lib) + '</span>')}${ligne('État', statut(c) + (c.retard ? ' <span class="cai-ko">· l’heure du retrait est passée</span>' : ''))}${c.note ? ligne('Note', esc(c.note)) : ''}
       ${ligne('Livraison', c.sansTournee ? `<span class="tag-warn">${c.mode === 'hors' ? 'Hors de ses tournées : à placer' : 'Livraison sans tournée : à placer'}</span>` : livraison(c))}
@@ -513,9 +520,9 @@
     else if (act === 'corr-demain') { vue('liste'); rendre(); const c = st.el.querySelector('.pco-demain'); if (c) { c.scrollIntoView({ behavior: doux(), block: 'center' }); } }
     else if (act === 'cmd') { st.mo = { type: 'cmd', id }; rendre(); }
     else if (act === 'aff-ok') {
-      const c = cmdDe(st.mo.id), v = st.el.querySelector('#pco-aff').value;
+      const c = cmdDe(st.mo.id), v = st.el.querySelector('#pco-aff').value, si = st.el.querySelector('#pco-site');
       st.mo.busy = true; rendre();
-      envoyer('POST', '/dashboard/commandes/affecter', { commande: c.id, date: st.D.date, tournee: +v || 0 })
+      envoyer('POST', '/dashboard/commandes/affecter', { commande: c.id, date: st.D.date, tournee: +v || 0, site: +v && si ? +si.value || 0 : 0 })
         .then(() => { st.mo = null; return charger(); }).catch(err => { if (st.mo) { st.mo.busy = false; st.mo.err = err.message; } rendre(); });
     }
     else if (act === 'gerer') { versLivraison(null); }
@@ -527,6 +534,8 @@
     const t = ev.target;
     if (prepa()) { return; }
     if (t.id === 'pco-q') { st.q = t.value; rendre(); }
+    if (t.id === 'pco-aff' && st.mo) { st.mo.aff = t.value; st.mo.site = '0'; rendre(); }
+    if (t.id === 'pco-site' && st.mo) { st.mo.site = t.value; }
   }
   function clavier(ev) {
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.pco-arret[data-act]')) { geste(ev); }

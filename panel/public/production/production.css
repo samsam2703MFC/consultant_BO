@@ -224,3 +224,8 @@ body.pf-emb{background:transparent}
 
 .pf-titre small{font:400 11px var(--font-ui);color:var(--muted);margin-left:8px;letter-spacing:.06em;text-transform:uppercase}
 .pf-mini-btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* La clôture de TF Buddy (04/12/2026) : ce que TF Buddy demande en plus, une ligne par question. */
+.pf-tfb{padding:8px 16px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.pf-tfb-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.pf-in.large{width:340px;max-width:100%}
+.pf-in.manque{border-color:var(--pf-ko)}

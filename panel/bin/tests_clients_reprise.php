@@ -1,0 +1,247 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
+
+/**
+ * Tests de la reprise de l'audit B (04/12/2026 ; panel/docs/audit-reprise-2026-12-04/B-clients.md) — sans base, sans réseau.
+ *
+ *   php panel/bin/tests_clients_reprise.php
+ *
+ * L'identifiant Peppol (contrôlé), « à compléter » (rue, numéro, code postal, ville, Peppol), les conditions d'une fiche
+ * (différé, délai, remise) après la création — le compte du magasin seul, et le bon, l'incertain jamais rejoué —, « Passer
+ * en entreprise » (Peppol, téléphone, e-mail, note), les dernières commandes (`recent[]`, E8), le montant des factures et le
+ * chiffre du mois (Analyse B2B), le crédit et sa limite, les écritures d'un bureau (liste blanche et forme du panel :
+ * catalogue full/custom, offres et remise par produit en €, E9), les cartes de bienvenue, l'heure et la remise d'une offre.
+ * Les formes sont celles de TF Buddy (dépôt ThaiZu/tfb-panel : offices.js, details.twig, b2b dashboard).
+ */
+
+// --- doublures -----------------------------------------------------------------------
+final class Db
+{
+    public static function rows(string $sql, array $a = []): array { return []; }
+    public static function row(string $sql, array $a = []): ?array { return null; }
+    public static function exec(string $sql, array $a = []): int { return 1; }
+}
+/** Le compte consultant ($rep) ; avec un jeton imposé, le compte du magasin ($repMagasin). */
+final class PanelApi
+{
+    public static ?string $jetonImpose = null;
+    public static array $rep = [];
+    public static array $repMagasin = [];
+    public static array $vus = [];
+    public static array $corps = [];
+    public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
+    public static function configured(): bool { return true; }
+    private static function rep(string $k): array { if (self::$jetonImpose !== null) { self::$vus[] = 'magasin ' . $k; return self::$repMagasin[$k] ?? [401, ['error' => 'PANEL_SESSION_EXPIRED']]; } self::$vus[] = $k; return self::$rep[$k] ?? [404, ['description' => 'ORDER_NOT_FOUND']]; }
+    public static function sondeGet(string $p, int $t = 12): array { $r = self::rep('GET ' . $p); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { self::$corps[(self::$jetonImpose !== null ? 'magasin ' : '') . $m . ' ' . $p] = $b; $r = self::rep($m . ' ' . $p); return ['code' => $r[0], 'data' => $r[1], 'erreur' => null]; }
+}
+/** Le compte admin : il ne répond à rien (une écriture du magasin ne doit jamais l'essayer). */
+final class ErpApi
+{
+    public static array $vus = [];
+    public static function disponible(): bool { return true; }
+    public static function sondeGet(string $p): array { self::$vus[] = 'GET ' . $p; return ['code' => 404, 'corps' => ['description' => 'ORDER_NOT_FOUND'], 'erreur' => null]; }
+    public static function ecrire(string $m, string $p, ?array $b = null): array { self::$vus[] = $m . ' ' . $p; return ['code' => 404, 'corps' => ['description' => 'ORDER_NOT_FOUND'], 'erreur' => null]; }
+}
+$GLOBALS['corpsTest'] = [];
+function setting(string $k, mixed $d = null): mixed { return $d; }
+function body(): array { return $GLOBALS['corpsTest']; }
+function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBALS['journal'][] = $m; }
+
+require __DIR__ . '/../src/tfb_magasin.php';
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin (chargé après clients_panel.php, comme au routeur)
+require __DIR__ . '/../src/offres_client.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; }
+    else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+function leve(callable $f): bool { try { $f(); return false; } catch (InvalidArgumentException $e) { return true; } }
+/** Un jeton du magasin (fictif) : TF Buddy le vérifie, le cockpit n'en lit que le magasin. */
+function jeton(int $shop): string { return 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 3600, 'shop' => $shop, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJlLWJhbmM'; }
+function remettre(?int $shopJeton = 3): void
+{
+    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; PanelApi::$jetonImpose = null; ErpApi::$vus = [];
+    $GLOBALS['pclGarde'] = []; $GLOBALS['journal'] = []; $_GET = [];
+    if ($shopJeton === null) { unset($_SERVER['HTTP_X_TFB_JETON']); } else { $_SERVER['HTTP_X_TFB_JETON'] = jeton($shopJeton); }
+    http_response_code(200);
+}
+function ecrit(string $k): bool { return array_key_exists($k, PanelApi::$corps); }
+
+echo "L'identifiant Peppol\n";
+verifie('0208 : le numéro d’entreprise belge (10 chiffres)', pclPeppol('0208:0123456789') === '0208:0123456789');
+verifie('9925 : la TVA, espaces retirés, en majuscules', pclPeppol(' 9925:be 0123456789 ') === '9925:BE0123456789');
+verifie('un autre schéma : la forme générale', pclPeppol('0190:00012345000004') === '0190:00012345000004');
+verifie('vide : l’identifiant retiré', pclPeppol('') === null && pclPeppol(null) === null);
+verifie('0208 trop court, 9925 sans BE, sans schéma, schéma de trois chiffres : refusés', leve(fn () => pclPeppol('0208:12345')) && leve(fn () => pclPeppol('9925:0123456789')) && leve(fn () => pclPeppol('BE0123456789')) && leve(fn () => pclPeppol('208:0123456789')));
+verifie('pclCoordonnees le contrôle aussi', leve(fn () => pclCoordonnees(['peppol_identifier' => '0208:1'])) && pclCoordonnees(['peppol_identifier' => '0208:0123456789'])['peppol_identifier'] === '0208:0123456789');
+
+echo "À compléter\n";
+$ent = ['company_name' => 'Hainaut Assurances SA', 'street' => 'Rue de la Station', 'street_number' => '45', 'zip' => '6000', 'city' => 'Charleroi', 'tax_number' => 'BE0412338901', 'email' => 'compta@hainaut-assur.example'];
+verifie('complète, Peppol présent', pclManques($ent + ['peppol_identifier' => '0208:0412338901']) === []);
+verifie('Peppol vide dans la fiche : à compléter', pclManques($ent + ['peppol_identifier' => '']) === ['peppol'] && pclManques($ent + ['peppol_identifier' => null]) === ['peppol']);
+verifie('une liste qui ne porte pas Peppol ne le fait pas manquer', pclManques($ent) === []);
+verifie('chaque morceau de l’adresse compte', pclManques(array_merge($ent, ['street_number' => '', 'zip' => ''])) === ['numero', 'cp']);
+
+echo "Les conditions d'une fiche (audit B 1 et 2)\n";
+verifie('une entreprise : différé, délai, remise, dans la forme de TF Buddy', pclConditions(['differe' => true, 'delai' => '30', 'remise' => '5,5'], true) === ['can_deferral' => 1, 'payment_terms' => 30, 'personal_discount_percent' => 5.5]);
+verifie('un particulier : la remise seule', pclConditions(['differe' => true, 'delai' => '30', 'remise' => '10'], false) === ['personal_discount_percent' => 10.0]);
+verifie('vides : 0', pclConditions(['delai' => '', 'remise' => ''], true) === ['payment_terms' => 0, 'personal_discount_percent' => 0.0]);
+verifie('délai hors 0–365 ou décimal, remise hors 0–100 : refusés', leve(fn () => pclConditions(['delai' => '400'], true)) && leve(fn () => pclConditions(['delai' => '7,5'], true)) && leve(fn () => pclConditions(['remise' => '120'], false)) && leve(fn () => pclConditions(['remise' => 'abc'], false)));
+
+echo "Le crédit (audit B 12)\n";
+verifie('un crédit accordé demande sa limite', leve(fn () => pclProfil(['creditActif' => true, 'creditLimite' => ''])) && leve(fn () => pclProfil(['creditActif' => true])));
+verifie('avec sa limite : envoyé', pclProfil(['creditActif' => true, 'creditLimite' => '2500']) === ['credit_enabled' => true, 'credit_limit' => 2500.0]);
+verifie('un crédit retiré ne garde pas de limite', pclProfil(['creditActif' => false, 'creditLimite' => '2500']) === ['credit_enabled' => false, 'credit_limit' => null]);
+
+echo "Les dernières commandes (E8 : recent[])\n";
+verifie('une commande : n°, jour, montant, état en mots, ticket', pclCommande(['id' => 9001, 'date' => '2026-11-28 08:42:00', 'amount' => '184.20', 'id_order_status' => 4, 'id_transaction' => 77, 'ticket_key' => 'T-2026-0412']) === ['id' => 9001, 'date' => '2026-11-28', 'montant' => 184.2, 'statut' => 'pas retirée', 'ticket' => 'T-2026-0412']);
+verifie('un état inconnu : rien', pclCommande(['id' => 1, 'id_order_status' => 9])['statut'] === null);
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = [200, ['client' => ['id' => 800, 'id_main_shop' => 3, 'is_b2b' => 1, 'company_name' => 'Hainaut Assurances SA', 'tax_number' => 'BE0412338901', 'peppol_identifier' => ''] + $ent, 'profile' => null]];
+PanelApi::$repMagasin['GET /panel/shops/3/b2b/clients/800/orders?limit=20'] = [200, ['orders_12m' => 14, 'ca_12m' => 2210.4, 'avg_ticket' => 157.9, 'last_order_at' => '2026-11-28', 'recurrence' => 'weekly',
+    'recent' => [['id' => 9001, 'date' => '2026-11-28 08:42:00', 'amount' => '184.20', 'id_order_status' => 3, 'id_transaction' => 77, 'ticket_key' => 'T-1'], ['id' => 8990, 'date' => '2026-11-21', 'amount' => 96, 'id_order_status' => 4]]]];
+$_GET = ['shop' => '3', 'id' => '800'];
+$f = ep_clients_fiche();
+verifie('la fiche lit recent[] (avant : une liste vide)', array_column($f['commandes'] ?? [], 'id') === [9001, 8990] && $f['commandes'][1]['statut'] === 'pas retirée', json_encode($f['commandes'] ?? $f));
+verifie('la fiche dit Peppol à compléter et le montre', in_array('peppol', $f['manques'], true) && array_key_exists('peppol_identifier', $f['client']));
+
+echo "L'analyse B2B : les factures et le chiffre du mois\n";
+$k = pclKpisPanel(['b2b_invoices' => ['value' => 12, 'mom_pct' => 5, 'yoy_pct' => null, 'inv_sum' => '4180.50'], 'b2b_share_pct' => ['value' => 12.8, 'total_sales' => 32766]]);
+verifie('le montant des factures (inv_sum)', $k['factures']['v'] === 12.0 && $k['factures']['ca'] === 4180.5);
+remettre();
+PanelApi::$repMagasin['GET /panel/shops/3/b2b/dashboard?year=2026&month=11'] = [200, ['kpi' => ['b2b_sales' => ['value' => 4180.5], 'b2b_share_pct' => ['value' => 12.8, 'total_sales' => '32766.00'], 'b2b_invoices' => ['value' => 12, 'inv_sum' => 4180.5]], 'chart' => []]];
+$_GET = ['shop' => '3', 'annee' => '2026', 'mois' => '11'];
+$a = ep_clients_analyse();
+verifie('le chiffre du mois du magasin (total_sales)', ($a['source'] ?? '') === 'panel' && $a['ca'] === 32766.0 && $a['kpi']['factures']['ca'] === 4180.5, json_encode($a));
+
+echo "Modifier une fiche : les conditions, avec le compte du magasin seul\n";
+$particulier = ['client' => ['id' => 21, 'id_main_shop' => 3, 'is_b2b' => 0, 'name' => 'Isabelle', 'surname' => 'Bertrand', 'phone' => '0471 23 45 18'], 'profile' => null];
+$fiche800 = [200, ['client' => ['id' => 800, 'id_main_shop' => 3, 'is_b2b' => 1] + $ent, 'profile' => null]];
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$repMagasin['PATCH /clients/800'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => true, 'delai' => '30', 'remise' => '', 'phone' => '071 00 00 00']];
+$r = wr_clients_client();
+verifie('un seul PATCH, par le magasin : différé, délai, remise et la coordonnée changée', ($r['ok'] ?? false) && PanelApi::$corps === ['magasin PATCH /clients/800' => ['phone' => '071 00 00 00', 'can_deferral' => 1, 'payment_terms' => 30, 'personal_discount_percent' => 0.0]] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+remettre(4);
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+$r = wr_clients_client();
+verifie('le jeton d’un autre magasin : refusé avant l’appel', http_response_code() === 403 && !ecrit('magasin PATCH /clients/800') && !ecrit('PATCH /clients/800'), json_encode($r));
+remettre(null);
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$rep['PATCH /clients/800'] = [200, ['success' => true]];
+$r = wr_clients_client();
+verifie('sans compte du magasin : refusé, le compte du cockpit n’est pas essayé', http_response_code() === 403 && PanelApi::$corps === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$repMagasin['PATCH /clients/800'] = [0, null];
+$r = wr_clients_client();
+$n = count(array_filter(PanelApi::$vus, fn ($v) => str_contains($v, 'PATCH')));
+verifie('sans réponse : 504 « incertain », jamais rejoué', http_response_code() === 504 && !empty($r['incertain']) && $n === 1 && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = [200, $particulier];
+PanelApi::$repMagasin['PATCH /clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 21, 'champs' => ['remise' => '7', 'differe' => true]];
+$r = wr_clients_client();
+verifie('un particulier : la remise seule, par le magasin (audit B 2)', ($r['ok'] ?? false) && PanelApi::$corps === ['magasin PATCH /clients/21' => ['personal_discount_percent' => 7.0]], json_encode(PanelApi::$corps));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = [200, $particulier];
+PanelApi::$rep['PATCH /clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 21, 'champs' => ['email' => 'isabelle.bertrand@exemple.be']];
+$r = wr_clients_client();
+verifie('les coordonnées seules : comme avant (les trois comptes)', ($r['ok'] ?? false) && ecrit('PATCH /clients/21'));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['peppol_identifier' => '0208:12345']];
+$r = wr_clients_client();
+verifie('un identifiant Peppol mal formé : 422, rien n’est envoyé', http_response_code() === 422 && str_contains($r['error'] ?? '', 'Peppol') && PanelApi::$corps === []);
+
+echo "Passer en entreprise : Peppol, téléphone, e-mail, note dans le même PATCH\n";
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = [200, $particulier];
+PanelApi::$rep['PATCH /clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => ['tax_number' => 'BE 0123.456.789', 'company_name' => 'Bertrand Traiteur SRL', 'street' => 'Rue Neuve', 'street_number' => '3', 'zip' => '6041', 'city' => 'Gosselies',
+    'peppol_identifier' => '0208:0123456789', 'phone' => '071 11 22 33', 'email' => 'contact@bertrand-traiteur.example', 'comment' => 'livrer à l’arrière']];
+$r = wr_clients_client();
+$c = PanelApi::$corps['PATCH /clients/21'] ?? [];
+verifie('un seul PATCH avec tout', ($r['ok'] ?? false) && count(PanelApi::$corps) === 1 && $c['is_b2b'] === 1 && $c['tax_number'] === 'BE0123456789' && $c['peppol_identifier'] === '0208:0123456789' && $c['phone'] === '071 11 22 33' && $c['email'] === 'contact@bertrand-traiteur.example' && $c['comment'] === 'livrer à l’arrière', json_encode($c));
+
+echo "Les écritures d'un bureau : la forme du panel\n";
+verifie('modifier le bureau : office, contact, site null ; un champ inconnu ne part pas', pclCorpsBureau('PATCH', '/40/editor', ['office' => ['name' => ' Bureau Gosselies ', 'tax_number' => 'be 0412.338.901', 'delivery_days' => [1, 3, 9], 'billing_mode' => 'company', 'id_shop' => 99], 'contact' => ['id' => 21, 'name' => 'Anne', 'email' => 'anne@hainaut-assur.example', 'phone' => ''], 'pirate' => 1])
+    === ['office' => ['name' => 'Bureau Gosselies', 'tax_number' => 'BE0412338901', 'delivery_days' => [1, 3], 'billing_mode' => 'company'], 'contact' => ['id' => 21, 'name' => 'Anne', 'email' => 'anne@hainaut-assur.example', 'phone' => ''], 'site' => null]);
+verifie('sans nom, facturation inconnue, e-mail du contact faux : refusés', leve(fn () => pclCorpsBureau('PATCH', '/40/editor', ['office' => ['name' => '', 'billing_mode' => 'company']])) && leve(fn () => pclCorpsBureau('PATCH', '/40/editor', ['office' => ['name' => 'X', 'billing_mode' => 'gratuit']])) && leve(fn () => pclCorpsBureau('PATCH', '/40/editor', ['office' => ['name' => 'X', 'billing_mode' => 'person'], 'contact' => ['email' => 'pas-un-mail']])));
+$s = pclCorpsBureau('PUT', '/40/settings', ['billing_mode' => 'person', 'show_prices' => 1, 'segment' => 'corporate', 'payment_terms' => '30 jours fin de mois', 'credit_limit' => '1500', 'webshop_discount_percent' => '5', 'free_shipping_terms' => '', 'delivery_days' => [2, 4], 'conditions' => 'x', 'id' => 7]);
+verifie('les réglages : les champs du panel, rien d’autre', array_keys($s) === ['billing_mode', 'show_prices', 'conditions', 'segment', 'payment_terms', 'credit_limit', 'webshop_discount_percent', 'free_shipping_terms', 'delivery_days'] && $s['credit_limit'] === 1500.0 && $s['show_prices'] === true);
+verifie('segment inconnu, remise du webshop au-dessus de 100 : refusés', leve(fn () => pclCorpsBureau('PUT', '/40/settings', ['billing_mode' => 'person', 'segment' => 'vip'])) && leve(fn () => pclCorpsBureau('PUT', '/40/settings', ['billing_mode' => 'person', 'webshop_discount_percent' => 140])));
+verifie('le catalogue (E9) : full ou custom ; custom demande des produits ; « restricted » n’existe pas', pclCorpsBureau('PUT', '/40/assortment', ['assortment_mode' => 'custom', 'show_prices' => true, 'product_ids' => [12, '15', 12, -1]]) === ['assortment_mode' => 'custom', 'show_prices' => true, 'product_ids' => [12, 15]]
+    && leve(fn () => pclCorpsBureau('PUT', '/40/assortment', ['assortment_mode' => 'custom', 'product_ids' => []])) && leve(fn () => pclCorpsBureau('PUT', '/40/assortment', ['assortment_mode' => 'restricted'])));
+verifie('une offre créée part en brouillon (activée ensuite, comme le panel)', pclCorpsBureau('POST', '/40/offers', ['name' => 'Lunch du vendredi', 'billing_mode' => 'person', 'status' => 'active', 'valid_from' => '2026-12-01', 'valid_to' => '', 'discount_percent' => 10])
+    === ['name' => 'Lunch du vendredi', 'billing_mode' => 'person', 'status' => 'draft', 'valid_from' => '2026-12-01', 'valid_to' => null]);
+verifie('une offre qui finit avant de commencer, un état inconnu : refusés', leve(fn () => pclCorpsBureau('PATCH', '/40/offers/1', ['valid_from' => '2026-12-10', 'valid_to' => '2026-12-01'])) && leve(fn () => pclCorpsBureau('PATCH', '/40/offers/1', ['status' => 'archived'])));
+verifie('les produits d’une offre : la remise en € par pièce (discount_amount « 0.00 »)', pclCorpsBureau('PUT', '/40/offers/1/products', ['items' => [['id_product' => 12, 'id_product_portion' => null, 'discount_amount' => '1,5'], ['id_product' => '15', 'id_product_portion' => 3, 'discount_amount' => 0]]])
+    === ['items' => [['id_product' => 12, 'id_product_portion' => null, 'discount_amount' => '1.50'], ['id_product' => 15, 'id_product_portion' => 3, 'discount_amount' => '0.00']]]);
+verifie('une remise négative ou une ligne sans produit : refusées', leve(fn () => pclCorpsBureau('PUT', '/40/offers/1/products', ['items' => [['id_product' => 12, 'discount_amount' => -1]]])) && leve(fn () => pclCorpsBureau('PUT', '/40/offers/1/products', ['items' => [['discount_amount' => 1]]])));
+verifie('un site modifié : une adresse vide refusée ; un champ inconnu ne part pas', leve(fn () => pclCorpsBureau('PATCH', '/40/sites/5', ['address' => ' '])) && pclCorpsBureau('PATCH', '/40/sites/5', ['name' => 'Accueil', 'id_shop' => 9, 'place_id' => '', 'latitude' => null]) === ['name' => 'Accueil', 'place_id' => '', 'latitude' => null]);
+verifie('départements, contacts, personnel, bons : leurs champs', pclCorpsBureau('POST', '/40/departments', ['name' => 'Compta', 'headcount' => 8, 'active' => true, 'x' => 1]) === ['name' => 'Compta', 'headcount' => 8, 'active' => true]
+    && pclCorpsBureau('POST', '/40/contacts', ['name' => 'Anne', 'function' => 'RH', 'email' => 'anne@hainaut-assur.example', 'phone' => '', 'active' => true, 'pin' => '1234']) === ['name' => 'Anne', 'function' => 'RH', 'email' => 'anne@hainaut-assur.example', 'phone' => '', 'active' => true]
+    && leve(fn () => pclCorpsBureau('POST', '/40/staff', ['name' => 'Paul', 'email' => ''])) && pclCorpsBureau('POST', '/40/vouchers', ['id_voucher_code' => '3']) === ['id_voucher_code' => 3] && leve(fn () => pclCorpsBureau('POST', '/40/vouchers', [])));
+verifie('supprimer : sans corps', pclCorpsBureau('DELETE', '/40', ['x' => 1]) === null);
+verifie('les chemins nouveaux sont permis, pas les autres', pclCheminBureau('PATCH', '/40/editor') && pclCheminBureau('PUT', '/40/settings') && pclCheminBureau('PUT', '/40/offers/1/products') && pclCheminBureau('PATCH', '/40/sites/5') && pclCheminBureau('DELETE', '/40') && !pclCheminBureau('PATCH', '/40/vouchers/3') && !pclCheminBureau('PUT', '/40/members'));
+
+echo "Écrire un bureau : le compte du magasin seul, et le bon\n";
+remettre();
+PanelApi::$repMagasin['PUT /panel/shops/3/offices/40/assortment'] = [200, ['success' => true, 'data' => ['assortment_mode' => 'custom']]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'methode' => 'PUT', 'chemin' => '/40/assortment', 'corps' => ['assortment_mode' => 'custom', 'show_prices' => true, 'product_ids' => [12, 15]]];
+$r = wr_clients_bureaux();
+verifie('le catalogue choisi part au magasin, dans la forme du panel', ($r['ok'] ?? false) && PanelApi::$corps === ['magasin PUT /panel/shops/3/offices/40/assortment' => ['assortment_mode' => 'custom', 'show_prices' => true, 'product_ids' => [12, 15]]] && $r['data'] === ['assortment_mode' => 'custom'], json_encode($r));
+remettre(4);
+$r = wr_clients_bureaux();
+verifie('le jeton d’un autre magasin : refusé, rien n’est envoyé', http_response_code() === 403 && PanelApi::$corps === []);
+remettre(null);
+$r = wr_clients_bureaux();
+verifie('sans compte du magasin : refusé, le cockpit n’est pas essayé', http_response_code() === 403 && PanelApi::$corps === [] && ErpApi::$vus === []);
+remettre();
+PanelApi::$repMagasin['DELETE /panel/shops/3/offices/40'] = [0, null];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'methode' => 'DELETE', 'chemin' => '/40'];
+$r = wr_clients_bureaux();
+verifie('supprimer un bureau sans réponse : 504 incertain, une seule fois', http_response_code() === 504 && !empty($r['incertain']) && count(PanelApi::$vus) === 1, json_encode([$r, PanelApi::$vus]));
+remettre();
+$GLOBALS['corpsTest'] = ['shop' => 3, 'methode' => 'PUT', 'chemin' => '/40/assortment', 'corps' => ['assortment_mode' => 'restricted']];
+$r = wr_clients_bureaux();
+verifie('une forme fausse : 422, rien n’est envoyé', http_response_code() === 422 && PanelApi::$corps === []);
+
+echo "Les documents d'un bureau : affiche, brochure, cartes de bienvenue\n";
+$cartes = ['mode' => 'personalized', 'product_id' => '12', 'valid_to' => '2027-01-03', 'cards' => [['name' => 'Anne Lefèvre', 'code' => 'abc234'], ['name' => 'Paul Martin', 'code' => 'XYZ789']], 'request_key' => 'a1b2c3d4e5f6a7b8c9d0'];
+verifie('les cartes : la forme du panel, codes en majuscules', pclCorpsDocument('cards', $cartes, '2026-12-04') === ['mode' => 'personalized', 'product_id' => 12, 'valid_to' => '2027-01-03', 'cards' => [['name' => 'Anne Lefèvre', 'code' => 'ABC234'], ['name' => 'Paul Martin', 'code' => 'XYZ789']], 'request_key' => 'a1b2c3d4e5f6a7b8c9d0']);
+verifie('vierges : sans nom', pclCorpsDocument('cards', ['mode' => 'blank'] + $cartes, '2026-12-04')['cards'][0]['name'] === '');
+verifie('code en double, nom manquant, date passée, 61 cartes, sans clé, sans produit : refusés',
+    leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['cards' => [['name' => 'A', 'code' => 'AAA111'], ['name' => 'B', 'code' => 'aaa111']]]), '2026-12-04'))
+    && leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['cards' => [['name' => '', 'code' => 'AAA111']]]), '2026-12-04'))
+    && leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['valid_to' => '2026-12-03']), '2026-12-04'))
+    && leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['cards' => array_map(fn ($i) => ['name' => 'N' . $i, 'code' => sprintf('C%05d', $i)], range(1, 61))]), '2026-12-04'))
+    && leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['request_key' => 'court']), '2026-12-04'))
+    && leve(fn () => pclCorpsDocument('cards', array_merge($cartes, ['product_id' => 0]), '2026-12-04')));
+verifie('l’affiche : une offre ou le catalogue (null)', pclCorpsDocument('poster', ['offer_id' => '2']) === ['offer_id' => 2] && pclCorpsDocument('poster', []) === ['offer_id' => null]);
+verifie('la brochure : le catalogue et/ou des offres, au moins un', pclCorpsDocument('brochure', ['catalog' => false, 'offer_ids' => [1, '2', 1]]) === ['catalog' => false, 'offer_ids' => [1, 2]] && leve(fn () => pclCorpsDocument('brochure', ['catalog' => false, 'offer_ids' => []])));
+
+echo "Une offre : l'heure de l'événement, la remise par ligne\n";
+[$c, $e] = ocCorps(3, ['jour' => '2026-12-12', 'heure' => '11:30'], false);
+verifie('le jour et l’heure : event_day « AAAA-MM-JJTHH:MM »', $e === null && $c['event_day'] === '2026-12-12T11:30');
+[$c, $e] = ocCorps(3, ['jour' => '2026-12-12', 'heure' => ''], false);
+verifie('sans heure : le jour seul, comme avant', $e === null && $c['event_day'] === '2026-12-12');
+verifie('une heure fausse ou sans jour : refusée', ocCorps(3, ['jour' => '2026-12-12', 'heure' => '25:00'], false)[1] !== null && ocCorps(3, ['jour' => '', 'heure' => '10:00'], false)[1] !== null);
+$n = ocNormaliser(['id' => 412, 'event_day' => '2026-12-12T11:30:00', 'products' => []]);
+$n0 = ocNormaliser(['id' => 411, 'event_day' => '2026-12-20 00:00:00', 'products' => []]);
+verifie('relue : le jour et l’heure à part ; minuit n’est pas une heure', $n['jour'] === '2026-12-12' && $n['heure'] === '11:30' && $n0['jour'] === '2026-12-20' && $n0['heure'] === '');
+[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'Sandwich', 'qte' => 10, 'pu' => 4.5, 'remiseValeur' => 0.5, 'remiseMontant' => 5, 'remiseType' => 2], ['idProduit' => 15, 'nom' => 'Wrap', 'qte' => 4, 'pu' => 5, 'remiseValeur' => 10, 'remiseMontant' => 2, 'remiseType' => 1]]], false);
+verifie('les remises : € par pièce (type 2) et % (type 1), le total de la ligne remise déduite', $e === null && $c['products'][0]['id_discount_type'] === 2 && $c['products'][0]['discount_amount'] === 5.0 && $c['products'][0]['final_total_price'] === 40.0 && $c['products'][1]['id_discount_type'] === 1 && $c['products'][1]['discount_value'] === 10.0 && $c['products'][1]['final_total_price'] === 18.0, json_encode($c['products'] ?? $e));
+
+echo "\n" . ($ko === 0 ? "OK — $ok vérifications" : "ÉCHEC — $ko sur " . ($ok + $ko)) . "\n";
+exit($ko === 0 ? 0 : 1);

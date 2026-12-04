@@ -19,6 +19,7 @@ function bancLivDepart(): array
     $H = [];
     foreach ([1, 2, 3, 4] as $j) { $H[] = $hor(100 + $j, 1, $j, '12:00', '13:30', 40); }
     $H[] = $hor(105, 1, 5, '12:00', '13:00', 30);
+    $H[] = $hor(106, 1, 5, '18:00', '19:00', 15); // deux créneaux le vendredi (04/12/2026, audit A, bloquant 3)
     foreach ([1, 2, 4] as $j) { $H[] = $hor(110 + $j, 2, $j, '09:00', '10:00', 20); }
     $an = (int) date('Y');
     // Les personnes : [client, prénom, nom, e-mail ou téléphone, bureau, département, livrée au bureau, b2b, bloquée]
@@ -117,7 +118,11 @@ function bancLivraison(string $m, string $chem, array $Q, ?array $b): ?array
         case 'delivery-routes/postcodes': return null;
         case 'delivery-routes/preview': {
             $S = (array) ($b['sites'] ?? []); $n = count($S); $km = 9.6 + 4.6 * $n; $dep = substr((string) ($b['route']['start_time'] ?? '11:00'), 0, 5); $t = (int) substr($dep, 0, 2) * 60 + (int) substr($dep, 3, 2);
-            $stops = []; foreach ($S as $i => $s) { $t += 12 + 2 * $i; $stops[] = ['id' => $s['id'] ?? null, 'name' => $s['name'] ?? '', 'arrival' => sprintf('%02d:%02d', intdiv($t, 60) % 24, $t % 60), 'travel_minutes' => 12 + 2 * $i, 'wait_minutes' => 0, 'late' => false]; $t += (int) ($s['access_minutes'] ?? 5); }
+            // « Optimiser » (04/12/2026, audit A) : le banc propose le premier arrêt, puis les autres à rebours ; chaque arrêt porte
+            // `client_index`, l'indice de l'arrêt envoyé, comme le panel TF Buddy.
+            $ordre = range(0, max(0, $n - 1)); if ($n > 2 && !empty($b['optimize'])) { $ordre = array_merge([0], range($n - 1, 1)); } if ($n === 0) { $ordre = []; }
+            $stops = []; foreach ($ordre as $i => $ix) { $s = $S[$ix]; $t += 12 + 2 * $i; $stops[] = ['id' => $s['id'] ?? null, 'client_index' => $ix, 'name' => $s['name'] ?? '', 'arrival' => sprintf('%02d:%02d', intdiv($t, 60) % 24, $t % 60), 'travel_minutes' => 12 + 2 * $i, 'wait_minutes' => 0, 'late' => false]; $t += (int) ($s['access_minutes'] ?? 5); }
+            if (!empty($b['optimize']) && $n > 2) { $km -= 3.2; }
             return [200, ['km' => round($km, 1), 'minutes' => 19 + 12 * $n, 'service_minutes' => 5 * $n, 'wait_minutes' => 0, 'total_minutes' => 24 + 17 * $n, 'start_time' => $dep,
                 'cost' => round((float) str_replace(',', '.', (string) ($b['route']['base_cost'] ?? 0)) + $km * (float) str_replace(',', '.', (string) ($b['route']['cost_per_km'] ?? 0)), 2), 'schedule_complete' => true, 'optimized' => !empty($b['optimize']), 'stops' => $stops]];
         }
@@ -160,7 +165,7 @@ function bancLivraison(string $m, string $chem, array $Q, ?array $b): ?array
         case 'delivery-sites/save': {
             $k = (int) ($b['id'] ?? 0) > 0 ? $trouver($E['sites'], (int) $b['id']) : null;
             if ($x = $version($E['sites'], $k, $b)) { return $x; }
-            $champs = array_intersect_key($b, array_flip(['name', 'address', 'postal_code', 'city', 'access_minutes', 'latitude', 'longitude', 'place_id', 'office_id']));
+            $champs = array_intersect_key($b, array_flip(['name', 'address', 'postal_code', 'city', 'access_minutes', 'latitude', 'longitude', 'place_id', 'office_id', 'id_client']));
             if ($k === null) { $E['sites'][] = ['id' => $nouveau(), 'version' => 1, 'id_shop' => 3, 'active' => 1] + $champs; $id = $E['n']; }
             else { $E['sites'][$k] = array_merge($E['sites'][$k], $champs, ['version' => $E['sites'][$k]['version'] + 1]); $id = (int) $E['sites'][$k]['id']; }
             if (!empty($b['office_id']) && $k === null) { $E['office_sites'][] = ['id' => $nouveau(), 'id_shop' => 3, 'office_id' => (int) $b['office_id'], 'delivery_site_id' => $id, 'active' => 1]; }

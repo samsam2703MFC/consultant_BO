@@ -143,3 +143,17 @@ Un lot, une maquette avant / après, une validation, puis le code (comme pour le
 3. **Lot 2 — les autres bloquantes** (§3) : clients (différé, délai, remise), caisse au poids, frais, PIN.
 4. **Lot 3 — les gênantes**, domaine par domaine (§4).
 5. **Lot 4 — le confort**, à la demande.
+
+## 8. Fait le 04/12/2026 (lots 0 à 3)
+
+Sam : « do it all », puis « 0 - 1 - 2 - 3 ». E1 mis en ligne d'abord (PR samsam2703MFC/consultant_BO#487). Le reste en sept
+domaines, chacun avec ses tests et ses captures avant / après au banc, dans `panel/docs/maquettes/reprise-<domaine>/` :
+`reprise-factures`, `reprise-ventes`, `reprise-clients`, `reprise-produits`, `reprise-achats`, `reprise-equipe`,
+`reprise-reglages` (le `LISEZMOI.md` de chacun dit ce qui est fait, par point de l'audit, et ce qui ne l'est pas).
+Résumé dans `panel/CLAUDE.md` (« La reprise complète du panel TF Buddy »).
+
+Pas fait, volontairement : le plan de production de TF Buddy (second moteur), Produits au téléphone (décision à prendre),
+le changement de magasin d'un propriétaire de plusieurs magasins (`switch-shop`), `Accept-Language`, le ZIP des factures,
+la réconciliation Stripe des redevances (une adresse de retour vers le dashboard est à décider), les pièces PDF/DOC d'une
+réclamation produit (flux photo partagé avec le téléphone), et le confort (lot 4). À confirmer par Sam : une réclamation
+dont rien n'a été livré sur la ligne est plafonnée à la quantité commandée (tfb-panel : au livré).

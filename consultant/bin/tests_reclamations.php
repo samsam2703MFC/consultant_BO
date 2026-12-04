@@ -79,6 +79,9 @@ final class PanelApi
         if ($path === '/material-suppliers/1/connected-materials') { return [['id' => 10], ['id' => 11]]; }
         // Les réclamations de la boutique, relues après l'envoi des pièces jointes (03/12/2026) : null = illisible.
         if ($path === '/shops/3/material-complaints') { return self::$boutique; }
+        // La livraison réclamée, relue avant l'envoi (04/12/2026, audit D : SKU, unité et plafond de la ligne livrée).
+        if ($path === '/deliveries/33?include=products') { return ['data' => ['id' => 33, 'id_shop' => 3, 'id_supplier' => 1, 'products' => [
+            ['id_material' => 10, 'supplier_sku' => '1002343', 'id_unit' => 1, 'pack_size_in_base_unit' => 1, 'ordered_pack_qty' => 10, 'delivered_pack_qty' => 10]]]]; }
         return null;
     }
     public static function getParallele(array $paths): array

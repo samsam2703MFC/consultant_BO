@@ -23,7 +23,9 @@
   const esc = window.DashTfb.esc;
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
-  const fQ = n => nf(n, Number.isInteger(+n) ? 0 : 2);
+  const fQ = n => nf(n, Number.isInteger(+n) ? 0 : 3);
+  /** Une quantité rendue : au gramme près (un produit au poids se rend en décimales, 04/12/2026, E13). */
+  const q3 = n => Math.round((+n || 0) * 1000) / 1000;
   const fD = s => String(s || '').slice(8, 10) + '/' + String(s || '').slice(5, 7);
   const JC = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const fJ = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? JC[new Date(s.slice(0, 10) + 'T12:00:00').getDay()] + ' ' + fD(s) : '—';
@@ -48,7 +50,7 @@
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tickets', aller: null, onCompte: null, onOnglet: null,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null,
     jour: null, filtre: 'tous', q: '', ouvert: null, plus: false,
-    cor: null, mois: null, cStatut: '', cQ: '', cOuv: null,
+    cor: null, mois: null, cStatut: '', cQ: '', cTicket: null, cOuv: null,
     du: null, au: null, fen: 3, cf: 'pm', pOuv: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -69,12 +71,12 @@
     tickets: (j, f) => lire('tickets|' + j, '/dashboard/caisse/tickets', { date: j }, f),
     ticket: (id, f) => lire('ticket|' + id, '/dashboard/caisse/ticket', { id }, f),
     aCorriger: (id, f) => lire('acor|' + id, '/dashboard/caisse/a-corriger', { id }, f),
-    corrections: f => lire(cleCorr(), '/dashboard/caisse/corrections', Object.assign({ mois: st.mois }, st.cStatut ? { statut: st.cStatut } : {}), f),
+    corrections: f => lire(cleCorr(), '/dashboard/caisse/corrections', Object.assign({ mois: st.mois }, st.cStatut ? { statut: st.cStatut } : {}, st.cTicket ? { ticket: st.cTicket } : {}), f),
     correction: (id, f) => lire('correction|' + id, '/dashboard/caisse/correction', { id }, f),
     controle: f => lire(cleCtl(), '/dashboard/caisse/controle', { du: st.du, au: st.au }, f),
     compte: f => lire('compte', '/dashboard/caisse/compte', null, f),
   };
-  const cleCorr = () => 'corrections|' + st.mois + '|' + st.cStatut;
+  const cleCorr = () => 'corrections|' + (st.cTicket ? 'ticket ' + st.cTicket : st.mois) + '|' + st.cStatut;
   const cleCtl = () => 'controle|' + st.du + '|' + st.au;
 
   /** Ce que l'onglet ouvert doit lire. */
@@ -197,7 +199,7 @@
     const val = e.lignes.reduce((s, l) => s + Math.min(q(l.id), l.paye) * l.parUnite, 0);
     const offerts = e.lignes.some(l => l.repartition && q(l.id) > l.paye);
     const corps = e.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${fE(l.parUnite)}</td><td class="num">${fQ(l.vendu)}</td><td class="num ${l.rendu ? 'cai-bleu' : 'cai-faible'}">${fQ(l.rendu)}</td>
-      <td class="num">${l.reste > 0 ? `<span class="cai-qte"><button type="button" data-act="cq" data-id="${l.id}" data-v="-1" aria-label="Un de moins"${q(l.id) <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0" max="${l.reste}" step="1" value="${q(l.id)}" data-champ="cq" data-id="${l.id}" aria-label="À rendre"><button type="button" data-act="cq" data-id="${l.id}" data-v="1" aria-label="Un de plus"${q(l.id) >= l.reste ? ' disabled' : ''}>+</button></span>` : '<span class="cai-faible">tout rendu</span>'}</td>
+      <td class="num">${l.reste > 0 ? `<span class="cai-qte"><button type="button" data-act="cq" data-id="${l.id}" data-v="-1" aria-label="Un de moins"${q(l.id) <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0" max="${l.reste}" step="${Number.isInteger(+l.vendu) ? 1 : 0.001}" value="${q(l.id)}" data-champ="cq" data-id="${l.id}" aria-label="À rendre"><button type="button" data-act="cq" data-id="${l.id}" data-v="1" aria-label="Un de plus"${q(l.id) >= l.reste ? ' disabled' : ''}>+</button></span>` : '<span class="cai-faible">tout rendu</span>'}</td>
       <td class="num">${q(l.id) ? '− ' + fE(Math.min(q(l.id), l.paye) * l.parUnite) : '—'}</td></tr>`).join('');
     const pret2 = val >= 0 && Object.values(c.lignes).some(n => n > 0) && c.motif.trim().length >= 3 && magasinConnecte();
     return tete('') + entete
@@ -219,10 +221,13 @@
     const outils = `<label class="field cai-champ">Mois <input type="month" class="cai-date" data-champ="mois" value="${esc(st.mois)}" max="${AUJ().slice(0, 7)}"></label>`
       + `<input class="input cai-q" type="search" id="cai-cq" placeholder="N° de ticket ou COR" value="${esc(st.cQ)}" aria-label="Rechercher une correction">`
       + seg('cstatut', [['', 'Toutes'], ['SETTLED', 'Réglées'], ['CANCELLED', 'Annulées']], st.cStatut);
-    const [D, vide] = pret(cleCorr(), 'les corrections de ' + nomMois(st.mois));
+    const [D, vide] = pret(cleCorr(), st.cTicket ? 'les corrections du ticket n° ' + st.cTicket : 'les corrections de ' + nomMois(st.mois));
     if (!D) { return tete(outils) + vide; }
-    const q = norm(st.cQ);
+    // Un n° de ticket : chercher aussi dans TF Buddy, tous mois confondus (04/12/2026, erreur 10 de l'audit A).
+    const q = st.cTicket ? '' : norm(st.cQ), tq = String(st.cQ || '').replace(/\D+/g, '');
     const C = D.corrections.filter(c => !q || c.ticket.includes(q) || norm(c.numero).includes(q));
+    const tous = st.cTicket ? `<p class="cai-res">Les corrections du ticket n° <b>${esc(st.cTicket)}</b>, tous mois confondus, lues dans TF Buddy. <button type="button" class="linklike" data-act="c-mois">‹ ${esc(nomMois(st.mois))}</button></p>`
+      : tq.length >= 3 && /^\d+$/.test(String(st.cQ).trim()) ? `<p class="cai-aide">Ce mois-ci seulement. <button type="button" class="linklike" data-act="c-ticket" data-v="${esc(tq)}">Chercher le ticket n° ${esc(tq)} dans tous les mois</button></p>` : '';
     const S = D.resume, modes = Object.entries(S.parMode);
     const res = resume(S.reglees ? `<b>${S.reglees} ${pl(S.reglees, 'correction réglée', 'corrections réglées')}</b> en ${nomMois(D.mois)} · − ${fE(S.rendu)} rendus${modes.length ? ' (' + modes.map(([k, v]) => k + ' ' + fE(v)).join(', ') + ')' : ''}${S.annulees ? ` · ${S.annulees} ${pl(S.annulees, 'annulée', 'annulées')}` : ''}. Une correction se fait depuis un ticket (Tickets › détail › Corriger) ; l’annuler remet le ticket comme avant.`
       : `Aucune correction réglée en ${nomMois(D.mois)}. Une correction se fait depuis un ticket (Tickets › détail › Corriger).`);
@@ -233,7 +238,7 @@
         <td class="cai-act"><button type="button" class="linklike" data-act="cdet" data-id="${c.id}">${o ? 'fermer' : 'détail'}</button><button type="button" class="linklike" data-act="cpdf" data-id="${c.id}">PDF</button>${c.statut === 'reglee' ? `<button type="button" class="linklike" data-act="cann" data-id="${c.id}">annuler</button>` : ''}</td></tr>`;
       return o ? tr + detailCorrection(c.id) : tr;
     }).join('');
-    return tete(outils) + res + (C.length ? carte(`<table><thead><tr><th>Correction</th><th>Faite le</th><th>Ticket d’origine</th><th>Par</th><th class="num">Montant</th><th>Rendu en</th><th>Statut</th><th></th></tr></thead><tbody>${corps}</tbody></table>`)
+    return tete(outils) + (st.cTicket ? tous : res + tous) + (C.length ? carte(`<table><thead><tr><th>Correction</th><th>Faite le</th><th>Ticket d’origine</th><th>Par</th><th class="num">Montant</th><th>Rendu en</th><th>Statut</th><th></th></tr></thead><tbody>${corps}</tbody></table>`)
       : (D.corrections.length ? attente('Aucune correction pour cette recherche.') : ''));
   }
   function detailCorrection(id) {
@@ -386,7 +391,7 @@
         st.cor = { id, n: t.n || 0, jour: st.jour, lignes: {}, motif: '', rb: [1, 2, 15].includes(pay) ? pay : 2, produit: 'WASTE', cle: uuid() };
         allerOnglet('corrections'); break;
       }
-      case 'cq': { const D = st.D['acor|' + st.cor.id], l = D && D.ok ? D.etat.lignes.find(x => x.id === id) : null; if (l) { st.cor.lignes[id] = Math.max(0, Math.min(l.reste, (+st.cor.lignes[id] || 0) + +v)); rendre(); } break; }
+      case 'cq': { const D = st.D['acor|' + st.cor.id], l = D && D.ok ? D.etat.lignes.find(x => x.id === id) : null; if (l) { st.cor.lignes[id] = q3(Math.max(0, Math.min(l.reste, (+st.cor.lignes[id] || 0) + +v))); rendre(); } break; }
       case 'remb': st.cor.rb = +v; rendre(); break;
       case 'disp': st.cor.produit = v; rendre(); break;
       case 'cor-retour': { const j = st.cor ? st.cor.jour : st.jour; st.cor = null; st.jour = j; allerOnglet('tickets'); break; }
@@ -399,6 +404,8 @@
       }
       // Corrections.
       case 'cstatut': st.cStatut = v; st.cOuv = null; rendre(); R.corrections(); break;
+      case 'c-ticket': st.cTicket = v; st.cOuv = null; rendre(); R.corrections(); break;
+      case 'c-mois': st.cTicket = null; st.cQ = ''; st.cOuv = null; rendre(); R.corrections(); break;
       case 'cdet': st.cOuv = st.cOuv === id ? null : id; rendre(); if (st.cOuv) { R.correction(id); } break;
       case 'cpdf': pdf({ type: 'correction', id }); break;
       case 'cann': { const D = st.D[cleCorr()], c = D && D.ok ? D.corrections.find(x => x.id === id) : null; st.mo = { type: 'annuler', id, numero: c ? c.numero : '', motif: '' }; rendre(); break; }
@@ -431,7 +438,7 @@
     const val = t.value;
     switch (c) {
       case 'jour': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.jour = val; st.ouvert = null; st.plus = false; rendre(); charger(false); } break;
-      case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.cOuv = null; rendre(); R.corrections(); } break;
+      case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.cTicket = null; st.cOuv = null; rendre(); R.corrections(); } break;
       case 'du': case 'au': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
         st[c] = val; if (st.du > st.au) { if (c === 'du') { st.au = st.du; } else { st.du = st.au; } }
         if (Math.round((new Date(st.au) - new Date(st.du)) / 864e5) > 30) { if (c === 'du') { st.au = decaler(st.du, 30); } else { st.du = decaler(st.au, -30); } }
@@ -439,7 +446,7 @@
         st.pOuv = null; rendre(); R.controle();
       } break;
       case 'fen': st.fen = +val; break;
-      case 'cq': if (change && val !== '') { const D = st.D['acor|' + st.cor.id], l = D && D.ok ? D.etat.lignes.find(x => x.id === +t.dataset.id) : null; if (l) { st.cor.lignes[l.id] = Math.max(0, Math.min(l.reste, Math.round(+val))); rendre(); } } break;
+      case 'cq': if (change && val !== '') { const D = st.D['acor|' + st.cor.id], l = D && D.ok ? D.etat.lignes.find(x => x.id === +t.dataset.id) : null; if (l) { st.cor.lignes[l.id] = q3(Math.max(0, Math.min(l.reste, +String(val).replace(',', '.') || 0))); rendre(); } } break;
       case 'motif': { const avant = st.cor.motif.trim().length >= 3; st.cor.motif = val; if (avant !== (val.trim().length >= 3)) { rendre(); } break; }
       case 'moFacture': m.facture = t.checked; break;
       case 'moTexte': m.texte = val; break;
@@ -455,7 +462,7 @@
       if (neuf) {
         const a = AUJ();
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, jour: a, filtre: 'tous', q: '', ouvert: null, plus: false,
-          cor: null, mois: a.slice(0, 7), cStatut: '', cQ: '', cOuv: null, du: decaler(a, -2), au: a, fen: 3, cf: 'pm', pOuv: null });
+          cor: null, mois: a.slice(0, 7), cStatut: '', cQ: '', cTicket: null, cOuv: null, du: decaler(a, -2), au: a, fen: 3, cf: 'pm', pOuv: null });
         st.el = document.createElement('div'); st.el.className = 'cai-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie);
       }

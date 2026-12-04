@@ -63,13 +63,19 @@
     R: null, Rerr: null, sel: null, q: '', secteur: '', tousProduits: false, mod: null,
     PJ: null, PS: null, PM: null, Perr: null, vue: 'tableau', ouvrir: null, jour: AUJ, lundi: lundiDe(AUJ), mois: moisDe(AUJ), edit: null, edSection: null, as: null, glisse: null,
     opts: { assistant: false, taches: false, matrice: false, recopie: false }, O: null, optMod: false,
-    pdf: null, rec: null, M: null, mat: null, flash: null, occupe: false, fp: null, des: null, desOuv: false };
+    pdf: null, rec: null, M: null, mat: null, flash: null, occupe: false, fp: null, des: null, desOuv: false,
+    // La vue Liste de Responsabilités (04/12/2026, audit E, gênants 3 et 7) : toute l'équipe, lue par personnel.js.
+    L: null, Lerr: null, rv: 'carte', lStatut: 'actives', lTri: 'nom', lSens: 1 };
 
   /* ── L'API ──────────────────────────────────────────────────────────────────────────────────────────────────── */
   const json = r => r.json().catch(() => ({})).then(j => (r.ok ? j : Promise.reject(Object.assign(new Error((j && j.error) || ('HTTP ' + r.status)), { j, code: r.status }))));
   const lire = (p, prm) => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then(json);
   const envoyer = (m, p, corps) => fetch(st.api + p, { method: m, credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(Object.assign({ shop: +st.shop }, corps)) }).then(json);
+  /** Une écriture nouvelle (04/12/2026 : supprimer une note) : avec le jeton du compte TF Buddy du magasin, lui seul. */
+  const envoyerMagasin = (m, p, corps) => (window.DashTfb ? window.DashTfb.entetes(st.shop, st.api) : Promise.resolve({}))
+    .then(h => fetch(st.api + p, { method: m, credentials: 'same-origin', headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: +st.shop }, corps)) }))
+    .then(json).catch(e => { if (e.j && e.j.magasinExpire && window.DashTfb) { window.DashTfb.oublier(st.shop); } throw e; });
   if (window.DashApi && window.DashApi.noter) { /* l'index de l'API compte ses appels lui-même */ }
 
   function lireCarte() {
@@ -84,7 +90,7 @@
       .then(r => { if (quoi === 'jour') { st.PJ = r; } else if (quoi === 'mois') { st.PM = r; } else { st.PS = r; } rouvrirSi(); })
       .catch(e => { st.Perr = e.message; }).finally(rendre);
   }
-  function relireTout() { lireCarte(); lireOptions(); lireDesactives(); lirePlanning('semaine'); if (st.onglet === 'planning' && (st.vue === 'jour' || st.vue === 'mois')) { lirePlanning(st.vue); } }
+  function relireTout() { lireCarte(); lireOptions(); lireDesactives(); lireListe(); lirePlanning('semaine'); if (st.onglet === 'planning' && (st.vue === 'jour' || st.vue === 'mois')) { lirePlanning(st.vue); } }
   /** Les options du magasin (23/11/2026, « ces modules doivent être dans une option, pas dans le module principal ») :
    *  éteintes par défaut ; la matrice ne se lit que si son option est allumée. */
   function lireOptions() {
@@ -206,9 +212,13 @@
     // Le bloc « À compléter » (secteurs sans personne, produits et postes sans secteur) est retiré le 23/11/2026, à la
     // demande de Sam : il ne servait pas à faire les horaires. Reste l'assortiment vide, sans quoi la carte ne dit rien.
     const alerte = r.produits ? '' : '<div class="eqp-err">Aucun produit dans l’assortiment actif du magasin : la carte ne peut rien dire.</div>';
-    return `<p class="eqp-sous">Qui s’occupe de quoi : les postes de chacun et les produits qui en dépendent, dans l’assortiment actif du magasin.</p>${kpis}
+    const nTel = st.L ? st.L.sansTelephone : 0;
+    const alerteTel = nTel ? `<p class="eqp-tel-alerte">${nTel} personne${nTel > 1 ? 's' : ''} sans téléphone valide : ${nTel > 1 ? 'elles ne peuvent' : 'elle ne peut'} pas se connecter à l’app employés. <button type="button" class="linklike" data-eqp-sanstel="1">${nTel > 1 ? 'Les voir' : 'La voir'}</button></p>` : '';
+    const seg = window.DashPersonnel ? `<div class="seg" role="group" aria-label="Affichage">${[['carte', 'Carte'], ['liste', 'Liste']].map(([k, l]) => `<button type="button" class="${st.rv === k ? 'is-on' : ''}" data-eqp-rv="${k}">${l}</button>`).join('')}</div>` : '';
+    if (st.rv === 'liste' && window.DashPersonnel) { return `<p class="eqp-sous">Toute l’équipe du magasin, comme TF Buddy la tient : rôle, contrat, langue, taux, note moyenne et accès.</p>${kpis}${alerteTel}${rendListe(seg)}${alerte}`; }
+    return `<p class="eqp-sous">Qui s’occupe de quoi : les postes de chacun et les produits qui en dépendent, dans l’assortiment actif du magasin.</p>${kpis}${alerteTel}
       <div class="eqp-grille"><section class="card" aria-label="Responsabilités de l’équipe">
-        <div class="toolbar"><input type="search" placeholder="Rechercher un employé, un poste ou un produit…" aria-label="Rechercher" value="${esc(st.q)}" data-eqp-q="1"><select aria-label="Secteur" data-eqp-secteur="1"><option value="">Tous les secteurs</option>${R.secteurs.map(s => `<option value="${s.id}"${String(s.id) === st.secteur ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select><span class="eqp-sp"></span>${window.DashPersonnel ? '<button type="button" class="btn" data-eqp-nouvelle="1">Nouvelle personne</button>' : ''}<button type="button" class="btn btn--primary" data-eqp-postes="${st.sel || ''}"${st.sel ? '' : ' disabled'}>Modifier les affectations</button></div>
+        <div class="toolbar"><input type="search" placeholder="Rechercher un employé, un poste ou un produit…" aria-label="Rechercher" value="${esc(st.q)}" data-eqp-q="1"><select aria-label="Secteur" data-eqp-secteur="1"><option value="">Tous les secteurs</option>${R.secteurs.map(s => `<option value="${s.id}"${String(s.id) === st.secteur ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>${seg}<span class="eqp-sp"></span>${window.DashPersonnel ? '<button type="button" class="btn" data-eqp-nouvelle="1">Nouvelle personne</button>' : ''}<button type="button" class="btn btn--primary" data-eqp-postes="${st.sel || ''}"${st.sel ? '' : ' disabled'}>Modifier les affectations</button></div>
         <div class="eqp-table"><table><thead><tr><th>Employé</th>${th}<th>Autres postes<span class="sub">sans produits</span></th></tr></thead><tbody>${lignes}</tbody></table></div>
         <p class="eqp-note">Les produits suivent le secteur du poste. La carte montre les affectations permanentes, ni les qualifications ni la présence : la présence est dans l’onglet Planning.</p>${rendDesactives()}
       </section>${rendFiche(R, sec)}</div>${alerte}`;
@@ -228,6 +238,38 @@
       ${st.opts.matrice ? rendRoulement(e) : ''}
       <div class="eqp-actions"><button type="button" class="btn btn--sm btn--primary" data-eqp-fiche="${e.id}">Fiche complète</button><button type="button" class="btn btn--sm" data-eqp-postes="${e.id}">Modifier ses postes</button></div>
     </aside>`;
+  }
+
+  /* ── La liste de l'équipe (04/12/2026, reprise de l'audit E, gênants 3 et 7 ; personnel.js) ────────────────────
+   * Toute l'équipe de TF Buddy en tableau : rôle, contrat, langue, taux, note moyenne, accès (téléphone à corriger,
+   * PIN manquant), filtrée et triée ; une ligne ouvre la fiche. Pas de badge : le bordeaux dit ce qui est à corriger. */
+  function lireListe() {
+    if (!window.DashPersonnel || !window.DashPersonnel.liste) { return; }
+    st.Lerr = null;
+    window.DashPersonnel.liste(st.shop, st.api).then(r => { st.L = r; }).catch(e => { st.Lerr = e.message; }).finally(() => { if (st.onglet === 'resp') { rendre(); } });
+  }
+  function rendListe(seg) {
+    const L = st.L;
+    const statuts = [['actives', 'Actives'], ['a_corriger', 'Téléphone à corriger'], ['sans_pin', 'Sans PIN'], ['desactivees', 'Désactivées'], ['toutes', 'Toutes']];
+    const barre = `<div class="toolbar"><input type="search" placeholder="Rechercher une personne ou une fonction…" aria-label="Rechercher" value="${esc(st.q)}" data-eqp-q="1"><select aria-label="Statut" data-eqp-lstatut="1">${statuts.map(([k, l]) => `<option value="${k}"${st.lStatut === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${seg}<span class="eqp-sp"></span><button type="button" class="btn" data-eqp-nouvelle="1">Nouvelle personne</button></div>`;
+    if (st.Lerr && !L) { return `<section class="card eqp-liste">${barre}<div class="eqp-err">L’équipe ne se lit pas dans TF Buddy : ${esc(st.Lerr)}. <button type="button" class="linklike" data-eqp-relire="1">Réessayer</button></div></section>`; }
+    if (!L) { return `<section class="card eqp-liste">${barre}<div class="eqp-attente">Lecture de l’équipe dans TF Buddy…</div></section>`; }
+    const q = st.q.trim().toLocaleLowerCase();
+    const garde = p => ({ actives: p.actif, a_corriger: p.actif && p.telephone === 'a_corriger', sans_pin: p.actif && p.pin === false, desactivees: !p.actif, toutes: true })[st.lStatut] !== false;
+    const cle = { nom: p => p.nom, role: p => L.roles[p.role] || '', contrat: p => L.contrats[p.contrat] || '', langue: p => p.langue || '', taux: p => p.taux == null ? -1 : p.taux, note: p => p.note ? p.note.moyenne : -1 }[st.lTri] || (p => p.nom);
+    const vus = L.personnes.filter(p => garde(p) && (!q || [p.nom, p.affiche, ...(p.fonctions || [])].join(' ').toLocaleLowerCase().includes(q)))
+      .sort((a, b) => { const x = cle(a), y = cle(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'fr')) * st.lSens || a.nom.localeCompare(b.nom, 'fr'); });
+    const th = (k, l, n) => `<th${n ? ' class="num"' : ''}><button type="button" class="eqp-tri${st.lTri === k ? ' on' : ''}" data-eqp-tri="${k}">${l}${st.lTri === k ? (st.lSens > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
+    const acces = p => { if (!p.actif) { return `<span class="mu">désactivée</span> <button type="button" class="btn btn--sm" data-eqp-reactiver="${p.id}">Réactiver</button>`; }
+      const k = [p.telephone === 'a_corriger' ? '<span class="eqp-l-ko">téléphone à corriger</span>' : '', p.pin === false ? '<span class="eqp-l-ko">sans PIN</span>' : ''].filter(Boolean);
+      return k.length ? k.join(' · ') : (p.telephone == null && p.pin == null ? '<span class="mu">—</span>' : '<span class="mu">prêt</span>'); };
+    const lignes = vus.map(p => `<tr class="eqp-ligne${p.actif ? '' : ' eqp-l-des'}"${p.actif ? ` data-eqp-lfiche="${p.id}"` : ''}><td><b>${esc(p.nom)}</b><span class="sub">${esc((p.fonctions || []).join(', ') || '—')}</span></td>
+      <td>${esc(L.roles[p.role] || '—')}</td><td>${esc(L.contrats[p.contrat] || '—')}</td><td>${esc(p.langue ? (L.langues[p.langue] || p.langue.toUpperCase()) : '—')}</td>
+      <td class="num">${p.taux != null ? fD(p.taux, 2) + ' €/h' : '—'}</td><td class="num">${p.note ? fD(p.note.moyenne, 1) + ' <span class="mu">· ' + p.note.n + '</span>' : '<span class="mu">—</span>'}</td><td>${acces(p)}</td></tr>`).join('')
+      || `<tr><td colspan="7" class="eqp-vide-l">${L.personnes.length ? 'Aucune personne pour ces filtres.' : 'Aucune personne dans l’équipe de ce magasin.'}</td></tr>`;
+    return `<section class="card eqp-liste" aria-label="Liste de l’équipe">${barre}
+      <div class="eqp-table"><table><thead><tr>${th('nom', 'Personne')}${th('role', 'Rôle')}${th('contrat', 'Contrat')}${th('langue', 'Langue')}${th('taux', 'Taux', 1)}${th('note', 'Note', 1)}<th>Accès</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <p class="eqp-note">Affichées : ${vus.length} / ${L.personnes.length}${L.notesLues ? ' · la note : moyenne des services notés, et leur nombre' : ' · les notes ne se lisent pas'}${L.telephoneLu ? '' : ' · TF Buddy ne dit pas ici si les téléphones sont valables'}. Une ligne ouvre la fiche.</p></section>`;
   }
 
   /* ── Nouvelle personne, désactiver, réactiver (03/12/2026, module 8 du transfert de TF Buddy ; personnel.js) ───── */
@@ -349,7 +391,7 @@
       <label class="eqp-f">À partir du <input type="date" value="${esc(p.du)}" data-eqp-pdfdu="1"></label>
       <label class="eqp-f">Période <select data-eqp-pdfjours="1"><option value="7"${p.jours === 7 ? ' selected' : ''}>Une semaine</option><option value="14"${p.jours === 14 ? ' selected' : ''}>Deux semaines</option></select></label>
       <label class="eqp-f">Présentation <select data-eqp-pdfpres="1"><option value="magasin"${p.pres === 'magasin' ? ' selected' : ''}>Tout le magasin, groupé par section</option><option value="departements"${p.pres === 'departements' ? ' selected' : ''}>Une page par section</option></select></label>
-      <span class="eqp-sp"></span><span class="eqp-note" style="margin:0">A4 paysage · le PDF du panel</span>
+      <span class="eqp-sp"></span><span class="eqp-note" style="margin:0">A4 paysage · composé au cockpit, avec les absences</span>
       <button type="button" class="btn btn--sm${p.occupe ? ' is-busy' : ''}" data-eqp-pdfok="1"${p.occupe ? ' disabled' : ''}>${p.occupe ? 'Préparation…' : 'Télécharger le PDF'}</button>${p.err ? `<p class="error" style="flex-basis:100%">${esc(p.err)}</p>` : ''}</section>`;
   }
   function telechargerPdf() {
@@ -774,6 +816,8 @@
       .catch(e => { ed.occupe = false; ed.err = 'Rien n’est retiré : ' + e.message + (e.j && e.j.detail ? ' (' + e.j.detail + ')' : '') + '.'; rendre(); });
   }
   /** Le corps de la fenêtre. */
+  /** Un service fini (04/12/2026 : « Noter ce service » depuis le planning). */
+  const servicePasse = (date, a) => { const n = new Date(); return date < AUJ || (date === AUJ && a <= n.getHours() * 60 + n.getMinutes()); };
   function editeur(P, J, ed) {
     const eq = equipeDe(P), e = ed.employe ? (eq.get(ed.employe) || { nom: 'Employé ' + ed.employe, postes: [] }) : null;
     const C0 = calculJour(P, J, null), C = calculJour(P, J, ed), jourNom = JOURS[dt(ed.date).getDay()];
@@ -852,7 +896,7 @@
         <div class="eqp-fo-pl">${file.map(x => { const L = auPl(x.id); return `<button type="button" class="eqp-fo-pc${x.id === ed.employe ? ' on' : ''}${L.length ? ' a' : ''}" data-eqp-fo-aller="${x.id}"><b>${esc(x.nom.split(' ')[0])}</b><small>${L.length ? L.map(y => hc(y.de) + '–' + hc(y.a)).join(', ') : 'repos'}</small></button>`; }).join('')}</div>
         <button type="button" class="btn btn--icon" data-eqp-fo-aller="${suivant ? suivant.id : ''}"${suivant ? '' : ' disabled'} aria-label="Personne suivante">›</button><span class="eqp-fo-pos">${iF + 1}/${file.length}</span></div></div>` : '';
     const res = `${e ? '<b>' + prenom + '</b> · ' : ''}${esc(court(ed.date))} · ${hh(ed.de)}–${hh(ed.a)} · ${fH((ed.a - ed.de) / 60)}${e ? ' · ' + signeE(dC) : ''}${hors ? `<span class="tag-r">${esc(motifDuree(P, hors))}</span>` : ''}`;
-    return `<div class="eqp-fo-tete">${e ? `<span class="eqp-av">${esc(ini(e.nom))}</span>` : ''}<div><b>${e ? esc(e.nom) + lettreChip(e) : 'Ajouter un service'}</b><span class="sub">${e ? esc((e.postes || []).map(x => x.nom).join(', ') || 'aucun poste') + ' · ' : ''}${esc(long(ed.date).replace(/ \d{4}$/, ''))}${ed.id ? (orig ? ' · ' + hh(orig.de) + '–' + hh(orig.a) + ' au planning' : '') : ' · nouveau service'}</span></div>${e && ed.id ? `<button type="button" class="btn btn--sm eqp-fo-hor" data-eqp-absente="1" title="Malade, en congé, absente : ses heures restent payées (contrat de travail) ; un remplaçant aux mêmes heures">Absente ou en congé</button>` : ''}${e && servicesSemaine(ed.employe, ed.date) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-retirer-semaine="${ed.employe}"${ed.occupe ? ' disabled' : ''} title="Une erreur de planning, ou quelqu’un qui ne vient plus : tous ses services de la semaine sont supprimés du panel. Malade ou en congé : « Absente ou en congé », ses heures payées restent au planning.">Retirer de l’horaire de la semaine</button>` : ''}<button type="button" class="eqp-fo-x" data-eqp-annuler="1" aria-label="Fermer">×</button></div>
+    return `<div class="eqp-fo-tete">${e ? `<span class="eqp-av">${esc(ini(e.nom))}</span>` : ''}<div><b>${e ? esc(e.nom) + lettreChip(e) : 'Ajouter un service'}</b><span class="sub">${e ? esc((e.postes || []).map(x => x.nom).join(', ') || 'aucun poste') + ' · ' : ''}${esc(long(ed.date).replace(/ \d{4}$/, ''))}${ed.id ? (orig ? ' · ' + hh(orig.de) + '–' + hh(orig.a) + ' au planning' : '') : ' · nouveau service'}</span></div>${e && ed.id ? `<button type="button" class="btn btn--sm eqp-fo-hor" data-eqp-absente="1" title="Malade, en congé, absente : ses heures restent payées (contrat de travail) ; un remplaçant aux mêmes heures">Absente ou en congé</button>` : ''}${e && servicesSemaine(ed.employe, ed.date) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-retirer-semaine="${ed.employe}"${ed.occupe ? ' disabled' : ''} title="Une erreur de planning, ou quelqu’un qui ne vient plus : tous ses services de la semaine sont supprimés du panel. Malade ou en congé : « Absente ou en congé », ses heures payées restent au planning.">Retirer de l’horaire de la semaine</button>` : ''}${e && ed.id && orig && servicePasse(ed.date, orig.a) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-noter-sv="${ed.id}" data-emp="${ed.employe}" data-date="${esc(ed.date)}" data-de="${hh(orig.de)}" data-a="${hh(orig.a)}" title="Sa note de 1 à 5, avec un mot, dans sa fiche">Noter ce service</button>` : ''}<button type="button" class="eqp-fo-x" data-eqp-annuler="1" aria-label="Fermer">×</button></div>
       ${nav}${choisir}${cartes}${plan}${effs}
       ${chev ? `<p class="eqp-fo-err" role="alert">Chevauche son service de ${hh(chev.de)} à ${hh(chev.a)} : adaptez les heures.</p>` : ''}${ed.err ? `<p class="eqp-fo-err" role="alert">${esc(ed.err)}</p>` : ''}
       <div class="eqp-fo-pied"><span class="eqp-fo-res">${res}</span>${ed.id ? `<button type="button" class="btn btn--danger" data-eqp-suppr="1"${ed.occupe ? ' disabled' : ''}>Retirer ${prenom} du shift</button>` : ''}<button type="button" class="btn btn--ghost" data-eqp-annuler="1"${ed.occupe ? ' disabled' : ''}>${ed.id && !change ? 'Fermer' : 'Annuler'}</button><button type="button" class="btn btn--primary${ed.occupe ? ' is-busy' : ''}" data-eqp-ok="1"${ed.occupe || !change || !ed.employe || chev ? ' disabled' : ''}>${ed.occupe ? 'Enregistrement…' : ed.id ? 'Enregistrer' : 'Ajouter le service'}</button>${suivant ? `<button type="button" class="btn btn--primary" data-eqp-ok-suivant="${suivant.id}"${ed.occupe || !ed.employe || chev ? ' disabled' : ''}>${change ? (ed.id ? 'Enregistrer' : 'Ajouter') + ' et suivant' : 'Suivant'} : ${esc(suivant.nom.split(' ')[0])} ›</button>` : ''}</div>
@@ -1503,9 +1547,26 @@
     const f = st.fp, n = f && f.note; if (!n || !n.note || f.envoi) { return; }
     f.envoi = true; f.msg = null; rendre();
     envoyer('POST', '/dashboard/equipe/personne/evaluation', { id: f.id, service: n.service, date: n.date, note: n.note, mot: n.mot || '' })
-      .then(r => { if (st.fp === f) { f.EV = r; f.note = null; f.msg = ['ok', 'Note enregistrée.']; } })
+      .then(r => { if (st.fp === f) { f.EV = r; f.msg = ['ok', n.ev ? 'Note modifiée.' : 'Note enregistrée.']; f.note = null; f.evInfo = null; } lireListe(); })
       .catch(e => { if (st.fp === f) { f.msg = ['err', 'Pas enregistrée : ' + e.message]; } })
       .finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
+  }
+
+  /** Supprimer une note (04/12/2026) : `DELETE /evaluations/{id}` de TF Buddy, avec le compte du magasin seul. */
+  function fpSupprimer(ev) {
+    const f = st.fp; if (!f || f.envoi) { return; }
+    f.envoi = true; f.msg = null; f.evInfo = null; rendre();
+    envoyerMagasin('DELETE', '/dashboard/equipe/personne/evaluation', { id: f.id, evaluation: ev })
+      .then(r => { if (st.fp === f) { f.EV = r; f.suppr = null; f.msg = ['ok', 'Note supprimée dans TF Buddy.']; } lireListe(); })
+      .catch(e => { if (st.fp !== f) { return; } f.suppr = null;
+        f.evInfo = e.j && e.j.refus ? { texte: e.message, connecter: true } : e.j && e.j.incertain ? { texte: 'Issue incertaine : TF Buddy n’a pas répondu. Relisez les notes avant de recommencer.', relire: true } : { texte: 'Pas supprimée : ' + e.message }; })
+      .finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
+  }
+  /** Après « Réinitialiser le PIN » ou « Corriger le téléphone » : la fiche et la liste se relisent. */
+  function fpAcces(quoi) {
+    const f = st.fp, P = f && f.F && f.F.personne; if (!P || !window.DashPersonnel) { return; }
+    window.DashPersonnel.acces(st.shop, st.api, { id: P.id, nom: [P.prenom, P.nomFamille].filter(Boolean).join(' ') || P.affiche || 'cette personne', pays: P.pays, quoi },
+      (type, msg) => { if (type !== 'relire') { flash(type, msg); } lireFiche(); lireListe(); });
   }
 
   function fpIdentite(p, C) {
@@ -1523,9 +1584,11 @@
         <div class="eqp-fp-ch"><label for="eqp-fp-role">Rôle</label><select class="input" id="eqp-fp-role" data-eqp-fp-champ="role">${Object.entries(C.roles).map(([k, l]) => o(k, F.role, l)).join('')}</select></div>
         ${ch('taux', 'Taux horaire (€/h)', (p.taux != null ? 'au panel : <b>' + fD(p.taux, 2) + ' €/h</b>' : 'pas de taux au panel : son coût ne compte pas') + (M && M.moyTaux ? ' · moyenne de l’équipe ' + fEh(M.moyTaux) : ''))}
         <h4 style="margin-top:14px">Accès</h4>
-        <div class="eqp-fp-ch"><label>Téléphone</label><span class="val">${esc(p.telephone || '—')}</span></div>
-        <div class="eqp-fp-ch"><label>PIN de caisse</label><span class="val">${p.pin ? 'défini' : 'pas défini'} · app employés ${p.appPrete ? 'prête' : 'pas prête'}</span></div>
-        <p class="eqp-note" style="margin:4px 0 0">Le téléphone et le PIN se changent au panel TF Buddy.</p>
+        <div class="eqp-fp-ch"><label>Téléphone</label><span class="val">${esc(p.telephone || '—')}${p.telValide === false ? ' · <span class="eqp-l-ko">à corriger : TF Buddy ne le reconnaît pas</span>' : ''}</span></div>
+        <div class="eqp-fp-ch"><label>PIN de caisse</label><span class="val">${p.pin ? 'défini' : '<span class="eqp-l-ko">pas défini</span>'} · app employés ${p.appPrete ? 'prête' : 'pas prête'}</span></div>
+        ${window.DashPersonnel && window.DashPersonnel.acces && p.role !== 'franchisee' && p.role !== 'franchise_partner'
+          ? `<div class="eqp-fp-acces"><button type="button" class="linklike" data-eqp-acces="telephone">Corriger le téléphone</button><button type="button" class="linklike" data-eqp-acces="pin">Réinitialiser le PIN</button><span>avec le compte TF Buddy du magasin</span></div>`
+          : '<p class="eqp-note" style="margin:4px 0 0">Les accès d’un·e franchisé·e se changent au panel TF Buddy.</p>'}
         ${window.DashPersonnel && p.role !== 'franchisee' && p.role !== 'franchise_partner' ? `<div class="eqp-fp-acces"><button type="button" class="pst-desact" data-eqp-desactiver="${p.id}">Désactiver cette personne</button><span>plus d’accès à la caisse ni à Kitchen ; son historique reste</span></div>` : ''}</div>
       <div class="eqp-fp-effet" data-eqp-fp-effet="1"${fpEffet() ? '' : ' hidden'}>${fpEffet()}</div></div>`;
   }
@@ -1549,17 +1612,27 @@
     if (!E) { return '<div class="eqp-attente">Lecture des évaluations…</div>'; }
     const notees = E.evaluations.filter(x => x.note != null), compte = [5, 4, 3, 2, 1].map(n => [n, notees.filter(x => x.note === n).length]), max = Math.max(1, ...compte.map(c => c[1]));
     const jl = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? esc(court(d)) + ' ' + esc(MOIS[dt(d).getMonth()]) : '—';
-    const ligne = x => `<div class="eqp-fp-li"><div class="d">${jl(x.date)}<small>${esc(x.de)}–${esc(x.a)}</small></div><div>${x.note != null ? etoiles(x.note) : '—'}</div><div class="c">${x.mot ? '« ' + esc(x.mot) + ' »' : '—'}${x.par ? `<small>notée par ${esc(x.par)}</small>` : ''}</div></div>`;
-    const aNoter = s => { const n = f.note && f.note.service === s.service ? f.note : null;
-      return n ? `<div class="eqp-fp-li ouvert"><div class="d">${jl(s.date)}<small>${esc(s.de)}–${esc(s.a)}</small></div><div class="form"><span class="eqp-fp-et clic" role="group" aria-label="La note">${[1, 2, 3, 4, 5].map(k => `<button type="button" data-eqp-fp-etoile="${k}" aria-label="${k} sur 5" class="${k <= (n.note || 0) ? 'on' : ''}">★</button>`).join('')}</span>
+    // Une note ouverte depuis le planning sur un service déjà noté : c'est la modifier (04/12/2026).
+    if (f.note && !f.note.ev) { const x = E.evaluations.find(y => y.service === f.note.service); if (x) { Object.assign(f.note, { ev: x.id, note: f.note.note || x.note || 0, mot: f.note.mot || x.mot || '' }); } }
+    const form = (s, n) => `<div class="eqp-fp-li ouvert"><div class="d">${jl(s.date)}<small>${esc(s.de)}–${esc(s.a)}</small></div><div class="form"><span class="eqp-fp-et clic" role="group" aria-label="La note">${[1, 2, 3, 4, 5].map(k => `<button type="button" data-eqp-fp-etoile="${k}" aria-label="${k} sur 5" class="${k <= (n.note || 0) ? 'on' : ''}">★</button>`).join('')}</span>
           <textarea data-eqp-fp-mot="1" maxlength="500" placeholder="Un mot (facultatif) : ce qui était bien, ce qui est à reprendre">${esc(n.mot || '')}</textarea>
-          <div class="eqp-fp-bt"><button class="btn btn--sm btn--primary" type="button" data-eqp-fp-noter="1"${n.note && !f.envoi ? '' : ' disabled'}>${f.envoi ? 'Envoi…' : 'Enregistrer la note'}</button><button class="btn btn--sm" type="button" data-eqp-fp-passer="1">Annuler</button></div></div></div>`
+          <div class="eqp-fp-bt"><button class="btn btn--sm btn--primary" type="button" data-eqp-fp-noter="1"${n.note && !f.envoi ? '' : ' disabled'}>${f.envoi ? 'Envoi…' : (n.ev ? 'Enregistrer la modification' : 'Enregistrer la note')}</button><button class="btn btn--sm" type="button" data-eqp-fp-passer="1">Annuler</button></div></div></div>`;
+    // Modifier (le même upsert de TF Buddy) et supprimer une note (04/12/2026, audit E, gênant 4).
+    const actes = x => !x.service ? '' : f.suppr === x.id
+      ? `<span class="eqp-fp-li-act"><span class="eqp-l-ko">Supprimer cette note ?</span><button class="linklike" type="button" data-eqp-fp-suppr-ok="${x.id}"${f.envoi ? ' disabled' : ''}>${f.envoi ? 'Suppression…' : 'Supprimer'}</button><button class="linklike" type="button" data-eqp-fp-suppr-non="1">Non</button></span>`
+      : `<span class="eqp-fp-li-act"><button class="linklike" type="button" data-eqp-fp-modif="${x.id}">Modifier</button>${window.DashTfb ? `<button class="linklike" type="button" data-eqp-fp-suppr="${x.id}">Supprimer</button>` : ''}</span>`;
+    const ligne = x => f.note && f.note.ev === x.id ? form(x, f.note) : `<div class="eqp-fp-li"><div class="d">${jl(x.date)}<small>${esc(x.de)}–${esc(x.a)}</small></div><div>${x.note != null ? etoiles(x.note) : '—'}</div><div class="c">${x.mot ? '« ' + esc(x.mot) + ' »' : '—'}${x.par ? `<small>notée par ${esc(x.par)}</small>` : ''}${actes(x)}</div></div>`;
+    const aNoter = s => { const n = f.note && f.note.service === s.service ? f.note : null;
+      return n ? form(s, n)
         : `<div class="eqp-fp-li"><div class="d">${jl(s.date)}<small>${esc(s.de)}–${esc(s.a)}</small></div><div>${etoiles(0)}</div><div class="c"><button class="linklike" type="button" data-eqp-fp-anoter="${s.service}" data-date="${esc(s.date)}">Noter ce service</button></div></div>`; };
+    // Un service passé ouvert depuis le planning, hors des 14 derniers jours : sa note, en tête.
+    const hors = f.note && !f.note.ev && !E.aNoter.some(s => s.service === f.note.service) ? `<h4>Noter le service</h4><div class="eqp-fp-liste" style="margin-bottom:14px">${form(f.note, f.note)}</div>` : '';
+    const info = f.evInfo ? `<p class="eqp-note eqp-fp-evinfo">${esc(f.evInfo.texte)}${f.evInfo.connecter ? ' <button type="button" class="linklike" data-eqp-fp-connecter="1">Connecter le compte TF Buddy du magasin</button>' : ''}${f.evInfo.relire ? ' <button type="button" class="linklike" data-eqp-fp-relire-ev="1">Relire les notes</button>' : ''}</p>` : '';
     return `<div class="eqp-fp-ev"><div>${E.moyenne != null ? `<div class="eqp-fp-moy">${fD(E.moyenne, 1)}<small>/ 5</small></div><div style="margin-top:6px">${etoiles(E.moyenne, 'gros')}</div>` : '<div class="eqp-fp-moy">—</div>'}
         <div class="eqp-note" style="margin-top:6px">${notees.length} service${notees.length > 1 ? 's' : ''} noté${notees.length > 1 ? 's' : ''} · ${E.aNoter.length} à noter (${EQF_JOURS} derniers jours)</div>
         <div class="eqp-fp-histo">${compte.map(([n, k]) => `<div><span>${n} ★</span><span class="b"><i style="width:${(k / max * 100).toFixed(1)}%"></i></span><span>${k}</span></div>`).join('')}</div>
         <p class="eqp-note" style="margin-top:12px">Une note par service du planning, de 1 à 5, avec un mot.</p></div>
-      <div>${E.aNoter.length ? `<h4>À noter <span class="eqp-fp-tag">${E.aNoter.length} service${E.aNoter.length > 1 ? 's' : ''} passé${E.aNoter.length > 1 ? 's' : ''}</span></h4><div class="eqp-fp-liste" style="margin-bottom:14px">${E.aNoter.map(aNoter).join('')}</div>` : ''}
+      <div>${info}${hors}${E.aNoter.length ? `<h4>À noter <span class="eqp-fp-tag">${E.aNoter.length} service${E.aNoter.length > 1 ? 's' : ''} passé${E.aNoter.length > 1 ? 's' : ''}</span></h4><div class="eqp-fp-liste" style="margin-bottom:14px">${E.aNoter.map(aNoter).join('')}</div>` : ''}
         <h4>Historique</h4> ${E.evaluations.length ? `<div class="eqp-fp-liste">${E.evaluations.slice(0, 12).map(ligne).join('')}</div>${E.evaluations.length > 12 ? `<p class="eqp-note">Et ${E.evaluations.length - 12} note${E.evaluations.length > 13 ? 's' : ''} plus ancienne${E.evaluations.length > 13 ? 's' : ''} (moyenne ci-contre).</p>` : ''}` : `<p class="eqp-note">${E.lues ? 'Aucune note pour l’instant.' : 'Le panel n’a pas rendu les notes de cette personne.'}</p>`}</div></div>`;
   }
   const EQF_JOURS = 14;
@@ -1674,6 +1747,13 @@
     on('[data-eqp-fp-etoile]', 'click', e => { f.note.note = +e.currentTarget.dataset.eqpFpEtoile; rendre(); });
     on('[data-eqp-fp-mot]', 'input', e => { f.note.mot = e.target.value; });
     on('[data-eqp-fp-passer]', 'click', () => { f.note = null; rendre(); });
+    on('[data-eqp-fp-modif]', 'click', e => { const x = (f.EV ? f.EV.evaluations : []).find(y => y.id === +e.currentTarget.dataset.eqpFpModif); if (x) { f.note = { ev: x.id, service: x.service, date: x.date, de: x.de, a: x.a, note: x.note || 0, mot: x.mot || '' }; f.suppr = null; f.msg = null; rendre(); } });
+    on('[data-eqp-fp-suppr]', 'click', e => { f.suppr = +e.currentTarget.dataset.eqpFpSuppr; f.note = null; f.msg = null; rendre(); });
+    on('[data-eqp-fp-suppr-non]', 'click', () => { f.suppr = null; rendre(); });
+    on('[data-eqp-fp-suppr-ok]', 'click', e => fpSupprimer(+e.currentTarget.dataset.eqpFpSupprOk));
+    on('[data-eqp-fp-relire-ev]', 'click', () => { f.EV = null; f.EVerr = null; f.evInfo = null; fpCharger(); rendre(); });
+    on('[data-eqp-fp-connecter]', 'click', () => { if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, () => { if (st.fp === f) { f.evInfo = null; rendre(); } }); } });
+    on('[data-eqp-acces]', 'click', e => fpAcces(e.currentTarget.dataset.eqpAcces));
     on('[data-eqp-fp-noter]', 'click', fpNoter);
     on('[data-eqp-fp-mode]', 'click', e => { f.mode = e.currentTarget.dataset.eqpFpMode; f.survol = null; rendre(); });
     on('[data-eqp-fp-tableau]', 'click', () => { f.tableau = !f.tableau; rendre(); });
@@ -1970,7 +2050,12 @@
     on('[data-eqp-postes]', 'click', e => { const id = +e.currentTarget.dataset.eqpPostes; if (id) { ouvrirPostes(id); } });
     on('[data-eqp-nouvelle]', 'click', nouvellePersonne);
     on('[data-eqp-des-voir]', 'click', () => { st.desOuv = !st.desOuv; rendre(); });
-    on('[data-eqp-reactiver]', 'click', e => { const id = +e.currentTarget.dataset.eqpReactiver, p = (st.des || []).find(x => x.id === id); if (p) { changerActivite({ id, nom: p.nom, actif: false }); } });
+    on('[data-eqp-reactiver]', 'click', e => { e.stopPropagation(); const id = +e.currentTarget.dataset.eqpReactiver, p = (st.des || []).find(x => x.id === id) || (st.L ? st.L.personnes : []).find(x => x.id === id); if (p) { changerActivite({ id, nom: p.nom, actif: false }); } });
+    on('[data-eqp-rv]', 'click', e => { st.rv = e.currentTarget.dataset.eqpRv; if (st.rv === 'liste' && !st.L) { lireListe(); } rendre(); });
+    on('[data-eqp-sanstel]', 'click', () => { st.rv = 'liste'; st.lStatut = 'a_corriger'; rendre(); });
+    on('[data-eqp-lstatut]', 'change', e => { st.lStatut = e.target.value; rendre(); });
+    on('[data-eqp-tri]', 'click', e => { const k = e.currentTarget.dataset.eqpTri; st.lSens = st.lTri === k ? -st.lSens : 1; st.lTri = k; rendre(); });
+    on('[data-eqp-lfiche]', 'click', e => ouvrirFiche(+e.currentTarget.dataset.eqpLfiche));
     on('[data-eqp-desactiver]', 'click', e => { const id = +e.currentTarget.dataset.eqpDesactiver, f = st.fp, P = f && f.F && f.F.personne; if (P && P.id === id) { changerActivite({ id, nom: [P.prenom, P.nomFamille].filter(Boolean).join(' ') || P.affiche || 'cette personne', actif: true }); } });
     on('[data-eqp-aller-planning]', 'click', () => { st.onglet = 'planning'; st.vue = 'tableau'; st.lundi = lundiDe(AUJ); chargerVue(); rendre(); });
     on('[data-eqp-coche]', 'change', e => { const id = +e.target.dataset.eqpCoche; if (e.target.checked) { st.mod.coches.add(id); } else { st.mod.coches.delete(id); } rendre(); });
@@ -2008,6 +2093,7 @@
     on('[data-eqp-pdfpres]', 'change', e => { st.pdf.pres = e.target.value; });
     on('[data-eqp-pdfok]', 'click', telechargerPdf);
     on('[data-eqp-annuler]', 'click', () => { st.edit = null; rendre(); });
+    on('[data-eqp-noter-sv]', 'click', e => { const d = e.currentTarget.dataset; st.edit = null; ouvrirFiche(+d.emp, 'evaluations'); st.fp.note = { service: +d.eqpNoterSv, date: d.date, de: d.de, a: d.a, note: 0, mot: '' }; rendre(); });
     on('[data-eqp-cell]', 'click', e => {
       if (e.target.closest('[data-eqp-garde]') || e.target.closest('[data-eqp-abs]')) { return; }
       const c = e.currentTarget, sv = e.target.closest('[data-eqp-svc]'), emp = +c.dataset.emp, P = planVue();

@@ -57,7 +57,10 @@ const ACCES_FRANCHISE = ['/exploitation', '/ventes', '/fidelite', '/analyse', '/
     // magasin du contrôle (aqShopOk). Les grilles et les résultats du réseau restent au siège.
     '/autocontrole/magasin',
     // La médiathèque (26/11/2026) : les vidéos publiées, en lecture, pour le catalogue de formation ; le reste est au siège.
-    '/formation/mediatheque/liste'];
+    '/formation/mediatheque/liste',
+    // Les fiches techniques des produits (04/12/2026, E20 de l'audit de la reprise) : en lecture (ftRoute ne répond qu'aux
+    // GET), les fiches du réseau et leurs photos ; aucune donnée d'un magasin.
+    '/formation/ref/fiches'];
 
 /** Les paramètres qui désignent un magasin, dans l'adresse ou dans le corps JSON. */
 const ACCES_CLES_MAGASIN = ['shop', 'shops', 'shopId', 'shop_id', 'magasin', 'magasins', 'magasinId'];

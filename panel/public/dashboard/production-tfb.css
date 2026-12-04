@@ -29,3 +29,8 @@
 .cai .ptf-t th, .cai .ptf-t td { padding-left: 8px; padding-right: 8px; }
 .cai .ptf-t th:first-child, .cai .ptf-t td:first-child { padding-left: 16px; }
 .cai .ptf-t td.cai-act { width: 1%; padding-right: 16px; }
+/* Les filtres du modèle (groupe, catégorie, secteur, période, durées de vie) et le registre du jour (04/12/2026). */
+.ptf-filtres { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -4px; }
+.ptf-durees { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.ptf-durees .cai-case { color: var(--text); }
+.ptf-borne { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }

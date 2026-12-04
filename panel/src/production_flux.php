@@ -470,6 +470,126 @@ function pfVersRetours(int $sid, string $date, array $l): array
     return ['etat' => 'valide', 'n' => count($lignes), 'texte' => 'Rapprochement de TF Buddy validé (' . count($lignes) . ' produit' . (count($lignes) > 1 ? 's' : '') . '), avec les comptages de la clôture.'];
 }
 
+/**
+ * La clôture du registre de production de TF Buddy, lue (`/panel/shops/{s}/production/closing/workspace?date=`) : ce que
+ * la Clôture du cockpit doit savoir avant d'y pousser ses comptages (audit du 04/12/2026, un seul écran de clôture) —
+ * registre actif, journée déjà close, ce qui bloque (une réception sans cuisson, un produit jamais compté, un autre jour),
+ * les cuissons pas entièrement reçues (une raison chacune) et les événements à rapprocher (compris ou non dans le
+ * comptage). → [espace | null, info pour l'écran]. Rien de l'espace ne part au navigateur hors de `info` (liste blanche).
+ */
+function pfClotureTfbLu(int $sid, string $date): array
+{
+    $ailleurs = ' La clôture du cockpit est enregistrée.';
+    if (!function_exists('ptfObjet') || !function_exists('tfbmJeton') || tfbmJeton() === null) {
+        return [null, ['etat' => 'sans', 'texte' => 'La clôture de TF Buddy n’est pas envoyée : elle demande le compte du magasin.']];
+    }
+    if (function_exists('btqShopDuJeton') && ($j = btqShopDuJeton()) !== null && $j !== $sid) {
+        return [null, ['etat' => 'refus', 'texte' => 'Le compte TF Buddy connecté est celui d’un autre magasin : la clôture de TF Buddy n’est pas envoyée.']];
+    }
+    [$d] = achLire('/panel/shops/' . $sid . '/production/closing/workspace?date=' . $date, 40);
+    $o = ptfObjet($d, 'closing');
+    if ($o === null || !is_array($o['closing'] ?? null)) { return [null, ['etat' => 'erreur', 'texte' => 'TF Buddy ne donne pas la clôture du jour.' . $ailleurs]]; }
+    if (isset($o['shop_id']) && (int) $o['shop_id'] !== $sid) { return [null, ['etat' => 'erreur', 'texte' => 'TF Buddy ne donne pas la clôture de ce magasin.']]; }
+    $c = $o['closing'];
+    $rd = is_array($o['readiness'] ?? null) ? $o['readiness'] : [];
+    if (empty($rd['ledger_active']) && strtoupper(pclTexte($rd['state'] ?? '')) !== 'ACTIVE') { return [null, ['etat' => 'hors', 'texte' => 'Le registre de production de TF Buddy n’est pas actif dans ce magasin.']]; }
+    $noms = [];
+    foreach ((array) ($c['lines'] ?? []) as $x) { if (is_array($x)) { $noms[(int) ($x['id_product'] ?? 0)] = pclTexte($x['name'] ?? ''); } }
+    $nom = static fn (int $pid) => ($noms[$pid] ?? '') ?: 'produit n° ' . $pid;
+    $ecarts = [];
+    foreach ((array) ($c['execution_gaps'] ?? []) as $g) {
+        if (is_array($g)) { $ecarts[] = ['ligne' => (string) ($g['id_cycle_line'] ?? ''), 'id' => (int) ($g['id_product'] ?? 0), 'nom' => $nom((int) ($g['id_product'] ?? 0)), 'reste' => (float) ($g['remaining_quantity'] ?? 0)]; }
+    }
+    $evts = [];
+    foreach ((array) ($o['events']['events'] ?? []) as $e) {
+        if (!is_array($e) || strtoupper(pclTexte($e['state'] ?? '')) !== 'RECONCILIATION_REQUIRED') { continue; }
+        $evts[] = ['id' => (string) ($e['id'] ?? ''), 'nom' => $nom((int) ($e['id_product'] ?? 0)), 'q' => (float) ($e['quantity'] ?? 0),
+            'quand' => function_exists('ptfLocal') ? ptfLocal($e['occurred_at'] ?? null) : null];
+    }
+    $close = ($c['id_closing'] ?? null) !== null;
+    $statut = strtolower(pclTexte($c['day_status'] ?? ''));
+    $jamais = count(array_filter((array) ($c['lines'] ?? []), static fn ($x) => is_array($x) && ($x['initialized'] ?? null) !== true));
+    $auj = pclTexte($c['today'] ?? '') ?: date('Y-m-d');
+    $bloque = (array) ($c['unallocated_receipts'] ?? []) !== [] ? 'une réception attend sa cuisson (Production › Retours, registre du jour)'
+        : ($jamais > 0 ? $jamais . ' produit' . ($jamais > 1 ? 's' : '') . ' jamais compté' . ($jamais > 1 ? 's' : '') . ' dans TF Buddy (Produits › Stock)'
+        : (!$close && $date !== $auj ? 'TF Buddy ne clôture que le jour même'
+        : (!$close && !in_array($statut, ['open', 'reconciliation_required'], true) ? 'la journée n’est pas ouverte dans TF Buddy (' . ($statut ?: 'état inconnu') . ')' : null)));
+    $info = ['etat' => $bloque !== null ? 'attente' : ($close ? 'close' : 'pret'), 'close' => $close, 'ecarts' => $ecarts, 'evenements' => $evts,
+        'texte' => $bloque !== null ? 'La clôture de TF Buddy attend : ' . $bloque . '.'
+            : ($close ? 'La journée est déjà clôturée dans TF Buddy : enregistrer la corrige (une raison est demandée).' : 'Enregistrer clôture aussi la journée dans TF Buddy.')];
+    return [$o, $info];
+}
+
+/**
+ * Pousse la clôture du cockpit dans TF Buddy (`…/production/closing`, ou `…/closing/{id}/corrections` si la journée est
+ * déjà close ; ProductionService : les champs exacts). Une ligne par produit de TF Buddy : compté = le comptage de la
+ * clôture, sinon report + jeté ; gardé = le report si le produit se garde dans TF Buddy (`allow_carryover`), sinon 0 ;
+ * rebut = compté − gardé, raison « date dépassée ». Un produit que la clôture du cockpit n'a pas : la proposition de TF
+ * Buddy (son reste calculé), comme le panel. Les écarts de cuisson demandent une raison, les événements à rapprocher un
+ * choix ; sinon rien n'est envoyé, c'est dit. `$opt` : {ecart, evenements: {id: bool}, raison, commentaire}.
+ */
+function pfVersCloture(int $sid, string $date, array $l, array $opt): array
+{
+    [$o, $info] = pfClotureTfbLu($sid, $date);
+    if ($o === null || $info['etat'] === 'attente') { return $info; }
+    $c = $o['closing'];
+    $close = $info['close'];
+    $q4 = static fn (float $v) => function_exists('ptfEnvoi') ? ptfEnvoi(max(0.0, $v)) : (string) round(max(0.0, $v), 4);
+    $lignes = []; $borne = [];
+    foreach ((array) ($c['lines'] ?? []) as $x) {
+        if (!is_array($x) || (int) ($x['id_product'] ?? 0) <= 0) { continue; }
+        $pid = (int) $x['id_product'];
+        $e = $l[(string) $pid] ?? null;
+        $garde = !empty($x['allow_carryover']);
+        $compte = $e !== null ? (float) ($e['compte'] ?? ((float) ($e['report'] ?? 0) + (float) ($e['jete'] ?? 0))) : (float) ($x['calculated_remaining'] ?? $x['current_stock'] ?? 0);
+        $compte = max(0.0, $compte);
+        $keep = $garde ? min($compte, $e !== null ? (float) ($e['report'] ?? 0) : $compte) : 0.0;
+        $rebut = max(0.0, $compte - $keep);
+        $base = ['id_product' => $pid, 'expected_stock' => (string) ($x['current_stock'] ?? '0'), 'expected_last_movement_id' => isset($x['expected_last_movement_id']) ? (string) $x['expected_last_movement_id'] : null];
+        if ($close) {
+            if (is_array($x['later_count_boundary'] ?? null) && (abs($compte - (float) ($x['counted_quantity'] ?? 0)) > 0.00005 || abs($keep - (float) ($x['keep_quantity'] ?? 0)) > 0.00005)) { $borne[] = pclTexte($x['name'] ?? '') ?: 'produit n° ' . $pid; }
+            $lignes[] = $base + ['corrected_counted_quantity' => $q4($compte), 'corrected_keep_quantity' => $q4($keep), 'corrected_new_waste_quantity' => $q4($rebut),
+                'waste_reason' => $rebut > 0 ? 'expiration' : null, 'later_count_resolution' => null];
+        } else {
+            $lignes[] = $base + ['counted_quantity' => $q4($compte), 'keep_quantity' => $q4($keep), 'new_waste_quantity' => $q4($rebut), 'reason' => $rebut > 0 ? 'expiration' : null];
+        }
+    }
+    if ($lignes === []) { return ['etat' => 'vide', 'texte' => 'La clôture de TF Buddy n’a aucun produit ce jour.']; }
+    $manque = [];
+    $ecart = achTxt($opt['ecart'] ?? '', 300);
+    if (!$close && $info['ecarts'] !== [] && $ecart === '') { $manque[] = count($info['ecarts']) . ' cuisson' . (count($info['ecarts']) > 1 ? 's' : '') . ' pas entièrement reçue' . (count($info['ecarts']) > 1 ? 's' : '') . ' : dites pourquoi'; }
+    $res = [];
+    foreach ($info['evenements'] as $ev) {
+        $v = $opt['evenements'][$ev['id']] ?? null;
+        if (!is_bool($v)) { $manque[] = 'dites si le comptage comprend ' . $ev['nom']; continue; }
+        $res[] = ['id_event' => $ev['id'], 'count_included_event' => $v];
+    }
+    $raison = achTxt($opt['raison'] ?? '', 500);
+    if ($close && $raison === '') { $manque[] = 'la journée est déjà clôturée dans TF Buddy : donnez la raison de la correction'; }
+    if ($borne !== []) { $manque[] = 'un comptage a suivi la clôture pour ' . implode(', ', array_slice($borne, 0, 3)) . ' : corrigez-la dans TF Buddy'; }
+    if ($manque !== []) { return ['etat' => 'incomplet', 'texte' => 'La clôture de TF Buddy n’est pas envoyée : ' . implode(' ; ', $manque) . '.'] + $info; }
+    $jour = $c['day_revision'] ?? null;
+    if (!is_int($jour) || ($close && !is_int($c['closing_revision'] ?? null))) { return ['etat' => 'erreur', 'texte' => 'TF Buddy ne donne pas la révision du jour : rien n’est envoyé.']; }
+    if ($close) {
+        $chemin = '/panel/shops/' . $sid . '/production/closing/' . (string) $c['id_closing'] . '/corrections';
+        $corps = ['request_id' => 'clotc-' . $sid . '-' . str_replace('-', '', $date) . '-' . $jour . '-' . (int) $c['closing_revision'], 'reason' => $raison, 'expected_day_revision' => $jour,
+            'expected_closing_revision' => (int) $c['closing_revision'], 'lines' => $lignes, 'event_resolutions' => $res];
+    } else {
+        $chemin = '/panel/shops/' . $sid . '/production/closing';
+        $corps = ['request_id' => 'clot-' . $sid . '-' . str_replace('-', '', $date) . '-' . $jour, 'date' => $date, 'expected_day_revision' => $jour, 'lines' => $lignes,
+            'comment' => achTxt($opt['commentaire'] ?? '', 500) ?: null,
+            'execution_exceptions' => array_map(static fn ($g) => ['id_cycle_line' => $g['ligne'], 'id_product' => $g['id'], 'reason' => $ecart], $info['ecarts']), 'event_resolutions' => $res];
+    }
+    if (!function_exists('ptfEcrire')) { return ['etat' => 'erreur', 'texte' => 'La clôture de TF Buddy n’est pas envoyée.']; }
+    $code = http_response_code();
+    [$ok, $w, $x] = ptfEcrire($sid, 'la clôture du jour', 'POST', $chemin, $corps, 60);
+    if (is_int($code)) { http_response_code($code); }
+    if ($x !== null) { return ['etat' => !empty($x['incertain']) ? 'incertain' : 'refus', 'texte' => !empty($x['incertain']) ? 'TF Buddy n’a pas répondu : issue incertaine pour la clôture. Relisez la Clôture avant de recommencer, rien n’est renvoyé.' : (string) ($x['texte'] ?? $x['error'] ?? 'Refusé.')]; }
+    if (!$ok) { return ['etat' => 'erreur', 'texte' => 'TF Buddy n’a pas pris la clôture (' . (function_exists('pclMotif') ? pclMotif($w) : 'HTTP ' . (int) ($w['code'] ?? 0)) . '). Relisez la Clôture.']; }
+    if (function_exists('ptfJournal')) { ptfJournal($sid, ($close ? 'clôture du ' . $date . ' corrigée' : 'journée du ' . $date . ' clôturée') . ' dans TF Buddy depuis la clôture (' . count($lignes) . ' produits)'); }
+    return ['etat' => $close ? 'corrigee' : 'cloturee', 'n' => count($lignes), 'texte' => ($close ? 'Clôture de TF Buddy corrigée' : 'Journée clôturée dans TF Buddy') . ' (' . count($lignes) . ' produit' . (count($lignes) > 1 ? 's' : '') . ').'];
+}
+
 /** Le step de production d'une catégorie (pièces par fournée) : le réglage, 1 — à l'unité — sinon. */
 function pfStep(?array $cfg): int { $p = (int) ($cfg['plaque'] ?? 0); return $p > 0 ? $p : 1; }
 
@@ -1150,6 +1270,8 @@ function ep_production_flux_cloture(): array
         'lignes' => $lignes, 'totaux' => $T, 'enregistree' => $E !== null, 'le' => is_array($enr) ? ($enr['le'] ?? null) : null, 'par' => is_array($enr) ? ($enr['par'] ?? null) : null,
         'cuissonsValidees' => count($valides), 'cuissons' => count($aValider), 'ventesLues' => $V !== null, 'poubelleLue' => $invLu,
         'derniereVente' => $fin, 'derniereVenteA' => $finA,
+        // La clôture du registre de production de TF Buddy (audit du 04/12/2026) : ce qu'enregistrer y poussera.
+        'tfb' => pfClotureTfbLu($sid, $date)[1],
         'source' => 'sorti : cuissons validées (sinon le plan) · vendu : tickets du panel · dernière vente : dernier ticket au comptoir (sans les commandes) · jeté déclaré : /shops/{id}/products/waste · compté : saisi à la clôture · le report devient le stock de départ du plan du lendemain'];
 }
 
@@ -1178,8 +1300,10 @@ function wr_production_flux_cloture(): array
     // Une saisie (doublon 3) : la clôture valide aussi le rapprochement du jour de TF Buddy, quand il est complet.
     $code = http_response_code();
     $tfb = pfVersRetours($sid, $date, $l);
+    // Et la clôture du registre de production de TF Buddy (audit du 04/12/2026) : une seule clôture, poussée d'ici.
+    $clo = pfVersCloture($sid, $date, $l, is_array($b['tfb'] ?? null) ? $b['tfb'] : []);
     if (is_int($code)) { http_response_code($code); }
-    return ['ok' => true, 'lignes' => count($l), 'report' => round($rep, 1), 'jete' => round($jet, 1), 'comptes' => $nC, 'tfbuddy' => $tfb];
+    return ['ok' => true, 'lignes' => count($l), 'report' => round($rep, 1), 'jete' => round($jet, 1), 'comptes' => $nC, 'tfbuddy' => $tfb, 'tfbCloture' => $clo];
 }
 
 /**

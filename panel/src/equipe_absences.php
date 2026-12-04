@@ -330,7 +330,7 @@ function wr_equipe_absence(): array
     $remplaces = 0;
     if ($arret === null) {
         foreach ($P['creer'] as $x) {
-            $r = eqpEcrire('POST', '/schedule', ['id_employee' => $x['employe'], 'work_date' => $x['date'], 'start_hour' => $x['de'] . ':00', 'end_hour' => $x['a'] . ':00']);
+            $r = eqpEcrire('POST', '/schedule', ['id_employee' => $x['employe'], 'work_date' => $x['date'], 'start_hour' => eqpHeurePanel($x['de']), 'end_hour' => eqpHeurePanel($x['a'])]);
             if ($r['code'] < 200 || $r['code'] >= 300) {
                 $echecs[] = ['date' => $x['date'], 'quoi' => 'le service de ' . $equipe[$x['employe']]['nom'], 'motif' => (string) ($r['erreur'] ?? 'refusé')];
                 if ($refus($r)) { break; }
@@ -379,7 +379,7 @@ function wr_equipe_absence_annuler(): array
     foreach ($L as $l) {
         // Une absence non payée : son service revient au panel ; sans lui, l'absence reste.
         if (!$l['payee']) {
-            $r = eqpEcrire('POST', '/schedule', ['id_employee' => $l['employe'], 'work_date' => $l['date'], 'start_hour' => $l['de'] . ':00', 'end_hour' => $l['a'] . ':00']);
+            $r = eqpEcrire('POST', '/schedule', ['id_employee' => $l['employe'], 'work_date' => $l['date'], 'start_hour' => eqpHeurePanel($l['de']), 'end_hour' => eqpHeurePanel($l['a'])]);
             if ($r['code'] < 200 || $r['code'] >= 300) { $echecs[] = ['id' => $l['id'], 'date' => $l['date'], 'motif' => 'le service n’est pas revenu au panel : ' . (string) ($r['erreur'] ?? 'refusé')]; continue; }
         }
         if (!empty($b['remplacants']) && $l['remplacantService']) {

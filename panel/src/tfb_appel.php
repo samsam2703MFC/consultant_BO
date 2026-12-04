@@ -9,7 +9,8 @@ declare(strict_types=1);
  *
  *   le compte du magasin : tfaJeton, tfaAvecMagasin, tfaDuJeton (ce que dit son jeton), tfaRefusMagasin (le refus 403)
  *   lire, écrire         : tfaAppel (le magasin d'abord, puis le cockpit), tfaLire, tfaParallele, tfaBinaire, tfaEcrire,
- *                          tfaMagasin (le compte du magasin seul), tfaOk
+ *                          tfaMagasin (le compte du magasin seul), tfaEcrireMagasin (une écriture, le magasin seul,
+ *                          04/12/2026 : Factures), tfaOk
  *   l'échec, le journal  : tfaNomErreur, tfaEchec, tfaErreur, tfaJournal
  *
  * Rien ne change : mêmes comptes, même ordre, mêmes réponses, mêmes textes. En particulier une écriture du magasin restée
@@ -120,6 +121,25 @@ function tfaMagasin(string $m, string $chemin, ?array $corps = null, int $timeou
 {
     if (!tfaAvecMagasin()) { return null; }
     return tfbmAppel($m, $chemin, $corps, $timeout);
+}
+
+/**
+ * Une écriture avec le compte du magasin, lui seul (04/12/2026, audit de reprise, cause 4 : un Peppol, un e-mail, une
+ * relance ne partent jamais au nom du consultant ou de l'admin) : [ok, réponse]. Le compte du cockpit n'est jamais
+ * essayé. Sans compte du magasin : `sansMagasin` (rien n'est envoyé). Un refus de droit : `refus`, et `magasinExpire` sur
+ * un 401. Une écriture restée sans réponse : `incertain` (jamais rejouée). Les autres modules gardent tfaEcrire.
+ */
+function tfaEcrireMagasin(string $methode, string $chemin, array $corps, int $timeout = 30): array
+{
+    $r = tfaMagasin($methode, $chemin, $corps, $timeout);
+    if ($r === null) { return [false, ['code' => 0, 'corps' => null, 'erreur' => 'compte TF Buddy du magasin absent', 'compte' => null, 'refus' => true, 'sansMagasin' => true]]; }
+    $code = (int) $r['code'];
+    $r += ['refus' => $code !== 0 && pclRefus($code, $r['corps'] ?? null), 'magasinExpire' => $code === 401];
+    if ($code === 0 && $methode !== 'GET') { $r['incertain'] = true; }
+    $ok = tfaOk($r);
+    $c = $r['corps'] ?? null;
+    if (!$ok && $code >= 200 && $code < 300) { $r['code'] = (int) (is_array($c) && is_numeric($c['code'] ?? null) ? $c['code'] : 422); }
+    return [$ok, $r];
 }
 
 /** Une réponse 2xx de TF Buddy, et pas un `success: false`. */

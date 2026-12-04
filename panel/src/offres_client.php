@@ -84,6 +84,7 @@ function ocNormaliser(array $o): array
         'retrait' => !empty($o['in_store_pickup']) && (string) $o['in_store_pickup'] !== '0',
         'livraison' => ['rue' => (string) ($o['delivery_street'] ?? ''), 'cp' => (string) ($o['delivery_zip'] ?? ''), 'ville' => (string) ($o['delivery_city'] ?? ''), 'frais' => $frais],
         'conditions' => (string) ($o['conditions'] ?? ''), 'jour' => preg_match('/^\d{4}-\d{2}-\d{2}/', $jour) ? substr($jour, 0, 10) : $jour,
+        'heure' => preg_match('/^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})/', $jour, $mh) && $mh[1] !== '00:00' ? $mh[1] : '',
         'cree' => (string) ($o['create_timestamp'] ?? ''), 'statut' => $statut, 'actif' => $actif, 'etat' => $etat,
         'lignes' => $lignes, 'totalProduits' => round($totP, 2), 'totalNet' => $netOk && $lignes ? round($totNet, 2) : null,
         'total' => round($totP + $frais, 2)];
@@ -194,7 +195,12 @@ function ocCorps(int $shop, array $d, bool $creation): array
     if (array_key_exists('jour', $d)) {
         $j = trim((string) $d['jour']);
         if ($j !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $j)) { return [null, 'jour de l’événement illisible']; }
-        $c['event_day'] = $j;
+        // L'heure de l'événement (04/12/2026, audit B 4) : TF Buddy la garde dans event_day (« AAAA-MM-JJTHH:MM », le
+        // datetime-local du panel) ; sans heure, le jour seul, comme avant.
+        $h = trim((string) ($d['heure'] ?? ''));
+        if ($h !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h)) { return [null, 'heure de l’événement illisible (HH:MM)']; }
+        if ($h !== '' && $j === '') { return [null, 'une heure demande aussi le jour de l’événement']; }
+        $c['event_day'] = $h !== '' ? $j . 'T' . $h : $j;
     }
     if (array_key_exists('retrait', $d)) {
         $c['in_store_pickup'] = !empty($d['retrait']) ? 1 : 0;

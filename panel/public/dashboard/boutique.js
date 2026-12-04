@@ -63,7 +63,8 @@
     return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(maj(m.err || m.texte))}</div>`;
   }
   function refus(D, err, quoi) {
-    const texte = D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire et les modifier ici.`
+    // Le compte d'un autre magasin (04/12/2026, E17) : le serveur le dit, son texte est montré tel quel.
+    const texte = D && D.refus && /autre magasin/.test(D.texte || '') ? D.texte : D && D.refus ? `TF Buddy n’ouvre ${quoi} qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire et les modifier ici.`
       : (D && (D.texte || D.error)) || err || ('TF Buddy ne donne pas ' + quoi + '.');
     return C.refus(maj(texte), D && D.refus);
   }

@@ -13,6 +13,9 @@ declare(strict_types=1);
  * aussi ; une matière du catalogue seulement entre avec le SKU du catalogue, le nom, l'unité et le prix de la matière du
  * magasin ; une matière que le magasin n'a pas, ou une ligne sans SKU, n'entre pas ; une matière reliée par deux
  * références garde la première ; un catalogue illisible n'enlève rien ; les catalogues sont lus en parallèle.
+ * Reprise de l'audit D (04/12/2026) : les commandes LIVRÉES du magasin sont des livraisons qu'on réclame (bloquant 1, E2) ;
+ * les noms des magasins viennent de l'API (`/consultant/shops`), plus de SQL ; les pièces jointes en liste blanche ; la ligne
+ * livrée d'une réclamation (SKU, unité, plafond : livré × taille du colis, comme tfb-panel) ; le compte des pièces passées.
  */
 
 set_error_handler(static fn (int $n, string $m): bool => str_contains($m, 'http_response_code'), E_WARNING);
@@ -65,6 +68,7 @@ final class PanelApi
             '/material-suppliers/702/connected-materials' => [],
             '/material-suppliers/1/upcoming-deliveries' => [['id' => 325, 'id_shop' => 2, 'order_key' => 'ORD-2-2FB0AC3CB14EE21B', 'order_date' => '2026-11-22', 'expected_date' => '2026-11-27', 'status' => 'IN_TRANSIT']],
             '/consultant/shops/material-complaints' => ['shops' => []],
+            '/consultant/shops' => ['data' => [['id' => 2, 'representative_name' => 'Gosselies', 'name' => 'ATB 2'], ['id' => 5, 'name' => 'Namur'], ['id' => 0, 'name' => 'x'], ['id' => 6, 'name' => '']]],
             default => null,
         };
     }
@@ -117,6 +121,47 @@ verifie('les livraisons du magasin suivent', ($r['livraisons'][0]['id'] ?? '') =
 PanelApi::$catalogues = []; PanelApi::$paralleles = [];
 $r2 = rcRefsMagasin(2);
 verifie('catalogue illisible : les connectées restent, rien d’autre', array_map(fn ($m) => $m['id'], $r2['matieres']) === ['68'], json_encode($r2['matieres']));
+
+// --- Les commandes livrées du magasin (achLire, le compte du magasin d'abord), à partir d'ici seulement ---------------
+if (!function_exists('achLire')) {
+    $GLOBALS['achLu'] = [];
+    function achListe($d): array { return is_array($d) ? (array_is_list($d) ? $d : (is_array($d['data'] ?? null) ? $d['data'] : [])) : []; }
+    function achLire(string $chemin, int $t = 25): array
+    {
+        $GLOBALS['achLu'][] = $chemin;
+        $R = [
+            '/shops/2/orders?status=DELIVERED' => ['data' => [
+                ['id' => 486, 'id_shop' => 2, 'order_key' => 'SLF-1188', 'id_supplier' => 1, 'status' => 'DELIVERED', 'delivered_on' => '2026-11-27 08:00:00'],
+                ['id' => 487, 'id_shop' => 9, 'order_key' => 'AUTRE', 'id_supplier' => 1, 'status' => 'DELIVERED', 'delivered_on' => '2026-11-28'],
+                ['id' => 488, 'id_shop' => 2, 'order_key' => 'EN-ROUTE', 'id_supplier' => 1, 'status' => 'IN_TRANSIT']]],
+            '/deliveries/486?include=products' => ['data' => ['id' => 486, 'id_shop' => 2, 'id_supplier' => 1, 'products' => [
+                ['id_material' => 68, 'supplier_sku' => '1003351', 'id_unit' => 5, 'unit_name' => 'pcs', 'pack_size_in_base_unit' => 24, 'ordered_pack_qty' => 3, 'delivered_pack_qty' => 2],
+                ['id_material' => 763, 'supplier_sku' => '2580156', 'id_unit' => 5, 'pack_size_in_base_unit' => 12, 'ordered_pack_qty' => 1, 'delivered_pack_qty' => 0]]]],
+            '/deliveries/487?include=products' => ['data' => ['id' => 487, 'id_shop' => 9, 'products' => []]],
+        ];
+        $d = $R[$chemin] ?? null;
+        return [$d, ['code' => $d === null ? 404 : 200, 'corps' => $d]];
+    }
+}
+$r3 = rcRefsMagasin(2);
+$liv = array_column($r3['livraisons'], null, 'id');
+verifie('bloquant 1 : une commande livrée du magasin est une livraison qu’on réclame', ($liv['486']['source'] ?? '') === 'livrée' && $liv['486']['le'] === '2026-11-27' && $liv['486']['fournisseur'] === '1', json_encode($r3['livraisons']));
+verifie('… pas celle d’un autre magasin, pas une commande en route', !isset($liv['487']) && !isset($liv['488']));
+verifie('… la plus récente en tête, la note le dit', $r3['livraisons'][0]['id'] === '486' && !empty($r3['livreesLues']) && str_contains($r3['note'], 'livrées'));
+
+$x = rcLigneLivree(2, 486, 68);
+verifie('§17 : la ligne livrée : SKU et unité de la livraison, plafond = livré × taille du colis', ($x['plafond'] ?? null) === 48.0 && $x['ligne']['supplier_sku'] === '1003351' && $x['ligne']['id_unit'] === 5 && $x['idFournisseur'] === 1, json_encode($x));
+verifie('§17 : rien de livré sur la ligne : le commandé borne', (rcLigneLivree(2, 486, 763)['plafond'] ?? null) === 12.0);
+verifie('§17 : une matière qui n’est pas dans la livraison : refusée (422)', (rcLigneLivree(2, 486, 999)['code'] ?? 0) === 422);
+verifie('§17 : la livraison d’un autre magasin : refusée (403)', (rcLigneLivree(2, 487, 68)['code'] ?? 0) === 403);
+verifie('§17 : une livraison illisible : relire (502)', (rcLigneLivree(2, 400, 68)['code'] ?? 0) === 502);
+
+echo "Les noms des magasins, les pièces jointes\n";
+verifie('les noms des magasins par l’API (/consultant/shops), sans SQL', rcNomsDesMagasins() === [2 => 'Gosselies', 5 => 'Namur'], json_encode(rcNomsDesMagasins()));
+$P = rcPieces([['uuid' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'original_name' => 'bon.pdf', 'url' => 'https://s3.example/x', 'path' => 'secret/x'], ['uuid' => '../etc/passwd'], 'x']);
+verifie('§16 : les pièces jointes en liste blanche (l’uuid et le nom, jamais l’adresse)', $P === [['uuid' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'nom' => 'bon.pdf']], json_encode($P));
+verifie('§18 : les pièces passées : celles que TF Buddy dit avoir prises', rcPiecesPassees(['code' => 201, 'data' => ['inserted_id' => ['success' => true, 'uploaded' => [['uuid' => 'a']], 'failed' => [['name' => 'b']]]]], 2) === 1);
+verifie('§18 : un 2xx muet : toutes ; un refus : aucune', rcPiecesPassees(['code' => 204, 'data' => null], 2) === 2 && rcPiecesPassees(['code' => 409, 'data' => []], 2) === 0);
 
 echo "\n" . ($ko ? "$ko échec(s), $ok réussi(s)\n" : "tout passe ($ok)\n");
 exit($ko ? 1 : 0);

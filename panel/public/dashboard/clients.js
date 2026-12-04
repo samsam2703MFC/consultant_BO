@@ -11,6 +11,14 @@
  *   - BUREAUX (mode « bureaux », dans Livraison › Bureaux) : la liste est celle de livraison.js ; la fiche en onglets
  *     (Livraison, Catalogue, Offres, Personnes, Documents), « Ajouter un bureau » en sept étapes (l'assistant du panel) ;
  *   - ANALYSE B2B : un mois, six chiffres face au mois d'avant et au même mois l'an dernier, l'année mois par mois.
+ * Reprise de l'audit B (04/12/2026, panel/docs/audit-reprise-2026-12-04/B-clients.md) : les conditions d'une fiche
+ * (différé, délai, remise) se changent après la création ; la fiche d'une entreprise montre ses coordonnées et son
+ * identifiant Peppol (« à compléter » : rue, numéro, code postal, ville, Peppol), ses dernières commandes, « Supprimer » ;
+ * la fiche d'un bureau se modifie entière (bureau, réglages, catalogue, offres, sites, départements, contacts, personnel,
+ * bons, affiche, cartes de bienvenue et leur historique, brochure). Une écriture restée sans réponse est dite
+ * « issue incertaine, relisez » : rien n'est renvoyé en aveugle. Sobre : la couleur du texte dit l'état, pas de badge.
+ * `client` peut être un numéro (un particulier, la recherche du haut) ou `{id, entreprise: true, completer: true}` (une
+ * entreprise ; `completer` ouvre « Données de base » : le lien « compléter la fiche » de Factures).
  * « Préparer une offre » ouvre la page Offres (offres.js) sur ce client. Tout se lit et s'écrit dans TF Buddy par les
  * comptes du cockpit (panel/src/clients_panel.php) ; ce que TF Buddy leur refuse se dit à l'écran.
  *
@@ -38,7 +46,13 @@
   const TYPES = [['standard', 'Standard'], ['vip', 'VIP'], ['restaurant', 'Restaurant'], ['hotel', 'Hôtel'], ['wholesale', 'Gros'], ['other', 'Autre']];
   const MODES = [['delivery', 'Livraison'], ['pickup', 'Magasin'], ['both', 'Les deux']];
   const lib = (L, v) => (L.find(x => x[0] === v) || [null, v || '—'])[1];
-  const MANQUE = { nom: 'le nom', adresse: 'l’adresse', tva: 'la TVA', contact: 'un e-mail ou un téléphone' };
+  // Ce qui manque à une entreprise (04/12/2026 : chaque morceau de l'adresse et l'identifiant Peppol, que Peppol exige).
+  const MANQUE = { nom: 'le nom', rue: 'la rue', numero: 'le numéro', cp: 'le code postal', ville: 'la ville', adresse: 'l’adresse', tva: 'la TVA', contact: 'un e-mail ou un téléphone', peppol: 'l’identifiant Peppol' };
+  const manque = L => L.map(m => MANQUE[m] || m).join(', ');
+  /** Un état « à traiter » : le texte en bordeaux, sans badge (§ sobriété, 04/12/2026). */
+  const ko = t => `<span class="pcl-ko">${t}</span>`;
+  /** L'écriture restée sans réponse : jamais renvoyée en aveugle, l'écran le dit (04/12/2026). */
+  const INCERTAIN = 'Issue incertaine : TF Buddy n’a pas répondu. Relisez avant de recommencer.';
   const ETAPES = ['Société', 'Contacts', 'Sites', 'Départements', 'Webshop', 'Personnes', 'Récapitulatif'];
   const JOURS = [[1, 'L'], [2, 'M'], [3, 'M'], [4, 'J'], [5, 'V'], [6, 'S'], [7, 'D']];
 
@@ -488,7 +502,7 @@
     // offres ne partent pas) et le crédit dépassé ou proche de sa limite (ce que la colonne Crédit dit déjà) — chaque bouton
     // ouvre la fiche, le geste du clic sur la ligne. Le filtre des incomplètes reste, au bout de la ligne.
     const T = d.entreprises, MAXE = 8;
-    const AC = T.filter(c => c.manques.length).map(c => ({ c, sig: 'prize', txt: `${esc(c.nom)} : manque ${esc(c.manques.map(m => MANQUE[m]).join(', '))}`, titre: 'Fiche incomplète : ses factures et ses offres ne peuvent pas partir. Ouvrir la fiche.' }))
+    const AC = T.filter(c => c.manques.length).map(c => ({ c, sig: 'prize', txt: `${esc(c.nom)} : manque ${esc(manque(c.manques))}`, titre: 'Fiche incomplète : ses factures et ses offres ne peuvent pas partir. Ouvrir la fiche.' }))
       .concat(T.filter(c => c.credit && c.credit.alerte === 'danger').map(c => ({ c, sig: 'stop', txt: `${esc(c.nom)} : crédit dépassé (${nf(c.credit.pct)} %)`, titre: 'Ouvrir la fiche : le crédit, les factures' })))
       .concat(T.filter(c => c.credit && c.credit.alerte === 'attention').map(c => ({ c, sig: 'prize', txt: `${esc(c.nom)} : crédit proche de la limite (${nf(c.credit.pct)} %)`, titre: 'Ouvrir la fiche : le crédit, les factures' })));
     const filtreInc = d.incompletes ? `<button type="button" class="linklike" data-act="e-incompl">${E.incompl ? 'afficher toutes les entreprises' : 'n’afficher que les ' + nf(d.incompletes) + ' incomplète' + (d.incompletes > 1 ? 's' : '')}</button>` : '';
@@ -502,7 +516,7 @@
       <span class="pcl-grp">CA 12M ${seg('e-ca', E.ca, [['', 'Tous'], ['a', '< 1 k'], ['b', '1–5 k'], ['c', '> 5 k']])}</span>
       <span class="pcl-grp">${riche ? 'Commandes' : 'Tickets'} ${seg('e-freq', E.freq, [['', 'Tous'], ['a', '1–5'], ['b', '6–19'], ['c', '20 +']])}</span>
       <span class="pcl-sp"></span><button type="button" class="linklike" data-act="relire">relire</button></div>`;
-    const lignes = L.map(c => `<tr class="pcl-ligne${E.sel === c.id ? ' is-sel' : ''}" data-act="e-sel" data-id="${c.id}"><td>${esc(c.nom)}${c.manques.length ? ` <span class="tag-warn" title="Manque ${esc(c.manques.map(m => MANQUE[m]).join(', '))}">à compléter</span>` : ''}<span class="sub">${esc(c.tva || 'pas de TVA')}${c.ville ? ' · ' + esc(c.ville) : ''}</span></td>
+    const lignes = L.map(c => `<tr class="pcl-ligne${E.sel === c.id ? ' is-sel' : ''}" data-act="e-sel" data-id="${c.id}"><td>${esc(c.nom)}${c.manques.length ? ` <span class="pcl-ko" title="Manque ${esc(manque(c.manques))}">à compléter</span>` : ''}<span class="sub">${esc(c.tva || 'pas de TVA')}${c.ville ? ' · ' + esc(c.ville) : ''}</span></td>
       ${riche ? `<td>${score(c.score)}</td><td>${esc(lib(TYPES, c.type))}<span class="sub">${esc(lib(MODES, c.mode))}</span></td>` : ''}
       <td class="num">${c.n12 ? nf(c.n12) : '<span class="muted">0</span>'}<span class="sub">${c.dernier ? 'dernier ' + fD(c.dernier) : 'rien en 12 mois'}</span></td>
       <td class="num">${c.ca12 ? fE0(c.ca12) : '<span class="muted">—</span>'}</td>${riche ? `<td>${credit(c.credit)}</td>` : ''}
@@ -539,15 +553,33 @@
     const n12 = L && L.n12 != null ? L.n12 : r.n, ca12 = L && L.ca12 != null ? L.ca12 : r.ca, cy = L && L.cycle != null ? L.cycle : r.cycle;
     const B = bureauxDe(c.id);
     const meta = [c.tax_number || 'pas de TVA', p.depuis ? 'client depuis ' + fD(p.depuis) : '', c.can_deferral ? 'paiement différé' + (c.payment_terms ? ' à ' + nf(c.payment_terms) + ' jours' : '') : 'comptant', c.personal_discount_percent ? 'remise ' + nf(c.personal_discount_percent, 1).replace(',0', '') + ' %' : ''].filter(Boolean);
+    const mien = +c.id_main_shop === +st.shop, M = F.manques || [];
     return `<aside class="card pcl-fiche"><div class="pcl-ft"><div class="pcl-fnom">${esc(c.nom)} ${p.score ? score(p.score) : ''}</div><div class="pcl-fmeta">${meta.map(esc).join(' · ')}</div>
-        ${F.manques && F.manques.length ? `<div class="pcl-fmeta"><span class="tag-warn">à compléter</span> manque ${esc(F.manques.map(m => MANQUE[m]).join(', '))}</div>` : ''}</div>
+        ${M.length ? `<div class="pcl-fmeta">${ko('À compléter : ' + esc(manque(M)))} · <button type="button" class="linklike" data-act="e-base">compléter la fiche</button></div>` : ''}</div>
       <div class="pcl-kpis"><div><div class="v">${nf(n12 || 0)}</div><div class="k">${E.d && E.d.source === 'panel' ? 'Commandes' : 'Tickets'} 12M</div></div><div><div class="v">${fE0(ca12 || 0)}</div><div class="k">CA 12M</div></div><div><div class="v">${cy != null ? '~ ' + nf(cy) + ' j' : '—'}</div><div class="k">Cycle d’achat</div></div>
         <div><div class="v">${esc(lib(TYPES, p.type))}</div><div class="k">Type</div></div><div><div class="v">${esc(lib(MODES, p.mode))}</div><div class="k">Mode</div></div><div><div class="v">${k && k.pct != null ? nf(k.pct) + ' %' : '—'}</div><div class="k">Crédit utilisé</div></div></div>
       ${k ? `<div class="pcl-bloc"><h4>Crédit<span>${k.utilise != null ? fE0(k.utilise) + ' impayés sur ' : 'limite '}${fE0(k.limite || 0)}</span></h4>${credit(k)}</div>` : ''}
+      ${coordEntreprise(c, M)}
       <div class="pcl-bloc"><h4>Ses bureaux<span>livrés par une tournée</span></h4>${B === null ? '<div class="pcl-aide">TF Buddy ne donne pas les bureaux au cockpit.</div>' : B.length ? B.map(b => `<div class="pcl-chaine"><span>${esc(c.nom)}</span><i>›</i><span>${esc(b.nom)}</span>${b.ville ? `<i>›</i><span>${esc(b.ville)}</span>` : ''}</div>`).join('') : '<div class="pcl-aide">Aucun bureau pour cette société.</div>'}</div>
-      ${F.commandes ? `<div class="pcl-bloc"><h4>Dernières commandes<span>${F.commandes.length}</span></h4><table class="pcl-mini"><tbody>${F.commandes.slice(0, 6).map(o => `<tr><td>${fD(o.date)}</td><td>${esc(o.texte || 'commande n° ' + o.id)}</td><td class="num">${o.montant != null ? fE(o.montant) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${commandesBloc(F)}
       ${impayesBloc(F)}
-      <div class="pcl-bloc pcl-acts"><button type="button" class="btn btn--primary btn--sm" data-act="e-offre" data-id="${c.id}">Préparer une offre</button><button type="button" class="btn btn--sm" data-act="e-base">Données de base</button><button type="button" class="btn btn--sm" data-act="e-profil">Profil commercial</button></div></aside>`;
+      <div class="pcl-bloc pcl-acts"><button type="button" class="btn btn--primary btn--sm" data-act="e-offre" data-id="${c.id}">Préparer une offre</button><button type="button" class="btn btn--sm" data-act="e-base">Données de base</button><button type="button" class="btn btn--sm" data-act="e-profil">Profil commercial</button>${mien ? '<button type="button" class="btn btn--sm btn--danger" data-act="e-supprimer">Supprimer</button>' : ''}</div></aside>`;
+  }
+  /** Les coordonnées d'une entreprise (04/12/2026) : ce que Peppol exige, chaque manque en bordeaux, « modifier » mène à
+   *  « Données de base ». */
+  function coordEntreprise(c, M) {
+    const a = k => M.includes(k), part = (v, k, l) => v ? esc(v) : (a(k) ? ko(l) : '');
+    const adr = [[part(c.street, 'rue', 'rue ?'), part(c.street_number, 'numero', 'n° ?')].filter(Boolean).join(' '), [part(c.zip, 'cp', 'code postal ?'), part(c.city, 'ville', 'ville ?')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const pep = c.peppol_identifier ? esc(c.peppol_identifier) + (c.peppol_verified ? ' <span class="muted">· vérifié</span>' : '') : ko('à compléter');
+    return `<div class="pcl-bloc"><h4>Coordonnées<button type="button" class="linklike" data-act="e-base">modifier</button></h4>${ligneF('Adresse', adr || ko('à compléter'))}
+      ${ligneF('Téléphone', c.phone ? esc(c.phone) : '')}${ligneF('E-mail', c.email ? esc(c.email) : '')}${ligneF('Identifiant Peppol', pep)}${c.comment ? ligneF('Note', esc(c.comment)) : ''}</div>`;
+  }
+  /** Les dernières commandes d'une entreprise (`recent[]` de TF Buddy, 04/12/2026 : n°, jour, ticket, montant, état). */
+  function commandesBloc(F) {
+    const L = F.commandes;
+    if (!L) { return F.commandesMotif ? `<div class="pcl-bloc"><h4>Dernières commandes</h4><div class="pcl-aide">${esc(F.commandesMotif)}</div></div>` : ''; }
+    if (!L.length) { return '<div class="pcl-bloc"><h4>Dernières commandes<span>aucune</span></h4></div>'; }
+    return `<div class="pcl-bloc"><h4>Dernières commandes<span>${L.length > 8 ? 'les 8 dernières' : L.length}</span></h4><table class="pcl-mini"><tbody>${L.slice(0, 8).map(o => `<tr><td>n° ${esc(o.id)}<span class="muted"> · ${fD(o.date)}</span></td><td class="muted">${esc(o.ticket || '')}</td><td class="num">${o.montant != null ? fE(o.montant) : ''}</td><td class="num${o.statut === 'pas retirée' ? ' pcl-ko' : ' muted'}">${esc(o.statut || '')}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   /* ── Bureaux ──────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -840,11 +872,34 @@
   }
   /** L'animation d'entrée du tiroir : au premier rendu après l'ouverture seulement. */
   const entree = () => { if (st.b.entre) { st.b.entre = false; return ' pcl-tir-entre'; } return ''; };
-  const SECTIONS = [['livraison', 'Livraison'], ['catalogue', 'Catalogue et offres'], ['personnes', 'Personnes'], ['documents', 'Documents']];
+  const SECTIONS = [['livraison', 'Livraison'], ['reglages', 'Réglages'], ['catalogue', 'Catalogue et offres'], ['personnes', 'Personnes'], ['documents', 'Documents']];
+  /* ── La fiche d'un bureau, entière (04/12/2026, reprise de l'audit B, 5 à 10, 13, 14, 22) ──────────────────────────
+   * Tout se lit dans le détail du bureau (GET …/offices/{id} : office, catalog, offers, sites, departments, contacts,
+   * staff, vouchers), le catalogue (…/assortment : full | custom, les produits par catégorie), les options (les produits
+   * {id, id_product, id_product_portion, name, base_price}, les bons) et l'historique des cartes (…/print-batches). Chaque
+   * écriture : le compte du magasin seul (clients_panel.php, pclEcrireMagasin), puis le détail se relit. */
+  const FACTURATION = [['company', 'facturé à la société'], ['person', 'chaque personne paie']];
+  const SEGMENTS = [['', '—'], ['corporate', 'Entreprise'], ['horeca', 'Horeca'], ['retail', 'Commerce'], ['event', 'Événement']];
+  const STATUT_B = { active: ['actif', 'muted'], pending: ['en attente', 'pcl-ko'], inactive: ['inactif', 'muted'], archived: ['archivé', 'muted'] };
+  const statutB = s => { const x = STATUT_B[s] || [s || '', 'muted']; return x[0] ? `<span class="pcl-tir-st ${x[1]}">${esc(x[0])}</span>` : ''; };
+  /** Les ressources d'un bureau qui se gèrent après sa création (audit B 10) : leurs champs, comme le panel. */
+  const RES = {
+    departments: { titre: 'Département', champs: [['name', 'Nom', { requis: true }], ['headcount', 'Personnes', { type: 'number' }], ['active', 'Actif', { type: 'case' }]], vide: { name: '', headcount: '', active: true } },
+    contacts: { titre: 'Contact', champs: [['name', 'Nom', { requis: true }], ['function', 'Fonction'], ['email', 'E-mail', { type: 'email' }], ['phone', 'Téléphone', { type: 'tel' }], ['active', 'Actif', { type: 'case' }]], vide: { name: '', function: '', email: '', phone: '', active: true } },
+    staff: { titre: 'Personnel', champs: [['name', 'Nom', { requis: true }], ['email', 'E-mail', { type: 'email', requis: true }]], vide: { name: '', email: '' } },
+    vouchers: { titre: 'Bon', champs: [], vide: { id_voucher_code: '' } },
+  };
+  const detB = () => { const x = detDe(''); return x && x.ok ? (x.data || {}) : null; };
+  const pKey = p => (p.id_product != null ? p.id_product : p.id) + '|' + (p.id_product_portion == null ? '' : p.id_product_portion);
+  const pNom = p => [p.name || p.product_name || ('produit n° ' + (p.id_product || p.id)), p.portion_name].filter(Boolean).join(' · ');
+  /** Une ligne d'une liste du tiroir : le nom, le détail en gris, les liens à droite. */
+  const ligneR = (nom, sous, acts) => `<div class="pcl-lr"><div><span>${nom}</span>${sous ? `<small>${sous}</small>` : ''}</div><span class="pcl-lr-a">${acts || ''}</span></div>`;
+  const lienB = (act, l, attrs) => `<button type="button" class="linklike" data-act="${act}"${attrs || ''}>${l}</button>`;
   /**
    * Le tiroir d'un bureau (26/11/2026, Sam : « A, even larger ») : un panneau large sur la droite, par-dessus la liste,
-   * toutes les rubriques visibles en défilant — livraison et sites, catalogue et offres, personnes et invitation,
-   * documents. Les onglets du haut font défiler jusqu'à la rubrique ; bureau précédent / suivant ; Échap ferme.
+   * toutes les rubriques visibles en défilant — livraison et sites, réglages, catalogue et offres, personnes (départements,
+   * contacts, personnel, bons) et invitation, documents. Les onglets du haut font défiler jusqu'à la rubrique ; bureau
+   * précédent / suivant ; Échap ferme. « Modifier » et « Supprimer » en tête (04/12/2026).
    */
   function tiroirBureau(L) {
     const B = st.b;
@@ -853,6 +908,8 @@
     if (!b) { return ''; }
     const pos = L.findIndex(x => x.id === b.id), n = L.length;
     const dj = (k) => detDe(k);
+    const D = detB(), O = (D && D.office) || {};
+    if (!detDe('')) { lireDet(''); }
     // Livraison : un bureau sans site rend 422 OFFICE_DELIVERY_SITE_REQUIRED — dit en clair, avec le geste.
     const liv = dj('/delivery-settings');
     if (!liv) { lireDet('/delivery-settings'); }
@@ -863,40 +920,239 @@
     } else {
       sLiv = detCorps('/delivery-settings', s => {
         const r = s.route || {};
-        return ligneF('Tournée', r.name ? `<span class="pcl-tchip">${SVG(ICO.camion)}${esc(r.name)}</span>` : '<span class="tag-warn">aucune tournée</span>')
+        return ligneF('Tournée', r.name ? `<span class="pcl-tchip">${SVG(ICO.camion)}${esc(r.name)}</span>` : ko('aucune tournée'))
           + ligneF('Créneau', s.delivery_window_start ? esc(String(s.delivery_window_start).slice(0, 5) + ' – ' + String(s.delivery_window_end || '').slice(0, 5)) : '')
           + ligneF('Commandes jusqu’à', s.cutoff_time ? esc(String(s.cutoff_time).slice(0, 5)) + ' ' + (+s.cutoff_days_before === 1 ? 'la veille' : +s.cutoff_days_before > 1 ? s.cutoff_days_before + ' jours avant' : 'le jour même') : '')
           + ligneF('Remise sur place', s.drop_minutes ? nf(s.drop_minutes) + ' min' : '')
           + ligneF('Jours', b.jours.length ? `<span class="pcl-jours7">${JOURS.map(j => `<i class="${b.jours.includes(j[0]) ? 'on' : ''}">${j[1]}</i>`).join('')}</span>` : '');
       });
     }
-    const sSites = detCorps('/sites', s => { const S = Array.isArray(s) ? s : (s.sites || []); return S.length ? S.map(x => ligneF(x.name || 'Site', esc([x.address, x.postal_code, x.city].filter(Boolean).join(' ')) + (x.access_minutes ? ` <span class="muted">· accès ${nf(x.access_minutes)} min</span>` : ''))).join('') : '<div class="pcl-aide">Aucun site.</div>'; });
-    const sCat = detCorps('/assortment', a => { const P = a.products || a.items || a.product_ids || []; return ligneF('Assortiment', esc((a.mode || a.assortment_mode || b.catalogue) === 'restricted' ? 'Réduit' : 'Complet') + (Array.isArray(P) && P.length ? ' · ' + nf(P.length) + ' produits' : '')) + ligneF('Prix affichés', b.prix ? 'oui' : 'non') + ligneF('Facturation', b.facturation === 'company' ? 'facturé à la société' : b.facturation === 'person' ? 'chaque personne paie' : ''); });
-    const sOff = detCorps('', o => { const O = o.offers || []; return O.length ? O.map(x => ligneF(x.name || x.title || 'Offre n° ' + x.id, esc([x.discount_percent != null ? '−' + x.discount_percent + ' %' : '', x.valid_to ? 'jusqu’au ' + fD(String(x.valid_to).slice(0, 10)) : ''].filter(Boolean).join(' · ')))).join('') : '<div class="pcl-aide">' + (b.offres ? nf(b.offres) + ' offre(s) : le détail se lit dans TF Buddy.' : 'Aucune offre pour ce bureau.') + '</div>'; });
+    // Les sites : modifier, retirer (audit B 13).
+    const sSites = detCorps('', d => { const S = d.sites || []; return S.length ? S.map(x => ligneR(esc(x.name || 'Site') + (+x.is_default ? ' <span class="muted">· par défaut</span>' : '') + (x.active === 0 || x.active === false ? ' <span class="muted">· inactif</span>' : ''),
+      esc([x.address, x.postal_code, x.city].filter(Boolean).join(' ')) + (x.access_minutes ? ' · accès ' + nf(x.access_minutes) + ' min' : ''),
+      lienB('b-site-mod', 'modifier', ` data-id="${x.id}"`) + lienB('b-retirer', 'retirer', ` data-chemin="/${b.id}/sites/${x.id}" data-texte="${esc('Retirer le site « ' + (x.name || x.address || '') + ' » ? Ses livraisons à venir ne s’y feront plus.')}"`))).join('') : '<div class="pcl-aide">Aucun site.</div>'; });
+    // Les réglages (audit B 9) : facturation, prix, conditions, profil commercial du bureau.
+    const sReg = D ? ligneF('Facturation', esc(lib(FACTURATION, O.billing_mode || b.facturation))) + ligneF('Prix affichés', O.show_prices === 0 || O.show_prices === false ? 'non' : 'oui')
+      + ligneF('Segment', O.segment ? esc(lib(SEGMENTS, O.segment)) : '') + ligneF('Paiement', esc(O.payment_terms || '')) + ligneF('Limite de crédit', O.credit_limit != null && O.credit_limit !== '' ? fE0(O.credit_limit) : '')
+      + ligneF('Remise du webshop', O.webshop_discount_percent ? nf(O.webshop_discount_percent, 1).replace(',0', '') + ' %' : '') + ligneF('Livraison offerte', esc(O.free_shipping_terms || '')) + (O.conditions ? ligneF('Conditions', esc(O.conditions)) : '')
+      : detCorps('', () => '');
+    // Le catalogue (E9, audit B 7) : TF Buddy dit `full` (tous les produits) ou `custom` (une sélection).
+    const sCat = detCorps('/assortment', a => { const o = a.office || {}, mode = o.assortment_mode || a.assortment_mode || b.catalogue, C = a.categories || [];
+      const nSel = C.reduce((s2, c) => s2 + (c.products || []).filter(p => p.selected).length, 0), nTot = C.reduce((s2, c) => s2 + (c.products || []).length, 0);
+      return ligneF('Catalogue', mode === 'custom' ? 'choisi · ' + nf(nSel) + ' produit' + (nSel > 1 ? 's' : '') + (nTot ? ' sur ' + nf(nTot) : '') : 'complet · tous les produits du webshop')
+        + ligneF('Prix affichés', (o.show_prices != null ? o.show_prices : b.prix) ? 'oui' : 'non'); });
+    // Les offres du bureau (E9, audit B 8) : la remise est par produit (`discount_amount`, en € par pièce).
+    const sOff = detCorps('', d => { const Of = d.offers || [];
+      return Of.length ? Of.map(x => { const I = x.items || [], rem = I.filter(i => +i.discount_amount > 0).length;
+        return ligneR(esc(x.name || 'Offre n° ' + x.id) + (x.status === 'active' ? '' : ' <span class="muted">· brouillon</span>'),
+          esc([I.length ? nf(I.length) + ' produit' + (I.length > 1 ? 's' : '') + (rem ? ', ' + nf(rem) + ' avec remise' : '') : 'aucun produit', x.valid_from || x.valid_to ? (x.valid_from ? 'du ' + fD(String(x.valid_from).slice(0, 10)) + ' ' : '') + (x.valid_to ? 'jusqu’au ' + fD(String(x.valid_to).slice(0, 10)) : '') : '', x.billing_mode ? lib(FACTURATION, x.billing_mode) : ''].filter(Boolean).join(' · ')),
+          lienB('b-offre', 'modifier', ` data-id="${x.id}"`) + lienB('b-retirer', 'retirer', ` data-chemin="/${b.id}/offers/${x.id}" data-texte="${esc('Retirer l’offre « ' + (x.name || '') + ' » du bureau ?')}"`)); }).join('')
+        : '<div class="pcl-aide">Aucune offre pour ce bureau.</div>'; });
     const sPers = detCorps('/members', m => { const M = Array.isArray(m) ? m : (m.members || []); return M.length ? `<div class="pcl-membres">${M.slice(0, 80).map(x => `<div><span>${esc([x.name, x.surname].filter(Boolean).join(' ') || 'Membre n° ' + (x.id || ''))}</span><small>${esc(x.department_name || x.department || '')}</small></div>`).join('')}</div>${M.length > 80 ? `<div class="pcl-aide">et ${nf(M.length - 80)} de plus</div>` : ''}` : '<div class="pcl-aide">Personne encore.</div>'; });
+    // Départements, contacts, personnel, bons (audit B 10).
+    const sous = (res, titre, rows, l) => `<div class="pcl-sous"><h5>${titre}${lienB('b-res', 'ajouter', ` data-res="${res}"`)}</h5>${rows.length ? rows.map(l).join('') : '<div class="pcl-aide">Aucun.</div>'}</div>`;
+    const ret = (res, x, nom) => lienB('b-retirer', 'retirer', ` data-chemin="/${b.id}/${res}/${x.id}" data-texte="${esc('Retirer « ' + nom + ' » du bureau ?')}"`);
+    const sRes = D ? `<div class="pcl-tir-2">${sous('departments', 'Départements', D.departments || [], x => ligneR(esc(x.name), [x.headcount ? nf(x.headcount) + ' pers.' : '', x.active === 0 || x.active === false ? 'inactif' : ''].filter(Boolean).join(' · '), lienB('b-res', 'modifier', ` data-res="departments" data-id="${x.id}"`) + ret('departments', x, x.name)))}
+      ${sous('contacts', 'Contacts', D.contacts || [], x => ligneR(esc(x.name), esc([x.function, x.email, x.phone].filter(Boolean).join(' · ')), lienB('b-res', 'modifier', ` data-res="contacts" data-id="${x.id}"`) + ret('contacts', x, x.name)))}</div>
+      <div class="pcl-tir-2">${sous('staff', 'Personnel', D.staff || [], x => ligneR(esc(x.name), esc(x.email || ''), lienB('b-res', 'modifier', ` data-res="staff" data-id="${x.id}"`) + ret('staff', x, x.name)))}
+      ${sous('vouchers', 'Bons', D.vouchers || [], x => ligneR(esc(x.code || x.name || 'Bon n° ' + x.id), esc([x.usage_count != null ? nf(x.usage_count) + ' utilisé' + (x.usage_count > 1 ? 's' : '') + (x.usage_limit ? ' sur ' + nf(x.usage_limit) : '') : '', x.valid_to ? 'jusqu’au ' + fD(String(x.valid_to).slice(0, 10)) : ''].filter(Boolean).join(' · ')), ret('vouchers', x, x.code || '')))}</div>` : '';
     const sInv = detCorps('/invite', i => { const v = i.invite || null; return v ? `<div class="pcl-aide">Lien d’invitation actif${v.expires_at ? ' jusqu’au ' + fD(String(v.expires_at).slice(0, 10)) : ''}${v.uses != null ? ' · ' + nf(v.uses) + ' inscrits' : ''}. <button type="button" class="linklike" data-act="b-lien-retirer">retirer le lien</button></div>${v.url ? `<div class="pcl-lien">${esc(v.url)}</div>` : ''}` : '<div class="pcl-aide">Pas de lien d’invitation. <button type="button" class="linklike" data-act="b-lien">créer un lien</button></div>'; });
+    // L'historique des cartes de bienvenue (audit B 22) : chaque lot se réimprime.
+    const sLots = detCorps('/print-batches', p => { const T = p.batches || []; return T.length ? T.slice(0, 6).map(x => ligneR(esc(x.product_name || 'Cartes'), esc([fD(String(x.created_at || '').slice(0, 10)), nf(x.card_count) + ' carte' + (x.card_count > 1 ? 's' : ''), x.mode === 'blank' ? 'vierges' : 'nominatives', x.valid_to ? 'valables jusqu’au ' + fD(String(x.valid_to).slice(0, 10)) : ''].filter(Boolean).join(' · ')), lienB('b-lot', 'réimprimer', ` data-id="${x.id}"`))).join('') : '<div class="pcl-aide">Aucune carte imprimée.</div>'; });
     const msg = B.pdf ? `<p class="${B.pdf.err ? 'error' : 'pcl-ok'}" style="margin:0 0 4px">${esc(B.pdf.err || B.pdf.texte)}</p>` : '';
     const sec = (id, titre, lien, corps) => `<section class="pcl-tir-sec" id="pcl-sec-${id}"><h4>${titre}${lien || ''}</h4>${corps}</section>`;
     const lien = (act, l) => `<button type="button" class="linklike" data-act="${act}">${l}</button>`;
     return `<div class="pcl-tir-voile" data-act="b-fermer-fond"></div>
       <aside class="pcl-tir${entree()}" role="dialog" aria-modal="true" aria-label="${esc(b.nom)}">
-        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">${esc(b.nom)} ${statut(b.statut)}</div>
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">${esc(b.nom)} ${statutB(b.statut)}</div>
           <div class="pcl-fmeta">${esc([societeDe(b), b.ville, b.contact ? 'contact : ' + b.contact : '', b.tva].filter(Boolean).join(' · '))}</div></div>
+          <span class="pcl-sp"></span><button type="button" class="btn btn--sm" data-act="b-modifier"${D ? '' : ' disabled'}>Modifier</button><button type="button" class="btn btn--sm btn--danger" data-act="b-supprimer">Supprimer</button>
           <button type="button" class="btn btn--sm btn--icon" data-act="b-fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
         <nav class="pcl-tir-nav">${SECTIONS.map(([k, l]) => `<button type="button" data-act="b-aller" data-v="${k}">${l}</button>`).join('')}<span class="pcl-sp"></span>
           <button type="button" class="btn btn--icon btn--sm" data-act="b-pas" data-v="-1"${pos <= 0 ? ' disabled' : ''} aria-label="Bureau précédent">${SVG(ICO.g)}</button><span class="pcl-tir-pos">${pos + 1} / ${n}</span>
           <button type="button" class="btn btn--icon btn--sm" data-act="b-pas" data-v="1"${pos >= n - 1 ? ' disabled' : ''} aria-label="Bureau suivant">${SVG(ICO.d)}</button></nav>
         <div class="pcl-tir-corps">${msg}
           <div class="pcl-tir-2">${sec('livraison', 'Livraison', sansSite ? '' : lien('b-livraison', 'modifier'), sLiv)}${sec('sites', 'Sites', lien('b-site', 'ajouter'), sSites)}</div>
-          <div class="pcl-tir-2">${sec('catalogue', 'Catalogue', '', sCat + '<div class="pcl-aide" style="margin-top:6px">Le catalogue se règle produit par produit dans TF Buddy (Biura › Catalogue).</div>')}${sec('offres', 'Offres', '', sOff)}</div>
-          ${sec('personnes', 'Personnes', '', sPers)}
+          ${sec('reglages', 'Réglages', D ? lien('b-reglages', 'modifier') : '', sReg)}
+          <div class="pcl-tir-2">${sec('catalogue', 'Catalogue', lien('b-catalogue', 'choisir les produits'), sCat)}${sec('offres', 'Offres', lien('b-offre', 'nouvelle offre'), sOff)}</div>
+          ${sec('personnes', 'Personnes', '', sPers + sRes)}
           <div class="pcl-tir-2">${sec('inviter', 'Inviter', '', `<div class="pcl-ligne-in"><input id="pcl-inv" type="email" placeholder="prenom.nom@societe.be"><button type="button" class="btn btn--sm btn--primary" data-act="b-inviter">Envoyer l’invitation</button></div>${sInv}`)}
-            ${sec('documents', 'Documents', '', `<div class="pcl-acts"><button type="button" class="btn btn--sm" data-act="b-pdf" data-v="poster">${SVG(ICO.doc)}Affiche A2</button><button type="button" class="btn btn--sm" data-act="b-pdf" data-v="cards">${SVG(ICO.doc)}Cartes de bienvenue</button><button type="button" class="btn btn--sm" data-act="b-pdf" data-v="brochure">${SVG(ICO.doc)}Brochure</button></div><div class="pcl-aide" style="margin-top:6px">Les PDF que TF Buddy fabrique pour le bureau.</div>`)}</div>
+            ${sec('documents', 'Documents', '', `<div class="pcl-acts"><button type="button" class="btn btn--sm" data-act="b-poster">${SVG(ICO.doc)}Affiche A2…</button><button type="button" class="btn btn--sm" data-act="b-cartes">${SVG(ICO.doc)}Cartes de bienvenue…</button><button type="button" class="btn btn--sm" data-act="b-brochure">${SVG(ICO.doc)}Brochure…</button></div><div class="pcl-aide" style="margin-top:6px">Les PDF que TF Buddy fabrique pour le bureau.</div><div class="pcl-sous"><h5>Cartes imprimées</h5>${sLots}</div>`)}</div>
         </div>
         <div class="pcl-tir-pied">${sansSite ? `<button type="button" class="btn btn--primary btn--sm" data-act="b-site">${SVG(ICO.plus)}Ajouter un site</button>` : `<button type="button" class="btn btn--primary btn--sm" data-act="b-livraison">Modifier la livraison</button>`}
           <button type="button" class="btn btn--sm" data-act="b-aller" data-v="inviter">Inviter des personnes</button><span class="pcl-sp"></span>
           <button type="button" class="btn btn--ghost btn--sm" data-act="b-pas" data-v="-1"${pos <= 0 ? ' disabled' : ''}>Bureau précédent</button><button type="button" class="btn btn--ghost btn--sm" data-act="b-pas" data-v="1"${pos >= n - 1 ? ' disabled' : ''}>Bureau suivant</button></div>
       </aside>`;
+  }
+
+  /* ── Les fenêtres d'un bureau (04/12/2026) ─────────────────────────────────────────────────────────────────────── */
+  const joursB = m => `<label class="pcl-champ plein"><span>Jours de livraison</span><span class="pcl-jours">${JOURS.map(([nj, l]) => `<button type="button" class="${m.jours.includes(nj) ? 'is-on' : ''}" data-act="bm-jour" data-v="${nj}">${l}</button>`).join('')}</span></label>`;
+  /** Les produits qu'on peut mettre dans une offre ou sur une carte (les options du bureau : le webshop du magasin). */
+  const produitsB = () => ((st.b.options || {}).products || []);
+  function fenBureau(m, pied) {
+    const D = detB() || {};
+    if (m.type === 'b-modifier') {
+      return fenetre('Modifier le bureau', `<div class="pcl-form2">${champ('name', 'Nom du bureau', { requis: true, plein: true })}${champ('tax_number', 'TVA')}${champ('billing_mode', 'Facturation', { choix: FACTURATION })}${joursB(m)}
+        <h4 class="pcl-fen-h plein">Contact du bureau</h4>${champ('c_name', 'Nom')}${champ('c_phone', 'Téléphone', { type: 'tel' })}${champ('c_email', 'E-mail', { type: 'email', plein: true })}</div>
+        <p class="pcl-aide">Les sites se modifient un par un, dans la rubrique Sites.</p>`, pied('Enregistrer', 'b-modifier-ok'));
+    }
+    if (m.type === 'b-reglages') {
+      return fenetre('Réglages du bureau', `<div class="pcl-form2">${champ('billing_mode', 'Facturation', { choix: FACTURATION })}${champ('segment', 'Segment', { choix: SEGMENTS })}${champ('show_prices', 'Prix affichés aux personnes', { type: 'case', plein: true })}
+        ${champ('payment_terms', 'Conditions de paiement', { aide: '30 jours fin de mois' })}${champ('credit_limit', 'Limite de crédit (€)', { type: 'number' })}${champ('webshop_discount_percent', 'Remise du webshop (%)', { type: 'number' })}${champ('free_shipping_terms', 'Livraison offerte', { aide: 'à partir de 50 €' })}
+        ${joursB(m)}${champ('conditions', 'Conditions', { type: 'zone', plein: true, lignes: 3 })}</div>`, pied('Enregistrer', 'b-reglages-ok'), true);
+    }
+    if (m.type === 'b-catalogue') {
+      const q = String(m.f.q || '').trim().toLowerCase(), C = m.categories || [];
+      const nSel = Object.keys(m.sel).filter(k => m.sel[k]).length;
+      const cats = m.mode === 'full' ? '<p class="pcl-aide">Tous les produits du webshop du magasin, ceux d’aujourd’hui et ceux qui viendront.</p>'
+        : C.map(c => { const P = (c.products || []).filter(p => !q || String(p.name || '').toLowerCase().includes(q)); return P.length ? `<div class="pcl-cat"><h5>${esc(c.name || 'Sans catégorie')}</h5>${P.map(p => `<label class="pcl-case"><input type="checkbox" data-bc-p="${p.id}"${m.sel[p.id] ? ' checked' : ''}> ${esc(p.name)}</label>`).join('')}</div>` : ''; }).join('') || '<p class="pcl-aide">Aucun produit ne répond.</p>';
+      return fenetre('Le catalogue du bureau', `<div class="pcl-fen-barre">${seg('bc-mode', m.mode, [['full', 'Complet'], ['custom', 'Choisi']])}${m.mode === 'custom' ? `<span class="muted">${nf(nSel)} produit${nSel > 1 ? 's' : ''} choisi${nSel > 1 ? 's' : ''}</span>` : ''}<span class="pcl-sp"></span>${champ('show_prices', 'Prix affichés', { type: 'case' })}</div>
+        ${m.mode === 'custom' ? champ('q', 'Chercher un produit', { aide: 'nom du produit' }) : ''}<div class="pcl-cats">${cats}</div>`, pied('Enregistrer le catalogue', 'b-catalogue-ok'), true);
+    }
+    if (m.type === 'b-offre') {
+      const q = String(m.f.q || '').trim().toLowerCase(), P = produitsB().filter(p => !q || pNom(p).toLowerCase().includes(q) || m.items[pKey(p)]);
+      const lignes = P.slice(0, 80).map(p => { const k = pKey(p), it = m.items[k] || {}, base = Number(p.base_price || 0), r = Number(String(it.r || '0').replace(',', '.')) || 0;
+        return `<tr><td><label class="pcl-case"><input type="checkbox" data-bo-p="${esc(k)}"${it.on ? ' checked' : ''}> ${esc(pNom(p))}</label></td><td class="num muted">${base ? fE(base) : ''}</td>
+          <td class="num"><input class="pcl-in-n" data-bo-r="${esc(k)}" value="${esc(it.r == null ? '' : it.r)}" inputmode="decimal" placeholder="0,00"${it.on ? '' : ' disabled'}></td><td class="num">${it.on && base ? fE(Math.max(0, base - r)) : ''}</td></tr>`; }).join('');
+      const nOn = Object.keys(m.items).filter(k => m.items[k].on).length;
+      return fenetre(m.oid ? 'Modifier l’offre du bureau' : 'Nouvelle offre du bureau', `<div class="pcl-form2">${champ('name', 'Nom de l’offre', { requis: true, plein: true })}${champ('billing_mode', 'Facturation', { choix: FACTURATION })}${champ('status', 'État', { choix: [['draft', 'Brouillon'], ['active', 'Active']] })}
+        ${champ('valid_from', 'Du', { type: 'date' })}${champ('valid_to', 'Au', { type: 'date' })}${champ('conditions', 'Conditions', { type: 'zone', plein: true, lignes: 2 })}</div>
+        <div class="pcl-fen-barre"><b>Produits de l’offre</b><span class="muted">${nf(nOn)} choisi${nOn > 1 ? 's' : ''} · la remise est en € par pièce</span><span class="pcl-sp"></span>${champ('q', 'Chercher', { aide: 'nom du produit' })}</div>
+        <div class="pcl-prod"><table class="pcl-mini"><thead><tr><th>Produit</th><th class="num">Prix</th><th class="num">Remise (€)</th><th class="num">Prix final</th></tr></thead><tbody>${lignes || '<tr><td colspan="4" class="muted">' + (produitsB().length ? 'Aucun produit ne répond.' : 'Les produits du webshop ne se lisent pas.') + '</td></tr>'}</tbody></table></div>`, pied(m.oid ? 'Enregistrer l’offre' : 'Créer l’offre', 'b-offre-ok'), true);
+    }
+    if (m.type === 'b-res') {
+      const R = RES[m.res];
+      if (m.res === 'vouchers') {
+        const V = ((st.b.options || {}).vouchers || []), ici = new Set((D.vouchers || []).map(x => String(x.code || '')));
+        const C = [['', 'Choisir un bon'], ...V.filter(v => !ici.has(String(v.code || ''))).map(v => [v.id, [v.code, v.name].filter(Boolean).join(' · ')])];
+        return fenetre('Ajouter un bon', `<div class="pcl-form2">${champ('id_voucher_code', 'Bon du magasin', { choix: C, plein: true })}</div>${V.length ? '' : '<p class="pcl-aide">Le magasin n’a pas de bon : créez-en un dans Vendre › Promotions.</p>'}`, pied('Ajouter', 'b-res-ok'));
+      }
+      return fenetre((m.rid ? 'Modifier : ' : 'Ajouter : ') + R.titre.toLowerCase(), `<div class="pcl-form2">${R.champs.map(([k, l, o]) => champ(k, l, o)).join('')}</div>`, pied(m.rid ? 'Enregistrer' : 'Ajouter', 'b-res-ok'));
+    }
+    if (m.type === 'b-confirmer') { return fenetre(m.titre || 'Retirer', `<p>${esc(m.texte)}</p>`, pied(m.bouton || 'Retirer', 'b-confirmer-ok', true)); }
+    if (m.type === 'b-poster') {
+      const C = [['', 'Le catalogue du bureau'], ...(D.offers || []).map(o => [o.id, 'L’offre « ' + (o.name || o.id) + ' »'])];
+      return fenetre('Affiche A2', `<div class="pcl-form2">${champ('offer_id', 'Ce que montre l’affiche', { choix: C, plein: true })}</div><p class="pcl-aide">Avec le QR qui mène au webshop du bureau.</p>`, pied('Télécharger', 'b-poster-ok'));
+    }
+    if (m.type === 'b-brochure') {
+      const Of = D.offers || [];
+      return fenetre('Brochure', `<div class="pcl-form2">${champ('catalog', 'Le catalogue du bureau', { type: 'case', plein: true })}</div>
+        <div class="pcl-sous"><h5>Ses offres</h5>${Of.length ? Of.map(o => `<label class="pcl-case"><input type="checkbox" data-bb-o="${o.id}"${m.offres[o.id] ? ' checked' : ''}> ${esc(o.name || 'Offre n° ' + o.id)}</label>`).join('') : '<div class="pcl-aide">Le bureau n’a pas d’offre.</div>'}</div>`, pied('Télécharger', 'b-brochure-ok'));
+    }
+    if (m.type === 'b-cartes') {
+      const cat = new Set(((D.catalog || {}).product_ids || []).map(Number)), custom = (D.office || {}).assortment_mode === 'custom';
+      const P = produitsB().filter(p => p.id_product_portion == null && (!custom || cat.has(Number(p.id_product != null ? p.id_product : p.id))));
+      const C = [['', 'Choisir le produit offert'], ...P.map(p => [p.id_product != null ? p.id_product : p.id, pNom(p)])];
+      const rows = m.rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td>${m.f.mode === 'blank' ? '<span class="muted">carte vierge</span>' : `<input class="pcl-in" data-carte="${i}" data-k="name" value="${esc(r.name)}" maxlength="100" placeholder="Prénom Nom">`}</td>
+        <td><input class="pcl-in pcl-in-code" data-carte="${i}" data-k="code" value="${esc(r.code)}" maxlength="6"></td><td class="num">${m.rows.length > 1 ? `<button type="button" class="linklike" data-act="bk-moins" data-i="${i}">retirer</button>` : ''}</td></tr>`).join('');
+      return fenetre('Cartes de bienvenue', `<div class="pcl-form2">${champ('mode', 'Cartes', { choix: [['personalized', 'nominatives'], ['blank', 'vierges']] })}${champ('valid_to', 'Valables jusqu’au', { type: 'date' })}${champ('product_id', 'Produit offert', { choix: C, plein: true })}</div>
+        <div class="pcl-prod"><table class="pcl-mini"><thead><tr><th></th><th>${m.f.mode === 'blank' ? '' : 'Nom sur la carte'}</th><th>Code</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="pcl-fen-barre">${m.rows.length < 60 ? '<button type="button" class="linklike" data-act="bk-plus">ajouter une carte</button>' : '<span class="muted">60 cartes au plus</span>'}<span class="muted">${nf(m.rows.length)} carte${m.rows.length > 1 ? 's' : ''}</span></div>
+        <p class="pcl-aide">Chaque code (6 lettres ou chiffres) est tiré au hasard et vaut une fois. Le lot imprimé reste dans l’historique : il se réimprime sans nouveau code.</p>`, pied('Enregistrer et télécharger', 'b-cartes-ok'), true);
+    }
+    return '';
+  }
+  /** Un code de carte au hasard (l'alphabet du panel, sans 0, O, 1, I : 32 signes, tirage sans biais). */
+  function codeCarte() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = new Uint8Array(6);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(o) : o.forEach((x, i) => { o[i] = Math.floor(Math.random() * 256); });
+    return Array.from(o).map(x => A[x % 32]).join('');
+  }
+  const cleEnvoi = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).replace(/-/g, '');
+  /** Après une écriture d'un bureau : son détail se relit, la liste aussi (Livraison se relit, change()). */
+  function relireBureau(texte) {
+    const B = st.b; Object.keys(B.det).forEach(k => { if (k.startsWith(String(B.sel))) { delete B.det[k]; } });
+    st.mo = null; B.pdf = texte ? { texte } : null; lireBureaux();
+  }
+  /** Une écriture d'un bureau qui rend une promesse (les offres en deux temps) ; l'incertain se dit dans la fenêtre. */
+  function envoyerBureau(methode, chemin, corps) { return envoyer('/dashboard/clients/bureaux', { methode, chemin, corps }); }
+  function erreurBureau(e) {
+    const m = st.mo, inc = !!(e && e.corps && e.corps.incertain);
+    if (e && e.corps && e.corps.magasinExpire) { vuExpire(e.corps); }
+    if (m) { m.busy = false; m.err = inc ? INCERTAIN : e.message; m.incertain = inc; } else { st.b.pdf = { err: inc ? INCERTAIN : e.message }; }
+    rendre();
+  }
+  /** Les gestes des fenêtres d'un bureau ; vrai si le geste est le sien. */
+  function gesteBureau(act, a, v) {
+    const B = st.b, m = st.mo, D = detB() || {}, O = D.office || {}, id = B.sel;
+    const occupe = () => { m.busy = true; m.err = null; rendre(); };
+    switch (act) {
+      case 'b-modifier': { const c = (D.contacts || [])[0] || {};
+        ouvrir('b-modifier', vide({ name: O.name, tax_number: O.tax_number, billing_mode: O.billing_mode || 'company', c_name: c.name, c_email: c.email, c_phone: c.phone }), { jours: (O.delivery_days || []).map(Number), cid: c.id || null }); return true; }
+      case 'bm-jour': { const nj = +v; m.jours = m.jours.includes(nj) ? m.jours.filter(x => x !== nj) : m.jours.concat(nj).sort(); rendre(); return true; }
+      case 'b-modifier-ok': { const f = m.f; if (!String(f.name || '').trim()) { m.err = 'Le nom du bureau est attendu.'; rendre(); return true; } occupe();
+        envoyerBureau('PATCH', '/' + id + '/editor', { office: { name: f.name, tax_number: f.tax_number, delivery_days: m.jours, billing_mode: f.billing_mode }, contact: m.cid || f.c_name ? { id: m.cid, name: f.c_name, email: f.c_email, phone: f.c_phone } : null, site: null })
+          .then(() => { relireBureau('Bureau enregistré.'); change(); }).catch(erreurBureau); return true; }
+      case 'b-reglages': ouvrir('b-reglages', vide({ billing_mode: O.billing_mode || 'company', segment: O.segment || '', show_prices: !(O.show_prices === 0 || O.show_prices === false), payment_terms: O.payment_terms, credit_limit: O.credit_limit,
+        webshop_discount_percent: O.webshop_discount_percent, free_shipping_terms: O.free_shipping_terms, conditions: O.conditions }), { jours: (O.delivery_days || []).map(Number) }); return true;
+      case 'b-reglages-ok': { const f = m.f; occupe();
+        envoyerBureau('PUT', '/' + id + '/settings', { billing_mode: f.billing_mode, show_prices: !!f.show_prices, conditions: f.conditions, segment: f.segment, payment_terms: f.payment_terms,
+          credit_limit: f.credit_limit === '' ? null : Number(f.credit_limit), webshop_discount_percent: f.webshop_discount_percent === '' ? null : Number(f.webshop_discount_percent), free_shipping_terms: f.free_shipping_terms, delivery_days: m.jours })
+          .then(() => { relireBureau('Réglages enregistrés.'); change(); }).catch(erreurBureau); return true; }
+      case 'b-catalogue': { const x = detDe('/assortment'); const go = d => { const o = d.office || {}, sel = {}; (d.categories || []).forEach(c => (c.products || []).forEach(p => { if (p.selected) { sel[p.id] = true; } }));
+          ouvrir('b-catalogue', { q: '', show_prices: o.show_prices != null ? !!o.show_prices : true }, { mode: o.assortment_mode === 'custom' ? 'custom' : 'full', sel, categories: d.categories || [] }); };
+        if (x && x.ok) { go(x.data || {}); } else { lire('/dashboard/clients/bureaux', { chemin: '/' + id + '/assortment' }).then(d => { if (d.ok) { go(d.data || {}); } else { B.pdf = { err: d.texte || d.motif || 'catalogue illisible' }; rendre(); } }).catch(e => { B.pdf = { err: e.message }; rendre(); }); }
+        return true; }
+      case 'bc-mode': m.mode = v; rendre(); return true;
+      case 'b-catalogue-ok': { const ids = Object.keys(m.sel).filter(k => m.sel[k]).map(Number);
+        if (m.mode === 'custom' && !ids.length) { m.err = 'Choisissez au moins un produit, ou le catalogue complet.'; rendre(); return true; } occupe();
+        envoyerBureau('PUT', '/' + id + '/assortment', { assortment_mode: m.mode, show_prices: !!m.f.show_prices, product_ids: m.mode === 'custom' ? ids : [] }).then(() => { relireBureau('Catalogue enregistré.'); change(); }).catch(erreurBureau); return true; }
+      case 'b-offre': { const oid = a.dataset.id ? +a.dataset.id : null, o = (D.offers || []).find(x => x.id === oid) || {}, items = {};
+        (o.items || []).forEach(i => { items[pKey(i)] = { on: true, r: String(Number(i.discount_amount || 0).toFixed(2)).replace('.', ',') }; });
+        lireOptions().then(() => ouvrir('b-offre', vide({ name: o.name, billing_mode: o.billing_mode || 'person', status: o.status || 'draft', valid_from: String(o.valid_from || '').slice(0, 10), valid_to: String(o.valid_to || '').slice(0, 10), conditions: o.conditions, q: '' }), { oid, items, statutDepart: o.status || 'draft' })); return true; }
+      case 'b-offre-ok': { const f = m.f;
+        if (!String(f.name || '').trim()) { m.err = 'Donnez un nom à l’offre.'; rendre(); return true; }
+        const lignes = []; let bad = false;
+        Object.keys(m.items).forEach(k => { const it = m.items[k]; if (!it.on) { return; } const [pid, por] = k.split('|'), r = Number(String(it.r || '0').replace(',', '.')); if (isNaN(r) || r < 0) { bad = true; } lignes.push({ id_product: +pid, id_product_portion: por === '' ? null : +por, discount_amount: (isNaN(r) ? 0 : r).toFixed(2) }); });
+        if (bad) { m.err = 'Une remise est illisible : un montant en euros par pièce.'; rendre(); return true; }
+        occupe();
+        // Comme le panel : l'offre (créée en brouillon), puis ses produits, puis son état si elle naît active.
+        const corps = { name: f.name, billing_mode: f.billing_mode, status: f.status, valid_from: f.valid_from || null, valid_to: f.valid_to || null, conditions: f.conditions };
+        const neuve = !m.oid;
+        const p1 = m.oid ? envoyerBureau('PATCH', '/' + id + '/offers/' + m.oid, corps).then(() => m.oid) : envoyerBureau('POST', '/' + id + '/offers', Object.assign({}, corps, { status: 'draft' })).then(d => { const x = d.data || {}; const n2 = +(x.id || (x.offer || {}).id || 0); if (!n2) { throw new Error('TF Buddy n’a pas rendu le numéro de l’offre.'); } m.oid = n2; return n2; });
+        p1.then(oid => envoyerBureau('PUT', '/' + id + '/offers/' + oid + '/products', { items: lignes }).then(() => oid))
+          .then(oid => neuve && f.status === 'active' ? envoyerBureau('PATCH', '/' + id + '/offers/' + oid, { status: 'active' }) : null)
+          .then(() => { relireBureau('Offre enregistrée.'); change(); })
+          .catch(e => { if (m.oid && !e.corps) { e.message = 'L’offre est enregistrée, pas tous ses produits : ' + e.message; } erreurBureau(e); });
+        return true; }
+      case 'b-res': { const res = a.dataset.res, rid = a.dataset.id ? +a.dataset.id : null, L = { departments: D.departments, contacts: D.contacts, staff: D.staff }[res] || [], x = L.find(r => r.id === rid) || null;
+        const f = Object.assign({}, RES[res].vide); if (x) { Object.keys(f).forEach(k => { if (x[k] != null) { f[k] = typeof f[k] === 'boolean' ? !(x[k] === 0 || x[k] === false) : x[k]; } }); }
+        (res === 'vouchers' ? lireOptions() : Promise.resolve()).then(() => ouvrir('b-res', f, { res, rid })); return true; }
+      case 'b-res-ok': { const f = Object.assign({}, m.f), R = RES[m.res];
+        const vide1 = R.champs.find(([k, , o]) => o && o.requis && !String(f[k] == null ? '' : f[k]).trim());
+        if (vide1 || (m.res === 'vouchers' && !f.id_voucher_code)) { m.err = vide1 ? vide1[1] + ' : attendu.' : 'Choisissez un bon.'; rendre(); return true; }
+        if (f.headcount !== undefined) { f.headcount = f.headcount === '' ? null : Number(f.headcount); }
+        if (m.res === 'vouchers') { f.id_voucher_code = Number(f.id_voucher_code); }
+        occupe();
+        envoyerBureau(m.rid ? 'PATCH' : 'POST', '/' + id + '/' + m.res + (m.rid ? '/' + m.rid : ''), f).then(() => { relireBureau(R.titre + (m.rid ? ' enregistré.' : ' ajouté.')); change(); }).catch(erreurBureau); return true; }
+      case 'b-retirer': ouvrir('b-confirmer', {}, { chemin: a.dataset.chemin, texte: a.dataset.texte }); return true;
+      case 'b-supprimer': { const b = B.d.data.bureaux.find(x => x.id === id) || {};
+        ouvrir('b-confirmer', {}, { chemin: '/' + id, titre: 'Supprimer le bureau', bouton: 'Supprimer le bureau', fin: true, texte: 'Supprimer « ' + (b.nom || '') + ' » de TF Buddy ? Ses sites, ses offres et ses invitations partent avec lui ; ses personnes gardent leur compte client.' }); return true; }
+      case 'b-confirmer-ok': occupe();
+        envoyerBureau('DELETE', m.chemin, null).then(() => { if (m.fin) { st.mo = null; B.sel = null; B.det = {}; B.pdf = null; lireBureaux(); } else { relireBureau('Retiré.'); } change(); }).catch(erreurBureau); return true;
+      case 'b-site-mod': { const s = (D.sites || []).find(x => x.id === +a.dataset.id); if (!s) { return true; }
+        const f = vide({ name: s.name, address: s.address, postal_code: s.postal_code, city: s.city, building: s.building, floor: s.floor, access_minutes: s.access_minutes, route_id: s.route_id, notes: s.notes, country: s.country || 'BE' });
+        lireOptions().then(() => ouvrir('b-site', f, { id, sid: s.id, depart: Object.assign({}, f), defaut: +s.is_default === 1, actif: !(s.active === 0 || s.active === false) })); return true; }
+      case 'b-poster': ouvrir('b-poster', { offer_id: '' }); return true;
+      case 'b-poster-ok': telechargerPdf('poster', { offer_id: m.f.offer_id ? +m.f.offer_id : null }); return true;
+      case 'b-brochure': ouvrir('b-brochure', { catalog: true }, { offres: {} }); return true;
+      case 'b-brochure-ok': { const ids = Object.keys(m.offres).filter(k => m.offres[k]).map(Number);
+        if (!m.f.catalog && !ids.length) { m.err = 'Le catalogue ou au moins une offre.'; rendre(); return true; }
+        telechargerPdf('brochure', { catalog: !!m.f.catalog, offer_ids: ids }); return true; }
+      case 'b-cartes': { const fin = new Date(); fin.setDate(fin.getDate() + 30);
+        lireOptions().then(() => ouvrir('b-cartes', { mode: 'personalized', product_id: '', valid_to: fin.toISOString().slice(0, 10) }, { rows: [{ name: '', code: codeCarte() }], cle: cleEnvoi(), signature: '' })); return true; }
+      case 'bk-plus': if (m.rows.length < 60) { m.rows.push({ name: '', code: codeCarte() }); } rendre(); return true;
+      case 'bk-moins': m.rows.splice(+a.dataset.i, 1); rendre(); return true;
+      case 'b-cartes-ok': { const f = m.f, cards = m.rows.map(r => ({ name: f.mode === 'blank' ? '' : String(r.name || '').trim(), code: String(r.code || '').trim().toUpperCase() }));
+        if (!f.product_id || !f.valid_to || cards.some(c => (f.mode === 'personalized' && !c.name) || !/^[A-Z0-9]{6}$/.test(c.code)) || new Set(cards.map(c => c.code)).size !== cards.length) {
+          m.err = 'Un produit, une date, un nom sur chaque carte nominative et des codes de 6 lettres ou chiffres, tous différents.'; rendre(); return true; }
+        // La même clé pour le même envoi (TF Buddy n'imprime pas deux fois le même lot) ; une nouvelle si l'envoi change.
+        const corps = { mode: f.mode, product_id: +f.product_id, valid_to: f.valid_to, cards }, sig = JSON.stringify(corps);
+        if (m.signature && m.signature !== sig) { m.cle = cleEnvoi(); } m.signature = sig;
+        telechargerPdf('cards', Object.assign(corps, { request_key: m.cle })); return true; }
+      case 'b-lot': telechargerPdf('lot', null, +a.dataset.id); return true;
+    }
+    return false;
   }
 
   /* L'assistant « Ajouter un bureau » : les sept étapes du panel (offices-onboarding.js), envoyées d'un coup (POST /onboard). */
@@ -1035,13 +1291,15 @@
   const T_FERMETURES = [['holiday', 'Jour férié'], ['driver', 'Livreur absent'], ['maintenance', 'Entretien'], ['other', 'Autre']];
   const heureOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
   /** Les codes postaux d'une saisie (« 6040 Jumet, 6041 Gosselies » → « 6040, 6041 ») : ce que reçoit TF Buddy. */
-  const codesDe = t => Array.from(new Set(String(t || '').match(/\b\d{4}\b/g) || [])).join(', ');
+  // Les codes postaux, découpés comme au panel TF Buddy (`/[,;\s]+/`) : chaque code qui porte un chiffre, une fois ; un code
+  // d'un autre format n'est plus écarté (04/12/2026, audit A, erreur 4 ; le même que pclCodesPostaux).
+  const codesDe = t => Array.from(new Set(String(t || '').split(/[,;\s]+/).filter(c => c && /\d/.test(c) && c.length <= 20))).join(', ');
   function ouvrirTournee(i, seul) {
     const w = seul ? null : st.b.w, f = w ? w.f : {}, H = {}, jours = w ? w.jours : [1, 2, 3, 4, 5];
     JOURS.forEach(([n]) => { H[n] = { on: jours.includes(n), de: f.delivery_window_start || '', a: f.delivery_window_end || '', lim: f.delivery_window_start ? '16:00' : '', avant: '1', cap: '' }; });
     const s = w ? w.sites[i] || {} : {};
     ouvrir('t-tournee', { name: '', short_name: '', start_time: '', color: T_COULEURS[4], vehicle: '', driver: '', depot_address: seul && seul.depot || '', return_to_depot: true, active: true,
-      postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: true, point: '' },
+      postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: false, point: '' },
       { assistant: w, seul: seul || null, site: i, etape: 1, jours: H, fermetures: [], arrets: [], apercu: null, cp: null, entre: true });
     // L'adresse de départ des tournées du magasin (le dépôt de TF Buddy), pour pré-remplir.
     const m = st.mo;
@@ -1084,6 +1342,17 @@
     if (s.delivery_site_id) { L.push({ id: s.delivery_site_id, name: s.name, address: s.address }); }
     else if (String(s.address || '').trim()) { L.push({ name: String(s.name || '').trim() || w.f.name, address: s.address.trim(), postal_code: s.postal_code, city: s.city, place_id: s.place_id || '', latitude: s.latitude, longitude: s.longitude, access_minutes: s.access_minutes }); }
     return L.concat(m.arrets.map(p => ({ id: p.id, name: p.name, address: p.address })));
+  }
+  /** L'ordre optimisé d'un aperçu (04/12/2026, audit A, erreur 5) : ses chiffres sont ceux de l'ordre proposé ; la tournée se
+   *  crée dans l'ordre de la liste tant qu'il n'est pas appliqué. Sous un bureau en cours, son site rejoint la tournée à la
+   *  création du bureau : l'ordre se règle ensuite dans Livraison › Tournées. */
+  function tOrdreBloc(m, A) {
+    if (!A.optimise) { return ''; }
+    const O = Array.isArray(A.ordre) ? A.ordre : null, id = O && O.every((x, i) => x === i);
+    if (m.assistant || !O) { return `<p class="pcl-aide">Ces chiffres sont ceux de l’ordre proposé par TF Buddy ; ${m.assistant ? 'l’ordre des arrêts se règle ensuite dans Livraison › Tournées' : 'la tournée est créée dans l’ordre de la liste'}.</p>`; }
+    if (id) { return '<p class="pcl-aide">L’ordre de la liste est déjà le plus court selon TF Buddy.</p>'; }
+    return `<p class="pcl-aide">Ordre proposé : ${O.map((x, i) => esc((i + 1) + '. ' + ((m.arrets[x] || {}).name || 'arrêt ' + (x + 1)))).join(' · ')}. Les chiffres ci-dessus sont les siens ; la tournée est créée dans l’ordre de la liste tant que vous ne l’appliquez pas.
+      <button type="button" class="linklike" data-act="t-ordre">Appliquer cet ordre</button></p>`;
   }
   function tApercu() {
     const m = st.mo; if (!m || m.type !== 't-tournee') { return; }
@@ -1150,7 +1419,7 @@
       const ap = A.lecture ? '<p class="pcl-aide">TF Buddy calcule l’itinéraire…</p>' : A.err ? `<p class="pcl-aide">${esc(A.err)}</p>`
         : A.ok ? `<table class="pcl-mini pcl-t-ap"><thead><tr><th>Distance</th><th>Trajet</th><th>Sur place</th><th>Attente</th><th>${f.return_to_depot ? 'Retour au magasin' : 'Fin de tournée'}</th><th>Coût</th></tr></thead>
             <tbody><tr><td>${nb(A.km, 'km', 1)}</td><td>${nb(A.minutes, 'min')}</td><td>${nb(A.surPlace, 'min')}</td><td>${nb(A.attente, 'min')}</td><td>${fin || '—'}</td><td>${A.cout == null ? '—' : fE(A.cout)}</td></tr></tbody></table>
-            <p class="pcl-aide" style="margin-top:8px">Calculé par TF Buddy (Google), rien n’est enregistré.${A.complet === false ? ' Des jours cochés n’ont pas encore d’horaire.' : A.complet ? ' Les horaires sont complets.' : ''} <button type="button" class="linklike" data-act="t-apercu">recalculer</button></p>` : '';
+            <p class="pcl-aide" style="margin-top:8px">Calculé par TF Buddy (Google), rien n’est enregistré.${A.complet === false ? ' Des jours cochés n’ont pas encore d’horaire.' : A.complet ? ' Les horaires sont complets.' : ''} <button type="button" class="linklike" data-act="t-apercu">recalculer</button></p>${tOrdreBloc(m, A)}` : '';
       corps = `<div class="pcl-h">Les arrêts</div>${lignes ? `<table class="pcl-mini pcl-t-arrets"><tbody>${lignes}</tbody></table>` : '<p class="pcl-aide" style="margin:0">Aucun arrêt pour l’instant.</p>'}
         ${libre.length ? `<div class="pcl-ligne-in" style="margin-top:10px">${champ('point', w ? 'Ajouter un point de livraison sans tournée' : 'Ajouter un site de livraison sans tournée active', { choix: [['', 'Choisir…'], ...libre.map(p => [p.id, [p.name, p.address].filter(Boolean).join(' · ')])] })}<button type="button" class="btn btn--sm" data-act="t-point">Ajouter</button></div>` : ''}
         <div style="margin:10px 0 14px">${champ('optimiser', 'Optimiser l’ordre des arrêts', { type: 'case' })}</div>
@@ -1228,29 +1497,37 @@
     if (!m) { return ''; }
     if (m.type === 'n-nettoyer') { return fenNettoyage(m); }
     if (m.type === 't-tournee') { return fenTournee(m); }
-    const pied = (lib, act, danger) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn ${danger ? 'confirm__danger' : 'btn--primary'}${m.busy ? ' is-busy' : ''}" data-act="${act}"${m.busy ? ' disabled' : ''}>${lib}</button>`;
+    // Une écriture restée sans réponse (04/12/2026) : plus de bouton d'envoi, seulement relire (rien n'est renvoyé en aveugle).
+    const pied = (lib, act, danger) => m.incertain ? '<button type="button" class="btn btn--primary" data-act="relire-apres">Fermer et relire</button>'
+      : `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn ${danger ? 'confirm__danger' : 'btn--primary'}${m.busy ? ' is-busy' : ''}" data-act="${act}"${m.busy ? ' disabled' : ''}>${lib}</button>`;
+    const pepAide = 'schéma:identifiant — 0208:0123456789 (n° d’entreprise) ou 9925:BE0123456789 (TVA)';
     const tvaBloc = `<div class="pcl-ligne-in plein">${champ('tax_number', 'Numéro de TVA', { requis: true, aide: 'BE0123456789' })}<button type="button" class="btn btn--sm" data-act="tva">Vérifier</button></div>
       ${m.tva ? `<p class="${m.tva.trouve ? 'pcl-ok' : 'error'} plein">${m.tva.trouve ? 'Trouvée' + (m.tva.source ? ' (' + esc(m.tva.source) + ')' : '') + (m.tva.existe ? ' · déjà cliente dans TF Buddy' + (m.tva.rattache ? ', déjà rattachée à ce magasin' : ' : elle sera rattachée à ce magasin') : '') : 'Introuvable : vérifiez le numéro.'}</p>` : ''}`;
     if (m.type === 'p-form') {
       const c = `<div class="pcl-form2">${champ('name', 'Prénom')}${champ('surname', 'Nom', { requis: true })}${champ('phone', 'Téléphone', { requis: true, type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}
-        ${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}${champ('comment', 'Note', { plein: true })}</div>`;
+        ${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}${m.id ? champ('remise', 'Remise personnelle (%)', { type: 'number', aide: '0' }) + '<span></span>' : ''}${champ('comment', 'Note', { plein: true })}</div>
+        ${m.id ? '<p class="pcl-aide">La remise s’écrit avec le compte TF Buddy du magasin ; elle vaut en caisse et sur le webshop.</p>' : ''}`;
       return fenetre(m.id ? 'Modifier le client' : 'Ajouter un client', c, pied(m.id ? 'Enregistrer' : 'Ajouter', 'p-ok'));
     }
     if (m.type === 'p-entreprise') {
       return fenetre('Passer en entreprise', `<div class="pcl-form2">${tvaBloc}${champ('company_name', 'Société', { requis: true, plein: true })}${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}
-        ${champ('differe', 'Paiement différé', { type: 'case' })}${champ('delai', 'Délai de paiement (jours)', { type: 'number' })}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}</div>
-        <p class="pcl-aide">Comme au panel, la fiche devient une entreprise : le nom de la personne s’efface au profit de la société.</p>`, pied('Passer en entreprise', 'p-entreprise-ok'));
+        ${champ('peppol_identifier', 'Identifiant Peppol', { plein: true, aide: pepAide })}${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}
+        ${champ('differe', 'Paiement différé', { type: 'case' })}${champ('delai', 'Délai de paiement (jours)', { type: 'number' })}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}<span></span>${champ('comment', 'Note', { plein: true })}</div>
+        <p class="pcl-aide">Comme au panel, la fiche devient une entreprise : le nom de la personne s’efface au profit de la société. Sans adresse complète ni identifiant Peppol, ses factures Peppol seront refusées.</p>`, pied('Passer en entreprise', 'p-entreprise-ok'));
     }
     if (m.type === 'p-supprimer') {
-      return fenetre('Supprimer le client', `<p>${esc(m.nom)} sera supprimé de TF Buddy. Ses tickets et ses commandes restent.</p>`, pied('Supprimer', 'p-supprimer-ok', true));
+      return fenetre(m.entreprise ? 'Supprimer l’entreprise' : 'Supprimer le client', `<p>${esc(m.nom)} sera supprimé${m.entreprise ? 'e' : ''} de TF Buddy. Ses tickets, ses commandes et ses factures restent.</p>${m.entreprise ? '<p class="pcl-aide">Ses bureaux et leurs personnes ne se suppriment pas avec elle : retirez-les d’abord dans Livraison › Bureaux.</p>' : ''}`, pied('Supprimer', 'p-supprimer-ok', true));
     }
     if (m.type === 'e-ajouter') {
       return fenetre('Ajouter une entreprise', `<div class="pcl-form2">${tvaBloc}${champ('company_name', 'Société', { plein: true })}${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}
         ${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}</div><p class="pcl-aide">TF Buddy complète la société depuis VIES ; une entreprise déjà cliente d’un autre magasin est rattachée à celui-ci.</p>`, pied('Ajouter', 'e-ajouter-ok'));
     }
     if (m.type === 'e-base') {
-      return fenetre('Données de base', `<div class="pcl-form2">${champ('company_name', 'Société', { plein: true })}${champ('tax_number', 'TVA')}${champ('peppol_identifier', 'Identifiant Peppol')}
-        ${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}${champ('comment', 'Note', { plein: true })}</div>`, pied('Enregistrer', 'e-base-ok'));
+      const M = (st.e.fiche && st.e.fiche.manques) || [];
+      return fenetre('Données de base', `<div class="pcl-form2">${champ('company_name', 'Société', { plein: true })}${champ('tax_number', 'TVA')}${champ('peppol_identifier', 'Identifiant Peppol', { aide: pepAide })}
+        ${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}${champ('comment', 'Note', { plein: true })}
+        <h4 class="pcl-fen-h plein">Conditions</h4>${champ('differe', 'Paiement différé', { type: 'case' })}<span></span>${champ('delai', 'Délai de paiement (jours)', { type: 'number' })}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}</div>
+        ${M.length ? `<p class="pcl-aide">${ko('À compléter : ' + esc(manque(M)))} — sans eux, ses factures Peppol sont refusées.</p>` : ''}<p class="pcl-aide">Les conditions s’écrivent avec le compte TF Buddy du magasin ; seuls les champs changés partent.</p>`, pied('Enregistrer', 'e-base-ok'), true);
     }
     if (m.type === 'e-profil') {
       return fenetre('Profil commercial', `<div class="pcl-form2">${champ('score', 'Score', { choix: [['', '—'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']] })}${champ('type', 'Type de client', { choix: [['', '—'], ...TYPES] })}
@@ -1270,9 +1547,9 @@
     }
     if (m.type === 'b-site') {
       const o = st.b.options || {}, R = [['', 'Aucune tournée pour l’instant'], ...(o.routes || []).map(r => [r.id, r.name + (r.start_time ? ' (' + String(r.start_time).slice(0, 5) + ')' : '')])];
-      return fenetre('Ajouter un site de livraison', `<div class="pcl-form2">${champ('name', 'Nom du site', { aide: 'Accueil, lunchroom, salle 2…' })}${champ('access_minutes', 'Temps d’accès sur place (min)', { type: 'number' })}
+      return fenetre(m.sid ? 'Modifier le site' : 'Ajouter un site de livraison', `<div class="pcl-form2">${champ('name', 'Nom du site', { aide: 'Accueil, lunchroom, salle 2…' })}${champ('access_minutes', 'Temps d’accès sur place (min)', { type: 'number' })}
         ${champ('address', 'Adresse', { requis: true, plein: true, aide: 'Commencez à taper : TF Buddy propose les adresses', ou: 'm' })}${geoBloc('m', m.f)}${champ('postal_code', 'Code postal', { ou: 'm' })}${champ('city', 'Ville', { ou: 'm', liste: 'pcl-villes-m' })}${villes('m')}${champ('building', 'Bâtiment')}${champ('floor', 'Étage')}
-        ${champ('route_id', 'Livré par', { choix: R, plein: true })}</div><p class="pcl-aide">Le premier site devient le site par défaut du bureau ; la tournée choisie le livre.</p>`, pied('Ajouter le site', 'b-site-ok'));
+        ${champ('route_id', 'Livré par', { choix: R, plein: true })}${m.sid ? champ('notes', 'Note pour le livreur', { plein: true }) : ''}</div><p class="pcl-aide">${m.sid ? 'Une adresse changée se revérifie : TF Buddy la replace sur la carte.' : 'Le premier site devient le site par défaut du bureau ; la tournée choisie le livre.'}</p>`, pied(m.sid ? 'Enregistrer le site' : 'Ajouter le site', 'b-site-ok'));
     }
     if (m.type === 'b-livraison') {
       const o = st.b.options || {}, R = [['', 'Aucune tournée'], ...(o.routes || []).map(r => [r.id, r.name])];
@@ -1280,6 +1557,7 @@
         ${champ('cutoff_time', 'Commandes jusqu’à', { type: 'time' })}${champ('cutoff_days_before', 'Le', { choix: [['0', 'jour même'], ['1', 'la veille'], ['2', '2 jours avant'], ['3', '3 jours avant']] })}
         ${champ('drop_minutes', 'Remise sur place', { choix: [['5', '5 min'], ['10', '10 min'], ['15', '15 min']] })}</div><p class="pcl-aide">Ce que la page Commandes et l’appli du livreur lisent.</p>`, pied('Enregistrer', 'b-livraison-ok'));
     }
+    if (m.type.startsWith('b-')) { return fenBureau(m, pied); }
     return '';
   }
 
@@ -1291,9 +1569,11 @@
     // fenêtres (l'assistant « Nouvelle tournée » de Livraison › Tournées).
     const corps = st.mode === 'tournee' ? '' : st.mode === 'bureaux' ? vueBureauxLiv() : st.onglet === 'b2c' ? vueParticuliers() : st.onglet === 'b2b' ? vueEntreprises() : vueAnalyse();
     const tc = st.el.querySelector('.pcl-tir-corps'), haut = tc ? tc.scrollTop : null;
+    const defile = ['.pcl-fen .confirm__box', '.pcl-fen .pcl-prod', '.pcl-fen .pcl-cats'].map(q => { const e = st.el.querySelector(q); return e ? e.scrollTop : 0; });
     st.el.innerHTML = (st.mode === 'complet' ? tete() : '') + corps + fenCourante();
     // Le tiroir garde son défilement d'un rendu à l'autre, sauf quand on change de bureau (hautTiroir = 0).
     const tc2 = st.el.querySelector('.pcl-tir-corps'); if (tc2 && haut != null) { if (st.b.hautTiroir === 0) { st.b.hautTiroir = null; } else { tc2.scrollTop = haut; } }
+    ['.pcl-fen .confirm__box', '.pcl-fen .pcl-prod', '.pcl-fen .pcl-cats'].forEach((q, k) => { const e = st.el.querySelector(q); if (e && defile[k]) { e.scrollTop = defile[k]; } });
     if (id) { const i = st.el.querySelector('#' + id); if (i) { i.focus(); if (pos != null && i.setSelectionRange) { try { i.setSelectionRange(pos, pos); } catch (e) { /* champ sans curseur */ } } } }
     vuAppliquer();
   }
@@ -1301,7 +1581,21 @@
   const vide = o => { const r = {}; Object.keys(o).forEach(k => { r[k] = o[k] == null ? '' : o[k]; }); return r; };
   function ecrire(corps, apres) {
     const m = st.mo; m.busy = true; m.err = null; rendre();
-    return envoyer('/dashboard/clients/client', corps).then(d => { st.mo = null; return apres ? apres(d) : null; }).catch(e => { if (st.mo) { m.busy = false; m.err = e.message; } rendre(); });
+    return envoyer('/dashboard/clients/client', corps).then(d => { st.mo = null; return apres ? apres(d) : null; })
+      .catch(e => { if (st.mo) { m.busy = false; m.err = e.corps && e.corps.incertain ? INCERTAIN : e.message; m.incertain = !!(e.corps && e.corps.incertain); } if (e.corps && e.corps.magasinExpire) { vuExpire(e.corps); } rendre(); });
+  }
+  /** Les champs changés depuis l'ouverture de la fenêtre (une case, un nombre : comparés en texte). */
+  function change2(f, depart) {
+    const r = {}, t = v => v == null ? '' : String(v);
+    Object.keys(f).forEach(k => { if (!depart || t(f[k]) !== t(depart[k])) { r[k] = f[k]; } });
+    return r;
+  }
+  /** « Données de base » d'une entreprise (et « compléter la fiche ») : coordonnées, Peppol, conditions. */
+  function ouvrirBase() {
+    const E = st.e; if (!E.fiche) { return; }
+    const c = E.fiche.client, f = vide({ company_name: c.company_name, tax_number: c.tax_number, peppol_identifier: c.peppol_identifier, street: c.street, street_number: c.street_number, zip: c.zip, city: c.city,
+      phone: c.phone, email: c.email, comment: c.comment, differe: !!c.can_deferral, delai: c.payment_terms || 0, remise: c.personal_discount_percent || 0 });
+    ouvrir('e-base', f, { id: E.sel, depart: Object.assign({}, f) });
   }
   function verifierTva() {
     const m = st.mo, tva = String(m.f.tax_number || '').trim();
@@ -1313,17 +1607,22 @@
       if (s.tax_number) { m.f.tax_number = s.tax_number; }
     }).catch(e => { m.err = e.message; }).finally(() => { m.busy = false; rendre(); });
   }
-  function telechargerPdf(type) {
-    const B = st.b, b = B.d.data.bureaux.find(x => x.id === B.sel);
-    B.pdf = { texte: 'TF Buddy fabrique le document…' }; rendre();
-    const corps = type === 'poster' ? {} : type === 'cards' ? { request_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) } : { catalog: true, offer_ids: [] };
-    tfb().then(h => fetch(st.api + '/dashboard/clients/bureaux/pdf', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify({ shop: st.shop, bureau: B.sel, type, corps }) }))
-      .then(r => { const t = r.headers.get('Content-Type') || ''; if (r.ok && t.includes('pdf')) { return r.blob(); } return r.json().catch(() => ({})).then(j => { throw new Error(j.error || 'erreur ' + r.status); }); })
-      .then(bl => { const u = URL.createObjectURL(bl), a = document.createElement('a'); a.href = u; a.download = 'bureau-' + (b ? b.nom.replace(/[^\w-]+/g, '-') : B.sel) + '-' + type + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); B.pdf = { texte: 'Document téléchargé.' }; })
-      .catch(e => { B.pdf = { err: e.message }; }).finally(rendre);
+  /** Un PDF d'un bureau (04/12/2026) : l'affiche, la brochure, les cartes de bienvenue (`corps` de la fenêtre) ou la
+   *  réimpression d'un lot (`lot`). Depuis une fenêtre : elle se ferme au téléchargement ; des cartes restées sans réponse
+   *  disent « issue incertaine » et ne se renvoient pas. */
+  function telechargerPdf(type, corps, lot) {
+    const B = st.b, b = B.d.data.bureaux.find(x => x.id === B.sel), m = st.mo;
+    if (m) { m.busy = true; m.err = null; } else { B.pdf = { texte: 'TF Buddy fabrique le document…' }; }
+    rendre();
+    tfb().then(h => fetch(st.api + '/dashboard/clients/bureaux/pdf', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify({ shop: st.shop, bureau: B.sel, type, corps: corps || {}, lot: lot || null }) }))
+      .then(r => { const t = r.headers.get('Content-Type') || ''; if (r.ok && t.includes('pdf')) { return r.blob(); } return r.json().catch(() => ({})).then(j => { const e = new Error(j.error || 'erreur ' + r.status); e.corps = j; throw e; }); })
+      .then(bl => { const u = URL.createObjectURL(bl), x = document.createElement('a'); x.href = u; x.download = 'bureau-' + (b ? b.nom.replace(/[^\w-]+/g, '-') : B.sel) + '-' + (type === 'lot' ? 'cartes-' + lot : type) + '.pdf'; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+        if (st.mo === m) { st.mo = null; } if (type === 'cards') { delete B.det[B.sel + '/print-batches']; } B.pdf = { texte: 'Document téléchargé.' }; })
+      .catch(e => { if (m && st.mo === m) { erreurBureau(e); } else { B.pdf = { err: e.message }; } }).finally(rendre);
   }
+  /** Une écriture d'un bureau (le compte du magasin, clients_panel.php) ; l'incertain se dit, sans bouton de renvoi. */
   function ecrireBureau(methode, chemin, corps, ok) {
-    return envoyer('/dashboard/clients/bureaux', { methode, chemin, corps }).then(d => { ok && ok(d); change(); }).catch(e => { if (st.mo) { st.mo.busy = false; st.mo.err = e.message; } else { st.b.pdf = { err: e.message }; } rendre(); });
+    return envoyerBureau(methode, chemin, corps).then(d => { ok && ok(d); change(); }).catch(erreurBureau);
   }
   function geste(ev) {
     const a = ev.target.closest('[data-act]');
@@ -1335,6 +1634,7 @@
     if (a.tagName === 'TR' && ev.target.closest('button')) { return; }
     ev.preventDefault();
     const P = st.p, E = st.e, B = st.b, A = st.a, m = st.mo;
+    if (gesteBureau(act, a, v)) { return; }
     switch (act) {
       case 'fermer': if (st.mo && st.mo.prog && !st.mo.fin) { break; } st.mo = null; rendre(); break;
       case 'n-ouvrir': ouvrirNettoyage(); break;
@@ -1366,12 +1666,18 @@
       case 'p-fid-historique': if (st.aller) { st.aller('fidelite', { fdClient: id }); } break;
       case 'p-offre': { const c = (P.fiche && P.fiche.id === id ? { id, nom: P.fiche.client.nom, ville: P.fiche.client.city } : (P.d.clients.find(x => x.id === id) || {})); offre(Object.assign({ b2b: false }, c, { id })); break; }
       case 'p-ajouter': ouvrir('p-form', { name: '', surname: '', phone: '', email: '', street: '', street_number: '', zip: '', city: '', comment: '' }); break;
-      case 'p-modifier': { const c = P.fiche.client; ouvrir('p-form', vide({ name: c.name, surname: c.surname, phone: c.phone, email: c.email, street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, comment: c.comment }), { id: P.sel }); break; }
-      case 'p-ok': ecrire(m.id ? { action: 'modifier', id: m.id, champs: m.f } : { action: 'creer', champs: m.f }, d => { const nid = m.id || d.id; P.q = m.f.surname || ''; return lireParticuliers(true).then(() => nid ? lireFiche(P, nid) : null); }); break;
-      case 'p-entreprise': { const c = P.fiche.client; ouvrir('p-entreprise', vide({ tax_number: '', company_name: '', street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, differe: false, delai: '', remise: c.personal_discount_percent }), { id: P.sel }); break; }
+      case 'p-modifier': { const c = P.fiche.client, f = vide({ name: c.name, surname: c.surname, phone: c.phone, email: c.email, street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, comment: c.comment, remise: c.personal_discount_percent || 0 }); ouvrir('p-form', f, { id: P.sel, depart: Object.assign({}, f) }); break; }
+      case 'p-ok': { const ch = m.id ? change2(m.f, m.depart) : m.f; if (m.id && !Object.keys(ch).length) { st.mo = null; rendre(); break; }
+        ecrire(m.id ? { action: 'modifier', id: m.id, champs: ch } : { action: 'creer', champs: m.f }, d => { const nid = m.id || d.id; P.q = m.id ? P.q : (m.f.surname || ''); return lireParticuliers(true).then(() => nid ? lireFiche(P, nid) : null); }); break; }
+      case 'p-entreprise': { const c = P.fiche.client; ouvrir('p-entreprise', vide({ tax_number: '', company_name: '', street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, peppol_identifier: '', phone: c.phone, email: c.email, comment: c.comment, differe: false, delai: '', remise: c.personal_discount_percent }), { id: P.sel }); break; }
       case 'p-entreprise-ok': ecrire({ action: 'entreprise', id: m.id, champs: m.f }, () => { P.sel = null; P.fiche = null; E.d = null; st.onglet = 'b2b'; memo('pcl-onglet:' + st.shop, 'b2b'); lireParticuliers(true); return lireEntreprises(true).then(() => lireFiche(E, m.id)); }); break;
       case 'p-supprimer': ouvrir('p-supprimer', {}, { id: P.sel, nom: P.fiche.client.nom }); break;
-      case 'p-supprimer-ok': ecrire({ action: 'supprimer', id: m.id }, () => { P.sel = null; P.fiche = null; return lireParticuliers(true); }); break;
+      case 'p-supprimer-ok': ecrire({ action: 'supprimer', id: m.id }, () => { if (m.entreprise) { E.sel = null; E.fiche = null; return lireEntreprises(true); } P.sel = null; P.fiche = null; return lireParticuliers(true); }); break;
+      case 'e-supprimer': ouvrir('p-supprimer', {}, { id: E.sel, nom: E.fiche.client.nom, entreprise: true }); break;
+      // Après une écriture incertaine : la fenêtre se ferme, tout se relit (ce qui est passé se voit).
+      case 'relire-apres': st.mo = null; st.b.det = {};
+        if (st.onglet === 'b2c' && P.sel) { lireParticuliers(true).then(() => lireFiche(P, P.sel)); } else if (st.onglet === 'b2b' && E.sel) { lireEntreprises(true).then(() => lireFiche(E, E.sel)); } else { charger(true); }
+        break;
       case 'tva': verifierTva(); break;
       // Entreprises
       case 'e-incompl': E.incompl = !E.incompl; rendre(); break;
@@ -1388,8 +1694,10 @@
         // Depuis l'étape 1 de l'assistant : la société créée y est choisie (la liste des sociétés se relit), l'assistant reste ouvert.
         if (w) { ecrire({ action: 'creer', entreprise: true, champs: m.f }, d => { lireEntreprises(true); B.options = null; return lireOptions().then(o => { if (B.w === w) { w.opt = o; choisirSociete(w, d.id, { name: m.f.company_name, tax_number: String(m.f.tax_number || '').replace(/[\s.\-]+/g, '').toUpperCase() }); } rendre(); }); }); break; }
         ecrire({ action: 'creer', entreprise: true, champs: m.f }, d => lireEntreprises(true).then(() => d.id ? lireFiche(E, d.id) : null)); break; }
-      case 'e-base': { const c = E.fiche.client; ouvrir('e-base', vide({ company_name: c.company_name, tax_number: c.tax_number, peppol_identifier: c.peppol_identifier, street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, phone: c.phone, email: c.email, comment: c.comment }), { id: E.sel }); break; }
-      case 'e-base-ok': ecrire({ action: 'modifier', id: m.id, champs: m.f }, () => lireEntreprises(true).then(() => lireFiche(E, m.id))); break;
+      case 'e-base': ouvrirBase(); break;
+      // Seuls les champs changés partent : les conditions (compte du magasin seul) ne partent que si on les a changées.
+      case 'e-base-ok': { const ch = change2(m.f, m.depart); if (!Object.keys(ch).length) { st.mo = null; rendre(); break; }
+        ecrire({ action: 'modifier', id: m.id, champs: ch }, () => lireEntreprises(true).then(() => lireFiche(E, m.id))); break; }
       case 'e-profil': { const p = E.fiche.profil || {}; ouvrir('e-profil', { score: p.score || '', type: p.type || '', mode: p.mode || '', creditActif: !!p.creditActif, creditLimite: p.creditLimite == null ? '' : p.creditLimite }, { id: E.sel }); break; }
       case 'e-profil-ok': ecrire({ action: 'profil', id: m.id, champs: m.f }, () => lireEntreprises(true).then(() => lireFiche(E, m.id))); break;
       // Bureaux
@@ -1402,6 +1710,15 @@
       case 'b-site': lireOptions().then(() => ouvrir('b-site', { name: '', address: '', postal_code: '', city: '', building: '', floor: '', access_minutes: '', route_id: '' }, { id: B.sel })); break;
       case 'b-site-ok': { const f = m.f; if (!String(f.address || '').trim()) { m.err = 'L’adresse est attendue.'; rendre(); break; } m.busy = true; m.err = null; rendre();
         const b = B.d.data.bureaux.find(x => x.id === m.id) || {};
+        if (m.sid) {
+          // Modifier un site (audit B 13) : seuls les champs changés ; une adresse changée perd sa place sur la carte (comme le panel).
+          const ch = {}; ['name', 'address', 'postal_code', 'city', 'building', 'floor', 'notes', 'country'].forEach(k => { if (String(f[k] == null ? '' : f[k]).trim() !== String(m.depart[k] == null ? '' : m.depart[k]).trim()) { ch[k] = String(f[k] == null ? '' : f[k]).trim(); } });
+          if (String(f.access_minutes) !== String(m.depart.access_minutes)) { ch.access_minutes = f.access_minutes === '' ? null : Number(f.access_minutes); }
+          if (String(f.route_id) !== String(m.depart.route_id)) { ch.route_id = f.route_id ? Number(f.route_id) : null; }
+          if (['address', 'postal_code', 'city', 'country'].some(k => k in ch)) { Object.assign(ch, f.place_id ? { place_id: f.place_id, street: f.street, street_number: f.street_number, latitude: f.latitude, longitude: f.longitude } : { place_id: '', latitude: null, longitude: null, street: '', street_number: '' }); }
+          if (!Object.keys(ch).length) { st.mo = null; rendre(); break; }
+          ecrireBureau('PATCH', '/' + m.id + '/sites/' + m.sid, ch, () => relireBureau('Site enregistré.')); break;
+        }
         ecrireBureau('POST', '/' + m.id + '/sites', { name: String(f.name || '').trim() || b.nom, address: String(f.address).trim(), postal_code: String(f.postal_code || '').trim(), city: String(f.city || '').trim(), building: String(f.building || '').trim(), floor: String(f.floor || '').trim(),
           country: f.country || 'BE', access_minutes: f.access_minutes === '' ? null : Number(f.access_minutes), route_id: f.route_id ? Number(f.route_id) : null, is_default: !b.sites, active: true,
           ...(f.place_id ? { place_id: f.place_id, street: f.street, street_number: f.street_number, latitude: f.latitude, longitude: f.longitude } : {}) },
@@ -1415,7 +1732,6 @@
         ecrireBureau('POST', '/' + B.sel + '/members/invite', { email: mail, locale: 'fr' }, () => { B.pdf = { texte: 'Invitation envoyée à ' + mail + '.' }; delete B.det[B.sel + '/invite']; delete B.det[B.sel + '/members']; rendre(); }); break; }
       case 'b-lien': ecrireBureau('POST', '/' + B.sel + '/invite', {}, () => { delete B.det[B.sel + '/invite']; rendre(); }); break;
       case 'b-lien-retirer': if (window.confirm('Retirer le lien d’invitation ? Les personnes déjà inscrites le restent.')) { ecrireBureau('DELETE', '/' + B.sel + '/invite', null, () => { delete B.det[B.sel + '/invite']; rendre(); }); } break;
-      case 'b-pdf': telechargerPdf(v); break;
       // L'assistant
       case 'w-ouvrir': B.w = nouvelAssistant({}); B.entre = true; rendre(); lireOptions().then(o => { if (B.w) { B.w.opt = o; rendre(); } }); break;
       case 'w-fermer': { const w = B.w, f = w.f; if ((f.name || f.contact_name || w.sites.some(x => x.address)) && !window.confirm('Abandonner ce bureau ? Ce qui est saisi sera perdu.')) { break; } B.w = null; st.geo = {}; rendre(); break; }
@@ -1436,6 +1752,7 @@
       case 't-point': { const p = tPoints(m).find(x => String(x.id) === String(m.f.point)); if (p) { m.arrets.push({ id: +p.id, name: p.name || '', address: p.address || '' }); m.f.point = ''; tApercu(); } break; }
       case 't-point-retirer': m.arrets.splice(+a.dataset.i, 1); tApercu(); break;
       case 't-apercu': tApercu(); break;
+      case 't-ordre': { const O = m.apercu && m.apercu.ordre; if (Array.isArray(O) && !m.assistant && O.length === m.arrets.length) { m.arrets = O.map(i => m.arrets[i]); m.f.optimiser = false; tApercu(); } break; }
       case 't-creer': tCreer(); break;
       case 'w-logo-retirer': B.w.logo = null; B.w.logoErr = null; rendre(); break;
       case 'geo-place': geoChoisir(a.dataset.cle, a.dataset.id); break;
@@ -1512,6 +1829,16 @@
       if (t.dataset.f === 'postcodes' && ev.type === 'input') { m.f.postcodes = t.value; tCodes(t.value); return; }
       if (t.dataset.f === 'optimiser' && ev.type === 'change') { m.f.optimiser = t.checked; tApercu(); return; }
     }
+    if (st.mo && t.dataset && /^b-/.test(st.mo.type)) {
+      const m = st.mo, d = t.dataset;
+      if (d.bcP !== undefined) { m.sel[d.bcP] = t.checked; rendre(); return; }
+      if (d.boP !== undefined) { m.items[d.boP] = Object.assign(m.items[d.boP] || { r: '' }, { on: t.checked }); rendre(); return; }
+      if (d.boR !== undefined) { (m.items[d.boR] = m.items[d.boR] || { on: true }).r = t.value; if (ev.type === 'change') { rendre(); } return; }
+      if (d.bbO !== undefined) { m.offres[d.bbO] = t.checked; return; }
+      if (d.carte !== undefined) { const r = m.rows[+d.carte]; if (r) { r[d.k] = d.k === 'code' ? t.value.toUpperCase() : t.value; } return; }
+      if (d.f === 'q' && (m.type === 'b-catalogue' || m.type === 'b-offre')) { m.f.q = t.value; rendre(); return; }
+      if (d.f === 'mode' && m.type === 'b-cartes' && ev.type === 'change') { m.f.mode = t.value; rendre(); return; }
+    }
     if (!t.dataset || !t.dataset.f) { return; }
     const val = t.type === 'checkbox' ? t.checked : t.value;
     const ou = t.dataset.ou;
@@ -1566,6 +1893,14 @@
       if (neuf || mode !== avant) { rendre(); charger(); } else { rendre(); }
       // Un client trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : Particuliers, sa fiche ouverte.
       if (mode === 'complet' && o.client && /^\d+$/.test(String(o.client))) { st.onglet = 'b2c'; lireFiche(st.p, +o.client); }
+      // Une entreprise (04/12/2026 ; le lien « compléter la fiche » de Factures) : {id, entreprise: true, completer: true} —
+      // Entreprises B2B, sa fiche ouverte ; `completer` ouvre « Données de base ».
+      else if (mode === 'complet' && o.client && typeof o.client === 'object' && o.client.entreprise && /^\d+$/.test(String(o.client.id))) {
+        const id = +o.client.id, E = st.e;
+        st.onglet = 'b2b'; memo('pcl-onglet:' + st.shop, 'b2b');
+        if (!E.d && !E.lecture) { lireEntreprises(); }
+        lireFiche(E, id).then(() => { if (o.client.completer && E.sel === id && E.fiche) { ouvrirBase(); } });
+      }
       return st.el;
     },
     relire() { if (st.el) { charger(true); } },

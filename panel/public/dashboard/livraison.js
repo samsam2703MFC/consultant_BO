@@ -42,6 +42,7 @@
   const ICO = {
     plus: 'M12 5v14M5 12h14', x: 'M18 6L6 18M6 6l12 12',
     imp: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
+    haut: 'M18 15l-6-6-6 6', bas: 'M6 9l6 6 6-6',
     g: 'M15 18l-6-6 6-6', d: 'M9 18l6-6-6-6',
   };
   // La palette des tournées : celle de l'assistant « Créer une tournée » (clients.js).
@@ -53,7 +54,7 @@
   const PAS = 50;
 
   const st = { shop: null, api: '../api/cockpit', el: null, page: 'tournees', aller: null, onCompte: null, date: null, D: null, err: null, lecture: false, n: 0,
-    sel: null, iti: {}, mo: null, msg: null, busy: false, q: '', fb: '', lim: PAS, geo: {} };
+    sel: null, iti: {}, opt: {}, ajout: { site: '', pos: '' }, mo: null, msg: null, busy: false, q: '', fb: '', lim: PAS, geo: {} };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le jeton TF Buddy du magasin (tfb-magasin.js) : les routes /panel/… de TF Buddy n'ouvrent qu'à lui. Le client commun
@@ -64,7 +65,7 @@
   /** Relit le jour choisi ; `frais` : après une écriture (les itinéraires calculés ne valent plus). */
   function charger(frais) {
     const n = ++st.n;
-    if (frais) { st.iti = {}; }
+    if (frais) { st.iti = {}; st.opt = {}; }
     st.lecture = true; rendre();
     return lire('/dashboard/livraison', { date: st.date }).then(d => { if (n === st.n) { st.D = d; st.err = null; compter(); } })
       .catch(e => { if (n === st.n) { st.err = e.message; } })
@@ -102,6 +103,8 @@
   const tourneeDuSite = sid => { const L = tourneesDuSite(sid); return L.find(t => t.actif) || L[0] || null; };
   const sitesSansTournee = () => st.D.sites.filter(s => !st.D.tournees.some(t => t.actif && t.sites.includes(s.id)));
   const horaireDuJour = t => t.horaires.find(h => h.jour === isoJour(st.date)) || null;
+  /** Les créneaux du jour regardé (un jour peut en avoir plusieurs, 04/12/2026) : « 11:30 – 12:30, 17:00 – 18:00 ». */
+  const creneauxDuJour = t => t.horaires.filter(h => h.jour === isoJour(st.date)).map(h => h.de + ' – ' + h.a).join(', ');
   const nomPersonne = x => [x.prenom, x.nom].filter(Boolean).join(' ') || x.societe || 'Client ' + x.id;
   const adresse = s => [s.adresse, [s.cp, s.ville].filter(Boolean).join(' ')].filter(x => String(x || '').trim()).join(', ');
   const qui = t => [t.vehicule, t.livreur].filter(Boolean).join(' · ');
@@ -134,7 +137,7 @@
       const hj = horaireDuJour(t), h0 = hj || t.horaires[0] || null;
       const creneau = !t.horaires.length ? (D.hub.ok && t.actif ? '<span class="ml-ko">horaires à donner</span>' : '<span class="ml-faible">—</span>')
         : !t.actif ? '<span class="ml-faible">—</span>' : t.ferme ? '<span class="ml-ko">fermée ce jour</span>' : !t.roule ? '<span class="ml-faible">ne roule pas ce jour</span>'
-        : hj ? esc(hj.de + ' – ' + hj.a) : '<span class="ml-ko">pas d’horaire ce jour</span>';
+        : hj ? esc(creneauxDuJour(t)) : '<span class="ml-ko">pas d’horaire ce jour</span>';
       const cmdT = !t.roule ? '<span class="ml-faible">—</span>' : t.max ? `<span class="${t.commandes > t.max ? 'ml-ko' : ''}">${nf(t.commandes)} / ${nf(t.max)}</span>` : nf(t.commandes);
       return `<tr class="row-link${st.sel === t.id ? ' is-sel' : ''}" data-act="t-ouvrir" data-id="${t.id}"><td><div class="nom"><i style="background:${esc(t.couleur)}"></i><div>${esc(t.nom)}<span class="sub">${esc(qui(t) || 'ni véhicule ni livreur')}</span></div></div></td>
         <td>${esc(t.depart || '—')}</td><td>${joursHtml(t.jours)}</td><td>${creneau}</td><td>${h0 && h0.limite ? esc(h0.limite + ' ' + avantTxt(h0.avant)) : '<span class="ml-faible">—</span>'}</td>
@@ -180,12 +183,29 @@
       : I && I.ok ? `<div class="ml-kv"><div>Distance<b>${nb(I.km, 'km', 1)}</b></div><div>Trajet<b>${I.minutes == null ? '—' : duree(I.minutes)}</b></div><div>${t.retour ? 'Retour' : 'Fin'}<b>${fin || '—'}</b></div><div>Coût<b>${I.cout == null ? '—' : fE(I.cout)}</b></div></div>
           ${I.attente ? `<p class="lv-aide">Dont ${duree(I.attente)} d’attente avant les créneaux.</p>` : ''}${I.complet === false ? '<p class="lv-aide">Des jours où la tournée roule n’ont pas encore d’horaire.</p>' : ''}`
       : `<p class="lv-aide">${etat ? esc(etat) + ' ' : ''}« Calculer l’itinéraire » : distance, trajet, heure de ${t.retour ? 'retour' : 'fin'} et coût, par TF Buddy (Google). Rien n’est enregistré.</p>`;
-    const A = arretsDe(t, I);
-    const arrets = A.length ? `<table><thead><tr><th></th><th>Site</th><th>Bureau</th><th class="num">Arrivée</th><th class="num">Commandes</th></tr></thead><tbody>${A.map((x, i) => {
-        const B = bureauxDuSite(x.s), n = commandesDuSite(t, x.s).length;
-        return `<tr><td class="ml-faible">${i + 1}</td><td>${esc(x.s.nom)}<span class="sub">${esc(adresse(x.s))}</span></td><td>${B.length ? B.map(b => esc(b.nom)).join('<br>') : '<span class="ml-faible">—</span>'}</td>
-          <td class="num">${x.a && x.a.arrivee ? `<span class="${x.a.retard ? 'ml-ko' : ''}">${esc(x.a.arrivee)}</span>` : '—'}</td><td class="num">${n ? nf(n) : '<span class="ml-faible">0</span>'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="lv-aide">Aucun arrêt.</p>';
-    const hor = t.horaires.length ? `<table><thead><tr><th>Jour</th><th>Créneau</th><th>Commander avant</th><th class="num">Commandes max.</th></tr></thead><tbody>${t.horaires.map(h => `<tr${hj && h.id === hj.id ? ' class="lv-jour"' : ''}><td>${JOURS[h.jour - 1]}</td><td>${esc(h.de + ' – ' + h.a)}</td><td>${esc(h.limite ? h.limite + ' ' + avantTxt(h.avant) : '—')}</td><td class="num">${h.max ? nf(h.max) : '—'}</td></tr>`).join('')}</tbody></table>`
+    const A = arretsDe(t, I), nA = t.sites.length, off = st.busy ? ' disabled' : '';
+    // Les arrêts se réordonnent, se retirent de cette tournée seulement, s'ajoutent à une position (04/12/2026, audit A,
+    // gênant 4) : chaque geste renvoie la tournée entière à TF Buddy (`wizard`), avec les arrêts lus. « commandes » : la fiche
+    // de production du bureau à ce site (ses commandes du jour, l'original de TF Buddy ; gênant 6).
+    const btnA = (act, i, ico, lib, non) => `<button type="button" class="btn btn--sm btn--icon" data-act="${act}" data-v="${i}" aria-label="${esc(lib)}" title="${esc(lib)}"${non || st.busy ? ' disabled' : ''}>${SVG(ICO[ico])}</button>`;
+    const arrets = A.length ? `<table class="lv-arrets"><thead><tr><th></th><th>Site</th><th>Bureau</th><th class="num">Arrivée</th><th class="num">Commandes</th><th></th></tr></thead><tbody>${A.map((x, i) => {
+        const B = bureauxDuSite(x.s), n = commandesDuSite(t, x.s).length, k = t.sites.indexOf(x.s.id);
+        const bur = B.length ? B.map(b => `${esc(b.nom)} <button type="button" class="linklike lv-doc" data-act="a-doc" data-b="${b.id}" data-s="${x.s.id}" title="La fiche de production du bureau : ses commandes du ${esc(court(st.date))}">commandes</button>`).join('<br>') : '<span class="ml-faible">—</span>';
+        return `<tr><td class="ml-faible">${i + 1}</td><td>${esc(x.s.nom)}<span class="sub">${esc(adresse(x.s))}</span></td><td>${bur}</td>
+          <td class="num">${x.a && x.a.arrivee ? `<span class="${x.a.retard ? 'ml-ko' : ''}">${esc(x.a.arrivee)}</span>` : '—'}</td><td class="num">${n ? nf(n) : '<span class="ml-faible">0</span>'}</td>
+          <td class="lv-a-act">${k < 0 ? '' : btnA('a-haut', k, 'haut', 'Monter ' + x.s.nom, k === 0) + btnA('a-bas', k, 'bas', 'Descendre ' + x.s.nom, k === nA - 1) + btnA('a-retirer', k, 'x', 'Retirer ' + x.s.nom + ' de cette tournée')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="lv-aide">Aucun arrêt.</p>';
+    const libres = st.D.sites.filter(s => s.actif && !t.sites.includes(s.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    const ajout = !t.actif ? '' : `<div class="lv-a-ajout"><label class="ml-champ"><select id="lv-a-site" aria-label="Site à ajouter"${off}><option value="">Ajouter un site existant…</option>${libres.map(s => `<option value="${s.id}"${String(st.ajout.site) === String(s.id) ? ' selected' : ''}>${esc(s.nom + (s.ville ? ' · ' + s.ville : ''))}</option>`).join('')}</select></label>
+        <label class="ml-champ"><select id="lv-a-pos" aria-label="Position"${off}><option value="">à la fin</option>${t.sites.map((x, i) => `<option value="${i}"${String(st.ajout.pos) === String(i) ? ' selected' : ''}>avant le ${i + 1}${i ? 'e' : 'er'} arrêt</option>`).join('')}</select></label>
+        <button type="button" class="btn btn--sm" data-act="a-ajouter"${st.ajout.site && !st.busy ? '' : ' disabled'}>Ajouter</button></div>`;
+    const O = st.opt[t.id + '|' + st.date] || null;
+    const optim = nA < 3 ? '' : !O ? `<p class="lv-aide"><button type="button" class="linklike" data-act="a-optimiser"${off}>Optimiser l’ordre</button> : TF Buddy (Google) cherche l’ordre le plus court ; rien n’est enregistré tant que vous ne l’appliquez pas.</p>`
+      : O.lecture ? '<p class="lv-aide">TF Buddy cherche l’ordre le plus court…</p>'
+      : O.err ? `<p class="lv-aide ml-ko">${esc(O.err)}</p>`
+      : !O.ordre ? '<p class="lv-aide">L’ordre actuel est déjà le plus court selon TF Buddy.</p>'
+      : `<div class="lv-opt"><p>Ordre proposé par TF Buddy : ${O.ordre.map((id, i) => esc((i + 1) + '. ' + ((sDe(id) || {}).nom || 'site ' + id))).join(' · ')}${O.km != null ? ` <span class="ml-faible">· ${nf(O.km, 1)} km${I && I.ok && I.km != null ? ' au lieu de ' + nf(I.km, 1) + ' km' : ''}${O.minutes != null ? ', ' + duree(O.minutes) + ' de trajet' : ''}</span>` : ''}</p>
+          <div class="acts"><button type="button" class="btn btn--sm btn--primary" data-act="a-appliquer"${off}>Appliquer cet ordre</button><button type="button" class="btn btn--sm btn--ghost" data-act="a-garder"${off}>Garder l’ordre actuel</button></div></div>`;
+    const hor = t.horaires.length ? `<table><thead><tr><th>Jour</th><th>Créneau</th><th>Commander avant</th><th class="num">Commandes max.</th></tr></thead><tbody>${t.horaires.map(h => `<tr${hj && h.jour === hj.jour ? ' class="lv-jour"' : ''}><td>${JOURS[h.jour - 1]}</td><td>${esc(h.de + ' – ' + h.a)}</td><td>${esc(h.limite ? h.limite + ' ' + avantTxt(h.avant) : '—')}</td><td class="num">${h.max ? nf(h.max) : '—'}</td></tr>`).join('')}</tbody></table>`
       : `<p class="lv-aide${st.D.hub.ok && t.actif ? ' ml-ko' : ''}">${st.D.hub.ok ? 'Aucun horaire : la tournée ne propose pas de créneau aux clients. « Modifier » pour les donner.' : 'Les horaires ne se lisent pas.'}</p>`;
     const zone = [t.codes || 'aucun code postal', [t.maxCommandes ? nf(t.maxCommandes) + ' commandes' : 'sans maximum de commandes', t.maxBureaux ? nf(t.maxBureaux) + ' bureaux au plus' : ''].filter(Boolean).join(', '),
       t.coutFixe || t.coutKm ? fE(t.coutFixe || 0) + ' + ' + fE(t.coutKm || 0) + ' le km' : 'sans coût'].join(' · ');
@@ -194,7 +214,7 @@
       <div class="acts"><button type="button" class="btn" data-act="t-modifier" data-id="${t.id}">Modifier</button><button type="button" class="btn${I && I.lecture ? ' is-busy' : ''}" data-act="t-iti" data-id="${t.id}"${t.sites.length && !(I && I.lecture) ? '' : ' disabled'}>${I && I.ok ? 'Recalculer' : 'Calculer l’itinéraire'}</button>
         <button type="button" class="btn" data-act="t-feuille" data-id="${t.id}">${SVG(ICO.imp)}Feuille de route</button></div>
       <div><h4>${esc(jourT)}</h4>${iti}</div>
-      <div><h4>Les arrêts, dans l’ordre</h4>${arrets}</div>
+      ${st.msg ? message() : ''}<div><h4>Les arrêts, dans l’ordre</h4>${arrets}${ajout}${optim}</div>
       <div><h4>Horaires</h4>${hor}</div>
       <div class="ligne"><h4>Zone et limites</h4>${esc(zone)}</div></aside>`;
   }
@@ -212,18 +232,38 @@
       .then(d => { st.iti[k] = d.ok ? Object.assign({ ok: true }, d.itineraire) : { err: d.texte || d.motif || 'L’itinéraire ne se calcule pas.' }; })
       .catch(e => { st.iti[k] = { err: e.message }; }).finally(rendre);
   }
-  /** « Modifier » : tous les réglages de la tournée dans TF Buddy, ses horaires jour par jour. */
+  /** « Optimiser l'ordre » : l'ordre le plus court selon TF Buddy (preview optimize=1), sans rien enregistrer. */
+  function optimiser(id) {
+    const k = id + '|' + st.date;
+    st.opt[k] = { lecture: true }; rendre();
+    envoyer('/dashboard/livraison/itineraire', { tournee: id, date: st.date, optimiser: 1 })
+      .then(d => { st.opt[k] = d.ok ? { ok: true, ordre: d.ordre || null, avant: d.avant || [], km: d.itineraire.km, minutes: d.itineraire.minutes } : { err: d.texte || d.motif || 'L’ordre ne se calcule pas.' }; })
+      .catch(e => { st.opt[k] = { err: e.message }; }).finally(rendre);
+  }
+  /** Les arrêts d'une tournée dans un nouvel ordre : un seul envoi, avec les arrêts lus (TF Buddy a changé : la page se relit). */
+  function ecrireArrets(t, ordre, texte) {
+    st.ajout = { site: '', pos: '' };
+    return ecrire('arrets', { tournee: t.id, avant: t.sites.slice(), ordre }, texte);
+  }
+  /** « commandes » d'un bureau : sa fiche de production du jour, l'original de TF Buddy, dans l'aperçu commun. */
+  function ficheBureau(t, b, s) {
+    if (!window.DashDoc) { return; }
+    window.DashDoc.ouvrir({ url: st.api + '/dashboard/preparation/document?' + new URLSearchParams({ shop: st.shop, date: st.date, type: 'bureau-commandes', tournee: t.id, bureau: b, site: s }).toString(),
+      entetes: C.entetes, titre: 'Commandes du bureau · ' + ((bDe(b) || {}).nom || 'bureau ' + b), original: true, err: m => { st.msg = { err: m }; rendre(); } });
+  }
+  /** « Modifier » : tous les réglages de la tournée dans TF Buddy, ses horaires jour par jour (plusieurs créneaux par jour). */
   function ouvrirModifier(t) {
     const H = {};
     for (let j = 1; j <= 7; j++) {
-      const h = t.horaires.find(x => x.jour === j);
-      H[j] = h ? { de: h.de, a: h.a, lim: h.limite, avant: String(h.avant), cap: h.max == null ? '' : String(h.max) } : { de: '', a: '', lim: '', avant: '1', cap: '' };
+      const L = t.horaires.filter(x => x.jour === j).map(h => ({ id: h.id, de: h.de, a: h.a, lim: h.limite, avant: String(h.avant), cap: h.max == null ? '' : String(h.max) }));
+      H[j] = L.length ? L : [creneauVide()];
     }
     const txt = v => v == null ? '' : String(v);
     ouvrir('tournee', { name: t.nom, short_name: t.court, start_time: t.depart, color: t.couleur, vehicle: t.vehicule, driver: t.livreur, depot_address: t.depot, return_to_depot: t.retour, active: t.actif,
       postcodes: t.codes, max_orders: txt(t.maxCommandes), max_offices: txt(t.maxBureaux), base_cost: t.coutFixe ? txt(t.coutFixe).replace('.', ',') : '', cost_per_km: t.coutKm ? txt(t.coutKm).replace('.', ',') : '' },
       { id: t.id, jours: t.jours.slice(), h: H });
   }
+  const creneauVide = () => ({ id: 0, de: '', a: '', lim: '', avant: '1', cap: '' });
   function validerTournee(m) {
     const f = m.f;
     if (!String(f.name || '').trim()) { return 'Le nom de la tournée est attendu.'; }
@@ -231,11 +271,16 @@
     if (!m.jours.length) { return 'Cochez au moins un jour où la tournée roule.'; }
     if (st.D.hub.ok) {
       for (const j of m.jours) {
-        const H = m.h[j];
-        if (!H.de && !H.a && !H.lim) { continue; }
-        if (!heureOk(H.de) || !heureOk(H.a) || !heureOk(H.lim)) { return JOURS[j - 1] + ' : le créneau (de, à) et l’heure limite de commande, ou rien.'; }
-        if (H.de >= H.a) { return JOURS[j - 1] + ' : le début du créneau doit précéder sa fin.'; }
-        if (H.cap && !/^\d+$/.test(String(H.cap).trim())) { return JOURS[j - 1] + ' : un nombre entier de commandes au plus.'; }
+        const P = [];
+        for (const H of m.h[j]) {
+          if (!H.de && !H.a && !H.lim) { continue; }
+          if (!heureOk(H.de) || !heureOk(H.a) || !heureOk(H.lim)) { return JOURS[j - 1] + ' : le créneau (de, à) et l’heure limite de commande, ou rien.'; }
+          if (H.de >= H.a) { return JOURS[j - 1] + ' : le début du créneau doit précéder sa fin.'; }
+          if (H.cap && !/^\d+$/.test(String(H.cap).trim())) { return JOURS[j - 1] + ' : un nombre entier de commandes au plus.'; }
+          P.push(H);
+        }
+        P.sort((x, y) => x.de < y.de ? -1 : 1);
+        for (let i = 1; i < P.length; i++) { if (P[i].de < P[i - 1].a) { return JOURS[j - 1] + ' : deux créneaux se chevauchent (' + P[i - 1].de + '–' + P[i - 1].a + ' et ' + P[i].de + '–' + P[i].a + ').'; } }
       }
     }
     for (const [k, l] of [['max_orders', 'le nombre de commandes'], ['max_offices', 'le nombre de bureaux']]) { const v = String(f[k] || '').trim(); if (v && !(/^\d+$/.test(v) && +v >= 1)) { return 'Un nombre entier, 1 ou plus, pour ' + l + '.'; } }
@@ -244,12 +289,15 @@
   }
   function fenTournee(m) {
     const f = m.f, t = tDe(m.id);
-    const lig = JOURS.map((l, i) => { const j = i + 1, on = m.jours.includes(j), H = m.h[j], off = on && st.D.hub.ok ? '' : ' disabled';
-      return `<tr class="${on ? '' : 'is-off'}"><td>${l}</td><td><input type="checkbox" id="lv-h-${j}-on" data-hj="${j}" data-k="on"${on ? ' checked' : ''} aria-label="${l} : la tournée roule"></td>
-        <td><input type="time" id="lv-h-${j}-de" data-hj="${j}" data-k="de" value="${esc(H.de)}"${off}></td><td><input type="time" id="lv-h-${j}-a" data-hj="${j}" data-k="a" value="${esc(H.a)}"${off}></td>
-        <td><input type="time" id="lv-h-${j}-lim" data-hj="${j}" data-k="lim" value="${esc(H.lim)}"${off}></td>
-        <td><select id="lv-h-${j}-avant" data-hj="${j}" data-k="avant"${off}>${AVANT.map(([v, x]) => `<option value="${v}"${String(H.avant) === v ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
-        <td><input type="number" min="1" id="lv-h-${j}-cap" data-hj="${j}" data-k="cap" value="${esc(H.cap)}" placeholder="—"${off}></td></tr>`; }).join('');
+    // Un jour peut avoir plusieurs créneaux (04/12/2026, audit A, bloquant 3) : une ligne par créneau, « + créneau » en ajoute un.
+    const lig = JOURS.map((l, i) => { const j = i + 1, on = m.jours.includes(j), off = on && st.D.hub.ok ? '' : ' disabled';
+      return m.h[j].map((H, n) => { const d = `data-hj="${j}" data-hi="${n}"`, idp = `lv-h-${j}-${n}-`;
+        return `<tr class="${on ? '' : 'is-off'}${n ? ' lv-h-plus' : ''}"><td>${n ? '' : l}</td><td>${n ? '' : `<input type="checkbox" id="lv-h-${j}-on" data-hj="${j}" data-k="on"${on ? ' checked' : ''} aria-label="${l} : la tournée roule">`}</td>
+        <td><input type="time" id="${idp}de" ${d} data-k="de" value="${esc(H.de)}"${off} aria-label="${l}, créneau ${n + 1} : de"></td><td><input type="time" id="${idp}a" ${d} data-k="a" value="${esc(H.a)}"${off} aria-label="${l}, créneau ${n + 1} : à"></td>
+        <td><input type="time" id="${idp}lim" ${d} data-k="lim" value="${esc(H.lim)}"${off} aria-label="${l}, créneau ${n + 1} : commander avant"></td>
+        <td><select id="${idp}avant" ${d} data-k="avant"${off}>${AVANT.map(([v, x]) => `<option value="${v}"${String(H.avant) === v ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
+        <td><input type="number" min="1" id="${idp}cap" ${d} data-k="cap" value="${esc(H.cap)}" placeholder="—"${off}></td>
+        <td>${!on || !st.D.hub.ok ? '' : n ? `<button type="button" class="linklike" data-act="h-moins" data-v="${j}|${n}">retirer</button>` : m.h[j].length < 6 ? `<button type="button" class="linklike" data-act="h-plus" data-v="${j}">+ créneau</button>` : ''}</td></tr>`; }).join(''); }).join('');
     const corps = `<div class="lv-form2">${champ('name', 'Nom de la tournée', { requis: true, max: 160 })}${champ('short_name', 'Nom court', { aide: 'sur la feuille de route', max: 40 })}
         ${champ('start_time', 'Départ du magasin', { requis: true, type: 'time' })}
         <div class="lv-champ"><span>Couleur</span><span class="lv-coul">${COULEURS.concat(COULEURS.includes(f.color) ? [] : [f.color]).map(c => `<button type="button" class="${f.color === c ? 'is-on' : ''}" style="background:${esc(c)}" data-act="couleur" data-v="${esc(c)}" aria-label="Couleur ${esc(c)}"></button>`).join('')}</span></div>
@@ -258,7 +306,7 @@
         ${champ('return_to_depot', 'Retour au magasin en fin de tournée', { type: 'case' })}${champ('active', 'Active : proposée aux clients du webshop', { type: 'case' })}</div>
       <div class="lv-h">Jours et horaires</div>
       ${st.D.hub.ok ? '' : '<p class="lv-aide ml-ko">Les horaires ne se lisent pas : seuls les jours changent ici.</p>'}
-      <div class="table-scroll"><table class="lv-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Le</th><th>Commandes max.</th></tr></thead><tbody>${lig}</tbody></table></div>
+      <div class="table-scroll"><table class="lv-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Le</th><th>Commandes max.</th><th></th></tr></thead><tbody>${lig}</tbody></table></div>
       ${m.jours.length > 1 && st.D.hub.ok ? `<p class="lv-aide"><button type="button" class="linklike" data-act="recopier">Recopier ${JOURS[Math.min.apply(null, m.jours) - 1].toLowerCase()} sur les jours cochés</button> · un jour sans heure reste sans horaire.</p>` : ''}
       <div class="lv-h">Zone, limites et coûts</div>
       <div class="lv-form2">${champ('postcodes', 'Codes postaux desservis', { plein: true, aide: '6000, 6040, 6041' })}
@@ -274,13 +322,14 @@
       depot_address: f.depot_address, return_to_depot: !!f.return_to_depot, active: !!f.active, postcodes: f.postcodes, max_orders: String(f.max_orders || '').trim(), max_offices: String(f.max_offices || '').trim(),
       base_cost: String(f.base_cost || '').trim(), cost_per_km: String(f.cost_per_km || '').trim() };
     const corps = { id: m.id, tournee };
-    if (st.D.hub.ok) { corps.horaires = tournee.weekdays.map(j => { const H = m.h[j]; return { weekday: j, start_time: H.de, end_time: H.a, cutoff_time: H.lim, cutoff_days_before: H.avant, capacity: String(H.cap || '').trim() }; }); }
+    // Chaque créneau part avec son numéro (s'il en a un) : TF Buddy le modifie au lieu d'en créer un autre.
+    if (st.D.hub.ok) { corps.horaires = [].concat.apply([], tournee.weekdays.map(j => m.h[j].map(H => Object.assign(H.id ? { id: H.id } : {}, { weekday: j, start_time: H.de, end_time: H.a, cutoff_time: H.lim, cutoff_days_before: H.avant, capacity: String(H.cap || '').trim() })))); }
     ecrireMo('tournee', corps, 'Tournée « ' + tournee.name + ' » enregistrée dans TF Buddy.');
   }
   /** Une fermeture : un jour où une tournée (ou toutes) ne roule pas. */
   function fenFermeture(m) {
     const T = [['', 'Toutes les tournées']].concat(st.D.tournees.map(t => [t.id, t.nom + (t.actif ? '' : ' (inactive)')]));
-    const corps = `<div class="lv-form2">${champ('date', 'Date', { requis: true, type: 'date' })}${champ('tournee', 'Tournée', { choix: T })}${champ('type', 'Raison', { choix: FERMETURES })}${champ('raison', 'Précision', { aide: 'Noël, entretien du véhicule…', max: 500 })}</div>
+    const corps = `<div class="lv-form2">${champ('date', 'Date', { requis: true, type: 'date' })}${champ('tournee', 'Tournée', { choix: T })}${champ('type', 'Type', { choix: FERMETURES })}${champ('raison', 'Raison', { requis: true, aide: 'Noël, entretien du véhicule…', max: 500 })}</div>
       <p class="lv-aide">Ce jour-là, la tournée ne roule pas et le webshop ne le propose pas. TF Buddy refuse une fermeture si des commandes sont déjà affectées à la tournée ce jour-là.</p>`;
     const retirer = m.id ? `<button type="button" class="btn btn--ghost lv-danger" data-act="f-effacer"${m.busy ? ' disabled' : ''}>Retirer la fermeture</button>` : '';
     return fenetre(m.id ? 'La fermeture' : 'Ajouter une fermeture', corps, pied(m.id ? 'Enregistrer' : 'Ajouter', 'f-ok', retirer));
@@ -314,7 +363,7 @@
       return `<tr><td>${i + 1}</td><td>${esc(x.s.nom)}<span class="sub">${esc(adresse(x.s))}${x.s.acces ? ' · ' + nf(x.s.acces) + ' min sur place' : ''}</span></td><td>${B.map(b => esc(b.nom)).join('<br>') || '—'}</td>
         <td class="num">${x.a && x.a.arrivee ? esc(x.a.arrivee) : ''}</td><td>${cmd || '—'}</td></tr>`;
     }).join('');
-    const tete = [`Départ ${esc(t.depart || '—')}`, hj ? `créneau ${esc(hj.de)} – ${esc(hj.a)}` : '', esc(qui(t)), I && I.ok && I.km != null ? nf(I.km, 1) + ' km' : ''].filter(Boolean).join(' · ');
+    const tete = [`Départ ${esc(t.depart || '—')}`, hj ? `${creneauxDuJour(t).includes(',') ? 'créneaux' : 'créneau'} ${esc(creneauxDuJour(t))}` : '', esc(qui(t)), I && I.ok && I.km != null ? nf(I.km, 1) + ' km' : ''].filter(Boolean).join(' · ');
     return `<section><h2><i style="background:${esc(t.couleur)}"></i>${esc(t.nom)}</h2><p>${tete}</p>${lignes ? `<table><thead><tr><th>#</th><th>Site</th><th>Bureau</th><th class="num">Arrivée</th><th>Commandes</th></tr></thead><tbody>${lignes}</tbody></table>` : '<p>Aucun arrêt.</p>'}</section>`;
   }
   const jourLong = () => { const d = dt(st.date); return JL[d.getDay()][0].toUpperCase() + JL[d.getDay()].slice(1) + ' ' + st.date.slice(8, 10) + '/' + st.date.slice(5, 7) + '/' + st.date.slice(0, 4); };
@@ -342,7 +391,17 @@
       ${champ('cp', 'Code postal', { max: 20 })}${champ('ville', 'Ville', { max: 200 })}</div>`;
   /** Un site existant : sa fenêtre (sa tournée se change dans la liste). */
   function fenSite(m) {
-    const corps = `${champsSite()}<p class="lv-aide">Sa tournée se change dans la liste ; ses bureaux, dans Livraison › Bureaux.</p>`;
+    // Le client du site et son bureau (04/12/2026, audit A, gênant 9) : le client se cherche parmi ceux du magasin ; le
+    // bureau se pose s'il n'y en a pas, il ne se change pas ensuite (comme au panel TF Buddy).
+    const f = m.f, q = String(f.q || '').trim().toLowerCase(), clients = st.D.clients || [];
+    const choisi = f.client ? clients.find(c => c.id === +f.client) || { id: +f.client, nom: 'Client n° ' + f.client } : null;
+    const L = !choisi && q.length >= 2 ? clients.filter(c => [c.nom, c.email, c.tel].join(' ').toLowerCase().includes(q)).slice(0, 8) : [];
+    const cli = choisi ? `<div class="lv-champ plein"><span>Client du site</span><div class="lv-choisi">${esc(choisi.nom)} <button type="button" class="linklike" data-act="s-client-changer">changer</button> · <button type="button" class="linklike" data-act="s-client-retirer">retirer</button></div></div>`
+      : `${champ('q', 'Client du site', { plein: true, aide: 'Nom, e-mail ou téléphone (facultatif)', type: 'search' })}<div class="lv-geo plein">${L.map(c => `<button type="button" data-act="s-client" data-v="${c.id}">${esc(c.nom)}</button>`).join('')}${q.length >= 2 && !L.length ? '<span class="lv-geo-etat">aucun client ne correspond</span>' : ''}</div>`;
+    const bp = m.bureauPropre ? bDe(m.bureauPropre) : null;
+    const bur = m.bureauPropre ? `<div class="lv-champ plein"><span>Bureau du site</span><div class="lv-choisi">${esc(bp ? bp.nom : 'Bureau ' + m.bureauPropre)} <span class="ml-faible">· ne se change pas ici</span></div></div>`
+      : champ('bureau', 'Bureau du site', { plein: true, choix: [['', 'Aucun']].concat(st.D.bureaux.map(b => [b.id, b.nom])) });
+    const corps = `${champsSite()}<div class="lv-form2 lv-suite">${cli}${bur}</div><p class="lv-aide">Sa tournée se change dans la liste ; les autres bureaux livrés ici, dans Livraison › Bureaux.</p>`;
     const retirer = `<button type="button" class="btn btn--ghost lv-danger" data-act="s-effacer"${m.busy ? ' disabled' : ''}>Retirer le site</button>`;
     return fenetre('Le site de livraison', corps, pied('Enregistrer', 's-ok', retirer));
   }
@@ -586,7 +645,8 @@
     if (!D && !st.err) { corps = '<div class="lv-vide card">Lecture des tournées dans TF Buddy…</div>'; }
     else if (!D || !D.ok) { corps = refus(); }
     else { corps = st.page === 'sites' ? pageSites() : st.page === 'bureaux' ? pageBureaux() : st.page === 'membres' ? pageMembres() : pageTournees(); }
-    zone.innerHTML = `<div class="ml">${st.lecture ? '<div class="lv-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
+    const dansTiroir = st.page === 'tournees' && st.sel && D && D.ok && tDe(st.sel);   // le tiroir dit lui-même le message
+    zone.innerHTML = `<div class="ml">${st.lecture ? '<div class="lv-fil" aria-hidden="true"></div>' : ''}${dansTiroir ? '' : message()}${corps}</div>${fenCourante()}`;
     const tir2 = zone.querySelector(TIR); if (tir2 && haut != null) { tir2.scrollTop = haut; }
     if (id) { const i = zone.querySelector('#' + id); if (i) { i.focus(); if (pos != null && i.setSelectionRange) { try { i.setSelectionRange(pos, pos); } catch (e) { /* champ sans curseur */ } } } }
   }
@@ -613,24 +673,56 @@
       case 'relire': charger(true); break;
       case 'tfb-connecter': C.connecter(() => charger(true)); break;
       case 'aller-commandes': if (st.aller) { st.aller('commandes'); } break;
-      case 'jour': st.date = +v === 0 ? AUJ() : plus(st.date, +v); st.sel = null; charger(); break;
+      case 'jour': st.date = +v === 0 ? AUJ() : plus(st.date, +v); st.sel = null; st.ajout = { site: '', pos: '' }; charger(); break;
       case 'plan': {
         const T = st.D.tournees.filter(t => t.roule);
         imprimer('Plan des tournées · ' + jourLong(), `<h1>Les tournées du ${esc(jourLong())}</h1><p>${nf(T.length)} ${pl(T.length, 'tournée', 'tournées')} · imprimé le ${esc(court(AUJ(), true))}</p>${T.map(feuilleHtml).join('')}`);
         break; }
       case 't-nouvelle': nouvelleTournee(); break;
       case 't-ouvrir': ouvrirTournee(id); break;
-      case 't-fermer': case 't-fermer-fond': st.sel = null; rendre(); break;
+      case 't-fermer': case 't-fermer-fond': st.sel = null; st.ajout = { site: '', pos: '' }; rendre(); break;
       case 't-iti': itineraire(id, true); break;
+      case 'a-haut': case 'a-bas': case 'a-retirer': {
+        const t = tDe(st.sel), k = +v;
+        if (!t || st.busy) { break; }
+        const L = t.sites.slice(), s = sDe(L[k]), nom = s ? s.nom : 'le site';
+        if (act === 'a-retirer') {
+          if (!window.confirm('Retirer « ' + nom + ' » de la tournée « ' + t.nom + ' » ? Le site reste dans TF Buddy, et dans ses autres tournées.')) { break; }
+          L.splice(k, 1); ecrireArrets(t, L, '« ' + nom + ' » retiré de la tournée « ' + t.nom + ' ».'); break;
+        }
+        const k2 = act === 'a-haut' ? k - 1 : k + 1;
+        if (k2 < 0 || k2 >= L.length) { break; }
+        [L[k], L[k2]] = [L[k2], L[k]];
+        ecrireArrets(t, L, '« ' + nom + ' » est maintenant le ' + (k2 + 1) + (k2 ? 'e' : 'er') + ' arrêt.'); break; }
+      case 'a-ajouter': {
+        const t = tDe(st.sel), sid = +st.ajout.site, s = sDe(sid);
+        if (!t || !s || st.busy) { break; }
+        const L = t.sites.slice(), pos = st.ajout.pos === '' ? L.length : Math.min(L.length, +st.ajout.pos);
+        L.splice(pos, 0, sid);
+        ecrireArrets(t, L, '« ' + s.nom + ' » ajouté à la tournée « ' + t.nom + ' », ' + (pos + 1) + (pos ? 'e' : 'er') + ' arrêt.'); break; }
+      case 'a-optimiser': if (st.sel) { optimiser(st.sel); } break;
+      case 'a-garder': delete st.opt[st.sel + '|' + st.date]; rendre(); break;
+      case 'a-appliquer': {
+        const t = tDe(st.sel), O = st.opt[st.sel + '|' + st.date];
+        if (!t || !O || !O.ordre) { break; }
+        if (String(O.avant) !== String(t.sites)) { st.msg = { err: 'Les arrêts ont changé depuis le calcul : optimisez à nouveau.' }; delete st.opt[st.sel + '|' + st.date]; rendre(); break; }
+        ecrireArrets(t, O.ordre, 'L’ordre proposé par TF Buddy est appliqué à la tournée « ' + t.nom + ' ».'); break; }
+      case 'a-doc': { const t = tDe(st.sel); if (t) { ficheBureau(t, +a.dataset.b, +a.dataset.s); } break; }
       case 't-feuille': { const t = tDe(id); if (t) { imprimer('Feuille de route · ' + t.nom, `<h1>Feuille de route · ${esc(jourLong())}</h1>${feuilleHtml(t)}`); } break; }
       case 't-modifier': { const t = tDe(id); if (t) { ouvrirModifier(t); } break; }
       case 'couleur': m.f.color = v; rendre(); break;
-      case 'recopier': { const j0 = Math.min.apply(null, m.jours), H0 = m.h[j0]; m.jours.forEach(j => { if (j !== j0) { Object.assign(m.h[j], { de: H0.de, a: H0.a, lim: H0.lim, avant: H0.avant, cap: H0.cap }); } }); rendre(); break; }
+      case 'recopier': { const j0 = Math.min.apply(null, m.jours), H0 = m.h[j0];
+        // Les créneaux du premier jour, recopiés ; chaque jour garde les numéros de ses créneaux, dans l'ordre (modifiés, pas recréés).
+        m.jours.forEach(j => { if (j !== j0) { const ids = m.h[j].map(x => x.id).filter(Boolean); m.h[j] = H0.map((x, n) => Object.assign({}, x, { id: ids[n] || 0 })); } }); rendre(); break; }
+      case 'h-plus': if (m.h[+v].length < 6) { m.h[+v].push(creneauVide()); rendre(); } break;
+      case 'h-moins': { const [j, n] = String(v).split('|').map(Number); m.h[j].splice(n, 1); if (!m.h[j].length) { m.h[j].push(creneauVide()); } rendre(); break; }
       case 'tournee-ok': enregistrerTournee(); break;
       case 't-effacer': { const t = tDe(m.id); if (t && window.confirm('Retirer la tournée « ' + t.nom + ' » de TF Buddy ? Ses sites restent, sans cette tournée.')) { st.sel = null; ecrireMo('tournee-effacer', { id: m.id }, 'Tournée « ' + t.nom + ' » retirée de TF Buddy.'); } break; }
       case 'f-ajouter': ouvrir('fermeture', { date: st.date >= AUJ() ? st.date : AUJ(), tournee: st.sel || '', type: 'holiday', raison: '' }); break;
       case 'f-ouvrir': { const f = st.D.fermetures.find(x => x.id === id); if (f) { ouvrir('fermeture', { date: f.date, tournee: f.tournee || '', type: f.type, raison: f.raison }, { id: f.id }); } break; }
       case 'f-ok': { const f = m.f; if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) { m.err = 'La date de la fermeture est attendue.'; rendre(); break; }
+        // La raison est obligatoire, comme au panel TF Buddy (04/12/2026, audit A, gênant 10).
+        if (!String(f.raison || '').trim()) { m.err = 'La raison de la fermeture est attendue.'; rendre(); break; }
         ecrireMo('fermeture', { id: m.id || 0, date: f.date, tournee: +f.tournee || 0, type: f.type, raison: f.raison }, 'Fermeture du ' + court(f.date, true) + ' enregistrée dans TF Buddy.'); break; }
       case 'f-effacer': if (window.confirm('Retirer cette fermeture ? La tournée roulera ce jour-là.')) { ecrireMo('fermeture-effacer', { id: m.id }, 'Fermeture retirée de TF Buddy.'); } break;
       case 's-nouveau': ouvrir('site-ass', { nom: '', adresse: '', cp: '', ville: '', acces: '', bureau: '', tournee: '', placeId: '', lat: null, lng: null }, { etape: 0, entre: true }); break;
@@ -640,13 +732,16 @@
       case 'sa-tournee': m.f.tournee = v || ''; m.ok = null; m.err = null; rendre(); break;
       case 'sa-tournee-nouvelle': saNouvelleTournee(); break;
       case 'sa-creer': { m.etape = 1; const e = saValide(m); m.etape = 2; if (e) { m.err = e; rendre(); break; } saCreer(); break; }
-      case 's-ouvrir': { const s = sDe(id); if (s) { ouvrir('site', { nom: s.nom, adresse: s.adresse, cp: s.cp, ville: s.ville, acces: s.acces == null ? '' : String(s.acces), placeId: '', lat: s.lat, lng: s.lng }, { id: s.id }); } break; }
+      case 's-ouvrir': { const s = sDe(id); if (s) { ouvrir('site', { nom: s.nom, adresse: s.adresse, cp: s.cp, ville: s.ville, acces: s.acces == null ? '' : String(s.acces), placeId: '', lat: s.lat, lng: s.lng, client: s.client || '', q: '', bureau: '' }, { id: s.id, bureauPropre: s.bureauPropre || null }); } break; }
+      case 's-client': m.f.client = v; m.f.q = ''; rendre(); break;
+      case 's-client-changer': m.f.client = ''; rendre(); break;
+      case 's-client-retirer': m.f.client = ''; m.f.q = ''; rendre(); break;
       case 'geo': geoChoisir(v); break;
       case 's-ok': { const f = m.f;
         if (!String(f.nom || '').trim()) { m.err = 'Le nom du site est attendu.'; rendre(); break; }
         if (!String(f.adresse || '').trim()) { m.err = 'L’adresse du site est attendue.'; rendre(); break; }
         if (String(f.acces || '').trim() && !/^\d+$/.test(String(f.acces).trim())) { m.err = 'Le temps sur place : un nombre de minutes.'; rendre(); break; }
-        ecrireMo('site', { id: m.id || 0, nom: String(f.nom).trim(), adresse: String(f.adresse).trim(), cp: f.cp, ville: f.ville, acces: String(f.acces || '').trim(), placeId: f.placeId, lat: f.lat, lng: f.lng, bureau: +f.bureau || 0 },
+        ecrireMo('site', { id: m.id || 0, nom: String(f.nom).trim(), adresse: String(f.adresse).trim(), cp: f.cp, ville: f.ville, acces: String(f.acces || '').trim(), placeId: f.placeId, lat: f.lat, lng: f.lng, bureau: +f.bureau || 0, client: +f.client || 0 },
           'Site « ' + String(f.nom).trim() + ' » enregistré dans TF Buddy.'); break; }
       case 's-effacer': { const s = sDe(m.id); if (s && window.confirm('Retirer le site « ' + s.nom + ' » de TF Buddy ? Il quitte ses tournées ; ses bureaux n’ont plus ce point de livraison.')) { ecrireMo('site-effacer', { id: m.id }, 'Site « ' + s.nom + ' » retiré de TF Buddy.'); } break; }
       case 'b-ajouter': if (window.DashClients && window.DashClients.ajouterBureau) { window.DashClients.ajouterBureau(); } break;
@@ -670,6 +765,7 @@
     if (t.id === 'lv-date' && ev.type === 'change') { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { st.date = t.value; st.sel = null; charger(); } return; }
     if (t.id === 'lv-q') { st.q = t.value; st.lim = PAS; rendre(); return; }
     if (t.id === 'lv-fb' && ev.type === 'change') { st.fb = t.value; st.lim = PAS; rendre(); return; }
+    if ((t.id === 'lv-a-site' || t.id === 'lv-a-pos') && ev.type === 'change') { st.ajout[t.id === 'lv-a-site' ? 'site' : 'pos'] = t.value; rendre(); return; }
     if (t.dataset && t.dataset.actChange && ev.type === 'change') {
       const val = +t.value, id = +t.dataset.id;
       if (t.dataset.actChange === 'site-tournee') { const s = sDe(id), T = tDe(val); ecrire('site-tournee', { site: id, tournee: val }, s ? (val ? '« ' + s.nom + ' » passe dans la tournée « ' + (T ? T.nom : val) + ' ».' : '« ' + s.nom + ' » n’est plus dans aucune tournée.') : null); }
@@ -681,7 +777,7 @@
     if (t.dataset.hj) {
       const j = +t.dataset.hj;
       if (t.dataset.k === 'on') { m.jours = t.checked ? m.jours.concat(j) : m.jours.filter(x => x !== j); rendre(); return; }
-      m.h[j][t.dataset.k] = t.value; return;
+      m.h[j][+t.dataset.hi || 0][t.dataset.k] = t.value; return;
     }
     if (!t.dataset.f) { return; }
     const k = t.dataset.f, val = t.type === 'checkbox' ? t.checked : t.value;
@@ -689,7 +785,7 @@
     if ((m.type === 'site' || m.type === 'site-ass') && k === 'adresse' && ev.type === 'input') { geoChercher(val); }
     if (m.type === 'site-ass' && k === 'tournee' && ev.type === 'change') { m.ok = null; m.err = null; rendre(); }
     if ((m.type === 'membre' && k === 'ajBureau') || (m.type === 'membre-ajout' && k === 'bureau')) { if (ev.type === 'change') { if (k === 'ajBureau') { m.f.ajDep = ''; } else { m.f.dep = ''; } rendre(); } }
-    if (m.type === 'membre-ajout' && k === 'q' && ev.type === 'input') { rendre(); }
+    if ((m.type === 'membre-ajout' || m.type === 'site') && k === 'q' && ev.type === 'input') { rendre(); }
   }
   // Échap ferme la fenêtre, puis le tiroir (pas quand une fenêtre ou l'assistant de tournée du module Clients est ouvert :
   // ils ont leur Échap ; ni l'assistant « Nouveau site » passé sa première étape : la croix le ferme).

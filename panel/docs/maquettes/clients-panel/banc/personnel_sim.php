@@ -9,6 +9,11 @@ declare(strict_types=1);
  * seulement qu'il est arrivé, sur 4 chiffres).
  * Les postes portent un secteur ; les produits du banc (produits-gosselies.json) reçoivent le secteur de leur catégorie,
  * pour que la carte de Mon équipe se calcule.
+ * Le téléphone, le PIN et les notes (04/12/2026, reprise de l'audit E) : `phone_e164` comme TF Buddy (vide pour un numéro
+ * qu'il n'a pas reconnu : Noah Peeters, Léa Renard), `pin_set` ; `PATCH /employees/{id}` {pin} ou {phone, phone_country}
+ * (le compte du magasin) recalcule `phone_e164` ; le planning des 14 derniers jours (`/shops/3/schedule?date=`, services
+ * FICTIFS), les notes (`/employees/{id}/evaluations`, `evaluation-summary`, `POST /schedule/{id}/evaluation` : tout jeton,
+ * comme l'upsert que le cockpit envoie ; `DELETE /evaluations/{id}` : le compte du magasin seul).
  */
 
 const BANC_PST_SECTEURS = [13000 => [1, 'Boulangerie'], 16100 => [1, 'Boulangerie'], 15300 => [2, 'Pâtisserie'], 81125 => [2, 'Pâtisserie'],
@@ -21,7 +26,8 @@ function bancPstDepart(): array
     $W = []; foreach ($ws as [$id, $n, $s]) { $W[$id] = ['id' => $id, 'name' => $n, 'sector_id' => $s, 'active' => 1]; }
     $p = static fn (int $id, string $pre, string $nom, array $postes, string $fn, string $ct, float $taux, int $sd = 0, string $role = 'employee') => ['id' => $id, 'id_shop' => 3,
         'name' => $pre, 'surname' => $nom, 'display_name' => $pre . ' ' . mb_substr($nom, 0, 1) . '.', 'phone' => '+3247000' . str_pad((string) $id, 4, '0', STR_PAD_LEFT), 'phone_country' => 'BE',
-        'lang_code' => 'fr', 'employment_type' => $ct, 'franchise_role' => $role, 'money_per_hour' => $taux, 'soft_delete' => $sd, 'active' => $sd ? 0 : 1, 'pin_set' => true, 'login_ready' => !$sd,
+        'phone_e164' => in_array($id, [64, 65], true) ? null : '+3247000' . str_pad((string) $id, 4, '0', STR_PAD_LEFT),
+        'lang_code' => 'fr', 'employment_type' => $ct, 'franchise_role' => $role, 'money_per_hour' => $taux, 'soft_delete' => $sd, 'active' => $sd ? 0 : 1, 'pin_set' => $id !== 65, 'login_ready' => !$sd,
         'workstations' => array_map(static fn ($w) => ['id' => $w, 'name' => $W[$w]['name']], $postes), 'positions' => [['name' => $fn]]];
     $E = [
         $p(57, 'Hugo', 'Simon', [11, 21], 'Gérant', 'employment_contract', 0, 0, 'franchisee'),
@@ -33,14 +39,44 @@ function bancPstDepart(): array
         $p(66, 'Inès', 'Moreau', [21], 'Vendeuse', 'employment_contract', 14.6, 1),
         $p(67, 'Tom', 'Wauters', [23], 'Plongeur', 'civil_law_contract', 13.9, 1),
     ];
+    $E[4]['phone'] = '0470 00 64'; $E[4]['phone_country'] = '';   // Noah : un numéro court, sans pays (TF Buddy ne l'a pas reconnu)
+    $E[5]['phone'] = '0470000065'; $E[5]['phone_country'] = '';    // Léa : un numéro local sans pays, et pas de PIN
     $A = []; foreach ($E as $e) { $A[$e['id']] = $e; }
-    return ['ws' => $W, 'emp' => $A, 'suivant' => 70, 'ecrit' => []];
+    // Des notes FICTIVES sur les services passés (le planning simulé : bancPstServices).
+    $ev = []; $n = 501;
+    foreach ([[61, 2, 5, 'Vitrine impeccable'], [61, 5, 4, ''], [62, 3, 4, ''], [63, 1, 5, 'Très bon accueil'], [63, 4, 3, 'Retard de 10 min'], [64, 2, 4, '']] as [$e, $j, $r, $mot]) {
+        $d = date('Y-m-d', strtotime('-' . $j . ' days')); $s = bancPstService($e, $d);
+        if ($s === null) { continue; }
+        $ev[$n] = ['id' => $n, 'id_employee' => $e, 'id_schedule' => $s['id'], 'rating' => $r, 'note' => $mot !== '' ? $mot : null, 'evaluated_by' => 57, 'evaluated_date' => $d,
+            'work_date' => $d, 'start_hour' => $s['start_hour'], 'end_hour' => $s['end_hour'], 'created_at' => $d . ' 19:00:00'];
+        $n++;
+    }
+    return ['ws' => $W, 'emp' => $A, 'suivant' => 70, 'ev' => $ev, 'evSuivant' => $n, 'ecrit' => []];
 }
 function bancPstEtat(?array $E = null): array
 {
     if ($E !== null) { file_put_contents(bancPstFichier(), json_encode($E, JSON_UNESCAPED_UNICODE)); return $E; }
     $x = is_file(bancPstFichier()) ? json_decode((string) file_get_contents(bancPstFichier()), true) : null;
     return is_array($x) && isset($x['emp']) ? $x : bancPstEtat(bancPstDepart());
+}
+
+/** Le service FICTIF d'une personne un jour (le planning du banc : chaque active travaille, sauf un jour sur sept). */
+function bancPstService(int $e, string $d): ?array
+{
+    $h = [57 => ['06:00', '14:00'], 61 => ['06:30', '14:30'], 62 => ['05:00', '12:00'], 63 => ['13:00', '19:00'], 64 => ['10:00', '16:00'], 65 => ['14:00', '19:00']][$e] ?? null;
+    $dow = (int) date('N', strtotime($d));
+    if ($h === null || ($dow + $e) % 7 === 0) { return null; }
+    return ['id' => (int) (date('ymd', strtotime($d)) . substr((string) $e, -2)), 'id_employee' => $e, 'id_shop' => 3, 'work_date' => $d, 'start_hour' => $h[0] . ':00', 'end_hour' => $h[1] . ':00'];
+}
+
+/** Le numéro au format international que TF Buddy en tire (`phone_e164`), ou null. */
+function bancPstE164(string $tel, string $pays): ?string
+{
+    $c = preg_replace('/\D/', '', $tel);
+    if (str_starts_with(trim($tel), '+')) { return strlen($c) >= 8 && strlen($c) <= 15 ? '+' . $c : null; }
+    $ind = ['BE' => '32', 'FR' => '33', 'NL' => '31', 'LU' => '352', 'DE' => '49', 'PL' => '48', 'IT' => '39', 'GB' => '44'][strtoupper($pays)] ?? null;
+    if ($ind === null || strlen($c) < 8) { return null; }
+    return '+' . $ind . ltrim($c, '0');
 }
 
 /** Le rappel des tâches en retard (forme de `GET /shops/{id}/task-reminders`). */
@@ -64,8 +100,48 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         }
         return $r;
     }
-    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|shops/3/(employees|task-reminders)$)#', $chem)) { return null; }
+    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|employees/\d+/evaluations$|evaluations/\d+$|schedule/\d+/evaluation$|shops/3/(employees|task-reminders|schedule|employees/evaluation-summary)$)#', $chem)) { return null; }
     $E = bancPstEtat();
+    $E['ev'] ??= [];
+    // Le planning et les notes (04/12/2026).
+    if ($m === 'GET' && $chem === '/shops/3/schedule') {
+        $d = (string) ($Q['date'] ?? date('Y-m-d'));
+        $L = [];
+        foreach ($E['emp'] as $e) { if (!$e['soft_delete'] && ($s = bancPstService((int) $e['id'], $d)) !== null) { $L[] = $s + ['name' => $e['name'], 'surname' => $e['surname'], 'display_name' => $e['display_name']]; } }
+        return [200, ['data' => $L]];
+    }
+    if ($m === 'GET' && $chem === '/shops/3/employees/evaluation-summary') {
+        $S = [];
+        foreach ($E['ev'] as $v) { $S[$v['id_employee']][] = $v; }
+        $o = [];
+        foreach ($S as $id => $L) { $o[(string) $id] = ['avg_rating' => round(array_sum(array_column($L, 'rating')) / count($L), 2), 'eval_count' => count($L), 'last_eval_date' => max(array_column($L, 'evaluated_date')), 'has_notes' => (bool) array_filter(array_column($L, 'note'))]; }
+        return [200, ['success' => true, 'data' => $o]];
+    }
+    if ($m === 'GET' && preg_match('#^/employees/(\d+)/evaluations$#', $chem, $x)) {
+        return [200, ['success' => true, 'data' => array_values(array_filter($E['ev'], static fn ($v) => (int) $v['id_employee'] === (int) $x[1]))]];
+    }
+    if ($m === 'POST' && preg_match('#^/schedule/(\d+)/evaluation$#', $chem, $x)) {
+        $b = is_array($b) ? $b : []; $sv = (int) $x[1];
+        $emp = (int) substr((string) $sv, -2); $d = DateTimeImmutable::createFromFormat('ymd', substr((string) $sv, 0, 6));
+        $s = $d ? bancPstService($emp, $d->format('Y-m-d')) : null;
+        if ($s === null || $s['id'] !== $sv) { return [404, ['success' => false, 'error' => 'SCHEDULE_NOT_FOUND']]; }
+        if (!is_int($b['rating'] ?? null) || $b['rating'] < 1 || $b['rating'] > 5) { return [422, ['success' => false, 'error' => 'INVALID_RATING']]; }
+        $k = null; foreach ($E['ev'] as $i => $v) { if ((int) $v['id_schedule'] === $sv) { $k = $i; } }
+        if ($k === null) { $k = $E['evSuivant']++; $E['ev'][$k] = ['id' => $k, 'id_employee' => $emp, 'id_schedule' => $sv, 'evaluated_by' => 57, 'evaluated_date' => $s['work_date'], 'work_date' => $s['work_date'], 'start_hour' => $s['start_hour'], 'end_hour' => $s['end_hour'], 'created_at' => date('Y-m-d H:i:s')]; }
+        $E['ev'][$k]['rating'] = $b['rating']; $E['ev'][$k]['note'] = $b['note'] ?? null;
+        $E['ecrit'][] = ['POST', $chem, $b];
+        bancPstEtat($E);
+        return [200, ['success' => true, 'data' => $E['ev'][$k]]];
+    }
+    if (preg_match('#^/evaluations/(\d+)$#', $chem, $x) && $m === 'DELETE') {
+        if (!$magasin) { return [403, ['success' => false, 'error' => 'FORBIDDEN']]; }
+        if (!isset($E['ev'][(int) $x[1]])) { return [404, ['success' => false, 'error' => 'EVALUATION_NOT_FOUND']]; }
+        unset($E['ev'][(int) $x[1]]);
+        $E['ecrit'][] = ['DELETE', $chem, null];
+        bancPstEtat($E);
+        return [200, ['success' => true]];
+    }
+    if (!preg_match('#^/(operational-framework/workstations$|employees(/\d+)?$|shops/3/(employees|task-reminders)$)#', $chem)) { return [404, ['success' => false, 'error' => 'NOT_FOUND']]; }
     if ($m === 'GET' && $chem === '/operational-framework/workstations') { return [200, ['data' => array_values($E['ws'])]]; }
     if ($m === 'GET' && $chem === '/shops/3/employees') { return [200, ['data' => array_values($E['emp'])]]; }
     if ($chem === '/shops/3/task-reminders') {
@@ -96,6 +172,16 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         if ($m === 'PATCH') {
             $sd = (int) (is_array($b) ? ($b['soft_delete'] ?? $e['soft_delete']) : $e['soft_delete']) ? 1 : 0;
             $E['emp'][$e['id']]['soft_delete'] = $sd; $E['emp'][$e['id']]['active'] = $sd ? 0 : 1;
+            // Le PIN (4 chiffres, jamais noté) et le téléphone (04/12/2026) : comme TF Buddy, phone_e164 recalculé.
+            if (is_array($b) && array_key_exists('pin', $b)) {
+                if (!preg_match('/^[0-9]{4}$/', (string) $b['pin'])) { return [422, ['success' => false, 'error' => 'INVALID_PIN']]; }
+                $E['emp'][$e['id']]['pin_set'] = true; $b['pin'] = '••••';
+            }
+            if (is_array($b) && array_key_exists('phone', $b)) {
+                $f = bancPstE164((string) $b['phone'], (string) ($b['phone_country'] ?? ''));
+                foreach ($E['emp'] as $o) { if ($o['id'] !== $e['id'] && $f !== null && ($o['phone_e164'] ?? null) === $f) { return [409, ['success' => false, 'error' => 'PHONE_ALREADY_EXISTS']]; } }
+                $E['emp'][$e['id']]['phone'] = (string) $b['phone']; $E['emp'][$e['id']]['phone_country'] = (string) ($b['phone_country'] ?? ''); $E['emp'][$e['id']]['phone_e164'] = $f;
+            }
             $E['ecrit'][] = ['PATCH', $chem, $b];
             bancPstEtat($E);
             return [200, ['success' => true, 'data' => $E['emp'][$e['id']]]];

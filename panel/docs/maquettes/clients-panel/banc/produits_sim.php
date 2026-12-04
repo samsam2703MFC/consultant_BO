@@ -128,9 +128,13 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         $s = $E['stock'][$p['id']] ?? null;
         $V = $p['portions'] === [] ? [['portion_type' => (int) $p['is_divisible'] ? 'WEIGHT' : 'WHOLE', 'price' => $p['portion_price'], 'ready' => (float) $p['portion_price'] > 0]]
             : array_map(static fn ($o) => ['portion_type' => $o['portion_type'], 'price' => $o['shop_price_gross'], 'ready' => (float) $o['shop_price_gross'] > 0], $p['portions']);
-        return [200, ['data' => ['products' => [['id' => $p['id'], 'name' => $p['name'], 'available' => $R === []]], 'checks' => $C, 'reasons' => $R,
-            'inventory' => ['initialized' => $s !== null && $s['inventory_initialized_at'] !== null, 'in_stock' => $s['in_stock'] ?? null], 'variants' => $V,
-            'periods' => array_map(static fn ($x) => ['name' => $x['name'], 'matches_today' => bancPdtPeriodeAuj($x)], $p['availability_periods'])]]];
+        // La forme réelle (SaleDiagnosticController::detail, product-sale-diagnostics.js ; corrigée le 04/12/2026, E2) : le
+        // produit est products[0], et ses contrôles, son stock, ses portions et ses périodes sont EN LUI, pas à la racine.
+        return [200, ['success' => true, 'data' => ['shop' => ['name' => 'Gosselies'], 'date' => date('Y-m-d'), 'timezone' => 'Europe/Brussels', 'generated_at' => date('Y-m-d H:i:s'),
+            'products' => [['id' => $p['id'], 'name' => $p['name'], 'available' => $R === [], 'reasons' => $R, 'checks' => $C,
+                'inventory' => ['initialized' => $s !== null && $s['inventory_initialized_at'] !== null, 'in_stock' => $s['in_stock'] ?? null], 'variants' => $V,
+                'periods' => array_map(static fn ($x) => ['name' => $x['name'], 'is_recurring' => (bool) ($x['is_recurring'] ?? false), 'from_md' => $x['from_md'] ?? null, 'to_md' => $x['to_md'] ?? null,
+                    'start_date' => $x['start_date'] ?? null, 'end_date' => $x['end_date'] ?? null, 'matches_today' => bancPdtPeriodeAuj($x)], $p['availability_periods'])]]]]];
     }
     if ($m === 'GET' && preg_match('#^/shops/3/products/(\d+)/cost-breakdown$#', $chem, $mm)) {
         $p = $parId[(int) $mm[1]] ?? null;
@@ -172,22 +176,38 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
             return [200, ['data' => $L]];
         }
         if ($m === 'GET' && $chem === '/panel/shops/3/inventory/movements') {
-            $T = ['PRODUCTION', 'SALE', 'SALE', 'WASTE', 'ADJUSTMENT', 'SALE', 'PRODUCTION'];
+            // La forme réelle (product-stock/movements.twig, corrigée le 04/12/2026, E15) : `source` est l'origine (caisse,
+            // production, appareil), jamais le type ; le sens est `direction` ; la raison dit le mouvement ; un delta absent est
+            // une entrée historique. Les filtres q, type, reason, product_id ; 20 par page, `next_cursor`.
+            $T = [['standard_production', 'in', 'production', 'Four 1'], ['order_sale', 'out', 'pos', 'Caisse 1'], ['order_sale', 'out', 'pos', 'Caisse 2'], ['expiration', 'out', 'production', null],
+                ['inventory_gain', 'in', 'inventory', null], ['order_sale', 'out', 'webshop', null], ['carryover', 'in', 'closing', null]];
             $I = []; $k = 0;
             foreach (array_slice(array_values($parId), 0, 14) as $p) {
                 foreach ([0, 1] as $j) {
-                    $t = $T[($k + $j) % 7]; $q = $t === 'PRODUCTION' ? 12 : ($t === 'SALE' ? -3 : ($t === 'WASTE' ? -1 : 2));
-                    $I[] = ['id' => (string) (9000 + $k * 2 + $j), 'product_name' => $p['name'], 'quantity' => abs($q), 'stock_quantity_delta' => $q, 'stock_before' => 10, 'stock_after' => 10 + $q,
-                        'source' => $t, 'reason' => $t === 'WASTE' ? 'expiration' : null, 'employee_name' => ['Julie', 'Marc', 'Inès'][$k % 3], 'comment' => null,
-                        'created_at_local' => date('Y-m-d', strtotime('-' . ($k % 6) . ' days')) . ' ' . sprintf('%02d:%02d', 7 + $k % 9, ($k * 13 + $j * 23) % 60), 'direction' => $q > 0 ? 'in' : 'out'];
+                    [$raison, $sens, $src, $app] = $T[($k + $j) % 7];
+                    $q = $raison === 'standard_production' ? 12 : ($raison === 'order_sale' ? 3 : ($raison === 'expiration' ? 1 : 2));
+                    $hist = ($k * 2 + $j) === 5;
+                    $I[] = ['id' => (string) (9000 + $k * 2 + $j), 'product_name' => $p['name'], 'product_code' => (string) $p['id'], 'quantity' => (string) $q,
+                        'stock_quantity_delta' => $hist ? null : (string) ($sens === 'in' ? $q : -$q), 'stock_state_recorded' => !$hist, 'stock_before' => '10', 'stock_after' => (string) (10 + ($sens === 'in' ? $q : -$q)),
+                        'direction' => $sens, 'reason' => $raison, 'source' => $src, 'source_reference' => $src === 'pos' ? 'T-' . (40210 + $k) : ($src === 'production' ? 'CUI-' . (300 + $k) : null),
+                        'employee_name' => $app === null ? ['Julie', 'Marc', 'Inès'][$k % 3] : null, 'device_name' => $app, 'comment' => $raison === 'expiration' ? 'vitrine du soir' : null,
+                        'created_at_local' => date('Y-m-d', strtotime('-' . ($k % 6) . ' days')) . ' ' . sprintf('%02d:%02d', 7 + $k % 9, ($k * 13 + $j * 23) % 60) . ':00'];
                 }
                 $k++;
             }
             $sens = $Q['direction'] ?? 'all';
+            $typeDe = ['standard_production' => 'PRODUCTION', 'carryover' => 'PRODUCTION', 'order_sale' => 'SALE', 'expiration' => 'WASTE', 'inventory_gain' => 'ADJUSTMENT'];
             if ($sens !== 'all') { $I = array_values(array_filter($I, static fn ($x) => $x['direction'] === $sens)); }
-            if (!empty($Q['type'])) { $I = array_values(array_filter($I, static fn ($x) => $x['source'] === $Q['type'])); }
+            if (!empty($Q['type'])) { $I = array_values(array_filter($I, static fn ($x) => ($typeDe[$x['reason']] ?? '') === $Q['type'])); }
+            if (!empty($Q['reason'])) { $I = array_values(array_filter($I, static fn ($x) => $x['reason'] === $Q['reason'])); }
+            if (!empty($Q['product_id'])) { $I = array_values(array_filter($I, static fn ($x) => $x['product_code'] === (string) $Q['product_id'])); }
+            if (($Q['q'] ?? '') !== '') { $I = array_values(array_filter($I, static fn ($x) => str_contains(mb_strtolower($x['product_name']), mb_strtolower((string) $Q['q'])) || $x['product_code'] === ltrim((string) $Q['q'], '#'))); }
             usort($I, static fn ($a, $b) => strcmp($b['created_at_local'], $a['created_at_local']));
-            return [200, ['data' => ['items' => $I, 'summary' => ['received_quantity' => 168, 'sold_quantity' => 42, 'waste_quantity' => 3, 'adjustment_count' => 4], 'next_cursor' => null]]];
+            $de = (int) ($Q['cursor'] ?? 0);
+            $page = array_slice($I, $de, 20);
+            return [200, ['data' => ['filters' => $Q, 'reasons' => ['carryover', 'expiration', 'inventory_gain', 'order_sale', 'standard_production'], 'items' => $page,
+                'summary' => ['received_quantity' => '168', 'sold_quantity' => '42', 'waste_quantity' => '3', 'adjustment_count' => 4, 'incomplete_count' => 1],
+                'next_cursor' => $de + 20 < count($I) ? (string) ($de + 20) : null]]];
         }
         if ($m === 'POST' && preg_match('#^/panel/shops/3/inventory/(\d+)$#', $chem, $mm)) {
             $id = (int) $mm[1]; $s = $E['stock'][$id] ?? null;
