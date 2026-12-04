@@ -87,6 +87,17 @@ foreach (['logistics/day.twig', 'logistics/_customer_card.twig', 'logistics/_boa
     $check($compiles($file), "{$file} compile");
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// E-27 : le prix de vente ne s'écrit plus par la fenêtre « Akcja produktu » ; elle prépare la proposition dans l'Asystent cen.
+$cat = $view('finances/product-margin/categories.twig');
+$cmc = (string) file_get_contents($app . '/App/Controllers/Web/Finances/Product/CategoryMarginController.php');
+$check(!str_contains($cat, "paRequest('set_price'") && str_contains($cat, "/finances/price-wizard?product=") && !str_contains($cat, 'border-primary') && !str_contains($cat, 'card border-danger'), 'E-27 / E-10 : fenêtre → Asystent cen, sections neutres');
+$check(!str_contains($cmc, 'standardPriceService->change(') && preg_match("/case 'set_price':\\s*return \\\$this->json\\(\\[\\s*'ok'\\s*=> false/", $cmc) === 1 && str_contains($cmc, '], 410);'), 'E-27 : set_price refusé côté serveur (410, renvoi vers l\'assistant)');
+$pw = $asset('js/finances/price-wizard.js');
+$check(str_contains($pw, 'function applyPrefill()') && str_contains($pw, "q.get('product')") && substr_count($pw, 'SELECTABLE.includes(p.status)') === 1, 'E-27 : l\'assistant reprend ?product=&price= (seul ce produit coché)');
+$check(str_contains($view('finances/product-margin/_clients.twig'), '/finances/price-wizard'), 'E-27 : « Ceny klientów » dit ce qui la distingue de l\'assistant');
+$check($compiles('finances/product-margin/categories.twig') && $compiles('finances/product-margin/_clients.twig'), 'vues marges compilent');
+
 // Base jetable : données du véhicule et du chauffeur enregistrées par la ligne du véhicule.
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
 $pdo = null;

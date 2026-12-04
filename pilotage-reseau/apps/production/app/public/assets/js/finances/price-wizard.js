@@ -97,6 +97,7 @@
                 const out = await api('POST', '/ajax/price-wizard/check');
                 S.recalc = out.recalc || null;
                 setPrices(out.data);
+                applyPrefill();
                 if (S.recalc) { S.costs = null; loadPath(); }
             }
             if (S.step === 3 && !S.done) {
@@ -114,6 +115,31 @@
             return;
         }
         render();
+        if (S.focus) { body.querySelector(`[data-pid="${S.focus}"]`)?.scrollIntoView({block: 'center'}); S.focus = null; }
+    }
+
+    // [458] E-27 : jedna droga zapisu ceny sprzedaży — Asystent cen. « Akcja produktu » (Marża kategorii) przysyła
+    // ?product=ID&price=X : tylko ten produkt zaznaczony, z proponowaną ceną (ręcznie) ; publikacja jak każda inna (data,
+    // limity +cap / −cut %, ceny wynegocjowane o ten sam %, e-mail z cennikiem).
+    const pre = (() => {
+        const q = new URLSearchParams(window.location.search);
+        const id = parseInt(q.get('product') || '', 10);
+        return id > 0 ? {id, price: num(q.get('price')), done: false} : null;
+    })();
+    function applyPrefill() {
+        if (!pre || pre.done || !S.prices) return;
+        pre.done = true;
+        const p = allProducts().find((x) => x.id === pre.id);
+        if (!p) { toast('warning', 'Tego produktu nie ma w Asystencie cen (nieaktywny albo bez ceny standardowej).'); return; }
+        if (p.status === 'planned') { toast('info', `« ${p.name} » ma już zaplanowaną zmianę ceny od ${dmy(p.planned.date)}.`); return; }
+        S.forced = p.id;
+        S.sel = {[p.id]: true};
+        if (pre.price !== null && pre.price > 0) {
+            S.price[p.id] = Math.round(pre.price * 100) / 100;
+            if (Math.abs(S.price[p.id] - p.new) >= 0.005) S.manual[p.id] = true; else delete S.manual[p.id];
+        }
+        if (!UP.includes(p.status) && p.status !== 'down') S.openKeep = true;
+        S.focus = p.id;
     }
 
     function render() {
@@ -187,11 +213,13 @@
         S.preview = null;
     }
     const allProducts = () => S.prices.products;
-    const priceOf = (p) => (S.sel[p.id] && SELECTABLE.includes(p.status) ? (S.price[p.id] ?? p.cur) : p.cur);
+    // [458] E-27 : produkt przysłany z « Akcja produktu » (Marża kategorii) da się zaznaczyć, nawet bez zmiany kosztu.
+    const canPick = (p) => SELECTABLE.includes(p.status) || (S.forced === p.id && p.status !== 'planned');
+    const priceOf = (p) => (S.sel[p.id] && canPick(p) ? (S.price[p.id] ?? p.cur) : p.cur);
     const outside = (p, v) => v > p.max + 0.004 || v < p.min - 0.004;
     function selectedItems() {
         if (!S.prices) return [];
-        return allProducts().filter((p) => S.sel[p.id] && SELECTABLE.includes(p.status) && Math.abs((S.price[p.id] ?? p.cur) - p.cur) >= 0.005)
+        return allProducts().filter((p) => S.sel[p.id] && canPick(p) && Math.abs((S.price[p.id] ?? p.cur) - p.cur) >= 0.005)
             .map((p) => ({product_id: p.id, price: S.price[p.id], manual: !!S.manual[p.id]}));
     }
     const pctTxt = (v, d = 1) => (v > 0.00001 ? '+' : (v < -0.00001 ? '−' : '')) + f(Math.abs(v), d) + ' %';
@@ -210,13 +238,13 @@
         if (p.status === 'none') out.push('<span class="pw-tag">brak kosztu surowców</span>');
         if (p.status === 'keep' && p.held === 'target') out.push(`<span class="pw-tag">koszt spadł, cena celu ${f(p.target, 2)} € — bez obniżki</span>`);
         if (p.status === 'keep' && p.held === 'round') out.push('<span class="pw-tag">zmiana mniejsza niż zaokrąglenie</span>');
-        if (SELECTABLE.includes(p.status) && !on) out.push(`<span class="pw-tag">odznaczone : zostaje ${f(p.cur, 2)} €</span>`);
+        if (canPick(p) && !on) out.push(`<span class="pw-tag">odznaczone : zostaje ${f(p.cur, 2)} €</span>`);
         if (on && S.manual[p.id]) out.push('<span class="pw-tag new">ręcznie</span>');
         if (on && outside(p, price)) out.push(`<span class="pw-tag bad">${price > p.max ? 'najwyżej ' + f(p.max, 2) + ' € (+' + f(P.cap_pct, 0) + ' %)' : 'najniżej ' + f(p.min, 2) + ' € (−' + f(P.cut_pct, 0) + ' %)'}</span>`);
         return out.join('');
     }
     function productRow(p) {
-        const selectable = SELECTABLE.includes(p.status);
+        const selectable = canPick(p);
         const on = selectable && !!S.sel[p.id];
         const price = priceOf(p);
         const dCost = p.food_now - p.food_base;

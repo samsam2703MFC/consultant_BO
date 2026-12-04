@@ -554,60 +554,43 @@
                         </table>
                     </div>
 
-                    {# --- Opcja 1: Zmiana ceny --- #}
-                    <div class="card mb-3 border-primary">
-                        <div class="card-header bg-primary bg-opacity-10 fw-semibold text-primary">
-                            <i class="bi bi-tag-fill me-2"></i>Zmiana ceny sprzedaży
-                        </div>
-                        <div class="card-body">
-                            <p class="text-muted small mb-2">
-                                Nowa cena zostanie ustawiona jako cena standardowa produktu
-                                i u klientów, którzy mają cenę standardową. <strong>Ceny wynegocjowane z klientem zostają bez zmian.</strong>
-                            </p>
-                            <div class="input-group">
-                                <span class="input-group-text">Nowa cena</span>
-                                <input type="number" class="form-control" id="paNewPrice"
-                                       min="0" step="0.01" placeholder="0,00">
-                                <span class="input-group-text">EUR</span>
-                                <button class="btn btn-primary" type="button" id="paBtnSetPrice"
-                                        onclick="confirmSetPrice()">
-                                    <i class="bi bi-check-lg me-1"></i>Ustaw cenę
-                                </button>
-                            </div>
-                            <div class="form-text text-warning mt-1">
-                                <i class="bi bi-exclamation-triangle me-1"></i>
-                                Cena jest w EUR (waluta faktur WDT). Kurs z ustawień systemu.
-                            </div>
-                            <div class="mt-2 d-flex gap-2 flex-wrap">
-                                <button type="button" class="btn btn-outline-success btn-sm" id="paFillSuggested"
-                                        onclick="fillSuggestedPrice()">
-                                    <i class="bi bi-lightbulb me-1"></i>Wstaw sugerowaną
-                                </button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="paFillBreakeven"
-                                        onclick="fillBreakevenPrice()">
-                                    <i class="bi bi-dash-circle me-1"></i>Wstaw cenę przy marży 0%
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {# --- Opcja 2: Wyłączenie produktu --- #}
-                    <div class="card border-danger">
-                        <div class="card-header bg-danger bg-opacity-10 fw-semibold text-danger">
-                            <i class="bi bi-eye-slash-fill me-2"></i>Wyłączenie ze sprzedaży
-                        </div>
-                        <div class="card-body">
-                            <p class="text-muted small mb-3">
-                                Produkt zostanie oznaczony jako nieaktywny (<code>active = 0</code>).
-                                Nie będzie widoczny w zamówieniach i cennikach.
-                                <strong class="text-danger">Tej operacji nie można łatwo cofnąć z tego widoku.</strong>
-                            </p>
-                            <button type="button" class="btn btn-outline-danger btn-sm" id="paBtnDeactivate"
-                                    onclick="confirmDeactivate()">
-                                <i class="bi bi-eye-slash me-1"></i>Wyłącz produkt ze sprzedaży
+                    {# [458] E-27 : une seule voie d'écriture du prix de vente — l'Asystent cen (proposition, puis publication datée).
+                       La fenêtre prépare la proposition (prix suggéré ou au seuil) et l'ouvre dans l'assistant ; E-10 : sections neutres. #}
+                    <section class="mb-3">
+                        <h6 class="mb-1"><i class="bi bi-tag me-2"></i>Zmiana ceny sprzedaży</h6>
+                        <p class="text-muted small mb-2">
+                            Cenę zmienia się w <strong>Asystencie cen</strong> : publikacja od wybranej daty, e-mail z cennikiem do klientów,
+                            najwyżej +{{ price_params.cap_pct|default(0)|number_format(0, ',', ' ') }} % / −{{ price_params.cut_pct|default(0)|number_format(0, ',', ' ') }} % naraz ;
+                            ceny wynegocjowane zmieniają się o ten sam procent (rabat zachowany).
+                        </p>
+                        <div class="input-group">
+                            <label class="input-group-text" for="paNewPrice">Proponowana cena</label>
+                            <input type="number" class="form-control" id="paNewPrice" min="0" step="0.01" placeholder="0,00">
+                            <span class="input-group-text">EUR</span>
+                            <button class="btn btn-primary" type="button" id="paBtnSetPrice" onclick="openPriceWizard()">
+                                <i class="bi bi-arrow-right-circle me-1"></i>Przygotuj w Asystencie cen
                             </button>
                         </div>
-                    </div>
+                        <div class="mt-2 d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="paFillSuggested" onclick="fillSuggestedPrice()">
+                                <i class="bi bi-lightbulb me-1"></i>Wstaw sugerowaną
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="paFillBreakeven" onclick="fillBreakevenPrice()">
+                                <i class="bi bi-dash-circle me-1"></i>Wstaw cenę przy marży 0%
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="border-top pt-3">
+                        <h6 class="mb-1"><i class="bi bi-eye-slash me-2"></i>Wyłączenie ze sprzedaży</h6>
+                        <p class="text-muted small mb-3">
+                            Produkt zostanie oznaczony jako nieaktywny : nie będzie widoczny w zamówieniach i cennikach.
+                            <span class="tag-warn">Tej operacji nie można łatwo cofnąć z tego widoku.</span>
+                        </p>
+                        <button type="button" class="btn btn-danger btn-sm" id="paBtnDeactivate" onclick="confirmDeactivate()">
+                            <i class="bi bi-eye-slash me-1"></i>Wyłącz produkt ze sprzedaży
+                        </button>
+                    </section>
 
                     {# --- Wynik operacji — przeniesiony do toast (zawsze widoczny) --- #}
 
@@ -1031,35 +1014,6 @@
                         if (_paBsModal) _paBsModal.hide();
                     }, 1500);
                 }
-                if (action === 'set_price') {
-                    // Zamknij modal od razu — toast jest widoczny
-                    if (_paBsModal) _paBsModal.hide();
-
-                    var newEur  = parseFloat(payload.price);
-                    var curRate = parseFloat(document.getElementById('liveRate').value);
-                    var newPln  = isFinite(curRate) && curRate > 0 ? newEur * curRate : 0;
-
-                    // 1. Zaktualizuj komórkę ceny (wyświetlana wartość + data-atrybuty do recalcEur)
-                    var priceCell = document.querySelector('[data-price-product="' + _paProductId + '"]');
-                    if (priceCell) {
-                        priceCell.innerHTML =
-                            '<span class="eur-sale" data-eur="' + newEur + '" data-pln="' + newPln.toFixed(4) + '">'
-                            + newEur.toFixed(2).replace('.', ',') + '</span> €'
-                            + '<br><span class="text-muted" style="font-size:.7rem;">'
-                            + '<span class="pln-sale" data-pln="' + newPln.toFixed(4) + '">'
-                            + newPln.toFixed(2).replace('.', ',') + '</span> PLN'
-                            + '</span>';
-                    }
-
-                    // 2. Zaktualizuj data-sale-eur na wierszu produktu — to jest źródło dla recalcMargins()
-                    var productRow = document.querySelector('[data-product-row][data-product-id="' + _paProductId + '"]');
-                    if (productRow) {
-                        productRow.dataset.saleEur = newEur.toFixed(4);
-                    }
-
-                    // 3. Przelicz marże produktów i kategorii z nową ceną
-                    recalcMargins(isFinite(curRate) && curRate > 0 ? curRate : undefined);
-                }
             } else {
                 showToast('danger', res.error || 'Wystąpił błąd.');
                 btn.disabled = false;
@@ -1071,27 +1025,14 @@
         });
     }
 
-    function confirmSetPrice() {
+    // [458] E-27 : la proposition de prix s'ouvre dans l'Asystent cen (seul chemin d'écriture : date, limites, e-mail clients).
+    function openPriceWizard() {
         var price = parseFloat(document.getElementById('paNewPrice').value);
         if (!isFinite(price) || price <= 0) {
             showToast('warning', 'Podaj prawidłową cenę (> 0).');
             return;
         }
-        var name = document.getElementById('paModalProductName').textContent;
-        Swal.fire({
-            title:              'Zmienić cenę?',
-            html:               'Nowa cena <strong>' + price.toFixed(2) + ' EUR</strong> zostanie ustawiona dla produktu <strong>' + name.replace(/[&<>"']/g, function(c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }) + '</strong>'
-                                + '<br><span class="text-muted small">Zmiana obejmie cennik standardowy i klientów z ceną standardową; ceny wynegocjowane zostają.</span>',
-            icon:               'question',
-            showCancelButton:   true,
-            confirmButtonText:  'Tak, zmień cenę',
-            cancelButtonText:   'Anuluj',
-            confirmButtonColor: '#0d6efd',
-        }).then(function(result) {
-            if (result.isConfirmed) {
-                paRequest('set_price', { price: price }, document.getElementById('paBtnSetPrice'));
-            }
-        });
+        window.location.href = '{{ root }}/finances/price-wizard?product=' + encodeURIComponent(_paProductId) + '&price=' + encodeURIComponent(price.toFixed(2));
     }
 
     function confirmDeactivate() {
