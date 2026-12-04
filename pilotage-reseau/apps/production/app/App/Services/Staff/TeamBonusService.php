@@ -83,21 +83,33 @@ final class TeamBonusService
         $today ??= new DateTimeImmutable('today');
         $settings = $this->settings();
         [$previous, $current, $rate, $lastYear] = $this->months($today);
+        $fraction = (float) $this->profitability->period('month', $today)['elapsed'];
+        $employees = $this->repo->sectionEmployees();
         $groups = [];
+        $covered = [];
         foreach ($this->repo->groups() as $g) {
             $section = $g['id_section'] !== null ? (int) $g['id_section'] : null;
-            $now = $this->figures($current, $section, $rate, $settings);
+            // [449] Osoby grupy = Pracownicy produkcji działu grupy ; osoby miesiąca = aktywne z prawem do premii.
+            $team = $section !== null ? array_values(array_filter($employees, fn($e) => $e['section'] === $section)) : [];
+            if ($section !== null) $covered[$section] = true;
+            $counted = count(array_filter($team, fn($e) => $e['active'] && $e['eligible']));
+            $now = $this->figures($current, $section, $rate, $settings, $counted > 0 ? (float) $counted : null, $fraction);
             $groups[] = [
                 'id' => (int) $g['id'], 'name' => $g['name_pl'], 'color' => $g['color'], 'visible' => (bool) $g['bonus_visible'],
                 'section' => $section !== null, 'section_id' => $section,
                 'current' => $now,
                 'previous' => $this->figures($previous, $section, $rate, $settings),
                 'last_year' => $this->lastYear($lastYear, $section, $rate, $settings, $now),
+                'team' => $this->teamRows($team, (float) ($now['bonus_projection'] ?? 0.0), $settings, $today),
             ];
         }
+        // [449] Pracownicy produkcji, których dział nie ma grupy premii : pokazani, żeby nikt nie zniknął.
+        $orphans = array_values(array_map(fn($e) => ['name' => $e['name'], 'active' => $e['active']],
+            array_filter($employees, fn($e) => !isset($covered[$e['section']]) && $e['active'])));
         return $settings + [
             'rate' => $rate,
             'groups' => $groups,
+            'orphans' => $orphans,
             'current_label' => ProfitabilityService::monthLabel($current['ym']),
             'previous_label' => ProfitabilityService::monthLabel($previous['ym']),
             'last_year_label' => ProfitabilityService::monthLabel($lastYear['ym']),
@@ -117,12 +129,16 @@ final class TeamBonusService
         $settings = $this->settings();
         [$previous, $current, $rate, $lastYear] = $this->months($today);
         $section = $group['id_section'] !== null ? (int) $group['id_section'] : null;
-        $now = $this->figures($current, $section, $rate, $settings);
+        // [449] Même équipe que la page ERP : Pracownicy produkcji du dział (actifs, éligibles) ; groupe sans dział :
+        // les personnes rattachées au groupe sur la tablette, comme avant.
+        $members = $section !== null ? array_values(array_filter($this->repo->sectionEmployees(), fn($e) => $e['section'] === $section && $e['active'] && $e['eligible'])) : [];
+        $fraction = (float) $this->profitability->period('month', $today)['elapsed'];
+        $now = $this->figures($current, $section, $rate, $settings, $members ? (float) count($members) : null, $fraction);
         $before = $this->figures($previous, $section, $rate, $settings);
         $remaining = self::workingDaysAfter($today);
 
         $next = self::nextStep($now, $settings, $remaining);
-        $team = $this->persons($groupId, $now['bonus_projection'] ?? 0.0, $settings, $today);
+        $team = $members ? $this->membersBonus($members, $now['bonus_projection'] ?? 0.0, $settings, $today) : $this->persons($groupId, $now['bonus_projection'] ?? 0.0, $settings, $today);
         $presence = ['group_days' => $team['group_days']];
         $persons = [];
         foreach ($team['persons'] as $row) {
@@ -183,6 +199,54 @@ final class TeamBonusService
             $persons[] = ['id' => $p['id'], 'name' => $p['name'], 'days' => $p['days'], 'share' => round($share, 3), 'amount' => round($amount * $share)];
         }
         return ['persons' => $persons, 'group_days' => $presence['group_days']];
+    }
+
+    /**
+     * [449] Personnes d'un groupe pour la premie (tablette, session du kierownik) : Pracownicy produkcji du dział, actives
+     * avec droit à la premie ; groupe sans dział (ou dział sans employé compté) : rattachement tablette, comme avant.
+     * @return array{persons:list<array{id:?int, name:string, days:int, share:float, amount:float}>, group_days:int}
+     */
+    public function teamFor(int $groupId, ?int $section, float $amount, array $settings, DateTimeImmutable $today): array
+    {
+        $members = $section !== null ? array_values(array_filter($this->repo->sectionEmployees(), fn($e) => $e['section'] === $section && $e['active'] && $e['eligible'])) : [];
+        return $members ? $this->membersBonus($members, $amount, $settings, $today) : $this->persons($groupId, $amount, $settings, $today);
+    }
+
+    /**
+     * [449] Premia osób z Pracowników produkcji (tablet : id = profil tabletu, pour « ja »).
+     * @return array{persons:list<array{id:?int, name:string, days:int, share:float, amount:float}>, group_days:int}
+     */
+    private function membersBonus(array $members, float $amount, array $settings, DateTimeImmutable $today): array
+    {
+        $p = $this->repo->presenceOf(array_column($members, 'prod_id'), $today->modify('first day of this month')->format('Y-m-d'), $today->format('Y-m-d'));
+        $persons = [];
+        foreach ($members as $m) {
+            $days = $m['prod_id'] !== null ? ($p['days'][$m['prod_id']] ?? 0) : 0;
+            $share = $settings['prorata'] && $p['group_days'] > 0 ? min(1.0, $days / $p['group_days']) : 1.0;
+            $persons[] = ['id' => $m['prod_id'], 'name' => $m['name'], 'days' => $days, 'share' => round($share, 3), 'amount' => round($amount * $share)];
+        }
+        return ['persons' => $persons, 'group_days' => $p['group_days']];
+    }
+
+    /**
+     * [449] Page ERP : toute l'équipe du dział (Pracownicy produkcji), avec la premie prévue des personnes comptées ;
+     * inactives ou sans droit à la premie : listées avec la raison, sans montant.
+     * @return array{rows:list<array{name:string, counted:bool, reason:?string, days:?int, share:?float, amount:?float, tablet:bool}>, group_days:int}
+     */
+    private function teamRows(array $team, float $amount, array $settings, DateTimeImmutable $today): array
+    {
+        $counted = array_values(array_filter($team, fn($e) => $e['active'] && $e['eligible']));
+        $bonus = $this->membersBonus($counted, $amount, $settings, $today);
+        $rows = [];
+        foreach ($counted as $i => $e) {
+            $b = $bonus['persons'][$i];
+            $rows[] = ['name' => $e['name'], 'counted' => true, 'reason' => null, 'days' => $b['days'], 'share' => $b['share'], 'amount' => $b['amount'], 'tablet' => $e['prod_id'] !== null];
+        }
+        foreach ($team as $e) {
+            if ($e['active'] && $e['eligible']) continue;
+            $rows[] = ['name' => $e['name'], 'counted' => false, 'reason' => !$e['active'] ? 'nieaktywny' : 'bez prawa do premii', 'days' => null, 'share' => null, 'amount' => null, 'tablet' => $e['prod_id'] !== null];
+        }
+        return ['rows' => $rows, 'group_days' => $bonus['group_days']];
     }
 
     public function saveSettings(array $input, ?int $userId): void
@@ -267,10 +331,22 @@ final class TeamBonusService
     }
 
     /** Sprzedaż grupy, osoby, sprzedaż na osobę (stan i prognoza) i premia progu w danym miesiącu serii. */
-    private function figures(array $month, ?int $section, float $rate, array $settings): array
+    private function figures(array $month, ?int $section, float $rate, array $settings, ?float $peopleNow = null, float $fraction = 1.0): array
     {
         $g = $section !== null ? ($month['groups'][$section] ?? null) : null;
         $people = $g !== null && $g['people'] !== null ? (float) $g['people'] : 0.0;
+        // [449] Mois en cours : les personnes = Pracownicy produkcji du dział (actives, droit à la premie) ; prévision =
+        // vente du mois au rythme actuel (vente ÷ part du mois écoulée) ÷ ces personnes. Mois clôturés : analyse des coûts.
+        if ($month['current'] && $peopleNow !== null && $peopleNow > 0 && $g !== null) {
+            $revenue = $g['revenue'] * $rate;
+            $perPerson = $revenue / $peopleNow;
+            $projection = $fraction > 0 ? $revenue / $fraction / $peopleNow : $perPerson;
+            $tier = self::tierFor($perPerson, $settings['min'], $settings['tiers']);
+            $tierProjection = self::tierFor($projection, $settings['min'], $settings['tiers']);
+            return ['available' => true, 'people' => $peopleNow, 'people_source' => 'employees', 'revenue_pln' => round($revenue), 'per_person' => round($perPerson),
+                'projection' => round($projection), 'tier' => $tier['index'] ?? null, 'tier_projection' => $tierProjection['index'] ?? null,
+                'bonus' => $tier['amount'] ?? 0.0, 'bonus_projection' => $tierProjection['amount'] ?? 0.0];
+        }
         if ($g === null || $people <= 0) {
             return ['available' => false, 'people' => $people > 0 ? round($people, 1) : null, 'revenue_pln' => $g !== null ? round($g['revenue'] * $rate) : null,
                 'per_person' => null, 'projection' => null, 'tier' => null, 'tier_projection' => null, 'bonus' => null, 'bonus_projection' => null];
