@@ -1121,8 +1121,16 @@ Facebook 820 × 312, landing 800 × 800, post Instagram 1 080 × 1 080, post Fac
 refait le 04/12/2026 dans le design system : nos polices, nos fonds, nos illustrations au trait, nos photos. Ses
 gabarits sont dans le dépôt marketing (`samsam2703MFC/marketing`), `docs/design-system/carrousel-bilan/` :
 `gabarits.html` (le contenu est l'objet `CARROUSEL`, en tête du script), `exporter.mjs` (rend chaque diapositive en
-JPEG 1080 × 1350 et la planche `rendu/apercu.jpg`), `assets/` (photos et illustrations). **Statut : maquette à
-valider** ; le Studio visuel ne les propose pas encore.
+JPEG 1080 × 1350 et la planche `rendu/apercu.jpg`), `assets/` (photos et illustrations).
+
+**Dans le Studio visuel (04/12/2026).** Les 7 gabarits sont le mode **« Carrousel bilan »** de « Créer un post »
+› « 3 · Visuel » : jusqu'à 10 diapositives, un gabarit par diapositive, les photos choisies par leur numéro parmi
+celles du post (détourées par ✂ pour un produit), les chiffres et les textes saisis ; la sortie est un carrousel
+Instagram ou un album Facebook, une image 1080 × 1350 par diapositive. Le rendu est dessiné sur un canvas par
+`Montages.bilan` (`src/views/social/montage.ts` du dépôt `samsam2703MFC/marketing` : `GABARITS_BILAN`, `bilanDefaut`), qui reprend les positions
+de `gabarits.html` ; les illustrations au trait y sont des masques PNG, `public/img/carrousel/`. Une diapositive
+sans titre ni chiffre, une couverture, une photo-titre ou un remerciement sans photo, un classement sans ligne
+bloquent la publication. Les chiffres restent à saisir : ils ne sont pas encore lus dans l'API de TF Buddy.
 
 ### 14.1 Format et grille
 
@@ -1158,7 +1166,8 @@ Une carte posée sur le Noir est **Beige** `#EAE4DC`. Pas de dégradé, pas d'om
 
 - Polices déclarées comme dans le Studio (`Studio Gotham`, `Studio Vank`, `Studio Playwrite`, `StudioVisuel.css`).
 - Vank a les accents (É, È, À, Ç, Ö, Ë…), mais le Studio ne la déclare que pour l'ASCII (`unicode-range:
-  U+0020-007E`) : dans le Studio, un « É » de titre tombe en Gotham. Les gabarits n'ont pas cette restriction. Son
+  U+0020-007E`) : dans le visuel simple du Studio, un « É » de titre tombe en Gotham. Les gabarits et le
+  Carrousel bilan (police chargée sans restriction) n'ont pas cette limite. Son
   zéro est **barré** (« 2026 ») : c'est le dessin de la police, on le garde.
 - Le titre se coupe en lignes voulues (« Halle / op repeat », « Hier begon / het. »), jamais au hasard de la largeur.
 
