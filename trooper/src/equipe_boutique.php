@@ -24,6 +24,8 @@ defined('TROOPER') || exit;
 
 const TR_EQB_AUTRES_MAX = 6;         // les autres noms d'une boutique (« Corbais » pour « Atelier by Berlo - Corbais »)
 const TR_EQB_HUMEUR_NEUTRE = 3;      // le portrait d'un poste pas encore mesuré
+/** Le libellé d'une question de départ quand elle est lue pour une boutique (par l'identifiant de la jauge) : plus juste que la règle. */
+const TR_EQB_LIBELLES = ['posts-quota' => 'Posts de la semaine'];
 
 /** Un nom de magasin, pour le comparer : minuscules, espaces serrés. */
 function tr_eqb_cle(string $s): string { return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s))); }
@@ -75,10 +77,20 @@ function tr_eqb_dit(array $q, array $x, ?array $ligne): string {
     $val = tr_eqb_nombre($ligne !== null ? ($ligne['valeur'] ?? null) : ($x['valeur'] ?? null));
     if (($it['source'] ?? '') === 'objectif') return "on finirait à $val % de l'objectif";
     $u = trim((string) ($it['unite'] ?? ''));
-    // lu pour UNE boutique, l'indicateur ne dit plus « de chaque magasin »
     $ind = (string) ($it['indicateur'] ?? '');
-    if ($ligne !== null) $ind = trim((string) preg_replace('/\s+(?:de|par|dans|pour) chaque (?:magasin|boutique)\b/iu', '', $ind));
+    if ($ligne !== null) $ind = TR_EQB_LIBELLES[(string) ($it['id'] ?? '')] ?? tr_eqb_indicateur_boutique($ind);
     return tr_humeur_libelle($ind, $val . ($u === '' ? '' : ' ' . $u));
+}
+
+/**
+ * L'indicateur d'une question, dit pour UNE boutique : il ne parle plus de « chaque magasin ». « La note Google de chaque
+ * magasin » → « La note Google » ; « Chaque magasin a-t-il publié son quota de la semaine ? », dont le sujet seul donnait
+ * « Chaque magasin : 0 % du quota », → son objet, « Quota de la semaine » (sans le participe : il ne s'accorderait pas).
+ */
+function tr_eqb_indicateur_boutique(string $ind): string {
+    if (preg_match('/^chaque (?:magasin|boutique)\s+a-t-(?:il|elle)\s+\p{L}+\s+(?:son|sa|ses|leur|leurs)\s+(.+?)\s*\??$/iu', trim($ind), $m))
+        return mb_strtoupper(mb_substr($m[1], 0, 1)) . mb_substr($m[1], 1);
+    return trim((string) preg_replace('/\s+(?:de|par|dans|pour) chaque (?:magasin|boutique)\b/iu', '', $ind));
 }
 
 /** Ce qu'un contrôle oui / non a lu pour la boutique à son dernier passage (le chiffre brut : « 13 » tâches manquées). */

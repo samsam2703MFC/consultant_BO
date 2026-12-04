@@ -153,5 +153,11 @@ ok('un poste éteint au back office n\'est ni proposé ni montré', $r['agent'] 
 ok('lu pour une boutique, un indicateur ne dit plus « de chaque magasin » ; pour le réseau, si',
     tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], [], ['valeur' => 4.1]) === tr_humeur_libelle('Note Google', '4,1 ★')
     && tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], ['valeur' => 4.4], null) === tr_humeur_libelle('Note Google de chaque magasin', '4,4 ★'));
+$quota = ['sorte' => 'chiffre', 'item' => ['id' => 'posts-quota', 'indicateur' => 'Chaque magasin a-t-il publié son quota de la semaine ?', 'unite' => '% du quota']];
+ok('le quota de posts, lu pour une boutique : « Posts de la semaine : 0 % du quota » (plus « Chaque magasin : … ») ; pour le réseau, la phrase de Troop',
+    tr_eqb_dit($quota, [], ['valeur' => 0]) === 'Posts de la semaine : 0 % du quota'
+    && tr_eqb_dit($quota, ['valeur' => 40], null) === tr_humeur_libelle('Chaque magasin a-t-il publié son quota de la semaine ?', '40 % du quota'), tr_eqb_dit($quota, [], ['valeur' => 0]));
+$libre = ['sorte' => 'chiffre', 'item' => ['id' => 'ajoutee-au-back-office', 'indicateur' => 'Chaque boutique a-t-elle rendu ses photos de vitrine ?', 'unite' => '%']];
+ok('une question du même tour, ajoutée au back office : son objet, pas « Chaque boutique »', tr_eqb_dit($libre, [], ['valeur' => 60]) === 'Photos de vitrine : 60 %', tr_eqb_dit($libre, [], ['valeur' => 60]));
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);
