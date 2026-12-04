@@ -75,7 +75,7 @@
                                         <label class="form-label" for="surname">
                                             Nazwisko (osoba kontaktowa)
                                         </label>
-                                        <input value="<?=old_value('surname', $row['surname'])?>" type="text" class="form-control" id="surnamesurname" name="surname" placeholder="Nazwisko">
+                                        <input value="<?=old_value('surname', $row['surname'])?>" type="text" class="form-control" id="surname" name="surname" placeholder="Nazwisko">
                                     </div>
                                     <div class="col-4">
                                         <label class="form-label" for="company">

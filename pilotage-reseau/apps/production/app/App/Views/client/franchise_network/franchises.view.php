@@ -134,7 +134,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="activated_client_id">
-                <label class="form-label" for="invitation-code-text">Wklej link aktywacyjny i potwierdź integrację</label>
+                <label class="form-label" for="activation-link">Wklej link aktywacyjny i potwierdź integrację</label>
                 <input type="text" class="form-control" id="activation-link" placeholder="Wklej link aktywacyjny tutaj">
             </div>
             <div class="modal-footer">

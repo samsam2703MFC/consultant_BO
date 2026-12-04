@@ -122,5 +122,44 @@ $check(!str_contains($cv, 'Szczegóły reklamacji') && !str_contains($body, 'Ilo
 $check(!str_contains($cv, 'openResolveModal') && !str_contains($cv, 'Przyjmij do weryfikacji') && !str_contains($cv, 'Odrzuć reklamację') && substr_count($cv, 'data-quick="accept"') === 1
     && str_contains($cv, 'Uznaj, przekaż do weryfikacji albo odrzuć'), 'A-22 : une seule barre d\'actions (Uznaj, Do weryfikacji, Odrzuć), sous-titre aux mêmes verbes');
 
+// --- A-52 : champs avec libellé associé ou nom accessible.
+$labelled = [
+    'App/Views/client/client/overview.view.php' => ['aria-label="Rodzaj klientów"', 'aria-label="Aktywny — '],
+    'App/Views/client/client/edit.view.php' => ['for="surname"', 'id="surname"'],
+    'App/Views/client/franchise_network/franchises.view.php' => ['for="activation-link"'],
+    'App/Views/client/order/new.view.php' => ['for="productSearchInput"', 'for="quantityInput"', 'for="priceDisplay"', 'aria-label="Wyczyść wybrany produkt"'],
+    'App/Views/client/order/edit.view.php' => ['for="productSearchInput"', 'for="quantityInput"', 'for="priceDisplay"', 'aria-label="Wyczyść wybrany produkt"'],
+    'App/Views/communication/templates.view.php' => ['for="template-type"', 'for="language-code"', 'for="template-name"', 'role="textbox" aria-labelledby="subject-editor-label"', 'aria-multiline="true"'],
+    'App/Views/client/price_list/franchise_product_catalog.twig' => ['aria-label="Szukaj produktu', 'aria-expanded="false"'],
+];
+$miss = [];
+foreach ($labelled as $f => $needles) foreach ($needles as $n) if (!str_contains($src($f), $n)) $miss[] = basename($f) . ' : ' . $n;
+$check($miss === [], 'A-52 / A-53 : libellés associés et noms accessibles' . ($miss ? ' — ' . implode(', ', $miss) : ''));
+$es = $src('App/Views/communication/email-settings.view.php');
+$check(substr_count($es, 'for="es-<?= $e($purpose) ?>-') === 14 && !str_contains($es, '<label class="form-label">'), 'A-52 : les 14 champs des skrzynki firmowe ont leur libellé associé');
+$check(str_contains($es, 'Skrzynki firmowe (wysyłka dokumentów)') && str_contains($es, '/mail/settings') && str_contains($es, 'inaczej niż hasła skrzynek osobistych'),
+    'A-46 : page renommée, orientation vers Moja skrzynka et Skrzynki użytkowników, stockage des mots de passe dit sans contradiction');
+$dist = $src('App/Views/communication/distribution.twig');
+$check(!preg_match('/[\x{2709}\x{1F5A8}\x{26A0}]/u', $dist) && str_contains($dist, 'data-tab="settings"') && str_contains($dist, 'role="tab"') && str_contains($dist, 'tabindex="0" role="button"')
+    && str_contains($dist, "e.key !== 'Enter'") && str_contains($dist, 'background:var(--table-head)'), 'A-48 / A-53 / A-56 : distribution sans emoji, cellules au clavier, onglets complets, en-tête DS');
+$rem = $src('App/Views/communication/reminder.view.php');
+$check(strpos($rem, 'unpaid-proformas-table') < strpos($rem, 'difference-id') && substr_count($rem, 'role="button" tabindex="0"') === 5 && str_contains($rem, "aria-sort"),
+    'A-43 / A-53 : impayés d\'abord, en-têtes triables au clavier');
+$q = $src('App/Views/client/order/queue.twig');
+$check(!str_contains($q, '{% for code in top %}') && str_contains($q, 'class="table oq-table"') && str_contains($q, '<span class="at-pill">moje</span>') && !str_contains($q, 'po 3, 7, 14, 21 i 30 dniach'),
+    'A-03 / A-27 / A-29 / A-50 : file sans tuiles en double, « moje » en mot, règle des relances en lien, boutons de ligne neutralisés');
+$sp = $src('App/Views/client/space.twig');
+$check(!str_contains($sp, 'cs-tile-big') && !str_contains($sp, 'role="tablist"') && str_contains($sp, 'aria-current="page"') && str_contains($sp, '/franchise-complaints?client={{ client.id }}') && str_contains($sp, "'↑ +'"),
+    'A-10 / A-26 / A-47 / A-55 / A-56 : fiche client sans tuile bordeaux répétée, onglets DS, réclamations filtrées, écart N-1 en mot');
+$check(str_contains($src('App/Controllers/Web/Client/Complaint/ComplaintController.php'), "\$_GET['client']"), 'A-47 : Reklamacje accepte ?client=');
+$cat = $src('App/Views/client/price_list/franchise_product_catalog.twig');
+$snap = $src('App/Views/client/price_list/franchise_product_snapshot.twig');
+$check(!str_contains($cat . $snap, 'Valid from') && !str_contains($snap, 'Dostępność supplier') && str_contains($cat, '{% block title %}Produkty franczyzowe') && !str_contains($cat, 'catalog-stat') && !str_contains($snap, 'snapshot-stat')
+    && str_contains($cat, 'ceny różne') && str_contains($cat, '/franchise-product-snapshot">') && str_contains($snap, '/franchise-products?q='),
+    'A-19 / A-28 / A-44 / A-55 : libellés polonais, compteurs dans les filtres, écart de prix en mot, liens croisés catalogue ↔ zrzut');
+$tpl = $src('App/Views/communication/templates.view.php');
+$check(strpos($tpl, 'card-title mb-0">Szablony') < strpos($tpl, 'id="template-form"') && str_contains($tpl, "'nieaktywny'") && str_contains($tpl, '<details') && !str_contains($tpl, '#86b7fe'),
+    'A-42 : liste avant le formulaire, statut « nieaktywny », explication repliable, couleurs DS');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

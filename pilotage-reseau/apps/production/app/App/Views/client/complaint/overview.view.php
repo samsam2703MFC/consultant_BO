@@ -64,6 +64,9 @@ $nextShipping = $next_shipping ?? [];
                 <?php endif; ?>
 
                 <div id="rk-list">
+                <?php if (!empty($client_filter)): ?>
+                    <div class="at-chips mb-2"><a class="at-chip is-used" href="<?= ROOT ?>/franchise-complaints"><i class="bi bi-x"></i> Klient : <?= htmlspecialchars((string) $client_filter['name']) ?></a></div>
+                <?php endif; ?>
                 <div class="at-tabs mt-2" id="status-tabs" role="tablist" aria-label="Filtruj po statusie">
                     <?php foreach (['NEW' => 'Nowe', 'IN_REVIEW' => 'W weryfikacji', 'ACCEPTED' => 'Przyjęte', 'REJECTED' => 'Odrzucone', 'ALL' => 'Wszystkie'] as $code => $label): ?>
                         <?php $n = $code === 'ALL' ? count($complaints ?? []) : ($statusCounts[$code] ?? 0); ?>

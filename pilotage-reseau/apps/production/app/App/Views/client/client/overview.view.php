@@ -50,7 +50,7 @@
                     <h4 class="card-title mb-0">Lista klientów</h4>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <select class="form-select form-select-sm" id="select_option"
+                    <select class="form-select form-select-sm" id="select_option" aria-label="Rodzaj klientów"
                             onchange="displaySelected(this.value)" style="width: auto;">
                         <?php $clientType = $type ?? 'active'; ?>
                         <option value="all"        <?= $clientType === 'all'        ? 'selected' : '' ?>>Wszyscy</option>
@@ -119,7 +119,7 @@
                                 <td class="col-fixed text-center">
                                     <div class="form-switch d-flex justify-content-center">
                                         <input class="form-check-input" type="checkbox" role="switch"
-                                               name="active"
+                                               name="active" aria-label="Aktywny — <?= htmlspecialchars((string) $row['company']) ?>"
                                                onchange="update(<?= $row['id'] ?>, this);"
                                                value="<?= $row['active'] ?>"
                                                <?= $isActive ? 'checked' : '' ?>>
