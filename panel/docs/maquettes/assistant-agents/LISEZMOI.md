@@ -95,3 +95,19 @@ contrôle n'« agit »), puis du module du dashboard.
 
     php panel/docs/maquettes/assistant-agents/banc/banc.php <banc>
     node panel/docs/maquettes/assistant-agents/capturer-code.cjs <banc>
+
+## Le community manager mène droit à « Créer un post » (04/12/2026)
+
+Sam : « le community manager qui demande les posts doit relier directement vers l'onglet Créer un post ».
+
+| Avant | Après |
+|---|---|
+| ![avant](creer-post-avant.png) | ![après](creer-post-apres.png) |
+
+Le bouton de « Publier les posts de la semaine » s'appelait « Ouvrir les réseaux sociaux » et ouvrait la page sur le
+Calendrier. Il s'appelle « Créer un post » et ouvre l'onglet « Créer un post » (`creer-post-arrivee.png` : la barre
+d'onglets à l'arrivée ; le cadre de l'espace boutique du Marketing est vide dans la capture, il n'est pas joignable du
+banc). Les deux autres lignes du community manager gardent « Ouvrir les réseaux sociaux ».
+
+    node panel/docs/maquettes/assistant-agents/capturer-creer-post.cjs <dossier avec avant.json et apres.json>
+
