@@ -552,3 +552,4 @@
 2026-12-04T17:07:49Z Dashboard magasin : les points à décider de l'audit fonctionnel (ventes corrigées plus tard, jour et mois dans l'adresse, messages de TF Buddy en français, Émises aux entreprises, délai de paiement lu, pertes sur l'original, planogramme téléchargé, prix des quiches, commandes clients dans le besoin, réclamation : maximum et finalize-export, Livrer à, Payonic, redevances, frais)
 2026-12-04T17:40:59Z [464] Premie zespołów : progi lisibles dans la colonne étroite (84b36a1a)
 2026-12-04T18:04:30Z Checklist « Période de Fêtes » : niveaux « 1 » et « Indépandant » écartés, action NIVEAUX pour les détacher des tâches créées
+2026-12-04T18:17:17Z Dashboard magasin : recherche des pages dans le rail (« Aller à une page… », pages et onglets, puis la recherche TF Buddy)
