@@ -188,6 +188,33 @@ verifie('sans qualité ni note dans la demande : ni l’une ni l’autre n’est
 $bmSrc = (string) file_get_contents(__DIR__ . '/../../consultant/src/benchmark.php');
 verifie('le relevé terrain : promo ≤ prix et qualité de 0 à 10 contrôlées, quality_score envoyé', str_contains($bmSrc, "'quality_score'") && str_contains($bmSrc, 'promo') && preg_match('/qualit[ée].{0,200}10/su', $bmSrc) === 1);
 
+echo "Ma catégorie, mon produit, l’unité et la taille d’un prix (audit fonctionnel du 04/12/2026, 7, Différent 4)\n";
+$GLOBALS['rep']['GET /shops/3/products/available'] = [200, ['data' => [['id' => 501, 'name' => 'Croissant', 'id_category' => 160, 'category_name' => 'Viennoiserie'],
+    ['id' => 502, 'name' => 'Pain gris', 'id_category' => 130, 'category_name' => 'Pain'], ['id' => 503, 'name' => 'Pain au chocolat', 'id_category' => 160, 'category_name' => 'Viennoiserie']]]];
+$r = get('/dashboard/concurrents/observation', ['id' => '801']);
+verifie('le relevé donne les choix du panel : les produits en vente et leurs catégories, les unités', array_column($r['categories'] ?? [], 'id') === [130, 160] && count($r['produits'] ?? []) === 3
+    && $r['produits'][0] === ['id' => 501, 'nom' => 'Croissant', 'categorie' => 160] && array_keys($r['unites']) === ['piece', 'portion', 'kg', 'l', 'other'] && array_key_exists('produit', $r['elements'][0]), json_encode($r));
+$GLOBALS['rep']['PATCH /shops/3/benchmarks/observations/801/items/9001'] = [204, null];
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'categorie' => '160', 'produit' => '501', 'unite' => 'kg', 'taille' => '0,5']);
+$w = $ecrits();
+verifie('PATCH : my_category_id, my_product_id, unit_type, unit_size, comme le panel', ($r['ok'] ?? false) && count($w) === 1 && ($w[0][3]['my_category_id'] ?? 0) === 160 && ($w[0][3]['my_product_id'] ?? 0) === 501
+    && ($w[0][3]['unit_type'] ?? '') === 'kg' && ($w[0][3]['unit_size'] ?? 0) === 0.5, json_encode($w));
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'categorie' => '', 'produit' => '', 'unite' => 'piece', 'taille' => '']);
+verifie('ce qui ne change pas ne part pas', ($r['ok'] ?? false) && !array_intersect(['my_category_id', 'my_product_id', 'unit_type', 'unit_size'], array_keys($ecrits()[0][3])), json_encode($ecrits()));
+$GLOBALS['rep']['PATCH /shops/3/benchmarks/observations/801/items/9002'] = [204, null];
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9002, 'nom' => 'Pain gris 800 g', 'prix' => '3,20', 'unite' => 'piece', 'taille' => '']);
+verifie('une taille vidée : unit_size à null', ($r['ok'] ?? false) && array_key_exists('unit_size', $ecrits()[0][3]) && $ecrits()[0][3]['unit_size'] === null, json_encode($ecrits()));
+foreach ([['produit' => '999'], ['categorie' => '130', 'produit' => '501'], ['unite' => 'g'], ['taille' => '0'], ['categorie' => 'abc'], ['categorie' => '777']] as $x) {
+    $r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30'] + $x);
+    verifie('refusé (422), rien ne part : ' . json_encode($x), http_response_code() === 422 && $ecrits() === [], json_encode($r));
+}
+$GLOBALS['rep']['GET /shops/3/products/available'] = [503, null];
+$r = post('/dashboard/concurrents/element', ['observation' => 801, 'id' => 9001, 'nom' => 'Croissant', 'prix' => '1.30', 'produit' => '503']);
+verifie('les produits du magasin muets : un produit choisi n’est pas envoyé à l’aveugle', http_response_code() === 502 && $ecrits() === [], json_encode($r));
+$r = get('/dashboard/concurrents/observation', ['id' => '801']);
+verifie('sans les produits du magasin : le relevé se lit quand même', ($r['ok'] ?? false) && $r['produits'] === null && count($r['elements']) === 2);
+unset($GLOBALS['rep']['GET /shops/3/products/available']);
+
 echo "Un nouveau relevé, les prix du dernier recopiés (lot 4, confort 10)\n";
 $auj = cnqAujourdhui();
 $GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [201, ['success' => true, 'inserted_id' => 810]];

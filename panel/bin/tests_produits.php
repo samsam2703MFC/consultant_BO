@@ -424,5 +424,54 @@ verifie('composée : sans portion, comme avant', in_array('Pain gris | | 3,10 �
 $L = $lignesDoc(pdtDocTarifs([$quiche], ['nom' => 'Atelier - Banc'], 'fr', '2026-12-04', true));
 verifie('composée B2B : le prix entier HT, TVA, TTC, puis les portions', in_array('Quiche Lorraine | | 23,49 € | 6 % | 24,90 € |', $L, true) && in_array('| 1/2 | 13,11 € | 6 % | 13,90 € |', $L, true), json_encode($L, JSON_UNESCAPED_UNICODE));
 
+echo "Les autres points de la part 5 (audit fonctionnel du 04/12/2026 : différent, confort)\n";
+$texteDoc = static fn (string $h): string => trim(preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', html_entity_decode(preg_replace(['#<(style|script|head)\b.*?</\1>#s', '/<[^>]+>/'], ['', ' '], $h), ENT_QUOTES, 'UTF-8')));
+// Différents 4 et 7 : la liste composée dit qu'elle ne prend que les produits du jour, et sa validité, dans sa langue.
+$t = $texteDoc(pdtDocTarifs([$pain], ['nom' => 'Atelier - Banc'], 'fr', '2026-12-04', false));
+verifie('liste composée : les produits du jour seulement, et la validité (FR)', str_contains($t, 'Seulement les produits en vente le 04/12/2026.')
+    && str_contains($t, 'Liste de prix valide au 04/12/2026. Les prix sont susceptibles de changer sans préavis.'), $t);
+$t = $texteDoc(pdtDocTarifs([$pain], ['nom' => 'Atelier - Banc'], 'nl', '2026-12-04', true));
+verifie('liste composée : la même mention en néerlandais', str_contains($t, 'Prijslijst geldig op 04/12/2026.') && !str_contains($t, 'préavis'), $t);
+// Différent 5 : les allergènes de TF Buddy sont des codes ; la fiche les dit par le nom du panel.
+verifie('allergène : un code de TF Buddy par son nom', pdtAllergene('cereals_gluten') === 'Gluten' && pdtAllergene('sulphur_dioxide_sulphites') === 'Sulfites' && pdtAllergene('SESAME_SEEDS') === 'Sésame');
+verifie('allergène : un objet {code, name}, un nom déjà écrit, un code inconnu', pdtAllergene(['id' => 7, 'code' => 'milk', 'name' => 'milk']) === 'Lait'
+    && pdtAllergene(['name' => 'Œufs']) === 'Œufs' && pdtAllergene('traces_unknown') === 'traces unknown' && pdtAllergene('') === '');
+$F = pdtFiche($prodF, null, ['elements' => [['type' => 'material', 'name' => 'Farine', 'allergens' => ['cereals_gluten']], ['type' => 'material', 'name' => 'Beurre', 'allergens' => ['milk']],
+    ['type' => 'sub-recipe', 'recipe_id' => 902, 'name' => 'Crème', 'elements' => [['type' => 'material', 'name' => 'Œufs', 'allergens' => ['eggs', 'milk']]]]]]);
+verifie('fiche : les codes réels (cereals_gluten, milk, eggs) nommés, une fois chacun', $F['allergenes'] === ['Gluten', 'Lait', 'Œufs'], json_encode($F['allergenes'], JSON_UNESCAPED_UNICODE));
+// Confort 2 : un produit divisible, sans `economics`, prend la marge du panel (calcMarge : sur le coût de la recette, sans décimale).
+$div = ['id' => 3200006, 'name' => 'Pain au poids', 'category_name' => 'Pain', 'id_category' => 1, 'tax_val_perc' => '6.00', 'is_divisible' => 1, 'portion_price' => '4.90',
+    'portion_price_gross' => '4.90', 'recipe_cost_gross' => '1.83998298', 'economics' => ['margin_percent' => null], 'portions' => []];
+$pd = pdtProduit($div, []);
+verifie('divisible : la marge du panel, (prix − coût de la recette) / prix', $pd['marge'] === 62.0 && $pd['cout'] === 1.84, json_encode([$pd['marge'], $pd['cout']]));
+verifie('divisible au coût nul : pas de marge (le coût manque)', pdtProduit(['recipe_cost_gross' => '0.003'] + $div, [])['marge'] === null);
+verifie('non divisible : la marge de TF Buddy, comme avant', pdtProduit(['is_divisible' => 0, 'economics' => ['margin_percent' => '40.25']] + $div, [])['marge'] === 40.3);
+// Différent 2 : la synthèse des pertes dit le CA net, ventes perdues / CA, coût de production / CA (TF Buddy), par catégorie aussi.
+$Wb = ['shop' => ['email_password' => 'SECRET'], 'period_summary' => ['net_turnover' => '59973.69', 'total_waste_qty' => 1061, 'total_ca_waste_net' => 3271.72, 'total_recipe_waste_gross' => 1015.88, 'pct_window_ca_over_recipe' => 1.69],
+    'grouped_products' => [['category_name' => 'Viennoiserie Ind.', 'waste_qty' => 125, 'ca_waste_net' => 300, 'recipe_waste_gross' => 253.30, 'pct_window_ca_over_recipe' => 0.42, 'products' => [
+        ['product_name' => 'Huit', 'id_product' => 2, 'waste_qty' => 41, 'ca_waste_net' => '100', 'recipe_waste_gross' => '80', 'sold_qty' => '500', 'pct_waste_to_sold' => '8.2', 'top_reason' => 'expiration', 'top_reason_count' => '41'],
+        ['product_name' => 'Croissant', 'id_product' => 3, 'waste_qty' => 41, 'ca_waste_net' => '90', 'recipe_waste_gross' => '70', 'sold_qty' => '900', 'pct_waste_to_sold' => '4.5', 'top_reason' => 'expiration', 'top_reason_count' => '41'],
+        ['product_name' => 'Couque', 'id_product' => 4, 'waste_qty' => 84, 'ca_waste_net' => '110', 'recipe_waste_gross' => '103.3', 'sold_qty' => '800', 'pct_waste_to_sold' => '10.5', 'top_reason' => 'damage', 'top_reason_count' => '84']]],
+        ['category_name' => 'Sandwiches garnis', 'waste_qty' => 146, 'ca_waste_net' => 263.32, 'recipe_waste_gross' => 0, 'pct_window_ca_over_recipe' => 0, 'products' => [
+        ['product_name' => 'Sandwich', 'id_product' => 5, 'waste_qty' => 146, 'ca_waste_net' => '263.32', 'recipe_waste_gross' => '0', 'sold_qty' => '1000', 'pct_waste_to_sold' => '14.6', 'top_reason' => 'expiration', 'top_reason_count' => '140']]]]];
+$Wb['products'] = array_merge(...array_map(static fn ($g) => array_map(static fn ($x) => $x + ['category_name' => $g['category_name']], $g['products']), $Wb['grouped_products']));
+$W = pdtPertes($Wb);
+verifie('pertes : la part du CA de TF Buddy par catégorie', array_column($W['categories'], 'pctRecette', 'nom') === ['Viennoiserie Ind.' => 0.42, 'Sandwiches garnis' => 0.0], json_encode(array_column($W['categories'], 'pctRecette', 'nom')));
+verifie('pertes : le top 5 en pièces, à égalité le premier de la liste de TF Buddy', array_column($W['top'], 'nom') === ['Sandwich', 'Couque', 'Huit', 'Croissant']
+    && $W['top'][0] === ['nom' => 'Sandwich', 'categorie' => 'Sandwiches garnis', 'jetes' => 146.0], json_encode($W['top'], JSON_UNESCAPED_UNICODE));
+$t = $texteDoc(pdtDocPertes($W, ['nom' => 'Atelier - Banc'], '2026-11-01', '2026-11-30', false));
+verifie('synthèse : CA net, ventes perdues / CA, coût de production / CA de TF Buddy', str_contains($t, 'Chiffre d’affaires net 59 973,69') && str_contains($t, 'Ventes perdues / CA 5,46 %')
+    && str_contains($t, 'Coût de production / CA 1,69 %') && !str_contains($t, 'Part du chiffre d’affaires'), $t);
+verifie('synthèse : la colonne « Coût / CA » des catégories (0,42 %), plus la part des pertes', str_contains($t, 'Coût / CA') && str_contains($t, '0,42 %') && !preg_match('/\bPart\b/', $t), $t);
+verifie('synthèse : ni la fiche du magasin ni ses secrets', !str_contains($t, 'SECRET'));
+$t = $texteDoc(pdtDocPertes($W, ['nom' => 'Atelier - Banc'], '2026-11-01', '2026-11-30', true));
+verifie('détail : les cinq produits les plus jetés, puis tous, et ce qui reste à l’original', str_contains($t, 'Les cinq produits les plus jetés') && strpos($t, 'Sandwich') < strpos($t, 'Tous les produits')
+    && str_contains($t, 'dans l’original TF Buddy'), $t);
+// Confort 3 : le PDF d'une période ne prend que les produits qui ont un prix, comme l'original.
+$P = pdtPeriode(['id' => 8, 'name' => 'Fêtes', 'is_recurring' => 1, 'from_md' => 1201, 'to_md' => 1231], '2026-12-04');
+$t = $texteDoc(pdtCorpsPeriode($P, [$quiche, $pain, ['name' => 'Bouteille 50 cl', 'category_name' => 'Boissons', 'portion_price_gross' => '0.00', 'portions' => []]], true));
+verifie('période : sans les produits sans prix, et leur nombre', !str_contains($t, 'Bouteille') && !str_contains($t, 'sans prix') && str_contains($t, 'Produits du magasin 2') && str_contains($t, 'Pain gris'), $t);
+verifie('période : aucune ligne à un prix, dit comme tel', str_contains($texteDoc(pdtCorpsPeriode($P, [], false)), 'Aucun produit du magasin avec un prix'));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

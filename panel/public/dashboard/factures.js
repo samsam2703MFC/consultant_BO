@@ -198,7 +198,9 @@
   const zipBouton = () => { const n = zipIds().length; return n ? `<button type="button" class="btn btn--sm${st.zipBusy ? ' is-busy' : ''}" data-act="zip"${st.zipBusy ? ' disabled' : ''}>${st.zipBusy ? 'Préparation du ZIP…' : `Télécharger ${n > 1 ? 'les ' + n : 'la facture'} (ZIP)`}</button>` : ''; };
   /** La case « tout cocher » d'une liste : les factures montrées. */
   const zipTete = F => { const tous = F.length > 0 && F.every(f => zipCoche(f.id)); return `<th class="fac-c"><input type="checkbox" data-champ="ztous"${tous ? ' checked' : ''} aria-label="Cocher toutes les factures montrées"></th>`; };
-  const etatPaiement = f => f.payee ? `<span class="cai-ok">payée${f.payeeLe ? ' le ' + fD(f.payeeLe) : ''}</span>` : f.retard ? '<span class="cai-ko">en retard</span>' : '<span class="cai-att">à payer</span>';
+  // Entièrement créditée (0 €) : ni à payer ni en retard (Confort 2 de l'audit du 04/12/2026).
+  const etatPaiement = f => f.payee ? `<span class="cai-ok">payée${f.payeeLe ? ' le ' + fD(f.payeeLe) : ''}</span>` : f.credite ? `<span class="cai-faible">${f.avant > 0.004 ? 'créditée' : 'à 0 €'}</span>`
+    : f.retard ? '<span class="cai-ko">en retard</span>' : '<span class="cai-att">à payer</span>';
   /** L'état Peppol d'un document : envoyée, en cours (pas de bouton), refusée (la raison en clair, la fiche à compléter), pas envoyée. */
   const etatPeppol = (p, err, fiche) => p === 'envoyee' ? '<span class="cai-ok">envoyée</span>' : p === 'encours' ? '<span class="cai-faible">en cours d’envoi</span>'
     : p === 'erreur' ? `<span class="cai-ko">refusée</span>${err ? `<span class="sub cai-ko">${esc(err)}${fiche && fiche.id ? ` <button type="button" class="linklike" data-act="fiche" data-id="${fiche.id}">compléter la fiche</button>` : ''}</span>` : ''}`
@@ -246,7 +248,7 @@
     const pret2 = pris.length > 0 && (!hors.length || a.conf) && magasinConnecte();
     const form = `<section class="card cai-form fac-form">
       <div class="fac-champs"><label class="field cai-champ">Date de la facture <input type="date" class="cai-date" data-champ="date" value="${esc(date)}" max="${AUJ()}"></label>
-      ${diff ? `<label class="field cai-champ">Délai de paiement <input type="number" class="cai-date fac-delai" data-champ="delai" min="1" max="120" step="1" value="${esc(a.delai || c.delai || 14)}"> jours</label>
+      ${diff ? `<label class="field cai-champ">Délai de paiement <input type="number" class="cai-date fac-delai" data-champ="delai" min="1" max="${delaiMax(c)}" step="1" value="${esc(a.delai || c.delai || 14)}"> jours</label>
         ${c.remisePerso ? `<label class="cai-case"><input type="checkbox" data-champ="remise"${a.remise ? ' checked' : ''}> Remise personnelle de ${nf(c.remisePerso, 1)} %</label>` : ''}` : ''}</div>
       ${diff && poPris ? `<p class="cai-aide">Bon de commande ${esc(poPris)} : il figure sur la facture ; les tickets d’un autre bon se facturent à part.</p>` : ''}
       ${conf}
@@ -256,10 +258,12 @@
     return tete2 + table + form;
   }
   const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() + (n || 0)); return ymd(d); };
+  /** Le délai saisi : 120 jours au plus, ou le délai du client s'il est plus long (comme le serveur). */
+  const delaiMax = c => Math.max(120, (c && +c.delai) || 0);
 
   /* ── Émises ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   const FILTRES = [['tous', 'Toutes'], ['apayer', 'À payer'], ['retard', 'En retard'], ['payees', 'Payées'], ['differees', 'Différées']];
-  const garde = (f, k) => k === 'apayer' ? !f.payee : k === 'retard' ? f.retard : k === 'payees' ? f.payee : k === 'differees' ? f.differee : true;
+  const garde = (f, k) => k === 'apayer' ? !f.payee && !f.credite : k === 'retard' ? f.retard : k === 'payees' ? f.payee : k === 'differees' ? f.differee : true;
   // Une date (lot 4) : « 24/11 » ou « 24/11/2026 », la date de la facture ou son échéance.
   const jourDe = q => { const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(q); return m ? [m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : null] : null; };
   const leJour = (d, j) => !!d && fD(d) === j[0] && (!j[1] || String(d).slice(0, 4) === j[1]);
@@ -364,7 +368,7 @@
     return `<table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Qté</th><th class="num">TVA</th><th class="num">Total</th></tr></thead><tbody>${lignes}</tbody></table>${notes}
       <div class="fac-dest">${blocs}</div>
       <div class="cai-fin cai-sous"><span class="cai-aide">${infos}</span>${tk}</div>
-      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost') : ''}${g.b2b && g.peppol === 'envoyee' ? `<button type="button" class="btn btn--sm btn--ghost" data-act="prenvoi" data-id="${g.id}" data-n="${esc(g.numero)}"${st.busy ? ' disabled' : ''}>Renvoyer par Peppol…</button>` : ''}
+      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee && !g.credite ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost') : ''}${g.b2b && g.peppol === 'envoyee' ? `<button type="button" class="btn btn--sm btn--ghost" data-act="prenvoi" data-id="${g.id}" data-n="${esc(g.numero)}"${st.busy ? ' disabled' : ''}>Renvoyer par Peppol…</button>` : ''}
       ${btn('favoir', 'Note de crédit', 'btn--ghost')}${!g.payee ? btn('fpayer', 'Marquer payée', 'btn--primary') : ''}</span></div>${sansMagasin('payer, envoyer ou corriger une facture')}`;
   }
 
@@ -432,12 +436,17 @@
     });
     docs.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
     const tot = D.resume;
-    const barre = `<div class="cai-barre"><span class="cai-titre2">Récapitulatif de ${esc(fM(st.dMois))}</span><span class="cai-aide">${tot.n} ${pl(tot.n, 'facture', 'factures')} · ${fE(tot.total)} : le relevé que TF Buddy prépare pour le comptable.</span><span class="cai-sp"></span>${langues()}<button type="button" class="btn btn--sm" data-act="recap"${tot.n ? '' : ' disabled'}>Récapitulatif PDF</button></div>`;
+    // Le récapitulatif n'a qu'une langue (le français, comme l'original) : le choix de la langue va aux documents dessous.
+    const barre = `<div class="cai-barre"><span class="cai-titre2">Récapitulatif de ${esc(fM(st.dMois))}</span><span class="cai-aide">${tot.n} ${pl(tot.n, 'facture', 'factures')} · ${fE(tot.total)} : le relevé que TF Buddy prépare pour le comptable.</span><span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="recap"${tot.n ? '' : ' disabled'}>Récapitulatif PDF</button></div>`;
     if (!docs.length) { return tete(outils) + barre + resume(`Aucun document en ${esc(fM(st.dMois))}.`); }
     const lignes = docs.map(d => `<tr><td>${d.t}</td><td>${esc(d.numero)}</td><td>${esc(d.client)}</td><td>${fD(d.date)}</td><td class="num${d.montant < 0 ? ' cai-bleu' : ''}">${fE(d.montant)}</td><td>${d.peppol ? etatPeppol(d.peppol) : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="${d.type === 'facture' ? 'fpdf' : 'npdf'}" data-id="${d.id}" data-f="${d.f}">PDF</button></td></tr>`).join('');
-    return tete(outils) + barre + carte(`<table><thead><tr><th>Document</th><th>N°</th><th>Client</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete(outils) + barre + `<div class="fac-filtres">${notesNonLues(D)}<span class="cai-sp"></span>${langues()}</div>`
+      + carte(`<table><thead><tr><th>Document</th><th>N°</th><th>Client</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
+
+  /** Les notes de crédit se lisent facture par facture (la liste de TF Buddy ne les porte pas) : celles qui manquent se disent. */
+  const notesNonLues = D => D.notesNonLues > 0 ? `<span class="cai-aide cai-att">Les notes de crédit de ${D.notesNonLues} ${pl(D.notesNonLues, 'facture ne se lisent', 'factures ne se lisent')} pas : relisez.</span>` : '';
 
   /* ── Peppol ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   function docsPeppol(D) {
@@ -485,7 +494,8 @@
         <td class="cai-act">${ok ? `<button type="button" class="linklike" data-act="${x.cor ? 'npeppol' : 'fpeppol'}" data-id="${x.cor || x.f}" data-f="${x.f}"${st.busy ? ' disabled' : ''}>${x.etat === 'erreur' ? 'renvoyer' : 'envoyer'}</button>`
           : x.etat === 'envoyee' && !bloque ? `<button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${x.f}"${x.cor ? ` data-c="${x.cor}"` : ''} data-n="${esc(x.numero)}"${st.busy ? ' disabled' : ''}>renvoyer…</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Rien ici.</td></tr>`;
-    return tete(outils) + magasin + res + avert + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
+    const nl = notesNonLues(D);
+    return tete(outils) + magasin + res + avert + (nl ? `<p class="cai-aide">${nl}</p>` : '') + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
   }
 
   /* ── Les fenêtres ───────────────────────────────────────────────────────────────────────────────────────────── */
@@ -538,6 +548,7 @@
     if (m.type === 'tkremise') {
       const L = m.produits.map(x => `<tr><td>${esc(x.nom)}</td><td class="num">${fQ(x.q)} × ${fE(x.pu)}</td><td class="num"><input type="text" inputmode="decimal" class="input fac-nb" data-champ="moRem" data-id="${x.id}" value="${esc(String(m.remises[x.id] != null ? m.remises[x.id] : x.remise).replace('.', ','))}" aria-label="Remise en euros"></td></tr>`).join('');
       return fen(`Remises du ticket ${m.cle || m.ticket}`, `<p class="cai-aide">La remise de chaque produit, en euros, de 0 au montant de la ligne. Elle est reprise sur la facture différée.</p>
+        <label class="field cai-champ fac-pct">Sur tout le ticket <input type="text" inputmode="decimal" class="input fac-nb" id="fac-pct" data-champ="moPct" value="${esc(m.pct || '')}" aria-label="Remise en pour cent sur tout le ticket"> %</label>
         <table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Ligne</th><th class="num">Remise €</th></tr></thead><tbody>${L}</tbody></table>${sansMagasin('modifier un ticket')}`, pied('Enregistrer', 'tkremise-ok', Object.keys(m.remises).length > 0));
     }
     if (m.type === 'pinscrire') {
@@ -700,7 +711,11 @@
       case 'avoir-ok': {
         const av = st.avoir, L = {};
         Object.keys(av.lignes).forEach(k => { const c = av.lignes[k]; L[k] = Object.assign({}, c.q != null ? { q: c.q } : {}, c.pu != null ? { pu: c.pu } : {}, c.remise != null ? { remise: c.remise } : {}); });
-        ecrire('avoir', { id: av.id, motif: av.motif.trim(), lignes: L, ajouts: av.ajouts.map(x => ({ produit: x.produit, q: x.q, pu: x.pu })) }, d => `Note de crédit établie sur la facture ${d.numero} : − ${fE(d.montant)}.`, () => { st.ouvert = av.id; st.avoir = null; factureChange(av.id); });
+        ecrire('avoir', { id: av.id, motif: av.motif.trim(), lignes: L, ajouts: av.ajouts.map(x => ({ produit: x.produit, q: x.q, pu: x.pu })) }, d => `Note de crédit établie sur la facture ${d.numero} : − ${fE(d.montant)}.`, d => {
+          st.ouvert = av.id; st.avoir = null; factureChange(av.id);
+          // Son PDF s'ouvre tout de suite, comme après Établir ; sans son id, celui de la facture (comme le panel).
+          if (d && !d.incertain) { pdf(d.note ? { type: 'correction', id: d.note, facture: av.id } : { type: 'facture', id: av.id }); }
+        });
         break;
       }
       // Le destinataire, la référence (04/12/2026).
@@ -783,7 +798,7 @@
       } break;
       case 'date': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { at.date = val; at.conf = false; rendre(); } break;
       case 'conf': at.conf = t.checked; rendre(); break;
-      case 'delai': if (change) { at.delai = Math.max(1, Math.min(120, Math.round(+val) || 14)); rendre(); } break;
+      case 'delai': if (change) { const D = st.D['tk|' + type + '|' + at.client]; at.delai = Math.max(1, Math.min(delaiMax(D && D.client), Math.round(+val) || 14)); rendre(); } break;
       case 'remise': at.remise = t.checked; rendre(); break;
       case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.ouvert = null; rendre(); R.emises(periode()); } break;
       case 'annee': if (change) { st.annee = val; st.ouvert = null; rendre(); R.emises(periode()); } break;
@@ -802,6 +817,13 @@
       case 'moTva': m.tva = val; break;
       case 'moVal': m.valeur = val; break;
       case 'moRem': { const n = nb(val), avant = Object.keys(m.remises).length > 0; if (n != null) { m.remises[t.dataset.id] = Math.round(n * 100) / 100; } else { delete m.remises[t.dataset.id]; } if (avant !== Object.keys(m.remises).length > 0) { rendre(); } break; }
+      // Un pourcentage sur tout le ticket : la remise de chaque produit, arrondie au cent (comme applyBulkDiscount du panel).
+      case 'moPct': {
+        m.pct = val; const n = nb(val);
+        if (n == null || n <= 0 || n > 100) { break; }
+        m.produits.forEach(x => { m.remises[x.id] = Math.round(x.pu * x.q * n) / 100; });
+        rendre(); break;
+      }
       case 'motif': { const avant = st.avoir.motif.trim().length >= 3; st.avoir.motif = val; if (avant !== (val.trim().length >= 3)) { rendre(); } break; }
       case 'moDate': if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { m.date = val; } break;
       case 'moF': m.choix[t.dataset.id] = t.checked; rendre(); break;

@@ -38,7 +38,8 @@ puis `-apres`, prises au banc.
   chez TF Buddy. Une période finie ne se garde plus qu'une fois lue au moins 7 jours après sa fin ; avant, elle se
   relit au plus toutes les heures.
 - La même règle vaut pour les ventes gardées du panel et du N-1 (`shared/src/ventes_garde.php`, `ventesGardeValable` :
-  `pvMois`, `pvE`, `pvCa`, `vsP`, `vsA`, `vsPro`). Les lignes de tickets (`pvL`) restent gravées : une correction est un
+  `pvMois`, `pvE`, `pvCa`, `vsP`, `vsA`, `vsPro`), et, depuis les autres points, aux statistiques de ventes
+  (`svH`). Les lignes de tickets (`pvL`) restent gravées : une correction est un
   document à part, le ticket garde ses lignes.
 - Le CSV du mois a maintenant 120 s pour arriver, au lieu de 30.
 - Jour : la TVA et le net viennent du résumé du CSV du jour, au centime du PDF officiel (15 cas sur 15).
@@ -68,15 +69,61 @@ puis `-apres`, prises au banc.
 - Les modèles d'e-mail s'ouvrent : TF Buddy écrit le type en majuscules.
 - Le `login` n'est plus renvoyé à l'écran (Mon profil).
 
-## Reste à faire
+## Les autres points (04/12/2026)
 
-Les sections « Différent » et « Confort » de chaque rapport. Elles passent par une maquette avant/après avant d'être
-codées.
+Les sections « Différent » et « Confort » des sept rapports. Une ligne par point, avec le fichier et la capture, dans
+`autres/<n°>-<part>.md` ; les captures `autres/<n°>-<sujet>-avant.png` / `-apres.png` sont prises au banc.
 
-Le même défaut de cache reste dans `panel/src/stats_ventes.php` (`svGraveValide`, cache `svH`) : pas encore corrigé.
+| Part | Fait | Pas fait | À décider |
+|---|---|---|---|
+| 1. Rapports et relevés | 10 | 1 | 4 |
+| 2. Factures et Peppol | 15 | 0 | 1 |
+| 3. Ventes, caisse, commandes | 14 | 1 | 1 |
+| 4. Clients, bureaux, offres | 9 | 0 | 2 |
+| 5. Produits et production | 7 | 0 | 4 |
+| 6. Achats et stock | 13 | 3 | 2 |
+| 7. Équipe, marketing, réglages | 6 | 1 | 3 |
 
-À vérifier après la mise en ligne :
-- **Achats, variation des tarifs (fournisseur 700, magasin 3)** : si TF Buddy ne garde que la taille actuelle du colis
-  sur chaque prix, l'écran dira encore −50 %. Il faudrait alors que TF Buddy garde la taille du colis de chaque prix.
+Les « pas fait » des parts 1 (point 8), 3 (D6) et 6 (D3, D4) sont faits par la part 2 : l'en-tête commun des
+documents (`doc_magasin.php`) et la pièce composée complète (`facDocFacture`). Il reste :
+- **Réclamation produit, le maximum** (part 6, D7) : l'écran ne le montre pas. Le serveur refuse au-delà du livré et
+  dit « au plus N ». L'afficher avant demande de relire la livraison quand le produit est choisi.
+- **Assistance, un fichier par envoi** (part 7, C2) : gardé. L'écran prend plusieurs fichiers et les envoie l'un après
+  l'autre ; une seule requête porterait jusqu'à 60 Mo.
+
+**Mon équipe écrit avec le compte du magasin seul** (part 7). Un magasin sans compte TF Buddy connecté ne peut plus
+modifier son planning depuis le cockpit.
+
+### À décider
+
+| Part | Point | Le choix |
+|---|---|---|
+| 1 | 4 bis | Un lien « ventes du mois corrigées plus tard » au Mois. Il faut que Caisse accepte ce filtre. |
+| 1 | 5 bis | Demander les textes de TF Buddy en français (`Accept-Language: fr`) : cela change toutes les lectures. |
+| 1 | 10 | Le lien vers les Corrections du Jour : toujours, ou seulement s'il y en a (aujourd'hui). |
+| 1 | 15 | Garder le jour et le mois choisis au rechargement de la page. |
+| 2 | D6 | Émises liste aussi les particuliers. Le panel ne montre que les entreprises ; le récapitulatif de TF Buddy compte les deux. Filtrer, ou ajouter un choix entreprises / particuliers. |
+| 3 | D5 | La quantité d'un produit à la pièce : 3 décimales comme le panel, ou un entier. |
+| 4 | 5 | Le délai de paiement d'une entreprise part encore par `/clients/{id}` : aucune autre route connue. |
+| 4 | 8 | Modifier une offre : envoyer `null` pour l'adresse et les frais, comme à la création. Pas essayé sur TF Buddy. |
+| 5 | D3 bis | Le détail des pertes (raisons, employés, heures) : ouvrir l'original de TF Buddy par défaut, ou le recomposer. |
+| 5 | C1 | Le planogramme (CSV) : le télécharger au lieu de l'ouvrir dans la visionneuse. |
+| 5 | C4 | Pertes s'ouvre sur « Ce mois » ; le panel sur « Aujourd'hui ». |
+| 5 | C5 | L'original du PDF de plusieurs périodes (une lecture en POST vers TF Buddy). |
+| 6 | D11 | La demande d'achat globale du panel (`material-requisitions`) : le dashboard passe par fournisseur. |
+| 6 | D13 | Réclamation produit : `finalize-export` est toujours appelé. À confirmer avec TF Buddy. |
+| 7 | D5 | Proposer un relevé de concurrent vide (écarté exprès au lot 4). |
+| 7 | C3 | Le nom du PDF des redevances : celui de TF Buddy, ou le nôtre en français. |
+| 7 | C4 | La date d'un frais : bornée à l'an prochain. Plus loin ? |
+
+Signalé en passant, pas corrigé :
+- Le « Livrer à » des demandes d'achat imprime l'adresse de facturation (`achats.php`, PDF de la demande).
+- Payonic (moyen de paiement 7) s'affiche « autre (7) » dans Tickets.
+
+## À vérifier après la mise en ligne
+
+- **Achats, variation des tarifs (fournisseur 700, magasin 3)** : vérifié le 04/12/2026, TF Buddy ne garde que la
+  taille actuelle du colis sur chaque prix. L'écran dit encore −50 %. Il faudrait que TF Buddy garde la taille du colis
+  de chaque prix.
 - **Liste des prix** : 1, 10 et 14 produits de l'original (magasins 2, 3, 4) ne sont pas dans `products/available`.
   Aucune route JSON ne donne la sélection du PDF : ce n'est pas corrigé.

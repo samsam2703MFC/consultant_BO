@@ -26,7 +26,7 @@ declare(strict_types=1);
  *   horaires ») : GET /dashboard/equipe/semaine/recopie?shop=&du= — l'aperçu : les services de la semaine d'avant reportés
  *   sept jours plus tard, et ceux qui sont écartés avec leur motif (plus dans l'équipe, déjà au planning, chevauche) ;
  *   POST {shop, du, sources: [id…]} — crée au panel les services cochés, recalculés côté serveur (la liste du navigateur
- *   ne choisit que parmi eux) ; s'arrête au premier refus de droits (401, 403).
+ *   ne choisit que parmi eux) ; s'arrête au premier refus de droits (401, 403) ou à la première écriture sans réponse.
  *
  * - LA MATRICE A B C D et le SHIFT MAKER (test, 23/11/2026, Sam : « rajouter un shift maker (test) et la matrice a b c d
  *   (matin aprem, un week sur deux) ; rajouter dans la fiche des employés ») : quatre roulements sur deux semaines, matin
@@ -36,7 +36,9 @@ declare(strict_types=1);
  *   (l'aperçu de la semaine tirée de la matrice) et POST {shop, du, cles} (crée les services cochés). Tables
  *   panel_equipe_matrice, panel_equipe_roulement (le panel ne connaît pas les roulements).
  *
- * Les écritures partent avec le compte du cockpit (PanelApi) : si le panel refuse (403), la réponse le dit telle quelle.
+ * Les écritures au panel (postes, services, semaines) partent avec le compte TF Buddy du magasin, lui seul (04/12/2026,
+ * audit fonctionnel, 7, Différent 2) : sans lui, ou avec celui d'un autre magasin, rien ne part ; si le panel refuse, la
+ * réponse le dit. Une écriture restée sans réponse n'est jamais rejouée : « issue incertaine, relisez ».
  * La route des employés rend aussi des secrets (hachages, jetons) : rien n'en sort que les champs listés ici.
  * - L'ASSISTANT DE LA SEMAINE (23/11/2026, « en faire un assistant pour les horaires de la semaine ») : l'écran prépare la
  *   semaine (la semaine passée ou la matrice, qui adapter, les heures de trop et des propositions) ; POST
@@ -228,10 +230,11 @@ function eqpRoute(string $method, string $path): ?array
 }
 
 /* ── Le compte qui parle au panel (23/11/2026, Sam : « réessayer avec le compte admin ») ──────────────────────────
- * Le compte du cockpit (PanelApi, royaume consultant) d'abord ; ce qu'il n'obtient pas, le compte admin de l'ERP
- * (ErpApi) le relit ou le réécrit. Mesuré en ligne le 23/11/2026 : GET /shops/{id}/employees et /employees?shop_id=
- * ne rendent rien au compte du cockpit (403), alors que le swagger ne les restreint pas. Le cockpit garde ses propres
- * contrôles : le magasin de la session, l'employé et le service de ce magasin. */
+ * Les lectures : le compte du cockpit (PanelApi, royaume consultant) d'abord ; ce qu'il n'obtient pas, le compte admin
+ * de l'ERP (ErpApi) le relit. Mesuré en ligne le 23/11/2026 : GET /shops/{id}/employees et /employees?shop_id= ne rendent
+ * rien au compte du cockpit (403), alors que le swagger ne les restreint pas. Les écritures : le compte TF Buddy du
+ * magasin seul (04/12/2026, audit fonctionnel, 7, Différent 2 : le cockpit, puis l'admin, écrivaient à la place du
+ * magasin). Le cockpit garde ses propres contrôles : le magasin de la session, l'employé et le service de ce magasin. */
 
 /** Des GET en parallèle : [clé => corps | null] ; ce que le compte du cockpit n'obtient pas, l'admin le relit. */
 function eqpGetParallele(array $chemins, int $front = 4): array
@@ -249,15 +252,50 @@ function eqpGet(string $chemin): mixed
     return eqpGetParallele(['x' => $chemin], 1)['x'] ?? null;
 }
 
-/** Une écriture : {code, data, erreur} ; refusée au compte du cockpit (401, 403), elle repart avec le compte admin. */
+/**
+ * Le compte TF Buddy du magasin, et le bon, avant une écriture au panel : null si c'est lui ; le refus sinon (sans compte
+ * du magasin, ou celui d'un autre magasin : tfaBonMagasin). Contrôlé une fois par demande, avant toute écriture.
+ */
+function eqpBonMagasin(int $shop, string $quoi): ?array
+{
+    if (!function_exists('tfaBonMagasin') || !function_exists('tfaEcrireMagasin')) { return eqpErreur(503, 'le compte du magasin n’est pas chargé'); }
+    return tfaBonMagasin($shop, $quoi);
+}
+
+/**
+ * Une écriture au panel avec le compte TF Buddy du magasin, lui seul (tfaEcrireMagasin ; ni le cockpit ni l'admin en
+ * repli) : {code, data, erreur, refus, incertain, magasinExpire}. Sans réponse : `incertain`, jamais rejouée.
+ */
 function eqpEcrire(string $methode, string $chemin, ?array $corps = null): array
 {
-    $r = PanelApi::requete($methode, $chemin, $corps);
-    if (in_array($r['code'], [401, 403], true) && class_exists('ErpApi') && ErpApi::disponible()) {
-        $x = ErpApi::ecrire($methode, $chemin, $corps);
-        return ['code' => (int) $x['code'], 'data' => $x['corps'], 'erreur' => $x['erreur']];
-    }
-    return $r;
+    if (!function_exists('tfaEcrireMagasin')) { return ['code' => 503, 'data' => null, 'erreur' => 'le compte du magasin n’est pas chargé', 'refus' => false, 'incertain' => false, 'magasinExpire' => false]; }
+    [, $r] = tfaEcrireMagasin($methode, $chemin, $corps ?? []);
+    return ['code' => (int) $r['code'], 'data' => $r['corps'] ?? null, 'erreur' => $r['erreur'] ?? null,
+        'refus' => !empty($r['refus']), 'incertain' => !empty($r['incertain']), 'magasinExpire' => !empty($r['magasinExpire'])];
+}
+
+/** Une écriture passée (2xx) ? */
+function eqpEcrit(array $r): bool { return $r['code'] >= 200 && $r['code'] < 300; }
+
+/**
+ * L'échec d'une écriture (eqpEcrire), dit au magasin : sans réponse, l'issue est incertaine (relire, ne pas recommencer à
+ * l'aveugle) ; un refus de droits, celui du compte du magasin (sa session expirée sur un 401) ; sinon le refus du panel,
+ * avec `$codes` gardés tels quels (502 pour les autres).
+ */
+function eqpEchec(array $r, string $quoi, array $codes = [403, 404, 409, 422]): array
+{
+    if (!empty($r['incertain'])) { return eqpErreur(504, 'TF Buddy n’a pas répondu pour ' . $quoi . ' : issue incertaine, relisez avant de recommencer', ['incertain' => true, 'relire' => true]); }
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+    if (!empty($r['refus'])) { return tfaRefusMagasin('TF Buddy refuse ' . $quoi . ' au compte du magasin connecté.'); }
+    return eqpErreur(in_array($r['code'], $codes, true) ? $r['code'] : 502, 'le panel a refusé ' . $quoi, ['detail' => $r['erreur']]);
+}
+
+/** Pourquoi une suite d'écritures s'arrête (eqpCreerServices, semaine/retirer) : un refus de droits, ou pas de réponse. */
+function eqpArret(array $r): string
+{
+    if (!empty($r['incertain'])) { return 'TF Buddy n’a pas répondu : issue incertaine pour ce service, relisez le planning avant de recommencer'; }
+    return !empty($r['magasinExpire']) ? 'la session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez'
+        : 'TF Buddy refuse les écritures du planning au compte du magasin connecté (HTTP ' . $r['code'] . ')';
 }
 
 /* ── Lectures ─────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -421,6 +459,7 @@ function wr_equipe_postes(): array
     $ids = eqpIds($b['postes'] ?? null); $attendus = eqpIds($b['attendus'] ?? null);
     if ($ids === null || $attendus === null) { return eqpErreur(422, 'postes : une liste de numéros de postes', ['motif' => 'postes_invalides']); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
+    if (($x = eqpBonMagasin($shop, 'les postes d’une personne')) !== null) { return $x; }
     $L = eqpLire($shop, ['emp', 'ws']);
     if ($L['emp'] === null || $L['ws'] === null) { return eqpErreur(502, 'le panel ne répond pas : rien n’est enregistré'); }
     $p = null;
@@ -433,9 +472,7 @@ function wr_equipe_postes(): array
     foreach ($L['ws'] as $w) { $connus[(int) ($w['id'] ?? 0)] = (string) ($w['name'] ?? ''); }
     foreach ($ids as $id) { if (!isset($connus[$id])) { return eqpErreur(422, 'poste inconnu du panel : ' . $id, ['motif' => 'postes_invalides']); } }
     $r = eqpEcrire('PUT', '/employees/' . $emp . '/workstations', ['workstation_ids' => $ids]);
-    if ($r['code'] < 200 || $r['code'] >= 300) {
-        return eqpErreur(in_array($r['code'], [403, 404, 409, 422], true) ? $r['code'] : 502, 'le panel a refusé les postes', ['detail' => $r['erreur']]);
-    }
+    if (!eqpEcrit($r)) { return eqpEchec($r, 'les postes'); }
     try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Postes de ' . $p['nom'] . ' : ' . ($ids === [] ? 'aucun' : implode(', ', array_map(static fn ($i) => $connus[$i] ?: '#' . $i, $ids)))); }
     catch (Throwable $e) { /* le journal ne bloque pas */ }
     return ['ok' => true] + ep_equipe_carte($shop);
@@ -892,6 +929,7 @@ function eqpServiceCadre(array $b, bool $heures): array
         if ($de % 5 || $a % 5) { return [eqpErreur(422, 'heures : par pas de 5 minutes'), null]; }
     }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return [eqpErreur(503, 'compte du panel non configuré'), null]; }
+    if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return [$x, null]; }
     $rep = eqpGetParallele(['sch' => '/shops/' . $shop . '/schedule?date=' . $date, 'emp' => '/shops/' . $shop . '/employees'], 2);
     if (!is_array($rep['sch'] ?? null) || !is_array($rep['emp'] ?? null)) { return [eqpErreur(502, 'le panel ne répond pas : rien n’est enregistré'), null]; }
     $equipe = [];
@@ -912,9 +950,7 @@ function eqpChevauche(array $services, int $emp, int $de, int $a, int $sauf = 0)
 /** La réponse du panel à une écriture de service, ou l'erreur à rendre. */
 function eqpServiceRendu(array $r, string $quoi, array $c, string $journal): array
 {
-    if ($r['code'] < 200 || $r['code'] >= 300) {
-        return eqpErreur(in_array($r['code'], [403, 404, 409, 422], true) ? $r['code'] : 502, 'le panel a refusé ' . $quoi, ['detail' => $r['erreur']]);
-    }
+    if (!eqpEcrit($r)) { return eqpEchec($r, $quoi); }
     try { journalAdd('Magasin ' . $c['shop'], 'Planning', null, $journal); } catch (Throwable $e) { /* le journal ne bloque pas */ }
     $id = is_array($r['data']) ? (int) ($r['data']['inserted_id'] ?? $r['data']['id_schedule'] ?? $r['data']['id'] ?? ($r['data']['data']['id_schedule'] ?? 0)) : 0;
     return ['ok' => true, 'id' => $id ?: null, 'date' => $c['date']];
@@ -964,7 +1000,7 @@ function wr_equipe_service_supprimer(): array
     foreach ($c['services'] as $x) { if ($x['id'] === $id && $id > 0) { $s = $x; break; } }
     if ($s === null) { return eqpErreur(404, 'ce service n’est pas au planning du magasin ce jour-là', ['motif' => 'service_inconnu']); }
     $r = eqpEcrire('DELETE', '/schedule/' . $id);
-    if ($r['code'] >= 200 && $r['code'] < 300 && function_exists('eqaOublierService')) { eqaOublierService($c['shop'], $id); }
+    if (eqpEcrit($r) && function_exists('eqaOublierService')) { eqaOublierService($c['shop'], $id); }
     $nom = ($c['equipe'][$s['employe']]['nom'] ?? null) ?: 'Employé ' . $s['employe'];
     return eqpServiceRendu($r, 'la suppression', $c, 'Service retiré : ' . $nom . ', ' . $c['date'] . ' ' . $s['de'] . '–' . $s['a']);
 }
@@ -985,6 +1021,7 @@ function wr_equipe_semaine_retirer(): array
     $emp = $b['employe'] ?? null;
     if (!is_int($emp) || $emp < 1) { return eqpErreur(422, 'employe : un identifiant'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
+    if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
     $chemins = [];
     foreach ($jours as $d) { $chemins['sch' . $d] = '/shops/' . $shop . '/schedule?date=' . $d; }
@@ -999,16 +1036,17 @@ function wr_equipe_semaine_retirer(): array
     $ok = 0; $echecs = []; $arret = null;
     foreach ($a as $s) {
         $r = eqpEcrire('DELETE', '/schedule/' . $s['id']);
-        if ($r['code'] >= 200 && $r['code'] < 300) { $ok++; if (function_exists('eqaOublierService')) { eqaOublierService($shop, $s['id']); } continue; }
+        if (eqpEcrit($r)) { $ok++; if (function_exists('eqaOublierService')) { eqaOublierService($shop, $s['id']); } continue; }
         $echecs[] = ['id' => $s['id'], 'date' => $s['date'], 'de' => $s['de'], 'a' => $s['a'], 'motif' => (string) ($r['erreur'] ?? 'refusé')];
-        if (in_array($r['code'], [401, 403], true)) { $arret = 'le panel refuse les écritures du planning à ce compte (HTTP ' . $r['code'] . ')'; break; }
+        // Un refus de droits vaut pour les suivants ; sans réponse, on ne continue pas à l'aveugle : relire d'abord.
+        if ($r['refus'] || $r['incertain']) { $arret = eqpArret($r); break; }
     }
     if ($ok > 0) {
         try { journalAdd('Magasin ' . $shop, 'Planning', null, 'Semaine du ' . $du . ' : ' . ($nom ?: 'employé ' . $emp) . ' retiré(e) de l’horaire (' . $ok . ' service' . ($ok > 1 ? 's' : '') . ')'); }
         catch (Throwable $e) { /* le journal ne bloque pas */ }
     }
-    if ($ok === 0) { return eqpErreur($arret !== null ? 403 : 502, $arret ?? 'le panel a refusé toutes les suppressions', ['echecs' => $echecs]); }
-    return ['ok' => true, 'du' => $du, 'retires' => $ok, 'demandes' => count($a), 'echecs' => $echecs, 'arret' => $arret];
+    if ($ok === 0) { return $arret !== null ? eqpEchec($r, 'la suppression') + ['echecs' => $echecs] : eqpErreur(502, 'le panel a refusé toutes les suppressions', ['echecs' => $echecs]); }
+    return ['ok' => true, 'du' => $du, 'retires' => $ok, 'demandes' => count($a), 'echecs' => $echecs, 'arret' => $arret] + (!empty($r['incertain']) ? ['incertain' => true] : []);
 }
 
 /* ── Recopier la semaine précédente ───────────────────────────────────────────────────────────────────────────── */
@@ -1125,6 +1163,7 @@ function wr_equipe_semaine_creer(): array
     if ($ecart < -31 || $ecart > 120) { return eqpErreur(422, 'semaine : d’un mois avant à quatre mois après aujourd’hui'); }
     if (!is_array($L) || !array_is_list($L) || $L === [] || count($L) > EQP_RECOPIE_MAX) { return eqpErreur(422, 'services : la liste des services à créer'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
+    if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
     $chemins = ['emp' => '/shops/' . $shop . '/employees'];
     foreach ($jours as $d) { $chemins['sch' . $d] = '/shops/' . $shop . '/schedule?date=' . $d; }
@@ -1162,21 +1201,23 @@ function wr_equipe_semaine_creer(): array
  */
 function eqpCreerServices(int $shop, array $a, callable $journal, string $du): array
 {
+    if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
     @set_time_limit(180);
-    $crees = 0; $echecs = []; $arret = null;
+    $crees = 0; $echecs = []; $arret = null; $r = [];
     foreach ($a as $p) {
         $r = eqpEcrire('POST', '/schedule', ['id_employee' => $p['employe'], 'work_date' => $p['date'], 'start_hour' => eqpHeurePanel($p['de']), 'end_hour' => eqpHeurePanel($p['a'])]);
-        if ($r['code'] >= 200 && $r['code'] < 300) { $crees++; continue; }
+        if (eqpEcrit($r)) { $crees++; continue; }
         $echecs[] = ['source' => $p['source'] ?? null, 'cle' => $p['cle'] ?? null, 'nom' => $p['nom'], 'date' => $p['date'], 'de' => $p['de'], 'a' => $p['a'], 'motif' => (string) ($r['erreur'] ?? 'refusé')];
-        // Un refus de droits vaudra pour tous les suivants : on s'arrête là plutôt que d'en essuyer cent.
-        if (in_array($r['code'], [401, 403], true)) { $arret = 'le panel refuse les écritures du planning à ce compte (HTTP ' . $r['code'] . ')'; break; }
+        // Un refus de droits vaudra pour tous les suivants : on s'arrête là plutôt que d'en essuyer cent. Sans réponse,
+        // le service a pu être créé : on ne le rejoue pas, on ne continue pas à l'aveugle, on fait relire.
+        if ($r['refus'] || $r['incertain']) { $arret = eqpArret($r); break; }
     }
     if ($crees > 0) {
         try { journalAdd('Magasin ' . $shop, 'Planning', null, $journal($crees)); }
         catch (Throwable $e) { /* le journal ne bloque pas */ }
     }
-    if ($crees === 0) { return eqpErreur($arret !== null ? 403 : 502, $arret ?? 'le panel a refusé tous les services', ['echecs' => $echecs]); }
-    return ['ok' => true, 'du' => $du, 'crees' => $crees, 'demandes' => count($a), 'echecs' => $echecs, 'arret' => $arret];
+    if ($crees === 0) { return $arret !== null ? eqpEchec($r, 'le service') + ['echecs' => $echecs] : eqpErreur(502, 'le panel a refusé tous les services', ['echecs' => $echecs]); }
+    return ['ok' => true, 'du' => $du, 'crees' => $crees, 'demandes' => count($a), 'echecs' => $echecs, 'arret' => $arret] + (!empty($r['incertain']) ? ['incertain' => true] : []);
 }
 
 /* ── Les tâches dans les temps morts (23/11/2026, Sam : « dans l'assistant aussi (pour les sections de vente) on a les

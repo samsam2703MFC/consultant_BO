@@ -331,6 +331,16 @@ verifie('texte en Latin-1 invalide refusé', astFichier($dataUrl("caf\xE9"), 'a.
 verifie('le nom .txt ne fait pas passer un exécutable', astFichier($dataUrl("MZ\x90\0\x03\0\0\0"), 'a.txt')[0] === null);
 verifie('message du refus : les formats admis', str_contains((string) astFichier($dataUrl('MZ'), 'a.exe')[1], 'Word, Excel, texte ou ZIP'));
 verifie('la taille reste bornée (6 Mo)', str_contains((string) astFichier($dataUrl($zip('a') . str_repeat('a', AST_FICHIER_MAX)), 'a.zip')[1], 'lourd'));
+// Une demande au réseau : la liste du panel, images, PDF et MP4 (audit fonctionnel du 04/12/2026, 7, Différent 6).
+verifie('au réseau : Word, Excel, texte et ZIP refusés ; le message dit la liste du panel', astFichier($dataUrl($zip('word/document.xml')), 'a.docx', 'reseau')[0] === null
+    && astFichier($dataUrl($zip('photos/a.jpg')), 'a.zip', 'reseau')[0] === null && astFichier($dataUrl('Bonjour'), 'a.txt', 'reseau')[0] === null
+    && str_contains((string) astFichier($dataUrl($ole . $u16('Workbook')), 'a.xls', 'reseau')[1], 'JPEG, PNG, GIF, WebP, PDF ou MP4'));
+verifie('au réseau : images, PDF et MP4 admis', astFichier($dataUrl('%PDF-1.4 x'), 'a', 'reseau')[1] === 'application/pdf' && astFichier($dataUrl("\0\0\0\x18ftypmp42"), 'v', 'reseau')[1] === 'video/mp4'
+    && astFichier($dataUrl("\xFF\xD8\xFF\xE0x"), 'a.jpg', 'reseau')[1] === 'image/jpeg');
+$x = post('/dashboard/assistance/piece', ['quoi' => 'reseau', 'id' => 71, 'nom' => 'a.docx', 'fichier' => $dataUrl($zip('word/document.xml'))]);
+verifie('au réseau : un .docx refusé (422) avant toute lecture, rien n’est envoyé', !$x['ok'] && http_response_code() === 422 && $GLOBALS['envois'] === [] && str_contains($x['error'] ?? '', 'réseau'), json_encode($x));
+$x = post('/dashboard/assistance/piece', ['quoi' => 'demande', 'id' => 41, 'nom' => 'a.docx', 'fichier' => $dataUrl($zip('word/document.xml'))]);
+verifie('aux consultants : le même .docx reste admis', $x['ok'] ?? false, json_encode($x));
 
 echo "\nLa base de connaissance (gênant 5)\n";
 $auj = date('Y-m-d');

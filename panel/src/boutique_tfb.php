@@ -224,7 +224,10 @@ function btqRemisesDe($d): array
     return $o;
 }
 
-/** Le corps des réductions : sept jours, 0–100 %, un minimum brut ≥ 0. */
+/**
+ * Le corps des réductions : sept jours, 0–100 %, un minimum brut de 0 à 9 999 999 999,99 €, la borne du panel
+ * (webshop-settings.js ; audit fonctionnel du 04/12/2026, 7 : il était plafonné à 100 000).
+ */
 function btqCorpsRemises($L): array
 {
     if (!is_array($L)) { return [null, 'les réductions des sept jours']; }
@@ -233,7 +236,7 @@ function btqCorpsRemises($L): array
         $j = is_array($r) ? btqEntier($r['jour'] ?? null, 1, 7) : null;
         $p = is_array($r) && is_numeric($r['pourcent'] ?? null) ? (float) $r['pourcent'] : null;
         $m = is_array($r) && (($r['minimum'] ?? '') === '' || $r['minimum'] === null) ? 0.0 : (is_array($r) && is_numeric($r['minimum'] ?? null) ? (float) $r['minimum'] : null);
-        if ($j === null || $p === null || $p < 0 || $p > 100 || $m === null || $m < 0 || $m > 100000) { return [null, 'une réduction de 0 à 100 % et un minimum de panier positif pour chaque jour']; }
+        if ($j === null || $p === null || $p < 0 || $p > 100 || $m === null || $m < 0 || $m > 9999999999.99) { return [null, 'une réduction de 0 à 100 % et un minimum de panier positif pour chaque jour']; }
         $par[$j] = ['weekday' => $j, 'discount_percent' => round($p, 2), 'minimum_cart_gross' => round($m, 2)];
     }
     if (count($par) !== 7) { return [null, 'les sept jours de la semaine']; }

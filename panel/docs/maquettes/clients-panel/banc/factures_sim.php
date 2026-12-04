@@ -24,9 +24,23 @@ declare(strict_types=1);
  *     qu'elle retire, en négatif ;
  *   - TF Buddy envoie par Peppol une entreprise sans identifiant (il la cherche par son numéro de TVA) ; sans TVA non
  *     plus : RECIPIENT_NOT_IN_PEPPOL ;
- *   - l'état s'écrit d'un coup (fichier temporaire puis renommé) : un worker ne lit jamais un fichier à moitié écrit. */
+ *   - l'état s'écrit d'un coup (fichier temporaire puis renommé) : un worker ne lit jamais un fichier à moitié écrit.
+ * 04/12/2026 (audit fonctionnel, part 2 « Différent » et « Confort ») : encore les formes vues en ligne —
+ *   - chaque pièce porte son émetteur figé (`consignor_*` : le libellé du magasin, sa rue, « CP ville », sa TVA, son
+ *     téléphone, son IBAN), et `po_hash` (le bon de commande d'un différé, que `generate-deferral` reçoit) ;
+ *   - la liste du mois ne porte jamais les notes de crédit (`corrections`) ; `/invoices/{id}` non plus, sauf avec
+ *     `with_corrections=1` (et alors `after_corrections`) ;
+ *   - les tickets d'une facture (`/invoices/{id}/transactions`) portent leur moyen de paiement (`id_payment_type`) ;
+ *   - une facture différée entièrement créditée (0 €), échue : ni à payer ni en retard (Confort 2). */
 
 function bancFacFichier(): string { return sys_get_temp_dir() . '/banc-factures.json'; }
+
+/** L'émetteur figé sur chaque pièce (`consignor_*`), comme en ligne : le libellé du magasin, pas la raison sociale. FICTIF. */
+function bancFacEmetteur(): array
+{
+    return ['consignor_name' => 'Atelier by Max & Sandra - Gosselies', 'consignor_address_1' => 'rue de l’Exemple 12', 'consignor_address_2' => '6041 Gosselies',
+        'consignor_tax_number' => 'BE0000000097', 'consignor_phone' => '+32 71 00 00 00', 'consignor_bank' => 'BE00000000000000'];
+}
 
 /** Les produits des tickets fictifs : [nom, prix TTC, TVA]. */
 function bancFacProduits(): array
@@ -91,6 +105,8 @@ function bancFacDepart(): array
         [800, -50, [[6, 2], [4, 8]], 1, null, 'envoyee'],
         // 04/12/2026 : les refus vus en ligne — l'adresse vide (Garage Dumont, 808), une ligne (R120) ; un envoi en cours.
         [808, -15, [[5, 10], [4, 10]], 0, null, 'adresse'], [803, -10, [[7, 2], [8, 2]], 0, null, 'ligne'], [802, -4, [[1, 4], [4, 4]], 0, null, 'encours'],
+        // 04/12/2026 (Confort 2) : un différé de 806 entièrement crédité (0 €), son échéance passée.
+        [806, -20, [[5, 10], [2, 4]], 1, null, null],
     ];
     $F = []; $n = 0; $P = bancFacProduits();
     foreach ($E as [$cl, $dec, $L, $diff, $paye, $pep]) {
@@ -112,9 +128,16 @@ function bancFacDepart(): array
     $apres = round($F[6002]['invoice_value'] - 6.80, 2);
     $F[6002]['corrections'][] = ['id' => 7001, 'correction_number' => 'NC-3-2026-0004', 'invoice_type' => 'CORRECTION', 'invoiced_date' => date('Y-m-d', strtotime('-50 days')), 'total_gross' => $apres,
         'total_net' => round($apres - round($apres - $apres / 1.06, 2), 2), 'total_tax' => round($apres - $apres / 1.06, 2), 'was_sent_peppol' => 1, 'quantities' => ['8|3.40|6' => 8],
-        'products' => [bancFacLigneNc('8|3.40|6', 8, 'Jus d’orange pressé', 3.40, 6, -2, -6.80)]];
+        'products' => [bancFacLigneNc('8|3.40|6', 8, 'Jus d’orange pressé', 3.40, 6, -2, -6.80)]] + bancFacEmetteur();
     $F[6002]['invoice_value_after_corrections'] = $apres;
-    return ['attente' => $A, 'differes' => $D, 'factures' => $F, 'n' => $n, 'nc' => 4, 'participants' => []];
+    // Le différé de 806 (6019) entièrement crédité : la note retire tout, la facture vaut 0 € après elle.
+    $F[6019]['corrections'][] = ['id' => 7005, 'correction_number' => 'NC-3-2026-0005', 'invoice_type' => 'CORRECTION', 'invoiced_date' => date('Y-m-d', strtotime('-10 days')), 'total_gross' => 0.0,
+        'total_net' => 0.0, 'total_tax' => 0.0, 'was_sent_peppol' => 0, 'correction_reason' => 'commande annulée', 'quantities' => ['5|1.60|6' => 0, '2|3.10|6' => 0],
+        'products' => [bancFacLigneNc('5|1.60|6', 5, 'Couque au beurre', 1.60, 6, -10, -16.00), bancFacLigneNc('2|3.10|6', 2, 'Pain Doré', 3.10, 6, -4, -12.40)]] + bancFacEmetteur();
+    $F[6019]['invoice_value_after_corrections'] = 0.0;
+    // Le bon de commande d'un différé (`po_hash`, imprimé « PO# » sur l'original).
+    $F[6001]['po_hash'] = 'BC-2026-097'; $F[6010]['po_hash'] = 'BC-2026-118';
+    return ['attente' => $A, 'differes' => $D, 'factures' => $F, 'n' => $n, 'nc' => 5, 'participants' => []];
 }
 
 /** Une facture fictive, dans la forme de TF Buddy. */
@@ -141,9 +164,11 @@ function bancFacNouvelle(int $id, int $cl, string $date, array $tickets, bool $d
         // Non différée : payée à la caisse (TF Buddy : `was_paid` 1, sans date de paiement ni échéance).
         'invoiced_date' => $date, 'due_date' => $differe ? date('Y-m-d', strtotime($date . ' +' . $delai . ' days')) : null, 'deferral_invoice' => $differe ? 1 : 0, 'was_paid' => $differe ? 0 : 1, 'date_of_payment' => null,
         'invoice_value' => $tot, 'invoice_value_after_corrections' => $tot, 'total_gross' => $tot, 'total_tax' => round($tva, 2), 'total_net' => round($tot - $tva, 2), 'vat_groups' => $vg,
-        'was_sent_peppol' => 0, 'peppol_status' => null, 'peppol_error' => null, 'date_last_emailed' => null, 'corrections' => [],
+        'was_sent_peppol' => 0, 'peppol_status' => null, 'peppol_error' => null, 'date_last_emailed' => null, 'po_hash' => null, 'corrections' => [],
         'products' => array_values(array_map(static fn ($p) => $p + ['total_gross_value_after_discount' => round($p['total_gross_value_after_discount'], 2)], $prods)),
-        'tickets' => array_map(static fn ($t) => ['id' => $t['id'], 'ticket_key' => $t['ticket_key'], 'insert_timestamp' => $t['insert_timestamp'], 'total_gross_amount_after_discount' => $t['total_gross_amount_after_discount'], 'remark' => $t['remark']], $tickets)];
+        // Le moyen de paiement de chaque ticket (`id_payment_type`, CAI_PAIEMENTS) : 0 non payé (un différé), sinon espèces ou carte.
+        'tickets' => array_map(static fn ($t) => ['id' => $t['id'], 'ticket_key' => $t['ticket_key'], 'insert_timestamp' => $t['insert_timestamp'], 'total_gross_amount_after_discount' => $t['total_gross_amount_after_discount'],
+            'remark' => $t['remark'], 'po_hash' => $t['po_hash'] ?? null, 'id_payment_type' => $differe ? 0 : ($t['id'] % 2 ? 1 : 2)], $tickets)] + bancFacEmetteur();
 }
 
 /**
@@ -221,15 +246,19 @@ function bancFacApres(array $f): array
 /** Une facture telle que la liste la rend : `was_paid`, `invoice_value`, sans ses lignes ni ses totaux HT et TVA. */
 function bancFacListe(array $f): array
 {
-    $x = $f; unset($x['products'], $x['tickets'], $x['banc_envoi'], $x['total_net'], $x['total_tax'], $x['vat_groups']);
-    foreach ($x['corrections'] as &$c) { unset($c['quantities'], $c['lignes'], $c['banc_envoi'], $c['products']); }
+    // Ni ses notes de crédit : la liste de TF Buddy ne les porte jamais (0 facture sur 1 239 en 2026, audit du 04/12/2026).
+    $x = $f; unset($x['products'], $x['tickets'], $x['banc_envoi'], $x['total_net'], $x['total_tax'], $x['vat_groups'], $x['corrections']);
     return $x;
 }
 
-/** Une facture telle que `/invoices/{id}` la rend : ni `was_paid` ni `invoice_value` ; ses totaux, sa TVA par taux, ses notes avec leurs lignes. */
-function bancFacDetail(array $f): array
+/**
+ * Une facture telle que `/invoices/{id}` la rend : ni `was_paid` ni `invoice_value` ; ses totaux, sa TVA par taux ; ses
+ * notes avec leurs lignes seulement avec `with_corrections=1` ($notes).
+ */
+function bancFacDetail(array $f, bool $notes = true): array
 {
     $x = $f; unset($x['products'], $x['tickets'], $x['banc_envoi'], $x['was_paid'], $x['invoice_value'], $x['invoice_value_after_corrections']);
+    if (!$notes) { unset($x['corrections']); return $x; }
     foreach ($x['corrections'] as &$c) { unset($c['quantities'], $c['lignes'], $c['banc_envoi']); }
     return $x;
 }
@@ -369,7 +398,7 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         $E['n']++; $id = 6000 + $E['n'];
         $remise = $k === 'differes' && !empty($b['include_personal_discount']) ? (float) bancFacClient($cl)['personal_discount_percent'] : 0.0;
         $E['factures'][$id] = bancFacNouvelle($id, $cl, (string) $b['invoiced_date'], $pris, $k === 'differes', (int) ($b['term_payment'] ?? 14), $remise, $E['n']);
-        if (!empty($b['po_hash'])) { $E['factures'][$id]['reference_comment'] = 'Bon de commande ' . $b['po_hash']; }
+        if (!empty($b['po_hash'])) { $E['factures'][$id]['po_hash'] = (string) $b['po_hash']; }
         $E[$k][$cl] = array_values(array_filter($E[$k][$cl], static fn ($t) => !in_array($t['id'], array_column($pris, 'id'), true)));
         if ($E[$k][$cl] === []) { unset($E[$k][$cl]); }
         bancFacEtat($E);
@@ -391,14 +420,14 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
                 $lines = array_map(static fn ($p) => ['group_key' => $p['group_key'], 'id_product' => $p['id_product'], 'product_name' => $p['product_name'], 'vat_rate' => $p['item_tax_perc'],
                     'unit_gross_price' => $p['unit_gross_price'], 'quantity' => $p['quantity_after_corrections'], 'gross' => $p['total_gross_value_after_discount'],
                     'net' => round($p['total_gross_value_after_discount'] / 1.06, 2), 'vat' => round($p['total_gross_value_after_discount'] - $p['total_gross_value_after_discount'] / 1.06, 2)], bancFacApres($f));
-                return [200, ['data' => ['invoice' => bancFacDetail($f), 'lines' => $lines]]];
+                return [200, ['data' => ['invoice' => bancFacDetail($f, false), 'lines' => $lines]]];
             }
             if (!empty($Q['with_corrections']) || !empty($Q['include'])) {
                 $ac = bancFacApres($f);
                 return [200, ['data' => ['invoice' => bancFacDetail($f), 'after_corrections' => ['grouped_products' => $ac, 'total_gross' => number_format(array_sum(array_column($ac, 'total_gross_value_after_discount')), 2, '.', '')],
                     'corrections' => bancFacDetail($f)['corrections']]]];
             }
-            return [200, ['data' => bancFacDetail($f)]];
+            return [200, ['data' => bancFacDetail($f, false)]];
         }
         if ($m === 'GET' && $suite === '/transactions') { return [200, ['data' => $f['tickets']]]; }
         if ($m === 'PATCH' && $suite === '') {
@@ -432,7 +461,8 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
             $E['nc']++;
             $tt = round($apres - $apres / 1.06, 2);
             $E['factures'][$id]['corrections'][] = ['id' => 7000 + $E['nc'], 'correction_number' => 'NC-3-' . date('Y') . '-' . str_pad((string) $E['nc'], 4, '0', STR_PAD_LEFT), 'invoice_type' => 'CORRECTION',
-                'invoiced_date' => date('Y-m-d'), 'total_gross' => round($apres, 2), 'total_net' => round($apres - $tt, 2), 'total_tax' => $tt, 'was_sent_peppol' => 0, 'lignes' => $L, 'products' => $NL];
+                'invoiced_date' => date('Y-m-d'), 'total_gross' => round($apres, 2), 'total_net' => round($apres - $tt, 2), 'total_tax' => $tt, 'was_sent_peppol' => 0, 'lignes' => $L, 'products' => $NL]
+                + bancFacEmetteur();
             $E['factures'][$id]['invoice_value_after_corrections'] = round($apres, 2);
             bancFacEtat($E);
             return [200, ['status' => 'success', 'inserted_id' => 7000 + $E['nc']]];

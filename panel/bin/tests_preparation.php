@@ -170,6 +170,16 @@ $GLOBALS['jeton'] = null;
 $J2 = lit('jour', ['date' => '2026-12-03']);
 verifie('jour sans le compte du magasin : refus dit', empty($J2['ok']) && !empty($J2['refus']), json_encode($J2));
 $GLOBALS['jeton'] = 'j';
+// Part 3 de l'audit fonctionnel (04/12/2026), confort 7 : la fiche refusée dit de connecter le compte du magasin, pas le code de TF Buddy.
+$GLOBALS['jeton'] = null;
+[$Jn, $rn] = prpJourLu(3, '2026-12-03');
+$tx = $Jn === null && !empty($rn['refus']) ? pclRefusDit($rn, 'les commandes du jour')['texte'] : '';
+verifie('part 3, confort 7 : un refus de droit dit « connectez le compte TF Buddy du magasin »', str_contains($tx, 'Connectez le compte TF Buddy du magasin') && !str_contains($tx, 'HTTP'), $tx);
+$GLOBALS['jeton'] = 'j';
+// Confort 8 : la fiche de production dit qu'une commande payée dont l'heure est passée n'y est pas.
+[$Jf] = prpJourLu(3, '2026-12-03');
+$hf = is_array($Jf) ? prpDocProduction($Jf, ['nom' => 'Magasin test']) : '';
+verifie('part 3, confort 8 : la fiche dit la règle des commandes payées passées', str_contains($hf, 'compte comme remise') && str_contains($hf, 'Croissant'));
 
 $cat = [['id' => 11, 'name' => 'Croissant', 'category_name' => 'Viennoiserie', 'tax_val_perc' => '6', 'portion_price' => '1.90', 'is_piece_based' => 1, 'portions' => []],
     ['id' => 12, 'name' => 'Tarte Abricot', 'category_name' => 'Tartes', 'tax_val_perc' => '6', 'portion_price' => '23.80', 'portions' => [

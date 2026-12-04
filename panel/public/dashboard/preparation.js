@@ -244,6 +244,7 @@
         com: d.commentaire || '', bon: d.bon || '', pq: '', cat: null, catErr: null, payee: !!d.payee,
         // La remise d'une ligne reste (04/12/2026, E3) : le serveur la renvoie telle que TF Buddy l'a écrite.
         lignes: d.lignes.map(l => ({ id: l.id, cle: null, nom: l.nom, portion: l.portion, piece: l.piece, quantite: String(l.quantite), base: l.prix || 0, prix: '', remise: +l.remise || 0 })) };
+      st.saisie.orig = empreinte(st.saisie.lignes);
       catalogue();
     }).catch(e => { st.msg = { err: e.message, corps: e.corps || null }; }).finally(() => { st.busy = false; rendre(); });
   }
@@ -255,6 +256,8 @@
       .catch(e => { if (st.saisie === S) { S.catErr = e.message; S.cat = null; } }).finally(() => { if (st.saisie === S) { S.catLit = false; rendre(); } });
   }
   const prixDe = l => { const p = nombre(l.prix); return p == null ? l.base : p; };
+  /** Les lignes telles qu'elles partent : la ligne, sa quantité, son prix ; pour savoir si elles ont changé. */
+  const empreinte = L => JSON.stringify(L.map(l => [l.id || l.cle, nombre(l.quantite), prixDe(l)]));
   const montantDe = l => { const q = nombre(l.quantite); return q > 0 && !isNaN(prixDe(l)) ? Math.max(0, q * prixDe(l) - (l.remise || 0)) : 0; };
   function pageSaisie() {
     const S = st.saisie, M = S.mode === 'modifier', fige = M && S.payee;
@@ -293,7 +296,9 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(S.rd) || !/^\d{2}:\d{2}$/.test(S.rh)) { st.msg = { err: 'La date et l’heure du retrait.' }; rendre(); return; }
     if (!(M && S.payee) && !S.lignes.length) { st.msg = { err: 'Ajoutez au moins un produit.' }; rendre(); return; }
     const corps = { retrait: S.rd + ' ' + S.rh, commentaire: S.com.trim() };
-    if (!(M && S.payee)) {
+    // Les lignes ne partent que si elles ont changé, comme le panel (customer-order-editor.js, lineValues) : changer
+    // l'heure ou le commentaire ne réécrit pas les produits (04/12/2026, audit fonctionnel, part 3, confort 5).
+    if (!(M && S.payee) && !(M && empreinte(S.lignes) === S.orig)) {
       corps.lignes = S.lignes.map(l => Object.assign(l.id ? { id: l.id } : { cle: l.cle }, { quantite: String(l.quantite).replace(',', '.') }, String(l.prix).trim() !== '' ? { prix: String(l.prix).replace(',', '.') } : {}));
     }
     if (M) { corps.id = S.id; } else { corps.client = S.client.id; corps.bon = S.bon.trim(); }

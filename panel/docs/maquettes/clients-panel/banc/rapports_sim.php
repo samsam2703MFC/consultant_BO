@@ -28,9 +28,10 @@ function bancRptResume(string $cle, float $echelle): array
     $nc = $creees < 0 ? max(1, (int) round(-$creees / 6)) : 0;
     return ['sales_before_corrections' => $avant, 'corrections_created' => $creees, 'corrections_cancelled_reversals' => $annul, 'corrections_net_effect' => $effet,
         'sales_after_corrections' => $apres, 'corrections_count_created' => $nc, 'corrections_count_cancelled' => $annul > 0 ? 1 : 0, 'correction_financials' => $f,
+        // Le mode de remboursement : TF Buddy rend son code, le nom vide (vu sur les vraies données, audit du 04/12/2026, 11).
         'corrections_by_refund_payment_type' => $creees < 0 ? [
-            ['id_refund_payment_type' => 1, 'name' => 'Espèces', 'code' => 'CASH', 'corrections_created' => round($creees * 0.6, 2), 'corrections_cancelled_reversals' => $annul, 'corrections_net_effect' => round($creees * 0.6 + $annul, 2)],
-            ['id_refund_payment_type' => 2, 'name' => 'Carte', 'code' => 'CARD', 'corrections_created' => round($creees * 0.4, 2), 'corrections_cancelled_reversals' => 0, 'corrections_net_effect' => round($creees * 0.4, 2)],
+            ['id_refund_payment_type' => 1, 'name' => '', 'code' => 'CASH', 'corrections_created' => round($creees * 0.6, 2), 'corrections_cancelled_reversals' => $annul, 'corrections_net_effect' => round($creees * 0.6 + $annul, 2)],
+            ['id_refund_payment_type' => 2, 'name' => '', 'code' => 'CARD', 'corrections_created' => round($creees * 0.4, 2), 'corrections_cancelled_reversals' => 0, 'corrections_net_effect' => round($creees * 0.4, 2)],
         ] : []];
 }
 
@@ -70,14 +71,15 @@ function bancRptMoisVentes(string $mo): array
     $tk = (int) round($ca / (12.2 + bancRptN($mo . 'pn', 0, 18) / 10));
     $b2b = round($ca * (0.06 + bancRptN($mo . 'b', 0, 6) / 100), 2);
     $mat = round($ht * (0.37 + bancRptN($mo . 'm', 0, 6) / 100), 2); $emp = round($ht * (0.17 + bancRptN($mo . 'e', 0, 5) / 100), 2);
-    $sh = round($ht * 0.29, 2); $ws = round($ca * (0.018 + bancRptN($mo . 'w', 0, 30) / 1000), 2);
+    $sh = round($ht * 0.29, 2); $ws = round($ca * (0.018 + bancRptN($mo . 'w', 0, 30) / 1000), 2);   // les pertes, comptées dans le résultat
     $net = round($ht - $mat - $emp - $sh - $ws, 2);
     $jours = $mo === $ce ? (int) date('j') : (int) (new DateTimeImmutable($mo . '-01'))->format('t');
     $inc = $mo === '2026-02';   // un mois au coût matière incomplet (une recette sans coût) : « — », comme au panel
     return ['month' => $mo, 'period' => $mo, 'total_sales' => $ca, 'total_tax' => $tva, 'net_income' => $inc ? null : $net, 'profit_margin' => $inc ? null : round($net / $ht * 100, 1),
         'transactions_count' => $tk, 'avg_transactions_count' => round($tk / $jours, 1), 'avg_ticket_value' => round($ca / max(1, $tk), 2), 'avg_products_per_transaction' => 1.8 + bancRptN($mo . 'pp', 0, 9) / 10,
         'material_cost' => $inc ? null : $mat, 'material_cost_share' => $inc ? null : round($mat / $ht * 100, 1), 'employee_cost' => $emp, 'employee_cost_share' => round($emp / $ca * 100, 1),
-        'shop_cost' => $sh, 'shop_cost_share' => round($sh / $ca * 100, 1), 'waste_cost' => $ws, 'waste_cost_share' => round($ws / $ca * 100, 1),
+        // Les pertes : le résumé mensuel de TF Buddy ne les donne pas (vraies données, audit du 04/12/2026, 12).
+        'shop_cost' => $sh, 'shop_cost_share' => round($sh / $ca * 100, 1), 'waste_cost' => null, 'waste_cost_share' => null,
         'b2b_total_sales' => $b2b, 'b2b_transactions_count' => (int) round($b2b / 38), 'b2b_unique_clients_count' => 9 + bancRptN($mo . 'bc', 0, 12),
         'webshop_pickup_count' => (int) round(40 * $part) + bancRptN($mo . 'wp', 0, 30), 'webshop_pickup_sales' => round((620 + bancRptN($mo . 'wps', 0, 400)) * $part, 2),
         'webshop_delivery_count' => (int) round(12 * $part) + bancRptN($mo . 'wd', 0, 10), 'webshop_delivery_sales' => round((310 + bancRptN($mo . 'wds', 0, 300)) * $part, 2)];
@@ -92,14 +94,23 @@ function bancRptInsights(int $an, int $mois): ?array
     if (sprintf('%04d-%02d', $an, $mois) < '2025-06') { return null; }
     $k = $an . '-' . $mois; $V = bancRptMoisVentes(sprintf('%04d-%02d', $an, $mois));
     $noms = ['Magasin Fictif Nord', 'Magasin Fictif Sud', 'Magasin Fictif Est', 'Magasin Fictif Ouest', 'Magasin Fictif Centre', 'Magasin Fictif Gare', 'Magasin Fictif Parc'];
-    $def = ['revenue' => ['Revenue', 'currency', (float) $V['total_sales'], false], 'transactions_count' => ['Transactions', 'count', (float) $V['transactions_count'], false],
-        'avg_ticket' => ['Average ticket', 'currency', (float) $V['avg_ticket_value'], false], 'b2b_clients_count' => ['B2B clients', 'count', (float) $V['b2b_unique_clients_count'], false],
-        'net_margin_pct' => ['Net margin', 'pct', 9.4, false], 'material_cost_pct' => ['Material cost', 'pct', 39.2, true], 'employee_cost_pct' => ['Employee cost', 'pct', (float) $V['employee_cost_share'], true],
-        'shop_cost_pct' => ['Shop cost', 'pct', (float) $V['shop_cost_share'], true], 'waste_pct' => ['Waste', 'pct', (float) $V['waste_cost_share'], true]];
+    // Les articles par ticket : le libellé que TF Buddy rend sans Accept-Language (en polonais, vu sur les vraies données le
+    // 04/12/2026) et des décimales. Les pertes et les clients pro : un écart à la moyenne qui s'arrondit à zéro à l'écran
+    // (le dernier magasin fictif est réglé pour : `$presque`, l'écart voulu).
+    $def = ['revenue' => ['Revenue', 'currency', (float) $V['total_sales'], false, 2], 'transactions_count' => ['Transactions', 'count', (float) $V['transactions_count'], false, 0],
+        'avg_ticket' => ['Average ticket', 'currency', (float) $V['avg_ticket_value'], false, 2], 'avg_products_per_transaction' => ['Śr. produktów na paragon', 'count', round((float) $V['avg_products_per_transaction'] + 2.4, 2), false, 2],
+        'b2b_clients_count' => ['B2B clients', 'count', (float) $V['b2b_unique_clients_count'], false, 0],
+        'net_margin_pct' => ['Net margin', 'pct', 9.4, false, 2], 'material_cost_pct' => ['Material cost', 'pct', 39.2, true, 2], 'employee_cost_pct' => ['Employee cost', 'pct', (float) $V['employee_cost_share'], true, 2],
+        'shop_cost_pct' => ['Shop cost', 'pct', (float) $V['shop_cost_share'], true, 2], 'waste_pct' => ['Waste', 'pct', 2.4, true, 2]];
+    $presque = ['b2b_clients_count' => -0.25, 'waste_pct' => 0.03];
     $M = [];
-    foreach ($def as $cle => [$lab, $u, $moi, $bas]) {
+    foreach ($def as $cle => [$lab, $u, $moi, $bas, $dec]) {
         $vals = [];
-        foreach ($noms as $i => $n) { $vals[] = ['label' => $n, 'value' => round($moi * (0.8 + bancRptN($k . $cle . $i, 0, 40) / 100), $u === 'count' ? 0 : 2), 'is_current' => false]; }
+        foreach ($noms as $i => $n) { $vals[] = ['label' => $n, 'value' => round($moi * (0.8 + bancRptN($k . $cle . $i, 0, 40) / 100), $dec), 'is_current' => false]; }
+        if (isset($presque[$cle])) {
+            $n = count($vals) + 1;
+            $vals[count($vals) - 1]['value'] = round($n * ($moi - $presque[$cle]) - $moi - array_sum(array_column(array_slice($vals, 0, -1), 'value')), $dec);
+        }
         $vals[] = ['label' => 'Gosselies (fictif)', 'value' => round($moi, 2), 'is_current' => true];
         usort($vals, static fn ($a, $b) => $bas ? $a['value'] <=> $b['value'] : $b['value'] <=> $a['value']);
         $rang = 1 + (int) array_search(true, array_column($vals, 'is_current'), true);
@@ -153,6 +164,8 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         return $I === null ? [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']] : [200, ['success' => true, 'data' => $I]];
     }
     if ($chem === '/shops/3/reports/sales/original-period-later-corrections') {
+        // Refusées aux comptes du cockpit, comme en vrai (401 ; audit du 04/12/2026, 9) : le compte du magasin les lit.
+        if (!$magasin) { return [401, ['status' => 'error', 'description' => 'INVALID_TOKEN', 'code' => 'INVALID_TOKEN']]; }
         $du = (string) ($Q['date_from'] ?? date('Y-m-01')); $au = (string) ($Q['date_to'] ?? date('Y-m-t'));
         $it = [];
         // Les corrections de la caisse simulée faites un autre jour que la vente (04/12/2026, lot 4 : le lien mène à elles).
@@ -180,9 +193,13 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         $mo = (string) ($Q['month_year'] ?? date('Y-m'));
         $avant = (new DateTimeImmutable($mo . '-01'))->modify('-1 month')->format('Y-m'); $apres = (new DateTimeImmutable($mo . '-01'))->modify('+1 month')->format('Y-m');
         return [200, ['success' => true, 'data' => ['month_year' => $mo,
-            'outgoing' => ['items' => [['id_invoice' => 4410, 'invoice_number' => 'FV/' . str_replace('-', '/', $mo) . '/031', 'client_name' => 'Société Fictive Alpha', 'source_month' => $mo, 'target_month' => $apres, 'gross_value' => 184.5]], 'summary' => ['count' => 1, 'gross_value' => 184.5]],
+            'outgoing' => ['items' => [['id_invoice' => 4410, 'invoice_number' => 'FV/' . str_replace('-', '/', $mo) . '/031', 'client_name' => 'Société Fictive Alpha', 'source_month' => $mo, 'target_month' => $apres, 'gross_value' => 184.5]],
+                'summary' => ['invoices_count' => 1, 'transactions_count' => 3, 'gross_value' => 184.5]],
+            // Une facture qui couvre les ventes de deux mois fait deux lignes, une par mois de ventes (vu sur les vraies données).
             'incoming' => ['items' => [['id_invoice' => 4377, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/058', 'client_name' => 'Bureau Fictif Bêta', 'source_month' => $avant, 'target_month' => $mo, 'gross_value' => 96.2],
-                ['id_invoice' => 4379, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/060', 'client_name' => 'Cabinet Fictif Gamma', 'source_month' => $avant, 'target_month' => $mo, 'gross_value' => 342.0]], 'summary' => ['count' => 2, 'gross_value' => 438.2]]]]];
+                ['id_invoice' => 4379, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/060', 'client_name' => 'Cabinet Fictif Gamma', 'source_month' => $avant, 'target_month' => $mo, 'gross_value' => 342.0],
+                ['id_invoice' => 4379, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/060', 'client_name' => 'Cabinet Fictif Gamma', 'source_month' => (new DateTimeImmutable($mo . '-01'))->modify('-2 month')->format('Y-m'), 'target_month' => $mo, 'gross_value' => 58.4]],
+                'summary' => ['invoices_count' => 2, 'transactions_count' => 7, 'gross_value' => 496.6]]]]];
     }
     if ($chem === '/panel/shops/3/targets/evaluation') {
         if (!$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }

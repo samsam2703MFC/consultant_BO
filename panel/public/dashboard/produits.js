@@ -420,7 +420,7 @@
     const cats = catsPdf(D);
     const coche = id => !m.cats || m.cats.includes(id);
     return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Liste des prix"><div class="cai-fen-tete"><h3>Liste des prix</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>
-      <div class="pdt-filtres">${seg('pdf-public', [['shop', 'Magasin (TTC)'], ['b2b', 'Entreprises (HT et TTC)']], m.public)}</div>
+      <div class="pdt-filtres">${seg('pdf-public', [['b2b', 'Entreprises (HT et TTC)'], ['shop', 'Magasin (TTC)']], m.public)}</div>
       <div class="pdt-filtres">${langues()}<span class="cai-sp"></span><label class="cai-case"><input type="checkbox" data-champ="pdf-sansdate"${m.sansdate ? ' checked' : ''}> liste générale, sans date</label></div>
       <p class="cai-aide">${m.sansdate ? 'Tous les produits, quelle que soit leur période.' : `Les produits en vente le ${fD((D && D.date) || AUJ())}.`}${m.sansdate || ['it', 'pl'].includes(st.lang) ? ' Le PDF est celui de TF Buddy.' : ''}</p>
       <div class="pdt-cats">${cats.map(([id, nom]) => `<label class="cai-case"><input type="checkbox" data-champ="pdf-cat" data-id="${id}"${coche(id) ? ' checked' : ''}> ${esc(nom)}</label>`).join('')}</div>
@@ -545,7 +545,9 @@
         () => { st.t.recalc = false; Object.keys(st.D).filter(x => x === 'tarifs' || x.startsWith('cout|') || x.startsWith('fiche|')).forEach(x => delete st.D[x]); R.tarifs(true); }); break;
       // La liste des prix : un formulaire (public, langue, date, catégories), comme le panel ; avant le 04/12/2026 le PDF ne
       // partait qu'au magasin et pour une catégorie au plus (erreur 4 de l'audit).
-      case 'tarifs-pdf': { const p = st.t.cat && st.D.tarifs ? (st.D.tarifs.produits.find(x => x.categorie === st.t.cat) || {}).idCat : null; st.mo = { type: 'pdf', public: 'shop', sansdate: false, cats: p ? [p] : null }; rendre(); break; }
+      // Les entreprises d'abord et par défaut, comme le panel (manage.twig, ProductRepository::getPriceList : type b2b ; audit
+      // fonctionnel du 04/12/2026, part 5, différent 6).
+      case 'tarifs-pdf': { const p = st.t.cat && st.D.tarifs ? (st.D.tarifs.produits.find(x => x.categorie === st.t.cat) || {}).idCat : null; st.mo = { type: 'pdf', public: 'b2b', sansdate: false, cats: p ? [p] : null }; rendre(); break; }
       case 'pdf-public': st.mo.public = v; rendre(); break;
       // Les numéros cochés partent toujours, toutes cochées comprises (le défaut), comme au panel : TF Buddy rend 404 à une
       // liste vide (audit fonctionnel du 04/12/2026, part 5, bloquant 1 : l'original, IT, PL et « sans date »).

@@ -101,15 +101,23 @@ function bancAchDepart(): array
     // Les inventaires, à la forme de `GET /stocktakings/{id}?include=items,summary` (Swagger de test, 04/12/2026) : `items`
     // (le code lu, les colis, la quantité en unité de base ; au scanner seulement), `summary_items` (le compté par matière).
     // TF Buddy ne rend pas le stock d'avant : pas de `previous_quantity`.
+    // Audit fonctionnel du 04/12/2026, 6, « Différent » 1 : au scanner, des colis comptés deux ou trois fois (le nombre
+    // d'emballages du PDF) ; la valeur du 612 tombe juste avec les prix du jour, celle des autres non (comme le n° 233 réel,
+    // compté avant des changements de prix : TF Buddy garde les prix du jour du comptage).
     $S = [];
     foreach ([[612, -3, 'MANUAL', 'Max D.'], [604, -10, 'SCANNER', 'Inès L.'], [597, -17, 'MANUAL', 'Max D.'], [590, -24, 'MANUAL', 'Max D.']] as [$id, $j, $t, $p]) {
         $tenus = array_values(array_filter($inv, static fn ($i) => $i['exist_in_inventory'] === 1));
+        $lus = $t === 'SCANNER' ? array_slice($tenus, 0, 6) : $tenus;
+        $colis = static fn (int $k) => [2, 1, 3, 1, 1, 2][$k % 6];
+        $items = $t === 'SCANNER' ? array_map(static fn ($i, $k) => ['id' => $id * 100 + $i['id_material'], 'id_material' => $i['id_material'], 'raw_code' => bancAchCode($i['id_material']),
+            'pack_quantity' => $colis($k), 'total_quantity_in_base_unit' => $colis($k) * $mat[$i['id_material']]['pack']], $lus, array_keys($lus)) : [];
+        $compte = $t === 'SCANNER' ? array_column($items, 'total_quantity_in_base_unit', 'id_material') : array_column($lus, 'current_quantity', 'id_material');
+        $net = round(array_sum(array_map(static fn ($m) => $compte[$m] * $mat[$m]['base_unit_price_net'], array_keys($compte))), 2);
+        $brut = round(array_sum(array_map(static fn ($m) => $compte[$m] * $mat[$m]['base_unit_price_gross'], array_keys($compte))), 2);
         $S[$id] = ['id' => $id, 'id_shop' => 3, 'created_at' => bancAchJour($j) . ' 06:33:00', 'updated_at' => bancAchJour($j) . ' 06:33:00', 'employee' => ['id' => 57, 'display_name' => $p], 'type' => $t,
-            'estimated_value_net' => 2140 + $id % 50 * 11, 'estimated_value_gross' => round((2140 + $id % 50 * 11) * 1.06, 2),
-            'items' => $t === 'SCANNER' ? array_map(static fn ($i) => ['id' => $id * 100 + $i['id_material'], 'id_material' => $i['id_material'], 'raw_code' => bancAchCode($i['id_material']),
-                'pack_quantity' => 1, 'total_quantity_in_base_unit' => $mat[$i['id_material']]['pack']], array_slice($tenus, 0, 6)) : [],
-            'summary_items' => array_map(static fn ($i) => ['id_material' => $i['id_material'], 'material_name' => $i['material_name'], 'counted_quantity_in_base_unit' => $i['current_quantity'],
-                'vat_rate' => $mat[$i['id_material']]['vat_rate'], 'currency' => 'EUR'], $t === 'SCANNER' ? array_slice($tenus, 0, 6) : $tenus)];
+            'estimated_value_net' => $id === 612 ? $net : round($net * 1.012, 2), 'estimated_value_gross' => $id === 612 ? $brut : round($brut * 1.012, 2), 'items' => $items,
+            'summary_items' => array_map(static fn ($i) => ['id_material' => $i['id_material'], 'material_name' => $i['material_name'], 'counted_quantity_in_base_unit' => $compte[$i['id_material']],
+                'vat_rate' => $mat[$i['id_material']]['vat_rate'], 'currency' => 'EUR'], $lus)];
     }
     // Les réclamations du magasin, à la forme de `/consultant/shops/material-complaints` et `/shops/{s}/material-complaints`.
     $rc = static fn (int $id, string $le, int $f, ?int $mid, ?int $cmd, ?float $q, string $code, string $motif, string $txt, string $statut, array $plus = []) => $plus + [
@@ -249,7 +257,16 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         if (preg_match('#^/material-suppliers/(\d+)/connected-materials$#', $chem, $x)) {
             return [200, array_values(array_map(static fn ($y) => ['id' => $y['id'], 'name' => $y['name'], 'supplier_sku' => $y['sku']], array_filter($mat, static fn ($y) => $y['supplier'] === (int) $x[1])))];
         }
-        if (preg_match('#^/material-suppliers/\d+/catalog-mappings$#', $chem)) { return [200, []]; }
+        // Les liaisons du catalogue du fournisseur à la forme du Swagger de test (`catalog_product_id`, `material_id`,
+        // `material_name`, `catalog_product_sku`, `units_per_pack`) : chez SLFood, deux produits pour les œufs de la franchise
+        // (le cas réel du fournisseur 700 : SPAGHETTI et CASARECCE reliés à « Casarecce »).
+        if (preg_match('#^/material-suppliers/(\d+)/catalog-mappings$#', $chem, $x)) {
+            if ((int) $x[1] !== 11) { return [200, []]; }
+            $L = array_values(array_map(static fn ($y) => ['catalog_product_id' => 9000 + $y['id'], 'material_id' => $y['id'], 'material_name' => $y['name'], 'catalog_product_sku' => $y['sku'], 'units_per_pack' => $y['pack']],
+                array_filter($mat, static fn ($y) => $y['supplier'] === 11)));
+            $L[] = ['catalog_product_id' => 9300, 'material_id' => 221, 'material_name' => $mat[221]['name'], 'catalog_product_sku' => 'S11-300', 'units_per_pack' => 180];
+            return [200, ['data' => $L]];
+        }
         if (preg_match('#^/material-suppliers/(\d+)/order-config$#', $chem, $x)) {
             // La forme de TF Buddy (Swagger de test, 04/12/2026 ; tfb-panel new_by_supplier, convert_by_supplier) : les paliers
             // `tiers` portent `min_order_value`, `max_order_value` (null : sans limite) et `fee_amount` ; `delivery_terms` est
@@ -296,6 +313,8 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
                 if ($y['id'] === 213) { $L[] = array_merge($base, ['valid_from' => bancAchJour(12), 'package_size' => 6, 'price_net' => round($y['base_unit_price_net'] * 6 * 1.06, 2)]); }
                 elseif ($y['id'] % 4 === 1) { $L[] = $base + ['valid_from' => bancAchJour(12), 'price_net' => round($p * ($y['id'] % 8 === 1 ? 0.97 : 1.06), 2)]; }
             }
+            // Un second produit de SLFood relié aux mêmes œufs de la franchise (catalog-mappings ci-dessus).
+            if ((int) $x[1] === 11) { $L[] = ['product_id' => 9300, 'name' => 'Œufs plein air calibre L', 'sku' => 'S11-300', 'package_size' => 180, 'package_unit' => 'pièce', 'vat_rate' => 6, 'valid_from' => '2026-09-01', 'price_net' => 46.8]; }
             return [200, ['data' => $L]];
         }
         if ($chem === '/shops/3/orders') {
@@ -343,7 +362,9 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         if (preg_match('#^/orders/(\d+)$#', $chem, $x)) { $o = $E['orders'][$x[1]] ?? null; return $o ? [200, ['data' => $o]] : [404, ['description' => 'ORDER_NOT_FOUND']]; }
         if (preg_match('#^/deliveries/(\d+)$#', $chem, $x)) {
             $o = $E['orders'][$x[1]] ?? null;
-            return $o && isset($E['deliveries'][$x[1]]) ? [200, ['data' => ['id' => $o['id'], 'id_shop' => 3] + $o + ['products' => $E['deliveries'][$x[1]]]]] : [404, ['description' => 'DELIVERY_NOT_FOUND']];
+            // Les lignes livrées (`ordered_pack_qty`, `delivered_pack_qty`), pas celles de la commande : array_merge les remplace
+            // (l'union `+` gardait `products` de la commande ; audit fonctionnel du 04/12/2026, 6, confort 5).
+            return $o && isset($E['deliveries'][$x[1]]) ? [200, ['data' => array_merge($o, ['id_shop' => 3, 'products' => $E['deliveries'][$x[1]]])]] : [404, ['description' => 'DELIVERY_NOT_FOUND']];
         }
         if ($chem === '/shops/3/material-requisitions') {
             return [200, array_values(array_filter($E['requisitions'], static fn ($r) => !isset($Q['status']) || $r['status'] === $Q['status']))];
@@ -480,8 +501,10 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
             foreach ($mat as $y) {
                 if (bancAchCode($y['id']) !== (string) $c) { continue; }
                 $k = 'g' . $y['id'] . '-' . $c;
-                $L[$k] ??= ['id_package' => 8000 + $y['id'], 'id_material' => $y['id'], 'package_size_in_base_unit' => $y['pack'], 'id_unit' => $y['id_unit'], 'quantity' => 0, 'code' => (string) $c, 'group_key' => $k, 'material_name' => $y['name']];
+                $L[$k] ??= ['id_package' => 8000 + $y['id'], 'id_material' => $y['id'], 'package_size_in_base_unit' => $y['pack'], 'id_unit' => $y['id_unit'], 'quantity' => 0, 'code' => (string) $c, 'group_key' => $k, 'material_name' => $y['name'], 'total_quantity' => 0];
                 $L[$k]['quantity']++;
+                // `total_quantity`, que tfb-panel scanner.twig reprend tel quel (hors Swagger, `additionalProperties`).
+                $L[$k]['total_quantity'] = $L[$k]['quantity'] * $y['pack'];
             }
         }
         return [200, ['data' => array_values($L)]];
@@ -514,7 +537,9 @@ function bancAchats(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         }
         $id = $edit ? (int) $px[1] : ++$E['n'];
         $S = ['id' => $id, 'id_shop' => 3, 'created_at' => $edit ? $E['stocktakings'][$id]['created_at'] : date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
-            'employee' => ['id' => (int) $b['id_employee'], 'display_name' => 'Banc Magasin'], 'type' => $type, 'estimated_value_net' => 2200, 'estimated_value_gross' => 2332, 'items' => $items, 'summary_items' => $somme];
+            'employee' => ['id' => (int) $b['id_employee'], 'display_name' => 'Banc Magasin'], 'type' => $type,
+            'estimated_value_net' => round(array_sum(array_map(static fn ($m) => $compte[$m] * ($mat[$m]['base_unit_price_net'] ?? 0), array_keys($compte))), 2),
+            'estimated_value_gross' => round(array_sum(array_map(static fn ($m) => $compte[$m] * ($mat[$m]['base_unit_price_gross'] ?? 0), array_keys($compte))), 2), 'items' => $items, 'summary_items' => $somme];
         if ($edit) { $E['stocktakings'][$id] = $S; } else { $E['stocktakings'] = [$id => $S] + $E['stocktakings']; }
         bancAchEtat($E);
         return $edit ? [204, null] : [201, ['status' => 'success', 'message' => 'Stocktaking created', 'inserted_id' => $id]];

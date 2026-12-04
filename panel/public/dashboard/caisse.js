@@ -24,6 +24,7 @@
   const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fQ = n => nf(n, Number.isInteger(+n) ? 0 : 3);
+  const pc = n => n == null ? '—' : nf(n, Number.isInteger(+n) ? 0 : 1) + ' %';
   /** Une quantité rendue : au gramme près (un produit au poids se rend en décimales, 04/12/2026, E13). */
   const q3 = n => Math.round((+n || 0) * 1000) / 1000;
   const fD = s => String(s || '').slice(8, 10) + '/' + String(s || '').slice(5, 7);
@@ -189,7 +190,7 @@
     const corriger = bloque ? `<span class="cai-aide">${esc(bloque.charAt(0).toUpperCase() + bloque.slice(1))}</span>` : `<button type="button" class="btn btn--sm" data-act="corriger" data-id="${t.id}">Corriger le ticket</button>`;
     return td(`${lignes}${t.remarque ? `<p class="cai-rem">Remarque : ${esc(t.remarque)}</p>` : ''}
       <div class="cai-fin cai-sous"><span class="cai-aide">${esc(qui)}</span>
-        <span class="cai-btns"><button type="button" class="linklike" data-act="recu" data-id="${t.id}">${t.facturee ? 'facture PDF' : 'reçu PDF'}</button><button type="button" class="linklike" data-act="remarque" data-id="${t.id}">remarque</button>${t.facturee ? '' : `<button type="button" class="linklike" data-act="rattacher" data-id="${t.id}">${t.client ? 'changer le client' : 'rattacher à un client'}</button>`}
+        <span class="cai-btns">${t.facturee || !t.differe ? `<button type="button" class="linklike" data-act="recu" data-id="${t.id}">${t.facturee ? 'facture PDF' : 'reçu PDF'}</button>` : ''}<button type="button" class="linklike" data-act="remarque" data-id="${t.id}">remarque</button>${t.facturee ? '' : `<button type="button" class="linklike" data-act="rattacher" data-id="${t.id}">${t.client ? 'changer le client' : 'rattacher à un client'}</button>`}
         ${t.client && !t.facturee ? `<button type="button" class="linklike" data-act="facture" data-id="${t.id}" data-v="${t.facture ? 0 : 1}">${t.facture ? 'pas de facture' : 'facture requise'}</button>` : ''}${corriger}</span></div>`);
   }
 
@@ -206,19 +207,21 @@
     // unités rendues l'étaient ; sinon les payées d'abord. Une unité offerte rend 0 €.
     const off = l => l.repartition && c.offerts[l.id] != null && c.offerts[l.id] !== '' ? Math.min(+c.offerts[l.id] || 0, q(l.id)) : null;
     const payes = l => off(l) != null ? q(l.id) - off(l) : Math.min(q(l.id), l.paye);
-    const val = e.lignes.reduce((s, l) => s + payes(l) * l.parUnite, 0);
+    // La valeur qui reste × les unités payées rendues / les unités payées qui restent, comme le panel et caiValeur.
+    const valeur = l => l.paye > 0 ? l.valeurReste * payes(l) / l.paye : 0;
+    const val = Math.round(e.lignes.reduce((s, l) => s + valeur(l), 0) * 100) / 100;
     const offerts = e.lignes.some(l => l.repartition && off(l) == null && q(l.id) > l.paye);
     const trop = e.lignes.find(l => l.repartition && off(l) != null && (payes(l) > l.paye + 1e-9 || off(l) > l.offert + 1e-9));
     const choixOff = l => !l.repartition || l.offert <= 0 || q(l.id) <= 0 ? ''
       : `<span class="sub">dont offertes <input type="number" class="cai-off" min="0" max="${Math.min(l.offert, q(l.id))}" step="1" value="${off(l) != null ? off(l) : Math.max(0, q3(q(l.id) - l.paye))}" data-champ="coff" data-id="${l.id}" aria-label="Unités offertes rendues"> sur ${fQ(l.offert)}</span>`;
-    const corps = e.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${fE(l.parUnite)}</td><td class="num">${fQ(l.vendu)}</td><td class="num ${l.rendu ? 'cai-bleu' : 'cai-faible'}">${fQ(l.rendu)}</td>
+    const corps = e.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${pc(l.tva)}</td><td class="num">${fE(l.parUnite)}</td><td class="num">${fQ(l.vendu)}</td><td class="num ${l.rendu ? 'cai-bleu' : 'cai-faible'}">${fQ(l.rendu)}</td>
       <td class="num">${l.reste > 0 ? `<span class="cai-qte"><button type="button" data-act="cq" data-id="${l.id}" data-v="-1" aria-label="Un de moins"${q(l.id) <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0" max="${l.reste}" step="${Number.isInteger(+l.vendu) ? 1 : 0.001}" value="${q(l.id)}" data-champ="cq" data-id="${l.id}" aria-label="À rendre"><button type="button" data-act="cq" data-id="${l.id}" data-v="1" aria-label="Un de plus"${q(l.id) >= l.reste ? ' disabled' : ''}>+</button></span>` : '<span class="cai-faible">tout rendu</span>'}
       ${choixOff(l)}</td>
-      <td class="num">${q(l.id) ? '− ' + fE(payes(l) * l.parUnite) : '—'}</td></tr>`).join('');
+      <td class="num">${q(l.id) ? '− ' + fE(valeur(l)) : '—'}</td></tr>`).join('');
     const pret2 = val >= 0 && !trop && Object.values(c.lignes).some(n => n > 0) && c.motif.trim().length >= 3 && magasinConnecte();
     return tete('') + entete
-      + carte(`<table><thead><tr><th>Produit</th><th class="num">Prix payé</th><th class="num">Vendu</th><th class="num">Déjà rendu</th><th class="num">À rendre</th><th class="num">Valeur</th></tr></thead><tbody>${corps}
-        <tr class="cai-tot"><td colspan="5">À rembourser</td><td class="num">${val ? '− ' + fE(val) : '—'}</td></tr></tbody></table>`)
+      + carte(`<table><thead><tr><th>Produit</th><th class="num">TVA</th><th class="num">Prix payé</th><th class="num">Vendu</th><th class="num">Déjà rendu</th><th class="num">À rendre</th><th class="num">Valeur</th></tr></thead><tbody>${corps}
+        <tr class="cai-tot"><td colspan="6">À rembourser</td><td class="num">${val ? '− ' + fE(val) : '—'}</td></tr></tbody></table>`)
       + `<div class="cai-2"><section class="card cai-form">
           <div class="cai-f"><label class="cai-lab" for="cai-motif">Motif <em>obligatoire</em></label><textarea id="cai-motif" class="input cai-txt" data-champ="motif" placeholder="Ce qui s’est passé, en une phrase">${esc(c.motif)}</textarea></div>
           <div class="cai-f"><div class="cai-lab">Rembourser en</div>${seg('remb', REMB, c.rb)}</div>
@@ -282,7 +285,6 @@
     if (!D || !D.ok) { return td(`<p class="cai-aide cai-ko">${esc(st.err['correction|' + id] || (D && (D.motif || D.texte)) || 'TF Buddy ne rend pas cette correction.')}</p>`); }
     const c = D.correction;
     // Qui, ce que devient le produit, la TVA, le net, la remise, l'arrondi, l'annulation (04/12/2026, audit A, confort 17).
-    const pc = n => n == null ? '—' : nf(n, Number.isInteger(+n) ? 0 : 1) + ' %';
     const L = `<table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Prix</th><th class="num">TVA</th><th class="num">Vendu</th><th class="num">Rendu</th><th class="num">Montant</th></tr></thead><tbody>${c.lignes.map(l => `<tr><td>${esc(l.nom)}${l.offert ? `<span class="sub">dont ${fQ(l.offert)} ${pl(l.offert, 'offerte', 'offertes')}</span>` : ''}</td><td class="num">${fE(l.pu)}</td><td class="num">${pc(l.tva)}</td><td class="num">${fQ(l.vendu)}</td><td class="num">${fQ(l.rendu)}</td><td class="num">− ${fE(l.montant)}${l.net != null ? `<span class="sub">HT − ${fE(l.net)}</span>` : ''}${l.arrondi ? `<span class="sub">arrondi ${l.arrondi > 0 ? '+' : '−'} ${fE(Math.abs(l.arrondi))}</span>` : ''}</td></tr>`).join('')}</tbody></table>`;
     const H = c.historique.map(e => `${fD(e.le)} ${esc(e.le.slice(11, 16))} : ${e.type === 'CANCELLED' ? 'annulée' : e.type === 'CREATED' ? 'enregistrée' : esc(e.type.toLowerCase())}${e.motif ? ' (« ' + esc(e.motif) + ' »)' : ''}`).join(' · ');
     const disp = c.produit ? (DISP.find(x => x[0] === c.produit) || [0, ''])[1] : '';
@@ -433,7 +435,7 @@
       case 'remarque-ok': ecrire('remarque', { id: m.id, remarque: m.texte }, m.texte.trim() ? 'Remarque enregistrée.' : 'Remarque effacée.', d => ticketChange(d.ticket)); break;
       case 'corriger': {
         const t = ticketDe(id) || {}, D = st.D['ticket|' + id];
-        const pay = D && D.ok && D.etat ? D.etat.idPaiement : t.idPaiement;
+        const pay = D && D.ok && D.etat && D.etat.idPaiement != null ? D.etat.idPaiement : t.idPaiement;
         st.cor = { id, n: t.n || 0, jour: st.jour, lignes: {}, offerts: {}, motif: '', rb: [1, 2, 15].includes(pay) ? pay : 2, produit: 'WASTE', cle: uuid() };
         allerOnglet('corrections'); break;
       }
@@ -460,7 +462,12 @@
       // Contrôle.
       case 'cf': st.cf = v; st.pOuv = null; rendre(); break;
       case 'paire': st.pOuv = st.pOuv === id ? null : id; rendre(); break;
-      case 'rapport': pdf({ type: 'controle', du: st.du, au: st.au }); break;
+      case 'rapport': {
+        // Le rapport porte les paires que l'écran montre : segment et filtres (04/12/2026, audit fonctionnel, part 3, différent 2).
+        const D = st.D[cleCtl()], p = st.fPar && D && D.ok ? D.paires.find(x => x.par === st.fPar && x.idPar) : null;
+        const f = { cf: st.cf, statut: st.fStatut, ressemblance: st.fType, par: st.fPar, idPar: p ? p.idPar : '', score: +st.fScore > 0 ? st.fScore : '' };
+        pdf(Object.assign({ type: 'controle', du: st.du, au: st.au }, Object.fromEntries(Object.entries(f).filter(([, x]) => x !== '' && x != null)))); break;
+      }
       case 'analyser': ecrire('analyser', { du: st.du, au: st.au, fenetre: st.fen },
         d => `Analyse faite du ${fD(d.du)} au ${fD(d.au)} : ${d.trouvees} ${pl(d.trouvees, 'paire trouvée', 'paires trouvées')}, dont ${d.nouvelles} ${pl(d.nouvelles, 'nouvelle', 'nouvelles')}${d.comparees ? ' (' + nf(d.comparees) + ' paires de tickets comparées)' : ''}.`,
         () => { R.controle(true); R.compte(true); }); break;
@@ -478,8 +485,10 @@
   }
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ, m = st.mo, change = ev.type === 'change';
-    if (t.id === 'cai-q') { st.q = t.value; rendre(); return; }
-    if (t.id === 'cai-cq') { st.cQ = t.value; rendre(); return; }
+    // La recherche se rend à la frappe ; le `change` qui suit le blur relançait un rendu sur un champ déjà remplacé
+    // (04/12/2026, audit fonctionnel, part 3, confort 1).
+    if (t.id === 'cai-q') { if (!change) { st.q = t.value; rendre(); } return; }
+    if (t.id === 'cai-cq') { if (!change) { st.cQ = t.value; rendre(); } return; }
     if (t.id === 'cai-cl' && m) { m.q = t.value; m.choix = 0; clearTimeout(minuterie); minuterie = setTimeout(chercherClients, 250); return; }
     if (!c) { return; }
     const val = t.value;

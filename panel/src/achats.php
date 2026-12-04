@@ -260,10 +260,13 @@ function achVariation(?array $avant, ?array $apres): ?float
  * vigueur, sinon du premier à venir, sinon du dernier connu (le « representative » du panel), pas ceux de la première
  * ligne lue. Les variations (`variation` : depuis le prix précédent ; `variationAvenir` : du prix en vigueur au prochain ;
  * celle de chaque prix de l'historique depuis le précédent) se comptent à l'unité (achVariation).
+ * `matieres` : les matières de la franchise reliées au produit (`franchisee_material_name`, SaPriceSchedule du Swagger de
+ * test) ; la jointure de TF Buddy rend un prix une fois par matière reliée : il n'entre qu'une fois (audit fonctionnel du
+ * 04/12/2026, 6, « Différent » 2).
  */
 function achTarifs(array $lignes, string $aujourdhui): array
 {
-    $g = []; $brut = [];
+    $g = []; $brut = []; $vus = [];
     foreach ($lignes as $r) {
         $k = (string) ($r['product_id'] ?? $r['sku'] ?? '');
         if ($k === '') { continue; }
@@ -273,7 +276,12 @@ function achTarifs(array $lignes, string $aujourdhui): array
         $e = ['le' => substr((string) ($r['valid_from'] ?? ''), 0, 10), 'prix' => $prix, 'colis' => $colis,
             'unitaire' => $prix !== null && $colis !== null ? round($prix / $colis, 6) : null];
         $g[$k] ??= ['id' => $k, 'nom' => trim((string) ($r['name'] ?? '')), 'sku' => (string) ($r['sku'] ?? ''),
-            'colis' => null, 'unite' => '', 'tva' => null, 'actuel' => null, 'avenir' => [], 'histoire' => []];
+            'colis' => null, 'unite' => '', 'tva' => null, 'actuel' => null, 'avenir' => [], 'histoire' => [], 'matieres' => []];
+        $mf = achTxt($r['franchisee_material_name'] ?? '', 160);
+        if ($mf !== '' && !in_array($mf, $g[$k]['matieres'], true)) { $g[$k]['matieres'][] = $mf; }
+        $cle = $k . '|' . $e['le'] . '|' . json_encode([$prix, $colis]);
+        if (isset($vus[$cle])) { continue; }
+        $vus[$cle] = true;
         $brut[$k][$e['le']] = $r;
         $g[$k]['histoire'][] = $e;
         if ($e['le'] > $aujourdhui) { $g[$k]['avenir'][] = $e; }
@@ -528,8 +536,20 @@ function achNonComptees(array $stock, array $comptes): int
 }
 
 /**
+ * La quantité d'un code lu, en unité de base : `total_quantity` de `verify-codes` quand TF Buddy le rend (tfb-panel
+ * scanner.twig le reprend tel quel : un poids variable n'est pas colis × taille), sinon colis × taille (audit fonctionnel
+ * du 04/12/2026, 6, « Différent » 5).
+ */
+function achQuantiteLue(array $l): float
+{
+    $tq = achNombre($l['total_quantity'] ?? null);
+    return $tq !== null && $tq > 0 ? $tq : (float) ($l['quantity'] ?? 0) * (float) ($l['package_size_in_base_unit'] ?? 0);
+}
+
+/**
  * Les éléments d'un inventaire scanné (type SCANNER, tfb-panel scanner.twig) : une ligne par code reconnu par TF Buddy
- * (`verify-codes`, relu côté serveur), `quantity` le nombre de colis lus, `total_quantity_in_base_unit` colis × taille.
+ * (`verify-codes`, relu côté serveur), `quantity` le nombre de colis lus, `total_quantity_in_base_unit` celui de TF Buddy
+ * (achQuantiteLue).
  */
 function achScannerElements(array $lus): array
 {
@@ -539,7 +559,7 @@ function achScannerElements(array $lus): array
         if ($mid <= 0 || $n <= 0 || trim((string) ($l['code'] ?? '')) === '') { continue; }
         $el[] = ['code' => (string) $l['code'], 'id_package' => isset($l['id_package']) && is_numeric($l['id_package']) ? (int) $l['id_package'] : null, 'id_material' => $mid,
             'name' => trim((string) ($l['material_name'] ?? $l['name'] ?? '')), 'package_size_in_base_unit' => $t, 'id_unit' => (int) ($l['id_unit'] ?? 0),
-            'quantity' => $n, 'total_quantity_in_base_unit' => round($n * $t, 3)];
+            'quantity' => $n, 'total_quantity_in_base_unit' => round(achQuantiteLue($l), 3)];
     }
     return $el;
 }
@@ -562,7 +582,8 @@ function achComptes($v): array
 function achCodes(array $lignes): array
 {
     // La forme de `verify-codes` (Swagger de test, 04/12/2026) : {id_package, id_material, package_size_in_base_unit, id_unit,
-    // quantity, code, group_key, material_name}, un code une fois (« deduplicated »), `quantity` le nombre de colis lus.
+    // quantity, code, group_key, material_name}, un code une fois (« deduplicated »), `quantity` le nombre de colis lus ;
+    // `total_quantity` en plus quand TF Buddy le rend (achQuantiteLue).
     $par = [];
     foreach ($lignes as $l) {
         $id = (int) ($l['id_material'] ?? 0);
@@ -570,7 +591,7 @@ function achCodes(array $lignes): array
         $n = (float) ($l['quantity'] ?? 0);
         $par[$id] ??= ['id' => $id, 'nom' => trim((string) ($l['material_name'] ?? $l['name'] ?? '')), 'colis' => 0.0, 'quantite' => 0.0, 'codes' => []];
         $par[$id]['colis'] += $n;
-        $par[$id]['quantite'] += $n * (float) ($l['package_size_in_base_unit'] ?? 0);
+        $par[$id]['quantite'] += achQuantiteLue($l);
         $c = (string) ($l['code'] ?? '');
         if ($c !== '' && !in_array($c, $par[$id]['codes'], true)) { $par[$id]['codes'][] = $c; }
     }
@@ -626,6 +647,17 @@ function achTva($v): ?string
     $t = strtoupper((string) preg_replace('/[\s.\-]+/', '', is_scalar($v) ? (string) $v : ''));
     if (preg_match('/^\d{9,10}$/', $t)) { $t = 'BE' . str_pad($t, 10, '0', STR_PAD_LEFT); }
     return preg_match('/^[A-Z]{2}[0-9A-Z]{8,12}$/', $t) ? $t : null;
+}
+
+/** Un IBAN lisible : deux lettres, deux chiffres, puis 10 à 30 lettres ou chiffres, et la clé (modulo 97) juste. */
+function achIbanValide(string $iban): bool
+{
+    if (!preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/', $iban)) { return false; }
+    $n = '';
+    foreach (str_split(substr($iban, 4) . substr($iban, 0, 4)) as $c) { $n .= ctype_alpha($c) ? (string) (ord($c) - 55) : $c; }
+    $r = 0;
+    foreach (str_split($n, 7) as $bloc) { $r = (int) (($r . $bloc) % 97); }
+    return $r === 1;
 }
 
 /** Une commande complémentaire du fournisseur (`/shops/{s}/supplement-orders`). */
@@ -704,7 +736,8 @@ function achContactCorps(array $b): array
     $nom = achTxt($b['nom'] ?? '', 120); $tel = achTxt($b['tel'] ?? '', 40); $email = achTxt($b['email'] ?? '', 190);
     if ($nom === '' || $tel === '' || $email === '') { return [null, 'il faut le nom, le téléphone et l’e-mail du contact']; }
     if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return [null, 'e-mail illisible']; }
-    if (!preg_match('#^[0-9 +().\/-]{6,40}$#', $tel)) { return [null, 'téléphone illisible']; }
+    // Le motif du panel (tfb-panel, contacts d'un fournisseur) : 5 à 20 caractères, chiffres, espaces, + - ( ) (« Différent » 10).
+    if (!preg_match('/^[0-9\-+\s()]{5,20}$/', $tel)) { return [null, 'téléphone : 5 à 20 caractères, chiffres, espaces, + - ( ) seulement']; }
     $langue = strtolower(achTxt($b['langue'] ?? '', 5));
     return [['name' => $nom, 'phone' => $tel, 'email' => $email, 'locale' => in_array($langue, ACH_LANGUES, true) ? $langue : 'fr', 'note' => achTxt($b['note'] ?? '', 500)], null];
 }
@@ -1413,6 +1446,23 @@ function achDocInventaire(int $shop, int $id, array $m): ?array
     $X = ep_achats_inventaires($shop);
     if (empty($X['ok']) || empty($X['lignes'])) { return null; }
     $inv = $X['inventaire'];
+    // Les emballages de chaque matière (au scanner) : la somme des colis de ses codes, comme la colonne « Emballages » de
+    // l'original (audit fonctionnel du 04/12/2026, 6, « Différent » 1).
+    $emb = [];
+    foreach ($X['codes'] ?? [] as $c) { if ($c['id'] > 0 && $c['colis'] !== null) { $emb[$c['id']] = ($emb[$c['id']] ?? 0) + $c['colis']; } }
+    $aEmb = $emb !== [];
+    // La valeur ligne à ligne : TF Buddy ne la rend pas (summary_items sans prix) et garde les prix du jour du comptage. Le
+    // compté × le prix HT d'aujourd'hui n'est donné que s'il retombe sur le total gardé (à 2 cents près) ; sinon l'original.
+    $valCalc = null;
+    if ($inv['valeur'] !== null && array_filter($X['lignes'], static fn ($l) => $l['valeur'] !== null) === []) {
+        [$md] = achLire('/shops/' . $shop . '/materials', 20);
+        $px = [];
+        foreach ($md === null ? [] : achListe($md) as $x) { $v = achNombre($x['base_unit_price_net'] ?? null); if ((int) ($x['id'] ?? 0) > 0 && $v !== null) { $px[(int) $x['id']] = $v; } }
+        $V = [];
+        foreach ($X['lignes'] as $l) { if ($l['compte'] === null || !isset($px[$l['id']])) { $V = null; break; } $V[$l['id']] = $l['compte'] * $px[$l['id']]; }
+        $valCalc = $md === null ? null : ($V !== null && $V !== [] && abs(round(array_sum($V), 2) - $inv['valeur']) <= 0.02 ? $V : false);
+        if (is_array($valCalc)) { foreach ($X['lignes'] as &$l) { $l['valeur'] = round($valCalc[$l['id']], 2); } unset($l); }
+    }
     $P = [];
     foreach ($X['lignes'] as $l) { $P[$l['cat']][] = $l; }
     ksort($P);
@@ -1426,23 +1476,25 @@ function achDocInventaire(int $shop, int $id, array $m): ?array
             if ($l['valeur'] !== null) { $val += $l['valeur']; $aVal = true; }
             $R[] = [$l['nom'], $l['unite'], dmQ($l['avant']), dmQ($l['compte']),
                 $e === null ? '—' : (abs($e) < 1e-9 ? ['t' => '0', 'c' => 'mut'] : ['t' => ($e > 0 ? '+' : '−') . dmQ(abs($e)), 'c' => $e < 0 ? 'ko' : 'ok']),
-                $l['valeur'] !== null ? dmEur($l['valeur']) : ''];
+                $l['valeur'] !== null ? dmEur($l['valeur']) : '', isset($emb[$l['id']]) ? dmQ($emb[$l['id']]) : '—'];
         }
     }
     $types = ['MANUAL' => 'compté à la main', 'SCANNER' => 'au scanner'];
     $le = substr($inv['le'], 0, 10);
     // TF Buddy ne rend pas toujours le stock d'avant (Swagger de test : pas de `previous_quantity`) : sans lui, ni attendu ni écart.
     $aAvant = array_filter($X['lignes'], static fn ($l) => $l['avant'] !== null) !== [];
-    $cols = array_merge([['Matière', '', null], ['Unité', '', 16]], $aAvant ? [['Attendu', 'num', 22]] : [], [['Compté', 'num', 22]], $aAvant ? [['Écart', 'num', 20]] : [], $aVal ? [['Valeur HT', 'num', 24]] : []);
-    $R = array_map(static fn ($r) => isset($r['groupe']) ? $r : array_values(array_filter([$r[0], $r[1], $aAvant ? $r[2] : null, $r[3], $aAvant ? $r[4] : null, $aVal ? $r[5] : null], static fn ($c) => $c !== null)), $R);
+    $cols = array_merge([['Matière', '', null], ['Unité', '', 16]], $aAvant ? [['Attendu', 'num', 22]] : [], $aEmb ? [['Emballages', 'num', 22]] : [], [['Compté', 'num', 22]], $aAvant ? [['Écart', 'num', 20]] : [], $aVal ? [['Valeur HT', 'num', 24]] : []);
+    $R = array_map(static fn ($r) => isset($r['groupe']) ? $r : array_values(array_filter([$r[0], $r[1], $aAvant ? $r[2] : null, $aEmb ? $r[6] : null, $r[3], $aAvant ? $r[4] : null, $aVal ? $r[5] : null], static fn ($c) => $c !== null)), $R);
     $corps = dmRefs([['Inventaire', 'n° ' . $inv['id']], ['Le', dmDate($le) . (strlen($inv['le']) > 10 ? ' à ' . substr($inv['le'], 11, 5) : '')], ['Par', $inv['par']],
             ['Comment', $types[$inv['type']] ?? mb_strtolower($inv['type'])]])
-        . dmTuiles(array_merge([['Matières comptées', (string) count($X['lignes'])]], $aAvant ? [['Écarts', (string) $nEcarts, $nEcarts > 0 ? 'ko' : null]] : [], [
+        . dmTuiles(array_merge([['Matières comptées', (string) count($X['lignes'])]], $aEmb ? [['Emballages', dmQ(array_sum($emb))]] : [], $aAvant ? [['Écarts', (string) $nEcarts, $nEcarts > 0 ? 'ko' : null]] : [], [
             ['Valeur du stock', $inv['valeur'] !== null ? dmEur($inv['valeur']) : ($aVal ? dmEur($val) : ''), null, 'HT'],
             ['Valeur TTC', $inv['valeurTtc'] !== null ? dmEur($inv['valeurTtc']) : '']]))
         . dmTable($cols, $R)
-        . dmNote($aAvant ? 'Attendu : le stock que TF Buddy tenait avant le comptage. Un écart négatif est une matière qui manque.'
-            : 'Les quantités comptées, telles que TF Buddy les a gardées. Une matière du stock absente de la liste a été mise à zéro.');
+        . dmNote(($aAvant ? 'Attendu : le stock que TF Buddy tenait avant le comptage. Un écart négatif est une matière qui manque.'
+            : 'Les quantités comptées, telles que TF Buddy les a gardées. Une matière du stock absente de la liste a été mise à zéro.')
+            . ($aEmb ? ' Emballages : les colis scannés.' : '')
+            . (is_array($valCalc) ? ' Valeur HT : le compté au prix HT de la matière dans TF Buddy.' : ($valCalc === false ? ' La valeur par ligne est dans l’original TF Buddy : elle suit les prix du jour du comptage.' : '')));
     $pied = dmPied($m, 'Inventaire du ' . dmDate($le), 'fr');
     return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Inventaire', 'refs' => dmDate($le) . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
         'titre' => 'Inventaire ' . $le]), 'pied' => $pied];
@@ -1455,18 +1507,28 @@ function achDocTarif(int $shop, int $id, ?array $f, array $m): ?array
     $_GET['fournisseur'] = (string) $id;
     $X = ep_achats_tarifs($shop);
     if (empty($X['ok']) || empty($X['produits'])) { return null; }
+    // La matière de la franchise de chaque produit, comme les « produits mappés » de l'original : celle du tarif, puis les
+    // liaisons du catalogue (`catalog-mappings`, par produit ou par SKU). Un produit relié à deux matières les dit toutes deux.
+    $noms = static function (array $L, string $cle) { $o = []; foreach ($L as $x) { $c = trim((string) ($x[$cle] ?? '')); $n = achTxt($x['material_name'] ?? '', 160); if ($c !== '' && $n !== '') { $o[$c][$n] = true; } } return $o; };
+    [$km] = achLire('/material-suppliers/' . $id . '/catalog-mappings', 15);
+    $parProduit = $noms(achListe($km), 'catalog_product_id'); $parSku = $noms(achListe($km), 'catalog_product_sku');
+    $mat = [];
+    foreach ($X['produits'] as $p) {
+        $mat[$p['id']] = implode(', ', array_keys(array_fill_keys($p['matieres'] ?? [], true) + ($parProduit[$p['id']] ?? []) + ($p['sku'] !== '' ? $parSku[$p['sku']] ?? [] : [])));
+    }
+    $aMat = array_filter($mat, static fn ($n) => $n !== '') !== [];
     $R = [];
     foreach ($X['produits'] as $p) {
         // La variation depuis le prix précédent, au prix à l'unité (achVariation) : un colis qui change n'est pas une baisse.
         $a = $p['actuel']; $v = $p['avenir'][0] ?? null; $var = $p['variation'];
-        $R[] = [$p['sku'], $p['nom'], $p['colis'] !== null ? dmQ($p['colis']) . "\u{00A0}" . $p['unite'] : '', $p['tva'] !== null ? dmPct($p['tva'], 0) : '',
+        $R[] = array_merge([$p['sku'], $p['nom']], $aMat ? [$mat[$p['id']] !== '' ? $mat[$p['id']] : '—'] : [], [$p['colis'] !== null ? dmQ($p['colis']) . "\u{00A0}" . $p['unite'] : '', $p['tva'] !== null ? dmPct($p['tva'], 0) : '',
             $a !== null ? ['t' => dmEur($a['prix']), 's' => $var !== null && abs($var) >= 0.05 ? ($var > 0 ? '+' : '−') . dmPct(abs($var)) : ''] : '—',
             $a !== null ? dmDate($a['le']) : '', $v !== null ? ['t' => dmEur($v['prix']), 's' => 'au ' . dmDate($v['le'])
-                . ($v['colis'] !== null && $v['colis'] !== $p['colis'] ? ', colis de ' . dmQ($v['colis']) . "\u{00A0}" . $p['unite'] : ''), 'c' => 'att'] : ''];
+                . ($v['colis'] !== null && $v['colis'] !== $p['colis'] ? ', colis de ' . dmQ($v['colis']) . "\u{00A0}" . $p['unite'] : ''), 'c' => 'att'] : '']);
     }
     $corps = dmParties(dmPartie('Magasin', $m['nom'] ?? '', [$m['adresse'] ?? '', $m['cpVille'] ?? '']), achDocPartieFournisseur($f, ''))
         . dmTuiles([['Produits', (string) count($X['produits'])], ['Changements annoncés', (string) $X['avenir'], $X['avenir'] > 0 ? 'att' : null]])
-        . dmTable([['Réf.', '', 18], ['Produit', '', null], ['Colis', 'num', 18], ['TVA', 'num', 10], ['Prix HT', 'num', 20], ['Depuis le', '', 20], ['Prochain prix', 'num', 24]], $R)
+        . dmTable(array_merge([['Réf.', '', 18], ['Produit', '', null]], $aMat ? [['Matière (franchise)', '', 40]] : [], [['Colis', 'num', 18], ['TVA', 'num', 10], ['Prix HT', 'num', 20], ['Depuis le', '', 20], ['Prochain prix', 'num', 24]]), $R)
         . dmNote('Prix HT par colis, tels que TF Buddy les tient au ' . date('d/m/Y') . ' ; sous le prix, sa variation depuis le prix précédent, au prix à l’unité (un colis qui change de taille n’est pas une baisse).');
     $pied = dmPied($m, 'Tarif ' . $f['nom'], 'fr');
     return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Tarif fournisseur', 'refs' => $f['nom'] . ' · au ' . date('d/m/Y'), 'corps' => $corps, 'pied' => $pied,
@@ -1694,9 +1756,23 @@ function wr_achats(string $action): array
             if ($nom === '' || $tva === null) { return $mal('il manque le nom ou un numéro de TVA lisible', 422); }
             $email = trim((string) ($b['email'] ?? ''));
             if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return $mal('e-mail illisible', 422); }
+            // Les champs facultatifs du panel (manual_open_delivery.view.php, « Différent » 12) : l'IBAN, le site, la main-d'œuvre
+            // par défaut (temps, taux). L'IBAN part à TF Buddy et n'est ni rendu ni journalisé.
+            $iban = strtoupper((string) preg_replace('/\s+/', '', achTxt($b['iban'] ?? '', 50)));
+            if ($iban !== '' && !achIbanValide($iban)) { return $mal('IBAN illisible', 422); }
+            $site = achTxt($b['site'] ?? '', 190);
+            if ($site !== '' && !preg_match('#^https?://#i', $site)) { $site = 'https://' . $site; }
+            if ($site !== '' && filter_var($site, FILTER_VALIDATE_URL) === false) { return $mal('adresse du site illisible', 422); }
+            $mo = [];
+            foreach (['labor_time_default' => 'moTemps', 'labor_rate_default' => 'moTaux'] as $k => $c) {
+                if (($b[$c] ?? '') === '' || $b[$c] === null) { continue; }
+                $v = achNombre($b[$c]);
+                if ($v === null || $v < 0 || $v >= 100000) { return $mal('main-d’œuvre : un nombre positif', 422); }
+                $mo[$k] = round($v, 2);
+            }
             $corps = array_filter(['name' => $nom, 'tax_number' => $tva, 'street' => achTxt($b['rue'] ?? '', 120), 'street_number' => achTxt($b['numero'] ?? '', 20),
                 'zip' => achTxt($b['cp'] ?? '', 12), 'city' => achTxt($b['ville'] ?? '', 80), 'country_code' => substr($tva, 0, 2), 'phone' => achTxt($b['tel'] ?? '', 40), 'email' => $email,
-                'notes' => achTxt($b['note'] ?? '', 500)], static fn ($v) => $v !== '');
+                'iban' => $iban, 'website_url' => $site, 'notes' => achTxt($b['note'] ?? '', 500)], static fn ($v) => $v !== '') + $mo;
             [$ok, $r] = achEcrireMagasin('POST', '/shops/' . $shop . '/manual-open-suppliers', $corps);
             if (!$ok) {
                 $n = tfaNomErreur($r);
@@ -1753,6 +1829,9 @@ function wr_achats(string $action): array
                 $el = achScannerElements($lus);
                 if ($el === []) { return $mal('aucun code reconnu par TF Buddy', 422); }
                 $n = count(array_unique(array_column($el, 'id_material')));
+                $comptes = array_fill_keys(array_column($el, 'id_material'), true);
+                [$inv] = achInventaireBrut($shop);
+                $stock = $inv === null ? [] : achStock($inv)['lignes'];
             } else {
                 $comptes = achComptes($b['comptes'] ?? []);
                 if ($comptes === []) { return $mal('aucune quantité comptée'); }
@@ -1765,13 +1844,19 @@ function wr_achats(string $action): array
                 $el = achInventaireElements($stock, $comptes, $hors);
                 $n = count($comptes);
             }
-            $corps = ['elements' => $el, 'id_employee' => $emp, 'type' => $type] + ($modif ? ['override_inventory' => true] : []);
+            // Modifier le dernier : « mettre aussi le stock à jour », coché par défaut comme la case override_inventory de
+            // tfb-panel scanner_edit.twig ; décochée, seules les lignes de l'inventaire changent (« Différent » 6).
+            $stockAJour = !$modif || !array_key_exists('stock', $b) || !empty($b['stock']);
+            $corps = ['elements' => $el, 'id_employee' => $emp, 'type' => $type] + ($modif ? ['override_inventory' => $stockAJour] : []);
             [$ok, $r] = achEcrireMagasin($modif ? 'PATCH' : 'POST', $modif ? '/stocktakings/' . $id : '/shops/' . $shop . '/materials/stocktakings', $corps, 60);
             if (!$ok) { return achEchec($r, $modif ? 'la modification de l’inventaire' : 'l’inventaire'); }
             $nouv = $modif ? $id : (pclDonnee($r['corps'])['inserted_id'] ?? (is_array($r['corps'] ?? null) ? ($r['corps']['inserted_id'] ?? null) : null));
-            $zero = $type === 'MANUAL' ? count(array_filter($el, static fn ($e) => $e['counted_quantity_in_base_unit'] == 0 && !isset($comptes[$e['id_material']]))) : 0;
-            tfaJournal('achats', $shop, ($modif ? 'dernier inventaire modifié' : 'inventaire validé') . ' (' . $n . ' matières comptées, ' . ($type === 'SCANNER' ? count($el) . ' codes' : $zero . ' à zéro') . ')');
-            return ['ok' => true, 'id' => is_numeric($nouv) ? (int) $nouv : null, 'comptees' => $n, 'envoyees' => count($el), 'aZero' => $zero];
+            // « À zéro » : les matières du stock pas comptées dont le stock n'était pas déjà 0, celles qui changent — le compte du
+            // résumé, à la saisie comme au scanner (confort 2) ; aucune quand le stock n'est pas remplacé.
+            $zero = $stockAJour ? count(array_filter($stock, static fn ($l) => !isset($comptes[(int) $l['id']]) && abs((float) $l['stock']) > 1e-9)) : 0;
+            tfaJournal('achats', $shop, ($modif ? 'dernier inventaire modifié' : 'inventaire validé') . ' (' . $n . ' matières comptées, ' . ($type === 'SCANNER' ? count($el) . ' codes, ' : '') . $zero . ' à zéro'
+                . ($stockAJour ? '' : ', stock inchangé') . ')');
+            return ['ok' => true, 'id' => is_numeric($nouv) ? (int) $nouv : null, 'comptees' => $n, 'envoyees' => count($el), 'aZero' => $zero, 'stock' => $stockAJour];
         }
         case 'inventaire-annuler': {
             if ($emp === null) { return achSansMagasin('annuler le dernier inventaire'); }

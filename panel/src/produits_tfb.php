@@ -64,6 +64,16 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
 const PDT_COEF = 2.15;
 /** Les langues de la liste des prix (manage.twig) ; it et pl : l'original de TF Buddy seulement. */
 const PDT_LANGUES = ['fr', 'nl', 'en', 'it', 'pl'];
+/**
+ * Les mentions de la liste des prix composée (part 5, différents 4 et 7) : la liste ne prend que les produits en vente ce
+ * jour-là, et la validité que l'original de TF Buddy écrit en tête de chaque page (« Liste de prix valide au 04/12/2026.
+ * Les prix sont susceptibles de changer sans préavis. », vu le 04/12/2026). {d} : la date.
+ */
+const PDT_MENTIONS_TARIFS = [
+    'fr' => ['enVente' => 'Seulement les produits en vente le {d}.', 'valide' => 'Liste de prix valide au {d}. Les prix sont susceptibles de changer sans préavis.'],
+    'nl' => ['enVente' => 'Alleen de producten die op {d} te koop zijn.', 'valide' => 'Prijslijst geldig op {d}. Prijzen kunnen zonder voorafgaande kennisgeving wijzigen.'],
+    'en' => ['enVente' => 'Only the products on sale on {d}.', 'valide' => 'Price list valid on {d}. Prices are subject to change without notice.'],
+];
 /** Les contrôles de « En caisse » (`checks[].code`), dits au magasin ; `owner` dit qui peut les régler. */
 const PDT_CONTROLES = [
     'PRODUCT_ACTIVE' => 'le produit est actif au réseau',
@@ -91,6 +101,15 @@ const PDT_RAISON_TYPE = ['carryover' => 'PRODUCTION', 'standard_production' => '
     'other_waste' => 'WASTE', 'quality' => 'WASTE', 'tasting' => 'WASTE', 'inventory_gain' => 'ADJUSTMENT', 'inventory_loss' => 'ADJUSTMENT', 'physical_return' => 'RETURN'];
 /** Les raisons d'une perte déclarée (`/panel/shops/{s}/production/waste`, ProductionService). */
 const PDT_RAISONS_PERTE = ['expiration' => 'date dépassée', 'damage' => 'abîmé', 'quality' => 'qualité', 'tasting' => 'dégustation', 'other_waste' => 'autre (dites pourquoi)'];
+/**
+ * Les allergènes de la fiche : TF Buddy rend des codes (`cereals_gluten`, `eggs`, `milk` ; vu le 04/12/2026, magasin 3),
+ * le panel les nomme (allergen_icon.twig et `allergen.*` de material.json). Les 14 du règlement UE, sous les codes de TF
+ * Buddy (ceux de TB_ALLERGENES_PANEL, tablette.php) et les alias du panel. Un code inconnu reste lisible, sans « _ ».
+ */
+const PDT_ALLERGENES = ['cereals_gluten' => 'Gluten', 'gluten' => 'Gluten', 'crustaceans' => 'Crustacés', 'eggs' => 'Œufs', 'fish' => 'Poisson',
+    'peanuts' => 'Arachides', 'soybeans' => 'Soja', 'soy' => 'Soja', 'milk' => 'Lait', 'nuts' => 'Fruits à coque', 'celery' => 'Céleri',
+    'mustard' => 'Moutarde', 'sesame_seeds' => 'Sésame', 'sesame' => 'Sésame', 'sulphur_dioxide_sulphites' => 'Sulfites', 'sulphites' => 'Sulfites',
+    'lupin' => 'Lupin', 'molluscs' => 'Mollusques'];
 /** Les refus nommés de TF Buddy sur ces écritures. */
 const PDT_ERREURS = [
     'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION' => 'une promotion en cours fixe ce prix : changez-le après la promotion',
@@ -140,6 +159,12 @@ function pdtProduit(array $p, array $coefs, array $caisse = [], array $concurren
     [$cout, $etat] = pdtCout(is_array($p['manufacturing'] ?? null) ? $p['manufacturing'] : null, $p['recipe_cost_gross'] ?? null);
     [$k, $kEtat] = pdtCoefEtat($prix, $cout, $etat, $cible);
     $marge = $etat === 'complet' && $prix > 0 ? pdtNb($p['economics']['margin_percent'] ?? null) : null;
+    // Un produit vendu au poids ou à la découpe : TF Buddy ne donne pas sa marge (`economics` vide), le panel la calcule
+    // sur le coût de la recette, à l'unité (ProductModel::calcMarge : (prix − recipe_cost_gross) / prix, sans décimale).
+    // Audit fonctionnel du 04/12/2026, part 5, confort 2 : 3 produits sur 377 au magasin 3 n'avaient pas de marge.
+    if (!empty($p['is_divisible']) && $etat === 'complet' && $prix > 0 && ($rc = pdtNb($p['recipe_cost_gross'] ?? null)) !== null) {
+        $marge = round(($prix - $rc) / $prix * 100, 0);
+    }
     // La marge attendue du produit (`expected_margin`, en %, fixée au réseau ; 0 : aucune) face à la marge réelle (lot 4).
     $attendue = pdtNb($p['expected_margin'] ?? null);
     $attendue = $attendue !== null && $attendue > 0 ? round($attendue, 1) : null;
@@ -219,6 +244,19 @@ function pdtPhotoUrl($chemin): ?string
     return in_array(strtolower((string) parse_url($u, PHP_URL_HOST)), $hotes, true) ? $u : null;
 }
 
+/**
+ * Un allergène dit au magasin (part 5, différent 5) : un code de TF Buddy (texte, ou `code` / `name` d'un objet) par son
+ * nom du panel ; un nom déjà écrit reste tel quel ; un code inconnu sans ses « _ ». Fonction pure.
+ */
+function pdtAllergene(mixed $a): string
+{
+    $c = is_array($a) ? pclTexte($a['code'] ?? '') : '';
+    $n = is_array($a) ? pclTexte($a['name'] ?? '') : pclTexte($a);
+    foreach ([$c, $n] as $x) { if (isset(PDT_ALLERGENES[mb_strtolower($x)])) { return PDT_ALLERGENES[mb_strtolower($x)]; } }
+    $n = $n !== '' ? $n : $c;
+    return preg_match('/^[a-z0-9]+(?:_[a-z0-9]+)+$/', $n) ? str_replace('_', ' ', $n) : $n;
+}
+
 /** Une durée de vie en minutes, dite en jours, en heures ou en minutes. */
 function pdtDuree($m): ?string
 {
@@ -268,7 +306,7 @@ function pdtFiche(array $p, ?array $rec, ?array $cout): array
     $tour = static function (array $E) use (&$tour, &$al, &$sr): void {
         foreach ($E as $e) {
             if (!is_array($e)) { continue; }
-            foreach ((array) ($e['allergens'] ?? []) as $a) { $n = is_array($a) ? pclTexte($a['name'] ?? '') : pclTexte($a); if ($n !== '') { $al[mb_strtolower($n)] ??= $n; } }
+            foreach ((array) ($e['allergens'] ?? []) as $a) { $n = pdtAllergene($a); if ($n !== '') { $al[mb_strtolower($n)] ??= $n; } }
             $rid = (int) ($e['recipe_id'] ?? 0);
             if (strtolower(pclTexte($e['type'] ?? '')) === 'sub-recipe' && $rid > 0) { $sr[$rid] = ['id' => $rid, 'nom' => pclTexte($e['name'] ?? '') ?: 'sous-recette n° ' . $rid]; }
             if (is_array($e['elements'] ?? null)) { $tour($e['elements']); }
@@ -395,12 +433,22 @@ function pdtPertes(array $W): array
         if (!is_array($g)) { continue; }
         $P = array_values(array_map('pdtPerte', array_filter((array) ($g['products'] ?? []), 'is_array')));
         usort($P, static fn ($a, $b) => $b['valeur'] <=> $a['valeur'] ?: $b['jetes'] <=> $a['jetes']);
+        // La part du chiffre d'affaires de la catégorie, celle de TF Buddy (`pct_window_ca_over_recipe` : le coût de production
+        // jeté sur le chiffre d'affaires net du magasin ; part 5, différent 2).
         $C[] = ['nom' => pclTexte($g['category_name'] ?? $g['name'] ?? '') ?: 'sans catégorie', 'jetes' => round(array_sum(array_column($P, 'jetes')), 3),
-            'valeur' => round(array_sum(array_column($P, 'valeur')), 2), 'cout' => round(array_sum(array_column($P, 'cout')), 2), 'produits' => $P];
+            'valeur' => round(array_sum(array_column($P, 'valeur')), 2), 'cout' => round(array_sum(array_column($P, 'cout')), 2),
+            'pctRecette' => pdtNb($g['pct_window_ca_over_recipe'] ?? null) !== null ? round((float) $g['pct_window_ca_over_recipe'], 2) : null, 'produits' => $P];
     }
     usort($C, static fn ($a, $b) => $b['valeur'] <=> $a['valeur']);
     $S = is_array($W['period_summary'] ?? null) ? $W['period_summary'] : [];
     $ca = (float) ($S['net_turnover'] ?? 0);
+    // Les cinq produits les plus jetés, en pièces, comme le « Top 5 » du PDF détaillé de TF Buddy : dans l'ordre de sa liste
+    // (`products`, sinon les catégories), à égalité le premier de cette liste (vu le 04/12/2026 : novembre, magasin 3).
+    $plats = array_values(array_filter((array) ($W['products'] ?? []), 'is_array'));
+    if ($plats === []) { foreach ((array) ($W['grouped_products'] ?? []) as $g) { if (is_array($g)) { foreach (array_filter((array) ($g['products'] ?? []), 'is_array') as $x) { $plats[] = $x + ['category_name' => $g['category_name'] ?? '']; } } } }
+    $top = array_map(static fn ($x) => ['nom' => pclTexte($x['product_name'] ?? $x['name'] ?? ''), 'categorie' => pclTexte($x['category_name'] ?? '') ?: null, 'jetes' => round((float) ($x['waste_qty'] ?? 0), 3)], $plats);
+    $top = array_values(array_filter($top, static fn ($x) => $x['jetes'] > 0));
+    usort($top, static fn ($a, $b) => $b['jetes'] <=> $a['jetes']);
     $valeur = round((float) ($S['total_ca_waste_net'] ?? array_sum(array_column($C, 'valeur'))), 2);
     $raisons = [];
     foreach ($C as $c) { foreach ($c['produits'] as $p) { if ($p['raison'] !== null) { $raisons[$p['raison']] = ($raisons[$p['raison']] ?? 0) + $p['raisonN']; } } }
@@ -413,7 +461,7 @@ function pdtPertes(array $W): array
         // (`pct_window_ca_over_recipe` : le coût des recettes jetées sur le chiffre d'affaires net).
         'vendus' => pdtNb($S['total_sold_quantity'] ?? null) !== null ? round((float) $S['total_sold_quantity'], 1) : null,
         'pctRecette' => pdtNb($S['pct_window_ca_over_recipe'] ?? null) !== null ? round((float) $S['pct_window_ca_over_recipe'], 2) : null, 'produits' =>array_sum(array_map(static fn ($c) => count($c['produits']), $C)),
-        'raison' => $raisons === [] ? null : array_key_first($raisons)], 'categories' => $C];
+        'raison' => $raisons === [] ? null : array_key_first($raisons)], 'categories' => $C, 'top' => array_slice($top, 0, 5)];
 }
 
 /** Une période de dates (du, au) : bornée, dans l'ordre, au plus 366 jours. Par défaut le mois en cours. */
@@ -890,10 +938,15 @@ function pdtDocTarifs(array $brut, array $m, string $lang, string $date, bool $b
     foreach ($G as $cat => $lignes) { $L[] = ['groupe' => $cat]; foreach ($lignes as $l) { $L[] = $l; if ($l[0]['t'] !== '') { $n++; } } }
     $cols = $b2b ? [[$T['produit'], ''], [$T['portion'], '', 32], [$T['puHt'], 'num', 24], [$T['tva'], 'num', 14], [$T['pu'], 'num', 24]]
         : [[$T['produit'], ''], [$T['portion'], '', 40], [$T['prix'], 'num', 28]];
+    // La note dit aussi ce que l'original écrit en tête de chaque page (« Liste de prix valide au … susceptibles de changer
+    // sans préavis ») et que la liste ne prend que les produits en vente ce jour-là : l'original en a quelques-uns de plus
+    // (1, 10 et 14 aux magasins 2, 3, 4 le 03/12/2026), qu'aucune route de TF Buddy ne donne (part 5, différents 4 et 7).
+    $X = PDT_MENTIONS_TARIFS[$lang] ?? PDT_MENTIONS_TARIFS['fr'];
     $corps = dmParties(dmEmetteur($m, $lang), '')
         . dmRefs([[$T['valable'], dmDate($date)], [$T['magasin'], dmCourt($m)], [$T['nProduits'], (string) $n]])
         . dmTable($cols, $L, $T['aucun'])
-        . dmNote($b2b ? $T['tvaComprise'] . ' ' . $T['puHt'] . ' = ' . $T['pu'] . ' / (1 + ' . $T['tva'] . ').' : $T['tvaComprise']);
+        . dmNote(($b2b ? $T['tvaComprise'] . ' ' . $T['puHt'] . ' = ' . $T['pu'] . ' / (1 + ' . $T['tva'] . ').' : $T['tvaComprise'])
+            . ' ' . str_replace('{d}', dmDate($date), $X['enVente'] . ' ' . $X['valide']));
     return dmDoc(['lang' => $lang, 'type' => $T[$b2b ? 'b2b' : 'listePrix'], 'refs' => dmCourt($m) . ' · ' . dmDate($date), 'corps' => $corps,
         'pied' => dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), 'titre' => $T['listePrix'] . ' ' . dmCourt($m)]);
 }
@@ -910,29 +963,42 @@ function pdtCorpsPeriode(array $P, array $brut, bool $note): string
 {
     $quand = $P['toujours'] ? 'toute l’année' : ($P['recurrente'] ? 'chaque année, du ' . substr((string) $P['du'], 3, 2) . '/' . substr((string) $P['du'], 0, 2) . ' au ' . substr((string) $P['au'], 3, 2) . '/' . substr((string) $P['au'], 0, 2)
         : 'du ' . dmDate($P['du']) . ' au ' . dmDate($P['au']));
-    $G = [];
+    // Seuls les produits qui ont un prix, comme l'original de TF Buddy (audit fonctionnel du 04/12/2026, part 5, confort 3 :
+    // la période 8 du magasin 3 avait 21 lignes, dont 6 « sans prix », pour 15 à l'original). Un prix manquant se voit
+    // dans Tarifs (filtre « Sans prix ») et dans En caisse.
+    $G = []; $n = 0;
     foreach ($brut as $p) {
         $prix = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
         $por = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (pdtNb($o['shop_price_gross'] ?? null) ?? 0) > 0));
         $txt = $por !== [] ? implode(' · ', array_map(static fn ($o) => (pclTexte($o['label'] ?? '') ?: 'portion') . ' ' . dmEur((float) $o['shop_price_gross']), $por))
             : (($prix ?? 0) > 0 ? dmEur($prix) : '');
-        $G[pclTexte($p['category_name'] ?? '') ?: '—'][] = [['t' => pclTexte($p['name'] ?? ''), 'b' => true], $txt !== '' ? $txt : ['t' => 'sans prix', 'c' => 'ko']];
+        if ($txt === '') { continue; }
+        $G[pclTexte($p['category_name'] ?? '') ?: '—'][] = [['t' => pclTexte($p['name'] ?? ''), 'b' => true], $txt];
+        $n++;
     }
     ksort($G, SORT_LOCALE_STRING);
     $L = [];
     foreach ($G as $c => $l) { usort($l, static fn ($a, $b) => strcoll($a[0]['t'], $b[0]['t'])); $L[] = ['groupe' => $c]; array_push($L, ...$l); }
     return ($P['description'] ? '<p style="margin:0 0 14px">' . dmE($P['description']) . '</p>' : '')
-        . dmRefs([['Quand', $quand], ['Aujourd’hui', !$P['active'] ? 'inactive' : ($P['enCours'] ? 'en cours' : 'pas en cours')], ['Webshop', $P['webshop'] ? 'oui' : 'non'], ['Produits du magasin', (string) count($brut)]])
-        . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin dans cette période.')
+        . dmRefs([['Quand', $quand], ['Aujourd’hui', !$P['active'] ? 'inactive' : ($P['enCours'] ? 'en cours' : 'pas en cours')], ['Webshop', $P['webshop'] ? 'oui' : 'non'], ['Produits du magasin', (string) $n]])
+        . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin avec un prix dans cette période.')
         . ($note ? dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.') : '');
 }
 
-/** Les pertes : la synthèse (le résumé, les catégories, les produits qui coûtent le plus) ou le détail (tous les produits). */
+/**
+ * Les pertes : la synthèse (le résumé, les catégories, les produits qui coûtent le plus) ou le détail (les cinq produits les
+ * plus jetés, puis tous les produits). Audit fonctionnel du 04/12/2026, part 5 : sous « Part du chiffre d'affaires », TF
+ * Buddy donne le coût de production jeté sur le chiffre d'affaires net (`pct_window_ca_over_recipe`), total et par
+ * catégorie ; le composé donnait les ventes perdues sur le CA, et la part des pertes par catégorie. Les deux rapports sont
+ * dits sous leur nom, avec le chiffre d'affaires net (différent 2) ; le détail a le « Top 5 » de TF Buddy (différent 3).
+ */
 function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail): string
 {
     $S = $W['resume'];
-    $tu = dmTuiles([['Produits jetés', dmQ($S['jetes'])], ['Ventes perdues HT', dmEur($S['valeur']), 'ko'], ['Part du chiffre d’affaires', $S['pctCa'] !== null ? dmPct($S['pctCa']) : '', $S['pctCa'] > 5 ? 'ko' : null],
-        ['Coût des recettes', dmEur($S['cout'])], ['Raison la plus fréquente', (string) ($S['raison'] ?? '')]]);
+    $pc = static fn (?float $v) => $v !== null ? dmPct($v, 2) : '';
+    $tu = dmTuiles([['Chiffre d’affaires net', $S['ca'] > 0 ? dmEur($S['ca']) : ''], ['Produits jetés', dmQ($S['jetes'])], ['Raison la plus fréquente', (string) ($S['raison'] ?? '')]])
+        . dmTuiles([['Ventes perdues HT', dmEur($S['valeur']), 'ko'], ['Ventes perdues / CA', $pc($S['pctCa']), $S['pctCa'] > 5 ? 'ko' : null],
+            ['Coût de production', dmEur($S['cout'])], ['Coût de production / CA', $pc($S['pctRecette'] ?? null)]]);
     $pct = static fn ($p) => ['t' => dmPct($p['pct']), 'c' => $p['pct'] > 5 ? 'ko' : ($p['pct'] > 2 ? 'att' : null)];
     if ($detail) {
         $L = [];
@@ -941,19 +1007,22 @@ function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail):
             foreach ($c['produits'] as $p) { $L[] = [$p['nom'], dmQ($p['jetes']), dmQ($p['vendus']), $pct($p), dmEur($p['valeur']), $p['cout'] ? dmEur($p['cout']) : '—', (string) ($p['raison'] ?? '—')]; }
         }
         $L[] = ['total' => ['Total', dmQ($S['jetes']), '', '', dmEur($S['valeur']), dmEur($S['cout']), '']];
-        $corps = $tu . dmTable([['Produit', ''], ['Jetés', 'num', 14], ['Vendus', 'num', 16], ['Jetés / vendus', 'num', 22], ['Ventes perdues HT', 'num', 28], ['Coût recette', 'num', 22], ['Raison', '', 28]], $L, 'Aucune perte sur cette période.');
+        $top = (array) ($W['top'] ?? []);
+        $corps = $tu . ($top !== [] ? dmTitre('Les cinq produits les plus jetés') . dmTable([['Produit', ''], ['Jetés', 'num', 22]],
+                array_map(static fn ($x) => [['t' => $x['nom'], 's' => (string) ($x['categorie'] ?? '')], dmQ($x['jetes'])], $top)) . dmTitre('Tous les produits') : '')
+            . dmTable([['Produit', ''], ['Jetés', 'num', 14], ['Vendus', 'num', 16], ['Jetés / vendus', 'num', 22], ['Ventes perdues HT', 'num', 28], ['Coût de production', 'num', 24], ['Raison', '', 28]], $L, 'Aucune perte sur cette période.');
     } else {
-        $part = static fn ($v) => $S['valeur'] > 0 ? ($v / $S['valeur'] * 100 < 1 ? '< 1 %' : dmPct($v / $S['valeur'] * 100, 0)) : '—';
-        $C = array_map(static fn ($c) => [['t' => $c['nom'], 'b' => true], dmQ($c['jetes']), dmEur($c['valeur']), $c['cout'] > 0 ? dmEur($c['cout']) : '—', $part($c['valeur'])], $W['categories']);
-        $C[] = ['total' => ['Total', dmQ($S['jetes']), dmEur($S['valeur']), dmEur($S['cout']), dmPct($S['valeur'] > 0 ? 100.0 : null, 0)]];
+        $C = array_map(static fn ($c) => [['t' => $c['nom'], 'b' => true], dmQ($c['jetes']), dmEur($c['valeur']), $c['cout'] > 0 ? dmEur($c['cout']) : '—', $c['pctRecette'] !== null ? dmPct($c['pctRecette'], 2) : '—'], $W['categories']);
+        $C[] = ['total' => ['Total', dmQ($S['jetes']), dmEur($S['valeur']), dmEur($S['cout']), $pc($S['pctRecette'] ?? null) ?: '—']];
         $P = [];
         foreach ($W['categories'] as $c) { foreach ($c['produits'] as $p) { $P[] = $p + ['cat' => $c['nom']]; } }
         usort($P, static fn ($a, $b) => $b['valeur'] <=> $a['valeur']);
-        $corps = $tu . dmTitre('Par catégorie') . dmTable([['Catégorie', ''], ['Jetés', 'num', 18], ['Ventes perdues HT', 'num', 32], ['Coût recette', 'num', 26], ['Part', 'num', 16]], $C, 'Aucune perte sur cette période.')
+        $corps = $tu . dmTitre('Par catégorie') . dmTable([['Catégorie', ''], ['Jetés', 'num', 18], ['Ventes perdues HT', 'num', 32], ['Coût de production', 'num', 30], ['Coût / CA', 'num', 20]], $C, 'Aucune perte sur cette période.')
             . ($P !== [] ? dmTitre('Les quinze produits qui coûtent le plus') . dmTable([['Produit', ''], ['Jetés', 'num', 14], ['Vendus', 'num', 16], ['Jetés / vendus', 'num', 22], ['Ventes perdues HT', 'num', 28], ['Raison', '', 28]],
                 array_map(static fn ($p) => [['t' => $p['nom'], 's' => $p['cat']], dmQ($p['jetes']), dmQ($p['vendus']), $pct($p), dmEur($p['valeur']), (string) ($p['raison'] ?? '—')], array_slice($P, 0, 15))) : '');
     }
-    $corps .= dmNote('Ventes perdues : le prix de vente HT des produits jetés. Jetés / vendus : en ocre au-dessus de 2 %, en bordeaux au-dessus de 5 %. Chiffres de TF Buddy.');
+    $corps .= dmNote('Ventes perdues : le prix de vente HT des produits jetés. Coût de production : le coût brut de leurs recettes ; sur le chiffre d’affaires net, c’est la « part du chiffre d’affaires » de TF Buddy. Jetés / vendus : en ocre au-dessus de 2 %, en bordeaux au-dessus de 5 %. Chiffres de TF Buddy.'
+        . ($detail ? ' Les incidents un à un (qui, quand, pourquoi), les raisons, les employés et les heures : dans l’original TF Buddy.' : ''));
     return dmDoc(['type' => $detail ? 'Pertes · détail' : 'Pertes', 'refs' => dmCourt($m) . ' · du ' . dmDate($du) . ' au ' . dmDate($au), 'corps' => $corps,
         'pied' => dmPied($m, 'Pertes du ' . dmDate($du) . ' au ' . dmDate($au), 'fr'), 'titre' => 'Pertes ' . dmCourt($m)]);
 }

@@ -49,14 +49,27 @@ const CAI_TYPES = ['EXACT_PRODUCTS_AND_QUANTITIES' => 'exact', 'SAME_PRODUCTS_DI
 const CAI_CLIENTS_MAX = 40;
 /** Une analyse ou une liste du Contrôle couvre au plus ce nombre de jours. */
 const CAI_JOURS_MAX = 31;
-/** Les refus de TF Buddy qui ont un nom, dits au magasin. */
+/** Les refus de TF Buddy qui ont un nom, dits au magasin. Ceux du panel (create.twig, `domainMessages`) depuis le
+ *  04/12/2026 (audit fonctionnel, part 3, différent 7), avec ses mots (sale.json, fr). */
 const CAI_ERREURS = [
     'TRANSACTION_ALREADY_INVOICED' => 'le ticket est déjà facturé : il se corrige par une note de crédit (Factures)',
+    'TRANSACTION_WILL_BE_INVOICED' => 'le ticket est marqué « facture requise » : retirez la marque, ou il se corrige par une note de crédit une fois facturé (Factures)',
+    'DEFERRAL_PAYMENT_CORRECTION_NOT_SUPPORTED' => 'un ticket en paiement différé ne se corrige pas ici : une note de crédit, dans Factures',
     'TRANSACTION_FULLY_CORRECTED' => 'tout le ticket a déjà été rendu',
+    'CORRECTION_QTY_EXCEEDED' => 'une quantité dépasse ce qui reste à rendre : le ticket se relit',
     'QUANTITY_EXCEEDS_AVAILABLE' => 'une quantité dépasse ce qui reste à rendre : le ticket se relit',
+    'CORRECTION_REASON_REQUIRED' => 'le motif est obligatoire',
+    'CORRECTION_EMPTY' => 'rien à rendre : choisissez au moins une quantité',
+    'LOYALTY_INVALID_SNAPSHOT' => 'la répartition payées / offertes ne tient pas : des unités entières, dans ce qui reste ; le ticket se relit',
+    'LOYALTY_CORRECTION_ALLOCATION_REQUIRED' => 'la répartition payées / offertes ne tient pas : des unités entières, dans ce qui reste ; le ticket se relit',
     'CORRECTION_ALREADY_CANCELLED' => 'cette correction est déjà annulée',
     'IDEMPOTENCY_KEY_REUSED' => 'cette correction a déjà été enregistrée',
 ];
+/** Les codes de paiement que TF Buddy écrit dans ses instantanés (ticket, correction), sans numéro : vu en réel le
+ *  04/12/2026 (RC/3/2026/5 : « PAYONIC », « CASH »). Un autre code (« PAYONIC ») garde son nom. */
+const CAI_CODES_PAIEMENT = ['CASH' => 1, 'CARD' => 2, 'WEBSHOP' => 15];
+/** Le filtre « paiement » du Contrôle, dans les mots de TF Buddy (sales_anomalies.twig, `payment_mismatch`). */
+const CAI_PAIEMENT_FILTRE = ['pm' => 'same_products_quantities_different_payment', 'mp' => 'same_products_quantities_same_payment'];
 
 /* ── Ce qui ne dépend de rien (testé : panel/bin/tests_caisse.php) ──────────────────────────────────────────────── */
 
@@ -65,6 +78,33 @@ function caiPaiement($id, bool $differe = false): string
 {
     if ($differe) { return 'différé'; }
     return is_numeric($id) && isset(CAI_PAIEMENTS[(int) $id]) ? CAI_PAIEMENTS[(int) $id] : (is_numeric($id) ? 'autre (' . (int) $id . ')' : '—');
+}
+
+/**
+ * Le nom d'un produit et sa portion, la portion une seule fois : TF Buddy écrit souvent la portion dans le nom
+ * (« Frangipane — 1/4 », portion « 1/4 ») ; le panel ne l'ajoute que si le nom ne la porte pas (sales_corrections/
+ * details.twig). 04/12/2026, audit fonctionnel, part 3, confort 2. Fonction pure.
+ */
+function caiNomPortion(string $nom, string $portion): string
+{
+    $nom = trim($nom); $portion = trim($portion);
+    return $portion === '' || ($nom !== '' && mb_strpos($nom, $portion) !== false) ? $nom : $nom . ' · ' . $portion;
+}
+
+/**
+ * Un paiement d'un instantané de TF Buddy (`payment`, `payment_snapshot.original|refund`), dit avec les mots de la liste :
+ * par son numéro s'il le porte (ou celui donné), sinon par son code (« CASH » : espèces) ; un autre (« PAYONIC ») garde son
+ * nom, en minuscules. → [numéro | null, libellé | '']. 04/12/2026, audit fonctionnel, part 3, différent 3. Fonction pure.
+ */
+function caiPaiementDe($p, ?int $id = null): array
+{
+    $p = is_array($p) ? $p : [];
+    if ($id === null && is_numeric($p['id'] ?? null)) { $id = (int) $p['id']; }
+    $code = strtoupper(trim((string) ($p['code'] ?? $p['name'] ?? '')));
+    if ($id === null && isset(CAI_CODES_PAIEMENT[$code])) { $id = CAI_CODES_PAIEMENT[$code]; }
+    if ($id !== null && isset(CAI_PAIEMENTS[$id])) { return [$id, CAI_PAIEMENTS[$id]]; }
+    $nom = trim((string) ($p['name'] ?? ''));
+    return [$id, $nom !== '' ? mb_strtolower($nom) : ($id !== null ? caiPaiement($id) : '')];
 }
 
 /** L'heure « HH:MM » d'un horodatage de TF Buddy. */
@@ -135,9 +175,7 @@ function caiResume(array $T): array
 /** Une ligne d'un ticket (`/transactions/{id}?include=products`). */
 function caiLigne(array $p): array
 {
-    $nom = trim((string) ($p['product_name'] ?? ''));
-    $port = trim((string) ($p['product_portion_label'] ?? ''));
-    return ['nom' => $nom . ($port !== '' ? ' · ' . $port : ''), 'q' => (float) ($p['quantity'] ?? 0), 'pu' => round((float) ($p['unit_gross_price'] ?? 0), 2),
+    return ['nom' => caiNomPortion((string) ($p['product_name'] ?? ''), (string) ($p['product_portion_label'] ?? '')), 'q' => (float) ($p['quantity'] ?? 0), 'pu' => round((float) ($p['unit_gross_price'] ?? 0), 2),
         'remise' => round((float) ($p['item_discount_value'] ?? 0), 2), 'total' => round((float) ($p['total_gross_value_after_discount'] ?? 0), 2)];
 }
 
@@ -164,20 +202,21 @@ function caiEtat(array $s): array
         $valeur = (float) ($i['gross_available'] ?? 0);
         $a = is_array($i['return_allocation'] ?? null) ? $i['return_allocation'] : null;
         $paye = $a !== null ? (float) ($a['paid_available'] ?? 0) : $reste;
-        $nom = trim((string) ($i['product_name_snapshot'] ?? $i['product_name'] ?? ''));
-        $port = trim((string) ($i['product_portion_label'] ?? ''));
-        $L[] = ['id' => $id, 'nom' => $nom . ($port !== '' ? ' · ' . $port : ''), 'pu' => round((float) ($i['unit_gross_price_snapshot'] ?? 0), 2),
+        $L[] = ['id' => $id, 'nom' => caiNomPortion((string) ($i['product_name_snapshot'] ?? $i['product_name'] ?? ''), (string) ($i['product_portion_label'] ?? '')), 'pu' => round((float) ($i['unit_gross_price_snapshot'] ?? 0), 2),
             'tva' => (float) ($i['item_tax_perc_snapshot'] ?? 0), 'vendu' => (float) ($i['quantity_sold'] ?? 0), 'rendu' => (float) ($i['quantity_corrected'] ?? 0),
             'reste' => $reste, 'valeurReste' => round($valeur, 2),
             // Ce que rend une unité payée : la valeur qui reste, partagée sur les unités payées (une unité offerte rend 0 €).
+            // Pour l'affichage seulement : la valeur rendue se calcule sur la valeur qui reste (caiValeur), sans arrondir
+            // l'unité d'abord, comme le panel (create.twig, recalculatePreview ; 04/12/2026, audit fonctionnel, part 3, confort 3).
             'parUnite' => $paye > 0 ? round($valeur / $paye, 2) : 0.0,
             'paye' => $paye, 'offert' => $a !== null ? (float) ($a['gift_available'] ?? 0) : 0.0, 'repartition' => $a !== null];
     }
-    $emp = $t['employee'] ?? null; $pay = is_array($t['payment'] ?? null) ? $t['payment'] : [];
+    $emp = $t['employee'] ?? null;
+    [$idPay, $pay] = caiPaiementDe($t['payment'] ?? null);
     $tot = is_array($t['totals'] ?? null) ? $t['totals'] : [];
     return ['cle' => (string) ($t['ticket_key'] ?? ''), 'le' => (string) ($t['insert_timestamp'] ?? ''),
-        'employe' => achPersonne(is_array($emp) ? $emp : ($t['employee_name'] ?? '')), 'paiement' => trim((string) ($pay['name'] ?? '')),
-        'idPaiement' => is_numeric($pay['id'] ?? null) ? (int) $pay['id'] : null,
+        'employe' => achPersonne(is_array($emp) ? $emp : ($t['employee_name'] ?? '')), 'paiement' => $pay,
+        'idPaiement' => $idPay,
         'total' => round((float) ($tot['gross'] ?? 0), 2), 'bloque' => caiBloque($f), 'lignes' => $L];
 }
 
@@ -234,7 +273,8 @@ function caiValeur(array $etat, array $items): float
         $l = $par[$it['id_transaction_product']] ?? null;
         if ($l === null) { continue; }
         $payes = isset($it['return_allocation']) ? $it['return_allocation']['paid'] : $it['quantity'];
-        $v += $payes * $l['parUnite'];
+        // La valeur qui reste × les unités payées rendues / les unités payées qui restent (le panel), l'unité non arrondie.
+        $v += $l['paye'] > 0 ? $l['valeurReste'] * $payes / $l['paye'] : 0.0;
     }
     return round($v, 2);
 }
@@ -273,9 +313,8 @@ function caiCorrectionDetail(array $d): array
     $motif = '';
     foreach ($E as $e) { if ($e['type'] === 'CREATED' && $e['motif'] !== '') { $motif = $e['motif']; break; } }
     $L = array_map(static function ($i) {
-        $port = trim((string) ($i['product_portion_label'] ?? ''));
         $a = is_array($i['return_allocation'] ?? null) ? $i['return_allocation'] : null;
-        return ['nom' => trim((string) ($i['product_name_snapshot'] ?? '')) . ($port !== '' ? ' · ' . $port : ''), 'pu' => round((float) ($i['unit_gross_price_snapshot'] ?? 0), 2),
+        return ['nom' => caiNomPortion((string) ($i['product_name_snapshot'] ?? ''), (string) ($i['product_portion_label'] ?? '')), 'pu' => round((float) ($i['unit_gross_price_snapshot'] ?? 0), 2),
             'vendu' => (float) ($i['original_quantity'] ?? 0), 'rendu' => (float) ($i['quantity_corrected'] ?? 0), 'montant' => round(abs((float) ($i['gross_delta'] ?? 0)), 2),
             'offert' => $a !== null ? (float) ($a['gift'] ?? 0) : 0.0,
             // La TVA, le net et l'arrondi de la ligne (04/12/2026, audit A, confort 17).
@@ -290,10 +329,14 @@ function caiCorrectionDetail(array $d): array
     $annule = ($an['cancelled_at'] ?? null) ? ['le' => substr((string) $an['cancelled_at'], 0, 16), 'par' => trim((string) ($an['cancelled_by_employee_name'] ?? '')),
         'motif' => trim((string) ($an['cancel_reason'] ?? ''))] : null;
     $disp = strtoupper((string) ($d['disposition'] ?? ''));
+    // Payé en, rendu en : les mots de la liste (« espèces », pas « CASH ») ; le mode de remboursement par son numéro s'il est là.
+    $rb = $d['id_refund_payment_type'] ?? $h['id_refund_payment_type'] ?? null;
+    [, $payeEn] = caiPaiementDe($p['original'] ?? null);
+    [, $rendu] = caiPaiementDe($p['refund'] ?? null, is_numeric($rb) ? (int) $rb : null);
     return ['id' => (int) ($h['id'] ?? 0), 'numero' => (string) ($h['correction_number'] ?? ''), 'le' => substr((string) ($h['created_at'] ?? ''), 0, 16),
         'statut' => $st === 'CANCELLED' ? 'annulee' : ($st === 'SETTLED' ? 'reglee' : strtolower($st)),
         'transaction' => (int) ($o['id_original_transaction'] ?? 0), 'ticket' => (string) ($o['ticket_key'] ?? ''), 'venteLe' => substr((string) ($o['insert_timestamp'] ?? ''), 0, 16),
-        'payeEn' => trim((string) ($p['original']['name'] ?? '')), 'rendu' => trim((string) ($p['refund']['name'] ?? '')),
+        'payeEn' => $payeEn, 'rendu' => $rendu,
         'montant' => round(abs((float) ($t['gross_delta'] ?? 0)), 2), 'tva' => round(abs((float) ($t['tax_delta'] ?? 0)), 2),
         'net' => is_numeric($t['net_delta'] ?? null) ? round(abs((float) $t['net_delta']), 2) : null,
         'remise' => is_numeric($t['discount_delta'] ?? null) ? round(abs((float) $t['discount_delta']), 2) : null,
@@ -350,6 +393,55 @@ function caiAlertes($c): array
     if (isset($c['alerts']) && is_array($c['alerts'])) { return achListe($c['alerts']); }
     if (isset($c['data']) && is_array($c['data'])) { return array_is_list($c['data']) ? achListe($c['data']) : caiAlertes($c['data']); }
     return array_is_list($c) ? achListe($c) : [];
+}
+
+/**
+ * Les filtres de l'écran du Contrôle, reçus avec le rapport (04/12/2026, audit fonctionnel, part 3, différent 2 : le
+ * rapport portait toutes les paires de la période). `cf` : nv (à vérifier), pm (paiement différent), mp (même paiement),
+ * tout ; `statut`, `ressemblance` (exact, qte, un), `par` (le nom du vendeur) et son `idPar`, `score` (0, 50, 70, 90).
+ * Une valeur inconnue est ignorée. Fonction pure.
+ */
+function caiFiltresControle(array $q): array
+{
+    $st = strtoupper(trim((string) ($q['statut'] ?? '')));
+    $ty = (string) ($q['ressemblance'] ?? '');
+    $sc = (int) ($q['score'] ?? 0);
+    $par = mb_substr(trim((string) ($q['par'] ?? '')), 0, 80);
+    return ['cf' => in_array($q['cf'] ?? '', ['nv', 'pm', 'mp'], true) ? (string) $q['cf'] : 'tout', 'statut' => in_array($st, CAI_STATUTS, true) ? $st : '',
+        'type' => in_array($ty, CAI_TYPES, true) ? $ty : '', 'par' => $par, 'idPar' => $par !== '' && preg_match('/^[1-9]\d{0,9}$/', (string) ($q['idPar'] ?? '')) ? (int) $q['idPar'] : null,
+        'score' => in_array($sc, [50, 70, 90], true) ? $sc : 0];
+}
+
+/** Les paires que l'écran montre avec ces filtres (la même règle que caisse.js, pageControle). Fonction pure. */
+function caiFiltrerPaires(array $A, array $f): array
+{
+    return array_values(array_filter($A, static fn ($p) => ($f['cf'] === 'nv' ? $p['statut'] === 'NEW' : ($f['cf'] === 'pm' ? $p['paiementDifferent'] : ($f['cf'] === 'mp' ? !$p['paiementDifferent'] : true)))
+        && ($f['statut'] === '' || $p['statut'] === $f['statut']) && ($f['type'] === '' || $p['type'] === $f['type']) && ($f['par'] === '' || $p['par'] === $f['par'])
+        && ($f['score'] === 0 || (int) ($p['score'] ?? 0) >= $f['score'])));
+}
+
+/** Les mêmes filtres, dans les mots de `report.pdf` de TF Buddy (ceux que le panel lui passe : SalesAnomalyService::normalizeFilters). */
+function caiFiltresTfb(array $f): array
+{
+    $o = [];
+    $st = $f['statut'] !== '' ? $f['statut'] : ($f['cf'] === 'nv' ? 'NEW' : '');
+    if ($st !== '') { $o['status'] = $st; }
+    if ($f['type'] !== '') { $o['match_type'] = (string) array_search($f['type'], CAI_TYPES, true); }
+    if (isset(CAI_PAIEMENT_FILTRE[$f['cf']])) { $o['payment_mismatch'] = CAI_PAIEMENT_FILTRE[$f['cf']]; }
+    if ($f['idPar'] !== null) { $o['id_employee'] = $f['idPar']; }
+    if ($f['score'] > 0) { $o['min_severity_score'] = $f['score']; }
+    return $o;
+}
+
+/** Les filtres en mots, pour l'en-tête du rapport (« paiement différent · à vérifier ») ; '' sans filtre. Fonction pure. */
+function caiFiltresTexte(array $f): string
+{
+    $T = [['nv' => 'à vérifier', 'pm' => 'paiement différent', 'mp' => 'même paiement'][$f['cf']] ?? ''];
+    $T[] = ['NEW' => 'à vérifier', 'REVIEWED' => 'vérifiées', 'FALSE_POSITIVE' => 'fausses alertes', 'CONFIRMED' => 'confirmées', 'IGNORED' => 'ignorées'][$f['statut']] ?? '';
+    $T[] = ['exact' => 'mêmes produits, mêmes quantités', 'qte' => 'mêmes produits, autres quantités', 'un' => 'un produit d’écart'][$f['type']] ?? '';
+    $T[] = $f['par'] !== '' ? $f['par'] : '';
+    $T[] = $f['score'] > 0 ? 'score ' . $f['score'] . ' et plus' : '';
+    return implode(' · ', array_values(array_unique(array_filter($T, static fn ($x) => $x !== ''))));
 }
 
 /** Une période [du, au, jours] valide, au plus CAI_JOURS_MAX jours (par défaut : aujourd'hui) ; null sinon. */
@@ -581,6 +673,9 @@ function ep_caisse_document(): void
         [$o, $r] = caiTicketBrut($shop, $id, false);
         if ($o === null) { $json(!empty($r['refus']) ? 403 : 404, 'ce ticket n’est pas celui du magasin'); }
         $fac = (int) ($o['id_invoice'] ?? 0);
+        // Un différé pas encore facturé n'a pas de reçu : le panel ne le propose pas (transaction.view.php, `deferral_payment`),
+        // et TF Buddy rend un ticket sans mode de paiement (04/12/2026, audit fonctionnel, part 3, différent 1). Sa pièce sera la facture.
+        if ($fac <= 0 && !empty($o['deferral_payment'])) { $json(409, 'Ce ticket est en paiement différé : il n’a pas de reçu, sa pièce sera la facture (Factures › À facturer).'); }
         if ($fac <= 0) { dmOriginal('/transactions/' . $id . '/receipt', dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id)); }
         [$f] = function_exists('facFactureBrute') ? facFactureBrute($shop, $fac, '?include=products&with_corrections=1') : [null];
         $nom = dmFichier('Facture', is_array($f) ? pclTexte($f['invoice_number'] ?? '') ?: (string) $fac : (string) $fac);
@@ -602,10 +697,16 @@ function ep_caisse_document(): void
     if ($p === null) { $json(400, 'une période de ' . CAI_JOURS_MAX . ' jours au plus'); }
     if (!caiMagasin()) { $json(403, 'le rapport du Contrôle ne répond qu’au compte TF Buddy du magasin'); }
     $nom = dmFichier('Controle', $p[0], $p[1]);
-    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]]), $nom); }
+    // Les filtres de l'écran : l'original les passe à TF Buddy comme le panel, le composé garde les mêmes paires que l'écran.
+    $f = caiFiltresControle($_GET);
+    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]] + caiFiltresTfb($f)), $nom); }
     $_GET['du'] = $p[0]; $_GET['au'] = $p[1];
     $R = ep_caisse_controle($shop);
     if (empty($R['ok'])) { $json(502, 'TF Buddy ne rend pas le Contrôle de cette période.'); }
+    $R['paires'] = caiFiltrerPaires($R['paires'], $f);
+    $R['nouvelles'] = count(array_filter($R['paires'], static fn ($a) => $a['statut'] === 'NEW'));
+    $R['paiementDifferent'] = count(array_filter($R['paires'], static fn ($a) => $a['paiementDifferent']));
+    $R['filtre'] = caiFiltresTexte($f);
     $m = dmMagasin($shop);
     $doc = caiDocControle($R, $m);
     dmSortie($doc['html'], $nom, $doc['pied'], 'fr', true);
@@ -622,15 +723,22 @@ function caiDocLe(string $s): string
 function caiDocCorrection(array $c, array $m): array
 {
     $statut = ['reglee' => ['réglée', 'ok'], 'annulee' => ['annulée', 'ko']][$c['statut']] ?? [$c['statut'], 'att'];
+    // Ce que le détail du panel porte aussi (04/12/2026, audit fonctionnel, part 3, différent 3) : l'employé, ce que devient
+    // le produit, la TVA et le net de chaque ligne ; les paiements dans les mots de la liste (caiCorrectionDetail).
+    $offert = array_filter($c['lignes'], static fn ($l) => $l['offert'] > 0) !== [];
     $R = [];
     foreach ($c['lignes'] as $l) {
-        $R[] = [$l['nom'], dmQ($l['vendu']), dmQ($l['rendu']), $l['offert'] > 0 ? dmQ($l['offert']) : '', dmEur($l['pu']), dmEur($l['montant'])];
+        $R[] = array_merge([$l['nom'], $l['tva'] !== null ? dmPct($l['tva'], abs($l['tva'] - round($l['tva'])) < 1e-9 ? 0 : 1) : '—', dmQ($l['vendu']), dmQ($l['rendu'])],
+            $offert ? [$l['offert'] > 0 ? dmQ($l['offert']) : ''] : [], [dmEur($l['pu']), $l['net'] !== null ? dmEur($l['net']) : '—', dmEur($l['montant'])]);
     }
-    $ht = round($c['montant'] - $c['tva'], 2);
+    $ht = $c['net'] ?? round($c['montant'] - $c['tva'], 2);
+    $disp = ['WASTE' => 'mis au rebut', 'CUSTOMER_KEEPS_PRODUCT' => 'le client le garde', 'RETURN_TO_STOCK' => 'remis en stock'][$c['produit'] ?? ''] ?? '';
     $corps = dmParties(dmEmetteur($m, 'fr'), dmPartie('Vente d’origine', 'Ticket ' . ($c['ticket'] !== '' ? $c['ticket'] : 'n° ' . $c['transaction']),
-            [$c['venteLe'] !== '' ? 'du ' . caiDocLe($c['venteLe']) : '', $c['payeEn'] !== '' ? 'payée en ' . mb_strtolower($c['payeEn']) : '']))
-        . dmRefs([['Correction', $c['numero']], ['Date', caiDocLe($c['le'])], ['Rendu en', $c['rendu'] !== '' ? mb_strtolower($c['rendu']) : ''], ['État', $statut[0]]])
-        . dmTable([['Produit', '', null], ['Vendu', 'num', 16], ['Rendu', 'num', 16], ['Offert', 'num', 16], ['PU TTC', 'num', 22], ['Montant', 'num', 24]], $R, 'Aucune ligne.')
+            [$c['venteLe'] !== '' ? 'du ' . caiDocLe($c['venteLe']) : '', $c['payeEn'] !== '' ? 'payée en ' . $c['payeEn'] : '']))
+        . dmRefs([['Correction', $c['numero']], ['Date', caiDocLe($c['le'])], ['Faite par', $c['par'] ?? ''], ['État', $statut[0]]])
+        . dmRefs([['Rendu en', $c['rendu']], ['Le produit', $disp]])
+        . dmTable(array_merge([['Produit', '', null], ['TVA', 'num', 14], ['Vendu', 'num', 14], ['Rendu', 'num', 14]], $offert ? [['Offert', 'num', 14]] : [],
+            [['PU TTC', 'num', 20], ['HT', 'num', 20], ['Montant', 'num', 22]]), $R, 'Aucune ligne.')
         . dmTotaux([['Total HT', dmEur($ht)], ['TVA', dmEur($c['tva'])], [$c['statut'] === 'annulee' ? 'Montant (annulé)' : 'Total rendu', dmEur($c['montant']), true]]);
     $H = [];
     $types = ['CREATED' => 'créée', 'SETTLED' => 'réglée', 'CANCELLED' => 'annulée', 'REFUNDED' => 'remboursée'];
@@ -662,11 +770,12 @@ function caiDocControle(array $R, array $m): array
     $corps = dmTuiles([['Paires', (string) count($R['paires'])], ['À vérifier', (string) $R['nouvelles'], $R['nouvelles'] > 0 ? 'ko' : null],
             ['Paiement différent', (string) $R['paiementDifferent'], $R['paiementDifferent'] > 0 ? 'ko' : null]])
         . dmTable([['Jour', '', 22], ['Premier ticket', '', 34], ['Second ticket', '', 34], ['Écart', 'num', 16], ['Ressemblance', '', null], ['Paiement', '', 20],
-            ['Vendeur', '', 30], ['Score', 'num', 14], ['État', '', 24]], $L, 'Aucune paire de tickets semblables sur la période.')
+            ['Vendeur', '', 30], ['Score', 'num', 14], ['État', '', 24]], $L, ($R['filtre'] ?? '') !== '' ? 'Aucune paire de tickets semblables sur la période, avec ces filtres.' : 'Aucune paire de tickets semblables sur la période.')
         . dmNote('Le Contrôle de TF Buddy rapproche les tickets d’un même jour qui se ressemblent (produits, quantités, minutes d’écart). Une paire n’est pas une faute : elle se vérifie.');
     $per = dmDate($R['du']) . ($R['au'] !== $R['du'] ? ' → ' . dmDate($R['au']) : '');
     $pied = dmPied($m, 'Contrôle du ' . $per, 'fr');
-    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Contrôle de la caisse', 'refs' => $per . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
+    $filtre = (string) ($R['filtre'] ?? '');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Contrôle de la caisse', 'refs' => $per . ($filtre !== '' ? ' · ' . $filtre : '') . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
         'titre' => 'Contrôle ' . $per, 'paysage' => true]), 'pied' => $pied];
 }
 
@@ -696,7 +805,6 @@ function wr_caisse(string $action): array
             [$o, $r] = caiTicketBrut($shop, $id, false);
             if ($o === null) { return $r['code'] >= 200 && $r['code'] < 300 ? caiPasAMoi('Ce ticket n’est pas celui du magasin.') : achEchec($r, 'la lecture du ticket'); }
             if ($action !== 'remarque' && (int) ($o['id_invoice'] ?? 0) > 0) { http_response_code(409); return ['error' => 'Ce ticket est déjà facturé : son client et sa facture ne changent plus.']; }
-            $corps = [];
             if ($action === 'rattacher') {
                 $cl = (int) ($b['client'] ?? 0);
                 if ($cl < 0) { return $mal('client inconnu'); }
@@ -704,16 +812,33 @@ function wr_caisse(string $action): array
                     $connu = static fn (bool $frais) => isset((pclListe($shop, 'b2b', $frais) ?? [])[$cl]) || isset((pclListe($shop, 'b2c', $frais) ?? [])[$cl]);
                     if (!$connu(false) && !$connu(true)) { return $mal('ce client n’est pas un client du magasin'); }
                 }
-                $corps['id_client'] = $cl > 0 ? $cl : null;
-                if (array_key_exists('facture', $b)) { $corps['will_be_invoiced'] = !empty($b['facture']) && $cl > 0 ? 1 : 0; }
+                // Comme le panel (transaction.view.php : assignTicket, puis setInvoicingStatus) : le client seul, puis
+                // « facture requise » à part et seulement s'il change (04/12/2026, audit fonctionnel, part 3, confort 4).
+                // Sans client, « facture requise » tombe d'abord : un ticket à facturer n'est jamais laissé sans client.
+                $wbi = array_key_exists('facture', $b) ? (!empty($b['facture']) && $cl > 0 ? 1 : 0) : null;
+                if ($wbi !== null && $wbi === (empty($o['will_be_invoiced']) ? 0 : 1)) { $wbi = null; }
+                $envois = $cl > 0 ? array_merge([['id_client' => $cl]], $wbi !== null ? [['will_be_invoiced' => $wbi]] : [])
+                    : array_merge($wbi !== null ? [['will_be_invoiced' => 0]] : [], [['id_client' => null]]);
             } elseif ($action === 'facture') {
                 if (!empty($b['facture']) && (int) ($o['id_client'] ?? 0) <= 0) { return $mal('rattachez d’abord le ticket à un client'); }
-                $corps['will_be_invoiced'] = !empty($b['facture']) ? 1 : 0;
+                $envois = [['will_be_invoiced' => !empty($b['facture']) ? 1 : 0]];
             } else {
-                $corps['remark'] = achTxt($b['remarque'] ?? '', 255);
+                $envois = [['remark' => achTxt($b['remarque'] ?? '', 255)]];
             }
-            [$ok, $r] = tfaEcrireMagasin('PATCH', '/transactions/' . $id, $corps);
-            if (!$ok) { return tfaEchecMagasin($r, $quoi, CAI_ERREURS); }
+            $fait = [];
+            foreach ($envois as $corps) {
+                [$ok, $r] = tfaEcrireMagasin('PATCH', '/transactions/' . $id, $corps);
+                if (!$ok) {
+                    $e = tfaEchecMagasin($r, $quoi, CAI_ERREURS);
+                    if ($fait === []) { return $e; }
+                    // La première écriture est faite, la seconde non : le dire, sans la rejouer.
+                    tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode(array_merge(...$fait), JSON_UNESCAPED_UNICODE) . ' (en partie)');
+                    $deja = array_key_exists('id_client', $fait[0]) ? 'Le ticket est rattaché à son client ; « facture requise » n’a pas changé. ' : '« Facture requise » est retirée ; le ticket garde son client. ';
+                    return array_merge($e, ['error' => $deja . ($e['error'] ?? ''), 'relire' => true]);
+                }
+                $fait[] = $corps;
+            }
+            $corps = array_merge(...$fait);
             tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode($corps, JSON_UNESCAPED_UNICODE));
             [$o2] = caiTicketBrut($shop, $id, false);
             return ['ok' => true, 'ticket' => caiTicket($o2 ?? array_merge($o, $corps))];

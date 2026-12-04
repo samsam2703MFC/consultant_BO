@@ -56,10 +56,13 @@
     const c = C; c.err = null;
     api.get('/dashboard/concurrents').then(r => { if (C === c) { c.L = r; } }).catch(e => { if (C === c) { c.err = e.message; } }).finally(monter);
   }
+  /** Le formulaire d'un prix relevé : aussi ma catégorie, mon produit, l'unité et la taille (audit fonctionnel du 04/12/2026, 7, Différent 4). */
+  const formEl = x => ({ id: x.id, nom: x.nom, prix: nf(x.prix, 2), promo: x.promo != null ? nf(x.promo, 2) : '', qualite: x.qualite != null ? String(x.qualite) : '', notes: x.notes || '',
+    categorie: x.categorie ? String(x.categorie) : '', produit: x.produit ? String(x.produit) : '', unite: x.unite || '', taille: x.taille != null ? String(x.taille).replace('.', ',') : '' });
   function lireReleve() {
     const c = C; c.obs = null; c.err = null;
     api.get('/dashboard/concurrents/observation', { id: c.obsId }).then(r => { if (C !== c) { return; } c.obs = r;
-      const x = c.el ? r.elements.find(i => i.id === c.el) : null; c.elForm = x ? { id: x.id, nom: x.nom, prix: nf(x.prix, 2), promo: x.promo != null ? nf(x.promo, 2) : '', qualite: x.qualite != null ? String(x.qualite) : '', notes: x.notes || '' } : null; })
+      const x = c.el ? r.elements.find(i => i.id === c.el) : null; c.elForm = x ? formEl(x) : null; })
       .catch(e => { if (C === c) { c.err = e.message; } }).finally(monter);
   }
   function lirePrix() {
@@ -135,6 +138,17 @@
     const retour = `<button type="button" class="linklike" data-cnq="retour">‹ Les concurrents</button>`;
     if (!R) { return retour + (C.err ? `<p class="cnq-err">Ce relevé ne se lit pas : ${esc(C.err)}</p>` : '<p class="cnq-mu">Lecture du relevé dans TF Buddy…</p>'); }
     const O = R.observation, dis = C.envoi || C.incertain ? ' disabled' : '';
+    // Les choix du panel : ses catégories, ses produits en vente (filtrés par la catégorie), ses unités ; ce que le prix
+    // porte déjà et qui n'y est plus reste proposé, pour ne pas l'effacer sans le vouloir.
+    const choix = (vide, L, v, nom) => `<option value="">${vide}</option>${L.map(([k, l]) => `<option value="${esc(k)}"${String(k) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}${v && !L.some(([k]) => String(k) === v) ? `<option value="${esc(v)}" selected>${esc(nom || v)}</option>` : ''}`;
+    const listes = (F, i) => {
+      const cats = (R.categories || []).map(c => [c.id, c.nom]), prods = (R.produits || []).filter(p => !F.categorie || String(p.categorie) === F.categorie).map(p => [p.id, p.nom]);
+      const off = R.produits ? '' : ' disabled title="Les produits du magasin ne se lisent pas dans TF Buddy"';
+      return `<label>Ma catégorie<select class="input" data-cnq-e="categorie"${off}>${choix('—', cats, F.categorie, 'Catégorie ' + F.categorie)}</select></label>
+          <label class="lg2">Mon produit<select class="input" data-cnq-e="produit"${off}>${choix('—', prods, F.produit, F.produit === String(i.produit || '') && i.monProduit ? i.monProduit : 'Produit ' + F.produit)}</select></label>
+          <label>Unité<select class="input" data-cnq-e="unite">${choix('—', Object.entries(R.unites || {}), F.unite)}</select></label>
+          <label>Taille<input class="input" data-cnq-e="taille" value="${esc(F.taille)}" inputmode="decimal" placeholder="—"></label>`;
+    };
     const ligne = i => {
       if (C.elForm && C.elForm.id === i.id) {
         const F = C.elForm;
@@ -142,8 +156,9 @@
           <label class="lg">Produit vu<input class="input" data-cnq-e="nom" value="${esc(F.nom)}" maxlength="150"></label>
           <label>Prix (€)<input class="input" data-cnq-e="prix" value="${esc(F.prix)}" inputmode="decimal"></label>
           <label>Promo (€)<input class="input" data-cnq-e="promo" value="${esc(F.promo)}" inputmode="decimal" placeholder="aucune"></label>
+          ${listes(F, i)}
           <label>Qualité (0 à 10)<input class="input" data-cnq-e="qualite" value="${esc(F.qualite)}" inputmode="numeric" maxlength="2" placeholder="—"></label>
-          <label class="lg2">Note<input class="input" data-cnq-e="notes" value="${esc(F.notes)}" maxlength="250" placeholder="facultative"></label></div>
+          <label class="lg3">Note<input class="input" data-cnq-e="notes" value="${esc(F.notes)}" maxlength="250" placeholder="facultative"></label></div>
           ${C.conf === 'element' ? `<div class="cnq-conf"><span class="cnq-ko">Supprimer ce prix du relevé ?</span><button type="button" class="btn btn--sm btn--danger" data-cnq="suppr-element-ok"${dis}>Supprimer</button><button type="button" class="btn btn--sm btn--ghost" data-cnq="conf-non">Non</button></div>` : ''}
           <div class="cnq-acts"><button type="button" class="btn btn--sm btn--primary${C.envoi ? ' is-busy' : ''}" data-cnq="enr-element"${dis}>${C.envoi ? 'Envoi…' : 'Corriger dans TF Buddy'}</button><button type="button" class="btn btn--sm btn--ghost" data-cnq="annuler-el">Annuler</button><span class="cnq-sp"></span>${C.conf ? '' : '<button type="button" class="linklike cnq-ko" data-cnq="suppr-element">Supprimer ce prix</button>'}</div></td></tr>`;
       }
@@ -223,8 +238,11 @@
     on('[data-cnq-c]', 'input', e => { const k = e.target.dataset.cnqC; C.edit[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
     on('[data-cnq-c]', 'change', e => { const k = e.target.dataset.cnqC; C.edit[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
     on('[data-cnq-releve]', 'click', e => { C.vue = 'releve'; C.obsId = +e.currentTarget.dataset.cnqReleve; C.el = null; C.elForm = null; C.conf = null; C.msg = null; lireReleve(); monter(); });
-    on('[data-cnq-el]', 'click', e => { const i = C.obs.elements.find(x => x.id === +e.currentTarget.dataset.cnqEl); if (i) { C.elForm = { id: i.id, nom: i.nom, prix: nf(i.prix, 2), promo: i.promo != null ? nf(i.promo, 2) : '', qualite: i.qualite != null ? String(i.qualite) : '', notes: i.notes || '' }; C.conf = null; C.msg = null; monter(); } });
+    on('[data-cnq-el]', 'click', e => { const i = C.obs.elements.find(x => x.id === +e.currentTarget.dataset.cnqEl); if (i) { C.elForm = formEl(i); C.conf = null; C.msg = null; monter(); } });
     on('[data-cnq-e]', 'input', e => { C.elForm[e.target.dataset.cnqE] = e.target.value; });
+    // Une autre catégorie : la liste de mes produits se refiltre ; un produit d'une autre catégorie est retiré.
+    on('[data-cnq-e="categorie"]', 'change', e => { const F = C.elForm; F.categorie = e.target.value;
+      const p = (C.obs.produits || []).find(x => String(x.id) === F.produit); if (F.categorie && p && String(p.categorie) !== F.categorie) { F.produit = ''; } monter(); });
     on('[data-cnq]', 'click', e => {
       if (e.currentTarget.dataset.cnq === 'fermer' && e.target !== e.currentTarget) { return; }
       const a = e.currentTarget.dataset.cnq;
@@ -256,9 +274,12 @@
         const F = C.elForm, p = nombre(F.prix), q = nombre(F.promo);
         if (!F.nom.trim() || p == null || Number.isNaN(p) || p <= 0) { C.msg = { t: 'Le produit vu et son prix (plus grand que 0) sont attendus.' }; monter(); return; }
         if (Number.isNaN(q) || (q != null && (q <= 0 || q > p))) { C.msg = { t: 'Le prix promo : plus grand que 0 et pas plus que le prix.' }; monter(); return; }
-        const ql = nombre(F.qualite);
+        const ql = nombre(F.qualite), t = nombre(F.taille);
         if (Number.isNaN(ql) || (ql != null && (ql < 0 || ql > 10 || Math.floor(ql) !== ql))) { C.msg = { t: 'La qualité : un nombre entier de 0 à 10.' }; monter(); return; }
-        ecrire('/dashboard/concurrents/element', { observation: C.obsId, id: F.id, nom: F.nom, prix: F.prix, promo: F.promo, qualite: F.qualite, notes: F.notes }, () => { C.elForm = null; C.el = null; C.msg = { t: 'Prix corrigé dans TF Buddy.', fait: true }; lireReleve(); });
+        if (Number.isNaN(t) || (t != null && t <= 0)) { C.msg = { t: 'La taille : un nombre plus grand que 0.' }; monter(); return; }
+        // Sans les produits du magasin, ma catégorie et mon produit restent tels quels (rien n'est envoyé pour eux).
+        const lies = C.obs.produits ? { categorie: F.categorie, produit: F.produit } : {};
+        ecrire('/dashboard/concurrents/element', Object.assign({ observation: C.obsId, id: F.id, nom: F.nom, prix: F.prix, promo: F.promo, qualite: F.qualite, notes: F.notes, unite: F.unite, taille: F.taille }, lies), () => { C.elForm = null; C.el = null; C.msg = { t: 'Prix corrigé dans TF Buddy.', fait: true }; lireReleve(); });
       }
       else if (a === 'suppr-element-ok') { const id = C.elForm.id; ecrire('/dashboard/concurrents/supprimer', { quoi: 'element', id, observation: C.obsId }, () => { C.elForm = null; C.el = null; C.msg = { t: 'Prix supprimé du relevé.', fait: true }; lireReleve(); }); }
       else if (a === 'suppr-releve-ok') { ecrire('/dashboard/concurrents/supprimer', { quoi: 'observation', id: C.obsId }, () => { C.vue = 'liste'; C.obs = null; C.msg = { t: 'Relevé supprimé dans TF Buddy.', fait: true }; lireListe(); }); }

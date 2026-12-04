@@ -327,6 +327,10 @@ function rcRefsMagasin(int $shop): array
                 'le' => substr((string) ($o['delivered_on'] ?? $o['order_date'] ?? ''), 0, 10), 'attendue' => '', 'statut' => 'livrée', 'source' => 'livrée'];
         }
         $out['livreesLues'] = $liv !== null;
+        // Les livrées lues, celles en cours chez le fournisseur sortent de la liste : on ne réclame qu'une livraison reçue,
+        // comme le panel (from_order.twig : les commandes livrées) ; TF Buddy refuse une commande pas livrée (audit
+        // fonctionnel du 04/12/2026, 6, « Différent » 8). Sans le compte du magasin, rien ne change.
+        if ($liv !== null) { $out['livraisons'] = array_filter($out['livraisons'], static fn ($l) => $l['source'] !== 'en cours'); }
     }
     // Celles que les réclamations du magasin citent déjà : ce sont des
     // livraisons reçues, donc les plus probables pour une réclamation.
@@ -347,7 +351,7 @@ function rcRefsMagasin(int $shop): array
     // GTIN sur les matières), le cockpit apprend la correspondance au premier
     // scan et la sert à tous les magasins.
     $out['codes'] = rcCodes();
-    $out['note'] = !empty($out['livreesLues']) ? 'Les livraisons listées sont les commandes livrées du magasin, celles en cours chez le fournisseur et celles déjà réclamées.'
+    $out['note'] = !empty($out['livreesLues']) ? 'Les livraisons listées sont les commandes livrées du magasin et celles déjà réclamées.'
         : 'Sans le compte TF Buddy du magasin, les livraisons listées sont celles en cours chez le fournisseur et celles déjà citées par une réclamation.';
     return $out;
 }

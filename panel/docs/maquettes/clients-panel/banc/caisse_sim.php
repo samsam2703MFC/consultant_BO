@@ -25,6 +25,12 @@ function bancCaiTickets(): array
     return $J;
 }
 
+/** La portion d'un produit dont le nom la porte (« Frangipane — 1/4 »), comme TF Buddy la rend à côté du nom. */
+function bancCaiPortion(string $nom): ?string { return preg_match('#—\s*(\d/\d)\s*$#u', $nom, $m) ? $m[1] : null; }
+
+/** Les paiements tels que TF Buddy les nomme dans ses instantanés : des codes (« CASH »), sans numéro (vu en réel, 04/12/2026). */
+const BANC_CAI_CODES = [0 => 'DEFERRED', 1 => 'CASH', 2 => 'CARD', 15 => 'WEBSHOP'];
+
 function bancCaiPersonne(string $h): array { return $h < '11:00' ? [57, 'Julie'] : ($h < '15:00' ? [58, 'Nadia'] : [59, 'Sarah']); }
 
 /** Un ticket de la maquette, dans la forme de `/shops/{s}/transactions?date=`. */
@@ -41,7 +47,8 @@ function bancCaiTransaction(array $t, string $jour, array $E): array
         'total_gross_amount_after_discount' => $t['total'], 'insert_time' => $jour . ' ' . $t['h'] . ':' . str_pad((string) ($id % 60), 2, '0', STR_PAD_LEFT),
         'id_payment_type' => !empty($t['differe']) ? 0 : ($id % 3 === 0 ? 1 : 2), 'deferral_payment' => !empty($t['differe']) ? 1 : 0,
         'id_client' => $client, 'client_name' => $nomCl, 'is_client_b2b' => $client && isset(bancDonnees()['b2b'][$client]) ? 1 : 0,
-        'will_be_invoiced' => (int) ($x['will_be_invoiced'] ?? (!empty($t['facture']) ? 1 : 0)), 'id_invoice' => !empty($t['facture']) && $client === 800 ? 6010 : null, 'remark' => $x['remark'] ?? null,
+        // Un différé n'est pas encore facturé (le n° qui finit par 4) : son reçu ne se propose pas (04/12/2026, audit fonctionnel, part 3).
+        'will_be_invoiced' => (int) ($x['will_be_invoiced'] ?? (!empty($t['facture']) ? 1 : 0)), 'id_invoice' => !empty($t['facture']) && $client === 800 && !(!empty($t['differe']) && $id % 10 === 4) ? 6010 : null, 'remark' => $x['remark'] ?? null,
         'correction_flags' => ['is_fully_corrected' => $rendu > 0 && $rendu >= $vendu], 'corrections_count' => count($C), 'active_corrections_count' => count($C),
         'id_serving_method' => (int) $t['svc'], 'discount_total_value' => $t['remise'], 'id_employee' => bancCaiPersonne($t['h'])[0], 'id_device' => $id % 2 ? 1 : 2];
 }
@@ -151,13 +158,13 @@ function bancCaiEtatTicket(array $t, string $jour, array $E): array
         // Une unité offerte (lot 4, 04/12/2026) : la première ligne d'un ticket sur cinq, si elle a deux unités ou plus.
         $off = ((int) $t['id'] % 5 === 0 && $k === 0 && $l[1] >= 2) ? 1 : 0;
         $dispo = max(0, $l[1] - $r); $offD = max(0, $off - ($offRendu[$idp] ?? 0)); $payeD = max(0, $dispo - $offD);
-        $I[] = ['id_transaction_product' => $idp, 'product_name_snapshot' => $l[0], 'product_portion_label' => null, 'unit_gross_price_snapshot' => $l[2], 'item_tax_perc_snapshot' => 6,
+        $I[] = ['id_transaction_product' => $idp, 'product_name_snapshot' => $l[0], 'product_portion_label' => bancCaiPortion($l[0]), 'unit_gross_price_snapshot' => $l[2], 'item_tax_perc_snapshot' => 6,
             'quantity_sold' => $l[1], 'quantity_corrected' => $r, 'quantity_available' => $dispo, 'gross_available' => round(($off ? $payeD * $l[2] : $dispo * $pu), 2)]
             + ($off ? ['return_allocation' => ['paid_available' => $payeD, 'gift_available' => $offD]] : []);
     }
     $per = bancCaiPersonne($t['h']);
     return ['transaction' => ['ticket_key' => $tr['ticket_key'], 'insert_timestamp' => $tr['insert_time'], 'employee' => ['name' => $per[1]],
-            'payment' => ['id' => $tr['id_payment_type'], 'name' => [0 => 'Différé', 1 => 'Espèces', 2 => 'Carte'][$tr['id_payment_type']]], 'totals' => ['gross' => $t['total'], 'tax' => round($t['total'] * 6 / 106, 2)]],
+            'payment' => ['name' => BANC_CAI_CODES[$tr['id_payment_type']]], 'totals' => ['gross' => $t['total'], 'tax' => round($t['total'] * 6 / 106, 2)]],
         'flags' => ['has_invoice' => false, 'will_be_invoiced' => (bool) $tr['will_be_invoiced'], 'is_deferred_payment' => (bool) $tr['deferral_payment'], 'is_fully_corrected' => $tr['correction_flags']['is_fully_corrected']],
         'items' => $I, 'corrections' => []];
 }
@@ -177,8 +184,8 @@ function bancCaiCorrection(array $c, bool $detail)
     if ($c['status'] === 'CANCELLED') { $ev[] = ['created_at' => $c['cancelled_at'] ?? $c['created_at'], 'event_type' => 'CANCELLED', 'id_employee' => $c['id_employee'], 'gross_effect' => $tot, 'reason' => $c['cancel_reason']]; }
     return ['header' => ['id' => $c['id'], 'correction_number' => $c['correction_number'], 'status' => $c['status'], 'created_at' => $c['created_at']],
         'original_sale_snapshot' => ['id_original_transaction' => $c['id_transaction'], 'ticket_key' => $tr['ticket_key'], 'insert_timestamp' => $tr['insert_time']],
-        'payment_snapshot' => ['original' => ['name' => [0 => 'Différé', 1 => 'Espèces', 2 => 'Carte'][$tr['id_payment_type']]], 'refund' => ['name' => [1 => 'Espèces', 2 => 'Carte', 15 => 'Webshop'][$c['id_refund_payment_type']]]],
-        'items' => array_map(static fn ($i) => ['product_name_snapshot' => $nom[$i['id_transaction_product']][0] ?? '?', 'unit_gross_price_snapshot' => $nom[$i['id_transaction_product']][2] ?? 0,
+        'payment_snapshot' => ['original' => ['name' => BANC_CAI_CODES[$tr['id_payment_type']]], 'refund' => ['name' => BANC_CAI_CODES[$c['id_refund_payment_type']]]],
+        'items' => array_map(static fn ($i) => ['product_name_snapshot' => $nom[$i['id_transaction_product']][0] ?? '?', 'product_portion_label' => bancCaiPortion($nom[$i['id_transaction_product']][0] ?? ''), 'unit_gross_price_snapshot' => $nom[$i['id_transaction_product']][2] ?? 0,
             'original_quantity' => $nom[$i['id_transaction_product']][1] ?? 0, 'quantity_corrected' => $i['quantity'], 'gross_delta' => -round($i['quantity'] * $i['gross'], 2),
             'item_tax_perc_snapshot' => 6, 'net_delta' => -round($i['quantity'] * $i['gross'] * 100 / 106, 2), 'rounding_adjustment' => 0]
             + (isset($i['gift']) ? ['return_allocation' => ['paid' => $i['quantity'] - $i['gift'], 'gift' => $i['gift']]] : []), $c['items']),
@@ -212,7 +219,7 @@ function bancCaisse(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         if ($m === 'GET') {
             $tr = bancCaiTransaction($x[0], $x[1], $E);
             if (str_contains((string) ($Q['include'] ?? ''), 'products')) {
-                $tr['products'] = array_map(static fn ($l) => ['product_name' => $l[0], 'product_portion_label' => null, 'unit_gross_price' => $l[2], 'quantity' => $l[1], 'item_discount_value' => $l[3], 'total_gross_value_after_discount' => $l[4]], $x[0]['l']);
+                $tr['products'] = array_map(static fn ($l) => ['product_name' => $l[0], 'product_portion_label' => bancCaiPortion($l[0]), 'unit_gross_price' => $l[2], 'quantity' => $l[1], 'item_discount_value' => $l[3], 'total_gross_value_after_discount' => $l[4]], $x[0]['l']);
             }
             return [200, $tr];
         }
