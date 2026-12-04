@@ -523,6 +523,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sur la production en lecture seule) ; captures `code-*.png`. **L'agent parle à UN magasin** (04/12/2026, Sam) : il ne dit
   jamais « chaque magasin » ni « par magasin » — Troop relit tout texte avant de le rendre (`trooper/CLAUDE.md`, « L'équipe
   d'une boutique »), `agtPersona` le dit au modèle (« votre magasin »), et les tests le vérifient sur les textes du module.
+  **Droit sur l'onglet** (04/12/2026, Sam : « le community manager qui demande les posts doit relier directement vers l'onglet
+  Créer un post ») : la page d'une règle peut nommer son onglet (`social:publier`, bouton « Créer un post ») ; le bouton
+  appelle `allerVers('social', {onglet})`, dit une fois à `reseaux.js` (`S.rxPage`, `racine(…, {page})`) : ensuite le
+  franchisé choisit ses onglets. Les onglets des Réseaux sociaux sont aussi dans la case « Aller à une page… »
+  (`RQ_ONGLETS`). Captures `creer-post-*.png` (`capturer-creer-post.cjs`).
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
