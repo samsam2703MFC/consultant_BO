@@ -76,6 +76,11 @@ final class Router
                 return Response::unauthorized();
             }
 
+            // Trooper lit le réseau, pas les réglages ni les clés du module (Identity::TROOPER_FORBIDDEN).
+            if (Identity::forbids($request->path)) {
+                return Envelope::error('PERM_ROLE_REQUIRED', 'Les réglages et les clés du module ne sont pas ouverts à Trooper.', 403);
+            }
+
             try {
                 return ($route['handler'])($request->withParams($params));
             } catch (PDOException $e) {

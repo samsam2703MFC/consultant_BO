@@ -39,7 +39,6 @@ final class Settings
     public const KEYS = [
         'MAR_SESSION_SECRET'    => ['group' => 'Module', 'label' => 'Secret des sessions', 'help' => 'Signe les cookies de connexion. Le changer déconnecte tout le monde.', 'deploy' => true],
         'MAR_SERVICE_TOKEN'     => ['group' => 'Module', 'label' => 'Jeton de service', 'help' => 'Présenté par Social et le cockpit (X-Marketing-Service).', 'deploy' => true],
-        'MAR_TROOPER_TOKEN'     => ['group' => 'Module', 'label' => 'Jeton de Trooper', 'help' => 'Présenté par le socle Trooper (X-Trooper-Jeton), lecture seule.', 'deploy' => true],
         'MAR_ERP_API_TOKEN'     => ['group' => 'ERP', 'label' => 'Jeton fixe de l\'ERP', 'help' => 'Facultatif : sans lui, le module se connecte avec le compte de service.', 'deploy' => false],
         'MAR_ERP_API_PASSWORD'  => ['group' => 'ERP', 'label' => 'Mot de passe du compte de service de l\'ERP', 'help' => '', 'deploy' => false],
         'MAR_WEBSHOP_API_TOKEN' => ['group' => 'Webshop', 'label' => 'Jeton d\'administration du webshop', 'help' => 'En-tête X-Admin-Token.', 'deploy' => false],

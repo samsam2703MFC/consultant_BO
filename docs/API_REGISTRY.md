@@ -261,10 +261,12 @@ premier déploiement et posé dans `service-token`, à côté du `.env`, lisible
 `www-data` ; il ne passe pas par GitHub.
 
 **Accès de Trooper** (04/12/2026). Le socle Trooper, l'assistant du PDG, vit sur son propre serveur : le jeton de
-service ne lui est pas confié. Il présente `X-Trooper-Jeton`, comparé en temps constant à `MAR_TROOPER_TOKEN`
-(`erp_cles`, 32 caractères au moins), et lit au niveau du réseau, **en GET seulement** (source `trooper`). Avec une
-autre méthode, ou faux, le jeton donne 401 sans retomber sur la session ni sur une autre identité. Comme le jeton de
-service, il ne se pose ni ne se retire depuis l'écran des clés.
+service ne lui est pas confié. Il présente `X-Trooper-Jeton`, comparé en temps constant à la clé commune
+`trooper_jeton_service` d'`erp_cles` (32 caractères au moins), la même pour le cockpit, le Social et ce module, tirée et
+renouvelée par le cockpit (`shared/bin/trooper_jeton.php` de consultant_BO) : aucune ligne de `.env`. Il lit au niveau
+du réseau, **en GET seulement** (source `trooper`), et jamais `…/keys` ni `…/variables` (403 `PERM_ROLE_REQUIRED`).
+Présenté, il décide seul, avant `X-Marketing-Service` : avec une autre méthode, ou faux, 401, sans retomber sur le
+jeton de service, la session ni une autre identité.
 
 ---
 
@@ -367,8 +369,8 @@ publicités Meta rattachés, et l'adresse du webshop des liens suivis. Lecture s
 
 **Module Social : les posts Facebook de Troop** (l'assistant vocal du PDG, consultant_BO `trooper/` ; 29/11/2026).
 Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou, pour le socle Trooper sur son
-propre serveur (04/12/2026), son jeton à lui `trooper_jeton_service` (en-tête `X-Trooper-Jeton` ; faux : 401, sans repli
-sur le jeton de service), sous `{social}/api/v1/social` :
+propre serveur (04/12/2026), son jeton à lui, la clé commune `trooper_jeton_service` tirée par le cockpit (en-tête
+`X-Trooper-Jeton` ; faux : 401, sans repli sur le jeton de service), sous `{social}/api/v1/social` :
 
 | Route | Rôle |
 |---|---|
@@ -715,7 +717,7 @@ clé.
 | PUT | `…/variables/{name}` | marque | `{ value }` — enregistre en base ; accès à la base, identité de développement et secrets refusés (`422`) |
 | DELETE | `…/variables/{name}` | marque | retire de la base ; le fichier reprend |
 | GET | `…/keys` | marque | enveloppe — nom, 4 derniers caractères, source, lisibilité, date ; **jamais la valeur** ; `meta.masterKey.present` |
-| PUT | `…/keys/{name}` | marque | `{ value }` — chiffrée ; la réponse ne la contient pas. `MAR_SESSION_SECRET`, `MAR_SERVICE_TOKEN` et `MAR_TROOPER_TOKEN` refusés : entretenus par le déploiement |
+| PUT | `…/keys/{name}` | marque | `{ value }` — chiffrée ; la réponse ne la contient pas. `MAR_SESSION_SECRET` et `MAR_SERVICE_TOKEN` refusés : entretenus par le déploiement |
 | DELETE | `…/keys/{name}` | marque | retire de la base |
 
 Écran : Paramètres › Variables et clés. Tests (« Variables et clés ») :
