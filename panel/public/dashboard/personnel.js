@@ -5,13 +5,18 @@
  *   window.DashPersonnel.nouvelle(shop, api, apres)          → la fenêtre « Nouvelle personne »
  *   window.DashPersonnel.activer(shop, api, p, apres)        → la question, puis désactiver ou réactiver p = {id, nom, actif}
  *   window.DashPersonnel.desactives(shop, api)               → Promise<{personnes}>
+ *   window.DashPersonnel.liste(shop, api)                    → Promise<{personnes, sansTelephone, roles, contrats, langues}>
+ *                                                              toute l'équipe (04/12/2026, la vue Liste de Mon équipe)
+ *   window.DashPersonnel.acces(shop, api, p, apres)          → la fenêtre « Réinitialiser le PIN » ou « Corriger le
+ *                                                              téléphone » de p = {id, nom, pays, quoi: 'pin'|'telephone'}
  *   window.DashPersonnel.retard(shop, api)                   → Promise<{magasin, n, taches}>
  *   window.DashPersonnel.blocRetard(R, deja)                 → le bloc HTML de la page Tâches, sans les tâches de `deja`
  *                                                              (montrées sur leur ligne) ; vide s'il ne reste rien
  *   window.DashPersonnel.retardTexte(t), .echeance(t)        → les mots d'une tâche en retard, pour sa ligne
  *
  * Le PIN ne vit que dans le champ de la fenêtre : il part à TF Buddy à l'envoi et la fenêtre l'efface aussitôt ; il n'est
- * gardé ni ici, ni au serveur du cockpit.
+ * gardé ni ici, ni au serveur du cockpit. Un numéro qui commence par « + » (ou « 00 ») porte son pays : le sélecteur le
+ * suit (04/12/2026, audit E). Une écriture restée sans réponse est « incertaine » : la fenêtre le dit, et ne renvoie rien.
  */
 (function () {
   'use strict';
@@ -24,13 +29,19 @@
     headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: +shop }, corps)) })).then(json);
   const connecte = shop => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(shop).connecte);
   const affiche = (p, n) => p ? p + (n ? ' ' + n.trim().charAt(0).toLocaleUpperCase('fr') + '.' : '') : '';
+  // Les pays du sélecteur du panel, dans son ordre (PST_PAYS) ; l'indicatif d'un numéro complet dit son pays (PST_INDICATIFS).
+  const PAYS = [['BE', 'Belgique'], ['FR', 'France'], ['NL', 'Pays-Bas'], ['LU', 'Luxembourg'], ['DE', 'Allemagne'], ['PL', 'Pologne'], ['IT', 'Italie'], ['GB', 'Royaume-Uni'], ['', 'International']];
+  const INDICATIFS = [['352', 'LU'], ['32', 'BE'], ['33', 'FR'], ['31', 'NL'], ['49', 'DE'], ['48', 'PL'], ['39', 'IT'], ['44', 'GB']];
+  /** Le pays d'un numéro complet (« +33… », « 0033… ») : 'FR', '' (International) ; null pour un numéro local. */
+  const paysDuNumero = t => { const s = String(t || '').trim().replace(/^00/, '+'); if (!s.startsWith('+')) { return null; } const c = s.replace(/\D/g, ''); const x = INDICATIFS.find(([i]) => c.startsWith(i)); return x ? x[1] : ''; };
+  const optPays = cur => PAYS.map(([k, n]) => `<option value="${k}" title="${esc(n)}"${cur === k ? ' selected' : ''}>${k || 'Intl'}</option>`).join('');
 
   /* ── La fenêtre ─────────────────────────────────────────────────────────────────────────────────────────────── */
   let F = null;   // { type, shop, api, apres, … }
   let hote = null;
   function monter() {
     if (!hote) { hote = document.createElement('div'); hote.className = 'eqp pst'; document.body.appendChild(hote); }
-    hote.innerHTML = F ? (F.type === 'nouvelle' ? rendNouvelle() : rendActiver()) : '';
+    hote.innerHTML = F ? (F.type === 'nouvelle' ? rendNouvelle() : F.type === 'acces' ? rendAcces() : rendActiver()) : '';
     if (F) { brancher(); }
   }
   function fermer() { if (F && F.envoi) { return; } F = null; monter(); }
@@ -55,7 +66,7 @@
           ${ch('affiche', 'Nom affiché', ' maxlength="40"', 'sur la caisse, Kitchen et le planning imprimé')}
           ${sel('langue', 'Langue', L.langues)}${sel('contrat', 'Contrat', L.contrats)}</div>
         <div><div class="eqp-opt-g">Accès</div>
-          <div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone">${L.pays.map(x => o(x.cle, v.pays, x.cle)).join('')}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"></div></div>
+          <div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone">${optPays(v.pays)}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"></div></div>
           <div class="eqp-fp-ch"><label for="pst-pin">PIN</label><div><input class="input pst-pin" id="pst-pin" data-pst-pin="1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 chiffres"><div class="aide">son code de la caisse et de Kitchen ; envoyé à TF Buddy, il n’est gardé nulle part ici</div></div></div>
           <div class="eqp-opt-g">Postes de travail</div>
           ${L.postes.length ? `<div class="pst-postes">${L.postes.map(p => `<label class="eqp-opt${v.postes.has(p.id) ? ' on' : ''}"><input type="checkbox" data-pst-poste="${p.id}"${v.postes.has(p.id) ? ' checked' : ''}><span>${esc(p.nom)}</span></label>`).join('')}</div>` : '<p class="eqp-note">Aucun poste de travail au réseau.</p>'}
@@ -106,11 +117,55 @@
       .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; } F.msg = e.j && e.j.refus ? '' : e.message; monter(); });
   }
 
+  /* Réinitialiser le PIN, corriger le téléphone (04/12/2026, reprise de l'audit E, bloquant 1 et gênant 2) */
+  function acces(shop, api, p, apres) {
+    F = { type: 'acces', shop: String(shop), api, apres, p, quoi: p.quoi === 'pin' ? 'pin' : 'telephone', envoi: false, msg: null, incertain: false, magasin: connecte(shop),
+      v: { telephone: '', pays: p.pays != null && PAYS.some(([k]) => k === p.pays) ? p.pays : 'BE' } };
+    monter();
+  }
+  function rendAcces() {
+    const p = F.p, pin = F.quoi === 'pin', v = F.v;
+    const champ = pin
+      ? `<div class="eqp-fp-ch"><label for="pst-pin">Nouveau PIN</label><div><input class="input pst-pin" id="pst-pin" data-pst-pin="1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 chiffres"${F.incertain ? ' disabled' : ''}><div class="aide">ni quatre chiffres identiques, ni une suite (1234) ; dites-le-lui de vive voix : il n’est gardé nulle part ici</div></div></div>`
+      : `<div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone"${F.incertain ? ' disabled' : ''}>${optPays(v.pays)}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"${F.incertain ? ' disabled' : ''}></div><div class="aide">un numéro avec « + » porte son pays ; Intl : un numéro complet d’un autre pays</div></div></div>`;
+    const pret = F.magasin && !F.envoi && !F.incertain && (pin || v.telephone.trim());
+    return `<div class="eqp-voile" data-pst-fermer="1"><div class="eqp-mod pst-mod pst-acces card" role="dialog" aria-modal="true" aria-labelledby="pst-t">
+      <h3 id="pst-t">${pin ? 'Réinitialiser le PIN de ' : 'Corriger le téléphone de '}${esc(p.nom)}</h3>
+      <p class="qui">${pin ? 'Son code de la caisse et de Kitchen. TF Buddy le remplace ; l’ancien ne sert plus.' : 'Son identifiant de l’app employés, de la caisse et de Kitchen. TF Buddy le vérifie.'}</p>
+      ${F.magasin ? '' : `<div class="pst-refus">Cela se fait avec le compte TF Buddy du magasin. <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>`}
+      ${champ}
+      ${F.msg ? `<p class="error" role="alert">${esc(F.msg)}</p>` : ''}
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>${F.incertain ? 'Fermer et relire' : 'Annuler'}</button>${F.incertain ? '' : `<button type="button" class="btn btn--primary${F.envoi ? ' is-busy' : ''}" data-pst-acces="1"${pret ? '' : ' disabled'}>${F.envoi ? 'Envoi…' : 'Enregistrer dans TF Buddy'}</button>`}</div>
+    </div></div>`;
+  }
+  function envoyerAcces() {
+    if (!F || F.envoi || F.incertain) { return; }
+    const corps = { id: F.p.id };
+    if (F.quoi === 'pin') {
+      const champ = hote.querySelector('[data-pst-pin]'), pin = champ ? champ.value : '';
+      if (champ) { champ.value = ''; }
+      if (!/^\d{4}$/.test(pin)) { F.msg = 'Le PIN fait 4 chiffres.'; monter(); return; }
+      corps.pin = pin;
+    } else { corps.telephone = F.v.telephone; corps.pays = F.v.pays; }
+    F.envoi = true; F.msg = null; monter();
+    poster(F.shop, F.api, '/dashboard/personnel/acces', corps)
+      .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.pin ? 'Le PIN de ' + r.nom + ' est réinitialisé dans TF Buddy.' : 'Le téléphone de ' + r.nom + ' est corrigé dans TF Buddy.'); } })
+      .catch(e => {
+        if (!F) { return; } F.envoi = false;
+        if (e.j && e.j.refus) { F.magasin = false; F.msg = ''; }
+        else if (e.j && e.j.incertain) { F.incertain = true; F.msg = 'Issue incertaine : TF Buddy n’a pas répondu. Relisez la fiche avant de recommencer.'; }
+        else { F.msg = 'Rien n’est changé : ' + e.message; }
+        monter();
+      });
+  }
+
   function brancher() {
     const on = (sel, ev, f) => hote.querySelectorAll(sel).forEach(n => n.addEventListener(ev, f));
-    on('[data-pst-fermer]', 'click', e => { if (e.target === e.currentTarget) { fermer(); } });
+    on('[data-pst-fermer]', 'click', e => { if (e.target === e.currentTarget) { if (F && F.incertain) { const a = F.apres; F = null; monter(); if (a) { a('relire', ''); } return; } fermer(); } });
     on('[data-pst]', 'input', e => {
       const k = e.target.dataset.pst, v = F.v; v[k] = e.target.value;
+      if (k === 'telephone') { const p = paysDuNumero(v.telephone), s = hote.querySelector('select[data-pst="pays"]'); if (p !== null && s) { v.pays = p; s.value = p; } }
+      if (F.type === 'acces') { const b = hote.querySelector('[data-pst-acces]'); if (b) { b.disabled = !(F.magasin && !F.envoi && (F.quoi === 'pin' || v.telephone.trim())); } return; }
       if (k === 'affiche') { v.afficheTouche = e.target.value.trim() !== ''; }
       if ((k === 'prenom' || k === 'nom') && !v.afficheTouche) { v.affiche = affiche(v.prenom.trim(), v.nom); const a = hote.querySelector('[data-pst="affiche"]'); if (a) { a.value = v.affiche; } }
       const b = hote.querySelector('[data-pst-creer]'); if (b) { b.disabled = !(F.L && F.magasin && v.prenom.trim() && v.nom.trim() && v.telephone.trim()) || F.envoi; }
@@ -120,6 +175,7 @@
     on('[data-pst-poste]', 'change', e => { const id = +e.target.dataset.pstPoste; if (e.target.checked) { F.v.postes.add(id); } else { F.v.postes.delete(id); } e.target.closest('.eqp-opt').classList.toggle('on', e.target.checked); });
     on('[data-pst-creer]', 'click', creer);
     on('[data-pst-activer]', 'click', envoyerActiver);
+    on('[data-pst-acces]', 'click', envoyerAcces);
     on('[data-pst-connecter]', 'click', () => { if (!window.DashTfb) { return; } const f = F; window.DashTfb.ouvrir(f.shop, f.api, () => { if (F === f) { F.magasin = true; F.msg = null; monter(); } }); });
     const p = hote.querySelector('[data-pst="prenom"]'); if (p && !p.value && document.activeElement === document.body) { p.focus(); }
   }
@@ -147,6 +203,8 @@
     nouvelle,
     activer,
     desactives: (shop, api) => lire(String(shop), api, '/dashboard/personnel/desactives'),
+    acces,
+    liste: (shop, api) => lire(String(shop), api, '/dashboard/personnel/liste'),
     retard: (shop, api) => lire(String(shop), api, '/dashboard/taches/retard'),
     blocRetard,
     /** « en retard de 2 h 40 » : les mots du bloc, pour la ligne d'une tâche dans sa checklist. */

@@ -5590,7 +5590,7 @@
     // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : ici, les sujets, la recherche, le relevé terrain.
     let h = `<div class="db-sec bm-outils"><span class="db-ong bm-choix">${[['top', 'Top 10 réseau'], ['cougnou', 'Cougnou'], ['galette', 'Galette des rois']].map(o => `<button data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}${S.bmF === 'produit' && S.bmP ? `<button class="on">${esc((bmProduits().find(x => String(x.id) === String(S.bmP)) || {}).nom || 'Produit')}</button>` : ''}</span>
       <span class="bm-cherche"><input type="search" placeholder="Aller chercher un produit…" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span>
-      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button></div>`;
+      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button>' : ''}</div>`;
     if (S.bmMsg) { h += `<div class="db-alerte bm-msg">${S.bmMsg}</div>`; }
     if (S.bmForm) { h += bmFormulaire(); }
     if (S.err[k] && !D) { return h + `<div class="db-err">Concurrence : ${esc(S.err[k])}</div>`; }
@@ -5604,7 +5604,8 @@
     const types = ['GMS', 'Artisan', 'Chaîne'], lib = { GMS: 'supermarchés', Artisan: 'artisans', 'Chaîne': 'chaînes, stations' };
     // Les relevés du réseau n'ont souvent pas de type : l'enseigne le dit (supermarchés ; stations et chaînes).
     const GMS_RE = /delhaize|carrefour|colruyt|aldi|lidl|intermarch|\bmatch\b|\bspar\b|okay|cora|proxy|louis delhaize|bio-planet|ah |albert heijn|jumbo/i, CH_RE = /lukoil|total|shell|\bq8\b|esso|texaco|paul\b|pain quotidien|panos|exki|starbucks|pain d.antan|fleur du pain|louise/i;
-    const typeDe = r => types.includes(r.type) ? r.type : (/gms|super|hyper/i.test(r.type) || GMS_RE.test(r.concurrent) ? 'GMS' : (/cha[iî]ne|station/i.test(r.type) || CH_RE.test(r.concurrent) ? 'Chaîne' : 'Artisan'));
+    // Les types du panel (bakery, confectionery, market, other ; 04/12/2026) se lisent comme les anciens mots du cockpit.
+    const typeDe = r => types.includes(r.type) ? r.type : (/gms|super|hyper|^market$/i.test(r.type) || GMS_RE.test(r.concurrent) ? 'GMS' : (/cha[iî]ne|station|^other$/i.test(r.type) || CH_RE.test(r.concurrent) ? 'Chaîne' : 'Artisan'));
     const pct = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 0) + ' %';
     // Le résumé (26/11/2026, DESIGN_SYSTEM.md §7.13) remplace les six tuiles : notre prix en chiffre clé, les médianes, les relevés
     // moins chers et la visibilité web en une ligne. « À corriger » : la taille à confirmer, les contrôles web qui manquent et les
@@ -5638,7 +5639,7 @@
       const lien = r.lien || ((r.notes || '').match(/https?:\/\/\S+/) || [])[0];
       return `<tr><td>${esc(r.concurrent)}<div class="db-mini">${esc(typeDe(r))}${r.cp ? ' · <span class="bm-cp">CP ' + esc(r.cp) + '</span>' : ''}${r.distance != null ? ' · ' + nf(r.distance, 0) + ' km' : ''} · ${r.source === 'api' ? 'TFBuddy' : 'relevé web'}${r.vuLe ? ' · ' + fD(r.vuLe) + '/' + r.vuLe.slice(2, 4) : ''}</div></td>
         <td>${esc(r.produit)}${r.monProduit ? '' : ' <span class="db-mini">non rattaché</span>'}</td><td class="n">${r.unite === 'piece' || !r.taille ? (r.unite === 'piece' ? '<span class="mu">à la pièce</span>' : '—') : nf(+r.taille, 0) + ' ' + esc(r.unite)}</td>
-        <td class="n">${fU(r.prix)}${r.promo ? `<div class="db-mini">promo ${fU(r.promo)}</div>` : ''}</td><td class="n"><b>${r.v == null ? '—' : fU(r.v)}</b></td><td class="n">${pos}</td><td class="n">${lien ? `<a class="db-lien" href="${esc(lien)}" target="_blank" rel="noopener">source ↗</a>` : ''}</td></tr>`;
+        <td class="n">${fU(r.prix)}${r.promo ? `<div class="db-mini">promo ${fU(r.promo)}</div>` : ''}</td><td class="n"><b>${r.v == null ? '—' : fU(r.v)}</b></td><td class="n">${pos}</td><td class="n">${lien ? `<a class="db-lien" href="${esc(lien)}" target="_blank" rel="noopener">source ↗</a>` : ''}${r.source === 'api' && r.id && r.observation && window.DashConcurrents ? ` <button type="button" class="linklike db-lien" data-bmcorr="${+r.observation}:${+r.id}">corriger</button>` : ''}</td></tr>`;
     }).join('');
     h += `<div class="db-card" id="bm-rel"><div class="ct"><span class="db-lab">${esc(X.titre)} — les concurrents du magasin</span><span class="db-mini">${L.length} relevé${L.length > 1 ? 's' : ''} · ${X.source === 'api' ? 'module Benchmark de TFBuddy' : (X.source === 'mixte' ? 'TFBuddy + relevé web du cockpit' : 'relevé web du cockpit (pas encore dans TFBuddy)')}${X.mot ? ' · rattachés à ce produit ou contenant « ' + esc(X.mot) + ' »' : ''}</span></div>
       ${L.length ? `<div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th>Concurrent</th><th>Produit</th><th class="n">${X.mesure === 'diametre' ? 'Ø' : 'Taille'}</th><th class="n">Prix</th><th class="n">${esc(X.unite)}</th><th class="n">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>`
@@ -5689,7 +5690,7 @@
         <label>Concurrent<select data-bmc="cid"><option value="">— nouveau concurrent —</option>${opts}</select></label>
         <label>Nouveau : nom<input data-bmc="cnom" value="${esc(F.cnom || '')}" placeholder="Boulangerie Dupont"></label>
         <label>Nouveau : code postal<input data-bmc="ccp" inputmode="numeric" maxlength="4" value="${esc(F.ccp || '')}" placeholder="5140"></label>
-        <label>Type<select data-bmc="ctype">${['Artisan', 'GMS', 'Chaîne'].map(x => `<option ${F.ctype === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>Type<select data-bmc="ctype">${[['bakery', 'Boulangerie'], ['confectionery', 'Pâtisserie, confiserie'], ['market', 'Supermarché'], ['other', 'Autre (chaîne, station…)']].map(x => `<option value="${x[0]}" ${F.ctype === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
         <label>Notre produit<select data-bmc="pid">${nousOpts || '<option value="">—</option>'}</select></label>
         <label class="lg">Produit vu<input data-bmc="nom" value="${esc(F.nom || '')}" placeholder="Cougnou sucre 250 g"></label>
         <label>Prix (€)<input data-bmc="prix" inputmode="decimal" value="${esc(F.prix || '')}"></label>
@@ -5722,7 +5723,11 @@
     const q = $.querySelector('[data-bmq]');
     if (q) { q.addEventListener('input', () => { S.bmQ = q.value; bmChercher(q.value); }); q.addEventListener('focus', () => bmChercher(q.value)); q.addEventListener('blur', () => setTimeout(() => { const b = document.getElementById('bm-res'); if (b) { b.innerHTML = ''; } }, 150)); }
     $.querySelectorAll('[data-bmform]').forEach(b => b.addEventListener('click', () => {
-      const X = bmSujet() || {}; S.bmForm = { unite: X.mesure === 'diametre' ? 'cm' : (X.mesure === 'poids' ? 'g' : 'piece'), ctype: 'Artisan', nom: X.cle === 'produit' ? X.titre : '' }; S.bmMsg = null; rendre(); }));
+      const X = bmSujet() || {}; S.bmForm = { unite: X.mesure === 'diametre' ? 'cm' : (X.mesure === 'poids' ? 'g' : 'piece'), ctype: 'bakery', nom: X.cle === 'produit' ? X.titre : '' }; S.bmMsg = null; rendre(); }));
+    // Gérer les concurrents, corriger un prix relevé (04/12/2026, audit E : concurrents.js, dans TF Buddy) ; l'écran relit après.
+    const bmApres = () => lireAux(cleBM(), cheminBM() + '&rafraichir=1', true);
+    $.querySelectorAll('[data-bmgerer]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, apres: bmApres })));
+    $.querySelectorAll('[data-bmcorr]').forEach(b => b.addEventListener('click', () => { const [o, i] = b.dataset.bmcorr.split(':').map(Number); window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, observation: o, element: i, apres: bmApres }); }));
     $.querySelectorAll('[data-bmferme]').forEach(b => b.addEventListener('click', () => { S.bmForm = null; rendre(); }));
     $.querySelectorAll('[data-bmc]').forEach(el => el.addEventListener('change', bmLireForm));
     $.querySelectorAll('[data-bmenv]').forEach(b => b.addEventListener('click', () => {

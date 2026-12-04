@@ -102,7 +102,8 @@ function bancReglages(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         return [204, ['status' => 'success']];
     }
     if (preg_match('#^/employees/(\d+)$#', $chem, $x)) {
-        if ((int) $x[1] !== 57) { return [404, ['description' => 'EMPLOYEE_NOT_FOUND']]; }
+        // Les autres personnes : l'équipe du banc (personnel_sim.php, 04/12/2026 : elles y étaient masquées par ce 404).
+        if ((int) $x[1] !== 57) { return null; }
         if ($m === 'PATCH') { $E['moi']['lang_code'] = (string) ($b['lang_code'] ?? 'fr'); bancRglEtat($E); bancRglEcrit('langue', $b); }
         return [200, ['data' => $E['moi']]];
     }

@@ -27,17 +27,27 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *      sur la tablette. La réponse de TF Buddy est contrôlée comme au panel (le magasin, le nombre, la fraîcheur).
  *   6. Rien au téléphone pour Nouvelle personne ; le rappel, oui (la page Tâches y existe).
  *
- * Routes (relayées par shared/public/api/index.php) : GET /dashboard/personnel/{postes, desactives},
- * POST /dashboard/personnel/{creer, activer}, GET /dashboard/taches/retard.
+ * Routes (relayées par shared/public/api/index.php) : GET /dashboard/personnel/{postes, desactives, liste},
+ * POST /dashboard/personnel/{creer, activer, acces}, GET /dashboard/taches/retard.
+ *
+ * Reprise de l'audit E (04/12/2026, « fais tout ») : la liste de l'équipe (statut, rôle, contrat, langue, taux, note
+ * moyenne, téléphone à corriger, PIN manquant), le PIN réinitialisé et le téléphone corrigé dans la fiche (le compte du
+ * magasin seul, et le bon), le pays du téléphone déduit d'un numéro en « + » (IT, GB et « International » ajoutés).
  */
 
 // Les mêmes libellés que la fiche de la personne (equipe_fiche.php), qui les modifie ensuite.
 const PST_CONTRATS = ['employment_contract' => 'Contrat de travail', 'civil_law_contract' => 'Contrat civil', 'b2b' => 'B2B',
     'temporary_work' => 'Intérim', 'internship' => 'Stage', 'volunteer' => 'Bénévole', 'other' => 'Autre'];
 const PST_LANGUES = ['fr' => 'Français', 'nl' => 'Néerlandais', 'en' => 'Anglais', 'pl' => 'Polonais'];
-const PST_PAYS = ['BE' => 'Belgique', 'FR' => 'France', 'NL' => 'Pays-Bas', 'LU' => 'Luxembourg', 'DE' => 'Allemagne', 'PL' => 'Pologne'];
+// Les pays du sélecteur du panel (`views/employee/phone-country.twig`), dans son ordre, et « International » (vide) : un
+// numéro qui commence par « + » porte son pays (04/12/2026, reprise de l'audit E : le pays est déduit du numéro).
+const PST_PAYS = ['BE' => 'Belgique', 'FR' => 'France', 'NL' => 'Pays-Bas', 'LU' => 'Luxembourg', 'DE' => 'Allemagne', 'PL' => 'Pologne', 'IT' => 'Italie',
+    'GB' => 'Royaume-Uni', '' => 'International'];
+/** Les indicatifs des pays de la liste, le plus long d'abord (+352 avant +3…). */
+const PST_INDICATIFS = ['352' => 'LU', '32' => 'BE', '33' => 'FR', '31' => 'NL', '49' => 'DE', '48' => 'PL', '39' => 'IT', '44' => 'GB'];
 const PST_ERREURS = ['PHONE_ALREADY_EXISTS' => 'ce numéro de téléphone est déjà celui d’une autre personne', 'PHONE_TAKEN' => 'ce numéro de téléphone est déjà pris',
-    'INVALID_PHONE' => 'le numéro de téléphone n’est pas valable', 'INVALID_PIN' => 'le PIN doit faire 4 chiffres', 'EMPLOYEE_NOT_FOUND' => 'cette personne n’existe plus'];
+    'INVALID_PHONE' => 'le numéro de téléphone n’est pas valable', 'INVALID_PIN' => 'le PIN doit faire 4 chiffres', 'EMPLOYEE_NOT_FOUND' => 'cette personne n’existe plus',
+    'PIN_TOO_SIMPLE' => 'ce PIN est trop simple', 'PANEL_PIN_INVALID' => 'ce PIN est trop simple', 'WEAK_PIN' => 'ce PIN est trop simple'];
 
 /* ── Les formes ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -67,6 +77,40 @@ function pstTelephone($v): ?string
 /** Le PIN : exactement 4 chiffres, en texte (un PIN « 0042 » garde ses zéros). */
 function pstPin($v): ?string { return is_string($v) && preg_match('/^[0-9]{4}$/', $v) ? $v : null; }
 
+/** Un PIN trop simple (le panel : « bez 1111, 1234 i podobnych ») : quatre chiffres identiques ou une suite. */
+function pstPinSimple(string $p): bool
+{
+    if (function_exists('tfbmPinSimple')) { return tfbmPinSimple($p); }
+    $d = array_map('intval', str_split($p));
+    if (count(array_unique($d)) === 1) { return true; }
+    $mont = $desc = true;
+    for ($i = 1; $i < count($d); $i++) { $mont = $mont && $d[$i] === $d[$i - 1] + 1; $desc = $desc && $d[$i] === $d[$i - 1] - 1; }
+    return $mont || $desc;
+}
+
+/**
+ * Le pays du téléphone (04/12/2026, audit E : « BE par défaut même pour un numéro saisi en +33 ») : un numéro en « + »
+ * porte son pays — celui de son indicatif s'il est de la liste, sinon « International » (vide, comme le panel) ; un numéro
+ * local garde le pays choisi, qui ne peut pas être « International ». → [pays, erreur].
+ */
+function pstPaysDuNumero(string $tel, string $choisi): array
+{
+    if (str_starts_with($tel, '+')) {
+        foreach (PST_INDICATIFS as $ind => $pays) { if (str_starts_with($tel, '+' . $ind)) { return [$pays, null]; } }
+        return ['', null];
+    }
+    $choisi = strtoupper($choisi);
+    if ($choisi === '' || !isset(PST_PAYS[$choisi])) { return [null, 'le pays du téléphone (ou le numéro complet, avec + et l’indicatif)']; }
+    return [$choisi, null];
+}
+
+/** Un numéro saisi en « 00 32… » devient « +32… » ; sinon tel quel (nettoyé par pstTelephone). */
+function pstTelephoneIntl($v): ?string
+{
+    $t = pstTelephone($v);
+    return $t !== null && !str_starts_with($t, '+') && str_starts_with($t, '00') && strlen($t) > 10 ? '+' . substr($t, 2) : $t;
+}
+
 /** Les postes de travail du réseau : [id => nom]. */
 function pstPostesDe($d): array
 {
@@ -88,16 +132,17 @@ function pstCorpsCreation(array $b, int $shop, array $postes): array
     $prenom = pstTexte($b['prenom'] ?? ''); $nom = pstTexte($b['nom'] ?? '');
     if ($prenom === '' || $nom === '') { return [null, 'le prénom et le nom']; }
     $affiche = pstTexte($b['affiche'] ?? '', 40) ?: pstAffiche($prenom, $nom);
-    $tel = pstTelephone($b['telephone'] ?? '');
+    $tel = pstTelephoneIntl($b['telephone'] ?? '');
     if ($tel === null) { return [null, 'un numéro de téléphone (8 à 15 chiffres) : la personne s’y connecte avec son PIN']; }
-    $pays = strtoupper(pstTexte($b['pays'] ?? 'BE', 2));
-    if (!isset(PST_PAYS[$pays])) { return [null, 'le pays du téléphone']; }
+    [$pays, $ep] = pstPaysDuNumero($tel, pstTexte($b['pays'] ?? 'BE', 2));
+    if ($pays === null) { return [null, $ep]; }
     $langue = pstTexte($b['langue'] ?? 'fr', 2);
     if (!isset(PST_LANGUES[$langue])) { return [null, 'la langue']; }
     $contrat = pstTexte($b['contrat'] ?? 'employment_contract', 30);
     if (!isset(PST_CONTRATS[$contrat])) { return [null, 'la forme de contrat']; }
     $pin = pstPin($b['pin'] ?? null);
     if ($pin === null) { return [null, 'un PIN de 4 chiffres']; }
+    if (pstPinSimple($pin)) { return [null, 'un PIN moins simple (ni quatre chiffres identiques, ni une suite comme 1234)']; }
     $ws = [];
     foreach ((array) ($b['postes'] ?? []) as $p) {
         if (!is_numeric($p) || !isset($postes[(int) $p])) { return [null, 'des postes de travail du réseau']; }
@@ -269,6 +314,128 @@ function ep_taches_retard(int $shop): array
     return ['ok' => true, 'magasin' => true] + $x;
 }
 
+/* ── La liste de l'équipe, le téléphone et le PIN d'une personne (04/12/2026, reprise de l'audit E) ─────────────── */
+
+const PST_ROLES = ['employee' => 'Employé·e', 'franchisee' => 'Franchisé·e', 'franchise_partner' => 'Associé·e'];
+
+/**
+ * Une personne de la liste de l'équipe, réduite à ce que l'écran montre (liste blanche : jamais le téléphone en clair,
+ * ni login, mot de passe, PIN, jeton). `telephone` : 'ok', 'a_corriger' (pas de `phone_e164` : elle ne se connecte pas
+ * à l'app employés, comme le badge « Popraw telefon » du panel) ou null si TF Buddy n'en dit rien ; `pin` : true, false
+ * ou null. `$tel` : TF Buddy porte-t-il `phone_e164` dans cette liste.
+ */
+function pstPersonneListe(array $r, bool $tel, ?array $note): array
+{
+    $d = pstDesactive($r);
+    $role = pclTexte($r['franchise_role'] ?? '');
+    $taux = isset($r['money_per_hour']) && is_numeric($r['money_per_hour']) ? round((float) $r['money_per_hour'], 2) : null;
+    $contrat = pclTexte($r['employment_type'] ?? '');
+    return ['id' => $d['id'], 'nom' => $d['nom'], 'affiche' => $d['affiche'], 'actif' => pstEstActive($r),
+        'role' => isset(PST_ROLES[$role]) ? $role : 'employee', 'contrat' => isset(PST_CONTRATS[$contrat]) ? $contrat : null,
+        'langue' => strtolower(pclTexte($r['lang_code'] ?? '')) ?: null, 'taux' => $taux,
+        'fonctions' => array_values(array_filter(array_map(static fn ($p) => is_array($p) ? pclTexte($p['name'] ?? '') : '', (array) ($r['positions'] ?? [])))),
+        'pin' => array_key_exists('pin_set', $r) ? (bool) $r['pin_set'] : null,
+        'telephone' => $tel ? (pclTexte($r['phone_e164'] ?? '') !== '' ? 'ok' : 'a_corriger') : null,
+        'note' => $note];
+}
+
+/** Le résumé des notes de TF Buddy (`evaluation-summary` : une carte id → {avg_rating, eval_count}, ou une liste). */
+function pstNotesDe($d): array
+{
+    $x = is_array($d) && is_array($d['data'] ?? null) ? $d['data'] : $d;
+    $o = [];
+    if (!is_array($x)) { return $o; }
+    $liste = array_is_list($x);
+    foreach ($x as $k => $v) {
+        if (!is_array($v)) { continue; }
+        $id = (int) ($v['id_employee'] ?? $v['employee_id'] ?? (!$liste && is_numeric($k) ? $k : 0));
+        $moy = $v['avg_rating'] ?? $v['average'] ?? null; $n = $v['eval_count'] ?? $v['count'] ?? null;
+        if ($id < 1 || !is_numeric($moy) || !is_numeric($n) || (int) $n < 1) { continue; }
+        $o[$id] = ['moyenne' => round((float) $moy, 1), 'n' => (int) $n];
+    }
+    return $o;
+}
+
+/** GET /dashboard/personnel/liste : toute l'équipe du magasin (actives et désactivées), pour la liste de Mon équipe. */
+function ep_personnel_liste(int $shop): array
+{
+    [$d, $r] = pstLire('/shops/' . $shop . '/employees?include=positions');
+    if ($d === null) { return achEchec($r, 'l’équipe du magasin'); }
+    [$n] = pstLire('/shops/' . $shop . '/employees/evaluation-summary');
+    $notes = $n === null ? null : pstNotesDe($n);
+    $L = array_values(array_filter(achListe($d), static fn ($e) => is_array($e) && (int) ($e['id'] ?? 0) > 0 && (int) ($e['id_shop'] ?? $shop) === $shop));
+    $tel = (bool) array_filter($L, static fn ($e) => array_key_exists('phone_e164', $e));
+    $o = array_map(static fn ($e) => pstPersonneListe($e, $tel, $notes === null ? null : ($notes[(int) $e['id']] ?? null)), $L);
+    usort($o, static fn ($a, $b) => strcoll($a['nom'], $b['nom']));
+    return ['ok' => true, 'personnes' => $o, 'notesLues' => $notes !== null, 'telephoneLu' => $tel,
+        'sansTelephone' => count(array_filter($o, static fn ($p) => $p['actif'] && $p['telephone'] === 'a_corriger')),
+        'roles' => PST_ROLES, 'contrats' => PST_CONTRATS, 'langues' => PST_LANGUES,
+        'pays' => array_map(static fn ($k, $v) => ['cle' => (string) $k, 'nom' => $v], array_keys(PST_PAYS), PST_PAYS), 'magasin' => tfaAvecMagasin()];
+}
+
+/**
+ * POST /dashboard/personnel/acces {shop, id, pin?, telephone?, pays?} : réinitialiser le PIN d'une personne (un PIN oublié,
+ * bloqué) ou corriger son téléphone, comme « Edytuj » du panel (`PATCH /employees/{id}` {pin} ou {phone, phone_country}).
+ * Le compte TF Buddy du magasin seul, et le bon ; la personne relue avant : de ce magasin, active, ni la personne
+ * connectée (son PIN se change dans la roue, avec l'actuel), ni un·e franchisé·e. Le PIN ne fait que passer : envoyé à
+ * TF Buddy, jamais gardé, journalisé ni renvoyé. Une écriture restée sans réponse n'est pas rejouée : « relisez ».
+ */
+function wr_personnel_acces(array $b, int $shop): array
+{
+    $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
+    $avecPin = array_key_exists('pin', $b) && $b['pin'] !== null && $b['pin'] !== '';
+    $avecTel = array_key_exists('telephone', $b) && $b['telephone'] !== null && $b['telephone'] !== '';
+    if ($id < 1 || (!$avecPin && !$avecTel)) { http_response_code(400); return ['ok' => false, 'error' => 'la personne, et un nouveau PIN ou un téléphone']; }
+    $quoi = $avecPin ? ($avecTel ? 'le changement du PIN et du téléphone' : 'la réinitialisation d’un PIN') : 'la correction d’un téléphone';
+    $corps = [];
+    if ($avecPin) {
+        $pin = pstPin($b['pin']);
+        if ($pin === null) { http_response_code(422); return ['ok' => false, 'error' => 'Le PIN fait exactement 4 chiffres.']; }
+        if (pstPinSimple($pin)) { http_response_code(422); return ['ok' => false, 'error' => 'PIN trop simple : ni quatre chiffres identiques, ni une suite (1234, 4321).']; }
+        $corps['pin'] = $pin;
+    }
+    if ($avecTel) {
+        $tel = pstTelephoneIntl($b['telephone']);
+        if ($tel === null) { http_response_code(422); return ['ok' => false, 'error' => 'Le téléphone : 8 à 15 chiffres, un « + » en tête pour un numéro complet.']; }
+        [$pays, $ep] = pstPaysDuNumero($tel, pstTexte($b['pays'] ?? '', 2));
+        if ($pays === null) { http_response_code(422); return ['ok' => false, 'error' => 'Il manque ' . $ep . '.']; }
+        $corps += ['phone' => $tel, 'phone_country' => $pays];
+    }
+    if (!function_exists('btqBonMagasin')) { http_response_code(503); return ['ok' => false, 'error' => 'Le contrôle du compte du magasin n’est pas chargé.']; }
+    if (($x = btqBonMagasin($shop, $quoi)) !== null) { return $x; }
+    $lu = pstMagasin('GET', '/employees/' . $id);
+    if ($lu === null) { return pstSansMagasin($quoi); }
+    $e = $lu['code'] >= 200 && $lu['code'] < 300 ? achObjet($lu['corps'] ?? null) : null;
+    if ($e === null) { return pstEchec(($lu['code'] >= 200 && $lu['code'] < 300) || $lu['code'] === 404 ? ['code' => 404, 'corps' => ['description' => 'EMPLOYEE_NOT_FOUND']] : $lu, 'la modification'); }
+    if ((int) ($e['id_shop'] ?? 0) !== $shop) { http_response_code(403); return ['ok' => false, 'error' => 'Cette personne n’est pas de l’équipe de ce magasin.']; }
+    $nom = pstDesactive($e)['nom'];
+    if (!pstEstActive($e)) { http_response_code(422); return ['ok' => false, 'error' => $nom . ' est désactivé·e : réactivez cette personne d’abord.']; }
+    if (function_exists('achEmploye') && achEmploye() === $id) {
+        http_response_code(422);
+        return ['ok' => false, 'error' => 'C’est la personne connectée : son PIN se change dans la roue › Réglages TF Buddy › Mon profil (avec le PIN actuel), son téléphone au panel TF Buddy.'];
+    }
+    if (in_array(pclTexte($e['franchise_role'] ?? ''), ['franchisee', 'franchise_partner'], true)) {
+        http_response_code(422); return ['ok' => false, 'error' => $nom . ' est franchisé·e : ses accès ne se changent pas depuis le dashboard.'];
+    }
+    $w = pstMagasin('PATCH', '/employees/' . $id, $corps);
+    $pin = $corps['pin'] ?? null;
+    unset($corps['pin']);
+    if ($w === null) { return pstSansMagasin($quoi); }
+    if ((int) $w['code'] === 0) {
+        http_response_code(504);
+        return ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu : l’issue est incertaine. Relisez la fiche avant de recommencer.'];
+    }
+    $c = is_array($w['corps'] ?? null) ? $w['corps'] : [];
+    if ($w['code'] < 200 || $w['code'] >= 300 || (array_key_exists('success', $c) && $c['success'] === false)) {
+        $x = pstEchec($w, 'la modification');
+        // Un message de TF Buddy qui répéterait le PIN : masqué (le PIN ne revient jamais à l'écran).
+        if ($pin !== null && isset($x['error'])) { $x['error'] = str_replace($pin, '••••', $x['error']); }
+        return $x;
+    }
+    tfaJournal('equipe', $shop, $nom . ' : ' . ($avecPin ? 'PIN réinitialisé' : '') . ($avecPin && $avecTel ? ', ' : '') . ($avecTel ? 'téléphone corrigé' : '') . ' (compte du magasin)');
+    return ['ok' => true, 'id' => $id, 'nom' => $nom, 'pin' => $avecPin, 'telephone' => $avecTel, 'pays' => $avecTel ? $corps['phone_country'] : null];
+}
+
 function pstRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/personnel/') && $path !== '/dashboard/taches/retard') { return null; }
@@ -279,6 +446,7 @@ function pstRoute(string $method, string $path): ?array
         return match ($path) {
             '/dashboard/personnel/postes' => ep_personnel_postes($shop),
             '/dashboard/personnel/desactives' => ep_personnel_desactives($shop),
+            '/dashboard/personnel/liste' => ep_personnel_liste($shop),
             '/dashboard/taches/retard' => ep_taches_retard($shop),
             default => (static function (): array { http_response_code(404); return ['error' => 'route inconnue']; })(),
         };
@@ -290,6 +458,7 @@ function pstRoute(string $method, string $path): ?array
         return match ($path) {
             '/dashboard/personnel/creer' => wr_personnel_creer($b, $shop),
             '/dashboard/personnel/activer' => wr_personnel_activer($b, $shop),
+            '/dashboard/personnel/acces' => wr_personnel_acces($b, $shop),
             default => (static function (): array { http_response_code(404); return ['error' => 'route inconnue']; })(),
         };
     }
