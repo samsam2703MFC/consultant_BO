@@ -12,9 +12,12 @@ function bancOffDepart(): array
 {
     $cli = ['id' => 801, 'is_b2b' => 1, 'company_name' => 'Centre de formation Horizon', 'name' => 'Anne', 'surname' => 'Lambert', 'tax_number' => 'BE0789114256',
         'street' => 'rue de la Station', 'street_number' => '14', 'zip' => '6040', 'city' => 'Jumet', 'email' => 'accueil@exemple.be', 'phone' => '+32 71 00 00 02'];
-    $l = static fn (int $id, string $nom, float $q, float $pu, ?int $t = null, ?float $v = null) => ['id_product' => $id, 'product_name' => $nom, 'quantity' => $q, 'unit_price' => $pu, 'tax_val_perc' => 6,
-        'id_discount_type' => $t, 'discount_value' => $v, 'discount_amount' => $t === 1 ? round($q * $pu * $v / 100, 2) : ($t === 2 ? round($q * $v, 2) : 0),
-        'final_total_price' => round($q * $pu - ($t === 1 ? round($q * $pu * $v / 100, 2) : ($t === 2 ? round($q * $v, 2) : 0)), 2)];
+    // Comme le panel TF Buddy : la remise d'une pièce au centime, × la quantité (audit fonctionnel du 04/12/2026).
+    $l = static function (int $id, string $nom, float $q, float $pu, ?int $t = null, ?float $v = null): array {
+        $piece = $t === 1 ? round($pu * $v / 100, 2) : ($t === 2 ? round($v, 2) : 0.0);
+        return ['id_product' => $id, 'product_name' => $nom, 'quantity' => $q, 'unit_price' => $pu, 'tax_val_perc' => 6,
+            'id_discount_type' => $t, 'discount_value' => $v, 'discount_amount' => round($piece * $q, 2), 'final_total_price' => round(($pu - $piece) * $q, 2)];
+    };
     return ['n' => 413, 'offres' => [
         412 => ['id' => 412, 'id_shop' => 3, 'name' => 'Séminaire Horizon 12/12', 'description' => '30 personnes, lunch', 'id_client' => 801, 'client' => $cli, 'in_store_pickup' => 0,
             'delivery_street' => 'rue de la Station 14', 'delivery_zip' => '6040', 'delivery_city' => 'Jumet', 'delivery_cost' => 15, 'conditions' => 'acompte de 30 %',

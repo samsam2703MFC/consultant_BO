@@ -47,6 +47,39 @@ function ocNombre($v): ?float
     return (float) $v;
 }
 
+/**
+ * Au centime comme JavaScript (toFixed(2)), donc comme le panel TF Buddy qui calcule les remises dans le navigateur : sur
+ * la valeur binaire exacte, la moitié vers le haut. round() de PHP arrondit autrement (0,285 → 0,29, le panel 0,28) et
+ * sprintf('%.2F') aussi (0,125 → 0,12, le panel 0,13) : on lit les décimales exactes et on tranche à la troisième.
+ */
+function ocCentimes(float $x): float
+{
+    $s = sprintf('%.30F', abs($x));
+    $p = strpos($s, '.');
+    $c = (int) substr($s, 0, $p) * 100 + (int) substr($s, $p + 1, 2) + ($s[$p + 3] >= '5' ? 1 : 0);
+    return ($x < 0 ? -$c : $c) / 100.0;
+}
+
+/**
+ * La remise d'une ligne d'offre, comme le panel TF Buddy (offer.view.php, updateCalculated et updateFinal) : la remise
+ * d'UNE pièce — un pourcentage du prix (type 1) ou des euros (type 2) — arrondie au centime, puis multipliée par la
+ * quantité ; le total de la ligne est (prix − remise d'une pièce) × quantité. Sur la ligne entière, le calcul ratait 20 des
+ * 55 lignes remisées de TF Buddy (audit fonctionnel du 04/12/2026 : 35 × 5,50 € à 5 % → 9,63 € au lieu de 9,80 €). La
+ * valeur est au centime, comme le champ du panel et son discount_value. Jamais plus que le prix : la ligne tombe à 0. Une
+ * remise d'origine sans valeur garde son montant. Renvoie [remise de la ligne, total de la ligne, valeur ou null].
+ */
+function ocRemiseLigne(float $q, float $pu, ?float $valeur, int $type, float $montant): array
+{
+    $brut = ocCentimes($q * $pu);
+    if ($valeur === null) {
+        $rm = min(max(0.0, $montant), $brut);
+        return [$rm, ocCentimes($brut - $rm), null];
+    }
+    $v = ocCentimes($valeur);
+    $piece = $v <= 0 ? 0.0 : min(ocCentimes($type === 2 ? $v : $pu * $v / 100), $pu);
+    return [ocCentimes($piece * $q), ocCentimes(($pu - $piece) * $q), $v];
+}
+
 /** Une offre de TF Buddy (OfferRecord, avec products et client) dans la forme du dashboard. */
 function ocNormaliser(array $o): array
 {
@@ -224,14 +257,13 @@ function ocCorps(int $shop, array $d, bool $creation): array
             $pid = (int) ($l['idProduit'] ?? 0); $q = ocNombre($l['qte'] ?? null); $pu = ocNombre($l['pu'] ?? null);
             if ($pid <= 0 || $q === null || $q <= 0 || $q > 100000 || $pu === null || $pu < 0 || $pu > 100000) { return [null, 'une ligne est incomplète : produit, quantité et prix']; }
             if ($cat !== null && !isset($cat[$pid])) { return [null, 'un produit n’est pas au catalogue du magasin (n° ' . $pid . ')']; }
-            $rm = max(0.0, ocNombre($l['remiseMontant'] ?? null) ?? 0.0);
-            $rv = ocNombre($l['remiseValeur'] ?? null);
-            $brut = round($q * $pu, 2);
-            if ($rm > $brut) { $rm = $brut; }
+            // La remise est recalculée ici, à la règle du panel, plutôt que reprise du navigateur (un onglet resté sur
+            // l'ancien offres.js enverrait encore le montant faux) ; le montant reçu ne sert qu'à une remise sans valeur.
+            [$rm, $tot, $rv] = ocRemiseLigne($q, $pu, ocNombre($l['remiseValeur'] ?? null), (int) ($l['remiseType'] ?? 0), ocNombre($l['remiseMontant'] ?? null) ?? 0.0);
             $p = ['id_product' => $pid, 'product_name' => $cat[$pid] ?? $txt($l['nom'] ?? '', 255), 'quantity' => $q, 'unit_price' => round($pu, 4),
-                'final_total_price' => round($brut - $rm, 2)];
+                'final_total_price' => $tot];
             if ($rm > 0) {
-                $p['discount_amount'] = round($rm, 2);
+                $p['discount_amount'] = $rm;
                 if ($rv !== null) { $p['discount_value'] = $rv; }
                 if (isset($l['remiseType']) && (int) $l['remiseType'] > 0) { $p['id_discount_type'] = (int) $l['remiseType']; }
             }
