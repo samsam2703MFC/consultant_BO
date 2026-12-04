@@ -1,0 +1,392 @@
+{
+ "aConfirmer": [
+  "Captures prises sans le compte TF Buddy du magasin (lecture seule) : Tickets et le détail se lisent ; Contrôle affiche « Le Contrôle ne répond qu’au compte TF Buddy du magasin » ; la page Corriger montre l’invitation à connecter le compte ; aucune paire du Contrôle, aucune correction (décembre 2026 vide à Halle) n’est montrée. Les tickets sont ceux de Halle le 03/12/2026 : chiffres du jour visibles sur la photo, pas dans le texte.",
+  "Noms floutés sur les photos : client rattaché (colonne Client), la personne et la clé du ticket (ligne sous le détail, en-tête de Corriger).",
+  "Fenêtre du Contrôle : l’écran propose 1, 2, 3, 5 ou 10 minutes (3 par défaut) ; le serveur accepte 1 à 15 minutes (maquette : « une fenêtre de 1 à 15 minutes »). L’article cite l’écran.",
+  "En-tête de Corriger : le moyen de paiement s’affiche tel que TF Buddy le rend (« payé card » sur le ticket n° 2 de Halle) au lieu de « carte ». Libellé à traduire ?",
+  "Caisse n’est pas au téléphone (décision 6 de la maquette) : sur une tablette en largeur réduite, la page s’ouvre-t-elle ? Non vérifié.",
+  "Voisins : 0.2.01 « Encodage des commandes clients en caisse » (le geste à la caisse, non touché) ; Factures (module 3, à venir comme thème) reprend les tickets « à facturer » et les notes de crédit. Un renvoi entre eux ?",
+  "Classement : sous-catégorie D7.2 (Caisse & Paiements) ; formations FO-14 (Encaissement & gestion caisse) et FO-05 (Pilotage commercial) ; compétences C-VENTE.Caisse et C-PILOTAGE.KPI. Durée (« 15 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-caisse",
+ "code": "0.0.75",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "vente",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "15 min de lecture, avec Caisse ouverte sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : la page Caisse (tickets, corrections, contrôle)",
+  "nl": "Het dashboard: de pagina Caisse (tickets, correcties, controle)"
+ },
+ "objectif": {
+  "fr": "Relire les tickets d’un jour, rattacher un ticket à un client pour le facturer, rendre une partie d’un ticket par une correction, et vérifier les paires de tickets semblables du Contrôle.",
+  "nl": "De tickets van een dag nalezen, een ticket aan een klant koppelen om het te factureren, een deel van een ticket terugbetalen met een correctie, en de paren gelijkaardige tickets van de Contrôle nakijken."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15), avec la page Caisse ouverte. Le geste à la caisse elle-même est dans 0.2.01.",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15), met de pagina Caisse open. De handeling aan de kassa zelf staat in 0.2.01."
+ },
+ "classement": {
+  "souscat": "D7.2",
+  "phases": [
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-VENTE.Caisse",
+   "C-PILOTAGE.KPI"
+  ],
+  "formations": [
+   "FO-14",
+   "FO-05"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « Les chiffres » › « Caisse », après « Rapports » et avant « Factures ».\nTrois onglets : « Tickets », « Corrections », « Contrôle ».\nCe sont les écrans « Ventes » du panel TF Buddy, repris au dashboard (03/12/2026).\nTout est lu et écrit dans TF Buddy : rien n’est gardé au dashboard.\nPas de pastille : la couleur du texte dit l’état (vert : réglée, vérifiée ; ocre : à vérifier, différé ; bordeaux : payé autrement ; bleu : corrigé).\nPas au téléphone : la page est faite pour le bureau.",
+      "nl": "In het dashboard, in de rail: « Les chiffres » › « Caisse », na « Rapports » en voor « Factures ».\nDrie tabbladen: « Tickets », « Corrections », « Contrôle ».\nDit zijn de schermen « Ventes » van het TF Buddy-panel, overgenomen in het dashboard (03/12/2026).\nAlles wordt gelezen en geschreven in TF Buddy: niets wordt in het dashboard bewaard.\nGeen badges: de kleur van de tekst geeft de toestand (groen: geregeld, nagekeken; oker: na te kijken, uitgesteld; bordeaux: anders betaald; blauw: gecorrigeerd).\nNiet op de telefoon: de pagina is gemaakt voor het kantoor."
+     },
+     "critique": false,
+     "photo": "art-dash-caisse-tickets.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le compte TF Buddy du magasin",
+      "nl": "De TF Buddy-account van de winkel"
+     },
+     "texte": {
+      "fr": "Lire les tickets : sans connexion.\nLe Contrôle et toutes les écritures (rattacher, corriger, annuler, classer une paire) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS).\nSans lui, la page le dit : « Pour corriger un ticket, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. » et « se connecter ».\nLe Contrôle affiche « Le Contrôle ne répond qu’au compte TF Buddy du magasin » et le bouton « Connecter le compte TF Buddy du magasin ».\nChaque écriture porte le nom de la personne connectée.",
+      "nl": "Tickets lezen: zonder aanmelding.\nDe Contrôle en alle wijzigingen (koppelen, corrigeren, annuleren, een paar klasseren) gaan via de TF Buddy-account van de winkel (telefoon, pincode, sms-code).\nZonder die account zegt de pagina het: « Pour corriger un ticket, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. » en « se connecter ».\nDe Contrôle toont « Le Contrôle ne répond qu’au compte TF Buddy du magasin » en de knop « Connecter le compte TF Buddy du magasin ».\nElke wijziging draagt de naam van de aangemelde persoon."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Tickets",
+    "nl": "Tickets"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Le jour et son résumé",
+      "nl": "De dag en zijn samenvatting"
+     },
+     "texte": {
+      "fr": "La page s’ouvre sur aujourd’hui ; « ‹ » et « › » ou la date changent de jour (jamais après aujourd’hui).\nEn tête : le nombre de tickets, le chiffre TTC, le panier moyen, puis ce qui a été payé en espèces, carte, webshop, différé.\nLe tableau : « Heure », « Ticket » (n°), « Montant TTC » (avec la remise), « Paiement », « Service » (sur place, à emporter), « Client », « Facture ».\nLes filtres : « Tous », « Clients », « À facturer », « Différés », « Remises », « Corrigés », chacun avec son nombre ; un filtre vide ne s’affiche pas.\nLa recherche « N°, montant ou client » trouve aussi une remarque.\n80 tickets à la fois, puis « … de plus ».",
+      "nl": "De pagina opent op vandaag; « ‹ » en « › » of de datum veranderen van dag (nooit na vandaag).\nBovenaan: het aantal tickets, de omzet incl. btw, het gemiddelde winkelmandje, en wat betaald werd in cash, met kaart, via de webshop, uitgesteld.\nDe tabel: « Heure », « Ticket » (nr.), « Montant TTC » (met de korting), « Paiement », « Service » (ter plaatse, om mee te nemen), « Client », « Facture ».\nDe filters: « Tous », « Clients », « À facturer », « Différés », « Remises », « Corrigés », elk met zijn aantal; een lege filter wordt niet getoond.\nHet zoekveld « N°, montant ou client » vindt ook een opmerking.\n80 tickets tegelijk, daarna « … de plus »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le détail d’un ticket",
+      "nl": "Het detail van een ticket"
+     },
+     "texte": {
+      "fr": "« détail » ouvre le ticket sous sa ligne ; « fermer » le referme.\nSes lignes : « Produit », « Prix », « Qté », « Remise », « Total » ; puis la caisse, la personne, le nombre de lignes.\nLes gestes : « reçu PDF » (« facture PDF » s’il est facturé), « remarque », « rattacher à un client » ou « changer le client », « facture requise » ou « pas de facture », « Corriger le ticket ».\nUn ticket facturé, à facturer ou en paiement différé n’a pas « Corriger le ticket » : la page dit qu’il se corrige par une note de crédit (Factures).",
+      "nl": "« détail » opent het ticket onder zijn lijn; « fermer » sluit het.\nZijn lijnen: « Produit », « Prix », « Qté », « Remise », « Total »; daarna de kassa, de persoon, het aantal lijnen.\nDe handelingen: « reçu PDF » (« facture PDF » als het gefactureerd is), « remarque », « rattacher à un client » of « changer le client », « facture requise » of « pas de facture », « Corriger le ticket ».\nEen ticket dat gefactureerd is, te factureren is of uitgesteld betaald wordt, heeft geen « Corriger le ticket »: de pagina zegt dat het verbeterd wordt met een creditnota (Factures)."
+     },
+     "critique": false,
+     "photo": "art-dash-caisse-detail.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Rattacher un ticket à un client",
+      "nl": "Een ticket aan een klant koppelen"
+     },
+     "texte": {
+      "fr": "« rattacher » (colonne Client ou détail) ouvre « Rattacher le ticket n° … à un client ».\nChoisir « Entreprise » ou « Particulier », chercher (« Nom, TVA, ville »), cliquer le client.\n« Facture requise pour ce ticket » : cochée d’office pour une entreprise.\n« Rattacher » : le client apparaît sur le ticket et, s’il faut une facture, le ticket passe dans Factures › À facturer.\nUn client absent de la liste se crée dans Vendre › Clients.\n« retirer le client » détache le ticket ; un ticket déjà facturé ne se rattache plus.",
+      "nl": "« rattacher » (kolom Client of detail) opent « Rattacher le ticket n° … à un client ».\n« Entreprise » of « Particulier » kiezen, zoeken (« Nom, TVA, ville »), de klant aanklikken.\n« Facture requise pour ce ticket »: automatisch aangevinkt voor een bedrijf.\n« Rattacher »: de klant staat op het ticket en, als er een factuur nodig is, gaat het ticket naar Factures › À facturer.\nEen klant die niet in de lijst staat, wordt aangemaakt in Vendre › Clients.\n« retirer le client » ontkoppelt het ticket; een ticket dat al gefactureerd is, wordt niet meer gekoppeld."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "La remarque",
+      "nl": "De opmerking"
+     },
+     "texte": {
+      "fr": "« remarque » : une note sur le ticket, 255 caractères au plus.\nElle se lit dans TF Buddy et ici, sur le détail du ticket.\nLa vider puis « Enregistrer » l’efface.",
+      "nl": "« remarque »: een notitie op het ticket, maximaal 255 tekens.\nZe wordt gelezen in TF Buddy en hier, in het detail van het ticket.\nZe leegmaken en dan « Enregistrer » wist ze."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Corriger un ticket",
+    "nl": "Een ticket corrigeren"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Ce qu’est une correction",
+      "nl": "Wat een correctie is"
+     },
+     "texte": {
+      "fr": "Corriger, c’est rendre une partie d’un ticket (un remboursement).\nLe ticket ne change pas : la correction s’ajoute, avec son numéro et son PDF, et le chiffre du jour baisse d’autant.\nUn ticket facturé, à facturer ou en paiement différé ne se corrige pas ici : une note de crédit, dans Factures.",
+      "nl": "Corrigeren is een deel van een ticket teruggeven (een terugbetaling).\nHet ticket verandert niet: de correctie komt erbij, met haar nummer en haar pdf, en de omzet van de dag daalt met hetzelfde bedrag.\nEen ticket dat gefactureerd is, te factureren is of uitgesteld betaald wordt, wordt hier niet gecorrigeerd: een creditnota, in Factures."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Les gestes",
+      "nl": "De handelingen"
+     },
+     "texte": {
+      "fr": "Tickets › « détail » › « Corriger le ticket » : la page « Corriger le ticket n° … » s’ouvre (onglet Corrections).\nPour chaque produit : « Prix payé », « Vendu », « Déjà rendu » ; « − » et « + » règlent « À rendre » (jamais plus que le reste) ; « Valeur » et « À rembourser » suivent.\n« Motif » (obligatoire) : ce qui s’est passé, en une phrase.\n« Rembourser en » : « Espèces », « Carte » ou « Webshop » (d’office, le paiement du ticket).\n« Le produit » : « Mis au rebut » (d’office), « Le client le garde » ou « Remis en stock ».\n« Enregistrer la correction · − … € » ; « Annuler » ou « ‹ Tickets » revient aux tickets sans rien enregistrer.\nUne unité offerte rembourse 0 € : les unités payées sont rendues d’abord.",
+      "nl": "Tickets › « détail » › « Corriger le ticket »: de pagina « Corriger le ticket n° … » opent (tabblad Corrections).\nPer product: « Prix payé », « Vendu », « Déjà rendu »; « − » en « + » stellen « À rendre » in (nooit meer dan wat overblijft); « Valeur » en « À rembourser » volgen.\n« Motif » (verplicht): wat er gebeurd is, in één zin.\n« Rembourser en »: « Espèces », « Carte » of « Webshop » (standaard de betaalwijze van het ticket).\n« Le produit »: « Mis au rebut » (standaard), « Le client le garde » of « Remis en stock ».\n« Enregistrer la correction · − … € »; « Annuler » of « ‹ Tickets » gaat terug naar de tickets zonder iets op te slaan.\nEen gratis eenheid betaalt 0 € terug: de betaalde eenheden worden eerst teruggegeven."
+     },
+     "critique": false,
+     "photo": "art-dash-caisse-corriger.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Ce qui se passe ensuite",
+      "nl": "Wat er daarna gebeurt"
+     },
+     "texte": {
+      "fr": "Le message : « Correction … enregistrée : − … € à rendre en … ».\nL’argent se rend au client par le moyen choisi.\nLa correction entre dans l’onglet Corrections, au mois du jour ; le ticket porte « corrigé » (ou « tout rendu »), en bleu.",
+      "nl": "Het bericht: « Correction … enregistrée : − … € à rendre en … ».\nHet geld wordt aan de klant teruggegeven met de gekozen betaalwijze.\nDe correctie komt in het tabblad Corrections, in de maand van vandaag; het ticket draagt « corrigé » (of « tout rendu »), in het blauw."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Corrections",
+    "nl": "Correcties"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Les corrections du mois",
+      "nl": "De correcties van de maand"
+     },
+     "texte": {
+      "fr": "Le mois choisi en haut ; la recherche « N° de ticket ou COR » ; « Toutes », « Réglées », « Annulées ».\nLe résumé : les corrections réglées du mois, ce qui a été rendu, par moyen de paiement, et les annulées.\nLe tableau : « Correction », « Faite le », « Ticket d’origine », « Par », « Montant », « Rendu en », « Statut ».\n« détail » : les produits rendus, le motif, payé en et rendu en, l’historique ; « PDF » : le document de la correction.",
+      "nl": "Bovenaan de gekozen maand; het zoekveld « N° de ticket ou COR »; « Toutes », « Réglées », « Annulées ».\nDe samenvatting: de geregelde correcties van de maand, wat teruggegeven werd, per betaalwijze, en de geannuleerde.\nDe tabel: « Correction », « Faite le », « Ticket d’origine », « Par », « Montant », « Rendu en », « Statut ».\n« détail »: de teruggegeven producten, de reden, betaald met en teruggegeven met, de geschiedenis; « PDF »: het document van de correctie."
+     },
+     "critique": false,
+     "photo": "art-dash-caisse-corrections.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Annuler une correction",
+      "nl": "Een correctie annuleren"
+     },
+     "texte": {
+      "fr": "« annuler » sur une correction réglée ouvre « Annuler la correction … ».\n« Motif » obligatoire : pourquoi l’annuler.\nLe ticket redevient comme avant cette correction : ce qui avait été rendu compte de nouveau dans le chiffre.\nLe PDF de la correction garde la trace de l’annulation ; son statut passe à « annulée ».",
+      "nl": "« annuler » bij een geregelde correctie opent « Annuler la correction … ».\n« Motif » verplicht: waarom ze geannuleerd wordt.\nHet ticket wordt opnieuw zoals vóór die correctie: wat teruggegeven was, telt opnieuw mee in de omzet.\nDe pdf van de correctie bewaart het spoor van de annulering; haar status wordt « annulée »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Contrôle",
+    "nl": "Controle"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Ce que cherche le Contrôle",
+      "nl": "Wat de Contrôle zoekt"
+     },
+     "texte": {
+      "fr": "TF Buddy cherche les tickets semblables encaissés à quelques minutes d’écart.\nUne alerte demande une vérification, elle ne prouve rien.\nLa ressemblance : « mêmes produits, mêmes quantités », « mêmes produits, autres quantités », « un produit de différence ».\nLe plus suspect : les mêmes produits payés autrement (espèces contre carte), ou un ticket refait.\nLa plupart des autres sont deux clients à la suite au coup de feu.\nL’onglet s’ouvre sur « Paiement différent » ; « À vérifier » et « Toutes » à côté, avec leur nombre ; « rapport PDF ».\nLe rail compte en bordeaux, sur « Caisse », les paires à vérifier des 30 derniers jours (compte du magasin connecté).",
+      "nl": "TF Buddy zoekt gelijkaardige tickets die enkele minuten na elkaar afgerekend werden.\nEen alarm vraagt een controle, het bewijst niets.\nDe gelijkenis: « mêmes produits, mêmes quantités », « mêmes produits, autres quantités », « un produit de différence ».\nHet meest verdacht: dezelfde producten anders betaald (cash tegenover kaart), of een overgedaan ticket.\nDe meeste andere zijn twee klanten na elkaar tijdens de piek.\nHet tabblad opent op « Paiement différent »; « À vérifier » en « Toutes » ernaast, met hun aantal; « rapport PDF ».\nDe rail telt in het bordeaux, bij « Caisse », de na te kijken paren van de laatste 30 dagen (account van de winkel aangemeld)."
+     },
+     "critique": false,
+     "photo": "art-dash-caisse-controle.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Analyser une période",
+      "nl": "Een periode analyseren"
+     },
+     "texte": {
+      "fr": "« Du » et « au » : la période, 31 jours au plus (d’office, les trois derniers jours).\n« Fenêtre » : 1, 2, 3, 5 ou 10 minutes entre deux tickets (d’office 3 minutes).\n« Analyser » se lance à la main : le message dit combien de paires sont trouvées, dont combien de nouvelles.",
+      "nl": "« Du » en « au »: de periode, maximaal 31 dagen (standaard de laatste drie dagen).\n« Fenêtre »: 1, 2, 3, 5 of 10 minuten tussen twee tickets (standaard 3 minuten).\n« Analyser » wordt met de hand gestart: het bericht zegt hoeveel paren gevonden zijn, waarvan hoeveel nieuwe."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Comparer et classer une paire",
+      "nl": "Een paar vergelijken en klasseren"
+     },
+     "texte": {
+      "fr": "Le tableau : « Jour », « Ressemblance », « Premier ticket », « Second ticket », « Écart », « Par », « Statut ».\n« comparer » : les produits des deux tickets côte à côte (« pareil », « autre quantité », « en plus », « en moins »), l’écart, la caisse, le paiement.\n« voir les tickets » ouvre Tickets au jour de la paire, le premier ticket ouvert.\nClasser : « Fausse alerte » (deux clients), « Vérifiée », « Confirmer » (un vrai problème), ou revenir à « À vérifier ».",
+      "nl": "De tabel: « Jour », « Ressemblance », « Premier ticket », « Second ticket », « Écart », « Par », « Statut ».\n« comparer »: de producten van beide tickets naast elkaar (« pareil », « autre quantité », « en plus », « en moins »), het tijdsverschil, de kassa, de betaling.\n« voir les tickets » opent Tickets op de dag van het paar, met het eerste ticket open.\nKlasseren: « Fausse alerte » (twee klanten), « Vérifiée », « Confirmer » (een echt probleem), of terug naar « À vérifier »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Le Contrôle et toutes les écritures demandent le compte TF Buddy du magasin : chaque correction, rattachement ou classement est inscrit au nom de la personne connectée.",
+   "nl": "De Contrôle en alle wijzigingen vragen de TF Buddy-account van de winkel: elke correctie, koppeling of klassering wordt op naam van de aangemelde persoon ingeschreven."
+  },
+  {
+   "fr": "Un ticket facturé, à facturer ou en paiement différé ne se corrige pas dans Caisse : une note de crédit, dans Factures.",
+   "nl": "Een ticket dat gefactureerd is, te factureren is of uitgesteld betaald wordt, wordt niet gecorrigeerd in Caisse: een creditnota, in Factures."
+  },
+  {
+   "fr": "Une correction ou son annulation exige un motif : il reste sur le PDF.",
+   "nl": "Een correctie of haar annulering vraagt een reden: die blijft op de pdf staan."
+  },
+  {
+   "fr": "Une alerte du Contrôle ne prouve rien : comparer avant de classer.",
+   "nl": "Een alarm van de Contrôle bewijst niets: eerst vergelijken, dan klasseren."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Un client rapporte deux produits d’un ticket payé en carte, sans facture : où se fait le remboursement ?",
+    "nl": "Een klant brengt twee producten terug van een ticket dat met kaart betaald werd, zonder factuur: waar gebeurt de terugbetaling?"
+   },
+   "choix": {
+    "fr": [
+     "Dans Factures, par une note de crédit",
+     "Caisse › Tickets › « détail » › « Corriger le ticket »",
+     "En supprimant le ticket dans TF Buddy"
+    ],
+    "nl": [
+     "In Factures, met een creditnota",
+     "Caisse › Tickets › « détail » › « Corriger le ticket »",
+     "Door het ticket in TF Buddy te wissen"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Après une correction, que devient le ticket d’origine ?",
+    "nl": "Wat gebeurt er na een correctie met het oorspronkelijke ticket?"
+   },
+   "choix": {
+    "fr": [
+     "Il ne change pas : la correction s’ajoute, avec son numéro et son PDF",
+     "Il est supprimé et refait",
+     "Il passe dans Factures › À facturer"
+    ],
+    "nl": [
+     "Het verandert niet: de correctie komt erbij, met haar nummer en haar pdf",
+     "Het wordt gewist en opnieuw gemaakt",
+     "Het gaat naar Factures › À facturer"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Le Contrôle montre deux tickets semblables à une minute d’écart, l’un en espèces, l’autre en carte : que faire ?",
+    "nl": "De Contrôle toont twee gelijkaardige tickets op één minuut afstand, één cash, één met kaart: wat doe je?"
+   },
+   "choix": {
+    "fr": [
+     "Rien : une alerte prouve une fraude, elle se classe seule",
+     "Supprimer le second ticket",
+     "« comparer », « voir les tickets », puis classer : « Fausse alerte », « Vérifiée » ou « Confirmer »"
+    ],
+    "nl": [
+     "Niets: een alarm bewijst fraude, het klasseert zichzelf",
+     "Het tweede ticket wissen",
+     "« comparer », « voir les tickets », dan klasseren: « Fausse alerte », « Vérifiée » of « Confirmer »"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Une entreprise demande une facture pour son ticket du jour : quel geste dans Caisse ?",
+    "nl": "Een bedrijf vraagt een factuur voor zijn ticket van vandaag: welke handeling in Caisse?"
+   },
+   "choix": {
+    "fr": [
+     "Corriger le ticket",
+     "« rattacher à un client », choisir l’entreprise, « Facture requise pour ce ticket »",
+     "Écrire le nom de l’entreprise dans la remarque"
+    ],
+    "nl": [
+     "Het ticket corrigeren",
+     "« rattacher à un client », het bedrijf kiezen, « Facture requise pour ce ticket »",
+     "De naam van het bedrijf in de opmerking schrijven"
+    ]
+   },
+   "bonne": 1
+  }
+ ]
+}

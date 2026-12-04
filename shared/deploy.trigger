@@ -526,3 +526,4 @@
 2026-12-04T04:10:40Z Franchisés Master : 4e onglet « Le rôle du Master » (qualification, responsabilités, export PDF)
 2026-12-04T04:18:06Z SOP du dashboard magasin : article v1.15, SOP v1.11 (rail en groupes repliables et nouveaux groupes, Rechercher et Notifications, tâches en retard dans Tâches, Redevances dans la Trésorerie)
 2026-12-04T04:31:51Z Dashboard magasin : le compte TF Buddy du magasin connecté signe de nouveau (l'employé lu dans sub) — Peppol, factures, commandes fournisseurs, inventaires, corrections de caisse, prix et production débloqués ; audit de reprise du panel TF Buddy (docs)
+2026-12-04T04:36:37Z Manuel opératoire : thèmes 13, 14, 15 publiés (codes 0.0.73 Livraison, 0.0.74 Achats, 0.0.75 Caisse)

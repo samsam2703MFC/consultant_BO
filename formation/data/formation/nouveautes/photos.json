@@ -35,6 +35,26 @@
   "sha": "b565d90f2de4977dca1c2fe7c1d9752f6260321542a3b321486730afff1c134c",
   "u": "u/20261128-86924aa63841.jpg"
  },
+ "art-dash-achats-cours.jpg": {
+  "sha": "94fd0721f672e1458db86fa7e7848a1cfecceb3f4d9a82027f504ce968c6b07d",
+  "u": "u/20261204-6b7bb796e19e.jpg"
+ },
+ "art-dash-achats-inventaire.jpg": {
+  "sha": "e55d22ec5090ad7c6c4de548ab6fa33b4ece1991d67ca6a70b2f9c324dc30cd7",
+  "u": "u/20261204-2ca16fff89b6.jpg"
+ },
+ "art-dash-achats-matieres.jpg": {
+  "sha": "3ae15a4277e2ea56ad88660b8a83be30995350614672c455f9257119f67f80aa",
+  "u": "u/20261204-800f3f380549.jpg"
+ },
+ "art-dash-achats-nouvelle.jpg": {
+  "sha": "f20a78fe04ee05ffd44618a6c7435b7604a28ac2638897afa7ceb47d4d98117b",
+  "u": "u/20261204-858a61971630.jpg"
+ },
+ "art-dash-achats-reclamations.jpg": {
+  "sha": "4f73c575f719790ea8e5d904dafea22c70da43f334ec1794371b36bcdac982dd",
+  "u": "u/20261204-540c7663f5ab.jpg"
+ },
  "art-dash-bon-enregistrer.jpg": {
   "sha": "f406b792a83653fcbb0ad753ee48e2b29ac8ac9df70817af5b0977e7955366ec",
   "u": "u/20261203-cc112369b8f2.jpg"
@@ -50,6 +70,26 @@
  "art-dash-bon-retrait.jpg": {
   "sha": "1577a116ce0d49fa22173fddc073dfa44a37a6b563a7bea81b703653cfc59155",
   "u": "u/20261203-1a4f482bc794.jpg"
+ },
+ "art-dash-caisse-controle.jpg": {
+  "sha": "19149f0ad733ff51451900db990c07e7532d7dd25b23010318f765ba8a5d6770",
+  "u": "u/20261204-05b476719b72.jpg"
+ },
+ "art-dash-caisse-corrections.jpg": {
+  "sha": "7117793b1f84a851189ad9f61a1ad04c9bb32a842d9ba25af11f60c14177c3d4",
+  "u": "u/20261204-5caefda3dbb8.jpg"
+ },
+ "art-dash-caisse-corriger.jpg": {
+  "sha": "27ffe7f492187a1d604a794edf56ee93893b446df508a725bc6e9205a7cc1497",
+  "u": "u/20261204-8e7b452762bd.jpg"
+ },
+ "art-dash-caisse-detail.jpg": {
+  "sha": "603e540eede8e72f7f3e103cc3ef22f05a23b5ae81d54905034afe4ee1c403bd",
+  "u": "u/20261204-ee5dcd7fa2e4.jpg"
+ },
+ "art-dash-caisse-tickets.jpg": {
+  "sha": "574cb315e9243b088d2ff8ac858cde3dcad347cbaaba96f56a1b2061177206d1",
+  "u": "u/20261204-c771cbe1e9c4.jpg"
  },
  "art-dash-clients-analyse.jpg": {
   "sha": "24ec96a5979fad2a2e15b02c6d74ec02222f067e4b93a6da7405199ae3c5af71",
@@ -194,6 +234,10 @@
  "art-dash-frais-tuiles.jpg": {
   "sha": "60c6fc6bcb59d6099ea452eb631d0110078b06380cf0b6e41552d3c49a7e0503",
   "u": "u/20261122-05702008571c.jpg"
+ },
+ "art-dash-livraison-rail.jpg": {
+  "sha": "ae064248e6aa4d215d12a29fa6ff411496e8e8578ff294000514211c0deb4ec1",
+  "u": "u/20261204-a81134c4d57a.jpg"
  },
  "art-dash-videos-carre.jpg": {
   "sha": "95d1006da8feafd0202f0ec787caf9d19b89c14597fc43cf5b383d37df8ebb4b",
