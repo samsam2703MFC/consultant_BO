@@ -982,6 +982,15 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   non refaites : le dashboard en ligne demande une session (garde d'accès, http renvoyé en https) ; le code servi est
   identique à la branche de déploiement. À refaire : `dash-pl`, `dash-journee`, `dash-heures-semaine`, `dash-resultat`,
   `dash-entete` (et celles du 29/11). NL à relire.
+- **04/12/2026 — ART-PIL-01 v1.15, SOP-PIL-01 v1.11 inchangée** (dashboard jusqu'à `e602a880` du 03/12, 44 commits du
+  dashboard depuis `97c7b012`, le transfert de TF Buddy) : le rail en groupes repliables (`4b9e8332`) avec Production,
+  Livraison, Rapports, Caisse, Factures, Achats, Boutique en ligne, QR codes, « Se former et aide » (Assistance) et
+  Réglages TF Buddy dans la roue ; Rechercher et Notifications à droite du titre (`b2c0f831`) ; la vidéo d'explication à
+  côté du titre (`d827d754`) ; « Demande au bureau » ouvre l'Assistance (`4fc89400`) ; les tâches en retard du rappel de
+  TF Buddy dans Tâches (`ac0fdba7`, `d0c0e986`) ; Redevances dans la Trésorerie (`7c462c31`). Doublon 6 annulé
+  (`e602a880`) : l'objectif reste le budget du cockpit. Hors champ : les modules repris de TF Buddy eux-mêmes.
+  Article : parties 2, 16, 29. Captures non refaites (dashboard en ligne derrière la garde d'accès, https coupé ; code
+  servi identique à la branche de déploiement) : `dash-entete` et `dash-frise` à refaire en plus des précédentes. NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)

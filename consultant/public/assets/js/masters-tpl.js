@@ -15,6 +15,7 @@ export function tplMasters(c, x){
   const { esc } = x;
   const V = c.mst;
   if (!V) { return ''; }
+  if (V.ecran === 'role' && !V.erreur) { return V.chargement ? `<div data-screen="masters" class="mz"><div class="card mz-etat">Lecture…</div></div>` : tplRole(V, x); }
   if (V.chargement) { return `<div data-screen="masters" class="mz"><div class="card mz-etat">Lecture des magasins, des ventes de TF Buddy, des tâches et des visites…</div></div>`; }
   if (V.erreur) { return `<div data-screen="masters" class="mz"><div class="card mz-etat ko">${esc(V.erreur)}</div></div>`; }
   if (!V.mois) { return ''; }
@@ -246,4 +247,18 @@ function tplReglages(G, x){
     </div></div>
     ${G.erreur ? `<p class="ko">${esc(G.erreur)}</p>` : ''}
     <div class="mz-boutons"><button class="vx-lien" ${x.A(G.defaut)}>Valeurs par défaut</button><button class="btn btn--ghost" ${x.A(G.annuler)}>Annuler</button><button class="btn btn--primary" ${x.A(G.enregistrer)}>${G.envoi ? 'Enregistrement…' : 'Enregistrer'}</button></div></section>`;
+}
+
+/* --- Le rôle du Master ----------------------------------------------------------------------------------------------- */
+
+function tplRole(V, x){
+  const { esc } = x;
+  const W = V.role;
+  const champ = p => p.txt != null ? esc(p.txt)
+    : `<input class="mz-n mz-var${p.v === 'primeFormation' ? ' mz-var-l' : ''}" value="${esc(p.val)}" inputmode="numeric" title="Se change ici" ${x.C(p.poser)}>${esc(p.unite)}`;
+  const bloc = b => `<section class="card mz-tab mz-role"><h3>${esc(b.titre)}</h3><ol>${b.items.map(i => `<li>${i.map(champ).join('')}</li>`).join('')}</ol>${b.pied ? `<p class="mu mz-regles">${esc(b.pied)}</p>` : ''}</section>`;
+  return `<div data-screen="masters" class="mz"><div class="mz-tete"><div><h2>Le rôle du Master</h2><span class="mu">Les chiffres encadrés se changent ici.</span></div>
+    <div class="mz-outils"><button class="btn btn--primary" ${x.A(W.pdf)}>Exporter en PDF</button></div></div>
+    ${V.msg ? `<div class="card mz-msg ${V.msg.ok ? 'ok' : 'ko'}"><span>${esc(V.msg.txt)}</span><button class="vx-lien" ${x.A(V.fermerMsg)}>Fermer</button></div>` : ''}
+    <div class="mz-role-g">${bloc(W.blocs[0])}${bloc(W.blocs[1])}</div>${bloc(W.blocs[2])}</div>`;
 }

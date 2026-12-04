@@ -224,5 +224,12 @@ $pp = $p; $pp['masters'][0]['pilote'] = '5'; $pp['masters'][1]['pilote'] = '3';
 $Dp = mstCalcul($pp);
 ok($Dp['masters'][0]['pilote'] === '5' && $Dp['masters'][1]['pilote'] === null, 'le calcul : Sombreffe pilote de A ; Gosselies n’est pas chez B');
 
+// --- le rôle du Master ------------------------------------------------------------------------------------------------------
+ok(mstValiderRole(mstRoleDefaut())[0] === ['ans' => 3, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000], 'rôle : les défauts passent');
+ok(mstValiderRole(['ans' => '5', 'scoring' => 85, 'mois' => 12, 'primeFormation' => '7500'])[0] === ['ans' => 5, 'scoring' => 85, 'mois' => 12, 'primeFormation' => 7500], 'rôle : des nombres en texte');
+ok(mstValiderRole(['ans' => 3, 'scoring' => 120, 'mois' => 6, 'primeFormation' => 5000])[1] !== null, 'rôle : scoring au-delà de 100 refusé');
+ok(mstValiderRole(['ans' => 3, 'scoring' => 80, 'mois' => 0, 'primeFormation' => 5000])[1] !== null, 'rôle : 0 mois refusé');
+ok(mstValiderRole(['ans' => 2.5, 'scoring' => 80, 'mois' => 6, 'primeFormation' => 5000])[1] !== null && mstValiderRole('x')[1] !== null, 'rôle : pas de demi-année, un objet');
+
 echo "\n" . ($n - $ko) . " / $n\n";
 exit($ko ? 1 : 0);

@@ -17,6 +17,7 @@ import { geoCharger, geoPret, carteSvg, commune } from './masters-carte.js';
 import { editeur, communesTxt } from './masters-editeur.js';
 import { CRIT, CLES, caseCrit, reglesTxt, scoreTxt, scoreCls, annuelTxt, regleRemu, bonusInfo, conditionsBonus } from './masters-score.js';
 import { pageMaster, vueMaster } from './masters-page.js';
+import { roleContenu, rolePdf } from './masters-role.js';
 
 const MST_COULEURS = ['#8D1D2C', '#4B3C8C', '#2F6B5E', '#B0792A', '#3A5A8C', '#7A3E6C'];   // celles de masters.php
 
@@ -78,6 +79,7 @@ function deposer(app, D, dest, nomDest){
 
 export function valsMasters(app, c, ecran){
   const S = app.state;
+  if (ecran === 'role') { valsRole(app, c); return; }
   charger(app, false);
   chargerGeo(app);
   const LL = S.mzL || {};
@@ -587,4 +589,37 @@ function valsReglages(app, D){
         charger(app, true);
       });
     } };
+}
+
+/* --- Le rôle du Master (04/12/2026) ---------------------------------------------------------------------------------- */
+
+/** Ce qui qualifie un Master, ses responsabilités, ce qu'il touche ; les variables se changent dans le texte. */
+function valsRole(app, c){
+  const S = app.state, L = S.mzRoleL;
+  if (!L) {
+    app.setState({ mzRoleL: { chargement: true } });
+    readOne('/masters/role').then(d => app.setState({ mzRoleL: { d: d && d.role ? d : { error: d && d.error ? d.error : 'injoignable' } } }));
+  }
+  const d = L && L.d;
+  const V = c.mst = { ecran: 'role', chargement: !d,
+    erreur: d && d.error ? (d.error === 'injoignable' ? 'Le serveur du cockpit n’a pas répondu : réessayez dans un instant.' : d.error) : null };
+  if (!d || d.error) { return; }
+  const role = d.role;
+  V.msg = S.mzMsg || null;
+  V.fermerMsg = () => app.setState({ mzMsg: null });
+  V.relire = () => app.setState({ mzRoleL: null });
+  const poser = k => e => {
+    const n = Object.assign({}, app.state.mzRoleL.d.role, { [k]: parseInt(String(e.target.value).replace(/[^\d]/g, ''), 10) });
+    if (isNaN(n[k]) || n[k] === role[k]) { e.target.value = role[k]; return; }
+    envoyer(app, 'PUT', '/masters/role', { role: n }).then(res => {
+      if (!res.ok) { app.setState({ mzMsg: { ok: false, txt: 'Pas enregistré : ' + (res.error || 'refusé') } }); return; }
+      const g = app.state.mzRoleL;
+      app.setState({ mzRoleL: { d: Object.assign({}, g.d, { role: res.role || n }) }, mzMsg: { ok: true, txt: 'Enregistré.' } });
+    });
+  };
+  V.role = {
+    blocs: roleContenu(d.reglages).map(b => ({ titre: b.titre, pied: b.pied || '',
+      items: b.items.map(i => i.map(p => typeof p === 'string' ? { txt: p } : { v: p.v, val: String(role[p.v]), unite: p.unite || '', poser: poser(p.v) })) })),
+    pdf: () => { if (!rolePdf(role, d.reglages)) { app.setState({ mzMsg: { ok: false, txt: 'Fenêtre bloquée par le navigateur : autorisez les fenêtres pour le cockpit.' } }); } },
+  };
 }
