@@ -119,3 +119,71 @@ export const lireCommentaires = (ad: string, relire: boolean) =>
 
 export const masquerCommentaire = (id: string, masquer: boolean) =>
   socialApi('POST', `/darkposts/commentaires/${encodeURIComponent(id)}/masquer`, { masquer })
+
+// ── Assistant « Nouvelle publicité » (src/pubassistant.php du module) ─────────────────────────
+
+/** Le brouillon de l'assistant, un par personne, enregistré au fil de la saisie. */
+export interface BrouillonPub {
+  etape: number
+  spec: Record<string, unknown>
+  maj: string
+}
+export const lireBrouillonPub = () => socialApi<{ brouillon: BrouillonPub | null }>('GET', '/pub/brouillon').then((r) => r?.brouillon ?? null)
+export const ecrireBrouillonPub = (spec: unknown, etape: number) =>
+  socialApi<{ brouillon: { etape: number; maj: string } }>('PUT', '/pub/brouillon', { spec, etape }).then((r) => r.brouillon)
+export const fermerBrouillonPub = () => socialApi('DELETE', '/pub/brouillon')
+
+/** Le lien du bouton et les UTM de chaque boutique, tels que le serveur les enverra à Meta. */
+export interface LienPub {
+  shop: string
+  nom: string
+  lien: string
+  urlTags: string
+}
+export const lireLiensPub = (spec: unknown) => socialApi<{ liens: LienPub[] }>('POST', '/pub/liens', { spec }).then((r) => r.liens ?? [])
+
+/** Répartition du budget : à parts égales, ou selon le CA de caisse sur 28 jours (parts égales si illisible, `note`). */
+export interface RepartitionPub {
+  mode: 'egal' | 'ventes'
+  parts: Record<string, number>
+  ca: Record<string, number | null>
+  note: string | null
+  erreurs: string[]
+}
+export const repartirBudgetPub = (shops: string[], total: number, mode: 'egal' | 'ventes') =>
+  socialApi<RepartitionPub>('POST', '/pub/repartition', { shops, total, mode })
+
+/** Un contrôle avant envoi : une erreur bloque, un conseil se lit ; `etape` = où le corriger. */
+export interface ControlePub {
+  niveau: 'erreur' | 'conseil' | 'ok'
+  etape: number
+  texte: string
+  action?: string | null
+}
+export const controlerPub = (spec: unknown) => socialApi<{ controles: ControlePub[]; erreurs: number; conseils: number }>('POST', '/pub/controles', { spec })
+
+/** Ce que Meta prévoit (delivery_estimate) ; `source: 'module'` quand Meta n'a rien rendu (`raison`). */
+export interface EstimationPub {
+  source: 'meta' | 'module'
+  raison?: string
+  audience?: [number, number]
+  portee?: number
+  resultats?: number
+  jours?: number
+  coutParResultat?: number | null
+  erreurs?: string[]
+}
+export const estimerPub = (spec: unknown) => socialApi<EstimationPub>('POST', '/pub/estimation', { spec })
+
+/** La version néerlandaise proposée par l'IA, à relire (un texte qui perd une variable est écarté : `remarques`). */
+export const traduirePubNl = (textes: { message: string; headline: string; description: string }) =>
+  socialApi<{ nl: { message: string; headline: string; description: string }; remarques: string[] }>('POST', '/pub/traduire', textes)
+
+/** Les publics enregistrés proposés (le CRM : indisponible tant que le consentement RGPD n'est pas confirmé). */
+export interface PublicPub {
+  id: string
+  nom: string
+  source: 'page' | 'pixel' | 'crm'
+  indisponible?: string
+}
+export const lirePublicsPub = () => socialApi<{ publics: PublicPub[] }>('GET', '/pub/publics').then((r) => r.publics ?? [])

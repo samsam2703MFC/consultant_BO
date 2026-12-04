@@ -33,6 +33,7 @@ import {
 } from '../../lib/social/api-publicites'
 import type { CommentaireDark, ComptesPub, DarkPost, Demandes, ImportMeta, Meilleurs, PostBoost, ReglesPause } from '../../lib/social/api-publicites'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
+import NouvellePub from './NouvellePub'
 
 export interface PublicitesViewProps {
   /** « Gérer les formulaires de leads → » : l'écran Leads du module. */
@@ -40,7 +41,7 @@ export interface PublicitesViewProps {
 }
 
 /** Une publicité de l'état du module (créée ici, ou campagne récupérée chez Meta : `origin: 'meta'`). */
-interface Pub extends Objet {
+export interface Pub extends Objet {
   name: string
   campaign?: string | null
   objective: string
@@ -83,7 +84,7 @@ interface Pub extends Objet {
   budgetDemande?: number
 }
 
-interface Boost {
+export interface Boost {
   metaId: string
   compte: string
   canal: string
@@ -95,7 +96,7 @@ interface Boost {
   demande: number | null
 }
 
-interface Variante {
+export interface Variante {
   post: string
   message: string
   headline: string
@@ -104,7 +105,7 @@ interface Variante {
 }
 
 /** Les réglages de l'assistant (gardés tels quels sur la pub, `spec`, pour la reprendre). */
-interface Assistant {
+export interface Assistant {
   name: string
   campaign: string
   account: 'boutique' | 'reseau'
@@ -148,10 +149,40 @@ interface Assistant {
   pixel: boolean
   variants: Variante[]
   boost?: Boost | null
+  // Assistant « Nouvelle publicité » (04/12/2026) — le serveur les lit (src/ads.php, src/pubassistant.php).
+  /** Ce que doit faire la pub, dit en clair (il règle objectif, optimisation, destination et bouton). */
+  but?: 'boutique' | 'site' | 'contacts' | 'notoriete' | 'messages'
+  /** Le visuel d'un dark post choisi sans post du module (médiathèque, photos du webshop). */
+  media?: { kind: 'image' | 'carousel' | 'video'; items: MediaPub[] }
+  /** Où mène le bouton : webshop de chaque boutique, produit du webshop, page du site, adresse libre. */
+  lienMode?: 'webshop' | 'produit' | 'page' | 'libre' | ''
+  lienProduit?: { id: number; name: string; categoryId?: number } | null
+  /** Paramètres UTM écrits d'après l'opération et la boutique. */
+  utmAuto?: boolean
+  /** Part de chaque boutique (même unité que `budgetType` : par jour ou au total). */
+  budgets?: Record<string, number>
+  repartition?: 'egal' | 'ventes' | 'main'
+  /** Publics enregistrés : abonnés de la Page, visiteurs et acheteurs du webshop. */
+  publics?: Record<string, 'inclure' | 'exclure'>
+  startTime?: string
+  endTime?: string
+  descriptionNl?: string
+  /** « Repartir d'une pub existante » : le nom de la pub d'origine. */
+  repartiDe?: string
+}
+
+/** Un visuel choisi dans l'assistant (adresse publique, dimensions lues). */
+export interface MediaPub {
+  src: string
+  kind?: 'image' | 'video'
+  w?: number
+  h?: number
+  name?: string
+  poster?: string
 }
 
 /** Un post du module (pour le choix du visuel). */
-interface PostPub extends Objet {
+export interface PostPub extends Objet {
   title: string
   date: string
   status: string
@@ -161,7 +192,8 @@ interface PostPub extends Objet {
   dark?: boolean
   shops?: string[] | 'all'
   frise?: { tiles?: unknown[] }
-  media?: { kind?: string }[]
+  media?: { kind?: string; src?: string }[]
+  campaign?: string | null
   montage?: { kind?: string; m?: { title?: string } }
 }
 
@@ -219,7 +251,7 @@ const param = (k: string) => new URLSearchParams(window.location.search).get(k)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 
 /** Le format de pub qu'un post du module donne (comme le serveur : frise et panorama en carrousel à ordre fixe). */
-function formatDe(p: PostPub | null | undefined) {
+export function formatDe(p: PostPub | null | undefined) {
   if (!p) return { kind: 'image', n: 1, locked: false, label: 'Image' }
   if (p.frise && Array.isArray(p.frise.tiles) && p.frise.tiles.length === 3) return { kind: 'carousel', n: 3, locked: true, label: 'Carrousel 3 · ordre fixe' }
   const media = p.media || []
@@ -256,6 +288,8 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
   const [w, setW] = useState<Assistant | null>(null)
   const [err, setErr] = useState('')
   const [replaceId, setReplaceId] = useState<string | null>(null)
+  /** Le nouvel assistant (« Nouvelle publicité ») ; l'ancien reste derrière « Mode avancé » (wizOpen). */
+  const [npub, setNpub] = useState<{ initial: Assistant; reprendre: boolean; etape?: number; replace: string | null; cle: number } | null>(null)
   const [toast, setToast] = useState('')
   const toastT = useRef<number | undefined>(undefined)
   const boostT = useRef<number | undefined>(undefined)
@@ -428,7 +462,56 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
       .then((c) => c && setComptesLus(c))
       .catch(() => {})
   }
-  const openWiz = (c: string, postId?: string | null) => ouvrir(assistantNeuf(c, postId))
+  /**
+   * La description de l'assistant complétée pour « Nouvelle publicité » : dark post, webshop de chaque boutique, UTM
+   * automatiques, une part de budget par boutique. Une pub de l'ancien assistant (montant par boutique en « une pub par
+   * boutique ») garde ses montants : chaque boutique reçoit le montant qu'elle avait.
+   */
+  const specNeuve = (a: Assistant, nouvelle: boolean): Assistant => {
+    const shops = a.shops
+    let budgets = a.budgets
+    if (!budgets || !Object.keys(budgets).length) {
+      budgets = {}
+      if (nouvelle) {
+        const total = 7.5 * Math.max(1, shops.length)
+        shops.forEach((id) => (budgets![id] = Math.round((total / Math.max(1, shops.length)) * 100) / 100))
+      } else if (a.account === 'boutique') shops.forEach((id) => (budgets![id] = a.amount))
+      else shops.forEach((id) => (budgets![id] = Math.round((a.amount / Math.max(1, shops.length)) * 100) / 100))
+    }
+    return {
+      ...a,
+      ...(nouvelle
+        ? { crea: a.boost || a.post ? a.crea : 'new', ageMax: 65, spendCap: 0, interests: a.boost ? [] : ['Boulangerie', 'Pâtisserie', 'Famille'], advantage: true, cta: a.boost ? a.cta : 'ORDER_NOW', adName: a.adName || '' }
+        : {}),
+      but: a.but,
+      media: a.media ?? { kind: 'image', items: [] },
+      lienMode: a.lienMode ?? (nouvelle ? 'webshop' : 'libre'),
+      utmAuto: a.utmAuto ?? nouvelle,
+      repartition: a.repartition ?? 'egal',
+      budgets,
+      publics: a.publics ?? {},
+      startTime: a.startTime ?? '07:00',
+      endTime: a.endTime ?? '22:00',
+      descriptionNl: a.descriptionNl ?? '',
+      status: 'PAUSED',
+      adStatus: 'PAUSED',
+    }
+  }
+  const ouvrirNouvelle = (a: Assistant, opts: { reprendre?: boolean; etape?: number; replace?: string | null; nouvelle?: boolean } = {}) => {
+    setWizOpen(false)
+    setNpub({ initial: specNeuve(a, opts.nouvelle ?? true), reprendre: !!opts.reprendre, etape: opts.etape, replace: opts.replace ?? null, cle: Date.now() })
+    lireComptesPub()
+      .then((c) => c && setComptesLus(c))
+      .catch(() => {})
+  }
+  const openWiz = (c: string, postId?: string | null) => ouvrirNouvelle(assistantNeuf(c, postId), { reprendre: !postId && !c })
+  /** « Mode avancé » : l'ancien assistant, avec les réglages de la nouvelle (montant par boutique en « une pub par boutique »). */
+  const versAncien = (a: Assistant, remplace: string | null) => {
+    const total = Object.values(a.budgets || {}).reduce((x, y) => x + (Number(y) || 0), 0)
+    const amount = a.account === 'boutique' ? Math.round((total / Math.max(1, a.shops.length)) * 100) / 100 : total
+    setNpub(null)
+    ouvrir({ ...a, amount: amount || a.amount, budgets: undefined, repartition: undefined, name: a.name || a.adName }, remplace)
+  }
 
   /** Booster un post de la Page ou de l'Instagram : l'assistant s'ouvre prérempli (engagement, la boutique du post). */
   const openBoost = (b: PostBoost, demande: number | null) => {
@@ -437,7 +520,7 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
     const propre = !!(sh && sh.ads === 'connected' && !sh.test)
     const titre = String(b.titre || 'Publication').slice(0, 60)
     const eng = OBJECTIFS.find((o) => o.id === 'OUTCOME_ENGAGEMENT')
-    ouvrir({
+    ouvrirNouvelle({
       ...a,
       account: b.shop ? (propre ? 'boutique' : 'reseau') : a.account,
       shops: b.shop ? [b.shop] : a.shops,
@@ -470,7 +553,7 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
     const spec = a.spec as Assistant
     // « Itinéraire » était le bouton par défaut du trafic : avec un lien vers un site, « Commander ».
     const cta = spec.cta === 'GET_DIRECTIONS' && spec.dest === 'WEBSITE' ? { cta: 'ORDER_NOW' } : {}
-    ouvrir({ ...assistantNeuf(spec.campaign || ''), ...spec, adName: spec.adName || a.name, ...cta }, a.id)
+    ouvrirNouvelle({ ...assistantNeuf(spec.campaign || ''), ...spec, adName: spec.adName || a.name, ...cta }, { replace: a.id, nouvelle: false })
   }
 
   // Ouverture : `?ad=` (suivi), `?new=1&c=&post=` (assistant), `?importer=1`.
@@ -1118,6 +1201,43 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           />
         ) : null}
       </div>
+
+      {npub ? (
+        <NouvellePub
+          key={npub.cle}
+          initial={npub.initial}
+          reprendreBrouillon={npub.reprendre}
+          etapeInitiale={npub.etape}
+          etat={etat}
+          serveur={serveur}
+          TODAY={TODAY}
+          COMPTES={COMPTES}
+          RESEAU_ACC={RESEAU_ACC}
+          IDS={IDS}
+          GEO={GEO}
+          totalOf={totalOf}
+          lienLeads={lienLeads}
+          onGererFormulaires={onGererFormulaires}
+          onEnvoyer={(ad) => {
+            // Reprise d'une pub que Meta n'a pas créée : la nouvelle remplace l'ancienne.
+            enregistrer({ ads: etat.ads.filter((x) => x.id !== npub.replace).concat(ad) })
+            journaliser('Publicité', `« ${ad.name} » créée (${ad.metaObjective}${ad.dark ? ', dark post' : ''}, ${ad.shops.length} boutique(s))`)
+            if (ad.boost?.demande) {
+              window.clearTimeout(boostT.current)
+              boostT.current = window.setTimeout(() => void loadBoost(false), 3000)
+            }
+          }}
+          onQuitter={() => setNpub(null)}
+          onModeAvance={(x) => versAncien(x, npub.replace)}
+          onSuivi={(id) => {
+            setNpub(null)
+            setAct('all')
+            setSelId(id)
+          }}
+          onAutre={() => ouvrirNouvelle(assistantNeuf(''))}
+          onDupliquer={(x) => setNpub({ initial: x, reprendre: false, etape: 6, replace: null, cle: Date.now() })}
+        />
+      ) : null}
 
       {wizOpen && w ? (
         <Wizard
@@ -2496,7 +2616,7 @@ function Wizard(P: WizardProps) {
                   <span>
                     Lien de destination <Tech>link *</Tech>
                   </span>
-                  <input type="url" value={w.link} onChange={(e) => W({ link: e.target.value })} />
+                  <input type="url" value={w.link} onChange={(e) => W({ link: e.target.value, lienMode: 'libre' })} />
                 </label>
                 <label className="pub__champ">
                   <span>
@@ -2547,7 +2667,7 @@ function Wizard(P: WizardProps) {
                 <span>
                   Paramètres de suivi <Tech>url_tags</Tech>
                 </span>
-                <input type="text" value={w.urlTags} onChange={(e) => W({ urlTags: e.target.value })} />
+                <input type="text" value={w.urlTags} onChange={(e) => W({ urlTags: e.target.value, utmAuto: false })} />
               </label>
               <span className="muted pub__petit">
                 Identité Instagram : compte de chaque boutique <Tech>object_story_spec.instagram_user_id</Tech>
