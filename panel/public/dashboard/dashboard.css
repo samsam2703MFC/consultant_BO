@@ -223,7 +223,7 @@ table.db-t{width:100%;border-collapse:collapse;font-size:12px}
 .db-mo .bars i{display:block;width:44px;border-radius:5px 5px 0 0;min-height:2px}
 .db-mo .bars i.b{background:var(--chip)}.db-mo .bars i.r{background:var(--chart-real)}.db-mo .bars i.r.ok{background:var(--green)}.db-mo .bars i.r.enc{background:var(--prize)}
 .db-mo .n{font:400 12px var(--font-ui);margin-top:6px}.db-mo .d{font:400 10.5px var(--font-ui);color:var(--color-text-muted)}
-.db-nv{border-left:4px solid var(--line);background:var(--color-background-secondary);border-radius:0 9px 9px 0;padding:8px 12px;margin:0 0 8px}
+.db-nv{background:var(--color-background-secondary);border-radius:9px;padding:8px 12px;margin:0 0 8px}
 .db-nv .q{font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);display:flex;justify-content:space-between;gap:8px}
 .db-nv .q span:last-child{text-transform:none;letter-spacing:0;font-weight:400}
 .db-nv p{margin:4px 0 0;font:400 11.5px/1.45 var(--font-ui);white-space:pre-line}
@@ -3037,7 +3037,7 @@ button.rv-x:hover{background:rgba(0,0,0,.06)}
 .fd-tete{display:grid;grid-template-columns:minmax(280px,1fr) 2fr;gap:20px;align-items:center;padding:16px 18px}
 .fd-id{display:flex;gap:12px;align-items:center}.fd-id b{display:block;font-family:var(--font-display);font-size:21px;font-weight:400}.fd-id span{font-size:12px;color:var(--color-text-muted)}
 .fd-av{width:44px;height:44px;border-radius:50%;background:var(--color-background-secondary);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--color-text-muted);flex:none}
-.fd-k{display:grid;grid-template-columns:repeat(4,1fr)}.fd-k div{padding:0 14px;border-left:3px solid var(--color-border-tertiary)}
+.fd-k{display:grid;grid-template-columns:repeat(4,1fr)}.fd-k div{padding:0 14px}.fd-k div+div{border-left:1px solid var(--color-border-tertiary)}
 .fd-k b{display:block;font-family:var(--font-display);font-size:20px;font-weight:400}.fd-k span{display:block;font-size:11.5px;color:var(--color-text-muted);margin-top:3px;line-height:1.35}
 .fd-g3{display:grid;grid-template-columns:280px 1fr 320px;gap:12px;margin-top:12px}
 .fd-g3b{display:grid;grid-template-columns:300px 300px 1fr;gap:12px;margin-top:0}
@@ -3193,7 +3193,7 @@ body.ia-ouvert{overflow:hidden}
 @keyframes ia-respire{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 
 /* La phrase de finition de l'assistant (12/11/2026) : après les puces et les priorités, en accent bordeaux. */
-.ia-fin{margin:12px 0 2px;padding:9px 12px;border-left:3px solid var(--line);background:var(--table-head);border-radius:0 8px 8px 0;font-size:13px;line-height:1.5;color:var(--color-text)}
+.ia-fin{margin:12px 0 2px;padding:9px 12px;background:var(--table-head);border-radius:8px;font-size:13px;line-height:1.5;color:var(--color-text)}
 
 /* La part des tickets scannés (12/11/2026) : le grand chiffre, puis l'échelle 0–90 % en sept bandes et son repère. */
 .fd-scan{padding:20px 24px 26px;margin-bottom:16px}

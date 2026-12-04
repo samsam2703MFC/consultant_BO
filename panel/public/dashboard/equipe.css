@@ -599,7 +599,7 @@ button.eqp-as-et:hover b{text-decoration:underline}
 .eqp-tc-crs{display:flex;gap:6px;flex-wrap:wrap}
 .eqp-tc-cr{display:flex;flex-direction:column;gap:3px;flex:1 1 150px;min-width:150px;max-width:240px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:repeating-linear-gradient(135deg,var(--total-line) 0 6px,var(--table-head) 6px 12px)}
 .eqp-tc-cr .h{font-size:11px;font-weight:400;font-variant-numeric:tabular-nums}.eqp-tc-cr .h i{font-style:normal;font-weight:400;color:var(--muted)}
-.eqp-tc-cr .tk{padding:3px 6px;border-left:3px solid;border-radius:4px;background:#fff;font-size:11px;line-height:1.35}
+.eqp-tc-cr .tk{padding:3px 6px;border-radius:4px;background:#fff;font-size:11px;line-height:1.35}
 .eqp-tc-cr .tk b{font-weight:400;font-variant-numeric:tabular-nums}.eqp-tc-cr .tk i{display:block;font-style:normal;font-size:10.5px;color:var(--muted-2)}
 .eqp-tc-cr .lb{font-size:10.5px;color:var(--green)}.eqp-tc-cr .vide{font-size:11px;color:var(--muted)}
 .eqp-tc-rien{font-size:11.5px;color:var(--muted)}

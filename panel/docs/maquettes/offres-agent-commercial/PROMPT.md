@@ -67,7 +67,8 @@ Il suit les offres EN COURS du magasin, lues dans TF Buddy (l'ERP) par son API (
 | le client répond par e-mail | résume, dit s'il accepte, prépare la réponse ;         | e-mail, dans le fil  | non, le magasin valide   |
 |                             | s'il accepte, propose « Envoyer et convertir »         |                      |                          |
 | 2 relances sans réponse     | « à appeler » (≥ 3 j après la seconde, J+10)           | — (le magasin)       | —                        |
-Modes : Éteint (par défaut) · Prépare, vous validez · Relance seul. Changer de mode fait suivre les relances qui attendent.
+Modes : Éteint · Prépare, vous validez (par défaut depuis le 04/12/2026 : un magasin qui n'a jamais choisi, sa boîte reliée, y
+passe seul ; « Éteint » choisi reste éteint — oaAllumerParDefaut) · Relance seul. Changer de mode fait suivre les relances qui attendent.
 Allumé, il part de maintenant : une offre créée avant n'est pas renvoyée, mais relancée, comptée depuis sa création
 (30 jours au plus) ; la réception n'est lue qu'à partir du prochain e-mail (jamais l'arriéré).
 Garde-fous (codés) :
