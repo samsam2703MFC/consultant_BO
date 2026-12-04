@@ -69,7 +69,7 @@ function mcContenu(array $c): array
         $v = $pct($c['foodCost']);
         $ajoute("Food cost : $v du CA au plus", "Foodcost: maximaal $v van de omzet",
             "Le coût matière — le coût de recette de tout ce qui est vendu — divisé par le chiffre d'affaires du mois.\n"
-            . "Il se lit dans le dashboard (la matière, en % des ventes) et chez le Coach Vente.\n"
+            . "Il se lit dans le dashboard (la matière, en % des ventes) et chez le Spécialiste vente (Assistant IA).\n"
             . "Au-dessus de $v, le levier est le prix : les produits vendus sous la médiane des boulangeries concurrentes montent à la médiane, avec un lot qui garde le prix actuel pour qui prend plus.",
             "De grondstofkosten — de receptkosten van alles wat verkocht wordt — gedeeld door de omzet van de maand.\n"
             . "Je leest ze af in het dashboard (de grondstoffen, in % van de verkoop) en bij de Verkoopcoach.\n"
@@ -120,12 +120,12 @@ function mcContenu(array $c): array
     $regle = [
         ['numero' => '1', 'titre' => $e('Qui les règle', 'Wie ze bepaalt'),
          'texte' => $e("Le Catalogue des KPI du cockpit (Paramètres) règle le food cost, le personnel, le panier moyen et les articles par ticket : une valeur changée là s'applique partout — rapports, dashboard, trésorerie, prix objectif des produits, Coach Vente — et cet article passe à la version suivante.\n"
-                . "Les clients scannés et les menus sont les objectifs du Coach Vente (cockpit, Assistant · coachs).",
+                . "Les clients scannés et les menus sont les objectifs du Spécialiste vente (cockpit, Assistant · agents).",
                 "De KPI-catalogus van de cockpit (« Paramètres ») bepaalt de foodcost, de personeelskosten, het gemiddelde ticketbedrag en de artikelen per ticket: een waarde die daar wijzigt, geldt overal — rapporten, dashboard, thesaurie, streefprijs van de producten, Verkoopcoach — en dit artikel krijgt een nieuwe versie.\n"
                 . "De gescande klanten en de menu's zijn doelstellingen van de Verkoopcoach (cockpit, « Assistant · coachs »)."), 'critique' => false],
         ['numero' => '2', 'titre' => $e('Où les suivre', 'Waar je ze opvolgt'),
          'texte' => $e("Dans le dashboard du magasin, mois en cours et mois dernier.\n"
-                . "Chez le Coach Vente : « Où en sont mes objectifs 2026 ? » — il donne l'écart à chaque cible, ce qu'il vaut en euros, et le geste qui le rapproche.",
+                . "Chez le Spécialiste vente (Assistant IA) : « Où en sont mes objectifs 2026 ? » — il donne l'écart à chaque cible, ce qu'il vaut en euros, et le geste qui le rapproche.",
                 "In het winkeldashboard, de lopende en de vorige maand.\n"
                 . "Bij de Verkoopcoach, met de vraag « Où en sont mes objectifs 2026 ? »: hij geeft per doelstelling het verschil, wat dat in euro waard is en de actie die het dichterbij brengt."), 'critique' => false],
     ];

@@ -286,7 +286,7 @@ function bndFicheHtml(array $f): string
     $h .= '<h2>La mise en place</h2><ol><li>L’affiche du bundle au comptoir, à côté de la caisse.</li>'
         . '<li>Le ' . $e(mb_strtolower($f['xNom'])) . ' au premier rang de la vitrine' . ($f['moment'] ? ', ' . $e($f['moment']) : '') . '.</li>'
         . '<li>Le bundle proposé à chaque client qui prend un ' . $e(mb_strtolower($f['xNom'])) . ' ou un ' . $e(mb_strtolower($f['yNom'])) . '.</li></ol>';
-    $h .= '<div class="pied">Préparée par le Coach Vente, validée par le magasin le ' . $e(date('d/m/Y à H:i', strtotime($f['le'] ?? 'now'))) . '. Une question : la Demande au bureau, dans le dashboard.</div>';
+    $h .= '<div class="pied">Préparée par le Spécialiste vente, validée par le magasin le ' . $e(date('d/m/Y à H:i', strtotime($f['le'] ?? 'now'))) . '. Une question : la Demande au bureau, dans le dashboard.</div>';
     return $h . '</body></html>';
 }
 
@@ -335,7 +335,7 @@ function bndPreparer(int $sid, array $b): array
 function bndCorpsPanel(int $sid, array $f): array
 {
     return ['shop' => $sid, 'action' => 'envoyer', 'nom' => $f['nom'],
-        'description' => '1 ' . $f['xNom'] . ' + 1 ' . $f['yNom'] . ' : ' . number_format($f['prix'], 2, ',', ' ') . ' € au lieu de ' . number_format($f['separes'], 2, ',', ' ') . ' € (bundle préparé par le Coach Vente).',
+        'description' => '1 ' . $f['xNom'] . ' + 1 ' . $f['yNom'] . ' : ' . number_format($f['prix'], 2, ',', ' ') . ' € au lieu de ' . number_format($f['separes'], 2, ',', ' ') . ' € (bundle préparé par le Spécialiste vente).',
         'x' => ['q' => 1, 'prods' => [['id' => $f['x'], 'nom' => $f['xNom']]]],
         'y' => ['q' => 1, 'prods' => [['id' => $f['y'], 'nom' => $f['yNom']]], 'type' => 'FIXED_PRICE', 'valeur' => $f['couple']['prixY']],
         'du' => $f['du'] . ' 00:00', 'au' => $f['au'] . ' 23:59', 'creneaux' => [], 'repetable' => true, 'maxParTicket' => null, 'canal' => $f['canal']];
@@ -453,7 +453,7 @@ function wr_bnd_lancer(): array
     Db::exec('INSERT INTO panel_aia_bundle (shop_id, cree_le, nom, produit_x, produit_y, prix, du, au, canal, panel_id, fiche) VALUES (?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [$sid, $f['nom'], $f['x'], $f['y'], $f['prix'], $f['du'], $f['au'], $f['canal'], $panelId, json_encode($f, JSON_UNESCAPED_UNICODE)]);
     $id = (int) Db::pdo()->lastInsertId();
-    journalAdd('Magasin ' . $sid, 'Promotions', null, 'Bundle « ' . $f['nom'] . ' » lancé avec le Coach Vente : ' . number_format($f['prix'], 2, ',', ' ') . ' €, du ' . date('d/m', strtotime($f['du'])) . ' au ' . date('d/m', strtotime($f['au'])));
+    journalAdd('Magasin ' . $sid, 'Promotions', null, 'Bundle « ' . $f['nom'] . ' » lancé avec le Spécialiste vente : ' . number_format($f['prix'], 2, ',', ' ') . ' €, du ' . date('d/m', strtotime($f['du'])) . ' au ' . date('d/m', strtotime($f['au'])));
     $envoi = null;
     if (!empty($b['envoyer'])) {
         $envoi = bndEnvoyer($sid, $f);

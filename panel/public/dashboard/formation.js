@@ -16,7 +16,7 @@
  * de formation (ci-dessus) reste à un clic, en haut à droite, avec ses quatre nombres.
  *
  * `window.DashFormation.racine(shop, {apiBase, aller, professeur, fc})` rend l'élément du module, gardé d'un rendu à
- * l'autre ; `professeur(question)` ouvre l'assistant sur le Professeur (dashboard.js) ; `fc` : un dossier à ouvrir.
+ * l'autre ; `professeur(question)` ouvre l'assistant sur le Formateur, l'agent du manuel (le Professeur jusqu'au 04/12/2026 ; dashboard.js) ; `portrait` : son portrait ; `fc` : un dossier à ouvrir.
  */
 (function () {
   'use strict';
@@ -76,9 +76,9 @@
   const barre = pct => `<span class="fs-av"><span class="b"><i class="${pct >= 100 ? '' : 'o'}" style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></span><span>${pct == null ? '—' : pct + ' %'}</span></span>`;
   function professeur(questions) {
     if (!st.prof) { return ''; }
-    return `<aside class="fs-carte fs-prof"><div class="fs-prof-t"><img src="avatars/professeur.svg" alt=""><div><b>Le Professeur</b><span>Il répond à partir de <b>votre dossier de formation</b> — vos formations continues, avec les adaptations faites pour votre magasin — et du Manuel opératoire.</span></div></div>
+    return `<aside class="fs-carte fs-prof"><div class="fs-prof-t"><img src="${esc(st.portrait || 'avatars/professeur.svg')}" alt=""><div><b>Le Formateur</b><span>Il répond à partir de <b>votre dossier de formation</b> — vos formations continues, avec les adaptations faites pour votre magasin — et du Manuel opératoire.</span></div></div>
       <div class="fs-k">Questions toutes prêtes</div>${questions.map((q, i) => `<button type="button" class="fs-qp" data-fs-prof="${i}">${esc(q[0])}<small>${esc(q[1] || '')}</small></button>`).join('')}
-      <div class="fs-q"><input class="db-sel" data-fs-q="1" value="${esc(st.q)}" placeholder="Posez votre question au Professeur…"><button type="button" class="db-btn" data-fs-prof="q">Demander</button></div>
+      <div class="fs-q"><input class="db-sel" data-fs-q="1" value="${esc(st.q)}" placeholder="Posez votre question au Formateur…"><button type="button" class="db-btn" data-fs-prof="q">Demander</button></div>
       <p class="fs-n">Il ne voit que le dossier de votre magasin. Il cite la formation et l’étape qu’il a lues.</p></aside>`;
   }
   let questions = [];
@@ -89,7 +89,7 @@
     const k = (v, l, c) => `<span class="k${c ? ' ' + c : ''}"><b>${st.d ? v || 0 : '…'}</b><small>${l}</small></span>`;
     return `<div class="fs-acc-h"><button type="button" class="fs-mini" data-fs-vue="dossier"><span class="t">${ICO_FO}<b>Mon dossier de formation</b>${nv ? `<em class="fs-nv">${nv} nouveau${nv > 1 ? 'x' : ''}</em>` : ''}</span>
         ${k(R.enRetard, 'en retard', R.enRetard ? 'ret' : '')}${k(R.enCours, 'en cours')}${k(R.aValider, 'à valider')}${k(R.validees, 'validée' + ((R.validees || 0) > 1 ? 's' : ''))}<span class="o">Ouvrir ›</span></button>
-        ${st.prof ? '<button type="button" class="db-btn fs-abr fs-prof-b" data-fs-prof="q">Demander au Professeur</button>' : ''}</div><div class="fs-sf"></div>`;
+        ${st.prof ? '<button type="button" class="db-btn fs-abr fs-prof-b" data-fs-prof="q">Demander au Formateur</button>' : ''}</div><div class="fs-sf"></div>`;
   }
   /** Une formation continue trouvée par la méga-barre : celle du dossier du magasin, s'il l'a (sinon le lecteur l'ouvre). */
   function formationContinue(code) {
@@ -229,6 +229,7 @@
       if (o.apiBase) { st.api = o.apiBase; }
       if (o.aller) { st.aller = o.aller; }
       if (o.professeur) { st.prof = o.professeur; }
+      if (o.portrait) { st.portrait = o.portrait; }
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'fs-racine';
         Object.assign(st, { d: null, err: null, fc: null, f: null, flash: null });

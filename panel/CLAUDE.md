@@ -502,6 +502,27 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
   en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
   de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
+- **Assistant IA : l'équipe des agents** (`src/assistant_agents.php`, `public/dashboard/dashboard.js`, 04/12/2026, maquette
+  `docs/maquettes/assistant-agents` validée : « V1, 2 gris, 3 règles, 4 ok, code-le », puis « trop de texte sous les
+  agents, faire apparaître le texte au survol ») : les douze agents de Troop **remplacent** Mr. Pierre, le Coach, le Coach
+  Vente et le Professeur. Une rangée de vignettes (le portrait à l'humeur du jour et le nom, rien d'autre ; au survol, une
+  carte : l'humeur, ce qui la cause, ce que l'agent suit), le moins content d'abord ; l'humeur est celle du **magasin** quand
+  la mesure de Troop a une ligne pour lui, sinon celle du **réseau**, en gris et dite « réseau : ». Un clic ouvre le
+  panneau de l'agent : ses « à faire » pour le magasin, **par règles, sans modèle** (`agtAFaire` : les questions du poste à
+  l'humeur 4 ou 5 pour le magasin, trois au plus, la plus basse d'abord ; `AGT_ACTIONS` dit quoi faire et quelle page
+  ouvrir, et écarte ce que le magasin ne peut pas faire lui-même), puis la question qu'on lui pose et ses trois questions
+  toutes prêtes. Sans agent choisi, l'agent que la question regarde répond (`concerne` de Troop, sinon l'assistant de
+  direction), et la réponse dit qui. Le dashboard ne lit jamais `ai_tro_*` : il demande à Troop, de serveur à serveur
+  (`trooper/public/trooper/api/boutique.php`, ops `equipe` et `concerne`, jeton `erp_jeton_service`, adresse `tro_api_url`
+  d'erp_cles, sinon ce serveur ; chaque demande porte le client et la boutique). Troop muet : les douze agents restent,
+  sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
+  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant · agents),
+  la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
+  (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
+  `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
+  sur la production en lecture seule) ; captures `code-*.png`. Tests : `php panel/bin/tests_assistant_agents.php`,
+  `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
+  montrent l'écran d'avant : à retourner.
 - **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
   04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
   réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste

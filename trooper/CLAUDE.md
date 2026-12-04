@@ -264,6 +264,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Claude, rien n'est créé (`tr_fb_preparer_modele`, `src/facebook.php`). Les règles du calendrier des franchisés (délai,
   quota, jours, heures, validation) ne s'appliquent pas à ce chemin : c'est le PDG qui confirme. Le savoir-faire du community
   manager (version 0) le dit. Test : `e2e_trooper.php` (faux module `tests/faux_social.php`).
+- **L'équipe d'une boutique** (04/12/2026, `src/equipe_boutique.php`, pour l'Assistant IA du dashboard des magasins) :
+  deux demandes de plus à l'entrée de serveur à serveur `public/trooper/api/boutique.php` (même jeton, client et boutique
+  dans chaque demande) — `equipe` : les postes actifs, chacun avec son humeur **pour la boutique** (la ligne de la boutique
+  dans la mesure du jour, reconnue par son numéro ou l'un de ses noms : `boutique.autres`) ou, sans ligne pour elle, celle
+  du réseau (`portee` : `boutique` ou `reseau`), sa phrase, son portrait, et ses questions, la plus basse d'abord (valeur
+  lue, normale, % de l'objectif, humeur, chemin lu) ; `concerne` : le poste qu'une question regarde (`tr_role_devine`).
+  Lecture seule de la mesure gardée : ni mesure, ni cockpit, ni Claude à cette lecture ; jamais le nom ni le chiffre d'une
+  autre boutique dans la réponse. Tests : `php trooper/tests/equipe_boutique.php`.
 - **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
   l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
   le coût est 50 », règles du modèle sans validation du réseau, la voix et l'écrit) : `src/boutiques.php` et l'entrée de

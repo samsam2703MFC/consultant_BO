@@ -1,0 +1,157 @@
+<?php
+// ============================================================================
+//  Trooper — l'équipe d'une boutique (04/12/2026, src/equipe_boutique.php) : les deux demandes que le dashboard d'un
+//  magasin fait à l'entrée de serveur à serveur (api/boutique.php) — « equipe » (les postes, leur humeur pour la
+//  boutique ou celle du réseau, leurs questions, la plus basse d'abord) et « concerne » (le poste d'une question).
+//  Sans réseau : SQLite, faux cockpit, la vraie page.
+//      php trooper/tests/equipe_boutique.php
+// ============================================================================
+declare(strict_types=1);
+
+$ok = 0; $ko = 0;
+function ok(string $quoi, bool $vrai, string $detail = ''): void {
+    global $ok, $ko;
+    if ($vrai) { $ok++; echo "  ✓ $quoi\n"; } else { $ko++; echo "  ✗ $quoi" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+$tmp = sys_get_temp_dir() . '/trooper-equipe-' . getmypid();
+@mkdir("$tmp/donnees", 0770, true);
+file_put_contents("$tmp/config.php", "<?php return ['dsn' => 'sqlite:$tmp/t.sqlite', 'user' => '', 'pass' => '', 'donnees' => '$tmp/donnees', 'boutiques' => '$tmp/aucune'];\n");
+$site = dirname(__DIR__) . '/public/trooper';
+[$ps, $pk] = [18961, 18962];
+putenv("TROOPER_CONFIG=$tmp/config.php");
+putenv("TROOPER_COCKPIT_URL=http://127.0.0.1:$pk");
+putenv('TROOPER_SOCIAL_JETON=jeton-equipe-test');
+putenv("FAUX_COCKPIT_JOURNAL=$tmp/cockpit.jsonl");
+putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
+foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'ELEVENLABS_API_KEY'] as $e) putenv($e);
+$log = fn($n) => [1 => ['file', "$tmp/$n.log", 'a'], 2 => ['file', "$tmp/$n.log", 'a']];
+$procs = [
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], $log('site'), $x1, $site, null),
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$pk", __DIR__ . '/faux_cockpit.php'], $log('cockpit'), $x2, null, null),
+];
+register_shutdown_function(function () use ($procs, $tmp) { foreach ($procs as $p) proc_terminate($p); exec('rm -rf ' . escapeshellarg($tmp)); });
+usleep(700000);
+require dirname(__DIR__) . '/src/tout.php';
+
+/** L'entrée de serveur à serveur, comme le dashboard l'appelle. Rend [code, json, texte brut]. */
+function btq(array $corps, ?string $jeton = 'jeton-equipe-test'): array {
+    global $ps;
+    $ch = curl_init("http://127.0.0.1:$ps/api/boutique.php");
+    $h = ['Accept: application/json', 'Content-Type: application/json', 'X-Trooper: 1'];
+    if ($jeton !== null) $h[] = 'X-Service-Token: ' . $jeton;
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => json_encode($corps), CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60]);
+    $r = (string) curl_exec($ch); $c = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+    return [$c, json_decode($r, true) ?? $r, $r];
+}
+$agent = fn(array $j, string $id): array => array_values(array_filter($j['agents'] ?? [], fn($a) => $a['id'] === $id))[0] ?? [];
+$waterloo = ['id' => '14', 'nom' => 'Atelier by Jean - Waterloo', 'autres' => ['Waterloo']];
+$halle = ['id' => '12', 'nom' => 'Halle'];
+$claude = fn(): int => (int) tr_val("SELECT COUNT(*) FROM ai_tro_messages");
+
+echo "La porte\n";
+[$c] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo], null);
+ok('sans jeton de service : 401', $c === 401);
+[$c] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo], 'faux-jeton');
+ok('un faux jeton : 401', $c === 401);
+[$c, $j] = btq(['op' => 'equipe', 'client' => 'Atelier By!', 'boutique' => $waterloo]);
+ok('un client mal écrit : 422', $c === 422 && str_contains((string) ($j['erreur'] ?? ''), 'client'), json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c, $j] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => ['id' => '', 'nom' => 'Waterloo']]);
+ok('sans identifiant de boutique : 422', $c === 422, json_encode($j, JSON_UNESCAPED_UNICODE));
+
+echo "Avant toute mesure\n";
+[$c, $j] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo]);
+$ids = array_column($j['agents'] ?? [], 'id');
+ok('les douze postes actifs, dans l\'ordre de la matrice', $c === 200 && $ids === array_keys(tr_roles()) && count($ids) === 12, json_encode($ids));
+$cq = $agent($j, 'controle-qualite');
+ok('pas mesuré aujourd\'hui : ni humeur ni portée, le portrait neutre, c\'est dit', array_key_exists('humeur', $cq) && $cq['humeur'] === null && $cq['portee'] === null && $cq['questions'] === []
+    && str_ends_with($cq['portrait'], 'MET-23_controle-qualite_H3-neutre.svg') && is_file("$site/" . $cq['portrait']) && str_contains($cq['phrase'], 'Pas encore mesuré'), json_encode($cq, JSON_UNESCAPED_UNICODE));
+ok('rien n\'a été mesuré ni demandé au cockpit par cette lecture', !is_file("$tmp/cockpit.jsonl") && tr_reglage('humeurs.mesure.controle-qualite', '') === '');
+
+echo "L'humeur du poste pour la boutique\n";
+tr_controles_graine();
+// la projection de fin de journée (lue au cockpit en ligne ; ici posée : Halle finirait à 110 %, Waterloo à 100 %)
+tr_reglage_ecrire('projection.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'pct' => 106, 'magasins' => ['Halle' => 110.0, 'Waterloo' => 100.0], 'n' => 2]));
+tr_jauge_mesurer('controle-qualite', true);
+tr_jauge_mesurer('assistant-direction', true);
+tr_jauge_mesurer('recruteur', true);
+// un poste que rien ne mesure dans les magasins : l'acheteur ne lit ici qu'un chiffre du réseau (2 réclamations ouvertes)
+foreach (tr_jauges_de('acheteur') as $x) tr_jauge_supprimer('acheteur', (string) $x['id']);
+tr_jauge_ecrire('acheteur', ['indicateur' => 'Combien de réclamations ouvertes dans le réseau ?', 'source' => 'cockpit', 'chemin' => '/fournisseurs/reclamations?mois=3', 'liste' => '',
+    'champ' => 'ouvertes', 'type' => 'compte', 'haut' => 0, 'bas' => 4, 'poids' => 1, 'unite' => 'réclamations']);
+tr_jauge_mesurer('acheteur', true);
+$lectures = count(file("$tmp/cockpit.jsonl"));
+[$c, $j, $brut] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo]);
+$cq = $agent($j, 'controle-qualite');
+ok('Waterloo, reconnu par son autre nom : le contrôle qualité est à SON score (50 % → H5, pas content du tout), pas à celui du réseau (73,8 %)',
+    $c === 200 && $cq['portee'] === 'boutique' && $cq['humeur'] === 5 && $cq['score'] == 50.0 && $cq['humeur_nom'] === tr_humeurs()['bilans'][5]
+    && str_ends_with($cq['portrait'], 'MET-23_controle-qualite_H5-pas-content-du-tout.svg') && $cq['ton'] === TR_ECHELLE_DEFAUT[5]['ton'], json_encode($cq, JSON_UNESCAPED_UNICODE));
+$pcts = array_column($cq['questions'], 'pct');
+$bas = $cq['questions'][0];
+$triees = $pcts; sort($triees);
+ok('ses questions, la plus basse d\'abord, chacune avec le chiffre de la boutique, son % de l\'objectif, son humeur et la route lue',
+    count($cq['questions']) === 5 && $pcts === $triees && $bas['portee'] === 'boutique' && $bas['sorte'] === 'ouinon' && $bas['pct'] == 0.0 && $bas['humeur'] === 5
+    && (str_starts_with($bas['chemin'], '/taches/classement') || str_starts_with($bas['chemin'], '/controles/qualite')), json_encode($cq['questions'], JSON_UNESCAPED_UNICODE));
+$textes = array_column($cq['questions'], 'texte', 'question');
+ok('un oui / non qui dit non : le constat du contrôle avec le chiffre lu pour la boutique, accordé (« 2 tâches … pas faites », « 1 photo … jamais rendue »)',
+    ($textes["Les tâches obligatoires d'hier sont-elles toutes faites ?"] ?? '') === "2 tâches obligatoires d'hier pas faites"
+    && ($textes["Les photos des tâches d'hier ont-elles toutes été rendues ?"] ?? '') === "1 photo de tâche d'hier jamais rendue", json_encode($textes, JSON_UNESCAPED_UNICODE));
+$rec = array_values(array_filter($cq['questions'], fn($q) => $q['cle'] === 'j:reclamations-ouvertes'))[0] ?? [];
+ok('un chiffre : la valeur de la boutique (2 réclamations), sa normale (2), le sens (moins, c\'est mieux), dite en quelques mots',
+    ($rec['valeur'] ?? null) == 2 && ($rec['normale'] ?? null) == 2 && ($rec['sens'] ?? '') === 'bas' && ($rec['pct'] ?? 0) == 100.0 && str_contains($rec['texte'] ?? '', '2 réclamations'), json_encode($rec, JSON_UNESCAPED_UNICODE));
+ok('la phrase de la vignette : quand ça coince, la question la plus basse de la boutique', $cq['phrase'] === $bas['texte'] . '.', $cq['phrase']);
+ok('d\'un autre magasin, rien ne sort : ni son nom, ni sa ligne', !str_contains($brut, 'Halle') && !str_contains($brut, '"magasins"'));
+ok('la lecture ne mesure rien : aucune demande de plus au cockpit, aucun appel à Claude', count(file("$tmp/cockpit.jsonl")) === $lectures && $claude() === 0);
+
+[, $jh] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $halle]);
+$cqh = $agent($jh, 'controle-qualite');
+ok('Halle, le même poste : 115 % → H1, très content ; la phrase cite sa question la plus lourde', $cqh['portee'] === 'boutique' && $cqh['humeur'] === 1 && $cqh['score'] == 115.0
+    && str_ends_with($cqh['portrait'], 'H1-tres-content.svg') && $cqh['phrase'] !== '' && !str_contains($cqh['phrase'], 'pas faite'), json_encode([$cqh['humeur'], $cqh['score'], $cqh['phrase']], JSON_UNESCAPED_UNICODE));
+$ad = $agent($jh, 'assistant-direction');
+ok('l\'assistant de direction de Halle : la projection de SA journée (110 %) et ses tâches d\'hier (100 %) ; quand ça va, la phrase cite l\'objectif',
+    $ad['portee'] === 'boutique' && $ad['humeur'] === 1 && $ad['phrase'] === "On finirait à 110 % de l'objectif.", json_encode([$ad['humeur'], $ad['score'], $ad['phrase'], $ad['questions']], JSON_UNESCAPED_UNICODE));
+$adw = $agent($j, 'assistant-direction');
+$t = array_values(array_filter($adw['questions'], fn($q) => $q['cle'] === 'j:taches-hier'))[0] ?? [];
+ok('… et de Waterloo : tâches d\'hier à 71 % (normale 90 %) → la question la plus basse, citée', ($t['valeur'] ?? 0) == 71 && ($t['normale'] ?? 0) == 90 && ($t['unite'] ?? '') === '%'
+    && $adw['questions'][0]['cle'] === 'j:taches-hier' && $adw['humeur'] >= 4 && str_contains($adw['phrase'], '71 %'), json_encode([$adw['humeur'], $adw['phrase'], $t], JSON_UNESCAPED_UNICODE));
+
+echo "L'humeur du réseau, dite comme telle\n";
+$ach = $agent($j, 'acheteur');
+ok('un poste que rien ne mesure dans la boutique : l\'humeur du réseau (2 réclamations = la normale → H3), portée « reseau », ses questions aussi',
+    $ach['portee'] === 'reseau' && $ach['humeur'] === 3 && $ach['score'] == 100.0 && count($ach['questions']) === 1 && $ach['questions'][0]['portee'] === 'reseau'
+    && str_contains($ach['phrase'], '2'), json_encode($ach, JSON_UNESCAPED_UNICODE));
+[, $ji] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => ['id' => '99', 'nom' => 'Atelier by Jean - Waterloo']]);
+$cqi = $agent($ji, 'controle-qualite');
+ok('une boutique que la mesure ne cite sous aucun de ses noms : le réseau (73,8 % → H5), jamais le magasin d\'un autre', $cqi['portee'] === 'reseau' && $cqi['score'] == 73.8
+    && !array_filter($cqi['questions'], fn($q) => $q['portee'] === 'boutique') && str_contains($cqi['questions'][0]['texte'], 'magasins sur'), json_encode($cqi, JSON_UNESCAPED_UNICODE));
+$fo = $agent($j, 'formateur');
+ok('un poste sans réponse lisible (le formateur, hors du faux cockpit) : pas mesuré', $fo['humeur'] === null && $fo['portee'] === null);
+
+echo "Une mesure d'hier ne dit pas l'humeur d'aujourd'hui\n";
+$m = json_decode((string) tr_reglage('humeurs.mesure.recruteur', ''), true);
+ok('le Spécialiste R.H. est mesuré (main-d\'œuvre du mois de Waterloo : 23 %, sous la normale)', ($agent($j, 'recruteur')['portee'] ?? '') === 'boutique' && $agent($j, 'recruteur')['humeur'] >= 4
+    && $agent($j, 'recruteur')['nom'] === 'Spécialiste R.H.', json_encode($agent($j, 'recruteur'), JSON_UNESCAPED_UNICODE));
+$m['le'] = date('Y-m-d H:i:s', strtotime('-1 day')); $m['t'] = time() - 86400;
+tr_reglage_ecrire('humeurs.mesure.recruteur', json_encode($m, JSON_UNESCAPED_UNICODE));
+[, $j2] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo]);
+ok('sa mesure datée d\'hier : plus d\'humeur, « pas encore mesuré »', $agent($j2, 'recruteur')['humeur'] === null && str_contains($agent($j2, 'recruteur')['phrase'], 'Pas encore mesuré'));
+
+echo "Le poste qu'une question regarde\n";
+$conc = fn(string $q) => btq(['op' => 'concerne', 'client' => 'atelier-by', 'question' => $q]);
+[$c, $r] = $conc('Comment faire plus de posts Facebook cette semaine ?');
+ok('« posts Facebook » → le community manager', $c === 200 && $r['agent'] === 'community-manager', json_encode($r));
+[, $r] = $conc('Mon panier moyen baisse, que faire ?');
+ok('« panier moyen » → le spécialiste vente', $r['agent'] === 'specialiste-vente', json_encode($r));
+[, $r] = $conc('Bonjour, comment ça va ?');
+ok('une question générale : aucun poste', $r['agent'] === null, json_encode($r));
+[$c] = $conc('');
+ok('sans question : 422', $c === 422);
+tr_reglage_ecrire('postes', json_encode(['community-manager' => ['actif' => false]]));
+[, $r] = $conc('Comment faire plus de posts Facebook cette semaine ?');
+[, $j3] = btq(['op' => 'equipe', 'client' => 'atelier-by', 'boutique' => $waterloo]);
+ok('un poste éteint au back office n\'est ni proposé ni montré', $r['agent'] === null && count($j3['agents']) === 11 && $agent($j3, 'community-manager') === []);
+
+ok('lu pour une boutique, un indicateur ne dit plus « de chaque magasin » ; pour le réseau, si',
+    tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], [], ['valeur' => 4.1]) === tr_humeur_libelle('Note Google', '4,1 ★')
+    && tr_eqb_dit(['sorte' => 'chiffre', 'item' => ['indicateur' => 'Note Google de chaque magasin', 'unite' => '★']], ['valeur' => 4.4], null) === tr_humeur_libelle('Note Google de chaque magasin', '4,4 ★'));
+echo "\n$ok réussis, $ko échoués\n";
+exit($ko ? 1 : 0);
