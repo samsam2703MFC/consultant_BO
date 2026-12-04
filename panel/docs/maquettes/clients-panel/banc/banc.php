@@ -437,7 +437,12 @@ final class PanelApi
     public static function binaire(string $path, int $timeout = 30): array
     {
         $magasin = self::$jetonImpose !== null && str_ends_with(self::$jetonImpose, '.banc-magasin');
-        return bancAchBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancCaiBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancFacBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancPdtBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancPrdBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancPrpBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancRptBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancRedBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? [404, null, null];
+        return bancAchBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancCaiBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancFacBinaire($path, $magasin) ?? bancPdtBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancPrdBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancPrpBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancRptBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? bancRedBinaire(parse_url($path, PHP_URL_PATH), $magasin) ?? [404, null, null];
+    }
+    /** Un fichier demandé en POST (le ZIP des factures, lot 4) : [code, octets, type]. */
+    public static function binairePost(string $path, mixed $corps, int $timeout = 60, ?string $langue = null): array
+    {
+        return bancFacZip((string) parse_url($path, PHP_URL_PATH), $corps, $langue) ?? [404, null, null];
     }
     public static function fichiers(string $path, array $fichiers, string $champ = 'attachments', bool $liste = true, int $timeout = 60): array
     {

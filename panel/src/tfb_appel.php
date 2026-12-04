@@ -8,7 +8,8 @@ declare(strict_types=1);
  * Ils passent tous par ici ; les anciens noms restent, en fines enveloppes, là où ils servent partout.
  *
  *   le compte du magasin : tfaJeton, tfaAvecMagasin, tfaDuJeton (ce que dit son jeton), tfaRefusMagasin (le refus 403)
- *   lire, écrire         : tfaAppel (le magasin d'abord, puis le cockpit), tfaLire, tfaParallele, tfaBinaire, tfaEcrire,
+ *   lire, écrire         : tfaAppel (le magasin d'abord, puis le cockpit), tfaLire, tfaParallele, tfaBinaire,
+ *                          tfaBinairePost (un fichier demandé en POST, 04/12/2026 : le ZIP des factures), tfaEcrire,
  *                          tfaMagasin (le compte du magasin seul), tfaEcrireMagasin (une écriture, le magasin seul,
  *                          04/12/2026 : Factures), tfaOk
  *   l'échec, le journal  : tfaNomErreur, tfaEchec, tfaErreur, tfaJournal
@@ -103,6 +104,24 @@ function tfaBinaire(string $chemin): array
         if ($r[0] === 200) { return $r; }
     }
     return PanelApi::binaire($chemin);
+}
+
+/**
+ * Un fichier de TF Buddy demandé en POST (04/12/2026 : le ZIP des factures, `POST /invoices/zip`) : [code, octets, type],
+ * le compte du magasin d'abord, puis le cockpit, comme tfaBinaire (une lecture : rien ne s'écrit). `$langue` part en
+ * `Accept-Language` sur cet appel seulement (PanelApi::binairePost).
+ */
+function tfaBinairePost(string $chemin, mixed $corps, int $timeout = 90, ?string $langue = null): array
+{
+    if (!class_exists('PanelApi') || !method_exists('PanelApi', 'binairePost')) { return [0, null, null]; }
+    $j = tfaJeton();
+    if ($j !== null) {
+        $avant = PanelApi::$jetonImpose;
+        PanelApi::$jetonImpose = $j;
+        try { $r = PanelApi::binairePost($chemin, $corps, $timeout, $langue); } finally { PanelApi::$jetonImpose = $avant; }
+        if ($r[0] === 200) { return $r; }
+    }
+    return PanelApi::binairePost($chemin, $corps, $timeout, $langue);
 }
 
 /** Une écriture dans TF Buddy (le magasin d'abord, puis le cockpit) : [ok, réponse]. */

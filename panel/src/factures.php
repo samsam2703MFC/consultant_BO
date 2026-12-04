@@ -54,10 +54,22 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/factures/peppol?shop=&clients=1,2                 l'inscription du magasin, les entreprises prêtes ou non
  *   GET  /dashboard/factures/compte?shop=                             le nombre de clients à facturer, pour le rail
  *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   la pièce, au gabarit des documents
+ *        (fr, nl, en) ; en polonais ou en italien (pl, it), l'original de TF Buddy dans cette langue
+ *   POST /dashboard/factures/zip {shop, ids, periode|client, lang}     le ZIP des factures cochées, celui de TF Buddy tel quel
  *   POST /dashboard/factures/{etablir|payee|email|peppol|avoir|relance|destinataire|reference|ticket|ticket-remise|peppol-inscrire}
+ *
+ * Le lot 4 (le confort, 04/12/2026 ; Sam : « let's go ») : le ZIP des factures cochées (`POST /invoices/zip`, la liste des
+ * ids comme le panel ; chaque id contrôlé dans les factures du magasin lues pour la période ou le client ; la langue en
+ * `Accept-Language` sur cet appel seulement), le PDF en polonais et en italien (l'original de TF Buddy : la recomposition
+ * ne parle que FR, NL, EN).
  */
 
-const FAC_LANGUES = ['fr', 'nl', 'en'];
+/** Les langues d'un PDF de facture (`/invoices/{id}/document?lang=`, comme le panel) ; pl et it : l'original de TF Buddy. */
+const FAC_LANGUES = ['fr', 'nl', 'en', 'pl', 'it'];
+/** Les langues que la recomposition au gabarit parle (dmT) : les autres sont servies par TF Buddy, telles quelles. */
+const FAC_LANGUES_COMPOSEES = ['fr', 'nl', 'en'];
+/** Le ZIP des factures cochées : au plus 100 à la fois (TF Buddy compose chaque PDF). */
+const FAC_ZIP_MAX = 100;
 /** Le délai d'un paiement différé, en jours : celui du client, sinon 14 (comme le panel). */
 const FAC_DELAI = 14;
 const FAC_DELAI_MAX = 120;
@@ -750,8 +762,9 @@ function ep_factures_document(): void
         http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); exit;
     };
     $shop = achShop(); $id = (int) ($_GET['id'] ?? 0); $type = (string) ($_GET['type'] ?? '');
-    $lang = in_array($_GET['lang'] ?? '', FAC_LANGUES, true) ? $_GET['lang'] : 'fr';
-    $original = !empty($_GET['original']);
+    $lang = facLangue($_GET['lang'] ?? '');
+    // En polonais, en italien : l'original de TF Buddy (lot 4) ; le récapitulatif du mois reste composé, en français.
+    $original = !empty($_GET['original']) || ($type !== 'recap' && !facLangueComposee($lang));
     if ($shop <= 0 || !in_array($type, ['facture', 'correction', 'recap'], true) || ($type !== 'recap' && $id <= 0)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
@@ -778,6 +791,70 @@ function ep_factures_document(): void
     $doc = $type === 'facture' ? facDocFacture($o, $m, $lang) : facDocAvoir($o, $id, $m, $lang);
     if ($doc === null) { dmOriginal($chemin, $nom); }
     dmSortie($doc['html'], $nom, $doc['pied'], $lang);
+}
+
+/** La langue d'un PDF demandée : une de FAC_LANGUES, sinon le français. */
+function facLangue(mixed $v): string { return in_array($v, FAC_LANGUES, true) ? (string) $v : 'fr'; }
+
+/** La recomposition au gabarit parle-t-elle cette langue ? Sinon l'original de TF Buddy est servi. */
+function facLangueComposee(string $lang): bool { return in_array($lang, FAC_LANGUES_COMPOSEES, true); }
+
+/**
+ * Le ZIP des factures cochées (04/12/2026, lot 4 ; le panel : « Télécharger groupé », `POST /invoices/zip`, corps = la
+ * liste des ids, `InvoiceRepository::getGroupedInvoicesPDF`). Rien ne s'écrit. Chaque id doit être une facture du magasin,
+ * contrôlée dans la liste relue d'où elle a été cochée : les factures d'un client (`client`, payées comprises) ou d'une
+ * période (`periode`, un mois ou une année) ; un seul id étranger, et rien ne part. Le fichier de TF Buddy est rendu tel
+ * quel (un ZIP : « PK »), sa langue en `Accept-Language` (`lang`). → ['ok', 'octets', 'nom', 'n'] ou le refus (code HTTP posé).
+ */
+function facZip(int $shop, array $b): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', is_array($b['ids'] ?? null) ? $b['ids'] : []), static fn ($i) => $i > 0)));
+    if ($ids === []) { http_response_code(400); return ['error' => 'Cochez au moins une facture.']; }
+    if (count($ids) > FAC_ZIP_MAX) { http_response_code(422); return ['error' => 'Au plus ' . FAC_ZIP_MAX . ' factures par ZIP : cochez-en moins.']; }
+    $cl = (int) ($b['client'] ?? 0);
+    if ($cl > 0) {
+        [$d, $r] = achLire('/shops/' . $shop . '/clients/' . $cl . '/invoices', 30);
+        $L = $d === null ? null : array_filter(achListe($d), static fn ($f) => is_array($f) && achAMoi($f, $shop));
+        $etiquette = 'client-' . $cl;
+    } else {
+        [$p] = facPeriode($b['periode'] ?? '', date('Y-m-d'));
+        [$F, $r] = facFacturesDe($shop, $p);
+        $L = $F;
+        $etiquette = $p;
+    }
+    if ($L === null) { http_response_code(!empty($r['refus']) ? 403 : 502); return ['error' => 'TF Buddy ne rend pas les factures à contrôler : rien n’est demandé. Relisez dans un instant.']; }
+    $connues = array_map(static fn ($f) => (int) ($f['id'] ?? 0), $L);
+    if (array_diff($ids, $connues) !== []) { return caiPasAMoi('Une facture cochée n’est pas une facture du magasin pour cette liste : relisez, puis cochez de nouveau.'); }
+    $lang = facLangue($b['lang'] ?? '');
+    [$code, $raw] = tfaBinairePost('/invoices/zip', array_map('strval', $ids), 120, $lang);
+    $zip = facZipDe($code, $raw);
+    if ($zip === null) {
+        http_response_code($code === 0 ? 504 : 502);
+        return ['error' => $code === 0 ? 'TF Buddy n’a pas rendu le ZIP à temps : réessayez avec moins de factures.' : 'TF Buddy ne rend pas le ZIP de ces factures (HTTP ' . $code . ').'];
+    }
+    $n = count($ids);
+    return ['ok' => true, 'octets' => $zip, 'n' => $n, 'nom' => dmFichier('Factures', $etiquette, $n . ($n > 1 ? '-factures' : '-facture')) . '.zip'];
+}
+
+/** Un ZIP de TF Buddy : les octets tels quels (« PK »), ou ceux d'une enveloppe JSON en base64 ; null sinon. */
+function facZipDe(int $code, mixed $raw): ?string
+{
+    if ($code !== 200 || !is_string($raw) || $raw === '') { return null; }
+    if (str_starts_with($raw, 'PK')) { return $raw; }
+    $j = json_decode($raw, true);
+    $z = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
+    return is_string($z) && str_starts_with($z, 'PK') ? $z : null;
+}
+
+/** Sort le ZIP en téléchargement, puis exit. */
+function facZipSortie(array $z): void
+{
+    header('Content-Type: application/zip');
+    header('Content-Length: ' . strlen($z['octets']));
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Disposition: attachment; filename="' . $z['nom'] . '"');
+    echo $z['octets'];
+    exit;
 }
 
 /** Les lignes groupées d'une facture brute : celles d'après corrections si TF Buddy les donne, sinon celles de la facture. */
@@ -1309,6 +1386,16 @@ function facRoute(string $method, string $path): ?array
             'compte' => ep_factures_compte($shop), 'peppol' => ep_factures_peppol($shop), 'produits' => ep_factures_produits($shop),
             'impayes-clients' => ep_factures_impayes_clients($shop), 'client' => ep_factures_client($shop),
         };
+    }
+    // Le ZIP des factures cochées (lot 4) : une lecture, le fichier sort tel quel ; un refus sort en JSON.
+    if ($method === 'POST' && $path === '/dashboard/factures/zip') {
+        $b = body();
+        $shop = achShop($b);
+        if ($shop <= 0) { return achMauvaisShop(); }
+        @set_time_limit(150);
+        $z = facZip($shop, $b);
+        if (!empty($z['ok'])) { facZipSortie($z); }
+        return $z;
     }
     if ($method === 'POST' && preg_match('#^/dashboard/factures/(etablir|payee|email|peppol|avoir|relance|destinataire|reference|ticket|ticket-remise|peppol-inscrire)$#', $path, $m)) {
         return wr_factures($m[1]);

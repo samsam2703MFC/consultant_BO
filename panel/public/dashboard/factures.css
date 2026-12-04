@@ -43,3 +43,5 @@ table.cai-mini.fac-notes { margin-top: 10px; }
 .fac-tva { display: flex; align-items: flex-end; gap: 8px; }
 .fac-tva .fac-champ { flex: 1; }
 .fac .sub.cai-ko { color: var(--stop); }
+/* Le lot 4 (04/12/2026) : la recherche prend aussi une date ; la case de chaque facture pour le ZIP (.fac-c, plus haut). */
+.fac .cai-q { width: 220px; }

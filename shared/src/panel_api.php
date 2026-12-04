@@ -394,6 +394,36 @@ final class PanelApi
     }
 
     /**
+     * POST JSON qui rend un FICHIER (04/12/2026, ajout ; le ZIP des factures cochées, `POST /invoices/zip`, comme le panel
+     * TF Buddy : `ApiClient::postToGetMultiplePDF`) : `[code, octets, type]`, le corps jamais décodé. `$langue` (fr, nl,
+     * en, pl, it), s'il est donné, part en `Accept-Language` sur CET appel seulement, comme le panel envoie la langue de la
+     * personne : la langue des documents que TF Buddy met dans le fichier. Un 401 déclenche une reconnexion. Les autres
+     * appels ne changent pas.
+     */
+    public static function binairePost(string $path, mixed $corps, int $timeout = 60, ?string $langue = null): array
+    {
+        $tok = self::token();
+        if ($tok === null) { return [0, null, null]; }
+        $lire = static function (string $tok) use ($path, $corps, $timeout, $langue): array {
+            $h = ['Accept: application/zip,application/octet-stream,application/pdf,*/*', 'Content-Type: application/json', 'Authorization: Bearer ' . $tok];
+            if ($langue !== null && preg_match('/^[a-z]{2}$/', $langue)) { $h[] = 'Accept-Language: ' . $langue; }
+            $ch = curl_init(self::config()['base'] . $path);
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($corps, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_HTTPHEADER => $h]);
+            $raw = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+            $err = curl_error($ch);
+            curl_close($ch);
+            if ($raw === false) { self::$lastError = 'API injoignable : ' . $err; return [0, null, null]; }
+            return [$code, (string) $raw, is_string($type) ? $type : null];
+        };
+        $r = $lire($tok);
+        if ($r[0] === 401 && ($tok = self::token(true)) !== null) { $r = $lire($tok); }
+        return $r;
+    }
+
+    /**
      * Jeton IMPOSÉ par l'appelant — celui d'un compte administrateur du panel, connecté depuis
      * l'écran /task (POST /panel/authenticate). Il remplace le compte consultant du cockpit le
      * temps d'une requête ; il n'est jamais mis en cache ni renouvelé ici : périmé, c'est à la

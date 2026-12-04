@@ -32,6 +32,12 @@ final class PanelApi
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { if ($m !== 'GET') { $GLOBALS['cockpit'][] = $m . ' ' . $p; } return ['code' => 403, 'data' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null]; }
     public static function getParallele(array $c, int $n = 4, int $t = 25): array { $o = []; foreach ($c as $k => $p) { $r = tfbmAppel('GET', $p); $o[$k] = $r !== null && $r['code'] === 200 ? $r['corps'] : null; } return $o; }
     public static function binaire(string $p): array { return [404, '', 'text/plain']; }
+    /** Le ZIP des factures (lot 4) : l'appel noté (chemin, corps, langue, jeton) ; la réponse posée par le test. */
+    public static function binairePost(string $p, mixed $corps, int $t = 60, ?string $langue = null): array
+    {
+        $GLOBALS['zipAppels'][] = [$p, $corps, $langue, self::$jetonImpose];
+        return $GLOBALS['zipRep'] ?? [200, "PK\x03\x04zip-de-tfbuddy", 'application/zip'];
+    }
 }
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = [];
@@ -391,6 +397,40 @@ $_GET = ['shop' => '3', 'client' => '805']; http_response_code(200);
 $rc = facRoute('GET', '/dashboard/factures/client');
 verifie('toutes les factures d’un client : payées comprises, un autre magasin écarté', count($rc['factures']) === 2 && $rc['resume']['payees'] === 1, json_encode($rc));
 unset($GLOBALS['rep']['GET /shops/3/clients/805/invoices']);
+
+echo "Lot 4 : les langues du PDF, le ZIP des factures cochées\n";
+verifie('langues : pl et it acceptées, une inconnue → fr', facLangue('pl') === 'pl' && facLangue('it') === 'it' && facLangue('de') === 'fr' && facLangue(null) === 'fr');
+verifie('langues : fr, nl, en recomposées ; pl, it à l’original de TF Buddy', facLangueComposee('nl') && !facLangueComposee('pl') && !facLangueComposee('it'));
+verifie('ZIP : « PK » tel quel, une enveloppe base64 ouverte, le reste refusé', facZipDe(200, "PK\x03\x04a") === "PK\x03\x04a"
+    && facZipDe(200, json_encode(['data' => base64_encode("PK\x03\x04b")])) === "PK\x03\x04b" && facZipDe(200, '{"error":"x"}') === null && facZipDe(500, 'PK') === null && facZipDe(200, '%PDF') === null);
+$GLOBALS['rep']['GET /shops/3/invoices?date=2026'] = [200, ['data' => [['id' => 6008, 'id_shop' => 3, 'consignee_name' => 'A'], ['id' => 6009, 'id_shop' => 3, 'consignee_name' => 'B'], ['id' => 7001, 'id_shop' => 4, 'consignee_name' => 'C']]]];
+$GLOBALS['zipAppels'] = []; http_response_code(200);
+$z = facZip(3, ['ids' => [6008, '6009', 6008], 'periode' => '2026', 'lang' => 'pl']);
+$ap = $GLOBALS['zipAppels'][0] ?? null;
+verifie('ZIP : POST /invoices/zip, la liste des ids en texte comme le panel, sans doublon', ($z['ok'] ?? false) && $ap !== null && $ap[0] === '/invoices/zip' && $ap[1] === ['6008', '6009'], json_encode([$z['ok'] ?? null, $ap]));
+verifie('ZIP : la langue en Accept-Language, le compte du magasin d’abord', $ap !== null && $ap[2] === 'pl' && $ap[3] === 'j');
+verifie('ZIP : le fichier de TF Buddy tel quel, nommé', ($z['octets'] ?? '') === "PK\x03\x04zip-de-tfbuddy" && $z['nom'] === 'Factures_2026_2-factures.zip' && $z['n'] === 2, (string) ($z['nom'] ?? ''));
+$GLOBALS['zipAppels'] = []; http_response_code(200);
+$z = facZip(3, ['ids' => [6008, 7001], 'periode' => '2026']);
+verifie('ZIP : une facture d’un autre magasin cochée → refus, rien n’est demandé', http_response_code() === 404 && empty($z['ok']) && $GLOBALS['zipAppels'] === [], json_encode($z));
+http_response_code(200);
+$z = facZip(3, ['ids' => [], 'periode' => '2026']);
+verifie('ZIP : aucune facture cochée → 400', http_response_code() === 400 && empty($z['ok']));
+http_response_code(200);
+$z = facZip(3, ['ids' => range(1, FAC_ZIP_MAX + 1), 'periode' => '2026']);
+verifie('ZIP : au-delà de ' . FAC_ZIP_MAX . ' factures → 422, rien n’est demandé', http_response_code() === 422 && $GLOBALS['zipAppels'] === []);
+$GLOBALS['zipRep'] = [200, '{"error":"PDF"}', 'application/json']; http_response_code(200);
+$z = facZip(3, ['ids' => [6008], 'periode' => '2026']);
+verifie('ZIP : TF Buddy ne rend pas un ZIP → 502, dit', http_response_code() === 502 && str_contains((string) ($z['error'] ?? ''), 'ne rend pas le ZIP'));
+$GLOBALS['zipRep'] = [0, null, null]; http_response_code(200);
+$z = facZip(3, ['ids' => [6008], 'periode' => '2026']);
+verifie('ZIP : sans réponse → 504, moins de factures', http_response_code() === 504 && str_contains((string) ($z['error'] ?? ''), 'moins de factures'));
+unset($GLOBALS['zipRep']);
+$GLOBALS['rep']['GET /shops/3/clients/805/invoices'] = [200, ['data' => [['id' => 6008, 'id_shop' => 3, 'id_client' => 805, 'was_paid' => 1]]]];
+$GLOBALS['zipAppels'] = []; http_response_code(200);
+$z = facZip(3, ['ids' => [6008], 'client' => 805, 'lang' => 'xx']);
+verifie('ZIP d’un client : contrôlé dans toutes ses factures (payées comprises), langue inconnue → fr', ($z['ok'] ?? false) && ($GLOBALS['zipAppels'][0][2] ?? null) === 'fr' && $z['nom'] === 'Factures_client-805_1-facture.zip', json_encode($z['nom'] ?? $z));
+unset($GLOBALS['rep']['GET /shops/3/clients/805/invoices'], $GLOBALS['rep']['GET /shops/3/invoices?date=2026']);
 
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;

@@ -29,6 +29,11 @@
  * de ses tickets ; la note de crédit change prix, remise et quantité, retire ou ajoute un produit ; un ticket différé
  * reçoit son bon de commande et ses remises par produit ; Émises montre les entreprises aux impayés, et toutes les
  * factures d'un client ; le PDF s'ouvre après « Établir ».
+ *
+ * Le lot 4 (le confort, 04/12/2026 ; docs/maquettes/reprise-factures, `lot4-*`) : une case par facture dans Émises et
+ * dans les factures d'un client, « Télécharger les n (ZIP) » (le ZIP de TF Buddy tel quel, `POST /dashboard/factures/zip`,
+ * dans la langue choisie) ; le PDF aussi en polonais et en italien (l'original de TF Buddy) ; la recherche prend une
+ * date (« 24/11 », « 24/11/2026 »).
  */
 (function () {
   'use strict';
@@ -49,13 +54,14 @@
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO_X = 'M18 6L6 18M6 6l12 12';
   const ONGLETS = [['afacturer', 'À facturer'], ['emises', 'Émises'], ['differes', 'Paiements différés'], ['documents', 'Documents'], ['peppol', 'Peppol']];
-  const LANGUES = [['fr', 'FR'], ['nl', 'NL'], ['en', 'EN']];
+  // PL et IT (lot 4) : l'original de TF Buddy dans cette langue ; FR, NL, EN : la pièce recomposée au gabarit.
+  const LANGUES = [['fr', 'FR'], ['nl', 'NL'], ['en', 'EN'], ['pl', 'PL'], ['it', 'IT']];
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'afacturer', onCompte: null, onOnglet: null,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
     att: { facture: { client: null, coches: null, date: null, conf: false }, differe: { client: null, coches: null, date: null, conf: false, delai: null, remise: true } },
     pType: 'mois', mois: null, annee: null, filtre: 'tous', q: '', ouvert: null, avoir: null, client: null, relancer: false,
-    dMois: null, pAnnee: null, pFiltre: 'non', aller: null, emVue: 'factures', cVue: 'apayer' };
+    dMois: null, pAnnee: null, pFiltre: 'non', aller: null, emVue: 'factures', cVue: 'apayer', zip: { cle: null, ids: {} }, zipBusy: false };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -176,6 +182,17 @@
     return `<div class="cai-tete"><nav class="page-tabs cai-tabs" aria-label="Onglets">${ONGLETS.map(([k, l]) => `<button type="button" class="page-tabs__tab${k === st.onglet ? ' is-on' : ''}" data-act="onglet" data-v="${k}">${l}</button>`).join('')}</nav>${outils ? `<div class="cai-outils">${outils}</div>` : ''}</div>`;
   }
   const langues = () => `<span class="fac-lang" role="group" aria-label="Langue du PDF">PDF en ${LANGUES.map(([k, l]) => `<button type="button" class="linklike${k === st.lang ? ' fac-on' : ''}" data-act="lang" data-v="${k}">${l}</button>`).join(' ')}</span>`;
+  /* Le ZIP des factures cochées (lot 4) : la sélection vaut pour la liste où elle a été faite (une période, un client). */
+  const zipCle = () => st.client ? 'c|' + st.client.id + '|' + st.cVue : 'p|' + periode();
+  const zipIds = () => (st.zip.cle === zipCle() ? Object.keys(st.zip.ids).filter(k => st.zip.ids[k]).map(Number) : []);
+  const zipCoche = id => st.zip.cle === zipCle() && !!st.zip.ids[id];
+  function zipMettre(ids, oui) {
+    if (st.zip.cle !== zipCle()) { st.zip = { cle: zipCle(), ids: {} }; }
+    ids.forEach(id => { if (oui) { st.zip.ids[id] = true; } else { delete st.zip.ids[id]; } });
+  }
+  const zipBouton = () => { const n = zipIds().length; return n ? `<button type="button" class="btn btn--sm${st.zipBusy ? ' is-busy' : ''}" data-act="zip"${st.zipBusy ? ' disabled' : ''}>${st.zipBusy ? 'Préparation du ZIP…' : `Télécharger ${n > 1 ? 'les ' + n : 'la facture'} (ZIP)`}</button>` : ''; };
+  /** La case « tout cocher » d'une liste : les factures montrées. */
+  const zipTete = F => { const tous = F.length > 0 && F.every(f => zipCoche(f.id)); return `<th class="fac-c"><input type="checkbox" data-champ="ztous"${tous ? ' checked' : ''} aria-label="Cocher toutes les factures montrées"></th>`; };
   const etatPaiement = f => f.payee ? `<span class="cai-ok">payée${f.payeeLe ? ' le ' + fD(f.payeeLe) : ''}</span>` : f.retard ? '<span class="cai-ko">en retard</span>' : '<span class="cai-att">à payer</span>';
   /** L'état Peppol d'un document : envoyée, en cours (pas de bouton), refusée (la raison en clair, la fiche à compléter), pas envoyée. */
   const etatPeppol = (p, err, fiche) => p === 'envoyee' ? '<span class="cai-ok">envoyée</span>' : p === 'encours' ? '<span class="cai-faible">en cours d’envoi</span>'
@@ -238,7 +255,11 @@
   /* ── Émises ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   const FILTRES = [['tous', 'Toutes'], ['apayer', 'À payer'], ['retard', 'En retard'], ['payees', 'Payées'], ['differees', 'Différées']];
   const garde = (f, k) => k === 'apayer' ? !f.payee : k === 'retard' ? f.retard : k === 'payees' ? f.payee : k === 'differees' ? f.differee : true;
-  const trouve = f => { const q = norm(st.q); return !q || norm(f.numero).includes(q) || norm(f.client.nom).includes(q) || (/^\d+([.,]\d+)?$/.test(q) && Math.abs(f.montant - +q.replace(',', '.')) < 0.005); };
+  // Une date (lot 4) : « 24/11 » ou « 24/11/2026 », la date de la facture ou son échéance.
+  const jourDe = q => { const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(q); return m ? [m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : null] : null; };
+  const leJour = (d, j) => !!d && fD(d) === j[0] && (!j[1] || String(d).slice(0, 4) === j[1]);
+  const trouve = f => { const q = norm(st.q); if (!q) { return true; } const j = jourDe(q); if (j) { return leJour(f.date, j) || leJour(f.echeance, j); }
+    return norm(f.numero).includes(q) || norm(f.client.nom).includes(q) || (/^\d+([.,]\d+)?$/.test(q) && Math.abs(f.montant - +q.replace(',', '.')) < 0.005); };
   const annees = () => { const a = +AUJ().slice(0, 4), L = []; for (let y = a; y >= 2024; y--) { L.push(String(y)); } return L; };
   function choixPeriode() {
     return seg('ptype', [['mois', 'Mois'], ['annee', 'Année']], st.pType) + (st.pType === 'annee'
@@ -251,20 +272,20 @@
   function pageClient() {
     const c = st.client, toutes = st.cVue === 'toutes';
     const barre = `<div class="cai-barre"><button type="button" class="linklike cai-retour" data-act="client-retour">‹ Toutes les factures</button><span class="cai-titre2">${esc(c.nom)}</span>${seg('cvue', [['apayer', 'À payer'], ['toutes', 'Toutes ses factures']], st.cVue)}</div>`;
-    const tableau = F => carte(`<table><thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${F.map(f => ligneFacture(f)).join('')}</tbody></table>`);
+    const tableau = F => carte(`<table><thead><tr>${zipTete(F)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${F.map(f => ligneFacture(f)).join('')}</tbody></table>`);
     if (toutes) {
       const [D, vide] = pret('cf|' + c.id, 'les factures de ce client');
       if (!D) { return tete('') + barre + vide; }
       const S = D.resume;
       if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture pour ce client.')}</div>`; }
-      return tete('') + `<div class="fac-client">${barre}${resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}.`)}<div class="fac-filtres"><span class="cai-sp"></span>${langues()}</div>${tableau(D.factures)}</div>`;
+      return tete('') + `<div class="fac-client">${barre}${resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}.`)}<div class="fac-filtres"><span class="cai-sp"></span>${zipBouton()}${langues()}</div>${tableau(D.factures)}</div>`;
     }
     const [D, vide] = pret('imp|' + c.id, 'les factures non payées de ce client');
     if (!D) { return tete('') + barre + vide; }
     const S = D.resume;
     if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture à payer pour ce client.')}</div>`; }
     const res = resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')} à payer</b> · ${fE(S.montant)} : ${echuTexte(S)}.`);
-    const outils = `<div class="fac-filtres"><button type="button" class="btn btn--sm" data-act="relancer-client"${st.busy ? ' disabled' : ''}>Relancer le client…</button><span class="cai-sp"></span>${langues()}</div>`;
+    const outils = `<div class="fac-filtres"><button type="button" class="btn btn--sm" data-act="relancer-client"${st.busy ? ' disabled' : ''}>Relancer le client…</button><span class="cai-sp"></span>${zipBouton()}${langues()}</div>`;
     return tete('') + `<div class="fac-client">${barre}${res}${outils}${tableau(D.factures)}</div>`;
   }
   /** Les entreprises qui ont des factures à payer (comme « Relances » du panel), l'échu d'abord. */
@@ -288,7 +309,7 @@
     if (st.avoir) { return pageAvoir(); }
     if (st.client) { return pageClient(); }
     if (st.emVue === 'impayes') { return pageImpayes(); }
-    const outils = choixPeriode() + `<input class="input cai-q" type="search" id="fac-q" placeholder="N°, client ou montant" value="${esc(st.q)}" aria-label="Rechercher une facture"><button type="button" class="btn btn--sm btn--ghost" data-act="impayes">Impayés des entreprises</button>`;
+    const outils = choixPeriode() + `<input class="input cai-q" type="search" id="fac-q" placeholder="N°, client, montant ou date" value="${esc(st.q)}" aria-label="Rechercher une facture"><button type="button" class="btn btn--sm btn--ghost" data-act="impayes">Impayés des entreprises</button>`;
     const [D, vide] = pret('em|' + periode(), 'les factures');
     if (!D) { return tete(outils) + vide; }
     const F = D.factures, S = D.resume;
@@ -296,18 +317,18 @@
     const V = F.filter(f => garde(f, st.filtre) && trouve(f));
     const res = S.n ? resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> en ${esc(fM(D.periode))} · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}${S.enRetard ? `, <span class="cai-ko">dont ${S.enRetard} en retard (${fE(S.montantEnRetard)})</span>` : ''}${S.peppolErreur ? ` · <span class="cai-ko">${S.peppolErreur} refusée${S.peppolErreur > 1 ? 's' : ''} par Peppol</span>` : ''}${S.peppolEncours ? ` · ${S.peppolEncours} en cours d’envoi` : ''}.`)
       : resume(`Aucune facture en ${esc(fM(D.periode))}.`);
-    const filtres = S.n ? `<div class="fac-filtres">${seg('filtre', FILTRES.filter(([k]) => k === 'tous' || k === st.filtre || cpt[k] > 0).map(([k, l]) => [k, l + ' ' + cpt[k]]), st.filtre)}<span class="cai-sp"></span>${langues()}</div>` : '';
+    const filtres = S.n ? `<div class="fac-filtres">${seg('filtre', FILTRES.filter(([k]) => k === 'tous' || k === st.filtre || cpt[k] > 0).map(([k, l]) => [k, l + ' ' + cpt[k]]), st.filtre)}<span class="cai-sp"></span>${zipBouton()}${langues()}</div>` : '';
     if (!S.n) { return tete(outils) + res; }
-    const lignes = V.map(f => ligneFacture(f)).join('') || `<tr><td colspan="8" class="cai-plus">Aucune facture ne correspond.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    const lignes = V.map(f => ligneFacture(f)).join('') || `<tr><td colspan="9" class="cai-plus">Aucune facture ne correspond.</td></tr>`;
+    return tete(outils) + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
   function ligneFacture(f) {
     const o = st.ouvert === f.id;
-    const l = `<tr class="${o ? 'cai-ouv' : ''}"><td>${esc(f.numero)}${f.differee ? '<span class="sub">paiement différé</span>' : ''}</td><td>${esc(f.client.nom)}${f.client.tva ? `<span class="sub">${esc(f.client.tva)}</span>` : ''}</td>
+    const l = `<tr class="${o ? 'cai-ouv' : ''}"><td class="fac-c"><input type="checkbox" data-champ="zcoche" data-id="${f.id}"${zipCoche(f.id) ? ' checked' : ''} aria-label="Facture ${esc(f.numero)}"></td><td>${esc(f.numero)}${f.differee ? '<span class="sub">paiement différé</span>' : ''}</td><td>${esc(f.client.nom)}${f.client.tva ? `<span class="sub">${esc(f.client.tva)}</span>` : ''}</td>
       <td>${fD(f.date)}</td><td class="${f.retard ? 'cai-ko' : ''}">${fD(f.echeance)}</td><td class="num">${fE(f.montant)}${Math.abs(f.montant - f.avant) > 0.004 ? `<span class="sub cai-bleu">avant note : ${fE(f.avant)}</span>` : ''}</td>
       <td>${etatPaiement(f)}</td><td>${f.b2b ? etatPeppol(f.peppol, null) : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="fdet" data-id="${f.id}">${o ? 'fermer' : 'détail'}</button><button type="button" class="linklike" data-act="fpdf" data-id="${f.id}">PDF</button></td></tr>`;
-    return l + (o ? `<tr class="cai-det"><td colspan="8">${detailFacture(f)}</td></tr>` : '');
+    return l + (o ? `<tr class="cai-det"><td colspan="9">${detailFacture(f)}</td></tr>` : '');
   }
   function detailFacture(f) {
     const [D, vide] = pret('fa|' + f.id, 'le détail de la facture');
@@ -563,6 +584,30 @@
     });
   }
 
+  /** Les factures montrées (Émises filtrée et cherchée, ou les factures du client) : celles que « tout cocher » prend. */
+  function listeMontree() {
+    if (st.client) { const D = st.D[(st.cVue === 'toutes' ? 'cf|' : 'imp|') + st.client.id]; return D && D.ok ? D.factures : []; }
+    const D = st.D['em|' + periode()];
+    return D && D.ok ? D.factures.filter(f => garde(f, st.filtre) && trouve(f)) : [];
+  }
+  /** Le ZIP des factures cochées : celui de TF Buddy, tel quel, téléchargé sous son nom (lot 4). Rien ne s'écrit. */
+  function telechargerZip() {
+    const ids = zipIds();
+    if (!ids.length || st.zipBusy) { return; }
+    st.zipBusy = true; st.msg = null; rendre();
+    const corps = Object.assign({ shop: st.shop, ids, lang: st.lang }, st.client ? { client: st.client.id } : { periode: periode() });
+    C.entetes().then(h => fetch(st.api + '/dashboard/factures/zip', { method: 'POST', credentials: 'same-origin',
+      headers: Object.assign({ Accept: 'application/zip, application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(corps) }))
+      .then(r => (r.ok && !/json/.test(r.headers.get('Content-Type') || '') ? r.blob().then(b => {
+        const u = URL.createObjectURL(b);
+        window.DashDoc.telecharger(u, window.DashDoc._nomDe(r, 'Factures', b.type).replace(/\.pdf$/, '.zip'));
+        setTimeout(() => URL.revokeObjectURL(u), 60000);
+        st.msg = { texte: `${ids.length} ${pl(ids.length, 'facture téléchargée', 'factures téléchargées')} en ZIP (le fichier de TF Buddy).` };
+      }) : C.json(r).then(() => { throw new Error('TF Buddy ne rend pas le ZIP.'); })))
+      .catch(e => { st.msg = { err: e.message || 'Le ZIP ne se télécharge pas.' }; })
+      .finally(() => { st.zipBusy = false; rendre(); });
+  }
+
   /* ── Les gestes ─────────────────────────────────────────────────────────────────────────────────────────────── */
   function geste(ev) {
     const a = ev.target.closest('[data-act]');
@@ -578,6 +623,7 @@
       case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
       case 'lang': st.lang = v; rendre(); break;
+      case 'zip': telechargerZip(); break;
       case 'aller-emises': { const f = st.msg && st.msg.date; st.pType = 'mois'; st.mois = (f || AUJ()).slice(0, 7); st.filtre = 'tous'; st.ouvert = st.msg && st.msg.pdf; allerOnglet('emises', true); break; }
       // À facturer, Paiements différés.
       case 'client': if (String(at.client) !== String(id)) { at.client = id; at.coches = null; at.conf = false; st.msg = null; rendre(); R.tickets(type, id); } break;
@@ -692,10 +738,13 @@
   }
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ, m = st.mo, change = ev.type === 'change';
-    if (t.id === 'fac-q') { st.q = t.value; rendre(); return; }
+    // La recherche se rend à la frappe ; son « change » (au départ du champ, pendant que le rendu le remplace) est ignoré.
+    if (t.id === 'fac-q') { if (!change && st.q !== t.value) { st.q = t.value; rendre(); } return; }
     if (!c) { return; }
     const val = t.value, type = typeDe(st.onglet), at = st.att[type];
     switch (c) {
+      case 'zcoche': if (change) { zipMettre([+t.dataset.id], t.checked); rendre(); } break;
+      case 'ztous': if (change) { zipMettre(listeMontree().map(f => f.id), t.checked); rendre(); } break;
       case 'coche': if (change) { at.coches = at.coches || {}; if (t.checked) { at.coches[t.dataset.id] = true; } else { delete at.coches[t.dataset.id]; } at.conf = false; rendre(); } break;
       case 'tous': if (change) {
         const D = st.D['tk|' + type + '|' + at.client]; if (!D || !D.ok) { break; }

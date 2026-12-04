@@ -217,11 +217,39 @@ function bancFacTrouveTicket(array $E, int $t): ?array
     return null;
 }
 
-/** Les PDF des Factures. → [code, octets, type] ou null. */
+/** Les PDF des Factures (le chemin avec sa requête : `?lang=` est dit dans le PDF simulé). → [code, octets, type] ou null. */
 function bancFacBinaire(string $chem, bool $magasin): ?array
 {
-    if (!preg_match('#^/(invoices/\d+/document|corrections/\d+/document|shops/3/invoices/summary)$#', $chem)) { return null; }
-    return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
+    $p = (string) parse_url($chem, PHP_URL_PATH);
+    if (!preg_match('#^/(invoices/\d+/document|corrections/\d+/document|shops/3/invoices/summary)$#', $p)) { return null; }
+    parse_str((string) parse_url($chem, PHP_URL_QUERY), $q);
+    return [200, bancAchPdf('Banc TF Buddy : ' . $p . (isset($q['lang']) ? ' (langue ' . $q['lang'] . ')' : '')), 'application/pdf'];
+}
+
+/**
+ * Le ZIP des factures cochées (lot 4, 04/12/2026 ; `POST /invoices/zip`, corps = la liste des ids en texte, comme le panel
+ * TF Buddy) : un vrai ZIP, un PDF simulé par facture, dans la langue d'`Accept-Language`. L'appel est noté (ids, langue).
+ * → [code, octets, type] ou null si la route n'est pas la sienne.
+ */
+function bancFacZip(string $chem, mixed $corps, ?string $langue): ?array
+{
+    if ($chem !== '/invoices/zip') { return null; }
+    bancFacNote('POST', $chem, ['ids' => $corps, 'Accept-Language' => $langue]);
+    if (!is_array($corps) || $corps === [] || array_filter($corps, static fn ($x) => !is_string($x) || !ctype_digit($x)) !== []) {
+        return [422, json_encode(['description' => 'INVALID_INVOICE_IDS']), 'application/json'];
+    }
+    $E = bancFacEtat();
+    $f = (string) tempnam(sys_get_temp_dir(), 'banc-fac-zip');
+    $z = new ZipArchive();
+    $z->open($f, ZipArchive::OVERWRITE);
+    foreach ($corps as $id) {
+        $num = (string) ($E['factures'][(int) $id]['invoice_number'] ?? $id);
+        $z->addFromString('Facture_' . $num . '.pdf', bancAchPdf('Banc TF Buddy : facture ' . $num . ' (langue ' . ($langue ?? '-') . ')'));
+    }
+    $z->close();
+    $o = (string) file_get_contents($f);
+    @unlink($f);
+    return [200, $o, 'application/zip'];
 }
 
 /** Le TF Buddy simulé des Factures : [code, corps] ou null si la route n'est pas la sienne. */
