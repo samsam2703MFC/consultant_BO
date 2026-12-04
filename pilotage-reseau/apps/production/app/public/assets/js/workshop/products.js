@@ -71,7 +71,7 @@
         // Produkty nieaktywne w ERP (dawne listy produktów ERP) : erp=inactive albo erp=all.
         const erp = ['inactive', 'all'].includes(params.get('erp')) ? params.get('erp') : '';
         if (!listData || listData.group !== group || listData.erp !== erp) {
-            el.innerHTML = header(`<a class="btn btn-primary btn-sm" href="#/new"><i class="bi bi-plus"></i> ${esc(t('new_sheet'))}</a>`) + viewTabs('list') + `<p class="text-muted">${esc(t('loading'))}</p>`;
+            el.innerHTML = header(newProductBtn()) + viewTabs('list') + `<p class="text-muted">${esc(t('loading'))}</p>`;
             const q = group ? '?group_id=' + group : '';
             const qo = new URLSearchParams({...(group ? {group_id: group} : {}), ...(erp ? {erp} : {})}).toString();
             const [cards, overview] = await Promise.all([api.list('/produits/items' + q), api.get('/produits/stock-overview' + (qo ? '?' + qo : ''))]);
@@ -145,24 +145,24 @@
                 <td class="text-end">${r.semi ? '' : more(r.i)}</td></tr>`;
         };
         const y = window.scrollY;
-        el.innerHTML = header(`<a class="btn btn-primary btn-sm" href="#/new"><i class="bi bi-plus"></i> ${esc(t('new_sheet'))}</a>`) + viewTabs('list') + `
+        el.innerHTML = header(newProductBtn()) + viewTabs('list') + `
             <form class="tfb-filters" data-filters>
-                <input class="form-control form-control-sm" name="search" placeholder="${esc(t('search'))}" value="${esc(params.get('search') || '')}">
-                <select class="form-select form-select-sm" name="status"><option value="">${esc(t('col.status'))}: ${esc(t('all'))}</option>
+                <input class="form-control form-control-sm" type="search" name="search" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}" value="${esc(params.get('search') || '')}">
+                <select class="form-select form-select-sm" name="status" aria-label="${esc(t('col.status'))}"><option value="">${esc(t('col.status'))}: ${esc(t('all'))}</option>
                     ${['draft', 'validated'].map(s2 => `<option value="${s2}" ${status === s2 ? 'selected' : ''}>${esc(t('status.' + s2))}</option>`).join('')}</select>
-                <select class="form-select form-select-sm" name="item_type"><option value="">${esc(t('col.type'))}: ${esc(t('all'))}</option>
+                <select class="form-select form-select-sm" name="item_type" aria-label="${esc(t('col.type'))}"><option value="">${esc(t('col.type'))}: ${esc(t('all'))}</option>
                     ${['product', 'semi'].map(s2 => `<option value="${s2}" ${type === s2 ? 'selected' : ''}>${esc(t('type.' + s2))}</option>`).join('')}</select>
-                <select class="form-select form-select-sm" name="group_id"><option value="">${esc(t('col.group'))}: ${esc(t('all'))}</option>
+                <select class="form-select form-select-sm" name="group_id" aria-label="${esc(t('col.group'))}"><option value="">${esc(t('col.group'))}: ${esc(t('all'))}</option>
                     ${state.groups.map(g => `<option value="${g.id}" ${listData.group === String(g.id) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
-                <select class="form-select form-select-sm" name="category"><option value="">${esc(t('list.category'))}: ${esc(t('all'))}</option>
+                <select class="form-select form-select-sm" name="category" aria-label="${esc(t('list.category'))}"><option value="">${esc(t('list.category'))}: ${esc(t('all'))}</option>
                     ${state.erp.categories.map(c => `<option value="${c.id}" ${category === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-                <select class="form-select form-select-sm" name="erp">${['', 'inactive', 'all'].map(v => `<option value="${v}" ${erp === v ? 'selected' : ''}>${esc(t('list.erp'))}: ${esc(t('list.erp.' + (v || 'active')))}</option>`).join('')}</select>
+                <select class="form-select form-select-sm" name="erp" aria-label="${esc(t('list.erp'))}">${['', 'inactive', 'all'].map(v => `<option value="${v}" ${erp === v ? 'selected' : ''}>${esc(t('list.erp'))}: ${esc(t('list.erp.' + (v || 'active')))}</option>`).join('')}</select>
             </form>
             <div class="tfb-stock-bar card"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
                 <div>${esc(t('st.params', {min: n(params0.min_weeks), max: n(params0.max_weeks), weeks: params0.weeks}))}
                     <a href="${esc(api.root || '')}/other-settings#stock-params" class="ms-1">${esc(t('st.params_edit'))}</a>
                     <div class="small text-muted">${esc(t('list.recalc_help', {mts: mtsCount}))}</div></div>
-                <button type="button" class="btn btn-sm btn-primary" data-recalc-all title="${esc(t('st.recalc_help'))}"><i class="bi bi-arrow-repeat"></i> ${esc(t('st.recalc_all'))}</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-recalc-all title="${esc(t('st.recalc_help'))}"><i class="bi bi-arrow-repeat"></i> ${esc(t('st.recalc_all'))}</button>
             </div></div>
             <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                 <span class="small text-muted">${esc(t('list.help'))}</span>
@@ -264,12 +264,14 @@
     const startView = el.dataset.startView || '';
     function viewTabs(current) {
         if (startView) return '';
-        const root = el.dataset.root || '';
-        return `<ul class="nav nav-pills tfb-view-tabs mb-3">
-            <li class="nav-item"><a class="nav-link ${current === 'list' ? 'active' : ''}" href="#/"><i class="bi bi-list-ul"></i> ${esc(t('view.list'))}</a></li>
-            <li class="nav-item"><a class="nav-link ${current === 'categories' ? 'active' : ''}" href="#/categories"><i class="bi bi-tags"></i> ${esc(t('view.categories'))}</a></li>
-            <li class="nav-item"><a class="nav-link" href="${esc(root)}/workshop/stock"><i class="bi bi-bar-chart-line"></i> ${esc(t('view.levels'))}</a></li>
-            <li class="nav-item"><a class="nav-link" href="${esc(root)}/workshop/stock/mts"><i class="bi bi-boxes"></i> ${esc(t('view.stock'))}</a></li></ul>`;
+        // [456] Deux vues de la même page (liste, catégories) ; Stan magazynu et Zapas MTS sont l'entrée Magazyn du menu.
+        const tab = (key, href, icon, label) => `<li class="nav-item"><a class="nav-link ${current === key ? 'active' : ''}" href="${href}"${current === key ? ' aria-current="page"' : ''}><i class="bi ${icon}"></i> ${esc(label)}</a></li>`;
+        return `<ul class="nav nav-pills tfb-view-tabs mb-3" aria-label="${esc(t('title'))}">${tab('list', '#/', 'bi-list-ul', t('view.list'))}${tab('categories', '#/categories', 'bi-tags', t('view.categories'))}</ul>`;
+    }
+
+    // [456] Une seule entrée « Nowy produkt » : l'assistant produit + recette (sans recette : lien dans l'assistant).
+    function newProductBtn() {
+        return `<a class="btn btn-primary btn-sm" href="${esc(api.root || el.dataset.root || '')}/products/new-with-recipe"><i class="bi bi-plus"></i> ${esc(t('new_product'))}</a>`;
     }
 
     // --- Kategorie i marże (dawna strona /product-categories) : nazwa, marża docelowa, produkty aktywne / nieaktywne ;
@@ -277,7 +279,7 @@
     async function renderCategories() {
         const params = new URLSearchParams(location.hash.split('?')[1] || '');
         const root = esc(api.root || '');
-        const head = header(`<a class="btn btn-primary btn-sm" href="${root}/products/new-with-recipe"><i class="bi bi-plus"></i> ${esc(t('cat.new_product'))}</a>
+        const head = header(newProductBtn() + `
             <a class="btn btn-outline-secondary btn-sm" href="${root}/products/export"><i class="bi bi-download"></i> ${esc(t('cat.export'))}</a>`) + viewTabs('categories');
         el.innerHTML = head + `<p class="text-muted">${esc(t('loading'))}</p>`;
         const res = await window.api('/ajax/product-categories');
@@ -288,8 +290,8 @@
             && (!filter || (filter === 'active' ? c.qty_active > 0 : c.qty_active === 0)));
         el.innerHTML = head + `<p class="small text-muted">${esc(t('cat.help'))}</p>
             <form class="tfb-filters" data-filters>
-                <input class="form-control form-control-sm" name="search" placeholder="${esc(t('cat.search'))}" value="${esc(params.get('search') || '')}">
-                <select class="form-select form-select-sm" name="filter">${[['', 'all'], ['active', 'cat.filter.with_active'], ['inactive', 'cat.filter.only_inactive']]
+                <input class="form-control form-control-sm" type="search" name="search" placeholder="${esc(t('cat.search'))}" aria-label="${esc(t('cat.search'))}" value="${esc(params.get('search') || '')}">
+                <select class="form-select form-select-sm" name="filter" aria-label="${esc(t('cat.filter'))}">${[['', 'all'], ['active', 'cat.filter.with_active'], ['inactive', 'cat.filter.only_inactive']]
                     .map(([v, k]) => `<option value="${v}" ${filter === v ? 'selected' : ''}>${esc(t('cat.filter'))}: ${esc(t(k))}</option>`).join('')}</select>
             </form>
             <form class="card" data-new><div class="card-body d-flex flex-wrap gap-2 align-items-end">
@@ -632,8 +634,8 @@
                 <h4>${esc(t('new.title'))}</h4><p class="text-muted">${esc(t('new.help'))}</p>
                 <p><a class="btn btn-sm btn-outline-primary" href="${esc(api.root)}/products/new-with-recipe"><i class="bi bi-plus-lg"></i> ${esc(t('new.with_recipe'))}</a></p>
                 <div class="tfb-filters">
-                    <select class="form-select form-select-sm" data-type>${['product', 'semi'].map(s => `<option value="${s}">${esc(t('type.' + s))}</option>`).join('')}</select>
-                    <input class="form-control form-control-sm" data-search placeholder="${esc(t('search'))}">
+                    <select class="form-select form-select-sm" data-type aria-label="${esc(t('col.type'))}">${['product', 'semi'].map(s => `<option value="${s}">${esc(t('type.' + s))}</option>`).join('')}</select>
+                    <input class="form-control form-control-sm" type="search" data-search placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}">
                 </div>
                 <div data-candidates class="tfb-candidates"></div>
             </div></div>`;

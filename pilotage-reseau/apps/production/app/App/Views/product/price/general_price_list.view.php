@@ -1,3 +1,9 @@
+<?php
+// [456] Cena standardowa : jedno miejsce zmiany — karta produktu, krok « Ceny i zatwierdzenie » (to samo API PATCH
+// /ajax/products/{id}/standard-price). Tu odczyt i link ; użytkownik bez prawa do Kart produktów zmienia ją jak dotąd tutaj,
+// żeby żadne prawo się nie zmieniło.
+$editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
+?>
 <?php $this->view("page_components/header"); ?>
 
 <style>
@@ -81,13 +87,12 @@
         <div class="row">
             <div class="col-12 col-md-6 order-md-1 order-last">
                 <h3>Cennik ogólny produktów</h3>
-                <p class="text-subtitle text-muted">Zarządzaj cenami standardowymi produktów gotowych. Nowa cena standardowa obejmuje też klientów, którzy mają cenę standardową; ceny wynegocjowane zostają.</p>
+                <p class="text-subtitle text-muted">Ceny standardowe produktów gotowych (odczyt i eksport). Cenę zmieniasz w karcie produktu, krok « Ceny i zatwierdzenie » : nowa cena standardowa obejmuje też klientów, którzy mają cenę standardową ; ceny wynegocjowane zostają.</p>
             </div>
             <div class="col-12 col-md-6 order-md-2 order-first">
                 <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                     <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?= ROOT ?>">Dashboard</a></li>
-                        <li class="breadcrumb-item"><a href="#">Produkty</a></li>
+                        <li class="breadcrumb-item"><a href="<?= ROOT ?>/clients">Klienci</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Cennik ogólny</li>
                     </ol>
                 </nav>
@@ -100,7 +105,7 @@
             <div class="card-header d-flex align-items-center justify-content-between py-3">
                 <div>
                     <h4 class="card-title mb-0">
-                        <i class="bi bi-tags-fill me-2 text-primary"></i>Edycja cen standardowych
+                        <i class="bi bi-tags-fill me-2"></i>Ceny standardowe
                     </h4>
                 </div>
                 <div id="zero-price-alert" class="alert alert-warning mb-0 py-2 px-3 d-none" role="alert" style="font-size:0.88rem;">
@@ -111,7 +116,7 @@
 
                 <!-- PRZYCISK EKSPORTU -->
                 <div class="d-flex justify-content-end mb-3">
-                    <button class="btn btn-outline-success"
+                    <button class="btn btn-outline-secondary"
                             type="button"
                             data-bs-toggle="modal"
                             data-bs-target="#exportPriceListModal">
@@ -232,14 +237,13 @@
                     <table class="table table-hover align-middle">
                         <thead>
                         <tr>
-                            <th style="width:2%"></th>
                             <th style="width:4%">#</th>
                             <th style="width:28%">Nazwa produktu</th>
                             <th style="width:18%">Kategoria</th>
                             <th style="width:14%">Sekcja</th>
                             <th style="width:10%">Aktywny</th>
-                            <th style="width:14%">Cena standardowa (€)</th>
-                            <th style="width:10%">Akcja</th>
+                            <th style="width:14%" class="text-end">Cena standardowa (€)</th>
+                            <th style="width:10%"><span class="visually-hidden">Akcje</span></th>
                         </tr>
                         </thead>
                         <tbody id="id_final_product_table">
@@ -259,14 +263,6 @@
                                     data-section="<?= htmlspecialchars($row['id_section'] ?? '', ENT_QUOTES) ?>"
                                     data-active="<?= $isActive ?>"
                                     data-price="<?= $price ?>">
-                                    <td>
-                                        <?php if ($isZero): ?>
-                                            <i class="bi bi-exclamation-triangle-fill text-warning"
-                                               title="Cena produktu wynosi 0"
-                                               data-bs-toggle="tooltip"
-                                               data-bs-placement="top"></i>
-                                        <?php endif; ?>
-                                    </td>
                                     <td class="text-muted small"><?= (int)$row['id'] ?></td>
                                     <td>
                                         <span class="fw-semibold"><?= htmlspecialchars($row['name'] ?? '') ?></span>
@@ -292,33 +288,32 @@
                                             </span>
                                         <?php endif; ?>
                                     </td>
+                                    <?php if ($editInCard): ?>
+                                    <td class="text-end">
+                                        <?php /* [456] Cena standardowa : odczyt ; jedna strona zmiany = karta produktu, krok 9 (to samo API). */ ?>
+                                        <?php if ($isZero): ?><span class="tag-warn">Brak ceny</span><?php else: ?><?= number_format($price, 2, ',', ' ') ?> €<?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/workshop/products#/product/<?= (int) $row['id'] ?>?step=9" aria-label="Zmień cenę w karcie produktu : <?= htmlspecialchars($row['name'] ?? '', ENT_QUOTES) ?>"><i class="bi bi-pencil me-1"></i>Zmień w karcie</a>
+                                    </td>
+                                    <?php else: ?>
                                     <td>
                                         <div class="input-group price-input-group">
                                             <span class="input-group-text bg-white text-muted">€</span>
-                                            <input type="number" class="form-control text-end"
-                                                   min="0" step="0.01"
-                                                   value="<?= number_format($price, 2, '.', '') ?>"
-                                                   disabled>
+                                            <input type="number" class="form-control text-end" min="0" step="0.01" value="<?= number_format($price, 2, '.', '') ?>" disabled aria-label="Cena standardowa : <?= htmlspecialchars($row['name'] ?? '', ENT_QUOTES) ?>">
                                         </div>
+                                        <?php if ($isZero): ?><span class="tag-warn mt-1">Brak ceny</span><?php endif; ?>
                                     </td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-warning btn-action"
-                                                type="button"
-                                                onclick="enableUpdate(this)">
-                                            <i class="bi bi-pencil me-1"></i>Zmień
-                                        </button>
-                                        <button class="btn btn-sm btn-success btn-action"
-                                                type="button"
-                                                onclick="saveStandardPrice('<?= (int)$row['id'] ?>', this)"
-                                                style="display:none">
-                                            <i class="bi bi-check-lg me-1"></i>Zapisz
-                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary btn-action" type="button" onclick="enableUpdate(this)"><i class="bi bi-pencil me-1"></i>Zmień</button>
+                                        <button class="btn btn-sm btn-primary btn-action" type="button" onclick="saveStandardPrice('<?= (int)$row['id'] ?>', this)" style="display:none"><i class="bi bi-check-lg me-1"></i>Zapisz</button>
                                     </td>
+                                    <?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-5">
+                                <td colspan="7" class="text-center text-muted py-5">
                                     <i class="bi bi-inbox fs-2 d-block mb-2"></i>
                                     Brak produktów do wyświetlenia
                                 </td>
@@ -524,6 +519,7 @@
         }
     }
 
+    /* [456] Edycja w cenniku tylko dla użytkownika bez dostępu do Kart produktów (prawa bez zmian). */
     /* ===== EDYCJA CENY ===== */
     function enableUpdate(btn) {
         const row        = btn.closest('tr');
@@ -567,20 +563,7 @@
             if (res.ok) {
                 row.dataset.price = newPrice;
 
-                if (newPrice === 0) {
-                    row.classList.add('price-zero-row');
-                    const warnCell = row.cells[0];
-                    if (!warnCell.querySelector('.bi-exclamation-triangle-fill')) {
-                        warnCell.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-warning"
-                            title="Cena produktu wynosi 0"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="top"></i>`;
-                        new bootstrap.Tooltip(warnCell.querySelector('[data-bs-toggle="tooltip"]'));
-                    }
-                } else {
-                    row.classList.remove('price-zero-row');
-                    row.cells[0].innerHTML = '';
-                }
+                row.classList.toggle('price-zero-row', newPrice === 0);
 
                 disableUpdate(btn);
                 updateStats();

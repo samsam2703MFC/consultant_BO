@@ -103,5 +103,30 @@ try {
 $check(str_contains($src('App/Views/product/launches_review.twig'), 'Wprowadzenia — przegląd miesiąca') && str_contains($src('public/assets/js/product/launches-review.js'), "title: 'Wprowadzenia — przegląd miesiąca'"),
     'n° 19 : launches review renamed « Wprowadzenia — przegląd miesiąca »');
 
+// --- n° 6 / C-11, C-26, C-35, C-39, C-50, C-51 : Karty produktów ---------------------------------------------------------
+$pjs = $src('public/assets/js/workshop/products.js');
+$check(!str_contains($pjs, "href=\"#/new\"") && str_contains($pjs, "function newProductBtn()") && substr_count($pjs, 'header(newProductBtn()') === 3
+    && str_contains($pjs, '/products/new-with-recipe"><i class="bi bi-plus"></i> ${esc(t(\'new_product\'))}'),
+    'product cards : one « Nowy produkt » (the wizard) on the list and the categories ; « Nowa karta » removed');
+$check(str_contains($src('App/Views/product/product/wizard.twig'), '/products/new">Tylko produkt, bez receptury'), '/products/new kept as the secondary « bez receptury » link of the wizard');
+$check(!str_contains($pjs, '/workshop/stock"><i') && !str_contains($pjs, '/workshop/stock/mts"><i') && str_contains($pjs, "aria-current=\"page\"' : ''"),
+    'product cards : two views only (list, categories) ; warehouse links left to the Magazyn entry');
+$check(!str_contains($pjs, 'class="btn btn-sm btn-primary" data-recalc-all') && str_contains($pjs, 'name="search" placeholder="${esc(t(\'search\'))}" aria-label=')
+    && str_contains($pjs, 'name="erp" aria-label='), 'product cards : recalculation not a second primary ; search and filters labelled');
+$tw = $src('App/Views/workshop/products.twig');
+$check(!str_contains($tw, 'aria-live') && !str_contains($tw, 'Fiches produits') && !str_contains($tw, 'Chargement'), 'product cards page : no aria-live on the whole app, title and loading in Polish');
+$pl = json_decode($src('public/resources/lang/ui/pl/workshop.json'), true);
+$fr = json_decode($src('public/resources/lang/ui/fr/workshop.json'), true);
+$check(($pl['new_product'] ?? '') === 'Nowy produkt' && ($fr['new_product'] ?? '') !== '' && !str_contains($pl['st.params'], 'tydz.') && !str_contains($pl['new.title'], 'produkcyjna'),
+    'labels : « Nowy produkt », « tyg. » everywhere, no « karta produkcyjna »');
+$check(str_contains($src('App/Views/layouts/base.twig'), '<div id="snackbar" role="status" aria-live="polite">') && str_contains($src('App/Views/page_components/footer.view.php'), '<div id="snackbar" role="status" aria-live="polite">'),
+    'messages announced by the snackbar (status region) instead');
+
+// --- C-14 : prix standard — une page d'édition (fiche, étape 9), Cennik ogólny en lecture avec lien ---------------------
+$gpl = $src('App/Views/product/price/general_price_list.view.php');
+$check(str_contains($gpl, "\$editInCard = \\App\\Core\\Web\\PageAccess::visible('/workshop/products');") && str_contains($gpl, '/workshop/products#/product/<?= (int) $row[\'id\'] ?>?step=9')
+    && str_contains($gpl, '<?php if ($editInCard): ?>') && !str_contains($gpl, 'href="#"') && str_contains($pjs, "call(base + '/standard-price', 'PATCH'"),
+    'general price list : read-only with « Zmień w karcie » (step 9, same API) ; inline edit only for users without product cards (rights unchanged)');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

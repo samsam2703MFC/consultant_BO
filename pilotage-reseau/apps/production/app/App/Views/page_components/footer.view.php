@@ -1,4 +1,4 @@
-<div id="snackbar"></div>
+<div id="snackbar" role="status" aria-live="polite"></div>
 <footer>
     <div class="footer clearfix mb-0 text-muted">
         <div class="float-start">
