@@ -342,9 +342,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`sub`, `id_shop`). Une écriture nouvelle : le compte du magasin seul, et le bon (`btqBonMagasin`) ; sans réponse,
   « issue incertaine, relisez », jamais renvoyée.
   - **Factures et Peppol** : l'onglet Peppol dit si le magasin est inscrit (`/shops/{s}/peppol-participants`, « Inscrire le
-    magasin ») et, ligne par ligne, ce qui manque à l'entreprise (identifiant, rue, code postal, ville ; « compléter la
-    fiche » ouvre sa fiche, `aller('clients', {client: {id, entreprise: true, completer: true}})`) ; l'envoi est refusé
-    avant l'appel tant qu'il manque quelque chose ; un refus est dit en clair (R008 adresse, R120, R003, destinataire pas
+    magasin ») et, ligne par ligne, ce qui manque à l'entreprise (rue, code postal, ville ; sans identifiant Peppol,
+    son numéro de TVA ; un identifiant mal écrit ; « compléter la fiche » ouvre sa fiche, `aller('clients', {client: {id,
+    entreprise: true, completer: true}})`) ; l'envoi est refusé avant l'appel tant qu'il en manque un ; sans identifiant,
+    il part (audit fonctionnel du 04/12/2026 : TF Buddy cherche l'entreprise par son numéro de TVA), avec un avertissement
+    discret dans l'onglet et le détail ; un refus est dit en clair (R008 adresse, R120, R003, destinataire pas
     inscrit), jamais en JSON ; « en cours » sans bouton, la facture relue après l'envoi, 120 s. Toutes les écritures de
     Factures : `tfaEcrireMagasin` (sans repli sur le cockpit). Le détail corrige le destinataire (VIES), la référence, la
     remarque et le bon de commande des tickets ; la note de crédit change prix, quantité, remise, retire ou ajoute (ne fait

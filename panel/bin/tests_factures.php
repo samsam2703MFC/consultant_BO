@@ -476,6 +476,77 @@ $z = facZip(3, ['ids' => [6008], 'client' => 805, 'lang' => 'xx']);
 verifie('ZIP d’un client : contrôlé dans toutes ses factures (payées comprises), langue inconnue → fr', ($z['ok'] ?? false) && ($GLOBALS['zipAppels'][0][2] ?? null) === 'fr' && $z['nom'] === 'Factures_client-805_1-facture.zip', json_encode($z['nom'] ?? $z));
 unset($GLOBALS['rep']['GET /shops/3/clients/805/invoices'], $GLOBALS['rep']['GET /shops/3/invoices?date=2026']);
 
+echo "Les bloquants de l'audit fonctionnel (04/12/2026)\n";
+$texte = static fn (string $h) => html_entity_decode(strip_tags(str_replace('<br>', "\n", $h)), ENT_QUOTES, 'UTF-8');
+$mag = dmMagasinDe(['name' => 'Atelier By Exemple - Gosselies', 'billing_name' => 'SRL Boulangerie Exemple', 'street' => 'rue de l’Exemple', 'street_num' => '12',
+    'zip' => '6041', 'city' => 'Gosselies', 'tax_number_prefixe' => 'BE', 'tax_number' => '0000000097', 'bank_iban' => 'BE00 0000 0000 0000', 'bank_swift' => 'gebabebb']);
+$eur = static fn (string $t) => preg_replace('/\s/u', ' ', $t);
+// Bloquant 2 : la caisse encaisse, la facture n'a ni `was_paid` (détail) ni date de paiement.
+verifie('payée : non différée, sans was_paid ni date', facPayee(['deferral_invoice' => 0]) && facPayee(['deferral_invoice' => '0']));
+verifie('payée : différée avec une date de paiement', facPayee(['deferral_invoice' => 1, 'date_of_payment' => '2026-11-20']));
+verifie('à payer : différée sans date', !facPayee(['deferral_invoice' => 1, 'date_of_payment' => null]) && !facPayee([]));
+verifie('was_paid de la liste fait foi', !facPayee(['was_paid' => 0, 'deferral_invoice' => 0]) && facPayee(['was_paid' => 1, 'deferral_invoice' => 1]));
+$fc = facFacture(['id' => 6020, 'invoice_number' => 'F20', 'invoiced_date' => '2026-10-02', 'due_date' => null, 'deferral_invoice' => 0, 'invoice_value' => 12.4], [], '2026-12-03');
+verifie('Émises : payée à la caisse, ni à payer ni en retard', $fc['payee'] && !$fc['retard'] && facResume([$fc])['aPayer'] === 0, json_encode($fc));
+$GLOBALS['rep']['GET /invoices/6020'] = [200, ['data' => ['id' => 6020, 'id_shop' => 3, 'invoice_number' => 'F20', 'invoiced_date' => '2026-10-02', 'deferral_invoice' => 0]]];
+[$r, $code, $E] = ecrit('payee', ['id' => 6020, 'date' => $auj]);
+verifie('« Marquer payée » sur une facture payée à la caisse : 409, rien envoyé', $code === 409 && $E === [], json_encode([$code, $r]));
+$caisse = ['id' => 6021, 'id_shop' => 3, 'invoice_number' => 'F-3-2026-0121', 'invoiced_date' => '2026-11-05', 'deferral_invoice' => 0, 'date_of_payment' => null,
+    'consignee_name' => 'Société Fictive', 'consignee_address_1' => 'rue Fictive 1', 'consignee_address_2' => '1000 Bruxelles', 'consignee_tax_number' => 'BE0000000196',
+    'invoice_value' => 24.8, 'total_gross' => 24.8, 'grouped_products' => [['product_name' => 'Club', 'unit_gross_price' => 6.2, 'item_tax_perc' => 6, 'quantity' => 4, 'total_gross_value_after_discount' => 24.8]]];
+$P = facDocFacture($caisse, $mag, 'fr'); $tP = $P ? $texte($P['html']) : '';
+verifie('PDF composé : « Échéance : Payée », ni « À payer » ni IBAN', $P !== null && preg_match('/Échéance\s*Payée/u', $tP) === 1 && !str_contains($tP, 'À payer') && !str_contains($tP, 'BE00 0000'), $tP);
+$PN = facDocFacture($caisse, $mag, 'nl');
+verifie('PDF composé en néerlandais : « Betaald »', $PN !== null && str_contains($PN['html'], 'Betaald') && !str_contains($PN['html'], 'Te betalen'));
+
+// Bloquant 3 : HT et TVA de TF Buddy (arrondis ligne par ligne), pas un recalcul depuis le TTC.
+$gros = ['id' => 6022, 'id_shop' => 3, 'invoice_number' => 'F-3-2026-0122', 'invoiced_date' => '2026-11-06', 'deferral_invoice' => 1, 'due_date' => '2026-11-20',
+    'consignee_name' => 'Société Fictive', 'consignee_address_1' => 'rue Fictive 1', 'consignee_address_2' => '1000 Bruxelles', 'consignee_tax_number' => 'BE0000000196',
+    'invoice_value' => 1288.0, 'total_gross' => 1288.0, 'total_net' => 1215.11, 'total_tax' => 72.89, 'vat_groups' => ['6.00' => ['net' => 1215.11, 'vat' => 72.89]],
+    'grouped_products' => [['product_name' => 'Plateau', 'unit_gross_price' => 32.2, 'item_tax_perc' => 6, 'quantity' => 40, 'total_gross_value_after_discount' => 1288.0]]];
+$G = facDocFacture($gros, $mag, 'fr'); $tG = $G ? $eur($texte($G['html'])) : '';
+verifie('composé : HT 1 215,11 € et TVA 72,89 € de TF Buddy (le recalcul donnait 1 215,09 / 72,91)', $G !== null && str_contains($tG, '1 215,11 €') && str_contains($tG, '72,89 €')
+    && !str_contains($tG, '1 215,09') && !str_contains($tG, '72,91'), $tG);
+$sansV = $gros; unset($sansV['vat_groups']);
+$G2 = facDocFacture($sansV, $mag, 'fr'); $tG2 = $G2 ? $eur($texte($G2['html'])) : '';
+verifie('un seul taux sans vat_groups : total_net et total_tax', str_contains($tG2, '1 215,11 €') && str_contains($tG2, '72,89 €'), $tG2);
+unset($sansV['total_net'], $sansV['total_tax']);
+$G3 = facDocFacture($sansV, $mag, 'fr'); $tG3 = $G3 ? $eur($texte($G3['html'])) : '';
+verifie('rien de TF Buddy : le recalcul depuis le TTC', str_contains($tG3, '1 215,09 €') && str_contains($tG3, '72,91 €'), $tG3);
+$deuxT = facDocTvaTfb(['vat_groups' => ['21' => ['net' => 8.26, 'vat' => 1.74], '6.00' => ['net' => 9.43, 'vat' => 0.57]]], []);
+verifie('deux taux : par taux, en ordre croissant', array_keys($deuxT) === [6, 21] && $deuxT['6'] === [9.43, 0.57] && $deuxT['21'] === [8.26, 1.74], json_encode($deuxT));
+verifie('deux taux sans vat_groups : rien (le recalcul)', facDocTvaTfb(['total_net' => 17.69, 'total_tax' => 2.31], [['tva' => 6], ['tva' => 21]]) === null);
+verifie('vat_groups illisible : rien', facDocTvaTfb(['vat_groups' => ['6.00' => ['net' => 'x']]], []) === null);
+
+// Bloquant 4 : le récapitulatif sans colonnes vides, le bon total.
+$R = facDocRecap([facFacture($caisse, [], '2026-12-03'), facFacture($gros, [], '2026-12-03')], $mag, '2026-11');
+$tR = $eur($texte($R['html']));
+verifie('récapitulatif : ni colonne HT ni TVA', !preg_match('/<th[^>]*>\s*(HT|TVA)\s*</u', $R['html']), $R['html']);
+verifie('récapitulatif : pas de « — » ni de « 0,00 € » au total, le TTC des deux', !str_contains($tR, '0,00 €') && !str_contains($tR, '—') && str_contains($tR, '1 312,80 €'), $tR);
+
+// Bloquant 5 : la note de crédit retire (facture − son total_gross, ou la somme de ses lignes), en négatif.
+verifie('note : la somme de ses lignes (−87)', facAvoirCredite(['total_gross' => 147, 'products' => [['total_gross_value_after_discount' => -60], ['total_gross_value_after_discount' => -27]]], 234) === 87.0);
+verifie('note sans lignes : facture − total_gross (234 − 147)', facAvoirCredite(['total_gross' => 147], 234) === 87.0);
+verifie('note qui annule tout (total_gross 0) : 78', facAvoirCredite(['total_gross' => 0], 78) === 78.0);
+verifie('note donnée en négatif : sa valeur', facAvoirCredite(['total_gross' => -6.8], 96) === 6.8);
+$deuxNc = facFacture(['id' => 6023, 'invoice_value' => 234, 'invoice_value_after_corrections' => 120, 'corrections' => [
+    ['id' => 7031, 'invoiced_date' => '2026-11-20', 'total_gross' => 120], ['id' => 7030, 'invoiced_date' => '2026-11-10', 'total_gross' => 147]]], [], '2026-12-03');
+verifie('deux notes : chacune part du total laissé par la précédente (−87, −27)', $deuxNc['corrections'][0]['montant'] === -27.0 && $deuxNc['corrections'][1]['montant'] === -87.0, json_encode($deuxNc['corrections']));
+$avoir = ['id' => 6024, 'id_shop' => 3, 'invoice_number' => 'F-3-2026-0124', 'invoiced_date' => '2026-11-03', 'deferral_invoice' => 1, 'due_date' => '2026-11-17',
+    'consignee_name' => 'Société Fictive', 'consignee_address_1' => 'rue Fictive 1', 'consignee_address_2' => '1000 Bruxelles', 'consignee_tax_number' => 'BE0000000196',
+    'invoice_value' => 234.0, 'total_gross' => 234.0,
+    'corrections' => [['id' => 7032, 'correction_number' => 'NC-3-2026-0032', 'invoiced_date' => '2026-11-12', 'total_gross' => 147.0, 'products' => [
+        ['product_name' => 'Buffet', 'unit_gross_price' => 29.0, 'item_tax_perc' => 6, 'quantity' => -3, 'total_gross_value_after_discount' => -87.0,
+         'total_net_value_after_discount' => -82.08, 'total_tax_value_after_discount' => -4.92]]]],
+    'after_corrections' => ['total_gross' => 147.0, 'grouped_products' => [
+        ['product_name' => 'Plateau', 'unit_gross_price' => 29.4, 'item_tax_perc' => 6, 'quantity_original' => 5, 'quantity_after_corrections' => 5, 'total_gross_value_after_discount' => 147.0],
+        ['product_name' => 'Buffet', 'unit_gross_price' => 29.0, 'item_tax_perc' => 6, 'quantity_original' => 3, 'quantity_after_corrections' => 0, 'total_gross_value_after_discount' => 0.0]]]];
+$fa = facFacture($avoir, [], '2026-12-03');
+verifie('détail : la note montre −87 (pas 147, le total d’après)', $fa['corrections'][0]['montant'] === -87.0 && $fa['montant'] === 234.0, json_encode($fa['corrections']));
+$A = facDocAvoir($avoir, 7032, $mag, 'fr'); $tA = $A ? $eur($texte($A['html'])) : '';
+verifie('note composée : 87,00 € à déduire, HT 82,08 €, TVA 4,92 € de TF Buddy', $A !== null && str_contains($tA, '87,00 €') && str_contains($tA, '82,08 €') && str_contains($tA, '4,92 €')
+    && !str_contains($tA, '147,00'), $tA);
+
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;
 foreach ([['etablir', ['type' => 'facture', 'client' => 802, 'tickets' => [2], 'date' => $auj]], ['payee', ['id' => 6008, 'date' => $auj]], ['email', ['id' => 6008]],
