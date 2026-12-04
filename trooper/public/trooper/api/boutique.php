@@ -7,6 +7,9 @@
 //         propositions, nouvelle}, contexte {regles, modeles, catalogue, prevus, recents}}
 //   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage
 //   POST {op: ecoute, client, boutique, audio, type} → {texte}
+// L'équipe d'une boutique (04/12/2026, src/equipe_boutique.php), appelée par le dashboard du magasin :
+//   POST {op: equipe, client, boutique {id, nom, autres}} → {agents: [{id, nom, portee, humeur, phrase, portrait, questions}]}
+//   POST {op: concerne, client, question}         → {agent} : le poste que la question regarde
 define('TR_SANS_GARDE', true);
 require __DIR__ . '/_amorce.php';
 header('Cache-Control: no-store');
@@ -22,7 +25,9 @@ try {
         'proposer' => tr_btq_proposer($in),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, voix ou ecoute'),
+        'equipe' => tr_eqb_equipe($in),
+        'concerne' => tr_eqb_concerne($in),
+        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe ou concerne'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

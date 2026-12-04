@@ -1200,7 +1200,7 @@ class App {
       promoEdition: ['Édition', 'Le formulaire du dashboard magasin, avec le magasin à choisir — ou tous les magasins : une promotion « X achetés + Y » s’écrit au panel, réservée au magasin ou pour tout le réseau, sans validation.'],
       apiModule: ['API du module', 'Primes et application employé : ce que chaque page lit et écrit, d’où viennent les données, et ce que chaque route répond à l’instant.'],
       primesApp: ['Primes de l’app worker', 'Ce que gagnent les vendeuses dans l’app : les primes de la marque et des sponsors, visibles de chaque franchisé, et les primes que chaque franchisé pose pour son magasin. Les promotions du panel, et les moyennes par magasin pour régler les seuils.'],
-      assistantCoachs: ['Assistant · coachs', 'Les deux coachs de l’assistant du dashboard magasin, Pierre et le Coach : leur ton, ce sur quoi chacun met l’accent et ce qu’il vérifie — budget, trafic, contrôles qualité. Et les questions que les franchisés leur posent.'],
+      assistantCoachs: ['Assistant · agents', 'Les questions que les franchisés posent aux agents de leur dashboard (les douze agents de Troop, réglés à son back office), et le métier du Spécialiste vente : son ton, ses objectifs 2026, ce qu’il vérifie.'],
       // Sans phrase d'introduction : l'écran est un outil, toute la hauteur lui revient (07/11/2026).
       cadreTaches: ['Cadre des tâches', ''],
       audits: ['Audit fournisseurs', ''],
@@ -1501,7 +1501,7 @@ class App {
       // Les outils du magasin tenus ici en attendant l'ERP : la tablette des vendeuses, l'assistant, l'app employé.
       ['Outils magasin', [
         ['tablette', 'Tablette vendeuses', 0],
-        ['assistantCoachs', 'Assistant · coachs', 0],
+        ['assistantCoachs', 'Assistant · agents', 0],
         // La page de la marque ; celle d'un magasin s'ouvre de son onglet.
         ['primesApp', 'Primes', 0, [], { prSection: 'marque', prShop: '' }]]],
       ['Administration', [

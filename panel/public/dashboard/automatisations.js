@@ -183,7 +183,7 @@
   function carteEquipe() {
     const E = st.d.equipe || [];
     return `<div class="db-sec">L’équipe</div><div class="db-card au-eq" id="au-equipe"><div class="ct"><span class="db-lab">Qui reçoit les fiches des promotions</span><span class="db-mini">depuis ${esc(st.d.boite)}</span></div>
-      <p class="bx-mu" style="margin:10px 16px">Quand un bundle du Coach Vente est lancé (Promotions), sa fiche PDF part à ces adresses : le bundle, les dates, la caisse et les phrases pour le proposer. Ni marge ni coefficient.</p>
+      <p class="bx-mu" style="margin:10px 16px">Quand un bundle du Spécialiste vente est lancé (Promotions), sa fiche PDF part à ces adresses : le bundle, les dates, la caisse et les phrases pour le proposer. Ni marge ni coefficient.</p>
       ${E.length ? `<table class="au-t"><tbody>${E.map(x => `<tr><td><b>${esc(x.nom)}</b></td><td>${esc(x.adresse)}</td><td style="text-align:right"><button type="button" class="bx-lien" data-au-eqx="${x.id}"${st.occupe ? ' disabled' : ''}>Retirer</button></td></tr>`).join('')}</tbody></table>` : '<p class="au-vide">Personne pour l’instant.</p>'}
       <div class="au-eq-f"><input class="bx-in" data-au-eq="nom" placeholder="Prénom et initiale (Lina K.)" maxlength="80" value="${esc(st.eq.nom)}">
         <input class="bx-in" data-au-eq="adresse" type="email" placeholder="adresse e-mail" maxlength="190" value="${esc(st.eq.adresse)}">

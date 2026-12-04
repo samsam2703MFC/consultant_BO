@@ -987,6 +987,8 @@ function route(string $method, string $path): mixed
             $path === '/fidelite/ticket'               => ep_fidelite_ticket(),
             $path === '/fidelite/client'               => ep_fidelite_client(),
             $path === '/assistant/magasin/questions'    => ep_assistant_questions(),
+            // L'équipe des agents du magasin (04/12/2026) : les douze postes de Troop, leur humeur pour le magasin, leurs « à faire ».
+            $path === '/assistant/magasin/equipe'       => ep_assistant_equipe(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),

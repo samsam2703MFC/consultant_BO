@@ -101,13 +101,13 @@ function publier(app, d){
   const professeur = { outilsForces: bp.outilsForces != null ? bp.outilsForces : ((d.professeur || {}).outilsForces || []) };
   app.api('POST', '/assistant/coachs', { coachs, professeur, qui: 'Cockpit' }).then(r => {
     const ok = r && r.ok !== false && !r.error;
-    app.setState({ ascEnvoi: false, ascMsg: ok ? { txt: 'Coachs publiés : le dashboard des magasins les utilise dès la prochaine question.', ko: false } : { txt: 'Publication refusée : ' + ((r && r.error) || 'sans réponse'), ko: true } });
+    app.setState({ ascEnvoi: false, ascMsg: ok ? { txt: 'Publié : le dashboard des magasins l’utilise dès la prochaine question.', ko: false } : { txt: 'Publication refusée : ' + ((r && r.error) || 'sans réponse'), ko: true } });
     if (ok) { app.setState({ ascB: {}, ascc: { cle: 'c', chargement: false, d: r } }); }
   });
 }
 
 export function valsAssistantCoachs(app, common){
-  const S = app.state, onglet = S.ascOnglet || 'c';
+  const S = app.state, onglet = S.ascOnglet || 'q';
   charge(app, 'c', false);
   if (onglet === 'q') { charge(app, 'q', false); }
   const bc = S.ascc || {}, d = bc.d && !bc.d.error ? bc.d : null;
@@ -118,11 +118,14 @@ export function valsAssistantCoachs(app, common){
   if (d) {
     const B = S.ascB || {};
     a.niveaux = Object.keys(d.niveaux).map(n => ({ cle: n, lib: d.niveaux[n] }));
-    a.coachs = Object.keys(d.coachs).map(k => {
+    // 04/12/2026 : les douze agents de Troop remplacent les assistants au dashboard. Seul le métier du Coach Vente agit
+    // encore (le Spécialiste vente le reprend : ton, objectifs 2026, ce qu'il vérifie) ; Mr. Pierre et le Coach ne sont
+    // plus montrés. La publication renvoie toujours les trois, tels quels (publier lit d.coachs).
+    a.coachs = Object.keys(d.coachs).filter(k => k === 'vente').map(k => {
       const c = d.coachs[k], b = B[k] || {}, def = d.defauts[k];
       const v = ch => b[ch] != null ? b[ch] : c[ch];
       return { cle: k, avatar: d.avatars[k], defaut: k === d.defaut,
-        nom: v('nom'), dit: v('dit'), ton: v('ton'), modifie: !!B[k],
+        nom: 'Spécialiste vente', dit: v('dit'), ton: v('ton'), modifie: !!B[k],
         setNom: e => brouillon(app, k, { nom: e.target.value }), setDit: e => brouillon(app, k, { dit: e.target.value }), setTon: e => brouillon(app, k, { ton: e.target.value }),
         departs: () => brouillon(app, k, { nom: def.nom, dit: def.dit, ton: def.ton, accents: JSON.parse(JSON.stringify(def.accents)), objectifs: Object.assign({}, def.objectifs || {}), outilsForces: [] }),
         outilsForces: b.outilsForces != null ? b.outilsForces : (c.outilsForces || []), outilsPublies: c.outilsForces || [],
@@ -143,7 +146,7 @@ export function valsAssistantCoachs(app, common){
     });
     // L'onglet KPI : le catalogue du serveur, une colonne par assistant (les coachs avec leurs brouillons, puis le Professeur).
     const M = d.modeles || {}, mod = x => x ? nomModele(x.modele) + ' · ' + (EFFORT[x.effort] || x.effort) : '—';
-    const prof = d.professeur || { nom: 'Le Professeur' };
+    const prof = Object.assign({}, d.professeur || {}, { nom: 'Formateur' });
     const profPublies = prof.outilsForces || [], profForces = B.professeur && B.professeur.outilsForces != null ? B.professeur.outilsForces : profPublies;
     // Une ligne d'outils : un interrupteur par assistant (à la demande ou forcé) ; le Professeur reçoit le manuel d'office.
     const outils = l => l.outil && l.outil.length;

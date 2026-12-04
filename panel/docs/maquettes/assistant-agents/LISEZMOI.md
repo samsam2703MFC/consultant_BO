@@ -63,3 +63,35 @@ Estimé par moi, à confirmer au code :
 
     php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8120 -t <site> <site>/router.php &
     node panel/docs/maquettes/assistant-agents/capturer.cjs
+
+
+## Code (04/12/2026 : « V1, 2 gris, 3 règles, 4 ok, code-le », puis « trop de texte sous les agents, faire apparaître le texte au survol »)
+
+Ce qui est codé, et ce qui diffère de la maquette :
+
+- **La rangée V1**, à la place des quatre assistants, sur la page Assistant IA et dans la fenêtre (téléphone, « Demander
+  au Formateur »). Sous le portrait, **le nom seul** : la ligne de couleur de la maquette est retirée (demande du
+  04/12/2026). Au survol, une petite carte : l'humeur (sa couleur), ce qui la cause, ce que l'agent suit. Au téléphone,
+  sans survol, ces trois lignes sont dans le panneau du clic (`code-survol.png`, `code-telephone-clic.png`).
+- **L'humeur du magasin ou du réseau.** La règle est générale : la mesure de Troop a une ligne pour le magasin → son
+  humeur ; sinon celle du réseau, en gris, dite « réseau : ». Au banc, sur les chiffres de la production du 04/12/2026,
+  dix postes sur douze sont mesurés pour Corbais ; le Formateur et le Responsable production n'ont que le réseau, le
+  Community manager n'était pas mesuré (le banc n'a pas l'API du Marketing). La maquette en supposait cinq au réseau.
+- **Les « à faire » par règles** (sans modèle) : plus plats que les exemples écrits à la main dans la maquette. Une règle
+  dit quoi faire et quelle page ouvrir pour une question de Troop à l'humeur 4 ou 5 ; le constat chiffré de Troop sert de
+  raison (« 13 tâches obligatoires d'hier pas faites »). Ce que le magasin ne peut pas faire seul n'est pas proposé.
+- **Sans agent choisi**, l'agent que la question regarde répond, et la réponse le dit (« Contrôle qualité vous répond »).
+- **Ce que le remplacement emporte** : « Ton de l'assistant » (Paramètres) ; au cockpit, l'écran devient « Assistant ·
+  agents » et ne garde que les Questions posées (par agent), le métier du Spécialiste vente (ton, objectifs 2026, ce qu'il
+  vérifie : il agit encore, le retirer aurait figé ces objectifs) et le tableau des KPI de ces deux moteurs. Le Professeur
+  devient le Formateur, le Coach Vente le Spécialiste vente, dans Promotions, Formation et la fiche PDF d'un bundle.
+- **Pas vérifié en vrai** : une réponse de Claude sous le nom d'un agent (pas de clé ici ; vérifié par les tests, avec un
+  faux modèle). **Pas fait** : les vidéos d'instruction de l'Assistant IA et l'article de formation de l'onglet
+  (`formation/data/formation/dashboard-onglets/art-dash-assistant.json`), qui décrivent l'écran d'avant.
+
+Captures `code-*.png` : le vrai dashboard, magasin 2, la production lue en GET ; les deux lectures nouvelles viennent du
+banc (un Troop local, base vide, qui mesure chaque poste sur la production à travers un relais en lecture seule ; aucun
+contrôle n'« agit »), puis du module du dashboard.
+
+    php panel/docs/maquettes/assistant-agents/banc/banc.php <banc>
+    node panel/docs/maquettes/assistant-agents/capturer-code.cjs <banc>

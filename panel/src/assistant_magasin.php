@@ -8,7 +8,8 @@ declare(strict_types=1);
  * agit) puis on CREUSE en conversation (les questions de suite, le fil gardé dans la modale).
  *
  *   GET  /assistant/magasin/questions        les questions toutes prêtes (tuiles et liste rangée)
- *   POST /assistant/magasin  {shop, question, ton, fil:[{q, r}]}   une réponse, avec le coach choisi (AM_COACHS)
+ *   POST /assistant/magasin  {shop, question, ton, fil:[{q, r}]}   une réponse, avec l'agent choisi (04/12/2026 :
+ *        les douze agents de Troop, src/assistant_agents.php ; les coachs d'AM_COACHS restent leurs moteurs)
  *   GET  /assistant/coachs  ·  POST /assistant/coachs {coachs, qui}   le réglage des coachs, au cockpit
  *
  * Quatre règles :
@@ -41,6 +42,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/assistant_ia.php';
 // Les objectifs 2026 des coachs et les hausses de prix avec leur lot face à la concurrence (18/11/2026).
 require_once __DIR__ . '/coach_objectifs.php';
+// Les douze agents de Troop, qui remplacent les coachs et le Professeur au dashboard (04/12/2026).
+require_once __DIR__ . '/assistant_agents.php';
 
 const AM_MODELE = 'claude-opus-5-5';
 const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'aucun'];
@@ -917,6 +920,18 @@ function amPersona(string $k): string
     return $t . "\nCes accents orientent tes priorités et ton résumé ; ils ne t'autorisent aucun chiffre absent de la fiche." . coPersona($c['objectifs']);
 }
 
+/**
+ * Ce que le Spécialiste vente garde du Coach Vente (04/12/2026) : son métier (les ventes, les prix face à la concurrence,
+ * les bundles), ce qu'il regarde, ses objectifs 2026 — sans son nom, que l'agent porte.
+ */
+function amPersonaVente(): string
+{
+    $c = amCoachs()['vente'];
+    $t = 'Ton métier, hérité du coach expert en vente : ' . $c['ton'] . "\n\nCe que tu regardes, et comment :";
+    foreach (AM_AXES as $ax => $lib) { if ($c['accents'][$ax]['niveau'] !== 'non') { $t .= "\n- {$lib} : {$c['accents'][$ax]['verifie']}"; } }
+    return $t . coPersona($c['objectifs']);
+}
+
 /** Un appel à POST /v1/messages. [la réponse décodée en tableaux, la même en objets (pour la rejouer telle quelle), l'erreur]. */
 function amAppel(array $corps, array $c): array
 {
@@ -944,9 +959,10 @@ function amAppel(array $corps, array $c): array
  * dans un seul message, jusqu'à sa réponse : AM_TOURS appels au plus, le dernier sans outil. Le tour du modèle est
  * rejoué TEL QUEL (ses blocs de réflexion et d'outil, inchangés, décodés en objets pour garder « {} ») : l'API refuse
  * un historique retouché. $sid : le magasin qui demande — c'est lui qui est « moi » pour les outils. $appel : l'appel
- * au modèle (amAppel ; un faux dans bin/tests_historique.php).
+ * au modèle (amAppel ; un faux dans bin/tests_historique.php). $agent (04/12/2026) : l'agent de l'équipe qui répond
+ * (agtChoisir) — $ton reste le moteur (un coach ou « professeur »), le personnage devient celui de l'agent.
  */
-function amDemander(array $faits, string $question, array $fil, string $ton, int $sid, ?callable $appel = null): array
+function amDemander(array $faits, string $question, array $fil, string $ton, int $sid, ?callable $appel = null, ?array $agent = null): array
 {
     $appel ??= 'amAppel';
     $c = Anthropic::config();
@@ -954,7 +970,7 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
     $prof = $ton === 'professeur';
     // Les outils forcés au cockpit (19/11/2026) : la consigne les nomme, après le bloc mis en cache ; les outils déclarés
     // ne changent pas.
-    $forces = amOutilsForces($prof ? 'professeur' : (isset(AM_COACHS[$ton]) ? $ton : AM_TON_DEFAUT));
+    $forces = $agent !== null && !$prof && $ton !== 'vente' ? [] : amOutilsForces($prof ? 'professeur' : (isset(AM_COACHS[$ton]) ? $ton : AM_TON_DEFAUT));
     if ($prof) {
         // Le Professeur, l'agent rapide (17/11/2026) : Claude Haiku 5.5 par défaut, effort bas, sans repli côté serveur
         // (Haiku n'en a pas) ; il démarre sur le sommaire du manuel, sans lire l'ERP.
@@ -964,20 +980,24 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
             . (isset($faits['controlesPhotos']) ? "\n\nLes contrôles qualité en photo du magasin, sept derniers jours (JSON, controlesPhotos) :\n" . json_encode($faits['controlesPhotos'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : '');
         $systeme = [['type' => 'text', 'text' => AIA_SYSTEME_PROF], ['type' => 'text', 'text' => AIA_CONSIGNES, 'cache_control' => ['type' => 'ephemeral']]];
         if ($forces !== []) { $systeme[] = ['type' => 'text', 'text' => amOutilsForcesTexte($forces)]; }
+        // Le Formateur de l'équipe (04/12/2026) : le même agent du manuel, sous son nom.
+        if ($agent !== null) { $systeme[] = ['type' => 'text', 'text' => "Dans l'équipe du magasin, tu t'appelles {$agent['nom']} (le Professeur d'avant) : présente-toi sous ce nom si on te le demande."]; }
     } else {
         ['modele' => $modele, 'effort' => $effort] = amModele();
         $tours = AM_TOURS; $secondes = AM_SECONDES;
         $contexte = "Fiche de faits du magasin (JSON) :\n" . json_encode($faits, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         // Les outils et le bloc commun viennent avant le personnage : changer d'assistant ne repaie que lui.
         $systeme = [['type' => 'text', 'text' => AM_SYSTEME], ['type' => 'text', 'text' => AIA_CONSIGNES, 'cache_control' => ['type' => 'ephemeral']],
-            ['type' => 'text', 'text' => "Ton personnage :\n" . amPersona($ton) . ($forces !== [] ? "\n\n" . amOutilsForcesTexte($forces) : '')]];
+            ['type' => 'text', 'text' => "Ton personnage :\n" . ($agent !== null ? agtPersona($agent) . ($ton === 'vente' ? "\n\n" . amPersonaVente() : '') : amPersona($ton))
+                . ($forces !== [] ? "\n\n" . amOutilsForcesTexte($forces) : '')]];
     }
     // La fiche (ou le sommaire) ouvre la conversation, marquée pour le cache : les questions de suite la relisent sans la repayer.
     $messages = [['role' => 'user', 'content' => [
         ['type' => 'text', 'text' => $contexte, 'cache_control' => ['type' => 'ephemeral']],
     ]]];
     // Les objectifs 2026 du coach choisi, face aux mesures du magasin (après la fiche : le cache la garde telle quelle).
-    if (!$prof) {
+    // Un agent de l'équipe : seuls ceux du Spécialiste vente (le moteur « vente »), les autres n'en portent pas.
+    if (!$prof && ($agent === null || $ton === 'vente')) {
         $C = amCoachs();
         $etat = coEtat(($C[$ton] ?? $C[AM_TON_DEFAUT])['objectifs'], is_array($faits['mesures'] ?? null) ? $faits['mesures'] : []);
         if ($etat !== []) { $messages[0]['content'][] = ['type' => 'text', 'text' => "Bloc « objectifs » : tes objectifs 2026 pour ce magasin, et où il en est (JSON) :\n" . json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]; }
@@ -1050,26 +1070,22 @@ function amAvatar(string $k): ?string
     return null;
 }
 
-/** Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton). */
+/**
+ * Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton). Les agents
+ * eux-mêmes viennent de GET /assistant/magasin/equipe (04/12/2026) ; `parTon` : les listes propres à un agent — le
+ * Formateur (le manuel, le Professeur d'avant) et le Spécialiste vente (prix, bundles, ventes : le Coach Vente d'avant).
+ */
 function ep_assistant_questions(): array
 {
-    $tons = [];
-    // Les coachs, puis le Professeur (17/11/2026), qui répond sur le manuel opératoire.
-    foreach (amCoachs() + ['professeur' => AIA_PROF] as $k => ['nom' => $nom, 'dit' => $dit]) {
-        // Le portrait, s'il existe (public/dashboard/avatars/{clé}.svg ou .png, 12/11/2026 : celui de Pierre) ; sinon l'icône.
-        $av = ($f = amAvatar($k)) !== null ? 'avatars/' . $f : null;
-        $tons[] = ['cle' => $k, 'nom' => $nom, 'dit' => $dit, 'avatar' => $av, 'manuel' => $k === 'professeur'];
-    }
-    $prof = aiaQuestionsProfesseur();
-    // Les questions propres à un assistant (`parTon`) : le Professeur (le manuel) et le Coach Vente (prix, bundles, ventes).
-    return AM_QUESTIONS + ['tons' => $tons, 'tonDefaut' => AM_TON_DEFAUT, 'professeur' => $prof, 'parTon' => ['professeur' => $prof, 'vente' => AIV_QUESTIONS],
-        'actif' => class_exists('Anthropic') && Anthropic::configured()];
+    return AM_QUESTIONS + ['parTon' => ['formateur' => aiaQuestionsProfesseur(), 'specialiste-vente' => AIV_QUESTIONS],
+        'agents' => agtConnus(), 'actif' => class_exists('Anthropic') && Anthropic::configured()];
 }
 
 /**
  * POST /assistant/magasin {shop, question, ton, fil:[{q, r}], origine, conversation}
- *   → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton}.
- * `ton` : un coach ou « professeur » (le manuel, l'agent rapide). `conversation` : la clé du fil, tirée par le navigateur
+ *   → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton,
+ *     agent:{id, nom, portrait, humeur, devine}}.
+ * `ton` : l'agent de l'équipe choisi (src/assistant_agents.php) ; vide : celui que la question regarde. `conversation` : la clé du fil, tirée par le navigateur
  * (panel_aia_conversation). Les visuels reviennent construits (chiffres relus, gardés dans panel_aia_visuel), les sources avec le titre
  * de chaque document.
  */
@@ -1080,26 +1096,30 @@ function wr_assistant_magasin(): array
     $q = trim(preg_replace('/\s+/u', ' ', (string) ($b['question'] ?? '')));
     if ($sid <= 0 || $q === '') { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
     if (mb_strlen($q) > 500) { http_response_code(422); return ['error' => 'question trop longue (500 caractères au plus)']; }
-    $ton = isset(AM_COACHS[$b['ton'] ?? '']) || ($b['ton'] ?? '') === 'professeur' ? (string) $b['ton'] : AM_TON_DEFAUT;
-    // Le Professeur ne lit pas l'ERP : il démarre tout de suite, sur le sommaire du manuel et les photos de contrôle.
+    // L'agent qui répond (04/12/2026) : celui que le magasin a choisi, sinon celui que la question regarde. `$ton` : son moteur.
+    $agent = agtChoisir(is_string($b['ton'] ?? null) ? $b['ton'] : '', $q, $sid);
+    $ton = agtMoteur($agent);
+    // Le Formateur (le manuel) ne lit pas l'ERP : il démarre tout de suite, sur le sommaire du manuel et les photos de contrôle.
     $faits = $ton === 'professeur' ? ['aujourdhui' => date('Y-m-d') . ' (' . amJour(date('Y-m-d')) . ')', 'luLe' => null, 'sommaire' => aiaManuelSommaireTexte(),
         'controlesPhotos' => amControlesPhotosProfesseur($sid)] : amFaits($sid);
     $fil = is_array($b['fil'] ?? null) ? $b['fil'] : [];
     $orig = in_array($b['origine'] ?? '', AM_ORIGINES, true) ? (string) $b['origine'] : 'libre';
-    $conv = aiaConversation($sid, $ton, (string) ($b['conversation'] ?? ''), $q);
+    $garde = agtCleGardee($agent['id']);
+    $conv = aiaConversation($sid, $garde, (string) ($b['conversation'] ?? ''), $q);
     $t0 = microtime(true);
-    $r = amDemander($faits, $q, $fil, $ton, $sid);
+    $r = amDemander($faits, $q, $fil, $ton, $sid, null, $agent);
     $ms = (int) round((microtime(true) - $t0) * 1000);
     $demandes = $r['reponse']['visuels'] ?? [];
-    $qid = aiaGarderQuestion($conv, $sid, $ton, $orig, $q, count($fil), $r, $ms, is_array($demandes) ? min(AIA_VISUELS_MAX, count($demandes)) : 0);
+    $qid = aiaGarderQuestion($conv, $sid, $garde, $orig, $q, count($fil), $r, $ms, is_array($demandes) ? min(AIA_VISUELS_MAX, count($demandes)) : 0);
     if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur']]; }
     $reponse = $r['reponse'];
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
     $reponse['sources'] = aiaSources($reponse['sources'] ?? []);
     $avec = !empty($r['outils']) ? ' · outils : ' . implode(', ', array_unique($r['outils'])) : '';
-    $qui = $ton === 'professeur' ? AIA_PROF['nom'] : amCoachs()[$ton]['nom'];
+    $qui = $agent['nom'];
     if (function_exists('journalAdd')) { journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (' . $qui . ') : « ' . mb_substr($q, 0, 120) . ' »' . $avec); }
-    return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $ton];
+    return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
+        'agent' => ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'humeur' => $agent['humeur'], 'devine' => $agent['devine']]];
 }
 
 /** GET /assistant/coachs → les coachs réglés, leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus
@@ -1193,7 +1213,8 @@ function ep_assistant_questions_posees(): array
     $du = date('Y-m-d 00:00:00', strtotime('-' . ($j - 1) . ' days'));
     $noms = [];
     foreach (fidMagasins() as $m) { $noms[(int) $m['id']] = (string) $m['nom']; }
-    $C = amCoachs() + ['professeur' => AIA_PROF];
+    // Les agents de l'équipe (04/12/2026), puis les assistants d'avant pour les questions déjà gardées.
+    $C = agtNomsGardes() + amCoachs() + ['professeur' => AIA_PROF];
     $tot = Db::row('SELECT COUNT(*) n, COUNT(DISTINCT shop_id) mags, SUM(erreur IS NOT NULL) ko, ROUND(AVG(duree_ms)) ms, SUM(jetons_sortie) sortie FROM panel_aia_question WHERE cree_le >= ?', [$du]) ?: [];
     $par = static fn (string $col) => Db::rows("SELECT $col k, COUNT(*) n FROM panel_aia_question WHERE cree_le >= ? GROUP BY $col ORDER BY n DESC", [$du]);
     $top = Db::rows('SELECT LOWER(question) q, MIN(question) libelle, COUNT(*) n, COUNT(DISTINCT shop_id) mags, MAX(cree_le) dernier FROM panel_aia_question WHERE cree_le >= ? GROUP BY LOWER(question) ORDER BY n DESC, dernier DESC LIMIT 15', [$du]);
