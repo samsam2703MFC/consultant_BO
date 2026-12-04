@@ -28,7 +28,6 @@ class SettingsHubController extends BaseController
             ['/devices', 'Urządzenia (dostęp API)', 'bi-display', 'Skanery i aplikacje z kluczem API'],
             ['/settings/panel-api', 'API cen w sklepach', 'bi-shop', 'Konto panelu franczyzy (ceny w sklepach w Belgii)'],
             ['/settings/ai', 'Asystent AI', 'bi-stars', 'Klucz Anthropic, model i prompt karty technologicznej z filmu'],
-            ['/allergens/aliases', 'Aliasy', 'bi-book', 'Nazwy zamienne alergenów i surowców'],
         ]],
         'Organizacja' => ['bi-people', 'Kto co robi', [
             ['/organization/positions', 'Funkcje i zadania', 'bi-person-workspace', 'Funkcje (stanowiska pracy biura), karty funkcji, zadania cykliczne'],
