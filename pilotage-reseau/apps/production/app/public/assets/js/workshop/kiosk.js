@@ -104,6 +104,7 @@
         'moon': '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />',
         'trophy': '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />',
         'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />',
+        'ellipsis': '<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />',
         'list-ordered': '<path d="M10 12h11" /><path d="M10 18h11" /><path d="M10 6h11" /><path d="M4 10h2" /><path d="M4 6h1v4" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />',
         'clock': '<circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />',
         'handshake': '<path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" />',
@@ -172,7 +173,7 @@
                 ${session ? `<button type="button" class="kiosk-btn is-small kiosk-icon-btn" data-switch aria-label="${esc(t('switch_person'))}">${icon('users')}<span class="kiosk-btn-label">${esc(t('switch_person'))}</span></button>
                 <span class="kiosk-who">${avatar(session.name)}<span class="kiosk-who-name">${esc(session.name)}</span></span>
                 <button type="button" class="kiosk-btn is-small kiosk-icon-btn" data-logout aria-label="${esc(t('logout'))}">${icon('log-out')}<span class="kiosk-btn-label">${esc(t('logout'))}</span></button>` : ''}</div></header>`
-            + (nav && session ? tabs(session.tab || 'clock') : '');
+            + (nav && session ? tabs(session.tab || 'clock', true) : '');
     }
 
     function resetIdle() {
@@ -635,7 +636,10 @@
         // Zakładka Reklamacje : gdy grupa miała reklamacje przyjęte przez biuro w ostatnich 12 miesiącach.
         s.complaints = complaints ? complaints.year : 0;
         const bar = el.querySelector('.kiosk-tabs:not(.is-home)');
-        if (bar && (s.machines || s.dev || s.complaints)) bar.outerHTML = tabs(s.tab || 'production');
+        if (bar && (s.machines || s.dev || s.complaints)) {
+            el.querySelector('.kiosk-subtabs')?.remove();
+            bar.outerHTML = tabs(s.tab || 'production', bar.dataset.sub !== '1');
+        }
     }
 
     // PIN pour tout le monde (28/10/2026) : toucher un présent ouvre le PIN (accueil, widgets, « Zmień osobę »).
@@ -643,13 +647,15 @@
         renderPin(who);
     }
 
-    // Menu du bas de l'accueil : le même que celui d'une personne ; toucher → « qui ? » (ou directement le seul présent).
+    // Menu du bas de l'accueil : les onglets d'une personne ; toucher → « qui ? » (ou directement le seul présent).
+    // [461] B-45 : Produkcja (magazyn grupy compris, aussi par le widget « Magazyn grupy ») · Jakość · Receptury · Premia ·
+    // Cały tydzień — au plus 5, libellés entiers.
     function homeMenu() {
-        const items = [['production', 'package', 'tab_production'], ['stock', 'warehouse', 'tab_stock'], ['quality', 'shield-check', 'tab_quality'], ['recipes', 'book-open', 'tab_recipes'],
+        const items = [['production', 'package', 'nav_production'], ['quality', 'shield-check', 'nav_quality'], ['recipes', 'book-open', 'tab_recipes'],
             ...(groupBonus ? [['bonus', 'trophy', 'tab_bonus']] : [])];
         return `<nav class="kiosk-tabs is-home" aria-label="${esc(t('tabs'))}">${items.map(([k, ic, label]) => `<button type="button" class="kiosk-tab" data-home-tab="${k}">
-            <span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}
-            <button type="button" class="kiosk-tab" data-week-open><span class="kiosk-tab-icon">${icon('calendar-days')}</span><span class="kiosk-tab-label">${esc(t('home_week_all'))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t('home_week_short'))}</span></button></nav>`;
+            <span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`).join('')}
+            <button type="button" class="kiosk-tab" data-week-open><span class="kiosk-tab-icon">${icon('calendar-days')}</span><span class="kiosk-tab-label">${esc(t('home_week_all'))}</span></button></nav>`;
     }
     let homePresent = [];
     el.addEventListener('click', (e) => {
@@ -713,21 +719,66 @@
         idleTimer = window.setTimeout(() => (who.tab && session ? logout(t('idle_logout')) : renderHome()), 30000);
     }
 
-    // --- Menu osoby : Czas pracy / Produkcja / Kontrola jakości / Receptury ---------------------------
-    const TABS = [['day', 'list-ordered', 'tab_day'], ['clock', 'clock', 'tab_clock'], ['production', 'package', 'tab_production'], ['stock', 'warehouse', 'tab_stock'], ['quality', 'shield-check', 'tab_quality'], ['complaints', 'message-square-warning', 'tab_complaints'], ['recipes', 'book-open', 'tab_recipes'], ['machines', 'bot', 'tab_machines'], ['dev', 'flask-conical', 'tab_dev'], ['orders', 'handshake', 'tab_orders'], ['bonus', 'trophy', 'tab_bonus']];
+    // --- Menu osoby ---------------------------------------------------------------------------------------
+    // [461] Audit UX B-45 (maquette 3) : au plus 5 onglets en bas, libellés entiers — Mój dzień · Produkcja (produkcja dnia,
+    // magazyn grupy, zamówienia grup : sous-onglets en haut de la page) · Jakość (kontrola, reklamacje) · Receptury · Więcej
+    // (feuille au-dessus de la barre : czas pracy, maszyny, nowe produkty, premia). Un écran sans contenu pour ce groupe ou
+    // cette personne n'apparaît pas ; un onglet du bas sans aucun écran non plus. Les clés d'écran (openTab, widgets de
+    // l'accueil, bascule de personne, hala.js) ne changent pas : chacune s'ouvre à sa nouvelle place.
+    const SCREENS = {day: ['list-ordered', 'tab_day'], clock: ['clock', 'tab_clock'], production: ['package', 'sub_production'], stock: ['warehouse', 'sub_stock'],
+        orders: ['handshake', 'sub_orders'], quality: ['shield-check', 'sub_quality'], complaints: ['message-square-warning', 'sub_complaints'], recipes: ['book-open', 'tab_recipes'],
+        machines: ['bot', 'tab_machines'], dev: ['flask-conical', 'tab_dev'], bonus: ['trophy', 'tab_bonus']};
+    const NAV = [['day', 'list-ordered', 'tab_day', ['day']], ['production', 'package', 'nav_production', ['production', 'stock', 'orders']],
+        ['quality', 'shield-check', 'nav_quality', ['quality', 'complaints']], ['recipes', 'book-open', 'tab_recipes', ['recipes']],
+        ['more', 'ellipsis', 'nav_more', ['clock', 'machines', 'dev', 'bonus']]];
+    // Zakładki Maszyny (TRS) i Nowe produkty tylko, gdy grupa tabletu ma maszyny z TRS / produkty pokazane na tablecie.
+    const screenShown = (k) => (k !== 'machines' || (session && session.machines > 0)) && (k !== 'dev' || (session && session.dev > 0))
+        && (k !== 'clock' || !(deviceInfo && deviceInfo.mode === 'atelier')) && (k !== 'bonus' || (session && session.bonus))
+        && (k !== 'orders' || (session && session.orders)) && (k !== 'complaints' || (session && session.complaints > 0))
+        && (k !== 'day' || (session && session.hala));
     const personHeader = () => header();
-    function tabs(active) {
+    const navOf = (k) => (NAV.find(n => n[3].includes(k)) || NAV[1])[0];
+    const navList = () => NAV.map(([k, ic, label, keys]) => [k, ic, label, keys.filter(screenShown)]).filter(n => n[3].length);
+    // noSub : écran de détail (partie, recette, nouveau produit…) — la barre du bas seule, sans les sous-onglets.
+    function tabs(active, noSub) {
         if (session) session.tab = active;
-        // Zakładki Maszyny (TRS) i Nowe produkty tylko, gdy grupa tabletu ma maszyny z TRS / produkty pokazane na tablecie.
-        const shown = ([k]) => (k !== 'machines' || (session && session.machines > 0)) && (k !== 'dev' || (session && session.dev > 0))
-            && (k !== 'clock' || !(deviceInfo && deviceInfo.mode === 'atelier')) && (k !== 'bonus' || (session && session.bonus))
-            && (k !== 'orders' || (session && session.orders)) && (k !== 'complaints' || (session && session.complaints > 0))
-            && (k !== 'day' || (session && session.hala));
-        // [358] Plus de 6 onglets : deux rangées (tablette en portrait) au lieu de libellés coupés.
-        const list = TABS.filter(shown);
-        return `<nav class="kiosk-tabs ${list.length > 6 ? 'is-many' : ''}" role="tablist" aria-label="${esc(t('tabs'))}">${list.map(([k, ic, label]) => `<button type="button" class="kiosk-tab ${k === active ? 'is-active' : ''}"
-            role="tab" aria-selected="${k === active}" aria-label="${esc(t(label))}" data-tab="${k}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}</nav>`;
+        const cur = navOf(active);
+        const list = navList();
+        const nav = `<nav class="kiosk-tabs" role="tablist" aria-label="${esc(t('tabs'))}" data-sub="${noSub ? 0 : 1}">${list.map(([k, ic, label, keys]) => k === 'more'
+            ? `<button type="button" class="kiosk-tab ${k === cur ? 'is-active' : ''}" role="tab" aria-selected="${k === cur}" aria-label="${esc(t(label))}" aria-haspopup="true"
+                aria-expanded="false" aria-controls="kiosk-more" data-more><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`
+            : `<button type="button" class="kiosk-tab ${k === cur ? 'is-active' : ''}"
+            role="tab" aria-selected="${k === cur}" aria-label="${esc(t(label))}" data-tab="${keys[0]}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`).join('')}</nav>`;
+        const group = noSub ? null : list.find(n => n[0] === cur && n[0] !== 'more');
+        const sub = group && group[3].length > 1 ? `<nav class="kiosk-subtabs" aria-label="${esc(t(group[2]))}">${group[3].map(k => `<button type="button" class="kiosk-subtab ${k === active ? 'is-active' : ''}"
+            ${k === active ? 'aria-current="page"' : ''} data-tab="${k}">${icon(SCREENS[k][0])}<span>${esc(t(SCREENS[k][1]))}</span></button>`).join('')}</nav>` : '';
+        return nav + sub;
     }
+    // Więcej : feuille au-dessus de la barre (cibles de 64 px) ; toucher un écran l'ouvre, toucher à côté ou Échap la ferme.
+    function closeMore(focus) {
+        const sheet = el.querySelector('[data-more-sheet]');
+        if (!sheet) return false;
+        sheet.remove();
+        const b = el.querySelector('[data-more]');
+        if (b) { b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); }
+        return true;
+    }
+    function openMore() {
+        if (closeMore()) return;
+        const more = navList().find(n => n[0] === 'more');
+        if (!more || !session) return;
+        const box = document.createElement('div');
+        box.className = 'kiosk-more';
+        box.dataset.moreSheet = '';
+        box.innerHTML = `<div class="kiosk-more-dim" data-more-close></div><div class="kiosk-more-box" id="kiosk-more" role="dialog" aria-label="${esc(t('nav_more'))}">
+            <p class="kiosk-more-title">${esc(t('nav_more'))}</p>${more[3].map(k => `<button type="button" class="kiosk-more-item ${k === session.tab ? 'is-active' : ''}"
+                ${k === session.tab ? 'aria-current="page"' : ''} data-tab="${k}">${icon(SCREENS[k][0])}<span>${esc(t(SCREENS[k][1]))}</span></button>`).join('')}</div>`;
+        el.appendChild(box);
+        const b = el.querySelector('[data-more]');
+        if (b) b.setAttribute('aria-expanded', 'true');
+        box.querySelector('[data-tab]').focus();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(true); });
     function openTab(k, message) {
         if (k === 'day') return window.tfbHala ? window.tfbHala.open(hala, message) : renderProduction(message);
         if (k === 'recipes') return renderRecipes(message);
@@ -3089,7 +3140,9 @@
     // Menu en bas et sortie : délégation (le menu est redessiné avec chaque écran). Onglet actif touché = retour à sa page.
     el.addEventListener('click', (e) => {
         const tab = e.target.closest('[data-tab]');
-        if (tab && session) { stopScan(); openTab(tab.dataset.tab); return; }
+        if (tab && session) { stopScan(); closeMore(); openTab(tab.dataset.tab); return; }
+        if (e.target.closest('[data-more]') && session) { openMore(); return; }
+        if (e.target.closest('[data-more-close]')) { closeMore(true); return; }
         if (e.target.closest('[data-logout]')) logout();
         if (e.target.closest('[data-switch]') && session) { stopScan(); renderSwitch(); }
         if (e.target.closest('[data-change-group]') && session) { stopScan(); logout(); }
