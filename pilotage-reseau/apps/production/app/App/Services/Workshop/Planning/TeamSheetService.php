@@ -335,13 +335,19 @@ final class TeamSheetService
         ];
     }
 
-    /** Zamówienia z dostawą w tygodniu, linie w jednostce wyświetlanej (kg, l). */
+    /**
+     * Zamówienia z dostawą w tygodniu, linie w jednostce wyświetlanej (kg, l). received_at [461] : godzina ostatniego
+     * przyjęcia (tablet Przyjęcia) — tablet grupy pokazuje « przyjęta HH:MM » (audit UX B-26).
+     */
     private function deliveries(string $from, string $to, string $lang): array
     {
         $out = [];
         foreach ($this->supply->deliveries($from, $to) as $r) {
             $id = (int) $r['id'];
-            $out[$id] ??= ['order_id' => $id, 'code' => $r['code'], 'supplier' => trim((string) $r['supplier_name']), 'date' => $r['delivery_date'], 'status' => $r['status'], 'lines' => []];
+            $out[$id] ??= ['order_id' => $id, 'code' => $r['code'], 'supplier' => trim((string) $r['supplier_name']), 'date' => $r['delivery_date'], 'status' => $r['status'],
+                'received_at' => null, 'lines' => []];
+            $last = $r['last_at'] ?? null;
+            if ($last !== null && ($out[$id]['received_at'] === null || (string) $last > $out[$id]['received_at'])) $out[$id]['received_at'] = (string) $last;
             $unit = CostOptimizationService::displayUnit($r['unit']);
             $out[$id]['lines'][] = ['material_id' => (int) $r['id_raw_material'], 'name' => $lang === 'fr' && $r['name_fr'] ? $r['name_fr'] : $r['name'],
                 'quantity' => (float) $r['quantity'], 'received' => (float) $r['received_qty'], 'unit' => $unit['label'], 'factor' => $unit['factor']];

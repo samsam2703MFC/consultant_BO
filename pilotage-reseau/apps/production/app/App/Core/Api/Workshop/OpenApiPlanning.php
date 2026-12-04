@@ -299,7 +299,7 @@ final class OpenApiPlanning
                     'available_h' => $num, 'required_h' => $num, 'hours' => $num, 'unassigned' => $int,
                     'days' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'blocks (heure, produit, quantité, cartons, lots, heures), deliveries'],
                     'products' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]],
-                    'deliveries' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'commande, fournisseur, date, lignes utiles à l\'équipe (besoin de la semaine, produits)'],
+                    'deliveries' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'commande, fournisseur, date, received_at (dernière réception, tablette Przyjęcia), lignes utiles à l\'équipe (besoin de la semaine, produits)'],
                 ]]],
                 'generated_at' => ['type' => 'string'],
             ]],
