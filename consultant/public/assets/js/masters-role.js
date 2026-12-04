@@ -16,7 +16,7 @@ export function roleContenu(R){
   return [
     { titre: 'Ce qui qualifie un Master', items: [
       ['Être franchisé de la marque depuis au moins ', { v: 'ans' }, ' ans.'],
-      ['Faire au moins ', { v: 'caMin', unite: ' €' }, ' de CA HT par mois dans son magasin.'],
+      ['Faire au moins ', { v: 'caMin', unite: ' €' }, ' de CA HT par an dans son magasin.'],
       ['Avoir un magasin au scoring d’au moins ', { v: 'scoring' }, ' / 100 en moyenne sur les ', { v: 'mois' }, ' derniers mois : il devient son magasin pilote.'],
       ['Une zone de codes postaux libre : aucun autre Master n’y est.'],
       ['Avoir le temps de suivre les magasins de sa zone et de former les nouveaux franchisés.'],

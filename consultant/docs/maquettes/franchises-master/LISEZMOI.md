@@ -146,6 +146,6 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
 - **Le rôle du Master** (Sam, 04/12/2026 : « rajouter une page ce qui qualifie un master », « quelles sont ses
   responsabilités », « ils reçoivent 5 000 à la formation » — par franchisé formé —, « un 4e onglet avec les variables
   x ans, xx de scoring… et avec un export en PDF ») : Franchisés Master › **Le rôle du Master** (`r-role.png`) : ce qui
-  qualifie un Master, ses responsabilités, ce qu'il touche ; l'ancienneté, le CA HT par mois de son magasin (« faire au moins xxx euros dans son magasin », 04/12), le scoring et sa durée, la prime par franchisé
+  qualifie un Master, ses responsabilités, ce qu'il touche ; l'ancienneté, le CA HT par an de son magasin (« faire au moins xxx euros dans son magasin », « par an c'est mieux », 04/12), le scoring et sa durée, la prime par franchisé
   formé se changent dans le texte (`mastersRole`). « Exporter en PDF » ouvre la page A4 à enregistrer (`r-role-pdf.png`).
   La prime de formation est écrite, pas encore calculée (« pour le moment seulement » sur la page).
