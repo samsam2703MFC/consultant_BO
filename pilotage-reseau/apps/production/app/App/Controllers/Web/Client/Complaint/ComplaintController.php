@@ -32,6 +32,12 @@ class ComplaintController extends BaseController
     public function overview()
     {
         $data['complaints'] = $this->complaintService->getComplaints();
+        // [454] Audit UX A-47 : ?client= (lien depuis la fiche client) — seulement les réclamations de ce client.
+        if (ctype_digit((string) ($_GET['client'] ?? ''))) {
+            $clientId = (int) $_GET['client'];
+            $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (int) ($c['id_customer'] ?? 0) === $clientId));
+            $data['client_filter'] = ['id' => $clientId, 'name' => $data['complaints'][0]['customer_name'] ?? ('#' . $clientId)];
+        }
         // Decyzja → sklep (29.11.2026) : le dernier envoi de chaque décision au panel, accepté ou non (n_complaint_shop_sync).
         if (is_array($data['complaints'])) {
             $sync = $this->shopSync->byComplaintIds(array_column($data['complaints'], 'id'));
@@ -55,19 +61,6 @@ class ComplaintController extends BaseController
         $this->view('/client/complaint/overview', $data);
     }
 
-    public function pendingOverview()
-    {
-        $data['pending_products'] = $this->complaintService->getPendingProducts();
-        $this->view('/client/complaint/pending_products', $data);
-    }
-
-    public function pendingShipmentOverview()
-    {
-        $data['pending_complaints'] = $this->complaintService->getPendingShipment();
-
-        $this->view('/client/complaint/pending_shipment', $data);
-    }
-
     public function realisation($id)
     {
         $data['pending_product_info'] = $this->complaintService->getById($id);
@@ -79,7 +72,7 @@ class ComplaintController extends BaseController
             }, default: false);
 
             if ($success) {
-                header('Location: ' . ROOT . '/client-complaints/pending-products');
+                header('Location: ' . ROOT . '/client-complaints/to-ship');
                 exit;
             }
         }

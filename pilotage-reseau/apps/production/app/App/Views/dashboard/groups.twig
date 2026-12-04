@@ -1,16 +1,16 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Rentowność grup : tydzień i miesiąc{% endblock %}
+{% block title %}Rentowność grup : tydzień{% endblock %}
 
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Rentowność grup : tydzień i miesiąc</h3>
+            <h1>Rentowność grup : tydzień</h1>
             <p class="text-subtitle text-muted mb-0">
                 Tydzień {{ week.label }} (do {{ week.to|date('d.m') }}) · {{ month.label }} (do {{ month.to|date('d.m') }}) — kliknij grupę : 12 tygodni na wykresie.
             </p>
         </div>
-        <a href="{{ root }}/dashboard/results" class="btn btn-sm btn-outline-primary"><i class="bi bi-bar-chart-steps"></i> Wynik i produkcja grup (miesiące)</a>
+        {# [457] D-26 : bez przycisku do sąsiedniej zakładki (Wynik i produkcja grup jest w zakładkach). #}
     </div>
 {% endblock %}
 
@@ -33,7 +33,7 @@
                             <th rowspan="2">Grupa</th>
                             <th colspan="2" class="text-center">Godziny</th>
                             <th colspan="2" class="text-center">Produkcja</th>
-                            <th colspan="2" class="text-center">Marża</th>
+                            <th colspan="2" class="text-center" title="Sprzedaż − surowce − personel − koszty działu">Marża działu</th>
                             <th colspan="2" class="text-center">Sprzedaż</th>
                         </tr>
                         <tr class="at-gw-sub">
@@ -72,7 +72,7 @@
             </div>
             <p class="small text-muted mt-2 mb-0">
                 Godziny : pointowanie osób grupy. Produkcja : kartony z etykietą (wejście na magazyn) × średnia cena kartonu z 6 miesięcy sprzedaży.
-                Marża : sprzedaż − surowce i opakowania (receptury) − personel − koszty działu, koszty miesięczne proporcjonalnie do dni (jak na stronie Rentowność).
+                Marża działu : sprzedaż − surowce i opakowania (receptury) − personel − koszty działu, koszty miesięczne proporcjonalnie do dni — to samo liczenie co « Marża działu » w Wynik i produkcja grup (miesiąc do dziś : te same liczby).
                 <i class="bi bi-robot"></i> cobot w procesie grupy, % = część czasu procesu (marszruty) na cobocie.
             </p>
             {% else %}
@@ -86,7 +86,7 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h4 class="card-title mb-0" data-gw-title>12 tygodni</h4>
             <div class="btn-group btn-group-sm" role="group" aria-label="Miara wykresu">
-                <button type="button" class="btn btn-outline-primary active" data-gw-metric="margin" aria-pressed="true">Marża</button>
+                <button type="button" class="btn btn-outline-primary active" data-gw-metric="margin" aria-pressed="true">Marża działu</button>
                 <button type="button" class="btn btn-outline-primary" data-gw-metric="revenue" aria-pressed="false">Sprzedaż</button>
                 <button type="button" class="btn btn-outline-primary" data-gw-metric="hours_pct" aria-pressed="false">% godzin</button>
             </div>
@@ -108,7 +108,7 @@
     if (!dataEl) return;
     const data = JSON.parse(dataEl.textContent);
     const HELP = {
-        margin: 'Marża tygodnia (€, słupki) i marża % (linia) : sprzedaż − surowce − personel − koszty działu.',
+        margin: 'Marża działu w tygodniu (€, słupki) i % (linia) : sprzedaż − surowce − personel − koszty działu.',
         revenue: 'Sprzedaż tygodnia (€, WDT).',
         hours_pct: 'Udział grupy w godzinach wszystkich grup (%, słupki) wobec jej udziału w sprzedaży (%, linia) — więcej godzin niż sprzedaży = praca mniej rentowna.',
     };

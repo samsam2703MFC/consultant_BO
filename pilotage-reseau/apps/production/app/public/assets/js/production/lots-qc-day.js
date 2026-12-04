@@ -24,7 +24,7 @@
             `${esc(d.day_label)}${d.today ? '<small>dziś</small>' : ''}`, group(d),
             `${esc(d.closed_at)}${d.closed_by ? `<small>${esc(d.closed_by)}</small>` : ''}`,
             nf(d.batches), `${nf(d.qc_done)} z ${nf(d.batches)}${d.qc_nc ? `<small class="tw-red">${d.qc_nc} NC z tabletu</small>` : ''}`,
-            counts(d), d.note ? `<span style="font-style:italic">« ${esc(d.note)} »</span>` : '<span style="color:#999">—</span>', status(d)]}));
+            counts(d), d.note ? `<span style="font-style:italic">« ${esc(d.note)} »</span>` : '<span style="color:var(--at-muted)">—</span>', status(d)]}));
         const unclosed = D.unclosed.length ? tw.alert(`<b>Niezatwierdzone na tablecie (${D.unclosed.length}) :</b> ${D.unclosed.map(u => `${esc(u.day_label)} ${esc(u.group)} (${u.batches} ${tw.plural(u.batches, 'partia', 'partie', 'partii')})`).join(' · ')}
             <small style="display:block">Sprawdzane po zatwierdzeniu dnia przez grupę (zadanie grupy « Dzień grupy »).</small>`, 'warn', 'bi-hourglass-split') : '';
         return `<p class="tw-lead">Dni grup zatwierdzone na tabletach <b>${esc(D.window.label)}</b>. Tablet pozwala zatwierdzić dzień z brakami i samą notatką — tu sprawdzasz identyfikowalność. Dni z brakiem albo z notatką trafiają do kroku 2.</p>

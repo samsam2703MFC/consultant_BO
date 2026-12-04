@@ -22,16 +22,16 @@
 .sp-t{width:100%;border-collapse:collapse;font-size:13px}.sp-t th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--at-muted);border-bottom:1px solid var(--at-line);padding:8px 7px;text-align:left;white-space:nowrap}
 .sp-t td{border-bottom:1px solid var(--at-line);padding:8px 7px;vertical-align:middle}.sp-t .n{text-align:right;font-variant-numeric:tabular-nums}
 .sp-pill{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;font-weight:600;white-space:nowrap;margin:1px 0}
-.sp-k{background:#eef3ff;color:#2d4a8a}.sp-r{background:#e7f4ea;color:#1f6b33}.sp-w{background:#fff3d6;color:#7a5a00}.sp-x{background:#fde8e8;color:#9b1c1c}.sp-g{background:#efe9e3;color:#5d554f}
-.sp-row{cursor:pointer}.sp-row:hover td{background:#fbf8f4}
+.sp-k,.sp-g{background:var(--at-bg-2,#efe9e3);color:var(--at-muted,#5d554f)}.sp-r{background:var(--ok-soft);color:var(--green)}.sp-w{background:var(--prize-soft);color:var(--prize-ink)}.sp-x{background:var(--stop-soft);color:var(--stop)}
+.sp-row:hover td{background:#fbf8f4}
 </style>
 <section class="section">
     {% set nreview = review|length %}
-    <nav class="sp-tabs">
-        <a class="{{ tab == 'list' ? 'on' }}" href="{{ root }}/sop">Procedury<b>{{ list|filter(s => s.status != 'archived')|length }}</b></a>
-        <a class="{{ tab == 'review' ? 'on' }}" href="{{ root }}/sop?tab=review">Do zatwierdzenia i przeglądu<b>{{ nreview }}</b></a>
-        <a class="{{ tab == 'runs' ? 'on' }}" href="{{ root }}/sop?tab=runs">Wykonania</a>
-        <a class="{{ tab == 'missing' ? 'on' }}" href="{{ root }}/sop?tab=missing">Asystenci bez procedury<b>{{ missing|length }}</b></a>
+    <nav class="sp-tabs" aria-label="Procedury">
+        <a class="{{ tab == 'list' ? 'on' }}" href="{{ root }}/sop" {{ tab == 'list' ? 'aria-current="page"' }}>Procedury<b>{{ list|filter(s => s.status != 'archived')|length }}</b></a>
+        <a class="{{ tab == 'review' ? 'on' }}" href="{{ root }}/sop?tab=review" {{ tab == 'review' ? 'aria-current="page"' }}>Do zatwierdzenia i przeglądu<b>{{ nreview }}</b></a>
+        <a class="{{ tab == 'runs' ? 'on' }}" href="{{ root }}/sop?tab=runs" {{ tab == 'runs' ? 'aria-current="page"' }}>Wykonania</a>
+        <a class="{{ tab == 'missing' ? 'on' }}" href="{{ root }}/sop?tab=missing" {{ tab == 'missing' ? 'aria-current="page"' }}>Asystenci bez procedury<b>{{ missing|length }}</b></a>
     </nav>
 
     {% if tab == 'list' or tab == 'review' %}
@@ -41,8 +41,8 @@
             <thead><tr><th>Kod</th><th>Procedura</th><th>Obszar</th><th>Przycisk « Procedura » na</th><th class="n">Etapy</th><th class="n">Zdjęcia</th><th>Wersja</th><th>Przegląd</th><th>Stan</th><th class="n">Wykonania</th></tr></thead>
             <tbody>
             {% for s in rows %}
-                <tr class="sp-row" onclick="location.href='{{ root }}/sop/{{ s.id }}/edit'">
-                    <td style="white-space:nowrap"><b>{{ s.code }}</b></td><td>{{ s.title }}</td><td>{{ s.area ?: '—' }}</td>
+                <tr class="sp-row">
+                    <td style="white-space:nowrap"><b>{{ s.code }}</b></td><td><a class="text-reset fw-semibold" href="{{ root }}/sop/{{ s.id }}/edit">{{ s.title }}</a></td><td>{{ s.area ?: '—' }}</td>
                     <td>{% for l in s.links %}<span class="sp-pill sp-k" title="{{ l }}">{{ page_names[l] ?? l }}</span> {% else %}<span class="text-muted">—</span>{% endfor %}</td>
                     <td class="n">{{ s.steps }}</td><td class="n">{{ s.photos }} / {{ s.steps }}</td>
                     <td>{{ s.version ? 'v' ~ s.version : '—' }}{% if s.changed and s.status == 'active' %} <span class="sp-pill sp-w">zmiany</span>{% endif %}</td>
@@ -54,7 +54,7 @@
             {% endfor %}
             </tbody>
         </table></div></div></div>
-        <p class="text-muted small mt-2">Zadanie dnia Kierownika produkcji « SOP dnia » : popraw jedną procedurę (np. dodaj zrzuty ekranu) albo utwórz nową i zatwierdź wersję. Klik na wiersz : asystent procedury.</p>
+        <p class="text-muted small mt-2">Zadanie dnia Kierownika produkcji « SOP dnia » : popraw jedną procedurę (np. dodaj zrzuty ekranu) albo utwórz nową i zatwierdź wersję. Nazwa procedury otwiera jej asystenta.</p>
 
     {% elseif tab == 'runs' %}
         <div class="card"><div class="card-body p-2"><div class="table-responsive">

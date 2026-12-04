@@ -55,7 +55,7 @@
 
     const modeText = (w) => w.type !== 'robot' ? '' : (w.robot_mode === 'collaboratif'
         ? t('mode_cobot_share', {share: n(w.operator_share, 2), people: n(1 / w.operator_share, 1)}) : t('mode.' + w.robot_mode));
-    const typeBadge = (w) => w.collaborative ? `<span class="badge bg-success-subtle text-success-emphasis">🤖 ${esc(t('cobot'))}</span>`
+    const typeBadge = (w) => w.collaborative ? `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-robot" aria-hidden="true"></i> ${esc(t('cobot'))}</span>`
         : `<span class="badge bg-light text-dark">${esc(t('type.' + w.type))}</span>`;
 
     function draw() {
@@ -75,7 +75,7 @@
                     <select class="form-select form-select-sm w-auto" data-filter="group" aria-label="${esc(t('col_group'))}"><option value="">${esc(t('all_groups'))}</option>
                         ${groups.map(g => `<option value="${g.id}" ${String(g.id) === filter.group ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
                     <select class="form-select form-select-sm w-auto" data-filter="type" aria-label="${esc(t('col_type'))}"><option value="">${esc(t('all_types'))}</option>
-                        <option value="cobot" ${filter.type === 'cobot' ? 'selected' : ''}>🤖 ${esc(t('cobots'))}</option>
+                        <option value="cobot" ${filter.type === 'cobot' ? 'selected' : ''}>${esc(t('cobots'))}</option>
                         ${TYPES.map(k => `<option value="${k}" ${filter.type === k ? 'selected' : ''}>${esc(t('type.' + k))}</option>`).join('')}</select>
                 </div>
                 ${byGroup.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">

@@ -40,7 +40,9 @@ return function (RouteCollector $r) {
     $r->addRoute('GET', '/workshop/group-orders', ['controller' => $c, 'method' => 'groupOrders']);
     $r->addRoute('GET', '/workshop/workstations', ['controller' => $c, 'method' => 'workstations']);
     $r->addRoute('GET', '/workshop/data-sheet', ['controller' => $c, 'method' => 'dataSheet']);
-    $r->addRoute('GET', '/workshop/timesheet', ['controller' => $c, 'method' => 'timesheet']);
+    // [455] Audit UX : une seule carte de temps de travail A4, celle de Czas pracy (droit « time », décision du 04.12.2026) ;
+    // ?employee=ID&month=YYYY-MM conservés. Heures de nuit, remarques et signatures de la tablette sont dans le PDF.
+    $r->addRoute('GET', '/workshop/timesheet', ['redirect' => '/time/sheet.pdf']);
     // Ruchy magazynowe produktów gotowych (przyjęcia, wydania, saldo, rozbieżności) — z kartonów, bez drugiego wpisywania
     $ledger = App\Controllers\Web\Workshop\StockLedgerController::class;
     $r->addRoute('GET', '/workshop/stock-movements', ['controller' => $ledger, 'method' => 'index']);

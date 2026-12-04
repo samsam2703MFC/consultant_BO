@@ -59,7 +59,7 @@
         const body = step === 1 ? step1() : (step === 2 ? step2() : step3());
         const next = step < 3 ? {label: step === 1 ? 'Dalej : tańsze opcje' : 'Dalej : decyzje', attr: 'data-cr-next'}
             : ((D.done || result) ? null : {label: 'Zapisz decyzje i zalicz', attr: 'data-cr-finish', final: true, disabled: busy});
-        app.innerHTML = tw.frame({title: 'Koszty surowców', sub: `${D.month.label} · krok ${step} z 3 · ok. 20 min`, steps: STEPS, step, reached, body, prev: step > 1 && !result ? 'Wstecz' : null, next, later: !D.done && !result});
+        app.innerHTML = tw.frame({title: 'Koszty surowców — przegląd miesiąca', sub: `${D.month.label} · krok ${step} z 3 · ok. 20 min`, steps: STEPS, step, reached, body, prev: step > 1 && !result ? 'Wstecz' : null, next, later: !D.done && !result});
     }
 
     tw.bind(app, (n) => { step = n === -1 ? Math.max(1, step - 1) : n; render(); });

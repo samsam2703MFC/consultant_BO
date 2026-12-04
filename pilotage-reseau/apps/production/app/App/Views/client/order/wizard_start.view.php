@@ -2,7 +2,7 @@
 /** Kreator « Nowe zamówienie », krok 1 (audyt 2, P4) : klient, typ zamówienia, data wysyłki i komentarz → produkty klienta. */
 $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 $selected = (int) ($_POST['id_customer'] ?? ($_GET['client'] ?? 0));
-$type = (string) ($_POST['type'] ?? 'STANDARD');
+$type = (string) ($_POST['type'] ?? ($_GET['type'] ?? 'STANDARD')); // [454] « Zmień » depuis l'étape 2 : valeurs reprises (A-20)
 $wizardStep = 1;
 ?>
 <?php $this->view("page_components/header"); ?>
@@ -43,7 +43,7 @@ $wizardStep = 1;
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label fw-bold" for="date">Data wysyłki *</label>
-                            <input type="date" class="form-control" name="date" id="date" value="<?= $e($_POST['date'] ?? $default_date) ?>" required>
+                            <input type="date" class="form-control" name="date" id="date" value="<?= $e($_POST['date'] ?? ($_GET['date'] ?? $default_date)) ?>" required>
                         </div>
                         <div class="col-12">
                             <span class="form-label fw-bold d-block mb-2">Typ zamówienia</span>
@@ -58,7 +58,7 @@ $wizardStep = 1;
                         </div>
                         <div class="col-12 col-md-8">
                             <label class="form-label fw-bold" for="note">Komentarz do zamówienia</label>
-                            <textarea class="form-control" name="note" id="note" rows="2" maxlength="1000" placeholder="np. dostawa przed 7:00"><?= $e($_POST['note'] ?? '') ?></textarea>
+                            <textarea class="form-control" name="note" id="note" rows="2" maxlength="1000" placeholder="np. dostawa przed 7:00"><?= $e($_POST['note'] ?? ($_GET['note'] ?? '')) ?></textarea>
                         </div>
                     </div>
                     <div class="at-wizard-nav">

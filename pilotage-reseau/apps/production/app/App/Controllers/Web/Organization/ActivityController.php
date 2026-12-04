@@ -4,23 +4,36 @@ namespace App\Controllers\Web\Organization;
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
 use App\Services\Organization\ActivityService;
+use App\Services\Organization\PageAccessService;
+use App\Services\Settings\PageUsageService;
 use Symfony\Component\HttpFoundation\Request;
 
-/** Aktywność w ERP : zapis z przeglądarki (wyświetlenie, puls) i raport administratora (czas, kliknięcia, koszt). */
+/**
+ * Aktywność w ERP : zapis z przeglądarki (wyświetlenie, puls) i raport administratora (czas, kliknięcia, koszt).
+ * [457] Audit UX (D-15) : jeden ekran dla obu liczników — widok « Czas i sesje » (n_activity_view) i widok « Strony i
+ * profile » (licznik stron n_page_view, dawne Ustawienia › Licznik stron), ten drugi dla tych, którzy widzieli licznik
+ * (prawo « settings » albo administrator). Żadne dane nie są usuwane, oba zapisy działają dalej.
+ */
 class ActivityController extends BaseController
 {
     use JsonErrors;
 
-    public function __construct(private ActivityService $activity)
+    public function __construct(private ActivityService $activity, private PageUsageService $usage, private PageAccessService $access)
     {
     }
 
     public function index()
     {
+        $pages = $this->access->canSee($this->userId(), '/settings/page-usage');
+        if (($_GET['tab'] ?? '') === 'strony' && $pages) {
+            $this->view('organization/activity', ['tab' => 'strony', 'pages_tab' => true, 'pu_base' => '/organization/activity?tab=strony&']
+                + $this->usage->report($_GET['days'] ?? null, $_GET['profile'] ?? null));
+            return;
+        }
         $from = (string) ($_GET['from'] ?? date('Y-m-d', strtotime('-29 days')));
         $to = (string) ($_GET['to'] ?? date('Y-m-d'));
         $user = isset($_GET['user']) && $_GET['user'] !== '' ? (int) $_GET['user'] : null;
-        $this->view('organization/activity', $this->activity->report($from, $to, $user));
+        $this->view('organization/activity', ['tab' => 'czas', 'pages_tab' => $pages] + $this->activity->report($from, $to, $user));
     }
 
     public function start()

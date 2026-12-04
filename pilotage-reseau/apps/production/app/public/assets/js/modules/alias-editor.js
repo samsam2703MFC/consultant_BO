@@ -28,31 +28,20 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Obsługa kliknięcia "Wczytaj"
-    btn.addEventListener('click', function () {
+    // [454] Lista wczytuje się po każdej zmianie typu albo języka (bez przycisku « Wczytaj ») ; dopóki język nie jest
+    // wybrany, nic się nie dzieje.
+    const reload = function () {
         const langVal = langSelect.value;
         const typeVal = aliasTypeSelect ? aliasTypeSelect.value : 'default';
-        
-        if (!allowedLangs.includes(langVal)) {
-            alert(window.translations?.select_valid_language || 'Please select a valid language');
-            return;
-        }
-        
-        if (aliasTypeSelect && !allowedTypes.includes(typeVal)) {
-            alert(window.translations?.select_valid_alias_type || 'Please select a valid alias type');
-            return;
-        }
-        
+        if (!allowedLangs.includes(langVal) || (aliasTypeSelect && !allowedTypes.includes(typeVal))) return;
         const url = new URL(window.location.href);
         url.searchParams.set('lang_code', langVal);
-        
-        // Only set alias_type if the select exists on the page
-        if (aliasTypeSelect) {
-            url.searchParams.set('alias_type', typeVal);
-        }
-        
+        if (aliasTypeSelect) url.searchParams.set('alias_type', typeVal);
         window.location.href = url.toString();
-    });
+    };
+    langSelect.addEventListener('change', reload);
+    if (aliasTypeSelect) aliasTypeSelect.addEventListener('change', reload);
+    if (btn) btn.addEventListener('click', reload);
 
     // Obsługa edycji aliasów
     document.querySelectorAll('.btn-edit-alias').forEach(editBtn => {

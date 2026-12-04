@@ -6,19 +6,35 @@
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Aktywność w ERP</h3>
+            <h1>Aktywność w ERP</h1>
+            {% if tab == 'strony' %}
+            <p class="text-subtitle text-muted">Licznik stron : które strony ERP są otwierane, przez kogo i jaki profil (stanowisko, CEO, administrator), średnio na dzień i na tydzień.</p>
+            {% else %}
             <p class="text-subtitle text-muted">Ile czasu zespół spędza w ERP i na czym : sesje, strony, czas aktywny (karta widoczna i ruch w ostatniej minucie), kliknięcia ; koszt czasu = godziny aktywne × koszt godziny osoby. Zapisywane są tylko etykiety przycisków i trasy linków — nigdy treść pól.</p>
+            {% endif %}
         </div>
+        {% if tab != 'strony' %}
         <form class="d-flex gap-2 flex-wrap align-items-end" method="get">
             <label class="at-purch-label">Od<input class="form-control" type="date" name="from" value="{{ from }}"></label>
             <label class="at-purch-label">Do<input class="form-control" type="date" name="to" value="{{ to }}"></label>
             <label class="at-purch-label">Osoba<select class="form-select" name="user"><option value="">wszyscy</option>{% for p in people %}<option value="{{ p.id }}" {{ user_id == p.id ? 'selected' : '' }}>{{ p.name }}</option>{% endfor %}</select></label>
             <button class="btn btn-primary" type="submit">Pokaż</button>
         </form>
+        {% endif %}
     </div>
 {% endblock %}
 
 {% block content %}
+{# [457] Audit UX (D-15) : jeden ekran — « Czas i sesje » (n_activity_view) i « Strony i profile » (licznik stron n_page_view). #}
+{% if pages_tab %}
+<nav class="at-page-tabs" aria-label="Widok">
+    <a class="at-page-tab{{ tab != 'strony' ? ' active' : '' }}" href="{{ root }}/organization/activity"{% if tab != 'strony' %} aria-current="page"{% endif %}>Czas i sesje</a>
+    <a class="at-page-tab{{ tab == 'strony' ? ' active' : '' }}" href="{{ root }}/organization/activity?tab=strony"{% if tab == 'strony' %} aria-current="page"{% endif %}>Strony i profile</a>
+</nav>
+{% endif %}
+{% if tab == 'strony' %}
+{% include 'settings/_page_usage.twig' %}
+{% else %}
 <section class="section at-activity">
     <div class="at-kpis">
         <div class="at-kpi"><span>Czas aktywny</span><strong>{{ (total.active_h|number_format(1, ',', ' ') ~ ' h') }}</strong></div>
@@ -133,8 +149,10 @@
         </div>
     </div>
 
-    <p class="at-sub">Monitorowanie aktywności w systemie pracy : poinformuj zespół (cel, zakres, okres przechowywania — 13 miesięcy), np. w regulaminie pracy lub mailem.</p>
+    <p class="at-sub">Monitorowanie aktywności w systemie pracy : poinformuj zespół (cel, zakres, okres przechowywania — 13 miesięcy), np. w regulaminie pracy lub mailem.
+        Wyświetlenia stron liczą tu otwarcia z przeglądarki (z czasem aktywnym) ; widok « Strony i profile » liczy każde otwarcie strony po stronie serwera, z profilem — liczby mogą się nieco różnić.</p>
 </section>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

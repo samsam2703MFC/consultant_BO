@@ -1,116 +1,86 @@
 <?php $this->view("page_components/header"); ?>
-
+<?php
+// [458] Audit UX E-45 / E-55 / E-56 / E-57 : powody różnic — lista powodów z nazwami (wybór wpisuje powód do pola),
+// zapis przez PATCH /ajax/difference-documents/{id}/products/{idProduct} (dawny adres ajax/diff/update nie istniał),
+// stan różnicy słowem, nagłówek tabeli w <tr>, pola z nazwą dostępną.
+$e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
+?>
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Dokumenty wysyłki</h3>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Dokumenty wysyłki
-                        </li>
-                    </ol>
-                </nav>
-            </div>
-        </div>
+        <h3>Powody różnic</h3>
+        <p class="text-subtitle text-muted">Zamówione kontra wysłane : powód każdej różnicy trafia do dokumentu różnic.</p>
     </div>
     <section class="section">
         <div class="card">
-            <div class="card-header">
-                <h4 class="card-title">Różnice w zamówieniu</h4>
-            </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-2"></div>
-                    <div class="col-8">
-                        <?php if(!empty($errors)):?>
-                            <div class="alert alert-danger text-center"><?=implode("<br>", $errors)?></div>
-                        <?php endif; ?>
-                    </div>
+                <?php if(!empty($errors)):?>
+                    <div class="alert alert-danger" role="alert"><?=implode("<br>", array_map($e, $errors))?></div>
+                <?php endif; ?>
+                <?php if(!empty($rows)): ?>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr>
+                            <th>Produkt</th>
+                            <th class="text-end">Zamówiona ilość</th>
+                            <th class="text-end">Wysłana ilość</th>
+                            <th class="text-end">Różnica</th>
+                            <th>Powód różnicy</th>
+                            <th><span class="visually-hidden">Akcje</span></th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach($rows as $row): ?>
+                            <?php $diff = $row['quantity_ordered'] - $row['invoiced_quantity']; ?>
+                            <tr data-doc="<?=(int) $row['id_document_order_shipping_difference']?>" data-product="<?=(int) $row['id_product']?>">
+                                <td><?=$e($row['product_name'])?></td>
+                                <td class="text-end"><?=$e($row['quantity_ordered'])?></td>
+                                <td class="text-end"><?=$e($row['invoiced_quantity'])?></td>
+                                <td class="text-end"><?=$e($diff)?><?php if ($diff != 0): ?> <span class="tag-warn"><?=$diff > 0 ? 'brak' : 'nadmiar'?></span><?php endif; ?></td>
+                                <td>
+                                    <?php if(!empty($missing_reasons)): ?>
+                                        <select class="form-select form-select-sm mb-1" data-reason-pick aria-label="Powód różnicy z listy : <?=$e($row['product_name'])?>">
+                                            <option value="">— wybierz powód z listy —</option>
+                                            <?php foreach($missing_reasons as $reason): ?>
+                                                <option value="<?=$e($reason['name'])?>" <?=$reason['name'] === $row['difference_reason'] ? 'selected' : ''?>><?=$e($reason['name'])?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    <?php endif; ?>
+                                    <input type="text" class="form-control form-control-sm" name="difference_reason" maxlength="255" value="<?=$e($row['difference_reason'])?>" aria-label="Powód różnicy : <?=$e($row['product_name'])?>">
+                                </td>
+                                <td><button type="button" class="btn btn-sm btn-outline-primary" data-save-reason>Zapisz</button></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="row">
-                    <div class="col-1"></div>
-                    <div class="col-10">
-                        <table class="table table-hover">
-                            <thead>
-                            <th style="width: 20%">Produkt</th>
-                            <th style="width: 15%">Zamówiona ilość</th>
-                            <th style="width: 15%">Wysłana ilość</th>
-                            <th style="width: 15%">Różnica</th>
-                            <th style="width: 20%">Komentarz</th>
-                            <th style="width: 15%"></th>
-                            </thead>
-                            <tbody>
-                            <?php if(!empty($rows)): ?>
-                                <?php foreach($rows as $row): ?>
-                                    <?php $class = ($row['quantity_ordered'] != $row['invoiced_quantity']) ? "bg-light-danger" : ""; ?>
-                                    <tr class="<?=$class?>">
-                                        <td><?=$row['product_name']?></td>
-                                        <td><?=$row['quantity_ordered']?></td>
-                                        <td><?=$row['invoiced_quantity']?></td>
-                                        <td><?=$row['quantity_ordered'] - $row['invoiced_quantity']?></td>
-                                        <td><select class="form-select">
-                                                <?php if(!empty($missing_reasons)): ?>
-                                                    <?php foreach($missing_reasons as $reason): ?>
-                                                        <option value="-1" selected></option>
-                                                    <?php endforeach; ?>
-                                                <?php endif; ?>
-                                            </select>
-
-
-                                            <input type="text" class="form-control" name="difference_reason" value="<?=$row['difference_reason']?>"></td>
-                                        <td><button type="button" class="btn btn-success" onclick="saveDifference(this, <?=$row['id_document_order_shipping_difference']?>, <?=$row['id_product']?>)">Zapisz</button></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <?php else: ?>
+                    <p class="at-empty">Brak produktów w tym dokumencie różnic.</p>
+                <?php endif; ?>
+                <a href="<?=ROOT?>/shipments/differences" class="btn btn-outline-secondary mt-3">Różnice i problemy dostaw</a>
             </div>
         </div>
     </section>
 </div>
 
-
-
-
 <?php $this->view("page_components/footer"); ?>
 
 <script type="text/javascript">
-
-    function saveDifference(btn, id_doc, id_product){
-
-        const data = {
-            "value" : btn.parentNode.parentNode.children[4].firstChild.value,
-            "id_doc" : id_doc,
-            "id_product" : id_product
-        }
-
-        const promise = getJSON(validAjaxUrl()+`ajax/diff/update`, "data="+JSON.stringify(data));
-        promise.then(function (res){
-            showSnack(res);
-        })
-    }
-
-
-    function enableUpdate(btn){
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let saveBtn = btn.parentNode.children[1];
-        btn.style.display = "none";
-        saveBtn.style.display = "inline-block";
-        previousColInput.disabled = false;
-    }
-
-    function disableUpdate(btn){
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let enableBtn = btn.parentNode.children[0];
-        btn.style.display = "none";
-        enableBtn.style.display = "inline-block";
-        previousCol.disabled = true;
-    }
-
+    document.querySelectorAll('[data-reason-pick]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            if (select.value) select.closest('tr').querySelector('[name=difference_reason]').value = select.value;
+        });
+    });
+    document.querySelectorAll('[data-save-reason]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const row = btn.closest('tr');
+            btn.disabled = true;
+            api(`/ajax/difference-documents/${row.dataset.doc}/products/${row.dataset.product}`, {
+                method: 'PATCH',
+                data: {difference_reason: row.querySelector('[name=difference_reason]').value}
+            }).then(function (res) {
+                showSnack(res.ok, res.message || 'Nie udało się zapisać powodu różnicy.', res.message || 'Zapisano.');
+            }).catch(function () {
+                showSnack(false, 'Nie udało się zapisać powodu różnicy.');
+            }).finally(function () { btn.disabled = false; });
+        });
+    });
 </script>

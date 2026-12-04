@@ -42,6 +42,12 @@ class MaterialSupplierService
         return $this->supplierRepository->getActive();
     }
 
+    /** [456] Lista dostawców (strona /material-suppliers) : aktywni albo wszyscy. */
+    public function getForList(bool $all = false): array
+    {
+        return $this->supplierRepository->getForList($all);
+    }
+
     public function insert($data)
     {
         $row = $this->row((array) $data) + ['is_active' => array_key_exists('is_active', (array) $data) ? (int) !empty($data['is_active']) : 1];

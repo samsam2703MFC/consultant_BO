@@ -143,7 +143,8 @@
         D = res.data;
         pick = null;
         render();
-        try { history.replaceState(null, '', '?view=' + view); } catch (e) { /* bez historii */ }
+        // [457] Widok ekranu Zadania zespołu (?tab=) zachowany w adresie.
+        try { history.replaceState(null, '', '?tab=stanowiska&view=' + view); } catch (e) { /* bez historii */ }
     }
 
     app.addEventListener('click', async (e) => {

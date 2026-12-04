@@ -56,7 +56,7 @@
                         <?php if (!empty($can_pay)): /* [256] Płace : tylko z prawem do Budżetu personelu. */ ?>
                         <section data-step="Koszt i płaca" hidden>
                             <h4 class="at-step-title">Koszt i płaca</h4>
-                            <p class="at-step-lead">To jest karta płacy z Budżetu personelu (jedno miejsce) : koszt pracodawcy na miesiąc trafia do kalkulatora kosztów miesiąca, minimum i premia do podziału premii. Później zmieniasz je tylko w Budżecie personelu.</p>
+                            <p class="at-step-lead">To jest karta płacy (jedno miejsce) : koszt pracodawcy na miesiąc trafia do kalkulatora kosztów miesiąca, minimum do budżetu personelu. Później zmieniasz je tylko na liście <a href="<?= ROOT ?>/production-employees">Pracownicy produkcji</a>.</p>
                             <div class="row g-3">
                                 <div class="col-6 col-md-4"><label class="form-label" for="cost">Koszt pracodawcy / mies. [zł] *</label>
                                     <input value="<?= old_value('cost') ?>" type="number" min="0.01" step="0.01" class="form-control" id="cost" name="cost" placeholder="np. 6 500" required></div>
@@ -89,7 +89,8 @@
 
                         <section data-step="Tablet" hidden>
                             <h4 class="at-step-title">Tablet : PIN i badge</h4>
-                            <p class="at-step-lead">PIN 4–6 cyfr do logowania na tablecie grupy ; badge opcjonalnie. Zapisywane tylko jako skrót — nikt ich potem nie odczyta.</p>
+                            <p class="at-step-lead">PIN początkowy 4–6 cyfr do logowania na tablecie grupy ; badge opcjonalnie. Zapisywane tylko jako skrót — nikt ich potem nie odczyta.
+                                Późniejsza zmiana, odblokowanie i zgoda : Tablety › Tablety i PIN.</p>
                             <div class="row g-3">
                                 <div class="col-6 col-md-3"><label class="form-label" for="pin">PIN</label>
                                     <input type="password" inputmode="numeric" pattern="\d{4,6}" maxlength="6" class="form-control" id="pin" name="pin" placeholder="4–6 cyfr" autocomplete="new-password" data-summary-label="PIN"></div>

@@ -2,10 +2,10 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#8D1D2C">
-<title>Tablet biurowy · Tablette de bureau</title>
+<title>Tablet biurowy</title>
 <link rel="stylesheet" href="{{ root }}/assets/css/kiosk.css?v={{ asset_v() }}">
 <link rel="stylesheet" href="{{ root }}/assets/css/office.css?v={{ asset_v() }}">
 <link rel="manifest" href="{{ root }}/assets/office/manifest.webmanifest" crossorigin="use-credentials">
@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-title" content="Biuro">
 </head>
 <body>
-<main id="tfbOffice" class="kiosk office" data-root="{{ root }}" data-api-base="{{ api_base }}"{% if erp_device %} data-erp-device="{{ erp_device }}"{% endif %}{% if erp_session %} data-erp-session="1"{% endif %} aria-live="polite">
-    <p class="kiosk-muted">Wczytywanie… / Chargement…</p>
+<main id="tfbOffice" class="kiosk office" data-root="{{ root }}" data-api-base="{{ api_base }}"{% if erp_device %} data-erp-device="{{ erp_device }}"{% endif %}{% if erp_session %} data-erp-session="1"{% endif %}>
+    <p class="kiosk-muted">Wczytywanie…</p>
 </main>
 <script src="{{ root }}/assets/js/workshop/fullscreen.js?v={{ asset_v() }}"></script>
 <script src="{{ root }}/assets/js/workshop/clock-questions.js?v={{ asset_v() }}"></script>

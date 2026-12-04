@@ -3,12 +3,18 @@
 {% block title %}{{ member.displayed_name ?: member.login }} · karta{% endblock %}
 
 {% block page_heading %}
-    <div class="page-heading at-profit-head">
+    {# [457] Audit UX (D-17) : karta użytkownika — jeden nagłówek i zakładki Konto (/users/{id}/edit) i Stanowisko i zadania (ta
+       strona), każda dla tego, kto widzi jej stronę ; ten sam nagłówek w user/_card.view.php. #}
+    <div class="page-heading">
         <div class="page-title">
-            <h3>{{ member.displayed_name ?: member.login }}</h3>
-            <p class="text-subtitle text-muted"><a href="{{ root }}/organization/positions">Funkcje i zadania</a> · karta użytkownika</p>
+            <h1>{{ member.displayed_name ?: member.login }}</h1>
+            <p class="text-subtitle text-muted mb-0">{% if can_see('/users') %}<a href="{{ root }}/users">Użytkownicy</a>{% else %}<a href="{{ root }}/organization/positions">Funkcje i zadania</a>{% endif %} · karta użytkownika</p>
         </div>
     </div>
+    <nav class="at-page-tabs" aria-label="Karta użytkownika">
+        {% if can_see('/users/' ~ member.id ~ '/edit') %}<a class="at-page-tab" href="{{ root }}/users/{{ member.id }}/edit">Konto</a>{% endif %}
+        <a class="at-page-tab active" aria-current="page" href="{{ root }}/organization/users/{{ member.id }}">Stanowisko i zadania</a>
+    </nav>
 {% endblock %}
 
 {% block content %}
@@ -16,14 +22,17 @@
     <div class="row">
         <div class="col-12 col-xl-4">
             <div class="card">
-                <div class="card-header"><h4 class="card-title">Dane</h4></div>
+                <div class="card-header"><h4 class="card-title">Stanowisko</h4></div>
                 <div class="card-body pt-0">
+                    {# Dane konta (login, e-mail, telefon) : zakładka Konto ; tutaj tylko dla tego, kto jej nie widzi. #}
+                    {% if not can_see('/users/' ~ member.id ~ '/edit') %}
                     <dl class="at-dl">
                         <dt>Login</dt><dd>{{ member.login }}</dd>
                         <dt>Imię i nazwisko</dt><dd>{{ member.name }} {{ member.surname }}</dd>
                         <dt>E-mail</dt><dd>{{ member.email ?: '—' }}</dd>
                         <dt>Telefon</dt><dd>{{ member.phone ?: '—' }}</dd>
                     </dl>
+                    {% endif %}
                     <form id="assignForm" class="mt-3">
                         <label class="at-purch-label">Stanowisko
                             <select class="form-select" name="position_id" data-nullable>
@@ -45,7 +54,6 @@
                         <p class="at-sub mt-1 mb-0">Planowanie, tablety i moduł kierownika produkcji. Kierownik produkcji = wgląd i wpisy miesięczne, bez ustalania celów i wynagrodzenia.</p>
                         {% if module.can_set %}<button class="btn btn-outline-primary mt-2" type="submit">Zapisz rolę</button>{% else %}<p class="at-sub mt-1">Rolę nadaje administrator produkcji.</p>{% endif %}
                     </form>
-                    <p class="at-sub mt-3">Konto (login, hasło, uprawnienia): <a href="{{ root }}/users">Użytkownicy systemu</a>.</p>
                 </div>
             </div>
 

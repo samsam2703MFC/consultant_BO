@@ -63,7 +63,7 @@
     "WEEK_WARNING_GROUP_OVERLOAD": "{group}: brakuje {hours} h w dniach przeciążonych — przesuń produkty albo dodaj ludzi do działu (lista pracowników).",
     "WEEK_WARNING_AFTER_DUE": "{count} bloków jest po terminie zamówienia.",
     "WEEK_WARNING_NO_HOURS": "{count} produktów nie ma normy czasu (marszruty) — 0 h w Gantcie.",
-    "DEVICE_WITHOUT_GROUP": "Tablet nie ma przypisanej grupy — przypisz go do grupy w Hala: tablety i czas pracy.",
+    "DEVICE_WITHOUT_GROUP": "Tablet nie ma przypisanej grupy — przypisz go do grupy w Tablety › Tablety i PIN.",
     "OUTPUT_NOT_IN_YOUR_GROUPS": "Ta partia nie należy do Twojej grupy.",
     "OUTPUT_LOCKED": "Partii z tego dnia nie można już zmieniać na tablecie (edycja przez {days} dni).",
     "OUTPUT_CANCELLED": "Ta partia jest anulowana.",

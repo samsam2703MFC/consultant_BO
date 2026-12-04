@@ -8,7 +8,8 @@
             <div class="row">
                 <div class="col-12 col-md-6 order-md-1 order-last">
                     <h3>{{ translations.product_margin_title|default('Marża obowiązująca produktu') }}</h3>
-                    <p class="text-subtitle text-muted">{{ translations.product_margin_subtitle|default('Kalkulacja marży na podstawie uśrednionych kosztów działu') }}</p>
+                    <p class="text-subtitle text-muted">{{ translations.product_margin_subtitle|default('Kalkulacja marży na podstawie uśrednionych kosztów działu') }}
+                        · jeden miesiąc i wyjaśnienie kosztu : <a href="{{ root }}/finances/cost-analysis">Koszty produktu</a></p>
                 </div>
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
@@ -56,11 +57,6 @@
                                 {% endif %}
                             {% endfor %}
                         </select>
-                        <div class="form-text">
-                            <i class="bi bi-lock-fill text-success"></i>
-                            {{ translations.product_margin_locked_basis|default('Podstawa: zamknięte miesiące') }}
-                            ({{ available_months_count }} {{ translations.product_margin_months_suffix|default('mies.') }})
-                        </div>
                     </div>
                     <div class="col-12 col-md-3">
                         <button type="submit" class="btn btn-primary w-100">
@@ -77,27 +73,6 @@
         {% set kpi = analysis.kpi %}
         {% set sim = analysis.simulation_base %}
 
-        {# ── BANER PODSTAWY OBLICZENIA ─────────────────────────────────────── #}
-        {% if analysis.data_basis is defined %}
-            {% set db = analysis.data_basis %}
-            <div class="alert {{ db.all_locked ? 'alert-success' : 'alert-warning' }} mt-3 mb-0 py-2 d-flex align-items-center gap-2">
-                {% if db.all_locked %}
-                    <i class="bi bi-lock-fill fs-5"></i>
-                    <div>
-                        <strong>{{ translations.product_margin_basis_locked|default('Podstawa: zamknięte miesiące') }}</strong>
-                        — {{ db.label }}
-                    </div>
-                {% else %}
-                    <i class="bi bi-unlock-fill fs-5 text-warning"></i>
-                    <div>
-                        <strong>{{ translations.product_margin_basis_open|default('Uwaga: podstawa zawiera miesiące niezamknięte') }}</strong>
-                        — {{ db.label }}
-                        <br><small>{{ translations.product_margin_basis_open_hint|default('Zamknij miesiące w Kalkulatorze kosztów, aby uzyskać zatwierdzone dane.') }}</small>
-                    </div>
-                {% endif %}
-            </div>
-        {% endif %}
-
         {# ── OSTRZEŻENIA ───────────────────────────────────────────────────── #}
         {% if analysis.warnings is not empty %}
             <div class="alert alert-warning mt-2">
@@ -111,7 +86,10 @@
         {% endif %}
 
         {# ── INFORMACJA O PRODUKCIE ────────────────────────────────────────── #}
+        {# [458] E-33 : la base de calcul n'est plus dite trois fois (aide du formulaire, bandeau, encadré) : une seule ligne de
+           contexte, avec « miesiące niezamknięte » en pastille quand c'est le cas. #}
         <div class="alert alert-info mt-2 mb-0 py-2">
+            {% if analysis.data_basis is defined and not analysis.data_basis.all_locked %}<span class="tag-warn" title="{{ translations.product_margin_basis_open_hint|default('Zamknij miesiące w Kalkulatorze kosztów, aby uzyskać zatwierdzone dane.') }}">miesiące niezamknięte</span>&nbsp;{% endif %}
             <strong>{{ analysis.product.name }}</strong>
             &nbsp;|&nbsp; {{ translations.product_margin_section|default('Dział') }}: <strong>{{ analysis.product.section_name|default('–') }}</strong>
             &nbsp;|&nbsp; {{ translations.product_margin_months_used|default('Podstawa') }}: <strong>{{ analysis.months_used }} {{ translations.product_margin_months_suffix|default('mies.') }}</strong>

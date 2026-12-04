@@ -41,35 +41,31 @@ class TestProductController extends BaseController
         $this->testProductTypeService = $testProductTypeService;
     }
 
+    /**
+     * [456] Dane produktu testowego (typ, nazwa, kategoria, dział, etykieta) : formularz w karcie nowego produktu
+     * (/test-products/{id}/tablet, sekcja « Dane ») ; stara strona edycji przekierowuje na kartę. Status nie jest już
+     * edytowany (jeden stan = etap rozwoju) — wartość w bazie zostaje bez zmian.
+     */
     public function editProduct($id)
     {
-        $data['production_sections'] = $this->productionSectionService->getAll();
-        $data['category_product'] = $this->productCategoryService->findAll();
-        $data['product_status'] = $this->testProductStatusService->findAll();
-        $data['product_type'] = $this->testProductTypeService->findAll();
-        $data['row'] = $this->testProductService->getById($id);
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if ($this->testProductService->validate($_POST)) {
-                $dataToUpdate = $_POST;
-
-                $success = $this->handleAction(function () use ($id, $dataToUpdate) {
-                    return $this->testProductService->update($id, $dataToUpdate);
-                }, default: false);
-
-                if ($success) {
-                    // Z karty produktu testowego (?from=card) : powrót na kartę, nie na listę [201].
-                    header('Location: ' . ROOT . (($_GET['from'] ?? '') === 'card' ? '/test-products/' . (int) $id . '/tablet' : '/test-products'));
-                    exit;
-                }
-            } else {
-                $data['old_data'] = $_POST;
-            }
+        $card = ROOT . '/test-products/' . (int) $id . '/tablet';
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->testProductService->getById($id)) {
+            header('Location: ' . $card);
+            exit;
         }
-
-        $data['back_url'] = ROOT . (($_GET['from'] ?? '') === 'card' ? '/test-products/' . (int) $id . '/tablet' : '/test-products');
-        $this->view("product/test_product/edit", $data);
+        $fields = array_intersect_key($_POST, array_flip(self::DATA_FIELDS));
+        if ($this->testProductService->validate($fields)) {
+            $ok = $this->handleAction(fn() => $this->testProductService->update($id, $fields), default: false);
+            $_SESSION['test_product_data'] = $ok ? ['ok' => true, 'message' => 'Zapisano dane produktu.'] : ['ok' => false, 'message' => 'Nie udało się zapisać danych produktu.'];
+        } else {
+            $_SESSION['test_product_data'] = ['ok' => false, 'message' => 'Wprowadź nazwę produktu.'];
+        }
+        header('Location: ' . $card . '#dane');
+        exit;
     }
+
+    /** Pola sekcji « Dane » karty (bez statusu). */
+    public const DATA_FIELDS = ['id_type', 'name', 'id_category', 'id_section', 'label_type'];
 
     public function deleteProduct($id)
     {
@@ -91,30 +87,9 @@ class TestProductController extends BaseController
         $this->view("product/test_product/delete", $data);
     }
 
-    /** PATCH /ajax/test-products/{id} : zmiana statusu z listy produktów testowych. */
-    public function ajaxEditProduct($id)
-    {
-        try {
-            $data = $this->getJson(Request::createFromGlobals()) ?: [];
-            if (!$this->testProductService->getById((int) $id)) {
-                return $this->json(['message' => 'Nie znaleziono produktu testowego.'], 404);
-            }
-            $statusId = filter_var($data['id_status'] ?? null, FILTER_VALIDATE_INT);
-            if ($statusId === false || !in_array($statusId, array_map('intval', array_column($this->testProductStatusService->findAll() ?: [], 'id')), true)) {
-                return $this->json(['message' => 'Nieznany status.'], 422);
-            }
-            $this->testProductService->update((int) $id, ['id_status' => $statusId]);
-            return $this->json(['message' => 'Zapisano status.']);
-        } catch (\Throwable $e) {
-            return $this->jsonError($e);
-        }
-    }
-
     public function overview()
     {
         $data['rows'] = $this->testProductService->findAll();
-        $data['product_status'] = $this->testProductStatusService->findAll();
-        $data['product_type'] = $this->testProductTypeService->findAll();
 
         $this->view("product/test_product/overview", $data);
     }

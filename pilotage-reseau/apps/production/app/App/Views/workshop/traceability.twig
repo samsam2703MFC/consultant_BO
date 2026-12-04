@@ -8,7 +8,6 @@
             <h3>Partie i identyfikowalność</h3>
             <p class="text-subtitle text-muted">Partie wyrobu wpisane na tabletach grup, z partiami surowców i zdjęciami etykiet</p>
         </div>
-        <a class="btn btn-outline-primary" href="{{ root }}/tablet/production" target="_blank" rel="noopener"><i class="bi bi-tablet me-1"></i> Ekran tabletu</a>
     </div>
 {% endblock %}
 
@@ -61,8 +60,11 @@
             <strong class="at-tile-value">{{ totals.complete }}</strong><span class="at-tile-meta">wszystkie surowce i opakowania z numerem</span></div>
         <div class="at-tile {{ totals.missing ? 'at-tile-warn' : 'at-tile-ok' }}"><span class="at-tile-label"><i class="bi bi-question-circle"></i> Brakujące numery</span>
             <strong class="at-tile-value">{{ totals.missing }}</strong><span class="at-tile-meta">{{ totals.missing ? 'partie do uzupełnienia na tablecie' : 'nic nie brakuje' }}</span></div>
+        {# [455] Audit UX (B-31) : przy wyszukiwaniu liczba klientów jest raz, w karcie « Klienci do powiadomienia » powyżej. #}
+        {% if not (q and recall) %}
         <div class="at-tile"><span class="at-tile-label"><i class="bi bi-truck"></i> Dokąd poszło</span>
             <strong class="at-tile-value">{{ recall|length }}</strong><span class="at-tile-meta">{{ recall|length ? (recall|length == 1 ? 'klient' : 'klientów') ~ ' z kartonami tych partii' : 'brak wysłanych kartonów' }}</span></div>
+        {% endif %}
     </div>
 
     <div class="card">
@@ -83,9 +85,9 @@
                             <td>{{ r.group_name }}</td>
                             <td class="small">{{ r.employee_name ?: '—' }}{% if r.device_name %}<div class="text-muted">{{ r.device_name }}</div>{% endif %}</td>
                             <td class="text-center">{% if cancelled %}<span class="badge bg-secondary">anulowana</span>
-                                {% else %}<span class="badge {{ r.lots_total and r.lots_done >= r.lots_total ? 'bg-success' : (r.lots_done ? 'bg-warning text-dark' : 'bg-danger') }}">{{ r.lots_done }}/{{ r.lots_total }}</span>{% endif %}</td>
+                                {% else %}{{ r.lots_done }}/{{ r.lots_total }} {% if r.lots_total and r.lots_done >= r.lots_total %}<span class="at-pill at-pill-ok">komplet</span>{% elseif r.lots_done %}<span class="tag-warn">braki</span>{% else %}<span class="tag-stop">brak partii</span>{% endif %}{% endif %}</td>
                             <td class="text-center">{% if r.ship is null %}<span class="text-muted">—</span>
-                                {% elseif r.ship.cartons %}<span class="badge {{ r.ship.customers|length ? 'bg-primary' : 'bg-light text-muted' }}" title="{{ r.ship.cartons }} kart. oklejonych · {{ r.ship.shipped }} wysłanych">{{ r.ship.customers|length }}</span>
+                                {% elseif r.ship.cartons %}<span title="{{ r.ship.cartons }} kart. oklejonych · {{ r.ship.shipped }} wysłanych">{{ r.ship.customers|length ? r.ship.customers|length|plural_pl('klient', 'klientów', 'klientów') : 'jeszcze nie wysłane' }}</span>
                                 {% else %}<span class="small text-muted">brak kartonów</span>{% endif %}</td>
                             <td class="text-end text-nowrap">{% if r.lots %}<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#lots{{ r.id }}" aria-expanded="{{ r.matches ? 'true' : 'false' }}">Surowce</button>{% endif %}
                                 {% if r.ship and r.ship.cartons %}<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#ship{{ r.id }}" aria-expanded="false">Dokąd</button>{% endif %}</td>
