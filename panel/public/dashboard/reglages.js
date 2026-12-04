@@ -50,7 +50,7 @@
     if (o === 'appareils') { st.f.imprimante = d.imprimante; }
     if (o === 'etiquettes') { st.f.etiquettes = { appareil: d.appareil, reception: d.reception }; }
     if (o === 'vente') { st.f.jours = d.menus ? d.menus.jours.slice() : null; st.f.prix = d.composes ? Object.assign({}, d.composes.prix) : null; }
-    if (o === 'modeles' && d.modele) { st.f.modele = { cc: d.modele.cc, cci: d.modele.cci, complement: d.modele.complement }; }
+    if (o === 'modeles' && d.modele) { st.f.modele = fModele(d.modele); }
     if (o === 'profil' && d.profil) { st.f.langue = d.profil.langue; }
   }
   /** Une écriture : la réponse est l'écran relu ; le message dit ce qui s'est passé. */
@@ -132,16 +132,67 @@
   /* ── Modèles de messages ────────────────────────────────────────────────────────────────────── */
   /** Un texte de modèle, variables mises en évidence ; le texte seul, jamais du HTML venu de TF Buddy. */
   const avecVars = t => esc(t).replace(/\[\[\s*([A-Za-z0-9_]+)\s*\]\]/g, '<span class="rgl-var">[[ $1 ]]</span>');
+  /* Le complément du magasin, mis en forme (04/12/2026, audit de reprise F, E4) : un champ éditable (gras, italique,
+   * souligné, listes, lien https ou mailto, couleur), comme l'éditeur du panel. Le serveur le rend nettoyé
+   * (`complementHtml`, rglHtmlSur) et le nettoie encore à l'écriture ; ici, la même liste blanche (`sur`) le relit à chaque
+   * frappe : le champ et l'aperçu ne portent jamais que b, strong, i, em, u, br, p, ul, ol, li, a[href https|mailto] et
+   * span[style=color]. Un collage arrive en texte. L'objet, le texte et la mention du franchiseur restent du texte. */
+  const GARDE = ['b', 'strong', 'i', 'em', 'u', 'p', 'ul', 'ol', 'li'], PARAG = ['div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre'];
+  const OTE = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'textarea', 'select', 'button', 'input', 'form', 'img', 'video', 'audio', 'canvas', 'link', 'meta'];
+  const COULEURS = [['#8D1D2C', 'Bordeaux'], ['#1c1a17', 'Noir']];
+  const couleurOk = v => { v = String(v || '').trim().toLowerCase(); const m = v.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/);
+    return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v) || /^[a-z]{3,20}$/.test(v) ? v : (m && Math.max(+m[1], +m[2], +m[3]) <= 255 ? `rgb(${+m[1]}, ${+m[2]}, ${+m[3]})` : null); };
+  const lienOk = v => { v = String(v || '').trim(); return !/[\s"<>\\]/.test(v) && v.length <= 500 && (/^https:\/\/[^/?#@]+/i.test(v) || /^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/i.test(v)) ? v : null; };
+  /** Du HTML (le champ, ou le complément rendu par le serveur) relu par la liste blanche : {html, texte} ; `vars` : les variables en évidence. */
+  function sur(h, vars) {
+    const doc = new DOMParser().parseFromString('<body>' + (h || '') + '</body>', 'text/html');
+    const tx = t => vars ? avecVars(t) : esc(t);
+    const walk = n => Array.from(n.childNodes).map(c => {
+      if (c.nodeType === 3) { return tx(c.nodeValue); }
+      if (c.nodeType !== 1) { return ''; }
+      const t = c.nodeName.toLowerCase();
+      if (OTE.includes(t)) { return ''; }
+      const d = walk(c);
+      if (t === 'br') { return '<br>'; }
+      if (GARDE.includes(t)) { return `<${t}>${d}</${t}>`; }
+      if (PARAG.includes(t)) { return `<p>${d}</p>`; }
+      if (t === 'a') { const u = lienOk(c.getAttribute('href')); return u && d ? `<a href="${esc(u)}">${d}</a>` : d; }
+      if (t === 'span' || t === 'font') {
+        let col = t === 'font' ? couleurOk(c.getAttribute('color')) : null;
+        if (!col) { const m = (c.getAttribute('style') || '').match(/(?:^|;)\s*color\s*:\s*([^;]+)/i); col = m ? couleurOk(m[1]) : null; }
+        return col && d ? `<span style="color: ${esc(col)}">${d}</span>` : d;
+      }
+      return d;
+    }).join('');
+    const html = walk(doc.body).trim();
+    // Le texte, comme au serveur (rglTexteDe) : les paragraphes et les retours gardés, pour compter et contrôler.
+    const tdoc = new DOMParser().parseFromString('<body>' + html.replace(/<br>/g, '\n').replace(/<\/(p|li)>/g, '\n\n') + '</body>', 'text/html');
+    const texte = (tdoc.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { html: texte ? html : '', texte };
+  }
+  /** La saisie d'un modèle, partie de ce qui est enregistré. */
+  function fModele(M) { const c = sur(M.complementHtml != null ? M.complementHtml : esc(M.complement || '')); return { cc: M.cc, cci: M.cci, complementHtml: c.html, texte: c.texte, base: c.html }; }
+  const modeleChange = (M, F) => F.cc !== M.cc || F.cci !== M.cci || F.complementHtml !== F.base;
+  /** Le champ du complément et sa barre (un clic garde la sélection : mousedown sans focus, voir racine). */
+  function editeur(F) {
+    const b = (v, l, t) => `<button type="button" class="rgl-mef-b" data-act="mef" data-v="${v}" title="${esc(t)}"${dis()}>${l}</button>`;
+    return `<div class="rgl-champ rgl-large"><span class="cai-lab">Complément du magasin</span>
+      <div class="rgl-mef" role="toolbar" aria-label="Mise en forme du complément">${b('bold', '<b>G</b>', 'Gras')}${b('italic', '<i>I</i>', 'Italique')}${b('underline', '<u>S</u>', 'Souligné')}
+        <span class="rgl-mef-sep"></span>${b('insertUnorderedList', '• Liste', 'Liste à puces')}${b('insertOrderedList', '1. Liste', 'Liste numérotée')}
+        <span class="rgl-mef-sep"></span>${b('lien', 'Lien', 'Lien (https:// ou mailto:)')}${COULEURS.map(([c, n]) => b('couleur:' + c, `<span class="rgl-mef-c" style="background:${c}"></span>${esc(n)}`, 'Texte en ' + n.toLowerCase())).join('')}
+        <span class="rgl-mef-sep"></span>${b('sansforme', 'Sans mise en forme', 'Retirer la mise en forme de la sélection')}</div>
+      <div class="rgl-edit" data-f="modele-complement" role="textbox" aria-multiline="true" aria-label="Complément du magasin" contenteditable="${st.occ ? 'false' : 'true'}">${F.complementHtml}</div></div>`;
+  }
   function pageModeles(D) {
-    const M = D.modele, F = st.f.modele || { cc: M.cc, cci: M.cci, complement: M.complement };
-    const change = F.cc !== M.cc || F.cci !== M.cci || F.complement !== M.complement;
+    const M = D.modele, F = st.f.modele || fModele(M);
+    const change = modeleChange(M, F);
     const barre = `<div class="cai-barre rgl-barre"><div class="seg cai-seg" role="group" aria-label="Modèle">${Object.entries(D.types).map(([k, l]) => `<button type="button" class="${k === st.modele.type ? 'is-on' : ''}" data-act="modele-type" data-v="${k}"${dis()}>${esc(l)}</button>`).join('')}</div>
       <label class="cai-champ">Langue <select class="cai-sel" data-f="modele-langue"${dis()}>${Object.entries(D.langues).map(([k, l]) => `<option value="${k}"${k === st.modele.langue ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>`;
     const form = `<section class="card rgl-carte"><h3 class="rgl-h">Ce que le magasin règle</h3>
       <label class="rgl-champ rgl-large"><span class="cai-lab">Copie (CC)</span><input type="text" data-f="modele-cc" value="${esc(F.cc)}" placeholder="adresse@exemple.be, …" autocomplete="off"${dis()}></label>
       <label class="rgl-champ rgl-large"><span class="cai-lab">Copie cachée (CCi)</span><input type="text" data-f="modele-cci" value="${esc(F.cci)}" placeholder="adresse@exemple.be, …" autocomplete="off"${dis()}></label>
-      <label class="rgl-champ rgl-large"><span class="cai-lab">Complément du magasin</span><textarea rows="6" data-f="modele-complement" maxlength="4000"${dis()}>${esc(F.complement)}</textarea></label>
-      <p class="cai-aide">Variables de ce modèle (un clic l’ajoute au complément) :</p>
+      ${editeur(F)}
+      <p class="cai-aide">Variables de ce modèle (un clic l’ajoute au complément, au curseur) :</p>
       <div class="rgl-vars">${M.variables.map(v => `<button type="button" class="linklike rgl-var" data-act="variable" data-v="${esc(v)}"${dis()}>[[ ${esc(v)} ]]</button>`).join(' ')}</div>
       <div class="cai-acts"><button type="button" class="btn btn--primary${occupe('modele')}" data-act="modele-ok"${dis()}${change ? '' : ' disabled'}>Enregistrer</button>
         <button type="button" class="linklike" data-act="modele-annuler"${change ? '' : ' hidden'}>annuler les changements</button></div></section>`;
@@ -154,16 +205,46 @@
       <div class="rgl-msg"><div class="rgl-obj"><span class="cai-lab">Objet</span> ${avecVars(M.objet) || '<span class="cai-faible">—</span>'}</div>
         ${F.cc || F.cci ? `<div class="cai-faible rgl-copies">${F.cc ? 'Cc : ' + esc(F.cc) : ''}${F.cc && F.cci ? ' · ' : ''}${F.cci ? 'Cci : ' + esc(F.cci) : ''}</div>` : ''}
         <div class="rgl-corps">${avecVars(M.corps)}</div>
-        ${F.complement.trim() ? `<div class="rgl-corps rgl-mien">${avecVars(F.complement)}</div>` : ''}
+        ${F.complementHtml ? `<div class="rgl-corps rgl-mien">${sur(F.complementHtml, true).html}</div>` : ''}
         ${M.franchiseur ? `<div class="rgl-corps cai-faible">${avecVars(M.franchiseur)}</div>` : ''}</div></section>`;
   }
   /** Pendant la saisie d'un modèle : l'aperçu et les boutons suivent, sans redessiner le formulaire. */
   function majModele() {
     const D = st.D.modeles, F = st.f.modele; if (!D || !D.modele || !F) { return; }
-    const M = D.modele, change = F.cc !== M.cc || F.cci !== M.cci || F.complement !== M.complement;
+    const M = D.modele, change = modeleChange(M, F);
     const a = st.el.querySelector('.rgl-apercu'); if (a) { a.outerHTML = apercu(M, F); }
     const ok = st.el.querySelector('[data-act="modele-ok"]'); if (ok) { ok.disabled = !change || !!st.occ; }
     const an = st.el.querySelector('[data-act="modele-annuler"]'); if (an) { an.hidden = !change; }
+  }
+
+  /** Le champ du complément, le curseur dedans (au bout s'il était ailleurs) ; null s'il n'est pas là ou fermé. */
+  function editeurPret() {
+    const t = st.el.querySelector('[data-f="modele-complement"]');
+    if (!t || t.getAttribute('contenteditable') !== 'true') { return null; }
+    const s = window.getSelection();
+    if (!s.rangeCount || !t.contains(s.getRangeAt(0).commonAncestorContainer)) {
+      t.focus(); const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); s.removeAllRanges(); s.addRange(r);
+    }
+    return t;
+  }
+  /** Le champ a changé : relu par la liste blanche, gardé, l'aperçu et les boutons suivent (le champ n'est pas redessiné). */
+  function complementSaisi(t) {
+    const D = st.D.modeles; if (!D || !D.modele) { return; }
+    const F = st.f.modele || fModele(D.modele), c = sur(t.innerHTML);
+    F.complementHtml = c.html; F.texte = c.texte; st.f.modele = F; majModele();
+  }
+  /** Un bouton de la barre : gras, italique, souligné, listes, lien (https ou mailto), couleur, sans mise en forme. */
+  function mef(v) {
+    const t = editeurPret(); if (!t) { return; }
+    document.execCommand('styleWithCSS', false, false);
+    if (v === 'lien') {
+      const u = lienOk(window.prompt('Adresse du lien (https://… ou mailto:…)', 'https://'));
+      if (!u) { st.msg = { err: 'Un lien commence par https:// (ou mailto: pour une adresse e-mail).' }; const m = st.el.querySelector('.cai-msg'); if (m) { m.outerHTML = message(); } else { t.insertAdjacentHTML('afterend', message()); } return; }
+      document.execCommand('createLink', false, u);
+    } else if (v.startsWith('couleur:')) { document.execCommand('foreColor', false, v.slice(8)); }
+    else if (v === 'sansforme') { document.execCommand('removeFormat'); document.execCommand('unlink'); }
+    else { document.execCommand(v); }
+    complementSaisi(t);
   }
 
   /* ── Mon profil ─────────────────────────────────────────────────────────────────────────────── */
@@ -255,15 +336,20 @@
       case 'composes-ok': ecrire('vente', '/dashboard/reglages/vente/composes', { prix: st.f.prix }, 'composes'); break;
       case 'modele-type': st.modele.type = b.dataset.v; st.D.modeles = null; st.f.modele = null; st.msg = null; charger(true); break;
       case 'modele-annuler': st.f.modele = null; rendre(); break;
-      case 'modele-ok': ecrire('modeles', '/dashboard/reglages/modeles', Object.assign({ type: st.modele.type, langue: st.modele.langue }, st.f.modele), 'modele'); break;
-      case 'variable': {
-        // La variable s'insère au curseur du complément (gardé même hors du champ), puis l'aperçu suit.
-        const t = st.el.querySelector('[data-f="modele-complement"]'); if (!t) { break; }
-        const v = '[[ ' + b.dataset.v + ' ]]', i = t.selectionStart, j = t.selectionEnd;
-        t.setRangeText(v, i, j, 'end'); t.focus();
-        t.dispatchEvent(new Event('input', { bubbles: true }));
+      case 'modele-ok': {
+        const F = st.f.modele || fModele(D.modele);
+        if (F.texte.length > 4000) { st.msg = { err: 'Le complément dépasse 4000 caractères.' }; rendre(); break; }
+        ecrire('modeles', '/dashboard/reglages/modeles', { type: st.modele.type, langue: st.modele.langue, cc: F.cc, cci: F.cci, complementHtml: F.complementHtml }, 'modele');
         break;
       }
+      case 'variable': {
+        // La variable s'insère au curseur du complément (au bout s'il n'y est pas), puis l'aperçu suit.
+        const t = editeurPret(); if (!t) { break; }
+        document.execCommand('insertText', false, '[[ ' + b.dataset.v + ' ]]');
+        complementSaisi(t);
+        break;
+      }
+      case 'mef': mef(b.dataset.v); break;
       case 'langue-ok': ecrire('profil', '/dashboard/reglages/profil/langue', { langue: st.f.langue }, 'langue'); break;
       case 'abo-stripe': aboStripe(); break;
       case 'abo-verifier': aboVerifier(null); break;
@@ -283,8 +369,9 @@
       if (t.checked) { J.push(n); } J.sort((a, b) => a - b); st.f.jours = J; rendre();
     } else if (f === 'prix') { st.f.prix = Object.assign({}, st.f.prix || D.composes.prix, { [t.dataset.v]: t.value }); }
     else if (f === 'modele-langue') { st.modele.langue = t.value; st.D.modeles = null; st.f.modele = null; st.msg = null; charger(true); }
+    else if (f === 'modele-complement') { complementSaisi(t); }
     else if (f.startsWith('modele-')) {
-      const F = st.f.modele || { cc: D.modele.cc, cci: D.modele.cci, complement: D.modele.complement };
+      const F = st.f.modele || fModele(D.modele);
       F[f.slice(7)] = t.value; st.f.modele = F; majModele();
     } else if (f === 'langue') { st.f.langue = t.value; rendre(); }
     else if (f === 'pin') {
@@ -322,6 +409,11 @@
         st.el = document.createElement('div'); st.el.className = 'rgl-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', entree); st.el.addEventListener('input', ev => { if (ev.target.type !== 'checkbox' && ev.target.tagName !== 'SELECT') { entree(ev); } });
         st.el.addEventListener('submit', ev => { if (ev.target.dataset.form === 'pin') { ev.preventDefault(); changerPin(); } });
+        // Le complément (E4) : la barre et les variables ne prennent pas le focus (la sélection reste) ; un collage ou un
+        // dépôt arrive en texte, jamais en HTML venu d'ailleurs.
+        st.el.addEventListener('mousedown', ev => { if (ev.target.closest('[data-act="mef"], [data-act="variable"]')) { ev.preventDefault(); } });
+        st.el.addEventListener('paste', ev => { if (ev.target.closest('[data-f="modele-complement"]')) { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text/plain') || ''); } });
+        st.el.addEventListener('drop', ev => { if (ev.target.closest('[data-f="modele-complement"]')) { ev.preventDefault(); } });
       }
       if (o.onglet && ONGLETS.some(x => x[0] === o.onglet)) { st.onglet = o.onglet; }
       // Un modèle choisi dans la roue (Facture, Offre, …) : l'onglet s'ouvre sur lui.

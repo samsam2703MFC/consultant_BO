@@ -190,6 +190,43 @@ $x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr',
 verifie('variable d’un autre modèle : 422, rien écrit', !$x['ok'] && http_response_code() === 422 && str_contains($x['error'], 'offer_number') && envoyes('PATCH') === []);
 verifie('copie fausse : 422, rien écrit', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'cci' => 'pas@'])['ok'] ?? true) && http_response_code() === 422 && envoyes('PATCH') === []);
 verifie('complément trop long : 422', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'complement' => str_repeat('a', 4001)])['ok'] ?? true) && http_response_code() === 422 && envoyes('PATCH') === []);
+
+echo "\nLe complément mis en forme (04/12/2026, audit de reprise F, E4)\n";
+// La forme d'un complément écrit au panel (Summernote) : gras, couleur, police, liste, lien — et des leurres.
+$PANEL = '<p>Merci pour votre <b>confiance</b> ! <span style="color: rgb(156, 0, 0); font-family: Arial;">Paiement à 14 jours.</span></p>'
+    . '<ul><li>Virement : voir ci-dessus</li><li>En magasin : <a href="https://exemple.be/paiement" target="_blank">notre page</a></li></ul>'
+    . '<p><img src="x" onerror="alert(\'LEURRE\')"><a href="javascript:alert(1)">Contact</a><script>alert("LEURRE")</script></p>';
+$S = rglHtmlSur($PANEL);
+verifie('sûr : gras, couleur, liste et lien https gardés', $S === '<p>Merci pour votre <b>confiance</b> ! <span style="color: rgb(156, 0, 0)">Paiement à 14 jours.</span></p><ul><li>Virement : voir ci-dessus</li><li>En magasin : <a href="https://exemple.be/paiement">notre page</a></li></ul><p>Contact</p>', $S);
+verifie('sûr : ni script, ni image, ni on*, ni javascript:, ni police, ni target', !preg_match('/script|img|onerror|javascript|font-family|target|LEURRE/i', $S));
+verifie('sûr : <font color> → span, div → p, commentaire ôté, mailto gardé, http refusé',
+    rglHtmlSur('<div>a<font color="#8D1D2C">b</font><!-- c --><a href="mailto:compta@exemple.be">m</a><a href="http://exemple.be">h</a></div>') === '<p>a<span style="color: #8d1d2c">b</span><a href="mailto:compta@exemple.be">m</a>h</p>');
+verifie('sûr : un style sans couleur valable ou un attribut libre → déplié', rglHtmlSur('<span style="background:url(javascript:1)" class="x" onclick="y()">d</span><span style="color: expression(alert(1))">e</span><p style="color:red" onclick="x()">f</p>') === 'de<p>f</p>');
+verifie('sûr : svg, iframe, style et formulaire ôtés avec leur contenu', rglHtmlSur('<svg><script>1</script>s</svg><iframe>i</iframe><style>p{}</style><form><input value="v">f</form>ok') === 'ok');
+verifie('sûr : texte échappé, entités gardées', rglHtmlSur('é &amp; &lt;x&gt; "q"') === 'é &amp; &lt;x&gt; &quot;q&quot;');
+verifie('sûr : rien que du vide → ""', rglHtmlSur('<p><br></p>') === '' && rglHtmlSur('') === '' && rglHtmlSur(['x']) === '');
+verifie('couleur : #rgb, rgb(), nom ; le reste refusé', rglCouleur('#ABC') === '#abc' && rglCouleur('rgb(1,2,3)') === 'rgb(1, 2, 3)' && rglCouleur('red') === 'red'
+    && rglCouleur('rgb(300,0,0)') === null && rglCouleur('url(x)') === null && rglCouleur('#12') === null);
+verifie('lien : https et mailto seulement', rglLien('https://exemple.be/a?b=1') !== null && rglLien('mailto:a@exemple.be') !== null
+    && rglLien('http://exemple.be') === null && rglLien('javascript:alert(1)') === null && rglLien('https://exemple.be/"onmouseover') === null && rglLien('//exemple.be') === null);
+$GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=fr'] = $ok200($mod(301, 'invoice', 'fr', ['franchisee_additional_body' => $PANEL]));
+$x = get('/dashboard/reglages/modeles');
+verifie('lecture : le complément en HTML sûr, et en texte', $x['modele']['complementHtml'] === $S && str_starts_with($x['modele']['complement'], 'Merci pour votre confiance') && propre($x));
+verifie('lecture : le texte de TF Buddy reste du texte', $x['modele']['corps'] === 'Corps' && !str_contains(json_encode($x['modele']['corps']), '<'));
+$x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'cc' => '', 'cci' => '',
+    'complementHtml' => '<p>Merci <b>beaucoup</b> <span style="color:#8D1D2C" onmouseover="x()">[[ due_date ]]</span><script>alert(1)</script><img src=x onerror=y></p>']);
+$p = envoyes('PATCH');
+verifie('enregistrer : la mise en forme part, nettoyée', $x['ok'] && count($p) === 1 && $p[0][3]['franchisee_additional_body'] === '<p>Merci <b>beaucoup</b> <span style="color: #8d1d2c">[[ due_date ]]</span></p>', json_encode($p[0][3] ?? null));
+$x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'cc' => 'compta@exemple.be', 'cci' => '', 'complementHtml' => $S]);
+$p = envoyes('PATCH');
+verifie('enregistrer : complément inchangé → l’original de TF Buddy repart tel quel', $x['ok'] && ($p[0][3]['franchisee_additional_body'] ?? '') === $PANEL);
+verifie('enregistrer : variable inconnue dans le HTML → 422', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'complementHtml' => '<p><b>[[ offer_number ]]</b></p>'])['ok'] ?? true) && http_response_code() === 422 && envoyes('PATCH') === []);
+verifie('enregistrer : plus de 4000 caractères de texte → 422', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'complementHtml' => '<p>' . str_repeat('a', 4001) . '</p>'])['ok'] ?? true) && http_response_code() === 422 && envoyes('PATCH') === []);
+verifie('enregistrer : un complément qui n’est pas un texte → 422', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'complementHtml' => ['<p>x</p>']])['ok'] ?? true) && http_response_code() === 422 && envoyes('PATCH') === []);
+$GLOBALS['rep']['PATCH /email-templates/301'] = [0, null];
+$x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'complementHtml' => '<p>Autre</p>']);
+verifie('enregistrer sans réponse : incertain, une seule fois', !$x['ok'] && !empty($x['incertain']) && str_contains($x['error'], 'incertaine') && count(envoyes('PATCH')) === 1);
+$GLOBALS['rep']['PATCH /email-templates/301'] = [204, null];
 $GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=fr'] = $ok200($mod(0, 'invoice', 'fr'));
 verifie('modèle relu sans identifiant : 502, rien écrit', !(post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr'])['ok'] ?? true) && http_response_code() === 502 && envoyes('PATCH') === []);
 

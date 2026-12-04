@@ -37,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -7604,10 +7604,15 @@
   function cheminFR() { return '/exploitation/frais?shop=' + encodeURIComponent(S.shop) + '&mois=' + S.frMois; }
   const frMoisLib = ym => MOIS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
   function frMoisPas(n) { const t = new Date(+S.frMois.slice(0, 4), +S.frMois.slice(5, 7) - 1 + n, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
+  // Les mois à venir se lisent (04/12/2026, audit de reprise F, gênant 6) : jusqu'à décembre de l'année prochaine (phMoisMax).
+  const frMax = () => (+AUJ.slice(0, 4) + 1) + '-12';
+  /** Les lignes du mois et leurs gestes (frais.js, 04/12/2026) : modifier, supprimer, copier du mois précédent. */
+  const frLignes = D => window.DashFrais ? window.DashFrais.html(D, frCtx(D)) : '';
+  function frCtx(D) { return { D, shop: S.shop, api: API, mois: S.frMois, moisLib: frMoisLib, fU, fD, esc, relire: frRelire, rendre }; }
   function rendFrais() {
     S.frMois = S.frMois || AUJ.slice(0, 7);
     const k = cleFR(), D = S.aux[k], ceMois = AUJ.slice(0, 7);
-    const nav = `<div class="fx-nav"><span class="db-lab">Mois</span><button class="db-btn" data-frm="-1" aria-label="mois précédent">‹</button><span class="fx-mois">${esc(frMoisLib(S.frMois))}</span><button class="db-btn" data-frm="1" aria-label="mois suivant"${S.frMois >= ceMois ? ' disabled' : ''}>›</button>${S.frMois !== ceMois ? '<button class="db-btn" data-frm="0">Ce mois-ci</button>' : ''}</div>`;
+    const nav = `<div class="fx-nav"><span class="db-lab">Mois</span><button class="db-btn" data-frm="-1" aria-label="mois précédent">‹</button><span class="fx-mois">${esc(frMoisLib(S.frMois))}</span><button class="db-btn" data-frm="1" aria-label="mois suivant"${S.frMois >= frMax() ? ' disabled' : ''}>›</button>${S.frMois !== ceMois ? '<button class="db-btn" data-frm="0">Ce mois-ci</button>' : ''}</div>`;
     let h = `<div class="fx">${nav}<p class="fx-intro">Les frais du magasin, tels qu’ils sont saisis au panel pour le mois. Pour chaque poste, indique si le montant saisi contient la TVA et à quel taux : le P&amp;L court retire cette TVA, il se lit hors TVA de bout en bout. Le choix se garde pour le poste, d’un mois à l’autre. Un frais qui manque s’ajoute au panel plus bas, pour le mois ou toute l’année.</p>`;
     // « Relire » dans l'onglet (22/11/2026) : la vignette Relire n'est plus que sur l'Opérationnel.
     const relire = '<button type="button" class="db-btn" data-frrelire="1">↻ Relire</button>';
@@ -7615,7 +7620,7 @@
     if (!D) { return h + squelette(6) + '</div>'; }
     if (D.indispo) { return h + `<div class="db-alerte">${esc(D.motif || 'frais indisponibles')}</div></div>`; }
     if (!D.lu) { return h + `<div class="db-alerte">Le panel n’a pas répondu pour les frais de ${esc(frMoisLib(S.frMois))}. ${relire}</div>${frRendAjout(D)}</div>`; }
-    if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frRendAjout(D)}</div>`; }
+    if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frLignes(D)}${frRendAjout(D)}</div>`; }
     const TAUX = D.taux || [0, 6, 12, 21];
     const seg = (opts, on, attr) => `<span class="seg${on == null ? ' vide' : ''}">${opts.map(([v, l]) => `<button type="button" class="${v === on ? 'is-on' : ''}" ${attr(v)}>${l}</button>`).join('')}</span>`;
     const lignes = D.lignes.map((l, i) => {
@@ -7640,7 +7645,7 @@
       <tbody>${lignes}
         <tr class="tot"><td>Total du mois<span class="sub">${D.postes - ai} poste${D.postes - ai > 1 ? 's' : ''} indiqué${D.postes - ai > 1 ? 's' : ''} sur ${D.postes}</span></td><td class="n">${fU(D.saisi)}</td><td></td><td></td><td class="n">${fU(D.ht)}</td><td class="n">${fU(D.tva)}</td></tr>
       </tbody></table></div></div>`;
-    h += frRendAjout(D);
+    h += frLignes(D) + frRendAjout(D);
     // Ce que ça change dans le P&L court : les frais du jour (le panel les alloue à aujourd'hui), ceux du mois, et leur
     // part dans le CA du jour si le Résultat d'aujourd'hui est lu (le rail le lit).
     const JM = S.frMois === ceMois && S.date === AUJ ? magasin(S.aux['jourM|' + AUJ]) : null;
@@ -7664,11 +7669,12 @@
     $.querySelectorAll('[data-frrelire]').forEach(b => b.addEventListener('click', () => { delete S.err[cleFR()]; lireAux(cleFR(), cheminFR(), true); }));
     $.querySelectorAll('[data-frm]').forEach(b => b.addEventListener('click', () => {
       const n = +b.dataset.frm, ce = AUJ.slice(0, 7);
-      S.frMois = n === 0 ? ce : frMoisPas(n); if (S.frMois > ce) { S.frMois = ce; }
+      S.frMois = n === 0 ? ce : frMoisPas(n); if (S.frMois > frMax()) { S.frMois = frMax(); }
       delete S.err.frEcr; charger(false);
     }));
     frBrancherAjout();
     const D = S.aux[cleFR()];
+    if (D && window.DashFrais) { window.DashFrais.brancher(frCtx(D)); }
     if (!D || !Array.isArray(D.lignes)) { return; }
     const choisir = (i, tva, taux) => {
       const l = D.lignes[i]; if (!l || FR_EC[l.cle]) { return; }
@@ -7699,7 +7705,7 @@
    * seule si le panel reporte le frais de lui-même) et le dit mois par mois ; « Annuler » supprime au panel ce qu'il a
    * créé. La TVA du nouveau poste peut s'indiquer d'emblée. */
   function frForm() {
-    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null }; }
+    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null, jour: '1' }; }
     return S.frF;
   }
   /** Les mois d'un ajout, comme le serveur (phMoisCibles). */
@@ -7710,12 +7716,15 @@
   }
   const frPlage = (du, au) => du === au ? frMoisLib(du) : (du.slice(0, 4) === au.slice(0, 4) ? MOIS[+du.slice(5, 7) - 1] : frMoisLib(du)) + ' → ' + frMoisLib(au);
   const frMontant = F => parseFloat(String(F.montant).replace(/\s/g, '').replace(',', '.'));
+  /** Le jour du mois choisi (04/12/2026, gênant 6 : la date du frais, comme au panel) ; 1 sinon. Borné à la fin du mois au serveur. */
+  const frJour = F => { const j = parseInt(F.jour, 10); return j >= 1 && j <= 31 ? j : 1; };
   /** Ce qui manque au formulaire, sinon '' : le libellé, le montant, le type (quand le panel en propose). */
   function frManque(F, D) {
     const m = [];
     if (!F.nom.trim()) { m.push('le libellé'); }
     if (!(frMontant(F) > 0)) { m.push('le montant'); }
     if (((D || {}).types || []).length && !F.type) { m.push('le type'); }
+    if (String(F.jour || '').trim() && !(+F.jour >= 1 && +F.jour <= 31 && Number.isInteger(+F.jour))) { m.push('le jour (1 à 31)'); }
     return m.join(', ');
   }
   /** L'aperçu, en texte : combien de mois, de quand à quand, combien par mois et en tout (réparti au centime, comme phMontants). */
@@ -7724,7 +7733,8 @@
     if (manque) { return 'À indiquer : ' + manque + '.'; }
     const M = frMoisAjout(F), n = M.length, v = frMontant(F), c = Math.round(v * 100);
     const pm = F.base === 'total' ? Math.floor(c / n) / 100 : Math.round(v * 100) / 100, der = F.base === 'total' ? (c - Math.floor(c / n) * (n - 1)) / 100 : pm;
-    return `${n} mois au panel (${frPlage(M[0], M[n - 1])}) : ${fU(pm)} par mois${der !== pm ? ', le dernier ' + fU(der) : ''} · ${fU(F.base === 'total' ? v : pm * n)} en tout.`;
+    const j = frJour(F);
+    return `${n} mois au panel (${frPlage(M[0], M[n - 1])}), ${j === 1 ? 'le 1er' : 'le ' + j}${n > 1 ? ' de chaque mois' : ''} : ${fU(pm)} par mois${der !== pm ? ', le dernier ' + fU(der) : ''} · ${fU(F.base === 'total' ? v : pm * n)} en tout.`;
   }
   const frBouton = F => { const n = frMoisAjout(F).length; return n > 1 ? 'Ajouter les ' + n + ' mois au panel' : 'Ajouter au panel'; };
   function frRendAjout(D) {
@@ -7746,6 +7756,7 @@
         </div>
         <div class="pm-row fx-aj-r2">
           <div class="pm-f"><label>${F.repeter === 'annee' ? 'Année' : (F.repeter === 'mois' ? 'Mois' : 'À partir de')}</label><select class="pm-in" data-frin="mois">${moisOpts}</select></div>
+          <div class="pm-f"><label>Jour du mois</label><input class="pm-in fx-aj-j" data-frin="jour" inputmode="numeric" maxlength="2" autocomplete="off" value="${esc(F.jour == null ? '1' : F.jour)}" title="la date du frais au panel ; au-delà de la fin du mois, le dernier jour"></div>
           <div class="pm-f"><label>Répéter</label>${segF('repeter', [['mois', 'ce mois seulement'], ['fin', 'jusqu’en décembre'], ['annee', 'toute l’année']])}</div>
           <div class="pm-f"><label>TVA comprise dans le montant ?</label><span>${segF('tva', [[true, 'Oui'], [false, 'Non']])}${F.tva !== null ? segF('taux', TAUX.map(t => [+t, nf(+t, 0) + ' %'])) : ''}</span></div>
         </div>
@@ -7786,7 +7797,7 @@
     const M = frMoisAjout(F);
     if (M.length > 1 && !window.confirm(`Créer « ${F.nom.trim()} » au panel pour ${M.length} mois (${frPlage(M[0], M[M.length - 1])}) ?`)) { return; }
     S.frEnv = true; delete S.err.frAj; S.frR = null; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
+    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
       .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; frRelire(M); } })
       .catch(e => { S.err.frAj = e.message; })
       .finally(() => { S.frEnv = false; rendre(); });
