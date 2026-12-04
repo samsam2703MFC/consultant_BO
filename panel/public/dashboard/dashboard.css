@@ -1084,9 +1084,10 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-filtres button{border:1px solid var(--color-border-secondary);border-radius:8px;padding:6px 11px;font:400 11.5px var(--font-ui);color:var(--color-text-muted);background:var(--color-surface);cursor:pointer}
 .rc-filtres button b{color:var(--color-text);margin-left:5px}
 .rc-filtres button.on{background:var(--color-text);color:#fff;border-color:var(--color-text)}.rc-filtres button.on b{color:#fff}
-.rc-st{display:inline-flex;align-items:center;font:400 10px var(--font-ui);padding:2px 8px;border-radius:8px;white-space:nowrap}
-.rc-st.att{background:#e3eef8;color:#0b4a7a}.rc-st.ok{background:rgba(63, 122, 82, 0.12);color:var(--green)}
-.rc-st.sans{background:#fbe6d4;color:#8a3d0b}.rc-st.ko{background:#fbe3e6;color:var(--stop)}
+/* L'état d'une réclamation : la couleur du texte seule, sans pastille (lot 4, 04/12/2026). */
+.rc-st{font:500 11px var(--font-ui);white-space:nowrap}
+.rc-st.att{color:var(--muted)}.rc-st.ok{color:var(--green)}
+.rc-st.sans{color:var(--prize-ink)}.rc-st.ko{color:var(--stop)}
 .rc-carte{background:var(--color-surface);border-radius:12px;padding:10px 12px;margin-top:8px}
 .rc-carte .l1{display:flex;align-items:center;gap:8px}
 .rc-carte .l1 .d{margin-left:auto;font-size:10.5px;color:var(--color-text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}

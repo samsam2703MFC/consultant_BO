@@ -84,6 +84,9 @@ verifie('notification : priorité, date de visibilité, page et libellé par dé
 verifie('notification : priorité inconnue → info ; sans page, sans libellé', barNotifDe(['id' => 1, 'priority' => 'pirate', 'action_label' => 'Aller'])['priorite'] === 'info' && barNotifDe(['id' => 1, 'action_label' => 'Aller'])['libelle'] === null);
 verifie('notification lue : lue le, combien de fois', ($l = barNotifDe(['id' => 1, 'last_read_at' => '2026-11-30 10:00:00', 'read_count' => '3']))['lueLe'] === '2026-11-30 10:00' && $l['fois'] === 3);
 verifie('notification d’un lot de prix sans clé : Matières › Tarifs', barNotifDe(['id' => 1, 'batch_id' => 4])['aller']['onglet'] === 'tarifs');
+// Achats, lot 4 (04/12/2026) : la notification mène au lot (relu et contrôlé au serveur des Achats).
+verifie('changement de prix : le lot suit (source_id, batch_id) ; pas pour une autre page', ($N['aller']['lot'] ?? 0) === 12 && barNotifDe(['id' => 1, 'batch_id' => 4])['aller']['lot'] === 4
+    && !isset(barNotifDe(['id' => 1, 'action_url' => 'royalty_invoice_details', 'source_id' => 41])['aller']['lot']));
 verifie('notifications illisibles écartées', count(barNotifs([['id' => 1], ['id' => 0], 'x', null])) === 1 && barNotifs(['notifications' => [['id' => 2]]])[0]['id'] === 2);
 
 echo "\nLe compte du magasin\n";

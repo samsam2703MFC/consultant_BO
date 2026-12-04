@@ -18,6 +18,9 @@ ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
  * ligne par code), le prix du colis à la réception et la réponse de TF Buddy, la livraison libre ligne par ligne, le suivi
  * chez le fournisseur sans téléphone, l'adresse d'une pièce jointe, l'issue incertaine jamais renvoyée, le compte du
  * magasin seul et le bon pour toute écriture.
+ * Lot 4, le confort (04/12/2026) : les allergènes, le stock limité du fournisseur et le produit qu'il ne propose plus, 90 jours
+ * et 300 %, le changement de prix d'une notification (relu, du magasin seulement, « pris connaissance »), les contacts d'un
+ * fournisseur (relus avant d'être changés, jamais leur magasin ni leur fournisseur), les colis de l'inventaire.
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -47,7 +50,7 @@ function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
-    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; }
+    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; } else { $GLOBALS['lus'][] = $p; }
     $r = $GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]);
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
 }
@@ -352,6 +355,116 @@ $GLOBALS['rep']['PATCH /shops/3/material-inventory/4'] = [403, ['description' =>
 [$r, $code, $env] = ecrit('minimum', ['matiere' => 4, 'minimum' => 3]);
 verifie('refusée par le compte du magasin : jamais reprise par le cockpit', count($env) === 1 && $code === 403, json_encode([$code, $r, $env]));
 unset($GLOBALS['rep']['PATCH /shops/3/material-inventory/4']);
+
+echo "Lot 4 : Matières, Nouvelle commande (04/12/2026)\n";
+$m = achMatiere(['id' => 201, 'name' => 'Farine', 'allergens' => [['id' => '7', 'code' => 'gluten', 'name' => 'gluten'], ['id' => 8, 'code' => 'sésame', 'name' => 'sésame']]], null, null);
+verifie('§24 : les allergènes de la matière, en texte', $m['allergenes'] === ['gluten', 'sésame'], json_encode($m['allergenes']));
+verifie('§24 : sans allergènes : une liste vide', achMatiere(['id' => 1, 'name' => 'Sel'], null, null)['allergenes'] === []);
+$B = achBesoin([
+    ['id_material' => 212, 'material_name' => 'Crème', 'qty_to_order' => 30, 'default_pack' => ['package_size_in_base_unit' => 6, 'pack_price_net' => 25.2], 'supplier_product_active' => 1, 'supplier_stock_mode' => 'LIMITED', 'supplier_available_packs' => 2],
+    ['id_material' => 214, 'material_name' => 'Mascarpone', 'qty_to_order' => 3, 'default_pack' => ['package_size_in_base_unit' => 2], 'supplier_product_active' => 0, 'supplier_stock_mode' => 'UNLIMITED', 'supplier_available_packs' => null],
+    ['id_material' => 213, 'material_name' => 'Lait', 'qty_to_order' => 24, 'default_pack' => ['package_size_in_base_unit' => 12]],
+    ['id_material' => 215, 'material_name' => 'Fromage blanc', 'qty_to_order' => 5, 'default_pack' => ['package_size_in_base_unit' => 5], 'supplier_stock_mode' => 'limited', 'supplier_available_packs' => null],
+]);
+$par = array_column($B, null, 'id');
+verifie('§22 : stock limité chez le fournisseur : le plafond, la proposition ramenée à 2 colis', $par[212]['plafond'] === 2 && $par[212]['propose'] === 2, json_encode($par[212]));
+verifie('§22 : un produit que le fournisseur ne propose plus : inactif (averti), sans plafond', $par[214]['actif'] === false && $par[214]['plafond'] === null && $par[214]['propose'] === 2);
+verifie('§22 : sans champ du fournisseur : actif, sans plafond', $par[213]['actif'] === true && $par[213]['plafond'] === null && $par[213]['propose'] === 2);
+verifie('§22 : LIMITED sans nombre : 0 colis disponible', $par[215]['plafond'] === 0 && $par[215]['propose'] === 0);
+verifie('§22 : au-delà du plafond : dit ligne par ligne', achAuDela($B, [212 => 3, 213 => 9, 214 => 1]) === ['Crème : 2 colis disponibles'] && achAuDela($B, [212 => 2]) === []);
+$p = achParametres(['jours' => 120, 'ventes' => 350]);
+verifie('§28 : 90 jours et 300 % au plus', $p['jours'] === 90 && $p['ventes'] === 300, json_encode($p));
+$p = achParametres(['jours' => 75, 'ventes' => 40]);
+verifie('§28 : 75 jours passent, 50 % au moins', $p['jours'] === 75 && $p['ventes'] === 50, json_encode($p));
+$e = achEchec(['code' => 422, 'corps' => ['status' => 'error', 'description' => 'MANUAL_DELIVERY_UNIT_NOT_SUPPORTED']], 'la livraison libre');
+verifie('§30 : l’unité refusée de la livraison libre, dite en français', str_contains($e['error'], 'famille de l’unité de la matière'), $e['error']);
+http_response_code(200);
+$o = achColisOptions(['201' => ['material_id' => 201, 'package_size' => '25', 'package_name' => 'sac', 'source' => 'catalog'], '5' => ['material_id' => 5, 'package_size' => 0]]);
+verifie('§29 : les colis des matières (pack-options, objet par matière) ; un colis nul écarté', $o === [201 => ['taille' => 25.0, 'nom' => 'sac']], json_encode($o));
+verifie('§29 : pack-options en liste aussi', array_keys(achColisOptions([['material_id' => 7, 'package_size' => 2.5]])) === [7]);
+
+echo "Lot 4 : le changement de prix d'une notification (§19)\n";
+$notifs = [['id' => 72, 'source_type' => 'price_change_batch', 'source_id' => 12], ['id' => 80, 'batch_id' => 31], ['id' => 81, 'source_type' => 'royalty_invoice', 'source_id' => 41]];
+verifie('les lots annoncés : source_id d’un price_change_batch, batch_id ; pas les autres sources', achLotsAnnonces($notifs) === [12, 31] && achLotsAnnonces(['notifications' => $notifs]) === [12, 31], json_encode(achLotsAnnonces($notifs)));
+$lot12 = ['id' => 12, 'shop_id' => 3, 'supplier_id' => 12, 'notification_id' => 72, 'status' => 'locked', 'first_price_change_at' => '2026-12-02 09:10:00', 'last_price_change_at' => '2026-12-02 09:25:00', 'locked_at' => '2026-12-04 08:00:00', 'read_at' => null,
+    'items' => [['id' => 1, 'batch_id' => 12, 'product_id' => 9201, 'valid_from' => '2027-01-01', 'new_price_net' => 16.43, 'old_price_net' => 15.5, 'supplier_product_name' => 'Farine T55 · sac', 'sku' => 'S12-201', 'vat_rate' => 6, 'package_size' => 25, 'package_unit' => 'kg', 'material_name' => 'Farine de froment T55', 'material_id' => 201],
+        ['id' => 2, 'batch_id' => 12, 'product_id' => 9233, 'valid_from' => '2027-01-01', 'new_price_net' => 23.75, 'old_price_net' => 24.5, 'supplier_product_name' => 'Sucre · sac', 'sku' => null, 'vat_rate' => null, 'package_size' => null, 'package_unit' => null, 'material_name' => null, 'material_id' => null],
+        ['id' => 3, 'batch_id' => 12, 'product_id' => 9300, 'valid_from' => '2026-12-20', 'new_price_net' => 4.1, 'old_price_net' => null, 'supplier_product_name' => '<b>Nouveau</b>']]];
+$L = achLot($lot12, 3);
+verifie('le lot du magasin : hausses, baisses, variation ; un produit nouveau sans variation', $L !== null && $L['hausses'] === 1 && $L['baisses'] === 1 && $L['lignes'][0]['variation'] === null && $L['lignes'][1]['variation'] === 6.0 && $L['lignes'][2]['variation'] === -3.1, json_encode($L));
+verifie('le lot : rangé par date, la matière liée, le texte seul', $L['lignes'][0]['des'] === '2026-12-20' && $L['lignes'][1]['idMatiere'] === 201 && $L['idFournisseur'] === 12 && $L['statut'] === 'locked');
+verifie('le lot d’un autre magasin : rien', achLot(['shop_id' => 5] + $lot12, 3) === null && achLot(['data' => $lot12], 3) !== null);
+function litAch(string $route, array $q): array { $_GET = $q + ['shop' => 3]; $GLOBALS['lus'] = []; $GLOBALS['envois'] = []; http_response_code(200); $r = achRoute('GET', '/dashboard/achats/' . $route); return [$r, http_response_code(), $GLOBALS['lus']]; }
+$GLOBALS['rep']['GET /shops/3/notifications?status=published'] = [200, [['id' => 72, 'source_type' => 'price_change_batch', 'source_id' => 12]]];
+$GLOBALS['rep']['GET /shops/3/notifications/read?limit=100&offset=0'] = [200, [['id' => 60, 'source_type' => 'price_change_batch', 'source_id' => 13]]];
+$GLOBALS['rep']['GET /price-change-batches/12/details'] = [200, $lot12];
+$GLOBALS['rep']['GET /price-change-batches/13/details'] = [200, ['id' => 13, 'shop_id' => 5, 'supplier_id' => 12, 'status' => 'open', 'items' => []]];
+[$r, $code, $lus] = litAch('lot', ['id' => 12]);
+verifie('GET lot : relu, le lot du magasin', $code === 200 && ($r['lot']['id'] ?? 0) === 12 && in_array('/price-change-batches/12/details', $lus, true), json_encode([$code, $r]));
+[$r, $code, $lus] = litAch('lot', ['id' => 99]);
+verifie('GET lot : pas annoncé au magasin → 404, et le lot n’est pas lu (sa lecture le verrouille)', $code === 404 && !in_array('/price-change-batches/99/details', $lus, true), json_encode([$code, $r, $lus]));
+[$r, $code] = litAch('lot', ['id' => 13]);
+verifie('GET lot : annoncé mais d’un autre magasin → 404', $code === 404 && !isset($r['lot']), json_encode([$code, $r]));
+$GLOBALS['rep']['POST /price-change-batches/12/read'] = [204, null];
+[$r, $code, $env] = ecrit('lot-lu', ['id' => 12]);
+verifie('« J’ai pris connaissance » : le lot relu, puis /read au nom de l’employé du jeton', $code === 200 && ($r['ok'] ?? false) && $env === [['POST /price-change-batches/12/read', ['id_shop' => 3, 'id_employee' => 57]]], json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('lot-lu', ['id' => 13]);
+verifie('« pris connaissance » d’un lot d’un autre magasin : rien n’est envoyé', $code === 404 && $env === [], json_encode([$code, $env]));
+$GLOBALS['rep']['GET /price-change-batches/12/details'] = [200, ['status' => 'read', 'read_at' => '2026-12-04 09:00:00'] + $lot12];
+[$r, $code, $env] = ecrit('lot-lu', ['id' => 12]);
+verifie('déjà lu : rien n’est renvoyé', ($r['deja'] ?? false) && $env === []);
+$GLOBALS['rep']['GET /price-change-batches/12/details'] = [200, $lot12];
+$GLOBALS['rep']['POST /price-change-batches/12/read'] = [0, null];
+[$r, $code, $env] = ecrit('lot-lu', ['id' => 12]);
+verifie('sans réponse : envoyé une fois, issue incertaine', $code === 504 && count($env) === 1 && !empty($r['incertain']));
+$GLOBALS['jeton'] = null;
+[$r, $code, $env] = ecrit('lot-lu', ['id' => 12]);
+verifie('sans le compte du magasin : refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));
+$GLOBALS['jeton'] = 'j';
+
+echo "Lot 4 : les contacts d'un fournisseur (§20)\n";
+[$c, $err] = achContactCorps(['nom' => 'Sophie', 'tel' => '+32 470 00 00 00', 'email' => 'sophie@primeurs.example', 'langue' => 'de', 'note' => 'livraisons', 'id' => 9, 'id_shop' => 5, 'id_supplier' => 99]);
+verifie('le corps : nom, téléphone, e-mail, langue de TF Buddy (sinon fr), note ; jamais id, id_shop, id_supplier', $err === null && $c === ['name' => 'Sophie', 'phone' => '+32 470 00 00 00', 'email' => 'sophie@primeurs.example', 'locale' => 'fr', 'note' => 'livraisons'], json_encode($c));
+verifie('le corps : sans téléphone, ou e-mail illisible : refusé', achContactCorps(['nom' => 'A', 'email' => 'a@b.be'])[0] === null && achContactCorps(['nom' => 'A', 'tel' => '0470000000', 'email' => 'pas-un-email'])[0] === null);
+verifie('un contact lu : en liste blanche', achContact(['id' => '74', 'id_shop' => 3, 'id_supplier' => 14, 'name' => 'Didier', 'email' => 'd@p.be', 'phone' => '1', 'locale' => 'nl', 'note' => '', 'created_at' => 'x']) === ['id' => 74, 'nom' => 'Didier', 'email' => 'd@p.be', 'tel' => '1', 'langue' => 'nl', 'note' => '']);
+$GLOBALS['rep']['GET /shops/3/material-suppliers'] = [200, [['id' => 11, 'name' => 'SLFood'], ['id' => 14, 'name' => 'Primeurs Hennuyers']]];
+$GLOBALS['rep']['GET /shops/3/material-suppliers/14/contacts'] = [200, [['id' => 74, 'id_shop' => 3, 'id_supplier' => 14, 'name' => 'Didier', 'email' => 'didier@primeurs.example', 'phone' => '+32 475 00 12 34', 'locale' => 'fr', 'note' => '', 'created_at' => '2026-01-01']]];
+$GLOBALS['rep']['GET /material-supplier-contacts/74'] = [200, ['id' => 74, 'id_shop' => 3, 'id_supplier' => 14, 'name' => 'Didier']];
+$GLOBALS['rep']['GET /material-supplier-contacts/75'] = [200, ['id' => 75, 'id_shop' => 5, 'id_supplier' => 14, 'name' => 'Autre magasin']];
+$GLOBALS['rep']['GET /material-supplier-contacts/76'] = [200, []];
+$GLOBALS['rep']['POST /shops/3/material-suppliers/14/contacts'] = [200, ['status' => 'success', 'inserted_id' => 77]];
+$nv = ['fournisseur' => 14, 'nom' => 'Sophie', 'tel' => '+32 470 00 00 00', 'email' => 'sophie@primeurs.example', 'langue' => 'nl'];
+[$r, $code, $env] = ecrit('contact', $nv);
+verifie('ajouter : POST au fournisseur du magasin, la liste relue en liste blanche', $code === 200 && $env === [['POST /shops/3/material-suppliers/14/contacts', ['name' => 'Sophie', 'phone' => '+32 470 00 00 00', 'email' => 'sophie@primeurs.example', 'locale' => 'nl', 'note' => '']]]
+    && ($r['contacts'][0]['id'] ?? 0) === 74 && !str_contains(json_encode($r), 'created_at'), json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('contact', ['fournisseur' => 99] + $nv);
+verifie('ajouter chez un fournisseur qui n’est pas du magasin : refusé, rien n’est envoyé', $code === 404 && $env === []);
+$GLOBALS['rep']['PATCH /material-supplier-contacts/74'] = [204, null];
+[$r, $code, $env] = ecrit('contact', ['id' => 74] + $nv);
+verifie('modifier : relu (magasin et fournisseur), PATCH sans id, id_shop ni id_supplier', $code === 200 && count($env) === 1 && $env[0][0] === 'PATCH /material-supplier-contacts/74' && !array_intersect_key($env[0][1], ['id' => 1, 'id_shop' => 1, 'id_supplier' => 1]), json_encode([$code, $env]));
+[$r, $code, $env] = ecrit('contact', ['id' => 75] + $nv);
+verifie('modifier le contact d’un autre magasin (TF Buddy ne le contrôle pas) : refusé, rien n’est envoyé', $code === 404 && $env === [], json_encode([$code, $env]));
+[$r, $code, $env] = ecrit('contact', ['id' => 74, 'fournisseur' => 11] + $nv);
+verifie('modifier un contact par un autre fournisseur du magasin : refusé', $code === 404 && $env === []);
+[$r, $code, $env] = ecrit('contact', ['id' => 76, 'fournisseur' => 14, 'supprimer' => true]);
+verifie('retirer un contact qui n’existe pas ([] de TF Buddy) : refusé', $code === 404 && $env === []);
+$GLOBALS['rep']['DELETE /material-supplier-contacts/74'] = [200, ['status' => 'success', 'message' => '1']];
+[$r, $code, $env] = ecrit('contact', ['id' => 74, 'fournisseur' => 14, 'supprimer' => true]);
+verifie('retirer : relu, puis DELETE', $code === 200 && $env === [['DELETE /material-supplier-contacts/74', null]], json_encode([$code, $env]));
+[$r, $code, $env] = ecrit('contact', ['fournisseur' => 14, 'nom' => 'Sans téléphone', 'email' => 'x@y.be']);
+verifie('ajouter sans téléphone : refusé avant TF Buddy', $code === 422 && $env === []);
+$GLOBALS['jeton'] = null;
+[$r, $code, $env] = ecrit('contact', $nv);
+verifie('sans le compte du magasin : refusé, rien n’est envoyé', $code === 403 && $env === []);
+$GLOBALS['jeton'] = 'j';
+
+echo "Lot 4 : commander sans dépasser le stock du fournisseur (§22)\n";
+$GLOBALS['rep']['GET /shops/3/material-suppliers/11/stock-minimum-items?requisition_period_days=7&beginning_of_period=' . date('Y-m-d') . '&sales_forecast=100'] = [200, ['data' => [
+    ['id_material' => 212, 'material_name' => 'Crème', 'qty_to_order' => 30, 'unit_name' => 'l', 'id_unit' => 2, 'default_pack' => ['package_size_in_base_unit' => 6, 'pack_price_net' => 25.2], 'supplier_stock_mode' => 'LIMITED', 'supplier_available_packs' => 2]]]];
+[$r, $code, $env] = ecrit('commander', ['fournisseur' => 11, 'lignes' => [['matiere' => 212, 'colis' => 3]], 'livraison' => date('Y-m-d', strtotime('+2 days'))]);
+verifie('3 colis quand le fournisseur en a 2 : refusé, rien n’est envoyé', $code === 422 && $env === [] && str_contains($r['error'] ?? '', '2 colis disponibles'), json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('demande', ['fournisseur' => 11, 'lignes' => [['matiere' => 212, 'colis' => 3]]]);
+verifie('pareil pour une demande d’achat', $code === 422 && $env === []);
 
 echo "L'employé du jeton (04/12/2026 : TF Buddy le porte dans sub)\n";
 verifie('le vrai jeton (sub) : l’employé est reconnu', achEmploye() === 57);
