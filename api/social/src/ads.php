@@ -359,7 +359,7 @@ function socVariantes(array $w): array
 
 /**
  * Ce qu'un post du module apporte à une créa : ses images dans l'ordre, sa vidéo,
- * et si l'ordre est imposé (carrousel panoramique, frise : la continuité du visuel).
+ * et si l'ordre est imposé (carrousel panoramique, frise : la continuité du visuel ; carrousel bilan : son récit).
  */
 function socCreaMedia(?array $post): array
 {
@@ -370,7 +370,7 @@ function socCreaMedia(?array $post): array
         return ['imgs' => $imgs, 'video' => null, 'ordre' => true];
     }
     [$imgs, $video] = socMedias($post);
-    return ['imgs' => array_slice($imgs, 0, 10), 'video' => $video, 'ordre' => $kind === 'pano'];
+    return ['imgs' => array_slice($imgs, 0, 10), 'video' => $video, 'ordre' => in_array($kind, ['pano', 'bilan'], true)];
 }
 
 /**

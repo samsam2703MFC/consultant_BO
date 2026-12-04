@@ -6,7 +6,8 @@ dans les captures `ecran-*.png`.
 ## Ce qui est codé
 
 - **Espace boutique** (`src/views/franchise/AssistantCM.tsx`, `saisie.ts`, `PublierView.tsx`) : « Créer un post » s'ouvre sur
-  **Avec le community manager** ; « Moi-même, pas à pas » reste à côté. Depuis le 04/12/2026 au soir (retour de Sam), « Modifier »
+  **Avec le community manager** ; « Moi-même, pas à pas » reste à côté. Depuis la PR #122 (« Avec Trooper »), l'entrée s'appelle
+  **Planifier la semaine**, entre « Avec Trooper » et « Moi-même ». Depuis le 04/12/2026 au soir (retour de Sam), « Modifier »
   ouvre un éditeur **dans la carte** (produit, remise ou offre, dates, heure, phrase, photo) sans changer de modèle ; « Tout modifier pas à
   pas » ouvre le pas-à-pas déjà rempli, puis « Rendre au community manager » la remet parmi les autres. La photo du webshop est
   **détourée** par défaut (`GET /franchise/media/webshop/detouree`, remove.bg, gardée une fois pour toutes les boutiques).

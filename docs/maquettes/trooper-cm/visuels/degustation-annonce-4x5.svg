@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+  <!-- Ce qu'écrirait le community manager de Trooper : son modèle annonce-4x5, les textes changés (néerlandais d'abord). -->
+  <rect width="1080" height="1350" fill="#F5EFE4"/>
+  <rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="#8D1D2C" stroke-width="2"/>
+  <image href="logo-fonce" x="375" y="76" width="330" height="56"/>
+  <text x="540" y="172" text-anchor="middle" font-family="Gotham Medium" font-size="17" letter-spacing="5.4" fill="#8D1D2C">HALLE</text>
+  <rect x="512" y="198" width="56" height="2" fill="#8D1D2C"/>
+  <text x="540" y="290" text-anchor="middle" font-family="GC VANK" font-size="66" fill="#8D1D2C">PROEVERIJ</text>
+  <text x="540" y="340" text-anchor="middle" font-family="Gotham Light" font-size="32" fill="#8D1D2C">Dégustation</text>
+  <text x="540" y="410" text-anchor="middle" font-family="Gotham Medium" font-size="19" letter-spacing="5.3" fill="#78554B">ZATERDAG EN ZONDAG · SAMEDI ET DIMANCHE</text>
+  <text x="540" y="560" text-anchor="middle" font-family="Gotham Medium" font-size="176" letter-spacing="-3.5" fill="#8D1D2C">11:00</text>
+  <text x="540" y="626" text-anchor="middle" font-family="Gotham Light" font-size="25" fill="#232220">Kom onze <tspan font-family="Gotham Medium">kerststronken en galettes</tspan> proeven</text>
+  <text x="540" y="664" text-anchor="middle" font-family="Gotham Light" font-size="25" fill="#78554B">Venez goûter nos bûches et nos galettes</text>
+  <rect x="215" y="700" width="650" height="92" rx="10" fill="#F2C9A0"/>
+  <text x="540" y="738" text-anchor="middle" font-family="Gotham Light" font-size="22" fill="#6B4420"><tspan font-family="Gotham Medium">Elk weekend</tspan> tot 15 januari</text>
+  <text x="540" y="772" text-anchor="middle" font-family="Gotham Light" font-size="22" fill="#6B4420">Chaque week-end <tspan font-family="Gotham Medium">jusqu’au 15 janvier</tspan></text>
+  <text x="540" y="842" text-anchor="middle" font-family="Playwrite DE VA Light" font-size="24" fill="#8D1D2C">Tot dan · À très vite</text>
+  <svg x="60" y="880" width="960" height="351" viewBox="0 250 1448 530" preserveAspectRatio="xMidYMid slice">
+    <image href="https://atelierby.be/landing/img/uploads/ChatGPT-Image-10-mai-2026-15_47_49-1-cc6ecd-w1600.webp#detourer" x="0" y="0" width="1448" height="1086"/>
+  </svg>
+  <text x="540" y="1282" text-anchor="middle" font-family="Gotham Light" font-size="17" letter-spacing="1" fill="#78554B">Auguste Demaeghtlaan 227 · 1500 Halle<tspan dx="12" fill="#8D1D2C">|</tspan><tspan dx="12">+32 2 779 97 64</tspan><tspan dx="12" fill="#8D1D2C">|</tspan><tspan dx="12">atelierby.be</tspan></text>
+</svg>

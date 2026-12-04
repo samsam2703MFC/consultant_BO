@@ -885,7 +885,8 @@ $fr = static function (string $m, string $path, array $body = [], array $get = [
 };
 unset($_COOKIE[SF_COOKIE]);
 [$code, $b] = $fr('GET', '/franchise/admin');
-check('modèles franchisé livrés (5), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 5 && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'jamais');
+check('modèles franchisé livrés (5, et « Avec Trooper »), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 6
+    && count(array_filter($b['templates'], static fn ($t) => !empty($t['trooper']))) === 1 && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'jamais');
 // La décision du 04/12/2026 (« pas de validation réseau si fait par Trooper ou par modèle »), appliquée UNE fois aux règles
 // déjà enregistrées ; le franchiseur peut ensuite la rouvrir.
 $regAvantDecision = sfRegles();
@@ -2511,7 +2512,7 @@ check('réactivité : rien à traiter passe devant des retards sans rien de trai
 Db::exec("DELETE FROM mar_sa_content WHERE id IN ('bil1','bil2','bil3','bil4','bil5')"); Db::exec("DELETE FROM mar_sa_commentaire WHERE id IN ('bc1','bc2','bc3')"); socSettingPut('bilan_cache', null, false);
 
 echo "Kit du mois : les posts que le réseau demande à chaque boutique ce mois-ci\n";
-$modK = sfModeles(true)[0]['id'];
+$modK = array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper'])))[0]['id'];
 $jK = date('Y-m-d', strtotime('+20 days'));
 $err = static function (string $route, array $b): array { $GLOBALS['SOC_BODY'] = $b; try { $r = socRoute('POST', $route); return [$r[0], $r[1]]; } catch (HttpError $e) { return [$e->status, $e->getMessage()]; } finally { unset($GLOBALS['SOC_BODY']); } };
 [$cK0, $mK0] = $err('/kit', ['items' => [['modele' => 'inconnu', 'date' => $jK]]]);
@@ -3018,6 +3019,267 @@ check('annuler une date de la série : celle-là seule', $code === 200 && $an['r
 check('annuler toute la série : les dates encore à venir', $code === 200 && $an['retires'] === 2 && socItem('posts', $serie[0]['id']) === null && socItem('posts', $serie[2]['id']) === null);
 foreach ([$ps, $pps] as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 sfReglesPut($regAvant); socSettingPut('instagram_unique', $igUniqueAvant, false);
+unset($_COOKIE[SF_COOKIE]);
+
+echo "Trooper, le community manager, dans « Créer un post » : propositions, textes, lien partagé, publication\n";
+// 04/12/2026, Sam : « Trooper par défaut, sources gammes, périodes, promotions… tous les visuels des gabarits acceptés, affiche A4
+// en sortie possible, les posts peuvent être différents » ; puis « pouvoir lui partager des liens Instagram ou Facebook ».
+$regT = sfRegles(); $igT = socSetting('instagram_unique'); $cleT = socSetting('anthropic_api_key'); $iaModT = socSetting('ia_modele');
+$promosT = socSetting('tfb_cache_promos'); $appIdT = socSetting('meta_app_id'); $appSecT = socSetting('meta_app_secret');
+$tfbT = Tfb::$transport; $iaT = SocIa::$transport; $metaT = Meta::$transport;
+$langsT = socShop('4')['langs'] ?? ['fr'];
+socShopPut('4', ['langs' => ['nl', 'fr']]);
+socSettingPut('instagram_unique', false, false);
+sfReglesPut(array_merge($regT, ['actif' => true, 'quotaSemaine' => 50, 'horizonJours' => 60, 'validation' => 'modele', 'jours' => [0, 1, 2, 3, 4, 5, 6], 'heureMin' => '07:00', 'heureMax' => '20:00', 'fb' => true, 'ig' => true, 'story' => true, 'recurrenceMax' => 8]));
+socSettingPut('anthropic_api_key', null, true);
+foreach (['tfb_cache_catalogue_4', 'trooper_propositions_4', 'trooper_liens_4'] as $k) { socSettingPut($k, null, false); }
+sfSessionOuvrir(['4'], 'Test Trooper', 'code');
+$jT = static fn (int $n) => date('Y-m-d', strtotime(($n >= 0 ? '+' : '') . $n . ' days'));
+$mdT = static fn (string $d) => (int) date('n', strtotime($d)) * 100 + (int) date('j', strtotime($d));
+$moisT = date('Y-m', strtotime('first day of last month'));
+// TF Buddy simulé pour Trooper : les périodes de vente des produits, la caisse du mois dernier ; le reste comme avant.
+$tfbTr = [];
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use ($tfbT, $mdT, $jT, &$tfbTr): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if ($p === '/api/v1/shops/4/products/available' && str_contains($url, 'include=availability_periods')) {
+        $tfbTr[] = $url;
+        $per = static fn (int $id, string $nom, string $du, string $au, array $x = []) => $x + ['id' => $id, 'name' => $nom, 'description' => '', 'is_recurring' => true,
+            'is_active' => 1, 'webshop_active' => 1, 'from_md' => $mdT($du), 'to_md' => $mdT($au)];
+        return [200, json_encode([['id' => 1, 'name' => 'Brioche croustillante', 'is_active' => 1, 'category_name' => 'Viennoiseries', 'portion_price' => '4.20', 'availability_periods' => [
+            $per(8, '🎄 Noël & Nouvel An', $jT(-20), $jT(5), ['description' => 'Bûches et galettes']),
+            $per(14, 'Standard', date('Y') . '-01-01', date('Y') . '-12-31'),
+            $per(5, 'test', $jT(-1), $jT(3)),
+            $per(9, 'Pâques', $jT(40), $jT(60)),
+            $per(10, 'Hors webshop', $jT(-1), $jT(3), ['webshop_active' => 0])]],
+            ['id' => 404, 'name' => 'Pas chez Halle', 'is_active' => 1, 'availability_periods' => [$per(11, 'Ailleurs', $jT(-1), $jT(3))]]])];
+    }
+    if ($p === '/api/v1/shops/4/statistics/sales/product-category-groups') {
+        $tfbTr[] = $url;
+        return [200, json_encode([
+            ['product_id' => 1, 'product_name' => 'Brioche croustillante', 'group_name' => 'Viennoiseries', 'product_portion_id' => null, 'sold_qty' => '1500.000'],
+            ['product_id' => 1, 'product_name' => 'Brioche croustillante', 'group_name' => 'Viennoiseries', 'product_portion_id' => null, 'sold_qty' => '293'],
+            ['product_id' => 77, 'product_name' => 'Tarte aux pommes', 'group_name' => 'Tartes', 'product_portion_id' => 5, 'sold_qty' => '9000'],
+            ['product_id' => 78, 'product_name' => 'Pain gris', 'group_name' => 'Pains', 'product_portion_id' => null, 'sold_qty' => '400']])];
+    }
+    if ($p === '/api/v1/shops/4/statistics/sales/kpis') { return [200, json_encode(['tickets' => 5890])]; }
+    return $tfbT($m, $url, $h, $body);
+};
+socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [
+    ['id' => 901, 'type' => 'BUY_X_GET_Y', 'nom' => '2 brioches + 1', 'libelle' => '2 brioches achetées, la 3e offerte', 'court' => '2+1', 'du' => $jT(0), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    ['id' => 902, 'type' => 'BUY_X_GET_Y', 'nom' => 'Wavre seule', 'libelle' => 'x', 'court' => 'x', 'du' => null, 'au' => null, 'tous' => false, 'shops' => [5], 'produits' => [1], 'categories' => []],
+    ['id' => 903, 'type' => 'BUY_X_GET_Y', 'nom' => 'Trop loin', 'libelle' => 'x', 'court' => 'x', 'du' => $jT(30), 'au' => $jT(40), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []]]], false);
+
+[$code, $tp] = $fr('GET', '/franchise/trooper');
+$ids = array_column($tp['propositions'] ?? [], 'id');
+$parId = array_column($tp['propositions'] ?? [], null, 'id');
+check('propositions : la gamme qui finit dans 5 jours d’abord, la promotion du réseau valable chez Halle, la caisse du mois dernier', $code === 200
+    && ($ids[0] ?? '') === 'g-8' && in_array('pr-901', $ids, true) && in_array('ch-' . $moisT, $ids, true), json_encode($ids));
+check('propositions : ni la gamme de toute l’année, ni « test », ni une période fermée au webshop ou trop lointaine, ni une promotion d’une autre boutique ou trop lointaine',
+    !array_intersect($ids, ['g-14', 'g-5', 'g-9', 'g-10', 'g-11', 'pr-902', 'pr-903']) && !array_filter($tp['propositions'], static fn ($x) => isset($x['score'])), json_encode($ids));
+$g8 = $parId['g-8'] ?? [];
+check('gamme : son nom sans émoji, sa raison (plus que 6 jours), les produits de la boutique (photo, prix)', ($g8['titre'] ?? '') === 'Noël & Nouvel An'
+    && str_contains((string) ($g8['pourquoi'] ?? ''), 'plus que 6 jours') && ($g8['au'] ?? '') === $jT(5) && ($g8['produits'][0]['id'] ?? '') === 'p1'
+    && ($g8['produits'][0]['prix'] ?? '') === '4,20' && count($g8['produits']) === 1, json_encode($g8));
+$pr = $parId['pr-901'] ?? [];
+check('promotion : son libellé, ses dates, la mention ajoutée au post (fr et nl)', ($pr['offre']['id'] ?? 0) === 901 && str_contains((string) ($pr['offre']['mention'] ?? ''), 'toutes les boutiques')
+    && str_contains((string) ($pr['offre']['mentionNl'] ?? ''), 'alle winkels') && ($pr['produits'][0]['id'] ?? '') === 'p1', json_encode($pr));
+$ch = $parId['ch-' . $moisT] ?? [];
+check('caisse : les pièces vendues le mois dernier (sans les portions), la moyenne par jour, les passages en caisse', ($ch['chiffre']['lignes'][0]['valeur'] ?? 0) === 1793
+    && ($ch['chiffre']['lignes'][0]['nom'] ?? '') === 'Brioche croustillante' && ($ch['chiffre']['lignes'][1]['nom'] ?? '') === 'Pain gris' && count($ch['chiffre']['lignes'] ?? []) === 2
+    && ($ch['chiffre']['lignes'][0]['parJour'] ?? 0) === (int) round(1793 / (int) date('t', strtotime($moisT . '-01'))) && ($ch['chiffre']['tickets'] ?? 0) === 5890
+    && str_contains((string) ($ch['pourquoi'] ?? ''), '1 793'), json_encode($ch));
+check('ce que Trooper a lu : gammes, promotions, opérations, caisse, calendrier', array_column($tp['sources'] ?? [], 'nom') === ['Vos gammes en vente', 'Promotions du réseau', 'Opérations du réseau', 'Votre caisse', 'Votre calendrier']
+    && $tp['ia'] === false, json_encode($tp['sources'] ?? null));
+$nTfb = count($tfbTr);
+$fr('GET', '/franchise/trooper');
+$gardees = count($tfbTr) === $nTfb;
+$fr('GET', '/franchise/trooper', [], ['relire' => '1']);
+check('propositions gardées dans la journée ; « Relire » relit TF Buddy', $gardees && count($tfbTr) > $nTfb);
+
+// Les textes sans IA : écrits depuis les faits, dans les langues de la Page (nl d'abord), un par date d'une série.
+[$code, $tx] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'produit-4x5']);
+$tous = json_encode($tx['textes'] ?? []);
+check('textes sans IA : trois par langue de la Page, ceux du visuel (nl puis fr), sans lien ni hashtag', $code === 200 && $tx['ia'] === false
+    && count($tx['textes']['nl'] ?? []) === 3 && count($tx['textes']['fr'] ?? []) === 3 && array_keys($tx['visuel']) === ['nl', 'fr'] && $tx['serie'] === null
+    && str_contains($tx['textes']['fr'][0], 'Brioche croustillante à 4,20 € chez L’Atelier By Halle') && !preg_match('#https?://|www\.|\#\w#', $tous), json_encode($tx));
+[$code, $tx] = $fr('POST', '/franchise/trooper/textes', ['id' => 'ch-' . $moisT, 'n' => 3, 'dates' => [$jT(3), $jT(10), $jT(17)]]);
+check('chiffre : le nombre écrit à la belge (1 793 / 1.793), en grand sur le visuel ; série : un texte par date', $code === 200
+    && str_contains($tx['textes']['fr'][0], '1 793') && str_contains($tx['textes']['nl'][0], '1.793') && ($tx['visuel']['fr']['grand'] ?? '') === '1 793'
+    && count($tx['serie']['nl'] ?? []) === 3 && count(array_unique($tx['serie']['fr'])) === 3, json_encode($tx));
+// 04/12/2026, Sam : « il peut y avoir un visuel par post » ; « s'il demande 3 posts, l'assistant doit créer 3 posts différents ».
+$lignesCh = array_column($ch['chiffre']['lignes'] ?? [], 'nom');
+check('série : un post différent à chaque date, le visuel de chacun (la ligne de la caisse mise en avant tourne), ses produits', count($tx['serieVisuel']['fr'] ?? []) === 3
+    && count($tx['serieVisuel']['nl'] ?? []) === 3 && count($tx['serieProduits'] ?? []) === 3 && ($tx['serieVisuel']['fr'][0]['grand'] ?? '') === '1 793'
+    && count($lignesCh) >= 2 && count(array_unique(array_column($tx['serieVisuel']['fr'], 'titre'))) === min(3, count($lignesCh))
+    && str_contains($tx['serie']['fr'][1], $lignesCh[1]), json_encode([$tx['serieVisuel'] ?? null, $tx['serie'] ?? null, $lignesCh]));
+[$c1, $e1] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-999']);
+[$c2, $e2] = $fr('POST', '/franchise/trooper/textes', ['id' => 'autre-annonce']);
+[$c3, $e3] = $fr('POST', '/franchise/trooper/textes', ['id' => 'autre-annonce', 'phrase' => 'Dégustation samedi, voir www.exemple.be']);
+[$c4, $tx4] = $fr('POST', '/franchise/trooper/textes', ['id' => 'autre-annonce', 'phrase' => 'Dégustation de bûches samedi à 11:00']);
+check('proposition inconnue : 404 ; une annonce sans phrase ou avec un lien : 422 ; une annonce : ses textes', $c1 === 404 && $c2 === 422 && $c3 === 422
+    && str_contains((string) $e3['error'], 'Pas de lien') && $c4 === 200 && str_contains($tx4['textes']['fr'][0], 'Dégustation de bûches samedi à 11:00 chez L’Atelier By Halle'), json_encode([$e1, $e2, $tx4]));
+
+// Avec l'IA (simulée) : ses textes, nettoyés (un lien glissé est retiré), complétés par les textes simples s'il en manque.
+socSettingPut('anthropic_api_key', 'sk-test-trooper', true); socSettingPut('ia_modele', 'claude-opus-9', false);
+$iaTr = [];
+SocIa::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$iaTr): array {
+    $req = $body !== null ? (array) json_decode($body, true) : [];
+    $iaTr[] = $req;
+    $props = $req['output_config']['format']['schema']['properties'] ?? [];
+    if (isset($props['sujet'])) {
+        $j = ['sujet' => 'brioche du dimanche', 'ton' => 'chaleureux', 'miseEnPage' => 'photo seule, texte court', 'idee' => 'Montrer votre brioche croustillante au réveil'];
+    } else {
+        $v = ['surtitre' => 'Fait maison', 'titre' => 'BRIOCHE', 'quand' => 'Ce week-end', 'grand' => '4,20 €', 'phrase' => 'Dorée au beurre', 'encadre' => 'En boutique', 'fin' => 'À bientôt'];
+        $j = ['variantes' => ['nl' => ['Onze brioche wacht op u in Halle.', 'Krokant en zacht.', 'Tot zondag!'], 'fr' => ['Notre brioche vous attend à Halle, infos sur www.exemple.be', 'Croustillante et tendre.', 'À dimanche !']],
+            'serie' => ['nl' => ['Week 1 in Halle.'], 'fr' => ['Semaine 1 à Halle.']], 'visuel' => ['nl' => $v, 'fr' => $v],
+            'serieVisuel' => ['nl' => [['titre' => 'WEEK 1'] + $v], 'fr' => [['titre' => 'SEMAINE 1'] + $v]]];
+    }
+    return [200, json_encode(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode($j)]]])];
+};
+[$code, $tx] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'n' => 2, 'dates' => [$jT(3), $jT(10)]]);
+$demande = (string) ($iaTr[0]['messages'][0]['content'] ?? '');
+check('avec l’IA : ses trois textes par langue (le lien glissé retiré), la série complétée, les faits transmis viennent de TF Buddy', $code === 200 && $tx['ia'] === true
+    && $tx['textes']['fr'][0] === 'Notre brioche vous attend à Halle, infos sur' && count($tx['serie']['fr']) === 2 && $tx['serie']['fr'][0] === 'Semaine 1 à Halle.'
+    && ($tx['visuel']['nl']['grand'] ?? '') === '4,20 €' && str_contains($demande, 'Brioche croustillante') && str_contains($demande, '4,20'), json_encode([$tx, $demande]));
+check('avec l’IA : le visuel de chaque date demandé (le produit mis en avant à chaque date), complété par les textes simples s’il en manque',
+    in_array('serieVisuel', $iaTr[0]['output_config']['format']['schema']['required'] ?? [], true) && str_contains($demande, 'Un post différent à chaque date')
+    && ($tx['serieVisuel']['fr'][0]['titre'] ?? '') === 'SEMAINE 1' && ($tx['serieVisuel']['nl'][0]['titre'] ?? '') === 'WEEK 1' && count($tx['serieVisuel']['fr']) === 2
+    && ($tx['serieVisuel']['fr'][1]['titre'] ?? '') !== '' && ($tx['serieProduits'][1][0] ?? '') === 'p1', json_encode([$tx['serieVisuel'] ?? null, $tx['serieProduits'] ?? null]));
+$iaTr = [];
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'carrousel']);
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'bilan:duo-produit']);
+$fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'bilan:inconnu']);
+$vus = array_map(static fn ($r) => preg_match('/Visuel choisi : ([^\n]+)\./u', (string) ($r['messages'][0]['content'] ?? ''), $m) ? $m[1] : '', $iaTr);
+check('avec l’IA : le visuel choisi lui est dit (un carrousel, un gabarit du carrousel bilan ; un nom inconnu, rien)', $vus === ['carrousel', 'bilan:duo-produit', ''], json_encode($vus));
+
+// Un lien Instagram ou Facebook partagé : lu (oEmbed de Meta, sinon balises og:), analysé, une proposition « à sa manière ».
+socSettingPut('meta_app_id', '4242', false); socSettingPut('meta_app_secret', 'secret-app', true);
+$oembed = [];
+Meta::$transport = static function (string $m, string $url, array $p) use ($metaT, &$oembed): array {
+    if (str_contains($url, '/instagram_oembed')) {
+        $oembed[] = $p;
+        return [200, ['author_name' => 'boulangeriex', 'thumbnail_url' => 'https://scontent.cdninstagram.com/b.jpg',
+            'html' => '<blockquote><p>Notre brioche croustillante du dimanche, dorée au beurre</p><p>A post shared by Boulangerie X (@boulangeriex)</p></blockquote>']];
+    }
+    if (str_contains($url, '/oembed_')) { return [400, ['error' => ['code' => 100, 'message' => 'Unsupported']]]; }
+    return $metaT($m, $url, $p);
+};
+$webTr = [];
+SocTrWeb::$transport = static function (string $url) use (&$webTr): array {
+    $webTr[] = $url;
+    if ($url === 'https://m.facebook.com/boulangeriex/posts/123?story_fbid=9') { return [302, '', '/boulangeriex/posts/pfbid02']; }
+    if ($url === 'https://m.facebook.com/boulangeriex/posts/pfbid02') {
+        return [200, '<html><head><meta property="og:title" content="Boulangerie X sur Facebook"><meta property="og:description" content="Nos galettes des rois arrivent samedi !">'
+            . '<meta property="og:image" content="https://scontent.xx.fbcdn.net/g.jpg"></head></html>', null];
+    }
+    if (str_contains($url, '/prive')) { return [302, '', 'https://evil.example/login']; }
+    return [404, '', null];
+};
+[$c0, $e0] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://www.exemple.com/p/ABC/']);
+[$code, $li] = $fr('POST', '/franchise/trooper/lien', ['url' => 'instagram.com/p/ABC123/?igsh=xyz']);
+check('lien : hors Instagram et Facebook refusé (422) ; Instagram lu par l’oEmbed de Meta (jeton de l’application), sans la formule d’intégration', $c0 === 422
+    && str_contains((string) $e0['error'], 'pas un lien Instagram') && $code === 200 && $li['lien']['url'] === 'https://instagram.com/p/ABC123/' && $li['lien']['genre'] === 'post'
+    && $li['lien']['lu'] === 'oembed' && $li['lien']['auteur'] === 'boulangeriex' && str_contains($li['lien']['texte'], 'Notre brioche croustillante') && !str_contains($li['lien']['texte'], 'A post shared')
+    && ($oembed[0]['access_token'] ?? '') === '4242|secret-app' && $webTr === [], json_encode([$e0, $li, $oembed]));
+check('lien : analysé (sujet, ton, mise en page, idée) ; la proposition reprend l’idée et les produits de la boutique cités, jamais le texte', ($li['analyse']['sujet'] ?? '') === 'brioche du dimanche'
+    && str_starts_with((string) ($li['proposition']['id'] ?? ''), 'l-') && $li['proposition']['type'] === 'lien' && $li['proposition']['titre'] === 'Brioche du dimanche'
+    && ($li['proposition']['produits'][0]['id'] ?? '') === 'p1' && !isset($li['proposition']['le']), json_encode($li['proposition'] ?? null));
+[$code, $txl] = $fr('POST', '/franchise/trooper/textes', ['id' => $li['proposition']['id']]);
+check('lien : Trooper écrit à partir de la proposition gardée (7 jours)', $code === 200 && ($txl['proposition']['type'] ?? '') === 'lien', json_encode($txl));
+socSettingPut('anthropic_api_key', null, true);
+[$code, $lf] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://m.facebook.com/boulangeriex/posts/123?ref=share&story_fbid=9']);
+check('lien Facebook : paramètres de suivi retirés ; oEmbed refusé, les balises og: lues (une redirection sur Facebook suivie) ; sans IA, lu mais pas analysé', $code === 200
+    && $lf['lien']['url'] === 'https://m.facebook.com/boulangeriex/posts/123?story_fbid=9' && $lf['lien']['lu'] === 'og' && $lf['lien']['texte'] === 'Nos galettes des rois arrivent samedi !'
+    && $lf['lien']['image'] === 'https://scontent.xx.fbcdn.net/g.jpg' && $lf['analyse'] === null && str_contains((string) $lf['erreur'], 'non configurée'), json_encode($lf));
+[$c5, $e5] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://www.facebook.com/prive']);
+[$c6, $l6] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://www.facebook.com/prive', 'note' => 'J’aime leur vitrine de Noël']);
+check('lien illisible (redirection hors Facebook) : 502 et quoi faire ; avec ce que la boutique en dit, Trooper s’en sert', $c5 === 502 && str_contains((string) $e5['error'], 'dites en une phrase')
+    && !in_array('https://evil.example/login', $webTr, true) && $c6 === 200 && $l6['lien']['lu'] === 'rien' && $l6['proposition']['note'] === 'J’aime leur vitrine de Noël', json_encode([$e5, $l6]));
+unset($_SERVER['HTTP_X_SERVICE_TOKEN'], $_SERVER['HTTP_X_TROOPER_JETON']);
+[$c7] = $fr('GET', '/integration/liens', [], ['url' => 'https://instagram.com/p/ABC123/']);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$c8, $l8] = $fr('GET', '/integration/liens', [], ['url' => 'https://instagram.com/p/ABC123/']);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+check('Troop lit un lien par /integration/liens : sans jeton 401 ; au jeton de service, le lien lu', $c7 === 401 && $c8 === 200 && ($l8['lien']['auteur'] ?? '') === 'boulangeriex', json_encode($l8));
+
+// Publier avec Trooper : le modèle « Avec Trooper », toutes les règles de l'espace, un texte par langue, un par date d'une série.
+$baseT = ['template' => 'fp-trooper', 'product' => 'p1', 'fb' => true, 'ig' => false, 'date' => $jT(3), 'time' => '10:00', 'visual' => $visCarre,
+    'texte' => 'Notre brioche croustillante vous attend à Halle.', 'texteNl' => 'Onze krokante brioche wacht op u in Halle.', 'titre' => 'Brioche', 'postType' => 'Produit',
+    'trooper' => ['proposition' => 'pr-901', 'type' => 'promotion', 'gabarit' => 'reseau:abricot<script>']];
+$refusT = static function (array $patch, string $attendu) use ($fr, $baseT): bool {
+    [$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, $patch));
+    return $code === 422 && str_contains((string) ($b['error'] ?? ''), $attendu);
+};
+check('Trooper : le texte dans chaque langue de la Page, sans lien, @ ni hashtag, 700 caractères au plus ; un produit du catalogue',
+    $refusT(['texte' => ''], 'Écrivez le texte en français') && $refusT(['texteNl' => ' '], 'en néerlandais') && $refusT(['texte' => 'Voir #brioche'], 'Pas de lien')
+    && $refusT(['texteNl' => str_repeat('a', 701)], 'au plus 700') && $refusT(['product' => 'p999'], 'plus dans votre catalogue') && $refusT(['time' => '22:00'], 'entre 07:00 et 20:00'));
+[$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, ['offre' => ['genre' => 'promotion', 'id' => 901, 'nom' => '2 brioches + 1']]));
+$pt = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('Trooper : programmé (sans validation), ses textes et la mention de la promotion du réseau, son titre, son visuel, d’où il vient', $code === 200 && $pt['status'] === 'Programmé'
+    && str_starts_with($pt['text'], 'Notre brioche croustillante vous attend à Halle.') && str_contains($pt['text'], 'Offre valable') && str_contains($pt['textNl'], 'Aanbod geldig')
+    && $pt['title'] === 'Brioche' && $pt['type'] === 'Produit' && ($pt['media'][0]['name'] ?? '') === 'Visuel de Trooper' && str_starts_with((string) $pt['img'], 'uploads/')
+    && $pt['trooper'] === ['proposition' => 'pr-901', 'type' => 'promotion', 'gabarit' => 'reseau:abricotscript'] && ($pt['promo']['label'] ?? '') === '2+1', json_encode([$code, $b, $pt]));
+$textesSerie = [['texte' => 'Semaine 1 à Halle.', 'texteNl' => 'Week 1 in Halle.'], ['texte' => 'Semaine 2 à Halle.', 'texteNl' => 'Week 2 in Halle.'], ['texte' => 'Semaine 3 à Halle.', 'texteNl' => 'Week 3 in Halle.']];
+check('Trooper : une série attend un texte par date', $refusT(['time' => '12:00', 'recurrence' => ['freq' => 'semaine', 'n' => 3], 'textes' => array_slice($textesSerie, 0, 2)], 'Un texte par date de la série : 3 attendus'));
+[$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '12:00', 'recurrence' => ['freq' => 'semaine', 'n' => 3], 'textes' => $textesSerie]));
+$serieT = array_values(array_filter(socItems('posts'), static fn ($x) => ($x['serie']['id'] ?? '') !== '' && ($x['serie']['id'] ?? '') === ($b['post']['serie']['id'] ?? '-')));
+usort($serieT, static fn ($a, $c) => strcmp($a['date'], $c['date']));
+check('Trooper : une série où chaque date a son texte (fr et nl)', $code === 200 && count($serieT) === 3 && array_column($serieT, 'date') === [$jT(3), $jT(10), $jT(17)]
+    && array_column($serieT, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'] && array_column($serieT, 'textNl') === ['Week 1 in Halle.', 'Week 2 in Halle.', 'Week 3 in Halle.'],
+    json_encode([$code, $b, array_column($serieT, 'text')]));
+$visT = [$png(108, 108), $png(110, 110), $png(112, 112)]; $stoT = [$png(108, 192), $png(110, 196), $png(112, 200)];
+$serieAvec = static fn (array $patch) => array_merge($baseT, ['time' => '13:00', 'recurrence' => ['freq' => 'semaine', 'n' => 3], 'textes' => $textesSerie], $patch);
+check('Trooper : une série attend un visuel, une story, un produit (ou aucun) par date ; un produit hors catalogue, ou un autre que celui de la promotion, refusé',
+    $refusT($serieAvec(['visuels' => array_slice($visT, 0, 2)]), 'Un visuel par date de la série : 3 attendus')
+    && $refusT($serieAvec(['visuels' => [$visT[0], 'data:text/html;base64,PGI+', $visT[2]]]), 'Un visuel de la série n’a pas pu')
+    && $refusT($serieAvec(['format' => 'post_story', 'visualStory' => $stoT[0], 'visuels' => $visT, 'visuelsStory' => [$stoT[0], $visT[1], $stoT[2]]]), 'Une story de la série n’a pas pu')
+    && $refusT($serieAvec(['produitsSerie' => ['p1', 'p999', '']]), 'Un produit de la série n’est plus dans votre catalogue')
+    && $refusT($serieAvec(['produitsSerie' => ['p1', '']]), 'Un produit (ou aucun) par date de la série : 3 attendus')
+    && $refusT($serieAvec(['offre' => ['genre' => 'promotion', 'id' => 901], 'produitsSerie' => ['p1', '', 'p1']]), 'Une promotion porte sur son produit')
+    && $refusT(['visuels' => [$visT[0]]], 'Un visuel par date de la série : 1 attendus'));
+$textesTitres = array_map(static fn ($x, $i) => $x + ['titre' => $i === 1 ? 'Brioche · sans produit' : ''], $textesSerie, array_keys($textesSerie));
+[$code, $b] = $fr('POST', '/franchise/posts', $serieAvec(['format' => 'post_story', 'visualStory' => $stoT[0], 'textes' => $textesTitres,
+    'visuels' => $visT, 'visuelsStory' => $stoT, 'produitsSerie' => ['p1', '', 'p1'], 'link' => 'produit']));
+$serieV = array_values(array_filter(socItems('posts'), static fn ($x) => ($x['serie']['id'] ?? '') !== '' && ($x['serie']['id'] ?? '') === ($b['post']['serie']['id'] ?? '-')));
+usort($serieV, static fn ($a, $c) => strcmp($a['date'], $c['date']));
+check('Trooper : trois posts différents (texte, titre, visuel, story, produit et son lien), chacun le sien', $code === 200 && count($serieV) === 3
+    && count(array_unique(array_column($serieV, 'img'))) === 3 && count(array_unique(array_column($serieV, 'storyImg'))) === 3
+    && array_map(static fn ($x) => $x['media'][0]['src'] ?? '', $serieV) === array_column($serieV, 'img') && ($serieV[1]['media'][0]['name'] ?? '') === 'Visuel de Trooper'
+    && array_column($serieV, 'product') === ['p1', null, 'p1'] && array_key_exists('product', $serieV[1]['fields'] ?? []) && $serieV[1]['fields']['product'] === null && ($serieV[1]['link'] ?? 'x') === '{webshop}'
+    && array_column($serieV, 'title') === ['Brioche', 'Brioche · sans produit', 'Brioche'] && array_column($serieV, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'],
+    json_encode([$code, $b, array_map(static fn ($x) => array_intersect_key($x, array_flip(['img', 'storyImg', 'product', 'link', 'title'])), $serieV)]));
+// Le carrousel (le format de « HALLE OP REPEAT », DESIGN_SYSTEM §14) : de 2 à 10 images dans un seul post, le même à chaque date.
+$carT = [$png(108, 135), $png(110, 137), $png(112, 140)];
+check('Trooper : un carrousel compte de 2 à 10 images, part en post, est le même à chaque date ; une image illisible, refusé',
+    $refusT(['carrousel' => [$carT[0]]], 'de 2 à 10 images') && $refusT(['carrousel' => array_fill(0, 11, $carT[0])], 'de 2 à 10 images')
+    && $refusT(['carrousel' => $carT, 'format' => 'post_story', 'visualStory' => $stoT[0]], 'part en post, sans story')
+    && $refusT(['carrousel' => [$carT[0], 'data:text/html;base64,PGI+']], 'Une image du carrousel')
+    && $refusT($serieAvec(['carrousel' => $carT, 'visuels' => $visT]), 'le même à chaque date'));
+[$code, $b] = $fr('POST', '/franchise/posts', array_merge($baseT, ['time' => '14:00', 'carrousel' => $carT, 'trooper' => ['proposition' => 'pr-901', 'type' => 'chiffre', 'gabarit' => 'carrousel']]));
+$pc = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('Trooper : un carrousel de 3 images, dans l’ordre, la première en visuel du post', $code === 200 && count($pc['media'] ?? []) === 3
+    && array_column($pc['media'], 'name') === ['Carrousel de Trooper 1/3', 'Carrousel de Trooper 2/3', 'Carrousel de Trooper 3/3']
+    && count(array_unique(array_column($pc['media'], 'src'))) === 3 && $pc['img'] === $pc['media'][0]['src'] && str_starts_with((string) $pc['img'], 'uploads/')
+    && ($pc['trooper']['gabarit'] ?? '') === 'carrousel', json_encode([$code, $b, $pc['media'] ?? null]));
+[$code, $b] = $fr('POST', '/franchise/posts', $serieAvec(['time' => '15:00', 'carrousel' => $carT]));
+$serieC = array_values(array_filter(socItems('posts'), static fn ($x) => ($x['serie']['id'] ?? '') !== '' && ($x['serie']['id'] ?? '') === ($b['post']['serie']['id'] ?? '-')));
+usort($serieC, static fn ($a, $c) => strcmp($a['date'], $c['date']));
+check('Trooper : une série en carrousel, le même carrousel à chaque date, un texte par date', $code === 200 && count($serieC) === 3
+    && array_map(static fn ($x) => count($x['media'] ?? []), $serieC) === [3, 3, 3] && count(array_unique(array_map(static fn ($x) => json_encode(array_column($x['media'], 'src')), $serieC))) === 1
+    && array_column($serieC, 'text') === ['Semaine 1 à Halle.', 'Semaine 2 à Halle.', 'Semaine 3 à Halle.'], json_encode([$code, $b, array_column($serieC, 'media')]));
+[, $kitT] = socRoute('GET', '/kit');
+check('le kit du mois ne propose pas le modèle de Trooper', !in_array('fp-trooper', array_column($kitT['modeles'] ?? [], 'id'), true) && count($kitT['modeles'] ?? []) >= 1);
+$tplT = socItem('ftemplates', 'fp-trooper');
+socItemPut('ftemplates', array_merge($tplT, ['active' => false]));
+[$c9] = $fr('GET', '/franchise/trooper');
+check('Trooper fermé par le réseau : ses routes répondent 403, son modèle n’est plus ouvert', $c9 === 403 && $refusT(['time' => '15:00'], 'pas (ou plus) ouvert'));
+socItemPut('ftemplates', $tplT);
+foreach (array_merge([$pt, $pc], $serieT, $serieV, $serieC) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
+Tfb::$transport = $tfbT; SocIa::$transport = $iaT; Meta::$transport = $metaT; SocTrWeb::$transport = null;
+sfReglesPut($regT); socSettingPut('instagram_unique', $igT, false); socShopPut('4', ['langs' => $langsT]);
+socSettingPut('anthropic_api_key', $cleT, true); socSettingPut('ia_modele', $iaModT, false); socSettingPut('tfb_cache_promos', $promosT, false);
+socSettingPut('meta_app_id', $appIdT, false); socSettingPut('meta_app_secret', $appSecT, true);
+foreach (['tfb_cache_catalogue_4', 'trooper_propositions_4', 'trooper_liens_4'] as $k) { socSettingPut($k, null, false); }
 unset($_COOKIE[SF_COOKIE]);
 
 echo "Google : connexion, comptes trouvés, rattachement par boutique\n";
@@ -3663,7 +3925,8 @@ foreach (['http://cdn.example/a.png', 'https://127.0.0.1/a.png', 'https://10.1.2
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
 [$code, $b] = $fr('GET', '/integration/modeles');
 $mods = array_column($b['modeles'] ?? [], null, 'id');
-check('Troop : les modèles ouverts, et ce que chacun demande (un modèle fait d’un post du réseau : sa phrase seulement)', $code === 200 && count($mods) === count(sfModeles(true))
+check('Troop : les modèles ouverts (sauf celui de Trooper), et ce que chacun demande (un modèle fait d’un post du réseau : sa phrase seulement)', $code === 200
+    && count($mods) === count(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']))) && !isset($mods['fp-trooper'])
     && ($mods['ftfixe']['champs'] ?? null) === ['pages', 'phrase'] && str_contains((string) ($mods['ftfixe']['visuel'] ?? ''), 'réseau') && $mods['fp-remise']['champs'] === ['pages', 'produit', 'remise', 'du', 'au', 'photo']
     && $mods['fp-remise']['remise'] === ['min' => 10, 'max' => 30] && $mods['fp-offre']['offres'] === ['4+1', '2+1', '1 acheté = 1 offert'] && $mods['fp-evenement']['phrase'] === 90
     && $mods['fp-remise']['periode'] === ['dureeMaxJours' => 14] && str_starts_with($mods['fp-vitrine']['photo'], 'obligatoire'), json_encode($mods['fp-remise'] ?? $b));

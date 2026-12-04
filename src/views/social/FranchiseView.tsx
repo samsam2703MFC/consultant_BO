@@ -65,6 +65,8 @@ interface Modele {
   visual?: { style?: string; eyebrow?: string; eyebrowNl?: string; media?: { kind?: string; src: string }[] }
   campaign?: string | null
   link?: string
+  /** Le modèle de Trooper (« Avec Trooper », api/social/src/trooper.php). */
+  trooper?: boolean
 }
 interface Exemple {
   product: Produit | null
@@ -129,6 +131,7 @@ function controle(tpl: Modele, f: Exemple, lang: string) {
 function resume(tpl: Modele): string {
   const p = tpl.promo ?? { kind: 'aucune' }
   const out: string[] = []
+  if (tpl.trooper) return 'Trooper propose posts, visuels et textes · la boutique choisit'
   // Modèle créé depuis un post du réseau : visuel et texte figés, seule la date (et une phrase, si ouverte) change.
   if (tpl.visual?.style === 'fixe') return ['visuel du réseau', +(tpl.free ?? 0) > 0 ? `phrase de ${tpl.free} car. max` : 'date et heure seulement'].join(' · ')
   if (tpl.product === 'choix') out.push('produit de son catalogue')
@@ -349,7 +352,8 @@ export default function FranchiseView() {
     const errs: string[] = []
     const remiseMax = num('remiseMax') || 90
     if (!String(e.name || '').trim()) errs.push('Nommez le modèle.')
-    if (!String(e.text || '').trim()) errs.push('Le texte FR est obligatoire.')
+    // Le modèle de Trooper (api/social/src/trooper.php) n'a pas de texte figé : Trooper écrit, la boutique choisit.
+    if (!e.trooper && !String(e.text || '').trim()) errs.push('Le texte FR est obligatoire.')
     if (e.product === 'choix' && !/\{produit\}/.test(`${e.text ?? ''}${e.title ?? ''}`)) errs.push('Le modèle ouvre un produit : utilisez {produit} dans le titre ou le texte.')
     if (+(e.free ?? 0) > 0 && !/\{libre\}/.test(e.text ?? '')) errs.push('Le modèle ouvre une phrase libre : placez {libre} dans le texte.')
     if (e.period && !/\{du\}/.test(e.text ?? '')) errs.push('Le modèle a une période : placez {du} et {au} dans le texte.')
@@ -804,6 +808,86 @@ export default function FranchiseView() {
 }
 
 /** L'éditeur d'un modèle et son aperçu (« Ce que la boutique obtient »). */
+/**
+ * Le modèle « Avec Trooper » (04/12/2026) : pas de texte figé ni de visuel figé, Trooper les propose dans « Créer un post »
+ * de la boutique. Le franchiseur l'ouvre ou le ferme, le met à valider, choisit ses canaux et le lien proposé.
+ */
+function EditeurTrooper({
+  e,
+  E,
+  liens,
+  valLocked,
+  valNote,
+  err,
+  onSave,
+  existe,
+}: {
+  e: Modele
+  E: (p: Partial<Modele>) => void
+  liens: [string, string][]
+  valLocked: boolean
+  valNote: string
+  err: string
+  onSave: () => void
+  existe: boolean
+}) {
+  return (
+    <div className="franchise__editeur">
+      <div className="franchise__form">
+        <label className="franchise__champ">
+          Nom du modèle
+          <input type="text" value={e.name} onChange={(ev) => E({ name: ev.target.value })} />
+        </label>
+        <label className="franchise__champ">
+          Description (vue par la boutique)
+          <input type="text" value={e.description ?? ''} onChange={(ev) => E({ description: ev.target.value })} />
+        </label>
+        <label className="franchise__champ">
+          Lien proposé à la boutique
+          <select value={e.link ?? ''} onChange={(ev) => E({ link: ev.target.value })}>
+            {liens.map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="franchise__cases franchise__cases--ligne">
+          <label className="franchise__case">
+            <input type="checkbox" checked={!!e.active} onChange={() => E({ active: !e.active })} />
+            Ouvert aux boutiques
+          </label>
+          <label className="franchise__case">
+            <input type="checkbox" checked={!!e.validation} disabled={valLocked} onChange={() => !valLocked && E({ validation: !e.validation })} />
+            À valider par le franchiseur
+          </label>
+          <label className="franchise__case">
+            <input type="checkbox" checked={!!e.fb} onChange={() => E({ fb: !e.fb })} />
+            Facebook
+          </label>
+          <label className="franchise__case">
+            <input type="checkbox" checked={!!e.ig} onChange={() => E({ ig: !e.ig })} />
+            Instagram
+          </label>
+        </div>
+        <span className="muted franchise__aide">{valNote}</span>
+        <span className="muted franchise__aide">
+          Trooper, le community manager du réseau, ouvre « Créer un post » de la boutique : il propose les posts de la semaine (gammes en vente,
+          promotions et opérations du réseau, chiffres de sa caisse, liens Instagram ou Facebook qu’elle lui partage), le visuel et les textes. La
+          boutique choisit et peut tout changer. Ses posts suivent les règles du réseau, comme ceux des autres modèles. Fermé, la boutique ne voit
+          que les modèles.
+        </span>
+        {err ? <div className="franchise__erreur">{err}</div> : null}
+        <div className="franchise__pied">
+          <button type="button" className="btn btn--primary" onClick={onSave}>
+            {existe ? 'Enregistrer le modèle' : 'Créer le modèle'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Editeur({
   e,
   E,
@@ -888,6 +972,11 @@ function Editeur({
     ]
       .filter(Boolean)
       .join(', ') || 'les textes du modèle'
+
+  if (e.trooper)
+    return (
+      <EditeurTrooper e={e} E={E} liens={liens} valLocked={valLocked} valNote={valNote} err={err} onSave={onSave} existe={tpls.some((x) => x.id === e.id)} />
+    )
 
   return (
     <div className="franchise__editeur">

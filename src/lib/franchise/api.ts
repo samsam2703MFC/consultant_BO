@@ -199,6 +199,17 @@ export function photoDetouree(src: string): Promise<string> {
 }
 
 // ---------------------------------------------------------------------------
+// Trooper, le community manager du réseau (api/social/src/trooper.php)
+// ---------------------------------------------------------------------------
+
+/** Les propositions de la semaine (`relire` : recalculées). */
+export const lireTrooper = <T = unknown>(relire = false) => franchiseApi<T>('GET', `/franchise/trooper?${sh()}${relire ? '&relire=1' : ''}`)
+/** Les textes de Trooper pour une proposition : {id, n?, dates?, produits?, phrase?, gabarit?}. */
+export const trooperTextes = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/textes', avecShop(corps))
+/** Un lien Instagram ou Facebook partagé à Trooper : {url, note?}. */
+export const trooperLien = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/lien', avecShop(corps))
+
+// ---------------------------------------------------------------------------
 // Réseau : opérations, publicités, kit, repost, boost, bilan
 // ---------------------------------------------------------------------------
 
