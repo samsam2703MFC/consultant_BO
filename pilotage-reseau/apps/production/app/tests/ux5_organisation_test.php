@@ -124,5 +124,22 @@ $check(str_contains($src('App/Views/organization/task_required.twig'), 'layouts/
 $check(!str_contains($src('App/Views/page_components/_sop_button.twig'), 'box-shadow') && !str_contains($src('App/Views/page_components/_sop_button.twig'), 'font-weight:700'), 'D-43 SOP button secondary');
 foreach (['layouts/base.twig', 'layouts/bare.twig', 'page_components/navbar.twig', 'page_components/sidebar.twig', 'page_components/_sop_button.twig', 'organization/task_required.twig'] as $t) $check($compiles($t), "{$t} compiles");
 
+// --- Tableaux de bord : D-22 à D-28, D-42, D-47, D-49, lot F n° 18.
+$today = $src('App/Views/dashboard/dashboard.twig');
+$check(!str_contains($today, 'at-today-profit-table') && str_contains($today, 'poniżej celu') && str_contains($today, '/dashboard#grupy'), 'D-22 /today : one summary line instead of the group table');
+$check(!str_contains($today, 'Najbliższa wysyłka') && str_contains($today, '{% if hide_todo %}') && str_contains($today, 'data-skip=')
+    && str_contains($src('public/assets/js/notifications.js'), 'banner.dataset.skip'), 'D-23 /today : complaints and next shipment once, urgent strip without « Do zrobienia » items');
+$check(!str_contains($today, 'at-count is-todo') && !str_contains($today, 'at-asst-btn') && str_contains($today, 'tag-warn'), 'D-24/D-42 /today : no counters in the header, assistant button neutral with a word');
+$check(!str_contains($src('App/Views/dashboard/_period.twig'), '<table') && str_contains($src('App/Views/dashboard/results.twig'), '<summary>Jak liczone</summary>'), 'D-25 period list, explanations folded');
+$check(!str_contains($src('App/Views/dashboard/profitability.twig'), 'at-dash-more') && !str_contains($src('App/Views/dashboard/groups.twig'), 'Wynik i produkcja grup (miesiące)'), 'D-26 no links doubling the tabs');
+$tabs = array_column(PageTabs::GROUPS['profitability']['tabs'], 1, 0);
+$check($tabs['/dashboard'] === 'Rentowność' && $tabs['/dashboard/results'] === 'Wynik i produkcja grup' && $tabs['/dashboard/groups'] === 'Rentowność grup : tydzień'
+    && str_contains($src('App/Views/dashboard/groups.twig'), '<h1>Rentowność grup : tydzień</h1>') && str_contains($src('App/Views/dashboard/results.twig'), 'Wynik i produkcja grup</h3>'), 'D-27 tab label = page title');
+foreach (['results', 'monthly_report', 'groups'] as $v) $check(!str_contains($src("App/Views/dashboard/{$v}.twig"), 'Marża brutto') && !str_contains($src("App/Views/dashboard/{$v}.twig"), 'Marża wyniku'), "D-28 {$v} : one word per margin");
+$check(str_contains($src('App/Views/dashboard/groups.twig'), 'Marża działu</th>'), 'D-28/F-18 groups : « Marża działu » (same rule as Wynik i produkcja grup)');
+$check(!str_contains($src('App/Views/dashboard/monthly_report.twig'), 'onchange=') && substr_count($src('App/Views/dashboard/monthly_report.twig'), 'btn btn-primary') === 1 && !str_contains($src('App/Views/dashboard/monthly_report.twig'), 'Rapport mensuel'), 'D-47 monthly : no auto-submit select, one primary action');
+$check(str_contains($src('App/Views/dashboard/profitability.twig'), 'powyżej celu') && str_contains($src('App/Views/dashboard/profitability.twig'), '> w normie'), 'D-49 state said by a word');
+foreach (['dashboard/dashboard.twig', 'dashboard/profitability.twig', 'dashboard/results.twig', 'dashboard/groups.twig', 'dashboard/monthly_report.twig', 'dashboard/_period.twig'] as $t) $check($compiles($t), "{$t} compiles");
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

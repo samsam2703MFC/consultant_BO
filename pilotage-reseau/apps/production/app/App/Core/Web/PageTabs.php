@@ -26,8 +26,9 @@ final class PageTabs
         // --- Analiza
         // Rentowność : pulpit, wynik grup (miesiąc), rentowność grup (tydzień), raport miesięczny, analiza sprzedaży.
         'profitability' => ['label' => 'Rentowność', 'section' => 'Analiza', 'icon' => 'bi-graph-up', 'tabs' => [
-            ['/dashboard', 'Pulpit', 'bi-speedometer2'],
-            ['/dashboard/results', 'Wynik grup : miesiąc', 'bi-bar-chart-steps'],
+            // [457] D-27 : etykieta zakładki = tytuł strony (h1).
+            ['/dashboard', 'Rentowność', 'bi-speedometer2'],
+            ['/dashboard/results', 'Wynik i produkcja grup', 'bi-bar-chart-steps'],
             ['/dashboard/groups', 'Rentowność grup : tydzień', 'bi-calendar-week'],
             ['/dashboard/monthly', 'Raport miesięczny', 'bi-file-earmark-bar-graph'],
             ['/finances/sales-analytics', 'Analiza sprzedaży', 'bi-bar-chart-line'],

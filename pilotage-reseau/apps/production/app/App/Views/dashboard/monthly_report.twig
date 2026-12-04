@@ -15,18 +15,20 @@
             <h3>Raport miesięczny : {{ r.label[0] }}</h3>
             <p class="text-subtitle text-muted">
                 Rentowność, marża, reklamacje · {{ r.from|date('d.m.Y') }} – {{ r.to|date('d.m.Y') }}{% if r.current %} · miesiąc w toku ({{ (r.elapsed * 100)|round }} %){% endif %}
-                · porównanie z {{ L.prev[0] }} (M-1) i {{ L.ly[0] }} (N-1) · Rapport mensuel
+                · porównanie z {{ L.prev[0] }} (M-1) i {{ L.ly[0] }} (N-1)
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
+            {# [457] Audit UX (D-47) : miesiąc zmienia się przyciskiem « Pokaż » (nie samą zmianą listy) ; wysyłka w jednej sekcji niżej. #}
             <form method="get" class="d-flex gap-2">
-                <select class="form-select" name="month" aria-label="Miesiąc raportu" onchange="this.form.submit()">
+                <select class="form-select" name="month" aria-label="Miesiąc raportu">
                     {% for ym, label in months %}<option value="{{ ym }}" {{ ym == r.month ? 'selected' }}>{{ label }}</option>{% endfor %}
                 </select>
+                <button class="btn btn-outline-primary" type="submit">Pokaż</button>
             </form>
             <a class="btn btn-outline-primary" href="{{ root }}/dashboard/monthly/pdf?month={{ r.month }}&lang=pl" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF PL</a>
             <a class="btn btn-outline-primary" href="{{ root }}/dashboard/monthly/pdf?month={{ r.month }}&lang=fr" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> PDF FR</a>
-            <a class="btn btn-primary" href="#wyslij"><i class="bi bi-envelope"></i> Wyślij e-mailem</a>
+            <a class="btn btn-outline-primary" href="#wyslij"><i class="bi bi-envelope"></i> Wysyłka e-mailem</a>
         </div>
     </div>
 {% endblock %}
@@ -87,7 +89,7 @@
         <div class="card-body pt-0 table-responsive">
             <table class="table table-sm align-middle at-report-table">
                 <thead><tr><th>Miesiąc</th><th class="text-end">Sprzedaż</th><th class="text-end">N-1</th><th class="text-end">Δ N-1</th><th class="text-end">Kartony</th>
-                    <th class="text-end">Marża brutto</th><th class="text-end">Personel</th><th class="text-end">Wynik</th><th class="text-end">Marża wyniku</th><th class="text-end">Reklamacje <span class="at-sub">N-1</span></th></tr></thead>
+                    <th class="text-end" title="Sprzedaż − surowce i opakowania">Marża po surowcach</th><th class="text-end">Personel</th><th class="text-end">Wynik</th><th class="text-end">Wynik / sprzedaż</th><th class="text-end">Reklamacje <span class="at-sub">N-1</span></th></tr></thead>
                 <tbody>
                 {% for m in y.rows %}
                     <tr class="{{ m.ym == r.month ? 'table-active' : '' }}">
@@ -118,7 +120,7 @@
         <div class="card-body pt-0 table-responsive">
             {% if r.groups %}
             <table class="table table-sm align-middle at-report-table">
-                <thead><tr><th>Grupa</th><th class="text-end">Sprzedaż</th><th class="text-end">Δ N-1</th><th class="text-end">Marża brutto</th><th class="text-end">Personel <span class="at-sub">/ cel</span></th><th class="text-end">Wynik</th><th class="text-end">Marża wyniku <span class="at-sub">/ cel</span></th></tr></thead>
+                <thead><tr><th>Grupa</th><th class="text-end">Sprzedaż</th><th class="text-end">Δ N-1</th><th class="text-end" title="Sprzedaż − surowce i opakowania">Marża po surowcach</th><th class="text-end">Personel <span class="at-sub">/ cel</span></th><th class="text-end">Wynik</th><th class="text-end">Wynik / sprzedaż <span class="at-sub">/ cel</span></th></tr></thead>
                 <tbody>
                 {% for g in r.groups %}
                     <tr class="{{ g.below ? 'table-warning' : '' }}">
@@ -352,7 +354,7 @@
                         <div><label class="form-label" for="autoDay">Dzień miesiąca</label><input class="form-control" id="autoDay" name="send_day" type="number" min="1" max="28" value="{{ settings.send_day }}" style="width: 110px"></div>
                         <div><label class="form-label" for="autoLang">Język PDF</label>
                             <select class="form-select" id="autoLang" name="lang"><option value="pl" {{ settings.lang == 'pl' ? 'selected' }}>polski</option><option value="fr" {{ settings.lang == 'fr' ? 'selected' }}>français</option></select></div>
-                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-check2"></i> Zapisz</button>
+                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-check2"></i> Zapisz wysyłkę automatyczną</button>
                     </div>
                     <p class="at-sub mt-2 mb-0">Od wskazanego dnia : raport za poprzedni miesiąc, raz w miesiącu — dopiero gdy miesiąc jest zamknięty w <a href="{{ root }}/cost-calculator">kalkulatorze kosztów</a> (inaczej koszty byłyby szacunkowe).</p>
                 </form>
