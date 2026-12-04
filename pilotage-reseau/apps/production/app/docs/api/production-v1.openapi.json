@@ -25059,6 +25059,313 @@
                 ]
             }
         },
+        "/kiosk/recipe-instructions/{id}": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Instrukcja receptury / Instruction de la recette",
+                "operationId": "kioskRecipeInstruction",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/KioskRecipeInstruction"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "id = product_recipe.id. instruction : la version APPROUVÉE (null si jamais approuvée) — une modification au bureau après approbation ne change rien ici avant la nouvelle approbation. can_record : le poste de la personne badgée porte le droit « recipe_instructions » ; draft et reasons seulement dans ce cas.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/recipe-instructions/{id}/steps": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Nagraj etap / Enregistrer une étape",
+                "operationId": "kioskRecipeInstructionStep",
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/KioskInstructionStepResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Étape ajoutée à la fin du brouillon (créé au besoin), photo en n_recipe_instruction_photo (source tablet, created_by_employee = personne badgée). Le bureau la complète et approuve ; la tablette ne la montre qu'après approbation. Réservé aux postes qui portent le droit « recipe_instructions » (n_page_access du poste de la personne badgée), sinon 403 RECIPE_INSTRUCTION_RIGHT. Erreur du service (titre vide, photo trop grande, trop de références…) : 422 RECIPE_INSTRUCTION_REFUSED, message en polonais.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KioskInstructionStepInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/recipe-instructions/{id}/quality": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Wzorzec Dobry / Niedobry / Référence qualité",
+                "operationId": "kioskRecipeInstructionQuality",
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/KioskQualityRefResult"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Photo de référence ajoutée au brouillon ; reason_code (n_quality_reason) obligatoire pour « bad » et ajouté aux raisons proposées du produit ; 6 photos par sorte au plus. Réservé aux postes qui portent le droit « recipe_instructions » (n_page_access du poste de la personne badgée), sinon 403 RECIPE_INSTRUCTION_RIGHT. Erreur du service (titre vide, photo trop grande, trop de références…) : 422 RECIPE_INSTRUCTION_REFUSED, message en polonais.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KioskQualityRefInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/recipe-instructions/photos/{id}": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Zdjęcie instrukcji / Photo de l'instruction",
+                "operationId": "kioskRecipeInstructionPhoto",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/KioskInstructionPhoto"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Photo d'une étape ou d'une référence qualité (n_recipe_instruction_photo) en data URL ; tablette appairée (tablette du groupe ou tablette jakości).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": []
+                    }
+                ]
+            }
+        },
         "/kiosk/cold-visit": {
             "get": {
                 "tags": [
@@ -44920,6 +45227,329 @@
                                 }
                             }
                         }
+                    }
+                }
+            },
+            "KioskRecipeInstruction": {
+                "type": "object",
+                "properties": {
+                    "recipe_id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "can_record": {
+                        "type": "boolean"
+                    },
+                    "instruction": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "version": {
+                                "type": "integer"
+                            },
+                            "approved_at": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "steps": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "no": {
+                                            "type": "integer"
+                                        },
+                                        "title": {
+                                            "type": "string"
+                                        },
+                                        "body": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "tag": {
+                                            "type": "string",
+                                            "nullable": true,
+                                            "enum": [
+                                                "haccp",
+                                                "bhp",
+                                                "quality"
+                                            ]
+                                        },
+                                        "minutes": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "control": {
+                                            "type": "string",
+                                            "enum": [
+                                                "none",
+                                                "check",
+                                                "value",
+                                                "photo"
+                                            ]
+                                        },
+                                        "value_min": {
+                                            "type": "number",
+                                            "nullable": true
+                                        },
+                                        "value_max": {
+                                            "type": "number",
+                                            "nullable": true
+                                        },
+                                        "value_unit": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "photo_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            },
+                            "quality": {
+                                "type": "object",
+                                "properties": {
+                                    "good": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "photo_id": {
+                                                    "type": "integer"
+                                                },
+                                                "caption": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "reason_code": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "bad": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "photo_id": {
+                                                    "type": "integer"
+                                                },
+                                                "caption": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "reason_code": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "reason": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "draft": {
+                        "$ref": "#/components/schemas/KioskInstructionDraft"
+                    },
+                    "reasons": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "string"
+                                },
+                                "label": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "KioskInstructionDraft": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                    "exists": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "next_no": {
+                        "type": "integer"
+                    },
+                    "good": {
+                        "type": "integer"
+                    },
+                    "bad": {
+                        "type": "integer"
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "no": {
+                                    "type": "integer"
+                                },
+                                "title": {
+                                    "type": "string"
+                                },
+                                "photo_id": {
+                                    "type": "integer",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "KioskInstructionStepInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "title"
+                ],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "note": {
+                        "type": "string",
+                        "maxLength": 4000,
+                        "nullable": true
+                    },
+                    "minutes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1440,
+                        "nullable": true
+                    },
+                    "photo": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "data:image/jpeg;base64,… (1600 px au plus côté tablette, 2,5 MB au plus)"
+                    }
+                }
+            },
+            "KioskInstructionStepResult": {
+                "type": "object",
+                "properties": {
+                    "step": {
+                        "type": "object",
+                        "properties": {
+                            "no": {
+                                "type": "integer"
+                            },
+                            "title": {
+                                "type": "string"
+                            },
+                            "body": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "minutes": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "photo_id": {
+                                "type": "integer",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "draft": {
+                        "$ref": "#/components/schemas/KioskInstructionDraft"
+                    }
+                }
+            },
+            "KioskQualityRefInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "kind",
+                    "photo"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "good",
+                            "bad"
+                        ]
+                    },
+                    "photo": {
+                        "type": "string",
+                        "description": "data:image/jpeg;base64,…"
+                    },
+                    "caption": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "nullable": true
+                    },
+                    "reason_code": {
+                        "type": "string",
+                        "maxLength": 24,
+                        "nullable": true,
+                        "description": "obligatoire pour « bad »"
+                    }
+                }
+            },
+            "KioskQualityRefResult": {
+                "type": "object",
+                "properties": {
+                    "ref": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "kind": {
+                                "type": "string"
+                            },
+                            "photo_id": {
+                                "type": "integer"
+                            },
+                            "caption": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "reason_code": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "draft": {
+                        "$ref": "#/components/schemas/KioskInstructionDraft"
+                    }
+                }
+            },
+            "KioskInstructionPhoto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "src": {
+                        "type": "string"
                     }
                 }
             },
