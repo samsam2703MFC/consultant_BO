@@ -338,7 +338,8 @@
     const fige = g.peppol === 'envoyee' || g.peppol === 'encours';
     const lignes = D.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${fE(l.pu)}</td><td class="num">${l.avant != null && Math.abs(l.avant - l.q) > 1e-9 ? `<span class="cai-faible">${fQ(l.avant)} →</span> ` : ''}${fQ(l.q)}</td><td class="num">${l.tva} %</td><td class="num">${fE(l.total)}</td></tr>`).join('');
     const tk = D.tickets.length ? `<p class="cai-aide">${D.tickets.length} ${pl(D.tickets.length, 'ticket', 'tickets')} : ${D.tickets.map(t => `${fD(t.jour)} ${esc(t.h)} (${fE(t.total)})${t.remarque ? ` « ${esc(t.remarque)} »` : ''} <button type="button" class="linklike" data-act="tkrem" data-id="${t.id}" data-f="${g.id}">remarque</button>`).join(', ')}.</p>` : '';
-    const peppolNote = c => g.b2b && (c.peppol === 'non' || c.peppol === 'erreur') ? ` <button type="button" class="linklike" data-act="npeppol" data-id="${c.id}" data-f="${g.id}"${st.busy ? ' disabled' : ''}>${c.peppol === 'erreur' ? 'renvoyer' : 'envoyer'} par Peppol</button>` : '';
+    const peppolNote = c => g.b2b && (c.peppol === 'non' || c.peppol === 'erreur') ? ` <button type="button" class="linklike" data-act="npeppol" data-id="${c.id}" data-f="${g.id}"${st.busy ? ' disabled' : ''}>${c.peppol === 'erreur' ? 'renvoyer' : 'envoyer'} par Peppol</button>`
+      : g.b2b && c.peppol === 'envoyee' ? ` <button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${g.id}" data-c="${c.id}" data-n="${esc(c.numero)}"${st.busy ? ' disabled' : ''}>renvoyer par Peppol…</button>` : '';
     const notes = g.corrections.length ? `<table class="cai-mini fac-notes"><thead><tr><th>Note de crédit</th><th>Date</th><th class="num">Montant</th><th>Peppol</th><th></th></tr></thead><tbody>${g.corrections.map(c => `<tr><td>${esc(c.numero)}</td><td>${fD(c.date)}</td><td class="num cai-bleu">${fE(c.montant)}</td><td>${g.b2b ? etatPeppol(c.peppol, c.peppolErreur, c.peppolFiche ? fiche : null) : '—'}</td>
       <td class="num"><button type="button" class="linklike" data-act="npdf" data-id="${c.id}" data-f="${g.id}">PDF</button>${peppolNote(c)}</td></tr>`).join('')}</tbody></table>` : '';
     const d = g.destinataire || {};
@@ -356,7 +357,7 @@
     return `<table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Qté</th><th class="num">TVA</th><th class="num">Total</th></tr></thead><tbody>${lignes}</tbody></table>${notes}
       <div class="fac-dest">${blocs}</div>
       <div class="cai-fin cai-sous"><span class="cai-aide">${infos}</span>${tk}</div>
-      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost') : ''}
+      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost') : ''}${g.b2b && g.peppol === 'envoyee' ? `<button type="button" class="btn btn--sm btn--ghost" data-act="prenvoi" data-id="${g.id}" data-n="${esc(g.numero)}"${st.busy ? ' disabled' : ''}>Renvoyer par Peppol…</button>` : ''}
       ${btn('favoir', 'Note de crédit', 'btn--ghost')}${!g.payee ? btn('fpayer', 'Marquer payée', 'btn--primary') : ''}</span></div>${sansMagasin('payer, envoyer ou corriger une facture')}`;
   }
 
@@ -468,7 +469,8 @@
       const m = manque(x), ok = (x.etat === 'non' || x.etat === 'erreur') && !m && !bloque;
       return `<tr><td>${esc(x.numero)}<span class="sub">${x.t}</span></td><td>${esc(x.client)}${x.tva ? `<span class="sub">${esc(x.tva)}</span>` : ''}</td><td>${fD(x.date)}</td><td class="num${x.montant < 0 ? ' cai-bleu' : ''}">${fE(x.montant)}</td>
         <td>${etatPeppol(x.etat, x.err, x.fiche && !m ? { id: x.cl, nom: x.client } : null)}${m ? `<span class="sub cai-ko">${esc(m.texte)} <button type="button" class="linklike" data-act="fiche" data-id="${x.cl}">compléter la fiche</button></span>` : ''}</td>
-        <td class="cai-act">${ok ? `<button type="button" class="linklike" data-act="${x.cor ? 'npeppol' : 'fpeppol'}" data-id="${x.cor || x.f}" data-f="${x.f}"${st.busy ? ' disabled' : ''}>${x.etat === 'erreur' ? 'renvoyer' : 'envoyer'}</button>` : ''}</td></tr>`;
+        <td class="cai-act">${ok ? `<button type="button" class="linklike" data-act="${x.cor ? 'npeppol' : 'fpeppol'}" data-id="${x.cor || x.f}" data-f="${x.f}"${st.busy ? ' disabled' : ''}>${x.etat === 'erreur' ? 'renvoyer' : 'envoyer'}</button>`
+          : x.etat === 'envoyee' && !bloque ? `<button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${x.f}"${x.cor ? ` data-c="${x.cor}"` : ''} data-n="${esc(x.numero)}"${st.busy ? ' disabled' : ''}>renvoyer…</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Rien ici.</td></tr>`;
     return tete(outils) + magasin + res + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
   }
@@ -495,6 +497,12 @@
       const n = Object.values(m.choix).filter(Boolean).length;
       return fen(`Relancer ${m.nom}`, `<p class="cai-aide">TF Buddy envoie au client un e-mail avec les factures cochées.</p>${seg('ton', [['aimable', 'Aimable'], ['ferme', 'Ferme']], m.ton)}${liste}${sansMagasin('relancer un client')}`,
         pied(n > 1 ? `Relancer (${n} factures)` : 'Relancer', 'relance-ok', n > 0));
+    }
+    if (m.type === 'prenvoi') {
+      const doc = m.cor ? 'La note de crédit' : 'La facture';
+      return fen('Renvoyer par Peppol', `<p class="cai-aide">${doc} ${esc(m.numero)} est déjà partie par Peppol. Renvoyée, l’entreprise la recevra <b>une seconde fois</b> dans son logiciel comptable.</p>
+        <p class="cai-aide">À faire seulement si elle ne l’a pas reçue, ou après avoir corrigé son identifiant Peppol.</p>
+        <label class="cai-case fac-conf"><input type="checkbox" data-champ="moRecu"${m.recu ? ' checked' : ''}> L’entreprise dit ne pas l’avoir reçue</label>${sansMagasin('renvoyer par Peppol')}`, pied('Renvoyer par Peppol', 'prenvoi-ok', !!m.recu));
     }
     if (m.type === 'ptout') {
       return fen('Envoyer par Peppol', `<p class="cai-aide">${m.n} ${pl(m.n, 'document part', 'documents partent')} l’un après l’autre vers les entreprises (jusqu’à deux minutes chacun). Un refus est dit sur sa ligne ; les autres partent quand même. Les entreprises dont la fiche est incomplète ne sont pas comptées.</p>`, pied(`Envoyer les ${m.n}`, 'ptout-ok', true));
@@ -561,7 +569,7 @@
   function factureChange(id) { oublier(/^(em|fa|av|imp|cf|pp)\|/); delete st.D.ic; if (id) { delete st.D['fa|' + id]; } charger(true); }
   /** Le message d'un envoi Peppol, selon l'état relu : remis, en cours (relu dans 10 s), refusé (la raison, la fiche). */
   function peppolFait(quoi, id) {
-    return [d => d.etat === 'envoyee' ? `${quoi} ${d.numero} remise par Peppol.`
+    return [d => d.etat === 'envoyee' ? `${quoi} ${d.numero} ${d.renvoi ? 'renvoyée' : 'remise'} par Peppol.`
       : d.etat === 'erreur' ? { err: `Peppol refuse ${quoi.toLowerCase()} ${d.numero} : ${d.raison || 'sans raison lisible.'}`, fiche: d.fiche }
       : { att: `${quoi} ${d.numero} partie vers Peppol : en cours de remise ; l’état se relit dans un instant.` },
     d => { factureChange(id); if (d && (d.incertain || d.etat === 'encours')) { setTimeout(() => factureChange(id), 10000); } }];
@@ -652,6 +660,14 @@
       case 'payer-ok': ecrire('payee', { id: m.id, date: m.date }, d => `Facture ${d.numero} payée le ${fDA(d.date)}.`, () => factureChange(m.id)); break;
       case 'femail': ecrire('email', { id }, d => `Facture ${d.numero} envoyée par e-mail au client.`, () => factureChange(id)); break;
       case 'fpeppol': { const [t, ap] = peppolFait('Facture', id); ecrire('peppol', { id }, t, ap).then(() => { if (st.msg && st.msg.err) { factureChange(id); } }); break; }
+      // Renvoyer un document déjà remis : une confirmation, puis `confirme: true` (le serveur l'exige).
+      case 'prenvoi': st.mo = { type: 'prenvoi', id, cor: a.dataset.c ? +a.dataset.c : null, numero: a.dataset.n || '', recu: false }; rendre(); break;
+      case 'prenvoi-ok': {
+        if (!m || !m.recu) { break; }
+        const [t, ap] = peppolFait(m.cor ? 'Note de crédit' : 'Facture', m.id);
+        ecrire('peppol', Object.assign({ id: m.id, confirme: true }, m.cor ? { correction: m.cor } : {}), t, ap);
+        break;
+      }
       case 'npeppol': { const [t, ap] = peppolFait('Note de crédit', +a.dataset.f); ecrire('peppol', { id: +a.dataset.f, correction: id }, t, ap); break; }
       case 'favoir': st.avoir = { id, lignes: {}, ajouts: [], motif: '', ajout: { produit: '' } }; st.msg = null; rendre(); R.avoir(id, true); R.produits(); break;
       case 'avoir-retour': st.avoir = null; rendre(); charger(false); break;
@@ -776,6 +792,7 @@
       case 'motif': { const avant = st.avoir.motif.trim().length >= 3; st.avoir.motif = val; if (avant !== (val.trim().length >= 3)) { rendre(); } break; }
       case 'moDate': if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { m.date = val; } break;
       case 'moF': m.choix[t.dataset.id] = t.checked; rendre(); break;
+      case 'moRecu': m.recu = t.checked; rendre(); break;
     }
   }
 

@@ -421,6 +421,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     caisse) et la Boutique sont en lecture (`lecture: true`) ; Redevances en trois colonnes avec le PDF et « Payer par
     carte » (`mobile: true`), relue au retour. Rien ne change à l'ordinateur ni au serveur ; B, Réglages et `?abo=retour`
     restent à l'ordinateur. Captures `code-A-*.png`.
+  - **Renvoyer par Peppol** (04/12/2026, Sam : « je dois pouvoir renvoyer à Peppol », maquette `docs/maquettes/peppol-renvoyer`
+    validée : « ok fait le ») : une facture ou une note de crédit déjà remise se renvoie (détail d'Émises « Renvoyer par
+    Peppol… », Peppol › Envoyés « renvoyer… »), après une confirmation (« L'entreprise dit ne pas l'avoir reçue », sans elle
+    le bouton reste éteint) ; le serveur exige `confirme: true` (sinon 409), « en cours » reste refusé, même contrôle avant
+    l'envoi, un refus du renvoi est dit sans changer l'état, sans réponse « issue incertaine ». Le panel TF Buddy ne le
+    permet pas ; que TF Buddy accepte un second envoi n'a pas pu être essayé en ligne.
   - **Décidé aussi le 04/12/2026** (`docs/maquettes/trois-decisions/`) : une réclamation sur une ligne pas livrée reste
     plafonnée au commandé (tfb-panel : au livré) ; pas de date libre dans Nouvelle commande (jours de livraison).
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail

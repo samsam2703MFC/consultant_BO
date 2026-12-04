@@ -536,3 +536,4 @@
 2026-12-04T08:08:06Z Dashboard magasin : le téléphone en variante A — « Plus » (Commandes, Tournées, Bureaux, Produits et Boutique en lecture, Redevances et Payer par carte, Base de connaissance)
 2026-12-04T07:48:04Z Production : audit UX — toutes les fusions de pages et lot 5 (infos répétées, ergonomie, accessibilité)
 2026-12-04T08:10:59Z Dashboard magasin : le téléphone en variante A, avec la mise en ligne [454]–[458] de l'ERP ramenée dans la branche par défaut
+2026-12-04T10:03:11Z Dashboard magasin : Factures — renvoyer par Peppol une facture ou une note de crédit déjà remise, après confirmation

@@ -57,6 +57,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *        (fr, nl, en) ; en polonais ou en italien (pl, it), l'original de TF Buddy dans cette langue
  *   POST /dashboard/factures/zip {shop, ids, periode|client, lang}     le ZIP des factures cochées, celui de TF Buddy tel quel
  *   POST /dashboard/factures/{etablir|payee|email|peppol|avoir|relance|destinataire|reference|ticket|ticket-remise|peppol-inscrire}
+ *        `peppol` renvoie un document déjà remis seulement avec `confirme: true` (sinon 409 `confirmer`) ; en cours : refusé
  *
  * Le lot 4 (le confort, 04/12/2026 ; Sam : « let's go ») : le ZIP des factures cochées (`POST /invoices/zip`, la liste des
  * ids comme le panel ; chaque id contrôlé dans les factures du magasin lues pour la période ou le client ; la langue en
@@ -1216,7 +1217,10 @@ function wr_factures(string $action): array
                 if ($doc === null) { return caiPasAMoi('Cette note de crédit n’est pas de cette facture.'); }
             }
             $nomDoc = ($cor > 0 ? 'Cette note de crédit' : 'Cette facture');
-            if ($doc['peppol'] === 'envoyee') { http_response_code(409); return ['error' => $nomDoc . ' est déjà envoyée par Peppol.', 'relire' => true]; }
+            // Renvoyer un document déjà remis (04/12/2026, Sam : « je dois pouvoir renvoyer à Peppol » ; maquette
+            // `docs/maquettes/peppol-renvoyer`) : seulement confirmé (`confirme: true`), l'entreprise le recevra deux fois.
+            $renvoi = $doc['peppol'] === 'envoyee';
+            if ($renvoi && ($b['confirme'] ?? null) !== true) { http_response_code(409); return ['error' => $nomDoc . ' est déjà envoyée par Peppol : la renvoyer demande une confirmation.', 'confirmer' => true, 'relire' => true]; }
             if ($doc['peppol'] === 'encours') { http_response_code(409); return ['error' => $nomDoc . ' est en cours d’envoi par Peppol : relisez dans un instant.', 'relire' => true]; }
             if (($x = facPeppolAvant($shop, $f)) !== null) { return $x; }
             @set_time_limit(FAC_DELAI_PEPPOL + 30);
@@ -1229,14 +1233,19 @@ function wr_factures(string $action): array
             }
             // TF Buddy répond parfois 200 avec un refus dans le corps ; puis la facture est relue : son état fait foi.
             $rai = facPeppolReponseEchec($r['corps'] ?? null);
+            if ($renvoi && $rai !== null) {
+                // Le document reste remis (le premier envoi) : le refus du renvoi est dit, l'état ne change pas.
+                tfaJournal('factures', $shop, ($cor > 0 ? 'note de crédit ' : 'facture ') . $doc['numero'] . ' : renvoi Peppol refusé');
+                http_response_code(422); return ['error' => 'Peppol refuse le renvoi : ' . $rai['texte'], 'relire' => true];
+            }
             [$o2] = facFactureBrute($shop, $id, '?with_corrections=1');
             $f2 = $o2 !== null ? facFacture($o2) : null;
             $d2 = $f2 === null ? null : ($cor > 0 ? (array_values(array_filter($f2['corrections'], static fn ($c) => $c['id'] === $cor))[0] ?? null) : $f2);
             $etat = $d2['peppol'] ?? ($rai !== null ? 'erreur' : 'encours');
             if ($etat === 'non') { $etat = $rai !== null ? 'erreur' : 'encours'; }   // pas encore relu comme envoyé : en cours, sans second envoi
             $texte = $etat === 'erreur' ? ($d2['peppolErreur'] ?? ($rai['texte'] ?? 'Peppol refuse le document.')) : null;
-            tfaJournal('factures', $shop, ($cor > 0 ? 'note de crédit ' : 'facture ') . $num . ' envoyée par Peppol (' . $etat . ')');
-            return ['ok' => true, 'id' => $id, 'correction' => $cor ?: null, 'numero' => $num, 'etat' => $etat, 'raison' => $texte,
+            tfaJournal('factures', $shop, ($cor > 0 ? 'note de crédit ' : 'facture ') . $num . ($renvoi ? ' renvoyée' : ' envoyée') . ' par Peppol (' . $etat . ')');
+            return ['ok' => true, 'id' => $id, 'correction' => $cor ?: null, 'numero' => $num, 'etat' => $etat, 'raison' => $texte, 'renvoi' => $renvoi,
                 'fiche' => $etat === 'erreur' && (!empty($d2['peppolFiche']) || !empty($rai['fiche'])) ? ['id' => $f['client']['id'], 'nom' => $f['client']['nom']] : null];
         }
         case 'peppol-inscrire': {
