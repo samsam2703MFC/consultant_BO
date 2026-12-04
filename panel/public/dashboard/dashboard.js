@@ -2649,8 +2649,10 @@
       cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
         + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
     }
-    if (!ligne && !cout) { return ''; }
-    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${cout}</div></div>`;
+    // La première et la dernière vente de chaque vendeur (04/12/2026, lot 4, audit A confort 26) : une ligne, en gris.
+    const ven = (R.vendeurs || []).length ? `<div class="db-mini" style="margin-top:4px">Ventes : ${R.vendeurs.map(v => `${esc(v.nom)} ${esc(v.de || '—')} → ${esc(v.a || '—')}`).join(' · ')}</div>` : '';
+    if (!ligne && !cout && !ven) { return ''; }
+    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${ven}${cout}</div></div>`;
   }
   const opMin = h => { const p = String(h || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
   const opHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');

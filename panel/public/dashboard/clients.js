@@ -1296,7 +1296,8 @@
   const codesDe = t => Array.from(new Set(String(t || '').split(/[,;\s]+/).filter(c => c && /\d/.test(c) && c.length <= 20))).join(', ');
   function ouvrirTournee(i, seul) {
     const w = seul ? null : st.b.w, f = w ? w.f : {}, H = {}, jours = w ? w.jours : [1, 2, 3, 4, 5];
-    JOURS.forEach(([n]) => { H[n] = { on: jours.includes(n), de: f.delivery_window_start || '', a: f.delivery_window_end || '', lim: f.delivery_window_start ? '16:00' : '', avant: '1', cap: '' }; });
+    // `plus` : les créneaux suivants du jour (04/12/2026, lot 4 : jusqu'à six par jour, comme Livraison › Modifier).
+    JOURS.forEach(([n]) => { H[n] = { on: jours.includes(n), de: f.delivery_window_start || '', a: f.delivery_window_end || '', lim: f.delivery_window_start ? '16:00' : '', avant: '1', cap: '', plus: [] }; });
     const s = w ? w.sites[i] || {} : {};
     ouvrir('t-tournee', { name: '', short_name: '', start_time: '', color: T_COULEURS[4], vehicle: '', driver: '', depot_address: seul && seul.depot || '', return_to_depot: true, active: true,
       postcodes: s.postal_code ? s.postal_code + (s.city ? ' ' + s.city : '') : '', max_orders: '', max_offices: '', base_cost: '', cost_per_km: '', optimiser: false, point: '' },
@@ -1308,6 +1309,8 @@
   /** Les points qu'on peut ajouter à la tournée : ceux de l'assistant (`delivery_sites`), ou ceux que Livraison passe. */
   const tPoints = m => m.assistant ? (m.assistant.opt.delivery_sites || []) : (m.seul && m.seul.points) || [];
   const tJoursOn = m => JOURS.map(([n]) => n).filter(n => m.jours[n].on);
+  /** Les créneaux d'un jour : le premier, puis les suivants. */
+  const tCreneaux = H => [H].concat(H.plus || []);
   const tRoute = m => { const f = m.f; return { name: f.name, short_name: f.short_name, start_time: f.start_time, weekdays: tJoursOn(m), color: f.color, vehicle: f.vehicle, driver: f.driver,
     depot_address: f.depot_address, return_to_depot: !!f.return_to_depot, active: !!f.active, postcodes: codesDe(f.postcodes), max_orders: f.max_orders, max_offices: f.max_offices,
     base_cost: f.base_cost, cost_per_km: f.cost_per_km, site_ids: m.arrets.map(p => p.id) }; };
@@ -1322,10 +1325,13 @@
       const on = tJoursOn(m);
       if (!on.length) { return 'Cochez au moins un jour où la tournée roule.'; }
       for (const n of on) {
-        const H = m.jours[n], rien = !H.de && !H.a && !H.lim;
-        if (rien) { continue; }
-        if (!heureOk(H.de) || !heureOk(H.a) || !heureOk(H.lim)) { return T_JOURS[n - 1] + ' : le créneau (de, à) et l’heure limite de commande, ou rien.'; }
-        if (H.de >= H.a) { return T_JOURS[n - 1] + ' : le début du créneau doit précéder sa fin.'; }
+        const C = tCreneaux(m.jours[n]).filter(H => H.de || H.a || H.lim);
+        for (const H of C) {
+          if (!heureOk(H.de) || !heureOk(H.a) || !heureOk(H.lim)) { return T_JOURS[n - 1] + ' : le créneau (de, à) et l’heure limite de commande, ou rien.'; }
+          if (H.de >= H.a) { return T_JOURS[n - 1] + ' : le début du créneau doit précéder sa fin.'; }
+        }
+        const tri = C.slice().sort((x, y) => x.de < y.de ? -1 : 1);
+        for (let i = 1; i < tri.length; i++) { if (tri[i].de < tri[i - 1].a) { return T_JOURS[n - 1] + ' : deux créneaux se chevauchent (' + tri[i - 1].de + '–' + tri[i - 1].a + ' et ' + tri[i].de + '–' + tri[i].a + ').'; } }
       }
       if (m.fermetures.some(x => !x.date)) { return 'Une fermeture sans date : donnez-la, ou retirez la ligne.'; }
     }
@@ -1389,18 +1395,24 @@
         ${champ('depot_address', 'Adresse de départ', { plein: true, aide: 'L’adresse du magasin' })}<span class="pcl-aide plein" style="margin-top:-6px">Le magasin, sauf si la tournée part d’un autre dépôt.</span>
         ${champ('return_to_depot', 'Retour au magasin en fin de tournée', { type: 'case', plein: true })}${champ('active', 'Active : proposée aux clients du webshop', { type: 'case', plein: true })}</div>`;
     } else if (E === 2) {
-      const lig = JOURS.map(([n], i) => { const H = m.jours[n], off = H.on ? '' : ' disabled';
+      // Plusieurs créneaux par jour (04/12/2026, lot 4, audit A : la seconde fenêtre horaire de l'assistant) : « + créneau »
+      // ajoute une ligne sous le jour, six au plus ; TF Buddy refuse deux créneaux qui se chevauchent, l'écran le dit avant.
+      const cel = (n, j, H, off) => { const id = `pcl-t-${n}${j ? '-' + j : ''}`, d = `data-tj="${n}"${j ? ` data-hi="${j}"` : ''}`;
+        return `<td><input type="time" id="${id}-de" ${d} data-k="de" value="${esc(H.de)}"${off} aria-label="Début du créneau"></td><td><input type="time" id="${id}-a" ${d} data-k="a" value="${esc(H.a)}"${off} aria-label="Fin du créneau"></td>
+          <td><input type="time" id="${id}-lim" ${d} data-k="lim" value="${esc(H.lim)}"${off} aria-label="Commander avant"></td>
+          <td><select id="${id}-avant" ${d} data-k="avant"${off} aria-label="Jours avant">${T_AVANT.map(([v, l]) => `<option value="${v}"${String(H.avant) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+          <td><input type="number" min="1" id="${id}-cap" ${d} data-k="cap" value="${esc(H.cap)}" placeholder="—"${off} aria-label="Commandes max."></td>`; };
+      const lig = JOURS.map(([n], i) => { const H = m.jours[n], off = H.on ? '' : ' disabled', P = H.plus || [];
+        const plus = H.on && P.length < 5 ? `<button type="button" class="linklike" data-act="t-creneau-plus" data-v="${n}" title="Ajouter un créneau ce jour-là" aria-label="Ajouter un créneau ce jour-là">+ un</button>` : '';
         return `<tr class="${H.on ? '' : 'is-off'}"><td>${T_JOURS[i]}</td><td><input type="checkbox" id="pcl-t-${n}-on" data-tj="${n}" data-k="on"${H.on ? ' checked' : ''} aria-label="${T_JOURS[i]} : la tournée roule"></td>
-          <td><input type="time" id="pcl-t-${n}-de" data-tj="${n}" data-k="de" value="${esc(H.de)}"${off}></td><td><input type="time" id="pcl-t-${n}-a" data-tj="${n}" data-k="a" value="${esc(H.a)}"${off}></td>
-          <td><input type="time" id="pcl-t-${n}-lim" data-tj="${n}" data-k="lim" value="${esc(H.lim)}"${off}></td>
-          <td><select id="pcl-t-${n}-avant" data-tj="${n}" data-k="avant"${off}>${T_AVANT.map(([v, l]) => `<option value="${v}"${String(H.avant) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
-          <td><input type="number" min="1" id="pcl-t-${n}-cap" data-tj="${n}" data-k="cap" value="${esc(H.cap)}" placeholder="—"${off}></td></tr>`; }).join('');
+          ${cel(n, 0, H, off)}<td>${plus}</td></tr>`
+          + P.map((X, j) => `<tr class="${H.on ? '' : 'is-off'}"><td></td><td></td>${cel(n, j + 1, X, off)}<td><button type="button" class="linklike" data-act="t-creneau-moins" data-v="${n}|${j}">retirer</button></td></tr>`).join(''); }).join('');
       const ferm = m.fermetures.map((x, i) => `<div class="pcl-t-ferm"><input type="date" id="pcl-tf-${i}-date" data-tf="${i}" data-k="date" value="${esc(x.date)}" aria-label="Date">
           <select id="pcl-tf-${i}-kind" data-tf="${i}" data-k="kind" aria-label="Raison">${T_FERMETURES.map(([v, l]) => `<option value="${v}"${x.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
           <input type="text" id="pcl-tf-${i}-reason" data-tf="${i}" data-k="reason" value="${esc(x.reason)}" maxlength="500" placeholder="Précision (facultatif)" aria-label="Précision">
           <button type="button" class="btn btn--sm btn--icon" data-act="t-ferm-retirer" data-i="${i}" aria-label="Retirer">${SVG(ICO.x)}</button></div>`).join('');
       const on1 = tJoursOn(m)[0];
-      corps = `<div class="table-scroll"><table class="pcl-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Jours avant</th><th>Commandes max.</th></tr></thead><tbody>${lig}</tbody></table></div>
+      corps = `<div class="table-scroll"><table class="pcl-thor"><thead><tr><th>Jour</th><th>Roule</th><th>Créneau : de</th><th>à</th><th>Commander avant</th><th>Jours avant</th><th>Commandes max.</th><th></th></tr></thead><tbody>${lig}</tbody></table></div>
         <p class="pcl-aide" style="margin:8px 0 14px">${on1 ? `<button type="button" class="linklike" data-act="t-recopier">Recopier ${T_JOURS[on1 - 1].toLowerCase()} sur les jours cochés</button> · ` : ''}au départ, les jours du bureau ; un jour sans heure reste sans horaire.</p>
         <div class="pcl-h">Fermetures</div>${ferm || '<p class="pcl-aide" style="margin:0 0 8px">Aucune. Un jour férié, un livreur absent, un entretien : la tournée ne roule pas ce jour-là.</p>'}
         <button type="button" class="btn btn--sm pcl-t-plus" data-act="t-ferm-plus">${SVG(ICO.plus)}Ajouter une date</button>`;
@@ -1444,7 +1456,8 @@
   }
   function tCreer() {
     const m = st.mo, w = m.assistant;
-    const horaires = tJoursOn(m).map(n => { const H = m.jours[n]; return { weekday: n, start_time: H.de, end_time: H.a, cutoff_time: H.lim, cutoff_days_before: H.avant, capacity: H.cap }; });
+    const horaires = [].concat.apply([], tJoursOn(m).map(n => tCreneaux(m.jours[n]).filter((H, j) => j === 0 || H.de || H.a || H.lim)
+      .map(H => ({ weekday: n, start_time: H.de, end_time: H.a, cutoff_time: H.lim, cutoff_days_before: H.avant, capacity: H.cap }))));
     m.busy = true; m.err = null; rendre();
     envoyer('/dashboard/clients/tournees', { tournee: tRoute(m), horaires, fermetures: m.fermetures }).then(d => {
       if (!w) { const apres = m.seul && m.seul.apres; st.mo = null; rendre(); if (apres) { apres(d); } else { change(); } return; }
@@ -1744,7 +1757,9 @@
       case 't-retour': m.etape--; m.err = null; rendre(); break;
       case 't-suivant': { const e = tValide(m); m.err = e; if (!e) { m.etape++; if (m.etape === 4) { tApercu(); break; } } rendre(); break; }
       case 't-couleur': m.f.color = v; rendre(); break;
-      case 't-recopier': { const on = tJoursOn(m), H0 = on.length ? m.jours[on[0]] : null; if (H0) { on.slice(1).forEach(n => { Object.assign(m.jours[n], { de: H0.de, a: H0.a, lim: H0.lim, avant: H0.avant, cap: H0.cap }); }); } rendre(); break; }
+      case 't-recopier': { const on = tJoursOn(m), H0 = on.length ? m.jours[on[0]] : null; if (H0) { on.slice(1).forEach(n => { Object.assign(m.jours[n], { de: H0.de, a: H0.a, lim: H0.lim, avant: H0.avant, cap: H0.cap, plus: (H0.plus || []).map(X => Object.assign({}, X)) }); }); } rendre(); break; }
+      case 't-creneau-plus': { const H = m.jours[+v]; if (H && (H.plus || []).length < 5) { const D = tCreneaux(H).slice(-1)[0]; H.plus = (H.plus || []).concat({ de: '', a: '', lim: D.lim, avant: D.avant, cap: '' }); } rendre(); break; }
+      case 't-creneau-moins': { const [n, j] = String(v).split('|').map(Number), H = m.jours[n]; if (H && H.plus) { H.plus.splice(j, 1); } rendre(); break; }
       case 't-ferm-plus': m.fermetures.push({ date: '', kind: 'holiday', reason: '' }); rendre(); break;
       case 't-ferm-retirer': m.fermetures.splice(+a.dataset.i, 1); rendre(); break;
       case 't-cp': { const L = String(m.f.postcodes || '').split(','); L[L.length - 1] = ' ' + v; m.f.postcodes = L.join(',').replace(/^\s+/, '') + ', '; m.cp = null; rendre();
@@ -1824,7 +1839,7 @@
     if (t.dataset && t.dataset.logo && ev.type === 'change') { logoLire(t.files && t.files[0]); return; }
     if (st.mo && st.mo.type === 't-tournee' && t.dataset) {
       const m = st.mo;
-      if (t.dataset.tj) { const H = m.jours[+t.dataset.tj]; if (H) { H[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.k === 'on') { rendre(); } } return; }
+      if (t.dataset.tj) { const J = m.jours[+t.dataset.tj], H = J && t.dataset.hi ? (J.plus || [])[+t.dataset.hi - 1] : J; if (H) { H[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.k === 'on') { rendre(); } } return; }
       if (t.dataset.tf != null) { const F = m.fermetures[+t.dataset.tf]; if (F) { F[t.dataset.k] = t.value; } return; }
       if (t.dataset.f === 'postcodes' && ev.type === 'input') { m.f.postcodes = t.value; tCodes(t.value); return; }
       if (t.dataset.f === 'optimiser' && ev.type === 'change') { m.f.optimiser = t.checked; tApercu(); return; }

@@ -48,6 +48,7 @@ function bancPrpLigne(int $lid, array $x): ?array
     $prix = (float) ($por['shop_price_gross'] ?? $p['portion_price']);
     return ['id' => $lid, 'id_product' => (int) $p['id'], 'name' => trim($p['name']), 'quantity' => number_format((float) $x[1], 4, '.', ''), 'unit_gross_price' => number_format($prix, 2, '.', ''),
         'item_tax_perc' => (string) $p['tax_val_perc'], 'item_discount_value' => '0.00', 'total_gross_value_after_discount' => number_format($prix * $x[1], 2, '.', ''),
+        'total_tax_value_after_discount' => number_format($prix * $x[1] * (float) $p['tax_val_perc'] / (100 + (float) $p['tax_val_perc']), 2, '.', ''),
         'id_product_portion' => $por ? (int) $por['id'] : null, 'product_portion_type' => $por['portion_type'] ?? null, 'weight_grams' => null, 'is_piece_based' => true,
         'options' => $x[3] ?? [], 'note' => $x[4] ?? null];
 }
@@ -75,6 +76,8 @@ function bancPrpJour(string $date): array
         ['17:30', 4, 'internal', false, [[0, 2]], 'shop', null, null],
     ];
     $O = [];
+    // Les tickets des commandes payées : ceux de la Caisse simulée (lot 4 : le reçu s'ouvre au banc).
+    $TK = function_exists('bancCaiTickets') ? (static function () { $J = bancCaiTickets(); $T = end($J); return array_map(static fn ($t) => (int) $t['id'], $T ?: []); })() : [];
     foreach ($plan as $k => $x) {
         $id = $md * 100 + $k + 1;
         $cl = $x[3] ? $b2b[$k % count($b2b)] : $b2c[($k * 7) % count($b2c)];
@@ -90,9 +93,17 @@ function bancPrpJour(string $date): array
         $O[$id] = ['id' => $id, 'id_shop' => 3, 'id_client' => (int) $cl['id'], 'client_name' => $nom, 'pick_up_datetime' => $date . ' ' . $x[0] . ':00',
             'id_order_status' => $x[1], 'channel' => $x[2], 'webshop_reference' => $x[2] === 'webshop' ? 'WS-' . $md . '-' . ($k + 11) : null,
             'webshop_payment_method' => $x[2] === 'webshop' ? $x[5] : null, 'webshop_payment_status' => $x[2] === 'webshop' ? ($k === 8 ? 'pending' : 'paid') : null,
-            'id_transaction' => $x[1] === 3 || $k === 1 || $k === 4 || $k === 9 ? 500000 + $k : null, 'comment' => $x[7], 'po_hash' => $k === 2 ? 'BC-2026-118' : null,
-            'products' => $L, 'order_details' => ['customer' => ['name' => $nom, 'email' => $cl['email'] ?? null, 'phone' => $cl['phone'] ?? null],
-                'payer' => $x[3] ? ['mode' => 'company', 'name' => $cl['company_name'], 'tax_number' => $cl['tax_number']] : ['mode' => 'person'],
+            'id_transaction' => $x[1] === 3 || $k === 1 || $k === 4 || $k === 9 ? ($TK[$k * 3] ?? 500000 + $k) : null, 'comment' => $x[7], 'po_hash' => $k === 2 ? 'BC-2026-118' : null,
+            'products' => $L, 'order_details' => ['customer' => ['name' => $nom, 'email' => $cl['email'] ?? null, 'phone' => $cl['phone'] ?? null]
+                    + ($x[3] || $k === 6 ? ['address' => ['street' => 'Rue des Fictifs', 'street_number' => (string) (10 + $k), 'postal_code' => '6041', 'city' => 'Gosselies']] : []),
+                // Lot 4 : le payeur (e-mail, adresse), le ticket, les totaux et la remise, comme le détail de TF Buddy.
+                'payer' => $x[3] ? ['mode' => 'company', 'name' => $cl['company_name'], 'tax_number' => $cl['tax_number'], 'email' => 'factures@exemple.test',
+                    'address' => ['street' => 'Avenue Fictive', 'street_number' => '3', 'postal_code' => '6041', 'city' => 'Gosselies']] : ['mode' => 'person'],
+                'transaction' => $x[1] === 3 || $k === 1 || $k === 4 || $k === 9 ? ['id' => $TK[$k * 3] ?? 500000 + $k, 'ticket_key' => '3' . $md . sprintf('%04d', $k + 1)] : null,
+                'totals' => ['gross' => number_format(array_sum(array_map(static fn ($l) => (float) $l['total_gross_value_after_discount'], $L)), 2, '.', ''),
+                    'net' => number_format(array_sum(array_map(static fn ($l) => (float) $l['total_gross_value_after_discount'] - (float) $l['total_tax_value_after_discount'], $L)), 2, '.', ''),
+                    'tax' => number_format(array_sum(array_map(static fn ($l) => (float) $l['total_tax_value_after_discount'], $L)), 2, '.', ''), 'discount' => $x[6] ? '4.20' : '0.00'],
+                'discount' => $x[6] ? ['source' => 'OFFICE_OFFER', 'amount' => '4.20', 'voucher_code' => null] : ($k === 1 ? ['source' => 'VOUCHER', 'amount' => '0.00', 'voucher_code' => 'NOEL-FICTIF'] : []),
                 'shopping_context' => $x[6] ? ['mode' => 'office_catalog', 'office_id' => 40 + $k, 'office_name' => $x[6]] : ['mode' => 'standard'],
                 'payment' => ['method' => $x[5], 'status' => $x[2] === 'webshop' ? ($k === 8 ? 'pending' : 'paid') : null], 'po_number' => $k === 2 ? 'BC-2026-118' : null,
                 'fulfilment' => $x[6] ? ['mode' => 'delivery', 'slot_label' => 'entre 9:45 et 10:15'] : ['mode' => 'collect'], 'created_at' => date('Y-m-d H:i:s', strtotime($date . ' -1 day 15:' . (10 + $k)))]];

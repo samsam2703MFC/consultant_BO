@@ -373,7 +373,7 @@ function pcoTourneesTf(int $shop, array $jours): array
 {
     if (!function_exists('livPourCommandes')) { return [[], [], ['auto' => false, 'bureauDe' => []], ['ok' => false, 'refus' => false, 'motif' => 'le module Livraison n’est pas chargé']]; }
     $tf = livPourCommandes($shop, $jours);
-    $T = []; $manuels = []; $opt = ['auto' => false, 'bureauDe' => [], 'siteDe' => [], 'aLivrer' => [], 'roule' => [], 'noms' => []];
+    $T = []; $manuels = []; $opt = ['auto' => false, 'bureauDe' => [], 'siteDe' => [], 'aLivrer' => [], 'roule' => [], 'noms' => [], 'candidatsDe' => []];
     foreach ($tf['parJour'] as $d => $J) {
         foreach ($J['tournees'] as $t) {
             $T[$t['id']] ??= $t;
@@ -385,6 +385,7 @@ function pcoTourneesTf(int $shop, array $jours): array
         $opt['bureauDe'] += $J['bureauDe'];
         $opt['siteDe'] += $J['siteDe'];
         $opt['aLivrer'] += $J['aLivrer'];
+        $opt['candidatsDe'] += $J['candidatsDe'] ?? [];
     }
     $T = array_values($T);
     usort($T, static fn ($a, $b) => [$a['depart'], $a['id']] <=> [$b['depart'], $b['id']]);
@@ -407,9 +408,10 @@ function ep_commandes_jour(): array
     $tournees = $opt['parJour'][$date] ?? [];
     $opt['tourneesDemain'] = $opt['parJour'][$demain] ?? [];
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $date, $demain, 25);
-    $j = pcoJournee($brut, $tournees, $manuels[$date] ?? [], $date, $now, array_diff_key($opt, ['parJour' => 1, 'roule' => 1, 'noms' => 1]));
+    $j = pcoJournee($brut, $tournees, $manuels[$date] ?? [], $date, $now, array_diff_key($opt, ['parJour' => 1, 'roule' => 1, 'noms' => 1, 'candidatsDe' => 1]));
+    // Les bureaux possibles d'une commande que TF Buddy ne sait pas placer seul (04/12/2026, lot 4) : [commande => [{id, nom, sites}]].
     return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'coupure' => PCO_COUPURE, 'source' => 'tfbuddy', 'tfb' => $tfb]
-        + $j + ['toutes' => $tournees];
+        + $j + ['toutes' => $tournees, 'candidats' => (object) $opt['candidatsDe']];
 }
 
 /** GET /dashboard/commandes/periode?shop=&du=&au= — la semaine ou le mois : jour par jour, par tournée, par bureau, face à
@@ -429,7 +431,7 @@ function ep_commandes_periode(): array
     [$tournees, $manuels, $opt, $tfb] = pcoTourneesTf($shop, $jours);
     [$brut, $panel, $motif] = pcoLireCommandes($shop, $avDu, $au, 40);
     return ['shop' => $shop, 'panel' => $panel, 'motif' => $motif, 'source' => 'tfbuddy', 'tfb' => $tfb]
-        + pcoPeriode($brut, $tournees, $manuels, $du, $au, cmdEtatMaintenant(), array_diff_key($opt, ['parJour' => 1])) + ['toutes' => $tournees];
+        + pcoPeriode($brut, $tournees, $manuels, $du, $au, cmdEtatMaintenant(), array_diff_key($opt, ['parJour' => 1, 'candidatsDe' => 1])) + ['toutes' => $tournees];
 }
 
 function pcoJournal(int $shop, string $msg): void

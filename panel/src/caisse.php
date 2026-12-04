@@ -27,7 +27,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/caisse/ticket?shop=&id=             un ticket, ses lignes, ce qui en reste à rendre
  *   GET  /dashboard/caisse/clients?shop=&type=b2b|b2c&q= les clients du magasin, pour rattacher un ticket
  *   GET  /dashboard/caisse/a-corriger?shop=&id=         ce qui reste à rendre d'un ticket, ligne par ligne (correction-state)
- *   GET  /dashboard/caisse/corrections?shop=&mois=&statut=&ticket=   les corrections d'un mois
+ *   GET  /dashboard/caisse/corrections?shop=&mois=|du=&au=&selon=vente&statut=&rendu=&ticket=   les corrections d'une période
  *   GET  /dashboard/caisse/correction?shop=&id=         une correction, ses lignes, son historique
  *   GET  /dashboard/caisse/controle?shop=&du=&au=       les paires de tickets semblables d'une période
  *   GET  /dashboard/caisse/compte?shop=                 le nombre de paires à vérifier (30 jours), pour le rail
@@ -43,6 +43,8 @@ const CAI_REMBOURSEMENTS = [1, 2, 15];
 const CAI_DISPOSITIONS = ['WASTE', 'CUSTOMER_KEEPS_PRODUCT', 'RETURN_TO_STOCK'];
 const CAI_STATUTS = ['NEW', 'REVIEWED', 'FALSE_POSITIVE', 'CONFIRMED', 'IGNORED'];
 const CAI_TYPES = ['EXACT_PRODUCTS_AND_QUANTITIES' => 'exact', 'SAME_PRODUCTS_DIFFERENT_QUANTITIES' => 'qte', 'ONE_PRODUCT_DIFFERENCE' => 'un'];
+/** « Rattacher » montre au plus ce nombre de clients (12 jusqu'au 04/12/2026, audit A, confort 19) ; au-delà, préciser. */
+const CAI_CLIENTS_MAX = 40;
 /** Une analyse ou une liste du Contrôle couvre au plus ce nombre de jours. */
 const CAI_JOURS_MAX = 31;
 /** Les refus de TF Buddy qui ont un nom, dits au magasin. */
@@ -182,7 +184,7 @@ function caiEtat(array $s): array
  * $choix : [id_transaction_product => quantité]. Une ligne qui a des unités offertes rend d'abord les unités payées
  * (return_allocation), comme le panel le propose.
  */
-function caiCorrectionItems(array $etat, array $choix): array
+function caiCorrectionItems(array $etat, array $choix, array $offerts = []): array
 {
     $par = [];
     foreach ($etat['lignes'] as $l) { $par[$l['id']] = $l; }
@@ -200,7 +202,15 @@ function caiCorrectionItems(array $etat, array $choix): array
         if ($q > $l['reste'] + 1e-9) { return [[], 'on ne rend pas plus de ' . $l['nom'] . ' qu’il n’en reste (' . rtrim(rtrim(number_format($l['reste'], 3, '.', ''), '0'), '.') . ')']; }
         $it = ['id_transaction_product' => $id, 'quantity' => caiQ($q)];
         if ($l['repartition']) {
-            $paye = round(min($q, $l['paye']), 3); $offert = round($q - $paye, 3);
+            // Le magasin choisit combien d'unités rendues étaient offertes (04/12/2026, audit A, confort 15 ; le panel :
+            // `return_allocation {paid, gift}`) ; sans choix, les unités payées d'abord, comme avant.
+            if (array_key_exists($id, $offerts) && $offerts[$id] !== '' && $offerts[$id] !== null) {
+                if (!is_numeric($offerts[$id]) || (float) $offerts[$id] < 0) { return [[], 'le nombre d’unités offertes de ' . $l['nom'] . ' n’est pas un nombre']; }
+                $offert = round(min((float) $offerts[$id], $q), 3); $paye = round($q - $offert, 3);
+                if ($paye > $l['paye'] + 1e-9) { return [[], 'on ne rend pas plus de ' . $l['nom'] . ' payés qu’il n’en reste (' . caiQ($l['paye']) . ')']; }
+            } else {
+                $paye = round(min($q, $l['paye']), 3); $offert = round($q - $paye, 3);
+            }
             if ($offert > $l['offert'] + 1e-9) { return [[], 'la répartition payé / offert de ' . $l['nom'] . ' ne tient pas']; }
             $it['return_allocation'] = ['paid' => caiQ($paye), 'gift' => caiQ($offert)];
         }
@@ -265,15 +275,28 @@ function caiCorrectionDetail(array $d): array
         $a = is_array($i['return_allocation'] ?? null) ? $i['return_allocation'] : null;
         return ['nom' => trim((string) ($i['product_name_snapshot'] ?? '')) . ($port !== '' ? ' · ' . $port : ''), 'pu' => round((float) ($i['unit_gross_price_snapshot'] ?? 0), 2),
             'vendu' => (float) ($i['original_quantity'] ?? 0), 'rendu' => (float) ($i['quantity_corrected'] ?? 0), 'montant' => round(abs((float) ($i['gross_delta'] ?? 0)), 2),
-            'offert' => $a !== null ? (float) ($a['gift'] ?? 0) : 0.0];
+            'offert' => $a !== null ? (float) ($a['gift'] ?? 0) : 0.0,
+            // La TVA, le net et l'arrondi de la ligne (04/12/2026, audit A, confort 17).
+            'tva' => is_numeric($i['item_tax_perc_snapshot'] ?? null) ? (float) $i['item_tax_perc_snapshot'] : null,
+            'net' => is_numeric($i['net_delta'] ?? null) ? round(abs((float) $i['net_delta']), 2) : null,
+            'arrondi' => is_numeric($i['rounding_adjustment'] ?? null) ? round((float) $i['rounding_adjustment'], 2) : 0.0];
     }, achListe($d['items'] ?? []));
     $st = strtoupper((string) ($h['status'] ?? ''));
+    // L'auteur, ce que devient le produit, l'annulation : qui, quand, pourquoi (confort 17). Des noms, rien d'autre.
+    $au = is_array($d['author'] ?? null) ? $d['author'] : [];
+    $an = is_array($d['cancellation'] ?? null) ? $d['cancellation'] : [];
+    $annule = ($an['cancelled_at'] ?? null) ? ['le' => substr((string) $an['cancelled_at'], 0, 16), 'par' => trim((string) ($an['cancelled_by_employee_name'] ?? '')),
+        'motif' => trim((string) ($an['cancel_reason'] ?? ''))] : null;
+    $disp = strtoupper((string) ($d['disposition'] ?? ''));
     return ['id' => (int) ($h['id'] ?? 0), 'numero' => (string) ($h['correction_number'] ?? ''), 'le' => substr((string) ($h['created_at'] ?? ''), 0, 16),
         'statut' => $st === 'CANCELLED' ? 'annulee' : ($st === 'SETTLED' ? 'reglee' : strtolower($st)),
         'transaction' => (int) ($o['id_original_transaction'] ?? 0), 'ticket' => (string) ($o['ticket_key'] ?? ''), 'venteLe' => substr((string) ($o['insert_timestamp'] ?? ''), 0, 16),
         'payeEn' => trim((string) ($p['original']['name'] ?? '')), 'rendu' => trim((string) ($p['refund']['name'] ?? '')),
         'montant' => round(abs((float) ($t['gross_delta'] ?? 0)), 2), 'tva' => round(abs((float) ($t['tax_delta'] ?? 0)), 2),
-        'motif' => $motif, 'lignes' => $L, 'historique' => $E];
+        'net' => is_numeric($t['net_delta'] ?? null) ? round(abs((float) $t['net_delta']), 2) : null,
+        'remise' => is_numeric($t['discount_delta'] ?? null) ? round(abs((float) $t['discount_delta']), 2) : null,
+        'par' => trim((string) ($au['name'] ?? '')), 'produit' => in_array($disp, CAI_DISPOSITIONS, true) ? $disp : null, 'annulee' => $annule,
+        'motif' => trim((string) ($d['reason'] ?? '')) ?: $motif, 'lignes' => $L, 'historique' => $E];
 }
 
 /** Les lignes comparées des deux tickets d'une paire (SalesAnomalyService::buildComparisonRows). */
@@ -313,6 +336,8 @@ function caiAlerte(array $a): array
         'par' => trim((string) ($a['employee_display_name'] ?? '')), 'caisse' => trim((string) ($a['device_name'] ?? '')),
         'statut' => in_array(strtoupper((string) ($a['status'] ?? '')), CAI_STATUTS, true) ? strtoupper((string) $a['status']) : 'NEW',
         'score' => is_numeric($a['severity_score'] ?? null) ? (int) $a['severity_score'] : null, 'resume' => trim((string) ($x['summary'] ?? '')),
+        'idPar' => (int) ($a['id_employee'] ?? 0) ?: null, 'detecteLe' => substr(trim((string) ($a['detected_at'] ?? '')), 0, 16) ?: null,
+        'especes' => !empty($pay['both_cash']),
         'lignes' => caiComparer($x), 'points' => is_array($m['scoring']['breakdown'] ?? null) ? $m['scoring']['breakdown'] : []];
 }
 
@@ -414,20 +439,42 @@ function ep_caisse_clients(int $shop): array
     $q = achTxt($_GET['q'] ?? '', 80);
     $T = pclChercher($L, $q);
     return ['ok' => true, 'type' => $type, 'total' => count($T), 'clients' => array_map(static fn ($c) => ['id' => $c['id'], 'nom' => $c['nom'], 'tva' => $c['tva'],
-        'ville' => $c['ville'], 'differe' => $c['differe']], array_slice($T, 0, 12))];
+        'ville' => $c['ville'], 'differe' => $c['differe']], array_slice($T, 0, CAI_CLIENTS_MAX))];
 }
 
-/** GET /dashboard/caisse/corrections?mois=&statut=&ticket= — les corrections d'un mois. */
+/**
+ * La période des corrections (04/12/2026, audit A, confort 16) : un mois (`mois`), ou du … au … (366 jours au plus) ;
+ * `selon` vente : la date de la vente d'origine (`sale_from`, `sale_to`), sinon celle de la correction. Fonction pure.
+ * → [mois, du, au, selon] ; null si la période ne tient pas.
+ */
+function caiPeriodeCorrections(array $q, string $aujourdhui): ?array
+{
+    [$mois, $du, $au] = caiMois($q['mois'] ?? '', $aujourdhui);
+    $d1 = achDate($q['du'] ?? ''); $d2 = achDate($q['au'] ?? '');
+    if ($d1 !== null || $d2 !== null) {
+        $du = $d1 ?? $d2; $au = $d2 ?? $d1;
+        if ($du > $au) { [$du, $au] = [$au, $du]; }
+        if ((new DateTimeImmutable($du))->diff(new DateTimeImmutable($au))->days > 365) { return null; }
+        $mois = substr($du, 0, 7) === substr($au, 0, 7) && $du === substr($du, 0, 7) . '-01' && $au === (new DateTimeImmutable($du))->modify('last day of this month')->format('Y-m-d') ? substr($du, 0, 7) : null;
+    }
+    return [$mois, $du, $au, ($q['selon'] ?? '') === 'vente' ? 'vente' : 'correction'];
+}
+
+/** GET /dashboard/caisse/corrections?mois=|du=&au=&selon=&statut=&rendu=&ticket= — les corrections d'une période. */
 function ep_caisse_corrections(int $shop): array
 {
-    [$mois, $du, $au] = caiMois($_GET['mois'] ?? '', date('Y-m-d'));
-    $f = ['created_from' => $du, 'created_to' => $au, 'per_page' => 100];
+    $P = caiPeriodeCorrections($_GET, date('Y-m-d'));
+    if ($P === null) { http_response_code(400); return ['error' => 'une période d’un an au plus']; }
+    [$mois, $du, $au, $selon] = $P;
+    $f = $selon === 'vente' ? ['sale_from' => $du, 'sale_to' => $au, 'per_page' => 100] : ['created_from' => $du, 'created_to' => $au, 'per_page' => 100];
     $st = strtoupper((string) ($_GET['statut'] ?? ''));
     if (in_array($st, ['SETTLED', 'CANCELLED'], true)) { $f['status'] = $st; }
+    $rb = (int) ($_GET['rendu'] ?? 0);
+    if (in_array($rb, CAI_REMBOURSEMENTS, true)) { $f['refund_payment_type'] = $rb; }
     $tk = substr(preg_replace('/\D+/', '', (string) ($_GET['ticket'] ?? '')) ?? '', 0, 40);
     // Un n° de ticket se cherche dans TF Buddy, tous mois confondus (04/12/2026, erreur 10 de l'audit A : l'écran ne
     // cherchait que dans le mois chargé).
-    if ($tk !== '') { $f['ticket_key'] = $tk; unset($f['created_from'], $f['created_to']); }
+    if ($tk !== '') { $f['ticket_key'] = $tk; unset($f['created_from'], $f['created_to'], $f['sale_from'], $f['sale_to']); }
     $C = []; $r = null;
     for ($page = 1; $page <= 5; $page++) {
         [$d, $r] = achLire('/shops/' . $shop . '/sales-corrections?' . http_build_query($f + ['page' => $page]), 30);
@@ -438,7 +485,8 @@ function ep_caisse_corrections(int $shop): array
         if ($page >= $tp) { break; }
     }
     usort($C, static fn ($a, $b) => strcmp($b['le'], $a['le']) ?: $b['id'] <=> $a['id']);
-    return ['ok' => true, 'mois' => $mois, 'ticket' => $tk !== '' ? $tk : null, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'magasin' => caiMagasin()];
+    return ['ok' => true, 'mois' => $mois ?? substr($du, 0, 7), 'du' => $du, 'au' => $au, 'selon' => $selon, 'rendu' => $f['refund_payment_type'] ?? null,
+        'ticket' => $tk !== '' ? $tk : null, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'magasin' => caiMagasin()];
 }
 
 /** Une correction du magasin : [détail | null, réponse]. Son ticket d'origine dit à quel magasin elle appartient. */
@@ -683,7 +731,7 @@ function wr_caisse(string $action): array
             if ($e === null) { return achEchec($r, 'la lecture de ce qui reste à rendre'); }
             $etat = caiEtat($e);
             if ($etat['bloque'] !== null) { http_response_code(409); return ['error' => 'Ce ticket ne se corrige pas ici : ' . $etat['bloque'] . '.', 'relire' => true]; }
-            [$items, $err] = caiCorrectionItems($etat, is_array($b['lignes'] ?? null) ? $b['lignes'] : []);
+            [$items, $err] = caiCorrectionItems($etat, is_array($b['lignes'] ?? null) ? $b['lignes'] : [], is_array($b['offerts'] ?? null) ? $b['offerts'] : []);
             if ($err !== null) { return $mal($err); }
             $corps = ['reason' => $motif, 'id_refund_payment_type' => $rb, 'disposition' => $disp, 'idempotency_key' => caiCle($b['cle'] ?? ''), 'items' => $items];
             [$ok, $r] = achEcrire('POST', '/transactions/' . $id . '/corrections', $corps);
@@ -711,7 +759,8 @@ function wr_caisse(string $action): array
             $p = caiPeriode($b['du'] ?? '', $b['au'] ?? '', date('Y-m-d'));
             if ($p === null) { return $mal('une période de ' . CAI_JOURS_MAX . ' jours au plus'); }
             $fen = (int) ($b['fenetre'] ?? 3);
-            if ($fen < 1 || $fen > 15) { return $mal('une fenêtre de 1 à 15 minutes'); }
+            // Jusqu'à une heure (04/12/2026, audit A, confort 18 : le panel n'a pas de plafond ; une heure garde l'analyse lisible).
+            if ($fen < 1 || $fen > 60) { return $mal('une fenêtre de 1 à 60 minutes'); }
             if ($emp === null) { return achSansMagasin('lancer l’analyse'); }
             [$ok, $r] = achEcrire('POST', '/panel/sales-anomalies/detect', ['date_from' => $p[0], 'date_to' => $p[1], 'window_minutes' => $fen, 'dry_run' => false], 90);
             if (!$ok) { return achEchec($r, 'l’analyse'); }
@@ -754,6 +803,16 @@ const CAI_COUT_RAISONS = [
     'INVALID_PRODUCT_PORTION' => 'la portion n’est pas bien configurée',
 ];
 
+/** Le nom d'une portion de TF Buddy en clair (04/12/2026, reste du lot 3 : « ONE_HALF » devient « 1/2 », les mots du panel,
+ *  product-sale-diagnostics.js) ; un code inconnu reste tel quel. Fonction pure. */
+function caiPortion(string $t): ?string
+{
+    $t = mb_substr(trim($t), 0, 40);
+    if ($t === '') { return null; }
+    return ['ONE_HALF' => '1/2', 'ONE_QUARTER' => '1/4', 'ONE_EIGHTH' => '1/8', 'THREE_QUARTERS' => '3/4', 'ONE_THIRD' => '1/3', 'TWO_THIRDS' => '2/3', 'ONE_SIXTH' => '1/6',
+        'WHOLE' => 'entier', 'WEIGHT' => 'au poids'][strtoupper($t)] ?? $t;
+}
+
 /** Sur place, à emporter, livraison : les tickets du jour, sommés heure par heure (fonction pure). Null sans aucune heure lisible. */
 function caiServiceDe($heures): ?array
 {
@@ -785,21 +844,42 @@ function caiCoutDe($d): array
             if ($nm !== '') { $R[] = 'la valeur de « ' . mb_substr($nm, 0, 80) . ' » manque'; }
         }
         $P[] = ['produit' => mb_substr(trim(strip_tags(pclTexte($i['product_name'] ?? ''))) ?: 'produit n° ' . (int) ($i['product_id'] ?? 0), 0, 120),
-            'portion' => mb_substr(pclTexte($i['portion_type'] ?? ''), 0, 40) ?: null, 'lignes' => $n($i['line_count'] ?? null), 'raisons' => $R];
+            'portion' => caiPortion(pclTexte($i['portion_type'] ?? '')), 'lignes' => $n($i['line_count'] ?? null), 'raisons' => $R];
     }
     return ['complet' => false, 'lignes' => $n($x['line_count'] ?? null), 'connues' => $n($x['known_line_count'] ?? null), 'manquantes' => $n($x['unknown_line_count'] ?? null),
         'produits' => $P, 'plus' => max(0, count((array) ($x['issues'] ?? [])) - count($P))];
 }
 
-/** GET /dashboard/caisse/resume-jour?shop=&date= — sur place, à emporter, livraison ; le coût incomplet et ses raisons. */
+/**
+ * La première et la dernière vente de chaque vendeur du jour (04/12/2026, audit A, confort 26 ; le panel :
+ * `statistics/sales/employees/{date}`, `first_sale_time`, `last_sale_time`), rangées par première vente. Le nom affiché et
+ * deux heures, rien d'autre. Fonction pure ; null sans aucune heure lisible.
+ */
+function caiVendeursDe($e): ?array
+{
+    $L = is_array($e) ? (array_is_list($e) ? $e : (array) ($e['data'] ?? $e['employees'] ?? [])) : [];
+    $out = [];
+    foreach ($L as $x) {
+        if (!is_array($x)) { continue; }
+        $de = caiHeure($x['first_sale_time'] ?? ''); $a = caiHeure($x['last_sale_time'] ?? '');
+        if ($de === '' && $a === '') { continue; }
+        $out[] = ['nom' => mb_substr(trim(strip_tags(pclTexte($x['display_name'] ?? ''))), 0, 60) ?: 'sans nom', 'de' => $de ?: null, 'a' => $a ?: null];
+    }
+    usort($out, static fn ($x, $y) => [(string) $x['de'], $x['nom']] <=> [(string) $y['de'], $y['nom']]);
+    return $out ? array_slice($out, 0, 12) : null;
+}
+
+/** GET /dashboard/caisse/resume-jour?shop=&date= — sur place, à emporter, livraison ; le coût incomplet et ses raisons ;
+ *  la première et la dernière vente de chacun. */
 function ep_caisse_resume_jour(int $shop): array
 {
     $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
-    [$h] = achLire('/shops/' . $shop . '/statistics/sales/hourly-distribution/' . $date, 20);
-    [$d, $r] = achLire('/shops/' . $shop . '/statistics/daily-summary?date=' . $date, 20);
+    $P = achParallele(['h' => '/shops/' . $shop . '/statistics/sales/hourly-distribution/' . $date, 'd' => '/shops/' . $shop . '/statistics/daily-summary?date=' . $date,
+        'e' => '/shops/' . $shop . '/statistics/sales/employees/' . $date], 20);
+    $h = $P['h'] ?? null; $d = $P['d'] ?? null; $e = $P['e'] ?? null;
     $j = $d !== null ? pclDonnee($d) : null;
-    return ['ok' => $h !== null || $j !== null, 'date' => $date, 'service' => $h !== null ? caiServiceDe(pclDonnee($h)) : null,
-        'cout' => is_array($j) ? caiCoutDe($j) : null];
+    return ['ok' => $h !== null || $j !== null || $e !== null, 'date' => $date, 'service' => $h !== null ? caiServiceDe(pclDonnee($h)) : null,
+        'cout' => is_array($j) ? caiCoutDe($j) : null, 'vendeurs' => $e !== null ? caiVendeursDe(pclDonnee($e)) : null];
 }
 
 function caiRoute(string $method, string $path): ?array

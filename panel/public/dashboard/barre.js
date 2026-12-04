@@ -57,7 +57,11 @@
   /* Les alertes licence et redevances (04/12/2026, audit A § 10) : une ligne de texte devant les boutons, seulement quand il
    * y a quelque chose à faire ; bordeaux à traiter, gris pour information ; un clic mène à la page. Pas de badge. */
   function alertes() {
-    return (st.alertes || []).map((a, i) => `<button type="button" class="bar-alerte${a.ton === 'ko' ? ' bar-ko' : ' bar-faible'}" data-bar="alerte" data-i="${i}" title="Ouvrir ${a.quoi === 'licence' ? 'Réglages › Abonnement' : 'Trésorerie › Redevances'}">${esc(a.texte)}</button>`).join('');
+    // Une notification urgente à lire (04/12/2026, lot 4, audit A confort 27 : les bandeaux du panel) : son titre, en texte, au
+    // même endroit ; un clic ouvre les Notifications. Une seule ligne, quel que soit leur nombre.
+    const U = ((st.n.D && st.n.D.ok && st.n.D.notifications) || []).filter(x => x.priorite === 'urgent');
+    const urg = U.length ? `<button type="button" class="bar-alerte bar-ko" data-bar="n" title="Ouvrir les notifications">${esc(U[0].titre)}${U.length > 1 ? ` (et ${U.length - 1} autre${U.length > 2 ? 's' : ''} urgente${U.length > 2 ? 's' : ''})` : ''}</button>` : '';
+    return urg + (st.alertes || []).map((a, i) => `<button type="button" class="bar-alerte${a.ton === 'ko' ? ' bar-ko' : ' bar-faible'}" data-bar="alerte" data-i="${i}" title="Ouvrir ${a.quoi === 'licence' ? 'Réglages › Abonnement' : 'Trésorerie › Redevances'}">${esc(a.texte)}</button>`).join('');
   }
   function lireAlertes() {
     if (!connecte()) { if (st.alertes.length) { st.alertes = []; if (st.el) { boutons(); } } return; }
@@ -157,7 +161,7 @@
     N.lit = true; rendreN();
     return get('/dashboard/barre/notifications').then(d => { N.D = d; N.err = null; compte(d.n); })
       .catch(e => { N.D = e.corps && e.corps.refus ? e.corps : null; N.err = e.message; if (e.corps && e.corps.refus) { compte(null); } })
-      .finally(() => { N.lit = false; st.releve = Date.now(); rendreN(); });
+      .finally(() => { N.lit = false; st.releve = Date.now(); rendreN(); if (st.el) { boutons(); } });
   }
   function lireLues(page) {
     const N = st.n;
@@ -172,7 +176,7 @@
     N.busy[id] = true; N.msg = null; rendreN();
     return post('/dashboard/barre/notifications/lue', { id }).then(d => { N.D = d; compte(d.n); N.lues = null; if (puis) { puis(); } })
       .catch(e => { if (e.corps && e.corps.notifications) { N.D = { ok: true, notifications: e.corps.notifications, n: e.corps.n }; compte(e.corps.n); } N.msg = e.message; if (puis && e.code === 404) { puis(); } })
-      .finally(() => { delete N.busy[id]; rendreN(); });
+      .finally(() => { delete N.busy[id]; rendreN(); if (st.el) { boutons(); } });
   }
   const notif = id => ((st.n.D && st.n.D.notifications) || []).find(x => x.id === id);
   function carte(x, lue) {
