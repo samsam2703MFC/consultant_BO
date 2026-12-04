@@ -278,6 +278,16 @@
             {% endif %}
         </div>
     </div>
+    {# [460] C-15 : historia etapu — etap zatwierdzony z dawnego « Status » (status zachowany tutaj i w produkcie). #}
+    {% if stage_history ?? [] %}
+    <div class="card" id="historia-etapu">
+        <div class="card-header"><h4 class="card-title mb-0"><i class="bi bi-signpost-split"></i> Historia etapu</h4></div>
+        <div class="card-body pt-0"><div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Data</th><th>Etap</th><th>Dawny status</th><th>Wcześniej pokazywany etap</th><th>Kto</th></tr></thead>
+            <tbody>{% for h in stage_history %}<tr><td class="text-nowrap">{{ h.created_at|date('d.m.Y H:i') }}</td><td>{{ h.stage_label }}</td><td>{{ h.legacy_status_name ?: '—' }}</td><td>{{ h.previous_label ?: '—' }}</td><td>{{ h.user_name ?: '—' }}</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+    </div>
+    {% endif %}
     {# [456] Dziennik (dawna strona dziennika produktu testowego) : wpisy zachowane, tylko do odczytu ; etap ustawia się wyżej. #}
     {% if stages %}
     <div class="card" id="dziennik">

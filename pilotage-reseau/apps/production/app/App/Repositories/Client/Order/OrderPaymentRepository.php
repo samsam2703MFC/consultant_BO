@@ -5,7 +5,8 @@ namespace App\Repositories\Client\Order;
 
 use App\Repositories\Workshop\WorkshopRepository;
 
-/** [312] Zamówienia klientów : płatność proformy zamówienia (przełącznik) i przypomnienia e-mail / SMS. */
+/** [312] Zamówienia klientów : płatność proformy zamówienia (przełącznik) i przypomnienia e-mail / SMS.
+ *  [462] Statut « opłacona » : seulement par ProformaPaidService (ProformaPaidRepository). */
 final class OrderPaymentRepository extends WorkshopRepository
 {
     /** Zamówienie z proformą, kwotą i kontaktem klienta (null = brak zamówienia). */
@@ -17,11 +18,6 @@ final class OrderPaymentRepository extends WorkshopRepository
                 (SELECT ROUND(SUM(p.total_price_net), 2) FROM document_proforma_product p WHERE p.id_proforma = co.id_proforma) AS proforma_amount
             FROM customer_order co JOIN customer c ON c.id = co.id_customer LEFT JOIN document_proforma doc ON doc.id = co.id_proforma
             WHERE co.id = ?", [$orderId])[0] ?? null;
-    }
-
-    public function setProformaStatus(int $proformaId, string $status): void
-    {
-        $this->db->prepare('UPDATE document_proforma SET status = ? WHERE id = ?')->execute([$status, $proformaId]);
     }
 
     public function companyName(): string

@@ -844,7 +844,7 @@
             return `<div class="tfb-recipe-path" data-recipe-path><p class="alert alert-warning">${esc(t('bom.no_recipe'))}</p>
                 <ol class="tfb-recipe-steps">
                     <li><strong>${esc(t('bom.path.semi'))}</strong><span class="form-text">${esc(t('bom.path.semi_help'))}</span>
-                        <span class="tfb-recipe-links"><a class="btn btn-sm btn-outline-primary" href="${root}/semi-products/new?for_product=${fp}"><i class="bi bi-plus-lg"></i> ${esc(t('bom.path.semi_new'))}</a>
+                        <span class="tfb-recipe-links"><a class="btn btn-sm btn-outline-primary" href="${root}/semi-products/new?for_product=${fp}" data-semi-new="${fp}"><i class="bi bi-plus-lg"></i> ${esc(t('bom.path.semi_new'))}</a>
                         <a class="btn btn-sm btn-link" href="${root}/recipes?type=semi" target="_blank" rel="noopener">${esc(t('bom.path.semi_list'))}</a></span></li>
                     <li><strong>${esc(t('bom.path.recipe'))}</strong><span class="form-text">${esc(t('bom.path.recipe_help'))}</span>
                         <span class="tfb-recipe-links"><a class="btn btn-sm btn-primary" href="${root}/recipes/new?product=${fp}"><i class="bi bi-journal-plus"></i> ${esc(t('bom.path.recipe_new'))}</a></span></li>
@@ -853,7 +853,8 @@
         if (!item.recipe_id) return `<p class="alert alert-warning">${esc(t('bom.no_recipe'))}</p>`;
         return `<p class="tfb-recipe-links"><a class="btn btn-sm btn-outline-primary" href="${root}/recipes/${item.recipe_id}/calculation"><i class="bi bi-calculator"></i> ${esc(t('bom.calculation'))}</a>
             ${fp ? `<a class="btn btn-sm btn-outline-primary" href="${root}/recipes/${item.recipe_id}/edit?product=${fp}"><i class="bi bi-pencil"></i> ${esc(t('bom.edit_recipe'))}</a>
-                <a class="btn btn-sm btn-outline-secondary" href="${root}/semi-products/new?for_product=${fp}"><i class="bi bi-plus-lg"></i> ${esc(t('bom.add_semi'))}</a>` : ''}
+                <a class="btn btn-sm btn-outline-secondary" href="${root}/semi-products/new?for_product=${fp}" data-semi-new="${fp}"><i class="bi bi-plus-lg"></i> ${esc(t('bom.add_semi'))}</a>` : ''}
+            ${item.item_type === 'semi' ? `<a class="btn btn-sm ${item.bom.length ? 'btn-outline-primary' : 'btn-primary'}" href="${root}/semi-products/${item.recipe_id}/edit"><i class="bi bi-pencil"></i> ${esc(t('bom.edit_semi'))}</a>` : ''}
             <span class="form-text">${esc(t('bom.calculation_help'))}</span></p>`;
     }
 
@@ -1271,7 +1272,7 @@
 
     function stepBom(body, item) {
         if (!item.bom.length) {
-            body.innerHTML = `${recipeLinks(item)}${item.recipe_id ? `<p class="text-muted">${esc(t('bom.empty'))}</p>` : ''}${nav(4, false)}`;
+            body.innerHTML = `${recipeLinks(item)}${item.recipe_id ? `<p class="text-muted">${esc(t(item.item_type === 'semi' ? 'bom.semi_empty' : 'bom.empty'))}</p>` : ''}${nav(4, false)}`;
             return;
         }
         // Kompozycja : która grupa ją robi i z jakim wyprzedzeniem się ją zamawia (tablet innej grupy zamawia u niej).
@@ -1815,6 +1816,18 @@
         }
     }
 
+    // [460] C-13 : « Nowy półprodukt » z karty produktu = to samo krótkie okno co na liście i w asystencie (semi-quick.js).
+    // « Od razu » : karta półproduktu, zakładka Receptura ; « później » : receptura produktu z nowym półproduktem.
+    el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-semi-new]');
+        if (!b || !window.SemiQuick) return;
+        e.preventDefault();
+        window.SemiQuick.open({root: api.root, lang: api.lang, forProduct: Number(b.dataset.semiNew) || null, onCreated: (sp) => {
+            if (sp.recipe === 'now') { ui.notify(true, sp.message); location.hash = `#/item/${sp.item_id}/4`; return; }
+            if (sp.next) { location.href = api.root + sp.next; return; }
+            ui.notify(true, sp.message);
+        }});
+    });
     el.addEventListener('click', async (e) => {
         if (!e.target.closest('[data-lang-switch]')) return;
         await api.setLang(api.lang === 'pl' ? 'fr' : 'pl');

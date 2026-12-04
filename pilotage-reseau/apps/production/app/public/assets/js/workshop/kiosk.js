@@ -104,6 +104,7 @@
         'moon': '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />',
         'trophy': '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />',
         'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />',
+        'ellipsis': '<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />',
         'list-ordered': '<path d="M10 12h11" /><path d="M10 18h11" /><path d="M10 6h11" /><path d="M4 10h2" /><path d="M4 6h1v4" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />',
         'clock': '<circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />',
         'handshake': '<path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" />',
@@ -172,7 +173,7 @@
                 ${session ? `<button type="button" class="kiosk-btn is-small kiosk-icon-btn" data-switch aria-label="${esc(t('switch_person'))}">${icon('users')}<span class="kiosk-btn-label">${esc(t('switch_person'))}</span></button>
                 <span class="kiosk-who">${avatar(session.name)}<span class="kiosk-who-name">${esc(session.name)}</span></span>
                 <button type="button" class="kiosk-btn is-small kiosk-icon-btn" data-logout aria-label="${esc(t('logout'))}">${icon('log-out')}<span class="kiosk-btn-label">${esc(t('logout'))}</span></button>` : ''}</div></header>`
-            + (nav && session ? tabs(session.tab || 'clock') : '');
+            + (nav && session ? tabs(session.tab || 'clock', true) : '');
     }
 
     function resetIdle() {
@@ -635,7 +636,10 @@
         // Zakładka Reklamacje : gdy grupa miała reklamacje przyjęte przez biuro w ostatnich 12 miesiącach.
         s.complaints = complaints ? complaints.year : 0;
         const bar = el.querySelector('.kiosk-tabs:not(.is-home)');
-        if (bar && (s.machines || s.dev || s.complaints)) bar.outerHTML = tabs(s.tab || 'production');
+        if (bar && (s.machines || s.dev || s.complaints)) {
+            el.querySelector('.kiosk-subtabs')?.remove();
+            bar.outerHTML = tabs(s.tab || 'production', bar.dataset.sub !== '1');
+        }
     }
 
     // PIN pour tout le monde (28/10/2026) : toucher un présent ouvre le PIN (accueil, widgets, « Zmień osobę »).
@@ -643,13 +647,15 @@
         renderPin(who);
     }
 
-    // Menu du bas de l'accueil : le même que celui d'une personne ; toucher → « qui ? » (ou directement le seul présent).
+    // Menu du bas de l'accueil : les onglets d'une personne ; toucher → « qui ? » (ou directement le seul présent).
+    // [461] B-45 : Produkcja (magazyn grupy compris, aussi par le widget « Magazyn grupy ») · Jakość · Receptury · Premia ·
+    // Cały tydzień — au plus 5, libellés entiers.
     function homeMenu() {
-        const items = [['production', 'package', 'tab_production'], ['stock', 'warehouse', 'tab_stock'], ['quality', 'shield-check', 'tab_quality'], ['recipes', 'book-open', 'tab_recipes'],
+        const items = [['production', 'package', 'nav_production'], ['quality', 'shield-check', 'nav_quality'], ['recipes', 'book-open', 'tab_recipes'],
             ...(groupBonus ? [['bonus', 'trophy', 'tab_bonus']] : [])];
         return `<nav class="kiosk-tabs is-home" aria-label="${esc(t('tabs'))}">${items.map(([k, ic, label]) => `<button type="button" class="kiosk-tab" data-home-tab="${k}">
-            <span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}
-            <button type="button" class="kiosk-tab" data-week-open><span class="kiosk-tab-icon">${icon('calendar-days')}</span><span class="kiosk-tab-label">${esc(t('home_week_all'))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t('home_week_short'))}</span></button></nav>`;
+            <span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`).join('')}
+            <button type="button" class="kiosk-tab" data-week-open><span class="kiosk-tab-icon">${icon('calendar-days')}</span><span class="kiosk-tab-label">${esc(t('home_week_all'))}</span></button></nav>`;
     }
     let homePresent = [];
     el.addEventListener('click', (e) => {
@@ -713,21 +719,66 @@
         idleTimer = window.setTimeout(() => (who.tab && session ? logout(t('idle_logout')) : renderHome()), 30000);
     }
 
-    // --- Menu osoby : Czas pracy / Produkcja / Kontrola jakości / Receptury ---------------------------
-    const TABS = [['day', 'list-ordered', 'tab_day'], ['clock', 'clock', 'tab_clock'], ['production', 'package', 'tab_production'], ['stock', 'warehouse', 'tab_stock'], ['quality', 'shield-check', 'tab_quality'], ['complaints', 'message-square-warning', 'tab_complaints'], ['recipes', 'book-open', 'tab_recipes'], ['machines', 'bot', 'tab_machines'], ['dev', 'flask-conical', 'tab_dev'], ['orders', 'handshake', 'tab_orders'], ['bonus', 'trophy', 'tab_bonus']];
+    // --- Menu osoby ---------------------------------------------------------------------------------------
+    // [461] Audit UX B-45 (maquette 3) : au plus 5 onglets en bas, libellés entiers — Mój dzień · Produkcja (produkcja dnia,
+    // magazyn grupy, zamówienia grup : sous-onglets en haut de la page) · Jakość (kontrola, reklamacje) · Receptury · Więcej
+    // (feuille au-dessus de la barre : czas pracy, maszyny, nowe produkty, premia). Un écran sans contenu pour ce groupe ou
+    // cette personne n'apparaît pas ; un onglet du bas sans aucun écran non plus. Les clés d'écran (openTab, widgets de
+    // l'accueil, bascule de personne, hala.js) ne changent pas : chacune s'ouvre à sa nouvelle place.
+    const SCREENS = {day: ['list-ordered', 'tab_day'], clock: ['clock', 'tab_clock'], production: ['package', 'sub_production'], stock: ['warehouse', 'sub_stock'],
+        orders: ['handshake', 'sub_orders'], quality: ['shield-check', 'sub_quality'], complaints: ['message-square-warning', 'sub_complaints'], recipes: ['book-open', 'tab_recipes'],
+        machines: ['bot', 'tab_machines'], dev: ['flask-conical', 'tab_dev'], bonus: ['trophy', 'tab_bonus']};
+    const NAV = [['day', 'list-ordered', 'tab_day', ['day']], ['production', 'package', 'nav_production', ['production', 'stock', 'orders']],
+        ['quality', 'shield-check', 'nav_quality', ['quality', 'complaints']], ['recipes', 'book-open', 'tab_recipes', ['recipes']],
+        ['more', 'ellipsis', 'nav_more', ['clock', 'machines', 'dev', 'bonus']]];
+    // Zakładki Maszyny (TRS) i Nowe produkty tylko, gdy grupa tabletu ma maszyny z TRS / produkty pokazane na tablecie.
+    const screenShown = (k) => (k !== 'machines' || (session && session.machines > 0)) && (k !== 'dev' || (session && session.dev > 0))
+        && (k !== 'clock' || !(deviceInfo && deviceInfo.mode === 'atelier')) && (k !== 'bonus' || (session && session.bonus))
+        && (k !== 'orders' || (session && session.orders)) && (k !== 'complaints' || (session && session.complaints > 0))
+        && (k !== 'day' || (session && session.hala));
     const personHeader = () => header();
-    function tabs(active) {
+    const navOf = (k) => (NAV.find(n => n[3].includes(k)) || NAV[1])[0];
+    const navList = () => NAV.map(([k, ic, label, keys]) => [k, ic, label, keys.filter(screenShown)]).filter(n => n[3].length);
+    // noSub : écran de détail (partie, recette, nouveau produit…) — la barre du bas seule, sans les sous-onglets.
+    function tabs(active, noSub) {
         if (session) session.tab = active;
-        // Zakładki Maszyny (TRS) i Nowe produkty tylko, gdy grupa tabletu ma maszyny z TRS / produkty pokazane na tablecie.
-        const shown = ([k]) => (k !== 'machines' || (session && session.machines > 0)) && (k !== 'dev' || (session && session.dev > 0))
-            && (k !== 'clock' || !(deviceInfo && deviceInfo.mode === 'atelier')) && (k !== 'bonus' || (session && session.bonus))
-            && (k !== 'orders' || (session && session.orders)) && (k !== 'complaints' || (session && session.complaints > 0))
-            && (k !== 'day' || (session && session.hala));
-        // [358] Plus de 6 onglets : deux rangées (tablette en portrait) au lieu de libellés coupés.
-        const list = TABS.filter(shown);
-        return `<nav class="kiosk-tabs ${list.length > 6 ? 'is-many' : ''}" role="tablist" aria-label="${esc(t('tabs'))}">${list.map(([k, ic, label]) => `<button type="button" class="kiosk-tab ${k === active ? 'is-active' : ''}"
-            role="tab" aria-selected="${k === active}" aria-label="${esc(t(label))}" data-tab="${k}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span><span class="kiosk-tab-short" aria-hidden="true">${esc(t(label + '_short'))}</span></button>`).join('')}</nav>`;
+        const cur = navOf(active);
+        const list = navList();
+        const nav = `<nav class="kiosk-tabs" role="tablist" aria-label="${esc(t('tabs'))}" data-sub="${noSub ? 0 : 1}">${list.map(([k, ic, label, keys]) => k === 'more'
+            ? `<button type="button" class="kiosk-tab ${k === cur ? 'is-active' : ''}" role="tab" aria-selected="${k === cur}" aria-label="${esc(t(label))}" aria-haspopup="true"
+                aria-expanded="false" aria-controls="kiosk-more" data-more><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`
+            : `<button type="button" class="kiosk-tab ${k === cur ? 'is-active' : ''}"
+            role="tab" aria-selected="${k === cur}" aria-label="${esc(t(label))}" data-tab="${keys[0]}"><span class="kiosk-tab-icon">${icon(ic)}</span><span class="kiosk-tab-label">${esc(t(label))}</span></button>`).join('')}</nav>`;
+        const group = noSub ? null : list.find(n => n[0] === cur && n[0] !== 'more');
+        const sub = group && group[3].length > 1 ? `<nav class="kiosk-subtabs" aria-label="${esc(t(group[2]))}">${group[3].map(k => `<button type="button" class="kiosk-subtab ${k === active ? 'is-active' : ''}"
+            ${k === active ? 'aria-current="page"' : ''} data-tab="${k}">${icon(SCREENS[k][0])}<span>${esc(t(SCREENS[k][1]))}</span></button>`).join('')}</nav>` : '';
+        return nav + sub;
     }
+    // Więcej : feuille au-dessus de la barre (cibles de 64 px) ; toucher un écran l'ouvre, toucher à côté ou Échap la ferme.
+    function closeMore(focus) {
+        const sheet = el.querySelector('[data-more-sheet]');
+        if (!sheet) return false;
+        sheet.remove();
+        const b = el.querySelector('[data-more]');
+        if (b) { b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); }
+        return true;
+    }
+    function openMore() {
+        if (closeMore()) return;
+        const more = navList().find(n => n[0] === 'more');
+        if (!more || !session) return;
+        const box = document.createElement('div');
+        box.className = 'kiosk-more';
+        box.dataset.moreSheet = '';
+        box.innerHTML = `<div class="kiosk-more-dim" data-more-close></div><div class="kiosk-more-box" id="kiosk-more" role="dialog" aria-label="${esc(t('nav_more'))}">
+            <p class="kiosk-more-title">${esc(t('nav_more'))}</p>${more[3].map(k => `<button type="button" class="kiosk-more-item ${k === session.tab ? 'is-active' : ''}"
+                ${k === session.tab ? 'aria-current="page"' : ''} data-tab="${k}">${icon(SCREENS[k][0])}<span>${esc(t(SCREENS[k][1]))}</span></button>`).join('')}</div>`;
+        el.appendChild(box);
+        const b = el.querySelector('[data-more]');
+        if (b) b.setAttribute('aria-expanded', 'true');
+        box.querySelector('[data-tab]').focus();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(true); });
     function openTab(k, message) {
         if (k === 'day') return window.tfbHala ? window.tfbHala.open(hala, message) : renderProduction(message);
         if (k === 'recipes') return renderRecipes(message);
@@ -1080,6 +1131,10 @@
 
     // Dostawy surowców zespołu : zamówienia u dostawców w tygodniu z surowcami, których zespół potrzebuje
     // (kto, kiedy, co, ile, dla jakich produktów) ; przyjęte dawniej niż dziś pominięte.
+    // [461] Audit UX B-26 (maquette 4) : lecture seule. La réception (quantité, lot, DLC, température, photos, conforme /
+    // niezgodność) se fait uniquement sur la tablette Przyjęcia (tablette d'emballage, mode « Przyjęcia ») ; ici l'état en
+    // mot : « przyjęta HH:MM », « oczekiwana dziś / jutro / pt 05.12 », « spóźniona ». L'heure prévue n'existe pas dans
+    // les commandes fournisseurs (date seulement) : pas d'« ok. HH:MM » inventé.
     let prodWeek = null;
     function deliveriesCard() {
         if (!prodWeek) return '';
@@ -1087,138 +1142,25 @@
         const tomorrow = isoDay(today, 1);
         const state = (l) => l.received >= l.quantity - 0.0005 ? 'received' : (l.received > 0 ? 'partial' : 'expected');
         const list = prodWeek.deliveries
-            .map(o => ({...o, done: o.lines.every(l => state(l) === 'received'), late: o.date !== null && o.date < today && !o.lines.every(l => state(l) === 'received')}))
+            .map(o => ({...o, done: o.lines.every(l => state(l) === 'received'), some: o.lines.some(l => l.received > 0),
+                late: o.date !== null && o.date < today && !o.lines.every(l => state(l) === 'received')}))
             .filter(o => !(o.done && o.date !== null && o.date < today))
             .sort((a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : 1);
-        const when = (o) => o.date === null ? t('week_undated') : (o.date === today ? t('delivery_today') : (o.date === tomorrow ? t('delivery_tomorrow')
-            : `${t('weekday_' + (((new Date(o.date + 'T12:00:00').getDay() + 6) % 7) + 1))} ${dm(o.date)}`));
-        return `<section class="kiosk-card kiosk-prod-deliveries"><h2>${icon('truck')} ${esc(t('prod_deliveries_title'))}</h2>
-            ${list.length ? list.map(o => `<div class="kiosk-plan-delivery ${o.late ? 'is-late' : ''} ${o.date === today ? 'is-today' : ''}"><span>${icon('truck')}</span><div>
-                <h3>${esc(o.supplier || '—')} <span class="kiosk-tag ${o.late ? 'is-late' : (o.date === today ? 'is-ship' : '')}">${esc(o.late ? t('delivery_late', {date: dm(o.date)}) : when(o))}</span></h3>
-                ${o.lines.map(l => `<p>${esc(l.name)} — ${esc(wq(l.quantity, l.unit, l.factor))} <span class="kiosk-muted">(${esc(t('week_delivery_' + state(l)))} · ${esc(t('week_need', {qty: wq(l.need, l.unit, l.factor)}))})</span>
-                    ${l.products && l.products.length ? `<br><small class="kiosk-muted">${esc(t('delivery_for', {products: l.products.slice(0, 3).join(', ') + (l.products.length > 3 ? '…' : '')}))}</small>` : ''}</p>`).join('')}
-                ${!o.done && ['sent', 'partial'].includes(o.status) ? `<button type="button" class="kiosk-btn is-primary is-small" data-receive-order="${o.order_id}">${icon('package')} ${esc(t('rx_open'))}</button>` : ''}
-            </div></div>`).join('') : `<p class="kiosk-muted">${esc(t('prod_deliveries_none'))}</p>`}</section>`;
-    }
-
-    // Przyjęcie dostawy (asystent, 5 kroków) : 1 dostawa → 2 ilości (z zamówienia) → 3 partia i data ważności (wpisane,
-    // zdjęcie albo skan etykiety) → 4 problem ? (niezgodność dostawcy) → 5 zatwierdzenie. Bez cen (cena z zamówienia).
-    const RX_STEPS = 5;
-    const rxNum = (v) => { const n = Number(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null; };
-    const rxFmt = (v) => Number(v).toLocaleString(lang === 'fr' ? 'fr-FR' : 'pl-PL', {maximumFractionDigits: 3, useGrouping: false});
-    async function renderReceive(orderId) {
-        stopScan();
-        longIdle = true;
-        resetIdle();
-        let o;
-        try { o = await api('GET', `/kiosk/deliveries/${orderId}`, undefined, true); } catch (err) { toast(err.offline ? t('offline_retry') : err.message, true); return; }
-        if (!o.receivable) { toast(t('rx_not_receivable'), true); return; }
-        const rx = {step: 1, qty: {}, lot: {}, bb: {}, pb: {}};
-        o.lines.filter(l => l.remaining > 0).forEach(l => { rx.qty[l.id] = rxFmt(l.remaining / l.factor); });
-        drawReceive(o, rx);
-    }
-
-    function drawReceive(o, rx) {
-        resetIdle();
-        const open = o.lines.filter(l => l.remaining > 0);
-        const taken = open.filter(l => (rxNum(rx.qty[l.id]) || 0) > 0);
-        const step = rx.step;
-        const bar = `<ol class="kiosk-eod-steps">${Array.from({length: RX_STEPS}, (_, k) => k + 1).map(n => `<li class="${n === step ? 'is-on' : (n < step ? 'is-done' : '')}"><span>${n}</span>${esc(t('rx_step_' + n))}</li>`).join('')}</ol>`;
-        let body = '';
-        if (step === 1) {
-            body = `<p class="kiosk-status">${esc(o.supplier || '—')} · ${esc(o.code)}${o.delivery_date ? ' · ' + esc(t('rx_planned', {date: dm(o.delivery_date)})) : ''}</p>
-                <p class="kiosk-muted">${esc(t('rx_check_help'))}</p>
-                <ul class="kiosk-qc">${open.map(l => `<li class="kiosk-qc-row"><span><strong>${esc(l.name)}</strong></span><span>${esc(wq(l.remaining, l.unit, l.factor))}${l.received_qty > 0 ? ` <small class="kiosk-muted">(${esc(t('rx_already', {qty: wq(l.received_qty, l.unit, l.factor)}))})</small>` : ''}</span></li>`).join('')}</ul>`;
-        } else if (step === 2) {
-            body = `<p class="kiosk-muted">${esc(t('rx_qty_help'))}</p><div class="kiosk-rx-lines">${open.map(l => `<div class="kiosk-card kiosk-rx-line" data-rxline="${l.id}">
-                <div><h3>${esc(l.name)}</h3><span class="kiosk-muted">${esc(t('rx_ordered', {qty: wq(l.remaining, l.unit, l.factor)}))}</span></div>
-                <label class="kiosk-rx-qty"><input inputmode="decimal" autocomplete="off" data-rxqty value="${esc(rx.qty[l.id] ?? '')}"> <span>${esc(l.unit)}</span></label>
-                <div class="kiosk-row"><button type="button" class="kiosk-btn is-small" data-rxall>${esc(t('rx_all'))}</button><button type="button" class="kiosk-btn is-small" data-rxnone>${esc(t('rx_none'))}</button></div></div>`).join('')}</div>
-                <p class="kiosk-error" data-error role="alert"></p>`;
-        } else if (step === 3) {
-            body = `<p class="kiosk-muted">${esc(t('rx_lots_help'))}</p>${taken.map(l => `<article class="kiosk-card kiosk-lot ${rx.lot[l.id] ? 'is-ok' : ''}" data-rxlot="${l.id}">
-                <div class="kiosk-lot-head"><div><h3>${esc(l.name)}</h3><span class="kiosk-muted">${esc(rx.qty[l.id])} ${esc(l.unit)}</span></div></div>
-                <div class="kiosk-lot-fields">
-                    <label>${esc(t('lot_number'))}<input name="lot" autocomplete="off" autocapitalize="characters" maxlength="64" value="${esc(rx.lot[l.id] || '')}"></label>
-                    <label>${esc(t('lot_best_before'))}<input name="bb" type="date" value="${esc(rx.bb[l.id] || '')}"></label>
-                    ${canScan() ? `<button type="button" class="kiosk-btn is-small is-primary" data-scan>${icon('scan-line')} ${esc(t('lot_scan'))}</button>` : ''}
-                    <label class="kiosk-btn is-small kiosk-photo">${icon('camera')} ${esc(t('lot_photo'))}<input type="file" accept="image/*" capture="environment" data-photo hidden></label></div>
-                <div class="kiosk-ocr" data-ocr hidden></div></article>`).join('')}`;
-        } else if (step === 4) {
-            body = `<p class="kiosk-muted">${esc(t('rx_problem_help'))}</p>${open.map(l => { const pb = rx.pb[l.id] || {}; return `<div class="kiosk-card kiosk-rx-pb ${pb.on ? 'is-on' : ''}" data-rxpb="${l.id}">
-                <label class="kiosk-rx-check"><input type="checkbox" data-pon ${pb.on ? 'checked' : ''}> <strong>${esc(l.name)}</strong></label>
-                <div data-pfields ${pb.on ? '' : 'hidden'}><label class="is-wide">${esc(t('rx_problem_desc'))}<input data-pdesc maxlength="500" value="${esc(pb.desc || '')}" placeholder="${esc(t('rx_problem_ph'))}"></label>
-                    <div class="kiosk-row">${['minor', 'major', 'critical'].map(v => `<button type="button" class="kiosk-btn is-small ${(pb.sev || 'minor') === v ? 'is-primary' : ''}" data-psev="${v}">${esc(t('rx_sev_' + v))}</button>`).join('')}
-                    <label class="kiosk-rx-qty">${esc(t('rx_problem_qty'))} <input inputmode="decimal" data-pqty value="${esc(pb.qty || '')}"> <span>${esc(l.unit)}</span></label></div></div></div>`; }).join('')}
-                <p class="kiosk-error" data-error role="alert"></p>`;
-        } else {
-            const pbs = open.filter(l => rx.pb[l.id] && rx.pb[l.id].on);
-            body = `<p class="kiosk-muted">${esc(t('rx_confirm_help'))}</p><table class="kiosk-table"><thead><tr><th>${esc(t('rx_col_material'))}</th><th class="is-num">${esc(t('rx_col_qty'))}</th><th>${esc(t('lot_number'))}</th><th>${esc(t('lot_best_before'))}</th></tr></thead>
-                <tbody>${taken.map(l => `<tr><td>${esc(l.name)}</td><td class="is-num"><strong>${esc(rx.qty[l.id])} ${esc(l.unit)}</strong></td><td>${rx.lot[l.id] ? esc(rx.lot[l.id]) : `<span class="kiosk-muted">${esc(t('rx_no_lot'))}</span>`}</td><td>${rx.bb[l.id] ? esc(dm(rx.bb[l.id]) + '.' + rx.bb[l.id].slice(0, 4)) : '—'}</td></tr>`).join('')}</tbody></table>
-                ${pbs.length ? `<p class="kiosk-error">${icon('triangle-alert', 'is-sm')} ${esc(t('rx_nc_count', {n: pbs.length}))}</p>` : ''}
-                ${taken.length < open.length ? `<p class="kiosk-muted">${esc(t('rx_partial', {n: open.length - taken.length}))}</p>` : ''}
-                <p class="kiosk-error" data-error role="alert"></p>`;
-        }
-        el.innerHTML = header() + `<section class="kiosk-card kiosk-eod kiosk-rx"><h2>${icon('truck')} ${esc(t('rx_title', {supplier: o.supplier || o.code}))}</h2>${bar}
-            <h3 class="kiosk-eod-step">${esc(t('rx_step_' + step))}</h3>${body}
-            <div class="kiosk-row is-end"><button type="button" class="kiosk-btn" data-rxback>${esc(step > 1 ? t('back') : t('cancel'))}</button>
-                <button type="button" class="kiosk-btn is-primary" data-rxnext>${esc(step < RX_STEPS ? t('eod_next') : t('rx_save'))}</button></div></section>`;
-        // Wartości z bieżącego kroku zostają przy przejściu dalej / wstecz.
-        const keep = () => {
-            el.querySelectorAll('[data-rxline]').forEach(c => { rx.qty[c.dataset.rxline] = c.querySelector('[data-rxqty]').value.trim(); });
-            el.querySelectorAll('[data-rxlot]').forEach(c => { rx.lot[c.dataset.rxlot] = c.querySelector('[name=lot]').value.trim().replace(/\s+/g, ' ').toUpperCase(); rx.bb[c.dataset.rxlot] = c.querySelector('[name=bb]').value; });
-            el.querySelectorAll('[data-rxpb]').forEach(c => {
-                const pb = rx.pb[c.dataset.rxpb] || (rx.pb[c.dataset.rxpb] = {});
-                pb.on = c.querySelector('[data-pon]').checked;
-                pb.desc = c.querySelector('[data-pdesc]').value.trim();
-                pb.qty = c.querySelector('[data-pqty]').value.trim();
-            });
+        const when = (o) => o.date === today ? t('delivery_today') : (o.date === tomorrow ? t('delivery_tomorrow')
+            : `${t('weekday_' + (((new Date(o.date + 'T12:00:00').getDay() + 6) % 7) + 1))} ${dm(o.date)}`);
+        const at = (o) => !o.received_at ? '' : (o.received_at.slice(0, 10) === today ? hhmm(o.received_at) : `${dm(o.received_at.slice(0, 10))} ${hhmm(o.received_at)}`);
+        const pill = (o) => {
+            if (o.done) return `<span class="kiosk-tag is-ok">${icon('circle-check', 'is-sm')} ${esc(t('dv_received', {time: at(o)}).trim())}</span>`;
+            if (o.late) return `<span class="kiosk-tag is-bad">${icon('triangle-alert', 'is-sm')} ${esc(t(o.some ? 'dv_partial_late' : 'dv_late', {date: dm(o.date), time: at(o)}).replace(/\s+·/, ' ·').trim())}</span>`;
+            if (o.some) return `<span class="kiosk-tag is-warn">${icon('clock', 'is-sm')} ${esc(t('dv_partial', {time: at(o)}).trim())}</span>`;
+            return `<span class="kiosk-tag is-warn">${icon('clock', 'is-sm')} ${esc(o.date === null ? t('dv_undated') : t('dv_expected', {when: when(o)}))}</span>`;
         };
-        const error = (m) => { const e = el.querySelector('[data-error]'); if (e) e.textContent = m; else toast(m, true); };
-        el.querySelector('section').addEventListener('input', resetIdle);
-        el.querySelectorAll('[data-rxline]').forEach(c => {
-            const l = o.lines.find(x => x.id === Number(c.dataset.rxline));
-            c.querySelector('[data-rxall]').addEventListener('click', () => { c.querySelector('[data-rxqty]').value = rxFmt(l.remaining / l.factor); });
-            c.querySelector('[data-rxnone]').addEventListener('click', () => { c.querySelector('[data-rxqty]').value = '0'; });
-        });
-        el.querySelectorAll('[data-rxlot]').forEach(card => {
-            const slot = {};
-            card.querySelector('[data-photo]')?.addEventListener('change', async (e) => {
-                const file = e.target.files && e.target.files[0];
-                e.target.value = '';
-                busy = false;
-                if (file) await photo(card, file, slot);
-            });
-            card.querySelector('.kiosk-photo')?.addEventListener('click', () => { stopScan(); busy = true; resetIdle(); });
-            card.querySelector('[data-scan]')?.addEventListener('click', () => scan(card, slot));
-        });
-        el.querySelectorAll('[data-rxpb]').forEach(c => {
-            const pb = rx.pb[c.dataset.rxpb] || (rx.pb[c.dataset.rxpb] = {});
-            c.querySelector('[data-pon]').addEventListener('change', (e) => { c.querySelector('[data-pfields]').hidden = !e.target.checked; c.classList.toggle('is-on', e.target.checked); if (e.target.checked) c.querySelector('[data-pdesc]').focus(); });
-            c.querySelectorAll('[data-psev]').forEach(b => b.addEventListener('click', () => { pb.sev = b.dataset.psev; c.querySelectorAll('[data-psev]').forEach(x => x.classList.toggle('is-primary', x === b)); }));
-        });
-        el.querySelector('[data-rxback]').addEventListener('click', () => { stopScan(); keep(); if (step > 1) { rx.step = step - 1; drawReceive(o, rx); } else renderProduction(); });
-        el.querySelector('[data-rxnext]').addEventListener('click', async (e) => {
-            stopScan();
-            keep();
-            if (step === 2) {
-                const bad = open.find(l => rx.qty[l.id] !== '' && (rxNum(rx.qty[l.id]) === null || rxNum(rx.qty[l.id]) < 0));
-                if (bad) return error(t('rx_qty_invalid', {name: bad.name}));
-                if (!open.some(l => (rxNum(rx.qty[l.id]) || 0) > 0)) return error(t('rx_nothing'));
-            }
-            if (step === 4) {
-                const bad = open.find(l => rx.pb[l.id] && rx.pb[l.id].on && !rx.pb[l.id].desc);
-                if (bad) return error(t('rx_problem_missing', {name: bad.name}));
-            }
-            if (step < RX_STEPS) { rx.step = step + 1; drawReceive(o, rx); window.scrollTo(0, 0); return; }
-            const body = {lines: taken.map(l => ({id: l.id, quantity: Math.round(rxNum(rx.qty[l.id]) * l.factor * 1000) / 1000, lot_number: rx.lot[l.id] || null, best_before: rx.bb[l.id] || null})),
-                problems: open.filter(l => rx.pb[l.id] && rx.pb[l.id].on).map(l => { const q = rxNum(rx.pb[l.id].qty); return {line_id: l.id, description: rx.pb[l.id].desc, severity: rx.pb[l.id].sev || 'minor', quantity: q && q > 0 ? Math.round(q * l.factor * 1000) / 1000 : null}; })};
-            e.target.disabled = true;
-            try {
-                await api('POST', `/kiosk/deliveries/${o.id}/receive`, body, true);
-                renderProduction(body.problems.length ? t('rx_saved_nc', {n: body.problems.length}) : t('rx_saved', {supplier: o.supplier || o.code}));
-            } catch (err) { e.target.disabled = false; error(err.offline ? t('offline_retry') : err.message); }
-        });
+        const title = (o) => `${o.lines.slice(0, 3).map(l => l.name).join(', ')}${o.lines.length > 3 ? '…' : ''} · ${o.supplier || '—'}`;
+        return `<section class="kiosk-card kiosk-prod-deliveries"><h2>${icon('truck')} ${esc(t('prod_deliveries_title'))}</h2>
+            ${list.length ? `<div class="kiosk-dv-list">${list.map(o => `<article class="kiosk-dv"><h3>${esc(title(o))}</h3>${pill(o)}
+                ${o.lines.map(l => `<p class="kiosk-dv-line">${esc(l.name)} — ${esc(wq(l.quantity, l.unit, l.factor))} · ${esc(t('week_need', {qty: wq(l.need, l.unit, l.factor)}))}${o.some && !o.done ? ` · ${esc(t('week_delivery_' + state(l)))}` : ''}${l.products && l.products.length ? ` · ${esc(t('delivery_for', {products: l.products.slice(0, 3).join(', ') + (l.products.length > 3 ? '…' : '')}))}` : ''}</p>`).join('')}
+            </article>`).join('')}</div>` : `<p class="kiosk-muted">${esc(t('prod_deliveries_none'))}</p>`}
+            <p class="kiosk-muted kiosk-dv-where">${esc(t('dv_where'))}</p></section>`;
     }
 
     // Accueil Produkcja : la liste à produire (une ligne par produit), un autre produit (recherche), la journée
@@ -1263,7 +1205,6 @@
         });
         el.querySelector('[data-open-validate]')?.addEventListener('click', () => renderLines(day, me, 'plan'));
         el.querySelectorAll('[data-open-stock]').forEach(b => b.addEventListener('click', () => { if (session) session.stockView = b.dataset.openStock; openTab('stock'); }));
-        el.querySelectorAll('[data-receive-order]').forEach(b => b.addEventListener('click', () => renderReceive(Number(b.dataset.receiveOrder))));
         el.querySelector('[data-close-day]')?.addEventListener('click', () => renderEndDay(day, me, 1));
         bindIncoming(() => renderProduction());
         // Retour d'une action ouverte depuis l'assistant « Koniec dnia » (lots, NC, perte) : on reprend à son étape.
@@ -3089,7 +3030,9 @@
     // Menu en bas et sortie : délégation (le menu est redessiné avec chaque écran). Onglet actif touché = retour à sa page.
     el.addEventListener('click', (e) => {
         const tab = e.target.closest('[data-tab]');
-        if (tab && session) { stopScan(); openTab(tab.dataset.tab); return; }
+        if (tab && session) { stopScan(); closeMore(); openTab(tab.dataset.tab); return; }
+        if (e.target.closest('[data-more]') && session) { openMore(); return; }
+        if (e.target.closest('[data-more-close]')) { closeMore(true); return; }
         if (e.target.closest('[data-logout]')) logout();
         if (e.target.closest('[data-switch]') && session) { stopScan(); renderSwitch(); }
         if (e.target.closest('[data-change-group]') && session) { stopScan(); logout(); }

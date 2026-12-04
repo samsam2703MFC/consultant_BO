@@ -113,6 +113,35 @@ class CommunicationMessageRepository extends BaseRepository
         }
     }
 
+    /** [462] Types des rappels de paiement d'une proforma (niveaux 1–5 et anciens types). */
+    public const PROFORMA_REMINDER_SQL = "(message_type LIKE 'proforma\\_reminder\\_%' OR message_type LIKE 'proforma\\_payment\\_reminder%')";
+
+    public static function isProformaReminder(string $type): bool
+    {
+        return (bool) preg_match('/^(proforma_reminder_|proforma_payment_reminder)/', $type);
+    }
+
+    /**
+     * [462] Proforma opłacona (décision du 04.12.2026) : les rappels de paiement encore en file ne partent pas.
+     * Statut « cancelled », message conservé. Seulement « queued » : un envoi en cours (« processing ») est arrêté par le
+     * worker juste avant l'envoi (CommunicationEmailDeliveryWorker). Retourne le nombre de rappels annulés.
+     */
+    public function cancelQueuedProformaReminders(int $proformaId): int
+    {
+        $st = $this->db->prepare("UPDATE communication_message SET status = 'cancelled', error_message = :why, locked_at = NULL, locked_by = NULL
+            WHERE id_proforma = :p AND status = 'queued' AND " . self::PROFORMA_REMINDER_SQL);
+        $st->execute(['p' => $proformaId, 'why' => self::CANCEL_PAID]);
+        return $st->rowCount();
+    }
+
+    /** [462] Un message (pris par le worker) qui ne doit pas partir : « cancelled », raison gardée. */
+    public function markCancelled(int $id, string $why): void
+    {
+        $this->executeStatement("UPDATE communication_message SET status = 'cancelled', error_message = :why, locked_at = NULL, locked_by = NULL WHERE id = :id", ['id' => $id, 'why' => $why]);
+    }
+
+    public const CANCEL_PAID = 'Anulowane : proforma opłacona przed wysyłką.';
+
     public function markSent(int $id, string $providerMessageId): void
     {
         $this->executeStatement("UPDATE communication_message SET status = 'sent', provider_message_id = :provider, sent_at = NOW(), error_message = NULL, locked_at = NULL, locked_by = NULL WHERE id = :id", ['id' => $id, 'provider' => $providerMessageId]);

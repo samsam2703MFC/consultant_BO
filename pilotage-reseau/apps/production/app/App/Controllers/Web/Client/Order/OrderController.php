@@ -89,6 +89,10 @@ class OrderController extends BaseController
         $uid = user('id') ? (int) user('id') : null;
         $data['showValues'] = $this->access->seesOrderValues($uid);
         $data['lastReminders'] = $this->payments->lastReminders(array_column($pending, 'id_proforma'));
+        // [462] A-18 : kolumna « Płatność » = stan + link do Przypomnień płatności (jedyne miejsce « Oznacz jako opłacone »).
+        // Kto nie widzi Przypomnień (np. Kierownik produkcji), zachowuje dawny przełącznik i « Wyślij ponownie ».
+        $data['paymentStates'] = $this->payments->paymentStates(array_column($pending, 'id_proforma'));
+        $data['remindersPage'] = \App\Core\Web\PageAccess::visible('/communication/payment-reminders');
         $data['orderStatusCodes'] = [
             'in_transit' => CustomerOrderStatus::IN_TRANSIT,
             'archived' => CustomerOrderStatus::ARCHIVED,
@@ -408,10 +412,15 @@ class OrderController extends BaseController
     public function ajaxSetPaid($id)
     {
         try {
-            $paid = (bool) ($this->getJson(Request::createFromGlobals())['paid'] ?? false);
-            return $this->json($this->payments->setPaid((int) $id, $paid));
+            // [462] Stan wprost (true / false) : brak pola nie może już cofnąć « opłacona ».
+            $paid = $this->getJson(Request::createFromGlobals())['paid'] ?? null;
+            if (!is_bool($paid)) return $this->json(['message' => 'Brak stanu płatności (opłacona : tak / nie).'], 422);
+            return $this->json($this->payments->setPaid((int) $id, $paid, user('id') ? (int) user('id') : null));
         } catch (CustomException $e) {
-            return $this->json(['message' => $e->getMessage()], $e->getCode() ?: 422);
+            $reason = \App\Services\Document\ProformaPaidService::reasonText($e->getMessage());
+            $message = match (true) { $reason === $e->getMessage() => $reason, $reason === 'błąd zapisu' => 'Nie udało się zapisać płatności.',
+                default => 'Proforma ' . $reason . ' — nie można jej oznaczyć jako opłaconej.' };
+            return $this->json(['message' => $message], $e->getCode() ?: 422);
         } catch (\Throwable $e) {
             error_log('[order-paid] ' . $e->getMessage());
             return $this->json(['message' => 'Nie udało się zapisać płatności.'], 500);

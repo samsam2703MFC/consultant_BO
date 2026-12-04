@@ -1,7 +1,7 @@
 <?php $this->view('page_components/header'); ?>
 <?php
 // [454] Statut traduit comme dans la liste (A-41) ; dates « 06.11.2026 14:05 ».
-$statusLabel = ['draft' => 'Szkic', 'queued' => 'W kolejce', 'processing' => 'Wysyłanie', 'sent' => 'Wysłana', 'failed' => 'Błąd'][$message['status']] ?? $message['status'];
+$statusLabel = ['draft' => 'Szkic', 'queued' => 'W kolejce', 'processing' => 'Wysyłanie', 'sent' => 'Wysłana', 'failed' => 'Błąd', 'cancelled' => 'Anulowana (proforma opłacona)'][$message['status']] ?? $message['status'];
 if ($message['status'] === 'sent' && \App\Services\Communication\MailDeliveryPolicy::isLogOnly($message['provider_message_id'] ?? '')) $statusLabel = 'Zarejestrowana (tryb testowy, nie wysłana)';
 $fmt = static fn($d) => $d ? date('d.m.Y H:i', strtotime((string) $d)) : '—';
 ?>

@@ -311,4 +311,50 @@ final class DevProductRepository extends WorkshopRepository
     {
         return (int) ($this->all('SELECT COUNT(*) AS n FROM n_dev_product_photo WHERE id_test_product = ?', [$id])[0]['n'] ?? 0);
     }
+
+    /**
+     * [460] C-15 : produkty, które mają tylko dawny « Status » (test_product.id_status) — etap nigdy nie ustawiony : brak
+     * wiersza n_dev_product albo wiersz bez stage_changed_at (etap domyślny « idea » albo przepisany przez migrację 085).
+     */
+    private const STATUS_PENDING = "tp.id_status IS NOT NULL AND (d.id_test_product IS NULL OR d.stage_changed_at IS NULL)";
+
+    /** @param list<int>|null $ids tylko te produkty (zapis) ; null = wszystkie. Ostatni wpis dziennika (data, etap, opis). */
+    public function statusPending(?array $ids = null): array
+    {
+        $only = '';
+        if ($ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $ids)));
+            if (!$ids) return [];
+            $only = ' AND tp.id IN (' . implode(',', $ids) . ')';
+        }
+        return $this->all("SELECT tp.id, tp.name, tp.id_status, tp.id_type, st.name AS status_name, ty.name AS type_name, d.stage AS stored_stage,
+                COALESCE(d.stage, CASE tp.id_status WHEN 2 THEN 'launch' WHEN 3 THEN 'launched' ELSE 'idea' END) AS shown_stage,
+                lc.create_timestamp AS last_entry_at, ls.name AS last_entry_stage, lc.description AS last_entry_text
+            FROM test_product tp
+            LEFT JOIN n_dev_product d ON d.id_test_product = tp.id
+            LEFT JOIN test_product_status st ON st.id = tp.id_status
+            LEFT JOIN test_product_type ty ON ty.id = tp.id_type
+            LEFT JOIN test_product_changelog lc ON lc.id = (SELECT c.id FROM test_product_changelog c WHERE c.id_test_product = tp.id ORDER BY c.create_timestamp DESC, c.id DESC LIMIT 1)
+            LEFT JOIN test_product_stage ls ON ls.id = lc.id_stage
+            WHERE " . self::STATUS_PENDING . $only . ' ORDER BY tp.name, tp.id');
+    }
+
+    public function statusPendingCount(): int
+    {
+        return (int) ($this->all('SELECT COUNT(*) AS n FROM test_product tp LEFT JOIN n_dev_product d ON d.id_test_product = tp.id WHERE ' . self::STATUS_PENDING)[0]['n'] ?? 0);
+    }
+
+    /** Historia etapu : etap ustawiony z dawnego statusu (status zostaje w test_product i tutaj, nic nie jest kasowane). */
+    public function addStageHistory(int $id, string $stage, ?string $previousStage, ?int $statusId, ?string $statusName, ?int $userId): void
+    {
+        $this->db->prepare("INSERT INTO n_dev_stage_history (id_test_product, stage, previous_stage, legacy_status_id, legacy_status_name, source, id_user)
+            VALUES (?, ?, ?, ?, ?, 'status', ?)")->execute([$id, $stage, $previousStage, $statusId, $statusName, $userId]);
+    }
+
+    /** @return list<array> historia etapu produktu, najnowsze pierwsze */
+    public function stageHistory(int $id): array
+    {
+        return $this->all('SELECT h.*, u.displayed_name AS user_name FROM n_dev_stage_history h LEFT JOIN user u ON u.id = h.id_user
+            WHERE h.id_test_product = ? ORDER BY h.created_at DESC, h.id DESC', [$id]);
+    }
 }

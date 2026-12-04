@@ -32,11 +32,37 @@ class RecipeRepository extends BaseRepository
                     EXISTS (
                         SELECT 1 FROM product_recipe_connection prc
                         WHERE prc.parent_recipe_id = pr.id
-                    ) AS has_elements
+                    ) AS has_elements,
+                    -- [460] karta półproduktu (n_prod_item) : link « Karta produktu » na liście
+                    (SELECT MIN(i.id) FROM n_prod_item i WHERE i.id_recipe = pr.id) AS item_id
                 FROM product_recipe pr
                 WHERE pr.id_type = :id_type
                 ORDER BY pr.name";
         return $this->query($sql, ['id_type' => $typeId]);
+    }
+
+    /**
+     * [463] Lista Półprodukty (maquette C-13) : grupa, która robi (n_recipe_producer), karta produktu (n_prod_item),
+     * ostatnia wersja receptury (n_recipe_version), aktywne produkty gotowe, które go używają (receptura spłaszczona,
+     * także przez inny półprodukt).
+     */
+    public function semiOverview(int $typeId): array
+    {
+        return $this->query("SELECT pr.id, pr.name, pr.id_unit, pr.yield_quantity, pr.precalculated_material_cost,
+                    EXISTS (SELECT 1 FROM product_recipe_connection prc WHERE prc.parent_recipe_id = pr.id) AS has_elements,
+                    (SELECT MIN(i.id) FROM n_prod_item i WHERE i.id_recipe = pr.id) AS item_id,
+                    (SELECT MAX(v.version_no) FROM n_recipe_version v WHERE v.id_recipe = pr.id) AS version_no,
+                    g.id AS group_id, g.name_pl AS group_name,
+                    (SELECT COUNT(DISTINCT fp.id) FROM flattened_recipe_recipe f JOIN final_product fp ON fp.id_recipe = f.recipe_id AND fp.active = 1
+                     WHERE f.subrecipe_id = pr.id AND f.recipe_id <> pr.id) AS used_count,
+                    (SELECT GROUP_CONCAT(DISTINCT fp.name ORDER BY fp.name SEPARATOR ', ') FROM flattened_recipe_recipe f
+                     JOIN final_product fp ON fp.id_recipe = f.recipe_id AND fp.active = 1
+                     WHERE f.subrecipe_id = pr.id AND f.recipe_id <> pr.id) AS used_names
+                FROM product_recipe pr
+                LEFT JOIN n_recipe_producer rp ON rp.id_recipe = pr.id
+                LEFT JOIN n_prod_group g ON g.id = rp.id_group
+                WHERE pr.id_type = :id_type
+                ORDER BY pr.name", ['id_type' => $typeId]);
     }
 
     public function getFinalRecipes()

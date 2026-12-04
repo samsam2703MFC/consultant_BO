@@ -25,7 +25,7 @@ class AppExtension extends AbstractExtension
             new TwigFunction('deployed_at', [ self::class, 'deployedAt' ]),
             // Zakładki grupy stron (BDO, PPWR, zwroty, archiwum) nad nagłówkiem ; lista grup dla railu i wyszukiwarki.
             new TwigFunction('page_tabs_html', fn(mixed $date = null) => \App\Core\Web\PageTabs::html(ROOT, null, is_string($date) ? $date : null), ['is_safe' => ['html']]),
-            new TwigFunction('page_tab_groups', fn() => \App\Core\Web\PageTabs::GROUPS),
+            new TwigFunction('page_tab_groups', fn() => \App\Core\Web\PageTabs::visibleGroups()),
             // [253] Rail : menu bieżącego użytkownika (sekcje, pozycje) i wszystkie pozycje (wyszukiwarka).
             new TwigFunction('rail_menu', fn() => \App\Core\Web\Rail::menu()),
             new TwigFunction('rail_all', fn() => \App\Core\Web\Rail::all()),
@@ -130,7 +130,7 @@ class AppExtension extends AbstractExtension
         static $version = null;
         if ($version === null) {
             $public = dirname(__DIR__, 3) . '/public';
-            $files = array_merge(glob($public . '/assets/js/workshop/*.js') ?: [], glob($public . '/assets/js/at-*.js') ?: [], glob($public . '/assets/css/*.css') ?: [], glob($public . '/resources/lang/ui/*/*.json') ?: []);
+            $files = array_merge(glob($public . '/assets/js/workshop/*.js') ?: [], glob($public . '/assets/js/product/*.js') ?: [], glob($public . '/assets/js/at-*.js') ?: [], glob($public . '/assets/css/*.css') ?: [], glob($public . '/resources/lang/ui/*/*.json') ?: []);
             $version = (string) max(array_map(fn($f) => (int) @filemtime($f), $files ?: [__FILE__]));
         }
         return $version;

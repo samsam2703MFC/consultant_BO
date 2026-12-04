@@ -147,6 +147,8 @@ final class PageTabs
         'new_products' => ['label' => 'Nowe produkty', 'section' => 'Produkt', 'icon' => 'bi-kanban', 'tabs' => [
             ['/test-products/pipeline', 'Etapy', 'bi-kanban'],
             ['/test-products', 'Lista', 'bi-list-ul'],
+            // [460] C-15 : onglet temporaire (« pending ») tant que des produits n'ont que l'ancien « Status » (PageTabs::$pending).
+            ['/test-products/statuses', 'Statusy → etapy', 'bi-check2-square', true, 'pending'],
             ['/test-products/new', 'Karta technologiczna', 'bi-file-earmark-text'],
             ['/products/launches-review', 'Wprowadzenia — przegląd miesiąca', 'bi-rocket-takeoff'],
         ]],
@@ -267,6 +269,37 @@ final class PageTabs
     /** [253] Liczniki na zakładkach (data-count : /ajax/rail-counters) — ta sama liczba co przy pozycji railu. */
     public const TAB_COUNTS = ['/mail' => 'mail', '/franchise-complaints' => 'complaints'];
 
+    /**
+     * [460] Zakładki tymczasowe (5. pole 'pending') : adres => callable(): bool « jest jeszcze coś do zrobienia ». Bez
+     * wpisu albo po błędzie zakładka jest ukryta (poza jej własną stroną) ; wynik liczony raz na żądanie.
+     * @var array<string, callable(): bool>
+     */
+    public static array $pending = [];
+    private static array $pendingMemo = [];
+
+    public static function pendingShown(string $url): bool
+    {
+        if (!array_key_exists($url, self::$pendingMemo)) {
+            try {
+                self::$pendingMemo[$url] = isset(self::$pending[$url]) && (bool) (self::$pending[$url])();
+            } catch (\Throwable $e) {
+                error_log('[page-tabs] ' . $e->getMessage());
+                self::$pendingMemo[$url] = false;
+            }
+        }
+        return self::$pendingMemo[$url];
+    }
+
+    /** Zakładki grup bez zakładek tymczasowych, których nie trzeba już pokazywać (wyszukiwarka). */
+    public static function visibleGroups(): array
+    {
+        $groups = self::GROUPS;
+        foreach ($groups as &$g) {
+            $g['tabs'] = array_values(array_filter($g['tabs'], fn(array $t) => ($t[4] ?? '') !== 'pending' || self::pendingShown($t[0])));
+        }
+        return $groups;
+    }
+
     /** Bieżąca ścieżka trasy (jak w App::run : z parametru url). */
     public static function currentPath(): string
     {
@@ -323,7 +356,7 @@ final class PageTabs
         if ($best === null) return null;
         $group = self::GROUPS[$best];
         $group['key'] = $best;
-        $group['tabs'] = array_map(fn(array $t) => ['url' => $t[0], 'label' => $t[1], 'icon' => $t[2], 'active' => $t[0] === $active, 'blank' => ($t[4] ?? '') === 'blank'], $group['tabs']);
+        $group['tabs'] = array_map(fn(array $t) => ['url' => $t[0], 'label' => $t[1], 'icon' => $t[2], 'active' => $t[0] === $active, 'blank' => ($t[4] ?? '') === 'blank', 'pending' => ($t[4] ?? '') === 'pending'], $group['tabs']);
         return $group;
     }
 
@@ -352,6 +385,7 @@ final class PageTabs
         $links = '';
         foreach ($group['tabs'] as $t) {
             if (!$t['active'] && !PageAccess::visible($t['url'])) continue;
+            if (!$t['active'] && $t['pending'] && !self::pendingShown($t['url'])) continue;
             $blank = $t['blank'] ? ' target="_blank" rel="noopener"' : '';
             $links .= '<a class="at-page-tab' . ($t['active'] ? ' active" aria-current="page' : '') . ($t['blank'] ? ' at-page-tab-open' : '') . '" href="' . $e($root . $t['url'] . ($t['blank'] ? '' : $query)) . '"' . $blank . '>'
                 . '<i class="bi ' . $e($t['icon']) . '"></i> ' . $e($t['label'])

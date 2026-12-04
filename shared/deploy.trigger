@@ -539,3 +539,5 @@
 2026-12-04T10:03:11Z Dashboard magasin : Factures — renvoyer par Peppol une facture ou une note de crédit déjà remise, après confirmation
 2026-12-04T10:06:02Z Production : Rentowność klienta dans Analiza sprzedaży ; suppression d'un véhicule sous le droit logistics
 2026-12-04T13:04:14Z Trooper : jeton réservé à Trooper sur l'API du cockpit et de la Formation (lectures, aperçu des rapports, écritures de la Formation hors tablettes) ; liens qui ouvrent une écriture fermés au jeton ; fermé tant que le jeton n'est pas tiré
+2026-12-04T15:22:42Z [460]-[462] maquettes C-13, C-15, B-45, B-26, A-18 (82be7475)
+2026-12-04T15:41:03Z [463] liste Półprodukty, colonnes de la maquette C-13 (f5378116)

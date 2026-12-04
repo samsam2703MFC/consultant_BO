@@ -263,12 +263,39 @@
                                             <?= !empty($pending[$i]['is_freebie']) ? '<span class="text-muted">gratis</span>' : $money($pending[$i]['order_value'] ?? 0, $pending[$i]['currency'] ?? 'EUR') ?>
                                         </td>
                                         <?php endif; ?>
-                                        <!-- [312] Płatność : przełącznik opłacona / nieopłacona + ponowne przypomnienie (e-mail / SMS) -->
+                                        <?php
+                                            // [462] A-18 : stan płatności słowem + link do Przypomnień płatności (jedyne miejsce « Oznacz jako opłacone »).
+                                            // Dawny przełącznik zostaje tylko dla tych, którzy nie widzą Przypomnień, i dla proformy zarchiwizowanej
+                                            // (poza listą Przypomnień) — zapis przez ten sam ProformaPaidService.
+                                            $payState   = !is_null($idProforma) ? ($paymentStates[(int) $idProforma] ?? null) : null;
+                                            $payLegacy  = empty($remindersPage) || !empty($payState['archived']);
+                                        ?>
+                                        <!-- [312] Płatność ; [462] stan + link (dawny przełącznik : patrz $payLegacy) -->
                                         <td class="text-start">
                                             <?php if (!empty($pending[$i]['is_freebie'])): ?>
                                                 <span class="at-pill at-pill-muted">Gratis</span>
                                             <?php elseif (is_null($idProforma)): ?>
                                                 <span class="at-pill at-pill-muted" title="Najpierw wystaw proformę (menu „⋯”)">Brak proformy</span>
+                                            <?php elseif (!$payLegacy): ?>
+                                                <?php
+                                                    $payLevel = (int) ($payState['level'] ?? 0);
+                                                    $payOver  = (int) ($payState['days_over'] ?? 0);
+                                                    $payTitle = $payLevel ? 'Wysłane przypomnienia : ' . $payLevel . '/5' : 'Jeszcze bez przypomnień';
+                                                ?>
+                                                <?php if ($payState['paid'] ?? $proformaPaid): ?>
+                                                    <span class="at-pill at-pill-ok" data-pay-state="paid">Opłacona</span>
+                                                <?php elseif (!empty($payState['cancelled'])): ?>
+                                                    <span class="at-pill at-pill-muted" data-pay-state="cancelled">Proforma anulowana</span>
+                                                <?php else: ?>
+                                                    <?php if ($payOver > 0): ?>
+                                                        <span class="tag-stop" data-pay-state="overdue" title="<?= $payTitle ?>">Nieopłacona · po terminie <?= $payOver ?> <?= $payOver === 1 ? 'dzień' : 'dni' ?></span>
+                                                    <?php elseif ($payLevel > 0): ?>
+                                                        <span class="tag-warn" data-pay-state="reminded">Nieopłacona · przypomnienie <?= $payLevel ?>/5</span>
+                                                    <?php else: ?>
+                                                        <span class="tag-warn" data-pay-state="unpaid" title="<?= $payTitle ?>">Nieopłacona</span>
+                                                    <?php endif; ?>
+                                                    <div><a class="small at-pay-link" href="<?= ROOT ?>/communication/payment-reminders?proforma=<?= (int) $idProforma ?>">Przypomnienia płatności <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+                                                <?php endif; ?>
                                             <?php else: ?>
                                                 <div class="at-pay">
                                                     <label class="at-pay-switch" title="Opłacona / nieopłacona">
@@ -284,9 +311,9 @@
                                                 <?php if ($last && !$proformaPaid): ?>
                                                     <div class="small text-muted" data-last-reminder>przyp. <?= date('d.m H:i', strtotime((string) $last['at'])) ?> · <?= $last['channel'] === 'sms' ? 'SMS' : 'e-mail' ?></div>
                                                 <?php endif; ?>
-                                                <?php if ($proformaStale): ?>
-                                                    <span class="at-pill at-pill-danger mt-1" title="Zamówienie zostało zmienione po wystawieniu proformy">Proforma nieaktualna</span>
-                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                            <?php if ($proformaStale && empty($pending[$i]['is_freebie'])): ?>
+                                                <span class="at-pill at-pill-danger mt-1" title="Zamówienie zostało zmienione po wystawieniu proformy">Proforma nieaktualna</span>
                                             <?php endif; ?>
                                         </td>
 
@@ -309,6 +336,13 @@
                                                             <a role="menuitem" href="<?= ROOT ?>/communication/compose/proforma/<?= (int) $idProforma ?>"><i class="bi bi-envelope"></i>Przygotuj e-mail</a>
                                                             <?php if ($proformaStale): ?>
                                                                 <button type="button" role="menuitem" onclick="regenerateProforma(<?= (int) $pending[$i]['id'] ?>)"><i class="bi bi-arrow-repeat"></i>Wygeneruj nową proformę</button>
+                                                            <?php endif; ?>
+                                                            <?php if (!$payLegacy && empty($pending[$i]['is_freebie']) && ($payState['paid'] ?? $proformaPaid)): ?>
+                                                                <?php /* [462] Dawny przełącznik pozwalał cofnąć « opłacona » (pomyłka) : ten sam zapis, tu w menu, z potwierdzeniem. */ ?>
+                                                                <button type="button" role="menuitem" data-unpay="<?= (int) $pending[$i]['id'] ?>"
+                                                                        data-at-confirm="Cofnąć « opłacona » ? Proforma wróci do « nieopłacona » : znów w Przypomnieniach płatności (także automatycznych), a jej pozycje znów pójdą za zmianami zamówienia. Wpłata zapisana w Płatnościach dnia zostaje bez zmian." data-at-confirm-ok="Cofnij">
+                                                                    <i class="bi bi-arrow-counterclockwise"></i>Cofnij « opłacona » (pomyłka)
+                                                                </button>
                                                             <?php endif; ?>
                                                         <?php endif; ?>
                                                         <hr>
@@ -511,6 +545,14 @@
         if (remind) remind.hidden = paid;
         const last = cell.querySelector('[data-last-reminder]');
         if (last) last.hidden = paid;
+    }));
+    // [462] Cofnięcie « opłacona » (menu « ⋯ ») : potwierdzenie przez data-at-confirm, zapis jak dawny przełącznik.
+    document.querySelectorAll('[data-unpay]').forEach((btn) => btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const r = await api(`/ajax/client-orders/${btn.dataset.unpay}/paid`, {method: 'POST', data: {paid: false}});
+        btn.disabled = false;
+        if (!r.ok) { await Swal.fire('Błąd', (r.data && r.data.message) || 'Nie udało się zapisać płatności.', 'error'); return; }
+        window.location.reload();
     }));
     document.querySelectorAll('[data-remind]').forEach((btn) => btn.addEventListener('click', async () => {
         const choice = await Swal.fire({
