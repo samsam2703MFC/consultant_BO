@@ -207,6 +207,16 @@ function tfaEchec(array $r, string $quoi, array $nommes = [], ?string $conflit =
     return achEchec($r, $quoi);
 }
 
+/**
+ * Le refus d'une écriture faite par tfaEcrireMagasin, dit au magasin : sa session TF Buddy expirée (401) se dit comme
+ * telle, le cockpit n'ayant pas écrit à sa place (04/12/2026, audit fonctionnel : Caisse, Préparation) ; sinon tfaEchec.
+ */
+function tfaEchecMagasin(array $r, string $quoi, array $nommes = [], ?string $conflit = null): array
+{
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+    return tfaEchec($r, $quoi, $nommes, $conflit);
+}
+
 /** Une erreur dite au magasin, avec son code HTTP. */
 function tfaErreur(int $code, string $t): array { http_response_code($code); return ['ok' => false, 'error' => $t]; }
 
