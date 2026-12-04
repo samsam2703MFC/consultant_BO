@@ -96,10 +96,10 @@ verifie('entrées puis sorties : deux sections', $T2 !== null && count($T2['sect
     && $T2['sections'][1]['lignes'][0]['cible'] === '2026-12' && $T2['sections'][1]['lignes'][0]['client'] === 'Cabinet Fictif Gamma');
 
 echo "La page au gabarit\n";
-$h = rtrHtml($T2['sections'] ?? [], ['type' => 'Document de caisse', 'refs' => 'Novembre 2026 · édité le 04/12/2026', 'helvetica' => true]);
+$h = rtrHtml($T2['sections'] ?? [], ['type' => 'Document de caisse', 'refs' => 'Novembre 2026 · édité le 04/12/2026']);
 verifie('en-tête : Document de caisse, le mois et la date d’édition', str_contains($h, 'Document de caisse') && str_contains($h, 'Novembre 2026 · édité le 04/12/2026'));
-verifie('les titres, la police des pages de TF Buddy', str_contains($h, 'Factures reportées sur ce mois') && str_contains($h, 'Ventes du mois facturées sur un autre mois')
-    && str_contains($h, 'font-family:Helvetica'));
+verifie('les titres, la police du gabarit (Gotham, rien par-dessus)', str_contains($h, 'Factures reportées sur ce mois')
+    && str_contains($h, 'Ventes du mois facturées sur un autre mois') && str_contains($h, "font:200 11px/1.5 'GothamDoc'") && !str_contains($h, 'font-family:Helvetica'));
 verifie('trois lignes groupées en entrées (pas de Mois source ni de Mois cible)', substr_count(explode('class="saut"', $h)[0], '<td class="num">6') === 3
     && !str_contains($h, 'Mois source') && !str_contains($h, 'Mois cible'), (string) substr_count($h, '<td class="num">6'));
 verifie('les montants au format belge', str_contains($h, '92,45') && str_contains($h, '208,60') && str_contains($h, 'Ventes à 6'));
