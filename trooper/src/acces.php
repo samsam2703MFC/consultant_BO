@@ -230,6 +230,8 @@ function tr_acces_etat(): array {
         'noms_profils' => TR_PROFILS,
         'personnes' => $personnes,
         'budget' => ['pdg' => (string) tr_reglage('budget.jour'), 'audit' => (string) tr_reglage('budget.audit'), 'reseau' => (string) tr_reglage('budget.reseau', '0'),
-            'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2)],
+            'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2),
+            // le community manager des boutiques (src/boutiques.php) : le budget montré par boutique et par mois, son coefficient
+            'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois()],
     ];
 }

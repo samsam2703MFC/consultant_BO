@@ -66,6 +66,7 @@ function tr_o(string $nom, string $desc, array $props, array $requis = []): arra
 
 /** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier. */
 function tr_outils(string $role): array {
+    if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
     $lecture = [
         tr_o('chercher_memoire', "Cherche dans la mémoire de l'entreprise (idées, décisions, faits, procédures, personnes, risques, savoir-faire du PDG). À faire avant de répondre sur l'entreprise.",

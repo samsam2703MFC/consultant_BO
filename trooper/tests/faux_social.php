@@ -35,7 +35,13 @@ $rendre = function (array $p) use ($noms): array {
             'images' => $p['image'] ? [$p['image']] : []],
         'publiees' => $p['statut'] === 'Publié' ? $p['pages'] : []];
 };
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') { echo json_encode(['periode' => $_GET['periode'] ?? 'semaine', 'forcer' => isset($_GET['forcer']), 'posts' => 12]); exit; }
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') {
+    // Les lignes par boutique (comme le vrai bilan) : la jauge du community manager les lit (src/boutiques.php, tests/boutiques.php).
+    echo json_encode(['periode' => $_GET['periode'] ?? 'semaine', 'forcer' => isset($_GET['forcer']), 'posts' => 12, 'lignes' => [
+        ['id' => '2', 'nom' => 'Berlo - Corbais', 'posts' => 0, 'quota' => 3, 'aTraiter' => 1, 'enRetard' => 0, 'note' => 4.6],
+        ['id' => '4', 'nom' => 'Halle', 'posts' => 3, 'quota' => 3, 'aTraiter' => 0, 'enRetard' => 0, 'note' => 4.8]]]);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/pages') { echo json_encode(['pages' => $pages]); exit; }
 // Les modèles de « Créer un post » et le catalogue d'une boutique (04/12/2026), comme le vrai module.
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/modeles') {
