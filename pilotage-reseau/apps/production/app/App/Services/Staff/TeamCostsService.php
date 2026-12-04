@@ -82,19 +82,21 @@ final class TeamCostsService
         $seen = [];
         foreach ($bonus['groups'] as $g) {
             $now = $g['current'];
-            $team = $this->bonus->persons($g['id'], (float) ($now['bonus_projection'] ?? 0.0), $bonusSettings, $today);
+            // [449] Mêmes personnes que la page Premie zespołów : Pracownicy produkcji du dział du groupe.
+            $team = $this->bonus->teamFor($g['id'], $g['section_id'], (float) ($now['bonus_projection'] ?? 0.0), $bonusSettings, $today);
             $persons = [];
             $cost = 0.0;
             $groupBonus = 0.0;
             foreach ($team['persons'] as $p) {
-                $c = $costs[$p['id']] ?? null;
+                $c = $p['id'] !== null ? ($costs[$p['id']] ?? null) : null;
                 $cost += $c ?? 0.0;
                 $groupBonus += $p['amount'];
                 $row = ['id' => $p['id'], 'name' => $p['name'], 'cost' => $c, 'days' => $p['days']];
                 if ($showBonuses) $row += ['share' => $p['share'], 'bonus' => $p['amount']];
                 $persons[] = $row;
                 // Une personne de deux groupes (équipe) : comptée une fois dans le total.
-                if (!isset($seen[$p['id']])) { $seen[$p['id']] = true; $totals['people']++; $totals['cost'] += $c ?? 0.0; }
+                $key = $p['id'] ?? ('n:' . $p['name']);
+                if (!isset($seen[$key])) { $seen[$key] = true; $totals['people']++; $totals['cost'] += $c ?? 0.0; }
             }
             $pg = $g['section_id'] !== null ? ($bySection[$g['section_id']] ?? null) : null;
             $next = TeamBonusService::nextStep($now, $bonusSettings, $remaining);
