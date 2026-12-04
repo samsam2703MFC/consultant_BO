@@ -27,6 +27,16 @@
  * l'appareil (jeton dans localStorage `foTablette`, envoyé en X-Tablette, et cookie). Le magasin vient de cette
  * session : ?shop= ne fait plus que pré-choisir le magasin à l'écran du PIN ; ?poste= et ?langue= (lien de l'app
  * Cuisine) gardent leur rôle. Ensuite, comme avant, le PIN DE L'EMPLOYÉ l'identifie et signe.
+ *
+ * LE FORMATEUR DE TROOPER (04/12/2026, maquette formation/docs/maquettes/formateur-trooper/suite/, validée : « 1 oui, 2 A,
+ * 3 oui ») : dans Manuel › Manuel opératoire et dans un de ses articles ouvert, le poste formateur de Trooper (MET-32,
+ * ../../trooper/formateur/formateur.js, monté ici). Fermé, « en ligne » et en petit : sous la liste, ou au-dessus des deux
+ * gros boutons (la carte lui laisse une bande). Un clic : la carte de l'étape se replie à gauche, la conversation prend sa
+ * hauteur à droite (en portrait : en bas). Il sait quel article et quelle partie on lit, et répond dans la langue de la
+ * tablette (FR / NL). C'est LA TABLETTE QUI PARLE (« 2 A ») : le jeton de son appareil (X-Tablette), que Trooper fait
+ * vérifier par la Formation ; une tablette sans appareil ouvert demande, dans la bulle, le PIN du magasin, une fois
+ * (/formation/sop/tablette/appareil/ouvrir : la lecture reste ouverte à tous, comme avant). Budget par tablette et par
+ * jour, réglé dans Trooper. Après 10 minutes sans geste, la conversation est oubliée (la tablette est partagée).
  */
 (function () {
   'use strict';
@@ -462,6 +472,7 @@
     const vues = { liste: vueListe, lecture: vueLecture, quiz: vueQuiz, resultat: vueResultat, vu: vueVu, acces: vueAcces };
     el.innerHTML = entete(S.vue !== 'liste') + (vues[S.vue] || vueListe)();
     el.classList.toggle('tb--pas', S.vue === 'lecture');
+    if (window.TrFormateur) { window.TrFormateur.actualiser(); }
     if (S.vue === 'lecture') {
       // Une nouvelle étape s'ouvre en haut de sa carte ; le sommaire s'ouvre sur l'étape affichée (sans faire défiler
       // la page elle-même).
@@ -618,6 +629,103 @@
     else if (ev.key === 'ArrowLeft') { ev.preventDefault(); pas(-1); }
   });
   document.addEventListener('input', ev => { if (ev.target.matches('[data-note]')) { S.note = ev.target.value; } });
+
+  /* ── Le Formateur de Trooper (04/12/2026) : voir l'en-tête du fichier ── */
+  const FO_LARGE = 1000;   // en dessous (la tablette en portrait) : la conversation en bas de l'écran
+  const FO = {
+    fr: { bonjour: 'Bonjour ! Comment puis-je t’aider ?', liste: 'Bonjour ! Tu feuillettes le Manuel opératoire. Comment puis-je t’aider ?',
+      bulleArt: 'Une question sur cette étape ?', lis: (ti, i, n) => 'Bonjour ! Tu lis « ' + ti + ' », partie ' + i + ' sur ' + n + '. Comment puis-je t’aider ?',
+      sugListe: [['Par où commencer ?', 'Je débute : quels articles du Manuel lire d’abord ?'], ['Trouver un article', 'Je cherche l’article qui explique un geste précis.'], ['Une vidéo', 'Je préfère une vidéo : laquelle regarder ?']],
+      sugArt: [['Explique-moi cette étape', 'Explique-moi cette étape avec des mots simples.'], ['Pose-moi 3 questions', 'Pose-moi 3 questions pour vérifier que j’ai compris cette étape.'], ['La vidéo du geste', 'Y a-t-il une vidéo qui montre le geste de cette étape ?']],
+      cx: 'Pour te répondre, cette tablette doit être ouverte avec le PIN du magasin, une seule fois. Le responsable du magasin le connaît.',
+      cxPin: 'PIN du magasin (6 chiffres)', cxOk: 'Ouvrir la tablette', cxSix: 'Le PIN du magasin a 6 chiffres.', cxGarde: 'Cette tablette ne garde rien (stockage fermé) : je ne peux pas savoir de quel magasin elle est.' },
+    nl: { bonjour: 'Hallo! Hoe kan ik je helpen?', liste: 'Hallo! Je bladert door het operationeel handboek. Hoe kan ik je helpen?',
+      bulleArt: 'Een vraag over deze stap?', lis: (ti, i, n) => 'Hallo! Je leest « ' + ti + ' », deel ' + i + ' van ' + n + '. Hoe kan ik je helpen?',
+      sugListe: [['Waar begin ik?', 'Ik ben nieuw: welke artikels van het handboek lees ik eerst?'], ['Een artikel zoeken', 'Ik zoek het artikel dat een bepaalde handeling uitlegt.'], ['Een video', 'Ik heb liever een video: welke bekijk ik?']],
+      sugArt: [['Leg deze stap uit', 'Leg deze stap uit in eenvoudige woorden.'], ['Stel me 3 vragen', 'Stel me 3 vragen om te controleren of ik deze stap begrepen heb.'], ['De video van de handeling', 'Is er een video die de handeling van deze stap toont?']],
+      cx: 'Om je te antwoorden moet deze tablet één keer geopend worden met de pincode van de winkel. De verantwoordelijke van de winkel kent hem.',
+      cxPin: 'Pincode van de winkel (6 cijfers)', cxOk: 'De tablet openen', cxSix: 'De pincode van de winkel heeft 6 cijfers.', cxGarde: 'Deze tablet bewaart niets (opslag gesloten): ik kan niet weten van welke winkel hij is.' }
+  };
+  const fo = () => FO[S.langue];
+  /** Un article du Manuel opératoire (ni un document du responsable, ni un article des consultants). */
+  const estOperatoire = s => !!s && ongletDe(s) === 'manuel' && s.acces !== 'responsable' && s.acces !== 'consultant';
+  const enLecture = () => S.vue === 'lecture' && estOperatoire(S.sop) && !!(S.sop.contenu && S.sop.contenu.sections);
+  /** L'étape ouverte de l'article : [son rang (1…), le nombre d'étapes, l'étape]. */
+  function etapeOuverte() { const E = etapes(), i = Math.min(S.etape, E.length - 1); return [i + 1, E.length, E[i] || {}]; }
+  /** Sa place : fermé, en bas à droite (au-dessus des boutons en lecture) ; ouvert, à droite sur la hauteur de la carte (ou de
+   * la liste), en portrait en bas de l'écran — la carte et la liste lui laissent la place par les règles de tablette.css. */
+  function placeFormateur(ouvert) {
+    const zone = S.vue === 'lecture' ? document.querySelector('.tb-zone') : null, hd = document.querySelector('.tb-hd');
+    const rz = zone ? zone.getBoundingClientRect() : null;
+    const haut = Math.round(rz ? rz.top : (hd ? hd.getBoundingClientRect().bottom : 0)) + 16;
+    const bas = Math.round(rz ? window.innerHeight - rz.bottom : 0) + 16;
+    if (!ouvert) { return 'right:20px;bottom:' + bas + 'px'; }
+    if (window.innerWidth >= FO_LARGE) { return 'right:16px;top:' + haut + 'px;bottom:' + bas + 'px;max-height:none'; }
+    const h = Math.max(300, Math.round((window.innerHeight - haut - bas) * 0.55));
+    document.documentElement.style.setProperty('--trf-bas', (h + 32) + 'px');
+    return 'left:16px;right:16px;width:auto;max-width:none;bottom:' + bas + 'px;height:' + h + 'px;max-height:none';
+  }
+  /** Un lien du Formateur : un article de la tablette s'ouvre ici ; le reste (vidéos…) dans le catalogue des manuels. */
+  function articleDuLien(h) {
+    const m = /^#\/m\/[a-z]{2,20}\/d\/([\w.\-]{1,40})$/.exec(h || '');
+    return m && S.init && (S.init.sops || []).some(x => x.id === m[1]) ? m[1] : '';
+  }
+  const hoteFormateur = {
+    cle: 'tbFormateur',
+    forme: 'ligne',
+    ici: () => !!S.init && (S.vue === 'liste' ? S.onglet === 'manuel' && S.manSous === 'ma' : enLecture() && !S.sommaire && !S.aide),
+    ou: () => {
+      const o = { vue: 'tablette', manuel: 'operatoire', manuel_nom: t().sousMan.ma[0], langue: S.langue };
+      if (enLecture()) {
+        const [i, n, e] = etapeOuverte();
+        Object.assign(o, { doc: S.sop.id, titre: L(S.sop.titre), code: S.sop.code || '', partie: i, parties: n, partie_titre: courtDe(e) });
+      }
+      return o;
+    },
+    textes: () => {
+      if (!enLecture()) { return { bulle: fo().bonjour, accueil: fo().liste, sug: fo().sugListe }; }
+      const [i, n] = etapeOuverte();
+      // Le titre court (« Les photos de contrôle », sans « : bien cadrer… ») : la bulle reste lisible.
+      return { bulle: fo().bulleArt, accueil: fo().lis(L(S.sop.titre).split(' : ')[0], i, n), sug: fo().sugArt };
+    },
+    place: placeFormateur,
+    // La tablette parle elle-même : le jeton de son appareil ; sans lui, « aucun » (jamais la session de quelqu'un d'autre).
+    entetes: () => ({ 'X-Tablette': jetonAppareil() || 'aucun' }),
+    connexion: {
+      get texte() { return fo().cx; },
+      get champs() { return [{ cle: 'pin', type: 'password', inputmode: 'numeric', maxlength: 6, placeholder: fo().cxPin }]; },
+      get bouton() { return fo().cxOk; },
+      envoyer: v => {
+        const pin = String(v.pin || '').replace(/\D/g, '');
+        if (pin.length !== 6) { return fo().cxSix; }
+        return api('/formation/sop/tablette/appareil/ouvrir', { pin }).then(r => {
+          try { localStorage.setItem(CLE_APPAREIL, r.jeton); } catch (e) { /* stockage fermé : dit plus bas */ }
+          if (!jetonAppareil()) { return fo().cxGarde; }
+          S.appareil = r.magasin; S.shop = (r.magasin && r.magasin.shop) || '';
+          charger();   // l'en-tête dit désormais le magasin
+          return '';
+        }, x => t().mag.err[x.code] || x.message || t().mag.err.reseau);
+      }
+    },
+    adresse: h => articleDuLien(h) ? h : '../catalogue/' + h,
+    lien: h => {
+      const id = articleDuLien(h);
+      if (!id) { return false; }
+      const s = (S.init.sops || []).find(x => x.id === id);
+      if (s) { S.onglet = ongletDe(s); }
+      ouvrir(id);
+      return true;
+    }
+  };
+  // La tablette est partagée : 10 minutes sans geste, la conversation est oubliée.
+  let minuterieFo = null;
+  function actifFormateur() {
+    clearTimeout(minuterieFo);
+    minuterieFo = setTimeout(() => { if (window.TrFormateur) { window.TrFormateur.oublier(); } }, INACTIF_MS);
+  }
+  document.addEventListener('pointerdown', actifFormateur, { passive: true, capture: true });
+  document.addEventListener('keydown', actifFormateur, true);
+  if (window.TrFormateur) { window.TrFormateur.monter(hoteFormateur); } else { (window.TrFormateurAttente = window.TrFormateurAttente || []).push(hoteFormateur); }
 
   demarrer();
 })();

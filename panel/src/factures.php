@@ -97,6 +97,7 @@ const FAC_LANGUES_COMPOSEES = ['fr', 'en'];
 const FAC_NOTES_MAX = 60;
 /** Le type de paiement d'un ticket sur la pièce (`id_payment_type`, comme CAI_PAIEMENTS de la Caisse), dans sa langue. */
 const FAC_PAIEMENTS = [1 => ['fr' => 'espèces', 'nl' => 'contant', 'en' => 'cash'], 2 => ['fr' => 'carte', 'nl' => 'kaart', 'en' => 'card'],
+    7 => ['fr' => 'Payonic', 'nl' => 'Payonic', 'en' => 'Payonic'],   // le nom de TF Buddy (décision 20 de l'audit du 04/12/2026)
     15 => ['fr' => 'webshop', 'nl' => 'webshop', 'en' => 'webshop']];
 /** Le ZIP des factures cochées : au plus 100 à la fois (TF Buddy compose chaque PDF). */
 const FAC_ZIP_MAX = 100;
@@ -423,6 +424,21 @@ function facResume(array $F): array
     return $r;
 }
 
+/**
+ * Émises montre les factures des entreprises, comme la liste par date du panel (`client_type=b2b`,
+ * InvoiceRepository::getB2BInvoicesByDate) ; celles des particuliers restent dans Documents et le récapitulatif du mois,
+ * comptées à part (audit fonctionnel du 04/12/2026, part 2, D6). Le tri se fait ici, sur la liste entière : `client_type`
+ * n'est pas dans la spécification de TF Buddy, et Documents a besoin de tout.
+ * → [résumé des entreprises (facResume), particuliers {n, total, aPayer}]. Fonction pure.
+ */
+function facEmisesEntreprises(array $F): array
+{
+    $E = array_values(array_filter($F, static fn ($f) => !empty($f['b2b'])));
+    $P = array_values(array_filter($F, static fn ($f) => empty($f['b2b'])));
+    $aPayer = count(array_filter($P, static fn ($f) => empty($f['payee']) && empty($f['credite'])));
+    return [facResume($E), ['n' => count($P), 'total' => round(array_sum(array_column($P, 'montant')), 2), 'aPayer' => $aPayer]];
+}
+
 /** Une période : AAAA-MM (un mois) ou AAAA (une année) → [valeur, du, au] ; par défaut le mois en cours. */
 function facPeriode($v, string $aujourdhui): array
 {
@@ -679,7 +695,11 @@ function ep_factures_emises(int $shop): array
     [$p] = facPeriode($_GET['periode'] ?? '', date('Y-m-d'));
     [$F, $r, $nonLues] = facFacturesDe($shop, $p);
     if ($F === null) { return achIllisible($r, 'les factures'); }
-    return ['ok' => true, 'periode' => $p, 'factures' => $F, 'resume' => facResume($F), 'notesNonLues' => $nonLues, 'magasin' => caiMagasin()];
+    // Toutes les factures (Documents, Peppol, le récapitulatif) ; le résumé des entreprises et le compte des particuliers
+    // pour Émises (facEmisesEntreprises).
+    [$resE, $part] = facEmisesEntreprises($F);
+    return ['ok' => true, 'periode' => $p, 'factures' => $F, 'resume' => facResume($F), 'resumeEntreprises' => $resE, 'particuliers' => $part,
+        'notesNonLues' => $nonLues, 'magasin' => caiMagasin()];
 }
 
 /** Une facture du magasin : [objet brut | null, réponse]. */

@@ -78,7 +78,7 @@ function dmDate(?string $iso): string { $t = $iso ? strtotime($iso) : false; ret
  * adresse, TVA, IBAN, BIC, téléphone, Peppol (l'identifiant actif de `peppol_identifiers`). Le reste de la fiche (le mot
  * de passe de sa boîte mail, ses autres données bancaires, entre autres) n'est jamais lu.
  *
- * @return array{nom?:string,raison?:string,adresse?:string,cpVille?:string,tva?:string,iban?:string,bic?:string,tel?:string,peppol?:string}
+ * @return array{nom?:string,raison?:string,adresse?:string,cpVille?:string,lieu?:string,lieuCp?:string,tva?:string,iban?:string,bic?:string,tel?:string,peppol?:string}
  */
 function dmMagasin(int $shop): array
 {
@@ -109,6 +109,13 @@ function dmMagasinDe(array $s): array
     $cp = trim($t('zip') . ' ' . $t('city'));
     $dejaCp = isset($o['adresse']) && (preg_match('/\b\d{4,5}\b/', $o['adresse']) === 1 || ($t('city') !== '' && str_contains($o['adresse'], $t('city'))));
     if ($cp !== '' && !$dejaCp) { $o['cpVille'] = $cp; }
+    // Le lieu du magasin (rue, n°, CP ville), quand l'adresse ci-dessus est celle de facturation et qu'elle en diffère : le
+    // « Livrer à » d'un bon de commande (décision du 04/12/2026, audit : aux magasins 2, 4 et 5, `billing_address` n'est pas
+    // la rue du magasin).
+    if ($rue !== '' && isset($o['adresse']) && $o['adresse'] !== $rue) {
+        $o['lieu'] = $rue;
+        if ($cp !== '') { $o['lieuCp'] = $cp; }
+    }
     $tva = $t('full_tax_number') !== '' ? $t('full_tax_number') : ($t('tax_number') !== '' ? $t('tax_number_prefixe') . $t('tax_number') : '');
     if ($tva !== '') { $o['tva'] = strtoupper(preg_replace('/\s+/', '', $tva)); }
     if ($t('bank_iban') !== '') { $o['iban'] = strtoupper(trim(chunk_split(preg_replace('/\s+/', '', $t('bank_iban')), 4, ' '))); }
@@ -396,14 +403,21 @@ function dmPdfDe($code, $raw): ?string
     $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
     return is_string($b) && str_starts_with($b, '%PDF') ? $b : null;
 }
-/** Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. */
-function dmOriginal(string $chemin, string $fichier): void
+/**
+ * Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. `$refaire` (04/12/2026, rapport_transferts.php) :
+ * rend le PDF avec des pages refaites au gabarit, ou null pour le servir tel quel.
+ */
+function dmOriginal(string $chemin, string $fichier, ?callable $refaire = null): void
 {
     [$code, $raw] = achBinaire($chemin);
     $pdf = dmPdfDe($code, $raw);
     if ($pdf === null) {
         http_response_code($code === 404 ? 404 : 502); header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['error' => 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if ($refaire !== null) {
+        $neuf = $refaire($pdf);
+        if (is_string($neuf) && str_starts_with($neuf, '%PDF')) { $pdf = $neuf; header('X-Document: refait'); }
     }
     header('Content-Type: application/pdf');
     header('Content-Length: ' . strlen($pdf));

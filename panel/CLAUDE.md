@@ -212,7 +212,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
   de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
-  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
+  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels,
+  sauf une exception. Les pages « Document de transfert » qu'il ajoute à la fin du PDF du mois sont refaites au gabarit,
+  et les PDF des factures reportées en entier. Ces pages ont leur propre mise en page chez TF Buddy et sont informatives.
+  Cela date du 04/12/2026 (`src/rapport_transferts.php`, maquette `docs/maquettes/rapport-mois-transferts`, variante B).
+  - Les chiffres : relus dans le texte du PDF.
+  - Les lignes : une par facture, date de vente et taux.
+  - Le garde-fou : si les lignes ne retombent pas au centime sur les totaux, ou si poppler-utils / le rendu manquent,
+    le PDF part tel quel.
+  - Tests : `php panel/bin/tests_rapport_transferts.php`.
   Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
   du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
@@ -325,12 +333,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
   webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
   Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
+- **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
+  ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
+  `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir
+  (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
+  La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
+  pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
   (03/12/2026, maquette `docs/maquettes/video-titre`, variante B puis R2, Sam : « une icône avec le commentaire au survol », « en rouge (comme YouTube) » : le
   bouton de lecture en Ruby) : à côté du titre de chaque page qui a une vidéo (Trésorerie comprise), « Vidéo d'explication · durée » au survol, le clic
   ouvre la vidéo de la page (`DashTutos.lien(vue)`) ; rien au téléphone. Détail : `src/LISEZMOI.md`.
+  **Le Formateur de Trooper dans le lecteur** (04/12/2026, maquette `formation/docs/maquettes/formateur-trooper/suite`,
+  Sam : « ok valide, 1 oui ») : `tutos.js` monte le composant de Trooper (`../trooper/formateur/formateur.js`, chargé par
+  `index.html` avant lui) dans une colonne à droite de la vidéo (`.tu-scene`, `.tu-trf` ; la fenêtre passe de 1040 à
+  1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
+  ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
+  Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
 - **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
   `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
   `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP
@@ -458,6 +478,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       remise) par `PATCH /panel/shops/{s}/b2b/clients/{id}`, le délai par `/clients/{id}` ; un identifiant Peppol absent ne
       compte plus dans `pclManques` (sa forme, si) ; une remise d'offre de type 0 est en euros (`ocTypeRemise`) ; l'en-tête des documents composés au
       nom commercial (`representative_name`, `consignor_*`, `doc_magasin.php`) ; `svH` suit `ventesGardeValable`.
+    - Les points à décider (Sam : « ok fais tous les points à décider » ; `docs/maquettes/decisions-audit/<NN>-*/`, table
+      dans `LISEZMOI.md`) : `PanelApi::http` demande `Accept-Language: fr` aux seules lectures (GET) ; Rapports garde le
+      jour et le mois dans l'adresse (`rj`, `rm`) ; Caisse accepte `selon: 'vente'` + `tard` ; Émises ne liste que les
+      entreprises ; le délai de paiement d'une entreprise se lit sans s'écrire ; Pertes s'ouvre sur l'original de TF
+      Buddy ; un CSV se télécharge (`doc.js`) ; plus de `finalize-export` pour une réclamation produit ; « au plus N »
+      d'une réclamation (`GET /fournisseurs/reclamation/plafond`) ; « Livrer à » du bon = la rue du magasin ; Payonic
+      (paiement 7) nommé.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,
@@ -467,4 +494,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
   en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
   de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
+- **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
+  04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
+  réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
+  MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
+  boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
+  l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
+  jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.
+  Derrière le verrou de la boîte (sans elle, la bande le dit, pas de colonne Suivi). Une bande sous le résumé, une colonne
+  Suivi (la couleur du texte seule), le fil dans l'offre ouverte, une fenêtre Réglages ; pas de badge. Tables
+  `panel_offre_agent`, `panel_offre_suivi`. Le prompt de l'agent et de ses améliorations : `PROMPT.md` de la maquette. Banc
+  (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé) et captures `code-*.png` : section « Code » de son `LISEZMOI.md`.
+  Tests : `php panel/bin/tests_offres_agent.php`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

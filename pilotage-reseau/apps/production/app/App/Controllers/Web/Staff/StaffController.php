@@ -73,7 +73,7 @@ class StaffController extends BaseController
     /** Premie zespołów : minimum i progi (sprzedaż na osobę → premia), zakładka « Premia » tabletu dla wybranych grup. */
     public function teamBonus()
     {
-        $this->view('staff/team_bonus', $this->teamBonus->overview() + ['info_max' => TeamBonusService::INFO_MAX, 'manager' => $this->teamCosts->settings()]);
+        $this->view('staff/team_bonus', $this->teamBonus->overview() + ['info_max' => TeamBonusService::INFO_MAX, 'round_to' => TeamBonusService::ROUND_TO, 'manager' => $this->teamCosts->settings()]);
     }
 
     public function saveTeamBonus()

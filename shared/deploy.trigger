@@ -544,3 +544,21 @@
 2026-12-04T15:50:24Z Dashboard magasin : bloquants de l'audit fonctionnel (écritures par le compte du magasin seul, rapports TVA/net et CSV du mois, ventes gardées 7 jours, Peppol sans identifiant, factures payées, notes de crédit, remise des offres, liste des prix, modèles d'e-mail, achats)
 2026-12-04T16:01:00Z Fiches produits : description FR (information_1) et NL (information_2) de la gamme Noël, script et workflow d'envoi à TF Buddy
 2026-12-04T16:23:06Z Dashboard magasin : autres points de l'audit fonctionnel (rapports, factures et documents au nom commercial, caisse et commandes, conditions B2B, produits et pertes, achats et inventaire, Mon équipe par le compte du magasin seul)
+2026-12-04T16:37:32Z Dashboard magasin : la description sous les photos des catalogues (les ingrédients du webshop, Marketing v1.30), coupée au mot, hauteur gardée sur la rangée
+2026-12-04T16:57:13Z [463] Półprodukty : en-tête du coût selon l'unité (6611dbe7)
+2026-12-04T16:59:07Z Checklist « 1.2.03 · Période de Fêtes » : script et workflow de création au panel (essai, ECRIRE, PAUSE ; pause le 31/01)
+2026-12-04T17:01:14Z Rattrapage : [463] Półprodukty remis sur la branche par défaut, avec la description sous les photos des catalogues
+2026-12-04T17:01:27Z [464] Premie zespołów : minimum et paliers par part du coût (b17e6a23)
+2026-12-04T17:07:49Z Dashboard magasin : les points à décider de l'audit fonctionnel (ventes corrigées plus tard, jour et mois dans l'adresse, messages de TF Buddy en français, Émises aux entreprises, délai de paiement lu, pertes sur l'original, planogramme téléchargé, prix des quiches, commandes clients dans le besoin, réclamation : maximum et finalize-export, Livrer à, Payonic, redevances, frais)
+2026-12-04T17:40:59Z [464] Premie zespołów : progi lisibles dans la colonne étroite (84b36a1a)
+2026-12-04T18:04:30Z Checklist « Période de Fêtes » : niveaux « 1 » et « Indépandant » écartés, action NIVEAUX pour les détacher des tâches créées
+2026-12-04T18:17:17Z Dashboard magasin : recherche des pages dans le rail (« Aller à une page… », pages et onglets, puis la recherche TF Buddy)
+2026-12-04T18:25:36Z ERP production : design system du webshop + colonne Premie zespołów (28f4810e)
+2026-12-04T18:29:33Z Checklist « Période de Fêtes » : niveaux « Master » et « Candidat Franchisé » écartés ; champ « niveaux » de l'action NIVEAUX
+2026-12-04T18:31:51Z Le Formateur de Trooper dans la Médiathèque et le Manuel opératoire du catalogue, ouvert aux franchisés (budget à part : 0,50 € par personne, 5 € pour le réseau)
+2026-12-04T18:38:08Z Troop : le community manager des boutiques dans « Créer un post » (entrée de serveur à serveur, humeur, budget, voix) et posts Facebook depuis les modèles
+2026-12-04T18:50:16Z Dashboard magasin : rapport du mois, les pages « Document de transfert » de TF Buddy refaites au gabarit (factures reportées, une ligne par facture), poppler-utils
+2026-12-04T18:53:54Z Troop : le jeton de service lu sans session (le community manager des boutiques refusait le module Social)
+2026-12-04T19:07:58Z Le Formateur de Trooper dans le lecteur vidéo du dashboard et dans le Manuel opératoire de la tablette (la tablette parle, PIN du magasin dans la bulle, 0,50 € par tablette ; FR/NL)
+2026-12-04T19:19:30Z Vendre › Offres : le Spécialiste vente de Troop (envoi de l'offre e-mail + SMS, relances SMS à J+3 et e-mail à J+7, à appeler, réponses préparées ; éteint par défaut ; remplace la règle « Relance d'une offre sans réponse »)
+2026-12-04T19:22:53Z Troop : le community manager lit les liens Instagram et Facebook partagés (lire_lien_social, GET /integration/liens) ; design system §14, le carrousel bilan

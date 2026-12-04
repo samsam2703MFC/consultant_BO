@@ -22,6 +22,8 @@
  * La boîte mail (15/11/2026) : `nouvelle(brouillon)` ouvre une offre pré-remplie depuis un e-mail (le client, le jour, les
  * produits repérés — à vérifier) ; une fois créée, la réponse à l'e-mail part avec son PDF (`aller('boite', …)`) ;
  * `voir(id)` ouvre une offre citée dans un e-mail ; « Envoyer par e-mail » écrit au client, l'offre jointe.
+ * Le Spécialiste vente de Troop (04/12/2026, src/offres_agent.php ; maquette docs/maquettes/offres-agent-commercial) :
+ * la bande sous le résumé, la colonne Suivi, le fil et « ce qui vous attend » dans l'offre ouverte, ses Réglages.
  */
 (function () {
   'use strict';
@@ -56,6 +58,7 @@
     nl: null,             // l'hôte de l'écran newsletter, gardé d'un rendu à l'autre (sa saisie ne se perd pas)
     aller: null,          // le dashboard : aller('boite', intention)
     source: null,         // l'e-mail d'où vient l'offre en cours d'écriture {dossier, uid, de}
+    ag: null,             // le Spécialiste vente (agVide) : son état, le fil de chaque offre, la saisie de « Modifier »
   };
 
   /* --- lectures et écritures ------------------------------------------------------------------------------------ */
@@ -75,6 +78,8 @@
       if (st.sel != null && !st.liste.some(o => o.id === st.sel)) { st.sel = null; }
       if (st.sel == null) { const v = visibles(); st.sel = v.length ? v[0].id : null; }
       if (st.onCompte) { st.onCompte(st.n ? st.n.cours : null); }
+      // Le Spécialiste vente se lit après la liste : sa lecture des offres est alors celle qu'on vient de faire.
+      st.ag.fil = {}; st.ag.filLu = {}; chargerAgent();
     }).catch(e => { st.err = e.message; }).finally(() => { st.charge = false; rendre(); });
   }
   function chargerProduits() {
@@ -100,6 +105,251 @@
       lire('/exploitation/promos-magasin/clients', { type: c.type, q }).then(d => { if (c.q.trim() === q) { c.l = d.clients || []; c.err = null; } })
         .catch(e => { c.err = e.message; }).finally(() => { c.enCours = false; rendre(); });
     }, 300);
+  }
+
+  /* --- le Spécialiste vente de Troop ------------------------------------------------------------------------------
+   * Il suit les offres en cours derrière le verrou de la boîte mail (reliée, ouverte sur cet appareil) : sans elle, la bande
+   * le dit et mène à la boîte.
+   *   le poste, son humeur, le mode, les chiffres, le suivi   GET  …/dashboard/boite/offres-suivi?shop=
+   *   le fil d'une offre et ce qui attend le magasin          GET  …/dashboard/boite/offres-suivi/fil?shop=&id=
+   *   le mode ; envoyer, écarter, « appelé »                  POST …/dashboard/boite/offres-suivi
+   * Sobre (§7.13) : pas de badge, la couleur du texte dit à qui est le geste — bordeaux à vous, vert le client accepte, gris
+   * prévu. Il ne convertit jamais seul : « Envoyer et convertir en commande » envoie, puis ouvre la conversion, le jour et
+   * l'heure de l'offre remplis ; le magasin confirme. */
+  const AG = '/dashboard/boite/offres-suivi', AG_FIL = '/dashboard/boite/offres-suivi/fil';
+  const agVide = () => ({ d: null, err: null, seq: 0, lu: 0, fil: {}, filLu: {}, edit: null, reg: null, occupe: false, msg: null });
+  st.ag = agVide();
+  function agRepondre(r) {
+    return r.json().catch(() => ({})).then(j => {
+      if (r.ok) { return j; }
+      const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; e.etat = (j && j.etat) || null; e.corps = j || {};
+      return Promise.reject(e);
+    });
+  }
+  const agLire = (p, prm) => fetch(url(p, prm), { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).then(agRepondre);
+  const agPoster = corps => fetch(st.api + AG, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ shop: st.shop }, corps)) }).then(agRepondre);
+  /** La boîte fermée sur cet appareil (401) ou pas reliée (409) : le poste ne se lit plus, la bande le dit. */
+  function agPorte(A, e) {
+    if (e.status !== 401 && e.status !== 409) { return false; }
+    A.d = null; A.err = { status: e.status, etat: e.etat, texte: e.message }; A.edit = null; A.reg = null;
+    return true;
+  }
+  function chargerAgent() {
+    const A = st.ag, n = ++A.seq;
+    agLire(AG).then(d => { if (n === A.seq) { A.d = d; A.err = null; } })
+      .catch(e => { if (n === A.seq && !agPorte(A, e)) { A.d = null; A.err = { status: e.status || 0, etat: e.etat, texte: e.message }; } })
+      .finally(() => { A.lu = Date.now(); if (A === st.ag && n === A.seq) { rendre(); } });
+  }
+  function chargerFil(id) {
+    const A = st.ag;
+    if (!A.d || A.filLu[id]) { return; }
+    A.filLu[id] = true;
+    agLire(AG_FIL, { id }).then(d => { A.fil[id] = d; })
+      .catch(e => { if (!agPorte(A, e)) { A.fil[id] = { erreur: e.message }; } })
+      .finally(() => { if (A === st.ag) { rendre(); } });
+  }
+  /** Un geste sur ce qui attend (envoyer, écarter, appelé) : le fil de l'offre revient avec la réponse, les chiffres sont relus. */
+  function agGeste(o, corps, texteOk, apres) {
+    const A = st.ag;
+    A.occupe = true; A.msg = null; rendre();
+    agPoster(corps).then(r => {
+      if (r.fil) { A.fil[o.id] = r.fil; }
+      A.edit = null; A.msg = { ok: true, texte: texteOk };
+      if (apres) { apres(r); }
+    }).catch(e => {
+      if (agPorte(A, e)) { return; }
+      if (e.corps && e.corps.fil) { A.fil[o.id] = e.corps.fil; }
+      A.msg = { ok: false, texte: e.message };
+    }).finally(() => { A.occupe = false; rendre(); if (A.d) { chargerAgent(); } });
+  }
+  function agMode(m) {
+    const A = st.ag;
+    if (!A.d || +m === A.d.mode) { A.reg = null; return rendre(); }
+    A.occupe = true; A.msg = null; rendre();
+    agPoster({ mode: +m }).then(r => { A.d = r; A.fil = {}; A.filLu = {}; A.reg = null; A.edit = null; })
+      .catch(e => { if (!agPorte(A, e)) { A.msg = { ok: false, texte: e.message, bande: true }; } })
+      .finally(() => { A.occupe = false; rendre(); });
+  }
+
+  const AG_TON = { ac: 'of-ag-ac', ok: 'of-ag-ok', gr: 'of-ag-gr' };
+  const AG_HUMEUR = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+  const AG_CANAL = { email: 'e-mail', sms: 'SMS' };
+  const AG_ETAPE = { envoi: 'l’offre', relance1: 'première relance', relance2: 'seconde relance', appeler: 'l’appel', reponse: 'la réponse' };
+  const AG_MODES = ['Il ne prépare rien et n’envoie rien. Ce qui attend encore reste à valider ici.',
+    'Il prépare l’envoi de chaque nouvelle offre, ses relances et vos réponses : rien ne part sans « Envoyer ».',
+    'Comme « Prépare », mais les deux relances partent seules, aux heures dites. L’envoi de l’offre et vos réponses attendent toujours « Envoyer ».'];
+  const deux = n => String(n).padStart(2, '0');
+  /* Les heures sont celles du magasin, telles que le serveur les écrit (« 2026-12-04T08:12:00+01:00 ») : lues dans le texte,
+   * pas dans le fuseau du navigateur ; le temps absolu (Date) ne sert qu'à ranger le fil et à dater l'horloge. */
+  const agDate = iso => { const t = iso ? new Date(iso) : null; return t && !isNaN(t) ? t : null; };
+  const agIso = iso => /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+  const agQuand = iso => { const m = agIso(iso); return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] : ''; };
+  const agJour = iso => { const m = agIso(iso); return m ? ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ' ' + m[3] + '/' + m[2] : ''; };
+  const agCite = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  /** La hauteur d'un champ « Modifier » : le texte entier, coupé à la largeur de la colonne (≈ 48 signes), 18 lignes au plus. */
+  const agLignes = (t, min) => Math.min(18, Math.max(min, String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 48)), 0) + 1));
+  const agHeure = h => { const m = /^(\d{2}):(\d{2})/.exec(h || ''); return m ? (+m[1]) + ' h' + (m[2] !== '00' ? ' ' + m[2] : '') : h; };
+  /** Le départ de la conversion : le jour de l'événement et son heure (sinon aujourd'hui, 10:00). */
+  const convDepart = o => (/^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : auj()) + 'T' + (/^\d{2}:\d{2}/.test(o.heure || '') ? o.heure.slice(0, 5) : '10:00');
+  const agPortrait = (d, cls) => d.portrait ? `<img class="${cls}" src="${esc(d.portrait)}" alt="Le Spécialiste vente, ${AG_HUMEUR[d.humeur] || 'neutre'}" title="Son humeur suit la conversion des offres qu’il a suivies sur 30 jours">` : `<span class="${cls}"></span>`;
+
+  /** La bande du poste, sous le résumé : le portrait à son humeur, ce qu'il fait, les chiffres, le mode et ses Réglages. */
+  function agBande() {
+    const A = st.ag;
+    if (!A.d && !A.err) { return ''; }
+    if (!A.d) {
+      const e = A.err, porte = e.etat === 'non_reliee' ? 'relier' : (e.status === 401 ? 'ouvrir' : null);
+      return `<section class="of-ag of-ag--porte" aria-label="Spécialiste vente"><div class="of-ag-n"><span class="of-eyebrow">Troop · Spécialiste vente</span>${porte === 'relier'
+        ? 'Il envoie vos offres, les relance et prépare vos réponses depuis la boîte mail du magasin : elle n’est pas encore reliée.'
+        : porte === 'ouvrir' ? 'Il travaille dans la boîte mail du magasin : ouvrez-la sur cet appareil pour voir ce qu’il a fait et ce qui vous attend.'
+          : 'Son suivi ne se lit pas : ' + esc(e.texte)}</div>${porte && st.aller ? `<button type="button" class="db-btn" data-ofagboite="0">${porte === 'relier' ? 'Relier la boîte' : 'Ouvrir la boîte'}</button>` : ''}</section>`;
+    }
+    const d = A.d, c = d.chiffres || {}, on = d.mode > 0;
+    const modes = Object.entries(d.modes || {}).map(([k, l]) => `<option value="${k}"${+k === d.mode ? ' selected' : ''}>${esc(l)}</option>`).join('');
+    const sous = on ? ['e-mail du magasin' + (d.sms ? ' et SMS' : ''), d.sms ? '' : 'pas de SMS : aucun fournisseur au cockpit', d.ia ? '' : 'sans IA : une réponse est signalée, pas préparée'].filter(Boolean).join(' · ')
+      : 'éteint : il ne prépare rien et n’envoie rien';
+    const h = agDate(d.horloge), arretee = on && (!h || Date.now() - h.getTime() > 30 * 60000);
+    const chif = on || c.aValider || c.aAppeler ? `<table class="of-ag-chif"><thead><tr><th>À valider</th><th>Relances prévues</th><th>À appeler</th><th>Converties · 30 j</th></tr></thead>
+        <tbody><tr><td${c.aValider ? ' class="of-ag-ac"' : ''}>${c.aValider || 0}</td><td>${c.relances || 0}</td><td${c.aAppeler ? ' class="of-ag-ac"' : ''}>${c.aAppeler || 0}</td>
+        <td title="Les offres à qui il a écrit ces 30 jours, et celles qui sont devenues des commandes${c.converties ? ' (' + eur(c.convertiesTotal) + ')' : ''}">${c.converties || 0} <small>sur ${c.suivies || 0}</small></td></tr></tbody></table>`
+      : `<p class="of-ag-off">Choisissez « ${esc((d.modes || {})[1] || 'Prépare, vous validez')} » : il prépare l’envoi de chaque nouvelle offre, ses relances et vos réponses ; rien ne part sans vous.</p>`;
+    return `<section class="of-ag" aria-label="Spécialiste vente">${agPortrait(d, 'of-ag-p')}
+      <div class="of-ag-n"><span class="of-eyebrow">Troop · ${esc(d.poste || 'Spécialiste vente')}</span>Il envoie, relance et prépare vos réponses<small>${esc(sous)}</small></div>
+      ${chif}
+      <div class="of-ag-mode"><select id="of-ag-mode" aria-label="Mode du Spécialiste vente"${A.occupe ? ' disabled' : ''}>${modes}</select><button type="button" class="of-lien" data-ofagreg="1">Réglages</button></div>
+      ${arretee ? `<p class="of-ag-alerte">L’horloge de la boîte ne tourne pas${h ? ' depuis le ' + agQuand(d.horloge) : ''} : les relances ne partent pas seules et les réponses des clients ne se lisent pas. Ce que vous validez part quand même.</p>` : ''}
+      ${A.msg && A.msg.bande ? `<p class="of-ag-alerte">${esc(A.msg.texte)}</p>` : ''}</section>`;
+  }
+
+  /** La colonne Suivi d'une offre (le texte en couleur, le sous-texte en gris). */
+  const agVoitSuivi = () => !!(st.ag.d && (st.ag.d.mode > 0 || Object.keys(st.ag.d.suivi || {}).length));
+  function agSuivi(o) {
+    const s = st.ag.d && st.ag.d.suivi ? st.ag.d.suivi[o.id] : null;
+    return `<td class="c-sv">${s ? `<span class="${AG_TON[s.ton] || ''}">${esc(s.texte)}</span>${s.sous ? `<small>${esc(s.sous)}</small>` : ''}` : '<span class="of-ag-gr">—</span>'}</td>`;
+  }
+
+  /** Le fil : ce qui est parti, ce que le client a répondu, ce qui est prévu ou annulé ; ensuite, ce qui vient. */
+  function agEvenements(F) {
+    const E = [], ligne = (t, canal, html, ton) => E.push({ t: agDate(t) ? agDate(t).getTime() : 0, quand: agQuand(t), canal, html, ton: ton || '' });
+    (F.fil || []).forEach(p => {
+      const canal = AG_CANAL[p.canal] || '';
+      if (p.etape === 'reponse') {
+        if (p.recu) { ligne(p.recu, 'réponse', (p.nom ? esc(p.nom) + ' : ' : '') + (p.resume ? '« ' + esc(agCite(p.resume, 170)) + ' »' : 'le client a répondu'), p.accepte ? 'ok' : ''); }
+        if (p.etat === 'envoye') { ligne(p.fait, canal, 'votre réponse envoyée' + (p.texte ? ' : « ' + esc(agCite(p.texte, 90)) + ' »' : '')); }
+        if (p.etat === 'annule') { ligne(p.recu || p.cree, '', p.raison === 'écarté par le magasin' ? 'vous y répondez vous-même' : 'réponse préparée annulée' + (p.raison ? ' : ' + esc(p.raison) : ''), 'gr'); }
+        return;
+      }
+      if (p.etat === 'envoye') {
+        ligne(p.fait, canal, p.etape === 'envoi' ? (p.canal === 'email' ? 'offre envoyée avec le PDF' : '« ' + esc(agCite(p.texte, 120)) + ' »')
+          : AG_ETAPE[p.etape] + (p.canal === 'sms' ? ' : « ' + esc(agCite(p.texte, 100)) + ' »' : ', le PDF joint'));
+      } else if (p.etat === 'fait') { ligne(p.fait, 'appel', 'client appelé'); }
+      else if (p.etat === 'prevu') { ligne(p.prevu, canal, AG_ETAPE[p.etape] + ' prévue ' + agJour(p.prevu) + ' : elle part seule', 'gr'); }
+      else if (p.etat === 'envoi') { ligne(p.cree, canal, AG_ETAPE[p.etape] + ' : envoi en cours', 'gr'); }
+      else if (p.etat === 'annule') { ligne(p.prevu || p.cree, canal, (p.etape === 'envoi' ? 'envoi de l’offre' : AG_ETAPE[p.etape]) + ' annulé' + (p.etape === 'relance1' || p.etape === 'relance2' ? 'e' : '') + (p.raison ? ' : ' + esc(p.raison) : ''), 'gr'); }
+    });
+    E.sort((a, b) => a.t - b.t);
+    if (F.prochain) {
+      const k = F.prochain.etape, seul = F.mode >= 2 && k !== 'appeler';
+      E.push({ quand: agJour(F.prochain.le), canal: '', ton: 'gr', html: k === 'appeler' ? 'ensuite : il vous demandera d’appeler le client'
+        : 'ensuite : ' + AG_ETAPE[k] + (seul ? ', elle partira seule' : ', préparée pour vous') });
+    }
+    if (F.ecartee) { E.push({ quand: '', canal: '', ton: 'gr', html: 'suivi arrêté par le magasin' }); }
+    return E;
+  }
+
+  /** Ce qui attend le magasin, en blocs : l'envoi de l'offre (e-mail et SMS ensemble), une relance, une réponse, un appel. */
+  function agBlocs(F) {
+    const B = [], par = {};
+    (F.attend || []).forEach(p => {
+      const cle = p.etape === 'reponse' || p.etape === 'appeler' ? p.etape + ':' + p.id : p.etape;
+      if (!par[cle]) { par[cle] = { cle, etape: p.etape, pas: [] }; B.push(par[cle]); }
+      par[cle].pas.push(p);
+    });
+    // Celle où le client accepte d'abord, puis les autres réponses, puis l'envoi, les relances, l'appel.
+    const rang = b => b.etape === 'reponse' ? (b.pas[0].accepte ? 0 : 1) : { envoi: 2, relance1: 3, relance2: 3, appeler: 4 }[b.etape];
+    return B.sort((a, b) => rang(a) - rang(b));
+  }
+  function agBloc(o, b, prim) {
+    const A = st.ag, ed = A.edit && A.edit.cle === b.cle ? A.edit : null, dis = A.occupe ? ' disabled' : '';
+    const p0 = b.pas[0], echec = b.pas.some(p => p.etat === 'echec'), canaux = b.pas.map(p => AG_CANAL[p.canal] || '').filter(Boolean).join(' et ');
+    const texteDe = p => ed && ed.textes[p.id] ? ed.textes[p.id].texte : p.texte;
+    const aCompleter = b.pas.some(p => /\[à compléter/i.test(texteDe(p) || ''));
+    const P = (cls, attr, txt) => `<button type="button" class="db-btn${cls}" ${attr}${dis}>${txt}</button>`;
+    const pr = prim ? ' prim' : '';
+    let titre, corps = '', boutons = '', note = '';
+    if (b.etape === 'appeler') {
+      titre = 'À appeler';
+      corps = `<p class="of-ag-txt">${esc(p0.texte)}</p>`;
+      boutons = P(pr, `data-ofagappele="${b.cle}"`, 'Appelé') + P('', `data-ofagecarter="${b.cle}" title="Le suivi de cette offre s’arrête : vous vous en chargez."`, 'Ne plus suivre');
+    } else {
+      const reponse = b.etape === 'reponse', vide = reponse && !p0.texte;
+      titre = echec ? 'Pas parti · ' + canaux : reponse ? (vide ? 'Le client a répondu' : 'Réponse prête · ' + canaux) : b.etape === 'envoi' ? 'L’offre est prête à partir · ' + canaux : AG_ETAPE[b.etape][0].toUpperCase() + AG_ETAPE[b.etape].slice(1) + ' prête · ' + canaux;
+      corps = b.pas.map(p => {
+        const t = ed && ed.textes[p.id] ? ed.textes[p.id] : { objet: p.objet, texte: p.texte };
+        const qui = `<span class="of-ag-a">${p.canal === 'sms' ? 'SMS au ' : 'à '}${esc(p.a)}${p.etat === 'echec' && p.raison ? ` · <span class="of-ag-ac">${esc(p.raison)}</span>` : ''}</span>`;
+        if (ed) {
+          return `<div class="of-ag-ed">${qui}${p.canal === 'email' ? `<input class="of-in" id="of-ag-o-${p.id}" data-ofagobj="${p.id}" value="${esc(t.objet)}" aria-label="Objet">` : ''}
+            <textarea class="of-in" id="of-ag-t-${p.id}" data-ofagtxt="${p.id}" rows="${agLignes(t.texte, p.canal === 'sms' ? 3 : 5)}" aria-label="Message"${p.canal === 'sms' ? ' maxlength="306"' : ''}>${esc(t.texte)}</textarea></div>`;
+        }
+        return vide ? '' : `<div class="of-ag-msg">${qui}${p.canal === 'email' && t.objet ? `<span class="of-ag-obj">${esc(t.objet)}</span>` : ''}<pre>${esc(t.texte)}</pre></div>`;
+      }).join('');
+      if (reponse && p0.garde) { note += `<p class="of-ag-garde">À vérifier avant d’envoyer : le client ${esc(p0.garde)}.</p>`; }
+      if (aCompleter) { note += `<p class="of-ag-garde">Un « [à compléter …] » reste dans le message${ed ? '' : ' : « Modifier » pour l’écrire'}.</p>`; }
+      const ids = b.cle, bloque = aCompleter && !ed ? ' disabled title="Complétez d’abord le message : « Modifier »."' : '';
+      const boite = reponse && p0.mail && st.aller ? `<button type="button" class="of-lien" data-ofagboite="${p0.id}">Ouvrir l’e-mail dans la boîte</button>` : '';
+      if (vide) {
+        boutons = (boite ? `<button type="button" class="db-btn${pr}" data-ofagboite="${p0.id}"${dis}>Répondre dans la boîte</button>` : '') + P('', `data-ofagecarter="${ids}"`, 'C’est fait');
+        note += '<p>L’IA n’a pas préparé de réponse : répondez depuis la boîte mail.</p>';
+      } else if (ed) {
+        boutons = (reponse && p0.accepte && o.etat === 'cours' ? `<button type="button" class="db-btn${pr}" data-ofagenvoyer="${ids}" data-conv="1"${dis}${bloque}>Envoyer et convertir en commande</button>` + P('', `data-ofagenvoyer="${ids}"${bloque}`, 'Envoyer seulement')
+          : `<button type="button" class="db-btn${pr}" data-ofagenvoyer="${ids}"${dis}${bloque}>Envoyer</button>`) + P('', 'data-ofagedx="1"', 'Annuler');
+      } else if (reponse && p0.accepte && o.etat === 'cours') {
+        boutons = `<button type="button" class="db-btn${pr}" data-ofagenvoyer="${ids}" data-conv="1"${dis}${bloque}>Envoyer et convertir en commande</button>` + P('', `data-ofagenvoyer="${ids}"${bloque}`, 'Envoyer seulement') + P('', `data-ofagmod="${ids}"`, 'Modifier');
+        note += '<p>Il ne convertit jamais seul : le jour et l’heure de l’offre sont remplis, vous confirmez.</p>';
+      } else {
+        boutons = `<button type="button" class="db-btn${pr}" data-ofagenvoyer="${ids}"${dis}${bloque}>${echec ? 'Réessayer' : 'Envoyer'}</button>` + P('', `data-ofagmod="${ids}"`, 'Modifier')
+          + (reponse ? '' : P('', `data-ofagecarter="${ids}" title="Le suivi de cette offre s’arrête : vous vous en chargez."`, 'Ne plus suivre'));
+      }
+      if (reponse && !vide && !ed) { boutons += `<button type="button" class="of-lien" data-ofagecarter="${ids}" title="La réponse préparée est écartée ; l’offre reste suivie.">Je réponds moi-même</button>` + boite; }
+    }
+    return `<div class="of-ag-rep${b.pas.some(p => p.accepte) ? ' of-ag-rep--ok' : ''}" data-ofagbloc="${b.cle}"><h3>${esc(titre)}</h3>${corps}<div class="of-actions">${boutons}</div>${note}</div>`;
+  }
+  /** Le suivi d'une offre dans le détail : le fil, puis ce qui attend le magasin. */
+  function agDetail(o) {
+    const A = st.ag;
+    if (!A.d) { return ''; }
+    chargerFil(o.id);
+    const F = A.fil[o.id];
+    if (!F) { return A.d.mode > 0 ? '<section class="of-ag-suivi"><p class="of-mu">Lecture du suivi…</p></section>' : ''; }
+    if (F.erreur) { return `<section class="of-ag-suivi"><p class="of-ko">Le suivi de cette offre ne se lit pas : ${esc(F.erreur)}</p></section>`; }
+    const E = agEvenements(F), blocs = agBlocs(F);
+    let vide = '';
+    if (!E.length && !blocs.length) {
+      if (A.d.mode === 0 || o.etat !== 'cours') { return ''; }
+      vide = `<p class="of-mu">${!o.client || (!o.client.email && !o.client.tel) ? 'Ni e-mail ni téléphone sur le client : il ne peut pas suivre cette offre.' : 'Rien de prévu pour cette offre.'}</p>`;
+    }
+    const msg = A.msg && !A.msg.bande ? `<div class="${A.msg.ok ? 'of-ok' : 'db-err'} of-ag-m">${esc(A.msg.texte)}</div>` : '';
+    return `<section class="of-ag-suivi" id="of-ag-suivi"><div class="of-ag-tete">${agPortrait(A.d, 'of-ag-pp')}<span class="of-eyebrow">Suivi du ${esc(A.d.poste || 'Spécialiste vente')}</span></div>
+      ${E.length ? `<table class="of-ag-fil"><tbody>${E.map(e => `<tr><td${e.ton ? ` class="${AG_TON[e.ton]}"` : ''}>${e.quand}</td><td${e.ton ? ` class="${AG_TON[e.ton]}"` : ''}>${esc(e.canal)}</td><td${e.ton === 'gr' ? ' class="of-ag-gr"' : ''}>${e.html}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${vide}${msg}${blocs.map((b, i) => agBloc(o, b, i === 0)).join('')}</section>`;
+  }
+
+  /** Les Réglages : le mode, les cinq moments, les garde-fous. */
+  function agReglages() {
+    const A = st.ag, d = A.d, R = A.reg;
+    if (!d || !R) { return ''; }
+    const g = d.regles || {}, hh = g.heures || ['09:00', '19:00'];
+    const seul = s => s === 'valider' ? '<td class="of-ag-ac">vous validez</td>' : s === 'relance' ? '<td class="of-ag-ok">oui*</td>' : '<td class="of-ag-gr">—</td>';
+    return `<div class="confirm of-ag-fen" data-ofagfond="1"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Réglages du Spécialiste vente">
+      <div class="of-ag-tete">${agPortrait(d, 'of-ag-pr')}<div><span class="of-eyebrow">Troop · ${esc(d.poste || 'Spécialiste vente')}</span><h3>Ce qu’il fait dans vos offres</h3></div></div>
+      <div class="of-ag-modes" role="radiogroup" aria-label="Mode">${Object.entries(d.modes || {}).map(([k, l]) => `<label><input type="radio" name="of-ag-m" value="${k}" data-ofagm="${k}"${+k === R.mode ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>
+      <p class="of-ag-mdesc">${esc(AG_MODES[R.mode] || '')}</p>
+      <table class="of-ag-regt"><thead><tr><th>Quand</th><th>Ce qu’il fait</th><th>Par</th><th>Seul ?</th></tr></thead><tbody>
+        ${(d.moments || []).map(m => `<tr><td>${esc(m.quand)}</td><td>${esc(m.quoi)}</td><td>${esc(m.par)}</td>${seul(m.seul)}</tr>`).join('')}</tbody></table>
+      <p class="of-ag-pied">* en mode « ${esc((d.modes || {})[2] || 'Relance seul')} ». Jamais seul : un prix, une remise, un produit, une conversion. Envois de ${agHeure(hh[0])} à ${agHeure(hh[1])}, pas le dimanche,
+        plus rien à ${g.margeEvenement != null ? g.margeEvenement : 2} jours de l’événement ; il s’arrête dès que le client répond. Les e-mails partent de la boîte du magasin, les SMS au nom du magasin.${d.sms ? '' : ' Pas de fournisseur SMS au cockpit : l’e-mail remplace le SMS.'}${d.ia ? '' : ' Sans IA, une réponse du client est signalée, sans réponse préparée.'}</p>
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-ofagregx="1">Annuler</button><button type="button" class="btn btn--primary" data-ofagregok="1"${A.occupe ? ' disabled' : ''}>Enregistrer</button></div></div></div>`;
   }
 
   /* --- ce qui se voit ------------------------------------------------------------------------------------------- */
@@ -142,13 +392,13 @@
   }
 
   function liste() {
-    const v = visibles();
+    const v = visibles(), sv = agVoitSuivi();
     const lignes = v.map(o => `<tr data-ofsel="${o.id}"${o.id === st.sel ? ' class="on"' : ''}><td class="n">${o.id}</td>
         <td>${esc(o.nom || 'Offre sans nom')}<small>${o.client ? esc(o.client.nom) + (o.client.b2b ? ' · B2B' : '') : 'sans client'}${o.cree ? ' · créée le ' + dCourt(o.cree) : ''}</small></td>
-        <td class="c-ev">${o.jour ? dCourt(o.jour) : '—'}<small>${esc(lieu(o))}</small></td><td class="n">${eur(o.total)}</td><td>${etat(o)}</td></tr>`).join('');
+        <td class="c-ev">${o.jour ? dCourt(o.jour) : '—'}<small>${esc(lieu(o))}</small></td>${sv ? agSuivi(o) : ''}<td class="n">${eur(o.total)}</td><td>${etat(o)}</td></tr>`).join('');
     return `<div class="of-g" id="of-liste"><div class="of-outils"><label class="of-q">${ico(I.chercher)}<input id="of-q" type="search" placeholder="Chercher une offre, un client, un produit…" value="${esc(st.q)}"></label></div>
-      <table class="of-t"><thead><tr><th>N°</th><th>Offre · client</th><th class="c-ev">Événement</th><th class="n">Total TTC</th><th>État</th></tr></thead><tbody>
-      ${lignes || `<tr><td colspan="5" class="of-vide">${st.q ? 'Aucune offre ne répond à cette recherche.' : 'Aucune offre ' + ({ cours: 'en cours', conv: 'convertie', arch: 'archivée', tout: '' }[st.onglet]) + '.'}</td></tr>`}
+      <table class="of-t"><thead><tr><th>N°</th><th>Offre · client</th><th class="c-ev">Événement</th>${sv ? '<th class="c-sv">Suivi</th>' : ''}<th class="n">Total TTC</th><th>État</th></tr></thead><tbody>
+      ${lignes || `<tr><td colspan="${sv ? 6 : 5}" class="of-vide">${st.q ? 'Aucune offre ne répond à cette recherche.' : 'Aucune offre ' + ({ cours: 'en cours', conv: 'convertie', arch: 'archivée', tout: '' }[st.onglet]) + '.'}</td></tr>`}
       </tbody></table><div class="of-pied">${(st.liste || []).length} offre${(st.liste || []).length > 1 ? 's' : ''} dans TF Buddy${st.lu ? ' · lues à ' + st.lu : ''} · <button type="button" class="of-lien" data-ofrelire="1">relire</button></div></div>`;
   }
 
@@ -259,6 +509,7 @@
       </div>
       ${!pdfOk ? `<div class="of-note">${!o.client ? 'Pas de client sur l’offre : TF Buddy ne rend pas de PDF sans client. « Modifier » permet d’en choisir un.' : 'Pas de produit sur l’offre : ajoutez-en un avec « Modifier ».'}</div>` : ''}
       ${st.mode === 'conv' ? convForm(o) : ''}${st.mode === 'suppr' ? supprForm(o) : ''}
+      ${agDetail(o)}
       ${(o.lignes || []).length ? `<div class="of-marge-p">${margeDetail(o)}</div>` : ''}
       <div class="of-apercu"><div class="of-apercu-l">Aperçu · gabarit A4</div><div class="of-apercu-c">${apercu(o)}</div></div>
     </div>`;
@@ -365,7 +616,7 @@
     if (st.err && !st.liste && !edition) { return enTete + msg + `<div class="db-err">Les offres ne se lisent pas : ${esc(st.err)}</div>`; }
     if (!st.liste && !edition) { return enTete + '<div class="of-charge"><div class="db-sk" style="height:60px;margin-bottom:12px"></div><div class="db-sk" style="height:320px"></div></div>'; }
     // On consulte : « mes offres » sur 2/3. On fait une offre : le formulaire sur 2/3, la liste se resserre sur 1/3.
-    return enTete + msg + kpis() + `<div class="of${edition ? ' of--edition' : ''}">${liste()}${edition ? formulaire() : detail(offre(st.sel))}</div>`;
+    return enTete + msg + kpis() + agBande() + `<div class="of${edition ? ' of--edition' : ''}">${liste()}${edition ? formulaire() : detail(offre(st.sel))}</div>` + agReglages();
   }
 
   /* --- les gestes ----------------------------------------------------------------------------------------------- */
@@ -407,9 +658,9 @@
       if (st.mode === 'edit') { return; }
       const id = +e.currentTarget.dataset.ofac;
       if (!visibles().some(o => o.id === id)) { st.onglet = 'cours'; st.q = ''; }
-      st.sel = id; st.mode = null; st.msg = null; rendre(); montrer('#of-detail');
+      st.sel = id; st.mode = null; st.msg = null; st.ag.msg = null; st.ag.edit = null; rendre(); montrer('#of-detail');
     });
-    on('[data-ofsel]', 'click', e => { if (st.mode === 'edit') { return; } st.sel = +e.currentTarget.dataset.ofsel; st.mode = null; st.msg = null; rendre(); });
+    on('[data-ofsel]', 'click', e => { if (st.mode === 'edit') { return; } const id = +e.currentTarget.dataset.ofsel; if (id !== st.sel) { st.ag.msg = null; st.ag.edit = null; } st.sel = id; st.mode = null; st.msg = null; rendre(); });
     on('[data-ofrelire]', 'click', () => charger(true));
     on('[data-ofrepondre]', 'click', () => { const r = st.msg && st.msg.repondre; if (r && st.aller) { st.msg = null; st.aller('boite', { repondre: r }); } });
     on('[data-ofmail]', 'click', () => { const o = offre(st.sel); if (o && o.client && st.aller) { st.aller('boite', { ecrire: { a: o.client.email, nom: o.client.contact || o.client.nom, objet: 'Notre offre n° ' + o.id, offre: o.id } }); } });
@@ -420,7 +671,7 @@
       if (!o) { return; }
       st.msg = null;
       if (g === 'modifier') { st.form = brouillon(o); st.mode = 'edit'; st.cli = { type: o.client && o.client.b2b ? 'b2b' : 'particulier', q: '', l: null, err: null, enCours: false }; return rendre(); }
-      if (g === 'convertir') { st.mode = 'conv'; st.conv = { retrait: (/^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : auj()) + 'T10:00', employe: '' }; return rendre(); }
+      if (g === 'convertir') { st.mode = 'conv'; st.conv = { retrait: convDepart(o), employe: '' }; return rendre(); }
       if (g === 'supprimer') { st.mode = 'suppr'; return rendre(); }
       if (g === 'archiver' || g === 'reactiver') { finir(ecrire({ action: g, id: o.id }), g === 'archiver' ? 'Offre n° ' + o.id + ' archivée.' : 'Offre n° ' + o.id + ' remise en cours.'); }
     });
@@ -434,6 +685,7 @@
     });
     const cq = el.querySelector('#of-conv-quand'); if (cq) { cq.addEventListener('change', () => { st.conv.retrait = cq.value; }); }
     const ce = el.querySelector('#of-conv-emp'); if (ce) { ce.addEventListener('change', () => { st.conv.employe = ce.value; }); }
+    brancherAgent(el, on);
     const q = el.querySelector('#of-q');
     if (q) { q.addEventListener('input', () => { st.q = q.value; const p = q.selectionStart; rendre(); const q2 = st.el.querySelector('#of-q'); if (q2) { q2.focus(); q2.setSelectionRange(p, p); } }); }
     if (st.mode !== 'edit' || !st.form) { return; }
@@ -463,6 +715,55 @@
     on('[data-ofcli]', 'click', e => { const x = (st.cli.l || []).find(c => String(c.id) === e.currentTarget.dataset.ofcli); if (x) { f.client = { id: x.id, nom: x.nom, b2b: x.b2b, ville: x.ville }; rendre(); } });
     on('[data-ofclix]', 'click', () => { f.client = null; st.cli.q = ''; st.cli.l = null; if (st.cli.type === 'b2b') { chercherClients(); } rendre(); });
     on('[data-ofenregistrer]', 'click', enregistrer);
+  }
+
+  function brancherAgent(el, on) {
+    const A = st.ag;
+    const bloc = cle => { const F = A.fil[st.sel]; return F ? agBlocs(F).find(b => b.cle === cle) : null; };
+    const sm = el.querySelector('#of-ag-mode');
+    if (sm) { sm.addEventListener('change', () => agMode(sm.value)); }
+    on('[data-ofagreg]', 'click', () => { if (A.d) { A.reg = { mode: A.d.mode }; rendre(); } });
+    on('[data-ofagm]', 'change', e => { A.reg.mode = +e.currentTarget.dataset.ofagm; rendre(); });
+    on('[data-ofagregx]', 'click', () => { A.reg = null; rendre(); });
+    on('[data-ofagfond]', 'click', e => { if (e.target === e.currentTarget) { A.reg = null; rendre(); } });
+    on('[data-ofagregok]', 'click', () => agMode(A.reg.mode));
+    on('[data-ofagboite]', 'click', e => {
+      if (!st.aller) { return; }
+      const id = +e.currentTarget.dataset.ofagboite, F = A.fil[st.sel], p = F && id ? (F.fil || []).find(x => x.id === id) : null;
+      st.aller('boite', p && p.mail ? { repondre: { dossier: p.mail.dossier, uid: p.mail.uid } } : undefined);
+    });
+    on('[data-ofagmod]', 'click', e => {
+      const b = bloc(e.currentTarget.dataset.ofagmod);
+      if (!b) { return; }
+      A.edit = { cle: b.cle, textes: {} };
+      b.pas.forEach(p => { A.edit.textes[p.id] = { objet: p.objet, texte: p.texte }; });
+      A.msg = null; rendre();
+      const t = st.el.querySelector('[data-ofagtxt]'); if (t) { t.focus(); }
+    });
+    on('[data-ofagedx]', 'click', () => { A.edit = null; rendre(); });
+    on('[data-ofagobj]', 'input', e => { const t = A.edit && A.edit.textes[e.currentTarget.dataset.ofagobj]; if (t) { t.objet = e.currentTarget.value; } });
+    on('[data-ofagtxt]', 'input', e => { const t = A.edit && A.edit.textes[e.currentTarget.dataset.ofagtxt]; if (t) { t.texte = e.currentTarget.value; } });
+    on('[data-ofagenvoyer]', 'click', e => {
+      const o = offre(st.sel), b = bloc(e.currentTarget.dataset.ofagenvoyer), conv = e.currentTarget.dataset.conv === '1';
+      if (!o || !b) { return; }
+      const corps = { action: 'envoyer', ids: b.pas.map(p => p.id) };
+      if (A.edit && A.edit.cle === b.cle) { corps.textes = A.edit.textes; }
+      // Pas de redessin pendant la saisie (le clic se perdrait) : un « [à compléter » restant se voit ici.
+      if (b.pas.some(p => /\[à compléter/i.test((corps.textes && corps.textes[p.id] ? corps.textes[p.id].texte : p.texte) || ''))) { A.msg = { ok: false, texte: 'Un « [à compléter …] » reste dans le message : écrivez-le avant d’envoyer.' }; return rendre(); }
+      const canaux = b.pas.map(p => AG_CANAL[p.canal]).filter(Boolean).join(' et ');
+      agGeste(o, corps, (b.etape === 'reponse' ? 'Réponse envoyée' : b.etape === 'envoi' ? 'Offre envoyée' : 'Relance envoyée') + (canaux ? ' : ' + canaux : '') + '.' + (conv ? ' La conversion est ouverte, le jour et l’heure de l’offre remplis : à vous de la confirmer.' : ''), () => {
+        if (conv && o.etat === 'cours') { st.mode = 'conv'; st.conv = { retrait: convDepart(o), employe: '' }; st.msg = null; setTimeout(() => montrer('.of-panneau'), 0); }
+      });
+    });
+    on('[data-ofagecarter]', 'click', e => {
+      const o = offre(st.sel), b = bloc(e.currentTarget.dataset.ofagecarter);
+      if (!o || !b) { return; }
+      agGeste(o, { action: 'ecarter', ids: b.pas.map(p => p.id) }, b.etape === 'reponse' ? 'Réponse préparée écartée : vous y répondez vous-même.' : 'Le Spécialiste vente ne suit plus l’offre n° ' + o.id + '.');
+    });
+    on('[data-ofagappele]', 'click', e => {
+      const o = offre(st.sel), b = bloc(e.currentTarget.dataset.ofagappele);
+      if (o && b) { agGeste(o, { action: 'appele', ids: b.pas.map(p => p.id) }, 'Appel noté.'); }
+    });
   }
 
   /** L'onglet Newsletter : l'écran du module newsletter du cockpit, au rôle du magasin, sur les routes du dashboard. */
@@ -522,8 +823,11 @@
       if (o.aller) { st.aller = o.aller; }
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'of-racine';
-        Object.assign(st, { liste: null, n: null, sel: null, mode: null, form: null, msg: null, produits: null, prodErr: null, employes: null, empErr: null, nl: null });
+        Object.assign(st, { liste: null, n: null, sel: null, mode: null, form: null, msg: null, produits: null, prodErr: null, employes: null, empErr: null, nl: null, ag: agVide() });
         charger(false);
+      } else if (st.liste && st.ag.lu && Date.now() - st.ag.lu > (st.ag.d ? 120000 : 15000)) {
+        // De retour sur la page (la boîte ouverte entre-temps, par exemple) : le Spécialiste vente se relit.
+        st.ag.fil = {}; st.ag.filLu = {}; chargerAgent();
       }
       return st.el;
     },

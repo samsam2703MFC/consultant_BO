@@ -137,9 +137,15 @@ PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [200, ['success'
 $GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => true, 'delai' => '30', 'remise' => '', 'phone' => '071 00 00 00']];
 $r = wr_clients_client();
 // Audit fonctionnel du 04/12/2026, Clients 5 : /clients/{id} rejette les champs commerciaux (spécification) ; le panel écrit
-// le différé et la remise d'une entreprise par /panel/shops/{s}/b2b/clients/{id}. Le délai reste avec les coordonnées.
-verifie('une entreprise : coordonnée et délai sur /clients/800, différé et remise sur la route du panel, par le magasin', ($r['ok'] ?? false)
-    && PanelApi::$corps === ['magasin PATCH /clients/800' => ['phone' => '071 00 00 00', 'payment_terms' => 30], 'magasin PATCH /panel/shops/3/b2b/clients/800' => ['can_deferral' => 1, 'personal_discount_percent' => 0.0]] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+// le différé et la remise d'une entreprise par /panel/shops/{s}/b2b/clients/{id}. Décision 07 (même jour) : le délai ne
+// part plus d'ici (aucune route ne le prend en modification) ; /clients/800 n'a que la coordonnée.
+verifie('une entreprise : la coordonnée sur /clients/800, différé et remise sur la route du panel, par le magasin ; le délai nulle part', ($r['ok'] ?? false)
+    && PanelApi::$corps === ['magasin PATCH /clients/800' => ['phone' => '071 00 00 00'], 'magasin PATCH /panel/shops/3/b2b/clients/800' => ['can_deferral' => 1, 'personal_discount_percent' => 0.0]] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['delai' => '45']];
+$r = wr_clients_client();
+verifie('décision 07 : le délai seul (un onglet d’avant) : 422 dit, rien n’est envoyé', http_response_code() === 422 && str_contains($r['error'] ?? '', 'facture différée') && PanelApi::$corps === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
 remettre();
 PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
 PanelApi::$rep['PATCH /clients/800'] = [200, ['success' => true]];
@@ -151,7 +157,7 @@ remettre();
 PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
 PanelApi::$repMagasin['PATCH /clients/800'] = [200, ['success' => true]];
 PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [0, null];
-$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => false, 'delai' => '14']];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => false, 'phone' => '071 00 00 00']];
 $r = wr_clients_client();
 $n = count(array_filter(PanelApi::$vus, fn ($v) => str_contains($v, 'PATCH /panel/')));
 verifie('la route du panel sans réponse : 504 « incertain », jamais rejouée, le reste dit enregistré', http_response_code() === 504 && !empty($r['incertain']) && $n === 1 && str_contains($r['error'] ?? '', 'enregistré') && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
@@ -172,8 +178,10 @@ PanelApi::$rep['PATCH /clients/800'] = [200, ['success' => true]];
 $r = wr_clients_client();
 verifie('sans compte du magasin : refusé, le compte du cockpit n’est pas essayé', http_response_code() === 403 && PanelApi::$corps === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
 remettre();
-PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
-PanelApi::$repMagasin['PATCH /clients/800'] = [0, null];
+// La remise d'un particulier, seule écriture du magasin sur /clients/{id} depuis la décision 07.
+PanelApi::$rep['GET /shops/3/clients/21'] = [200, $particulier];
+PanelApi::$repMagasin['PATCH /clients/21'] = [0, null];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 21, 'champs' => ['remise' => '7']];
 $r = wr_clients_client();
 $n = count(array_filter(PanelApi::$vus, fn ($v) => str_contains($v, 'PATCH')));
 verifie('sans réponse : 504 « incertain », jamais rejoué', http_response_code() === 504 && !empty($r['incertain']) && $n === 1 && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));

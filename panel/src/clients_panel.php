@@ -1216,19 +1216,28 @@ function wr_clients_client(): array
             // Les conditions (différé, délai, remise ; 04/12/2026, audit B 1 et 2) : une écriture nouvelle, avec le compte du
             // magasin seul ; les coordonnées seules passent comme avant (les trois comptes).
             $b2b = !empty($f['client']['is_b2b']);
-            $cond = pclConditions(array_intersect_key($ch, array_flip(['differe', 'delai', 'remise'])), $b2b);
+            // Le délai de paiement ne s'écrit plus d'ici (décision 07 de l'audit fonctionnel du 04/12/2026) : PATCH
+            // /clients/{id} « rejette les champs commerciaux du magasin » et payment_terms n'est pas dans ses champs
+            // (spécification, ClientGlobalUpdateInput) ; aucune autre route ne le prend en modification, et le nouvel écran
+            // Entreprises du panel le montre sans le modifier (index.twig:1890). Il se choisit à chaque facture différée.
+            $cond = pclConditions(array_intersect_key($ch, array_flip(['differe', 'remise'])), $b2b);
             $coord = pclCoordonnees($ch);
-            if (!$coord && !$cond) { http_response_code(422); return ['error' => 'rien à modifier']; }
+            if (!$coord && !$cond) {
+                http_response_code(422);
+                return ['error' => array_key_exists('delai', $ch) ? 'le délai de paiement ne se modifie pas ici : il se choisit à chaque facture différée (Factures)' : 'rien à modifier'];
+            }
             // Le différé et la remise d'une entreprise (audit fonctionnel du 04/12/2026, Clients 5) : PATCH /clients/{id}
             // « rejette les champs commerciaux du magasin » (spécification, ClientGlobalUpdateInput) ; le panel les écrit par
             // PATCH /panel/shops/{s}/b2b/clients/{id} (B2BClientRepository::updateBasicData, index.twig:2114-2136), avec le
-            // compte du magasin seul. Le délai n'a pas d'autre route connue : il reste sur /clients/{id}, avec les coordonnées.
+            // compte du magasin seul.
             $panel = $b2b ? array_intersect_key($cond, array_flip(['can_deferral', 'personal_discount_percent'])) : [];
             $global = $coord + array_diff_key($cond, $panel);
             $quoiP = 'le paiement différé et la remise d’une entreprise';
             if ($panel && ($x = tfaBonMagasin($shop, $quoiP)) !== null) { return $x; }   // avant toute écriture
-            if ($global && array_diff_key($global, $coord)) {
-                [$r, $refus] = pclEcrireMagasin($shop, 'PATCH', '/clients/' . $id, $global, 'les conditions de paiement et la remise d’un client');
+            // Avec des conditions, les coordonnées partent aussi avec le compte du magasin seul (comme quand le délai les
+            // accompagnait) ; seules, comme avant (les trois comptes).
+            if ($global && (array_diff_key($global, $coord) || $panel)) {
+                [$r, $refus] = pclEcrireMagasin($shop, 'PATCH', '/clients/' . $id, $global, $panel ? 'les coordonnées d’une entreprise' : 'les conditions de paiement et la remise d’un client');
                 if ($refus !== null) { return $refus; }
             } elseif ($global) {
                 $r = pclTf('PATCH', '/clients/' . $id, $global);
@@ -1238,8 +1247,8 @@ function wr_clients_client(): array
             if ($panel) {
                 [$ok, $r] = tfaEcrireMagasin('PATCH', '/panel/shops/' . $shop . '/b2b/clients/' . $id, $panel);
                 if (!$ok) {
-                    // Ce qui est déjà parti est dit : les coordonnées (et le délai) sont enregistrées, l'écran relit.
-                    $deja = $global ? ' Le reste (coordonnées, délai) est enregistré.' : '';
+                    // Ce qui est déjà parti est dit : les coordonnées sont enregistrées, l'écran relit.
+                    $deja = $global ? ' Le reste (coordonnées) est enregistré.' : '';
                     if ($global) { pclOublier($shop); }
                     if (!empty($r['incertain'])) { http_response_code(504); return ['ok' => false, 'incertain' => true, 'error' => PCL_INCERTAIN . $deja]; }
                     $e = tfaEchecMagasin($r, $quoiP);

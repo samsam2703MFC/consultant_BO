@@ -118,7 +118,10 @@
       allergenes: 'Allergènes', fiche: 'Fiche technique', 'sous-recette': 'Fiche technique de la sous-recette' }[prm.type] || 'Document',
     // L'original de TF Buddy à côté, sauf là où il n'y a que lui (allergènes, fiches techniques, liste en IT/PL ou sans date)
     // ou que le composé (plusieurs périodes).
-    original: !(prm.type === 'periodes' || prm.type === 'allergenes' || prm.type === 'fiche' || prm.type === 'sous-recette' || (prm.type === 'tarifs' && (prm.sansdate || ['it', 'pl'].includes(prm.lang)))), err: m => { st.msg = { err: m }; rendre(); } });
+    original: !(prm.type === 'periodes' || prm.type === 'allergenes' || prm.type === 'fiche' || prm.type === 'sous-recette' || (prm.type === 'tarifs' && (prm.sansdate || ['it', 'pl'].includes(prm.lang)))),
+    // Le détail des pertes s'ouvre sur l'original : ses raisons, employés, heures et incidents ne sont que chez TF Buddy (le
+    // JSON des pertes n'a que la raison principale de chaque produit) ; « Notre version » à côté (décisions de l'audit, 09).
+    debut: prm.type === 'pertes-detail' ? 'original' : undefined, err: m => { st.msg = { err: m }; rendre(); } });
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;

@@ -238,6 +238,14 @@ verifie('commande : colis, prix, SKU, position, unité relus', $items[0] === ['i
 verifie('conversion : position du catalogue et TVA', $conv[0]['catalog_position_id'] === 77 && $conv[0]['vat_rate'] === 6.0);
 $D = achDemandeItems($B, [1 => 2, 99 => 4]);
 verifie('demande : quantité en unité de base, TTC', count($D) === 1 && $D[0]['qty_to_order'] === 10.0 && $D[0]['base_unit_price_gross'] === 8.48 && $D[0]['total_value_gross'] === 84.8, json_encode($D));
+// Les commandes des clients (décision du 04/12/2026, audit part 6, D11) : lues dans `stock-minimum-items`, rendues sous le
+// besoin, reprises dans la demande (comme le panel) ; `markup_qty` reste à 0 ; absentes ou négatives : 0.
+$Bc = achBesoin([['id_material' => 5, 'material_name' => 'Œufs', 'qty_to_order' => 90, 'order_by_client' => 60, 'pack' => ['pack_size' => 30]],
+    ['id_material' => 6, 'material_name' => 'Lait', 'qty_to_order' => 4, 'order_by_client' => -2], ['id_material' => 7, 'material_name' => 'Sel', 'qty_to_order' => 1]], [], 7);
+$pc = array_column($Bc, null, 'id');
+verifie('besoin : les commandes clients lues (60), absentes ou négatives : 0', $pc[5]['clients'] === 60.0 && $pc[6]['clients'] === 0.0 && $pc[7]['clients'] === 0.0 && $par[1]['clients'] === 0.0, json_encode($pc));
+$Dc = achDemandeItems($Bc, [5 => 3, 7 => 1]);
+verifie('demande : order_by_client de TF Buddy, markup_qty à 0', $Dc[0]['order_by_client'] === 60.0 && $Dc[0]['markup_qty'] === 0 && $Dc[1]['order_by_client'] === 0.0 && $D[0]['order_by_client'] === 0.0, json_encode($Dc));
 
 echo "Réception\n";
 $L = [achLigneEnRoute(['line_key' => 'L1', 'id_material' => 1, 'material_name' => 'Beurre', 'ordered_qty' => 4, 'in_transit_qty' => 4, 'pack_size_in_base_unit' => 5, 'pack_price_net' => 40]),

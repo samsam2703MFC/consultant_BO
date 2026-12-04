@@ -12,6 +12,13 @@ $listes = [
         ['pid' => 2, 'nom' => 'Pain d\'antan', 'cat' => 'Pains', 'actif' => false]], 'magasins' => [['id' => '12', 'nom' => 'Halle']]],
 ];
 $chemin = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// L'état de l'appareil d'une tablette de magasin (formation/src/tablettes.php › tabEtat), par son jeton (X-Tablette) :
+// la tablette « Halle » (n° 7, boutique 12) est ouverte ; tout autre jeton, non.
+if ($chemin === '/formation/api/cockpit/formation/sop/tablette/appareil') {
+    echo json_encode(($_SERVER['HTTP_X_TABLETTE'] ?? '') === 'jeton-tablette-halle-0123456789'
+        ? ['ouvert' => true, 'magasin' => ['id' => 7, 'nom' => 'Halle', 'shop' => '12'], 'autreShop' => false] : ['ouvert' => false, 'prechoix' => null]);
+    exit;
+}
 // Le résultat de la semaine (objectif du jour, réalisé) : 870 € sur 1 000 € aujourd'hui.
 if ($chemin === '/consulant_bo/api/cockpit/exploitation/periode') {
     echo json_encode(['reseau' => ['jours' => [['date' => date('Y-m-d', strtotime('-1 day')), 'objectif' => 900, 'ca' => 950, 'passe' => true, 'aujourdhui' => false],

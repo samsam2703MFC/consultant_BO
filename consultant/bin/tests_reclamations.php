@@ -284,10 +284,20 @@ verifie('avec une photo : déposée', ($r['ok'] ?? false) === true && count($r['
 verifie('le lien de la photo part dans la description', str_contains((string) (PanelApi::$posts[0][1]['description'] ?? ''), 'https://cockpit.exemple/consulant_bo/uploads/reclamations/'));
 verifie('les pièces jointes sont annoncées à la création (contains_attachments = 1)', (PanelApi::$posts[0][1]['contains_attachments'] ?? null) === 1, json_encode(PanelApi::$posts[0][1] ?? null));
 $poses = $r['photos'] ?? [];
-verifie('la photo part aussi en pièce jointe du panel, puis l’export est relancé', count(PanelApi::$fichiers) === 1
+// Un produit : la photo en pièce jointe, et PAS de finalize-export (décision du 04/12/2026, audit part 6, D13 : le panel
+// TF Buddy ne l'appelle pas pour un produit, la spécification la réserve à une réclamation NON_PRODUCT).
+verifie('la photo part aussi en pièce jointe du panel, sans finalize-export (produit)', count(PanelApi::$fichiers) === 1
     && PanelApi::$fichiers[0]['path'] === '/material-complaints/777/attachments' && PanelApi::$fichiers[0]['liste'] === true
-    && PanelApi::$fichiers[0]['lisibles'] === [true] && PanelApi::$requetes === ['POST /material-complaints/777/finalize-export']
-    && ($r['annexes']['ok'] ?? false) === true && ($r['annexes']['envoyees'] ?? 0) === 1, json_encode([PanelApi::$fichiers, PanelApi::$requetes, $r['annexes'] ?? null]));
+    && PanelApi::$fichiers[0]['lisibles'] === [true] && PanelApi::$requetes === []
+    && ($r['annexes']['ok'] ?? false) === true && ($r['annexes']['envoyees'] ?? 0) === 1 && ($r['annexes']['finalisee'] ?? null) === false,
+    json_encode([PanelApi::$fichiers, PanelApi::$requetes, $r['annexes'] ?? null]));
+PanelApi::$fichiers = []; PanelApi::$requetes = [];
+$a = rcAnnexer(777, $r['photos'] ?? [], 0, true);
+verifie('hors produit, une pièce passée : finalize-export, une fois', $a['ok'] && PanelApi::$requetes === ['POST /material-complaints/777/finalize-export'], json_encode([$a, PanelApi::$requetes]));
+PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [500];
+$a = rcAnnexer(777, $r['photos'] ?? [], 0, true);
+verifie('hors produit, aucune pièce passée : pas de finalize-export (l’envoi se retente)', !$a['ok'] && PanelApi::$requetes === [], json_encode([$a, PanelApi::$requetes]));
+PanelApi::$codesFichiers = [];
 
 // La liste refusée (422) : une photo par envoi, sous « attachments ».
 PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [422, 201];
@@ -296,8 +306,8 @@ verifie('liste refusée : un envoi par photo, sous attachments', $a['ok'] && $a[
     && PanelApi::$fichiers[1]['liste'] === false && PanelApi::$fichiers[1]['champ'] === 'attachments', json_encode([$a, PanelApi::$fichiers]));
 PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [500];
 $a = rcAnnexer(777, $poses);
-verifie('panel en panne (500) : pas de nouvel essai, l’erreur est rendue, l’export est quand même finalisé', !$a['ok'] && count(PanelApi::$fichiers) === 1
-    && PanelApi::$requetes === ['POST /material-complaints/777/finalize-export'] && $a['erreur'] === 'HTTP 500', json_encode($a));
+verifie('panel en panne (500) : pas de nouvel essai, l’erreur est rendue, pas de finalize-export (produit)', !$a['ok'] && count(PanelApi::$fichiers) === 1
+    && PanelApi::$requetes === [] && $a['erreur'] === 'HTTP 500', json_encode($a));
 
 // Un 200 ne prouve rien (la n° 62) : le nombre de pièces jointes est relu côté boutique, et c'est lui qui fait « ok ».
 PanelApi::$fichiers = []; PanelApi::$requetes = []; PanelApi::$codesFichiers = [];

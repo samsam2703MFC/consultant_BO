@@ -30,6 +30,10 @@ tr_bo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/t
 tr_bo_api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1/trooper/api/admin.php" 2>/dev/null || echo 000)
 log "Trooper : back office /trooper/admin/ → HTTP ${tr_bo} ; API admin.php → HTTP ${tr_bo_api} (401 attendu : connexion)"
 [[ "$tr_bo_api" == "401" ]] || warn "Trooper : l'API du back office ne demande pas de connexion (HTTP ${tr_bo_api}) — à vérifier."
+# Le community manager des boutiques (04/12/2026) : l'entrée du module Social exige le jeton de service (401 sans).
+tr_btq=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H 'X-Trooper: 1' -H 'Content-Type: application/json' -d '{"op":"etat"}' "http://127.0.0.1/trooper/api/boutique.php" 2>/dev/null || echo 000)
+log "Trooper : entrée des boutiques /trooper/api/boutique.php → HTTP ${tr_btq} (401 attendu : jeton de service)"
+[[ "$tr_btq" == "401" ]] || warn "Trooper : l'entrée des boutiques ne demande pas le jeton de service (HTTP ${tr_btq}) — à vérifier."
 # Les rapports des postes (29/11/2026, Sam : « une fois par semaine le community manager, l'assistant tous les jours ») :
 # l'horloge, toutes les 5 minutes, sous www-data ; elle ne lance que les créneaux échus (src/rapports.php).
 {

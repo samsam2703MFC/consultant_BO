@@ -158,5 +158,10 @@ verifie('PUT : 404', isset(redRoute('PUT', '/dashboard/redevances/payer')['error
 $_GET = ['shop' => 'x'];
 verifie('magasin invalide refusé', !((redRoute('GET', '/dashboard/redevances/liste') ?? [])['ok'] ?? false));
 
+echo "\nLe nom du PDF (décision du 04/12/2026, audit part 7, C3)\n";
+verifie('« Redevances_<numéro> », comme les autres pièces', redFichierPdf(['id' => 112, 'invoice_number' => 'RB-202611-0003']) === 'Redevances_RB-202611-0003', redFichierPdf(['id' => 112, 'invoice_number' => 'RB-202611-0003']));
+verifie('un numéro à caractères spéciaux : un nom sûr', redFichierPdf(['id' => 9, 'invoice_number' => 'RB/2026 11"x']) === 'Redevances_RB-2026-11-x', redFichierPdf(['id' => 9, 'invoice_number' => 'RB/2026 11"x']));
+verifie('sans numéro : l’id', redFichierPdf(['id' => 112, 'invoice_number' => '']) === 'Redevances_112' && redFichierPdf(['id' => 7]) === 'Redevances_7');
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

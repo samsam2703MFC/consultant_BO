@@ -253,6 +253,10 @@
     else { w = `<input type="${o.type || 'text'}" ${attr} value="${esc(v)}"${o.aide ? ` placeholder="${esc(o.aide)}"` : ''}${o.lecture ? ' readonly' : ''}>`; }
     return `<label class="pcl-champ${o.plein ? ' plein' : ''}"><span>${esc(l)}${o.requis ? ' <em>*</em>' : ''}</span>${w}</label>`;
   }
+  /** Le délai de paiement d'une entreprise, lu (décision 07 de l'audit du 04/12/2026) : TF Buddy ne le prend sur aucune route
+   *  de modification, et le nouvel écran Entreprises du panel le montre sans le modifier ; il se choisit à chaque facture
+   *  différée (Factures, prérempli de ce délai). */
+  const delaiLu = d => `<div class="pcl-champ"><span>Délai de paiement</span><p class="pcl-lu">${+d > 0 ? esc(String(+d)) + ' jours' : 'non fixé'} <span class="pcl-aide">· se choisit à chaque facture différée</span></p></div>`;
   /** « Préparer une offre » : la page Offres, sur ce client. */
   function offre(c) {
     if (!st.aller) { return; }
@@ -1672,7 +1676,7 @@
       const vies = `<p class="plein pcl-aide"><button type="button" class="linklike" data-act="e-vies"${m.busy ? ' disabled' : ''}>Reprendre la société et l’adresse de VIES</button>${m.vies ? ` · <span class="${m.vies.ok ? 'pcl-ok' : 'error'}">${esc(m.vies.ok || m.vies.ko)}</span>` : ''}</p>`;
       return fenetre('Données de base', `<div class="pcl-form2">${champ('company_name', 'Société', { plein: true })}${champ('tax_number', 'TVA')}${champ('peppol_identifier', 'Identifiant Peppol', { aide: pepAide })}${vies}
         ${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}${champ('comment', 'Note', { plein: true })}
-        <h4 class="pcl-fen-h plein">Conditions</h4>${champ('differe', 'Paiement différé', { type: 'case' })}<span></span>${champ('delai', 'Délai de paiement (jours)', { type: 'number' })}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}</div>
+        <h4 class="pcl-fen-h plein">Conditions</h4>${champ('differe', 'Paiement différé', { type: 'case' })}<span></span>${delaiLu(m.f.delai)}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}</div>
         ${M.length ? `<p class="pcl-aide">${ko('À compléter : ' + esc(manque(M)))} — sans eux, ses factures Peppol sont refusées.</p>` : ''}<p class="pcl-aide">Les conditions s’écrivent avec le compte TF Buddy du magasin ; seuls les champs changés partent.</p>`, pied('Enregistrer', 'e-base-ok'), true);
     }
     if (m.type === 'e-profil') {

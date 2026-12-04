@@ -13,7 +13,8 @@
  * garde-fous) · Radar (les demandes des e-mails sur les vingt et un prochains jours). Serveur : src/boite_ia.php. Pour vendre : « Créer une offre » transforme l'e-mail en offre
  * (Vendre › Offres, le client retrouvé dans TF Buddy, le jour, le retrait ou la livraison et les produits repérés dans
  * le texte, à vérifier) ; une offre citée s'ouvre ; une fois l'offre créée, la réponse part avec son PDF. Les messages
- * automatiques (accusé de réception, relance d'une offre, rappel la veille) se règlent ici.
+ * automatiques (accusé de réception, rappel la veille) se règlent ici ; la relance d'une offre est passée au Spécialiste vente
+ * (Vendre › Offres, 04/12/2026).
  *   Toutes les routes : …/dashboard/boite* (src/franchise/boite_mail.php) — la boîte s'ouvre avec SON mot de passe.
  *   Les offres : …/exploitation/offres-client ; les clients et les produits : …/exploitation/promos-magasin/clients|produits.
  *
@@ -553,7 +554,7 @@
       <span class="bx-sep"></span>
       <button type="button" class="db-btn prim" data-bx="ecrire">${ico(I.ecrire)}Écrire</button>
       <button type="button" class="db-btn${st.vue === 'modeles' ? ' is-on' : ''}" data-bx="modeles" title="Les modèles de réponse">${ico(I.modele)}Modèles</button>
-      <button type="button" class="db-btn${st.vue === 'auto' ? ' is-on' : ''}" data-bx="auto" title="Accusé de réception, relance d’une offre, rappel la veille">${ico(I.auto)}Messages automatiques</button></div>
+      <button type="button" class="db-btn${st.vue === 'auto' ? ' is-on' : ''}" data-bx="auto" title="Accusé de réception, rappel la veille">${ico(I.auto)}Messages automatiques</button></div>
       ${ia ? '' : `<nav class="bx-dossiers" aria-label="Dossiers de la boîte">${roles.map(dos).join('')}${autres.length ? '<span class="bx-dos-sep"></span>' + autres.map(dos).join('') : ''}</nav>`}`;
   }
   function liste() {
@@ -737,14 +738,14 @@
       const ouv = st.autoOuvert === r.regle;
       return `<div class="bx-regle${r.actif ? ' on' : ''}"><div class="bx-regle-h"><label class="bx-bascule"><input type="checkbox" data-bxa="${r.regle}"${r.actif ? ' checked' : ''}><i></i></label>
         <div><b>${esc(r.nom)}</b><p class="bx-mu">${esc(r.texte)}</p></div><button type="button" class="bx-lien" data-bxao="${r.regle}">${ouv ? 'Fermer' : 'Le message'}</button></div>
-        ${ouv ? `<div class="bx-form"><label>${r.regle === 'accuse' ? 'Une fois par expéditeur tous les' : r.regle === 'relance' ? 'Relancer après' : 'Écrire'} <input class="bx-in bx-jours" id="bx-a-jours" type="number" min="1" max="30" value="${r.jours}"${r.regle === 'rappel' ? ' disabled' : ''}> ${r.regle === 'rappel' ? 'jour avant' : 'jours'}</label>
+        ${ouv ? `<div class="bx-form"><label>${r.regle === 'accuse' ? 'Une fois par expéditeur tous les' : 'Écrire'} <input class="bx-in bx-jours" id="bx-a-jours" type="number" min="1" max="30" value="${r.jours}"${r.regle === 'rappel' ? ' disabled' : ''}> ${r.regle === 'rappel' ? 'jour avant' : 'jours'}</label>
           <label>Objet<input class="bx-in" id="bx-a-objet" value="${esc(r.objet)}"></label><label>Texte<textarea class="bx-in" id="bx-a-corps" rows="8">${esc(r.corps)}</textarea></label>
           <div class="bx-actions"><button type="button" class="db-btn prim" data-bxas="${r.regle}"${st.occupe ? ' disabled' : ''}>Enregistrer</button></div></div>` : ''}</div>`;
     };
     const J = A.journal || [];
     return `<div class="bx-plein"><div class="bx-cols"><div><h3 class="bx-t">Les messages automatiques</h3>
       <p class="bx-mu">Ils partent de l’adresse du magasin, par l’horloge du cockpit (toutes les 10 minutes)${A.horloge ? ' — dernier passage : ' + esc(quandLong(A.horloge)) : ' — pas encore de passage'}. Chacun est éteint tant que vous ne l’allumez pas.</p>
-      ${A.regles.map(regle).join('')}</div>
+      ${A.regles.map(regle).join('')}${A.note ? `<p class="bx-mu">${esc(A.note)}</p>` : ''}</div>
       <div><h3 class="bx-t">Ce qui est parti</h3>${J.length ? `<table class="bx-t-j"><tbody>${J.map(x => `<tr><td>${esc(quand(x.le && x.le.replace(' ', 'T')))}</td><td>${esc(x.nom)}</td><td>${esc(x.destinataire)}<small>${esc(x.objet)}</small></td><td>${x.erreur ? `<span class="bx-stop" title="${esc(x.erreur)}">échec</span>` : 'parti'}</td></tr>`).join('')}</tbody></table>` : '<p class="bx-mu">Rien encore.</p>'}</div></div></div>`;
   }
   /* --- les vues des modes IA ------------------------------------------------------------------------------------ */

@@ -969,9 +969,13 @@ function pdtCorpsPeriode(array $P, array $brut, bool $note): string
     $G = []; $n = 0;
     foreach ($brut as $p) {
         $prix = pdtNb($p['portion_price_gross'] ?? $p['portion_price'] ?? null);
-        $por = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (pdtNb($o['shop_price_gross'] ?? null) ?? 0) > 0));
-        $txt = $por !== [] ? implode(' · ', array_map(static fn ($o) => (pclTexte($o['label'] ?? '') ?: 'portion') . ' ' . dmEur((float) $o['shop_price_gross']), $por))
-            : (($prix ?? 0) > 0 ? dmEur($prix) : '');
+        $por = array_values(array_filter((array) ($p['portions'] ?? []), static fn ($o) => is_array($o) && (!isset($o['is_active']) || (int) $o['is_active']) && (pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null) ?? 0) > 0));
+        // Le prix entier d'abord, puis les portions, comme la liste des prix (pdtDocTarifs). L'original de TF Buddy ne donne
+        // que le prix entier (« Quiche Lorraine 24,90 € », période 14 du magasin 3, vu en GET le 04/12/2026) ; jusque-là, un
+        // produit à portions n'avait ici que ses 1/2 et 1/4.
+        $montants = ($prix ?? 0) > 0 ? [dmEur($prix)] : [];
+        foreach ($por as $o) { $montants[] = (pclTexte($o['label'] ?? '') ?: 'portion') . ' ' . dmEur((float) pdtNb($o['shop_price_gross'] ?? $o['shop_price'] ?? null)); }
+        $txt = implode(' · ', $montants);
         if ($txt === '') { continue; }
         $G[pclTexte($p['category_name'] ?? '') ?: '—'][] = [['t' => pclTexte($p['name'] ?? ''), 'b' => true], $txt];
         $n++;
