@@ -16,6 +16,8 @@ declare(strict_types=1);
  *   php consultant/bin/checklist_periode_fetes.php               essai à blanc : lit le panel, dit ce qui serait fait
  *   php consultant/bin/checklist_periode_fetes.php --appliquer   crée la checklist et ses tâches
  *   php consultant/bin/checklist_periode_fetes.php --pause       met la checklist en pause (fin de la période)
+ *   php consultant/bin/checklist_periode_fetes.php --niveaux     détache des tâches de la checklist les niveaux écartés
+ *                                                                (CPF_DEF exclureNiveaux) ; l'essai à blanc les montre
  *   options : --racine=/var/www/…   --rapport=chemin.json (le détail, appels et réponses du panel)
  *
  * Prudence : rien n'est écrit sans --appliquer ; la création s'arrête au premier refus du panel ; une tâche identique
@@ -31,6 +33,8 @@ const CPF_DEF = [
     'heure' => '11:00',
     'description' => 'Dégustations et bons de commande des Fêtes, jusqu\'au 31/01/2027',
     'controleursDe' => '2.2.02',
+    // Écartés le 04/12/2026 (Sam : « retire le niveau 1 et les Indépandant ») : tous les autres niveaux de poste font les tâches.
+    'exclureNiveaux' => ['1', 'indépandant', 'indépendant'],
     'lignes' => [
         ['nom' => 'Dégustation de bûches', 'modele' => '1.3.02', 'jours' => [2],
             'description' => 'Photo du plateau de dégustation des bûches, présenté aux clients.'],
@@ -64,6 +68,19 @@ function cpfTachesDe(array $c): array
     }
     usort($l, fn ($a, $b) => $a['ordre'] <=> $b['ordre']);
     return array_values(array_unique(array_column($l, 'id')));
+}
+
+/** Les niveaux de poste écartés (nom exact, sans casse) : [id => nom]. */
+function cpfNiveauxExclus(array $niveaux, array $def = CPF_DEF): array
+{
+    $exclus = array_map(fn ($x) => mb_strtolower(trim((string) $x)), $def['exclureNiveaux'] ?? []);
+    $out = [];
+    foreach ($niveaux as $n) {
+        $id = (int) ($n['id'] ?? $n['level_id'] ?? 0);
+        $nom = cpfTxt($n['name'] ?? $n['level_name'] ?? '');
+        if ($id > 0 && in_array(mb_strtolower($nom), $exclus, true)) { $out[$id] = $nom; }
+    }
+    return $out;
 }
 
 /**
@@ -141,12 +158,14 @@ function cpfSpec(array $checklists, array $taches, array $niveaux, array $def = 
     if ($ctrlIds === []) { return $ko('les contrôleurs : la checklist ' . $def['controleursDe'] . ' introuvable ou sans tâche active'); }
 
     $nivs = [];
+    $exclus = cpfNiveauxExclus($niveaux, $def);
     foreach ($niveaux as $n) {
         $id = (int) ($n['id'] ?? $n['level_id'] ?? 0);
-        if ($id > 0) { $nivs[$id] = trim(cpfTxt($n['position_name'] ?? ($n['position']['name'] ?? '')) . ' › ' . cpfTxt($n['name'] ?? $n['level_name'] ?? ''), ' ›'); }
+        if ($id > 0 && !isset($exclus[$id])) { $nivs[$id] = trim(cpfTxt($n['position_name'] ?? ($n['position']['name'] ?? '')) . ' › ' . cpfTxt($n['name'] ?? $n['level_name'] ?? ''), ' ›'); }
     }
     if ($nivs === []) { return $ko('aucun niveau de poste lu au panel'); }
     $resume['niveaux'] = array_values($nivs);
+    $resume['exclus'] = array_values($exclus);
     $resume['controleursDe'] = $def['controleursDe'] . ' #' . $ctrlIds[0];
 
     $modeleCl = $parCode['1.1.02'][0]['id'] ?? null;
@@ -182,6 +201,7 @@ foreach ($args as $a) {
 }
 $appliquer = in_array('--appliquer', $args, true);
 $pause = in_array('--pause', $args, true);
+$niveauxMode = in_array('--niveaux', $args, true);
 
 require $racine . '/shared/src/Db.php';
 require_once $racine . '/shared/src/erp_cles.php';
@@ -193,7 +213,7 @@ require $racine . '/consultant/src/task_cadre.php';
 set_time_limit(0);
 
 $dire = static function (string $m): void { fwrite(STDOUT, $m . "\n"); };
-$rapport = ['mode' => $pause ? 'pause' : ($appliquer ? 'appliquer' : 'essai à blanc'), 'debut' => date('c')];
+$rapport = ['mode' => $pause ? 'pause' : ($niveauxMode ? 'niveaux' : ($appliquer ? 'appliquer' : 'essai à blanc')), 'debut' => date('c')];
 $finir = static function (int $code) use (&$rapport, $rapportFichier, $dire): never {
     $rapport['fin'] = date('c');
     if ($rapportFichier !== null) {
@@ -232,6 +252,51 @@ foreach ($brutes as $t) { $tid = (int) ($t['id'] ?? $t['task_id'] ?? 0); if ($ti
 [$nivs, $e] = tkLireListe('/position-levels');
 if ($nivs === null) { fwrite(STDERR, 'lecture des niveaux de poste impossible : ' . $e . "\n"); exit(2); }
 
+/** Les rattachements des tâches de la checklist aux niveaux écartés, relus au panel : [{tache, niveau, route, nom}]. */
+$aDetacher = static function () use ($cls, $nivs): array {
+    $l = cpfTrouver($cls);
+    $exclus = cpfNiveauxExclus($nivs);
+    $ids = count($l) === 1 ? cpfTachesDe($l[0]) : [];
+    if ($ids === [] || $exclus === []) { return []; }
+    // /levels/{id}/tasks et /position-levels/{id}/tasks rendent la même liste (task_cadre.php, 07/11/2026) : un rattachement
+    // une seule fois, par /levels (la route de la création) quand les deux le montrent.
+    $out = [];
+    foreach (tkScanNiveaux($ids)['parTache'] as $tid => $lvs) {
+        foreach ($lvs as $lv) {
+            if (!isset($exclus[$lv['niveau']])) { continue; }
+            $k = $tid . '|' . $lv['niveau'];
+            if (isset($out[$k]) && $out[$k]['route'] === 'levels') { continue; }
+            $out[$k] = ['tache' => (int) $tid, 'niveau' => (int) $lv['niveau'], 'route' => $lv['route'], 'nom' => $exclus[$lv['niveau']]];
+        }
+    }
+    return array_values($out);
+};
+$parNom = static function (array $liste): string {
+    $n = [];
+    foreach ($liste as $x) { $n[$x['nom']] = ($n[$x['nom']] ?? 0) + 1; }
+    return $n === [] ? 'aucun' : implode(', ', array_map(fn ($k, $v) => '« ' . $k . ' » ×' . $v, array_keys($n), $n));
+};
+
+if ($niveauxMode) {
+    $liste = $aDetacher();
+    $dire('RETRAIT DES NIVEAUX ÉCARTÉS (' . implode(', ', CPF_DEF['exclureNiveaux']) . ') — ' . count($liste) . ' rattachement(s) : ' . $parNom($liste));
+    $refus = 0;
+    foreach ($liste as $k => $x) {
+        $q = tkReq('DELETE', '/' . $x['route'] . '/' . $x['niveau'] . '/tasks/' . $x['tache']);
+        $liste[$k] += ['code' => $q['code'], 'erreur' => $q['erreur']];
+        if ($q['erreur'] !== null) { $refus++; $dire('  KO tâche #' . $x['tache'] . ', niveau « ' . $x['nom'] . ' » #' . $x['niveau'] . ' : HTTP ' . $q['code']); }
+    }
+    $reste = $liste === [] ? [] : $aDetacher();
+    $rapport['retraits'] = $liste;
+    $rapport['restants'] = $reste;
+    if ($liste !== []) {
+        journalAdd('CEO', 'Cadre des tâches', null, 'Checklist « Période de Fêtes » : ' . (count($liste) - $refus) . ' rattachement(s) aux niveaux '
+            . implode(', ', CPF_DEF['exclureNiveaux']) . ' retiré(s)' . ($refus ? ', ' . $refus . ' refusé(s)' : ''));
+    }
+    $dire('Retirés : ' . (count($liste) - $refus) . ', refusés : ' . $refus . ' ; encore rattachés après relecture : ' . $parNom($reste));
+    $finir($reste === [] && $refus === 0 ? 0 : 1);
+}
+
 $p = cpfSpec($cls, $taches, $nivs);
 if ($p['erreur'] !== null) { $dire('Rien n\'est fait : ' . $p['erreur']); $rapport['erreur'] = $p['erreur']; $finir(2); }
 $rapport['spec'] = $p['spec'];
@@ -264,6 +329,7 @@ foreach ($plan['items'] as $it) {
         $n('Rattacher'), $n('Ajouter un contrôleur'), isset($it['statut']) ? ' → ' . $it['statut'] . (isset($it['id']) ? ' #' . $it['id'] : '') : ''));
 }
 if (!$appliquer) {
+    $dire('Niveaux écartés encore rattachés aux tâches de la checklist (NIVEAUX pour les retirer) : ' . $parNom($aDetacher()));
     $dire('À faire : ' . ($plan['checklist']['operation'] ? 'la checklist, ' : '') . $plan['aCreer'] . ' tâche(s) à créer, ' . $plan['aAjouter'] . ' à ajouter.');
     $finir(0);
 }
