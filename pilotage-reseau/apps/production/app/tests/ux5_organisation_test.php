@@ -81,5 +81,21 @@ $check(str_contains($src('App/Views/user/edit.view.php'), 'name="permission" val
 $check(!str_contains($src('App/Views/organization/_board.twig'), 'window.prompt(\'Dlaczego') || str_contains($src('App/Views/organization/_board.twig'), 'Swal.fire'), 'D-41 skip reason in an ERP dialog');
 foreach (['organization/positions.twig', 'organization/user.twig', 'organization/_board.twig'] as $t) $check($compiles($t), "{$t} compiles");
 
+// --- Lot F n° 15, D-18, D-54 : hub Ustawienia = seulement les réglages sans entrée de rail ; une entrée « Parametry ».
+$cards = (new ReflectionClass(App\Controllers\Web\Settings\SettingsHubController::class))->getConstant('CARDS');
+$hubLinks = array_merge(...array_map(fn($c) => array_column($c[2], 0), array_values($cards)));
+$inRail = array_filter($hubLinks, fn($l) => Rail::itemFor(strtok(strtok($l, '?'), '#')) !== 'settings');
+$check($inRail === [], 'F-15 hub : no link that already has its own rail entry (' . implode(', ', $inRail) . ')');
+$check(count(array_filter($hubLinks, fn($l) => str_starts_with($l, '/other-settings'))) === 1 && !in_array('/settings/languages', $hubLinks, true), 'D-18 one « Parametry » entry, no Języki twice');
+foreach (['/communication/document-templates', '/communication/distribution', '/workshop/workstations', '/workshop/data-sheet'] as $l) $check(in_array($l, $hubLinks, true), "F-15 {$l} kept (no other entry)");
+$other = $src('App/Views/settings/settings.view.php');
+$check(substr_count($other, 'data-params-form') === 3 && str_contains($src('public/assets/js/pages/all-params.js'), "form[data-params-form] [name]"), 'D-18 a parameter is editable once on the page');
+$check(!str_contains($other, 'btn-primary') && !str_contains($other, 'dostępnie') && !str_contains($other, '/settings/languages') && substr_count($other, 'Potwierdzenie') >= 3, 'D-31/D-34 Parametry : no bordeaux buttons, admin tools confirmed, no typo, no Języki link');
+// D-19, D-20, D-50
+$check(($handler('/devices/logs')['redirect'] ?? null) === '/devices' && !is_file(__DIR__ . '/../App/Views/integration/api_device/logs.view.php')
+    && !str_contains($src('App/Views/integration/api_device/overview.view.php'), 'Device ID</th>'), 'D-19/D-50 empty logs page removed, labels in Polish');
+$check(substr_count($src('App/Views/settings/ksef_purchase_invoices.view.php'), 'btn btn-primary') === 1, 'D-20 KSeF : one primary action (search)');
+$check($compiles('settings/hub.twig'), 'settings/hub.twig compiles');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
