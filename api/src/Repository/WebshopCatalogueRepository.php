@@ -378,6 +378,10 @@ final class WebshopCatalogueRepository
      */
     public function localProducts(): array
     {
+        // En lecture directe (le bon de commande), rien que TF Buddy : ni produits, ni gammes, ni familles repris d'ici.
+        if ($this->direct) {
+            return [];
+        }
         try {
             $db = Database::connection();
             $saisons = [];
@@ -450,8 +454,8 @@ final class WebshopCatalogueRepository
             return $out;
         });
 
-        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing.
-        if ($read['data'] === []) {
+        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing (pas en lecture directe).
+        if ($read['data'] === [] && !$this->direct) {
             try {
                 $local = [];
                 foreach (Database::connection()->query(

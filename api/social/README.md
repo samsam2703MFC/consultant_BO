@@ -21,7 +21,7 @@ partage **tous les accès** du BO consultant :
 | Accès | D'où il vient |
 |---|---|
 | Base MySQL | identifiants lus dans `/var/www/consulant_bo/config/config.php` |
-| Connexion utilisateur | **toujours exigée** (29/11/2026 : « comme le BO » laissait le module ouvert à quiconque avait l'adresse, le cockpit n'ayant pas d'écran de connexion). Entrent : une session **réseau** du Marketing (cookie `mar_session`, identifiants de l'ERP, rôle BRAND_ADMIN, vérifiée avec `MAR_SESSION_SECRET` lu dans `erp_cles` `mar.marketing.…` ou le `.env` du Marketing à côté de `master.key`) ; la session du cockpit (`cockpit_s`) quand le BO a son écran de connexion ; en **lecture (GET) seulement**, le jeton de service `erp_jeton_service` (Troop, l'assistant du PDG). Seule une config explicite (`'auth' => false`) ou la recette (`SOCIAL_SANS_CONNEXION=1`) ouvre le module. Le déploiement vérifie que la session du Marketing est reconnue (`/status` → `connexion.marketing`) et que `/state` répond 401 sans connexion |
+| Connexion utilisateur | **toujours exigée** (29/11/2026 : « comme le BO » laissait le module ouvert à quiconque avait l'adresse, le cockpit n'ayant pas d'écran de connexion). Entrent : une session **réseau** du Marketing (cookie `mar_session`, identifiants de l'ERP, rôle BRAND_ADMIN, vérifiée avec `MAR_SESSION_SECRET` lu dans `erp_cles` `mar.marketing.…` ou le `.env` du Marketing à côté de `master.key`) ; la session du cockpit (`cockpit_s`) quand le BO a son écran de connexion ; en **lecture (GET) seulement**, le jeton de service `erp_jeton_service` (Troop, l'assistant du PDG), ou celui du socle Trooper, la clé commune `trooper_jeton_service` tirée par le cockpit (en-tête `X-Trooper-Jeton`, 04/12/2026 ; présenté et faux, ou hors GET, il n'ouvre rien et rien d'autre ne prend le relais). Seule une config explicite (`'auth' => false`) ou la recette (`SOCIAL_SANS_CONNEXION=1`) ouvre le module. Le déploiement vérifie que la session du Marketing est reconnue (`/status` → `connexion.marketing`) et que `/state` répond 401 sans connexion |
 | Boutiques | `ceo_shop` (fermées exclues) |
 | Pages Facebook | Brand Guard (`brand_guard_pages.page_id`) |
 | Adresse, position GPS | caisse du panel (`shops`, via `ceo_shop.pwa_shop_id`) |
@@ -60,11 +60,14 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   relire nos formulaires (`socLeadsSync`).
 - **Posts Facebook de Troop** (l'assistant vocal du PDG, `trooper/` du cockpit ; 29/11/2026, Sam : « tu dois pouvoir me
   créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
-  `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`). `GET /integration/pages` (la
+  `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou au jeton du socle Trooper
+  `trooper_jeton_service` (en-tête `X-Trooper-Jeton`, 04/12/2026). `GET /integration/pages` (la
   marque et les boutiques du réseau), `POST /integration/posts` (un **brouillon**, rien ne part : texte, `texteNl`,
   image https ou le visuel que Troop compose au design system, rendu en PNG `data:`, lien, `pages` ; rend l'aperçu Page par Page, `socMessage`), `GET /integration/posts/{id}`,
   `POST /integration/posts/{id}/publier` (« Publier maintenant », seulement un brouillon `troop-…`, Facebook seul ;
-  Troop ne l'appelle qu'après la confirmation du PDG sur son écran). Les posts vivent dans le calendrier comme les
+  Troop ne l'appelle qu'après la confirmation du PDG sur son écran), `POST /integration/posts/{id}/programmer`
+  (03/12/2026, Sam : « ça doit être le Trooper » : `date`, `heure`, à venir ; passe le brouillon en « Programmé », la file le
+  publie à l'heure dite ; les Pages disent leurs `langues`, Halle en néerlandais). Les posts vivent dans le calendrier comme les
   autres ; la page de marque garde son repost automatique.
 - **Une seule application Meta pour l'ERP : la nôtre** (client, 7 nov. 2026 : « garde une seule application
   Meta, celle de Social »). `socMetaPartager` publie l'application du module (identifiant — le nôtre, sinon

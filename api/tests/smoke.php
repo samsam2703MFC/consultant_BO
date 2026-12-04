@@ -4672,6 +4672,54 @@ check('identité : le jeton de service d\'un autre module donne le réseau',
 \Marketing\Support\Env::set('MAR_DEV_USER_ID', '5');
 check('identité : un jeton de service faux ne retombe sur rien, même en développement',
     \Marketing\Support\Identity::resolve(['HTTP_X_MARKETING_SERVICE' => 'faux'], ['mar_session' => $cookieReseau]) === null && AuthContext::current() === null);
+
+// Trooper, l'assistant du PDG, sur son propre serveur (04/12/2026) : un jeton à lui (X-Trooper-Jeton), en lecture seule ;
+// le jeton de service du groupe ne sort pas du serveur du cockpit. C'est la clé commune `trooper_jeton_service`
+// d'erp_cles, tirée par le cockpit, la même pour le cockpit, le Social et le Marketing : posée ici comme le reste de la
+// recette pose `erp_jeton_service`, et rendue telle quelle à la fin.
+$jetonTrooper = str_repeat('r', 48);
+$trooperAvant = $pdo->query("SELECT valeur FROM erp_cles WHERE cle = 'trooper_jeton_service'")->fetchColumn();
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', '$jetonTrooper', 1, 'commun', 'Trooper', NOW())");
+$trooperLit = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => 'GET'], []);
+$trooperAuth = AuthContext::current();
+$trooperListe = call($router, 'GET', '/api/v1/marketing/campaigns');
+$trooperSession = call($router, 'GET', '/api/v1/marketing/session');
+check('identité : le jeton de Trooper, juste et en GET, donne le réseau en lecture (200)',
+    $trooperLit === 'trooper' && $trooperAuth?->isBrandAdmin() === true && $trooperAuth?->userId === 0
+        && $trooperListe['status'] === 200 && ($trooperSession['body']['via'] ?? null) === 'trooper',
+    json_encode([$trooperLit, $trooperListe['status'], $trooperSession['body']['via'] ?? null]));
+$trooperReglages = [call($router, 'GET', '/api/v1/marketing/keys'), call($router, 'GET', '/api/v1/marketing/variables')];
+check('identité : Trooper ne lit ni les clés ni les variables du module (403, aucun indice de secret dans la réponse)',
+    array_column($trooperReglages, 'status') === [403, 403]
+        && array_unique(array_map(static fn (array $r): string => (string) ($r['body']['error']['code'] ?? ''), $trooperReglages)) === ['PERM_ROLE_REQUIRED']
+        && !str_contains((string) json_encode($trooperReglages), '••••'),
+    json_encode(array_map(static fn (array $r): array => [$r['status'], $r['body']['error']['code'] ?? null], $trooperReglages)));
+$trooperEcrit = [];
+// Une campagne qui n'existe pas : si la garde cédait, rien du jeu de données ne serait touché (404 au lieu de 401).
+foreach (['POST' => '/api/v1/marketing/campaigns', 'PATCH' => '/api/v1/marketing/campaigns/999999', 'PUT' => '/api/v1/marketing/campaign-types/order', 'DELETE' => '/api/v1/marketing/campaigns/999999'] as $methode => $chemin) {
+    $source = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => $methode], ['mar_session' => $cookieReseau]);
+    $trooperEcrit[$methode] = [$source, AuthContext::current() === null, call($router, $methode, $chemin)['status']];
+}
+check('identité : le jeton de Trooper n\'écrit rien (POST, PATCH, PUT, DELETE → 401), même avec un cookie réseau et en développement',
+    array_values(array_unique(array_map('json_encode', $trooperEcrit))) === [json_encode([null, true, 401])], json_encode($trooperEcrit));
+$trooperFaux = \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => str_repeat('x', 48), 'REQUEST_METHOD' => 'GET'], ['mar_session' => $cookieReseau]);
+check('identité : un jeton de Trooper faux → 401, sans repli sur la session ni sur l\'identité de développement',
+    $trooperFaux === null && AuthContext::current() === null && call($router, 'GET', '/api/v1/marketing/campaigns')['status'] === 401);
+// Présenté, le jeton de Trooper décide seul, comme au cockpit et au Social : un jeton de service juste n'y change rien.
+$avecService = static fn (string $jeton, string $methode): ?string => \Marketing\Support\Identity::resolve(
+    ['HTTP_X_TROOPER_JETON' => $jeton, 'HTTP_X_MARKETING_SERVICE' => str_repeat('t', 48), 'REQUEST_METHOD' => $methode], []);
+$trooperEtService = [$avecService(str_repeat('x', 48), 'GET'), $avecService($jetonTrooper, 'POST'), $avecService($jetonTrooper, 'GET')];
+check('identité : le jeton de Trooper passe avant le jeton de service (faux → 401, hors GET → 401, même avec un jeton de service juste)',
+    $trooperEtService === [null, null, 'trooper'] && call($router, 'GET', '/api/v1/marketing/keys')['status'] === 403, json_encode($trooperEtService));
+$pdo->exec("UPDATE erp_cles SET valeur = 'court' WHERE cle = 'trooper_jeton_service'");
+check('identité : une clé de Trooper de moins de 32 caractères ne vaut rien, même présentée telle quelle',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => 'court', 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
+$pdo->exec("DELETE FROM erp_cles WHERE cle = 'trooper_jeton_service'");
+check('identité : sans la clé commune trooper_jeton_service, le jeton de Trooper n\'ouvre rien',
+    \Marketing\Support\Identity::resolve(['HTTP_X_TROOPER_JETON' => $jetonTrooper, 'REQUEST_METHOD' => 'GET'], []) === null && AuthContext::current() === null);
+if ($trooperAvant !== false) {
+    $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', ?, 1, 'commun', 'Trooper', NOW())")->execute([$trooperAvant]);
+}
 check('identité : en développement, une session ERP prime sur l\'identité de développement',
     \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]) === 'erp' && AuthContext::current()?->userId === 321);
 check('identité : sans cookie, l\'identité de développement ne vaut que si MAR_DEV_AUTH=1',
@@ -7757,6 +7805,48 @@ check('bon de la boutique : l’aperçu du brouillon — ses produits, sa langue
         && (call($promoRouter, 'GET', $SA4 . '/order-form')['body']['data'] ?? null) === ($luBon['body']['data'] ?? 'x')
         && (call($promoRouter, 'GET', $SA4 . '/order-conditions')['body']['data'] ?? null) === $cs,
     json_encode([$apB['body']['error'] ?? null, $ap['labels'] ?? null, $ap['conditions']['lines'] ?? null, $refusAp], JSON_UNESCAPED_UNICODE));
+// Lecture directe, sans cache (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») :
+// une copie gardée, vidée exprès et datée de maintenant (produits ET promotions), n'est servie ni par le bon composé, ni
+// par son aperçu, ni par ses produits à cocher (`catalogue-products?direct=1`) ; sans `direct`, « Mon catalogue » la sert.
+$promoRouter->get($SB . '/catalogue-products', [$bonShop, 'products'], true);
+$viderCopie = static function () use ($pdo): void {
+    $pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:9104', '[]', UTC_TIMESTAMP()), ('promotions', '{\"offers\":[],\"errors\":[]}', UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE payload = VALUES(payload), read_at = UTC_TIMESTAMP()");
+};
+$itemsBon = static fn (array $d): array => array_column(array_merge([], ...array_map(static fn (array $c): array => $c['items'], $d['categories'] ?? [])), null, 'id');
+$viderCopie();
+$docD = call($promoRouter, 'GET', $SA4 . '/order-form/document');
+$luD = $itemsBon($docD['body']['data'] ?? []);
+$copieD = (string) $pdo->query("SELECT payload FROM mar_catalogue_cache WHERE cle = 'produits:9104'")->fetchColumn();
+$viderCopie();
+$apD = call($promoRouter, 'POST', $SA4 . '/order-form/previews', [], ['title' => '', 'langs' => ['fr'], 'products' => [11]]);
+$apDl = $itemsBon($apD['body']['data'] ?? []);
+$viderCopie();
+$prodD = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1'])['body']['data']['products'] ?? [], 'id');
+$viderCopie();
+$prodG = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
+check('bon de la boutique : lu dans TF Buddy à chaque appel — ni le bon, ni l’aperçu, ni ses produits à cocher (avec ou sans `direct` : plus aucune lecture gardée, v1.29) ne servent la copie de mar_catalogue_cache ; direct=2 : 422',
+    $docD['status'] === 200 && isset($luD[11], $luD[12]) && ($luD[11]['oldPriceCents'] ?? null) === 3290 && ($luD[11]['priceCents'] ?? null) === 2961
+        && $apD['status'] === 200 && array_keys($apDl) === [11] && ($apDl[11]['priceCents'] ?? null) === 2961
+        && in_array(11, $prodD, true) && in_array(12, $prodD, true) && in_array(11, $prodG, true) && in_array(12, $prodG, true)
+        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '2'])['status'] === 422,
+    json_encode([$docD['body']['error'] ?? null, $luD[11] ?? null, strlen($copieD), $apD['body']['error'] ?? null, $prodD, $prodG], JSON_UNESCAPED_UNICODE));
+// TF Buddy muet : le bon le dit, et la copie gardée (pleine, datée de maintenant) ne revient pas en repli.
+call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1']);
+$bonMuet = new \Marketing\Controller\CatalogueIntegrationController(new \Marketing\Service\CatalogueService(
+    new \Marketing\Repository\CatalogueRepository(),
+    new \Marketing\Repository\WebshopCatalogueRepository(new \Marketing\Support\ErpClient($muet), static fn (string $m, string $url, array $h, ?string $corps): array => [503, '{}'])
+));
+$muetRouter = new Router();
+$muetRouter->get($SB . '/order-form/document', [$bonMuet, 'shopOrderFormDocument'], true);
+$muetRouter->get($SB . '/catalogue-products', [$bonMuet, 'products'], true);
+$docM = call($muetRouter, 'GET', $SA4 . '/order-form/document');
+$prodM = array_column(call($muetRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
+check('bon de la boutique : TF Buddy muet — le bon le dit (WEBSHOP_UNREADABLE), sans les produits de la copie gardée ; Mon catalogue non plus ne la sert plus (v1.29)',
+    $docM['status'] === 200 && $itemsBon($docM['body']['data'] ?? []) === []
+        && in_array('WEBSHOP_UNREADABLE', array_column($docM['body']['data']['warnings'] ?? [], 'code'), true)
+        && !in_array(11, $prodM, true),
+    json_encode([$docM['body']['error'] ?? null, $docM['body']['data']['warnings'] ?? null, $prodM], JSON_UNESCAPED_UNICODE));
 $lienBb = call($promoRouter, 'POST', $SA4 . '/order-form/print-links', [], ['lang' => 'fr']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 $pubBb = call($promoRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . ($lienBb['body']['data']['token'] ?? '') . '/order-form', ['lang' => 'nl']);

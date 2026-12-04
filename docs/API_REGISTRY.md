@@ -217,7 +217,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
 | 3.1 | Identifiants numériques (`id: 42`), pas des chaînes. | toutes |
 | 8.1 | **Aucune collection paginée.** Les listes rendent tout. Les volumes actuels (dizaines de campagnes, quelques centaines de prospects) le supportent, mais la règle est absolue. | ~25 collections |
 | 8.2/8.3 | Pas de `sort` ni de `filter[champ][op]` normalisés ; quelques filtres ad hoc (`?status=`, `?month=`). | ~25 collections |
-| 9 | Pas de JWT propre : l'identité vient d'une connexion par les identifiants de l'ERP (cookie `HttpOnly` signé HMAC, 12 h, sans refresh), d'un jeton de service pour les autres modules du serveur (`X-Marketing-Service`), ou — en développement seulement — d'en-têtes derrière `MAR_DEV_AUTH`. Pas de `/auth/*`, pas de rotation de refresh, pas de vérification d'`aud`. | module entier |
+| 9 | Pas de JWT propre : l'identité vient d'une connexion par les identifiants de l'ERP (cookie `HttpOnly` signé HMAC, 12 h, sans refresh), d'un jeton de service pour les autres modules du serveur (`X-Marketing-Service`), d'un jeton réservé à Trooper en lecture seule (`X-Trooper-Jeton`), ou — en développement seulement — d'en-têtes derrière `MAR_DEV_AUTH`. Pas de `/auth/*`, pas de rotation de refresh, pas de vérification d'`aud`. | module entier |
 | 10.1 | Autorisation par **rôle** (`BRAND_ADMIN`, `FRANCHISEE`), pas par scope `{ressource}:{action}`. | module entier |
 | 15 | Pas de couche `services/` : la règle métier vit dans les dépôts, avec le SQL. Les contrôleurs restent minces et sans SQL, mais la séparation métier/persistance n'existe pas. | module entier |
 | 15 | Validation à la main dans les dépôts (exceptions métier), pas par schéma déclaratif strict. Un champ inconnu est ignoré, pas rejeté. | module entier |
@@ -236,7 +236,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
 - `GET`, `POST` et `DELETE …/session` sont les seules routes publiques, et
   c'est explicite dans la déclaration (dernier argument `true`). Aucune ne rend
   de donnée métier. `GET` dit si l'appelant est authentifié, sous quel rôle, et
-  par quelle voie : `via` = `erp` (connexion), `service` (autre module) ou `dev`
+  par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`
   (`MAR_DEV_AUTH`), plus `dev_auth` et `login_ready` (adresse de l'ERP et
   secret de session présents) — des états, aucune valeur ; champs ajoutés,
   rien de retiré ni renommé.
@@ -259,6 +259,14 @@ constant à `MAR_SERVICE_TOKEN` ; ils agissent au niveau du réseau. Un jeton
 faux ne retombe sur aucune autre identité. Le jeton est tiré sur le serveur au
 premier déploiement et posé dans `service-token`, à côté du `.env`, lisible par
 `www-data` ; il ne passe pas par GitHub.
+
+**Accès de Trooper** (04/12/2026). Le socle Trooper, l'assistant du PDG, vit sur son propre serveur : le jeton de
+service ne lui est pas confié. Il présente `X-Trooper-Jeton`, comparé en temps constant à la clé commune
+`trooper_jeton_service` d'`erp_cles` (32 caractères au moins), la même pour le cockpit, le Social et ce module, tirée et
+renouvelée par le cockpit (`shared/bin/trooper_jeton.php` de consultant_BO) : aucune ligne de `.env`. Il lit au niveau
+du réseau, **en GET seulement** (source `trooper`), et jamais `…/keys` ni `…/variables` (403 `PERM_ROLE_REQUIRED`).
+Présenté, il décide seul, avant `X-Marketing-Service` : avec une autre méthode, ou faux, 401, sans retomber sur le
+jeton de service, la session ni une autre identité.
 
 ---
 
@@ -360,14 +368,17 @@ disque du BO. Leur racine vient de la configuration (`VITE_COCKPIT_BASE`,
 publicités Meta rattachés, et l'adresse du webshop des liens suivis. Lecture seule.
 
 **Module Social : les posts Facebook de Troop** (l'assistant vocal du PDG, consultant_BO `trooper/` ; 29/11/2026).
-Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), sous `{social}/api/v1/social` :
+Entre portails, jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou, pour le socle Trooper sur son
+propre serveur (04/12/2026), son jeton à lui, la clé commune `trooper_jeton_service` tirée par le cockpit (en-tête
+`X-Trooper-Jeton` ; faux : 401, sans repli sur le jeton de service), sous `{social}/api/v1/social` :
 
 | Route | Rôle |
 |---|---|
-| `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`) |
+| `GET /integration/pages` | les Pages : la marque, puis les boutiques du réseau (`id`, `nom`, `facebook`, `langues` — 03/12/2026) |
 | `POST /integration/posts` | un brouillon (rien ne part) : `texte`, `texteNl`, `image` (https), `lien`, `pages` ; rend `post` et `apercu` |
 | `GET /integration/posts/{id}` | l'état : statut, Pages publiées, échecs |
 | `POST /integration/posts/{id}/publier` | publier maintenant un brouillon `troop-…` (Facebook seul), après la confirmation du PDG |
+| `POST /integration/posts/{id}/programmer` | programmer un brouillon `troop-…` (ou en changer l'heure) : `date` AAAA-MM-JJ, `heure` HH:MM, de 5 min à 90 jours ; la file le publie à l'heure dite (03/12/2026), après la confirmation du PDG |
 
 Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
 erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
@@ -1093,7 +1104,7 @@ identifiant de caisse ERP de la boutique. Jeton de service entre portails : `X-S
 
 | Méthode | Chemin (après `…/shops/{shopId}`) | Rôle |
 |---|---|---|
-| GET | `/catalogue-products` | ce que la boutique vend au webshop, à SES prix (`priceCents`, `shopPriceCents`), catégories, gammes, mises en page et nombres de pages permis (`pageCounts`) |
+| GET | `/catalogue-products[?direct=1]` | ce que la boutique vend au webshop, à SES prix (`priceCents`, `shopPriceCents`), catégories, gammes, mises en page et nombres de pages permis (`pageCounts`). v1.28 (03/12/2026) : `direct=1` lit TF Buddy à l'instant, sans la lecture gardée ni repli — les produits à cocher du bon de commande ; une autre valeur : 422 |
 | GET | `/catalogue-media` | les images de la médiathèque qu'elle peut mettre à la place libre d'une page : du réseau et les siennes, ni archivées ni vidéos (paginé, `perPage` ≤ 100, `filter[name][like]`) |
 | POST | `/catalogue-media` | importer une photo `{name, contentBase64}` (15/11/2026) : dans la médiathèque, rangée à SA boutique (source `cockpit`) ; une image seulement, 5 Mo au plus ; `201` créée, `200` si le même fichier y est déjà (pas de copie), `409` s'il est à une autre boutique ; `422` sinon. Pour la place libre d'une page ou la vignette d'une promotion (`offers[].mediaId`) |
 | GET | `/catalogues` | ses catalogues seulement (paginé, `filter[status][eq]`) |
@@ -1191,11 +1202,13 @@ catégorie ». Une feuille A4 (une seconde si le contenu dépasse, en-tête rép
 | GET | `/api/v1/marketing/catalogue-order-conditions?page=&perPage=` | conditions réglées par les boutiques (lecture seule, paginée) |
 | GET / PUT | `…/shops/{shopId}/order-conditions` | ses conditions (jeton de service) : `minDelay {value, unit}`, `depositPct`, `holidayDeadlines [{for, until}]`, `pickup`, `delivery {enabled, radiusKm, feeCents}`, `note {fr, nl}`, v1.26 `pickupSlots [{date, from, to}]`, `contact {phone, email}`, `webshopUrl` (le QR) ; 422 champ nommé, rien n'est écrit |
 | GET / PUT | `…/shops/{shopId}/order-form` | v1.26 — le bon de la boutique, hors de tout catalogue : `{title, langs, products}` (produits de SON webshop, 300 au plus ; un autre : 422 `products[i]`) |
-| GET | `…/shops/{shopId}/order-form/document?lang=` | v1.26 — le bon composé (aperçu) : ses prix, ses promotions, son logo, son QR, ses conditions ; sans numéros de pages ; `ORDER_FORM_NO_QR`, `ORDER_FORM_NO_PRODUCT` |
+| GET | `…/shops/{shopId}/order-form/document?lang=` | v1.26 — le bon composé (aperçu ; v1.28 : lu dans TF Buddy à l'instant, sans cache) : ses prix, ses promotions, son logo, son QR, ses conditions ; sans numéros de pages ; `ORDER_FORM_NO_QR`, `ORDER_FORM_NO_PRODUCT` |
 | POST | `…/shops/{shopId}/order-form/print-links` `{lang}` | v1.26 — lien signé 48 h vers `catalogue/?t=…&bon=` ; la page publique relit TF Buddy |
-| POST | `…/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` | v1.27 — l'aperçu du brouillon, composé sur les lectures en cache, rien n'est écrit ; la page d'impression `&ecoute=1` le reçoit par `postMessage` |
+| POST | `…/shops/{shopId}/order-form/previews?lang=` `{title, langs, products, conditions?}` | v1.27 — l'aperçu du brouillon, rien n'est écrit (v1.28 : lu dans TF Buddy à chaque appel, sans cache — il était composé sur les lectures gardées) ; la page d'impression `&ecoute=1` le reçoit par `postMessage` |
 | GET | `…/shops/{shopId}/catalogues/{id}/order-form?lang=` · `…/brand-catalogues/{id}/order-form?lang=` | le bon de sa version ; une autre boutique : 404 |
 | GET | `/api/v1/public/marketing/catalogue-prints/{token}/order-form?lang=` | le bon d'un lien d'impression (page `catalogue/?t=…&bon=fr,nl[&mode=printer]`) |
+
+**Le bon de commande en lecture directe** (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : toutes les routes du bon ci-dessus (le bon d'une version, de la marque ou de la boutique, le bon de la boutique, son aperçu, son enregistrement, la page publique) lisent TF Buddy à chaque appel (`CatalogueService::direct`). La lecture gardée (`mar_catalogue_cache`) n'y sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP : TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`). La lecture faite est rangée quand même : Mon catalogue et les écrans du Marketing gardent leur lecture de 15 / 30 min.
 
 Composition (`CatalogueOrderFormService`) : À PARTIR du document du catalogue (`CatalogueService::document`), rien de
 ressaisi. Catégories = pages produits au même titre, dans l'ordre (« gamme — catégorie », n° de pages) ; produits une

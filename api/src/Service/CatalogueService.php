@@ -273,6 +273,19 @@ final class CatalogueService
     // ---------------------------------------------------------------------------------------------
 
     /**
+     * Gardé pour les appelants du bon de commande (03/12/2026) : toutes les lectures sont désormais directes, sans
+     * cache ; la composition est simplement exécutée.
+     *
+     * @template T
+     * @param callable(): T $compose
+     * @return T
+     */
+    public function direct(callable $compose): mixed
+    {
+        return $compose();
+    }
+
+    /**
      * Les produits du webshop des boutiques données, réunis par produit : nom FR/NL, photo,
      * catégorie, gammes, et le prix de chaque boutique qui le vend. Un produit absent d'une
      * boutique n'a pas de prix pour elle. Tout est lu EN DIRECT dans l'ERP (02/12/2026, client : « je ne veux pas de

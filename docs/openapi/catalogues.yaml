@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.28.0
+  version: 1.29.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,7 +210,7 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
-    v1.28 (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API » ; « le catalogue
+    v1.29 (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API » ; « le catalogue
     doit s'adapter au nombre de pages des catégories cochées, par paire, car c'est comme ça que ça s'imprime ») :
     - **En direct** : les produits, gammes, boutiques, promotions et remises programmées sont relus dans l'ERP à chaque
       requête (plus de lecture gardée 15 à 30 minutes dans `mar_catalogue_cache`, qui n'est plus ni lue ni écrite) ; une
@@ -235,6 +235,13 @@ info:
     lectures de TF Buddy (en direct depuis la v1.28 ; gardées en cache avant) (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
     page d'impression accepte `&ecoute=1` dans un cadre : elle ne relit rien et affiche le bon que la page qui la contient
     lui envoie (`postMessage` `{type: 'bdc-forms', forms}`, même origine) ; sans réponse en 4 s, elle lit par le lien.
+    v1.28 (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : tout le bon de commande lit
+    TF Buddy à chaque appel — `…/order-form/document`, `…/order-form/previews`, l'enregistrement `PUT …/order-form` (sa
+    vérification des produits), le bon d'un catalogue (`…/catalogues/{id}/order-form`, `…/brand-catalogues/{id}/order-form`,
+    `/api/v1/marketing/catalogues/{id}/order-form`) et celui d'un lien d'impression. La lecture gardée
+    (`mar_catalogue_cache`) ne sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP :
+    TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`) sans les prix d'avant. Les produits à
+    cocher du bon : `GET …/shops/{shopId}/catalogue-products?direct=1` (sans `direct`, la lecture gardée 30 min, comme avant).
     Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
     `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
     (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
@@ -365,7 +372,7 @@ paths:
       description: |
         `source.kind` : `gamme` (les produits du webshop de la ou des gammes `ref` sont cochés),
         `campagne` (les produits ERP de l'offre de la campagne `ref`, ses boutiques comme versions)
-        ou `choix` (`products`). v1.28 : le nombre de pages se CALCULE (voir la description générale) ; `pageCount`
+        ou `choix` (`products`). v1.29 : le nombre de pages se CALCULE (voir la description générale) ; `pageCount`
         (8, 10, 12, 14 ou 16) n'est pris qu'avec `pageCountFixed: true`. Sans `pages` (ou `pages: []`), les pages
         intérieures sont réparties automatiquement par catégorie ; une liste plus longue que le format (12 pages
         intérieures au calcul, `pageCount − 4` au nombre fixé) est refusée (422 `VALIDATION_FAILED`, champ `pages`).
@@ -421,7 +428,7 @@ paths:
         Les champs présents remplacent les actuels. `pages` vide = répartition automatique sur
         exactement `pageCount − 4` pages ; plus courte = complétée de pages vides ; plus longue = 422.
 
-        v1.28 : au nombre de pages calculé (`pageCountFixed` faux, le défaut), le nombre suit les catégories cochées,
+        v1.29 : au nombre de pages calculé (`pageCountFixed` faux, le défaut), le nombre suit les catégories cochées,
         à la hausse comme à la baisse ; au-delà de 16, 422 `CATALOGUE_PAGES_OVERFLOW`. Ce qui suit vaut au nombre fixé.
 
         Changer `pageCount` sans envoyer `pages` : en augmentant, des pages vides s'ajoutent à la fin ;
@@ -512,7 +519,7 @@ paths:
       security: [{ session: [] }]
       parameters:
         - { name: shopIds, in: query, schema: { type: string, example: '3,4' }, description: 'Boutiques (mar_shop.id) ; vide : toutes celles qui ont une caisse.' }
-        - { name: relire, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 — Accepté sans effet : tout est lu en direct dans l''ERP (avant : relisait au lieu de la lecture gardée 30 min). Une autre valeur : 422.' }
+        - { name: relire, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.29 — Accepté sans effet : tout est lu en direct dans l''ERP (avant : relisait au lieu de la lecture gardée 30 min). Une autre valeur : 422.' }
       responses:
         '200': { $ref: '#/components/responses/WebshopProducts' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -676,10 +683,13 @@ paths:
       tags: [Catalogues (boutique, entre portails)]
       summary: Ce que la boutique vend au webshop, à SES prix
       security: [{ serviceToken: [] }]
+      parameters:
+        - { name: direct, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 : lu dans TF Buddy à l’instant, sans la lecture gardée ni repli (les produits à cocher du bon de commande). Absent : également en direct depuis la v1.29 (plus aucune lecture gardée). Une autre valeur ou un autre paramètre : 422.' }
       responses:
         '200': { $ref: '#/components/responses/ShopProducts' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /api/v1/integration/marketing/shops/{shopId}/catalogue-media:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
@@ -1227,7 +1237,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
     get:
       tags: [Catalogues (boutique, entre portails), Bon de commande]
-      summary: Le bon de la boutique composé (aperçu ; lecture de TF Buddy gardée 15 min)
+      summary: Le bon de la boutique composé — lu dans TF Buddy à l'instant, sans cache (v1.28)
       security: [{ serviceToken: [] }]
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
@@ -1241,7 +1251,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
     post:
       tags: [Catalogues (boutique, entre portails), Bon de commande]
-      summary: L'aperçu du bon pas encore enregistré (v1.27) — TF Buddy lu en direct (v1.28), rien n'est écrit
+      summary: L'aperçu du bon pas encore enregistré (v1.27) — lu dans TF Buddy à chaque appel, sans cache (v1.28), rien n'est écrit
       security: [{ serviceToken: [] }]
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
