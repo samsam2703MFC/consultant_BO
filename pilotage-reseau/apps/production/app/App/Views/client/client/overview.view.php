@@ -125,8 +125,7 @@
                                                 <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/price-list"><i class="bi bi-tags"></i>Cennik — ceny klienta</a>
                                                 <button type="button" role="menuitem" onclick="getPriceListByClient(<?= $row['id'] ?>)"><i class="bi bi-file-earmark-text"></i>Cennik (PDF)</button>
                                                 <?php if (isset($space_enabled[(int) $row['id']])): ?><a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/space"><i class="bi bi-folder2-open"></i>Strona klienta</a><?php endif; ?>
-                                                <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/profitability"><i class="bi bi-graph-up"></i>Rentowność</a>
-                                                <a role="menuitem" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= $row['id'] ?>"><i class="bi bi-box-seam"></i>Sprzedaż WDT</a>
+                                                <a role="menuitem" href="<?= ROOT ?>/finances/sales-analytics?customer_id=<?= $row['id'] ?>"><i class="bi bi-graph-up"></i>Sprzedaż i rentowność</a>
                                                 <?php if (!empty($row['franchisee_uid'])): ?>
                                                     <a role="menuitem" href="<?= ROOT ?>/clients/<?= $row['id'] ?>/franchise-product-snapshot"><i class="bi bi-clipboard-data"></i>Diagnostyka produktów franczyzowych</a>
                                                 <?php endif; ?>
