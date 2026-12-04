@@ -104,6 +104,7 @@ Toutes les données **et toutes les clés** sont stockées et lues dans la base
 | `mar_sa_modele_franchise` | les modèles de post ouverts aux boutiques (espace franchisé) |
 | `mar_sa_repost` | les publications de la Page de la marque vues par le repost automatique : reprises, exclues (et pourquoi) ou retirées, avec le post du module qui les porte (`rp-…`) |
 | `mar_sa_repost_cible` | le sort de chaque publication dans chaque boutique : automatique, à valider, validé, refusé (motif), sans réponse, forcé par le réseau, retiré |
+| `mar_sa_pub_brouillon` | le brouillon de l'assistant « Nouvelle publicité », un par personne (étape, description complète de la pub, heure) |
 | `mar_sa_activite` | le journal d'activité |
 
 Chaque table a des colonnes typées (lisibles en SQL) et une colonne `data` qui
@@ -203,6 +204,35 @@ Réglages en base : `meta_ids_auto` (`mar_variable`, module `social`) (dernier p
 
 Le navigateur n'appelle **jamais** Meta. Référence complète des appels :
 `docs/meta-api-reference.md`.
+
+- **Assistant « Nouvelle publicité »** (écran Publicités Meta, 04/12/2026 ; `src/pubassistant.php`, écran
+  `src/views/social/NouvellePub.tsx`). Il produit la même description de pub (`spec`) que l'ancien assistant
+  (resté derrière « Mode avancé ») ; la création chez Meta reste `socAdCreate`. Ce qu'il ajoute :
+  - `budgets` (part de chaque boutique, par jour ou au total) : chaque boutique a son budget, partagé entre ses
+    ensembles de langue ; `repartition` = `egal`, `ventes` (au prorata du CA de caisse des 28 derniers jours, lu dans
+    TFBuddy comme les ventes des campagnes : `statistics/sales/product-category-groups`, gardé 6 h ; illisible →
+    parts égales, et c'est dit) ou `main` ;
+  - `lienMode` : `webshop` (`https://webshop.atelierby.be/?shop={n° de caisse}`, `socWebshopUrl`), `produit`
+    (la fiche du produit dans le webshop de la boutique : `&product=ID&open=product`), `page` ou `libre` (`link`) ;
+  - `utmAuto` : `utm_source=facebook&utm_medium=paid&utm_campaign={opération}&utm_content={boutique}` (sinon
+    `urlTags` saisis) ;
+  - `media` : le visuel d'un dark post choisi sans post du module (médiathèque, photos du webshop) — image,
+    carrousel (10 cartes) ou vidéo ;
+  - `publics` : `abonnes` (aiment la Page), `visiteurs` et `acheteurs` (pixel, 30 jours), inclus ou exclus —
+    publics enregistrés créés une fois par compte publicitaire (`{act}/customaudiences`, mémorisés
+    `meta_publics`), mis dans `custom_audiences` / `excluded_custom_audiences`. Le fichier clients du CRM n'est
+    **pas** proposé tant que le consentement RGPD n'est pas confirmé ;
+  - `startTime` / `endTime` (07:00 / 22:00 par défaut), `descriptionNl`, `{boutique}` dans les textes (= `{ville}`) ;
+    « Envoyer un message » part vers Messenger / WhatsApp (`app_destination`), pas vers une adresse.
+
+  Routes : `GET|PUT|DELETE /pub/brouillon` · `POST /pub/liens` {spec} (lien et UTM de chaque boutique) ·
+  `POST /pub/repartition` {shops, total, mode} · `POST /pub/controles` {spec} (erreurs, conseils et ok, chacun avec
+  l'étape où le corriger : longueurs que Meta coupe — titre 40, description 30 bloquants, texte 125 en conseil —,
+  visuel et taille, version NL obligatoire pour une boutique néerlandophone, lien vérifié en code 200 (adresse publique
+  seulement), zones qui se chevauchent, dates, minimum de Meta, DSA) · `POST /pub/estimation` {spec}
+  (`{act}/delivery_estimate` : taille du public, courbe de diffusion lue au budget de chaque boutique ; sans Meta,
+  `source: module`) · `POST /pub/traduire` {message, headline, description} (proposition NL de la rédaction IA, à
+  relire ; un texte qui perd une variable est écarté) · `GET /pub/publics`.
 
 - **Repost automatique** (écran « Repost automatique », `public/SA Repost.dc.html`, `src/repost.php` ;
   menu du Marketing : Réseaux sociaux › Repost automatique) — chaque nouvelle publication de la Page

@@ -41,6 +41,28 @@ function socIso(string $jour, string $heure): string
     return $d->format('Y-m-d\TH:i:sO');
 }
 
+/** Une heure « HH:MM » de l'assistant, sinon la valeur par défaut. */
+function socHeure(mixed $h, string $defaut): string
+{
+    return is_string($h) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h) ? $h : $defaut;
+}
+
+/**
+ * Le ciblage d'un ad set pour une boutique : son cercle (rayon de l'assistant), âges, genre, plateformes,
+ * Advantage+, centres d'intérêt. Sans la langue (targeting.locales) ni les publics enregistrés, ajoutés à part.
+ */
+function socCiblage(array $w, string $sid, array $geo, array $interets, float $rayonDefaut = 8): array
+{
+    $radius = (float) (($w['radius'][$sid] ?? null) ?: $rayonDefaut);
+    $t = ['geo_locations' => ['custom_locations' => [['latitude' => $geo[0], 'longitude' => $geo[1], 'radius' => $radius, 'distance_unit' => 'kilometer']]],
+        'age_min' => (int) ($w['ageMin'] ?? 18), 'age_max' => (int) ($w['ageMax'] ?? 65),
+        'publisher_platforms' => array_values((array) ($w['platforms'] ?? ['facebook', 'instagram'])),
+        'targeting_automation' => ['advantage_audience' => !empty($w['advantage']) ? 1 : 0]];
+    if (($w['gender'] ?? 'all') !== 'all') { $t['genders'] = [$w['gender'] === 'men' ? 1 : 2]; }
+    if ($interets) { $t['flexible_spec'] = [['interests' => $interets]]; }
+    return $t;
+}
+
 /**
  * Les ids Meta des centres d'intérêt, par nom (Targeting Search, mémorisé). La recherche rend encore des
  * intérêts que Meta a abandonnés (et refuse ensuite dans un ad set) : ceux-là sont écartés.
@@ -201,7 +223,11 @@ function socAdCreate(array $ad): array
             if (!empty($w['spendCap'])) { $camp['spend_cap'] = socCents(((float) $w['spendCap']) / $nCamp); }
             // La stratégie d'enchère suit le budget : sur la campagne en CBO ; en ABO, Meta la refuse sur une
             // campagne sans budget (« Ajoutez un budget pour modifier la stratégie d'enchère ») : sur chaque ad set.
-            if ($cbo) { $camp[$budgetKey] = socCents($w['amount']); $camp['bid_strategy'] = $enchere; }
+            if ($cbo) {
+                $parts0 = array_map('floatval', (array) ($w['budgets'] ?? []));
+                $montant = $parts0 ? array_sum(array_intersect_key($parts0, array_flip(array_map('strval', $ids)))) : (float) $w['amount'];
+                $camp[$budgetKey] = socCents($montant); $camp['bid_strategy'] = $enchere;
+            }
             else { $camp['is_adset_budget_sharing_enabled'] = false; }
             $c = Meta::call('POST', $act . '/campaigns', $camp);
             $campaignId = (string) ($c['id'] ?? '');
@@ -212,20 +238,25 @@ function socAdCreate(array $ad): array
             foreach ($ids as $sid) {
                 foreach (socAdLangues($w, $shops[$sid]) as [$L, $cible]) { $jeux[] = [$sid, $L, $cible]; }
             }
-            $parJeu = ($w['budgetLevel'] ?? 'adset') === 'adset' ? ((float) $w['amount']) / ($reseau ? count($jeux) : max(1, count($jeux))) : 0;
+            // Budget par boutique (`budgets`, assistant « Nouvelle publicité ») : chaque boutique a sa part, partagée entre ses
+            // ad sets de langue ; sinon le montant de l'assistant, partagé entre les ad sets du compte.
+            $parts = array_map('floatval', (array) ($w['budgets'] ?? []));
+            $nJeux = []; foreach ($jeux as [$sidJ]) { $nJeux[$sidJ] = ($nJeux[$sidJ] ?? 0) + 1; }
+            $parJeuDe = static function (string $sid) use ($w, $parts, $jeux, $nJeux, $reseau): float {
+                if (($w['budgetLevel'] ?? 'adset') !== 'adset') { return 0.0; }
+                if ($parts) { return ((float) ($parts[$sid] ?? 0)) / max(1, $nJeux[$sid] ?? 1); }
+                return ((float) $w['amount']) / ($reseau ? count($jeux) : max(1, count($jeux)));
+            };
             foreach ($jeux as [$sid, $L, $bilingue]) {
+                $parJeu = $parJeuDe((string) $sid);
                 $shop = $shops[$sid];
                 $obj = ['kind' => 'ad', 'local_id' => (string) $ad['id'], 'shop_id' => $sid, 'account' => $act, 'campaign_id' => $campaignId];
                 try {
                     $geo = socGeo($shop);
                     if ($geo === null) { throw new MetaError('position de la boutique inconnue : renseignez son adresse', 100); }
-                    $radius = (float) (($w['radius'][$sid] ?? null) ?: ($ad['radius'] ?? 8));
-                    $targeting = ['geo_locations' => ['custom_locations' => [['latitude' => $geo[0], 'longitude' => $geo[1], 'radius' => $radius, 'distance_unit' => 'kilometer']]],
-                        'age_min' => (int) ($w['ageMin'] ?? 18), 'age_max' => (int) ($w['ageMax'] ?? 65),
-                        'publisher_platforms' => array_values((array) ($w['platforms'] ?? ['facebook', 'instagram'])),
-                        'targeting_automation' => ['advantage_audience' => !empty($w['advantage']) ? 1 : 0]];
-                    if (($w['gender'] ?? 'all') !== 'all') { $targeting['genders'] = [$w['gender'] === 'men' ? 1 : 2]; }
-                    if ($interets) { $targeting['flexible_spec'] = [['interests' => $interets]]; }
+                    $targeting = socCiblage($w, $sid, $geo, $interets, (float) ($ad['radius'] ?? 8));
+                    // Publics enregistrés (assistant « Nouvelle publicité ») : abonnés de la Page, visiteurs et acheteurs du webshop.
+                    $targeting = socPubCiblagePublics($targeting, $w, $act, $shop);
                     if ($bilingue) {
                         $loc = socLocale($L);
                         // Une langue choisie qui ne se cible pas montrerait la pub à tous, dans une langue qu'ils ne lisent
@@ -235,7 +266,7 @@ function socAdCreate(array $ad): array
                     }
                     $as = ['name' => (string) $w['name'] . ' · ' . $shop['name'] . ($bilingue ? ' · ' . strtoupper($L) : ''), 'campaign_id' => $campaignId,
                         'status' => (string) ($w['status'] ?? 'PAUSED'), 'billing_event' => 'IMPRESSIONS', 'optimization_goal' => (string) $w['goal'],
-                        'start_time' => socIso((string) $w['start'], '07:00'), 'end_time' => socIso((string) $w['end'], '22:00'),
+                        'start_time' => socIso((string) $w['start'], socHeure($w['startTime'] ?? null, '07:00')), 'end_time' => socIso((string) $w['end'], socHeure($w['endTime'] ?? null, '22:00')),
                         'dsa_beneficiary' => (string) ($w['dsaB'] ?? ''), 'dsa_payor' => (string) ($w['dsaP'] ?? ''), 'targeting' => $targeting];
                     if (!empty($w['dest']) && $w['dest'] !== '') { $as['destination_type'] = (string) $w['dest']; }
                     if ($parJeu > 0) { $as[$budgetKey] = socCents($parJeu); }
@@ -273,7 +304,7 @@ function socAdCreate(array $ad): array
                             'adset_id' => $obj['adset_id'], 'creative' => ['creative_id' => $o['creative_id']], 'status' => (string) ($w['adStatus'] ?? 'ACTIVE')];
                         if (!empty($w['pixel']) && $shop['ids']['pixel_id'] !== '') {
                             $pub['tracking_specs'] = [['action.type' => ['offsite_conversion'], 'fb_pixel' => [$shop['ids']['pixel_id']]]];
-                            if (($dom = socDomaineConversion((string) ($w['link'] ?? ''))) !== '') { $pub['conversion_domain'] = $dom; }
+                            if (($dom = socDomaineConversion(socPubLien($w, $shop))) !== '') { $pub['conversion_domain'] = $dom; }
                         }
                         $r = Meta::call('POST', $act . '/ads', $pub);
                         $o['ad_id'] = (string) ($r['id'] ?? '');
@@ -315,7 +346,8 @@ function socAdCreate(array $ad): array
 function socVariantes(array $w): array
 {
     $a = ['post' => $w['post'] ?? null, 'message' => (string) ($w['message'] ?? ''), 'headline' => (string) ($w['headline'] ?? ''),
-        'messageNl' => (string) ($w['messageNl'] ?? ''), 'headlineNl' => (string) ($w['headlineNl'] ?? ''), 'description' => (string) ($w['description'] ?? '')];
+        'messageNl' => (string) ($w['messageNl'] ?? ''), 'headlineNl' => (string) ($w['headlineNl'] ?? ''), 'description' => (string) ($w['description'] ?? ''),
+        'descriptionNl' => (string) ($w['descriptionNl'] ?? '')];
     $out = [$a];
     foreach (array_slice(array_values((array) ($w['variants'] ?? [])), 0, 2) as $v) {
         if (!is_array($v)) { continue; }
@@ -339,6 +371,24 @@ function socCreaMedia(?array $post): array
     }
     [$imgs, $video] = socMedias($post);
     return ['imgs' => array_slice($imgs, 0, 10), 'video' => $video, 'ordre' => $kind === 'pano'];
+}
+
+/**
+ * Le visuel décrit par l'assistant (`media` : {kind: image | carousel | video, items: [{src, kind?}]}) : les images
+ * dans l'ordre (10 au plus), la vidéo, l'ordre libre. Une image en data: n'est pas envoyable : écartée.
+ */
+function socCreaMediaSpec(array $m): array
+{
+    $imgs = []; $video = null;
+    foreach ((array) ($m['items'] ?? []) as $it) {
+        if (!is_array($it)) { continue; }
+        $src = (string) ($it['src'] ?? '');
+        if ($src === '' || str_starts_with($src, 'data:')) { continue; }
+        if (($m['kind'] ?? 'image') === 'video' || ($it['kind'] ?? '') === 'video') { $video ??= $src; if (!empty($it['poster']) && !str_starts_with((string) $it['poster'], 'data:')) { $imgs[] = (string) $it['poster']; } }
+        else { $imgs[] = $src; }
+    }
+    if (($m['kind'] ?? 'image') === 'image') { $imgs = array_slice($imgs, 0, 1); }
+    return ['imgs' => array_slice($imgs, 0, 10), 'video' => $video, 'ordre' => false];
 }
 
 /** Une image envoyée au compte publicitaire (`/adimages`), une seule fois par compte. */
@@ -412,20 +462,25 @@ function socCreative(string $act, array $w, array $shop, string $L, array $v, ar
             if ($fbPost === '') { throw new MetaError('le post choisi n’est pas (encore) publié sur la Page de ' . $shop['name'], 100); }
             $story = str_contains($fbPost, '_') ? $fbPost : $pid . '_' . $fbPost;
         }
-        $r = Meta::call('POST', $act . '/adcreatives', array_filter(['name' => $nom(''), 'object_story_id' => $story, 'url_tags' => (string) ($w['urlTags'] ?? '')]));
+        $r = Meta::call('POST', $act . '/adcreatives', array_filter(['name' => $nom(''), 'object_story_id' => $story, 'url_tags' => socPubUrlTags($w, $shop)]));
         return (string) ($r['id'] ?? '');
     }
 
     $nl = $L === 'nl';
     $msg = $nl && trim((string) ($v['messageNl'] ?? '')) !== '' ? (string) $v['messageNl'] : (string) ($v['message'] ?? '');
     $titre = $nl && trim((string) ($v['headlineNl'] ?? '')) !== '' ? (string) $v['headlineNl'] : (string) ($v['headline'] ?? '');
-    $desc = (string) ($v['description'] ?? '');
-    $url = (string) (($w['link'] ?? '') ?: 'https://www.latelierby.be');
+    $desc = $nl && trim((string) ($v['descriptionNl'] ?? '')) !== '' ? (string) $v['descriptionNl'] : (string) ($v['description'] ?? '');
+    // Le lien de la boutique (webshop, produit du webshop) ou l'adresse saisie ; ses UTM (src/pubassistant.php).
+    $url = socPubLien($w, $shop);
+    $w['urlTags'] = socPubUrlTags($w, $shop);
     $cta = ['type' => (string) ($w['cta'] ?? 'LEARN_MORE')];
     if (($w['objective'] ?? '') === 'OUTCOME_LEADS') {
         $fid = $form[$shop['id']] ?? '';
         if ($fid === '') { throw new MetaError('le formulaire de leads n’est pas publié sur la Page de ' . $shop['name'], 100); }
         $cta['value'] = ['lead_gen_form_id' => $fid];
+    } elseif ($cta['type'] === 'MESSAGE_PAGE' || $cta['type'] === 'WHATSAPP_MESSAGE') {
+        // « Envoyer un message » : Meta ouvre la conversation (Messenger, WhatsApp), pas une adresse web.
+        $cta['value'] = ['app_destination' => $cta['type'] === 'WHATSAPP_MESSAGE' ? 'WHATSAPP' : 'MESSENGER'];
     } elseif ($cta['type'] === 'GET_DIRECTIONS') {
         // « Itinéraire » : Meta veut la position de la boutique (fbgeo://lat, lng, "adresse"), pas une adresse web.
         $geo = socGeo($shop);
@@ -434,8 +489,9 @@ function socCreative(string $act, array $w, array $shop, string $L, array $v, ar
     } else {
         $cta['value'] = ['link' => $url];
     }
-    $texte = socFill($msg, $shop, null, $L);
-    $media = socCreaMedia($post);
+    $texte = socFill(str_replace('{boutique}', '{ville}', $msg), $shop, null, $L);
+    // Un visuel choisi dans la médiathèque ou le webshop (assistant « Nouvelle publicité ») : sans post du module.
+    $media = $post ? socCreaMedia($post) : socCreaMediaSpec((array) ($w['media'] ?? []));
     $spec = ['page_id' => $pid];
     if (($ig = socIgPub($shop)) !== '') { $spec['instagram_user_id'] = $ig; }
 

@@ -240,7 +240,7 @@ propriétaire. `ceo_app_setting` et `crm_settings` du CRM se fondent dans `rec_v
 | consultant_BO | `ceo_scouting_population` | `rec_scouting_population` |  |
 | consultant_BO | `ceo_scouting_tile` | `rec_scouting_tile` |  |
 
-### Marketing — 218 table(s)
+### Marketing — 219 table(s)
 
 | Dépôt actuel | Table actuelle | Nom cible | Note |
 |---|---|---|---|
@@ -456,6 +456,7 @@ propriétaire. `ceo_app_setting` et `crm_settings` du CRM se fondent dans `rec_v
 | social | `mar_sa_modele_franchise` | = |  |
 | social | `mar_sa_parametre` | = |  |
 | social | `mar_sa_publication` | = |  |
+| social | `mar_sa_pub_brouillon` | = | brouillon de l'assistant « Nouvelle publicité » (04/12/2026) |
 | social | `mar_sa_publicite` | = |  |
 | social | `mar_sa_rattachement` | = |  |
 | social | `mar_sa_repost` | = |  |
