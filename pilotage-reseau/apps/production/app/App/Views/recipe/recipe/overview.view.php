@@ -7,6 +7,8 @@
 $base = $type_info['base'];
 $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
+// [463] « 1 produkt », « 2–4 produkty » (bez 12–14), « 5 produktów ».
+$produkty = fn(int $n) => $n . ' ' . ($n === 1 ? 'produkt' : (in_array($n % 10, [2, 3, 4], true) && !in_array($n % 100, [12, 13, 14], true) ? 'produkty' : 'produktów'));
 ?>
 <?php $this->view("page_components/header"); ?>
 
@@ -39,6 +41,58 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                         </button>
                     </div>
                 <?php endif; ?>
+                <?php if ($type === 'semi'): ?>
+                <?php /* [463] Maquette C-13 : półprodukt, grupa, która robi, koszt / kg, używany w, karta produktu. */ ?>
+                <table class="table table-hover align-middle" data-at-table data-semi-list>
+                    <thead>
+                    <tr>
+                        <th style="width: 34%">Półprodukt</th>
+                        <th style="width: 18%">Grupa, która robi</th>
+                        <th style="width: 14%" class="text-end">Koszt / kg</th>
+                        <th style="width: 16%">Używany w</th>
+                        <th style="width: 18%" class="text-end"><span class="visually-hidden">Akcje</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach (($recipes ?? []) as $r): ?>
+                        <?php
+                        $id = (int) $r['id'];
+                        $card = !empty($r['item_id']) ? ROOT . '/workshop/products#/item/' . (int) $r['item_id'] . '/4' : null;
+                        $sub = array_filter([$card ? 'karta produktu' : 'bez karty produktu', $r['version_no'] ? 'receptura v' . (int) $r['version_no'] : null]);
+                        $n = (int) $r['used_count'];
+                        ?>
+                        <tr>
+                            <td><a class="text-reset fw-semibold" href="<?= $card ?? ROOT . $base . '/' . $id . '/calculation' ?>"><?= $e($r['name'] ?? '') ?></a>
+                                <?php if (empty($r['has_elements'])): ?> <span class="tag-warn">receptura do uzupełnienia</span><?php endif; ?>
+                                <div class="small text-muted"><?= $e(implode(' · ', $sub)) ?></div></td>
+                            <td><?= $r['group_name'] !== null ? $e($r['group_name']) : '<span class="text-muted">nie przypisano</span>' ?></td>
+                            <td class="text-end text-nowrap"><?php if ($r['unit_cost'] === null || empty($r['has_elements'])): /* sans składniki : pas de « 0,00 zł » trompeur */ ?><span class="text-muted">—</span><?php else: ?><?= $nf($r['unit_cost']) ?> zł<?php if ($r['unit_cost_per'] !== 'kg'): ?> <span class="text-muted">/ <?= $e($r['unit_cost_per']) ?></span><?php endif; ?><?php endif; ?></td>
+                            <td><?php if ($n): ?><span title="<?= $e($r['used_names'] ?? '') ?>"><?= $e($produkty($n)) ?></span><?php else: ?><span class="text-muted">nieużywany</span><?php endif; ?></td>
+                            <td class="text-end">
+                                <div class="at-actions">
+                                    <?php if ($card): ?><a href="<?= $card ?>" class="btn btn-sm btn-outline-secondary">Karta</a><?php else: ?><a href="<?= ROOT . $base ?>/<?= $id ?>/calculation" class="btn btn-sm btn-outline-secondary">Kalkulacja</a><?php endif; ?>
+                                    <div class="at-more">
+                                        <button type="button" class="at-more-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="Więcej akcji : <?= $e($r['name'] ?? '') ?>" title="Więcej akcji"><i class="bi bi-three-dots"></i></button>
+                                        <div class="at-more-menu" role="menu" hidden>
+                                            <?php if ($card): ?><a role="menuitem" href="<?= ROOT . $base ?>/<?= $id ?>/calculation"><i class="bi bi-calculator"></i>Kalkulacja</a><?php endif; ?>
+                                            <a role="menuitem" href="<?= ROOT . $base ?>/<?= $id ?>/edit"><i class="bi bi-pencil"></i>Edytuj (skład, przygotowanie, grupa i kompetencje)</a>
+                                            <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/preparation-steps"><i class="bi bi-list-ol"></i>Instrukcja</a>
+                                            <a role="menuitem" href="<?= ROOT ?>/recipes/<?= $id ?>/history"><i class="bi bi-clock-history"></i>Historia</a>
+                                            <hr>
+                                            <a role="menuitem" class="at-more-danger" href="<?= ROOT . $base ?>/<?= $id ?>/delete"><i class="bi bi-trash"></i>Usuń…</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($recipes)): ?>
+                        <tr><td colspan="5" class="text-center text-muted py-4">Brak półproduktów — <a href="<?= ROOT . $base ?>/new" data-semi-new>nowy półprodukt</a>.</td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+                <p class="small text-muted mb-0">Koszt surowców partii na kg (na litr albo na sztukę, gdy półprodukt liczy się w litrach albo sztukach). « Używany w » : aktywne produkty gotowe, także przez inny półprodukt.</p>
+                <?php else: ?>
                 <table class="table table-hover align-middle" data-at-table>
                     <thead>
                     <tr>
@@ -85,6 +139,7 @@ $nf = fn($v) => number_format((float) $v, 2, ',', ' ');
                     <?php endif; ?>
                     </tbody>
                 </table>
+                <?php endif; ?>
             </div>
         </div>
     </section>
