@@ -218,7 +218,7 @@ Capitales espacées (toujours `text-transform: uppercase`, jamais tapées en maj
 | `h2` de bloc | 0.95rem (15,2 px), 400 | `0.06em` | `--muted` |
 | Libellé de section (`.section-label`) | 0.72rem (11,5 px), 400 | `0.08em` | `--muted` |
 | En-tête de tableau | 10.5 px, 400 | `0.06em` | `--muted` |
-| Libellé de KPI | 10.5 px, 400 | `0.08em` | `--faint` |
+| Libellé de KPI | 10.5 px, 400 | `0.08em` | `--muted` (lisible : `--faint` ≈ 2,1:1 sur blanc, audit UX A-54) |
 | Libellé de groupe du rail | 10 px, 400 | `0.14em` | `--faint` |
 | Nom du module dans le rail | 10 px, 400 | `0.2em` | `--accent` |
 

@@ -180,5 +180,25 @@ $check(str_contains($ne, 'Kod zmieni się z') && !str_contains($ne, 'można edyt
 $check(str_contains($src('App/Views/client/complaint/document/shipping_documents_overview.view.php'), '<h3>Dokumenty zwrotów</h3>') && str_contains($src('App/Views/client/client/new.view.php'), 'nowy klient</h3>'),
     'A-34 : titres propres (Dokumenty zwrotów, nouveau client)');
 
+// --- Commandes et rédaction des messages.
+$nw = $src('App/Views/client/order/new.view.php');
+$check(str_contains($nw, '<?php if ($wizard): ?>') && str_contains($nw, 'name="expected_shipping_date" value="<?= htmlspecialchars($wDate) ?>"') && str_contains($nw, '/client-orders/new?')
+    && str_contains($src('App/Views/client/order/wizard_start.view.php'), "\$_GET['note']"), 'A-20 : étape 2 de l\'assistant = récapitulatif en lecture + « Zmień » (valeurs reprises à l\'étape 1)');
+$ov = $src('App/Views/client/order/overview.view.php');
+$check(substr_count($ov, 'Proforma nieaktualna') === 1 && str_contains($ov, '<summary>Co oznaczają oznaczenia ?</summary>') && !str_contains($ov, '<strong>Uwaga — zamówienia gratisowe</strong>'),
+    'A-23 / A-24 : « nieaktualna » une fois, légendes repliées et en info-bulle');
+$check(str_contains($ov, 'at-pick-bar') && str_contains($ov, 'data-pick-count') && !str_contains($ov, 'Lista kompletacyjna [PDF]') && !str_contains($ov, 'btn btn-outline-info btn-sm" href="<?= ROOT ?>/archive')
+    && str_contains($ov, 'width:44px;height:44px') && str_contains($ov, '.at-pay-switch{min-height:44px}'), 'A-39 / A-49 : archives dans « ⋯ », liste de picking au-dessus du tableau, cibles de 44 px');
+$check(str_contains($src('App/Views/client/order/edit.view.php'), '<?php if (empty($timeline)): ?>'), 'A-25 : carte « Status » seulement sans frise');
+$cp = $src('App/Views/communication/compose.view.php');
+$check(!str_contains($cp, 'alert alert-info border') && str_contains($cp, 'Dokument nie istnieje') && str_contains($cp, 'd-flex flex-wrap gap-2'), 'A-30 / A-40 : mention du PDF une fois, état vide, boutons qui passent à la ligne');
+
+// --- A-51 : page fournisseur — erreur dite sous le champ ; A-54 : libellés de tuiles lisibles.
+$of = $src('App/Views/offer/supplier.twig');
+$check(substr_count($of, 'aria-invalid="true"') >= 6 && str_contains($of, '{{ t.invalid }}') && str_contains($src('App/Controllers/Web/Supply/OfferController.php'), "'error_fields'")
+    && !str_contains($src('App/Controllers/Web/Supply/OfferController.php'), 'na czerwono') && str_contains($src('App/Services/Workshop/Supply/BuyService.php'), "array_column(\$v->errors(), 'field')"),
+    'A-51 : champ fautif marqué (aria-invalid, texte sous le champ), message sans « en rouge »');
+$check(str_contains($src('public/assets/css/ds.css'), '.at-tile-label { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }'), 'A-54 : libellé de tuile en --muted');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
