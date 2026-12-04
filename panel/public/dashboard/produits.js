@@ -9,10 +9,13 @@
  *     le régler (le magasin ou le réseau) ;
  *   - PÉRIODES : les gammes du réseau (toute l'année, chaque année du … au …), celles en cours, combien de produits du
  *     magasin chacune ouvre, leur PDF ;
- *   - STOCK : le stock des produits finis, le comptage (le nombre compté, confirmé), les mouvements et leur export ;
- *   - PERTES : ce qui a été jeté sur une période, par catégorie, et pourquoi ; les deux PDF de TF Buddy.
+ *   - STOCK : le stock des produits finis, le comptage (le nombre compté, confirmé, jusqu'à quatre décimales), les
+ *     mouvements (filtres du panel, pages suivantes, détail d'un mouvement) et leur export ;
+ *   - PERTES : ce qui a été jeté sur une période, par catégorie, et pourquoi ; les deux PDF de TF Buddy ; « Déclarer une
+ *     perte » (04/12/2026, audit de la reprise : la ligne du rebut du registre de production de TF Buddy).
+ * Une écriture restée sans réponse de TF Buddy est dite « issue incertaine, relisez » et n'est jamais renvoyée d'ici.
  * Tout se lit et s'écrit dans TF Buddy (panel/src/produits_tfb.php : GET /dashboard/produits/…, POST
- * /dashboard/produits/{prix|portion|stock}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js). Mise en
+ * /dashboard/produits/{prix|portion|stock|perte}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js). Mise en
  * page de la Caisse (caisse.css, .cai-*), plus produits.css (.pdt-*). Sobre : la couleur du texte dit l'état.
  *
  * `window.DashProduits.racine(shop, {apiBase, onglet, onOnglet, intention})` rend l'élément du module, gardé d'un rendu
@@ -35,15 +38,18 @@
   const ICO_X = 'M18 6L6 18M6 6l12 12';
   const ONGLETS = [['developpement', 'Développement'], ['tarifs', 'Tarifs'], ['caisse', 'En caisse'], ['periodes', 'Périodes'], ['stock', 'Stock'], ['pertes', 'Pertes']];
   const MIENS = ONGLETS.slice(1).map(x => x[0]);
-  const LANGUES = [['fr', 'FR'], ['nl', 'NL'], ['en', 'EN']];
+  const LANGUES = [['fr', 'FR'], ['nl', 'NL'], ['en', 'EN'], ['it', 'IT'], ['pl', 'PL']];
+  /** Le nombre compté (StockService : jusqu'à quatre décimales) et une quantité jetée (au-dessus de 0). */
+  const QTE = /^\d{1,8}(?:[.,]\d{1,4})?$/;
   const cleUnique = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g, '');
   const premierDuMois = j => j.slice(0, 8) + '01';
   const moisAvant = j => { const d = new Date(j.slice(0, 7) + '-15T12:00:00'); d.setMonth(d.getMonth() - 1); const a = ymd(d).slice(0, 7); const f = new Date(+a.slice(0, 4), +a.slice(5, 7), 0); return [a + '-01', ymd(f)]; };
   const joursAvant = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() - n); return ymd(d); };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'tarifs', onOnglet: null, D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null, lang: 'fr',
-    t: { q: '', cat: '', filtre: 'tous', edit: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours' },
-    s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: null, au: null, sens: 'all', type: '' }, w: { du: null, au: null, filtre: 'tous' } };
+    t: { q: '', cat: '', filtre: 'tous', edit: null, date: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [] },
+    s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: null, au: null, sens: 'all', type: '', mq: '', raison: '', produit: null, produitNom: '', pile: [], curseur: '', ouvert: null },
+    w: { du: null, au: null, filtre: 'tous', decl: null } };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -58,35 +64,50 @@
       .finally(() => { delete st.lit[cle]; rendre(); });
   }
   const R = {
-    tarifs: f => lire('tarifs', '/dashboard/produits/tarifs', null, f),
+    tarifs: f => lire('tarifs', '/dashboard/produits/tarifs', st.t.date ? { date: st.t.date } : null, f),
     cout: (id, f) => lire('cout|' + id, '/dashboard/produits/cout', { id }, f),
     caisse: f => lire('caisse', '/dashboard/produits/caisse', null, f),
     detail: (id, f) => lire('dg|' + id, '/dashboard/produits/caisse-detail', { id }, f),
     periodes: f => lire('periodes', '/dashboard/produits/periodes', null, f),
     stock: f => lire('stock', '/dashboard/produits/stock', null, f),
-    mouvements: f => lire('mv|' + st.s.du + '|' + st.s.au + '|' + st.s.sens + '|' + st.s.type, '/dashboard/produits/mouvements', { du: st.s.du, au: st.s.au, sens: st.s.sens, type: st.s.type }, f),
+    mouvements: f => lire(cleMv(), '/dashboard/produits/mouvements', Object.assign(filtresMv(), st.s.curseur ? { curseur: st.s.curseur } : {}), f),
     pertes: f => lire('pertes|' + st.w.du + '|' + st.w.au, '/dashboard/produits/pertes', { du: st.w.du, au: st.w.au }, f),
+    perteProduits: f => lire('perteProduits', '/dashboard/produits/perte-produits', null, f),
   };
+  // Les filtres des mouvements (movements.twig : q, type, raison, sens, produit) : les mêmes pour l'écran et le CSV.
+  function filtresMv() {
+    const F = { du: st.s.du, au: st.s.au, sens: st.s.sens };
+    if (st.s.type) { F.type = st.s.type; }
+    if (st.s.raison) { F.raison = st.s.raison; }
+    if (st.s.mq) { F.q = st.s.mq; }
+    if (st.s.produit) { F.produit = st.s.produit; }
+    return F;
+  }
+  const cleMv = () => 'mv|' + JSON.stringify(filtresMv()) + '|' + st.s.curseur;
   function charger(force) {
     const o = st.onglet;
     if (o === 'tarifs') { return R.tarifs(force); }
     if (o === 'caisse') { return Promise.all([R.caisse(force), st.c.ouvert ? R.detail(st.c.ouvert, force) : null]); }
     if (o === 'periodes') { return R.periodes(force); }
     if (o === 'stock') { return st.s.vue === 'mouvements' ? R.mouvements(force) : R.stock(force); }
-    if (o === 'pertes') { return R.pertes(force); }
+    if (o === 'pertes') { return Promise.all([R.pertes(force), st.w.decl ? R.perteProduits(force) : null]); }
     return Promise.resolve();
   }
   function ecrire(action, corps, texte, apres) {
     st.busy = true; st.msg = null; rendre();
     return post(action, corps).then(d => { st.msg = { texte: typeof texte === 'function' ? texte(d) : texte }; if (apres) { apres(d); } })
-      .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.relire) { st.D = {}; charger(true); } })
+      // Sans réponse de TF Buddy : l'issue est incertaine, rien n'est renvoyé ; le formulaire se ferme et la page se relit.
+      .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.incertain) { st.s.edit = null; st.w.decl = null; } if (e.corps && e.corps.relire) { st.D = {}; charger(true); } })
       .finally(() => { st.busy = false; rendre(); });
   }
   // Les documents s'ouvrent dans l'aperçu commun (doc.js) : composés au gabarit des documents, l'original TF Buddy à côté ;
   // les mouvements de stock se téléchargent en CSV.
   const doc = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/produits/document?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm)).toString(), entetes: tfb,
-    titre: { tarifs: 'Liste des prix', periode: 'Période de vente', mouvements: 'Mouvements de stock', pertes: 'Pertes', 'pertes-detail': 'Pertes, le détail' }[prm.type] || 'Document',
-    original: true, err: m => { st.msg = { err: m }; rendre(); } });
+    titre: { tarifs: 'Liste des prix', periode: 'Période de vente', periodes: 'Périodes de vente', mouvements: 'Mouvements de stock', pertes: 'Pertes', 'pertes-detail': 'Pertes, le détail',
+      allergenes: 'Allergènes', fiche: 'Fiche technique' }[prm.type] || 'Document',
+    // L'original de TF Buddy à côté, sauf là où il n'y a que lui (allergènes, fiche technique, liste en IT/PL ou sans date)
+    // ou que le composé (plusieurs périodes).
+    original: !(prm.type === 'periodes' || prm.type === 'allergenes' || prm.type === 'fiche' || (prm.type === 'tarifs' && (prm.sansdate || ['it', 'pl'].includes(prm.lang)))), err: m => { st.msg = { err: m }; rendre(); } });
 
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────────────────────── */
   const carte = h => `<section class="card table-card cai-carte"><div class="table-scroll">${h}</div></section>`;
@@ -142,13 +163,13 @@
   }
   function pageTarifs() {
     const [D, vide] = pret('tarifs', 'les tarifs');
-    const outils = recherche('pdt-tq', st.t.q, 'Produit ou catégorie');
+    const outils = `<input type="date" class="cai-date" data-champ="tdate" value="${esc(st.t.date || AUJ())}" aria-label="Prix au">` + recherche('pdt-tq', st.t.q, 'Produit ou catégorie');
     if (!D) { return tete(outils) + vide; }
     const S = D.resume, L = D.produits;
     const cats = [...new Set(L.map(p => p.categorie))];
     const outils2 = `<select class="input cai-sel" data-champ="tcat" aria-label="Catégorie"><option value="">Toutes les catégories</option>${cats.map(c => `<option${c === st.t.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` + outils;
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum du réseau</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes, arrondi aux 5 centimes, après un aperçu.`);
-    const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-sp"></span>PDF ${langues()}<button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix</button></div>`;
+    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}/${String(D.date).slice(0, 4)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum du réseau</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes, arrondi aux 5 centimes, après un aperçu.`);
+    const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix…</button><button type="button" class="btn btn--sm btn--ghost" data-act="allergenes-pdf">Allergènes</button></div>`;
     const q = norm(st.t.q);
     const V = L.filter(p => tGarde(p, st.t.filtre) && (!st.t.cat || p.categorie === st.t.cat) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
     let h = '', cat = null;
@@ -196,7 +217,7 @@
     if (!D) { return vide; }
     const ctl = D.controles.map(c => `<tr><td class="${c.ok ? 'cai-ok' : 'cai-ko'}">${c.ok ? 'oui' : 'non'}</td><td>${esc(c.texte)}</td><td class="cai-faible">${c.qui}</td></tr>`).join('');
     const por = D.portions.map(v => `${esc(v.nom)} ${v.prix != null ? fE(v.prix) : '—'}${v.pret ? '' : ' (pas prête)'}`).join(' · ');
-    const per = D.periodes.map(x => `<span class="${x.aujourdhui ? 'cai-ok' : 'cai-faible'}">${esc(x.nom)}</span>`).join(' · ');
+    const per = D.periodes.map(x => `<span class="${x.aujourdhui ? 'cai-ok' : 'cai-faible'}">${esc(x.nom)}${x.quand ? ` (${esc(x.quand)})` : ''}</span>`).join(' · ');
     const p = (st.D.caisse && st.D.caisse.produits || []).find(x => x.id === id) || { nom: D.nom };
     return `<table class="cai-mini"><thead><tr><th></th><th>Contrôle</th><th>Qui le règle</th></tr></thead><tbody>${ctl}</tbody></table>
       <div class="cai-fin cai-sous"><span class="cai-aide">Prix : ${por || '—'} · Stock : ${D.stock.compte ? fQ(D.stock.q) : 'jamais compté'} · Périodes : ${per || 'aucune'}</span>
@@ -211,8 +232,9 @@
     const S = D.resume;
     const V = D.periodes.filter(p => st.p.filtre === 'toutes' || p.enCours);
     const res = resume(`<b>${S.enCours} ${pl(S.enCours, 'période en cours', 'périodes en cours')}</b> sur ${S.n}. Une période dit quand un produit se vend : toute l’année, chaque année à la même saison, ou une fois. Elles se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.`);
-    const filtres = `<div class="pdt-filtres">${seg('pfiltre', [['encours', 'En cours ' + S.enCours], ['toutes', 'Toutes ' + S.n]], st.p.filtre)}<span class="cai-sp"></span></div>`;
-    const lignes = V.map(p => `<tr><td>${esc(p.nom)}${p.description ? `<span class="sub">${esc(p.description)}</span>` : ''}</td><td>${quand(p)}</td>
+    const n = st.p.coches.length;
+    const filtres = `<div class="pdt-filtres">${seg('pfiltre', [['encours', 'En cours ' + S.enCours], ['toutes', 'Toutes ' + S.n]], st.p.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="periodes-pdf"${n ? '' : ' disabled'}>PDF des périodes cochées${n ? ' (' + n + ')' : ''}</button></div>`;
+    const lignes = V.map(p => `<tr><td><label class="cai-case"><input type="checkbox" data-champ="pcoche" data-id="${p.id}"${st.p.coches.includes(p.id) ? ' checked' : ''} aria-label="Cocher ${esc(p.nom)}"></label> ${esc(p.nom)}${p.description ? `<span class="sub">${esc(p.description)}</span>` : ''}</td><td>${quand(p)}</td>
       <td>${!p.active ? '<span class="cai-faible">inactive</span>' : p.enCours ? '<span class="cai-ok">en cours</span>' : '<span class="cai-faible">pas aujourd’hui</span>'}</td>
       <td class="num">${p.produits == null ? '—' : p.produits}</td><td>${p.webshop ? 'oui' : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="periode-pdf" data-id="${p.id}">PDF</button></td></tr>`).join('') || `<tr><td colspan="6" class="cai-plus">Aucune période.</td></tr>`;
@@ -223,53 +245,88 @@
   function pageStock() {
     const vue = seg('svue', [['stock', 'Stock'], ['mouvements', 'Mouvements']], st.s.vue);
     if (st.s.vue === 'mouvements') { return pageMouvements(vue); }
-    const outils = vue + recherche('pdt-sq', st.s.q, 'Produit');
+    const outils = vue + recherche('pdt-sq', st.s.q, 'Produit ou #numéro');
     const [D, vide] = pret('stock', 'le stock des produits');
     if (!D) { return tete(outils) + vide; }
     const S = D.resume;
+    const nonSuivis = D.produits.filter(s => !s.suivi).length;
     const res = resume(`<b>${S.n} ${pl(S.n, 'produit suivi', 'produits suivis')}</b>${S.jamais ? ` · <span class="cai-att">${S.jamais} jamais ${pl(S.jamais, 'compté', 'comptés')} (pas vendables)</span>` : ''}${S.vides ? ` · <span class="cai-ko">${S.vides} sans stock disponible</span>` : ''}${S.reserves ? ` · ${S.reserves} avec des pièces réservées` : ''}. La production et les ventes le font bouger ; le comptage le remet au nombre compté.`);
-    const filtres = `<div class="pdt-filtres">${seg('sfiltre', [['tous', 'Tous ' + S.n], ['jamais', 'Jamais comptés ' + S.jamais], ['vides', 'Sans stock ' + S.vides]].filter(([k]) => k === 'tous' || k === st.s.filtre || (k === 'jamais' ? S.jamais : S.vides) > 0), st.s.filtre)}</div>`;
-    const q = norm(st.s.q);
-    const V = D.produits.filter(s => s.suivi && (st.s.filtre === 'tous' || (st.s.filtre === 'jamais' ? s.initialise === null : s.initialise !== null && (s.dispo || 0) <= 0)) && (!q || norm(s.nom).includes(q)));
+    const filtres = `<div class="pdt-filtres">${seg('sfiltre', [['tous', 'Suivis ' + S.n], ['jamais', 'Jamais comptés ' + S.jamais], ['vides', 'Sans stock ' + S.vides], ['nonsuivis', 'Non suivis ' + nonSuivis]]
+      .filter(([k]) => k === 'tous' || k === st.s.filtre || (k === 'jamais' ? S.jamais : k === 'vides' ? S.vides : nonSuivis) > 0), st.s.filtre)}</div>`;
+    // La recherche du panel (editor.twig) : un nom, ou « #123 » pour un produit précis.
+    const q = norm(st.s.q), num = /^#\d+$/.test(q) ? +q.slice(1) : null;
+    const V = D.produits.filter(s => (st.s.filtre === 'nonsuivis' ? !s.suivi : s.suivi && (st.s.filtre === 'tous' || (st.s.filtre === 'jamais' ? s.initialise === null : s.initialise !== null && (s.dispo || 0) <= 0)))
+      && (!q || (num !== null ? s.id === num : norm(s.nom).includes(q))));
     const lignes = V.map(s => {
       const e = st.s.edit && st.s.edit.id === s.id ? st.s.edit : null;
-      const compter = e ? `<span class="pdt-edit pdt-compte"><input class="input pdt-prix" id="pdt-compte" inputmode="numeric" value="${esc(e.val)}" aria-label="Nombre compté">
+      const compter = e ? `<span class="pdt-edit pdt-compte"><input class="input pdt-prix" id="pdt-compte" inputmode="decimal" value="${esc(e.val)}" aria-label="Nombre compté">
           <label class="cai-case"><input type="checkbox" data-champ="sconf"${e.conf ? ' checked' : ''}> c’est le nombre compté</label>
-          <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="compte-ok"${e.conf && /^\d{1,8}$/.test(String(e.val).trim()) && !st.busy && magasinConnecte() ? '' : ' disabled'}>Enregistrer</button><button type="button" class="linklike" data-act="compte-annuler">annuler</button></span>`
-        : s.piece ? `<button type="button" class="linklike" data-act="compter" data-id="${s.id}">compter</button>` : '<span class="cai-faible">au poids</span>';
+          <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="compte-ok"${e.conf && QTE.test(String(e.val).trim()) && !st.busy && magasinConnecte() ? '' : ' disabled'}>Enregistrer</button><button type="button" class="linklike" data-act="compte-annuler">annuler</button></span>`
+        : s.piece && s.suivi ? `<button type="button" class="linklike" data-act="compter" data-id="${s.id}">compter</button>` : `<span class="cai-faible">${s.suivi ? 'au poids' : 'non suivi'}</span>`;
       const fait = st.s.fait === s.id;
-      return `<tr><td>${esc(s.nom)}${fait ? '<span class="sub cai-ok">compté à l’instant</span>' : ''}</td><td class="num${fait ? ' cai-ok' : ''}">${s.initialise === null ? '<span class="cai-att">jamais compté</span>' : fQ(s.stock)}</td><td class="num">${s.reserve > 0 ? fQ(s.reserve) : '<span class="cai-faible">—</span>'}</td>
-        <td class="num ${s.initialise !== null && (s.dispo || 0) <= 0 ? 'cai-ko' : ''}">${s.initialise === null ? '—' : fQ(s.dispo)}</td><td>${s.initialise ? fD(s.initialise) : '<span class="cai-faible">—</span>'}</td><td class="cai-act">${compter}</td></tr>`;
+      return `<tr><td>${esc(s.nom)} <span class="cai-faible">#${s.id}</span>${fait ? '<span class="sub cai-ok">compté à l’instant</span>' : ''}</td><td class="num${fait ? ' cai-ok' : ''}">${s.initialise === null ? '<span class="cai-att">jamais compté</span>' : fQ(s.stock)}</td><td class="num">${s.reserve > 0 ? fQ(s.reserve) : '<span class="cai-faible">—</span>'}</td>
+        <td class="num ${s.initialise !== null && (s.dispo || 0) <= 0 ? 'cai-ko' : ''}">${s.initialise === null ? '—' : fQ(s.dispo)}</td><td>${s.initialise ? fD(s.initialise) : '<span class="cai-faible">—</span>'}</td>
+        <td class="cai-act">${compter}${e ? '' : ` <button type="button" class="linklike cai-faible" data-act="vers-mv" data-id="${s.id}">mouvements</button>`}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Aucun produit ne correspond.</td></tr>`;
     return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">En stock</th><th class="num">Réservé</th><th class="num">Disponible</th><th>1er comptage</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
-      + `<p class="cai-aide">Compter : le nombre de pièces sur place, pas un ajout. Si une vente ou une production a fait bouger le stock entre-temps, TF Buddy refuse et la liste se relit.</p>${sansMagasin('compter le stock')}`;
+      + `<p class="cai-aide">Compter : le nombre sur place, pas un ajout (une pièce entamée : 12,25). Si une vente ou une production a fait bouger le stock entre-temps, TF Buddy refuse et la liste se relit.</p>${sansMagasin('compter le stock')}`;
   }
   const MV_TYPES = [['', 'Tous les types'], ['PRODUCTION', 'Production'], ['SALE', 'Ventes'], ['WASTE', 'Pertes'], ['RETURN', 'Retours'], ['ADJUSTMENT', 'Comptages']];
   function pageMouvements(vue) {
-    const outils = vue + `<input type="date" class="cai-date" data-champ="sdu" value="${esc(st.s.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="sau" value="${esc(st.s.au)}" max="${AUJ()}" aria-label="Au">`;
-    const [D, vide] = pret('mv|' + st.s.du + '|' + st.s.au + '|' + st.s.sens + '|' + st.s.type, 'les mouvements de stock');
+    const outils = vue + `<input type="date" class="cai-date" data-champ="sdu" value="${esc(st.s.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="sau" value="${esc(st.s.au)}" max="${AUJ()}" aria-label="Au">`
+      + `<input class="input cai-q" type="search" id="pdt-mq" placeholder="Produit ou #numéro, Entrée" value="${esc(st.s.mqTape != null ? st.s.mqTape : st.s.mq)}" aria-label="Chercher un produit">`;
+    const [D, vide] = pret(cleMv(), 'les mouvements de stock');
     if (!D) { return tete(outils) + vide; }
     const S = D.resume;
-    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : ${S.recus != null ? `<b>${fQ(S.recus)} entrés</b>` : ''}${S.vendus != null ? ` · ${fQ(S.vendus)} vendus` : ''}${S.jetes != null ? ` · <span class="${S.jetes ? 'cai-ko' : ''}">${fQ(S.jetes)} jetés</span>` : ''}${S.comptages != null ? ` · ${S.comptages} ${pl(S.comptages, 'comptage', 'comptages')}` : ''}.`);
-    const filtres = `<div class="pdt-filtres">${seg('ssens', [['all', 'Tous'], ['in', 'Entrées'], ['out', 'Sorties']], st.s.sens)}<select class="input cai-sel" data-champ="stype" aria-label="Type">${MV_TYPES.map(([k, l]) => `<option value="${k}"${k === st.s.type ? ' selected' : ''}>${l}</option>`).join('')}</select><span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="mv-csv">Exporter (CSV)</button></div>`;
-    const lignes = D.mouvements.map(m => `<tr><td>${fD(m.quand)} ${esc(String(m.quand).slice(11, 16))}</td><td>${esc(m.produit)}</td><td>${esc(m.type)}${m.raison ? `<span class="sub">${esc(m.raison)}</span>` : ''}</td>
-      <td class="num ${m.q < 0 ? 'cai-ko' : 'cai-ok'}">${m.q > 0 ? '+' : ''}${fQ(m.q)}</td><td class="num cai-faible">${m.avant != null ? fQ(m.avant) + ' → ' + fQ(m.apres) : '—'}</td><td>${m.qui ? esc(m.qui) : '<span class="cai-faible">—</span>'}</td></tr>`).join('')
-      || `<tr><td colspan="6" class="cai-plus">Aucun mouvement sur cette période.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Quand</th><th>Produit</th><th>Mouvement</th><th class="num">Quantité</th><th class="num">Stock</th><th>Qui</th></tr></thead><tbody>${lignes}</tbody></table>`)
-      + (D.suite ? '<p class="cai-aide">La liste continue : resserrez la période pour voir le reste.</p>' : '');
+    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : ${S.recus != null ? `<b>${fQ(S.recus)} entrés</b>` : ''}${S.vendus != null ? ` · ${fQ(S.vendus)} vendus` : ''}${S.jetes != null ? ` · <span class="${S.jetes ? 'cai-ko' : ''}">${fQ(S.jetes)} jetés</span>` : ''}${S.comptages != null ? ` · ${S.comptages} ${pl(S.comptages, 'comptage', 'comptages')}` : ''}${S.incomplets ? ` · <span class="cai-ko">${S.incomplets} ${pl(S.incomplets, 'mouvement incomplet', 'mouvements incomplets')} (stock avant et après non relevé)</span>` : ''}.`);
+    const raisons = Object.entries(D.raisons || {});
+    const filtres = `<div class="pdt-filtres">${seg('ssens', [['all', 'Tous'], ['in', 'Entrées'], ['out', 'Sorties']], st.s.sens)}<select class="input cai-sel" data-champ="stype" aria-label="Type">${MV_TYPES.map(([k, l]) => `<option value="${k}"${k === st.s.type ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+      + `<select class="input cai-sel" data-champ="sraison" aria-label="Raison"><option value="">Toutes les raisons</option>${raisons.map(([k, l]) => `<option value="${esc(k)}"${k === st.s.raison ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+      + (st.s.produit ? `<span class="cai-aide">${esc(st.s.produitNom || '#' + st.s.produit)} <button type="button" class="linklike" data-act="mv-tous">tous les produits</button></span>` : '')
+      + `<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="mv-csv">Exporter (CSV)</button></div>`;
+    const lignes = D.mouvements.map(m => {
+      const o = st.s.ouvert === m.id;
+      const det = o ? `<tr class="cai-det"><td colspan="7"><span class="cai-aide">${[m.code ? 'Produit #' + esc(m.code) : '', 'Origine : ' + esc(m.source || '—'), 'Document : ' + esc(m.document || '—'), 'Par : ' + esc(m.qui || 'automatique'), 'Commentaire : ' + esc(m.commentaire || '—')].filter(Boolean).join(' · ')}</span></td></tr>` : '';
+      return `<tr class="${o ? 'cai-ouv' : ''}"><td>${fD(m.quand)} ${esc(String(m.quand).slice(11, 16))}</td><td>${esc(m.produit)}</td><td>${esc(m.raison || m.type || '—')}${m.raison && m.type && m.type !== m.raison ? `<span class="sub">${esc(m.type)}</span>` : ''}</td>
+        <td class="num ${m.sens === 'out' ? 'cai-ko' : m.sens === 'in' ? 'cai-ok' : ''}">${m.sens === 'in' ? '+' : m.sens === 'out' ? '−' : ''}${fQ(Math.abs(m.q))}${m.historique ? '<span class="sub cai-faible">entrée historique</span>' : ''}</td>
+        <td class="num cai-faible">${m.avant != null ? fQ(m.avant) + ' → ' + fQ(m.apres) : '—'}</td><td>${m.qui ? esc(m.qui) : '<span class="cai-faible">—</span>'}</td>
+        <td class="cai-act"><button type="button" class="linklike" data-act="mv-det" data-v="${esc(m.id)}">${o ? 'fermer' : 'détail'}</button></td></tr>${det}`;
+    }).join('') || `<tr><td colspan="7" class="cai-plus">Aucun mouvement ne correspond.</td></tr>`;
+    const pages = st.s.pile.length || D.suite ? `<div class="cai-fin">${st.s.pile.length ? '<button type="button" class="btn btn--sm btn--ghost" data-act="mv-prec">‹ Précédents</button>' : ''}<span class="cai-sp"></span>${D.suite ? `<button type="button" class="btn btn--sm" data-act="mv-suiv" data-v="${esc(D.suite)}">Suivants ›</button>` : ''}</div>` : '';
+    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Quand</th><th>Produit</th><th>Mouvement</th><th class="num">Quantité</th><th class="num">Stock</th><th>Qui</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pages;
   }
+  /** Relire les mouvements depuis la première page (un filtre a changé). */
+  function mvDuDebut() { st.s.pile = []; st.s.curseur = ''; st.s.ouvert = null; rendre(); R.mouvements(); }
 
   /* ── Pertes ─────────────────────────────────────────────────────────────────────────────────────────────────── */
   const pctCls = p => p > 5 ? 'cai-ko' : p > 2 ? 'cai-att' : '';
+  /** « Déclarer une perte » : la ligne du rebut du registre de production de TF Buddy, pour aujourd'hui. */
+  function declaration() {
+    const d = st.w.decl;
+    if (!d) { return ''; }
+    const [P, vide] = pret('perteProduits', 'les produits du jour');
+    if (!P) { return `<section class="card cai-carte pdt-decl">${vide}</section>`; }
+    if (!P.possible) { return `<section class="card cai-carte pdt-decl"><p class="cai-aide">Pas de perte à déclarer : ${esc(P.pourquoi || 'TF Buddy ne l’ouvre pas')}. <button type="button" class="linklike" data-act="decl-annuler">fermer</button></p></section>`; }
+    const p = P.produits.find(x => x.id === +d.id);
+    const pret2 = p && QTE.test(String(d.q).trim()) && +String(d.q).replace(',', '.') > 0 && d.raison && (d.raison !== 'other_waste' || String(d.com).trim()) && magasinConnecte() && !st.busy;
+    return `<section class="card cai-carte pdt-decl"><div class="pdt-filtres"><b>Déclarer une perte</b><span class="cai-faible">aujourd’hui, ${fD(P.date)}</span></div><div class="pdt-filtres">
+      <select class="input cai-sel" data-champ="dprod" aria-label="Produit"><option value="">Produit…</option>${P.produits.map(x => `<option value="${x.id}"${x.id === +d.id ? ' selected' : ''}>${esc(x.nom)} · en stock ${fQ(x.stock)}</option>`).join('')}</select>
+      <input class="input pdt-prix" id="pdt-dq" inputmode="decimal" value="${esc(d.q)}" placeholder="Quantité" aria-label="Quantité jetée">
+      <select class="input cai-sel" data-champ="draison" aria-label="Raison"><option value="">Raison…</option>${Object.entries(P.raisons).map(([k, l]) => `<option value="${k}"${k === d.raison ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <input class="input cai-q" id="pdt-dcom" value="${esc(d.com)}" placeholder="${d.raison === 'other_waste' ? 'Pourquoi (obligatoire)' : 'Commentaire (facultatif)'}" aria-label="Commentaire">
+      <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="decl-ok"${pret2 ? '' : ' disabled'}>Enregistrer</button><button type="button" class="linklike" data-act="decl-annuler">annuler</button></div>
+      <p class="cai-aide">La perte sort du stock dans TF Buddy, au nom de la personne connectée ; le stock lu à l’instant fait foi.${p && p.stock != null ? ` En stock : ${fQ(p.stock)}.` : ''}</p>${sansMagasin('déclarer une perte')}</section>`;
+  }
   function pagePertes() {
-    const outils = `${seg('wper', [['mois', 'Ce mois'], ['avant', 'Mois dernier'], ['7', '7 jours']], wPer())}<input type="date" class="cai-date" data-champ="wdu" value="${esc(st.w.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="wau" value="${esc(st.w.au)}" max="${AUJ()}" aria-label="Au">`;
+    const outils = `${seg('wper', [['jour', 'Aujourd’hui'], ['7', '7 jours'], ['mois', 'Ce mois'], ['avant', 'Mois dernier']], wPer())}<input type="date" class="cai-date" data-champ="wdu" value="${esc(st.w.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="wau" value="${esc(st.w.au)}" max="${AUJ()}" aria-label="Au">`
+      + (st.w.decl ? '' : '<button type="button" class="btn btn--sm btn--primary" data-act="declarer">Déclarer une perte</button>');
     const [D, vide] = pret('pertes|' + st.w.du + '|' + st.w.au, 'les pertes');
-    if (!D) { return tete(outils) + vide; }
+    if (!D) { return tete(outils) + declaration() + vide; }
     const S = D.resume;
-    if (!D.categories.length) { return tete(outils) + resume(`Aucune perte déclarée du ${fD(D.du)} au ${fD(D.au)}.`); }
+    if (!D.categories.length) { return tete(outils) + declaration() + resume(`Aucune perte déclarée du ${fD(D.du)} au ${fD(D.au)}.`); }
     const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : <b>${fQ(S.jetes)} ${pl(S.jetes, 'produit jeté', 'produits jetés')}</b>, <span class="cai-ko">${fE(S.valeur)} de ventes perdues (HT)</span>${S.pctCa != null ? `, ${nf(S.pctCa, 1)} % du chiffre d’affaires` : ''} · coût des recettes ${fE(S.cout)}${S.raison ? ` · raison la plus fréquente : ${esc(S.raison)}` : ''}.`);
-    const filtres = `<div class="pdt-filtres">${seg('wfiltre', [['tous', 'Tous'], ['5', 'Plus de 5 % jetés'], ['2', '2 à 5 %']], st.w.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes">Synthèse PDF</button><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes-detail">Détail PDF</button></div>`;
-    const garde = p => st.w.filtre === '5' ? p.pct > 5 : st.w.filtre === '2' ? p.pct > 2 && p.pct <= 5 : true;
+    const filtres = `<div class="pdt-filtres">${seg('wfiltre', [['tous', 'Tous'], ['5', 'Plus de 5 % jetés'], ['2', '2 à 5 %'], ['0', '0 à 2 %']], st.w.filtre)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes">Synthèse PDF</button><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes-detail">Détail PDF</button></div>`;
+    const garde = p => st.w.filtre === '5' ? p.pct > 5 : st.w.filtre === '2' ? p.pct > 2 && p.pct <= 5 : st.w.filtre === '0' ? p.pct != null && p.pct <= 2 : true;
     let h = '';
     D.categories.forEach(c => {
       const P = c.produits.filter(garde);
@@ -277,11 +334,12 @@
       h += `<tr class="pdt-cat"><td>${esc(c.nom)}</td><td class="num">${fQ(c.jetes)}</td><td></td><td></td><td class="num">${fE(c.valeur)}</td><td class="num">${fE(c.cout)}</td><td></td></tr>`;
       h += P.map(p => `<tr><td>${esc(p.nom)}</td><td class="num">${fQ(p.jetes)}</td><td class="num">${fQ(p.vendus)}</td><td class="num ${pctCls(p.pct)}">${fP(p.pct)}</td><td class="num">${fE(p.valeur)}</td><td class="num">${p.cout ? fE(p.cout) : '<span class="cai-faible">—</span>'}</td><td>${p.raison ? esc(p.raison) : '—'}</td></tr>`).join('');
     });
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">Jetés</th><th class="num">Vendus</th><th class="num">Jetés / vendus</th><th class="num">Ventes perdues HT</th><th class="num">Coût recette</th><th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
-      + '<p class="cai-aide">Une perte se déclare à la production (Production) ou à la caisse ; cette page la lit.</p>';
+    return tete(outils) + declaration() + res + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">Jetés</th><th class="num">Vendus</th><th class="num">Jetés / vendus</th><th class="num">Ventes perdues HT</th><th class="num">Coût recette</th><th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
+      + '<p class="cai-aide">Une perte se déclare ici, ou le soir à la Clôture de la Production ; les retours physiques et la caisse en déclarent aussi.</p>';
   }
   function wPer() {
     const a = AUJ(), [md, mf] = moisAvant(a);
+    if (st.w.du === a && st.w.au === a) { return 'jour'; }
     if (st.w.du === premierDuMois(a) && st.w.au === a) { return 'mois'; }
     if (st.w.du === md && st.w.au === mf) { return 'avant'; }
     if (st.w.du === joursAvant(a, 6) && st.w.au === a) { return '7'; }
@@ -289,8 +347,22 @@
   }
 
   /* ── La fenêtre du coût ─────────────────────────────────────────────────────────────────────────────────────── */
+  /** La liste des prix (manage.twig, priceListCategoryForm) : magasin ou entreprises, la langue, le jour ou la liste
+   *  générale, les catégories. FR, NL, EN au jour : composée au gabarit (l'original à côté) ; IT, PL ou sans date : l'original. */
+  function fenPdf() {
+    const m = st.mo, D = st.D.tarifs;
+    const cats = D ? [...new Map(D.produits.map(p => [p.idCat, p.categorie])).entries()] : [];
+    const coche = id => !m.cats || m.cats.includes(id);
+    return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Liste des prix"><div class="cai-fen-tete"><h3>Liste des prix</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>
+      <div class="pdt-filtres">${seg('pdf-public', [['shop', 'Magasin (TTC)'], ['b2b', 'Entreprises (HT et TTC)']], m.public)}</div>
+      <div class="pdt-filtres">${langues()}<span class="cai-sp"></span><label class="cai-case"><input type="checkbox" data-champ="pdf-sansdate"${m.sansdate ? ' checked' : ''}> liste générale, sans date</label></div>
+      <p class="cai-aide">${m.sansdate ? 'Tous les produits, quelle que soit leur période.' : `Les produits en vente le ${fD((D && D.date) || AUJ())}.`}${m.sansdate || ['it', 'pl'].includes(st.lang) ? ' Le PDF est celui de TF Buddy.' : ''}</p>
+      <div class="pdt-cats">${cats.map(([id, nom]) => `<label class="cai-case"><input type="checkbox" data-champ="pdf-cat" data-id="${id}"${coche(id) ? ' checked' : ''}> ${esc(nom)}</label>`).join('')}</div>
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary" data-act="pdf-ouvrir"${m.cats && !m.cats.length ? ' disabled' : ''}>Ouvrir</button></div></div></div>`;
+  }
   function fenCourante() {
     const m = st.mo;
+    if (m && m.type === 'pdf') { return fenPdf(); }
     if (!m || m.type !== 'cout') { return ''; }
     const D = st.D['cout|' + m.id];
     const ligne = e => `<tr><td style="padding-left:${12 + e.niveau * 16}px">${esc(e.nom)}</td><td class="num">${e.q != null ? fQ(e.q) + (e.unite ? ' ' + esc(e.unite) : '') : '—'}</td><td class="num">${e.cout != null ? fE(e.cout) : '—'}</td><td class="${e.prix === 'manquant' ? 'cai-ko' : 'cai-faible'}">${e.prix || ''}</td></tr>`;
@@ -299,7 +371,7 @@
         ${D.emballage.length ? `<table class="cai-mini"><thead><tr><th>Emballage</th><th class="num">Quantité</th><th class="num">Coût TTC</th><th>Prix</th></tr></thead><tbody>${D.emballage.map(ligne).join('')}</tbody></table>` : ''}
         <p class="cai-aide">Un prix « manquant » compte à zéro : le coût est alors trop bas. Les tarifs des matières se règlent dans Achats › Matières.</p>`;
     return `<div class="confirm cai-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Coût"><div class="cai-fen-tete"><h3>Coût · ${esc(m.nom)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${corps}
-      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fermer">Fermer</button></div></div></div>`;
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fiche-pdf" data-id="${m.id}">Fiche technique</button><button type="button" class="btn btn--ghost" data-act="fermer">Fermer</button></div></div></div>`;
   }
 
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -320,7 +392,7 @@
   function allerOnglet(o) {
     if (o === 'developpement') { if (st.onOnglet) { st.onOnglet(o); } return; }
     if (!MIENS.includes(o)) { return; }
-    st.onglet = o; st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null;
+    st.onglet = o; st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null; st.w.decl = null;
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
@@ -343,8 +415,16 @@
   function enregistrerCompte() {
     const e = st.s.edit, D = st.D.stock; if (!e || !D) { return; }
     const s = D.produits.find(x => x.id === e.id); if (!s) { return; }
-    ecrire('stock', { id: s.id, compte: String(e.val).trim(), confirme: 1, cle: e.cle, attendu: s.stock == null ? 0 : s.stock, attenduInit: s.initialise, attenduMouvement: s.mouvement },
+    ecrire('stock', { id: s.id, compte: String(e.val).trim().replace(',', '.'), confirme: 1, cle: e.cle, attendu: s.stock == null ? 0 : s.stock, attenduInit: s.initialise, attenduMouvement: s.mouvement },
       d => `Stock de ${d.nom} : ${fQ(d.stock)} (avant ${d.avant == null ? 'jamais compté' : fQ(d.avant)}).`, () => { st.s.fait = s.id; st.s.edit = null; delete st.D.caisse; R.stock(true); });
+  }
+
+  /** Déclarer une perte : le produit, la quantité, la raison ; une clé d'opération (jamais renvoyée en aveugle). */
+  function enregistrerPerte() {
+    const d = st.w.decl; if (!d) { return; }
+    ecrire('perte', { id: +d.id, quantite: String(d.q).trim().replace(',', '.'), raison: d.raison, commentaire: String(d.com || '').trim(), cle: d.cle },
+      x => `Perte enregistrée dans TF Buddy : ${fQ(x.quantite)} × ${x.nom} (${x.raison}).`,
+      () => { st.w.decl = null; Object.keys(st.D).filter(k => k.startsWith('pertes|') || k === 'perteProduits' || k === 'stock' || k.startsWith('mv|')).forEach(k => delete st.D[k]); R.pertes(true); });
   }
 
   /* ── Les gestes ─────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -370,7 +450,15 @@
       case 'prix-ok': apercuPrix(); break;
       case 'prix-confirmer': enregistrerPrix(); break;
       case 'cout': { const p = (st.D.tarifs.produits || []).find(x => x.id === id); st.mo = { type: 'cout', id, nom: p ? p.nom : '' }; rendre(); R.cout(id); break; }
-      case 'tarifs-pdf': doc({ type: 'tarifs', lang: st.lang, date: (st.D.tarifs && st.D.tarifs.date) || AUJ(), categories: st.t.cat && st.D.tarifs ? String((st.D.tarifs.produits.find(p => p.categorie === st.t.cat) || {}).idCat || '') : '' }); break;
+      // La liste des prix : un formulaire (public, langue, date, catégories), comme le panel ; avant le 04/12/2026 le PDF ne
+      // partait qu'au magasin et pour une catégorie au plus (erreur 4 de l'audit).
+      case 'tarifs-pdf': { const p = st.t.cat && st.D.tarifs ? (st.D.tarifs.produits.find(x => x.categorie === st.t.cat) || {}).idCat : null; st.mo = { type: 'pdf', public: 'shop', sansdate: false, cats: p ? [p] : null }; rendre(); break; }
+      case 'pdf-public': st.mo.public = v; rendre(); break;
+      case 'pdf-ouvrir': { const m = st.mo, D = st.D.tarifs; const toutes = !m.cats || (D && new Set(D.produits.map(x => x.idCat)).size === m.cats.length);
+        st.mo = null; rendre();
+        doc(Object.assign({ type: 'tarifs', lang: st.lang, public: m.public, categories: toutes ? '' : m.cats.join(',') }, m.sansdate ? { sansdate: 1 } : { date: (D && D.date) || AUJ() })); break; }
+      case 'allergenes-pdf': doc({ type: 'allergenes' }); break;
+      case 'fiche-pdf': doc({ type: 'fiche', id }); break;
       case 'pourquoi': st.c.filtre = 'tous'; st.c.ouvert = id; st.c.q = ''; allerOnglet('caisse'); R.detail(id); break;
       // En caisse.
       case 'cfiltre': st.c.filtre = v; rendre(); break;
@@ -380,6 +468,7 @@
       // Périodes.
       case 'pfiltre': st.p.filtre = v; rendre(); break;
       case 'periode-pdf': doc({ type: 'periode', id }); break;
+      case 'periodes-pdf': if (st.p.coches.length) { doc({ type: 'periodes', ids: st.p.coches.join(',') }); } break;
       // Stock.
       case 'svue': st.s.vue = v; st.s.edit = null; rendre(); charger(false); break;
       case 'sfiltre': st.s.filtre = v; rendre(); break;
@@ -387,35 +476,57 @@
         const i = st.el.querySelector('#pdt-compte'); if (i) { i.focus(); i.select(); } break; }
       case 'compte-annuler': st.s.edit = null; rendre(); break;
       case 'compte-ok': enregistrerCompte(); break;
-      case 'ssens': st.s.sens = v; rendre(); R.mouvements(); break;
-      case 'mv-csv': doc({ type: 'mouvements', du: st.s.du, au: st.s.au }); break;
+      case 'ssens': st.s.sens = v; mvDuDebut(); break;
+      case 'mv-csv': doc(Object.assign({ type: 'mouvements' }, filtresMv())); break;
+      case 'mv-det': st.s.ouvert = st.s.ouvert === v ? null : v; rendre(); break;
+      case 'mv-suiv': st.s.pile.push(st.s.curseur); st.s.curseur = v; st.s.ouvert = null; rendre(); R.mouvements(); break;
+      case 'mv-prec': st.s.curseur = st.s.pile.pop() || ''; st.s.ouvert = null; rendre(); R.mouvements(); break;
+      case 'mv-tous': st.s.produit = null; st.s.produitNom = ''; mvDuDebut(); break;
+      case 'vers-mv': { const s = (st.D.stock.produits || []).find(x => x.id === id); st.s.vue = 'mouvements'; st.s.produit = id; st.s.produitNom = s ? s.nom : ''; st.s.edit = null; mvDuDebut(); break; }
       // Pertes.
-      case 'wper': { const j = AUJ(); if (v === 'mois') { st.w.du = premierDuMois(j); st.w.au = j; } else if (v === 'avant') { [st.w.du, st.w.au] = moisAvant(j); } else { st.w.du = joursAvant(j, 6); st.w.au = j; } rendre(); R.pertes(); break; }
+      case 'wper': { const j = AUJ(); if (v === 'jour') { st.w.du = j; st.w.au = j; } else if (v === 'mois') { st.w.du = premierDuMois(j); st.w.au = j; } else if (v === 'avant') { [st.w.du, st.w.au] = moisAvant(j); } else { st.w.du = joursAvant(j, 6); st.w.au = j; } rendre(); R.pertes(); break; }
       case 'wfiltre': st.w.filtre = v; rendre(); break;
       case 'pertes-pdf': doc({ type: v, du: st.w.du, au: st.w.au }); break;
+      case 'declarer': st.w.decl = { id: '', q: '', raison: '', com: '', cle: cleUnique() }; st.msg = null; rendre(); R.perteProduits(true); break;
+      case 'decl-annuler': st.w.decl = null; rendre(); break;
+      case 'decl-ok': enregistrerPerte(); break;
     }
   }
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ, change = ev.type === 'change', val = t.value;
     // Un champ de texte retiré par le rendu reçoit encore son « change » : seul « input » le lit.
-    if (change && t.id && /^pdt-(tq|cq|sq|prix|compte)$/.test(t.id)) { return; }
+    if (change && t.id && /^pdt-(tq|cq|sq|prix|compte|dq|dcom)$/.test(t.id)) { return; }
+    if (t.id === 'pdt-mq') { if (change) { st.s.mq = val.trim(); st.s.mqTape = null; mvDuDebut(); } else { st.s.mqTape = val; } return; }
+    if (t.id === 'pdt-dq' && st.w.decl) { st.w.decl.q = val; rendreSansPerdre(); return; }
+    if (t.id === 'pdt-dcom' && st.w.decl) { st.w.decl.com = val; rendreSansPerdre(); return; }
     if (t.id === 'pdt-tq') { st.t.q = val; rendre(); return; }
     if (t.id === 'pdt-cq') { st.c.q = val; rendre(); return; }
     if (t.id === 'pdt-sq') { st.s.q = val; rendre(); return; }
     if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; if (st.t.edit.apercu) { delete st.t.edit.apercu; rendre(); } return; }
-    if (t.id === 'pdt-compte' && st.s.edit) { const avant = /^\d{1,8}$/.test(String(st.s.edit.val).trim()); st.s.edit.val = val; if (avant !== /^\d{1,8}$/.test(val.trim())) { rendre(); } return; }
+    if (t.id === 'pdt-compte' && st.s.edit) { const avant = QTE.test(String(st.s.edit.val).trim()); st.s.edit.val = val; if (avant !== QTE.test(val.trim())) { rendre(); } return; }
     if (!c) { return; }
     switch (c) {
       case 'tcat': st.t.cat = val; rendre(); break;
+      case 'tdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.t.date = val === AUJ() ? null : val; st.t.edit = null; delete st.D.tarifs; rendre(); R.tarifs(true); } break;
+      case 'pdf-sansdate': if (st.mo) { st.mo.sansdate = t.checked; rendre(); } break;
+      case 'pdf-cat': if (st.mo) { const D = st.D.tarifs, tous = [...new Set(D.produits.map(x => x.idCat))], id = +t.dataset.id; let L = st.mo.cats || tous.slice();
+        L = t.checked ? [...new Set(L.concat(id))] : L.filter(x => x !== id); st.mo.cats = L; rendre(); } break;
+      case 'pcoche': { const id = +t.dataset.id; st.p.coches = t.checked ? [...new Set(st.p.coches.concat(id))] : st.p.coches.filter(x => x !== id); rendre(); break; }
+      case 'sraison': st.s.raison = val; mvDuDebut(); break;
+      case 'dprod': if (st.w.decl) { st.w.decl.id = val; rendre(); } break;
+      case 'draison': if (st.w.decl) { st.w.decl.raison = val; rendre(); } break;
       case 'sconf': if (st.s.edit) { st.s.edit.conf = t.checked; rendre(); } break;
-      case 'sdu': case 'sau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.s[c === 'sdu' ? 'du' : 'au'] = val; if (st.s.du > st.s.au) { [st.s.du, st.s.au] = [st.s.au, st.s.du]; } rendre(); R.mouvements(); } break;
-      case 'stype': st.s.type = val; rendre(); R.mouvements(); break;
+      case 'sdu': case 'sau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.s[c === 'sdu' ? 'du' : 'au'] = val; if (st.s.du > st.s.au) { [st.s.du, st.s.au] = [st.s.au, st.s.du]; } mvDuDebut(); } break;
+      case 'stype': st.s.type = val; mvDuDebut(); break;
       case 'wdu': case 'wau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.w[c === 'wdu' ? 'du' : 'au'] = val; if (st.w.du > st.w.au) { [st.w.du, st.w.au] = [st.w.au, st.w.du]; } rendre(); R.pertes(); } break;
     }
   }
+  /** Le bouton « Enregistrer » d'une déclaration suit la saisie sans re-rendre à chaque lettre (le champ garde la main). */
+  function rendreSansPerdre() { rendre(); }
   function touche(ev) {
+    if (ev.key === 'Enter' && ev.target.id === 'pdt-mq') { ev.preventDefault(); st.s.mq = ev.target.value.trim(); st.s.mqTape = null; mvDuDebut(); return; }
     if (ev.key === 'Enter' && ev.target.id === 'pdt-prix') { ev.preventDefault(); apercuPrix(); }
-    if (ev.key === 'Escape' && (st.t.edit || st.s.edit || st.mo)) { st.t.edit = null; st.s.edit = null; st.mo = null; rendre(); }
+    if (ev.key === 'Escape' && (st.t.edit || st.s.edit || st.mo || st.w.decl)) { st.t.edit = null; st.s.edit = null; st.mo = null; st.w.decl = null; rendre(); }
   }
 
   window.DashProduits = {
@@ -424,14 +535,15 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
       if (!st.el || st.shop !== String(shop)) {
         const j = AUJ();
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, t: { q: '', cat: '', filtre: 'tous', edit: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours' },
-          s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: joursAvant(j, 6), au: j, sens: 'all', type: '' }, w: { du: premierDuMois(j), au: j, filtre: 'tous' } });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null, t: { q: '', cat: '', filtre: 'tous', edit: null, date: null }, c: { q: '', filtre: 'non', ouvert: null }, p: { filtre: 'encours', coches: [] },
+          s: { vue: 'stock', q: '', filtre: 'tous', edit: null, du: joursAvant(j, 6), au: j, sens: 'all', type: '', mq: '', mqTape: null, raison: '', produit: null, produitNom: '', pile: [], curseur: '', ouvert: null },
+          w: { du: premierDuMois(j), au: j, filtre: 'tous', decl: null } });
         if (st.w.du === st.w.au) { [st.w.du, st.w.au] = moisAvant(j); }
         st.el = document.createElement('div'); st.el.className = 'pdt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
       }
       const onglet = o.intention && MIENS.includes(o.intention.onglet) ? o.intention.onglet : MIENS.includes(o.onglet) ? o.onglet : (MIENS.includes(st.onglet) ? st.onglet : 'tarifs');
-      if (onglet !== st.onglet) { st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null; }
+      if (onglet !== st.onglet) { st.msg = null; st.mo = null; st.t.edit = null; st.s.edit = null; st.w.decl = null; }
       st.onglet = onglet;
       rendre(); charger(false);
       return st.el;

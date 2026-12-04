@@ -371,8 +371,15 @@ function btqDemandesDe($d): array
 
 /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
 
-/** Un appel avec le compte du magasin, lui seul : null sans lui. */
-function btqMagasin(string $m, string $chemin, ?array $corps = null, int $timeout = 30): ?array { return tfaMagasin($m, $chemin, $corps, $timeout); }
+/**
+ * Un appel avec le compte du magasin, lui seul : null sans lui. Une écriture restée sans réponse (code 0) est marquée
+ * « incertaine » (04/12/2026, audit de reprise F) : elle a pu passer, elle n'est jamais rejouée, btqEchec dit de relire.
+ */
+function btqMagasin(string $m, string $chemin, ?array $corps = null, int $timeout = 30): ?array
+{
+    $r = tfaMagasin($m, $chemin, $corps, $timeout);
+    return $r !== null && $m !== 'GET' && (int) $r['code'] === 0 ? $r + ['incertain' => true] : $r;
+}
 function btqChemin(int $shop, string $s): string { return '/panel/shops/' . $shop . '/' . $s; }
 function btqOk(?array $r): bool { return tfaOk($r); }
 function btqSansMagasin(string $quoi): array
@@ -394,6 +401,10 @@ function btqEchec(array $r, string $quoi, string $lire = ''): array
 {
     $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
     $code = (int) ($r['code'] ?? 0);
+    if (!empty($r['incertain'])) {
+        http_response_code(504);
+        return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu pour ' . $quoi . ' : issue incertaine, relisez avant de recommencer.'];
+    }
     if ($code === 401 || $code === 403 || ($code === 404 && strtoupper(pclTexte($c['description'] ?? '')) === 'ORDER_NOT_FOUND')) {
         $x = btqSansMagasin($lire !== '' ? $lire : $quoi);
         return $x + ['magasinExpire' => $code === 401];
@@ -582,6 +593,7 @@ function wr_boutique_demande(array $b, int $shop): array
     $id = btqEntier($b['id'] ?? null, 1, PHP_INT_MAX >> 1);
     $st = (string) ($b['statut'] ?? '');
     if ($id === null || !isset(BTQ_STATUTS[$st])) { http_response_code(400); return ['ok' => false, 'error' => 'Il manque la demande et son statut.']; }
+    if (($refus = btqBonMagasin($shop, 'les demandes de livraison')) !== null) { return $refus; }
     $w = btqMagasin('PATCH', btqChemin($shop, 'webshop-delivery-interests/' . $id), ['management_status' => $st]);
     if ($w === null) { return btqSansMagasin('les demandes de livraison'); }
     // TF Buddy répond 503 pour une demande qui n'existe pas (OpenAPI : « CURRENT BUG ») : dit comme tel.
@@ -595,9 +607,12 @@ function btqRoute(string $method, string $path): ?array
     if (!str_starts_with($path, '/dashboard/boutique/')) { return null; }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { http_response_code(503); return ['ok' => false, 'error' => 'TF Buddy n’est pas configuré au cockpit']; }
     $inconnue = static function (): array { http_response_code(404); return ['error' => 'route inconnue']; };
+    // Le compte du magasin, et le bon (04/12/2026, audit de reprise F, E17) : TF Buddy ne compare pas toujours le magasin
+    // au jeton ; un jeton d'un autre magasin est refusé avant tout appel, en lecture comme en écriture.
     if ($method === 'GET') {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
+        if (($refus = btqBonMagasin($shop, 'la boutique en ligne')) !== null) { return $refus; }
         return match ($path) {
             '/dashboard/boutique/reglages' => ep_boutique_reglages($shop),
             '/dashboard/boutique/paiements' => ep_boutique_paiements($shop),
@@ -608,6 +623,7 @@ function btqRoute(string $method, string $path): ?array
         $b = body();
         $shop = achShop($b);
         if ($shop <= 0) { return achMauvaisShop(); }
+        if (($refus = btqBonMagasin($shop, 'la boutique en ligne')) !== null) { return $refus; }
         return match ($path) {
             '/dashboard/boutique/mode' => wr_boutique_mode($b, $shop),
             '/dashboard/boutique/fuseau' => wr_boutique_fuseau($b, $shop),

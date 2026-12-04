@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc — Vendre › Offres</title>
+<link rel="stylesheet" href="/assets/ds/global.css">
+<link rel="stylesheet" href="/dashboard/dashboard.css">
+<link rel="stylesheet" href="/dashboard/offres.css">
+<style>body { margin: 0; background: var(--bg, #F7F4EF); } main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 60px; }</style>
+</head>
+<body>
+<main id="ici"></main>
+<script src="/dashboard/offres.js"></script>
+<script>
+  // Le banc (04/12/2026) : la page Offres, l'API des offres de TF Buddy simulée (offres_sim.php).
+  document.getElementById('ici').appendChild(window.DashOffres.racine('3', { apiBase: '/api/cockpit', nomShop: 'Gosselies' }));
+</script>
+</body>
+</html>

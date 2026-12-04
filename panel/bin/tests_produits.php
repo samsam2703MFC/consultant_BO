@@ -37,7 +37,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['shopJeton'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -200,8 +200,6 @@ $cle = str_repeat('a', 20);
 verifie('comptage : envoyé avec ce que l’écran a lu', ($r['ok'] ?? false) && $env === [['POST /panel/shops/3/inventory/11', ['in_stock' => '18', 'expected_in_stock' => '12', 'expected_initialized_at' => '2026-11-22', 'expected_movement_id' => '501', 'idempotency_key' => $cle]]], json_encode([$r, $env]));
 [$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '18', 'cle' => $cle]);
 verifie('comptage sans confirmation : refusé', $code === 400 && $env === []);
-[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '1.5', 'confirme' => 1, 'cle' => $cle]);
-verifie('comptage décimal : refusé', $code === 400 && $env === []);
 [$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '3', 'confirme' => 1, 'cle' => 'court']);
 verifie('comptage sans clé : refusé', $code === 400 && $env === []);
 [$r, $code, $env] = ecrit('stock', ['id' => 12, 'compte' => '3', 'confirme' => 1, 'cle' => $cle]);
@@ -221,6 +219,82 @@ verifie('sans le compte du magasin : refusé, rien n’est envoyé', $code === 4
 [$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '3', 'confirme' => 1, 'cle' => $cle]);
 verifie('comptage sans le compte du magasin : refusé', $code === 403 && $env === []);
 $GLOBALS['jeton'] = 'j';
+
+echo "Reprise du 04/12/2026 (audit C)\n";
+// E2 : le détail En caisse, forme réelle (SaleDiagnosticController::detail) — tout dans products[0].
+$GLOBALS['rep']['GET /shops/3/products/11/sale-diagnostics'] = [200, ['success' => true, 'data' => ['shop' => ['id' => 3], 'date' => '2026-12-03', 'timezone' => 'Europe/Brussels',
+    'generated_at' => '2026-12-03T09:00:00+01:00', 'products' => [['id' => 11, 'name' => 'Croissant', 'available' => false, 'reasons' => ['PRICE_CONFIGURED'],
+        'checks' => [['code' => 'PRICE_CONFIGURED', 'passed' => false, 'owner' => 'shop'], ['code' => 'X_RESEAU', 'passed' => true, 'owner' => 'network']],
+        'inventory' => ['initialized' => true, 'in_stock' => '7'], 'variants' => [['portion_type' => 'ONE_HALF', 'price' => '0.9', 'ready' => true]],
+        'periods' => [['name' => 'Hiver', 'is_recurring' => 1, 'from_md' => 1018, 'to_md' => 115, 'matches_today' => true]]]]]]];
+$r = lit('caisse-detail', ['id' => 11]);
+verifie('E2 : le détail En caisse se lit dans products[0]', ($r['ok'] ?? false) && count($r['controles']) === 2 && !$r['controles'][0]['ok'] && $r['controles'][0]['qui'] === 'magasin'
+    && $r['stock'] === ['compte' => true, 'q' => 7.0] && $r['portions'][0]['nom'] === '1/2' && $r['periodes'][0]['aujourdhui'] && $r['lu'] !== null && $r['raisons'] === ['il a un prix'], json_encode($r));
+$GLOBALS['rep']['GET /shops/3/products/12/sale-diagnostics'] = [200, ['data' => ['products' => [['id' => 99, 'checks' => []]]]]];
+$r = lit('caisse-detail', ['id' => 12]);
+verifie('E2 : le détail d’un autre produit : rien', ($r['ok'] ?? null) !== true && !isset($r['controles']));
+
+// E15 : le type d'un mouvement (movement_type, puis la raison), son signe (direction), un delta absent.
+$m = pdtMouvement(['id' => 9, 'product_name' => 'Brioche', 'product_code' => 'B12', 'movement_type' => 'WASTE', 'source' => 'production_ledger', 'direction' => 'out',
+    'stock_quantity_delta' => null, 'quantity' => '3', 'reason' => 'expiration', 'device_name' => 'Caisse 1', 'source_reference' => 'W-77', 'stock_state_recorded' => false, 'stock_before' => '9', 'stock_after' => '6']);
+verifie('E15 : type par movement_type, pas la source', $m['type'] === 'perte' && $m['source'] === 'production_ledger' && $m['document'] === 'W-77' && $m['code'] === 'B12', json_encode($m));
+verifie('E15 : une sortie sans delta reste négative, dite « historique »', $m['q'] === -3.0 && $m['sens'] === 'out' && $m['historique'] === true);
+verifie('E15 : avant / après seulement si l’état a été relevé', $m['avant'] === null && $m['apres'] === null && $m['qui'] === 'Caisse 1');
+$m = pdtMouvement(['id' => 10, 'reason' => 'production', 'stock_quantity_delta' => '12', 'stock_state_recorded' => true, 'stock_before' => '1', 'stock_after' => '13']);
+verifie('E15 : sans type, la raison le donne ; une entrée', $m['q'] === 12.0 && $m['sens'] === 'in' && $m['historique'] === false && $m['avant'] === 1.0 && $m['apres'] === 13.0, json_encode($m));
+$F = pdtFiltresMvt(['sens' => 'out', 'q' => ' croissant ', 'type' => 'waste', 'raison' => 'expiration', 'produit' => '11'], '2026-12-01', '2026-12-03');
+verifie('filtres des mouvements : ceux du panel', $F === ['from' => '2026-12-01', 'to' => '2026-12-03', 'direction' => 'out', 'q' => 'croissant', 'type' => 'WASTE', 'reason' => 'expiration', 'product_id' => 11], json_encode($F));
+verifie('filtres des mouvements : rien d’inconnu ne passe', pdtFiltresMvt(['sens' => 'x', 'type' => 'DROP', 'raison' => 'a;b', 'produit' => '-1'], '2026-12-01', '2026-12-03') === ['from' => '2026-12-01', 'to' => '2026-12-03', 'direction' => 'all']);
+$GLOBALS['rep']['GET /panel/shops/3/inventory/movements?from=2026-12-01&to=2026-12-03&direction=all&reason=expiration&cursor=20'] = [200, ['data' => ['items' => [['id' => 1, 'reason' => 'expiration', 'direction' => 'out', 'quantity' => 2]],
+    'summary' => ['incomplete_count' => 1], 'reasons' => ['expiration', 'damage'], 'next_cursor' => '40']]];
+$r = lit('mouvements', ['du' => '2026-12-01', 'au' => '2026-12-03', 'raison' => 'expiration', 'curseur' => '20']);
+verifie('mouvements : la page suivante, les raisons, les incomplets', ($r['ok'] ?? false) && $r['suite'] === '40' && $r['resume']['incomplets'] === 1 && array_keys($r['raisons']) === ['expiration', 'damage'] && $r['mouvements'][0]['q'] === -2.0, json_encode($r));
+
+echo "Comptage à quatre décimales\n";
+$GLOBALS['rep']['POST /panel/shops/3/inventory/11'] = [200, ['success' => true]];
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '1,25', 'confirme' => 1, 'cle' => $cle, 'attendu' => 12]);
+verifie('comptage décimal : envoyé (une pièce entamée)', $code === 200 && ($env[0][1]['in_stock'] ?? null) === '1.25', json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '1.23456', 'confirme' => 1, 'cle' => $cle]);
+verifie('comptage à cinq décimales : refusé', $code === 400 && $env === []);
+$GLOBALS['rep']['POST /panel/shops/3/inventory/11'] = [0, null];
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '4', 'confirme' => 1, 'cle' => $cle]);
+verifie('comptage sans réponse : 504, issue incertaine, envoyé une fois', $code === 504 && !empty($r['incertain']) && count($env) === 1 && str_contains($r['error'], 'incertaine'), json_encode([$code, $r]));
+unset($GLOBALS['rep']['POST /panel/shops/3/inventory/11']);
+
+echo "Déclarer une perte (registre de production de TF Buddy)\n";
+$auj = date('Y-m-d');
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=' . $auj] = [200, ['success' => true, 'data' => ['shop_id' => 3,
+    'readiness' => ['state' => 'ACTIVE', 'ledger_active' => true], 'tracking' => ['today' => $auj, 'day_status' => 'open', 'day_revision' => 7, 'lines' => [
+        ['id_product' => 21, 'name' => 'Croissant', 'initialized' => true, 'current_stock' => '6.0000', 'last_movement_id' => 901],
+        ['id_product' => 23, 'name' => 'Cramique', 'initialized' => false, 'current_stock' => null]]]]]];
+$r = lit('perte-produits', []);
+verifie('les produits qu’on peut déclarer : comptés seulement, sans le dernier mouvement', ($r['ok'] ?? false) && $r['possible'] && $r['produits'] === [['id' => 21, 'nom' => 'Croissant', 'stock' => 6.0]] && isset($r['raisons']['other_waste']), json_encode($r));
+$cp = 'perte-' . str_repeat('c', 16);
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '2,5', 'raison' => 'damage', 'commentaire' => '', 'cle' => $cp]);
+verifie('perte : production/waste, la révision du jour et le stock relus', $code === 200 && ($r['ok'] ?? false) && $env === [['POST /panel/shops/3/production/waste', ['request_id' => $cp, 'date' => $auj, 'expected_day_revision' => 7, 'comment' => null,
+    'lines' => [['id_product' => 21, 'quantity' => '2.5', 'reason' => 'damage', 'expected_stock' => '6', 'expected_last_movement_id' => '901']]]]], json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'other_waste', 'commentaire' => '', 'cle' => $cp]);
+verifie('perte « autre » sans commentaire : refusée', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '7', 'raison' => 'expiration', 'cle' => $cp]);
+verifie('perte au-dessus du stock lu : refusée', $code === 400 && $env === [] && str_contains($r['error'], 'au plus 6'));
+[$r, $code, $env] = ecrit('perte', ['id' => 23, 'quantite' => '1', 'raison' => 'expiration', 'cle' => $cp]);
+verifie('perte d’un produit jamais compté : 409, rien n’est envoyé', $code === 409 && $env === []);
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'vol', 'cle' => $cp]);
+verifie('perte : une raison inconnue est refusée', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'expiration', 'cle' => 'court']);
+verifie('perte sans clé d’opération : refusée', $code === 400 && $env === []);
+$GLOBALS['rep']['POST /panel/shops/3/production/waste'] = [0, null];
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'expiration', 'cle' => $cp]);
+verifie('perte sans réponse : 504, issue incertaine, jamais rejouée', $code === 504 && !empty($r['incertain']) && count($env) === 1);
+unset($GLOBALS['rep']['POST /panel/shops/3/production/waste']);
+$GLOBALS['shopJeton'] = 4;
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'expiration', 'cle' => $cp]);
+verifie('perte avec le compte d’un autre magasin : refusée, rien n’est lu ni envoyé', $code === 403 && $env === []);
+unset($GLOBALS['shopJeton']);
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=' . $auj][1]['data']['tracking']['day_status'] = 'closed';
+[$r, $code, $env] = ecrit('perte', ['id' => 21, 'quantite' => '1', 'raison' => 'expiration', 'cle' => $cp]);
+verifie('journée close dans TF Buddy : 409, rien n’est envoyé', $code === 409 && $env === [] && str_contains($r['error'], 'clôturée'));
+
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
 

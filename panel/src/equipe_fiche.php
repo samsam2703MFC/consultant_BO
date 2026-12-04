@@ -11,16 +11,19 @@ declare(strict_types=1);
  *   PATCH /dashboard/equipe/personne {shop, id, champs, avant}  prénom, nom, nom affiché, langue, contrat, rôle, taux
  *   GET   /dashboard/equipe/personne/evaluations?shop=&id=  ses notes (une par service) et les services des 14 derniers
  *                                                            jours à noter
- *   POST  /dashboard/equipe/personne/evaluation {shop, id, service, date, note 1..5, mot}
+ *   POST  /dashboard/equipe/personne/evaluation {shop, id, service, date, note 1..5, mot}   noter ou modifier (upsert)
+ *   DELETE /dashboard/equipe/personne/evaluation {shop, id, evaluation}   supprimer une note (04/12/2026)
  *   GET   /dashboard/equipe/personne/ventes?shop=&id=       les 12 dernières semaines complètes : vendu, tickets, panier,
  *                                                            pièces par ticket ; l'équipe ; les cibles du réseau
  *
  * Les contrôles du cockpit (comme les postes, equipe.php) : la personne est relue dans la liste des employés DU
  * magasin avant toute lecture de sa fiche et toute écriture ; un service noté est relu au planning du magasin, à sa
  * date, et doit être le sien. Le compte : celui du cockpit, puis le compte admin de l'ERP s'il est refusé
- * (eqpGetParallele, eqpEcrire). Le téléphone et le PIN ne s'écrivent pas d'ici (un changement de téléphone ou de PIN
- * révoque les accès de la personne : c'est au panel). Désactiver et réactiver : panel/src/personnel_tfb.php (03/12/2026),
- * avec le compte TF Buddy du magasin.
+ * (eqpGetParallele, eqpEcrire). Le téléphone et le PIN (04/12/2026, reprise de l'audit E : « réinitialiser le PIN d'une
+ * vendeuse », « corriger son téléphone »), désactiver et réactiver : panel/src/personnel_tfb.php (`/dashboard/personnel/
+ * acces`, `/activer`), avec le compte TF Buddy du magasin seul ; la fiche dit seulement si le téléphone est valable.
+ * Une note se modifie (le même upsert de TF Buddy, sans limite de date pour une note qui existe) et se supprime
+ * (`DELETE /evaluations/{id}`, écriture nouvelle : le compte du magasin seul, et le bon).
  *
  * Les ventes ne relisent pas les tickets : les jours déjà gravés par le cockpit (pvVentesJour : vendu et tickets par
  * vendeuse ; la moisson des tickets, pvLignesJour : les LIGNES par ticket, la règle du cockpit — « pièces par ticket »
@@ -34,6 +37,8 @@ const EQF_ROLES = ['employee' => 'Employé·e', 'franchisee' => 'Franchisé·e (
 const EQF_LANGUES = ['fr' => 'Français', 'nl' => 'Néerlandais', 'en' => 'Anglais', 'pl' => 'Polonais'];
 const EQF_SEMAINES = 12;
 const EQF_A_NOTER_JOURS = 14;
+/** Une note qui existe se modifie jusqu'à un an en arrière ; une nouvelle, sur un service des 60 derniers jours. */
+const EQF_NOTE_MAX_JOURS = 366;
 const EQF_VENTES_LECTURES = 10;
 /** Les tickets en dessous desquels une personne ne compte pas dans le rang au panier moyen (12 semaines). */
 const EQF_RANG_TICKETS_MIN = 30;
@@ -46,6 +51,7 @@ function eqfRoute(string $method, string $path): ?array
     }
     if ($method === 'GET' && $path === '/dashboard/equipe/personne/evaluations') { return ep_equipe_personne_evaluations(); }
     if ($method === 'POST' && $path === '/dashboard/equipe/personne/evaluation') { return wr_equipe_personne_evaluation(); }
+    if ($method === 'DELETE' && $path === '/dashboard/equipe/personne/evaluation') { return wr_equipe_personne_evaluation_supprimer(); }
     if ($method === 'GET' && $path === '/dashboard/equipe/personne/ventes') { return ep_equipe_personne_ventes(); }
     return null;
 }
@@ -99,8 +105,11 @@ function eqfFiche(array $r, ?array $detail = null): array
         'langue' => strtolower(trim((string) ($d['lang_code'] ?? ''))),
         'contrat' => array_key_exists((string) ($d['employment_type'] ?? ''), EQF_CONTRATS) ? (string) $d['employment_type'] : null,
         'role' => array_key_exists((string) ($d['franchise_role'] ?? ''), EQF_ROLES) ? (string) $d['franchise_role'] : 'employee',
-        // Le téléphone masqué : ses deux derniers chiffres (l'identifiant de l'app employés ; il se change au panel).
+        // Le téléphone masqué : ses deux derniers chiffres (l'identifiant de l'app employés ; il se corrige dans la fiche,
+        // avec le compte du magasin). `telValide` : TF Buddy l'a-t-il reconnu (`phone_e164`) ; null s'il n'en dit rien.
         'telephone' => strlen($chiffres) >= 6 ? '+' . substr($chiffres, 0, 2) . ' ·· ·· ' . substr($chiffres, -2) : null,
+        'telValide' => array_key_exists('phone_e164', $d) ? trim((string) $d['phone_e164']) !== '' : null,
+        'pays' => is_string($d['phone_country'] ?? null) ? strtoupper(substr(trim($d['phone_country']), 0, 2)) : null,
         'pin' => !empty($d['pin_set']), 'appPrete' => !empty($d['login_ready']),
         'roles' => array_values(array_filter(array_map('eqfNomDe', (array) ($d['roles'] ?? [])))),
         'competences' => array_values(array_filter(array_map('eqfNomDe', (array) ($d['competencies'] ?? [])))),
@@ -136,7 +145,8 @@ function eqfCorpsPatch(array $champs, array $actuel, array $avant): array
     foreach ($champs as $k => $v) {
         if (!isset($map[$k])) { return [[], 'champ inconnu : ' . $k]; }
         if ($k === 'taux') {
-            if (!is_numeric($v) || (float) $v <= 0 || (float) $v > 100) { return [[], 'taux horaire : un nombre entre 0 et 100 €/h']; }
+            // 0 accepté, comme le panel (« Stawka » : un nombre ≥ 0) : un taux se remet à zéro (04/12/2026, audit E).
+            if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) { return [[], 'taux horaire : un nombre de 0 à 100 €/h']; }
             $v = round((float) $v, 2);
             if ($actuel['taux'] !== null && abs($actuel['taux'] - $v) < 0.005) { continue; }
         } elseif ($k === 'contrat') {
@@ -254,23 +264,68 @@ function wr_equipe_personne_evaluation(): array
     $sv = is_int($b['service'] ?? null) ? $b['service'] : 0; $date = is_string($b['date'] ?? null) ? $b['date'] : '';
     $note = $b['note'] ?? null; $mot = is_string($b['mot'] ?? null) ? trim($b['mot']) : '';
     if ($shop <= 0 || $id <= 0 || $sv <= 0) { return eqpErreur(400, 'magasin, personne et service attendus'); }
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-60 days'))) { return eqpErreur(422, 'date : un jour des 60 derniers jours', ['motif' => 'date']); }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-' . EQF_NOTE_MAX_JOURS . ' days'))) { return eqpErreur(422, 'date : un service passé', ['motif' => 'date']); }
     if (!is_int($note) || $note < 1 || $note > 5) { return eqpErreur(422, 'la note : de 1 à 5', ['motif' => 'note']); }
     if (mb_strlen($mot) > 500) { return eqpErreur(422, 'le mot : 500 caractères au plus', ['motif' => 'mot']); }
     [$r, $err] = eqfPersonneDuMagasin($shop, $id);
     if ($err !== null) { return $err; }
+    // Une nouvelle note : un service des 60 derniers jours ; une note qui existe (relue chez la personne) se modifie
+    // à toute date (le panel le permet), 04/12/2026, audit E.
+    if ($date < date('Y-m-d', strtotime('-60 days')) && eqfEvaluationDe($id, static fn ($x) => (int) ($x['id_schedule'] ?? 0) === $sv) === null) {
+        return eqpErreur(422, 'date : une nouvelle note se donne sur un service des 60 derniers jours', ['motif' => 'date']);
+    }
     $sch = eqpGet('/shops/' . $shop . '/schedule?date=' . $date);
     if (!is_array($sch)) { return eqpErreur(502, 'le panel n’a pas rendu le planning de ce jour : rien n’est enregistré'); }
     $s = null;
     foreach (eqpServices($sch, $shop, $date) as $x) { if ($x['id'] === $sv) { $s = $x; break; } }
     if ($s === null || $s['employe'] !== $id) { return eqpErreur(404, 'ce service n’est pas celui de cette personne ce jour-là', ['motif' => 'service_inconnu']); }
     if ($date . ' ' . $s['a'] > date('Y-m-d H:i')) { return eqpErreur(422, 'ce service n’est pas encore fini', ['motif' => 'pas_fini']); }
-    $w = eqpEcrire('POST', '/schedule/' . $sv . '/evaluation', ['rating' => $note] + ($mot !== '' ? ['note' => $mot] : []));
+    // Le mot vide part à null (comme le panel) : une note modifiée sans mot efface l'ancien.
+    $w = eqpEcrire('POST', '/schedule/' . $sv . '/evaluation', ['rating' => $note, 'note' => $mot !== '' ? $mot : null]);
     if ($w['code'] < 200 || $w['code'] >= 300) {
         return eqpErreur(in_array($w['code'], [400, 403, 404, 422], true) ? $w['code'] : 502, 'le panel a refusé la note', ['detail' => $w['erreur']]);
     }
     try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Note ' . $note . '/5 pour ' . eqpPersonne($r)['nom'] . ' (service du ' . $date . ', ' . $s['de'] . '–' . $s['a'] . ')'); }
     catch (Throwable $x) { /* le journal ne bloque pas */ }
+    return ['ok' => true] + ep_equipe_personne_evaluations($shop, $id);
+}
+
+/** Une note de la personne, relue chez elle (`/employees/{id}/evaluations`) : la première qui répond à `$quelle`, ou null. */
+function eqfEvaluationDe(int $id, callable $quelle): ?array
+{
+    foreach (analyseListe(eqpGet('/employees/' . $id . '/evaluations')) as $x) {
+        if (is_array($x) && (int) ($x['id_employee'] ?? $id) === $id && $quelle($x)) { return $x; }
+    }
+    return null;
+}
+
+/**
+ * DELETE /dashboard/equipe/personne/evaluation {shop, id, evaluation} — supprimer une note (04/12/2026, audit E : le panel
+ * le permet, `DELETE /evaluations/{id}`). La note est relue chez la personne, elle-même relue au magasin ; l'écriture
+ * part avec le compte TF Buddy du magasin seul, et le bon. Sans réponse : l'issue est incertaine, rien n'est rejoué.
+ */
+function wr_equipe_personne_evaluation_supprimer(): array
+{
+    $b = body();
+    $shop = eqpShop($b); $id = eqfId($b);
+    $ev = is_int($b['evaluation'] ?? null) ? $b['evaluation'] : 0;
+    if ($shop <= 0 || $id <= 0 || $ev <= 0) { return eqpErreur(400, 'magasin, personne et note attendus'); }
+    if (!function_exists('btqBonMagasin') || !function_exists('tfaMagasin')) { return eqpErreur(503, 'le compte du magasin n’est pas chargé'); }
+    if (($x = btqBonMagasin($shop, 'la suppression d’une note')) !== null) { return $x; }
+    [$r, $err] = eqfPersonneDuMagasin($shop, $id);
+    if ($err !== null) { return $err; }
+    $x = eqfEvaluationDe($id, static fn ($e) => (int) ($e['id'] ?? 0) === $ev);
+    if ($x === null) { return eqpErreur(404, 'cette note n’est pas (ou plus) celle de cette personne', ['motif' => 'note_inconnue']); }
+    $w = tfaMagasin('DELETE', '/evaluations/' . $ev);
+    if ($w === null) { return tfaRefusMagasin('Pour supprimer une note, connectez le compte TF Buddy du magasin (téléphone, PIN, code SMS).'); }
+    if ((int) $w['code'] === 0) { return eqpErreur(504, 'TF Buddy n’a pas répondu : l’issue est incertaine, relisez les notes avant de recommencer', ['incertain' => true]); }
+    if (!tfaOk($w)) {
+        if (in_array((int) $w['code'], [401, 403], true)) { return tfaRefusMagasin('TF Buddy refuse la suppression à ce compte : connectez le compte TF Buddy du magasin.') + ['magasinExpire' => (int) $w['code'] === 401]; }
+        return eqpErreur(in_array((int) $w['code'], [404, 409, 422], true) ? (int) $w['code'] : 502, 'TF Buddy a refusé la suppression de la note');
+    }
+    $e = eqfEvaluation($x, []);
+    try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Note supprimée pour ' . eqpPersonne($r)['nom'] . ' (service du ' . $e['date'] . ', ' . $e['de'] . '–' . $e['a'] . ')'); }
+    catch (Throwable $t) { /* le journal ne bloque pas */ }
     return ['ok' => true] + ep_equipe_personne_evaluations($shop, $id);
 }
 

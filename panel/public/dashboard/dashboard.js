@@ -37,7 +37,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'objectifs'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
     auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
@@ -2626,6 +2626,7 @@
     if (!estMobile()) { lireAux(cleNote(), cheminNote(), force); }
     lireAux('taches|' + S.date, '/pwa/tasks?date=' + S.date, force);
     lireAux('cmd|' + S.shop, '/ventes/commandes?shop=' + encodeURIComponent(S.shop), force);
+    lireAux('rsj|' + S.shop + '|' + S.date, '/dashboard/caisse/resume-jour?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force);
     lireAux(cleCanaux(), cheminCanaux(), force);
     lireAux(cleInv(), cheminInv(), force);
     lireAux(cleNC(), urlNC(ncFenetre()), force);
@@ -2633,6 +2634,23 @@
     // Les photos ne se relisent pas toutes les deux minutes : leur lien signé vit vingt minutes
     // et cqListe le renouvelle au quart d'heure.
     lireAux(cleCQ(), cheminCQ(), force && !S.aux[cleCQ()]);
+  }
+  /** Le résumé du jour de TF Buddy (04/12/2026, audit A, gênants 13 et 14) : sur place, à emporter, livraison, et pourquoi
+   *  le coût matière est incomplet. Du texte seulement ; rien quand TF Buddy n'a rien dit. */
+  function opResumeJour() {
+    const R = S.aux['rsj|' + S.shop + '|' + S.date];
+    if (!R || !R.ok) { return ''; }
+    const V = R.service, C = R.cout, t = n => fN(n || 0) + ' ticket' + ((n || 0) > 1 ? 's' : '');
+    const ligne = V ? `Sur place ${t(V.surPlace)} · À emporter ${t(V.emporter)} · Livraison ${t(V.livraison)}` : '';
+    let cout = '';
+    if (C && C.complet === false) {
+      const P = (C.produits || []).map(p => `<li>${esc(p.produit)}${p.portion ? ' (' + esc(p.portion) + ')' : ''}${p.lignes != null ? ' · ' + p.lignes + ' ligne' + (p.lignes > 1 ? 's' : '') : ''} : ${esc((p.raisons || []).join(' ; '))}</li>`).join('');
+      const nb = C.manquantes != null && C.lignes != null ? ` : ${C.manquantes} ligne${C.manquantes > 1 ? 's' : ''} sur ${C.lignes} sans coût connu` : '';
+      cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
+        + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
+    }
+    if (!ligne && !cout) { return ''; }
+    return `<div class="db-card"><div class="ct"><span class="db-lab">Le résumé du jour (TF Buddy)</span></div><div style="padding:10px 16px 12px;font-size:12.5px">${ligne}${cout}</div></div>`;
   }
   const opMin = h => { const p = String(h || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
   const opHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -3948,6 +3966,7 @@
     h += opDuelTable(D);
     // Le P&L court sous le duel chiffre par chiffre (23/10/2026, Sam).
     h += PJ ? PJ.pnl : attente('Le P&amp;L court de la journée');
+    h += opResumeJour();
 
     /* 2. Les ventes par catégorie (liste, treemap, promotions, portions) : la carte de la vue Jour, telle quelle.
      * La carte Bundles vendus est retirée (23/10/2026, Sam) : double emploi avec l'onglet Promotions. */
@@ -5590,7 +5609,7 @@
     // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : ici, les sujets, la recherche, le relevé terrain.
     let h = `<div class="db-sec bm-outils"><span class="db-ong bm-choix">${[['top', 'Top 10 réseau'], ['cougnou', 'Cougnou'], ['galette', 'Galette des rois']].map(o => `<button data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}${S.bmF === 'produit' && S.bmP ? `<button class="on">${esc((bmProduits().find(x => String(x.id) === String(S.bmP)) || {}).nom || 'Produit')}</button>` : ''}</span>
       <span class="bm-cherche"><input type="search" placeholder="Aller chercher un produit…" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span>
-      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button></div>`;
+      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button>' : ''}</div>`;
     if (S.bmMsg) { h += `<div class="db-alerte bm-msg">${S.bmMsg}</div>`; }
     if (S.bmForm) { h += bmFormulaire(); }
     if (S.err[k] && !D) { return h + `<div class="db-err">Concurrence : ${esc(S.err[k])}</div>`; }
@@ -5604,7 +5623,8 @@
     const types = ['GMS', 'Artisan', 'Chaîne'], lib = { GMS: 'supermarchés', Artisan: 'artisans', 'Chaîne': 'chaînes, stations' };
     // Les relevés du réseau n'ont souvent pas de type : l'enseigne le dit (supermarchés ; stations et chaînes).
     const GMS_RE = /delhaize|carrefour|colruyt|aldi|lidl|intermarch|\bmatch\b|\bspar\b|okay|cora|proxy|louis delhaize|bio-planet|ah |albert heijn|jumbo/i, CH_RE = /lukoil|total|shell|\bq8\b|esso|texaco|paul\b|pain quotidien|panos|exki|starbucks|pain d.antan|fleur du pain|louise/i;
-    const typeDe = r => types.includes(r.type) ? r.type : (/gms|super|hyper/i.test(r.type) || GMS_RE.test(r.concurrent) ? 'GMS' : (/cha[iî]ne|station/i.test(r.type) || CH_RE.test(r.concurrent) ? 'Chaîne' : 'Artisan'));
+    // Les types du panel (bakery, confectionery, market, other ; 04/12/2026) se lisent comme les anciens mots du cockpit.
+    const typeDe = r => types.includes(r.type) ? r.type : (/gms|super|hyper|^market$/i.test(r.type) || GMS_RE.test(r.concurrent) ? 'GMS' : (/cha[iî]ne|station|^other$/i.test(r.type) || CH_RE.test(r.concurrent) ? 'Chaîne' : 'Artisan'));
     const pct = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 0) + ' %';
     // Le résumé (26/11/2026, DESIGN_SYSTEM.md §7.13) remplace les six tuiles : notre prix en chiffre clé, les médianes, les relevés
     // moins chers et la visibilité web en une ligne. « À corriger » : la taille à confirmer, les contrôles web qui manquent et les
@@ -5638,7 +5658,7 @@
       const lien = r.lien || ((r.notes || '').match(/https?:\/\/\S+/) || [])[0];
       return `<tr><td>${esc(r.concurrent)}<div class="db-mini">${esc(typeDe(r))}${r.cp ? ' · <span class="bm-cp">CP ' + esc(r.cp) + '</span>' : ''}${r.distance != null ? ' · ' + nf(r.distance, 0) + ' km' : ''} · ${r.source === 'api' ? 'TFBuddy' : 'relevé web'}${r.vuLe ? ' · ' + fD(r.vuLe) + '/' + r.vuLe.slice(2, 4) : ''}</div></td>
         <td>${esc(r.produit)}${r.monProduit ? '' : ' <span class="db-mini">non rattaché</span>'}</td><td class="n">${r.unite === 'piece' || !r.taille ? (r.unite === 'piece' ? '<span class="mu">à la pièce</span>' : '—') : nf(+r.taille, 0) + ' ' + esc(r.unite)}</td>
-        <td class="n">${fU(r.prix)}${r.promo ? `<div class="db-mini">promo ${fU(r.promo)}</div>` : ''}</td><td class="n"><b>${r.v == null ? '—' : fU(r.v)}</b></td><td class="n">${pos}</td><td class="n">${lien ? `<a class="db-lien" href="${esc(lien)}" target="_blank" rel="noopener">source ↗</a>` : ''}</td></tr>`;
+        <td class="n">${fU(r.prix)}${r.promo ? `<div class="db-mini">promo ${fU(r.promo)}</div>` : ''}</td><td class="n"><b>${r.v == null ? '—' : fU(r.v)}</b></td><td class="n">${pos}</td><td class="n">${lien ? `<a class="db-lien" href="${esc(lien)}" target="_blank" rel="noopener">source ↗</a>` : ''}${r.source === 'api' && r.id && r.observation && window.DashConcurrents ? ` <button type="button" class="linklike db-lien" data-bmcorr="${+r.observation}:${+r.id}">corriger</button>` : ''}</td></tr>`;
     }).join('');
     h += `<div class="db-card" id="bm-rel"><div class="ct"><span class="db-lab">${esc(X.titre)} — les concurrents du magasin</span><span class="db-mini">${L.length} relevé${L.length > 1 ? 's' : ''} · ${X.source === 'api' ? 'module Benchmark de TFBuddy' : (X.source === 'mixte' ? 'TFBuddy + relevé web du cockpit' : 'relevé web du cockpit (pas encore dans TFBuddy)')}${X.mot ? ' · rattachés à ce produit ou contenant « ' + esc(X.mot) + ' »' : ''}</span></div>
       ${L.length ? `<div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th>Concurrent</th><th>Produit</th><th class="n">${X.mesure === 'diametre' ? 'Ø' : 'Taille'}</th><th class="n">Prix</th><th class="n">${esc(X.unite)}</th><th class="n">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>`
@@ -5689,7 +5709,7 @@
         <label>Concurrent<select data-bmc="cid"><option value="">— nouveau concurrent —</option>${opts}</select></label>
         <label>Nouveau : nom<input data-bmc="cnom" value="${esc(F.cnom || '')}" placeholder="Boulangerie Dupont"></label>
         <label>Nouveau : code postal<input data-bmc="ccp" inputmode="numeric" maxlength="4" value="${esc(F.ccp || '')}" placeholder="5140"></label>
-        <label>Type<select data-bmc="ctype">${['Artisan', 'GMS', 'Chaîne'].map(x => `<option ${F.ctype === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>Type<select data-bmc="ctype">${[['bakery', 'Boulangerie'], ['confectionery', 'Pâtisserie, confiserie'], ['market', 'Supermarché'], ['other', 'Autre (chaîne, station…)']].map(x => `<option value="${x[0]}" ${F.ctype === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
         <label>Notre produit<select data-bmc="pid">${nousOpts || '<option value="">—</option>'}</select></label>
         <label class="lg">Produit vu<input data-bmc="nom" value="${esc(F.nom || '')}" placeholder="Cougnou sucre 250 g"></label>
         <label>Prix (€)<input data-bmc="prix" inputmode="decimal" value="${esc(F.prix || '')}"></label>
@@ -5722,7 +5742,11 @@
     const q = $.querySelector('[data-bmq]');
     if (q) { q.addEventListener('input', () => { S.bmQ = q.value; bmChercher(q.value); }); q.addEventListener('focus', () => bmChercher(q.value)); q.addEventListener('blur', () => setTimeout(() => { const b = document.getElementById('bm-res'); if (b) { b.innerHTML = ''; } }, 150)); }
     $.querySelectorAll('[data-bmform]').forEach(b => b.addEventListener('click', () => {
-      const X = bmSujet() || {}; S.bmForm = { unite: X.mesure === 'diametre' ? 'cm' : (X.mesure === 'poids' ? 'g' : 'piece'), ctype: 'Artisan', nom: X.cle === 'produit' ? X.titre : '' }; S.bmMsg = null; rendre(); }));
+      const X = bmSujet() || {}; S.bmForm = { unite: X.mesure === 'diametre' ? 'cm' : (X.mesure === 'poids' ? 'g' : 'piece'), ctype: 'bakery', nom: X.cle === 'produit' ? X.titre : '' }; S.bmMsg = null; rendre(); }));
+    // Gérer les concurrents, corriger un prix relevé (04/12/2026, audit E : concurrents.js, dans TF Buddy) ; l'écran relit après.
+    const bmApres = () => lireAux(cleBM(), cheminBM() + '&rafraichir=1', true);
+    $.querySelectorAll('[data-bmgerer]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, apres: bmApres })));
+    $.querySelectorAll('[data-bmcorr]').forEach(b => b.addEventListener('click', () => { const [o, i] = b.dataset.bmcorr.split(':').map(Number); window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, observation: o, element: i, apres: bmApres }); }));
     $.querySelectorAll('[data-bmferme]').forEach(b => b.addEventListener('click', () => { S.bmForm = null; rendre(); }));
     $.querySelectorAll('[data-bmc]').forEach(el => el.addEventListener('change', bmLireForm));
     $.querySelectorAll('[data-bmenv]').forEach(b => b.addEventListener('click', () => {
@@ -7580,10 +7604,15 @@
   function cheminFR() { return '/exploitation/frais?shop=' + encodeURIComponent(S.shop) + '&mois=' + S.frMois; }
   const frMoisLib = ym => MOIS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
   function frMoisPas(n) { const t = new Date(+S.frMois.slice(0, 4), +S.frMois.slice(5, 7) - 1 + n, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
+  // Les mois à venir se lisent (04/12/2026, audit de reprise F, gênant 6) : jusqu'à décembre de l'année prochaine (phMoisMax).
+  const frMax = () => (+AUJ.slice(0, 4) + 1) + '-12';
+  /** Les lignes du mois et leurs gestes (frais.js, 04/12/2026) : modifier, supprimer, copier du mois précédent. */
+  const frLignes = D => window.DashFrais ? window.DashFrais.html(D, frCtx(D)) : '';
+  function frCtx(D) { return { D, shop: S.shop, api: API, mois: S.frMois, moisLib: frMoisLib, fU, fD, esc, relire: frRelire, rendre }; }
   function rendFrais() {
     S.frMois = S.frMois || AUJ.slice(0, 7);
     const k = cleFR(), D = S.aux[k], ceMois = AUJ.slice(0, 7);
-    const nav = `<div class="fx-nav"><span class="db-lab">Mois</span><button class="db-btn" data-frm="-1" aria-label="mois précédent">‹</button><span class="fx-mois">${esc(frMoisLib(S.frMois))}</span><button class="db-btn" data-frm="1" aria-label="mois suivant"${S.frMois >= ceMois ? ' disabled' : ''}>›</button>${S.frMois !== ceMois ? '<button class="db-btn" data-frm="0">Ce mois-ci</button>' : ''}</div>`;
+    const nav = `<div class="fx-nav"><span class="db-lab">Mois</span><button class="db-btn" data-frm="-1" aria-label="mois précédent">‹</button><span class="fx-mois">${esc(frMoisLib(S.frMois))}</span><button class="db-btn" data-frm="1" aria-label="mois suivant"${S.frMois >= frMax() ? ' disabled' : ''}>›</button>${S.frMois !== ceMois ? '<button class="db-btn" data-frm="0">Ce mois-ci</button>' : ''}</div>`;
     let h = `<div class="fx">${nav}<p class="fx-intro">Les frais du magasin, tels qu’ils sont saisis au panel pour le mois. Pour chaque poste, indique si le montant saisi contient la TVA et à quel taux : le P&amp;L court retire cette TVA, il se lit hors TVA de bout en bout. Le choix se garde pour le poste, d’un mois à l’autre. Un frais qui manque s’ajoute au panel plus bas, pour le mois ou toute l’année.</p>`;
     // « Relire » dans l'onglet (22/11/2026) : la vignette Relire n'est plus que sur l'Opérationnel.
     const relire = '<button type="button" class="db-btn" data-frrelire="1">↻ Relire</button>';
@@ -7591,7 +7620,7 @@
     if (!D) { return h + squelette(6) + '</div>'; }
     if (D.indispo) { return h + `<div class="db-alerte">${esc(D.motif || 'frais indisponibles')}</div></div>`; }
     if (!D.lu) { return h + `<div class="db-alerte">Le panel n’a pas répondu pour les frais de ${esc(frMoisLib(S.frMois))}. ${relire}</div>${frRendAjout(D)}</div>`; }
-    if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frRendAjout(D)}</div>`; }
+    if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frLignes(D)}${frRendAjout(D)}</div>`; }
     const TAUX = D.taux || [0, 6, 12, 21];
     const seg = (opts, on, attr) => `<span class="seg${on == null ? ' vide' : ''}">${opts.map(([v, l]) => `<button type="button" class="${v === on ? 'is-on' : ''}" ${attr(v)}>${l}</button>`).join('')}</span>`;
     const lignes = D.lignes.map((l, i) => {
@@ -7616,7 +7645,7 @@
       <tbody>${lignes}
         <tr class="tot"><td>Total du mois<span class="sub">${D.postes - ai} poste${D.postes - ai > 1 ? 's' : ''} indiqué${D.postes - ai > 1 ? 's' : ''} sur ${D.postes}</span></td><td class="n">${fU(D.saisi)}</td><td></td><td></td><td class="n">${fU(D.ht)}</td><td class="n">${fU(D.tva)}</td></tr>
       </tbody></table></div></div>`;
-    h += frRendAjout(D);
+    h += frLignes(D) + frRendAjout(D);
     // Ce que ça change dans le P&L court : les frais du jour (le panel les alloue à aujourd'hui), ceux du mois, et leur
     // part dans le CA du jour si le Résultat d'aujourd'hui est lu (le rail le lit).
     const JM = S.frMois === ceMois && S.date === AUJ ? magasin(S.aux['jourM|' + AUJ]) : null;
@@ -7640,11 +7669,12 @@
     $.querySelectorAll('[data-frrelire]').forEach(b => b.addEventListener('click', () => { delete S.err[cleFR()]; lireAux(cleFR(), cheminFR(), true); }));
     $.querySelectorAll('[data-frm]').forEach(b => b.addEventListener('click', () => {
       const n = +b.dataset.frm, ce = AUJ.slice(0, 7);
-      S.frMois = n === 0 ? ce : frMoisPas(n); if (S.frMois > ce) { S.frMois = ce; }
+      S.frMois = n === 0 ? ce : frMoisPas(n); if (S.frMois > frMax()) { S.frMois = frMax(); }
       delete S.err.frEcr; charger(false);
     }));
     frBrancherAjout();
     const D = S.aux[cleFR()];
+    if (D && window.DashFrais) { window.DashFrais.brancher(frCtx(D)); }
     if (!D || !Array.isArray(D.lignes)) { return; }
     const choisir = (i, tva, taux) => {
       const l = D.lignes[i]; if (!l || FR_EC[l.cle]) { return; }
@@ -7675,7 +7705,7 @@
    * seule si le panel reporte le frais de lui-même) et le dit mois par mois ; « Annuler » supprime au panel ce qu'il a
    * créé. La TVA du nouveau poste peut s'indiquer d'emblée. */
   function frForm() {
-    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null }; }
+    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null, jour: '1' }; }
     return S.frF;
   }
   /** Les mois d'un ajout, comme le serveur (phMoisCibles). */
@@ -7686,12 +7716,15 @@
   }
   const frPlage = (du, au) => du === au ? frMoisLib(du) : (du.slice(0, 4) === au.slice(0, 4) ? MOIS[+du.slice(5, 7) - 1] : frMoisLib(du)) + ' → ' + frMoisLib(au);
   const frMontant = F => parseFloat(String(F.montant).replace(/\s/g, '').replace(',', '.'));
+  /** Le jour du mois choisi (04/12/2026, gênant 6 : la date du frais, comme au panel) ; 1 sinon. Borné à la fin du mois au serveur. */
+  const frJour = F => { const j = parseInt(F.jour, 10); return j >= 1 && j <= 31 ? j : 1; };
   /** Ce qui manque au formulaire, sinon '' : le libellé, le montant, le type (quand le panel en propose). */
   function frManque(F, D) {
     const m = [];
     if (!F.nom.trim()) { m.push('le libellé'); }
     if (!(frMontant(F) > 0)) { m.push('le montant'); }
     if (((D || {}).types || []).length && !F.type) { m.push('le type'); }
+    if (String(F.jour || '').trim() && !(+F.jour >= 1 && +F.jour <= 31 && Number.isInteger(+F.jour))) { m.push('le jour (1 à 31)'); }
     return m.join(', ');
   }
   /** L'aperçu, en texte : combien de mois, de quand à quand, combien par mois et en tout (réparti au centime, comme phMontants). */
@@ -7700,7 +7733,8 @@
     if (manque) { return 'À indiquer : ' + manque + '.'; }
     const M = frMoisAjout(F), n = M.length, v = frMontant(F), c = Math.round(v * 100);
     const pm = F.base === 'total' ? Math.floor(c / n) / 100 : Math.round(v * 100) / 100, der = F.base === 'total' ? (c - Math.floor(c / n) * (n - 1)) / 100 : pm;
-    return `${n} mois au panel (${frPlage(M[0], M[n - 1])}) : ${fU(pm)} par mois${der !== pm ? ', le dernier ' + fU(der) : ''} · ${fU(F.base === 'total' ? v : pm * n)} en tout.`;
+    const j = frJour(F);
+    return `${n} mois au panel (${frPlage(M[0], M[n - 1])}), ${j === 1 ? 'le 1er' : 'le ' + j}${n > 1 ? ' de chaque mois' : ''} : ${fU(pm)} par mois${der !== pm ? ', le dernier ' + fU(der) : ''} · ${fU(F.base === 'total' ? v : pm * n)} en tout.`;
   }
   const frBouton = F => { const n = frMoisAjout(F).length; return n > 1 ? 'Ajouter les ' + n + ' mois au panel' : 'Ajouter au panel'; };
   function frRendAjout(D) {
@@ -7722,6 +7756,7 @@
         </div>
         <div class="pm-row fx-aj-r2">
           <div class="pm-f"><label>${F.repeter === 'annee' ? 'Année' : (F.repeter === 'mois' ? 'Mois' : 'À partir de')}</label><select class="pm-in" data-frin="mois">${moisOpts}</select></div>
+          <div class="pm-f"><label>Jour du mois</label><input class="pm-in fx-aj-j" data-frin="jour" inputmode="numeric" maxlength="2" autocomplete="off" value="${esc(F.jour == null ? '1' : F.jour)}" title="la date du frais au panel ; au-delà de la fin du mois, le dernier jour"></div>
           <div class="pm-f"><label>Répéter</label>${segF('repeter', [['mois', 'ce mois seulement'], ['fin', 'jusqu’en décembre'], ['annee', 'toute l’année']])}</div>
           <div class="pm-f"><label>TVA comprise dans le montant ?</label><span>${segF('tva', [[true, 'Oui'], [false, 'Non']])}${F.tva !== null ? segF('taux', TAUX.map(t => [+t, nf(+t, 0) + ' %'])) : ''}</span></div>
         </div>
@@ -7762,7 +7797,7 @@
     const M = frMoisAjout(F);
     if (M.length > 1 && !window.confirm(`Créer « ${F.nom.trim()} » au panel pour ${M.length} mois (${frPlage(M[0], M[M.length - 1])}) ?`)) { return; }
     S.frEnv = true; delete S.err.frAj; S.frR = null; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
+    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
       .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; frRelire(M); } })
       .catch(e => { S.err.frAj = e.message; })
       .finally(() => { S.frEnv = false; rendre(); });
@@ -10821,7 +10856,8 @@
     return { c: 'att', lib: 'Envoyée · en attente' };
   }
   /** Les réclamations de produits : celles sans matière ou au motif brut « delivery_issue » sont dans Hors produit (03/12/2026). */
-  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes.filter(l => l.idMatiere && l.motifCode !== 'delivery_issue') : []; }
+  function rcLignes() { const D = S.aux[cleRC()]; return D && Array.isArray(D.lignes) ? D.lignes.filter(l => l.type ? l.type === 'produit' : l.idMatiere && l.motifCode !== 'delivery_issue') : []; }
+  const RC_COMP = { CREDIT_NOTE: 'note de crédit', REPLACEMENT: 'remplacement', REFUND: 'remboursement', DISCOUNT: 'remise', NONE: 'aucune' };
 
   function rcCarte(l) {
     const e = rcEtat(l), j = rcJours(l.le);
@@ -10841,9 +10877,16 @@
     if (l.montant) { bouts.push(fE(l.montant)); }
     bouts.push(nPh ? '' + rcPl(nPh, 'photo') : 'sans photo');
     const tx = rcPremiere(l.texte);
-    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e.c}">${esc(e.lib)}</span><span class="d">${esc(fD(l.le))}${l.id ? ' · n° ' + l.id : ''}</span></div>
+    // Le détail du panel (§16 de l'audit D) : la clé, la commande, le SKU, la suite donnée, les pièces jointes du panel.
+    const suite = [l.qteAcceptee != null ? nf(l.qteAcceptee, l.qteAcceptee % 1 ? 1 : 0) + ' accepté' + (l.qteAcceptee > 1 ? 's' : '') : '',
+      l.compensation ? 'compensation : ' + esc(RC_COMP[String(l.compensation).toUpperCase()] || String(l.compensation).toLowerCase().replace(/_/g, ' ')) : '',
+      l.action ? 'demandé : ' + esc(RC_COMP[String(l.action).toUpperCase()] || String(l.action).toLowerCase().replace(/_/g, ' ')) : ''].filter(Boolean);
+    const pieces = Array.isArray(l.pieces) ? l.pieces : [];
+    return `<div class="rc-carte"><div class="l1"><span class="rc-st ${e.c}">${esc(e.lib)}</span><span class="d">${esc(fD(l.le))}${l.cle ? ' · ' + esc(l.cle) : l.id ? ' · n° ' + l.id : ''}</span></div>
       <b class="ref">${esc(l.reference || 'Réclamation')}</b><div class="l2">${bouts.join(' · ')}</div>
-      ${tx ? `<div class="tx">${esc(tx)}</div>` : ''}
+      <div class="l2">${[l.fournisseur ? esc(l.fournisseur) : '', l.commande ? 'commande ' + esc(l.commande) : '', l.sku ? 'SKU ' + esc(l.sku) : ''].filter(Boolean).join(' · ')}</div>
+      ${suite.length ? `<div class="l2">${suite.join(' · ')}</div>` : ''}${l.resolution ? `<div class="tx">${esc(l.resolution)}</div>` : ''}
+      ${tx ? `<div class="tx">${esc(tx)}</div>` : ''}${pieces.length ? `<div class="l2">${pieces.map(x => `<button class="rc-lien" data-rcpiece="${esc(x.uuid)}">${esc(x.nom || 'pièce jointe')}</button>`).join(' · ')}</div>` : ''}
       ${P.length ? `<div class="rc-vign">${P.map(c => `<a href="../${esc(c)}" target="_blank" rel="noopener"><img src="../${esc(c)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}${rep}</div>`;
   }
 
@@ -10869,10 +10912,12 @@
   }
   function rcLivraison(F, R) {
     const L = rcLivraisons(F, rcMatiere(F, R));
-    return L.find(l => String(l.id) === String(R.livraison)) || L[0] || null;
+    // Une livraison demandée (« réclamer » depuis Reçues, ou choisie) : elle, ou aucune. Sans demande : la plus récente reçue.
+    if (R.livraison != null && R.livraison !== '') { return L.find(l => String(l.id) === String(R.livraison)) || null; }
+    return L[0] || null;
   }
   function rcLivLib(l) {
-    const quand = l.source !== 'en cours' ? 'réclamée le ' + fD(l.le)
+    const quand = l.source === 'livrée' ? 'livrée le ' + fD(l.le) : l.source !== 'en cours' ? 'réclamée le ' + fD(l.le)
       : (l.attendue ? (l.attendue <= AUJ ? 'attendue le ' : 'à venir le ') + fD(l.attendue) : 'commandée le ' + fD(l.le));
     return quand + ' · …' + String(l.cle || l.id).slice(-6);
   }
@@ -10901,7 +10946,7 @@
     if (!R.photos.length) { return R.traite ? 'Photo en cours…' : 'Prendre la photo d’abord'; }
     const m = rcMatiere(F, R);
     if (!m) { return 'Choisir le produit'; }
-    if (!rcLivraison(F, R)) { return 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
+    if (!rcLivraison(F, R)) { return rcLivraisons(F, m).length ? 'Choisir la livraison' : 'Aucune livraison de ' + rcFournNom(F, m.fournisseur); }
     if (!rcQte(R)) { return 'Indiquer combien'; }
     if (!R.motif) { return 'Choisir le problème'; }
     return '';
@@ -10974,7 +11019,8 @@
           h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${sc.etat === 'appris' ? 'Code retenu : reconnu au prochain scan' : 'Reconnu par le code-barres'}${et ? ' · ' + esc(et) : ''}</span></div>`;
         } else if (et) { h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${esc(et)}</span></div>`; }
         h += L.length
-          ? `<label class="rc-liv">Livraison <select id="rc-liv" data-rcliv="1">${L.map(l => `<option value="${esc(l.id)}"${liv && String(l.id) === String(liv.id) ? ' selected' : ''}>${esc(rcLivLib(l))}</option>`).join('')}</select></label>`
+          ? `<label class="rc-liv">Livraison <select id="rc-liv" data-rcliv="1">${liv ? '' : '<option value="" selected>Choisir la livraison</option>'}${L.map(l => `<option value="${esc(l.id)}"${liv && String(l.id) === String(liv.id) ? ' selected' : ''}>${esc(rcLivLib(l))}</option>`).join('')}</select></label>`
+            + (!liv && R.livraison ? `<div class="rc-err">La livraison demandée n’est pas parmi celles de ${esc(rcFournNom(F, m.fournisseur))} pour ce magasin : choisissez la bonne.</div>` : '')
           : `<div class="rc-err">Aucune livraison de ${esc(rcFournNom(F, m.fournisseur))} connue pour ce magasin : la réclamation ne peut pas partir d’ici.</div>`;
       } else if (saisie) {
         const H = rcHabituels(F);
@@ -11007,9 +11053,12 @@
     const n = c => L.filter(l => rcEtat(l).c === c).length;
     const F = [['tout', 'Toutes', L.length], ['att', 'En attente', n('att')], ['sans', 'Sans suite', n('sans')], ['ok', 'Réglées', n('ok')], ['ko', 'Refusées', n('ko')]];
     if (S.rcFiltre !== 'tout' && !n(S.rcFiltre)) { S.rcFiltre = 'tout'; }
-    const vis = S.rcFiltre === 'tout' ? L : L.filter(l => rcEtat(l).c === S.rcFiltre);
+    const fours = [...new Set(L.map(l => l.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (S.rcFour && !fours.includes(S.rcFour)) { S.rcFour = ''; }
+    const vis = L.filter(l => (S.rcFiltre === 'tout' || rcEtat(l).c === S.rcFiltre) && (!S.rcFour || l.fournisseur === S.rcFour));
     h += `<div class="rc-resume">${D.ouvertes ? `<b>${D.ouvertes}</b> ouverte${D.ouvertes > 1 ? 's' : ''}` : 'Tout est réglé'}${D.montantOuvert ? ' · ' + fE(D.montantOuvert) + ' au prix d’achat' : ''}</div>`;
     h += `<div class="rc-filtres">${F.filter(f => f[0] === 'tout' || f[2]).map(f => `<button data-rcfiltre="${f[0]}" class="${S.rcFiltre === f[0] ? 'on' : ''}">${f[1]}<b>${f[2]}</b></button>`).join('')}</div>`;
+    if (fours.length > 1) { h += `<select class="rc-in" style="margin:0 0 10px" data-rcfour="1" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>${fours.map(f => `<option${f === S.rcFour ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select>`; }
     return h + vis.map(rcCarte).join('') + '</div>';
   }
   function rendReclamation() {
@@ -11383,7 +11432,7 @@
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
     R.envoi = true; R.err = null; rendre();
     Promise.all(R.photos.map(p => rcDataUrl(p.blob)))
-      .then(photos => ecrire('/fournisseurs/reclamation', {
+      .then(photos => ecrireTfb('/fournisseurs/reclamation', {
         shopId: S.shop, idMatiere: m.id, sku: m.sku, nomMatiere: m.nom, idFournisseur: m.fournisseur, idUnite: m.idUnite,
         quantite: q, idLivraison: liv.id, motif: R.motif, action: 'REPLACEMENT',
         texte: [R.note.trim(), rcEtiquette(R.scan) ? 'Étiquette : ' + rcEtiquette(R.scan) : ''].filter(Boolean).join('\n\n'),
@@ -11397,7 +11446,24 @@
         lireAux(cleRC(), cheminRC(), true); lireAux(cleRCR(), cheminRCR(), true);
         rendre();
       })
-      .catch(e => { R.envoi = false; R.err = e.message; rendre(); });
+      .catch(e => {
+        // Sans réponse de TF Buddy, la réclamation a pu partir : le formulaire se vide, la liste se relit, rien ne se renvoie.
+        if (!e.corps || e.corps.incertain) {
+          R.photos.forEach(p => URL.revokeObjectURL(p.url));
+          S.rc = rcNeuf(); S.rc.err = (e.corps && e.corps.error) || 'Pas de réponse : issue incertaine, relisez la liste avant de recommencer.';
+          lireAux(cleRC(), cheminRC(), true); lireAux(cleRCR(), cheminRCR(), true); rendre(); return;
+        }
+        R.envoi = false; R.err = e.message; rendre();
+      });
+  }
+  /** Une pièce jointe du panel : son adresse signée, relue au clic (compte du magasin), ouverte dans un nouvel onglet. */
+  function rcPiece(uuid) {
+    const w = window.open('about:blank', '_blank');
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    h.then(t => fetch(API + '/dashboard/achats/piece?' + new URLSearchParams({ shop: S.shop, uuid }).toString(), { headers: Object.assign({ Accept: 'application/json' }, t || {}), credentials: 'same-origin' }))
+      .then(r => r.json().then(j => { if (!r.ok || !j.url) { throw new Error((j && j.error) || ('HTTP ' + r.status)); } return j.url; }))
+      .then(u => { if (w) { w.opener = null; w.location.href = u; } else { window.open(u, '_blank', 'noopener'); } })
+      .catch(e => { if (w) { w.close(); } rcForm().err = 'Pièce jointe : ' + e.message; rendre(); });
   }
 
   /* Les onglets de Produits sur la page Développement (03/12/2026) ; les autres onglets sont ceux de produits.js. */
@@ -11442,6 +11508,7 @@
     if (d.rcenvoyer) { rcEnvoyer(); return; }
     if (d.rcfaitx) { S.rcFait = null; rendre(); return; }
     if (d.rcfiltre) { S.rcFiltre = d.rcfiltre; rendre(); }
+    if (d.rcpiece) { rcPiece(d.rcpiece); }
   });
   $.addEventListener('input', e => {
     if (S.vue !== 'reclamation' || !e.target.dataset) { return; }
@@ -11451,7 +11518,9 @@
     if (t.dataset.rcqte) { R.qte = t.value; rcMajEnvoi(); }
   });
   $.addEventListener('change', e => {
-    if (S.vue !== 'reclamation' || !e.target.dataset || !e.target.dataset.rcliv) { return; }
+    if (S.vue !== 'reclamation' || !e.target.dataset) { return; }
+    if (e.target.dataset.rcfour) { S.rcFour = e.target.value; rendre(); return; }
+    if (!e.target.dataset.rcliv) { return; }
     rcForm().livraison = e.target.value; rendre();
   });
 

@@ -136,7 +136,8 @@ function bancPrpUne(int $id, array $E): ?array
 
 function bancPrpBinaire(string $chem, bool $magasin): ?array
 {
-    if (!preg_match('#^/panel/shops/3/franchise/routes/\d+/(production-sheet\.pdf|offices/\d+/sites/\d+/production-list\.pdf)$#', $chem)) { return null; }
+    // La fiche de production d'un bureau sur un site (04/12/2026, audit A, gênant 6) : `offices/{o}/sites/{s}/production-sheet.pdf`.
+    if (!preg_match('#^/panel/shops/3/franchise/routes/\d+/(production-sheet\.pdf|offices/\d+/sites/\d+/production-(list|sheet)\.pdf)$#', $chem)) { return null; }
     if (!$magasin) { return [401, '', 'text/plain']; }
     return [200, bancAchPdf('Banc TF Buddy : fiche de la tournée'), 'application/pdf'];
 }

@@ -32,7 +32,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return $GLOBALS['shopJeton'] === null ? ['id_owner' => 57] : ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton']]; }
+function tfbmCharge(string $j): ?array { return $GLOBALS['shopJeton'] === null ? ['sub' => 57] : ['sub' => 57, 'id_shop' => $GLOBALS['shopJeton']]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -308,6 +308,75 @@ $GLOBALS['shopJeton'] = 5; $GLOBALS['suivi'] = [];
 verifie('jeton d’un autre magasin : refusé même avec le helpdesk, rien envoyé', (post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D'])['refus'] ?? false) && $GLOBALS['envois'] === [] && $GLOBALS['suivi'] === []);
 verifie('jeton d’un autre magasin : la liste refusée, pas de repli sur le cockpit', (get('/dashboard/assistance/demandes')['refus'] ?? false) && $GLOBALS['envois'] === []);
 $GLOBALS['shopJeton'] = 3;
+
+// --- 04/12/2026, audit de reprise F : les fichiers du panel (gênant 8) et la base de connaissance (gênant 5) ----------
+echo "\nLes fichiers Word, Excel, texte et ZIP (gênant 8)\n";
+$u16 = static fn (string $t): string => implode("\0", str_split($t)) . "\0";
+$ole = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" . str_repeat("\0", 40);
+$zip = static fn (string ...$noms): string => "PK\x03\x04" . str_repeat("\0", 26) . implode("\0", $noms);
+verifie('doc (OLE + WordDocument) admis', astFichier($dataUrl($ole . $u16('WordDocument')), 'note.doc')[1] === 'application/msword');
+verifie('xls (OLE + Workbook) admis', astFichier($dataUrl($ole . $u16('Workbook')), 'stock.xls')[1] === 'application/vnd.ms-excel');
+verifie('doc avec macros (_VBA_PROJECT) refusé', astFichier($dataUrl($ole . $u16('WordDocument') . $u16('_VBA_PROJECT')), 'a.doc')[0] === null);
+verifie('xls avec macros (Macros) refusé', astFichier($dataUrl($ole . $u16('Workbook') . $u16('Macros')), 'a.xls')[0] === null);
+verifie('OLE sans flux connu refusé', astFichier($dataUrl($ole . 'rien'), 'a.doc')[0] === null);
+verifie('docx (word/document.xml) admis', astFichier($dataUrl($zip('[Content_Types].xml', 'word/document.xml')), 'lettre.docx')[1] === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+verifie('xlsx (xl/workbook.xml) admis', astFichier($dataUrl($zip('xl/workbook.xml')), 'tableau.xlsx')[1] === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+verifie('xlsm (vbaProject.bin) refusé, même nommé .xlsx', astFichier($dataUrl($zip('xl/workbook.xml', 'xl/vbaProject.bin')), 'a.xlsx')[0] === null);
+verifie('ZIP admis', astFichier($dataUrl($zip('photos/a.jpg')), 'photos.zip')[1] === 'application/zip');
+verifie('texte UTF-8 sous .txt admis', astFichier($dataUrl("Bonjour,\r\nle four 2 chauffe mal.\tMerci"), 'note.txt')[1] === 'text/plain');
+verifie('texte sans .txt refusé (le nom ne fait jamais accepter seul, mais le texte le demande)', astFichier($dataUrl('Bonjour'), 'note')[0] === null);
+verifie('texte balisé (HTML) sous .txt refusé', astFichier($dataUrl("  <html><script>alert(1)</script>"), 'a.txt')[0] === null);
+verifie('texte avec octet de contrôle refusé', astFichier($dataUrl("abc\x01def"), 'a.txt')[0] === null);
+verifie('texte en Latin-1 invalide refusé', astFichier($dataUrl("caf\xE9"), 'a.txt')[0] === null);
+verifie('le nom .txt ne fait pas passer un exécutable', astFichier($dataUrl("MZ\x90\0\x03\0\0\0"), 'a.txt')[0] === null);
+verifie('message du refus : les formats admis', str_contains((string) astFichier($dataUrl('MZ'), 'a.exe')[1], 'Word, Excel, texte ou ZIP'));
+verifie('la taille reste bornée (6 Mo)', str_contains((string) astFichier($dataUrl($zip('a') . str_repeat('a', AST_FICHIER_MAX)), 'a.zip')[1], 'lourd'));
+
+echo "\nLa base de connaissance (gênant 5)\n";
+$auj = date('Y-m-d');
+$jour = static fn (int $n): string => date('Y-m-d', strtotime(($n >= 0 ? '+' : '') . $n . ' days')) . ' 08:00:00';
+$mag = static fn (int ...$ids): array => array_map(static fn ($i) => ['id' => $i, 'name' => 'M' . $i, 'representative_name' => 'leurre.rep', 'phone' => '+32 470 00 00 00', 'email' => 'leurre.magasin@exemple.be'], $ids);
+$res = static fn (int $id, array $plus = []) => $plus + ['id' => $id, 'title' => 'Ressource ' . $id, 'slug' => 's' . $id, 'summary' => 'Résumé ' . $id, 'url' => 'https://aide.exemple.be/' . $id,
+    'id_category' => 1, 'status' => 'published', 'publish_at' => $jour(-10), 'expires_at' => null, 'created_by' => 12, 'ulid_str' => 'leurre-ulid', 'shops' => $mag(3), 'category_name' => 'Caisse'];
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3;
+$GLOBALS['rep']['GET /knowledge-base/categories'] = $ok200([['id' => 1, 'name' => 'Caisse et application'], ['id' => 2, 'name' => 'Hygiène'], ['id' => 0, 'name' => 'x']]);
+$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = $ok200([
+    $res(11), $res(12, ['id_category' => 2, 'expires_at' => $jour(3)]), $res(13, ['id_category' => 9, 'category_name' => 'Vente', 'url' => 'http://aide.exemple.be/13']),
+    $res(14, ['url' => 'javascript:alert(1)', 'shops' => []]),
+    $res(90, ['expires_at' => $jour(-1)]), $res(91, ['publish_at' => $jour(2)]), $res(92, ['status' => 'draft']), $res(93, ['shops' => $mag(5, 7)]),
+    $res(94, ['url' => 'https://cockpit.exemple.be/formation/catalogue/#/videos/v/x']), $res(95, ['url' => 'https://cockpit.exemple.be/dashboard/videos/caisse.mp4']),
+    $res(11), $res(0), $res(96, ['title' => '']),
+]);
+$x = get('/dashboard/assistance/savoir');
+$ids = array_column($x['ressources'] ?? [], 'id');
+verifie('savoir : lu avec le compte du magasin', ($x['ok'] ?? false) && $x['compte'] === 'magasin' && envoyes()[0][2] === '/shops/3/knowledge-base/resources' && envoyes('cockpit') === []);
+verifie('savoir : publiées, parues, pas expirées, du magasin (une fois chacune)', $ids === [11, 13, 14, 12] || (count($ids) === 4 && !array_diff([11, 12, 13, 14], $ids)), json_encode($ids));
+verifie('savoir : expirée, à venir, brouillon, autre magasin, vides écartés et comptés', $x['ecartees'] === 6, (string) ($x['ecartees'] ?? ''));
+verifie('savoir : médiathèque de Se former pas répétée, comptée', $x['dansSeFormer'] === 2 && !in_array(94, $ids, true) && !in_array(95, $ids, true));
+$par = array_column($x['ressources'], null, 'id');
+verifie('savoir : https seulement (http et javascript: → sans lien)', $par[11]['url'] === 'https://aide.exemple.be/11' && $par[13]['url'] === '' && $par[14]['url'] === '');
+verifie('savoir : la catégorie par son nom de TF Buddy, sinon category_name', $par[12]['categorie'] === 'Hygiène' && $par[11]['categorie'] === 'Caisse et application' && $par[13]['categorie'] === 'Vente');
+verifie('savoir : la date de fin dite', $par[12]['au'] === substr($jour(3), 0, 10) && $par[11]['au'] === null);
+verifie('savoir : liste blanche des champs', array_keys($par[11]) === ['id', 'titre', 'resume', 'categorieId', 'categorie', 'du', 'au', 'url']);
+verifie('savoir : ni magasins affectés, ni e-mail, ni téléphone, ni ulid', !preg_match('/leurre|shops|email|phone|ulid|\+32/i', json_encode($x)));
+verifie('savoir : les catégories qui ont une ressource, comptées', $x['categories'] === [['nom' => 'Caisse et application', 'n' => 2], ['nom' => 'Hygiène', 'n' => 1], ['nom' => 'Vente', 'n' => 1]], json_encode($x['categories']));
+$GLOBALS['jeton'] = null;
+$GLOBALS['rep']['COCKPIT /shops/3/knowledge-base/resources'] = $ok200([$res(11)]);
+$GLOBALS['rep']['COCKPIT /knowledge-base/categories'] = $ok200([]);
+$x = get('/dashboard/assistance/savoir');
+verifie('savoir sans compte du magasin : lu avec celui du cockpit, en lecture seule', ($x['ok'] ?? false) && $x['compte'] === 'cockpit' && array_column($x['ressources'], 'id') === [11] && $x['ressources'][0]['categorie'] === 'Caisse' && envoyes() === []);
+$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 5;
+$x = get('/dashboard/assistance/savoir');
+verifie('savoir avec le jeton d’un autre magasin : ce jeton n’est pas utilisé (cockpit)', ($x['ok'] ?? false) && $x['compte'] === 'cockpit' && envoyes() === []);
+$GLOBALS['shopJeton'] = 3;
+$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = [404, ['description' => 'NOT_FOUND']];
+$x = get('/dashboard/assistance/savoir');
+verifie('savoir : 404 de TF Buddy → base vide, pas une erreur', ($x['ok'] ?? false) && $x['ressources'] === []);
+$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = [500, null];
+$x = get('/dashboard/assistance/savoir');
+verifie('savoir : TF Buddy en panne → 502 dit', !($x['ok'] ?? true) && http_response_code() === 502 && str_contains($x['error'] ?? '', 'base de connaissance'));
+$x = post('/dashboard/assistance/savoir', []);
+verifie('savoir : rien ne s’écrit (POST inconnu)', http_response_code() === 404 && envoyes() === []);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

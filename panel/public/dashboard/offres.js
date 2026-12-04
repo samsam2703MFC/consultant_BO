@@ -218,7 +218,7 @@
   function apercu(o) {
     const c = o.client;
     const ht = o.totalNet, tva = ht != null ? o.totalProduits - ht : null;
-    const refs = [['Date', dFr(o.cree)], ['Jour de l’événement', o.jour ? dFr(o.jour) : '—'],
+    const refs = [['Date', dFr(o.cree)], ['Jour de l’événement', o.jour ? dFr(o.jour) + (o.heure ? ' à ' + o.heure.replace(':', ' h ') : '') : '—'],
       [o.retrait ? 'Retrait' : 'Livraison', o.retrait ? 'en magasin' : [o.livraison.rue, [o.livraison.cp, o.livraison.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—'],
       ['Conditions', o.conditions || '—']];
     return `<div class="doc-a4">
@@ -282,21 +282,24 @@
   /* --- le formulaire : les champs de OfferInput ----------------------------------------------------------------- */
   function brouillon(o) {
     if (!o) {
-      return { id: null, nom: '', description: '', client: null, jour: '', retrait: true, livraison: { rue: '', cp: '', ville: '', frais: '' }, conditions: '',
+      return { id: null, nom: '', description: '', client: null, jour: '', heure: '', retrait: true, livraison: { rue: '', cp: '', ville: '', frais: '' }, conditions: '',
         lignes: [], lignesDepart: '[]' };
     }
     const lignes = (o.lignes || []).map(l => ({ idProduit: l.idProduit, nom: l.nom, qte: l.qte, pu: l.pu, remiseValeur: l.remiseValeur, remiseMontant: l.remiseMontant, remiseType: l.remiseType }));
     return { id: o.id, nom: o.nom, description: o.description, client: o.client ? { id: o.client.id, nom: o.client.nom, b2b: o.client.b2b, ville: o.client.ville } : null,
-      jour: /^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : '', retrait: o.retrait,
+      jour: /^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : '', heure: o.heure || '', retrait: o.retrait,
       livraison: { rue: o.livraison.rue || '', cp: o.livraison.cp || '', ville: o.livraison.ville || '', frais: o.livraison.frais ? String(o.livraison.frais).replace('.', ',') : '' },
       conditions: o.conditions, lignes, lignesDepart: JSON.stringify(lignes) };
   }
-  /** Une ligne : la remise d'origine suit la quantité quand c'est un pourcentage. */
+  /** Une ligne : la remise suit la quantité — un pourcentage du prix (type 1), ou des euros par pièce (type 2, 04/12/2026,
+   *  audit B 3) ; une remise d'origine sans valeur garde son montant. Jamais plus que la ligne. */
   function totalLigne(l) {
     const q = lireNombre(l.qte), pu = lireNombre(l.pu);
     if (q == null || q === undefined || pu == null || pu === undefined) { return null; }
+    const v = lireNombre(l.remiseValeur);
     let rm = l.remiseMontant || 0;
-    if (rm > 0 && l.remiseValeur > 0 && l.remiseType !== 2) { rm = Math.round(q * pu * l.remiseValeur) / 100; }
+    if (v != null && v !== undefined) { rm = v <= 0 ? 0 : l.remiseType === 2 ? Math.round(q * v * 100) / 100 : Math.round(q * pu * v) / 100; }
+    rm = Math.min(Math.max(0, rm), Math.round(q * pu * 100) / 100);
     return { brut: q * pu, rm, total: Math.round((q * pu - rm) * 100) / 100 };
   }
   function formulaire() {
@@ -306,7 +309,7 @@
     const L = f.lignes.map((l, i) => { const t = totalLigne(l), m = ms[i]; return `<tr><td><input class="of-in" list="of-produits" data-ofl="${i}" data-ofc="nom" value="${esc(l.nom)}" placeholder="produit du catalogue du magasin">${l.idProduit ? '' : '<small class="of-ko">choisissez un produit de la liste</small>'}</td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="qte" value="${esc(nq(l.qte))}" inputmode="decimal"></td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="pu" value="${esc(l.pu == null ? '' : String(l.pu).replace('.', ','))}" inputmode="decimal"></td>
-      <td class="n">${t && t.rm > 0 ? eur(t.rm) : '—'}</td><td class="n">${t ? eur(t.total) : '—'}</td>
+      <td class="n"><span class="of-rem"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="remiseValeur" value="${esc(l.remiseValeur == null ? '' : String(l.remiseValeur).replace('.', ','))}" inputmode="decimal" placeholder="0" aria-label="Remise"><select class="of-in of-in--u" data-ofl="${i}" data-ofc="remiseType" aria-label="Remise en"><option value="1"${l.remiseType !== 2 ? ' selected' : ''}>%</option><option value="2"${l.remiseType === 2 ? ' selected' : ''}>€ / pièce</option></select></span>${t && t.rm > 0 ? `<small class="of-mu">− ${eur(t.rm)}</small>` : ''}</td><td class="n">${t ? eur(t.total) : '—'}</td>
       <td class="n">${m.marge != null ? `${eur(m.marge)}<small class="of-mz ${zoneMarge(m.pct)}">${pc1(m.pct)}</small>` : `<span class="of-mu">${l.idProduit && st.produits ? 'sans coût' : '—'}</span>`}</td>
       <td><button type="button" class="of-x" data-oflx="${i}" title="Retirer la ligne" aria-label="Retirer la ligne">×</button></td></tr>`; }).join('');
     const totP = f.lignes.reduce((s, l) => s + ((totalLigne(l) || {}).total || 0), 0);
@@ -322,7 +325,7 @@
               : `<div class="of-cli-q"><span class="seg"><button type="button" data-oftype="particulier" class="${c.type === 'particulier' ? 'is-on' : ''}">Particulier</button><button type="button" data-oftype="b2b" class="${c.type === 'b2b' ? 'is-on' : ''}">B2B</button></span>
                 <input class="of-in" id="of-cli-q" type="search" value="${esc(c.q)}" placeholder="${c.type === 'b2b' ? 'société, TVA… (vide : toutes)' : 'nom, e-mail, téléphone, ville…'}"></div>
                 <div class="of-cli-l">${c.enCours ? '<span class="of-mu">lecture…</span>' : ''}${c.err ? `<span class="of-ko">${esc(c.err)}</span>` : ''}${res}${c.l && !c.l.length ? '<span class="of-mu">aucun client trouvé dans TF Buddy</span>' : ''}</div>`}</div>
-          <label>Jour de l’événement<input class="of-in" type="date" data-off="jour" value="${esc(f.jour)}"></label>
+          <div class="of-quand"><label>Jour de l’événement<input class="of-in" type="date" data-off="jour" value="${esc(f.jour)}"></label><label>Heure<input class="of-in" type="time" data-off="heure" value="${esc(f.heure || '')}"></label></div>
           <div><span class="of-lab">Retrait ou livraison</span><span class="seg"><button type="button" data-ofretrait="1" class="${f.retrait ? 'is-on' : ''}">Retrait en magasin</button><button type="button" data-ofretrait="0" class="${f.retrait ? '' : 'is-on'}">Livraison</button></span></div>
           ${f.retrait ? '' : `<label class="large">Adresse de livraison<input class="of-in" data-ofliv="rue" value="${esc(f.livraison.rue)}"></label>
             <label>Code postal<input class="of-in" data-ofliv="cp" value="${esc(f.livraison.cp)}"></label><label>Ville<input class="of-in" data-ofliv="ville" value="${esc(f.livraison.ville)}"></label>
@@ -368,7 +371,8 @@
     const lignes = f.lignes.map(l => { const t = totalLigne(l); return { idProduit: l.idProduit, nom: l.nom, qte: lireNombre(l.qte), pu: lireNombre(l.pu), remiseValeur: l.remiseValeur, remiseMontant: t ? t.rm : 0, remiseType: l.remiseType }; });
     if (!f.nom.trim()) { st.msg = { ok: false, texte: 'Donnez un nom à l’offre.' }; return rendre(); }
     if (!lignes.length || lignes.some(l => !l.idProduit || !(l.qte > 0) || l.pu == null || l.pu === undefined || l.pu < 0)) { st.msg = { ok: false, texte: 'Chaque ligne demande un produit du catalogue, une quantité et un prix.' }; return rendre(); }
-    const corps = { nom: f.nom, description: f.description, conditions: f.conditions, jour: f.jour, retrait: f.retrait,
+    if (f.heure && !f.jour) { st.msg = { ok: false, texte: 'Une heure demande aussi le jour de l’événement.' }; return rendre(); }
+    const corps = { nom: f.nom, description: f.description, conditions: f.conditions, jour: f.jour, heure: f.heure || '', retrait: f.retrait,
       livraison: { rue: f.livraison.rue, cp: f.livraison.cp, ville: f.livraison.ville, frais: lireNombre(f.livraison.frais) || 0 } };
     if (f.client) { corps.clientId = f.client.id; }
     // Une modification ne renvoie les produits que s'ils ont changé : TF Buddy remplace alors toutes les lignes.
@@ -437,7 +441,9 @@
         if (p && (l.pu == null || l.pu === '') && p.prixTtc != null) { l.pu = p.prixTtc; }
         if (p && p.prixTtc != null && l.pu !== p.prixTtc && !l.puTouche) { l.pu = p.prixTtc; }
         l.remiseMontant = 0; l.remiseValeur = null; l.remiseType = null;
-      } else { l[c] = v; if (c === 'pu') { l.puTouche = true; } }
+      } else if (c === 'remiseValeur') { const x = lireNombre(v); l.remiseValeur = x == null || x === undefined ? null : x; if (l.remiseValeur == null) { l.remiseMontant = 0; } if (!l.remiseType) { l.remiseType = 1; } }
+      else if (c === 'remiseType') { l.remiseType = +v === 2 ? 2 : 1; }
+      else { l[c] = v; if (c === 'pu') { l.puTouche = true; } }
       rendre();
     });
     on('[data-oflx]', 'click', e => { f.lignes.splice(+e.currentTarget.dataset.oflx, 1); rendre(); });

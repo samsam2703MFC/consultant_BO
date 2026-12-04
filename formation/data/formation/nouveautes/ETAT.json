@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "1b2ef5e7c7520639b1424843af6b27c9a4e2c9b2",
-  "dernierCommitLuLe": "2026-12-03T05:19:00+01:00",
-  "passeLe": "2026-12-03",
-  "prochainNumero": 13,
+  "dernierCommitLu": "0616d214082a1e93b7fc5a37b6b66d50991d2e03",
+  "dernierCommitLuLe": "2026-12-04T05:18:26+01:00",
+  "passeLe": "2026-12-04",
+  "prochainNumero": 24,
   "themes": [
     {
       "n": 1,
@@ -247,6 +247,161 @@
       "code": "0.0.72",
       "version": "1.0",
       "statut": "publiee"
+    },
+    {
+      "n": 13,
+      "theme": "Le dashboard : Livraison (tournées, sites, bureaux, clients des bureaux)",
+      "id": "art-dash-livraison",
+      "fichier": "art-dash-livraison.json",
+      "sources": [
+        "1fca8eb",
+        "259c250",
+        "ac3b750",
+        "2026-12-03T11:16:05Z Livraison dans le rail",
+        "2026-12-03T11:54:31Z Livraison : assistants à tiroir",
+        "2026-12-03T09:43:01Z Clients › Bureaux : « Créer une tournée »"
+      ],
+      "etat": "publie",
+      "redigeLe": "2026-12-04",
+      "publieLe": "2026-12-04",
+      "code": "0.0.73",
+      "version": "1.0",
+      "statut": "publiee"
+    },
+    {
+      "n": 14,
+      "theme": "Le dashboard : Achats (matières, commandes fournisseurs, stock et inventaires, réclamations)",
+      "id": "art-dash-achats",
+      "fichier": "art-dash-achats.json",
+      "sources": [
+        "4b9e833",
+        "d6ee579",
+        "250efd8",
+        "dc9f709",
+        "2026-12-03T16:18:20Z transfert TF Buddy, modules 1 à 7",
+        "2026-12-03T06:47:15Z / 07:06:03Z Réclamation fournisseur"
+      ],
+      "etat": "publie",
+      "redigeLe": "2026-12-04",
+      "publieLe": "2026-12-04",
+      "code": "0.0.74",
+      "version": "1.0",
+      "statut": "publiee"
+    },
+    {
+      "n": 15,
+      "theme": "Le dashboard : la page Caisse (tickets, corrections, contrôle)",
+      "id": "art-dash-caisse",
+      "fichier": "art-dash-caisse.json",
+      "sources": [
+        "e0e9275",
+        "2026-12-03T16:18:20Z transfert TF Buddy, modules 1 à 7"
+      ],
+      "etat": "publie",
+      "redigeLe": "2026-12-04",
+      "publieLe": "2026-12-04",
+      "code": "0.0.75",
+      "version": "1.0",
+      "statut": "publiee"
+    },
+    {
+      "n": 16,
+      "theme": "Le dashboard : la page Factures (à facturer, émises, paiements différés, documents, Peppol)",
+      "id": "art-dash-factures",
+      "sources": [
+        "90ee95a",
+        "ae11fd4",
+        "2026-12-03T16:18:20Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 17,
+      "theme": "Le dashboard : Production (Modèle de la semaine, Retours, l'application Production dans La journée)",
+      "id": "art-dash-production",
+      "sources": [
+        "4b9e833",
+        "dab352e",
+        "2b14d10",
+        "2026-12-03T16:18:20Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 18,
+      "theme": "Le dashboard : Rapports et objectifs (Jour, Mois, Période, Ventes et marge, Objectifs)",
+      "id": "art-dash-rapports",
+      "sources": [
+        "55d9c3c",
+        "34b5e73",
+        "e602a88",
+        "2026-12-03T16:18:20Z",
+        "2026-12-03T20:30:57Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 19,
+      "theme": "Le dashboard : Boutique en ligne (réglages de retrait et de livraison, paiements Stripe)",
+      "id": "art-dash-boutique",
+      "sources": [
+        "403c681",
+        "5879c0a",
+        "2026-12-03T20:13:32Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 20,
+      "theme": "Le dashboard : Marketing (campagnes de TF Buddy dans Mon marketing, Supports marketing, QR codes du magasin)",
+      "id": "art-dash-marketing",
+      "sources": [
+        "783bb2c",
+        "8b72e62",
+        "6f09d23",
+        "2026-12-03T18:18:14Z",
+        "2026-12-03T20:13:32Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 21,
+      "theme": "Le dashboard : Trésorerie › Redevances (état du compte, factures, payer par carte)",
+      "id": "art-dash-redevances",
+      "sources": [
+        "7c462c3",
+        "2026-12-03T20:13:32Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 22,
+      "theme": "Le dashboard : Se former et aide › Assistance (demandes au réseau, consultants, réunions)",
+      "id": "art-dash-assistance",
+      "sources": [
+        "6f253ca",
+        "4fc8940",
+        "2026-12-03T20:13:32Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 23,
+      "theme": "Le dashboard : la roue › Réglages TF Buddy (appareils, imprimante d'étiquettes, paramètres de vente, modèles de messages, profil, abonnement)",
+      "id": "art-dash-reglages",
+      "sources": [
+        "703d49f",
+        "2026-12-03T20:13:32Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-04"
     }
   ],
   "ecartes": [
@@ -835,6 +990,75 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-03"
+    },
+    {
+      "sujet": "Trooper : annonce d'un magasin, visuels, Fable 5.2, humeur des agents, heures d'ouverture, objectif du jour (03/12)",
+      "sources": [
+        "shared/deploy.trigger 03/12 05:31 → 09:39"
+      ],
+      "raison": "écran du siège (assistant vocal du PDG)",
+      "le": "2026-12-04"
+    },
+    {
+      "sujet": "Franchisés Master : Zones & cheptels, Rémunération, assistant « Ajouter un Master », page /masterzone/, bonus, carte, rôle du Master (03–04/12)",
+      "sources": [
+        "9201b19",
+        "7a5b8f2",
+        "a62ca7f",
+        "5cb3b98",
+        "37ed253",
+        "ff91d9c",
+        "8cd7b23",
+        "…"
+      ],
+      "raison": "cockpit du siège et page personnelle du Master, hors magasin et consultant",
+      "le": "2026-12-04"
+    },
+    {
+      "sujet": "Réclamation fournisseur : diagnostic des pièces jointes, contains_attachments, export finalisé",
+      "sources": [
+        "dc9f709",
+        "250efd8"
+      ],
+      "raison": "changement interne (le geste visible est dans 0.0.74)",
+      "le": "2026-12-04"
+    },
+    {
+      "sujet": "Mise en commun du code (B), audit des envois de tfb-panel, rapports finaux, doublon 3 (Modèle → Plan, Clôture)",
+      "sources": [
+        "485f52d",
+        "3b11661",
+        "ef484bf",
+        "1769aab",
+        "77eba41",
+        "53b35e0",
+        "2b14d10",
+        "a048aa7",
+        "7800ebe"
+      ],
+      "raison": "changement interne (le Modèle et les Retours vont dans le thème 17)",
+      "le": "2026-12-04"
+    },
+    {
+      "sujet": "Objectifs : doublon 6 puis retour au budget du cockpit",
+      "sources": [
+        "e12e8b8",
+        "e602a88"
+      ],
+      "raison": "aller-retour sans changement à l'écran (Rapports › Objectifs : thème 18)",
+      "le": "2026-12-04"
+    },
+    {
+      "sujet": "Manuel opératoire thème 12 ; Manuels du 04/12 ; SOP du dashboard magasin (article v1.15, SOP v1.11)",
+      "sources": [
+        "c592be0",
+        "36fce8f",
+        "db02006",
+        "55d9c3c",
+        "2b1f9b3"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-04"
     }
   ],
   "misesAJourSignalees": [
@@ -1116,6 +1340,108 @@
         "aa103dd6"
       ],
       "le": "2026-12-03"
+    },
+    {
+      "code": "0.0.43",
+      "titre": "Le dashboard : l'onglet Produits",
+      "change": "Vendre › Produits gagne cinq onglets repris de TF Buddy : Tarifs (prix changé sur place, refusé au-dessus du maximum du réseau, arrondi aux 5 centimes), En caisse, Périodes, Stock, Pertes ; « Adapter mon prix de vente » passe par la même règle que Tarifs (03/12)",
+      "sources": [
+        "0eab546",
+        "f4f0791"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.70",
+      "titre": "Le dashboard : la page Commandes",
+      "change": "troisième vue « Préparation » et bouton « Nouvelle commande » (repris de TF Buddy) ; les tournées sont celles de TF Buddy, « Gérer les tournées » mène à Livraison › Tournées ; un état et un calcul communs à la Liste et à la Préparation, l'état ne se change que dans la Préparation (03/12)",
+      "sources": [
+        "496bb8c",
+        "1fca8eb",
+        "d0c0e98"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.68",
+      "titre": "Le dashboard : Vendre › Clients",
+      "change": "l'onglet Bureaux passe dans Livraison › Bureaux (décrit dans 0.0.73) ; les demandes hors zone à un seul endroit (Livraison › Bureaux, statut de TF Buddy sur la ligne) ; la fiche d'une entreprise lit ses impayés comme Factures (« Relancer… », « Ouvrir dans Factures ») (03/12)",
+      "sources": [
+        "1fca8eb",
+        "5879c0a",
+        "ae11fd4"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.62",
+      "titre": "Le dashboard : la demande au bureau",
+      "change": "« ✉ Demande au bureau » ouvre Se former et aide › Assistance › Mes demandes (helpdesk du cockpit, suivi du consultant) ; la fenêtre de l'assistant n'a plus de formulaire (03/12) — les autres onglets de l'Assistance sont le thème 22",
+      "sources": [
+        "4fc8940",
+        "6f253ca"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.66",
+      "titre": "Le dashboard : Mon équipe",
+      "change": "« Nouvelle personne » (PIN envoyé à TF Buddy), désactiver une personne (question avant), liste des désactivées avec « Réactiver » (03/12)",
+      "sources": [
+        "ac0fdba"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.38",
+      "titre": "Le dashboard : l'onglet Tâches",
+      "change": "bloc « En retard » (rappel de TF Buddy) et son nombre au rail ; une tâche du rappel qui est dans une checklist du jour est montrée sur sa ligne (03/12)",
+      "sources": [
+        "ac0fdba",
+        "d0c0e98"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.34",
+      "titre": "Le dashboard : le haut de l'écran",
+      "change": "rail en groupes repliables, « Se former » devient « Se former et aide » ; Rechercher (« / ») et Notifications dans la barre du haut ; la roue gagne les Réglages TF Buddy (thème 23) (03/12)",
+      "sources": [
+        "4b9e833",
+        "b2c0f83",
+        "703d49f"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.67",
+      "titre": "Le dashboard : les vidéos d'instruction",
+      "change": "l'icône de la vidéo d'explication (bouton de lecture Ruby) à côté du titre de chaque page, « Vidéo d'explication · durée » au survol (03/12)",
+      "sources": [
+        "d827d75",
+        "7723ba0"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.72",
+      "titre": "Le dashboard : le Bon de commande de la boutique",
+      "change": "produits à cocher, aperçu, bon et PDF lus en direct dans TF Buddy, sans cache (Marketing v1.28) ; un aperçu à la fois (03/12)",
+      "sources": [
+        "aedd1a8"
+      ],
+      "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.37",
+      "titre": "Le dashboard : l'onglet Opérationnel",
+      "change": "« Réclamer au fournisseur » : le formulaire trouve aussi les produits reliés par le catalogue du fournisseur ; les photos partent en pièces jointes dans TF Buddy ; la réclamation a aussi sa page Achats › Réclamations (0.0.74) (03/12)",
+      "sources": [
+        "250efd8",
+        "dc9f709",
+        "4b9e833"
+      ],
+      "le": "2026-12-04"
     }
   ],
   "regles": [

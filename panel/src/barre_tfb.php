@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   GET  /dashboard/barre/recherche?q=&type=       la recherche de TF Buddy (`GET /search?q&types`) : clients, offres, tickets
  *   GET  /dashboard/barre/notifications             celles du magasin à lire (`GET /shops/{s}/notifications?status=published`)
  *   GET  /dashboard/barre/notifications/lues?page=  l'historique (`GET /shops/{s}/notifications/read?limit&offset`)
+ *   GET  /dashboard/barre/alertes                   la licence et les redevances, s'il y a quelque chose à faire (04/12/2026)
  *   POST /dashboard/barre/notifications/lue {id}    marquer lue (`POST /notifications/{id}/read`), si elle est relue parmi
  *                                                   celles du magasin
  *
@@ -174,9 +175,61 @@ function wr_barre_notification_lue(array $b, int $shop): array
     [$L, $e] = barALire($shop);
     if ($L === null) { return $e; }
     if (!in_array($id, array_column($L, 'id'), true)) { return astErreur(404, 'Cette notification n’est plus à lire pour ce magasin ; la liste est relue.') + ['notifications' => $L, 'n' => count($L)]; }
-    $r = btqMagasin('POST', '/notifications/' . $id . '/read', ['id_employee' => $emp, 'id_shop' => $shop]);
+    // Le corps du panel TF Buddy (NotificationService::markAsRead) : l'employé, le magasin, la notification, l'instant de la
+    // lecture (04/12/2026, E14 : `id_notification` et `date_read` manquaient).
+    $r = btqMagasin('POST', '/notifications/' . $id . '/read', ['id_employee' => $emp, 'id_shop' => $shop, 'id_notification' => $id, 'date_read' => barMaintenant()]);
     if (!btqOk($r)) { return btqEchec($r ?? ['code' => 0], 'la notification', 'les notifications'); }
     return ep_barre_notifications($shop);
+}
+
+/** L'instant du magasin (« AAAA-MM-JJ HH:MM:SS », Bruxelles), comme `date('Y-m-d H:i:s')` du panel. */
+function barMaintenant(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'); }
+
+/* ── Les alertes licence et redevances (04/12/2026, audit A § 10, gênant 11) ───────────────────────────────────
+ * Le panel TF Buddy montre deux pastilles en haut de chaque page (`/panel/billing/status`, `/panel/royalties/billing-status`).
+ * Ici, un seul endroit discret : une ligne de texte devant Rechercher, seulement quand il y a quelque chose à faire, sans
+ * badge ; un clic mène à Réglages › Abonnement ou à Trésorerie › Redevances. Rien n'est gardé. */
+
+/** La licence, ce qu'il faut en dire en haut ; null si elle est active (rien à dire). */
+function barAlerteLicence($d): ?array
+{
+    if (!is_array($d) || !isset($d['license_status'])) { return null; }
+    $L = rglLicenceDe($d);
+    $date = static fn (?string $j) => $j !== null ? substr($j, 8, 2) . '/' . substr($j, 5, 2) : null;
+    $aller = ['vue' => 'reglages', 'onglet' => 'abonnement'];
+    return match ($L['statut']) {
+        'active' => null,
+        'trialing' => ['ton' => 'faible', 'texte' => 'Licence TF Buddy en essai' . ($L['jusquau'] !== null ? ' jusqu’au ' . $date($L['jusquau']) : ''), 'aller' => $aller],
+        'past_due' => ['ton' => 'ko', 'texte' => 'Licence TF Buddy : paiement échoué' . ($L['grace'] !== null ? ', à régler avant le ' . $date($L['grace']) : ''), 'aller' => $aller],
+        default => ['ton' => 'ko', 'texte' => 'Licence TF Buddy ' . mb_strtolower($L['statutNom']) . ' : action requise', 'aller' => $aller],
+    };
+}
+/** Les redevances, ce qu'il faut en dire en haut ; null si le compte est à jour (ou l'échéance à plus de 7 jours). */
+function barAlerteRedevances($d): ?array
+{
+    if (!is_array($d) || $d === []) { return null; }
+    $E = redEtatDe($d);
+    $aller = ['vue' => 'redevances'];
+    $eur = static fn ($m) => number_format((float) $m, 2, ',', ' ') . ' €';
+    if ($E['bloque']) { return ['ton' => 'ko', 'texte' => 'Redevances en retard : compte bloqué', 'aller' => $aller]; }
+    if ($E['etat'] === 'retard') { return ['ton' => 'ko', 'texte' => 'Redevances en retard' . ($E['du'] > 0 ? ' : ' . $eur($E['du']) : ''), 'aller' => $aller]; }
+    if ($E['etat'] === 'bientot' && $E['jours'] !== null && $E['jours'] <= 7) {
+        return ['ton' => 'faible', 'texte' => 'Redevances : échéance ' . ($E['prochaineLe'] !== null ? 'le ' . substr($E['prochaineLe'], 8, 2) . '/' . substr($E['prochaineLe'], 5, 2) : 'proche')
+            . ($E['prochaineMontant'] !== null ? ' (' . $eur($E['prochaineMontant']) . ')' : ''), 'aller' => $aller];
+    }
+    return null;
+}
+/** GET /dashboard/barre/alertes — la licence et les redevances, s'il y a quelque chose à faire. Sans le compte du magasin
+ *  (ou avec celui d'un autre magasin) : rien, en silence (la barre ne réclame pas de connexion pour cela). */
+function ep_barre_alertes(int $shop): array
+{
+    if (btqBonMagasin($shop, 'les alertes') !== null) { http_response_code(200); return ['ok' => true, 'alertes' => []]; }
+    $A = [];
+    $l = btqMagasin('GET', '/panel/billing/status');
+    if (btqOk($l) && ($x = barAlerteLicence(cpgDonnees($l['corps']))) !== null) { $A[] = ['quoi' => 'licence'] + $x; }
+    $r = btqMagasin('GET', '/panel/royalties/billing-status');
+    if (btqOk($r) && ($x = barAlerteRedevances(cpgDonnees($r['corps']))) !== null) { $A[] = ['quoi' => 'redevances'] + $x; }
+    return ['ok' => true, 'alertes' => $A];
 }
 
 function barRoute(string $method, string $path): ?array
@@ -191,6 +244,7 @@ function barRoute(string $method, string $path): ?array
             '/dashboard/barre/recherche' => ep_barre_recherche($shop),
             '/dashboard/barre/notifications' => ep_barre_notifications($shop),
             '/dashboard/barre/notifications/lues' => ep_barre_notifications_lues($shop),
+            '/dashboard/barre/alertes' => ep_barre_alertes($shop),
             default => $inconnue(),
         };
     }

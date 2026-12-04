@@ -48,7 +48,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les chemins lus. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['lus'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }

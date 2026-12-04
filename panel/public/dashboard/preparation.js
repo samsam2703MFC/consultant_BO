@@ -43,8 +43,11 @@
   const ETATS = { nouvelle: ['à préparer', ''], production: ['en production', 'cai-bleu'], prete: ['prête', 'cai-ok'], remise: ['remise', 'cai-faible'],
     nonretiree: ['pas retirée', 'cai-ko'], attente: ['paiement en attente', 'cai-att'], inconnu: ['état inconnu', 'cai-att'] };
   const FILTRES = [['afaire', 'À préparer'], ['pretes', 'Prêtes'], ['remises', 'Remises'], ['toutes', 'Toutes']];
+  /* « Non payées » et « inconnues » du panel (04/12/2026, audit A § 7) : deux filtres de plus, montrés seulement s'il y en
+   * a ce jour-là (le résumé les compte déjà) ; « Toutes » les garde. */
+  const filtres = R => FILTRES.concat(R && R.attente ? [['attente', 'Non payées']] : [], R && R.inconnu ? [['inconnu', 'Inconnues']] : []);
   const garde = (c, f) => f === 'afaire' ? (c.etat === 'nouvelle' || c.etat === 'production') : f === 'pretes' ? c.etat === 'prete'
-    : f === 'remises' ? (c.etat === 'remise' || c.etat === 'nonretiree') : true;
+    : f === 'remises' ? (c.etat === 'remise' || c.etat === 'nonretiree') : f === 'attente' ? c.etat === 'attente' : f === 'inconnu' ? c.etat === 'inconnu' : true;
 
   const st = { shop: null, api: '../api/cockpit', el: null, date: null, D: null, err: null, lit: 0, msg: null, busy: false,
     filtre: 'afaire', source: '', q: '', ouvert: null, geste: null, coupure: null, saisie: null, onCompte: null, viser: null };
@@ -121,7 +124,8 @@
     const q = norm(st.q);
     const L = D.commandes.filter(c => garde(c, st.filtre) && (!st.source || c.canal === st.source)
       && (!q || norm(c.client + ' ' + (c.payeur || '') + ' ' + (c.bureau || '') + ' ' + c.id + ' ' + (c.ref || '') + ' ' + (c.bon || '')).includes(q)));
-    const outils = `<div class="cai-outils prp-outils">${seg('filtre', FILTRES, st.filtre)}${seg('source', [['', 'Tous'], ['magasin', 'Magasin'], ['webshop', 'Webshop']], st.source)}
+    if (!filtres(R).some(([k]) => k === st.filtre)) { st.filtre = 'afaire'; }
+    const outils = `<div class="cai-outils prp-outils">${seg('filtre', filtres(R), st.filtre)}${seg('source', [['', 'Tous'], ['magasin', 'Magasin'], ['webshop', 'Webshop']], st.source)}
       <input class="input cai-q" type="search" id="prp-q" placeholder="Client, n°, bon de commande" value="${esc(st.q)}" aria-label="Chercher une commande">
       <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="doc-production">Fiche de production</button>
       <button type="button" class="btn btn--sm" data-act="doc-fiches"${D.aPreparerIds.length ? '' : ' disabled'}>Fiches de préparation</button>
@@ -202,7 +206,7 @@
       ${P ? `<table class="prp-mini"><tbody>${P}</tbody></table>` : '<p class="cai-aide">Rien à produire pour les commandes à préparer.</p>'}</section>`;
     const T = D.tournees.map(t => `<div class="prp-tour"><div class="prp-tour-t"><b>${esc(t.nom)}</b><span class="cai-faible">départ ${esc(t.depart || '—')} · ${t.n} ${pl(t.n, 'commande', 'commandes')}</span></div>
       <button type="button" class="linklike" data-act="doc-tournee" data-t="${t.id}">fiche de la tournée</button>
-      ${t.bureaux.length ? `<ul>${t.bureaux.map(b => `<li><span>${esc(b.nom)}${b.adresse ? `<span class="sub">${esc(b.adresse)}</span>` : ''}</span><span class="num">${b.n}</span><button type="button" class="linklike" data-act="doc-bureau" data-t="${t.id}" data-b="${b.id}" data-s="${b.site}">liste</button></li>`).join('')}</ul>` : ''}</div>`).join('');
+      ${t.bureaux.length ? `<ul>${t.bureaux.map(b => `<li><span>${esc(b.nom)}${b.adresse ? `<span class="sub">${esc(b.adresse)}</span>` : ''}</span><span class="num">${b.n}</span><button type="button" class="linklike" data-act="doc-bureau" data-t="${t.id}" data-b="${b.id}" data-s="${b.site}">liste</button><button type="button" class="linklike" data-act="doc-bureau-cmd" data-t="${t.id}" data-b="${b.id}" data-s="${b.site}" title="La fiche de production du bureau : ses commandes du jour">commandes</button></li>`).join('')}</ul>` : ''}</div>`).join('');
     const avert = [D.aPlacer ? `<p class="cai-aide cai-att">${D.aPlacer} ${pl(D.aPlacer, 'commande de bureau n’est', 'commandes de bureau ne sont')} dans aucune tournée.</p>` : '',
       D.invalides ? `<p class="cai-aide cai-ko">${D.invalides} ${pl(D.invalides, 'affectation ne tient', 'affectations ne tiennent')} plus (la tournée ne roule pas ce jour).</p>` : ''].join('');
     const tours = `<section class="card prp-carte"><h3>Tournées du jour</h3>${T || '<p class="cai-aide">Aucune tournée ne roule ce jour.</p>'}${avert}
@@ -224,7 +228,8 @@
       const c = st.D && st.D.commandes.find(x => x.id === id);
       st.saisie = { mode: 'modifier', id, client: { nom: c ? c.client : d.commande.client || '' }, cq: '', clients: [], rd: d.retrait ? d.retrait.slice(0, 10) : st.date, rh: d.retrait ? d.retrait.slice(11, 16) : '10:00',
         com: d.commentaire || '', bon: d.bon || '', pq: '', cat: null, catErr: null, payee: !!d.payee,
-        lignes: d.lignes.map(l => ({ id: l.id, cle: null, nom: l.nom, portion: l.portion, piece: l.piece, quantite: String(l.quantite), base: l.prix || 0, prix: '' })) };
+        // La remise d'une ligne reste (04/12/2026, E3) : le serveur la renvoie telle que TF Buddy l'a écrite.
+        lignes: d.lignes.map(l => ({ id: l.id, cle: null, nom: l.nom, portion: l.portion, piece: l.piece, quantite: String(l.quantite), base: l.prix || 0, prix: '', remise: +l.remise || 0 })) };
       catalogue();
     }).catch(e => { st.msg = { err: e.message, corps: e.corps || null }; }).finally(() => { st.busy = false; rendre(); });
   }
@@ -236,7 +241,7 @@
       .catch(e => { if (st.saisie === S) { S.catErr = e.message; S.cat = null; } }).finally(() => { if (st.saisie === S) { S.catLit = false; rendre(); } });
   }
   const prixDe = l => { const p = nombre(l.prix); return p == null ? l.base : p; };
-  const montantDe = l => { const q = nombre(l.quantite); return q > 0 && !isNaN(prixDe(l)) ? q * prixDe(l) : 0; };
+  const montantDe = l => { const q = nombre(l.quantite); return q > 0 && !isNaN(prixDe(l)) ? Math.max(0, q * prixDe(l) - (l.remise || 0)) : 0; };
   function pageSaisie() {
     const S = st.saisie, M = S.mode === 'modifier', fige = M && S.payee;
     const q = norm(S.pq), C = S.cat && S.cat.produits || [];
@@ -246,7 +251,7 @@
       return `<tr><td>${esc(l.nom)}${l.portion ? ` <span class="cai-faible">${esc(l.portion)}</span>` : ''}${l.id ? '' : '<span class="sub">nouvelle ligne</span>'}</td>
         <td class="num">${fige ? quantite({ piece: l.piece, quantite: qn || 0 }) : `<input class="input prp-n${mauvais ? ' prp-mauvais' : ''}" data-l="${i}" data-champ="q" inputmode="decimal" value="${esc(l.quantite)}" aria-label="Quantité de ${esc(l.nom)}">${l.piece ? '' : ' <span class="cai-faible">kg</span>'}`}</td>
         <td class="num">${fige ? fE(l.base) : `<input class="input prp-p${pn != null && isNaN(pn) ? ' prp-mauvais' : ''}" data-l="${i}" data-champ="p" inputmode="decimal" value="${esc(l.prix)}" placeholder="${esc(nf(l.base, 2))}" aria-label="Prix de ${esc(l.nom)}">`}</td>
-        <td class="num">${fE(montantDe(l))}</td><td class="cai-act">${fige ? '' : `<button type="button" class="linklike" data-act="l-retirer" data-l="${i}" aria-label="Retirer ${esc(l.nom)}">retirer</button>`}</td></tr>`;
+        <td class="num">${fE(montantDe(l))}${l.remise ? `<span class="sub">remise ${fE(l.remise)} gardée</span>` : ''}</td><td class="cai-act">${fige ? '' : `<button type="button" class="linklike" data-act="l-retirer" data-l="${i}" aria-label="Retirer ${esc(l.nom)}">retirer</button>`}</td></tr>`;
     }).join('');
     const total = S.lignes.reduce((s, l) => s + montantDe(l), 0);
     const gauche = `<section class="card cai-form">
@@ -345,6 +350,7 @@
       case 'doc-fiche': doc({ type: 'fiche', id }, 'Fiche de préparation n° ' + id); break;
       case 'doc-tournee': doc({ type: 'tournee', tournee: a.dataset.t }, 'Fiche de la tournée'); break;
       case 'doc-bureau': doc({ type: 'bureau', tournee: a.dataset.t, bureau: a.dataset.b, site: a.dataset.s }, 'Liste du bureau'); break;
+      case 'doc-bureau-cmd': doc({ type: 'bureau-commandes', tournee: a.dataset.t, bureau: a.dataset.b, site: a.dataset.s }, 'Commandes du bureau'); break;
       case 'nouvelle': nouvelleSaisie(); break;
       case 'modifier': modifierSaisie(id); break;
       case 'g-client': st.geste = { id, type: 'client', client: null, cq: '', clients: [] }; rendre(); break;

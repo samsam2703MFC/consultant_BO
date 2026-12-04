@@ -524,4 +524,8 @@
 2026-12-03T20:30:57Z Dashboard magasin : l'Objectif du jour, la semaine et le mois restent sur le budget du cockpit (Sam : « le budget du cockpit reste ») ; l'objectif de TF Buddy reste lu dans Rapports › Objectifs
 2026-12-04T03:57:43Z Manuels du 04/12 : Trooper (README) et dashboard › Marketing › QR codes (LISEZMOI) (documentation seulement)
 2026-12-04T04:10:40Z Franchisés Master : 4e onglet « Le rôle du Master » (qualification, responsabilités, export PDF)
+2026-12-04T04:18:06Z SOP du dashboard magasin : article v1.15, SOP v1.11 (rail en groupes repliables et nouveaux groupes, Rechercher et Notifications, tâches en retard dans Tâches, Redevances dans la Trésorerie)
+2026-12-04T04:31:51Z Dashboard magasin : le compte TF Buddy du magasin connecté signe de nouveau (l'employé lu dans sub) — Peppol, factures, commandes fournisseurs, inventaires, corrections de caisse, prix et production débloqués ; audit de reprise du panel TF Buddy (docs)
+2026-12-04T04:36:37Z Manuel opératoire : thèmes 13, 14, 15 publiés (codes 0.0.73 Livraison, 0.0.74 Achats, 0.0.75 Caisse)
+2026-12-04T05:27:30Z Dashboard magasin : la reprise complète du panel TF Buddy (audit du 04/12, lots 0 à 3) — Factures et Peppol (inscription du magasin, fiche de l'entreprise contrôlée, refus lisible, destinataire, référence, note de crédit complète), Clients et bureaux, Ventes et tournées, Produits et registre de production, Achats et réclamations, Mon équipe et concurrents, Frais, modèles d'e-mail, Assistance
 2026-12-04T06:03:42Z Franchisés Master : rôle (CA 480 000 €/an, sans actions fantômes), magasin repris par le siège (3 mois sous 70, retour à 80), calculé

@@ -75,7 +75,9 @@ function prpLigne(array $p): array
         'portion' => $portion !== '' ? prpPortion($portion) : null, 'nom' => pclTexte($p['name'] ?? $p['product_name'] ?? '') ?: 'produit n° ' . (int) ($p['id_product'] ?? 0),
         'quantite' => prpN($p['quantity'] ?? null) ?? 0.0, 'piece' => $piece, 'poids' => is_numeric($p['weight_grams'] ?? null) ? (int) round((float) $p['weight_grams']) : null,
         'options' => $opt, 'note' => pclTexte($p['note'] ?? '') ?: null, 'prix' => prpN($p['unit_gross_price'] ?? null), 'remise' => prpN($p['item_discount_value'] ?? null) ?? 0.0,
-        'montant' => prpN($p['total_gross_value_after_discount'] ?? null), 'tva' => prpN($p['item_tax_perc'] ?? null)];
+        'montant' => prpN($p['total_gross_value_after_discount'] ?? null), 'tva' => prpN($p['item_tax_perc'] ?? null),
+        // Ce que TF Buddy a écrit sur la ligne, renvoyé tel quel en la modifiant (04/12/2026, E3) : jamais montré.
+        'portionType' => pclTexte($p['product_portion_type'] ?? '') ?: null, 'poidsBrut' => is_numeric($p['weight'] ?? null) ? (float) $p['weight'] : null];
 }
 
 /** Le nom d'une portion de TF Buddy, en français. */
@@ -217,7 +219,7 @@ function prpCatalogue(int $shop, string $date): ?array
         if ($por !== []) {
             foreach ($por as $v) {
                 $prix = prpN($v['shop_price'] ?? $v['shop_price_gross'] ?? null);
-                if (empty($v['is_ready_for_sale']) || $prix === null || $prix <= 0) { continue; }
+                if (empty($v['is_ready_for_sale']) || $prix === null || $prix < 0) { continue; }   // 0 € accepté, comme au panel (04/12/2026)
                 $t = pclTexte($v['label'] ?? '') ?: prpPortion(pclTexte($v['portion_type'] ?? ''));
                 $V[$id . ':' . (int) $v['id']] = ['cle' => $id . ':' . (int) $v['id'], 'produit' => $id, 'portionId' => (int) $v['id'], 'portionType' => pclTexte($v['portion_type'] ?? '') ?: null,
                     'nom' => $nom, 'portion' => $t, 'categorie' => pclTexte($p['category_name'] ?? '') ?: null, 'prix' => round($prix, 2), 'tva' => $tva, 'piece' => true];
@@ -225,7 +227,7 @@ function prpCatalogue(int $shop, string $date): ?array
             continue;
         }
         $prix = prpN($p['portion_price'] ?? $p['portion_price_gross'] ?? null);
-        if ($prix === null || $prix <= 0) { continue; }
+        if ($prix === null || $prix < 0) { continue; }
         $V[(string) $id] = ['cle' => (string) $id, 'produit' => $id, 'portionId' => null, 'portionType' => null, 'nom' => $nom, 'portion' => null,
             'categorie' => pclTexte($p['category_name'] ?? '') ?: null, 'prix' => round($prix, 2), 'tva' => $tva, 'piece' => $piece];
     }
@@ -316,12 +318,12 @@ function ep_preparation_document(): void
     };
     $shop = achShop();
     $type = (string) ($_GET['type'] ?? '');
-    if ($shop <= 0 || !in_array($type, ['production', 'fiche', 'fiches', 'tournee', 'bureau'], true)) { $json(400, 'document inconnu'); }
+    if ($shop <= 0 || !in_array($type, ['production', 'fiche', 'fiches', 'tournee', 'bureau', 'bureau-commandes'], true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
     $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
     $ent = static fn (string $k): int => preg_match('/^[1-9]\d{0,9}$/', (string) ($_GET[$k] ?? '')) ? (int) $_GET[$k] : 0;
-    if ($type === 'tournee' || $type === 'bureau') {
+    if ($type === 'tournee' || $type === 'bureau' || $type === 'bureau-commandes') {
         $t = $ent('tournee');
         if ($t <= 0) { $json(400, 'tournée manquante'); }
         if ($type === 'tournee') {
@@ -329,6 +331,11 @@ function ep_preparation_document(): void
         }
         $b = $ent('bureau'); $s = $ent('site');
         if ($b <= 0 || $s <= 0) { $json(400, 'bureau manquant'); }
+        if ($type === 'bureau-commandes') {
+            // La fiche de production d'un bureau à son site : ses commandes du jour, l'original de TF Buddy (04/12/2026, audit A,
+            // gênant 6 ; audit F, 7). Montrée là où sont les tournées (Livraison) et dans le volet de la Préparation.
+            dmOriginal('/panel/shops/' . $shop . '/franchise/routes/' . $t . '/offices/' . $b . '/sites/' . $s . '/production-sheet.pdf?date=' . $date, dmFichier('Bureau-commandes', (string) $b, $date));
+        }
         dmOriginal('/panel/shops/' . $shop . '/franchise/routes/' . $t . '/offices/' . $b . '/sites/' . $s . '/production-list.pdf?date=' . $date, dmFichier('Bureau', (string) $b, $date));
     }
     [$J, $r] = prpJourLu($shop, $date);
@@ -443,14 +450,17 @@ function prpLignesSaisies($E, ?array $V, array $avant): array
         if ($lid > 0) {
             $a = $parId[$lid] ?? null;
             if ($a === null) { return [null, 'une ligne n’est pas de cette commande : relisez']; }
-            $base = ['id' => $lid, 'id_product' => $a['produit'], 'name' => $a['nom'], 'id_product_portion' => $a['portionId'], 'product_portion_type' => null,
-                'item_tax_perc' => $a['tva'], 'prix' => $a['prix'] ?? 0.0, 'piece' => $a['piece'], 'weight_grams' => $a['poids']];
+            // Une ligne qui existe garde ce que TF Buddy y a écrit : sa portion, sa remise, son poids (04/12/2026, E3 ; le panel
+            // renvoie `item_discount_value` et `product_portion_type` de la ligne lue, customer-order-editor.js).
+            $base = ['id' => $lid, 'id_product' => $a['produit'], 'name' => $a['nom'], 'id_product_portion' => $a['portionId'], 'product_portion_type' => $a['portionType'] ?? null,
+                'item_tax_perc' => $a['tva'], 'prix' => $a['prix'] ?? 0.0, 'piece' => $a['piece'], 'weight_grams' => $a['poids'], 'weight' => $a['poidsBrut'] ?? null,
+                'remise' => max(0.0, (float) ($a['remise'] ?? 0))];
             unset($parId[$lid]);
         } else {
             $v = $V[(string) ($e['cle'] ?? '')] ?? null;
             if ($v === null) { return [null, 'un produit n’est pas en vente ce jour-là : choisissez-le à nouveau']; }
             $base = ['id_product' => $v['produit'], 'name' => $v['nom'], 'id_product_portion' => $v['portionId'], 'product_portion_type' => $v['portionType'],
-                'item_tax_perc' => $v['tva'], 'prix' => $v['prix'], 'piece' => $v['piece'], 'weight_grams' => null];
+                'item_tax_perc' => $v['tva'], 'prix' => $v['prix'], 'piece' => $v['piece'], 'weight_grams' => null, 'weight' => null, 'remise' => 0.0];
         }
         [$q, $err] = prpSaisie($e['quantite'] ?? '', $base['piece']);
         if ($err !== null) { return [null, $base['name'] . ' : ' . $err]; }
@@ -460,9 +470,13 @@ function prpLignesSaisies($E, ?array $V, array $avant): array
             if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $t)) { return [null, $base['name'] . ' : un prix, 0 ou plus, deux décimales au plus']; }
             $prix = (float) $t;
         }
+        $sous = round($q * $prix, 2);
+        if ($base['remise'] > $sous + 0.001) {
+            return [null, $base['name'] . ' : sa remise (' . number_format($base['remise'], 2, ',', ' ') . ' €) dépasse le montant de la ligne ; gardez une quantité ou un prix plus haut'];
+        }
         $l = ['id_product' => $base['id_product'], 'name' => $base['name'], 'quantity' => $q, 'unit_gross_price' => round($prix, 2), 'item_tax_perc' => $base['item_tax_perc'],
-            'item_discount_value' => 0, 'total_gross_value_after_discount' => round($q * $prix, 2), 'id_product_portion' => $base['id_product_portion'],
-            'product_portion_type' => $base['product_portion_type'], 'weight_grams' => $base['weight_grams']];
+            'item_discount_value' => round($base['remise'], 2), 'total_gross_value_after_discount' => max(0.0, round($sous - $base['remise'], 2)), 'id_product_portion' => $base['id_product_portion'],
+            'product_portion_type' => $base['product_portion_type'], 'weight' => $base['weight'], 'weight_grams' => $base['weight_grams']];
         $out[] = isset($base['id']) ? ['id' => $base['id']] + $l : $l;
     }
     return [$out, null];

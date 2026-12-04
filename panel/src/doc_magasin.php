@@ -71,7 +71,7 @@ function dmDate(?string $iso): string { $t = $iso ? strtotime($iso) : false; ret
 
 /**
  * Le magasin émetteur, tel que TF Buddy le connaît (`/shops/{s}`), par liste blanche : nom, raison sociale, adresse,
- * TVA, IBAN, BIC, téléphone, Peppol. Le reste de la fiche (le mot de passe de sa boîte mail, entre autres) n'est jamais lu.
+ * TVA, IBAN, BIC, téléphone, Peppol (l'identifiant actif de `peppol_identifiers`). Le reste de la fiche (le mot de passe de sa boîte mail, entre autres) n'est jamais lu.
  *
  * @return array{nom?:string,raison?:string,adresse?:string,cpVille?:string,tva?:string,iban?:string,bic?:string,tel?:string,peppol?:string}
  */
@@ -79,7 +79,9 @@ function dmMagasin(int $shop): array
 {
     static $memo = [];
     if (isset($memo[$shop])) { return $memo[$shop]; }
-    [$d] = function_exists('achLire') ? achLire('/shops/' . $shop, 15) : [null];
+    // Les identifiants Peppol du magasin viennent avec la fiche (`include=peppol_identifiers`, comme le panel TF Buddy :
+    // views/shop/current_information.twig ; 04/12/2026, E19 : `peppol_id`, lu jusque-là, n'existe pas).
+    [$d] = function_exists('achLire') ? achLire('/shops/' . $shop . '?include=peppol_identifiers', 15) : [null];
     $s = is_array($d) ? (achObjet($d) ?? []) : [];
     return $memo[$shop] = dmMagasinDe($s);
 }
@@ -100,8 +102,22 @@ function dmMagasinDe(array $s): array
     if ($t('bank_iban') !== '') { $o['iban'] = strtoupper(trim(chunk_split(preg_replace('/\s+/', '', $t('bank_iban')), 4, ' '))); }
     if ($t('bank_swift') !== '') { $o['bic'] = strtoupper($t('bank_swift')); }
     if ($t('phone') !== '') { $o['tel'] = $t('phone'); }
-    if ($t('peppol_id') !== '') { $o['peppol'] = $t('peppol_id'); }
+    if (($p = dmPeppolMagasin($s['peppol_identifiers'] ?? null)) !== null) { $o['peppol'] = $p; }
     return $o;
+}
+/**
+ * L'identifiant Peppol du magasin (E19, 04/12/2026) : le premier actif de `peppol_identifiers` (`{identifier, is_active}`,
+ * PeppolParticipantModel du panel TF Buddy), sinon null. Un participant sans `is_active` compte pour actif.
+ */
+function dmPeppolMagasin(mixed $L): ?string
+{
+    if (!is_array($L)) { return null; }
+    foreach ($L as $x) {
+        if (!is_array($x) || (array_key_exists('is_active', $x) && !(int) $x['is_active'])) { continue; }
+        $id = is_scalar($x['identifier'] ?? null) ? trim((string) $x['identifier']) : '';
+        if ($id !== '') { return $id; }
+    }
+    return null;
 }
 /** Le bloc d'une partie (émetteur, client) : nom en 700, puis les lignes présentes. */
 function dmPartie(string $label, string $nom, array $lignes): string

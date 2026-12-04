@@ -17,7 +17,10 @@ declare(strict_types=1);
  *   La Liste de Commandes (03/12/2026, pcoRoute ; les mêmes commandes par `/shops/3/client-orders`) : preparation_sim.php.
  *   Les rapports (03/12/2026, Les chiffres › Rapports et objectifs ; rptRoute) : rapports_sim.php (lecture seule).
  *   L'équipe (03/12/2026, Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard ; eqpRoute, pstRoute) :
- *   personnel_sim.php, personnes FICTIVES ; GET /banc/personnel-raz le remet à zéro.
+ *   personnel_sim.php, personnes FICTIVES ; GET /banc/personnel-raz le remet à zéro. Les notes par service, le téléphone et
+ *   le PIN (04/12/2026, audit E) : personnel_sim.php aussi.
+ *   Les concurrents (04/12/2026, Vendre › Concurrence › Gérer les concurrents ; cnqRoute) : concurrents_sim.php, commerces
+ *   FICTIFS ; GET /banc/concurrents-raz les remet à zéro.
  *   La boutique en ligne (03/12/2026, Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison ; btqRoute) :
  *   boutique_sim.php, sociétés et adresses FICTIVES ; GET /banc/boutique-raz la remet à zéro.
  *   Les campagnes et les supports marketing (03/12/2026, Mon marketing · Campagnes locales, Mon catalogue · Supports
@@ -32,6 +35,8 @@ declare(strict_types=1);
  *   GET /banc/barre-raz la remet à zéro.
  *   La caisse (03/12/2026, Les chiffres › Caisse : Tickets, Corrections, Contrôle ; caiRoute) : caisse_sim.php, même
  *   principe ; GET /banc/caisse-raz la remet à zéro.
+ *   Les frais du magasin (04/12/2026, Trésorerie › Frais : lire, ajouter, modifier, supprimer, copier du mois précédent ;
+ *   /exploitation/frais*, panel/src/frais.php) : frais_sim.php, données FICTIVES ; GET /banc/frais-raz les remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
@@ -44,12 +49,16 @@ require __DIR__ . '/production_sim.php';
 require __DIR__ . '/preparation_sim.php';
 require __DIR__ . '/rapports_sim.php';
 require __DIR__ . '/personnel_sim.php';
+require __DIR__ . '/concurrents_sim.php';
 require __DIR__ . '/boutique_sim.php';
 require __DIR__ . '/campagnes_sim.php';
 require __DIR__ . '/assistance_sim.php';
 require __DIR__ . '/redevances_sim.php';
 require __DIR__ . '/reglages_sim.php';
 require __DIR__ . '/barre_sim.php';
+require __DIR__ . '/clients_sim.php';
+require __DIR__ . '/offres_sim.php';
+require __DIR__ . '/frais_sim.php';
 $u = parse_url($_SERVER['REQUEST_URI']);
 $chemin = $u['path'];
 // Le webshop simulé (26/11/2026) : l'inscription d'un client (un e-mail qui contient « deja » existe déjà), sa session
@@ -99,13 +108,19 @@ if ($chemin === '/banc/factures-raz') { bancFacEtat(bancFacDepart()); @unlink(sy
 // La caisse simulée remise à son état de départ (caisse_sim.php).
 if ($chemin === '/banc/caisse-raz') { bancCaiEtat(bancCaiDepart()); @unlink(sys_get_temp_dir() . '/banc-caisse-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/personnel-raz') { bancPstEtat(bancPstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/concurrents-raz') { bancCnqEtat(bancCnqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/reglages-raz') { bancRglEtat(bancRglDepart()); @unlink(sys_get_temp_dir() . '/banc-reglages-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/frais-raz') { bancFraisEtat(bancFraisDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/barre-raz') { bancBarEtat(bancBarDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(sys_get_temp_dir() . '/banc-hdk.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/hors-zone-raz') { bancHzEtat(bancHzDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/boutique-raz') { bancBtqEtat(bancBtqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/offres-raz') { bancOffEtat(bancOffDepart()); @unlink(sys_get_temp_dir() . '/banc-offres-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/clients-raz') { bancCliEtat(bancCliDepart()); @unlink(sys_get_temp_dir() . '/banc-clients-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+// Les documents des bureaux (affiche, cartes, brochure, réimpression ; 04/12/2026) : clients_sim.php.
+if (bancCliDocument($chemin)) { return true; }
 if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
 if (!str_contains($chemin, '/api/cockpit')) {
@@ -197,7 +212,8 @@ function pmMiennes(int $shop): array { return [[['panelId' => 321, 'nom' => '−
 function pmMienne(int $shop, int $id): ?array { return $id === 321 ? pmMiennes($shop)[0][0] : null; }
 function pbLire(int $camp, array $c = []): ?array { return ['campagne' => $camp, 'cible' => 'clients', 'code' => null]; }
 function pbGenerer(int $n = 8, string $p = ''): string { $c = ''; for ($i = 0; $i < $n; $i++) { $c .= 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[random_int(0, 31)]; } return $p . $c; }
-final class ErpApi { public static function disponible(): bool { return true; } public static function ecrire(string $m, string $p, ?array $b = null): array { return ['code' => 200, 'corps' => ['id' => 5], 'erreur' => null]; } public static function sondeGet(string $p): array { return ['code' => 404, 'corps' => null, 'erreur' => 'banc']; } public static ?string $lastError = null; public static function getParallele(array $c, int $n = 4): array { return array_map(static fn () => null, $c); } }
+// Le compte admin : l'API des offres de TF Buddy (offres_sim.php, 04/12/2026), sinon rien.
+final class ErpApi { public static function disponible(): bool { return true; } public static function ecrire(string $m, string $p, ?array $b = null): array { $x = bancOffErp($m, $p, $b); if ($x !== null) { return ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; } return ['code' => 200, 'corps' => ['id' => 5], 'erreur' => null]; } public static function sondeGet(string $p): array { $x = bancOffErp('GET', $p, null); return $x !== null ? ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null] : ['code' => 404, 'corps' => null, 'erreur' => 'banc']; } public static function brut(string $p): array { return ['code' => 200, 'corps' => bancCliPdf('Offre ' . $p), 'erreur' => null]; } public static ?string $lastError = null; public static function getParallele(array $c, int $n = 4): array { return array_map(static fn () => null, $c); } }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 function body(): array { static $b = null; if ($b === null) { $b = json_decode(file_get_contents('php://input') ?: '[]', true) ?: []; } return $b; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void { error_log('journal : ' . $m); }
@@ -249,7 +265,7 @@ function bancDonnees(): array
     $bur = [['Lunchroom Hainaut Assurances', 800, 'Charleroi', 3, 'active'], ['Horizon · Jumet', 801, 'Jumet', 2, 'active'], ['Fiduciaire Delvaux', 802, 'Gosselies', 1, 'active'], ['Techni-Sol · atelier', 803, 'Jumet', 0, 'active'],
         ['Atelier numérique', 804, 'Charleroi', 1, 'active'], ['Bureau Lambot', 805, 'Courcelles', 0, 'pending'], ['Biolab · labo 2', 807, 'Gosselies', 2, 'active']];
     foreach ($bur as $i => $b) {
-        $D['bureaux'][] = ['id' => 40 + $i, 'id_shop' => 3, 'id_company_client' => $b[1], 'name' => $b[0], 'company_name' => $ent[$b[1] - 800][0], 'tax_number' => $ent[$b[1] - 800][1], 'status' => $b[4], 'assortment_mode' => $i % 3 ? 'all' : 'restricted',
+        $D['bureaux'][] = ['id' => 40 + $i, 'id_shop' => 3, 'id_company_client' => $b[1], 'name' => $b[0], 'company_name' => $ent[$b[1] - 800][0], 'tax_number' => $ent[$b[1] - 800][1], 'status' => $b[4], 'assortment_mode' => $i % 3 ? 'full' : 'custom',
             'show_prices' => 1, 'delivery_days' => [1, 2, 3, 4, 5], 'site_count' => $b[4] === 'pending' ? 0 : 1, 'department_count' => $b[3] + 1, 'offer_count' => $b[3], 'catalog_count' => 1, 'primary_city' => $b[2], 'primary_address' => 'adresse ' . ($i + 1), 'contact_person' => 'Office manager', 'billing_mode' => $i % 2 ? 'person' : 'company'];
     }
     return $D;
@@ -297,11 +313,15 @@ function bancRep(string $m, string $p, ?array $b): array
     if (($x = bancReglages($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // La barre du haut (03/12/2026) : barre_sim.php (recherche, notifications).
     if (($x = bancBarre($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
+    // Les frais du magasin (04/12/2026) : frais_sim.php (tout jeton valide, comme TF Buddy).
+    if (($x = bancFrais($m, $chem, $Q, $b)) !== null) { return $x; }
     // Le menu Finances › Factures de TF Buddy (Factures, 03/12/2026) : factures_sim.php, avant les clients (ses routes /shops/3/clients/…).
     if (($x = bancFactures($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // L'équipe de TF Buddy (Mon équipe, Tâches en retard ; 03/12/2026) : personnel_sim.php, avant les produits (il donne
     // leur secteur aux produits disponibles, pour la carte de Mon équipe).
     if (($x = bancPersonnel($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
+    // Le Benchmark de TF Buddy (Vendre › Concurrence › Gérer les concurrents ; 04/12/2026) : concurrents_sim.php.
+    if (($x = bancConcurrents($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // La boutique en ligne de TF Buddy (03/12/2026) : boutique_sim.php, avant le refus des routes /panel/.
     if (($x = bancBoutique($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Le menu Produits de TF Buddy (Produits, 03/12/2026) : produits_sim.php, avant le refus des routes /panel/ (son stock).
@@ -313,6 +333,8 @@ function bancRep(string $m, string $p, ?array $b): array
     // Les rapports de ventes et les objectifs de TF Buddy (03/12/2026) : rapports_sim.php.
     if (($x = bancRapports($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     if (str_starts_with($chem, '/panel/') && !bancPanel() && !$magasin) { return [404, ['status' => 'error', 'description' => 'ORDER_NOT_FOUND', 'errors' => []]]; }
+    // Les clients, leurs commandes, l'analyse B2B et les bureaux, avec leurs écritures (04/12/2026, reprise B) : clients_sim.php.
+    if (($x = bancClients($m, $chem, $Q, $b, $D)) !== null) { return $x; }
     if ($m === 'GET' && $chem === '/shops/3/clients') { $t = ($Q['type'] ?? '') === 'b2b' ? 'b2b' : 'b2c'; return [200, array_values($D[$t])]; }
     if ($m === 'POST' && $chem === '/shops/3/clients') { return [201, ['success' => true, 'client_created' => true, 'shop_assignment_created' => true, 'data' => ['id' => isset($b['vat_number']) ? 2999 : 1999]]]; }
     if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm)) {
@@ -349,7 +371,7 @@ function bancRep(string $m, string $p, ?array $b): array
     }
     // La livraison de TF Buddy (Livraison › Tournées, Sites, Bureaux, Clients des bureaux ; 03/12/2026) : livraison_sim.php.
     if (($x = bancLivraison($m, $chem, $Q, $b)) !== null) { return $x; }
-    // Les matières premières de TF Buddy (Achats, 03/12/2026) : achats_sim.php.
+    // Les matières premières de TF Buddy (Achats, 03/12/2026 ; les réclamations à leur forme réelle le 04/12/2026) : achats_sim.php.
     if (($x = bancAchats($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // Le menu Ventes de TF Buddy (Caisse, 03/12/2026) : caisse_sim.php.
     if (($x = bancCaisse($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
@@ -421,22 +443,12 @@ final class PanelApi
     {
         $magasin = self::$jetonImpose !== null && str_ends_with(self::$jetonImpose, '.banc-magasin');
         if (($x = bancAstFichiers($path, $fichiers, $magasin)) !== null) { return ['code' => $x[0], 'data' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; }
+        // Les pièces d'une réclamation (achats_sim.php : le compte du magasin seul, la forme `inserted_id.uploaded` de TF Buddy).
+        if (($x = bancAchats('POST', (string) parse_url($path, PHP_URL_PATH), [], ['fichiers' => count($fichiers)], $magasin)) !== null) { return ['code' => $x[0], 'data' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; }
         bancAchNote('POST', $path, ['fichiers' => count($fichiers)]);
         return ['code' => 200, 'data' => ['success' => true], 'erreur' => null];
     }
-}
-/* Les photos d'une réclamation (reclamations_magasin.php au cockpit) : gardées dans le dossier temporaire du banc. */
-function rcPhotoEnregistrer(string $data, int $shop): array
-{
-    if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $data)) { return ['code' => 422, 'error' => 'photo illisible']; }
-    $nom = 'banc-photo-' . bin2hex(random_bytes(4)) . '.jpg';
-    file_put_contents(sys_get_temp_dir() . '/' . $nom, base64_decode(substr($data, strpos($data, ',') + 1)));
-    return ['chemin' => 'uploads/banc/' . $nom];
-}
-function rcAnnexer(int $id, array $chemins, int $shop): array
-{
-    bancAchNote('POST', '/material-complaints/' . $id . '/attachments', ['photos' => count($chemins)]);
-    return ['ok' => true, 'envoyees' => count($chemins), 'gardees' => 0];
+    public static function post(string $p, array $b): array { return self::envoi('POST', $p, $b); }
 }
 // Le moteur PDF du cockpit (rapPdfRendu : wkhtmltopdf, sinon Chromium), pour les documents au design system.
 require_once RACINE . '/consultant/src/rapports.php';
@@ -446,6 +458,8 @@ require RACINE . '/panel/src/clients_nettoyage.php';
 require RACINE . '/panel/src/bureaux_dev.php';
 require RACINE . '/panel/src/livraison.php';
 require RACINE . '/panel/src/achats.php';
+require RACINE . '/panel/src/reclamations_magasin.php';   // Réclamations : la vraie lecture et le vrai dépôt, devant achats_sim.php (04/12/2026)
+if (!function_exists('magasinNom')) { function magasinNom(string $id): ?string { return $id === '3' ? 'Gosselies' : null; } }
 require RACINE . '/panel/src/caisse.php';
 require RACINE . '/panel/src/factures.php';
 require RACINE . '/panel/src/produits_tfb.php';
@@ -458,6 +472,7 @@ if (!function_exists('analyseListe')) { function analyseListe($r): array { retur
 require RACINE . '/panel/src/equipe.php';
 require RACINE . '/panel/src/equipe_fiche.php';
 require RACINE . '/panel/src/personnel_tfb.php';
+require RACINE . '/panel/src/concurrents_tfb.php';
 require RACINE . '/panel/src/boutique_tfb.php';
 require RACINE . '/panel/src/campagnes_tfb.php';
 require RACINE . '/panel/src/assistance_tfb.php';
@@ -465,10 +480,17 @@ require RACINE . '/panel/src/redevances_tfb.php';
 require RACINE . '/panel/src/reglages_tfb.php';
 require RACINE . '/panel/src/barre_tfb.php';
 require RACINE . '/consultant/src/helpdesk.php';   // une seule voie vers le bureau (03/12/2026) : l'Assistance part par le helpdesk
+require RACINE . '/panel/src/offres_client.php';   // Vendre › Offres au banc (04/12/2026, offres_sim.php)
+// Les frais du magasin (04/12/2026) : le P&L hors TVA partagé et l'onglet Frais, sur le TF Buddy simulé (frais_sim.php).
+if (!function_exists('nombreOuNull')) { function nombreOuNull(array $d, array $cles): ?float { foreach ($cles as $c) { if (isset($d[$c]) && is_numeric($d[$c])) { return (float) $d[$c]; } } return null; } }
+require RACINE . '/shared/src/pnl_ht.php';
+require RACINE . '/panel/src/frais.php';
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
-if ($path === '/dashboard/clients/bureaux/pdf') { ep_clients_bureaux_pdf(); }   // comme shared/public/api/index.php : sort le PDF, puis exit
+if ($path === '/dashboard/clients/bureaux/pdf') { ep_clients_bureaux_pdf(); }
+if ($path === '/exploitation/offres-client/pdf') { ep_offres_client_pdf(); }
+if (($x = bancOffPage($_SERVER['REQUEST_METHOD'], $path)) !== null) { echo json_encode($x, JSON_UNESCAPED_UNICODE); return true; }   // comme shared/public/api/index.php : sort le PDF, puis exit
 if ($path === '/dashboard/achats/document') { ep_achats_document(); }
 if ($path === '/dashboard/caisse/document') { ep_caisse_document(); }
 if ($path === '/dashboard/factures/document') { ep_factures_document(); }
@@ -478,10 +500,17 @@ if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
 if ($path === '/analyse/produits/prix' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_analyse_produit_prix(), JSON_UNESCAPED_UNICODE); return true; }   // « Adapter mon prix de vente »
-if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
+if (str_starts_with($path, '/exploitation/frais')) {
+    $fn = $_SERVER['REQUEST_METHOD'] === 'GET' ? 'ep_exploitation_frais' : 'wr_exploitation_frais_' . basename($path);
+    try { $r = function_exists($fn) ? $fn() : ['error' => 'route inconnue']; } catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
+    echo json_encode($r, JSON_UNESCAPED_UNICODE); return true;
+}
+if ($path === '/fournisseurs/reclamations') { echo json_encode(ep_fournisseurs_reclamations(), JSON_UNESCAPED_UNICODE); return true; }
+if ($path === '/fournisseurs/reclamation-refs') { echo json_encode(ep_reclamation_refs(), JSON_UNESCAPED_UNICODE); return true; }
+if ($path === '/fournisseurs/reclamation' && $_SERVER['REQUEST_METHOD'] === 'POST') { $r = wr_reclamation_creer(); echo json_encode($r, JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? pcoRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? pcoRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? cnqRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

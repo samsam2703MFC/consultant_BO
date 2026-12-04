@@ -46,10 +46,9 @@ function ep_fournisseurs_reclamations(): array
     if (!is_array($r)) {
         return ['indispo' => true, 'motif' => 'le panel n’a pas rendu les réclamations'];
     }
-    $noms = [];
-    try {
-        foreach (Db::rows('SELECT id, name FROM shops WHERE active = 1') as $s) { $noms[(int) $s['id']] = (string) $s['name']; }
-    } catch (PDOException $e) { /* noms indisponibles : l'identifiant fera foi */ }
+    // Les noms des magasins, par l'API (04/12/2026 : plus de lecture SQL de la table `shops` de l'ERP) : `/consultant/shops`,
+    // liste ou enveloppe `data` ; seuls l'id et le nom sont gardés.
+    $noms = rcNomsDesMagasins();
 
     // COMBIEN : le prix d'achat de la matière, pour chiffrer ce qui est réclamé.
     // `/shops/{id}/materials` porte `base_unit_price_net` — la même matière a le
@@ -115,7 +114,12 @@ function ep_fournisseurs_reclamations(): array
                 // Avant la décision, le panel tient accepted_qty à 0 : ce n'est pas « 0 accepté ».
                 'qteAcceptee' => !$ouverte && isset($c['accepted_qty']) && $c['accepted_qty'] !== null ? (float) $c['accepted_qty'] : null,
                 'compensation' => (string) ($c['compensation_method'] ?? ''),
+                'resolution' => trim((string) ($c['resolution_summary'] ?? '')),
+                'type' => strtoupper((string) ($c['complaint_type'] ?? '')) === 'NON_PRODUCT' ? 'hors' : 'produit',
                 'pj' => count((array) ($c['attachments'] ?? [])),
+                // Les pièces jointes du panel, en liste blanche (l'uuid et le nom) : elles s'ouvrent par une adresse signée
+                // relue au clic (GET /dashboard/achats/piece), jamais gardée.
+                'pieces' => rcPieces($c['attachments'] ?? []),
                 // Les photos prises depuis le dashboard, gardées par le cockpit.
                 'photos' => $photos[(int) ($c['id'] ?? 0)] ?? [],
                 // Toutes les photos : pièces jointes du panel + photos du dashboard (la fiche les ouvre, 21/11/2026).
@@ -205,6 +209,32 @@ function ep_fournisseurs_reclamations(): array
             . '(material-suppliers/complaints/*), qui refusent le compte consultant.'];
 }
 
+/** Les noms des magasins du réseau (`/consultant/shops`) : id => nom. */
+function rcNomsDesMagasins(): array
+{
+    $r = PanelApi::get('/consultant/shops');
+    $L = is_array($r) ? (array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : (is_array($r['shops'] ?? null) ? $r['shops'] : []))) : [];
+    $noms = [];
+    foreach ($L as $s) {
+        if (!is_array($s) || (int) ($s['id'] ?? $s['shop_id'] ?? 0) <= 0) { continue; }
+        $n = trim((string) ($s['representative_name'] ?? '')) ?: trim((string) ($s['name'] ?? '')) ?: trim((string) ($s['label'] ?? ''));
+        if ($n !== '') { $noms[(int) ($s['id'] ?? $s['shop_id'])] = $n; }
+    }
+    return $noms;
+}
+
+/** Les pièces jointes d'une réclamation, en liste blanche : [{uuid, nom}]. */
+function rcPieces($a): array
+{
+    $out = [];
+    foreach ((array) $a as $p) {
+        $u = is_array($p) ? (string) ($p['uuid'] ?? '') : '';
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $u)) { continue; }
+        $out[] = ['uuid' => $u, 'nom' => mb_substr(trim((string) ($p['original_name'] ?? $p['name'] ?? '')), 0, 120) ?: 'pièce jointe'];
+    }
+    return $out;
+}
+
 /**
  * Ce qu'il faut pour ÉCRIRE une réclamation : motifs, matières du fournisseur
  * (avec leur SKU), unités, et les livraisons du magasin.
@@ -285,6 +315,19 @@ function rcRefsMagasin(int $shop): array
                 'statut' => (string) ($d['status'] ?? ''), 'source' => 'en cours'];
         }
     }
+    // Les commandes LIVRÉES du magasin (04/12/2026, audit D, bloquant 1) : `/shops/{s}/orders?status=DELIVERED`, que seul
+    // le compte du magasin lit (achLire : le magasin d'abord). Ce sont les livraisons qu'on réclame ; « réclamer » depuis
+    // Reçues y trouve la sienne. Sans ce compte, la liste reste celle d'avant (en cours, déjà réclamées).
+    if ($shop > 0 && function_exists('achLire')) {
+        [$liv] = achLire('/shops/' . $shop . '/orders?status=DELIVERED', 20);
+        foreach ($liv === null ? [] : achListe($liv) as $o) {
+            $id = (string) ($o['id'] ?? '');
+            if ($id === '' || (isset($o['id_shop']) && (int) $o['id_shop'] !== $shop) || strtoupper((string) ($o['status'] ?? 'DELIVERED')) !== 'DELIVERED') { continue; }
+            $out['livraisons'][$id] = ['id' => $id, 'cle' => (string) ($o['order_key'] ?? ''), 'fournisseur' => (string) ($o['id_supplier'] ?? ''),
+                'le' => substr((string) ($o['delivered_on'] ?? $o['order_date'] ?? ''), 0, 10), 'attendue' => '', 'statut' => 'livrée', 'source' => 'livrée'];
+        }
+        $out['livreesLues'] = $liv !== null;
+    }
     // Celles que les réclamations du magasin citent déjà : ce sont des
     // livraisons reçues, donc les plus probables pour une réclamation.
     $r = PanelApi::get('/consultant/shops/material-complaints');
@@ -304,8 +347,8 @@ function rcRefsMagasin(int $shop): array
     // GTIN sur les matières), le cockpit apprend la correspondance au premier
     // scan et la sert à tous les magasins.
     $out['codes'] = rcCodes();
-    $out['note'] = 'Les livraisons listées sont celles en cours chez le fournisseur et celles déjà citées par une '
-        . 'réclamation : aucune route ne rend l’historique complet des commandes d’un magasin.';
+    $out['note'] = !empty($out['livreesLues']) ? 'Les livraisons listées sont les commandes livrées du magasin, celles en cours chez le fournisseur et celles déjà réclamées.'
+        : 'Sans le compte TF Buddy du magasin, les livraisons listées sont celles en cours chez le fournisseur et celles déjà citées par une réclamation.';
     return $out;
 }
 
@@ -442,11 +485,37 @@ function rcPhotoPoser(string $bin, int $shop): array
 }
 
 /**
+ * La livraison réclamée, relue dans TF Buddy (`/deliveries/{id}?include=products`, 04/12/2026, audit D, bloquant 1 et
+ * §17) : celle du magasin, la ligne de la matière, et ce qu'on peut réclamer — comme tfb-panel from_order.twig : l'unité
+ * est celle de la ligne livrée (`id_unit`), la quantité au plus `livré × taille du colis` en unité de base (une ligne pas
+ * livrée du tout : le commandé). → ['ligne' => …, 'plafond' => float, 'idFournisseur' => int] ou ['error' => texte, 'code' => int].
+ */
+function rcLigneLivree(int $shop, int $livraison, int $matiere): array
+{
+    $chemin = '/deliveries/' . $livraison . '?include=products';
+    if (function_exists('achLire')) { [$d] = achLire($chemin, 20); } else { $d = PanelApi::get($chemin); }
+    $o = is_array($d) ? (is_array($d['data'] ?? null) && !array_is_list($d['data']) ? $d['data'] : $d) : null;
+    if (!is_array($o) || $o === [] || array_is_list($o)) { return ['error' => 'TF Buddy ne rend pas cette livraison : relisez la liste des livraisons.', 'code' => 502]; }
+    if ($shop > 0 && isset($o['id_shop']) && (int) $o['id_shop'] !== $shop) { return ['error' => 'cette livraison n’est pas celle du magasin', 'code' => 403]; }
+    foreach ((array) ($o['products'] ?? []) as $p) {
+        if (!is_array($p) || (int) ($p['id_material'] ?? 0) !== $matiere) { continue; }
+        $t = (float) ($p['pack_size_in_base_unit'] ?? 1); $livre = (float) ($p['delivered_pack_qty'] ?? 0);
+        $colis = $livre > 0 ? $livre : (float) ($p['ordered_pack_qty'] ?? 0);
+        return ['ligne' => $p, 'plafond' => round($colis * ($t > 0 ? $t : 1), 2), 'idFournisseur' => (int) ($o['id_supplier'] ?? 0)];
+    }
+    return ['error' => 'cette matière n’est pas dans la livraison choisie', 'code' => 422];
+}
+
+/**
  * POST /fournisseurs/reclamation — déposer une réclamation dans le panel.
  *
  * Les six champs exigés viennent de l'API elle-même, qui les nomme quand ils
  * manquent : id_material, supplier_sku, product_quantity, id_order, id_unit,
  * complaint_reason_code. Rien n'est deviné.
+ *
+ * Depuis le 04/12/2026 (audit D) : la livraison est relue (celle du magasin, la matière y est), la quantité plafonnée au
+ * livré, l'unité et le SKU pris sur la ligne livrée. Avec le compte TF Buddy du magasin (le dashboard), la réclamation et
+ * ses photos partent avec lui seul, et le bon ; sans lui (le cockpit), avec le compte consultant, comme avant.
  */
 function wr_reclamation_creer(): array
 {
@@ -458,12 +527,16 @@ function wr_reclamation_creer(): array
         if (($b[$k] ?? '') === '' || $b[$k] === null) { $manque[] = $lib; }
     }
     if ($manque !== []) { http_response_code(422); return ['error' => 'il manque : ' . implode(', ', $manque)]; }
+    $shopId = (int) ($b['shopId'] ?? 0);
+    $magasin = function_exists('tfaAvecMagasin') && tfaAvecMagasin();
+    if ($magasin && function_exists('achBonMagasin') && ($x = achBonMagasin($shopId, 'déposer une réclamation')) !== null) { return $x; }
+    $q = is_numeric($b['quantite']) ? (float) $b['quantite'] : 0.0;
+    if ($q <= 0) { http_response_code(422); return ['error' => 'la quantité doit être positive']; }
 
     // LES PHOTOS (dashboard, au téléphone). La route de création du panel ne
     // prend que du texte : les photos restent ici, et leurs liens partent dans
     // la description — le fournisseur les ouvre sans compte. Enregistrées
     // AVANT l'envoi pour que les liens y soient ; effacées si le panel refuse.
-    $shopId = (int) ($b['shopId'] ?? 0);
     $poses = [];
     $dataPhotos = array_slice(array_values(array_filter((array) ($b['photos'] ?? []), 'is_string')), 0, 4);
     foreach ($dataPhotos as $data) {
@@ -489,6 +562,15 @@ function wr_reclamation_creer(): array
             ? 'la photo du contrôle n’a pas pu être reprise du panel : sans photo, la réclamation ne part pas'
             : 'ajoutez au moins une photo : sans photo, le fournisseur ne peut pas traiter la réclamation'];
     }
+    // La ligne livrée (bloquant 1, §17 de l'audit D) : la livraison est celle du magasin et porte la matière ; la quantité ne
+    // dépasse pas le livré (livré × taille du colis, comme tfb-panel). Sinon rien ne part, et les photos posées s'effacent.
+    $liv = rcLigneLivree($shopId, (int) $b['idLivraison'], (int) $b['idMatiere']);
+    $refus = isset($liv['error']) ? [$liv['code'], ['error' => $liv['error']]] : ($q > $liv['plafond'] + 1e-9
+        ? [422, ['error' => 'au plus ' . rtrim(rtrim(number_format($liv['plafond'], 2, ',', ''), '0'), ',') . ' : la quantité livrée de cette matière', 'plafond' => $liv['plafond']]] : null);
+    if ($refus !== null) {
+        foreach ($poses as $c) { @unlink(__DIR__ . '/../../public/' . $c); }
+        http_response_code($refus[0]); return $refus[1];
+    }
     $texte = trim((string) ($b['texte'] ?? ''));
     $auteur = mb_substr(trim((string) ($b['auteur'] ?? '')), 0, 60);
     if ($auteur !== '') { $texte .= ($texte !== '' ? "\n\n" : '') . '— signalé par ' . $auteur; }
@@ -498,13 +580,16 @@ function wr_reclamation_creer(): array
         foreach ($poses as $c) { $texte .= "\n" . ($base !== '' ? $base . '/' : '') . $c; }
     }
 
+    $l = $liv['ligne'];
     $corps = [
-        'id_shop' => (int) ($b['shopId'] ?? 0),
+        'id_shop' => $shopId,
         'id_material' => (int) $b['idMatiere'],
-        'supplier_sku' => (string) $b['sku'],
-        'product_quantity' => (float) $b['quantite'],
+        // Le SKU et l'unité de la ligne livrée (from_order.twig) : le panel et l'ERP du fournisseur comptent la réclamation
+        // dans cette unité-là (note de mémoire du dépôt), jamais dans une autre envoyée par l'écran.
+        'supplier_sku' => trim((string) ($l['supplier_sku'] ?? '')) !== '' ? (string) $l['supplier_sku'] : (string) $b['sku'],
+        'product_quantity' => $q,
         'id_order' => (int) $b['idLivraison'],
-        'id_unit' => (int) $b['idUnite'],
+        'id_unit' => (int) ($l['id_unit'] ?? 0) > 0 ? (int) $l['id_unit'] : (int) $b['idUnite'],
         'complaint_reason_code' => (string) $b['motif'],
         'description' => $texte,
         'requested_action' => in_array($b['action'] ?? '', ['REPLACEMENT', 'REFUND', 'CREDIT_NOTE'], true) ? $b['action'] : 'REPLACEMENT',
@@ -514,16 +599,28 @@ function wr_reclamation_creer(): array
         // et le panel n'en a gardé aucune. Hypothèse à vérifier sur la prochaine réclamation (rcAnnexer rend `gardees`).
         'contains_attachments' => $poses !== [] ? 1 : 0,
     ];
-    if ((int) ($b['idFournisseur'] ?? 0) > 0) { $corps['id_supplier'] = (int) $b['idFournisseur']; }
+    $fid = $liv['idFournisseur'] ?: (int) ($b['idFournisseur'] ?? 0);
+    if ($fid > 0) { $corps['id_supplier'] = $fid; }
 
-    [$ok, $res] = PanelApi::post('/material-complaints', $corps);
-    if (!$ok) {
-        foreach ($poses as $c) { @unlink(__DIR__ . '/../../public/' . $c); }
-        http_response_code(502);
-        return ['error' => 'le panel a refusé la réclamation : ' . (PanelApi::$lastError ?? 'motif inconnu'),
-            'detail' => is_array($res) ? ($res['errors'] ?? null) : null];
+    if ($magasin && function_exists('achEcrireMagasin')) {
+        [$ok, $r] = achEcrireMagasin('POST', '/material-complaints', $corps);
+        $res = $r['corps'] ?? null;
+        if (!$ok) {
+            // Sans réponse, elle a pu partir : les photos restent (leurs liens sont peut-être déjà chez le fournisseur).
+            if (empty($r['incertain'])) { foreach ($poses as $c) { @unlink(__DIR__ . '/../../public/' . $c); } }
+            return achEchec($r, 'la réclamation');
+        }
+    } else {
+        [$ok, $res] = PanelApi::post('/material-complaints', $corps);
+        if (!$ok) {
+            foreach ($poses as $c) { @unlink(__DIR__ . '/../../public/' . $c); }
+            http_response_code(502);
+            return ['error' => 'le panel a refusé la réclamation : ' . (PanelApi::$lastError ?? 'motif inconnu'),
+                'detail' => is_array($res) ? ($res['errors'] ?? null) : null];
+        }
     }
     $id = null;
+    $res = is_array($res) && is_array($res['data'] ?? null) ? $res['data'] + $res : $res;
     foreach ([$res['inserted_id'] ?? null, $res['id'] ?? null] as $v) { if (is_numeric($v)) { $id = (int) $v; break; } }
     // Les photos en PIÈCES JOINTES du panel (03/12/2026) : les liens de la description restent, le panel ne laissant
     // pas réécrire le texte d'une réclamation après coup ; un échec ici n'annule pas la réclamation déposée.
@@ -541,23 +638,27 @@ function wr_reclamation_creer(): array
         'Réclamation déposée' . ($id ? ' (#' . $id . ')' : '') . ' — ' . (string) ($b['nomMatiere'] ?? $b['sku'])
         . ' · ' . $corps['product_quantity'] . ' · ' . $corps['complaint_reason_code']
         . ($annexes !== null ? ' · ' . rcAnnexesTexte($annexes) : ''));
-    return ['ok' => true, 'id' => $id, 'photos' => $poses, 'annexes' => $annexes];
+    return ['ok' => true, 'id' => $id, 'photos' => $poses, 'annexes' => $annexes !== null ? array_diff_key($annexes, ['reponses' => 1, 'export' => 1]) : null];
 }
 
 /**
  * Les photos d'une réclamation en PIÈCES JOINTES du panel (03/12/2026, Sam : « il manque les photos en annexe ») :
  * `POST /material-complaints/{id}/attachments`, multipart `attachments[]` (la route et le champ de l'app cuisine de TF
- * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Puis TOUJOURS `POST /material-complaints/{id}/finalize-export`,
- * même si l'envoi a échoué : la réclamation est créée avec `contains_attachments` = 1, et si le panel la retient en
- * attendant ses pièces jointes, c'est cet appel qui la libère vers le fournisseur. Sa réponse est rendue telle quelle.
+ * Buddy) ; refusé (4xx), une photo par envoi sous `attachments`. Avec le compte TF Buddy du magasin quand il est là : le
+ * Swagger de test (04/12/2026) dit que la route exige « token shop and matching complaint ».
  *
- * Un 200 ne prouve rien (03/12/2026, n° 62 : 200 et corps `null`, aucune pièce gardée) : avec le magasin, le nombre de
- * pièces jointes est relu au panel juste après (`gardees`, null si illisible), et c'est lui qui fait `ok`.
+ * Puis `POST /material-complaints/{id}/finalize-export` : pour une réclamation de produit, TOUJOURS (créée avec
+ * `contains_attachments` = 1, c'est cet appel qui la libère vers le fournisseur si le panel la retient) ; pour une hors
+ * produit (`$horsProduit`), SEULEMENT si une pièce est passée, comme non_product.twig : finalisée, elle ne prend plus de
+ * pièce jointe, et l'envoi se retente (« Renvoyer les photos ») avant de la finaliser.
+ *
+ * Un 200 ne prouve rien (03/12/2026, n° 62 : 200 et corps `null`, aucune pièce gardée) : la réponse de TF Buddy dit ce
+ * qu'il a gardé (`inserted_id.uploaded`, Swagger de test) ; avec le magasin, le nombre est aussi relu au panel (`gardees`).
  *
  * @param string[] $chemins chemins relatifs à public/ (uploads/reclamations/…)
- * @return array{ok:bool, envoyees:int, gardees:?int, erreur:?string, export:?array, reponses:list<array>}
+ * @return array{ok:bool, envoyees:int, gardees:?int, erreur:?string, finalisee:bool, export:?array, reponses:list<array>}
  */
-function rcAnnexer(int $id, array $chemins, int $shop = 0): array
+function rcAnnexer(int $id, array $chemins, int $shop = 0, bool $horsProduit = false): array
 {
     $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     $f = [];
@@ -567,30 +668,54 @@ function rcAnnexer(int $id, array $chemins, int $shop = 0): array
         if (!preg_match('#^uploads/reclamations/[\w.-]+$#', (string) $c) || !isset($types[$ext]) || !is_file($abs)) { continue; }
         $f[] = ['chemin' => $abs, 'type' => $types[$ext], 'nom' => basename((string) $c)];
     }
-    // Ce que le panel a répondu, tel quel (tronqué) : un 200 ne dit pas combien de fichiers il a gardés (03/12/2026, n° 62).
-    $brut = static fn (array $x): array => ['code' => $x['code'], 'corps' => mb_substr((string) json_encode($x['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 800)];
-    $n = 0; $erreur = 'aucune photo à joindre'; $reponses = [];
-    if ($f !== []) {
-        $chemin = '/material-complaints/' . $id . '/attachments';
-        $r = PanelApi::fichiers($chemin, $f);
-        $reponses[] = $brut($r);
-        $n = $r['code'] >= 200 && $r['code'] < 300 ? count($f) : 0;
-        $erreur = $n > 0 ? null : $r['erreur'];
-        if ($n === 0 && $r['code'] >= 400 && $r['code'] < 500) {
-            foreach ($f as $x) {
-                $r1 = PanelApi::fichiers($chemin, [$x], 'attachments', false);
-                $reponses[] = $brut($r1);
-                if ($r1['code'] >= 200 && $r1['code'] < 300) { $n++; } else { $erreur = $r1['erreur']; }
+    // Le compte du magasin, s'il est là, pour les pièces jointes et la finalisation.
+    $peut = property_exists('PanelApi', 'jetonImpose');
+    $jeton = $peut && function_exists('tfaJeton') ? tfaJeton() : null;
+    $avant = $peut ? PanelApi::$jetonImpose : null;
+    if ($jeton !== null) { PanelApi::$jetonImpose = $jeton; }
+    try {
+        // Ce que le panel a répondu, tel quel (tronqué) : un 200 ne dit pas toujours combien de fichiers il a gardés.
+        $brut = static fn (array $x): array => ['code' => $x['code'], 'corps' => mb_substr((string) json_encode($x['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 800)];
+        $n = 0; $erreur = 'aucune photo à joindre'; $reponses = [];
+        if ($f !== []) {
+            $chemin = '/material-complaints/' . $id . '/attachments';
+            $r = PanelApi::fichiers($chemin, $f);
+            $reponses[] = $brut($r);
+            $n = rcPiecesPassees($r, count($f));
+            $erreur = $n > 0 ? null : ($r['erreur'] ?? 'aucune pièce gardée');
+            if ($n === 0 && $r['code'] >= 400 && $r['code'] < 500) {
+                foreach ($f as $x) {
+                    $r1 = PanelApi::fichiers($chemin, [$x], 'attachments', false);
+                    $reponses[] = $brut($r1);
+                    if (($k = rcPiecesPassees($r1, 1)) > 0) { $n += $k; } else { $erreur = $r1['erreur'] ?? $erreur; }
+                }
+                if ($n > 0) { $erreur = null; }
             }
-            if ($n > 0) { $erreur = null; }
         }
+        $export = null;
+        if (!$horsProduit || $n > 0) {
+            $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
+            $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
+        }
+        $gardees = $shop > 0 ? rcPiecesAuPanel($shop, $id) : null;
+    } finally {
+        if ($peut) { PanelApi::$jetonImpose = $avant; }
     }
-    $e = PanelApi::requete('POST', '/material-complaints/' . $id . '/finalize-export', []);
-    $export = ['code' => $e['code'], 'erreur' => $e['erreur']] + $brut($e);
-    $gardees = $shop > 0 ? rcPiecesAuPanel($shop, $id) : null;
     if ($gardees === 0 && $n > 0) { $erreur = 'le panel a répondu ' . $reponses[0]['code'] . ' mais n’a gardé aucune pièce jointe'; }
     return ['ok' => $gardees !== null ? $gardees > 0 : $n > 0, 'envoyees' => $n, 'gardees' => $gardees, 'erreur' => $erreur,
-        'export' => $export, 'reponses' => $reponses];
+        'finalisee' => $export !== null && $export['code'] >= 200 && $export['code'] < 300, 'export' => $export, 'reponses' => $reponses];
+}
+
+/**
+ * Combien de pièces une réponse d'envoi a gardées : `inserted_id.uploaded` (Swagger de test : {success, uploaded[], failed[]}),
+ * sinon, pour une réponse 2xx qui ne le dit pas, le nombre envoyé (`$envoyees`).
+ */
+function rcPiecesPassees(array $r, int $envoyees): int
+{
+    if ($r['code'] < 200 || $r['code'] >= 300) { return 0; }
+    $d = is_array($r['data'] ?? null) ? $r['data'] : [];
+    $x = is_array($d['inserted_id'] ?? null) ? $d['inserted_id'] : (is_array($d['data']['inserted_id'] ?? null) ? $d['data']['inserted_id'] : null);
+    return is_array($x) && is_array($x['uploaded'] ?? null) ? count($x['uploaded']) : $envoyees;
 }
 
 /** Le nombre de pièces jointes que le panel garde pour une réclamation (lu côté boutique), null s'il ne la rend pas. */

@@ -37,7 +37,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -114,7 +114,12 @@ foreach ([['has_invoice', 'facturé'], ['will_be_invoiced', 'à facturer'], ['is
 verifie('les lignes d’une correction, les unités payées d’abord', $err === null && $I === [['id_transaction_product' => 501, 'quantity' => 1], ['id_transaction_product' => 502, 'quantity' => 2, 'return_allocation' => ['paid' => 1, 'gift' => 1]]], json_encode([$I, $err]));
 verifie('ce qu’elle rendra (l’offerte : 0 €)', caiValeur($E, $I) === 8.1);
 verifie('pas plus qu’il n’en reste', caiCorrectionItems($E, [501 => 3])[1] !== null);
-verifie('une quantité entière', caiCorrectionItems($E, [501 => 1.5])[1] !== null);
+// Une quantité décimale (un produit au poids), au gramme près (04/12/2026, E13, audit A bloquant 1 / erreur 8).
+[$I, $err] = caiCorrectionItems($E, [501 => '1.5', 502 => 1.25]);
+verifie('une quantité décimale passe telle quelle (pas de 0,001)', $err === null && $I[0]['quantity'] === 1.5 && $I[1]['quantity'] === 1.25 && $I[1]['return_allocation'] === ['paid' => 1, 'gift' => 0.25], json_encode([$I, $err]));
+verifie('un entier part en entier (comme avant)', caiCorrectionItems($E, [501 => '2.000'])[0][0]['quantity'] === 2);
+verifie('plus de trois décimales : refusé', str_contains((string) caiCorrectionItems($E, [501 => 1.0005])[1], '0,001'));
+verifie('une décimale de plus qu’il n’en reste : refusée', caiCorrectionItems($E, [501 => 2.001])[1] !== null);
 verifie('une ligne d’un autre ticket', caiCorrectionItems($E, [999 => 1])[1] !== null);
 verifie('rien à rendre', caiCorrectionItems($E, [501 => 0])[1] !== null);
 
@@ -213,6 +218,33 @@ verifie('analyser plus de 31 jours : refusé', $code === 400);
 verifie('classer une paire', $env[0] === ['PATCH /panel/sales-anomalies/7/status', ['status' => 'FALSE_POSITIVE']]);
 [$r, $code] = ecrit('statut', ['id' => 7, 'statut' => 'PEUT-ETRE']);
 verifie('un statut inconnu : refusé', $code === 400);
+
+echo "La reprise du 04/12/2026 (audit A)\n";
+// Erreur 10 : le n° de ticket se cherche dans TF Buddy, tous mois confondus.
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep']['GET /shops/3/sales-corrections?' . http_build_query(['per_page' => 100, 'ticket_key' => '3202612020000012', 'page' => 1])] = [200, ['success' => true, 'data' => ['items' => [], 'pagination' => ['total_pages' => 1]]]];
+$_GET = ['shop' => 3, 'mois' => '2026-12', 'ticket' => '3202-6120 2000 0012'];
+$r = caiRoute('GET', '/dashboard/caisse/corrections');
+verifie('un n° de ticket : cherché dans TF Buddy (ticket_key), sans borne de mois', ($r['ok'] ?? false) && $r['ticket'] === '3202612020000012', json_encode($r));
+// Gênant 14 : sur place, à emporter, livraison.
+verifie('sur place, à emporter, livraison : sommés heure par heure', caiServiceDe([['eat_in_qty' => 3, 'take_away_qty' => '10', 'delivery_qty' => 1], ['eat_in_qty' => 2, 'take_away_qty' => 4], 'x']) === ['surPlace' => 5, 'emporter' => 14, 'livraison' => 1]);
+verifie('aucune heure lisible : rien', caiServiceDe([]) === null && caiServiceDe(null) === null && caiServiceDe([['income' => 4]]) === null);
+// Gênant 13 : le coût incomplet et ses raisons (le contrat du panel : PartialSalesCostTest).
+verifie('un coût complet (ou une API plus ancienne) : complet', caiCoutDe(['cost_complete' => true]) === ['complet' => true] && caiCoutDe(['material_cost' => 0]) === ['complet' => true]);
+$K = caiCoutDe(['cost_complete' => false, 'cost_details' => ['line_count' => 3, 'known_line_count' => 2, 'unknown_line_count' => 1, 'issues' => [
+    ['product_id' => 7, 'product_name' => '<img src=x onerror=alert(1)>Club', 'portion_type' => 'ONE_HALF', 'line_count' => 1, 'quantity' => 2, 'reason' => 'INCOMPLETE_SNAPSHOT',
+     'configuration_errors' => ['RECIPE_NOT_CONFIGURED: recette 12'], 'missing_materials' => [['material_id' => 592, 'name' => 'Box']]]]]]);
+verifie('un coût incomplet : les lignes, chaque produit et ses raisons en clair', $K['complet'] === false && $K['lignes'] === 3 && $K['connues'] === 2 && $K['manquantes'] === 1 && $K['produits'][0]['portion'] === 'ONE_HALF'
+    && $K['produits'][0]['raisons'] === ['le coût enregistré à la vente est incomplet', 'la recette n’est pas configurée', 'la valeur de « Box » manque'], json_encode($K, JSON_UNESCAPED_UNICODE));
+verifie('le nom d’un produit en texte (le HTML de TF Buddy ne passe pas tel quel)', !str_contains(json_encode($K), '<img'), json_encode($K['produits'][0]['produit']));
+$GLOBALS['rep']['GET /shops/3/statistics/sales/hourly-distribution/2026-12-02'] = [200, ['success' => true, 'data' => [['eat_in_qty' => 4, 'take_away_qty' => 9, 'delivery_qty' => 2]]]];
+$GLOBALS['rep']['GET /shops/3/statistics/daily-summary?date=2026-12-02'] = [200, ['success' => true, 'data' => ['income' => 400, 'cost_complete' => false, 'cost_details' => ['line_count' => 40, 'known_line_count' => 39, 'unknown_line_count' => 1, 'issues' => []]]]];
+$_GET = ['shop' => 3, 'date' => '2026-12-02'];
+$r = caiRoute('GET', '/dashboard/caisse/resume-jour');
+verifie('le résumé du jour : la route lit les deux, n’écrit rien', $r['ok'] && $r['service'] === ['surPlace' => 4, 'emporter' => 9, 'livraison' => 2] && $r['cout']['complet'] === false && $r['cout']['manquantes'] === 1 && $GLOBALS['envois'] === [], json_encode($r));
+$_GET = ['shop' => 3, 'date' => '2026-11-30'];
+$r = caiRoute('GET', '/dashboard/caisse/resume-jour');
+verifie('TF Buddy muet : ok false, sans erreur', $r['ok'] === false && $r['service'] === null && $r['cout'] === null);
 
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;

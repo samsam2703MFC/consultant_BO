@@ -30,7 +30,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
@@ -177,17 +177,99 @@ $GLOBALS['jeton'] = 'j';
 
 echo "Le bon magasin (03/12/2026, audit des doublons, point 7)\n";
 $GLOBALS['rep']['GET /shops/3/task-reminders'] = [200, $rap(['valid_until' => date(DATE_ATOM, time() + 300)])];
-$GLOBALS['charge'] = ['id_owner' => 58, 'shop' => 4];
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
 $r = get('/dashboard/taches/retard');
 verifie('un jeton d’un autre magasin : refusé (403), rien ne part à TF Buddy', http_response_code() === 403 && !empty($r['refus']) && $r['magasin'] === false && $r['taches'] === [] && $GLOBALS['envois'] === [], json_encode($r));
 $GLOBALS['charge'] = ['id_owner' => 58, 'id_shop' => '4'];
 $r = get('/dashboard/taches/retard');
 verifie('le magasin dit autrement (id_shop) : refusé aussi', http_response_code() === 403 && $GLOBALS['envois'] === []);
-$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 $r = get('/dashboard/taches/retard');
 verifie('le jeton du magasin : lu', ($r['ok'] ?? false) && $r['magasin'] === true && $r['n'] === 2 && count($GLOBALS['envois']) === 1);
 $r = get('/dashboard/taches/retard', ['shop' => '4']);
 verifie('le magasin 4 demandé avec le jeton du 3 : refusé, rien ne part', http_response_code() === 403 && $GLOBALS['envois'] === []);
+
+echo "Le pays du téléphone (04/12/2026, audit E : déduit du numéro)\n";
+verifie('un numéro « + » porte son pays : +33 → FR, +352 → LU (avant +3…), +44 → GB', pstPaysDuNumero('+33612345678', 'BE')[0] === 'FR' && pstPaysDuNumero('+352621123456', 'BE')[0] === 'LU' && pstPaysDuNumero('+447700900123', 'BE')[0] === 'GB');
+verifie('un indicatif hors de la liste : International (vide)', pstPaysDuNumero('+15555550123', 'BE')[0] === '');
+verifie('un numéro local : le pays choisi ; sans pays, refusé', pstPaysDuNumero('0470123456', 'NL')[0] === 'NL' && pstPaysDuNumero('0470123456', '')[0] === null);
+verifie('« 00 » vaut « + »', pstTelephoneIntl('0033 6 12 34 56 78') === '+33612345678' && pstTelephoneIntl('0470 12 34 56') === '0470123456');
+[$c, $e] = pstCorpsCreation(['telephone' => '+33 6 12 34 56 78', 'pays' => 'BE'] + $base, 3, pstPostesDe($WS));
+verifie('Nouvelle personne : +33 avec BE choisi → part en FR', $e === null && $c['phone'] === '+33612345678' && $c['phone_country'] === 'FR', json_encode([$c, $e]));
+[$c, $e] = pstCorpsCreation(['telephone' => '0470 11 22 33', 'pays' => 'IT'] + $base, 3, pstPostesDe($WS));
+verifie('Nouvelle personne : IT et GB dans la liste du panel', $e === null && $c['phone_country'] === 'IT', json_encode([$c, $e]));
+verifie('PIN trop simple : 1111, 1234, 4321, 0123 ; 4826 passe', pstPinSimple('1111') && pstPinSimple('1234') && pstPinSimple('4321') && pstPinSimple('0123') && !pstPinSimple('4826'));
+[$c, $e] = pstCorpsCreation(['pin' => '1234'] + $base, 3, pstPostesDe($WS));
+verifie('Nouvelle personne : un PIN trop simple est refusé avant TF Buddy', $c === null || $e !== null);
+
+echo "La liste de l'équipe (04/12/2026, audit E, gênants 3 et 7)\n";
+$GLOBALS['rep']['GET /shops/3/employees?include=positions'] = [200, ['data' => [
+    emp(61, ['phone_e164' => '+32470000061', 'pin_set' => true, 'money_per_hour' => 15.8, 'lang_code' => 'fr', 'positions' => [['name' => 'Pâtissière']], 'login' => 'LEURRE-LOGIN', 'password' => 'LEURRE-MDP', 'device_connection_key' => 'LEURRE-CLE']),
+    emp(64, ['phone_e164' => null, 'pin_set' => true, 'money_per_hour' => 0]),
+    emp(65, ['phone_e164' => '', 'pin_set' => false]),
+    emp(66, ['phone_e164' => null, 'soft_delete' => 1, 'active' => 0]),
+    emp(90, ['id_shop' => 4, 'name' => 'AUTRE-MAGASIN']),
+]]];
+$GLOBALS['rep']['GET /shops/3/employees/evaluation-summary'] = [200, ['success' => true, 'data' => ['61' => ['avg_rating' => 4.5, 'eval_count' => 2, 'last_eval_date' => '2026-12-01', 'has_notes' => true]]]];
+$r = get('/dashboard/personnel/liste');
+$j = json_encode($r, JSON_UNESCAPED_UNICODE);
+$ids = array_column($r['personnes'] ?? [], 'id'); sort($ids);
+verifie('toute l’équipe du magasin, désactivées comprises ; un autre magasin écarté', $ids === [61, 64, 65, 66] && !str_contains($j, 'AUTRE-MAGASIN'), $j);
+$p = array_column($r['personnes'], null, 'id');
+verifie('téléphone : ok, à corriger (sans phone_e164) ; PIN manquant ; taux 0 gardé', $p[61]['telephone'] === 'ok' && $p[64]['telephone'] === 'a_corriger' && $p[65]['telephone'] === 'a_corriger' && $p[65]['pin'] === false && $p[64]['taux'] === 0.0);
+verifie('« sans téléphone valide » : les actives seulement (2, pas la désactivée)', $r['sansTelephone'] === 2);
+verifie('la note moyenne d’evaluation-summary', $p[61]['note'] === ['moyenne' => 4.5, 'n' => 2] && $p[64]['note'] === null && $r['notesLues'] === true);
+verifie('liste blanche : ni téléphone en clair, ni login, mot de passe, clé, hachage de PIN', !str_contains($j, '+32470000') && !str_contains($j, 'LEURRE') && !str_contains($j, 'pin_hash') && !str_contains($j, '"phone'), $j);
+unset($GLOBALS['rep']['GET /shops/3/employees/evaluation-summary']);
+$r = get('/dashboard/personnel/liste');
+verifie('sans le résumé des notes : la liste, « notes non lues »', ($r['ok'] ?? false) && $r['notesLues'] === false && count($r['personnes']) === 4);
+
+echo "Le PIN et le téléphone d'une personne (04/12/2026, audit E, bloquant 1 et gênant 2)\n";
+$GLOBALS['rep']['GET /employees/63'] = [200, ['data' => emp(63)]];
+$GLOBALS['rep']['PATCH /employees/63'] = [200, ['success' => true]];
+$GLOBALS['journal'] = [];
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826']);
+$e = $GLOBALS['envois'];
+verifie('PIN réinitialisé : relue avec le compte du magasin, puis PATCH {pin} seul', ($r['ok'] ?? false) && count($e) === 2 && $e[0][0] === 'magasin' && $e[0][1] === 'GET' && $e[1][1] === 'PATCH' && $e[1][2] === '/employees/63' && $e[1][3] === ['pin' => '4826'], json_encode([$r, $e]));
+verifie('le PIN ne revient pas et n’est pas journalisé', !str_contains(json_encode($r), '4826') && $r['pin'] === true && !str_contains(json_encode($GLOBALS['journal'] ?? []), '4826') && count($GLOBALS['journal']) === 1, json_encode($GLOBALS['journal']));
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'telephone' => '+33 6 12 34 56 78', 'pays' => 'BE']);
+$e = $GLOBALS['envois'];
+verifie('téléphone corrigé : {phone, phone_country} déduit du numéro', ($r['ok'] ?? false) && $e[1][3] === ['phone' => '+33612345678', 'phone_country' => 'FR'] && $r['pays'] === 'FR', json_encode($e));
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'telephone' => '0470 12 34 63', 'pays' => 'BE']);
+verifie('un numéro local : le pays choisi', ($r['ok'] ?? false) && $GLOBALS['envois'][1][3] === ['phone' => '0470123463', 'phone_country' => 'BE']);
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '7777']);
+verifie('PIN trop simple : 422, rien ne part', http_response_code() === 422 && $GLOBALS['envois'] === [] && !str_contains(json_encode($r), '7777'));
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '12a4']);
+verifie('PIN illisible : 422, rien ne part', http_response_code() === 422 && $GLOBALS['envois'] === []);
+$r = post('/dashboard/personnel/acces', ['id' => 63]);
+verifie('ni PIN ni téléphone : 400', http_response_code() === 400 && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = null;
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826']);
+verifie('sans le compte du magasin : refus, rien ne part (jamais le compte du cockpit)', !empty($r['refus']) && $GLOBALS['envois'] === [], json_encode($r));
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826']);
+verifie('le jeton d’un autre magasin : refusé (403), rien ne part', http_response_code() === 403 && !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+$GLOBALS['rep']['GET /employees/90'] = [200, ['data' => emp(90, ['id_shop' => 4])]];
+$r = post('/dashboard/personnel/acces', ['id' => 90, 'pin' => '4826']);
+verifie('une personne d’un autre magasin : 403, rien n’est écrit', http_response_code() === 403 && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['GET /employees/57'] = [200, ['data' => emp(57)]];
+$r = post('/dashboard/personnel/acces', ['id' => 57, 'pin' => '4826']);
+verifie('la personne connectée : renvoyée à Mon profil, rien n’est écrit', http_response_code() === 422 && str_contains($r['error'] ?? '', 'Mon profil') && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['GET /employees/62'] = [200, ['data' => emp(62, ['franchise_role' => 'franchisee'])]];
+$r = post('/dashboard/personnel/acces', ['id' => 62, 'pin' => '4826']);
+verifie('un·e franchisé·e : refus, rien n’est écrit', http_response_code() === 422 && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['GET /employees/66'] = [200, ['data' => emp(66, ['soft_delete' => 1, 'active' => 0])]];
+$r = post('/dashboard/personnel/acces', ['id' => 66, 'pin' => '4826']);
+verifie('une personne désactivée : refus, rien n’est écrit', http_response_code() === 422 && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['PATCH /employees/63'] = [0, null];
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826']);
+verifie('sans réponse : « incertain » (504), un seul PATCH, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === 'PATCH')) === 1 && !str_contains(json_encode($r), '4826'));
+$GLOBALS['rep']['PATCH /employees/63'] = [422, ['status' => 'error', 'description' => 'PHONE_ALREADY_EXISTS', 'phone' => '+33612345678', 'pin' => '4826']];
+$r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826', 'telephone' => '+33612345678']);
+verifie('un refus de TF Buddy dit en clair, sans le PIN', ($r['ok'] ?? true) === false && str_contains($r['error'] ?? '', 'autre personne') && !str_contains(json_encode($r), '4826'), json_encode($r));
+$GLOBALS['rep']['PATCH /employees/63'] = [200, ['success' => true]];
 
 echo "Le routeur\n";
 verifie('hors du module : rien', pstRoute('GET', '/dashboard/equipe/carte') === null && pstRoute('GET', '/dashboard/taches') === null);

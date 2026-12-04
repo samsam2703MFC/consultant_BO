@@ -100,6 +100,18 @@ require __DIR__ . '/../src/equipe.php';
 require __DIR__ . '/../src/equipe_fiche.php';
 require __DIR__ . '/../src/equipe_absences.php';
 
+// Le compte TF Buddy du magasin (04/12/2026 : supprimer une note s'écrit avec lui seul, `btqBonMagasin`, `tfaMagasin`).
+$MAG = ['jeton' => null, 'charge' => ['sub' => 13, 'id_shop' => 1], 'rep' => [200, ['success' => true]], 'appels' => []];
+function tfbmJeton(): ?string { return $GLOBALS['MAG']['jeton']; }
+function tfbmCharge(string $j): ?array { return $GLOBALS['MAG']['charge']; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['MAG']['jeton'] === null) { return null; }
+    $GLOBALS['MAG']['appels'][] = [$m, $p, $b];
+    return ['code' => $GLOBALS['MAG']['rep'][0], 'corps' => $GLOBALS['MAG']['rep'][1], 'erreur' => null, 'compte' => 'magasin'];
+}
+require __DIR__ . '/../src/boutique_tfb.php';
+
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
 {
@@ -605,7 +617,8 @@ unset(PanelApi::$reponses['/employees/10?include=competencies,positions']);
 verifie('sans le détail : la fiche de la liste', ep_equipe_personne(1, 10)['detailLu'] === false);
 $act = eqfFiche($employes[0]);
 verifie('le corps : seulement les champs changés, aux noms du panel', eqfCorpsPatch(['taux' => '19,0' === '19,0' ? 19 : 0, 'prenom' => ' Anna ', 'contrat' => 'b2b'], $act + ['contrat' => 'employment_contract'], [])[0] === ['money_per_hour' => 19.0, 'employment_type' => 'b2b'], json_encode(eqfCorpsPatch(['taux' => 19, 'prenom' => ' Anna ', 'contrat' => 'b2b'], $act, [])));
-verifie('un taux hors bornes, un contrat inconnu, un prénom vide : refusés', eqfCorpsPatch(['taux' => 0], $act, [])[1] !== null && eqfCorpsPatch(['contrat' => 'cdi'], $act, [])[1] !== null && eqfCorpsPatch(['prenom' => '  '], $act, [])[1] !== null);
+verifie('un taux à 0 : accepté, comme le panel (04/12/2026, audit E)', eqfCorpsPatch(['taux' => 0], $act, [])[0] === ['money_per_hour' => 0.0], json_encode(eqfCorpsPatch(['taux' => 0], $act, [])));
+verifie('un taux hors bornes, un contrat inconnu, un prénom vide : refusés', eqfCorpsPatch(['taux' => -1], $act, [])[1] !== null && eqfCorpsPatch(['taux' => 101], $act, [])[1] !== null && eqfCorpsPatch(['contrat' => 'cdi'], $act, [])[1] !== null && eqfCorpsPatch(['prenom' => '  '], $act, [])[1] !== null);
 verifie('un champ inconnu (le PIN) : refusé', eqfCorpsPatch(['pin' => '1234'], $act, [])[1] !== null);
 verifie('changé au panel entre-temps : conflit', eqfCorpsPatch(['taux' => 20], $act, ['taux' => 17])[1] === 'conflit');
 verifie('le même taux, écrit autrement : pas de conflit', eqfCorpsPatch(['taux' => 20], $act, ['taux' => '18.50'])[1] === null);
@@ -642,6 +655,53 @@ $CORPS = ['shop' => 1, 'id' => 10, 'service' => 704, 'date' => $auj, 'note' => 5
 verifie('un service pas encore fini : refusé', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
 $CORPS = ['shop' => 1, 'id' => 10, 'service' => 702, 'date' => $hier, 'note' => 6];
 verifie('une note hors de 1 à 5 : refusée', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+
+echo "Les notes : modifier, supprimer, au-delà de 14 jours (04/12/2026, audit E, gênant 4)\n";
+$vieux = date('Y-m-d', strtotime('-90 days'));
+PanelApi::$reponses['/employees/10/evaluations'][] = ['id' => 6, 'id_schedule' => 650, 'id_employee' => 10, 'evaluated_date' => $vieux, 'start_hour' => '06:00:00', 'end_hour' => '12:00:00', 'rating' => 2, 'note' => 'Retard', 'evaluated_by' => 13];
+PanelApi::$reponses['/shops/1/schedule?date=' . $vieux] = [['id_schedule' => 650, 'id_employee' => 10, 'work_date' => $vieux, 'start_hour' => '06:00:00', 'end_hour' => '12:00:00', 'id_shop' => 1],
+    ['id_schedule' => 651, 'id_employee' => 10, 'work_date' => $vieux, 'start_hour' => '13:00:00', 'end_hour' => '17:00:00', 'id_shop' => 1]];
+PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => $vieux, 'note' => 3, 'mot' => ''];
+$r = wr_equipe_personne_evaluation();
+verifie('modifier une note de 90 jours : le même upsert, le mot vide part à null (comme le panel)', ($r['ok'] ?? false) && PanelApi::$ecrits === [['POST', '/schedule/650/evaluation', ['rating' => 3, 'note' => null]]], json_encode([$r, PanelApi::$ecrits]));
+PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 651, 'date' => $vieux, 'note' => 4];
+verifie('une NOUVELLE note à 90 jours : refusée (60 jours au plus), rien n’est écrit', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => date('Y-m-d', strtotime('-400 days')), 'note' => 4];
+verifie('au-delà d’un an : refusée', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+// Supprimer : le compte du magasin seul, et le bon.
+PanelApi::$ecrits = []; ErpApi::$ecrits = []; $MAG['appels'] = []; $MAG['jeton'] = null; $CORPS = ['shop' => 1, 'id' => 10, 'evaluation' => 5];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('supprimer sans le compte du magasin : refus, rien ne part (ni cockpit ni admin)', !empty($r['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === [] && ErpApi::$ecrits === [] , json_encode($r));
+$MAG['jeton'] = 'j'; $MAG['charge'] = ['sub' => 13, 'id_shop' => 2];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('le jeton d’un autre magasin : 403, rien ne part', http_response_code() === 403 && !empty($r['refus']) && $MAG['appels'] === []);
+$MAG['charge'] = ['sub' => 13, 'id_shop' => 1];
+$CORPS = ['shop' => 1, 'id' => 10, 'evaluation' => 99];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('une note qui n’est pas celle de la personne : 404, rien ne part', http_response_code() === 404 && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'id' => 12, 'evaluation' => 5];
+verifie('une personne d’un autre magasin : refusée, rien ne part', isset(wr_equipe_personne_evaluation_supprimer()['error']) && $MAG['appels'] === []);
+$JOURNAL = []; $CORPS = ['shop' => 1, 'id' => 10, 'evaluation' => 5];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('DELETE /evaluations/5 avec le compte du magasin, les notes relues', ($r['ok'] ?? false) && $MAG['appels'] === [['DELETE', '/evaluations/5', null]] && PanelApi::$ecrits === [] && isset($r['evaluations']) && count($JOURNAL) === 1, json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; $MAG['rep'] = [0, null];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('sans réponse : « incertain » (504), un seul DELETE, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && count($MAG['appels']) === 1);
+$MAG['appels'] = []; $MAG['rep'] = [403, ['error' => 'FORBIDDEN']];
+$r = wr_equipe_personne_evaluation_supprimer();
+verifie('refusé par TF Buddy au compte : « connectez le compte du magasin », jamais l’admin', !empty($r['refus']) && ErpApi::$ecrits === [] && count($MAG['appels']) === 1);
+$MAG['rep'] = [200, ['success' => true]]; $MAG['jeton'] = null;
+verifie('la route DELETE /dashboard/equipe/personne/evaluation', function_exists('eqfRoute') && str_contains((string) file_get_contents(__DIR__ . '/../src/equipe_fiche.php'), "\$method === 'DELETE' && \$path === '/dashboard/equipe/personne/evaluation'"));
+
+echo "Minuit, comme le panel (04/12/2026, audit E)\n";
+verifie('une fin à 24:00 part en 23:59:59 ; les autres heures en HH:MM:00', eqpHeurePanel(1440) === '23:59:59' && eqpHeurePanel('24:00') === '23:59:59' && eqpHeurePanel(375) === '06:15:00' && eqpHeurePanel('07:30') === '07:30:00');
+verifie('23:59:59 du panel se relit 24:00 ; 23:59 reste 23:59', eqpMinutes('23:59:59') === 1440 && eqpMinutes('23:59:00') === 1439 && eqpMinutes('24:00') === 1440);
+$src = (string) file_get_contents(__DIR__ . '/../src/equipe.php') . (string) file_get_contents(__DIR__ . '/../src/equipe_absences.php');
+verifie('aucune heure n’est plus envoyée en « HH:MM » + « :00 » (toutes par eqpHeurePanel)', !preg_match("/'(start|end)_hour' => \\\$[a-z]+\\['(de|a)'\\] \\. ':00'/", $src) && substr_count($src, 'eqpHeurePanel(') >= 7);
+
+echo "Le téléphone valable dans la fiche (04/12/2026, audit E)\n";
+verifie('telValide : phone_e164 rempli → true, vide → false, absent → null ; jamais le numéro', eqfFiche($fiche)['telValide'] === true && eqfFiche(['phone_e164' => ''] + $fiche)['telValide'] === false && eqfFiche($employes[0])['telValide'] === null && !str_contains(json_encode(eqfFiche($fiche)), '470123456'));
+verifie('le pays du téléphone, en deux lettres', eqfFiche(['phone_country' => 'be'] + $fiche)['pays'] === 'BE');
 
 echo "Les ventes des 12 dernières semaines\n";
 $sem = eqfSemaines('2026-11-24');

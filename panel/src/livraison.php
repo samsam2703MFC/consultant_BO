@@ -21,10 +21,12 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   POST /dashboard/livraison/bureau-site {shop, bureau, site}     le site d'un bureau (0 : détaché) — `delivery-hub/office-site`
  *   POST /dashboard/livraison/tournee {shop, id, tournee, horaires?} « Modifier » : la tournée (ses arrêts gardés) et ses horaires
  *   POST /dashboard/livraison/tournee-effacer {shop, id}
- *   POST /dashboard/livraison/itineraire {shop, tournee, date}     l'itinéraire du jour (`preview` avec ses horaires, Google)
+ *   POST /dashboard/livraison/itineraire {shop, tournee, date, optimiser?}  l'itinéraire du jour (`preview` avec ses horaires,
+ *                                                                 Google) ; `optimiser` : l'ordre proposé (`ordre`), rien d'enregistré
+ *   POST /dashboard/livraison/arrets {shop, tournee, date, avant, ordre}  les arrêts réordonnés, retirés, ajoutés (`wizard`, 04/12/2026)
  *   POST /dashboard/livraison/fermeture {shop, id?, tournee?, date, type, raison}
  *   POST /dashboard/livraison/fermeture-effacer {shop, id}
- *   POST /dashboard/livraison/site {shop, id?, nom, adresse, cp, ville, acces, placeId, lat, lng, bureau?}
+ *   POST /dashboard/livraison/site {shop, id?, nom, adresse, cp, ville, acces, placeId, lat, lng, bureau?, client?}
  *   POST /dashboard/livraison/site-effacer {shop, id}
  *   POST /dashboard/livraison/membre {shop, client, champs}        les coordonnées d'une personne (`member-save`)
  *   POST /dashboard/livraison/membre-statut {shop, client, bloque?, b2b?}
@@ -99,7 +101,10 @@ function livSite(array $s, array $liens = []): array
     return ['id' => (int) ($s['id'] ?? 0), 'version' => (int) ($s['version'] ?? 0), 'nom' => pclTexte($s['name'] ?? '') ?: 'Site ' . (int) ($s['id'] ?? 0),
         'adresse' => pclTexte($s['address'] ?? ''), 'cp' => pclTexte($s['postal_code'] ?? ''), 'ville' => pclTexte($s['city'] ?? ''),
         'acces' => livEntier($s['access_minutes'] ?? null), 'actif' => !isset($s['active']) || (int) $s['active'] !== 0, 'bureaux' => $b,
-        'lat' => livNombre($s['latitude'] ?? null), 'lng' => livNombre($s['longitude'] ?? null)];
+        'lat' => livNombre($s['latitude'] ?? null), 'lng' => livNombre($s['longitude'] ?? null),
+        // Le client du site (`id_client`) et son bureau propre (`office_id`, celui que `delivery-sites/save` porte), pour
+        // la fiche d'un site existant (04/12/2026, audit A, gênant 9) ; le bureau ne se change pas une fois posé (comme au panel).
+        'client' => livEntier($s['id_client'] ?? null, 1), 'bureauPropre' => livEntier($s['office_id'] ?? null, 1) ?? (livIds($s['office_ids'] ?? [])[0] ?? null)];
 }
 
 /** Un horaire (`delivery-hub` › schedules) : le jour, le créneau, l'heure limite, les jours avant, le maximum de commandes. */
@@ -160,7 +165,7 @@ function livAssembler(array $ov, ?array $hub, int $shop, string $date): array
     $T = array_map('livTournee', $routes);
     $S = array_values(array_filter(array_map(static fn ($s) => livSite($s, $liensSites), $sitesB), static fn ($s) => $s['id'] > 0));
     $H = $hub !== null ? array_values(array_filter(array_map('livHoraire', livLignes($hub['schedules'] ?? [], $shop)), static fn ($h) => $h['jour'] >= 1 && $h['jour'] <= 7)) : [];
-    usort($H, static fn ($a, $b) => [$a['tournee'], $a['jour']] <=> [$b['tournee'], $b['jour']]);
+    usort($H, static fn ($a, $b) => [$a['tournee'], $a['jour'], $a['de']] <=> [$b['tournee'], $b['jour'], $b['de']]);
     $F = $hub !== null ? array_map('livFermeture', livLignes($hub['closures'] ?? [], $shop)) : [];
     usort($F, static fn ($a, $b) => strcmp($a['date'], $b['date']));
     $M = $hub !== null ? array_values(array_filter(array_map('livMembre', livLignes($hub['members'] ?? [], $shop)), static fn ($m) => $m['id'] > 0)) : [];
@@ -202,7 +207,9 @@ function livAssembler(array $ov, ?array $hub, int $shop, string $date): array
     $jour = (int) date('N', strtotime($date . ' 12:00:00'));
     foreach ($T as &$t) {
         $t['horaires'] = array_values(array_filter($H, static fn ($h) => $h['tournee'] === $t['id']));
-        $hj = array_values(array_filter($t['horaires'], static fn ($h) => $h['jour'] === $jour))[0] ?? null;
+        // Un jour peut avoir plusieurs créneaux (04/12/2026) : le maximum du jour est leur somme, si chacun en a un.
+        $HJ = array_values(array_filter($t['horaires'], static fn ($h) => $h['jour'] === $jour));
+        $hj = $HJ && !array_filter($HJ, static fn ($h) => $h['max'] === null) ? ['max' => array_sum(array_column($HJ, 'max'))] : null;
         $t['ferme'] = (bool) array_filter($F, static fn ($f) => $f['date'] === $date && ($f['tournee'] === null || $f['tournee'] === $t['id']));
         $t['roule'] = $t['actif'] && in_array($jour, $t['jours'], true) && !$t['ferme'];
         $t['commandes'] = count(array_filter($A, static fn ($a) => $a['tournee'] === $t['id']));
@@ -320,19 +327,32 @@ function livArretIllisible(array $r): string
 
 /**
  * Les horaires à enregistrer et à effacer pour qu'une tournée ait exactement `$nouveaux` (validés par pclTourneeHoraires),
- * fonction pure. Un jour qui a déjà un horaire le garde (son id) ; un jour qui n'en a plus l'efface. → [enregistrer, effacer].
+ * fonction pure. Un jour peut avoir plusieurs créneaux (04/12/2026, audit A, bloquant 3) : un créneau envoyé avec son
+ * numéro garde ce créneau (s'il est bien de cette tournée) ; les autres reprennent, dans l'ordre, un créneau libre du même
+ * jour ; les créneaux qui restent s'effacent. → [enregistrer, effacer].
  */
 function livHorairesPlan(array $existants, array $nouveaux, int $route): array
 {
-    $ex = [];
-    foreach ($existants as $h) { if (is_array($h) && (int) ($h['route_id'] ?? 0) === $route) { $ex[(int) ($h['weekday'] ?? 0)][] = $h; } }
+    $libres = [];
+    foreach ($existants as $h) { if (is_array($h) && (int) ($h['route_id'] ?? 0) === $route && (int) ($h['id'] ?? 0) > 0) { $libres[(int) $h['id']] = $h; } }
+    $pris = [];
+    foreach ($nouveaux as $i => $n) {
+        $id = (int) ($n['id'] ?? 0);
+        if ($id > 0 && isset($libres[$id])) { $pris[$i] = $libres[$id]; unset($libres[$id]); }
+    }
+    foreach ($nouveaux as $i => $n) {
+        if (isset($pris[$i])) { continue; }
+        foreach ($libres as $id => $h) {
+            if ((int) ($h['weekday'] ?? 0) === (int) $n['weekday']) { $pris[$i] = $h; unset($libres[$id]); break; }
+        }
+    }
     $save = []; $del = [];
-    foreach ($nouveaux as $n) {
-        $j = (int) $n['weekday'];
-        $h = isset($ex[$j]) ? array_shift($ex[$j]) : null;
+    foreach ($nouveaux as $i => $n) {
+        unset($n['id']);
+        $h = $pris[$i] ?? null;
         $save[] = ['route_id' => $route] + ($h ? ['id' => (int) $h['id'], 'version' => (int) ($h['version'] ?? 0)] : []) + $n;   // capacity null : plus de maximum
     }
-    foreach ($ex as $L) { foreach ($L as $h) { $del[] = ['id' => (int) $h['id'], 'version' => (int) ($h['version'] ?? 0), 'route_id' => $route]; } }
+    foreach ($libres as $h) { $del[] = ['id' => (int) $h['id'], 'version' => (int) ($h['version'] ?? 0), 'route_id' => $route]; }
     return [$save, $del];
 }
 
@@ -342,7 +362,9 @@ function livTourneeModifiee(array $r, array $champs): array
     $base = livRouteCorps($r);
     $f = array_merge($base, array_intersect_key($champs, array_flip(['name', 'short_name', 'start_time', 'weekdays', 'color', 'vehicle', 'driver', 'depot_address',
         'return_to_depot', 'active', 'postcodes', 'max_orders', 'max_offices', 'base_cost', 'cost_per_km'])));
-    if (isset($f['postcodes'])) { $f['postcodes'] = implode(', ', array_unique((array) (preg_match_all('/\b\d{4}\b/', (string) $f['postcodes'], $m) ? $m[0] : []))); }
+    // Les codes postaux : inchangés, ils restent tels que TF Buddy les a ; changés, découpés comme au panel (pclCodesPostaux),
+    // sans écarter un code d'un autre format (04/12/2026, audit A, erreur 4).
+    if (isset($f['postcodes']) && pclTexte($f['postcodes']) !== $base['postcodes']) { $f['postcodes'] = pclCodesPostaux($f['postcodes']); }
     [$c, $err] = pclTourneeRoute($f);
     if ($err !== null) { return [null, $err]; }
     // Un champ vidé se vide dans TF Buddy (pclTourneeRoute ne l'envoie pas, pour garder les valeurs par défaut d'une création).
@@ -353,6 +375,70 @@ function livTourneeModifiee(array $r, array $champs): array
     return [['id' => (int) $r['id'], 'version' => (int) ($r['version'] ?? 0)] + $c, null];
 }
 
+/**
+ * Le corps de `delivery-sites/save` pour un site existant (fonction pure ; 04/12/2026, audit A, gênant 9) : son numéro, sa
+ * version, son client (`client` envoyé : 0 l'enlève ; absent : celui de TF Buddy gardé), son bureau (posé s'il n'en a pas ;
+ * gardé sinon, un autre est refusé). `$clients`, `$bureaux` : les numéros du magasin (null : pas encore lus).
+ * → [corps, null, ['client' => bool, 'bureau' => bool]] ou [null, erreur, null].
+ */
+function livSiteModifie(array $S, array $corps, array $b, ?array $clients = null, ?array $bureaux = null): array
+{
+    $bureauAvant = livEntier($S['office_id'] ?? null, 1) ?? (livIds($S['office_ids'] ?? [])[0] ?? null);
+    $bureau = (int) ($b['bureau'] ?? 0);
+    unset($corps['office_id']);
+    if ($bureauAvant !== null && $bureau > 0 && $bureau !== $bureauAvant) { return [null, 'Le bureau de ce site ne se change pas : créez un autre site pour l’autre bureau, ou changez le site du bureau dans Livraison › Bureaux.', null]; }
+    if ($bureauAvant === null && $bureau > 0 && $bureaux !== null && !in_array($bureau, $bureaux, true)) { return [null, 'Ce bureau n’est pas un bureau du magasin dans TF Buddy : la page se relit.', null]; }
+    $clientAvant = livEntier($S['id_client'] ?? null, 1);
+    $client = array_key_exists('client', $b) ? ((int) $b['client'] > 0 ? (int) $b['client'] : null) : $clientAvant;
+    if ($client !== null && $client !== $clientAvant && $clients !== null && !in_array($client, $clients, true)) { return [null, 'Ce client n’est pas un client du magasin dans TF Buddy.', null]; }
+    $office = $bureauAvant ?? ($bureau > 0 ? $bureau : null);
+    return [['id' => (int) $S['id'], 'version' => (int) ($S['version'] ?? 0), 'id_client' => $client] + $corps + ($office !== null ? ['office_id' => $office] : []), null,
+        ['client' => $client !== $clientAvant, 'bureau' => $bureauAvant === null && $bureau > 0]];
+}
+
+/** livSiteModifie avec ce qu'il faut lire : le client ou le bureau qui changent sont vérifiés dans TF Buddy, et le compte du
+ *  magasin est exigé (une écriture nouvelle : le compte TF Buddy du magasin seul, et le bon). → [corps, null] ou [null, réponse]. */
+function livSiteExistant(int $shop, array $S, array $corps, array $b, array $ov): array
+{
+    [$c, $err, $ch] = livSiteModifie($S, $corps, $b);
+    if ($err !== null) { http_response_code(422); return [null, ['error' => $err]]; }
+    if (!$ch['client'] && !$ch['bureau']) { return [$c, null]; }
+    if (($x = btqBonMagasin($shop, 'le client ou le bureau d’un site')) !== null) { return [null, $x]; }
+    [$hub] = livLireHub($shop);
+    $ids = static fn ($L) => array_values(array_filter(array_map(static fn ($x) => (int) ($x['id'] ?? $x['client_id'] ?? 0), livLignes($L, $shop)), static fn ($i) => $i > 0));
+    $clients = array_values(array_unique(array_merge($ids($hub['clients'] ?? []), $ids($ov['clients'] ?? []))));
+    $bureaux = array_values(array_unique(array_merge($ids($hub['offices'] ?? []), $ids($ov['offices'] ?? []))));
+    [$c, $err] = livSiteModifie($S, $corps, $b, $clients, $bureaux);
+    if ($err !== null) { http_response_code(422); return [null, ['error' => $err, 'relire' => str_contains($err, 'relit')]]; }
+    return [$c, null];
+}
+
+/**
+ * Les arrêts d'une tournée dans un nouvel ordre, tels que `wizard` les reçoit (fonction pure ; 04/12/2026, audit A,
+ * gênant 4 : monter, descendre, retirer d'une seule tournée, ajouter un site existant à une position, appliquer l'ordre
+ * optimisé). `$avant` : les arrêts que l'écran a lus (s'ils ont changé dans TF Buddy, rien n'est fait) ; `$ordre` : les
+ * sites voulus, dans l'ordre (un site absent est retiré de cette tournée seulement ; un site d'une autre tournée y reste
+ * aussi, comme au panel). → [{route, sites, nom, retires, ajoutes}, null] ou [null, erreur].
+ */
+function livArretsOrdonnes(array $R, array $sites, array $avant, array $ordre): array
+{
+    $actuels = livIds($R['site_ids'] ?? []);
+    if (livIds($avant) !== $actuels) { return [null, 'Les arrêts de cette tournée ont changé dans TF Buddy entre-temps : la page se relit.']; }
+    $O = livIds($ordre);
+    if (count($O) !== count(array_filter((array) $ordre, 'is_scalar'))) { return [null, 'Un arrêt en double, ou illisible.']; }
+    if (count($O) > 100) { return [null, 'Cent arrêts au plus.']; }
+    if ($O === $actuels) { return [null, 'Rien n’a changé.']; }
+    if (isset($R['active']) && (int) $R['active'] !== 1 && array_diff($O, $actuels)) { return [null, 'Cette tournée n’est pas active : on n’y ajoute pas de site.']; }
+    $P = livParId($sites);
+    $L = [];
+    foreach ($O as $id) {
+        if (!isset($P[$id])) { return [null, 'Un de ces sites n’est plus dans TF Buddy : la page se relit.']; }
+        $L[] = livSiteCorps($P[$id]);
+    }
+    return [['route' => livRouteCorps($R), 'sites' => $L, 'nom' => pclTexte($R['name'] ?? ''),
+        'retires' => array_values(array_diff($actuels, $O)), 'ajoutes' => array_values(array_diff($O, $actuels))], null];
+}
+
 /** L'itinéraire calculé (`preview`), pour l'écran. */
 function livItineraire($d): array
 {
@@ -360,7 +446,8 @@ function livItineraire($d): array
     $n = static fn ($k) => is_numeric($d[$k] ?? null) ? (float) $d[$k] : null;
     return ['km' => $n('km'), 'minutes' => $n('minutes'), 'total' => $n('total_minutes'), 'attente' => $n('wait_minutes'), 'cout' => $n('cost'),
         'coutFixe' => $n('base_cost'), 'coutDistance' => $n('distance_cost'), 'depart' => pclHeure($d['start_time'] ?? ''), 'complet' => isset($d['schedule_complete']) ? (bool) $d['schedule_complete'] : null,
-        'arrets' => array_values(array_map(static fn ($s) => ['id' => livEntier($s['id'] ?? null, 1), 'nom' => pclTexte($s['name'] ?? ''), 'arrivee' => pclHeure($s['arrival'] ?? '') ?? (pclTexte($s['arrival'] ?? '') ?: null),
+        'optimise' => !empty($d['optimized']),
+        'arrets' => array_values(array_map(static fn ($s) => ['id' => livEntier($s['id'] ?? null, 1), 'index' => livEntier($s['client_index'] ?? null), 'nom' => pclTexte($s['name'] ?? ''), 'arrivee' => pclHeure($s['arrival'] ?? '') ?? (pclTexte($s['arrival'] ?? '') ?: null),
             'trajet' => livNombre($s['travel_minutes'] ?? null), 'attente' => livNombre($s['wait_minutes'] ?? null), 'retard' => ($s['late'] ?? null) === true],
             array_filter((array) ($d['stops'] ?? []), 'is_array')))];
 }
@@ -499,8 +586,9 @@ function wr_livraison(string $action): array
                 [$hor, $errH] = pclTourneeHoraires($b['horaires'], $route['weekdays']);
                 if ($errH !== null) { return $mal($errH); }
             }
-            $sitesB = livLignes($ov['sites'] ?? [], $shop);
-            $arrets = array_values(array_map('livSiteCorps', array_filter(array_map(static fn ($id) => livTrouver($sitesB, $id), livIds($R['site_ids'] ?? [])))));
+            // `wizard` remplace tous les arrêts : un arrêt qui ne se lit pas arrête tout (04/12/2026, audit A, erreur 6).
+            $arrets = livArrets($R, livParId(livLignes($ov['sites'] ?? [], $shop)));
+            if ($arrets === null) { http_response_code(409); return ['error' => livArretIllisible($R), 'relire' => true]; }
             [$ok, $x] = livEcrire($shop, 'delivery-routes/wizard', ['route' => $route, 'sites' => $arrets]);
             if (!$ok) { return livEchec($x, 'la tournée'); }
             $notes = [];
@@ -532,11 +620,25 @@ function wr_livraison(string $action): array
             if ($ov === null) { return livEchec($r, 'la lecture des tournées'); }
             $R = livTrouver(livLignes($ov['routes'], $shop), $num('tournee'));
             if ($R === null) { http_response_code(409); return ['error' => 'Cette tournée n’est plus dans TF Buddy : la page se relit.', 'relire' => true]; }
-            $sitesB = livLignes($ov['sites'] ?? [], $shop);
-            $arrets = array_values(array_map('livSiteCorps', array_filter(array_map(static fn ($id) => livTrouver($sitesB, $id), livIds($R['site_ids'] ?? [])))));
+            // Un arrêt illisible : l'itinéraire serait celui d'une autre tournée, il ne se calcule pas (04/12/2026, audit A, erreur 6).
+            $arrets = livArrets($R, livParId(livLignes($ov['sites'] ?? [], $shop)));
+            if ($arrets === null) { return ['ok' => false, 'motif' => livArretIllisible($R), 'relire' => true]; }
             if (!$arrets) { return ['ok' => false, 'motif' => 'La tournée n’a pas encore d’arrêt.']; }
-            $x = pclTf('POST', livChemin($shop, 'delivery-routes/preview'), ['date' => $date, 'use_schedule' => true, 'route' => livRouteCorps($R), 'sites' => $arrets, 'optimize' => 0], 40);
-            if ($x['code'] >= 200 && $x['code'] < 300) { return ['ok' => true, 'date' => $date, 'itineraire' => livItineraire($x['corps'])]; }
+            // « Optimiser l'ordre » (gênant 4) : TF Buddy propose un ordre (`client_index`), rien n'est enregistré tant que le
+            // magasin ne l'applique pas (l'action `arrets`, avec l'ordre lu ici).
+            $opt = !empty($b['optimiser']) && count($arrets) > 2;
+            $x = pclTf('POST', livChemin($shop, 'delivery-routes/preview'), ['date' => $date, 'use_schedule' => true, 'route' => livRouteCorps($R), 'sites' => $arrets, 'optimize' => $opt ? 1 : 0], 40);
+            if ($x['code'] >= 200 && $x['code'] < 300) {
+                $I = livItineraire($x['corps']);
+                $ordre = null;
+                if ($opt && $I['optimise']) {
+                    $idx = pclTourneeOrdre(pclDonnee($x['corps'])['stops'] ?? null, count($arrets));
+                    $ids = array_column($arrets, 'id');
+                    $ordre = $idx !== null ? array_map(static fn ($i) => $ids[$i], $idx) : null;
+                    if ($ordre === $ids) { $ordre = null; }   // déjà le meilleur ordre : rien à appliquer
+                }
+                return ['ok' => true, 'date' => $date, 'itineraire' => $I, 'optimiser' => $opt, 'avant' => array_column($arrets, 'id'), 'ordre' => $ordre];
+            }
             if ($x['refus']) { return pclRefusDit($x, 'le calcul des itinéraires'); }
             return ['ok' => false, 'motif' => $x['code'] === 503 ? 'Le calcul d’itinéraire de TF Buddy (Google) n’est pas disponible pour ce magasin.' : 'L’itinéraire ne se calcule pas (' . pclMotif($x) . ').'];
         }
@@ -544,6 +646,8 @@ function wr_livraison(string $action): array
             $d = livDate($b['date'] ?? '');
             if ($d === null) { return $mal('La date de la fermeture est attendue.'); }
             $t = pclTexte($b['type'] ?? 'other'); $raison = pclTexte($b['raison'] ?? '');
+            // La raison est obligatoire, comme au panel TF Buddy (04/12/2026, audit A, erreur 7).
+            if ($raison === '') { return $mal('La raison de la fermeture est attendue.'); }
             if (mb_strlen($raison) > 500) { return $mal('500 caractères au plus pour la raison.'); }
             $corps = ['date' => $d, 'kind' => in_array($t, LIV_TYPES_FERMETURE, true) ? $t : 'other', 'reason' => $raison, 'route_id' => $num('tournee') > 0 ? $num('tournee') : null];
             if ($num('id') > 0) {
@@ -580,7 +684,10 @@ function wr_livraison(string $action): array
                 [$ov, $r] = $jour();
                 $S = $ov !== null ? livTrouver(livLignes($ov['sites'] ?? [], $shop), $num('id')) : null;
                 if ($S === null) { http_response_code(409); return ['error' => 'Ce site n’est plus dans TF Buddy : la page se relit.', 'relire' => true]; }
-                $corps = ['id' => (int) $S['id'], 'version' => (int) ($S['version'] ?? 0), 'id_client' => livEntier($S['id_client'] ?? null, 1)] + $corps;
+                // Le client et le bureau d'un site existant (04/12/2026, audit A, gênant 9) : le client se choisit parmi ceux du
+                // magasin ; le bureau se pose s'il n'y en a pas, il ne se change pas ensuite (comme au panel TF Buddy).
+                [$corps, $err] = livSiteExistant($shop, $S, $corps, $b, $ov);
+                if ($err !== null) { return $err; }
             } elseif ($num('tournee') > 0) {
                 // Un nouveau site dans sa tournée : un seul envoi à `wizard` ; si TF Buddy refuse, rien n'est créé.
                 [$ov, $r] = $jour();
@@ -650,6 +757,27 @@ function wr_livraison(string $action): array
             tfaJournal('livraison', $shop, 'personne ' . $num('client') . ($actif ? ' livrée au bureau' : ' plus livrée au bureau') . ' (TF Buddy)');
             return ['ok' => true];
         }
+        case 'arrets': {
+            // Les arrêts d'une tournée réordonnés, retirés ou ajoutés (04/12/2026, audit A, gênant 4) : une écriture nouvelle,
+            // avec le compte TF Buddy du magasin seul, et le bon ; un seul `wizard`, avec les arrêts lus juste avant.
+            if (($x = btqBonMagasin($shop, 'les arrêts d’une tournée')) !== null) { return $x; }
+            if (!is_array($b['avant'] ?? null) || !is_array($b['ordre'] ?? null)) { return $mal('les arrêts lus et les arrêts voulus sont attendus'); }
+            [$ov, $r] = $jour();
+            if ($ov === null) { return livEchec($r, 'la lecture des tournées'); }
+            $R = livTrouver(livLignes($ov['routes'], $shop), $num('tournee'));
+            if ($R === null) { http_response_code(409); return ['error' => 'Cette tournée n’est plus dans TF Buddy : la page se relit.', 'relire' => true]; }
+            [$plan, $err] = livArretsOrdonnes($R, livLignes($ov['sites'] ?? [], $shop), $b['avant'], $b['ordre']);
+            if ($err !== null) { http_response_code(409); return ['error' => $err, 'relire' => str_contains($err, 'relit')]; }
+            [$ok, $x] = livEcrire($shop, 'delivery-routes/wizard', ['route' => $plan['route'], 'sites' => $plan['sites']]);
+            if (!$ok) {
+                // Pas de réponse : l'écriture est peut-être passée ; elle n'est jamais rejouée, l'écran le dit et relit.
+                if (!empty($x['incertain']) || (int) ($x['code'] ?? 0) === 0) { http_response_code(504); return ['error' => 'Issue incertaine : TF Buddy n’a pas répondu. Relisez la tournée avant de recommencer.', 'incertain' => true, 'relire' => true]; }
+                return livEchec($x, 'les arrêts de la tournée');
+            }
+            tfaJournal('livraison', $shop, 'arrêts de la tournée « ' . $plan['nom'] . ' » : ' . count($plan['sites']) . ' arrêt(s)'
+                . ($plan['ajoutes'] ? ', ' . count($plan['ajoutes']) . ' ajouté(s)' : '') . ($plan['retires'] ? ', ' . count($plan['retires']) . ' retiré(s)' : '') . ' (TF Buddy)');
+            return ['ok' => true, 'arrets' => count($plan['sites'])];
+        }
         case 'affecter':
             return livAffecter($shop, $num('commande'), $num('tournee'), livDate($b['date'] ?? ''), $num('site'));
     }
@@ -702,7 +830,8 @@ function livTourneesPourCommandes(array $ov, ?array $hub, int $shop, string $dat
     $out = [];
     foreach ($A['tournees'] as $t) {
         if (!$t['actif'] || $t['ferme']) { continue; }
-        $hj = array_values(array_filter($t['horaires'], static fn ($h) => $h['jour'] === $jour))[0] ?? null;
+        $HJ = array_values(array_filter($t['horaires'], static fn ($h) => $h['jour'] === $jour));
+        $hj = $HJ ? end($HJ) : null;   // le dernier créneau du jour (triés par début) : l'heure de retour
         $B = []; $o = 0;
         foreach ($t['sites'] as $sid) {
             $s = $sites[$sid] ?? null;
@@ -750,7 +879,7 @@ function livRoute(string $method, string $path): ?array
 {
     if ($path !== '/dashboard/livraison' && !str_starts_with($path, '/dashboard/livraison/')) { return null; }
     if ($method === 'GET' && $path === '/dashboard/livraison') { return ep_livraison(); }
-    if ($method === 'POST' && preg_match('#^/dashboard/livraison/(site-tournee|bureau-site|tournee|tournee-effacer|itineraire|fermeture|fermeture-effacer|site|site-effacer|membre|membre-statut|membre-bureau|membre-livraison|affecter)$#', $path, $m)) {
+    if ($method === 'POST' && preg_match('#^/dashboard/livraison/(site-tournee|bureau-site|tournee|tournee-effacer|itineraire|fermeture|fermeture-effacer|site|site-effacer|membre|membre-statut|membre-bureau|membre-livraison|affecter|arrets)$#', $path, $m)) {
         return wr_livraison($m[1]);
     }
     http_response_code(404);

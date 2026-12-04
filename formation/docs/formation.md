@@ -982,6 +982,15 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   non refaites : le dashboard en ligne demande une session (garde d'accès, http renvoyé en https) ; le code servi est
   identique à la branche de déploiement. À refaire : `dash-pl`, `dash-journee`, `dash-heures-semaine`, `dash-resultat`,
   `dash-entete` (et celles du 29/11). NL à relire.
+- **04/12/2026 — ART-PIL-01 v1.15, SOP-PIL-01 v1.11 inchangée** (dashboard jusqu'à `e602a880` du 03/12, 44 commits du
+  dashboard depuis `97c7b012`, le transfert de TF Buddy) : le rail en groupes repliables (`4b9e8332`) avec Production,
+  Livraison, Rapports, Caisse, Factures, Achats, Boutique en ligne, QR codes, « Se former et aide » (Assistance) et
+  Réglages TF Buddy dans la roue ; Rechercher et Notifications à droite du titre (`b2c0f831`) ; la vidéo d'explication à
+  côté du titre (`d827d754`) ; « Demande au bureau » ouvre l'Assistance (`4fc89400`) ; les tâches en retard du rappel de
+  TF Buddy dans Tâches (`ac0fdba7`, `d0c0e986`) ; Redevances dans la Trésorerie (`7c462c31`). Doublon 6 annulé
+  (`e602a880`) : l'objectif reste le budget du cockpit. Hors champ : les modules repris de TF Buddy eux-mêmes.
+  Article : parties 2, 16, 29. Captures non refaites (dashboard en ligne derrière la garde d'accès, https coupé ; code
+  servi identique à la branche de déploiement) : `dash-entete` et `dash-frise` à refaire en plus des précédentes. NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
@@ -1633,6 +1642,19 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - 0.0.72 « Le dashboard : le Bon de commande de la boutique » — publiée, v1.0 (thème 12 ; bouton Franchisé ; D3.3,
   FO-43 et FO-45 ; 12 parties, 4 photos, 4 questions). Captures : `data/formation/nouveautes/captures_bon.js` (lecture
   seule : l'aperçu du Marketing, composé sur un POST, est masqué ; rien n'est enregistré).
+
+### Passe du 04/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.73 « Le dashboard : Livraison (tournées, sites, bureaux, clients des bureaux) » — publiée, v1.0 (thème 13 ; bouton
+  Franchisé ; D3.5, FO-46 et FO-05 ; 11 parties, 1 photo, 4 questions ; Halle sans compte TF Buddy : seuls le rail et
+  l'invitation à connecter le compte sont capturés). Captures : `data/formation/nouveautes/captures_livraison.js`.
+- 0.0.74 « Le dashboard : Achats (matières, commandes fournisseurs, stock et inventaires, réclamations) » — publiée, v1.0
+  (thème 14 ; bouton Franchisé ; D5.4, FO-25 et FO-26 ; 11 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_achats.js` (textes des réclamations floutés).
+- 0.0.75 « Le dashboard : la page Caisse (tickets, corrections, contrôle) » — publiée, v1.0 (thème 15 ; bouton
+  Franchisé ; D7.2, FO-14 et FO-05 ; 14 parties, 5 photos, 4 questions). Captures : `data/formation/nouveautes/captures_caisse.js`
+  (tickets de Halle du 03/12, clients floutés).
+- Thèmes 16 à 23 (le reste du transfert de TF Buddy) en « à rédiger » ; dix mises à jour signalées (`ETAT.json`).
 
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 

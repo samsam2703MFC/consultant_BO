@@ -21,7 +21,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *
  * Le compte du magasin d'abord (achTf, panel/src/achats.php) : les routes /panel/… du Contrôle ne répondent qu'à lui ;
  * le consultant lit les tickets d'un jour et leurs lignes. Toute écriture exige le compte du magasin : TF Buddy inscrit
- * la correction, son annulation, le statut d'une paire au nom de la personne connectée (`id_owner` de son jeton).
+ * la correction, son annulation, le statut d'une paire au nom de la personne connectée (`sub` de son jeton).
  *
  *   GET  /dashboard/caisse/tickets?shop=&date=          les tickets d'un jour, rangés et numérotés ; le résumé du jour
  *   GET  /dashboard/caisse/ticket?shop=&id=             un ticket, ses lignes, ce qui en reste à rendre
@@ -31,6 +31,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/caisse/correction?shop=&id=         une correction, ses lignes, son historique
  *   GET  /dashboard/caisse/controle?shop=&du=&au=       les paires de tickets semblables d'une période
  *   GET  /dashboard/caisse/compte?shop=                 le nombre de paires à vérifier (30 jours), pour le rail
+ *   GET  /dashboard/caisse/resume-jour?shop=&date=      le résumé du jour : sur place, à emporter, livraison ; le coût matière
+ *                                                       incomplet et ses raisons (04/12/2026, audit A, gênants 13 et 14)
  *   GET  /dashboard/caisse/document?shop=&type=recu|correction|controle&id=  (&du=&au= pour controle)   la pièce, au gabarit des documents
  *   POST /dashboard/caisse/{rattacher|facture|remarque|corriger|annuler|analyser|statut}
  */
@@ -192,18 +194,23 @@ function caiCorrectionItems(array $etat, array $choix): array
         if ($q <= 0) { continue; }
         if (!isset($par[$id])) { return [[], 'une ligne n’est pas sur ce ticket']; }
         $l = $par[$id];
-        if (floor($q) !== $q) { return [[], 'une quantité rendue est un nombre entier']; }
-        if ($q > $l['reste']) { return [[], 'on ne rend pas plus de ' . $l['nom'] . ' qu’il n’en reste (' . rtrim(rtrim(number_format($l['reste'], 3, '.', ''), '0'), '.') . ')']; }
-        $it = ['id_transaction_product' => $id, 'quantity' => (int) $q];
+        // Un produit vendu au poids se rend en décimales, au gramme près (04/12/2026, E13 ; le panel : pas de 0,001).
+        if (abs($q * 1000 - round($q * 1000)) > 1e-6) { return [[], 'une quantité rendue a trois décimales au plus (0,001)']; }
+        $q = round($q, 3);
+        if ($q > $l['reste'] + 1e-9) { return [[], 'on ne rend pas plus de ' . $l['nom'] . ' qu’il n’en reste (' . rtrim(rtrim(number_format($l['reste'], 3, '.', ''), '0'), '.') . ')']; }
+        $it = ['id_transaction_product' => $id, 'quantity' => caiQ($q)];
         if ($l['repartition']) {
-            $paye = min($q, $l['paye']); $offert = $q - $paye;
-            if ($offert > $l['offert']) { return [[], 'la répartition payé / offert de ' . $l['nom'] . ' ne tient pas']; }
-            $it['return_allocation'] = ['paid' => (int) $paye, 'gift' => (int) $offert];
+            $paye = round(min($q, $l['paye']), 3); $offert = round($q - $paye, 3);
+            if ($offert > $l['offert'] + 1e-9) { return [[], 'la répartition payé / offert de ' . $l['nom'] . ' ne tient pas']; }
+            $it['return_allocation'] = ['paid' => caiQ($paye), 'gift' => caiQ($offert)];
         }
         $items[] = $it;
     }
     return $items === [] ? [[], 'rien à rendre : choisissez au moins une quantité'] : [$items, null];
 }
+
+/** Une quantité envoyée à TF Buddy : un entier s'il l'est (comme avant), sinon trois décimales. */
+function caiQ(float $q): int|float { return abs($q - round($q)) < 1e-9 ? (int) round($q) : round($q, 3); }
 
 /** Ce que la correction rendra, d'après ce qui reste à rendre (TF Buddy fait le compte exact). */
 function caiValeur(array $etat, array $items): float
@@ -417,8 +424,10 @@ function ep_caisse_corrections(int $shop): array
     $f = ['created_from' => $du, 'created_to' => $au, 'per_page' => 100];
     $st = strtoupper((string) ($_GET['statut'] ?? ''));
     if (in_array($st, ['SETTLED', 'CANCELLED'], true)) { $f['status'] = $st; }
-    $tk = preg_replace('/\D+/', '', (string) ($_GET['ticket'] ?? ''));
-    if ($tk !== '') { $f['ticket_key'] = $tk; }
+    $tk = substr(preg_replace('/\D+/', '', (string) ($_GET['ticket'] ?? '')) ?? '', 0, 40);
+    // Un n° de ticket se cherche dans TF Buddy, tous mois confondus (04/12/2026, erreur 10 de l'audit A : l'écran ne
+    // cherchait que dans le mois chargé).
+    if ($tk !== '') { $f['ticket_key'] = $tk; unset($f['created_from'], $f['created_to']); }
     $C = []; $r = null;
     for ($page = 1; $page <= 5; $page++) {
         [$d, $r] = achLire('/shops/' . $shop . '/sales-corrections?' . http_build_query($f + ['page' => $page]), 30);
@@ -429,7 +438,7 @@ function ep_caisse_corrections(int $shop): array
         if ($page >= $tp) { break; }
     }
     usort($C, static fn ($a, $b) => strcmp($b['le'], $a['le']) ?: $b['id'] <=> $a['id']);
-    return ['ok' => true, 'mois' => $mois, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'magasin' => caiMagasin()];
+    return ['ok' => true, 'mois' => $mois, 'ticket' => $tk !== '' ? $tk : null, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'magasin' => caiMagasin()];
 }
 
 /** Une correction du magasin : [détail | null, réponse]. Son ticket d'origine dit à quel magasin elle appartient. */
@@ -727,16 +736,82 @@ function wr_caisse(string $action): array
     return ['error' => 'action inconnue'];
 }
 
+/* ── Le résumé du jour (04/12/2026, audit A, gênants 13 et 14) ───────────────────────────────────────────────────
+ * Le « Podsumowanie dnia » du panel TF Buddy dit deux choses que l'Opérationnel ne disait pas : la part sur place, à
+ * emporter et en livraison (les tickets de `hourly-distribution`), et pourquoi le coût matière d'un jour est incomplet
+ * (`daily-summary` › `cost_complete`, `cost_details`). Lu à la demande, rien n'est gardé ; des noms de produits et des
+ * nombres seulement. */
+
+/** Les raisons d'un coût incomplet, avec les mots du panel TF Buddy (statistic.json, fr). */
+const CAI_COUT_RAISONS = [
+    'INCOMPLETE_SNAPSHOT' => 'le coût enregistré à la vente est incomplet',
+    'PERSONALIZATION_COST_MISSING' => 'le coût du supplément de personnalisation manque',
+    'WEIGHTED_COST_MISSING' => 'le coût du produit pesé manque',
+    'HISTORICAL_RECIPE_COST_MISSING' => 'le coût de la recette à la date de vente manque',
+    'RECIPE_NOT_CONFIGURED' => 'la recette n’est pas configurée',
+    'INVALID_PACKAGE_MATERIAL' => 'un emballage est invalide',
+    'COST_CALCULATION_FAILED' => 'le calcul du coût a échoué à la vente',
+    'INVALID_PRODUCT_PORTION' => 'la portion n’est pas bien configurée',
+];
+
+/** Sur place, à emporter, livraison : les tickets du jour, sommés heure par heure (fonction pure). Null sans aucune heure lisible. */
+function caiServiceDe($heures): ?array
+{
+    $L = is_array($heures) ? (array_is_list($heures) ? $heures : (array) ($heures['data'] ?? $heures['hours'] ?? [])) : [];
+    $o = ['surPlace' => 0, 'emporter' => 0, 'livraison' => 0]; $vu = false;
+    foreach ($L as $h) {
+        if (!is_array($h)) { continue; }
+        foreach (['surPlace' => 'eat_in_qty', 'emporter' => 'take_away_qty', 'livraison' => 'delivery_qty'] as $k => $c) {
+            if (is_numeric($h[$c] ?? null)) { $o[$k] += max(0, (int) round((float) $h[$c])); $vu = true; }
+        }
+    }
+    return $vu ? $o : null;
+}
+
+/** Le coût matière d'un jour : complet, ou ce qui manque et pourquoi (fonction pure ; douze produits au plus). */
+function caiCoutDe($d): array
+{
+    $d = is_array($d) ? $d : [];
+    if (($d['cost_complete'] ?? true) !== false) { return ['complet' => true]; }
+    $x = is_array($d['cost_details'] ?? null) ? $d['cost_details'] : [];
+    $n = static fn ($v) => is_numeric($v) ? (int) $v : null;
+    $P = [];
+    foreach (array_slice(array_values(array_filter((array) ($x['issues'] ?? []), 'is_array')), 0, 12) as $i) {
+        $codes = array_values(array_unique(array_filter(array_merge([strtoupper(pclTexte($i['reason'] ?? ''))],
+            array_map(static fn ($e) => strtoupper(trim(explode(':', (string) $e)[0])), array_filter((array) ($i['configuration_errors'] ?? []), 'is_scalar'))))));
+        $R = array_values(array_unique(array_map(static fn ($c) => CAI_COUT_RAISONS[$c] ?? 'une erreur de configuration du coût', $codes)));
+        foreach (array_slice(array_filter((array) ($i['missing_materials'] ?? []), 'is_array'), 0, 4) as $mm) {
+            $nm = trim(strip_tags(pclTexte($mm['name'] ?? '')));
+            if ($nm !== '') { $R[] = 'la valeur de « ' . mb_substr($nm, 0, 80) . ' » manque'; }
+        }
+        $P[] = ['produit' => mb_substr(trim(strip_tags(pclTexte($i['product_name'] ?? ''))) ?: 'produit n° ' . (int) ($i['product_id'] ?? 0), 0, 120),
+            'portion' => mb_substr(pclTexte($i['portion_type'] ?? ''), 0, 40) ?: null, 'lignes' => $n($i['line_count'] ?? null), 'raisons' => $R];
+    }
+    return ['complet' => false, 'lignes' => $n($x['line_count'] ?? null), 'connues' => $n($x['known_line_count'] ?? null), 'manquantes' => $n($x['unknown_line_count'] ?? null),
+        'produits' => $P, 'plus' => max(0, count((array) ($x['issues'] ?? [])) - count($P))];
+}
+
+/** GET /dashboard/caisse/resume-jour?shop=&date= — sur place, à emporter, livraison ; le coût incomplet et ses raisons. */
+function ep_caisse_resume_jour(int $shop): array
+{
+    $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
+    [$h] = achLire('/shops/' . $shop . '/statistics/sales/hourly-distribution/' . $date, 20);
+    [$d, $r] = achLire('/shops/' . $shop . '/statistics/daily-summary?date=' . $date, 20);
+    $j = $d !== null ? pclDonnee($d) : null;
+    return ['ok' => $h !== null || $j !== null, 'date' => $date, 'service' => $h !== null ? caiServiceDe(pclDonnee($h)) : null,
+        'cout' => is_array($j) ? caiCoutDe($j) : null];
+}
+
 function caiRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/caisse/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/caisse/(tickets|ticket|a-corriger|clients|corrections|correction|controle|compte)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/caisse/(tickets|ticket|a-corriger|clients|corrections|correction|controle|compte|resume-jour)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
             'tickets' => ep_caisse_tickets($shop), 'ticket' => ep_caisse_ticket($shop), 'a-corriger' => ep_caisse_a_corriger($shop),
             'clients' => ep_caisse_clients($shop), 'corrections' => ep_caisse_corrections($shop), 'correction' => ep_caisse_correction($shop),
-            'controle' => ep_caisse_controle($shop), 'compte' => ep_caisse_compte($shop),
+            'controle' => ep_caisse_controle($shop), 'compte' => ep_caisse_compte($shop), 'resume-jour' => ep_caisse_resume_jour($shop),
         };
     }
     if ($method === 'POST' && preg_match('#^/dashboard/caisse/(rattacher|facture|remarque|corriger|annuler|analyser|statut)$#', $path, $m)) {

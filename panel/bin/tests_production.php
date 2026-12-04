@@ -37,9 +37,7 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['shopJeton'] ?? 3]; }
-/** Le magasin du jeton (boutique_tfb.php) : celui que porte la charge. */
-function btqShopDuJeton(): ?int { return $GLOBALS['jeton'] === null ? null : (int) ($GLOBALS['shopJeton'] ?? 3); }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['shopJeton'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -54,6 +52,7 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void {}
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
 require __DIR__ . '/../src/caisse.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin : le bon magasin, lu dans la charge du jeton
 require __DIR__ . '/../src/production_tfb.php';
 require __DIR__ . '/../src/production_flux.php';
 
@@ -186,8 +185,22 @@ $GLOBALS['rep']['PUT /panel/shops/3/production/weekly-template/products/11'] = [
 verifie('enregistré : la révision suivante', $code === 200 && ($r['ok'] ?? false) && $r['revision'] === 5, json_encode([$code, $r]));
 verifie('envoyé : la révision lue, les sept jours, l’exception', $env === [['PUT /panel/shops/3/production/weekly-template/products/11',
     ['expected_revision' => 4, 'weekdays' => $sept, 'overrides' => [['date' => '2026-12-06', 'quantity' => 40]]]]], json_encode($env));
+// E16 (audit du 04/12/2026) : un jour vide n'est jamais envoyé à null ; il prend la proposition de TF Buddy
+// (weekly-template/statistics, weekdays[1..7].suggested), au moins 1 pour un obligatoire ; sans proposition, 422.
+$GLOBALS['rep']['GET /panel/shops/3/production/weekly-template/statistics?date=2026-12-03&products=11&mode=product'] = [200, ['success' => true, 'data' => ['products' => [
+    ['id_product' => 11, 'weekdays' => ['1' => ['average' => 9, 'suggested' => 9], '2' => ['average' => 11.4, 'suggested' => 11.4], '3' => ['average' => 13, 'suggested' => 13]]]]]]];
 [$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 11, 'revision' => 4, 'jours' => [10, '', null, 12, 14, 20, 22]]);
-verifie('une case vidée part à null', $code === 200 && $env[0][1]['weekdays'] === [10, null, null, 12, 14, 20, 22] && $env[0][1]['overrides'] === []);
+verifie('E16 : une case vide prend la proposition de TF Buddy, jamais null', $code === 200 && $env[0][1]['weekdays'] === [10, 11, 13, 12, 14, 20, 22] && $env[0][1]['overrides'] === [], json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 11, 'revision' => 4, 'jours' => [10, 12, 12, 12, 14, 20, null]]);
+verifie('E16 : sans proposition pour un jour, 422 qui le nomme, rien n’est envoyé', $code === 422 && $env === [] && ($r['jours'] ?? null) === ['dimanche'], json_encode([$code, $r]));
+$GLOBALS['rep']['GET /panel/shops/3/production/weekly-template/statistics?date=2026-12-03&products=12&mode=product'] = [200, ['products' => [
+    ['id_product' => 12, 'weekdays' => ['1' => ['suggested' => 0]]]]]];
+$GLOBALS['rep']['PUT /panel/shops/3/production/weekly-template/products/12'] = [200, ['success' => true, 'data' => ['revision' => 2]]];
+[$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 12, 'revision' => 1, 'jours' => [null, 5, 5, 5, 5, 5, 5]]);
+verifie('E16 : un obligatoire prend au moins 1 pièce de la proposition', $code === 200 && $env[0][1]['weekdays'] === [1, 5, 5, 5, 5, 5, 5], json_encode([$code, $r, $env]));
+unset($GLOBALS['rep']['GET /panel/shops/3/production/weekly-template/statistics?date=2026-12-03&products=11&mode=product']);
+[$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 11, 'revision' => 4, 'jours' => [10, null, 12, 12, 14, 20, 22]]);
+verifie('E16 : la proposition illisible, rien n’est envoyé', $code >= 400 && $env === [], json_encode([$code, $r]));
 [$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 11, 'revision' => 4, 'jours' => $sept, 'exceptions' => ['2026-12-05' => '30']]);
 verifie('exception hors des jours d’événement : refusée', $code === 400 && $env === []);
 [$r, $code, $env] = ecrit('modele', ['date' => '2026-12-03', 'id' => 11, 'revision' => 4, 'jours' => [1, 2, 3]]);
@@ -339,6 +352,137 @@ verifie('sans le compte du magasin : pas de Modèle', pfModele(3, '2026-12-04') 
 $GLOBALS['jeton'] = 'j';
 $Mo = pfModele(3, '2026-12-03');
 verifie('le Modèle du jour : les quantités du jeudi', $Mo !== null && $Mo['q'] == [11 => 12, 12 => 5] && $Mo['produits'] === 2, json_encode($Mo));
+
+
+echo "Le registre de production du jour (audit du 04/12/2026)\n";
+// La forme du suivi de TF Buddy (shop-production-workspace.js : readiness, tracking, plans, events).
+$suivi = static fn (array $plus = []) => [200, ['success' => true, 'data' => array_replace_recursive(['shop_id' => 3,
+    'readiness' => ['state' => 'ACTIVE', 'ledger_active' => true, 'blockers' => []],
+    'tracking' => ['today' => '2026-12-03', 'day_status' => 'open', 'day_revision' => 7, 'lines' => [
+        ['id_product' => 21, 'name' => 'Croissant', 'initialized' => true, 'current_stock' => '6.0000', 'last_movement_id' => 901],
+        ['id_product' => 22, 'name' => 'Pain gris', 'initialized' => true, 'current_stock' => '3', 'last_movement_id' => 902],
+        ['id_product' => 23, 'name' => 'Cramique', 'initialized' => false, 'current_stock' => null]]],
+    'plans' => ['id' => 'p1', 'revision' => 4, 'cycles' => [
+        ['id_cycle' => 'c1', 'name' => 'Matin', 'start_at' => '2026-12-03T05:00:00Z', 'end_at' => '2026-12-03T07:00:00Z', 'lines' => [
+            ['id_cycle_line' => 'l1', 'id_product' => 21, 'planned_quantity' => '20', 'produced_quantity' => '12', 'remaining_quantity' => '8'],
+            ['id_cycle_line' => 'l2', 'id_product' => 22, 'planned_quantity' => '6', 'produced_quantity' => '6', 'remaining_quantity' => '0']]],
+        ['id_cycle' => 'c2', 'name' => 'Midi', 'lines' => [['id_cycle_line' => 'l3', 'id_product' => 23, 'planned_quantity' => '4', 'produced_quantity' => '0', 'remaining_quantity' => '4']]]],
+        'receipts' => [['id' => '61001', 'id_product' => 21, 'id_cycle_line' => 'l1', 'quantity' => '12', 'corrected_quantity' => null, 'received_at' => '2026-12-03T06:10:00Z',
+            'later_count_boundary' => ['id_count' => null, 'count_movement_id' => 950, 'counted_at' => '2026-12-03T09:00:00Z']]],
+        'unallocated_receipts' => [['id' => '61002', 'id_product' => 21, 'quantity' => '4', 'received_at' => '2026-12-03T08:00:00Z']]],
+    'events' => ['events' => [['id' => 77001, 'id_product' => 21, 'source_type' => 'sale', 'state' => 'FAILED', 'quantity' => '2', 'occurred_at' => '2026-12-03T09:30:00Z'],
+        ['id' => 77002, 'id_product' => 22, 'source_type' => 'refund', 'state' => 'RECONCILIATION_REQUIRED', 'quantity' => '1']], 'next_cursor' => '77002']], $plus)]];
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=2026-12-03'] = $suivi();
+$r = lit('registre', ['date' => '2026-12-03']);
+verifie('registre lu : cuissons, réceptions, à affecter, journal', ($r['ok'] ?? false) && $r['actif'] && $r['peutEcrire'] && count($r['cuissons']) === 2 && $r['cuissons'][0]['reste'] === 8.0
+    && $r['receptions'][0]['cuisson'] === 'Matin' && $r['aAffecter'][0]['choix'] === [['ligne' => 'l1', 'nom' => 'Matin']] && $r['evenements'][0]['aTraiter'] && $r['suite'] === '77002', json_encode($r));
+verifie('registre lu : la borne d’un comptage (ancien : count_movement_id), le produit pas compté', $r['receptions'][0]['borne']['champ'] === 'count_movement_id' && $r['cuissons'][1]['lignes'][0]['compte'] === false);
+verifie('registre lu : liste blanche (ni stock en direct ni dernier mouvement)', !str_contains(json_encode($r), 'last_movement') && !str_contains(json_encode($r), 'current_stock'));
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=2026-12-02'] = $suivi();
+$r = lit('registre', ['date' => '2026-12-02']);
+verifie('un autre jour : lu, rien ne s’enregistre, c’est dit', ($r['ok'] ?? false) && !$r['peutEcrire'] && str_contains((string) $r['pourquoi'], 'aujourd’hui'));
+
+$cle = 'reg-' . str_repeat('b', 20);
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-03', 'cle' => $cle, 'cuisson' => 'c1']);
+$c = $env[0][1] ?? [];
+verifie('réception d’une cuisson : receipts/cycle, le reste seulement, révisions et stock lus', $code === 200 && ($r['ok'] ?? false) && ($env[0][0] ?? '') === 'POST /panel/shops/3/production/receipts/cycle'
+    && $c['request_id'] === $cle && $c['id_plan'] === 'p1' && $c['id_cycle'] === 'c1' && $c['expected_revision'] === 4 && $c['expected_day_revision'] === 7
+    && $c['lines'] === [['id_cycle_line' => 'l1', 'id_product' => 21, 'quantity' => '8', 'expected_stock' => '6', 'expected_last_movement_id' => '901']]
+    && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $c['received_at']) === 1, json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-03', 'cle' => $cle, 'cuisson' => 'c2']);
+verifie('réception d’un produit jamais compté : 409, rien n’est envoyé', $code === 409 && $env === [] && str_contains($r['error'], 'Cramique'));
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-03', 'cle' => $cle, 'cuisson' => 'c9']);
+verifie('une cuisson d’ailleurs : 404, rien n’est envoyé', $code === 404 && $env === []);
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-03', 'cle' => 'court', 'cuisson' => 'c1']);
+verifie('sans clé d’opération : refusé', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-02', 'cle' => $cle, 'cuisson' => 'c1']);
+verifie('un autre jour : 409, à relire, rien n’est envoyé', $code === 409 && !empty($r['relire']) && $env === []);
+
+[$r, $code, $env] = ecrit('correction', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61001', 'quantite' => '10', 'raison' => 'plaque tombée']);
+verifie('correction bornée par un comptage, sans réponse : refusée', $code === 400 && $env === [] && str_contains($r['error'], 'comptage'));
+[$r, $code, $env] = ecrit('correction', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61001', 'quantite' => '10,5', 'raison' => 'plaque tombée', 'comptageInclus' => false]);
+verifie('correction : la quantité, la raison, le choix du comptage (count_movement_id)', $code === 200 && ($env[0][0] ?? '') === 'POST /panel/shops/3/production/receipts/61001/corrections'
+    && $env[0][1]['corrected_quantity'] === '10.5' && $env[0][1]['reason'] === 'plaque tombée' && $env[0][1]['expected_stock'] === '6'
+    && $env[0][1]['later_count_resolution'] === ['count_movement_id' => '950', 'count_included_change' => false], json_encode([$code, $r, $env]));
+[$r, $code, $env] = ecrit('correction', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61002', 'quantite' => '3', 'raison' => '']);
+verifie('correction sans raison : refusée', $code === 400 && $env === []);
+
+[$r, $code, $env] = ecrit('affectation', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61002', 'ligne' => 'l3']);
+verifie('affectation à une cuisson d’un autre produit : refusée', $code === 400 && $env === []);
+[$r, $code, $env] = ecrit('affectation', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61002', 'ligne' => 'l1']);
+verifie('affectation : la ligne, les révisions lues', $code === 200 && $env === [['POST /panel/shops/3/production/receipts/61002/assignment', ['request_id' => $cle, 'expected_revision' => 4, 'expected_day_revision' => 7, 'id_cycle_line' => 'l1']]], json_encode($env));
+
+$GLOBALS['rep']['POST /panel/shops/3/production/sales/retry'] = [200, ['success' => true, 'data' => ['applied' => 3, 'skipped' => [['id' => 1]], 'remaining' => 0]]];
+[$r, $code, $env] = ecrit('ventes', ['date' => '2026-12-03', 'cle' => $cle]);
+verifie('relancer les ventes : la révision du jour ; appliquées, écartées', $code === 200 && $r['appliquees'] === 3 && $r['ecartees'] === 1 && $env === [['POST /panel/shops/3/production/sales/retry', ['request_id' => $cle, 'date' => '2026-12-03', 'expected_day_revision' => 7]]], json_encode([$r, $env]));
+
+// Sans réponse : issue incertaine, dite, jamais rejouée.
+$GLOBALS['rep']['POST /panel/shops/3/production/receipts/cycle'] = [0, null];
+[$r, $code, $env] = ecrit('reception', ['date' => '2026-12-03', 'cle' => $cle, 'cuisson' => 'c1']);
+verifie('sans réponse : 504, « issue incertaine », envoyée une seule fois', $code === 504 && !empty($r['incertain']) && !empty($r['relire']) && count($env) === 1 && str_contains($r['error'], 'incertaine'), json_encode([$code, $r, $env]));
+unset($GLOBALS['rep']['POST /panel/shops/3/production/receipts/cycle']);
+$GLOBALS['shopJeton'] = 9;
+[$r, $code, $env] = ecrit('ventes', ['date' => '2026-12-03', 'cle' => $cle]);
+verifie('le compte d’un autre magasin : refusé, rien n’est envoyé', $code === 403 && $env === [], json_encode([$code, $r]));
+unset($GLOBALS['shopJeton']);
+$GLOBALS['jeton'] = null;
+[$r, $code, $env] = ecrit('affectation', ['date' => '2026-12-03', 'cle' => $cle, 'reception' => '61002', 'ligne' => 'l1']);
+verifie('sans le compte du magasin : refusé', $code === 403 && $env === []);
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep']['GET /panel/shops/3/production/tracking/workspace?date=2026-12-03'] = $suivi(['readiness' => ['state' => 'SHADOW', 'ledger_active' => false]]);
+[$r, $code, $env] = ecrit('ventes', ['date' => '2026-12-03', 'cle' => $cle]);
+verifie('registre pas actif : rien n’est envoyé', $code === 409 && $env === []);
+
+echo "La Clôture vers la clôture de TF Buddy (audit du 04/12/2026)\n";
+$espace = static fn (array $plus = []) => [200, ['success' => true, 'data' => array_replace_recursive(['shop_id' => 3,
+    'readiness' => ['state' => 'ACTIVE', 'ledger_active' => true],
+    'closing' => ['today' => '2026-12-03', 'day_status' => 'open', 'day_revision' => 7, 'id_closing' => null, 'closing_revision' => null,
+        'lines' => [['id_product' => 21, 'name' => 'Croissant', 'initialized' => true, 'current_stock' => '6', 'expected_last_movement_id' => 901, 'calculated_remaining' => '6', 'allow_carryover' => true],
+            ['id_product' => 22, 'name' => 'Pain gris', 'initialized' => true, 'current_stock' => '3', 'expected_last_movement_id' => 902, 'calculated_remaining' => '3', 'allow_carryover' => false]],
+        'execution_gaps' => [['id_cycle_line' => 'l1', 'id_product' => 21, 'remaining_quantity' => '2']], 'unallocated_receipts' => []],
+    'events' => ['events' => [['id' => 'e1', 'id_product' => 22, 'state' => 'RECONCILIATION_REQUIRED', 'quantity' => '1', 'occurred_at' => '2026-12-03T10:00:00Z'],
+        ['id' => 'e2', 'id_product' => 21, 'state' => 'APPLIED', 'quantity' => '1']]]], $plus)]];
+$GLOBALS['rep']['GET /panel/shops/3/production/closing/workspace?date=2026-12-03'] = $espace();
+$clo = ['21' => ['report' => 4, 'jete' => 1, 'compte' => 5]];
+$i = pfClotureTfbLu(3, '2026-12-03')[1];
+verifie('lue : prête, l’écart de cuisson et l’événement à rapprocher seulement', $i['etat'] === 'pret' && count($i['ecarts']) === 1 && $i['ecarts'][0]['nom'] === 'Croissant' && count($i['evenements']) === 1 && $i['evenements'][0]['id'] === 'e1', json_encode($i));
+$GLOBALS['envois'] = [];
+$t = pfVersCloture(3, '2026-12-03', $clo, []);
+verifie('sans raison d’écart ni réponse à l’événement : rien n’est envoyé, c’est dit', $t['etat'] === 'incomplet' && $GLOBALS['envois'] === [] && str_contains($t['texte'], 'pourquoi') && str_contains($t['texte'], 'Pain gris'), json_encode($t));
+$t = pfVersCloture(3, '2026-12-03', $clo, ['ecart' => 'four en panne', 'evenements' => ['e1' => true], 'commentaire' => 'ok']);
+$e = $GLOBALS['envois'][0] ?? ['', []];
+$L = array_column($e[1]['lines'] ?? [], null, 'id_product');
+verifie('clôturée : closing, la révision du jour, une clé stable', $t['etat'] === 'cloturee' && count($GLOBALS['envois']) === 1 && $e[0] === 'POST /panel/shops/3/production/closing'
+    && $e[1]['expected_day_revision'] === 7 && $e[1]['request_id'] === 'clot-3-20261203-7' && $e[1]['comment'] === 'ok', json_encode([$t, $e]));
+verifie('clôturée : le compté du cockpit, gardé si le produit se garde, le reste en rebut (date dépassée)', $L[21]['counted_quantity'] === '5' && $L[21]['keep_quantity'] === '4' && $L[21]['new_waste_quantity'] === '1'
+    && $L[21]['reason'] === 'expiration' && $L[21]['expected_stock'] === '6' && $L[21]['expected_last_movement_id'] === '901', json_encode($L));
+verifie('clôturée : un produit absent de la clôture du cockpit prend le reste calculé de TF Buddy', $L[22]['counted_quantity'] === '3' && $L[22]['keep_quantity'] === '0' && $L[22]['new_waste_quantity'] === '3');
+verifie('clôturée : la raison de l’écart, le choix pour l’événement', $e[1]['execution_exceptions'] === [['id_cycle_line' => 'l1', 'id_product' => 21, 'reason' => 'four en panne']]
+    && $e[1]['event_resolutions'] === [['id_event' => 'e1', 'count_included_event' => true]]);
+$GLOBALS['rep']['GET /panel/shops/3/production/closing/workspace?date=2026-12-03'] = $espace(['closing' => ['id_closing' => 55, 'closing_revision' => 2, 'day_status' => 'closed']]);
+$GLOBALS['envois'] = [];
+$t = pfVersCloture(3, '2026-12-03', $clo, ['evenements' => ['e1' => false]]);
+verifie('déjà close, sans raison : rien n’est envoyé', $t['etat'] === 'incomplet' && $GLOBALS['envois'] === [] && str_contains($t['texte'], 'raison'));
+$t = pfVersCloture(3, '2026-12-03', $clo, ['evenements' => ['e1' => false], 'raison' => 'recompté']);
+$e = $GLOBALS['envois'][0] ?? ['', []];
+verifie('déjà close : une correction, la révision de clôture, les champs corrigés', $t['etat'] === 'corrigee' && $e[0] === 'POST /panel/shops/3/production/closing/55/corrections'
+    && $e[1]['expected_closing_revision'] === 2 && $e[1]['reason'] === 'recompté' && $e[1]['lines'][0]['corrected_counted_quantity'] === '5' && !isset($e[1]['lines'][0]['counted_quantity']), json_encode([$t, $e]));
+$GLOBALS['rep']['GET /panel/shops/3/production/closing/workspace?date=2026-12-03'] = $espace(['closing' => ['unallocated_receipts' => [['id' => '61002']]]]);
+$GLOBALS['envois'] = [];
+$t = pfVersCloture(3, '2026-12-03', $clo, ['ecart' => 'x', 'evenements' => ['e1' => true]]);
+verifie('une réception sans cuisson : la clôture attend, rien n’est envoyé', $t['etat'] === 'attente' && $GLOBALS['envois'] === [] && str_contains($t['texte'], 'Retours'));
+$GLOBALS['rep']['GET /panel/shops/3/production/closing/workspace?date=2026-12-03'] = $espace();
+$GLOBALS['rep']['POST /panel/shops/3/production/closing'] = [0, null];
+$GLOBALS['envois'] = [];
+$t = pfVersCloture(3, '2026-12-03', $clo, ['ecart' => 'x', 'evenements' => ['e1' => true]]);
+verifie('sans réponse : incertaine, dite, envoyée une fois', $t['etat'] === 'incertain' && count($GLOBALS['envois']) === 1 && str_contains($t['texte'], 'incertaine'));
+unset($GLOBALS['rep']['POST /panel/shops/3/production/closing']);
+$GLOBALS['shopJeton'] = 9; $GLOBALS['envois'] = [];
+verifie('le compte d’un autre magasin : refusé, rien n’est envoyé', pfVersCloture(3, '2026-12-03', $clo, [])['etat'] === 'refus' && $GLOBALS['envois'] === []);
+unset($GLOBALS['shopJeton']);
+$GLOBALS['jeton'] = null;
+verifie('sans le compte du magasin : rien, c’est dit', pfVersCloture(3, '2026-12-03', $clo, [])['etat'] === 'sans');
+$GLOBALS['jeton'] = 'j';
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

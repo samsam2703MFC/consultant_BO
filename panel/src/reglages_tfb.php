@@ -33,7 +33,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   POST /dashboard/reglages/vente/menus {jours[]}
  *   POST /dashboard/reglages/vente/composes {prix{L, XL, XXL}}
  *   GET  /dashboard/reglages/modeles?type=&langue=     le modèle et ses variables
- *   POST /dashboard/reglages/modeles {type, langue, cc, cci, complement}
+ *   POST /dashboard/reglages/modeles {type, langue, cc, cci, complementHtml}   (ou `complement` en texte, comme avant)
  *   GET  /dashboard/reglages/profil                    la personne connectée
  *   POST /dashboard/reglages/profil/langue {langue}
  *   GET  /dashboard/reglages/abonnement                {licence, factures}
@@ -121,6 +121,79 @@ function rglHtmlDe(string $t): string
     $P = preg_split("/\n{2,}/", $t) ?: [];
     return implode('', array_map(static fn ($p) => '<p>' . nl2br(htmlspecialchars(trim($p), ENT_QUOTES, 'UTF-8'), false) . '</p>', $P));
 }
+/**
+ * Le complément du magasin en HTML sûr (04/12/2026, audit de reprise F, gênant 4 / E4) : le panel l'écrit avec un éditeur
+ * riche (Summernote : gras, couleur, liste, lien), le dashboard le gardait en texte et le réécrivait en paragraphes — la
+ * mise en forme se perdait au premier enregistrement. Il est maintenant relu et réécrit en HTML, par liste blanche,
+ * nettoyé ici à chaque passage (lecture et écriture) : b, strong, i, em, u, br, p, ul, ol, li ; a avec un href https ou
+ * mailto seulement ; span avec une couleur seulement (style « color: … », #rgb, rgb(), un nom). Aucun autre attribut
+ * (ni on*, ni style libre, ni class) ; script, style, iframe, objet, image, formulaire et leur contenu ôtés ; les autres
+ * balises dépliées (leur texte reste) ; div, titres et citations deviennent des paragraphes ; <font color> un span.
+ */
+const RGL_HTML_GARDE = ['b', 'strong', 'i', 'em', 'u', 'br', 'p', 'ul', 'ol', 'li'];
+const RGL_HTML_PARAGRAPHE = ['div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre'];
+const RGL_HTML_OTE = ['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'svg', 'math', 'template', 'noscript',
+    'textarea', 'select', 'option', 'button', 'input', 'form', 'head', 'title', 'meta', 'link', 'base', 'img', 'picture', 'video', 'audio', 'source', 'track', 'canvas', 'map', 'area'];
+const RGL_HTML_MAX = 20000;
+
+/** Une couleur de texte acceptée (#rgb, #rrggbb, rgb(r, g, b), un nom), normalisée ; null sinon. */
+function rglCouleur(string $v): ?string
+{
+    $v = strtolower(trim($v));
+    if (preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/', $v)) { return $v; }
+    if (preg_match('/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/', $v, $m) && max((int) $m[1], (int) $m[2], (int) $m[3]) <= 255) { return 'rgb(' . (int) $m[1] . ', ' . (int) $m[2] . ', ' . (int) $m[3] . ')'; }
+    return preg_match('/^[a-z]{3,20}$/', $v) ? $v : null;
+}
+
+/** L'adresse d'un lien acceptée (https:// vers un hôte, ou mailto: une adresse) ; null sinon. */
+function rglLien(string $v): ?string
+{
+    $v = trim(html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if (preg_match('/[\s"<>\\\\]/', $v) || strlen($v) > 500) { return null; }
+    if (preg_match('#^https://[^/?\#@]+#i', $v) && filter_var($v, FILTER_VALIDATE_URL) !== false) { return $v; }
+    if (preg_match('/^mailto:(.+)$/i', $v, $m) && filter_var(explode('?', $m[1])[0], FILTER_VALIDATE_EMAIL) !== false) { return 'mailto:' . $m[1]; }
+    return null;
+}
+
+/** Le HTML d'un complément, nettoyé par liste blanche (voir plus haut) ; '' s'il ne reste rien. */
+function rglHtmlSur($h): string
+{
+    $h = is_scalar($h) ? (string) $h : '';
+    if (trim($h) === '') { return ''; }
+    if (strlen($h) > 200000) { $h = substr($h, 0, 200000); }
+    $doc = new DOMDocument();
+    $prec = libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="UTF-8"?><html><body><div id="rgl-racine">' . $h . '</div></body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors(); libxml_use_internal_errors($prec);
+    $racine = $doc->getElementById('rgl-racine');
+    if ($racine === null) { return ''; }
+    $e = static fn (string $t) => htmlspecialchars($t, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parcours = static function (DOMNode $n) use (&$parcours, $e): string {
+        $o = '';
+        foreach ($n->childNodes as $c) {
+            if ($c instanceof DOMText) { $o .= $e($c->textContent); continue; }   // texte et CDATA
+            if (!$c instanceof DOMElement) { continue; }                          // commentaires, instructions
+            $t = strtolower($c->nodeName);
+            if (in_array($t, RGL_HTML_OTE, true)) { continue; }
+            $dedans = $parcours($c);
+            if ($t === 'br') { $o .= '<br>'; }
+            elseif (in_array($t, RGL_HTML_GARDE, true)) { $o .= '<' . $t . '>' . $dedans . '</' . $t . '>'; }
+            elseif (in_array($t, RGL_HTML_PARAGRAPHE, true)) { $o .= '<p>' . $dedans . '</p>'; }
+            elseif ($t === 'a') { $u = rglLien($c->getAttribute('href')); $o .= $u !== null && $dedans !== '' ? '<a href="' . $e($u) . '">' . $dedans . '</a>' : $dedans; }
+            elseif ($t === 'span' || $t === 'font') {
+                $col = null;
+                if ($t === 'font' && $c->hasAttribute('color')) { $col = rglCouleur($c->getAttribute('color')); }
+                if ($col === null && preg_match('/(?:^|;)\s*color\s*:\s*([^;]+)/i', $c->getAttribute('style'), $m)) { $col = rglCouleur($m[1]); }
+                $o .= $col !== null && $dedans !== '' ? '<span style="color: ' . $e($col) . '">' . $dedans . '</span>' : $dedans;
+            }
+            else { $o .= $dedans; }
+        }
+        return $o;
+    };
+    $o = trim($parcours($racine));
+    // Ce qui ne porte aucun texte (des paragraphes vides en fin de saisie) ne compte pas.
+    return trim(rglTexteDe($o)) === '' ? '' : $o;
+}
 /** Les variables `[[ nom ]]` d'un texte. */
 function rglVariables(string $t): array
 {
@@ -143,6 +216,8 @@ function rglModeleDe(array $m, string $type): array
     return ['id' => (int) ($m['id'] ?? 0), 'type' => $type, 'nom' => RGL_MODELES[$type]['nom'], 'langue' => pclTexte($m['locale'] ?? ''),
         'objet' => rglTexteDe($m['subject'] ?? $m['subject_content'] ?? ''), 'corps' => rglTexteDe($m['body'] ?? $m['body_content'] ?? ''),
         'franchiseur' => rglTexteDe($m['franchisor_additional_body'] ?? ''), 'complement' => rglTexteDe($m['franchisee_additional_body'] ?? ''),
+        // Le complément du magasin, mis en forme (04/12/2026, E4) : le seul HTML de TF Buddy qui sort, par liste blanche.
+        'complementHtml' => rglHtmlSur($m['franchisee_additional_body'] ?? ''),
         'cc' => pclTexte($m['bc'] ?? $m['email_bc'] ?? ''), 'cci' => pclTexte($m['bcc'] ?? $m['email_bcc'] ?? ''), 'variables' => RGL_MODELES[$type]['vars']];
 }
 
@@ -363,12 +438,21 @@ function wr_reglages_modeles(array $b, int $shop): array
     if ($ec !== null) { return astErreur(422, 'Copie (CC) : ' . $ec . '.'); }
     [$cci, $ecci] = rglCopies($b['cci'] ?? '');
     if ($ecci !== null) { return astErreur(422, 'Copie cachée (CCi) : ' . $ecci . '.'); }
-    $t = trim(str_replace("\r", '', is_scalar($b['complement'] ?? null) ? (string) $b['complement'] : ''));
-    if (mb_strlen($t) > RGL_COMPLEMENT_MAX) { return astErreur(422, 'Le complément dépasse ' . RGL_COMPLEMENT_MAX . ' caractères.'); }
+    // Le complément mis en forme (04/12/2026, E4) : nettoyé ici par liste blanche, quoi que le navigateur envoie ; le texte
+    // seul (l'ancienne forme) part en paragraphes, comme avant. Inchangé (le même une fois nettoyé), l'original de TF Buddy
+    // repart tel quel : un enregistrement des copies ne retouche pas une mise en forme du panel hors liste blanche.
+    $avecHtml = array_key_exists('complementHtml', $b);
+    if ($avecHtml && !is_scalar($b['complementHtml'] ?? '')) { return astErreur(422, 'Le complément est illisible.'); }
+    $html = $avecHtml ? rglHtmlSur($b['complementHtml'] ?? '') : rglHtmlDe(trim(str_replace("\r", '', is_scalar($b['complement'] ?? null) ? (string) $b['complement'] : '')));
+    $t = rglTexteDe($html);
+    if (mb_strlen($t) > RGL_COMPLEMENT_MAX || strlen($html) > RGL_HTML_MAX) { return astErreur(422, 'Le complément dépasse ' . RGL_COMPLEMENT_MAX . ' caractères.'); }
     $hors = array_values(array_diff(rglVariables($t), RGL_MODELES[$type]['vars']));
     if ($hors !== []) { return astErreur(422, 'Variable inconnue dans ce modèle : [[ ' . implode(' ]], [[ ', array_slice($hors, 0, 3)) . ' ]].'); }
+    $original = is_string($m['franchisee_additional_body'] ?? null) ? $m['franchisee_additional_body'] : '';
+    if ($avecHtml && $html === rglHtmlSur($original)) { $html = $original; }
     // Seuls les champs du magasin partent ; l'identifiant est celui du modèle relu, jamais celui du navigateur.
-    $r = btqMagasin('PATCH', '/email-templates/' . (int) $m['id'], ['email_bc' => $cc, 'email_bcc' => $cci, 'franchisee_additional_body' => rglHtmlDe($t)]);
+    $r = btqMagasin('PATCH', '/email-templates/' . (int) $m['id'], ['email_bc' => $cc, 'email_bcc' => $cci, 'franchisee_additional_body' => $html]);
+    if ($r !== null && (int) $r['code'] === 0) { return astErreur(504, 'TF Buddy n’a pas répondu : issue incertaine, relisez le modèle avant de recommencer.') + ['incertain' => true]; }
     if (!btqOk($r)) { return btqEchec($r ?? ['code' => 0], 'le modèle', 'les modèles de messages'); }
     $_GET['type'] = $type; $_GET['langue'] = $langue;
     return ep_reglages_modeles($shop) + ['texte' => 'Enregistré : ' . mb_strtolower(RGL_MODELES[$type]['nom']) . ', ' . mb_strtolower(RGL_LANGUES_MODELE[$langue]) . '.'];

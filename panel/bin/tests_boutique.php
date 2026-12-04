@@ -25,7 +25,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => $GLOBALS['jetonShop'] ?? 3]; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['jetonShop'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -279,6 +279,28 @@ verifie('un statut inconnu : 400, rien n’est parti', isset($hz('POST', ['id' =
 $GLOBALS['rep']['GET ' . P . 'webshop-delivery-interests'] = [500, null];
 $r = $hz('GET');
 verifie('TF Buddy en panne : la copie seule, dit', $r['tfbuddy'] === 'erreur' && str_contains($r['texte'], 'HTTP 500') && count($r['lignes']) === 1);
+
+echo "Le compte d’un autre magasin (04/12/2026, audit de reprise F, E17)\n";
+$GLOBALS['rep'] = []; $GLOBALS['jetonShop'] = 5;
+foreach (['reglages', 'paiements'] as $o) {
+    $r = get('/dashboard/boutique/' . $o);
+    verifie("lecture « $o » avec le jeton du magasin 5 : refusée, rien n’est lu", !empty($r['refus']) && str_contains($r['error'], 'autre magasin') && http_response_code() === 403 && $GLOBALS['envois'] === []);
+}
+foreach (['mode' => ['mode' => 'collect'], 'fuseau' => ['fuseau' => 'Europe/Brussels'], 'exceptions' => ['exceptions' => []], 'remises' => ['remises' => []],
+    'restriction' => [], 'restriction/supprimer' => ['id' => 4], 'mail' => [], 'mail/test' => [], 'stripe' => ['etape' => 'connecter']] as $o => $b) {
+    $r = post('/dashboard/boutique/' . $o, $b);
+    verifie("écriture « $o » avec le jeton du magasin 5 : refusée avant l’appel", !empty($r['refus']) && http_response_code() === 403 && $GLOBALS['envois'] === []);
+}
+$GLOBALS['envois'] = [];
+$r = wr_boutique_demande(['id' => 9, 'statut' => 'closed'], 3);
+verifie('le statut d’une demande (appel direct) avec le jeton du magasin 5 : refusé', !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['jetonShop'] = 3;
+$GLOBALS['rep']['PUT ' . P . 'webshop-settings'] = [0, null];
+$r = post('/dashboard/boutique/fuseau', ['fuseau' => 'Europe/Brussels']);
+verifie('une écriture sans réponse : « issue incertaine, relisez », envoyée une seule fois', !($r['ok'] ?? true) && !empty($r['incertain']) && str_contains($r['error'], 'issue incertaine') && http_response_code() === 504 && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['GET ' . P . 'webshop-settings'] = [0, null];
+$r = get('/dashboard/boutique/reglages');
+verifie('une lecture sans réponse n’est pas « incertaine »', empty($r['incertain']) && str_contains($r['error'] ?? '', 'ne répond pas'));
 
 echo "Le routeur\n";
 verifie('hors du module : rien', btqRoute('GET', '/dashboard/marketing') === null);

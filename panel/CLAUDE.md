@@ -335,4 +335,46 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `tfaJournal`) ; les anciens noms (`achTf`, `btqMagasin`…) en sont des enveloppes. Les sept `…/document` du routeur sont
   une table, les CSV sortent par `dmCsvSortie`, les `.hd-*` morts sont retirés. Ce qui n'est pas mis en commun (le
   comportement changerait) est dit dans le `LISEZMOI.md` de la maquette. Contrôle : `verifier.cjs` (106 écrans, même HTML).
+- **La reprise complète du panel TF Buddy** (04/12/2026 ; audit `docs/audit-reprise-2026-12-04/`, Sam : « fais tout »,
+  lots « 0 - 1 - 2 - 3 » ; captures avant / après `docs/maquettes/reprise-{factures,ventes,clients,produits,achats,equipe,reglages}/`).
+  **Le compte du magasin signe** : l'employé de son jeton est `sub` (`achEmploye`), comme au panel ; jusque-là, toute
+  écriture signée était refusée au compte connecté (Peppol compris). Les doublures de test ont la forme du vrai jeton
+  (`sub`, `id_shop`). Une écriture nouvelle : le compte du magasin seul, et le bon (`btqBonMagasin`) ; sans réponse,
+  « issue incertaine, relisez », jamais renvoyée.
+  - **Factures et Peppol** : l'onglet Peppol dit si le magasin est inscrit (`/shops/{s}/peppol-participants`, « Inscrire le
+    magasin ») et, ligne par ligne, ce qui manque à l'entreprise (identifiant, rue, code postal, ville ; « compléter la
+    fiche » ouvre sa fiche, `aller('clients', {client: {id, entreprise: true, completer: true}})`) ; l'envoi est refusé
+    avant l'appel tant qu'il manque quelque chose ; un refus est dit en clair (R008 adresse, R120, R003, destinataire pas
+    inscrit), jamais en JSON ; « en cours » sans bouton, la facture relue après l'envoi, 120 s. Toutes les écritures de
+    Factures : `tfaEcrireMagasin` (sans repli sur le cockpit). Le détail corrige le destinataire (VIES), la référence, la
+    remarque et le bon de commande des tickets ; la note de crédit change prix, quantité, remise, retire ou ajoute (ne fait
+    que réduire) ; remises par produit d'un différé ; les entreprises aux impayés et toutes les factures d'un client ; le
+    PDF s'ouvre après « Établir ». La forme d'un identifiant Peppol : `pclPeppol` (une règle pour Clients et Factures).
+  - **Clients** : la fiche d'une entreprise montre et change son identifiant Peppol ; « à compléter » (`pclManques`)
+    compte rue, numéro, code postal, ville, Peppol ; ses dernières commandes (`recent[]`) ; « Supprimer » ; ses conditions
+    (différé, délai, remise) et la remise d'un particulier se changent après la création (`pclConditions`). La fiche d'un
+    bureau se modifie entière (bureau, réglages, catalogue `full`/`custom`, offres, sites, départements, contacts,
+    personnel, bons, affiche, cartes de bienvenue, brochure). Offres : remise par ligne, heure de l'événement.
+  - **Ventes** : modifier une commande garde remises et portions ; une quantité rendue peut être décimale ; le n° de ticket
+    se cherche dans TF Buddy ; une tournée a jusqu'à six créneaux par jour ; ses arrêts se réordonnent, se retirent,
+    s'ajoutent, prennent l'ordre optimisé (`POST /dashboard/livraison/arrets`) ; la fiche de production d'un bureau ; la
+    raison d'une fermeture est obligatoire ; licence et redevances en texte en haut (`/dashboard/barre/alertes`) ; le
+    résumé du jour sous le P&L de l'Opérationnel (`/dashboard/caisse/resume-jour`).
+  - **Produits et Production** : le détail En caisse se lit dans `products[0]` ; mouvements (`movement_type`, `direction`,
+    filtres, CSV) ; stock à 4 décimales ; tarifs datés, B2B, IT/PL, plusieurs catégories, allergènes, fiche technique ; une
+    case vide du modèle prend la proposition de TF Buddy. Le registre de production de TF Buddy, sans doublon : une perte
+    dans Pertes (`production/waste`), la Clôture de `/production` clôture aussi le jour dans TF Buddy (raisons et
+    événements demandés, sinon rien n'est envoyé), réceptions, corrections, ventes relancées et journal dans Retours. Le
+    plan de TF Buddy (paramètres, ressources, recalcul) n'est pas repris : second moteur à côté de celui du cockpit.
+  - **Achats** : réclamer part des commandes livrées (plus de repli sur une autre) ; port et minimum des paliers de TF Buddy
+    (sous le minimum, la commande reste en demande) ; inventaire scanner par code (`verify-codes`), au manuel le non compté
+    passe à 0 ; commandes complémentaires, suivi fournisseur et documents, livraison libre complète, fournisseur libre par VIES.
+  - **Mon équipe** : corriger le téléphone et réinitialiser le PIN dans la fiche (le PIN ne fait que passer) ; les personnes
+    sans téléphone valide ; la liste d'équipe complète (Carte / Liste) ; une note se modifie et se supprime. Vendre ›
+    Concurrence gère les concurrents et corrige les relevés (`src/concurrents_tfb.php`, types du panel).
+  - **Frais, Réglages, Boutique, Assistance** : Trésorerie › Frais lit `/shops/{s}/costs` comme le panel, modifie, supprime,
+    copie du mois précédent ; mois à venir, jour du mois. Le complément des modèles d'e-mail garde sa mise en forme (liste
+    blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
+    lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
+  Non repris (confort, lot 4) : la fin de chaque rapport d'audit et le `LISEZMOI.md` de chaque dossier de captures.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

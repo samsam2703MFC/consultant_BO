@@ -11,20 +11,31 @@ declare(strict_types=1);
  *   POST /exploitation/frais/ajout {shop, nom, type, montant, base, mois, repeter, tva, taux}
  *                                                           un frais ajouté au panel, ce mois seulement ou mois après mois
  *   POST /exploitation/frais/annuler {shop, lot}            un ajout défait : ses lignes supprimées au panel
+ *   POST /exploitation/frais/modifier {shop, id, mois, type, date, montant, description}   une ligne corrigée (04/12/2026)
+ *   POST /exploitation/frais/supprimer {shop, id, mois}     une ligne supprimée, quelle qu'en soit l'origine (04/12/2026)
+ *   POST /exploitation/frais/copier {shop, mois, remplace}  « Copier du mois précédent », comme le panel (04/12/2026)
  *
  * Tables : `panel_frais_tva` (ensureFraisTva, src/pnl_ht.php) ; `panel_frais_ajout` (ensureFraisAjout, ci-dessous), les
- * lignes que le dashboard a créées au panel, pour pouvoir les défaire. Le panel n'est modifié que par « Ajouter un frais »
- * et « Annuler cet ajout ».
+ * lignes que le dashboard a créées au panel, pour pouvoir les défaire. « Ajouter un frais » et « Annuler cet ajout »
+ * écrivent avec le compte du cockpit (comme avant) ; modifier, supprimer et copier (04/12/2026, audit de reprise F,
+ * bloquants 1-3) avec le compte TF Buddy du magasin seul, et le bon.
  */
 
 /* --- les routes ------------------------------------------------------------------------------------------------------- */
 
-/** Le mois demandé (AAAA-MM, pas après le mois en cours), sinon le mois en cours. */
+/**
+ * Le mois demandé (AAAA-MM, de janvier 2020 à décembre de l'année prochaine), sinon le mois en cours. Les mois à venir se
+ * lisent (04/12/2026, audit de reprise F, gênant 6) : le panel montre n'importe quel mois, et les frais posés pour la suite
+ * de l'année doivent se voir.
+ */
 function phMoisDemande(mixed $v): string
 {
     $m = is_string($v) ? trim($v) : '';
-    return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) && $m <= date('Y-m') ? $m : date('Y-m');
+    return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) && $m >= '2020-01' && $m <= phMoisMax() ? $m : date('Y-m');
 }
+
+/** Le dernier mois lisible : décembre de l'année prochaine. */
+function phMoisMax(): string { return ((int) date('Y') + 1) . '-12'; }
 
 /** GET /exploitation/frais?shop=4[&mois=AAAA-MM][&rafraichir=1] — l'onglet Frais du dashboard. */
 function ep_exploitation_frais(): array
@@ -32,10 +43,21 @@ function ep_exploitation_frais(): array
     $shop = (int) ($_GET['shop'] ?? 0);
     if ($shop <= 0) { http_response_code(400); return ['error' => 'magasin attendu (shop)']; }
     $ym = phMoisDemande($_GET['mois'] ?? null);
-    $base = ['shop' => (string) $shop, 'mois' => $ym, 'taux' => PH_TAUX, 'tauxOui' => PH_TAUX_OUI,
-        'source' => 'le panel : frais du magasin du mois (/shops/{id}/owner/costs?period=' . $ym . ')'];
+    $base = ['shop' => (string) $shop, 'mois' => $ym, 'moisMax' => phMoisMax(), 'taux' => PH_TAUX, 'tauxOui' => PH_TAUX_OUI,
+        'source' => 'le panel : frais du magasin du mois (/shops/{id}/costs?period=' . $ym . ')'];
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return $base + ['indispo' => true, 'motif' => 'compte du panel non configuré']; }
-    $P = phFraisPanel([$shop], $ym, !empty($_GET['rafraichir']))[$shop] ?? ['lu' => false, 'le' => null, 'lignes' => []];
+    // Les lignes du mois, lues comme le panel TF Buddy les lit (04/12/2026, E18) ; les postes en sont tirés et gardés pour le
+    // P&L (`phF:`), qui compte ainsi les mêmes frais. Sans réponse : la lecture gardée d'avant, sans le détail des lignes.
+    $brut = phLireMois($shop, $ym);
+    if ($brut !== null) {
+        $liste = phListeDuMagasin($brut, $shop);
+        $P = ['lu' => true, 'le' => time(), 'lignes' => phLignesPanel($liste)];
+        phGarderFrais($shop, $ym, $P['lignes']);
+        $detail = phDetailLignes($liste, $shop);
+    } else {
+        $P = phFraisPanel([$shop], $ym, !empty($_GET['rafraichir']))[$shop] ?? ['lu' => false, 'le' => null, 'lignes' => []];
+        $detail = null;
+    }
     $F = phFraisMois($P['lignes'], phChoix([$shop])[$shop] ?? []);
     // Ce que ça change dans le P&L du jour : les frais que le panel alloue à aujourd'hui (daily-summary.shop_cost).
     $jour = null;
@@ -45,7 +67,7 @@ function ep_exploitation_frais(): array
         if ($oh !== null && $oh > 0) { $jour = ['date' => date('Y-m-d'), 'saisi' => round($oh, 2), 'ht' => round($oh * $F['part'], 2)]; }
     }
     return $base + ['lu' => $P['lu'], 'luLe' => $P['le'] ? date('c', (int) $P['le']) : null, 'jour' => $jour,
-        'types' => phTypesFrais(), 'ajouts' => phAjoutsRecents($shop)] + $F;
+        'types' => phTypesFrais(), 'ajouts' => phAjoutsRecents($shop), 'detail' => $detail] + $F;
 }
 
 /** POST /exploitation/frais/tva {shop, poste, tva: true|false|null, taux} — le choix d'un poste, gardé d'un mois à l'autre. */
@@ -114,7 +136,7 @@ function phPerimerResultat(): void
  * ligne de même libellé et de même montant, la plus récente), sinon au moment d'annuler.
  *
  * Le panel reporte peut-être lui-même un frais d'un mois à l'autre : le mois qui suit le premier est relu avant et après
- * sa création (/shops/{id}/owner/costs?period=, la lecture de l'onglet). S'il porte le frais une fois de plus, rien
+ * sa création (/shops/{id}/costs?period=, la lecture de l'onglet et du panel). S'il porte le frais une fois de plus, rien
  * d'autre n'est créé — sinon le frais compterait deux fois. À la fin, chaque mois est relu : `vu` dit si le panel le
  * montre. Chaque ligne créée est gardée (`panel_frais_ajout`) : « Annuler cet ajout » les supprime au panel.
  */
@@ -224,11 +246,13 @@ function phGabarit(int $shop, string $ym): ?array
  * l'identifiant, les horodatages, le nom de la catégorie (`cost_name`), les objets imbriqués et les champs inconnus ne se
  * reprennent pas. Sans gabarit : la forme lue au panel, {id_shop, id_cost, date, amount, description}. Chaque ligne
  * couvre son mois, jamais plus : deux lignes ne se chevauchent pas.
- * @param array{shop: int, type: ?string, nom: string, montant: float, mois: string} $v
+ * @param array{shop: int, type: ?string, nom: string, montant: float, mois: string, jour?: int} $v
  */
 function phCorpsFrais(?array $g, array $v): array
 {
-    $ym = $v['mois']; $du = $ym . '-01'; $au = date('Y-m-t', strtotime($du));
+    // Le jour choisi (04/12/2026, gênant 6 : le panel prend n'importe quel jour), borné à la fin du mois ; le 1er sinon.
+    $ym = $v['mois']; $fin = (int) date('t', strtotime($ym . '-01'));
+    $du = $ym . '-' . str_pad((string) max(1, min((int) ($v['jour'] ?? 1), $fin)), 2, '0', STR_PAD_LEFT); $au = $ym . '-' . $fin;
     $date = static function (mixed $modele, string $jour, string $heure): string|int {
         if (is_int($modele) || (is_string($modele) && preg_match('/^\d{1,2}$/', $modele))) { return (int) substr($jour, 5, 2); }
         if (is_string($modele) && preg_match('/^\d{4}-\d{2}$/', $modele)) { return substr($jour, 0, 7); }
@@ -262,10 +286,16 @@ function phCorpsFrais(?array $g, array $v): array
     return $c;
 }
 
-/** L'identifiant de la ligne créée, d'après la réponse du panel (à la racine, sous data, item, cost…), sinon null. */
+/**
+ * L'identifiant de la ligne créée, d'après la réponse du panel : `inserted_id` (POST /shops/{s}/costs rend 201
+ * {status, message, inserted_id}, openapi de TF Buddy), sinon à la racine, sous data, item, cost… ; null sinon.
+ */
 function phIdCree(mixed $res): ?string
 {
     if (!is_array($res)) { return null; }
+    foreach ([$res, is_array($res['data'] ?? null) ? $res['data'] : []] as $x) {
+        if (isset($x['inserted_id']) && (is_int($x['inserted_id']) || (is_string($x['inserted_id']) && ctype_digit($x['inserted_id']))) && (int) $x['inserted_id'] > 0) { return (string) $x['inserted_id']; }
+    }
     $d = is_array($res['data'] ?? null) ? $res['data'] : [];
     foreach ([$res, $d, $res['item'] ?? null, $res['cost'] ?? null, $res['shop_cost'] ?? null, $d['item'] ?? null, $d['cost'] ?? null, $d['shop_cost'] ?? null] as $x) {
         if (is_array($x) && isset($x['id']) && is_scalar($x['id']) && (string) $x['id'] !== '') { return (string) $x['id']; }
@@ -358,7 +388,10 @@ function wr_exploitation_frais_ajout(): array
     $ym = is_string($b['mois'] ?? null) ? trim($b['mois']) : '';
     $tva = $b['tva'] ?? null;
     $taux = $b['taux'] ?? null;
+    $jour = $b['jour'] ?? 1;
     if ($shop <= 0 || $nom === '') { http_response_code(400); return ['error' => 'magasin et libellé attendus']; }
+    if (!is_numeric($jour) || (int) $jour != $jour || (int) $jour < 1 || (int) $jour > 31) { http_response_code(422); return ['error' => 'jour : de 1 à 31']; }
+    $jour = (int) $jour;
     if (mb_strlen($nom) > 120) { http_response_code(422); return ['error' => 'libellé : 120 caractères au plus']; }
     if (!is_numeric($montant) || (float) $montant <= 0 || (float) $montant > PH_MONTANT_MAX) { http_response_code(422); return ['error' => 'montant : un nombre positif']; }
     if (!in_array($repeter, PH_REPETER, true)) { http_response_code(422); return ['error' => 'repeter : mois, fin ou annee']; }
@@ -377,12 +410,13 @@ function wr_exploitation_frais_ajout(): array
     $lot = bin2hex(random_bytes(8));
     $qui = phQui();
     ensureFraisAjout();
-    $lire = static fn (string $m): mixed => PanelApi::get('/shops/' . $shop . '/owner/costs?period=' . $m);
+    // La liste du mois, par la route que lit le panel (04/12/2026, E18 : la même que l'onglet).
+    $lire = static fn (string $m): mixed => PanelApi::get('/shops/' . $shop . '/costs?period=' . $m);
     // Le mois qui suit le premier, avant : combien de fois il porte déjà ce frais (le panel le reporte-t-il de lui-même ?).
     $avant = count($mois) > 1 ? phCompterFrais($lire($mois[1]), $nom, $montants[0], $type) : 0;
     $res = []; $reporte = false; $champs = null;
     foreach ($mois as $i => $m) {
-        $corps = phCorpsFrais($g, ['shop' => $shop, 'type' => $type, 'nom' => $nom, 'montant' => $montants[$i], 'mois' => $m]);
+        $corps = phCorpsFrais($g, ['shop' => $shop, 'type' => $type, 'nom' => $nom, 'montant' => $montants[$i], 'mois' => $m, 'jour' => $jour]);
         $champs ??= array_keys($corps);
         $r = PanelApi::requete('POST', '/shops/' . $shop . '/costs', $corps);
         $ok = $r['code'] >= 200 && $r['code'] < 300;
@@ -397,7 +431,7 @@ function wr_exploitation_frais_ajout(): array
     // Chaque mois relu au panel : y voit-on le frais ?
     if ($crees !== []) {
         $ch = [];
-        foreach ($mois as $m) { $ch[$m] = '/shops/' . $shop . '/owner/costs?period=' . $m; }
+        foreach ($mois as $m) { $ch[$m] = '/shops/' . $shop . '/costs?period=' . $m; }
         $vus = PanelApi::getParallele($ch, 4, 15);
         $pris = phIdsPris($shop);
         foreach ($res as $k => $x) {
@@ -479,4 +513,255 @@ function phAjoutsRecents(int $shop): array
         unset($o);
     }
     return array_values($out);
+}
+
+/* --- les lignes du mois, comme au panel TF Buddy (04/12/2026, audit de reprise F, bloquants 1-3, gênant 6, E18) ---------
+ * Le panel (Shop::maintenance, views/shop/costs.twig) lit GET /shops/{s}/costs?period=AAAA-MM : une liste de
+ * {id, id_shop, id_cost, cost_name, date, amount, description}. L'onglet lit la même route (avant : /owner/costs, les
+ * mêmes lignes sans id_shop ni id_cost), avec le compte TF Buddy du magasin s'il est là et que c'est le bon, sinon celui du
+ * cockpit. Chaque ligne sort par liste blanche ; une ligne d'un autre magasin n'en sort jamais.
+ *
+ * Écrire : PATCH /shops/costs/{id} (204, sans corps), DELETE /shops/costs/{id}, POST /shops/{s}/costs/copy
+ * {target_period} (supprime les frais du mois cible, puis recopie ceux du mois d'avant, jour borné à la fin du mois ; pas
+ * transactionnel). TF Buddy ne contrôle que le jeton, ni le magasin de la ligne ni celui du jeton (openapi de test) : le
+ * cockpit le fait — le compte du magasin seul, et le bon (`btqBonMagasin`), puis la ligne relue dans le mois du magasin
+ * avant de la changer. Le corps du PATCH est celui du panel, {id_cost, date, amount, description}, jamais `id_shop`.
+ * Une écriture restée sans réponse est « incertaine » : rien n'est rejoué, l'écran dit de relire.
+ */
+
+const PH_DESC_MAX = 255;
+
+/** Le compte TF Buddy du magasin est-il là, et est-ce le sien (le magasin que dit le jeton, s'il le dit) ? */
+function phCompteDuMagasin(int $shop): bool
+{
+    if (!function_exists('tfaAvecMagasin') || !tfaAvecMagasin()) { return false; }
+    $s = tfaDuJeton(['shop', 'id_shop', 'shop_id'], false);
+    return $s === null || $s === $shop;
+}
+
+/** GET /shops/{s}/costs?period= : le compte du magasin (le bon) d'abord, puis le cockpit ; la réponse, ou null. */
+function phLireMois(int $shop, string $ym): ?array
+{
+    $ch = '/shops/' . $shop . '/costs?period=' . $ym;
+    if (phCompteDuMagasin($shop)) {
+        $r = tfbmAppel('GET', $ch, null, 20);
+        if ($r['code'] >= 200 && $r['code'] < 300 && is_array($r['corps'] ?? null)) { return $r['corps']; }
+    }
+    $r = class_exists('PanelApi') && PanelApi::configured() ? PanelApi::get($ch) : null;
+    return is_array($r) ? $r : null;
+}
+
+/** Les lignes d'une lecture qui sont du magasin : une ligne qui dit un autre magasin (`id_shop`) est écartée. */
+function phListeDuMagasin(array $r, int $shop): array
+{
+    return array_values(array_filter(phListePanel($r), static fn ($x) => is_array($x) && !(isset($x['id_shop']) && is_numeric($x['id_shop']) && (int) $x['id_shop'] !== $shop)));
+}
+
+/** Un texte de TF Buddy, en texte : balises ôtées, espaces réduits. */
+function phTxt(mixed $v, int $max = PH_DESC_MAX): string
+{
+    return is_scalar($v) ? mb_substr(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $v))), 0, $max) : '';
+}
+
+/**
+ * Les lignes du mois pour l'écran, par liste blanche : [{id, type, typeNom, date, montant, description, poste, ajout}],
+ * par date. `poste` : la règle de phLignesPanel (la description, sinon la catégorie) ; `ajout` : la ligne vient
+ * d'« Ajouter un frais » (encore annulable d'ici).
+ */
+function phDetailLignes(array $liste, int $shop): array
+{
+    $ajouts = [];
+    try { foreach (Db::rows('SELECT panel_id FROM panel_frais_ajout WHERE shop_id = ? AND panel_id IS NOT NULL AND annule_le IS NULL', [(string) $shop]) as $a) { $ajouts[(string) $a['panel_id']] = true; } }
+    catch (Throwable $e) { /* sans table : aucune ligne n'est marquée */ }
+    $out = [];
+    foreach ($liste as $x) {
+        if (!is_array($x) || !isset($x['id']) || !is_numeric($x['id']) || (int) $x['id'] <= 0) { continue; }
+        $m = null;
+        foreach (PH_CLES_MONTANT as $c) { if (isset($x[$c]) && is_numeric($x[$c])) { $m = (float) $x[$c]; break; } }
+        if ($m === null) { continue; }
+        $date = is_string($x['date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}/', $x['date']) ? substr($x['date'], 0, 10) : null;
+        $typeNom = phTxt($x['cost_name'] ?? '', 120);
+        $desc = phTxt($x['description'] ?? '');
+        $id = (int) $x['id'];
+        $out[] = ['id' => $id, 'type' => isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, 'typeNom' => $typeNom,
+            'date' => $date, 'montant' => round($m, 2), 'description' => $desc, 'poste' => $desc !== '' ? $desc : $typeNom,
+            'ajout' => isset($ajouts[(string) $id])];
+    }
+    usort($out, static fn ($a, $b) => [(string) $a['date'], $a['id']] <=> [(string) $b['date'], $b['id']]);
+    return $out;
+}
+
+/** Les postes du mois gardés pour le P&L (`phF:{shop}:{mois}`, la garde de phFraisPanel) : le P&L compte ce que l'onglet montre. */
+function phGarderFrais(int $shop, string $ym, array $lignes): void
+{
+    try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['phF:' . $shop . ':' . $ym, json_encode(['v' => PH_FRAIS_V, 'q' => time(), 'l' => $lignes], JSON_UNESCAPED_UNICODE)]); }
+    catch (Throwable $e) { /* relu la prochaine fois */ }
+}
+
+/** Le refus avant l'appel : le compte TF Buddy du magasin, et le bon ; null si c'est lui. */
+function phRefusCompte(int $shop, string $quoi): ?array
+{
+    if (function_exists('btqBonMagasin')) { return btqBonMagasin($shop, $quoi); }
+    return phCompteDuMagasin($shop) ? null : tfaRefusMagasin('TF Buddy n’ouvre ' . $quoi . ' qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS).');
+}
+
+/** Les lignes du magasin d'un mois, relues avec son compte seul : [lignes brutes] ou null (TF Buddy muet ou refus). */
+function phRelireMois(int $shop, string $ym): ?array
+{
+    $r = tfaMagasin('GET', '/shops/' . $shop . '/costs?period=' . $ym, null, 20);
+    if ($r === null || $r['code'] < 200 || $r['code'] >= 300 || !is_array($r['corps'] ?? null)) { return null; }
+    return phListeDuMagasin($r['corps'], $shop);
+}
+
+/** Une ligne du magasin retrouvée par son identifiant dans un mois relu ; null sinon. */
+function phLigneDe(array $liste, int $id): ?array
+{
+    foreach ($liste as $x) { if (is_array($x) && isset($x['id']) && is_numeric($x['id']) && (int) $x['id'] === $id) { return $x; } }
+    return null;
+}
+
+/** L'écriture restée sans réponse : elle a pu passer ; rien n'est rejoué, l'écran le dit. */
+function phIncertain(): array
+{
+    http_response_code(504);
+    return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine, relisez le mois avant de recommencer.'];
+}
+
+/** Le mois AAAA-MM d'un corps, contrôlé ; null sinon. */
+function phMoisCorps(mixed $v): ?string
+{
+    $m = is_string($v) ? trim($v) : '';
+    return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) && $m >= '2020-01' && $m <= phMoisMax() ? $m : null;
+}
+
+/** Le nom lisible d'un mois (« novembre 2026 »). */
+function phMoisLib(string $ym): string
+{
+    $n = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    return $n[(int) substr($ym, 5, 2) - 1] . ' ' . substr($ym, 0, 4);
+}
+
+/** Le poste d'une ligne brute (la règle de phLignesPanel) : sa description, sinon sa catégorie. */
+function phPosteDe(array $x): string
+{
+    $d = phTxt($x['description'] ?? '');
+    return $d !== '' ? $d : phTxt($x['cost_name'] ?? '', 120);
+}
+
+/** Une écriture refusée par TF Buddy, dite au magasin (le refus commun de la Boutique, sinon le code). */
+function phEchecTfb(array $w, string $quoi): array
+{
+    return function_exists('btqEchec') ? btqEchec($w, $quoi) : tfaErreur(502, 'TF Buddy refuse ' . $quoi . ' (HTTP ' . (int) $w['code'] . ').');
+}
+
+/** POST /exploitation/frais/modifier {shop, id, mois, type, date, montant, description} — une ligne corrigée dans TF Buddy. */
+function wr_exploitation_frais_modifier(): array
+{
+    $b = body();
+    $shop = (int) ($b['shop'] ?? 0);
+    $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
+    $mois = phMoisCorps($b['mois'] ?? null);
+    if ($shop <= 0 || $id <= 0 || $mois === null) { http_response_code(400); return ['ok' => false, 'error' => 'magasin, ligne et mois attendus']; }
+    $type = is_numeric($b['type'] ?? null) ? (int) $b['type'] : 0;
+    $date = is_string($b['date'] ?? null) ? trim($b['date']) : '';
+    $montant = $b['montant'] ?? null;
+    $desc = is_string($b['description'] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', $b['description'])) : '';
+    if ($type <= 0) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le type de frais.']; }
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $d) || !checkdate((int) $d[2], (int) $d[3], (int) $d[1]) || substr($date, 0, 7) < '2020-01' || substr($date, 0, 7) > phMoisMax()) {
+        http_response_code(422); return ['ok' => false, 'error' => 'La date : un jour valide, jusqu’à décembre de l’année prochaine.'];
+    }
+    if (!is_numeric($montant) || (float) $montant <= 0 || (float) $montant > PH_MONTANT_MAX) { http_response_code(422); return ['ok' => false, 'error' => 'Le montant : un nombre positif.']; }
+    if (mb_strlen($desc) > PH_DESC_MAX || $desc !== strip_tags($desc)) { http_response_code(422); return ['ok' => false, 'error' => 'La description : ' . PH_DESC_MAX . ' caractères au plus, en texte.']; }
+    $types = phTypesFrais();
+    $typeNom = null;
+    foreach ($types as $t) { if ((string) $t['id'] === (string) $type) { $typeNom = (string) $t['nom']; } }
+    if ($types !== [] && $typeNom === null) { http_response_code(422); return ['ok' => false, 'error' => 'Type de frais inconnu de TF Buddy.']; }
+    if (($refus = phRefusCompte($shop, 'la modification des frais')) !== null) { return $refus; }
+    // La ligne relue dans le mois du magasin : TF Buddy patcherait n'importe quelle ligne de n'importe quel magasin.
+    $liste = phRelireMois($shop, $mois);
+    if ($liste === null) { http_response_code(502); return ['ok' => false, 'error' => 'TF Buddy ne rend pas les frais de ' . phMoisLib($mois) . ' : rien n’est modifié. Relisez.']; }
+    $avant = phLigneDe($liste, $id);
+    if ($avant === null) { http_response_code(404); return ['ok' => false, 'relire' => true, 'error' => 'Ce frais n’est plus dans ' . phMoisLib($mois) . ' chez TF Buddy : relisez le mois.']; }
+    $corps = ['id_cost' => $type, 'date' => $date, 'amount' => round((float) $montant, 2), 'description' => $desc];
+    $w = tfaMagasin('PATCH', '/shops/costs/' . $id, $corps);
+    if ($w === null) { return phRefusCompte($shop, 'la modification des frais') ?? tfaErreur(403, 'Connectez le compte TF Buddy du magasin.'); }
+    if ((int) $w['code'] === 0) { return phIncertain(); }
+    if (!tfaOk($w)) { return phEchecTfb($w, 'la modification du frais'); }
+    // Le choix « TVA comprise » suit le poste quand sa description change (si le nouveau poste n'en a pas encore).
+    $ancien = phPosteDe($avant);
+    $nouveau = $desc !== '' ? $desc : ($typeNom ?? phTxt($avant['cost_name'] ?? '', 120));
+    if ($ancien !== '' && $nouveau !== '' && phCle($ancien) !== phCle($nouveau)) {
+        $ch = phChoix([$shop])[$shop] ?? [];
+        if (isset($ch[phCle($ancien)]) && !isset($ch[phCle($nouveau)])) {
+            try { phEnregistrerChoix($shop, $nouveau, $ch[phCle($ancien)]['tva'], $ch[phCle($ancien)]['taux']); } catch (Throwable $e) { /* le choix se refait à l'écran */ }
+        }
+    }
+    $touches = array_values(array_unique([$mois, substr($date, 0, 7)]));
+    phOublierFrais($shop, $touches);
+    tfaJournal('frais', $shop, 'frais n° ' . $id . ' modifié (' . $date . ', ' . number_format((float) $montant, 2, ',', ' ') . ' €)');
+    return ['ok' => true, 'id' => $id, 'mois' => $touches,
+        'texte' => 'Frais modifié dans TF Buddy' . (substr($date, 0, 7) !== $mois ? ' ; il passe en ' . phMoisLib(substr($date, 0, 7)) : '') . '.'];
+}
+
+/** POST /exploitation/frais/supprimer {shop, id, mois} — une ligne du mois supprimée dans TF Buddy, quelle qu'en soit l'origine. */
+function wr_exploitation_frais_supprimer(): array
+{
+    $b = body();
+    $shop = (int) ($b['shop'] ?? 0);
+    $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
+    $mois = phMoisCorps($b['mois'] ?? null);
+    if ($shop <= 0 || $id <= 0 || $mois === null) { http_response_code(400); return ['ok' => false, 'error' => 'magasin, ligne et mois attendus']; }
+    if (($refus = phRefusCompte($shop, 'la suppression des frais')) !== null) { return $refus; }
+    $liste = phRelireMois($shop, $mois);
+    if ($liste === null) { http_response_code(502); return ['ok' => false, 'error' => 'TF Buddy ne rend pas les frais de ' . phMoisLib($mois) . ' : rien n’est supprimé. Relisez.']; }
+    $avant = phLigneDe($liste, $id);
+    if ($avant === null) { http_response_code(404); return ['ok' => false, 'relire' => true, 'error' => 'Ce frais n’est plus dans ' . phMoisLib($mois) . ' chez TF Buddy : relisez le mois.']; }
+    $w = tfaMagasin('DELETE', '/shops/costs/' . $id);
+    if ($w === null) { return phRefusCompte($shop, 'la suppression des frais') ?? tfaErreur(403, 'Connectez le compte TF Buddy du magasin.'); }
+    if ((int) $w['code'] === 0) { return phIncertain(); }
+    if (!tfaOk($w)) { return phEchecTfb($w, 'la suppression du frais'); }
+    // Une ligne d'« Ajouter un frais » supprimée ici ne s'annule plus d'ici.
+    try { ensureFraisAjout(); Db::exec('UPDATE panel_frais_ajout SET annule_le = ? WHERE shop_id = ? AND panel_id = ? AND annule_le IS NULL', [date('Y-m-d H:i:s'), (string) $shop, (string) $id]); }
+    catch (Throwable $e) { /* sans table : rien à marquer */ }
+    phOublierFrais($shop, [$mois]);
+    $m = 0.0;
+    foreach (PH_CLES_MONTANT as $c) { if (isset($avant[$c]) && is_numeric($avant[$c])) { $m = (float) $avant[$c]; break; } }
+    tfaJournal('frais', $shop, 'frais n° ' . $id . ' supprimé (' . phMoisLib($mois) . ', ' . number_format($m, 2, ',', ' ') . ' €)');
+    return ['ok' => true, 'id' => $id, 'mois' => [$mois], 'texte' => 'Frais supprimé dans TF Buddy.'];
+}
+
+/**
+ * POST /exploitation/frais/copier {shop, mois, remplace} — « Copier du mois précédent » : TF Buddy supprime les frais du
+ * mois puis recopie ceux du mois d'avant. `remplace` : le nombre de lignes du mois que l'écran a montrées (et que la
+ * confirmation a annoncées) ; si le mois a changé depuis, rien ne part (409, relire).
+ */
+function wr_exploitation_frais_copier(): array
+{
+    $b = body();
+    $shop = (int) ($b['shop'] ?? 0);
+    $mois = phMoisCorps($b['mois'] ?? null);
+    $remplace = $b['remplace'] ?? null;
+    if ($shop <= 0 || $mois === null || !is_int($remplace) || $remplace < 0) { http_response_code(400); return ['ok' => false, 'error' => 'magasin, mois et nombre de lignes lues attendus']; }
+    $prec = date('Y-m', strtotime($mois . '-01 -1 month'));
+    if (($refus = phRefusCompte($shop, 'la copie des frais')) !== null) { return $refus; }
+    $src = phRelireMois($shop, $prec);
+    $cible = phRelireMois($shop, $mois);
+    if ($src === null || $cible === null) { http_response_code(502); return ['ok' => false, 'error' => 'TF Buddy ne rend pas les frais de ' . phMoisLib($src === null ? $prec : $mois) . ' : rien n’est copié. Relisez.']; }
+    if ($src === []) { http_response_code(422); return ['ok' => false, 'error' => 'Rien à copier : aucun frais en ' . phMoisLib($prec) . '.']; }
+    if (count($cible) !== $remplace) { http_response_code(409); return ['ok' => false, 'relire' => true, 'error' => 'Les frais de ' . phMoisLib($mois) . ' ont changé depuis votre lecture : relisez avant de copier.']; }
+    $w = tfaMagasin('POST', '/shops/' . $shop . '/costs/copy', ['target_period' => $mois], 45);
+    if ($w === null) { return phRefusCompte($shop, 'la copie des frais') ?? tfaErreur(403, 'Connectez le compte TF Buddy du magasin.'); }
+    if ((int) $w['code'] === 0) { return phIncertain(); }
+    if (!tfaOk($w)) {
+        if (tfaNomErreur($w) === 'NO_COSTS_IN_PREVIOUS_MONTH') { http_response_code(422); return ['ok' => false, 'error' => 'Rien à copier : aucun frais en ' . phMoisLib($prec) . '.']; }
+        return phEchecTfb($w, 'la copie des frais');
+    }
+    // TF Buddy a supprimé les lignes du mois : celles d'« Ajouter un frais » ne s'annulent plus d'ici.
+    try { ensureFraisAjout(); Db::exec('UPDATE panel_frais_ajout SET annule_le = ? WHERE shop_id = ? AND mois = ? AND annule_le IS NULL', [date('Y-m-d H:i:s'), (string) $shop, $mois]); }
+    catch (Throwable $e) { /* sans table : rien à marquer */ }
+    phOublierFrais($shop, [$mois]);
+    $n = count($src);
+    tfaJournal('frais', $shop, $n . ' frais copiés de ' . $prec . ' vers ' . $mois . ' (' . $remplace . ' remplacés)');
+    return ['ok' => true, 'mois' => [$mois], 'copies' => $n, 'remplaces' => $remplace,
+        'texte' => $n . ' frais copié' . ($n > 1 ? 's' : '') . ' de ' . phMoisLib($prec) . ($remplace > 0 ? ' ; ' . $remplace . ' frais de ' . phMoisLib($mois) . ' remplacé' . ($remplace > 1 ? 's' : '') : '') . '.'];
 }

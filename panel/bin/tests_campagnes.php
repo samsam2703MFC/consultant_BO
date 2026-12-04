@@ -24,7 +24,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['jetonShop'] ?? 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -190,6 +190,24 @@ $GLOBALS['rep']['GET ' . $C] = $ok200(['campaigns' => [$camp(11, null), $camp(12
 $l = get('/dashboard/campagnes/liste');
 $ids = array_column($l['campagnes'] ?? [], 'id');
 verifie('liste : réseau et magasin, pas l’autre boutique', $l['ok'] && !in_array(13, $ids, true) && count($ids) === 3 && array_sum($l['parStatut']) === 3);
+
+echo "\nLe compte d’un autre magasin (04/12/2026, audit de reprise F, E17)\n";
+$GLOBALS['jetonShop'] = 5;
+foreach (['liste' => [], 'fiche' => ['id' => '14']] as $o => $q) {
+    $r = get('/dashboard/campagnes/' . $o, $q);
+    verifie("lecture « $o » avec le jeton du magasin 5 : refusée, rien n’est lu", !empty($r['refus']) && str_contains($r['error'], 'autre magasin') && http_response_code() === 403 && $GLOBALS['envois'] === []);
+}
+foreach (['enregistrer' => $base, 'analyse' => ['brief' => ['type_code' => 'fetes']], 'image' => ['id' => 14, 'image' => $img]] as $o => $b) {
+    $r = post('/dashboard/campagnes/' . $o, $b);
+    verifie("écriture « $o » avec le jeton du magasin 5 : refusée avant l’appel", !empty($r['refus']) && http_response_code() === 403 && $GLOBALS['envois'] === []);
+}
+$GLOBALS['rep']['COCKPIT /shops/3/marketing-materials'] = [200, ['data' => [['id' => 2, 'title' => 'B']]]];
+$s = get('/dashboard/supports');
+verifie('supports avec le jeton du magasin 5 : lus avec le compte du cockpit, jamais avec ce jeton', $s['ok'] && $s['compte'] === 'cockpit' && !in_array('magasin', array_column($GLOBALS['envois'], 0), true));
+$GLOBALS['jetonShop'] = 3;
+$GLOBALS['rep']['POST ' . $C] = [0, null];
+$w = post('/dashboard/campagnes/enregistrer', $base);
+verifie('enregistrer sans réponse : « issue incertaine, relisez », une seule fois', !$w['ok'] && !empty($w['incertain']) && str_contains($w['error'], 'issue incertaine') && count(array_filter($GLOBALS['envois'], static fn ($e) => $e[1] === 'POST')) === 1);
 
 echo "\nLes routes\n";
 verifie('hors du module : null', cpgRoute('GET', '/dashboard/boutique/reglages') === null);

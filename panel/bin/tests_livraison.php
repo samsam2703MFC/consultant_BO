@@ -41,9 +41,16 @@ $GLOBALS['corpsTest'] = [];
 function setting(string $k, mixed $d = null): mixed { return $d; }
 function body(): array { return $GLOBALS['corpsTest']; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void {}
+// Le compte TF Buddy du magasin (tfb_magasin.php) : absent par défaut ; posé, son jeton dit son magasin. Les appels passent
+// toujours par la doublure du consultant (tfbmAppel rend null), pour voir ce qui est envoyé.
+$GLOBALS['jetonTest'] = null; $GLOBALS['shopJeton'] = 3;
+function tfbmJeton(): ?string { return $GLOBALS['jetonTest']; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => $GLOBALS['shopJeton']]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array { return null; }
 
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/livraison.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin : le compte du magasin, et le bon (écritures nouvelles du 04/12/2026)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -363,6 +370,119 @@ verifie('une commande dans une tournée : le site de son bureau', ($r['site'] ??
 tf();
 $r = livAffecter(3, 7003, 0, JOUR);
 verifie('retirée de sa tournée : route 0, site 0, sans relire', ecrit('delivery-assignments')[0][1] === ['id_order' => 7003, 'route_id' => 0, 'site_id' => 0, 'date' => JOUR]);
+
+echo "La reprise du 04/12/2026 (audit A)\n";
+// Bloquant 3 / erreur 3 : plusieurs créneaux par jour.
+[$h, $e] = pclTourneeHoraires([
+    ['weekday' => 1, 'start_time' => '17:00', 'end_time' => '18:00', 'cutoff_time' => '14:00'],
+    ['id' => 102, 'weekday' => 1, 'start_time' => '11:30', 'end_time' => '12:30', 'cutoff_time' => '10:00'],
+    ['weekday' => 4, 'start_time' => '12:00', 'end_time' => '13:00', 'cutoff_time' => '16:00']], [1, 4]);
+verifie('deux créneaux le lundi : gardés tous deux, triés par début, le numéro du créneau passe', $e === null && count($h) === 3 && $h[0]['start_time'] === '11:30' && $h[0]['id'] === 102 && $h[1]['start_time'] === '17:00' && !isset($h[1]['id']) && $h[2]['weekday'] === 4, json_encode([$h, $e]));
+verifie('deux créneaux qui se chevauchent : refusés', str_contains((string) pclTourneeHoraires([['weekday' => 2, 'start_time' => '12:00', 'end_time' => '13:00', 'cutoff_time' => '10:00'], ['weekday' => 2, 'start_time' => '12:30', 'end_time' => '14:00', 'cutoff_time' => '10:00']], [2])[1], 'chevauchent'));
+verifie('le même numéro deux fois : le second part sans numéro', !isset(pclTourneeHoraires([['id' => 7, 'weekday' => 2, 'start_time' => '08:00', 'end_time' => '09:00', 'cutoff_time' => '07:00'], ['id' => 7, 'weekday' => 2, 'start_time' => '10:00', 'end_time' => '11:00', 'cutoff_time' => '07:00']], [2])[0][1]['id']));
+$hubH = hub()['schedules']; $hubH[] = ['id' => 104, 'version' => 5, 'id_shop' => 3, 'route_id' => 1, 'weekday' => 1, 'start_time' => '17:00', 'end_time' => '18:00', 'cutoff_time' => '14:00'];
+[$save, $del] = livHorairesPlan($hubH, $h, 1);
+verifie('les créneaux du lundi : chacun le sien par son numéro, l’autre reprend le créneau libre du même jour', array_map(static fn ($x) => [$x['weekday'], $x['start_time'], $x['id'] ?? null], $save) === [[1, '11:30', 102], [1, '17:00', 104], [4, '12:00', 101]], json_encode($save));
+verifie('aucun numéro envoyé à TF Buddy en double ; le reste s’efface', array_column($del, 'id') === [103] && count(array_unique(array_filter(array_column($save, 'id')))) === 3);
+[$save, $del] = livHorairesPlan($hubH, [['weekday' => 1, 'start_time' => '11:00', 'end_time' => '12:00', 'cutoff_time' => '10:00', 'cutoff_days_before' => 0, 'capacity' => null]], 1);
+verifie('un seul créneau le lundi au lieu de deux : le premier gardé, le second effacé', array_column($save, 'id') === [102] && array_column($del, 'id') === [101, 103, 104], json_encode([$save, $del]));
+// Erreur 2 : le coût au km à 4 décimales.
+verifie('le coût au km garde 4 décimales (0,345 reste 0,345 ; 0,12345 → 0,1235)', pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [1], 'cost_per_km' => '0,345'])[0]['cost_per_km'] === 0.345
+    && pclTourneeRoute(['name' => 'T', 'start_time' => '11:15', 'weekdays' => [1], 'cost_per_km' => '0.12345'])[0]['cost_per_km'] === 0.1235 && pclMontant('5,555') === 5.56);
+$ovK = ov(); $ovK['routes'][0]['cost_per_km'] = '0.345';
+verifie('« Modifier » ne change pas un coût au km à 3 décimales', livTourneeModifiee($ovK['routes'][0], ['driver' => 'Nadia'])[0]['cost_per_km'] === 0.345);
+// Erreur 4 : les codes postaux.
+verifie('les codes postaux : découpés comme au panel, un code d’un autre format gardé', pclCodesPostaux('6000;6041  L-1234,B-6000 x 6000') === '6000, 6041, L-1234, B-6000', pclCodesPostaux('6000;6041  L-1234,B-6000 x 6000'));
+$ovP = ov(); $ovP['routes'][0]['postcodes'] = '6000 ; L-1234';
+verifie('« Modifier » sans toucher aux codes : gardés tels quels ; changés, découpés', livTourneeModifiee($ovP['routes'][0], ['postcodes' => '6000 ; L-1234'])[0]['postcodes'] === '6000 ; L-1234'
+    && livTourneeModifiee($ovP['routes'][0], ['postcodes' => '6000 ; L-1234 ; 6041'])[0]['postcodes'] === '6000, L-1234, 6041');
+// Erreur 5 : l'ordre optimisé.
+verifie('l’ordre optimisé : une permutation complète, sinon rien', pclTourneeOrdre([['client_index' => 2], ['client_index' => '0'], ['client_index' => 1]], 3) === [2, 0, 1]
+    && pclTourneeOrdre([['client_index' => 0], ['client_index' => 0]], 2) === null && pclTourneeOrdre([['client_index' => 0]], 2) === null && pclTourneeOrdre([['client_index' => 3], ['client_index' => 0]], 2) === null && pclTourneeOrdre(null, 1) === null);
+// Gênant 10 : la raison d'une fermeture (l'assistant : le nom du genre si elle est vide).
+verifie('l’assistant : une fermeture sans raison prend le nom de son genre', pclTourneeFermetures([['date' => '2026-12-25', 'kind' => 'holiday']])[0][0]['reason'] === 'Jour férié');
+// Gênant 4 : les arrêts.
+$R1 = ov()['routes'][0];
+[$p, $e] = livArretsOrdonnes($R1, ov()['sites'], [5, 6], [6, 5]);
+verifie('réordonner : les mêmes arrêts dans le nouvel ordre, la tournée avec sa version', $e === null && array_column($p['sites'], 'id') === [6, 5] && $p['route']['version'] === 3 && $p['retires'] === [] && $p['ajoutes'] === [], json_encode([$p, $e]));
+[$p, $e] = livArretsOrdonnes($R1, ov()['sites'], [5, 6], [5, 10, 6]);
+verifie('ajouter un site existant à une position', $e === null && array_column($p['sites'], 'id') === [5, 10, 6] && $p['ajoutes'] === [10] && !isset($p['sites'][1]['move_from_route_id']));
+[$p, $e] = livArretsOrdonnes($R1, ov()['sites'], [5, 6], [6]);
+verifie('retirer un arrêt de cette tournée seulement', $e === null && array_column($p['sites'], 'id') === [6] && $p['retires'] === [5]);
+verifie('les arrêts ont changé dans TF Buddy : rien, la page se relit', str_contains((string) livArretsOrdonnes($R1, ov()['sites'], [6, 5], [5, 6])[1], 'relit'));
+verifie('un site inconnu, un doublon, rien de changé : refusés', livArretsOrdonnes($R1, ov()['sites'], [5, 6], [5, 6, 77])[0] === null && livArretsOrdonnes($R1, ov()['sites'], [5, 6], [5, 6, 6])[0] === null
+    && livArretsOrdonnes($R1, ov()['sites'], [5, 6], [5, 6])[0] === null);
+verifie('une tournée inactive : pas d’ajout', livArretsOrdonnes(ov()['routes'][2], ov()['sites'], [], [10])[0] === null);
+// Gênant 9 : le client et le bureau d'un site existant.
+$S9 = ov()['sites'][2]; $S5 = ov()['sites'][0];
+[$c, $e, $ch] = livSiteModifie($S9, ['name' => 'Techni-Sol', 'address' => 'x'], ['client' => 800, 'bureau' => 45], [800, 803], [40, 45]);
+verifie('un site sans bureau : son bureau se pose, son client change', $e === null && $c['id_client'] === 800 && $c['office_id'] === 45 && $ch === ['client' => true, 'bureau' => true], json_encode([$c, $e]));
+[$c, $e, $ch] = livSiteModifie($S5, ['name' => 'L', 'address' => 'x'], ['bureau' => 0]);
+verifie('un site qui a son bureau : il le garde (jamais effacé), rien d’autre ne change', $e === null && $c['office_id'] === 40 && $c['id_client'] === null && $ch === ['client' => false, 'bureau' => false]);
+verifie('changer le bureau d’un site : refusé', str_contains((string) livSiteModifie($S5, [], ['bureau' => 45])[1], 'ne se change pas'));
+verifie('un client d’ailleurs, un bureau d’ailleurs : refusés', livSiteModifie($S9, [], ['client' => 999], [800, 803])[1] !== null && livSiteModifie($S9, [], ['bureau' => 99], null, [40, 45])[1] !== null);
+verifie('enlever le client : null', livSiteModifie($S9, [], ['client' => 0])[0]['id_client'] === null);
+$Sx = []; foreach (livAssembler(ov(), hub(), 3, JOUR)['sites'] as $s) { $Sx[$s['id']] = $s; }
+verifie('un site : son client, son bureau propre', $Sx[9]['client'] === 803 && $Sx[5]['bureauPropre'] === 40 && $Sx[6]['bureauPropre'] === null);
+
+echo "La reprise du 04/12/2026 : les écritures\n";
+tf(); $GLOBALS['jetonTest'] = 'j'; $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'tournee' => 1, 'avant' => [5, 6], 'ordre' => [6, 10, 5]];
+$r = wr_livraison('arrets');
+$w = ecrit('delivery-routes/wizard');
+verifie('les arrêts : un seul wizard, la tournée et ses arrêts dans le nouvel ordre', ($r['ok'] ?? false) && count($w) === 1 && array_column($w[0][1]['sites'], 'id') === [6, 10, 5] && $w[0][1]['route']['id'] === 1, json_encode([$r, PanelApi::$envois]));
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'tournee' => 1, 'avant' => [6, 5], 'ordre' => [5, 6]];
+$r = wr_livraison('arrets');
+verifie('les arrêts lus ne sont plus ceux de TF Buddy : 409, relire, rien envoyé', http_response_code() === 409 && ($r['relire'] ?? false) && ecrit('delivery-routes/wizard') === []);
+tf(); PanelApi::$rep['POST /panel/shops/3/franchise/delivery-routes/wizard'] = [0, null];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'tournee' => 1, 'avant' => [5, 6], 'ordre' => [6, 5]];
+$r = wr_livraison('arrets');
+verifie('sans réponse : issue incertaine, dite, jamais rejouée', ($r['incertain'] ?? false) && str_contains((string) ($r['error'] ?? ''), 'incertaine') && count(ecrit('delivery-routes/wizard')) === 1, json_encode($r));
+$GLOBALS['jetonTest'] = null;
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'tournee' => 1, 'avant' => [5, 6], 'ordre' => [6, 5]];
+$r = wr_livraison('arrets');
+verifie('sans le compte du magasin : refusé avant tout appel', ($r['refus'] ?? false) && PanelApi::$envois === []);
+$GLOBALS['jetonTest'] = 'j'; $GLOBALS['shopJeton'] = 4;
+tf(); $r = wr_livraison('arrets');
+verifie('le compte d’un autre magasin : refusé avant tout appel', ($r['refus'] ?? false) && str_contains($r['texte'], 'autre magasin') && PanelApi::$envois === []);
+$GLOBALS['shopJeton'] = 3;
+
+$ovI = ov(); $ovI['sites'] = array_values(array_filter($ovI['sites'], static fn ($x) => $x['id'] !== 6));
+tf(); PanelApi::$rep['GET /panel/shops/3/franchise/delivery-routes?date=' . JOUR] = [200, $ovI];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 1, 'tournee' => ['name' => 'Midi', 'start_time' => '11:15', 'weekdays' => [1]]];
+$r = wr_livraison('tournee');
+verifie('« Modifier » avec un arrêt illisible : rien n’est envoyé (wizard effacerait l’arrêt), la page se relit', ($r['relire'] ?? false) && ecrit('delivery-routes/wizard') === [] && str_contains((string) $r['error'], '« Midi »'), json_encode($r));
+tf(); PanelApi::$rep['GET /panel/shops/3/franchise/delivery-routes?date=' . JOUR] = [200, $ovI];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => 1, 'date' => JOUR];
+$r = wr_livraison('itineraire');
+verifie('l’itinéraire avec un arrêt illisible : pas calculé, dit', ($r['ok'] ?? true) === false && ecrit('delivery-routes/preview') === [] && str_contains((string) $r['motif'], 'ne se lit pas'));
+
+$ovO = ov(); $ovO['routes'][0]['site_ids'] = [5, 6, 10];
+tf(); PanelApi::$rep['GET /panel/shops/3/franchise/delivery-routes?date=' . JOUR] = [200, $ovO];
+PanelApi::$rep['POST /panel/shops/3/franchise/delivery-routes/preview'] = [200, ['data' => ['km' => 9.5, 'optimized' => true, 'stops' => [['id' => 10, 'client_index' => 2], ['id' => 5, 'client_index' => 0], ['id' => 6, 'client_index' => 1]]]]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'tournee' => 1, 'date' => JOUR, 'optimiser' => true];
+$r = wr_livraison('itineraire');
+verifie('« Optimiser l’ordre » : preview optimize=1, l’ordre proposé en sites, rien d’enregistré', ($r['ok'] ?? false) && ecrit('delivery-routes/preview')[0][1]['optimize'] === 1 && $r['ordre'] === [10, 5, 6] && $r['avant'] === [5, 6, 10]
+    && $r['itineraire']['optimise'] === true && $r['itineraire']['arrets'][0]['index'] === 2 && ecrit('delivery-routes/wizard') === [], json_encode($r));
+
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => '2026-12-24', 'tournee' => 1, 'type' => 'holiday', 'raison' => ' '];
+$r = wr_livraison('fermeture');
+verifie('une fermeture sans raison : refusée, rien envoyé', str_contains((string) ($r['error'] ?? ''), 'raison') && PanelApi::$envois === []);
+
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 9, 'nom' => 'Techni-Sol', 'adresse' => 'rue de l’Industrie 22', 'client' => 800, 'bureau' => 45];
+$r = wr_livraison('site');
+$sv = ecrit('delivery-sites/save')[0][1] ?? [];
+verifie('un site existant : son client et son bureau, vérifiés dans TF Buddy', ($r['ok'] ?? false) && $sv['id_client'] === 800 && $sv['office_id'] === 45 && $sv['version'] === 4, json_encode([$r, $sv]));
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 9, 'nom' => 'Techni-Sol', 'adresse' => 'rue de l’Industrie 22', 'client' => 4242];
+$r = wr_livraison('site');
+verifie('un client qui n’est pas du magasin : refusé, rien envoyé', isset($r['error']) && ecrit('delivery-sites/save') === []);
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 5, 'nom' => 'Lunchroom', 'adresse' => 'bd Tirou 45', 'bureau' => 41];
+$r = wr_livraison('site');
+verifie('changer le bureau d’un site : refusé, rien envoyé', str_contains((string) ($r['error'] ?? ''), 'ne se change pas') && ecrit('delivery-sites/save') === []);
+$GLOBALS['jetonTest'] = null;
+tf(); $GLOBALS['corpsTest'] = ['shop' => 3, 'date' => JOUR, 'id' => 9, 'nom' => 'Techni-Sol', 'adresse' => 'rue de l’Industrie 22', 'client' => 800];
+$r = wr_livraison('site');
+verifie('changer le client sans le compte du magasin : refusé', ($r['refus'] ?? false) && ecrit('delivery-sites/save') === []);
+verifie('la route des arrêts existe', livRoute('POST', '/dashboard/livraison/arrets') !== null);
 
 echo "La lecture des quatre pages\n";
 tf(); $_GET = ['shop' => '3', 'date' => JOUR];
