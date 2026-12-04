@@ -42,19 +42,6 @@ class ComplaintController extends BaseController
         $this->view('/client/complaint/overview', $data);
     }
 
-    public function pendingOverview()
-    {
-        $data['pending_products'] = $this->complaintService->getPendingProducts();
-        $this->view('/client/complaint/pending_products', $data);
-    }
-
-    public function pendingShipmentOverview()
-    {
-        $data['pending_complaints'] = $this->complaintService->getPendingShipment();
-
-        $this->view('/client/complaint/pending_shipment', $data);
-    }
-
     public function realisation($id)
     {
         $data['pending_product_info'] = $this->complaintService->getById($id);
@@ -66,7 +53,7 @@ class ComplaintController extends BaseController
             }, default: false);
 
             if ($success) {
-                header('Location: ' . ROOT . '/client-complaints/pending-products');
+                header('Location: ' . ROOT . '/client-complaints/to-ship');
                 exit;
             }
         }
