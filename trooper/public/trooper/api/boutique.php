@@ -2,7 +2,7 @@
 // Le community manager des boutiques (04/12/2026, src/boutiques.php) : l'entrée de SERVEUR À SERVEUR, appelée par le
 // module Social pour la boutique connectée à son espace. Pas de session : le jeton de service des portails (en-tête
 // X-Service-Token, erp_cles « erp_jeton_service »), sinon 401. Chaque demande porte le client et la boutique.
-//   POST {op: etat, client, boutique {id, nom, ville}, semaine {posts, quota, aTraiter, enRetard, note}, frais?}
+//   POST {op: etat, client, boutique {id, nom, ville}, semaine {posts, quota, aTraiter, enRetard, note, programmes}, frais?}
 //   POST {op: proposer, client, boutique, semaine, demande {genre: proposer|message|autre, jours, idee, message, jour,
 //         propositions, nouvelle}, contexte {regles, modeles, catalogue, prevus, recents}}
 //   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage

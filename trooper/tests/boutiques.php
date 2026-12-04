@@ -83,6 +83,8 @@ ok('le budget du mois montré : 100 €, rien de dépensé, la voix ouverte', ($
     && !isset($j['budget']['coef']) && !isset($j['budget']['reel_budget']) && ($j['voix'] ?? false) === true, json_encode($j['budget'] ?? null));
 [, $jh] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => ['id' => '4', 'nom' => 'Halle', 'ville' => 'Halle'], 'semaine' => ['posts' => 3, 'quota' => 3]]);
 ok('Halle (3 posts sur 3, rien à traiter) : H1, enthousiaste', ($jh['humeur']['n'] ?? 0) === 1 && str_contains((string) ($jh['phrase'] ?? ''), 'Belle semaine'), json_encode($jh['humeur'] ?? $jh, JSON_UNESCAPED_UNICODE));
+[, $jp] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine + ['programmes' => 2]]);
+ok('les posts déjà programmés de la semaine, dits à part (le bilan ne compte que les publiés)', str_contains((string) ($jp['phrase'] ?? ''), 'Zéro post sur 3 cette semaine à Corbais (2 programmés)'), (string) ($jp['phrase'] ?? ''));
 [, $ji] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => ['id' => '99', 'nom' => 'Inconnue'], 'semaine' => []]);
 ok('une boutique absente du bilan : neutre (H3), dit comme tel', ($ji['humeur']['n'] ?? 0) === 3 && ($ji['humeur']['mesure'] ?? true) === false);
 

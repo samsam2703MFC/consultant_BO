@@ -128,7 +128,9 @@ function tr_btq_portrait(string $fichier): string {
 /** Ce que la boutique a fait de sa semaine, en mots (pour sa phrase d'accueil et pour Claude). */
 function tr_btq_semaine_mots(array $s): string {
     $posts = (int) ($s['posts'] ?? 0); $quota = (int) ($s['quota'] ?? 0);
-    $l = [($posts === 0 ? 'zéro post' : $posts . ' post' . ($posts > 1 ? 's' : '')) . ($quota > 0 ? " sur $quota" : '') . ' cette semaine'];
+    $prog = (int) ($s['programmes'] ?? 0);
+    $l = [($posts === 0 ? 'zéro post' : $posts . ' post' . ($posts > 1 ? 's' : '')) . ($quota > 0 ? " sur $quota" : '') . ' publiés sur 7 jours'
+        . ($prog > 0 ? " ($prog programmé" . ($prog > 1 ? 's' : '') . ' cette semaine)' : '')];
     if (($a = (int) ($s['aTraiter'] ?? 0)) > 0) $l[] = $a . ' commentaire' . ($a > 1 ? 's' : '') . ' ou avis à traiter';
     if (($r = (int) ($s['enRetard'] ?? 0)) > 0) $l[] = $r . ' réponse' . ($r > 1 ? 's' : '') . ' en retard';
     if (is_numeric($s['note'] ?? null)) $l[] = 'note Google ' . number_format((float) $s['note'], 1, ',', '');
@@ -140,7 +142,10 @@ function tr_btq_accueil(int $h, string $ville, array $s): string {
     $posts = (int) ($s['posts'] ?? 0); $quota = (int) ($s['quota'] ?? 0);
     $att = (int) ($s['aTraiter'] ?? 0) + (int) ($s['enRetard'] ?? 0);
     $ou = $ville !== '' ? " à $ville" : '';
-    $postsMots = ($posts === 0 ? 'Zéro post' : $posts . ' post' . ($posts > 1 ? 's' : '')) . ($quota > 0 ? " sur $quota" : '') . " cette semaine$ou";
+    // Le bilan compte les posts PUBLIÉS : ceux que la boutique a déjà programmés sont dits à part.
+    $prog = (int) ($s['programmes'] ?? 0);
+    $postsMots = ($posts === 0 ? 'Zéro post' : $posts . ' post' . ($posts > 1 ? 's' : '')) . ($quota > 0 ? " sur $quota" : '') . " cette semaine$ou"
+        . ($prog > 0 ? " ($prog programmé" . ($prog > 1 ? 's' : '') . ')' : '');
     $attMots = $att > 0 ? ', et ' . $att . ($att > 1 ? ' messages qui attendent' : ' message qui attend') : '';
     return match ($h) {
         1 => "Belle semaine$ou : $posts post" . ($posts > 1 ? 's' : '') . ($quota > 0 ? " sur $quota" : '') . ". On garde le rythme ? Dis-moi combien de posts et quels jours.",
