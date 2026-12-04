@@ -151,5 +151,15 @@ ok('les phrases gardées (btq.*) ne vont pas à la page des réglages', !array_f
 $liste = tr_btq_budgets_du_mois();
 ok('le back office voit chaque boutique du mois, coût réel et montré', count($liste) >= 1 && ($liste[0]['boutique'] ?? '') === '2' && isset($liste[0]['reel_depense'], $liste[0]['coef']), json_encode($liste));
 
+// Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la
+// lecture des clés (erpCle, shared/src/erp_cles.php) doit être chargée par tr_social_jeton lui-même (en ligne le
+// 04/12/2026, elle ne l'était pas : jeton vide, 401 au module Social). Processus à part, jeton jamais affiché.
+$env = array_diff_key(getenv(), ['TROOPER_CONFIG' => 1, 'PROJET_CONFIG' => 1, 'TROOPER_SOCIAL_JETON' => 1]);
+$code = 'define("TR_SANS_GARDE", true); require ' . var_export(dirname(__DIR__) . '/src/tout.php', true) . ';'
+    . ' if (!tr_cockpit()) { echo "hors cockpit"; exit; } tr_social_jeton(); echo function_exists("erpCle") ? "chargée" : "absente";';
+$p = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tubes, null, $env);
+$sortie = trim((string) stream_get_contents($tubes[1])); fclose($tubes[1]); fclose($tubes[2]); proc_close($p);
+ok('cockpit : le jeton de service se lit sans session (erp_cles chargé)', $sortie === 'chargée', $sortie);
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

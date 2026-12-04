@@ -19,7 +19,9 @@ function tr_social_url(): string {
 
 /** Le jeton de service des portails (erp_cles), jamais montré ni à Claude ni à la page. */
 function tr_social_jeton(): string {
-    if (tr_cockpit()) { try { return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
+    // tr_config() charge erp_cles.php : l'entrée de serveur à serveur (api/boutique.php, TR_SANS_GARDE) lit le jeton
+    // avant tout accès à la base, donc avant que rien d'autre ne l'ait chargé (04/12/2026).
+    if (tr_cockpit()) { try { tr_config(); return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
     return trim((string) getenv('TROOPER_SOCIAL_JETON'));
 }
 
