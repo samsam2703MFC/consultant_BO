@@ -140,6 +140,34 @@ const ECRANS = {
       + '<div class="prop"><span class="phrase">« In november gingen er ' + nl(N.total) + ' croissants over de toonbank: gemiddeld ' + nl(N.moy) + ' per dag, met een record van ' + nl(N.max) + ' op ' + N.maxJourNl + '. »</span><span class="lien">Utiliser</span></div>'
       + '<div class="prop"><span class="phrase gris">ou une phrase par chiffre, ou seulement le chiffre sur le visuel</span><span class="lien">Autres phrases</span></div></div>'
   })(), '« In november gingen er ' + nl(novembre().total) + ' croissants over de toonbank: gemiddeld ' + nl(novembre().moy) + ' per dag, met een record van ' + nl(novembre().max) + ' op ' + novembre().maxJourNl + '. »'),
+
+  // ---- Le chiffre sur le visuel (Sam, 04/12/2026 : « ça doit sûrement se mettre visuellement comme le design system des
+  // posts le permet »). Les images de rendus/ sont dessinées par les vrais moteurs : VisuelPost (le visuel des posts
+  // franchisés) et Montages.bilan (les gabarits chiffrés du §14), avec les chiffres de novembre de Halle. ----
+  '6-visuel': () => '<div class="esp">' + rail(false, 'Créer un post') + '<main class="corps">'
+    + '<div><div class="legende-v">Maquette · le chiffre sur le visuel</div><h1>Créer un post</h1></div>'
+    + '<div class="card etapes">' + ['Modèle', 'Produit & offre', 'Texte & lien', 'Visuel', 'Date & publication'].map((t, i) => '<span class="etape ' + (i < 3 ? 'fait' : i === 3 ? 'cur' : '') + '"><span class="rond">' + (i < 3 ? '✓' : i + 1) + '</span>' + t + '</span>' + (i < 4 ? '<span class="trait' + (i < 3 ? ' fait' : '') + '"></span>' : '')).join('') + '</div>'
+    + '<div class="pub" style="grid-template-columns:minmax(0,1fr) 420px"><div class="gauche">'
+    + '<div class="card sec"><div class="sec-t">Le chiffre de votre post <span class="gris">choisi à l’étape Texte & lien</span><span class="sp"></span><span class="lien" style="text-transform:none;letter-spacing:0">Modifier</span></div>'
+    + '<div class="resume"><span><span class="fort">1.793</span> croissants</span><span class="gris">novembre 2026</span><span>moyenne <b style="font-weight:700">60</b> par jour</span><span>record <b style="font-weight:700">131</b>, dimanche 22/11</span></div></div>'
+    + '<div class="card sec outil"><div class="sec-t" style="color:var(--accent)">Mettre le chiffre sur le visuel</div>'
+    + '<div class="sec-t">Les gabarits chiffre du design system <span class="gris">le chiffre est l’image</span></div><div class="vign">'
+    + [['g-grand', 'Grand chiffre', 'Noir · le chiffre en Vank Abricot, ce qu’il compte dessous, la source en bas', true],
+      ['g-question', 'Question et chiffre', 'Abricot · un duel : « Croissant of chocoladekoek? », l’écart en Ruby', false],
+      ['g-classement', 'Classement', 'Ruby · le top 3 du rayon, avec les produits détourés', false]].map(([k, n, d, on]) => '<div class="vg' + (on ? ' on' : '') + '"><img src="rendus/' + k + '.jpg"><span class="n">' + n + '</span><span class="d">' + d + '</span></div>').join('') + '</div>'
+    + '<div class="sec-t" style="margin-top:6px">Dans le visuel du modèle <span class="gris">la photo reste, le chiffre prend les textes</span></div><div class="vign">'
+    + [['v-epure', 'Épuré', 'titre « 1.793 croissants », phrase « gemiddeld 60 per dag », le record dans l’encadré de l’offre'],
+      ['v-ruby', 'Ruby', 'les mêmes places, sur le fond Ruby'],
+      ['v-plein', 'Plein cadre', 'sur la photo de la boutique']].map(([k, n, d]) => '<div class="vg"><img src="rendus/' + k + '.jpg"><span class="n">' + n + '</span><span class="d">' + d + '</span></div>').join('') + '</div>'
+    + '<div class="pied">Les gabarits ne sont proposés qu’avec un chiffre qui leur va : « Question et chiffre » demande un écart entre deux produits, « Classement » un top 3. Le réseau choisit, modèle par modèle, lesquels le franchisé peut prendre.</div></div>'
+    + '</div><div class="card apercu"><div class="sec-t">Aperçu · charte du réseau</div><img class="grand" src="rendus/g-grand.jpg">'
+    + '<div class="gris">Le texte du post : « In november gingen er 1.793 croissants over de toonbank: gemiddeld 60 per dag. » + le texte du modèle</div></div></div>'
+    + '</main></div>',
+
+  '7-planche': () => '<div class="planche6"><h3>Gabarits chiffre du design system (Montages.bilan, une image)</h3>'
+    + [['g-grand', 'Grand chiffre'], ['g-question', 'Question et chiffre'], ['g-classement', 'Classement']].map(([k, n]) => '<div class="vg"><img src="rendus/' + k + '.jpg"><span class="n">' + n + '</span></div>').join('')
+    + '<h3>Le visuel des posts franchisés (VisuelPost), le chiffre dans ses textes</h3>'
+    + [['v-epure', 'Épuré'], ['v-ruby', 'Ruby'], ['v-plein', 'Plein cadre']].map(([k, n]) => '<div class="vg"><img src="rendus/' + k + '.jpg"><span class="n">' + n + '</span></div>').join('') + '</div>',
 }
 
 ;(async () => {
@@ -150,7 +178,7 @@ const ECRANS = {
     fs.writeFileSync(path.join(ICI, nom + '.html'), '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="maquette.css"><body>' + ECRANS[nom]() + '</body>')
     await p.goto('file://' + path.join(ICI, nom + '.html'), { waitUntil: 'networkidle' })
     await p.evaluate(() => document.fonts.ready)
-    const el = nom === '1-avant-apres' ? p.locator('.planche') : p.locator('body')
+    const el = nom === '1-avant-apres' ? p.locator('.planche') : nom === '7-planche' ? p.locator('.planche6') : p.locator('body')
     await el.screenshot({ path: path.join(ICI, nom + '.png') })
     console.log(nom + '.png')
   }

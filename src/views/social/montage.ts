@@ -917,7 +917,8 @@ export async function bilan(o: EntreeMontage, scale?: number) {
     const p: Planche = { ctx, k, photos: imgs, traits: Object.fromEntries(TRAITS_BILAN.map((t, j) => [t, traits[j]])), logo }
     const n = diapos.length
     const dessin = DESSINS[d.gabarit] || DESSINS['photo-titre']
-    dessin(p, d, `${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`)
+    // Une image seule (un post, pas un carrousel) n'a pas de compteur « 01 / 01 ».
+    dessin(p, d, n > 1 ? `${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}` : '')
     return exportCanvas(cv, k < 1)
   })
   return { slices, size: { w: Math.round(W * k), h: Math.round(H * k) } }
