@@ -957,6 +957,24 @@ fin SANS produit partent — sinon `422 CATALOGUE_PAGES_NOT_EMPTY` (une ligne pa
 écrit. Le document rend `pageCount` pages : `cover`, `brand` (`slot: page2`), les pages intérieures,
 `brand` (`slot: penultimate`), `back` — les quatre de la marque `locked: true`.
 
+**Description sous les photos (04/12/2026, v1.31 — remplace la forme de la v1.30 ci-dessous).** Client : « dans le Marketing, affiche les ingrédients en
+attendant » (maquettes D1-D6). Les champs de description de TFBuddy (`information_1`, `information_2`) sont vides
+partout ; seuls les ingrédients du webshop (`webshop.ingredients`, lus avec `include=webshop` en `lang_code` fr et nl)
+sont remplis. Une seule fonction choisit la source (`Support/ProductDescription::pick`) : la fiche produit du Cockpit
+d'abord — `information_1` = FR, `information_2` = NL (décision du 04/12/2026) —, sinon les ingrédients de la langue ;
+jamais le français en NL, aucune concaténation. Courte = le texte coupé au nombre de lignes de la mise en page, longue =
+le même texte en entier. Nettoyage : préfixe « Ingrédients: » / « Ingrediënten: »
+retiré, espaces doubles et point final en double ramenés à un, texte vide quand il ne redit que le nom et le poids
+(sans accents ni casse), coupé au mot à 1000 caractères. `catalogue-products` rend `description {fr, nl}` ; le
+document rend `products[].description` dans la langue de la version (null : rien — jamais de français en NL) et
+`desc` (le réglage résolu) sur chaque page de produits. Réglage `pages[].desc` `{on, lines, linesBig, size, color,
+font}` en listes fermées (422 hors liste) ; absent = celui de la mise en page, activé : un catalogue d'avant les
+imprime d'office. Rendu (aperçu, PDF, dashboard franchisé) coupé au mot avec « … », même hauteur sur une rangée ;
+l'aperçu seul signale « pas de description ». Le bon de commande imprime sous le nom la description longue de sa
+langue (`products[].descriptionLong` du document, même quand la page l'éteint) ; l'alerte `PRODUCT_NO_DESCRIPTION` de la
+v1.30 est calculée sur la même description. Écart résiduel : aucun nouveau
+(routes existantes, champs ajoutés).
+
 **Nombre de pages calculé (02/12/2026, v1.28).** Client : « le catalogue doit s'adapter au nombre de pages des
 catégories cochées (par paire, car c'est comme ça que ça s'imprime) ». Par défaut (`pageCountFixed` faux), le nombre
 se calcule à chaque `PUT` qui change `products`, `pages`, `shopIds` ou `gammeBlocks`, et à la création
@@ -1208,7 +1226,7 @@ catégorie ». Une feuille A4 (une seconde si le contenu dépasse, en-tête rép
 | GET | `…/shops/{shopId}/catalogues/{id}/order-form?lang=` · `…/brand-catalogues/{id}/order-form?lang=` | le bon de sa version ; une autre boutique : 404 |
 | GET | `/api/v1/public/marketing/catalogue-prints/{token}/order-form?lang=` | le bon d'un lien d'impression (page `catalogue/?t=…&bon=fr,nl[&mode=printer]`) |
 
-**La description des fiches du webshop** (v1.30, 04/12/2026, Sam : « réadapter le fichier catalogue avec les nouvelles infos, et les bons de commande, sur les champs information_1 et information_2 ») : lue dans TF Buddy avec le produit (`information_1` = français, `information_2` = néerlandais, en texte simple ; vide : null), rendue par `catalogue-products` (`description`, `descriptionNl`), au document (`description` dans la langue de la version, imprimée sous le nom dans les vignettes et en pleine page, pas dans la liste ; alerte `PRODUCT_NO_DESCRIPTION` quand une partie seulement des produits en a une) et au bon (`items[].description`, en petit sous le nom). Jamais le français dans un imprimé néerlandais.
+**La description des fiches du webshop** (v1.30, 04/12/2026, Sam : « réadapter le fichier catalogue avec les nouvelles infos, et les bons de commande, sur les champs information_1 et information_2 ») : lue dans TF Buddy avec le produit (`information_1` = français, `information_2` = néerlandais, en texte simple ; vide : null), rendue par `catalogue-products` (`description`, `descriptionNl` — remplacés en v1.31 par `description {fr, nl}`, et les ingrédients de la langue à défaut), au document (`description` dans la langue de la version, imprimée sous le nom dans les vignettes et en pleine page, pas dans la liste ; alerte `PRODUCT_NO_DESCRIPTION` quand une partie seulement des produits en a une) et au bon (`items[].description`, en petit sous le nom). Jamais le français dans un imprimé néerlandais.
 
 **Le bon de commande en lecture directe** (v1.28, 03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : toutes les routes du bon ci-dessus (le bon d'une version, de la marque ou de la boutique, le bon de la boutique, son aperçu, son enregistrement, la page publique) lisent TF Buddy à chaque appel (`CatalogueService::direct`). La lecture gardée (`mar_catalogue_cache`) n'y sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP : TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`). La lecture faite est rangée quand même : Mon catalogue et les écrans du Marketing gardent leur lecture de 15 / 30 min.
 

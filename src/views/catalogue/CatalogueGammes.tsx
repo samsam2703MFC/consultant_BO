@@ -20,6 +20,7 @@ import type {
 import { useAsync } from '../../lib/useAsync'
 import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, isPresentation } from './CataloguePages'
 import { LayoutIcon } from './CatalogueIcons'
+import { DescriptionBlock } from './DescriptionBlock'
 import { MediaPicker } from './MediaPicker'
 import { useReorder } from './useReorder'
 import type { Reorder } from './useReorder'
@@ -1103,6 +1104,9 @@ function CategoriesEditor(
   const cats = categoriesOf(cat.pages, blocks, sec)
   const group = catsGroup(sec)
   const idxOfSection = cat.pages.map((_, i) => i).filter((i) => (isPresentation(cat.pages[i].layout) ? cat.pages[i].gamme === sec : sectionOf(cat.pages[i], blocks) === sec))
+  // La description sous les photos (v1.30, D6) : réglée catégorie par catégorie, sous la liste.
+  const [descCat, setDescCat] = useState<string>('')
+  const descOf = cats.find((x) => String(x.c) === descCat) ?? cats[0]
 
   /** Refait les pages d'une catégorie de la gamme : sa mise en page, au moins `nPages` pages, gabarit et en-tête. */
   function relay(c: number | null, wanted: { layout?: CatalogueLayout; nPages?: number; template?: CatalogueTemplate; header?: CatalogueHeader }) {
@@ -1176,6 +1180,23 @@ function CategoriesEditor(
           )
         })}
       </div>
+      {descOf ? (
+        <div className="gp-desc">
+          {cats.length > 1 ? (
+            <label className="gp-desc__cat">
+              <span>Description · catégorie</span>
+              <select className="gp-sel" value={String(descOf.c)} onChange={(e) => setDescCat(e.target.value)}>
+                {cats.map((x) => (
+                  <option key={String(x.c)} value={String(x.c)}>
+                    {p.catName(x.c)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <DescriptionBlock key={String(descOf.c)} pages={cat.pages} idx={descOf.idx} docPages={doc?.pages ?? []} busy={busy} onChange={(next) => p.change({ pages: toSend(next) })} />
+        </div>
+      ) : null}
       <div className="gp-strip">
         <div className="gp-lab">
           La gamme dans le catalogue <span className="wz-grow" /> <small>{range(idxOfSection)}</small>
