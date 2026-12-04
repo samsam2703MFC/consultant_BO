@@ -37,6 +37,9 @@ puis `-apres`, prises au banc.
 - L'Analyse produits gardait pour toujours une journée finie : au magasin 3, le 03/12, 3 137,30 € contre 2 938,16 €
   chez TF Buddy. Une période finie ne se garde plus qu'une fois lue au moins 7 jours après sa fin ; avant, elle se
   relit au plus toutes les heures.
+- La même règle vaut pour les ventes gardées du panel et du N-1 (`shared/src/ventes_garde.php`, `ventesGardeValable` :
+  `pvMois`, `pvE`, `pvCa`, `vsP`, `vsA`, `vsPro`). Les lignes de tickets (`pvL`) restent gravées : une correction est un
+  document à part, le ticket garde ses lignes.
 - Le CSV du mois a maintenant 120 s pour arriver, au lieu de 30.
 - Jour : la TVA et le net viennent du résumé du CSV du jour, au centime du PDF officiel (15 cas sur 15).
 - Mois : l'écran ne donne plus que le brut, et renvoie au PDF du mois pour la TVA et le net.
@@ -69,6 +72,8 @@ puis `-apres`, prises au banc.
 
 Les sections « Différent » et « Confort » de chaque rapport. Elles passent par une maquette avant/après avant d'être
 codées.
+
+Le même défaut de cache reste dans `panel/src/stats_ventes.php` (`svGraveValide`, cache `svH`) : pas encore corrigé.
 
 À vérifier après la mise en ligne :
 - **Achats, variation des tarifs (fournisseur 700, magasin 3)** : si TF Buddy ne garde que la taille actuelle du colis

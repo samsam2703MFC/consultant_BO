@@ -13,6 +13,12 @@ declare(strict_types=1);
  * lecture, un jour sans ticket pro compté zéro (lu) et un jour absent de la copie compté manquant, le relevé du
  * panel qui prime depuis SV_DEBUT, le mois clos gravé seulement quand la copie le couvre, et `pro` posé sur
  * chaque mois et sur son N-1.
+ *
+ * Et la durée de vie des ventes gardées (audit fonctionnel du 04/12/2026, part 1, bloquant 1 ; ventesGardeValable,
+ * shared/src/ventes_garde.php) : une période finie ne se garde pour de bon que lue 7 jours après sa fin, avant au plus
+ * une heure ; une entrée gravée trop tôt ou sans heure se relit une fois, puis se garde — pour les mois du panel (vsP),
+ * les pièces (vsA), la copie de caisse (vsPro), les jours par vendeuse (pvE), les KPIs du mois (pvCa) et le mois par
+ * vendeuse (pvMois). Ici le panel répond ce que `PanelApi::$reponses` lui fait dire, et chaque appel est compté.
  */
 
 // --- doublures : pas de base, pas de réseau ------------------------------------------------
@@ -53,10 +59,24 @@ function nombreOuNull(array $x, array $cles): ?float { foreach ($cles as $c) { i
 final class PanelApi
 {
     public static int $appels = 0;
+    /** @var string[] les chemins demandés, dans l'ordre */
+    public static array $lus = [];
+    /** @var array<string,mixed> chemin → réponse ; un chemin absent : le panel ne répond pas */
+    public static array $reponses = [];
     public static function configured(): bool { return true; }
-    public static function get(string $p): mixed { self::$appels++; return null; }
-    public static function getParallele(array $chemins, int $n = 6): array { self::$appels += count($chemins); return []; }
+    public static function get(string $p): mixed { self::$appels++; self::$lus[] = $p; return self::$reponses[$p] ?? null; }
+    public static function getParallele(array $chemins, int $n = 6): array
+    {
+        $o = [];
+        foreach ($chemins as $k => $p) { self::$appels++; self::$lus[] = $p; $o[$k] = self::$reponses[$p] ?? null; }
+        return $o;
+    }
 }
+// Ce que panelVentesMois demande au module Ventes du consultant (consultant/src/ventes.php), en doublure.
+const VENTE_CRENEAU_BASCULE = 13;
+function venteBornes(string $m): array { $t = strtotime($m . '-01'); return [date('Y-m-01 00:00:00', $t), date('Y-m-01 00:00:00', strtotime('+1 month', $t))]; }
+function venteEmployes(): array { return [12 => ['nom' => 'Lina V.', 'shop' => '4']]; }
+function journalAdd(string $a, string $k, ?string $p, string $m): void {}
 
 require __DIR__ . '/../../panel/src/stats_ventes.php';
 require __DIR__ . '/../../shared/src/panel_ventes.php';
@@ -156,6 +176,140 @@ verifie('son N-1 porte le pro de ses jours', $mR !== null && $mR['n1'] !== null 
 $cur = $M[date('Y-m')] ?? null;
 verifie('le mois en cours : tous ses jours lus', $cur !== null && $cur['enCours'] && $cur['pro']['joursLus'] === $cur['jours'], json_encode($cur['pro'] ?? null));
 verifie('la source du B2B est dite', str_contains((string) ($r['sourcePro'] ?? ''), 'TVA valide'));
+
+echo "Les ventes gardées : 7 jours après la fin, sinon une heure (audit du 04/12/2026, bloquant 1)\n";
+$t = static fn (string $q): int => (int) strtotime($q);
+$maint = $t('2026-12-04 12:00:00');
+verifie('finie il y a 2 jours (02/12), lue hier : relue', !ventesGardeValable($t('2026-12-03 10:00:00'), '2026-12-02', VENTES_RELUE, $maint));
+verifie('finie il y a 10 jours (24/11), lue 8 jours après sa fin : gardée pour de bon', ventesGardeValable($t('2026-12-03 00:00:00'), '2026-11-24', VENTES_RELUE, $maint)
+    && ventesGardeValable($t('2026-12-03 00:00:00'), '2026-11-24', VENTES_RELUE, $t('2027-12-04 12:00:00')));
+verifie('gravée le lendemain de sa fin (format d’avant la règle) : relue', !ventesGardeValable($t('2026-11-25 08:00:00'), '2026-11-24', VENTES_RELUE, $maint));
+verifie('pas sûre mais lue il y a moins d’une heure : gardée', ventesGardeValable($t('2026-12-04 11:30:00'), '2026-12-02', VENTES_RELUE, $maint));
+verifie('sans heure, ou une heure illisible (format ancien) : relue, sans erreur', !ventesGardeValable(null, '2025-01-31', VENTES_RELUE, $maint) && !ventesGardeValable('hier', '2025-01-31', VENTES_RELUE, $maint));
+verifie('le jour en cours : dix minutes si l’appelant le dit', ventesGardeValable($t('2026-12-04 11:55:00'), '2026-12-04', 600, $maint) && !ventesGardeValable($t('2026-12-04 11:45:00'), '2026-12-04', 600, $maint));
+verifie('un mois : les 7 jours comptent depuis son dernier jour', !ventesGardeValable($t('2026-12-07 23:00:00'), '2026-11-30', VENTES_RELUE, $maint + 10 * 86400)
+    && ventesGardeValable($t('2026-12-08 00:00:00'), '2026-11-30', VENTES_RELUE, $maint + 10 * 86400));
+
+// Des dates relatives à aujourd'hui : le module lit l'horloge.
+$J = static fn (int $n): string => date('Y-m-d', strtotime('-' . $n . ' days'));
+$lendemain = static fn (string $fin, string $h = '10:00:00'): int => (int) strtotime(date('Y-m-d', strtotime($fin . ' +1 day')) . ' ' . $h);
+$m3 = date('Y-m', strtotime(date('Y-m-01') . ' -3 months')); $fin3 = date('Y-m-t', strtotime($m3 . '-01'));
+$m2 = date('Y-m', strtotime(date('Y-m-01') . ' -2 months')); $fin2 = date('Y-m-t', strtotime($m2 . '-01'));
+$appels = static function (callable $f): array { PanelApi::$lus = []; $r = $f(); return [$r, PanelApi::$lus]; };
+
+echo "  vsP — les mois du panel (margin-heatmap)\n";
+$GLOBALS['reglages'] = []; $GLOBALS['graves'] = [];
+$hm = static fn (string $ym): string => '/consultant/shops/4/margin-heatmap?' . http_build_query(['from' => $ym . '-01', 'to' => min(date('Y-m-t', strtotime($ym . '-01')), date('Y-m-d'))]);
+PanelApi::$reponses = [$hm($m3) => ['days' => [['date' => $m3 . '-05', 'ca' => 2938.16, 'tickets' => 147, 'has_data' => true]]],
+    $hm($m2) => ['days' => [['date' => $m2 . '-05', 'ca' => 999.0, 'tickets' => 1, 'has_data' => true]]]];
+$GLOBALS['reglages']['vsP4:' . $m3] = ['quand' => $lendemain($fin3), 'j' => [$m3 . '-05' => ['ca' => 3137.30, 'tickets' => 150]]];
+$GLOBALS['reglages']['vsP4:' . $m2] = ['quand' => (int) strtotime($fin2 . ' +9 days'), 'j' => [$m2 . '-05' => ['ca' => 500.0, 'tickets' => 40]]];
+[$r, $lus] = $appels(static fn () => vsPanelJours(4, [[$m3 . '-01', $fin2]]));
+verifie('gravé le lendemain de sa fin : relu une fois, le chiffre de TF Buddy', in_array($hm($m3), $lus, true) && abs(($r[$m3 . '-05']['ca'] ?? 0) - 2938.16) < 0.001, json_encode($r[$m3 . '-05'] ?? null));
+verifie('lu 8 jours après sa fin : gardé, pas relu', !in_array($hm($m2), $lus, true) && abs(($r[$m2 . '-05']['ca'] ?? 0) - 500.0) < 0.001);
+verifie('gardé de nouveau, avec l’heure de cette lecture', (int) ($GLOBALS['reglages']['vsP4:' . $m3]['quand'] ?? 0) >= time() - 5);
+[$r, $lus] = $appels(static fn () => vsPanelJours(4, [[$m3 . '-01', $fin2]]));
+verifie('…puis gardé : plus aucun appel', $lus === [] && abs(($r[$m3 . '-05']['ca'] ?? 0) - 2938.16) < 0.001, json_encode($lus));
+if ((int) date('j') <= 7) {
+    // Le mois dernier vient de finir : relu au plus toutes les heures pendant 7 jours.
+    $m1 = date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
+    $GLOBALS['reglages']['vsP4:' . $m1] = ['quand' => time() - 7200, 'j' => []];
+    [$r, $lus] = $appels(static fn () => vsPanelJours(4, [[$m1 . '-01', date('Y-m-t', strtotime($m1 . '-01'))]]));
+    verifie('le mois fini il y a moins de 7 jours, lu il y a 2 h : relu', in_array($hm($m1), $lus, true));
+}
+// Lu 2 jours après sa fin, il y a longtemps : pas sûr, à relire.
+$GLOBALS['reglages']['vsP4:' . $m3] = ['quand' => (int) strtotime($fin3 . ' +3 days'), 'j' => [$m3 . '-05' => ['ca' => 1.0, 'tickets' => 1]]];
+PanelApi::$reponses[$hm($m3)] = null;
+[$r, $lus] = $appels(static fn () => vsPanelJours(4, [[$m3 . '-01', $fin3]]));
+verifie('relu, mais TF Buddy muet : rien, jamais l’ancienne lecture à sa place', in_array($hm($m3), $lus, true) && !isset($r[$m3 . '-05']));
+
+echo "  vsA — les pièces d’une fenêtre (sales-kpis)\n";
+$GLOBALS['reglages'] = [];
+$sk = static fn (string $d1, string $d2): string => '/consultant/shops/sales-kpis?' . http_build_query(['date_from' => $d1, 'date_to' => $d2]);
+$w2 = [$J(8), $J(2)]; $w10 = [$J(16), $J(10)]; $wV = [$m3 . '-01', $fin3];
+PanelApi::$reponses = [$sk(...$w2) => [['shop_id' => 4, 'products' => 222]], $sk(...$w10) => [['shop_id' => 4, 'products' => 999]], $sk(...$wV) => [['shop_id' => 4, 'products' => 333]]];
+$GLOBALS['reglages']['vsA:' . implode('|', $w2)] = ['quand' => (int) strtotime($J(1) . ' 10:00:00'), 'p' => ['4' => 200]];
+$GLOBALS['reglages']['vsA:' . implode('|', $w10)] = ['quand' => (int) strtotime($J(1) . ' 00:00:00'), 'p' => ['4' => 100]];
+$GLOBALS['reglages']['vsA:' . implode('|', $wV)] = ['4' => 300];   // le format d'avant : les pièces seules, sans heure
+[$A, $lus] = $appels(static fn () => vsArticles([$w2, $w10, $wV]));
+verifie('finie il y a 2 jours, lue hier : relue', in_array($sk(...$w2), $lus, true) && ($A[implode('|', $w2)]['4'] ?? null) === 222, json_encode($A));
+verifie('finie il y a 10 jours, lue 8 jours après sa fin : gardée', !in_array($sk(...$w10), $lus, true) && ($A[implode('|', $w10)]['4'] ?? null) === 100);
+verifie('ancienne entrée sans heure : relue une fois…', in_array($sk(...$wV), $lus, true) && ($A[implode('|', $wV)]['4'] ?? null) === 333
+    && ($GLOBALS['reglages']['vsA:' . implode('|', $wV)]['p']['4'] ?? null) === 333 && isset($GLOBALS['reglages']['vsA:' . implode('|', $wV)]['quand']));
+[$A, $lus] = $appels(static fn () => vsArticles([$wV]));
+verifie('…puis gardée', $lus === [] && ($A[implode('|', $wV)]['4'] ?? null) === 333);
+
+echo "  vsPro — la copie de caisse d’un mois\n";
+$GLOBALS['reglages'] = ['vpTva:' . $sid => $tva]; $GLOBALS['graves'] = [];
+$GLOBALS['copieAu'] = date('Y-m-d'); vsCopieAu(true);
+$GLOBALS['copie'] = $copieDe('2025-03-01', '2025-03-31', [[12, 80.0, 2]]);
+$GLOBALS['reglages']['vsPro' . $sid . ':2025-03'] = ['j' => ['2025-03-03' => ['c12' => [100.0, 2]]]];   // gravé sans heure
+$n0 = Db::$lecturesPro;
+$p = vsProJours($sid, ['2025-03-03']);
+verifie('gravé sans heure : relu une fois dans la copie', Db::$lecturesPro === $n0 + 1 && ($p['2025-03-03'] ?? null) === ['ca' => 80.0, 'clients' => 2], json_encode($p['2025-03-03'] ?? null));
+$p = vsProJours($sid, ['2025-03-03']);
+verifie('…puis gardé, avec l’heure de la lecture', Db::$lecturesPro === $n0 + 1 && (int) ($GLOBALS['reglages']['vsPro' . $sid . ':2025-03']['quand'] ?? 0) >= time() - 5);
+
+echo "  pvE — les ventes d’un jour par vendeuse\n";
+$GLOBALS['reglages'] = [];
+$em = static fn (string $j): string => '/shops/4/statistics/sales/employees/' . $j;
+foreach ([2, 10, 30] as $n) { PanelApi::$reponses[$em($J($n))] = [['display_name' => 'Lina V.', 'transactions_qty' => 12, 'total_receipt_value' => 150.0]]; }
+$GLOBALS['reglages']['pvE4:' . $J(2)] = ['quand' => (int) strtotime($J(1) . ' 10:00:00'), 'e' => [12 => ['t' => 10, 'ca' => 120.0]]];
+$GLOBALS['reglages']['pvE4:' . $J(10)] = ['quand' => (int) strtotime($J(1) . ' 00:00:00'), 'e' => [12 => ['t' => 9, 'ca' => 90.0]]];
+$GLOBALS['reglages']['pvE4:' . $J(30)] = ['quand' => $lendemain($J(30), '08:00:00'), 'e' => [12 => ['t' => 8, 'ca' => 80.0]]];
+$man = pvVentesJoursManquants(4, $J(30), $J(1));
+verifie('les jours à relire : le pas sûr et l’ancien, pas celui lu 8 jours après', in_array($J(2), $man, true) && in_array($J(30), $man, true) && !in_array($J(10), $man, true));
+[$e, $lus] = $appels(static fn () => pvVentesJour(4, $J(2)));
+verifie('fini il y a 2 jours, lu hier : relu', $lus === [$em($J(2))] && ($e[12] ?? null) === ['t' => 12, 'ca' => 150.0], json_encode($e));
+[$e, $lus] = $appels(static fn () => pvVentesJour(4, $J(10)));
+verifie('fini il y a 10 jours, lu 8 jours après : gardé', $lus === [] && ($e[12]['ca'] ?? null) === 90.0);
+[$e, $lus] = $appels(static fn () => pvVentesJour(4, $J(30)));
+[$e2, $lus2] = $appels(static fn () => pvVentesJour(4, $J(30)));
+verifie('gravé le lendemain : relu une fois, puis gardé', count($lus) === 1 && $lus2 === [] && (float) ($e2[12]['ca'] ?? 0) === 150.0, json_encode([$lus, $lus2, $e2]));
+$GLOBALS['reglages']['pvE4:' . date('Y-m-d')] = ['quand' => time() - 300, 'e' => [12 => ['t' => 1, 'ca' => 9.0]]];
+[$e, $lus] = $appels(static fn () => pvVentesJour(4, date('Y-m-d')));
+verifie('aujourd’hui, lu il y a 5 minutes : gardé (dix minutes, comme avant)', $lus === [] && ($e[12]['ca'] ?? null) === 9.0);
+$GLOBALS['reglages']['pvE4:' . $J(3)] = ['quand' => (int) strtotime($J(2) . ' 10:00:00'), 'e' => []];
+PanelApi::$reponses[$em($J(1))] = [];
+[$r, $lus] = $appels(static fn () => pvVentesJoursMoisson(1));
+verifie('le cron : le plus récent d’abord, dans le budget', ($lus[0] ?? '') === $em($J(1)) && $r['joursFaits'] === 1 && $r['joursRestants'] > 0, json_encode([$lus[0] ?? null, $r]));
+
+echo "  pvCa — les KPIs d’un mois\n";
+$GLOBALS['reglages'] = [];
+$kp = static fn (string $m): string => '/shops/4/statistics/sales/kpis?' . http_build_query(['date_from' => $m . '-01', 'date_to' => min(date('Y-m-t', strtotime($m . '-01')), date('Y-m-d'))]);
+PanelApi::$reponses = [$kp($m3) => ['ca' => 2938.16, 'tickets' => 147, 'avg_basket' => 19.99], $kp($m2) => ['ca' => 1.0, 'tickets' => 1]];
+$GLOBALS['reglages']['pvCa4:' . $m3] = ['quand' => $lendemain($fin3), 'ca' => 3137.30, 'tickets' => 150, 'panier' => 20.92];
+$GLOBALS['reglages']['pvCa4:' . $m2] = ['quand' => (int) strtotime($fin2 . ' +9 days'), 'ca' => 500.0, 'tickets' => 40, 'panier' => 12.5];
+[, $lus] = $appels(static fn () => pvKpisMoisLot([[4, $m3], [4, $m2]]));
+verifie('le lot : seul le mois gravé le lendemain part au panel', $lus === [$kp($m3)], json_encode($lus));
+[$k, $lus] = $appels(static fn () => pvKpisMois(4, $m3));
+verifie('…relu : 2 938,16 €, pas 3 137,30 €, puis gardé', $lus === [] && abs(($k['ca'] ?? 0) - 2938.16) < 0.001, json_encode([$k, $lus]));
+$GLOBALS['reglages']['pvCa4:' . $m3]['quand'] = $lendemain($fin3);
+[$k, $lus] = $appels(static fn () => pvKpisMois(4, $m3));
+verifie('pvKpisMois seul relit aussi le mois gravé trop tôt', $lus === [$kp($m3)] && abs(($k['ca'] ?? 0) - 2938.16) < 0.001);
+[$k, $lus] = $appels(static fn () => pvKpisMois(4, $m2));
+verifie('lu 9 jours après sa fin : gardé', $lus === [] && ($k['ca'] ?? null) === 500.0);
+
+echo "  pvMois — le mois par vendeuse\n";
+$GLOBALS['reglages'] = []; PanelApi::$reponses = [];
+$nJ = (int) date('t', strtotime($m3 . '-01'));
+for ($d = 1; $d <= $nJ; $d++) {
+    $j = sprintf('%s-%02d', $m3, $d);
+    PanelApi::$reponses['/shops/4/statistics/sales/employees/' . $j] = [['display_name' => 'Lina V.', 'transactions_qty' => 10, 'total_receipt_value' => 100.0]];
+    PanelApi::$reponses['/shops/4/statistics/sales/hourly-distribution/' . $j] = [['hour_from' => '09:00', 'income' => 100.0]];
+}
+$GLOBALS['reglages']['pvMois' . $m3] = ['quand' => $lendemain($fin3), 'd' => ['ventes' => [12 => ['tickets' => 1, 'ca' => 1.0, 'lignes' => null]], 'sans' => ['tickets' => 0, 'ca' => 0.0], 'caSeg' => [], 'source' => 'endpoints']];
+[$d, $lus] = $appels(static fn () => panelVentesMois($m3));
+verifie('gravé le lendemain de sa fin : relu une fois (deux appels par jour)', count($lus) === 2 * $nJ && abs(($d['ventes'][12]['ca'] ?? 0) - 100.0 * $nJ) < 0.001, json_encode([count($lus), $d['ventes'][12] ?? null]));
+[$d, $lus] = $appels(static fn () => panelVentesMois($m3));
+verifie('…puis gardé', $lus === [] && abs(($d['ventes'][12]['ca'] ?? 0) - 100.0 * $nJ) < 0.001);
+// La fusion des lignes moissonnées regrave le mois : elle garde l'heure de SA lecture, sans le rendre sûr.
+for ($d = 1; $d <= $nJ; $d++) { $GLOBALS['reglages']['pvL4:' . sprintf('%s-%02d', $m3, $d)] = ['e' => [12 => ['l' => 3, 't' => 1]]]; }
+$tot = pvLignesFusion($m3, ['ventes' => [12 => ['tickets' => 1, 'ca' => 1.0, 'lignes' => null]]], $lendemain($fin3));
+verifie('la fusion des lignes garde l’heure de la lecture', !empty($tot['lignesFait']) && ($GLOBALS['reglages']['pvMois' . $m3]['quand'] ?? null) === $lendemain($fin3));
+[$d, $lus] = $appels(static fn () => panelVentesMois($m3));
+verifie('…le mois fusionné mais lu trop tôt se relit quand même', count($lus) === 2 * $nJ && ($d['ventes'][12]['lignes'] ?? null) === 3 * $nJ);
+PanelApi::$reponses = [];
 
 echo "\n" . ($ko === 0 ? "OK" : "ÉCHEC") . " — $ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

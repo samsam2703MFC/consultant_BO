@@ -441,7 +441,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       (`ocRemiseLigne`, `ocCentimes`).
     - Rapports : TVA et net du Jour pris au résumé du CSV du jour ; le Mois montre le brut seul ; CSV à 120 s
       (`tfaBinaire($chemin, $timeout)`). Une période de ventes finie ne se garde pour de bon qu'une fois lue 7 jours
-      après sa fin (`apTrancheValable`).
+      après sa fin (`shared/src/ventes_garde.php`, `ventesGardeValable` : Analyse produits, `pvMois`, `pvE`, `pvCa`,
+      `vsP`, `vsA`, `vsPro` ; `pvL` reste gravé).
     - Liste des prix : toujours les catégories cochées (TF Buddy rend 404 sans elles) ; le prix entier avant les portions.
     - Factures : Peppol sans identifiant (TF Buddy cherche par la TVA) ; payée = `was_paid`, sinon non différée ou date
       de paiement (`facPayee`) ; HT/TVA de `vat_groups` ; montant d'une note = ce qu'elle retire (`facAvoirCredite`).
