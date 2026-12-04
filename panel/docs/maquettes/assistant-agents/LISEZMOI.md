@@ -5,23 +5,29 @@ magasin) ; on clique, il propose des to-do adaptés au franchisé. Fais un mock 
 
 **Rien n'est codé.** L'« après » est dessiné dans la vraie page par `capturer.cjs` (HTML et CSS injectés).
 
+**Tour 2** (04/12/2026, Sam, devant les vignettes et le clic dessous) : « c'est le remplacement des agents déjà sur place
+(coach, pierre…) » ; « je préfère [cette vue] mais il faut retravailler les vignettes ». Le tableau (B du tour 1) est écarté.
+
 | Avant | Après |
 |---|---|
-| `avant.png` : les quatre assistants (Mr. Pierre, Le Coach, Coach Vente, Le Professeur) et la question | `apres-a-vignettes.png` : **A**, les 12 agents en vignettes, au-dessus de « Poser une question » |
-| | `apres-a-clic.png` : A, un clic sur Contrôle qualité : ses trois choses à faire, chacune avec son bouton |
-| | `apres-b-tableau.png` : **B**, les mêmes 12 agents en tableau (une ligne par agent) |
-
-`apres-a-vignettes-page.png` et `apres-a-clic-page.png` : la page entière.
+| `avant.png` : les quatre assistants (Mr. Pierre, Le Coach, Coach Vente, Le Professeur) et la question | `vignettes-planche.png` : les trois dessins de vignettes, l'un sous l'autre |
+| | `apres-v1-arrivee.png`, `apres-v1-clic.png` : **V1**, une rangée de douze |
+| | `apres-v2-arrivee.png`, `apres-v2-clic.png` : **V2**, six par rangée, allégées |
+| | `apres-v3-arrivee.png`, `apres-v3-clic.png` : **V3**, couchées, quatre par rangée |
 
 ## Ce que montre la maquette
 
 - Les agents sont les 12 postes de Trooper (`TR_ROLES`, `trooper/src/caractere.php`), avec leurs portraits (5 humeurs par
-  poste, `trooper/public/trooper/metiers/`). Sous chaque nom : ce qu'il suit pour le magasin, son humeur (la couleur du texte
-  seule, pas de badge), et la phrase qui dit pourquoi.
-- Triés du moins content au plus content : ce qui demande une action est en haut à gauche.
-- Un clic ouvre, sous la grille, ce que l'agent propose de faire au magasin, dans l'ordre, avec le bouton qui mène à la bonne
-  page (Tâches, Contrôles…), « Lui poser une question » et « Ajouter à mes tâches ».
-- Les quatre assistants d'aujourd'hui restent dessous, sous « Poser une question ».
+  poste, `trooper/public/trooper/metiers/`). **Ils remplacent** la bande « Votre assistant » : Mr. Pierre, Le Coach, Coach
+  Vente et Le Professeur ne sont plus proposés.
+- Une vignette : le portrait (il porte l'humeur), le nom, une seule ligne en couleur (le chiffre qui explique l'humeur ;
+  rouge, or, gris, vert). Plus de mot d'humeur ni de fonction sur la vignette : ils sont dans le panneau du clic.
+- Triés du moins content au plus content.
+- À l'arrivée, aucun agent n'est choisi : la question va à l'agent concerné (les quatre questions d'aujourd'hui restent).
+- Un clic ouvre, sous les vignettes, ce que l'agent propose de faire au magasin, dans l'ordre, avec le bouton qui mène à la
+  bonne page, puis la question posée à lui et ses questions toutes prêtes.
+- V1 tient sur un écran, clic compris ; V2 garde les grands portraits mais le panneau du clic passe sous l'écran ; V3 est
+  entre les deux.
 
 ## Les chiffres : ce qui est lu, ce qui est estimé
 
@@ -46,12 +52,14 @@ Estimé par moi, à confirmer au code :
 
 ## À décider
 
-1. A (vignettes) ou B (tableau).
+1. Le dessin des vignettes : V1, V2 ou V3.
 2. Les cinq postes sans mesure par magasin : l'humeur du réseau en gris (comme dessiné), les cacher, ou leur donner d'abord
    une question par magasin.
 3. D'où viennent les « à faire » : des règles, sans Claude (les questions les plus basses du poste, immédiat et gratuit), ou
    rédigés par Claude à chaque clic (plus riches, quelques secondes, un coût par clic).
-4. « Ajouter à mes tâches » : à garder ou non (il faut dire où la tâche va).
+4. Ce que le remplacement emporte : le ton de l'assistant (Paramètres › Ton de l'assistant), les réglages des coachs au
+   cockpit (accents, objectifs 2026 du Coach Vente), le manuel du Professeur (au Formateur ?), les prix et bundles du Coach
+   Vente (au Spécialiste vente ?).
 
     php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8120 -t <site> <site>/router.php &
     node panel/docs/maquettes/assistant-agents/capturer.cjs
