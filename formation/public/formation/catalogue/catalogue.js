@@ -1292,9 +1292,9 @@
   function pas(d) {
     var V = vues(), k = vueDe(S.i) + d;
     if (k < 0 || k >= V.length) return;
-    S.i = V[k][0]; afficher(d);
+    S.i = V[k][0]; afficher(d); signalerOu();
   }
-  function allerA(i) { S.i = Math.max(0, Math.min(S.pages.length - 1, i)); afficher(0); }
+  function allerA(i) { S.i = Math.max(0, Math.min(S.pages.length - 1, i)); afficher(0); signalerOu(); }
 
   /* ── l'impression (PDF) ── */
   /**
@@ -1352,6 +1352,69 @@
       root.innerHTML = '<div class="ct-corps"><p class="ct-msg">' + esc(T('Lecture impossible : ', 'Lezen onmogelijk: ') + e.message) + '</p><p><a href="#/">← ' + T('Catalogue', 'Catalogus') + '</a></p></div>';
     });
   }
+
+  /* ── le Formateur de Trooper (04/12/2026, formateur.js) : où l'on est, pour qu'il le sache. Le feuilletage ne change pas
+     l'adresse en tournant les pages : le document lu est celui dont la page affichée est la plus proche après son début. ── */
+  function ouSuisJe() {
+    var r = route(), o = { vue: 'catalogue', langue: S.langue };
+    if (r.ecran === 'videos') {
+      o.vue = 'videos';
+      if (r.cle === 'v') o.video = decodeURIComponent(r.action || '');
+      else if (r.cle === 'c') o.rubrique = vColNom(r.action);
+      else if (r.cle) o.rubrique = vCat(decodeURIComponent(r.cle)).nom;
+      return o;
+    }
+    if (r.ecran !== 'm' || !S.manuel) return o;
+    o.vue = 'manuel'; o.manuel = S.manuel.cle; o.manuel_nom = L(S.manuel.titre);
+    if (S.pages && S.debuts) {
+      var vu = Math.max.apply(null, vues()[vueDe(S.i)] || [S.i]), meilleur = null;
+      Object.keys(S.debuts).forEach(function (id) { if (S.debuts[id] <= vu && (meilleur === null || S.debuts[id] > S.debuts[meilleur])) meilleur = id; });
+      var d = meilleur !== null && S.parId ? S.parId[meilleur] : null;
+      if (d) { o.doc = d.id; o.code = d.code || ''; o.titre = L(d.titre); }
+    }
+    return o;
+  }
+  window.CtCatalogue = { ou: ouSuisJe };
+  function signalerOu() {
+    try { document.dispatchEvent(new CustomEvent('ct:ou')); } catch (e) { /* vieux navigateur : le Formateur relit à l'ouverture */ }
+    if (window.TrFormateur) window.TrFormateur.actualiser();
+  }
+  /* Le Formateur (trooper/public/trooper/formateur/formateur.js, chargé par index.html) : il se montre dans la Médiathèque et
+     dans le Manuel opératoire (les pages validées) ; ce qu'il dit, page par page : la bulle fermée, l'accueil, trois
+     demandes [libellé, ce qui part]. Ses liens (#/m/…, #/videos/v/…) sont ceux du catalogue. */
+  var hoteFormateur = {
+    cle: 'ctFormateur',
+    ou: ouSuisJe,
+    ici: function () { var o = ouSuisJe(); return o.vue === 'videos' || (o.vue === 'manuel' && o.manuel === 'operatoire'); },
+    textes: function (p) {
+      var o = ouSuisJe();
+      if (o.vue === 'videos') return {
+        bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
+        accueil: T('Bonjour' + p + ' ! Dis-moi ce que tu veux apprendre, je te trouve la bonne vidéo. Comment puis-je t’aider ?',
+          'Hallo' + p + '! Zeg me wat je wilt leren, ik zoek de juiste video. Hoe kan ik je helpen?'),
+        // « Corriger un ticket » de la maquette : aucune vidéo ne le montre ; « faire les horaires » en a une (equipe-horaires).
+        sug: [[T('Faire les horaires', 'De uurroosters maken'), T('Comment faire les horaires de mon équipe ? Montre-moi la vidéo.', 'Hoe maak ik de uurroosters van mijn team? Toon me de video.')],
+          [T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : par quelles vidéos commencer ?', 'Ik ben nieuw: met welke video’s begin ik?')],
+          [T('Demander une vidéo', 'Een video vragen'), T('Je cherche une vidéo sur un geste précis.', 'Ik zoek een video over een bepaalde handeling.')]]
+      };
+      if (o.doc) return {
+        bulle: T('Bonjour ! Une question sur cet article ?', 'Hallo! Een vraag over dit artikel?'),
+        accueil: T('Bonjour' + p + ' ! Tu lis la page ' + (o.titre || 'ouverte') + '. Comment puis-je t’aider ?', 'Hallo' + p + '! Je leest de pagina ' + (o.titre || '') + '. Hoe kan ik je helpen?'),
+        sug: [[T('Résume-le en 3 points', 'Vat het samen in 3 punten'), T('Résume cet article en 3 points.', 'Vat dit artikel samen in 3 punten.')],
+          [T('Pose-moi 3 questions', 'Stel me 3 vragen'), T('Pose-moi 3 questions pour vérifier que j’ai compris cet article.', 'Stel me 3 vragen om te controleren of ik dit artikel begrepen heb.')],
+          [T('La vidéo du geste', 'De video van de handeling'), T('Y a-t-il une vidéo qui montre ce qu’explique cet article ?', 'Is er een video die toont wat dit artikel uitlegt?')]]
+      };
+      return {
+        bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
+        accueil: T('Bonjour' + p + ' ! Tu feuillettes le Manuel opératoire. Comment puis-je t’aider ?', 'Hallo' + p + '! Je bladert door het operationeel handboek. Hoe kan ik je helpen?'),
+        sug: [[T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : quels articles du Manuel lire d’abord ?', 'Ik ben nieuw: welke artikels lees ik eerst?')],
+          [T('Trouver un article', 'Een artikel zoeken'), T('Je cherche l’article qui explique un geste précis.', 'Ik zoek het artikel dat een bepaalde handeling uitlegt.')],
+          [T('Une vidéo', 'Een video'), T('Je préfère une vidéo : laquelle regarder ?', 'Ik heb liever een video: welke bekijk ik?')]]
+      };
+    }
+  };
+  if (window.TrFormateur) window.TrFormateur.monter(hoteFormateur); else (window.TrFormateurAttente = window.TrFormateurAttente || []).push(hoteFormateur);
+  window.addEventListener('hashchange', function () { setTimeout(function () { if (window.TrFormateur) window.TrFormateur.actualiser(); }, 30); });
 
   /* ── l'adresse ── */
   function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); return { ecran: h[0] || '', cle: h[1] || '', action: h[2] || '', id: h[3] ? decodeURIComponent(h[3]) : '' }; }
@@ -1415,6 +1478,7 @@
   var minuterie = null;
   window.addEventListener('resize', function () { clearTimeout(minuterie); minuterie = setTimeout(function () { if (S.pages) afficher(0); }, 150); });
   window.addEventListener('hashchange', aller);
+  window.addEventListener('hashchange', function () { setTimeout(signalerOu, 0); });
 
   /* ── au départ ── */
   Promise.all([

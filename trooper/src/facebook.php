@@ -19,7 +19,9 @@ function tr_social_url(): string {
 
 /** Le jeton de service des portails (erp_cles), jamais montré ni à Claude ni à la page. */
 function tr_social_jeton(): string {
-    if (tr_cockpit()) { try { return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
+    // tr_config() charge erp_cles.php : l'entrée de serveur à serveur (api/boutique.php, TR_SANS_GARDE) lit le jeton
+    // avant tout accès à la base, donc avant que rien d'autre ne l'ait chargé (04/12/2026).
+    if (tr_cockpit()) { try { tr_config(); return trim((string) erpCle('erp_jeton_service')); } catch (Throwable $e) { return ''; } }
     return trim((string) getenv('TROOPER_SOCIAL_JETON'));
 }
 
@@ -234,6 +236,61 @@ function tr_fb_publier(int $action): string {
 function tr_fb_quand(array $prog): string {
     $t = (int) strtotime($prog['date'] . ' ' . $prog['heure']);
     return 'le ' . ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][(int) date('w', $t)] . ' ' . date('d/m', $t) . ' à ' . date('H:i', $t);
+}
+
+// ----------------------------------------------------------------------------
+//  Les liens Instagram et Facebook qu'on partage à Troop (04/12/2026, Sam : « rajouter dans les attributs du community
+//  manager agent : Faudrait mettre une option de pouvoir lui partager des liens Instagram ou fb »). Un post à imiter, une
+//  idée, un concurrent : le module Social lit le lien (GET /integration/liens, oEmbed ou balises og) et l'analyse (sujet,
+//  ton, mise en page, idée). Troop s'en INSPIRE pour proposer un post à la manière de L'Atelier By, au design system :
+//  jamais une copie du texte, jamais la photo de l'autre compte (son adresse n'est pas rendue à Claude).
+// ----------------------------------------------------------------------------
+
+/** Les seuls hôtes admis, vérifiés ici avant tout appel au module Social. */
+const TR_LIENS_SOCIAUX_HOTES = ['instagram.com', 'www.instagram.com', 'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch', 'fb.com'];
+
+/** Un lien Instagram ou Facebook admis (adresse complète, https ajouté s'il manque), ou null. */
+function tr_lien_social_valide(string $url): ?string {
+    $u = trim($url);
+    if ($u === '' || mb_strlen($u) > 2000 || preg_match('/[\s\\\\]/u', $u)) return null;
+    if (!preg_match('~^[a-z][a-z0-9+.\-]*://~i', $u)) $u = 'https://' . ltrim($u, '/');   // « instagram.com/p/… » collé sans https
+    $p = parse_url($u);
+    if (!is_array($p) || !in_array(strtolower((string) ($p['scheme'] ?? '')), ['http', 'https'], true)) return null;
+    if (isset($p['user']) || isset($p['pass']) || isset($p['port'])) return null;
+    return in_array(strtolower((string) ($p['host'] ?? '')), TR_LIENS_SOCIAUX_HOTES, true) ? $u : null;
+}
+
+/** Lit un lien partagé par le module Social. Rend [texte pour Claude, erreur ?]. */
+function tr_lien_social_lire(string $url): array {
+    $u = tr_lien_social_valide($url);
+    if ($u === null) return ["Ce lien n'est ni Instagram ni Facebook. Je ne lis que ces adresses : " . implode(', ', TR_LIENS_SOCIAUX_HOTES)
+        . ". Demande le lien du post, du reel ou de la Page.", true];
+    [$code, $d] = tr_social('GET', '/integration/liens?url=' . rawurlencode($u));
+    $err = $d['error'] ?? ($d['erreur'] ?? '');
+    $err = trim((string) (is_array($err) ? ($err['message'] ?? '') : $err));   // un message, ou l'enveloppe { code, message } du standard d'API
+    if ($code === 422) return ['Le module Social refuse ce lien : ' . ($err !== '' ? $err : "ce n'est pas un lien Instagram ou Facebook"), true];
+    if ($code !== 200 || !is_array($d['lien'] ?? null))
+        return ['Lien illisible (module Social : HTTP ' . $code . ($err !== '' ? ', ' . tr_sans_secret($err) : '') . '). Demande au PDG le texte du post ou une capture.', true];
+    $l = $d['lien'];
+    $v = static fn(array $t, string $k, int $max = 300): string => mb_substr(trim((string) ($t[$k] ?? '')), 0, $max);
+    $reseau = ['instagram' => 'Instagram', 'facebook' => 'Facebook'][$v($l, 'reseau')] ?? 'Instagram ou Facebook';
+    $genre = ['post' => 'un post', 'reel' => 'un reel', 'page' => 'une Page', 'autre' => 'un contenu'][$v($l, 'genre')] ?? 'un contenu';
+    $out = ["Lien $reseau : $genre" . ($v($l, 'auteur') !== '' ? ' de ' . $v($l, 'auteur') : '') . ' (' . $u . ').'];
+    if ($v($l, 'lu') === 'rien') $out[] = "Le module Social n'a rien pu en lire (compte privé, contenu retiré ou connexion exigée) : demande au PDG le texte du post ou une capture.";
+    if ($v($l, 'titre') !== '') $out[] = 'Titre : ' . $v($l, 'titre');
+    if ($v($l, 'texte', 3000) !== '') $out[] = "Son texte (pour le comprendre, JAMAIS à recopier) :\n" . $v($l, 'texte', 3000);
+    if (trim((string) ($l['image'] ?? '')) !== '') $out[] = "Image : une photo de ce compte. Elle n'est pas à nous : jamais reprise ni retouchée, ni dans un visuel ni en image d'un post.";
+    $a = is_array($d['analyse'] ?? null) ? $d['analyse'] : null;
+    if ($a) {
+        $out[] = "Analyse du module Social :\n- Sujet : " . ($v($a, 'sujet', 600) ?: '?') . "\n- Ton : " . ($v($a, 'ton', 600) ?: '?')
+            . "\n- Mise en page : " . ($v($a, 'miseEnPage', 600) ?: '?') . "\n- Idée à reprendre : " . ($v($a, 'idee', 600) ?: '?');
+    } else {
+        $out[] = 'Pas d\'analyse du module Social' . (trim((string) ($d['erreur'] ?? '')) !== '' ? ' (' . tr_sans_secret(mb_substr(trim((string) $d['erreur']), 0, 300)) . ')' : '')
+            . ' : dégage toi-même le sujet, le ton et la mise en page de ce qui est lu.';
+    }
+    $out[] = "À faire : dis en une phrase le sujet, le ton et la mise en page ; puis, si on te le demande, propose un post à la manière de L'Atelier By, au design system "
+        . "(modele_visuel, essayer_visuel, preparer_post_facebook), avec nos produits et nos photos. Inspiration seulement : ni son texte, ni sa photo.";
+    return [tr_couper(tr_sans_secret(implode("\n", $out)), TR_SORTIE_MAX), false];
 }
 
 /** Le PDG a-t-il demandé de publier, en toutes lettres, dans sa dernière question ? (garde serveur de publier_post_facebook) */

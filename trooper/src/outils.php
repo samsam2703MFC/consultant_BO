@@ -64,10 +64,17 @@ function tr_o(string $nom, string $desc, array $props, array $requis = []): arra
         'input_schema' => ['type' => 'object', 'properties' => $props ?: new stdClass(), 'required' => $requis]];
 }
 
-/** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier. */
+/** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier, formateur (le catalogue des manuels). */
 function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
+    // Le Formateur du catalogue des manuels (src/formateur.php) : lire la Formation et chercher une vidéo, rien d'autre.
+    if ($role === 'formateur') return [
+        tr_o('formation_lire', "Lit la Formation de L'Atelier By par l'API du cockpit (GET) : /formation/sop/liste (tous les documents : id, code, type, titre, objectif) ; /formation/sop/fiche/<id> (un article, une SOP, un mémo, une fiche, une checklist, avec ses étapes) ; /formation/manuel ; /formation/referentiel ; /formation/procedure?id= ; /formation/recherche?q=<mots> (chercher dans tout le catalogue).",
+            ['chemin' => $s('chemin commençant par /formation/, ex. /formation/sop/fiche/art-dash-caisse'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
+        tr_o('videos_chercher', "Cherche dans la Médiathèque du catalogue (les vidéos d'utilisation du dashboard du magasin et les vidéos filmées) : rend les vidéos qui répondent aux mots, avec leur durée, leur résumé et leur adresse [titre](#/videos/v/<id>). Sans mots : les rubriques et les premières vidéos.",
+            ['q' => $s('les mots à chercher, ex. corriger un ticket')], []),
+    ];
     $lecture = [
         tr_o('chercher_memoire', "Cherche dans la mémoire de l'entreprise (idées, décisions, faits, procédures, personnes, risques, savoir-faire du PDG). À faire avant de répondre sur l'entreprise.",
             ['requete' => $s('mots à chercher'), 'genre' => ['type' => 'string', 'enum' => TR_GENRES_MEMOIRE]], ['requete']),
@@ -162,6 +169,9 @@ function tr_outils(string $role): array {
             // Les posts Facebook (29/11/2026, src/facebook.php) : par le module Social, au jeton de service des portails.
             tr_o('social_lire', "Lit le module Social & Ads du Marketing, en lecture (GET, jeton de service) : /state (posts, publicités, campagnes, formulaires, boutiques, réglages), /shops, /meta/calendriers?du=&au= (publications des Pages, 100 jours au plus), /meta/post-stats?id=&compte=, /commentaires, /messages, /google (avis), /pub/meilleurs, /pub/demandes, /repost, /bilan?periode=semaine|mois, /operations, /suivi/abonnes, /instagram/grille, /instagram/abonnes, /darkposts/commentaires, /meta/campagnes, /meta/portefeuille, /catalogue/offres, /kit, /mediatheque, /audit/api, /shops/api.",
                 ['chemin' => $s('chemin après /api/v1/social, ex. /bilan'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
+            // Les liens qu'on lui partage (04/12/2026, Sam : « pouvoir lui partager des liens Instagram ou fb ») : src/facebook.php.
+            tr_o('lire_lien_social', "Lit un lien Instagram ou Facebook qu'on te partage (un post, un reel, une Page ; hôtes admis : " . implode(', ', TR_LIENS_SOCIAUX_HOTES) . "), par le module Social : le réseau, le genre, l'auteur, le texte, et son analyse (sujet, ton, mise en page, idée). Pour s'en INSPIRER (« fais-en un comme ça »), le commenter, ou regarder ce que fait un concurrent. Ensuite, si on te le demande, propose un post à la manière de L'Atelier By, au design system (modele_visuel, essayer_visuel, preparer_post_facebook), avec NOS produits et NOS photos. Jamais de copie : ni son texte recopié, ni sa photo ou son image reprise (elles sont à l'autre compte). Un autre lien est refusé.",
+                ['url' => $s('le lien collé, tel quel (https://www.instagram.com/p/…, https://www.facebook.com/…, https://fb.watch/…)')], ['url']),
             tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles), lu à sa source (le module Social). À lire AVANT de composer un visuel : seul ce qu'il contient est admis.", []),
             tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. POUR LA PAGE D'UN MAGASIN, PARS D'UN MODÈLE DE « CRÉER UN POST » (ceux des franchisés, modeles_post) : modele + ses champs (produit du catalogue du magasin, remise / offre / prix_promo, du / au, phrase, photo) — le serveur écrit le texte du modèle et dessine son visuel, un par magasin, à son prix et dans sa langue, et applique ses règles (remise bornée, offres permises, durée, pas de lien libre) ; texte, texte_nl, visuel et image ne vont pas avec modele. essai: true d'abord : tu vois chaque visuel et chaque texte, rien n'est créé. Sans modèle, le visuel : PARS D'UN MODÈLE (modele_visuel), ESSAIE-le (essayer_visuel : tu vois le rendu, corrige) avant de le préparer ; en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme. LANGUE : chaque Page publie dans ses langues (les magasins flamands — Halle… — en néerlandais) : texte_nl pour eux, en bon néerlandais. PROGRAMMER : date et heure (« publie lundi à 19 h ») ; il part à l'heure dite une fois que le PDG a confirmé. Photos et dessins du site de la marque (atelierby.be : façades des magasins, produits — landing_lire r=all) admis dans le visuel ; adresse et téléphone du magasin : landing_lire.",
                 ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais : obligatoire pour une Page flamande (Halle…), en plus du français pour une Page bilingue'),
@@ -474,12 +484,14 @@ function tr_outil_statut(string $nom, $in): array {
         'essayer_visuel' => ['idee', 'Je regarde ce que ça donne'],
         'design_system_visuels' => ['lit-code', 'Je relis le design system'],
         'social_lire' => ['lit-code', 'Je lis le module Social'],
+        'lire_lien_social' => ['cherche', 'Je regarde le lien partagé'],
         'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
         'cockpit_lire' => ['cherche', 'Je regarde le cockpit : ' . ($d['chemin'] ?? '')],
         'photos_taches' => ['cherche', 'Je regarde les photos : ' . ($d['magasin'] ?? '')],
         'formation_lire' => ['lit-code', 'J\'ouvre la Formation : ' . ($d['chemin'] ?? '')],
+        'videos_chercher' => ['cherche', 'Je cherche dans la Médiathèque : ' . mb_substr((string) ($d['q'] ?? ''), 0, 40)],
         'formation_ecrire' => ['memorise', 'J\'écris dans la Formation : ' . ($d['pourquoi'] ?? ($d['chemin'] ?? ''))],
         'web_search' => ['cherche', 'Je cherche sur le web'],
         'web_fetch' => ['cherche', 'Je lis une page web'],
@@ -669,6 +681,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 [$code, $d] = tr_social('GET', $c . ($p ? '?' . http_build_query($p) : ''));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret((string) json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), TR_SORTIE_MAX), $code >= 400];
             }
+            case 'lire_lien_social':   // un lien Instagram ou Facebook partagé, vérifié avant l'appel (src/facebook.php)
+                return tr_lien_social_lire($txt('url'));
             case 'design_system_visuels':
                 return [tr_ds_texte(), false];
             case 'preparer_post_facebook':
@@ -705,10 +719,15 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     . ($jeton === '' ? ' Attention : aucun jeton SMSAPI réglé (Réglages de Troop → Clé API → SMSAPI) — dis-le au PDG.' : ''), false];
             }
             case 'formation_lire': {
+                // Hors du siège : le contenu des manuels seulement (src/formateur.php, TR_FORMATION_OUVERTE).
+                if (!tr_est_pdg() && !tr_formation_ouverte($txt('chemin'))) return ['Cette partie de la Formation reste au siège (examens, suivi des personnes, formation continue des boutiques).', true];
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];
-                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), array_map('strval', (array) ($in['parametres'] ?? [])));
+                $params = array_map('strval', (array) ($in['parametres'] ?? []));
+                [$code, $txt] = tr_cockpit_api('GET', $txt('chemin'), tr_est_pdg() ? $params : tr_formation_parametres($params));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret($txt), TR_SORTIE_MAX), $code >= 400];
             }
+            case 'videos_chercher':
+                return [tr_formateur_videos_chercher($txt('q')), false];
             case 'photos_taches':
                 if (!tr_cockpit()) return ['les photos des magasins se lisent depuis le cockpit (consultant_BO)', true];
                 return tr_photos_taches($in);

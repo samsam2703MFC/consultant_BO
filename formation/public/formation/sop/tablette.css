@@ -348,3 +348,21 @@ textarea.in{min-height:64px;resize:vertical;line-height:1.45}
 .tb-acces p{font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 10px}
 .tb-acces .erreur{margin:6px 0}
 .tb-moments.tb-sousman{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* ── Le Formateur de Trooper (04/12/2026, maquette formation/docs/maquettes/formateur-trooper/suite/, validée) ───────
+   Son dessin est celui de Trooper (../../trooper/formateur/formateur.css) ; ici, la place que la tablette lui fait.
+   trf-la sur <body> : il est là (Manuel opératoire) ; trf-ouvert : sa conversation est ouverte. Fermé, il se tient en
+   petit sous la liste (elle garde une marge en bas) ou dans la bande que la carte lui laisse au-dessus des gros boutons.
+   Ouvert : la carte de l'étape (ou la liste) se replie à gauche, la conversation tient sa hauteur à droite ; en portrait,
+   en bas, et la carte garde une marge de sa hauteur (--trf-bas, posée par tablette.js). */
+body.trf-la .tb-liste{padding-bottom:124px}
+body.trf-la .tb-zone{padding-bottom:116px}
+body:has(.zoom) .trf{display:none}
+@media (min-width:1000px){
+  body.trf-ouvert .tb-liste{padding-right:488px}
+  body.trf-ouvert .tb-zone{padding-right:488px;padding-bottom:16px}
+}
+@media (max-width:999px){
+  body.trf-ouvert .tb-liste{padding-bottom:calc(var(--trf-bas, 360px) + 16px)}
+  body.trf-ouvert .tb-zone{padding-bottom:var(--trf-bas, 360px)}
+}

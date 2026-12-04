@@ -89,6 +89,58 @@ if (str_starts_with($sys, 'RÉVISION DE POSTE')) {
         'champ_inconnu' => ['texte' => 'x', 'raison' => 'y']], 'lecons' => [['texte' => 'Toujours dire la période comparée.', 'raison' => 'manquait dans 3 réponses'], ['texte' => str_repeat('trop long ', 100), 'raison' => 'z']]], JSON_UNESCAPED_UNICODE));
     $fin('end_turn'); exit;
 }
+// Le Formateur du catalogue des manuels (04/12/2026, src/formateur.php) : il cherche une vidéo, lit le document ouvert
+// (la page vient du contexte), tente une route du siège (refusée par le serveur), puis répond en bulle + [[ecran]] + [[choix]].
+// Le document lu ici vient de formation/data/formation (en SQLite, formation_lire n'a pas de cockpit derrière lui).
+if (str_contains($sys, 'Tu es le Formateur')) {
+    $ctx = '';
+    foreach ($msgs as $m) if ($m['role'] === 'system') $ctx = is_string($m['content']) ? $m['content'] : json_encode($m['content'], JSON_UNESCAPED_UNICODE);
+    $q = mb_strtolower($texteUser);
+    $doc = function (string $id): ?array {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/formation/data/formation', FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) if (str_ends_with((string) $f, '.json') && ($j = json_decode((string) file_get_contents((string) $f), true)) && ($j['id'] ?? '') === $id) return $j;
+        return null;
+    };
+    if (!$finiParOutil) {
+        if (str_contains($q, 'examen')) { $outil('formation_lire', ['chemin' => '/formation/examens/banque']); $fin('tool_use'); exit; }
+        if (preg_match('/résume|explique|leg .*uit/u', $q) && preg_match('~formation_lire (/formation/sop/fiche/[\w.\-]+)~', $ctx, $mm)) { $outil('formation_lire', ['chemin' => $mm[1]]); $fin('tool_use'); exit; }
+        // Le lecteur des vidéos du dashboard : la vidéo ouverte, résumée depuis son registre, et ses vidéos d'onglet en liens.
+        if (preg_match('/résume/u', $q) && preg_match('~lecteur des vidéos du dashboard.*?\(id ([\w.\-]+),~u', $ctx, $mm)) {
+            $reg = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/panel/public/dashboard/videos/videos.json'), true)['videos'] ?? [];
+            $v = null; $sous = [];
+            foreach ($reg as $x) { if (($x['id'] ?? '') === $mm[1]) $v = $x; if (($x['parent'] ?? '') === $mm[1]) $sous[] = $x; }
+            $pts = array_map(fn($x) => '- ' . mb_strtoupper(mb_substr($x, 0, 1)) . mb_substr($x, 1) . '.', array_slice(array_values(array_filter(array_map('trim', preg_split('/\.\s+|,\s+(?:et\s+)?|\s:\s/u', rtrim((string) ($v['resume'] ?? ''), '.'))))), 0, 3));
+            $liens = array_map(fn($x) => '- [' . $x['titre'] . '](#/videos/v/' . $x['id'] . ')', array_slice($sous, 0, 2));
+            $texte('« ' . ($v['titre'] ?? 'Cette vidéo') . " » en bref.\n[[ecran]]\n" . implode("\n", $pts) . ($liens ? "\n\n**Pour aller plus loin**\n" . implode("\n", $liens) : '') . "\n[[choix: Pose-moi 3 questions | L'article du Manuel]]");
+            $fin('end_turn'); exit;
+        }
+        if (str_contains($q, 'horaires') || str_contains($q, 'vidéo')) { $outil('videos_chercher', ['q' => str_contains($q, 'horaires') ? 'horaires équipe' : $texteUser]); $fin('tool_use'); exit; }
+        $texte("Bonjour ! Je suis là pour le Manuel et les vidéos.\n[[choix: Par où commencer ? | Une vidéo]]"); $fin('end_turn'); exit;
+    }
+    $r = is_string($derTool['content'] ?? null) ? $derTool['content'] : json_encode($derTool['content'] ?? '', JSON_UNESCAPED_UNICODE);
+    if (str_contains($r, 'reste au siège')) { $texte("Ça, c'est le siège qui le sait : demande à ton consultant.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit; }
+    if (preg_match('~\[([^\]]+)\]\((#/videos/v/[^)\s]+)\)~u', $r, $v)) {
+        $texte("Oui ! La vidéo « {$v[1]} » te montre tout, pas à pas.\n[[ecran]]\n- [{$v[1]}]({$v[2]})\n- Regarde-la une fois, puis refais-le sur ton dashboard.\n[[choix: Pose-moi 3 questions | Une autre vidéo]]");
+        $fin('end_turn'); exit;
+    }
+    // La tablette (« partie N sur M ») : l'étape ouverte, expliquée dans la langue de la page.
+    if (preg_match('/explique|leg .*uit/u', $q) && preg_match('~/formation/sop/fiche/([\w.\-]+)~', $ctx, $mm) && ($j = $doc($mm[1])) && preg_match('/partie (\d+) sur/u', $ctx, $pn)) {
+        $l = str_contains($ctx, 'réponds en néerlandais') ? 'nl' : 'fr';
+        $E = []; foreach ($j['sections'] ?? [] as $s) foreach ($s['etapes'] ?? [] as $e) $E[] = $e;
+        $e = $E[(int) $pn[1] - 1] ?? $E[0];
+        $lignes = array_map(fn($x) => '- ' . trim($x), array_filter(explode("\n", (string) ($e['texte'][$l] ?? $e['texte']['fr'] ?? ''))));
+        $texte(($l === 'nl' ? "Deze stap in het kort: « {$e['titre'][$l]} »." : "Cette étape en bref : « {$e['titre'][$l]} ».") . "\n[[ecran]]\n" . implode("\n", $lignes)
+            . "\n\n[" . ($l === 'nl' ? 'Het artikel herlezen' : 'Relire l\'article') . "](#/m/operatoire/d/{$mm[1]})\n[[choix: " . ($l === 'nl' ? 'Stel me 3 vragen | Volgende stap' : 'Pose-moi 3 questions | L\'étape suivante') . "]]");
+        $fin('end_turn'); exit;
+    }
+    if (preg_match('~/formation/sop/fiche/([\w.\-]+)~', $ctx, $mm) && ($j = $doc($mm[1]))) {
+        $titre = $j['titre']['fr'] ?? $j['titre']; $pts = [];
+        foreach ($j['sections'] ?? [] as $s) { $pts[] = '- **' . ($s['titre']['fr'] ?? '') . '** : ' . ($s['etapes'][0]['titre']['fr'] ?? ''); if (count($pts) === 3) break; }
+        $texte("Voici l'essentiel de « $titre », en 3 points.\n[[ecran]]\n" . implode("\n", $pts) . "\n\n[Relire l'article](#/m/operatoire/d/{$mm[1]})\n[[choix: Pose-moi 3 questions | La vidéo du geste]]");
+        $fin('end_turn'); exit;
+    }
+    $texte("Je n'ai rien trouvé là-dessus dans le Manuel.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit;
+}
 // Le community manager des boutiques (src/boutiques.php) : une proposition par jour lu dans la demande, « (AAAA-MM-JJ) » ;
 // sa phrase redit l'humeur reçue (pour vérifier que le ton suit la jauge).
 if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {
