@@ -8,7 +8,7 @@
  *     D : la vue d'un Master (mstVueMaster de consultant/src/masters.php, ou vueMaster(D, id) ci-dessous côté cockpit)
  *     G : la carte (masters-carte.js), ou null tant qu'elle n'est pas lue */
 import { carteSvg, commune } from './masters-carte.js';
-import { CRIT, CLES, MESURE, paliersTxt, caseCrit, scoreTxt, scoreCls, annuelTxt, moisCourt, bonusInfo, conditionsBonus, jauge } from './masters-score.js';
+import { CRIT, CLES, MESURE, paliersTxt, caseCrit, scoreTxt, scoreCls, annuelTxt, moisCourt, bonusInfo, conditionsBonus, jauge, reprisTxt } from './masters-score.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (n, d) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/[  ]/g, ' ');
@@ -53,7 +53,7 @@ export function pageMaster(D, G){
   // La rémunération du mois, puis le bonus trimestriel.
   const remu = `<section class="card mz-tab"><h3>Rémunération · ${esc(moisNom(D.mois))} <small class="mu">${virg(X.taux)} % par mois</small></h3>
     <table><thead><tr><th>Magasin</th><th class="num">CA HT</th><th class="num">Score</th><th class="num">${R.mensuelSelonScoring ? 'Le mois (× score)' : 'Le mois'}</th></tr></thead>
-    <tbody>${mags.map(m => `<tr><td>${esc(m.court)}</td><td class="num">${eur(m.caHt)}</td><td class="num ${scoreCls(m.score, R)}">${scoreTxt(m.score)}${jauge(m.score, scoreCls(m.score, R), S)}</td><td class="num">${eur(m.mensuel)}${R.mensuelSelonScoring ? `<small class="mu"> sur ${eur(m.mensuelMax)}</small>` : ''}</td></tr>`).join('') || vide(4)}</tbody>
+    <tbody>${mags.map(m => `<tr><td>${esc(m.court)}</td><td class="num">${eur(m.caHt)}</td><td class="num ${scoreCls(m.score, R)}">${scoreTxt(m.score)}${jauge(m.score, scoreCls(m.score, R), S)}</td>${m.repris ? `<td class="num ko" title="${esc(reprisTxt(m, D.role) + ' : la redevance du mois revient au siège.')}">0 € <small>(repris par le siège)</small></td>` : `<td class="num">${eur(m.mensuel)}${R.mensuelSelonScoring ? `<small class="mu"> sur ${eur(m.mensuelMax)}</small>` : ''}</td>`}</tr>`).join('') || vide(4)}</tbody>
     <tfoot><tr><td>Total</td><td class="num">${eur(caHt)}</td><td></td><td class="num"><b>${eur(X.mensuel)}</b></td></tr></tfoot></table></section>
   <section class="card mz-tab"><h3 title="${esc('Acquis si ' + conditionsBonus(R) + (B.definitif ? '.' : ' ; le montant versé est celui du dernier mois du trimestre.'))}">Bonus trimestriel ${B.tri} <small class="mu">${virg(R.tauxAnnuel)} % · versé en ${esc(B.verse)}${B.definitif ? '' : ' · à ce jour'}</small></h3>
     <table><thead><tr><th>Magasin</th><th class="num">CA HT du trimestre</th><th class="num">Scoring</th><th class="num">Objectif</th><th class="num">Bonus</th></tr></thead>

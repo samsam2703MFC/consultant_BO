@@ -1,7 +1,7 @@
 /* Cockpit CEO — Franchisés Master › Le rôle du Master (04/12/2026, Sam : « rajouter une page ce qui qualifie un master »,
  * « quelles sont ses responsabilités », « ils reçoivent 5 000 à la formation », « encoder ça dans un 4e onglet avec les
- * variables x ans, xx de scoring… et avec un export en PDF »). Le texte est ici ; ses variables (ancienneté, scoring et sa
- * durée, prime par franchisé formé) se règlent dans la page, au serveur (`GET|PUT /masters/role`, consultant/src/masters.php).
+ * variables x ans, xx de scoring… et avec un export en PDF »). Le texte est ici ; ses variables (ancienneté, CA de son
+ * magasin, scoring et sa durée, prime par franchisé formé) se règlent dans la page, au serveur (`GET|PUT /masters/role`, consultant/src/masters.php).
  * Ce qu'il touche se lit dans les réglages de la rémunération. La prime de formation n'entre pas encore dans le calcul.
  *
  * Une phrase est une liste de morceaux : du texte, ou { v: 'ans' } — une variable du rôle (un champ à l'écran, le chiffre
@@ -16,6 +16,7 @@ export function roleContenu(R){
   return [
     { titre: 'Ce qui qualifie un Master', items: [
       ['Être franchisé de la marque depuis au moins ', { v: 'ans' }, ' ans.'],
+      ['Faire au moins ', { v: 'caMin', unite: ' €' }, ' de CA HT par an dans son magasin.'],
       ['Avoir un magasin au scoring d’au moins ', { v: 'scoring' }, ' / 100 en moyenne sur les ', { v: 'mois' }, ' derniers mois : il devient son magasin pilote.'],
       ['Une zone de codes postaux libre : aucun autre Master n’y est.'],
       ['Avoir le temps de suivre les magasins de sa zone et de former les nouveaux franchisés.'],
@@ -32,8 +33,9 @@ export function roleContenu(R){
       ['Chaque trimestre : ' + pct(R.tauxAnnuel) + ' du CA HT du trimestre, versé le mois suivant, magasin par magasin, si le scoring du trimestre atteint '
         + nf(R.seuilScoring) + ' / 100' + (R.seuilObjectif > 0 ? ' et l’objectif de CA ' + pct(R.seuilObjectif) : '') + '.'],
       ['La formation : ', { v: 'primeFormation', unite: ' €' }, ' par nouveau franchisé formé.'],
-      ['Les actions fantômes : ' + nf(R.primePourMille) + ' ‰ de la valeur du réseau (chaque magasin vaut ' + nf(R.multiple) + ' × son CA HT annuel), versé '
-        + (R.primeVersee === 'sortie' ? 'à sa sortie.' : 'chaque année.')],
+      // Les actions fantômes ne sont plus écrites ici (Sam, 04/12/2026 : « on retire » ; l'écran Rémunération les garde).
+      ['Un magasin de son cheptel sous ', { v: 'repriseSeuil' }, ' / 100 de scoring pendant ', { v: 'repriseMois' },
+        ' mois de suite revient à la marque : son 1 % et son bonus reviennent à la marque jusqu’au mois où son scoring remonte à ', { v: 'retourSeuil' }, ' / 100.'],
     ] },
   ];
 }

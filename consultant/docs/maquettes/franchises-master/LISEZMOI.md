@@ -146,6 +146,14 @@ visites de marque (voir protocole) ». La redevance pondérée de 1,5 % ci-dessu
 - **Le rôle du Master** (Sam, 04/12/2026 : « rajouter une page ce qui qualifie un master », « quelles sont ses
   responsabilités », « ils reçoivent 5 000 à la formation » — par franchisé formé —, « un 4e onglet avec les variables
   x ans, xx de scoring… et avec un export en PDF ») : Franchisés Master › **Le rôle du Master** (`r-role.png`) : ce qui
-  qualifie un Master, ses responsabilités, ce qu'il touche ; l'ancienneté, le scoring et sa durée, la prime par franchisé
+  qualifie un Master, ses responsabilités, ce qu'il touche ; l'ancienneté, le CA HT par an de son magasin (« faire au moins xxx euros dans son magasin », « par an c'est mieux », 04/12), le scoring et sa durée, la prime par franchisé
   formé se changent dans le texte (`mastersRole`). « Exporter en PDF » ouvre la page A4 à enregistrer (`r-role-pdf.png`).
   La prime de formation est écrite, pas encore calculée (« pour le moment seulement » sur la page).
+- **Le magasin repris par la marque** (Sam, 04/12/2026 : « si un magasin a pendant 3 mois des résultats sous les 70,
+  le magasin revient sous le giron de la marque, et les redevances jusqu'au retour à 80/100 reviennent à la marque » ;
+  « écrite et calculée ») : `mstRepris` sur le scoring des 12 mois (les notes des tâches et les visites sont lues sur la
+  fenêtre entière) : après 3 mois de suite sous 70, repris dès le mois suivant ; le premier mois revenu à 80 compte de
+  nouveau pour le Master ; un mois sans score casse la suite et ne rend pas le magasin. Repris : son 1 % du mois et
+  son bonus (les mois repris du trimestre) reviennent à la marque ; « 0 € (repris par le siège) » en rouge (Sam : « mettre 0 (repris par le siège) ») dans Rémunération
+  et sur la page du Master (`r-repris.png`). 70, 3 et 80 se changent sur la page du rôle (`mastersRole`). Les actions
+  fantômes sortent de la page du rôle (« on retire »), l'écran Rémunération les garde.
