@@ -105,7 +105,7 @@
                                             <input class="form-check-input" type="checkbox" role="switch" data-visible {{ g.visible ? 'checked' : '' }} aria-label="Zakładka « Premia » : {{ g.name }}">
                                         </div>
                                     </td>
-                                    <td class="text-end">{{ c.people is not null ? c.people|number_format(c.people == c.people|round ? 0 : 1, ',', ' ') : '—' }}</td>
+                                    <td class="text-end">{{ c.people is not null ? c.people|number_format(c.people == c.people|round ? 0 : 1, ',', ' ') : '—' }}{% if c.people_source is defined %}<div class="at-sub">Pracownicy produkcji</div>{% endif %}</td>
                                     <td class="text-end text-nowrap">
                                         {% if c.available %}<strong>{{ c.projection|pln }}</strong><div class="at-sub">dziś {{ c.per_person|pln }}</div>{% else %}—{% endif %}
                                     </td>
@@ -124,12 +124,37 @@
                                         {% else %}—{% endif %}
                                     </td>
                                 </tr>
+                                {# [449] Osoby grupy = Pracownicy produkcji działu grupy : premia przewidziana każdej (dni obecności z tabletu). #}
+                                {% if g.team.rows %}
+                                <tr class="at-bonus-team"><td colspan="7">
+                                    <table class="table table-sm mb-0">
+                                        <thead><tr><th>Osoba</th><th class="text-end">Dni obecności<div class="at-sub">z {{ g.team.group_days }} dni grupy</div></th><th class="text-end">Udział</th><th class="text-end">Premia<div class="at-sub">prognoza</div></th></tr></thead>
+                                        <tbody>
+                                        {% for t in g.team.rows %}
+                                            <tr class="{{ t.counted ? '' : 'text-muted' }}">
+                                                <td>{{ t.name }}{% if not t.counted %} <span class="at-sub">— {{ t.reason }}, nie liczy się</span>{% elseif not t.tablet %} <span class="at-sub">— bez profilu tabletu (brak odbić)</span>{% endif %}</td>
+                                                <td class="text-end">{{ t.counted ? t.days : '—' }}</td>
+                                                <td class="text-end">{{ t.counted ? (t.share * 100)|round ~ ' %' : '—' }}</td>
+                                                <td class="text-end">{{ t.counted and c.available ? t.amount|pln : '—' }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </td></tr>
+                                {% elseif g.section %}
+                                <tr class="at-bonus-team"><td colspan="7" class="at-sub">Brak osób tego działu w <a href="{{ root }}/production-employees">Pracownicy produkcji</a>.</td></tr>
+                                {% endif %}
                             {% endfor %}
                             </tbody>
                         </table>
                     </div>
+                    {% if orphans %}
+                    <div class="alert alert-warning mt-3 mb-0">Pracownicy produkcji bez grupy premii (ich dział nie ma aktywnej grupy) : {{ orphans|map(o => o.name)|join(', ') }}.
+                        Przypisz im dział grupy w <a href="{{ root }}/production-employees">Pracownicy produkcji</a>.</div>
+                    {% endif %}
                     <p class="at-profit-note">
-                        Sprzedaż na osobę = ta sama liczba co na stronie <a href="{{ root }}/dashboard">Rentowność</a> : sprzedaż WDT działu grupy ÷ osoby opłacone w miesiącu,
+                        Osoby bieżącego miesiąca = aktywni Pracownicy produkcji działu grupy z prawem do premii ; zamknięte miesiące : osoby opłacone (analiza kosztów).
+                        Sprzedaż na osobę zamkniętych miesięcy = ta sama liczba co na stronie <a href="{{ root }}/dashboard">Rentowność</a> : sprzedaż WDT działu grupy ÷ osoby opłacone w miesiącu,
                         w zł po kursie {{ rate|number_format(2, ',', ' ') }} z ustawień firmy. Bieżący miesiąc : « prognoza » = w obecnym tempie ({{ (elapsed * 100)|round }} % miesiąca), « dziś » = sprzedaż do dziś.
                         Premia wypłacana za zamknięty miesiąc. N-1 : ten sam miesiąc rok wcześniej (kreska na wskaźniku tabletu). Budżet personelu z % sprzedaży, minimum i koszt każdej osoby : <a href="{{ root }}/production-employees">Pracownicy produkcji</a>.
                     </p>
