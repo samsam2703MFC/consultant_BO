@@ -7,7 +7,8 @@ name: Checklist « Période de Fêtes » au panel TF Buddy
 # (/var/lib/consulant_bo/prive/checklists/) ; le journal ci-dessous n'a qu'un résumé.
 #
 # À la main (Actions › ce workflow › Run workflow) : « essai » ne fait que lire et dire ; « ECRIRE » crée ; « PAUSE »
-# met la checklist en pause. Relancer ECRIRE ne recrée rien de ce qui existe déjà.
+# met la checklist en pause ; « NIVEAUX » détache de ses tâches les niveaux écartés (« 1 », « Indépandant »).
+# Relancer ECRIRE ne recrée rien de ce qui existe déjà.
 # Tout seul : le 31 janvier à 22:00 UTC (23:00 à Bruxelles), la pause — la fin de la période. Chaque année : une
 # checklist réactivée pour les Fêtes suivantes se remet en pause d'elle-même.
 
@@ -15,11 +16,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "essai (rien n'est écrit), ECRIRE (créer) ou PAUSE (fin de la période)"
+        description: "essai (rien n'est écrit), ECRIRE (créer), PAUSE (fin de la période) ou NIVEAUX (retirer les niveaux écartés)"
         required: true
         default: "essai"
         type: choice
-        options: [essai, ECRIRE, PAUSE]
+        options: [essai, ECRIRE, PAUSE, NIVEAUX]
   schedule:
     - cron: "0 22 31 1 *"
 
@@ -60,6 +61,7 @@ jobs:
           case "${ACTION}" in
             ECRIRE) MODE="--appliquer"; NOM="creation" ;;
             PAUSE)  MODE="--pause";     NOM="pause" ;;
+            NIVEAUX) MODE="--niveaux";  NOM="niveaux" ;;
             *)      MODE="";            NOM="essai" ;;
           esac
           echo "mode : ${NOM}"
