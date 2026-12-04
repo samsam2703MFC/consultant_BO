@@ -2,22 +2,12 @@
 
 <style>
     #clients-table { font-size: .8rem; }
-    #clients-table thead th {
-        font-size: .7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: .05em;
-        color: #6c757d;
-        padding: .4rem .6rem;
-        white-space: nowrap;
-        border-bottom: 1px solid #dee2e6;
-        background: #f8f9fa;
-    }
+    #clients-table thead th { white-space: nowrap; } /* [454] A-50 : en-tête du DS (.table), plus de gris bleutés Bootstrap */
     #clients-table tbody td {
         padding: .35rem .6rem;
         vertical-align: middle;
     }
-    #clients-table tbody tr:hover { background: #f5f8ff; }
+
     #clients-table .col-fixed { width: 1%; white-space: nowrap; }
     .client-company { font-weight: 500; color: #212529; }
     .client-meta    { font-size: .75rem; color: #868e96; }
