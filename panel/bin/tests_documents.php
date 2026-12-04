@@ -63,6 +63,33 @@ verifie('seules les clés de la liste blanche', array_diff(array_keys($m), ['nom
 verifie('une fiche vide : rien', dmMagasinDe([]) === []);
 verifie('nom court', dmCourt($m) === 'Gosselies');
 
+echo "L'en-tête des documents, sur la forme réelle de la fiche (audit fonctionnel du 04/12/2026 : part 1, 8 ; part 2, 3 et 9 ; part 6, 3 et 4)\n";
+// La forme vue en ligne (GET, clés seules) : `representative_name` le libellé, `name` le titulaire (des personnes ou une
+// société), `billing_address` « rue n°, CP Commune » (parfois une autre commune que la fiche). Valeurs FICTIVES.
+$reel = ['id' => 3, 'representative_name' => 'Atelier by Max & Sandra - Gosselies', 'name' => 'Prénom Exemple et Prénom Fictif', 'billing_name' => 'SRL Boulangerie Exemple',
+    'billing_address' => 'rue de l’Exemple 12, 6041 Charleroi', 'billing_email' => 'compta@exemple.test', 'billing_contact' => 'Prénom Exemple', 'street' => 'rue de l’Exemple',
+    'street_num' => '12', 'zip' => '6041', 'city' => 'Gosselies', 'full_tax_number' => 'BE0000000097', 'bank_iban' => 'BE00000000000000', 'bank_swift' => 'GEBABEBB',
+    'bank_account_number' => 'LEURRE-BANQUE', 'bank_name' => 'LEURRE-BANQUE-NOM', 'phone' => '+32 71 00 00 00', 'email' => 'magasin@exemple.test',
+    'email_password' => 'LEURRE-NE-DOIT-PAS-SORTIR', 'royalties_percentage' => 6];
+$mr = dmMagasinDe($reel);
+verifie('nom : le libellé du magasin, pas le titulaire', $mr['nom'] === 'Atelier by Max & Sandra - Gosselies' && !str_contains(json_encode($mr, JSON_UNESCAPED_UNICODE), 'Prénom'), json_encode($mr, JSON_UNESCAPED_UNICODE));
+verifie('nom court : la ville (Objectifs, Analyse, noms de fichier)', dmCourt($mr) === 'Gosselies');
+verifie('adresse avec un code postal : pas de « CP ville » en plus (une seule commune)', $mr['adresse'] === 'rue de l’Exemple 12, 6041 Charleroi' && !isset($mr['cpVille']));
+verifie('ni le mot de passe, ni la banque hors IBAN/BIC, ni le reste', !preg_match('/LEURRE|compta@|magasin@|royalt/', json_encode($mr)) && array_diff(array_keys($mr), ['nom', 'raison', 'adresse', 'cpVille', 'tva', 'iban', 'bic', 'tel', 'peppol']) === []);
+verifie('un autre code postal dans l’adresse : pas de « CP ville » non plus', !isset(dmMagasinDe(['billing_address' => 'Grote Markt 1, 1500 Halle', 'zip' => '1501', 'city' => 'Buizingen'])['cpVille']));
+verifie('sans libellé : le titulaire (comme avant)', dmMagasinDe(['name' => 'Atelier Exemple'])['nom'] === 'Atelier Exemple');
+$em = $texte(dmEmetteur($mr, 'fr'));
+verifie('émetteur : le libellé en tête, puis la raison sociale, une commune', str_starts_with(trim(str_replace('Émetteur', '', $em)), 'Atelier by Max & Sandra - Gosselies') && str_contains($em, 'SRL Boulangerie Exemple')
+    && substr_count($em, '6041') === 1 && !str_contains($em, 'Prénom'), $em);
+verifie('pied légal : la raison sociale', str_starts_with(dmPied($mr, 'Inventaire', 'fr'), 'SRL Boulangerie Exemple · Inventaire'));
+$Rr = facDocRecap([], $mr, '2026-11');
+verifie('récapitulatif : « Novembre 2026 · <libellé> »', str_contains($Rr['html'], 'Novembre 2026 · Atelier by Max &amp; Sandra - Gosselies'));
+$Br = achDocCommande(['id' => 501, 'id_shop' => 3, 'order_key' => 'K', 'id_supplier' => 11, 'supplier_name' => 'F', 'order_date' => '2026-12-01 09:12:00', 'status' => 'IN_TRANSIT',
+    'products' => [['line_key' => 'L1', 'id_material' => 211, 'material_name' => 'Beurre', 'unit_name' => 'kg', 'pack_size_in_base_unit' => 10, 'pack_price_net' => 89.0, 'ordered_qty' => 1]]], null, $mr);
+$tBr = $Br ? $texte($Br['html']) : '';
+verifie('Achats (bon de commande) : le libellé, une commune, rien de la fiche hors liste', str_contains($tBr, 'Atelier by Max & Sandra - Gosselies') && !str_contains($tBr, '6041 Gosselies')
+    && !str_contains($tBr, 'Prénom') && !str_contains($Br['html'] ?? '', 'LEURRE'), $tBr);
+
 echo "Formats\n";
 verifie('montant « 1 234,50 € »', preg_replace('/\s/u', ' ', dmEur(1234.5)) === '1 234,50 €', dmEur(1234.5));
 verifie('quantités : 3, 1,5, 0,25', dmQ(3.0) === '3' && dmQ(1.5) === '1,5' && dmQ(0.25) === '0,25' && dmQ(null) === '—');
@@ -103,7 +130,9 @@ $tF = $F ? $texte($F['html']) : '';
 verifie('composée', $F !== null);
 verifie('émetteur, client, numéro, échéance', str_contains($tF, 'SRL Boulangerie Exemple') && str_contains($tF, 'TVA BE0000000097') && str_contains($tF, 'Fiduciaire Exemple')
     && str_contains($tF, 'F-3-2026-0102') && str_contains($tF, '23/10/2026'));
-verifie('à payer, IBAN, communication = numéro', str_contains($tF, 'À payer') && str_contains($tF, 'BE00 0000 0000 0000') && str_contains($tF, 'Communication') && preg_match('/Communication\s*F-3-2026-0102/u', $tF) === 1);
+// Audit fonctionnel du 04/12/2026, part 2, « Différent » 4 : TF Buddy ne donne pas de communication, rien ne s'invente.
+verifie('à payer, IBAN, pas de « Communication » inventée', str_contains($tF, 'À payer') && str_contains($tF, 'BE00 0000 0000 0000') && !str_contains($tF, 'Communication'), $tF);
+verifie('la communication que TF Buddy donne : imprimée', preg_match('/Communication\s*\+\+\+090\/9337\/55493\+\+\+/u', $texte(facDocFacture(['payment_reference' => '+++090/9337/55493+++'] + $facture, $m, 'fr')['html'] ?? '')) === 1);
 verifie('la note de crédit est citée', str_contains($tF, 'NC-3-2026-0004'));
 verifie('rien de la fiche hors liste', !str_contains($F['html'] ?? '', 'LEURRE'));
 $FN = facDocFacture($facture, $m, 'nl');

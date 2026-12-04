@@ -353,7 +353,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     que réduire) ; remises par produit d'un différé ; les entreprises aux impayés et toutes les factures d'un client ; le
     PDF s'ouvre après « Établir ». La forme d'un identifiant Peppol : `pclPeppol` (une règle pour Clients et Factures).
   - **Clients** : la fiche d'une entreprise montre et change son identifiant Peppol ; « à compléter » (`pclManques`)
-    compte rue, numéro, code postal, ville, Peppol ; ses dernières commandes (`recent[]`) ; « Supprimer » ; ses conditions
+    compte rue, numéro, code postal, ville et un identifiant Peppol mal écrit (un absent ne compte plus, audit fonctionnel
+    du 04/12/2026 : TF Buddy cherche l'entreprise par sa TVA) ; ses dernières commandes (`recent[]`) ; « Supprimer » ; ses conditions
     (différé, délai, remise) et la remise d'un particulier se changent après la création (`pclConditions`). La fiche d'un
     bureau se modifie entière (bureau, réglages, catalogue `full`/`custom`, offres, sites, départements, contacts,
     personnel, bons, affiche, cartes de bienvenue, brochure). Offres : remise par ligne, heure de l'événement.

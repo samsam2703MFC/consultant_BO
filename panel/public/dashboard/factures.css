@@ -39,6 +39,8 @@ table.cai-mini.fac-notes { margin-top: 10px; }
 .fac-insc { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fac-fen-champs { display: grid; gap: 8px; margin: 8px 0; }
 .cai-fen .fac-champ { display: grid; gap: 4px; }
+/* Les remises d'un ticket : le pourcentage sur tout le ticket, au-dessus des produits. */
+.cai-fen .fac-pct { margin: 0 0 10px; }
 .cai-fen .fac-champ input.input { width: 100%; }
 .fac-tva { display: flex; align-items: flex-end; gap: 8px; }
 .fac-tva .fac-champ { flex: 1; }

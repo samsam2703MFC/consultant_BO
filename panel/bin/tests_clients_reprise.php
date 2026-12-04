@@ -31,10 +31,11 @@ final class PanelApi
     public static array $repMagasin = [];
     public static array $vus = [];
     public static array $corps = [];
+    public static array $delais = [];   // le délai de chaque lecture du consultant (audit fonctionnel, Clients 2)
     public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
     public static function configured(): bool { return true; }
     private static function rep(string $k): array { if (self::$jetonImpose !== null) { self::$vus[] = 'magasin ' . $k; return self::$repMagasin[$k] ?? [401, ['error' => 'PANEL_SESSION_EXPIRED']]; } self::$vus[] = $k; return self::$rep[$k] ?? [404, ['description' => 'ORDER_NOT_FOUND']]; }
-    public static function sondeGet(string $p, int $t = 12): array { $r = self::rep('GET ' . $p); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
+    public static function sondeGet(string $p, int $t = 12): array { if (self::$jetonImpose === null) { self::$delais[$p] = $t; } $r = self::rep('GET ' . $p); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { self::$corps[(self::$jetonImpose !== null ? 'magasin ' : '') . $m . ' ' . $p] = $b; $r = self::rep($m . ' ' . $p); return ['code' => $r[0], 'data' => $r[1], 'erreur' => null]; }
 }
 /** Le compte admin : il ne répond à rien (une écriture du magasin ne doit jamais l'essayer). */
@@ -53,6 +54,7 @@ function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBAL
 require __DIR__ . '/../src/tfb_magasin.php';
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin (chargé après clients_panel.php, comme au routeur)
+require __DIR__ . '/../src/achats.php';         // achEchec, que tfaEchecMagasin dit (chargé au routeur)
 require __DIR__ . '/../src/offres_client.php';
 
 $ok = 0; $ko = 0;
@@ -67,7 +69,7 @@ function leve(callable $f): bool { try { $f(); return false; } catch (InvalidArg
 function jeton(int $shop): string { return 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 3600, 'shop' => $shop, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJlLWJhbmM'; }
 function remettre(?int $shopJeton = 3): void
 {
-    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; PanelApi::$jetonImpose = null; ErpApi::$vus = [];
+    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; PanelApi::$delais = []; PanelApi::$jetonImpose = null; ErpApi::$vus = [];
     $GLOBALS['pclGarde'] = []; $GLOBALS['journal'] = []; $_GET = [];
     if ($shopJeton === null) { unset($_SERVER['HTTP_X_TFB_JETON']); } else { $_SERVER['HTTP_X_TFB_JETON'] = jeton($shopJeton); }
     http_response_code(200);
@@ -85,8 +87,9 @@ verifie('pclCoordonnees le contrôle aussi', leve(fn () => pclCoordonnees(['pepp
 echo "À compléter\n";
 $ent = ['company_name' => 'Hainaut Assurances SA', 'street' => 'Rue de la Station', 'street_number' => '45', 'zip' => '6000', 'city' => 'Charleroi', 'tax_number' => 'BE0412338901', 'email' => 'compta@hainaut-assur.example'];
 verifie('complète, Peppol présent', pclManques($ent + ['peppol_identifier' => '0208:0412338901']) === []);
-verifie('Peppol vide dans la fiche : à compléter', pclManques($ent + ['peppol_identifier' => '']) === ['peppol'] && pclManques($ent + ['peppol_identifier' => null]) === ['peppol']);
-verifie('une liste qui ne porte pas Peppol ne le fait pas manquer', pclManques($ent) === []);
+// Audit fonctionnel du 04/12/2026, Clients 4 : un identifiant absent ne manque plus (Factures envoie par la TVA) ; mal écrit, si.
+verifie('Peppol vide ou absent : rien ne manque, dans la fiche comme dans la liste', pclManques($ent + ['peppol_identifier' => '']) === [] && pclManques($ent + ['peppol_identifier' => null]) === [] && pclManques($ent) === []);
+verifie('Peppol mal écrit : à corriger (peppol_forme, la clé de Factures)', pclManques($ent + ['peppol_identifier' => '0208:12345']) === ['peppol_forme'] && pclManques($ent + ['peppol_identifier' => 'BE0412338901']) === ['peppol_forme']);
 verifie('chaque morceau de l’adresse compte', pclManques(array_merge($ent, ['street_number' => '', 'zip' => ''])) === ['numero', 'cp']);
 
 echo "Les conditions d'une fiche (audit B 1 et 2)\n";
@@ -110,7 +113,7 @@ PanelApi::$repMagasin['GET /panel/shops/3/b2b/clients/800/orders?limit=20'] = [2
 $_GET = ['shop' => '3', 'id' => '800'];
 $f = ep_clients_fiche();
 verifie('la fiche lit recent[] (avant : une liste vide)', array_column($f['commandes'] ?? [], 'id') === [9001, 8990] && $f['commandes'][1]['statut'] === 'pas retirée', json_encode($f['commandes'] ?? $f));
-verifie('la fiche dit Peppol à compléter et le montre', in_array('peppol', $f['manques'], true) && array_key_exists('peppol_identifier', $f['client']));
+verifie('la fiche ne dit plus Peppol à compléter, et garde le champ', $f['manques'] === [] && array_key_exists('peppol_identifier', $f['client']), json_encode($f['manques']));
 
 echo "L'analyse B2B : les factures et le chiffre du mois\n";
 $k = pclKpisPanel(['b2b_invoices' => ['value' => 12, 'mom_pct' => 5, 'yoy_pct' => null, 'inv_sum' => '4180.50'], 'b2b_share_pct' => ['value' => 12.8, 'total_sales' => 32766]]);
@@ -127,9 +130,35 @@ $fiche800 = [200, ['client' => ['id' => 800, 'id_main_shop' => 3, 'is_b2b' => 1]
 remettre();
 PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
 PanelApi::$repMagasin['PATCH /clients/800'] = [200, ['success' => true]];
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [200, ['success' => true]];
 $GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => true, 'delai' => '30', 'remise' => '', 'phone' => '071 00 00 00']];
 $r = wr_clients_client();
-verifie('un seul PATCH, par le magasin : différé, délai, remise et la coordonnée changée', ($r['ok'] ?? false) && PanelApi::$corps === ['magasin PATCH /clients/800' => ['phone' => '071 00 00 00', 'can_deferral' => 1, 'payment_terms' => 30, 'personal_discount_percent' => 0.0]] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+// Audit fonctionnel du 04/12/2026, Clients 5 : /clients/{id} rejette les champs commerciaux (spécification) ; le panel écrit
+// le différé et la remise d'une entreprise par /panel/shops/{s}/b2b/clients/{id}. Le délai reste avec les coordonnées.
+verifie('une entreprise : coordonnée et délai sur /clients/800, différé et remise sur la route du panel, par le magasin', ($r['ok'] ?? false)
+    && PanelApi::$corps === ['magasin PATCH /clients/800' => ['phone' => '071 00 00 00', 'payment_terms' => 30], 'magasin PATCH /panel/shops/3/b2b/clients/800' => ['can_deferral' => 1, 'personal_discount_percent' => 0.0]] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$rep['PATCH /clients/800'] = [200, ['success' => true]];
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['remise' => '4']];
+$r = wr_clients_client();
+verifie('la remise seule d’une entreprise : la route du panel seule, /clients/800 pas touché', ($r['ok'] ?? false) && PanelApi::$corps === ['magasin PATCH /panel/shops/3/b2b/clients/800' => ['personal_discount_percent' => 4.0]], json_encode([$r, PanelApi::$corps]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$repMagasin['PATCH /clients/800'] = [200, ['success' => true]];
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [0, null];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => false, 'delai' => '14']];
+$r = wr_clients_client();
+$n = count(array_filter(PanelApi::$vus, fn ($v) => str_contains($v, 'PATCH /panel/')));
+verifie('la route du panel sans réponse : 504 « incertain », jamais rejouée, le reste dit enregistré', http_response_code() === 504 && !empty($r['incertain']) && $n === 1 && str_contains($r['error'] ?? '', 'enregistré') && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/800'] = [403, ['error' => 'FORBIDDEN']];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => true]];
+$r = wr_clients_client();
+verifie('la route du panel refusée : 403 dit, le cockpit n’essaie pas à sa place', http_response_code() === 403 && !empty($r['error']) && ErpApi::$vus === [] && !ecrit('PATCH /panel/shops/3/b2b/clients/800'), json_encode([$r, PanelApi::$vus]));
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 800, 'champs' => ['differe' => true, 'delai' => '30', 'remise' => '', 'phone' => '071 00 00 00']];
 remettre(4);
 PanelApi::$rep['GET /shops/3/clients/800'] = $fiche800;
 $r = wr_clients_client();

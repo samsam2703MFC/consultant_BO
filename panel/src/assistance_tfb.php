@@ -26,7 +26,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   6. Les fichiers : un par envoi, JPEG, PNG, GIF, WebP, PDF ou MP4 (le type lu dans les octets), 6 Mo au plus, 10 par
  *      demande ; et depuis le 04/12/2026 (audit de reprise F, gênant 8 : ce que le panel accepte) Word et Excel (.doc,
  *      .docx, .xls, .xlsx), texte (.txt) et ZIP, toujours lus dans les octets : un document Office avec des macros
- *      (vbaProject.bin, _VBA_PROJECT) et un texte qui commence par une balise sont refusés. Le statut d'une demande au réseau reste au siège (TF Buddy le réserve à l'administrateur).
+ *      (vbaProject.bin, _VBA_PROJECT) et un texte qui commence par une balise sont refusés. Une demande au réseau garde la
+ *      liste du panel (audit fonctionnel du 04/12/2026, 7, Différent 6 ; DemandService : images, PDF et MP4 seulement).
+ *      Le statut d'une demande au réseau reste au siège (TF Buddy le réserve à l'administrateur).
  *   7. Une seule voie vers le bureau (03/12/2026, audit des doublons, Sam : « Une seule voie ») : une demande aux
  *      consultants part par le helpdesk du cockpit (consultant/src/helpdesk.php : hdkPreparer, hdkSuivre) — « urgent »,
  *      « un passage du consultant », jusqu'à quatre photos, la ligne de suivi du consultant, le SMS au bureau. La
@@ -65,6 +67,9 @@ const AST_FICHIERS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
     'application/zip' => 'zip', 'text/plain' => 'txt'];
 const AST_FICHIERS_DIT = 'JPEG, PNG, GIF, WebP, PDF, MP4, Word, Excel, texte ou ZIP';
+// Une demande au réseau : la liste du panel (DemandService::ALLOWED_MIME_TYPES), sans Office, texte ni ZIP.
+const AST_FICHIERS_RESEAU = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4'];
+const AST_FICHIERS_RESEAU_DIT = 'JPEG, PNG, GIF, WebP, PDF ou MP4';
 const AST_FICHIER_MAX = 6 * 1024 * 1024;
 const AST_FICHIERS_PAR_DEMANDE = 10;
 
@@ -200,7 +205,7 @@ function astReunionDe(array $r, int $shop): array
 }
 
 /** Le contenu d'un fichier envoyé (data-URL) : [octets, type, nom] ou [null, erreur]. Le type est lu dans les octets. */
-function astFichier($data, $nom): array
+function astFichier($data, $nom, string $quoi = 'demande'): array
 {
     if (!is_string($data) || !preg_match('#^data:[\w/+.-]*;base64,([A-Za-z0-9+/=\s]+)$#', $data, $m)) { return [null, 'fichier illisible']; }
     if (strlen($m[1]) > (int) ceil(AST_FICHIER_MAX * 4 / 3) + 8) { return [null, 'fichier trop lourd — 6 Mo au maximum']; }
@@ -208,7 +213,8 @@ function astFichier($data, $nom): array
     if ($bin === false || $bin === '') { return [null, 'fichier illisible']; }
     if (strlen($bin) > AST_FICHIER_MAX) { return [null, 'fichier trop lourd — 6 Mo au maximum']; }
     $type = astTypeDe($bin, is_scalar($nom) ? (string) $nom : '');
-    if ($type === null) { return [null, 'format refusé : ' . AST_FICHIERS_DIT]; }
+    if ($type === null) { return [null, 'format refusé : ' . ($quoi === 'reseau' ? AST_FICHIERS_RESEAU_DIT : AST_FICHIERS_DIT)]; }
+    if ($quoi === 'reseau' && !in_array($type, AST_FICHIERS_RESEAU, true)) { return [null, 'format refusé pour une demande au réseau : ' . AST_FICHIERS_RESEAU_DIT]; }
     $n = preg_replace('/[^\p{L}\p{N} ._()-]+/u', '_', pclTexte($nom)) ?? '';
     $n = mb_substr(trim($n, ' ._'), 0, 120);
     $ext = AST_FICHIERS[$type];
@@ -720,7 +726,7 @@ function wr_assistance_piece(array $b, int $shop): array
 {
     if (($x = btqBonMagasin($shop, 'les pièces jointes')) !== null) { return $x; }
     $quoi = ($b['quoi'] ?? '') === 'reseau' ? 'reseau' : 'demande';
-    $f = astFichier($b['fichier'] ?? null, $b['nom'] ?? '');
+    $f = astFichier($b['fichier'] ?? null, $b['nom'] ?? '', $quoi);
     if ($f[0] === null) { return astErreur(str_contains($f[1], 'lourd') ? 413 : 422, ucfirst($f[1]) . '.'); }
     [$c, $e] = $quoi === 'reseau' ? astRelireReseau($shop, (int) ($b['id'] ?? 0)) : astRelireDemande($shop, (int) ($b['id'] ?? 0));
     if ($c === null) { return $e; }

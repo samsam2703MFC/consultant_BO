@@ -494,7 +494,8 @@
         <td class="cai-act">${ok ? `<button type="button" class="linklike" data-act="${x.cor ? 'npeppol' : 'fpeppol'}" data-id="${x.cor || x.f}" data-f="${x.f}"${st.busy ? ' disabled' : ''}>${x.etat === 'erreur' ? 'renvoyer' : 'envoyer'}</button>`
           : x.etat === 'envoyee' && !bloque ? `<button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${x.f}"${x.cor ? ` data-c="${x.cor}"` : ''} data-n="${esc(x.numero)}"${st.busy ? ' disabled' : ''}>renvoyer…</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Rien ici.</td></tr>`;
-    return tete(outils) + magasin + res + avert + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
+    const nl = notesNonLues(D);
+    return tete(outils) + magasin + res + avert + (nl ? `<p class="cai-aide">${nl}</p>` : '') + filtres + carte(`<table><thead><tr><th>Document</th><th>Entreprise</th><th>Date</th><th class="num">Montant TTC</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + sansMagasin('envoyer par Peppol');
   }
 
   /* ── Les fenêtres ───────────────────────────────────────────────────────────────────────────────────────────── */

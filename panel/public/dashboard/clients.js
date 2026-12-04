@@ -13,7 +13,8 @@
  *   - ANALYSE B2B : un mois, six chiffres face au mois d'avant et au même mois l'an dernier, l'année mois par mois.
  * Reprise de l'audit B (04/12/2026, panel/docs/audit-reprise-2026-12-04/B-clients.md) : les conditions d'une fiche
  * (différé, délai, remise) se changent après la création ; la fiche d'une entreprise montre ses coordonnées et son
- * identifiant Peppol (« à compléter » : rue, numéro, code postal, ville, Peppol), ses dernières commandes, « Supprimer » ;
+ * identifiant Peppol (« à compléter » : rue, numéro, code postal, ville ; un identifiant Peppol mal écrit, pas un absent),
+ * ses dernières commandes, « Supprimer » ;
  * la fiche d'un bureau se modifie entière (bureau, réglages, catalogue, offres, sites, départements, contacts, personnel,
  * bons, affiche, cartes de bienvenue et leur historique, brochure). Une écriture restée sans réponse est dite
  * « issue incertaine, relisez » : rien n'est renvoyé en aveugle. Sobre : la couleur du texte dit l'état, pas de badge.
@@ -47,7 +48,7 @@
   const MODES = [['delivery', 'Livraison'], ['pickup', 'Magasin'], ['both', 'Les deux']];
   const lib = (L, v) => (L.find(x => x[0] === v) || [null, v || '—'])[1];
   // Ce qui manque à une entreprise (04/12/2026 : chaque morceau de l'adresse et l'identifiant Peppol, que Peppol exige).
-  const MANQUE = { nom: 'le nom', rue: 'la rue', numero: 'le numéro', cp: 'le code postal', ville: 'la ville', adresse: 'l’adresse', tva: 'la TVA', contact: 'un e-mail ou un téléphone', peppol: 'l’identifiant Peppol' };
+  const MANQUE = { nom: 'le nom', rue: 'la rue', numero: 'le numéro', cp: 'le code postal', ville: 'la ville', adresse: 'l’adresse', tva: 'la TVA', contact: 'un e-mail ou un téléphone', peppol_forme: 'l’identifiant Peppol (mal écrit)' };
   const manque = L => L.map(m => MANQUE[m] || m).join(', ');
   /** Un état « à traiter » : le texte en bordeaux, sans badge (§ sobriété, 04/12/2026). */
   const ko = t => `<span class="pcl-ko">${t}</span>`;
@@ -602,7 +603,9 @@
   function coordEntreprise(c, M) {
     const a = k => M.includes(k), part = (v, k, l) => v ? esc(v) : (a(k) ? ko(l) : '');
     const adr = [[part(c.street, 'rue', 'rue ?'), part(c.street_number, 'numero', 'n° ?')].filter(Boolean).join(' '), [part(c.zip, 'cp', 'code postal ?'), part(c.city, 'ville', 'ville ?')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const pep = c.peppol_identifier ? esc(c.peppol_identifier) + (c.peppol_verified ? ' <span class="muted">· vérifié</span>' : '') : ko('à compléter');
+    // Sans identifiant, Factures envoie par la TVA (audit fonctionnel du 04/12/2026) : rien à compléter ; mal écrit, à corriger.
+    const pep = !c.peppol_identifier ? '<span class="muted">aucun · Peppol par la TVA</span>'
+      : a('peppol_forme') ? esc(c.peppol_identifier) + ' · ' + ko('mal écrit') : esc(c.peppol_identifier) + (c.peppol_verified ? ' <span class="muted">· vérifié</span>' : '');
     return `<div class="pcl-bloc"><h4>Coordonnées<button type="button" class="linklike" data-act="e-base">modifier</button></h4>${ligneF('Adresse', adr || ko('à compléter'))}
       ${ligneF('Téléphone', c.phone ? esc(c.phone) : '')}${ligneF('E-mail', c.email ? esc(c.email) : '')}${ligneF('Identifiant Peppol', pep)}${c.comment ? ligneF('Note', esc(c.comment)) : ''}</div>`;
   }
@@ -964,7 +967,7 @@
   /** Les ressources d'un bureau qui se gèrent après sa création (audit B 10) : leurs champs, comme le panel. */
   const RES = {
     departments: { titre: 'Département', champs: [['name', 'Nom', { requis: true }], ['headcount', 'Personnes', { type: 'number' }], ['active', 'Actif', { type: 'case' }]], vide: { name: '', headcount: '', active: true } },
-    contacts: { titre: 'Contact', champs: [['name', 'Nom', { requis: true }], ['function', 'Fonction'], ['email', 'E-mail', { type: 'email' }], ['phone', 'Téléphone', { type: 'tel' }], ['active', 'Actif', { type: 'case' }]], vide: { name: '', function: '', email: '', phone: '', active: true } },
+    contacts: { titre: 'Contact', champs: [['name', 'Nom', { requis: true }], ['function', 'Fonction'], ['email', 'E-mail', { type: 'email', requis: true }], ['phone', 'Téléphone', { type: 'tel' }], ['active', 'Actif', { type: 'case' }]], vide: { name: '', function: '', email: '', phone: '', active: true } },
     staff: { titre: 'Personnel', champs: [['name', 'Nom', { requis: true }], ['email', 'E-mail', { type: 'email', requis: true }]], vide: { name: '', email: '' } },
     vouchers: { titre: 'Bon', champs: [], vide: { id_voucher_code: '' } },
   };
@@ -1082,8 +1085,8 @@
   function fenBureau(m, pied) {
     const D = detB() || {};
     if (m.type === 'b-modifier') {
-      return fenetre('Modifier le bureau', `<div class="pcl-form2">${champ('name', 'Nom du bureau', { requis: true, plein: true })}${champ('tax_number', 'TVA')}${champ('billing_mode', 'Facturation', { choix: FACTURATION })}${joursB(m)}
-        <h4 class="pcl-fen-h plein">Contact du bureau</h4>${champ('c_name', 'Nom')}${champ('c_phone', 'Téléphone', { type: 'tel' })}${champ('c_email', 'E-mail', { type: 'email', plein: true })}</div>
+      return fenetre('Modifier le bureau', `<div class="pcl-form2">${champ('name', 'Nom du bureau', { requis: true, plein: true })}${champ('tax_number', 'TVA', { requis: true })}${champ('billing_mode', 'Facturation', { choix: FACTURATION })}${joursB(m)}
+        <h4 class="pcl-fen-h plein">Contact du bureau</h4>${champ('c_name', 'Nom', { requis: true })}${champ('c_phone', 'Téléphone', { type: 'tel' })}${champ('c_email', 'E-mail', { type: 'email', plein: true, requis: true })}</div>
         <p class="pcl-aide">Les sites se modifient un par un, dans la rubrique Sites.</p>`, pied('Enregistrer', 'b-modifier-ok'));
     }
     if (m.type === 'b-reglages') {
@@ -1167,11 +1170,16 @@
     const B = st.b, m = st.mo, D = detB() || {}, O = D.office || {}, id = B.sel;
     const occupe = () => { m.busy = true; m.err = null; rendre(); };
     switch (act) {
-      case 'b-modifier': { const c = (D.contacts || [])[0] || {};
-        ouvrir('b-modifier', vide({ name: O.name, tax_number: O.tax_number, billing_mode: O.billing_mode || 'company', c_name: c.name, c_email: c.email, c_phone: c.phone }), { jours: (O.delivery_days || []).map(Number), cid: c.id || null }); return true; }
+      // Le contact du bureau : l'actif dont le rôle est « contact », comme l'éditeur du panel (offices-edit.js:6, audit
+      // fonctionnel du 04/12/2026, Clients 6), sinon le responsable noté sur le bureau ; TVA, nom et e-mail sont attendus.
+      case 'b-modifier': { const c = (D.contacts || []).find(x => !(x.active === 0 || x.active === false) && x.role === 'contact') || {};
+        ouvrir('b-modifier', vide({ name: O.name, tax_number: O.tax_number, billing_mode: O.billing_mode || 'company', c_name: c.name || O.contact_person, c_email: c.email || O.contact_email, c_phone: c.phone }), { jours: (O.delivery_days || []).map(Number), cid: c.id || null }); return true; }
       case 'bm-jour': { const nj = +v; m.jours = m.jours.includes(nj) ? m.jours.filter(x => x !== nj) : m.jours.concat(nj).sort(); rendre(); return true; }
-      case 'b-modifier-ok': { const f = m.f; if (!String(f.name || '').trim()) { m.err = 'Le nom du bureau est attendu.'; rendre(); return true; } occupe();
-        envoyerBureau('PATCH', '/' + id + '/editor', { office: { name: f.name, tax_number: f.tax_number, delivery_days: m.jours, billing_mode: f.billing_mode }, contact: m.cid || f.c_name ? { id: m.cid, name: f.c_name, email: f.c_email, phone: f.c_phone } : null, site: null })
+      case 'b-modifier-ok': { const f = m.f, t = k => String(f[k] || '').trim();
+        m.err = !t('name') ? 'Le nom du bureau est attendu.' : !t('tax_number') ? 'La TVA du bureau est attendue.' : !t('c_name') ? 'Le nom du contact est attendu.'
+          : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t('c_email')) ? 'Un e-mail valide du contact est attendu.' : null;
+        if (m.err) { rendre(); return true; } occupe();
+        envoyerBureau('PATCH', '/' + id + '/editor', { office: { name: f.name, tax_number: f.tax_number, delivery_days: m.jours, billing_mode: f.billing_mode }, contact: { id: m.cid, name: f.c_name, email: f.c_email, phone: f.c_phone }, site: null })
           .then(() => { relireBureau('Bureau enregistré.'); change(); }).catch(erreurBureau); return true; }
       case 'b-reglages': ouvrir('b-reglages', vide({ billing_mode: O.billing_mode || 'company', segment: O.segment || '', show_prices: !(O.show_prices === 0 || O.show_prices === false), payment_terms: O.payment_terms, credit_limit: O.credit_limit,
         webshop_discount_percent: O.webshop_discount_percent, free_shipping_terms: O.free_shipping_terms, conditions: O.conditions }), { jours: (O.delivery_days || []).map(Number) }); return true;
@@ -1259,12 +1267,14 @@
     w.f.id_company_client = String(c.id);
     if (c.tax_number) { w.f.tax_number = c.tax_number; }
   }
+  // Le résumé au responsable part seulement si on le coche, comme au panel (offices-onboarding.js:39) et comme la
+  // validation d'un bureau en développement (bureaux_dev.php) : audit fonctionnel du 04/12/2026, Clients 9.
   function nouvelAssistant(opt) {
     const cle = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'pcl-' + Date.now() + '-' + Math.random().toString(16).slice(2);
     return { etape: 0, cle, opt: opt || {}, err: null, busy: false, ok: null,
       f: { id_company_client: '', name: '', tax_number: '', segment: '', payment_terms: 'Comptant', credit_limit: '', contact_name: '', contact_function: '', contact_email: '', contact_phone: '',
         delivery_window_start: '', delivery_window_end: '', delivery_validation: '', webshop_discount_percent: '', free_shipping_terms: '', show_prices: true, billing_mode: 'person',
-        send_summary: true, send_membership: false, dep_nom: '', dep_n: '', st_nom: '', st_mail: '', csv: '', voucher: '', site_existant: '' },
+        send_summary: false, send_membership: false, dep_nom: '', dep_n: '', st_nom: '', st_mail: '', csv: '', voucher: '', site_existant: '' },
       sites: [{ name: '', address: '', postal_code: '', city: '', building: '', floor: '', country: 'BE', route_id: '', access_minutes: '', notes: '', delivery_site_id: null }],
       jours: [1, 2, 3, 4, 5], deps: [], staff: [], vouchers: [] };
   }
@@ -1646,7 +1656,7 @@
       return fenetre('Passer en entreprise', `<div class="pcl-form2">${tvaBloc}${champ('company_name', 'Société', { requis: true, plein: true })}${champ('street', 'Rue')}${champ('street_number', 'Numéro')}${champ('zip', 'Code postal')}${champ('city', 'Ville')}
         ${champ('peppol_identifier', 'Identifiant Peppol', { plein: true, aide: pepAide })}${champ('phone', 'Téléphone', { type: 'tel' })}${champ('email', 'E-mail', { type: 'email' })}
         ${champ('differe', 'Paiement différé', { type: 'case' })}${champ('delai', 'Délai de paiement (jours)', { type: 'number' })}${champ('remise', 'Remise personnelle (%)', { type: 'number' })}<span></span>${champ('comment', 'Note', { plein: true })}</div>
-        <p class="pcl-aide">Comme au panel, la fiche devient une entreprise : le nom de la personne s’efface au profit de la société. Sans adresse complète ni identifiant Peppol, ses factures Peppol seront refusées.</p>`, pied('Passer en entreprise', 'p-entreprise-ok'));
+        <p class="pcl-aide">Comme au panel, la fiche devient une entreprise : le nom de la personne s’efface au profit de la société. Sans adresse complète, ses factures Peppol seront refusées.</p>`, pied('Passer en entreprise', 'p-entreprise-ok'));
     }
     if (m.type === 'p-supprimer') {
       return fenetre(m.entreprise ? 'Supprimer l’entreprise' : 'Supprimer le client', `<p>${esc(m.nom)} sera supprimé${m.entreprise ? 'e' : ''} de TF Buddy. Ses tickets, ses commandes et ses factures restent.</p>${m.entreprise ? '<p class="pcl-aide">Ses bureaux et leurs personnes ne se suppriment pas avec elle : retirez-les d’abord dans Livraison › Bureaux.</p>' : ''}`, pied('Supprimer', 'p-supprimer-ok', true));
