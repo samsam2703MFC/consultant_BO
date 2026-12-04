@@ -49,11 +49,7 @@
 .rh-tag-added{background:#e7f4ec;color:#2E7D4F}.rh-tag-removed{background:#fde8e8;color:#b42318}.rh-tag-qty{background:#fdf1e3;color:#9a5b14}
 </style>
 <section class="section">
-    <ul class="nav nav-tabs mb-3" aria-label="Typ receptury">
-        {% for key, k in {'product': ['/recipes', 'Produkty gotowe'], 'semi': ['/semi-products', 'Półprodukty'], 'composition': ['/compositions', 'Kompozycje']} %}
-            <li class="nav-item"><a class="nav-link {{ key == kind ? 'active' }}" href="{{ root }}{{ k[0] }}">{{ k[1] }}</a></li>
-        {% endfor %}
-    </ul>
+    {# [452] Types de recettes : onglets du groupe « Receptury » (PageTabs), plus de barre locale en double. #}
 
     {% if not versions %}
         <div class="alert alert-info py-2"><i class="bi bi-info-circle"></i> Ta receptura nie ma jeszcze wersji : wersja początkowa zapisuje się automatycznie w ciągu kilku minut (zadanie okresowe) albo przy pierwszej zmianie receptury.

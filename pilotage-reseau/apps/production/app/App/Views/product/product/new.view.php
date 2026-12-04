@@ -156,7 +156,7 @@
                         <div class="row mt-4">
                             <div class="col-2"></div>
                             <div class="col-8">
-                                <button class="btn btn-success">Utwórz</button>
+                                <button class="btn btn-primary">Utwórz</button>
                                 <a href="<?= ROOT ?>/workshop/products#/categories" role="button"
                                    class="btn btn-secondary float-end">Powrót</a>
                             </div>

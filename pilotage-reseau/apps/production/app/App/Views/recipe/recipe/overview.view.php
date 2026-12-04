@@ -21,7 +21,7 @@
         </div>
     </div>
     <section class="section">
-        <?php $recipeTab = 'product'; require dirname(__DIR__) . '/_tabs.view.php'; ?>
+        <?php /* [452] Types de recettes : onglets du groupe « Receptury » (PageTabs) — la barre locale en double est retirée. */ ?>
 
         <div class="card">
             <div class="card-header">
@@ -36,7 +36,7 @@
                         <i class="bi bi-file-earmark-pdf me-1"></i>Produkty bez receptury (PDF)
                     </button>
                     <button class="btn btn-outline-primary btn-sm" onclick="getCostCsv(this)">
-                        Pobierz listę receptur z kosztami wytworzenia (PDF)
+                        Pobierz listę receptur z kosztami wytworzenia (CSV)
                     </button>
                 </div>
                 <div class="row mt-3">
@@ -215,10 +215,10 @@
         btn.disabled = true;
         btn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Generowanie pliku...`;
 
-        downloadCSV(`/ajax/recipes/final-recipes/costs/csv`, 'receptury_produktow_gotowych.pdf')
+        downloadCSV(`/ajax/recipes/final-recipes/costs/csv`, 'receptury_produktow_gotowych.csv') // [450] un CSV, plus un faux .pdf
             .then(function(){
                 btn.disabled = false;
-                btn.innerHTML = `Pobierz listę receptur z kosztami wytworzenia (PDF)`;
+                btn.innerHTML = `Pobierz listę receptur z kosztami wytworzenia (CSV)`;
             })
     }
 

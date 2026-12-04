@@ -42,7 +42,7 @@
                         <form method="POST" class="mx-auto" style="max-width: 860px">
                             <?php $this->view("supplier/material/_fields", ['row' => $row ?? []]); ?>
                             <div class="d-flex justify-content-between mt-4">
-                                <button class="btn btn-warning"><i class="bi bi-check2"></i> Zapisz</button>
+                                <button class="btn btn-primary"><i class="bi bi-check2"></i> Zapisz</button>
                                 <a href="<?= ROOT ?>/material-suppliers" role="button" class="btn btn-secondary">Powrót</a>
                             </div>
                         </form>

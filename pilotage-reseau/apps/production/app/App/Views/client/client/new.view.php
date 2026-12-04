@@ -216,7 +216,7 @@
                     <div class="d-flex justify-content-between mt-2">
                         <a href="<?=ROOT?>/clients" role="button" class="btn btn-link px-0">Anuluj</a>
                     </div>
-                    <button class="btn btn-success" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz klienta</button>
+                    <button class="btn btn-primary" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz klienta</button>
                 </form>
             </div>
         </div>

@@ -165,7 +165,7 @@
                             <div class="row mt-4">
                                 <div class="col-2"></div>
                                 <div class="col-8">
-                                    <button class="btn btn-warning">Zapisz</button>
+                                    <button class="btn btn-primary">Zapisz</button>
                                     <a href="<?= ROOT ?>/users" role="button" class="btn btn-secondary float-end">Powrót</a>
                                 </div>
                             </div>

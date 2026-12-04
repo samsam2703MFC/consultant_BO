@@ -10,7 +10,8 @@ class TestProductStageController extends BaseController
     private TestProductStageService $testProductStageService;
 
     public function __construct(
-        TestProductStageService $testProductStageService
+        TestProductStageService $testProductStageService,
+        private \App\Services\Organization\PageAccessService $access,
     )
     {
         $this->testProductStageService = $testProductStageService;
@@ -81,6 +82,8 @@ class TestProductStageController extends BaseController
 
     public function ajaxUpdatePriority()
     {
+        // [450] App ne contrôle que les pages : l'écriture vérifie le droit de la page (« products »).
+        if (!$this->access->canSee(user('id') ? (int) user('id') : null, '/test-product-stages')) return $this->json(['message' => 'Brak dostępu.'], 403);
         $request = Request::createFromGlobals();
         $data    = $this->getJson($request);
 
