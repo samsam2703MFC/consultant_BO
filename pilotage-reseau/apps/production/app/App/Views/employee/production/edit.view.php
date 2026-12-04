@@ -9,7 +9,7 @@
                 <div class="col-12 col-md-6 order-md-2 order-first">
                     <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
                         <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
+                            <li class="breadcrumb-item"><a href="<?=ROOT?>/production-employees">Pracownicy produkcji</a></li>
                             <li class="breadcrumb-item active" aria-current="page">Pracownik
                             </li>
                         </ol>
@@ -34,8 +34,8 @@
                     </div>
 
                     <?php if (!empty($created)):
-                        $todo = [['Telefon i identyfikator', ROOT . '/workshop/execution#people'], ['Godziny pracy', ROOT . '/workshop/execution#hours'], ['Karta stanowiska', ROOT . '/organization/positions']];
-                        if (!empty($can_pay)) $todo[] = ['Premie i budżet', ROOT . '/production-employees#emp-' . (int) $row['id']];
+                        $todo = [['Telefon i identyfikator', ROOT . '/workshop/execution#people'], ['Godziny pracy', ROOT . '/time/month'], ['Karta stanowiska', ROOT . '/organization/positions']];
+                        if (!empty($can_pay)) $todo[] = ['Płaca (koszt, minimum)', ROOT . '/production-employees#emp-' . (int) $row['id']];
                         ?>
                         <div class="at-note at-note-safe mb-3" role="status">
                             <i class="bi bi-check-circle"></i>
@@ -81,7 +81,7 @@
                             <?php if (!empty($can_pay)): /* [256] Płace : tylko z prawem do Budżetu personelu. */ ?>
                             <div class="col-4">
                                 <span class="form-label d-block">Koszt pracodawcy / mies.</span>
-                                <?php /* Jedna karta płacy (P17) : koszt wpisuje się tylko w Budżecie personelu. */ ?>
+                                <?php /* Jedna karta płacy (P17) : koszt wpisuje się tylko na liście Pracownicy produkcji. */ ?>
                                 <div class="form-control-plaintext"><strong><?= number_format((float) $row['cost'], 2, ',', ' ') ?> zł</strong>
                                     · <a href="<?= ROOT ?>/production-employees#emp-<?= (int) $row['id'] ?>">zmień na liście pracowników</a></div>
                             </div>
@@ -92,7 +92,9 @@
                         <div class="row mt-4">
                             <div class="col-2"></div>
                             <div class="col-8">
-                                <button class="btn btn-warning">Edytuj</button>
+                                <?php /* [455] Lot F n° 14 : PIN i identyfikator zmienia się w jednym miejscu (Tablety › Tablety i PIN). */ ?>
+                                <p class="at-profit-note">PIN i identyfikator tabletu, odblokowanie, zgoda : <a href="<?=ROOT?>/workshop/execution#people">Tablety › Tablety i PIN</a>.</p>
+                                <button class="btn btn-primary">Zapisz</button>
                                 <a href="<?=ROOT?>/production-employees" role="button" class="btn btn-secondary float-end">Powrót</a>
                             </div>
                         </div>

@@ -332,7 +332,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                     <div class="small text-muted">Koszt wpisuje się w <?= \App\Core\Web\PageAccess::visible('/staff/budget') ? '<a href="' . ROOT . '/production-employees">Pracownikach produkcji</a>' : 'Pracownikach produkcji (administrator)' ?> ; tutaj tylko korekta tego miesiąca (urlop bezpłatny, niepełny miesiąc).</div></div>
                                 <div class="d-flex gap-2">
                                     <?php if (!$isLocked): ?>
-                                    <button class="btn btn-sm btn-outline-primary" onclick="syncFromBudget()" title="Koszty wszystkich pracowników tego miesiąca = Budżet personelu (korekty miesiąca zostaną zastąpione)"><i class="bi bi-arrow-repeat"></i> Pobierz z budżetu</button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="syncFromBudget()" title="Koszty wszystkich pracowników tego miesiąca = lista Pracownicy produkcji (korekty miesiąca zostaną zastąpione)"><i class="bi bi-arrow-repeat"></i> Pobierz z listy pracowników</button>
                                     <?php endif; ?>
                                     <button class="btn btn-sm btn-primary" onclick="openEmployeeModal()" <?= $isLocked ? 'disabled title="Miesiąc zamknięty"' : '' ?>>+ Dodaj</button>
                                 </div>
@@ -347,7 +347,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                             <th>Imię</th>
                                             <th>Nazwisko</th>
                                             <th class="text-end">Koszt / miesiąc</th>
-                                            <th class="text-end">Budżet personelu</th>
+                                            <th class="text-end">Pracownicy produkcji</th>
                                             <th style="width:170px"></th>
                                         </tr>
                                         </thead>
@@ -366,7 +366,7 @@ $logisticsCosts = $logistics_costs ?? [];
                                                         <strong><?= number_format((float)$e['monthly_cost'], 2, ',', ' ') ?> zł</strong>
                                                     </td>
                                                     <?php $bc = $budgetCost[(int) $e['employee_ref_id']] ?? null; $corr = $bc !== null && abs($bc - (float) $e['monthly_cost']) > 0.005; ?>
-                                                    <td class="text-end <?= $corr ? 'text-warning' : 'text-muted' ?>"<?= $corr ? ' title="Korekta w tym miesiącu (inna niż Budżet personelu)"' : '' ?>>
+                                                    <td class="text-end <?= $corr ? 'text-warning' : 'text-muted' ?>"<?= $corr ? ' title="Korekta w tym miesiącu (inna niż na liście Pracownicy produkcji)"' : '' ?>>
                                                         <?= $bc === null ? '—' : number_format($bc, 2, ',', ' ') . ' zł' ?><?= $corr ? ' <i class="bi bi-pencil-square"></i>' : '' ?>
                                                     </td>
                                                     <td class="text-end">
@@ -1463,10 +1463,10 @@ $logisticsCosts = $logistics_costs ?? [];
 
     // « Pobierz z budżetu » : koszty tego (otwartego) miesiąca = Budżet personelu.
     function syncFromBudget(){
-        if(!confirm("Ustawić koszty wszystkich pracowników tego miesiąca według Budżetu personelu? Korekty miesiąca zostaną zastąpione.")) return;
+        if(!confirm("Ustawić koszty wszystkich pracowników tego miesiąca według listy Pracownicy produkcji? Korekty miesiąca zostaną zastąpione.")) return;
         postJson("<?= ROOT ?>/ajax/cost-calculator/" + MONTH_ID + "/employees/sync-budget", {})
             .then((r)=> { toast("Zaktualizowano: " + ((r && r.updated) || 0)); setTimeout(()=> location.reload(), 500); })
-            .catch(()=> toast("Błąd pobierania z budżetu"));
+            .catch(()=> toast("Błąd pobierania z listy pracowników"));
     }
 
     function deleteEmployee(id){
