@@ -2657,29 +2657,29 @@ function exJourCalcul(): array
             $ym6 = substr($j6, 0, 7);
             $bm6 = $budMoisPar[$ym6][(string) $id] ?? null;
             $obj6 = null;
-            // La part du jour dans son mois (03/12/2026, audit des doublons du dashboard, 6) : calculée même sans budget, pour
-            // que le dashboard y répartisse l'objectif du mois de TF Buddy quand il existe (le même profil de jour).
-            $p6 = new DateTimeImmutable($ym6 . '-01');
-            $nj6 = (int) $p6->format('t');
-            $part6 = null;
-            if ($pjR !== null) {
-                $den6 = 0.0;
-                for ($k6 = 0; $k6 < $nj6; $k6++) {
-                    $w6 = (int) $p6->modify('+' . $k6 . ' days')->format('N');
-                    if (isset($wdActifs[$w6])) { $den6 += $pjR['poids'][$w6]; }
+            if ($bm6 !== null) {
+                $p6 = new DateTimeImmutable($ym6 . '-01');
+                $nj6 = (int) $p6->format('t');
+                $part6 = null;
+                if ($pjR !== null) {
+                    $den6 = 0.0;
+                    for ($k6 = 0; $k6 < $nj6; $k6++) {
+                        $w6 = (int) $p6->modify('+' . $k6 . ' days')->format('N');
+                        if (isset($wdActifs[$w6])) { $den6 += $pjR['poids'][$w6]; }
+                    }
+                    if ($den6 > 0 && isset($wdActifs[$wd6])) { $part6 = $pjR['poids'][$wd6] / $den6; }
+                } elseif (isset($moyWd[$wd6]) && ($profilSrc === 'memoire' || ($parWd[$wd6]['n'] ?? 0) >= 2)) {
+                    $att6 = 0.0;
+                    for ($k6 = 0; $k6 < $nj6; $k6++) { $att6 += $moyWd[(int) $p6->modify('+' . $k6 . ' days')->format('N')] ?? 0.0; }
+                    if ($att6 > 0) { $part6 = $moyWd[$wd6] / $att6; }
                 }
-                if ($den6 > 0 && isset($wdActifs[$wd6])) { $part6 = $pjR['poids'][$wd6] / $den6; }
-            } elseif (isset($moyWd[$wd6]) && ($profilSrc === 'memoire' || ($parWd[$wd6]['n'] ?? 0) >= 2)) {
-                $att6 = 0.0;
-                for ($k6 = 0; $k6 < $nj6; $k6++) { $att6 += $moyWd[(int) $p6->modify('+' . $k6 . ' days')->format('N')] ?? 0.0; }
-                if ($att6 > 0) { $part6 = $moyWd[$wd6] / $att6; }
+                if ($part6 !== null) { $obj6 = round($bm6['montant'] * $part6, 2); }
+                elseif (isset($wdActifs[$wd6])) {
+                    $jo6 = 0;
+                    for ($k6 = 0; $k6 < $nj6; $k6++) { if (isset($wdActifs[(int) $p6->modify('+' . $k6 . ' days')->format('N')])) { $jo6++; } }
+                    if ($jo6 > 0) { $obj6 = round($bm6['montant'] / $jo6, 2); }
+                }
             }
-            if ($part6 === null && isset($wdActifs[$wd6])) {
-                $jo6 = 0;
-                for ($k6 = 0; $k6 < $nj6; $k6++) { if (isset($wdActifs[(int) $p6->modify('+' . $k6 . ' days')->format('N')])) { $jo6++; } }
-                if ($jo6 > 0) { $part6 = 1 / $jo6; }
-            }
-            if ($bm6 !== null && $part6 !== null) { $obj6 = round($bm6['montant'] * $part6, 2); }
             $d6 = $parJour[$j6] ?? null;
             $ouv6 = $d6 !== null && $d6['ouvert'];
             $mb6 = $ouv6 ? $mbDe($j6, $d6) : null;
@@ -2689,7 +2689,7 @@ function exJourCalcul(): array
                 'ouvert' => $ouv6, 'ca' => $ouv6 ? round($d6['ca'], 2) : null,
                 'caHt' => $ouv6 ? round((float) $d6['ca'] * (1 - $partTvaDe($j6)), 2) : null,
                 'tickets' => $ouv6 ? $d6['tickets'] : null,
-                'net' => $net6 !== null ? round($net6, 2) : null, 'objectif' => $obj6, 'part' => $part6 !== null ? round($part6, 6) : null];
+                'net' => $net6 !== null ? round($net6, 2) : null, 'objectif' => $obj6];
         }
         // Les ventes PAR HEURE du jour (déjà lues par la route des heures) et
         // le planning par personne : la sparkline de la vue réseau et le Gantt
@@ -2815,9 +2815,6 @@ function exJourCalcul(): array
             'objectifJour' => $objJour, 'objectifSource' => $objSrc,
             'objectifMois' => $objMois, 'objectifBase' => $objBase,
             'objectifPart' => $part === null ? null : round($part * 100, 2),
-            // La part du jour dans le mois, telle que l'objectif du jour la prend (le profil, sinon un jour d'ouverture) :
-            // le dashboard y répartit l'objectif du mois de TF Buddy (03/12/2026, audit des doublons, 6).
-            'objectifPartJour' => $part !== null ? round($part, 6) : ($joursOuverts > 0 ? round(1 / $joursOuverts, 6) : null),
             'objectifJoursVus' => $vus,
             'objectifProfil' => $part === null ? null : $profilSrc,
             'projection' => $proj,
