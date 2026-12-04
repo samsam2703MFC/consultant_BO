@@ -161,6 +161,9 @@ function tr_outils(string $role): array {
             // Les posts Facebook (29/11/2026, src/facebook.php) : par le module Social, au jeton de service des portails.
             tr_o('social_lire', "Lit le module Social & Ads du Marketing, en lecture (GET, jeton de service) : /state (posts, publicités, campagnes, formulaires, boutiques, réglages), /shops, /meta/calendriers?du=&au= (publications des Pages, 100 jours au plus), /meta/post-stats?id=&compte=, /commentaires, /messages, /google (avis), /pub/meilleurs, /pub/demandes, /repost, /bilan?periode=semaine|mois, /operations, /suivi/abonnes, /instagram/grille, /instagram/abonnes, /darkposts/commentaires, /meta/campagnes, /meta/portefeuille, /catalogue/offres, /kit, /mediatheque, /audit/api, /shops/api.",
                 ['chemin' => $s('chemin après /api/v1/social, ex. /bilan'), 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']),
+            // Les liens qu'on lui partage (04/12/2026, Sam : « pouvoir lui partager des liens Instagram ou fb ») : src/facebook.php.
+            tr_o('lire_lien_social', "Lit un lien Instagram ou Facebook qu'on te partage (un post, un reel, une Page ; hôtes admis : " . implode(', ', TR_LIENS_SOCIAUX_HOTES) . "), par le module Social : le réseau, le genre, l'auteur, le texte, et son analyse (sujet, ton, mise en page, idée). Pour s'en INSPIRER (« fais-en un comme ça »), le commenter, ou regarder ce que fait un concurrent. Ensuite, si on te le demande, propose un post à la manière de L'Atelier By, au design system (modele_visuel, essayer_visuel, preparer_post_facebook), avec NOS produits et NOS photos. Jamais de copie : ni son texte recopié, ni sa photo ou son image reprise (elles sont à l'autre compte). Un autre lien est refusé.",
+                ['url' => $s('le lien collé, tel quel (https://www.instagram.com/p/…, https://www.facebook.com/…, https://fb.watch/…)')], ['url']),
             tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles), lu à sa source (le module Social). À lire AVANT de composer un visuel : seul ce qu'il contient est admis.", []),
             tr_o('preparer_post_facebook', "Prépare un post Facebook : un BROUILLON dans le calendrier du module Social, rien n'est publié ; le PDG voit à l'écran ce que ça donnera (la Page, le texte, le visuel). Page de la marque L'Atelier By par défaut ; la Page d'un magasin quand le PDG le nomme. Le visuel : PARS D'UN MODÈLE (modele_visuel), ESSAIE-le (essayer_visuel : tu vois le rendu, corrige) avant de le préparer ; en SVG (paramètre visuel) avec le design system SEULEMENT (lis design_system_visuels d'abord : ses polices, ses couleurs, son logo, ses illustrations, les photos de la médiathèque) — le serveur refuse le reste et le rend en image ; ou une photo existante par son adresse https (image). Variables possibles dans le texte : {ville}, {adresse}, {horaires}, {lien}. Texte : le ton de la marque, court, 1 à 3 emojis au plus, pas ton cynisme. LANGUE : chaque Page publie dans ses langues (les magasins flamands — Halle… — en néerlandais) : texte_nl pour eux, en bon néerlandais. PROGRAMMER : date et heure (« publie lundi à 19 h ») ; il part à l'heure dite une fois que le PDG a confirmé. Photos et dessins du site de la marque (atelierby.be : façades des magasins, produits — landing_lire r=all) admis dans le visuel ; adresse et téléphone du magasin : landing_lire.",
                 ['texte' => $s('le texte du post, en français'), 'texte_nl' => $s('le texte en néerlandais : obligatoire pour une Page flamande (Halle…), en plus du français pour une Page bilingue'),
@@ -460,6 +463,7 @@ function tr_outil_statut(string $nom, $in): array {
         'essayer_visuel' => ['idee', 'Je regarde ce que ça donne'],
         'design_system_visuels' => ['lit-code', 'Je relis le design system'],
         'social_lire' => ['lit-code', 'Je lis le module Social'],
+        'lire_lien_social' => ['cherche', 'Je regarde le lien partagé'],
         'publier_post_facebook' => ['deploiement', 'Je publie sur Facebook'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
@@ -655,6 +659,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 [$code, $d] = tr_social('GET', $c . ($p ? '?' . http_build_query($p) : ''));
                 return ["HTTP $code\n" . tr_couper(tr_sans_secret((string) json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), TR_SORTIE_MAX), $code >= 400];
             }
+            case 'lire_lien_social':   // un lien Instagram ou Facebook partagé, vérifié avant l'appel (src/facebook.php)
+                return tr_lien_social_lire($txt('url'));
             case 'design_system_visuels':
                 return [tr_ds_texte(), false];
             case 'preparer_post_facebook':

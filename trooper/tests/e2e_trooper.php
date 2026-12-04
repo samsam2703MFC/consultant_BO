@@ -452,6 +452,40 @@ ok('« programme-le » en toutes lettres : programmé (pas publié)', !$ep && st
 ok('Troop lit tout le module Social (lecture, jeton de service), sans jamais « forcer » un calcul', !$el && str_contains($tl, '"periode":"mois"') && str_contains($tl, '"forcer":false'), $tl);
 [$tl, $el] = tr_outil_executer('social_lire', (object) ['chemin' => '/integration/posts'], []);
 ok('… mais pas ses routes d\'écriture', $el);
+
+// 04/12/2026 (Sam : « rajouter dans les attributs du community manager agent : Faudrait mettre une option de pouvoir lui
+// partager des liens Instagram ou fb ») : lire_lien_social, par le module Social (GET /integration/liens).
+echo "Les liens Instagram et Facebook partagés\n";
+$liensRecus = fn(): array => $fbEtat()['liens'] ?? [];
+ok('Troop a l\'outil des liens partagés, dans la fonction « Posts Facebook et affiches »', in_array('lire_lien_social', array_column(tr_outils('troop'), 'name'), true)
+    && in_array('lire_lien_social', TR_FONCTIONS['facebook'][2], true));
+$avantLiens = count($liensRecus());
+$refus = [];
+foreach (['https://www.tiktok.com/@concurrent/video/1', 'https://instagram.com.exemple.net/p/x', 'https://notfacebook.com/x', 'https://jean@www.instagram.com/p/x',
+    'https://www.instagram.com:8443/p/x', 'ftp://www.facebook.com/x', 'javascript:alert(1)', ''] as $u) $refus[$u] = tr_outil_executer('lire_lien_social', (object) ['url' => $u], []);
+ok('un lien qui n\'est ni Instagram ni Facebook (autre réseau, faux hôte, identifiant, port) : refusé AVANT tout appel au module Social, il dit lesquels il lit',
+    !array_filter($refus, fn($r) => !$r[1] || !str_contains($r[0], 'ni Instagram ni Facebook') || !str_contains($r[0], 'fb.watch')) && count($liensRecus()) === $avantLiens,
+    json_encode($refus, JSON_UNESCAPED_UNICODE));
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://www.instagram.com/reel/C1x2y3/?igsh=abc'], []);
+$recus = $liensRecus();
+ok('un reel Instagram : lu par le module Social (l\'adresse passée telle quelle), son analyse rendue : sujet, ton, mise en page, idée', !$el
+    && str_contains($tl, 'Lien Instagram : un reel de boulangerie.concurrente') && str_contains($tl, 'Sujet : un croissant en gros plan') && str_contains($tl, 'Ton : gourmand, familier')
+    && str_contains($tl, 'Mise en page : photo carrée') && str_contains($tl, 'Idée à reprendre : montrer le feuilletage') && end($recus) === 'https://www.instagram.com/reel/C1x2y3/?igsh=abc', $tl);
+ok('… jamais la photo de l\'autre compte (son adresse n\'est pas rendue à Claude), et la consigne : inspiration seulement, au design system', !str_contains($tl, 'cdninstagram')
+    && str_contains($tl, 'jamais reprise') && str_contains($tl, 'JAMAIS à recopier') && str_contains($tl, 'design system') && !str_contains($tl, '—'), $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'fb.watch/abc123/'], []);
+$recus = $liensRecus();
+ok('un lien fb.watch collé sans https : complété, puis lu (Facebook)', !$el && str_contains($tl, 'Lien Facebook : un post') && end($recus) === 'https://fb.watch/abc123/', $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://m.facebook.com/prive/posts/1'], []);
+ok('un lien illisible (502 du module) : une erreur claire, et quoi demander au PDG', $el && str_contains($tl, 'Lien illisible') && str_contains($tl, 'HTTP 502') && str_contains($tl, 'compte privé'), $tl);
+[$tl, $el] = tr_outil_executer('lire_lien_social', (object) ['url' => 'https://www.facebook.com/refuse/posts/1'], []);
+ok('un lien que le module refuse (422) : son message est rendu', $el && str_contains($tl, 'Le module Social refuse ce lien') && str_contains($tl, 'pas un post, un reel'), $tl);
+ok('un lien Instagram ou Facebook collé : le community manager tout de suite (même une adresse en /photos/, fb.watch ou fb.com)',
+    tr_role_devine('fais-en un comme ça https://www.instagram.com/p/C1x/') === 'community-manager' && tr_role_devine('https://www.facebook.com/latelierby/photos/a.1/2/') === 'community-manager'
+    && tr_role_devine('regarde https://fb.watch/abc/') === 'community-manager' && tr_role_devine('https://fb.com/latelierby') === 'community-manager'
+    && tr_role_devine('https://exemple.com/photo.jpg') === 'assistant-technique' && tr_role_devine('notfacebook.com/x') === null);
+ok('le community manager sait le faire (son tableau « Ce qu\'il sait faire »), et son rôle le dit', (bool) array_filter(tr_competences('community-manager'), fn($x) => $x[1] !== '' && str_contains($x[1], 'lire_lien_social'))
+    && str_contains(TR_ROLES['community-manager'][2], 'liens Instagram ou Facebook'));
 echo "Les rôles de Troop (la matrice)\n";
 $sysR = tr_systeme('troop');
 ok('la matrice des rôles est dans son prompt : qui prend quoi, ce qu\'il lit, ce dont il rend compte, son bilan', str_contains($sysR, '[[role:<id>]]') && str_contains($sysR, 'directeur-financier (Directeur financier)')

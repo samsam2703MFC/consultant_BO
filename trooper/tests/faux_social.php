@@ -37,6 +37,27 @@ $rendre = function (array $p) use ($noms): array {
 };
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/bilan') { echo json_encode(['periode' => $_GET['periode'] ?? 'semaine', 'forcer' => isset($_GET['forcer']), 'posts' => 12]); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/pages') { echo json_encode(['pages' => $pages]); exit; }
+// Les liens partagés (04/12/2026, Sam : « pouvoir lui partager des liens Instagram ou fb ») : comme le vrai module, un lien
+// Instagram ou Facebook est lu (oEmbed) et analysé ; un autre lien, ou un lien que le module refuse (« /refuse/ ») : 422 ;
+// un lien illisible (« /prive/ ») : 502. Chaque adresse reçue est gardée (liens), pour voir ce qui n'est jamais arrivé ici.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $chemin === '/integration/liens') {
+    $u = (string) ($_GET['url'] ?? '');
+    $etat['liens'][] = $u;
+    file_put_contents($f, json_encode($etat));
+    $h = strtolower((string) parse_url($u, PHP_URL_HOST));
+    if (!in_array($h, ['instagram.com', 'www.instagram.com', 'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch', 'fb.com'], true) || str_contains($u, '/refuse/')) {
+        http_response_code(422); echo json_encode(['error' => 'ce lien n\'est pas un post, un reel ou une Page Instagram ou Facebook']); exit;
+    }
+    if (str_contains($u, '/prive/')) { http_response_code(502); echo json_encode(['error' => 'lien illisible : compte privé']); exit; }
+    $ig = str_contains($h, 'instagram');
+    echo json_encode(['lien' => ['url' => $u, 'reseau' => $ig ? 'instagram' : 'facebook', 'genre' => str_contains($u, '/reel/') ? 'reel' : 'post',
+            'auteur' => 'boulangerie.concurrente', 'texte' => 'Notre croissant au beurre, feuilleté en 27 couches. Venez vite !',
+            'image' => 'https://scontent.cdninstagram.com/v/croissant-concurrent.jpg', 'titre' => 'Le croissant du dimanche', 'lu' => 'oembed'],
+        'analyse' => ['sujet' => 'un croissant en gros plan', 'ton' => 'gourmand, familier', 'miseEnPage' => 'photo carrée, texte court en bas',
+            'idee' => 'montrer le feuilletage de près'],
+        'erreur' => null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chemin === '/integration/posts') {
     $id = 'troop-' . (count($etat['posts']) + 1);
     $p = ['id' => $id, 'titre' => mb_substr((string) ($corps['texte'] ?? $corps['texteNl']), 0, 60), 'statut' => 'Brouillon', 'texte' => (string) ($corps['texte'] ?? ''),
