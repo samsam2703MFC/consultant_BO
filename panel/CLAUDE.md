@@ -125,6 +125,34 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+- **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
+  théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
+  + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et
+  reste à une date = théorique + commandes à venir − ventes prévues (moyenne des quatre derniers mêmes jours ouverts).
+  Tout est lu par l'API de TF Buddy (stock, inventaires, produits, `recipes/{id}/cost` en quantité brute, pertes,
+  commandes NEW/IN_TRANSIT) et par les tickets gardés (`svProduitsJour`) ; seules les recettes lues sont gardées un jour
+  (`stkRec:{magasin}`) ; rien n'est écrit. États d'une matière : `manque`, `negatif`, `aVerifier` (unité de la recette),
+  `nonCompte` (TF Buddy n'en tient aucun stock : pas de théorique, on le dit), `ok`. Une commande attendue aujourd'hui ou
+  avant et pas réceptionnée est **à réceptionner** : `GET /dashboard/achats/stock-theorique?shop=[&jusque=][&q=]`, l'outil
+  `stock_theorique` de l'assistant du magasin (ajouté à la FIN de `amOutils`, écrans `stock` et `cmdfour`), et l'à-faire
+  de l'acheteur (`stkAFaire`, en tête, que Troop réponde ou non). La route des pertes renvoie la fiche du magasin : on
+  n'en prend que les pièces. Pas d'écran propre pour l'instant. Tests : `php panel/bin/tests_stock_theorique.php`.
+- **Achats › l'acheteur, la suite** (04/12/2026, Sam : « fais toutes les fonctions ensuite push on line »,
+  `docs/maquettes/appels-offres`). Trois outils de plus dans `src/stock_theorique.php` et `src/appels_offres.php`, tous
+  ajoutés à la FIN de `amOutils` : `a_commander` (ce qu'il faut commander par fournisseur jusqu'à dimanche : stock
+  théorique + déjà commandé − ventes prévues **remises à l'échelle de ce qui reste à faire pour l'objectif de la semaine**,
+  `amBudget` ; facteur borné à `STK_OBJECTIF_MAX`, l'objectif illisible : on le dit et on reste aux ventes habituelles),
+  `ecarts_inventaire` (les deux derniers inventaires complets de la même source, par `invEcart` de
+  `consultant/src/inventaires.php`), `prix_matiere` (prix de la matière, tarifs des fournisseurs **libres** du magasin,
+  repère du catalogue public de bruyerre.be : prix d'article hors TVA, pas un prix négocié, matériel écarté, gardé un
+  jour dans `apoBru:*` ; `GET /dashboard/achats/prix?shop=&q=`) et `appel_offres` (lister, préparer un brouillon —
+  **le modèle n'envoie jamais**). **Appels d'offres** : onglet d'Achats › Matières (`?vue=matieres&ao=appels`, écran
+  `appels` de l'assistant), table **`panel_appel_offre`** (créée au premier appel, `apoTables`), matières **libres
+  seulement** (celles de la centrale sont écartées, et dites), un e-mail par fournisseur depuis la boîte du magasin
+  (`bmEnvoyer`), jamais deux fois au même, les réponses arrivent dans Boîte mail. `GET /dashboard/achats/appels-offres`,
+  `POST /dashboard/achats/appel-offres` (`action` : preparer, enregistrer, envoyer, clore, supprimer). Au banc :
+  `docs/maquettes/clients-panel/banc/appels_sim.php` (aucun e-mail ne part). Tests : `php panel/bin/tests_appels_offres.php`
+  et `php panel/bin/tests_stock_theorique.php`.
 - **Caisse** (`src/caisse.php`, `public/dashboard/caisse.js`, 03/12/2026, module 2 du transfert, maquette
   `docs/maquettes/caisse` validée : « ok fait tout ») : une entrée de Les chiffres, après Année, avec trois onglets repris
   du panel TF Buddy — **Tickets** (les tickets d'un jour, le détail, le reçu ou la facture PDF, la remarque, rattacher un
