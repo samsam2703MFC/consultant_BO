@@ -69,7 +69,11 @@ class WorkshopUiController extends BaseController
     /** Finanse › Faktury i koszty : przypisz nowe pozycje, zatwierdź faktury, sprawdź wzrosty cen (stanowisko Administracja i fakturowanie). */
     public function financeInvoices()
     {
-        $this->view('workshop/finance', ['api_base' => $this->apiBase(), 'session_user' => (int) user('id'), 'finance_view' => 'workspace']);
+        // [455] Pozycje, zatwierdzenie i ceny : w Zaopatrzeniu, jeśli użytkownik je widzi (inaczej dawne przyciski tutaj).
+        $userId = (int) user('id');
+        $supply = false;
+        try { $supply = $this->access->canSee($userId, '/workshop/supply'); } catch (\Throwable $e) { error_log('[finance-invoices] ' . $e->getMessage()); }
+        $this->view('workshop/finance', ['api_base' => $this->apiBase(), 'session_user' => $userId, 'finance_view' => 'workspace', 'in_supply' => $supply]);
     }
 
     /** Finanse › Koszty usług miesiąca : faktury usług po kategoriach, brakujące koszty, zamknięcie → kalkulator kosztów. */
