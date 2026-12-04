@@ -124,9 +124,8 @@
             // [457] Audit UX (D-23) : na stronie Dzisiaj bez spraw, które już są w « Do zrobienia » (data-skip : ich adresy).
             var skip = (banner.dataset.skip || '').split(' ').filter(Boolean);
             var urgent = data.filter(function (n) {
-                if (n.severity !== 'danger') return false;
                 var path = String(n.link_url || '').split(/[?#]/)[0];
-                return !path || !skip.some(function (p) { return path === p || path.indexOf(p + '/') === 0; });
+                return n.severity === 'danger' && (!path || !skip.some(function (p) { return path === p || path.indexOf(p + '/') === 0; }));
             });
             banner.innerHTML = urgent.length ? strip(urgent) : '';
         }
