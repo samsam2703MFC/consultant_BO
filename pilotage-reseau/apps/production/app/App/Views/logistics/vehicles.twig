@@ -1,6 +1,6 @@
 {% extends "layouts/base.twig" %}
 
-{% block title %}Pojazdy i pojemność{% endblock %}
+{% block title %}Pojazdy i kierowcy{% endblock %}
 
 {% block head %}
 <style>
@@ -13,7 +13,7 @@
 {% block page_heading %}
     <div class="page-heading at-profit-head">
         <div class="page-title">
-            <h3>Pojazdy i pojemność</h3>
+            <h3>Pojazdy i kierowcy</h3>
             <p class="text-subtitle text-muted">Pojazdy przewoźników : pojemność, wyjazd, kierowca i dane na CMR</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
@@ -46,7 +46,7 @@
             <form id="addVehicle" data-at-steps class="at-form-steps" autocomplete="off">
                 <section data-step="Przewoźnik i pojazd">
                     <h4 class="at-step-title">Przewoźnik i pojazd</h4>
-                    <p class="at-step-lead">Pojazd należy do przewoźnika z ERP (dane na CMR). Brak przewoźnika ? <a href="{{ root }}/product-carriers">Wysyłka › Przewoźnicy</a>.</p>
+                    <p class="at-step-lead">Pojazd należy do przewoźnika z ERP (dane na CMR). Brak przewoźnika ? <a href="{{ root }}/product-carriers">Przewoźnicy</a>.</p>
                     <div class="row g-3">
                         <div class="col-12 col-md-6"><label class="form-label" for="v_carrier">Przewoźnik *</label>
                             <select class="form-select" name="carrier_id" id="v_carrier" required>
