@@ -403,14 +403,21 @@ function dmPdfDe($code, $raw): ?string
     $b = is_array($j) ? base64_decode((string) ($j['data'] ?? $j['file'] ?? ''), true) : false;
     return is_string($b) && str_starts_with($b, '%PDF') ? $b : null;
 }
-/** Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. */
-function dmOriginal(string $chemin, string $fichier): void
+/**
+ * Sert l'original TF Buddy (le chemin de son PDF), tel quel. Puis exit. `$refaire` (04/12/2026, rapport_transferts.php) :
+ * rend le PDF avec des pages refaites au gabarit, ou null pour le servir tel quel.
+ */
+function dmOriginal(string $chemin, string $fichier, ?callable $refaire = null): void
 {
     [$code, $raw] = achBinaire($chemin);
     $pdf = dmPdfDe($code, $raw);
     if ($pdf === null) {
         http_response_code($code === 404 ? 404 : 502); header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['error' => 'TF Buddy ne rend pas ce PDF (HTTP ' . $code . ').'], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if ($refaire !== null) {
+        $neuf = $refaire($pdf);
+        if (is_string($neuf) && str_starts_with($neuf, '%PDF')) { $pdf = $neuf; header('X-Document: refait'); }
     }
     header('Content-Type: application/pdf');
     header('Content-Length: ' . strlen($pdf));

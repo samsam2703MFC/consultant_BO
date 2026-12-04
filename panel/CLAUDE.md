@@ -212,7 +212,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
   de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
-  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels.
+  niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels,
+  sauf une exception. Les pages « Document de transfert » qu'il ajoute à la fin du PDF du mois sont refaites au gabarit,
+  et les PDF des factures reportées en entier. Ces pages ont leur propre mise en page chez TF Buddy et sont informatives.
+  Cela date du 04/12/2026 (`src/rapport_transferts.php`, maquette `docs/maquettes/rapport-mois-transferts`, variante B).
+  - Les chiffres : relus dans le texte du PDF.
+  - Les lignes : une par facture, date de vente et taux.
+  - Le garde-fou : si les lignes ne retombent pas au centime sur les totaux, ou si poppler-utils / le rendu manquent,
+    le PDF part tel quel.
+  - Tests : `php panel/bin/tests_rapport_transferts.php`.
   Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
   du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :

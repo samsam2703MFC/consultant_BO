@@ -1,0 +1,193 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Tests des pages « Document de transfert » du rapport du mois refaites au gabarit (panel/src/rapport_transferts.php,
+ * 04/12/2026) — sans base, sans réseau, données FICTIVES.
+ *
+ *   php panel/bin/tests_rapport_transferts.php
+ *
+ * La relecture du texte de TF Buddy (lignes, client sous sa ligne, résumé, TVA par taux, pied), le garde-fou (un centime
+ * d'écart : rien n'est refait), une ligne par facture, date et taux, les sorties (« Facturée en »), le HTML au gabarit ;
+ * puis, si poppler-utils est là, le PDF entier : des PDF fabriqués ici (une page de caisse, une page de transfert), le
+ * rendu HTML → PDF en doublure : les pages d'avant gardées, la page de transfert remplacée, le pied et la numérotation
+ * suivis, le PDF tel quel quand rien ne se relit.
+ */
+
+require __DIR__ . '/../src/rapport_transferts.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; } else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+
+// Le texte d'une page de TF Buddy, comme pdftotext -layout le rend (magasin, factures et clients fictifs).
+$entrees = <<<TXT
+                   Document de transfert - entrees de facturation
+                   Mois: 2026-11
+                   Factures émises ce mois-ci pour des ventes des mois précédents.
+
+                   Atelier by Exemple - Ville - Rue Fictive 1, 0000 Ville - BE0000.000.000
+
+                   Résumé
+                   Total HT : 196.78 | TVA : 11.82 | Total TTC : 208.60
+                   Factures : 3 | Transactions : 3
+
+                    Facture / Client                         Vente            Mois source     Mois cible     TVA    HT       TTC
+
+                    260501                                   2026-10-07       2026-10         2026-11        6     21.70    23.00
+
+                    260501                                   2026-10-07       2026-10         2026-11        6     70.75    75.00
+
+                    260512                                   2026-10-01       2026-10         2026-11        6      2.36     2.50
+                    Bureau Fictif Bêta
+
+                    260512                                   2026-10-01       2026-10         2026-11        6      4.81     5.10
+                    Bureau Fictif Bêta
+
+                    260513                                   2026-10-01       2026-10         2026-11        6     97.16   103.00
+                    Société Fictive Alpha
+
+
+                    Taux de TVA                                                    Base HT          Montant TVA
+
+                    6                                                               196.78               11.82
+
+                   Note : ce document est informatif et ne modifie pas le document de caisse, les totaux de caisse ni les fichiers CSV.
+
+                   Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000                  Page 5 / 5
+Powered by TCPDF (www.tcpdf.org)
+TXT;
+
+echo "La relecture\n";
+verifie('montants : « 212.44 », « -3.10 », « 1,234.56 »', rtrCentimes('212.44') === 21244 && rtrCentimes('-3.10') === -310 && rtrCentimes('1,234.56') === 123456 && rtrCentimes('abc') === null);
+$T = rtrLire($entrees);
+$s = $T['sections'][0] ?? [];
+verifie('une section, entrées, novembre 2026', $T !== null && count($T['sections']) === 1 && ($s['sens'] ?? '') === 'entrees' && ($s['mois'] ?? '') === '2026-11', json_encode($T));
+verifie('le résumé en centimes (HT, TVA, TTC ; 3 factures, 3 tickets)', ($s['ht'] ?? 0) === 19678 && ($s['tva'] ?? 0) === 1182 && ($s['ttc'] ?? 0) === 20860 && ($s['factures'] ?? 0) === 3 && ($s['tickets'] ?? 0) === 3);
+verifie('cinq lignes, la TVA par taux', count($s['lignes'] ?? []) === 5 && ($s['taux'][0] ?? null) === ['taux' => 6.0, 'base' => 19678, 'tva' => 1182]);
+verifie('le client sous sa ligne, pas sur la suivante', ($s['lignes'][0]['client'] ?? '?') === '' && ($s['lignes'][1]['client'] ?? '?') === ''
+    && ($s['lignes'][2]['client'] ?? '') === 'Bureau Fictif Bêta' && ($s['lignes'][4]['client'] ?? '') === 'Société Fictive Alpha');
+verifie('le pied de TF Buddy, la ligne du magasin', ($T['pied'] ?? '') === 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000'
+    && str_contains((string) ($T['magasin'] ?? ''), 'BE0000.000.000'));
+$G = rtrGrouper($s['lignes'] ?? []);
+verifie('une ligne par facture, date et taux : 3 lignes, les montants additionnés', count($G) === 3 && $G[0]['ht'] === 9245 && $G[0]['ttc'] === 9800
+    && $G[1]['ht'] === 717 && $G[1]['ttc'] === 760 && $G[1]['client'] === 'Bureau Fictif Bêta', json_encode($G));
+
+echo "Le garde-fou\n";
+verifie('un centime d’écart sur une ligne : rien n’est relu', rtrLire(str_replace('70.75    75.00', '70.76    75.00', $entrees)) === null);
+verifie('TTC − HT ≠ TVA : rien', rtrLire(str_replace('TVA : 11.82', 'TVA : 11.83', $entrees)) === null);
+verifie('la TVA par taux qui ne retombe pas : rien', rtrLire(str_replace('196.78               11.82', '196.78               11.80', $entrees)) === null);
+verifie('sans résumé : rien', rtrLire(str_replace('Total HT : 196.78 | TVA : 11.82 | Total TTC : 208.60', '', $entrees)) === null);
+verifie('sans titre de transfert : rien', rtrLire(str_replace('Document de transfert - entrees de facturation', 'Autre chose', $entrees)) === null);
+$vide = "  Document de transfert - entrées de facturation\n  Mois: 2026-11\n  Total HT : 0.00 | TVA : 0.00 | Total TTC : 0.00\n  Factures : 0 | Transactions : 0\n";
+verifie('aucune facture reportée : une section vide, relue', (rtrLire($vide)['sections'][0]['lignes'] ?? null) === []);
+
+echo "Les sorties\n";
+$sorties = "  Document de transfert - sorties de facturation\n  Mois: 2026-11\n  Total HT : 47.17 | TVA : 2.83 | Total TTC : 50.00\n  Factures : 1 | Transactions : 2\n"
+    . "   Facture / Client                Vente          Mois source    Mois cible    TVA    HT      TTC\n"
+    . "   260620                          2026-11-28     2026-11        2026-12       6     47.17   50.00\n   Cabinet Fictif Gamma\n"
+    . "   Taux de TVA                                   Base HT       Montant TVA\n   6                                              47.17          2.83\n";
+$T2 = rtrLire($entrees . "\n\f" . $sorties);
+verifie('entrées puis sorties : deux sections', $T2 !== null && count($T2['sections']) === 2 && $T2['sections'][1]['sens'] === 'sorties'
+    && $T2['sections'][1]['lignes'][0]['cible'] === '2026-12' && $T2['sections'][1]['lignes'][0]['client'] === 'Cabinet Fictif Gamma');
+
+echo "La page au gabarit\n";
+$h = rtrHtml($T2['sections'] ?? [], ['type' => 'Document de caisse', 'refs' => 'Novembre 2026 · édité le 04/12/2026', 'helvetica' => true]);
+verifie('en-tête : Document de caisse, le mois et la date d’édition', str_contains($h, 'Document de caisse') && str_contains($h, 'Novembre 2026 · édité le 04/12/2026'));
+verifie('les titres, la police des pages de TF Buddy', str_contains($h, 'Factures reportées sur ce mois') && str_contains($h, 'Ventes du mois facturées sur un autre mois')
+    && str_contains($h, 'font-family:Helvetica'));
+verifie('trois lignes groupées en entrées (pas de Mois source ni de Mois cible)', substr_count(explode('class="saut"', $h)[0], '<td class="num">6') === 3
+    && !str_contains($h, 'Mois source') && !str_contains($h, 'Mois cible'), (string) substr_count($h, '<td class="num">6'));
+verifie('les montants au format belge', str_contains($h, '92,45') && str_contains($h, '208,60') && str_contains($h, 'Ventes à 6'));
+verifie('les sorties : « Facturée en » Décembre 2026', str_contains($h, 'Facturée en') && str_contains($h, 'Décembre 2026'));
+verifie('le client échappé', str_contains(rtrHtml([['sens' => 'entrees', 'mois' => '2026-11', 'ht' => 100, 'tva' => 6, 'ttc' => 106, 'factures' => 1, 'tickets' => 1,
+    'lignes' => [['facture' => 'F1', 'client' => '<b>x</b>', 'vente' => '2026-10-01', 'source' => '2026-10', 'cible' => '2026-11', 'taux' => 6.0, 'ht' => 100, 'ttc' => 106]],
+    'taux' => [['taux' => 6.0, 'base' => 100, 'tva' => 6]]]], []), '&lt;b&gt;x&lt;/b&gt;'));
+$p = rtrPiedHtml('Atelier by Exemple', 5, 5);
+verifie('le pied : le texte de TF Buddy, la page comptée depuis 5, « / 5 »', str_contains($p, 'Atelier by Exemple') && str_contains($p, '(4+parseInt') && str_contains($p, '" / 5"'));
+
+// --- Le PDF entier : des PDF fabriqués ici (Helvetica, texte posé ligne à ligne). -----------------------------------
+/** Un PDF minimal : $pages = liste de pages, chacune une liste de [x, y depuis le haut, texte]. */
+function pdfMini(array $pages): string
+{
+    $o = []; $kids = [];
+    $o[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    $o[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    $n = 4;
+    foreach ($pages as $lignes) {
+        $flux = '';
+        foreach ($lignes as [$x, $y, $t]) {
+            $t = (string) mb_convert_encoding($t, 'Windows-1252', 'UTF-8');
+            $flux .= 'BT /F1 9 Tf ' . $x . ' ' . (842 - $y) . ' Td (' . str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $t) . ") Tj ET\n";
+        }
+        $o[$n] = '<< /Length ' . strlen($flux) . " >>\nstream\n" . $flux . "endstream";
+        $o[$n + 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' . $n . ' 0 R >>';
+        $kids[] = ($n + 1) . ' 0 R'; $n += 2;
+    }
+    $o[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($kids) . ' >>';
+    ksort($o);
+    $pdf = "%PDF-1.4\n"; $pos = [];
+    foreach ($o as $i => $c) { $pos[$i] = strlen($pdf); $pdf .= $i . " 0 obj\n" . $c . "\nendobj\n"; }
+    $x = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($o) + 1) . "\n0000000000 65535 f \n";
+    foreach ($o as $i => $c) { $pdf .= sprintf("%010d 00000 n \n", $pos[$i]); }
+    return $pdf . 'trailer << /Size ' . (count($o) + 1) . " /Root 1 0 R >>\nstartxref\n" . $x . "\n%%EOF\n";
+}
+$caisse = [[420, 50, 'DOCUMENT DE CAISSE'], [400, 64, 'Novembre 2026 · édité le 04/12/2026'], [50, 120, 'Ventes du mois'], [50, 800, 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville'], [500, 800, 'Page 1 / 2']];
+$ligne = static fn (int $y, string $f, string $d, string $ht, string $ttc): array => [[55, $y, $f], [200, $y, $d], [270, $y, '2026-10'], [330, $y, '2026-11'], [390, $y, '6'], [440, $y, $ht], [500, $y, $ttc]];
+$transfert = array_merge([[50, 50, 'Document de transfert - entrees de facturation'], [50, 64, 'Mois: 2026-11'],
+    [50, 110, 'Total HT : 196.78 | TVA : 11.82 | Total TTC : 208.60'], [50, 124, 'Factures : 3 | Transactions : 3'],
+    [55, 150, 'Facture / Client'], [200, 150, 'Vente'], [270, 150, 'Mois source'], [330, 150, 'Mois cible'], [390, 150, 'TVA'], [440, 150, 'HT'], [500, 150, 'TTC']],
+    $ligne(170, '260501', '2026-10-07', '92.45', '98.00'), $ligne(190, '260512', '2026-10-01', '7.17', '7.60'), [[55, 201, 'Bureau Fictif Bêta']],
+    $ligne(220, '260513', '2026-10-01', '97.16', '103.00'), [[55, 231, 'Société Fictive Alpha']],
+    [[55, 270, 'Taux de TVA'], [300, 270, 'Base HT'], [450, 270, 'Montant TVA'], [55, 290, '6'], [300, 290, '196.78'], [450, 290, '11.82'],
+     [50, 330, 'Note : ce document est informatif et ne modifie pas le document de caisse, les totaux de caisse ni les fichiers CSV.'],
+     [50, 800, 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville'], [500, 800, 'Page 2 / 2']]);
+$vu = [];
+$rendu = static function (string $html, array $meta) use (&$vu): string {
+    $vu[] = [$html, $meta];
+    return pdfMini([[[50, 50, 'REFAIT-BANC'], [50, 70, str_contains($html, 'Factures reportées sur ce mois') ? 'GABARIT' : '?']]]);
+};
+
+if (rtrOutil('pdfunite', ['-v']) === null && rtrOutil('pdfinfo', ['-v']) === null) {
+    echo "Le PDF entier : poppler-utils absent, sauté\n";
+} else {
+    echo "Le PDF entier\n";
+    $restes = glob(sys_get_temp_dir() . '/rtr-*');
+    $avant = pdfMini([$caisse, $transfert]);
+    $texte = static function (string $pdf, int $p): string {
+        $f = tempnam(sys_get_temp_dir(), 'rtrt'); file_put_contents($f, $pdf);
+        $t = (string) rtrOutil('pdftotext', ['-layout', '-f', $p, '-l', $p, $f, '-']); unlink($f);
+        return $t;
+    };
+    verifie('le PDF fabriqué se relit (page 2)', rtrLire($texte($avant, 2)) !== null, $texte($avant, 2));
+    $apres = rtrRefaire($avant, $rendu);
+    $f = tempnam(sys_get_temp_dir(), 'rtrt'); file_put_contents($f, (string) $apres); $nb = rtrPages($f); unlink($f);
+    verifie('refait : deux pages', $apres !== null && $nb === 2, var_export($nb, true));
+    verifie('la page de caisse gardée telle quelle', $apres !== null && str_contains($texte($apres, 1), 'DOCUMENT DE CAISSE'));
+    verifie('la page de transfert remplacée par la page au gabarit', $apres !== null && str_contains($texte($apres, 2), 'REFAIT-BANC') && str_contains($texte($apres, 2), 'GABARIT')
+        && !str_contains($texte($apres, 2), 'Document de transfert'));
+    $m = $vu[0][1]['piedHtml'] ?? '';
+    verifie('le pied de TF Buddy, la page 2 / 2', str_contains($m, 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville') && str_contains($m, '(1+parseInt') && str_contains($m, '" / 2"'), $m);
+    verifie('l’en-tête repris de la page 1 (« Novembre 2026 · édité le 04/12/2026 »)', str_contains($vu[0][0] ?? '', 'Novembre 2026 · édité le 04/12/2026')
+        && str_contains($vu[0][0] ?? '', 'Document de caisse'));
+    $vu = [];
+    verifie('sans page de transfert : tel quel (null), rien de rendu', rtrRefaire(pdfMini([$caisse]), $rendu) === null && $vu === []);
+    $faux = $transfert; $faux[] = [55, 240, '260514']; $faux[] = [200, 240, '2026-10-01']; $faux[] = [270, 240, '2026-10']; $faux[] = [330, 240, '2026-11'];
+    $faux[] = [390, 240, '6']; $faux[] = [440, 240, '1.00']; $faux[] = [500, 240, '1.06'];
+    verifie('une ligne de plus que les totaux : tel quel (null)', rtrRefaire(pdfMini([$caisse, $faux]), $rendu) === null && $vu === []);
+    verifie('un rendu qui échoue : tel quel (null)', rtrRefaire($avant, static fn (): ?string => null) === null);
+    verifie('pas un PDF : null', rtrRefaire('<html>', $rendu) === null);
+    $vu = [];
+    $seul = rtrRefaire(pdfMini([$transfert]), $rendu);
+    verifie('le document seul : refait en entier, « Factures reportées », pied « / 1 »', $seul !== null && str_contains($vu[0][0] ?? '', 'Factures reportées</b>')
+        && str_contains($vu[0][0] ?? '', 'Novembre 2026 · édité le ') && str_contains($vu[0][1]['piedHtml'] ?? '', '" / 1"'));
+    verifie('rien ne reste dans le dossier temporaire', glob(sys_get_temp_dir() . '/rtr-*') === $restes);
+}
+
+echo "\n$ok ok, $ko KO\n";
+exit($ko > 0 ? 1 : 0);
