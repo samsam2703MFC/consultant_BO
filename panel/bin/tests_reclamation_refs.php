@@ -159,6 +159,24 @@ verifie('§17 : une matière qui n’est pas dans la livraison : refusée (422)'
 verifie('§17 : la livraison d’un autre magasin : refusée (403)', (rcLigneLivree(2, 487, 68)['code'] ?? 0) === 403);
 verifie('§17 : une livraison illisible : relire (502)', (rcLigneLivree(2, 400, 68)['code'] ?? 0) === 502);
 
+// Le plafond affiché avant l'envoi (décision du 04/12/2026, audit part 6, D7) : la même lecture que le refus, en lecture seule.
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : le plafond, l’unité et les colis livrés de la ligne', $x === ['ok' => true, 'plafond' => 48.0, 'unite' => 'pcs', 'colis' => 2.0, 'taille' => 24.0, 'livre' => true], json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '763'];
+$x = ep_reclamation_plafond();
+verifie('D7 : rien de livré : le commandé, dit comme tel', ($x['plafond'] ?? null) === 12.0 && $x['livre'] === false && $x['colis'] === 1.0, json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '487', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : la livraison d’un autre magasin : refusée, aucun plafond', ($x['error'] ?? '') === 'cette livraison n’est pas celle du magasin' && !isset($x['plafond']), json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => '486', 'matiere' => '999'];
+$x = ep_reclamation_plafond();
+verifie('D7 : une matière hors de la livraison : refusée', ($x['error'] ?? '') === 'cette matière n’est pas dans la livraison choisie' && !isset($x['plafond']), json_encode($x));
+$_GET = ['shop' => '2', 'livraison' => 'x', 'matiere' => '68'];
+$x = ep_reclamation_plafond();
+verifie('D7 : paramètres manquants : refusés, rien n’est lu', ($x['error'] ?? '') === 'magasin, livraison et matière attendus', json_encode($x));
+$_GET = [];
+
 echo "Les noms des magasins, les pièces jointes\n";
 verifie('les noms des magasins par l’API (/consultant/shops), sans SQL', rcNomsDesMagasins() === [2 => 'Gosselies', 5 => 'Namur'], json_encode(rcNomsDesMagasins()));
 $P = rcPieces([['uuid' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'original_name' => 'bon.pdf', 'url' => 'https://s3.example/x', 'path' => 'secret/x'], ['uuid' => '../etc/passwd'], 'x']);

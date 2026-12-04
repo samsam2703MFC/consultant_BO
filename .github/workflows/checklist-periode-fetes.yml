@@ -1,0 +1,82 @@
+name: Checklist « Période de Fêtes » au panel TF Buddy
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/checklist_periode_fetes.php (04/12/2026, demande de Sam) : la
+# checklist « 1.2.03 · Période de Fêtes » et ses tâches (dégustations de bûches et de galettes samedi et dimanche à
+# 11:00, photo des bons de commande sur le comptoir chaque jour à 11:00), par le moteur de l'assistant de l'écran
+# Tâches et le compte du cockpit. Le détail (appels, réponses) reste sur le serveur, dans le dossier privé
+# (/var/lib/consulant_bo/prive/checklists/) ; le journal ci-dessous n'a qu'un résumé.
+#
+# À la main (Actions › ce workflow › Run workflow) : « essai » ne fait que lire et dire ; « ECRIRE » crée ; « PAUSE »
+# met la checklist en pause ; « NIVEAUX » détache de ses tâches les niveaux écartés (« 1 », « Indépandant », « Master »,
+# « Candidat Franchisé », et ceux du champ « niveaux », passé en base64 : rien de ce qu'on y tape n'entre dans la commande).
+# Relancer ECRIRE ne recrée rien de ce qui existe déjà.
+# Tout seul : le 31 janvier à 22:00 UTC (23:00 à Bruxelles), la pause — la fin de la période. Chaque année : une
+# checklist réactivée pour les Fêtes suivantes se remet en pause d'elle-même.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit), ECRIRE (créer), PAUSE (fin de la période) ou NIVEAUX (retirer les niveaux écartés)"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE, PAUSE, NIVEAUX]
+      niveaux:
+        description: "essai ou NIVEAUX : d'autres niveaux de poste à retirer, noms exacts séparés par ; (ex. Master ; Candidat Franchisé)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "0 22 31 1 *"
+
+concurrency:
+  group: checklist-periode-fetes
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  checklist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (fait en partie, refus du panel) : détail dans le rapport ; sortie 2 : rien n'est fait.
+      - name: Essai, création ou pause, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event_name == 'schedule' && 'PAUSE' || github.event.inputs.action }}
+          NIVEAUX_EN_PLUS: ${{ github.event.inputs.niveaux }}
+        run: |
+          case "${ACTION}" in
+            ECRIRE) MODE="--appliquer"; NOM="creation" ;;
+            PAUSE)  MODE="--pause";     NOM="pause" ;;
+            NIVEAUX) MODE="--niveaux";  NOM="niveaux" ;;
+            *)      MODE="";            NOM="essai" ;;
+          esac
+          EN_PLUS=""
+          if [ -n "${NIVEAUX_EN_PLUS}" ] && [ "${MODE}" != "--appliquer" ] && [ "${MODE}" != "--pause" ]; then
+            EN_PLUS="--retirer64=$(printf '%s' "${NIVEAUX_EN_PLUS}" | base64 -w0)"
+          fi
+          echo "mode : ${NOM}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/checklists && chmod 700 /var/lib/consulant_bo/prive/checklists && \
+             cd '${TARGET_DIR}' && timeout 900 php consultant/bin/checklist_periode_fetes.php ${MODE} ${EN_PLUS} \
+               --rapport=/var/lib/consulant_bo/prive/checklists/periode-fetes_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"

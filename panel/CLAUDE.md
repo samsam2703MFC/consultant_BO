@@ -325,6 +325,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
   webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
   Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
+- **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
+  ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
+  `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir
+  (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
+  La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
+  pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
@@ -458,6 +464,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       remise) par `PATCH /panel/shops/{s}/b2b/clients/{id}`, le délai par `/clients/{id}` ; un identifiant Peppol absent ne
       compte plus dans `pclManques` (sa forme, si) ; une remise d'offre de type 0 est en euros (`ocTypeRemise`) ; l'en-tête des documents composés au
       nom commercial (`representative_name`, `consignor_*`, `doc_magasin.php`) ; `svH` suit `ventesGardeValable`.
+    - Les points à décider (Sam : « ok fais tous les points à décider » ; `docs/maquettes/decisions-audit/<NN>-*/`, table
+      dans `LISEZMOI.md`) : `PanelApi::http` demande `Accept-Language: fr` aux seules lectures (GET) ; Rapports garde le
+      jour et le mois dans l'adresse (`rj`, `rm`) ; Caisse accepte `selon: 'vente'` + `tard` ; Émises ne liste que les
+      entreprises ; le délai de paiement d'une entreprise se lit sans s'écrire ; Pertes s'ouvre sur l'original de TF
+      Buddy ; un CSV se télécharge (`doc.js`) ; plus de `finalize-export` pour une réclamation produit ; « au plus N »
+      d'une réclamation (`GET /fournisseurs/reclamation/plafond`) ; « Livrer à » du bon = la rue du magasin ; Payonic
+      (paiement 7) nommé.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

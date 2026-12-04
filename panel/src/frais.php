@@ -667,8 +667,14 @@ function wr_exploitation_frais_modifier(): array
     $montant = $b['montant'] ?? null;
     $desc = is_string($b['description'] ?? null) ? trim((string) preg_replace('/\s+/u', ' ', $b['description'])) : '';
     if ($type <= 0) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le type de frais.']; }
-    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $d) || !checkdate((int) $d[2], (int) $d[3], (int) $d[1]) || substr($date, 0, 7) < '2020-01' || substr($date, 0, 7) > phMoisMax()) {
-        http_response_code(422); return ['ok' => false, 'error' => 'La date : un jour valide, jusqu’à décembre de l’année prochaine.'];
+    // La borne est gardée (décision du 04/12/2026, audit part 7, C4 : un frais au-delà ne se lirait pas au dashboard,
+    // phMoisDemande) ; le refus dit la date limite.
+    $limite = '31/12/' . substr(phMoisMax(), 0, 4);
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $d) || !checkdate((int) $d[2], (int) $d[3], (int) $d[1]) || substr($date, 0, 7) < '2020-01') {
+        http_response_code(422); return ['ok' => false, 'error' => 'La date : un jour valide, du 01/01/2020 au ' . $limite . '.'];
+    }
+    if (substr($date, 0, 7) > phMoisMax()) {
+        http_response_code(422); return ['ok' => false, 'error' => 'La date : au plus tard le ' . $limite . '. Un frais se saisit jusqu’à décembre de l’année prochaine.'];
     }
     if (!is_numeric($montant) || (float) $montant <= 0 || (float) $montant > PH_MONTANT_MAX) { http_response_code(422); return ['ok' => false, 'error' => 'Le montant : un nombre positif.']; }
     if (mb_strlen($desc) > PH_DESC_MAX || $desc !== strip_tags($desc)) { http_response_code(422); return ['ok' => false, 'error' => 'La description : ' . PH_DESC_MAX . ' caractères au plus, en texte.']; }

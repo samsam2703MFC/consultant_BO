@@ -166,8 +166,18 @@ function ep_redevances_pdf(int $shop): void
     if (($x = btqBonMagasin($shop, 'les redevances')) !== null) { $json(403, $x['texte']); }
     [$d, $e] = redRelire((int) ($_GET['id'] ?? 0));
     if ($d === null) { $json(http_response_code() ?: 404, (string) ($e['error'] ?? 'Facture inconnue.')); }
-    $num = preg_replace('/[^\w.-]+/', '-', (string) ($d['invoice']['invoice_number'] ?? '')) ?: (string) $d['invoice']['id'];
-    dmOriginal('/panel/royalties/invoices/' . (int) $d['invoice']['id'] . '/pdf', 'redevances-' . trim($num, '-'));
+    dmOriginal('/panel/royalties/invoices/' . (int) $d['invoice']['id'] . '/pdf', redFichierPdf($d['invoice']));
+}
+
+/**
+ * Le nom du PDF d'une facture de redevances : « Redevances_RB-202611-0003 » (`dmFichier`, comme Facture_…, Ticket_…,
+ * Bon-de-commande_…), sinon son id (décision du 04/12/2026, audit part 7, C3 : notre nom, en français ; TF Buddy n'en
+ * documente pas pour cette route, le panel retombe sur `royalty_invoice_{id}.pdf`).
+ */
+function redFichierPdf(array $facture): string
+{
+    $num = is_scalar($facture['invoice_number'] ?? null) ? trim((string) $facture['invoice_number']) : '';
+    return dmFichier('Redevances', $num !== '' ? $num : (string) (int) ($facture['id'] ?? 0));
 }
 
 /* ── Les écritures ─────────────────────────────────────────────────────────────────────────────── */

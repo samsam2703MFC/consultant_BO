@@ -517,6 +517,7 @@ if (str_starts_with($path, '/exploitation/frais')) {
 }
 if ($path === '/fournisseurs/reclamations') { echo json_encode(ep_fournisseurs_reclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if ($path === '/fournisseurs/reclamation-refs') { echo json_encode(ep_reclamation_refs(), JSON_UNESCAPED_UNICODE); return true; }
+if ($path === '/fournisseurs/reclamation/plafond') { echo json_encode(ep_reclamation_plafond(), JSON_UNESCAPED_UNICODE); return true; }   // le plafond, avant l'envoi (04/12/2026)
 if ($path === '/fournisseurs/reclamation' && $_SERVER['REQUEST_METHOD'] === 'POST') { $r = wr_reclamation_creer(); echo json_encode($r, JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
