@@ -11,6 +11,8 @@
  *  - Przyjęcia [230] : kontrola przyjęć dnia — dostawy z zamówień dostawców (lista z lewej), pozycja po pozycji : ilość,
  *    partia, termin, temperatura (chłodnia), OK / Niezgodność (co jest nie tak, zdjęcie z aparatu tabletu, opis, decyzja) ;
  *    zapis = przyjęcie w zamówieniu + NC ; operator jak w paletyzacji. Zadanie « Kontrola przyjęć » zalicza się samo.
+ *    [461] Audit UX B-26 : jedyne miejsce przyjęcia dostaw (tablet grupy tylko pokazuje stan) — także zamówienia bez terminu
+ *    i z terminem w 7 następnych dniach, waga niezgodności do wyboru (drobna / poważna / krytyczna).
  */
 (function () {
     'use strict';
@@ -480,13 +482,16 @@
     const dm = (iso) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : '';
     const kindLabel = (k) => labels['rc_kind_' + k] || (rec && rec.kinds[k]) || k;
     const decLabel = (k) => labels['rc_dec_' + k] || (rec && rec.decisions[k]) || k;
+    // [461] Waga NC (jak w dawnym asystencie tabletu grupy) : wybrana albo domyślna — zwrot, jakość, temperatura, termin → poważna.
+    const SEVERITIES = ['minor', 'major', 'critical'];
+    const sevOf = (d) => d.severity || (d.decision === 'return' || d.kinds.some(k => ['quality', 'temp', 'date'].includes(k)) ? 'major' : 'minor');
     // Pozycje do sprawdzenia : reszta do przyjęcia albo przyjęte dziś (np. wcześniej na tablecie grupy).
     const toCheck = (l) => l.remaining > 0 || !!l.today;
     const lineDraft = (l) => {
         if (!draft[l.id]) {
             draft[l.id] = {status: null, qty: recOrder.receivable && l.remaining > 0 ? String(l.remaining).replace('.', lang === 'fr' ? ',' : ',') : '',
                 lot: l.today?.lot || '', bb: l.today?.best_before || '', temp: l.today?.temperature != null ? String(l.today.temperature).replace('.', ',') : '',
-                kinds: [], desc: '', decision: null, photos: []};
+                kinds: [], desc: '', decision: null, severity: null, photos: []};
         }
         return draft[l.id];
     };
@@ -502,8 +507,11 @@
         const s = rec;
         const st = s.stats;
         const orders = s.orders.length ? s.orders.map(o => {
-            const state = o.check ? (o.check.arrived ? t('rc_checked', {ok: o.check.ok, nc: o.check.nc}) : t('rc_missing')) : (o.due ? t('rc_todo') : t('rc_overdue', {date: dm(o.delivery_date)}));
-            const cls = o.check ? (o.check.arrived ? (o.check.nc ? 'is-nc' : 'is-ok') : 'is-miss') : (o.due ? '' : 'is-late');
+            // [461] B-26 : seul poste de réception — aussi les commandes sans date et celles attendues dans les 7 jours (en avance).
+            const planned = o.planned || (o.due ? 'day' : 'late');
+            const state = o.check ? (o.check.arrived ? t('rc_checked', {ok: o.check.ok, nc: o.check.nc}) : t('rc_missing'))
+                : (planned === 'day' ? t('rc_todo') : (planned === 'ahead' ? t('rc_ahead', {date: dm(o.delivery_date)}) : (planned === 'undated' ? t('rc_undated') : t('rc_overdue', {date: dm(o.delivery_date)}))));
+            const cls = o.check ? (o.check.arrived ? (o.check.nc ? 'is-nc' : 'is-ok') : 'is-miss') : (planned === 'late' ? 'is-late' : '');
             return `<button type="button" class="rc-order ${cls} ${o.id === recSel ? 'is-on' : ''}" data-rorder="${o.id}">
                 <b>${esc(o.supplier)}</b><small>${esc(o.code)} · ${esc(t('rc_lines', {n: o.lines}))}</small><span class="rc-state">${esc(state)}</span></button>`;
         }).join('') : `<p class="kiosk-muted rc-none">${esc(t('rc_none'))}</p>`;
@@ -574,7 +582,8 @@
             <div class="rc-photos">${d.photos.map((p, i) => `<span class="rc-ph"><img src="${p}" alt=""><button type="button" data-unphoto="${i}" aria-label="${esc(t('close'))}">✕</button></span>`).join('')}
                 ${d.photos.length < 4 ? `<button type="button" class="rc-cam" data-photo>📷<small>${esc(t('rc_photo'))}</small></button>` : ''}
                 <label class="rc-desc"><small>${esc(t('rc_desc'))}</small><input data-f="desc" value="${esc(d.desc)}" maxlength="1000" placeholder="${esc(t('rc_desc_ph'))}"></label></div>
-            <div><small>${esc(t('rc_decision'))}</small><div class="rc-chips is-dec">${decisions}</div></div></div>`;
+            <div><small>${esc(t('rc_decision'))}</small><div class="rc-chips is-dec">${decisions}</div></div>
+            <div><small>${esc(t('rc_sev'))}</small><div class="rc-chips">${SEVERITIES.map(k => `<button type="button" class="${sevOf(d) === k ? 'is-on' : ''}" aria-pressed="${sevOf(d) === k}" data-sev="${k}">${esc(t('rc_sev_' + k))}</button>`).join('')}</div></div></div>`;
     }
 
     // Panel odczytu etykiety pod pozycją : miniatura, postęp, kandydaci (LOT, data) do dotknięcia.
@@ -658,6 +667,7 @@
             renderReceiving();
         }));
         el.querySelectorAll('[data-dec]').forEach(b => b.addEventListener('click', () => { lineDraft(line(b)).decision = b.dataset.dec; renderReceiving(); }));
+        el.querySelectorAll('[data-sev]').forEach(b => b.addEventListener('click', () => { lineDraft(line(b)).severity = b.dataset.sev; renderReceiving(); }));
         el.querySelectorAll('[data-unphoto]').forEach(b => b.addEventListener('click', () => { lineDraft(line(b)).photos.splice(Number(b.dataset.unphoto), 1); renderReceiving(); }));
         const file = el.querySelector('[data-photo-input]');
         el.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', () => { file.dataset.line = b.closest('[data-rline]').dataset.rline; file.value = ''; file.click(); }));
@@ -731,7 +741,7 @@
                     best_before: edit && d.bb ? d.bb : null, temperature: edit && l.cold ? temp : null});
                 if (d.status === 'nc') {
                     if (!d.kinds.length || !d.decision) { toast(t('rc_need_kind', {name: l.name}), true); return; }
-                    body.problems.push({line_id: l.id, kinds: d.kinds, description: d.desc.trim(), decision: d.decision, photos: d.photos});
+                    body.problems.push({line_id: l.id, kinds: d.kinds, description: d.desc.trim(), decision: d.decision, ...(d.severity ? {severity: d.severity} : {}), photos: d.photos});
                 }
             }
         }

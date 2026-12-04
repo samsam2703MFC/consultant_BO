@@ -15,6 +15,8 @@ use App\Services\Purchasing\ReceivingWizardService;
  * Tablet pakowania, trzeci tryb « Przyjęcia » [230] : kontrola przyjęć dnia — dostawy dnia z zamówień dostawców,
  * pozycja po pozycji OK / niezgodność (ilość, partia, termin, temperatura, zdjęcia z aparatu tabletu, decyzja).
  * Każdy sparowany tablet, bez PIN ; operator = osoba obecna wybrana na tablecie (jak w paletyzacji).
+ * [461] Audit UX B-26 : jedyne miejsce przyjęcia dostaw (asystent tabletu grupy wycofany) — lista obejmuje też otwarte
+ * zamówienia bez terminu i z terminem w 7 następnych dniach (dostawa przed terminem).
  */
 final class ReceivingController
 {
@@ -25,7 +27,7 @@ final class ReceivingController
     public function day(ApiRequest $request): ApiResult
     {
         $day = ReceivingWizardService::day($request->query('date'));
-        return new ApiResult($this->receiving->overview($day) + ['now' => date('Y-m-d H:i:s'), 'people' => $this->board->presentPeople()]);
+        return new ApiResult($this->receiving->overview($day, true) + ['now' => date('Y-m-d H:i:s'), 'people' => $this->board->presentPeople()]);
     }
 
     public function order(ApiRequest $request): ApiResult

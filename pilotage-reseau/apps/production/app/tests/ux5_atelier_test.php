@@ -125,7 +125,7 @@ foreach (glob($app . '/App/Views/workshop/*.twig') as $f) {
 }
 $check(true, 'tablets: zoom allowed, no app-wide aria-live, Polish loading text');
 $kiosk = $src('public/assets/js/workshop/kiosk.js');
-$check(str_contains($kiosk, 'aria-selected="${k === active}" aria-label="${esc(t(label))}"') && substr_count($kiosk, "data-lang aria-label=") === 2, 'Group tablet: tabs and language chip have an accessible name');
+$check(str_contains($kiosk, 'aria-selected="${k === cur}" aria-label="${esc(t(label))}"') && substr_count($kiosk, "data-lang aria-label=") === 2, 'Group tablet: tabs and language chip have an accessible name');
 $check(str_contains($src('public/assets/css/packing.css'), 'label.rc-in:focus-within') && !str_contains($src('public/assets/css/packing.css'), 'min-height: 38px'), 'Packing: visible focus, 48 px targets');
 $kcss = $src('public/assets/css/kiosk.css');
 $check(str_contains($kcss, '--k-bg: #faf7f2') && !str_contains($kcss, 'backdrop-filter') && !preg_match('/font-weight: (500|600|650)\b/', $kcss), 'Kiosk CSS: DS tokens, no glass blur, weights 400/700');
