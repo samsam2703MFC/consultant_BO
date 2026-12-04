@@ -1,0 +1,97 @@
+{% extends "layouts/base.twig" %}
+
+{# [460] C-15 (maquette 2) : nowe produkty z samym dawnym « Status » — proponowany etap, zaznaczenie, jedno zatwierdzenie.
+   Etap zapisany jak « Zmień etap » ; dawny status zostaje w produkcie i w historii jego etapu. #}
+
+{% block title %}Nowe produkty : statusy → etapy{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3>Nowe produkty : stare statusy → etapy</h3>
+            <p class="text-subtitle text-muted">Jeden stan na produkt : etap (tablica i lista). Dawny « Status » zostaje w historii produktu.</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+{% set n = rows|length %}
+{% set word = n == 1 ? 'produkt' : ((n % 10 >= 2 and n % 10 <= 4 and (n % 100 < 10 or n % 100 >= 20)) ? 'produkty' : 'produktów') %}
+{% set has = n == 1 ? 'ma' : ((n % 10 >= 2 and n % 10 <= 4 and (n % 100 < 10 or n % 100 >= 20)) ? 'mają' : 'ma') %}
+<section class="section">
+    {% if flash %}<p class="{{ flash.ok ? 'at-pill at-pill-ok' : 'tag-stop' }} mb-3" role="status">{{ flash.message }}</p>{% endif %}
+
+    {% if n == 0 %}
+        <div class="card"><div class="card-body">
+            <p class="mb-2">Wszystkie nowe produkty mają etap — nie ma już samych dawnych statusów.</p>
+            <a class="btn btn-outline-secondary" href="{{ root }}/test-products/pipeline"><i class="bi bi-kanban"></i> Wróć do etapów</a>
+        </div></div>
+    {% else %}
+        <div class="alert alert-warning">{{ n }} {{ word }} {{ has }} tylko stary « Status » bez etapu. Sprawdź proponowany etap i zatwierdź — potem lista i tablica pokazują to samo.</div>
+
+        <form class="card" method="POST" action="{{ root }}/test-products/statuses" data-status-stages>
+            <div class="card-body">
+                <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr>
+                        <th style="width: 34px"><input class="form-check-input" type="checkbox" data-all aria-label="Zaznacz wszystkie z proponowanym etapem"></th>
+                        <th>Produkt</th><th>Stary status</th><th>Ostatni wpis dziennika</th><th>Proponowany etap</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for r in rows %}
+                        <tr>
+                            <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ r.id }}" data-row {{ r.sure ? 'checked' }} aria-label="Zatwierdź etap : {{ r.name }}"></td>
+                            <td><a class="text-reset fw-semibold" href="{{ root }}/test-products/{{ r.id }}/tablet">{{ r.name }}</a>
+                                {% if r.id_type != 1 and r.type_name %}<div class="small text-muted">{{ r.type_name }}</div>{% endif %}</td>
+                            <td><span class="at-pill{{ r.proposed == 'launched' ? ' at-pill-ok' }}">{{ r.status_name ?: '—' }}</span></td>
+                            <td class="small">{% if r.last_entry_at %}{% set entry = [r.last_entry_stage, r.last_entry_text]|filter(v => v)|join(' — ') %}{{ r.last_entry_at|date('d.m') }}{% if entry %} · {{ entry|length > 90 ? entry|slice(0, 89) ~ '…' : entry }}{% endif %}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td>
+                                <select class="form-select form-select-sm" name="stage[{{ r.id }}]" data-stage style="max-width: 230px" aria-label="Etap : {{ r.name }}">
+                                    <option value="" {{ r.proposed is null ? 'selected' }}>— zostaw do decyzji —</option>
+                                    {% for c in choices %}<option value="{{ c.code }}" {{ c.code == r.proposed ? 'selected' }}>{{ c.label }}</option>{% endfor %}
+                                </select>
+                                {% if not r.sure %}<span class="tag-warn mt-1">do decyzji</span>{% if r.maybe_label %} <span class="small text-muted">może : {{ r.maybe_label }}</span>{% endif %}{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <span class="small text-muted" aria-live="polite">Zaznaczone : <span data-count>0</span> · stary status zostaje w historii produktu</span>
+                    <button class="btn btn-primary" type="submit" data-submit>Zatwierdź etapy (<span data-count>0</span>)</button>
+                </div>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const form = document.querySelector('[data-status-stages]');
+    if (!form) return;
+    const rows = () => [...form.querySelectorAll('[data-row]')];
+    const stageOf = (box) => box.closest('tr').querySelector('[data-stage]');
+    const refresh = () => {
+        const n = rows().filter((b) => b.checked).length;
+        form.querySelectorAll('[data-count]').forEach((c) => { c.textContent = n; });
+        form.querySelector('[data-submit]').disabled = n === 0;
+        const ready = rows().filter((b) => stageOf(b).value);
+        const all = form.querySelector('[data-all]');
+        all.checked = ready.length > 0 && ready.every((b) => b.checked);
+        all.indeterminate = n > 0 && !all.checked;
+    };
+    form.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.matches('[data-all]')) rows().forEach((b) => { b.checked = t.checked && !!stageOf(b).value; });
+        // Wybór etapu zaznacza wiersz ; « do decyzji » go odznacza.
+        if (t.matches('[data-stage]')) t.closest('tr').querySelector('[data-row]').checked = !!t.value;
+        if (t.matches('[data-row]') && t.checked && !stageOf(t).value) { t.checked = false; stageOf(t).focus(); }
+        refresh();
+    });
+    refresh();
+})();
+</script>
+{% endblock %}

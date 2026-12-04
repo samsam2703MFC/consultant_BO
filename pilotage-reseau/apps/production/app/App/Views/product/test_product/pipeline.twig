@@ -23,6 +23,14 @@
 
 {% block content %}
 <section class="section at-pipe">
+    {# [460] C-15 : tant que des produits n'ont que l'ancien « Status », bandeau vers l'écran de reprise (disparaît ensuite). #}
+    {% if status_pending ?? 0 %}
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+            {% set sp = status_pending %}{% set few = sp % 10 >= 2 and sp % 10 <= 4 and (sp % 100 < 10 or sp % 100 >= 20) %}
+            <span>{{ sp }} {{ sp == 1 ? 'produkt ma' : (few ? 'produkty mają' : 'produktów ma') }} tylko stary « Status » bez etapu — tablica pokazuje dla nich etap wyliczony z tego statusu.</span>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/test-products/statuses">Sprawdź i zatwierdź etapy</a>
+        </div>
+    {% endif %}
     <div class="at-tiles">
         <div class="at-tile"><span class="at-tile-label"><i class="bi bi-lightbulb"></i> W rozwoju</span><span class="at-tile-value">{{ active }}</span><span class="at-tile-meta">pomysł, test 1, test 2, receptura</span></div>
         <div class="at-tile {{ by.recipe ? 'at-tile-warn' : '' }}"><span class="at-tile-label"><i class="bi bi-journal-check"></i> Receptura do zatwierdzenia</span><span class="at-tile-value">{{ by.recipe }}</span><span class="at-tile-meta">zespół potwierdza na tablecie</span></div>

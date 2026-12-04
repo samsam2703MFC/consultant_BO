@@ -25,7 +25,7 @@ class AppExtension extends AbstractExtension
             new TwigFunction('deployed_at', [ self::class, 'deployedAt' ]),
             // Zakładki grupy stron (BDO, PPWR, zwroty, archiwum) nad nagłówkiem ; lista grup dla railu i wyszukiwarki.
             new TwigFunction('page_tabs_html', fn(mixed $date = null) => \App\Core\Web\PageTabs::html(ROOT, null, is_string($date) ? $date : null), ['is_safe' => ['html']]),
-            new TwigFunction('page_tab_groups', fn() => \App\Core\Web\PageTabs::GROUPS),
+            new TwigFunction('page_tab_groups', fn() => \App\Core\Web\PageTabs::visibleGroups()),
             // [253] Rail : menu bieżącego użytkownika (sekcje, pozycje) i wszystkie pozycje (wyszukiwarka).
             new TwigFunction('rail_menu', fn() => \App\Core\Web\Rail::menu()),
             new TwigFunction('rail_all', fn() => \App\Core\Web\Rail::all()),
