@@ -1,0 +1,134 @@
+{
+ "version": "2026-12-04",
+ "objet": "Gamme Noël & Nouvel An (période de disponibilité n° 8) : information_1 (FR) et information_2 (NL) des produits",
+ "decision": "Sam, 04/12/2026 : information_1 = description commerciale FR (2 phrases au plus), information_2 = NL ; tout est cuit ou fini en boutique",
+ "produits": [
+  {
+   "id": 4100015,
+   "nom": "Sapin de Noel en pain d'épice",
+   "information_1": "Sapin de Noël en pain d'épices, parfumé aux épices de fin d'année. Une jolie gourmandise à offrir pendant les fêtes.",
+   "information_2": "Kerstboom van peperkoek, op smaak gebracht met warme kerstkruiden. Een leuke lekkernij om te schenken tijdens de feestdagen."
+  },
+  {
+   "id": 1561111,
+   "nom": "Spéculoos de Noel ( 5 pièces )",
+   "information_1": "Cinq spéculoos de Noël au bon goût de cassonade et d'épices. Parfaits avec le café ou à glisser dans un panier de fêtes.",
+   "information_2": "Vijf kerstspeculoosjes met de typische smaak van kandijsuiker en kruiden. Heerlijk bij de koffie of als cadeautje in een feestmand."
+  },
+  {
+   "id": 6700140,
+   "nom": "Spéculoos de Noël (Pièce)",
+   "information_1": "Un spéculoos de Noël au bon goût de cassonade et d'épices, vendu à la pièce. Parfait avec le café.",
+   "information_2": "Een kerstspeculoos met de typische smaak van kandijsuiker en kruiden, per stuk. Heerlijk bij de koffie."
+  },
+  {
+   "id": 6700151,
+   "nom": "Bûche Cheesecake & Framboise - Ind.",
+   "information_1": "Bûche individuelle façon cheesecake aux fruits des bois, finie en boutique. Fraîche et fondante, pour une personne.",
+   "information_2": "Individuele kerststronk in cheesecakestijl met bosvruchten, afgewerkt in de winkel. Fris en smeuïg, voor één persoon."
+  },
+  {
+   "id": 4100011,
+   "nom": "Bûche Cheesecake & Fruits des Bois - Passion - 4/6 personnes",
+   "information_1": "Bûche de Noël façon cheesecake aux fruits des bois et à la passion, finie en boutique. Fraîche et fondante, pour 4 à 6 personnes.",
+   "information_2": "Kerststronk in cheesecakestijl met bosvruchten en passievrucht, afgewerkt in de winkel. Fris en smeuïg, voor 4 tot 6 personen."
+  },
+  {
+   "id": 4100007,
+   "nom": "Bûche Chocolat - 4/6 personnes",
+   "information_1": "Bûche de Noël à la crème fraîche et au chocolat, finie en boutique. Le grand classique des fêtes, pour 4 à 6 personnes.",
+   "information_2": "Kerststronk met verse room en chocolade, afgewerkt in de winkel. De grote klassieker van de feestdagen, voor 4 tot 6 personen."
+  },
+  {
+   "id": 6700152,
+   "nom": "Bûche Chocolat - Ind.",
+   "information_1": "Bûche individuelle à la crème fraîche et au chocolat, finie en boutique. Le grand classique des fêtes, pour une personne.",
+   "information_2": "Individuele kerststronk met verse room en chocolade, afgewerkt in de winkel. De grote klassieker van de feestdagen, voor één persoon."
+  },
+  {
+   "id": 6700147,
+   "nom": "Bûche Praliné & Noisettes – 4/6 personnes",
+   "information_1": "Bûche de Noël au chocolat et au praliné, finie en boutique. Génoise, ganache montée et insert crémeux chocolat-praliné, pour 4 à 6 personnes.",
+   "information_2": "Kerststronk met chocolade en praliné, afgewerkt in de winkel. Biscuit, luchtige ganache en een romige kern van chocolade en praliné, voor 4 tot 6 personen."
+  },
+  {
+   "id": 6700153,
+   "nom": "Bûche Praliné & Noisettes – Ind.",
+   "information_1": "Bûche individuelle au chocolat et au praliné, finie en boutique. Génoise, ganache montée et insert crémeux chocolat-praliné, pour une personne.",
+   "information_2": "Individuele kerststronk met chocolade en praliné, afgewerkt in de winkel. Biscuit, luchtige ganache en een romige kern van chocolade en praliné, voor één persoon."
+  },
+  {
+   "id": 4100001,
+   "nom": "Cougnou - Sucre",
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre. Cuit sur place, en boutique.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 4100016,
+   "nom": "Cougnou - Sucre & Canelle",
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et à la cannelle. Cuit sur place, en boutique.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en kaneel. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 4100003,
+   "nom": "Cougnou - Sucre & Chocolat",
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et au chocolat. Cuit sur place, en boutique.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en chocolade. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 4100002,
+   "nom": "Cougnou - Sucre & Raisin",
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et aux raisins. Cuit sur place, en boutique.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en rozijnen. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 6700144,
+   "nom": "Cougnou 100 g. - Sucre & Chocolat",
+   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et au chocolat. Cuit sur place, en boutique.",
+   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en chocolade. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 6700143,
+   "nom": "Cougnou 100 g. - Sucre & Raisins",
+   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et aux raisins. Cuit sur place, en boutique.",
+   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en rozijnen. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 6700139,
+   "nom": "Cougnou Nature - 400 g.",
+   "information_1": "Le grand cougnou nature de 400 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, à partager en famille. Cuit sur place, en boutique.",
+   "information_2": "De grote natuurcougnou van 400 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, om te delen met het hele gezin. Ter plaatse gebakken in de winkel."
+  },
+  {
+   "id": 6700298,
+   "nom": "Réveillon – Cheesecake Citron & Fruits de Bois",
+   "information_1": "Entremet de fête façon cheesecake au citron et aux fruits des bois, fini en boutique. Frais et acidulé, pour terminer le réveillon en légèreté.",
+   "information_2": "Feestelijk entremet in cheesecakestijl met citroen en bosvruchten, afgewerkt in de winkel. Fris en licht, de ideale afsluiter van uw feestmaal."
+  },
+  {
+   "id": 6700299,
+   "nom": "Réveillon – Chocolat",
+   "information_1": "Entremet de fête tout chocolat, fini en boutique. Le dessert des amateurs de chocolat pour vos réveillons.",
+   "information_2": "Feestelijk entremet vol chocolade, afgewerkt in de winkel. Hét dessert voor chocoladeliefhebbers tijdens de feestdagen."
+  },
+  {
+   "id": 6700154,
+   "nom": "Réveillon – Chocolat & Praliné",
+   "information_1": "Entremet au chocolat et au praliné, nappé en boutique d'une ganache aux noisettes caramélisées. Le dessert gourmand de vos réveillons.",
+   "information_2": "Entremet met chocolade en praliné, in de winkel overgoten met een ganache van gekarameliseerde hazelnoten. Een verwennerij voor uw eindejaarsfeesten."
+  },
+  {
+   "id": 6700300,
+   "nom": "Zakouskis",
+   "information_1": "Assortiment de zakouskis, petites bouchées salées pour l'apéritif des fêtes.",
+   "information_2": "Assortiment zakouski's, kleine hartige hapjes voor het feestelijke aperitief."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 6700076,
+   "nom": "Étoiles",
+   "raison": "Qu'est-ce que c'est ? Pas de recette dans TF Buddy."
+  }
+ ]
+}
